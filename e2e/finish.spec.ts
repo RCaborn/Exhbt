@@ -1,0 +1,272 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { BILLING_PERIOD, PLAN_NAMES, PRICES } from "../lib/entitlements";
+import { liveLine } from "../lib/exhbt/publish-words";
+import { portfolioHost } from "../lib/hosts";
+
+/*
+ * The finish (components/finish, decision 0033's fourth), tested where it is drawn: /dev/finish, one state to a page.
+ * Run: E2E_PORT=3355 npx playwright test e2e/finish.spec.ts --workers=1
+ */
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const LINK = `${portfolioHost("amara")}/gp-reminders`;
+const LONG = "amara-chidinma-okafor-williams";
+
+async function scan(page: Page, label: string) {
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(violations.map((v) => `${label}: ${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`)).toEqual([]);
+}
+
+/** Opens a state's page and its finish; gives back the finish and the button that opened it. */
+async function show(page: Page, state: "live" | "link" | "free", form?: "sheet" | "dialog") {
+  await page.goto(`/dev/finish?state=${state}${form ? `&form=${form}` : ""}`);
+  const opener = page.getByRole("button", { name: "Show the finish" });
+  // The page is drawn on the server; its button works once it has hydrated.
+  await expect(opener).toBeEnabled();
+  await expect(async () => {
+    await opener.click();
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  return { finish: page.getByRole("dialog"), opener };
+}
+
+/** Everything the finish says, seen or not: its text, alt texts and accessible names. */
+const everyWord = (page: Page) =>
+  page.getByRole("dialog").evaluate((d) =>
+    [d.getAttribute("aria-label"), d.textContent, ...[...d.querySelectorAll("*")].flatMap((e) => [e.getAttribute("aria-label"), e.getAttribute("alt"), e.getAttribute("title")])].filter(Boolean).join(" \n "),
+  );
+
+const primaries = (page: Page) => page.getByRole("dialog").locator('.astryx-button[data-variant="primary"]');
+
+test.describe("a publish on a plan with an address", () => {
+  test("the panel: the line, three ticks, the address set large, Copy link and View it", async ({ page }) => {
+    const { finish } = await show(page, "live");
+    await expect(finish).toHaveAccessibleName(liveLine(false, false));
+    await expect(finish).toHaveClass(/astryx-dialog/);
+    await expect(finish.locator("[data-finish-form]")).toHaveAttribute("data-finish-form", "dialog");
+    await expect(finish.getByRole("heading", { level: 2, name: "It's live on your portfolio." })).toBeVisible();
+
+    const checks = finish.getByRole("list", { name: "Can you trust it?" }).getByRole("listitem");
+    await expect(checks).toHaveText(["Confirmed by Amara", "Source attached", "Checked by exhbt"]);
+    await expect(checks.locator("[data-tick]")).toHaveCount(3);
+
+    // The address is the loudest line there: the theme's display type, on ink, the name in mint.
+    const address = finish.locator("[data-finish-address]");
+    await expect(address).toContainText(portfolioHost("amara"));
+    await expect(address).toContainText("/gp-reminders");
+    const display = address.locator('[data-type="display-2"]');
+    await expect(display).toBeVisible();
+    const sizes = await finish.evaluate((d) => {
+      const px = (el: Element | null) => (el ? parseFloat(getComputedStyle(el).fontSize) : 0);
+      return { address: px(d.querySelector('[data-finish-address] [data-type="display-2"]')), title: px(d.querySelector("h2")) };
+    });
+    expect(sizes.address).toBeGreaterThan(sizes.title);
+
+    // One green button, and it is Copy link.
+    await expect(primaries(page)).toHaveCount(1);
+    await expect(primaries(page)).toHaveAccessibleName("Copy link");
+    await expect(finish.getByRole("link", { name: "View it" })).toHaveAttribute("href", "/demo/gp-reminders");
+  });
+
+  test("Copy link copies the exhbt's link and says so", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const { finish } = await show(page, "live");
+    await finish.getByRole("button", { name: "Copy link" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`https://${LINK}`);
+    // Said inside the dialog, where a screen reader can hear it, and on the button.
+    await expect(finish.locator("[data-finish-said]")).toHaveText("Link copied");
+    await expect(finish.getByRole("button", { name: "Link copied" })).toBeVisible();
+    // Then it offers to copy again.
+    await expect(finish.getByRole("button", { name: "Copy link" })).toBeVisible({ timeout: 6000 });
+  });
+
+  test("when the link can't be copied it says so, and gives the link", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("no")) }, configurable: true });
+    });
+    const { finish } = await show(page, "live");
+    await finish.getByRole("button", { name: "Copy link" }).click();
+    await expect(finish.locator("[data-finish-said]")).toHaveText(`We couldn't copy it. The link is https://${LINK}`);
+    await expect(finish.getByRole("button", { name: "Copy link" })).toBeVisible();
+  });
+
+  test("the link as it looks once pasted: the exhbt's preview picture, its title, its description and its host", async ({ page }) => {
+    const { finish } = await show(page, "live");
+    await expect(finish.getByRole("heading", { level: 3, name: "How its link looks on LinkedIn" })).toBeVisible();
+    const preview = finish.locator("[data-finish-preview]");
+    const picture = preview.getByRole("img");
+    await expect(picture).toHaveAttribute("src", /\/preview\.png/);
+    await expect(picture).toHaveAttribute("alt", /Amara Okafor/);
+    await expect(picture).toHaveJSProperty("complete", true);
+    expect(await picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1200);
+    await expect(preview).toContainText("Does the timing of a reminder text cut missed GP appointments? · Amara Okafor");
+    await expect(preview).toContainText(portfolioHost("amara"));
+  });
+
+  test("one next step: Add your next exhbt", async ({ page }) => {
+    const { finish } = await show(page, "live");
+    const next = finish.getByRole("link", { name: "Add your next exhbt" });
+    await expect(next).toHaveAttribute("href", "/exhbts/new");
+    await expect(next).toHaveAttribute("data-variant", "secondary");
+  });
+
+  test("it is announced: focus goes to its first line, a status line says what happened, and focus goes back", async ({ page }) => {
+    const { finish, opener } = await show(page, "live");
+    await expect(finish.getByRole("heading", { level: 2 })).toBeFocused();
+    await expect(finish.locator("[data-finish-said]")).toHaveText(`Does the timing of a reminder text cut missed GP appointments? is live at ${LINK}.`);
+    // While it is open, Tab never lands on the page behind it (a modal's Tab may pass through the browser's own bar, when nothing in the page has focus).
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest("dialog"))).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(finish).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test("the close button closes it and focus goes back", async ({ page }) => {
+    const { finish, opener } = await show(page, "live");
+    await finish.getByRole("button", { name: "Close" }).click();
+    await expect(finish).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test("an exhbt off the portfolio, with no file: the line says its link, two ticks, and a long name stays inside", async ({ page }) => {
+    const { finish } = await show(page, "link");
+    await expect(finish).toHaveAccessibleName(liveLine(false, true));
+    expect(await everyWord(page)).not.toMatch(/on your portfolio/i);
+    await expect(finish.getByRole("list", { name: "Can you trust it?" }).getByRole("listitem")).toHaveText(["Confirmed by Amara", "Checked by exhbt"]);
+    await expect(finish.locator("[data-finish-address]")).toContainText(portfolioHost(LONG));
+    expect(await finish.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
+  });
+
+  test("the ticks fill and the address settles on the theme's motion tokens", async ({ page }) => {
+    await page.goto("/dev/finish?state=live");
+    const opener = page.getByRole("button", { name: "Show the finish" });
+    await expect(opener).toBeEnabled();
+    await page.waitForTimeout(500);
+    await opener.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    const names = await page.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName ?? ""));
+    expect(names.filter((n) => n === "finish-fill")).toHaveLength(3);
+    expect(names).toContain("finish-settle");
+    // Each takes its time and its curve from the theme, never from a literal.
+    const css = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      const tick = getComputedStyle(document.querySelector("dialog [data-finish-check] [data-tick]")!);
+      const address = getComputedStyle(document.querySelector("dialog [data-finish-address]")!);
+      const seconds = (v: string) => (v.trim().endsWith("ms") ? parseFloat(v) / 1000 : parseFloat(v));
+      return {
+        tick: seconds(tick.animationDuration),
+        address: seconds(address.animationDuration),
+        medium: seconds(root.getPropertyValue("--duration-medium")),
+        slow: seconds(root.getPropertyValue("--duration-slow")),
+      };
+    });
+    expect(css.tick).toBeCloseTo(css.medium, 3);
+    expect(css.address).toBeCloseTo(css.slow, 3);
+    // It runs once and rests: nothing is left running.
+    await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length), { timeout: 8000 }).toBe(0);
+  });
+
+  test("with reduced motion nothing animates, and everything is there", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { finish } = await show(page, "live");
+    await page.waitForTimeout(500);
+    const running = await page.evaluate(() => document.getAnimations().map((a) => `${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? "?"}:${a.playState}`));
+    expect(running).toEqual([]);
+    await expect(finish.locator("[data-tick]").first()).toHaveCSS("opacity", "1");
+    await expect(finish.locator("[data-finish-address]")).toHaveCSS("opacity", "1");
+  });
+});
+
+test.describe("on Free", () => {
+  test("it says only you can see it, and never says live", async ({ page }) => {
+    const { finish } = await show(page, "free");
+    await expect(finish).toHaveAccessibleName("Saved to your portfolio");
+    await expect(finish.getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeFocused();
+    await expect(finish.getByText("Only you can see it.", { exact: true })).toBeVisible();
+    await expect(finish.locator("[data-finish-said]")).toHaveText("Saved to your portfolio as a draft. Only you can see it.");
+    expect(await everyWord(page)).not.toMatch(/\blive\b/i);
+    // Nothing that belongs to an exhbt that is out: no ticks, no link preview, no Copy link.
+    await expect(finish.locator("[data-tick]")).toHaveCount(0);
+    await expect(finish.locator("[data-finish-preview]")).toHaveCount(0);
+    await expect(finish.getByRole("button", { name: "Copy link" })).toHaveCount(0);
+  });
+
+  test("the upgrade is offered once, as the one green button, with Back to your portfolio the quiet second", async ({ page }) => {
+    const { finish } = await show(page, "free");
+    // The plan's name and price are read from lib/entitlements.ts, as the page reads them.
+    const upgrade = `Upgrade to ${PLAN_NAMES.premium} (${PRICES.premium} a ${BILLING_PERIOD})`;
+    await expect(primaries(page)).toHaveCount(1);
+    await expect(primaries(page)).toHaveAccessibleName(upgrade);
+    await expect(primaries(page)).toHaveAttribute("href", "/account/billing");
+    await expect(finish.getByRole("link", { name: /upgrade|pricing|plans/i })).toHaveCount(1);
+    const back = finish.getByRole("link", { name: "Back to your portfolio" });
+    await expect(back).toHaveAttribute("data-variant", "secondary");
+    await expect(finish.getByText(`${PLAN_NAMES.premium} puts it online at your address, like ${portfolioHost("yourname")}`)).toBeVisible();
+  });
+
+  test("Escape closes it and focus goes back", async ({ page }) => {
+    const { finish, opener } = await show(page, "free");
+    await page.keyboard.press("Escape");
+    await expect(finish).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+});
+
+test.describe("axe on the dev page", () => {
+  for (const state of ["live", "link", "free"] as const) {
+    test(`${state}: at rest and with the finish open`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(`/dev/finish?state=${state}`);
+      await expect(page.getByRole("button", { name: "Show the finish" })).toBeEnabled();
+      await scan(page, `${state}, rest`);
+      await show(page, state);
+      await scan(page, `${state}, open`);
+    });
+  }
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the finish is a bottom sheet with the same parts, nothing runs off the side, and focus goes back", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const { finish, opener } = await show(page, "link");
+    await expect(finish.locator("[data-finish-form]")).toHaveAttribute("data-finish-form", "sheet");
+    await expect(page.locator('[class*="bottom-sheet"]').first()).toBeAttached();
+    await expect(finish).toHaveAccessibleName(liveLine(false, true));
+    await expect(finish.getByRole("heading", { level: 2 })).toBeFocused();
+    await expect(primaries(page)).toHaveCount(1);
+    const box = await finish.locator("[data-finish]").boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(await finish.locator("[data-finish]").evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
+    await finish.getByRole("button", { name: "Copy link" }).click();
+    await expect(finish.locator("[data-finish-said]")).toHaveText("Link copied");
+    // The next step is in the sheet, a scroll away.
+    const next = finish.getByRole("link", { name: "Add your next exhbt" });
+    await next.scrollIntoViewIfNeeded();
+    await expect(next).toBeInViewport();
+    await finish.getByRole("button", { name: "Close" }).click();
+    await expect(finish).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test("Free on a phone: the same words, one green button, and axe passes", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { finish } = await show(page, "free");
+    await expect(finish.locator("[data-finish-form]")).toHaveAttribute("data-finish-form", "sheet");
+    await expect(page.locator('[class*="bottom-sheet"]').first()).toBeAttached();
+    await expect(primaries(page)).toHaveCount(1);
+    expect(await everyWord(page)).not.toMatch(/\blive\b/i);
+    await scan(page, "free, phone");
+  });
+
+  test("axe passes on the published finish on a phone", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await show(page, "live");
+    await scan(page, "live, phone");
+  });
+});
