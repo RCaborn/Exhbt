@@ -88,43 +88,24 @@ const fieldStates = (focus: Record<string, string>) => ({
 const typedField = fieldStates(RING);
 
 /**
- * The display steps: semibold and set tight, at the lab's 61, 49 and 39px. They are set outright
- * rather than from the lab's 1.25 ratio, because the type scale also sizes the bare text on every
- * page, visitors' included, and that waits for Rory (decision 0033). Neutral's rule for touch
- * screens re-derives these tokens, so the rules in `adaptations` give them again. The lead
- * paragraph is regular weight; a label is semibold. Only Astryx's own components read these.
+ * What the type scale can't say: display steps are semibold and set tight, headings a little
+ * tighter than Astryx's 4px grid gives, the lead paragraph is regular weight and a label is
+ * semibold. A scale given again for phones (adaptations, below) regenerates these tokens, and so
+ * does neutral's own rule for touch screens, so each rule repeats them.
  */
-const DISPLAY = {
-  "--text-display-1-size": "3.8125rem",
-  "--text-display-2-size": "3.0625rem",
-  "--text-display-3-size": "2.4375rem",
-};
-/** Below 640px, at any pointer: 48, 40 and 33px. */
-const DISPLAY_SM = {
-  "--text-display-1-size": "3rem",
-  "--text-display-2-size": "2.5rem",
-  "--text-display-3-size": "2.0625rem",
-};
-const DISPLAY_VOICE = {
+const VOICE = {
   "--text-display-1-weight": "var(--font-weight-semibold)",
   "--text-display-2-weight": "var(--font-weight-semibold)",
   "--text-display-3-weight": "var(--font-weight-semibold)",
   "--text-display-1-leading": "1",
   "--text-display-2-leading": "1.04",
   "--text-display-3-leading": "1.08",
-};
-
-/**
- * Astryx's Heading takes the site's one heading scale (h1 to h3 in app/globals.css: 48, 32 and 22px),
- * so a page built from <Heading> reads the same as a page of plain headings. Phones step down below.
- */
-const HEADINGS = {
-  "--text-heading-1-size": "3rem",
-  "--text-heading-1-leading": "1.05",
-  "--text-heading-2-size": "2rem",
-  "--text-heading-2-leading": "1.1",
-  "--text-heading-3-size": "1.375rem",
-  "--text-heading-3-leading": "1.15",
+  "--text-heading-1-leading": "1.12",
+  "--text-heading-2-leading": "1.16",
+  "--text-heading-3-leading": "1.25",
+  "--text-large-weight": "var(--font-weight-normal)",
+  "--text-large-leading": "1.5",
+  "--text-label-weight": "var(--font-weight-semibold)",
 };
 
 /** A surface that floats over the page (a menu, a popover): white, a hairline and the low shadow. */
@@ -138,10 +119,15 @@ const floating = {
 export const exhbtTheme = defineTheme({
   name: "exhbt",
   extends: neutralTheme,
+  // Type with a voice (decision 0033, the confident level). Ratio 1.25 from 16px: text 16, large 20,
+  // Astryx's headings 31, 25 and 20, display 61, 49 and 39. The display steps are semibold and set
+  // tight (VOICE); Home keeps a larger step, `type="hero"`. The scale also sizes the bare text
+  // Astryx's reset gives every page, visitors' included: every box on a person's page was measured
+  // before and after, with a mouse and by touch, and none moved (brief 1a, step 9).
   typography: {
-    scale: { base: 16, ratio: 1.2 },
+    scale: { base: 16, ratio: 1.25 },
     body: { family: "Inter", fallbacks: "system-ui, sans-serif" },
-    heading: { family: "Bricolage Grotesque Variable", fallbacks: "Inter, system-ui, sans-serif" },
+    heading: { family: "Bricolage Grotesque Variable", fallbacks: "Inter, system-ui, sans-serif", weight: "semibold" },
     code: { family: "Inter", fallbacks: "system-ui, sans-serif" },
   },
   radius: { base: 8, multiplier: 1 },
@@ -180,14 +166,9 @@ export const exhbtTheme = defineTheme({
     "--size-element-sm": "36px",
     "--size-element-md": "44px",
     "--size-element-lg": "48px",
-    ...HEADINGS,
 
-    // Display type: semibold, set tight. The lead paragraph is regular; a label is semibold.
-    ...DISPLAY,
-    ...DISPLAY_VOICE,
-    "--text-large-weight": "var(--font-weight-normal)",
-    "--text-large-leading": "1.5",
-    "--text-label-weight": "var(--font-weight-semibold)",
+    // Display type: semibold, set tight. Headings a little tighter than Astryx's 4px grid gives.
+    ...VOICE,
 
     // Radius, one owner: 8 inside a control, 14 for a control or small panel, 20 for a card or
     // sheet, 28 for a page-sized panel. Buttons, tokens and the segmented control are pills.
@@ -278,15 +259,12 @@ export const exhbtTheme = defineTheme({
 
   adaptations: {
     rules: [
-      // Neutral's rule for touch screens below 1024px comes first and re-derives the whole type
-      // scale at a smaller ratio. This one comes after it and gives back only what this theme sets
-      // outright: the display steps and the six heading tokens. Nothing a visitor's page reads.
-      { when: { width: { below: "lg" }, pointer: "coarse" }, value: { tokens: { ...DISPLAY, ...DISPLAY_VOICE, ...HEADINGS } } },
-      // The same step the site's headings take below 640px: h1 to 36px and h2 to 28px; display to 48, 40 and 33px.
-      {
-        when: { width: { below: "sm" } },
-        value: { tokens: { "--text-heading-1-size": "2.25rem", "--text-heading-2-size": "1.75rem", ...DISPLAY_SM, ...DISPLAY_VOICE } },
-      },
+      // The neutral base theme re-derives the scale for a touch screen below 1024px (ratio 1.17),
+      // which would flatten the display steps. These come after it and set the scale on purpose:
+      // a tablet keeps the desktop scale, and anything narrower than 640px, at any pointer, steps
+      // display down to 48, 40 and 33px and the headings to 28, 23 and 19px, with text still 16px.
+      { when: { width: { below: "lg" }, pointer: "coarse" }, value: { typography: { scale: { base: 16, ratio: 1.25 } }, tokens: VOICE } },
+      { when: { width: { below: "sm" } }, value: { typography: { scale: { base: 16, ratio: 1.2 } }, tokens: VOICE } },
     ],
   },
 
@@ -303,10 +281,6 @@ export const exhbtTheme = defineTheme({
     // ── Type ────────────────────────────────────────────────────────────────
     heading: {
       base: { letterSpacing: "-0.02em", textWrap: "balance" },
-      // The display face's tracking, as the site's h1 to h3 have it.
-      "level:1": { letterSpacing: "-0.03em" },
-      "level:2": { letterSpacing: "-0.03em" },
-      "level:3": { letterSpacing: "-0.02em" },
       "type:display-1": { letterSpacing: "-0.04em" },
       "type:display-2": { letterSpacing: "-0.035em" },
       "type:display-3": { letterSpacing: "-0.03em" },

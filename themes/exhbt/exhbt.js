@@ -19,27 +19,27 @@ export const exhbtTheme = {
   name: 'exhbt',
   __built: true,
   tokens: {
-    "--font-size-4xs": "0.375rem",
-    "--font-size-3xs": "0.5rem",
-    "--font-size-2xs": "0.5625rem",
-    "--font-size-xs": "0.6875rem",
+    "--font-size-4xs": "0.3125rem",
+    "--font-size-3xs": "0.4375rem",
+    "--font-size-2xs": "0.5rem",
+    "--font-size-xs": "0.625rem",
     "--font-size-sm": "0.8125rem",
     "--font-size-base": "1rem",
-    "--font-size-lg": "1.1875rem",
-    "--font-size-xl": "1.4375rem",
-    "--font-size-2xl": "1.75rem",
-    "--font-size-3xl": "2.0625rem",
-    "--font-size-4xl": "2.5rem",
-    "--font-size-5xl": "3rem",
-    "--text-heading-1-size": "3rem",
+    "--font-size-lg": "1.25rem",
+    "--font-size-xl": "1.5625rem",
+    "--font-size-2xl": "1.9375rem",
+    "--font-size-3xl": "2.4375rem",
+    "--font-size-4xl": "3.0625rem",
+    "--font-size-5xl": "3.8125rem",
+    "--text-heading-1-size": "var(--font-size-2xl)",
     "--text-heading-1-weight": "var(--font-weight-semibold)",
-    "--text-heading-1-leading": "1.05",
-    "--text-heading-2-size": "2rem",
+    "--text-heading-1-leading": "1.12",
+    "--text-heading-2-size": "var(--font-size-xl)",
     "--text-heading-2-weight": "var(--font-weight-semibold)",
-    "--text-heading-2-leading": "1.1",
-    "--text-heading-3-size": "1.375rem",
+    "--text-heading-2-leading": "1.16",
+    "--text-heading-3-size": "var(--font-size-lg)",
     "--text-heading-3-weight": "var(--font-weight-semibold)",
-    "--text-heading-3-leading": "1.15",
+    "--text-heading-3-leading": "1.25",
     "--text-heading-4-size": "var(--font-size-base)",
     "--text-heading-4-weight": "var(--font-weight-semibold)",
     "--text-heading-4-leading": "1.5",
@@ -48,7 +48,7 @@ export const exhbtTheme = {
     "--text-heading-5-leading": "1.5385",
     "--text-heading-6-size": "var(--font-size-xs)",
     "--text-heading-6-weight": "var(--font-weight-semibold)",
-    "--text-heading-6-leading": "1.4545",
+    "--text-heading-6-leading": "1.6",
     "--text-body-size": "var(--font-size-base)",
     "--text-body-weight": "var(--font-weight-normal)",
     "--text-body-leading": "1.5",
@@ -64,13 +64,13 @@ export const exhbtTheme = {
     "--text-supporting-size": "var(--font-size-sm)",
     "--text-supporting-weight": "var(--font-weight-normal)",
     "--text-supporting-leading": "1.5385",
-    "--text-display-1-size": "3.8125rem",
+    "--text-display-1-size": "var(--font-size-5xl)",
     "--text-display-1-weight": "var(--font-weight-semibold)",
     "--text-display-1-leading": "1",
-    "--text-display-2-size": "3.0625rem",
+    "--text-display-2-size": "var(--font-size-4xl)",
     "--text-display-2-weight": "var(--font-weight-semibold)",
     "--text-display-2-leading": "1.04",
-    "--text-display-3-size": "2.4375rem",
+    "--text-display-3-size": "var(--font-size-3xl)",
     "--text-display-3-weight": "var(--font-weight-semibold)",
     "--text-display-3-leading": "1.08",
     "--duration-fast-min": "105ms",
@@ -251,22 +251,19 @@ export const exhbtTheme = {
         "fontFamily": "var(--font-family-heading)",
         "fontSize": "var(--text-heading-1-size)",
         "fontWeight": "var(--text-heading-1-weight)",
-        "lineHeight": "var(--text-heading-1-leading)",
-        "letterSpacing": "-0.03em"
+        "lineHeight": "var(--text-heading-1-leading)"
       },
       "level:2": {
         "fontFamily": "var(--font-family-heading)",
         "fontSize": "var(--text-heading-2-size)",
         "fontWeight": "var(--text-heading-2-weight)",
-        "lineHeight": "var(--text-heading-2-leading)",
-        "letterSpacing": "-0.03em"
+        "lineHeight": "var(--text-heading-2-leading)"
       },
       "level:3": {
         "fontFamily": "var(--font-family-heading)",
         "fontSize": "var(--text-heading-3-size)",
         "fontWeight": "var(--text-heading-3-weight)",
-        "lineHeight": "var(--text-heading-3-leading)",
-        "letterSpacing": "-0.02em"
+        "lineHeight": "var(--text-heading-3-leading)"
       },
       "level:4": {
         "fontFamily": "var(--font-family-heading)",
@@ -1080,22 +1077,25 @@ export const exhbtTheme = {
           "pointer": "coarse"
         },
         "value": {
+          "typography": {
+            "scale": {
+              "base": 16,
+              "ratio": 1.25
+            }
+          },
           "tokens": {
-            "--text-display-1-size": "3.8125rem",
-            "--text-display-2-size": "3.0625rem",
-            "--text-display-3-size": "2.4375rem",
             "--text-display-1-weight": "var(--font-weight-semibold)",
             "--text-display-2-weight": "var(--font-weight-semibold)",
             "--text-display-3-weight": "var(--font-weight-semibold)",
             "--text-display-1-leading": "1",
             "--text-display-2-leading": "1.04",
             "--text-display-3-leading": "1.08",
-            "--text-heading-1-size": "3rem",
-            "--text-heading-1-leading": "1.05",
-            "--text-heading-2-size": "2rem",
-            "--text-heading-2-leading": "1.1",
-            "--text-heading-3-size": "1.375rem",
-            "--text-heading-3-leading": "1.15"
+            "--text-heading-1-leading": "1.12",
+            "--text-heading-2-leading": "1.16",
+            "--text-heading-3-leading": "1.25",
+            "--text-large-weight": "var(--font-weight-normal)",
+            "--text-large-leading": "1.5",
+            "--text-label-weight": "var(--font-weight-semibold)"
           }
         }
       },
@@ -1106,18 +1106,25 @@ export const exhbtTheme = {
           }
         },
         "value": {
+          "typography": {
+            "scale": {
+              "base": 16,
+              "ratio": 1.2
+            }
+          },
           "tokens": {
-            "--text-heading-1-size": "2.25rem",
-            "--text-heading-2-size": "1.75rem",
-            "--text-display-1-size": "3rem",
-            "--text-display-2-size": "2.5rem",
-            "--text-display-3-size": "2.0625rem",
             "--text-display-1-weight": "var(--font-weight-semibold)",
             "--text-display-2-weight": "var(--font-weight-semibold)",
             "--text-display-3-weight": "var(--font-weight-semibold)",
             "--text-display-1-leading": "1",
             "--text-display-2-leading": "1.04",
-            "--text-display-3-leading": "1.08"
+            "--text-display-3-leading": "1.08",
+            "--text-heading-1-leading": "1.12",
+            "--text-heading-2-leading": "1.16",
+            "--text-heading-3-leading": "1.25",
+            "--text-large-weight": "var(--font-weight-normal)",
+            "--text-large-leading": "1.5",
+            "--text-label-weight": "var(--font-weight-semibold)"
           }
         }
       }
@@ -1127,7 +1134,7 @@ export const exhbtTheme = {
     "typography": {
       "scale": {
         "base": 16,
-        "ratio": 1.2
+        "ratio": 1.25
       },
       "body": {
         "family": "Inter",
@@ -1135,7 +1142,8 @@ export const exhbtTheme = {
       },
       "heading": {
         "family": "Bricolage Grotesque Variable",
-        "fallbacks": "Inter, system-ui, sans-serif"
+        "fallbacks": "Inter, system-ui, sans-serif",
+        "weight": "semibold"
       },
       "code": {
         "family": "Inter",
