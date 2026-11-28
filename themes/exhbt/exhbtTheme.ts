@@ -64,7 +64,10 @@ const greyed = Object.fromEntries(
  * A field you type in draws the one ring every other control has (--focus-outline-*: 3px jade,
  * 2px clear) on its own box while anything inside it has focus, and the halo goes. The base
  * layer's ink halo on the input itself is taken off in app/globals.css ("One focus ring on an
- * Astryx field"). A Selector is a button, which takes the ring by itself, so it keeps the edge only.
+ * Astryx field"). Seen in the browser on a text field and a text area. No real page draws
+ * Astryx's number field, Selector or input group yet: the number field is given the same ring
+ * unseen, a Selector keeps the jade edge only, and a field inside an input group would draw the
+ * ring on its inner box, so whoever first uses one looks at its focus before shipping it.
  */
 const EDGE = "1.5px";
 const RING = {
@@ -289,6 +292,10 @@ export const exhbtTheme = defineTheme({
     // ── Type ────────────────────────────────────────────────────────────────
     heading: {
       base: { letterSpacing: "-0.02em", textWrap: "balance" },
+      // The display face's tracking, as the site's h1 to h3 have it.
+      "level:1": { letterSpacing: "-0.03em" },
+      "level:2": { letterSpacing: "-0.03em" },
+      "level:3": { letterSpacing: "-0.02em" },
       "type:display-1": { letterSpacing: "-0.04em" },
       "type:display-2": { letterSpacing: "-0.035em" },
       "type:display-3": { letterSpacing: "-0.03em" },

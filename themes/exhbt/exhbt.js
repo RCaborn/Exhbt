@@ -255,19 +255,22 @@ export const exhbtTheme = {
         "fontFamily": "var(--font-family-heading)",
         "fontSize": "var(--text-heading-1-size)",
         "fontWeight": "var(--text-heading-1-weight)",
-        "lineHeight": "var(--text-heading-1-leading)"
+        "lineHeight": "var(--text-heading-1-leading)",
+        "letterSpacing": "-0.03em"
       },
       "level:2": {
         "fontFamily": "var(--font-family-heading)",
         "fontSize": "var(--text-heading-2-size)",
         "fontWeight": "var(--text-heading-2-weight)",
-        "lineHeight": "var(--text-heading-2-leading)"
+        "lineHeight": "var(--text-heading-2-leading)",
+        "letterSpacing": "-0.03em"
       },
       "level:3": {
         "fontFamily": "var(--font-family-heading)",
         "fontSize": "var(--text-heading-3-size)",
         "fontWeight": "var(--text-heading-3-weight)",
-        "lineHeight": "var(--text-heading-3-leading)"
+        "lineHeight": "var(--text-heading-3-leading)",
+        "letterSpacing": "-0.02em"
       },
       "level:4": {
         "fontFamily": "var(--font-family-heading)",
