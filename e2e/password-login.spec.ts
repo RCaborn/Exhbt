@@ -16,6 +16,12 @@ async function createAccount(page: Page, email: string, password: string, next =
   await page.waitForLoadState("load");
 }
 
+test("the sign-up page starts with an email given in the address (from the roadmap gate)", async ({ page }) => {
+  await page.goto("/login/new?email=gate.person%40example.com");
+  await expect(page.locator("form[data-ready=true]")).toBeAttached();
+  await expect(page.getByLabel("Email address")).toHaveValue("gate.person@example.com");
+});
+
 test("rejects a short or mismatched password, then signs in with the email", async ({ page }) => {
   const email = uniqueEmail("pw");
   const password = "correct-horse";

@@ -4,33 +4,32 @@ import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { isSupabaseConfigured } from "@/lib/store";
-import { Button } from "@/components/ui/Button";
+import Link from "next/link";
+import { AuthFrame } from "../AuthFrame";
 import { GoogleOrEmail } from "../GoogleOrEmail";
 import { SignupForm } from "./SignupForm";
 
 export const metadata: Metadata = { title: "Create an account", robots: { index: false } };
 
-export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const { next: rawNext } = await searchParams;
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string; email?: string }> }) {
+  const { next: rawNext, email } = await searchParams;
   const next = safeNext(rawNext, landingAfterSignIn("sign-up", await portfolioKindForEveryone(), isPhase2Enabled()));
   const loginHref = `/login?next=${encodeURIComponent(next)}`;
   return (
-    <div className="mx-auto max-w-md px-4 pt-16 sm:px-8 lg:pt-24">
-      <h1 className="">Create an account</h1>
-      <p className="mt-3 text-graphite">
-        {isSupabaseConfigured()
+    <AuthFrame
+      title="Create an account"
+      lead={
+        isSupabaseConfigured()
           ? "Choose a password. We'll email you once to confirm the address, and after that you log in with the password."
-          : "Choose a password. On this development server you're signed in straight away."}
-      </p>
+          : "Choose a password. On this development server you're signed in straight away."
+      }
+    >
       <GoogleOrEmail next={next} />
-      <div className="mt-8">
-        <SignupForm next={next} />
-      </div>
-      <div className="mt-6">
-        <Button href={loginHref} variant="secondary" className="w-full">
-          Log in
-        </Button>
-      </div>
-    </div>
+      <SignupForm next={next} email={email && email.length <= 254 ? email : undefined} />
+      <p className="hint">
+        Already have an account?{" "}
+        <Link href={loginHref} className="link font-semibold">Log in</Link>
+      </p>
+    </AuthFrame>
   );
 }
