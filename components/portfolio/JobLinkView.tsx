@@ -1,11 +1,25 @@
 /* eslint-disable @next/next/no-img-element -- signed Storage URLs change hourly; next/image would cache the wrong one. */
+import { Fragment } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import type { JobEdit } from "@/components/portfolio/job-ctx";
 import { ProjectCard } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
-import type { LoadedJobLink } from "@/lib/job-links";
+import type { JobLinkItem, LoadedJobLink } from "@/lib/job-links";
 import { initialsOf } from "@/lib/portfolio-profile";
+
+/**
+ * What the page is drawn from: everything `loadJobLink` gives that it reads, so the portfolio editor can draw
+ * the same page in the browser from what it holds (a whole LoadedJobLink is one).
+ */
+export type JobPageData = Pick<LoadedJobLink, "displayName" | "photoUrl" | "base" | "theme"> & {
+  link: Pick<LoadedJobLink["link"], "company" | "roleTitle" | "intro">;
+  items: Pick<JobLinkItem, "id" | "reason" | "project">[];
+};
+
+/** The intro's type: the page's paragraphs, and the editor's field in their place. */
+const INTRO_TYPE = "max-w-[40rem] text-[1.125rem] leading-relaxed text-[color:var(--pf-soft)] @3xl:text-[1.25rem]";
 
 /**
  * A per-job page (docs/phase-2.md section 8): the person, "For Lloyds Banking Group · Graduate Data
@@ -15,17 +29,26 @@ import { initialsOf } from "@/lib/portfolio-profile";
  * corner and face is a `--pf-*` or `--band-*` variable set by the person's look, so a look restyles
  * this page too. Each card opens the project with ?for=<slug>, so the project page can offer the way back.
  * Plain markup with no hooks: the public page and the owner's preview both render it on the server.
+ *
+ * `edit` is the portfolio editor's (decision 0031, "The adapter"; types in ./job-ctx.ts), which draws this
+ * page where its owner edits it. No public page passes it, so they draw exactly what they drew before.
+ * With it, each pick is the adapter's own <li> (the item that is dragged), the intro is always drawn with
+ * its field in place, the owner's parts follow the last pick, and the way to the portfolio and the
+ * sign-off are a picture of themselves.
  */
 export function JobLinkView({
   data,
   startHref = "/start",
   embedded = false,
+  edit,
 }: {
-  data: LoadedJobLink;
+  data: JobPageData;
   /** The sign-off's link to our site (absolute on a person's own host). */
   startHref?: string;
   /** Inside the app's own page frame (the owner's preview), which already has the main landmark. */
   embedded?: boolean;
+  /** The portfolio editor's slots. No public page passes it. */
+  edit?: JobEdit;
 }) {
   const Main = embedded ? "div" : "main";
   const { link, displayName, photoUrl, items, base, theme } = data;
@@ -54,12 +77,19 @@ export function JobLinkView({
             <h1 className="mt-1 font-[family-name:var(--font-display)] text-[clamp(2rem,6.5cqw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.035em] break-words text-[color:var(--pf-ink)]">
               For {heading}
             </h1>
-            {intro.length > 0 && (
-              <div data-intro className="mt-5 max-w-[40rem] space-y-3 text-[1.125rem] leading-relaxed text-[color:var(--pf-soft)] @3xl:text-[1.25rem]">
-                {intro.map((p, i) => (
-                  <p key={i}>{p}</p>
-                ))}
+            {edit ? (
+              // The paragraphs are the field's, so each carries the gap `space-y-3` gives the page's (a margin above all but the first).
+              <div data-intro className={`mt-5 ${INTRO_TYPE}`}>
+                {edit.intro({ value: link.intro, label: "Your intro to the employer", placeholder: "A line or two to the employer, in your words", paraClass: "mt-3 first:mt-0" })}
               </div>
+            ) : (
+              intro.length > 0 && (
+                <div data-intro className="mt-5 max-w-[40rem] space-y-3 text-[1.125rem] leading-relaxed text-[color:var(--pf-soft)] @3xl:text-[1.25rem]">
+                  {intro.map((p, i) => (
+                    <p key={i}>{p}</p>
+                  ))}
+                </div>
+              )
             )}
           </div>
         </header>
@@ -69,21 +99,35 @@ export function JobLinkView({
             Work picked for this role
           </h2>
           <ol className="grid gap-x-5 gap-y-8 @2xl:grid-cols-2">
-            {items.map((it) => (
-              <li key={it.id} data-card={it.id} className="flex flex-col gap-3">
-                <ProjectCard project={it.project} />
-                {it.reason.trim() && (
-                  <p data-reason className="px-1 text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">
-                    <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits: </span>
-                    {it.reason.trim()}
-                  </p>
-                )}
-              </li>
-            ))}
+            {edit
+              ? items.map((it, i) => (
+                  <Fragment key={it.id}>
+                    {edit.pick(
+                      { id: it.id, index: i, count: items.length, title: it.project.title, className: "flex flex-col gap-3" },
+                      <>
+                        {/* Inert while editing: a press on the card reaches the editor's frame, not the link. */}
+                        <ProjectCard project={it.project} inert />
+                        <Reason reason={it.reason} />
+                      </>,
+                    )}
+                  </Fragment>
+                ))
+              : items.map((it) => (
+                  <li key={it.id} data-card={it.id} className="flex flex-col gap-3">
+                    <ProjectCard project={it.project} />
+                    {it.reason.trim() && (
+                      <p data-reason className="px-1 text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">
+                        <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits: </span>
+                        {it.reason.trim()}
+                      </p>
+                    )}
+                  </li>
+                ))}
+            {edit?.owner()}
           </ol>
         </section>
 
-        <p className="mt-12">
+        <p className="mt-12" inert={edit ? true : undefined}>
           <Link
             href={base || "/"}
             className="inline-flex items-center gap-2 rounded-full bg-[var(--pf-button-bg)] px-5 py-3 text-[0.95rem] font-semibold text-[color:var(--pf-button-text)] hover:opacity-90"
@@ -93,7 +137,7 @@ export function JobLinkView({
         </p>
       </Main>
 
-      <footer className="mx-auto w-full max-w-[68rem] px-5 pt-6 pb-12 @3xl:px-10">
+      <footer inert={edit ? true : undefined} className="mx-auto w-full max-w-[68rem] px-5 pt-6 pb-12 @3xl:px-10">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-[color:var(--pf-faint)]">
           <span className="inline-flex items-center gap-1.5">
             Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
@@ -104,5 +148,16 @@ export function JobLinkView({
         </p>
       </footer>
     </div>
+  );
+}
+
+/** A pick's reason under its card, as the page draws it: only when it has one. */
+function Reason({ reason }: { reason: string }) {
+  if (!reason.trim()) return null;
+  return (
+    <p data-reason className="px-1 text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">
+      <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits: </span>
+      {reason.trim()}
+    </p>
   );
 }
