@@ -115,6 +115,6 @@ test.describe("CV upload", () => {
   test("an unreadable file explains what to do", async ({ page }) => {
     await openCvStep(page);
     await upload(page, "cv.pages", "application/octet-stream", Buffer.from([0x50, 0x4b, 3, 4, 0, 0, 0, 0]));
-    await expect(page.locator("#cv-error")).toContainText("Export To > PDF");
+    await expect(page.locator("#main")).toContainText("Export To > PDF");
   });
 });

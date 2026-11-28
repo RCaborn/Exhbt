@@ -97,7 +97,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.goto("/roadmap/new");
     await waitForBuilder(page);
     await page.getByRole("button", { name: /Continue/ }).click();
-    await expect(page.getByText("Describe the job you want.")).toBeVisible();
+    await expect(page.locator("#main").getByText("Describe the job you want.")).toBeVisible();
 
     await page.locator("#role").fill("UX researcher in a health tech company");
     await page.getByRole("button", { name: /Continue/ }).click();
@@ -108,8 +108,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.getByRole("button", { name: "Skip for now" }).click();
     await expectStep(page, 3);
     await page.getByRole("button", { name: /See my roadmap/ }).click();
-    await expect(page.getByText("Choose the option closest to where you are now.")).toBeVisible();
-    await expect(page.getByText("Add your education or skills, or go back and add your CV.")).toBeVisible();
+    await expect(page.locator("#main").getByText("Choose the option closest to where you are now.")).toBeVisible();
+    await expect(page.locator("#main").getByText("Add your education or skills, or go back and add your CV.")).toBeVisible();
     // No email in the builder: it's asked for at the project ideas.
     await expect(page.locator("input[type=email]")).toHaveCount(0);
 
@@ -134,7 +134,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     // Forward again: answers are still there.
     for (const n of [2, 3]) {
       await page.getByRole("button", { name: /Continue/ }).click();
-      await expect(page.getByText(`Step ${n} of 3`)).toBeVisible();
+      await expectStep(page, n as 2 | 3);
     }
     await expect(page.getByLabel("At university")).toBeChecked();
   });
@@ -309,8 +309,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.getByLabel("Name").fill("");
     await page.getByLabel(/LinkedIn/).fill("not a profile");
     await page.getByRole("button", { name: "Show my projects" }).click();
-    await expect(page.getByText("Enter your name.")).toBeVisible();
-    await expect(page.getByText(/Use your LinkedIn profile address/)).toBeVisible();
+    await expect(page.locator("#main").getByText("Enter your name.")).toBeVisible();
+    await expect(page.locator("#main").getByText(/Use your LinkedIn profile address/)).toBeVisible();
     await expect(page.getByLabel(/LinkedIn/)).toHaveValue("not a profile");
 
     await page.getByLabel("Name").fill("Amara Okafor");

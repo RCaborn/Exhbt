@@ -9,7 +9,7 @@ import { FileInput } from "@astryxdesign/core/FileInput";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { startRoadmap, type FormState } from "../actions";
-import { CV_ACCEPT, CvError, CvNeedsServer, extractCvTextInBrowser, readCvOnServer } from "@/lib/cv-client";
+import { CvError, CvNeedsServer, extractCvTextInBrowser, readCvOnServer } from "@/lib/cv-client";
 import { SITUATIONS, type RoadmapInput, type Situation } from "@/lib/ai/schemas";
 import { Button } from "@/components/ui/Button";
 import { TextAreaField, TextField } from "@/components/ui/Field";
@@ -213,7 +213,6 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
                     label="Your CV"
                     description="PDF, Word, text file or a photo of it."
                     placeholder={cvFileName ? "Choose a different file" : "Choose your CV"}
-                    accept={CV_ACCEPT}
                     value={null}
                     onChange={(f) => void onFile(Array.isArray(f) ? f[0] : (f ?? undefined))}
                     status={errors.cv ? { type: "error", message: errors.cv } : undefined}
