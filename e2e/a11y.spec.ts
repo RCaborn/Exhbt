@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
+import { buildRoadmap, expectStep, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -39,7 +39,7 @@ test.describe("Accessibility (WCAG 2.1 AA, automated)", () => {
     await scan("settled plan");
     for (const step of [1, 2, 3]) {
       await page.goto(`/roadmap/new?step=${step}`);
-      await expect(page.getByText(`Step ${step} of 3`)).toBeVisible();
+      await expectStep(page, step as 1 | 2 | 3);
       await expect(page.locator("form[data-ready=true]")).toBeAttached();
       const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(violations.map((v) => `step ${step} ${v.id}`)).toEqual([]);
