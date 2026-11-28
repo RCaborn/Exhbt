@@ -50,7 +50,7 @@ export function LookPreview({
           {looks.map((t) => {
             const v = themeStyle(t) as Record<string, string>;
             return (
-              <label key={t.id} className="shrink-0 cursor-pointer">
+              <label key={t.id} className="relative shrink-0 cursor-pointer">
                 <input type="radio" name="home-look" value={t.id} checked={t.id === id} onChange={() => setId(t.id)} className="peer sr-only" />
                 <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3.5 pl-1.5 text-[0.875rem] font-medium whitespace-nowrap text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-jade peer-focus-visible:outline-solid hover:border-ink">
                   <span

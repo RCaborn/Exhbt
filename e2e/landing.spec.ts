@@ -8,11 +8,12 @@ const noSideScroll = (page: import("@playwright/test").Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 test.describe("Landing: header and footer", () => {
-  test("the header has the roadmap button in the nav, and no exhbt button", async ({ page }) => {
+  test("the header's button in the nav says what the hero's says, and there is no second one", async ({ page }) => {
     await page.goto("/");
     const header = page.getByRole("banner");
-    await expect(header.getByRole("link", { name: "Build your exhbt" })).toHaveCount(0);
-    await expect(header.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Build your roadmap" })).toHaveAttribute("href", "/roadmap/new");
+    // Decision 0033 (job 6a): one action on Home, and the header repeats it. The roadmap is a beat of the page.
+    await expect(header.getByRole("link", { name: "Build your roadmap" })).toHaveCount(0);
+    await expect(header.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", "/exhbts/new");
     await expect(header.getByRole("link", { name: "Log in" })).toBeVisible();
     await expect(header.getByRole("link", { name: "What is an exhbt?" })).toBeVisible();
     await expect(header.getByRole("link", { name: /For employers/ })).toHaveCount(0);
@@ -74,7 +75,7 @@ test.describe("Landing: phone", () => {
     }
   });
 
-  test("the menu has the roadmap button, and not the exhbt button", async ({ page }) => {
+  test("the menu has the hero's button, and not the roadmap button", async ({ page }) => {
     await page.goto("/");
     const header = page.getByRole("banner");
     // The Menu button works once the page has hydrated (it has never opened without scripts); wait for that.
@@ -82,8 +83,8 @@ test.describe("Landing: phone", () => {
     await header.getByRole("button", { name: "Menu" }).click();
     const menu = header.getByRole("navigation", { name: "Main menu" });
     await expect(menu.getByRole("link", { name: "What is an exhbt?" })).toBeVisible();
-    await expect(header.getByRole("link", { name: "Build your exhbt" })).toHaveCount(0);
-    await expect(header.getByRole("link", { name: "Build your roadmap" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Build your roadmap" })).toHaveCount(0);
+    await expect(header.getByRole("link", { name: "Build your exhbt" })).toBeVisible();
     await expect(menu.getByRole("link", { name: /For employers|For universities/ })).toHaveCount(0);
     expect(await noSideScroll(page)).toBe(true);
   });
