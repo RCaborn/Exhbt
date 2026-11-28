@@ -103,7 +103,7 @@ test.describe("a publish on a plan with an address", () => {
 
   test("the link as it looks once pasted: the exhbt's preview picture, its title, its description and its host", async ({ page }) => {
     const { finish } = await show(page, "live");
-    await expect(finish.getByRole("heading", { level: 3, name: "How its link looks on LinkedIn" })).toBeVisible();
+    await expect(finish.getByRole("heading", { level: 3, name: "How it looks when you paste it" })).toBeVisible();
     const preview = finish.locator("[data-finish-preview]");
     const picture = preview.getByRole("img");
     await expect(picture).toHaveAttribute("src", /\/preview\.png/);

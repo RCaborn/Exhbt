@@ -6,13 +6,19 @@ import { publishExhbt, unpublishExhbt } from "@/app/(app)/exhbts/[id]/actions";
 import { confirmNumber, unverifiedOf } from "@/components/editor/model";
 import { ConfirmAction } from "@/components/editor/ConfirmAction";
 import { SeeYourPortfolio, WhereItGoes } from "@/components/editor/PublishWhere";
+import { Finish } from "@/components/finish/Finish";
+import { FinishPanel } from "@/components/finish/FinishPanel";
+import { freeFinish, liveChecks, liveHeadline, type LiveFinish } from "@/components/finish/words";
+import { exhbtSummary, type ExhbtDoc } from "@/lib/exhbt/blocks";
+import { headlineFor } from "@/lib/exhbt/headline";
 import { liveLine } from "@/lib/exhbt/publish-words";
+import { parseHost, portfolioHost } from "@/lib/hosts";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
 import { CopyLink } from "@/components/ui/CopyLink";
 import { pathOfNumber } from "@/lib/exhbt/verify";
 import type { FieldPath } from "@/components/portfolio/page-ctx";
-import { useEnv, useIssues, useSave, useUi } from "../context";
+import { useEnv, useIssues, useSave, useUi, type PageEditorProps } from "../context";
 import { Suggestions } from "../topbar/Suggestions";
 import { useFiles } from "../files";
 import { noteSaved } from "../pending";
@@ -26,8 +32,13 @@ import "../css/sheets.css";
  * "Review and publish" (decision 0026, "What the page does not draw"): the plan, the username, what
  * stops publishing, the numbers to check, the suggestions (decision 0032: advice, which stops nothing),
  * the tick, and Publish. A port of the classic editor's
- * publish section. Before publishing it says where the exhbt goes, on the person's portfolio, and
- * after it, that it is live there (components/editor/PublishWhere.tsx, the same in both editors).
+ * publish section. Before publishing it says where the exhbt goes, on the person's portfolio
+ * (components/editor/PublishWhere.tsx, the same in both editors).
+ *
+ * A first publish ends on the finish (components/finish, decision 0033's fourth): "It's live", the address, Copy
+ * link, the link as it looks once pasted and the one next step, over the person's page. Publishing changes to an
+ * exhbt that is already live says so here, in the sheet. On a plan that can't publish, with the portfolio switch
+ * on, the sheet is the finish's Free version: saved as a draft only they can see, and the upgrade once.
  */
 export function PublishSheet(): ReactNode {
   return (
@@ -37,7 +48,51 @@ export function PublishSheet(): ReactNode {
   );
 }
 
-type Result = { ok: true; slug: string; changed: boolean } | { ok: false; lines: string[] };
+/** `finish`: the publish ended on the finish, so the sheet's own live panel is not drawn under it. */
+type Result = { ok: true; slug: string; changed: boolean; finish: boolean } | { ok: false; lines: string[] };
+
+/**
+ * The name in the person's address, read back from where their live exhbts are (`liveBase`: https://alex.exhbt.co.uk
+ * on the live site, /p/alex in development and previews). Null when it is neither.
+ */
+function usernameOf(liveBase: string): string | null {
+  if (liveBase.startsWith("/p/")) return liveBase.slice("/p/".length) || null;
+  try {
+    const host = parseHost(new URL(liveBase).host);
+    return host.kind === "portfolio" ? host.username : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What the finish says of the exhbt just published: every fact from the copy that went out (`sent`) and the page's
+ * own props. The address is printed on the person's own host; `url` is what Copy link copies and View it opens,
+ * which is that address on the live site and this site's /p/ address in development.
+ */
+function liveFinishOf(env: PageEditorProps, sent: ExhbtDoc, slug: string, liveBase: string, username: string): LiveFinish {
+  const at = `${liveBase}/${slug}`;
+  const headline = headlineFor(sent);
+  return {
+    kind: "live",
+    title: sent.title,
+    headline: liveHeadline(env.hiddenOnPortfolio === true),
+    username,
+    path: `/${slug}`,
+    url: at.startsWith("/") ? `${window.location.origin}${at}` : at,
+    viewHref: at,
+    checks: liveChecks(env.owner.name.split(" ")[0]!, Boolean(sent.evidence)),
+    preview: {
+      src: `${at}/preview.png`,
+      alt: `The link's preview picture: ${env.owner.name}, "${sent.title}"${headline ? `, ${headline.value}` : ""}.`,
+      // As the exhbt page's generateMetadata gives them to LinkedIn and the rest.
+      title: `${sent.title} · ${env.owner.name}`,
+      description: [exhbtSummary(sent), sent.context.trim()].filter(Boolean).join(" "),
+      host: portfolioHost(username),
+    },
+    next: { label: "Add your next exhbt", href: "/exhbts/new" },
+  };
+}
 
 /** The server words one reason with "at the top", which this editor does not have. */
 const FLAGGED = /flagged number/;
@@ -53,6 +108,8 @@ function PublishBody() {
   const live = useLive();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  // The finish, while it is open: what a first publish ends on.
+  const [finish, setFinish] = useState<LiveFinish | null>(null);
   const published = live.status === "published";
   const flags = unverifiedOf(doc);
   const first = issues.all[0];
@@ -84,7 +141,10 @@ function PublishBody() {
           router.push(portfolioAt);
           return;
         }
-        setResult({ ok: true, slug: r.slug, changed: published });
+        const username = env.liveBase ? usernameOf(env.liveBase) : null;
+        const words = !published && env.liveBase && username ? liveFinishOf(env, sent, r.slug, env.liveBase, username) : null;
+        setResult({ ok: true, slug: r.slug, changed: published, finish: words !== null });
+        setFinish(words);
       } else setResult({ ok: false, lines: r.reasons });
     } catch {
       setResult({ ok: false, lines: ["Couldn't reach the server. Try again in a moment."] });
@@ -101,26 +161,37 @@ function PublishBody() {
   const reasons = result && !result.ok ? [...new Set(result.lines.map((l) => (FLAGGED.test(l) ? "Check the flagged numbers below." : l)))] : [];
 
   if (!env.canGoLive) {
+    // Portfolio first: the finish's Free version, in place. Its way back is to this exhbt's tile.
+    if (env.portfolioFirst) {
+      return (
+        <div className="xe-sheet-finish">
+          <FinishPanel words={freeFinish({ portfolioHref: portfolioAt, upgradeHref: "/account/billing" })} />
+        </div>
+      );
+    }
     return (
       <div className="xe-sheet-stack">
-        <p className="text-graphite">
-          {env.portfolioFirst ? "This exhbt is on your portfolio as a draft only you can see." : "This exhbt is a preview only: nobody else can see it."}
-        </p>
+        <p className="text-graphite">This exhbt is a preview only: nobody else can see it.</p>
         {env.planBlock && <UpgradePrompt reason={env.planBlock.reason} upgradeTo={env.planBlock.upgradeTo} />}
-        {env.portfolioFirst && (
-          <div>
-            <Button href={portfolioAt} size="sm">
-              Back to your portfolio
-            </Button>
-          </div>
-        )}
       </div>
     );
   }
 
   return (
     <div className="xe-sheet-stack">
-      {result?.ok && justUrl ? (
+      {/* A first publish ends on the finish, over the page: closing it closes this sheet with it, so the focus goes back to "Review and publish". */}
+      {finish && (
+        <Finish
+          open
+          words={finish}
+          onOpenChange={(open) => {
+            if (open) return;
+            setFinish(null);
+            ui.close();
+          }}
+        />
+      )}
+      {result?.ok && justUrl && !result.finish ? (
         <div role="status" className="xe-live">
           <p className="text-[1.25rem] font-semibold">{liveLine(result.changed, hidden)}</p>
           <p className="mt-2 text-graphite">Paste this into an application:</p>

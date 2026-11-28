@@ -268,7 +268,8 @@ export async function openPublishSheet(page: Page) {
 }
 
 /**
- * Opens "Review and publish", ticks the confirmation, presses Publish and waits for the live message.
+ * Opens "Review and publish", ticks the confirmation, presses Publish and waits for the live message: the finish's
+ * first line after a first publish, the sheet's own after publishing changes. Both are inside the sheet.
  * By default the button is exactly "Publish" and the message is "It's live on your portfolio."; pass `changes: true` to
  * accept "Publish changes" and "Your changes are live on your portfolio." too (a republish).
  */
@@ -490,9 +491,13 @@ export async function closeOpenSheet(page: Page) {
   if (await page.locator("dialog[open]").count()) await closeSheet(page);
 }
 
-/** Closes the open sheet (its "Close" button). */
+/** The finish a first publish ends on (components/finish): a dialog of its own, drawn inside the publish sheet. */
+export const finish = (page: Page) => publishSheet(page).locator('[data-finish="live"]');
+
+/** Closes the open sheet (its "Close" button). After a first publish that is the finish's: closing it closes the sheet with it. */
 export async function closeSheet(page: Page) {
-  await page.locator("dialog[open] button.xe-sheet-close").click();
+  if (await finish(page).count()) await finish(page).getByRole("button", { name: "Close" }).locator("visible=true").click();
+  else await page.locator("dialog[open] button.xe-sheet-close").click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 }
 

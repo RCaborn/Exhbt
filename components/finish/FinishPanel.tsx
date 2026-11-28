@@ -127,7 +127,7 @@ function LivePanel({ words, onClose }: { words: LiveFinish; onClose?: () => void
       <div className="flex flex-col gap-6 p-6 md:p-10">
         <section aria-labelledby="finish-preview-title" className="flex flex-col gap-3">
           <Heading level={3} id="finish-preview-title">
-            How its link looks on LinkedIn
+            How it looks when you paste it
           </Heading>
           <LinkPreview preview={words.preview} />
         </section>

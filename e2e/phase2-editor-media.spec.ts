@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { LIMITS } from "../lib/exhbt/blocks";
+import { portfolioHost } from "../lib/hosts";
 import { buildRoadmap, unlockProjects, uniqueEmail, waitForResult } from "./helpers";
 import { closeOpenSheet, editorRoot, fieldAt, fillContext, fillPlain, fillTitle, fillValid, openPublishSheet, openThingsToFix, openWorkSheet, pickImages, removeSection, publish, publishSheet, seeAsVisitor, signInAs, startFromScratch, visitorRegion, waitEditor, waitForSaved, workSheet } from "./editor";
 import { docNow, READY } from "./page-editor";
@@ -310,9 +311,12 @@ test.describe("Free, the header and the live moment", () => {
     await startFromScratch(page);
     await fillValid(page, "A live moment");
     await publish(page);
-    await expect(page.getByRole("link", { name: "/p/lois/a-live-moment" })).toBeVisible();
+    const address = page.locator('[data-finish="live"] [data-finish-address]');
+    await expect(address).toContainText(portfolioHost("lois"));
+    await expect(address).toContainText("/a-live-moment");
+    await expect(page.getByRole("link", { name: "View it" })).toHaveAttribute("href", "/p/lois/a-live-moment");
     await page.getByRole("button", { name: "Copy link" }).click();
-    await expect(page.getByText("Copied", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/p\/lois\/a-live-moment$/);
     await page.getByRole("link", { name: "View it" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "A live moment" })).toBeVisible();
