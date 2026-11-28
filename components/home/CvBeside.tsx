@@ -1,6 +1,6 @@
 import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
+import Link from "next/link";
 import { CHECKS_GUIDE } from "@/components/brand/Seal";
 import { Figure } from "@/components/portfolio/exhbt-parts";
 import type { DemoExhbt, PortfolioOwner } from "@/lib/exhbt";
@@ -61,7 +61,7 @@ export function CvBeside({ owner, exhbt }: { owner: PortfolioOwner; exhbt: DemoE
         </div>
         <Text as="p" display="block" color="secondary" className="mt-6">
           {owner.name}, her CV and her project are made up.{" "}
-          <Link href={CHECKS_GUIDE} type="inherit" hasUnderline>
+          <Link href={CHECKS_GUIDE} className="link text-ink">
             How employers read an exhbt
           </Link>
         </Text>

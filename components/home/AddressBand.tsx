@@ -1,10 +1,13 @@
+import Link from "next/link";
 import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { MediaTheme } from "@astryxdesign/core/theme";
 import { AddressLine } from "@/components/brand/AddressLine";
 import { PLAN_NAMES } from "@/lib/entitlements";
 import { portfolioHost } from "@/lib/hosts";
+
+/** A link on ink: white, with an underline that turns mint under the pointer. */
+const ON_INK_LINK = "font-semibold text-white underline decoration-graphite decoration-2 underline-offset-4 hover:decoration-mint";
 
 /** Where the one link goes, in the order a student meets them. */
 const PLACES = ["On your CV", "On LinkedIn, under Featured", "In your email signature"];
@@ -36,7 +39,7 @@ export function AddressBand({ username }: { username: string }) {
               <Text as="p" display="block" color="secondary" className="mt-4 max-w-[32rem]">
                 Pick a name and your portfolio is at {portfolioHost("name")}. Your address comes with {PLAN_NAMES.premium} and{" "}
                 {PLAN_NAMES.max}; on {PLAN_NAMES.free} you can try an exhbt and preview your page first.{" "}
-                <Link href="/pricing" type="inherit" hasUnderline>
+                <Link href="/pricing" className={ON_INK_LINK}>
                   Compare plans
                 </Link>
               </Text>
@@ -52,7 +55,7 @@ export function AddressBand({ username }: { username: string }) {
           </div>
           <Text as="p" display="block" color="secondary" className="mt-8">
             {host} is a made-up example.{" "}
-            <Link href="/demo" type="inherit" hasUnderline>
+            <Link href="/demo" className={ON_INK_LINK}>
               Open her portfolio
             </Link>
           </Text>
