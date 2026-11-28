@@ -158,6 +158,175 @@ const recordMotion = (page: Page) =>
   }, FRAMES);
 const frameMotion = (page: Page) => page.evaluate(() => (window as unknown as { __motion: { ms: unknown; props: string[] }[] }).__motion);
 
+/* The no-flicker check's walk to a boundary and its trembling there, with what each move does recorded in the page. */
+
+type Point = { x: number; y: number };
+/** The trembles on a boundary, 2px either side; and the walk's moves between two reads of the recorder. */
+const TREMBLES = 40;
+const MOVES_PER_READ = 16;
+/** A walk, as the recorder saw it: the place it started from and the place now; the moves shown to the page and those stopped; the move the place changed on, to what, and where the page saw that move. */
+type Walked = { start: number | null; place: number | null; shown: number; stopped: number; crossed: { move: number; place: number | null; x: number; y: number } | null };
+/** The trembling and the 400ms after it, as the recorder saw them: the moves; the place at rest, after each move and at each of the engine's own updates; each change to data-xe-place, and each style a section was given. */
+type Trembled = {
+  place: number | null;
+  moves: number;
+  places: { move: number; place: number | null; by: "rest" | "move" | "engine" }[];
+  marks: { move: number; from: string | null; to: string | null }[];
+  slides: { move: number; id: string; style: string | null }[];
+};
+type Recorder = { walk(): number | null; walked(): Walked; tremble(): void; trembled(): Trembled };
+/** Where a walk found the place changed: the pixel, the place it changed to, and the walk's step, a pixel along its line. */
+type Boundary = { at: Point; crossed: number | null; step: Point };
+
+/**
+ * The no-flicker check's recorder, in the page, for the drag in progress: what each pointer move does to the place, kept
+ * there so that no move waits for a read. A read is a round trip, and WebKit's are slow: one after every pixel of the walks
+ * took the gallery's and Event's checks past their 90s on CI runners (28 Nov). Each mousemove is counted before any of the
+ * page's listeners hears it (on the window, capturing), and the place is read once the drag has followed it (on the
+ * document, where dnd-kit's MouseSensor listens, added after it). The drag follows the mousemove, not the pointermove that
+ * comes before it. The engine's own update of the place, data-xe-place on the main column, is recorded as it comes too, so
+ * a change between two moves, or after the last, is not missed.
+ *  - walk(), then the walk's moves: once the place has changed, the moves still on their way are stopped on the window,
+ *    before the drag hears them, so the drag rests where the place changed, as if the walk had stopped on that pixel.
+ *    walked() says where.
+ *  - tremble(), then the trembles: every place is kept, with the move it came on, and every change to data-xe-place or to
+ *    a section's style. trembled() returns them.
+ */
+const recordPlaces = (page: Page) =>
+  page.evaluate((sel) => {
+    const main = document.querySelector<HTMLElement>("[data-xe-drag]")!;
+    const now = () => window.__exhbtDrag?.state()?.place ?? null;
+    let mode: "off" | "walk" | "tremble" = "off";
+    let start: number | null = null;
+    let moves = 0;
+    let stopped = 0;
+    let at = { x: NaN, y: NaN };
+    let crossed: Walked["crossed"] = null;
+    let places: Trembled["places"] = [];
+    let marks: Trembled["marks"] = [];
+    let slides: Trembled["slides"] = [];
+    const saw = (place: number | null, by: "move" | "engine") => {
+      if (mode === "walk") {
+        if (!crossed && place !== start) crossed = { move: moves, place, ...at };
+      } else if (mode === "tremble") places.push({ move: moves, place, by });
+    };
+    const gate = (e: Event) => {
+      if (mode === "walk" && crossed) {
+        e.stopImmediatePropagation();
+        if (e.type === "mousemove") stopped += 1;
+      } else if (e.type === "mousemove") {
+        moves += 1;
+        at = { x: (e as MouseEvent).clientX, y: (e as MouseEvent).clientY };
+      }
+    };
+    window.addEventListener("pointermove", gate, true);
+    window.addEventListener("mousemove", gate, true);
+    document.addEventListener("mousemove", () => saw(now(), "move"));
+    // Several changes in one batch: each record's old value is the one before it, the attribute now the one after the last.
+    new MutationObserver((list) =>
+      list.forEach((m, i) => {
+        const to = i + 1 < list.length ? list[i + 1]!.oldValue : main.getAttribute("data-xe-place");
+        if (mode === "tremble") marks.push({ move: moves, from: m.oldValue, to });
+        saw(to === null ? null : Number(to), "engine");
+      }),
+    ).observe(main, { attributes: true, attributeFilter: ["data-xe-place"], attributeOldValue: true });
+    const styles = new MutationObserver((list) => {
+      if (mode === "tremble") for (const m of list) slides.push({ move: moves, id: (m.target as HTMLElement).dataset.sectionId!, style: (m.target as HTMLElement).getAttribute("style") });
+    });
+    document.querySelectorAll(sel).forEach((el) => styles.observe(el, { attributes: true, attributeFilter: ["style"] }));
+    (window as unknown as { __exhbtFlicker: Recorder }).__exhbtFlicker = {
+      walk: () => {
+        mode = "walk";
+        start = now();
+        moves = 0;
+        stopped = 0;
+        crossed = null;
+        return start;
+      },
+      walked: () => {
+        const w: Walked = { start, place: now(), shown: moves, stopped, crossed };
+        if (crossed) mode = "off";
+        return w;
+      },
+      tremble: () => {
+        mode = "tremble";
+        moves = 0;
+        places = [{ move: 0, place: now(), by: "rest" }];
+        marks = [];
+        slides = [];
+      },
+      trembled: () => {
+        mode = "off";
+        return { place: now(), moves, places, marks, slides };
+      },
+    };
+  }, FRAMES);
+/** One thing asked of the recorder in the page: one round trip. */
+const recorder = <K extends keyof Recorder>(page: Page, what: K) =>
+  page.evaluate((k) => (window as unknown as { __exhbtFlicker: Recorder }).__exhbtFlicker[k](), what) as Promise<ReturnType<Recorder[K]>>;
+
+/**
+ * Walks the pointer a pixel at a time from one point towards another until the place changes, with nothing read between
+ * two moves: the recorder stops the walk on the pixel the place changed on, and is asked every 16 moves whether it has.
+ */
+async function walkToBoundary(page: Page, from: Point, to: Point, where: string): Promise<Boundary> {
+  await page.mouse.move(from.x, from.y, { steps: 10 });
+  const start = await recorder(page, "walk");
+  const n = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y));
+  const point = (i: number): Point => ({ x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n });
+  let sent = 0;
+  let w: Walked;
+  do {
+    for (const last = Math.min(n, sent + MOVES_PER_READ); sent < last; ) {
+      const p = point(++sent);
+      await page.mouse.move(p.x, p.y);
+    }
+    w = await recorder(page, "walked");
+  } while (!w.crossed && sent < n);
+  expect(w.place, `${where}: the pointer crossed a boundary`).not.toBe(start);
+  const k = w.crossed!.move;
+  const at = point(k);
+  // The recorder's own check, that it saw the walk as it was: each move sent reached the page, the place changed on the k-th
+  // the drag was shown, which is where the walk's k-th move went, and the drag was shown none after it.
+  expect(
+    { heard: w.shown + w.stopped, shown: w.shown, near: Math.abs(w.crossed!.x - at.x) <= 1 && Math.abs(w.crossed!.y - at.y) <= 1, place: w.place },
+    `${where}: the walk's ${sent} moves, as the page heard them (the place changed on move ${k}, which the page saw at ${w.crossed!.x},${w.crossed!.y} and the walk sent to ${at.x.toFixed(1)},${at.y.toFixed(1)})`,
+  ).toEqual({ heard: sent, shown: k, near: true, place: w.crossed!.place });
+  return { at, crossed: w.place, step: { x: (to.x - from.x) / n, y: (to.y - from.y) / n } };
+}
+
+/** A move of the trembling, as a failure names it: 1 to 40 go 2px back from the boundary (odd) and 2px on past it (even), the 41st back onto it. */
+const trembleMove = (k: number) => (k === 0 ? "at rest, before the first tremble" : k <= TREMBLES ? `tremble ${k} of ${TREMBLES}, 2px ${k % 2 ? "back" : "on"}` : "back on the boundary, or in the 400ms after");
+
+/**
+ * Rests on the boundary a walk found, trembles 2px either side of it 40 times along the walk's line, comes back onto it and
+ * waits 400ms, with nothing read until the end. Then: the place never changed, not even for a moment between two moves, nor
+ * did data-xe-place, and no section was given a new transform.
+ */
+async function trembleOn(page: Page, { at: p, crossed, step: u }: Boundary, where: string) {
+  await page.waitForTimeout(250);
+  await recorder(page, "tremble");
+  for (let i = 0; i < TREMBLES; i++) {
+    const d = i % 2 ? 2 : -2;
+    await page.mouse.move(p.x + u.x * d, p.y + u.y * d);
+  }
+  await page.mouse.move(p.x, p.y);
+  await page.waitForTimeout(400);
+  const t = await recorder(page, "trembled");
+  const changed = t.places.filter((s) => s.place !== crossed).map((s) => `${trembleMove(s.move)}: ${s.by === "engine" ? "the engine moved the place to" : "the place was"} ${s.place}`);
+  expect(changed, `${where}: the place stays ${crossed}`).toEqual([]);
+  expect(
+    {
+      places: t.marks.map((m) => `${trembleMove(m.move)}: data-xe-place went from ${m.from} to ${m.to}`),
+      slides: t.slides.map((s) => `${trembleMove(s.move)}: ${s.id} was given style="${s.style}"`),
+    },
+    where,
+  ).toEqual({ places: [], slides: [] });
+  expect(t.place, where).toBe(crossed);
+  // The recorder's own check: it heard each move, and read the place after each.
+  expect({ moves: t.moves, reads: t.places.filter((s) => s.by === "move").length }, `${where}: the ${TREMBLES + 1} moves, as the page heard them`).toEqual({ moves: TREMBLES + 1, reads: TREMBLES + 1 });
+}
+
 const axe = async (page: Page, where: string) => {
   const { violations } = await new AxeBuilder({ page }).include(READY).withTags(WCAG).analyze();
   expect(violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
@@ -781,43 +950,11 @@ test.describe("dragging with a mouse", () => {
       const R = union(ids(pair.right).map((id) => at[id]!));
       const mover = order[order.length - 1]!;
       await pickUp(page, mover);
-      // Counts every change of place, and every time a section is given a new transform.
-      await page.evaluate((sel) => {
-        const w = window as unknown as { __places: number; __slides: number };
-        w.__places = 0;
-        w.__slides = 0;
-        const main = document.querySelector<HTMLElement>("[data-xe-drag]")!;
-        new MutationObserver(() => (w.__places += 1)).observe(main, { attributes: true, attributeFilter: ["data-xe-place"] });
-        const slides = new MutationObserver((list) => (w.__slides += list.length));
-        document.querySelectorAll(sel).forEach((el) => slides.observe(el, { attributes: true, attributeFilter: ["style"] }));
-      }, FRAMES);
-      const seen = () => page.evaluate(() => ({ places: (window as unknown as { __places: number }).__places, slides: (window as unknown as { __slides: number }).__slides }));
+      // Every place, every change of it and every new transform a section is given, recorded in the page as each move comes.
+      await recordPlaces(page);
 
       /** Walks the pointer a pixel at a time towards a point until the place changes, then rests there and trembles 2px either side, 40 times. */
-      async function restOnBoundary(from: { x: number; y: number }, to: { x: number; y: number }, where: string) {
-        await page.mouse.move(from.x, from.y, { steps: 10 });
-        const start = await place(page);
-        const n = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y));
-        let p = from;
-        for (let i = 1; i <= n && (await place(page)) === start; i++) {
-          p = { x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n };
-          await page.mouse.move(p.x, p.y);
-        }
-        expect(await place(page), `${where}: the pointer crossed a boundary`).not.toBe(start);
-        const crossed = await place(page);
-        const ux = (to.x - from.x) / n;
-        const uy = (to.y - from.y) / n;
-        await page.waitForTimeout(250);
-        const before = await seen();
-        for (let i = 0; i < 40; i++) {
-          const d = i % 2 ? 2 : -2;
-          await page.mouse.move(p.x + ux * d, p.y + uy * d);
-        }
-        await page.mouse.move(p.x, p.y);
-        await page.waitForTimeout(400);
-        expect(await seen(), where).toEqual(before);
-        expect(await place(page), where).toBe(crossed);
-      }
+      const restOnBoundary = async (from: Point, to: Point, where: string) => trembleOn(page, await walkToBoundary(page, from, to, where), where);
 
       const mid = L.y + Math.min(L.h, R.h) / 2;
       await restOnBoundary({ x: L.x + L.w * 0.55, y: mid }, { x: R.x + R.w * 0.45, y: mid }, "beside a pair, across its gap");
