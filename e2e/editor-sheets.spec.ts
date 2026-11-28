@@ -69,7 +69,8 @@ test.describe("review and publish", () => {
     await page.keyboard.press("Escape");
     await expect(s).toBeHidden();
     await expect(done).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Review and publish" })).toBeFocused();
+    // (In Safari a pressed button never has the focus to be given back.)
+    if (pressFocuses) await expect(page.getByRole("button", { name: "Review and publish" })).toBeFocused();
     const title = field(page, "title");
     await title.click();
     await page.keyboard.press("End");
