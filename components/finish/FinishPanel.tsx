@@ -42,7 +42,7 @@ function Close({ onClose }: { onClose?: () => void }) {
  * alone, with no overlay round it, so the publish step can end on it in place; `Finish` puts it over a page.
  *
  * It is announced: its title takes focus, and one status line inside it says what happened (inside, because
- * everything outside a modal is hidden from a screen reader). The same line says "Link copied".
+ * everything outside a modal is hidden from a screen reader). Copy link says "Link copied" on the button and in a toast.
  */
 export function FinishPanel({ words, onClose }: { words: FinishWords; onClose?: () => void }) {
   return words.kind === "live" ? <LivePanel words={words} onClose={onClose} /> : <FreePanel words={words} onClose={onClose} />;
@@ -68,21 +68,16 @@ function LivePanel({ words, onClose }: { words: LiveFinish; onClose?: () => void
     return () => clearTimeout(timer.current);
   }, [words.title, link]);
 
+  // "Link copied" is said by a toast, which Astryx draws inside the open dialog, so a screen reader hears it there.
   async function copy() {
     try {
       await navigator.clipboard.writeText(words.url);
       setCopied(true);
-      setSaid("Link copied");
       say("Link copied");
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
-        setCopied(false);
-        setSaid("");
-      }, COPIED_MS);
+      timer.current = setTimeout(() => setCopied(false), COPIED_MS);
     } catch {
-      const sorry = `We couldn't copy it. The link is ${words.url}`;
-      setSaid(sorry);
-      fail(sorry);
+      fail(`We couldn't copy it. The link is ${words.url}`);
     }
   }
 

@@ -62,6 +62,11 @@ test.describe("a publish on a plan with an address", () => {
     });
     expect(sizes.address).toBeGreaterThan(sizes.title);
 
+    // The spacing tokens the finish names resolve under the theme: the dialog keeps a height cap inside the window.
+    const cap = await finish.evaluate((d) => ({ max: getComputedStyle(d).maxHeight, step: getComputedStyle(d).getPropertyValue("--spacing-3").trim() }));
+    expect(parseFloat(cap.max)).toBeLessThan(900);
+    expect(cap.step).not.toBe("");
+
     // One green button, and it is Copy link.
     await expect(primaries(page)).toHaveCount(1);
     await expect(primaries(page)).toHaveAccessibleName("Copy link");
@@ -73,9 +78,9 @@ test.describe("a publish on a plan with an address", () => {
     const { finish } = await show(page, "live");
     await finish.getByRole("button", { name: "Copy link" }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`https://${LINK}`);
-    // Said inside the dialog, where a screen reader can hear it, and on the button.
-    await expect(finish.locator("[data-finish-said]")).toHaveText("Link copied");
+    // Said on the button, and by a toast drawn inside the dialog, where a screen reader can hear it.
     await expect(finish.getByRole("button", { name: "Link copied" })).toBeVisible();
+    await expect(finish.locator(".astryx-toast").filter({ hasText: "Link copied" })).toBeVisible();
     // Then it offers to copy again.
     await expect(finish.getByRole("button", { name: "Copy link" })).toBeVisible({ timeout: 6000 });
   });
@@ -86,8 +91,14 @@ test.describe("a publish on a plan with an address", () => {
     });
     const { finish } = await show(page, "live");
     await finish.getByRole("button", { name: "Copy link" }).click();
-    await expect(finish.locator("[data-finish-said]")).toHaveText(`We couldn't copy it. The link is https://${LINK}`);
+    // An error toast inside the dialog: it stays until it is dismissed, and it can be.
+    const sorry = finish.locator(".astryx-toast").filter({ hasText: `We couldn't copy it. The link is https://${LINK}` });
+    await expect(sorry).toBeVisible();
     await expect(finish.getByRole("button", { name: "Copy link" })).toBeVisible();
+    await page.waitForTimeout(6000);
+    await expect(sorry).toBeVisible();
+    await finish.getByRole("button", { name: "Dismiss notification" }).click();
+    await expect(sorry).toBeHidden();
   });
 
   test("the link as it looks once pasted: the exhbt's preview picture, its title, its description and its host", async ({ page }) => {
@@ -163,6 +174,7 @@ test.describe("a publish on a plan with an address", () => {
         slow: seconds(root.getPropertyValue("--duration-slow")),
       };
     });
+    expect(css.medium).toBeGreaterThan(0);
     expect(css.tick).toBeCloseTo(css.medium, 3);
     expect(css.address).toBeCloseTo(css.slow, 3);
     // It runs once and rests: nothing is left running.
@@ -244,7 +256,7 @@ test.describe("on a phone", () => {
     expect(box!.x + box!.width).toBeLessThanOrEqual(390);
     expect(await finish.locator("[data-finish]").evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
     await finish.getByRole("button", { name: "Copy link" }).click();
-    await expect(finish.locator("[data-finish-said]")).toHaveText("Link copied");
+    await expect(finish.getByRole("button", { name: "Link copied" })).toBeVisible();
     // The next step is in the sheet, a scroll away.
     const next = finish.getByRole("link", { name: "Add your next exhbt" });
     await next.scrollIntoViewIfNeeded();

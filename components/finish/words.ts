@@ -63,7 +63,10 @@ export type FinishWords = LiveFinish | FreeFinish;
 /** The first line. A hidden exhbt is live at its link and not on the portfolio's home page, and the line says so. */
 export const liveHeadline = (hidden: boolean): string => liveLine(false, hidden);
 
-/** The checks as the exhbt's own page prints them (ProjectView): confirmed by its author, its file if it has one, our checks. */
+/**
+ * The checks as a published exhbt's own page prints them (ProjectView): confirmed by its author, its file if it has
+ * one, and our checks, which run at every publish. Only for an exhbt that has just been published.
+ */
 export function liveChecks(firstName: string, hasSource: boolean): string[] {
   return [`Confirmed by ${firstName}`, ...(hasSource ? ["Source attached"] : []), "Checked by exhbt"];
 }
