@@ -35,8 +35,11 @@ test.describe("My roadmaps", () => {
     const a = await roadmapWithIdeas(page, "Junior data analyst");
     const b = await roadmapWithIdeas(page, "Product analyst");
 
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Roadmaps" }).click();
-    await expect(page).toHaveURL(/\/roadmap$/);
+    // The dev server compiles /roadmap on this first visit and may reload the page under the click: press again until it lands.
+    await expect(async () => {
+      await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Roadmaps" }).click();
+      await expect(page).toHaveURL(/\/roadmap$/, { timeout: 5000 });
+    }).toPass({ timeout: 30_000 });
     await expect(page.getByRole("heading", { level: 1, name: "Your roadmaps" })).toBeVisible();
     const items = page.getByRole("list", { name: "Your roadmaps" }).getByRole("listitem");
     await expect(items).toHaveCount(2);

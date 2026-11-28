@@ -5,6 +5,8 @@ import { BuildThis, type BuildState } from "@/components/roadmap/BuildThis";
 import { IdeaCard } from "@/components/roadmap/IdeaCard";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
+import { Page } from "@/components/ui/Page";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
@@ -43,33 +45,25 @@ export default async function SavedIdeasPage({ searchParams }: { searchParams: P
   };
 
   return (
-    <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
-      <div className="mx-auto max-w-[52rem]">
-        <p className="text-sm font-semibold">
-          <Link href="/roadmap" className="link text-graphite">
-            Your roadmaps
-          </Link>
-        </p>
-        <h1 className="mt-2">Saved ideas</h1>
-        <p className="mt-2 text-graphite">Project ideas you&rsquo;ve kept from any of your roadmaps. A saved idea stays as it was, even if you swap it in the roadmap.</p>
-
-        {!canSave.ok && <UpgradePrompt reason={canSave.reason} upgradeTo={canSave.upgradeTo} className="mt-6" />}
-        {full && (
-          <p role="alert" className="mt-6 rounded-[var(--radius)] border border-error/40 bg-surface px-4 py-3 text-error">
-            Your saved list is full. Remove an idea to save another.
-          </p>
-        )}
+    <Page
+      title="Saved ideas"
+      lead="Project ideas you’ve kept from any of your roadmaps. A saved idea stays as it was, even if you swap it in the roadmap."
+      back={{ href: "/roadmap", label: "Your roadmaps" }}
+      measure="list"
+    >
+        {!canSave.ok && <UpgradePrompt reason={canSave.reason} upgradeTo={canSave.upgradeTo} />}
+        {full && <Notice status="error" title="Your saved list is full. Remove an idea to save another." />}
 
         {all.length === 0 ? (
           canSave.ok && (
-            <p className="mt-8 rounded-[16px] border border-line bg-surface p-6 text-graphite">
+            <p className="text-graphite">
               Nothing saved yet. Open the Projects view of a roadmap and choose &ldquo;Save idea&rdquo; on any idea you want to keep.
             </p>
           )
         ) : (
           <>
             {jobs.length > 1 && (
-              <nav aria-label="Filter by job" className="mt-6">
+              <nav aria-label="Filter by job">
                 <ul className="flex flex-wrap gap-2">
                   <FilterLink href="/roadmap/saved" current={!selected}>
                     All jobs
@@ -82,7 +76,7 @@ export default async function SavedIdeasPage({ searchParams }: { searchParams: P
                 </ul>
               </nav>
             )}
-            <ol aria-label="Saved ideas" className="mt-6 space-y-4">
+            <ol aria-label="Saved ideas" className="space-y-4">
               {shown.map((s) => (
                 <li key={s.id}>
                   <IdeaCard
@@ -115,8 +109,7 @@ export default async function SavedIdeasPage({ searchParams }: { searchParams: P
             </ol>
           </>
         )}
-      </div>
-    </div>
+    </Page>
   );
 }
 

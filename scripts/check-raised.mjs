@@ -19,7 +19,6 @@ const BASELINE = new Set([
   "app/(app)/portfolio/StepProjects.tsx",
   "app/(app)/portfolio/TileEditor.tsx",
   "app/(app)/roadmap/new/page.tsx",
-  "app/(app)/roadmap/page.tsx",
   "app/(app)/team/accept/page.tsx",
   "app/(marketing)/what-is-an-exhbt/page.tsx",
   "app/globals.css",

@@ -3,6 +3,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
+import { PortfolioPreview } from "@/components/billing/PortfolioPreview";
+import { Page, PageSection } from "@/components/ui/Page";
+import { portfolioHost } from "@/lib/hosts";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { BILLING_PERIOD, PLAN_NAMES, PRICES, planFeatures, type Plan } from "@/lib/entitlements";
@@ -42,30 +46,36 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const devTools = process.env.NODE_ENV !== "production" && !isSupabaseConfigured();
   const message = status ? STATUS[status] : undefined;
   const other: PaidPlan = plan === "max" ? "premium" : "max";
+  // Free: their own page at the address they would get. Paid and just back from Stripe: what comes next.
+  const store = getStore();
+  const [profile, exhbts] = plan === "free" ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
+  const paidNow = status === "success" && (plan === "premium" || plan === "max");
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-12 pb-24 sm:px-8 lg:pt-16">
-      <p>
-        <Link href="/account" className="link text-sm">Account</Link>
-      </p>
-      <h1 className="mt-2">Billing</h1>
-
-      {message && (
-        <p role="status" className="mt-6 rounded-[14px] border border-line bg-wash px-4 py-3">
-          {message}
-        </p>
+    <Page title="Billing" back={{ href: "/account", label: "Account" }}>
+      {paidNow ? (
+        <Notice status="success" title={`You're on ${PLAN_NAMES[plan]}. Next: choose your address, then publish.`} />
+      ) : (
+        message && <Notice status={status === "success" ? "success" : status === "error" ? "error" : "info"} title={message} />
       )}
       {status === "success" && (await portfolioKind(await isAdmin(user))) === "page" && (
-        <div className="mt-3">
+        <div>
           <Button href="/portfolio" size="sm">Back to your portfolio</Button>
         </div>
       )}
 
-      <section aria-labelledby="current" className="mt-10">
-        <h2 id="current" className="text-[1.375rem]">
-          Your plan: <span data-testid="current-plan">{PLAN_NAMES[plan]}</span>
-        </h2>
-        <FeatureList items={planFeatures(plan === "institutional" ? "max" : plan)} className="mt-4" />
+      {plan === "free" && (
+        <PageSection id="online" title="Put your portfolio online" lead="This is your page at the address you would get. Choose a plan below to publish it.">
+          <PortfolioPreview
+            host={portfolioHost(profile?.username || "your-name")}
+            name={profile?.name ?? ""}
+            titles={exhbts.map((e) => e.doc.title).filter(Boolean)}
+          />
+        </PageSection>
+      )}
+
+      <PageSection id="current" title={<>Your plan: <span data-testid="current-plan">{PLAN_NAMES[plan]}</span></>}>
+        <FeatureList items={planFeatures(plan === "institutional" ? "max" : plan)} />
         {plan === "institutional" && <p className="mt-4 text-graphite">Your university&rsquo;s licence covers this. There&rsquo;s nothing to pay.</p>}
         {live?.renewsAt && (
           <p className="mt-4 text-graphite">
@@ -74,18 +84,17 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               : `Renews on ${dateFormat.format(new Date(live.renewsAt))}.`}
           </p>
         )}
-      </section>
+      </PageSection>
 
       {plan !== "institutional" && (
-        <section aria-labelledby="change" className="mt-12 border-t border-line pt-8">
-          <h2 id="change" className="text-[1.375rem]">{paidByStripe ? "Change or cancel" : plan === "free" ? "Upgrade" : "Change plan"}</h2>
+        <PageSection id="change" title={paidByStripe ? "Change or cancel" : plan === "free" ? "Upgrade" : "Change plan"}>
           {!stripeOn ? (
-            <p className="mt-3">
+            <p>
               Payments aren&rsquo;t open yet. See what each plan includes on the <Link href="/pricing" className="link">pricing page</Link>.
             </p>
           ) : paidByStripe ? (
             <>
-              <p className="mt-3">Change your card, see invoices or cancel in Stripe&rsquo;s billing page.</p>
+              <p>Change your card, see invoices or cancel in Stripe&rsquo;s billing page.</p>
               <div className="mt-4 flex flex-wrap gap-3">
                 <form action={openPortal.bind(null, false)}>
                   <Button type="submit" variant="primary">Manage billing</Button>
@@ -96,9 +105,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               </div>
             </>
           ) : (
-            <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+            <ul className="grid gap-4 sm:grid-cols-2">
               {PAID_PLANS.map((p) => (
-                <li key={p} className="flex flex-col rounded-[16px] border border-line bg-surface p-5">
+                <li key={p} className="flex flex-col rounded-[var(--radius-container)] border border-line bg-surface p-5">
                   <h3>{PLAN_NAMES[p]}</h3>
                   <p className="mt-1 text-graphite">
                     <span className="font-mono text-ink">{PRICES[p]}</span> a {BILLING_PERIOD}
@@ -115,11 +124,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             If you move to a smaller plan, nothing is deleted. Your portfolio shows your first exhbts in the order you
             set, up to the new plan&rsquo;s limit, and the rest stay in your account to publish again if you upgrade.
           </p>
-        </section>
+        </PageSection>
       )}
 
       {devTools && (
-        <section aria-labelledby="dev-plan" className="mt-12 rounded-[16px] border border-dashed border-field p-5">
+        <section aria-labelledby="dev-plan" className="rounded-[var(--radius-container)] border border-dashed border-field p-5">
           <h2 id="dev-plan" className="text-base font-semibold">Development: set plan</h2>
           <p className="mt-1 text-sm text-graphite">Only on a local server without Supabase. It changes the plan straight away, with no payment.</p>
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-labelledby="dev-plan">
@@ -131,6 +140,6 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           </div>
         </section>
       )}
-    </div>
+    </Page>
   );
 }
