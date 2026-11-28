@@ -50,7 +50,7 @@ Tokens live in the `@theme` block of `app/globals.css`. The same values feed the
 
 ## Shape and depth
 - Buttons, tags and the start form are pills. Inputs and small panels 14px; cards 16–24px.
-- Shadows are soft and neutral, only on raised artifacts. Cards are otherwise flat with a `line` edge.
+- Shadows are soft and neutral. The work in its frame takes the pack shadow, and what floats takes Astryx's own elevation. A button, a card that lies in the page and the top bar take the light satin finish (decision 0034): a soft shadow, a top light on the mint button, a card ground that falls a whisper towards its foot. It comes from the theme's tokens (`--exhbt-finish-*`, `--exhbt-shadow-*`), never from a screen's own file. No gloss, glass, blur or glow. A person's own page takes none of it.
 - One content width on marketing pages (`max-w-[72rem]`), so every section shares its left and right edges.
 
 ## Motion
@@ -166,4 +166,4 @@ An exhbt has one of three layouts (decision 0024, `lib/exhbt/formats.ts`); the s
 Same palette in plain hex; table layout; one primary mint button with ink text. The header is the mark as a PNG (`public/brand/exhbt-mark.png`, since email clients strip SVG) beside the wordmark. Every email has unsubscribe and privacy links. Template: `lib/email/templates/roadmap-ready.ts`; preview locally at `/dev/emails`.
 
 ## Banned
-Eyebrow labels; decorative 01/02/03 numbering; icon+heading+text card grids; hero stat strips; fabricated metrics, testimonials or logos; gradients (the highlighter is a flat stroke); glass; emoji icons; stock photos of people; carousels; three or more consecutive left/right zigzag sections (garden "zigzag monotony"); a large headline beside a small floating paragraph (garden "split-header filler"); different labels for the same action.
+Eyebrow labels; decorative 01/02/03 numbering; icon+heading+text card grids; hero stat strips; fabricated metrics, testimonials or logos; gradients, except the three of the satin finish, which are theme tokens (decision 0034); the highlighter is a flat stroke; glass; emoji icons; stock photos of people; carousels; three or more consecutive left/right zigzag sections (garden "zigzag monotony"); a large headline beside a small floating paragraph (garden "split-header filler"); different labels for the same action.

@@ -307,6 +307,15 @@
     --exhbt-hero-size: clamp(3rem, 8.4vw, 6rem);
     --exhbt-content-width: 72rem;
     --exhbt-gutter: clamp(1rem, 4vw, 2rem);
+    --exhbt-finish-light: linear-gradient(180deg, rgb(255 255 255 / 0.22) 0%, rgb(255 255 255 / 0) 62%);
+    --exhbt-shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 1px 2px rgb(14 15 18 / 0.10);
+    --exhbt-shadow-primary-hover: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 1px 2px rgb(14 15 18 / 0.12), 0 3px 8px -3px rgb(14 15 18 / 0.14);
+    --exhbt-shadow-button: 0 1px 2px rgb(14 15 18 / 0.10);
+    --exhbt-button-moves: background-image, background-color, color, opacity, transform, box-shadow;
+    --exhbt-finish-surface: linear-gradient(180deg, rgb(14 15 18 / 0) 45%, rgb(14 15 18 / 0.012) 100%);
+    --exhbt-shadow-rest: 0 1px 2px rgb(14 15 18 / 0.05), 0 10px 24px -10px rgb(14 15 18 / 0.13);
+    --exhbt-shadow-bar: 0 8px 22px -12px rgb(14 15 18 / 0.17);
+    --exhbt-finish-ground: linear-gradient(180deg, color-mix(in srgb, #4FE9B4 5%, #FFFFFF) 0%, #FFFFFF 72%);
   }
 
   :scope {
@@ -470,16 +479,41 @@
   .astryx-button {
     border-radius: 9999px;
     font-weight: 600;
+    transition-property: var(--exhbt-button-moves);
     --_button-radius: 9999px;
   }
 
   .astryx-button[data-variant="primary"] {
     background-color: #4FE9B4;
     color: #0E0F12;
+    background-image: var(--exhbt-finish-light);
+    box-shadow: var(--exhbt-shadow-primary);
   }
 
   .astryx-button[data-variant="primary"]:hover:where(:not(:disabled,[aria-disabled="true"])) {
     background-color: #36DDA4;
+    background-image: var(--exhbt-finish-light), linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover));
+    box-shadow: var(--exhbt-shadow-primary-hover);
+  }
+
+  .astryx-button[data-variant="primary"]:active {
+    background-image: linear-gradient(var(--color-overlay-pressed), var(--color-overlay-pressed));
+    box-shadow: none;
+  }
+
+  .astryx-button[data-variant="primary"]:is([data-astryx-press="fading"]) {
+    background-image: var(--exhbt-finish-light), var(--_press-paint-image);
+    box-shadow: var(--exhbt-shadow-primary);
+  }
+
+  .astryx-button[data-variant="primary"]:is([data-astryx-press="on"]) {
+    background-image: var(--_press-paint-image);
+    box-shadow: none;
+  }
+
+  .astryx-button[data-variant="primary"]:is(:disabled,[aria-disabled="true"]) {
+    background-image: none;
+    box-shadow: none;
   }
 
   .astryx-button[data-variant="secondary"] {
@@ -488,11 +522,37 @@
     border-color: #0E0F12;
     border-width: 1.5px;
     border-style: solid;
+    box-shadow: var(--exhbt-shadow-button);
+  }
+
+  .astryx-button[data-variant="secondary"]:active {
+    box-shadow: none;
+  }
+
+  .astryx-button[data-variant="secondary"]:is([data-astryx-press="on"]) {
+    box-shadow: none;
+  }
+
+  .astryx-button[data-variant="secondary"]:is(:disabled,[aria-disabled="true"]) {
+    box-shadow: none;
   }
 
   .astryx-button[data-variant="ink"] {
     background-color: #0E0F12;
     color: #FFFFFF;
+    box-shadow: var(--exhbt-shadow-button);
+  }
+
+  .astryx-button[data-variant="ink"]:active {
+    box-shadow: none;
+  }
+
+  .astryx-button[data-variant="ink"]:is([data-astryx-press="on"]) {
+    box-shadow: none;
+  }
+
+  .astryx-button[data-variant="ink"]:is(:disabled,[aria-disabled="true"]) {
+    box-shadow: none;
   }
 
   .astryx-badge[data-variant="neutral"] {
@@ -602,9 +662,16 @@
     --_card-radius: var(--radius-container);
   }
 
+  .astryx-card[data-elevation="none"] {
+    background-image: var(--exhbt-finish-surface);
+    box-shadow: var(--exhbt-shadow-rest);
+  }
+
   .astryx-card[data-variant="muted"] {
     background-color: #F6F7F8;
     border-color: transparent;
+    background-image: none;
+    box-shadow: none;
   }
 
   .astryx-section {
@@ -629,10 +696,17 @@
   .astryx-clickable-card {
     border-radius: var(--radius-container);
     border-color: #E5E6E8;
+    background-image: var(--exhbt-finish-surface);
+    box-shadow: var(--exhbt-shadow-rest);
   }
 
   .astryx-clickable-card:hover:where(:not(:disabled,[aria-disabled="true"])) {
     border-color: #0E0F12;
+  }
+
+  .astryx-clickable-card[data-variant="muted"] {
+    background-image: none;
+    box-shadow: none;
   }
 
   .astryx-field-label {
@@ -1129,6 +1203,9 @@
     border-bottom-width: 1px;
     border-bottom-style: solid;
     border-bottom-color: #E5E6E8;
+    box-shadow: var(--exhbt-shadow-bar);
+    position: relative;
+    z-index: 1;
     padding-inline: max(var(--exhbt-gutter), calc((100% - var(--exhbt-content-width)) / 2 + var(--exhbt-gutter)));
   }
 
@@ -1299,6 +1376,61 @@
   }
 }
 
+@media (pointer: coarse) {
+  @scope ([data-astryx-theme="exhbt"]) to ([data-astryx-theme]) {
+    .astryx-button[data-variant="primary"]:hover:where(:not(:disabled,[aria-disabled="true"])) {
+    background-color: #4FE9B4;
+    background-image: var(--exhbt-finish-light);
+    box-shadow: var(--exhbt-shadow-primary);
+  }
+
+    .astryx-button[data-variant="primary"]:active {
+    background-color: #4FE9B4;
+    background-image: var(--exhbt-finish-light);
+    box-shadow: var(--exhbt-shadow-primary);
+  }
+
+    .astryx-button[data-variant="primary"]:is([data-astryx-press="fading"]) {
+    background-image: var(--exhbt-finish-light), var(--_press-paint-image);
+    box-shadow: var(--exhbt-shadow-primary);
+  }
+
+    .astryx-button[data-variant="primary"]:is([data-astryx-press="on"]) {
+    background-image: var(--_press-paint-image);
+    box-shadow: none;
+  }
+
+    .astryx-button[data-variant="primary"]:is(:disabled,[aria-disabled="true"]) {
+    background-image: none;
+    box-shadow: none;
+  }
+
+    .astryx-button[data-variant="secondary"]:active {
+    box-shadow: var(--exhbt-shadow-button);
+  }
+
+    .astryx-button[data-variant="secondary"]:is([data-astryx-press="on"]) {
+    box-shadow: none;
+  }
+
+    .astryx-button[data-variant="secondary"]:is(:disabled,[aria-disabled="true"]) {
+    box-shadow: none;
+  }
+
+    .astryx-button[data-variant="ink"]:active {
+    box-shadow: var(--exhbt-shadow-button);
+  }
+
+    .astryx-button[data-variant="ink"]:is([data-astryx-press="on"]) {
+    box-shadow: none;
+  }
+
+    .astryx-button[data-variant="ink"]:is(:disabled,[aria-disabled="true"]) {
+    box-shadow: none;
+  }
+  }
+}
+
 @media (width < 1024px) and (pointer: coarse) {
   @scope ([data-astryx-theme="exhbt"]) to ([data-astryx-theme]) {
     :scope {
@@ -1450,6 +1582,7 @@
     background-color: transparent;
     color: #FFFFFF;
     border-color: #FFFFFF;
+    box-shadow: none;
   }
 
   :is([data-astryx-media="dark"]) :is(.astryx-link) {
