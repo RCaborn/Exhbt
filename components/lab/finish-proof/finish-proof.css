@@ -1,0 +1,99 @@
+/* The finish proof (/lab/finish-proof). Finish A has no rule here at all: it is the site as the theme
+   draws it today. B and C read the variables their wrapper carries (finishes.ts), so the two differ
+   only in their values. Each rule below is what themes/exhbt/exhbtTheme.ts would say for the chosen one. */
+@layer components {
+  /* The mint button: top light over its own colour, a 1px highlight on its top edge, a soft shadow.
+     Astryx darkens a button when pointed at or pressed with a background image of its own (ink at 5%,
+     then 10%, and pressed shrinks to 98%). The top light is a background image too, so the two are
+     written together here: hover keeps both, pressed keeps only Astryx's. */
+  .fp-finish:where([data-finish="b"], [data-finish="c"]) .astryx-button[data-variant="primary"] {
+    background-image: var(--finish-light);
+    box-shadow: var(--finish-edge), var(--shadow-button);
+    transition-property: background-image, background-color, color, opacity, transform, box-shadow;
+  }
+  .fp-finish:where([data-finish="b"], [data-finish="c"]) .astryx-button[data-variant="primary"]:is(:hover, .fp-hover) {
+    background-image: var(--finish-light), linear-gradient(rgb(14 15 18 / 0.05), rgb(14 15 18 / 0.05));
+    box-shadow: var(--finish-edge), var(--shadow-button-hover);
+  }
+  /* Pressed: the light and the shadow go, so it reads as pushed in without a bevel. */
+  .fp-finish:where([data-finish="b"], [data-finish="c"]) .astryx-button[data-variant="primary"]:is(:active, .fp-pressed) {
+    background-image: linear-gradient(rgb(14 15 18 / 0.1), rgb(14 15 18 / 0.1));
+    box-shadow: none;
+  }
+
+  /* The proof's held states, for the picture: Astryx's own hover and pressed, measured in the browser
+     (28 Nov 2026), on a button nobody is pointing at. In A these are all there is. */
+  .fp-finish[data-finish="a"] .astryx-button.fp-hover {
+    background-image: linear-gradient(rgb(14 15 18 / 0.05), rgb(14 15 18 / 0.05));
+  }
+  .fp-finish[data-finish="a"] .astryx-button.fp-pressed {
+    background-image: linear-gradient(rgb(14 15 18 / 0.1), rgb(14 15 18 / 0.1));
+  }
+  .fp-finish .astryx-button.fp-pressed {
+    transform: scale(0.98);
+  }
+
+  /* The white button with an ink edge: the shadow only. */
+  .fp-finish:where([data-finish="b"], [data-finish="c"]) .astryx-button[data-variant="secondary"] {
+    box-shadow: var(--shadow-button);
+  }
+  .fp-finish:where([data-finish="b"], [data-finish="c"]) .astryx-button[data-variant="secondary"]:active {
+    box-shadow: none;
+  }
+
+  /* A card lying in the page. */
+  .fp-finish:where([data-finish="b"], [data-finish="c"]) .fp-card {
+    background-image: var(--finish-surface);
+    box-shadow: var(--shadow-rest);
+  }
+
+  /* The header: its hairline stays, and a soft shadow falls on the page under it. */
+  .fp-finish:where([data-finish="b"], [data-finish="c"]) .astryx-top-nav {
+    position: relative;
+    z-index: 1;
+    box-shadow: var(--shadow-bar);
+  }
+
+  /* The hero's ground. */
+  .fp-finish:where([data-finish="b"], [data-finish="c"]) .fp-hero {
+    background-image: var(--finish-ground);
+  }
+
+  /* The proof's own furniture: labels, frames and the table. Not part of any finish. */
+  .fp-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .fp-note {
+    font-size: 0.8125rem;
+    color: var(--color-graphite);
+  }
+  .fp-screen {
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .fp-table {
+    width: 100%;
+    min-width: 58rem;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+    text-align: left;
+  }
+  .fp-table th,
+  .fp-table td {
+    border-top: 1px solid var(--color-line);
+    padding: 0.625rem 0.75rem 0.625rem 0;
+    vertical-align: top;
+  }
+  .fp-table thead th {
+    border-top: 0;
+    font-weight: 600;
+  }
+  .fp-table code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+}
