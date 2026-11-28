@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { publishExhbt, unpublishExhbt } from "@/app/(app)/exhbts/[id]/actions";
 import { confirmNumber, unverifiedOf } from "@/components/editor/model";
@@ -108,8 +108,13 @@ function PublishBody() {
   const live = useLive();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
-  // The finish, while it is open: what a first publish ends on.
+  // The finish: what a first publish ends on. It is drawn closed and opened in the next render, as Astryx's
+  // bottom sheet (its form on a phone) needs: one drawn already open closes itself.
   const [finish, setFinish] = useState<LiveFinish | null>(null);
+  const [finishOpen, setFinishOpen] = useState(false);
+  useEffect(() => {
+    if (finish) setFinishOpen(true);
+  }, [finish]);
   const published = live.status === "published";
   const flags = unverifiedOf(doc);
   const first = issues.all[0];
@@ -182,11 +187,11 @@ function PublishBody() {
       {/* A first publish ends on the finish, over the page: closing it closes this sheet with it, so the focus goes back to "Review and publish". */}
       {finish && (
         <Finish
-          open
+          open={finishOpen}
           words={finish}
           onOpenChange={(open) => {
             if (open) return;
-            setFinish(null);
+            setFinishOpen(false);
             ui.close();
           }}
         />

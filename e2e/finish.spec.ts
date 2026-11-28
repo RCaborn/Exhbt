@@ -2,10 +2,14 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { BILLING_PERIOD, PLAN_NAMES, PRICES } from "../lib/entitlements";
 import { liveLine } from "../lib/exhbt/publish-words";
+import type { ExhbtDoc } from "../lib/exhbt/blocks";
+import { openBankingDoc } from "../lib/exhbt/sample";
 import { portfolioHost } from "../lib/hosts";
+import { freshName, openDoc, openNew, waitSaved } from "./page-editor";
 
 /*
- * The finish (components/finish, decision 0033's fourth), tested where it is drawn: /dev/finish, one state to a page.
+ * The finish (components/finish, decision 0033's fourth), tested where it is drawn: /dev/finish, one state to a page,
+ * and at the end of this file where a person meets it, at the end of the exhbt editor's publish step.
  * Run: E2E_PORT=3355 npx playwright test e2e/finish.spec.ts --workers=1
  */
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -280,5 +284,101 @@ test.describe("on a phone", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await show(page, "live");
     await scan(page, "live, phone");
+  });
+});
+
+/*
+ * Where a person meets it: the exhbt editor's publish step (components/exhbt-editor/sheets/PublishSheet.tsx). A first
+ * publish ends on the finish, built from the exhbt that went out; closing it closes the sheet with it.
+ */
+test.describe("in the exhbt editor", () => {
+  const sheet = (page: Page) => page.locator('dialog[data-sheet="publish"]');
+  const review = (page: Page) => page.getByRole("button", { name: "Review and publish" });
+
+  /** A complete exhbt that has never been published, published: the finish is open. Gives back the username. */
+  async function publishFirst(page: Page) {
+    const user = freshName("fin");
+    const id = await openNew(page, user);
+    await page.evaluate((d) => window.__exhbtEditor!.patchDoc(() => d), openBankingDoc as ExhbtDoc as never);
+    await waitSaved(page, id);
+    await review(page).click();
+    await sheet(page).getByLabel("This is my work, and the numbers are true").check();
+    await sheet(page).getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page.locator('[data-finish="live"]')).toBeVisible();
+    return user;
+  }
+
+  test("a first publish ends on the finish, from the exhbt that went out; the sheet is not drawn under it; closing gives the focus back; axe passes", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const user = await publishFirst(page);
+    const finish = page.getByRole("dialog", { name: liveLine(false, false) });
+    await expect(finish.locator("[data-finish-form]")).toHaveAttribute("data-finish-form", "dialog");
+    await expect(finish.getByRole("heading", { level: 2, name: liveLine(false, false) })).toBeFocused();
+    // The exhbt's own facts: its author's first name, its file, its address and its link.
+    const owner = (await page.locator('[data-editor="page"] article').getByText(/^Confirmed by /).first().textContent())!.trim();
+    expect(owner).toMatch(/^Confirmed by \S+$/);
+    await expect(finish.locator("[data-finish-check]")).toHaveText([owner, ...(openBankingDoc.evidence ? ["Source attached"] : []), "Checked by exhbt"]);
+    const href = (await finish.getByRole("link", { name: "View it" }).getAttribute("href"))!;
+    expect(href).toMatch(new RegExp(`^/p/${user}/[a-z0-9-]+$`));
+    const slug = href.split("/").pop()!;
+    await expect(finish.locator("[data-finish-address]")).toHaveText(new RegExp(`${user}\\s*\\.exhbt\\.co\\.uk\\s*/${slug}$`));
+    await expect(finish.locator('[role="status"][data-finish-said]')).toHaveText(`${openBankingDoc.title} is live at ${portfolioHost(user)}/${slug}.`);
+    // The link as it looks once pasted: the exhbt's own preview picture, and the title its page gives.
+    const preview = finish.locator("[data-finish-preview]");
+    await expect(preview.getByRole("img")).toHaveAttribute("src", `${href}/preview.png`);
+    await expect(preview.getByRole("img")).toHaveJSProperty("complete", true);
+    expect(await preview.getByRole("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1200);
+    await expect(preview).toContainText(`${openBankingDoc.title} · ${owner.replace("Confirmed by ", "")}`);
+    await expect(preview).toContainText(portfolioHost(user));
+    // One green button; Copy link copies the link that opens here.
+    await expect(primaries(page)).toHaveCount(1);
+    await finish.getByRole("button", { name: "Copy link" }).click();
+    await expect(finish.getByRole("button", { name: "Link copied" })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(href, page.url()).href);
+    await expect(finish.getByRole("link", { name: "Add your next exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    // The finish sits over the page: the sheet it is drawn in is not shown under it.
+    await expect(sheet(page).locator(".xe-sheet-head")).toBeHidden();
+    await scan(page, "editor, finish open");
+    // Closing it closes the sheet with it, and the focus is back on what opened the publish step.
+    await finish.getByRole("button", { name: "Close" }).click();
+    await expect(page.locator('[data-finish="live"]')).toHaveCount(0);
+    await expect(sheet(page)).toBeHidden();
+    await expect(review(page)).toBeFocused();
+    // Now live: opening the step again shows the sheet, with no finish.
+    await review(page).click();
+    await expect(sheet(page).getByText(/^Live at /)).toBeVisible();
+    await expect(page.locator("[data-finish]")).toHaveCount(0);
+  });
+
+  test("publishing changes to a live exhbt says so in the sheet, with no finish", async ({ page }) => {
+    await openDoc(page, freshName("fnc"), openBankingDoc as ExhbtDoc, { plan: "premium" });
+    await review(page).click();
+    await sheet(page).getByLabel("This is my work, and the numbers are true").check();
+    await sheet(page).getByRole("button", { name: "Publish changes", exact: true }).click();
+    await expect(sheet(page).getByRole("status").filter({ hasText: liveLine(true, false) })).toBeVisible();
+    await expect(sheet(page).getByRole("link", { name: "View it" })).toBeVisible();
+    await expect(page.locator("[data-finish]")).toHaveCount(0);
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test("the finish is a bottom sheet over the page; Escape closes it and the sheet, the focus goes back; axe passes", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await publishFirst(page);
+      const finish = page.getByRole("dialog", { name: liveLine(false, false) });
+      await expect(finish.locator("[data-finish-form]")).toHaveAttribute("data-finish-form", "sheet");
+      await expect(finish.getByRole("heading", { level: 2 })).toBeFocused();
+      const box = await finish.locator("[data-finish]").boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+      await expect(sheet(page).locator(".xe-sheet-head")).toBeHidden();
+      await scan(page, "editor on a phone, finish open");
+      await page.keyboard.press("Escape");
+      await expect(page.locator('[data-finish="live"]')).toHaveCount(0);
+      await expect(sheet(page)).toBeHidden();
+      await expect(review(page)).toBeFocused();
+    });
   });
 });
