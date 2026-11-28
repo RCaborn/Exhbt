@@ -207,3 +207,18 @@
     }
   }
 }
+
+/* The draft wait (DraftForm.tsx): a flat panel with the exhbt's outline, which fills in as the steps pass. The fill
+   fades in only where motion is allowed; under reduced motion it simply appears. */
+.drafting-view {
+  border-block: 1px solid var(--color-border);
+  padding-block: var(--spacing-6);
+}
+.drafting-outline {
+  margin-block-end: var(--spacing-4);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drafting-part {
+    transition: fill var(--duration-slow) var(--ease-move);
+  }
+}
