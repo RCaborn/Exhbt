@@ -142,6 +142,15 @@
   .site-nav .astryx-link:focus-visible {
     box-shadow: none;
   }
+  /* One focus ring on an Astryx field. The theme draws the jade ring on the field's own box while the input
+     inside it has focus (themes/exhbt/exhbtTheme.ts, `typedField`); Astryx takes the outline off the input
+     itself, so all the base layer's :focus-visible left there was its white and ink halo, a second ring
+     inside the first. Only the control inside these three Astryx fields loses it. */
+  .astryx-text-input :focus-visible,
+  .astryx-text-area :focus-visible,
+  .astryx-number-input :focus-visible {
+    box-shadow: none;
+  }
   /* Buttons are Astryx Buttons (components/ui/Button.tsx); the theme makes them pills.
      These size steps sit on top of Astryx's own sizes. */
   .btn-lg {

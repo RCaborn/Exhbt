@@ -187,7 +187,7 @@ test.describe("The chooser", () => {
 });
 
 test.describe("The chooser's headings on a touch screen", () => {
-  test("are the site's heading sizes and leadings, as with a mouse at the same width: an iPad in portrait and a phone", async ({ page, browser }) => {
+  test("are the theme's heading sizes and leadings, as with a mouse at the same width: an iPad in portrait and a phone", async ({ page, browser }) => {
     // From the review of 26 Nov: the base theme's touch rule set Astryx's headings back to its own type scale under
     // 1024px (on an iPad in portrait the h1 was 26px, not 48), and kept loose leadings on a phone.
     await signInAs(page, freshName("addtouch"), "premium");
@@ -213,9 +213,10 @@ test.describe("The chooser's headings on a touch screen", () => {
       expect(finger.coarse, `${width}px: the touch screen is one`).toBe(true);
       expect(finger.sizes, `${width}px`).toEqual(mouse.sizes);
     }
-    // And they are the site's: 48px for the h1 on an iPad, 36px on a phone.
-    expect((await headings(true, 810, 1080)).sizes[0]).toMatch(/^h1 48px/);
-    expect((await headings(true, 390, 844)).sizes[0]).toMatch(/^h1 36px/);
+    // And they are the theme's own (the lab's sizes, decision 0033 item 11, kept on 28 Nov): 31px for the h1 on an
+    // iPad, as on a laptop, and 28px on a phone. Until then this was the site's 48 and 36px.
+    expect((await headings(true, 810, 1080)).sizes[0]).toMatch(/^h1 31px/);
+    expect((await headings(true, 390, 844)).sizes[0]).toMatch(/^h1 28px/);
   });
 });
 

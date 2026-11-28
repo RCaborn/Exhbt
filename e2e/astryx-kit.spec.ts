@@ -106,8 +106,10 @@ test.describe("Field", () => {
     expect(ring).toEqual({ style: "solid", colour: "rgb(0, 117, 93)", width: "3px", offset: "2px" });
   });
 
-  test("a TextField reached by Tab has the same jade ring", async ({ page }) => {
-    test.fixme(true, "Open, reported to 1b's parent: on a focused TextField the native input has outline-style none, so the 3px jade outline never draws. What shows is the control box's own ink edge with a mint halo (the input also carries the page's ink double ring as a box-shadow). Remove this line when the field's ring is jade, and keep the assertion below.");
+  test("a TextField reached by Tab has the same jade ring, on its own box, and no second ring inside it", async ({ page }) => {
+    // Astryx takes the outline off the native input, so the theme draws the ring on the field's box while the
+    // input has focus (themes/exhbt/exhbtTheme.ts, `typedField`), and app/globals.css takes the base layer's ink
+    // halo off the input ("One focus ring on an Astryx field").
     await open(page);
     const form = page.getByTestId("field-form");
     await form.getByRole("textbox", { name: "Your name" }).focus();
@@ -116,10 +118,10 @@ test.describe("Field", () => {
     const field = form.getByRole("textbox", { name: "Your name" });
     await expect(field).toBeFocused();
     const ring = await field.evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { style: s.outlineStyle, colour: s.outlineColor, width: s.outlineWidth, offset: s.outlineOffset };
+      const s = getComputedStyle(el.closest(".astryx-text-input")!);
+      return { style: s.outlineStyle, colour: s.outlineColor, width: s.outlineWidth, offset: s.outlineOffset, halo: s.boxShadow, inside: getComputedStyle(el).boxShadow };
     });
-    expect(ring).toEqual({ style: "solid", colour: "rgb(0, 117, 93)", width: "3px", offset: "2px" });
+    expect(ring).toEqual({ style: "solid", colour: "rgb(0, 117, 93)", width: "3px", offset: "2px", halo: "none", inside: "none" });
   });
 });
 

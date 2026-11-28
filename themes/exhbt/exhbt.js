@@ -19,27 +19,27 @@ export const exhbtTheme = {
   name: 'exhbt',
   __built: true,
   tokens: {
-    "--font-size-4xs": "0.375rem",
-    "--font-size-3xs": "0.5rem",
-    "--font-size-2xs": "0.5625rem",
-    "--font-size-xs": "0.6875rem",
+    "--font-size-4xs": "0.3125rem",
+    "--font-size-3xs": "0.4375rem",
+    "--font-size-2xs": "0.5rem",
+    "--font-size-xs": "0.625rem",
     "--font-size-sm": "0.8125rem",
     "--font-size-base": "1rem",
-    "--font-size-lg": "1.1875rem",
-    "--font-size-xl": "1.4375rem",
-    "--font-size-2xl": "1.75rem",
-    "--font-size-3xl": "2.0625rem",
-    "--font-size-4xl": "2.5rem",
-    "--font-size-5xl": "3rem",
-    "--text-heading-1-size": "3rem",
+    "--font-size-lg": "1.25rem",
+    "--font-size-xl": "1.5625rem",
+    "--font-size-2xl": "1.9375rem",
+    "--font-size-3xl": "2.4375rem",
+    "--font-size-4xl": "3.0625rem",
+    "--font-size-5xl": "3.8125rem",
+    "--text-heading-1-size": "var(--font-size-2xl)",
     "--text-heading-1-weight": "var(--font-weight-semibold)",
-    "--text-heading-1-leading": "1.05",
-    "--text-heading-2-size": "2rem",
+    "--text-heading-1-leading": "1.12",
+    "--text-heading-2-size": "var(--font-size-xl)",
     "--text-heading-2-weight": "var(--font-weight-semibold)",
-    "--text-heading-2-leading": "1.1",
-    "--text-heading-3-size": "1.375rem",
+    "--text-heading-2-leading": "1.16",
+    "--text-heading-3-size": "var(--font-size-lg)",
     "--text-heading-3-weight": "var(--font-weight-semibold)",
-    "--text-heading-3-leading": "1.15",
+    "--text-heading-3-leading": "1.25",
     "--text-heading-4-size": "var(--font-size-base)",
     "--text-heading-4-weight": "var(--font-weight-semibold)",
     "--text-heading-4-leading": "1.5",
@@ -48,7 +48,7 @@ export const exhbtTheme = {
     "--text-heading-5-leading": "1.5385",
     "--text-heading-6-size": "var(--font-size-xs)",
     "--text-heading-6-weight": "var(--font-weight-semibold)",
-    "--text-heading-6-leading": "1.4545",
+    "--text-heading-6-leading": "1.6",
     "--text-body-size": "var(--font-size-base)",
     "--text-body-weight": "var(--font-weight-normal)",
     "--text-body-leading": "1.5",
@@ -64,13 +64,13 @@ export const exhbtTheme = {
     "--text-supporting-size": "var(--font-size-sm)",
     "--text-supporting-weight": "var(--font-weight-normal)",
     "--text-supporting-leading": "1.5385",
-    "--text-display-1-size": "3.8125rem",
+    "--text-display-1-size": "var(--font-size-5xl)",
     "--text-display-1-weight": "var(--font-weight-semibold)",
     "--text-display-1-leading": "1",
-    "--text-display-2-size": "3.0625rem",
+    "--text-display-2-size": "var(--font-size-4xl)",
     "--text-display-2-weight": "var(--font-weight-semibold)",
     "--text-display-2-leading": "1.04",
-    "--text-display-3-size": "2.4375rem",
+    "--text-display-3-size": "var(--font-size-3xl)",
     "--text-display-3-weight": "var(--font-weight-semibold)",
     "--text-display-3-leading": "1.08",
     "--duration-fast-min": "105ms",
@@ -238,11 +238,15 @@ export const exhbtTheme = {
   },
   localTokens: {
     "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)",
-    "--exhbt-hero-size": "clamp(3rem, 8.4vw, 6rem)"
+    "--exhbt-hero-size": "clamp(3rem, 8.4vw, 6rem)",
+    "--exhbt-content-width": "72rem",
+    "--exhbt-gutter": "clamp(1rem, 4vw, 2rem)"
   },
   __localTokenOwners: {
     "--astryx-theme-neutral-color-status-fill-accent": "neutral",
-    "--exhbt-hero-size": "exhbt"
+    "--exhbt-hero-size": "exhbt",
+    "--exhbt-content-width": "exhbt",
+    "--exhbt-gutter": "exhbt"
   },
   __localTokenLineage: ["neutral","exhbt"],
   components: {
@@ -385,8 +389,8 @@ export const exhbtTheme = {
     },
     "button": {
       "variant:destructive": {
-        "backgroundColor": "var(--color-error-muted)",
-        "color": "var(--color-on-error-muted)"
+        "backgroundColor": "#FBEBEB",
+        "color": "#C92324"
       },
       "base": {
         "borderRadius": "9999px",
@@ -394,7 +398,10 @@ export const exhbtTheme = {
       },
       "variant:primary": {
         "backgroundColor": "#4FE9B4",
-        "color": "#0E0F12"
+        "color": "#0E0F12",
+        ":hover": {
+          "backgroundColor": "#36DDA4"
+        }
       },
       "variant:secondary": {
         "backgroundColor": "#FFFFFF",
@@ -551,7 +558,9 @@ export const exhbtTheme = {
         },
         ":focus-within": {
           "borderColor": "#00755D",
-          "boxShadow": "0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF)"
+          "boxShadow": "none",
+          "outline": "var(--focus-outline-width) solid var(--focus-outline-color)",
+          "outlineOffset": "var(--focus-outline-offset)"
         }
       },
       "status:error": {
@@ -599,7 +608,9 @@ export const exhbtTheme = {
         },
         ":focus-within": {
           "borderColor": "#00755D",
-          "boxShadow": "0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF)"
+          "boxShadow": "none",
+          "outline": "var(--focus-outline-width) solid var(--focus-outline-color)",
+          "outlineOffset": "var(--focus-outline-offset)"
         }
       },
       "status:error": {
@@ -647,7 +658,7 @@ export const exhbtTheme = {
         },
         ":focus-within": {
           "borderColor": "#00755D",
-          "boxShadow": "0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF)"
+          "boxShadow": "none"
         }
       },
       "status:error": {
@@ -695,7 +706,9 @@ export const exhbtTheme = {
         },
         ":focus-within": {
           "borderColor": "#00755D",
-          "boxShadow": "0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF)"
+          "boxShadow": "none",
+          "outline": "var(--focus-outline-width) solid var(--focus-outline-color)",
+          "outlineOffset": "var(--focus-outline-offset)"
         }
       },
       "status:error": {
@@ -772,8 +785,14 @@ export const exhbtTheme = {
         "backgroundColor": "#0E0F12"
       }
     },
+    "checkbox-label": {
+      "base": {
+        "fontWeight": "var(--font-weight-normal)"
+      }
+    },
     "switch-label": {
       "base": {
+        "fontWeight": "var(--font-weight-medium)",
         "paddingBlock": "calc((var(--size-element-md) - 1lh) / 2)"
       }
     },
@@ -892,8 +911,11 @@ export const exhbtTheme = {
       }
     },
     "banner": {
-      "base": {
+      "container:card": {
         "borderRadius": "var(--radius-element)"
+      },
+      "container:section": {
+        "borderRadius": "0"
       },
       "status:info": {
         "backgroundColor": "#F6F7F8",
@@ -974,28 +996,22 @@ export const exhbtTheme = {
         "backgroundColor": "#FFFFFF",
         "borderBottomWidth": "1px",
         "borderBottomStyle": "solid",
-        "borderBottomColor": "#E5E6E8"
+        "borderBottomColor": "#E5E6E8",
+        "paddingInline": "max(var(--exhbt-gutter), calc((100% - var(--exhbt-content-width)) / 2 + var(--exhbt-gutter)))"
       }
     },
     "top-nav-item": {
       "base": {
-        "color": "#3E4044",
-        "fontSize": "0.95rem",
+        "color": "var(--color-text-secondary)",
         "fontWeight": "var(--font-weight-medium)",
-        "--color-neutral": "transparent",
-        "--color-overlay-hover": "transparent",
-        "--color-overlay-pressed": "transparent",
+        "borderRadius": "var(--radius-full)",
         ":hover": {
-          "color": "#0E0F12"
+          "color": "var(--color-text-primary)"
         }
       },
       "selected": {
-        "backgroundColor": "transparent",
-        "color": "#0E0F12",
-        "textDecorationLine": "underline",
-        "textDecorationColor": "#00755D",
-        "textDecorationThickness": "2px",
-        "textUnderlineOffset": "8px"
+        "color": "var(--color-text-primary)",
+        "fontWeight": "var(--font-weight-semibold)"
       }
     },
     "app-shell": {
@@ -1025,12 +1041,38 @@ export const exhbtTheme = {
       "color-scheme": "dark",
       "--color-text-primary": "var(--color-on-dark)",
       "--color-icon-primary": "var(--color-on-dark)",
-      "--color-accent": "var(--color-on-dark)",
+      "--color-accent": "#4FE9B4",
+      "--color-on-accent": "#0E0F12",
       "--focus-outline-color": "#4FE9B4",
       "--color-text-accent": "#4FE9B4",
       "--color-icon-accent": "#4FE9B4",
       "--color-text-secondary": "#C9CBCF",
-      "--color-border": "rgb(255 255 255 / 0.16)"
+      "--color-icon-secondary": "#C9CBCF",
+      "--color-border": "rgb(255 255 255 / 0.16)",
+      "--color-overlay-hover": "rgb(255 255 255 / 0.14)",
+      "--color-overlay-pressed": "rgb(255 255 255 / 0.22)"
+    },
+    "components": {
+      "button": {
+        "variant:secondary": {
+          "backgroundColor": "transparent",
+          "color": "#FFFFFF",
+          "borderColor": "#FFFFFF"
+        }
+      },
+      "link": {
+        "base": {
+          "textDecorationColor": "color-mix(in srgb, #4FE9B4 55%, transparent)",
+          ":hover": {
+            "textDecorationColor": "#4FE9B4"
+          }
+        }
+      },
+      "divider": {
+        "base": {
+          "borderColor": "rgb(255 255 255 / 0.16)"
+        }
+      }
     }
   },
   __onLight: {
@@ -1074,22 +1116,25 @@ export const exhbtTheme = {
           "pointer": "coarse"
         },
         "value": {
+          "typography": {
+            "scale": {
+              "base": 16,
+              "ratio": 1.25
+            }
+          },
           "tokens": {
-            "--text-display-1-size": "3.8125rem",
-            "--text-display-2-size": "3.0625rem",
-            "--text-display-3-size": "2.4375rem",
             "--text-display-1-weight": "var(--font-weight-semibold)",
             "--text-display-2-weight": "var(--font-weight-semibold)",
             "--text-display-3-weight": "var(--font-weight-semibold)",
             "--text-display-1-leading": "1",
             "--text-display-2-leading": "1.04",
             "--text-display-3-leading": "1.08",
-            "--text-heading-1-size": "3rem",
-            "--text-heading-1-leading": "1.05",
-            "--text-heading-2-size": "2rem",
-            "--text-heading-2-leading": "1.1",
-            "--text-heading-3-size": "1.375rem",
-            "--text-heading-3-leading": "1.15"
+            "--text-heading-1-leading": "1.12",
+            "--text-heading-2-leading": "1.16",
+            "--text-heading-3-leading": "1.25",
+            "--text-large-weight": "var(--font-weight-normal)",
+            "--text-large-leading": "1.5",
+            "--text-label-weight": "var(--font-weight-semibold)"
           }
         }
       },
@@ -1100,18 +1145,25 @@ export const exhbtTheme = {
           }
         },
         "value": {
+          "typography": {
+            "scale": {
+              "base": 16,
+              "ratio": 1.2
+            }
+          },
           "tokens": {
-            "--text-heading-1-size": "2.25rem",
-            "--text-heading-2-size": "1.75rem",
-            "--text-display-1-size": "3rem",
-            "--text-display-2-size": "2.5rem",
-            "--text-display-3-size": "2.0625rem",
             "--text-display-1-weight": "var(--font-weight-semibold)",
             "--text-display-2-weight": "var(--font-weight-semibold)",
             "--text-display-3-weight": "var(--font-weight-semibold)",
             "--text-display-1-leading": "1",
             "--text-display-2-leading": "1.04",
-            "--text-display-3-leading": "1.08"
+            "--text-display-3-leading": "1.08",
+            "--text-heading-1-leading": "1.12",
+            "--text-heading-2-leading": "1.16",
+            "--text-heading-3-leading": "1.25",
+            "--text-large-weight": "var(--font-weight-normal)",
+            "--text-large-leading": "1.5",
+            "--text-label-weight": "var(--font-weight-semibold)"
           }
         }
       }
@@ -1121,7 +1173,7 @@ export const exhbtTheme = {
     "typography": {
       "scale": {
         "base": 16,
-        "ratio": 1.2
+        "ratio": 1.25
       },
       "body": {
         "family": "Inter",
@@ -1129,7 +1181,8 @@ export const exhbtTheme = {
       },
       "heading": {
         "family": "Bricolage Grotesque Variable",
-        "fallbacks": "Inter, system-ui, sans-serif"
+        "fallbacks": "Inter, system-ui, sans-serif",
+        "weight": "semibold"
       },
       "code": {
         "family": "Inter",
