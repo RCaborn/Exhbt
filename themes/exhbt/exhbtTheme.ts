@@ -55,27 +55,37 @@ const greyed = Object.fromEntries(
 );
 
 /**
- * The edge of a field or a choice: 1.5px, grey at rest (3.5:1), ink under the pointer, jade with a
- * mint halo when it has focus. The width is set through Astryx's --border-width on the control
- * itself, so the parts of an input group still join edge to edge.
+ * The edge of a field or a choice: 1.5px, grey at rest (3.5:1), ink under the pointer, jade when
+ * it has focus. The width is set through Astryx's --border-width on the control itself, so the
+ * parts of an input group still join edge to edge.
+ *
+ * Focus. Astryx takes the outline off the native input inside a field, so the theme's ring never
+ * drew there: what showed was a mint halo, too pale to be the focus indicator.
+ * A field you type in draws the one ring every other control has (--focus-outline-*: 3px jade,
+ * 2px clear) on its own box while anything inside it has focus, and the halo goes. The base
+ * layer's ink halo on the input itself is taken off in app/globals.css ("One focus ring on an
+ * Astryx field"). A Selector is a button, which takes the ring by itself, so it keeps the edge only.
  */
 const EDGE = "1.5px";
-const HALO = `0 0 0 3px color-mix(in srgb, ${MINT} 38%, ${WHITE})`;
+const RING = {
+  outline: "var(--focus-outline-width) solid var(--focus-outline-color)",
+  outlineOffset: "var(--focus-outline-offset)",
+};
 const field = {
   "--border-width": EDGE,
   borderColor: FIELD,
   backgroundColor: WHITE,
   ":hover": { borderColor: INK, boxShadow: "none" },
-  ":focus-within": { borderColor: JADE, boxShadow: HALO },
 };
 const fieldStatus = (colour: string) => ({ borderColor: colour, ":hover": { borderColor: colour }, ":focus-within": { borderColor: colour } });
-const fieldStates = {
-  base: field,
+const fieldStates = (focus: Record<string, string>) => ({
+  base: { ...field, ":focus-within": { borderColor: JADE, boxShadow: "none", ...focus } },
   "status:error": fieldStatus(ERROR),
   "status:success": fieldStatus(JADE),
   "status:warning": fieldStatus(INK),
   disabled: { borderColor: FIELD, ":hover": { borderColor: FIELD } },
-};
+});
+const typedField = fieldStates(RING);
 
 /**
  * The display steps: semibold and set tight, at the lab's 61, 49 and 39px. They are set outright
@@ -333,10 +343,10 @@ export const exhbtTheme = defineTheme({
 
     // ── Fields: they lie flat ────────────────────────────────────────────────
     "field-label": { base: { fontWeight: "var(--font-weight-semibold)" } },
-    "text-input": fieldStates,
-    "text-area": fieldStates,
-    selector: fieldStates,
-    "number-input": fieldStates,
+    "text-input": typedField,
+    "text-area": typedField,
+    selector: fieldStates({}),
+    "number-input": typedField,
     // A field with a fixed part beside it (name + .exhbt.co.uk): one box, the fixed part on mist.
     "input-group": { base: { "--border-width": EDGE } },
     "input-group-text": { base: { backgroundColor: MIST, color: GRAPHITE, borderColor: FIELD } },

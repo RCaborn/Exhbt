@@ -646,7 +646,9 @@
 
   .astryx-text-input:focus-within {
     border-color: #00755D;
-    box-shadow: 0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF);
+    box-shadow: none;
+    outline: var(--focus-outline-width) solid var(--focus-outline-color);
+    outline-offset: var(--focus-outline-offset);
   }
 
   .astryx-text-input[data-status="error"] {
@@ -706,7 +708,9 @@
 
   .astryx-text-area:focus-within {
     border-color: #00755D;
-    box-shadow: 0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF);
+    box-shadow: none;
+    outline: var(--focus-outline-width) solid var(--focus-outline-color);
+    outline-offset: var(--focus-outline-offset);
   }
 
   .astryx-text-area[data-status="error"] {
@@ -766,7 +770,7 @@
 
   .astryx-selector:focus-within {
     border-color: #00755D;
-    box-shadow: 0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF);
+    box-shadow: none;
   }
 
   .astryx-selector[data-status="error"] {
@@ -826,7 +830,9 @@
 
   .astryx-number-input:focus-within {
     border-color: #00755D;
-    box-shadow: 0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF);
+    box-shadow: none;
+    outline: var(--focus-outline-width) solid var(--focus-outline-color);
+    outline-offset: var(--focus-outline-offset);
   }
 
   .astryx-number-input[data-status="error"] {

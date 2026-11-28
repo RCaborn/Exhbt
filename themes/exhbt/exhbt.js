@@ -551,7 +551,9 @@ export const exhbtTheme = {
         },
         ":focus-within": {
           "borderColor": "#00755D",
-          "boxShadow": "0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF)"
+          "boxShadow": "none",
+          "outline": "var(--focus-outline-width) solid var(--focus-outline-color)",
+          "outlineOffset": "var(--focus-outline-offset)"
         }
       },
       "status:error": {
@@ -599,7 +601,9 @@ export const exhbtTheme = {
         },
         ":focus-within": {
           "borderColor": "#00755D",
-          "boxShadow": "0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF)"
+          "boxShadow": "none",
+          "outline": "var(--focus-outline-width) solid var(--focus-outline-color)",
+          "outlineOffset": "var(--focus-outline-offset)"
         }
       },
       "status:error": {
@@ -647,7 +651,7 @@ export const exhbtTheme = {
         },
         ":focus-within": {
           "borderColor": "#00755D",
-          "boxShadow": "0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF)"
+          "boxShadow": "none"
         }
       },
       "status:error": {
@@ -695,7 +699,9 @@ export const exhbtTheme = {
         },
         ":focus-within": {
           "borderColor": "#00755D",
-          "boxShadow": "0 0 0 3px color-mix(in srgb, #4FE9B4 38%, #FFFFFF)"
+          "boxShadow": "none",
+          "outline": "var(--focus-outline-width) solid var(--focus-outline-color)",
+          "outlineOffset": "var(--focus-outline-offset)"
         }
       },
       "status:error": {
