@@ -240,13 +240,31 @@ export const exhbtTheme = {
     "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)",
     "--exhbt-hero-size": "clamp(3rem, 8.4vw, 6rem)",
     "--exhbt-content-width": "72rem",
-    "--exhbt-gutter": "clamp(1rem, 4vw, 2rem)"
+    "--exhbt-gutter": "clamp(1rem, 4vw, 2rem)",
+    "--exhbt-finish-light": "linear-gradient(180deg, rgb(255 255 255 / 0.22) 0%, rgb(255 255 255 / 0) 62%)",
+    "--exhbt-shadow-primary": "inset 0 1px 0 rgb(255 255 255 / 0.45), 0 1px 2px rgb(14 15 18 / 0.10)",
+    "--exhbt-shadow-primary-hover": "inset 0 1px 0 rgb(255 255 255 / 0.45), 0 1px 2px rgb(14 15 18 / 0.12), 0 3px 8px -3px rgb(14 15 18 / 0.14)",
+    "--exhbt-shadow-button": "0 1px 2px rgb(14 15 18 / 0.10)",
+    "--exhbt-button-moves": "background-image, background-color, color, opacity, transform, box-shadow",
+    "--exhbt-finish-surface": "linear-gradient(180deg, rgb(14 15 18 / 0) 45%, rgb(14 15 18 / 0.012) 100%)",
+    "--exhbt-shadow-rest": "0 1px 2px rgb(14 15 18 / 0.05), 0 10px 24px -10px rgb(14 15 18 / 0.13)",
+    "--exhbt-shadow-bar": "0 8px 22px -12px rgb(14 15 18 / 0.17)",
+    "--exhbt-finish-ground": "linear-gradient(180deg, color-mix(in srgb, #4FE9B4 5%, #FFFFFF) 0%, #FFFFFF 72%)"
   },
   __localTokenOwners: {
     "--astryx-theme-neutral-color-status-fill-accent": "neutral",
     "--exhbt-hero-size": "exhbt",
     "--exhbt-content-width": "exhbt",
-    "--exhbt-gutter": "exhbt"
+    "--exhbt-gutter": "exhbt",
+    "--exhbt-finish-light": "exhbt",
+    "--exhbt-shadow-primary": "exhbt",
+    "--exhbt-shadow-primary-hover": "exhbt",
+    "--exhbt-shadow-button": "exhbt",
+    "--exhbt-button-moves": "exhbt",
+    "--exhbt-finish-surface": "exhbt",
+    "--exhbt-shadow-rest": "exhbt",
+    "--exhbt-shadow-bar": "exhbt",
+    "--exhbt-finish-ground": "exhbt"
   },
   __localTokenLineage: ["neutral","exhbt"],
   components: {
@@ -394,13 +412,34 @@ export const exhbtTheme = {
       },
       "base": {
         "borderRadius": "9999px",
-        "fontWeight": "600"
+        "fontWeight": "600",
+        "transitionProperty": "var(--exhbt-button-moves)"
       },
       "variant:primary": {
         "backgroundColor": "#4FE9B4",
         "color": "#0E0F12",
+        "backgroundImage": "var(--exhbt-finish-light)",
+        "boxShadow": "var(--exhbt-shadow-primary)",
         ":hover": {
-          "backgroundColor": "#36DDA4"
+          "backgroundColor": "#36DDA4",
+          "backgroundImage": "var(--exhbt-finish-light), linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover))",
+          "boxShadow": "var(--exhbt-shadow-primary-hover)"
+        },
+        ":active": {
+          "backgroundImage": "linear-gradient(var(--color-overlay-pressed), var(--color-overlay-pressed))",
+          "boxShadow": "none"
+        },
+        ":is([data-astryx-press=\"fading\"])": {
+          "backgroundImage": "var(--exhbt-finish-light), var(--_press-paint-image)",
+          "boxShadow": "var(--exhbt-shadow-primary)"
+        },
+        ":is([data-astryx-press=\"on\"])": {
+          "backgroundImage": "var(--_press-paint-image)",
+          "boxShadow": "none"
+        },
+        ":is(:disabled,[aria-disabled=\"true\"])": {
+          "backgroundImage": "none",
+          "boxShadow": "none"
         }
       },
       "variant:secondary": {
@@ -408,11 +447,31 @@ export const exhbtTheme = {
         "color": "#0E0F12",
         "borderColor": "#0E0F12",
         "borderWidth": "1.5px",
-        "borderStyle": "solid"
+        "borderStyle": "solid",
+        "boxShadow": "var(--exhbt-shadow-button)",
+        ":active": {
+          "boxShadow": "none"
+        },
+        ":is([data-astryx-press=\"on\"])": {
+          "boxShadow": "none"
+        },
+        ":is(:disabled,[aria-disabled=\"true\"])": {
+          "boxShadow": "none"
+        }
       },
       "variant:ink": {
         "backgroundColor": "#0E0F12",
-        "color": "#FFFFFF"
+        "color": "#FFFFFF",
+        "boxShadow": "var(--exhbt-shadow-button)",
+        ":active": {
+          "boxShadow": "none"
+        },
+        ":is([data-astryx-press=\"on\"])": {
+          "boxShadow": "none"
+        },
+        ":is(:disabled,[aria-disabled=\"true\"])": {
+          "boxShadow": "none"
+        }
       }
     },
     "badge": {
@@ -509,9 +568,15 @@ export const exhbtTheme = {
         "borderRadius": "var(--radius-container)",
         "borderColor": "#E5E6E8"
       },
+      "elevation:none": {
+        "backgroundImage": "var(--exhbt-finish-surface)",
+        "boxShadow": "var(--exhbt-shadow-rest)"
+      },
       "variant:muted": {
         "backgroundColor": "#F6F7F8",
-        "borderColor": "transparent"
+        "borderColor": "transparent",
+        "backgroundImage": "none",
+        "boxShadow": "none"
       }
     },
     "section": {
@@ -537,9 +602,15 @@ export const exhbtTheme = {
       "base": {
         "borderRadius": "var(--radius-container)",
         "borderColor": "#E5E6E8",
+        "backgroundImage": "var(--exhbt-finish-surface)",
+        "boxShadow": "var(--exhbt-shadow-rest)",
         ":hover": {
           "borderColor": "#0E0F12"
         }
+      },
+      "variant:muted": {
+        "backgroundImage": "none",
+        "boxShadow": "none"
       }
     },
     "field-label": {
@@ -997,6 +1068,9 @@ export const exhbtTheme = {
         "borderBottomWidth": "1px",
         "borderBottomStyle": "solid",
         "borderBottomColor": "#E5E6E8",
+        "boxShadow": "var(--exhbt-shadow-bar)",
+        "position": "relative",
+        "zIndex": "1",
         "paddingInline": "max(var(--exhbt-gutter), calc((100% - var(--exhbt-content-width)) / 2 + var(--exhbt-gutter)))"
       }
     },
@@ -1057,7 +1131,8 @@ export const exhbtTheme = {
         "variant:secondary": {
           "backgroundColor": "transparent",
           "color": "#FFFFFF",
-          "borderColor": "#FFFFFF"
+          "borderColor": "#FFFFFF",
+          "boxShadow": "none"
         }
       },
       "link": {
@@ -1104,6 +1179,63 @@ export const exhbtTheme = {
             "scale": {
               "base": 16,
               "ratio": 1.1736
+            }
+          }
+        }
+      },
+      {
+        "when": {
+          "pointer": "coarse"
+        },
+        "value": {
+          "components": {
+            "button": {
+              "variant:primary": {
+                ":hover": {
+                  "backgroundColor": "#4FE9B4",
+                  "backgroundImage": "var(--exhbt-finish-light)",
+                  "boxShadow": "var(--exhbt-shadow-primary)"
+                },
+                ":active": {
+                  "backgroundColor": "#4FE9B4",
+                  "backgroundImage": "var(--exhbt-finish-light)",
+                  "boxShadow": "var(--exhbt-shadow-primary)"
+                },
+                ":is([data-astryx-press=\"fading\"])": {
+                  "backgroundImage": "var(--exhbt-finish-light), var(--_press-paint-image)",
+                  "boxShadow": "var(--exhbt-shadow-primary)"
+                },
+                ":is([data-astryx-press=\"on\"])": {
+                  "backgroundImage": "var(--_press-paint-image)",
+                  "boxShadow": "none"
+                },
+                ":is(:disabled,[aria-disabled=\"true\"])": {
+                  "backgroundImage": "none",
+                  "boxShadow": "none"
+                }
+              },
+              "variant:secondary": {
+                ":active": {
+                  "boxShadow": "var(--exhbt-shadow-button)"
+                },
+                ":is([data-astryx-press=\"on\"])": {
+                  "boxShadow": "none"
+                },
+                ":is(:disabled,[aria-disabled=\"true\"])": {
+                  "boxShadow": "none"
+                }
+              },
+              "variant:ink": {
+                ":active": {
+                  "boxShadow": "var(--exhbt-shadow-button)"
+                },
+                ":is([data-astryx-press=\"on\"])": {
+                  "boxShadow": "none"
+                },
+                ":is(:disabled,[aria-disabled=\"true\"])": {
+                  "boxShadow": "none"
+                }
+              }
             }
           }
         }

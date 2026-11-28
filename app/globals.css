@@ -151,6 +151,23 @@
   .astryx-number-input :focus-visible {
     box-shadow: none;
   }
+  /* The satin finish stops at a person's own page (decision 0034). The theme's finish tokens
+     (themes/exhbt/exhbtTheme.ts, SATIN) are set back to matte on an exhbt's page, the portfolio's home and a
+     job link's page, wherever one is drawn: for a visitor, in an editor, or as a picture on a marketing page.
+     So an Astryx part there ("See the work") is drawn exactly as it was before the finish. */
+  .xp,
+  [data-portfolio-home],
+  [data-job-page] {
+    --exhbt-finish-light: none;
+    --exhbt-shadow-primary: none;
+    --exhbt-shadow-primary-hover: none;
+    --exhbt-shadow-button: none;
+    --exhbt-button-moves: background-image, background-color, color, opacity, transform;
+    --exhbt-finish-surface: none;
+    --exhbt-shadow-rest: none;
+    --exhbt-shadow-bar: none;
+    --exhbt-finish-ground: none;
+  }
   /* Buttons are Astryx Buttons (components/ui/Button.tsx); the theme makes them pills.
      These size steps sit on top of Astryx's own sizes. */
   .btn-lg {

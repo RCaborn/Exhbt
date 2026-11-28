@@ -111,6 +111,64 @@ const VOICE = {
   "--text-label-weight": "var(--font-weight-semibold)",
 };
 
+/**
+ * The light satin finish (decision 0034; Rory, 28 Nov 2026: "B with C's shadows"). Light is added, never
+ * hue: every colour here is white or ink at a low alpha, but the hero ground, which mixes a little mint
+ * into white. No gloss, glass, blur or glow. The values are the finish proof's (finish B; C for the two
+ * shadows of what lies in the page). They are the theme's own tokens (localTokens, below) because Astryx's
+ * shadow scale is for what floats: low, medium and high keep that meaning.
+ *
+ * A person's own page takes none of it. app/globals.css sets every token here to its matte value under
+ * .xp, the portfolio's home and a job link's page ("The satin finish stops at a person's own page"), so
+ * the button, card and bar rules below resolve there to exactly what they were. That is why a button's
+ * whole shadow is one token: `none` cannot sit in a list of shadows.
+ */
+const SATIN_EDGE = "inset 0 1px 0 rgb(255 255 255 / 0.45)";
+const SATIN_BUTTON = "0 1px 2px rgb(14 15 18 / 0.10)";
+const SATIN_BUTTON_HOVER = "0 1px 2px rgb(14 15 18 / 0.12), 0 3px 8px -3px rgb(14 15 18 / 0.14)";
+/** Astryx's own list for a button, which a person's page keeps; the finish adds the shadow to it. */
+const BUTTON_MOVES = "background-image, background-color, color, opacity, transform";
+const SATIN = {
+  // Top light on the mint button: an image over the button's own colour.
+  "--exhbt-finish-light": "linear-gradient(180deg, rgb(255 255 255 / 0.22) 0%, rgb(255 255 255 / 0) 62%)",
+  // The mint button: a 1px highlight on its top edge and a soft shadow; a little more under the pointer.
+  "--exhbt-shadow-primary": `${SATIN_EDGE}, ${SATIN_BUTTON}`,
+  "--exhbt-shadow-primary-hover": `${SATIN_EDGE}, ${SATIN_BUTTON_HOVER}`,
+  // Under the white and the ink button: the soft shadow alone.
+  "--exhbt-shadow-button": SATIN_BUTTON,
+  "--exhbt-button-moves": `${BUTTON_MOVES}, box-shadow`,
+  // A card that lies in the page: white falling a whisper towards its foot, and a soft shadow (C's).
+  "--exhbt-finish-surface": "linear-gradient(180deg, rgb(14 15 18 / 0) 45%, rgb(14 15 18 / 0.012) 100%)",
+  "--exhbt-shadow-rest": "0 1px 2px rgb(14 15 18 / 0.05), 0 10px 24px -10px rgb(14 15 18 / 0.13)",
+  // Under the top bar, whose hairline stays (C's).
+  "--exhbt-shadow-bar": "0 8px 22px -12px rgb(14 15 18 / 0.17)",
+  // A hero's ground: a little mint in white at the top, plain white by the button. Slate small print on
+  // its deepest point (#F6FEFB) is 4.75:1, graphite 10.2:1, ink 18.9:1.
+  "--exhbt-finish-ground": `linear-gradient(180deg, color-mix(in srgb, ${MINT} 5%, ${WHITE}) 0%, ${WHITE} 72%)`,
+};
+/** A button nobody can press takes no light and no shadow (Astryx takes its own overlays off it too). */
+const OFF = ':is(:disabled,[aria-disabled="true"])';
+/** Astryx's overlays, said again where the top light takes the button's background image. */
+const HOVER_TINT = "linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover))";
+const PRESSED_TINT = "linear-gradient(var(--color-overlay-pressed), var(--color-overlay-pressed))";
+
+/**
+ * A press by touch. Astryx does not draw one from :active under a coarse pointer (it paints on the
+ * touch and outlives a scroll); it paints its own fading overlay while it marks the button
+ * data-astryx-press. These say the same for the finish: the overlay alone and no shadow while pressed,
+ * the light back under it as it fades. They are given again after the coarse pointer's :active
+ * (adaptations, below), because a later rule of the same weight wins.
+ */
+const PRESS_ON = ':is([data-astryx-press="on"])';
+const PRESS_FADING = ':is([data-astryx-press="fading"])';
+const PRIMARY_TOUCH = {
+  [PRESS_FADING]: { backgroundImage: "var(--exhbt-finish-light), var(--_press-paint-image)", boxShadow: "var(--exhbt-shadow-primary)" },
+  [PRESS_ON]: { backgroundImage: "var(--_press-paint-image)", boxShadow: "none" },
+  [OFF]: { backgroundImage: "none", boxShadow: "none" },
+};
+const AT_REST = { backgroundColor: MINT, backgroundImage: "var(--exhbt-finish-light)", boxShadow: "var(--exhbt-shadow-primary)" };
+const QUIET_TOUCH = { [PRESS_ON]: { boxShadow: "none" }, [OFF]: { boxShadow: "none" } };
+
 /** A surface that floats over the page (a menu, a popover): white, a hairline and the low shadow. */
 const floating = {
   backgroundColor: WHITE,
@@ -148,6 +206,8 @@ export const exhbtTheme = defineTheme({
     // top bar pads itself to the same edge (top-nav, below). 72rem is the site's width today.
     "--exhbt-content-width": "72rem",
     "--exhbt-gutter": "clamp(1rem, 4vw, 2rem)",
+    // The light satin finish (decision 0034). SATIN, above, says what each is.
+    ...SATIN,
   },
 
   // The site is light only, so both halves of each pair are the light value.
@@ -186,8 +246,9 @@ export const exhbtTheme = defineTheme({
     "--radius-page": "28px",
     "--radius-chat": "28px",
 
-    // Shadows. Nothing in the flow of a page is raised except the work (a person's page in its
-    // frame), which takes --shadow-high, the site's shadow-pack. Low and medium are for what floats
+    // Shadows. In the flow of a page the work (a person's page in its frame) takes --shadow-high, the
+    // site's shadow-pack; a button, a card and the top bar take the satin finish's soft shadows, which
+    // are the theme's own tokens (SATIN, above; decision 0034). Low and medium are for what floats
     // over the page for a moment: menus and popovers (low), toasts (medium). Dialogs and sheets take high.
     "--shadow-low": "0 1px 2px rgb(14 15 18 / 0.06), 0 6px 16px rgb(14 15 18 / 0.08)",
     "--shadow-med": "0 1px 2px rgb(14 15 18 / 0.06), 0 10px 28px rgb(14 15 18 / 0.12)",
@@ -267,6 +328,20 @@ export const exhbtTheme = defineTheme({
 
   adaptations: {
     rules: [
+      // Touch: :active is not a press there (PRIMARY_TOUCH, above), and :hover is what a tap leaves
+      // behind, so a button under a finger that is scrolling, or one just tapped, keeps its resting finish.
+      {
+        when: { pointer: "coarse" },
+        value: {
+          components: {
+            button: {
+              "variant:primary": { ":hover": AT_REST, ":active": AT_REST, ...PRIMARY_TOUCH },
+              "variant:secondary": { ":active": { boxShadow: "var(--exhbt-shadow-button)" }, ...QUIET_TOUCH },
+              "variant:ink": { ":active": { boxShadow: "var(--exhbt-shadow-button)" }, ...QUIET_TOUCH },
+            },
+          },
+        },
+      },
       // The neutral base theme re-derives the scale for a touch screen below 1024px (ratio 1.17),
       // which would flatten the display steps. These come after it and set the scale on purpose:
       // a tablet keeps the desktop scale, and anything narrower than 640px, at any pointer, steps
@@ -279,13 +354,49 @@ export const exhbtTheme = defineTheme({
   components: {
     button: {
       // One pill shape for every button; ink text on mint (12.4:1), never white on mint.
-      base: { borderRadius: "9999px", fontWeight: "600" },
-      // A press that answers: the primary deepens a step under the pointer.
-      "variant:primary": { backgroundColor: MINT, color: INK, ":hover": { backgroundColor: MINT_PRESS } },
-      "variant:secondary": { backgroundColor: WHITE, color: INK, borderColor: INK, borderWidth: "1.5px", borderStyle: "solid" },
-      // For mint and wash bands, where a mint button would disappear.
-      "variant:ink": { backgroundColor: INK, color: WHITE },
-      // Destructive: the error red on its pale ground (4.85:1), not Astryx's salmon.
+      base: { borderRadius: "9999px", fontWeight: "600", transitionProperty: "var(--exhbt-button-moves)" },
+      // The mint button, satin (decision 0034): a top light over its own colour, a 1px highlight on its
+      // top edge and a soft shadow. Astryx draws hover and pressed as a background image of its own, and
+      // the top light is one too, so each state is said here with Astryx's overlay token in it: under the
+      // pointer the light stays over the overlay and the button deepens a step; pressed is the overlay
+      // alone with no shadow, so it reads as pushed in without a bevel. A touch press is Astryx's own
+      // fading paint (data-astryx-press), which the last two rules hand back to it. The focus ring is the
+      // outline, so a shadow never hides it. The lightest point of the light (#76EEC5) holds ink at 13.4:1.
+      "variant:primary": {
+        backgroundColor: MINT,
+        color: INK,
+        backgroundImage: "var(--exhbt-finish-light)",
+        boxShadow: "var(--exhbt-shadow-primary)",
+        ":hover": {
+          backgroundColor: MINT_PRESS,
+          backgroundImage: `var(--exhbt-finish-light), ${HOVER_TINT}`,
+          boxShadow: "var(--exhbt-shadow-primary-hover)",
+        },
+        ":active": { backgroundImage: PRESSED_TINT, boxShadow: "none" },
+        ...PRIMARY_TOUCH,
+      },
+      // The white button with an ink edge: the soft shadow only, so it stays the quieter of the two.
+      "variant:secondary": {
+        backgroundColor: WHITE,
+        color: INK,
+        borderColor: INK,
+        borderWidth: "1.5px",
+        borderStyle: "solid",
+        boxShadow: "var(--exhbt-shadow-button)",
+        ":active": { boxShadow: "none" },
+        ...QUIET_TOUCH,
+      },
+      // For mint and wash bands, where a mint button would disappear. No top light: on ink it shows as a
+      // grey band.
+      "variant:ink": {
+        backgroundColor: INK,
+        color: WHITE,
+        boxShadow: "var(--exhbt-shadow-button)",
+        ":active": { boxShadow: "none" },
+        ...QUIET_TOUCH,
+      },
+      // Destructive: the error red on its pale ground (4.85:1), not Astryx's salmon. It stays matte, and
+      // so does a ghost button: neither should ask to be pressed.
       "variant:destructive": { backgroundColor: ERROR_WASH, color: ERROR },
     },
 
@@ -314,10 +425,14 @@ export const exhbtTheme = defineTheme({
       "type:display-3": { fontFamily: "var(--font-family-heading)", letterSpacing: "-0.03em" },
     },
 
-    // ── Surfaces: flat, a hairline, one radius ───────────────────────────────
+    // ── Surfaces: a hairline, one radius, and the satin finish on a card that lies in the page ──
+    // A card at Astryx's elevation "none" (every card in the flow of a page) takes the finish's ground
+    // and its soft shadow (decision 0034); one that floats keeps Astryx's own elevation. A muted card is
+    // a tinted area, not a thing, so it stays flat. A choice (selectable-card) is a form control and lies flat.
     card: {
       base: { borderRadius: "var(--radius-container)", padding: "var(--spacing-6)", borderColor: LINE },
-      "variant:muted": { backgroundColor: MIST, borderColor: "transparent" },
+      "elevation:none": { backgroundImage: "var(--exhbt-finish-surface)", boxShadow: "var(--exhbt-shadow-rest)" },
+      "variant:muted": { backgroundColor: MIST, borderColor: "transparent", backgroundImage: "none", boxShadow: "none" },
     },
     section: { base: { padding: "var(--spacing-6)" } },
     "selectable-card": {
@@ -327,7 +442,14 @@ export const exhbtTheme = defineTheme({
       "selected:true": { borderColor: INK, boxShadow: `inset 0 0 0 1.5px ${INK}` },
     },
     "clickable-card": {
-      base: { borderRadius: "var(--radius-container)", borderColor: LINE, ":hover": { borderColor: INK } },
+      base: {
+        borderRadius: "var(--radius-container)",
+        borderColor: LINE,
+        backgroundImage: "var(--exhbt-finish-surface)",
+        boxShadow: "var(--exhbt-shadow-rest)",
+        ":hover": { borderColor: INK },
+      },
+      "variant:muted": { backgroundImage: "none", boxShadow: "none" },
     },
 
     // ── Fields: they lie flat ────────────────────────────────────────────────
@@ -461,6 +583,10 @@ export const exhbtTheme = defineTheme({
         borderBottomWidth: "1px",
         borderBottomStyle: "solid",
         borderBottomColor: LINE,
+        // Satin (decision 0034): the hairline stays and a soft shadow falls on the page under it.
+        boxShadow: "var(--exhbt-shadow-bar)",
+        position: "relative",
+        zIndex: "1",
         paddingInline: "max(var(--exhbt-gutter), calc((100% - var(--exhbt-content-width)) / 2 + var(--exhbt-gutter)))",
       },
     },
@@ -504,7 +630,7 @@ export const exhbtTheme = defineTheme({
     },
     components: {
       // The second button on ink is an outline: a white pill would outshine the mint one.
-      button: { "variant:secondary": { backgroundColor: "transparent", color: WHITE, borderColor: WHITE } },
+      button: { "variant:secondary": { backgroundColor: "transparent", color: WHITE, borderColor: WHITE, boxShadow: "none" } },
       link: {
         base: { textDecorationColor: `color-mix(in srgb, ${MINT} 55%, transparent)`, ":hover": { textDecorationColor: MINT } },
       },
