@@ -6,14 +6,14 @@ import { neutralTheme } from "@astryxdesign/theme-neutral";
  * Mint leads, jade is mint's text-safe partner, ink is the text, the canvas is white.
  * The same values are the site's Tailwind tokens in app/globals.css: change both together.
  *
- * Most of what is below came across from the design lab's proposed theme
- * (themes/exhbt-next/exhbtNextTheme.ts, decision 0033). It is the part only Astryx's own
- * components read: the rings, the status colours, the shadows, the radius tokens, motion,
- * the display steps and a style for each component. The focus ring is jade everywhere but a
- * person's own page, where app/globals.css gives it the look's ink (the rule under .xp). What a visitor's page can feel (the
- * type scale, the headings' weight, the button's additions, the header's new look) waits
- * for Rory's choice in the lab; until then the type scale, the heading sizes, the button
- * and the header read as they do today.
+ * This is the design lab's proposed theme at its confident level (decision 0033; Rory's choice
+ * defaulted to it on 28 Nov 2026): the type scale and display steps, the rings, the status
+ * colours, the shadows, the radius tokens, motion, the frame of the app and a style for each
+ * component. It wraps every route, visitors' pages included, so each setting a person's page
+ * could feel was measured there before it was kept. The focus ring is jade everywhere but a
+ * person's own page, where app/globals.css gives it the look's ink (the rule under .xp).
+ * A plain h1 to h3 still takes the site's 48, 32 and 22px from app/globals.css; Astryx's Heading
+ * takes this theme's 31, 25 and 20px.
  *
  * Build after any change:  npm run theme
  * (writes exhbt.css, exhbt.js and the .d.ts files beside this file; they are committed.)
@@ -277,10 +277,13 @@ export const exhbtTheme = defineTheme({
     button: {
       // One pill shape for every button; ink text on mint (12.4:1), never white on mint.
       base: { borderRadius: "9999px", fontWeight: "600" },
-      "variant:primary": { backgroundColor: MINT, color: INK },
+      // A press that answers: the primary deepens a step under the pointer.
+      "variant:primary": { backgroundColor: MINT, color: INK, ":hover": { backgroundColor: MINT_PRESS } },
       "variant:secondary": { backgroundColor: WHITE, color: INK, borderColor: INK, borderWidth: "1.5px", borderStyle: "solid" },
       // For mint and wash bands, where a mint button would disappear.
       "variant:ink": { backgroundColor: INK, color: WHITE },
+      // Destructive: the error red on its pale ground (4.85:1), not Astryx's salmon.
+      "variant:destructive": { backgroundColor: ERROR_WASH, color: ERROR },
     },
 
     // ── Type ────────────────────────────────────────────────────────────────
@@ -343,8 +346,10 @@ export const exhbtTheme = defineTheme({
       checked: { backgroundColor: MINT, boxShadow: `inset 0 0 0 ${EDGE} ${INK}` },
     },
     "switch-thumb": { checked: { backgroundColor: INK } },
-    // The label is part of the press target, so it is as tall as a control (44px).
-    "switch-label": { base: { paddingBlock: "calc((var(--size-element-md) - 1lh) / 2)" } },
+    // A box's or a switch's label is a sentence, not a field's name, so it isn't semibold. The
+    // switch's is part of the press target, so it is as tall as a control (44px).
+    "checkbox-label": { base: { fontWeight: "var(--font-weight-normal)" } },
+    "switch-label": { base: { fontWeight: "var(--font-weight-medium)", paddingBlock: "calc((var(--size-element-md) - 1lh) / 2)" } },
 
     // ── Choosing a view: tabs underline in ink; the segmented control is a pill with an ink choice ──
     tab: {
@@ -402,7 +407,9 @@ export const exhbtTheme = defineTheme({
       "status:error": { color: ERROR },
     },
     banner: {
-      base: { borderRadius: "var(--radius-element)" },
+      // A banner in the flow of a page is a rounded box; one across the top of a page is square.
+      "container:card": { borderRadius: "var(--radius-element)" },
+      "container:section": { borderRadius: "0" },
       "status:info": { backgroundColor: MIST, color: INK },
       "status:success": { backgroundColor: WASH, color: INK },
       "status:warning": { backgroundColor: WHITE, color: INK, boxShadow: `inset 0 0 0 ${EDGE} ${INK}` },
@@ -468,14 +475,33 @@ export const exhbtTheme = defineTheme({
     divider: { base: { borderColor: LINE } },
   },
 
-  // On ink (a toast, a tooltip, an ink band): the ring and the accent are mint, which reads there.
+  // On ink (a toast, a tooltip, an ink band under Astryx's MediaTheme). Astryx flips the colour
+  // scheme there and turns the accent white. This theme has one scheme, so what changes on ink is
+  // said here: the accent stays mint, the ring, links and accents are mint, quiet text is the
+  // site's on-ink grey, and a hover is a white tint. Type, links, buttons and dividers are what
+  // goes on ink; a card, a token, a banner or a field keeps its light ground. None of it reaches a
+  // person's page: a dark look (Night) is drawn from the look's own variables, not from Astryx's
+  // dark surface, and its one Astryx button is recoloured by the look (.xp in app/globals.css).
   onDark: {
     tokens: {
+      "--color-accent": MINT,
+      "--color-on-accent": INK,
       "--focus-outline-color": MINT,
       "--color-text-accent": MINT,
       "--color-icon-accent": MINT,
       "--color-text-secondary": ON_INK,
+      "--color-icon-secondary": ON_INK,
       "--color-border": "rgb(255 255 255 / 0.16)",
+      "--color-overlay-hover": "rgb(255 255 255 / 0.14)",
+      "--color-overlay-pressed": "rgb(255 255 255 / 0.22)",
+    },
+    components: {
+      // The second button on ink is an outline: a white pill would outshine the mint one.
+      button: { "variant:secondary": { backgroundColor: "transparent", color: WHITE, borderColor: WHITE } },
+      link: {
+        base: { textDecorationColor: `color-mix(in srgb, ${MINT} 55%, transparent)`, ":hover": { textDecorationColor: MINT } },
+      },
+      divider: { base: { borderColor: "rgb(255 255 255 / 0.16)" } },
     },
   },
 });

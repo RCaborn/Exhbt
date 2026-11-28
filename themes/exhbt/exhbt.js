@@ -386,8 +386,8 @@ export const exhbtTheme = {
     },
     "button": {
       "variant:destructive": {
-        "backgroundColor": "var(--color-error-muted)",
-        "color": "var(--color-on-error-muted)"
+        "backgroundColor": "#FBEBEB",
+        "color": "#C92324"
       },
       "base": {
         "borderRadius": "9999px",
@@ -395,7 +395,10 @@ export const exhbtTheme = {
       },
       "variant:primary": {
         "backgroundColor": "#4FE9B4",
-        "color": "#0E0F12"
+        "color": "#0E0F12",
+        ":hover": {
+          "backgroundColor": "#36DDA4"
+        }
       },
       "variant:secondary": {
         "backgroundColor": "#FFFFFF",
@@ -779,8 +782,14 @@ export const exhbtTheme = {
         "backgroundColor": "#0E0F12"
       }
     },
+    "checkbox-label": {
+      "base": {
+        "fontWeight": "var(--font-weight-normal)"
+      }
+    },
     "switch-label": {
       "base": {
+        "fontWeight": "var(--font-weight-medium)",
         "paddingBlock": "calc((var(--size-element-md) - 1lh) / 2)"
       }
     },
@@ -899,8 +908,11 @@ export const exhbtTheme = {
       }
     },
     "banner": {
-      "base": {
+      "container:card": {
         "borderRadius": "var(--radius-element)"
+      },
+      "container:section": {
+        "borderRadius": "0"
       },
       "status:info": {
         "backgroundColor": "#F6F7F8",
@@ -1026,12 +1038,38 @@ export const exhbtTheme = {
       "color-scheme": "dark",
       "--color-text-primary": "var(--color-on-dark)",
       "--color-icon-primary": "var(--color-on-dark)",
-      "--color-accent": "var(--color-on-dark)",
+      "--color-accent": "#4FE9B4",
+      "--color-on-accent": "#0E0F12",
       "--focus-outline-color": "#4FE9B4",
       "--color-text-accent": "#4FE9B4",
       "--color-icon-accent": "#4FE9B4",
       "--color-text-secondary": "#C9CBCF",
-      "--color-border": "rgb(255 255 255 / 0.16)"
+      "--color-icon-secondary": "#C9CBCF",
+      "--color-border": "rgb(255 255 255 / 0.16)",
+      "--color-overlay-hover": "rgb(255 255 255 / 0.14)",
+      "--color-overlay-pressed": "rgb(255 255 255 / 0.22)"
+    },
+    "components": {
+      "button": {
+        "variant:secondary": {
+          "backgroundColor": "transparent",
+          "color": "#FFFFFF",
+          "borderColor": "#FFFFFF"
+        }
+      },
+      "link": {
+        "base": {
+          "textDecorationColor": "color-mix(in srgb, #4FE9B4 55%, transparent)",
+          ":hover": {
+            "textDecorationColor": "#4FE9B4"
+          }
+        }
+      },
+      "divider": {
+        "base": {
+          "borderColor": "rgb(255 255 255 / 0.16)"
+        }
+      }
     }
   },
   __onLight: {
