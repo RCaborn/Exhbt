@@ -41,6 +41,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 const { free, premium, max } = ENTITLEMENTS;
 
+/** One treatment for every plan: a white card, a hairline edge. The chosen plan is marked by a darker edge, nothing else. */
+const CARD = "flex flex-col rounded-[var(--radius-container)] bg-surface p-7";
+
 export default async function PricingPage(props: Props) {
   const sell = await selling(props);
   return (
@@ -54,7 +57,7 @@ export default async function PricingPage(props: Props) {
       </div>
 
       <div className="mt-12 grid gap-4 lg:grid-cols-3 lg:items-start">
-        <section aria-labelledby="tier-free" className="flex flex-col rounded-[20px] border border-line bg-mist p-7">
+        <section aria-labelledby="tier-free" className={`${CARD} border border-line`}>
           <h2 id="tier-free" className="text-[1.375rem]">{PLAN_NAMES.free}</h2>
           <p className="mt-2 text-[2.6rem] leading-none font-extrabold tracking-[-0.03em]">{PRICES.free}</p>
           <p className="mt-3 text-graphite">Start here. No card, nothing to install. Anything you build stays private: publishing to a public address comes with {PLAN_NAMES.premium} and {PLAN_NAMES.max}.</p>
@@ -84,14 +87,14 @@ export default async function PricingPage(props: Props) {
       </div>
 
       <section aria-labelledby="others" className="mt-16 grid gap-4 md:grid-cols-2">
-        <div className="rounded-[20px] border border-line p-7">
+        <div className="rounded-[var(--radius-container)] border border-line bg-surface p-7">
           <h2 id="others" className="text-[1.375rem]">Universities</h2>
           <p className="mt-2 text-graphite">
             A university licence gives every student {PLAN_NAMES.max}.
           </p>
           <Link href="/universities" className="link mt-4 inline-block font-semibold">For universities</Link>
         </div>
-        <div className="rounded-[20px] border border-line p-7">
+        <div className="rounded-[var(--radius-container)] border border-line bg-surface p-7">
           <h2 className="text-[1.375rem]">Employers</h2>
           <p className="mt-2 text-graphite">Always free. Open any link a candidate sends you; no account needed.</p>
           <Link href="/how-to-read-an-exhbt" className="link mt-4 inline-block font-semibold">How to read an exhbt</Link>
@@ -161,7 +164,7 @@ function Tier({
     <section
       id={id}
       aria-labelledby={`tier-${id}`}
-      className={`flex scroll-mt-8 flex-col rounded-[20px] p-7 ${featured ? "border-2 border-ink bg-surface" : "border border-line bg-surface"}`}
+      className={`${CARD} scroll-mt-8 ${featured ? "border-2 border-ink" : "border border-line"}`}
     >
       <div className="flex flex-wrap items-center gap-3">
         <h2 id={`tier-${id}`} className="text-[1.375rem]">{name}</h2>
