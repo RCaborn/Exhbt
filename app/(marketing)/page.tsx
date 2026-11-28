@@ -1,11 +1,13 @@
 import Link from "next/link";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
 import { Faq, type Question } from "@/components/home/Faq";
+import { AddressBand } from "@/components/home/AddressBand";
+import { CvBeside } from "@/components/home/CvBeside";
 import { HowItWorks } from "@/components/home/HowItWorks";
-import { JobLinks } from "@/components/home/JobLinks";
 import { LookPreview } from "@/components/home/LookPreview";
 import { Preview } from "@/components/home/Preview";
 import { SkillsGapExample } from "@/components/home/SkillsGapExample";
-import { StartForm } from "@/components/home/StartForm";
 import { ProjectView } from "@/components/portfolio/ProjectView";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
@@ -14,50 +16,52 @@ import { BILLING_PERIOD, JOB_LINKS_LIVE, ORIGINALITY_CHECK_LIVE, PLAN_NAMES, PRI
 import { portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { marketingFeatures } from "@/lib/marketing-features";
 import { marketingMetadata } from "@/lib/seo";
+import type { PortfolioKind } from "@/lib/portfolio-kind";
+import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 
 // Canonical, description and link preview (lib/seo.ts). The title leads with what Exhbt is.
 export const metadata = marketingMetadata("home");
 
 // Per request: the EXHBT_PHASE2 switch is read at runtime, so the plan cards change to the paid
-// plans (or back to the waitlist) without a rebuild.
+// plans (or back to the waitlist) without a rebuild. So is the portfolio switch, for the hero's button.
 export const dynamic = "force-dynamic";
 
 const ADDRESS = portfolioHost("name");
 
-const GET: { name: string; body: string }[] = [
-  {
-    name: "A website of your own",
-    body: `Your portfolio at ${ADDRESS}, on ${PLAN_NAMES.premium} and ${PLAN_NAMES.max}. One address for your CV, LinkedIn and email signature.`,
-  },
-  {
-    name: "Projects as exhbts",
-    body: "One short page per project: the question, the method as a flowchart, what you found and the work behind it.",
-  },
-  {
-    name: "A free roadmap first",
-    body: "Say which job you want. We list the skills it asks for, where you stand on each, and projects that would close the gaps.",
-  },
-  {
-    name: "A look that suits you",
-    body: "Choose the colours and heading font, put your sections in order, and add a few lines about you.",
-  },
-];
+/**
+ * The page's one action (decision 0033, question 5), by the portfolio switch (lib/portfolio-kind.ts).
+ * While the step builder is what everyone gets, it is today's button, going where it goes today. Once the
+ * one-page portfolio is on for everyone it starts the portfolio. The hero and the closing band both draw it;
+ * the header's button (components/site/SiteHeader.tsx) is a constant that says the "steps" one.
+ */
+const START: Record<PortfolioKind, { label: string; href: string }> = {
+  steps: { label: "Build your exhbt", href: "/exhbts/new" },
+  page: { label: "Start your portfolio", href: "/portfolio" },
+};
 
 /** Where each part of the example exhbt is, in the words beside it. */
 const PARTS: { name: string; body: string }[] = [
   { name: "The question", body: "The title is what the work set out to answer. The line under it highlights the gap it fills." },
-  { name: "The method", body: "Your steps as a flowchart, ending on the result." },
+  { name: "How you did it", body: "Your steps as a flowchart, ending on the result." },
   { name: "What you found", body: "A few short points beside the key graph, with every value printed." },
-  { name: "The proof", body: "The file itself, one click away, and ticks for the checks that ran." },
+  { name: "The file behind it", body: "The work itself, one click away, and ticks for the checks that ran." },
 ];
 
-export default function Home() {
+const WRAP = "mx-auto max-w-[72rem] px-4 sm:px-8";
+
+/**
+ * Home tells one story in seven beats (decision 0033): a website of your own, with a real portfolio in the
+ * first screen; one project, one page; a CV line beside an exhbt's graph; how one is made; the address;
+ * the free roadmap for someone with nothing to show yet; and the plans, the questions and the one action
+ * again. Each proof is drawn by the product's own components with the made-up person's data.
+ */
+export default async function Home() {
   // Phase 2 on: the paid plans are sold for real. Off (the live site today): the waitlist.
   const sell = isPhase2Enabled();
+  const start = START[await portfolioKindForEveryone()];
   const [featured] = demoExhbts;
   const first = demoOwner.name.split(" ")[0];
-  const bySlug = Object.fromEntries(demoExhbts.map((e) => [e.slug, e.doc.title]));
 
   const questions: Question[] = [
     {
@@ -65,7 +69,7 @@ export default function Home() {
       a: (
         <>
           Not to start. The roadmap is free, and on {PLAN_NAMES.free} you can try an exhbt and preview your page. You pay to
-          publish at your own address: {PLAN_NAMES.premium} is {PRICES.premium} a {BILLING_PERIOD} and {PLAN_NAMES.max} is{" "}
+          publish at your address: {PLAN_NAMES.premium} is {PRICES.premium} a {BILLING_PERIOD} and {PLAN_NAMES.max} is{" "}
           {PRICES.max} a {BILLING_PERIOD}.
         </>
       ),
@@ -118,37 +122,59 @@ export default function Home() {
 
   return (
     <>
-      {/* Hero: the promise, one line under it, and the way in. */}
-      <section className="bg-surface">
-        <div className="mx-auto flex max-w-[72rem] flex-col items-center px-4 pt-12 pb-14 text-center sm:px-8 sm:pt-16 lg:pt-20 lg:pb-16">
-          <h1 className="display max-w-[21ch]">
-            A website of your own, <span className="highlight">built from your projects.</span>
-          </h1>
-          <p className="mt-6 max-w-[38rem] text-[1.15rem] text-balance text-graphite sm:text-[1.3rem]">
-            Turn your project work into a portfolio at {ADDRESS}. Start with a free roadmap that shows which skills to
-            prove first.
-          </p>
-          <form action="/exhbts/new" method="get" className="mt-10 flex w-full justify-center">
-            <Button type="submit" size="xl" variant="primary">
-              Build your exhbt
-            </Button>
-          </form>
-          <p className="mt-5 text-[0.9375rem] text-slate">
-            The roadmap is free. Your own address comes with {PLAN_NAMES.premium} and {PLAN_NAMES.max}.
-          </p>
+      {/* 1. The promise, the one action, and her real portfolio in the first screen, in a look you can change. */}
+      <section aria-labelledby="hero" className="bg-surface">
+        <div className={`${WRAP} pt-8 pb-16 sm:pt-12 lg:pb-24`}>
+          <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
+            <h1 id="hero" className="display max-w-[13ch]">
+              A website of your own, <span className="highlight">built from your projects.</span>
+            </h1>
+            <div className="lg:pb-2">
+              <Text as="p" display="block" type="large" color="secondary" className="max-w-[30rem]">
+                For students and graduates. Each project becomes an exhbt: a short page an employer reads in a minute
+                and can check.
+              </Text>
+              <form action={start.href} method="get" className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+                <Button type="submit" size="xl" variant="primary">
+                  {start.label}
+                </Button>
+                <span className="hidden text-[0.9375rem] text-slate sm:inline">Free to start. You pay only to put it online.</span>
+              </form>
+            </div>
+          </div>
+          <div className="mt-6 lg:mt-10">
+            <LookPreview
+              person={demoPortfolio.person}
+              projects={demoHomeProjects()}
+              tiles={demoPortfolio.tiles}
+              // The top of her page and her best work: the whole page is a click away on /demo.
+              sections={["featured"]}
+            />
+            <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[0.95rem] text-graphite">
+              <span>
+                {first} is made up.{" "}
+                <Link href="/demo" className="link font-semibold text-ink">
+                  Open her portfolio
+                </Link>
+              </span>
+              <Link href="#gaps-example" className="link text-ink">
+                Nothing to show yet? Build your free roadmap first
+              </Link>
+            </p>
+          </div>
         </div>
       </section>
 
-      {/* One real exhbt, drawn by the product's own page (ProjectView) with the fictional demo, and what each part is for. */}
-      <section aria-labelledby="one-exhbt" className="bg-surface">
-        <div className="mx-auto grid max-w-[72rem] gap-10 px-4 pb-20 sm:px-8 lg:pb-28 xl:grid-cols-[minmax(0,15.5rem)_minmax(0,1fr)] xl:gap-12">
+      {/* 2. One real exhbt, drawn by the product's own page (ProjectView) with the fictional demo, and what each part is for. */}
+      <section aria-labelledby="one-exhbt" className="border-t border-line bg-surface">
+        <div className={`${WRAP} grid gap-10 py-20 lg:py-28 xl:grid-cols-[minmax(0,18.5rem)_minmax(0,1fr)] xl:gap-12`}>
           <div className="xl:pt-8">
-            <h2 id="one-exhbt" className="display-2 max-w-[12ch]">
-              One project, one page
-            </h2>
-            <p className="mt-4 max-w-[34rem] text-lg text-graphite">
-              That&rsquo;s an exhbt: a piece of your work written up so an employer can read it in a minute and check it.
-            </p>
+            <Heading level={2} type="display-2" id="one-exhbt">
+              One project, one page.
+            </Heading>
+            <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-[34rem]">
+              That&rsquo;s an exhbt: the question, how you did it, what you found, and the file behind it.
+            </Text>
             <dl className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-1">
               {PARTS.map((p) => (
                 <div key={p.name} className="border-t border-line pt-3">
@@ -174,7 +200,7 @@ export default function Home() {
               // Below lg it's the page as a phone shows it, cropped to its first screen; from lg the whole page,
               // smaller, so it keeps its sidebar layout (48rem of its own width) beside the words at xl.
               crop="max-h-[50rem] lg:max-h-none"
-              className="bg-surface p-4 sm:p-6 lg:p-8 lg:[zoom:0.8] xl:[zoom:0.72]"
+              className="bg-surface p-4 sm:p-6 lg:p-8 lg:[zoom:0.8] xl:[zoom:0.68]"
             >
               <ProjectView
                 doc={featured!.doc}
@@ -188,111 +214,41 @@ export default function Home() {
         </div>
       </section>
 
-      {/* How it works: the four steps as an exhbt draws a method. */}
-      <section aria-labelledby="how" className="border-t border-line bg-mist">
-        <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
-          <h2 id="how" className="display-2">
-            How it works
-          </h2>
-          <p className="mt-4 max-w-[40rem] text-lg text-graphite">From the file you already have to a page on your own site.</p>
+      {/* 3. The line a CV gives that project, beside its graph. */}
+      <CvBeside owner={demoOwner} exhbt={featured!} />
+
+      {/* 4. How one is made: the four steps as an exhbt draws a method. */}
+      <section aria-labelledby="how" className="border-t border-line bg-surface">
+        <div className={`${WRAP} py-20 lg:py-28`}>
+          <Heading level={2} type="display-2" id="how">
+            Start with the file you already have.
+          </Heading>
+          <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-[40rem]">
+            We draft from your files and nothing else; you check every word.
+          </Text>
           <HowItWorks username={demoOwner.username} fileName={featured!.doc.evidence?.label ?? "Dissertation.pdf"} question={featured!.doc.title} slug={featured!.slug} />
         </div>
       </section>
 
-      {/* The address: the one ink section, built round the real portfolio home and its looks. */}
-      <section aria-labelledby="address" className="bg-ink text-white">
-        <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
-          <h2 id="address" className="display-2 text-white">
-            A site that&rsquo;s all yours
-          </h2>
-          <p className="mt-6 font-[family-name:var(--font-display)] text-[clamp(1.75rem,8.2vw,6.5rem)] leading-none font-semibold tracking-[-0.045em] text-white [overflow-wrap:anywhere]">
-            <span className="text-mint">{demoOwner.username}</span>
-            {portfolioHost(demoOwner.username).slice(demoOwner.username.length)}
-          </p>
-          <div className="mt-8 grid gap-6 text-[1.0625rem] lg:grid-cols-2 lg:gap-16">
-            <p className="max-w-[36rem] text-on-ink">
-              Pick a name and your portfolio lives at {ADDRESS}: your photo and intro at the top, your best work in the
-              band, the rest underneath, in the look you choose. One link for your CV, your LinkedIn and your email
-              signature, and it opens on your work.
-            </p>
-            <p className="max-w-[36rem] text-on-ink">
-              Your own address comes with <span className="font-semibold text-white">{PLAN_NAMES.premium}</span> and{" "}
-              <span className="font-semibold text-white">{PLAN_NAMES.max}</span>. On {PLAN_NAMES.free} you can try an
-              exhbt and preview your page first.{" "}
-              <Link href="/pricing" className="font-semibold text-white underline decoration-graphite decoration-2 underline-offset-4 hover:decoration-mint">
-                Compare plans
-              </Link>
-            </p>
-          </div>
-          <div className="mt-12">
-            <LookPreview
-              person={demoPortfolio.person}
-              projects={demoHomeProjects()}
-              tiles={demoPortfolio.tiles}
-              // The top of her page and her best work: the whole page is a click away on /demo.
-              sections={["featured"]}
-            />
-            <p className="mt-4 text-sm text-on-ink">
-              {PLAN_NAMES.free} has the default look, {PLAN_NAMES.premium} a set of them and {PLAN_NAMES.max} every one.{" "}
-              {first} is made up.{" "}
-              <Link href="/demo" className="font-semibold text-white underline decoration-graphite decoration-2 underline-offset-4 hover:decoration-mint">
-                Open her portfolio
-              </Link>
-            </p>
-          </div>
-        </div>
-      </section>
+      {/* 5. The address: the one ink section. */}
+      <AddressBand username={demoOwner.username} />
 
-      {/* A link per application (Max). */}
-      <JobLinks
-        username={demoOwner.username}
-        owner={demoOwner.name}
-        picks={[
-          { slug: "lloyds", job: "the graduate data analyst role at Lloyds", lead: bySlug["ae-forecast"]! },
-          { slug: "city-council", job: "the performance analyst role at a city council", lead: bySlug["bed-dashboard"]! },
-          { slug: "hospital-trust", job: "the junior data scientist role at a hospital trust", lead: bySlug["gp-reminders"]! },
-        ]}
-      />
-
-      {/* What you get. */}
-      <section aria-labelledby="get" className="border-t border-line bg-mist">
-        <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
-          <h2 id="get" className="display-2">
-            What you get
-          </h2>
-          <ul className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-            {GET.map((g) => (
-              <li key={g.name} className="border-t-2 border-ink pt-5">
-                <p className="text-[1.125rem] leading-snug font-semibold tracking-[-0.01em]">{g.name}</p>
-                <p className="mt-2 text-graphite">{g.body}</p>
-              </li>
-            ))}
-          </ul>
-          {!ORIGINALITY_CHECK_LIVE && (
-            <p className="mt-10 flex flex-wrap items-center gap-2 text-graphite">
-              <span className="chip">Coming soon</span>
-              An originality check when you publish, on {PLAN_NAMES.premium} and {PLAN_NAMES.max}.
-            </p>
-          )}
-        </div>
-      </section>
-
-      {/* The free roadmap, shown with the fictional demo graduate. */}
+      {/* 6. The free roadmap, shown with the fictional demo graduate, beside the job field. */}
       <SkillsGapExample />
 
-      {/* Pricing summary: the same cards and buttons as /pricing. */}
+      {/* 7. The plans (the same cards and buttons as /pricing), the questions, and the one action again. */}
       <section aria-labelledby="pricing" className="border-t border-line bg-mist">
-        <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
-          <h2 id="pricing" className="display-2">
-            Free to start
-          </h2>
-          <p className="mt-4 max-w-2xl text-lg text-graphite">
+        <div className={`${WRAP} py-20 lg:py-28`}>
+          <Heading level={2} type="display-2" id="pricing">
+            Free to start. Pay to put it online.
+          </Heading>
+          <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-2xl">
             Your roadmap is free, and so is trying an exhbt. {PLAN_NAMES.premium} and {PLAN_NAMES.max} publish your
-            portfolio at your own address.{" "}
+            portfolio at your address.{" "}
             <Link href="/pricing" className="link text-ink">
               Compare plans
             </Link>
-          </p>
+          </Text>
           <div className="mt-12 grid gap-4 lg:grid-cols-3 lg:items-start">
             <Plan name={PLAN_NAMES.free} price={PRICES.free} features={marketingFeatures("free")} href="/roadmap/new" cta="Build your roadmap" />
             <Plan
@@ -315,7 +271,13 @@ export default function Home() {
               featured
             />
           </div>
-          <p className="mt-8 text-graphite">
+          {!ORIGINALITY_CHECK_LIVE && (
+            <p className="mt-8 flex flex-wrap items-center gap-2 text-graphite">
+              <span className="chip">Coming soon</span>
+              An originality check when you publish, on {PLAN_NAMES.premium} and {PLAN_NAMES.max}.
+            </p>
+          )}
+          <p className="mt-4 text-graphite">
             Universities can give every student {PLAN_NAMES.max}.{" "}
             <Link href="/universities" className="link text-ink">
               For universities
@@ -326,21 +288,23 @@ export default function Home() {
 
       {/* Questions, each one a disclosure. */}
       <section aria-labelledby="faq" className="bg-surface">
-        <div className="mx-auto grid max-w-[72rem] gap-10 px-4 py-20 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 lg:py-28">
-          <h2 id="faq" className="display-2">
+        <div className={`${WRAP} grid gap-10 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 lg:py-28`}>
+          <Heading level={2} type="display-2" id="faq">
             Questions
-          </h2>
+          </Heading>
           <Faq items={questions} />
         </div>
       </section>
 
-      {/* Closing band: the one mint band on the page, same action as the hero. */}
+      {/* Closing band: the one mint band on the page, and the hero's action again (ink, where mint would vanish). */}
       <section aria-labelledby="close" className="bg-mint">
-        <div className="mx-auto grid max-w-[72rem] items-center gap-10 px-4 py-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,40rem)] lg:py-24">
-          <h2 id="close" className="display-2 max-w-[12ch]">
-            Start with the roadmap. It&rsquo;s free.
-          </h2>
-          <StartForm id="start-close" tone="band" />
+        <div className={`${WRAP} flex flex-col items-start gap-8 py-20 lg:flex-row lg:items-center lg:justify-between lg:py-24`}>
+          <Heading level={2} type="display-2" id="close" className="max-w-[16ch]">
+            A website of your own. Free to start.
+          </Heading>
+          <Button href={start.href} size="xl" variant="ink">
+            {start.label}
+          </Button>
         </div>
       </section>
     </>
