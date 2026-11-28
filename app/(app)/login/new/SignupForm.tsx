@@ -9,14 +9,15 @@ import { TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { useHydrated } from "@/lib/use-hydrated";
 
-export function SignupForm({ next }: { next: string }) {
+/** `email`: an address to start with, from the roadmap gate's "Create an account" link. */
+export function SignupForm({ next, email }: { next: string; email?: string }) {
   const [state, action] = useActionState<FormState, FormData>(signup, undefined);
   const ready = useHydrated();
   useContinue(state?.continueTo);
   return (
     <form action={action} className="flex flex-col gap-5" noValidate data-ready={ready ? "true" : undefined}>
       <input type="hidden" name="next" value={next} />
-      <TextField label="Email address" name="email" type="email" autoComplete="email" required />
+      <TextField label="Email address" name="email" type="email" autoComplete="email" required defaultValue={email} />
       <TextField label="Password" name="password" type="password" autoComplete="new-password" required hint="At least 8 characters." />
       <TextField label="Confirm password" name="confirm" type="password" autoComplete="new-password" required />
       {state?.error && <Notice status="error" title={state.error} />}

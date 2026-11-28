@@ -11,8 +11,8 @@ import { SignupForm } from "./SignupForm";
 
 export const metadata: Metadata = { title: "Create an account", robots: { index: false } };
 
-export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const { next: rawNext } = await searchParams;
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string; email?: string }> }) {
+  const { next: rawNext, email } = await searchParams;
   const next = safeNext(rawNext, landingAfterSignIn("sign-up", await portfolioKindForEveryone(), isPhase2Enabled()));
   const loginHref = `/login?next=${encodeURIComponent(next)}`;
   return (
@@ -25,7 +25,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       }
     >
       <GoogleOrEmail next={next} />
-      <SignupForm next={next} />
+      <SignupForm next={next} email={email && email.length <= 254 ? email : undefined} />
       <p className="hint">
         Already have an account?{" "}
         <Link href={loginHref} className="link font-semibold">Log in</Link>
