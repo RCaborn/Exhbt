@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FeatureList } from "@/components/site/FeatureList";
+import { Preview } from "@/components/home/Preview";
+import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { Button } from "@/components/ui/Button";
+import { demoHomeProjects, demoOwner, demoPortfolio } from "@/lib/exhbt";
 import { PLAN_NAMES } from "@/lib/entitlements";
 import { portfolioHost } from "@/lib/hosts";
 import { marketingFeatures } from "@/lib/marketing-features";
@@ -99,6 +102,22 @@ export default function UniversitiesPage() {
           <p>
             <Link href="/what-is-an-exhbt" className="link">See what an exhbt looks like</Link>
           </p>
+        </div>
+        <div className="mt-10 max-w-3xl">
+          <Preview
+            url={portfolioHost(demoOwner.username)}
+            label={`${demoOwner.name}'s portfolio home page: her photo, name and intro, then her best piece of work.`}
+            className="[zoom:0.6] sm:[zoom:0.75]"
+          >
+            <PortfolioHome
+              person={demoPortfolio.person}
+              projects={demoHomeProjects()}
+              featuredId={null}
+              sections={["featured"]}
+              tiles={demoPortfolio.tiles}
+            />
+          </Preview>
+          <p className="mt-3 text-sm text-graphite">Example: this address and {demoOwner.name} are made up.</p>
         </div>
       </section>
 
