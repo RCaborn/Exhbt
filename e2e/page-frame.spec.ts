@@ -78,7 +78,7 @@ test.describe("The page frame", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const width = async (url: string) => {
       await page.goto(url);
-      return page.locator(".page-inner").first().evaluate((el) => Math.round(el.getBoundingClientRect().width));
+      return page.locator("[data-measure] > div").first().evaluate((el) => Math.round(el.getBoundingClientRect().width));
     };
     const form = await width("/account");
     const list = await width("/roadmap/saved");

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import "@/components/ui/page.css";
+import { pageEdge } from "@/components/ui/page-frame";
 import { requireAdmin } from "@/lib/admin";
 
 // Out of search results and out of the page's own listing: the panel is for the team only.
@@ -11,8 +11,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   await requireAdmin();
   return (
     <div>
-      <div className="page-frame pb-0" data-measure="list">
-        <nav aria-label="Admin" className="page-inner flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.95rem] font-semibold">
+      <div className={pageEdge}>
+        <nav aria-label="Admin" className="max-w-[64rem] flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.95rem] font-semibold">
           <span className="text-graphite">Admin</span>
           <Link href="/admin" className="link">
             Overview
