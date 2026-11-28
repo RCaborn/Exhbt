@@ -260,8 +260,9 @@ export const reviewButton = (page: Page) => page.getByRole("button", { name: "Re
 /** The publish sheet. */
 export const publishSheet = (page: Page) => page.locator('dialog[data-sheet="publish"]');
 
-/** Opens the publish sheet (if it is not open). */
+/** Opens the publish sheet (if it is not open). After a first publish the finish is over it: that is closed first, and the sheet opened again. */
 export async function openPublishSheet(page: Page) {
+  if (await finish(page).count()) await closeSheet(page);
   if (!(await publishSheet(page).evaluate((d) => (d as HTMLDialogElement).open))) await closeOpenSheet(page);
   if (!(await publishSheet(page).evaluate((d) => (d as HTMLDialogElement).open))) await reviewButton(page).click();
   await expect(publishSheet(page)).toBeVisible();
