@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DataTable, DayColumns, Panel, Stats, Unavailable, bytes, num, pct, usd, when } from "@/components/admin/Admin";
 import { adminOverview, parseRange, RANGES, RANGE_LABEL, requireAdmin, type Overview, type Section } from "@/lib/admin";
+import { Page } from "@/components/ui/Page";
 import { PLAN_NAMES } from "@/lib/entitlements";
 
 export const dynamic = "force-dynamic";
@@ -20,9 +21,10 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
   const label = RANGE_LABEL[range].toLowerCase();
 
   return (
-    <div className="mt-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1>Overview</h1>
+    <Page
+      title="Overview"
+      measure="list"
+      action={
         <nav aria-label="Date range">
           <ul className="flex gap-1 rounded-full border border-line bg-surface p-1 text-[0.9rem] font-semibold">
             {RANGES.map((r) => (
@@ -38,13 +40,14 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
             ))}
           </ul>
         </nav>
-      </div>
-      <p className="mt-2 text-[0.9rem] text-graphite">
+      }
+    >
+      <p className="text-[0.9rem] text-graphite">
         {range === "all" ? "Everything so far." : `The last ${label}, today included.`} Days are UTC. Totals marked all time ignore the range.
       </p>
-      {partial && <p className="mt-2 text-[0.9rem] text-error">Some tables are bigger than this page reads in one go, so those figures are partial.</p>}
+      {partial && <p className="text-[0.9rem] text-error">Some tables are bigger than this page reads in one go, so those figures are partial.</p>}
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Accounts o={o} />
         <PageViews o={o} />
         <Roadmaps o={o} />
@@ -59,7 +62,7 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
         <Everything o={o} />
         <Matches o={o} />
       </div>
-    </div>
+    </Page>
   );
 }
 

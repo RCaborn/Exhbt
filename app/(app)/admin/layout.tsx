@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import "@/components/ui/page.css";
 import { requireAdmin } from "@/lib/admin";
 
 // Out of search results and out of the page's own listing: the panel is for the team only.
@@ -9,9 +10,9 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false, foll
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
   return (
-    <div className="min-h-svh bg-mist">
-      <div className="mx-auto max-w-[72rem] px-4 pt-8 pb-16 sm:px-8">
-        <nav aria-label="Admin" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.95rem] font-semibold">
+    <div>
+      <div className="page-frame pb-0" data-measure="list">
+        <nav aria-label="Admin" className="page-inner flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.95rem] font-semibold">
           <span className="text-graphite">Admin</span>
           <Link href="/admin" className="link">
             Overview
@@ -20,8 +21,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             Accounts
           </Link>
         </nav>
-        {children}
       </div>
+      {children}
     </div>
   );
 }

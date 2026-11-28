@@ -1,0 +1,68 @@
+/* The frame of a signed-in page (components/ui/Page.tsx). Layout only: every colour, face and size comes from the
+   theme through Astryx's Heading and Text. The left edge is the header's (components/site/shell.css): the same
+   gutter, so a page's first letter sits under the logo. The two measures are the only numbers; change them here. */
+@layer components {
+  .page-frame {
+    --page-gutter: max(var(--spacing-4), (100% - 78rem) / 2 + var(--spacing-4));
+    --page-measure-form: 44rem;
+    --page-measure-list: 64rem;
+    padding-inline: var(--page-gutter);
+    padding-block: var(--spacing-10) var(--spacing-16);
+  }
+  @media (width >= 40rem) {
+    .page-frame {
+      --page-gutter: max(var(--spacing-8), (100% - 78rem) / 2 + var(--spacing-8));
+    }
+  }
+  .page-frame > .page-inner {
+    max-width: var(--page-measure-form);
+  }
+  .page-frame[data-measure="list"] > .page-inner {
+    max-width: var(--page-measure-list);
+  }
+  .page-back {
+    margin-block-end: var(--spacing-2);
+  }
+  .page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: var(--spacing-6);
+    row-gap: var(--spacing-2);
+  }
+  .page-lead {
+    margin-block-start: var(--spacing-2);
+  }
+  .page-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-8);
+    margin-block-start: var(--spacing-6);
+  }
+  .page-section {
+    border-block-start: 1px solid var(--color-border);
+    padding-block-start: var(--spacing-8);
+  }
+  .page-body > .page-section:first-child {
+    border-block-start: 0;
+    padding-block-start: 0;
+  }
+  .page-section[data-tone="danger"] > .page-section-head h2 {
+    color: var(--color-text-error);
+  }
+  .page-section-body {
+    margin-block-start: var(--spacing-3);
+  }
+}
+@layer components {
+  .page-section-lead {
+    margin-block-start: var(--spacing-2);
+  }
+}
+@layer components {
+  /* A wide child (a table, a grid of figures) scrolls or wraps inside the page; it never widens it. */
+  .page-body > * {
+    min-width: 0;
+  }
+}
