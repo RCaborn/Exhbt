@@ -38,7 +38,6 @@ const BASELINE = new Set([
   "components/exhbt/PortfolioHeader.tsx",
   "components/home/BrowserFrame.tsx",
   "components/home/HowItWorks.tsx",
-  "components/home/JobLinks.tsx",
   "components/portfolio/ExtraTiles.tsx",
   "components/portfolio/PortfolioHome.tsx",
   "components/roadmap/Generating.tsx",

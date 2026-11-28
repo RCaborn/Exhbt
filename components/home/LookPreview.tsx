@@ -19,6 +19,11 @@ const LOOKS_SHOWN = 8;
  * restyles the page (the same `themeStyle` variables a live portfolio uses). The looks are read from
  * `PORTFOLIO_THEMES` by position and drawn from `themeStyle`, so a change to the list or its shape
  * doesn't need this file to change.
+ *
+ * It is the hero's picture, on white (decision 0033, beat one: the product in the first screen), and the
+ * only portfolio on Home: e2e/portfolio-parity.spec.ts compares it against golden copies in each look,
+ * so the frame's width and zoom, the page's props and the radios' markup (a label round an
+ * `input[name=home-look]`) stay as they are. The radios are the page's own, not Astryx's, for that reason.
  */
 export function LookPreview({
   person,
@@ -37,19 +42,20 @@ export function LookPreview({
   return (
     <div>
       {/* The looks sit above the picture, so they stay put while the page under them changes height
-          (a heading face can wrap the name to two lines). */}
-      <fieldset>
-        <legend className="text-[0.95rem] font-semibold text-white">Try a look</legend>
-        <div className="mt-3 flex flex-wrap gap-2">
+          (a heading face can wrap the name to two lines). One row: on a phone it scrolls sideways
+          inside itself, so the picture stays in the first screen. */}
+      <fieldset className="min-w-0">
+        <legend className="mb-1 text-[0.875rem] font-semibold text-graphite">Try a look</legend>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {looks.map((t) => {
             const v = themeStyle(t) as Record<string, string>;
             return (
-              <label key={t.id} className="cursor-pointer">
+              <label key={t.id} className="shrink-0 cursor-pointer">
                 <input type="radio" name="home-look" value={t.id} checked={t.id === id} onChange={() => setId(t.id)} className="peer sr-only" />
-                <span className="inline-flex min-h-11 items-center gap-2.5 rounded-full border border-graphite py-1.5 pr-4 pl-1.5 text-[0.9rem] font-medium text-white peer-checked:border-mint peer-checked:bg-white peer-checked:text-ink peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-mint peer-focus-visible:outline-solid hover:border-white">
+                <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3.5 pl-1.5 text-[0.875rem] font-medium whitespace-nowrap text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-jade peer-focus-visible:outline-solid hover:border-ink">
                   <span
                     aria-hidden
-                    className="inline-flex size-8 items-center justify-center rounded-full border border-white/25 text-[0.7rem] font-semibold"
+                    className="inline-flex size-8 items-center justify-center rounded-full border border-line text-[0.7rem] font-semibold"
                     style={{ background: v["--band-bg"], color: v["--band-text"], fontFamily: v["--font-display"] }}
                   >
                     Aa
@@ -61,7 +67,7 @@ export function LookPreview({
           })}
         </div>
       </fieldset>
-      <div className="mt-6">
+      <div className="mt-4">
         <Preview
           url={portfolioHost(person.username ?? "name")}
           label={`${person.name}'s portfolio home page, in the ${theme.name} look: her photo, name and intro, then her best piece of work.`}

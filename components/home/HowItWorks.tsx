@@ -13,8 +13,8 @@ type Step = { title: string; body: string; sketch: React.ReactNode; last?: boole
 export function HowItWorks({ username, fileName, question, slug }: { username: string; fileName: string; question: string; slug: string }) {
   const steps: Step[] = [
     {
-      title: "Upload your project",
-      body: "The report, notes, slides or spreadsheet you already have. Most files are read in your browser.",
+      title: "Upload your file",
+      body: "A report, notes, slides or a spreadsheet. Most files are read in your browser.",
       sketch: <UploadSketch fileName={fileName} />,
     },
     {
@@ -23,7 +23,7 @@ export function HowItWorks({ username, fileName, question, slug }: { username: s
       sketch: <DraftSketch question={question} />,
     },
     {
-      title: "You arrange it",
+      title: "You check every word",
       body: "Edit any part, add a graph, drag the sections into your order, then confirm it’s accurate and your own.",
       sketch: <ArrangeSketch />,
     },

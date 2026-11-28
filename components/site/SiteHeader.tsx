@@ -15,7 +15,7 @@ const NAV = [
 ];
 
 /** The one marketing call to action that stays in the header. The page's own button is the mint one. */
-const ROADMAP = { href: "/roadmap/new", label: "Build your roadmap", variant: "secondary" } as const;
+const ROADMAP = { href: "/exhbts/new", label: "Build your exhbt", variant: "secondary" } as const;
 
 type HeaderProps = { signedIn?: boolean; phase2?: boolean; portfolio?: PortfolioKind };
 
