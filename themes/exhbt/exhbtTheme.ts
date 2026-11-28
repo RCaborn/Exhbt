@@ -143,7 +143,7 @@ const SATIN = {
   // Under the top bar, whose hairline stays (C's).
   "--exhbt-shadow-bar": "0 8px 22px -12px rgb(14 15 18 / 0.17)",
   // A hero's ground: a little mint in white at the top, plain white by the button. Slate small print on
-  // its deepest point (#F6FEFB) is 4.75:1, graphite 10.2:1, ink 18.9:1.
+  // its deepest point (#F6FEFB) is 4.71:1, graphite 10.1:1, ink 18.7:1.
   "--exhbt-finish-ground": `linear-gradient(180deg, color-mix(in srgb, ${MINT} 5%, ${WHITE}) 0%, ${WHITE} 72%)`,
 };
 /** A button nobody can press takes no light and no shadow (Astryx takes its own overlays off it too). */
@@ -361,7 +361,7 @@ export const exhbtTheme = defineTheme({
       // pointer the light stays over the overlay and the button deepens a step; pressed is the overlay
       // alone with no shadow, so it reads as pushed in without a bevel. A touch press is Astryx's own
       // fading paint (data-astryx-press), which the last two rules hand back to it. The focus ring is the
-      // outline, so a shadow never hides it. The lightest point of the light (#76EEC5) holds ink at 13.4:1.
+      // outline, so a shadow never hides it. Ink on the lightest point of the light (#76EEC4) is 13.5:1, and 9.0:1 on the pressed button.
       "variant:primary": {
         backgroundColor: MINT,
         color: INK,
