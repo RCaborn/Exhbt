@@ -5,7 +5,7 @@ import { emptyDoc, text, type ExhbtDoc, type RichText } from "../lib/exhbt/block
 import { aiVersionOf, blockValue, replaceBlock, sameBlock } from "../lib/exhbt/draft-blocks";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { DRAFT_WITH_AI, startBlank } from "./add-exhbt";
-import { backToAiVersion, cardMenuButton, chooseLayout, closeRewrite, DRAFT_PROJECT as PROJECT, draftAndOpen, findingsField, openCardMenu, previewArticle, revealCardMenu, rewritesLeft, signInToDraft, startRewrite, waitForSaved } from "./editor";
+import { backToAiVersion, cardMenuButton, chooseLayout, closeRewrite, DRAFT_PROJECT as PROJECT, draftAndOpen, findingsField, openCardMenu, openWithTeamStrip, previewArticle, revealCardMenu, rewritesLeft, signInToDraft, startRewrite, waitForSaved } from "./editor";
 import { freshName, READY } from "./page-editor";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -189,7 +189,8 @@ test.describe("Rewrite and back to the AI version", () => {
 // toolbar went, the form with it, and the section under it took the press ("on Free the rewrites run out" above, whenever
 // the runner was slow enough). So these tests take the pointer and the focus off the page's parts on purpose: an open
 // form must still be drawn, lie over whatever is under it, and take the press, whatever the layout and wherever the
-// part's toolbar sits. Nothing here depends on the window's height or on what is above the page.
+// part's toolbar sits. Nothing here depends on the window's height or on what is above the page, except a toolbar held
+// where the editor never puts one, in the margin beside the page (see `hold`, below).
 test.describe("An open rewrite form stays up and takes the press", () => {
   const BLOCKS = ["header", "skills", "gap", "flow", "findings"] as const;
   /** The form's own button ("Rewrite the process now"), whatever the layout calls the part. */
@@ -265,6 +266,13 @@ test.describe("An open rewrite form stays up and takes the press", () => {
    * Holds a section's toolbar in one place. The editor places each toolbar by measuring the page (placeTools in
    * components/exhbt-editor/Toolbar.tsx) and writes the place on it as data-place, with none for a row above the corner;
    * held, the attribute is put back whenever the editor writes another.
+   *
+   * Held in the gutter to its right (side), the flowchart's toolbar is past the page's right edge, which is the
+   * flowchart's own: in the margin where the tray is fixed to the window, in the middle of its height (Tray.tsx). The
+   * editor never puts a toolbar there, but held there its "More actions" lies under the tray or below its foot by how far
+   * down the page the flowchart is drawn, and a draft's page is too short to scroll it clear. These tests were written
+   * with the team strip above the page, which put it below the tray's foot; since brief 5b a plain draft has no strip, so
+   * the tests that hold a toolbar in each place give the exhbt a teammate (openWithTeamStrip) and the page sits where it did.
    */
   const hold = (el: Element, want: string | null) => {
     const held = el as Element & { held?: MutationObserver };
@@ -280,7 +288,7 @@ test.describe("An open rewrite form stays up and takes the press", () => {
 
   test("the flowchart's form and the findings' form, in each place a section's toolbar can be", async ({ page }) => {
     test.setTimeout(150_000); // ten forms opened and closed
-    await draftAndOpen(page, "places");
+    await openWithTeamStrip(page, await draftAndOpen(page, "places"));
     for (const block of ["flow", "findings"] as const) {
       const tools = page.locator(`${READY} [data-kind="${block}"] > .xe-tools`).first();
       for (const place of ["above", "edge", "side", "rcol", "compact"] as const) {
@@ -321,8 +329,8 @@ test.describe("An open rewrite form stays up and takes the press", () => {
   test.describe("An open menu or rewrite form has a ground of its own, in every place and every look", () => {
     const PLACES = ["above", "edge", "side", "rcol", "compact"] as const;
 
-    /** Signs in as a new person on Max (which has every look) in look `id`, drafts through the API and opens the editor. */
-    async function draftInLook(page: Page, id: string) {
+    /** Signs in as a new person on Max (which has every look) in look `id`, drafts through the API and opens the editor; returns the exhbt's id. */
+    async function draftInLook(page: Page, id: string): Promise<string> {
       const user = freshName(`ground${id}`);
       await page.goto(`/dev/portfolio?username=${user}&plan=max&count=0&look=${id}`);
       await page.goto(`/auth/dev?email=${user}@example.com&next=${encodeURIComponent(DRAFT_WITH_AI)}`);
@@ -333,6 +341,7 @@ test.describe("An open rewrite form stays up and takes the press", () => {
       await page.goto(`/exhbts/${exhbt}/edit`);
       await expect(page.locator(READY)).toBeAttached();
       await expect(page.locator(`${READY} [data-theme="${id}"]`).first()).toBeAttached();
+      return exhbt;
     }
 
     /**
@@ -424,7 +433,7 @@ test.describe("An open rewrite form stays up and takes the press", () => {
     for (const look of PORTFOLIO_THEMES) {
       test(`in the ${look.name || look.id} look: the flowchart's in each place a section's toolbar can be, and the title's, the context line's and the skills'`, async ({ page }) => {
         test.setTimeout(150_000);
-        await draftInLook(page, look.id);
+        await openWithTeamStrip(page, await draftInLook(page, look.id));
         const tools = page.locator(`${READY} [data-kind="flow"] > .xe-tools`).first();
         for (const place of PLACES) {
           await tools.evaluate(hold, place === "above" ? null : place);
