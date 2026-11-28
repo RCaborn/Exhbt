@@ -6,6 +6,14 @@ export const SAMPLE_CV =
 
 export const uniqueEmail = (tag = "test") => `${tag}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
 
+/** The builder's three steps, as its stepper names them (app/(app)/roadmap/new/RoadmapWizard.tsx). */
+export const ROADMAP_STEPS = ["The job", "Your CV", "Where you are"] as const;
+
+/** Waits until the roadmap builder's stepper shows step `n` (1 to 3) as the current one. */
+export async function expectStep(page: Page, n: 1 | 2 | 3) {
+  await expect(page.getByRole("list", { name: "Roadmap steps" }).locator("[aria-current=step]")).toContainText(ROADMAP_STEPS[n - 1]);
+}
+
 /** Waits until the builder is interactive (it sets data-ready after hydration). */
 export async function waitForBuilder(page: Page) {
   await expect(page.locator("form[data-ready=true]")).toBeAttached();
@@ -33,7 +41,7 @@ export const CV_WITH_CONTACT =
 export async function buildRoadmap(page: Page, opts: { role?: string; withCv?: boolean; cv?: string; skills?: string } = {}) {
   await page.goto(`/roadmap/new?role=${encodeURIComponent(opts.role ?? "Junior data analyst")}`);
   await waitForBuilder(page);
-  await expect(page.getByText("Step 2 of 3")).toBeVisible();
+  await expectStep(page, 2);
   if (opts.withCv || opts.cv) {
     await page.getByText("Paste", { exact: true }).click();
     await page.locator("#cvPaste").fill(opts.cv ?? SAMPLE_CV);
@@ -41,7 +49,7 @@ export async function buildRoadmap(page: Page, opts: { role?: string; withCv?: b
   } else {
     await page.getByRole("button", { name: "Skip for now" }).click();
   }
-  await expect(page.getByText("Step 3 of 3")).toBeVisible();
+  await expectStep(page, 3);
   await page.getByLabel("Recently graduated").check();
   await page.locator("#education").fill("BSc Data Science, University of Example, 2026. Expected 2:1.");
   if (opts.skills) await page.locator("#skills").fill(opts.skills);
@@ -55,7 +63,7 @@ export async function unlockProjects(page: Page, opts: { email: string; name?: s
   await page.getByLabel("Name").fill(opts.name ?? "Test Person");
   await page.getByLabel("Email", { exact: true }).fill(opts.email);
   if (opts.linkedin) await page.getByLabel(/LinkedIn/).fill(opts.linkedin);
-  if (opts.optIn) await page.locator("input[name=marketingOptIn]").check();
+  if (opts.optIn) await page.getByLabel("Email me about new features.").check();
   await page.getByRole("button", { name: "Show my projects" }).click();
 }
 

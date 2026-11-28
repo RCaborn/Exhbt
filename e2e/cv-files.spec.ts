@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { checkCvText, cleanCvText } from "../lib/cv-quality";
 import { decodeText, detectKind, odtXmlToText, rtfToText, scrapeBinaryDoc, wordXmlToText } from "../lib/cv-client";
 import { makeDoc, makeDocx, makeOdt, makePdf, toRtf } from "./doc-fixtures";
-import { waitForBuilder } from "./helpers";
+import { expectStep, waitForBuilder } from "./helpers";
 import { uniqueBytes } from "./unique-bytes";
 
 // The CV readers (lib/cv-client.ts, lib/cv-quality.ts) and the upload step. Fixtures are
@@ -56,7 +56,7 @@ test.describe("CV readers", () => {
 async function openCvStep(page: Page) {
   await page.goto("/roadmap/new?role=Junior%20data%20analyst");
   await waitForBuilder(page);
-  await expect(page.getByText("Step 2 of 3")).toBeVisible();
+  await expectStep(page, 2);
 }
 
 async function upload(page: Page, name: string, mimeType: string, buffer: Buffer) {

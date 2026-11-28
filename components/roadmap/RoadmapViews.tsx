@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewTabs } from "./ViewTabs";
 import { ArrowLeft, ArrowRight, Check, Mail } from "lucide-react";
 import { WaitlistForm } from "@/components/waitlist/WaitlistForm";
 import { PLAN_NAMES } from "@/lib/entitlements";
@@ -74,21 +75,9 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
           <p className="text-sm font-semibold text-graphite sm:hidden">
             {index + 1} / {VIEWS.length} · {VIEWS[index].label}
           </p>
-          <ol className="hidden gap-1 rounded-full border border-line bg-surface p-1 sm:flex">
-            {VIEWS.map((v) => (
-              <li key={v.key} className="flex-1">
-                <Link
-                  href={href(v.key)}
-                  aria-current={v.key === view ? "page" : undefined}
-                  className={`block rounded-full px-3 py-2 text-center text-sm font-semibold ${
-                    v.key === view ? "bg-mint text-ink" : "text-graphite hover:bg-mist hover:text-ink"
-                  }`}
-                >
-                  {v.label}
-                </Link>
-              </li>
-            ))}
-          </ol>
+          <div className="hidden sm:block">
+            <ViewTabs current={view} views={VIEWS.map((v) => ({ key: v.key, label: v.label, href: href(v.key) }))} />
+          </div>
         </nav>
 
         <div className="mt-6 rounded-[24px] border border-line bg-surface p-6 shadow-pack sm:p-10">

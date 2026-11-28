@@ -4,11 +4,18 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, FileText, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { FileInput } from "@astryxdesign/core/FileInput";
+import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { startRoadmap, type FormState } from "../actions";
 import { CV_ACCEPT, CvError, CvNeedsServer, extractCvTextInBrowser, readCvOnServer } from "@/lib/cv-client";
 import { SITUATIONS, type RoadmapInput, type Situation } from "@/lib/ai/schemas";
 import { Button } from "@/components/ui/Button";
+import { TextAreaField, TextField } from "@/components/ui/Field";
+import { Notice } from "@/components/ui/Notice";
+import { Steps } from "@/components/ui/Steps";
+import { Tick } from "@/components/ui/Tick";
 
 /**
  * Order (docs/decisions/0003 and 0004): the job, the CV (preferred, skippable), where they are
@@ -21,6 +28,8 @@ const STEPS = [
   { title: "Add your CV", hint: "It gives you the sharpest roadmap." },
   { title: "Where are you now?", hint: "" },
 ] as const;
+/** What the stepper calls each step: short, as the kit asks. The titles above are the questions. */
+const STEP_NAMES = ["The job", "Your CV", "Where you are"];
 const LAST = STEPS.length;
 
 type Props = {
@@ -150,12 +159,13 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
       <Progress step={step} />
 
       {state?.error && (
-        <p role="alert" className="mt-6 rounded-[var(--radius)] border border-error/40 bg-surface px-4 py-3 text-error">
-          {state.error}{" "}
-          {state.error.includes("waitlist") && (
-            <Link href="/pricing#max" className="link font-semibold">Go to pricing</Link>
-          )}
-        </p>
+        <div className="mt-6">
+          <Notice
+            status="error"
+            title={state.error}
+            action={state.error.includes("waitlist") ? <Link href="/pricing#max" className="link font-semibold">Go to pricing</Link> : undefined}
+          />
+        </div>
       )}
 
       {/* Hidden fields carry the controlled answers in the single final submit. */}
@@ -178,96 +188,68 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
 
           <div className="mt-7">
             {i === 0 && (
-              <Field id="role" label="The job you want" hideLabel error={errors.targetRole}>
-                <textarea
-                  id="role"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  rows={3}
-                  maxLength={300}
-                  placeholder="e.g. Junior data analyst in the NHS"
-                  aria-describedby="role-error"
-                  className="field text-[1.1rem]"
-                  autoFocus={step === 1}
-                />
-              </Field>
+              <TextAreaField
+                id="role"
+                label="The job you want"
+                rows={3}
+                value={role}
+                onChange={setRole}
+                placeholder="e.g. Junior data analyst in the NHS"
+                error={errors.targetRole}
+              />
             )}
 
             {i === 1 && (
-              <div>
-                <div role="radiogroup" aria-label="How to add your CV" className="inline-flex rounded-full border border-line bg-mist p-1 text-sm font-medium">
-                  {(["upload", "paste"] as const).map((m) => (
-                    <label
-                      key={m}
-                      className={`cursor-pointer rounded-full px-4 py-2 has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-jade ${
-                        cvMode === m ? "bg-surface text-ink shadow-sm" : "text-graphite hover:text-ink"
-                      }`}
-                    >
-                      <input type="radio" name="cvMode" value={m} checked={cvMode === m} onChange={() => setCvMode(m)} className="sr-only" />
-                      {m === "upload" ? "Upload" : "Paste"}
-                    </label>
-                  ))}
-                </div>
+              <div className="flex flex-col gap-4">
+                <SegmentedControl label="How to add your CV" value={cvMode} onChange={(m) => setCvMode(m as "upload" | "paste")}>
+                  <SegmentedControlItem value="upload" label="Upload" />
+                  <SegmentedControlItem value="paste" label="Paste" />
+                </SegmentedControl>
 
-                <div hidden={cvMode !== "upload"} className="mt-4">
-                  <label
-                    htmlFor="cvFile"
-                    className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border-2 border-dashed border-field bg-mist px-6 py-10 text-center hover:border-jade has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-jade"
-                  >
-                    <Upload aria-hidden size={26} strokeWidth={1.75} />
-                    <span className="text-[1.05rem] font-semibold">{cvFileName ? "Choose a different file" : "Choose your CV"}</span>
-                    <span className="hint text-graphite">PDF, Word, text file or a photo of it.</span>
-                    <input
-                      id="cvFile"
-                      type="file"
-                      accept={CV_ACCEPT}
-                      className="sr-only"
-                      aria-describedby="cv-status cv-error"
-                      onChange={(e) => onFile(e.target.files?.[0])}
-                    />
-                  </label>
-                </div>
-
-                <div hidden={cvMode !== "paste"} className="mt-4">
-                  <label htmlFor="cvPaste" className="sr-only">CV text</label>
-                  <textarea
-                    id="cvPaste"
-                    rows={8}
-                    value={cvText}
-                    onChange={(e) => {
-                      setCvText(e.target.value);
-                      setCvFileName(null);
-                    }}
-                    placeholder="Paste your CV here"
-                    aria-describedby="cv-status cv-error"
-                    className="field"
+                <div hidden={cvMode !== "upload"}>
+                  <FileInput
+                    id="cvFile"
+                    mode="dropzone"
+                    label="Your CV"
+                    description="PDF, Word, text file or a photo of it."
+                    placeholder={cvFileName ? "Choose a different file" : "Choose your CV"}
+                    accept={CV_ACCEPT}
+                    value={null}
+                    onChange={(f) => void onFile(Array.isArray(f) ? f[0] : (f ?? undefined))}
+                    status={errors.cv ? { type: "error", message: errors.cv } : undefined}
                   />
                 </div>
 
-                <p id="cv-status" className="mt-3 min-h-6 text-sm" aria-live="polite">
+                <div hidden={cvMode !== "paste"}>
+                  <TextAreaField
+                    id="cvPaste"
+                    label="CV text"
+                    rows={8}
+                    value={cvText}
+                    onChange={(v) => {
+                      setCvText(v);
+                      setCvFileName(null);
+                    }}
+                    placeholder="Paste your CV here"
+                    error={errors.cv}
+                  />
+                </div>
+
+                <p id="cv-status" className="min-h-6 text-sm" aria-live="polite">
                   {reading === "device" ? (
                     "Reading your CV…"
                   ) : reading === "server" ? (
                     "Reading your CV. Scans can take up to 30 seconds…"
                   ) : words > 0 ? (
                     <span className="inline-flex items-center gap-2 font-medium">
-                      <span className="inline-flex size-4 items-center justify-center rounded-full border border-ink bg-mint">
-                        <Check aria-hidden size={10} strokeWidth={3} />
-                      </span>
-                      {cvFileName ? (
-                        <>
-                          <FileText aria-hidden size={14} /> Read {words.toLocaleString("en-GB")} words from {cvFileName}
-                        </>
-                      ) : (
-                        <>{words.toLocaleString("en-GB")} words</>
-                      )}
+                      <Tick size="xs" />
+                      {cvFileName ? <>Read {words.toLocaleString("en-GB")} words from {cvFileName}</> : <>{words.toLocaleString("en-GB")} words</>}
                     </span>
                   ) : null}
                 </p>
-                <ErrorText id="cv-error" message={errors.cv} />
 
                 {pendingFile && !reading && (
-                  <div role="group" aria-labelledby="cv-scan-title" className="mt-4 rounded-[14px] border border-line bg-mist p-5">
+                  <div role="group" aria-labelledby="cv-scan-title" className="rounded-[var(--radius-element)] bg-mist p-5">
                     <p id="cv-scan-title" className="font-semibold">
                       {pendingFile.kind === "image" ? "That's a photo, so we can't read it on your device." : "That PDF looks like a scan, so we can't read it on your device."}
                     </p>
@@ -289,87 +271,63 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
                   </div>
                 )}
 
-                {cvFileName && words > 0 && !reading && cvMode === "upload" && (
-                  <button type="button" onClick={() => setCvMode("paste")} className="link mt-2 mr-4 text-sm text-ink">
-                    Check or edit what we read
-                  </button>
-                )}
-
-                {words === 0 && (
-                  <button type="button" onClick={() => goTo(3)} disabled={!ready} className="link mt-2 font-semibold text-ink">
-                    Skip for now
-                  </button>
-                )}
+                <div className="flex flex-wrap gap-x-4">
+                  {cvFileName && words > 0 && !reading && cvMode === "upload" && (
+                    <button type="button" onClick={() => setCvMode("paste")} className="link text-sm text-ink">
+                      Check or edit what we read
+                    </button>
+                  )}
+                  {words === 0 && (
+                    <button type="button" onClick={() => goTo(3)} disabled={!ready} className="link font-semibold text-ink">
+                      Skip for now
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
             {i === 2 && (
-              <div className="space-y-5">
-                <div>
-                  <fieldset aria-describedby="situation-error">
-                    <legend className="sr-only">Where you are now</legend>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      {(Object.entries(SITUATIONS) as [Situation, string][]).map(([value, label]) => (
-                        <label
-                          key={value}
-                          className={`flex cursor-pointer items-center gap-3 rounded-[14px] border-[1.5px] px-4 py-3.5 font-semibold has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-jade ${
-                            situation === value ? "border-jade bg-mist" : "border-line hover:border-field"
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="situation"
-                            value={value}
-                            checked={situation === value}
-                            onChange={() => setSituation(value)}
-                            className="size-4 accent-[var(--color-jade)]"
-                          />
-                          {label}
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                  <ErrorText id="situation-error" message={errors.situation} />
-                </div>
-                <Field id="situationDetail" label="Details" optional>
-                  <input
-                    id="situationDetail"
-                    name="situationDetail"
-                    defaultValue={initial?.situationDetail ?? ""}
-                    maxLength={200}
-                    placeholder="e.g. Second year, Economics at Leeds"
-                    className="field"
-                  />
-                </Field>
+              <div className="flex flex-col gap-5">
+                <RadioList
+                  label="Where you are now"
+                  isLabelHidden
+                  htmlName="situation"
+                  value={situation}
+                  onChange={(v) => setSituation(v as Situation)}
+                  status={errors.situation ? { type: "error", message: errors.situation } : undefined}
+                >
+                  {(Object.entries(SITUATIONS) as [Situation, string][]).map(([value, label]) => (
+                    <RadioListItem key={value} value={value} label={label} />
+                  ))}
+                </RadioList>
+                <TextField
+                  id="situationDetail"
+                  name="situationDetail"
+                  label="Details (optional)"
+                  defaultValue={initial?.situationDetail ?? ""}
+                  placeholder="e.g. Second year, Economics at Leeds"
+                />
 
-                {cvText && (
-                  <p className="rounded-[var(--radius)] bg-mist px-4 py-3 text-[0.95rem]">Got your CV. Add anything it misses.</p>
-                )}
-                <Field id="education" label="Education" optional={!!cvText} error={errors.education}>
-                  <textarea
-                    id="education"
-                    name="education"
-                    rows={3}
-                    maxLength={1000}
-                    value={education}
-                    onChange={(e) => setEducation(e.target.value)}
-                    placeholder="Course, university, expected grade, modules you enjoyed"
-                    aria-describedby="education-error"
-                    className="field"
-                  />
-                </Field>
-                <Field id="skills" label="Skills and experience" optional>
-                  <textarea
-                    id="skills"
-                    name="skills"
-                    rows={3}
-                    maxLength={1000}
-                    value={skills}
-                    onChange={(e) => setSkills(e.target.value)}
-                    placeholder="Tools, languages, part-time jobs, societies, projects"
-                    className="field"
-                  />
-                </Field>
+                {cvText && <Notice status="info" title="Got your CV. Add anything it misses." live="off" />}
+                <TextAreaField
+                  id="education"
+                  name="education"
+                  label={cvText ? "Education (optional)" : "Education"}
+                  rows={3}
+                  value={education}
+                  onChange={setEducation}
+                  placeholder="Course, university, expected grade, modules you enjoyed"
+                  error={errors.education}
+                />
+                <TextAreaField
+                  id="skills"
+                  name="skills"
+                  label="Skills and experience (optional)"
+                  rows={3}
+                  value={skills}
+                  onChange={setSkills}
+                  placeholder="Tools, languages, part-time jobs, societies, projects"
+                />
                 <p className="hint">
                   By continuing you agree to the <Link href="/legal/terms" className="link">terms</Link> and{" "}
                   <Link href="/legal/privacy" className="link">privacy policy</Link>.
@@ -402,18 +360,7 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
 }
 
 function Progress({ step }: { step: number }) {
-  return (
-    <div>
-      <p className="text-sm font-semibold text-graphite">
-        Step {step} of {STEPS.length}
-      </p>
-      <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))` }} aria-hidden>
-        {STEPS.map((s, i) => (
-          <span key={s.title} className={`h-1.5 rounded-full ${i < step ? "bg-jade" : "bg-wash"}`} />
-        ))}
-      </div>
-    </div>
-  );
+  return <Steps label="Roadmap steps" steps={STEP_NAMES.map((label) => ({ label }))} active={step - 1} compact />;
 }
 
 function Submit() {
@@ -422,40 +369,5 @@ function Submit() {
     <Button type="submit" variant="primary" size="lg" label="See my roadmap" loading={pending}>
       {pending ? "Starting…" : "See my roadmap"} <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
     </Button>
-  );
-}
-
-function Field({
-  id,
-  label,
-  optional,
-  hideLabel,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  optional?: boolean;
-  /** For a field whose step title already asks the question: the label stays for screen readers. */
-  hideLabel?: boolean;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <label htmlFor={id} className={hideLabel ? "sr-only" : "label"}>
-        {label} {optional && <span className="font-normal text-graphite">(optional)</span>}
-      </label>
-      {children}
-      <ErrorText id={`${id}-error`} message={error} />
-    </div>
-  );
-}
-
-function ErrorText({ id, message }: { id: string; message?: string }) {
-  return (
-    <p id={id} className="mt-1.5 min-h-5 text-sm text-error" aria-live="polite">
-      {message}
-    </p>
   );
 }

@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
-import { buildRoadmap, CV_WITH_CONTACT, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult } from "./helpers";
+import { buildRoadmap, CV_WITH_CONTACT, expectStep, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult } from "./helpers";
 
 test.describe("Phase 1: from the home page to a roadmap", () => {
   test("the home hero goes to building an exhbt", async ({ page }) => {
@@ -18,7 +18,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.locator("#start-direct").fill("Junior data analyst");
     await page.locator("form:has(#start-direct) button[type=submit]").click();
     await expect(page).toHaveURL(/\/roadmap\/new\?.*utm_source=test/);
-    await expect(page.getByText("Step 2 of 3")).toBeVisible();
+    await expectStep(page, 2);
   });
 
   test("home: search-first hero, one real exhbt further down, no tiles", async ({ page }) => {
@@ -101,12 +101,12 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
 
     await page.locator("#role").fill("UX researcher in a health tech company");
     await page.getByRole("button", { name: /Continue/ }).click();
-    await expect(page.getByText("Step 2 of 3")).toBeVisible();
+    await expectStep(page, 2);
     await expect(page.getByRole("heading", { name: "Add your CV" })).toBeVisible();
 
     // The CV step can be skipped; then step 3 needs a situation and some education or skills.
     await page.getByRole("button", { name: "Skip for now" }).click();
-    await expect(page.getByText("Step 3 of 3")).toBeVisible();
+    await expectStep(page, 3);
     await page.getByRole("button", { name: /See my roadmap/ }).click();
     await expect(page.getByText("Choose the option closest to where you are now.")).toBeVisible();
     await expect(page.getByText("Add your education or skills, or go back and add your CV.")).toBeVisible();
@@ -115,20 +115,20 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
 
     // Go back and add the CV instead: pasted text counts, and step 3 then only needs the situation.
     await page.getByRole("button", { name: /Back/ }).click();
-    await expect(page.getByText("Step 2 of 3")).toBeVisible();
+    await expectStep(page, 2);
     await page.getByText("Paste", { exact: true }).click();
     await page.locator("#cvPaste").fill(SAMPLE_CV);
     await expect(page.getByRole("button", { name: "Skip for now" })).toHaveCount(0);
     await page.getByRole("button", { name: /Continue/ }).click();
-    await expect(page.getByText("Step 3 of 3")).toBeVisible();
+    await expectStep(page, 3);
     await expect(page.getByText("Got your CV. Add anything it misses.")).toBeVisible();
     await page.getByLabel("At university").check();
 
     await page.getByRole("button", { name: /Back/ }).click();
-    await expect(page.getByText("Step 2 of 3")).toBeVisible();
+    await expectStep(page, 2);
     await expect(page.locator("#cvPaste")).toHaveValue(SAMPLE_CV);
     await page.getByRole("button", { name: /Back/ }).click();
-    await expect(page.getByText("Step 1 of 3")).toBeVisible();
+    await expectStep(page, 1);
     await expect(page.locator("#role")).toHaveValue("UX researcher in a health tech company");
 
     // Forward again: answers are still there.
