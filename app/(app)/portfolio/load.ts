@@ -20,7 +20,7 @@ import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
 import { draftFromProfile } from "@/lib/portfolio-profile";
 import { PORTFOLIO_THEMES, themeById, themeFor } from "@/lib/portfolio-themes";
-import { getStore, type ExhbtRecord } from "@/lib/store";
+import { getStore, type ExhbtRecord, type JobLinkPick } from "@/lib/store";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
 import type { BuilderProps } from "./Builder";
 import type { BuilderProject, ThemeLock } from "./steps";
@@ -61,6 +61,32 @@ export type VisitorSource = {
   newestDraft: { id: string; title: string | null } | null;
 };
 
+/** One of the person's job links, as the editor's job pages draw and change it: never the advert it was made from. */
+export type JobPage = {
+  id: string;
+  company: string;
+  roleTitle: string;
+  slug: string;
+  status: "live" | "off";
+  viewCount: number;
+  intro: string;
+  /** In the order the employer sees them. */
+  picks: JobLinkPick[];
+};
+
+/**
+ * The job links the editor draws beside the portfolio (decision 0031: "the job links are all sub portfolios"),
+ * newest first. What a job page may show is `visitor.published`: the live exhbts the plan shows, which is what
+ * a job link may pick (pickableExhbts) and its public page draws. `room` is canMakeJobLinks with the live count,
+ * so "New job link" or the reason it cannot be made; `left` and `limit` are the live links left, from the plan.
+ */
+export type JobPages = {
+  links: JobPage[];
+  room: { ok: true } | { ok: false; reason: string; upgradeTo?: Plan };
+  left: number;
+  limit: number;
+};
+
 export type PortfolioData = {
   /** The person's own id: what the editor keeps in the browser for them is kept under it, so it is never offered to anyone else. */
   owner: string;
@@ -75,6 +101,8 @@ export type PortfolioData = {
   teamRequests: number;
   /** canMakeJobLinks(plan).ok, for the bar's Job links menu. */
   jobLinks: boolean;
+  /** The job links and their room, for the editor's job pages; empty for the step builder. */
+  jobPages: JobPages;
   /** Whether the person is an admin, as /admin recognises one: the bar's menu offers an admin the step builder for good (decision 0031, "The admin trial"). */
   admin: boolean;
   /** The person hid the first-run strip in this browser (its cookie, read by page.tsx; components/portfolio-editor/bar/strip.tsx). */
@@ -125,11 +153,12 @@ export async function loadPortfolioData(
   const store = getStore();
   // Stamped before anything is read: a save that lands while this loads is then newer than it.
   const loadedAt = new Date().toISOString();
-  const [plan, exhbts, profile, teamRequests] = await Promise.all([
+  const [plan, exhbts, profile, teamRequests, links] = await Promise.all([
     getPlan(userId),
     store.listExhbts(userId),
     store.getPortfolioProfile(userId),
     editor ? waitingToJoin(userId) : Promise.resolve(0),
+    editor ? store.listJobLinks(userId) : Promise.resolve([]),
   ]);
   const photoUrl = await signedFileUrl(profile.photoFileId, userId);
   const isPublic = ENTITLEMENTS[plan].publicPortfolio;
@@ -258,6 +287,17 @@ export async function loadPortfolioData(
         })),
       );
 
+  // The job links, with nothing of the advert they were made from (listingText): the editor needs only what their pages draw.
+  const activeLinks = links.filter((l) => l.status === "live").length;
+  const linkRoom = canMakeJobLinks(plan, activeLinks);
+  const linkLimit = limitsFor(plan).jobLinksActive;
+  const jobPages: JobPages = {
+    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks })),
+    room: linkRoom.ok ? { ok: true } : { ok: false, reason: linkRoom.reason, upgradeTo: linkRoom.upgradeTo },
+    left: Math.max(0, linkLimit - activeLinks),
+    limit: linkLimit,
+  };
+
   return {
     owner: userId,
     loadedAt,
@@ -300,6 +340,7 @@ export async function loadPortfolioData(
     teamRequests,
     // Whether the plan has job links at all (the menu shows the links, or the upgrade line).
     jobLinks: canMakeJobLinks(plan, 0).ok,
+    jobPages,
     admin,
   };
 }

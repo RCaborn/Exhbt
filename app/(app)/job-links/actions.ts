@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { matchExhbtsToJob } from "@/lib/ai/job-match";
 import { getCurrentUser } from "@/lib/auth";
-import { EXHBTS_PER_JOB_LINK } from "@/lib/entitlements";
+import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
+import { cleanJobIntro, jobIntroProblem, nextJobPicks } from "@/lib/job-link-edit";
 import { pickableExhbts, toCandidate } from "@/lib/job-links";
 import { fetchListing, urlProblem, type ListingResult } from "@/lib/jobs/fetch-listing";
 import { MAX_LISTING_CHARS, listingTextProblem } from "@/lib/jobs/listing-text";
@@ -197,4 +198,46 @@ export async function deleteJobLink(id: string) {
   await getStore().deleteJobLink(id, user.id);
   revalidatePath("/job-links");
   redirect("/portfolio#job-links");
+}
+
+export type JobLinkPageEdit = { picks: { exhbtId: string; reason: string }[]; intro: string };
+/** `savedAt` is the server's time once the link is stored: the editor's gate will not open on data loaded before it. */
+export type JobLinkPageResult = { ok: true; savedAt: string } | { ok: false; error: string; upgrade?: boolean };
+
+/** The most a save may carry: far more than a page ever sends, so a forged one is turned away before it is read. */
+const MOST_PICKS_SENT = 50;
+const MOST_INTRO_SENT = 4000;
+
+/**
+ * The portfolio editor's save for one job link, its page edited where it sits (decision 0031): the picks in
+ * their new order, with any taken out or picked, and the intro. The editor sends it as it sends the
+ * portfolio, the newest whole state shortly after the last change, so the rules are checked on the whole
+ * of it here: their own link, a plan with job links, an exhbt added only while it is live, each once, at
+ * most EXHBTS_PER_JOB_LINK (lib/job-link-edit.ts), the intro within INTRO_MAX_CHARS. It answers rather than
+ * redirecting, so the editor stays on the page, and revalidates nothing, which would draw the editor's
+ * page again under the cursor (the portfolio's own save skips it for the same reason).
+ */
+export async function saveJobLinkPage(id: string, edit: JobLinkPageEdit): Promise<JobLinkPageResult> {
+  if (!isPhase2Enabled()) return { ok: false, error: "This isn't available yet." };
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Your session has ended. Sign in again to save." };
+  const store = getStore();
+  const link = await store.getJobLink(String(id ?? ""));
+  if (!link || link.userId !== user.id) return { ok: false, error: "This job link has gone. Reload the page to see your links." };
+  if (!limitsFor(await getPlan(user.id)).jobLinks) return { ok: false, error: `Changing job links comes with ${PLAN_NAMES.max}.`, upgrade: true };
+  const picks = edit && Array.isArray(edit.picks) ? edit.picks : null;
+  if (!picks || picks.length > MOST_PICKS_SENT || typeof edit.intro !== "string" || edit.intro.length > MOST_INTRO_SENT) {
+    return { ok: false, error: "That change could not be read. Reload the page and try again." };
+  }
+  const live = new Set((await pickableExhbts(user.id)).map((e) => e.id));
+  const next = nextJobPicks(
+    link.picks,
+    picks.map((p) => ({ exhbtId: String(p?.exhbtId ?? ""), reason: typeof p?.reason === "string" ? p.reason : "" })),
+    live,
+  );
+  if (!next.ok) return next;
+  const problem = jobIntroProblem(edit.intro);
+  if (problem) return { ok: false, error: problem };
+  await store.updateJobLink(link.id, user.id, { picks: next.picks, intro: cleanJobIntro(edit.intro) });
+  return { ok: true, savedAt: new Date().toISOString() };
 }
