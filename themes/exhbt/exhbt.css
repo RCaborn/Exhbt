@@ -305,6 +305,8 @@
     --duration-exit: var(--duration-fast);
     --astryx-theme-neutral-color-status-fill-accent: light-dark(#0074e2, #6d9cfe);
     --exhbt-hero-size: clamp(3rem, 8.4vw, 6rem);
+    --exhbt-content-width: 72rem;
+    --exhbt-gutter: clamp(1rem, 4vw, 2rem);
   }
 
   :scope {
@@ -1110,28 +1112,22 @@
     border-bottom-width: 1px;
     border-bottom-style: solid;
     border-bottom-color: #E5E6E8;
+    padding-inline: max(var(--exhbt-gutter), calc((100% - var(--exhbt-content-width)) / 2 + var(--exhbt-gutter)));
   }
 
   .astryx-top-nav-item {
-    color: #3E4044;
-    font-size: 0.95rem;
+    color: var(--color-text-secondary);
     font-weight: var(--font-weight-medium);
-    --color-neutral: transparent;
-    --color-overlay-hover: transparent;
-    --color-overlay-pressed: transparent;
+    border-radius: var(--radius-full);
   }
 
   .astryx-top-nav-item:hover:where(:not(:disabled,[aria-disabled="true"])) {
-    color: #0E0F12;
+    color: var(--color-text-primary);
   }
 
   .astryx-top-nav-item[data-selected="selected"] {
-    background-color: transparent;
-    color: #0E0F12;
-    text-decoration-line: underline;
-    text-decoration-color: #00755D;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 8px;
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-semibold);
   }
 
   .astryx-app-shell {

@@ -238,11 +238,15 @@ export const exhbtTheme = {
   },
   localTokens: {
     "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)",
-    "--exhbt-hero-size": "clamp(3rem, 8.4vw, 6rem)"
+    "--exhbt-hero-size": "clamp(3rem, 8.4vw, 6rem)",
+    "--exhbt-content-width": "72rem",
+    "--exhbt-gutter": "clamp(1rem, 4vw, 2rem)"
   },
   __localTokenOwners: {
     "--astryx-theme-neutral-color-status-fill-accent": "neutral",
-    "--exhbt-hero-size": "exhbt"
+    "--exhbt-hero-size": "exhbt",
+    "--exhbt-content-width": "exhbt",
+    "--exhbt-gutter": "exhbt"
   },
   __localTokenLineage: ["neutral","exhbt"],
   components: {
@@ -977,28 +981,22 @@ export const exhbtTheme = {
         "backgroundColor": "#FFFFFF",
         "borderBottomWidth": "1px",
         "borderBottomStyle": "solid",
-        "borderBottomColor": "#E5E6E8"
+        "borderBottomColor": "#E5E6E8",
+        "paddingInline": "max(var(--exhbt-gutter), calc((100% - var(--exhbt-content-width)) / 2 + var(--exhbt-gutter)))"
       }
     },
     "top-nav-item": {
       "base": {
-        "color": "#3E4044",
-        "fontSize": "0.95rem",
+        "color": "var(--color-text-secondary)",
         "fontWeight": "var(--font-weight-medium)",
-        "--color-neutral": "transparent",
-        "--color-overlay-hover": "transparent",
-        "--color-overlay-pressed": "transparent",
+        "borderRadius": "var(--radius-full)",
         ":hover": {
-          "color": "#0E0F12"
+          "color": "var(--color-text-primary)"
         }
       },
       "selected": {
-        "backgroundColor": "transparent",
-        "color": "#0E0F12",
-        "textDecorationLine": "underline",
-        "textDecorationColor": "#00755D",
-        "textDecorationThickness": "2px",
-        "textUnderlineOffset": "8px"
+        "color": "var(--color-text-primary)",
+        "fontWeight": "var(--font-weight-semibold)"
       }
     },
     "app-shell": {

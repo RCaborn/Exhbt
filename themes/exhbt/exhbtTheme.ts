@@ -137,9 +137,14 @@ export const exhbtTheme = defineTheme({
   // stroke being drawn). Expressive: entrances and moves overshoot a little; exits and fades never do.
   motion: { fast: 140, medium: 320, slow: 720, ratio: 0.75, character: "expressive" },
 
-  // The theme's own tokens, beside Astryx's. Home's opening line is fluid: 48px on a phone, 96px on a wide screen.
+  // The theme's own tokens, beside Astryx's.
   localTokens: {
+    // Home's opening line is fluid: 48px on a phone, 96px on a wide screen.
     "--exhbt-hero-size": "clamp(3rem, 8.4vw, 6rem)",
+    // The one content line: every page's content is this wide at most, with this gutter, and the
+    // top bar pads itself to the same edge (top-nav, below). 72rem is the site's width today.
+    "--exhbt-content-width": "72rem",
+    "--exhbt-gutter": "clamp(1rem, 4vw, 2rem)",
   },
 
   // The site is light only, so both halves of each pair are the light value.
@@ -430,32 +435,24 @@ export const exhbtTheme = defineTheme({
     },
     "empty-state-description": { base: { color: TEXT_2 } },
 
-    // ── The frame of the app, as the header looks today (components/site/HeaderLinks.tsx) ──
-    // White with a hairline under it; items graphite at 0.95rem and weight 500, ink under the
-    // pointer; the current item ink with the 2px jade underline. The lab's proposed frame (pill
-    // items, a heavier current item, no underline) waits for Rory's choice.
-    "top-nav": { base: { backgroundColor: WHITE, borderBottomWidth: "1px", borderBottomStyle: "solid", borderBottomColor: LINE } },
-    // Astryx lays a grey fill under the current item (--color-neutral) and its interaction overlay
-    // tints every item on hover and on press (--color-overlay-hover and -pressed, as a colour and, for
-    // a touch press, as an image). Today's header has neither, so the three are cleared on the item.
-    "top-nav-item": {
+    // ── The frame of the app (the lab's frame, decision 0033 at the confident level) ──
+    // The top bar: white, a hairline, and padded so its first and last things sit on the content
+    // line. An item is a pill: quiet text that turns ink under the pointer, on Astryx's own hover
+    // tint; the current item is ink and semibold on Astryx's grey fill (--color-neutral, mist here).
+    // The site header's own stylesheet (components/site/shell.css) is in a later layer, so until
+    // job 2a's second milestone takes its padding out, the live header keeps its own gutter.
+    "top-nav": {
       base: {
-        color: GRAPHITE,
-        fontSize: "0.95rem",
-        fontWeight: "var(--font-weight-medium)",
-        "--color-neutral": "transparent",
-        "--color-overlay-hover": "transparent",
-        "--color-overlay-pressed": "transparent",
-        ":hover": { color: INK },
+        backgroundColor: WHITE,
+        borderBottomWidth: "1px",
+        borderBottomStyle: "solid",
+        borderBottomColor: LINE,
+        paddingInline: "max(var(--exhbt-gutter), calc((100% - var(--exhbt-content-width)) / 2 + var(--exhbt-gutter)))",
       },
-      selected: {
-        backgroundColor: "transparent",
-        color: INK,
-        textDecorationLine: "underline",
-        textDecorationColor: JADE,
-        textDecorationThickness: "2px",
-        textUnderlineOffset: "8px",
-      },
+    },
+    "top-nav-item": {
+      base: { color: TEXT_2, fontWeight: "var(--font-weight-medium)", borderRadius: "var(--radius-full)", ":hover": { color: TEXT } },
+      selected: { color: TEXT, fontWeight: "var(--font-weight-semibold)" },
     },
     "app-shell": { base: { backgroundColor: WHITE } },
     // Links as the site draws them now: jade, a 2px underline that darkens under the pointer.
