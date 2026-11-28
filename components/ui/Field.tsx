@@ -13,6 +13,8 @@ import { TextInput } from "@astryxdesign/core/TextInput";
  */
 type FieldBase = {
   label: string;
+  /** The native control's id, for a page whose tests and links address the field by it. */
+  id?: string;
   /** The native name, so a form posts it to a server action. */
   name?: string;
   /** Under the label. */
@@ -59,6 +61,7 @@ export function TextField(
   const v = useValue(props);
   return (
     <TextInput
+      id={props.id}
       label={props.label}
       htmlName={props.name}
       description={props.hint}
@@ -81,6 +84,7 @@ export function TextAreaField(props: FieldBase & { rows?: number }): ReactNode {
   const v = useValue(props);
   return (
     <TextArea
+      id={props.id}
       label={props.label}
       htmlName={props.name}
       description={props.hint}
