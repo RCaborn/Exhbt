@@ -1,0 +1,133 @@
+/* The job links beside the portfolio, and a job link's page in the canvas (jobs/). Two kinds of thing, kept apart:
+   - app chrome (the rail, the picker, the link across the top of a job's page): Astryx components, placed with
+     Astryx's own tokens (--color-*, --spacing-*, --font-*), never a hard-coded colour, space or timing;
+   - the page (the parts only the owner sees after the last pick): the person's own page, in OwnerPicks.tsx,
+     every colour and corner one of the look's variables.
+   Nothing here takes room on the job's page itself. */
+@layer components {
+  /* ---------- The rail: beside the page from 75rem ---------- */
+  [data-editor="portfolio"] .pe-workspace {
+    --pe-rail-w: 17.5rem;
+  }
+  [data-editor="portfolio"] .pe-rail {
+    display: none;
+  }
+  @media (width >= 75rem) {
+    [data-editor="portfolio"] .pe-workspace {
+      display: grid;
+      grid-template-columns: var(--pe-rail-w) minmax(0, 1fr);
+      align-items: start;
+    }
+    [data-editor="portfolio"] .pe-rail {
+      display: block;
+      position: sticky;
+      top: var(--xe-topbar-h);
+      box-sizing: border-box;
+      min-height: calc(100svh - var(--xe-topbar-h));
+      max-height: calc(100svh - var(--xe-topbar-h));
+      overflow-y: auto;
+      padding: var(--spacing-4) var(--spacing-4) var(--spacing-6);
+      border-right: 1px solid var(--color-border);
+      background: var(--color-background-surface);
+      color: var(--color-text-primary);
+    }
+    [data-editor="portfolio"] .pe-picker {
+      display: none;
+    }
+  }
+  [data-editor="portfolio"] .pe-workspace-page {
+    min-width: 0;
+  }
+
+  /* The list the rail and the picker's sheet both draw. */
+  [data-editor="portfolio"] .pe-joblist {
+    display: grid;
+    gap: var(--spacing-4);
+  }
+  [data-editor="portfolio"] .pe-rail-part {
+    display: grid;
+    gap: var(--spacing-1);
+    padding-top: var(--spacing-3);
+    border-top: 1px solid var(--color-border);
+  }
+  [data-editor="portfolio"] .pe-rail-heading {
+    margin: 0;
+    font: var(--font-weight-semibold) var(--font-size-base) / 1.3 var(--font-family-body);
+    letter-spacing: normal;
+  }
+  [data-editor="portfolio"] .pe-rail-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-1) var(--spacing-3);
+  }
+  [data-editor="portfolio"] .pe-rail-foot {
+    display: grid;
+    justify-items: start;
+    gap: var(--spacing-2);
+  }
+
+  /* ---------- The picker: under 75rem, the page's first row ---------- */
+  [data-editor="portfolio"] .pe-picker {
+    padding: var(--spacing-2) var(--spacing-4);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-background-surface);
+  }
+  [data-editor="portfolio"] .pe-picker-button {
+    max-width: 100%;
+  }
+  /* A long name is cut short, so the button's icon and chevron always show: the button's own label box clips
+     what is wider than the window, so the name is held to the window less the room round it. */
+  [data-editor="portfolio"] .pe-picker-where {
+    min-width: 0;
+    max-width: calc(100vw - 9rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ---------- The link across the top of a job's page ---------- */
+  [data-editor="portfolio"] .pe-jobbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2) var(--spacing-4);
+    padding: var(--spacing-3) var(--spacing-4);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-background-surface);
+    color: var(--color-text-primary);
+  }
+  [data-editor="portfolio"] .pe-jobbar-link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-1) var(--spacing-3);
+    min-width: 0;
+  }
+  /* The address in the brand's face, the name in jade (decision 0033: the address is the person's own name on the web). */
+  [data-editor="portfolio"] .pe-jobbar-address {
+    min-width: 0;
+    font-family: var(--font-brand, var(--font-family-body));
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
+  }
+  @media (width < 48rem) {
+    [data-editor="portfolio"] .pe-jobbar-address {
+      font-size: var(--font-size-base);
+    }
+  }
+  [data-editor="portfolio"] .pe-jobbar-name {
+    color: var(--color-jade);
+  }
+  [data-editor="portfolio"] .pe-jobbar-end {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+  [data-editor="portfolio"] .pe-jobbar-note {
+    flex-basis: 100%;
+  }
+}

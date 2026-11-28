@@ -2,10 +2,12 @@ import { issuesOf } from "@/app/(app)/portfolio/builder-state";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { atom } from "@/components/exhbt-editor/atom";
 import type { HomePath } from "@/components/portfolio/home-ctx";
+import { jobIntroProblem } from "@/lib/job-link-edit";
 import { themeById } from "@/lib/portfolio-themes";
+import type { JobLinkPick } from "@/lib/store";
 import { LINK_PATHS, setAtPath } from "./paths";
 import { notePending } from "./pending";
-import type { Going, LineDraft, PortfolioEditorApi, PortfolioSheet, PortfolioUi, Runtime, SaveView, UndoView } from "./runtime";
+import type { Going, JobDraft, JobDrafts, LineDraft, PortfolioEditorApi, PortfolioSheet, PortfolioUi, Runtime, SaveView, UndoView } from "./runtime";
 import { applyUndo, entryFor, subjectOf, UNDO_LIMIT, type UndoEntry } from "./undo";
 
 /*
@@ -20,6 +22,8 @@ import { applyUndo, entryFor, subjectOf, UNDO_LIMIT, type UndoEntry } from "./un
 export type Host = {
   /** useBuilder's `change`: applies `update` to its newest state, at once, and schedules the save. */
   change(update: (s: BuilderState) => BuilderState): void;
+  /** The same, for the job links' pages: their own useBuilder's `change`. */
+  changeJobs(update: (j: JobDrafts) => JobDrafts): void;
   /** Sends what is waiting now. */
   retry(): void;
   /** A navigation the editor started is under way (leaving.ts): a save asked for until it is over waits for it. */
@@ -45,15 +49,39 @@ export function takeFocus(el: HTMLElement | null | undefined): void {
   if (el?.isConnected && document.activeElement !== el) el.focus({ preventScroll: true });
 }
 
+/** Where a job link's intro is, as a path: its problem is shown there, and "Show me" goes there. */
+export const jobIntroPath = (id: string): HomePath => `job.${id}.intro`;
+
+/** Each job link's problem, at its intro's path: an intro too long to save. */
+function jobIssuesOf(jobs: JobDrafts): Record<HomePath, string> {
+  const out: Record<HomePath, string> = {};
+  for (const [id, d] of Object.entries(jobs)) {
+    const problem = jobIntroProblem(d.intro);
+    if (problem) out[jobIntroPath(id)] = problem;
+  }
+  return out;
+}
+
+/** An Undo step: the portfolio's (undo.ts), or the picks of one job link's page as they were before (`job`). */
+type Step = UndoEntry & { job?: { id: string; picks: JobLinkPick[] } };
+
 const sameIssues = (a: Record<string, string>, b: Record<string, string>) => {
   const ka = Object.keys(a);
   const kb = Object.keys(b);
   return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]);
 };
 
-export function createRuntime(initial: BuilderState, host: Host): Runtime {
+export function createRuntime(initial: BuilderState, host: Host, initialJobs: JobDrafts = {}): Runtime {
   const state = atom(initial);
-  const ui = atom<PortfolioUi>({ sheet: null, previewing: null, issues: issuesOf(initial), visitor: false, full: false, marked: null, team: null });
+  const jobs = atom<JobDrafts>(initialJobs);
+  /** Each path's problem, the portfolio's and the job links', kept apart and shown together. */
+  let pageIssues = issuesOf(initial);
+  let jobIssues = jobIssuesOf(initialJobs);
+  const ui = atom<PortfolioUi>({ sheet: null, previewing: null, issues: { ...pageIssues, ...jobIssues }, visitor: false, full: false, marked: null, team: null, job: null });
+  const setIssues = () => {
+    const issues = { ...pageIssues, ...jobIssues };
+    ui.set((u) => (sameIssues(u.issues, issues) ? u : { ...u, issues }));
+  };
   const save = atom<SaveView>({ status: { kind: "saved" }, stale: false });
   const undo = atom<UndoView>({ label: null });
   const said = atom({ text: "", n: 0 });
@@ -64,7 +92,7 @@ export function createRuntime(initial: BuilderState, host: Host): Runtime {
   /** The sheet that was closed last, and its opener, until its dialog has closed (`sheetClosed`). */
   let closing: { sheet: PortfolioSheet; back: HTMLElement | null } | null = null;
   /** What Undo can take back, oldest first. It lasts for the visit. */
-  const stack: UndoEntry[] = [];
+  const stack: Step[] = [];
 
   const say = (message: string) => said.set((s) => ({ text: message, n: s.n + 1 }));
 
@@ -90,14 +118,73 @@ export function createRuntime(initial: BuilderState, host: Host): Runtime {
       }
     }
     state.set(after);
-    const issues = issuesOf(after);
-    ui.set((u) => (sameIssues(u.issues, issues) ? u : { ...u, issues }));
+    pageIssues = issuesOf(after);
+    setIssues();
+  }
+
+  /**
+   * Applies a change to one job link's page through its useBuilder and puts the same pages in the atom. `label`
+   * makes a change to its picks a step Undo can take back: the picks as they were, and nothing else of the page,
+   * so the intro typed since is kept. Every change to the picks is such a step, so a step taken back last in,
+   * first out, puts them back exactly.
+   */
+  function changeJob(id: string, update: (d: JobDraft) => JobDraft, label?: string): void {
+    const seen: { before?: JobDraft; after?: JobDraft; all?: JobDrafts } = {};
+    host.changeJobs((all) => {
+      const d = all[id];
+      if (!d) return all;
+      const next = update(d);
+      if (next === d) return all;
+      seen.before = d;
+      seen.after = next;
+      seen.all = { ...all, [id]: next };
+      return seen.all;
+    });
+    const { before, after, all } = seen;
+    if (!before || !after || !all) return;
+    if (label && before.picks !== after.picks) {
+      stack.push({ label, steps: [], job: { id, picks: before.picks } });
+      if (stack.length > UNDO_LIMIT) stack.shift();
+      undo.set({ label });
+    }
+    jobs.set(all);
+    jobIssues = jobIssuesOf(all);
+    setIssues();
+  }
+
+  /** Takes back a step of a job link's page: its picks as they were, on its own page, with the focus on the pick it brought back or moved. */
+  function undoJob(entry: Step & { job: NonNullable<Step["job"]> }): void {
+    const { id, picks } = entry.job;
+    const now = jobs.get()[id]?.picks ?? [];
+    changeJob(id, (d) => ({ ...d, picks }));
+    undo.set({ label: stack[stack.length - 1]?.label ?? null });
+    if (ui.get().job !== id || ui.get().visitor) ui.set((u) => ({ ...u, job: id, visitor: false }));
+    say(`Undone: ${entry.label}.`);
+    // A pick taken out comes back; a move goes back; a pick added goes again, and the focus goes to "Pick another exhbt".
+    const subject = picks.find((p) => !now.some((n) => n.exhbtId === p.exhbtId))?.exhbtId ?? picks.find((p, i) => now[i]?.exhbtId !== p.exhbtId)?.exhbtId ?? null;
+    let tries = 0;
+    const go = () => {
+      const page = root();
+      const target = subject
+        ? page?.querySelector<HTMLElement>(`[data-pick-frame="${CSS.escape(subject)}"] [data-pe-tools] button`)
+        : page?.querySelector<HTMLElement>('[data-pe-add="pick"] button');
+      if (target) return target.focus();
+      // The page may still be coming into view.
+      if (++tries < 10) return void requestAnimationFrame(go);
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected) return;
+      document.getElementById(stack.length ? "pe-undo" : "pe-heading")?.focus();
+    };
+    requestAnimationFrame(go);
   }
 
   /** Takes back the newest step, says so, and puts the focus somewhere sensible. */
   function undoLast(): void {
     const entry = stack.pop();
     if (!entry) return;
+    if (entry.job) return undoJob(entry as Step & { job: NonNullable<Step["job"]> });
+    // A step of the portfolio's is taken back on the portfolio, where it can be seen.
+    if (ui.get().job) ui.set((u) => ({ ...u, job: null }));
     const before = state.get();
     change((s) => applyUndo(s, entry));
     undo.set({ label: stack[stack.length - 1]?.label ?? null });
@@ -172,6 +259,9 @@ export function createRuntime(initial: BuilderState, host: Host): Runtime {
   function jumpTo(path: HomePath): void {
     // The field is on the editing page, not the visitor's; and the links are in their popover.
     if (ui.get().visitor) ui.set((u) => ({ ...u, visitor: false }));
+    // A job link's field is on that link's page; any other on the portfolio.
+    const job = /^job\.([^.]+)\./.exec(path)?.[1] ?? null;
+    if (ui.get().job !== job) ui.set((u) => ({ ...u, job }));
     if (LINK_PATHS.includes(path)) open("links");
     let tries = 0;
     const go = () => {
@@ -204,9 +294,30 @@ export function createRuntime(initial: BuilderState, host: Host): Runtime {
     seeAsVisitor: (on) => {
       if (ui.get().visitor === on) return;
       ui.set((u) => ({ ...u, visitor: on }));
-      say(on ? "This is your portfolio as a visitor sees it." : "Back to editing your portfolio.");
+      const job = ui.get().job !== null;
+      say(on ? (job ? "This is the job link's page as the employer sees it." : "This is your portfolio as a visitor sees it.") : job ? "Back to editing the job link's page." : "Back to editing your portfolio.");
     },
+    showJob: (id) => {
+      if (ui.get().job === id) return;
+      ui.set((u) => ({ ...u, job: id }));
+    },
+    changeJob,
   };
 
-  return { state, ui, save, undo, said, lines, api, undoLast, retry: () => host.retry(), navigating: (to) => host.navigating(to) };
+  /** Takes in job links the visit does not hold yet, as the server has them: no Undo step, and nothing to send. */
+  function adoptJobs(add: JobDrafts): void {
+    const seen: { all?: JobDrafts } = {};
+    host.changeJobs((cur) => {
+      const missing = Object.keys(add).filter((id) => !(id in cur));
+      if (missing.length === 0) return cur;
+      seen.all = { ...cur, ...Object.fromEntries(missing.map((id) => [id, add[id]!])) };
+      return seen.all;
+    });
+    if (!seen.all) return;
+    jobs.set(seen.all);
+    jobIssues = jobIssuesOf(seen.all);
+    setIssues();
+  }
+
+  return { state, jobs, ui, save, undo, said, lines, api, undoLast, adoptJobs, retry: () => host.retry(), navigating: (to) => host.navigating(to) };
 }

@@ -32,8 +32,9 @@ export function useOfferUndo(): (act: () => void) => void {
   const toast = useToast();
   return (act) => {
     const was = rt.state.get();
+    const wasJobs = rt.jobs.get();
     act();
-    if (rt.state.get() === was) return;
+    if (rt.state.get() === was && rt.jobs.get() === wasJobs) return;
     const label = rt.undo.get().label;
     // One at a time: the last one goes before a new one shows (not by Astryx's uniqueID, whose namesake
     // keeps the first toast's id, so the new one's dismiss would not reach it).

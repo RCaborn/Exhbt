@@ -38,10 +38,16 @@ const MULTI = new Set(["profile.bio"]);
 
 const noSub = () => () => {};
 
-export const ParasField = memo(function ParasField({ path, value, label, placeholder, paraClass }: HomeParasSlot): ReactNode {
+/**
+ * A field of paragraphs that is not the portfolio's own (a job link's intro, on its page: jobs/JobCanvas.tsx)
+ * says whether it takes more than one, and writes its words itself.
+ */
+type ParasProps = HomeParasSlot & { multi?: boolean; onText?: (text: string) => void };
+
+export const ParasField = memo(function ParasField({ path, value, label, placeholder, paraClass, multi: many, onText }: ParasProps): ReactNode {
   const api = usePortfolioApi();
   const issue = useIssue(path);
-  const multi = MULTI.has(path);
+  const multi = many ?? MULTI.has(path);
   const forced = useContext(GrowContext);
   const supported = useSyncExternalStore(
     noSub,
@@ -67,7 +73,8 @@ export const ParasField = memo(function ParasField({ path, value, label, placeho
 
   const write = (next: string[], cursor?: { i: number; at: number }) => {
     if (cursor) want.current = cursor;
-    api.setAt(path, next.join(BREAK));
+    if (onText) onText(next.join(BREAK));
+    else api.setAt(path, next.join(BREAK));
   };
   const replace = (i: number, ...put: string[]) => [...paras.slice(0, i), ...put, ...paras.slice(i + 1)];
   const go = (i: number, at: number) => {

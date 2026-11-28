@@ -4,11 +4,12 @@ import "@/components/exhbt-editor/css/core.css";
 import "./css/core.css";
 import { memo, useEffect, useState, type ReactNode } from "react";
 import { unstable_isUnrecognizedActionError } from "next/navigation";
+import { saveJobLinkPage } from "@/app/(app)/job-links/actions";
 import { savePortfolioAction } from "@/app/(app)/portfolio/actions";
 import { problemOf } from "@/app/(app)/portfolio/builder-state";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
-import { useBuilder } from "@/app/(app)/portfolio/useBuilder";
+import { useBuilder, type SaveStatus as BuilderSaveStatus } from "@/app/(app)/portfolio/useBuilder";
 import { useAtom } from "@/components/exhbt-editor/atom";
 import { ToastViewport } from "@astryxdesign/core/Toast";
 import { GrowContext } from "@/components/exhbt-editor/fields/InlineText";
@@ -21,7 +22,10 @@ import { Canvas } from "./Canvas";
 import { forgetUnsaved, keepUnsaved } from "./keep";
 import { watchLeaving } from "./leaving";
 import { Notices } from "./Notices";
-import { hasPending, noteSaved, noteSending, registerSender } from "./pending";
+import { hasPending, noteSaved, noteSavedAt, noteSending, registerSender } from "./pending";
+import { jobDraftsOf, jobsProblemOf } from "./jobs/drafts";
+import { Workspace } from "./jobs/Workspace";
+import { JobCanvas } from "./jobs/JobCanvas";
 import {
   DataContext,
   RuntimeContext,
@@ -30,6 +34,7 @@ import {
   useRuntime,
   type PortfolioEditorApi,
   type Going,
+  type JobDrafts,
   type PortfolioUi,
   type Runtime,
   type SaveView,
@@ -62,8 +67,10 @@ declare global {
       ui(): PortfolioUi;
       save(): SaveView;
       undoLabel(): string | null;
-      /** Whether a change is still waiting for the server to have it. */
+      /** Whether a change is still waiting for the server to have it: the portfolio's, or a job link's page's. */
       waiting(): boolean;
+      /** The job links' pages as they are being edited. */
+      jobs(): JobDrafts;
       api: PortfolioEditorApi;
     };
   }
@@ -97,9 +104,17 @@ type Visit = {
   host: Host;
   /** The state and the person the editor was opened with: what the server had then. */
   loaded: BuilderState;
+  /** The job links' pages as the editor was opened with them. */
+  loadedJobs: JobDrafts;
   owner: string;
   /** The save `useBuilder` calls. */
   save(state: BuilderState): Promise<SaveResult>;
+  /** The job links' pages' save, which their own `useBuilder` calls. */
+  saveJobs(jobs: JobDrafts): Promise<SaveResult>;
+  /** Whether a change to a job link's page is still waiting for the server to have it. */
+  jobsWaiting(): boolean;
+  /** New data for the page has come: job links made since the visit started are taken in, as the server has them. */
+  adoptJobs(jobs: JobDrafts): void;
   /** The crash fallback's own send, through the same action. */
   send(state: BuilderState): Promise<boolean>;
   /** The editor is on the page. */
@@ -118,9 +133,9 @@ type Visit = {
   asked(): void;
 };
 
-function startVisit(loaded: BuilderState, owner: string): Visit {
-  const host: Host = { change: () => {}, retry: () => {}, navigating: (to) => navigating(to) };
-  const rt = createRuntime(loaded, host);
+function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts): Visit {
+  const host: Host = { change: () => {}, changeJobs: () => {}, retry: () => {}, navigating: (to) => navigating(to) };
+  const rt = createRuntime(loaded, host, loadedJobs);
   /** What the server has said it has, for this visit alone (pending.ts's notes are the document's, and a later visit's). */
   let confirmed = loaded;
   /** Set once the editor has been taken off the page: from then on its state cannot change. */
@@ -271,6 +286,52 @@ function startVisit(loaded: BuilderState, owner: string): Visit {
     return Promise.resolve({ ok: false, error: "The editor has closed: these changes were kept in this browser." });
   };
 
+  /** What the server has said it has of each job link's page, for this visit. */
+  let jobsConfirmed = loadedJobs;
+  const jobsWaiting = () => {
+    const now = rt.jobs.get();
+    return Object.keys(now).some((id) => now[id] !== jobsConfirmed[id]);
+  };
+  /**
+   * Sends each job link's page that has changed since the server last had it, one after another, through the
+   * job link's own action (saveJobLinkPage: the rules of its page, on the server). Counted as this visit's
+   * saves while on their way, so a navigation the editor started holds them as it holds the portfolio's.
+   */
+  async function sendJobs(all: JobDrafts): Promise<SaveResult> {
+    if (rt.save.get().stale) return { ok: false, error: STALE_EDITOR };
+    if (devParam("save") === "fail") return { ok: false, error: "The save was told to fail (?save=fail, development only)." };
+    for (const id of Object.keys(all)) {
+      const d = all[id]!;
+      if (d === jobsConfirmed[id]) continue;
+      onItsWay++;
+      try {
+        const r = await saveJobLinkPage(id, { picks: d.picks, intro: d.intro });
+        if (!r.ok) return { ok: false, error: r.error };
+        // The server's time of it, for the gate: after the browser's Back, data loaded before it is asked for again.
+        noteSavedAt(r.savedAt);
+      } catch (e) {
+        if (!isStale(e)) throw e;
+        rt.save.set((v) => ({ ...v, stale: true }));
+        return { ok: false, error: STALE_EDITOR };
+      } finally {
+        onItsWay--;
+      }
+      jobsConfirmed = { ...jobsConfirmed, [id]: d };
+    }
+    return { ok: true };
+  }
+  /**
+   * The job links' save, which their useBuilder calls: held while a navigation the editor started is under way and
+   * sent once it is over (`underWay`, as `tracked` holds the portfolio's), and noted while on its way, so the gate
+   * waits for it. Once the editor has gone nothing more is sent: the save useBuilder sends as the editor goes is.
+   */
+  const saveJobs = (all: JobDrafts): Promise<SaveResult> => {
+    if (closed) return Promise.resolve({ ok: false, error: "The editor has closed." });
+    const run = underWay ? new Promise<SaveResult>((done, fail) => waiting.push(() => void sendJobs(all).then(done, fail))) : sendJobs(all);
+    noteSending(run);
+    return run;
+  };
+
   /**
    * The editor has been taken off the page by a link inside the app (leaving.ts), and its state cannot change now. The
    * navigation that took it off is over, so a save that waited for it goes now. What the server has not said it has is
@@ -297,8 +358,17 @@ function startVisit(loaded: BuilderState, owner: string): Visit {
     rt,
     host,
     loaded,
+    loadedJobs,
     owner,
     save,
+    saveJobs,
+    jobsWaiting,
+    adoptJobs: (add) => {
+      const fresh = Object.keys(add).filter((id) => !(id in rt.jobs.get()));
+      if (fresh.length === 0) return;
+      jobsConfirmed = { ...jobsConfirmed, ...Object.fromEntries(fresh.map((id) => [id, add[id]!])) };
+      rt.adoptJobs(add);
+    },
     send: async (state) =>
       (await tracked(state).catch(() => ({ ok: false as const }))).ok,
     here,
@@ -319,18 +389,25 @@ export function PortfolioEditor({
     );
   // The visit starts from the page as it was loaded. A later refresh brings new data (a photo, an address,
   // a publish in another tab) and never resets what the person has typed.
-  const [visit] = useState(() => startVisit(data.builder.initial, data.owner));
+  const [visit] = useState(() => startVisit(data.builder.initial, data.owner, jobDraftsOf(data.jobPages.links)));
   const { rt } = visit;
   const builder = useBuilder<BuilderState>(visit.loaded, visit.save, problemOf);
+  // The job links' pages are saved by the same hook, as their own state: the same pause, the same one save at a
+  // time of the newest, the same refusal of what the rules refuse, and one status in the bar for both.
+  const jobsBuilder = useBuilder<JobDrafts>(visit.loadedJobs, visit.saveJobs, jobsProblemOf);
   // The runtime's one way to change the state and to send it: useBuilder's own.
   visit.host.change = builder.change;
-  visit.host.retry = builder.retry;
+  visit.host.changeJobs = jobsBuilder.change;
+  visit.host.retry = () => {
+    builder.retry();
+    jobsBuilder.retry();
+  };
   const [ready, setReady] = useState(false);
   // An iPhone zooms in on a field under 16px, and much of the page's own type is under it.
   useNoZoomOnFocus();
 
-  // What useBuilder says of the save, for the status line.
-  const status = builder.status;
+  // What useBuilder says of the saves, for the status line: the one that most needs saying.
+  const status = worse(builder.status, jobsBuilder.status);
   useEffect(() => {
     rt.save.set((v) => ({ ...v, status }));
   }, [rt, status]);
@@ -344,7 +421,8 @@ export function PortfolioEditor({
         ui: rt.ui.get,
         save: rt.save.get,
         undoLabel: () => rt.undo.get().label,
-        waiting: hasPending,
+        waiting: () => hasPending() || visit.jobsWaiting(),
+        jobs: rt.jobs.get,
         api: rt.api,
       };
     // The crash fallback sends the newest state through the same action. Registered once, with what the
@@ -380,6 +458,8 @@ export function PortfolioEditor({
   // their saves go again, unless a reload may be what asked while the navigation is still under way (startVisit's
   // `asked`). The check runs once the question is answered; a page that does go never runs it.
   useEffect(() => visit.stayed(), [visit, data]);
+  // A job link made since the page was opened (in another tab) comes with new data: its page joins the visit's.
+  useEffect(() => visit.adoptJobs(jobDraftsOf(data.jobPages.links)), [visit, data]);
   useEffect(() => {
     const asked = () => void setTimeout(visit.asked, 0);
     window.addEventListener("beforeunload", asked);
@@ -432,11 +512,21 @@ const Shell = memo(function Shell({
   );
 });
 
-/** The editing page, or "See as a visitor" in its place (the bar's button, `seeAsVisitor`). */
+/**
+ * The editing page, or "See as a visitor" in its place (the bar's button, `seeAsVisitor`); or a job link's page,
+ * chosen in the rail beside it (jobs/Workspace.tsx), edited or as the employer sees it.
+ */
 function Body(): ReactNode {
   const visitor = usePortfolioUi((u) => u.visitor);
-  return visitor ? <VisitorView /> : <Canvas />;
+  const job = usePortfolioUi((u) => u.job);
+  return <Workspace>{job ? <JobCanvas id={job} visitor={visitor} /> : visitor ? <VisitorView /> : <Canvas />}</Workspace>;
 }
+
+/** How much each save state needs saying, the least first. */
+const NEED: Record<BuilderSaveStatus["kind"], number> = { saved: 0, pending: 1, saving: 2, invalid: 3, error: 4 };
+
+/** Of two saves' states, the one that most needs saying (the first when they are level). */
+const worse = (a: BuilderSaveStatus, b: BuilderSaveStatus): BuilderSaveStatus => (NEED[b.kind] > NEED[a.kind] ? b : a);
 
 /** Inside a text field Ctrl or Cmd and Z is the field's own undo; nothing of the editor's takes it there. */
 const inField = (el: Element | null) =>
