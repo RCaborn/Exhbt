@@ -4,7 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
+import { PortfolioPreview } from "@/components/billing/PortfolioPreview";
 import { Page, PageSection } from "@/components/ui/Page";
+import { portfolioHost } from "@/lib/hosts";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { BILLING_PERIOD, PLAN_NAMES, PRICES, planFeatures, type Plan } from "@/lib/entitlements";
@@ -44,14 +46,32 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const devTools = process.env.NODE_ENV !== "production" && !isSupabaseConfigured();
   const message = status ? STATUS[status] : undefined;
   const other: PaidPlan = plan === "max" ? "premium" : "max";
+  // Free: their own page at the address they would get. Paid and just back from Stripe: what comes next.
+  const store = getStore();
+  const [profile, exhbts] = plan === "free" ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
+  const paidNow = status === "success" && (plan === "premium" || plan === "max");
 
   return (
     <Page title="Billing" back={{ href: "/account", label: "Account" }}>
-      {message && <Notice status={status === "success" ? "success" : status === "error" ? "error" : "info"} title={message} />}
+      {paidNow ? (
+        <Notice status="success" title={`You're on ${PLAN_NAMES[plan]}. Next: choose your address, then publish.`} />
+      ) : (
+        message && <Notice status={status === "success" ? "success" : status === "error" ? "error" : "info"} title={message} />
+      )}
       {status === "success" && (await portfolioKind(await isAdmin(user))) === "page" && (
         <div>
           <Button href="/portfolio" size="sm">Back to your portfolio</Button>
         </div>
+      )}
+
+      {plan === "free" && (
+        <PageSection id="online" title="Put your portfolio online" lead="This is your page at the address you would get. Choose a plan below to publish it.">
+          <PortfolioPreview
+            host={portfolioHost(profile?.username || "your-name")}
+            name={profile?.name ?? ""}
+            titles={exhbts.map((e) => e.doc.title).filter(Boolean)}
+          />
+        </PageSection>
       )}
 
       <PageSection id="current" title={<>Your plan: <span data-testid="current-plan">{PLAN_NAMES[plan]}</span></>}>
