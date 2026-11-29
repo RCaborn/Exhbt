@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { Faq, type Question } from "@/components/home/Faq";
@@ -317,6 +318,10 @@ export default async function Home() {
   );
 }
 
+/**
+ * A plan, as a card that lies in the page: an Astryx Card at its resting elevation, so the theme's satin finish reaches
+ * it (decision 0034). The chosen plan is marked by its ink edge, nothing else.
+ */
 function Plan({
   name,
   price,
@@ -338,7 +343,7 @@ function Plan({
   featured?: boolean;
 }) {
   return (
-    <div className={`flex flex-col rounded-[20px] bg-surface p-7 ${featured ? "border-2 border-ink" : "border border-line"}`}>
+    <Card className={featured ? "flex flex-col border-2 border-ink" : "flex flex-col"}>
       <p className="flex flex-wrap items-center gap-2 text-[1.375rem] font-bold">
         {name} {badge && <span className="chip">{badge}</span>}
       </p>
@@ -354,6 +359,6 @@ function Plan({
           {cta}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

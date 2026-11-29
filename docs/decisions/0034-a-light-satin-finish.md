@@ -45,4 +45,4 @@ Through Astryx's theme, in `themes/exhbt/exhbtTheme.ts`:
 
 ## Still to do, by the jobs that own the screens
 
-Hand-built cards (plan cards, the account's address box, a roadmap's rows) are not Astryx components, so the theme cannot reach them. Each takes the finish when its job moves it onto an Astryx Card. Home's hero reads the ground's token (29 Nov 2026).
+Home's hero reads the ground's token, and the plan cards on Home, Pricing and Billing are Astryx Cards (29 Nov 2026). Other hand-built cards (the account's address box, a roadmap's rows) are not Astryx components, so the theme cannot reach them. Each takes the finish when its job moves it onto an Astryx Card.
