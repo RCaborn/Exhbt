@@ -210,7 +210,7 @@ test.describe("redirects and back links", () => {
 
       // Billing, after a payment.
       await page.goto("/account/billing?status=success");
-      await expect(page.getByRole("status").filter({ hasText: "Your payment went through" })).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: "You're on Premium. Next: choose your address, then publish." })).toBeVisible();
       await expect(page.getByRole("link", { name: "Back to your portfolio" })).toHaveCount(at ? 1 : 0);
       if (at) await expect(page.getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", "/portfolio");
       await page.goto("/account/billing");
