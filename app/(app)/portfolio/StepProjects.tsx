@@ -343,7 +343,8 @@ export function StepProjects({
             );
           })}
         </ul>
-        {/* Escape closes the menu, from its button or from inside it. */}
+        {/* Escape closes the menu, from its button or from inside it. The menu opens in the card's flow, under its button,
+            so it lies flat there: it does not float. */}
         <div className="relative mt-3" onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}>
           <Button
             size="sm"
@@ -356,7 +357,7 @@ export function StepProjects({
             <Plus aria-hidden size={16} strokeWidth={2.5} /> Add a section
           </Button>
           {menuOpen && (
-            <div id="add-section-menu" className="mt-2 rounded-[14px] border border-line bg-surface p-2 shadow-pack">
+            <div id="add-section-menu" className="mt-2 rounded-[14px] border border-line bg-surface p-2">
               <ul>
                 {addable.map((k) =>
                   EXTRA_SECTIONS.includes(k) && !plan.extraTiles ? (
