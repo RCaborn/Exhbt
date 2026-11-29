@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Card } from "@astryxdesign/core/Card";
 import { Preview } from "@/components/home/Preview";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { ProjectView } from "@/components/portfolio/ProjectView";
@@ -142,9 +143,12 @@ export default function WhatIsAnExhbt() {
           <h2 id="make" className="display-2 max-w-[18ch]">How you make one</h2>
           <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {MAKE.map((s) => (
-              <li key={s.name} className="rounded-[var(--radius)] border border-line bg-surface p-6">
-                <p className="text-[1.2rem] font-bold tracking-[-0.02em]">{s.name}</p>
-                <p className="mt-2 text-graphite">{s.body}</p>
+              <li key={s.name} className="flex">
+                {/* A step is a card that lies in the page: an Astryx Card, with the satin finish (decision 0034). */}
+                <Card className="grow">
+                  <p className="text-[1.2rem] font-bold tracking-[-0.02em]">{s.name}</p>
+                  <p className="mt-2 text-graphite">{s.body}</p>
+                </Card>
               </li>
             ))}
           </ol>

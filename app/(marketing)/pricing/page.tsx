@@ -106,19 +106,20 @@ function Plans({ sell }: { sell: boolean }) {
         />
       </div>
 
+      {/* Two more cards that lie in the page, with the plans' finish (decision 0034). */}
       <section aria-labelledby="others" className="mt-16 grid gap-4 md:grid-cols-2">
-        <div className="rounded-[var(--radius-container)] border border-line bg-surface p-7">
+        <Card>
           <h2 id="others" className="text-[1.375rem]">Universities</h2>
           <p className="mt-2 text-graphite">
             A university licence gives every student {PLAN_NAMES.max}.
           </p>
           <Link href="/universities" className="link mt-4 inline-block font-semibold">For universities</Link>
-        </div>
-        <div className="rounded-[var(--radius-container)] border border-line bg-surface p-7">
+        </Card>
+        <Card>
           <h2 className="text-[1.375rem]">Employers</h2>
           <p className="mt-2 text-graphite">Always free. Open any link a candidate sends you; no account needed.</p>
           <Link href="/how-to-read-an-exhbt" className="link mt-4 inline-block font-semibold">How to read an exhbt</Link>
-        </div>
+        </Card>
       </section>
 
       <section aria-labelledby="faq" className="mt-20 grid gap-12 border-t border-line pt-12 lg:grid-cols-[18rem_1fr]">
