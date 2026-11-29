@@ -103,7 +103,8 @@ async function DraftPage({ user, intoParam }: { user: SessionUser; intoParam?: s
       <div className="mx-auto max-w-[40rem]">
         {/* The way back up: to the chooser it was reached from, or, drafting into a teammate's exhbt, to the list. */}
         <div className="mb-4">{into ? <Back href="/exhbts">Your exhbts</Back> : <Back href={ADD_EXHBT}>Add an exhbt</Back>}</div>
-        <div className="rounded-[24px] border border-line bg-surface p-6 shadow-pack sm:p-10">
+        {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
+        <div className="rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">
           <h1 className="text-[2rem] sm:text-[2.6rem]">Draft it from your files</h1>
           <p className="mt-3 text-graphite">
             {into
