@@ -16,7 +16,7 @@ The app's chrome and the marketing pages take finish B, with C's two shadows for
 - **The white button and the ink button** take the soft shadow only. The ink button has no top light: on ink it shows as a grey band.
 - **A card that lies in the page** (an Astryx Card at elevation "none", and a ClickableCard) has a ground that falls a whisper towards its foot, and C's soft shadow.
 - **The top bar** keeps its hairline, and C's soft shadow falls on the page under it.
-- **A hero's ground** has a token (a little mint in white at the top, plain white by the button). Home's hero has it behind its heading, its line and its button; the picture of a portfolio under them sits on white. The top band of each other marketing page lies on it too: Pricing, What is an exhbt, For universities, How to read an exhbt, the legal pages and Unsubscribed.
+- **A hero's ground** has a token (a little mint in white at the top, plain white by the button). Home's hero has it behind its heading, its line and its button; the picture of a portfolio under them sits on white. The top band of each other marketing page lies on it too: Pricing, What is an exhbt, For universities, How to read an exhbt, the legal pages and Unsubscribed. /start is all hero, so the whole page lies on it, on white where it was mist.
 
 Light is added, never hue. Every colour in the finish is white or ink at a low alpha, except the hero ground, which mixes mint into white at 5%.
 
