@@ -57,6 +57,8 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
   const name = [link.company, link.roleTitle].filter(Boolean).join(" · ");
   const isLive = link.status === "live";
 
+  // The page's cards take the satin finish's ground and soft shadow from the theme (decision 0034). The picks inside
+  // Your picks stay flat: a card inside a card does not take the finish again.
   return (
     <div className="bg-mist">
       <div className="mx-auto max-w-3xl px-4 pt-10 pb-16 sm:px-8 lg:pt-14">
@@ -73,7 +75,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
           <UpgradePrompt reason={ERRORS[error]} upgradeTo={error === "plan" ? "max" : undefined} tone="alert" className="mt-6" />
         )}
 
-        <section aria-labelledby="address" className="mt-8 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
+        <section aria-labelledby="address" className="mt-8 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
           <h2 id="address" className="text-[1.375rem]">Address</h2>
           {profile.username ? (
             <>
@@ -126,7 +128,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
           </div>
         </section>
 
-        <section aria-labelledby="picks" className="mt-6 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
+        <section aria-labelledby="picks" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
           <h2 id="picks" className="text-[1.375rem]">Your picks</h2>
           <p className="mt-2 text-graphite">In the order the employer sees them. The reasons are for you; the page doesn&apos;t show them.</p>
           {link.picks.length === 0 ? (
@@ -206,7 +208,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
           )}
         </section>
 
-        <section aria-labelledby="intro-h" className="mt-6 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
+        <section aria-labelledby="intro-h" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
           <h2 id="intro-h" className="text-[1.375rem]">Intro</h2>
           <IntroForm
             action={saveJobLinkIntro.bind(null, link.id)}
@@ -218,7 +220,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
           />
         </section>
 
-        <section aria-labelledby="delete-h" className="mt-6 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
+        <section aria-labelledby="delete-h" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
           <h2 id="delete-h" className="text-[1.375rem]">Delete</h2>
           <p className="mt-2 text-graphite">The address stops working. Your exhbts stay as they are.</p>
           <div className="mt-3">

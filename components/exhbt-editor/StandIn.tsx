@@ -170,7 +170,9 @@ export function StandInPage(props: PageEditorProps) {
   const evidenceUrl = doc.evidence?.kind === "link" ? doc.evidence.href : props.fileEvidenceUrl;
   return (
     <>
-      <div aria-hidden className="border-b border-line bg-surface" style={{ height: TOPBAR_H }} />
+      {/* The bar's satin shadow (decision 0034), as the real bar has it (css/topbar.css), so nothing pops in when the editor
+          arrives. Raised above the canvas, or the look's ground, drawn after it, would cover the shadow. */}
+      <div aria-hidden className="relative z-10 border-b border-line bg-surface shadow-[var(--exhbt-shadow-bar)]" style={{ height: TOPBAR_H }} />
       <div {...lookAttrs(theme)} style={themeStyle(theme)} className={LOOK_GROUND}>
         <div inert className={CANVAS}>
           <ProjectView

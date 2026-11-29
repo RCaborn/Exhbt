@@ -73,3 +73,18 @@ export async function waitForResult(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /gaps? to close/ })).toBeVisible();
 }
+
+/**
+ * Takes the satin finish's three gradients off the page before an axe scan (decision 0034). axe cannot measure text
+ * over a background image, so on a finished card, a hero's ground or the mint button it marks the contrast
+ * "incomplete" rather than passing or failing it, and a scan that reads only violations would miss a real failure
+ * there. With the finish's images set to none, axe measures every text against its plain surface. A test-only change:
+ * the check gets stronger, not weaker.
+ */
+export async function withoutFinish(page: Page) {
+  await page.addStyleTag({
+    content: "*, *::before, *::after { --exhbt-finish-surface: none !important; --exhbt-finish-ground: none !important; --exhbt-finish-light: none !important; }",
+  });
+  // The tokens really are off, on the page's body and so on everything under it.
+  expect(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--exhbt-finish-surface").trim())).toBe("none");
+}

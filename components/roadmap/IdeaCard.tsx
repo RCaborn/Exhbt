@@ -1,9 +1,23 @@
 import type { Project } from "@/lib/ai/schemas";
 
-/** One project idea: title, length, brief, what you end up with, and the gaps it closes. */
-export function IdeaCard({ idea, control, footer }: { idea: Project; control?: React.ReactNode; footer?: React.ReactNode }) {
+/**
+ * One project idea: title, length, brief, what you end up with, and the gaps it closes. Flat by itself: in a roadmap's
+ * views it lies inside a card that has the satin finish, and a card inside a card stays flat (Astryx's Card page). Where
+ * it lies on the page itself, the page gives it the finish through `className` (the saved ideas, decision 0034).
+ */
+export function IdeaCard({
+  idea,
+  control,
+  footer,
+  className = "",
+}: {
+  idea: Project;
+  control?: React.ReactNode;
+  footer?: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="rounded-[16px] border border-line p-5 sm:p-6">
+    <div className={`rounded-[16px] border border-line p-5 sm:p-6 ${className}`.trim()}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="text-[1.375rem]">{idea.title}</h2>
         <div className="flex items-center gap-3">

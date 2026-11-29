@@ -30,7 +30,11 @@ export function Generating({ id, role }: { id: string; role: string }) {
 
   return (
     <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 py-16 sm:px-8 sm:py-24">
-      <div className="mx-auto max-w-[40rem] rounded-[24px] border border-line bg-surface p-8 shadow-pack sm:p-12" aria-live="polite">
+      {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
+      <div
+        className="mx-auto max-w-[40rem] rounded-[24px] border border-line bg-surface p-8 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-12"
+        aria-live="polite"
+      >
         {status === "failed" ? (
           <>
             <h1 className="">That didn&rsquo;t work</h1>

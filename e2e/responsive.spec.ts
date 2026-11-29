@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 
 /** Runs in both the desktop and mobile projects (see playwright.config.ts). */
 test("home: the exhbt button is fully visible without scrolling", async ({ page }) => {
@@ -73,4 +74,35 @@ test.describe("exhbt layouts on a phone", () => {
     expect(close.height).toBeGreaterThanOrEqual(44);
     expect(close.width).toBeGreaterThanOrEqual(44);
   });
+});
+
+// The roadmap's bottom bar on a phone (components/roadmap/RoadmapViews.tsx): the way back and the next view each keep
+// their whole label, at 390 and 360, on every view. Neither shrinks to clip its words; the next one drops under the way
+// back when the two don't fit side by side, and neither runs past the window.
+test("the roadmap's bottom bar keeps both labels whole at 390 and 360", async ({ page }) => {
+  const VIEWS = ["Overview", "Gaps", "Already strong", "Projects", "What next"];
+  const KEYS = ["overview", "gaps", "strengths", "projects", "next"];
+  await buildRoadmap(page);
+  await waitForResult(page);
+  await unlockProjects(page, { email: uniqueEmail("bar") });
+  await expect(page.getByRole("list", { name: "Project ideas" }).getByRole("listitem")).toHaveCount(3, { timeout: 60_000 });
+  const base = page.url().split("?")[0];
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const [i, key] of KEYS.entries()) {
+      await page.goto(`${base}?view=${key}`);
+      // At this width the tabs are hidden, so each name is the bar's own link.
+      for (const name of [VIEWS[i - 1], VIEWS[i + 1]].filter((n): n is string => Boolean(n))) {
+        const link = page.getByRole("link", { name, exact: true });
+        await expect(link, `${key} @${width}: ${name}`).toBeVisible();
+        // A squeezed button cuts its label inside its own box (Astryx clips the label's span), so every box in it is read.
+        const fit = await link.evaluate((el) => ({
+          cut: [el, ...Array.from(el.querySelectorAll("*"))].filter((n) => n instanceof HTMLElement && n.scrollWidth > n.clientWidth + 1).length,
+          right: el.getBoundingClientRect().right,
+        }));
+        expect(fit.cut, `${key} @${width}: "${name}" is cut off`).toBe(0);
+        expect(fit.right, `${key} @${width}: "${name}" runs past the window`).toBeLessThanOrEqual(width);
+      }
+    }
+  }
 });

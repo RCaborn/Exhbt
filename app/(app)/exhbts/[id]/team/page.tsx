@@ -61,6 +61,8 @@ export default async function TeamPage({ params, searchParams }: Params) {
   const title = titleOf(exhbt);
   const back = (await portfolioKind(await isAdmin(user))) === "page" ? { href: `/exhbts/${id}/edit`, text: "Back to the exhbt" } : { href: "/exhbts", text: "Your exhbts" };
 
+  // The page's cards (On this exhbt, Waiting to accept, Invite a teammate) take the satin finish's ground and soft
+  // shadow from the theme (decision 0034). Asked to join, with its ink edge, is a notice and stays matte.
   return (
     <div className="bg-mist">
       <div className="mx-auto max-w-3xl px-4 pt-10 pb-16 sm:px-8 lg:pt-14">
@@ -119,7 +121,7 @@ export default async function TeamPage({ params, searchParams }: Params) {
           </section>
         )}
 
-        <section aria-labelledby="members" className="mt-8 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
+        <section aria-labelledby="members" className="mt-8 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="members" className="text-[1.375rem]">
               On this exhbt
@@ -157,7 +159,7 @@ export default async function TeamPage({ params, searchParams }: Params) {
         </section>
 
         {invites.length > 0 && (
-          <section aria-labelledby="invites" className="mt-6 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
+          <section aria-labelledby="invites" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
             <h2 id="invites" className="text-[1.375rem]">
               Waiting to accept
             </h2>
@@ -192,7 +194,7 @@ export default async function TeamPage({ params, searchParams }: Params) {
           </section>
         )}
 
-        <section aria-labelledby="invite" className="mt-6 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
+        <section aria-labelledby="invite" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
           <h2 id="invite" className="text-[1.375rem]">
             Invite a teammate
           </h2>

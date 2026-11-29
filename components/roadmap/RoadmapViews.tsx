@@ -80,23 +80,25 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
           </div>
         </nav>
 
-        <div className="mt-6 rounded-[24px] border border-line bg-surface p-6 shadow-pack sm:p-10">
+        {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
+        <div className="mt-6 rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">
           {view === "overview" && <Overview roadmap={roadmap} role={role} href={href} />}
           {view === "gaps" && <Gaps roadmap={roadmap} role={role} planIdeas={planIdeas} />}
           {view === "projects" && <Projects id={id} roadmap={roadmap} role={role} state={projects} build={build} save={save} />}
           {view === "strengths" && <Strengths roadmap={roadmap} role={role} />}
           {view === "next" && <Next emailedTo={emailedTo} signedIn={signedIn} id={id} unlocked={projects.unlocked} />}
 
-          <div className="mt-10 flex items-center justify-between gap-4 border-t border-line pt-6">
+          {/* Neither button shrinks, so each keeps its whole label; on a narrow phone the next view drops under the way back. */}
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-line pt-6">
             {prev ? (
-              <Button href={href(prev.key)} label={prev.label}>
+              <Button href={href(prev.key)} label={prev.label} className="shrink-0">
                 <ArrowLeft aria-hidden size={18} strokeWidth={2.25} /> {prev.label}
               </Button>
             ) : (
               <span />
             )}
             {next && (
-              <Button href={href(next.key)} variant="primary" size="lg" label={next.label} className="next-view">
+              <Button href={href(next.key)} variant="primary" size="lg" label={next.label} className="next-view ml-auto shrink-0">
                 {next.label} <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
               </Button>
             )}

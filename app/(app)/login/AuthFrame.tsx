@@ -4,28 +4,33 @@ import { Text } from "@astryxdesign/core/Text";
 
 /**
  * The frame of the sign-up and log-in pages (decision 0033, Astryx's login-card shape): one heading, one line, the form,
- * then the links, in a single narrow column on the page's white. On a wide window a small picture of a portfolio sits
- * beside the column. The picture is decoration: it is hidden from a screen reader and carries no words a student must read.
+ * then the links, in a single narrow column. On a wide window a small picture of a portfolio sits beside the column. The
+ * picture is decoration: it is hidden from a screen reader and carries no words a student must read.
+ *
+ * The frame lies on the satin finish's hero ground (decision 0034), across the window: a little mint in white at the top,
+ * plain white by the form's foot, read from the theme's token. Nothing on it is lighter than slate (4.71:1 at its deepest).
  */
 export function AuthFrame({ title, lead, picture = true, children }: { title: string; lead?: ReactNode; picture?: boolean; children: ReactNode }) {
   return (
-    <div className={`mx-auto grid max-w-[64rem] gap-16 px-4 pt-12 pb-20 sm:px-8 lg:pt-20 ${picture ? "lg:grid-cols-[minmax(0,26rem)_1fr]" : "lg:grid-cols-[minmax(0,26rem)]"}`}>
-      <div className="min-w-0">
-        <Heading level={1}>{title}</Heading>
-        {lead && (
-          <div className="mt-3">
-            <Text as="p" color="secondary">
-              {lead}
-            </Text>
+    <div className="[background-image:var(--exhbt-finish-ground)]">
+      <div className={`mx-auto grid max-w-[64rem] gap-16 px-4 pt-12 pb-20 sm:px-8 lg:pt-20 ${picture ? "lg:grid-cols-[minmax(0,26rem)_1fr]" : "lg:grid-cols-[minmax(0,26rem)]"}`}>
+        <div className="min-w-0">
+          <Heading level={1}>{title}</Heading>
+          {lead && (
+            <div className="mt-3">
+              <Text as="p" color="secondary">
+                {lead}
+              </Text>
+            </div>
+          )}
+          <div className="mt-8 flex flex-col gap-6">{children}</div>
+        </div>
+        {picture && (
+          <div className="hidden lg:block" aria-hidden>
+            <PortfolioPicture />
           </div>
         )}
-        <div className="mt-8 flex flex-col gap-6">{children}</div>
       </div>
-      {picture && (
-        <div className="hidden lg:block" aria-hidden>
-          <PortfolioPicture />
-        </div>
-      )}
     </div>
   );
 }
