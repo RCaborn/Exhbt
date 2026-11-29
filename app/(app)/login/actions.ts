@@ -6,6 +6,7 @@ import { callerIpHash } from "@/lib/access";
 import { safeNext, sendMagicLink } from "@/lib/auth";
 import { createAccount, saveNewPassword, sendPasswordReset, signInWithIdentifier } from "@/lib/password-auth";
 import { loginIdentifierProblem, passwordProblem } from "@/lib/passwords";
+import { keepRoadmapFor } from "@/lib/roadmap-keep";
 import { getStore, type EventName } from "@/lib/store";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
@@ -123,7 +124,11 @@ export async function savePassword(_prev: FormState, form: FormData): Promise<Fo
   return { continueTo: next };
 }
 
-/** The fallback: a one-time sign-in link by email. Same reply whether or not the address has an account. */
+/**
+ * The fallback: a one-time sign-in link by email. Same reply whether or not the address has an account (the link makes
+ * one if not). It works on any device, so a roadmap `next` goes back to, made signed out here, goes with the address
+ * once the email is sent (keepRoadmapFor).
+ */
 export async function requestLink(_prev: FormState, form: FormData): Promise<FormState> {
   const email = z.email().safeParse(String(form.get("email") ?? "").trim().toLowerCase());
   if (!email.success) return { error: "Enter a valid email address." };
@@ -137,6 +142,7 @@ export async function requestLink(_prev: FormState, form: FormData): Promise<For
     console.error("sign-in email failed", (e as Error).message);
     return { error: "We could not send the email just now. Please try again in a minute." };
   }
+  await keepRoadmapFor(email.data, next);
   const q = new URLSearchParams({ email: email.data, kind: "link" });
   if (devLink) q.set("dev", devLink);
   redirect(`/check-email?${q}`);

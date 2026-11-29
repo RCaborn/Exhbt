@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Dialog } from "@astryxdesign/core/Dialog";
 import { useMediaQuery } from "@astryxdesign/core/hooks";
-import { FinishPanel } from "./FinishPanel";
+import { FinishPanel, WideClose } from "./FinishPanel";
 import type { FinishWords } from "./words";
 
 /** Below this width the finish is a bottom sheet (Astryx's phone form of a dialog); from it up, a dialog. */
@@ -38,9 +38,13 @@ export function Finish({
   const label = words.kind === "live" ? words.headline : "Saved to your portfolio";
   const close = () => onOpenChange(false);
   // The panel is drawn only while it is open, so its title takes focus and its line is said each time it opens.
+  // In the dialog it scrolls itself: Astryx's dialog keeps inside the window and clips what doesn't fit (its inner box is
+  // overflow hidden), so on a short window the address, Copy link and the next step would be out of reach. The bottom
+  // sheet scrolls its own body. A column in both, so the wide Close can be drawn after the panel and sit at its top.
   const panel = open ? (
-    <div data-finish-form={sheet ? "sheet" : "dialog"}>
+    <div data-finish-form={sheet ? "sheet" : "dialog"} className={sheet ? "flex flex-col" : "flex min-h-0 flex-col overflow-y-auto"}>
       <FinishPanel words={words} onClose={close} />
+      {words.kind === "live" && <WideClose onClose={close} />}
     </div>
   ) : null;
 

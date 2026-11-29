@@ -528,9 +528,15 @@ export async function closeOpenSheet(page: Page) {
 /** The finish a first publish ends on (components/finish): a dialog of its own, drawn inside the publish sheet. */
 export const finish = (page: Page) => publishSheet(page).locator('[data-finish="live"]');
 
+/**
+ * The finish's own box (components/finish/Finish.tsx): the panel, and beside it the Close it shows from 768px up, which
+ * stays in view while the panel scrolls. Below 768px the Close is inside the panel.
+ */
+const finishForm = (page: Page) => publishSheet(page).locator("[data-finish-form]");
+
 /** Closes the open sheet (its "Close" button). After a first publish that is the finish's: closing it closes the sheet with it. */
 export async function closeSheet(page: Page) {
-  if (await finish(page).count()) await finish(page).getByRole("button", { name: "Close" }).locator("visible=true").click();
+  if (await finish(page).count()) await finishForm(page).getByRole("button", { name: "Close" }).locator("visible=true").click();
   else await page.locator("dialog[open] button.xe-sheet-close").click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 }

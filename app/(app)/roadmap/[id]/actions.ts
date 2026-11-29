@@ -9,9 +9,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { canView } from "@/lib/access";
 import { ENTITLEMENTS, roadmapLimitMessage } from "@/lib/entitlements";
 import { getPlan } from "@/lib/plan";
-import { normaliseLinkedin } from "@/lib/cv-contact";
+import { GATE_MAX, normaliseLinkedin } from "@/lib/cv-contact";
 import { emailRoadmapOnce } from "@/lib/roadmap-service";
-import { ideasFor, planDone, projectsUnlocked } from "@/lib/roadmap/ideas";
+import { ideasAllowed, ideasFor, planDone, projectsUnlocked } from "@/lib/roadmap/ideas";
 import { generateSwap } from "@/lib/ai/projects";
 
 type GateField = "name" | "email" | "linkedin";
@@ -40,9 +40,9 @@ export async function unlockProjects(roadmapId: string, _prev: GateState, form: 
   const linkedin = linkedinText ? normaliseLinkedin(linkedinText) : null;
 
   const fieldErrors: Partial<Record<GateField, string>> = {};
-  if (name.length < 2 || name.length > 100) fieldErrors.name = "Enter your name.";
+  if (name.length < 2 || name.length > GATE_MAX.name) fieldErrors.name = "Enter your name.";
   if (!email.success) fieldErrors.email = "Enter a valid email address.";
-  if (linkedinText && !linkedin) fieldErrors.linkedin = "Use your LinkedIn profile address, like linkedin.com/in/your-name.";
+  if (linkedinText && (linkedinText.length > GATE_MAX.linkedin || !linkedin)) fieldErrors.linkedin = "Use your LinkedIn profile address, like linkedin.com/in/your-name.";
   if (!email.success || Object.keys(fieldErrors).length > 0) return { fieldErrors };
 
   const store = getStore();
@@ -50,8 +50,7 @@ export async function unlockProjects(roadmapId: string, _prev: GateState, form: 
   // A signed-in person's roadmap already carries their email, so it is already in the count:
   // leave it out, and use their own plan's figure.
   const plan = user ? await getPlan(user.id) : "free";
-  const others = (await store.countRecentRoadmaps(email.data, 24 * 30)) - (record.pendingEmail === email.data ? 1 : 0);
-  if (others >= ENTITLEMENTS[plan].roadmapsPer30Days) return { error: roadmapLimitMessage(plan) };
+  if (!(await ideasAllowed(email.data, plan, record))) return { error: roadmapLimitMessage(plan) };
 
   await store.unlockRoadmap(roadmapId, {
     email: email.data,

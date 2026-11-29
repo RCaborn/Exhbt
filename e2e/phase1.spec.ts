@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { ROADMAP_INPUT_MAX } from "../lib/ai/schemas";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
 import { buildRoadmap, CV_WITH_CONTACT, expectStep, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult } from "./helpers";
@@ -137,6 +138,66 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
       await expectStep(page, n as 2 | 3);
     }
     await expect(page.getByLabel("At university")).toBeChecked();
+  });
+
+  test("each answer stops at the server's limit: a pasted 400-character job keeps its first 300", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/roadmap/new");
+    await waitForBuilder(page);
+    const role = page.locator("#role");
+    await expect(role).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.targetRole));
+    // A job advert pasted in, as a person pastes it.
+    const advert = "Graduate data analyst in a public health team, working with NHS appointment data. ".repeat(6).slice(0, 400);
+    expect(advert).toHaveLength(400);
+    await page.evaluate((text) => navigator.clipboard.writeText(text), advert);
+    await role.focus();
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect(role).toHaveValue(advert.slice(0, ROADMAP_INPUT_MAX.targetRole));
+
+    // The other answers have theirs too, from the same place (lib/ai/schemas.ts).
+    await page.getByRole("button", { name: /Continue/ }).click();
+    await expectStep(page, 2);
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await expectStep(page, 3);
+    await expect(page.locator("#situationDetail")).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.situationDetail));
+    await expect(page.locator("#education")).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.education));
+    await expect(page.locator("#skills")).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.skills));
+  });
+
+  test("an answer over its limit is stopped on its own step, under its own field, in plain words", async ({ page }) => {
+    await page.goto("/roadmap/new?role=Junior%20data%20analyst");
+    await waitForBuilder(page);
+    await expectStep(page, 2);
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await expectStep(page, 3);
+    await page.getByLabel("Recently graduated").check();
+    await page.locator("#education").fill("BSc Data Science, University of Example, 2026. Expected 2:1.");
+    // An answer that got past the field's own stop (a browser that ignores it): the step still catches it.
+    const skills = page.locator("#skills");
+    await skills.evaluate((el) => el.removeAttribute("maxlength"));
+    await skills.fill("Python, SQL, Tableau and Excel, from a placement and two modules. ".repeat(20));
+    await page.getByRole("button", { name: /See my roadmap/ }).click();
+
+    const plain = `Keep this to ${ROADMAP_INPUT_MAX.skills.toLocaleString("en-GB")} characters or fewer.`;
+    await expect(skills).toHaveAccessibleDescription(new RegExp(plain.replace(/[.,]/g, "\\$&")));
+    await expect(skills).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#education")).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText(/too big|expected string/i)).toHaveCount(0);
+    await expectStep(page, 3);
+    await expect(page).toHaveURL(/\/roadmap\/new/);
+
+    // Shortened, it goes through.
+    await skills.fill("Python, SQL and Tableau.");
+    await page.getByRole("button", { name: /See my roadmap/ }).click();
+    await waitForResult(page);
+  });
+
+  test("the gate's name and LinkedIn stop at the server's limits", async ({ page }) => {
+    await buildRoadmap(page);
+    await waitForResult(page);
+    await page.goto(`${page.url().split("?")[0]}?view=projects`);
+    await expect(page.getByLabel("Name")).toHaveAttribute("maxlength", "100");
+    await expect(page.getByLabel(/LinkedIn/)).toHaveAttribute("maxlength", "200");
   });
 
   test("the jobs dataset shapes the gaps (seed data in development)", async ({ page }) => {

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { BILLING_PERIOD, PLAN_NAMES, PRICES } from "../lib/entitlements";
 import { liveLine, portfolioAddress } from "../lib/exhbt/publish-words";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
@@ -41,6 +41,21 @@ const everyWord = (page: Page) =>
   );
 
 const primaries = (page: Page) => page.getByRole("dialog").locator('.astryx-button[data-variant="primary"]');
+
+/**
+ * Turns the mouse wheel over the finish, as a person scrolls it, until `target` is wholly inside the window. A box
+ * that clips with overflow hidden does not move for the wheel; Playwright's own click would scroll even that box, by
+ * script, so it is never what brings a part into view here.
+ */
+async function wheelInto(page: Page, target: Locator) {
+  const dialog = (await page.getByRole("dialog").boundingBox())!;
+  await page.mouse.move(dialog.x + dialog.width / 2, dialog.y + dialog.height / 2);
+  const box = (await target.boundingBox())!;
+  const [top, bottom] = [dialog.y + 24, dialog.y + dialog.height - 24];
+  const by = box.y < top ? box.y - top : box.y + box.height > bottom ? box.y + box.height - bottom : 0;
+  if (by) await page.mouse.wheel(0, by);
+  await expect(target).toBeInViewport({ ratio: 1 });
+}
 
 test.describe("a publish on a plan with an address", () => {
   test("the panel: the line, three ticks, the address set large, Copy link and View it", async ({ page }) => {
@@ -86,6 +101,10 @@ test.describe("a publish on a plan with an address", () => {
     // Not a second button: Copy link stays the only primary, and the link is not drawn as an Astryx button.
     await expect(link).not.toHaveClass(/astryx-button/);
     await expect(primaries(page)).toHaveCount(1);
+    // Its underline shows on ink at rest, in the on-ink grey (graphite would be 1.9:1 there), and turns mint under the pointer.
+    await expect(link).toHaveCSS("text-decoration-color", "rgb(201, 203, 207)");
+    await link.hover();
+    await expect(link).toHaveCSS("text-decoration-color", "rgb(79, 233, 180)");
   });
 
   test("Copy link copies the exhbt's link and says so", async ({ page, context }) => {
@@ -207,6 +226,61 @@ test.describe("a publish on a plan with an address", () => {
     expect(running).toEqual([]);
     await expect(finish.locator("[data-tick]").first()).toHaveCSS("opacity", "1");
     await expect(finish.locator("[data-finish-address]")).toHaveCSS("opacity", "1");
+  });
+});
+
+/*
+ * A window too short for the panel: a 1366 by 768 laptop at 200% zoom (about 683 by 330), a phone turned sideways
+ * (667 by 375). The dialog keeps inside the window, so the panel scrolls inside it, and nothing is out of reach.
+ */
+test.describe("on a short window", () => {
+  for (const [width, height] of [
+    [700, 360],
+    [667, 375],
+  ] as const) {
+    test(`${width} by ${height}: the panel scrolls inside the dialog to Copy link, which copies, and on to the next step; Close is reached`, async ({ page, context }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.setViewportSize({ width, height });
+      const { finish, opener } = await show(page, "live");
+      const form = finish.locator("[data-finish-form]");
+      await expect(form).toHaveAttribute("data-finish-form", "dialog");
+      await expect(form).toHaveCSS("overflow-y", "auto");
+
+      const copy = finish.getByRole("button", { name: "Copy link" });
+      await wheelInto(page, copy);
+      await copy.click();
+      await expect(finish.getByRole("button", { name: "Link copied" })).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`https://${LINK}`);
+      await expect(finish.getByRole("link", { name: "View it" })).toBeInViewport();
+
+      // The link as it looks once pasted (its picture is taller than this window; its words are below it), and the one next step, are further down.
+      await wheelInto(page, finish.locator("[data-finish-preview] figcaption"));
+      await wheelInto(page, finish.getByRole("link", { name: "Add your next exhbt" }));
+
+      // Close is back at the top, and closes it.
+      const close = finish.getByRole("button", { name: "Close" });
+      await wheelInto(page, close);
+      await close.click();
+      await expect(finish).toBeHidden();
+      await expect(opener).toBeFocused();
+    });
+  }
+
+  test("two columns on a short window: the panel scrolls to its foot, and Close stays at the top right in view", async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 420 });
+    const { finish, opener } = await show(page, "live");
+    await wheelInto(page, finish.getByRole("link", { name: "Add your next exhbt" }));
+    // Both halves end together, so the foot of the ink half, with Copy link, is in view too.
+    await expect(finish.getByRole("button", { name: "Copy link" })).toBeInViewport();
+    // Not scrolled back: Close is where it was, over the white half.
+    const close = finish.getByRole("button", { name: "Close" });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    const [c, d] = [(await close.boundingBox())!, (await finish.boundingBox())!];
+    expect(d.x + d.width - (c.x + c.width)).toBeLessThan(40);
+    expect(c.y - d.y).toBeLessThan(40);
+    await close.click();
+    await expect(finish).toBeHidden();
+    await expect(opener).toBeFocused();
   });
 });
 
@@ -338,9 +412,10 @@ test.describe("in the exhbt editor", () => {
     const slug = href.split("/").pop()!;
     await expect(finish.locator("[data-finish-address]")).toHaveText(new RegExp(`${user}\\s*\\.exhbt\\.co\\.uk\\s*/${slug}$`));
     await expect(finish.locator('[role="status"][data-finish-said]')).toHaveText(`${openBankingDoc.title} is live at ${portfolioHost(user)}/${slug}.`);
-    // The link as it looks once pasted: the exhbt's own preview picture, and the title its page gives.
+    // The link as it looks once pasted: the exhbt's own preview picture, at an address that carries when it was
+    // published (so a browser never shows one it kept from an earlier publish), and the title its page gives.
     const preview = finish.locator("[data-finish-preview]");
-    await expect(preview.getByRole("img")).toHaveAttribute("src", `${href}/preview.png`);
+    await expect(preview.getByRole("img")).toHaveAttribute("src", new RegExp(`^${href}/preview\\.png\\?v=\\d{13}$`));
     await expect(preview.getByRole("img")).toHaveJSProperty("complete", true);
     expect(await preview.getByRole("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1200);
     await expect(preview).toContainText(`${openBankingDoc.title} · ${owner.replace("Confirmed by ", "")}`);
@@ -366,6 +441,31 @@ test.describe("in the exhbt editor", () => {
     await review(page).click();
     await expect(sheet(page).getByText(/^Live at /)).toBeVisible();
     await expect(page.locator("[data-finish]")).toHaveCount(0);
+  });
+
+  test("unpublished and published again, the finish's link picture is at a new address, so the browser shows the new picture", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await publishFirst(page);
+    const picture = page.locator("[data-finish-preview]").getByRole("img");
+    const first = (await picture.getAttribute("src"))!;
+    expect(first).toMatch(/\/preview\.png\?v=\d{13}$/);
+    await page.getByRole("dialog", { name: liveLine(false, false) }).getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("[data-finish]")).toHaveCount(0);
+
+    // Taken off, then put live again: a first publish once more, so the finish opens again.
+    await review(page).click();
+    await sheet(page).getByRole("button", { name: "Unpublish" }).click();
+    await page.getByRole("button", { name: "Yes, unpublish" }).click();
+    await expect(sheet(page).getByRole("button", { name: "Publish", exact: true })).toBeVisible();
+    await sheet(page).getByLabel("This is my work, and the numbers are true").check();
+    await sheet(page).getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page.locator('[data-finish="live"]')).toBeVisible();
+    const second = (await picture.getAttribute("src"))!;
+    expect(second).toMatch(/\/preview\.png\?v=\d{13}$/);
+    expect(second.split("?")[0]).toBe(first.split("?")[0]);
+    expect(second).not.toBe(first);
+    await expect(picture).toHaveJSProperty("complete", true);
+    expect(await picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1200);
   });
 
   test("publishing changes to a live exhbt says so in the sheet, with no finish", async ({ page }) => {

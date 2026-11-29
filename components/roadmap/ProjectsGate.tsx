@@ -5,7 +5,7 @@ import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { ArrowRight } from "lucide-react";
 import { unlockProjects, type GateState } from "@/app/(app)/roadmap/[id]/actions";
-import type { Contact } from "@/lib/cv-contact";
+import { GATE_MAX, type Contact } from "@/lib/cv-contact";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField, TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
@@ -30,7 +30,7 @@ export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefi
       <input type="hidden" name="prefilled" value={fromCv ? "yes" : "no"} />
       {fromCv && <Notice status="info" title="From your CV. Change anything that’s wrong." live="off" />}
 
-      <TextField id="gate-name" name="name" label="Name" value={name} onChange={setName} autoComplete="name" error={errors.name} />
+      <TextField id="gate-name" name="name" label="Name" value={name} onChange={setName} autoComplete="name" error={errors.name} maxLength={GATE_MAX.name} />
       {signedInEmail && <input type="hidden" name="email" value={signedInEmail} />}
       <TextField id="gate-email" name={signedInEmail ? undefined : "email"} type="email" label="Email" value={email} onChange={setEmail} autoComplete="email" error={errors.email} disabled={Boolean(signedInEmail)} />
       <TextField
@@ -43,6 +43,7 @@ export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefi
         inputMode="url"
         placeholder="linkedin.com/in/your-name"
         error={errors.linkedin}
+        maxLength={GATE_MAX.linkedin}
       />
       <CheckboxField name="marketingOptIn" value="yes" label="Email me about new features." />
 

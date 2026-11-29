@@ -10,7 +10,7 @@ import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { startRoadmap, type FormState } from "../actions";
 import { CvError, CvNeedsServer, extractCvTextInBrowser, readCvOnServer } from "@/lib/cv-client";
-import { SITUATIONS, type RoadmapInput, type Situation } from "@/lib/ai/schemas";
+import { CV_TOO_LONG, ROADMAP_INPUT_MAX, SITUATIONS, tooLongMessage, type RoadmapInput, type Situation } from "@/lib/ai/schemas";
 import { Button } from "@/components/ui/Button";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
@@ -54,6 +54,7 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
 
   const [role, setRole] = useState(defaultRole);
   const [situation, setSituation] = useState<Situation | "">(initial?.situation ?? "");
+  const [detail, setDetail] = useState(initial?.situationDetail ?? "");
   const [education, setEducation] = useState(initial?.education ?? "");
   const [skills, setSkills] = useState(initial?.skills ?? "");
   const [cvMode, setCvMode] = useState<"upload" | "paste">(initial?.cvText ? "paste" : "upload");
@@ -94,11 +95,24 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
 
   function validate(n: number): boolean {
     const e: Record<string, string> = {};
-    if (n === 1 && role.trim().length < 2) e.targetRole = "Describe the job you want.";
-    // Step 2 (the CV) can always be skipped.
-    if (n === 3 && !situation) e.situation = "Choose the option closest to where you are now.";
-    if (n === 3 && (education + skills + cvText).replace(/\s/g, "").length < 20)
-      e.education = "Add your education or skills, or go back and add your CV.";
+    // An answer over its limit (ROADMAP_INPUT_MAX, the server's) stops the step it is on, in the server's words. The
+    // fields stop at the limit as they are typed in, so this catches only what gets past them.
+    const over = (field: string, value: string, max: number) => {
+      if (value.trim().length > max) e[field] ??= tooLongMessage(max);
+    };
+    if (n === 1) {
+      if (role.trim().length < 2) e.targetRole = "Describe the job you want.";
+      over("targetRole", role, ROADMAP_INPUT_MAX.targetRole);
+    }
+    // Step 2 (the CV) can always be skipped, but a CV longer than the server takes stops it.
+    if (n === 2 && cvText.trim().length > ROADMAP_INPUT_MAX.cvText) e.cv = CV_TOO_LONG;
+    if (n === 3) {
+      if (!situation) e.situation = "Choose the option closest to where you are now.";
+      over("situationDetail", detail, ROADMAP_INPUT_MAX.situationDetail);
+      over("education", education, ROADMAP_INPUT_MAX.education);
+      over("skills", skills, ROADMAP_INPUT_MAX.skills);
+      if ((education + skills + cvText).replace(/\s/g, "").length < 20) e.education = "Add your education or skills, or go back and add your CV.";
+    }
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -196,6 +210,7 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
                 onChange={setRole}
                 placeholder="e.g. Junior data analyst in the NHS"
                 error={errors.targetRole}
+                maxLength={ROADMAP_INPUT_MAX.targetRole}
               />
             )}
 
@@ -303,8 +318,11 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
                   id="situationDetail"
                   name="situationDetail"
                   label="Details (optional)"
-                  defaultValue={initial?.situationDetail ?? ""}
+                  value={detail}
+                  onChange={setDetail}
                   placeholder="e.g. Second year, Economics at Leeds"
+                  error={errors.situationDetail}
+                  maxLength={ROADMAP_INPUT_MAX.situationDetail}
                 />
 
                 {cvText && <Notice status="info" title="Got your CV. Add anything it misses." live="off" />}
@@ -317,6 +335,7 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
                   onChange={setEducation}
                   placeholder="Course, university, expected grade, modules you enjoyed"
                   error={errors.education}
+                  maxLength={ROADMAP_INPUT_MAX.education}
                 />
                 <TextAreaField
                   id="skills"
@@ -326,6 +345,8 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
                   value={skills}
                   onChange={setSkills}
                   placeholder="Tools, languages, part-time jobs, societies, projects"
+                  error={errors.skills}
+                  maxLength={ROADMAP_INPUT_MAX.skills}
                 />
                 <p className="hint">
                   By continuing you agree to the <Link href="/legal/terms" className="link">terms</Link> and{" "}

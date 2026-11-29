@@ -6,6 +6,12 @@
 
 export type Contact = { name: string | null; email: string | null; linkedin: string | null };
 
+/**
+ * The most the project-ideas gate (components/roadmap/ProjectsGate.tsx) takes for a name and a LinkedIn address. Its
+ * fields stop there, and its action checks the same (app/(app)/roadmap/[id]/actions.ts).
+ */
+export const GATE_MAX = { name: 100, linkedin: 200 } as const;
+
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 const LINKEDIN_ANYWHERE = /(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([A-Za-z0-9_%-]{3,100})/i;
 const LINKEDIN_EXACT = /^(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([A-Za-z0-9_%-]{3,100})\/?(?:[?#].*)?$/i;

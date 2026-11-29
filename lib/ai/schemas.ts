@@ -19,19 +19,24 @@ export const SKILL_MAP_MAX = 6;
 /** The most the builder takes in each field (also the measuring script's heavy roadmap input). */
 export const ROADMAP_INPUT_MAX = { targetRole: 300, cvText: 20_000, situationDetail: 200, education: 1_000, skills: 1_000 } as const;
 
+/** What the builder says of an answer over its limit. Its fields stop at the limit as they are typed in, so this is rare. */
+export const tooLongMessage = (max: number) => `Keep this to ${max.toLocaleString("en-GB")} characters or fewer.`;
+/** What the builder says of a CV over its limit. */
+export const CV_TOO_LONG = "That CV is too long. Paste the most relevant parts.";
+
 export const RoadmapInputSchema = z
   .object({
     /** Step 1: the job they want, in their own words. */
-    targetRole: z.string().trim().min(2, "Describe the job you want.").max(ROADMAP_INPUT_MAX.targetRole),
+    targetRole: z.string().trim().min(2, "Describe the job you want.").max(ROADMAP_INPUT_MAX.targetRole, tooLongMessage(ROADMAP_INPUT_MAX.targetRole)),
     /** Step 2: the CV. Preferred, but the step can be skipped. */
-    cvText: z.string().trim().max(ROADMAP_INPUT_MAX.cvText, "That CV is too long. Paste the most relevant parts.").default(""),
+    cvText: z.string().trim().max(ROADMAP_INPUT_MAX.cvText, CV_TOO_LONG).default(""),
     /** Step 3: where they are now, plus anything the CV doesn't cover. */
     situation: z.enum(Object.keys(SITUATIONS) as [Situation, ...Situation[]], {
       error: "Choose the option closest to where you are now.",
     }),
-    situationDetail: z.string().trim().max(ROADMAP_INPUT_MAX.situationDetail).default(""),
-    education: z.string().trim().max(ROADMAP_INPUT_MAX.education).default(""),
-    skills: z.string().trim().max(ROADMAP_INPUT_MAX.skills).default(""),
+    situationDetail: z.string().trim().max(ROADMAP_INPUT_MAX.situationDetail, tooLongMessage(ROADMAP_INPUT_MAX.situationDetail)).default(""),
+    education: z.string().trim().max(ROADMAP_INPUT_MAX.education, tooLongMessage(ROADMAP_INPUT_MAX.education)).default(""),
+    skills: z.string().trim().max(ROADMAP_INPUT_MAX.skills, tooLongMessage(ROADMAP_INPUT_MAX.skills)).default(""),
   })
   .refine((v) => (v.education + v.skills + v.cvText).replace(/\s/g, "").length >= 20, {
     path: ["education"],
