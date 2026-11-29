@@ -124,24 +124,30 @@ export default async function Home() {
     <>
       {/* 1. The promise, the one action, and her real portfolio in the first screen, in a look you can change. */}
       <section aria-labelledby="hero" className="bg-surface">
-        <div className={`${WRAP} pt-8 pb-16 sm:pt-12 lg:pb-24`}>
-          <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
-            <h1 id="hero" className="display max-w-[13ch]">
-              A website of your own, <span className="highlight">built from your projects.</span>
-            </h1>
-            <div className="lg:pb-2">
-              <Text as="p" display="block" type="large" color="secondary" className="max-w-[30rem]">
-                For students and graduates. Each project becomes an exhbt: a short page an employer reads in a minute
-                and can check.
-              </Text>
-              <form action={start.href} method="get" className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <Button type="submit" size="xl" variant="primary">
-                  {start.label}
-                </Button>
-                <span className="hidden text-[0.9375rem] text-slate sm:inline">Free to start. You pay only to put it online.</span>
-              </form>
+        {/* The hero's ground (decision 0034), read from the theme's token: a little mint in white at the top, plain white
+            by the button. It lies behind the words and the button, so the picture of her portfolio sits on white. */}
+        <div className="[background-image:var(--exhbt-finish-ground)]">
+          <div className={`${WRAP} pt-8 sm:pt-12`}>
+            <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
+              <h1 id="hero" className="display max-w-[13ch]">
+                A website of your own, <span className="highlight">built from your projects.</span>
+              </h1>
+              <div className="lg:pb-2">
+                <Text as="p" display="block" type="large" color="secondary" className="max-w-[30rem]">
+                  For students and graduates. Each project becomes an exhbt: a short page an employer reads in a minute
+                  and can check.
+                </Text>
+                <form action={start.href} method="get" className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+                  <Button type="submit" size="xl" variant="primary">
+                    {start.label}
+                  </Button>
+                  <span className="hidden text-[0.9375rem] text-slate sm:inline">Free to start. You pay only to put it online.</span>
+                </form>
+              </div>
             </div>
           </div>
+        </div>
+        <div className={`${WRAP} pb-16 lg:pb-24`}>
           <div className="mt-6 lg:mt-10">
             <LookPreview
               person={demoPortfolio.person}

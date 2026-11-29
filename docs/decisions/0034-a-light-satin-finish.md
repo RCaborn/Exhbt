@@ -16,7 +16,7 @@ The app's chrome and the marketing pages take finish B, with C's two shadows for
 - **The white button and the ink button** take the soft shadow only. The ink button has no top light: on ink it shows as a grey band.
 - **A card that lies in the page** (an Astryx Card at elevation "none", and a ClickableCard) has a ground that falls a whisper towards its foot, and C's soft shadow.
 - **The top bar** keeps its hairline, and C's soft shadow falls on the page under it.
-- **A hero's ground** has a token (a little mint in white at the top, plain white by the button). No page uses it yet: Home is job 6a's.
+- **A hero's ground** has a token (a little mint in white at the top, plain white by the button). Home's hero has it behind its heading, its line and its button; the picture of a portfolio under them sits on white.
 
 Light is added, never hue. Every colour in the finish is white or ink at a low alpha, except the hero ground, which mixes mint into white at 5%.
 
@@ -45,4 +45,4 @@ Through Astryx's theme, in `themes/exhbt/exhbtTheme.ts`:
 
 ## Still to do, by the jobs that own the screens
 
-Hand-built cards (plan cards, the account's address box, a roadmap's rows) and Home's hero are not Astryx components, so the theme cannot reach them. Each takes the finish when its job moves it onto an Astryx Card or reads the token.
+Hand-built cards (plan cards, the account's address box, a roadmap's rows) are not Astryx components, so the theme cannot reach them. Each takes the finish when its job moves it onto an Astryx Card. Home's hero reads the ground's token (29 Nov 2026).
