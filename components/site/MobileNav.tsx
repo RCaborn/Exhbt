@@ -4,11 +4,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import { Divider } from "@astryxdesign/core/Divider";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { MobileNav as AstryxMobileNav } from "@astryxdesign/core/MobileNav";
 import { TopNavItem, TopNavRenderContext } from "@astryxdesign/core/TopNav";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/Button";
 import { isCurrent } from "./HeaderLinks";
+
+/** Where the wrapper's class (`sm:hidden`, `lg:hidden`) hides the menu and the header shows its row: Tailwind's sm and lg. */
+const ROW_FROM = { sm: "(min-width: 40rem)", lg: "(min-width: 64rem)" } as const;
 
 /**
  * The header links on narrow screens: one "Menu" button that opens Astryx's MobileNav, a drawer from the
@@ -43,6 +47,13 @@ export function MobileNav({
 
   // A new page closes the drawer.
   useEffect(() => setOpen(false), [pathname]);
+
+  // So does the window widening past `breakpoint` (a phone turned sideways, a tablet, a zoom). The drawer is a modal
+  // dialog inside the wrapper that the header then hides: open, it would vanish and leave the page blocked behind it.
+  const rowShown = useMediaQuery(ROW_FROM[breakpoint]);
+  useEffect(() => {
+    if (rowShown) setOpen(false);
+  }, [rowShown]);
 
   // Opening moves focus to the first link, so a keyboard or screen-reader user lands on the links
   // (MobileNav itself focuses the drawer's panel).

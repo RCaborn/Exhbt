@@ -93,6 +93,45 @@ test.describe("Phone header", () => {
   });
 });
 
+/*
+ * The menu's drawer is a modal dialog inside a wrapper the header hides from its breakpoint up (640px signed in, 1024px
+ * signed out). A phone turned sideways, a tablet or a zoom can widen the window while it is open: the drawer goes
+ * with its wrapper, so it must close then, or the page behind would stay blocked with nothing on it to close.
+ */
+test.describe("A menu left open while the window widens", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  async function openMenu(page: Page) {
+    const header = page.getByRole("banner");
+    // The Menu button works once the page has hydrated (it has never opened without scripts); wait for that.
+    await expect(header.locator("[data-menu][data-menu-ready=true]")).toBeAttached();
+    await header.getByRole("button", { name: "Menu" }).click();
+    await expect(header.getByRole("navigation", { name: "Main menu" })).toBeVisible();
+    return header;
+  }
+
+  test("signed out: past 1024px the drawer closes, and a link in the header row can be pressed", async ({ page }) => {
+    await page.goto("/pricing");
+    const header = await openMenu(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    // A blocked page fails the click (the page's <html> takes the pointer); the time limit keeps that failure quick.
+    await header.getByRole("navigation", { name: "Main", exact: true }).getByRole("link", { name: "What is an exhbt?" }).click({ timeout: 5000 });
+    await page.waitForURL(/\/what-is-an-exhbt$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+  });
+
+  test("signed in: past 640px the drawer closes, and a link in the header row can be pressed", async ({ page }) => {
+    await signInAs(page, uniqueEmail("nav-widen"), "/exhbts");
+    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    const header = await openMenu(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await header.getByRole("navigation", { name: "Main", exact: true }).getByRole("link", { name: "Roadmaps", exact: true }).click({ timeout: 5000 });
+    await page.waitForURL(/\/roadmap(\/new)?$/);
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+  });
+});
+
 test.describe("Project page", () => {
   test("shows no catalogue number (decision 0022)", async ({ page }) => {
     const name = unique("cat");
