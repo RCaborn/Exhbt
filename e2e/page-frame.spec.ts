@@ -67,9 +67,15 @@ test.describe("The page frame", () => {
 
   test("admin and its accounts page share it too", async ({ page }) => {
     await signIn(page, { admin: true });
+    // Seeded as admin.spec seeds them, so the overview's tables have rows (a wide table must scroll in its own box, not
+    // push the page sideways), and one seeded account's own page is checked as well.
+    const tag = `pf${Date.now().toString(36)}c`;
+    expect((await page.request.get(`/dev/admin?seed=${tag}`)).ok()).toBe(true);
+    const account = `/admin/accounts/${enc(`dev-seed-${tag}-3@example.com`)}`;
     for (const w of WIDTHS) {
       await check(page, "/admin?range=all", w, "admin");
       await check(page, "/admin/accounts", w, "admin accounts");
+      await check(page, account, w, "an admin account");
     }
   });
 

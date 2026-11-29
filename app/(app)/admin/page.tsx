@@ -100,7 +100,7 @@ function PageViews({ o }: { o: Overview }) {
           <>
             <Stats items={[{ id: "views-total", label: "Page views", value: num(v.total) }, { id: "views-portfolio", label: "On portfolios", value: num(v.portfolio), hint: pct(v.portfolio, v.total) }]} />
             <DayColumns title="Page views per day" data={v.daily} />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
               <DataTable caption="Top pages" head={["Page", "Views"]} numeric={[1]} rows={v.paths.map((p) => [p.key, num(p.n)])} empty="No views in this range." />
               <DataTable caption="Top referring sites" head={["Site", "Views"]} numeric={[1]} rows={v.referrers.map((p) => [p.key, num(p.n)])} empty="No referrers in this range." />
             </div>
@@ -322,7 +322,7 @@ function Referrals({ o }: { o: Overview }) {
 function Leads({ o }: { o: Overview }) {
   return (
     <Panel id="leads" title="Waitlist and university leads" wide>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
         <div className="space-y-2">
           <h3 className="text-[1rem]">Waitlist</h3>
           <Part s={o.waitlist}>
@@ -353,7 +353,7 @@ function Leads({ o }: { o: Overview }) {
 function Everything({ o }: { o: Overview }) {
   return (
     <Panel id="more" title="Job links, teammates and files" note="All time." wide>
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
         <Part s={o.jobLinks}>{(j) => <Stats items={[{ id: "joblinks-total", label: "Job links", value: num(j.total), hint: `${num(j.live)} live` }, { id: "joblinks-views", label: "Job link views", value: num(j.views) }]} />}</Part>
         <Part s={o.teammates}>
           {(t) => (

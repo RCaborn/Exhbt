@@ -15,8 +15,8 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
   if (!a) notFound();
 
   return (
-    // The page frame's edge and the list measure (components/ui/page-frame.ts), as the other admin pages have them.
-    <div className={`${EDGE} pt-6 pb-16`}>
+    // The page frame's edge, top and list measure (components/ui/page-frame.ts, Page.tsx), as the other admin pages have them.
+    <div className={`${EDGE} pt-10 pb-16`}>
       <div className={MEASURE.list}>
         <p className="text-[0.9rem]">
           <Link href="/admin/accounts" className="link">
@@ -28,7 +28,7 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
           Created {when(a.createdAt)} UTC. Read only.
         </p>
 
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
           <Panel id="summary" title="Summary" wide>
             <Stats
               items={[
