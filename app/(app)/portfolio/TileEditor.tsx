@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { countWords, lineWords, TILE_LIMITS, TILE_NAMES, type TileKind, type Tiles } from "@/lib/portfolio-layout";
 import type { TileProblems } from "@/lib/portfolio-customise";
 
@@ -94,13 +95,9 @@ function Lines({ kind, value, onChange, problems, ready }: Props<"education" | "
         </p>
       )}
       {lines.length < TILE_LIMITS.lines && (
-        <button
-          type="button"
-          onClick={() => onChange({ ...value, lines: [...lines, ""] })}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-semibold hover:border-ink"
-        >
+        <Button size="sm" label="Add a line" onClick={() => onChange({ ...value, lines: [...lines, ""] })}>
           <Plus aria-hidden size={14} strokeWidth={2.5} /> Add a line
-        </button>
+        </Button>
       )}
       {kind === "education" && (
         <Field id="education-tools" label="Tools" hint="(optional)" error={problems["education.tools"]}>
@@ -203,7 +200,10 @@ function Links({ value, onChange, problems, ready }: Props<"links">) {
   );
 }
 
-/** The form for one extra tile, with a Done button that closes it. */
+/**
+ * The form for one extra tile, with a Done button that closes it. A card that lies in the page, so it takes the satin
+ * finish's ground and soft shadow from the theme (decision 0034), not the pack shadow, which is for the work.
+ */
 export function TileEditor<K extends TileKind>({
   kind,
   value,
@@ -214,16 +214,16 @@ export function TileEditor<K extends TileKind>({
 }: Props<K> & { onDone: () => void }) {
   const props = { kind, value, onChange, problems, ready } as never;
   return (
-    <div className="flex h-full flex-col rounded-[16px] border border-ink bg-surface p-5 shadow-pack sm:p-6" data-tile-editor={kind}>
+    <div className="flex h-full flex-col rounded-[16px] border border-ink bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6" data-tile-editor={kind}>
       <h3 className="mb-3 text-[1.2rem] leading-snug font-bold tracking-[-0.015em]">{TILE_NAMES[kind]}</h3>
       {kind === "about" && <About {...(props as Props<"about">)} />}
       {(kind === "education" || kind === "experience") && <Lines {...(props as Props<"education" | "experience">)} />}
       {kind === "quote" && <Quote {...(props as Props<"quote">)} />}
       {kind === "links" && <Links {...(props as Props<"links">)} />}
       <div className="mt-4">
-        <button type="button" onClick={onDone} className="rounded-full border border-ink bg-surface px-4 py-2 text-sm font-semibold hover:bg-mist">
+        <Button size="sm" onClick={onDone}>
           Done
-        </button>
+        </Button>
       </div>
     </div>
   );

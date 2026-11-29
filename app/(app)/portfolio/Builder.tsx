@@ -213,7 +213,11 @@ export function Builder(props: BuilderProps) {
               </div>
             </div>
 
-            <section aria-labelledby="step-heading" className="editor-touch mt-4 rounded-[20px] border border-line bg-surface p-5 sm:p-8">
+            {/* The step's card lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
+            <section
+              aria-labelledby="step-heading"
+              className="editor-touch mt-4 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-8"
+            >
               <h2 id="step-heading" ref={heading} tabIndex={-1} className="text-[1.75rem] focus:outline-none">
                 {TITLES[step]}
               </h2>
