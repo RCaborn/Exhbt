@@ -341,10 +341,21 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
 
     await addSection(page, "Experience");
     await page.locator("#experience-line-0").fill("Retail supervisor, Example Stores, 2023 to 2025");
+    // The form's own buttons, Astryx Buttons since 7c7e5ed: "Add a line" gives it a second line.
+    await page.locator("[data-tile-editor=experience]").getByRole("button", { name: "Add a line" }).click();
+    await expect(page.locator("#experience-line-1")).toBeVisible();
+    // Escape closes the Add a section menu from its button.
+    await page.getByRole("button", { name: "Add a section" }).click();
+    await expect(page.locator("#add-section-menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#add-section-menu")).toBeHidden();
     await addSection(page, "A quote");
     await page.getByLabel("The quote").fill("She turned a messy spreadsheet into a decision.");
     await page.getByLabel("Who said it").fill("Dr Priya Shah");
     await page.getByLabel("Their role").fill("Module tutor");
+    // Done closes the open form; the words stay.
+    await page.locator("[data-tile-editor=quote]").getByRole("button", { name: "Done" }).click();
+    await expect(page.locator("[data-tile-editor]")).toHaveCount(0);
     await saved(page);
     expect(await sectionOrder(page)).toEqual(["featured", "work", "about", "contact", "experience", "quote"]);
 
