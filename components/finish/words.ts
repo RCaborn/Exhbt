@@ -41,6 +41,11 @@ export type LiveFinish = {
   preview: FinishPreview;
   /** The one next step. */
   next: { label: string; href: string };
+  /**
+   * The person's portfolio, for the quiet link under the address: its home page (`href`, which PublishSheet takes from
+   * `liveBase`, as "See your portfolio" does) and whether this exhbt is listed on it (false for one hidden from the home page).
+   */
+  portfolio: { href: string; listed: boolean };
 };
 
 /** On Free an exhbt can't go out: it is saved as a draft only its owner can see. */

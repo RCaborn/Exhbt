@@ -53,6 +53,7 @@ function wordsFor(state: StateId): FinishWords {
       host,
     },
     next: { label: "Add your next exhbt", href: "/exhbts/new" },
+    portfolio: { href: `https://${host}`, listed: !hidden },
   };
 }
 

@@ -110,6 +110,7 @@ function liveFinishOf(env: PageEditorProps, sent: ExhbtDoc, slug: string, liveBa
       host: portfolioHost(username),
     },
     next: { label: "Add your next exhbt", href: "/exhbts/new" },
+    portfolio: { href: liveBase, listed: env.hiddenOnPortfolio !== true },
   };
 }
 

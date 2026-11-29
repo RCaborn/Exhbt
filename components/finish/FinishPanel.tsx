@@ -11,6 +11,7 @@ import { AddressLine } from "@/components/brand/AddressLine";
 import { Button } from "@/components/ui/Button";
 import { Tick } from "@/components/ui/Tick";
 import { useSay } from "@/components/ui/toast";
+import { portfolioAddress } from "@/lib/exhbt/publish-words";
 import { portfolioHost } from "@/lib/hosts";
 import { LinkPreview } from "./LinkPreview";
 import type { FinishWords, FreeFinish, LiveFinish } from "./words";
@@ -111,6 +112,12 @@ function LivePanel({ words, onClose }: { words: LiveFinish; onClose?: () => void
                 {words.path}
               </Text>
             </div>
+            <Text as="p" display="block" data-finish-portfolio color="secondary">
+              {words.portfolio.listed ? "It's on your portfolio: " : "Your portfolio: "}
+              <a href={words.portfolio.href} className="font-semibold text-white underline decoration-graphite decoration-2 underline-offset-4 hover:decoration-mint">
+                {portfolioAddress(words.portfolio.href)}
+              </a>
+            </Text>
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="primary" size="lg" onClick={copy} label={copied ? "Link copied" : "Copy link"}>
                 {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}

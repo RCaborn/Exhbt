@@ -8,8 +8,9 @@ import { freshName } from "./page-editor";
 /*
  * What publishing says about the portfolio (Rory and Alex, 25 Nov 2026: "Am I publishing this one exhbt, or my
  * portfolio?"): before, where the exhbt goes; after, that it is live there, with a way to the portfolio. The same words
- * in both editors (components/editor/PublishWhere.tsx). The new editor's sheet with a username is in
- * e2e/editor-sheets.spec.ts, "a complete exhbt".
+ * before, and for a republish, in both editors (components/editor/PublishWhere.tsx). A first publish in the new editor
+ * ends on the finish instead, whose quiet link to the portfolio is tested in e2e/finish.spec.ts. The new editor's sheet
+ * with a username is in e2e/editor-sheets.spec.ts, "a complete exhbt".
  */
 
 test.describe("What publishing says about the portfolio", () => {
