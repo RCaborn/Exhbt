@@ -34,8 +34,7 @@ export function CvBeside({ owner, exhbt }: { owner: PortfolioOwner; exhbt: DemoE
                 On {first}&rsquo;s CV
               </Text>
             </figcaption>
-            {/* A card that lies in the page: the satin finish's ground and soft shadow, read from the theme (decision 0034). */}
-            <div className="flex-1 rounded-[var(--radius)] border border-line bg-surface [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] p-6 text-[0.95rem] text-graphite sm:p-8">
+            <div className="flex-1 rounded-[var(--radius)] border border-line bg-surface p-6 text-[0.95rem] text-graphite sm:p-8">
               <p className="text-[1.25rem] font-semibold text-ink">{owner.name}</p>
               <p className="mt-5 text-[0.8125rem] font-semibold text-slate">Education</p>
               <p className="mt-1">{owner.course}</p>
