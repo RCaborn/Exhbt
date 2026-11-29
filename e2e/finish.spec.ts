@@ -412,9 +412,10 @@ test.describe("in the exhbt editor", () => {
     const slug = href.split("/").pop()!;
     await expect(finish.locator("[data-finish-address]")).toHaveText(new RegExp(`${user}\\s*\\.exhbt\\.co\\.uk\\s*/${slug}$`));
     await expect(finish.locator('[role="status"][data-finish-said]')).toHaveText(`${openBankingDoc.title} is live at ${portfolioHost(user)}/${slug}.`);
-    // The link as it looks once pasted: the exhbt's own preview picture, and the title its page gives.
+    // The link as it looks once pasted: the exhbt's own preview picture, at an address that carries when it was
+    // published (so a browser never shows one it kept from an earlier publish), and the title its page gives.
     const preview = finish.locator("[data-finish-preview]");
-    await expect(preview.getByRole("img")).toHaveAttribute("src", `${href}/preview.png`);
+    await expect(preview.getByRole("img")).toHaveAttribute("src", new RegExp(`^${href}/preview\\.png\\?v=\\d{13}$`));
     await expect(preview.getByRole("img")).toHaveJSProperty("complete", true);
     expect(await preview.getByRole("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1200);
     await expect(preview).toContainText(`${openBankingDoc.title} · ${owner.replace("Confirmed by ", "")}`);
@@ -440,6 +441,31 @@ test.describe("in the exhbt editor", () => {
     await review(page).click();
     await expect(sheet(page).getByText(/^Live at /)).toBeVisible();
     await expect(page.locator("[data-finish]")).toHaveCount(0);
+  });
+
+  test("unpublished and published again, the finish's link picture is at a new address, so the browser shows the new picture", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await publishFirst(page);
+    const picture = page.locator("[data-finish-preview]").getByRole("img");
+    const first = (await picture.getAttribute("src"))!;
+    expect(first).toMatch(/\/preview\.png\?v=\d{13}$/);
+    await page.getByRole("dialog", { name: liveLine(false, false) }).getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("[data-finish]")).toHaveCount(0);
+
+    // Taken off, then put live again: a first publish once more, so the finish opens again.
+    await review(page).click();
+    await sheet(page).getByRole("button", { name: "Unpublish" }).click();
+    await page.getByRole("button", { name: "Yes, unpublish" }).click();
+    await expect(sheet(page).getByRole("button", { name: "Publish", exact: true })).toBeVisible();
+    await sheet(page).getByLabel("This is my work, and the numbers are true").check();
+    await sheet(page).getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page.locator('[data-finish="live"]')).toBeVisible();
+    const second = (await picture.getAttribute("src"))!;
+    expect(second).toMatch(/\/preview\.png\?v=\d{13}$/);
+    expect(second.split("?")[0]).toBe(first.split("?")[0]);
+    expect(second).not.toBe(first);
+    await expect(picture).toHaveJSProperty("complete", true);
+    expect(await picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1200);
   });
 
   test("publishing changes to a live exhbt says so in the sheet, with no finish", async ({ page }) => {

@@ -85,11 +85,21 @@ function usernameOf(liveBase: string): string | null {
 const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /**
+ * The exhbt's link picture, at an address that carries when it was published. Outside development next/og tells a
+ * browser to keep the picture for a year, so after an unpublish, an edit and a new publish the same address would show
+ * the old picture; each publish gives a new address.
+ */
+function previewOf(at: string, publishedAt: string | null): string {
+  const version = publishedAt ? Date.parse(publishedAt) : NaN;
+  return Number.isFinite(version) ? `${at}/preview.png?v=${version}` : `${at}/preview.png`;
+}
+
+/**
  * What the finish says of the exhbt just published: every fact from the copy that went out (`sent`) and the page's
  * own props. The address is printed on the person's own host; `url` is what Copy link copies and View it opens,
  * which is that address on the live site and this site's /p/ address in development.
  */
-function liveFinishOf(env: PageEditorProps, sent: ExhbtDoc, slug: string, liveBase: string, username: string): LiveFinish {
+function liveFinishOf(env: PageEditorProps, sent: ExhbtDoc, slug: string, liveBase: string, username: string, publishedAt: string | null): LiveFinish {
   const at = `${liveBase}/${slug}`;
   const headline = headlineFor(sent);
   return {
@@ -102,7 +112,7 @@ function liveFinishOf(env: PageEditorProps, sent: ExhbtDoc, slug: string, liveBa
     viewHref: at,
     checks: liveChecks(firstNameOf(env.owner.name), Boolean(sent.evidence)),
     preview: {
-      src: `${at}/preview.png`,
+      src: previewOf(at, publishedAt),
       alt: `The link's preview picture: ${env.owner.name}, "${sent.title}"${headline ? `, ${headline.value}` : ""}.`,
       // As the exhbt page's generateMetadata gives them to LinkedIn and the rest.
       title: `${sent.title} · ${env.owner.name}`,
@@ -162,7 +172,7 @@ function PublishBody() {
           return;
         }
         const username = env.liveBase ? usernameOf(env.liveBase) : null;
-        const words = !published && env.liveBase && username ? liveFinishOf(env, sent, r.slug, env.liveBase, username) : null;
+        const words = !published && env.liveBase && username ? liveFinishOf(env, sent, r.slug, env.liveBase, username, r.publishedAt) : null;
         setResult({ ok: true, slug: r.slug, changed: published, finish: words !== null });
         setFinish(words);
       } else setResult({ ok: false, lines: r.reasons });
