@@ -135,9 +135,10 @@ export function IdeasPending({ id, initial }: { id: string; initial: Exclude<Ide
         </ol>
         <p className="hint mt-4">This usually takes under a minute. You can stay on this page; it updates by itself.</p>
       </div>
+      {/* The shape of the idea cards to come, with their finish (IdeaCard.tsx), so nothing changes but the words. */}
       <ul aria-hidden="true" className="mt-4 space-y-4">
         {[0, 1, 2].map((i) => (
-          <li key={i} className="rounded-[16px] border border-line p-5 sm:p-6">
+          <li key={i} className="rounded-[16px] border border-line p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div className="h-6 w-2/3 rounded bg-wash motion-safe:animate-pulse" />
               <div className="h-6 w-16 rounded-full bg-wash motion-safe:animate-pulse" />

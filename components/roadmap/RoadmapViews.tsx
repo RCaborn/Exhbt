@@ -80,7 +80,8 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
           </div>
         </nav>
 
-        <div className="mt-6 rounded-[24px] border border-line bg-surface p-6 shadow-pack sm:p-10">
+        {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
+        <div className="mt-6 rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">
           {view === "overview" && <Overview roadmap={roadmap} role={role} href={href} />}
           {view === "gaps" && <Gaps roadmap={roadmap} role={role} planIdeas={planIdeas} />}
           {view === "projects" && <Projects id={id} roadmap={roadmap} role={role} state={projects} build={build} save={save} />}
