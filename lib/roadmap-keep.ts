@@ -18,8 +18,9 @@ const ROADMAP_PATH = /^\/roadmap\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * Only the roadmap `next` names, only when this browser holds it, and only one with no email and no owner yet: a roadmap
  * someone owns, or that the gate already gave an address, is never changed. An email on a roadmap opens its project
  * ideas (projectsUnlocked), so it goes on only where the gate would let it (ideasAllowed), on `userId`'s plan or Free
- * when there is no account yet. Otherwise the roadmap stays as it was, and its gate says why. Called once the sign-up
- * has worked. It never throws, so it cannot turn an account that was made into "try again".
+ * when there is no account yet. Otherwise the roadmap stays as it was, and its gate says why. Opening the ideas this way
+ * is logged as the gate logs it (projects_unlocked), marked `via: "account"`. Called once the sign-up has worked. It
+ * never throws, so it cannot turn an account that was made into "try again".
  */
 export async function keepRoadmapFor(email: string, next: string, userId?: string): Promise<void> {
   try {
@@ -31,6 +32,7 @@ export async function keepRoadmapFor(email: string, next: string, userId?: strin
     const plan: Plan = userId ? await getPlan(userId) : "free";
     if (!(await ideasAllowed(email, plan, record))) return;
     await store.attachPendingEmail(record.id, email);
+    await store.logEvent("projects_unlocked", userId ?? null, { via: "account" });
   } catch (e) {
     console.error("keeping the roadmap for a sign-up failed", (e as Error).message);
   }

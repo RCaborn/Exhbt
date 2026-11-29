@@ -239,6 +239,9 @@ test.describe("signing up from the roadmap gate", () => {
     await expect(elsewhere.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible();
     await elsewhere.goto("/roadmap");
     await expect(listed(elsewhere, role)).toBeVisible();
+    // Opening the ideas this way is logged as the gate logs it: the account's events, as the admin page lists them.
+    await elsewhere.goto(`/dev/admin?role=admin&next=${encodeURIComponent(`/admin/accounts/${encodeURIComponent(`dev-${email}`)}`)}`);
+    await expect(elsewhere.getByRole("table", { name: "Events" }).getByRole("cell", { name: "projects unlocked", exact: true })).toBeVisible();
 
     // Signed out in the first browser, which still holds the roadmap, someone else signs up from it. It is owned, so it stays.
     await page.context().clearCookies({ name: "exhbt_dev_user" });
