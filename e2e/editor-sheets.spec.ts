@@ -57,7 +57,7 @@ test.describe("review and publish", () => {
     await expect(done.locator("[data-finish-address]")).toContainText(`/${href.split("/").pop()!}`);
     await expect(s.getByRole("button", { name: /Copy link/ })).toBeVisible();
     await expect(done.getByRole("heading", { level: 3, name: "How it looks when you paste it" })).toBeVisible();
-    await expect(done.locator("[data-finish-preview]").getByRole("img")).toHaveAttribute("src", `${href}/preview.png`);
+    await expect(done.locator("[data-finish-preview]").getByRole("img")).toHaveAttribute("src", new RegExp(`^${href}/preview\\.png\\?v=\\d{13}$`));
     await expect(done.locator("[data-finish-preview]")).toContainText(`${openBankingDoc.title} · `);
     await expect(done.locator("[data-finish-preview]")).toContainText(portfolioHost(user));
     await expect(s.getByRole("link", { name: "Add your next exhbt" })).toHaveAttribute("href", "/exhbts/new");
