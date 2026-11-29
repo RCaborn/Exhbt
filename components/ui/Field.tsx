@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -33,6 +33,8 @@ type FieldBase = {
   placeholder?: string;
   autoComplete?: string;
   disabled?: boolean;
+  /** The most characters it takes. Typing and pasting stop there, as with the browser's own maxlength. */
+  maxLength?: number;
 };
 
 /**
@@ -41,6 +43,23 @@ type FieldBase = {
  * as a spread. The spec checks the native control is `required`.
  */
 const nativeRequired = (required?: boolean) => (required ? ({ required: true } as Record<string, unknown>) : {});
+
+/**
+ * The browser's own `maxlength`, so typing and pasting stop at the limit. TextInput hands untyped props to the native
+ * input, so it goes through as a spread, as `required` does. TextArea's own `maxLength` only draws a counter and never
+ * reaches the textarea, so TextAreaField sets the attribute on the element (useNativeMaxLength).
+ */
+const nativeMaxLength = (max?: number) => (max ? ({ maxLength: max } as Record<string, unknown>) : {});
+
+/** A ref that puts `maxlength` on the native textarea. React never sets that attribute itself here, so it stays. */
+function useNativeMaxLength(max?: number) {
+  return useCallback(
+    (el: HTMLTextAreaElement | null) => {
+      if (el && max) el.maxLength = max;
+    },
+    [max],
+  );
+}
 
 /** Holds the value for uncontrolled use; passes a controlled one straight through. */
 function useValue({ value, defaultValue, onChange }: Pick<FieldBase, "value" | "defaultValue" | "onChange">) {
@@ -70,6 +89,7 @@ export function TextField(
       value={v.value}
       onChange={v.onChange}
       {...nativeRequired(props.required)}
+      {...nativeMaxLength(props.maxLength)}
       isRequired={props.requiredMark}
       placeholder={props.placeholder}
       autoComplete={props.autoComplete}
@@ -82,8 +102,10 @@ export function TextField(
 
 export function TextAreaField(props: FieldBase & { rows?: number }): ReactNode {
   const v = useValue(props);
+  const capped = useNativeMaxLength(props.maxLength);
   return (
     <TextArea
+      ref={capped}
       id={props.id}
       label={props.label}
       htmlName={props.name}

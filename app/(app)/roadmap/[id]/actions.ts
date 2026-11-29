@@ -9,7 +9,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { canView } from "@/lib/access";
 import { ENTITLEMENTS, roadmapLimitMessage } from "@/lib/entitlements";
 import { getPlan } from "@/lib/plan";
-import { normaliseLinkedin } from "@/lib/cv-contact";
+import { GATE_MAX, normaliseLinkedin } from "@/lib/cv-contact";
 import { emailRoadmapOnce } from "@/lib/roadmap-service";
 import { ideasFor, planDone, projectsUnlocked } from "@/lib/roadmap/ideas";
 import { generateSwap } from "@/lib/ai/projects";
@@ -40,9 +40,9 @@ export async function unlockProjects(roadmapId: string, _prev: GateState, form: 
   const linkedin = linkedinText ? normaliseLinkedin(linkedinText) : null;
 
   const fieldErrors: Partial<Record<GateField, string>> = {};
-  if (name.length < 2 || name.length > 100) fieldErrors.name = "Enter your name.";
+  if (name.length < 2 || name.length > GATE_MAX.name) fieldErrors.name = "Enter your name.";
   if (!email.success) fieldErrors.email = "Enter a valid email address.";
-  if (linkedinText && !linkedin) fieldErrors.linkedin = "Use your LinkedIn profile address, like linkedin.com/in/your-name.";
+  if (linkedinText && (linkedinText.length > GATE_MAX.linkedin || !linkedin)) fieldErrors.linkedin = "Use your LinkedIn profile address, like linkedin.com/in/your-name.";
   if (!email.success || Object.keys(fieldErrors).length > 0) return { fieldErrors };
 
   const store = getStore();

@@ -5,16 +5,15 @@ import { RoadmapInputSchema } from "@/lib/ai/schemas";
 import { getStore } from "@/lib/store";
 import { getCurrentUser } from "@/lib/auth";
 import type { Plan } from "@/lib/entitlements";
+import { builderErrors, type BuilderField } from "@/lib/roadmap/builder-errors";
 import { createRoadmapFor } from "@/lib/roadmap-create";
 
-type Field = "targetRole" | "cv" | "situation" | "education";
-export type FormState = { error?: string; fieldErrors?: Partial<Record<Field, string>>; step?: number } | undefined;
+export type FormState = { error?: string; fieldErrors?: Partial<Record<BuilderField, string>>; step?: number } | undefined;
 
 /**
- * Which builder step each field lives on: job, CV, then situation with education and skills.
- * The email is asked for later, at the project-ideas gate (docs/decisions/0004).
+ * The builder's steps: job, CV, then situation with education and skills (lib/roadmap/builder-errors.ts says which
+ * field is on which). The email is asked for later, at the project-ideas gate (docs/decisions/0004).
  */
-const STEP_OF: Record<Field, number> = { targetRole: 1, cv: 2, situation: 3, education: 3 };
 const LAST_STEP = 3;
 
 /**
@@ -35,17 +34,8 @@ export async function startRoadmap(_prev: FormState, form: FormData): Promise<Fo
   });
   const user = await getCurrentUser();
 
-  if (!parsed.success) {
-    const fieldErrors: NonNullable<FormState>["fieldErrors"] = {};
-    for (const issue of parsed.error.issues) {
-      const p = issue.path[0];
-      const key: Field = p === "targetRole" || p === "situation" ? p : p === "cvText" ? "cv" : "education";
-      fieldErrors[key] ??= issue.message;
-    }
-    // Send the visitor back to the first step with a problem.
-    const step = Math.min(...(Object.keys(fieldErrors) as Field[]).map((f) => STEP_OF[f]));
-    return { fieldErrors, step };
-  }
+  // Each problem under its own field, and the visitor back to the first step with one.
+  if (!parsed.success) return builderErrors(parsed.error.issues);
 
   try {
     const made = await createRoadmapFor(parsed.data, user);
