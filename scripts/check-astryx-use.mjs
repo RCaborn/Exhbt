@@ -34,11 +34,11 @@ const OWN_PAGE = new Set(["components/portfolio", "components/exhbt", "component
 
 /** Raw controls today (26 Nov 2026), by folder, hidden inputs not counted. May fall; may not rise. */
 const BASELINE = {
-  "app/(app)": 52,
+  "app/(app)": 32,
   "app/(marketing)": 3,
   "components/editor": 30,
   "components/home": 2,
-  "components/roadmap": 5,
+  "components/roadmap": 1,
   "components/team": 2,
   "components/waitlist": 2,
 };
