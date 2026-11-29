@@ -4,6 +4,12 @@
    keeps the way back, the word count, the things to fix, the save status and "Review and publish", with the
    rest in the menu. */
 @layer components {
+  /* The bar keeps its hairline (core.css), and the satin finish's soft shadow falls on the page under it, as under the
+     site's own top bar (decision 0034). The value is the theme's token: the bar is app chrome, never inside a person's
+     page, where the token is none. */
+  .xe-topbar {
+    box-shadow: var(--exhbt-shadow-bar);
+  }
   .xe-topbar .xe-topbar-row {
     gap: 0.5rem;
     min-width: 0;
