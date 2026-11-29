@@ -320,6 +320,34 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
   });
 
+  test("the gate's \"Create an account\" opens sign-up with the email filled in, and comes back to the ideas", async ({ page }) => {
+    await buildRoadmap(page, { cv: CV_WITH_CONTACT });
+    await waitForResult(page);
+    const roadmapUrl = page.url().split("?")[0];
+    const roadmapPath = new URL(roadmapUrl).pathname;
+    await page.goto(`${roadmapUrl}?view=projects`);
+    const create = page.getByRole("link", { name: "Create an account", exact: true });
+    await expect(create).toBeVisible();
+    await expect(page.getByText("with this email already filled in.")).toBeVisible();
+
+    // The email read from the CV goes across, and the link brings the visitor back to the ideas.
+    await create.click();
+    await expect(page).toHaveURL(/\/login\/new\?/);
+    const sent = new URL(page.url());
+    expect(sent.searchParams.get("email")).toBe("amara.okafor@example.com");
+    expect(sent.searchParams.get("next")).toBe(`${roadmapPath}?view=projects`);
+    await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toBeVisible();
+    await expect(page.getByLabel("Email address")).toHaveValue("amara.okafor@example.com");
+
+    // An address typed over the CV's is the one that goes across.
+    await page.goto(`${roadmapUrl}?view=projects`);
+    const typed = uniqueEmail("signup");
+    await page.getByLabel("Email", { exact: true }).fill(typed);
+    await page.getByRole("link", { name: "Create an account", exact: true }).click();
+    await expect(page).toHaveURL(/\/login\/new\?/);
+    await expect(page.getByLabel("Email address")).toHaveValue(typed);
+  });
+
   test("the plan: swap ideas one at a time, steered by a note, until it's your plan", async ({ page }) => {
     await buildRoadmap(page, { withCv: true });
     await waitForResult(page);
