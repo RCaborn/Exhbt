@@ -39,6 +39,22 @@ function Close({ onClose }: { onClose?: () => void }) {
 }
 
 /**
+ * From md up, the live panel's Close sits at its top right, over the white half (below md it is in the ink half, beside
+ * the first line). `Finish` draws this after the panel, so Close is still the last stop for Tab, and first in its column
+ * (order-first) on a bar of no height that sticks to the top: when a short window scrolls the panel, Close stays in view.
+ * Order-first also paints it before the panel, so z-10 keeps it on top, where the pointer reaches it.
+ */
+export function WideClose({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="sticky top-0 z-10 order-first hidden h-0 md:block">
+      <span className="absolute top-3 right-3">
+        <Close onClose={onClose} />
+      </span>
+    </div>
+  );
+}
+
+/**
  * The finish: what a person sees when their exhbt goes out (decision 0033, the fourth of the six). The panel
  * alone, with no overlay round it, so the publish step can end on it in place; `Finish` puts it over a page.
  *
@@ -114,7 +130,7 @@ function LivePanel({ words, onClose }: { words: LiveFinish; onClose?: () => void
             </div>
             <Text as="p" display="block" data-finish-portfolio color="secondary">
               {words.portfolio.listed ? "It's on your portfolio: " : "Your portfolio: "}
-              <a href={words.portfolio.href} className="font-semibold text-white underline decoration-graphite decoration-2 underline-offset-4 hover:decoration-mint">
+              <a href={words.portfolio.href} className="font-semibold text-white underline decoration-on-ink decoration-2 underline-offset-4 hover:decoration-mint">
                 {portfolioAddress(words.portfolio.href)}
               </a>
             </Text>
@@ -145,9 +161,6 @@ function LivePanel({ words, onClose }: { words: LiveFinish; onClose?: () => void
           </Button>
         </div>
       </div>
-      <span className="absolute top-3 right-3 hidden md:block">
-        <Close onClose={onClose} />
-      </span>
     </div>
   );
 }
