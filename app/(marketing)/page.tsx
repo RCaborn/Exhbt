@@ -68,7 +68,7 @@ export default async function Home() {
       q: "Do I have to pay?",
       a: (
         <>
-          Not to start. The roadmap is free, and on {PLAN_NAMES.free} you can try an exhbt and preview your page. You pay to
+          Not to start. The roadmap is free, and on {PLAN_NAMES.free} you can try an exhbt and preview your portfolio. You pay to
           publish at your address: {PLAN_NAMES.premium} is {PRICES.premium} a {BILLING_PERIOD} and {PLAN_NAMES.max} is{" "}
           {PRICES.max} a {BILLING_PERIOD}.
         </>

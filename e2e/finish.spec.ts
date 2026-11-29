@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { BILLING_PERIOD, PLAN_NAMES, PRICES } from "../lib/entitlements";
-import { liveLine } from "../lib/exhbt/publish-words";
+import { liveLine, portfolioAddress } from "../lib/exhbt/publish-words";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { openBankingDoc } from "../lib/exhbt/sample";
 import { portfolioHost } from "../lib/hosts";
@@ -77,6 +77,17 @@ test.describe("a publish on a plan with an address", () => {
     await expect(finish.getByRole("link", { name: "View it" })).toHaveAttribute("href", "/demo/gp-reminders");
   });
 
+  test("a quiet link to the portfolio under the address: a link, not a button", async ({ page }) => {
+    const { finish } = await show(page, "live");
+    const line = finish.locator("[data-finish-portfolio]");
+    await expect(line).toHaveText(`It's on your portfolio: ${portfolioHost("amara")}`);
+    const link = line.getByRole("link", { name: portfolioHost("amara"), exact: true });
+    await expect(link).toHaveAttribute("href", `https://${portfolioHost("amara")}`);
+    // Not a second button: Copy link stays the only primary, and the link is not drawn as an Astryx button.
+    await expect(link).not.toHaveClass(/astryx-button/);
+    await expect(primaries(page)).toHaveCount(1);
+  });
+
   test("Copy link copies the exhbt's link and says so", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const { finish } = await show(page, "live");
@@ -150,6 +161,9 @@ test.describe("a publish on a plan with an address", () => {
     const { finish } = await show(page, "link");
     await expect(finish).toHaveAccessibleName(liveLine(false, true));
     expect(await everyWord(page)).not.toMatch(/on your portfolio/i);
+    // The portfolio is still a click away, without saying the exhbt is listed on it.
+    await expect(finish.locator("[data-finish-portfolio]")).toHaveText(`Your portfolio: ${portfolioHost(LONG)}`);
+    await expect(finish.locator("[data-finish-portfolio]").getByRole("link")).toHaveAttribute("href", `https://${portfolioHost(LONG)}`);
     await expect(finish.getByRole("list", { name: "Can you trust it?" }).getByRole("listitem")).toHaveText(["Confirmed by Amara", "Checked by exhbt"]);
     await expect(finish.locator("[data-finish-address]")).toContainText(portfolioHost(LONG));
     expect(await finish.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
@@ -337,6 +351,9 @@ test.describe("in the exhbt editor", () => {
     await expect(finish.getByRole("button", { name: "Link copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(href, page.url()).href);
     await expect(finish.getByRole("link", { name: "Add your next exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    // The way to the portfolio is the base "See your portfolio" uses: /p/<name> in development, name.exhbt.co.uk live.
+    await expect(finish.locator("[data-finish-portfolio]")).toHaveText(`It's on your portfolio: ${portfolioAddress(`/p/${user}`)}`);
+    await expect(finish.locator("[data-finish-portfolio]").getByRole("link")).toHaveAttribute("href", `/p/${user}`);
     // The finish sits over the page: the sheet it is drawn in is not shown under it.
     await expect(sheet(page).locator(".xe-sheet-head")).toBeHidden();
     await scan(page, "editor, finish open");
