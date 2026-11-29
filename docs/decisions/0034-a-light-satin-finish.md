@@ -16,7 +16,7 @@ The app's chrome and the marketing pages take finish B, with C's two shadows for
 - **The white button and the ink button** take the soft shadow only. The ink button has no top light: on ink it shows as a grey band.
 - **A card that lies in the page** (an Astryx Card at elevation "none", and a ClickableCard) has a ground that falls a whisper towards its foot, and C's soft shadow.
 - **The top bar** keeps its hairline, and C's soft shadow falls on the page under it.
-- **A hero's ground** has a token (a little mint in white at the top, plain white by the button). No page uses it yet: Home is job 6a's.
+- **A hero's ground** has a token (a little mint in white at the top, plain white by the button). Home's hero has it behind its heading, its line and its button; the picture of a portfolio under them sits on white. The top band of each other marketing page lies on it too: Pricing, What is an exhbt, For universities, How to read an exhbt, the legal pages and Unsubscribed. /start is all hero, so the whole page lies on it, on white where it was mist.
 
 Light is added, never hue. Every colour in the finish is white or ink at a low alpha, except the hero ground, which mixes mint into white at 5%.
 
@@ -40,9 +40,9 @@ Through Astryx's theme, in `themes/exhbt/exhbtTheme.ts`:
 
 ## The two rules this bends
 
-- **0033, the second of the six** said nothing is raised but what floats or what is the work. Read with this decision, it means nothing is *lifted off the page* but what floats or what is the work. 0033 itself is not edited. A button, a card and the top bar rest on the page with the finish's soft shadow; a card is still not given Astryx's `elevation` or the pack shadow to make it look important. `scripts/check-raised.mjs` still checks exactly that (the pack shadow, or a raised `elevation`, in a new file), and it is still right: the finish comes from the theme, not from a screen's own file, so no file needs to raise anything to get it.
+- **0033, the second of the six** said nothing is raised but what floats or what is the work. Read with this decision, it means nothing is *lifted off the page* but what floats or what is the work. 0033 itself is not edited. A button, a card and the top bar rest on the page with the finish's soft shadow; a card is still not given Astryx's `elevation` or the pack shadow to make it look important. `scripts/check-raised.mjs` still checks exactly that (the pack shadow, or a raised `elevation`, in a new file), and it is still right. An Astryx Card takes the finish from the theme with no code of its own. A hand-built card that cannot be a Card reads the card's two tokens in its own class (today `components/home/HowItWorks.tsx` and `components/home/SkillsGapExample.tsx`), and `check:raised` does not see those, so a review must.
 - **`DESIGN.md`'s ban on gradients** now allows the finish's three (the button's top light, a card's ground, a hero's ground), each a theme token. A gradient written in a screen's own file, or one between two hues, is still banned.
 
 ## Still to do, by the jobs that own the screens
 
-Hand-built cards (plan cards, the account's address box, a roadmap's rows) and Home's hero are not Astryx components, so the theme cannot reach them. Each takes the finish when its job moves it onto an Astryx Card or reads the token.
+Home's hero and the other marketing pages' top bands read the ground's token, and the plan cards on Home, Pricing and Billing, Pricing's Universities and Employers boxes, the steps on What is an exhbt and the account's address box are Astryx Cards (29 Nov 2026). Other hand-built cards, on the screens other jobs own, are not Astryx components, so the theme cannot reach them. Each takes the finish when its job moves it onto an Astryx Card, or, where a Card does not fit, reads the card's two tokens in its class (`[background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)]`), as two boxes on Home do: the steps of how an exhbt gets made, where a Card would clip the arrows that sit outside each step, and the radar's box, which keeps its 14px corner.

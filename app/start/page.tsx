@@ -23,7 +23,8 @@ export default async function Start({ searchParams }: { searchParams: Promise<Re
   );
 
   return (
-    <div className="flex min-h-[calc(100svh-2rem)] flex-col bg-mist">
+    // The whole page is one hero, so it lies on the hero ground (decision 0034), read from the theme's token.
+    <div className="flex min-h-[calc(100svh-2rem)] flex-col bg-surface [background-image:var(--exhbt-finish-ground)]">
       <header className="px-4 py-5 sm:px-8">
         <Wordmark />
       </header>
