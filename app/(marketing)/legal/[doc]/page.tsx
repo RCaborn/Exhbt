@@ -338,10 +338,17 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
   const d = DOCS[doc];
   if (!d) notFound();
   return (
-    <div className="mx-auto max-w-[68ch] px-4 pt-14 sm:px-8 lg:pt-20">
-      <h1>{d.title}</h1>
-      <p className="hint mt-3">Last updated {d.updated}.</p>
-      <div className="prose-read mt-8">{d.body}</div>
-    </div>
+    <>
+      {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}
+      <div className="[background-image:var(--exhbt-finish-ground)]">
+        <div className="mx-auto max-w-[68ch] px-4 pt-14 sm:px-8 lg:pt-20">
+          <h1>{d.title}</h1>
+          <p className="hint mt-3">Last updated {d.updated}.</p>
+        </div>
+      </div>
+      <div className="mx-auto max-w-[68ch] px-4 sm:px-8">
+        <div className="prose-read mt-8">{d.body}</div>
+      </div>
+    </>
   );
 }

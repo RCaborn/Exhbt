@@ -16,7 +16,7 @@ The app's chrome and the marketing pages take finish B, with C's two shadows for
 - **The white button and the ink button** take the soft shadow only. The ink button has no top light: on ink it shows as a grey band.
 - **A card that lies in the page** (an Astryx Card at elevation "none", and a ClickableCard) has a ground that falls a whisper towards its foot, and C's soft shadow.
 - **The top bar** keeps its hairline, and C's soft shadow falls on the page under it.
-- **A hero's ground** has a token (a little mint in white at the top, plain white by the button). Home's hero has it behind its heading, its line and its button; the picture of a portfolio under them sits on white.
+- **A hero's ground** has a token (a little mint in white at the top, plain white by the button). Home's hero has it behind its heading, its line and its button; the picture of a portfolio under them sits on white. The top band of each other marketing page lies on it too: Pricing, What is an exhbt, For universities, How to read an exhbt, the legal pages and Unsubscribed.
 
 Light is added, never hue. Every colour in the finish is white or ink at a low alpha, except the hero ground, which mixes mint into white at 5%.
 
@@ -45,4 +45,4 @@ Through Astryx's theme, in `themes/exhbt/exhbtTheme.ts`:
 
 ## Still to do, by the jobs that own the screens
 
-Home's hero reads the ground's token, and the plan cards on Home, Pricing and Billing and the account's address box are Astryx Cards (29 Nov 2026). Other hand-built cards (a roadmap's rows) are not Astryx components, so the theme cannot reach them. Each takes the finish when its job moves it onto an Astryx Card, or, where a Card does not fit, reads the card's two tokens in its class (`[background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)]`), as Home's other boxes do: the steps of how an exhbt gets made, the CV beside an exhbt and the radar's box.
+Home's hero and the other marketing pages' top bands read the ground's token, and the plan cards on Home, Pricing and Billing and the account's address box are Astryx Cards (29 Nov 2026). Other hand-built cards (a roadmap's rows) are not Astryx components, so the theme cannot reach them. Each takes the finish when its job moves it onto an Astryx Card, or, where a Card does not fit, reads the card's two tokens in its class (`[background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)]`), as Home's other boxes do: the steps of how an exhbt gets made, the CV beside an exhbt and the radar's box.

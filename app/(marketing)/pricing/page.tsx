@@ -52,15 +52,28 @@ const CARD = "flex flex-col";
 export default async function PricingPage(props: Props) {
   const sell = await selling(props);
   return (
-    <div className="mx-auto max-w-[76rem] px-4 pt-14 pb-24 sm:px-8 lg:pt-20">
-      <div className="max-w-2xl">
-        <h1 className="display">Pricing</h1>
-        <p className="mt-4 text-lg text-graphite">
-          The roadmap is free, and so is trying an exhbt. {PLAN_NAMES.premium} puts your exhbts online at your address, and{" "}
-          {PLAN_NAMES.max} {maxExtra(sell)}. Employers never pay.
-        </p>
+    <>
+      {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}
+      <div className="[background-image:var(--exhbt-finish-ground)]">
+        <div className="mx-auto max-w-[76rem] px-4 pt-14 sm:px-8 lg:pt-20">
+          <div className="max-w-2xl">
+            <h1 className="display">Pricing</h1>
+            <p className="mt-4 text-lg text-graphite">
+              The roadmap is free, and so is trying an exhbt. {PLAN_NAMES.premium} puts your exhbts online at your address, and{" "}
+              {PLAN_NAMES.max} {maxExtra(sell)}. Employers never pay.
+            </p>
+          </div>
+        </div>
       </div>
+      <Plans sell={sell} />
+    </>
+  );
+}
 
+/** The page under its top: the plans, who else it is for, and the questions. */
+function Plans({ sell }: { sell: boolean }) {
+  return (
+    <div className="mx-auto max-w-[76rem] px-4 pb-24 sm:px-8">
       <div className="mt-12 grid gap-4 lg:grid-cols-3 lg:items-start">
         <section aria-labelledby="tier-free">
           <Card className={CARD}>

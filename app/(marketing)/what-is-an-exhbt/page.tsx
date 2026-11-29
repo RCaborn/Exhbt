@@ -64,7 +64,8 @@ export default function WhatIsAnExhbt() {
   const address = portfolioHost("name");
   return (
     <>
-      <section className="bg-surface">
+      {/* The hero lies on the hero ground (decision 0034), read from the theme's token. */}
+      <section className="bg-surface [background-image:var(--exhbt-finish-ground)]">
         <div className="mx-auto max-w-[72rem] px-4 pt-14 pb-16 sm:px-8 lg:pt-20 lg:pb-20">
           <h1 className="display max-w-[14ch]">
             What is an <span className="highlight">exhbt?</span>
