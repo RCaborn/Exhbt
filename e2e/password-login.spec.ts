@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ENTITLEMENTS } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
+import { buildRoadmap, waitForResult } from "./helpers";
 
 const uniqueEmail = (tag: string) => `${tag}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
 const uniqueName = (tag: string) => `${tag}${Date.now().toString(36)}${Math.floor(Math.random() * 1e3)}`.slice(0, 24);
@@ -169,4 +171,147 @@ test("a reset says the same thing whether or not the address has an account", as
   await page.getByRole("button", { name: "Email me a link" }).click();
   await expect(page.getByText(/If an account uses that address/)).toBeVisible();
   await expect(page.getByText(email)).toHaveCount(0);
+});
+
+/*
+ * Signing up from the roadmap's project-ideas gate ("Want to keep this roadmap on any device? Create an account",
+ * components/roadmap/ProjectsGate.tsx). The roadmap was made signed out, so only this browser's cookie opens it. With
+ * Supabase the address is confirmed by a link that works on any device; here an account is signed in straight away,
+ * and the email link opens wherever it is pasted. Either way the roadmap must go with the account, not stay behind.
+ */
+test.describe("signing up from the roadmap gate", () => {
+  // Each builds a roadmap or two and signs in from more than one browser.
+  test.describe.configure({ timeout: 180_000 });
+  const PASSWORD = "gate-password-1";
+
+  /**
+   * The page has hydrated, so a typed value is kept: the gate's fields are controlled, and the gate has no marker of its
+   * own, so this waits for the header's (one React root holds both).
+   */
+  const hydrated = (page: Page) => expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
+
+  /** Builds a roadmap signed out and opens its gate. Gives back the roadmap's path and the job it is for. */
+  async function atGate(page: Page, tag: string) {
+    const role = `Junior data analyst ${tag}${Date.now().toString(36)}`;
+    await buildRoadmap(page, { role });
+    await waitForResult(page);
+    const path = new URL(page.url()).pathname;
+    await page.goto(`${path}?view=projects`);
+    await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
+    await hydrated(page);
+    return { path, role };
+  }
+
+  /** From the gate, "Create an account" with this address typed in, then the password twice. */
+  async function signUpFromGate(page: Page, email: string) {
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByRole("link", { name: "Create an account", exact: true }).click();
+    await page.waitForURL(/\/login\/new\?/);
+    await expect(page.locator("form[data-ready=true]")).toBeAttached();
+    await expect(page.getByLabel("Email address")).toHaveValue(email);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByLabel("Confirm password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Create account" }).click();
+  }
+
+  async function logIn(page: Page, email: string, next: string) {
+    await page.goto(`/login?next=${encodeURIComponent(next)}`);
+    await expect(page.locator("form[data-ready=true]")).toBeAttached();
+    await page.getByLabel("Email or username").fill(email);
+    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Log in" }).click();
+  }
+
+  const listed = (page: Page, role: string) => page.getByRole("list", { name: "Your roadmaps" }).getByRole("link", { name: role, exact: true });
+
+  test("the roadmap goes with the new account: another browser signed in as it opens the roadmap and lists it; one someone owns is never handed on", async ({ page, browser }) => {
+    const { path, role } = await atGate(page, "keep");
+    const email = uniqueEmail("gatekeep");
+    await signUpFromGate(page, email);
+    // Back on the ideas, signed in: the roadmap is the account's, so they are open.
+    await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
+    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+
+    // Another browser, none of this one's cookies: logged in as the new account, the roadmap opens and is listed.
+    const other = await browser.newContext();
+    const elsewhere = await other.newPage();
+    await logIn(elsewhere, email, path);
+    await expect(elsewhere.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible();
+    await elsewhere.goto("/roadmap");
+    await expect(listed(elsewhere, role)).toBeVisible();
+
+    // Signed out in the first browser, which still holds the roadmap, someone else signs up from it. It is owned, so it stays.
+    await page.context().clearCookies({ name: "exhbt_dev_user" });
+    const someoneElse = uniqueEmail("gateother");
+    await page.goto(`/login/new?next=${encodeURIComponent(`${path}?view=projects`)}&email=${encodeURIComponent(someoneElse)}`);
+    await expect(page.locator("form[data-ready=true]")).toBeAttached();
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByLabel("Confirm password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
+    const third = await browser.newContext();
+    const theirs = await third.newPage();
+    await logIn(theirs, someoneElse, path);
+    await expect(theirs).toHaveURL(new RegExp(`${path}$`));
+    await expect(theirs.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+    await theirs.goto("/roadmap");
+    await expect(theirs).toHaveURL(/\/roadmap\/new$/);
+    await third.close();
+    // Its owner sees nothing new: the same one roadmap, still theirs.
+    await elsewhere.goto("/roadmap");
+    await expect(elsewhere.getByRole("list", { name: "Your roadmaps" }).getByRole("listitem")).toHaveCount(1);
+    await expect(listed(elsewhere, role)).toBeVisible();
+    await other.close();
+  });
+
+  test("the email link asked for from there opens the roadmap in another browser", async ({ page, browser }) => {
+    const { path, role } = await atGate(page, "link");
+    await page.getByRole("link", { name: "Create an account", exact: true }).click();
+    await page.waitForURL(/\/login\/new\?/);
+    // The page's own "Already have an account? Log in", which keeps the way back; the header's goes to a bare /login.
+    await page.locator("#main").getByRole("link", { name: "Log in" }).click();
+    await page.waitForURL(/\/login\?next=/);
+    await page.locator("#main").getByRole("link", { name: "Email me a link" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Email me a link" })).toBeVisible();
+    const email = uniqueEmail("gatelink");
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Email me a link" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+    const link = (await page.getByRole("link", { name: "Open the sign-in link" }).getAttribute("href"))!;
+
+    // Opened in another browser, as a link from an email is: it signs in and opens the roadmap, ideas and all.
+    const other = await browser.newContext();
+    const elsewhere = await other.newPage();
+    await elsewhere.goto(link);
+    await expect(elsewhere).toHaveURL(new RegExp(`${path}\\?view=projects$`));
+    await expect(elsewhere.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await elsewhere.goto("/roadmap");
+    await expect(listed(elsewhere, role)).toBeVisible();
+    await other.close();
+  });
+
+  test("an address that has used this month's roadmap gets no second one this way: the gate still says so", async ({ page }) => {
+    const email = uniqueEmail("gatelimit");
+    // This month's one free roadmap, its ideas opened at the gate with this address.
+    await atGate(page, "first");
+    await page.getByLabel("Name").fill("Test Person");
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByRole("button", { name: "Show my projects" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+
+    // A second one, and from its gate the email link for the same address.
+    const { path } = await atGate(page, "second");
+    await page.goto(`/login/link?next=${encodeURIComponent(`${path}?view=projects`)}`);
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Email me a link" }).click();
+    await page.getByRole("link", { name: "Open the sign-in link" }).click();
+    // Signed in, back at the second roadmap's gate: its ideas are not opened by signing in.
+    await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
+    await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
+    await hydrated(page);
+    await page.getByLabel("Name").fill("Test Person");
+    await page.getByRole("button", { name: "Show my projects" }).click();
+    const noun = ENTITLEMENTS.free.roadmapsPer30Days === 1 ? "roadmap" : "roadmaps";
+    await expect(page.getByText(`You've used this month's ${ENTITLEMENTS.free.roadmapsPer30Days} free ${noun}.`)).toBeVisible();
+  });
 });

@@ -11,6 +11,7 @@ import {
   peekDevReset,
   setDevPassword,
 } from "./passwords";
+import { keepRoadmapFor } from "./roadmap-keep";
 import { getStore, isSupabaseConfigured } from "./store";
 
 const MISMATCH = "Those details don't match.";
@@ -55,6 +56,8 @@ async function sendConfirmLink(email: string, next: string): Promise<Ok | Fail> 
  * Creates an account with a password.
  * With Supabase, the address is confirmed by one email before the password will sign them in.
  * Without it (local development and tests), they're signed in straight away.
+ * Whichever way it works, a roadmap `next` goes back to, made signed out in this browser, goes with the address
+ * (keepRoadmapFor), so it is the account's wherever the address is confirmed.
  */
 export async function createAccount(
   email: string,
@@ -68,6 +71,7 @@ export async function createAccount(
     if (process.env.NODE_ENV === "production") return { ok: false, error: LATER };
     if (devPassword(email)) return { ok: false, error: EXISTS };
     setDevPassword(email, await hashPassword(password));
+    await keepRoadmapFor(email, next, `dev-${email}`);
     await getStore().claimPendingRoadmaps(email, `dev-${email}`);
     await getStore().logEvent("signup_completed", `dev-${email}`, { via: "password" });
     // The session cookie is set by /auth/dev. Setting it inside this action does not survive the next page.
@@ -80,6 +84,7 @@ export async function createAccount(
   if (!created.error) {
     const sent = await sendConfirmLink(email, next);
     if (!sent.ok) return sent;
+    await keepRoadmapFor(email, next);
     return { ok: true, pending: true };
   }
   if (!/already|registered|exists/i.test(created.error.message)) {
@@ -93,12 +98,14 @@ export async function createAccount(
   const sb = await supabaseServer();
   const signed = await sb.auth.signInWithPassword({ email, password });
   if (!signed.error && signed.data.user?.email) {
+    await keepRoadmapFor(signed.data.user.email, next, signed.data.user.id);
     await getStore().claimPendingRoadmaps(signed.data.user.email, signed.data.user.id);
     return { ok: true, pending: false };
   }
   if (signed.error && /not confirmed/i.test(signed.error.message)) {
     const sent = await sendConfirmLink(email, next);
     if (!sent.ok) return sent;
+    await keepRoadmapFor(email, next);
     return { ok: true, pending: true };
   }
   return { ok: false, error: EXISTS };
