@@ -134,7 +134,8 @@ test.describe("the exhbt editor", () => {
     await page.getByLabel("This is my work, and the numbers are true").check();
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.getByText("It's live on your portfolio.")).toBeVisible();
-    await expect(page.getByRole("link", { name: `/p/eddie/${SLUG}` })).toBeVisible();
+    await expect(page.getByRole("link", { name: "View it" })).toHaveAttribute("href", `/p/eddie/${SLUG}`);
+    await expect(page.locator('[data-finish="live"] [data-finish-address]')).toContainText(`/${SLUG}`);
 
     // The portfolio shows it: the tile, then the project with its flowchart and findings.
     await page.goto("/p/eddie");
@@ -190,7 +191,9 @@ test.describe("the exhbt editor", () => {
     await seeAsVisitor(page, false);
 
     await publish(page);
-    const live = (await publishSheet(page).getByRole("link", { name: /^\/p\/vera\// }).textContent())!.trim();
+    // The finish's View it goes to the exhbt's address.
+    const live = (await publishSheet(page).getByRole("link", { name: "View it" }).getAttribute("href"))!;
+    expect(live).toMatch(/^\/p\/vera\/[a-z0-9-]+$/);
     await closeSheet(page);
     // Published now: both views say when, as the public page does.
     const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });

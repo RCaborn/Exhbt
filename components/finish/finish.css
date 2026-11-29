@@ -1,0 +1,37 @@
+/*
+ * The finish's one movement (decision 0033, the fourth of the six): as the panel arrives its ticks fill one after
+ * another, then the address settles. It confirms what the person just did, runs once and never loops.
+ *
+ * Layered, as app/globals.css orders the layers. Every timing and curve is the theme's (--duration-*, --ease-*), so
+ * the level the theme is set to arrives here with it. The resting style is the finished picture: with less motion
+ * asked for nothing here applies, and everything is simply there.
+ */
+@layer components {
+  @keyframes finish-fill {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+  }
+  @keyframes finish-settle {
+    from {
+      opacity: 0;
+      transform: translateY(var(--spacing-3));
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-finish-check] [data-tick] {
+      animation: finish-fill var(--duration-medium) var(--ease-entrance) both;
+    }
+    [data-finish-check]:nth-child(2) [data-tick] {
+      animation-delay: var(--duration-fast);
+    }
+    [data-finish-check]:nth-child(3) [data-tick] {
+      animation-delay: calc(var(--duration-fast) * 2);
+    }
+    [data-finish-address] {
+      animation: finish-settle var(--duration-slow) var(--ease-entrance) both;
+      animation-delay: calc(var(--duration-fast) * 2);
+    }
+  }
+}

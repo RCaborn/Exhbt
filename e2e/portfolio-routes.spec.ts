@@ -128,7 +128,7 @@ test.describe("the exhbt editor's way back", () => {
 });
 
 test.describe("what follows a publish", () => {
-  test("steps: the live panel, with Back to your exhbts", async ({ page }) => {
+  test("steps: the finish, with Add your next exhbt", async ({ page }) => {
     await kind(page, "steps");
     const id = await openNew(page, freshName("pbs"));
     await page.evaluate((d) => window.__exhbtEditor!.patchDoc(() => d), complete() as never);
@@ -137,7 +137,8 @@ test.describe("what follows a publish", () => {
     await sheet(page).getByLabel("This is my work, and the numbers are true").check();
     await sheet(page).getByRole("button", { name: "Publish", exact: true }).click();
     await expect(sheet(page).getByText("It's live on your portfolio.")).toBeVisible();
-    await expect(sheet(page).getByRole("link", { name: "Back to your exhbts" })).toHaveAttribute("href", "/exhbts");
+    await expect(sheet(page).locator('[data-finish="live"]').getByRole("link", { name: "Add your next exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    await expect(sheet(page).getByRole("link", { name: "Back to your exhbts" })).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/exhbts/${id}/edit$`));
   });
 
@@ -175,7 +176,10 @@ test.describe("what follows a publish", () => {
       const s = sheet(page);
       await expect(s.getByRole("button", { name: /^Publish/ })).toHaveCount(0);
       if (k === "page") {
-        await expect(s.getByText("This exhbt is on your portfolio as a draft only you can see.")).toBeVisible();
+        // The finish's Free version, in place: saved as a draft only they can see, and the upgrade once.
+        await expect(s.locator('[data-finish="free"]').getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeVisible();
+        await expect(s.getByText("Only you can see it.", { exact: true })).toBeVisible();
+        await expect(s.getByRole("link", { name: /^Upgrade to Premium/ })).toHaveAttribute("href", "/account/billing");
         await expect(s.getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", `/portfolio?at=${id}`);
         await expect(s.getByText("This exhbt is a preview only: nobody else can see it.")).toHaveCount(0);
       } else {
