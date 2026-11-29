@@ -85,6 +85,15 @@ export async function withoutFinish(page: Page) {
   await page.addStyleTag({
     content: "*, *::before, *::after { --exhbt-finish-surface: none !important; --exhbt-finish-ground: none !important; --exhbt-finish-light: none !important; }",
   });
-  // The tokens really are off, on the page's body and so on everything under it.
-  expect(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--exhbt-finish-surface").trim())).toBe("none");
+  // All three really are off where they are declared, not only where they are inherited: on <html> (Astryx's root sync)
+  // and on every element that carries the theme (data-astryx-theme, the Theme's wrapper among them).
+  const left = await page.evaluate(() => {
+    const names = ["--exhbt-finish-surface", "--exhbt-finish-ground", "--exhbt-finish-light"];
+    const themed = Array.from(document.querySelectorAll("[data-astryx-theme]"));
+    const where = [document.documentElement, ...themed.filter((el) => el !== document.documentElement)];
+    const on = where.flatMap((el) => names.map((n) => ({ el: `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}`, n, v: getComputedStyle(el).getPropertyValue(n).trim() })));
+    return { themed: themed.length, notOff: on.filter((x) => x.v !== "none").map((x) => `${x.el} ${x.n}=${x.v}`) };
+  });
+  expect(left.themed, "an element that carries the theme").toBeGreaterThan(0);
+  expect(left.notOff, "finish tokens still on").toEqual([]);
 }
