@@ -94,9 +94,10 @@ test.describe("Phone header", () => {
 });
 
 /*
- * The menu's drawer is a modal dialog inside a wrapper the header hides from its breakpoint up (640px signed in, 1024px
- * signed out). A phone turned sideways, a tablet or a zoom can widen the window while it is open: the drawer goes
- * with its wrapper, so it must close then, or the page behind would stay blocked with nothing on it to close.
+ * The header hides its Menu button from its breakpoint up (640px signed in, 1024px signed out). The drawer is a modal
+ * dialog drawn beside that button's wrapper, not in it, so it never vanishes while open and leaves the page blocked
+ * (some browsers do that with an open modal inside something hidden). A phone turned sideways, a tablet or a zoom can
+ * widen the window while it is open: below the breakpoint it stays open and usable; from it up it closes.
  */
 test.describe("A menu left open while the window widens", () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -110,22 +111,30 @@ test.describe("A menu left open while the window widens", () => {
     return header;
   }
 
-  test("signed out: past 1024px the drawer closes, and a link in the header row can be pressed", async ({ page }) => {
+  test("signed out: turned on its side, 844 by 390, the drawer stays open and usable; past 1024px it closes, and a link in the header row can be pressed", async ({ page }) => {
     await page.goto("/pricing");
     const header = await openMenu(page);
+    // The wrapper the header hides holds only the Menu button: the drawer is beside it.
+    await expect(header.locator("[data-menu] dialog")).toHaveCount(0);
+    // Under 1024px the menu is still the way to the links.
+    await page.setViewportSize({ width: 844, height: 390 });
+    const drawer = header.getByRole("navigation", { name: "Main menu" });
+    await expect(drawer).toBeVisible();
+    await drawer.getByRole("link", { name: "Pricing" }).click({ trial: true, timeout: 5000 });
+    // From 1024px the header shows its row and the drawer closes. A blocked page fails the click (the page's <html> takes
+    // the pointer); the time limit keeps that failure quick.
     await page.setViewportSize({ width: 1280, height: 800 });
-    // A blocked page fails the click (the page's <html> takes the pointer); the time limit keeps that failure quick.
     await header.getByRole("navigation", { name: "Main", exact: true }).getByRole("link", { name: "What is an exhbt?" }).click({ timeout: 5000 });
     await page.waitForURL(/\/what-is-an-exhbt$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.locator("dialog[open]")).toHaveCount(0);
   });
 
-  test("signed in: past 640px the drawer closes, and a link in the header row can be pressed", async ({ page }) => {
+  test("signed in: turned on its side, 844 by 390, past 640px the drawer closes, and a link in the header row can be pressed", async ({ page }) => {
     await signInAs(page, uniqueEmail("nav-widen"), "/exhbts");
     await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
     const header = await openMenu(page);
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize({ width: 844, height: 390 });
     await header.getByRole("navigation", { name: "Main", exact: true }).getByRole("link", { name: "Roadmaps", exact: true }).click({ timeout: 5000 });
     await page.waitForURL(/\/roadmap(\/new)?$/);
     await expect(page.locator("dialog[open]")).toHaveCount(0);
