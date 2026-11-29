@@ -12,7 +12,6 @@ import { isLab, walk } from "./lib-walk.mjs";
 
 /** Files that raise something today (26 Nov 2026). Take a file off when it is flattened; never add one. */
 const BASELINE = new Set([
-  "app/(app)/job-links/new/page.tsx",
   "app/(app)/portfolio/Builder.tsx",
   "app/(app)/portfolio/Preview.tsx",
   "app/(app)/portfolio/StepProjects.tsx",
