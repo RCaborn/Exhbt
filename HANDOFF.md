@@ -60,7 +60,7 @@ Useful dev-only pages:
 | You want to change… | Go to |
 |---|---|
 | Colours, fonts, radius, focus ring | `app/globals.css` (`@theme` tokens) and the rules in `DESIGN.md` |
-| Home page | `app/(marketing)/page.tsx`; its sections in `components/home/` (`HowItWorks`, `LookPreview`, `JobLinks`, `Faq`). Product pictures are the real components in `components/home/Preview.tsx`, never copies |
+| Home page | `app/(marketing)/page.tsx`; its sections in `components/home/` (`HowItWorks`, `LookPreview`, `SkillsGapExample`, `CvBeside`, `AddressBand`, `Faq`; the Max plan card carries the job links). Product pictures are the real components in `components/home/Preview.tsx`, never copies |
 | Big "describe the job" field + button | `components/home/StartForm.tsx` |
 | Search-only page for ads and links (`/start`, linked as "Quick start" in the footer) | `app/start/page.tsx` |
 | Builder questions, hints, step order | `app/(app)/roadmap/new/RoadmapWizard.tsx` (`STEPS` at the top) |
