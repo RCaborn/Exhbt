@@ -38,7 +38,7 @@ export function AddressBand({ username }: { username: string }) {
               </Text>
               <Text as="p" display="block" color="secondary" className="mt-4 max-w-[32rem]">
                 Pick a name and your portfolio is at {portfolioHost("name")}. Your address comes with {PLAN_NAMES.premium} and{" "}
-                {PLAN_NAMES.max}; on {PLAN_NAMES.free} you can try an exhbt and preview your page first.{" "}
+                {PLAN_NAMES.max}; on {PLAN_NAMES.free} you can try an exhbt and preview your portfolio first.{" "}
                 <Link href="/pricing" className={ON_INK_LINK}>
                   Compare plans
                 </Link>
