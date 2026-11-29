@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type HTMLAttributes, type ReactNode, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
 import { publishExhbt, unpublishExhbt } from "@/app/(app)/exhbts/[id]/actions";
 import { confirmNumber, unverifiedOf } from "@/components/editor/model";
@@ -42,11 +42,27 @@ import "../css/sheets.css";
  */
 export function PublishSheet(): ReactNode {
   return (
-    <Sheet name="publish" title="Review and publish">
+    <Sheet name="publish" title="Review and publish" returnTo={reviewButton}>
       <PublishBody />
     </Sheet>
   );
 }
+
+/**
+ * Where the focus goes when the publish step closes: the top bar's "Review and publish". The sheet's own rule is
+ * "back to what opened it", which is that button wherever a press gives a button the focus; in Safari a press
+ * never does, so the button is named here. Null (and the sheet's own rule) if it is not drawn.
+ */
+const reviewButton = () => document.querySelector<HTMLElement>("[data-topbar] .xe-publish");
+
+/**
+ * Keeps the finish's own `close` events to itself. A dialog's `close` does not bubble in the page, but React hands
+ * it to the `onClose` of every dialog round it, and the editor's sheet (ui/Sheet.tsx) takes any close it hears as
+ * its own. Astryx's Dialog and BottomSheet each fire one when they are swapped for the other (the window crossing
+ * 640px, a tablet turned), which shut this sheet and took the finish with it. `onClose` is typed only on <dialog>,
+ * so the handler is spread in; the wrapper draws no box (`display: contents`).
+ */
+const KEEP_CLOSE = { onClose: (e: SyntheticEvent) => e.stopPropagation() } as HTMLAttributes<HTMLDivElement>;
 
 /** `finish`: the publish ended on the finish, so the sheet's own live panel is not drawn under it. */
 type Result = { ok: true; slug: string; changed: boolean; finish: boolean } | { ok: false; lines: string[] };
@@ -65,6 +81,9 @@ function usernameOf(liveBase: string): string | null {
   }
 }
 
+/** The first name, as the exhbt's page takes it for "Confirmed by" (components/portfolio/ProjectView.tsx). */
+const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
+
 /**
  * What the finish says of the exhbt just published: every fact from the copy that went out (`sent`) and the page's
  * own props. The address is printed on the person's own host; `url` is what Copy link copies and View it opens,
@@ -81,7 +100,7 @@ function liveFinishOf(env: PageEditorProps, sent: ExhbtDoc, slug: string, liveBa
     path: `/${slug}`,
     url: at.startsWith("/") ? `${window.location.origin}${at}` : at,
     viewHref: at,
-    checks: liveChecks(env.owner.name.split(" ")[0]!, Boolean(sent.evidence)),
+    checks: liveChecks(firstNameOf(env.owner.name), Boolean(sent.evidence)),
     preview: {
       src: `${at}/preview.png`,
       alt: `The link's preview picture: ${env.owner.name}, "${sent.title}"${headline ? `, ${headline.value}` : ""}.`,
@@ -108,13 +127,8 @@ function PublishBody() {
   const live = useLive();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
-  // The finish: what a first publish ends on. It is drawn closed and opened in the next render, as Astryx's
-  // bottom sheet (its form on a phone) needs: one drawn already open closes itself.
+  // The finish: what a first publish ends on. Null until then, and again once it has been closed.
   const [finish, setFinish] = useState<LiveFinish | null>(null);
-  const [finishOpen, setFinishOpen] = useState(false);
-  useEffect(() => {
-    if (finish) setFinishOpen(true);
-  }, [finish]);
   const published = live.status === "published";
   const flags = unverifiedOf(doc);
   const first = issues.all[0];
@@ -186,15 +200,17 @@ function PublishBody() {
     <div className="xe-sheet-stack">
       {/* A first publish ends on the finish, over the page: closing it closes this sheet with it, so the focus goes back to "Review and publish". */}
       {finish && (
-        <Finish
-          open={finishOpen}
-          words={finish}
-          onOpenChange={(open) => {
-            if (open) return;
-            setFinishOpen(false);
-            ui.close();
-          }}
-        />
+        <div className="contents" {...KEEP_CLOSE}>
+          <Finish
+            open
+            words={finish}
+            onOpenChange={(open) => {
+              if (open) return;
+              setFinish(null);
+              ui.close();
+            }}
+          />
+        </div>
       )}
       {result?.ok && justUrl && !result.finish ? (
         <div role="status" className="xe-live">

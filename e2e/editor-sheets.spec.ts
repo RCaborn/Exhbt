@@ -69,8 +69,8 @@ test.describe("review and publish", () => {
     await page.keyboard.press("Escape");
     await expect(s).toBeHidden();
     await expect(done).toHaveCount(0);
-    // (In Safari a pressed button never has the focus to be given back.)
-    if (pressFocuses) await expect(page.getByRole("button", { name: "Review and publish" })).toBeFocused();
+    // (In Safari a pressed button never has the focus to be given back: the publish sheet names the button itself.)
+    await expect(page.getByRole("button", { name: "Review and publish" })).toBeFocused();
     const title = field(page, "title");
     await title.click();
     await page.keyboard.press("End");
@@ -260,8 +260,8 @@ test.describe("every sheet", () => {
       await page.keyboard.press("Escape");
       await expect(s).toBeHidden();
       const back = name === "publish" ? "Review and publish" : name === "work" ? "Add the work" : "Review and publish";
-      // The card sheet's opener was given the focus; the other two were pressed, and in Safari a pressed button never has it to be given back.
-      if (pressFocuses || name === "card") await expect(page.getByRole("button", { name: back })).toBeFocused();
+      // The card sheet's opener was given the focus and the publish sheet names its own; the work sheet's was pressed, and in Safari a pressed button never has the focus to be given back.
+      if (pressFocuses || name !== "work") await expect(page.getByRole("button", { name: back })).toBeFocused();
     });
   }
 });

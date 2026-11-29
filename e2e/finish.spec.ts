@@ -361,6 +361,32 @@ test.describe("in the exhbt editor", () => {
     await expect(page.locator("[data-finish]")).toHaveCount(0);
   });
 
+  test("the finish stays when the window narrows past 640px and widens again; the publish sheet stays open under it; Escape gives the focus back", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await publishFirst(page);
+    const form = page.locator('[data-finish="live"]').locator("xpath=ancestor::*[@data-finish-form]");
+    await expect(form).toHaveAttribute("data-finish-form", "dialog");
+    // Narrowed (a window dragged in, a tablet turned): the finish is now Astryx's bottom sheet, and it is still there.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(form).toHaveAttribute("data-finish-form", "sheet");
+    await expect(page.locator('[data-finish="live"]')).toBeVisible();
+    expect(await sheet(page).evaluate((d: HTMLDialogElement) => d.open)).toBe(true);
+    await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+    // And widened again: a dialog, still there.
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expect(form).toHaveAttribute("data-finish-form", "dialog");
+    await expect(page.locator('[data-finish="live"]')).toBeVisible();
+    expect(await sheet(page).evaluate((d: HTMLDialogElement) => d.open)).toBe(true);
+    // Narrow once more, then Escape: the finish and the sheet close together, and the focus is back on the opener.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(form).toHaveAttribute("data-finish-form", "sheet");
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-finish="live"]')).toHaveCount(0);
+    await expect(sheet(page)).toBeHidden();
+    await expect(review(page)).toBeFocused();
+  });
+
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
