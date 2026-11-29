@@ -57,7 +57,8 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
   const name = [link.company, link.roleTitle].filter(Boolean).join(" · ");
   const isLive = link.status === "live";
 
-  // The cards on this page take the satin finish's ground and soft shadow from the theme (decision 0034).
+  // The page's cards take the satin finish's ground and soft shadow from the theme (decision 0034). The picks inside
+  // Your picks stay flat: a card inside a card does not take the finish again.
   return (
     <div className="bg-mist">
       <div className="mx-auto max-w-3xl px-4 pt-10 pb-16 sm:px-8 lg:pt-14">
@@ -138,7 +139,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
                 const t = title(p.exhbtId);
                 const others = unpicked;
                 return (
-                  <li key={p.exhbtId} className="rounded-[16px] border border-line p-4 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)]">
+                  <li key={p.exhbtId} className="rounded-[16px] border border-line p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0">
                         <span className="font-mono text-xs text-graphite">{i + 1}</span>

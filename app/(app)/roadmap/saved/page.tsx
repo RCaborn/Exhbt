@@ -81,6 +81,8 @@ export default async function SavedIdeasPage({ searchParams }: { searchParams: P
                 <li key={s.id}>
                   <IdeaCard
                     idea={s}
+                    // Here an idea lies on the page, not in another card, so it takes the satin finish (decision 0034).
+                    className="bg-surface [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)]"
                     footer={
                       <>
                         <p className="mb-3 text-sm text-graphite">

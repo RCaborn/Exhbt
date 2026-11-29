@@ -201,8 +201,8 @@ function Links({ value, onChange, problems, ready }: Props<"links">) {
 }
 
 /**
- * The form for one extra tile, with a Done button that closes it. A card that lies in the page, so it takes the satin
- * finish's ground and soft shadow from the theme (decision 0034), not the pack shadow, which is for the work.
+ * The form for one extra tile, with a Done button that closes it. It opens inside the step's card, which has the satin
+ * finish, so it lies flat (a card inside a card does not take the finish again); its ink edge says it is open.
  */
 export function TileEditor<K extends TileKind>({
   kind,
@@ -214,7 +214,7 @@ export function TileEditor<K extends TileKind>({
 }: Props<K> & { onDone: () => void }) {
   const props = { kind, value, onChange, problems, ready } as never;
   return (
-    <div className="flex h-full flex-col rounded-[16px] border border-ink bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6" data-tile-editor={kind}>
+    <div className="flex h-full flex-col rounded-[16px] border border-ink bg-surface p-5 sm:p-6" data-tile-editor={kind}>
       <h3 className="mb-3 text-[1.2rem] leading-snug font-bold tracking-[-0.015em]">{TILE_NAMES[kind]}</h3>
       {kind === "about" && <About {...(props as Props<"about">)} />}
       {(kind === "education" || kind === "experience") && <Lines {...(props as Props<"education" | "experience">)} />}
