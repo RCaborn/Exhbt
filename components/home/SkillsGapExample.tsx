@@ -59,7 +59,8 @@ export function SkillsGapExample() {
             <StartForm id="start-roadmap" tone="band" />
           </div>
         </div>
-        <div className="min-w-0 rounded-[var(--radius)] border border-line p-5 sm:p-6">
+        {/* A card that lies in the page: the satin finish's ground and soft shadow, read from the theme (decision 0034). */}
+        <div className="min-w-0 rounded-[var(--radius)] border border-line bg-surface [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] p-5 sm:p-6">
           <SkillRadar title="Amara, against a junior data analyst job" skills={radarSkills(AMARA, AMARA_PROJECTS)} showAfter note={NOTE} />
         </div>
       </div>
