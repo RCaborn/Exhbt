@@ -7,6 +7,9 @@ import { portfolioHost } from "@/lib/hosts";
  * arrows, the last one ink. Each box has a small sketch of that step, made from the product's own
  * parts (a file, the question with its highlight, sections with grips, the live address), not a
  * screenshot. A row from lg, a column with down arrows below it.
+ *
+ * Each box is a card that lies in the page, so it reads the satin finish's tokens (decision 0034): the ground that falls a
+ * whisper towards its foot and the soft shadow. Not an Astryx Card, which clips what overflows it: the arrows sit outside.
  */
 type Step = { title: string; body: string; sketch: React.ReactNode; last?: boolean };
 
@@ -40,7 +43,7 @@ export function HowItWorks({ username, fileName, question, slug }: { username: s
         <li
           key={s.title}
           data-step={i + 1}
-          className={`relative flex flex-col rounded-[20px] border ${s.last ? "border-ink bg-ink text-white" : "border-line bg-surface"}`}
+          className={`relative flex flex-col rounded-[20px] border shadow-[var(--exhbt-shadow-rest)] ${s.last ? "border-ink bg-ink text-white" : "border-line bg-surface [background-image:var(--exhbt-finish-surface)]"}`}
         >
           {/* The arrow from the step before, centred in the gap: down in the column, right in the row. */}
           {i > 0 && (

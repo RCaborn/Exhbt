@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Card } from "@astryxdesign/core/Card";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
@@ -106,16 +107,19 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             </>
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2">
+              {/* Each plan is an Astryx Card at its resting elevation, so the theme's satin finish reaches it (decision 0034). */}
               {PAID_PLANS.map((p) => (
-                <li key={p} className="flex flex-col rounded-[var(--radius-container)] border border-line bg-surface p-5">
-                  <h3>{PLAN_NAMES[p]}</h3>
-                  <p className="mt-1 text-graphite">
-                    <span className="font-mono text-ink">{PRICES[p]}</span> a {BILLING_PERIOD}
-                  </p>
-                  <FeatureList items={planFeatures(p)} className="mt-3 text-sm" />
-                  <form action={startCheckout.bind(null, p)} className="mt-auto pt-5">
-                    <Button type="submit" variant={p === "premium" ? "primary" : "secondary"}>{`Choose ${PLAN_NAMES[p]}`}</Button>
-                  </form>
+                <li key={p} className="flex">
+                  <Card padding={5} className="flex grow flex-col">
+                    <h3>{PLAN_NAMES[p]}</h3>
+                    <p className="mt-1 text-graphite">
+                      <span className="font-mono text-ink">{PRICES[p]}</span> a {BILLING_PERIOD}
+                    </p>
+                    <FeatureList items={planFeatures(p)} className="mt-3 text-sm" />
+                    <form action={startCheckout.bind(null, p)} className="mt-auto pt-5">
+                      <Button type="submit" variant={p === "premium" ? "primary" : "secondary"}>{`Choose ${PLAN_NAMES[p]}`}</Button>
+                    </form>
+                  </Card>
                 </li>
               ))}
             </ul>

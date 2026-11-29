@@ -59,18 +59,31 @@ const BODY = "mt-4 max-w-2xl space-y-4 text-graphite";
 
 export default function UniversitiesPage() {
   return (
-    <div className="mx-auto max-w-[72rem] px-4 pt-14 pb-24 sm:px-8 lg:pt-20">
-      <div className="max-w-3xl">
-        <h1 className="display">For universities</h1>
-        <p className="mt-4 text-lg text-graphite">
-          Exhbt helps students work out what a job asks for, close the gaps with real projects, and show the result to
-          employers. A licence gives every student {PLAN_NAMES.max}.
-        </p>
-        <p className="mt-8">
-          <Button href="#contact" size="lg">Talk to us</Button>
-        </p>
+    <>
+      {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}
+      <div className="[background-image:var(--exhbt-finish-ground)]">
+        <div className="mx-auto max-w-[72rem] px-4 pt-14 sm:px-8 lg:pt-20">
+          <div className="max-w-3xl">
+            <h1 className="display">For universities</h1>
+            <p className="mt-4 text-lg text-graphite">
+              Exhbt helps students work out what a job asks for, close the gaps with real projects, and show the result to
+              employers. A licence gives every student {PLAN_NAMES.max}.
+            </p>
+            <p className="mt-8">
+              <Button href="#contact" size="lg">Talk to us</Button>
+            </p>
+          </div>
+        </div>
       </div>
+      <Sections />
+    </>
+  );
+}
 
+/** The page under its top: what a licence gives, and the form. */
+function Sections() {
+  return (
+    <div className="mx-auto max-w-[72rem] px-4 pb-24 sm:px-8">
       <section aria-labelledby="roadmap" className={SECTION}>
         <h2 id="roadmap" className="display-2">A roadmap for the job they want</h2>
         <div className={BODY}>

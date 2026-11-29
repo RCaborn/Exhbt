@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Card } from "@astryxdesign/core/Card";
 import { WaitlistForm } from "@/components/waitlist/WaitlistForm";
 import {
   BILLING_PERIOD,
@@ -41,30 +42,49 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 const { free, premium, max } = ENTITLEMENTS;
 
-/** One treatment for every plan: a white card, a hairline edge. The chosen plan is marked by a darker edge, nothing else. */
-const CARD = "flex flex-col rounded-[var(--radius-container)] bg-surface p-7";
+/**
+ * One treatment for every plan: an Astryx Card at its resting elevation, so it takes the theme's satin finish (decision
+ * 0034): a hairline edge, a ground that falls a whisper towards its foot, a soft shadow. The chosen plan is marked by a
+ * darker edge, nothing else. The card sits in the plan's own section, which keeps the plan's id and its heading.
+ */
+const CARD = "flex flex-col";
 
 export default async function PricingPage(props: Props) {
   const sell = await selling(props);
   return (
-    <div className="mx-auto max-w-[76rem] px-4 pt-14 pb-24 sm:px-8 lg:pt-20">
-      <div className="max-w-2xl">
-        <h1 className="display">Pricing</h1>
-        <p className="mt-4 text-lg text-graphite">
-          The roadmap is free, and so is trying an exhbt. {PLAN_NAMES.premium} puts your exhbts online at your address, and{" "}
-          {PLAN_NAMES.max} {maxExtra(sell)}. Employers never pay.
-        </p>
-      </div>
-
-      <div className="mt-12 grid gap-4 lg:grid-cols-3 lg:items-start">
-        <section aria-labelledby="tier-free" className={`${CARD} border border-line`}>
-          <h2 id="tier-free" className="text-[1.375rem]">{PLAN_NAMES.free}</h2>
-          <p className="mt-2 text-[2.6rem] leading-none font-extrabold tracking-[-0.03em]">{PRICES.free}</p>
-          <p className="mt-3 text-graphite">Start here. No card, nothing to install. Anything you build stays private: publishing to a public address comes with {PLAN_NAMES.premium} and {PLAN_NAMES.max}.</p>
-          <FeatureList items={marketingFeatures("free")} className="mt-5" />
-          <div className="pt-6">
-            <Button href="/roadmap/new">Build your roadmap</Button>
+    <>
+      {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}
+      <div className="[background-image:var(--exhbt-finish-ground)]">
+        <div className="mx-auto max-w-[76rem] px-4 pt-14 sm:px-8 lg:pt-20">
+          <div className="max-w-2xl">
+            <h1 className="display">Pricing</h1>
+            <p className="mt-4 text-lg text-graphite">
+              The roadmap is free, and so is trying an exhbt. {PLAN_NAMES.premium} puts your exhbts online at your address, and{" "}
+              {PLAN_NAMES.max} {maxExtra(sell)}. Employers never pay.
+            </p>
           </div>
+        </div>
+      </div>
+      <Plans sell={sell} />
+    </>
+  );
+}
+
+/** The page under its top: the plans, who else it is for, and the questions. */
+function Plans({ sell }: { sell: boolean }) {
+  return (
+    <div className="mx-auto max-w-[76rem] px-4 pb-24 sm:px-8">
+      <div className="mt-12 grid gap-4 lg:grid-cols-3 lg:items-start">
+        <section aria-labelledby="tier-free">
+          <Card className={CARD}>
+            <h2 id="tier-free" className="text-[1.375rem]">{PLAN_NAMES.free}</h2>
+            <p className="mt-2 text-[2.6rem] leading-none font-extrabold tracking-[-0.03em]">{PRICES.free}</p>
+            <p className="mt-3 text-graphite">Start here. No card, nothing to install. Anything you build stays private: publishing to a public address comes with {PLAN_NAMES.premium} and {PLAN_NAMES.max}.</p>
+            <FeatureList items={marketingFeatures("free")} className="mt-5" />
+            <div className="pt-6">
+              <Button href="/roadmap/new">Build your roadmap</Button>
+            </div>
+          </Card>
         </section>
 
         <Tier
@@ -86,19 +106,20 @@ export default async function PricingPage(props: Props) {
         />
       </div>
 
+      {/* Two more cards that lie in the page, with the plans' finish (decision 0034). */}
       <section aria-labelledby="others" className="mt-16 grid gap-4 md:grid-cols-2">
-        <div className="rounded-[var(--radius-container)] border border-line bg-surface p-7">
+        <Card>
           <h2 id="others" className="text-[1.375rem]">Universities</h2>
           <p className="mt-2 text-graphite">
             A university licence gives every student {PLAN_NAMES.max}.
           </p>
           <Link href="/universities" className="link mt-4 inline-block font-semibold">For universities</Link>
-        </div>
-        <div className="rounded-[var(--radius-container)] border border-line bg-surface p-7">
+        </Card>
+        <Card>
           <h2 className="text-[1.375rem]">Employers</h2>
           <p className="mt-2 text-graphite">Always free. Open any link a candidate sends you; no account needed.</p>
           <Link href="/how-to-read-an-exhbt" className="link mt-4 inline-block font-semibold">How to read an exhbt</Link>
-        </div>
+        </Card>
       </section>
 
       <section aria-labelledby="faq" className="mt-20 grid gap-12 border-t border-line pt-12 lg:grid-cols-[18rem_1fr]">
@@ -161,32 +182,30 @@ function Tier({
   sell: boolean;
 }) {
   return (
-    <section
-      id={id}
-      aria-labelledby={`tier-${id}`}
-      className={`${CARD} scroll-mt-8 ${featured ? "border-2 border-ink" : "border border-line"}`}
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 id={`tier-${id}`} className="text-[1.375rem]">{name}</h2>
-        {!sell && <span className="chip">Coming soon</span>}
-      </div>
-      <p className="mt-2 text-[2.6rem] leading-none font-extrabold tracking-[-0.03em]">
-        {PRICES[id]}
-        <span className="ml-1 text-base font-semibold tracking-normal text-graphite">a {BILLING_PERIOD}</span>
-      </p>
-      <p className="mt-3 text-graphite">{summary}</p>
-      <FeatureList items={marketingFeatures(id)} className="mt-5" />
-      {sell ? (
-        <div className="mt-auto pt-7">
-          {/* Billing sends anyone signed out to sign in first, then back (app/(app)/account/billing). */}
-          <Button href="/account/billing" variant={featured ? "primary" : "secondary"}>{`Choose ${name}`}</Button>
+    <section id={id} aria-labelledby={`tier-${id}`} className="scroll-mt-8">
+      <Card className={featured ? `${CARD} border-2 border-ink` : CARD}>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 id={`tier-${id}`} className="text-[1.375rem]">{name}</h2>
+          {!sell && <span className="chip">Coming soon</span>}
         </div>
-      ) : (
-        <div className="mt-auto pt-7">
-          <p className="mb-2 text-sm font-semibold">Join the waitlist</p>
-          <WaitlistForm source={`pricing-${id}`} interest={id} />
-        </div>
-      )}
+        <p className="mt-2 text-[2.6rem] leading-none font-extrabold tracking-[-0.03em]">
+          {PRICES[id]}
+          <span className="ml-1 text-base font-semibold tracking-normal text-graphite">a {BILLING_PERIOD}</span>
+        </p>
+        <p className="mt-3 text-graphite">{summary}</p>
+        <FeatureList items={marketingFeatures(id)} className="mt-5" />
+        {sell ? (
+          <div className="mt-auto pt-7">
+            {/* Billing sends anyone signed out to sign in first, then back (app/(app)/account/billing). */}
+            <Button href="/account/billing" variant={featured ? "primary" : "secondary"}>{`Choose ${name}`}</Button>
+          </div>
+        ) : (
+          <div className="mt-auto pt-7">
+            <p className="mb-2 text-sm font-semibold">Join the waitlist</p>
+            <WaitlistForm source={`pricing-${id}`} interest={id} />
+          </div>
+        )}
+      </Card>
     </section>
   );
 }

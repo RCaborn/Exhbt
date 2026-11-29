@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { Card } from "@astryxdesign/core/Card";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
@@ -45,12 +46,15 @@ export default async function AccountPage() {
 
       {phase2 && username && (
         <PageSection id="address" title="Your portfolio address">
-          <p className="break-all">
-            <a href={portfolioHref(username, host)} className="link font-semibold">{portfolioHost(username)}</a>
-          </p>
-          <div className="mt-3">
-            <CopyLink href={portfolioHref(username, host)} size="sm" />
-          </div>
+          {/* The address stands alone, so it is a card that lies in the page: an Astryx Card, with the satin finish (decision 0034). */}
+          <Card padding={5}>
+            <p className="break-all">
+              <a href={portfolioHref(username, host)} className="link font-semibold">{portfolioHost(username)}</a>
+            </p>
+            <div className="mt-3">
+              <CopyLink href={portfolioHref(username, host)} size="sm" />
+            </div>
+          </Card>
         </PageSection>
       )}
 
