@@ -199,9 +199,9 @@ test("a reset says the same thing whether or not the address has an account", as
  * (lib/roadmap-keep.ts). The roadmap was made signed out, so only this browser's cookie opens it. With Supabase the
  * address is confirmed by a link that works on any device; here an account is signed in straight away, and the email
  * link opens wherever it is pasted. Either way the roadmap must go with the account, not stay behind.
- * These cases open the sign-up that the gate's "Create an account" link used to open, with the ideas as the way back.
- * That link has gone (components/roadmap/ProjectsGate.tsx says why), and What next's "Log in" still leads to a sign-up,
- * or to the email link, before the gate is sent.
+ * The gate's "Create an account" link has gone (components/roadmap/ProjectsGate.tsx says why). Before the gate is sent,
+ * What next's "Log in" still leads to a sign-up, or to the email link: the first case goes that way, as a person does;
+ * the others open the sign-up or the link form with the ideas as the way back.
  */
 test.describe("signing up from the roadmap gate", () => {
   // Each builds a roadmap or two and signs in from more than one browser.
@@ -226,12 +226,27 @@ test.describe("signing up from the roadmap gate", () => {
     return { path, role };
   }
 
-  /** The sign-up the gate's "Create an account" link used to open, with this address and the ideas as the way back; then the password twice. */
-  async function signUpFromGate(page: Page, path: string, email: string) {
-    await page.goto(`/login/new?next=${encodeURIComponent(`${path}?view=projects`)}&email=${encodeURIComponent(email)}`);
+  /**
+   * From the gate to a sign-up the way a person goes, before the gate has an address: the What next view, its "Log in",
+   * then Log in's "Create an account". Each keeps the way back, the roadmap itself (no view, no address). Then this
+   * address and the password twice.
+   */
+  async function signUpFromWhatNext(page: Page, path: string, email: string) {
+    await page.getByRole("navigation", { name: "Roadmap sections" }).getByRole("link", { name: "What next" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "What next" })).toBeVisible();
+    // Not past the gate, so What next's Add an exhbt is the plain one (it opens Create an account itself).
+    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveAttribute("href", "/exhbts/new");
+    await page.locator("#main").getByRole("link", { name: "Log in", exact: true }).click();
+    await page.waitForURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get("next")).toBe(path);
+    const create = page.locator("#main").getByRole("link", { name: "Create an account", exact: true });
+    const to = new URL((await create.getAttribute("href"))!, "http://localhost");
+    expect([to.pathname, to.searchParams.get("next"), to.searchParams.get("email")]).toEqual(["/login/new", path, null]);
+    await create.click();
     await page.waitForURL(/\/login\/new\?/);
+    expect(new URL(page.url()).searchParams.get("next")).toBe(path);
     await expect(page.locator("form[data-ready=true]")).toBeAttached();
-    await expect(page.getByLabel("Email address")).toHaveValue(email);
+    await page.getByLabel("Email address").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByLabel("Confirm password").fill(PASSWORD);
     await page.getByRole("button", { name: "Create account" }).click();
@@ -250,9 +265,11 @@ test.describe("signing up from the roadmap gate", () => {
   test("the roadmap goes with the new account: another browser signed in as it opens the roadmap and lists it; one someone owns is never handed on", async ({ page, browser }) => {
     const { path, role } = await atGate(page, "keep");
     const email = uniqueEmail("gatekeep");
-    await signUpFromGate(page, path, email);
-    // Back on the ideas, signed in: the roadmap is the account's, so they are open.
-    await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
+    await signUpFromWhatNext(page, path, email);
+    // Back on the roadmap, logged in: it is the account's, so its ideas are open.
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible();
+    await page.goto(`${path}?view=projects`);
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
 
     // Another browser, none of this one's cookies: logged in as the new account, the roadmap opens and is listed.
