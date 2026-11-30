@@ -407,8 +407,9 @@ test.describe("Exhbt tiles", () => {
   test("a draft in the band says it is checked when published, not that it was, on the page and in the loading view; a live one says it was checked", async ({ page }) => {
     // Free: no exhbt can be published, so each is a draft only its owner sees, and our checks run only at a publish.
     await openEditor(page, fresh({ ...fullFixture("pp-full", null, "free"), featured: "library" }, "bandcheck"));
+    // The band's frame holds its tile's chip, over the band; the band holds the line.
+    await expect(frame(page, "featured").locator("[data-pe-chip=draft]")).toHaveText("Draft");
     const band = page.locator(`${READY} [data-section="featured"]`);
-    await expect(band.locator("[data-pe-chip=draft]")).toHaveText("Draft");
     await expect(band.locator('[data-checks="when-published"]')).toHaveText("Checked when published");
     await expect(band.getByText(/Checked by exhbt|and checked/)).toHaveCount(0);
     expect(await lowContrast(page, `${READY} [data-section="featured"] [data-checks="when-published"]`), "readable on the band").toEqual([]);
@@ -436,7 +437,8 @@ test.describe("Exhbt tiles", () => {
     // Live on a paid plan: our checks ran when it was published, and the band says so, as a visitor's page does.
     await openEditor(page, fresh(FULL, "bandchecklive"));
     const live = page.locator(`${READY} [data-section="featured"]`);
-    await expect(live.locator("[data-pe-chip=draft]")).toHaveCount(0);
+    await expect(frame(page, "featured")).toBeVisible();
+    await expect(frame(page, "featured").locator("[data-pe-chip=draft]")).toHaveCount(0);
     await expect(live.locator('[data-checks="when-published"]')).toHaveCount(0);
     await expect(live.getByText(/^(Source attached and checked|Checked by exhbt)$/)).toBeVisible();
   });

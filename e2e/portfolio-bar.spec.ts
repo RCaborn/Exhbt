@@ -576,7 +576,7 @@ test.describe("The green button while payments aren't open", () => {
     await expect(page.locator(`${READY} [data-owner="add"]`)).toHaveAttribute("data-full", "true");
     await expect(bar(page).locator("[data-bar-primary]")).toHaveAttribute("data-bar-primary", "visitor");
     await expect(t.getByRole("link", { name: "Add an exhbt" })).toHaveCount(0);
-    await expect(t.getByRole("button", { name: "Claim your address" })).toHaveCount(0);
+    await expect(t.getByRole("button", { name: /^(Claim your address|Share)$/ })).toHaveCount(0);
     // One See as a visitor in the row: the green one, not the plain one beside it as well.
     await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toHaveCount(1);
     await expect(page.getByTestId("see-as-visitor")).toHaveCount(0);
@@ -589,8 +589,9 @@ test.describe("The green button while payments aren't open", () => {
     await expect.poll(() => page.evaluate(() => window.__portfolioEditor!.ui().visitor)).toBe(false);
     await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toBeVisible();
 
+    // The address is in the menu. This person was seeded with one (e2e/portfolio-editor.ts, seed), so it is Share there.
     await t.getByRole("button", { name: "More", exact: true }).click();
-    await expect(page.getByRole("menuitem", { name: "Claim your address", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Share", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
 
     // At 700 the rest of the row folds into the menu, but See as a visitor stays the green button, and is not in the menu too.
@@ -598,7 +599,7 @@ test.describe("The green button while payments aren't open", () => {
     await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toBeVisible();
     await t.getByRole("button", { name: "More", exact: true }).click();
     const menu = page.getByRole("menu");
-    for (const name of ["Undo", "Look", "Job links", "Claim your address", "Team projects"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    for (const name of ["Undo", "Look", "Job links", "Share", "Team projects"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: /See as a visitor|Back to editing/ })).toHaveCount(0);
   });
 
