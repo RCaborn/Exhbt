@@ -7,6 +7,7 @@ import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { readInvite, titleOf } from "@/lib/team";
+import { logOut } from "../../login/log-out";
 import { AcceptForm } from "./AcceptForm";
 
 export const metadata: Metadata = { title: "Join a team project", robots: { index: false } };
@@ -118,9 +119,10 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
           It went to {masked(view.invite.email)}, and you&apos;re logged in as {user.email}. Log in with the address it went to, then open the
           link again.
         </p>
-        <div className="mt-6">
-          <Button href={login}>Log in with that address</Button>
-        </div>
+        {/* Log in never shows its form to someone logged in, so this logs them out first, then opens it, coming back here. */}
+        <form action={logOut.bind(null, login)} className="mt-6">
+          <Button type="submit">Log in with that address</Button>
+        </form>
       </>,
     );
   }
