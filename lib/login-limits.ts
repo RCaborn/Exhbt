@@ -3,23 +3,25 @@
  * tested directly (e2e/password-login.spec.ts); app/(app)/login/actions.ts counts, logs and asks these.
  *
  * Each is counted over the last hour two ways. Per connection: a hash of the network address, which a room of students
- * on one campus Wi-Fi, or one phone network, can share, so these numbers are generous. And per connection and address
- * (or name) typed, hashed together: that is what stops one inbox being flooded or one account being guessed at. It is
+ * on one campus Wi-Fi, or one phone network, can share, so these numbers are generous. And per connection and inbox (or
+ * account) typed, hashed together: that is what stops one inbox being flooded or one account being guessed at. It is
  * the pair that is counted, never the address alone, so nobody on another network can use up someone's emails or lock
  * them out of their account (usernames are public).
  *
- * Both counts are taken before anything looks the address up, and a try is counted whether or not the address is an
- * account's, so a refusal, and when it comes, says nothing about whether there is an account.
+ * Every count is taken before anything looks the address up, and every request that gets past the counts is counted,
+ * whether or not the address is an account's and whatever happens next, so a refusal, and when it comes, says nothing
+ * about whether there is an account. Create account counts as a log-in try for the address's account (on the live site
+ * it tries the password when the address is already an account) and as an email to its inbox (it sends a confirmation).
  */
 
 export type Limits = {
   /** Emails from one connection in an hour: an email link, a password reset, a sign-up's confirmation. */
   emailsPerConnection: number;
-  /** Emails to one address from one connection in an hour. */
+  /** Emails to one inbox from one connection in an hour. */
   emailsPerAddress: number;
   /** Log-in tries from one connection in an hour. Sign-ups and new passwords count here too. */
   triesPerConnection: number;
-  /** Log-in tries for one account (the email or username typed) from one connection in an hour. */
+  /** Log-in tries for one account (the email or username typed) from one connection in an hour. Sign-ups count here too. */
   triesPerAccount: number;
 };
 
@@ -37,13 +39,32 @@ export function limitsFor(env: { NODE_ENV?: string; EXHBT_LOGINS_PER_HOUR?: stri
 }
 
 /**
+ * The inbox an address reaches, for the count of emails to it: lower-cased, with no "+tag" after the name, because most
+ * mail services (Gmail, Outlook, university mail on either) deliver sam+1@ to sam@; and on Gmail with no dots in the
+ * name, googlemail.com being gmail.com. So sam+1@gmail.com, s.am@gmail.com and sam@googlemail.com are one inbox and
+ * share its emails. Two addresses that are really two inboxes can share a count too; that costs only an email or two.
+ */
+export function inbox(address: string): string {
+  const s = address.trim().toLowerCase();
+  const at = s.lastIndexOf("@");
+  if (at < 1) return s;
+  let name = s.slice(0, at);
+  let domain = s.slice(at + 1);
+  const plus = name.indexOf("+");
+  if (plus > 0) name = name.slice(0, plus);
+  if (domain === "googlemail.com") domain = "gmail.com";
+  if (domain === "gmail.com") name = name.replace(/\./g, "");
+  return `${name}@${domain}`;
+}
+
+/**
  * What is hashed (the HMAC in lib/access.ts) for a count per connection and address: the kind, the connection's own
- * hash and the address or name as typed, trimmed and lower-cased. The kind keeps the email and log-in counts apart, and
- * neither can equal a connection's own hash, which is of "ip:" and the network address (callerIpHash). The address is
- * never stored.
+ * hash, and for an email the inbox (inbox), for a log-in the email or username as typed, trimmed and lower-cased (an
+ * address with a "+tag" is its own account). The kind keeps the email and log-in counts apart, and neither can equal a
+ * connection's own hash, which is of "ip:" and the network address (callerIpHash). The address is never stored.
  */
 export function pairInput(kind: "email" | "login", connection: string, typed: string): string {
-  return `${kind}:${connection}:${typed.trim().toLowerCase()}`;
+  return `${kind}:${connection}:${kind === "email" ? inbox(typed) : typed.trim().toLowerCase()}`;
 }
 
 export const TOO_MANY_EMAILS = "Too many emails from this connection. Please try again in an hour.";
@@ -53,7 +74,7 @@ export const TOO_MANY_TRIES = "Too many attempts from this connection. Please tr
 export const TRIES_FOR_ACCOUNT =
   "Too many tries for this account from this connection. Please try again in an hour, or log in with a link we email you.";
 
-/** How many in the last hour: from this connection, and from it for this address or name. */
+/** How many in the last hour: from this connection, and from it for this inbox or account. */
 export type Counts = { connection: number; pair: number };
 
 /**
@@ -71,6 +92,27 @@ export function logInRefusal(counts: Counts, limits: Limits): { limit: "connecti
   if (counts.connection >= limits.triesPerConnection) return { limit: "connection", error: TOO_MANY_TRIES };
   if (counts.pair >= limits.triesPerAccount) return { limit: "account", error: TRIES_FOR_ACCOUNT };
   return null;
+}
+
+/**
+ * Whether Create account may go, being a log-in try and an email both: the log-in limits are asked first, so one account
+ * tried too often gets the same answer here as on Log in, with "Email me a link".
+ */
+export function signUpRefusal(
+  tries: Counts,
+  emails: Counts,
+  limits: Limits,
+): { limit: "connection" | "account" | "address"; error: string } | null {
+  return logInRefusal(tries, limits) ?? emailRefusal(emails, limits);
+}
+
+/**
+ * The counts a second look decides on, once this request's own rows are logged: those rows taken off, so what is left
+ * is everyone else's, those sent at the same moment as this one included. Requests sent together all read the first
+ * counts before any is logged; this is what refuses those of them past the limit.
+ */
+export function othersThan(counts: number[]): number[] {
+  return counts.map((n) => Math.max(0, n - 1));
 }
 
 /**

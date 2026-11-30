@@ -18,7 +18,8 @@ const SETTINGS: { setting: Setting; logIn: string; signUp: string; password: str
   { setting: "page", logIn: "/portfolio", signUp: "/portfolio", password: "/portfolio", nav: ["Your portfolio", "Roadmaps"] },
 ];
 
-const uniqueEmail = (tag: string) => `${tag}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
+/** The unique part before the "+": the log-in pages' email limit reads sam+1@ and sam+2@ as one inbox (lib/login-limits.ts). */
+const uniqueEmail = (tag: string) => `${tag}${Date.now()}${Math.floor(Math.random() * 1e4)}+e2e@example.com`;
 const PASSWORD = "correct-horse";
 
 /** Stands in for EXHBT_PORTFOLIO in this browser. It must be set again after the cookies are cleared. */

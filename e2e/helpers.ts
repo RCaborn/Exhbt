@@ -4,7 +4,11 @@ export const SAMPLE_CV =
   "Amara Okafor. BSc Data Science, University of Example, 2026. Final-year project on appointment reminders " +
   "using Python and pandas, with a logistic regression across 14,000 records. Part-time retail supervisor, 2023-2025.";
 
-export const uniqueEmail = (tag = "test") => `${tag}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
+/**
+ * A new address, with a "+" in it as many have. The unique part comes before the "+": the log-in pages count emails to
+ * an inbox, and read sam+1@ and sam+2@ as one (lib/login-limits.ts, inbox), so two tests' addresses must differ before it.
+ */
+export const uniqueEmail = (tag = "test") => `${tag}${Date.now()}${Math.floor(Math.random() * 1e4)}+e2e@example.com`;
 
 /** The builder's three steps, as its stepper names them (app/(app)/roadmap/new/RoadmapWizard.tsx). */
 export const ROADMAP_STEPS = ["The job", "Your CV", "Where you are"] as const;

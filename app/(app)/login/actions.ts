@@ -5,11 +5,11 @@ import { z } from "zod/v4";
 import { callerIpHash, callerPairHashes } from "@/lib/access";
 import { safeNext, sendMagicLink } from "@/lib/auth";
 import { checkEmailHref, emailLinkHref } from "@/lib/auth-links";
-import { addressToFill, emailRefusal, limitsFor, logInRefusal } from "@/lib/login-limits";
+import { addressToFill, emailRefusal, limitsFor, logInRefusal, othersThan, signUpRefusal } from "@/lib/login-limits";
 import { createAccount, EXISTS, saveNewPassword, sendPasswordReset, signInWithIdentifier } from "@/lib/password-auth";
 import { loginIdentifierProblem, passwordProblem } from "@/lib/passwords";
 import { keepRoadmapFor } from "@/lib/roadmap-keep";
-import { getStore } from "@/lib/store";
+import { getStore, type EventName } from "@/lib/store";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -29,42 +29,38 @@ function devLoginUrl(email: string, next: string) {
 
 /**
  * `emailLink`: "Email me a link" for the address typed, coming back to the same next. With Create account's "already
- * exists", and with Log in's answer when one account has had too many tries from this connection.
+ * exists", and with the answer on Log in or Create account when one account has had too many tries from this connection.
  */
 export type FormState = { error?: string; continueTo?: string; emailLink?: string } | undefined;
 
+/** One count: the event name and the hash in its props.ipHash (a connection's, or a connection's with an address). */
+type Count = { name: EventName; ipHash: string };
+
 /**
- * This connection's log-in tries, for a sign-up or a new password: they count here and in no per-account count.
- * `refusal` is what the page says when it is full. `record` counts one try; call it once nothing else refuses.
+ * Counts these over the last hour and asks `decide`; if it allows, logs one of each and asks again with this one's own
+ * rows taken off (othersThan). Requests sent at the same moment all read the first counts before any is logged, so the
+ * second look, which holds them, is what refuses those past the limit; their rows stay counted. A refusal at the first
+ * look logs nothing, so refusals never use up the allowance. Gives the refusal, or null once this one is counted.
  */
-async function triesFromConnection() {
-  const ipHash = await callerIpHash();
+async function limited<R>(counts: Count[], decide: (counted: number[]) => R | null): Promise<R | null> {
   const store = getStore();
-  const tries = await store.countRecentEvents("login_attempt", ipHash, 1);
-  return {
-    refusal: logInRefusal({ connection: tries, pair: 0 }, LIMITS)?.error ?? null,
-    record: () => store.logEvent("login_attempt", null, { ipHash }),
-  };
+  const look = () => Promise.all(counts.map((c) => store.countRecentEvents(c.name, c.ipHash, 1)));
+  const refused = decide(await look());
+  if (refused) return refused;
+  await Promise.all(counts.map((c) => store.logEvent(c.name, null, { ipHash: c.ipHash })));
+  return decide(othersThan(await look()));
 }
 
 /**
- * The two counts an email to this address goes in: this connection's, and this connection's with the address (a hash,
- * never the address). `refusal` is what the page says when one is full. `record` counts one email in both: a link or a
- * reset as soon as it is allowed, before anything looks the address up; a sign-up's confirmation once it has gone.
+ * An email to this address: counted from this connection, and from it to the address's inbox (a hash, never the
+ * address). A link or a reset is counted as soon as it is allowed, before anything looks the address up.
  */
-async function emailCounts(address: string) {
+async function emailLimits(address: string) {
   const { connection, pair } = await callerPairHashes("email", address);
-  const store = getStore();
-  const [fromConnection, toAddress] = await Promise.all([
-    store.countRecentEvents("login_link_sent", connection, 1),
-    store.countRecentEvents("login_link_sent_pair", pair, 1),
-  ]);
-  return {
-    refusal: emailRefusal({ connection: fromConnection, pair: toAddress }, LIMITS)?.error ?? null,
-    record: async () => {
-      await Promise.all([store.logEvent("login_link_sent", null, { ipHash: connection }), store.logEvent("login_link_sent_pair", null, { ipHash: pair })]);
-    },
-  };
+  return limited(
+    [{ name: "login_link_sent", ipHash: connection }, { name: "login_link_sent_pair", ipHash: pair }],
+    ([fromConnection, toInbox]) => emailRefusal({ connection: fromConnection, pair: toInbox }, LIMITS),
+  );
 }
 
 export async function login(_prev: FormState, form: FormData): Promise<FormState> {
@@ -77,16 +73,13 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   // Counted per connection, and per connection and the email or username typed, before anything looks the account up:
   // the answer is the same whether or not there is one, and nobody elsewhere can use up this account's tries.
   const { connection, pair } = await callerPairHashes("login", identifier);
-  const store = getStore();
-  const [fromConnection, forAccount] = await Promise.all([
-    store.countRecentEvents("login_attempt", connection, 1),
-    store.countRecentEvents("login_attempt_pair", pair, 1),
-  ]);
-  const refused = logInRefusal({ connection: fromConnection, pair: forAccount }, LIMITS);
+  const refused = await limited(
+    [{ name: "login_attempt", ipHash: connection }, { name: "login_attempt_pair", ipHash: pair }],
+    ([fromConnection, forAccount]) => logInRefusal({ connection: fromConnection, pair: forAccount }, LIMITS),
+  );
   if (refused) {
     return { error: refused.error, emailLink: refused.limit === "account" ? emailLinkHref(next, addressToFill(identifier)) : undefined };
   }
-  await Promise.all([store.logEvent("login_attempt", null, { ipHash: connection }), store.logEvent("login_attempt_pair", null, { ipHash: pair })]);
   let devLogin: string | undefined;
   try {
     const result = await signInWithIdentifier(identifier, password);
@@ -107,15 +100,24 @@ export async function signup(_prev: FormState, form: FormData): Promise<FormStat
   if (password !== confirm) return { error: "Those passwords don't match." };
   const problem = passwordProblem(password, email.data);
   if (problem) return { error: problem };
-  const tries = await triesFromConnection();
-  if (tries.refusal) return { error: tries.refusal };
-  // The confirmation email's limits, asked before the address is looked up, so the answer is the same whether or not it
-  // is an account's. An email is counted only when one is sent (pending): a sign-up that logs in, or is told the address
-  // is already an account, sends nothing.
-  const emails = await emailCounts(email.data);
-  if (emails.refusal) return { error: emails.refusal };
-  await tries.record();
   const next = safeNext(String(form.get("next") ?? ""), landingAfterSignIn("sign-up", await portfolioKindForEveryone(), isPhase2Enabled()));
+  // Create account is a log-in try for the address's account (on the live site, when the address is already an
+  // account, the password typed is tried) and an email to its inbox (the confirmation). All four are counted before
+  // anything looks the address up or sends, so the answer is the same whatever the account state; a sign-up that logs
+  // in, or is told the address is already an account, has used a try and an email too.
+  const tries = await callerPairHashes("login", email.data);
+  const emails = await callerPairHashes("email", email.data);
+  const refused = await limited(
+    [
+      { name: "login_attempt", ipHash: tries.connection },
+      { name: "login_attempt_pair", ipHash: tries.pair },
+      { name: "login_link_sent", ipHash: emails.connection },
+      { name: "login_link_sent_pair", ipHash: emails.pair },
+    ],
+    ([fromConnection, forAccount, sentFromConnection, toInbox]) =>
+      signUpRefusal({ connection: fromConnection, pair: forAccount }, { connection: sentFromConnection, pair: toInbox }, LIMITS),
+  );
+  if (refused) return { error: refused.error, emailLink: refused.limit === "account" ? emailLinkHref(next, email.data) : undefined };
   let pending = false;
   let devLogin: string | undefined;
   try {
@@ -128,7 +130,6 @@ export async function signup(_prev: FormState, form: FormData): Promise<FormStat
     return { error: LATER };
   }
   if (pending) {
-    await emails.record();
     // "Check your email" carries next, so its links back to this form keep it (the email's own link already does).
     redirect(checkEmailHref(email.data, "confirm", next));
   }
@@ -139,9 +140,8 @@ export async function signup(_prev: FormState, form: FormData): Promise<FormStat
 export async function requestReset(_prev: FormState, form: FormData): Promise<FormState> {
   const email = z.email().safeParse(String(form.get("email") ?? "").trim().toLowerCase());
   if (!email.success) return { error: "Enter a valid email address." };
-  const emails = await emailCounts(email.data);
-  if (emails.refusal) return { error: emails.refusal };
-  await emails.record();
+  const refused = await emailLimits(email.data);
+  if (refused) return { error: refused.error };
   let devLink: string | undefined;
   try {
     const result = await sendPasswordReset(email.data);
@@ -160,9 +160,11 @@ export async function savePassword(_prev: FormState, form: FormData): Promise<Fo
   const password = String(form.get("password") ?? "");
   const confirm = String(form.get("confirm") ?? "");
   if (password !== confirm) return { error: "Those passwords don't match." };
-  const tries = await triesFromConnection();
-  if (tries.refusal) return { error: tries.refusal };
-  await tries.record();
+  // Counted per connection only: a new password is for the account the link or the session is for, not one typed.
+  const refused = await limited([{ name: "login_attempt", ipHash: await callerIpHash() }], ([fromConnection]) =>
+    logInRefusal({ connection: fromConnection, pair: 0 }, LIMITS),
+  );
+  if (refused) return { error: refused.error };
   const token = String(form.get("token") ?? "") || null;
   let devLogin: string | undefined;
   try {
@@ -187,9 +189,8 @@ export async function savePassword(_prev: FormState, form: FormData): Promise<Fo
 export async function requestLink(_prev: FormState, form: FormData): Promise<FormState> {
   const email = z.email().safeParse(String(form.get("email") ?? "").trim().toLowerCase());
   if (!email.success) return { error: "Enter a valid email address." };
-  const emails = await emailCounts(email.data);
-  if (emails.refusal) return { error: emails.refusal };
-  await emails.record();
+  const refused = await emailLimits(email.data);
+  if (refused) return { error: refused.error };
   const next = safeNext(String(form.get("next") ?? ""), landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
   let devLink: string | undefined;
   try {
