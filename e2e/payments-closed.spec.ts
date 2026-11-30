@@ -248,18 +248,23 @@ test.describe("adding an exhbt and the list", () => {
     await above(note, main.getByText("Nothing here yet. Your first exhbt will show here."));
   });
 
-  test("the full list on Free: the exhbt first, then the Free line and how many the plan holds; no move to Premium", async ({ page }) => {
+  test("the full list on Free: the exhbt first, then the Free line alone; no move to Premium, and nothing telling them to delete it", async ({ page }) => {
     const username = freshName("closedfull");
-    expect((await page.request.get(`/dev/portfolio?username=${username}&plan=free&count=1`, { maxRedirects: 0 })).status()).toBe(307);
+    const n = ENTITLEMENTS.free.exhbts;
+    expect((await page.request.get(`/dev/portfolio?username=${username}&plan=free&count=${n}`, { maxRedirects: 0 })).status()).toBe(307);
     await closePayments(page);
     await page.goto(`/auth/dev?email=${username}@example.com&next=/exhbts`);
     const main = page.locator("#main");
     const item = page.getByRole("list", { name: "Your exhbts, in portfolio order" }).getByRole("listitem");
-    await expect(item).toHaveCount(1);
-    const n = ENTITLEMENTS.free.exhbts;
+    await expect(item).toHaveCount(n);
+    // One line under the exhbt: the chooser's. How many Free holds is said once, above the list; how to make room is
+    // said where another is started (the chooser's full screen, checked below).
     const notes = page.locator("[data-plan-notes]");
-    await expect(notes.locator("p")).toHaveText([FREE_LINE, `Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${n === 1 ? "it" : "one"} to start another.`]);
-    await above(item, notes);
+    await expect(notes.locator("p")).toHaveText([FREE_LINE]);
+    await expect(page.locator("[data-plan-full]")).toHaveCount(0);
+    await expect(main.getByText(/Delete (it|one) to start another/)).toHaveCount(0);
+    await expect(main.getByText(`${n} of ${n} used on ${PLAN_NAMES.free}`, { exact: true })).toBeVisible();
+    await above(item.last(), notes);
     // One line for the plan box, and no offer of a plan that nobody can buy.
     await expect(page.locator('section[aria-labelledby="preview-only"]')).toHaveCount(0);
     await expect(main.getByText(/move to/i)).toHaveCount(0);

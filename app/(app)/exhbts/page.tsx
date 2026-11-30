@@ -85,12 +85,16 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
 
   // While nobody can pay, after the person's own exhbts, and no plan to move to (shots 062, 021, 072 offered Premium,
   // then withdrew it). With none yet, nothing: the chooser says the Free line before anyone starts. With some, on Free,
-  // that line. With the plan full, how many it holds and that deleting one makes room.
+  // that line, and nothing more: Free holds as many as it has the moment its first is made, and the line above the
+  // list already says so ("1 of 1 used"), so the person who has just finished it is not told to delete it. Starting
+  // another is where that is said (the chooser's full screen, NoRoom). A paid plan that is full, or Free over its count
+  // after a move to a smaller plan, says how many the plan holds and how many to delete.
   const privateLine = !canGoLive && exhbts.length > 0;
-  const closedNotes = (privateLine || !room.ok) && (
+  const fullLine = !room.ok && !(privateLine && exhbts.length === max);
+  const closedNotes = (privateLine || fullLine) && (
     <div className="mt-6 space-y-1 text-graphite" data-plan-notes="">
       {privateLine && <p data-free-private="">{FREE_STAYS_PRIVATE}</p>}
-      {!room.ok && <p data-plan-full="">{fullWhileClosed(max, exhbts.length)}</p>}
+      {fullLine && <p data-plan-full="">{fullWhileClosed(max, exhbts.length)}</p>}
     </div>
   );
 
