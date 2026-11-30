@@ -155,9 +155,9 @@ test.describe("review and publish", () => {
     // The pressed button went with the list, and the focus stays in the sheet, which is modal: never on the page behind it.
     await expect.poll(() => s.evaluate((d) => d !== document.activeElement && d.contains(document.activeElement))).toBe(true);
     // It is on what took the list's place, which is read out as it takes the focus.
-    const review = s.locator("[data-review]");
-    await expect(review).toBeFocused();
-    await expect(review).toHaveText("Nothing to fix.");
+    const reviewed = s.locator("[data-review]");
+    await expect(reviewed).toBeFocused();
+    await expect(reviewed).toHaveText("Nothing to fix.");
     // The confirmation is a change like any other: Saved once the server has it.
     await expect(saved).toBeVisible();
     await waitSaved(page, id);
