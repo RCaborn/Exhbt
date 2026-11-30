@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
-import type { RoadmapRecord } from "./store";
+import { getStore, type RoadmapRecord } from "./store";
 import type { SessionUser } from "./auth";
 
 /**
@@ -49,9 +49,7 @@ async function readIds(): Promise<string[]> {
   return payload ? payload.split(",").filter(Boolean) : [];
 }
 
-/** Remember that this browser created the roadmap. Call from a server action or route handler. */
-export async function grantBrowserAccess(roadmapId: string) {
-  const ids = [roadmapId, ...(await readIds()).filter((i) => i !== roadmapId)].slice(0, MAX_IDS);
+async function writeIds(ids: string[]) {
   (await cookies()).set(COOKIE, await sign(ids.join(",")), {
     httpOnly: true,
     sameSite: "lax",
@@ -59,6 +57,28 @@ export async function grantBrowserAccess(roadmapId: string) {
     path: "/",
     maxAge: 60 * 60 * 24 * 90,
   });
+}
+
+/** Remember that this browser created the roadmap. Call from a server action or route handler. */
+export async function grantBrowserAccess(roadmapId: string) {
+  await writeIds([roadmapId, ...(await readIds()).filter((i) => i !== roadmapId)].slice(0, MAX_IDS));
+}
+
+/**
+ * As an account logs out of this browser (app/(app)/login/log-out.ts): forget the roadmaps it owns, so each opens only
+ * for its owner, logged in. Otherwise the next person at a shared computer could open them, with the owner's address
+ * and buttons that email the owner. Roadmaps made here that no account owns yet stay, as they were before anyone
+ * logged in. Call from a server action or route handler, before the session ends.
+ */
+export async function forgetOwnedRoadmaps(userId: string) {
+  const ids = await readIds();
+  if (ids.length === 0) return;
+  const store = getStore();
+  const owners = await Promise.all(ids.map(async (id) => (await store.getRoadmap(id))?.userId ?? null));
+  const kept = ids.filter((_, i) => owners[i] !== userId);
+  if (kept.length === ids.length) return;
+  if (kept.length === 0) (await cookies()).delete(COOKIE);
+  else await writeIds(kept);
 }
 
 export async function canView(roadmap: RoadmapRecord, user: SessionUser | null): Promise<boolean> {

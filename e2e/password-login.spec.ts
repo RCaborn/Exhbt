@@ -288,6 +288,40 @@ test("Log out on Account logs this browser out, and Log in shows its form again"
   await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
 });
 
+test("Log out takes the account's roadmaps off this browser: one it owns goes to Log in, one nobody owns stays, and the owner opens theirs again", async ({ page }) => {
+  // Two roadmaps built here: each adds a slow AI round trip on this server.
+  test.setTimeout(240_000);
+  // Made logged out, with no address given: nobody owns it, so this browser's cookie is the only way in, before and after.
+  await buildRoadmap(page);
+  await waitForResult(page);
+  const nobodys = new URL(page.url()).pathname;
+
+  const email = uniqueEmail("outmap");
+  await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=/account`);
+  await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
+  await buildRoadmap(page);
+  await waitForResult(page);
+  const theirs = new URL(page.url()).pathname;
+  expect(theirs).not.toBe(nobodys);
+
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/login");
+  // A shared computer: the next person can't open the owner's roadmap, with its address and its buttons that email them.
+  expect(await redirectOf(page, theirs)).toEqual({ status: 307, to: `/login?next=${theirs}` });
+  await page.goto(`${theirs}?view=next`);
+  await page.waitForURL((url) => url.pathname === "/login");
+  await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+  await expect(page.getByText(email)).toHaveCount(0);
+  // The roadmap nobody owns is this browser's, as it was before anyone logged in.
+  expect((await page.request.get(nobodys, { maxRedirects: 0 })).status()).toBe(200);
+
+  // Its owner, logged in again, opens theirs as before.
+  await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(theirs)}`);
+  await page.waitForURL((url) => url.pathname === theirs);
+  await expect(page.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible();
+});
+
 test("logged out, the API's answers say Log in, never Sign in", async ({ request }) => {
   const id = "00000000-0000-4000-8000-000000000000";
   const answers: [path: string, method: "post" | "delete", words: string][] = [
