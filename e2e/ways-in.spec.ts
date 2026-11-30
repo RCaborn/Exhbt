@@ -29,9 +29,18 @@ function parts(href: string | null) {
   return { path: url.pathname, next: url.searchParams.get("next"), email: url.searchParams.get("email") };
 }
 
-/** Whether any of an element's words are cut off: an Astryx button keeps to one line and ends what does not fit with "…". */
-const cutOff = (l: Locator) =>
-  l.evaluate((el) => [el, ...Array.from(el.querySelectorAll("*"))].some((n) => n instanceof HTMLElement && n.getClientRects().length > 0 && n.scrollWidth > n.clientWidth + 1));
+/**
+ * Whether a button's words are cut off. An Astryx button keeps to one line, and its label, which clips, ends what does
+ * not fit with "…". Only the parts that clip are measured (`measured` says there was one): under a finger Astryx also
+ * draws an invisible touch band past the button's edges, which overflows without hiding any words.
+ */
+const wordsOf = (l: Locator) =>
+  l.evaluate((el) => {
+    const clipping = [el, ...Array.from(el.querySelectorAll("*"))].filter(
+      (n): n is HTMLElement => n instanceof HTMLElement && n.getClientRects().length > 0 && getComputedStyle(n).overflowX !== "visible",
+    );
+    return { measured: clipping.length > 0, cutOff: clipping.some((n) => n.scrollWidth > n.clientWidth + 1) };
+  });
 
 /** On Create an account: the address and the way back it was opened with, and Log in a press away with the same way back. */
 async function atSignUp(page: Page, next: string, email: string | null) {
@@ -97,7 +106,7 @@ test.describe("from a roadmap", () => {
     await expect(idea).toBeVisible();
     const phone = (page.viewportSize()?.width ?? 1440) < 640;
     await expect(idea).toHaveText(phone ? "Create an account to add it" : "Create an account to add this as an exhbt", { useInnerText: true });
-    expect(await cutOff(idea)).toBe(false);
+    expect(await wordsOf(idea)).toEqual({ measured: true, cutOff: false });
     await expect(page.getByText(/Sign in to add/)).toHaveCount(0);
 
     await press(idea, hasTouch);
