@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { FULL, fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { finger } from "./page-editor";
 import { W } from "../components/portfolio-editor/sections/words";
-import { HOME, READY, expect, focusedPath, fresh, openEditor, stateNow, test, textbox, typeIn, undoLabel, valueAt, waitReady, waitSaved } from "./portfolio-editor";
+import { HOME, READY, expect, focusedPath, fresh, lowContrast, openEditor, stateNow, test, textbox, typeIn, undoLabel, valueAt, waitReady, waitSaved } from "./portfolio-editor";
 
 // Arranging the page on the page (brief F of docs/briefs/portfolio-first, decision 0031): each
 // section's frame and corner toolbar, dragging and moving sections, adding and removing them; the
@@ -402,6 +402,43 @@ test.describe("Exhbt tiles", () => {
     expect(ids.length).toBe(4);
     for (const id of ids) await expect(tile(page, id).locator("[data-pe-chip=draft]")).toHaveText("Draft");
     await expect(page.locator(`${READY} [data-owner="owner-only"]`)).toHaveCount(0);
+  });
+
+  test("a draft in the band says it is checked when published, not that it was, on the page and in the loading view; a live one says it was checked", async ({ page }) => {
+    // Free: no exhbt can be published, so each is a draft only its owner sees, and our checks run only at a publish.
+    await openEditor(page, fresh({ ...fullFixture("pp-full", null, "free"), featured: "library" }, "bandcheck"));
+    const band = page.locator(`${READY} [data-section="featured"]`);
+    await expect(band.locator("[data-pe-chip=draft]")).toHaveText("Draft");
+    await expect(band.locator('[data-checks="when-published"]')).toHaveText("Checked when published");
+    await expect(band.getByText(/Checked by exhbt|and checked/)).toHaveCount(0);
+    expect(await lowContrast(page, `${READY} [data-section="featured"] [data-checks="when-published"]`), "readable on the band").toEqual([]);
+
+    // A draft with its work attached: the source is there, the checks are still to come.
+    await openEditor(page, fresh(fullFixture("pp-full", null, "free"), "bandchecksrc"));
+    const withSource = page.locator(`${READY} [data-section="featured"] [data-checks="when-published"]`);
+    await expect(withSource).toHaveText("Source attached, checked when published");
+
+    // The loading view draws the same words before the editor is up, so nothing changes as it arrives.
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(/PortfolioEditor/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/portfolio");
+    const loading = page.locator('[data-editor="portfolio"][data-loading]');
+    await expect(loading.locator('[data-section="featured"] [data-checks="when-published"]')).toHaveText("Source attached, checked when published");
+    release();
+    await waitReady(page);
+    await page.unroute(/PortfolioEditor/);
+    await expect(withSource).toHaveText("Source attached, checked when published");
+
+    // Live on a paid plan: our checks ran when it was published, and the band says so, as a visitor's page does.
+    await openEditor(page, fresh(FULL, "bandchecklive"));
+    const live = page.locator(`${READY} [data-section="featured"]`);
+    await expect(live.locator("[data-pe-chip=draft]")).toHaveCount(0);
+    await expect(live.locator('[data-checks="when-published"]')).toHaveCount(0);
+    await expect(live.getByText(/^(Source attached and checked|Checked by exhbt)$/)).toBeVisible();
   });
 
   test("the Add tile says what the space is for, has one link to add an exhbt and the plan's count; when the plan is full, its reason", async ({ page }) => {

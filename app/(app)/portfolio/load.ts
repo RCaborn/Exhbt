@@ -145,11 +145,16 @@ export async function loadPortfolioData(
         isPublic && e.published ? e.published : e.doc,
         "#",
       );
+      const live = e.status === "published";
+      // The one-page editor marks a draft "Draft" (components/portfolio-editor/tiles/order.ts, arrangedOf's `live`: published,
+      // on a public plan), and our checks run at a publish: on the same fact, its band says they will, not that they have
+      // (HomeProject's `checked`). Not for the step builder, whose preview draws what it always drew.
+      if (editor && !(isPublic && live)) home.checked = false;
       return {
         id: e.id,
         title: home.title,
         home,
-        live: e.status === "published",
+        live,
       };
     }),
   );

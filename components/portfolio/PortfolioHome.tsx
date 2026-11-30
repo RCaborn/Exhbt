@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- signed Storage URLs change hourly; next/image would cache the wrong one. */
 import { Fragment, memo } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight, CircleCheck, MapPin } from "lucide-react";
+import { ArrowUpRight, ChevronRight, CircleCheck, CircleDashed, MapPin } from "lucide-react";
 import { Chart } from "@/components/charts/Chart";
 import { Logo } from "@/components/brand/Logo";
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
@@ -683,10 +683,19 @@ function Featured({ project: p, theme, anchors = true, edit }: { project: HomePr
           {p.summary && <p className="pf-lead mt-4 max-w-[34rem] text-[1.0625rem] leading-relaxed text-[color:var(--band-soft)]">{p.summary}</p>}
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
             {p.href && <SeeHow href={p.href} cta={theme.treatment.cta} inert={Boolean(edit)} />}
-            <p className="inline-flex items-center gap-1.5 text-[0.875rem] font-semibold text-[color:var(--band-accent)]">
-              <CircleCheck aria-hidden size={16} strokeWidth={2.25} />
-              {p.sourceAttached ? "Source attached and checked" : "Checked by exhbt"}
-            </p>
+            {/* A draft on the editor's own page (HomeProject's `checked`, set by the editor's loader alone): our checks run
+                when it is published, so it says that, with an open circle, as the exhbt's own page does. */}
+            {p.checked === false ? (
+              <p data-checks="when-published" className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-[color:var(--band-soft)]">
+                <CircleDashed aria-hidden size={16} strokeWidth={2} />
+                {p.sourceAttached ? "Source attached, checked when published" : "Checked when published"}
+              </p>
+            ) : (
+              <p className="inline-flex items-center gap-1.5 text-[0.875rem] font-semibold text-[color:var(--band-accent)]">
+                <CircleCheck aria-hidden size={16} strokeWidth={2.25} />
+                {p.sourceAttached ? "Source attached and checked" : "Checked by exhbt"}
+              </p>
+            )}
           </div>
         </div>
         {hasFigure(p.figure) && (
