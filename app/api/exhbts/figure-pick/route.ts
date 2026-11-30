@@ -47,7 +47,7 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 export async function POST(req: Request) {
   if (!isPhase2Enabled()) return fail("Not found", 404);
   const user = await getCurrentUser();
-  if (!user) return fail("Sign in first.", 401);
+  if (!user) return fail("Log in first.", 401);
 
   let form: FormData;
   try {

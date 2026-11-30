@@ -205,7 +205,7 @@ Every field carries `data-path`, and the path is exactly the one `validateForPub
 
 ## The chrome
 
-**The top bar**, one row that stays at the top: back to Your exhbts; the Layout menu; Undo, named for what it undoes ("Undo: remove graph 1"); the word bar; "3 things to fix"; See as a visitor; the save status; Card and link details; the menu; Review and publish. On a phone it keeps back, the word count, the things to fix, the save status and "Review and publish" (one label for one action, everywhere); the rest is in the menu.
+**The top bar**, one row that stays at the top: back to Your exhbts; the Layout menu; Undo, named for what it undoes ("Undo: remove graph 1"); the word bar; "3 things to fix"; See as a visitor; the save status; Card and link details; the menu; Review and publish. On a phone it keeps back, the word count, the things to fix, the save status and "Review and publish" (one label for one action, everywhere); the rest is in the menu. One exception, 30 Nov 2026: on a plan that can't publish while payments aren't open, at the steps switch, the step is called "Review" (in the bar, the sheet's title and the first-draft notice), because nobody there can publish; it reviews the exhbt and says it is saved (`components/exhbt-editor/topbar/review-name.ts`).
 
 **See as a visitor** draws the same doc with no adapter, in a region named "Preview". It is the truth about what a visitor gets, and it is what the editing page is tested against.
 

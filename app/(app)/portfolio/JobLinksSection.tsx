@@ -45,7 +45,8 @@ export async function JobLinksSection({ userId, compact = false }: { userId: str
         {!e.jobLinks ? (
           <UpgradeNote username={profile.username} reason={room.ok ? "" : room.reason} upgradeTo={room.ok ? undefined : room.upgradeTo} />
         ) : (
-          <div className="mt-8 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
+          // A card that lies in the page, as each link below is: the satin finish (decision 0034).
+          <div className="mt-8 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
             <h3 className="text-[1.375rem]">New job link</h3>
             {live.length === 0 ? (
               <p className="mt-2" role="status">
@@ -76,7 +77,7 @@ export async function JobLinksSection({ userId, compact = false }: { userId: str
             {links.map((l) => {
               const name = [l.company, l.roleTitle].filter(Boolean).join(" · ");
               return (
-                <li key={l.id} className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+                <li key={l.id} className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <span className={l.status === "live" ? "chip" : "chip bg-mist text-graphite"}>{l.status === "live" ? "Live" : "Off"}</span>
                     <Link href={`/job-links/${l.id}`} className="link mt-1.5 block font-semibold break-words">

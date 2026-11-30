@@ -13,11 +13,13 @@ import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { ENTITLEMENTS, PLAN_NAMES } from "@/lib/entitlements";
 import { headlineFor } from "@/lib/exhbt/headline";
+import { FREE_STAYS_PRIVATE, fullWhileClosed } from "@/lib/payments";
 import { canCreateExhbt, getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { paymentsOpen } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Your exhbts", robots: { index: false } };
 // Per request: the EXHBT_PHASE2 switch and the session are read at runtime, never baked in at build.
@@ -49,6 +51,41 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
   const max = limitsFor(plan).exhbts;
   const room = canCreateExhbt(plan, exhbts);
   const canGoLive = ENTITLEMENTS[plan].publicPortfolio;
+  const open = await paymentsOpen();
+
+  // What the plan does and doesn't do here, while anyone can pay: first, with the upgrade.
+  const planNotes = (
+    <>
+      {!canGoLive && (
+        <section
+          aria-labelledby="preview-only"
+          className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6"
+        >
+          <h2 id="preview-only" className="text-[1.375rem]">Preview only on {PLAN_NAMES[plan]}</h2>
+          <p className="mt-2 text-graphite">Build and preview your exhbts here. Putting them online at your address comes with {PLAN_NAMES.premium}.</p>
+          {/* When the plan is full, the upgrade prompt below says so instead. */}
+          {room.ok && <UpgradePrompt className="mt-3" reason={`Ready to share them? ${PLAN_NAMES.premium} puts them online at your address.`} upgradeTo="premium" />}
+        </section>
+      )}
+
+      {!room.ok && <UpgradePrompt reason={room.reason} upgradeTo={room.upgradeTo} className="mt-8" />}
+    </>
+  );
+
+  // While nobody can pay, after the person's own exhbts, and no plan to move to (shots 062, 021, 072 offered Premium,
+  // then withdrew it). With none yet, nothing: the chooser says the Free line before anyone starts. With some, on Free,
+  // that line, and nothing more: Free holds as many as it has the moment its first is made, and the line above the
+  // list already says so ("1 of 1 used"), so the person who has just finished it is not told to delete it. Starting
+  // another is where that is said (the chooser's full screen, NoRoom). A paid plan that is full, or Free over its count
+  // after a move to a smaller plan, says how many the plan holds and how many to delete.
+  const privateLine = !canGoLive && exhbts.length > 0;
+  const fullLine = !room.ok && !(privateLine && exhbts.length === max);
+  const closedNotes = (privateLine || fullLine) && (
+    <div className="mt-6 space-y-1 text-graphite" data-plan-notes="">
+      {privateLine && <p data-free-private="">{FREE_STAYS_PRIVATE}</p>}
+      {fullLine && <p data-plan-full="">{fullWhileClosed(max, exhbts.length)}</p>}
+    </div>
+  );
 
   return (
     <div className="bg-mist">
@@ -67,7 +104,7 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
                 </>
               )}
             </p>
-            {/* The one way to start an exhbt: the chooser ("Draft it from my files" or "Write it myself"). With the plan full, the upgrade offer below stands in for it. */}
+            {/* The one way to start an exhbt: the chooser ("Draft it from my files" or "Write it myself"). With the plan full, the note below stands in for it: the upgrade offer, or while nobody can pay, how to make room. */}
             {room.ok && (
               <Button href={ADD_EXHBT} variant="primary">
                 Add an exhbt
@@ -87,16 +124,7 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
 
         <JoinRequests userId={user.id} />
 
-        {!canGoLive && (
-          <section aria-labelledby="preview-only" className="mt-6 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
-            <h2 id="preview-only" className="text-[1.375rem]">Preview only on {PLAN_NAMES[plan]}</h2>
-            <p className="mt-2 text-graphite">Build and preview your exhbts here. Publishing them to your own link comes with {PLAN_NAMES.premium}.</p>
-            {/* When the plan is full, the upgrade prompt below says so instead. */}
-            {room.ok && <UpgradePrompt className="mt-3" reason={`Ready to share them? ${PLAN_NAMES.premium} publishes to your own link.`} upgradeTo="premium" />}
-          </section>
-        )}
-
-        {!room.ok && <UpgradePrompt reason={room.reason} upgradeTo={room.upgradeTo} className="mt-8" />}
+        {open && planNotes}
 
         {exhbts.length === 0 ? (
           <p className="mt-8 text-graphite">Nothing here yet. Your first exhbt will show here.</p>
@@ -106,8 +134,12 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
               const title = e.doc.title.trim() || "Untitled exhbt";
               const headline = headlineFor(e.doc);
               const viewHref = canGoLive && e.status === "published" && e.slug && profile.username ? `${portfolioHref(profile.username, host)}/${e.slug}` : null;
+              // Each exhbt is a card that lies in the page: the satin finish's ground and soft shadow (decision 0034).
               return (
-                <li key={e.id} className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+                <li
+                  key={e.id}
+                  className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:flex-row sm:items-center sm:justify-between"
+                >
                   <div className="min-w-0">
                     <span className={canGoLive && e.status === "published" ? "chip" : "chip bg-mist text-graphite"}>
                       {!canGoLive ? "Preview only" : e.status === "published" ? "Live" : "Draft"}
@@ -152,6 +184,8 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
             })}
           </ol>
         )}
+
+        {!open && closedNotes}
 
         <TeamProjects userId={user.id} host={host} said={said} full={Boolean(q.full)} />
       </div>

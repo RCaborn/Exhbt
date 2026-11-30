@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod/v4";
 import { getCurrentUser, signInLinkFor, siteOrigin, supabaseServer } from "./auth";
+import { supabaseBusy } from "./auth-errors";
 import {
   consumeDevReset,
   devPassword,
@@ -11,11 +12,16 @@ import {
   peekDevReset,
   setDevPassword,
 } from "./passwords";
+import { keepRoadmapFor } from "./roadmap-keep";
 import { getStore, isSupabaseConfigured } from "./store";
 
 const MISMATCH = "Those details don't match.";
-const EXISTS =
-  "An account with that email already exists. Log in, or set a password if you have only used a sign-in link.";
+/**
+ * Create an account's answer for an address that is already an account. It may have no password (an address given at a
+ * roadmap's gate is an account with only a link, lib/auth.ts signInLinkFor), so it names no password; the form offers
+ * "Email me a link" beside it (app/(app)/login/actions.ts).
+ */
+export const EXISTS = "An account with that email already exists. Log in, or we can email you a link.";
 const LATER = "We could not finish that just now. Please try again in a minute.";
 
 /** Password hashes in memory are for local development and tests. Production uses Supabase. */
@@ -55,6 +61,8 @@ async function sendConfirmLink(email: string, next: string): Promise<Ok | Fail> 
  * Creates an account with a password.
  * With Supabase, the address is confirmed by one email before the password will sign them in.
  * Without it (local development and tests), they're signed in straight away.
+ * Whichever way it works, a roadmap `next` goes back to, made signed out in this browser, goes with the address
+ * (keepRoadmapFor), so it is the account's wherever the address is confirmed.
  */
 export async function createAccount(
   email: string,
@@ -68,6 +76,7 @@ export async function createAccount(
     if (process.env.NODE_ENV === "production") return { ok: false, error: LATER };
     if (devPassword(email)) return { ok: false, error: EXISTS };
     setDevPassword(email, await hashPassword(password));
+    await keepRoadmapFor(email, next, `dev-${email}`);
     await getStore().claimPendingRoadmaps(email, `dev-${email}`);
     await getStore().logEvent("signup_completed", `dev-${email}`, { via: "password" });
     // The session cookie is set by /auth/dev. Setting it inside this action does not survive the next page.
@@ -80,6 +89,7 @@ export async function createAccount(
   if (!created.error) {
     const sent = await sendConfirmLink(email, next);
     if (!sent.ok) return sent;
+    await keepRoadmapFor(email, next);
     return { ok: true, pending: true };
   }
   if (!/already|registered|exists/i.test(created.error.message)) {
@@ -93,18 +103,23 @@ export async function createAccount(
   const sb = await supabaseServer();
   const signed = await sb.auth.signInWithPassword({ email, password });
   if (!signed.error && signed.data.user?.email) {
+    await keepRoadmapFor(signed.data.user.email, next, signed.data.user.id);
     await getStore().claimPendingRoadmaps(signed.data.user.email, signed.data.user.id);
     return { ok: true, pending: false };
   }
   if (signed.error && /not confirmed/i.test(signed.error.message)) {
     const sent = await sendConfirmLink(email, next);
     if (!sent.ok) return sent;
+    await keepRoadmapFor(email, next);
     return { ok: true, pending: true };
   }
   return { ok: false, error: EXISTS };
 }
 
-/** Email or username, then the password. One failure message for a bad email, an unknown name, or a wrong password. */
+/**
+ * Email or username, then the password. One failure message for a bad email, an unknown name, or a wrong password; when
+ * Supabase is busy or out of reach (lib/auth-errors.ts), "try again in a minute" instead.
+ */
 export async function signInWithIdentifier(raw: string, password: string): Promise<Ok | Fail> {
   const s = raw.trim().toLowerCase();
   let email = s;
@@ -128,6 +143,8 @@ export async function signInWithIdentifier(raw: string, password: string): Promi
 
   const sb = await supabaseServer();
   const { error, data } = await sb.auth.signInWithPassword({ email, password });
+  // Supabase busy or out of reach (a 429, a 5xx, no answer): nothing says the password is wrong, so it is not called wrong.
+  if (supabaseBusy(error)) return { ok: false, error: LATER };
   if (error || !data.user?.email) return { ok: false, error: MISMATCH };
   await getStore().claimPendingRoadmaps(data.user.email, data.user.id);
   return { ok: true };

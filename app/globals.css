@@ -134,6 +134,40 @@
   .link:hover {
     text-decoration-color: var(--color-jade);
   }
+  /* One focus ring in the header. Astryx draws the jade outline on its nav items, its heading link and its
+     links; the base layer's :focus-visible halo (white and ink box-shadow) then drew a second ring round
+     them. Only these Astryx parts of the site header lose the halo; everything else keeps it. */
+  .astryx-top-nav-item:focus-visible,
+  .astryx-top-nav-heading:focus-visible,
+  .site-nav .astryx-link:focus-visible {
+    box-shadow: none;
+  }
+  /* One focus ring on an Astryx field. The theme draws the jade ring on the field's own box while the input
+     inside it has focus (themes/exhbt/exhbtTheme.ts, `typedField`); Astryx takes the outline off the input
+     itself, so all the base layer's :focus-visible left there was its white and ink halo, a second ring
+     inside the first. Only the control inside these three Astryx fields loses it. */
+  .astryx-text-input :focus-visible,
+  .astryx-text-area :focus-visible,
+  .astryx-number-input :focus-visible {
+    box-shadow: none;
+  }
+  /* The satin finish stops at a person's own page (decision 0034). The theme's finish tokens
+     (themes/exhbt/exhbtTheme.ts, SATIN) are set back to matte on an exhbt's page, the portfolio's home and a
+     job link's page, wherever one is drawn: for a visitor, in an editor, or as a picture on a marketing page.
+     So an Astryx part there ("See the work") is drawn exactly as it was before the finish. */
+  .xp,
+  [data-portfolio-home],
+  [data-job-page] {
+    --exhbt-finish-light: none;
+    --exhbt-shadow-primary: none;
+    --exhbt-shadow-primary-hover: none;
+    --exhbt-shadow-button: none;
+    --exhbt-button-moves: background-image, background-color, color, opacity, transform;
+    --exhbt-finish-surface: none;
+    --exhbt-shadow-rest: none;
+    --exhbt-shadow-bar: none;
+    --exhbt-finish-ground: none;
+  }
   /* Buttons are Astryx Buttons (components/ui/Button.tsx); the theme makes them pills.
      These size steps sit on top of Astryx's own sizes. */
   .btn-lg {
@@ -388,6 +422,13 @@
     color: var(--xp-ink);
     font-family: var(--xp-font, var(--font-sans));
   }
+  /* The focus ring of an Astryx control on a person's page ("See the work") takes the look's own
+     text colour, not the theme's jade: on a person's page every colour comes from the look, and
+     the page's ink reads on its own ground in every look, Night's ink ground included (brief 1a,
+     milestone 1.5). The ring's width and offset stay the theme's. */
+  .xp {
+    --focus-outline-color: var(--xp-ink);
+  }
   /* Headings and paragraphs take the page's ink, not the site's (the base layer sets ink on every
      heading, and Astryx's reset on every paragraph). Low specificity, so .xp-muted still wins. */
   :where(.xp) :is(h1, h2, h3, p) {
@@ -403,6 +444,10 @@
   .xp-name,
   .xp-found-heading {
     letter-spacing: calc(var(--xp-title-tracking) * 0.5);
+  }
+  /* A long name with no break in it breaks where it must, inside its card, instead of running out of it. */
+  .xp-name {
+    overflow-wrap: anywhere;
   }
   /* The context line: the look's lead face (Classic's serif), else the body face. */
   .xp-context {

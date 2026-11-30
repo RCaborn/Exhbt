@@ -36,7 +36,7 @@ import type { BuilderPlan, BuilderProject } from "./steps";
 import { TileEditor } from "./TileEditor";
 
 /**
- * Step 3, Your page (decisions 0014 and 0016): the exhbts in their order (drag a row by its grip with
+ * Step 3, Your portfolio (decisions 0014 and 0016): the exhbts in their order (drag a row by its grip with
  * the mouse, a short press on touch, or Space, arrows, Space on the keyboard), feature one for the band,
  * hide one (it stays live at its own link), open one in the editor; then the page's sections: add one,
  * fill in its words, take one off. The sections are put in order by dragging them in the preview.
@@ -235,13 +235,13 @@ export function StepProjects({
           <p className="mt-1 text-graphite">Write up a project and it shows here, ready to put in order.</p>
           <div className="mt-4 flex justify-center">
             <Button href="/exhbts/new" variant="primary" size="sm">
-              Start an exhbt
+              Add an exhbt
             </Button>
           </div>
         </div>
       ) : (
         <>
-          <p className="text-graphite">Top to bottom, as your page shows them. Drag the grip, or focus it and press Space, then the arrow keys, then Space.</p>
+          <p className="text-graphite">Top to bottom, as your portfolio shows them. Drag the grip, or focus it and press Space, then the arrow keys, then Space.</p>
           <DndContext
             id="portfolio-tiles"
             sensors={sensors}
@@ -277,30 +277,25 @@ export function StepProjects({
 
       {projects.length > 0 && shown.length === 0 && plan.isPublic && (
         <p role="alert" className="mt-4 rounded-[14px] border border-error/40 bg-surface px-4 py-3 text-error">
-          Every exhbt is hidden, so your portfolio page is offline. Show at least one.
+          Every exhbt is hidden, so your portfolio is offline. Show at least one.
         </p>
       )}
 
       {state.hidden.some((id) => byId.has(id)) && (
         <section aria-labelledby="hidden-heading" className="mt-8" data-testid="hidden-tray">
           <h3 id="hidden-heading" className="text-[1.0625rem] font-sans font-semibold tracking-normal">
-            Hidden from your page
+            Hidden from your portfolio
           </h3>
-          <p className="mt-1 text-sm text-graphite">Still live at their own links, but not on your page.</p>
+          <p className="mt-1 text-sm text-graphite">Still live at their own links, but not on your portfolio.</p>
           <ul className="mt-3 space-y-2">
             {state.hidden
               .filter((id) => byId.has(id))
               .map((id) => (
                 <li key={id} data-hidden-key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-dashed border-field px-4 py-2.5">
                   <span className="min-w-0 break-words text-graphite">{byId.get(id)!.title}</span>
-                  <button
-                    type="button"
-                    onClick={() => show(id)}
-                    aria-label={`Show ${byId.get(id)!.title} on your portfolio`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-semibold hover:border-ink"
-                  >
+                  <Button size="sm" onClick={() => show(id)} label={`Show ${byId.get(id)!.title} on your portfolio`}>
                     <Eye aria-hidden size={15} strokeWidth={2} /> Show
-                  </button>
+                  </Button>
                 </li>
               ))}
           </ul>
@@ -309,7 +304,7 @@ export function StepProjects({
 
       <section aria-labelledby="sections-heading" className="mt-10 border-t border-line pt-8" data-testid="sections-panel">
         <h3 id="sections-heading" className="text-[1.0625rem] font-sans font-semibold tracking-normal">
-          Sections on your page
+          Sections on your portfolio
         </h3>
         <p className="mt-1 text-sm text-graphite">Your name and intro stay at the top. Drag the sections into order in the preview.</p>
         <ul className="mt-3 space-y-2">
@@ -325,7 +320,7 @@ export function StepProjects({
                       <Pencil aria-hidden size={16} strokeWidth={2} />
                     </IconButton>
                   )}
-                  <IconButton label={`Take ${SECTION_NAMES[key]} off the page`} onClick={() => removeSection(key)}>
+                  <IconButton label={`Take ${SECTION_NAMES[key]} off your portfolio`} onClick={() => removeSection(key)}>
                     <X aria-hidden size={16} strokeWidth={2.25} />
                   </IconButton>
                 </div>
@@ -348,20 +343,21 @@ export function StepProjects({
             );
           })}
         </ul>
-        <div className="relative mt-3">
-          <button
-            type="button"
+        {/* Escape closes the menu, from its button or from inside it. The menu opens in the card's flow, under its button,
+            so it lies flat there: it does not float. */}
+        <div className="relative mt-3" onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}>
+          <Button
+            size="sm"
+            label="Add a section"
             aria-expanded={menuOpen}
             aria-controls="add-section-menu"
             disabled={!ready || addable.length === 0}
             onClick={() => setMenuOpen((o) => !o)}
-            onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-surface px-4 py-2 text-sm font-semibold hover:bg-mist disabled:opacity-50"
           >
             <Plus aria-hidden size={16} strokeWidth={2.5} /> Add a section
-          </button>
+          </Button>
           {menuOpen && (
-            <div id="add-section-menu" onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)} className="mt-2 rounded-[14px] border border-line bg-surface p-2 shadow-pack">
+            <div id="add-section-menu" className="mt-2 rounded-[14px] border border-line bg-surface p-2">
               <ul>
                 {addable.map((k) =>
                   EXTRA_SECTIONS.includes(k) && !plan.extraTiles ? (
@@ -392,7 +388,7 @@ export function StepProjects({
       {(drafts.length > 0 || projects.length > 0) && (
         <section aria-labelledby="drafts-heading" className="mt-10 border-t border-line pt-8">
           <h3 id="drafts-heading" className="text-[1.0625rem] font-sans font-semibold tracking-normal">
-            {drafts.length ? "Not on your page yet" : "Another project?"}
+            {drafts.length ? "Not on your portfolio yet" : "Another project?"}
           </h3>
           {drafts.length > 0 && (
             <ul className="mt-3 space-y-2">
@@ -409,8 +405,8 @@ export function StepProjects({
             </ul>
           )}
           <div className="mt-4">
-            <Button href="/exhbts/new" size="sm" label="Start an exhbt">
-              <Plus aria-hidden size={15} strokeWidth={2.5} /> Start an exhbt
+            <Button href="/exhbts/new" size="sm" label="Add an exhbt">
+              <Plus aria-hidden size={15} strokeWidth={2.5} /> Add an exhbt
             </Button>
           </div>
         </section>

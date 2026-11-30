@@ -1,16 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Card } from "@astryxdesign/core/Card";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
+import { PortfolioPreview } from "@/components/billing/PortfolioPreview";
+import { Page, PageSection } from "@/components/ui/Page";
+import { portfolioHost } from "@/lib/hosts";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { BILLING_PERIOD, PLAN_NAMES, PRICES, planFeatures, type Plan } from "@/lib/entitlements";
+import { FREE_STAYS_PRIVATE, PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { getPlan } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/lib/store";
-import { isStripeConfigured, PAID_PLANS, type PaidPlan } from "@/lib/stripe";
+import { isStripeConfigured, PAID_PLANS, paymentsOpen, type PaidPlan } from "@/lib/stripe";
 import { openPortal, setDevelopmentPlan, startCheckout } from "./actions";
 
 export const metadata: Metadata = { title: "Billing", robots: { index: false } };
@@ -21,7 +27,7 @@ const STATUS: Record<string, string> = {
   success: "Thanks. Your payment went through. Your plan changes here once Stripe confirms it, usually within a minute.",
   cancelled: "Checkout was cancelled. Nothing was charged.",
   already: "You already have a subscription. Use Manage billing to change it.",
-  unavailable: "Payments aren't open yet.",
+  unavailable: PAYMENTS_NOT_OPEN,
   "no-subscription": "There's no subscription on this account to manage.",
   error: "Something went wrong with Stripe. Nothing was charged. Please try again.",
 };
@@ -38,34 +44,68 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const [plan, sub, { status }] = await Promise.all([getPlan(user.id), getStore().getSubscription(user.id), searchParams]);
   const live = sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status) ? sub : null;
   const paidByStripe = Boolean(live) && (plan === "premium" || plan === "max");
+  // Manage billing needs only the keys; choosing a plan needs payments open (lib/stripe.ts paymentsOpen).
   const stripeOn = isStripeConfigured();
+  const open = await paymentsOpen();
+  // At the portfolio switch the exhbts live on the portfolio, and /exhbts sends people there.
+  const portfolioFirst = (await portfolioKind(await isAdmin(user))) === "page";
   const devTools = process.env.NODE_ENV !== "production" && !isSupabaseConfigured();
-  const message = status ? STATUS[status] : undefined;
+  // Free while nobody can pay: the page says that first, what is true of their exhbts and the way back, and nothing more
+  // about plans: no page at an address they can't have yet, and no Upgrade with nothing to choose.
+  const freeClosed = plan === "free" && !open;
+  // Where the page says itself that payments aren't open, a Choose pressed once they had closed (?status=unavailable)
+  // adds no second line saying it again.
+  const saysClosed = !open && plan !== "institutional" && !(paidByStripe && stripeOn);
+  const message = status && !(status === "unavailable" && saysClosed) ? STATUS[status] : undefined;
+  const back = portfolioFirst ? { href: "/portfolio", label: "Back to your portfolio" } : { href: "/exhbts", label: "Back to your exhbts" };
   const other: PaidPlan = plan === "max" ? "premium" : "max";
+  // Free while anyone can pay: their own page at the address they would get. Paid and just back from Stripe: what comes next.
+  const store = getStore();
+  const [profile, exhbts] = plan === "free" && open ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
+  const paidNow = status === "success" && (plan === "premium" || plan === "max");
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-12 pb-24 sm:px-8 lg:pt-16">
-      <p>
-        <Link href="/account" className="link text-sm">Account</Link>
-      </p>
-      <h1 className="mt-2">Billing</h1>
-
-      {message && (
-        <p role="status" className="mt-6 rounded-[14px] border border-line bg-wash px-4 py-3">
-          {message}
-        </p>
+    <Page title="Billing" back={{ href: "/account", label: "Account" }}>
+      {freeClosed && (
+        // The first thing under the heading. Before, a Free page opened on "Put your portfolio online" and a mock of a page
+        // at an address, and said this two screens down under "Upgrade" (shot 078).
+        <div data-free-closed="">
+          <p className="font-semibold" data-payments-closed="">
+            {PAYMENTS_NOT_OPEN}
+          </p>
+          <p className="mt-2">
+            {FREE_STAYS_PRIVATE} See what each plan includes on the <Link href="/pricing" className="link">pricing page</Link>.
+          </p>
+          <div className="mt-4">
+            <Button href={back.href} variant="primary">
+              {back.label}
+            </Button>
+          </div>
+        </div>
       )}
-      {status === "success" && (await portfolioKind(await isAdmin(user))) === "page" && (
-        <div className="mt-3">
+      {paidNow ? (
+        <Notice status="success" title={`You're on ${PLAN_NAMES[plan]}. Next: choose your address, then publish.`} />
+      ) : (
+        message && <Notice status={status === "success" ? "success" : status === "error" ? "error" : "info"} title={message} />
+      )}
+      {status === "success" && portfolioFirst && (
+        <div>
           <Button href="/portfolio" size="sm">Back to your portfolio</Button>
         </div>
       )}
 
-      <section aria-labelledby="current" className="mt-10">
-        <h2 id="current" className="text-[1.375rem]">
-          Your plan: <span data-testid="current-plan">{PLAN_NAMES[plan]}</span>
-        </h2>
-        <FeatureList items={planFeatures(plan === "institutional" ? "max" : plan)} className="mt-4" />
+      {plan === "free" && open && (
+        <PageSection id="online" title="Put your portfolio online" lead="This is your page at the address you would get. Choose a plan below to publish it.">
+          <PortfolioPreview
+            host={portfolioHost(profile?.username || "your-name")}
+            name={profile?.name ?? ""}
+            titles={exhbts.map((e) => e.doc.title).filter(Boolean)}
+          />
+        </PageSection>
+      )}
+
+      <PageSection id="current" title={<>Your plan: <span data-testid="current-plan">{PLAN_NAMES[plan]}</span></>}>
+        <FeatureList items={planFeatures(plan === "institutional" ? "max" : plan)} />
         {plan === "institutional" && <p className="mt-4 text-graphite">Your university&rsquo;s licence covers this. There&rsquo;s nothing to pay.</p>}
         {live?.renewsAt && (
           <p className="mt-4 text-graphite">
@@ -74,18 +114,25 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               : `Renews on ${dateFormat.format(new Date(live.renewsAt))}.`}
           </p>
         )}
-      </section>
+      </PageSection>
 
-      {plan !== "institutional" && (
-        <section aria-labelledby="change" className="mt-12 border-t border-line pt-8">
-          <h2 id="change" className="text-[1.375rem]">{paidByStripe ? "Change or cancel" : plan === "free" ? "Upgrade" : "Change plan"}</h2>
-          {!stripeOn ? (
-            <p className="mt-3">
-              Payments aren&rsquo;t open yet. See what each plan includes on the <Link href="/pricing" className="link">pricing page</Link>.
-            </p>
+      {/* Free while nobody can pay has said all of this at the top, so there is no Upgrade with nothing to choose. */}
+      {plan !== "institutional" && !freeClosed && (
+        <PageSection id="change" title={paidByStripe ? "Change or cancel" : plan === "free" ? "Upgrade" : "Change plan"}>
+          {!(paidByStripe && stripeOn) && !open ? (
+            <>
+              <p>
+                {PAYMENTS_NOT_OPEN} See what each plan includes on the <Link href="/pricing" className="link">pricing page</Link>.
+              </p>
+              <div className="mt-4">
+                <Button href={back.href} variant="primary">
+                  {back.label}
+                </Button>
+              </div>
+            </>
           ) : paidByStripe ? (
             <>
-              <p className="mt-3">Change your card, see invoices or cancel in Stripe&rsquo;s billing page.</p>
+              <p>Change your card, see invoices or cancel in Stripe&rsquo;s billing page.</p>
               <div className="mt-4 flex flex-wrap gap-3">
                 <form action={openPortal.bind(null, false)}>
                   <Button type="submit" variant="primary">Manage billing</Button>
@@ -96,17 +143,20 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               </div>
             </>
           ) : (
-            <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {/* Each plan is an Astryx Card at its resting elevation, so the theme's satin finish reaches it (decision 0034). */}
               {PAID_PLANS.map((p) => (
-                <li key={p} className="flex flex-col rounded-[16px] border border-line bg-surface p-5">
-                  <h3>{PLAN_NAMES[p]}</h3>
-                  <p className="mt-1 text-graphite">
-                    <span className="font-mono text-ink">{PRICES[p]}</span> a {BILLING_PERIOD}
-                  </p>
-                  <FeatureList items={planFeatures(p)} className="mt-3 text-sm" />
-                  <form action={startCheckout.bind(null, p)} className="mt-auto pt-5">
-                    <Button type="submit" variant={p === "premium" ? "primary" : "secondary"}>{`Choose ${PLAN_NAMES[p]}`}</Button>
-                  </form>
+                <li key={p} className="flex">
+                  <Card padding={5} className="flex grow flex-col">
+                    <h3>{PLAN_NAMES[p]}</h3>
+                    <p className="mt-1 text-graphite">
+                      <span className="font-mono text-ink">{PRICES[p]}</span> a {BILLING_PERIOD}
+                    </p>
+                    <FeatureList items={planFeatures(p)} className="mt-3 text-sm" />
+                    <form action={startCheckout.bind(null, p)} className="mt-auto pt-5">
+                      <Button type="submit" variant={p === "premium" ? "primary" : "secondary"}>{`Choose ${PLAN_NAMES[p]}`}</Button>
+                    </form>
+                  </Card>
                 </li>
               ))}
             </ul>
@@ -115,11 +165,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             If you move to a smaller plan, nothing is deleted. Your portfolio shows your first exhbts in the order you
             set, up to the new plan&rsquo;s limit, and the rest stay in your account to publish again if you upgrade.
           </p>
-        </section>
+        </PageSection>
       )}
 
       {devTools && (
-        <section aria-labelledby="dev-plan" className="mt-12 rounded-[16px] border border-dashed border-field p-5">
+        <section aria-labelledby="dev-plan" className="rounded-[var(--radius-container)] border border-dashed border-field p-5">
           <h2 id="dev-plan" className="text-base font-semibold">Development: set plan</h2>
           <p className="mt-1 text-sm text-graphite">Only on a local server without Supabase. It changes the plan straight away, with no payment.</p>
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-labelledby="dev-plan">
@@ -131,6 +181,6 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           </div>
         </section>
       )}
-    </div>
+    </Page>
   );
 }

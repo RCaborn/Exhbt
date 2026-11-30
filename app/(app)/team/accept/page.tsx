@@ -7,6 +7,7 @@ import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { readInvite, titleOf } from "@/lib/team";
+import { logOut } from "../../login/log-out";
 import { AcceptForm } from "./AcceptForm";
 
 export const metadata: Metadata = { title: "Join a team project", robots: { index: false } };
@@ -32,7 +33,8 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
 
   const card = (body: React.ReactNode) => (
     <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
-      <div className="mx-auto max-w-[36rem] rounded-[24px] border border-line bg-surface p-6 shadow-pack sm:p-10">{body}</div>
+      {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
+      <div className="mx-auto max-w-[36rem] rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">{body}</div>
     </div>
   );
 
@@ -99,10 +101,10 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
       <>
         <h1 className="text-[2rem]">Join a team project</h1>
         {summary}
-        <p className="mt-3 text-graphite">Sign in with {masked(view.invite.email)} to accept. If this is your first time, create an account with that address.</p>
+        <p className="mt-3 text-graphite">Log in with {masked(view.invite.email)} to accept. If this is your first time, create an account with that address.</p>
         <div className="mt-6">
           <Button href={login} variant="primary">
-            Sign in to accept
+            Log in to accept
           </Button>
         </div>
       </>,
@@ -114,12 +116,13 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
         <h1 className="text-[2rem]">This invite is for another address</h1>
         {summary}
         <p className="mt-3 text-graphite">
-          It went to {masked(view.invite.email)}, and you&apos;re signed in as {user.email}. Sign in with the address it went to, then open the
-          link again.
+          It went to {masked(view.invite.email)}, and you&apos;re logged in as {user.email}. Log in with the address it went to.
         </p>
-        <div className="mt-6">
-          <Button href={login}>Sign in with that address</Button>
-        </div>
+        {/* Log in never shows its form to someone logged in, so this logs them out first, then opens it, coming back here:
+            the button says so, so nobody is logged out of their own account by a press that said only "Log in". */}
+        <form action={logOut.bind(null, login)} className="mt-6">
+          <Button type="submit">Log out and log in with that address</Button>
+        </form>
       </>,
     );
   }

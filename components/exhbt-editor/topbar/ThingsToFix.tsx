@@ -5,9 +5,10 @@ import { Lightbulb, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { confirmNumber, labelOf, unverifiedOf } from "@/components/editor/model";
 import { pathOfNumber } from "@/lib/exhbt/verify";
-import { useIssues, useSuggestions, useUi } from "../context";
+import { useEnv, useIssues, useSuggestions, useUi } from "../context";
 import { useDoc, useStore } from "../store";
 import { Popover } from "./Popover";
+import { reviewName, reviewOnly } from "./review-name";
 import { Suggestions } from "./Suggestions";
 import { HEADING_ID } from "./UndoButton";
 
@@ -22,10 +23,15 @@ import { HEADING_ID } from "./UndoButton";
  * has. They are not counted in "things to fix" and stop nothing. When they are all there is, and the exhbt
  * could go live as it stands, the button is a quiet "2 suggestions": so they can be found, and a page that
  * has barely been started is not handed a list.
+ *
+ * On a plan that can't publish while payments aren't open (review-name.ts), nothing here talks about publishing:
+ * the region is "Things to fix", and the ones not listed yet are listed once the person presses "Review", whose
+ * ending counts as trying (sheets/PublishSheet.tsx, FreeEnding).
  */
 const NONE: string[] = [];
 
 export function ThingsToFix(): ReactNode {
+  const review = reviewOnly(useEnv());
   const issues = useIssues();
   // The slice must be the same object while it has not changed (useDoc), so no new empty list each time.
   const flags = useDoc((d) => d.unverified) ?? NONE;
@@ -52,7 +58,7 @@ export function ThingsToFix(): ReactNode {
     <Popover
       className="xe-fix"
       panelClassName="xe-fix-panel"
-      region={onlySuggestions ? "Suggestions" : "Things to fix before publishing"}
+      region={onlySuggestions ? "Suggestions" : review ? "Things to fix" : "Things to fix before publishing"}
       trigger={({ id, open, toggle, panelId }) => (
         <Button id={id} size="sm" className={onlySuggestions ? "xe-tb xe-suggest-button" : "xe-tb xe-fix-button"} aria-expanded={open} aria-controls={open ? panelId : undefined} label={words} onClick={toggle}>
           {onlySuggestions ? <Lightbulb aria-hidden size={16} strokeWidth={2.25} className="shrink-0" /> : <TriangleAlert aria-hidden size={16} strokeWidth={2.25} className="shrink-0" />}
@@ -71,6 +77,7 @@ export function ThingsToFix(): ReactNode {
 function FixPanel({ close }: { close(restoreFocus?: boolean): void }): ReactNode {
   const store = useStore();
   const ui = useUi();
+  const env = useEnv();
   const issues = useIssues();
   const doc = useDoc((d) => d);
   const flags = unverifiedOf(doc);
@@ -144,7 +151,15 @@ function FixPanel({ close }: { close(restoreFocus?: boolean): void }): ReactNode
       )}
       {unlisted > 0 && (
         <p className="xe-fix-more">
-          {unlisted === 1 ? "1 more thing is needed" : `${unlisted} more things are needed`} before this can go live. {unlisted === 1 ? "It is" : "They are"} listed here once you try to publish.
+          {reviewOnly(env) ? (
+            <>
+              {unlisted === 1 ? "1 more thing to fix is" : `${unlisted} more things to fix are`} listed here once you press {reviewName(env)}.
+            </>
+          ) : (
+            <>
+              {unlisted === 1 ? "1 more thing is needed" : `${unlisted} more things are needed`} before this can go live. {unlisted === 1 ? "It is" : "They are"} listed here once you try to publish.
+            </>
+          )}
         </p>
       )}
       <Suggestions

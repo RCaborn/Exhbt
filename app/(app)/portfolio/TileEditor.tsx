@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { countWords, lineWords, TILE_LIMITS, TILE_NAMES, type TileKind, type Tiles } from "@/lib/portfolio-layout";
 import type { TileProblems } from "@/lib/portfolio-customise";
 
@@ -94,13 +95,9 @@ function Lines({ kind, value, onChange, problems, ready }: Props<"education" | "
         </p>
       )}
       {lines.length < TILE_LIMITS.lines && (
-        <button
-          type="button"
-          onClick={() => onChange({ ...value, lines: [...lines, ""] })}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-semibold hover:border-ink"
-        >
+        <Button size="sm" label="Add a line" onClick={() => onChange({ ...value, lines: [...lines, ""] })}>
           <Plus aria-hidden size={14} strokeWidth={2.5} /> Add a line
-        </button>
+        </Button>
       )}
       {kind === "education" && (
         <Field id="education-tools" label="Tools" hint="(optional)" error={problems["education.tools"]}>
@@ -203,7 +200,10 @@ function Links({ value, onChange, problems, ready }: Props<"links">) {
   );
 }
 
-/** The form for one extra tile, with a Done button that closes it. */
+/**
+ * The form for one extra tile, with a Done button that closes it. It opens inside the step's card, which has the satin
+ * finish, so it lies flat (a card inside a card does not take the finish again); its ink edge says it is open.
+ */
 export function TileEditor<K extends TileKind>({
   kind,
   value,
@@ -214,16 +214,16 @@ export function TileEditor<K extends TileKind>({
 }: Props<K> & { onDone: () => void }) {
   const props = { kind, value, onChange, problems, ready } as never;
   return (
-    <div className="flex h-full flex-col rounded-[16px] border border-ink bg-surface p-5 shadow-pack sm:p-6" data-tile-editor={kind}>
+    <div className="flex h-full flex-col rounded-[16px] border border-ink bg-surface p-5 sm:p-6" data-tile-editor={kind}>
       <h3 className="mb-3 text-[1.2rem] leading-snug font-bold tracking-[-0.015em]">{TILE_NAMES[kind]}</h3>
       {kind === "about" && <About {...(props as Props<"about">)} />}
       {(kind === "education" || kind === "experience") && <Lines {...(props as Props<"education" | "experience">)} />}
       {kind === "quote" && <Quote {...(props as Props<"quote">)} />}
       {kind === "links" && <Links {...(props as Props<"links">)} />}
       <div className="mt-4">
-        <button type="button" onClick={onDone} className="rounded-full border border-ink bg-surface px-4 py-2 text-sm font-semibold hover:bg-mist">
+        <Button size="sm" onClick={onDone}>
           Done
-        </button>
+        </Button>
       </div>
     </div>
   );

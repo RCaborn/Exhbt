@@ -4,16 +4,15 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { requestReset, type FormState } from "../actions";
 import { Button } from "@/components/ui/Button";
+import { TextField } from "@/components/ui/Field";
+import { Notice } from "@/components/ui/Notice";
 
 export function ResetForm() {
   const [state, action] = useActionState<FormState, FormData>(requestReset, undefined);
   return (
-    <form action={action} className="space-y-5" noValidate>
-      <div>
-        <label htmlFor="email" className="label">Email address</label>
-        <input id="email" name="email" type="email" autoComplete="email" required className="field" aria-describedby="reset-error" />
-        <p id="reset-error" className="mt-1.5 text-sm text-error" aria-live="polite">{state?.error}</p>
-      </div>
+    <form action={action} className="flex flex-col gap-5" noValidate>
+      <TextField label="Email address" name="email" type="email" autoComplete="email" required />
+      {state?.error && <Notice status="error" title={state.error} />}
       <Submit />
     </form>
   );

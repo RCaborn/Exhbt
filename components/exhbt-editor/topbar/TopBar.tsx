@@ -8,9 +8,11 @@ import { ArrowLeft, Eye, IdCard } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useEnv, useLive, useUi } from "../context";
 import { flushPending } from "../pending";
+import { FirstDraftNotice } from "./FirstDraftNotice";
 import { LayoutMenu, useDraftedLine } from "./LayoutMenu";
 import { MenuButton } from "./MenuButton";
 import { useNarrow } from "./Popover";
+import { reviewName } from "./review-name";
 import { SaveStatus } from "./SaveStatus";
 import { ThingsToFix } from "./ThingsToFix";
 import { HEADING_ID, UndoButton } from "./UndoButton";
@@ -66,6 +68,7 @@ export function TopBar(): ReactNode {
   );
 
   return (
+    <>
     <header className="xe-topbar" data-topbar>
       <div className="xe-topbar-row">
         <Link href={back.href} className="xe-back" aria-label={back.text} onClick={env.portfolioFirst ? waitThenGo : undefined}>
@@ -104,10 +107,13 @@ export function TopBar(): ReactNode {
               : undefined
           }
         />
+        {/* "Review" on Free while nobody can pay, where nobody can publish (review-name.ts). */}
         <Button variant="primary" size="sm" className="xe-tb xe-publish" onClick={() => ui.open("publish")}>
-          Review and publish
+          {reviewName(env)}
         </Button>
       </div>
     </header>
+    <FirstDraftNotice />
+    </>
   );
 }

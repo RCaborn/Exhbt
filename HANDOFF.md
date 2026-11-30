@@ -60,17 +60,18 @@ Useful dev-only pages:
 | You want to change… | Go to |
 |---|---|
 | Colours, fonts, radius, focus ring | `app/globals.css` (`@theme` tokens) and the rules in `DESIGN.md` |
-| Home page | `app/(marketing)/page.tsx`; its sections in `components/home/` (`HowItWorks`, `LookPreview`, `JobLinks`, `Faq`). Product pictures are the real components in `components/home/Preview.tsx`, never copies |
+| Home page | `app/(marketing)/page.tsx`; its sections in `components/home/` (`HowItWorks`, `LookPreview`, `SkillsGapExample`, `CvBeside`, `AddressBand`, `Faq`; the Max plan card carries the job links). Product pictures are the real components in `components/home/Preview.tsx`, never copies |
 | Big "describe the job" field + button | `components/home/StartForm.tsx` |
 | Search-only page for ads and links (`/start`, linked as "Quick start" in the footer) | `app/start/page.tsx` |
 | Builder questions, hints, step order | `app/(app)/roadmap/new/RoadmapWizard.tsx` (`STEPS` at the top) |
 | Builder validation and rate limits (server) | `app/(app)/roadmap/actions.ts` |
+| Log-in and email limits: per connection, and per connection and inbox or account (Create account counts in both); their numbers and words | `lib/login-limits.ts`, counted in `app/(app)/login/actions.ts` |
 | CV reading (in the browser) | `lib/cv-client.ts` |
 | "Building your roadmap" screen | `components/roadmap/Generating.tsx` |
 | Roadmap result screens | `components/roadmap/RoadmapViews.tsx` (`VIEWS` at the top) |
 | AI prompt and output shape | `lib/ai/roadmap.ts`, `lib/ai/schemas.ts` |
 | Generation + email orchestration | `lib/roadmap-service.ts` |
-| Email template | `lib/email/templates/roadmap-ready.ts` (sending: `lib/email/send.ts`) |
+| Email template | `lib/email/templates/roadmap-ready.ts` (sending: `lib/email/send.ts`); the one at a person's first publish is `lib/email/templates/first-exhbt-live.ts`, sent from `lib/publish-follow-up.ts` |
 | Database access | `lib/store.ts` (one interface, Supabase + in-memory implementations) |
 | Database schema | `supabase/migrations/` |
 | Sign-in | `lib/auth.ts`, `app/auth/*` |
@@ -103,7 +104,7 @@ Each service switches on when its environment variables are set; until then the 
 Supabase setup:
 1. Create a project in an EU region (live is Paris, eu-west-3; the preview project is London, eu-west-2) and run every file in `supabase/migrations/` in date order.
 2. Under Auth, enable the email provider (password sign-in), set the Site URL, and add `https://<domain>/auth/callback` and `https://<domain>/auth/confirm` as redirect URLs.
-3. `/login` is an email or username plus a password (`lib/password-auth.ts`), with a button to create an account. Google appears above the form when the public Supabase URL and anon key are set. It works only after the Google provider is switched on in Supabase (`LAUNCH.md`). A new account gets one confirmation email, and setting a password on an older account gets one reset email. Both are sent by the app through Resend, not by Supabase's SMTP, and their links go to `/auth/confirm` so they work on any device. The roadmap email still includes its own sign-in link (`signInLinkFor` in `lib/auth.ts`).
+3. `/login` is an email or username plus a password (`lib/password-auth.ts`), with a button to create an account. Google appears above the form when the public Supabase URL and anon key are set. It works only after the Google provider is switched on in Supabase (`LAUNCH.md`). A new account gets one confirmation email, and setting a password on an older account gets one reset email. Both are sent by the app through Resend, not by Supabase's SMTP, and their links go to `/auth/confirm` so they work on any device. The roadmap email still includes its own sign-in link (`signInLinkFor` in `lib/auth.ts`); for an address given at the gate, its "Add an exhbt" is that same link with only `next` changed, because an account has one working link at a time. A link that doesn't verify (used, replaced or run out) goes on to `next` when the browser already has a session, and otherwise to `/login?error=link` with `next` kept, whose notice points to the newest email first and then offers a new link; Check your email after Email me a link says the same, since each new link stops the ones before it. When Supabase is busy or out of reach (a 429, a 5xx or no answer: `supabaseBusy` in `lib/auth-errors.ts`), whether the link works isn't known (after a 429 nothing was checked, so it is as it was; after a 5xx or no answer even that isn't certain): someone logged in goes on to `next`, anyone else to `/login?error=busy`, whose notice says to open the link again in a minute, without saying it still works, and offers no new link, which would stop it if it does; a password log-in then says to try again in a minute, not that the details don't match. A logged-in person never sees a log-in form: `/login`, `/login/new` and `/login/link` send them on to `next`, so changing account starts with Log out on Account (`app/(app)/login/log-out.ts`), which also takes the roadmaps that account owns off this browser's list (`forgetOwnedRoadmaps` in `lib/access.ts`), so a shared computer doesn't keep them open. After the gate, logged out, an idea's button and What next's "Add an exhbt" send the "Email me a link" email in one press (`components/roadmap/EmailLinkButton.tsx`, through `requestLink` and its limits), and the link comes back to the idea chosen, in view and marked (`lib/roadmap/chosen.ts`).
 4. Verify your sending domain (exhbt.co.uk) in Resend.
 5. When the UK jobs dataset is available, load it with `node scripts/import-jobs.mjs path/to/jobs.csv` (needs the Supabase URL and service-role key in the environment; see the header of the script for the expected columns). Until then a small sample of roles in `lib/jobs/seed.ts` is used.
 
@@ -118,7 +119,7 @@ Phase 2 (portfolios, the exhbt editor, uploads and AI drafts, paid plans) is on 
 | Service | Settings | Without it |
 |---|---|---|
 | **Phase 2 switch** | `EXHBT_PHASE2=1`, a runtime variable (not a build one) | Always on in development and tests. In production, Phase 2 pages return 404 until it's set, so turning it off hides them without a redeploy |
-| **Stripe** (checkout, billing portal, webhook) | Secrets `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Price ids `STRIPE_PRICE_PREMIUM`, `STRIPE_PRICE_MAX` in `wrangler.jsonc` `vars` (not secret) | Billing page can't take payments. The e2e suite sets test values in `playwright.config.ts` |
+| **Stripe** (checkout, billing portal, webhook) | Secrets `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Price ids `STRIPE_PRICE_PREMIUM`, `STRIPE_PRICE_MAX` in `wrangler.jsonc` `vars` (not secret) | Billing page can't take payments, and nothing on the site offers a price: it says "Payments aren't open yet." (`paymentsOpen()` in `lib/stripe.ts`, which counts the `price_REPLACE…` placeholders as missing). A full plan's reason offers no move to a bigger plan then: `roomToStart` in `lib/plan.ts` gives `fullWhileClosed` (`lib/payments.ts`) in its place on the chooser, the upload form, the team projects' alert and a roadmap idea's line. The e2e suite sets test values in `playwright.config.ts`; `/dev/payments?state=closed` closes payments for one browser in development |
 | **Supabase Storage** | Buckets `sources` and `evidence`, both private, created by `supabase/migrations/20261114000000_phase2_schema.sql`. Uses the Supabase keys above | Uploads go to an in-memory stand-in (`/dev/upload`, `/dev/files`) |
 | **The editor switch** | `EXHBT_EDITOR`, a runtime variable set in the Cloudflare dashboard, never in `wrangler.jsonc` or `next.config.ts`: `page` or `classic`, for everyone | `DEFAULT_EDITOR` in `lib/editor-kind.ts` decides: the new editor, `page` (below, "The editor switch") |
 | **The portfolio switch** | `EXHBT_PORTFOLIO`, a runtime variable set in the Cloudflare dashboard, never in `wrangler.jsonc` or `next.config.ts`: `page` or `steps`, for everyone | `DEFAULT_PORTFOLIO` in `lib/portfolio-kind.ts` decides: `steps`, today's step builder and nav (below, "The portfolio switch") |
@@ -133,6 +134,7 @@ Development pages for Phase 2 (all 404 in production and when Supabase is connec
 - **`/dev/upload/<id>`** and **`/dev/files/<id>`**: the in-memory stand-in for Storage. Uploads PUT to the first; portfolio pages read from the second. Files are gone when the server restarts.
 - **`/dev/editor?kind=page`**: stands in for `EXHBT_EDITOR` in this browser alone. `kind=classic` and `kind=default` (the variable not set) are the other settings, and an empty `kind=` clears it.
 - **`/dev/portfolio-kind?kind=page`**: stands in for `EXHBT_PORTFOLIO` in this browser alone, then opens `/portfolio`. `kind=steps` and `kind=default` are the other settings.
+- **`/dev/measure`**: `?events=<name>` reads the signed-in person's events back, `?seed=<tag>` adds publishers for the admin's N1 and N2, `?gate=<plan>&tag=<tag>` runs the after-publish step for a new person on a plan, `?race=<tag>` runs it twice at once for one person, `?claim=<tag>` makes ten simultaneous first-publish claims (development only, in-memory store).
 - **`/dev/admin?role=admin`**: makes the signed-in dev user an admin (`role=user` takes it back), for `/admin` and the admin's own editor switch.
 
 ### The editor switch
@@ -219,7 +221,8 @@ Visitors' pages are the same at both settings.
   - other-browser protection
   - email sent once
   - Free monthly limit, unsubscribe
-- `password-login.spec.ts`: create an account, log in with the email or the username, and set a new password from the reset link
+- `password-login.spec.ts`: create an account, log in with the email or the username, and set a new password from the reset link; Log in's notices for a link that no longer works, a link Supabase was too busy to check, and a Google log-in that didn't finish; an old link with and without a session; no log-in form for someone logged in; Log out, and the account's roadmaps going with it; the API's "Log in" answers; the log-in and email limits, decided directly and on the forms; when Supabase counts as busy, decided directly and on auth-js's own errors
+- `ways-in.spec.ts`: the ways into an account a new person meets ("Build your exhbt", a roadmap idea's one press after the gate and the way back to that idea, What next's, the roadmap email's "Add an exhbt", Check your email), each with the address filled in and the way back kept; an idea's press past the email limit, refused beside it; on the desktop and, by touch, on the `touch` project
 - `a11y.spec.ts`: axe WCAG 2.1 AA on every public page, every builder step and every result view.
 - `responsive.spec.ts`: the home CTA is above the fold on desktop and phone; no sideways scrolling.
 - `preview.spec.ts`: private-preview noindex, robots and banner.

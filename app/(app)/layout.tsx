@@ -1,22 +1,38 @@
-import { SiteHeader } from "@/components/site/SiteHeader";
+import { AppShell } from "@astryxdesign/core/AppShell";
+import { PaymentsOpen } from "@/components/site/PaymentsOpen";
+import { SiteTopNav } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { getCurrentUser } from "@/lib/auth";
 import { portfolioServed } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
+import { paymentsOpen } from "@/lib/stripe";
 
 /**
  * App pages read the session here so the header can show a signed-in person their own links.
  * (Marketing pages keep the static header; reading the session makes these pages dynamic,
- * which most of them are already.)
+ * which most of them are already.) Whether anyone can pay is read here too, once, for every
+ * part of the app's pages that offers a price (components/site/PaymentsOpen.tsx).
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   const phase2 = isPhase2Enabled();
   const portfolio = await portfolioServed();
+  const open = await paymentsOpen();
   return (
     <>
-      <SiteHeader signedIn={Boolean(user)} phase2={phase2} portfolio={portfolio} />
-      <main id="main">{children}</main>
+      {/* The frame, as the marketing layout has it (components/site/shell.css). */}
+      <AppShell
+        height="auto"
+        contentPadding={0}
+        variant="surface"
+        mobileNav={false}
+        className="site-shell"
+        topNav={<SiteTopNav signedIn={Boolean(user)} phase2={phase2} portfolio={portfolio} />}
+      >
+        <div id="main" tabIndex={-1} className="outline-none">
+          <PaymentsOpen open={open}>{children}</PaymentsOpen>
+        </div>
+      </AppShell>
       <SiteFooter />
     </>
   );

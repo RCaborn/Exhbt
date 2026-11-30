@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
-import { DemoNote } from "@/components/home/DemoNote";
+import { DemoBar } from "@/components/site/DemoBar";
 import { demoHomeProjects, demoOwner, demoPortfolio } from "@/lib/exhbt";
 import { marketingMetadata } from "@/lib/seo";
 
@@ -14,10 +14,10 @@ export const metadata: Metadata = marketingMetadata("demo");
 export default function DemoPortfolio() {
   return (
     <>
-      <DemoNote>
+      <DemoBar>
         <span className="font-semibold">Example portfolio.</span> {demoOwner.name}, the address and the projects are made
         up.
-      </DemoNote>
+      </DemoBar>
       <PortfolioHome
         person={demoPortfolio.person}
         projects={demoHomeProjects()}

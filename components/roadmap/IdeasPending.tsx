@@ -135,6 +135,7 @@ export function IdeasPending({ id, initial }: { id: string; initial: Exclude<Ide
         </ol>
         <p className="hint mt-4">This usually takes under a minute. You can stay on this page; it updates by itself.</p>
       </div>
+      {/* The shape of the idea cards to come, flat as they are inside this card (IdeaCard.tsx), so only the words change. */}
       <ul aria-hidden="true" className="mt-4 space-y-4">
         {[0, 1, 2].map((i) => (
           <li key={i} className="rounded-[16px] border border-line p-5 sm:p-6">

@@ -23,6 +23,7 @@ import {
 } from "../lib/portfolio-layout";
 import { PORTFOLIO_THEMES, themeAllowance } from "../lib/portfolio-themes";
 import type { ExhbtRecord } from "../lib/store";
+import { waitForStepBuilder } from "./helpers";
 
 // The portfolio customiser (decision 0014), now the Projects and Look steps of the portfolio builder
 // (decision 0016): the layout rules, the steps, and the public at-a-glance page that renders what
@@ -169,7 +170,7 @@ async function openCustomiser(page: Page, username: string, plan: string, count 
   expect(res.status(), await res.text()).toBe(307);
   await page.goto(`/auth/dev?email=${encodeURIComponent(`${username}@example.com`)}&next=${encodeURIComponent(next)}`);
   await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
-  await expect(page.locator("[data-ready=true]").first()).toBeAttached();
+  await waitForStepBuilder(page);
 }
 
 const status = (page: Page) => page.getByTestId("save-status");
@@ -340,10 +341,21 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
 
     await addSection(page, "Experience");
     await page.locator("#experience-line-0").fill("Retail supervisor, Example Stores, 2023 to 2025");
+    // The form's own buttons, Astryx Buttons since 7c7e5ed: "Add a line" gives it a second line.
+    await page.locator("[data-tile-editor=experience]").getByRole("button", { name: "Add a line" }).click();
+    await expect(page.locator("#experience-line-1")).toBeVisible();
+    // Escape closes the Add a section menu from its button.
+    await page.getByRole("button", { name: "Add a section" }).click();
+    await expect(page.locator("#add-section-menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#add-section-menu")).toBeHidden();
     await addSection(page, "A quote");
     await page.getByLabel("The quote").fill("She turned a messy spreadsheet into a decision.");
     await page.getByLabel("Who said it").fill("Dr Priya Shah");
     await page.getByLabel("Their role").fill("Module tutor");
+    // Done closes the open form; the words stay.
+    await page.locator("[data-tile-editor=quote]").getByRole("button", { name: "Done" }).click();
+    await expect(page.locator("[data-tile-editor]")).toHaveCount(0);
     await saved(page);
     expect(await sectionOrder(page)).toEqual(["featured", "work", "about", "contact", "experience", "quote"]);
 
@@ -403,7 +415,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     await expect(page.locator("[data-section=quote]")).toContainText("messy spreadsheet");
 
     await page.goto("/portfolio?step=projects");
-    await page.getByRole("button", { name: "Take A quote off the page" }).click();
+    await page.getByRole("button", { name: "Take A quote off your portfolio" }).click();
     await saved(page);
     await page.goto(`/p/${u}`);
     await expect(page.locator("[data-section=quote]")).toHaveCount(0);
@@ -468,7 +480,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     const contact = page.locator("[data-testid=preview] [data-section=contact]");
     await expect(contact.getByRole("link", { name: /linkedin/i })).toBeAttached();
 
-    await page.getByLabel("Show it on my page").uncheck();
+    await page.getByLabel("Show it on my portfolio").uncheck();
     // With nothing else to show, Get in touch is empty and visitors won't see it.
     await expect(contact.getByRole("link", { name: /linkedin/i })).toHaveCount(0);
     await saved(page);
@@ -476,8 +488,8 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     await expect(page.getByRole("link", { name: /linkedin/i })).toHaveCount(0);
 
     await page.goto("/portfolio?step=you");
-    await expect(page.getByLabel("Show it on my page")).not.toBeChecked();
-    await page.getByLabel("Show it on my page").check();
+    await expect(page.getByLabel("Show it on my portfolio")).not.toBeChecked();
+    await page.getByLabel("Show it on my portfolio").check();
     await saved(page);
     await page.goto(`/p/${u}`);
     await expect(page.locator("[data-section=contact]").getByRole("link", { name: /linkedin/i })).toBeVisible();
@@ -492,7 +504,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     await saved(page);
 
     await page.reload();
-    await expect(page.locator("[data-ready=true]").first()).toBeAttached();
+    await waitForStepBuilder(page);
     const after = await previewOrder(page);
     expect(after).not.toContain(GP);
     expect(after).toHaveLength(3);

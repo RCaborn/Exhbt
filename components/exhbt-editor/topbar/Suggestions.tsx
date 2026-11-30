@@ -7,8 +7,9 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { Lightbulb } from "lucide-react";
 import { labelOf } from "@/components/editor/model";
 import type { FieldPath } from "@/components/portfolio/page-ctx";
-import { useSuggestions } from "../context";
+import { useEnv, useSuggestions } from "../context";
 import { useDoc } from "../store";
+import { reviewOnly } from "./review-name";
 
 /**
  * "Suggestions" (decision 0032): what a page of this layout usually has and this one lacks, and a flowchart
@@ -17,9 +18,11 @@ import { useDoc } from "../store";
  * Each one, pressed, goes to where it could be acted on (`onPick`, with the path a jump takes).
  *
  * Drawn in "Things to fix" and in "Review and publish", so it is one component, and Astryx's: a List of
- * rows with its own heading, each row a button.
+ * rows with its own heading, each row a button. On a plan that can't publish while payments aren't open
+ * (review-name.ts), the words under the list say they are optional without naming publishing.
  */
 export function Suggestions({ onPick }: { onPick(path: FieldPath): void }): ReactNode {
+  const review = reviewOnly(useEnv());
   const suggestions = useSuggestions();
   const doc = useDoc((d) => d);
   if (suggestions.length === 0) return null;
@@ -44,7 +47,7 @@ export function Suggestions({ onPick }: { onPick(path: FieldPath): void }): Reac
           })}
         </List>
         <Text type="supporting" as="p">
-          Up to you. None of these stops you publishing.
+          {review ? "Up to you. None of these is needed." : "Up to you. None of these stops you publishing."}
         </Text>
       </VStack>
     </div>

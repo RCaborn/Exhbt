@@ -19,6 +19,9 @@ import { isStep, STEPS, type BuilderPlan, type BuilderProject, type BuilderState
 import { useBuilder } from "./useBuilder";
 import { Tick } from "@/components/ui/Tick";
 
+/** The step builder's Undo, which takes the focus when the thing that had it is removed (parkFocus). */
+const UNDO_ID = "builder-undo";
+
 /**
  * Build your portfolio (decision 0016): one guided flow, You, Your look, Your projects and Publish,
  * with a progress rail, a live preview of the whole page (beside the steps on a wide screen, under
@@ -29,7 +32,7 @@ import { Tick } from "@/components/ui/Tick";
 const TITLES: Record<Step, string> = {
   you: "About you",
   look: "Your look",
-  projects: "Your page",
+  projects: "Your portfolio",
   publish: "Publish and share",
 };
 const INTROS: Record<Step, string> = {
@@ -63,7 +66,6 @@ export function Builder(props: BuilderProps) {
   const [visited, setVisited] = useState<Set<Step>>(() => new Set([props.step]));
   const [lockedPick, setLockedPick] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const undoButton = useRef<HTMLButtonElement>(null);
   const moved = useRef(false);
 
   // Back and forward in the browser move between steps.
@@ -122,7 +124,8 @@ export function Builder(props: BuilderProps) {
     setLockedPick(null);
     changeArrangement((x) => ({ ...x, themeId: look.id }), `Changed the look to ${look.variant ? `${look.name}, ${look.variant.name}` : look.name}`);
   };
-  const parkFocus = () => requestAnimationFrame(() => undoButton.current?.focus({ preventScroll: true }));
+  // Found by its id, as the exhbt editor finds its Undo (components/exhbt-editor/topbar/UndoButton.tsx): Button.tsx passes no ref.
+  const parkFocus = () => requestAnimationFrame(() => document.getElementById(UNDO_ID)?.focus({ preventScroll: true }));
 
   const statusLine =
     status.kind === "invalid" ? `Not saved yet. ${status.message}` : status.kind === "error" ? `Couldn’t save. ${status.message}` : STATUS_TEXT[status.kind];
@@ -200,20 +203,17 @@ export function Builder(props: BuilderProps) {
                   </button>
                 )}
                 <span className="flex-1" />
-                <button
-                  ref={undoButton}
-                  type="button"
-                  onClick={undo}
-                  disabled={!undoable}
-                  aria-label={undoable ? `Undo: ${undoable.label}` : "Undo"}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm font-semibold hover:border-ink disabled:opacity-45"
-                >
+                <Button id={UNDO_ID} size="sm" onClick={undo} disabled={!undoable} label={undoable ? `Undo: ${undoable.label}` : "Undo"}>
                   <Undo2 aria-hidden size={15} strokeWidth={2.25} /> Undo
-                </button>
+                </Button>
               </div>
             </div>
 
-            <section aria-labelledby="step-heading" className="editor-touch mt-4 rounded-[20px] border border-line bg-surface p-5 sm:p-8">
+            {/* The step's card lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
+            <section
+              aria-labelledby="step-heading"
+              className="editor-touch mt-4 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-8"
+            >
               <h2 id="step-heading" ref={heading} tabIndex={-1} className="text-[1.75rem] focus:outline-none">
                 {TITLES[step]}
               </h2>

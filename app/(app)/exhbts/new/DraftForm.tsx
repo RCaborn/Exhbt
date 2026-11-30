@@ -2,19 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Circle, FileText, Loader2, Upload, X } from "lucide-react";
+import { ArrowRight, Circle, FileText, Loader2 } from "lucide-react";
+import { FileInput } from "@astryxdesign/core/FileInput";
 import { DOC_ACCEPT, DocError, DocNeedsServer, countWords, extractTextInBrowser, readOnServerFull } from "@/lib/doc-readers";
 import { filesBudget, keepStartAndEnd, LEFT_OUT, sharesOf } from "@/lib/material";
 import { removeFile } from "@/components/editor/media";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { finishUpload } from "@/components/team/finish-upload";
 import { Button } from "@/components/ui/Button";
+import { TextAreaField, TextField } from "@/components/ui/Field";
+import { Notice } from "@/components/ui/Notice";
 import type { Plan } from "@/lib/entitlements";
 import { formatLimits } from "@/lib/exhbt/blocks";
 import { FORMAT_RULES, isFormat } from "@/lib/exhbt/formats";
 import { isLayoutReason, type FigureNews } from "@/lib/exhbt/drafted";
 import type { PdfPages } from "@/lib/figures/pdf";
 import { Tick } from "@/components/ui/Tick";
+import "./add-exhbt.css";
 import type { OfficeRead } from "@/lib/figures/office";
 import {
   drawPages,
@@ -119,7 +123,6 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
   const [items, setItems] = useState<Item[]>([]);
   const [notes, setNotes] = useState("");
   const [link, setLink] = useState("");
-  const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; limit?: boolean; upgradeTo?: Plan } | null>(null);
   const [ready, setReady] = useState(false);
@@ -424,42 +427,24 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
       {busy && <DraftingView step={step} done={done} words={totalWords} figure={figure} />}
       <div className={busy ? "hidden" : "space-y-6"}>
       <div>
-        <label
-          htmlFor="files"
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
+        <FileInput
+          id="files"
+          mode="dropzone"
+          label="Project files"
+          description={`Reports and slides as PDF, Word or PowerPoint, text, CSV or Excel, and pictures. Up to ${maxFileMb} MB each.`}
+          placeholder={items.length ? "Add more files" : "Choose or drop your project files"}
+          accept={DOC_ACCEPT}
+          isMultiple
+          value={[]}
+          onChange={(picked) => {
+            const files = picked === null ? [] : Array.isArray(picked) ? picked : [picked];
+            if (files.length) void add(files);
           }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            void add(e.dataTransfer.files);
-          }}
-          className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border-2 border-dashed bg-mist px-6 py-10 text-center hover:border-jade has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-jade ${
-            dragging ? "border-jade" : "border-field"
-          }`}
-        >
-          <Upload aria-hidden size={26} strokeWidth={1.75} />
-          <span className="text-[1.05rem] font-semibold">{items.length ? "Add more files" : "Choose or drop your project files"}</span>
-          <span className="hint text-graphite">Reports and slides as PDF, Word or PowerPoint, text, CSV or Excel, and pictures. Up to {maxFileMb} MB each.</span>
-          <input
-            id="files"
-            type="file"
-            multiple
-            accept={DOC_ACCEPT}
-            className="sr-only"
-            aria-describedby="file-list"
-            onChange={(e) => {
-              void add(e.target.files);
-              e.target.value = "";
-            }}
-          />
-        </label>
+        />
 
-        <ul id="file-list" aria-live="polite" className="mt-3 space-y-2">
+        <ul id="file-list" aria-live="polite" className="mt-3 border-t border-line">
           {items.map((it) => (
-            <li key={it.key} className="rounded-[14px] border border-line px-4 py-3">
+            <li key={it.key} className="border-b border-line py-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 font-semibold">
@@ -477,14 +462,9 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
                   )}
                   {it.error && <p className="mt-0.5 text-sm text-error">{it.error}</p>}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void remove(it)}
-                  aria-label={`Remove ${it.file.name}`}
-                  className="shrink-0 rounded-full p-1.5 hover:bg-mist focus-visible:outline-[3px] focus-visible:outline-solid focus-visible:outline-jade"
-                >
-                  <X aria-hidden size={16} />
-                </button>
+                <Button size="sm" label={`Remove ${it.file.name}`} onClick={() => void remove(it)}>
+                  Remove
+                </Button>
               </div>
 
               {it.status === "consent" && (
@@ -519,42 +499,39 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
         </ul>
       </div>
 
-      <div>
-        <label htmlFor="notes" className="label">
-          Notes <span className="font-normal text-graphite">(optional)</span>
-        </label>
-        <p id="notes-hint" className="hint mt-1">What was the question, what did you do, what came of it? We draft only from your files and these notes.</p>
-        <textarea id="notes" rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} aria-describedby="notes-hint" className="field mt-2" />
-      </div>
+      <TextAreaField
+        id="notes"
+        label="Notes (optional)"
+        hint="What was the question, what did you do, what came of it? We draft only from your files and these notes."
+        rows={5}
+        value={notes}
+        onChange={setNotes}
+      />
 
-      <div>
-        <label htmlFor="link" className="label">
-          Link to the work <span className="font-normal text-graphite">(optional)</span>
-        </label>
-        <p id="link-hint" className="hint mt-1">A GitHub repository or a published report, starting https://</p>
-        <input
-          id="link"
-          type="url"
-          inputMode="url"
-          value={link}
-          onChange={(e) => setLink(e.target.value)}
-          aria-describedby="link-hint"
-          placeholder="https://"
-          className="field mt-2"
-        />
-      </div>
+      <TextField
+        id="link"
+        label="Link to the work (optional)"
+        hint="A GitHub repository or a published report, starting https://"
+        type="url"
+        inputMode="url"
+        value={link}
+        onChange={setLink}
+        placeholder="https://"
+      />
 
       {error?.limit && <UpgradePrompt reason={error.message} upgradeTo={error.upgradeTo} tone="alert" />}
       {error && !error.limit && (
-        <div role="alert" className="rounded-[var(--radius)] border border-error/40 bg-surface px-4 py-3 text-error">
-          <p>{error.message}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Notice
+          status="error"
+          title={error.message}
+          action={
             <Button variant="primary" size="sm" label="Try again" disabled={!canDraft} onClick={() => void submit()}>
               Try again
             </Button>
-            <span className="text-sm text-graphite">Your files and notes are still here. Nothing needs uploading again.</span>
-          </div>
-        </div>
+          }
+        >
+          Your files and notes are still here. Nothing needs uploading again.
+        </Notice>
       )}
 
       <div className="flex flex-wrap items-start justify-between gap-4 border-t border-line pt-6">
@@ -624,17 +601,17 @@ function DraftingView({ step, done, words, figure }: { step: number; done: boole
   }));
   // Beside the draft, not after it: under way until the pick is in (decision 0017).
   if (figure !== "none") rows.push({ label: "Picking a figure from your report", state: figure === "done" ? "done" : "active", current: false });
+  // The picture: an exhbt's outline that fills in as the steps pass (title and chart first, the writing last).
+  const stage = done ? 3 : current;
   return (
-    <section aria-labelledby="drafting-title" data-testid="drafting" className="rounded-[14px] bg-mist px-5 py-6">
+    <section aria-labelledby="drafting-title" data-testid="drafting" className="drafting-view">
+      <ExhbtOutline stage={stage} busy={!done} />
       <h2 id="drafting-title" className="text-[1.375rem]">
         {done ? "Your exhbt is ready" : "Drafting your exhbt"}
       </h2>
       <p className="mt-1 text-graphite">
         Drafting from {words.toLocaleString("en-GB")} words. This usually takes about 20 seconds. Stay on this page.
       </p>
-      <div className="mt-4 h-2 overflow-hidden rounded-full bg-wash" role="progressbar" aria-label="Drafting your exhbt" aria-busy={!done}>
-        <span className="block h-full w-1/3 rounded-full bg-jade motion-safe:animate-[indeterminate_1.6s_ease-in-out_infinite]" />
-      </div>
       <ol className="mt-5 space-y-2">
         {rows.map(({ label, state, current: now }) => {
           return (
@@ -658,5 +635,30 @@ function DraftingView({ step, done, words, figure }: { step: number; done: boole
         {done ? "Done. Opening your exhbt." : `Step ${step + 1} of ${DRAFT_STEPS.length}: ${DRAFT_STEPS[step]!.label}`}
       </p>
     </section>
+  );
+}
+
+/**
+ * The wait's picture: the outline of an exhbt (a title, a chart, the writing) that fills in as the steps pass. Each part
+ * is drawn in the theme's tokens and takes its fill when its step starts; under reduced motion nothing fades, the fill
+ * just appears. The status is announced by the line under it, not by the picture, which is hidden from a screen reader.
+ */
+function ExhbtOutline({ stage, busy }: { stage: number; busy: boolean }) {
+  const fill = (on: boolean) => (on ? "var(--color-success)" : "var(--color-background-muted)");
+  return (
+    <div role="progressbar" aria-label="Drafting your exhbt" aria-busy={busy} className="drafting-outline" data-stage={stage}>
+      <svg viewBox="0 0 160 120" width="160" height="120" aria-hidden focusable="false">
+        <rect x="1.5" y="1.5" width="157" height="117" rx="10" fill="var(--color-background-surface)" stroke="var(--color-border)" strokeWidth="1.5" />
+        <rect className="drafting-part" x="14" y="14" width="70" height="9" rx="4.5" fill={fill(stage >= 1)} />
+        <rect className="drafting-part" x="14" y="30" width="46" height="5" rx="2.5" fill={fill(stage >= 1)} />
+        <rect x="14" y="46" width="132" height="34" rx="6" fill="none" stroke="var(--color-border)" strokeWidth="1.5" strokeDasharray="4 3" />
+        {[0, 1, 2, 3].map((i) => (
+          <rect key={i} className="drafting-part" x={24 + i * 28} y={72 - [10, 18, 13, 22][i]!} width="16" height={[10, 18, 13, 22][i]} rx="2" fill={fill(stage >= 2)} />
+        ))}
+        {[0, 1, 2].map((i) => (
+          <rect key={i} className="drafting-part" x="14" y={90 + i * 9} width={[132, 118, 84][i]} height="4" rx="2" fill={fill(stage >= 3)} />
+        ))}
+      </svg>
+    </div>
   );
 }

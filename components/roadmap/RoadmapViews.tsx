@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { ViewTabs } from "./ViewTabs";
 import { ArrowLeft, ArrowRight, Check, Mail } from "lucide-react";
 import { WaitlistForm } from "@/components/waitlist/WaitlistForm";
+import { EmailLinkButton } from "@/components/roadmap/EmailLinkButton";
 import { PLAN_NAMES } from "@/lib/entitlements";
+import { ideaAnchor } from "@/lib/roadmap/chosen";
 import { isPhase2Enabled } from "@/lib/site";
 import type { IdeasStatus } from "@/lib/roadmap/ideas";
 import { SkillRadar } from "@/components/charts/SkillRadar";
@@ -56,16 +59,22 @@ type Props = {
    * is filled in and the ideas exist: the radar then shows Now only (docs/decisions/0023).
    */
   planIdeas?: ProjectIdea[];
+  /** The idea a link back here chose, checked by the page against the ideas shown (lib/roadmap/chosen.ts). */
+  chosen?: string;
+  /** Whether anyone can pay now (lib/stripe.ts paymentsOpen): What next names a paid plan and the plans only then. */
+  paymentsOpen?: boolean;
 };
 
 /** The roadmap as five short click-through screens. Each view is its own URL (?view=). */
-export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects, build, save, planIdeas = [] }: Props) {
+export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects, build, save, planIdeas = [], chosen, paymentsOpen = false }: Props) {
   const index = VIEWS.findIndex((v) => v.key === view);
   const href = (k: ViewKey) => `/roadmap/${id}?view=${k}`;
   const prev = VIEWS[index - 1];
   // The gate is the way on from Projects until it's filled in.
   const next = view === "projects" && !projects.unlocked ? undefined : VIEWS[index + 1];
   const role = roadmap.targetRole || "your target role";
+  // Signed out, an idea's "Email me a link" sends a link to the address the gate was given (BuildThis).
+  const buildFor = build?.state === "signed-out" && emailedTo ? { ...build, email: emailedTo } : build;
 
   return (
     <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
@@ -74,40 +83,30 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
           <p className="text-sm font-semibold text-graphite sm:hidden">
             {index + 1} / {VIEWS.length} · {VIEWS[index].label}
           </p>
-          <ol className="hidden gap-1 rounded-full border border-line bg-surface p-1 sm:flex">
-            {VIEWS.map((v) => (
-              <li key={v.key} className="flex-1">
-                <Link
-                  href={href(v.key)}
-                  aria-current={v.key === view ? "page" : undefined}
-                  className={`block rounded-full px-3 py-2 text-center text-sm font-semibold ${
-                    v.key === view ? "bg-mint text-ink" : "text-graphite hover:bg-mist hover:text-ink"
-                  }`}
-                >
-                  {v.label}
-                </Link>
-              </li>
-            ))}
-          </ol>
+          <div className="hidden sm:block">
+            <ViewTabs current={view} views={VIEWS.map((v) => ({ key: v.key, label: v.label, href: href(v.key) }))} />
+          </div>
         </nav>
 
-        <div className="mt-6 rounded-[24px] border border-line bg-surface p-6 shadow-pack sm:p-10">
+        {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
+        <div className="mt-6 rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">
           {view === "overview" && <Overview roadmap={roadmap} role={role} href={href} />}
           {view === "gaps" && <Gaps roadmap={roadmap} role={role} planIdeas={planIdeas} />}
-          {view === "projects" && <Projects id={id} roadmap={roadmap} role={role} state={projects} build={build} save={save} />}
+          {view === "projects" && <Projects id={id} roadmap={roadmap} role={role} state={projects} build={buildFor} save={save} chosen={chosen} />}
           {view === "strengths" && <Strengths roadmap={roadmap} role={role} />}
-          {view === "next" && <Next emailedTo={emailedTo} signedIn={signedIn} id={id} unlocked={projects.unlocked} />}
+          {view === "next" && <Next emailedTo={emailedTo} signedIn={signedIn} id={id} unlocked={projects.unlocked} paymentsOpen={paymentsOpen} />}
 
-          <div className="mt-10 flex items-center justify-between gap-4 border-t border-line pt-6">
+          {/* Neither button shrinks, so each keeps its whole label; on a narrow phone the next view drops under the way back. */}
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-line pt-6">
             {prev ? (
-              <Button href={href(prev.key)} label={prev.label}>
+              <Button href={href(prev.key)} label={prev.label} className="shrink-0">
                 <ArrowLeft aria-hidden size={18} strokeWidth={2.25} /> {prev.label}
               </Button>
             ) : (
               <span />
             )}
             {next && (
-              <Button href={href(next.key)} variant="primary" size="lg" label={next.label} className="next-view">
+              <Button href={href(next.key)} variant="primary" size="lg" label={next.label} className="next-view ml-auto shrink-0">
                 {next.label} <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
               </Button>
             )}
@@ -198,6 +197,7 @@ function Projects({
   state,
   build,
   save,
+  chosen,
 }: {
   id: string;
   roadmap: Roadmap;
@@ -205,6 +205,7 @@ function Projects({
   state: ProjectsState;
   build?: BuildState;
   save?: SaveState;
+  chosen?: string;
 }) {
   if (!state.unlocked) {
     return (
@@ -242,6 +243,8 @@ function Projects({
             <li key={p.id}>
               <IdeaCard
                 idea={p}
+                chosen={p.id === chosen}
+                anchor={ideaAnchor(p.id)}
                 footer={
                   (build || save) && (
                     <div className="flex flex-wrap items-center gap-3">
@@ -255,7 +258,7 @@ function Projects({
           ))}
         </ol>
       ) : (
-        <PlanEditor id={id} ideas={ideas} swapsLeft={swapsLeft} build={build} save={save} />
+        <PlanEditor id={id} ideas={ideas} swapsLeft={swapsLeft} build={build} save={save} chosen={chosen} />
       )}
       {save && (
         <p className="mt-6 text-sm text-graphite">
@@ -302,7 +305,19 @@ function Strengths({ roadmap, role }: { roadmap: Roadmap; role: string }) {
   );
 }
 
-function Next({ emailedTo, signedIn, id, unlocked }: { emailedTo: string | null; signedIn: boolean; id: string; unlocked: boolean }) {
+function Next({
+  emailedTo,
+  signedIn,
+  id,
+  unlocked,
+  paymentsOpen,
+}: {
+  emailedTo: string | null;
+  signedIn: boolean;
+  id: string;
+  unlocked: boolean;
+  paymentsOpen: boolean;
+}) {
   return (
     <>
       <h1 className="">What next</h1>
@@ -319,7 +334,7 @@ function Next({ emailedTo, signedIn, id, unlocked }: { emailedTo: string | null;
           <Mail aria-hidden size={20} strokeWidth={2} className="mt-0.5 shrink-0" />
           <span>
             We&rsquo;ve emailed a copy to <span className="font-semibold [overflow-wrap:anywhere]">{emailedTo}</span>.
-            {!signedIn && " The link in it saves this roadmap to your account, so you can open it on any device."}
+            {!signedIn && " The link in it logs you in and keeps this roadmap, so you can open it on any device."}
           </span>
         </p>
       )}
@@ -330,26 +345,42 @@ function Next({ emailedTo, signedIn, id, unlocked }: { emailedTo: string | null;
       )}
 
       <div className="mt-10 rounded-[16px] bg-ink p-6 text-white sm:p-8">
-        <h2 className="">When a project is done, make it count</h2>
+        <h2 className="text-white">{isPhase2Enabled() ? "Already finished a project?" : "Your finished projects"}</h2>
         {isPhase2Enabled() ? (
           <>
             <p className="mt-3 max-w-[34rem] text-[#c9cbcf]">
-              Turn a finished project into an exhbt: upload your notes or files and we draft it, you check it, and it goes on your own link.
-              {" "}{PLAN_NAMES.max} adds a custom link for each job you apply to.
+              A dissertation, a module project or placement work counts. Add it as your first exhbt.
+              {/* A paid plan, and the plans, only while someone can pay for one. */}
+              {paymentsOpen && <> {PLAN_NAMES.max} adds a custom link for each job you apply to.</>}
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Button href="/exhbts/new" variant="primary" size="lg">
-                Make an exhbt
-              </Button>
-              <Link href="/account/billing" className="link font-semibold text-white">
-                See the plans
-              </Link>
+              {/* Logged out after the gate, the address it was given is an account on the live site already (the roadmap
+                  email's link made it one, lib/auth.ts signInLinkFor), so one press emails it a link to log in with, which
+                  comes back to Add an exhbt. A phone shows the sentence's start, which fits the ink box at 360px wide. */}
+              {!signedIn && emailedTo ? (
+                <EmailLinkButton email={emailedTo} next="/exhbts/new" variant="primary" size="lg" label="Email me a link to add an exhbt">
+                  <span>
+                    Email me a link<span className="max-sm:hidden"> to add an exhbt</span>
+                  </span>
+                </EmailLinkButton>
+              ) : (
+                <Button href="/exhbts/new" variant="primary" size="lg">
+                  Add an exhbt
+                </Button>
+              )}
+              {/* Logged in, Billing, where a plan is chosen, as it always was; logged out, the pricing page, which they can
+                  read (Billing would send them to Log in first). */}
+              {paymentsOpen && (
+                <Link href={signedIn ? "/account/billing" : "/pricing"} className="link font-semibold text-white">
+                  See the plans
+                </Link>
+              )}
             </div>
           </>
         ) : (
           <>
             <p className="mt-3 max-w-[34rem] text-[#c9cbcf]">
-              {PLAN_NAMES.premium} drafts your exhbts from your files and puts them on your own link. {PLAN_NAMES.max} adds a
+              {PLAN_NAMES.premium} drafts your exhbts from your files and puts them online at your address. {PLAN_NAMES.max} adds a
               custom link for each job you apply to, with your best-fit projects. Both include an originality check when you publish (coming soon), and both open soon.
             </p>
             <div className="mt-6">

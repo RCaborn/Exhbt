@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appNav } from "../components/site/app-nav";
 import { landingAfterSignIn } from "../lib/landing";
-import { buildRoadmap, unlockProjects, waitForResult } from "./helpers";
+import { buildRoadmap, unlockProjects, waitForResult, waitForStepBuilder } from "./helpers";
 
 // Where someone lands after signing in, and the signed-in nav, under each setting of the portfolio switch
 // (decision 0031, "The structure" and "The switch"; lib/portfolio-kind.ts). At "steps", which is what
@@ -18,7 +18,8 @@ const SETTINGS: { setting: Setting; logIn: string; signUp: string; password: str
   { setting: "page", logIn: "/portfolio", signUp: "/portfolio", password: "/portfolio", nav: ["Your portfolio", "Roadmaps"] },
 ];
 
-const uniqueEmail = (tag: string) => `${tag}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
+/** The unique part before the "+": the log-in pages' email limit reads sam+1@ and sam+2@ as one inbox (lib/login-limits.ts). */
+const uniqueEmail = (tag: string) => `${tag}${Date.now()}${Math.floor(Math.random() * 1e4)}+e2e@example.com`;
 const PASSWORD = "correct-horse";
 
 /** Stands in for EXHBT_PORTFOLIO in this browser. It must be set again after the cookies are cleared. */
@@ -52,6 +53,10 @@ async function makeAccount(page: Page, email: string) {
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
+  // The account page itself. The sign-up page's own address ends in "/account" too (its next), and until the sign-up's
+  // redirect has landed, its sign-in is still on its way: cookies cleared before then come back, and Log in, which shows
+  // no form to someone logged in, would send the browser on instead.
+  await page.waitForURL((url) => url.pathname === "/account");
   await expect(page).toHaveURL(/\/account$/);
   await page.waitForLoadState("load");
 }
@@ -209,7 +214,7 @@ test.describe("the in-memory store fills an empty profile from the gate, as Supa
     await answerGate(page, email, "Gate Person", "linkedin.com/in/gate-person");
     await open(page, `/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(YOU)}`);
     await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
-    await expect(page.locator("[data-ready=true]").first()).toBeAttached();
+    await waitForStepBuilder(page);
     await expect(nameField(page)).toHaveValue("Gate Person");
     await expect(linkedinField(page)).toHaveValue(/linkedin\.com\/in\/gate-person/);
   });
@@ -219,7 +224,7 @@ test.describe("the in-memory store fills an empty profile from the gate, as Supa
     // An account with a profile name of its own, before any gate answer exists.
     await open(page, `/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(YOU)}`);
     await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
-    await expect(page.locator("[data-ready=true]").first()).toBeAttached();
+    await waitForStepBuilder(page);
     await nameField(page).fill("Sam Taylor");
     await expect(page.getByTestId("save-status")).toHaveText("Saved");
 
@@ -228,7 +233,7 @@ test.describe("the in-memory store fills an empty profile from the gate, as Supa
     await answerGate(page, email, "Gate Person", "linkedin.com/in/gate-person");
     await open(page, `/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(YOU)}`);
     await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
-    await expect(page.locator("[data-ready=true]").first()).toBeAttached();
+    await waitForStepBuilder(page);
     await expect(nameField(page)).toHaveValue("Sam Taylor");
     await expect(linkedinField(page)).toHaveValue(/linkedin\.com\/in\/gate-person/);
   });

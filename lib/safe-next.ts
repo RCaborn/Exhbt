@@ -6,12 +6,16 @@ const SAME = "https://same.invalid";
  * on it. A browser and `new URL` read "\\" as "/", so "/\\evil.com" is "//evil.com", another site; and
  * control characters (a tab, a newline) are dropped from a URL, which can join the same two slashes. So
  * neither is allowed at all, and what is left must resolve to the same origin.
+ *
+ * A page's query that gives `next` twice (?next=/a&next=/b) hands it over as a list: the first one counts, as
+ * URLSearchParams.get reads it, and is checked like any other.
  */
-export function safeNext(next: string | null | undefined, fallback = "/roadmap") {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return fallback;
-  if (/[\\\u0000-\u001f\u007f]/.test(next)) return fallback;
+export function safeNext(next: string | readonly string[] | null | undefined, fallback = "/roadmap") {
+  const path = typeof next === "string" || next == null ? next : next[0];
+  if (!path || !path.startsWith("/") || path.startsWith("//")) return fallback;
+  if (/[\\\u0000-\u001f\u007f]/.test(path)) return fallback;
   try {
-    return new URL(next, SAME).origin === SAME ? next : fallback;
+    return new URL(path, SAME).origin === SAME ? path : fallback;
   } catch {
     return fallback;
   }

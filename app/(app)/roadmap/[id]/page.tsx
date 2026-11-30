@@ -11,9 +11,11 @@ import { extractContact } from "@/lib/cv-contact";
 import { ENTITLEMENTS } from "@/lib/entitlements";
 import { ideasState, planDone, projectsUnlocked } from "@/lib/roadmap/ideas";
 import type { BuildState } from "@/components/roadmap/BuildThis";
-import { canCreateExhbt, canSaveIdeas, getPlan } from "@/lib/plan";
+import { canSaveIdeas, getPlan, roomToStart } from "@/lib/plan";
 import type { SaveState } from "@/components/roadmap/SaveIdea";
+import { isChosen } from "@/lib/roadmap/chosen";
 import { isPhase2Enabled } from "@/lib/site";
+import { paymentsOpen } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Your roadmap", robots: { index: false } };
 
@@ -22,9 +24,10 @@ export default async function RoadmapPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string }>;
+  /** `idea`: the idea a link back here chose (lib/roadmap/chosen.ts), only ever compared with the ideas shown. */
+  searchParams: Promise<{ view?: string; idea?: string | string[] }>;
 }) {
-  const [{ id }, { view }] = await Promise.all([params, searchParams]);
+  const [{ id }, { view, idea }] = await Promise.all([params, searchParams]);
   const user = await getCurrentUser();
   const record = await getStore().getRoadmap(id);
   if (!record) notFound();
@@ -40,6 +43,8 @@ export default async function RoadmapPage({
 
   const current = parseView(view);
   let projects: ProjectsState;
+  // The idea an "Email me a link" chose, if it is still one of the ideas shown, as it was: its card is marked.
+  let chosen: string | undefined;
   // The Gaps radar's "After the projects" view reads the plan's ideas, but only once the details
   // gate is filled in, so nothing from the plan shows before it (docs/decisions/0004, 0023).
   let planIdeas: ProjectIdea[] = [];
@@ -50,6 +55,7 @@ export default async function RoadmapPage({
     const { ideas, status } =
       current === "projects" || current === "gaps" ? await ideasState(record) : { ideas: [], status: "ready" as const };
     if (current === "gaps" && status === "ready") planIdeas = ideas;
+    if (current === "projects") chosen = ideas.find((i) => isChosen(idea, i))?.id;
     projects = {
       unlocked: true,
       ideas,
@@ -70,8 +76,9 @@ export default async function RoadmapPage({
     if (!user) build = { state: "signed-out" };
     else {
       const plan = await getPlan(user.id);
-      const verdict = canCreateExhbt(plan, await getStore().listExhbts(user.id));
-      build = verdict.ok ? { state: "ok" } : { state: "full", reason: verdict.reason };
+      // While nobody can pay, a full plan's line says how to make room, with no plans to see (roomToStart, lib/plan.ts).
+      const verdict = await roomToStart(plan, await getStore().listExhbts(user.id));
+      build = verdict.ok ? { state: "ok" } : { state: "full", reason: verdict.reason, plans: await paymentsOpen() };
       const canSave = canSaveIdeas(plan);
       save = canSave.ok
         ? { state: "ok", saved: await getStore().savedTitlesForRoadmap(user.id, id) }
@@ -92,6 +99,8 @@ export default async function RoadmapPage({
       build={build}
       save={save}
       planIdeas={planIdeas}
+      chosen={chosen}
+      paymentsOpen={current === "next" && (await paymentsOpen())}
     />
   );
 }

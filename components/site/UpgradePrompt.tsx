@@ -1,6 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
+import { usePaymentsOpen } from "@/components/site/PaymentsOpen";
 import { BILLING_PERIOD, PLAN_NAMES, PRICES, type Plan } from "@/lib/entitlements";
+import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 
 /**
  * The upgrade offer, shown only where a plan limit has just stopped something (publishing on
@@ -9,6 +13,8 @@ import { BILLING_PERIOD, PLAN_NAMES, PRICES, type Plan } from "@/lib/entitlement
  * and figures from lib/entitlements.ts; nothing here repeats a count.
  *
  * Without `upgradeTo` (already on the biggest plan) there's nothing to sell, so only the reason shows.
+ * While payments aren't open (the app's layout says so, components/site/PaymentsOpen.tsx) there is no
+ * price and no button: the reason, then that payments aren't open, and the link to compare plans.
  */
 export function UpgradePrompt({
   reason,
@@ -25,6 +31,7 @@ export function UpgradePrompt({
   tone?: "plain" | "alert";
   className?: string;
 }) {
+  const open = usePaymentsOpen();
   const price = upgradeTo ? PRICES[upgradeTo] : undefined;
   return (
     <div
@@ -37,11 +44,14 @@ export function UpgradePrompt({
       }
     >
       <p className={tone === "alert" ? "text-error" : ""}>{reason}</p>
+      {upgradeTo && !open && <p data-payments-closed="">{PAYMENTS_NOT_OPEN}</p>}
       {upgradeTo && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button href="/account/billing" variant={primary ? "primary" : "secondary"} size="sm">
-            {`Upgrade to ${PLAN_NAMES[upgradeTo]}${price ? ` (${price} a ${BILLING_PERIOD})` : ""}`}
-          </Button>
+          {open && (
+            <Button href="/account/billing" variant={primary ? "primary" : "secondary"} size="sm">
+              {`Upgrade to ${PLAN_NAMES[upgradeTo]}${price ? ` (${price} a ${BILLING_PERIOD})` : ""}`}
+            </Button>
+          )}
           <Link href="/pricing" className="link text-sm font-semibold text-ink">
             Compare plans
           </Link>

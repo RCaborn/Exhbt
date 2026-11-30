@@ -1,6 +1,6 @@
 import "server-only";
 import { PLAN_NAMES, type Plan } from "./entitlements";
-import { canCreateExhbt, getPlan, limitsFor, nextPlan } from "./plan";
+import { getPlan, limitsFor, nextPlan, roomToStart } from "./plan";
 import { getStore } from "./store";
 
 /**
@@ -62,7 +62,8 @@ export async function draftVerdict(userId: string, counted?: string, into?: stri
       ...allowance,
     };
   }
-  const room = canCreateExhbt(plan, existing);
+  // While nobody can pay, the reason says how to make room and offers no plan (roomToStart, lib/plan.ts).
+  const room = await roomToStart(plan, existing);
   if (!room.ok) return { ok: false, status: 403, reason: room.reason, upgradeTo: room.upgradeTo, ...allowance };
   return { ok: true, ...allowance };
 }

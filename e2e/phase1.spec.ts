@@ -1,14 +1,16 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { ROADMAP_INPUT_MAX } from "../lib/ai/schemas";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
-import { buildRoadmap, CV_WITH_CONTACT, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult } from "./helpers";
+import { chosenNext } from "../lib/roadmap/chosen";
+import { buildRoadmap, CV_WITH_CONTACT, expectStep, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult } from "./helpers";
 
 test.describe("Phase 1: from the home page to a roadmap", () => {
-  test("the home hero goes to building an exhbt", async ({ page }) => {
+  test("the home hero goes to building an exhbt, by way of Create an account", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Build your exhbt" }).click();
-    await page.waitForURL(/\/login\?next=/);
-    await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+    await page.waitForURL(/\/login\/new\?next=/);
+    await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toBeVisible();
   });
 
   test("/start is just the search bar, and carries ad tracking into the builder", async ({ page }) => {
@@ -18,7 +20,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.locator("#start-direct").fill("Junior data analyst");
     await page.locator("form:has(#start-direct) button[type=submit]").click();
     await expect(page).toHaveURL(/\/roadmap\/new\?.*utm_source=test/);
-    await expect(page.getByText("Step 2 of 3")).toBeVisible();
+    await expectStep(page, 2);
   });
 
   test("home: search-first hero, one real exhbt further down, no tiles", async ({ page }) => {
@@ -97,46 +99,106 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.goto("/roadmap/new");
     await waitForBuilder(page);
     await page.getByRole("button", { name: /Continue/ }).click();
-    await expect(page.getByText("Describe the job you want.")).toBeVisible();
+    await expect(page.locator("#main").getByText("Describe the job you want.")).toBeVisible();
 
     await page.locator("#role").fill("UX researcher in a health tech company");
     await page.getByRole("button", { name: /Continue/ }).click();
-    await expect(page.getByText("Step 2 of 3")).toBeVisible();
+    await expectStep(page, 2);
     await expect(page.getByRole("heading", { name: "Add your CV" })).toBeVisible();
 
     // The CV step can be skipped; then step 3 needs a situation and some education or skills.
     await page.getByRole("button", { name: "Skip for now" }).click();
-    await expect(page.getByText("Step 3 of 3")).toBeVisible();
+    await expectStep(page, 3);
     await page.getByRole("button", { name: /See my roadmap/ }).click();
-    await expect(page.getByText("Choose the option closest to where you are now.")).toBeVisible();
-    await expect(page.getByText("Add your education or skills, or go back and add your CV.")).toBeVisible();
+    await expect(page.locator("#main").getByText("Choose the option closest to where you are now.")).toBeVisible();
+    await expect(page.locator("#main").getByText("Add your education or skills, or go back and add your CV.")).toBeVisible();
     // No email in the builder: it's asked for at the project ideas.
     await expect(page.locator("input[type=email]")).toHaveCount(0);
 
     // Go back and add the CV instead: pasted text counts, and step 3 then only needs the situation.
     await page.getByRole("button", { name: /Back/ }).click();
-    await expect(page.getByText("Step 2 of 3")).toBeVisible();
+    await expectStep(page, 2);
     await page.getByText("Paste", { exact: true }).click();
     await page.locator("#cvPaste").fill(SAMPLE_CV);
     await expect(page.getByRole("button", { name: "Skip for now" })).toHaveCount(0);
     await page.getByRole("button", { name: /Continue/ }).click();
-    await expect(page.getByText("Step 3 of 3")).toBeVisible();
+    await expectStep(page, 3);
     await expect(page.getByText("Got your CV. Add anything it misses.")).toBeVisible();
     await page.getByLabel("At university").check();
 
     await page.getByRole("button", { name: /Back/ }).click();
-    await expect(page.getByText("Step 2 of 3")).toBeVisible();
+    await expectStep(page, 2);
     await expect(page.locator("#cvPaste")).toHaveValue(SAMPLE_CV);
     await page.getByRole("button", { name: /Back/ }).click();
-    await expect(page.getByText("Step 1 of 3")).toBeVisible();
+    await expectStep(page, 1);
     await expect(page.locator("#role")).toHaveValue("UX researcher in a health tech company");
 
     // Forward again: answers are still there.
     for (const n of [2, 3]) {
       await page.getByRole("button", { name: /Continue/ }).click();
-      await expect(page.getByText(`Step ${n} of 3`)).toBeVisible();
+      await expectStep(page, n as 2 | 3);
     }
     await expect(page.getByLabel("At university")).toBeChecked();
+  });
+
+  test("each answer stops at the server's limit: a pasted 400-character job keeps its first 300", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/roadmap/new");
+    await waitForBuilder(page);
+    const role = page.locator("#role");
+    await expect(role).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.targetRole));
+    // A job advert pasted in, as a person pastes it.
+    const advert = "Graduate data analyst in a public health team, working with NHS appointment data. ".repeat(6).slice(0, 400);
+    expect(advert).toHaveLength(400);
+    await page.evaluate((text) => navigator.clipboard.writeText(text), advert);
+    await role.focus();
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect(role).toHaveValue(advert.slice(0, ROADMAP_INPUT_MAX.targetRole));
+
+    // The other answers have theirs too, from the same place (lib/ai/schemas.ts).
+    await page.getByRole("button", { name: /Continue/ }).click();
+    await expectStep(page, 2);
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await expectStep(page, 3);
+    await expect(page.locator("#situationDetail")).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.situationDetail));
+    await expect(page.locator("#education")).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.education));
+    await expect(page.locator("#skills")).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.skills));
+  });
+
+  test("an answer over its limit is stopped on its own step, under its own field, in plain words", async ({ page }) => {
+    await page.goto("/roadmap/new?role=Junior%20data%20analyst");
+    await waitForBuilder(page);
+    await expectStep(page, 2);
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await expectStep(page, 3);
+    await page.getByLabel("Recently graduated").check();
+    await page.locator("#education").fill("BSc Data Science, University of Example, 2026. Expected 2:1.");
+    // An answer that got past the field's own stop (a browser that ignores it): the step still catches it.
+    const skills = page.locator("#skills");
+    await skills.evaluate((el) => el.removeAttribute("maxlength"));
+    await skills.fill("Python, SQL, Tableau and Excel, from a placement and two modules. ".repeat(20));
+    await page.getByRole("button", { name: /See my roadmap/ }).click();
+
+    const plain = `Keep this to ${ROADMAP_INPUT_MAX.skills.toLocaleString("en-GB")} characters or fewer.`;
+    await expect(skills).toHaveAccessibleDescription(new RegExp(plain.replace(/[.,]/g, "\\$&")));
+    await expect(skills).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#education")).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText(/too big|expected string/i)).toHaveCount(0);
+    await expectStep(page, 3);
+    await expect(page).toHaveURL(/\/roadmap\/new/);
+
+    // Shortened, it goes through.
+    await skills.fill("Python, SQL and Tableau.");
+    await page.getByRole("button", { name: /See my roadmap/ }).click();
+    await waitForResult(page);
+  });
+
+  test("the gate's name and LinkedIn stop at the server's limits", async ({ page }) => {
+    await buildRoadmap(page);
+    await waitForResult(page);
+    await page.goto(`${page.url().split("?")[0]}?view=projects`);
+    await expect(page.getByLabel("Name")).toHaveAttribute("maxlength", "100");
+    await expect(page.getByLabel(/LinkedIn/)).toHaveAttribute("maxlength", "200");
   });
 
   test("the jobs dataset shapes the gaps (seed data in development)", async ({ page }) => {
@@ -236,6 +298,21 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.locator("a.next-view").click();
     await expect(page.getByRole("heading", { level: 1, name: "What next" })).toBeVisible();
     await expect(page.getByText(`We’ve emailed a copy to ${email}`)).toBeVisible();
+    // The last view says what to do with a project already finished, and links to Add an exhbt.
+    await expect(page.getByRole("heading", { level: 2, name: "Already finished a project?" })).toBeVisible();
+    await expect(page.getByText("A dissertation, a module project or placement work counts. Add it as your first exhbt.")).toBeVisible();
+    // Free holds one exhbt, so the ideas are not promised as a second and a third (REVIEW.md finding 6).
+    await expect(page.getByText(/second and third/)).toHaveCount(0);
+    // Logged out after the gate, that address is an account on the live site already (the roadmap email's link made it
+    // one), so Add an exhbt emails that address a link to log in with, in one press, and the link comes back to Add an
+    // exhbt. Its words say so.
+    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveCount(0);
+    const add = page.locator("#main").getByRole("button", { name: "Email me a link to add an exhbt", exact: true });
+    const sends = await add.evaluate((b) => {
+      const button = b as HTMLButtonElement;
+      return [(button.form?.elements.namedItem("email") as HTMLInputElement | null)?.value ?? null, button.value];
+    });
+    expect(sends).toEqual([email, "/exhbts/new"]);
 
     // The email is in the dev outbox, with a sign-in link back to this roadmap.
     await page.goto("/dev/emails");
@@ -245,8 +322,16 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     const frame = page.frameLocator("iframe");
     // Titled with the matched job from the jobs data (seed in development).
     await expect(frame.getByText(/^Your roadmap to /).first()).toBeVisible();
+    await expect(frame.getByText("Already finished a project?")).toBeVisible();
+    await expect(frame.getByText(/A dissertation, a module project or placement work counts\. Add it as your first exhbt\./)).toBeVisible();
+    await expect(frame.getByText(/second and third/)).toHaveCount(0);
+    // In the email the reader is one line under a button that logs them in: Add an exhbt is that same sign-in link, for
+    // this address, with only its way on changed to Add an exhbt (e2e/ways-in.spec.ts reads the live site's token).
+    const mailed = new URL((await frame.getByRole("link", { name: "Add an exhbt" }).getAttribute("href"))!);
     const signIn = await frame.getByRole("link", { name: "See your full roadmap" }).getAttribute("href");
     expect(signIn).toContain("/auth/dev?email=");
+    expect([mailed.pathname, mailed.searchParams.get("next"), mailed.searchParams.get("email")]).toEqual(["/auth/dev", "/exhbts/new", email]);
+    expect(mailed.origin).toBe(new URL(signIn!).origin);
 
     // A different browser can't see it; it is sent to log in instead.
     const other = await browser.newContext();
@@ -303,8 +388,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.getByLabel("Name").fill("");
     await page.getByLabel(/LinkedIn/).fill("not a profile");
     await page.getByRole("button", { name: "Show my projects" }).click();
-    await expect(page.getByText("Enter your name.")).toBeVisible();
-    await expect(page.getByText(/Use your LinkedIn profile address/)).toBeVisible();
+    await expect(page.locator("#main").getByText("Enter your name.")).toBeVisible();
+    await expect(page.locator("#main").getByText(/Use your LinkedIn profile address/)).toBeVisible();
     await expect(page.getByLabel(/LinkedIn/)).toHaveValue("not a profile");
 
     await page.getByLabel("Name").fill("Amara Okafor");
@@ -312,6 +397,62 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.getByLabel(/LinkedIn/).fill("linkedin.com/in/amara-okafor");
     await page.getByRole("button", { name: "Show my projects" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+  });
+
+  test("the gate's one way past is Show my projects, and the address it was given is the one an idea's Email me a link sends to", async ({ page }) => {
+    // The gate sent uses up its address's roadmap for the month, so the CV carries this test's own address rather than
+    // the shared one: a second run against the same server would otherwise be refused.
+    const fromCv = uniqueEmail("cvgate");
+    const cv = CV_WITH_CONTACT.replace("amara.okafor@example.com", fromCv);
+    const hydrated = () => expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
+    /**
+     * The first idea's "Email me a link to add it as an exhbt", which sends the link in one press: the address its form
+     * sends it to, where the link comes back to, and the idea itself as the page shows it (its anchor's id and its
+     * title), from which that way back is built (e2e/ways-in.spec.ts follows it through).
+     */
+    const ideaLink = async () => {
+      const button = page.getByRole("button", { name: /^Email me a link to add it as an exhbt: / });
+      const item = page.getByRole("listitem").filter({ has: button }).first();
+      const [email, next] = await item.getByRole("button", { name: /^Email me a link to add it as an exhbt: / }).evaluate((b) => {
+        const el = b as HTMLButtonElement;
+        return [(el.form?.elements.namedItem("email") as HTMLInputElement | null)?.value ?? null, el.value];
+      });
+      const id = (await item.locator('[id^="idea-"]').getAttribute("id"))!.replace(/^idea-/, "");
+      const title = (await item.getByRole("heading", { level: 2 }).innerText()).trim();
+      return { email, next, idea: { id, title } };
+    };
+
+    await buildRoadmap(page, { cv });
+    await waitForResult(page);
+    const roadmapUrl = page.url().split("?")[0];
+    const roadmapPath = new URL(roadmapUrl).pathname;
+    await page.goto(`${roadmapUrl}?view=projects`);
+    await hydrated();
+    // Nothing on the gate skips it: its small "Create an account" link lost the name and the roadmap email (30 Nov).
+    await expect(page.locator("#main").getByRole("link", { name: "Create an account" })).toHaveCount(0);
+    await expect(page.locator("#main").getByRole("button", { name: "Create an account" })).toHaveCount(0);
+    await expect(page.getByText("Want to keep this roadmap on any device?")).toHaveCount(0);
+
+    // The email read from the CV goes across, and the way back is the ideas.
+    await expect(page.getByLabel("Email", { exact: true })).toHaveValue(fromCv);
+    await page.getByRole("button", { name: "Show my projects" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    const first = await ideaLink();
+    expect(first).toEqual({ email: fromCv, next: chosenNext(first.idea, { roadmapId: roadmapPath.split("/").pop()! }), idea: first.idea });
+
+    // An address typed over the CV's is the one that goes across (a second roadmap: the first one's gate has gone).
+    await buildRoadmap(page, { cv });
+    await waitForResult(page);
+    const secondPath = new URL(page.url()).pathname;
+    await page.goto(`${secondPath}?view=projects`);
+    await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
+    await hydrated();
+    const typed = uniqueEmail("signup");
+    await page.getByLabel("Email", { exact: true }).fill(typed);
+    await page.getByRole("button", { name: "Show my projects" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    const second = await ideaLink();
+    expect(second).toEqual({ email: typed, next: chosenNext(second.idea, { roadmapId: secondPath.split("/").pop()! }), idea: second.idea });
   });
 
   test("the plan: swap ideas one at a time, steered by a note, until it's your plan", async ({ page }) => {

@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { Card } from "@astryxdesign/core/Card";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
+import { Page, PageSection } from "@/components/ui/Page";
 import { PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements";
 import { referralLink, referralsLive } from "@/lib/referrals";
 import { getPlan } from "@/lib/plan";
@@ -14,6 +16,7 @@ import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { logOut } from "../login/log-out";
 import { DeleteAccountForm } from "./DeleteAccountForm";
 
 export const metadata: Metadata = { title: "Account", robots: { index: false } };
@@ -37,27 +40,31 @@ export default async function AccountPage() {
       })()
     : null;
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-12 sm:px-8 lg:pt-16">
-      <h1 className="">Account</h1>
-      <p className="mt-3 text-graphite">Signed in as {user.email}. Plan: {PLAN_NAMES[plan]}.</p>
-      <p className="mt-3">
+    <Page title="Account" lead={`Logged in as ${user.email}. Plan: ${PLAN_NAMES[plan]}.`}>
+      <p>
         <Link href="/login/password" className="link">Set or change your password</Link>
       </p>
+      {/* Log in never shows its form to someone logged in, so changing account starts here: this browser only. */}
+      <form action={logOut.bind(null, "/login")}>
+        <Button type="submit" size="sm">Log out</Button>
+      </form>
 
       {phase2 && username && (
-        <section aria-labelledby="address" className="mt-6 rounded-[16px] border border-line bg-surface p-5">
-          <h2 id="address" className="text-[1.125rem]">Your portfolio address</h2>
-          <p className="mt-2 break-all">
-            <a href={portfolioHref(username, host)} className="link font-semibold">{portfolioHost(username)}</a>
-          </p>
-          <div className="mt-3">
-            <CopyLink href={portfolioHref(username, host)} size="sm" />
-          </div>
-        </section>
+        <PageSection id="address" title="Your portfolio address">
+          {/* The address stands alone, so it is a card that lies in the page: an Astryx Card, with the satin finish (decision 0034). */}
+          <Card padding={5}>
+            <p className="break-all">
+              <a href={portfolioHref(username, host)} className="link font-semibold">{portfolioHost(username)}</a>
+            </p>
+            <div className="mt-3">
+              <CopyLink href={portfolioHref(username, host)} size="sm" />
+            </div>
+          </Card>
+        </PageSection>
       )}
 
       {phase2 && (
-        <nav aria-label="Account settings" className="mt-6">
+        <nav aria-label="Account settings">
           <ul className="flex flex-wrap gap-x-6 gap-y-2 font-semibold">
             {(await portfolioKind(await isAdmin(user))) === "page" ? (
               <li><Link href="/portfolio" className="link">Your portfolio</Link></li>
@@ -73,9 +80,8 @@ export default async function AccountPage() {
       )}
 
       {referral && (
-        <section aria-labelledby="refer" className="mt-6 rounded-[16px] border border-line bg-surface p-5">
-          <h2 id="refer" className="text-[1.125rem]">Refer a friend</h2>
-          <p className="mt-2">
+        <PageSection id="refer" title="Refer a friend">
+          <p>
             When someone you send here makes their first payment, you get {REFERRAL_CREDIT} credit towards your next payment.
           </p>
           <p className="mt-3 break-all font-mono text-sm" data-testid="referral-link">{referral.link}</p>
@@ -85,24 +91,22 @@ export default async function AccountPage() {
           <p className="mt-3 text-graphite" data-testid="referral-count">
             Credited so far: {referral.credited} {referral.credited === 1 ? "friend" : "friends"}.
           </p>
-        </section>
+        </PageSection>
       )}
 
-      <section aria-labelledby="data" className="mt-12 border-t border-line pt-8">
-        <h2 id="data" className="text-[1.375rem]">Your data</h2>
-        <p className="mt-3">Download everything we hold about you as a JSON file.</p>
+      <PageSection id="data" title="Your data">
+        <p>Download everything we hold about you as a JSON file.</p>
         <div className="mt-4">
           <Button href="/api/account/export">Download my data</Button>
         </div>
-      </section>
+      </PageSection>
 
-      <section aria-labelledby="delete" className="mt-12 border-t border-line pt-8">
-        <h2 id="delete" className="text-[1.375rem]">Delete account</h2>
-        <p className="mt-3">
+      <PageSection id="delete" title="Delete account" tone="danger">
+        <p>
           This removes your account, your CV text, your roadmaps, your exhbts and every file you uploaded straight away. It cannot be undone.
         </p>
         <DeleteAccountForm />
-      </section>
-    </div>
+      </PageSection>
+    </Page>
   );
 }

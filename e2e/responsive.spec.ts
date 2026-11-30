@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 
 /** Runs in both the desktop and mobile projects (see playwright.config.ts). */
 test("home: the exhbt button is fully visible without scrolling", async ({ page }) => {
@@ -73,4 +74,70 @@ test.describe("exhbt layouts on a phone", () => {
     expect(close.height).toBeGreaterThanOrEqual(44);
     expect(close.width).toBeGreaterThanOrEqual(44);
   });
+});
+
+// The roadmap's bottom bar on a phone (components/roadmap/RoadmapViews.tsx): the way back and the next view each keep
+// their whole label, at 390 and 360, on every view. Neither shrinks to clip its words; the next one drops under the way
+// back when the two don't fit side by side, and neither runs past the window.
+test("the roadmap's bottom bar keeps both labels whole at 390 and 360", async ({ page }) => {
+  const VIEWS = ["Overview", "Gaps", "Already strong", "Projects", "What next"];
+  const KEYS = ["overview", "gaps", "strengths", "projects", "next"];
+  await buildRoadmap(page);
+  await waitForResult(page);
+  await unlockProjects(page, { email: uniqueEmail("bar") });
+  await expect(page.getByRole("list", { name: "Project ideas" }).getByRole("listitem")).toHaveCount(3, { timeout: 60_000 });
+  const base = page.url().split("?")[0];
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const [i, key] of KEYS.entries()) {
+      await page.goto(`${base}?view=${key}`);
+      // At this width the tabs are hidden, so each name is the bar's own link.
+      for (const name of [VIEWS[i - 1], VIEWS[i + 1]].filter((n): n is string => Boolean(n))) {
+        const link = page.getByRole("link", { name, exact: true });
+        await expect(link, `${key} @${width}: ${name}`).toBeVisible();
+        // A squeezed button cuts its label inside its own box (Astryx clips the label's span), so every box in it is read.
+        const fit = await link.evaluate((el) => ({
+          cut: [el, ...Array.from(el.querySelectorAll("*"))].filter((n) => n instanceof HTMLElement && n.scrollWidth > n.clientWidth + 1).length,
+          right: el.getBoundingClientRect().right,
+        }));
+        expect(fit.cut, `${key} @${width}: "${name}" is cut off`).toBe(0);
+        expect(fit.right, `${key} @${width}: "${name}" runs past the window`).toBeLessThanOrEqual(width);
+      }
+    }
+  }
+});
+
+// The roadmap's one-press "Email me a link" buttons, logged out after the gate (components/roadmap/EmailLinkButton.tsx):
+// an idea's, in its card, and What next's, in the ink box. Each shows its sentence's start on a phone, keeps those words
+// whole at 390 and 360, stays inside the window, and neither view scrolls sideways.
+test("the roadmap's Email me a link buttons keep their words whole at 390 and 360, and nothing scrolls sideways", async ({ page }) => {
+  await buildRoadmap(page);
+  await waitForResult(page);
+  await unlockProjects(page, { email: uniqueEmail("press") });
+  await expect(page.getByRole("list", { name: "Project ideas" }).getByRole("listitem")).toHaveCount(3, { timeout: 60_000 });
+  const base = page.url().split("?")[0];
+  const buttons = [
+    { view: "projects", name: /^Email me a link to add it as an exhbt: /, words: "Email me a link to add it" },
+    { view: "next", name: "Email me a link to add an exhbt", words: "Email me a link" },
+  ] as const;
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const { view, name, words } of buttons) {
+      await page.goto(`${base}?view=${view}`);
+      const button = page.getByRole("button", { name, exact: typeof name === "string" }).first();
+      await expect(button, `${view} @${width}`).toBeVisible();
+      expect(await button.evaluate((el) => (el as HTMLElement).innerText.trim()), `${view} @${width}`).toBe(words);
+      // Only the parts that clip are measured: under a finger Astryx draws a touch band past a button's edges, which
+      // overflows without hiding any words (e2e/ways-in.spec.ts says more).
+      const fit = await button.evaluate((el) => ({
+        cut: [el, ...Array.from(el.querySelectorAll("*"))].filter(
+          (n) => n instanceof HTMLElement && n.getClientRects().length > 0 && getComputedStyle(n).overflowX !== "visible" && n.scrollWidth > n.clientWidth + 1,
+        ).length,
+        right: el.getBoundingClientRect().right,
+      }));
+      expect(fit.cut, `${view} @${width}: "${words}" is cut off`).toBe(0);
+      expect(fit.right, `${view} @${width}: the button runs past the window`).toBeLessThanOrEqual(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), `${view} @${width}`).toBe(false);
+    }
+  }
 });

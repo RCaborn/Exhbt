@@ -1,0 +1,49 @@
+import { expect, test } from "@playwright/test";
+import { ROADMAP_INPUT_MAX, RoadmapInputSchema } from "../lib/ai/schemas";
+import { builderErrors } from "../lib/roadmap/builder-errors";
+
+// What the builder's server action says when an answer fails the schema (app/(app)/roadmap/actions.ts): each problem
+// under its own field, on that field's step, in plain words. The builder's own fields stop at the same limits, so this
+// is what a person meets only when an answer gets past them.
+
+const FINE = { targetRole: "Junior data analyst", situation: "recent_graduate", education: "BSc Data Science, University of Example, 2026." };
+
+test("an answer over its limit is shown under its own field, on its own step, in plain words", () => {
+  const cases = [
+    { answer: "targetRole", field: "targetRole", step: 1 },
+    { answer: "cvText", field: "cv", step: 2 },
+    { answer: "situationDetail", field: "situationDetail", step: 3 },
+    { answer: "education", field: "education", step: 3 },
+    { answer: "skills", field: "skills", step: 3 },
+  ] as const;
+  for (const { answer, field, step } of cases) {
+    const max = ROADMAP_INPUT_MAX[answer];
+    const parsed = RoadmapInputSchema.safeParse({ ...FINE, [answer]: "x".repeat(max + 1) });
+    expect(parsed.success, answer).toBe(false);
+    const said = builderErrors(parsed.error!.issues);
+    expect(Object.keys(said.fieldErrors), answer).toEqual([field]);
+    expect(said.step, answer).toBe(step);
+    expect(said.fieldErrors[field], answer).toBe(
+      answer === "cvText" ? "That CV is too long. Paste the most relevant parts." : `Keep this to ${max.toLocaleString("en-GB")} characters or fewer.`,
+    );
+  }
+});
+
+test("at the limit an answer is fine", () => {
+  for (const answer of ["targetRole", "situationDetail", "education", "skills"] as const) {
+    expect(RoadmapInputSchema.safeParse({ ...FINE, [answer]: "x".repeat(ROADMAP_INPUT_MAX[answer]) }).success, answer).toBe(true);
+  }
+});
+
+test("the first step with a problem is the one the builder goes back to, and the rule about some education stays under Education", () => {
+  const parsed = RoadmapInputSchema.safeParse({ targetRole: "x", situation: "recent_graduate", skills: "y".repeat(ROADMAP_INPUT_MAX.skills + 1) });
+  expect(parsed.success).toBe(false);
+  const said = builderErrors(parsed.error!.issues);
+  expect(said.step).toBe(1);
+  expect(said.fieldErrors.targetRole).toBe("Describe the job you want.");
+  expect(said.fieldErrors.skills).toBe(`Keep this to ${ROADMAP_INPUT_MAX.skills.toLocaleString("en-GB")} characters or fewer.`);
+
+  const empty = RoadmapInputSchema.safeParse({ targetRole: "Junior data analyst", situation: "recent_graduate" });
+  expect(empty.success).toBe(false);
+  expect(builderErrors(empty.error!.issues)).toEqual({ fieldErrors: { education: "Add your education or skills, or go back and add your CV." }, step: 3 });
+});

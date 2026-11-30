@@ -88,6 +88,9 @@ async function sendRoadmapEmail(record: RoadmapRecord, roadmap: Roadmap, project
     roadmap,
     projects,
     signInUrl: await signInLinkFor(to, path),
+    to,
+    // No account yet: the address came from the gate, logged out, and "Add an exhbt" goes through this same sign-in link.
+    fromGate: !record.userId,
     viewUrl: `${origin}${path}`,
     unsubscribeUrl,
     privacyUrl: `${origin}/legal/privacy`,

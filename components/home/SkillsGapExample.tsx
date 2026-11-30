@@ -1,7 +1,10 @@
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
 import { SkillRadar } from "@/components/charts/SkillRadar";
 import type { SkillLevel } from "@/lib/ai/schemas";
 import { SOURCING_LINE } from "@/lib/jobs/claim";
 import { radarSkills } from "@/lib/roadmap/skills";
+import { StartForm } from "./StartForm";
 
 /**
  * Home page example of the skill radar, for the fictional demo graduate (Amara, junior data
@@ -32,24 +35,33 @@ const AMARA_PROJECTS = {
 
 const NOTE = "Example: Amara is fictional.";
 
+/**
+ * "Not sure what to make? Build your roadmap." (decision 0033, beat six): the way in for someone with
+ * nothing to show yet. The real radar beside the real way into the builder, the job field (StartForm).
+ * Its button is ink: the page's one mint action is the hero's.
+ */
 export function SkillsGapExample() {
   return (
     <section aria-labelledby="gaps-example" className="border-t border-line bg-surface">
-      <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
-        <h2 id="gaps-example" className="display-2 max-w-[20ch]">
-          See where you fall short, and what fixes it
-        </h2>
-        <p className="mt-4 max-w-[42rem] text-lg text-graphite">
-          Upload your CV and say which job you want. We chart the skills that job asks for, where your CV puts you
-          on each, and where small projects would take you. {SOURCING_LINE}
-        </p>
-        <div className="mt-12 max-w-[40rem] rounded-[var(--radius)] border border-line p-5 sm:p-6">
-          <SkillRadar
-            title="Amara, against a junior data analyst job"
-            skills={radarSkills(AMARA, AMARA_PROJECTS)}
-            showAfter
-            note={NOTE}
-          />
+      <div className="mx-auto grid max-w-[72rem] gap-12 px-4 py-20 sm:px-8 lg:grid-cols-2 lg:items-center lg:gap-12 lg:py-28">
+        <div>
+          <Heading level={2} type="display-2" id="gaps-example">
+            Not sure what to make? Build your roadmap.
+          </Heading>
+          <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-[34rem]">
+            Free, and no account needed. Say which job you want and see what it asks for, where you stand, and
+            projects that would close the gaps.
+          </Text>
+          <Text as="p" display="block" color="secondary" className="mt-3 max-w-[34rem]">
+            {SOURCING_LINE}
+          </Text>
+          <div className="mt-8">
+            <StartForm id="start-roadmap" tone="band" />
+          </div>
+        </div>
+        {/* A card that lies in the page: the satin finish's ground and soft shadow, read from the theme (decision 0034). */}
+        <div className="min-w-0 rounded-[var(--radius)] border border-line bg-surface [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] p-5 sm:p-6">
+          <SkillRadar title="Amara, against a junior data analyst job" skills={radarSkills(AMARA, AMARA_PROJECTS)} showAfter note={NOTE} />
         </div>
       </div>
     </section>

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { buildRoadmap, uniqueEmail, waitForResult } from "./helpers";
+import { READY } from "./page-editor";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const EDUCATION = "BSc Data Science, University of Example, 2026. Expected 2:1.";
@@ -34,8 +35,11 @@ test.describe("My roadmaps", () => {
     const a = await roadmapWithIdeas(page, "Junior data analyst");
     const b = await roadmapWithIdeas(page, "Product analyst");
 
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Roadmaps" }).click();
-    await expect(page).toHaveURL(/\/roadmap$/);
+    // The dev server compiles /roadmap on this first visit and may reload the page under the click: press again until it lands.
+    await expect(async () => {
+      await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Roadmaps" }).click();
+      await expect(page).toHaveURL(/\/roadmap$/, { timeout: 5000 });
+    }).toPass({ timeout: 30_000 });
     await expect(page.getByRole("heading", { level: 1, name: "Your roadmaps" })).toBeVisible();
     const items = page.getByRole("list", { name: "Your roadmaps" }).getByRole("listitem");
     await expect(items).toHaveCount(2);
@@ -139,9 +143,9 @@ test.describe("saved ideas", () => {
     await expect(saved).toHaveCount(2);
 
     // Build the product analyst one as an exhbt: the editor opens prefilled.
-    await saved.filter({ hasText: "Product analyst" }).getByRole("button", { name: "Build this as an exhbt" }).click();
+    await saved.filter({ hasText: "Product analyst" }).getByRole("button", { name: "Add as an exhbt" }).click();
     await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit$/);
-    await expect(page.locator("[data-ready=true]")).toBeAttached();
+    await expect(page.locator(READY)).toBeAttached();
     await expect(page.locator("#title")).toHaveValue(titleB);
 
     // Remove the other one.

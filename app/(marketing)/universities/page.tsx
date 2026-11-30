@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FeatureList } from "@/components/site/FeatureList";
+import { Preview } from "@/components/home/Preview";
+import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { Button } from "@/components/ui/Button";
+import { demoHomeProjects, demoOwner, demoPortfolio } from "@/lib/exhbt";
 import { PLAN_NAMES } from "@/lib/entitlements";
 import { portfolioHost } from "@/lib/hosts";
 import { marketingFeatures } from "@/lib/marketing-features";
@@ -56,18 +59,31 @@ const BODY = "mt-4 max-w-2xl space-y-4 text-graphite";
 
 export default function UniversitiesPage() {
   return (
-    <div className="mx-auto max-w-[72rem] px-4 pt-14 pb-24 sm:px-8 lg:pt-20">
-      <div className="max-w-3xl">
-        <h1 className="display">For universities</h1>
-        <p className="mt-4 text-lg text-graphite">
-          Exhbt helps students work out what a job asks for, close the gaps with real projects, and show the result to
-          employers. A licence gives every student {PLAN_NAMES.max}.
-        </p>
-        <p className="mt-8">
-          <Button href="#contact" size="lg">Talk to us</Button>
-        </p>
+    <>
+      {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}
+      <div className="[background-image:var(--exhbt-finish-ground)]">
+        <div className="mx-auto max-w-[72rem] px-4 pt-14 sm:px-8 lg:pt-20">
+          <div className="max-w-3xl">
+            <h1 className="display">For universities</h1>
+            <p className="mt-4 text-lg text-graphite">
+              Exhbt helps students work out what a job asks for, close the gaps with real projects, and show the result to
+              employers. A licence gives every student {PLAN_NAMES.max}.
+            </p>
+            <p className="mt-8">
+              <Button href="#contact" size="lg">Talk to us</Button>
+            </p>
+          </div>
+        </div>
       </div>
+      <Sections />
+    </>
+  );
+}
 
+/** The page under its top: what a licence gives, and the form. */
+function Sections() {
+  return (
+    <div className="mx-auto max-w-[72rem] px-4 pb-24 sm:px-8">
       <section aria-labelledby="roadmap" className={SECTION}>
         <h2 id="roadmap" className="display-2">A roadmap for the job they want</h2>
         <div className={BODY}>
@@ -99,6 +115,22 @@ export default function UniversitiesPage() {
           <p>
             <Link href="/what-is-an-exhbt" className="link">See what an exhbt looks like</Link>
           </p>
+        </div>
+        <div className="mt-10 max-w-3xl">
+          <Preview
+            url={portfolioHost(demoOwner.username)}
+            label={`${demoOwner.name}'s portfolio home page: her photo, name and intro, then her best piece of work.`}
+            className="[zoom:0.6] sm:[zoom:0.75]"
+          >
+            <PortfolioHome
+              person={demoPortfolio.person}
+              projects={demoHomeProjects()}
+              featuredId={null}
+              sections={["featured"]}
+              tiles={demoPortfolio.tiles}
+            />
+          </Preview>
+          <p className="mt-3 text-sm text-graphite">Example: this address and {demoOwner.name} are made up.</p>
         </div>
       </section>
 

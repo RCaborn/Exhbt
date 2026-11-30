@@ -83,12 +83,12 @@ test.describe("Document readers", () => {
 
 async function signIn(page: Page, tag: string) {
   await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail(tag))}&next=${encodeURIComponent(DRAFT_WITH_AI)}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Draft an exhbt" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Draft it from your files" })).toBeVisible();
 }
 
 const ready = (page: Page) => expect(page.locator("form[data-ready=true]")).toBeAttached();
 
-test.describe("Draft an exhbt", () => {
+test.describe("Draft it from your files", () => {
   test("a Word file is read, uploaded and drafted, then the editor opens", async ({ page }) => {
     await signIn(page, "draft");
     await ready(page);
@@ -180,9 +180,9 @@ test.describe("Draft an exhbt", () => {
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
   });
 
-  test("signed out, the page asks you to sign in", async ({ page }) => {
+  test("signed out, the page opens Create an account", async ({ page }) => {
     await page.goto(DRAFT_WITH_AI);
-    await expect(page).toHaveURL(/\/login\?next=%2Fexhbts%2Fnew|\/login\?next=\/exhbts\/new/);
+    await expect(page).toHaveURL(/\/login\/new\?next=%2Fexhbts%2Fnew|\/login\/new\?next=\/exhbts\/new/);
     expect((await page.request.post("/api/exhbts/draft", { data: { text: "x" } })).status()).toBe(401);
   });
 });

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DemoNote } from "@/components/home/DemoNote";
+import { DemoBar } from "@/components/site/DemoBar";
 import { ProjectPager } from "@/components/portfolio/ProjectNav";
 import { ProjectView } from "@/components/portfolio/ProjectView";
 import { demoExhbts, demoOwner } from "@/lib/exhbt";
@@ -29,10 +29,10 @@ export default async function DemoExhbt({ params }: { params: Promise<{ slug: st
   const e = demoExhbts[i]!;
   return (
     <>
-      <DemoNote>
+      <DemoBar>
         <span className="font-semibold">Example exhbt.</span> {demoOwner.name} and this project are made up, so there&rsquo;s
         no file to open.
-      </DemoNote>
+      </DemoBar>
       <div className="mx-auto max-w-[64rem] px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
         <ProjectView
           doc={e.doc}

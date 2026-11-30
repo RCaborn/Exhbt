@@ -4,6 +4,7 @@ import { validateForPublish, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { FORMAT_RULES, FORMATS, OFFERED_FORMATS } from "../lib/exhbt/formats";
 import { openBankingDoc } from "../lib/exhbt/sample";
 import { canon, docNow, field, focusedPath, freshName, offered, openDoc, openNew, pageOrder, READY, typeIn, undoLabel, waitReady, waitSaved } from "./page-editor";
+import { closePayments } from "./payments-closed";
 
 /*
  * The edit-on-page editor's top bar (decision 0026, "The chrome"): the row, the layout menu, Undo, the word
@@ -99,6 +100,79 @@ test.describe("the top bar", () => {
     await expect(page.locator("[data-drafted]")).toContainText("Laid out as Case study.");
     await group.getByRole("radio", { name: /^Research/ }).check();
     await expect(page.locator("[data-drafted]")).toHaveCount(0);
+  });
+
+  test("right after an AI draft one notice says what to do next; closing it puts the focus back on the bar; a reload does not bring it back", async ({ page }) => {
+    await openDoc(page, freshName("tbnotice"), openBankingDoc, { query: "?drafted=case-study" });
+    const notice = page.locator("[data-first-draft]");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("Here's your first draft.");
+    await expect(notice).toContainText("We wrote it from your files and nothing else. Press any part to change it, check each number, then press Review and publish.");
+    // Chrome: under the bar and outside the page.
+    expect(await notice.evaluate((el) => !!el.closest("article"))).toBe(false);
+    // Its words are not in a live region of their own (they are said once, with the layout line).
+    expect(await notice.evaluate((el) => !!el.closest("[aria-live], [role=status], [role=alert]"))).toBe(false);
+    expect(await notice.evaluate((el) => [...el.querySelectorAll("[aria-live], [role=status], [role=alert]")].map((n) => n.textContent?.trim()).filter(Boolean))).toEqual([]);
+    // The layout line is not drawn on the page: it stays in the Layout menu and is read out.
+    await expect(page.locator("[data-said]")).toContainText("Laid out as Case study.");
+    await expect(page.locator(`${READY} article`).getByText("Laid out as Case study.")).toHaveCount(0);
+    await notice.getByRole("button", { name: /dismiss|close/i }).click();
+    await expect(notice).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[data-topbar]"))).toBe(true);
+    await page.reload();
+    await waitReady(page);
+    await expect(page.locator("[data-first-draft]")).toHaveCount(0);
+  });
+
+  test("an exhbt opened from the list, or started with Write it myself, shows no notice", async ({ page }) => {
+    await openDoc(page, freshName("tbnonotice"), openBankingDoc);
+    await expect(page.locator("[data-first-draft]")).toHaveCount(0);
+    await openNew(page, freshName("tbnonotice2"));
+    await expect(page.locator("[data-first-draft]")).toHaveCount(0);
+  });
+
+  test("on Free while nobody can pay the last button reads Review, as do its sheet and the first-draft notice; open, or on a paid plan, Review and publish", async ({ page }) => {
+    await closePayments(page);
+    await openDoc(page, freshName("tbreview"), openBankingDoc, { plan: "free", query: "?drafted=case-study" });
+    // Exact: "Review and publish" would match a plain "Review" too.
+    const review = bar(page).getByRole("button", { name: "Review", exact: true });
+    await expect(review).toBeVisible();
+    await expect(bar(page).getByRole("button", { name: "Review and publish" })).toHaveCount(0);
+    // The notice names the button by the name it has, on the page and as it is read out.
+    const then = "We wrote it from your files and nothing else. Press any part to change it, check each number, then press Review.";
+    await expect(page.locator("[data-first-draft]")).toContainText(then);
+    await expect(page.locator("[data-said]")).toContainText(then);
+    await expect(page.getByText(/then press Review and publish/)).toHaveCount(0);
+    await review.click();
+    await expect(page.getByRole("dialog", { name: "Review", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator('dialog[data-sheet="publish"]')).toBeHidden();
+
+    // Payments open: Free can upgrade, and the button is Review and publish, as before.
+    expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
+    await page.reload();
+    await waitReady(page);
+    await expect(bar(page).getByRole("button", { name: "Review and publish" })).toBeVisible();
+    await expect(bar(page).getByRole("button", { name: "Review", exact: true })).toHaveCount(0);
+
+    // A paid plan can publish whether or not anyone can pay: Review and publish.
+    await closePayments(page);
+    await openDoc(page, freshName("tbreviewpaid"), openBankingDoc, { plan: "premium" });
+    await expect(bar(page).getByRole("button", { name: "Review and publish" })).toBeVisible();
+    await expect(bar(page).getByRole("button", { name: "Review", exact: true })).toHaveCount(0);
+    await bar(page).getByRole("button", { name: "Review and publish" }).click();
+    await expect(page.getByRole("dialog", { name: "Review and publish" })).toBeVisible();
+  });
+
+  test("Add teammates is in the menu, and there is no strip above a plain exhbt", async ({ page }) => {
+    const { id } = await openDoc(page, freshName("tbteam"), openBankingDoc);
+    await expect(page.locator("[data-team-strip]")).toHaveCount(0);
+    await expect(page.getByText("Worked on this with other people?")).toHaveCount(0);
+    await openMenu(page);
+    const add = bar(page).getByRole("button", { name: "Add teammates" }).or(bar(page).getByRole("link", { name: "Add teammates" }));
+    await expect(add).toHaveAttribute("href", `/exhbts/${id}/team`);
+    await add.click();
+    await page.waitForURL(new RegExp(`/exhbts/${id}/team`));
   });
 
   test("Undo is named for what it undoes, aria-disabled with nothing to undo, and gives the focus a place to go", async ({ page }) => {
@@ -371,6 +445,25 @@ test.describe("the top bar", () => {
       els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => ({ name: e.getAttribute("aria-label") ?? e.textContent?.trim(), w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })).filter((e) => e.w < 43.5 || e.h < 43.5),
     );
     expect(small).toEqual([]);
+    // The busiest row (a number to check, so the Things to fix button shows), narrower still: Review and publish stays one line, nothing overflows.
+    await page.setViewportSize({ width: 360, height: 800 });
+    const publish = bar(page).getByRole("button", { name: "Review and publish" });
+    expect(
+      await publish.evaluate((b) => {
+        const range = document.createRange();
+        const tops = new Set<number>();
+        for (const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); w.nextNode(); ) {
+          if (!w.currentNode.textContent?.trim()) continue;
+          range.selectNodeContents(w.currentNode);
+          for (const q of range.getClientRects()) if (q.width > 0) tops.add(Math.round(q.top));
+        }
+        return tops.size;
+      }),
+    ).toBe(1);
+    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // (The page itself at 360 is e2e/editor-phone.spec.ts: this mouse project draws the "+" and tables for a wider page.)
+    expect(await bar(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(bar(page).getByRole("button", { name: "1 number to check" })).toBeVisible();
     await openMenu(page);
     for (const name of [/^Layout:/, /^Undo/, "See as a visitor", "Card and link details"]) await expect(bar(page).getByRole("button", { name })).toBeVisible();
   });

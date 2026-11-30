@@ -4,7 +4,7 @@ import { ConfirmAction } from "@/components/editor/ConfirmAction";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
 import { joinRequestsFor } from "@/lib/duplicates";
-import { canCreateExhbt, getPlan } from "@/lib/plan";
+import { getPlan, roomToStart } from "@/lib/plan";
 import { getStore } from "@/lib/store";
 import { membershipsFor } from "@/lib/team";
 
@@ -52,12 +52,14 @@ type TeamProps = { userId: string; host: string | null; said: "joined" | "left" 
  * "Team projects": the projects the person is on as a teammate, with today's buttons and server actions
  * (Open your own exhbt, Make my own exhbt from this project, View, Leave). `said` is today's note after
  * joining or leaving; `full` is today's upgrade prompt after a refused Make my own. Draws nothing when the
- * person is on no team project and `said` is null.
+ * person is on no team project and `said` is null. Each project is a card that lies in the page, so it takes the satin
+ * finish's ground and soft shadow (decision 0034).
  */
 export async function TeamProjects({ userId, host, said, full }: TeamProps): Promise<ReactNode> {
   const [plan, exhbts, memberships] = await Promise.all([getPlan(userId), getStore().listExhbts(userId), membershipsFor(userId, host)]);
   if (memberships.length === 0 && !said) return null;
-  const room = canCreateExhbt(plan, exhbts);
+  // While nobody can pay, the refusal's reason says how to make room and offers no plan (roomToStart, lib/plan.ts).
+  const room = await roomToStart(plan, exhbts);
   return (
     <>
       {said && (
@@ -74,7 +76,7 @@ export async function TeamProjects({ userId, host, said, full }: TeamProps): Pro
           {full && !room.ok && <UpgradePrompt className="mt-3" reason={room.reason} upgradeTo={room.upgradeTo} tone="alert" />}
           <ul className="mt-4 space-y-3" aria-label="Team projects you're on">
             {memberships.map((m) => (
-              <li key={m.rootId} className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4">
+              <li key={m.rootId} className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)]">
                 <div className="min-w-0">
                   <p className="font-semibold break-words">{m.title}</p>
                   <p className="text-sm text-graphite">

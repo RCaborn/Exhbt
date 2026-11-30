@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DataTable, DayColumns, Panel, Stats, Unavailable, bytes, num, pct, usd, when } from "@/components/admin/Admin";
 import { adminOverview, parseRange, RANGES, RANGE_LABEL, requireAdmin, type Overview, type Section } from "@/lib/admin";
+import { Page } from "@/components/ui/Page";
 import { PLAN_NAMES } from "@/lib/entitlements";
 
 export const dynamic = "force-dynamic";
@@ -16,13 +17,14 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
   await requireAdmin();
   const range = parseRange((await searchParams).range);
   const o = await adminOverview(range);
-  const partial = ([o.accounts, o.roadmaps, o.ideas, o.exhbts, o.ai, o.subscriptions, o.referrals, o.waitlist, o.leads, o.jobLinks, o.teammates, o.files, o.matches, o.pageViews] as Section<unknown>[]).some((s) => s.ok && s.partial);
+  const partial = ([o.accounts, o.roadmaps, o.ideas, o.exhbts, o.publishNumbers, o.ai, o.subscriptions, o.referrals, o.waitlist, o.leads, o.jobLinks, o.teammates, o.files, o.matches, o.pageViews] as Section<unknown>[]).some((s) => s.ok && s.partial);
   const label = RANGE_LABEL[range].toLowerCase();
 
   return (
-    <div className="mt-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1>Overview</h1>
+    <Page
+      title="Overview"
+      measure="list"
+      action={
         <nav aria-label="Date range">
           <ul className="flex gap-1 rounded-full border border-line bg-surface p-1 text-[0.9rem] font-semibold">
             {RANGES.map((r) => (
@@ -38,18 +40,20 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
             ))}
           </ul>
         </nav>
-      </div>
-      <p className="mt-2 text-[0.9rem] text-graphite">
+      }
+    >
+      <p className="text-[0.9rem] text-graphite">
         {range === "all" ? "Everything so far." : `The last ${label}, today included.`} Days are UTC. Totals marked all time ignore the range.
       </p>
-      {partial && <p className="mt-2 text-[0.9rem] text-error">Some tables are bigger than this page reads in one go, so those figures are partial.</p>}
+      {partial && <p className="text-[0.9rem] text-error">Some tables are bigger than this page reads in one go, so those figures are partial.</p>}
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Accounts o={o} />
         <PageViews o={o} />
         <Roadmaps o={o} />
         <Ideas o={o} />
         <Exhbts o={o} />
+        <PublishNumbers o={o} />
         <Ai o={o} />
         <AiFailures o={o} />
         <Subscriptions o={o} />
@@ -58,7 +62,7 @@ export default async function AdminOverviewPage({ searchParams }: { searchParams
         <Everything o={o} />
         <Matches o={o} />
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -96,7 +100,7 @@ function PageViews({ o }: { o: Overview }) {
           <>
             <Stats items={[{ id: "views-total", label: "Page views", value: num(v.total) }, { id: "views-portfolio", label: "On portfolios", value: num(v.portfolio), hint: pct(v.portfolio, v.total) }]} />
             <DayColumns title="Page views per day" data={v.daily} />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
               <DataTable caption="Top pages" head={["Page", "Views"]} numeric={[1]} rows={v.paths.map((p) => [p.key, num(p.n)])} empty="No views in this range." />
               <DataTable caption="Top referring sites" head={["Site", "Views"]} numeric={[1]} rows={v.referrers.map((p) => [p.key, num(p.n)])} empty="No referrers in this range." />
             </div>
@@ -184,6 +188,26 @@ function Exhbts({ o }: { o: Overview }) {
               ]}
             />
           </>
+        )}
+      </Part>
+    </Panel>
+  );
+}
+
+function PublishNumbers({ o }: { o: Overview }) {
+  return (
+    <Panel id="publish-numbers" title="First and second exhbt" note="All time. Every account counts, roadmap-only sign-ups included; an exhbt counts once published, even if unpublished later, and stops counting when deleted.">
+      <Part s={o.publishNumbers}>
+        {(p) => (
+          <DataTable
+            caption="Accounts that have published a first and a second exhbt"
+            head={["Published", "Accounts"]}
+            numeric={[1]}
+            rows={[
+              ["A first exhbt (N1)", <span key="n1" data-stat="n1">{`${num(p.first)} of ${num(p.accounts)} accounts (${pct(p.first, p.accounts)})`}</span>],
+              ["A second exhbt (N2)", <span key="n2" data-stat="n2">{`${num(p.second)} of ${num(p.accounts)} accounts (${pct(p.second, p.accounts)})`}</span>],
+            ]}
+          />
         )}
       </Part>
     </Panel>
@@ -298,7 +322,7 @@ function Referrals({ o }: { o: Overview }) {
 function Leads({ o }: { o: Overview }) {
   return (
     <Panel id="leads" title="Waitlist and university leads" wide>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
         <div className="space-y-2">
           <h3 className="text-[1rem]">Waitlist</h3>
           <Part s={o.waitlist}>
@@ -329,7 +353,7 @@ function Leads({ o }: { o: Overview }) {
 function Everything({ o }: { o: Overview }) {
   return (
     <Panel id="more" title="Job links, teammates and files" note="All time." wide>
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
         <Part s={o.jobLinks}>{(j) => <Stats items={[{ id: "joblinks-total", label: "Job links", value: num(j.total), hint: `${num(j.live)} live` }, { id: "joblinks-views", label: "Job link views", value: num(j.views) }]} />}</Part>
         <Part s={o.teammates}>
           {(t) => (

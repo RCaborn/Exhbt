@@ -482,6 +482,9 @@ export const EDIT_ONLY_IN_FLOW: { name: string; selector: string; always: boolea
   { name: "What it is", selector: '.xp-fact:has([data-path="context"][data-empty])', always: false },
   { name: "Where and when", selector: '.xp-fact:has([data-path="whereWhen"][data-empty])', always: false },
   { name: "My role", selector: '.xp-fact:has([data-path="myRole"][data-empty])', always: false },
+  // Before the person has a name (a new account: nothing falls back to the email, 30 Nov): "Your name" where it goes, in
+  // the card's hint colour. A visitor's view has no name line then (components/portfolio/ProjectView.tsx).
+  { name: "the name's placeholder (no name yet)", selector: "[data-name-hint]", always: false },
   // The work's box goes with it: the visitor's page draws no box at all when there is no work.
   { name: "Add the work", selector: 'aside div:has(> [data-edit-only="placeholder"] .xp-work-button)', always: false },
   { name: "a flowchart box's detail", selector: ".xp-flow-detail:has([data-empty])", always: false },

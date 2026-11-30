@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import Stripe from "stripe";
-import { BILLING_PERIOD, PRICES } from "../lib/entitlements";
+import { BILLING_PERIOD, PLAN_NAMES, PRICES } from "../lib/entitlements";
 
 // Must match the webServer env in playwright.config.ts.
 const SECRET = "whsec_test";
@@ -130,6 +130,21 @@ test.describe("Billing (Phase 2)", () => {
     await expect(dev).toBeVisible();
     await dev.getByRole("button", { name: "Premium", exact: true }).click();
     await expect(page.getByTestId("current-plan")).toHaveText("Premium");
+  });
+
+  test("Free opens on putting the portfolio online, with their own page at the address; paid and back from Stripe says what is next", async ({ page }) => {
+    await signIn(page, "billing-online@example.com");
+    await expect(page.getByRole("heading", { level: 2, name: "Put your portfolio online" })).toBeVisible();
+    const preview = page.getByTestId("portfolio-preview");
+    await expect(preview).toContainText("your-name.exhbt.co.uk");
+    // It comes before "Your plan".
+    const headings = await page.getByRole("heading", { level: 2 }).allInnerTexts();
+    expect(headings[0]).toBe("Put your portfolio online");
+    await page.getByRole("group", { name: "Development: set plan" }).getByRole("button", { name: "Premium", exact: true }).click();
+    await expect(page.getByTestId("current-plan")).toHaveText("Premium");
+    await expect(page.getByRole("heading", { name: "Put your portfolio online" })).toHaveCount(0);
+    await page.goto("/account/billing?status=success");
+    await expect(page.getByRole("status").filter({ hasText: `You're on ${PLAN_NAMES.premium}. Next: choose your address, then publish.` })).toBeVisible();
   });
 
   test("no accessibility violations on /account/billing", async ({ page }) => {

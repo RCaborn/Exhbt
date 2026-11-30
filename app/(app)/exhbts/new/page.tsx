@@ -11,19 +11,20 @@ import { editorKind } from "@/lib/editor-kind-server";
 import { ENTITLEMENTS } from "@/lib/entitlements";
 import { offeredIn } from "@/lib/exhbt/formats";
 import { signedFileUrl } from "@/lib/files";
-import { canCreateExhbt, canPublish, getPlan } from "@/lib/plan";
+import { canPublish, getPlan, roomToStart } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { paymentsOpen } from "@/lib/stripe";
 import { canDraftInto, teamFilesFor } from "@/lib/team";
-import { Back, Chooser, NoRoom, type Where } from "./Chooser";
+import { Back, Chooser, FreePrivateLine, NoRoom, type Where } from "./Chooser";
 import { DraftForm, type PreloadFile } from "./DraftForm";
 import { LayoutGallery } from "./LayoutGallery";
 
 type Query = { into?: string; start?: string; refused?: string };
 
-const TITLES = { choose: "Add an exhbt", draft: "Draft an exhbt", blank: "Choose a layout" };
+const TITLES = { choose: "Add an exhbt", draft: "Draft it from your files", blank: "Choose a layout" };
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Query> }): Promise<Metadata> {
   return { title: TITLES[addExhbtView(await searchParams)], robots: { index: false } };
@@ -46,17 +47,20 @@ export default async function NewExhbtPage({ searchParams }: { searchParams: Pro
   const view = addExhbtView(q);
   const user = await getCurrentUser();
   if (!user) {
-    // Portfolio first, the plain chooser's sign-in comes back to the portfolio, where adding one starts.
-    if (view === "choose" && !q.into && (await portfolioKind(false)) === "page") redirect("/login?next=/portfolio");
+    // Signed out, this is most often someone new (the home page's "Build your exhbt"), so it opens Create an account;
+    // that page's "Already have an account? Log in" keeps the same `next`. Portfolio first, the plain chooser comes back
+    // to the portfolio, where adding one starts.
+    if (view === "choose" && !q.into && (await portfolioKind(false)) === "page") redirect("/login/new?next=/portfolio");
     const back = q.into ? `${ADD_EXHBT}?into=${q.into}` : view === "draft" ? DRAFT_WITH_AI : view === "blank" ? BUILD_IT_YOURSELF : ADD_EXHBT;
-    redirect(`/login?next=${encodeURIComponent(back)}`);
+    redirect(`/login/new?next=${encodeURIComponent(back)}`);
   }
   // The upload form checks its own allowance, and an exhbt being drafted into already has its place in the plan.
   if (view === "draft") return <DraftPage user={user} intoParam={q.into} />;
 
   const store = getStore();
   const [plan, exhbts] = await Promise.all([getPlan(user.id), store.listExhbts(user.id)]);
-  const room = canCreateExhbt(plan, exhbts);
+  // While nobody can pay, the full plan's reason says how to make room and offers no plan (roomToStart, lib/plan.ts).
+  const room = await roomToStart(plan, exhbts);
   const portfolioFirst = (await portfolioKind(await isAdmin(user))) === "page";
   if (!room.ok) return <NoRoom reason={room.reason} upgradeTo={room.upgradeTo} portfolioFirst={portfolioFirst} />;
 
@@ -70,7 +74,7 @@ export default async function NewExhbtPage({ searchParams }: { searchParams: Pro
   const where: Where = ENTITLEMENTS[plan].publicPortfolio
     ? { live: true, liveBase: profile.username ? portfolioHref(profile.username, host) : null }
     : { live: false, reason: publish.ok ? "" : publish.reason };
-  return <Chooser draft={draft} offered={offered} where={where} portfolioFirst={portfolioFirst} />;
+  return <Chooser draft={draft} offered={offered} where={where} portfolioFirst={portfolioFirst} paymentsOpen={await paymentsOpen()} />;
 }
 
 /**
@@ -95,7 +99,7 @@ async function DraftPage({ user, intoParam }: { user: SessionUser; intoParam?: s
       if (url) preload.push({ fileId: f.id, name: f.path.split("/").pop() ?? "file", mime: f.mime, url });
     }
   }
-  const v = await draftVerdict(user.id, undefined, into);
+  const [v, plan, open] = await Promise.all([draftVerdict(user.id, undefined, into), getPlan(user.id), paymentsOpen()]);
 
   return (
     <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
@@ -103,13 +107,16 @@ async function DraftPage({ user, intoParam }: { user: SessionUser; intoParam?: s
       <div className="mx-auto max-w-[40rem]">
         {/* The way back up: to the chooser it was reached from, or, drafting into a teammate's exhbt, to the list. */}
         <div className="mb-4">{into ? <Back href="/exhbts">Your exhbts</Back> : <Back href={ADD_EXHBT}>Add an exhbt</Back>}</div>
-        <div className="rounded-[24px] border border-line bg-surface p-6 shadow-pack sm:p-10">
-          <h1 className="text-[2rem] sm:text-[2.6rem]">Draft an exhbt</h1>
+        {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
+        <div className="rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">
+          <h1 className="text-[2rem] sm:text-[2.6rem]">Draft it from your files</h1>
           <p className="mt-3 text-graphite">
             {into
               ? "Your team's project files are below. Add your own files and notes about your part; we draft your exhbt from them, and you check every word."
               : "Add your project files and a few notes. We draft it from them; you check every word."}
           </p>
+          {/* The chooser's Free line, from the same component, for a Free account that came straight here. */}
+          {!ENTITLEMENTS[plan].publicPortfolio && <FreePrivateLine className="mt-4" paymentsOpen={open} />}
           <p className="mt-4 text-sm text-graphite" id="allowance">
             {v.left} of {v.perPeriod} AI {v.perPeriod === 1 ? "draft" : "drafts"} left · files up to {v.uploadMbPerFile} MB each
           </p>

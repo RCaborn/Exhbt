@@ -13,15 +13,30 @@ import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
 import { BUILD_IT_YOURSELF, DRAFT_WITH_AI } from "@/lib/add-exhbt";
 import type { DraftVerdict } from "@/lib/drafting";
-import type { Plan } from "@/lib/entitlements";
+import { PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { demoExhbts, demoOwner } from "@/lib/exhbt";
 import type { Format } from "@/lib/exhbt/formats";
 import { whereAPublishedExhbtGoes } from "@/lib/exhbt/publish-words";
 import { WHAT_AN_EXHBT_IS } from "@/lib/exhbt/what-it-is";
 import { portfolioHost, portfolioUrl } from "@/lib/hosts";
+import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import { DraftedArt, LayoutsArt } from "./art";
 import { Glyph } from "./glyphs";
 import "./add-exhbt.css";
+
+/**
+ * The Free line, said before anyone starts: on Free an exhbt is private. One component for the chooser and for the
+ * draft form, so a Free account reaching either says the same sentence (job 3a; `?start=draft` skips the chooser).
+ * While nobody can pay (`paymentsOpen` false, lib/stripe.ts) it says nothing about paying: FREE_STAYS_PRIVATE
+ * (lib/payments.ts), which the list of exhbts and Billing say too.
+ */
+export function FreePrivateLine({ paymentsOpen, className = "max-w-2xl" }: { paymentsOpen: boolean; className?: string }) {
+  return (
+    <Text as="p" weight="semibold" className={className} data-free-private="">
+      {paymentsOpen ? <>On {PLAN_NAMES.free}, an exhbt stays private: only you can see it until you pay to put it online.</> : FREE_STAYS_PRIVATE}
+    </Text>
+  );
+}
 
 /**
  * The page's frame: the app's mist ground and one column, shared by the chooser, the layouts and the full-plan
@@ -51,7 +66,7 @@ function Top({ portfolioFirst }: { portfolioFirst: boolean }) {
   ) : (
     <>
       <Back href="/exhbts">Your exhbts</Back>
-      <Heading level={1}>Add an exhbt</Heading>
+      <Heading level={1}>Add an exhbt to your portfolio</Heading>
     </>
   );
 }
@@ -83,7 +98,20 @@ export type Where = { live: true; liveBase: string | null } | { live: false; rea
  * press area the stylesheet stretches over the whole card. So a card is pressed anywhere, with or without
  * the page's scripts, and each is one stop for the keyboard.
  */
-export function Chooser({ draft, offered, where, portfolioFirst = false }: { draft: DraftVerdict; offered: readonly Format[]; where: Where; portfolioFirst?: boolean }) {
+export function Chooser({
+  draft,
+  offered,
+  where,
+  portfolioFirst = false,
+  paymentsOpen,
+}: {
+  draft: DraftVerdict;
+  offered: readonly Format[];
+  where: Where;
+  portfolioFirst?: boolean;
+  /** Whether anyone can pay now (lib/stripe.ts paymentsOpen): the Free line says nothing about paying while they can't. */
+  paymentsOpen: boolean;
+}) {
   return (
     <AddFrame>
       <VStack gap={3} hAlign="start">
@@ -91,6 +119,10 @@ export function Chooser({ draft, offered, where, portfolioFirst = false }: { dra
         <Text as="p" type="large" weight="normal" color="secondary" className="max-w-2xl">
           {WHAT_AN_EXHBT_IS}
         </Text>
+        {/* Before anyone starts: on Free an exhbt is private. (A plan with a public portfolio says where it goes, below.) */}
+        {!where.live && (
+          <FreePrivateLine paymentsOpen={paymentsOpen} />
+        )}
       </VStack>
 
       <Grid columns={{ minWidth: 300, max: 2 }} gap={6}>
@@ -210,7 +242,11 @@ function WhereItEndsUp({ where }: { where: Where }) {
   );
 }
 
-/** No room on the plan for another exhbt: the upgrade offer, as the list of exhbts shows it. */
+/**
+ * No room on the plan for another exhbt: the plan's reason, with the upgrade offer the list of exhbts shows while anyone
+ * can pay. While nobody can pay, the reason says how to make room and there is no offer (`upgradeTo` is left out,
+ * roomToStart in lib/plan.ts); the way back to the list, where an exhbt is deleted, is above it.
+ */
 export function NoRoom({ reason, upgradeTo, portfolioFirst = false }: { reason: string; upgradeTo?: Plan; portfolioFirst?: boolean }) {
   return (
     <AddFrame>

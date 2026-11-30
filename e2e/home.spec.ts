@@ -1,15 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test } from "@playwright/test";
-import { EXHBTS_PER_JOB_LINK, JOB_LINKS_LIVE, PLAN_NAMES } from "../lib/entitlements";
+import { PLAN_NAMES } from "../lib/entitlements";
 import { demoExhbts } from "../lib/exhbt";
 import { LIMITS, validateForPublish, wordCount } from "../lib/exhbt/blocks";
 import { portfolioHost, portfolioUrl } from "../lib/hosts";
+import { PORTFOLIO_KIND_COOKIE } from "../lib/portfolio-kind";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 
 /**
- * The home page as Rory asked for it (16 Nov 2026): one real exhbt with words beside it, how it
- * works as a flow, the address built round the real portfolio home and its looks, a link per job,
- * and the questions as disclosures. The demo portfolio behind it is in the new exhbt shape.
+ * The home page as decision 0033 tells it (job 6a, 28 Nov 2026): seven beats, the real portfolio in the
+ * first screen with the looks to try on it, one action (which follows the portfolio switch), a CV line
+ * beside an exhbt's graph, how one is made, the address, the roadmap beside the job field, and the
+ * questions as disclosures. The demo portfolio behind it is in the new exhbt shape.
  */
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -30,25 +32,96 @@ test.describe("Home: the demo data", () => {
   });
 });
 
+test.describe("Home: the first screen", () => {
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    test(`the promise, one action and the real portfolio are in the first screen at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      const hero = page.locator("section[aria-labelledby=hero]");
+      await expect(hero.getByRole("heading", { level: 1 })).toContainText("A website of your own, built from your projects.");
+      // One action: one button in the hero, and it is whole in the first screen.
+      const button = hero.getByRole("button");
+      await expect(button).toHaveCount(1);
+      await expect(button).toHaveText("Build your exhbt");
+      const b = (await button.boundingBox())!;
+      expect(b.y + b.height).toBeLessThanOrEqual(height);
+      // The product: the real portfolio home in its frame, its address bar and the top of her page above the fold.
+      const figure = hero.getByRole("figure", { name: /Amara Okafor's portfolio home page/ });
+      await expect(figure).toBeAttached();
+      const frame = (await figure.boundingBox())!;
+      expect(frame.y + 150, "at least the frame's bar and the start of her page show").toBeLessThanOrEqual(height);
+      await expect(hero.getByText(portfolioHost("amara"), { exact: true }).first()).toBeVisible();
+      // One h1 on the page (the portfolio's own heading is inside the picture), and one portfolio.
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      await expect(page.locator("[data-portfolio-home]")).toHaveCount(1);
+    });
+  }
+
+  test("the header's button and the closing band say what the hero's button says", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("banner").getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    const close = page.locator("section[aria-labelledby=close]");
+    await expect(close.getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    await expect(page.locator("section[aria-labelledby=hero] form")).toHaveAttribute("action", "/exhbts/new");
+  });
+
+  test("once the portfolio is on for everyone, the action starts the portfolio", async ({ page, context, baseURL }) => {
+    // Development only: this cookie stands in for EXHBT_PORTFOLIO, for one browser (lib/portfolio-kind.ts).
+    await context.addCookies([{ name: PORTFOLIO_KIND_COOKIE, value: "page", url: baseURL! }]);
+    await page.goto("/");
+    const hero = page.locator("section[aria-labelledby=hero]");
+    await expect(hero.getByRole("button")).toHaveText("Start your portfolio");
+    await expect(hero.locator("form")).toHaveAttribute("action", "/portfolio");
+    await expect(page.locator("section[aria-labelledby=close]").getByRole("link", { name: "Start your portfolio" })).toHaveAttribute("href", "/portfolio");
+    await expect(page.getByRole("main").getByText("Build your exhbt")).toHaveCount(0);
+  });
+});
+
 test.describe("Home: sections", () => {
-  test("the address section sells the address truthfully, with the real portfolio home", async ({ page }) => {
+  test("the seven beats, in order, and no What you get", async ({ page }) => {
+    await page.goto("/");
+    const headings = await page.locator("#main").getByRole("heading", { level: 2 }).allTextContents();
+    expect(headings.map((h) => h.replace(/’/g, "'"))).toEqual([
+      "One project, one page.",
+      "A CV says it. An exhbt shows it.",
+      "Start with the file you already have.",
+      "An address that's yours.",
+      "Not sure what to make? Build your roadmap.",
+      "Free to start. Pay to put it online.",
+      "Questions",
+      "A website of your own. Free to start.",
+    ]);
+    await expect(page.getByText("What you get")).toHaveCount(0);
+    // Job links are a line of the plan that has them, not a section.
+    await expect(page.locator("section[aria-labelledby=job-links]")).toHaveCount(0);
+    await expect(page.locator("section[aria-labelledby=pricing]").getByText(/A custom link for every job/)).toBeVisible();
+  });
+
+  test("the address band sells the address truthfully", async ({ page }) => {
     await page.goto("/");
     const section = page.locator("section[aria-labelledby=address]");
-    await expect(section.getByRole("heading", { level: 2, name: "A site that’s all yours" })).toBeVisible();
+    await expect(section.getByRole("heading", { level: 2, name: "An address that’s yours." })).toBeVisible();
     await expect(section.getByText(portfolioHost("amara"), { exact: true }).first()).toBeVisible();
+    await expect(section).toContainText("One link for your CV, LinkedIn and email signature");
     // Paid only, named from PLAN_NAMES; never "your own domain" or a .com.
-    await expect(section).toContainText(`Your own address comes with ${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`);
+    await expect(section).toContainText(`Your address comes with ${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`);
     await expect(page.getByText(/your own domain|\.com\b/i)).toHaveCount(0);
-    // The picture is the real portfolio home, hidden from screen readers and described instead.
-    await expect(section.locator("[data-portfolio-home]")).toHaveCount(1);
-    await expect(section.getByRole("figure", { name: /Amara Okafor's portfolio home page/ })).toBeAttached();
-    // One h1 on the page: the portfolio's own heading is inside the picture.
-    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(section.getByText(/is a made-up example/)).toBeVisible();
+  });
+
+  test("a CV line sits beside the same project's graph", async ({ page }) => {
+    await page.goto("/");
+    const section = page.locator("section[aria-labelledby=cv]");
+    await expect(section.getByText("Final-year project on reminder texts for GP appointments.")).toBeVisible();
+    // The graph is the exhbt's own, in a frame at its address, with its hidden table of every value.
+    await expect(section.getByText(portfolioUrl("amara", "gp-reminders"))).toBeVisible();
+    await expect(section.locator("[data-part=graph]")).toHaveCount(1);
+    await expect(section.getByText(/her CV and her project are made up/)).toBeVisible();
   });
 
   test("trying a look restyles the portfolio picture", async ({ page }) => {
     await page.goto("/");
-    const section = page.locator("section[aria-labelledby=address]");
+    const section = page.locator("section[aria-labelledby=hero]");
     const looks = section.getByRole("group", { name: "Try a look" }).getByRole("radio");
     await expect(looks.first()).toBeChecked();
     expect(await looks.count()).toBeGreaterThan(1);
@@ -72,17 +145,6 @@ test.describe("Home: sections", () => {
     await expect(steps.last()).toContainText(`on ${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`);
     // The old editor excerpt is gone.
     await expect(page.getByText("This is accurate and it is my own work.")).toHaveCount(0);
-  });
-
-  test("the per-job links section, with Coming soon only while the links are off", async ({ page }) => {
-    await page.goto("/");
-    const section = page.locator("section[aria-labelledby=job-links]");
-    await expect(section.getByRole("heading", { level: 2, name: "A link for each job you apply for" })).toBeVisible();
-    await expect(section).toContainText(portfolioUrl("amara", "lloyds"));
-    await expect(section).toContainText(`picks up to ${EXHBTS_PER_JOB_LINK} of your exhbts`);
-    await expect(section.getByText(/Amara Okafor and her applications are made up/)).toBeVisible();
-    await expect(section).toContainText(`On ${PLAN_NAMES.max}.`);
-    await expect(section.getByText("Coming soon", { exact: true })).toHaveCount(JOB_LINKS_LIVE ? 0 : 1);
   });
 
   test("questions are disclosures: closed at first, opened with the keyboard, and they pass axe", async ({ page }) => {
@@ -114,7 +176,7 @@ test.describe("Home: the start form", () => {
     test(`the button is centred in the field and never clipped at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
-      for (const id of ["#start-close"]) {
+      for (const id of ["#start-roadmap"]) {
         const pill = (await page.locator(`form:has(${id}) > div`).boundingBox())!;
         const button = page.locator(`form:has(${id}) button[type=submit]`);
         const b = (await button.boundingBox())!;
@@ -144,7 +206,7 @@ test.describe("Home: phone", () => {
 
   test("the new sections fit a Pixel 7 without sideways scroll", async ({ page }) => {
     await page.goto("/");
-    for (const id of ["one-exhbt", "how", "address", "job-links", "faq"]) {
+    for (const id of ["hero", "one-exhbt", "cv", "how", "address", "gaps-example", "pricing", "faq", "close"]) {
       await expect(page.locator(`section[aria-labelledby=${id}]`)).toBeVisible();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
