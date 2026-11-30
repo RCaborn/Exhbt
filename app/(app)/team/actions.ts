@@ -92,14 +92,14 @@ export async function makeOwnAction(rootId: string) {
 
 export async function askToJoinAction(matchId: string, name: string, role: string): Promise<FormState> {
   const user = await getCurrentUser();
-  if (!user || !isPhase2Enabled()) return { error: "Sign in again to answer." };
+  if (!user || !isPhase2Enabled()) return { error: "Log in again to answer." };
   const res = await askToJoin(user, matchId, name, role);
   return res.ok ? { ok: true } : { error: res.reason };
 }
 
 export async function notTogetherAction(matchId: string): Promise<FormState> {
   const user = await getCurrentUser();
-  if (!user || !isPhase2Enabled()) return { error: "Sign in again to answer." };
+  if (!user || !isPhase2Enabled()) return { error: "Log in again to answer." };
   const res = await markMine(user, matchId);
   return res.ok ? { ok: true } : { error: res.reason };
 }

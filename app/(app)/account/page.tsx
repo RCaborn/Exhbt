@@ -39,7 +39,7 @@ export default async function AccountPage() {
       })()
     : null;
   return (
-    <Page title="Account" lead={`Signed in as ${user.email}. Plan: ${PLAN_NAMES[plan]}.`}>
+    <Page title="Account" lead={`Logged in as ${user.email}. Plan: ${PLAN_NAMES[plan]}.`}>
       <p>
         <Link href="/login/password" className="link">Set or change your password</Link>
       </p>

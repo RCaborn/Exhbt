@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ENTITLEMENTS } from "../lib/entitlements";
+import { signInEmail } from "../lib/email/templates/sign-in";
+import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
 import { buildRoadmap, waitForResult } from "./helpers";
 
@@ -162,6 +163,26 @@ test("the email link still logs in, as a fallback beside the password", async ({
   await page.getByRole("link", { name: "Open the sign-in link" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
+  // The account page says Logged in, as the forms say Log in.
+  await expect(page.getByText(`Logged in as ${email}. Plan: ${PLAN_NAMES.free}.`)).toBeVisible();
+  await expect(page.getByText(/Signed in as/)).toHaveCount(0);
+});
+
+test("the email that Email me a link sends says Log in, never Sign in", () => {
+  // The development server shows its link on Check your email instead of sending this (lib/auth.ts sendMagicLink), so
+  // the outbox never holds it: the words are read from the email itself, as the live site sends it.
+  const mail = signInEmail({ signInUrl: "https://app.exhbt.co.uk/auth/confirm?token_hash=x", privacyUrl: "https://www.exhbt.co.uk/legal/privacy" });
+  expect(mail.subject).toBe("Your link to log in to Exhbt");
+  expect(mail.html).toContain(">Log in to Exhbt</td>");
+  expect(mail.html).toContain(">Log in</a>");
+  expect(mail.text.split("\n")[0]).toBe("Log in to Exhbt");
+  for (const words of [mail.subject, mail.html, mail.text]) expect(words).not.toMatch(/sign[ -]?in/i);
+});
+
+test("a link that did not log anyone in says so, in the words the forms use", async ({ page }) => {
+  // Where /auth/confirm and /auth/callback send a link or a Google sign-in that failed.
+  await page.goto("/login?error=link");
+  await expect(page.getByText(/^That didn.t log you in\. Try again, or log in with your password\.$/)).toBeVisible();
 });
 
 test("a reset says the same thing whether or not the address has an account", async ({ page }) => {
