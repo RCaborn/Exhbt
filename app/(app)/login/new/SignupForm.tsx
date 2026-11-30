@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { signup, type FormState } from "../actions";
@@ -23,7 +24,13 @@ export function SignupForm({ next, email }: { next: string; email?: string }) {
       <TextField label="Email address" name="email" type="email" autoComplete="email" required defaultValue={email} />
       <TextField label="Password" name="password" type="password" autoComplete="new-password" required hint="At least 8 characters." />
       <TextField label="Confirm password" name="confirm" type="password" autoComplete="new-password" required />
-      {state?.error && <Notice status="error" title={state.error} />}
+      {state?.error && (
+        <Notice
+          status="error"
+          title={state.error}
+          action={state.emailLink ? <Link href={state.emailLink} className="link font-semibold">Email me a link</Link> : undefined}
+        />
+      )}
       <Submit />
     </form>
   );

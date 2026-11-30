@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod/v4";
 import { callerIpHash } from "@/lib/access";
 import { safeNext, sendMagicLink } from "@/lib/auth";
-import { checkEmailHref } from "@/lib/auth-links";
-import { createAccount, saveNewPassword, sendPasswordReset, signInWithIdentifier } from "@/lib/password-auth";
+import { checkEmailHref, emailLinkHref } from "@/lib/auth-links";
+import { createAccount, EXISTS, saveNewPassword, sendPasswordReset, signInWithIdentifier } from "@/lib/password-auth";
 import { loginIdentifierProblem, passwordProblem } from "@/lib/passwords";
 import { keepRoadmapFor } from "@/lib/roadmap-keep";
 import { getStore, type EventName } from "@/lib/store";
@@ -28,7 +28,8 @@ function devLoginUrl(email: string, next: string) {
   return `/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`;
 }
 
-export type FormState = { error?: string; continueTo?: string } | undefined;
+/** `emailLink`: with Create account's "already exists", "Email me a link" for that address, coming back to the same next. */
+export type FormState = { error?: string; continueTo?: string; emailLink?: string } | undefined;
 
 async function tooMany(name: EventName, cap: number, message: string): Promise<string | null> {
   const ipHash = await callerIpHash();
@@ -74,7 +75,7 @@ export async function signup(_prev: FormState, form: FormData): Promise<FormStat
   let devLogin: string | undefined;
   try {
     const result = await createAccount(email.data, password, next);
-    if (!result.ok) return { error: result.error };
+    if (!result.ok) return { error: result.error, emailLink: result.error === EXISTS ? emailLinkHref(next, email.data) : undefined };
     pending = result.pending;
     devLogin = result.devLogin;
   } catch (e) {

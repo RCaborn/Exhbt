@@ -11,9 +11,11 @@ import { buildRoadmap, uniqueEmail, waitForResult, waitForStepBuilder } from "./
  *  - "Build your exhbt", signed out, opens Create an account (app/(app)/exhbts/new/page.tsx);
  *  - after the roadmap's gate, an idea's button opens Create an account with the gate's address (BuildThis), and the
  *    account it makes has the name given at the gate, whose one way past is "Show my projects" (ProjectsGate);
- *  - "Check your email" links back to the form, with the address and the way back kept.
+ *  - "Check your email" links back to the form, with the address and the way back kept;
+ *  - Create an account's "already exists" offers "Email me a link" for the address, with the way back kept.
  * On the development server a new account is signed in at once. On the live site, an address given at the gate already
- * has an account with only the roadmap email's sign-in link, which Create an account refuses (ProjectsGate says why).
+ * has an account with only the roadmap email's sign-in link, which Create an account refuses (ProjectsGate says why):
+ * the last case is the way on from there.
  * It runs on the desktop project and, by touch, on the touch project (playwright.config.ts), where every press is a tap.
  */
 
@@ -183,6 +185,30 @@ test.describe("Check your email", () => {
     expect(parts(await page.getByRole("link", { name: "Use a different address" }).getAttribute("href"))).toEqual({ path: "/login/link", next: "/account", email: null });
 
     await press(again, hasTouch);
+    await page.waitForURL(/\/login\/link\?/);
+    await expect(page.getByRole("heading", { level: 1, name: "Email me a link" })).toBeVisible();
+    await expect(page.getByLabel("Email address")).toHaveValue(email);
+  });
+});
+
+test.describe("Create an account, for an address that is already an account", () => {
+  test("the answer offers Email me a link, with the address and the way back kept", async ({ page, hasTouch }) => {
+    // On the live site this is also an address given at a roadmap's gate: the roadmap email's link made it an account.
+    const email = uniqueEmail("exists");
+    await page.goto("/login/new?next=/account");
+    await expect(page.locator("form[data-ready=true]")).toBeAttached();
+    await createAccount(page, hasTouch, email);
+    await expect(page).toHaveURL(/\/account$/);
+    await page.waitForLoadState("load");
+    await page.context().clearCookies();
+
+    await page.goto(signUpHref("/exhbts/new", email));
+    await atSignUp(page, "/exhbts/new", email);
+    await createAccount(page, hasTouch);
+    await expect(page.getByText("An account with that email already exists. Log in, or set a password if you have only used a link we emailed you.")).toBeVisible();
+    const link = page.locator("#main").getByRole("link", { name: "Email me a link", exact: true });
+    expect(parts(await link.getAttribute("href"))).toEqual({ path: "/login/link", next: "/exhbts/new", email });
+    await press(link, hasTouch);
     await page.waitForURL(/\/login\/link\?/);
     await expect(page.getByRole("heading", { level: 1, name: "Email me a link" })).toBeVisible();
     await expect(page.getByLabel("Email address")).toHaveValue(email);
