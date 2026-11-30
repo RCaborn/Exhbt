@@ -4,6 +4,7 @@ import { validateForPublish, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { FORMAT_RULES, FORMATS, OFFERED_FORMATS } from "../lib/exhbt/formats";
 import { openBankingDoc } from "../lib/exhbt/sample";
 import { canon, docNow, field, focusedPath, freshName, offered, openDoc, openNew, pageOrder, READY, typeIn, undoLabel, waitReady, waitSaved } from "./page-editor";
+import { closePayments } from "./payments-closed";
 
 /*
  * The edit-on-page editor's top bar (decision 0026, "The chrome"): the row, the layout menu, Undo, the word
@@ -128,6 +129,39 @@ test.describe("the top bar", () => {
     await expect(page.locator("[data-first-draft]")).toHaveCount(0);
     await openNew(page, freshName("tbnonotice2"));
     await expect(page.locator("[data-first-draft]")).toHaveCount(0);
+  });
+
+  test("on Free while nobody can pay the last button reads Review, as do its sheet and the first-draft notice; open, or on a paid plan, Review and publish", async ({ page }) => {
+    await closePayments(page);
+    await openDoc(page, freshName("tbreview"), openBankingDoc, { plan: "free", query: "?drafted=case-study" });
+    // Exact: "Review and publish" would match a plain "Review" too.
+    const review = bar(page).getByRole("button", { name: "Review", exact: true });
+    await expect(review).toBeVisible();
+    await expect(bar(page).getByRole("button", { name: "Review and publish" })).toHaveCount(0);
+    // The notice names the button by the name it has, on the page and as it is read out.
+    const then = "We wrote it from your files and nothing else. Press any part to change it, check each number, then press Review.";
+    await expect(page.locator("[data-first-draft]")).toContainText(then);
+    await expect(page.locator("[data-said]")).toContainText(then);
+    await expect(page.getByText(/then press Review and publish/)).toHaveCount(0);
+    await review.click();
+    await expect(page.getByRole("dialog", { name: "Review", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator('dialog[data-sheet="publish"]')).toBeHidden();
+
+    // Payments open: Free can upgrade, and the button is Review and publish, as before.
+    expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
+    await page.reload();
+    await waitReady(page);
+    await expect(bar(page).getByRole("button", { name: "Review and publish" })).toBeVisible();
+    await expect(bar(page).getByRole("button", { name: "Review", exact: true })).toHaveCount(0);
+
+    // A paid plan can publish whether or not anyone can pay: Review and publish.
+    await closePayments(page);
+    await openDoc(page, freshName("tbreviewpaid"), openBankingDoc, { plan: "premium" });
+    await expect(bar(page).getByRole("button", { name: "Review and publish" })).toBeVisible();
+    await expect(bar(page).getByRole("button", { name: "Review", exact: true })).toHaveCount(0);
+    await bar(page).getByRole("button", { name: "Review and publish" }).click();
+    await expect(page.getByRole("dialog", { name: "Review and publish" })).toBeVisible();
   });
 
   test("Add teammates is in the menu, and there is no strip above a plain exhbt", async ({ page }) => {

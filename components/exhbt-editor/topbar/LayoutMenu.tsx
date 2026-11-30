@@ -8,7 +8,7 @@ import { FORMAT_RULES, formatOf, OFFERED_FORMATS, type Format } from "@/lib/exhb
 import { layoutNotes } from "@/lib/exhbt/sections";
 import { useEnv, useUi } from "../context";
 import { useDoc, useStore } from "../store";
-import { FIRST_DRAFT_TITLE, FIRST_DRAFT_WORDS } from "./FirstDraftNotice";
+import { FIRST_DRAFT_TITLE, firstDraftWords } from "./FirstDraftNotice";
 import { Popover } from "./Popover";
 
 /*
@@ -216,7 +216,8 @@ function LayoutPanel(): ReactNode {
 
 /** Once, right after an AI draft: says the notice and the one line aloud and takes the draft's notes off the address, so a reload does not say it again. */
 export function useDraftedLine(): void {
-  const { drafted } = useEnv();
+  const env = useEnv();
+  const { drafted } = env;
   const ui = useUi();
   const store = useStore();
   const done = useRef(false);
@@ -224,7 +225,7 @@ export function useDraftedLine(): void {
     if (!drafted || done.current) return;
     done.current = true;
     // The notice under the bar (FirstDraftNotice.tsx) is not a live region: its words are said here, once, before the layout line.
-    const line = [FIRST_DRAFT_TITLE, FIRST_DRAFT_WORDS, layoutSentence(drafted.format, drafted.reason), figureSentence(store.get(), drafted.figure)].filter(Boolean).join(" ");
+    const line = [FIRST_DRAFT_TITLE, firstDraftWords(env), layoutSentence(drafted.format, drafted.reason), figureSentence(store.get(), drafted.figure)].filter(Boolean).join(" ");
     ui.say(line);
     const url = new URL(window.location.href);
     if (["drafted", "why", "fig"].some((k) => url.searchParams.has(k))) {
