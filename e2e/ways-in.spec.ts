@@ -29,6 +29,9 @@ import { READY } from "./page-editor";
 
 const PASSWORD = "ways-in-password-1";
 
+/** Check your email's line after Email me a link, about which email to open (app/(app)/check-email/page.tsx). */
+const NEWEST = "Each new link stops the ones before it, so use the newest email from us.";
+
 /** A tap on a touch screen, a click with a mouse. */
 const press = (l: Locator, touch: boolean) => (touch ? l.tap() : l.click());
 
@@ -83,6 +86,8 @@ async function atCheckEmail(page: Page, next: string, email: string) {
   expect(new URL(page.url()).searchParams.get("next")).toBe(next);
   await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
   await expect(page.getByText(new RegExp(`^We sent a link to ${escape(email)}\\. Open it to log in\\. It works once, on any device, for an hour\\.$`))).toBeVisible();
+  // This press's link stopped the roadmap email's (one working link per account), so the page says which to open.
+  await expect(page.getByText(NEWEST, { exact: true })).toBeVisible();
   expect(parts(await page.getByRole("link", { name: "Use a different address" }).getAttribute("href"))).toEqual({ path: "/login/link", next, email: null });
   expect(parts(await page.getByRole("link", { name: "we can send a new link", exact: true }).getAttribute("href"))).toEqual({ path: "/login/link", next, email });
   return page.getByRole("link", { name: "Open the sign-in link" });
@@ -530,6 +535,8 @@ test.describe("Check your email", () => {
     // One line true of the link, whether or not the account has a password: nothing about logging in with one after.
     await expect(page.getByText(new RegExp(`^We sent a link to ${escape(email)}\\. Open it to confirm your address\\. It works once, on any device, for an hour\\.$`))).toBeVisible();
     await expect(page.getByText(/password/)).toHaveCount(0);
+    // A new account has no older link to stop, so nothing says to look for the newest email.
+    await expect(page.getByText(NEWEST)).toHaveCount(0);
     // A new link is Email me a link's, which confirms the address as it logs in: nobody types the password again.
     await expect(page.getByText(/^Didn.t get it\? Check spam, or we can send a new link\.$/)).toBeVisible();
     await expect(page.getByText(/create your account again/)).toHaveCount(0);
@@ -555,6 +562,8 @@ test.describe("Check your email", () => {
     await press(page.getByRole("button", { name: "Email me a link" }), hasTouch);
     await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
     await expect(page.getByText(new RegExp(`^We sent a link to ${escape(email)}\\. Open it to log in\\. It works once, on any device, for an hour\\.$`))).toBeVisible();
+    // This link stopped any sent before it (one working link per account): the page says to open the newest email.
+    await expect(page.getByText(NEWEST, { exact: true })).toBeVisible();
     expect(new URL(page.url()).searchParams.get("next")).toBe("/account");
     // The same words for the same action after either form.
     await expect(page.getByText(/^Didn.t get it\? Check spam, or we can send a new link\.$/)).toBeVisible();

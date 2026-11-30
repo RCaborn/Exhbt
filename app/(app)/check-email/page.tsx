@@ -35,6 +35,13 @@ export default async function CheckEmail({
           We sent a link to <span className="text-ink">{email ?? "your inbox"}</span>.{" "}
           {isLink ? "Open it to log in." : "Open it to confirm your address."} It works once, on any device, for an hour.
         </p>
+        {/* An account has one working link at a time, so this one has stopped any we sent before: the roadmap email's,
+            after one of its ideas' "Email me a link", say. Said after a link only: a new account has no older link. */}
+        {isLink && (
+          <p className="mt-3 text-lg text-graphite" data-newest="">
+            Each new link stops the ones before it, so use the newest email from us.
+          </p>
+        )}
         <p className="hint mt-6">
           Didn&rsquo;t get it? Check spam, or{" "}
           <Link href={emailLinkHref(next, address)} className="link">we can send a new link</Link>.

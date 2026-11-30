@@ -198,7 +198,12 @@ test("a link that no longer works says so on Log in, in words true without a pas
   // Where /auth/confirm sends a link from one of our emails that doesn't verify, with no session in the browser.
   await page.goto(`/login?${new URLSearchParams({ error: "link", next: "/exhbts/new" })}`);
   const notice = page.getByRole("alert").filter({ hasText: "That link has been used" });
-  await expect(notice).toHaveText(/^That link has been used, replaced by a newer one, or run out\. We can email you a new one\./);
+  // A newer email may hold a link that works (an account has one at a time), so the notice points there before it
+  // offers a new one, which would stop that one too.
+  await expect(notice).toHaveText(
+    /^That link has been used, replaced by a newer one, or run out\. If we’ve emailed you since, use the link in the newest email; if not, we can email you a new one\./,
+  );
+  await expect(notice).not.toContainText("We can email you a new one.");
   await expect(page.getByText(/That didn.t log you in|with your password/)).toHaveCount(0);
   // The page's own line names both ways in, a password and a link, so it is true for someone with no password too.
   await expect(page.getByText("Use your email and password, or we can email you a link. New here? Create an account first.", { exact: true })).toBeVisible();
