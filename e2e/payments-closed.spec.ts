@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
+import { ENTITLEMENTS, ORIGINALITY_CHECK_LIVE, PLAN_NAMES } from "../lib/entitlements";
 import { openBankingDoc } from "../lib/exhbt/sample";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { isPlaceholderPrice, PAYMENTS_DEV_COOKIE, paymentsOpenFor, type PaymentSettings } from "../lib/payments";
@@ -251,6 +251,28 @@ test.describe("Billing and pricing", () => {
     await axe(page);
     await free.getByRole("link", { name: "Start free" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toBeVisible();
+  });
+
+  test("the home page's plans: while payments are closed no Choose and nothing to Billing, each paid plan says so; open, they sell as before", async ({ page }) => {
+    await closePayments(page);
+    await page.goto("/");
+    const plans = page.locator('section[aria-labelledby="pricing"]');
+    await expect(plans.getByRole("heading", { level: 2, name: "Free to start. Pay to put it online." })).toBeVisible();
+    await expect(plans.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toHaveCount(2);
+    await expect(plans.getByRole("link", { name: /^Choose / })).toHaveCount(0);
+    await expect(plans.locator('a[href="/account/billing"]')).toHaveCount(0);
+    await expect(plans.getByText("Join the waitlist")).toHaveCount(0);
+    // No plan says Coming soon: the one chip left is the originality check's own line under the plans (lib/entitlements.ts).
+    await expect(plans.getByText("Coming soon", { exact: true })).toHaveCount(ORIGINALITY_CHECK_LIVE ? 0 : 1);
+    await expect(plans.getByRole("link", { name: "Build your roadmap" })).toHaveAttribute("href", "/roadmap/new");
+    await expect(priceLinks(page)).toHaveCount(0);
+
+    expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
+    await page.goto("/");
+    for (const p of ["premium", "max"] as const) {
+      await expect(plans.getByRole("link", { name: `Choose ${PLAN_NAMES[p]}` })).toHaveAttribute("href", "/account/billing");
+    }
+    await expect(plans.getByText(PAYMENTS_NOT_OPEN)).toHaveCount(0);
   });
 
   test("pricing: the waitlist version is unchanged, and payments open again sell as before", async ({ page }) => {

@@ -16,16 +16,19 @@ import { demoExhbts, demoHomeProjects, demoOwner, demoPortfolio } from "@/lib/ex
 import { BILLING_PERIOD, JOB_LINKS_LIVE, ORIGINALITY_CHECK_LIVE, PLAN_NAMES, PRICES } from "@/lib/entitlements";
 import { portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { marketingFeatures } from "@/lib/marketing-features";
+import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { marketingMetadata } from "@/lib/seo";
 import type { PortfolioKind } from "@/lib/portfolio-kind";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
+import { paymentsOpen } from "@/lib/stripe";
 
 // Canonical, description and link preview (lib/seo.ts). The title leads with what Exhbt is.
 export const metadata = marketingMetadata("home");
 
 // Per request: the EXHBT_PHASE2 switch is read at runtime, so the plan cards change to the paid
-// plans (or back to the waitlist) without a rebuild. So is the portfolio switch, for the hero's button.
+// plans (or back to the waitlist) without a rebuild, and so is whether payments are open (lib/stripe.ts
+// paymentsOpen). So is the portfolio switch, for the hero's button.
 export const dynamic = "force-dynamic";
 
 const ADDRESS = portfolioHost("name");
@@ -58,8 +61,12 @@ const WRAP = "mx-auto max-w-[72rem] px-4 sm:px-8";
  * again. Each proof is drawn by the product's own components with the made-up person's data.
  */
 export default async function Home() {
-  // Phase 2 on: the paid plans are sold for real. Off (the live site today): the waitlist.
-  const sell = isPhase2Enabled();
+  // The plans as the pricing page offers them (app/(marketing)/pricing/page.tsx). Phase 2 on and payments open: the paid
+  // plans are sold for real. Phase 2 on and payments not open yet: each says so where its button was, and nothing goes to
+  // Billing, where there would be nothing to buy. Phase 2 off (the site before launch): the waitlist.
+  const phase2 = isPhase2Enabled();
+  const sell = phase2 && (await paymentsOpen());
+  const closed = phase2 && !sell;
   const start = START[await portfolioKindForEveryone()];
   const [featured] = demoExhbts;
   const first = demoOwner.name.split(" ")[0];
@@ -262,19 +269,21 @@ export default async function Home() {
               name={PLAN_NAMES.premium}
               price={PRICES.premium}
               per={BILLING_PERIOD}
-              badge={sell ? undefined : "Coming soon"}
+              badge={sell || closed ? undefined : "Coming soon"}
               features={marketingFeatures("premium")}
               href={sell ? "/account/billing" : "/pricing#premium"}
               cta={sell ? `Choose ${PLAN_NAMES.premium}` : "Join the waitlist"}
+              closed={closed}
             />
             <Plan
               name={PLAN_NAMES.max}
               price={PRICES.max}
               per={BILLING_PERIOD}
-              badge={sell ? undefined : "Coming soon"}
+              badge={sell || closed ? undefined : "Coming soon"}
               features={marketingFeatures("max")}
               href={sell ? "/account/billing" : "/pricing#max"}
               cta={sell ? `Choose ${PLAN_NAMES.max}` : "Join the waitlist"}
+              closed={closed}
               featured
             />
           </div>
@@ -330,6 +339,7 @@ function Plan({
   features,
   href,
   cta,
+  closed,
   featured,
 }: {
   name: string;
@@ -340,6 +350,8 @@ function Plan({
   features: string[];
   href: string;
   cta: string;
+  /** A paid plan while payments aren't open: the plain fact where its button would be, as on the pricing page. */
+  closed?: boolean;
   featured?: boolean;
 }) {
   return (
@@ -355,9 +367,15 @@ function Plan({
       )}
       <FeatureList items={features} className="mt-5 text-[0.95rem]" />
       <div className="pt-6">
-        <Button href={href} variant={featured ? "primary" : "secondary"}>
-          {cta}
-        </Button>
+        {closed ? (
+          <p className="font-semibold" data-payments-closed="">
+            {PAYMENTS_NOT_OPEN}
+          </p>
+        ) : (
+          <Button href={href} variant={featured ? "primary" : "secondary"}>
+            {cta}
+          </Button>
+        )}
       </div>
     </Card>
   );
