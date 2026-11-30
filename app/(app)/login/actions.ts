@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod/v4";
 import { callerIpHash } from "@/lib/access";
 import { safeNext, sendMagicLink } from "@/lib/auth";
+import { checkEmailHref } from "@/lib/auth-links";
 import { createAccount, saveNewPassword, sendPasswordReset, signInWithIdentifier } from "@/lib/password-auth";
 import { loginIdentifierProblem, passwordProblem } from "@/lib/passwords";
 import { keepRoadmapFor } from "@/lib/roadmap-keep";
@@ -80,7 +81,8 @@ export async function signup(_prev: FormState, form: FormData): Promise<FormStat
     console.error("create account failed", (e as Error).message);
     return { error: LATER };
   }
-  if (pending) redirect(`/check-email?${new URLSearchParams({ email: email.data, kind: "confirm" })}`);
+  // "Check your email" carries next, so its links back to this form keep it (the email's own link already does).
+  if (pending) redirect(checkEmailHref(email.data, "confirm", next));
   return { continueTo: devLogin ? devLoginUrl(devLogin, next) : next };
 }
 
@@ -143,7 +145,5 @@ export async function requestLink(_prev: FormState, form: FormData): Promise<For
     return { error: "We could not send the email just now. Please try again in a minute." };
   }
   await keepRoadmapFor(email.data, next);
-  const q = new URLSearchParams({ email: email.data, kind: "link" });
-  if (devLink) q.set("dev", devLink);
-  redirect(`/check-email?${q}`);
+  redirect(checkEmailHref(email.data, "link", next, devLink));
 }
