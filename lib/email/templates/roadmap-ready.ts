@@ -20,30 +20,45 @@ const C = {
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/** A link with its `next` changed and nothing else: the same token, the same type, the same `via`. */
+function withNext(link: string, next: string): string {
+  const url = new URL(link);
+  url.searchParams.set("next", next);
+  return url.href;
+}
+
 export function roadmapReadyEmail(opts: {
   roadmap: Roadmap;
   /** The plan's ideas, if they are ready when the email goes. Left out of the email when not. */
   projects?: Project[];
   viewUrl: string;
+  /** The email's sign-in link (lib/auth.ts signInLinkFor): both buttons, and "Add an exhbt" for an address from the gate. */
   signInUrl: string;
+  /** The address the email goes to. "Ask for a new one" opens "Email me a link" with it filled in. */
+  to?: string;
   /**
-   * The address, when the roadmap has no account yet (it was given at the gate, logged out). The live site has made it
-   * an account with only a link (lib/auth.ts signInLinkFor), so "Add an exhbt" asks for a link to log in with, the
-   * address filled in, rather than open Add an exhbt, which would send the reader to Create an account.
+   * The roadmap has no account yet: its address was given at the gate, logged out. The live site makes it an account
+   * with only signInUrl's link (lib/auth.ts signInLinkFor), and the reader is one line under a button that logs them
+   * in, so "Add an exhbt" is that same link with only its `next` changed. Not a second link: an account has one working
+   * link at a time, so a new one would stop the buttons working. A roadmap made logged in (false) links to Add an exhbt
+   * itself.
    */
-  linkFor?: string;
+  fromGate?: boolean;
   unsubscribeUrl: string;
   privacyUrl: string;
   /** Absolute URL of public/brand/exhbt-mark.png. Without it the header is the wordmark alone. */
   logoUrl?: string;
 }): { subject: string; html: string; text: string } {
-  const { roadmap: r, projects: ideas, viewUrl, signInUrl, linkFor, unsubscribeUrl, privacyUrl, logoUrl } = opts;
+  const { roadmap: r, projects: ideas, viewUrl, signInUrl, to, fromGate = false, unsubscribeUrl, privacyUrl, logoUrl } = opts;
   const role = r.targetRole || "your target role";
   const gaps = r.gaps.slice(0, 3);
   const projects = (ideas ?? r.projects).slice(0, 2);
   const subject = `Your roadmap to ${role}`;
   // Where "Add an exhbt" goes, on the same site as the roadmap's own link. Left out while exhbts are not switched on.
-  const addExhbtUrl = isPhase2Enabled() ? new URL(linkFor ? emailLinkHref("/exhbts/new", linkFor) : "/exhbts/new", viewUrl).href : "";
+  const addExhbtUrl = isPhase2Enabled() ? (fromGate ? withNext(signInUrl, "/exhbts/new") : new URL("/exhbts/new", viewUrl).href) : "";
+  // A link that no longer works (used, replaced by a newer one, or run out): "Email me a link", coming back to the roadmap.
+  // True for every reader, with or without a password.
+  const newLinkUrl = new URL(emailLinkHref(new URL(viewUrl).pathname, to), viewUrl).href;
   const FINISHED = "Already finished a project?";
   const FINISHED_LINE = "A dissertation, a module project or placement work counts. Add it as your first exhbt.";
 
@@ -81,7 +96,7 @@ ${gaps.length ? `<tr><td style="padding:32px 32px 4px;font:800 18px/1.2 Arial,sa
 ${projects.length ? `<tr><td style="padding:28px 32px 12px;font:800 18px/1.2 Arial,sans-serif;color:${C.ink}">Projects that would prove them</td></tr><tr><td style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${projectRows}</table></td></tr>` : ""}
 ${addExhbtUrl ? `<tr><td style="padding:24px 32px 0;font:400 15px/1.55 Arial,sans-serif;color:${C.ink2}"><strong style="color:${C.ink}">${FINISHED}</strong> ${FINISHED_LINE} <a href="${esc(addExhbtUrl)}" style="color:${C.ink};font-weight:700">Add an exhbt</a></td></tr>` : ""}
 <tr><td style="padding:24px 32px 0">${button(signInUrl, "Open my full roadmap", false)}</td></tr>
-<tr><td style="padding:16px 32px 32px;font:400 14px/1.6 Arial,sans-serif;color:${C.ink2}">These buttons sign you in and save the roadmap to your account, so you can open it on any device. After that, log in with your email or username and a password. If the link has expired, go to <a href="${esc(viewUrl)}" style="color:${C.ink}">${esc(viewUrl)}</a> and log in there.</td></tr>
+<tr><td style="padding:16px 32px 32px;font:400 14px/1.6 Arial,sans-serif;color:${C.ink2}">These buttons log you in and keep this roadmap, so you can open it on any device. If the link no longer works, <a href="${esc(newLinkUrl)}" style="color:${C.ink}">ask for a new one</a>.</td></tr>
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td style="padding:20px 32px;font:400 12px/1.6 Arial,sans-serif;color:${C.ink2}">
 You're getting this because you asked for a roadmap on Exhbt. <a href="${esc(unsubscribeUrl)}" style="color:${C.ink2}">Unsubscribe from updates</a> &middot; <a href="${esc(privacyUrl)}" style="color:${C.ink2}">Privacy</a>
@@ -93,7 +108,7 @@ You're getting this because you asked for a roadmap on Exhbt. <a href="${esc(uns
     `Your roadmap to ${role}`,
     r.summary,
     "",
-    `See your full roadmap (this link signs you in): ${signInUrl}`,
+    `See your full roadmap (this link logs you in): ${signInUrl}`,
     "",
     gaps.length ? "Gaps to close" : "",
     ...gaps.map((g) => `- ${g.skill}: ${g.whyItMatters}`),
@@ -104,7 +119,7 @@ You're getting this because you asked for a roadmap on Exhbt. <a href="${esc(uns
     addExhbtUrl ? `${FINISHED} ${FINISHED_LINE}` : "",
     addExhbtUrl ? `Add an exhbt: ${addExhbtUrl}` : "",
     "",
-    `If that link has expired, go to ${viewUrl} and log in with your email or username and password.`,
+    `If that link no longer works, ask for a new one: ${newLinkUrl}`,
     "",
     `Unsubscribe from updates: ${unsubscribeUrl}`,
     `Privacy: ${privacyUrl}`,
