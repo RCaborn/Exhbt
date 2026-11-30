@@ -70,15 +70,59 @@ export async function freeEndingWhileClosed(page: Page) {
   await expect(s.getByText(/to fix before this can go live/)).toHaveCount(0);
   await expect.poll(async () => canon((await readStored(page, id)).working) === canon(await docNow(page))).toBe(true);
 
-  // Something to fix: the sheet says so above the ending, as the paid sheet does, and Show me goes there.
+  // Something to fix: the sheet says how many above the ending, as the bar does, and Show me goes there. Nothing can go
+  // live on Free while payments are closed, so the line says nothing about going live.
   await page.evaluate(() => window.__exhbtEditor!.patchDoc((d) => ({ ...d, title: "" })));
-  const fix = s.getByText(/^\d+ things? to fix before this can go live\.$/);
+  const fix = s.getByText(/^\d+ things? to fix\.$/);
   await expect(fix).toBeVisible();
+  await expect(s.getByText(/go live|publish/i)).toHaveCount(0);
   await expect(nothing).toHaveCount(0);
   const [fixBox, headingBox] = await Promise.all([fix.boundingBox(), s.getByRole("heading", { level: 3 }).boundingBox()]);
   expect(fixBox!.y).toBeLessThan(headingBox!.y);
   await s.getByRole("button", { name: "Show me" }).click();
   await expect(s).toBeHidden();
+}
+
+/** The top bar's "N things to fix" button (topbar/ThingsToFix.tsx). */
+const fixButton = (page: Page) => page.getByRole("button", { name: /^\d+ things? to fix$/ });
+
+/**
+ * Pressing Review on Free with payments closed counts as trying, as Publish does in the paid sheet. Before it, the bar
+ * lists what is worth showing now (a skill too long) and says the rest is listed once Review is pressed; an empty title
+ * waits, since empty parts are not nagged about. After it, the bar lists every one, and its count is the sheet's. Neither
+ * the bar's panel nor the sheet says anything about publishing or going live.
+ */
+export async function reviewCountsAsTrying(page: Page) {
+  await closePayments(page);
+  const doc: ExhbtDoc = { ...(openBankingDoc as ExhbtDoc), title: "", skills: ["Evolutionary game theory and replicator dynamics"] };
+  await openDoc(page, freshName("freecount"), doc, { plan: "free" });
+  const region = page.getByRole("region", { name: "Things to fix", exact: true });
+
+  await expect(fixButton(page)).toHaveAccessibleName("1 thing to fix");
+  await fixButton(page).click();
+  await expect(region).toBeVisible();
+  await expect(page.getByRole("region", { name: "Things to fix before publishing" })).toHaveCount(0);
+  await expect(region.getByRole("list", { name: "To fix" }).getByRole("listitem")).toHaveCount(1);
+  await expect(region.getByText("1 more thing to fix is listed here once you press Review.", { exact: true })).toBeVisible();
+  await expect(region.getByText(/publish|go live/i)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(region).toBeHidden();
+
+  await openReview(page);
+  const s = sheet(page);
+  await expect(s).toBeVisible();
+  await expect(s.getByText(/^\d+ things? to fix\.$/)).toHaveText("2 things to fix.");
+  await expect(s.getByText(/publish|go live/i)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(s).toBeHidden();
+
+  // The bar's count is now the sheet's, and its panel lists every one, with nothing left for later.
+  await expect(fixButton(page)).toHaveAccessibleName("2 things to fix");
+  await fixButton(page).click();
+  await expect(region).toBeVisible();
+  await expect(region.getByRole("list", { name: "To fix" }).getByRole("listitem")).toHaveCount(2);
+  await expect(region.getByText(/more things? to fix/)).toHaveCount(0);
+  await expect(region.getByText(/publish|go live/i)).toHaveCount(0);
 }
 
 /** Only the editor's saves: its server action, a POST to the edit page itself. */

@@ -7,7 +7,17 @@ import { isPlaceholderPrice, PAYMENTS_DEV_COOKIE, paymentsOpenFor, type PaymentS
 import { ADD, ADD_EXHBT, DRAFT_WITH_AI, startBlank } from "./add-exhbt";
 import { signInAs } from "./editor";
 import { buildRoadmap, waitForResult } from "./helpers";
-import { closePayments, freeEndingAfterAFailedSave, freeEndingWaitsForTheSave, freeEndingWhileClosed, freshEmail, nameCardWithNoName, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
+import {
+  closePayments,
+  freeEndingAfterAFailedSave,
+  freeEndingWaitsForTheSave,
+  freeEndingWhileClosed,
+  freshEmail,
+  nameCardWithNoName,
+  PAYMENTS_NOT_OPEN,
+  priceLinks,
+  reviewCountsAsTrying,
+} from "./payments-closed";
 import { freshName, openDoc, READY, seeAsVisitor, waitReady } from "./page-editor";
 import { setKind, waitReady as waitPortfolioEditor } from "./portfolio-editor";
 
@@ -107,6 +117,10 @@ test.describe("the exhbt editor", () => {
 
   test("after a failed save, Free's publish step says Not saved with Retry, never Saved, until Retry saves it", async ({ page }) => {
     await freeEndingAfterAFailedSave(page);
+  });
+
+  test("on Free, pressing Review counts as trying: the bar then lists every thing to fix, with the sheet's count, and neither talks about publishing", async ({ page }) => {
+    await reviewCountsAsTrying(page);
   });
 
   test("at the portfolio switch, the finish's Free version has no upgrade, says payments aren't open, and goes back to the portfolio", async ({ page }) => {

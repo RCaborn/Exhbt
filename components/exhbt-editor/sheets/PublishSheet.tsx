@@ -298,11 +298,16 @@ function PublishBody() {
   );
 }
 
-/** How many things stop this exhbt going live, and the way to the first. The paid sheet and Free's ending draw it alike. */
-function FixLine({ count, onShow }: { count: number; onShow: () => void }) {
+/**
+ * How many things there are to fix, and the way to the first. The paid sheet says they stop the exhbt going live;
+ * Free's ending (`review`), where nothing can go live while payments aren't open, says only how many, as the bar's
+ * "3 things to fix" does.
+ */
+function FixLine({ count, onShow, review = false }: { count: number; onShow: () => void; review?: boolean }) {
+  const things = count === 1 ? "1 thing" : `${count} things`;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-sm text-graphite">{count === 1 ? "1 thing" : `${count} things`} to fix before this can go live.</p>
+      <p className="text-sm text-graphite">{review ? `${things} to fix.` : `${things} to fix before this can go live.`}</p>
       <Button size="sm" onClick={onShow}>
         Show me
       </Button>
@@ -354,11 +359,16 @@ function NumbersToCheck() {
  * in the top bar's words (topbar/SaveStatus.tsx); that payments aren't open; and the way back to the list, as the bar's
  * own "Your exhbts". The last change is sent as it opens, and "Saved. Only you can see it." waits until the server has
  * it: "Saving…" until then, and after a failed save the bar's "Not saved" words with Retry (or Reload) instead.
+ *
+ * Opening it is pressing "Review", so it counts as trying, as Publish does in the paid sheet (`setTried`): from then
+ * the bar's "things to fix" lists every one, and its count is the one said here. The sheet draws this only while
+ * it is open (ui/Sheet.tsx), so a page is never marked up before Review is pressed.
  */
 function FreeEnding() {
   const { save: saveAtom } = useRuntime();
   const { status, flush } = useSave();
   const issues = useIssues();
+  const { setTried } = issues;
   const showMe = useShowMe();
   const first = issues.all[0];
   // A flagged number is something to check before the exhbt could go live, as the bar's "1 number to check" says.
@@ -366,6 +376,9 @@ function FreeEnding() {
   useEffect(() => {
     void saveAtom.get().flush();
   }, [saveAtom]);
+  useEffect(() => {
+    setTried(true);
+  }, [setTried]);
   const failed = status.state === "error";
   const stale = failed && status.error === STALE_EDITOR;
   const saved =
@@ -378,7 +391,7 @@ function FreeEnding() {
           : `Not saved. Kept in this browser.${status.error ? ` ${status.error}` : ""}`;
   return (
     <div className="xe-sheet-stack" data-free-ending="">
-      {first && <FixLine count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
+      {first && <FixLine review count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
       <NumbersToCheck />
       {!first && !flagged && (
         <p className="text-sm text-graphite" data-nothing-to-fix="">
