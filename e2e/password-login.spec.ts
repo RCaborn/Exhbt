@@ -465,9 +465,11 @@ test.describe("the limits on the forms", () => {
   }
 
   /**
-   * One press of Log in, waiting for its answer: the action's POST to /login, read to its end. "Those details don't
-   * match." is on the page from the first wrong try on, so seeing it proves nothing about this one. Each try starts once
-   * the button is no longer busy with the last: a busy button takes no press (Astryx's Button).
+   * One press of Log in, waiting for its answer: the action's POST to /login has answered, so the try has run and been
+   * counted. "Those details don't match." is on the page from the first wrong try on, so seeing it proves nothing about
+   * this one. Each try starts once the button is no longer busy with the last, which is when the page has the last
+   * answer: a busy button takes no press (Astryx's Button). The answer's body is not waited for: on `next dev` Playwright
+   * now and then never sees it end, though the page has read it and gone idle (seen at this branch's base too).
    */
   async function logInOnce(page: Page, identifier: string, password: string) {
     const button = page.getByRole("button", { name: "Log in" });
@@ -476,7 +478,7 @@ test.describe("the limits on the forms", () => {
     await page.getByLabel("Password").fill(password);
     const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/login");
     await button.click();
-    await (await answered).finished();
+    await answered;
   }
 
   test("a fourth email to one address in an hour is refused and not sent, another address on the same connection still gets its email, and Create account for the first is refused the same way", async ({ page }) => {
