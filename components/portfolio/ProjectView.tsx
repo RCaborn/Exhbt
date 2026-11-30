@@ -94,6 +94,9 @@ export function ProjectView({
   const leads = FORMAT_RULES[format].first?.as === "lead";
   const ctx: PageCtx = { Sub, imageUrls, format, edit };
   const first = owner.name.trim().split(/\s+/)[0] || owner.name;
+  // No name yet: only in the editor, before the person has given one (a visitor's page always has one, lib/portfolio.ts).
+  // Then nothing says "by" or "'s" with a gap, the editing page shows where the name goes, and a visitor's view leaves it out.
+  const named = first.trim() !== "";
   const hasWork = Boolean(doc.evidence && evidenceUrl);
   const kind = doc.context.trim();
   const whereWhen = doc.whereWhen?.trim() ?? "";
@@ -101,7 +104,7 @@ export function ProjectView({
   // A skill left empty is not drawn (decision 0032).
   const skills = doc.skills.filter((s) => s.trim());
   const checks: { label: React.ReactNode; key: string; done: boolean }[] = [
-    { key: "confirmed", label: confirmed ? `Confirmed by ${first}` : "Not confirmed yet", done: confirmed },
+    { key: "confirmed", label: confirmed ? (named ? `Confirmed by ${first}` : "Confirmed by the author") : "Not confirmed yet", done: confirmed },
     ...(doc.evidence ? [{ key: "source", label: "Source attached", done: true }] : []),
     {
       key: "checked",
@@ -127,25 +130,34 @@ export function ProjectView({
         </p>
       )}
       <div className="grid gap-8 @3xl/xp:grid-cols-[13.5rem_minmax(0,1fr)] @3xl/xp:gap-9 print:block">
-        <aside aria-label={`About ${first} and this work`} className="xp-aside min-w-0 print:mb-3 print:grid print:grid-cols-[52mm_minmax(0,1fr)] print:gap-x-6 print:border-b print:pb-3">
+        <aside aria-label={named ? `About ${first} and this work` : "About this work"} className="xp-aside min-w-0 print:mb-3 print:grid print:grid-cols-[52mm_minmax(0,1fr)] print:gap-x-6 print:border-b print:pb-3">
           <div className="xp-card flex items-center gap-4 p-4 @3xl/xp:flex-col @3xl/xp:items-stretch @3xl/xp:gap-0 @3xl/xp:p-5 print:flex-row print:items-center print:gap-3 print:p-3">
             {/* One photo, sized by .xp-avatar in globals.css: 64px beside the name, 88px over it in the sidebar. */}
             <div className="xp-avatar shrink-0 @3xl/xp:mx-auto print:mx-0">
               <Avatar name={owner.name} photoUrl={owner.photoUrl} size={88} shape={owner.shape} />
             </div>
             <div className="min-w-0 @3xl/xp:mt-4 print:mt-0">
-              <p className="xp-name xp-display text-[1.5rem] leading-tight @3xl/xp:text-[1.625rem] print:text-[1.3rem]">{owner.name}</p>
+              {named ? (
+                <p className="xp-name xp-display text-[1.5rem] leading-tight @3xl/xp:text-[1.625rem] print:text-[1.3rem]">{owner.name}</p>
+              ) : (
+                // Editing only: where the name goes, in the hint's colour, as the empty fields show theirs. Not a field.
+                edit && (
+                  <p data-name-hint="" className="xp-name xp-display xp-muted text-[1.5rem] leading-tight @3xl/xp:text-[1.625rem] print:text-[1.3rem]">
+                    Your name
+                  </p>
+                )
+              )}
               {owner.bio?.trim() && <p className="xp-muted mt-1.5 text-[0.875rem] leading-snug">{owner.bio.trim()}</p>}
               {owner.homeHref && (
                 <Link href={owner.homeHref} inert={edit ? true : undefined} className="xp-outline-button mt-4 hidden h-11 w-full items-center justify-center px-3 text-center text-[0.875rem] leading-tight font-semibold @3xl/xp:flex print:hidden">
-                  All of {first}&apos;s work
+                  {named ? <>All of {first}&apos;s work</> : "All the work"}
                 </Link>
               )}
             </div>
           </div>
           {owner.homeHref && (
             <Link href={owner.homeHref} inert={edit ? true : undefined} className="xp-outline-button mt-3 flex h-11 w-full items-center justify-center px-3 text-center text-[0.875rem] leading-tight font-semibold @3xl/xp:hidden print:hidden">
-              All of {first}&apos;s work
+              {named ? <>All of {first}&apos;s work</> : "All the work"}
             </Link>
           )}
 

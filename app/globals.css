@@ -445,6 +445,10 @@
   .xp-found-heading {
     letter-spacing: calc(var(--xp-title-tracking) * 0.5);
   }
+  /* A long name with no break in it breaks where it must, inside its card, instead of running out of it. */
+  .xp-name {
+    overflow-wrap: anywhere;
+  }
   /* The context line: the look's lead face (Classic's serif), else the body face. */
   .xp-context {
     font-family: var(--xp-lead-font, inherit);
