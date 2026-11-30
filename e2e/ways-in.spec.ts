@@ -1,0 +1,190 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { checkEmailHref, emailLinkHref, signUpHref } from "../lib/auth-links";
+import { landingAfterSignIn } from "../lib/landing";
+import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
+import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult, waitForStepBuilder } from "./helpers";
+
+/*
+ * The ways into an account a new person meets (the review of 30 Nov: REVIEW.md findings 5, 7 and 22, plans b3 and b5;
+ * REVIEW-challenge.md amendments 7 and 11.2). Each ends on a page that has the person's address filled in where it
+ * was given, and comes back to where they started:
+ *  - "Build your exhbt", signed out, opens Create an account (app/(app)/exhbts/new/page.tsx);
+ *  - after the roadmap's gate, an idea's button opens Create an account with the gate's address (BuildThis);
+ *  - the gate's own "Create an account" sends the gate first, so the name and the roadmap email carry (ProjectsGate);
+ *  - "Check your email" links back to the form, with the address and the way back kept.
+ * It runs on the desktop project and, by touch, on the touch project (playwright.config.ts), where every press is a tap.
+ */
+
+const PASSWORD = "ways-in-password-1";
+
+/** A tap on a touch screen, a click with a mouse. */
+const press = (l: Locator, touch: boolean) => (touch ? l.tap() : l.click());
+
+/** The page has hydrated: the gate has no marker of its own, so this waits for the header's (one React root holds both). */
+const hydrated = (page: Page) => expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
+
+/** An address's path and the `next` and `email` it carries, read back, so the test does not depend on how they were encoded. */
+function parts(href: string | null) {
+  const url = new URL(href ?? "", "http://localhost");
+  return { path: url.pathname, next: url.searchParams.get("next"), email: url.searchParams.get("email") };
+}
+
+/** Whether any of an element's words are cut off: an Astryx button keeps to one line and ends what does not fit with "…". */
+const cutOff = (l: Locator) =>
+  l.evaluate((el) => [el, ...Array.from(el.querySelectorAll("*"))].some((n) => n instanceof HTMLElement && n.getClientRects().length > 0 && n.scrollWidth > n.clientWidth + 1));
+
+/** On Create an account: the address and the way back it was opened with, and Log in a press away with the same way back. */
+async function atSignUp(page: Page, next: string, email: string | null) {
+  await page.waitForURL(/\/login\/new\?/);
+  expect(parts(page.url())).toEqual({ path: "/login/new", next, email });
+  await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toBeVisible();
+  await expect(page.locator("form[data-ready=true]")).toBeAttached();
+  await expect(page.getByLabel("Email address")).toHaveValue(email ?? "");
+  // The header has a Log in too, to a bare /login; the page's own keeps the way back.
+  expect(parts(await page.locator("#main").getByRole("link", { name: "Log in", exact: true }).getAttribute("href"))).toEqual({ path: "/login", next, email: null });
+}
+
+/** The password twice, then Create account. */
+async function createAccount(page: Page, touch: boolean, email?: string) {
+  if (email) await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await press(page.getByRole("button", { name: "Create account" }), touch);
+}
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+test.describe("the addresses, built directly", () => {
+  test("next and the email travel encoded, and only where asked for", () => {
+    const next = "/roadmap/00000000-0000-4000-8000-000000000000?view=projects";
+    const email = "sam.okoro+1@example.com";
+    expect(signUpHref(next, email)).toBe("/login/new?next=%2Froadmap%2F00000000-0000-4000-8000-000000000000%3Fview%3Dprojects&email=sam.okoro%2B1%40example.com");
+    expect(parts(signUpHref(next))).toEqual({ path: "/login/new", next, email: null });
+    expect(parts(emailLinkHref(next, email))).toEqual({ path: "/login/link", next, email });
+    expect(parts(emailLinkHref(next, null))).toEqual({ path: "/login/link", next, email: null });
+    // "Check your email" carries the way back for its own links, after Create account as after "Email me a link".
+    const check = new URL(checkEmailHref(email, "confirm", next), "http://localhost");
+    expect([check.pathname, check.searchParams.get("email"), check.searchParams.get("kind"), check.searchParams.get("next"), check.searchParams.get("dev")]).toEqual(["/check-email", email, "confirm", next, null]);
+    expect(new URL(checkEmailHref(email, "link", "/account", "/auth/dev?x=1"), "http://localhost").searchParams.get("dev")).toBe("/auth/dev?x=1");
+  });
+});
+
+test.describe("Build your exhbt", () => {
+  test("signed out it opens Create an account, Log in is a press away, and the new account lands on Add an exhbt", async ({ page, hasTouch }) => {
+    await page.goto("/");
+    await press(page.getByRole("button", { name: "Build your exhbt" }), hasTouch);
+    await atSignUp(page, "/exhbts/new", null);
+    await createAccount(page, hasTouch, uniqueEmail("hero"));
+    await expect(page).toHaveURL(/\/exhbts\/new$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio" })).toBeVisible();
+  });
+});
+
+test.describe("from a roadmap", () => {
+  // Each builds a roadmap and opens four or five pages, which the development server compiles the first time.
+  test.describe.configure({ timeout: 180_000 });
+
+  test("after the gate, an idea's button opens Create an account with the gate's email, and the account comes back to the idea", async ({ page, hasTouch }) => {
+    const email = uniqueEmail("idea");
+    await buildRoadmap(page);
+    await waitForResult(page);
+    const path = new URL(page.url()).pathname;
+    await unlockProjects(page, { email, name: "Tom Reid" });
+    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+
+    // Its whole sentence is its name; a phone shows a shorter one, and neither is cut off.
+    const idea = page.getByRole("link", { name: /^Create an account to add this as an exhbt: / }).first();
+    await expect(idea).toBeVisible();
+    const phone = (page.viewportSize()?.width ?? 1440) < 640;
+    await expect(idea).toHaveText(phone ? "Create an account to add it" : "Create an account to add this as an exhbt", { useInnerText: true });
+    expect(await cutOff(idea)).toBe(false);
+    await expect(page.getByText(/Sign in to add/)).toHaveCount(0);
+
+    await press(idea, hasTouch);
+    await atSignUp(page, `${path}?view=projects`, email);
+    await createAccount(page, hasTouch);
+
+    // Back on the ideas, with an account: each idea can now be added.
+    await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
+    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Add as an exhbt/ }).first()).toBeVisible();
+  });
+
+  test("the gate's \"Create an account\" sends the gate: the account has the gate's name, the roadmap email went, and it comes back to the ideas", async ({ page, hasTouch }) => {
+    const email = uniqueEmail("gatename");
+    await buildRoadmap(page);
+    await waitForResult(page);
+    const path = new URL(page.url()).pathname;
+    await page.goto(`${path}?view=projects`);
+    await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
+    await hydrated(page);
+    const create = page.getByRole("button", { name: "Create an account", exact: true });
+
+    // It checks the gate as "Show my projects" does: no name, no account yet.
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await press(create, hasTouch);
+    await expect(page.locator("#main").getByText("Enter your name.")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
+
+    await page.getByLabel("Name").fill("Priya Shah");
+    await press(create, hasTouch);
+    await atSignUp(page, `${path}?view=projects`, email);
+    await createAccount(page, hasTouch);
+    await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
+    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Add as an exhbt/ }).first()).toBeVisible();
+
+    // The account took the name typed at the gate (decision 0004), so nothing falls back to the email's first half.
+    await page.goto("/portfolio?step=you");
+    await waitForStepBuilder(page);
+    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Priya Shah");
+
+    // And the gate's "we'll email you a copy" happened: the roadmap email is in the development outbox.
+    await page.goto("/dev/emails");
+    await expect(page.getByRole("link", { name: new RegExp(`^Your roadmap to .*to ${escape(email)}`) })).toBeVisible();
+  });
+});
+
+test.describe("Check your email", () => {
+  const next = "/roadmap/00000000-0000-4000-8000-000000000000?view=projects";
+
+  test("after Create account: create it again with the address filled in, or use a different one; next is kept both ways", async ({ page, hasTouch }) => {
+    const email = uniqueEmail("check");
+    // The live site's page (on a development server a new account is signed in at once), at the address the sign-up
+    // action sends it to.
+    await page.goto(checkEmailHref(email, "confirm", next));
+    await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+    await expect(page.getByText(/^Didn.t get it\? Check spam, or create your account again with the same password and we.ll send a new link\.$/)).toBeVisible();
+    const again = page.getByRole("link", { name: "create your account again", exact: true });
+    expect(parts(await again.getAttribute("href"))).toEqual({ path: "/login/new", next, email });
+    expect(parts(await page.getByRole("link", { name: "Use a different address" }).getAttribute("href"))).toEqual({ path: "/login/new", next, email: null });
+
+    await press(again, hasTouch);
+    await atSignUp(page, next, email);
+  });
+
+  test("a way back that leaves the site is not kept: the links fall back to where a new account lands", async ({ page }) => {
+    await page.goto(`/check-email?${new URLSearchParams({ email: "x@example.com", kind: "confirm", next: "//evil.example/x" })}`);
+    const landing = landingAfterSignIn("sign-up", DEFAULT_PORTFOLIO, true);
+    expect(parts(await page.getByRole("link", { name: "Use a different address" }).getAttribute("href"))).toEqual({ path: "/login/new", next: landing, email: null });
+    expect(parts(await page.getByRole("link", { name: "create your account again", exact: true }).getAttribute("href"))).toEqual({ path: "/login/new", next: landing, email: "x@example.com" });
+  });
+
+  test("after Email me a link: ask for a new link with the address filled in, or use a different one; next is kept both ways", async ({ page, hasTouch }) => {
+    const email = uniqueEmail("checklink");
+    await page.goto("/login/link?next=/account");
+    await page.getByLabel("Email address").fill(email);
+    await press(page.getByRole("button", { name: "Email me a link" }), hasTouch);
+    await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+    await expect(page.getByText(/We sent a link to .+\. Open it to log in\./)).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("next")).toBe("/account");
+    const again = page.getByRole("link", { name: "ask for a new link", exact: true });
+    expect(parts(await again.getAttribute("href"))).toEqual({ path: "/login/link", next: "/account", email });
+    expect(parts(await page.getByRole("link", { name: "Use a different address" }).getAttribute("href"))).toEqual({ path: "/login/link", next: "/account", email: null });
+
+    await press(again, hasTouch);
+    await page.waitForURL(/\/login\/link\?/);
+    await expect(page.getByRole("heading", { level: 1, name: "Email me a link" })).toBeVisible();
+    await expect(page.getByLabel("Email address")).toHaveValue(email);
+  });
+});
