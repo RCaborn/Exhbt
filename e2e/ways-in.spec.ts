@@ -3,6 +3,7 @@ import { checkEmailHref, emailLinkHref, signUpHref } from "../lib/auth-links";
 import { roadmapReadyEmail } from "../lib/email/templates/roadmap-ready";
 import { LIMITS } from "../lib/exhbt/blocks";
 import { landingAfterSignIn } from "../lib/landing";
+import { EMAILS_TO_ADDRESS, LIMITS as LOG_IN_LIMITS } from "../lib/login-limits";
 import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
 import { chosenNext, chosenParam, ideaAnchor, isChosen } from "../lib/roadmap/chosen";
 import { waitEditor } from "./editor";
@@ -344,8 +345,8 @@ test.describe("from a roadmap", () => {
 
   test("when the action refuses, an idea's button says so beside it, and the page stays where it is", async ({ page, hasTouch }) => {
     const path = await pastTheGate(page, hasTouch, uniqueEmail("refuse"));
-    // Stand in for a refusal (the hourly limit, say, which this suite can't reach without using up its own allowance):
-    // the address the plan's form carries, made one the action turns down.
+    // Stand in for a refusal, here and in the kept plan's own forms: the address the plan's form carries, made one the
+    // action turns down. The email limit's own refusal, on the plan's form, is the next test.
     const form = page.locator("form").filter({ has: ideaButtons(page) });
     await expect(form).toHaveCount(1);
     await expect(form.locator('input[type=hidden][name="email"]')).toHaveCount(1);
@@ -373,6 +374,52 @@ test.describe("from a roadmap", () => {
     await expect(refused(ideaItems(page).last())).toBeVisible();
     await expect(refused(ideaItems(page).first())).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe(path);
+  });
+
+  test("the email limit's own refusal: after three presses have emailed the gate's address in the hour, a fourth is refused in its words beside the idea pressed, and nothing is sent", async ({ page, hasTouch }) => {
+    // A fresh inbox, unique to this test. The roadmap email the gate sends is not counted (only the log-in pages' actions
+    // count, app/(app)/login/actions.ts), so three presses go, each to Check your email, and the fourth is refused.
+    const email = uniqueEmail("fourthidea");
+    const path = await pastTheGate(page, hasTouch, email);
+    const ideas = `${path}?view=projects`;
+    await expect(ideaButtons(page)).toHaveCount(3);
+    expect(LOG_IN_LIMITS.emailsPerAddress).toBe(3);
+    for (let i = 0; i < LOG_IN_LIMITS.emailsPerAddress; i++) {
+      if (i > 0) {
+        await page.goto(ideas);
+        await hydrated(page);
+      }
+      await press(ideaButtons(page).nth(i), hasTouch);
+      await page.waitForURL(/\/check-email\?/);
+      await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Open the sign-in link" })).toBeVisible();
+    }
+
+    // The outbox's emails to this address. On this server a link's email is Check your email's "Open the sign-in link"
+    // (lib/auth.ts, sendMagicLink), not a row here, so "Open the sign-in link" is what shows one was sent; the outbox
+    // holds the roadmap email, and must hold nothing more after the fourth press.
+    const outbox = async () => {
+      await page.goto("/dev/emails");
+      await expect(page.getByRole("link", { name: new RegExp(`^Your roadmap to .*to ${escape(email)}`) })).toBeVisible();
+      return page.getByRole("list", { name: "Sent emails" }).getByRole("link").filter({ hasText: `to ${email}` }).count();
+    };
+    const before = await outbox();
+
+    await page.goto(ideas);
+    await hydrated(page);
+    await expect(ideaItems(page)).toHaveCount(3);
+    await press(ideaButtons(page).nth(1), hasTouch);
+    const refused = (item: Locator) => item.getByRole("alert").filter({ hasText: EMAILS_TO_ADDRESS });
+    await expect(refused(ideaItems(page).nth(1))).toHaveText(EMAILS_TO_ADDRESS);
+    // Beside the button pressed, and nowhere else.
+    await expect(refused(ideaItems(page).first())).toHaveCount(0);
+    await expect(refused(ideaItems(page).last())).toHaveCount(0);
+    // Not sent: the page stays on the ideas, with no Check your email and nothing to open.
+    expect(new URL(page.url()).pathname).toBe(path);
+    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Open the sign-in link" })).toHaveCount(0);
+    expect(await outbox()).toBe(before);
   });
 
   test("without a known address, an idea's button opens Email me a link, which comes back to that idea", async ({ page, hasTouch }) => {

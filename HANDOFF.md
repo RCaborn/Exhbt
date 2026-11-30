@@ -222,7 +222,7 @@ Visitors' pages are the same at both settings.
   - email sent once
   - Free monthly limit, unsubscribe
 - `password-login.spec.ts`: create an account, log in with the email or the username, and set a new password from the reset link; Log in's notices for a link that no longer works, a link Supabase was too busy to check, and a Google log-in that didn't finish; an old link with and without a session; no log-in form for someone logged in; Log out, and the account's roadmaps going with it; the API's "Log in" answers; the log-in and email limits, decided directly and on the forms; when Supabase counts as busy, decided directly and on auth-js's own errors
-- `ways-in.spec.ts`: the ways into an account a new person meets ("Build your exhbt", a roadmap idea's one press after the gate and the way back to that idea, What next's, the roadmap email's "Add an exhbt", Check your email), each with the address filled in and the way back kept; on the desktop and, by touch, on the `touch` project
+- `ways-in.spec.ts`: the ways into an account a new person meets ("Build your exhbt", a roadmap idea's one press after the gate and the way back to that idea, What next's, the roadmap email's "Add an exhbt", Check your email), each with the address filled in and the way back kept; an idea's press past the email limit, refused beside it; on the desktop and, by touch, on the `touch` project
 - `a11y.spec.ts`: axe WCAG 2.1 AA on every public page, every builder step and every result view.
 - `responsive.spec.ts`: the home CTA is above the fold on desktop and phone; no sideways scrolling.
 - `preview.spec.ts`: private-preview noindex, robots and banner.
