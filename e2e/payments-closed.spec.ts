@@ -253,6 +253,20 @@ test.describe("Billing and pricing", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toBeVisible();
   });
 
+  test("checkout asks too: Choose pressed once payments have closed goes back to Billing, never to Stripe", async ({ page }) => {
+    await signInAs(page, freshName("closedcheckout"), "free");
+    await page.goto("/account/billing");
+    // Drawn while payments were open: the plans to choose.
+    const choose = page.getByRole("button", { name: `Choose ${PLAN_NAMES.premium}` });
+    await expect(choose).toBeVisible();
+    // Closed without a reload, as if the settings changed under an open page or the action were called directly.
+    await closePayments(page);
+    await choose.click();
+    await page.waitForURL(/\/account\/billing\?status=unavailable$/);
+    await expect(page.getByText("Payments aren't open yet.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Choose / })).toHaveCount(0);
+  });
+
   test("pricing while payments are closed, logged in: Back to your exhbts in place of Start free", async ({ page }) => {
     await signInAs(page, freshName("closedprice"), "free");
     await closePayments(page);

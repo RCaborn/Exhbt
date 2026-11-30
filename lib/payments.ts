@@ -1,7 +1,7 @@
 /**
  * Whether someone can pay: the rule and nothing else. lib/stripe.ts paymentsOpen() reads the settings and the
  * request and asks this, and everything that offers a price asks paymentsOpen(). Like lib/portfolio-kind.ts, it reads
- * no request and no setting itself, so the tests run it exactly as it ships (e2e/payments-open.spec.ts).
+ * no request and no setting itself, so the tests run it exactly as it ships (e2e/payments-closed.spec.ts).
  *
  * Open only when Stripe's two keys are set and both price ids are real ones. wrangler.jsonc ships the price ids as
  * placeholders ("price_REPLACE_WITH_PREMIUM"), which nobody can buy, so with them payments are closed even once the

@@ -6,7 +6,7 @@ import type { Plan } from "@/lib/entitlements";
 import { getCurrentUser, siteOrigin } from "@/lib/auth";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES, setPlanForDevelopment } from "@/lib/store";
-import { isPaidPlan, isStripeConfigured, priceForPlan, stripe, type PaidPlan } from "@/lib/stripe";
+import { isPaidPlan, isStripeConfigured, paymentsOpen, priceForPlan, stripe, type PaidPlan } from "@/lib/stripe";
 
 const PAGE = "/account/billing";
 
@@ -20,6 +20,9 @@ async function signedIn() {
 /** Sends the person to Stripe Checkout for a paid plan. The webhook records the result. */
 export async function startCheckout(plan: PaidPlan) {
   const user = await signedIn();
+  // The one owner of whether anyone can pay (lib/stripe.ts paymentsOpen): the keys alone are not enough, since the price
+  // ids may still be wrangler.jsonc's placeholders, which Stripe cannot sell. Billing draws no plan to choose then.
+  if (!(await paymentsOpen())) redirect(`${PAGE}?status=unavailable`);
   if (!isPaidPlan(plan) || !isStripeConfigured()) redirect(`${PAGE}?status=unavailable`);
   const price = priceForPlan(plan);
   if (!price) redirect(`${PAGE}?status=unavailable`);
