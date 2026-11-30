@@ -6,10 +6,21 @@
  * Open only when Stripe's two keys are set and both price ids are real ones. wrangler.jsonc ships the price ids as
  * placeholders ("price_REPLACE_WITH_PREMIUM"), which nobody can buy, so with them payments are closed even once the
  * keys are set.
+ *
+ * It also owns the two sentences the site says in place of a price while nobody can pay.
  */
+
+import { PLAN_NAMES } from "./entitlements";
 
 /** What the site says, plainly, where it would otherwise offer a price or a plan to choose while nobody can pay. */
 export const PAYMENTS_NOT_OPEN = "Payments aren’t open yet.";
+
+/**
+ * What is true of Free's exhbts while nobody can pay, in the chooser's words (FreePrivateLine in
+ * app/(app)/exhbts/new/Chooser.tsx): said by the chooser and the upload form, and by the list of exhbts and Billing
+ * where they would otherwise offer Premium. With payments open the chooser adds how that changes.
+ */
+export const FREE_STAYS_PRIVATE = `On ${PLAN_NAMES.free}, an exhbt stays private: only you can see it.`;
 
 /** The four Stripe settings (docs/phase-2.md section 2), as they are set, if they are. */
 export type PaymentSettings = {

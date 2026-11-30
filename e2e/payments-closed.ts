@@ -30,19 +30,35 @@ export const priceLinks = (page: Page) => page.getByRole("link", { name: /^(Upgr
 const sheet = (page: Page) => page.locator('dialog[data-sheet="publish"]');
 
 /**
- * Free's publish step with payments closed: no price, no upgrade, no Publish; the heading "Saved. Only you can see
- * it.", that payments aren't open, and one button back to the list. With nothing to fix, no fix line; with something
- * to fix, the paid sheet's own line and Show me, which goes to it. What the heading says is true: the server has the
- * exhbt as the editor has it.
+ * The top bar's last button on Free while payments are closed: "Review", since nobody there can publish
+ * (components/exhbt-editor/topbar/review-name.ts). Exact, or "Review and publish" would match it too.
+ */
+export const reviewButton = (page: Page) => page.getByRole("button", { name: "Review", exact: true });
+
+/** Opens Free's publish step, by its name while payments are closed, and checks the old name is not drawn. */
+async function openReview(page: Page) {
+  await expect(page.getByRole("button", { name: "Review and publish" })).toHaveCount(0);
+  await reviewButton(page).click();
+}
+
+/**
+ * Free's publish step with payments closed: no price, no upgrade, no Publish; "Nothing to fix." above the heading
+ * "Saved. Only you can see it.", that payments aren't open, and one button back to the list. With something to fix,
+ * the paid sheet's own line and Show me, which goes to it, in the place of "Nothing to fix.". What the heading says is
+ * true: the server has the exhbt as the editor has it.
  */
 export async function freeEndingWhileClosed(page: Page) {
   await closePayments(page);
   const { id } = await openDoc(page, freshName("freeend"), openBankingDoc as ExhbtDoc, { plan: "free" });
-  await page.getByRole("button", { name: "Review and publish" }).click();
+  await openReview(page);
   const s = sheet(page);
   await expect(s).toBeVisible();
 
+  const nothing = s.getByText("Nothing to fix.", { exact: true });
+  await expect(nothing).toBeVisible();
   await expect(s.getByRole("heading", { level: 3, name: "Saved. Only you can see it." })).toBeVisible();
+  const [nothingBox, savedBox] = await Promise.all([nothing.boundingBox(), s.getByRole("heading", { level: 3 }).boundingBox()]);
+  expect(nothingBox!.y + nothingBox!.height).toBeLessThanOrEqual(savedBox!.y);
   await expect(s.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
   const back = s.getByRole("link", { name: "Back to your exhbts" });
   await expect(back).toHaveAttribute("href", "/exhbts");
@@ -58,6 +74,7 @@ export async function freeEndingWhileClosed(page: Page) {
   await page.evaluate(() => window.__exhbtEditor!.patchDoc((d) => ({ ...d, title: "" })));
   const fix = s.getByText(/^\d+ things? to fix before this can go live\.$/);
   await expect(fix).toBeVisible();
+  await expect(nothing).toHaveCount(0);
   const [fixBox, headingBox] = await Promise.all([fix.boundingBox(), s.getByRole("heading", { level: 3 }).boundingBox()]);
   expect(fixBox!.y).toBeLessThan(headingBox!.y);
   await s.getByRole("button", { name: "Show me" }).click();
@@ -69,7 +86,7 @@ const isSave = (req: Request) => req.method() === "POST" && Boolean(req.headers(
 
 /**
  * Free's publish step with payments closed says "Saved." only once the server has the last change. Here the change is
- * typed just before Review and publish, and its save is held: the sheet says "Saving…", as the top bar does, and
+ * typed just before Review, and its save is held: the sheet says "Saving…", as the top bar does, and
  * nothing says Saved until the save lands; then the stored copy, read once as the heading shows, has the change.
  */
 export async function freeEndingWaitsForTheSave(page: Page) {
@@ -87,7 +104,7 @@ export async function freeEndingWaitsForTheSave(page: Page) {
   });
   const title = "Shorter lunch queues, typed last";
   await typeIn(page, "title", title);
-  await page.getByRole("button", { name: "Review and publish" }).click();
+  await openReview(page);
   const s = sheet(page);
   await expect(s).toBeVisible();
   await expect(s.getByRole("heading", { level: 3, name: "Saving…" })).toBeVisible();
@@ -112,7 +129,7 @@ export async function freeEndingAfterAFailedSave(page: Page) {
   await page.route(edit, (route) => (isSave(route.request()) ? route.abort() : route.continue()));
   const title = "A change the server never had";
   await typeIn(page, "title", title);
-  await page.getByRole("button", { name: "Review and publish" }).click();
+  await openReview(page);
   const s = sheet(page);
   await expect(s).toBeVisible();
   // The editor tries three times, a little apart, before it says the save failed.

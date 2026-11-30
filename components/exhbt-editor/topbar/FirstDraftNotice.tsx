@@ -3,11 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Notice } from "@/components/ui/Notice";
 import { useEnv } from "../context";
+import { reviewName, type ReviewFacts } from "./review-name";
 import { HEADING_ID } from "./UndoButton";
 
 /** What a first AI draft says, once (brief 5b). Also read out with the layout line (LayoutMenu.tsx, useDraftedLine). */
 export const FIRST_DRAFT_TITLE = "Here's your first draft.";
-export const FIRST_DRAFT_WORDS = "We wrote it from your files and nothing else. Press any part to change it, check each number, then press Review and publish.";
+/** Its words end on the bar's last button by the name it has for this person (review-name.ts). */
+export const firstDraftWords = (env: ReviewFacts) =>
+  `We wrote it from your files and nothing else. Press any part to change it, check each number, then press ${reviewName(env)}.`;
 
 /**
  * Under the bar, once for each AI draft (decision 0033, "Every screen says what it is for and what happens next").
@@ -18,7 +21,8 @@ export const FIRST_DRAFT_WORDS = "We wrote it from your files and nothing else. 
  * It is not a live region (live="off"): its words are said once through the editor's own region, with the layout line.
  */
 export function FirstDraftNotice(): ReactNode {
-  const { drafted } = useEnv();
+  const env = useEnv();
+  const { drafted } = env;
   const [open, setOpen] = useState(true);
   if (!drafted || !open) return null;
   return (
@@ -33,7 +37,7 @@ export function FirstDraftNotice(): ReactNode {
       }}
     >
       <Notice status="info" title={FIRST_DRAFT_TITLE} live="off" container="section" dismissable>
-        {FIRST_DRAFT_WORDS}
+        {firstDraftWords(env)}
       </Notice>
     </div>
   );

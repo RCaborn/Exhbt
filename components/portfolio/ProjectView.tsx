@@ -103,8 +103,11 @@ export function ProjectView({
   const myRole = doc.myRole?.trim() ?? "";
   // A skill left empty is not drawn (decision 0032).
   const skills = doc.skills.filter((s) => s.trim());
+  // Confirmed by its author, by name. With no name yet the line names no one else instead: "you" on the editing page,
+  // where it is the person themselves reading, and nothing in a visitor's view, which leaves the name line out too.
+  const confirmedBy = named ? `Confirmed by ${first}` : edit ? "Confirmed by you" : "Confirmed";
   const checks: { label: React.ReactNode; key: string; done: boolean }[] = [
-    { key: "confirmed", label: confirmed ? (named ? `Confirmed by ${first}` : "Confirmed by the author") : "Not confirmed yet", done: confirmed },
+    { key: "confirmed", label: confirmed ? confirmedBy : "Not confirmed yet", done: confirmed },
     ...(doc.evidence ? [{ key: "source", label: "Source attached", done: true }] : []),
     {
       key: "checked",

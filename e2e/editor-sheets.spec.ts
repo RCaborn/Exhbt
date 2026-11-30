@@ -4,6 +4,7 @@ import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { openBankingDoc } from "../lib/exhbt/sample";
 import { docNow, field, freshName, openDoc, openNew, READY, readStored, waitSaved } from "./page-editor";
 import { portfolioHost } from "../lib/hosts";
+import { closePayments } from "./payments-closed";
 import { uniqueBytes } from "./unique-bytes";
 
 /*
@@ -124,6 +125,42 @@ test.describe("review and publish", () => {
     const s = sheet(page, "publish");
     await expect(s.getByText("This exhbt is a preview only: nobody else can see it.")).toBeVisible();
     await expect(s.getByRole("button", { name: /^Publish/ })).toHaveCount(0);
+  });
+
+  test("Free while nobody can pay: Review says Nothing to fix. above Saved, lists a flagged number in its place, and gives the focus back", async ({ page }) => {
+    await closePayments(page);
+    const { id } = await openDoc(page, freshName("freereview"), complete(), { plan: "free" });
+    const review = page.getByRole("button", { name: "Review", exact: true });
+    await review.click();
+    const s = sheet(page, "publish");
+    await expect(s).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Review", exact: true })).toBeVisible();
+    const nothing = s.getByText("Nothing to fix.", { exact: true });
+    const saved = s.getByRole("heading", { level: 3, name: "Saved. Only you can see it." });
+    await expect(nothing).toBeVisible();
+    await expect(saved).toBeVisible();
+    const [a, b] = await Promise.all([nothing.boundingBox(), saved.boundingBox()]);
+    expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y);
+    await expect(s.getByRole("list", { name: "Numbers to check" })).toHaveCount(0);
+    await expect(s.getByRole("button", { name: /^Publish/ })).toHaveCount(0);
+
+    // A number the files don't show is something to check, as the bar says: the paid sheet's own list, and no "Nothing to fix.".
+    await page.evaluate(() => window.__exhbtEditor!.patchDoc((d) => ({ ...d, unverified: ["18%"] })));
+    const list = s.getByRole("list", { name: "Numbers to check" });
+    await expect(list).toContainText("Check this number: 18%");
+    await expect(nothing).toHaveCount(0);
+    await list.getByRole("button", { name: "That's right: 18%" }).click();
+    await expect(list).toBeHidden();
+    await expect(nothing).toBeVisible();
+    // The confirmation is a change like any other: Saved once the server has it.
+    await expect(saved).toBeVisible();
+    await waitSaved(page, id);
+    expect((await readStored(page, id)).working.unverified ?? []).toEqual([]);
+
+    // Escape closes it, and the focus is back on Review.
+    await page.keyboard.press("Escape");
+    await expect(s).toBeHidden();
+    await expect(review).toBeFocused();
   });
 
   test("Unpublish asks once, then the exhbt goes back to a draft", async ({ page }) => {

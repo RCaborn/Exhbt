@@ -11,6 +11,7 @@ import { portfolioHost } from "@/lib/hosts";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { BILLING_PERIOD, PLAN_NAMES, PRICES, planFeatures, type Plan } from "@/lib/entitlements";
+import { FREE_STAYS_PRIVATE, PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { getPlan } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -26,7 +27,7 @@ const STATUS: Record<string, string> = {
   success: "Thanks. Your payment went through. Your plan changes here once Stripe confirms it, usually within a minute.",
   cancelled: "Checkout was cancelled. Nothing was charged.",
   already: "You already have a subscription. Use Manage billing to change it.",
-  unavailable: "Payments aren't open yet.",
+  unavailable: PAYMENTS_NOT_OPEN,
   "no-subscription": "There's no subscription on this account to manage.",
   error: "Something went wrong with Stripe. Nothing was charged. Please try again.",
 };
@@ -49,15 +50,39 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // At the portfolio switch the exhbts live on the portfolio, and /exhbts sends people there.
   const portfolioFirst = (await portfolioKind(await isAdmin(user))) === "page";
   const devTools = process.env.NODE_ENV !== "production" && !isSupabaseConfigured();
-  const message = status ? STATUS[status] : undefined;
+  // Free while nobody can pay: the page says that first, what is true of their exhbts and the way back, and nothing more
+  // about plans: no page at an address they can't have yet, and no Upgrade with nothing to choose.
+  const freeClosed = plan === "free" && !open;
+  // Where the page says itself that payments aren't open, a Choose pressed once they had closed (?status=unavailable)
+  // adds no second line saying it again.
+  const saysClosed = !open && plan !== "institutional" && !(paidByStripe && stripeOn);
+  const message = status && !(status === "unavailable" && saysClosed) ? STATUS[status] : undefined;
+  const back = portfolioFirst ? { href: "/portfolio", label: "Back to your portfolio" } : { href: "/exhbts", label: "Back to your exhbts" };
   const other: PaidPlan = plan === "max" ? "premium" : "max";
-  // Free: their own page at the address they would get. Paid and just back from Stripe: what comes next.
+  // Free while anyone can pay: their own page at the address they would get. Paid and just back from Stripe: what comes next.
   const store = getStore();
-  const [profile, exhbts] = plan === "free" ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
+  const [profile, exhbts] = plan === "free" && open ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
   const paidNow = status === "success" && (plan === "premium" || plan === "max");
 
   return (
     <Page title="Billing" back={{ href: "/account", label: "Account" }}>
+      {freeClosed && (
+        // The first thing under the heading. Before, a Free page opened on "Put your portfolio online" and a mock of a page
+        // at an address, and said this two screens down under "Upgrade" (shot 078).
+        <div data-free-closed="">
+          <p className="font-semibold" data-payments-closed="">
+            {PAYMENTS_NOT_OPEN}
+          </p>
+          <p className="mt-2">
+            {FREE_STAYS_PRIVATE} See what each plan includes on the <Link href="/pricing" className="link">pricing page</Link>.
+          </p>
+          <div className="mt-4">
+            <Button href={back.href} variant="primary">
+              {back.label}
+            </Button>
+          </div>
+        </div>
+      )}
       {paidNow ? (
         <Notice status="success" title={`You're on ${PLAN_NAMES[plan]}. Next: choose your address, then publish.`} />
       ) : (
@@ -69,12 +94,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </div>
       )}
 
-      {plan === "free" && (
-        <PageSection
-          id="online"
-          title="Put your portfolio online"
-          lead={open ? "This is your page at the address you would get. Choose a plan below to publish it." : "This is your page at the address you would get."}
-        >
+      {plan === "free" && open && (
+        <PageSection id="online" title="Put your portfolio online" lead="This is your page at the address you would get. Choose a plan below to publish it.">
           <PortfolioPreview
             host={portfolioHost(profile?.username || "your-name")}
             name={profile?.name ?? ""}
@@ -95,16 +116,17 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         )}
       </PageSection>
 
-      {plan !== "institutional" && (
+      {/* Free while nobody can pay has said all of this at the top, so there is no Upgrade with nothing to choose. */}
+      {plan !== "institutional" && !freeClosed && (
         <PageSection id="change" title={paidByStripe ? "Change or cancel" : plan === "free" ? "Upgrade" : "Change plan"}>
           {!(paidByStripe && stripeOn) && !open ? (
             <>
               <p>
-                Payments aren&rsquo;t open yet. See what each plan includes on the <Link href="/pricing" className="link">pricing page</Link>.
+                {PAYMENTS_NOT_OPEN} See what each plan includes on the <Link href="/pricing" className="link">pricing page</Link>.
               </p>
               <div className="mt-4">
-                <Button href={portfolioFirst ? "/portfolio" : "/exhbts"} variant="primary">
-                  {portfolioFirst ? "Back to your portfolio" : "Back to your exhbts"}
+                <Button href={back.href} variant="primary">
+                  {back.label}
                 </Button>
               </div>
             </>

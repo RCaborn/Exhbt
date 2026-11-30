@@ -4,11 +4,11 @@ import { ENTITLEMENTS, ORIGINALITY_CHECK_LIVE, PLAN_NAMES } from "../lib/entitle
 import { openBankingDoc } from "../lib/exhbt/sample";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { isPlaceholderPrice, PAYMENTS_DEV_COOKIE, paymentsOpenFor, type PaymentSettings } from "../lib/payments";
-import { ADD, ADD_EXHBT, DRAFT_WITH_AI } from "./add-exhbt";
+import { ADD, ADD_EXHBT, DRAFT_WITH_AI, startBlank } from "./add-exhbt";
 import { signInAs } from "./editor";
 import { buildRoadmap, waitForResult } from "./helpers";
 import { closePayments, freeEndingAfterAFailedSave, freeEndingWaitsForTheSave, freeEndingWhileClosed, freshEmail, nameCardWithNoName, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
-import { freshName, openDoc } from "./page-editor";
+import { freshName, openDoc, READY, seeAsVisitor, waitReady } from "./page-editor";
 import { setKind, waitReady as waitPortfolioEditor } from "./portfolio-editor";
 
 /*
@@ -21,6 +21,9 @@ import { setKind, waitReady as waitPortfolioEditor } from "./portfolio-editor";
  */
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+
+/** The chooser's line while nobody can pay, which Billing and the list of exhbts say too. */
+const FREE_LINE = `On ${PLAN_NAMES.free}, an exhbt stays private: only you can see it.`;
 
 // Several tests open the editor, which a development server is slow to serve the first time; one builds a roadmap.
 test.describe.configure({ timeout: 240_000 });
@@ -110,6 +113,8 @@ test.describe("the exhbt editor", () => {
     expect((await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 })).status()).toBe(307);
     await closePayments(page);
     const { id } = await openDoc(page, freshName("freepage"), openBankingDoc as ExhbtDoc, { plan: "free" });
+    // Here the step is the finish's Free version, which reviews nothing, so the button keeps its name (review-name.ts).
+    await expect(page.getByRole("button", { name: "Review", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Review and publish" }).click();
     const finish = page.locator('dialog[data-sheet="publish"] [data-finish="free"]');
     await expect(finish.getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeVisible();
@@ -138,6 +143,33 @@ test.describe("the exhbt editor", () => {
     await nameCardWithNoName(page, freshEmail("noname"));
   });
 
+  test("an account with no name ticks the confirmation: Confirmed by you while editing, Confirmed in See as a visitor, never a new name for them", async ({ page }) => {
+    await page.goto(`/auth/dev?email=${encodeURIComponent(freshEmail("confirmnoname"))}&next=/exhbts`);
+    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    // A paid plan, so the publish step has the tick; still no name and no address.
+    await page.goto("/dev/plan?plan=premium&next=/exhbts");
+    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    await startBlank(page);
+    await page.waitForURL(ADD.editUrl);
+    await waitReady(page);
+    const editing = page.locator(`${READY} article[data-exhbt-page]`).first();
+    await expect(editing.locator("[data-name-hint]")).toHaveText("Your name");
+    const confirmedLine = editing.locator("[data-checks] li").first();
+    await expect(confirmedLine).toHaveText("Not confirmed yet");
+    await page.getByRole("button", { name: "Review and publish" }).click();
+    await page.locator('dialog[data-sheet="publish"]').getByLabel("This is my work, and the numbers are true").check();
+    await page.keyboard.press("Escape");
+    await expect(confirmedLine).toHaveText("Confirmed by you");
+
+    await seeAsVisitor(page, true);
+    const visitor = page.locator(`${READY} section[aria-label="Preview"] article`);
+    await expect(visitor.locator("[data-checks] li").first()).toHaveText("Confirmed");
+    await expect(visitor.locator(".xp-name")).toHaveCount(0);
+    await expect(visitor).not.toContainText("Confirmed by");
+    await seeAsVisitor(page, false);
+    await expect(page.locator(READY)).not.toContainText("the author");
+  });
+
   test("an exhbt made from a roadmap idea, by an account with no name: Your name, never the email", async ({ page }) => {
     const email = freshEmail("ideanoname");
     await nameCardWithNoName(page, email, async () => {
@@ -164,7 +196,7 @@ test.describe("adding an exhbt and the list", () => {
   test("the chooser and the upload form say an exhbt stays private, and nothing about paying", async ({ page }) => {
     await signInAs(page, freshName("closedline"), "free");
     await closePayments(page);
-    const line = `On ${PLAN_NAMES.free}, an exhbt stays private: only you can see it.`;
+    const line = FREE_LINE;
     await page.goto(ADD_EXHBT);
     await expect(page.getByRole("heading", ADD.chooserHeading)).toBeVisible();
     await expect(page.locator("[data-free-private]")).toHaveText(line);
@@ -175,57 +207,144 @@ test.describe("adding an exhbt and the list", () => {
     await expect(priceLinks(page)).toHaveCount(0);
   });
 
-  test("the empty list: the person's own line first, then the plan's note, which offers no price", async ({ page }) => {
+  test("the empty list: the person's own line and Add an exhbt, and no plan box at all", async ({ page }) => {
     await signInAs(page, freshName("closedempty"), "free");
     await closePayments(page);
     await page.goto("/exhbts");
-    const empty = page.getByText("Nothing here yet. Your first exhbt will show here.");
-    const note = page.locator('section[aria-labelledby="preview-only"]');
-    await expect(empty).toBeVisible();
-    await expect(note.getByRole("heading", { level: 2, name: `Preview only on ${PLAN_NAMES.free}` })).toBeVisible();
-    await above(empty, note);
-    const prompt = note.getByTestId("upgrade-prompt");
-    await expect(prompt).toContainText(`Ready to share them? ${PLAN_NAMES.premium} puts them online at your address.`);
-    await expect(prompt.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
-    await expect(prompt.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
-    await expect(priceLinks(page)).toHaveCount(0);
+    const main = page.locator("#main");
+    await expect(main.getByText("Nothing here yet. Your first exhbt will show here.")).toBeVisible();
     await expect(page.getByRole("link", { name: ADD.listLink })).toBeVisible();
+    // The chooser says the Free line before anyone starts, so nothing here asks about sharing or names a paid plan.
+    await expect(page.locator('section[aria-labelledby="preview-only"]')).toHaveCount(0);
+    await expect(main.getByText(`Preview only on ${PLAN_NAMES.free}`)).toHaveCount(0);
+    await expect(main.getByText("Ready to share them?")).toHaveCount(0);
+    await expect(main.getByText(new RegExp(`\\b${PLAN_NAMES.premium}\\b`))).toHaveCount(0);
+    await expect(page.getByTestId("upgrade-prompt")).toHaveCount(0);
+    await expect(page.locator("[data-plan-notes]")).toHaveCount(0);
+    await expect(main.getByText(PAYMENTS_NOT_OPEN)).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
     await axe(page);
+
+    // With payments open, as before: the plan box first, with its upgrade.
+    expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
+    await page.goto("/exhbts");
+    const note = page.locator('section[aria-labelledby="preview-only"]');
+    await expect(note.getByRole("heading", { level: 2, name: `Preview only on ${PLAN_NAMES.free}` })).toBeVisible();
+    await expect(note.getByTestId("upgrade-prompt")).toContainText(`Ready to share them? ${PLAN_NAMES.premium} puts them online at your address.`);
+    await above(note, main.getByText("Nothing here yet. Your first exhbt will show here."));
   });
 
-  test("the full list: the person's exhbt first, then the plan's notes; the full plan's offer has no price", async ({ page }) => {
+  test("the full list on Free: the exhbt first, then the Free line and how many the plan holds; no move to Premium", async ({ page }) => {
     const username = freshName("closedfull");
     expect((await page.request.get(`/dev/portfolio?username=${username}&plan=free&count=1`, { maxRedirects: 0 })).status()).toBe(307);
     await closePayments(page);
     await page.goto(`/auth/dev?email=${username}@example.com&next=/exhbts`);
+    const main = page.locator("#main");
     const item = page.getByRole("list", { name: "Your exhbts, in portfolio order" }).getByRole("listitem");
     await expect(item).toHaveCount(1);
-    const prompt = page.getByTestId("upgrade-prompt");
-    await expect(prompt).toContainText(`Your plan holds ${ENTITLEMENTS.free.exhbts} exhbt.`);
-    await expect(prompt.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
-    await above(item, page.locator('section[aria-labelledby="preview-only"]'));
-    await above(item, prompt);
+    const n = ENTITLEMENTS.free.exhbts;
+    const notes = page.locator("[data-plan-notes]");
+    await expect(notes.locator("p")).toHaveText([FREE_LINE, `Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${n === 1 ? "it" : "one"} to start another.`]);
+    await above(item, notes);
+    // One line for the plan box, and no offer of a plan that nobody can buy.
+    await expect(page.locator('section[aria-labelledby="preview-only"]')).toHaveCount(0);
+    await expect(main.getByText(/move to/i)).toHaveCount(0);
+    await expect(main.getByText(new RegExp(`\\b${PLAN_NAMES.premium}\\b`))).toHaveCount(0);
+    await expect(page.getByTestId("upgrade-prompt")).toHaveCount(0);
+    await expect(main.getByText(PAYMENTS_NOT_OPEN)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: ADD.listLink })).toHaveCount(0);
     await expect(priceLinks(page)).toHaveCount(0);
+    await axe(page);
+
+    // With payments open, as before: the plan box first, then the full plan's upgrade.
+    expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
+    await page.goto("/exhbts");
+    await expect(page.locator('section[aria-labelledby="preview-only"]')).toBeVisible();
+    await expect(page.getByTestId("upgrade-prompt")).toContainText(`move to ${PLAN_NAMES.premium}`);
+    await expect(page.locator("[data-plan-notes]")).toHaveCount(0);
+    await above(page.locator('section[aria-labelledby="preview-only"]'), item);
+  });
+
+  test("a full paid plan, and Free over its count: how many the plan holds and how many to delete, with no move up", async ({ page }) => {
+    const paid = freshName("closedfullpaid");
+    const holds = ENTITLEMENTS.premium.exhbts;
+    expect((await page.request.get(`/dev/portfolio?username=${paid}&plan=premium&count=${holds}`, { maxRedirects: 0 })).status()).toBe(307);
+    await closePayments(page);
+    await page.goto(`/auth/dev?email=${paid}@example.com&next=/exhbts`);
+    await expect(page.getByRole("list", { name: "Your exhbts, in portfolio order" }).getByRole("listitem")).toHaveCount(holds);
+    // A paid plan's exhbts can go live, so there is no Free line; only the full plan's.
+    await expect(page.locator("[data-plan-notes] p")).toHaveText([`Your plan holds ${holds} exhbts. Delete one to start another.`]);
+    await expect(page.locator("#main").getByText(new RegExp(`\\b${PLAN_NAMES.max}\\b`))).toHaveCount(0);
+    await expect(page.getByTestId("upgrade-prompt")).toHaveCount(0);
+
+    // Free with more than it holds (a move to a smaller plan keeps them all): deleting one would not make room.
+    const over = freshName("closedover");
+    const have = ENTITLEMENTS.free.exhbts + 2;
+    expect((await page.request.get(`/dev/portfolio?username=${over}&plan=free&count=${have}`, { maxRedirects: 0 })).status()).toBe(307);
+    await page.goto(`/auth/dev?email=${over}@example.com&next=/exhbts`);
+    const n = ENTITLEMENTS.free.exhbts;
+    await expect(page.locator("[data-plan-notes] p")).toHaveText([
+      FREE_LINE,
+      `Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${have - n + 1} to start another.`,
+    ]);
+    await expect(page.locator("#main").getByText(new RegExp(`\\b${PLAN_NAMES.premium}\\b`))).toHaveCount(0);
   });
 });
 
 test.describe("Billing and pricing", () => {
-  test("Billing on Free: no plan to choose, Payments aren't open yet first in Upgrade, and a way back", async ({ page }) => {
+  test("Billing on Free: Payments aren't open yet first, then that an exhbt stays private, the pricing page and the way back; nothing sells", async ({ page }) => {
     await signInAs(page, freshName("closedbill"), "free");
     await closePayments(page);
     await page.goto("/account/billing");
     await expect(page.getByRole("heading", { level: 1, name: "Billing" })).toBeVisible();
-    const online = page.locator('section[aria-labelledby="online"]');
-    await expect(online.locator("p").first()).toHaveText("This is your page at the address you would get.");
+    const top = page.locator("[data-free-closed]");
+    // The first thing under the heading, before the plan.
+    expect(await page.evaluate(() => document.querySelector(".page-body")?.firstElementChild?.hasAttribute("data-free-closed"))).toBe(true);
+    await expect(top.locator("p")).toHaveText([PAYMENTS_NOT_OPEN, `${FREE_LINE} See what each plan includes on the pricing page.`]);
+    await above(top, page.getByRole("heading", { level: 2, name: `Your plan: ${PLAN_NAMES.free}` }));
+    await expect(top.getByRole("link", { name: "pricing page" })).toHaveAttribute("href", "/pricing");
+    const back = top.getByRole("link", { name: "Back to your exhbts" });
+    await expect(back).toHaveAttribute("href", "/exhbts");
+    // No page at an address nobody can have yet, no Upgrade, nothing to choose; the closed line once.
+    await expect(page.getByRole("heading", { name: "Put your portfolio online" })).toHaveCount(0);
+    await expect(page.getByTestId("portfolio-preview")).toHaveCount(0);
+    await expect(page.getByText("This is your page at the address you would get.")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Upgrade" })).toHaveCount(0);
     await expect(page.getByText("Choose a plan below")).toHaveCount(0);
-    const upgrade = page.locator('section[aria-labelledby="change"]');
-    await expect(upgrade.getByRole("heading", { level: 2, name: "Upgrade" })).toBeVisible();
-    await expect(upgrade.locator("p").first()).toHaveText(`${PAYMENTS_NOT_OPEN} See what each plan includes on the pricing page.`);
-    await expect(upgrade.getByRole("link", { name: "Back to your exhbts" })).toHaveAttribute("href", "/exhbts");
+    await expect(page.getByText(/^Payments aren['’]t open yet\.$/)).toHaveCount(1);
     await expect(page.getByRole("button", { name: /^Choose / })).toHaveCount(0);
     await expect(priceLinks(page)).toHaveCount(0);
-    await upgrade.getByRole("link", { name: "Back to your exhbts" }).click();
+    await expect(page.getByTestId("current-plan")).toHaveText(PLAN_NAMES.free);
+    await axe(page);
+
+    // On a phone's first screen (shot 078 had a mock page there): all of it, the way back included.
+    await page.setViewportSize({ width: 390, height: 664 });
+    const box = (await back.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(664);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await back.click();
     await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+
+    // With payments open, Billing on Free is as it was: the page at the address, Choose a plan below, Upgrade.
+    expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
+    await page.goto("/account/billing");
+    await expect(page.getByRole("heading", { level: 2, name: "Put your portfolio online" })).toBeVisible();
+    await expect(page.getByText("This is your page at the address you would get. Choose a plan below to publish it.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Upgrade" })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Choose ${PLAN_NAMES.premium}` })).toBeVisible();
+    await expect(page.locator("[data-free-closed]")).toHaveCount(0);
+    await expect(page.getByText(/^Payments aren['’]t open yet/)).toHaveCount(0);
+  });
+
+  test("Billing on Free at the portfolio switch: the way back is to the portfolio", async ({ page }) => {
+    await setKind(page, "page");
+    await closePayments(page);
+    await page.goto(`/auth/dev?email=${encodeURIComponent(`${freshName("closedbillpf")}@example.com`)}&next=/account/billing`);
+    const top = page.locator("[data-free-closed]");
+    await expect(top.locator("p").first()).toHaveText(PAYMENTS_NOT_OPEN);
+    await expect(top.getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", "/portfolio");
+    await expect(page.getByRole("link", { name: "Back to your exhbts" })).toHaveCount(0);
   });
 
   test("pricing: the plans and prices stay, each paid plan says payments aren't open, nothing goes to Billing, and Free offers to start", async ({ page }) => {
@@ -263,22 +382,41 @@ test.describe("Billing and pricing", () => {
     await closePayments(page);
     await choose.click();
     await page.waitForURL(/\/account\/billing\?status=unavailable$/);
-    await expect(page.getByText("Payments aren't open yet.", { exact: true })).toBeVisible();
+    // Said once: the page says it first, so the refusal's own notice adds no second line (either apostrophe).
+    const closedLine = page.getByText(/^Payments aren['’]t open yet\.$/);
+    await expect(closedLine).toHaveCount(1);
+    await expect(closedLine).toBeVisible();
+    await expect(page.locator("[data-free-closed]")).toContainText(PAYMENTS_NOT_OPEN);
     await expect(page.getByRole("button", { name: /^Choose / })).toHaveCount(0);
+
+    // On a paid plan with no Stripe subscription, Change plan says it, and the refusal again adds nothing.
+    await page.getByRole("group", { name: "Development: set plan" }).getByRole("button", { name: PLAN_NAMES.premium, exact: true }).click();
+    await expect(page.getByTestId("current-plan")).toHaveText(PLAN_NAMES.premium);
+    await page.goto("/account/billing?status=unavailable");
+    await expect(page.locator('section[aria-labelledby="change"]').locator("p").first()).toHaveText(`${PAYMENTS_NOT_OPEN} See what each plan includes on the pricing page.`);
+    await expect(page.getByText(/^Payments aren['’]t open yet/)).toHaveCount(1);
+    await expect(page.locator("[data-free-closed]")).toHaveCount(0);
   });
 
-  test("pricing while payments are closed, logged in: Back to your exhbts in place of Start free", async ({ page }) => {
-    await signInAs(page, freshName("closedprice"), "free");
+  test("pricing while payments are closed is the same logged in: Start free, never Back to your exhbts", async ({ page }) => {
+    // The page never asks who is reading: its header says Log in to everyone, and on www the app's session is never seen.
+    const freeCardLinks = async () =>
+      page
+        .locator('section[aria-labelledby="tier-free"]')
+        .getByRole("link")
+        .evaluateAll((links) => links.map((a) => `${a.textContent?.trim()} -> ${a.getAttribute("href")}`));
     await closePayments(page);
     await page.goto("/pricing");
-    const free = page.locator('section[aria-labelledby="tier-free"]');
-    const back = free.getByRole("link", { name: "Back to your exhbts" });
-    await expect(back).toHaveAttribute("href", "/exhbts");
-    await expect(page.getByRole("link", { name: "Start free" })).toHaveCount(0);
-    await expect(free.getByRole("link", { name: "Build your roadmap" })).toHaveAttribute("href", "/roadmap/new");
+    const loggedOut = await freeCardLinks();
+    expect(loggedOut).toEqual(["Start free -> /login/new", "Build your roadmap -> /roadmap/new"]);
+
+    await signInAs(page, freshName("closedprice"), "free");
+    await page.goto("/pricing");
+    await expect(page.getByRole("heading", { level: 1, name: "Pricing" })).toBeVisible();
+    expect(await freeCardLinks()).toEqual(loggedOut);
+    await expect(page.getByRole("link", { name: "Back to your exhbts" })).toHaveCount(0);
+    await expect(page.locator('section[aria-labelledby="tier-free"]').getByRole("link", { name: "Start free" })).toHaveAttribute("href", "/login/new");
     await expect(priceLinks(page)).toHaveCount(0);
-    await back.click();
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
   });
 
   test("the home page's plans: while payments are closed no Choose and nothing to Billing, each paid plan says so; open, they sell as before", async ({ page }) => {

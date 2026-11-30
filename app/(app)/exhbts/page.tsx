@@ -13,6 +13,7 @@ import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { ENTITLEMENTS, PLAN_NAMES } from "@/lib/entitlements";
 import { headlineFor } from "@/lib/exhbt/headline";
+import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import { canCreateExhbt, getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
@@ -25,6 +26,17 @@ export const metadata: Metadata = { title: "Your exhbts", robots: { index: false
 export const dynamic = "force-dynamic";
 
 const updated = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/**
+ * A full plan while nobody can pay: how many exhbts it holds and that deleting makes room, with no move to a bigger
+ * plan (the plan rule's own reason offers one, lib/plan-rules.ts canCreateExhbt, and nobody can take it). Its last
+ * words are the rule's own for the biggest plan. The figure is the plan's (lib/entitlements.ts); over it, after a move
+ * to a smaller plan, it says how many to delete.
+ */
+function fullWhileClosed(max: number, count: number): string {
+  const over = count - max + 1;
+  return `Your plan holds ${max} ${max === 1 ? "exhbt" : "exhbts"}. Delete ${over > 1 ? over : count === 1 ? "it" : "one"} to start another.`;
+}
 
 /** A person's exhbts, in portfolio order: start one, open one, reorder, delete. Then the team projects they're on. */
 export default async function ExhbtsPage({ searchParams }: { searchParams: Promise<{ joined?: string; left?: string; full?: string }> }) {
@@ -52,8 +64,7 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
   const canGoLive = ENTITLEMENTS[plan].publicPortfolio;
   const open = await paymentsOpen();
 
-  // What the plan does and doesn't do here. While anyone can pay it comes first; while nobody can, it offers no price
-  // (UpgradePrompt) and comes after the person's own exhbts, or the line that says there are none yet.
+  // What the plan does and doesn't do here, while anyone can pay: first, with the upgrade.
   const planNotes = (
     <>
       {!canGoLive && (
@@ -70,6 +81,17 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
 
       {!room.ok && <UpgradePrompt reason={room.reason} upgradeTo={room.upgradeTo} className="mt-8" />}
     </>
+  );
+
+  // While nobody can pay, after the person's own exhbts, and no plan to move to (shots 062, 021, 072 offered Premium,
+  // then withdrew it). With none yet, nothing: the chooser says the Free line before anyone starts. With some, on Free,
+  // that line. With the plan full, how many it holds and that deleting one makes room.
+  const privateLine = !canGoLive && exhbts.length > 0;
+  const closedNotes = (privateLine || !room.ok) && (
+    <div className="mt-6 space-y-1 text-graphite" data-plan-notes="">
+      {privateLine && <p data-free-private="">{FREE_STAYS_PRIVATE}</p>}
+      {!room.ok && <p data-plan-full="">{fullWhileClosed(max, exhbts.length)}</p>}
+    </div>
   );
 
   return (
@@ -89,7 +111,7 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
                 </>
               )}
             </p>
-            {/* The one way to start an exhbt: the chooser ("Draft it from my files" or "Write it myself"). With the plan full, the upgrade offer below stands in for it. */}
+            {/* The one way to start an exhbt: the chooser ("Draft it from my files" or "Write it myself"). With the plan full, the note below stands in for it: the upgrade offer, or while nobody can pay, how to make room. */}
             {room.ok && (
               <Button href={ADD_EXHBT} variant="primary">
                 Add an exhbt
@@ -170,7 +192,7 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
           </ol>
         )}
 
-        {!open && planNotes}
+        {!open && closedNotes}
 
         <TeamProjects userId={user.id} host={host} said={said} full={Boolean(q.full)} />
       </div>

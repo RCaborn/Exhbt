@@ -20,6 +20,7 @@ import { CopyLink } from "@/components/ui/CopyLink";
 import { pathOfNumber } from "@/lib/exhbt/verify";
 import type { FieldPath } from "@/components/portfolio/page-ctx";
 import { STALE_EDITOR, useEnv, useIssues, useRuntime, useSave, useUi, type PageEditorProps } from "../context";
+import { reviewName } from "../topbar/review-name";
 import { Suggestions } from "../topbar/Suggestions";
 import { useFiles } from "../files";
 import { noteSaved } from "../pending";
@@ -41,19 +42,21 @@ import "../css/sheets.css";
  * exhbt that is already live says so here, in the sheet. On a plan that can't publish, with the portfolio switch
  * on, the sheet is the finish's Free version: saved as a draft only they can see, and the upgrade once.
  * While payments aren't open (`paymentsOpen` false, from the edit page) nothing here offers a price: on Free the
- * sheet ends on what there is to fix, whether it is saved ("Saved. Only you can see it." once it is) and the way
- * back (FreeEnding, below).
+ * sheet ends on what there is to fix ("Nothing to fix." when there is nothing), whether it is saved ("Saved. Only you
+ * can see it." once it is) and the way back (FreeEnding, below). There it is called "Review", as the bar's button is
+ * (topbar/review-name.ts): nobody can publish.
  */
 export function PublishSheet(): ReactNode {
+  const env = useEnv();
   return (
-    <Sheet name="publish" title="Review and publish" returnTo={reviewButton}>
+    <Sheet name="publish" title={reviewName(env)} returnTo={reviewButton}>
       <PublishBody />
     </Sheet>
   );
 }
 
 /**
- * Where the focus goes when the publish step closes: the top bar's "Review and publish". The sheet's own rule is
+ * Where the focus goes when the publish step closes: the top bar's "Review and publish" ("Review"). The sheet's own rule is
  * "back to what opened it", which is that button wherever a press gives a button the focus; in Safari a press
  * never does, so the button is named here. Null (and the sheet's own rule) if it is not drawn.
  */
@@ -138,14 +141,12 @@ function PublishBody() {
   const issues = useIssues();
   const files = useFiles();
   const store = useStore();
-  const doc = useDoc((d) => d);
   const live = useLive();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   // The finish: what a first publish ends on. Null until then, and again once it has been closed.
   const [finish, setFinish] = useState<LiveFinish | null>(null);
   const published = live.status === "published";
-  const flags = unverifiedOf(doc);
   const first = issues.all[0];
 
   const showMe = useShowMe();
@@ -261,31 +262,7 @@ function PublishBody() {
       {env.planBlock && <UpgradePrompt reason={env.planBlock.reason} upgradeTo={env.planBlock.upgradeTo} primary={false} />}
       {(!base || (!published && !result?.ok)) && <WhereItGoes liveBase={base} hidden={hidden} className="text-graphite" />}
       {first && <FixLine count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
-      {flags.length > 0 && (
-        <ul aria-label="Numbers to check" className="xe-sheet-list">
-          {flags.map((n) => {
-            const at = pathOfNumber(doc, n);
-            return (
-              <li key={n} className="xe-flag">
-                <span>
-                  Check this number: <strong className="font-mono">{n}</strong>
-                  <span className="block text-sm text-graphite">We couldn&apos;t find it in your files. Fix it in the text, or confirm it.</span>
-                </span>
-                <span className="flex flex-wrap gap-2">
-                  <Button size="sm" label={`That's right: ${n}`} onClick={() => store.patchDoc((d) => confirmNumber(d, n), `confirm ${n}`)}>
-                    That&apos;s right
-                  </Button>
-                  {at && (
-                    <Button size="sm" label={`Show me: ${n}`} onClick={() => showMe(at as FieldPath)}>
-                      Show me
-                    </Button>
-                  )}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <NumbersToCheck />
       {/* What the layout usually has and this page lacks (decision 0032): advice, said where the page is reviewed. It stops nothing. */}
       <Suggestions onPick={(path) => showMe(path)} />
       <label className="flex items-start gap-3">
@@ -334,8 +311,46 @@ function FixLine({ count, onShow }: { count: number; onShow: () => void }) {
 }
 
 /**
+ * The numbers an AI draft flagged as not found in the files, each with "That's right" and, where it is on the page,
+ * "Show me". Nothing when there are none. The paid sheet and Free's ending draw it alike.
+ */
+function NumbersToCheck() {
+  const store = useStore();
+  const doc = useDoc((d) => d);
+  const showMe = useShowMe();
+  const flags = unverifiedOf(doc);
+  if (flags.length === 0) return null;
+  return (
+    <ul aria-label="Numbers to check" className="xe-sheet-list">
+      {flags.map((n) => {
+        const at = pathOfNumber(doc, n);
+        return (
+          <li key={n} className="xe-flag">
+            <span>
+              Check this number: <strong className="font-mono">{n}</strong>
+              <span className="block text-sm text-graphite">We couldn&apos;t find it in your files. Fix it in the text, or confirm it.</span>
+            </span>
+            <span className="flex flex-wrap gap-2">
+              <Button size="sm" label={`That's right: ${n}`} onClick={() => store.patchDoc((d) => confirmNumber(d, n), `confirm ${n}`)}>
+                That&apos;s right
+              </Button>
+              {at && (
+                <Button size="sm" label={`Show me: ${n}`} onClick={() => showMe(at as FieldPath)}>
+                  Show me
+                </Button>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
  * Free's ending while payments aren't open (lib/stripe.ts paymentsOpen): there is nothing to buy, so no price and no
- * upgrade. What there is to fix, as the paid sheet says it (nothing when there is nothing); whether the exhbt is saved,
+ * upgrade. The review the bar's "Review" promises (topbar/review-name.ts): what there is to fix and the numbers to
+ * check, as the paid sheet says them, or "Nothing to fix." when there is neither; then whether the exhbt is saved,
  * in the top bar's words (topbar/SaveStatus.tsx); that payments aren't open; and the way back to the list, as the bar's
  * own "Your exhbts". The last change is sent as it opens, and "Saved. Only you can see it." waits until the server has
  * it: "Saving…" until then, and after a failed save the bar's "Not saved" words with Retry (or Reload) instead.
@@ -346,6 +361,8 @@ function FreeEnding() {
   const issues = useIssues();
   const showMe = useShowMe();
   const first = issues.all[0];
+  // A flagged number is something to check before the exhbt could go live, as the bar's "1 number to check" says.
+  const flagged = useDoc((d) => unverifiedOf(d).length > 0);
   useEffect(() => {
     void saveAtom.get().flush();
   }, [saveAtom]);
@@ -362,6 +379,12 @@ function FreeEnding() {
   return (
     <div className="xe-sheet-stack" data-free-ending="">
       {first && <FixLine count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
+      <NumbersToCheck />
+      {!first && !flagged && (
+        <p className="text-sm text-graphite" data-nothing-to-fix="">
+          Nothing to fix.
+        </p>
+      )}
       {/* Said as it changes: the bar's own live region is behind this sheet, which is modal. */}
       <div aria-live="polite">
         <h3 className="text-[1.25rem]">{saved}</h3>
