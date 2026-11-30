@@ -12,6 +12,7 @@ import {
 } from "@/lib/entitlements";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
+import { getCurrentUser } from "@/lib/auth";
 import { marketingFeatures } from "@/lib/marketing-features";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { marketingMetadata, pricingDescription } from "@/lib/seo";
@@ -66,6 +67,8 @@ const CARD = "flex flex-col";
 export default async function PricingPage(props: Props) {
   const offer = await offerNow(props);
   const sell = offer === "selling";
+  // Only the closed version asks who is reading: its way on is to start free, or, logged in already, back to the exhbts.
+  const signedIn = offer === "closed" && Boolean(await getCurrentUser());
   return (
     <>
       {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}
@@ -80,13 +83,13 @@ export default async function PricingPage(props: Props) {
           </div>
         </div>
       </div>
-      <Plans offer={offer} />
+      <Plans offer={offer} signedIn={signedIn} />
     </>
   );
 }
 
 /** The page under its top: the plans, who else it is for, and the questions. */
-function Plans({ offer }: { offer: Offer }) {
+function Plans({ offer, signedIn }: { offer: Offer; signedIn: boolean }) {
   const sell = offer === "selling";
   return (
     <div className="mx-auto max-w-[76rem] px-4 pb-24 sm:px-8">
@@ -98,11 +101,18 @@ function Plans({ offer }: { offer: Offer }) {
             <p className="mt-3 text-graphite">Start here. No card, nothing to install. Anything you build stays private: publishing to a public address comes with {PLAN_NAMES.premium} and {PLAN_NAMES.max}.</p>
             <FeatureList items={marketingFeatures("free")} className="mt-5" />
             {offer === "closed" ? (
-              // While nobody can pay, the way on from this page is to start free: an account (the sign-up page picks where it lands).
+              // While nobody can pay, the way on from this page is to start free: an account (the sign-up page picks where it
+              // lands), or, for someone logged in already (most come from an upgrade note's Compare plans), back to their exhbts.
               <div className="flex flex-wrap gap-3 pt-6">
-                <Button href="/login/new" variant="primary">
-                  Start free
-                </Button>
+                {signedIn ? (
+                  <Button href="/exhbts" variant="primary">
+                    Back to your exhbts
+                  </Button>
+                ) : (
+                  <Button href="/login/new" variant="primary">
+                    Start free
+                  </Button>
+                )}
                 <Button href="/roadmap/new">Build your roadmap</Button>
               </div>
             ) : (

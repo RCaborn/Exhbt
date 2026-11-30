@@ -253,6 +253,20 @@ test.describe("Billing and pricing", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toBeVisible();
   });
 
+  test("pricing while payments are closed, logged in: Back to your exhbts in place of Start free", async ({ page }) => {
+    await signInAs(page, freshName("closedprice"), "free");
+    await closePayments(page);
+    await page.goto("/pricing");
+    const free = page.locator('section[aria-labelledby="tier-free"]');
+    const back = free.getByRole("link", { name: "Back to your exhbts" });
+    await expect(back).toHaveAttribute("href", "/exhbts");
+    await expect(page.getByRole("link", { name: "Start free" })).toHaveCount(0);
+    await expect(free.getByRole("link", { name: "Build your roadmap" })).toHaveAttribute("href", "/roadmap/new");
+    await expect(priceLinks(page)).toHaveCount(0);
+    await back.click();
+    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+  });
+
   test("the home page's plans: while payments are closed no Choose and nothing to Billing, each paid plan says so; open, they sell as before", async ({ page }) => {
     await closePayments(page);
     await page.goto("/");
