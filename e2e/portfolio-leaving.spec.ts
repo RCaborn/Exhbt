@@ -333,6 +333,71 @@ test.describe("Words typed just before a link inside the app is followed", () =>
     }
     expect(facts.shown === words || facts.offer === "left", "saved, or kept and offered back").toBe(true);
   });
+
+  test("a second link pressed while the first page is coming, then a reload answered Stay: the words wait for the second page, go as it comes, and are saved", async ({ page }) => {
+    // The second navigation goes ahead of the first, which Next still has under way, and a save handed to Next before
+    // the second is over can be dropped (startVisit's `mayDrop`): Stay must not send the waiting words then.
+    const seeded = await openEditor(page, fresh(FULL, "lv-two-links"));
+    await warm(page, [ADD.path(seeded), "/roadmap", "/roadmap/new"]);
+    const saves = watchSaves(page);
+    const dialogs: string[] = [];
+    page.on("dialog", (d) => {
+      dialogs.push(d.type());
+      // Stays on the page.
+      void d.dismiss();
+    });
+    const first = await hold(page, isNextPage(/^\/exhbts\/new$/));
+    const second = await hold(page, isNextPage(/^\/roadmap(\/new)?$/));
+    const words = "Typed, then a link, then another while the first page was coming";
+    const facts: Record<string, unknown> = {};
+    try {
+      await typeIn(page, HEADLINE, words);
+      // Inside the autosave's wait: nothing of these words has gone yet.
+      facts.sentBeforeTheLinks = saves.length;
+      await ADD.follow(page);
+      await expect.poll(() => first.held.length, { timeout: 10_000 }).toBeGreaterThan(0);
+      // Well past the autosave's wait: the save has been asked for, and waits for the navigation.
+      await page.waitForTimeout(1_500);
+      // The person changes their mind while the first page is still coming.
+      await ROADMAPS.follow(page);
+      await expect.poll(() => second.held.length, { timeout: 10_000 }).toBeGreaterThan(0);
+      // A reload while it is coming (the browser asks first, as the words are waiting), and the person stays.
+      await page.evaluate(() => void setTimeout(() => window.location.reload(), 0));
+      await expect.poll(() => dialogs.length, { timeout: 10_000 }).toBeGreaterThan(0);
+      await page.waitForTimeout(1_000);
+      facts.dialogs = [...dialogs];
+      facts.stillOn = new URL(page.url()).pathname;
+      facts.bothHeld = { first: first.held.length > 0, second: second.held.length > 0 };
+      facts.sentWhileTheyWereComing = told(saves);
+      // The second page is let through: Next shows it, and the words go as the editor goes.
+      await second.release();
+      facts.landedOn = await page.waitForURL(/\/roadmap(\/new)?$/, { timeout: 30_000 }).then(
+        () => new URL(page.url()).pathname,
+        () => null,
+      );
+      if (facts.landedOn) {
+        facts.serverHasIt = await serverHasIt(page);
+        await settled(saves);
+        facts.saves = told(saves);
+        facts.back = await backByTheHeader(page);
+      } else {
+        // Still on the editor: what its status says, and whether anything was sent.
+        facts.statusSays = await saveState(page).getAttribute("data-save").catch(() => null);
+        facts.saves = told(saves);
+      }
+    } finally {
+      say("a second link while the first page was coming, then a reload answered Stay", facts);
+    }
+    expect(facts.sentBeforeTheLinks, "no save had gone at the first press").toBe(0);
+    expect(facts.bothHeld, "both next pages were held while they were coming").toEqual({ first: true, second: true });
+    expect(facts.dialogs, "the browser asked before the reload").toEqual(["beforeunload"]);
+    expect(facts.stillOn, "and the person stayed").toBe("/portfolio");
+    expect(facts.sentWhileTheyWereComing, "nothing went while the pages were coming").toEqual([]);
+    expect(facts.landedOn, "the second link's page came once it was let through").toMatch(/^\/roadmap(\/new)?$/);
+    expect(facts.serverHasIt, "the words went as the editor went, and landed").toBe(true);
+    expect(saves.map((s) => s.url), "one save, sent as the editor went, to the second page's address").toEqual([facts.landedOn]);
+    expect(facts.back, "back by the header's link, the editor opens on the words, with nothing to offer back").toEqual({ opened: true, shown: words, offer: null });
+  });
 });
 
 test.describe("The bar's green Add an exhbt, on Free while payments aren't open (EditorBar.tsx, usePrimary)", () => {
