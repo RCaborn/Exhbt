@@ -412,6 +412,38 @@ test.describe("starting another on a full plan", () => {
     await page.goto("/exhbts?full=1");
     await expect(team.getByRole("alert")).toContainText(`move to ${PLAN_NAMES.premium}`);
   });
+
+  test("the saved ideas on a full plan say how to make room, with no plans to see", async ({ page }) => {
+    // Saving ideas comes with a paid plan: this one holds its count of exhbts already.
+    const username = freshName("closedsaved");
+    const holds = ENTITLEMENTS.premium.exhbts;
+    expect((await page.request.get(`/dev/portfolio?username=${username}&plan=premium&count=${holds}`, { maxRedirects: 0 })).status()).toBe(307);
+    await page.goto(`/auth/dev?email=${username}@example.com&next=/account`);
+    await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
+    await buildRoadmap(page);
+    await waitForResult(page);
+    await page.goto(`${new URL(page.url()).pathname}?view=projects`);
+    const save = page.getByRole("button", { name: /^Save idea:/ }).first();
+    await expect(save).toBeVisible({ timeout: 120_000 });
+    await save.click();
+    await expect(page.getByRole("button", { name: /^Saved:/ })).toHaveCount(1);
+
+    await closePayments(page);
+    await page.goto("/roadmap/saved");
+    const main = page.locator("#main");
+    const room = `Your plan holds ${holds} ${holds === 1 ? "exhbt" : "exhbts"}. Delete ${holds === 1 ? "it" : "one"} to start another.`;
+    await expect(main.getByText(room, { exact: true })).toHaveCount(1);
+    await expect(main.getByRole("button", { name: /^Add as an exhbt/ })).toHaveCount(0);
+    await expect(main.getByRole("link", { name: "See plans" })).toHaveCount(0);
+    await expect(main.getByText(/move to/i)).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
+
+    // With payments open, as before: the rule's own reason, with its move up, and See plans.
+    expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
+    await page.goto("/roadmap/saved");
+    await expect(main.getByText(new RegExp(`move to ${PLAN_NAMES.max}`))).toHaveCount(1);
+    await expect(main.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/account/billing");
+  });
 });
 
 test.describe("Billing and pricing", () => {
