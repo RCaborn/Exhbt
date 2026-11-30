@@ -10,10 +10,11 @@ import { Page } from "@/components/ui/Page";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
-import { canCreateExhbt, canSaveIdeas, getPlan } from "@/lib/plan";
+import { canSaveIdeas, getPlan, roomToStart } from "@/lib/plan";
 import { ideaAnchor, isChosen } from "@/lib/roadmap/chosen";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { paymentsOpen } from "@/lib/stripe";
 import { removeSavedIdea } from "./actions";
 
 export const metadata: Metadata = { title: "Saved ideas", robots: { index: false } };
@@ -46,9 +47,10 @@ export default async function SavedIdeasPage({
   const selected = job && jobs.includes(job) ? job : null;
   const chosen = shown.find((s) => isChosen(idea, s))?.id;
 
-  const exhbtVerdict = canCreateExhbt(plan, await store.listExhbts(user.id));
+  // While nobody can pay, a full plan's line says how to make room, with no plans to see (roomToStart, lib/plan.ts).
+  const exhbtVerdict = await roomToStart(plan, await store.listExhbts(user.id));
   const build: BuildState = {
-    ...(exhbtVerdict.ok ? { state: "ok" as const } : { state: "full" as const, reason: exhbtVerdict.reason }),
+    ...(exhbtVerdict.ok ? { state: "ok" as const } : { state: "full" as const, reason: exhbtVerdict.reason, plans: await paymentsOpen() }),
     // Portfolio first (decision 0031): the idea is added to the portfolio as an exhbt.
     ...((await portfolioKind(await isAdmin(user))) === "page" ? { portfolioFirst: true as const } : {}),
   };

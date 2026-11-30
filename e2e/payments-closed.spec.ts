@@ -184,12 +184,14 @@ test.describe("the exhbt editor", () => {
     await expect(page.locator(READY)).not.toContainText("the author");
   });
 
-  test("an exhbt made from a roadmap idea, by an account with no name: Your name, never the email", async ({ page }) => {
+  test("an exhbt made from a roadmap idea, by an account with no name: Your name, never the email; then the full plan's line under the ideas offers no plan", async ({ page }) => {
     const email = freshEmail("ideanoname");
+    let roadmap = "";
     await nameCardWithNoName(page, email, async () => {
       // Signed in, so the roadmap is theirs and its ideas open with no form (no name is asked for on the way).
       await buildRoadmap(page);
       await page.waitForURL(/\/roadmap\/[0-9a-f-]{36}/);
+      roadmap = new URL(page.url()).pathname;
       await expect(page.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible({ timeout: 120_000 });
       await waitForResult(page);
       await page.goto(`${new URL(page.url()).pathname}?view=projects`);
@@ -203,6 +205,23 @@ test.describe("the exhbt editor", () => {
       await expect(priceLinks(page)).toHaveCount(0);
       await add.click();
     });
+
+    // Beyond the review's list, the same sentence where most Free people meet it: back on the ideas with the plan now
+    // full, each idea's line says how to make room, as the list and the chooser do, with no plans to see and no move up.
+    const n = ENTITLEMENTS.free.exhbts;
+    await page.goto(`${roadmap}?view=projects`);
+    await expect(page.getByRole("heading", { level: 1, name: /^(Projects that would prove them|Your plan)$/ })).toBeVisible();
+    const main = page.locator("#main");
+    const line = main.getByText(`Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${n === 1 ? "it" : "one"} to start another.`, { exact: true });
+    await expect(line.first()).toBeVisible();
+    await expect(main.getByRole("button", { name: /^Add as an exhbt/ })).toHaveCount(0);
+    // One line under each idea: each has its own (locked) star on Free.
+    const ideas = await main.getByRole("button", { name: /^Save idea: .*\(locked\)$/ }).count();
+    expect(ideas).toBeGreaterThan(0);
+    await expect(line).toHaveCount(ideas);
+    await expect(main.getByRole("link", { name: "See plans" })).toHaveCount(0);
+    await expect(main.getByText(/move to/i)).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
   });
 });
 

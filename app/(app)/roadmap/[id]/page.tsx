@@ -11,7 +11,7 @@ import { extractContact } from "@/lib/cv-contact";
 import { ENTITLEMENTS } from "@/lib/entitlements";
 import { ideasState, planDone, projectsUnlocked } from "@/lib/roadmap/ideas";
 import type { BuildState } from "@/components/roadmap/BuildThis";
-import { canCreateExhbt, canSaveIdeas, getPlan } from "@/lib/plan";
+import { canSaveIdeas, getPlan, roomToStart } from "@/lib/plan";
 import type { SaveState } from "@/components/roadmap/SaveIdea";
 import { isChosen } from "@/lib/roadmap/chosen";
 import { isPhase2Enabled } from "@/lib/site";
@@ -76,8 +76,9 @@ export default async function RoadmapPage({
     if (!user) build = { state: "signed-out" };
     else {
       const plan = await getPlan(user.id);
-      const verdict = canCreateExhbt(plan, await getStore().listExhbts(user.id));
-      build = verdict.ok ? { state: "ok" } : { state: "full", reason: verdict.reason };
+      // While nobody can pay, a full plan's line says how to make room, with no plans to see (roomToStart, lib/plan.ts).
+      const verdict = await roomToStart(plan, await getStore().listExhbts(user.id));
+      build = verdict.ok ? { state: "ok" } : { state: "full", reason: verdict.reason, plans: await paymentsOpen() };
       const canSave = canSaveIdeas(plan);
       save = canSave.ok
         ? { state: "ok", saved: await getStore().savedTitlesForRoadmap(user.id, id) }

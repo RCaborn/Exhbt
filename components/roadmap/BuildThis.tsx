@@ -15,7 +15,12 @@ import { chosenNext } from "@/lib/roadmap/chosen";
 export type BuildState = (
   | { state: "signed-out"; email?: string }
   | { state: "ok" }
-  | { state: "full"; reason: string }
+  | {
+      state: "full";
+      reason: string;
+      /** Whether to offer the plans: false while nobody can pay, when the reason says how to make room instead (lib/plan.ts roomToStart). */
+      plans?: boolean;
+    }
 ) & { portfolioFirst?: true };
 
 /**
@@ -26,7 +31,7 @@ export type BuildState = (
  * its "Add as an exhbt". Without a known address it opens "Email me a link", which comes back the same way. Not Create
  * an account: on the live site the gate's roadmap email has already made that address an account with no password
  * (signInLinkFor, lib/auth.ts), so Create an account refuses it. When the plan is full
- * it gives the reason and a way to upgrade. `inForm` is for ideas drawn inside another form
+ * it gives the reason and, while anyone can pay, the plans. `inForm` is for ideas drawn inside another form
  * (the plan editor), where a nested form isn't allowed.
  */
 export function BuildThis({
@@ -80,10 +85,15 @@ export function BuildThis({
   if (build.state === "full") {
     return (
       <p className="text-sm text-graphite">
-        {build.reason}{" "}
-        <Link href="/account/billing" className="link font-semibold text-ink">
-          See plans
-        </Link>
+        {build.reason}
+        {build.plans !== false && (
+          <>
+            {" "}
+            <Link href="/account/billing" className="link font-semibold text-ink">
+              See plans
+            </Link>
+          </>
+        )}
       </p>
     );
   }
