@@ -67,6 +67,8 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
   // The gate is the way on from Projects until it's filled in.
   const next = view === "projects" && !projects.unlocked ? undefined : VIEWS[index + 1];
   const role = roadmap.targetRole || "your target role";
+  // Signed out, an idea's "Create an account" fills in the address the gate was given (BuildThis).
+  const buildFor = build?.state === "signed-out" && emailedTo ? { ...build, email: emailedTo } : build;
 
   return (
     <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
@@ -84,7 +86,7 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
         <div className="mt-6 rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">
           {view === "overview" && <Overview roadmap={roadmap} role={role} href={href} />}
           {view === "gaps" && <Gaps roadmap={roadmap} role={role} planIdeas={planIdeas} />}
-          {view === "projects" && <Projects id={id} roadmap={roadmap} role={role} state={projects} build={build} save={save} />}
+          {view === "projects" && <Projects id={id} roadmap={roadmap} role={role} state={projects} build={buildFor} save={save} />}
           {view === "strengths" && <Strengths roadmap={roadmap} role={role} />}
           {view === "next" && <Next emailedTo={emailedTo} signedIn={signedIn} id={id} unlocked={projects.unlocked} />}
 

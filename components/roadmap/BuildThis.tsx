@@ -1,21 +1,24 @@
 import Link from "next/link";
 import { createFromIdea, createFromSavedIdea } from "@/app/(app)/exhbts/[id]/actions";
 import { Button } from "@/components/ui/Button";
+import { signUpHref } from "@/lib/auth-links";
 
 /**
  * What the Projects view knows about building an idea as an exhbt (null when Phase 2 is off).
  * The button says "Add as an exhbt" (decision 0033). `portfolioFirst` is set when the portfolio switch is at "page"
  * (lib/portfolio-kind.ts, decision 0031): its accessible name then says the exhbt goes on the person's portfolio.
+ * Signed out, `email` is the address the project-ideas gate was given, for the sign-up form (RoadmapViews).
  */
 export type BuildState = (
-  | { state: "signed-out" }
+  | { state: "signed-out"; email?: string }
   | { state: "ok" }
   | { state: "full"; reason: string }
 ) & { portfolioFirst?: true };
 
 /**
  * "Add as an exhbt" under a project idea: starts an exhbt prefilled from the idea and
- * opens the editor. Signed out it says to sign in (and comes back here); when the plan is full
+ * opens the editor. Signed out it opens Create an account, with the gate's email filled in, and comes back here (the
+ * sign-up page's "Already have an account? Log in" keeps the way back); when the plan is full
  * it gives the reason and a way to upgrade. `inForm` is for ideas drawn inside another form
  * (the plan editor), where a nested form isn't allowed.
  */
@@ -37,10 +40,13 @@ export function BuildThis({
   inForm?: boolean;
 }) {
   if (build.state === "signed-out") {
-    const next = encodeURIComponent(savedId ? "/roadmap/saved" : `/roadmap/${roadmapId}?view=projects`);
+    const next = savedId ? "/roadmap/saved" : `/roadmap/${roadmapId}?view=projects`;
+    // A button keeps to one line and cuts off what doesn't fit, and the whole sentence is wider than an idea's card on a
+    // phone, so a phone shows a shorter one. The accessible name is the whole sentence at every width.
     return (
-      <Button href={`/login?next=${next}`} size="sm" label={`Sign in to add this as an exhbt: ${title}`}>
-        Sign in to add this as an exhbt
+      <Button href={signUpHref(next, build.email)} size="sm" label={`Create an account to add this as an exhbt: ${title}`}>
+        <span className="sm:hidden">Create an account to add it</span>
+        <span className="max-sm:hidden">Create an account to add this as an exhbt</span>
       </Button>
     );
   }
