@@ -20,8 +20,7 @@ const MISMATCH = "Those details don't match.";
  * gate: the roadmap email's sign-in link made it one (signInLinkFor, lib/auth.ts), with no password. So the form
  * offers "Email me a link" beside this, with the address filled in (app/(app)/login/new/SignupForm.tsx).
  */
-export const EXISTS =
-  "An account with that email already exists. Log in, or set a password if you have only used a link we emailed you.";
+export const EXISTS = "An account with that email already exists. Log in with its password, or we can email you a link.";
 const LATER = "We could not finish that just now. Please try again in a minute.";
 
 /** Password hashes in memory are for local development and tests. Production uses Supabase. */

@@ -254,7 +254,7 @@ test.describe("Create an account, for an address that is already an account", ()
     await page.goto(signUpHref("/exhbts/new", email));
     await atSignUp(page, "/exhbts/new", email);
     await createAccount(page, hasTouch);
-    await expect(page.getByText("An account with that email already exists. Log in, or set a password if you have only used a link we emailed you.")).toBeVisible();
+    await expect(page.getByText("An account with that email already exists. Log in with its password, or we can email you a link.")).toBeVisible();
     const link = page.locator("#main").getByRole("link", { name: "Email me a link", exact: true });
     expect(parts(await link.getAttribute("href"))).toEqual({ path: "/login/link", next: "/exhbts/new", email });
     await press(link, hasTouch);
