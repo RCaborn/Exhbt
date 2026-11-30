@@ -134,7 +134,18 @@ export function ProjectView({
           <div className="xp-card flex items-center gap-4 p-4 @3xl/xp:flex-col @3xl/xp:items-stretch @3xl/xp:gap-0 @3xl/xp:p-5 print:flex-row print:items-center print:gap-3 print:p-3">
             {/* One photo, sized by .xp-avatar in globals.css: 64px beside the name, 88px over it in the sidebar. */}
             <div className="xp-avatar shrink-0 @3xl/xp:mx-auto print:mx-0">
-              <Avatar name={owner.name} photoUrl={owner.photoUrl} size={88} shape={owner.shape} />
+              {named || owner.photoUrl ? (
+                <Avatar name={owner.name} photoUrl={owner.photoUrl} size={88} shape={owner.shape} />
+              ) : (
+                // No name yet (in the editor only, as below): an empty circle in the hint's colour where the initials go,
+                // rather than Avatar's "?". Sized as the photo is (.xp-avatar in globals.css).
+                <span
+                  aria-hidden
+                  data-avatar="empty"
+                  style={{ width: 88, height: 88 }}
+                  className={`inline-flex shrink-0 border border-[color:var(--xp-card-muted)] ${owner.shape === "square" ? "rounded-[var(--pf-radius,22%)]" : "rounded-full"}`}
+                />
+              )}
             </div>
             <div className="min-w-0 @3xl/xp:mt-4 print:mt-0">
               {named ? (

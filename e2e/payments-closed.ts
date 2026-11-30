@@ -95,6 +95,12 @@ export async function nameCardWithNoName(page: Page, email: string, start?: () =
   });
   expect(colours.hint).toBe(colours.muted);
   expect(colours.hint).not.toBe(colours.ink);
+  // Where the initials would be, an empty circle in the same hint colour: no "?" (Avatar's own fallback with no name).
+  const avatar = article.locator(".xp-card .xp-avatar > *");
+  await expect(avatar).toHaveAttribute("data-avatar", "empty");
+  await expect(avatar).toHaveText("");
+  expect(await avatar.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(colours.muted);
+  await expect(article.locator(".xp-card")).not.toContainText("?");
   await expect(article).not.toContainText(local);
   await expect(article).not.toContainText("'s work");
   await expect(article.getByText("All the work").first()).toBeAttached();
@@ -103,6 +109,8 @@ export async function nameCardWithNoName(page: Page, email: string, start?: () =
   await seeAsVisitor(page, true);
   const visitor = page.locator(`${READY} section[aria-label="Preview"] article`);
   await expect(visitor.locator(".xp-name")).toHaveCount(0);
+  await expect(visitor.locator(".xp-card .xp-avatar > *")).toHaveAttribute("data-avatar", "empty");
+  await expect(visitor.locator(".xp-card")).not.toContainText("?");
   await expect(visitor).not.toContainText("Your name");
   await expect(visitor).not.toContainText(local);
   await expect(visitor).not.toContainText("'s work");
