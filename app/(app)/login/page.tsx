@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Log in", robots: { index: false } };
  * longer works (app/auth/confirm/route.ts). `google`: a Google log-in that didn't finish (app/auth/callback/route.ts).
  * Both are true for someone with no password, and both offer a new link, coming back to the same `next`.
  * `busy`: a link from our emails that Supabase was too busy to check (app/auth/confirm/route.ts, lib/auth-errors.ts).
- * It was not used and still works, so its notice offers no new link: a new one would stop it.
+ * It was not used (certainly after a 429), so it still works, and its notice offers no new link, which would stop it.
  *
  * An account has one working link at a time, so a link opened from an older email (the roadmap email, after one of
  * its ideas' "Email me a link") lands here while a newer email already holds one that works: the notice points to it

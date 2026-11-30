@@ -18,9 +18,9 @@ import { getStore, isSupabaseConfigured } from "@/lib/store";
  * have taken them: the roadmap email's second button after its first, say. Anyone else goes to Log in, with `next`
  * kept, where the notice says what happened and offers a new link. Nothing here looks an address up.
  *
- * When Supabase is busy or out of reach (supabaseBusy: a 429, a 5xx, no answer), the link was not used and still works.
- * Someone logged in goes on to `next` as before; anyone else goes to Log in with `error=busy`, whose notice says to open
- * the link again in a minute and offers no new one, which would stop this one.
+ * When Supabase is busy or out of reach (supabaseBusy: a 429, a 5xx, no answer), the link was not used (certainly after
+ * a 429), so it still works. Someone logged in goes on to `next` as before; anyone else goes to Log in with `error=busy`,
+ * whose notice says to open the link again in a minute and offers no new one, which would stop this one.
  */
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);

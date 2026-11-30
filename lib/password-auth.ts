@@ -143,7 +143,7 @@ export async function signInWithIdentifier(raw: string, password: string): Promi
 
   const sb = await supabaseServer();
   const { error, data } = await sb.auth.signInWithPassword({ email, password });
-  // Supabase busy or out of reach (a 429, a 5xx, no answer): the password was not tried, so it is not called wrong.
+  // Supabase busy or out of reach (a 429, a 5xx, no answer): nothing says the password is wrong, so it is not called wrong.
   if (supabaseBusy(error)) return { ok: false, error: LATER };
   if (error || !data.user?.email) return { ok: false, error: MISMATCH };
   await getStore().claimPendingRoadmaps(data.user.email, data.user.id);
