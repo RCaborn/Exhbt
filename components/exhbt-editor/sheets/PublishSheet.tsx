@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type HTMLAttributes, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useState, type HTMLAttributes, type ReactNode, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
 import { publishExhbt, unpublishExhbt } from "@/app/(app)/exhbts/[id]/actions";
 import { confirmNumber, unverifiedOf } from "@/components/editor/model";
@@ -13,12 +13,13 @@ import { exhbtSummary, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { headlineFor } from "@/lib/exhbt/headline";
 import { liveLine } from "@/lib/exhbt/publish-words";
 import { parseHost, portfolioHost } from "@/lib/hosts";
+import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
 import { CopyLink } from "@/components/ui/CopyLink";
 import { pathOfNumber } from "@/lib/exhbt/verify";
 import type { FieldPath } from "@/components/portfolio/page-ctx";
-import { useEnv, useIssues, useSave, useUi, type PageEditorProps } from "../context";
+import { useEnv, useIssues, useRuntime, useSave, useUi, type PageEditorProps } from "../context";
 import { Suggestions } from "../topbar/Suggestions";
 import { useFiles } from "../files";
 import { noteSaved } from "../pending";
@@ -39,6 +40,8 @@ import "../css/sheets.css";
  * link, the link as it looks once pasted and the one next step, over the person's page. Publishing changes to an
  * exhbt that is already live says so here, in the sheet. On a plan that can't publish, with the portfolio switch
  * on, the sheet is the finish's Free version: saved as a draft only they can see, and the upgrade once.
+ * While payments aren't open (`paymentsOpen` false, from the edit page) nothing here offers a price: on Free the
+ * sheet ends on what there is to fix, "Saved. Only you can see it." and the way back (FreeEnding, below).
  */
 export function PublishSheet(): ReactNode {
   return (
@@ -191,14 +194,16 @@ function PublishBody() {
   const reasons = result && !result.ok ? [...new Set(result.lines.map((l) => (FLAGGED.test(l) ? "Check the flagged numbers below." : l)))] : [];
 
   if (!env.canGoLive) {
+    const paymentsOpen = env.paymentsOpen !== false;
     // Portfolio first: the finish's Free version, in place. Its way back is to this exhbt's tile.
     if (env.portfolioFirst) {
       return (
         <div className="xe-sheet-finish">
-          <FinishPanel words={freeFinish({ portfolioHref: portfolioAt, upgradeHref: "/account/billing" })} />
+          <FinishPanel words={freeFinish({ portfolioHref: portfolioAt, upgradeHref: "/account/billing", paymentsOpen })} />
         </div>
       );
     }
+    if (!paymentsOpen) return <FreeEnding />;
     return (
       <div className="xe-sheet-stack">
         <p className="text-graphite">This exhbt is a preview only: nobody else can see it.</p>
@@ -254,14 +259,7 @@ function PublishBody() {
       )}
       {env.planBlock && <UpgradePrompt reason={env.planBlock.reason} upgradeTo={env.planBlock.upgradeTo} primary={false} />}
       {(!base || (!published && !result?.ok)) && <WhereItGoes liveBase={base} hidden={hidden} className="text-graphite" />}
-      {first && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-graphite">{issues.all.length === 1 ? "1 thing" : `${issues.all.length} things`} to fix before this can go live.</p>
-          <Button size="sm" onClick={() => showMe(first.path as FieldPath)}>
-            Show me
-          </Button>
-        </div>
-      )}
+      {first && <FixLine count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
       {flags.length > 0 && (
         <ul aria-label="Numbers to check" className="xe-sheet-list">
           {flags.map((n) => {
@@ -317,6 +315,46 @@ function PublishBody() {
             ))}
           </ul>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** How many things stop this exhbt going live, and the way to the first. The paid sheet and Free's ending draw it alike. */
+function FixLine({ count, onShow }: { count: number; onShow: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm text-graphite">{count === 1 ? "1 thing" : `${count} things`} to fix before this can go live.</p>
+      <Button size="sm" onClick={onShow}>
+        Show me
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Free's ending while payments aren't open (lib/stripe.ts paymentsOpen): there is nothing to buy, so no price and no
+ * upgrade. What there is to fix, as the paid sheet says it (nothing when there is nothing); that the exhbt is saved and
+ * only its owner sees it; that payments aren't open; and the way back to the list, as the bar's own "Your exhbts".
+ * The last change is sent as it opens, so "Saved." is true by the time it is read.
+ */
+function FreeEnding() {
+  const { save } = useRuntime();
+  const issues = useIssues();
+  const showMe = useShowMe();
+  const first = issues.all[0];
+  useEffect(() => {
+    void save.get().flush();
+  }, [save]);
+  return (
+    <div className="xe-sheet-stack" data-free-ending="">
+      {first && <FixLine count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
+      <h3 className="text-[1.25rem]">Saved. Only you can see it.</h3>
+      <p className="text-graphite">{PAYMENTS_NOT_OPEN}</p>
+      <div>
+        <Button href="/exhbts" variant="primary">
+          Back to your exhbts
+        </Button>
       </div>
     </div>
   );

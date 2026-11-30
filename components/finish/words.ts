@@ -55,9 +55,9 @@ export type FreeFinish = {
   plan: string;
   /** An address as it would look, so "your address" means something to a person who has none. */
   exampleHost: string;
-  /** The one green button. */
-  upgrade: { label: string; href: string };
-  /** The quiet second: back to the person's portfolio. */
+  /** The one green button. Null while payments aren't open (lib/stripe.ts paymentsOpen): nothing to buy, so no price. */
+  upgrade: { label: string; href: string } | null;
+  /** The quiet second: back to the person's portfolio. The one button when there is no upgrade. */
   portfolioHref: string;
   /** The person's own page with the draft on it, if the caller has it to show (decision 0033). */
   page?: ReactNode;
@@ -76,15 +76,28 @@ export function liveChecks(firstName: string, hasSource: boolean): string[] {
   return [`Confirmed by ${firstName}`, ...(hasSource ? ["Source attached"] : []), "Checked by exhbt"];
 }
 
-/** Free's offer, with the plan's name and price read from lib/entitlements.ts. */
-export function freeFinish({ portfolioHref, upgradeHref = "/account/billing", page }: { portfolioHref: string; upgradeHref?: string; page?: ReactNode }): FreeFinish {
+/**
+ * Free's offer, with the plan's name and price read from lib/entitlements.ts. With `paymentsOpen` false (lib/stripe.ts
+ * paymentsOpen, passed by the caller) there is no price and no upgrade: the panel says payments aren't open instead.
+ */
+export function freeFinish({
+  portfolioHref,
+  upgradeHref = "/account/billing",
+  page,
+  paymentsOpen = true,
+}: {
+  portfolioHref: string;
+  upgradeHref?: string;
+  page?: ReactNode;
+  paymentsOpen?: boolean;
+}): FreeFinish {
   const plan = PLAN_NAMES.premium;
   const price = PRICES.premium;
   return {
     kind: "free",
     plan,
     exampleHost: portfolioHost("yourname"),
-    upgrade: { label: `Upgrade to ${plan}${price ? ` (${price} a ${BILLING_PERIOD})` : ""}`, href: upgradeHref },
+    upgrade: paymentsOpen ? { label: `Upgrade to ${plan}${price ? ` (${price} a ${BILLING_PERIOD})` : ""}`, href: upgradeHref } : null,
     portfolioHref,
     page,
   };

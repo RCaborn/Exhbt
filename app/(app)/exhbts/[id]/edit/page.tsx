@@ -27,6 +27,7 @@ import { rewriteAllowance } from "@/lib/rewriting";
 import { teamFor } from "@/lib/team";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { paymentsOpen } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Edit exhbt", robots: { index: false } };
 
@@ -100,6 +101,7 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
     planBlock: verdict.ok ? null : { reason: verdict.reason, upgradeTo: verdict.upgradeTo },
     updatedAt: record.updatedAt,
     canGoLive: ENTITLEMENTS[plan].publicPortfolio,
+    paymentsOpen: await paymentsOpen(),
     maxFileMb: ENTITLEMENTS[plan].uploadMbPerFile,
     liveFileIds: record.status === "published" && record.published ? fileIdsOf(record.published) : [],
   };
