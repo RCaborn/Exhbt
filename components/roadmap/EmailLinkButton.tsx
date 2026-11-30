@@ -9,41 +9,33 @@ import { Notice } from "@/components/ui/Notice";
  * "Email me a link" in one press, from a roadmap, logged out after its project-ideas gate: it sends the email itself and
  * goes on to "Check your email", with no form in between. It is the "Email me a link" page's own action (requestLink,
  * app/(app)/login/actions.ts), so the same limits count it; when the action refuses (the hourly limit, say), the
- * refusal shows beside the button and nothing else happens.
+ * refusal shows beside the button and nothing else happens. It is busy, and takes no second press, until the page
+ * moves on.
  *
- * `email` is the address the roadmap's gate was given, which the page reads from the roadmap itself, never from the
- * address bar. `next` is where the email's link comes back to (lib/roadmap/chosen.ts for an idea), which the action
- * runs through safeNext. The button carries `next` as its own value.
+ * The address is the one the roadmap's gate was given, which the page reads from the roadmap itself, never from the
+ * address bar; it goes as the form's `email`. The button carries `next`, where the email's link comes back to
+ * (lib/roadmap/chosen.ts for an idea), as its own value; the action runs it through safeNext.
  *
- * `inForm`: inside another form (the plan editor's, where a nested form isn't allowed), the button sends its own
- * action with the address and `next` alone, not that form's fields. Pressed twice, it sends once: it is busy until the
- * page moves on.
+ * Outside a form (`email`), the button draws its own, with the address as a hidden field. Inside another form
+ * (`inForm`: the plan editor's, where a nested form isn't allowed) it sends that form with this action instead, as
+ * Swap does, and that form carries the address as its one hidden `email` (PlanEditor draws it).
  */
 export function EmailLinkButton({
-  email,
   next,
   label,
   children,
   variant = "secondary",
   size = "sm",
-  inForm = false,
+  ...where
 }: {
-  email: string;
   next: string;
   /** The accessible name: the whole sentence, which holds the words shown at every width. */
   label: string;
   children: ReactNode;
   variant?: "primary" | "secondary";
   size?: "sm" | "lg";
-  inForm?: boolean;
-}) {
+} & ({ email: string; inForm?: false } | { inForm: true })) {
   const [state, action, pending] = useActionState<FormState, FormData>(requestLink, undefined);
-  const sendFromOtherForm = () => {
-    const data = new FormData();
-    data.set("email", email);
-    data.set("next", next);
-    action(data);
-  };
   const button = (
     <Button
       type="submit"
@@ -51,7 +43,7 @@ export function EmailLinkButton({
       size={size}
       name="next"
       value={next}
-      formAction={inForm ? sendFromOtherForm : undefined}
+      formAction={where.inForm ? action : undefined}
       loading={pending}
       label={label}
     >
@@ -64,7 +56,7 @@ export function EmailLinkButton({
       <Notice status="error" title={state.error} />
     </div>
   ) : null;
-  if (inForm) {
+  if (where.inForm) {
     return (
       <>
         {button}
@@ -75,7 +67,7 @@ export function EmailLinkButton({
   // `contents`: the button and the refusal sit in the row round the form, as the other buttons beside it do.
   return (
     <form action={action} className="contents">
-      <input type="hidden" name="email" value={email} />
+      <input type="hidden" name="email" value={where.email} />
       {button}
       {refusal}
     </form>

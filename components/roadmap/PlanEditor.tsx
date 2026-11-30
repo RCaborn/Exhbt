@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/Button";
  * The plan of three, before it's settled (docs/decisions/0004): an optional note that steers
  * new ideas, a Swap button on each idea, and "Keep this plan". One form, so a Swap sends the
  * note with it. Each idea's card is the anchor a link back to it names; `chosen` is the idea that link chose, checked
- * by the page (lib/roadmap/chosen.ts).
+ * by the page (lib/roadmap/chosen.ts). Logged out after the gate, the form also carries the gate's address, once, for
+ * the ideas' "Email me a link" buttons, which send this form with their own action (EmailLinkButton).
  */
 export function PlanEditor({
   id,
@@ -41,6 +42,7 @@ export function PlanEditor({
 
   return (
     <form action={action} className="mt-8">
+      {build?.state === "signed-out" && build.email && <input type="hidden" name="email" value={build.email} />}
       <label htmlFor="note" className="label">
         Make some tweaks <span className="font-normal text-graphite">(optional)</span>
       </label>

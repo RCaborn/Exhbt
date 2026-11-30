@@ -66,8 +66,13 @@ export function BuildThis({
         </Button>
       );
     }
-    return (
-      <EmailLinkButton email={build.email} next={next} label={label} inForm={inForm}>
+    // In the plan editor the plan's form carries the address (PlanEditor); elsewhere the button's own form does.
+    return inForm ? (
+      <EmailLinkButton inForm next={next} label={label}>
+        {words}
+      </EmailLinkButton>
+    ) : (
+      <EmailLinkButton email={build.email} next={next} label={label}>
         {words}
       </EmailLinkButton>
     );
