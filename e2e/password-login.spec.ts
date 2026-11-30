@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { signInEmail } from "../lib/email/templates/sign-in";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
+import { landingAfterSignIn } from "../lib/landing";
+import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
 import { buildRoadmap, waitForResult } from "./helpers";
 
 const uniqueEmail = (tag: string) => `${tag}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
@@ -179,10 +181,131 @@ test("the email that Email me a link sends says Log in, never Sign in", () => {
   for (const words of [mail.subject, mail.html, mail.text]) expect(words).not.toMatch(/sign[ -]?in/i);
 });
 
-test("a link that did not log anyone in says so, in the words the forms use", async ({ page }) => {
-  // Where /auth/confirm and /auth/callback send a link or a Google sign-in that failed.
-  await page.goto("/login?error=link");
-  await expect(page.getByText(/^That didn.t log you in\. Try again, or log in with your password\.$/)).toBeVisible();
+/** An address's path and the `next` and `email` it carries, read back. */
+function parts(href: string | null) {
+  const url = new URL(href ?? "", "http://localhost");
+  return { path: url.pathname, next: url.searchParams.get("next"), email: url.searchParams.get("email") };
+}
+
+/** Where a redirect goes, read from the response itself (no redirect followed). */
+async function redirectOf(page: Page, path: string) {
+  const res = await page.request.get(path, { maxRedirects: 0 });
+  const to = new URL(res.headers()["location"] ?? "", "http://localhost");
+  return { status: res.status(), to: to.pathname + to.search };
+}
+
+test("a link that no longer works says so on Log in, in words true without a password, and offers a new link with next kept", async ({ page }) => {
+  // Where /auth/confirm sends a link from one of our emails that doesn't verify, with no session in the browser.
+  await page.goto(`/login?${new URLSearchParams({ error: "link", next: "/exhbts/new" })}`);
+  const notice = page.getByRole("alert").filter({ hasText: "That link has been used" });
+  await expect(notice).toHaveText(/^That link has been used, replaced by a newer one, or run out\. We can email you a new one\./);
+  await expect(page.getByText(/That didn.t log you in|with your password/)).toHaveCount(0);
+  // The page's own line names both ways in, a password and a link, so it is true for someone with no password too.
+  await expect(page.getByText("Use your email and password, or we can email you a link. New here? Create an account first.", { exact: true })).toBeVisible();
+  const again = notice.getByRole("link", { name: "Email me a link" });
+  expect(parts(await again.getAttribute("href"))).toEqual({ path: "/login/link", next: "/exhbts/new", email: null });
+  await again.click();
+  await page.waitForURL(/\/login\/link\?/);
+  await expect(page.getByRole("heading", { level: 1, name: "Email me a link" })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/exhbts/new");
+});
+
+test("a Google log-in that didn't finish has its own notice, with next kept, and offers a link", async ({ page }) => {
+  // /auth/callback is where Google comes back to; with no code it is a failed one.
+  expect(await redirectOf(page, "/auth/callback?next=%2Fexhbts")).toEqual({ status: 307, to: `/login?${new URLSearchParams({ error: "google", next: "/exhbts" })}` });
+  await page.goto("/auth/callback?next=%2Fexhbts");
+  await page.waitForURL(/\/login\?/);
+  const notice = page.getByRole("alert").filter({ hasText: "Google" });
+  await expect(notice).toHaveText(/^Google didn.t log you in\. Try again, or we can email you a link\./);
+  // Not the words for an email's link, which this was not.
+  await expect(page.getByText(/That link has been used/)).toHaveCount(0);
+  expect(parts(await notice.getByRole("link", { name: "Email me a link" }).getAttribute("href"))).toEqual({ path: "/login/link", next: "/exhbts", email: null });
+  // Any other error value says nothing.
+  await page.goto("/login?error=constructor");
+  await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+  await expect(page.locator("#main").getByRole("alert")).toHaveCount(0);
+});
+
+test("a link from our emails that doesn't verify: logged in, it goes on to next; logged out, Log in says so, with next kept", async ({ page }) => {
+  // Used, replaced by a newer one, or run out: on this server no /auth/confirm token verifies (it has no Supabase),
+  // which is what such a link does on the live site.
+  const stale = `/auth/confirm?${new URLSearchParams({ token_hash: "used-or-replaced", type: "magiclink", next: "/exhbts/new", via: "roadmap_email" })}`;
+  expect(await redirectOf(page, stale)).toEqual({ status: 307, to: `/login?${new URLSearchParams({ error: "link", next: "/exhbts/new" })}` });
+  await page.goto(stale);
+  await page.waitForURL(/\/login\?/);
+  await expect(page.getByRole("alert").filter({ hasText: "That link has been used, replaced by a newer one, or run out." })).toBeVisible();
+  expect(parts(await page.getByRole("alert").getByRole("link", { name: "Email me a link" }).getAttribute("href"))).toEqual({ path: "/login/link", next: "/exhbts/new", email: null });
+
+  // Logged in in this browser already (the roadmap email's other button, pressed first): it goes on, as the link would have.
+  await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail("stale"))}&next=/account`);
+  await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
+  expect(await redirectOf(page, stale)).toEqual({ status: 307, to: "/exhbts/new" });
+  await page.goto(stale);
+  await page.waitForURL((url) => url.pathname === "/exhbts/new");
+  await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio" })).toBeVisible();
+});
+
+test("logged in, Log in, Create an account and Email me a link show no form: each goes straight on to next, or its own landing", async ({ page }) => {
+  await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail("in"))}&next=/account`);
+  await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
+  const logIn = landingAfterSignIn("log-in", DEFAULT_PORTFOLIO, true);
+  const signUp = landingAfterSignIn("sign-up", DEFAULT_PORTFOLIO, true);
+  for (const [path, landing] of [["/login", logIn], ["/login/new", signUp], ["/login/link", logIn]] as const) {
+    expect(await redirectOf(page, `${path}?next=%2Fexhbts%2Fnew`), path).toEqual({ status: 307, to: "/exhbts/new" });
+    expect(await redirectOf(page, path), path).toEqual({ status: 307, to: landing });
+    // A next that leaves the site is never followed: the page's own landing instead.
+    expect(await redirectOf(page, `${path}?next=${encodeURIComponent("//evil.example/x")}`), path).toEqual({ status: 307, to: landing });
+  }
+  // In the browser: pricing's "Start free", or the header's "Log in" on the marketing host, which can't see the app's
+  // session, lead here; the person goes on, and no password field is ever drawn.
+  for (const path of ["/login?next=%2Faccount", "/login/new?next=%2Faccount&email=x%40example.com", "/login/link?next=%2Faccount", "/login?error=link&next=%2Faccount"]) {
+    await page.goto(path);
+    await page.waitForURL((url) => url.pathname === "/account");
+    await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
+    await expect(page.getByLabel(/password/i)).toHaveCount(0);
+  }
+});
+
+test("Log out on Account logs this browser out, and Log in shows its form again", async ({ page }) => {
+  // Log in never shows its form to someone logged in, so changing account starts with Log out.
+  const email = uniqueEmail("out");
+  await createAccount(page, email, "log-out-password");
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/login");
+  await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toBeVisible();
+  await page.goto("/account");
+  await expect(page).toHaveURL(/\/login\?next=(%2F|\/)account$/);
+  // And back in with the password.
+  await page.getByLabel("Email or username").fill(email);
+  await page.getByLabel("Password").fill("log-out-password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
+});
+
+test("logged out, the API's answers say Log in, never Sign in", async ({ request }) => {
+  const id = "00000000-0000-4000-8000-000000000000";
+  const answers: [path: string, method: "post" | "delete", words: string][] = [
+    ["/api/exhbts/draft", "post", "Log in to add an exhbt."],
+    [`/api/exhbts/${id}/figure`, "post", "Log in first."],
+    ["/api/exhbts/figure-pick", "post", "Log in first."],
+    ["/api/files/transcribe", "post", "Log in to read files."],
+    ["/api/files/upload-url", "post", "Log in to upload files."],
+    [`/api/files/${id}`, "delete", "Log in first."],
+    [`/api/files/${id}/complete`, "post", "Log in first."],
+  ];
+  for (const [path, method, words] of answers) {
+    const res = method === "post" ? await request.post(path, { data: {} }) : await request.delete(path);
+    expect(res.status(), path).toBe(401);
+    expect(await res.json(), path).toEqual({ error: words });
+  }
+});
+
+test("Choose a password, opened logged out with no link, says logged in, never signed in", async ({ page }) => {
+  await page.goto("/login/password");
+  await expect(page.getByRole("heading", { level: 1, name: "Choose a password" })).toBeVisible();
+  await expect(page.getByText("Open the link from your email, then choose a password. If you're already logged in, this page is where you change it.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/signed in/i)).toHaveCount(0);
 });
 
 test("a reset says the same thing whether or not the address has an account", async ({ page }) => {

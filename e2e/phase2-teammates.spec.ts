@@ -123,8 +123,13 @@ test.describe("Inviting teammates", () => {
       page.getByText(new RegExp(`^It went to m•{2,6}@example\\.com, and you.re logged in as ${own}@example\\.com\\. Log in with the address it went to, then open the link again\\.$`)),
     ).toBeVisible();
 
+    // Log in shows no form to someone logged in, so the button logs the owner out first, then opens it with the way back.
     // A new address has no password yet, so they create an account and come straight back.
-    await page.getByRole("link", { name: "Log in with that address" }).click();
+    await page.getByRole("button", { name: "Log in with that address" }).click();
+    await page.waitForURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get("next")).toBe(link);
+    await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toBeVisible();
     await page.getByRole("link", { name: "Create an account" }).click();
     await page.getByLabel("Email address").fill(mate);
     await page.getByLabel("Password", { exact: true }).fill("correct-horse");
