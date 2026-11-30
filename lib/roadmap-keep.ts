@@ -5,12 +5,13 @@ import { getPlan } from "./plan";
 import { ideasAllowed } from "./roadmap/ideas";
 import { getStore } from "./store";
 
-/** A `next` on its way back to one roadmap, as the gate's "Create an account" sends it: /roadmap/<id>, with or without a view. */
+/** A `next` on its way back to one roadmap, as a roadmap's own links send it: /roadmap/<id>, with or without a view. */
 const ROADMAP_PATH = /^\/roadmap\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;
 
 /**
- * Signing up from the project-ideas gate ("Want to keep this roadmap on any device? Create an account",
- * components/roadmap/ProjectsGate.tsx) comes back to /roadmap/<id>. That roadmap was made signed out, so only this
+ * Signing up, or logging in by Google or the email link, on the way back to /roadmap/<id> before its project-ideas gate
+ * has an address: What next's "Log in" leads there. (The gate itself no longer offers "Create an account";
+ * components/roadmap/ProjectsGate.tsx says why.) That roadmap was made signed out, so only this
  * browser's cookie opens it, and the address may be confirmed somewhere else: with Supabase by a link that works on any
  * device, or by the email link. So the roadmap is given the address here, in the browser that holds it, and the first
  * sign-in as that address, wherever it happens, claims it (claimPendingRoadmaps).

@@ -16,7 +16,7 @@ export function GoogleSignIn({ next }: { next: string }) {
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!url || !key) {
       setPending(false);
-      setError("Google sign-in isn't available just now. Use your email instead.");
+      setError("Google isn't available just now. Use your email instead.");
       return;
     }
     const sb = createBrowserClient(url, key);
@@ -28,7 +28,7 @@ export function GoogleSignIn({ next }: { next: string }) {
     });
     if (oauthError) {
       setPending(false);
-      setError("Google sign-in isn't available just now. Use your email instead.");
+      setError("Google isn't available just now. Use your email instead.");
     }
   }
 

@@ -5,11 +5,11 @@ import { portfolioHost } from "../lib/hosts";
 import { buildRoadmap, CV_WITH_CONTACT, expectStep, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult } from "./helpers";
 
 test.describe("Phase 1: from the home page to a roadmap", () => {
-  test("the home hero goes to building an exhbt", async ({ page }) => {
+  test("the home hero goes to building an exhbt, by way of Create an account", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Build your exhbt" }).click();
-    await page.waitForURL(/\/login\?next=/);
-    await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+    await page.waitForURL(/\/login\/new\?next=/);
+    await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toBeVisible();
   });
 
   test("/start is just the search bar, and carries ad tracking into the builder", async ({ page }) => {
@@ -299,7 +299,9 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByText(`We’ve emailed a copy to ${email}`)).toBeVisible();
     // The last view says what to do with a project already finished, and links to Add an exhbt.
     await expect(page.getByRole("heading", { level: 2, name: "Already finished a project?" })).toBeVisible();
-    await expect(page.getByText("A dissertation, a module project or placement work counts. Add it as your first exhbt; these ideas can be your second and third.")).toBeVisible();
+    await expect(page.getByText("A dissertation, a module project or placement work counts. Add it as your first exhbt.")).toBeVisible();
+    // Free holds one exhbt, so the ideas are not promised as a second and a third (REVIEW.md finding 6).
+    await expect(page.getByText(/second and third/)).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Add an exhbt", exact: true })).toHaveAttribute("href", "/exhbts/new");
 
     // The email is in the dev outbox, with a sign-in link back to this roadmap.
@@ -311,6 +313,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     // Titled with the matched job from the jobs data (seed in development).
     await expect(frame.getByText(/^Your roadmap to /).first()).toBeVisible();
     await expect(frame.getByText("Already finished a project?")).toBeVisible();
+    await expect(frame.getByText(/A dissertation, a module project or placement work counts\. Add it as your first exhbt\./)).toBeVisible();
+    await expect(frame.getByText(/second and third/)).toHaveCount(0);
     await expect(frame.getByRole("link", { name: "Add an exhbt" })).toHaveAttribute("href", /\/exhbts\/new$/);
     const signIn = await frame.getByRole("link", { name: "See your full roadmap" }).getAttribute("href");
     expect(signIn).toContain("/auth/dev?email=");
@@ -381,32 +385,48 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
   });
 
-  test("the gate's \"Create an account\" opens sign-up with the email filled in, and comes back to the ideas", async ({ page }) => {
-    await buildRoadmap(page, { cv: CV_WITH_CONTACT });
+  test("the gate's one way past is Show my projects, and the address it was given is the one an idea's Create an account fills in", async ({ page }) => {
+    // The gate sent uses up its address's roadmap for the month, so the CV carries this test's own address rather than
+    // the shared one: a second run against the same server would otherwise be refused.
+    const fromCv = uniqueEmail("cvgate");
+    const cv = CV_WITH_CONTACT.replace("amara.okafor@example.com", fromCv);
+    const hydrated = () => expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
+    /** The first idea's "Create an account to add it as an exhbt": where it goes, and with which address. */
+    const ideaSignUp = async () => {
+      const href = await page.getByRole("link", { name: /^Create an account to add it as an exhbt: / }).first().getAttribute("href");
+      const to = new URL(href!, "http://localhost");
+      return { path: to.pathname, email: to.searchParams.get("email"), next: to.searchParams.get("next") };
+    };
+
+    await buildRoadmap(page, { cv });
     await waitForResult(page);
     const roadmapUrl = page.url().split("?")[0];
     const roadmapPath = new URL(roadmapUrl).pathname;
     await page.goto(`${roadmapUrl}?view=projects`);
-    const create = page.getByRole("link", { name: "Create an account", exact: true });
-    await expect(create).toBeVisible();
-    await expect(page.getByText("with this email already filled in.")).toBeVisible();
+    await hydrated();
+    // Nothing on the gate skips it: its small "Create an account" link lost the name and the roadmap email (30 Nov).
+    await expect(page.locator("#main").getByRole("link", { name: "Create an account" })).toHaveCount(0);
+    await expect(page.locator("#main").getByRole("button", { name: "Create an account" })).toHaveCount(0);
+    await expect(page.getByText("Want to keep this roadmap on any device?")).toHaveCount(0);
 
-    // The email read from the CV goes across, and the link brings the visitor back to the ideas.
-    await create.click();
-    await expect(page).toHaveURL(/\/login\/new\?/);
-    const sent = new URL(page.url());
-    expect(sent.searchParams.get("email")).toBe("amara.okafor@example.com");
-    expect(sent.searchParams.get("next")).toBe(`${roadmapPath}?view=projects`);
-    await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toBeVisible();
-    await expect(page.getByLabel("Email address")).toHaveValue("amara.okafor@example.com");
+    // The email read from the CV goes across, and the way back is the ideas.
+    await expect(page.getByLabel("Email", { exact: true })).toHaveValue(fromCv);
+    await page.getByRole("button", { name: "Show my projects" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    expect(await ideaSignUp()).toEqual({ path: "/login/new", email: fromCv, next: `${roadmapPath}?view=projects` });
 
-    // An address typed over the CV's is the one that goes across.
-    await page.goto(`${roadmapUrl}?view=projects`);
+    // An address typed over the CV's is the one that goes across (a second roadmap: the first one's gate has gone).
+    await buildRoadmap(page, { cv });
+    await waitForResult(page);
+    const secondPath = new URL(page.url()).pathname;
+    await page.goto(`${secondPath}?view=projects`);
+    await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
+    await hydrated();
     const typed = uniqueEmail("signup");
     await page.getByLabel("Email", { exact: true }).fill(typed);
-    await page.getByRole("link", { name: "Create an account", exact: true }).click();
-    await expect(page).toHaveURL(/\/login\/new\?/);
-    await expect(page.getByLabel("Email address")).toHaveValue(typed);
+    await page.getByRole("button", { name: "Show my projects" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    expect(await ideaSignUp()).toEqual({ path: "/login/new", email: typed, next: `${secondPath}?view=projects` });
   });
 
   test("the plan: swap ideas one at a time, steered by a note, until it's your plan", async ({ page }) => {

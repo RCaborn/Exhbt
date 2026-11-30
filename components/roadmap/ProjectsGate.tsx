@@ -14,6 +14,12 @@ import { Notice } from "@/components/ui/Notice";
  * The details asked for before the project ideas (docs/decisions/0004). Prefilled from the
  * CV where it could be read, and always editable. Controlled fields, so a validation error
  * doesn't wipe what was typed.
+ *
+ * "Show my projects" is the one way past it. It used to have a small "Create an account" beside it, a link that
+ * skipped the form, so the name was lost and no roadmap email went (30 Nov review). On the live site, sending the
+ * form first can't replace it: the roadmap email's sign-in link makes the address an account with only that link
+ * (lib/auth.ts, signInLinkFor; decision 0010), and Create an account then refuses the address as one that already
+ * exists. The email's link is what keeps the roadmap on any device, as What next says.
  */
 export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefill: Contact; signedInEmail: string | null }) {
   const [state, action] = useActionState<GateState, FormData>(unlockProjects.bind(null, id), undefined);
@@ -22,8 +28,6 @@ export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefi
   const [linkedin, setLinkedin] = useState(prefill.linkedin ?? "");
   const fromCv = Boolean(prefill.name || prefill.email || prefill.linkedin);
   const errors = state?.fieldErrors ?? {};
-
-  const create = `/login/new?next=${encodeURIComponent(`/roadmap/${id}?view=projects`)}${email.trim() ? `&email=${encodeURIComponent(email.trim())}` : ""}`;
 
   return (
     <form action={action} noValidate className="mt-8 flex max-w-[32rem] flex-col gap-5">
@@ -62,13 +66,6 @@ export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefi
         </p>
         <Submit />
       </div>
-      {!signedInEmail && (
-        <p className="hint">
-          Want to keep this roadmap on any device?{" "}
-          <Link href={create} className="link font-semibold">Create an account</Link>
-          {email.trim() ? " with this email already filled in." : "."}
-        </p>
-      )}
     </form>
   );
 }
