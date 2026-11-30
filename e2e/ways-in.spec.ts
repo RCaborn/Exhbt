@@ -195,13 +195,14 @@ test.describe("Create an account, for an address that is already an account", ()
   test("the answer offers Email me a link, with the address and the way back kept", async ({ page, hasTouch }) => {
     // On the live site this is also an address given at a roadmap's gate: the roadmap email's link made it an account.
     const email = uniqueEmail("exists");
-    await page.goto("/login/new?next=/account");
+    await page.goto(signUpHref("/account"));
     await expect(page.locator("form[data-ready=true]")).toBeAttached();
     await createAccount(page, hasTouch, email);
-    // The account page drawn, not only its address: until then the redirect to it is still loading, and the next
-    // page.goto is aborted by it (as password-login.spec.ts's createAccount waits).
-    await expect(page).toHaveURL(/\/account$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
+    // On the account page itself before signing out: until it is there, the sign-up's own redirect is still to come
+    // and aborts the next page.goto. Matched exactly: the sign-up page's address carries "/account" in its next, and
+    // its heading, "Create an account", holds "Account".
+    await page.waitForURL((url) => url.pathname === "/account");
+    await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
     await page.waitForLoadState("load");
     await page.context().clearCookies();
 
