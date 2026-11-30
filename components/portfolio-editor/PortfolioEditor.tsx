@@ -146,10 +146,12 @@ function startVisit(loaded: BuilderState, owner: string): Visit {
    */
   let underWay = false;
   /**
-   * The navigation under way went ahead of a save of this visit's that Next had not answered: until it is over, a save
-   * asked for can be dropped. Without one the navigation is the last thing in Next's queue, a save asked for runs after
-   * it, and nothing is dropped. (Only this visit's saves are counted, the one kind a person makes all the time: a
-   * sheet's own action, a claim or a photo, on its way at a press is not, and the hold does not wait for it.)
+   * The navigation under way went ahead of something Next had not finished: a save of this visit's that Next had not
+   * answered, or a navigation the editor started a moment before that was still under way (a second link pressed while
+   * the first page was coming). Until it is over, a save asked for can be dropped. Without either the navigation is the
+   * last thing in Next's queue, a save asked for runs after it, and nothing is dropped. (Only this visit's saves are
+   * counted, the one kind a person makes all the time: a sheet's own action, a claim or a photo, on its way at a press
+   * is not, and the hold does not wait for it.)
    */
   let mayDrop = false;
   /** This visit's saves that Next has been handed and has not answered. */
@@ -157,11 +159,15 @@ function startVisit(loaded: BuilderState, owner: string): Visit {
   /** The saves asked for while it is under way, each sent when it is over: at once, in that moment, before anything else is asked of Next. */
   const waiting: (() => void)[] = [];
   function navigating(to: Going): void {
+    // Next runs a navigation at once, ahead of whatever it is running: a save on its way, or the navigation already under
+    // way. Either leaves the end of Next's queue behind, and a save handed to Next before this one is over can be dropped,
+    // so Stay on a reload must not send what waits (`asked`). Before the early return below: a press on a link to this
+    // same page goes ahead of a navigation under way just the same.
+    if (underWay || onItsWay > 0) mayDrop = true;
     // To this page afresh with nothing on its way, a save asked for runs after Next's navigation and none is dropped,
-    // and the page's new data, which ends a hold, may not come (a page Next has kept): nothing is held.
+    // and the page's new data, which ends a hold, may not come (a page Next has kept): nothing more is held.
     if (to === "again" && onItsWay === 0) return;
     underWay = true;
-    if (onItsWay > 0) mayDrop = true;
   }
   function navigationOver(): void {
     underWay = false;
@@ -172,9 +178,10 @@ function startVisit(loaded: BuilderState, owner: string): Visit {
    * "Leave site?" was answered Stay. Next asks it when it gives up on a navigation (a page it could not fetch, which it
    * then loads afresh), and the navigation is over then. A reload asks it too, while the navigation is still under way,
    * and the two cannot be told apart from here: so the hold ends only when no save can be dropped (`mayDrop`), and
-   * otherwise it lasts until the editor goes or new data comes. Left over: a save on its way at the press, a next page
-   * Next cannot fetch, and Stay. The saves then wait until the person leaves by a link, or the page goes for good
-   * (`pagehide` keeps the words, leaving.ts), and the status says Saving all the while.
+   * otherwise it lasts until the editor goes or new data comes. Left over: a save on its way at the press, or a second
+   * link pressed while the first page was coming, then a next page Next cannot fetch, and Stay. The saves then wait
+   * until the person leaves by a link, or the page goes for good (`pagehide` keeps the words, leaving.ts), and the
+   * status says Saving all the while.
    */
   function asked(): void {
     if (!mayDrop) navigationOver();

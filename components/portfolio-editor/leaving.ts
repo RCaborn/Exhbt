@@ -33,7 +33,9 @@ import { useRuntime, type Going, type Runtime } from "./runtime";
  *    and then goes, with the newest words (PortfolioEditor.tsx, startVisit's `underWay`). So the gate waits for every
  *    save however long it takes (one that has left the browser can still land), never for one that will not come, and
  *    never opens on words an older save can still overwrite. Once the editor is off the page what the server has not
- *    said it has is kept in this browser (startVisit's leftBehind).
+ *    said it has is kept in this browser (startVisit's leftBehind). A second link pressed while the first page is still
+ *    coming goes ahead of that navigation the same way, so a "Leave site?" answered Stay then does not send the waiting
+ *    words either (startVisit's `mayDrop`): they go with the second page.
  *  - A link to this same page (the header's "Your portfolio" on /portfolio) while a save is on its way. Next asks for
  *    the page afresh and goes ahead of that save, so the newer save after it was lost the same way: the status said
  *    Saving, and nothing more was saved until a reload. Such a press holds the saves too, until the page's new data has
