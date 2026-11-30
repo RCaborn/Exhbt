@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { AuthClient } from "@supabase/supabase-js";
+import { supabaseBusy } from "../lib/auth-errors";
 import { signInEmail } from "../lib/email/templates/sign-in";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
@@ -269,6 +271,61 @@ test("a link from our emails that doesn't verify: logged in, it goes on to next;
   await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio" })).toBeVisible();
 });
 
+test("a link Supabase was too busy to check says it still works, and its notice offers no new link, which would stop it", async ({ page }) => {
+  // Where /auth/confirm sends someone logged out when Supabase answers a link with a 429 or a 5xx, or not at all
+  // (lib/auth-errors.ts): the link was not used. This server has no Supabase, so the page is opened as it sends them.
+  await page.goto(`/login?${new URLSearchParams({ error: "busy", next: "/exhbts/new" })}`);
+  const notice = page.getByRole("alert").filter({ hasText: "We couldn’t check that link" });
+  await expect(notice).toHaveText("We couldn’t check that link just now. It still works: wait a minute, then open it again from your email.");
+  // Nothing to press on it: a new link would stop the one that still works (an account has one working link at a time).
+  await expect(notice.getByRole("link")).toHaveCount(0);
+  await expect(notice.getByRole("button")).toHaveCount(0);
+  await expect(page.getByText(/That link has been used/)).toHaveCount(0);
+  // The rest is Log in as always, with next kept: the line under the form still has its Email me a link.
+  const emailLinks = page.locator("#main").getByRole("link", { name: "Email me a link", exact: true });
+  await expect(emailLinks).toHaveCount(1);
+  expect(parts(await emailLinks.getAttribute("href"))).toEqual({ path: "/login/link", next: "/exhbts/new", email: null });
+
+  // A link that no longer works keeps its own words and its notice's Email me a link.
+  await page.goto(`/login?${new URLSearchParams({ error: "link", next: "/exhbts/new" })}`);
+  await expect(page.getByRole("alert").filter({ hasText: "That link has been used" }).getByRole("link", { name: "Email me a link" })).toHaveCount(1);
+  await expect(emailLinks).toHaveCount(2);
+  await expect(page.getByText(/We couldn.t check that link/)).toHaveCount(0);
+});
+
+test.describe("Supabase busy or out of reach, decided directly", () => {
+  test("a 429, a 5xx, or no status is busy; a 4xx, or no error at all, is not", () => {
+    expect(supabaseBusy(null)).toBe(false);
+    expect(supabaseBusy(undefined)).toBe(false);
+    for (const status of [429, 0, undefined, 500, 502, 503, 504, 530]) expect(supabaseBusy({ status }), String(status)).toBe(true);
+    for (const status of [400, 401, 403, 404, 409, 422]) expect(supabaseBusy({ status }), String(status)).toBe(false);
+  });
+
+  test("auth-js's own errors: a link or a password answered with a 429, a 5xx or nothing is busy; a used link or details that don't match are not", async () => {
+    const json = (status: number, code: string) => () =>
+      new Response(JSON.stringify({ code, msg: code }), { status, headers: { "content-type": "application/json", "x-supabase-api-version": "2024-01-01" } });
+    const answers: [what: string, answer: () => Response, busy: boolean][] = [
+      ["a 429, Supabase's limit per network address", json(429, "over_request_rate_limit"), true],
+      ["a 429 that isn't JSON (no status comes back)", () => new Response("Too many requests", { status: 429 }), true],
+      ["a 503", () => new Response("Service unavailable", { status: 503 }), true],
+      ["no answer at all", () => { throw new TypeError("fetch failed"); }, true],
+      ["a 403, a link used, replaced or run out", json(403, "otp_expired"), false],
+      ["a 400, details that don't match", json(400, "invalid_credentials"), false],
+    ];
+    for (const [what, answer, busy] of answers) {
+      // No network: the client's fetch gives this answer. These are the two calls the decision is asked about: the link
+      // landing's (app/auth/confirm/route.ts) and the password log-in's (lib/password-auth.ts, signInWithIdentifier).
+      const auth = new AuthClient({ url: "http://auth.invalid/auth/v1", fetch: async () => answer(), persistSession: false, autoRefreshToken: false, detectSessionInUrl: false });
+      const link = await auth.verifyOtp({ type: "magiclink", token_hash: "x" });
+      const password = await auth.signInWithPassword({ email: "sam@example.com", password: "a-password-1" });
+      expect(link.error, what).not.toBeNull();
+      expect(password.error, what).not.toBeNull();
+      expect(supabaseBusy(link.error), `the link: ${what}`).toBe(busy);
+      expect(supabaseBusy(password.error), `the password: ${what}`).toBe(busy);
+    }
+  });
+});
+
 test("logged in, Log in, Create an account and Email me a link show no form: each goes straight on to next, or its own landing", async ({ page }) => {
   await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail("in"))}&next=/account`);
   await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
@@ -282,7 +339,7 @@ test("logged in, Log in, Create an account and Email me a link show no form: eac
   }
   // In the browser: pricing's "Start free", or the header's "Log in" on the marketing host, which can't see the app's
   // session, lead here; the person goes on, and no password field is ever drawn.
-  for (const path of ["/login?next=%2Faccount", "/login/new?next=%2Faccount&email=x%40example.com", "/login/link?next=%2Faccount", "/login?error=link&next=%2Faccount"]) {
+  for (const path of ["/login?next=%2Faccount", "/login/new?next=%2Faccount&email=x%40example.com", "/login/link?next=%2Faccount", "/login?error=link&next=%2Faccount", "/login?error=busy&next=%2Faccount"]) {
     await page.goto(path);
     await page.waitForURL((url) => url.pathname === "/account");
     await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();

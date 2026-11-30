@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { getCurrentUser, safeNext, supabaseServer } from "@/lib/auth";
+import { supabaseBusy } from "@/lib/auth-errors";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -16,6 +17,10 @@ import { getStore, isSupabaseConfigured } from "@/lib/store";
  * before), or run out. Someone already logged in in this browser goes on to `next` all the same, as the link would
  * have taken them: the roadmap email's second button after its first, say. Anyone else goes to Log in, with `next`
  * kept, where the notice says what happened and offers a new link. Nothing here looks an address up.
+ *
+ * When Supabase is busy or out of reach (supabaseBusy: a 429, a 5xx, no answer), the link was not used and still works.
+ * Someone logged in goes on to `next` as before; anyone else goes to Log in with `error=busy`, whose notice says to open
+ * the link again in a minute and offers no new one, which would stop this one.
  */
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
@@ -24,9 +29,10 @@ export async function GET(req: NextRequest) {
   const next = safeNext(url.searchParams.get("next"), landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
 
   const user = isSupabaseConfigured() && tokenHash ? await verified(type, tokenHash) : null;
-  if (!user) {
+  if (!user || user === "busy") {
     if (await getCurrentUser()) return NextResponse.redirect(new URL(next, url.origin));
-    return NextResponse.redirect(new URL(`/login?${new URLSearchParams({ error: "link", next })}`, url.origin));
+    const error = user === "busy" ? "busy" : "link";
+    return NextResponse.redirect(new URL(`/login?${new URLSearchParams({ error, next })}`, url.origin));
   }
 
   const store = getStore();
@@ -40,10 +46,14 @@ export async function GET(req: NextRequest) {
   return NextResponse.redirect(new URL(next, url.origin));
 }
 
-/** The account the link logs in to, with the session started, or null when the link doesn't verify. */
-async function verified(type: EmailOtpType, tokenHash: string): Promise<{ id: string; email: string; created_at?: string } | null> {
+/**
+ * The account the link logs in to, with the session started; "busy" when Supabase was busy or out of reach, so the link
+ * was not used; or null when the link doesn't verify.
+ */
+async function verified(type: EmailOtpType, tokenHash: string): Promise<{ id: string; email: string; created_at?: string } | "busy" | null> {
   const sb = await supabaseServer();
   const { data, error } = await sb.auth.verifyOtp({ type, token_hash: tokenHash });
+  if (supabaseBusy(error)) return "busy";
   const email = data.user?.email;
   return !error && data.user && email ? { id: data.user.id, email, created_at: data.user.created_at } : null;
 }

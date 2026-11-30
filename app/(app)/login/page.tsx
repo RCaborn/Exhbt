@@ -17,6 +17,8 @@ export const metadata: Metadata = { title: "Log in", robots: { index: false } };
  * Where a failed log-in comes back to, and what Log in says about it. `link`: a link from one of our emails that no
  * longer works (app/auth/confirm/route.ts). `google`: a Google log-in that didn't finish (app/auth/callback/route.ts).
  * Both are true for someone with no password, and both offer a new link, coming back to the same `next`.
+ * `busy`: a link from our emails that Supabase was too busy to check (app/auth/confirm/route.ts, lib/auth-errors.ts).
+ * It was not used and still works, so its notice offers no new link: a new one would stop it.
  *
  * An account has one working link at a time, so a link opened from an older email (the roadmap email, after one of
  * its ideas' "Email me a link") lands here while a newer email already holds one that works: the notice points to it
@@ -25,6 +27,7 @@ export const metadata: Metadata = { title: "Log in", robots: { index: false } };
 const FAILED = {
   link: "That link has been used, replaced by a newer one, or run out. If we’ve emailed you since, use the link in the newest email; if not, we can email you a new one.",
   google: "Google didn’t log you in. Try again, or we can email you a link.",
+  busy: "We couldn’t check that link just now. It still works: wait a minute, then open it again from your email.",
 };
 
 /**
@@ -36,14 +39,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const next = safeNext(rawNext, landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
   if (await getCurrentUser()) redirect(next);
   const create = `/login/new?next=${encodeURIComponent(next)}`;
-  const failed = error === "link" || error === "google" ? FAILED[error] : undefined;
+  const failed = error === "link" || error === "google" || error === "busy" ? error : undefined;
   return (
     <AuthFrame title="Log in" lead="Use your email and password, or we can email you a link. New here? Create an account first.">
       {failed && (
         <Notice
           status="error"
-          title={failed}
-          action={<Link href={emailLinkHref(next)} className="link font-semibold">Email me a link</Link>}
+          title={FAILED[failed]}
+          action={failed === "busy" ? undefined : <Link href={emailLinkHref(next)} className="link font-semibold">Email me a link</Link>}
         />
       )}
       <GoogleOrEmail next={next} />

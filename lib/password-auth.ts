@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod/v4";
 import { getCurrentUser, signInLinkFor, siteOrigin, supabaseServer } from "./auth";
+import { supabaseBusy } from "./auth-errors";
 import {
   consumeDevReset,
   devPassword,
@@ -115,7 +116,10 @@ export async function createAccount(
   return { ok: false, error: EXISTS };
 }
 
-/** Email or username, then the password. One failure message for a bad email, an unknown name, or a wrong password. */
+/**
+ * Email or username, then the password. One failure message for a bad email, an unknown name, or a wrong password; when
+ * Supabase is busy or out of reach (lib/auth-errors.ts), "try again in a minute" instead.
+ */
 export async function signInWithIdentifier(raw: string, password: string): Promise<Ok | Fail> {
   const s = raw.trim().toLowerCase();
   let email = s;
@@ -139,6 +143,8 @@ export async function signInWithIdentifier(raw: string, password: string): Promi
 
   const sb = await supabaseServer();
   const { error, data } = await sb.auth.signInWithPassword({ email, password });
+  // Supabase busy or out of reach (a 429, a 5xx, no answer): the password was not tried, so it is not called wrong.
+  if (supabaseBusy(error)) return { ok: false, error: LATER };
   if (error || !data.user?.email) return { ok: false, error: MISMATCH };
   await getStore().claimPendingRoadmaps(data.user.email, data.user.id);
   return { ok: true };
