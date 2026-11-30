@@ -11,6 +11,7 @@ import { signInAs } from "./editor";
 import { buildRoadmap, waitForResult } from "./helpers";
 import { closePayments, freeEndingWhileClosed, freshEmail, nameCardWithNoName, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
 import { freshName, openDoc } from "./page-editor";
+import { setKind, waitReady as waitPortfolioEditor } from "./portfolio-editor";
 
 /*
  * While nobody can pay (lib/stripe.ts paymentsOpen): the live site on 30 Nov 2026, with the Stripe keys not set and the
@@ -114,6 +115,20 @@ test.describe("the exhbt editor", () => {
     await expect(priceLinks(page)).toHaveCount(0);
     await expect(finish.getByRole("link")).toHaveCount(1);
     await expect(finish.getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", `/portfolio?at=${id}`);
+  });
+
+  test("at the portfolio switch, Claim your address on Free gives its reason and that payments aren't open, with no price", async ({ page }) => {
+    await setKind(page, "page");
+    await closePayments(page);
+    await page.goto(`/auth/dev?email=${encodeURIComponent(`${freshName("claimclosed")}@example.com`)}&next=/portfolio`);
+    await waitPortfolioEditor(page);
+    await page.getByRole("toolbar", { name: "Your portfolio" }).getByRole("button", { name: "Claim your address" }).click();
+    const sheet = page.locator('[data-sheet="address"]');
+    await expect(sheet.locator('[data-address="blocked"]')).toBeVisible();
+    const prompt = sheet.getByTestId("upgrade-prompt");
+    await expect(prompt.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+    await expect(prompt.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
+    await expect(priceLinks(page)).toHaveCount(0);
   });
 
   test("a new account with no name: the card says Your name, never the front of the email", async ({ page }) => {
