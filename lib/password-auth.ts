@@ -16,11 +16,6 @@ import { getStore, isSupabaseConfigured } from "./store";
 
 const MISMATCH = "Those details don't match.";
 /**
- * Create an account's answer when the address is already an account. That includes an address given at a roadmap's
- * gate: the roadmap email's sign-in link made it one (signInLinkFor, lib/auth.ts), with no password. So the form
- * offers "Email me a link" beside this, with the address filled in (app/(app)/login/new/SignupForm.tsx).
- */
-/**
  * Create an account's answer for an address that is already an account. It may have no password (an address given at a
  * roadmap's gate is an account with only a link, lib/auth.ts signInLinkFor), so it names no password; the form offers
  * "Email me a link" beside it (app/(app)/login/actions.ts).

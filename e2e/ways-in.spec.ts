@@ -193,13 +193,15 @@ test.describe("the addresses, built directly", () => {
     const own = roadmapReadyEmail({ ...common, fromGate: false });
     expect(addOf(own.html).href).toBe("https://app.exhbt.co.uk/exhbts/new");
 
-    // Words true for any reader, with or without a password: the buttons log you in, and a dead link gets a new one.
+    // Words true for any reader, with or without a password: the buttons log you in, and a dead link gets a new one, by
+    // the words Check your email uses for the same page (one name for one action).
     for (const mail of [gate, own]) {
       expect(mail.html).toContain("These buttons log you in and keep this roadmap, so you can open it on any device.");
       expect(mail.text).toContain(`See your full roadmap (this link logs you in): ${signInUrl}`);
-      const ask = mail.html.match(/If the link no longer works, <a href="([^"]+)"[^>]*>ask for a new one<\/a>\./);
+      const ask = mail.html.match(/If the link no longer works, <a href="([^"]+)"[^>]*>we can send a new link<\/a>\./);
       expect(parts(ask![1]!.replace(/&amp;/g, "&"))).toEqual({ path: "/login/link", next: "/roadmap/00000000-0000-4000-8000-000000000000", email: to });
-      expect(mail.text).toContain("If that link no longer works, ask for a new one: https://app.exhbt.co.uk/login/link?");
+      expect(mail.text).toContain("If that link no longer works, we can send a new link: https://app.exhbt.co.uk/login/link?");
+      expect(`${mail.html} ${mail.text}`).not.toContain("ask for a new one");
       for (const words of [mail.html, mail.text]) {
         expect(words).not.toMatch(/\bsigns?(\s+you)?[\s-]?in\b/i);
         expect(words).not.toMatch(/password/i);
@@ -447,6 +449,13 @@ test.describe("from a roadmap", () => {
     await press(devLink, hasTouch);
     await page.waitForURL((url) => url.pathname === "/exhbts/new");
     await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio" })).toBeVisible();
+
+    // Logged in now, with payments open: Add an exhbt is the plain link, and See the plans is Billing, where a logged-in
+    // person chooses a plan, as it was before this round.
+    await page.goto(`${path}?view=next`);
+    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveAttribute("href", "/exhbts/new");
+    await expect(button).toHaveCount(0);
+    await expect(page.locator("#main").getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "/account/billing");
   });
 
   test("a link back to a saved idea lands on it in the saved list, in view and marked; one that no longer names it marks nothing", async ({ page, hasTouch }) => {

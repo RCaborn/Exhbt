@@ -368,9 +368,10 @@ function Next({
                   Add an exhbt
                 </Button>
               )}
-              {/* The pricing page, which a logged-out person can read; Billing would send them to Log in first. */}
+              {/* Logged in, Billing, where a plan is chosen, as it always was; logged out, the pricing page, which they can
+                  read (Billing would send them to Log in first). */}
               {paymentsOpen && (
-                <Link href="/pricing" className="link font-semibold text-white">
+                <Link href={signedIn ? "/account/billing" : "/pricing"} className="link font-semibold text-white">
                   See the plans
                 </Link>
               )}

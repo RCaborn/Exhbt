@@ -46,7 +46,10 @@ export function EmailLinkButton({
       type="submit"
       variant={variant}
       size={size}
-      name="next"
+      // Its own form sends `next` as the pressed button's name and value. With an action of its own (in another form),
+      // React names the button itself and leaves it out of the data, and sendWithNext adds `next`; the value stays, as
+      // the address the email's link comes back to.
+      name={where.inForm ? undefined : "next"}
       value={next}
       formAction={where.inForm ? sendWithNext : undefined}
       loading={pending}

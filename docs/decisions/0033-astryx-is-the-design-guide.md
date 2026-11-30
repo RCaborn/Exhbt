@@ -64,7 +64,7 @@ Rory said it is not obvious what Exhbt does or how it helps. The clarity review 
 | The place | "your portfolio" |
 | `name.exhbt.co.uk` | "your address" |
 | One exhbt's own address | "its link" |
-| The editor's publish step | "Review and publish", as decision 0026 has it |
+| The editor's publish step | "Review and publish", as decision 0026 has it; "Review" on a plan that can't publish while payments aren't open, at the steps switch (0026 says why) |
 | The roadmap | "Build your roadmap" |
 | The hero's button | "Start your portfolio" once the portfolio is where people land; until then it stays as it is (question 5, with Alex) |
 

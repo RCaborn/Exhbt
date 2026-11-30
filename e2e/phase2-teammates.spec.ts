@@ -120,12 +120,15 @@ test.describe("Inviting teammates", () => {
     await page.goto(link);
     await expect(page.getByRole("heading", { level: 1, name: "This invite is for another address" })).toBeVisible();
     await expect(
-      page.getByText(new RegExp(`^It went to m•{2,6}@example\\.com, and you.re logged in as ${own}@example\\.com\\. Log in with the address it went to, then open the link again\\.$`)),
+      page.getByText(new RegExp(`^It went to m•{2,6}@example\\.com, and you.re logged in as ${own}@example\\.com\\. Log in with the address it went to\\.$`)),
     ).toBeVisible();
+    // The way back is kept (next), so nothing asks them to open the link again.
+    await expect(page.getByText(/open the link again/)).toHaveCount(0);
 
-    // Log in shows no form to someone logged in, so the button logs the owner out first, then opens it with the way back.
-    // A new address has no password yet, so they create an account and come straight back.
-    await page.getByRole("button", { name: "Log in with that address" }).click();
+    // Log in shows no form to someone logged in, so the button logs the owner out first, and says so, then opens it with
+    // the way back. A new address has no password yet, so they create an account and come straight back.
+    await expect(page.getByRole("button", { name: "Log in with that address", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Log out and log in with that address", exact: true }).click();
     await page.waitForURL(/\/login\?next=/);
     expect(new URL(page.url()).searchParams.get("next")).toBe(link);
     await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();

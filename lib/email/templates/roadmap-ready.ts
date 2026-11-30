@@ -34,7 +34,7 @@ export function roadmapReadyEmail(opts: {
   viewUrl: string;
   /** The email's sign-in link (lib/auth.ts signInLinkFor): both buttons, and "Add an exhbt" for an address from the gate. */
   signInUrl: string;
-  /** The address the email goes to. "Ask for a new one" opens "Email me a link" with it filled in. */
+  /** The address the email goes to. "We can send a new link" opens "Email me a link" with it filled in. */
   to?: string;
   /**
    * The roadmap has no account yet: its address was given at the gate, logged out. The live site makes it an account
@@ -96,7 +96,7 @@ ${gaps.length ? `<tr><td style="padding:32px 32px 4px;font:800 18px/1.2 Arial,sa
 ${projects.length ? `<tr><td style="padding:28px 32px 12px;font:800 18px/1.2 Arial,sans-serif;color:${C.ink}">Projects that would prove them</td></tr><tr><td style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${projectRows}</table></td></tr>` : ""}
 ${addExhbtUrl ? `<tr><td style="padding:24px 32px 0;font:400 15px/1.55 Arial,sans-serif;color:${C.ink2}"><strong style="color:${C.ink}">${FINISHED}</strong> ${FINISHED_LINE} <a href="${esc(addExhbtUrl)}" style="color:${C.ink};font-weight:700">Add an exhbt</a></td></tr>` : ""}
 <tr><td style="padding:24px 32px 0">${button(signInUrl, "Open my full roadmap", false)}</td></tr>
-<tr><td style="padding:16px 32px 32px;font:400 14px/1.6 Arial,sans-serif;color:${C.ink2}">These buttons log you in and keep this roadmap, so you can open it on any device. If the link no longer works, <a href="${esc(newLinkUrl)}" style="color:${C.ink}">ask for a new one</a>.</td></tr>
+<tr><td style="padding:16px 32px 32px;font:400 14px/1.6 Arial,sans-serif;color:${C.ink2}">These buttons log you in and keep this roadmap, so you can open it on any device. If the link no longer works, <a href="${esc(newLinkUrl)}" style="color:${C.ink}">we can send a new link</a>.</td></tr>
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td style="padding:20px 32px;font:400 12px/1.6 Arial,sans-serif;color:${C.ink2}">
 You're getting this because you asked for a roadmap on Exhbt. <a href="${esc(unsubscribeUrl)}" style="color:${C.ink2}">Unsubscribe from updates</a> &middot; <a href="${esc(privacyUrl)}" style="color:${C.ink2}">Privacy</a>
@@ -119,7 +119,7 @@ You're getting this because you asked for a roadmap on Exhbt. <a href="${esc(uns
     addExhbtUrl ? `${FINISHED} ${FINISHED_LINE}` : "",
     addExhbtUrl ? `Add an exhbt: ${addExhbtUrl}` : "",
     "",
-    `If that link no longer works, ask for a new one: ${newLinkUrl}`,
+    `If that link no longer works, we can send a new link: ${newLinkUrl}`,
     "",
     `Unsubscribe from updates: ${unsubscribeUrl}`,
     `Privacy: ${privacyUrl}`,

@@ -116,12 +116,12 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
         <h1 className="text-[2rem]">This invite is for another address</h1>
         {summary}
         <p className="mt-3 text-graphite">
-          It went to {masked(view.invite.email)}, and you&apos;re logged in as {user.email}. Log in with the address it went to, then open the
-          link again.
+          It went to {masked(view.invite.email)}, and you&apos;re logged in as {user.email}. Log in with the address it went to.
         </p>
-        {/* Log in never shows its form to someone logged in, so this logs them out first, then opens it, coming back here. */}
+        {/* Log in never shows its form to someone logged in, so this logs them out first, then opens it, coming back here:
+            the button says so, so nobody is logged out of their own account by a press that said only "Log in". */}
         <form action={logOut.bind(null, login)} className="mt-6">
-          <Button type="submit">Log in with that address</Button>
+          <Button type="submit">Log out and log in with that address</Button>
         </form>
       </>,
     );
