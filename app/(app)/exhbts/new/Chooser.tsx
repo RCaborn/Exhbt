@@ -19,6 +19,7 @@ import type { Format } from "@/lib/exhbt/formats";
 import { whereAPublishedExhbtGoes } from "@/lib/exhbt/publish-words";
 import { WHAT_AN_EXHBT_IS } from "@/lib/exhbt/what-it-is";
 import { portfolioHost, portfolioUrl } from "@/lib/hosts";
+import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import { DraftedArt, LayoutsArt } from "./art";
 import { Glyph } from "./glyphs";
 import "./add-exhbt.css";
@@ -26,16 +27,13 @@ import "./add-exhbt.css";
 /**
  * The Free line, said before anyone starts: on Free an exhbt is private. One component for the chooser and for the
  * draft form, so a Free account reaching either says the same sentence (job 3a; `?start=draft` skips the chooser).
- * While nobody can pay (`paymentsOpen` false, lib/stripe.ts) it says nothing about paying.
+ * While nobody can pay (`paymentsOpen` false, lib/stripe.ts) it says nothing about paying: FREE_STAYS_PRIVATE
+ * (lib/payments.ts), which the list of exhbts and Billing say too.
  */
 export function FreePrivateLine({ paymentsOpen, className = "max-w-2xl" }: { paymentsOpen: boolean; className?: string }) {
   return (
     <Text as="p" weight="semibold" className={className} data-free-private="">
-      {paymentsOpen ? (
-        <>On {PLAN_NAMES.free}, an exhbt stays private: only you can see it until you pay to put it online.</>
-      ) : (
-        <>On {PLAN_NAMES.free}, an exhbt stays private: only you can see it.</>
-      )}
+      {paymentsOpen ? <>On {PLAN_NAMES.free}, an exhbt stays private: only you can see it until you pay to put it online.</> : FREE_STAYS_PRIVATE}
     </Text>
   );
 }
