@@ -412,6 +412,43 @@ test.describe("from a roadmap", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio" })).toBeVisible();
   });
 
+  test("a link back to a saved idea lands on it in the saved list, in view and marked; one that no longer names it marks nothing", async ({ page, hasTouch }) => {
+    // The saved list sends anyone logged out to Log in first, so no logged-out press on it asks for a link; a link that
+    // names a saved idea (lib/roadmap/chosen.ts) lands as an idea's does on its roadmap.
+    await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail("savedmark"))}&next=/account`);
+    await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
+    await page.goto("/dev/plan?plan=premium&next=/roadmap/new");
+    await buildRoadmap(page);
+    await waitForResult(page);
+    await page.goto(`${new URL(page.url()).pathname}?view=projects`);
+    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await hydrated(page);
+    for (let i = 1; i <= 3; i++) {
+      await press(page.getByRole("button", { name: /^Save idea:/ }).first(), hasTouch);
+      await expect(page.getByRole("button", { name: /^Saved:/ })).toHaveCount(i);
+    }
+    await page.goto("/roadmap/saved");
+    const saved = page.getByRole("list", { name: "Saved ideas" }).getByRole("listitem");
+    await expect(saved).toHaveCount(3);
+    // The last one: below the first screen on a laptop and a phone alike.
+    const anchor = (await saved.last().getAttribute("id"))!;
+    const id = anchor.replace(/^idea-/, "");
+    expect(anchor).toBe(ideaAnchor(id));
+    const title = (await saved.last().getByRole("heading", { level: 2 }).innerText()).trim();
+
+    await page.goto(chosenNext({ id, title }, { saved: true }));
+    const chosen = page.locator(`#${anchor}`);
+    await expect(chosen.getByText("You chose this idea.", { exact: true })).toBeVisible();
+    await expect(page.getByText("You chose this idea.")).toHaveCount(1);
+    await expect(chosen.getByRole("button", { name: /^Add as an exhbt/ })).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+    // A check that doesn't match the idea as it is: nothing is marked, and the list is as it was.
+    await page.goto(`/roadmap/saved?${new URLSearchParams({ idea: `${id}.0` })}#${anchor}`);
+    await expect(saved).toHaveCount(3);
+    await expect(page.getByText("You chose this idea.")).toHaveCount(0);
+  });
+
   test("a roadmap made logged in: its email's Add an exhbt opens Add an exhbt itself, with no link to ask for", async ({ page, hasTouch }) => {
     // Only a roadmap with no account yet (its address given at the gate, logged out) sends "Add an exhbt" through the
     // email's own sign-in link.
