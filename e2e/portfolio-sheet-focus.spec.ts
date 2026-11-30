@@ -1,5 +1,6 @@
 import { devices, type Locator, type Page } from "@playwright/test";
 import { FULL } from "./fixtures/portfolio-pages";
+import { closePayments } from "./payments-closed";
 import { READY, expect, fresh, openEditor, safariFocus, setKind, test, uiNow, waitReady } from "./portfolio-editor";
 
 /*
@@ -36,10 +37,11 @@ const photoButton = (page: Page) => page.locator(`${READY} [data-photo-button]`)
 const linksButton = (page: Page) => page.locator(`${READY} [data-tools="contact"]`).getByRole("button", { name: "Your links", exact: true });
 
 /** A brand-new person: no address, no exhbts, on `plan`, in the editor. */
-async function newPerson(page: Page, tag: string, plan: "premium" | "max" = "premium") {
+async function newPerson(page: Page, tag: string, plan: "free" | "premium" | "max" = "premium") {
   await setKind(page, "page");
   const email = `pe-focus-${tag}-${Math.random().toString(36).slice(2, 8)}@example.com`;
-  await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(`/dev/plan?plan=${plan}&next=${encodeURIComponent("/portfolio")}`)}`);
+  const next = plan === "free" ? "/portfolio" : `/dev/plan?plan=${plan}&next=${encodeURIComponent("/portfolio")}`;
+  await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`);
   await waitReady(page);
 }
 
@@ -104,6 +106,8 @@ async function pressAndClose(page: Page, o: Opener, how: "Escape" | "the close b
 const SHARE: Opener = { name: "Share", opener: (p) => toolbar(p).getByRole("button", { name: "Share", exact: true }), open: (p) => sheet(p, "address"), closeButton: true };
 const PHOTO: Opener = { name: "Change your photo", opener: photoButton, open: (p) => sheet(p, "photo"), closeButton: true };
 const TEAM: Opener = { name: "Team projects, in the menu", opener: more, choice: "Team projects", open: (p) => sheet(p, "team") };
+/** On Free while payments aren't open the bar's green button is the next building step, and the address is in the menu (EditorBar.tsx, usePrimary). */
+const CLAIM_IN_MENU: Opener = { name: "Claim your address, in the menu", opener: more, choice: "Claim your address", open: (p) => sheet(p, "address"), closeButton: true };
 
 // Playwright's Pixel 7 (a touch screen, 412 wide, a coarse pointer), in this project's browser.
 const { defaultBrowserType: _browser, ...PHONE } = devices["Pixel 7"];
@@ -135,6 +139,14 @@ function everyOpener() {
       const claim: Opener = { name: "Claim your address", opener: (p) => toolbar(p).getByRole("button", { name: "Claim your address", exact: true }), open: (p) => sheet(p, "address"), closeButton: true };
       await pressAndClose(page, claim, "Escape");
       await pressAndClose(page, claim, "the close button");
+    });
+
+    test("Claim your address in the menu, on Free while payments aren't open: the focus comes back to More", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await closePayments(page);
+      await newPerson(page, "closed-claim", "free");
+      await pressAndClose(page, CLAIM_IN_MENU, "Escape");
+      await pressAndClose(page, CLAIM_IN_MENU, "the close button");
     });
 
     test("the visitor's page: its Claim your address gets the focus back", async ({ page }) => {
@@ -190,6 +202,13 @@ function everyOpener() {
         if (o.closeButton) await pressAndClose(page, o, "the close button", true);
       });
     }
+
+    test("Claim your address in the menu, on Free while payments aren't open: the focus comes back to More", async ({ page }) => {
+      await closePayments(page);
+      await newPerson(page, "closed-claim-ph", "free");
+      await pressAndClose(page, CLAIM_IN_MENU, "Escape", true);
+      await pressAndClose(page, CLAIM_IN_MENU, "the close button", true);
+    });
 
     // Under a finger the bar's menu is a sheet of its own (EditorBar.tsx, `presentation="adaptive"`), and a choice in it
     // opens its sheet while the menu's sheet is still sliding away. The cases above close it the moment it can be seen;

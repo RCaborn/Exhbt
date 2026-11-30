@@ -8,6 +8,7 @@ import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { portfolioKind, portfolioServed } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
+import { paymentsOpen } from "@/lib/stripe";
 import { Builder } from "./Builder";
 import { JobLinksSection } from "./JobLinksSection";
 import { loadPortfolioData } from "./load";
@@ -68,9 +69,11 @@ export default async function BuildPortfolioPage({ searchParams }: { searchParam
   const said = asked.joined ? "joined" : asked.left ? "left" : null;
   // "Hide this" on the first-run strip, read here so neither the loading view nor the editor draws it.
   const stripHidden = stripHiddenFor((await cookies()).get(STRIP_COOKIE)?.value, user.id);
+  // Whether anyone can pay, for the bar's one green button: the editor is drawn in the browser, which cannot read it.
+  const payments = await paymentsOpen();
   return (
     <PortfolioGate
-      data={{ ...data, stripHidden }}
+      data={{ ...data, stripHidden, paymentsOpen: payments }}
       team={<TeamPanel userId={user.id} host={host} said={said} full={asked.full === "1"} />}
       jobLinks={<JobLinksSection compact userId={user.id} />}
     />

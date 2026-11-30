@@ -1,5 +1,6 @@
 import { devices, type Page, type Request, type Route } from "@playwright/test";
 import { FULL } from "./fixtures/portfolio-pages";
+import { closePayments } from "./payments-closed";
 import { READY, expect, fresh, openEditor, saveState, setKind, test, textbox, typeIn, valueAt, waitReady, waitSaved, type Seeded } from "./portfolio-editor";
 
 /*
@@ -331,6 +332,39 @@ test.describe("Words typed just before a link inside the app is followed", () =>
       say("a slow next page, then a reload", facts);
     }
     expect(facts.shown === words || facts.offer === "left", "saved, or kept and offered back").toBe(true);
+  });
+});
+
+test.describe("The bar's green Add an exhbt, on Free while payments aren't open (EditorBar.tsx, usePrimary)", () => {
+  test("words typed just before it is pressed: they wait for the next page, go as the editor goes, and are there when the person comes back", async ({ page }) => {
+    await closePayments(page);
+    await setKind(page, "page");
+    const email = `pe-lv-baradd-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent("/portfolio")}`);
+    await waitReady(page);
+    await warm(page, ["/exhbts/new"]);
+    const add = page.getByRole("toolbar", { name: "Your portfolio" }).getByRole("link", { name: "Add an exhbt", exact: true });
+    await expect(add).toBeVisible();
+    const saves = watchSaves(page);
+    const words = "Typed just before the bar's Add an exhbt";
+    const facts: Record<string, unknown> = {};
+    try {
+      await typeIn(page, HEADLINE, words);
+      // Inside the autosave's wait: nothing of these words has gone yet.
+      facts.sentBeforeTheLink = saves.length;
+      await add.click();
+      await page.waitForURL(/\/exhbts\/new$/, { timeout: 60_000 });
+      facts.landedOn = new URL(page.url()).pathname;
+      facts.serverHasIt = await serverHasIt(page);
+      await settled(saves);
+      facts.saves = told(saves);
+      facts.stored = await storedHeadline(page);
+    } finally {
+      say("the bar's Add an exhbt", facts);
+    }
+    expect(facts.sentBeforeTheLink, "no save had gone when it was pressed").toBe(0);
+    expect(saves.map((s) => s.url), "one save, sent as the editor went: once the next page had come, to its address").toEqual(["/exhbts/new"]);
+    expect(facts.stored).toBe(words);
   });
 });
 
