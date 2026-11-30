@@ -465,14 +465,17 @@ test.describe("the limits on the forms", () => {
   }
 
   /**
-   * One press of Log in, waiting for its answer: the action's POST to /login. "Those details don't match." is on the page
-   * from the first wrong try on, so seeing it proves nothing about this one.
+   * One press of Log in, waiting for its answer: the action's POST to /login, read to its end. "Those details don't
+   * match." is on the page from the first wrong try on, so seeing it proves nothing about this one. Each try starts once
+   * the button is no longer busy with the last: a busy button takes no press (Astryx's Button).
    */
   async function logInOnce(page: Page, identifier: string, password: string) {
+    const button = page.getByRole("button", { name: "Log in" });
+    await expect(button).not.toHaveAttribute("aria-busy", "true");
     await page.getByLabel("Email or username").fill(identifier);
     await page.getByLabel("Password").fill(password);
     const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/login");
-    await page.getByRole("button", { name: "Log in" }).click();
+    await button.click();
     await (await answered).finished();
   }
 
