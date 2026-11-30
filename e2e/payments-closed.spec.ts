@@ -267,18 +267,25 @@ test.describe("Billing and pricing", () => {
     await expect(page.getByRole("button", { name: /^Choose / })).toHaveCount(0);
   });
 
-  test("pricing while payments are closed, logged in: Back to your exhbts in place of Start free", async ({ page }) => {
-    await signInAs(page, freshName("closedprice"), "free");
+  test("pricing while payments are closed is the same logged in: Start free, never Back to your exhbts", async ({ page }) => {
+    // The page never asks who is reading: its header says Log in to everyone, and on www the app's session is never seen.
+    const freeCardLinks = async () =>
+      page
+        .locator('section[aria-labelledby="tier-free"]')
+        .getByRole("link")
+        .evaluateAll((links) => links.map((a) => `${a.textContent?.trim()} -> ${a.getAttribute("href")}`));
     await closePayments(page);
     await page.goto("/pricing");
-    const free = page.locator('section[aria-labelledby="tier-free"]');
-    const back = free.getByRole("link", { name: "Back to your exhbts" });
-    await expect(back).toHaveAttribute("href", "/exhbts");
-    await expect(page.getByRole("link", { name: "Start free" })).toHaveCount(0);
-    await expect(free.getByRole("link", { name: "Build your roadmap" })).toHaveAttribute("href", "/roadmap/new");
+    const loggedOut = await freeCardLinks();
+    expect(loggedOut).toEqual(["Start free -> /login/new", "Build your roadmap -> /roadmap/new"]);
+
+    await signInAs(page, freshName("closedprice"), "free");
+    await page.goto("/pricing");
+    await expect(page.getByRole("heading", { level: 1, name: "Pricing" })).toBeVisible();
+    expect(await freeCardLinks()).toEqual(loggedOut);
+    await expect(page.getByRole("link", { name: "Back to your exhbts" })).toHaveCount(0);
+    await expect(page.locator('section[aria-labelledby="tier-free"]').getByRole("link", { name: "Start free" })).toHaveAttribute("href", "/login/new");
     await expect(priceLinks(page)).toHaveCount(0);
-    await back.click();
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
   });
 
   test("the home page's plans: while payments are closed no Choose and nothing to Billing, each paid plan says so; open, they sell as before", async ({ page }) => {
