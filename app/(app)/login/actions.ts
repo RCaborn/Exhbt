@@ -49,8 +49,8 @@ async function triesFromConnection() {
 
 /**
  * The two counts an email to this address goes in: this connection's, and this connection's with the address (a hash,
- * never the address). `refusal` is what the page says when one is full. `record` counts one email in both; call it
- * only when one goes, and before anything else happens.
+ * never the address). `refusal` is what the page says when one is full. `record` counts one email in both: a link or a
+ * reset as soon as it is allowed, before anything looks the address up; a sign-up's confirmation once it has gone.
  */
 async function emailCounts(address: string) {
   const { connection, pair } = await callerPairHashes("email", address);
