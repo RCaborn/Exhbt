@@ -152,6 +152,8 @@ test.describe("review and publish", () => {
     await list.getByRole("button", { name: "That's right: 18%" }).click();
     await expect(list).toBeHidden();
     await expect(nothing).toBeVisible();
+    // The pressed button went with the list, and the focus stays in the sheet, which is modal: never on the page behind it.
+    await expect.poll(() => s.evaluate((d) => d !== document.activeElement && d.contains(document.activeElement))).toBe(true);
     // The confirmation is a change like any other: Saved once the server has it.
     await expect(saved).toBeVisible();
     await waitSaved(page, id);
