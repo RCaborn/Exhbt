@@ -17,8 +17,9 @@ import { Notice } from "@/components/ui/Notice";
  * (lib/roadmap/chosen.ts for an idea), as its own value; the action runs it through safeNext.
  *
  * Outside a form (`email`), the button draws its own, with the address as a hidden field. Inside another form
- * (`inForm`: the plan editor's, where a nested form isn't allowed) it sends that form with this action instead, as
- * Swap does, and that form carries the address as its one hidden `email` (PlanEditor draws it).
+ * (`inForm`: the plan editor's, where a nested form isn't allowed) it sends that form with this action instead, and
+ * that form carries the address as its one hidden `email` (PlanEditor draws it). A button with an action of its own
+ * is not part of the form's data (React leaves the submitter out then), so there it adds its `next` itself.
  */
 export function EmailLinkButton({
   next,
@@ -36,6 +37,10 @@ export function EmailLinkButton({
   size?: "sm" | "lg";
 } & ({ email: string; inForm?: false } | { inForm: true })) {
   const [state, action, pending] = useActionState<FormState, FormData>(requestLink, undefined);
+  const sendWithNext = (data: FormData) => {
+    data.set("next", next);
+    action(data);
+  };
   const button = (
     <Button
       type="submit"
@@ -43,7 +48,7 @@ export function EmailLinkButton({
       size={size}
       name="next"
       value={next}
-      formAction={where.inForm ? action : undefined}
+      formAction={where.inForm ? sendWithNext : undefined}
       loading={pending}
       label={label}
     >
