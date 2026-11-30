@@ -7,7 +7,8 @@ import { READY, call, expect, fresh, openEditor, setKind, stateNow, test, textbo
 // "On a phone"), on the touch project (a Pixel 7) and the iPhone: each section's and tile's one More
 // button and its sheet of actions, with a one-tap Undo after each; "Reorder sections"; a press-and-hold
 // drag on a section's grip and a tile's, and a swipe off the grips that scrolls; the bar's fold; no
-// sideways scroll at 320, 390 and 412 in every look; 16px fields; and the first-run strip's one line.
+// sideways scroll at 320, 390 and 412 in every look; 16px fields; and the first-run strip's one line, whose
+// Next leaves the optional photo out.
 
 test.skip(({ isMobile }) => !isMobile, "a phone's spec: the touch and iphone projects");
 
@@ -546,7 +547,79 @@ test.describe("The first minute on a phone", () => {
     await expect.poll(async () => page.evaluate(() => Boolean(document.activeElement?.closest("[data-path]")) || Boolean(window.__portfolioEditor!.ui().sheet)), aim).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   });
+
+  test("Next goes the name, the line, the look, then the first exhbt, and never opens the optional photo; Add a photo on the page still adds one", async ({ page }) => {
+    await setKind(page, "page");
+    const email = `pe-phone-next-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent("/portfolio")}`);
+    await waitReady(page);
+    // Every sheet the editor opens from here on, in turn, as the runtime has it. On 30 Nov a new person's walk found Next
+    // opening the optional photo's sheet each time it was pressed, so it never reached the look.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      let last: string | null = null;
+      (window as { __sheetsSeen?: string[] }).__sheetsSeen = seen;
+      setInterval(() => {
+        const now = window.__portfolioEditor?.ui().sheet ?? null;
+        if (now !== last && now) seen.push(now);
+        last = now;
+      }, 25);
+    });
+    const sheetsSeen = () => page.evaluate(() => [...((window as { __sheetsSeen?: string[] }).__sheetsSeen ?? [])]);
+    const strip = page.locator('[data-first-run="narrow"]');
+    const next = strip.getByRole("button", { name: /^Next/ });
+
+    await expect(next).toHaveAccessibleName("Next: Your name");
+    await next.click();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[data-path]")?.getAttribute("data-path") ?? null)).toBe("profile.name");
+    await page.keyboard.type("Mia Lopez");
+
+    await expect(next).toHaveAccessibleName("Next: One line about you");
+    await next.click();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[data-path]")?.getAttribute("data-path") ?? null)).toBe("profile.headline");
+    await page.keyboard.type("Marketing graduate looking for charity work");
+
+    // After the line, the look: the photo is optional, so Next leaves it out.
+    await expect(next).toHaveAccessibleName("Next: Pick a look");
+    await next.click();
+    await expect(page.locator('dialog[data-sheet="look"]')).toBeVisible();
+    await expect.poll(async () => (await page.evaluate(() => window.__portfolioEditor!.ui().sheet))).toBe("look");
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await page.evaluate(() => window.__portfolioEditor!.ui().sheet))).toBe(null);
+
+    // Then the first exhbt: the strip is on its last step, and Next goes to where it goes.
+    await expect(strip).toContainText("Step 3 of 3");
+    await expect(next).toHaveAccessibleName("Next: Show me where it goes");
+    await next.click();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest("#best-work") !== null)).toBe(true);
+    expect(await sheetsSeen(), "the sheets Next opened: the look's alone, and never the photo's").toEqual(["look"]);
+
+    // The photo is still a press away, on the page, and a photo added there is saved on Free.
+    const add = page.locator(`${READY} [data-photo-button]`).getByRole("button", { name: "Add a photo" });
+    await add.scrollIntoViewIfNeeded();
+    await add.click();
+    const sheet = page.locator('dialog[data-sheet="photo"]');
+    await expect(sheet.getByRole("heading", { name: "Add a photo" })).toBeVisible();
+    await sheet.getByTestId("photo-input").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: await png(page) });
+    await expect(sheet.getByRole("status").filter({ hasText: "Photo saved." })).toBeVisible();
+    await expect(page.locator(`${READY} [data-portfolio-home] [data-avatar="photo"]`).first()).toBeVisible();
+    expect(await sheetsSeen(), "the photo's sheet opened once, from Add a photo").toEqual(["look", "photo"]);
+  });
 });
+
+/** A small PNG drawn in the page, for the photo (as e2e/portfolio-bar.spec.ts draws its own). */
+async function png(page: Page): Promise<Buffer> {
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 300;
+    c.height = 300;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#4fe9b4";
+    ctx.fillRect(0, 0, 300, 300);
+    return c.toDataURL("image/png").split(",")[1]!;
+  });
+  return Buffer.from(b64, "base64");
+}
 
 test.describe("Typing on a slow phone", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "CPU throttling is Chromium's");

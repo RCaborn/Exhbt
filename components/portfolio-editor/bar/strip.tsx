@@ -114,7 +114,9 @@ export function StripView({ facts, current, narrow, size, on }: { facts: Facts; 
   const hideButton = <IconButton label={STRIP.hide} tooltip={STRIP.hide} variant="ghost" size={size} icon={<X aria-hidden size={18} />} onClick={press((h) => h.hide())} />;
 
   if (narrow) {
-    const next = step.items.find((i) => !facts[i.id]);
+    // Next goes to what is still to do and leaves out what is optional (the photo), so it goes name, line, look, then
+    // the first exhbt, never back to a photo the person closed. The photo stays a press away: "Add a photo" on the page.
+    const next = step.items.find((i) => !i.optional && !facts[i.id]);
     const go = (h: Handlers, pressed: HTMLElement) => (next ? next.go(h.api, pressed) : step.action ? step.action.go(h.api) : h.view(Math.min(steps.length - 1, current + 1)));
     return (
       <section className="pe-first" aria-label={STRIP.title} data-first-run={on ? "narrow" : undefined} data-step={step.id}>
