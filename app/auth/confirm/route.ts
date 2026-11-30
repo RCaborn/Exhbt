@@ -18,9 +18,11 @@ import { getStore, isSupabaseConfigured } from "@/lib/store";
  * have taken them: the roadmap email's second button after its first, say. Anyone else goes to Log in, with `next`
  * kept, where the notice says what happened and offers a new link. Nothing here looks an address up.
  *
- * When Supabase is busy or out of reach (supabaseBusy: a 429, a 5xx, no answer), the link was not used (certainly after
- * a 429), so it still works. Someone logged in goes on to `next` as before; anyone else goes to Log in with `error=busy`,
- * whose notice says to open the link again in a minute and offers no new one, which would stop this one.
+ * When Supabase is busy or out of reach (supabaseBusy: a 429, a 5xx, no answer), whether the link works isn't known:
+ * after a 429 nothing was checked, so it is as it was (working, or already used, replaced or run out), and after a 5xx
+ * or no answer even that isn't certain. Someone logged in goes on to `next` as before; anyone else goes to Log in with
+ * `error=busy`, whose notice says to open the link again in a minute and offers no new one, which would stop this one
+ * if it still works.
  */
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
@@ -47,8 +49,8 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * The account the link logs in to, with the session started; "busy" when Supabase was busy or out of reach, so the link
- * was not used; or null when the link doesn't verify.
+ * The account the link logs in to, with the session started; "busy" when Supabase was busy or out of reach, so whether
+ * the link works isn't known; or null when the link doesn't verify.
  */
 async function verified(type: EmailOtpType, tokenHash: string): Promise<{ id: string; email: string; created_at?: string } | "busy" | null> {
   const sb = await supabaseServer();

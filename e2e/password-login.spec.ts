@@ -271,13 +271,16 @@ test("a link from our emails that doesn't verify: logged in, it goes on to next;
   await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio" })).toBeVisible();
 });
 
-test("a link Supabase was too busy to check says it still works, and its notice offers no new link, which would stop it", async ({ page }) => {
+test("a link Supabase was too busy to check: Log in says to open it again in a minute, never that it still works, and its notice offers no new link", async ({ page }) => {
   // Where /auth/confirm sends someone logged out when Supabase answers a link with a 429 or a 5xx, or not at all
-  // (lib/auth-errors.ts): the link was not used. This server has no Supabase, so the page is opened as it sends them.
+  // (lib/auth-errors.ts): whether the link works isn't known then. It may still work (a 429 checked nothing), or it may
+  // have been used, replaced or run out already. This server has no Supabase, so the page is opened as it sends them.
   await page.goto(`/login?${new URLSearchParams({ error: "busy", next: "/exhbts/new" })}`);
   const notice = page.getByRole("alert").filter({ hasText: "We couldn’t check that link" });
-  await expect(notice).toHaveText("We couldn’t check that link just now. It still works: wait a minute, then open it again from your email.");
-  // Nothing to press on it: a new link would stop the one that still works (an account has one working link at a time).
+  await expect(notice).toHaveText("We couldn’t check that link just now. Wait a minute, then open it again from your email.");
+  // It may already have stopped, so nothing on the page says it still works.
+  await expect(page.getByText(/still works/i)).toHaveCount(0);
+  // Nothing to press on it: a new link would stop this one if it still works (an account has one working link at a time).
   await expect(notice.getByRole("link")).toHaveCount(0);
   await expect(notice.getByRole("button")).toHaveCount(0);
   await expect(page.getByText(/That link has been used/)).toHaveCount(0);
