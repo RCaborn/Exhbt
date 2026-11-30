@@ -7,7 +7,7 @@ import { isPlaceholderPrice, PAYMENTS_DEV_COOKIE, paymentsOpenFor, type PaymentS
 import { ADD, ADD_EXHBT, DRAFT_WITH_AI } from "./add-exhbt";
 import { signInAs } from "./editor";
 import { buildRoadmap, waitForResult } from "./helpers";
-import { closePayments, freeEndingWhileClosed, freshEmail, nameCardWithNoName, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
+import { closePayments, freeEndingAfterAFailedSave, freeEndingWaitsForTheSave, freeEndingWhileClosed, freshEmail, nameCardWithNoName, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
 import { freshName, openDoc } from "./page-editor";
 import { setKind, waitReady as waitPortfolioEditor } from "./portfolio-editor";
 
@@ -96,6 +96,14 @@ test.describe("the development switch", () => {
 test.describe("the exhbt editor", () => {
   test("Free's publish step: Saved, only you can see it, payments aren't open yet, back to your exhbts; no price", async ({ page }) => {
     await freeEndingWhileClosed(page);
+  });
+
+  test("Free's publish step says Saved only once the server has a change typed just before it opened", async ({ page }) => {
+    await freeEndingWaitsForTheSave(page);
+  });
+
+  test("after a failed save, Free's publish step says Not saved with Retry, never Saved, until Retry saves it", async ({ page }) => {
+    await freeEndingAfterAFailedSave(page);
   });
 
   test("at the portfolio switch, the finish's Free version has no upgrade, says payments aren't open, and goes back to the portfolio", async ({ page }) => {

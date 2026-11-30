@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { CopyLink } from "@/components/ui/CopyLink";
 import { pathOfNumber } from "@/lib/exhbt/verify";
 import type { FieldPath } from "@/components/portfolio/page-ctx";
-import { useEnv, useIssues, useRuntime, useSave, useUi, type PageEditorProps } from "../context";
+import { STALE_EDITOR, useEnv, useIssues, useRuntime, useSave, useUi, type PageEditorProps } from "../context";
 import { Suggestions } from "../topbar/Suggestions";
 import { useFiles } from "../files";
 import { noteSaved } from "../pending";
@@ -41,7 +41,8 @@ import "../css/sheets.css";
  * exhbt that is already live says so here, in the sheet. On a plan that can't publish, with the portfolio switch
  * on, the sheet is the finish's Free version: saved as a draft only they can see, and the upgrade once.
  * While payments aren't open (`paymentsOpen` false, from the edit page) nothing here offers a price: on Free the
- * sheet ends on what there is to fix, "Saved. Only you can see it." and the way back (FreeEnding, below).
+ * sheet ends on what there is to fix, whether it is saved ("Saved. Only you can see it." once it is) and the way
+ * back (FreeEnding, below).
  */
 export function PublishSheet(): ReactNode {
   return (
@@ -334,22 +335,48 @@ function FixLine({ count, onShow }: { count: number; onShow: () => void }) {
 
 /**
  * Free's ending while payments aren't open (lib/stripe.ts paymentsOpen): there is nothing to buy, so no price and no
- * upgrade. What there is to fix, as the paid sheet says it (nothing when there is nothing); that the exhbt is saved and
- * only its owner sees it; that payments aren't open; and the way back to the list, as the bar's own "Your exhbts".
- * The last change is sent as it opens, so "Saved." is true by the time it is read.
+ * upgrade. What there is to fix, as the paid sheet says it (nothing when there is nothing); whether the exhbt is saved,
+ * in the top bar's words (topbar/SaveStatus.tsx); that payments aren't open; and the way back to the list, as the bar's
+ * own "Your exhbts". The last change is sent as it opens, and "Saved. Only you can see it." waits until the server has
+ * it: "Saving…" until then, and after a failed save the bar's "Not saved" words with Retry (or Reload) instead.
  */
 function FreeEnding() {
-  const { save } = useRuntime();
+  const { save: saveAtom } = useRuntime();
+  const { status, flush } = useSave();
   const issues = useIssues();
   const showMe = useShowMe();
   const first = issues.all[0];
   useEffect(() => {
-    void save.get().flush();
-  }, [save]);
+    void saveAtom.get().flush();
+  }, [saveAtom]);
+  const failed = status.state === "error";
+  const stale = failed && status.error === STALE_EDITOR;
+  const saved =
+    status.state === "saved"
+      ? "Saved. Only you can see it."
+      : !failed
+        ? "Saving…"
+        : stale
+          ? STALE_EDITOR
+          : `Not saved. Kept in this browser.${status.error ? ` ${status.error}` : ""}`;
   return (
     <div className="xe-sheet-stack" data-free-ending="">
       {first && <FixLine count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
-      <h3 className="text-[1.25rem]">Saved. Only you can see it.</h3>
+      {/* Said as it changes: the bar's own live region is behind this sheet, which is modal. */}
+      <div aria-live="polite">
+        <h3 className="text-[1.25rem]">{saved}</h3>
+      </div>
+      {failed && (
+        <div>
+          {stale ? (
+            <Button onClick={() => window.location.reload()}>Reload</Button>
+          ) : (
+            <Button variant="danger" onClick={() => void flush()}>
+              Retry
+            </Button>
+          )}
+        </div>
+      )}
       <p className="text-graphite">{PAYMENTS_NOT_OPEN}</p>
       <div>
         <Button href="/exhbts" variant="primary">

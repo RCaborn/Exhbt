@@ -1,9 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Request } from "@playwright/test";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { openBankingDoc } from "../lib/exhbt/sample";
 import { PAYMENTS_NOT_OPEN } from "../lib/payments";
 import { ADD, startBlank } from "./add-exhbt";
-import { allowEditOnly, boxes, canon, differences, docNow, freshName, openDoc, READY, readStored, seeAsVisitor, settle, waitReady } from "./page-editor";
+import { allowEditOnly, boxes, canon, differences, docNow, freshName, openDoc, READY, readStored, seeAsVisitor, settle, typeIn, waitReady } from "./page-editor";
 
 /*
  * The site as it is while nobody can pay (lib/stripe.ts paymentsOpen). The test server's Stripe settings are set, so
@@ -62,6 +62,69 @@ export async function freeEndingWhileClosed(page: Page) {
   expect(fixBox!.y).toBeLessThan(headingBox!.y);
   await s.getByRole("button", { name: "Show me" }).click();
   await expect(s).toBeHidden();
+}
+
+/** Only the editor's saves: its server action, a POST to the edit page itself. */
+const isSave = (req: Request) => req.method() === "POST" && Boolean(req.headers()["next-action"]);
+
+/**
+ * Free's publish step with payments closed says "Saved." only once the server has the last change. Here the change is
+ * typed just before Review and publish, and its save is held: the sheet says "Saving…", as the top bar does, and
+ * nothing says Saved until the save lands; then the stored copy, read once as the heading shows, has the change.
+ */
+export async function freeEndingWaitsForTheSave(page: Page) {
+  await closePayments(page);
+  const { id } = await openDoc(page, freshName("freesave"), openBankingDoc as ExhbtDoc, { plan: "free" });
+  const edit = `**/exhbts/${id}/edit`;
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let saves = 0;
+  await page.route(edit, async (route) => {
+    if (!isSave(route.request())) return route.continue();
+    saves += 1;
+    await held;
+    return route.continue();
+  });
+  const title = "Shorter lunch queues, typed last";
+  await typeIn(page, "title", title);
+  await page.getByRole("button", { name: "Review and publish" }).click();
+  const s = sheet(page);
+  await expect(s).toBeVisible();
+  await expect(s.getByRole("heading", { level: 3, name: "Saving…" })).toBeVisible();
+  await expect.poll(() => saves).toBeGreaterThan(0);
+  await expect(s.getByText(/Saved\./)).toHaveCount(0);
+  await expect(s.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+  release();
+  await expect(s.getByRole("heading", { level: 3, name: "Saved. Only you can see it." })).toBeVisible();
+  expect((await readStored(page, id)).working.title).toBe(title);
+  await page.unroute(edit);
+}
+
+/**
+ * A save that fails (the connection drops for every try) never ends on "Saved.": the sheet says what the top bar says,
+ * "Not saved. Kept in this browser." and why, with Retry; the stored copy does not have the change. Once the connection
+ * is back, Retry saves it, and only then does the sheet say "Saved. Only you can see it.".
+ */
+export async function freeEndingAfterAFailedSave(page: Page) {
+  await closePayments(page);
+  const { id } = await openDoc(page, freshName("freefail"), openBankingDoc as ExhbtDoc, { plan: "free" });
+  const edit = `**/exhbts/${id}/edit`;
+  await page.route(edit, (route) => (isSave(route.request()) ? route.abort() : route.continue()));
+  const title = "A change the server never had";
+  await typeIn(page, "title", title);
+  await page.getByRole("button", { name: "Review and publish" }).click();
+  const s = sheet(page);
+  await expect(s).toBeVisible();
+  // The editor tries three times, a little apart, before it says the save failed.
+  await expect(s.getByRole("heading", { level: 3, name: "Not saved. Kept in this browser. Couldn't reach the server." })).toBeVisible({ timeout: 20_000 });
+  await expect(s.getByText(/Saved\./)).toHaveCount(0);
+  await expect(s.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+  expect((await readStored(page, id)).working.title).not.toBe(title);
+
+  await page.unroute(edit);
+  await s.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(s.getByRole("heading", { level: 3, name: "Saved. Only you can see it." })).toBeVisible();
+  expect((await readStored(page, id)).working.title).toBe(title);
 }
 
 /**
