@@ -257,7 +257,7 @@ test.describe("roadmap to exhbt", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
 
     // Signed out: a way to make an account, then back here (e2e/ways-in.spec.ts follows it through).
-    await expect(page.getByRole("link", { name: /Create an account to add this as an exhbt/ }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /Create an account to add it as an exhbt/ }).first()).toBeVisible();
     await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(new URL(roadmapUrl).pathname + "?view=projects")}`);
     const first = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Add as an exhbt/ }) }).first();
     const title = (await first.getByRole("heading", { level: 2 }).innerText()).trim();

@@ -41,12 +41,12 @@ export function BuildThis({
 }) {
   if (build.state === "signed-out") {
     const next = savedId ? "/roadmap/saved" : `/roadmap/${roadmapId}?view=projects`;
-    // A button keeps to one line and cuts off what doesn't fit, and the whole sentence is wider than an idea's card on a
-    // phone, so a phone shows a shorter one. The accessible name is the whole sentence at every width.
+    // A button keeps to one line and cuts off what doesn't fit. The whole sentence (about 350px) is wider than an idea's
+    // card on a phone (about 240px at 360px wide), so a phone shows its start, which fits; the accessible name is the
+    // whole sentence and the idea's title, so it holds the words shown at every width (WCAG 2.5.3).
     return (
-      <Button href={signUpHref(next, build.email)} size="sm" label={`Create an account to add this as an exhbt: ${title}`}>
-        <span className="sm:hidden">Create an account to add it</span>
-        <span className="max-sm:hidden">Create an account to add this as an exhbt</span>
+      <Button href={signUpHref(next, build.email)} size="sm" label={`Create an account to add it as an exhbt: ${title}`}>
+        Create an account to add it<span className="max-sm:hidden"> as an exhbt</span>
       </Button>
     );
   }

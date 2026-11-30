@@ -11,7 +11,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 
 /**
  * `email`: an address to start with, from the address (lib/auth-links.ts): the roadmap gate's "Create an account", an
- * idea's "Create an account to add this as an exhbt", or "Check your email". It only fills the field.
+ * idea's "Create an account to add it as an exhbt", or "Check your email". It only fills the field.
  */
 export function SignupForm({ next, email }: { next: string; email?: string }) {
   const [state, action] = useActionState<FormState, FormData>(signup, undefined);

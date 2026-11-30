@@ -101,12 +101,17 @@ test.describe("from a roadmap", () => {
     await unlockProjects(page, { email, name: "Tom Reid" });
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
 
-    // Its whole sentence is its name; a phone shows a shorter one, and neither is cut off.
-    const idea = page.getByRole("link", { name: /^Create an account to add this as an exhbt: / }).first();
+    // Its name is the whole sentence and the idea; a phone shows the sentence's start, and no words are cut off, here
+    // or on a phone 360px wide, the narrowest in common use.
+    const idea = page.getByRole("link", { name: /^Create an account to add it as an exhbt: / }).first();
     await expect(idea).toBeVisible();
-    const phone = (page.viewportSize()?.width ?? 1440) < 640;
-    await expect(idea).toHaveText(phone ? "Create an account to add it" : "Create an account to add this as an exhbt", { useInnerText: true });
+    const size = page.viewportSize()!;
+    await expect(idea).toHaveText(size.width < 640 ? "Create an account to add it" : "Create an account to add it as an exhbt", { useInnerText: true });
     expect(await wordsOf(idea)).toEqual({ measured: true, cutOff: false });
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expect(idea).toHaveText("Create an account to add it", { useInnerText: true });
+    expect(await wordsOf(idea)).toEqual({ measured: true, cutOff: false });
+    await page.setViewportSize(size);
     await expect(page.getByText(/Sign in to add/)).toHaveCount(0);
 
     await press(idea, hasTouch);
