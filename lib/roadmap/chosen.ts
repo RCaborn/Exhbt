@@ -4,7 +4,8 @@
  *  - in the query, `idea`: its id and a short check of its title. The page reads it on the server and marks that idea's
  *    card as the one chosen. A swap keeps the slot's id and changes what is in it (swapProjectIdea, lib/store.ts), so the
  *    title is checked too: a slot swapped since then is not marked. Nothing else is read from it, and it is never printed;
- *  - in the fragment, the card's anchor, so the browser opens the page scrolled to that card, on a phone as on a laptop.
+ *  - in the fragment, the anchor on the card's line and buttons (IdeaCard), so the browser opens the page with them in
+ *    view, on a phone as on a laptop.
  * Pure, so the pages, the client parts and the tests share it.
  */
 type Idea = { id: string; title: string };
@@ -19,7 +20,7 @@ function titleCheck(title: string): string {
   return (h >>> 0).toString(36);
 }
 
-/** The id of an idea's card on the page, which the fragment of a link back to it names. */
+/** The id of an idea's line and buttons on its card (IdeaCard's `anchor`), which the fragment of a link back to it names. */
 export const ideaAnchor = (id: string) => `idea-${id}`;
 
 /** What a link back to an idea carries as `idea`. */

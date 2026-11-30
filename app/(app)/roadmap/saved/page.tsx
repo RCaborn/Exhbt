@@ -22,9 +22,10 @@ export const dynamic = "force-dynamic";
 /**
  * Saved ideas (decision 0010): the ideas a person kept from every roadmap, each with the job it
  * came from, filterable by job (?job=). On Free there is nothing to save to, so it offers the
- * upgrade; ideas saved before a downgrade stay listed. Each idea's card is the anchor a link back to it names, and
- * `?idea=` marks the one that link chose (lib/roadmap/chosen.ts). The page sends anyone logged out to Log in first, so
- * no logged-out press on it asks for a link; a link that names a saved idea lands here all the same.
+ * upgrade; ideas saved before a downgrade stay listed. Each idea's line and buttons are the anchor a link back to it
+ * names (IdeaCard), and `?idea=` marks the one that link chose (lib/roadmap/chosen.ts). The page sends anyone logged
+ * out to Log in first, so no logged-out press on it asks for a link; a link that names a saved idea lands here all the
+ * same.
  */
 export default async function SavedIdeasPage({
   searchParams,
