@@ -11,7 +11,7 @@ import { editorKind } from "@/lib/editor-kind-server";
 import { ENTITLEMENTS } from "@/lib/entitlements";
 import { offeredIn } from "@/lib/exhbt/formats";
 import { signedFileUrl } from "@/lib/files";
-import { canCreateExhbt, canPublish, getPlan } from "@/lib/plan";
+import { canPublish, getPlan, roomToStart } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { isPhase2Enabled } from "@/lib/site";
@@ -59,7 +59,8 @@ export default async function NewExhbtPage({ searchParams }: { searchParams: Pro
 
   const store = getStore();
   const [plan, exhbts] = await Promise.all([getPlan(user.id), store.listExhbts(user.id)]);
-  const room = canCreateExhbt(plan, exhbts);
+  // While nobody can pay, the full plan's reason says how to make room and offers no plan (roomToStart, lib/plan.ts).
+  const room = await roomToStart(plan, exhbts);
   const portfolioFirst = (await portfolioKind(await isAdmin(user))) === "page";
   if (!room.ok) return <NoRoom reason={room.reason} upgradeTo={room.upgradeTo} portfolioFirst={portfolioFirst} />;
 

@@ -242,7 +242,11 @@ function WhereItEndsUp({ where }: { where: Where }) {
   );
 }
 
-/** No room on the plan for another exhbt: the upgrade offer, as the list of exhbts shows it. */
+/**
+ * No room on the plan for another exhbt: the plan's reason, with the upgrade offer the list of exhbts shows while anyone
+ * can pay. While nobody can pay, the reason says how to make room and there is no offer (`upgradeTo` is left out,
+ * roomToStart in lib/plan.ts); the way back to the list, where an exhbt is deleted, is above it.
+ */
 export function NoRoom({ reason, upgradeTo, portfolioFirst = false }: { reason: string; upgradeTo?: Plan; portfolioFirst?: boolean }) {
   return (
     <AddFrame>

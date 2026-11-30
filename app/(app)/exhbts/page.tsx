@@ -13,7 +13,7 @@ import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { ENTITLEMENTS, PLAN_NAMES } from "@/lib/entitlements";
 import { headlineFor } from "@/lib/exhbt/headline";
-import { FREE_STAYS_PRIVATE } from "@/lib/payments";
+import { FREE_STAYS_PRIVATE, fullWhileClosed } from "@/lib/payments";
 import { canCreateExhbt, getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
@@ -26,17 +26,6 @@ export const metadata: Metadata = { title: "Your exhbts", robots: { index: false
 export const dynamic = "force-dynamic";
 
 const updated = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-
-/**
- * A full plan while nobody can pay: how many exhbts it holds and that deleting makes room, with no move to a bigger
- * plan (the plan rule's own reason offers one, lib/plan-rules.ts canCreateExhbt, and nobody can take it). Its last
- * words are the rule's own for the biggest plan. The figure is the plan's (lib/entitlements.ts); over it, after a move
- * to a smaller plan, it says how many to delete.
- */
-function fullWhileClosed(max: number, count: number): string {
-  const over = count - max + 1;
-  return `Your plan holds ${max} ${max === 1 ? "exhbt" : "exhbts"}. Delete ${over > 1 ? over : count === 1 ? "it" : "one"} to start another.`;
-}
 
 /** A person's exhbts, in portfolio order: start one, open one, reorder, delete. Then the team projects they're on. */
 export default async function ExhbtsPage({ searchParams }: { searchParams: Promise<{ joined?: string; left?: string; full?: string }> }) {

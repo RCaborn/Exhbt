@@ -7,7 +7,7 @@
  * placeholders ("price_REPLACE_WITH_PREMIUM"), which nobody can buy, so with them payments are closed even once the
  * keys are set.
  *
- * It also owns the two sentences the site says in place of a price while nobody can pay.
+ * It also owns the sentences the site says in place of a price while nobody can pay.
  */
 
 import { PLAN_NAMES } from "./entitlements";
@@ -21,6 +21,18 @@ export const PAYMENTS_NOT_OPEN = "Payments aren’t open yet.";
  * where they would otherwise offer Premium. With payments open the chooser adds how that changes.
  */
 export const FREE_STAYS_PRIVATE = `On ${PLAN_NAMES.free}, an exhbt stays private: only you can see it.`;
+
+/**
+ * A full plan while nobody can pay: how many exhbts it holds and how to make room, with no move to a bigger plan (the
+ * plan rule's own reason offers one, lib/plan-rules.ts canCreateExhbt, and nobody can take it). Its last words are the
+ * rule's own for the biggest plan. The figure is the plan's (lib/entitlements.ts); over it, after a move to a smaller
+ * plan, it says how many to delete. Every screen that would give the rule's reason gives this in its place
+ * (roomToStart, lib/plan.ts), and the list of exhbts says it under the list.
+ */
+export function fullWhileClosed(max: number, count: number): string {
+  const over = count - max + 1;
+  return `Your plan holds ${max} ${max === 1 ? "exhbt" : "exhbts"}. Delete ${over > 1 ? over : count === 1 ? "it" : "one"} to start another.`;
+}
 
 /** The four Stripe settings (docs/phase-2.md section 2), as they are set, if they are. */
 export type PaymentSettings = {

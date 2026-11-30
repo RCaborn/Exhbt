@@ -4,7 +4,7 @@ import { ConfirmAction } from "@/components/editor/ConfirmAction";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
 import { joinRequestsFor } from "@/lib/duplicates";
-import { canCreateExhbt, getPlan } from "@/lib/plan";
+import { getPlan, roomToStart } from "@/lib/plan";
 import { getStore } from "@/lib/store";
 import { membershipsFor } from "@/lib/team";
 
@@ -58,7 +58,8 @@ type TeamProps = { userId: string; host: string | null; said: "joined" | "left" 
 export async function TeamProjects({ userId, host, said, full }: TeamProps): Promise<ReactNode> {
   const [plan, exhbts, memberships] = await Promise.all([getPlan(userId), getStore().listExhbts(userId), membershipsFor(userId, host)]);
   if (memberships.length === 0 && !said) return null;
-  const room = canCreateExhbt(plan, exhbts);
+  // While nobody can pay, the refusal's reason says how to make room and offers no plan (roomToStart, lib/plan.ts).
+  const room = await roomToStart(plan, exhbts);
   return (
     <>
       {said && (

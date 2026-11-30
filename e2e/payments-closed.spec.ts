@@ -4,7 +4,7 @@ import { ENTITLEMENTS, ORIGINALITY_CHECK_LIVE, PLAN_NAMES } from "../lib/entitle
 import { openBankingDoc } from "../lib/exhbt/sample";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { isPlaceholderPrice, PAYMENTS_DEV_COOKIE, paymentsOpenFor, type PaymentSettings } from "../lib/payments";
-import { ADD, ADD_EXHBT, DRAFT_WITH_AI, startBlank } from "./add-exhbt";
+import { ADD, ADD_EXHBT, BUILD_IT_YOURSELF, DRAFT_WITH_AI, startBlank } from "./add-exhbt";
 import { signInAs } from "./editor";
 import { buildRoadmap, waitForResult } from "./helpers";
 import {
@@ -307,6 +307,89 @@ test.describe("adding an exhbt and the list", () => {
       `Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${have - n + 1} to start another.`,
     ]);
     await expect(page.locator("#main").getByText(new RegExp(`\\b${PLAN_NAMES.premium}\\b`))).toHaveCount(0);
+  });
+});
+
+test.describe("starting another on a full plan", () => {
+  /** The rule's reason for a full Free plan while nobody can pay (lib/payments.ts fullWhileClosed): no move up. */
+  const n = ENTITLEMENTS.free.exhbts;
+  const MAKE_ROOM = `Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${n === 1 ? "it" : "one"} to start another.`;
+
+  test("the chooser, the layouts and the upload form say how to make room, with no plan offered and nothing withdrawn", async ({ page }) => {
+    const username = freshName("closednoroom");
+    expect((await page.request.get(`/dev/portfolio?username=${username}&plan=free&count=${n}`, { maxRedirects: 0 })).status()).toBe(307);
+    await closePayments(page);
+    await page.goto(`/auth/dev?email=${username}@example.com&next=/exhbts`);
+    const main = page.locator("#main");
+    for (const address of [ADD_EXHBT, BUILD_IT_YOURSELF]) {
+      await page.goto(address);
+      await expect(page.getByRole("heading", ADD.chooserHeading)).toBeVisible();
+      const prompt = page.getByTestId("upgrade-prompt");
+      await expect(prompt).toHaveText(MAKE_ROOM);
+      await expect(prompt.getByRole("link")).toHaveCount(0);
+      await expect(main.getByText(/move to/i)).toHaveCount(0);
+      await expect(main.getByText(PAYMENTS_NOT_OPEN)).toHaveCount(0);
+      await expect(priceLinks(page)).toHaveCount(0);
+      // Nothing to start here, and the way back is to the list, where an exhbt is deleted.
+      await expect(page.locator("[data-way], [data-layout]")).toHaveCount(0);
+      await expect(main.getByRole("link", { name: "Your exhbts", exact: true })).toHaveAttribute("href", "/exhbts");
+    }
+    await axe(page);
+    // The upload form's refusal, the same words (lib/drafting.ts).
+    await page.goto(DRAFT_WITH_AI);
+    await expect(page.getByRole("alert").filter({ hasText: MAKE_ROOM })).toBeVisible();
+    await expect(main.getByText(/move to/i)).toHaveCount(0);
+    await expect(main.getByText(PAYMENTS_NOT_OPEN)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Draft my exhbt" })).toHaveCount(0);
+
+    // With payments open, as before: the rule's own reason, with its move up.
+    expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
+    await page.goto(ADD_EXHBT);
+    await expect(page.getByTestId("upgrade-prompt")).toContainText(`Delete one, or move to ${PLAN_NAMES.premium}`);
+  });
+
+  test("a team project's Make my own refused on a full Free plan: the alert says how to make room, with no plan offered", async ({ page }) => {
+    const own = freshName("closedteamown");
+    const mate = `${freshName("closedteammate")}@example.com`;
+    expect((await page.request.get(`/dev/portfolio?username=${own}&plan=premium&count=1`, { maxRedirects: 0 })).status()).toBe(307);
+    expect((await page.request.get(`/dev/portfolio?username=${mate.split("@")[0]}&plan=free&count=${n}`, { maxRedirects: 0 })).status()).toBe(307);
+
+    // The owner invites the teammate to their exhbt.
+    await page.goto(`/auth/dev?email=${own}@example.com&next=/exhbts`);
+    const id = (await page.getByRole("link", { name: /^Edit / }).first().getAttribute("href"))!.match(/\/exhbts\/([0-9a-f-]{36})/)![1];
+    await page.goto(`/exhbts/${id}/team`);
+    await expect(page.locator("form[data-ready=true]")).toBeAttached();
+    await page.getByLabel("Their email address").fill(mate);
+    await page.getByRole("button", { name: "Send invite" }).click();
+    await expect(page.locator("#invite-result")).toHaveText(`Invite sent to ${mate}.`);
+    await page.goto("/dev/emails");
+    await page.getByRole("link", { name: new RegExp(`to ${mate.replace(/[+.]/g, "\\$&")}`) }).first().click();
+    const accept = new URL((await page.frameLocator("iframe").getByRole("link", { name: "Accept the invite" }).getAttribute("href"))!);
+
+    // The teammate, on Free with its exhbt, joins: a full plan has no Make my own, and the card says why.
+    await page.goto(`/auth/dev?email=${encodeURIComponent(mate)}&next=${encodeURIComponent(accept.pathname + accept.search)}`);
+    await expect(page.locator("form[data-ready=true]")).toBeAttached();
+    await page.getByLabel("Your name, as it shows on the project").fill("Dev Patel");
+    await page.getByRole("button", { name: "Join the team" }).click();
+    await page.waitForURL(/\/exhbts\?joined=1/);
+    const team = page.locator("#team-projects");
+    await expect(team.getByText("Your plan is full, so you can't make your own exhbt of this yet.")).toBeVisible();
+
+    // Make my own refused (?full=1, app/(app)/team/actions.ts) while payments are closed: how to make room, no plan, and
+    // nothing on the page offers a move and withdraws it.
+    await closePayments(page);
+    await page.goto("/exhbts?full=1");
+    const alert = team.getByRole("alert");
+    await expect(alert).toHaveText(MAKE_ROOM);
+    await expect(alert.getByRole("link")).toHaveCount(0);
+    await expect(page.locator("#main").getByText(/move to/i)).toHaveCount(0);
+    await expect(page.locator("#main").getByText(PAYMENTS_NOT_OPEN)).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
+
+    // With payments open, as before.
+    expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
+    await page.goto("/exhbts?full=1");
+    await expect(team.getByRole("alert")).toContainText(`move to ${PLAN_NAMES.premium}`);
   });
 });
 
