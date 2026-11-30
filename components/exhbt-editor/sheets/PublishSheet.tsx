@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type HTMLAttributes, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
 import { publishExhbt, unpublishExhbt } from "@/app/(app)/exhbts/[id]/actions";
 import { confirmNumber, unverifiedOf } from "@/components/editor/model";
@@ -363,6 +363,10 @@ function NumbersToCheck() {
  * Opening it is pressing "Review", so it counts as trying, as Publish does in the paid sheet (`setTried`): from then
  * the bar's "things to fix" lists every one, and its count is the one said here. The sheet draws this only while
  * it is open (ui/Sheet.tsx), so a page is never marked up before Review is pressed.
+ *
+ * "That's right" takes its number off the list, and its button with it, so the focus would leave this sheet, which is
+ * modal, for the page behind. It goes instead to the review part above the heading ("Nothing to fix.", or what is
+ * left to fix or check), which a screen reader reads as it takes the focus.
  */
 function FreeEnding() {
   const { save: saveAtom } = useRuntime();
@@ -372,13 +376,25 @@ function FreeEnding() {
   const showMe = useShowMe();
   const first = issues.all[0];
   // A flagged number is something to check before the exhbt could go live, as the bar's "1 number to check" says.
-  const flagged = useDoc((d) => unverifiedOf(d).length > 0);
+  const flags = useDoc((d) => unverifiedOf(d).length);
+  const flagged = flags > 0;
+  const review = useRef<HTMLDivElement>(null);
+  const flagsBefore = useRef(flags);
   useEffect(() => {
     void saveAtom.get().flush();
   }, [saveAtom]);
   useEffect(() => {
     setTried(true);
   }, [setTried]);
+  useEffect(() => {
+    const fewer = flags < flagsBefore.current;
+    flagsBefore.current = flags;
+    const part = review.current;
+    if (!fewer || !part) return;
+    const at = document.activeElement;
+    if (at && at !== document.body && part.closest("dialog")?.contains(at)) return;
+    part.focus();
+  }, [flags]);
   const failed = status.state === "error";
   const stale = failed && status.error === STALE_EDITOR;
   const saved =
@@ -391,13 +407,15 @@ function FreeEnding() {
           : `Not saved. Kept in this browser.${status.error ? ` ${status.error}` : ""}`;
   return (
     <div className="xe-sheet-stack" data-free-ending="">
-      {first && <FixLine review count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
-      <NumbersToCheck />
-      {!first && !flagged && (
-        <p className="text-sm text-graphite" data-nothing-to-fix="">
-          Nothing to fix.
-        </p>
-      )}
+      <div ref={review} tabIndex={-1} className="xe-sheet-stack" data-review="">
+        {first && <FixLine review count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
+        <NumbersToCheck />
+        {!first && !flagged && (
+          <p className="text-sm text-graphite" data-nothing-to-fix="">
+            Nothing to fix.
+          </p>
+        )}
+      </div>
       {/* Said as it changes: the bar's own live region is behind this sheet, which is modal. */}
       <div aria-live="polite">
         <h3 className="text-[1.25rem]">{saved}</h3>
