@@ -106,7 +106,7 @@ test.describe("the top bar", () => {
     const notice = page.locator("[data-first-draft]");
     await expect(notice).toBeVisible();
     await expect(notice).toContainText("Here's your first draft.");
-    await expect(notice).toContainText("We wrote it from your files and nothing else. Click any part to change it, check each number, then press Review and publish.");
+    await expect(notice).toContainText("We wrote it from your files and nothing else. Press any part to change it, check each number, then press Review and publish.");
     // Chrome: under the bar and outside the page.
     expect(await notice.evaluate((el) => !!el.closest("article"))).toBe(false);
     // Its words are not in a live region of their own (they are said once, with the layout line).
