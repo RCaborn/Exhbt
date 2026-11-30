@@ -4,11 +4,11 @@ import { ENTITLEMENTS, ORIGINALITY_CHECK_LIVE, PLAN_NAMES } from "../lib/entitle
 import { openBankingDoc } from "../lib/exhbt/sample";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { isPlaceholderPrice, PAYMENTS_DEV_COOKIE, paymentsOpenFor, type PaymentSettings } from "../lib/payments";
-import { ADD, ADD_EXHBT, DRAFT_WITH_AI } from "./add-exhbt";
+import { ADD, ADD_EXHBT, DRAFT_WITH_AI, startBlank } from "./add-exhbt";
 import { signInAs } from "./editor";
 import { buildRoadmap, waitForResult } from "./helpers";
 import { closePayments, freeEndingAfterAFailedSave, freeEndingWaitsForTheSave, freeEndingWhileClosed, freshEmail, nameCardWithNoName, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
-import { freshName, openDoc } from "./page-editor";
+import { freshName, openDoc, READY, seeAsVisitor, waitReady } from "./page-editor";
 import { setKind, waitReady as waitPortfolioEditor } from "./portfolio-editor";
 
 /*
@@ -113,6 +113,8 @@ test.describe("the exhbt editor", () => {
     expect((await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 })).status()).toBe(307);
     await closePayments(page);
     const { id } = await openDoc(page, freshName("freepage"), openBankingDoc as ExhbtDoc, { plan: "free" });
+    // Here the step is the finish's Free version, which reviews nothing, so the button keeps its name (review-name.ts).
+    await expect(page.getByRole("button", { name: "Review", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Review and publish" }).click();
     const finish = page.locator('dialog[data-sheet="publish"] [data-finish="free"]');
     await expect(finish.getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeVisible();
@@ -139,6 +141,33 @@ test.describe("the exhbt editor", () => {
 
   test("a new account with no name: the card says Your name, never the front of the email", async ({ page }) => {
     await nameCardWithNoName(page, freshEmail("noname"));
+  });
+
+  test("an account with no name ticks the confirmation: Confirmed by you while editing, Confirmed in See as a visitor, never a new name for them", async ({ page }) => {
+    await page.goto(`/auth/dev?email=${encodeURIComponent(freshEmail("confirmnoname"))}&next=/exhbts`);
+    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    // A paid plan, so the publish step has the tick; still no name and no address.
+    await page.goto("/dev/plan?plan=premium&next=/exhbts");
+    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    await startBlank(page);
+    await page.waitForURL(ADD.editUrl);
+    await waitReady(page);
+    const editing = page.locator(`${READY} article[data-exhbt-page]`).first();
+    await expect(editing.locator("[data-name-hint]")).toHaveText("Your name");
+    const confirmedLine = editing.locator("[data-checks] li").first();
+    await expect(confirmedLine).toHaveText("Not confirmed yet");
+    await page.getByRole("button", { name: "Review and publish" }).click();
+    await page.locator('dialog[data-sheet="publish"]').getByLabel("This is my work, and the numbers are true").check();
+    await page.keyboard.press("Escape");
+    await expect(confirmedLine).toHaveText("Confirmed by you");
+
+    await seeAsVisitor(page, true);
+    const visitor = page.locator(`${READY} section[aria-label="Preview"] article`);
+    await expect(visitor.locator("[data-checks] li").first()).toHaveText("Confirmed");
+    await expect(visitor.locator(".xp-name")).toHaveCount(0);
+    await expect(visitor).not.toContainText("Confirmed by");
+    await seeAsVisitor(page, false);
+    await expect(page.locator(READY)).not.toContainText("the author");
   });
 
   test("an exhbt made from a roadmap idea, by an account with no name: Your name, never the email", async ({ page }) => {
