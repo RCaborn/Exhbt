@@ -38,7 +38,7 @@ export function roadmapReadyEmail(opts: {
   // Where "Add an exhbt" goes, on the same site as the roadmap's own link. Left out while exhbts are not switched on.
   const addExhbtUrl = isPhase2Enabled() ? new URL("/exhbts/new", viewUrl).href : "";
   const FINISHED = "Already finished a project?";
-  const FINISHED_LINE = "A dissertation, a module project or placement work counts. Add it as your first exhbt; these ideas can be your second and third.";
+  const FINISHED_LINE = "A dissertation, a module project or placement work counts. Add it as your first exhbt.";
 
   const gapRows = gaps
     .map(

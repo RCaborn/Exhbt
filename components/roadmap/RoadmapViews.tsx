@@ -327,7 +327,7 @@ function Next({ emailedTo, signedIn, id, unlocked }: { emailedTo: string | null;
         {isPhase2Enabled() ? (
           <>
             <p className="mt-3 max-w-[34rem] text-[#c9cbcf]">
-              A dissertation, a module project or placement work counts. Add it as your first exhbt; these ideas can be your second and third.
+              A dissertation, a module project or placement work counts. Add it as your first exhbt.
               {" "}{PLAN_NAMES.max} adds a custom link for each job you apply to.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">

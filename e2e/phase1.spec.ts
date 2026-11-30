@@ -299,7 +299,9 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByText(`We’ve emailed a copy to ${email}`)).toBeVisible();
     // The last view says what to do with a project already finished, and links to Add an exhbt.
     await expect(page.getByRole("heading", { level: 2, name: "Already finished a project?" })).toBeVisible();
-    await expect(page.getByText("A dissertation, a module project or placement work counts. Add it as your first exhbt; these ideas can be your second and third.")).toBeVisible();
+    await expect(page.getByText("A dissertation, a module project or placement work counts. Add it as your first exhbt.")).toBeVisible();
+    // Free holds one exhbt, so the ideas are not promised as a second and a third (REVIEW.md finding 6).
+    await expect(page.getByText(/second and third/)).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Add an exhbt", exact: true })).toHaveAttribute("href", "/exhbts/new");
 
     // The email is in the dev outbox, with a sign-in link back to this roadmap.
@@ -311,6 +313,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     // Titled with the matched job from the jobs data (seed in development).
     await expect(frame.getByText(/^Your roadmap to /).first()).toBeVisible();
     await expect(frame.getByText("Already finished a project?")).toBeVisible();
+    await expect(frame.getByText(/A dissertation, a module project or placement work counts\. Add it as your first exhbt\./)).toBeVisible();
+    await expect(frame.getByText(/second and third/)).toHaveCount(0);
     await expect(frame.getByRole("link", { name: "Add an exhbt" })).toHaveAttribute("href", /\/exhbts\/new$/);
     const signIn = await frame.getByRole("link", { name: "See your full roadmap" }).getAttribute("href");
     expect(signIn).toContain("/auth/dev?email=");
