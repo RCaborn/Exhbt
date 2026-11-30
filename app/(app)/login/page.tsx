@@ -17,7 +17,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const create = `/login/new?next=${encodeURIComponent(next)}`;
   return (
     <AuthFrame title="Log in" lead="Use the email and password on your account. New here? Create one first.">
-      {error === "link" && <Notice status="error" title="That sign-in didn’t finish. Try again, or log in with your password." />}
+      {error === "link" && <Notice status="error" title="That didn’t log you in. Try again, or log in with your password." />}
       <GoogleOrEmail next={next} />
       <LoginForm next={next} />
       <p className="hint">

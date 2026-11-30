@@ -158,7 +158,7 @@ test("the email link still logs in, as a fallback beside the password", async ({
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Email me a link" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
-  await expect(page.getByText(/We sent a sign-in link to/)).toBeVisible();
+  await expect(page.getByText(/We sent a link to .+\. Open it to log in\./)).toBeVisible();
   await page.getByRole("link", { name: "Open the sign-in link" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();

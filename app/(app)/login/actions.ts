@@ -134,7 +134,7 @@ export async function savePassword(_prev: FormState, form: FormData): Promise<Fo
 export async function requestLink(_prev: FormState, form: FormData): Promise<FormState> {
   const email = z.email().safeParse(String(form.get("email") ?? "").trim().toLowerCase());
   if (!email.success) return { error: "Enter a valid email address." };
-  const blocked = await tooMany("login_link_sent", EMAILS_PER_HOUR, "Too many sign-in emails from this connection. Please try again in an hour.");
+  const blocked = await tooMany("login_link_sent", EMAILS_PER_HOUR, "Too many emails from this connection. Please try again in an hour.");
   if (blocked) return { error: blocked };
   const next = safeNext(String(form.get("next") ?? ""), landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
   let devLink: string | undefined;

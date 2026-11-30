@@ -100,10 +100,10 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
       <>
         <h1 className="text-[2rem]">Join a team project</h1>
         {summary}
-        <p className="mt-3 text-graphite">Sign in with {masked(view.invite.email)} to accept. If this is your first time, create an account with that address.</p>
+        <p className="mt-3 text-graphite">Log in with {masked(view.invite.email)} to accept. If this is your first time, create an account with that address.</p>
         <div className="mt-6">
           <Button href={login} variant="primary">
-            Sign in to accept
+            Log in to accept
           </Button>
         </div>
       </>,
@@ -115,11 +115,11 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
         <h1 className="text-[2rem]">This invite is for another address</h1>
         {summary}
         <p className="mt-3 text-graphite">
-          It went to {masked(view.invite.email)}, and you&apos;re signed in as {user.email}. Sign in with the address it went to, then open the
+          It went to {masked(view.invite.email)}, and you&apos;re logged in as {user.email}. Log in with the address it went to, then open the
           link again.
         </p>
         <div className="mt-6">
-          <Button href={login}>Sign in with that address</Button>
+          <Button href={login}>Log in with that address</Button>
         </div>
       </>,
     );

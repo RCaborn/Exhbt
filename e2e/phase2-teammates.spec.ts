@@ -109,7 +109,7 @@ test.describe("Inviting teammates", () => {
     await expect(page.getByRole("heading", { level: 1, name: "This invite is for another address" })).toBeVisible();
 
     // A new address has no password yet, so they create an account and come straight back.
-    await page.getByRole("link", { name: "Sign in with that address" }).click();
+    await page.getByRole("link", { name: "Log in with that address" }).click();
     await page.getByRole("link", { name: "Create an account" }).click();
     await page.getByLabel("Email address").fill(mate);
     await page.getByLabel("Password", { exact: true }).fill("correct-horse");

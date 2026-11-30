@@ -33,8 +33,8 @@ export default async function CheckEmail({
         <p className="mt-4 text-lg text-graphite">
           {isLink ? (
             <>
-              We sent a sign-in link to <span className="text-ink">{email ?? "your inbox"}</span>. Open it to log in. It
-              works on any device, once, for one hour.
+              We sent a link to <span className="text-ink">{email ?? "your inbox"}</span>. Open it to log in. It works
+              on any device, once, for one hour.
             </>
           ) : (
             <>

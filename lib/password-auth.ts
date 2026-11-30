@@ -16,7 +16,7 @@ import { getStore, isSupabaseConfigured } from "./store";
 
 const MISMATCH = "Those details don't match.";
 const EXISTS =
-  "An account with that email already exists. Log in, or set a password if you have only used a sign-in link.";
+  "An account with that email already exists. Log in, or set a password if you have only used a link we emailed you.";
 const LATER = "We could not finish that just now. Please try again in a minute.";
 
 /** Password hashes in memory are for local development and tests. Production uses Supabase. */
