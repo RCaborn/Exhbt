@@ -198,7 +198,10 @@ test.describe("Create an account, for an address that is already an account", ()
     await page.goto("/login/new?next=/account");
     await expect(page.locator("form[data-ready=true]")).toBeAttached();
     await createAccount(page, hasTouch, email);
+    // The account page drawn, not only its address: until then the redirect to it is still loading, and the next
+    // page.goto is aborted by it (as password-login.spec.ts's createAccount waits).
     await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
     await page.waitForLoadState("load");
     await page.context().clearCookies();
 
