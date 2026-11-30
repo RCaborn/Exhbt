@@ -65,7 +65,7 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!isPhase2Enabled()) return fail("Not found", 404);
   const user = await getCurrentUser();
-  if (!user) return fail("Sign in first.", 401);
+  if (!user) return fail("Log in first.", 401);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("That request wasn't complete.", 400);
   const { fileId, alt, caption, picked, replaces, more } = parsed.data;

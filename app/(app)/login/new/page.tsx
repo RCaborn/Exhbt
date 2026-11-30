@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { safeNext } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getCurrentUser, safeNext } from "@/lib/auth";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -11,9 +12,15 @@ import { SignupForm } from "./SignupForm";
 
 export const metadata: Metadata = { title: "Create an account", robots: { index: false } };
 
+/**
+ * Create an account. Someone already logged in never sees the form: they go straight on to `next`, or to where a new
+ * account lands. Pricing's "Start free" on the marketing host leads here though the person may be logged in (sign-in
+ * cookies are host-only, lib/hosts.ts).
+ */
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string; email?: string }> }) {
   const { next: rawNext, email } = await searchParams;
   const next = safeNext(rawNext, landingAfterSignIn("sign-up", await portfolioKindForEveryone(), isPhase2Enabled()));
+  if (await getCurrentUser()) redirect(next);
   const loginHref = `/login?next=${encodeURIComponent(next)}`;
   return (
     <AuthFrame

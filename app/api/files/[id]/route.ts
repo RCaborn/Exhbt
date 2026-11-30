@@ -14,7 +14,7 @@ import { deleteFile } from "@/lib/uploads";
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!isPhase2Enabled()) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Log in first." }, { status: 401 });
   const id = (await params).id;
   const inUse = (await getStore().listExhbts(user.id)).some((e) => fileIdsIn(e.doc).includes(id) || (e.published !== null && fileIdsIn(e.published).includes(id)));
   if (inUse) return new NextResponse(null, { status: 204 });

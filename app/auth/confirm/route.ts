@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
-import { safeNext, supabaseServer } from "@/lib/auth";
+import { getCurrentUser, safeNext, supabaseServer } from "@/lib/auth";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -10,26 +10,40 @@ import { getStore, isSupabaseConfigured } from "@/lib/store";
 /**
  * Landing for sign-in links we put in our own emails (see signInLinkFor).
  * Verifies the hashed token, starts the session, attaches the visitor's roadmaps.
+ *
+ * A link that doesn't verify has been used (a link works once), replaced by a newer one (an account has one working
+ * link at a time, so "Email me a link", a sign-up's confirmation or the roadmap email's buttons each stop the one
+ * before), or run out. Someone already logged in in this browser goes on to `next` all the same, as the link would
+ * have taken them: the roadmap email's second button after its first, say. Anyone else goes to Log in, with `next`
+ * kept, where the notice says what happened and offers a new link. Nothing here looks an address up.
  */
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const tokenHash = url.searchParams.get("token_hash");
   const type = (url.searchParams.get("type") ?? "magiclink") as EmailOtpType;
   const next = safeNext(url.searchParams.get("next"), landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
-  const fail = NextResponse.redirect(new URL("/login?error=link", url.origin));
-  if (!isSupabaseConfigured() || !tokenHash) return fail;
 
-  const sb = await supabaseServer();
-  const { data, error } = await sb.auth.verifyOtp({ type, token_hash: tokenHash });
-  if (error || !data.user?.email) return fail;
+  const user = isSupabaseConfigured() && tokenHash ? await verified(type, tokenHash) : null;
+  if (!user) {
+    if (await getCurrentUser()) return NextResponse.redirect(new URL(next, url.origin));
+    return NextResponse.redirect(new URL(`/login?${new URLSearchParams({ error: "link", next })}`, url.origin));
+  }
 
   const store = getStore();
-  await store.claimPendingRoadmaps(data.user.email, data.user.id);
+  await store.claimPendingRoadmaps(user.email, user.id);
   const via = url.searchParams.get("via");
   if (via !== "password") {
     const source = via === "signup" || via === "login" ? via : "roadmap_email";
-    await store.logEvent("signup_completed", data.user.id, { via: source });
+    await store.logEvent("signup_completed", user.id, { via: source });
   }
-  await recordReferralFromCookie(data.user.id, data.user.created_at ?? null);
+  await recordReferralFromCookie(user.id, user.created_at ?? null);
   return NextResponse.redirect(new URL(next, url.origin));
+}
+
+/** The account the link logs in to, with the session started, or null when the link doesn't verify. */
+async function verified(type: EmailOtpType, tokenHash: string): Promise<{ id: string; email: string; created_at?: string } | null> {
+  const sb = await supabaseServer();
+  const { data, error } = await sb.auth.verifyOtp({ type, token_hash: tokenHash });
+  const email = data.user?.email;
+  return !error && data.user && email ? { id: data.user.id, email, created_at: data.user.created_at } : null;
 }

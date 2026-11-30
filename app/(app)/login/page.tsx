@@ -1,23 +1,47 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { LoginForm } from "./LoginForm";
 import { GoogleOrEmail } from "./GoogleOrEmail";
 import { AuthFrame } from "./AuthFrame";
 import { Notice } from "@/components/ui/Notice";
-import { safeNext } from "@/lib/auth";
+import { getCurrentUser, safeNext } from "@/lib/auth";
+import { emailLinkHref } from "@/lib/auth-links";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Log in", robots: { index: false } };
 
+/**
+ * Where a failed log-in comes back to, and what Log in says about it. `link`: a link from one of our emails that no
+ * longer works (app/auth/confirm/route.ts). `google`: a Google log-in that didn't finish (app/auth/callback/route.ts).
+ * Both are true for someone with no password, and both offer a new link, coming back to the same `next`.
+ */
+const FAILED = {
+  link: "That link has been used, replaced by a newer one, or run out. We can email you a new one.",
+  google: "Google didn’t log you in. Try again, or we can email you a link.",
+};
+
+/**
+ * Log in. Someone already logged in never sees the form: they go straight on to `next`. The header's "Log in" on the
+ * marketing host leads here though the person may be logged in (sign-in cookies are host-only, lib/hosts.ts).
+ */
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const { next: rawNext, error } = await searchParams;
   const next = safeNext(rawNext, landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
+  if (await getCurrentUser()) redirect(next);
   const create = `/login/new?next=${encodeURIComponent(next)}`;
+  const failed = error === "link" || error === "google" ? FAILED[error] : undefined;
   return (
-    <AuthFrame title="Log in" lead="Use the email and password on your account. New here? Create one first.">
-      {error === "link" && <Notice status="error" title="That didn’t log you in. Try again, or log in with your password." />}
+    <AuthFrame title="Log in" lead="Use your email and password, or we can email you a link. New here? Create an account first.">
+      {failed && (
+        <Notice
+          status="error"
+          title={failed}
+          action={<Link href={emailLinkHref(next)} className="link font-semibold">Email me a link</Link>}
+        />
+      )}
       <GoogleOrEmail next={next} />
       <LoginForm next={next} />
       <p className="hint">

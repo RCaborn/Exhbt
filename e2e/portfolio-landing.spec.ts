@@ -52,6 +52,10 @@ async function makeAccount(page: Page, email: string) {
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
+  // The account page itself. The sign-up page's own address ends in "/account" too (its next), and until the sign-up's
+  // redirect has landed, its sign-in is still on its way: cookies cleared before then come back, and Log in, which shows
+  // no form to someone logged in, would send the browser on instead.
+  await page.waitForURL((url) => url.pathname === "/account");
   await expect(page).toHaveURL(/\/account$/);
   await page.waitForLoadState("load");
 }

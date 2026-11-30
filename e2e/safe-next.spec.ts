@@ -1,8 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { landingAfterSignIn } from "../lib/landing";
+import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
+import { chosenNext } from "../lib/roadmap/chosen";
 import { safeNext } from "../lib/safe-next";
 
 // Where a person is sent after signing in (lib/safe-next.ts, used by /auth/callback, /auth/confirm, the login
-// forms and the development sign-in): only a path on this site, never another site, however it is spelt.
+// forms, the log-in pages that send a logged-in person on, and the development sign-in): only a path on this site,
+// never another site, however it is spelt.
 
 const ORIGIN = "https://exhbt.co.uk";
 /** Where a browser would go if sent to `to` from this site. */
@@ -39,4 +43,29 @@ test("a page that reads next opens when it is given twice, and keeps the first",
   expect(res?.status()).toBe(200);
   const href = await page.getByRole("link", { name: "Use a different address" }).getAttribute("href");
   expect(new URL(href!, ORIGIN).searchParams.get("next")).toBe("/portfolio");
+});
+
+test("the way back to a chosen roadmap idea is kept whole, its query and fragment included, and stays on this site", () => {
+  const idea = { id: "11111111-1111-4111-8111-111111111111", title: "Customer churn dashboard" };
+  for (const next of [chosenNext(idea, { roadmapId: "00000000-0000-4000-8000-000000000000" }), chosenNext(idea, { saved: true })]) {
+    expect(safeNext(next, "/fallback"), next).toBe(next);
+    expect(lands(safeNext(next, "/fallback")), next).toBe(ORIGIN);
+  }
+});
+
+test("a link from our emails that doesn't verify never sends anyone off the site, logged in or not", async ({ page }) => {
+  const stale = `/auth/confirm?${new URLSearchParams({ token_hash: "x", type: "magiclink", next: "//evil.example/x" })}`;
+  const landing = landingAfterSignIn("log-in", DEFAULT_PORTFOLIO, true);
+  const go = async () => {
+    const res = await page.request.get(stale, { maxRedirects: 0 });
+    expect(res.status()).toBe(307);
+    return new URL(res.headers()["location"]!, "http://localhost");
+  };
+  // Logged out: Log in, with the next made safe.
+  const out = await go();
+  expect([out.hostname, out.pathname, out.searchParams.get("error"), out.searchParams.get("next")]).toEqual(["localhost", "/login", "link", landing]);
+  // Logged in: on, but to this site's landing, not the other site.
+  await page.goto(`/auth/dev?email=${encodeURIComponent(`safe+${Date.now()}@example.com`)}&next=/account`);
+  const on = await go();
+  expect([on.hostname, on.pathname + on.search]).toEqual(["localhost", landing]);
 });

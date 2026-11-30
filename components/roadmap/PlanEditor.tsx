@@ -8,14 +8,32 @@ import { BuildThis, type BuildState } from "@/components/roadmap/BuildThis";
 import { SaveIdea, type SaveState } from "@/components/roadmap/SaveIdea";
 import { IdeaCard } from "@/components/roadmap/IdeaCard";
 import type { ProjectIdea } from "@/lib/store";
+import { ideaAnchor } from "@/lib/roadmap/chosen";
 import { Button } from "@/components/ui/Button";
 
 /**
  * The plan of three, before it's settled (docs/decisions/0004): an optional note that steers
  * new ideas, a Swap button on each idea, and "Keep this plan". One form, so a Swap sends the
- * note with it.
+ * note with it. Each idea's line and buttons are the anchor a link back to it names (IdeaCard); `chosen` is the idea
+ * that link chose, checked by the page (lib/roadmap/chosen.ts). Logged out after the gate, the form also carries the
+ * gate's address, once, for the ideas' "Email me a link" buttons, which send this form with their own action
+ * (EmailLinkButton).
  */
-export function PlanEditor({ id, ideas, swapsLeft, build, save }: { id: string; ideas: ProjectIdea[]; swapsLeft: number; build?: BuildState; save?: SaveState }) {
+export function PlanEditor({
+  id,
+  ideas,
+  swapsLeft,
+  build,
+  save,
+  chosen,
+}: {
+  id: string;
+  ideas: ProjectIdea[];
+  swapsLeft: number;
+  build?: BuildState;
+  save?: SaveState;
+  chosen?: string;
+}) {
   const [state, action] = useActionState<SwapState, FormData>(swapIdea.bind(null, id), undefined);
   const [note, setNote] = useState("");
   // A finished swap clears the note for the next one.
@@ -25,6 +43,7 @@ export function PlanEditor({ id, ideas, swapsLeft, build, save }: { id: string; 
 
   return (
     <form action={action} className="mt-8">
+      {build?.state === "signed-out" && build.email && <input type="hidden" name="email" value={build.email} />}
       <label htmlFor="note" className="label">
         Make some tweaks <span className="font-normal text-graphite">(optional)</span>
       </label>
@@ -45,6 +64,8 @@ export function PlanEditor({ id, ideas, swapsLeft, build, save }: { id: string; 
           <li key={p.id}>
             <IdeaCard
               idea={p}
+              chosen={p.id === chosen}
+              anchor={ideaAnchor(p.id)}
               control={<SwapButton ideaId={p.id} title={p.title} />}
               footer={
                 (build || save) && (

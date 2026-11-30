@@ -2,6 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { ROADMAP_INPUT_MAX } from "../lib/ai/schemas";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
+import { chosenNext } from "../lib/roadmap/chosen";
 import { buildRoadmap, CV_WITH_CONTACT, expectStep, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult } from "./helpers";
 
 test.describe("Phase 1: from the home page to a roadmap", () => {
@@ -303,9 +304,15 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     // Free holds one exhbt, so the ideas are not promised as a second and a third (REVIEW.md finding 6).
     await expect(page.getByText(/second and third/)).toHaveCount(0);
     // Logged out after the gate, that address is an account on the live site already (the roadmap email's link made it
-    // one), so Add an exhbt asks for a link to log in with, the address filled in, and comes back to Add an exhbt.
-    const addHref = new URL((await page.getByRole("link", { name: "Add an exhbt", exact: true }).getAttribute("href"))!, "http://localhost");
-    expect([addHref.pathname, addHref.searchParams.get("next"), addHref.searchParams.get("email")]).toEqual(["/login/link", "/exhbts/new", email]);
+    // one), so Add an exhbt emails that address a link to log in with, in one press, and the link comes back to Add an
+    // exhbt. Its words say so.
+    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveCount(0);
+    const add = page.locator("#main").getByRole("button", { name: "Email me a link to add an exhbt", exact: true });
+    const sends = await add.evaluate((b) => {
+      const button = b as HTMLButtonElement;
+      return [(button.form?.elements.namedItem("email") as HTMLInputElement | null)?.value ?? null, button.value];
+    });
+    expect(sends).toEqual([email, "/exhbts/new"]);
 
     // The email is in the dev outbox, with a sign-in link back to this roadmap.
     await page.goto("/dev/emails");
@@ -318,11 +325,13 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(frame.getByText("Already finished a project?")).toBeVisible();
     await expect(frame.getByText(/A dissertation, a module project or placement work counts\. Add it as your first exhbt\./)).toBeVisible();
     await expect(frame.getByText(/second and third/)).toHaveCount(0);
-    // The same in the email: a link to log in with, as the address, and then Add an exhbt.
+    // In the email the reader is one line under a button that logs them in: Add an exhbt is that same sign-in link, for
+    // this address, with only its way on changed to Add an exhbt (e2e/ways-in.spec.ts reads the live site's token).
     const mailed = new URL((await frame.getByRole("link", { name: "Add an exhbt" }).getAttribute("href"))!);
-    expect([mailed.pathname, mailed.searchParams.get("next"), mailed.searchParams.get("email")]).toEqual(["/login/link", "/exhbts/new", email]);
     const signIn = await frame.getByRole("link", { name: "See your full roadmap" }).getAttribute("href");
     expect(signIn).toContain("/auth/dev?email=");
+    expect([mailed.pathname, mailed.searchParams.get("next"), mailed.searchParams.get("email")]).toEqual(["/auth/dev", "/exhbts/new", email]);
+    expect(mailed.origin).toBe(new URL(signIn!).origin);
 
     // A different browser can't see it; it is sent to log in instead.
     const other = await browser.newContext();
@@ -390,17 +399,27 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
   });
 
-  test("the gate's one way past is Show my projects, and the address it was given is the one an idea's Email me a link fills in", async ({ page }) => {
+  test("the gate's one way past is Show my projects, and the address it was given is the one an idea's Email me a link sends to", async ({ page }) => {
     // The gate sent uses up its address's roadmap for the month, so the CV carries this test's own address rather than
     // the shared one: a second run against the same server would otherwise be refused.
     const fromCv = uniqueEmail("cvgate");
     const cv = CV_WITH_CONTACT.replace("amara.okafor@example.com", fromCv);
     const hydrated = () => expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
-    /** The first idea's "Email me a link to add it as an exhbt": where it goes, and with which address. */
+    /**
+     * The first idea's "Email me a link to add it as an exhbt", which sends the link in one press: the address its form
+     * sends it to, where the link comes back to, and the idea itself as the page shows it (its anchor's id and its
+     * title), from which that way back is built (e2e/ways-in.spec.ts follows it through).
+     */
     const ideaLink = async () => {
-      const href = await page.getByRole("link", { name: /^Email me a link to add it as an exhbt: / }).first().getAttribute("href");
-      const to = new URL(href!, "http://localhost");
-      return { path: to.pathname, email: to.searchParams.get("email"), next: to.searchParams.get("next") };
+      const button = page.getByRole("button", { name: /^Email me a link to add it as an exhbt: / });
+      const item = page.getByRole("listitem").filter({ has: button }).first();
+      const [email, next] = await item.getByRole("button", { name: /^Email me a link to add it as an exhbt: / }).evaluate((b) => {
+        const el = b as HTMLButtonElement;
+        return [(el.form?.elements.namedItem("email") as HTMLInputElement | null)?.value ?? null, el.value];
+      });
+      const id = (await item.locator('[id^="idea-"]').getAttribute("id"))!.replace(/^idea-/, "");
+      const title = (await item.getByRole("heading", { level: 2 }).innerText()).trim();
+      return { email, next, idea: { id, title } };
     };
 
     await buildRoadmap(page, { cv });
@@ -418,7 +437,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByLabel("Email", { exact: true })).toHaveValue(fromCv);
     await page.getByRole("button", { name: "Show my projects" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
-    expect(await ideaLink()).toEqual({ path: "/login/link", email: fromCv, next: `${roadmapPath}?view=projects` });
+    const first = await ideaLink();
+    expect(first).toEqual({ email: fromCv, next: chosenNext(first.idea, { roadmapId: roadmapPath.split("/").pop()! }), idea: first.idea });
 
     // An address typed over the CV's is the one that goes across (a second roadmap: the first one's gate has gone).
     await buildRoadmap(page, { cv });
@@ -431,7 +451,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.getByLabel("Email", { exact: true }).fill(typed);
     await page.getByRole("button", { name: "Show my projects" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
-    expect(await ideaLink()).toEqual({ path: "/login/link", email: typed, next: `${secondPath}?view=projects` });
+    const second = await ideaLink();
+    expect(second).toEqual({ email: typed, next: chosenNext(second.idea, { roadmapId: secondPath.split("/").pop()! }), idea: second.idea });
   });
 
   test("the plan: swap ideas one at a time, steered by a note, until it's your plan", async ({ page }) => {

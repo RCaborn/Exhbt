@@ -26,7 +26,7 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 export async function POST(req: Request) {
   if (!isPhase2Enabled()) return fail("Not found", 404);
   const user = await getCurrentUser();
-  if (!user) return fail("Sign in to read files.", 401);
+  if (!user) return fail("Log in to read files.", 401);
 
   let file: FormDataEntryValue | null;
   try {

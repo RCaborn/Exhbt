@@ -91,6 +91,19 @@ export async function sendMagicLink(email: string, next: string): Promise<{ devL
   return { devLink: `/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}` };
 }
 
+/**
+ * Ends this browser's session, and only this one: Supabase's cookies (scope "local", so the person's other devices stay
+ * logged in), or the development stand-in's cookie. For a server action or a route, where cookies can be set. Log in
+ * never shows its form to someone logged in (app/(app)/login/page.tsx), so changing account starts here.
+ */
+export async function endSession(): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await (await supabaseServer()).auth.signOut({ scope: "local" });
+    return;
+  }
+  (await cookies()).delete(DEV_COOKIE);
+}
+
 export const DEV_USER_COOKIE = DEV_COOKIE;
 
 // The check is pure, so it lives apart from this server-only file and is tested on its own (e2e/safe-next.spec.ts).

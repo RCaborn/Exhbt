@@ -11,9 +11,9 @@ export const metadata: Metadata = { title: "Check your email", robots: { index: 
 /**
  * After Create account (`kind=confirm`, live only: the development server signs a new account in at once) or "Email me
  * a link" (`kind=link`). The address and `next` come in the query (checkEmailHref, lib/auth-links.ts); nothing here
- * looks the address up. Both links go back to the form the address was typed in, with `next` kept: one with the
- * address filled in, because sending that form again sends a new link (Create account with the same password,
- * lib/password-auth.ts; "Email me a link" each time), and one empty, for a different address.
+ * looks the address up. "We can send a new link" opens "Email me a link" with the address filled in and `next` kept,
+ * after either: a link from there confirms a new account's address as it logs in, so nobody types a password again.
+ * "Use a different address" goes back, empty, to the form the address was typed in, with `next` kept.
  */
 export default async function CheckEmail({
   searchParams,
@@ -23,6 +23,7 @@ export default async function CheckEmail({
   const { email, dev, kind, next: rawNext } = await searchParams;
   const isLink = kind === "link";
   const next = safeNext(rawNext, landingAfterSignIn(isLink ? "log-in" : "sign-up", await portfolioKindForEveryone(), isPhase2Enabled()));
+  // The form a different address is typed into: the one this address was.
   const form = isLink ? emailLinkHref : signUpHref;
   const address = email && email.length <= 254 ? email : undefined;
   return (
@@ -31,30 +32,12 @@ export default async function CheckEmail({
       <div className="mx-auto max-w-xl px-4 pt-16 pb-20 sm:px-8 lg:pt-24">
         <h1 className="">Check your email</h1>
         <p className="mt-4 text-lg text-graphite">
-          {isLink ? (
-            <>
-              We sent a link to <span className="text-ink">{email ?? "your inbox"}</span>. Open it to log in. It works
-              on any device, once, for one hour.
-            </>
-          ) : (
-            <>
-              We sent a link to <span className="text-ink">{email ?? "your inbox"}</span>. Open it to confirm your
-              address. It works on any device, for one hour. After that, log in with your password.
-            </>
-          )}
+          We sent a link to <span className="text-ink">{email ?? "your inbox"}</span>.{" "}
+          {isLink ? "Open it to log in." : "Open it to confirm your address."} It works once, on any device, for an hour.
         </p>
         <p className="hint mt-6">
           Didn&rsquo;t get it? Check spam, or{" "}
-          {isLink ? (
-            <>
-              <Link href={form(next, address)} className="link">ask for a new link</Link>.
-            </>
-          ) : (
-            <>
-              <Link href={form(next, address)} className="link">create your account again</Link> with the same password
-              and we&rsquo;ll send a new link.
-            </>
-          )}
+          <Link href={emailLinkHref(next, address)} className="link">we can send a new link</Link>.
         </p>
         <p className="hint mt-3">
           <Link href={form(next)} className="link font-semibold">Use a different address</Link>
