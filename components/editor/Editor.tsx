@@ -58,6 +58,11 @@ export type EditorProps = {
   updatedAt: string;
   /** False on Free: exhbts can be built and previewed, not published. */
   canGoLive: boolean;
+  /**
+   * Whether anyone can pay now (lib/stripe.ts paymentsOpen), read by the edit page. False: the new editor's publish
+   * step on Free offers no price and ends on "Saved. Only you can see it." Absent means open.
+   */
+  paymentsOpen?: boolean;
   /** The plan's cap for each uploaded file, in MB (ENTITLEMENTS[plan].uploadMbPerFile). */
   maxFileMb: number;
   /** Files the live (published) copy uses, so removing one from the draft doesn't break the live page before the next publish. */

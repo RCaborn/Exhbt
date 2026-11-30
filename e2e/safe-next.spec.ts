@@ -25,3 +25,18 @@ test("whatever it keeps stays on this site, an escaped backslash included", () =
     expect(lands(safeNext(next, "/fallback")), JSON.stringify(next)).toBe(ORIGIN);
   }
 });
+
+test("a next given twice (?next=/a&next=/b) arrives as a list: the first one counts, checked like any other", () => {
+  expect(safeNext(["/portfolio", "/exhbts"], "/fallback")).toBe("/portfolio");
+  expect(safeNext(["//evil.com", "/portfolio"], "/fallback")).toBe("/fallback");
+  expect(safeNext(["/\\evil.com"], "/fallback")).toBe("/fallback");
+  expect(safeNext([], "/fallback")).toBe("/fallback");
+});
+
+test("a page that reads next opens when it is given twice, and keeps the first", async ({ page }) => {
+  // Before, the list reached safeNext, which threw, and the page failed (the 30 Nov review of the ways in).
+  const res = await page.goto("/check-email?email=x%40example.com&kind=confirm&next=%2Fportfolio&next=%2F%2Fevil.com");
+  expect(res?.status()).toBe(200);
+  const href = await page.getByRole("link", { name: "Use a different address" }).getAttribute("href");
+  expect(new URL(href!, ORIGIN).searchParams.get("next")).toBe("/portfolio");
+});

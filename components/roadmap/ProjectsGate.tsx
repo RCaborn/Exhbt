@@ -5,13 +5,21 @@ import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { ArrowRight } from "lucide-react";
 import { unlockProjects, type GateState } from "@/app/(app)/roadmap/[id]/actions";
-import type { Contact } from "@/lib/cv-contact";
+import { GATE_MAX, type Contact } from "@/lib/cv-contact";
 import { Button } from "@/components/ui/Button";
+import { CheckboxField, TextField } from "@/components/ui/Field";
+import { Notice } from "@/components/ui/Notice";
 
 /**
  * The details asked for before the project ideas (docs/decisions/0004). Prefilled from the
  * CV where it could be read, and always editable. Controlled fields, so a validation error
  * doesn't wipe what was typed.
+ *
+ * "Show my projects" is the one way past it. It used to have a small "Create an account" beside it, a link that
+ * skipped the form, so the name was lost and no roadmap email went (30 Nov review). On the live site, sending the
+ * form first can't replace it: the roadmap email's sign-in link makes the address an account with only that link
+ * (lib/auth.ts, signInLinkFor; decision 0010), and Create an account then refuses the address as one that already
+ * exists. The email's link is what keeps the roadmap on any device, as What next says.
  */
 export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefill: Contact; signedInEmail: string | null }) {
   const [state, action] = useActionState<GateState, FormData>(unlockProjects.bind(null, id), undefined);
@@ -22,64 +30,33 @@ export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefi
   const errors = state?.fieldErrors ?? {};
 
   return (
-    <form action={action} noValidate className="mt-8 max-w-[32rem] space-y-5">
+    <form action={action} noValidate className="mt-8 flex max-w-[32rem] flex-col gap-5">
       <input type="hidden" name="prefilled" value={fromCv ? "yes" : "no"} />
-      {fromCv && <p className="rounded-[var(--radius)] bg-mist px-4 py-3 text-[0.95rem]">From your CV. Change anything that&rsquo;s wrong.</p>}
+      {fromCv && <Notice status="info" title="From your CV. Change anything that’s wrong." live="off" />}
 
-      <GateField id="gate-name" label="Name" error={errors.name}>
-        <input
-          id="gate-name"
-          name="name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoComplete="name"
-          maxLength={100}
-          aria-describedby="gate-name-error"
-          className="field"
-        />
-      </GateField>
-
-      <GateField id="gate-email" label="Email" error={errors.email}>
-        <input
-          id="gate-email"
-          name="email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          readOnly={Boolean(signedInEmail)}
-          autoComplete="email"
-          aria-describedby="gate-email-error"
-          className="field"
-        />
-      </GateField>
-
-      <GateField id="gate-linkedin" label="LinkedIn" optional error={errors.linkedin}>
-        <input
-          id="gate-linkedin"
-          name="linkedin"
-          value={linkedin}
-          onChange={(e) => setLinkedin(e.target.value)}
-          autoComplete="url"
-          inputMode="url"
-          maxLength={200}
-          placeholder="linkedin.com/in/your-name"
-          aria-describedby="gate-linkedin-error"
-          className="field"
-        />
-      </GateField>
-
-      <label className="flex items-start gap-3">
-        <input type="checkbox" name="marketingOptIn" value="yes" className="mt-1 size-5 shrink-0 accent-[var(--color-jade)]" />
-        <span>Email me about new features.</span>
-      </label>
+      <TextField id="gate-name" name="name" label="Name" value={name} onChange={setName} autoComplete="name" error={errors.name} maxLength={GATE_MAX.name} />
+      {signedInEmail && <input type="hidden" name="email" value={signedInEmail} />}
+      <TextField id="gate-email" name={signedInEmail ? undefined : "email"} type="email" label="Email" value={email} onChange={setEmail} autoComplete="email" error={errors.email} disabled={Boolean(signedInEmail)} />
+      <TextField
+        id="gate-linkedin"
+        name="linkedin"
+        label="LinkedIn (optional)"
+        value={linkedin}
+        onChange={setLinkedin}
+        autoComplete="url"
+        inputMode="url"
+        placeholder="linkedin.com/in/your-name"
+        error={errors.linkedin}
+        maxLength={GATE_MAX.linkedin}
+      />
+      <CheckboxField name="marketingOptIn" value="yes" label="Email me about new features." />
 
       {state?.error && (
-        <p role="alert" className="rounded-[var(--radius)] border border-error/40 bg-surface px-4 py-3 text-error">
-          {state.error}{" "}
-          {state.error.includes("waitlist") && (
-            <Link href="/pricing#max" className="link font-semibold">Go to pricing</Link>
-          )}
-        </p>
+        <Notice
+          status="error"
+          title={state.error}
+          action={state.error.includes("waitlist") ? <Link href="/pricing#max" className="link font-semibold">Go to pricing</Link> : undefined}
+        />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
@@ -99,31 +76,5 @@ function Submit() {
     <Button type="submit" variant="primary" size="lg" label="Show my projects" loading={pending}>
       {pending ? "Opening…" : "Show my projects"} <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
     </Button>
-  );
-}
-
-function GateField({
-  id,
-  label,
-  optional,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  optional?: boolean;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <label htmlFor={id} className="label">
-        {label} {optional && <span className="font-normal text-graphite">(optional)</span>}
-      </label>
-      {children}
-      <p id={`${id}-error`} className="mt-1.5 min-h-5 text-sm text-error" aria-live="polite">
-        {error}
-      </p>
-    </div>
   );
 }

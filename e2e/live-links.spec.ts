@@ -34,6 +34,7 @@ test("the publish sheet's portfolio links go to /p/<name> in development", async
   await s.getByLabel("This is my work, and the numbers are true").check();
   await s.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(s.getByText("It's live on your portfolio.")).toBeVisible();
-  await expect(s.getByRole("link", { name: "See your portfolio" })).toHaveAttribute("href", `/p/${user}`);
-  await expect(s.getByRole("link", { name: "View it" })).toHaveAttribute("href", new RegExp(user));
+  // The finish: View it opens the exhbt under /p/<name>, and the link's preview picture is beside it there.
+  await expect(s.getByRole("link", { name: "View it" })).toHaveAttribute("href", new RegExp(`^/p/${user}/[a-z0-9-]+$`));
+  await expect(s.locator("[data-finish-preview]").getByRole("img")).toHaveAttribute("src", new RegExp(`^/p/${user}/[a-z0-9-]+/preview\\.png\\?v=\\d{13}$`));
 });

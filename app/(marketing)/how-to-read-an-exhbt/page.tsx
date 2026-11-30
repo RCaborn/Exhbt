@@ -43,16 +43,29 @@ const FIELDS: { id?: string; name: string; body: string }[] = [
 
 export default function HowToRead() {
   return (
-    <div className="mx-auto max-w-[76rem] px-4 pt-14 pb-24 sm:px-8 lg:pt-20">
-      <div className="max-w-2xl">
-        <h1 className="display">How to read an exhbt</h1>
-        <p className="mt-4 text-lg text-graphite">
-          For hiring managers and careers staff. An exhbt is one project from a graduate&rsquo;s portfolio. Every
-          one uses the same layout and limits, about 200 words plus a chart, so once you know the parts you can
-          read any of them quickly. Free, and you never need an account.
-        </p>
+    <>
+      {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}
+      <div className="[background-image:var(--exhbt-finish-ground)]">
+        <div className="mx-auto max-w-[76rem] px-4 pt-14 sm:px-8 lg:pt-20">
+          <div className="max-w-2xl">
+            <h1 className="display">How to read an exhbt</h1>
+            <p className="mt-4 text-lg text-graphite">
+              For hiring managers and careers staff. An exhbt is one project from a graduate&rsquo;s portfolio. Every
+              one uses the same layout and limits, about 200 words plus a chart, so once you know the parts you can
+              read any of them quickly. Free, and you never need an account.
+            </p>
+          </div>
+        </div>
       </div>
+      <Guide />
+    </>
+  );
+}
 
+/** The page under its top: the example exhbt beside what each part tells you. */
+function Guide() {
+  return (
+    <div className="mx-auto max-w-[76rem] px-4 pb-24 sm:px-8">
       <div className="mt-14 grid gap-14 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-20">
         <div className="lg:sticky lg:top-8 lg:self-start">
           <Exhbt exhbt={exampleExhbt} example position={1} />

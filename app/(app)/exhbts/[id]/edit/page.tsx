@@ -27,6 +27,7 @@ import { rewriteAllowance } from "@/lib/rewriting";
 import { teamFor } from "@/lib/team";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { paymentsOpen } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Edit exhbt", robots: { index: false } };
 
@@ -93,13 +94,16 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
     slug: record.slug,
     liveBase,
     hiddenOnPortfolio: record.hiddenOnPortfolio === true,
-    owner: { name: profile.name?.trim() || profile.username || user.email.split("@")[0]!, photoUrl: await signedFileUrl(profile.photoFileId, user.id), bio: profile.headline },
+    // Their name, else their address's name, else none: never the email. With none, the editing page shows "Your name"
+    // in the hint's colour where the name goes, and "See as a visitor" leaves the line out (components/portfolio/ProjectView.tsx).
+    owner: { name: profile.name?.trim() || profile.username || "", photoUrl: await signedFileUrl(profile.photoFileId, user.id), bio: profile.headline },
     imageUrls,
     figureSources,
     fileEvidenceUrl: record.doc.evidence?.kind === "file" ? evidenceUrl : null,
     planBlock: verdict.ok ? null : { reason: verdict.reason, upgradeTo: verdict.upgradeTo },
     updatedAt: record.updatedAt,
     canGoLive: ENTITLEMENTS[plan].publicPortfolio,
+    paymentsOpen: await paymentsOpen(),
     maxFileMb: ENTITLEMENTS[plan].uploadMbPerFile,
     liveFileIds: record.status === "published" && record.published ? fileIdsOf(record.published) : [],
   };
@@ -113,7 +117,8 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
   return (
     <>
     {/* Teammates and the file-match prompt sit outside the editor (decision 0013). */}
-    <TeamStrip exhbt={record} userId={user.id} skipped={skipped} />
+    {/* In the new editor the offer to add teammates is in its menu (⋯), so a plain exhbt has no strip above it. */}
+    <TeamStrip exhbt={record} userId={user.id} skipped={skipped} offerInMenu={!(asked || kind === "classic")} />
     <MatchPrompt />
     {asked || kind === "classic" ? (
       <div data-editor="classic">

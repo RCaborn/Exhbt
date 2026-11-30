@@ -4,9 +4,14 @@ import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { recordReferralFromCookie } from "@/lib/referrals";
+import { keepRoadmapFor } from "@/lib/roadmap-keep";
 import { getStore } from "@/lib/store";
 
-/** Supabase magic-link landing: exchange the code, attach any pending roadmap, continue. */
+/**
+ * Supabase magic-link landing: exchange the code, attach any pending roadmap, continue. Google sign-in lands here too,
+ * in the browser that started it, so a roadmap `next` goes back to, made signed out here, goes with the account first
+ * (keepRoadmapFor).
+ */
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
@@ -18,6 +23,7 @@ export async function GET(req: NextRequest) {
   if (error || !data.user?.email) return NextResponse.redirect(new URL("/login?error=link", url.origin));
 
   const store = getStore();
+  await keepRoadmapFor(data.user.email, next, data.user.id);
   await store.claimPendingRoadmaps(data.user.email, data.user.id);
   await store.logEvent("signup_completed", data.user.id);
   await recordReferralFromCookie(data.user.id, data.user.created_at ?? null);

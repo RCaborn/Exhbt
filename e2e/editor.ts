@@ -129,6 +129,39 @@ export async function draftAndOpen(page: Page, tag: string, opts: { waitForForm?
   return id;
 }
 
+/**
+ * Gives exhbt `id` a teammate as people do it, then opens its editor again, with the team strip above it
+ * (components/team/TeamStrip.tsx: "Team project with Dev Patel."). Its owner, signed in on `page`, invites them from
+ * the Teammates page, and they accept the emailed invite (the development outbox) in a browser of their own, so the
+ * owner stays signed in. Since brief 5b an exhbt with no team, no team files and nothing skipped has no strip: its
+ * offer to add teammates is in the editor's menu.
+ */
+export async function openWithTeamStrip(page: Page, id: string) {
+  const mate = uniqueEmail("teammate");
+  await page.goto(`/exhbts/${id}/team`);
+  await expect(page.locator("form[data-ready=true]")).toBeAttached();
+  await page.getByLabel("Their email address").fill(mate);
+  await page.getByRole("button", { name: "Send invite" }).click();
+  await expect(page.locator("#invite-result")).toHaveText(`Invite sent to ${mate}.`);
+  await page.goto("/dev/emails");
+  await page.getByRole("link", { name: new RegExp(`to ${mate.replace(/[+.]/g, "\\$&")}`) }).first().click();
+  const accept = new URL((await page.frameLocator("iframe").getByRole("link", { name: "Accept the invite" }).getAttribute("href"))!);
+  const theirs = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin });
+  try {
+    const other = await theirs.newPage();
+    await other.goto(`/auth/dev?email=${encodeURIComponent(mate)}&next=${encodeURIComponent(accept.pathname + accept.search)}`);
+    await expect(other.locator("form[data-ready=true]")).toBeAttached();
+    await other.getByLabel("Your name, as it shows on the project").fill("Dev Patel");
+    await other.getByRole("button", { name: "Join the team" }).click();
+    await other.waitForURL(/\/exhbts\?joined=1/);
+  } finally {
+    await theirs.close();
+  }
+  await page.goto(`/exhbts/${id}/edit`);
+  await waitEditor(page);
+  await expect(page.locator("[data-team-strip]")).toContainText("Team project with Dev Patel.");
+}
+
 /* ------------------------------------------------------------------------------------------------
  * Fields: finding them, filling them, reading them
  * ---------------------------------------------------------------------------------------------- */
@@ -260,15 +293,17 @@ export const reviewButton = (page: Page) => page.getByRole("button", { name: "Re
 /** The publish sheet. */
 export const publishSheet = (page: Page) => page.locator('dialog[data-sheet="publish"]');
 
-/** Opens the publish sheet (if it is not open). */
+/** Opens the publish sheet (if it is not open). After a first publish the finish is over it: that is closed first, and the sheet opened again. */
 export async function openPublishSheet(page: Page) {
+  if (await finish(page).count()) await closeSheet(page);
   if (!(await publishSheet(page).evaluate((d) => (d as HTMLDialogElement).open))) await closeOpenSheet(page);
   if (!(await publishSheet(page).evaluate((d) => (d as HTMLDialogElement).open))) await reviewButton(page).click();
   await expect(publishSheet(page)).toBeVisible();
 }
 
 /**
- * Opens "Review and publish", ticks the confirmation, presses Publish and waits for the live message.
+ * Opens "Review and publish", ticks the confirmation, presses Publish and waits for the live message: the finish's
+ * first line after a first publish, the sheet's own after publishing changes. Both are inside the sheet.
  * By default the button is exactly "Publish" and the message is "It's live on your portfolio."; pass `changes: true` to
  * accept "Publish changes" and "Your changes are live on your portfolio." too (a republish).
  */
@@ -490,9 +525,19 @@ export async function closeOpenSheet(page: Page) {
   if (await page.locator("dialog[open]").count()) await closeSheet(page);
 }
 
-/** Closes the open sheet (its "Close" button). */
+/** The finish a first publish ends on (components/finish): a dialog of its own, drawn inside the publish sheet. */
+export const finish = (page: Page) => publishSheet(page).locator('[data-finish="live"]');
+
+/**
+ * The finish's own box (components/finish/Finish.tsx): the panel, and beside it the Close it shows from 768px up, which
+ * stays in view while the panel scrolls. Below 768px the Close is inside the panel.
+ */
+const finishForm = (page: Page) => publishSheet(page).locator("[data-finish-form]");
+
+/** Closes the open sheet (its "Close" button). After a first publish that is the finish's: closing it closes the sheet with it. */
 export async function closeSheet(page: Page) {
-  await page.locator("dialog[open] button.xe-sheet-close").click();
+  if (await finish(page).count()) await finishForm(page).getByRole("button", { name: "Close" }).locator("visible=true").click();
+  else await page.locator("dialog[open] button.xe-sheet-close").click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 }
 

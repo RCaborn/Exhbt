@@ -3,6 +3,7 @@ import { expect, pressFocuses, test, type Page } from "./editor-test";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { openBankingDoc } from "../lib/exhbt/sample";
 import { docNow, field, freshName, openDoc, openNew, READY, readStored, waitSaved } from "./page-editor";
+import { portfolioHost } from "../lib/hosts";
 import { uniqueBytes } from "./unique-bytes";
 
 /*
@@ -43,23 +44,33 @@ test.describe("review and publish", () => {
     await expect(s.getByTestId("where-it-goes").getByRole("link")).toHaveAttribute("href", `/p/${user}`);
     await s.getByLabel("This is my work, and the numbers are true").check();
     await s.getByRole("button", { name: "Publish", exact: true }).click();
+    // A first publish ends on the finish (components/finish): its first line, the address, View it, Copy link and the one next step.
+    const done = s.locator('[data-finish="live"]');
+    await expect(done.getByRole("heading", { level: 2, name: "It's live on your portfolio." })).toBeFocused();
     await expect(s.getByText("It's live on your portfolio.")).toBeVisible();
-    await expect(s.getByText("Paste this into an application:")).toBeVisible();
+    await expect(done.locator("[data-finish-address]")).toContainText(portfolioHost(user));
     await expect(s.getByTestId("where-it-goes")).toHaveCount(0);
-    const home = s.getByRole("link", { name: "See your portfolio" });
-    await expect(home).toHaveAttribute("href", `/p/${user}`);
     expect((await page.request.get(`/p/${user}`)).status()).toBe(200);
     const view = s.getByRole("link", { name: "View it" });
     const href = (await view.getAttribute("href"))!;
-    expect(href).toContain(user);
+    expect(href).toMatch(new RegExp(`^/p/${user}/[a-z0-9-]+$`));
+    await expect(done.locator("[data-finish-address]")).toContainText(`/${href.split("/").pop()!}`);
     await expect(s.getByRole("button", { name: /Copy link/ })).toBeVisible();
-    await expect(s.getByRole("link", { name: "Back to your exhbts" })).toBeVisible();
+    await expect(done.getByRole("heading", { level: 3, name: "How it looks when you paste it" })).toBeVisible();
+    await expect(done.locator("[data-finish-preview]").getByRole("img")).toHaveAttribute("src", new RegExp(`^${href}/preview\\.png\\?v=\\d{13}$`));
+    await expect(done.locator("[data-finish-preview]")).toContainText(`${openBankingDoc.title} · `);
+    await expect(done.locator("[data-finish-preview]")).toContainText(portfolioHost(user));
+    await expect(s.getByRole("link", { name: "Add your next exhbt" })).toHaveAttribute("href", "/exhbts/new");
     const live = await page.request.get(href);
     expect(live.status()).toBe(200);
 
+    // Escape closes the finish and the sheet with it, and the focus is back on "Review and publish".
     // The status changed with no reload: the button now says so, and a change goes live with it.
     await page.keyboard.press("Escape");
     await expect(s).toBeHidden();
+    await expect(done).toHaveCount(0);
+    // (In Safari a pressed button never has the focus to be given back: the publish sheet names the button itself.)
+    await expect(page.getByRole("button", { name: "Review and publish" })).toBeFocused();
     const title = field(page, "title");
     await title.click();
     await page.keyboard.press("End");
@@ -68,7 +79,9 @@ test.describe("review and publish", () => {
     await openPublish(page);
     await expect(s.getByText(/^Live at /)).toBeVisible();
     await s.getByRole("button", { name: "Publish changes" }).click();
+    // Publishing changes to a live exhbt stays in the sheet: no finish.
     await expect(s.getByText("Your changes are live on your portfolio.")).toBeVisible();
+    await expect(done).toHaveCount(0);
     const stored = await readStored(page, id);
     expect(stored.published?.title).toContain("Updated.");
   });
@@ -247,8 +260,8 @@ test.describe("every sheet", () => {
       await page.keyboard.press("Escape");
       await expect(s).toBeHidden();
       const back = name === "publish" ? "Review and publish" : name === "work" ? "Add the work" : "Review and publish";
-      // The card sheet's opener was given the focus; the other two were pressed, and in Safari a pressed button never has it to be given back.
-      if (pressFocuses || name === "card") await expect(page.getByRole("button", { name: back })).toBeFocused();
+      // The card sheet's opener was given the focus and the publish sheet names its own; the work sheet's was pressed, and in Safari a pressed button never has the focus to be given back.
+      if (pressFocuses || name !== "work") await expect(page.getByRole("button", { name: back })).toBeFocused();
     });
   }
 });

@@ -26,7 +26,8 @@ export default async function NewRoadmapPage({ searchParams }: { searchParams: P
     <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
       <div className="mx-auto max-w-[40rem]">
         <h1 className="text-[1.1rem] font-bold tracking-[-0.01em] text-graphite">Your free roadmap</h1>
-        <div className="mt-4 rounded-[24px] border border-line bg-surface p-6 shadow-pack sm:p-10">
+        {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
+        <div className="mt-4 rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">
           <RoadmapWizard defaultRole={role} initial={initial} />
         </div>
       </div>

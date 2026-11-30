@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { LIMITS } from "../lib/exhbt/blocks";
+import { portfolioHost } from "../lib/hosts";
 import { buildRoadmap, unlockProjects, uniqueEmail, waitForResult } from "./helpers";
 import { closeOpenSheet, editorRoot, fieldAt, fillContext, fillPlain, fillTitle, fillValid, openPublishSheet, openThingsToFix, openWorkSheet, pickImages, removeSection, publish, publishSheet, seeAsVisitor, signInAs, startFromScratch, visitorRegion, waitEditor, waitForSaved, workSheet } from "./editor";
 import { docNow, READY } from "./page-editor";
@@ -255,8 +256,8 @@ test.describe("roadmap to exhbt", () => {
     await unlockProjects(page, { email });
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
 
-    // Signed out: a way to sign in, then back here.
-    await expect(page.getByRole("link", { name: /Sign in to add this as an exhbt/ }).first()).toBeVisible();
+    // Signed out: a link to log in by email, then back here (e2e/ways-in.spec.ts follows it through).
+    await expect(page.getByRole("link", { name: /Email me a link to add it as an exhbt/ }).first()).toBeVisible();
     await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(new URL(roadmapUrl).pathname + "?view=projects")}`);
     const first = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Add as an exhbt/ }) }).first();
     const title = (await first.getByRole("heading", { level: 2 }).innerText()).trim();
@@ -310,9 +311,12 @@ test.describe("Free, the header and the live moment", () => {
     await startFromScratch(page);
     await fillValid(page, "A live moment");
     await publish(page);
-    await expect(page.getByRole("link", { name: "/p/lois/a-live-moment" })).toBeVisible();
+    const address = page.locator('[data-finish="live"] [data-finish-address]');
+    await expect(address).toContainText(portfolioHost("lois"));
+    await expect(address).toContainText("/a-live-moment");
+    await expect(page.getByRole("link", { name: "View it" })).toHaveAttribute("href", "/p/lois/a-live-moment");
     await page.getByRole("button", { name: "Copy link" }).click();
-    await expect(page.getByText("Copied", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/p\/lois\/a-live-moment$/);
     await page.getByRole("link", { name: "View it" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "A live moment" })).toBeVisible();

@@ -50,7 +50,7 @@ Tokens live in the `@theme` block of `app/globals.css`. The same values feed the
 
 ## Shape and depth
 - Buttons, tags and the start form are pills. Inputs and small panels 14px; cards 16–24px.
-- Shadows are soft and neutral, only on raised artifacts. Cards are otherwise flat with a `line` edge.
+- Shadows are soft and neutral. The work in its frame takes the pack shadow, and what floats takes Astryx's own elevation. A button, a card that lies in the page and the top bar take the light satin finish (decision 0034): a soft shadow, a top light on the mint button, a card ground that falls a whisper towards its foot. A card inside a card that has the finish lies flat. Home's hero, the top band of each other marketing page, the whole of /start, the sign-in pages and Check your email lie on the finish's ground: a little mint in white at the top, fading to white. All of it comes from the theme's tokens (`--exhbt-finish-*`, `--exhbt-shadow-*`), never from a screen's own file: a hand-built card that isn't an Astryx Card reads the card's two tokens in its class, and the exhbt editor's bar and the stand-in bar of its loading view read the bar's token. No gloss, glass, blur or glow. A person's own page takes none of it.
 - One content width on marketing pages (`max-w-[72rem]`), so every section shares its left and right edges.
 
 ## Motion
@@ -69,7 +69,7 @@ Astryx (`@astryxdesign/core`, Meta's open-source React design system, beta) is t
 
 **Where it applies.** Astryx governs the app and the marketing pages. The public exhbt and portfolio pages are a person's own pages in their look (`--xp-*`, `--pf-*`, `lib/portfolio-themes.ts`), so Astryx does not govern them.
 
-**What is on Astryx today:** buttons, the theme, one screen, "Add an exhbt" (`/exhbts/new`), and in the exhbt editor the bar that comes to selected words and the "Suggestions" list (decision 0032). The rest of the site is still hand-built with Tailwind and the site's own classes, and it moves over surface by surface under a plan to come (`docs/design/appeal-plan.md`, not written yet), with the e2e tests run at each step.
+**What is on Astryx today:** buttons, the theme, one screen, "Add an exhbt" (`/exhbts/new`), the cards that lie in the page on some other screens (an Astryx `Card` at its resting elevation: the plan cards on Home, `/pricing` and `/account/billing`, Pricing's Universities and Employers boxes, the steps on What is an exhbt and the account's address), and in the exhbt editor the bar that comes to selected words and the "Suggestions" list (decision 0032). The rest of the site is still hand-built with Tailwind and the site's own classes, and it moves over surface by surface under a plan to come (`docs/design/appeal-plan.md`, not written yet), with the e2e tests run at each step.
 - **Buttons are Astryx Buttons**, through `components/ui/Button.tsx`: `primary` (mint), `secondary` (white, ink edge), `ink`, `danger`; sizes `sm`-`xl`. With `href` it's a link. Don't write button classes by hand.
 - The theme is `themes/exhbt/exhbtTheme.ts`. `npm run theme` builds `exhbt.css`/`exhbt.js` beside it (committed); `npm run check` fails if they're stale.
 - `app/providers.tsx` wraps the app in the theme (light only) and makes Astryx links Next.js links. `globals.css` declares the layer order: Astryx sits under the site's own classes and Tailwind utilities.
@@ -166,4 +166,4 @@ An exhbt has one of three layouts (decision 0024, `lib/exhbt/formats.ts`); the s
 Same palette in plain hex; table layout; one primary mint button with ink text. The header is the mark as a PNG (`public/brand/exhbt-mark.png`, since email clients strip SVG) beside the wordmark. Every email has unsubscribe and privacy links. Template: `lib/email/templates/roadmap-ready.ts`; preview locally at `/dev/emails`.
 
 ## Banned
-Eyebrow labels; decorative 01/02/03 numbering; icon+heading+text card grids; hero stat strips; fabricated metrics, testimonials or logos; gradients (the highlighter is a flat stroke); glass; emoji icons; stock photos of people; carousels; three or more consecutive left/right zigzag sections (garden "zigzag monotony"); a large headline beside a small floating paragraph (garden "split-header filler"); different labels for the same action.
+Eyebrow labels; decorative 01/02/03 numbering; icon+heading+text card grids; hero stat strips; fabricated metrics, testimonials or logos; gradients, except the three of the satin finish, which are theme tokens (decision 0034); the highlighter is a flat stroke; glass; emoji icons; stock photos of people; carousels; three or more consecutive left/right zigzag sections (garden "zigzag monotony"); a large headline beside a small floating paragraph (garden "split-header filler"); different labels for the same action.

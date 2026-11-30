@@ -16,9 +16,10 @@ export const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n
 export const when = (iso: string | null | undefined) => (iso ? iso.slice(0, 16).replace("T", " ") : "-");
 export const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "-");
 
+/** A section of the panel: a card that lies in the page, with the satin finish's ground and soft shadow (decision 0034). */
 export function Panel({ id, title, note, children, wide }: { id: string; title: string; note?: string; children: ReactNode; wide?: boolean }) {
   return (
-    <section aria-labelledby={id} className={`rounded-[16px] border border-line bg-surface p-5 ${wide ? "lg:col-span-2" : ""}`}>
+    <section aria-labelledby={id} className={`rounded-[16px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] ${wide ? "lg:col-span-2" : ""}`}>
       <h2 id={id} className="text-[1.125rem]">
         {title}
       </h2>

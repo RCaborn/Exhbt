@@ -80,15 +80,15 @@ test.describe("the exhbts list", () => {
 
 test.describe("Add an exhbt", () => {
   for (const k of KINDS) {
-    test(`${k}: the chooser's heading, its way back, and where signing in comes back to`, async ({ page }) => {
+    test(`${k}: the chooser's heading, its way back, and where creating an account comes back to`, async ({ page }) => {
       await kind(page, k);
       const at = k === "page";
-      // Signed out: the plain chooser comes back to the portfolio at page; an address that says what is being
-      // drafted, or into which exhbt, comes back to itself at both settings.
-      expect(await lands(page, "/exhbts/new")).toEqual({ status: 307, to: at ? "/login?next=/portfolio" : `/login?next=${encodeURIComponent("/exhbts/new")}` });
-      expect(await lands(page, "/exhbts/new?start=draft")).toEqual({ status: 307, to: `/login?next=${encodeURIComponent("/exhbts/new?start=draft")}` });
+      // Signed out it opens Create an account. The plain chooser comes back to the portfolio at page; an address that
+      // says what is being drafted, or into which exhbt, comes back to itself at both settings.
+      expect(await lands(page, "/exhbts/new")).toEqual({ status: 307, to: at ? "/login/new?next=/portfolio" : `/login/new?next=${encodeURIComponent("/exhbts/new")}` });
+      expect(await lands(page, "/exhbts/new?start=draft")).toEqual({ status: 307, to: `/login/new?next=${encodeURIComponent("/exhbts/new?start=draft")}` });
       const into = "00000000-0000-4000-8000-000000000000";
-      expect(await lands(page, `/exhbts/new?into=${into}`)).toEqual({ status: 307, to: `/login?next=${encodeURIComponent(`/exhbts/new?into=${into}`)}` });
+      expect(await lands(page, `/exhbts/new?into=${into}`)).toEqual({ status: 307, to: `/login/new?next=${encodeURIComponent(`/exhbts/new?into=${into}`)}` });
 
       await signInAs(page, unique(`ad${k[0]}`), "premium", "/exhbts/new");
       await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio", exact: true })).toBeVisible();
@@ -128,7 +128,7 @@ test.describe("the exhbt editor's way back", () => {
 });
 
 test.describe("what follows a publish", () => {
-  test("steps: the live panel, with Back to your exhbts", async ({ page }) => {
+  test("steps: the finish, with Add your next exhbt", async ({ page }) => {
     await kind(page, "steps");
     const id = await openNew(page, freshName("pbs"));
     await page.evaluate((d) => window.__exhbtEditor!.patchDoc(() => d), complete() as never);
@@ -137,7 +137,8 @@ test.describe("what follows a publish", () => {
     await sheet(page).getByLabel("This is my work, and the numbers are true").check();
     await sheet(page).getByRole("button", { name: "Publish", exact: true }).click();
     await expect(sheet(page).getByText("It's live on your portfolio.")).toBeVisible();
-    await expect(sheet(page).getByRole("link", { name: "Back to your exhbts" })).toHaveAttribute("href", "/exhbts");
+    await expect(sheet(page).locator('[data-finish="live"]').getByRole("link", { name: "Add your next exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    await expect(sheet(page).getByRole("link", { name: "Back to your exhbts" })).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/exhbts/${id}/edit$`));
   });
 
@@ -175,7 +176,10 @@ test.describe("what follows a publish", () => {
       const s = sheet(page);
       await expect(s.getByRole("button", { name: /^Publish/ })).toHaveCount(0);
       if (k === "page") {
-        await expect(s.getByText("This exhbt is on your portfolio as a draft only you can see.")).toBeVisible();
+        // The finish's Free version, in place: saved as a draft only they can see, and the upgrade once.
+        await expect(s.locator('[data-finish="free"]').getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeVisible();
+        await expect(s.getByText("Only you can see it.", { exact: true })).toBeVisible();
+        await expect(s.getByRole("link", { name: /^Upgrade to Premium/ })).toHaveAttribute("href", "/account/billing");
         await expect(s.getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", `/portfolio?at=${id}`);
         await expect(s.getByText("This exhbt is a preview only: nobody else can see it.")).toHaveCount(0);
       } else {
@@ -206,7 +210,7 @@ test.describe("redirects and back links", () => {
 
       // Billing, after a payment.
       await page.goto("/account/billing?status=success");
-      await expect(page.getByRole("status").filter({ hasText: "Your payment went through" })).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: "You're on Premium. Next: choose your address, then publish." })).toBeVisible();
       await expect(page.getByRole("link", { name: "Back to your portfolio" })).toHaveCount(at ? 1 : 0);
       if (at) await expect(page.getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", "/portfolio");
       await page.goto("/account/billing");

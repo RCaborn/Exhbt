@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { DRAFT_WITH_AI } from "./add-exhbt";
+import { freeEndingWhileClosed, freshEmail, nameCardWithNoName } from "./payments-closed";
 import { expect, test, type Locator, type Page } from "./editor-test";
 import { plain, text, type ExhbtDoc, type RichText, type Section } from "../lib/exhbt/blocks";
 import { FORMAT_RULES } from "../lib/exhbt/formats";
@@ -1158,5 +1159,18 @@ test.describe("figures, pictures and links at 390px", () => {
     await expect(menu.getByRole("button", { name: "Yes, delete" })).toBeVisible();
     expect(await small(menu)).toEqual([]);
     await menu.getByRole("button", { name: "Cancel" }).tap();
+  });
+});
+
+/* While nobody can pay, and for an account with no name (e2e/payments-closed.ts, run at 1440 by e2e/payments-closed.spec.ts too). */
+test.describe("payments closed, and no name yet", () => {
+  test("Free's publish step: Saved, only you can see it, payments aren't open yet, back to your exhbts; no price", async ({ page }) => {
+    test.setTimeout(180_000);
+    await freeEndingWhileClosed(page);
+  });
+
+  test("a new account with no name: the card says Your name, never the front of the email", async ({ page }) => {
+    test.setTimeout(180_000);
+    await nameCardWithNoName(page, freshEmail("phonenoname"));
   });
 });

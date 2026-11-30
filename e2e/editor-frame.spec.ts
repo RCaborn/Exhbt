@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./editor-test";
-import { draftAndOpen, seeAsVisitor, startRewrite } from "./editor";
+import { draftAndOpen, openWithTeamStrip, seeAsVisitor, startRewrite } from "./editor";
 import { freshName, openSeeded, READY, SAMPLES } from "./page-editor";
 
 /*
@@ -16,6 +16,8 @@ import { freshName, openSeeded, READY, SAMPLES } from "./page-editor";
  *    editor's own margin, and on the band of #main above the editor (the team strip), which 4289009 did not let go of.
  *  - A drag the browser takes over (chosen words carried away) ends with the frame let go too. Chromium takes it
  *    over, and there the case checks that it did; elsewhere it notes which event ended the press.
+ * The band is the team strip's. Since brief 5b only an exhbt with a team (or the team's files, or files that didn't
+ * fit) has the strip, so the cases that press or drop on the band give the exhbt a teammate first.
  */
 
 /** Where the focus is: "BODY" for nothing, else the element's tag and id. */
@@ -129,7 +131,8 @@ test.describe("a press on the page's own words selects them, and the frame lets 
 test.describe("a press in #main, then Escape, closes an open rewrite form", () => {
   for (const where of ["margin", "band"] as const)
     test(where === "margin" ? "a press on the editor's own margin" : "a press on the band of #main above the editor (the team strip)", async ({ page }) => {
-      await draftAndOpen(page, "frameesc");
+      const id = await draftAndOpen(page, "frameesc");
+      if (where === "band") await openWithTeamStrip(page, id);
       const block = "gap";
       const rewriteNow = page.getByTestId(`tools-${block}`).getByRole("button", { name: /^Rewrite the .+ now$/ });
       await startRewrite(page, block);
@@ -157,7 +160,7 @@ test.describe("a press in #main, then Escape, closes an open rewrite form", () =
 });
 
 test("a drag the browser takes over, chosen words carried out of the editor, ends with the frame let go", async ({ page, browserName }) => {
-  await openCaseStudy(page);
+  await openWithTeamStrip(page, await openCaseStudy(page));
   const [w] = await pageWords(page, READY);
   expect(w, "the page's own words in view").toBeTruthy();
   const y = w!.line.y + w!.line.height / 2;

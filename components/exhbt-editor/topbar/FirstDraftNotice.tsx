@@ -7,7 +7,7 @@ import { HEADING_ID } from "./UndoButton";
 
 /** What a first AI draft says, once (brief 5b). Also read out with the layout line (LayoutMenu.tsx, useDraftedLine). */
 export const FIRST_DRAFT_TITLE = "Here's your first draft.";
-export const FIRST_DRAFT_WORDS = "We wrote it from your files and nothing else. Click any part to change it, check each number, then press Review and publish.";
+export const FIRST_DRAFT_WORDS = "We wrote it from your files and nothing else. Press any part to change it, check each number, then press Review and publish.";
 
 /**
  * Under the bar, once for each AI draft (decision 0033, "Every screen says what it is for and what happens next").

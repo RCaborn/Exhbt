@@ -1,4 +1,5 @@
 import type { Project, Roadmap } from "@/lib/ai/schemas";
+import { emailLinkHref } from "@/lib/auth-links";
 import { isPhase2Enabled } from "@/lib/site";
 
 /**
@@ -25,20 +26,26 @@ export function roadmapReadyEmail(opts: {
   projects?: Project[];
   viewUrl: string;
   signInUrl: string;
+  /**
+   * The address, when the roadmap has no account yet (it was given at the gate, logged out). The live site has made it
+   * an account with only a link (lib/auth.ts signInLinkFor), so "Add an exhbt" asks for a link to log in with, the
+   * address filled in, rather than open Add an exhbt, which would send the reader to Create an account.
+   */
+  linkFor?: string;
   unsubscribeUrl: string;
   privacyUrl: string;
   /** Absolute URL of public/brand/exhbt-mark.png. Without it the header is the wordmark alone. */
   logoUrl?: string;
 }): { subject: string; html: string; text: string } {
-  const { roadmap: r, projects: ideas, viewUrl, signInUrl, unsubscribeUrl, privacyUrl, logoUrl } = opts;
+  const { roadmap: r, projects: ideas, viewUrl, signInUrl, linkFor, unsubscribeUrl, privacyUrl, logoUrl } = opts;
   const role = r.targetRole || "your target role";
   const gaps = r.gaps.slice(0, 3);
   const projects = (ideas ?? r.projects).slice(0, 2);
   const subject = `Your roadmap to ${role}`;
   // Where "Add an exhbt" goes, on the same site as the roadmap's own link. Left out while exhbts are not switched on.
-  const addExhbtUrl = isPhase2Enabled() ? new URL("/exhbts/new", viewUrl).href : "";
+  const addExhbtUrl = isPhase2Enabled() ? new URL(linkFor ? emailLinkHref("/exhbts/new", linkFor) : "/exhbts/new", viewUrl).href : "";
   const FINISHED = "Already finished a project?";
-  const FINISHED_LINE = "A dissertation, a module project or placement work counts. Add it as your first exhbt; these ideas can be your second and third.";
+  const FINISHED_LINE = "A dissertation, a module project or placement work counts. Add it as your first exhbt.";
 
   const gapRows = gaps
     .map(

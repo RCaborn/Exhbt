@@ -31,6 +31,19 @@
     border-radius: 16px;
     background: var(--color-wash);
   }
+  /* A first publish ends on the finish (components/finish), a dialog of its own drawn inside this sheet. While it
+     is open the sheet and its shade are not drawn, so the finish sits over the person's page; closing it closes
+     the sheet with it (PublishSheet.tsx). */
+  .xe-sheet[data-sheet="publish"]:has([data-finish="live"]) {
+    visibility: hidden;
+  }
+  .xe-sheet[data-sheet="publish"]:has([data-finish="live"]) dialog {
+    visibility: visible;
+  }
+  /* The finish's Free version, in place: it has its own padding, so the sheet body's (css/core.css) is taken back. */
+  .xe-sheet-finish {
+    margin: -1.25rem;
+  }
   /* The card sheet: the fields, and the tile beside them on a desktop. It needs more room than the others. */
   .xe-sheet[data-sheet="card"] {
     width: min(52rem, 100vw);

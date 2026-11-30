@@ -60,7 +60,7 @@ Useful dev-only pages:
 | You want to change… | Go to |
 |---|---|
 | Colours, fonts, radius, focus ring | `app/globals.css` (`@theme` tokens) and the rules in `DESIGN.md` |
-| Home page | `app/(marketing)/page.tsx`; its sections in `components/home/` (`HowItWorks`, `LookPreview`, `JobLinks`, `Faq`). Product pictures are the real components in `components/home/Preview.tsx`, never copies |
+| Home page | `app/(marketing)/page.tsx`; its sections in `components/home/` (`HowItWorks`, `LookPreview`, `SkillsGapExample`, `CvBeside`, `AddressBand`, `Faq`; the Max plan card carries the job links). Product pictures are the real components in `components/home/Preview.tsx`, never copies |
 | Big "describe the job" field + button | `components/home/StartForm.tsx` |
 | Search-only page for ads and links (`/start`, linked as "Quick start" in the footer) | `app/start/page.tsx` |
 | Builder questions, hints, step order | `app/(app)/roadmap/new/RoadmapWizard.tsx` (`STEPS` at the top) |
@@ -118,7 +118,7 @@ Phase 2 (portfolios, the exhbt editor, uploads and AI drafts, paid plans) is on 
 | Service | Settings | Without it |
 |---|---|---|
 | **Phase 2 switch** | `EXHBT_PHASE2=1`, a runtime variable (not a build one) | Always on in development and tests. In production, Phase 2 pages return 404 until it's set, so turning it off hides them without a redeploy |
-| **Stripe** (checkout, billing portal, webhook) | Secrets `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Price ids `STRIPE_PRICE_PREMIUM`, `STRIPE_PRICE_MAX` in `wrangler.jsonc` `vars` (not secret) | Billing page can't take payments. The e2e suite sets test values in `playwright.config.ts` |
+| **Stripe** (checkout, billing portal, webhook) | Secrets `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Price ids `STRIPE_PRICE_PREMIUM`, `STRIPE_PRICE_MAX` in `wrangler.jsonc` `vars` (not secret) | Billing page can't take payments, and nothing on the site offers a price: it says "Payments aren't open yet." (`paymentsOpen()` in `lib/stripe.ts`, which counts the `price_REPLACE…` placeholders as missing). The e2e suite sets test values in `playwright.config.ts`; `/dev/payments?state=closed` closes payments for one browser in development |
 | **Supabase Storage** | Buckets `sources` and `evidence`, both private, created by `supabase/migrations/20261114000000_phase2_schema.sql`. Uses the Supabase keys above | Uploads go to an in-memory stand-in (`/dev/upload`, `/dev/files`) |
 | **The editor switch** | `EXHBT_EDITOR`, a runtime variable set in the Cloudflare dashboard, never in `wrangler.jsonc` or `next.config.ts`: `page` or `classic`, for everyone | `DEFAULT_EDITOR` in `lib/editor-kind.ts` decides: the new editor, `page` (below, "The editor switch") |
 | **The portfolio switch** | `EXHBT_PORTFOLIO`, a runtime variable set in the Cloudflare dashboard, never in `wrangler.jsonc` or `next.config.ts`: `page` or `steps`, for everyone | `DEFAULT_PORTFOLIO` in `lib/portfolio-kind.ts` decides: `steps`, today's step builder and nav (below, "The portfolio switch") |
@@ -221,6 +221,7 @@ Visitors' pages are the same at both settings.
   - email sent once
   - Free monthly limit, unsubscribe
 - `password-login.spec.ts`: create an account, log in with the email or the username, and set a new password from the reset link
+- `ways-in.spec.ts`: the ways into an account a new person meets ("Build your exhbt", a roadmap idea's button after the gate, Check your email), each with the address filled in and the way back kept; on the desktop and, by touch, on the `touch` project
 - `a11y.spec.ts`: axe WCAG 2.1 AA on every public page, every builder step and every result view.
 - `responsive.spec.ts`: the home CTA is above the fold on desktop and phone; no sideways scrolling.
 - `preview.spec.ts`: private-preview noindex, robots and banner.

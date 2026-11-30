@@ -293,14 +293,9 @@ export function StepProjects({
               .map((id) => (
                 <li key={id} data-hidden-key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-dashed border-field px-4 py-2.5">
                   <span className="min-w-0 break-words text-graphite">{byId.get(id)!.title}</span>
-                  <button
-                    type="button"
-                    onClick={() => show(id)}
-                    aria-label={`Show ${byId.get(id)!.title} on your portfolio`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-semibold hover:border-ink"
-                  >
+                  <Button size="sm" onClick={() => show(id)} label={`Show ${byId.get(id)!.title} on your portfolio`}>
                     <Eye aria-hidden size={15} strokeWidth={2} /> Show
-                  </button>
+                  </Button>
                 </li>
               ))}
           </ul>
@@ -348,20 +343,21 @@ export function StepProjects({
             );
           })}
         </ul>
-        <div className="relative mt-3">
-          <button
-            type="button"
+        {/* Escape closes the menu, from its button or from inside it. The menu opens in the card's flow, under its button,
+            so it lies flat there: it does not float. */}
+        <div className="relative mt-3" onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}>
+          <Button
+            size="sm"
+            label="Add a section"
             aria-expanded={menuOpen}
             aria-controls="add-section-menu"
             disabled={!ready || addable.length === 0}
             onClick={() => setMenuOpen((o) => !o)}
-            onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-surface px-4 py-2 text-sm font-semibold hover:bg-mist disabled:opacity-50"
           >
             <Plus aria-hidden size={16} strokeWidth={2.5} /> Add a section
-          </button>
+          </Button>
           {menuOpen && (
-            <div id="add-section-menu" onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)} className="mt-2 rounded-[14px] border border-line bg-surface p-2 shadow-pack">
+            <div id="add-section-menu" className="mt-2 rounded-[14px] border border-line bg-surface p-2">
               <ul>
                 {addable.map((k) =>
                   EXTRA_SECTIONS.includes(k) && !plan.extraTiles ? (

@@ -6,6 +6,14 @@ export const SAMPLE_CV =
 
 export const uniqueEmail = (tag = "test") => `${tag}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
 
+/** The builder's three steps, as its stepper names them (app/(app)/roadmap/new/RoadmapWizard.tsx). */
+export const ROADMAP_STEPS = ["The job", "Your CV", "Where you are"] as const;
+
+/** Waits until the roadmap builder's stepper shows step `n` (1 to 3) as the current one. */
+export async function expectStep(page: Page, n: 1 | 2 | 3) {
+  await expect(page.getByRole("list", { name: "Roadmap steps" }).locator("[aria-current=step]")).toContainText(ROADMAP_STEPS[n - 1]);
+}
+
 /** Waits until the builder is interactive (it sets data-ready after hydration). */
 export async function waitForBuilder(page: Page) {
   await expect(page.locator("form[data-ready=true]")).toBeAttached();
@@ -33,7 +41,7 @@ export const CV_WITH_CONTACT =
 export async function buildRoadmap(page: Page, opts: { role?: string; withCv?: boolean; cv?: string; skills?: string } = {}) {
   await page.goto(`/roadmap/new?role=${encodeURIComponent(opts.role ?? "Junior data analyst")}`);
   await waitForBuilder(page);
-  await expect(page.getByText("Step 2 of 3")).toBeVisible();
+  await expectStep(page, 2);
   if (opts.withCv || opts.cv) {
     await page.getByText("Paste", { exact: true }).click();
     await page.locator("#cvPaste").fill(opts.cv ?? SAMPLE_CV);
@@ -41,7 +49,7 @@ export async function buildRoadmap(page: Page, opts: { role?: string; withCv?: b
   } else {
     await page.getByRole("button", { name: "Skip for now" }).click();
   }
-  await expect(page.getByText("Step 3 of 3")).toBeVisible();
+  await expectStep(page, 3);
   await page.getByLabel("Recently graduated").check();
   await page.locator("#education").fill("BSc Data Science, University of Example, 2026. Expected 2:1.");
   if (opts.skills) await page.locator("#skills").fill(opts.skills);
@@ -55,7 +63,7 @@ export async function unlockProjects(page: Page, opts: { email: string; name?: s
   await page.getByLabel("Name").fill(opts.name ?? "Test Person");
   await page.getByLabel("Email", { exact: true }).fill(opts.email);
   if (opts.linkedin) await page.getByLabel(/LinkedIn/).fill(opts.linkedin);
-  if (opts.optIn) await page.locator("input[name=marketingOptIn]").check();
+  if (opts.optIn) await page.getByLabel("Email me about new features.").check();
   await page.getByRole("button", { name: "Show my projects" }).click();
 }
 
@@ -64,4 +72,28 @@ export async function waitForResult(page: Page) {
   await page.waitForURL(/\/roadmap\/[0-9a-f-]{36}/);
   await expect(page.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /gaps? to close/ })).toBeVisible();
+}
+
+/**
+ * Takes the satin finish's three gradients off the page before an axe scan (decision 0034). axe cannot measure text
+ * over a background image, so on a finished card, a hero's ground or the mint button it marks the contrast
+ * "incomplete" rather than passing or failing it, and a scan that reads only violations would miss a real failure
+ * there. With the finish's images set to none, axe measures every text against its plain surface. A test-only change:
+ * the check gets stronger, not weaker.
+ */
+export async function withoutFinish(page: Page) {
+  await page.addStyleTag({
+    content: "*, *::before, *::after { --exhbt-finish-surface: none !important; --exhbt-finish-ground: none !important; --exhbt-finish-light: none !important; }",
+  });
+  // All three really are off where they are declared, not only where they are inherited: on <html> (Astryx's root sync)
+  // and on every element that carries the theme (data-astryx-theme, the Theme's wrapper among them).
+  const left = await page.evaluate(() => {
+    const names = ["--exhbt-finish-surface", "--exhbt-finish-ground", "--exhbt-finish-light"];
+    const themed = Array.from(document.querySelectorAll("[data-astryx-theme]"));
+    const where = [document.documentElement, ...themed.filter((el) => el !== document.documentElement)];
+    const on = where.flatMap((el) => names.map((n) => ({ el: `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}`, n, v: getComputedStyle(el).getPropertyValue(n).trim() })));
+    return { themed: themed.length, notOff: on.filter((x) => x.v !== "none").map((x) => `${x.el} ${x.n}=${x.v}`) };
+  });
+  expect(left.themed, "an element that carries the theme").toBeGreaterThan(0);
+  expect(left.notOff, "finish tokens still on").toEqual([]);
 }

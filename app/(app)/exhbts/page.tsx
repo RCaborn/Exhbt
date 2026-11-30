@@ -18,6 +18,7 @@ import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { paymentsOpen } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Your exhbts", robots: { index: false } };
 // Per request: the EXHBT_PHASE2 switch and the session are read at runtime, never baked in at build.
@@ -49,6 +50,27 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
   const max = limitsFor(plan).exhbts;
   const room = canCreateExhbt(plan, exhbts);
   const canGoLive = ENTITLEMENTS[plan].publicPortfolio;
+  const open = await paymentsOpen();
+
+  // What the plan does and doesn't do here. While anyone can pay it comes first; while nobody can, it offers no price
+  // (UpgradePrompt) and comes after the person's own exhbts, or the line that says there are none yet.
+  const planNotes = (
+    <>
+      {!canGoLive && (
+        <section
+          aria-labelledby="preview-only"
+          className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6"
+        >
+          <h2 id="preview-only" className="text-[1.375rem]">Preview only on {PLAN_NAMES[plan]}</h2>
+          <p className="mt-2 text-graphite">Build and preview your exhbts here. Putting them online at your address comes with {PLAN_NAMES.premium}.</p>
+          {/* When the plan is full, the upgrade prompt below says so instead. */}
+          {room.ok && <UpgradePrompt className="mt-3" reason={`Ready to share them? ${PLAN_NAMES.premium} puts them online at your address.`} upgradeTo="premium" />}
+        </section>
+      )}
+
+      {!room.ok && <UpgradePrompt reason={room.reason} upgradeTo={room.upgradeTo} className="mt-8" />}
+    </>
+  );
 
   return (
     <div className="bg-mist">
@@ -87,16 +109,7 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
 
         <JoinRequests userId={user.id} />
 
-        {!canGoLive && (
-          <section aria-labelledby="preview-only" className="mt-6 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
-            <h2 id="preview-only" className="text-[1.375rem]">Preview only on {PLAN_NAMES[plan]}</h2>
-            <p className="mt-2 text-graphite">Build and preview your exhbts here. Putting them online at your address comes with {PLAN_NAMES.premium}.</p>
-            {/* When the plan is full, the upgrade prompt below says so instead. */}
-            {room.ok && <UpgradePrompt className="mt-3" reason={`Ready to share them? ${PLAN_NAMES.premium} puts them online at your address.`} upgradeTo="premium" />}
-          </section>
-        )}
-
-        {!room.ok && <UpgradePrompt reason={room.reason} upgradeTo={room.upgradeTo} className="mt-8" />}
+        {open && planNotes}
 
         {exhbts.length === 0 ? (
           <p className="mt-8 text-graphite">Nothing here yet. Your first exhbt will show here.</p>
@@ -106,8 +119,12 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
               const title = e.doc.title.trim() || "Untitled exhbt";
               const headline = headlineFor(e.doc);
               const viewHref = canGoLive && e.status === "published" && e.slug && profile.username ? `${portfolioHref(profile.username, host)}/${e.slug}` : null;
+              // Each exhbt is a card that lies in the page: the satin finish's ground and soft shadow (decision 0034).
               return (
-                <li key={e.id} className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+                <li
+                  key={e.id}
+                  className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:flex-row sm:items-center sm:justify-between"
+                >
                   <div className="min-w-0">
                     <span className={canGoLive && e.status === "published" ? "chip" : "chip bg-mist text-graphite"}>
                       {!canGoLive ? "Preview only" : e.status === "published" ? "Live" : "Draft"}
@@ -152,6 +169,8 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
             })}
           </ol>
         )}
+
+        {!open && planNotes}
 
         <TeamProjects userId={user.id} host={host} said={said} full={Boolean(q.full)} />
       </div>

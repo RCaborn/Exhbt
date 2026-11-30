@@ -4,8 +4,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod/v4";
 import { callerIpHash } from "@/lib/access";
 import { safeNext, sendMagicLink } from "@/lib/auth";
-import { createAccount, saveNewPassword, sendPasswordReset, signInWithIdentifier } from "@/lib/password-auth";
+import { checkEmailHref, emailLinkHref } from "@/lib/auth-links";
+import { createAccount, EXISTS, saveNewPassword, sendPasswordReset, signInWithIdentifier } from "@/lib/password-auth";
 import { loginIdentifierProblem, passwordProblem } from "@/lib/passwords";
+import { keepRoadmapFor } from "@/lib/roadmap-keep";
 import { getStore, type EventName } from "@/lib/store";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
@@ -26,7 +28,8 @@ function devLoginUrl(email: string, next: string) {
   return `/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`;
 }
 
-export type FormState = { error?: string; continueTo?: string } | undefined;
+/** `emailLink`: with Create account's "already exists", "Email me a link" for that address, coming back to the same next. */
+export type FormState = { error?: string; continueTo?: string; emailLink?: string } | undefined;
 
 async function tooMany(name: EventName, cap: number, message: string): Promise<string | null> {
   const ipHash = await callerIpHash();
@@ -72,14 +75,15 @@ export async function signup(_prev: FormState, form: FormData): Promise<FormStat
   let devLogin: string | undefined;
   try {
     const result = await createAccount(email.data, password, next);
-    if (!result.ok) return { error: result.error };
+    if (!result.ok) return { error: result.error, emailLink: result.error === EXISTS ? emailLinkHref(next, email.data) : undefined };
     pending = result.pending;
     devLogin = result.devLogin;
   } catch (e) {
     console.error("create account failed", (e as Error).message);
     return { error: LATER };
   }
-  if (pending) redirect(`/check-email?${new URLSearchParams({ email: email.data, kind: "confirm" })}`);
+  // "Check your email" carries next, so its links back to this form keep it (the email's own link already does).
+  if (pending) redirect(checkEmailHref(email.data, "confirm", next));
   return { continueTo: devLogin ? devLoginUrl(devLogin, next) : next };
 }
 
@@ -123,11 +127,15 @@ export async function savePassword(_prev: FormState, form: FormData): Promise<Fo
   return { continueTo: next };
 }
 
-/** The fallback: a one-time sign-in link by email. Same reply whether or not the address has an account. */
+/**
+ * The fallback: a one-time sign-in link by email. Same reply whether or not the address has an account (the link makes
+ * one if not). It works on any device, so a roadmap `next` goes back to, made signed out here, goes with the address
+ * once the email is sent (keepRoadmapFor).
+ */
 export async function requestLink(_prev: FormState, form: FormData): Promise<FormState> {
   const email = z.email().safeParse(String(form.get("email") ?? "").trim().toLowerCase());
   if (!email.success) return { error: "Enter a valid email address." };
-  const blocked = await tooMany("login_link_sent", EMAILS_PER_HOUR, "Too many sign-in emails from this connection. Please try again in an hour.");
+  const blocked = await tooMany("login_link_sent", EMAILS_PER_HOUR, "Too many emails from this connection. Please try again in an hour.");
   if (blocked) return { error: blocked };
   const next = safeNext(String(form.get("next") ?? ""), landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
   let devLink: string | undefined;
@@ -137,7 +145,6 @@ export async function requestLink(_prev: FormState, form: FormData): Promise<For
     console.error("sign-in email failed", (e as Error).message);
     return { error: "We could not send the email just now. Please try again in a minute." };
   }
-  const q = new URLSearchParams({ email: email.data, kind: "link" });
-  if (devLink) q.set("dev", devLink);
-  redirect(`/check-email?${q}`);
+  await keepRoadmapFor(email.data, next);
+  redirect(checkEmailHref(email.data, "link", next, devLink));
 }

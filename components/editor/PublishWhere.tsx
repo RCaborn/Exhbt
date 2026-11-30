@@ -9,7 +9,8 @@ import { portfolioHost } from "@/lib/hosts";
  * portfolio, at a link of its own; these say so before and after. Both editors show them only where the plan has a
  * public portfolio (canGoLive), so "your portfolio" is always one the person has. An exhbt they have hidden from the
  * portfolio's home page (decision 0014) is still live at its own link, and the words say that instead. The words
- * after publishing are liveLine in lib/exhbt/publish-words.ts.
+ * after publishing are liveLine in lib/exhbt/publish-words.ts. A first publish in the new editor ends on the finish
+ * (components/finish) instead, which links to the portfolio under the address and uses the same `liveBase`.
  */
 
 /** Before publishing: where the exhbt goes, at the portfolio's address (`liveBase`); with no username yet, where exhbts go once there is one. */
@@ -40,7 +41,7 @@ export function WhereItGoes({ liveBase, hidden, className }: { liveBase: string 
   );
 }
 
-/** After publishing: the button to the portfolio's home page. */
+/** After publishing, in the classic editor and on a republish in the new one: the button to the portfolio's home page. A first publish in the new editor has the finish's link instead. */
 export function SeeYourPortfolio({ liveBase }: { liveBase: string }) {
   return (
     <Button href={liveBase} label="See your portfolio">

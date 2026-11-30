@@ -30,9 +30,8 @@ const RETIRED = [
 
 /** file, phrase (lower case, must be in the hit's line), reason, the job that removes it. */
 const ALLOW = [
-  { file: "app/(marketing)/page.tsx", phrase: "build your exhbt", why: "Home's hero button, which stays until the portfolio is on for everyone (question 7)", job: "6a" },
-  { file: "app/(marketing)/page.tsx", phrase: "your own address", why: "Home's own sentences, which 6a rewrites", job: "6a" },
-  { file: "components/home/HowItWorks.tsx", phrase: "upload your project", why: "Home's first beat, which 6a rewrites", job: "6a" },
+  { file: "app/(marketing)/page.tsx", phrase: "build your exhbt", why: "Home's hero button, which stays until the portfolio is on for everyone (question 5)", job: "the portfolio switch" },
+  { file: "components/site/SiteHeader.tsx", phrase: "build your exhbt", why: "the header's button, which says what Home's hero says (6a); it changes with the hero when the portfolio is on for everyone", job: "the portfolio switch" },
   { file: "components/site/SiteFooter.tsx", phrase: "your own portfolio site", why: "the footer's line, in 2a's milestone 2", job: "2a" },
   { file: "app/layout.tsx", phrase: "your own portfolio site", why: "frozen: the site's description. Use \"your own portfolio at name.exhbt.co.uk\"", job: "main session" },
   { file: "lib/plan-rules.ts", phrase: "your own link", why: "protected (check:protected): the refusal shown when a publish is refused. Use \"Publishing to your address comes with ...\"", job: "main session" },

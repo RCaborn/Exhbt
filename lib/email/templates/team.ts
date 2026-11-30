@@ -44,7 +44,7 @@ ${esc(o.why)} <a href="${esc(o.privacyUrl)}" style="color:${C.ink2}">Privacy</a>
 
 const titled = (title: string) => (title.trim() ? `“${title.trim()}”` : "an untitled exhbt");
 
-/** To the person invited. The link opens the accept page; they sign in with this address to accept. */
+/** To the person invited. The link opens the accept page; they log in with this address to accept. */
 export function teamInviteEmail(o: Common & { ownerName: string; title: string; role: string; acceptUrl: string }): Mail {
   const subject = `${o.ownerName} invited you to a project on Exhbt`;
   const project = titled(o.title);
@@ -52,7 +52,7 @@ export function teamInviteEmail(o: Common & { ownerName: string; title: string; 
     `${o.ownerName} is writing up ${project} on Exhbt and wants to add you as a teammate${o.role ? `, as “${o.role}”` : ""}.`,
     "If you accept, your name, photo and role show on the project when it's published. You can leave it at any time.",
   ];
-  const note = `The link works for ${INVITE_DAYS} days. To accept, sign in with this email address. If you don't know ${o.ownerName}, ignore this email.`;
+  const note = `The link works for ${INVITE_DAYS} days. To accept, log in with this email address. If you don't know ${o.ownerName}, ignore this email.`;
   const why = "You're getting this because someone typed this address into an invite on Exhbt.";
   return {
     subject,

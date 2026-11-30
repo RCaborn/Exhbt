@@ -337,6 +337,11 @@ export interface Store {
   countRecentRoadmaps(email: string, hours: number): Promise<number>;
   countRecentByIpHash(ipHash: string, hours: number): Promise<number>;
   claimPendingRoadmaps(email: string, userId: string): Promise<void>;
+  /**
+   * Gives a roadmap an email when it has none and no owner, so the next sign-in as that address claims it
+   * (claimPendingRoadmaps). A roadmap with either is left as it is.
+   */
+  attachPendingEmail(id: string, email: string): Promise<void>;
   getRoadmap(id: string): Promise<RoadmapRecord | null>;
   latestRoadmapFor(userId: string): Promise<RoadmapRecord | null>;
   findCachedOutput(inputHash: string): Promise<Roadmap | null>;
@@ -793,6 +798,10 @@ function supabaseStore(): Store {
       const linkedin = pending.find((p) => p.pending_linkedin)?.pending_linkedin;
       if (name) check(await db.from("profiles").update({ name }).eq("id", userId).is("name", null));
       if (linkedin) check(await db.from("profiles").update({ linkedin_url: linkedin }).eq("id", userId).is("linkedin_url", null));
+    },
+    async attachPendingEmail(id, email) {
+      // Conditional, as unlockRoadmap's email is: a roadmap that has an email or an owner is never changed.
+      check(await db.from("roadmaps").update({ pending_email: email }).eq("id", id).is("pending_email", null).is("user_id", null));
     },
     async getRoadmap(id) {
       const row = check(await db.from("roadmaps").select("*").eq("id", id).maybeSingle()) as RoadmapRow | null;
@@ -2156,6 +2165,10 @@ function memoryStore(): Store {
       const mine = profile(userId);
       const fill = { ...(name && mine.name === null ? { name } : {}), ...(linkedin && mine.linkedin === null ? { linkedin } : {}) };
       if (Object.keys(fill).length) m.profiles.set(userId, { ...mine, ...fill });
+    },
+    async attachPendingEmail(id, email) {
+      const r = m.roadmaps.get(id);
+      if (r && !r.pendingEmail && !r.userId) r.pendingEmail = email;
     },
     async getRoadmap(id) {
       return m.roadmaps.get(id) ?? null;

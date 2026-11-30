@@ -4,11 +4,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import { Divider } from "@astryxdesign/core/Divider";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { MobileNav as AstryxMobileNav } from "@astryxdesign/core/MobileNav";
 import { TopNavItem, TopNavRenderContext } from "@astryxdesign/core/TopNav";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/Button";
 import { isCurrent } from "./HeaderLinks";
+
+/** Where the wrapper's class (`sm:hidden`, `lg:hidden`) hides the menu and the header shows its row: Tailwind's sm and lg. */
+const ROW_FROM = { sm: "(min-width: 40rem)", lg: "(min-width: 64rem)" } as const;
 
 /**
  * The header links on narrow screens: one "Menu" button that opens Astryx's MobileNav, a drawer from the
@@ -18,7 +22,9 @@ import { isCurrent } from "./HeaderLinks";
  * goes back to the Menu button (MobileNav does that itself). Wider screens show the row (SiteHeader).
  *
  * The button is in the server's HTML and is hidden by CSS above `breakpoint`, so a phone never sees the
- * laptop row first. The drawer is drawn outside any AppShell, so this component holds its open state.
+ * laptop row first. Only the button is in that hidden wrapper: the drawer is drawn beside it, so an open drawer is
+ * never a modal inside something hidden, which some browsers leave blocking the page. A closed drawer is not drawn.
+ * The drawer is drawn outside any AppShell, so this component holds its open state.
  */
 export function MobileNav({
   items,
@@ -44,6 +50,13 @@ export function MobileNav({
   // A new page closes the drawer.
   useEffect(() => setOpen(false), [pathname]);
 
+  // So does the window widening past `breakpoint` (a phone turned sideways, a tablet, a zoom): the header shows its
+  // row then, and the Menu button that opened the drawer is hidden.
+  const rowShown = useMediaQuery(ROW_FROM[breakpoint]);
+  useEffect(() => {
+    if (rowShown) setOpen(false);
+  }, [rowShown]);
+
   // Opening moves focus to the first link, so a keyboard or screen-reader user lands on the links
   // (MobileNav itself focuses the drawer's panel).
   useEffect(() => {
@@ -53,11 +66,13 @@ export function MobileNav({
   }, [open]);
 
   return (
-    <div className={breakpoint === "lg" ? "lg:hidden" : "sm:hidden"} data-menu data-menu-ready={ready || undefined}>
-      <Button aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} label="Menu">
-        <Menu aria-hidden size={16} strokeWidth={2.25} />
-        Menu
-      </Button>
+    <>
+      <div className={breakpoint === "lg" ? "lg:hidden" : "sm:hidden"} data-menu data-menu-ready={ready || undefined}>
+        <Button aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} label="Menu">
+          <Menu aria-hidden size={16} strokeWidth={2.25} />
+          Menu
+        </Button>
+      </div>
       <AstryxMobileNav
         ref={drawer}
         id={id}
@@ -89,6 +104,6 @@ export function MobileNav({
           </div>
         )}
       </AstryxMobileNav>
-    </div>
+    </>
   );
 }

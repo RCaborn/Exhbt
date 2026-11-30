@@ -1,5 +1,6 @@
 import "server-only";
 import { recordAIFailure } from "@/lib/ai-failures";
+import { ENTITLEMENTS, type Plan } from "@/lib/entitlements";
 import { getStore, type ProjectIdea, type RoadmapRecord } from "@/lib/store";
 import { generateIdeas } from "@/lib/ai/projects";
 import { runInBackground } from "@/lib/background";
@@ -11,6 +12,16 @@ import { runInBackground } from "@/lib/background";
  */
 export function projectsUnlocked(record: RoadmapRecord): boolean {
   return Boolean(record.pendingEmail || record.userId);
+}
+
+/**
+ * Whether an address may open one more roadmap's ideas on `plan`: fewer of its roadmaps in the last 30 days than the
+ * plan allows, leaving out `record` if it is already one of them. The gate asks this (app/(app)/roadmap/[id]/actions.ts),
+ * and so does keepRoadmapFor (lib/roadmap-keep.ts), since an email on a roadmap opens its ideas.
+ */
+export async function ideasAllowed(email: string, plan: Plan, record: RoadmapRecord): Promise<boolean> {
+  const others = (await getStore().countRecentRoadmaps(email, 24 * 30)) - (record.pendingEmail === email ? 1 : 0);
+  return others < ENTITLEMENTS[plan].roadmapsPer30Days;
 }
 
 /** How long a started run is believed before it counts as lost (a Worker that was cut off). */

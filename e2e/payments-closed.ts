@@ -1,0 +1,195 @@
+import { expect, type Page, type Request } from "@playwright/test";
+import type { ExhbtDoc } from "../lib/exhbt/blocks";
+import { openBankingDoc } from "../lib/exhbt/sample";
+import { PAYMENTS_NOT_OPEN } from "../lib/payments";
+import { ADD, startBlank } from "./add-exhbt";
+import { allowEditOnly, boxes, canon, differences, docNow, freshName, openDoc, READY, readStored, seeAsVisitor, settle, typeIn, waitReady } from "./page-editor";
+
+/*
+ * The site as it is while nobody can pay (lib/stripe.ts paymentsOpen). The test server's Stripe settings are set, so
+ * every other spec sees payments open; these close them for one browser with the development route /dev/payments,
+ * as e2e/portfolio-switch.spec.ts sets the portfolio switch. The bodies here are shared: e2e/payments-closed.spec.ts
+ * runs them at 1440 by 900, and e2e/editor-phone.spec.ts on the touch project (a Pixel 7).
+ */
+
+export { PAYMENTS_NOT_OPEN };
+
+/**
+ * Closes payments for this browser. The app's layout reads it when a page is loaded, so call this before the pages
+ * the test looks at (a page.goto, or a sign-in that redirects, loads one).
+ */
+export async function closePayments(page: Page) {
+  const res = await page.request.get("/dev/payments?state=closed", { maxRedirects: 0 });
+  expect(res.status(), await res.text()).toBe(307);
+  expect((await page.context().cookies()).find((c) => c.name === "exhbt-payments")?.value).toBe("closed");
+}
+
+/** Every link on the page that offers a price or a plan to buy: none may be there while payments are closed. */
+export const priceLinks = (page: Page) => page.getByRole("link", { name: /^(Upgrade to|Choose (Premium|Max))/ });
+
+const sheet = (page: Page) => page.locator('dialog[data-sheet="publish"]');
+
+/**
+ * Free's publish step with payments closed: no price, no upgrade, no Publish; the heading "Saved. Only you can see
+ * it.", that payments aren't open, and one button back to the list. With nothing to fix, no fix line; with something
+ * to fix, the paid sheet's own line and Show me, which goes to it. What the heading says is true: the server has the
+ * exhbt as the editor has it.
+ */
+export async function freeEndingWhileClosed(page: Page) {
+  await closePayments(page);
+  const { id } = await openDoc(page, freshName("freeend"), openBankingDoc as ExhbtDoc, { plan: "free" });
+  await page.getByRole("button", { name: "Review and publish" }).click();
+  const s = sheet(page);
+  await expect(s).toBeVisible();
+
+  await expect(s.getByRole("heading", { level: 3, name: "Saved. Only you can see it." })).toBeVisible();
+  await expect(s.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+  const back = s.getByRole("link", { name: "Back to your exhbts" });
+  await expect(back).toHaveAttribute("href", "/exhbts");
+  await expect(s.getByRole("link")).toHaveCount(1);
+  await expect(priceLinks(page)).toHaveCount(0);
+  await expect(s.getByTestId("upgrade-prompt")).toHaveCount(0);
+  await expect(s.getByRole("button", { name: /^Publish/ })).toHaveCount(0);
+  await expect(s.getByText("This exhbt is a preview only: nobody else can see it.")).toHaveCount(0);
+  await expect(s.getByText(/to fix before this can go live/)).toHaveCount(0);
+  await expect.poll(async () => canon((await readStored(page, id)).working) === canon(await docNow(page))).toBe(true);
+
+  // Something to fix: the sheet says so above the ending, as the paid sheet does, and Show me goes there.
+  await page.evaluate(() => window.__exhbtEditor!.patchDoc((d) => ({ ...d, title: "" })));
+  const fix = s.getByText(/^\d+ things? to fix before this can go live\.$/);
+  await expect(fix).toBeVisible();
+  const [fixBox, headingBox] = await Promise.all([fix.boundingBox(), s.getByRole("heading", { level: 3 }).boundingBox()]);
+  expect(fixBox!.y).toBeLessThan(headingBox!.y);
+  await s.getByRole("button", { name: "Show me" }).click();
+  await expect(s).toBeHidden();
+}
+
+/** Only the editor's saves: its server action, a POST to the edit page itself. */
+const isSave = (req: Request) => req.method() === "POST" && Boolean(req.headers()["next-action"]);
+
+/**
+ * Free's publish step with payments closed says "Saved." only once the server has the last change. Here the change is
+ * typed just before Review and publish, and its save is held: the sheet says "Saving…", as the top bar does, and
+ * nothing says Saved until the save lands; then the stored copy, read once as the heading shows, has the change.
+ */
+export async function freeEndingWaitsForTheSave(page: Page) {
+  await closePayments(page);
+  const { id } = await openDoc(page, freshName("freesave"), openBankingDoc as ExhbtDoc, { plan: "free" });
+  const edit = `**/exhbts/${id}/edit`;
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let saves = 0;
+  await page.route(edit, async (route) => {
+    if (!isSave(route.request())) return route.continue();
+    saves += 1;
+    await held;
+    return route.continue();
+  });
+  const title = "Shorter lunch queues, typed last";
+  await typeIn(page, "title", title);
+  await page.getByRole("button", { name: "Review and publish" }).click();
+  const s = sheet(page);
+  await expect(s).toBeVisible();
+  await expect(s.getByRole("heading", { level: 3, name: "Saving…" })).toBeVisible();
+  await expect.poll(() => saves).toBeGreaterThan(0);
+  await expect(s.getByText(/Saved\./)).toHaveCount(0);
+  await expect(s.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+  release();
+  await expect(s.getByRole("heading", { level: 3, name: "Saved. Only you can see it." })).toBeVisible();
+  expect((await readStored(page, id)).working.title).toBe(title);
+  await page.unroute(edit);
+}
+
+/**
+ * A save that fails (the connection drops for every try) never ends on "Saved.": the sheet says what the top bar says,
+ * "Not saved. Kept in this browser." and why, with Retry; the stored copy does not have the change. Once the connection
+ * is back, Retry saves it, and only then does the sheet say "Saved. Only you can see it.".
+ */
+export async function freeEndingAfterAFailedSave(page: Page) {
+  await closePayments(page);
+  const { id } = await openDoc(page, freshName("freefail"), openBankingDoc as ExhbtDoc, { plan: "free" });
+  const edit = `**/exhbts/${id}/edit`;
+  await page.route(edit, (route) => (isSave(route.request()) ? route.abort() : route.continue()));
+  const title = "A change the server never had";
+  await typeIn(page, "title", title);
+  await page.getByRole("button", { name: "Review and publish" }).click();
+  const s = sheet(page);
+  await expect(s).toBeVisible();
+  // The editor tries three times, a little apart, before it says the save failed.
+  await expect(s.getByRole("heading", { level: 3, name: "Not saved. Kept in this browser. Couldn't reach the server." })).toBeVisible({ timeout: 20_000 });
+  await expect(s.getByText(/Saved\./)).toHaveCount(0);
+  await expect(s.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+  expect((await readStored(page, id)).working.title).not.toBe(title);
+
+  await page.unroute(edit);
+  await s.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(s.getByRole("heading", { level: 3, name: "Saved. Only you can see it." })).toBeVisible();
+  expect((await readStored(page, id)).working.title).toBe(title);
+}
+
+/**
+ * A new account with no name and no address yet: the editor's card shows "Your name" in the hint's colour where the
+ * name goes and never the front of the email; nothing reads "'s" or "by" with a gap. "See as a visitor" leaves the
+ * name line out, and is the editing page box for box once the edit-only parts are taken out, "Your name" among them
+ * (EDIT_ONLY_IN_FLOW). `start` opens the editor on a new exhbt for the signed-in account (a blank one if not given).
+ */
+export async function nameCardWithNoName(page: Page, email: string, start?: () => Promise<void>) {
+  const local = email.split("@")[0]!;
+  await closePayments(page);
+  await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=/exhbts`);
+  if (start) await start();
+  else await startBlank(page);
+  await page.waitForURL(ADD.editUrl);
+  await waitReady(page);
+
+  const article = page.locator(`${READY} article[data-exhbt-page]`).first();
+  const hint = article.locator(".xp-card [data-name-hint]");
+  await expect(hint).toHaveText("Your name");
+  await expect(article.locator(".xp-name")).toHaveCount(1);
+  // The hint's colour: the card's muted colour, as the card's other quiet words have, not its ink.
+  const colours = await hint.evaluate((el) => {
+    const card = el.closest(".xp-card")!;
+    const probe = document.createElement("span");
+    probe.style.color = "var(--xp-card-muted)";
+    card.appendChild(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    return { hint: getComputedStyle(el).color, muted, ink: getComputedStyle(card).color };
+  });
+  expect(colours.hint).toBe(colours.muted);
+  expect(colours.hint).not.toBe(colours.ink);
+  // Where the initials would be, an empty circle in the same hint colour: no "?" (Avatar's own fallback with no name).
+  const avatar = article.locator(".xp-card .xp-avatar > *");
+  await expect(avatar).toHaveAttribute("data-avatar", "empty");
+  await expect(avatar).toHaveText("");
+  expect(await avatar.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(colours.muted);
+  await expect(article.locator(".xp-card")).not.toContainText("?");
+  await expect(article).not.toContainText(local);
+  await expect(article).not.toContainText("'s work");
+  await expect(article.getByText("All the work").first()).toBeAttached();
+  await expect(page.locator(`${READY} aside[aria-label="About this work"]`)).toHaveCount(1);
+
+  await seeAsVisitor(page, true);
+  const visitor = page.locator(`${READY} section[aria-label="Preview"] article`);
+  await expect(visitor.locator(".xp-name")).toHaveCount(0);
+  await expect(visitor.locator(".xp-card .xp-avatar > *")).toHaveAttribute("data-avatar", "empty");
+  await expect(visitor.locator(".xp-card")).not.toContainText("?");
+  await expect(visitor).not.toContainText("Your name");
+  await expect(visitor).not.toContainText(local);
+  await expect(visitor).not.toContainText("'s work");
+  await expect(visitor.getByRole("link", { name: "All the work" }).filter({ visible: true })).toHaveCount(1);
+  await seeAsVisitor(page, false);
+
+  // Box for box: the name's placeholder is the one part of the card a visitor's view does not draw, and everything under
+  // it moves up by its height and no more. Last, because it takes the edit-only parts out of the editing page.
+  const taken = await allowEditOnly(page, "all");
+  expect(taken).toContain("the name's placeholder (no name yet) (1)");
+  await settle(page);
+  const editing = await boxes(page);
+  await seeAsVisitor(page, true);
+  await settle(page);
+  expect(differences(await boxes(page), editing), `with these taken out: ${taken.join("; ")}`).toEqual([]);
+}
+
+/** A fresh address for a person who has never given a name or chosen an address, with a "+" in it as many have. */
+export const freshEmail = (tag: string) => `${freshName(tag)}+${Date.now().toString(36)}@example.com`;

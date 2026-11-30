@@ -85,7 +85,7 @@ async function acceptAs(page: Page, email: string, link: string, name: string) {
 }
 
 test.describe("Inviting teammates", () => {
-  test("invite by email, accept after signing in, and both see the teammate on the project", async ({ page }) => {
+  test("invite by email, accept after signing in, and both see the teammate on the project", async ({ page, browser }) => {
     test.setTimeout(240_000);
     const own = unique("own");
     const mate = `${unique("mate")}@example.com`;
@@ -99,17 +99,32 @@ test.describe("Inviting teammates", () => {
     await expect(waiting.getByText(mate)).toBeVisible();
     await expect(waiting.getByText(/Built the model · The link works until/)).toBeVisible();
 
-    // The email names the owner and the project; its button goes to the accept page.
+    // The email names the owner and the project; its button goes to the accept page, and it says to log in to accept.
     const link = await acceptLink(page, mate);
     const frame = page.frameLocator("iframe");
     await expect(frame.getByText(/is writing up “Cutting missed GP appointments/)).toBeVisible();
+    await expect(frame.getByText(/To accept, log in with this email address\./)).toBeVisible();
 
-    // Still signed in as the owner: the page says the invite is for another address.
+    // Logged out, the page names the address to log in with, part hidden, and its button logs in and comes back.
+    const away = await browser.newContext();
+    const out = await away.newPage();
+    await out.goto(link);
+    await expect(out.getByRole("heading", { level: 1, name: "Join a team project" })).toBeVisible();
+    await expect(out.getByText(/^Log in with m•{2,6}@example\.com to accept\. If this is your first time, create an account with that address\.$/)).toBeVisible();
+    const toLogIn = out.getByRole("link", { name: "Log in to accept" });
+    await expect(toLogIn).toBeVisible();
+    expect(new URL((await toLogIn.getAttribute("href"))!, "http://localhost").searchParams.get("next")).toBe(link);
+    await away.close();
+
+    // Still signed in as the owner: the page says the invite is for another address, and which one is logged in.
     await page.goto(link);
     await expect(page.getByRole("heading", { level: 1, name: "This invite is for another address" })).toBeVisible();
+    await expect(
+      page.getByText(new RegExp(`^It went to m•{2,6}@example\\.com, and you.re logged in as ${own}@example\\.com\\. Log in with the address it went to, then open the link again\\.$`)),
+    ).toBeVisible();
 
     // A new address has no password yet, so they create an account and come straight back.
-    await page.getByRole("link", { name: "Sign in with that address" }).click();
+    await page.getByRole("link", { name: "Log in with that address" }).click();
     await page.getByRole("link", { name: "Create an account" }).click();
     await page.getByLabel("Email address").fill(mate);
     await page.getByLabel("Password", { exact: true }).fill("correct-horse");
@@ -253,7 +268,10 @@ test.describe("A teammate's own exhbt", () => {
     await page.waitForURL(/\/exhbts\?left=1/);
     await expect(page.getByRole("list", { name: "Team projects you're on" })).toHaveCount(0);
     await page.goto(`/exhbts/${mine}/edit`);
-    await expect(page.locator("[data-team-strip]")).toContainText("Worked on this with other people?");
+    // No team any more: the strip is gone and the offer is in the editor's menu (⋯).
+    await expect(page.locator("[data-team-strip]")).toHaveCount(0);
+    await page.getByRole("button", { name: "Menu" }).click();
+    await expect(page.getByRole("link", { name: "Add teammates" })).toHaveAttribute("href", `/exhbts/${mine}/team`);
 
     // The owner deletes the original: the teammate's copy of the file still opens.
     await signInAs(page, `${own}@example.com`);
@@ -311,6 +329,15 @@ test.describe("The same file on someone else's exhbt", () => {
     await prompt.getByLabel("Your name").fill("Erin Moss");
     await prompt.getByLabel(/Your part in it/).fill("Wrote the survey");
     await axe(page, "[data-testid=match-prompt]");
+    // Logged out by the time they answer (here the session cookie is taken away, once the editor has saved), the answer
+    // is not sent, and the prompt says how to go on; logged in again, it sends.
+    await expect(page.locator(`${READY} .xe-save`, { hasText: /^Saved$/ })).toBeVisible();
+    const session = (await page.context().cookies()).filter((c) => c.name === "exhbt_dev_user");
+    expect(session).toHaveLength(1);
+    await page.context().clearCookies({ name: "exhbt_dev_user" });
+    await prompt.getByRole("button", { name: "Send request" }).click();
+    await expect(prompt.getByRole("alert")).toHaveText("Log in again to answer.");
+    await page.context().addCookies(session);
     await prompt.getByRole("button", { name: "Send request" }).click();
     await expect(prompt.getByRole("heading", { name: "Request sent" })).toBeVisible();
     for (const secret of ["Amara", own, "GP appointments"]) await expect(prompt).not.toContainText(secret);
