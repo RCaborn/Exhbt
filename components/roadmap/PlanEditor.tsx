@@ -60,10 +60,11 @@ export function PlanEditor({
 
       <ol aria-label="Project ideas" className="mt-6 space-y-4">
         {ideas.map((p) => (
-          <li key={p.id} id={ideaAnchor(p.id)} className="scroll-mt-6">
+          <li key={p.id}>
             <IdeaCard
               idea={p}
               chosen={p.id === chosen}
+              anchor={ideaAnchor(p.id)}
               control={<SwapButton ideaId={p.id} title={p.title} />}
               footer={
                 (build || save) && (

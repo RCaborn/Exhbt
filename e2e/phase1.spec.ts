@@ -2,6 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { ROADMAP_INPUT_MAX } from "../lib/ai/schemas";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
+import { chosenNext } from "../lib/roadmap/chosen";
 import { buildRoadmap, CV_WITH_CONTACT, expectStep, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult } from "./helpers";
 
 test.describe("Phase 1: from the home page to a roadmap", () => {
@@ -406,18 +407,19 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     const hydrated = () => expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
     /**
      * The first idea's "Email me a link to add it as an exhbt", which sends the link in one press: the address its form
-     * sends it to, and the view the link comes back to (at that idea: e2e/ways-in.spec.ts follows it through).
+     * sends it to, where the link comes back to, and the idea itself as the page shows it (its anchor's id and its
+     * title), from which that way back is built (e2e/ways-in.spec.ts follows it through).
      */
     const ideaLink = async () => {
-      const [email, value] = await page
-        .getByRole("button", { name: /^Email me a link to add it as an exhbt: / })
-        .first()
-        .evaluate((b) => {
-          const button = b as HTMLButtonElement;
-          return [(button.form?.elements.namedItem("email") as HTMLInputElement | null)?.value ?? null, button.value];
-        });
-      const to = new URL(value!, "http://localhost");
-      return { email, next: `${to.pathname}?view=${to.searchParams.get("view")}` };
+      const button = page.getByRole("button", { name: /^Email me a link to add it as an exhbt: / });
+      const item = page.getByRole("listitem").filter({ has: button }).first();
+      const [email, next] = await item.getByRole("button", { name: /^Email me a link to add it as an exhbt: / }).evaluate((b) => {
+        const el = b as HTMLButtonElement;
+        return [(el.form?.elements.namedItem("email") as HTMLInputElement | null)?.value ?? null, el.value];
+      });
+      const id = (await item.locator('[id^="idea-"]').getAttribute("id"))!.replace(/^idea-/, "");
+      const title = (await item.getByRole("heading", { level: 2 }).innerText()).trim();
+      return { email, next, idea: { id, title } };
     };
 
     await buildRoadmap(page, { cv });
@@ -435,7 +437,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByLabel("Email", { exact: true })).toHaveValue(fromCv);
     await page.getByRole("button", { name: "Show my projects" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
-    expect(await ideaLink()).toEqual({ email: fromCv, next: `${roadmapPath}?view=projects` });
+    const first = await ideaLink();
+    expect(first).toEqual({ email: fromCv, next: chosenNext(first.idea, { roadmapId: roadmapPath.split("/").pop()! }), idea: first.idea });
 
     // An address typed over the CV's is the one that goes across (a second roadmap: the first one's gate has gone).
     await buildRoadmap(page, { cv });
@@ -448,7 +451,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.getByLabel("Email", { exact: true }).fill(typed);
     await page.getByRole("button", { name: "Show my projects" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
-    expect(await ideaLink()).toEqual({ email: typed, next: `${secondPath}?view=projects` });
+    const second = await ideaLink();
+    expect(second).toEqual({ email: typed, next: chosenNext(second.idea, { roadmapId: secondPath.split("/").pop()! }), idea: second.idea });
   });
 
   test("the plan: swap ideas one at a time, steered by a note, until it's your plan", async ({ page }) => {

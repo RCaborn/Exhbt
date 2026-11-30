@@ -86,10 +86,11 @@ export default async function SavedIdeasPage({
             )}
             <ol aria-label="Saved ideas" className="space-y-4">
               {shown.map((s) => (
-                <li key={s.id} id={ideaAnchor(s.id)} className="scroll-mt-6">
+                <li key={s.id}>
                   <IdeaCard
                     idea={s}
                     chosen={s.id === chosen}
+                    anchor={ideaAnchor(s.id)}
                     // Here an idea lies on the page, not in another card, so it takes the satin finish (decision 0034).
                     className="bg-surface [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)]"
                     footer={

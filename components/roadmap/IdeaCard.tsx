@@ -8,18 +8,25 @@ import type { Project } from "@/lib/ai/schemas";
  * `chosen`: the idea whose "Email me a link" brought the person back here (lib/roadmap/chosen.ts). Its edge turns ink,
  * as a card under the pointer does, and one line says so in words above its buttons, so the mark is not colour alone.
  * The line promises no button: on a full plan the footer gives the reason instead.
+ *
+ * `anchor`: the id a link back to this idea names in its fragment. It is on the line and the buttons, not the whole
+ * card, and the browser parks them near the foot of the screen (a scroll margin of the screen's height less 8rem): they
+ * are in view however tall the idea is, with as much of the card above them as fits, on a phone as on a laptop. A card
+ * with no buttons has no anchor: nothing links back to it.
  */
 export function IdeaCard({
   idea,
   control,
   footer,
   chosen = false,
+  anchor,
   className = "",
 }: {
   idea: Project;
   control?: React.ReactNode;
   footer?: React.ReactNode;
   chosen?: boolean;
+  anchor?: string;
   className?: string;
 }) {
   return (
@@ -46,8 +53,12 @@ export function IdeaCard({
           </div>
         )}
       </dl>
-      {chosen && <p className="mt-4 font-semibold text-ink">You chose this idea.</p>}
-      {footer && <div className={chosen ? "mt-3" : "mt-4"}>{footer}</div>}
+      {(chosen || footer) && (
+        <div id={anchor} className="mt-4 scroll-mt-[calc(100svh-8rem)]">
+          {chosen && <p className="font-semibold text-ink">You chose this idea.</p>}
+          {footer && <div className={chosen ? "mt-3" : undefined}>{footer}</div>}
+        </div>
+      )}
     </div>
   );
 }

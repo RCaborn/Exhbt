@@ -240,10 +240,11 @@ function Projects({
       {done ? (
         <ol aria-label="Your plan" className="mt-8 space-y-4">
           {ideas.map((p) => (
-            <li key={p.id} id={ideaAnchor(p.id)} className="scroll-mt-6">
+            <li key={p.id}>
               <IdeaCard
                 idea={p}
                 chosen={p.id === chosen}
+                anchor={ideaAnchor(p.id)}
                 footer={
                   (build || save) && (
                     <div className="flex flex-wrap items-center gap-3">

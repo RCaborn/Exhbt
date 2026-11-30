@@ -263,7 +263,8 @@ test.describe("from a roadmap", () => {
     const ideaId = to.searchParams.get("idea")!.split(".")[0]!;
     expect(to.searchParams.get("idea")).toBe(chosenParam({ id: ideaId, title }));
     expect(to.hash).toBe(`#${ideaAnchor(ideaId)}`);
-    await expect(card).toHaveAttribute("id", ideaAnchor(ideaId));
+    // The anchor is the card's line and buttons, which the link brings into view.
+    await expect(card.locator(`#${ideaAnchor(ideaId)}`)).toHaveCount(1);
     await expect(page.getByText("You chose this idea.")).toHaveCount(0);
 
     // One press: "Check your email", with the gate's address; nothing in between.
@@ -277,7 +278,7 @@ test.describe("from a roadmap", () => {
     await page.waitForURL((url) => url.pathname === path && url.searchParams.get("view") === "projects" && url.hash === `#${ideaAnchor(ideaId)}`);
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toHaveCount(0);
-    const chosen = page.locator(`#${ideaAnchor(ideaId)}`);
+    const chosen = page.getByRole("listitem").filter({ has: page.locator(`#${ideaAnchor(ideaId)}`) });
     await expect(chosen.getByRole("heading", { level: 2 })).toHaveText(title);
     await expect(chosen.getByText("You chose this idea.", { exact: true })).toBeVisible();
     await expect(page.getByText("You chose this idea.")).toHaveCount(1);
@@ -289,6 +290,28 @@ test.describe("from a roadmap", () => {
     const edge = (l: Locator) => l.locator(":scope > div").evaluate((el) => getComputedStyle(el).borderTopColor);
     expect(await edge(chosen)).toBe("rgb(14, 15, 18)");
     expect(await edge(page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Add as an exhbt/ }) }).first())).not.toBe("rgb(14, 15, 18)");
+
+    // A short phone (360 by 520) and an idea much taller than the screen, as a real one can be: opened afresh, as the
+    // email's link is, the line and the button are still on the screen, parked near its foot.
+    const landed = page.url();
+    const short = await page.context().newPage();
+    await short.setViewportSize({ width: 360, height: 520 });
+    await short.addInitScript(() => {
+      // Each brief made 40rem tall, from the first layout on, before the browser scrolls to the fragment.
+      new MutationObserver((_, watch) => {
+        if (!document.head) return;
+        const tall = document.createElement("style");
+        tall.textContent = "#main li p.text-graphite { min-height: 40rem; }";
+        document.head.appendChild(tall);
+        watch.disconnect();
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await short.goto(landed);
+    const shortChosen = short.getByRole("listitem").filter({ has: short.locator(`#${ideaAnchor(ideaId)}`) });
+    expect(await shortChosen.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(520);
+    await expect(shortChosen.getByText("You chose this idea.", { exact: true })).toBeInViewport();
+    await expect(shortChosen.getByRole("button", { name: /^Add as an exhbt/ })).toBeInViewport();
+    await short.close();
 
     // "Add as an exhbt" opens the editor on the idea, under the name typed at the gate.
     await press(add, hasTouch);
@@ -440,13 +463,13 @@ test.describe("from a roadmap", () => {
     const saved = page.getByRole("list", { name: "Saved ideas" }).getByRole("listitem");
     await expect(saved).toHaveCount(3);
     // The last one: below the first screen on a laptop and a phone alike.
-    const anchor = (await saved.last().getAttribute("id"))!;
+    const anchor = (await saved.last().locator('[id^="idea-"]').getAttribute("id"))!;
     const id = anchor.replace(/^idea-/, "");
     expect(anchor).toBe(ideaAnchor(id));
     const title = (await saved.last().getByRole("heading", { level: 2 }).innerText()).trim();
 
     await page.goto(chosenNext({ id, title }, { saved: true }));
-    const chosen = page.locator(`#${anchor}`);
+    const chosen = saved.filter({ has: page.locator(`#${anchor}`) });
     await expect(chosen.getByText("You chose this idea.", { exact: true })).toBeVisible();
     await expect(page.getByText("You chose this idea.")).toHaveCount(1);
     await expect(chosen.getByRole("button", { name: /^Add as an exhbt/ })).toBeInViewport();
