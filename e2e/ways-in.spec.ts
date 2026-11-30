@@ -2,16 +2,18 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { checkEmailHref, emailLinkHref, signUpHref } from "../lib/auth-links";
 import { landingAfterSignIn } from "../lib/landing";
 import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
-import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult, waitForStepBuilder } from "./helpers";
+import { buildRoadmap, uniqueEmail, waitForResult, waitForStepBuilder } from "./helpers";
 
 /*
  * The ways into an account a new person meets (the review of 30 Nov: REVIEW.md findings 5, 7 and 22, plans b3 and b5;
  * REVIEW-challenge.md amendments 7 and 11.2). Each ends on a page that has the person's address filled in where it
  * was given, and comes back to where they started:
  *  - "Build your exhbt", signed out, opens Create an account (app/(app)/exhbts/new/page.tsx);
- *  - after the roadmap's gate, an idea's button opens Create an account with the gate's address (BuildThis);
- *  - the gate's own "Create an account" sends the gate first, so the name and the roadmap email carry (ProjectsGate);
+ *  - after the roadmap's gate, an idea's button opens Create an account with the gate's address (BuildThis), and the
+ *    account it makes has the name given at the gate, whose one way past is "Show my projects" (ProjectsGate);
  *  - "Check your email" links back to the form, with the address and the way back kept.
+ * On the development server a new account is signed in at once. On the live site, an address given at the gate already
+ * has an account with only the roadmap email's sign-in link, which Create an account refuses (ProjectsGate says why).
  * It runs on the desktop project and, by touch, on the touch project (playwright.config.ts), where every press is a tap.
  */
 
@@ -93,23 +95,32 @@ test.describe("from a roadmap", () => {
   // Each builds a roadmap and opens four or five pages, which the development server compiles the first time.
   test.describe.configure({ timeout: 180_000 });
 
-  test("after the gate, an idea's button opens Create an account with the gate's email, and the account comes back to the idea", async ({ page, hasTouch }) => {
+  test("after the gate, an idea's button opens Create an account with the gate's email; the account has the gate's name, the roadmap email went, and it comes back to the idea", async ({ page, hasTouch }) => {
     const email = uniqueEmail("idea");
     await buildRoadmap(page);
     await waitForResult(page);
     const path = new URL(page.url()).pathname;
-    await unlockProjects(page, { email, name: "Tom Reid" });
+    await page.goto(`${path}?view=projects`);
+    await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
+    await hydrated(page);
+    // "Show my projects" is the gate's one way past: nothing on it skips the form.
+    await expect(page.locator("#main").getByRole("button", { name: "Create an account" })).toHaveCount(0);
+    await expect(page.locator("#main").getByRole("link", { name: "Create an account" })).toHaveCount(0);
+    await page.getByLabel("Name").fill("Priya Shah");
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await press(page.getByRole("button", { name: "Show my projects" }), hasTouch);
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
 
-    // Its name is the whole sentence and the idea; a phone shows the sentence's start, and no words are cut off, here
-    // or on a phone 360px wide, the narrowest in common use.
+    // Its name is the whole sentence and the idea. A phone shows the sentence's start, and no words are cut off, here or
+    // on a phone 360px wide, the narrowest in common use. (innerText, not normalised: one space between the words.)
     const idea = page.getByRole("link", { name: /^Create an account to add it as an exhbt: / }).first();
     await expect(idea).toBeVisible();
+    const shown = () => idea.evaluate((el) => (el as HTMLElement).innerText.trim());
     const size = page.viewportSize()!;
-    await expect(idea).toHaveText(size.width < 640 ? "Create an account to add it" : "Create an account to add it as an exhbt", { useInnerText: true });
+    expect(await shown()).toBe(size.width < 640 ? "Create an account to add it" : "Create an account to add it as an exhbt");
     expect(await wordsOf(idea)).toEqual({ measured: true, cutOff: false });
     await page.setViewportSize({ width: 360, height: 780 });
-    await expect(idea).toHaveText("Create an account to add it", { useInnerText: true });
+    await expect.poll(shown).toBe("Create an account to add it");
     expect(await wordsOf(idea)).toEqual({ measured: true, cutOff: false });
     await page.setViewportSize(size);
     await expect(page.getByText(/Sign in to add/)).toHaveCount(0);
@@ -119,31 +130,6 @@ test.describe("from a roadmap", () => {
     await createAccount(page, hasTouch);
 
     // Back on the ideas, with an account: each idea can now be added.
-    await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Add as an exhbt/ }).first()).toBeVisible();
-  });
-
-  test("the gate's \"Create an account\" sends the gate: the account has the gate's name, the roadmap email went, and it comes back to the ideas", async ({ page, hasTouch }) => {
-    const email = uniqueEmail("gatename");
-    await buildRoadmap(page);
-    await waitForResult(page);
-    const path = new URL(page.url()).pathname;
-    await page.goto(`${path}?view=projects`);
-    await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
-    await hydrated(page);
-    const create = page.getByRole("button", { name: "Create an account", exact: true });
-
-    // It checks the gate as "Show my projects" does: no name, no account yet.
-    await page.getByLabel("Email", { exact: true }).fill(email);
-    await press(create, hasTouch);
-    await expect(page.locator("#main").getByText("Enter your name.")).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
-
-    await page.getByLabel("Name").fill("Priya Shah");
-    await press(create, hasTouch);
-    await atSignUp(page, `${path}?view=projects`, email);
-    await createAccount(page, hasTouch);
     await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Add as an exhbt/ }).first()).toBeVisible();

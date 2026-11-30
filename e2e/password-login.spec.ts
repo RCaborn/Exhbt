@@ -179,8 +179,8 @@ test("a reset says the same thing whether or not the address has an account", as
  * address is confirmed by a link that works on any device; here an account is signed in straight away, and the email
  * link opens wherever it is pasted. Either way the roadmap must go with the account, not stay behind.
  * These cases open the sign-up that the gate's "Create an account" link used to open, with the ideas as the way back.
- * That control now sends the gate first, so the gate gives the roadmap its address and the account claims it by that
- * (e2e/ways-in.spec.ts); What next's "Log in" still leads to a sign-up, or to the email link, before the gate is sent.
+ * That link has gone (components/roadmap/ProjectsGate.tsx says why), and What next's "Log in" still leads to a sign-up,
+ * or to the email link, before the gate is sent.
  */
 test.describe("signing up from the roadmap gate", () => {
   // Each builds a roadmap or two and signs in from more than one browser.

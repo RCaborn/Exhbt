@@ -46,7 +46,10 @@ export function BuildThis({
     // whole sentence and the idea's title, so it holds the words shown at every width (WCAG 2.5.3).
     return (
       <Button href={signUpHref(next, build.email)} size="sm" label={`Create an account to add it as an exhbt: ${title}`}>
-        Create an account to add it<span className="max-sm:hidden"> as an exhbt</span>
+        {/* One span, so the button's flex row holds one item and the space before "as" stays a space. */}
+        <span>
+          Create an account to add it<span className="max-sm:hidden"> as an exhbt</span>
+        </span>
       </Button>
     );
   }

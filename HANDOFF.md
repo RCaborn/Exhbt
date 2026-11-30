@@ -221,7 +221,7 @@ Visitors' pages are the same at both settings.
   - email sent once
   - Free monthly limit, unsubscribe
 - `password-login.spec.ts`: create an account, log in with the email or the username, and set a new password from the reset link
-- `ways-in.spec.ts`: the ways into an account a new person meets ("Build your exhbt", a roadmap idea's button, the gate's "Create an account", Check your email), each with the address filled in and the way back kept; on the desktop and, by touch, on the `touch` project
+- `ways-in.spec.ts`: the ways into an account a new person meets ("Build your exhbt", a roadmap idea's button after the gate, Check your email), each with the address filled in and the way back kept; on the desktop and, by touch, on the `touch` project
 - `a11y.spec.ts`: axe WCAG 2.1 AA on every public page, every builder step and every result view.
 - `responsive.spec.ts`: the home CTA is above the fold on desktop and phone; no sideways scrolling.
 - `preview.spec.ts`: private-preview noindex, robots and banner.

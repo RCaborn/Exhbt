@@ -6,7 +6,6 @@ import { z } from "zod/v4";
 import { getStore } from "@/lib/store";
 import { recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
 import { getCurrentUser } from "@/lib/auth";
-import { signUpHref } from "@/lib/auth-links";
 import { canView } from "@/lib/access";
 import { ENTITLEMENTS, roadmapLimitMessage } from "@/lib/entitlements";
 import { getPlan } from "@/lib/plan";
@@ -29,10 +28,6 @@ async function viewable(roadmapId: string) {
 /**
  * The project-ideas gate: name, email and (optionally) LinkedIn, prefilled from the CV where
  * possible. Records them, sends the roadmap email, and opens the ideas.
- * Its two submit buttons both come here. "Show my projects" then shows the ideas. The small "Create an account"
- * (`then=account`, signed out only) then opens Create an account with this address filled in, coming back to the
- * ideas: the name is on the roadmap by then, so the account that claims it takes the name (claimPendingRoadmaps,
- * decision 0004), and the roadmap email has gone, as "we'll email you a copy" says.
  */
 export async function unlockProjects(roadmapId: string, _prev: GateState, form: FormData): Promise<GateState> {
   const { user, record } = await viewable(roadmapId);
@@ -68,8 +63,7 @@ export async function unlockProjects(roadmapId: string, _prev: GateState, form: 
   if (unlocked?.output) await emailRoadmapOnce(unlocked, unlocked.output, user?.id ?? null);
   await store.logEvent("projects_unlocked", user?.id ?? null, { prefilled: form.get("prefilled") === "yes" });
 
-  const ideas = `/roadmap/${roadmapId}?view=projects`;
-  redirect(!user && form.get("then") === "account" ? signUpHref(ideas, email.data) : ideas);
+  redirect(`/roadmap/${roadmapId}?view=projects`);
 }
 
 /**

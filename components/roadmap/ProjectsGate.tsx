@@ -13,7 +13,13 @@ import { Notice } from "@/components/ui/Notice";
 /**
  * The details asked for before the project ideas (docs/decisions/0004). Prefilled from the
  * CV where it could be read, and always editable. Controlled fields, so a validation error
- * doesn't wipe what was typed. "Show my projects" and the small "Create an account" both send it.
+ * doesn't wipe what was typed.
+ *
+ * "Show my projects" is the one way past it. It used to have a small "Create an account" beside it, a link that
+ * skipped the form, so the name was lost and no roadmap email went (30 Nov review). On the live site, sending the
+ * form first can't replace it: the roadmap email's sign-in link makes the address an account with only that link
+ * (lib/auth.ts, signInLinkFor; decision 0010), and Create an account then refuses the address as one that already
+ * exists. The email's link is what keeps the roadmap on any device, as What next says.
  */
 export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefill: Contact; signedInEmail: string | null }) {
   const [state, action] = useActionState<GateState, FormData>(unlockProjects.bind(null, id), undefined);
@@ -60,39 +66,15 @@ export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefi
         </p>
         <Submit />
       </div>
-      {!signedInEmail && (
-        <p className="hint">
-          Want to keep this roadmap on any device? <CreateAccount />
-          {email.trim() ? " with this email already filled in." : "."}
-        </p>
-      )}
     </form>
   );
 }
 
-/** Which of the gate's two submit buttons sent the form: "account" is the small "Create an account". */
-const sentBy = (data: FormData | null) => (data?.get("then") === "account" ? "account" : "projects");
-
 function Submit() {
-  const { pending, data } = useFormStatus();
-  const mine = pending && sentBy(data) === "projects";
+  const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant="primary" size="lg" label="Show my projects" loading={mine} disabled={pending && !mine}>
-      {mine ? "Opening…" : "Show my projects"} <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
+    <Button type="submit" variant="primary" size="lg" label="Show my projects" loading={pending}>
+      {pending ? "Opening…" : "Show my projects"} <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
     </Button>
-  );
-}
-
-/**
- * The gate's second submit button, worded as the link it replaces: it sends the gate's form like "Show my projects",
- * so the name and the roadmap email are kept, and then opens Create an account (unlockProjects). A text button in a
- * sentence, as the builder's "Skip for now" is (DESIGN.md).
- */
-function CreateAccount() {
-  const { pending, data } = useFormStatus();
-  return (
-    <button type="submit" name="then" value="account" disabled={pending} aria-busy={pending && sentBy(data) === "account"} className="link font-semibold">
-      Create an account
-    </button>
   );
 }

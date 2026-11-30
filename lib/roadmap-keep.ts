@@ -10,8 +10,8 @@ const ROADMAP_PATH = /^\/roadmap\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 /**
  * Signing up, or logging in by Google or the email link, on the way back to /roadmap/<id> before its project-ideas gate
- * has an address: What next's "Log in" leads there. (The gate's own "Create an account" sends the gate first, which
- * gives the roadmap its address; components/roadmap/ProjectsGate.tsx.) That roadmap was made signed out, so only this
+ * has an address: What next's "Log in" leads there. (The gate itself no longer offers "Create an account";
+ * components/roadmap/ProjectsGate.tsx says why.) That roadmap was made signed out, so only this
  * browser's cookie opens it, and the address may be confirmed somewhere else: with Supabase by a link that works on any
  * device, or by the email link. So the roadmap is given the address here, in the browser that holds it, and the first
  * sign-in as that address, wherever it happens, claims it (claimPendingRoadmaps).
