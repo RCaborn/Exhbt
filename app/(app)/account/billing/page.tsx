@@ -15,7 +15,7 @@ import { getPlan } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/lib/store";
-import { isStripeConfigured, PAID_PLANS, type PaidPlan } from "@/lib/stripe";
+import { isStripeConfigured, PAID_PLANS, paymentsOpen, type PaidPlan } from "@/lib/stripe";
 import { openPortal, setDevelopmentPlan, startCheckout } from "./actions";
 
 export const metadata: Metadata = { title: "Billing", robots: { index: false } };
@@ -43,7 +43,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const [plan, sub, { status }] = await Promise.all([getPlan(user.id), getStore().getSubscription(user.id), searchParams]);
   const live = sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status) ? sub : null;
   const paidByStripe = Boolean(live) && (plan === "premium" || plan === "max");
+  // Manage billing needs only the keys; choosing a plan needs payments open (lib/stripe.ts paymentsOpen).
   const stripeOn = isStripeConfigured();
+  const open = await paymentsOpen();
+  // At the portfolio switch the exhbts live on the portfolio, and /exhbts sends people there.
+  const portfolioFirst = (await portfolioKind(await isAdmin(user))) === "page";
   const devTools = process.env.NODE_ENV !== "production" && !isSupabaseConfigured();
   const message = status ? STATUS[status] : undefined;
   const other: PaidPlan = plan === "max" ? "premium" : "max";
@@ -59,14 +63,18 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       ) : (
         message && <Notice status={status === "success" ? "success" : status === "error" ? "error" : "info"} title={message} />
       )}
-      {status === "success" && (await portfolioKind(await isAdmin(user))) === "page" && (
+      {status === "success" && portfolioFirst && (
         <div>
           <Button href="/portfolio" size="sm">Back to your portfolio</Button>
         </div>
       )}
 
       {plan === "free" && (
-        <PageSection id="online" title="Put your portfolio online" lead="This is your page at the address you would get. Choose a plan below to publish it.">
+        <PageSection
+          id="online"
+          title="Put your portfolio online"
+          lead={open ? "This is your page at the address you would get. Choose a plan below to publish it." : "This is your page at the address you would get."}
+        >
           <PortfolioPreview
             host={portfolioHost(profile?.username || "your-name")}
             name={profile?.name ?? ""}
@@ -89,10 +97,17 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
       {plan !== "institutional" && (
         <PageSection id="change" title={paidByStripe ? "Change or cancel" : plan === "free" ? "Upgrade" : "Change plan"}>
-          {!stripeOn ? (
-            <p>
-              Payments aren&rsquo;t open yet. See what each plan includes on the <Link href="/pricing" className="link">pricing page</Link>.
-            </p>
+          {!(paidByStripe && stripeOn) && !open ? (
+            <>
+              <p>
+                Payments aren&rsquo;t open yet. See what each plan includes on the <Link href="/pricing" className="link">pricing page</Link>.
+              </p>
+              <div className="mt-4">
+                <Button href={portfolioFirst ? "/portfolio" : "/exhbts"} variant="primary">
+                  {portfolioFirst ? "Back to your portfolio" : "Back to your exhbts"}
+                </Button>
+              </div>
+            </>
           ) : paidByStripe ? (
             <>
               <p>Change your card, see invoices or cancel in Stripe&rsquo;s billing page.</p>
