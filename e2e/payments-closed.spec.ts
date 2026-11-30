@@ -248,7 +248,7 @@ test.describe("Billing and pricing", () => {
     await closePayments(page);
     await page.goto("/pricing?preview=waitlist");
     await expect(page.getByText("Coming soon", { exact: true }).first()).toBeVisible();
-    await expect(page.locator("section#premium").getByText("Join the waitlist")).toBeVisible();
+    await expect(page.locator("section#premium").getByRole("button", { name: "Join the waitlist" })).toBeVisible();
     await expect(page.getByText(PAYMENTS_NOT_OPEN)).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Start free" })).toHaveCount(0);
 
