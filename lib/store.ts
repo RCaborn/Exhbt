@@ -228,6 +228,11 @@ export type EventName =
   | "cv_read_failed"
   | "login_link_sent"
   | "login_attempt"
+  // The log-in limits per connection and address (lib/login-limits.ts): one for each email let through, one for each
+  // log-in try (Create account logs one of each before anything is looked up or sent). props.ipHash is an HMAC of the
+  // connection's hash and the email's inbox, or the email or username typed for a try, never the address itself.
+  | "login_link_sent_pair"
+  | "login_attempt_pair"
   | "subscription_changed"
   | "username_claimed"
   | "exhbt_drafted"

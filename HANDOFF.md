@@ -65,6 +65,7 @@ Useful dev-only pages:
 | Search-only page for ads and links (`/start`, linked as "Quick start" in the footer) | `app/start/page.tsx` |
 | Builder questions, hints, step order | `app/(app)/roadmap/new/RoadmapWizard.tsx` (`STEPS` at the top) |
 | Builder validation and rate limits (server) | `app/(app)/roadmap/actions.ts` |
+| Log-in and email limits: per connection, and per connection and inbox or account (Create account counts in both); their numbers and words | `lib/login-limits.ts`, counted in `app/(app)/login/actions.ts` |
 | CV reading (in the browser) | `lib/cv-client.ts` |
 | "Building your roadmap" screen | `components/roadmap/Generating.tsx` |
 | Roadmap result screens | `components/roadmap/RoadmapViews.tsx` (`VIEWS` at the top) |
@@ -220,7 +221,7 @@ Visitors' pages are the same at both settings.
   - other-browser protection
   - email sent once
   - Free monthly limit, unsubscribe
-- `password-login.spec.ts`: create an account, log in with the email or the username, and set a new password from the reset link; Log in's notices for a link that no longer works and a Google log-in that didn't finish; an old link with and without a session; no log-in form for someone logged in; Log out, and the account's roadmaps going with it; the API's "Log in" answers
+- `password-login.spec.ts`: create an account, log in with the email or the username, and set a new password from the reset link; Log in's notices for a link that no longer works and a Google log-in that didn't finish; an old link with and without a session; no log-in form for someone logged in; Log out, and the account's roadmaps going with it; the API's "Log in" answers; the log-in and email limits, decided directly and on the forms
 - `ways-in.spec.ts`: the ways into an account a new person meets ("Build your exhbt", a roadmap idea's one press after the gate and the way back to that idea, What next's, the roadmap email's "Add an exhbt", Check your email), each with the address filled in and the way back kept; on the desktop and, by touch, on the `touch` project
 - `a11y.spec.ts`: axe WCAG 2.1 AA on every public page, every builder step and every result view.
 - `responsive.spec.ts`: the home CTA is above the fold on desktop and phone; no sideways scrolling.
