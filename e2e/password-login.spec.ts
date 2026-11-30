@@ -174,10 +174,13 @@ test("a reset says the same thing whether or not the address has an account", as
 });
 
 /*
- * Signing up from the roadmap's project-ideas gate ("Want to keep this roadmap on any device? Create an account",
- * components/roadmap/ProjectsGate.tsx). The roadmap was made signed out, so only this browser's cookie opens it. With
- * Supabase the address is confirmed by a link that works on any device; here an account is signed in straight away,
- * and the email link opens wherever it is pasted. Either way the roadmap must go with the account, not stay behind.
+ * Signing up, or asking for the email link, on the way back to a roadmap whose project-ideas gate has no address yet
+ * (lib/roadmap-keep.ts). The roadmap was made signed out, so only this browser's cookie opens it. With Supabase the
+ * address is confirmed by a link that works on any device; here an account is signed in straight away, and the email
+ * link opens wherever it is pasted. Either way the roadmap must go with the account, not stay behind.
+ * These cases open the sign-up that the gate's "Create an account" link used to open, with the ideas as the way back.
+ * That control now sends the gate first, so the gate gives the roadmap its address and the account claims it by that
+ * (e2e/ways-in.spec.ts); What next's "Log in" still leads to a sign-up, or to the email link, before the gate is sent.
  */
 test.describe("signing up from the roadmap gate", () => {
   // Each builds a roadmap or two and signs in from more than one browser.
@@ -202,10 +205,9 @@ test.describe("signing up from the roadmap gate", () => {
     return { path, role };
   }
 
-  /** From the gate, "Create an account" with this address typed in, then the password twice. */
-  async function signUpFromGate(page: Page, email: string) {
-    await page.getByLabel("Email", { exact: true }).fill(email);
-    await page.getByRole("link", { name: "Create an account", exact: true }).click();
+  /** The sign-up the gate's "Create an account" link used to open, with this address and the ideas as the way back; then the password twice. */
+  async function signUpFromGate(page: Page, path: string, email: string) {
+    await page.goto(`/login/new?next=${encodeURIComponent(`${path}?view=projects`)}&email=${encodeURIComponent(email)}`);
     await page.waitForURL(/\/login\/new\?/);
     await expect(page.locator("form[data-ready=true]")).toBeAttached();
     await expect(page.getByLabel("Email address")).toHaveValue(email);
@@ -227,7 +229,7 @@ test.describe("signing up from the roadmap gate", () => {
   test("the roadmap goes with the new account: another browser signed in as it opens the roadmap and lists it; one someone owns is never handed on", async ({ page, browser }) => {
     const { path, role } = await atGate(page, "keep");
     const email = uniqueEmail("gatekeep");
-    await signUpFromGate(page, email);
+    await signUpFromGate(page, path, email);
     // Back on the ideas, signed in: the roadmap is the account's, so they are open.
     await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
@@ -269,7 +271,7 @@ test.describe("signing up from the roadmap gate", () => {
 
   test("the email link asked for from there opens the roadmap in another browser", async ({ page, browser }) => {
     const { path, role } = await atGate(page, "link");
-    await page.getByRole("link", { name: "Create an account", exact: true }).click();
+    await page.goto(`/login/new?next=${encodeURIComponent(`${path}?view=projects`)}`);
     await page.waitForURL(/\/login\/new\?/);
     // The page's own "Already have an account? Log in", which keeps the way back; the header's goes to a bare /login.
     await page.locator("#main").getByRole("link", { name: "Log in" }).click();

@@ -381,30 +381,40 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
   });
 
-  test("the gate's \"Create an account\" opens sign-up with the email filled in, and comes back to the ideas", async ({ page }) => {
-    await buildRoadmap(page, { cv: CV_WITH_CONTACT });
+  test("the gate's \"Create an account\" sends the gate, then opens sign-up with the email filled in, coming back to the ideas", async ({ page }) => {
+    // The button sends the gate, which uses up its address's roadmap for the month, so the CV carries this test's own
+    // address rather than the shared one: a second run against the same server would otherwise be refused.
+    const fromCv = uniqueEmail("cvgate");
+    const cv = CV_WITH_CONTACT.replace("amara.okafor@example.com", fromCv);
+    await buildRoadmap(page, { cv });
     await waitForResult(page);
     const roadmapUrl = page.url().split("?")[0];
     const roadmapPath = new URL(roadmapUrl).pathname;
     await page.goto(`${roadmapUrl}?view=projects`);
-    const create = page.getByRole("link", { name: "Create an account", exact: true });
+    const create = page.getByRole("button", { name: "Create an account", exact: true });
     await expect(create).toBeVisible();
     await expect(page.getByText("with this email already filled in.")).toBeVisible();
+    await expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
 
-    // The email read from the CV goes across, and the link brings the visitor back to the ideas.
+    // The email read from the CV goes across, and the way back is the ideas.
     await create.click();
     await expect(page).toHaveURL(/\/login\/new\?/);
     const sent = new URL(page.url());
-    expect(sent.searchParams.get("email")).toBe("amara.okafor@example.com");
+    expect(sent.searchParams.get("email")).toBe(fromCv);
     expect(sent.searchParams.get("next")).toBe(`${roadmapPath}?view=projects`);
     await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toBeVisible();
-    await expect(page.getByLabel("Email address")).toHaveValue("amara.okafor@example.com");
+    await expect(page.getByLabel("Email address")).toHaveValue(fromCv);
 
-    // An address typed over the CV's is the one that goes across.
-    await page.goto(`${roadmapUrl}?view=projects`);
+    // An address typed over the CV's is the one that goes across. The first roadmap's gate has been sent, so this
+    // is a second roadmap's gate, after the page has hydrated (the gate's fields are controlled).
+    await buildRoadmap(page, { cv });
+    await waitForResult(page);
+    await page.goto(`${page.url().split("?")[0]}?view=projects`);
+    await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
+    await expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
     const typed = uniqueEmail("signup");
     await page.getByLabel("Email", { exact: true }).fill(typed);
-    await page.getByRole("link", { name: "Create an account", exact: true }).click();
+    await page.getByRole("button", { name: "Create an account", exact: true }).click();
     await expect(page).toHaveURL(/\/login\/new\?/);
     await expect(page.getByLabel("Email address")).toHaveValue(typed);
   });
