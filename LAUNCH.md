@@ -101,7 +101,7 @@ Then tell Claude the address. It can run a fuller automated check against the li
 
 ## Stripe (payments, Phase 2) · ~20 min
 
-Payments stay off until Phase 2 is switched on. Do all of this in Stripe's **test mode** first (the toggle at the top of the dashboard), try it, then repeat in live mode with the live keys and ids.
+Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed until both keys below are set and both price ids are real ones, not the `price_REPLACE…` placeholders: until then nothing on the site offers a price, and Billing, the pricing page and every upgrade note say "Payments aren't open yet." (`paymentsOpen()` in `lib/stripe.ts` decides). Do all of this in Stripe's **test mode** first (the toggle at the top of the dashboard), try it, then repeat in live mode with the live keys and ids.
 
 1. Go to **stripe.com** and create an account for the business. Set the account's currency to **GBP**.
 2. **Product catalogue > Add product**, twice:

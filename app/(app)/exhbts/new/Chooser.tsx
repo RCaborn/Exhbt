@@ -26,11 +26,16 @@ import "./add-exhbt.css";
 /**
  * The Free line, said before anyone starts: on Free an exhbt is private. One component for the chooser and for the
  * draft form, so a Free account reaching either says the same sentence (job 3a; `?start=draft` skips the chooser).
+ * While nobody can pay (`paymentsOpen` false, lib/stripe.ts) it says nothing about paying.
  */
-export function FreePrivateLine({ className = "max-w-2xl" }: { className?: string }) {
+export function FreePrivateLine({ paymentsOpen, className = "max-w-2xl" }: { paymentsOpen: boolean; className?: string }) {
   return (
     <Text as="p" weight="semibold" className={className} data-free-private="">
-      On {PLAN_NAMES.free}, an exhbt stays private: only you can see it until you pay to put it online.
+      {paymentsOpen ? (
+        <>On {PLAN_NAMES.free}, an exhbt stays private: only you can see it until you pay to put it online.</>
+      ) : (
+        <>On {PLAN_NAMES.free}, an exhbt stays private: only you can see it.</>
+      )}
     </Text>
   );
 }
@@ -95,7 +100,20 @@ export type Where = { live: true; liveBase: string | null } | { live: false; rea
  * press area the stylesheet stretches over the whole card. So a card is pressed anywhere, with or without
  * the page's scripts, and each is one stop for the keyboard.
  */
-export function Chooser({ draft, offered, where, portfolioFirst = false }: { draft: DraftVerdict; offered: readonly Format[]; where: Where; portfolioFirst?: boolean }) {
+export function Chooser({
+  draft,
+  offered,
+  where,
+  portfolioFirst = false,
+  paymentsOpen,
+}: {
+  draft: DraftVerdict;
+  offered: readonly Format[];
+  where: Where;
+  portfolioFirst?: boolean;
+  /** Whether anyone can pay now (lib/stripe.ts paymentsOpen): the Free line says nothing about paying while they can't. */
+  paymentsOpen: boolean;
+}) {
   return (
     <AddFrame>
       <VStack gap={3} hAlign="start">
@@ -105,7 +123,7 @@ export function Chooser({ draft, offered, where, portfolioFirst = false }: { dra
         </Text>
         {/* Before anyone starts: on Free an exhbt is private. (A plan with a public portfolio says where it goes, below.) */}
         {!where.live && (
-          <FreePrivateLine />
+          <FreePrivateLine paymentsOpen={paymentsOpen} />
         )}
       </VStack>
 

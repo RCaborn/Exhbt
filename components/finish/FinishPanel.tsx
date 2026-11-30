@@ -13,6 +13,7 @@ import { Tick } from "@/components/ui/Tick";
 import { useSay } from "@/components/ui/toast";
 import { portfolioAddress } from "@/lib/exhbt/publish-words";
 import { portfolioHost } from "@/lib/hosts";
+import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { LinkPreview } from "./LinkPreview";
 import type { FinishWords, FreeFinish, LiveFinish } from "./words";
 import "./finish.css";
@@ -168,7 +169,8 @@ function LivePanel({ words, onClose }: { words: LiveFinish; onClose?: () => void
 /**
  * On Free an exhbt can't go out, so nothing here says it has: no ink, no ticks, no address of the person's, no
  * link preview. It says plainly that the exhbt is saved and only they can see it, and offers the upgrade once:
- * the one green button, with the way back to the portfolio as the quiet second.
+ * the one green button, with the way back to the portfolio as the quiet second. While payments aren't open there is
+ * no upgrade: it says so, and the way back is the one button.
  */
 function FreePanel({ words, onClose }: { words: FreeFinish; onClose?: () => void }) {
   const title = useTitleFocus();
@@ -194,11 +196,19 @@ function FreePanel({ words, onClose }: { words: FreeFinish; onClose?: () => void
         <Text as="p" display="block" type="large" color="secondary">
           It&rsquo;s on your portfolio as a draft. {words.plan} puts it online at your address, like {words.exampleHost}, so anyone you send its link to can open it.
         </Text>
+        {/* Payments aren't open (words.upgrade is null): no price, the fact instead, and the way back is the one button. */}
+        {!words.upgrade && (
+          <Text as="p" display="block" type="large" data-payments-closed="">
+            {PAYMENTS_NOT_OPEN}
+          </Text>
+        )}
         <div className="mt-auto flex flex-wrap items-center gap-3 pt-2">
-          <Button variant="primary" size="lg" href={words.upgrade.href}>
-            {words.upgrade.label}
-          </Button>
-          <Button variant="secondary" size="lg" href={words.portfolioHref}>
+          {words.upgrade && (
+            <Button variant="primary" size="lg" href={words.upgrade.href}>
+              {words.upgrade.label}
+            </Button>
+          )}
+          <Button variant={words.upgrade ? "secondary" : "primary"} size="lg" href={words.portfolioHref}>
             Back to your portfolio
           </Button>
         </div>

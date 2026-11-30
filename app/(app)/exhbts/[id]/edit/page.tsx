@@ -27,6 +27,7 @@ import { rewriteAllowance } from "@/lib/rewriting";
 import { teamFor } from "@/lib/team";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { paymentsOpen } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Edit exhbt", robots: { index: false } };
 
@@ -93,13 +94,16 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
     slug: record.slug,
     liveBase,
     hiddenOnPortfolio: record.hiddenOnPortfolio === true,
-    owner: { name: profile.name?.trim() || profile.username || user.email.split("@")[0]!, photoUrl: await signedFileUrl(profile.photoFileId, user.id), bio: profile.headline },
+    // Their name, else their address's name, else none: never the email. With none, the editing page shows "Your name"
+    // in the hint's colour where the name goes, and "See as a visitor" leaves the line out (components/portfolio/ProjectView.tsx).
+    owner: { name: profile.name?.trim() || profile.username || "", photoUrl: await signedFileUrl(profile.photoFileId, user.id), bio: profile.headline },
     imageUrls,
     figureSources,
     fileEvidenceUrl: record.doc.evidence?.kind === "file" ? evidenceUrl : null,
     planBlock: verdict.ok ? null : { reason: verdict.reason, upgradeTo: verdict.upgradeTo },
     updatedAt: record.updatedAt,
     canGoLive: ENTITLEMENTS[plan].publicPortfolio,
+    paymentsOpen: await paymentsOpen(),
     maxFileMb: ENTITLEMENTS[plan].uploadMbPerFile,
     liveFileIds: record.status === "published" && record.published ? fileIdsOf(record.published) : [],
   };
