@@ -5,11 +5,11 @@ import { portfolioHost } from "../lib/hosts";
 import { buildRoadmap, CV_WITH_CONTACT, expectStep, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult } from "./helpers";
 
 test.describe("Phase 1: from the home page to a roadmap", () => {
-  test("the home hero goes to building an exhbt", async ({ page }) => {
+  test("the home hero goes to building an exhbt, by way of Create an account", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Build your exhbt" }).click();
-    await page.waitForURL(/\/login\?next=/);
-    await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+    await page.waitForURL(/\/login\/new\?next=/);
+    await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toBeVisible();
   });
 
   test("/start is just the search bar, and carries ad tracking into the builder", async ({ page }) => {

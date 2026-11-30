@@ -46,10 +46,12 @@ export default async function NewExhbtPage({ searchParams }: { searchParams: Pro
   const view = addExhbtView(q);
   const user = await getCurrentUser();
   if (!user) {
-    // Portfolio first, the plain chooser's sign-in comes back to the portfolio, where adding one starts.
-    if (view === "choose" && !q.into && (await portfolioKind(false)) === "page") redirect("/login?next=/portfolio");
+    // Signed out, this is most often someone new (the home page's "Build your exhbt"), so it opens Create an account;
+    // that page's "Already have an account? Log in" keeps the same `next`. Portfolio first, the plain chooser comes back
+    // to the portfolio, where adding one starts.
+    if (view === "choose" && !q.into && (await portfolioKind(false)) === "page") redirect("/login/new?next=/portfolio");
     const back = q.into ? `${ADD_EXHBT}?into=${q.into}` : view === "draft" ? DRAFT_WITH_AI : view === "blank" ? BUILD_IT_YOURSELF : ADD_EXHBT;
-    redirect(`/login?next=${encodeURIComponent(back)}`);
+    redirect(`/login/new?next=${encodeURIComponent(back)}`);
   }
   // The upload form checks its own allowance, and an exhbt being drafted into already has its place in the plan.
   if (view === "draft") return <DraftPage user={user} intoParam={q.into} />;

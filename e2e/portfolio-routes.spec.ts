@@ -80,15 +80,15 @@ test.describe("the exhbts list", () => {
 
 test.describe("Add an exhbt", () => {
   for (const k of KINDS) {
-    test(`${k}: the chooser's heading, its way back, and where signing in comes back to`, async ({ page }) => {
+    test(`${k}: the chooser's heading, its way back, and where creating an account comes back to`, async ({ page }) => {
       await kind(page, k);
       const at = k === "page";
-      // Signed out: the plain chooser comes back to the portfolio at page; an address that says what is being
-      // drafted, or into which exhbt, comes back to itself at both settings.
-      expect(await lands(page, "/exhbts/new")).toEqual({ status: 307, to: at ? "/login?next=/portfolio" : `/login?next=${encodeURIComponent("/exhbts/new")}` });
-      expect(await lands(page, "/exhbts/new?start=draft")).toEqual({ status: 307, to: `/login?next=${encodeURIComponent("/exhbts/new?start=draft")}` });
+      // Signed out it opens Create an account. The plain chooser comes back to the portfolio at page; an address that
+      // says what is being drafted, or into which exhbt, comes back to itself at both settings.
+      expect(await lands(page, "/exhbts/new")).toEqual({ status: 307, to: at ? "/login/new?next=/portfolio" : `/login/new?next=${encodeURIComponent("/exhbts/new")}` });
+      expect(await lands(page, "/exhbts/new?start=draft")).toEqual({ status: 307, to: `/login/new?next=${encodeURIComponent("/exhbts/new?start=draft")}` });
       const into = "00000000-0000-4000-8000-000000000000";
-      expect(await lands(page, `/exhbts/new?into=${into}`)).toEqual({ status: 307, to: `/login?next=${encodeURIComponent(`/exhbts/new?into=${into}`)}` });
+      expect(await lands(page, `/exhbts/new?into=${into}`)).toEqual({ status: 307, to: `/login/new?next=${encodeURIComponent(`/exhbts/new?into=${into}`)}` });
 
       await signInAs(page, unique(`ad${k[0]}`), "premium", "/exhbts/new");
       await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio", exact: true })).toBeVisible();

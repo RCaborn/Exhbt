@@ -302,10 +302,10 @@ test.describe("Write it myself", () => {
 });
 
 test.describe("Addresses that skip the chooser", () => {
-  test("signed out, each address asks you to sign in and comes back to itself", async ({ page }) => {
+  test("signed out, each address opens Create an account and comes back to itself", async ({ page }) => {
     for (const address of [ADD_EXHBT, DRAFT_WITH_AI, BUILD_IT_YOURSELF, `${ADD_EXHBT}?into=abc`]) {
       await page.goto(address);
-      await page.waitForURL(/\/login\?next=/);
+      await page.waitForURL(/\/login\/new\?next=/);
       expect(new URL(page.url()).searchParams.get("next")).toBe(address);
     }
   });

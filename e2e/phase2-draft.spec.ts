@@ -180,9 +180,9 @@ test.describe("Draft it from your files", () => {
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
   });
 
-  test("signed out, the page asks you to sign in", async ({ page }) => {
+  test("signed out, the page opens Create an account", async ({ page }) => {
     await page.goto(DRAFT_WITH_AI);
-    await expect(page).toHaveURL(/\/login\?next=%2Fexhbts%2Fnew|\/login\?next=\/exhbts\/new/);
+    await expect(page).toHaveURL(/\/login\/new\?next=%2Fexhbts%2Fnew|\/login\/new\?next=\/exhbts\/new/);
     expect((await page.request.post("/api/exhbts/draft", { data: { text: "x" } })).status()).toBe(401);
   });
 });
