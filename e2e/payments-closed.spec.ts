@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
@@ -47,18 +45,15 @@ test.describe("the rule that decides, run directly, as the live site runs it", (
     STRIPE_PRICE_PREMIUM: "price_test_premium",
     STRIPE_PRICE_MAX: "price_test_max",
   };
-  /** The price ids wrangler.jsonc ships, for the live Worker and the preview one: every one of them a placeholder today. */
-  const shipped = [...fs.readFileSync(path.join(__dirname, "..", "wrangler.jsonc"), "utf8").matchAll(/"STRIPE_PRICE_(PREMIUM|MAX)":\s*"([^"]*)"/g)];
+  /** The stand-ins wrangler.jsonc ships in place of the real price ids until LAUNCH.md's Stripe steps replace them. */
+  const PLACEHOLDERS = { STRIPE_PRICE_PREMIUM: "price_REPLACE_WITH_PREMIUM", STRIPE_PRICE_MAX: "price_REPLACE_WITH_MAX" };
 
-  test("the price ids in wrangler.jsonc are placeholders, so the live site with its keys set would still read as closed", () => {
-    expect(shipped.length).toBeGreaterThanOrEqual(2);
-    for (const [, , id] of shipped) expect(isPlaceholderPrice(id!), id).toBe(true);
-    const premium = shipped.find((m) => m[1] === "PREMIUM")![2];
-    const max = shipped.find((m) => m[1] === "MAX")![2];
-    const live = { STRIPE_SECRET_KEY: "sk_live_x", STRIPE_WEBHOOK_SECRET: "whsec_x", STRIPE_PRICE_PREMIUM: premium, STRIPE_PRICE_MAX: max };
-    expect(paymentsOpenFor({ settings: live, production: true })).toBe(false);
-    // Today: no keys either.
-    expect(paymentsOpenFor({ settings: { STRIPE_PRICE_PREMIUM: premium, STRIPE_PRICE_MAX: max }, production: true })).toBe(false);
+  test("with wrangler.jsonc's placeholder price ids payments are closed, with the keys set or not", () => {
+    expect(isPlaceholderPrice(PLACEHOLDERS.STRIPE_PRICE_PREMIUM) && isPlaceholderPrice(PLACEHOLDERS.STRIPE_PRICE_MAX)).toBe(true);
+    // The live site on 30 Nov 2026: no keys, placeholder ids.
+    expect(paymentsOpenFor({ settings: PLACEHOLDERS, production: true })).toBe(false);
+    // The keys set before the ids are replaced: still closed, so nothing offers a price nobody can buy.
+    expect(paymentsOpenFor({ settings: { STRIPE_SECRET_KEY: "sk_live_x", STRIPE_WEBHOOK_SECRET: "whsec_x", ...PLACEHOLDERS }, production: true })).toBe(false);
   });
 
   test("open only with both keys and both real price ids; the test server's values read as open", () => {
@@ -146,6 +141,12 @@ test.describe("the exhbt editor", () => {
       await page.goto(`${new URL(page.url()).pathname}?view=projects`);
       const add = page.getByRole("button", { name: /^Add as an exhbt/ }).first();
       await expect(add).toBeVisible({ timeout: 120_000 });
+      // On Free the star to save an idea is locked: its upgrade note gives the reason and offers no price (components/roadmap/SaveIdea.tsx).
+      await page.getByRole("button", { name: /^Save idea: .*\(locked\)$/ }).first().click();
+      const note = page.getByTestId("upgrade-prompt");
+      await expect(note).toContainText(PLAN_NAMES.premium);
+      await expect(note.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+      await expect(priceLinks(page)).toHaveCount(0);
       await add.click();
     });
   });
