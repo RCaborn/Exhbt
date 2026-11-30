@@ -178,6 +178,18 @@ test.describe("from a roadmap", () => {
     await page.goto("/dev/emails");
     await expect(page.getByRole("link", { name: new RegExp(`^Your roadmap to .*to ${escape(email)}`) })).toBeVisible();
   });
+
+  test("a roadmap made logged in: its email's Add an exhbt opens Add an exhbt itself, with no link to ask for", async ({ page, hasTouch }) => {
+    // Only a roadmap with no account yet (its address given at the gate, logged out) sends the reader to ask for a link.
+    const email = uniqueEmail("ownmail");
+    await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=/roadmap`);
+    await buildRoadmap(page);
+    await waitForResult(page);
+    await page.goto("/dev/emails");
+    await press(page.getByRole("link", { name: new RegExp(`^Your roadmap to .*to ${escape(email)}`) }), hasTouch);
+    const href = new URL((await page.frameLocator("iframe").getByRole("link", { name: "Add an exhbt" }).getAttribute("href"))!);
+    expect(href.pathname + href.search).toBe("/exhbts/new");
+  });
 });
 
 test.describe("Check your email", () => {

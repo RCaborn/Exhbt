@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ViewTabs } from "./ViewTabs";
 import { ArrowLeft, ArrowRight, Check, Mail } from "lucide-react";
 import { WaitlistForm } from "@/components/waitlist/WaitlistForm";
+import { emailLinkHref } from "@/lib/auth-links";
 import { PLAN_NAMES } from "@/lib/entitlements";
 import { isPhase2Enabled } from "@/lib/site";
 import type { IdeasStatus } from "@/lib/roadmap/ideas";
@@ -331,7 +332,9 @@ function Next({ emailedTo, signedIn, id, unlocked }: { emailedTo: string | null;
               {" "}{PLAN_NAMES.max} adds a custom link for each job you apply to.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Button href="/exhbts/new" variant="primary" size="lg">
+              {/* Logged out after the gate, the address it was given is an account on the live site already (the roadmap
+                  email's link made it one, lib/auth.ts signInLinkFor), so this asks for a link to log in with, not a password. */}
+              <Button href={!signedIn && emailedTo ? emailLinkHref("/exhbts/new", emailedTo) : "/exhbts/new"} variant="primary" size="lg">
                 Add an exhbt
               </Button>
               <Link href="/account/billing" className="link font-semibold text-white">
