@@ -1,21 +1,24 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { checkEmailHref, emailLinkHref, signUpHref } from "../lib/auth-links";
+import { LIMITS } from "../lib/exhbt/blocks";
 import { landingAfterSignIn } from "../lib/landing";
 import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
+import { waitEditor } from "./editor";
 import { buildRoadmap, uniqueEmail, waitForResult, waitForStepBuilder } from "./helpers";
+import { READY } from "./page-editor";
 
 /*
  * The ways into an account a new person meets (the review of 30 Nov: REVIEW.md findings 5, 7 and 22, plans b3 and b5;
  * REVIEW-challenge.md amendments 7 and 11.2). Each ends on a page that has the person's address filled in where it
  * was given, and comes back to where they started:
  *  - "Build your exhbt", signed out, opens Create an account (app/(app)/exhbts/new/page.tsx);
- *  - after the roadmap's gate, an idea's button opens Create an account with the gate's address (BuildThis), and the
- *    account it makes has the name given at the gate, whose one way past is "Show my projects" (ProjectsGate);
+ *  - after the roadmap's gate, an idea's button opens "Email me a link" with the gate's address (BuildThis), and the
+ *    account its link logs in to has the name given at the gate, whose one way past is "Show my projects" (ProjectsGate);
  *  - "Check your email" links back to the form, with the address and the way back kept;
  *  - Create an account's "already exists" offers "Email me a link" for the address, with the way back kept.
  * On the development server a new account is signed in at once. On the live site, an address given at the gate already
  * has an account with only the roadmap email's sign-in link, which Create an account refuses (ProjectsGate says why):
- * the last case is the way on from there.
+ * so an idea's button asks for a link, not a password, and the last case is the way on for anyone who types one anyway.
  * It runs on the desktop project and, by touch, on the touch project (playwright.config.ts), where every press is a tap.
  */
 
@@ -55,6 +58,15 @@ async function atSignUp(page: Page, next: string, email: string | null) {
   await expect(page.getByLabel("Email address")).toHaveValue(email ?? "");
   // The header has a Log in too, to a bare /login; the page's own keeps the way back.
   expect(parts(await page.locator("#main").getByRole("link", { name: "Log in", exact: true }).getAttribute("href"))).toEqual({ path: "/login", next, email: null });
+}
+
+/** On "Email me a link": the address and the way back it was opened with, and Log in a press away with the same way back. */
+async function atEmailLink(page: Page, next: string, email: string | null) {
+  await page.waitForURL(/\/login\/link\?/);
+  expect(parts(page.url())).toEqual({ path: "/login/link", next, email });
+  await expect(page.getByRole("heading", { level: 1, name: "Email me a link" })).toBeVisible();
+  await expect(page.getByLabel("Email address")).toHaveValue(email ?? "");
+  expect(parts(await page.locator("#main").getByRole("link", { name: "Back to log in" }).getAttribute("href"))).toEqual({ path: "/login", next, email: null });
 }
 
 /** The password twice, then Create account. */
@@ -97,7 +109,7 @@ test.describe("from a roadmap", () => {
   // Each builds a roadmap and opens four or five pages, which the development server compiles the first time.
   test.describe.configure({ timeout: 180_000 });
 
-  test("after the gate, an idea's button opens Create an account with the gate's email; the account has the gate's name, the roadmap email went, and it comes back to the idea", async ({ page, hasTouch }) => {
+  test("after the gate, an idea's button opens Email me a link with the gate's email; its link logs in to the account with the gate's name, back on the ideas, and the idea opens in the editor", async ({ page, hasTouch }) => {
     const email = uniqueEmail("idea");
     await buildRoadmap(page);
     await waitForResult(page);
@@ -115,26 +127,47 @@ test.describe("from a roadmap", () => {
 
     // Its name is the whole sentence and the idea. A phone shows the sentence's start, and no words are cut off, here or
     // on a phone 360px wide, the narrowest in common use. (innerText, not normalised: one space between the words.)
-    const idea = page.getByRole("link", { name: /^Create an account to add it as an exhbt: / }).first();
+    const idea = page.getByRole("link", { name: /^Email me a link to add it as an exhbt: / }).first();
     await expect(idea).toBeVisible();
     const shown = () => idea.evaluate((el) => (el as HTMLElement).innerText.trim());
     const size = page.viewportSize()!;
-    expect(await shown()).toBe(size.width < 640 ? "Create an account to add it" : "Create an account to add it as an exhbt");
+    expect(await shown()).toBe(size.width < 640 ? "Email me a link to add it" : "Email me a link to add it as an exhbt");
     expect(await wordsOf(idea)).toEqual({ measured: true, cutOff: false });
     await page.setViewportSize({ width: 360, height: 780 });
-    await expect.poll(shown).toBe("Create an account to add it");
+    await expect.poll(shown).toBe("Email me a link to add it");
     expect(await wordsOf(idea)).toEqual({ measured: true, cutOff: false });
     await page.setViewportSize(size);
     await expect(page.getByText(/Sign in to add/)).toHaveCount(0);
+    await expect(page.getByText(/Create an account to add/)).toHaveCount(0);
 
+    // "Email me a link", with the gate's address filled in and the ideas as the way back; sent as it is.
     await press(idea, hasTouch);
-    await atSignUp(page, `${path}?view=projects`, email);
-    await createAccount(page, hasTouch);
+    await atEmailLink(page, `${path}?view=projects`, email);
+    await press(page.getByRole("button", { name: "Email me a link" }), hasTouch);
+    await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+    await expect(page.getByText(new RegExp(`^We sent a link to ${escape(email)}\\. Open it to log in\\.`))).toBeVisible();
+    // The development server's stand-in for the email's link.
+    await press(page.getByRole("link", { name: "Open the sign-in link" }), hasTouch);
 
-    // Back on the ideas, with an account: each idea can now be added.
+    // Back on the ideas, logged in: each idea can now be added.
     await expect(page).toHaveURL(new RegExp(`${path}\\?view=projects$`));
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Add as an exhbt/ }).first()).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toHaveCount(0);
+    const first = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Add as an exhbt/ }) }).first();
+    await expect(first).toBeVisible();
+    const title = (await first.getByRole("heading", { level: 2 }).innerText()).trim();
+
+    // Logged in, What next's "Add an exhbt" opens Add an exhbt itself: there is no link to ask for.
+    await page.goto(`${path}?view=next`);
+    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveAttribute("href", "/exhbts/new");
+
+    // "Add as an exhbt" opens the editor on the idea, under the name typed at the gate.
+    await page.goto(`${path}?view=projects`);
+    await press(page.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: /^Add as an exhbt/ }), hasTouch);
+    await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit$/);
+    await waitEditor(page);
+    await expect(page.locator("#title")).toHaveValue(title.slice(0, LIMITS.titleChars));
+    await expect(page.locator(`${READY} article .xp-card .xp-name`).first()).toHaveText("Priya Shah");
 
     // The account took the name typed at the gate (decision 0004), so nothing falls back to the email's first half.
     await page.goto("/portfolio?step=you");

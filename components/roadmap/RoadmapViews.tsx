@@ -67,7 +67,7 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
   // The gate is the way on from Projects until it's filled in.
   const next = view === "projects" && !projects.unlocked ? undefined : VIEWS[index + 1];
   const role = roadmap.targetRole || "your target role";
-  // Signed out, an idea's "Create an account" fills in the address the gate was given (BuildThis).
+  // Signed out, an idea's "Email me a link" fills in the address the gate was given (BuildThis).
   const buildFor = build?.state === "signed-out" && emailedTo ? { ...build, email: emailedTo } : build;
 
   return (
