@@ -106,6 +106,12 @@ async function pastTheGate(page: Page, touch: boolean, email: string, name = "Pr
 /** The ideas' one-press buttons, logged out after the gate, in the order shown. */
 const ideaButtons = (page: Page) => page.getByRole("button", { name: /^Email me a link to add it as an exhbt: / });
 
+/**
+ * The ideas that have one, in the order shown. Pick one with first(), nth() or last() on this, not inside `has`: there
+ * each item would look for its own first or last button, and every item would match.
+ */
+const ideaItems = (page: Page) => page.getByRole("listitem").filter({ has: ideaButtons(page) });
+
 /** Closes or opens payments for this browser (app/dev/payments/route.ts); the next page load reads it. */
 async function payments(page: Page, state: "closed" | "open") {
   const res = await page.request.get(`/dev/payments?state=${state}`, { maxRedirects: 0 });
@@ -249,7 +255,7 @@ test.describe("from a roadmap", () => {
     await expect(page.getByRole("link", { name: /^Email me a link to add it as an exhbt: / })).toHaveCount(0);
 
     // The way back is this idea: the Projects view, the idea named with a check of its title, and its card's anchor.
-    const card = page.getByRole("listitem").filter({ has: idea });
+    const card = ideaItems(page).last();
     const title = (await card.getByRole("heading", { level: 2 }).innerText()).trim();
     const back = (await idea.getAttribute("value"))!;
     const to = new URL(back, "http://localhost");
@@ -310,16 +316,17 @@ test.describe("from a roadmap", () => {
     const path = await pastTheGate(page, hasTouch, uniqueEmail("refuse"));
     // Stand in for a refusal (the hourly limit, say, which this suite can't reach without using up its own allowance):
     // the address the plan's form carries, made one the action turns down.
-    const form = page.locator("form").filter({ has: ideaButtons(page).first() });
+    const form = page.locator("form").filter({ has: ideaButtons(page) });
+    await expect(form).toHaveCount(1);
     await expect(form.locator('input[type=hidden][name="email"]')).toHaveCount(1);
     await form.locator('input[type=hidden][name="email"]').evaluate((el) => ((el as HTMLInputElement).value = "not-an-email"));
     const refused = (item: Locator) => item.getByRole("alert").filter({ hasText: "Enter a valid email address." });
-    const second = page.getByRole("listitem").filter({ has: ideaButtons(page).nth(1) });
+    await expect(ideaItems(page)).toHaveCount(3);
     await press(ideaButtons(page).nth(1), hasTouch);
-    await expect(refused(second)).toBeVisible();
+    await expect(refused(ideaItems(page).nth(1))).toBeVisible();
     // Beside the button pressed, and nowhere else.
-    await expect(refused(page.getByRole("listitem").filter({ has: ideaButtons(page).first() }))).toHaveCount(0);
-    await expect(refused(page.getByRole("listitem").filter({ has: ideaButtons(page).last() }))).toHaveCount(0);
+    await expect(refused(ideaItems(page).first())).toHaveCount(0);
+    await expect(refused(ideaItems(page).last())).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe(path);
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
 
@@ -327,13 +334,14 @@ test.describe("from a roadmap", () => {
     await press(page.getByRole("button", { name: "Keep this plan" }), hasTouch);
     await expect(page.getByRole("heading", { level: 1, name: "Your plan" })).toBeVisible();
     await hydrated(page);
-    const own = page.locator("form").filter({ has: ideaButtons(page).last() });
+    // Its own form now: one per idea, each with the address.
+    await expect(page.locator("form").filter({ has: ideaButtons(page) })).toHaveCount(3);
+    const own = ideaItems(page).last().locator("form");
     await expect(own.locator('input[type=hidden][name="email"]')).toHaveCount(1);
     await own.locator('input[type=hidden][name="email"]').evaluate((el) => ((el as HTMLInputElement).value = "not-an-email"));
-    const last = page.getByRole("listitem").filter({ has: ideaButtons(page).last() });
     await press(ideaButtons(page).last(), hasTouch);
-    await expect(refused(last)).toBeVisible();
-    await expect(refused(page.getByRole("listitem").filter({ has: ideaButtons(page).first() }))).toHaveCount(0);
+    await expect(refused(ideaItems(page).last())).toBeVisible();
+    await expect(refused(ideaItems(page).first())).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe(path);
   });
 
@@ -350,8 +358,9 @@ test.describe("from a roadmap", () => {
     await page.goto(`${path}?view=projects`);
     await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
     await expect(ideaButtons(page)).toHaveCount(0);
-    const link = page.getByRole("link", { name: /^Email me a link to add it as an exhbt: / }).first();
-    const title = (await page.getByRole("listitem").filter({ has: link }).getByRole("heading", { level: 2 }).innerText()).trim();
+    const links = page.getByRole("link", { name: /^Email me a link to add it as an exhbt: / });
+    const link = links.first();
+    const title = (await page.getByRole("listitem").filter({ has: links }).first().getByRole("heading", { level: 2 }).innerText()).trim();
     const next = parts(await link.getAttribute("href")).next!;
     const to = new URL(next, "http://localhost");
     expect([to.pathname, to.searchParams.get("view"), to.searchParams.get("idea")]).toEqual([path, "projects", chosenParam({ id: to.searchParams.get("idea")!.split(".")[0]!, title })]);
