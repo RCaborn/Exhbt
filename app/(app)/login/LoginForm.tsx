@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { login, type FormState } from "./actions";
@@ -18,7 +19,14 @@ export function LoginForm({ next }: { next: string }) {
       <input type="hidden" name="next" value={next} />
       <TextField label="Email or username" name="identifier" type="text" autoComplete="username" required />
       <TextField label="Password" name="password" type="password" autoComplete="current-password" required />
-      {state?.error && <Notice status="error" title={state.error} />}
+      {/* After too many tries for one account from this connection: "Email me a link" for the address typed (none for a username). */}
+      {state?.error && (
+        <Notice
+          status="error"
+          title={state.error}
+          action={state.emailLink ? <Link href={state.emailLink} className="link font-semibold">Email me a link</Link> : undefined}
+        />
+      )}
       <Submit />
     </form>
   );

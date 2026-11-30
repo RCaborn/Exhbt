@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
+import { pairInput } from "./login-limits";
 import type { RoadmapRecord } from "./store";
 import type { SessionUser } from "./auth";
 
@@ -71,4 +72,13 @@ export async function callerIpHash(): Promise<string> {
   const h = await headers();
   const ip = h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   return hmac(`ip:${ip}`);
+}
+
+/**
+ * For the log-in limits counted per connection and address (lib/login-limits.ts): this connection's hash, and a
+ * one-way hash of it with the email address or username typed (pairInput). Neither holds the address or the name.
+ */
+export async function callerPairHashes(kind: "email" | "login", typed: string): Promise<{ connection: string; pair: string }> {
+  const connection = await callerIpHash();
+  return { connection, pair: await hmac(pairInput(kind, connection, typed)) };
 }

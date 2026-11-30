@@ -2,6 +2,18 @@ import { expect, test, type Page } from "@playwright/test";
 import { signInEmail } from "../lib/email/templates/sign-in";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
+import {
+  addressToFill,
+  EMAILS_TO_ADDRESS,
+  emailRefusal,
+  LIMITS,
+  limitsFor,
+  logInRefusal,
+  pairInput,
+  TOO_MANY_EMAILS,
+  TOO_MANY_TRIES,
+  TRIES_FOR_ACCOUNT,
+} from "../lib/login-limits";
 import { buildRoadmap, waitForResult } from "./helpers";
 
 const uniqueEmail = (tag: string) => `${tag}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
@@ -356,5 +368,209 @@ test.describe("signing up from the roadmap gate", () => {
     await page.getByRole("button", { name: "Show my projects" }).click();
     const noun = ENTITLEMENTS.free.roadmapsPer30Days === 1 ? "roadmap" : "roadmaps";
     await expect(page.getByText(`You've used this month's ${ENTITLEMENTS.free.roadmapsPer30Days} free ${noun}.`)).toBeVisible();
+  });
+});
+
+/*
+ * The limits on log-ins and on the emails the log-in pages send (lib/login-limits.ts): generous per connection, which a
+ * room of students on one network shares, and tight per connection and address, or connection and account, so nobody can
+ * flood one inbox or guess at one account. First the decisions themselves, then the forms on this server, where the
+ * suite's override raises only the per-connection numbers (playwright.config.ts), so the per-address and per-account
+ * numbers are the live site's.
+ */
+test.describe("the log-in and email limits, decided directly", () => {
+  test("the live site's numbers, which production keeps whatever the tests' override says", () => {
+    expect(LIMITS).toEqual({ emailsPerConnection: 30, emailsPerAddress: 3, triesPerConnection: 60, triesPerAccount: 10 });
+    expect(limitsFor({ NODE_ENV: "production", EXHBT_LOGINS_PER_HOUR: "100" })).toEqual(LIMITS);
+    expect(limitsFor({ NODE_ENV: "development" })).toEqual(LIMITS);
+    expect(limitsFor({ NODE_ENV: "development", EXHBT_LOGINS_PER_HOUR: "nonsense" })).toEqual(LIMITS);
+    // Outside production the override raises the per-connection numbers only.
+    expect(limitsFor({ NODE_ENV: "development", EXHBT_LOGINS_PER_HOUR: "100" })).toEqual({ ...LIMITS, emailsPerConnection: 100, triesPerConnection: 100 });
+  });
+
+  test("per connection: the 30th email in an hour goes and the 31st does not; the 60th log-in try goes and the 61st does not", () => {
+    expect(emailRefusal({ connection: 29, pair: 0 }, LIMITS)).toBeNull();
+    expect(emailRefusal({ connection: 30, pair: 0 }, LIMITS)).toEqual({ limit: "connection", error: TOO_MANY_EMAILS });
+    expect(logInRefusal({ connection: 59, pair: 0 }, LIMITS)).toBeNull();
+    expect(logInRefusal({ connection: 60, pair: 0 }, LIMITS)).toEqual({ limit: "connection", error: TOO_MANY_TRIES });
+    // The connection's answer comes first: it says nothing about the address or the account.
+    expect(emailRefusal({ connection: 30, pair: 3 }, LIMITS)?.limit).toBe("connection");
+    expect(logInRefusal({ connection: 60, pair: 10 }, LIMITS)?.limit).toBe("connection");
+  });
+
+  test("per connection and address, the fourth email in an hour is refused; per connection and account, the eleventh try", () => {
+    expect(emailRefusal({ connection: 2, pair: 2 }, LIMITS)).toBeNull();
+    expect(emailRefusal({ connection: 3, pair: 3 }, LIMITS)).toEqual({ limit: "address", error: EMAILS_TO_ADDRESS });
+    expect(logInRefusal({ connection: 9, pair: 9 }, LIMITS)).toBeNull();
+    expect(logInRefusal({ connection: 10, pair: 10 }, LIMITS)).toEqual({ limit: "account", error: TRIES_FOR_ACCOUNT });
+    // The rest of the room on the same connection: other addresses' emails and other accounts' tries don't count here.
+    expect(emailRefusal({ connection: 29, pair: 0 }, LIMITS)).toBeNull();
+    expect(logInRefusal({ connection: 59, pair: 0 }, LIMITS)).toBeNull();
+  });
+
+  test("a pair is the kind, the connection's hash and the address or name lower-cased, and never a connection's own", () => {
+    const connection = "aGFzaC1vZi1hbi1hZGRyZXNz";
+    expect(pairInput("email", connection, "  Sam.Okoro+1@Example.COM ")).toBe(`email:${connection}:sam.okoro+1@example.com`);
+    expect(pairInput("login", connection, "SamOkoro")).toBe(`login:${connection}:samokoro`);
+    expect(pairInput("email", connection, "sam@example.com")).not.toBe(pairInput("login", connection, "sam@example.com"));
+    expect(pairInput("email", connection, "sam@example.com")).not.toBe(pairInput("email", "YW5vdGhlcg", "sam@example.com"));
+    // A connection's own hash is of "ip:" and the network address (callerIpHash in lib/access.ts).
+    for (const kind of ["email", "login"] as const) expect(pairInput(kind, connection, "ip:192.0.2.1")).not.toMatch(/^ip:/);
+  });
+
+  test("the per-account answer's link fills in an email typed, and nothing for a username", () => {
+    expect(addressToFill(" Sam.Okoro@Example.com ")).toBe("sam.okoro@example.com");
+    expect(addressToFill("samokoro")).toBeNull();
+  });
+
+  test("the answers' words, which say Log in, never Sign in", () => {
+    expect(EMAILS_TO_ADDRESS).toBe("We've sent a few emails to that address in the last hour. Check your inbox and spam folder, or try again in an hour.");
+    expect(TRIES_FOR_ACCOUNT).toBe("Too many tries for this account from this connection. Please try again in an hour, or log in with a link we email you.");
+    for (const words of [EMAILS_TO_ADDRESS, TRIES_FOR_ACCOUNT, TOO_MANY_EMAILS, TOO_MANY_TRIES]) expect(words).not.toMatch(/sign[ -]?in/i);
+  });
+});
+
+test.describe("the limits on the forms", () => {
+  // Each sends a dozen or more forms, and the development server compiles each page the first time.
+  test.describe.configure({ timeout: 240_000 });
+
+  /** The page has hydrated (the header's marker; one React root holds the form too), so a press runs the form's action. */
+  const hydrated = (page: Page) => expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
+
+  /** An address's path and the `next` and `email` it carries, read back. */
+  const parts = (href: string | null) => {
+    const url = new URL(href ?? "", "http://localhost");
+    return { path: url.pathname, next: url.searchParams.get("next"), email: url.searchParams.get("email") };
+  };
+
+  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  /** The page's error notice with these words. Matched by its words: Next's route announcer is an alert too. */
+  const notice = (page: Page, words: string) => page.getByRole("alert").filter({ hasText: words });
+
+  /** "Email me a link" for this address, from a fresh form that comes back to /account. */
+  async function askForLink(page: Page, email: string) {
+    await page.goto("/login/link?next=/account");
+    await hydrated(page);
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Email me a link" }).click();
+  }
+
+  /** A password reset for this address, from a fresh form. */
+  async function askForReset(page: Page, email: string) {
+    await page.goto("/login/reset");
+    await hydrated(page);
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Email me a link" }).click();
+  }
+
+  /**
+   * One press of Log in, waiting for its answer: the action's POST to /login. "Those details don't match." is on the page
+   * from the first wrong try on, so seeing it proves nothing about this one.
+   */
+  async function logInOnce(page: Page, identifier: string, password: string) {
+    await page.getByLabel("Email or username").fill(identifier);
+    await page.getByLabel("Password").fill(password);
+    const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/login");
+    await page.getByRole("button", { name: "Log in" }).click();
+    await (await answered).finished();
+  }
+
+  test("a fourth email to one address in an hour is refused and not sent, another address on the same connection still gets its email, and Create account for the first is refused the same way", async ({ page }) => {
+    const first = uniqueEmail("fourth");
+    const other = uniqueEmail("another");
+    for (let i = 1; i <= LIMITS.emailsPerAddress; i++) {
+      await askForLink(page, first);
+      await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+    }
+    await askForLink(page, first);
+    await expect(notice(page, EMAILS_TO_ADDRESS)).toBeVisible();
+    // Not sent: still the form, with nothing to open.
+    expect(new URL(page.url()).pathname).toBe("/login/link");
+    await expect(page.getByRole("heading", { level: 1, name: "Email me a link" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the sign-in link" })).toHaveCount(0);
+
+    // Someone else on the same connection still gets theirs.
+    await askForLink(page, other);
+    await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+    await expect(page.getByText(new RegExp(`^We sent a link to ${escape(other)}\\. Open it to log in\\.`))).toBeVisible();
+
+    // On the live site Create account sends the address a confirmation email, so it is refused in the same words, and
+    // before anything is made: no account has this password afterwards.
+    const password = "fourth-email-password";
+    await page.goto("/login/new?next=/account");
+    await expect(page.locator("form[data-ready=true]")).toBeAttached();
+    await page.getByLabel("Email address").fill(first);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByLabel("Confirm password").fill(password);
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(notice(page, EMAILS_TO_ADDRESS)).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/login/new");
+    await page.goto("/login?next=/account");
+    await expect(page.locator("form[data-ready=true]")).toBeAttached();
+    await logInOnce(page, first, password);
+    await expect(page.getByText("Those details don't match.")).toBeVisible();
+  });
+
+  test("a reset's fourth email in an hour gets the same answer whether or not the address has an account", async ({ page }) => {
+    const withAccount = uniqueEmail("resetmine");
+    const withNone = uniqueEmail("resetnone");
+    await createAccount(page, withAccount, "reset-limit-password");
+    await page.context().clearCookies();
+    const answers: string[] = [];
+    for (const email of [withAccount, withNone]) {
+      for (let i = 1; i <= LIMITS.emailsPerAddress; i++) {
+        await askForReset(page, email);
+        await expect(page.getByText(/If an account uses that address/)).toBeVisible();
+      }
+      await askForReset(page, email);
+      const alert = notice(page, EMAILS_TO_ADDRESS);
+      await expect(alert).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe("/login/reset");
+      await expect(page.getByRole("link", { name: "Open the link" })).toHaveCount(0);
+      answers.push((await alert.innerText()).trim());
+    }
+    expect(answers[0]).toBe(answers[1]);
+  });
+
+  test("ten tries for one account from one connection, then the next is refused even with the right password and offers Email me a link for that address; another account still logs in; an unknown username gets the same answer, with no address filled in", async ({ page }) => {
+    const email = uniqueEmail("tries");
+    const other = uniqueEmail("triesother");
+    const password = "ten-tries-password";
+    await createAccount(page, email, password);
+    await page.context().clearCookies();
+    await createAccount(page, other, password);
+    await page.context().clearCookies();
+
+    await page.goto("/login?next=/account");
+    await expect(page.locator("form[data-ready=true]")).toBeAttached();
+    for (let i = 1; i <= LIMITS.triesPerAccount; i++) {
+      // Typed in capitals, or with a space, as often as not: it is one account, counted lower-cased and trimmed.
+      await logInOnce(page, i % 2 ? email.toUpperCase() : ` ${email}`, `wrong-password-${i}`);
+      await expect(page.getByText("Those details don't match.")).toBeVisible();
+    }
+    await logInOnce(page, email, password);
+    const alert = notice(page, TRIES_FOR_ACCOUNT);
+    await expect(alert).toBeVisible();
+    expect(parts(await alert.getByRole("link", { name: "Email me a link" }).getAttribute("href"))).toEqual({ path: "/login/link", next: "/account", email });
+    expect(new URL(page.url()).pathname).toBe("/login");
+
+    // Someone else on the same connection logs in to their own account.
+    await logInOnce(page, other, password);
+    await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
+    await page.waitForLoadState("load");
+
+    // A name with no account behind it: the same tries, the same answer. A username is never turned into an address.
+    await page.context().clearCookies();
+    const nobody = uniqueName("nobody");
+    await page.goto("/login?next=/account");
+    await expect(page.locator("form[data-ready=true]")).toBeAttached();
+    for (let i = 1; i <= LIMITS.triesPerAccount; i++) {
+      await logInOnce(page, nobody, `wrong-password-${i}`);
+      await expect(page.getByText("Those details don't match.")).toBeVisible();
+    }
+    await logInOnce(page, nobody, password);
+    await expect(alert).toBeVisible();
+    expect(parts(await alert.getByRole("link", { name: "Email me a link" }).getAttribute("href"))).toEqual({ path: "/login/link", next: "/account", email: null });
   });
 });
