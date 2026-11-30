@@ -27,7 +27,7 @@ export default async function PasswordPage({ searchParams }: { searchParams: Pro
         ) : token ? (
           "That link has expired, or it has already been used."
         ) : (
-          "Open the link from your email, then choose a password. If you're already signed in, this page is where you change it."
+          "Open the link from your email, then choose a password. If you're already logged in, this page is where you change it."
         )
       }
     >

@@ -13,7 +13,7 @@ import { isPhase2Enabled } from "@/lib/site";
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!isPhase2Enabled()) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Log in first." }, { status: 401 });
   const res = await completeUpload(user.id, (await params).id);
   if (!res.ok) return NextResponse.json({ error: res.reason }, { status: res.status });
   return NextResponse.json({ match: res.match });
