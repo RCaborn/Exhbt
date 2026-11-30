@@ -1,9 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ENTITLEMENTS, ORIGINALITY_CHECK_LIVE, PLAN_NAMES } from "../lib/entitlements";
+import { landingAfterSignIn } from "../lib/landing";
 import { openBankingDoc } from "../lib/exhbt/sample";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { isPlaceholderPrice, PAYMENTS_DEV_COOKIE, paymentsOpenFor, type PaymentSettings } from "../lib/payments";
+import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
 import { ADD, ADD_EXHBT, BUILD_IT_YOURSELF, DRAFT_WITH_AI, startBlank } from "./add-exhbt";
 import { signInAs } from "./editor";
 import { buildRoadmap, waitForResult } from "./helpers";
@@ -538,6 +540,13 @@ test.describe("Billing and pricing", () => {
     await expect(page.getByRole("link", { name: "Back to your exhbts" })).toHaveCount(0);
     await expect(page.locator('section[aria-labelledby="tier-free"]').getByRole("link", { name: "Start free" })).toHaveAttribute("href", "/login/new");
     await expect(priceLinks(page)).toHaveCount(0);
+
+    // Pressed, logged in: Create an account shows no form to someone logged in, so they go straight on to where a new
+    // account lands, never to a password field (app/(app)/login/new/page.tsx, merged with this round's other branch).
+    await page.locator('section[aria-labelledby="tier-free"]').getByRole("link", { name: "Start free" }).click();
+    await page.waitForURL((url) => url.pathname === landingAfterSignIn("sign-up", DEFAULT_PORTFOLIO, true));
+    await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toHaveCount(0);
+    await expect(page.getByLabel(/password/i)).toHaveCount(0);
   });
 
   test("the home page's plans: while payments are closed no Choose and nothing to Billing, each paid plan says so; open, they sell as before", async ({ page }) => {
