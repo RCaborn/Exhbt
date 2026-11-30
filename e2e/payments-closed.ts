@@ -3,7 +3,7 @@ import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { openBankingDoc } from "../lib/exhbt/sample";
 import { PAYMENTS_NOT_OPEN } from "../lib/payments";
 import { ADD, startBlank } from "./add-exhbt";
-import { canon, docNow, freshName, openDoc, READY, readStored, seeAsVisitor, waitReady } from "./page-editor";
+import { allowEditOnly, boxes, canon, differences, docNow, freshName, openDoc, READY, readStored, seeAsVisitor, settle, waitReady } from "./page-editor";
 
 /*
  * The site as it is while nobody can pay (lib/stripe.ts paymentsOpen). The test server's Stripe settings are set, so
@@ -67,7 +67,8 @@ export async function freeEndingWhileClosed(page: Page) {
 /**
  * A new account with no name and no address yet: the editor's card shows "Your name" in the hint's colour where the
  * name goes and never the front of the email; nothing reads "'s" or "by" with a gap. "See as a visitor" leaves the
- * name line out. `start` opens the editor on a new exhbt for the signed-in account (a blank one if not given).
+ * name line out, and is the editing page box for box once the edit-only parts are taken out, "Your name" among them
+ * (EDIT_ONLY_IN_FLOW). `start` opens the editor on a new exhbt for the signed-in account (a blank one if not given).
  */
 export async function nameCardWithNoName(page: Page, email: string, start?: () => Promise<void>) {
   const local = email.split("@")[0]!;
@@ -107,6 +108,16 @@ export async function nameCardWithNoName(page: Page, email: string, start?: () =
   await expect(visitor).not.toContainText("'s work");
   await expect(visitor.getByRole("link", { name: "All the work" }).filter({ visible: true })).toHaveCount(1);
   await seeAsVisitor(page, false);
+
+  // Box for box: the name's placeholder is the one part of the card a visitor's view does not draw, and everything under
+  // it moves up by its height and no more. Last, because it takes the edit-only parts out of the editing page.
+  const taken = await allowEditOnly(page, "all");
+  expect(taken).toContain("the name's placeholder (no name yet) (1)");
+  await settle(page);
+  const editing = await boxes(page);
+  await seeAsVisitor(page, true);
+  await settle(page);
+  expect(differences(await boxes(page), editing), `with these taken out: ${taken.join("; ")}`).toEqual([]);
 }
 
 /** A fresh address for a person who has never given a name or chosen an address, with a "+" in it as many have. */
