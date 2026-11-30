@@ -2,8 +2,9 @@ import Link from "next/link";
 import { ViewTabs } from "./ViewTabs";
 import { ArrowLeft, ArrowRight, Check, Mail } from "lucide-react";
 import { WaitlistForm } from "@/components/waitlist/WaitlistForm";
-import { emailLinkHref } from "@/lib/auth-links";
+import { EmailLinkButton } from "@/components/roadmap/EmailLinkButton";
 import { PLAN_NAMES } from "@/lib/entitlements";
+import { ideaAnchor } from "@/lib/roadmap/chosen";
 import { isPhase2Enabled } from "@/lib/site";
 import type { IdeasStatus } from "@/lib/roadmap/ideas";
 import { SkillRadar } from "@/components/charts/SkillRadar";
@@ -58,17 +59,21 @@ type Props = {
    * is filled in and the ideas exist: the radar then shows Now only (docs/decisions/0023).
    */
   planIdeas?: ProjectIdea[];
+  /** The idea a link back here chose, checked by the page against the ideas shown (lib/roadmap/chosen.ts). */
+  chosen?: string;
+  /** Whether anyone can pay now (lib/stripe.ts paymentsOpen): What next names a paid plan and the plans only then. */
+  paymentsOpen?: boolean;
 };
 
 /** The roadmap as five short click-through screens. Each view is its own URL (?view=). */
-export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects, build, save, planIdeas = [] }: Props) {
+export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects, build, save, planIdeas = [], chosen, paymentsOpen = false }: Props) {
   const index = VIEWS.findIndex((v) => v.key === view);
   const href = (k: ViewKey) => `/roadmap/${id}?view=${k}`;
   const prev = VIEWS[index - 1];
   // The gate is the way on from Projects until it's filled in.
   const next = view === "projects" && !projects.unlocked ? undefined : VIEWS[index + 1];
   const role = roadmap.targetRole || "your target role";
-  // Signed out, an idea's "Email me a link" fills in the address the gate was given (BuildThis).
+  // Signed out, an idea's "Email me a link" sends a link to the address the gate was given (BuildThis).
   const buildFor = build?.state === "signed-out" && emailedTo ? { ...build, email: emailedTo } : build;
 
   return (
@@ -87,9 +92,9 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
         <div className="mt-6 rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">
           {view === "overview" && <Overview roadmap={roadmap} role={role} href={href} />}
           {view === "gaps" && <Gaps roadmap={roadmap} role={role} planIdeas={planIdeas} />}
-          {view === "projects" && <Projects id={id} roadmap={roadmap} role={role} state={projects} build={buildFor} save={save} />}
+          {view === "projects" && <Projects id={id} roadmap={roadmap} role={role} state={projects} build={buildFor} save={save} chosen={chosen} />}
           {view === "strengths" && <Strengths roadmap={roadmap} role={role} />}
-          {view === "next" && <Next emailedTo={emailedTo} signedIn={signedIn} id={id} unlocked={projects.unlocked} />}
+          {view === "next" && <Next emailedTo={emailedTo} signedIn={signedIn} id={id} unlocked={projects.unlocked} paymentsOpen={paymentsOpen} />}
 
           {/* Neither button shrinks, so each keeps its whole label; on a narrow phone the next view drops under the way back. */}
           <div className="mt-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-line pt-6">
@@ -192,6 +197,7 @@ function Projects({
   state,
   build,
   save,
+  chosen,
 }: {
   id: string;
   roadmap: Roadmap;
@@ -199,6 +205,7 @@ function Projects({
   state: ProjectsState;
   build?: BuildState;
   save?: SaveState;
+  chosen?: string;
 }) {
   if (!state.unlocked) {
     return (
@@ -233,9 +240,10 @@ function Projects({
       {done ? (
         <ol aria-label="Your plan" className="mt-8 space-y-4">
           {ideas.map((p) => (
-            <li key={p.id}>
+            <li key={p.id} id={ideaAnchor(p.id)} className="scroll-mt-6">
               <IdeaCard
                 idea={p}
+                chosen={p.id === chosen}
                 footer={
                   (build || save) && (
                     <div className="flex flex-wrap items-center gap-3">
@@ -249,7 +257,7 @@ function Projects({
           ))}
         </ol>
       ) : (
-        <PlanEditor id={id} ideas={ideas} swapsLeft={swapsLeft} build={build} save={save} />
+        <PlanEditor id={id} ideas={ideas} swapsLeft={swapsLeft} build={build} save={save} chosen={chosen} />
       )}
       {save && (
         <p className="mt-6 text-sm text-graphite">
@@ -296,7 +304,19 @@ function Strengths({ roadmap, role }: { roadmap: Roadmap; role: string }) {
   );
 }
 
-function Next({ emailedTo, signedIn, id, unlocked }: { emailedTo: string | null; signedIn: boolean; id: string; unlocked: boolean }) {
+function Next({
+  emailedTo,
+  signedIn,
+  id,
+  unlocked,
+  paymentsOpen,
+}: {
+  emailedTo: string | null;
+  signedIn: boolean;
+  id: string;
+  unlocked: boolean;
+  paymentsOpen: boolean;
+}) {
   return (
     <>
       <h1 className="">What next</h1>
@@ -313,7 +333,7 @@ function Next({ emailedTo, signedIn, id, unlocked }: { emailedTo: string | null;
           <Mail aria-hidden size={20} strokeWidth={2} className="mt-0.5 shrink-0" />
           <span>
             We&rsquo;ve emailed a copy to <span className="font-semibold [overflow-wrap:anywhere]">{emailedTo}</span>.
-            {!signedIn && " The link in it saves this roadmap to your account, so you can open it on any device."}
+            {!signedIn && " The link in it logs you in and keeps this roadmap, so you can open it on any device."}
           </span>
         </p>
       )}
@@ -329,17 +349,30 @@ function Next({ emailedTo, signedIn, id, unlocked }: { emailedTo: string | null;
           <>
             <p className="mt-3 max-w-[34rem] text-[#c9cbcf]">
               A dissertation, a module project or placement work counts. Add it as your first exhbt.
-              {" "}{PLAN_NAMES.max} adds a custom link for each job you apply to.
+              {/* A paid plan, and the plans, only while someone can pay for one. */}
+              {paymentsOpen && <> {PLAN_NAMES.max} adds a custom link for each job you apply to.</>}
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               {/* Logged out after the gate, the address it was given is an account on the live site already (the roadmap
-                  email's link made it one, lib/auth.ts signInLinkFor), so this asks for a link to log in with, not a password. */}
-              <Button href={!signedIn && emailedTo ? emailLinkHref("/exhbts/new", emailedTo) : "/exhbts/new"} variant="primary" size="lg">
-                Add an exhbt
-              </Button>
-              <Link href="/account/billing" className="link font-semibold text-white">
-                See the plans
-              </Link>
+                  email's link made it one, lib/auth.ts signInLinkFor), so one press emails it a link to log in with, which
+                  comes back to Add an exhbt. A phone shows the sentence's start, which fits the ink box at 360px wide. */}
+              {!signedIn && emailedTo ? (
+                <EmailLinkButton email={emailedTo} next="/exhbts/new" variant="primary" size="lg" label="Email me a link to add an exhbt">
+                  <span>
+                    Email me a link<span className="max-sm:hidden"> to add an exhbt</span>
+                  </span>
+                </EmailLinkButton>
+              ) : (
+                <Button href="/exhbts/new" variant="primary" size="lg">
+                  Add an exhbt
+                </Button>
+              )}
+              {/* The pricing page, which a logged-out person can read; Billing would send them to Log in first. */}
+              {paymentsOpen && (
+                <Link href="/pricing" className="link font-semibold text-white">
+                  See the plans
+                </Link>
+              )}
             </div>
           </>
         ) : (

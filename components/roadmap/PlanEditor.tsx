@@ -8,14 +8,30 @@ import { BuildThis, type BuildState } from "@/components/roadmap/BuildThis";
 import { SaveIdea, type SaveState } from "@/components/roadmap/SaveIdea";
 import { IdeaCard } from "@/components/roadmap/IdeaCard";
 import type { ProjectIdea } from "@/lib/store";
+import { ideaAnchor } from "@/lib/roadmap/chosen";
 import { Button } from "@/components/ui/Button";
 
 /**
  * The plan of three, before it's settled (docs/decisions/0004): an optional note that steers
  * new ideas, a Swap button on each idea, and "Keep this plan". One form, so a Swap sends the
- * note with it.
+ * note with it. Each idea's card is the anchor a link back to it names; `chosen` is the idea that link chose, checked
+ * by the page (lib/roadmap/chosen.ts).
  */
-export function PlanEditor({ id, ideas, swapsLeft, build, save }: { id: string; ideas: ProjectIdea[]; swapsLeft: number; build?: BuildState; save?: SaveState }) {
+export function PlanEditor({
+  id,
+  ideas,
+  swapsLeft,
+  build,
+  save,
+  chosen,
+}: {
+  id: string;
+  ideas: ProjectIdea[];
+  swapsLeft: number;
+  build?: BuildState;
+  save?: SaveState;
+  chosen?: string;
+}) {
   const [state, action] = useActionState<SwapState, FormData>(swapIdea.bind(null, id), undefined);
   const [note, setNote] = useState("");
   // A finished swap clears the note for the next one.
@@ -42,9 +58,10 @@ export function PlanEditor({ id, ideas, swapsLeft, build, save }: { id: string; 
 
       <ol aria-label="Project ideas" className="mt-6 space-y-4">
         {ideas.map((p) => (
-          <li key={p.id}>
+          <li key={p.id} id={ideaAnchor(p.id)} className="scroll-mt-6">
             <IdeaCard
               idea={p}
+              chosen={p.id === chosen}
               control={<SwapButton ideaId={p.id} title={p.title} />}
               footer={
                 (build || save) && (
