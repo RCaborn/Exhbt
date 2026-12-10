@@ -210,6 +210,16 @@ function everyOpener() {
       await pressAndClose(page, CLAIM_IN_MENU, "the close button", true);
     });
 
+    test("the job links' picker, with a job link: the focus comes back to it", async ({ page }) => {
+      // Under the rail's width the job links' pages are listed in a sheet the picker at the top opens (jobs/Workspace.tsx).
+      const f = fresh(FULL, "foph-jobs");
+      f.jobLinks = [{ slug: "northfield-analyst", company: "Northfield Foods", roleTitle: "Graduate Operations Analyst", picks: [{ exhbt: "queue", reason: "" }] }];
+      await openEditor(page, f);
+      const picker: Opener = { name: "the job links' picker", opener: (p) => p.locator(`${READY} [data-picker] button`), open: (p) => sheet(p, "jobs"), closeButton: true };
+      await pressAndClose(page, picker, "Escape", true);
+      await pressAndClose(page, picker, "the close button", true);
+    });
+
     // Under a finger the bar's menu is a sheet of its own (EditorBar.tsx, `presentation="adaptive"`), and a choice in it
     // opens its sheet while the menu's sheet is still sliding away. The cases above close it the moment it can be seen;
     // a person reads it first, or closes it with its own button.

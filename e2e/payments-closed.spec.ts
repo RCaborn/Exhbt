@@ -277,6 +277,25 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
     await expect(priceLinks(page)).toHaveCount(0);
   });
 
+  test("a paid plan at its limit: the Add tile says how many the plan holds and how to make room, with no move up", async ({ page }) => {
+    await setKind(page, "page");
+    await closePayments(page);
+    const n = ENTITLEMENTS.premium.exhbts;
+    const f = fresh(fullFixture("x", null, "premium"), "closedaddpaid");
+    f.exhbts = f.exhbts.slice(0, n);
+    f.featured = null;
+    await openEditor(page, f);
+    const add = page.locator(`${PORTFOLIO_READY} [data-owner="add"]`);
+    // A paid plan's exhbts can go live, so no Free line: the full plan's own words, as the list of exhbts says them.
+    await expect(add).toContainText(`Your plan holds ${n} exhbts. Delete one to start another.`);
+    await expect(add).not.toContainText(FREE_LINE);
+    await expect(add.locator("[data-pe-room]")).toHaveText(`${n} of ${n} on ${PLAN_NAMES.premium}`);
+    await expect(add.getByText(/move to/i)).toHaveCount(0);
+    await expect(add.getByRole("link", { name: "See plans" })).toHaveCount(0);
+    await expect(add.locator('a[href^="/account/billing"]')).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
+  });
+
   test("See as a visitor on Free: the line says visitors get not found and payments aren't open, with the plans to compare and nothing to buy", async ({ page }) => {
     await freeAtItsLimit(page, "closedvisitor");
     await call(page, "seeAsVisitor", true);
