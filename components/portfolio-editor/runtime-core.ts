@@ -5,6 +5,7 @@ import type { HomePath } from "@/components/portfolio/home-ctx";
 import { jobIntroProblem } from "@/lib/job-link-edit";
 import { themeById } from "@/lib/portfolio-themes";
 import type { JobLinkPick } from "@/lib/store";
+import { J } from "./jobs/words";
 import { LINK_PATHS, setAtPath } from "./paths";
 import { notePending } from "./pending";
 import type { Going, JobDraft, JobDrafts, LineDraft, PortfolioEditorApi, PortfolioSheet, PortfolioUi, Runtime, SaveView, UndoView } from "./runtime";
@@ -77,7 +78,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
   /** Each path's problem, the portfolio's and the job links', kept apart and shown together. */
   let pageIssues = issuesOf(initial);
   let jobIssues = jobIssuesOf(initialJobs);
-  const ui = atom<PortfolioUi>({ sheet: null, previewing: null, issues: { ...pageIssues, ...jobIssues }, visitor: false, full: false, marked: null, team: null, job: null });
+  const ui = atom<PortfolioUi>({ sheet: null, previewing: null, issues: { ...pageIssues, ...jobIssues }, visitor: false, full: false, marked: null, team: null, job: null, gone: [] });
   const setIssues = () => {
     const issues = { ...pageIssues, ...jobIssues };
     ui.set((u) => (sameIssues(u.issues, issues) ? u : { ...u, issues }));
@@ -304,13 +305,17 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     changeJob,
   };
 
-  /** Takes in job links the visit does not hold yet, as the server has them: no Undo step, and nothing to send. */
-  function adoptJobs(add: JobDrafts): void {
+  /**
+   * Puts these job links' drafts in as the server has them (the visit decides which: PortfolioEditor.tsx, startVisit's
+   * adoptJobs): no Undo step, and nothing to send, since the server has them. The same objects go to useBuilder and to the
+   * atom, so the visit can tell them for what the server has said it has.
+   */
+  function adoptJobs(take: JobDrafts): void {
     const seen: { all?: JobDrafts } = {};
     host.changeJobs((cur) => {
-      const missing = Object.keys(add).filter((id) => !(id in cur));
-      if (missing.length === 0) return cur;
-      seen.all = { ...cur, ...Object.fromEntries(missing.map((id) => [id, add[id]!])) };
+      const ids = Object.keys(take).filter((id) => cur[id] !== take[id]);
+      if (ids.length === 0) return cur;
+      seen.all = { ...cur, ...Object.fromEntries(ids.map((id) => [id, take[id]!])) };
       return seen.all;
     });
     if (!seen.all) return;
@@ -319,5 +324,12 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     setIssues();
   }
 
-  return { state, jobs, ui, save, undo, said, lines, api, undoLast, adoptJobs, retry: () => host.retry(), navigating: (to) => host.navigating(to) };
+  /** The server said this job link is not there to save to (deleted since the page was loaded): its page says so, and so does the live region, once. */
+  function jobGone(id: string): void {
+    if (ui.get().gone.includes(id)) return;
+    ui.set((u) => ({ ...u, gone: [...u.gone, id] }));
+    say(J.linkGoneSaid);
+  }
+
+  return { state, jobs, ui, save, undo, said, lines, api, undoLast, adoptJobs, jobGone, retry: () => host.retry(), navigating: (to) => host.navigating(to) };
 }

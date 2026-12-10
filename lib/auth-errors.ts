@@ -15,3 +15,10 @@ export function supabaseBusy(error: { status?: number } | null | undefined): boo
   const status = error.status;
   return !status || status === 429 || status >= 500;
 }
+
+/**
+ * What a save in the portfolio editor answers once the person is no longer logged in: the portfolio's own save and a job
+ * link's page's (app/(app)/portfolio/actions.ts, app/(app)/job-links/actions.ts), in one sentence, so the status line
+ * says the same whichever was sent. "Log in", the site's word for it everywhere.
+ */
+export const LOGGED_OUT_SAVE = "Your session has ended. Log in again to save.";

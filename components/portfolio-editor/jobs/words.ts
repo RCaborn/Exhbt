@@ -41,6 +41,8 @@ export const J = {
     empty: "Employers get “not found” until one of its exhbts is live.",
   },
   readOnly: `Changing job links comes with ${PLAN_NAMES.max}. You can still turn this one off or delete it in its settings.`,
+  linkGone: "This job link has gone.",
+  linkGoneSaid: "This job link has gone, so its last change was not saved.",
 
   /* ---------- A pick's toolbar ---------- */
   pickTools: (t: string) => `${t}: arrange`,

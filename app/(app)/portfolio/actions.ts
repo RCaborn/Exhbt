@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 import { hasIntroFacts, suggestIntro, type IntroFacts } from "@/lib/ai/portfolio-intro";
 import { SITUATIONS } from "@/lib/ai/schemas";
 import { getCurrentUser } from "@/lib/auth";
+import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { ENTITLEMENTS, type Plan } from "@/lib/entitlements";
 import { usernameProblem } from "@/lib/hosts";
 import { canClaimUsername, canUseTheme, customisableExhbts, getPlan } from "@/lib/plan";
@@ -24,7 +25,7 @@ import { deleteFile } from "@/lib/uploads";
  * for the address, the looks and the extra tiles.
  */
 
-const SIGNED_OUT = "Your session has ended. Sign in again to save.";
+const SIGNED_OUT = LOGGED_OUT_SAVE;
 const OFF = "This isn't available yet.";
 
 /** Username claims (changes included) a person can make in an hour. */

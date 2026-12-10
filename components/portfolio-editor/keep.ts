@@ -1,4 +1,5 @@
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
+import type { JobDraft, JobDrafts } from "./runtime";
 
 /*
  * The newest state, kept in this browser when the server may not have it, for the next visit to offer
@@ -71,6 +72,66 @@ export function takeUnsaved(owner: string): { state: BuilderState; why: KeptWhy 
     // Only something shaped like a state is ever offered back; the server checks every word of it on the save.
     if (!s || typeof s !== "object" || typeof s.profile !== "object" || !s.profile || typeof s.arrangement !== "object" || !s.arrangement || !Array.isArray(s.arrangement.order) || !Array.isArray(s.arrangement.sections)) return null;
     return { state: s, why: kept.why === "left" ? "left" : "stale" };
+  } catch {
+    return null;
+  }
+}
+
+/*
+ * The same for the job links' pages (jobs/): the drafts the server has not said it has, kept as the portfolio's state
+ * is kept, at the same moments and for the same reasons, by person and for a day, and offered back once with it
+ * (Notices.tsx). Under a key of their own, so a save of the portfolio that lands, or its own copy being kept or offered,
+ * never takes the job links' pages with it, nor they the portfolio's.
+ */
+
+const JOBS_KEY = "exhbt-portfolio-unsaved-jobs";
+
+type KeptJobs = { owner: string; at: number; jobs: JobDrafts; why?: KeptWhy };
+
+/** Puts these job links' drafts by for `owner`, in place of any kept before. Nothing when there are none. */
+export function keepUnsavedJobs(owner: string, jobs: JobDrafts, why: KeptWhy = "stale"): void {
+  if (Object.keys(jobs).length === 0) return;
+  try {
+    window.localStorage.setItem(JOBS_KEY, JSON.stringify({ owner, at: Date.now(), jobs, why } satisfies KeptJobs));
+  } catch {
+    // No storage: the status still says what happened, and the drafts stay on screen until the page goes.
+  }
+}
+
+/** Takes out the job links' drafts kept for `owner`: the server has every one of them after all (a save that landed after the editor had gone). */
+export function forgetUnsavedJobs(owner: string): void {
+  try {
+    const raw = window.localStorage.getItem(JOBS_KEY);
+    if (!raw) return;
+    const kept = JSON.parse(raw) as Partial<KeptJobs> | null;
+    if (kept?.owner === owner) window.localStorage.removeItem(JOBS_KEY);
+  } catch {
+    // Storage blocked, or something unreadable kept: the next visit's offer is checked against the server anyway.
+  }
+}
+
+/** A job link's draft as it is shaped, and nothing else: the picks, each an exhbt's id and its reason, and the intro. */
+const isDraft = (d: unknown): d is JobDraft => {
+  if (!d || typeof d !== "object") return false;
+  const { picks, intro } = d as Partial<JobDraft>;
+  return typeof intro === "string" && Array.isArray(picks) && picks.every((p) => p && typeof p === "object" && typeof p.exhbtId === "string" && typeof p.reason === "string");
+};
+
+/**
+ * Takes the job links' drafts kept for `owner` out of the browser and returns them if they are recent: offered once,
+ * so they are gone from the browser whether or not they are taken. Null when there are none. Only drafts shaped like
+ * one are returned; the server checks every pick and word of them on the save.
+ */
+export function takeUnsavedJobs(owner: string): { jobs: JobDrafts; why: KeptWhy } | null {
+  try {
+    const raw = window.localStorage.getItem(JOBS_KEY);
+    if (!raw) return null;
+    window.localStorage.removeItem(JOBS_KEY);
+    const kept = JSON.parse(raw) as Partial<KeptJobs> | null;
+    if (!kept || kept.owner !== owner || typeof kept.at !== "number" || Date.now() - kept.at > DAY_MS) return null;
+    if (!kept.jobs || typeof kept.jobs !== "object") return null;
+    const jobs = Object.fromEntries(Object.entries(kept.jobs).filter(([, d]) => isDraft(d)));
+    return Object.keys(jobs).length ? { jobs, why: kept.why === "left" ? "left" : "stale" } : null;
   } catch {
     return null;
   }

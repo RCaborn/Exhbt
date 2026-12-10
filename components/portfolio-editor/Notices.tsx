@@ -6,15 +6,17 @@ import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { Button } from "@/components/ui/Button";
 import { CustomiseSchema } from "@/lib/portfolio-customise";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
-import { takeUnsaved, type KeptWhy } from "./keep";
-import { usePortfolioApi, usePortfolioData } from "./runtime";
+import { sameAsStored } from "./jobs/drafts";
+import { takeUnsaved, takeUnsavedJobs, type KeptWhy } from "./keep";
+import { usePortfolioApi, usePortfolioData, type JobDrafts } from "./runtime";
 
 /*
  * The editor's own notices, under the bar and above the page, in app chrome (Astryx's Banner): each is
  * there only while it has something to say, so most visits see none.
  *  - Changes this browser kept because they were not saved (keep.ts): after a reload that followed "The
  *    site was updated" (decision 0031, "Saving": "After a deploy"), or after the page was left (by a link,
- *    or with the tab closed) or reloaded before a save had answered. Offered back once.
+ *    or with the tab closed) or reloaded before a save had answered. The portfolio's and the job links'
+ *    pages' alike, in one offer. Offered back once.
  *  - The page open in another tab: the newest save wins, and this says so ("Two tabs").
  */
 
@@ -72,20 +74,39 @@ function serverHas(kept: BuilderState, loaded: BuilderState): boolean {
   return stored !== null && stored === asStored(loaded);
 }
 
+/** What is offered back: the portfolio's state, if the server does not have it, and each job link's draft the server does not have. */
+type Offer = { state: BuilderState | null; jobs: JobDrafts; why: KeptWhy };
+
 /**
- * The offer, once: the kept state is taken out of the browser as the editor opens, so a second reload
- * does not offer it again, and it is shown only if the server does not have it already (`serverHas`).
- * Taking it is one change that Undo can take back.
+ * The offer, once: what was kept is taken out of the browser as the editor opens, so a second reload does not offer it
+ * again, and it is shown only where the server does not have it already (`serverHas`; for a job link, `sameAsStored`
+ * against the link as the page was loaded, and only for a link that is still there). Taking it is one change of the
+ * portfolio and one of each job link's page, each of which Undo can take back. The site updated under the tab is the
+ * reason given when it is either part's.
  */
 function KeptOffer(): ReactNode {
   const data = usePortfolioData();
   const api = usePortfolioApi();
-  const [kept, setKept] = useState<{ state: BuilderState; why: KeptWhy } | null>(null);
+  const [kept, setKept] = useState<Offer | null>(null);
   const { owner } = data;
   const { initial } = data.builder;
   useEffect(() => {
     const found = takeUnsaved(owner);
-    if (found && !serverHas(found.state, initial)) setKept(found);
+    const foundJobs = takeUnsavedJobs(owner);
+    const state = found && !serverHas(found.state, initial) ? found.state : null;
+    const stored = new Map(data.jobPages.links.map((l) => [l.id, { picks: l.picks, intro: l.intro }]));
+    const jobs: JobDrafts = foundJobs
+      ? Object.fromEntries(
+          Object.entries(foundJobs.jobs).filter(([id, d]) => {
+            const s = stored.get(id);
+            return s !== undefined && !sameAsStored(d, s);
+          }),
+        )
+      : {};
+    const someJobs = Object.keys(jobs).length > 0;
+    if (!state && !someJobs) return;
+    const stale = (state !== null && found?.why === "stale") || (someJobs && foundJobs?.why === "stale");
+    setKept({ state, jobs, why: stale ? "stale" : "left" });
     // Once, as the editor opens: a refresh of the page's data is not a reload.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -109,7 +130,11 @@ function KeptOffer(): ReactNode {
         <Button
           size="sm"
           onClick={() => {
-            api.change(() => kept.state, words.undo);
+            if (kept.state) {
+              const state = kept.state;
+              api.change(() => state, words.undo);
+            }
+            for (const [id, d] of Object.entries(kept.jobs)) api.changeJob(id, () => d, words.undo);
             api.say("Your changes are back on the page.");
             setKept(null);
           }}

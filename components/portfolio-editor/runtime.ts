@@ -84,6 +84,8 @@ export type PortfolioUi = {
   team: "joined" | "left" | null;
   /** The job link whose page the canvas draws, or null for the portfolio. */
   job: string | null;
+  /** Job links whose save the server answered "gone" (deleted since the page was loaded): their pages say so, and are not sent again. */
+  gone: string[];
 };
 
 /** The save's state as the status line reads it. */
@@ -113,8 +115,13 @@ export type Runtime = {
   api: PortfolioEditorApi;
   /** Undoes the newest entry and says so. */
   undoLast(): void;
-  /** Takes in the drafts of job links the visit does not hold yet (made since the page was opened), as they are stored. */
-  adoptJobs(add: JobDrafts): void;
+  /**
+   * Puts these job links' drafts in, as they are stored: links made since the page was opened, and links changed
+   * elsewhere (their own page, another tab) whose drafts have nothing waiting. No Undo step, and nothing to send.
+   */
+  adoptJobs(take: JobDrafts): void;
+  /** The server said this job link is not there to save to: its page says so (jobs/JobCanvas.tsx). */
+  jobGone(id: string): void;
   /** Sends what is waiting now (the status line's Retry). */
   retry(): void;
   /**

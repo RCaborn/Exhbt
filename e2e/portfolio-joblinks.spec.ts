@@ -1,7 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
-import { devices, type Browser, type Page } from "@playwright/test";
+import { devices, type Browser, type Page, type Route } from "@playwright/test";
+import { LOGGED_OUT_SAVE } from "../lib/auth-errors";
 import { ENTITLEMENTS, EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "../lib/entitlements";
+import { REASON_MAX_CHARS } from "../lib/jobs/rank";
 import { fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
+import { closePayments, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
 import {
   JOB_CANVAS,
   JOB_PAGE,
@@ -17,10 +20,13 @@ import {
   picker,
   rail,
   saveState,
+  setKind,
   settle,
+  signIn,
   test,
   typeIn,
   undoLabel,
+  valueAt,
   waitReady,
   waitSaved,
   type Seeded,
@@ -380,6 +386,269 @@ test.describe("Editing a job's page", () => {
     await expect(bar).toContainText("Employers get “not found” on your plan.");
     await expect(bar.getByTestId("upgrade-prompt")).toContainText(`Changing job links comes with ${PLAN_NAMES.max}.`);
     expect((await page.request.get(`/p/${f.username}/northfield-analyst`)).status()).toBe(404);
+  });
+});
+
+test.describe("Saving a job's page, whatever happens", () => {
+  test("after the site was updated under the tab, a job link's change is kept in this browser and offered back once after the reload", async ({ page }) => {
+    test.slow();
+    await openEditor(page, withLinks("stale"), { query: "?save=stale" });
+    await choosePage(page, NORTHFIELD);
+    await pickAct(page, QUEUE, "down");
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    await expect(saveState(page)).toHaveAttribute("data-save", "stale");
+    await expect(saveState(page)).toContainText("The site was updated. Reload to carry on.");
+
+    // The reload, without ?save=stale (it would stay in the address): the server never had the move.
+    await page.goto("/portfolio");
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
+    const offer = page.locator("[data-kept-offer]");
+    await expect(offer).toHaveAttribute("data-kept-why", "stale");
+    await offer.getByRole("button", { name: "Put back the changes from before the reload" }).click();
+    await expect(offer).toHaveCount(0);
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    await waitSaved(page);
+    // Offered once, and stored.
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    await settle(page);
+    await expect(page.locator("[data-kept-offer]")).toHaveCount(0);
+  });
+
+  test("a change made on the link's own settings page, then Back: the editor shows it, and a change made there after keeps it", async ({ page }) => {
+    // Its action revalidates, which empties Next's own copy of pages, so the page comes afresh on Back.
+    test.slow();
+    await openEditor(page, withLinks("roundtrip"));
+    await choosePage(page, NORTHFIELD);
+    await page.locator(`${JOB_CANVAS} [data-job-bar]`).getByRole("link", { name: /^Link settings/ }).click();
+    await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
+    await page.getByRole("button", { name: `Remove ${SURVEY}` }).click();
+    await expect(page.getByRole("list", { name: "Picks, in order" }).getByRole("listitem")).toHaveCount(2);
+
+    // Back to the editor, which Next may draw from what it kept: once the page's new data has come, the link's page has the change.
+    await page.goBack();
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    await expect.poll(() => pickTitles(page)).toEqual([QUEUE, ROTA]);
+    // A change made here now is made to what the settings page saved, never over it.
+    await pickAct(page, ROTA, "up");
+    expect(await pickTitles(page)).toEqual([ROTA, QUEUE]);
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([ROTA, QUEUE]);
+  });
+
+  test("a change made on the link's own page in another tab: once the page's data comes again, the editor takes it in, and a change made after keeps it", async ({ page, context }) => {
+    test.slow();
+    await openEditor(page, withLinks("othertab"));
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+    const other = await context.newPage();
+    await other.goto(`/job-links/${id}`);
+    await other.getByRole("button", { name: `Remove ${SURVEY}` }).click();
+    await expect(other.getByRole("list", { name: "Picks, in order" }).getByRole("listitem")).toHaveCount(2);
+    await other.close();
+
+    // Nothing waits here, and the page's data comes again (the header's Your portfolio, on /portfolio: Next fetches it
+    // afresh and the editor stays): the link's page is the one the other tab saved.
+    expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
+    await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+    await expect.poll(() => pickTitles(page)).toEqual([QUEUE, ROTA]);
+    // A change made here now is made to that, never over it.
+    await pickAct(page, ROTA, "up");
+    expect(await pickTitles(page)).toEqual([ROTA, QUEUE]);
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([ROTA, QUEUE]);
+  });
+
+  test("paragraphs typed in the editor's intro survive a save of the intro on the link's own settings page", async ({ page }) => {
+    test.slow();
+    const f = withLinks("introparas");
+    await openEditor(page, f);
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+    const two = ["I time a process, change one thing and time it again.", "Here are three pieces that show it."];
+    await typeIn(page, `job.${id}.intro`, two.join("\n\n"));
+    await waitSaved(page);
+    await page.locator(`${JOB_CANVAS} [data-job-bar]`).getByRole("link", { name: /^Link settings/ }).click();
+    await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
+    await expect(page.locator("form[data-ready=true] textarea#intro")).toHaveValue(two.join("\n\n"));
+    await page.getByRole("button", { name: "Save intro" }).click();
+    await page.waitForURL(/saved=intro/);
+    // Still two paragraphs: on the employer's page, and in the editor.
+    await page.goto(`/p/${f.username}/northfield-analyst`);
+    await expect(page.locator(`${JOB_PAGE} [data-intro] p`)).toHaveText(two);
+    await page.goto("/portfolio");
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    expect((await jobsNow(page))[id]!.intro).toBe(two.join("\n\n"));
+  });
+
+  test("a save after the session has ended says to log in again; the change is kept and offered back once logged in, and taking it stores it", async ({ page }) => {
+    test.slow();
+    const f = withLinks("loggedout");
+    await openEditor(page, f);
+    await choosePage(page, NORTHFIELD);
+    await page.context().clearCookies({ name: "exhbt_dev_user" });
+    await pickAct(page, QUEUE, "down");
+    await expect(saveState(page)).toHaveAttribute("data-save", "error");
+    await expect(saveState(page)).toContainText(LOGGED_OUT_SAVE);
+    // The portfolio's own save says the same sentence.
+    await choosePage(page, "Your portfolio");
+    await typeIn(page, "profile.headline", "Analyst, logged out mid-sentence");
+    await expect(saveState(page)).toContainText(LOGGED_OUT_SAVE);
+    await expect(saveState(page)).not.toContainText(/sign in/i);
+
+    // Logged in again (a full page load, so what was not saved is kept in this browser as the page goes).
+    await signIn(page, f.username);
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
+    const offer = page.locator("[data-kept-offer]");
+    await expect(offer).toHaveAttribute("data-kept-why", "left");
+    await offer.getByRole("button", { name: "Put back your last changes" }).click();
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    expect(await valueAt(page, "profile.headline")).toBe("Analyst, logged out mid-sentence");
+  });
+
+  test("a job link deleted in another tab: the other link's change is still saved, the status settles, and the deleted one's page says it has gone", async ({ page, context }) => {
+    test.slow();
+    await openEditor(page, withLinks("gone"));
+    await choosePage(page, NORTHFIELD);
+    const northfield = (await shownJob(page))!;
+    // This tab's saves wait at the server's door (the other tab's delete goes straight through).
+    let open = false;
+    const held: Route[] = [];
+    await page.route("**/*", (route) => {
+      const r = route.request();
+      if (open || r.method() !== "POST" || !r.headers()["next-action"]) return route.fallback();
+      held.push(route);
+    });
+    await pickAct(page, QUEUE, "down");
+    await choosePage(page, COUNCIL);
+    const council = (await shownJob(page))!;
+    await page.evaluate(([id, text]) => window.__portfolioEditor!.api.changeJob(id, (d) => ({ ...d, intro: text })), [council, "A council intro, saved though the other link went."] as const);
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+
+    // Northfield is deleted on its own page in another tab.
+    const other = await context.newPage();
+    await other.goto(`/job-links/${northfield}`);
+    await other.getByRole("button", { name: /^Delete the link for / }).click();
+    await other.getByRole("button", { name: "Yes, delete" }).click();
+    await other.waitForURL(/\/portfolio/);
+    await other.close();
+
+    open = true;
+    for (const r of held.splice(0)) await r.continue().catch(() => {});
+    await waitSaved(page);
+    expect((await jobsNow(page))[council]!.intro).toBe("A council intro, saved though the other link went.");
+    await choosePage(page, NORTHFIELD);
+    await expect(page.locator(`${READY} [data-job-gone]`)).toContainText("This job link has gone.");
+    await page.unroute("**/*");
+    await reloadOn(page, COUNCIL);
+    await expect(page.locator(`${JOB_CANVAS} [data-intro] textarea`).first()).toHaveValue("A council intro, saved though the other link went.");
+    await expect(row(page, new RegExp(`^${NORTHFIELD}`))).toHaveCount(0);
+  });
+});
+
+test.describe("What the server refuses", () => {
+  test("a change to a job link that is not the signed-in person's is refused, and that person's page is unchanged", async ({ page }) => {
+    test.slow();
+    // Someone else's portfolio with its job links, and the id of their Northfield link.
+    const theirs = withLinks("theirs");
+    await openEditor(page, theirs);
+    await choosePage(page, NORTHFIELD);
+    const theirLink = (await shownJob(page))!;
+
+    // Signed in as another person on Max, whose editor is made to send a change to that link (as a forged request would).
+    await page.context().clearCookies();
+    await openEditor(page, fresh(fullFixture("x", null, "max"), "forger"));
+    await page.evaluate(
+      ([id, intro]) => {
+        const ed = window.__portfolioEditor!;
+        ed.adoptJobs({ [id]: { picks: [], intro: "" } });
+        ed.api.changeJob(id, (d) => ({ ...d, intro }));
+      },
+      [theirLink, "Written by someone else"] as const,
+    );
+    await expect.poll(() => page.evaluate((id) => window.__portfolioEditor!.ui().gone.includes(id), theirLink)).toBe(true);
+    await waitSaved(page);
+
+    // Their page has its own intro and picks still.
+    await page.goto(`/p/${theirs.username}/northfield-analyst`);
+    await expect(page.locator(`${JOB_PAGE} [data-intro] p`)).toHaveText([INTRO]);
+    await expect(page.locator(`${JOB_PAGE} ol > li[data-card] h3`)).toHaveText([QUEUE, SURVEY, ROTA]);
+  });
+
+  test("on a plan without job links a change is refused with the reason, and nothing is stored", async ({ page }) => {
+    const f = withLinks("noplan", "premium");
+    await openEditor(page, f);
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+    // The page is not edited on this plan; a change sent all the same (as a forged request would) is refused.
+    await page.evaluate(([job, intro]) => window.__portfolioEditor!.api.changeJob(job, (d) => ({ ...d, intro })), [id, "Changed without the plan"] as const);
+    await expect(saveState(page)).toHaveAttribute("data-save", "error");
+    await expect(saveState(page)).toContainText(`Changing job links comes with ${PLAN_NAMES.max}.`);
+    await page.goto("/portfolio");
+    await waitReady(page);
+    expect((await jobsNow(page))[id]!.intro).toBe(INTRO);
+  });
+
+  test("a picked exhbt's reason is held to its length, and one far longer than any page sends is not read", async ({ page }) => {
+    const f = withLinks("reason");
+    const seeded = await openEditor(page, f);
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+    const send = (reason: string) =>
+      page.evaluate(([job, extra, why]) => window.__portfolioEditor!.api.changeJob(job, (d) => ({ ...d, picks: [...d.picks, { exhbtId: extra, reason: why }] })), [id, seeded.ids.library!, reason] as const);
+    await send("x".repeat(REASON_MAX_CHARS * 10));
+    await expect(saveState(page)).toHaveAttribute("data-save", "error");
+    await expect(saveState(page)).toContainText("That change could not be read.");
+    // Twenty long words, within what a page may send: stored, cut to REASON_MAX_CHARS characters.
+    await page.goto("/portfolio");
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    await send(Array.from({ length: 20 }, () => "y".repeat(40)).join(" "));
+    await waitSaved(page);
+    await page.goto("/portfolio");
+    await waitReady(page);
+    const stored = (await jobsNow(page))[id]!.picks.find((p) => p.exhbtId === seeded.ids.library)!;
+    expect(stored.reason.length).toBeLessThanOrEqual(REASON_MAX_CHARS);
+    expect(stored.reason.length).toBeGreaterThan(0);
+  });
+});
+
+test.describe("While payments aren't open", () => {
+  test("Job links on Free and a Premium person's held links say what is true, with no price and nothing sent to Billing", async ({ page }) => {
+    // Free, with no link: the bar's Job links menu says which plan has them and that payments aren't open.
+    await setKind(page, "page");
+    await closePayments(page);
+    await openEditor(page, fresh(fullFixture("x", null, "free"), "closedfree"));
+    await page.locator(`${READY} [data-bar]`).getByRole("button", { name: "Job links", exact: true }).click();
+    const menu = page.locator("[data-job-links-menu]");
+    await expect(menu.getByTestId("upgrade-prompt")).toContainText(PLAN_NAMES.max);
+    await expect(menu.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
+    await expect(page.locator('a[href^="/account/billing"]')).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
+
+    // Premium, still holding links made on Max: the rail and a link's page say the same, and nothing more.
+    await page.context().clearCookies();
+    await closePayments(page);
+    await openEditor(page, withLinks("closedpremium", "premium"));
+    await expect(rail(page).getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+    await choosePage(page, NORTHFIELD);
+    const bar = page.locator(`${JOB_CANVAS} [data-job-bar]`);
+    await expect(bar.getByTestId("upgrade-prompt")).toContainText(`Changing job links comes with ${PLAN_NAMES.max}.`);
+    await expect(bar.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+    await expect(page.locator('a[href^="/account/billing"]')).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
   });
 });
 

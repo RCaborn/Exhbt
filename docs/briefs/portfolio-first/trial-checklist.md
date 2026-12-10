@@ -2,7 +2,7 @@
 
 For Rory and Alex, before the switch goes on for everyone. Tick a box when it works. When it doesn't, write what you saw in the last column: the look you were in, what you pressed, what you expected.
 
-**Before you start.** Sign in as an admin on a Premium account that has a few exhbts, one of them a draft. In development, open `/dev/portfolio-kind?kind=page` first; on the live site you opt in below. Use a second account on Free for the lines that say "on Free".
+**Before you start.** Sign in as an admin on a Premium account that has a few exhbts, one of them a draft. In development, open `/dev/portfolio-kind?kind=page` first; on the live site you opt in below. Use a second account on Free for the lines that say "on Free", and a Max account with two job links for the lines that say "on Max".
 
 ## On a laptop
 
@@ -20,6 +20,10 @@ For Rory and Alex, before the switch goes on for everyone. Tick a box when it wo
 | ☐ | **See as a visitor.** No controls, no Draft tiles. Come back to editing. | |
 | ☐ | Open the address sheet. Copy the link. A "Link copied" note appears. | |
 | ☐ | Open **Job links**, make one, open it from the list, and use its back link. | |
+| ☐ | On Max, with a job link: the links are in a rail at the left of the page. Choose one. Its link is across the top and the page below is what the employer sees. | |
+| ☐ | On that link's page, move a pick, take one out and type in the intro. Reload and choose the link again. All three held. | |
+| ☐ | Move a pick and straight away press **Link settings**. Press the back link there, then choose the link in the rail. The move is there. | |
+| ☐ | On Free (payments not open): open **Job links** in the bar. It says which plan has them and that payments aren't open yet, with no price and nothing to pay. | |
 | ☐ | Open **Team**. Invite someone, then check the note when they accept. | |
 | ☐ | In the menu press **Use the step builder**. It works. Press **Try the new portfolio** again. | |
 | ☐ | Press Tab through the bar and one section. Every control can be reached and has a name. | |
@@ -40,6 +44,7 @@ Do the first four in the Exhbt look, then again in Studio.
 | ☐ | Open **Reorder sections**, move one with Move up and Move down, one by press and hold, try its Undo, then press Done. | |
 | ☐ | Add an exhbt from the Add tile, write a title, go back, and find it on the page. | |
 | ☐ | Turn the phone sideways and back. Nothing jumps or is cut off. | |
+| ☐ | On Max, with a job link: the picker at the top says Your portfolio. Tap it, choose a link, and its page shows. Tap a pick's **More** and move it down. | |
 
 **Anything else you noticed:**
 

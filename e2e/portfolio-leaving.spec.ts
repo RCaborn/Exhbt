@@ -1,7 +1,25 @@
 import { devices, type Page, type Request, type Route } from "@playwright/test";
-import { FULL } from "./fixtures/portfolio-pages";
+import { FULL, fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { closePayments } from "./payments-closed";
-import { READY, expect, fresh, openEditor, saveState, setKind, test, textbox, typeIn, valueAt, waitReady, waitSaved, type Seeded } from "./portfolio-editor";
+import {
+  JOB_CANVAS,
+  READY,
+  choosePage,
+  expect,
+  fresh,
+  openEditor,
+  pickFrame,
+  pickTitles,
+  saveState,
+  setKind,
+  test,
+  textbox,
+  typeIn,
+  valueAt,
+  waitReady,
+  waitSaved,
+  type Seeded,
+} from "./portfolio-editor";
 
 /*
  * Leaving the one-page portfolio editor with words not yet saved (decision 0031, "Saving"; components/portfolio-editor/
@@ -974,5 +992,205 @@ test.describe("On a phone: a tile's More, Open", () => {
     }
     expect(facts.dialogs, "no Leave site? dialog").toEqual([]);
     expect(facts.stored).toBe(words);
+  });
+});
+
+/* ---------------- A job link's page: its changes go every way the portfolio's words go ---------------- */
+
+/** The full fixture's exhbts on Northfield's job link, by their titles (e2e/portfolio-joblinks.spec.ts names them the same). */
+const QUEUE = "Would a second till cut the lunch queue?";
+const SURVEY = "How much food does the halls kitchen throw away?";
+const ROTA = "Could a shared rota stop missed cafe shifts?";
+const NORTHFIELD = "Northfield Foods · Graduate Operations Analyst";
+
+/** The full portfolio on Max with one job link, Northfield's, whose page shows three picks. `headline: false` leaves the headline out, so the first-run strip shows. */
+function withJobLink(tag: string, opts: { headline?: boolean } = {}): PortfolioFixture {
+  const f = fullFixture("x", null, "max");
+  const person = { ...f.person };
+  if (opts.headline === false) delete person.headline;
+  return fresh(
+    {
+      ...f,
+      person,
+      jobLinks: [
+        {
+          slug: "northfield-analyst",
+          company: "Northfield Foods",
+          roleTitle: "Graduate Operations Analyst",
+          intro: "I like finding the one change that makes a busy service run better.",
+          picks: [
+            { exhbt: "queue", reason: "A timed trial of a change to a busy service." },
+            { exhbt: "survey", reason: "" },
+            { exhbt: "rota", reason: "" },
+          ],
+        },
+      ],
+    },
+    tag,
+  );
+}
+
+/** Hovers a pick and presses one of its toolbar's buttons. */
+async function pickAct(page: Page, title: string, act: "up" | "down" | "remove") {
+  const frame = pickFrame(page, title);
+  await frame.hover();
+  await frame.locator(`[data-pe-tools] [data-act="${act}"]`).click();
+}
+
+/** The link's own settings page, from the link across the top of its page. */
+const settingsLink = (page: Page) => page.locator(`${JOB_CANVAS} [data-job-bar]`).getByRole("link", { name: /^Link settings/ });
+
+/** Back to /portfolio by the browser's Back, past the settings page however many entries it made. */
+async function backToTheEditor(page: Page) {
+  for (let i = 0; i < 3 && new URL(page.url()).pathname !== "/portfolio"; i++) await page.goBack();
+  await waitReady(page);
+}
+
+/** On the job's page: the picks are `want` already, or offered back; put back, they are saved. Then a reload shows them. */
+async function expectPicks(page: Page, want: string[], facts: Record<string, unknown>) {
+  await choosePage(page, NORTHFIELD);
+  facts.shown = await pickTitles(page);
+  facts.offer = await offerWhy(page);
+  if (JSON.stringify(facts.shown) !== JSON.stringify(want)) {
+    expect(facts.offer, "not saved, so offered back").toBe("left");
+    await page.locator("[data-kept-offer]").getByRole("button", { name: "Put back your last changes" }).click();
+    await expect.poll(() => pickTitles(page)).toEqual(want);
+    await waitSaved(page);
+  }
+  await page.reload();
+  await waitReady(page);
+  await choosePage(page, NORTHFIELD);
+  expect(await pickTitles(page), "what the server keeps").toEqual(want);
+}
+
+test.describe("A job link's page (jobs/): its changes go every way the portfolio's words go", () => {
+  test("leaving by its settings link: a move asked to be saved while that page is coming waits for it, then goes with a second move made meanwhile, and both are there on Back and after a reload", async ({ page }) => {
+    await openEditor(page, withJobLink("lv-job-held"));
+    await choosePage(page, NORTHFIELD);
+    const id = await page.locator(JOB_CANVAS).getAttribute("data-job");
+    await warm(page, [`/job-links/${id}`]);
+    const saves = watchSaves(page);
+    const next = await hold(page, isGoingTo(/^\/job-links\//));
+    const facts: Record<string, unknown> = {};
+    try {
+      // The settings link is pressed before the move's save is asked for (0.6s after it): the save waits for the next page.
+      await pickAct(page, QUEUE, "down");
+      await settingsLink(page).click();
+      await expect.poll(() => next.held.length, { timeout: 10_000 }).toBeGreaterThan(0);
+      await page.waitForTimeout(1_500);
+      facts.sentWhileComing = told(saves);
+      // A second move while the settings page is still coming: the editor is still here.
+      await pickAct(page, QUEUE, "down");
+      expect(await pickTitles(page)).toEqual([SURVEY, ROTA, QUEUE]);
+      await next.release();
+      await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+      // The editor goes once the settings page is drawn: the held save is sent then.
+      await expect(page.locator(READY)).toHaveCount(0);
+      await expect.poll(() => saves.length, { timeout: 10_000 }).toBeGreaterThan(0);
+      await settled(saves);
+      facts.saves = told(saves);
+      await backToTheEditor(page);
+    } finally {
+      say("a job's move held for the next page, then a second", facts);
+    }
+    expect(facts.sentWhileComing, "nothing sent while the next page was coming").toEqual([]);
+    await choosePage(page, NORTHFIELD);
+    expect(await pickTitles(page), "both moves, sent together as the editor went").toEqual([SURVEY, ROTA, QUEUE]);
+    await expect(page.locator("[data-kept-offer]")).toHaveCount(0);
+    await page.reload();
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([SURVEY, ROTA, QUEUE]);
+  });
+
+  test("leaving by its settings link with a save on its way and a newer move behind it: the older lands, and the newer is saved or offered back, never lost", async ({ page }) => {
+    await openEditor(page, withJobLink("lv-job-behind"));
+    await choosePage(page, NORTHFIELD);
+    const id = await page.locator(JOB_CANVAS).getAttribute("data-job");
+    await warm(page, [`/job-links/${id}`]);
+    const saves = watchSaves(page);
+    const held = await hold(page, isSave);
+    const facts: Record<string, unknown> = {};
+    try {
+      await pickAct(page, QUEUE, "down");
+      await expect.poll(() => held.held.length, { timeout: 5_000 }).toBe(1);
+      // Behind the save on its way (one at a time), as the link is pressed.
+      await pickAct(page, QUEUE, "down");
+      await settingsLink(page).click();
+      await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+      await held.release();
+      await settled(saves);
+      facts.saves = told(saves);
+      await backToTheEditor(page);
+      await expectPicks(page, [SURVEY, ROTA, QUEUE], facts);
+    } finally {
+      say("a job's save on its way and a newer move, then its settings link", facts);
+    }
+  });
+
+  test("a reload with its change on its way: the browser drops the save, the change is kept in this browser and offered back once, and taking it stores it", async ({ page }) => {
+    await openEditor(page, withJobLink("lv-job-reload"));
+    await choosePage(page, NORTHFIELD);
+    const saves = watchSaves(page);
+    const dialogs = watchDialogs(page);
+    const held = await hold(page, isSave);
+    const facts: Record<string, unknown> = {};
+    try {
+      await pickAct(page, SURVEY, "remove");
+      await expect.poll(() => held.held.length, { timeout: 5_000 }).toBe(1);
+      await page.reload();
+      await waitReady(page);
+      await held.release();
+      facts.dialogs = dialogs;
+      facts.saves = told(saves);
+      await choosePage(page, NORTHFIELD);
+      facts.shown = await pickTitles(page);
+      facts.offer = await offerWhy(page);
+    } finally {
+      say("a job's change on its way, then a reload", facts);
+    }
+    // The server never had it: the page opens on what it has, and offers the change, once.
+    expect(facts.shown).toEqual([QUEUE, SURVEY, ROTA]);
+    expect(facts.offer).toBe("left");
+    await page.locator("[data-kept-offer]").getByRole("button", { name: "Put back your last changes" }).click();
+    expect(await pickTitles(page)).toEqual([QUEUE, ROTA]);
+    await waitSaved(page);
+    await page.reload();
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([QUEUE, ROTA]);
+    expect(await offerWhy(page), "offered once").toBe(null);
+  });
+});
+
+test.describe("A job link's page on a phone: the first-run strip's Next", () => {
+  test.use(PHONE);
+  test("Next pressed with a job link's change on its way: nothing is left, the change lands, and so do the words typed where Next goes", async ({ page }) => {
+    await openEditor(page, withJobLink("lv-job-next", { headline: false }));
+    await choosePage(page, NORTHFIELD);
+    const saves = watchSaves(page);
+    const held = await hold(page, isSave);
+    const facts: Record<string, unknown> = {};
+    try {
+      await pickFrame(page, QUEUE).getByRole("button", { name: `More for ${QUEUE}` }).click();
+      await page.locator("[data-item-actions]").getByRole("button", { name: `Move ${QUEUE} down` }).click();
+      await expect.poll(() => held.held.length, { timeout: 5_000 }).toBe(1);
+      // The strip's Next goes to the next thing to do, the headline, on the portfolio: no page is left.
+      await page.locator(`${READY} [data-first-run="narrow"]`).getByRole("button", { name: "Next: One line about you" }).click();
+      await expect(textbox(page, HEADLINE)).toBeFocused();
+      await page.keyboard.type("Operations analyst");
+      await held.release();
+      await settled(saves);
+      facts.saves = told(saves);
+      await waitSaved(page);
+    } finally {
+      say("Next with a job's change on its way", facts);
+    }
+    expect(new URL(page.url()).pathname).toBe("/portfolio");
+    await page.reload();
+    await waitReady(page);
+    expect(await valueAt(page, HEADLINE)).toBe("Operations analyst");
+    await choosePage(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
   });
 });

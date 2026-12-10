@@ -188,7 +188,7 @@ What each setting means:
 | `/exhbts` | The list | Redirects to `/portfolio`, query kept |
 | `/exhbts/new` | The chooser | "Add an exhbt to your portfolio", with "Your portfolio" as the way back |
 | Exhbt editor's way back | The exhbts list | Your portfolio, and a first publish returns there |
-| Job links and the team | A section of the step builder, and a panel on the exhbts list | Opened from the editor's bar |
+| Job links and the team | A section of the step builder, and a panel on the exhbts list | Opened from the editor's bar; a person with a job link also has each link's page beside the portfolio, edited where it sits (`components/portfolio-editor/jobs/`) |
 
 Visitors' pages are the same at both settings.
 

@@ -4,7 +4,7 @@ import "@/components/exhbt-editor/css/core.css";
 import "./css/core.css";
 import { memo, useEffect, useState, type ReactNode } from "react";
 import { unstable_isUnrecognizedActionError } from "next/navigation";
-import { saveJobLinkPage } from "@/app/(app)/job-links/actions";
+import { saveJobLinkPage, type JobLinkPageResult } from "@/app/(app)/job-links/actions";
 import { savePortfolioAction } from "@/app/(app)/portfolio/actions";
 import { problemOf } from "@/app/(app)/portfolio/builder-state";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
@@ -19,11 +19,11 @@ import { Address } from "./Address";
 import { EditorBar } from "./bar/EditorBar";
 import { FirstRun } from "./bar/FirstRun";
 import { Canvas } from "./Canvas";
-import { forgetUnsaved, keepUnsaved } from "./keep";
+import { forgetUnsaved, forgetUnsavedJobs, keepUnsaved, keepUnsavedJobs, type KeptWhy } from "./keep";
 import { watchLeaving } from "./leaving";
 import { Notices } from "./Notices";
-import { hasPending, noteSaved, noteSavedAt, noteSending, registerSender } from "./pending";
-import { jobDraftsOf, jobsProblemOf } from "./jobs/drafts";
+import { behind, hasPending, noteSaved, noteSavedAt, noteSending, registerSender } from "./pending";
+import { jobDraftsOf, jobsProblemOf, sameAsStored } from "./jobs/drafts";
 import { Workspace } from "./jobs/Workspace";
 import { JobCanvas } from "./jobs/JobCanvas";
 import {
@@ -71,6 +71,8 @@ declare global {
       waiting(): boolean;
       /** The job links' pages as they are being edited. */
       jobs(): JobDrafts;
+      /** Takes job links' drafts in as if the server had sent them (startVisit's adoptJobs): for the tests of what the server refuses. */
+      adoptJobs(jobs: JobDrafts): void;
       api: PortfolioEditorApi;
     };
   }
@@ -113,8 +115,14 @@ type Visit = {
   saveJobs(jobs: JobDrafts): Promise<SaveResult>;
   /** Whether a change to a job link's page is still waiting for the server to have it. */
   jobsWaiting(): boolean;
-  /** New data for the page has come: job links made since the visit started are taken in, as the server has them. */
-  adoptJobs(jobs: JobDrafts): void;
+  /**
+   * New data for the page has come, read by the server at `loadedAt`: job links made since the visit started are taken
+   * in, and so is a link changed elsewhere (its own page, another tab) whose draft here has nothing waiting, as the server
+   * has them.
+   */
+  adoptJobs(jobs: JobDrafts, loadedAt: string): void;
+  /** The page is going for good (leaving.ts, `pagehide`): the job links' drafts the server has not said it has are kept in this browser. */
+  keepJobs(): void;
   /** The crash fallback's own send, through the same action. */
   send(state: BuilderState): Promise<boolean>;
   /** The editor is on the page. */
@@ -295,48 +303,104 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
 
   /** What the server has said it has of each job link's page, for this visit. */
   let jobsConfirmed = loadedJobs;
-  const jobsWaiting = () => {
+  /** Job links the server said are not there to save to (deleted since the page was loaded): never sent again. */
+  const goneJobs = new Set<string>();
+  /** Each job link's draft the server has not said it has. */
+  const unsentJobs = (): JobDrafts => {
     const now = rt.jobs.get();
-    return Object.keys(now).some((id) => now[id] !== jobsConfirmed[id]);
+    return Object.fromEntries(Object.keys(now).filter((id) => now[id] !== jobsConfirmed[id] && !goneJobs.has(id)).map((id) => [id, now[id]!]));
   };
+  const jobsWaiting = () => Object.keys(unsentJobs()).length > 0;
+  /**
+   * Keeps the job links' drafts the server has not said it has in this browser, for the next visit to offer back with the
+   * portfolio's (keep.ts, Notices.tsx), as `keepNewest` keeps the portfolio's state. Nothing when it has them all.
+   */
+  const keepNewestJobs = (why: KeptWhy = rt.save.get().stale ? "stale" : "left") => keepUnsavedJobs(owner, unsentJobs(), why);
   /**
    * Sends each job link's page that has changed since the server last had it, one after another, through the
    * job link's own action (saveJobLinkPage: the rules of its page, on the server). Counted as this visit's
-   * saves while on their way, so a navigation the editor started holds them as it holds the portfolio's.
+   * saves while on their way, so a navigation the editor started holds them as it holds the portfolio's. A link the
+   * server says has gone is not sent again, and the others' pages carry on. Once the site has been updated under this
+   * tab the drafts follow the portfolio's state into the browser, to be offered back after the reload (`send`).
    */
   async function sendJobs(all: JobDrafts): Promise<SaveResult> {
-    if (rt.save.get().stale) return { ok: false, error: STALE_EDITOR };
+    if (rt.save.get().stale) {
+      keepNewestJobs("stale");
+      return { ok: false, error: STALE_EDITOR };
+    }
     if (devParam("save") === "fail") return { ok: false, error: "The save was told to fail (?save=fail, development only)." };
     for (const id of Object.keys(all)) {
       const d = all[id]!;
-      if (d === jobsConfirmed[id]) continue;
+      if (d === jobsConfirmed[id] || goneJobs.has(id)) continue;
       onItsWay++;
+      let r: JobLinkPageResult;
       try {
-        const r = await saveJobLinkPage(id, { picks: d.picks, intro: d.intro });
-        if (!r.ok) return { ok: false, error: r.error };
-        // The server's time of it, for the gate: after the browser's Back, data loaded before it is asked for again.
-        noteSavedAt(r.savedAt);
+        if (devParam("save") === "stale")
+          throw Object.assign(new Error('Server Action "dev" was not found on the server. (?save=stale, development only)'), { name: "UnrecognizedActionError" });
+        r = await saveJobLinkPage(id, { picks: d.picks, intro: d.intro });
       } catch (e) {
         if (!isStale(e)) throw e;
+        console.error("The server has no such action: this page is older than the site.", e);
         rt.save.set((v) => ({ ...v, stale: true }));
+        keepNewestJobs("stale");
         return { ok: false, error: STALE_EDITOR };
       } finally {
         onItsWay--;
       }
+      if (!r.ok) {
+        // Deleted since the page was loaded (in another tab, or on its own page): there is nothing to save its page to.
+        // Its page says so, and the links after it are still sent.
+        if (r.gone) {
+          goneJobs.add(id);
+          rt.jobGone(id);
+          continue;
+        }
+        return { ok: false, error: r.error };
+      }
+      // The server's time of it, for the gate: after the browser's Back, data loaded before it is asked for again.
+      noteSavedAt(r.savedAt);
       jobsConfirmed = { ...jobsConfirmed, [id]: d };
     }
     return { ok: true };
   }
   /**
-   * The job links' save, which their useBuilder calls: held while a navigation the editor started is under way and
-   * sent once it is over (`underWay`, as `tracked` holds the portfolio's), and noted while on its way, so the gate
-   * waits for it. Once the editor has gone nothing more is sent: the save useBuilder sends as the editor goes is.
+   * Sends the job links' pages as `tracked` sends the portfolio's state: one asked for while a navigation the editor
+   * started is under way waits until it is over and goes then, with the newest drafts in its place (words typed while the
+   * next page was coming would otherwise wait behind it, for a save that is never sent once the editor has gone), unless
+   * the rules refuse them; noted while on its way, so the gate waits for it. Once the editor has gone, what the server has
+   * not said it has is kept in this browser, and taken back when a save lands with the newest drafts.
+   */
+  const trackedJobs = (all: JobDrafts): Promise<SaveResult> => {
+    const run = underWay
+      ? new Promise<SaveResult>((done, fail) =>
+          waiting.push(() => {
+            const newest = rt.jobs.get();
+            void sendJobs(newest !== all && !jobsProblemOf(newest) ? newest : all).then(done, fail);
+          }),
+        )
+      : sendJobs(all);
+    noteSending(run);
+    void run.then(
+      (r) => {
+        if (!gone) return;
+        if (!r.ok || jobsWaiting()) keepNewestJobs();
+        else forgetUnsavedJobs(owner);
+      },
+      () => {
+        if (gone) keepNewestJobs();
+      },
+    );
+    return run;
+  };
+  /**
+   * The job links' save, which their useBuilder calls (`save` is the portfolio's). Once the editor has gone nothing more
+   * is sent: the drafts were kept in this browser as it went (leftBehind) and are kept again now, for the next visit to
+   * offer back. The save useBuilder sends in the moment the editor goes is sent.
    */
   const saveJobs = (all: JobDrafts): Promise<SaveResult> => {
-    if (closed) return Promise.resolve({ ok: false, error: "The editor has closed." });
-    const run = underWay ? new Promise<SaveResult>((done, fail) => waiting.push(() => void sendJobs(all).then(done, fail))) : sendJobs(all);
-    noteSending(run);
-    return run;
+    if (!closed) return trackedJobs(all);
+    keepNewestJobs();
+    return Promise.resolve({ ok: false, error: "The editor has closed: these changes were kept in this browser." });
   };
 
   /**
@@ -352,6 +416,8 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
       if (gone) closed = true;
     });
     navigationOver();
+    // The job links' pages, as the portfolio's state below.
+    keepNewestJobs();
     if (rt.state.get() === confirmed) return;
     keepNewest();
   }
@@ -370,12 +436,22 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
     save,
     saveJobs,
     jobsWaiting,
-    adoptJobs: (add) => {
-      const fresh = Object.keys(add).filter((id) => !(id in rt.jobs.get()));
-      if (fresh.length === 0) return;
-      jobsConfirmed = { ...jobsConfirmed, ...Object.fromEntries(fresh.map((id) => [id, add[id]!])) };
-      rt.adoptJobs(add);
+    adoptJobs: (server, loadedAt) => {
+      const now = rt.jobs.get();
+      // A link already here is taken as the server has it only while its draft has nothing waiting, and only from data read
+      // after this document's newest save landed, with none on its way (pending.ts, behind): data read before a save of
+      // ours landed would put the older picks back.
+      const trusted = behind(owner, loadedAt) === "fresh";
+      const take: JobDrafts = Object.fromEntries(
+        Object.keys(server)
+          .filter((id) => !(id in now) || (trusted && !goneJobs.has(id) && now[id] === jobsConfirmed[id] && !sameAsStored(now[id]!, server[id]!)))
+          .map((id) => [id, server[id]!]),
+      );
+      if (Object.keys(take).length === 0) return;
+      jobsConfirmed = { ...jobsConfirmed, ...take };
+      rt.adoptJobs(take);
     },
+    keepJobs: () => keepNewestJobs(),
     send: async (state) =>
       (await tracked(state).catch(() => ({ ok: false as const }))).ok,
     here,
@@ -430,6 +506,7 @@ export function PortfolioEditor({
         undoLabel: () => rt.undo.get().label,
         waiting: () => hasPending() || visit.jobsWaiting(),
         jobs: rt.jobs.get,
+        adoptJobs: (jobs) => visit.adoptJobs(jobs, new Date().toISOString()),
         api: rt.api,
       };
     // The crash fallback sends the newest state through the same action. Registered once, with what the
@@ -465,8 +542,10 @@ export function PortfolioEditor({
   // their saves go again, unless a reload may be what asked while the navigation is still under way (startVisit's
   // `asked`). The check runs once the question is answered; a page that does go never runs it.
   useEffect(() => visit.stayed(), [visit, data]);
-  // A job link made since the page was opened (in another tab) comes with new data: its page joins the visit's.
-  useEffect(() => visit.adoptJobs(jobDraftsOf(data.jobPages.links)), [visit, data]);
+  // A job link made since the page was opened (in another tab) comes with new data: its page joins the visit's. So does a
+  // link changed on its own page (/job-links/<id>) or in another tab, when nothing of the visit's is waiting for it: the
+  // next change to it is then made to what the server has, and never saves the older picks over it.
+  useEffect(() => visit.adoptJobs(jobDraftsOf(data.jobPages.links), data.loadedAt), [visit, data]);
   useEffect(() => {
     const asked = () => void setTimeout(visit.asked, 0);
     window.addEventListener("beforeunload", asked);
@@ -475,7 +554,7 @@ export function PortfolioEditor({
 
   // A press on a link out of the editor holds what is waiting until the editor goes, and a page that goes for good keeps
   // what the server has not said it has (leaving.ts).
-  useEffect(() => watchLeaving(rt, visit.owner), [rt, visit]);
+  useEffect(() => watchLeaving(rt, visit.owner, visit.keepJobs), [rt, visit]);
 
   return (
     <RuntimeContext value={rt}>

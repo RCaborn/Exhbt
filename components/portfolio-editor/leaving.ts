@@ -43,6 +43,11 @@ import { useRuntime, type Going, type Runtime } from "./runtime";
  *    way it holds nothing: a save asked for then runs after Next's navigation and is not lost, and a hold could wait
  *    for new data that never comes (a page Next has kept).
  *
+ * The job links' pages (jobs/), edited beside the portfolio and saved by their own useBuilder through their own action,
+ * go every one of these ways with it: held while a navigation is under way and then sent with the newest drafts, kept in
+ * this browser as the editor goes or the page goes for good when the server has not said it has them, and offered back
+ * with the portfolio's words (startVisit's trackedJobs and keepNewestJobs, keep.ts, Notices.tsx).
+ *
  * Nothing here sends a second save beside useBuilder's: one save at a time, always of the newest state, so an older
  * state never lands after a newer one.
  */
@@ -71,9 +76,9 @@ function goingTo(a: HTMLAnchorElement, e: MouseEvent): Going | null {
  * the same breath, so no save can be asked for in between. Only a press Next has taken over (it stops the browser's own
  * navigation: `defaultPrevented`) holds the saves. A link the browser follows itself loads the next page afresh, which
  * `pagehide` sees to, and a hold for it could outlast a "Leave site?" answered Stay (PortfolioEditor.tsx, startVisit's
- * `asked`).
+ * `asked`). `keepJobs` keeps the job links' drafts the server has not said it has, as the page goes for good.
  */
-export function watchLeaving(rt: Runtime, owner: string): () => void {
+export function watchLeaving(rt: Runtime, owner: string, keepJobs?: () => void): () => void {
   const onPress = (e: MouseEvent) => {
     if (!e.defaultPrevented) return;
     const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
@@ -81,6 +86,7 @@ export function watchLeaving(rt: Runtime, owner: string): () => void {
     if (going) rt.navigating(going);
   };
   const onGone = () => {
+    keepJobs?.();
     if (!hasPending()) return;
     // After the site was updated under this tab the words are kept as that, with its own words on the next visit.
     keepUnsaved(owner, rt.state.get(), rt.save.get().stale ? "stale" : "left");

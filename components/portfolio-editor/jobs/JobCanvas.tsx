@@ -50,7 +50,9 @@ export function JobCanvas({ id, visitor }: { id: string; visitor: boolean }): Re
     [link, draft, live, name, username, photoUrl, viewHref, theme, cards],
   );
   const edit = useJobAdapter(id);
-  if (!link || !page) return <Gone />;
+  // Deleted since the page was loaded: its save said so (PortfolioEditor.tsx, sendJobs), or the page's new data lacks it.
+  const gone = usePortfolioUi((u) => u.gone.includes(id));
+  if (!link || !page || gone) return <Gone />;
   const editing = data.jobLinks && !visitor;
   return (
     <section aria-label={J.bar(jobName(link))} data-canvas="job" data-job={id} data-editing={editing ? "true" : undefined}>
@@ -83,12 +85,12 @@ function useJobAdapter(jobId: string): JobEdit {
   );
 }
 
-/** A link that has gone since the page was loaded (deleted in another tab): back to the portfolio. */
+/** A link that has gone since the page was loaded (deleted in another tab, or on its own page): back to the portfolio. */
 function Gone(): ReactNode {
   const api = usePortfolioApi();
   return (
     <section className="pe-jobbar" data-canvas="job" data-job-gone>
-      <Text type="body">This job link has gone.</Text>
+      <Text type="body">{J.linkGone}</Text>
       <Button size="sm" onClick={() => api.showJob(null)}>
         {J.portfolio}
       </Button>

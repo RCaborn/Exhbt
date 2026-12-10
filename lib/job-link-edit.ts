@@ -1,5 +1,5 @@
 import { EXHBTS_PER_JOB_LINK } from "./entitlements";
-import { clipWords, INTRO_MAX_CHARS, INTRO_WORDS, REASON_WORDS } from "./jobs/rank";
+import { clipWords, INTRO_MAX_CHARS, INTRO_WORDS, REASON_MAX_CHARS, REASON_WORDS } from "./jobs/rank";
 import type { JobLinkPick } from "./store";
 
 /*
@@ -26,8 +26,9 @@ export const PICK_ERRORS = {
  * The picks a save may store, in the order asked. A pick already on the link keeps the reason stored with
  * it, whatever is sent; one not on the link must be live (`live`: the exhbts the portfolio shows, as
  * pickableExhbts gives them) and keeps the reason it is sent with, tidied to one line of REASON_WORDS
- * words: that is a pick taken out and put back by Undo, with the reason it had. A pick that is no longer
- * live may stay where it is, as on the link's own page (the public page leaves it out).
+ * words and at most REASON_MAX_CHARS characters: that is a pick taken out and put back by Undo, with the
+ * reason it had. A pick that is no longer live may stay where it is, as on the link's own page (the public
+ * page leaves it out).
  */
 export function nextJobPicks(stored: readonly JobLinkPick[], wanted: readonly WantedPick[], live: ReadonlySet<string>): PicksVerdict {
   const had = new Map(stored.map((p) => [p.exhbtId, p.reason]));
@@ -39,7 +40,7 @@ export function nextJobPicks(stored: readonly JobLinkPick[], wanted: readonly Wa
     seen.add(id);
     const kept = had.get(id);
     if (kept !== undefined) picks.push({ exhbtId: id, reason: kept });
-    else if (live.has(id)) picks.push({ exhbtId: id, reason: clipWords(String(w.reason ?? ""), REASON_WORDS) });
+    else if (live.has(id)) picks.push({ exhbtId: id, reason: clipWords(String(w.reason ?? ""), REASON_WORDS).slice(0, REASON_MAX_CHARS).trimEnd() });
     else return { ok: false, error: PICK_ERRORS.notLive };
   }
   if (picks.length > EXHBTS_PER_JOB_LINK) return { ok: false, error: PICK_ERRORS.tooMany };

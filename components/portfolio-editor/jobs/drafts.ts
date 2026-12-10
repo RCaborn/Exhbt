@@ -1,7 +1,7 @@
 import type { JobPage, PortfolioData } from "@/app/(app)/portfolio/load";
 import type { JobPageData } from "@/components/portfolio/JobLinkView";
 import { EXHBTS_PER_JOB_LINK } from "@/lib/entitlements";
-import { jobIntroProblem } from "@/lib/job-link-edit";
+import { cleanJobIntro, jobIntroProblem } from "@/lib/job-link-edit";
 import type { HomeProject } from "@/lib/portfolio-home";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import type { JobDraft, JobDrafts } from "../runtime";
@@ -16,6 +16,15 @@ import type { JobDraft, JobDrafts } from "../runtime";
 /** Each link's draft, as the server has it. */
 export function jobDraftsOf(links: readonly JobPage[]): JobDrafts {
   return Object.fromEntries(links.map((l) => [l.id, { picks: l.picks, intro: l.intro }]));
+}
+
+/**
+ * Whether two drafts of one job link's page are the same as the server stores them (app/(app)/job-links/actions.ts,
+ * saveJobLinkPage): the same exhbts in the same order, and the same intro once tidied (cleanJobIntro). A pick's reason
+ * is the server's own once the pick is on the link, so it is not compared.
+ */
+export function sameAsStored(a: JobDraft, b: JobDraft): boolean {
+  return a.picks.length === b.picks.length && a.picks.every((p, i) => p.exhbtId === b.picks[i]!.exhbtId) && cleanJobIntro(a.intro) === cleanJobIntro(b.intro);
 }
 
 /** What stops the job links' pages being saved (an intro too long), or null: as `problemOf` does for the portfolio. */
