@@ -8,6 +8,7 @@ import { useToast } from "@astryxdesign/core/Toast";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { UsernameForm } from "@/app/(app)/portfolio/UsernameForm";
+import { freeFinish } from "@/components/finish/words";
 import { Button } from "@/components/ui/Button";
 import { portfolioHost } from "@/lib/hosts";
 import { useListedLive } from "../bar/hooks";
@@ -19,17 +20,26 @@ import { Sheet } from "../ui/Sheet";
  * "Claim your address" or "Share"). On a plan that can claim: the step builder's own UsernameForm, as it
  * is (its live check, its hourly limit, its 30-day redirect; never autosaved), then the address with
  * Copy link, Change and "Hide from search", then what is still to do before the page is online. Where
- * the plan cannot claim, its reason and the upgrade. A claim revalidates /portfolio on the server
- * (claimUsernameAction), so the new address arrives in the editor's data by itself.
+ * the plan cannot claim, which plan gives an address, its reason and the upgrade, or while payments
+ * aren't open that they aren't (on Free the bar's green button is then the next building step, and this
+ * sheet is opened from the bar's menu: EditorBar.tsx, usePrimary). A claim revalidates /portfolio on the
+ * server (claimUsernameAction), so the new address arrives in the editor's data by itself.
  */
+
+/**
+ * The plan that gives an address and an address as it would look, named as Free's finish names them
+ * (components/finish/words.ts), so the sheet and the finish call each thing by one name.
+ */
+const FREE = freeFinish({ portfolioHref: "/portfolio" });
 
 /** The sheet's title and first line, by where the person stands: the words a stranger reads first. */
 export const ADDRESS_WORDS = {
   title: "Your address",
   claim: `Your address is where your portfolio lives online, like ${portfolioHost("your-name")}. You send it with applications and put it on your CV.`,
   share: "Where your portfolio lives online. Send it with applications and put it on your CV.",
+  // Then the plan's reason, and the upgrade, or while payments aren't open that they aren't (UsernameForm's UpgradePrompt).
   blocked: (plan: string) =>
-    `On ${plan} your portfolio is a preview only you can see. A paid plan gives you your address and lets you publish exhbts to it, so employers can see them.`,
+    `On ${plan} your portfolio is a preview only you can see. ${FREE.plan} gives you your address, like ${FREE.exampleHost}, and lets you publish exhbts to it, so employers can see them.`,
   notFound: "Your address shows “not found” until you publish an exhbt.",
 };
 

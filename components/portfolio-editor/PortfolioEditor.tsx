@@ -18,7 +18,8 @@ import { Address } from "./Address";
 import { EditorBar } from "./bar/EditorBar";
 import { FirstRun } from "./bar/FirstRun";
 import { Canvas } from "./Canvas";
-import { keepUnsaved } from "./keep";
+import { forgetUnsaved, keepUnsaved } from "./keep";
+import { watchLeaving } from "./leaving";
 import { Notices } from "./Notices";
 import { hasPending, noteSaved, noteSending, registerSender } from "./pending";
 import {
@@ -28,6 +29,7 @@ import {
   usePortfolioUi,
   useRuntime,
   type PortfolioEditorApi,
+  type Going,
   type PortfolioUi,
   type Runtime,
   type SaveView,
@@ -100,11 +102,90 @@ type Visit = {
   save(state: BuilderState): Promise<SaveResult>;
   /** The crash fallback's own send, through the same action. */
   send(state: BuilderState): Promise<boolean>;
+  /** The editor is on the page. */
+  here(): void;
+  /** The editor has been taken off the page (a link inside the app): what the server has not got is kept for the next visit (leftBehind). */
+  left(): void;
+  /**
+   * A navigation the editor started is over and the editor is still on the page: new data for the page has come (a
+   * navigation that came back here).
+   */
+  stayed(): void;
+  /**
+   * The browser asked "Leave site?" and the page stayed: the navigation is over, unless a save asked for now could still
+   * be dropped (startVisit's `asked`).
+   */
+  asked(): void;
 };
 
 function startVisit(loaded: BuilderState, owner: string): Visit {
-  const host: Host = { change: () => {}, retry: () => {} };
+  const host: Host = { change: () => {}, retry: () => {}, navigating: (to) => navigating(to) };
   const rt = createRuntime(loaded, host);
+  /** What the server has said it has, for this visit alone (pending.ts's notes are the document's, and a later visit's). */
+  let confirmed = loaded;
+  /** Set once the editor has been taken off the page: from then on its state cannot change. */
+  let gone = false;
+  /** Set just after that, once the work of that moment is done (useBuilder's own send as the editor goes): see `save`. */
+  let closed = false;
+  /** Keeps the newest state in this browser, for the next visit to offer back, unless the server has it. */
+  const keepNewest = () => {
+    const newest = rt.state.get();
+    if (newest !== confirmed) keepUnsaved(owner, newest, rt.save.get().stale ? "stale" : "left");
+  };
+
+  /**
+   * A navigation the editor started (a press on a link out of the page, a phone's More, Open: leaving.ts), from its
+   * start until it is over: the editor is off the page, or it is still here (`stayed`, `asked`). Next runs one router
+   * action at a time, and a navigation goes ahead of the one that is running. When it does, an action asked for before
+   * the navigation is over can be dropped: the end of Next's queue is left at the action the navigation went ahead of,
+   * and one added after it is never run (next 15.5's app-router-instance.js, dispatchAction). A save dropped there never
+   * leaves the browser and never answers. One that is not dropped runs once the navigation is over. So a save asked for
+   * in that time waits until then (`tracked`) and goes, with the newest words, which costs it nothing, and the gate can
+   * wait for every save, however long it takes, without waiting for one that will never come: it never opens on words
+   * that an older save on its way can still overwrite.
+   */
+  let underWay = false;
+  /**
+   * The navigation under way went ahead of something Next had not finished: a save of this visit's that Next had not
+   * answered, or a navigation the editor started a moment before that was still under way (a second link pressed while
+   * the first page was coming). Until it is over, a save asked for can be dropped. Without either the navigation is the
+   * last thing in Next's queue, a save asked for runs after it, and nothing is dropped. (Only this visit's saves are
+   * counted, the one kind a person makes all the time: a sheet's own action, a claim or a photo, on its way at a press
+   * is not, and the hold does not wait for it.)
+   */
+  let mayDrop = false;
+  /** This visit's saves that Next has been handed and has not answered. */
+  let onItsWay = 0;
+  /** The saves asked for while it is under way, each sent when it is over: at once, in that moment, before anything else is asked of Next. */
+  const waiting: (() => void)[] = [];
+  function navigating(to: Going): void {
+    // Next runs a navigation at once, ahead of whatever it is running: a save on its way, or the navigation already under
+    // way. Either leaves the end of Next's queue behind, and a save handed to Next before this one is over can be dropped,
+    // so Stay on a reload must not send what waits (`asked`). Before the early return below: a press on a link to this
+    // same page goes ahead of a navigation under way just the same.
+    if (underWay || onItsWay > 0) mayDrop = true;
+    // To this page afresh with nothing on its way, a save asked for runs after Next's navigation and none is dropped,
+    // and the page's new data, which ends a hold, may not come (a page Next has kept): nothing more is held.
+    if (to === "again" && onItsWay === 0) return;
+    underWay = true;
+  }
+  function navigationOver(): void {
+    underWay = false;
+    mayDrop = false;
+    for (const go of waiting.splice(0)) go();
+  }
+  /**
+   * "Leave site?" was answered Stay. Next asks it when it gives up on a navigation (a page it could not fetch, which it
+   * then loads afresh), and the navigation is over then. A reload asks it too, while the navigation is still under way,
+   * and the two cannot be told apart from here: so the hold ends only when no save can be dropped (`mayDrop`), and
+   * otherwise it lasts until the editor goes or new data comes. Left over: a save on its way at the press, or a second
+   * link pressed while the first page was coming, then a next page Next cannot fetch, and Stay. The saves then wait
+   * until the person leaves by a link, or the page goes for good (`pagehide` keeps the words, leaving.ts), and the
+   * status says Saving all the while.
+   */
+  function asked(): void {
+    if (!mayDrop) navigationOver();
+  }
 
   async function send(state: BuilderState): Promise<SaveResult> {
     // Once the site has been updated under this tab nothing more can be saved from it: every later state
@@ -126,10 +207,14 @@ function startVisit(loaded: BuilderState, owner: string): Visit {
           ok: false,
           error: "The save was told to fail (?save=fail, development only).",
         };
-      const r = await savePortfolioAction(state);
+      onItsWay++;
+      const r = await savePortfolioAction(state).finally(() => {
+        onItsWay--;
+      });
       if (!r.ok) return { ok: false, error: r.error };
       // The server has it, as of its own clock: noted for the crash fallback and for the gate (pending.ts).
       noteSaved(state, r.savedAt);
+      confirmed = state;
       return { ok: true };
     } catch (e) {
       // Anything else is thrown on to useBuilder, which says the server could not be reached.
@@ -143,21 +228,90 @@ function startVisit(loaded: BuilderState, owner: string): Visit {
       return { ok: false, error: STALE_EDITOR };
     }
   }
-  /** Every save is noted while it is on its way: the gate and the crash fallback wait for it (pending.ts). */
-  const tracked = (state: BuilderState) => {
-    const run = send(state);
+  /**
+   * Sends a state, noted while it is on its way and until it is answered: the gate and the crash fallback wait for it
+   * (pending.ts), however long it takes, because a save that has left the browser can still land. One asked for while a
+   * navigation the editor started is under way is sent once that is over (`underWay`), with the newest state in its
+   * place: useBuilder asks for one save at a time, so words typed while the next page was coming would otherwise wait
+   * behind it, for a save that is never sent once the editor has gone (`save`). Not a state the rules refuse, which
+   * useBuilder never sends: then the one it asked for goes. Once the editor has gone nothing sends again a save that
+   * fails, so the newest words are kept for the next visit (again: a stale answer has just kept the older words it
+   * carried); one that lands with the newest words takes back what was kept.
+   */
+  const tracked = (state: BuilderState): Promise<SaveResult> => {
+    let sent = state;
+    const run = underWay
+      ? new Promise<SaveResult>((done, fail) =>
+          waiting.push(() => {
+            const newest = rt.state.get();
+            if (newest !== state && !problemOf(newest)) sent = newest;
+            void send(sent).then(done, fail);
+          }),
+        )
+      : send(state);
     noteSending(run);
+    void run.then(
+      (r) => {
+        if (!gone) return;
+        if (!r.ok) keepNewest();
+        else if (sent === rt.state.get()) forgetUnsaved(owner, sent);
+      },
+      () => {
+        if (gone) keepNewest();
+      },
+    );
     return run;
   };
+
+  /**
+   * The save useBuilder calls. Once the editor has gone, useBuilder asks again only when a save that was on its way has
+   * answered and newer words were waiting behind it, at a moment nothing here chooses or sees: the next page may have
+   * a navigation of its own under way (one the person started there, or Next's), which can drop it, and a save that
+   * never answers would keep the gate waiting. Not sent, then: those words were kept in this browser as the editor
+   * went (leftBehind), and the next visit offers them back. The save useBuilder sends in the moment the editor goes is
+   * sent. A state the server has said it has (it went in an older one's place: `tracked`) is not sent again.
+   */
+  const save = (state: BuilderState): Promise<SaveResult> => {
+    if (state === confirmed) return Promise.resolve({ ok: true });
+    if (!closed) return tracked(state);
+    keepNewest();
+    return Promise.resolve({ ok: false, error: "The editor has closed: these changes were kept in this browser." });
+  };
+
+  /**
+   * The editor has been taken off the page by a link inside the app (leaving.ts), and its state cannot change now. The
+   * navigation that took it off is over, so a save that waited for it goes now. What the server has not said it has is
+   * kept in this browser at once, for the next visit to offer back unless the server has it by then: a save refused or
+   * failed is sent again by nobody, and a tab closed before the save on its way lands drops it. A save that lands takes
+   * the kept words back (tracked).
+   */
+  function leftBehind(): void {
+    gone = true;
+    queueMicrotask(() => {
+      if (gone) closed = true;
+    });
+    navigationOver();
+    if (rt.state.get() === confirmed) return;
+    keepNewest();
+  }
+  /** On the page (again): React's development checks take an editor off the page and put it back as it mounts. */
+  function here(): void {
+    gone = false;
+    closed = false;
+  }
 
   return {
     rt,
     host,
     loaded,
     owner,
-    save: tracked,
+    save,
     send: async (state) =>
       (await tracked(state).catch(() => ({ ok: false as const }))).ok,
+    here,
+    left: leftBehind,
+    stayed: navigationOver,
+    asked,
   };
 }
 
@@ -208,7 +362,8 @@ export function PortfolioEditor({
   // The browser's Back, bringing this document back whole from its own cache: its editor holds the state of
   // when it was left, and the server may have newer words since (the step builder's, another tab's, another
   // page's). Saved over them, they would be lost, so the page is loaded afresh. Nothing is lost by it:
-  // anything that was waiting was sent as the page was left (useBuilder sends when the tab is hidden).
+  // anything that was waiting was sent as the page was left (useBuilder sends when the tab is hidden), and
+  // kept in this browser if the server had not said it had it (leaving.ts), to be offered back.
   useEffect(() => {
     const shown = (e: PageTransitionEvent) => {
       if (e.persisted) window.location.reload();
@@ -217,16 +372,30 @@ export function PortfolioEditor({
     return () => window.removeEventListener("pageshow", shown);
   }, []);
 
-  // Leaving by a link inside the app (a tile, the Add link, the header) while a save is refused or has
-  // failed: those words reach no server, and the next visit's editor starts from what the server has. So
-  // they are kept in this browser and offered back once on the next visit (keep.ts, Notices.tsx).
-  useEffect(
-    () => () => {
-      const kind = rt.save.get().status.kind;
-      if ((kind === "invalid" || kind === "error") && hasPending()) keepUnsaved(visit.owner, rt.state.get(), "left");
-    },
-    [rt, visit],
-  );
+  // Leaving by a link inside the app (a tile, the Add link, the header): words no save will get to the server (a
+  // save refused or failed) reach no server, and the next visit's editor starts from what the server has. So they
+  // are kept in this browser and offered back once on the next visit (startVisit's leftBehind, keep.ts, Notices.tsx).
+  useEffect(() => {
+    visit.here();
+    return () => visit.left();
+  }, [visit]);
+
+  // A navigation the editor started is over, and the editor is still here (startVisit's `underWay`): new data for the
+  // page has come (the person came back to it before the next page did, or a link to this page has fetched it). Or the
+  // browser was asked to leave the page and it stayed: Next turns a navigation whose page it cannot fetch into a full
+  // page load, and the browser asks "Leave site?" when a change is waiting, so a person who stays carries on editing and
+  // their saves go again, unless a reload may be what asked while the navigation is still under way (startVisit's
+  // `asked`). The check runs once the question is answered; a page that does go never runs it.
+  useEffect(() => visit.stayed(), [visit, data]);
+  useEffect(() => {
+    const asked = () => void setTimeout(visit.asked, 0);
+    window.addEventListener("beforeunload", asked);
+    return () => window.removeEventListener("beforeunload", asked);
+  }, [visit]);
+
+  // A press on a link out of the editor holds what is waiting until the editor goes, and a page that goes for good keeps
+  // what the server has not said it has (leaving.ts).
+  useEffect(() => watchLeaving(rt, visit.owner), [rt, visit]);
 
   return (
     <RuntimeContext value={rt}>

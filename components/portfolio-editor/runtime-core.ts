@@ -5,7 +5,7 @@ import type { HomePath } from "@/components/portfolio/home-ctx";
 import { themeById } from "@/lib/portfolio-themes";
 import { LINK_PATHS, setAtPath } from "./paths";
 import { notePending } from "./pending";
-import type { LineDraft, PortfolioEditorApi, PortfolioSheet, PortfolioUi, Runtime, SaveView, UndoView } from "./runtime";
+import type { Going, LineDraft, PortfolioEditorApi, PortfolioSheet, PortfolioUi, Runtime, SaveView, UndoView } from "./runtime";
 import { applyUndo, entryFor, subjectOf, UNDO_LIMIT, type UndoEntry } from "./undo";
 
 /*
@@ -22,6 +22,8 @@ export type Host = {
   change(update: (s: BuilderState) => BuilderState): void;
   /** Sends what is waiting now. */
   retry(): void;
+  /** A navigation the editor started is under way (leaving.ts): a save asked for until it is over waits for it. */
+  navigating(to: Going): void;
 };
 
 /** A field or anything else that takes the keyboard. */
@@ -30,6 +32,18 @@ const PRESSABLE = "button, a[href], [tabindex]";
 
 /** The editor's root on the page. */
 const root = () => document.querySelector<HTMLElement>('[data-editor="portfolio"]');
+
+/**
+ * Gives `el` the focus, without scrolling, unless it has it already: what a press gives a button in every browser
+ * but Safari. There a pressed button gets no focus, and the focus goes to the nearest thing round it that takes one
+ * (the page's main region, #main) or nowhere. A sheet, a popover or a menu gives the focus back, when it closes, to
+ * what had it as it opened, so whatever opens one takes the focus first (`open`, below; and the bar's popover
+ * buttons, before Astryx's Popover reads where the focus is). Nothing happens to an element no longer on the page,
+ * and a focus that cannot move (the rest of the page is inert under an open modal sheet) stays where it is.
+ */
+export function takeFocus(el: HTMLElement | null | undefined): void {
+  if (el?.isConnected && document.activeElement !== el) el.focus({ preventScroll: true });
+}
 
 const sameIssues = (a: Record<string, string>, b: Record<string, string>) => {
   const ka = Object.keys(a);
@@ -47,6 +61,8 @@ export function createRuntime(initial: BuilderState, host: Host): Runtime {
 
   /** What had the focus when a sheet was opened: where it goes back to. */
   let opener: HTMLElement | null = null;
+  /** The sheet that was closed last, and its opener, until its dialog has closed (`sheetClosed`). */
+  let closing: { sheet: PortfolioSheet; back: HTMLElement | null } | null = null;
   /** What Undo can take back, oldest first. It lasts for the visit. */
   const stack: UndoEntry[] = [];
 
@@ -101,24 +117,56 @@ export function createRuntime(initial: BuilderState, host: Host): Runtime {
     });
   }
 
-  function open(sheet: PortfolioSheet): void {
+  function open(sheet: PortfolioSheet, trigger?: HTMLElement | null): void {
     if (ui.get().sheet === sheet) return;
+    // Before the sheet opens: Astryx's Drawer gives the focus back to what had it as it opened, and a pressed button
+    // in Safari has none (takeFocus). Without a trigger (a field's "Show me", the address's ?open=) the focus goes
+    // back to whatever had it.
+    takeFocus(trigger);
     const a = document.activeElement;
-    if (!ui.get().sheet) opener = a instanceof HTMLElement && a !== document.body ? a : null;
+    if (!ui.get().sheet) opener = trigger?.isConnected ? trigger : a instanceof HTMLElement && a !== document.body ? a : null;
     ui.set((u) => ({ ...u, sheet }));
   }
 
   function close(): void {
-    if (!ui.get().sheet) return;
+    const sheet = ui.get().sheet;
+    if (!sheet) return;
     ui.set((u) => ({ ...u, sheet: null }));
     const back = opener;
     opener = null;
+    closing = { sheet, back };
     // A sheet gives the focus back itself (it is a dialog). This is for what is not one: a menu or a popover
     // that leaves the focus on the page's body when it goes.
     requestAnimationFrame(() => {
       const a = document.activeElement;
       if (back?.isConnected && !ui.get().sheet && (!a || a === document.body)) back.focus();
     });
+  }
+
+  /**
+   * A sheet's dialog has closed. Astryx's Drawer gives the focus back, as its slide-out ends, to what had it as the
+   * sheet opened. Under a finger the bar's menu is a sheet of its own (EditorBar.tsx), and a choice in it opens its
+   * sheet while the menu's sheet is still sliding away: the choice had the focus and lost it as the menu closed, the
+   * menu's sheet still made the rest of the page inert, so the opener could not take it (`open`), and the new sheet
+   * opened with the focus on the page's body and gives it back there. The menu's sheet, done sliding away under the new
+   * one, could not give it to its button either. So the focus is lost, unless the new sheet is closed before the menu's
+   * has gone (traced: Escape within about 150 ms). Then, and only then (the focus on the body, or on something no
+   * longer on the page), it goes to the sheet's opener. A focus still on what the closed sheet held is the browser's to
+   * move: it takes it off as it next draws the page, so that is waited for, a frame at a time, for ten frames at most.
+   */
+  function sheetClosed(sheet: PortfolioSheet, dialog: HTMLElement): void {
+    if (closing?.sheet !== sheet) return;
+    const { back } = closing;
+    closing = null;
+    if (!back) return;
+    let frames = 0;
+    const settle = () => {
+      if (!back.isConnected || ui.get().sheet) return;
+      const a = document.activeElement;
+      if (!a || a === document.body || !a.isConnected) return takeFocus(back);
+      if (dialog.contains(a) && ++frames <= 10) requestAnimationFrame(settle);
+    };
+    settle();
   }
 
   function jumpTo(path: HomePath): void {
@@ -149,6 +197,7 @@ export function createRuntime(initial: BuilderState, host: Host): Runtime {
     setAt: (path, value) => change((s) => setAtPath(s, path, value)),
     open,
     close,
+    sheetClosed,
     say,
     jumpTo,
     previewLook: (themeId) => ui.set((u) => ({ ...u, previewing: themeId && themeById(themeId) ? themeId : null })),
@@ -159,5 +208,5 @@ export function createRuntime(initial: BuilderState, host: Host): Runtime {
     },
   };
 
-  return { state, ui, save, undo, said, lines, api, undoLast, retry: () => host.retry() };
+  return { state, ui, save, undo, said, lines, api, undoLast, retry: () => host.retry(), navigating: (to) => host.navigating(to) };
 }

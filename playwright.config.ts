@@ -41,8 +41,8 @@ const ONLY_WEBKIT = /[\\/][a-z-]+\.webkit\.ts$/;
  * drag and open the bar's parts. Every other portfolio spec runs on `desktop` only.
  */
 const PORTFOLIO_PHONE = /[\\/]portfolio-phone\.spec\.ts$/;
-const PORTFOLIO_TOUCH = /[\\/]portfolio-(arrange|phone)\.spec\.ts$/;
-const PORTFOLIO_SAFARI = /[\\/]portfolio-(core|arrange|bar|editor)\.spec\.ts$/;
+const PORTFOLIO_TOUCH = /[\\/]portfolio-(arrange|phone|sheet-focus)\.spec\.ts$/; // and where the focus goes as a sheet closes, by touch
+const PORTFOLIO_SAFARI = /[\\/]portfolio-(core|arrange|bar|editor|sheet-focus|leaving)\.spec\.ts$/; // and the focus and leaving specs: six
 /** The ways into an account a new person meets (e2e/ways-in.spec.ts): on `desktop`, and by touch on `touch`, a phone's width. */
 const WAYS_IN = /[\\/]ways-in\.spec\.ts$/;
 const webkitProjects = [

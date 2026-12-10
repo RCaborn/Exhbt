@@ -2,7 +2,7 @@
 
 import "../css/bar.css";
 import { useRef, type ReactNode } from "react";
-import { BriefcaseBusiness, Eye, Link2, MoreHorizontal, Palette, Undo2 } from "lucide-react";
+import { BriefcaseBusiness, Eye, Link2, MoreHorizontal, Palette, Pencil, Plus, Undo2 } from "lucide-react";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { DropdownMenu, type DropdownMenuOption } from "@astryxdesign/core/DropdownMenu";
@@ -18,7 +18,8 @@ import { TeamNotice, TeamSheet, TEAM_WORDS } from "../sheets/TeamSheet";
 import { SaveStatus } from "../ui/SaveStatus";
 import { Sheet } from "../ui/Sheet";
 import { HEADING_ID, UndoButton } from "../ui/UndoButton";
-import { useBarSize, useCoarse, useNarrow, useStanding, type Standing } from "./hooks";
+import { W } from "../sections/words";
+import { useBarSize, useCoarse, useNarrow, usePopoverOpener, useStanding, type Standing } from "./hooks";
 import { LookPanel, PreviewNotice } from "./LookMenu";
 import { LinksPanel } from "../tools/PartTools";
 import { ReorderSheet } from "../phone/ReorderSheet";
@@ -27,9 +28,12 @@ import { ReorderSheet } from "../phone/ReorderSheet";
  * The editor's bar (decision 0031, "The bar"): one row of app chrome, Astryx's Toolbar (one Tab stop,
  * the arrow keys along it) in a frame exactly `--xe-topbar-h` tall that sticks to the top of the window
  * (css/core.css). In order: "Your portfolio" and the chip saying where the page stands; Look; Undo and
- * the save status; See as a visitor; Job links; the menu; and the one primary button, "Claim your
- * address" until there is one, then "Share". Under 48rem, Look, See as a visitor, Job links and Team
- * and Undo fold into the menu, keeping the heading, the status and the primary button.
+ * the save status; See as a visitor; Job links; the menu; and the one primary button, something the
+ * person can finish (usePrimary): "Claim your address" until there is one, then "Share", where the plan
+ * gives an address or one can be paid for; on Free while payments aren't open, the next building step,
+ * "Add an exhbt" while the plan has room, then "See as a visitor", with the address in the menu. Under
+ * 48rem, Look, See as a visitor, Job links and Team and Undo fold into the menu, keeping the heading, the
+ * status and the primary button.
  *
  * Every menu, popover and sheet the bar opens is drawn here once and follows the runtime's `ui.sheet`,
  * so `open(name)` from anywhere (the first-run strip, a field's "Show me", the address's `?open=`) opens
@@ -49,6 +53,7 @@ export const BAR = {
   heading: "Your portfolio",
   look: "Look",
   visitor: "See as a visitor",
+  backToEditing: "Back to editing",
   jobLinks: "Job links",
   more: "More",
   claim: "Claim your address",
@@ -58,9 +63,27 @@ export const BAR = {
   stepsForGood: "Go back to the step builder for good",
 };
 
+/**
+ * What the one green button is (decision 0031, "The bar", amended 30 Nov 2026): something the person can finish now.
+ *  - "address": "Claim your address", then "Share", where the plan gives an address (canClaimUsername, the loader's
+ *    `addressBlocked`), or where it can be paid for: Free while payments are open.
+ *  - Free while payments aren't open (lib/stripe.ts paymentsOpen, which page.tsx reads): no address can be had, so the
+ *    next building step. "add" while the plan has room for another exhbt (canCreateExhbt, the loader's `addRoom`), then
+ *    "visitor". The address sheet is then in the menu, where it says an address comes with Premium and that payments
+ *    aren't open yet.
+ */
+export type Primary = "address" | "add" | "visitor";
+
+export function usePrimary(): Primary {
+  const { builder, paymentsOpen, addRoom } = usePortfolioData();
+  if (!builder.addressBlocked || paymentsOpen === true) return "address";
+  return addRoom.ok ? "add" : "visitor";
+}
+
 export function EditorBar({ team, jobLinks }: { team: ReactNode; jobLinks: ReactNode }): ReactNode {
   const narrow = useNarrow();
   const size = useBarSize();
+  const primary = usePrimary();
   const contactOnPage = usePortfolioState((s) => s.arrangement.sections.includes("contact"));
   const visitor = usePortfolioUi((u) => u.visitor);
   return (
@@ -84,7 +107,8 @@ export function EditorBar({ team, jobLinks }: { team: ReactNode; jobLinks: React
               {!narrow && <LookButton />}
               {!narrow && <UndoButton />}
               <SaveStatus />
-              {!narrow && <VisitorToggle />}
+              {/* Not beside the green button when that button is it. */}
+              {!narrow && primary !== "visitor" && <VisitorToggle />}
               {!narrow && <JobLinksButton jobLinks={jobLinks} />}
               <MoreMenu />
               <PrimaryButton />
@@ -143,19 +167,12 @@ function Chip(): ReactNode {
   );
 }
 
-/** A bar button that opens a popover the runtime keeps (`ui.sheet === name`). */
-function usePanel(name: PortfolioSheet) {
-  const api = usePortfolioApi();
-  const open = usePortfolioUi((u) => u.sheet === name);
-  return { open, onOpenChange: (next: boolean) => (next ? api.open(name) : open && api.close()) };
-}
-
 function LookButton(): ReactNode {
-  const p = usePanel("look");
+  const p = usePopoverOpener("look");
   const size = useBarSize();
   return (
     <Popover isOpen={p.open} onOpenChange={p.onOpenChange} label="Your look" placement="below" alignment="start" width={432} padding={4} content={<LookPanel />}>
-      <Button size={size} label={BAR.look} aria-expanded={p.open}>
+      <Button size={size} label={BAR.look} aria-expanded={p.open} {...p.press}>
         <Palette aria-hidden size={16} strokeWidth={2.25} />
         {BAR.look}
       </Button>
@@ -164,11 +181,11 @@ function LookButton(): ReactNode {
 }
 
 function JobLinksButton({ jobLinks }: { jobLinks: ReactNode }): ReactNode {
-  const p = usePanel("job-links");
+  const p = usePopoverOpener("job-links");
   const size = useBarSize();
   return (
     <Popover isOpen={p.open} onOpenChange={p.onOpenChange} label={BAR.jobLinks} placement="below" alignment="end" width={432} padding={4} content={<div data-job-links-menu>{jobLinks}</div>}>
-      <Button size={size} label={BAR.jobLinks} aria-expanded={p.open}>
+      <Button size={size} label={BAR.jobLinks} aria-expanded={p.open} {...p.press}>
         <BriefcaseBusiness aria-hidden size={16} strokeWidth={2.25} />
         {BAR.jobLinks}
       </Button>
@@ -187,33 +204,73 @@ function VisitorToggle(): ReactNode {
   );
 }
 
+/** The one green button (usePrimary). `data-bar-primary` says which it is; the span draws no box of its own. */
 function PrimaryButton(): ReactNode {
+  const primary = usePrimary();
+  return (
+    <span className="contents" data-bar-primary={primary}>
+      {primary === "add" ? <AddPrimary /> : primary === "visitor" ? <VisitorPrimary /> : <AddressPrimary />}
+    </span>
+  );
+}
+
+function AddressPrimary(): ReactNode {
   const api = usePortfolioApi();
   const { username } = usePortfolioData().builder;
   const open = usePortfolioUi((u) => u.sheet === "address");
   const size = useBarSize();
   const label = username ? BAR.share : BAR.claim;
   return (
-    <Button variant="primary" size={size} label={label} aria-expanded={open} onClick={() => api.open("address")}>
+    <Button variant="primary" size={size} label={label} aria-expanded={open} onClick={(e) => api.open("address", e.currentTarget as HTMLElement)}>
       {username && <Link2 aria-hidden size={16} strokeWidth={2.25} />}
       {label}
     </Button>
   );
 }
 
+/** "Add an exhbt": a link to the chooser, as the band's and the Add tile's are, so leaving.ts hears the press and words still waiting go as the editor goes. */
+function AddPrimary(): ReactNode {
+  const size = useBarSize();
+  return (
+    <Button variant="primary" size={size} href="/exhbts/new" label={W.addExhbt}>
+      <Plus aria-hidden size={16} strokeWidth={2.5} />
+      {W.addExhbt}
+    </Button>
+  );
+}
+
+/** "See as a visitor", and "Back to editing" while the visitor's page is shown (`seeAsVisitor` says which, aloud). */
+function VisitorPrimary(): ReactNode {
+  const api = usePortfolioApi();
+  const on = usePortfolioUi((u) => u.visitor);
+  const size = useBarSize();
+  const label = on ? BAR.backToEditing : BAR.visitor;
+  return (
+    <Button variant="primary" size={size} label={label} onClick={() => api.seeAsVisitor(!on)}>
+      {on ? <Pencil aria-hidden size={16} strokeWidth={2.25} /> : <Eye aria-hidden size={16} strokeWidth={2.25} />}
+      {label}
+    </Button>
+  );
+}
+
 /**
- * The menu: Team projects; "Reorder sections" under a finger (I's sheet); the step builder for this
- * visit, and for an admin for good. On a narrow window it also holds what the row has no room for.
+ * The menu: the address, when the green button is the next building step; Team projects; "Reorder
+ * sections" under a finger (I's sheet); the step builder for this visit, and for an admin for good. On a
+ * narrow window it also holds what the row has no room for.
  */
 function MoreMenu(): ReactNode {
   const api = usePortfolioApi();
   const narrow = useNarrow();
   const coarse = useCoarse();
   const size = useBarSize();
-  const { admin } = usePortfolioData();
+  const primary = usePrimary();
+  const { admin, builder } = usePortfolioData();
   const visitor = usePortfolioUi((u) => u.visitor);
   const undo = usePortfolioUndo();
   const form = useRef<HTMLFormElement>(null);
+  // A choice that opens a sheet goes with the menu, so the sheet gives the focus back to the menu's own button.
+  const button = useRef<HTMLButtonElement>(null);
+  const openSheet = (name: PortfolioSheet) => api.open(name, button.current);
 
   const leave = async (go: () => void) => {
     // Whatever is waiting to be saved is sent first, so nothing typed is lost on the way out.
@@ -225,13 +282,16 @@ function MoreMenu(): ReactNode {
     ...(narrow
       ? ([
           { label: undo.label ? `Undo: ${undo.label}` : "Undo", icon: <Undo2 aria-hidden size={16} />, isDisabled: !undo.label, onClick: () => undo.undo() },
-          { label: BAR.look, icon: <Palette aria-hidden size={16} />, onClick: () => api.open("look") },
-          { label: visitor ? "Back to editing" : BAR.visitor, icon: <Eye aria-hidden size={16} />, onClick: () => api.seeAsVisitor(!visitor) },
-          { label: BAR.jobLinks, icon: <BriefcaseBusiness aria-hidden size={16} />, onClick: () => api.open("job-links") },
+          { label: BAR.look, icon: <Palette aria-hidden size={16} />, onClick: () => openSheet("look") },
+          // Not here when it is the bar's green button.
+          ...(primary === "visitor" ? [] : [{ label: visitor ? BAR.backToEditing : BAR.visitor, icon: <Eye aria-hidden size={16} />, onClick: () => api.seeAsVisitor(!visitor) }]),
+          { label: BAR.jobLinks, icon: <BriefcaseBusiness aria-hidden size={16} />, onClick: () => openSheet("job-links") },
         ] satisfies DropdownMenuOption[])
       : []),
-    { label: TEAM_WORDS.title, onClick: () => api.open("team") },
-    ...(coarse ? [{ label: BAR.reorder, onClick: () => api.open("reorder") }] : []),
+    // The address, when the green button is the next building step (usePrimary): its sheet says why there is none yet.
+    ...(primary === "address" ? [] : [{ label: builder.username ? BAR.share : BAR.claim, onClick: () => openSheet("address") }]),
+    { label: TEAM_WORDS.title, onClick: () => openSheet("team") },
+    ...(coarse ? [{ label: BAR.reorder, onClick: () => openSheet("reorder") }] : []),
     { type: "divider" },
     { label: BAR.steps, description: "The guided builder, for this visit.", onClick: () => void leave(() => window.location.assign("/portfolio?builder=steps")) },
     ...(admin ? [{ label: BAR.stepsForGood, description: "Admins only: in this browser.", onClick: () => void leave(() => form.current?.requestSubmit()) }] : []),
@@ -240,7 +300,7 @@ function MoreMenu(): ReactNode {
   return (
     <>
       <DropdownMenu
-        button={{ label: BAR.more, icon: <MoreHorizontal aria-hidden size={18} />, isIconOnly: true, size, variant: "ghost", tooltip: BAR.more }}
+        button={{ label: BAR.more, icon: <MoreHorizontal aria-hidden size={18} />, isIconOnly: true, size, variant: "ghost", tooltip: BAR.more, ref: button }}
         hasChevron={false}
         items={items}
         alignment="end"

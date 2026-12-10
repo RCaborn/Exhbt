@@ -26,9 +26,20 @@ export type PortfolioEditorApi = {
   change(update: (s: BuilderState) => BuilderState, undo?: string): void;
   /** Writes one field by its path, with no undo entry (typing). */
   setAt(path: HomePath, value: unknown): void;
-  /** Opens a menu, sheet or popover by name; close() puts the focus back where it was. */
-  open(sheet: PortfolioSheet): void;
+  /**
+   * Opens a menu, sheet or popover by name; close() puts the focus back where it was. `trigger` is what was pressed to
+   * open it (for a choice in a menu, the menu's button): it takes the focus first if it lacks it, as a pressed button
+   * does everywhere but Safari, so the sheet gives the focus back to it when it closes. Without one (a field's "Show
+   * me", the address's ?open=) the focus goes back to whatever had it.
+   */
+  open(sheet: PortfolioSheet, trigger?: HTMLElement | null): void;
   close(): void;
+  /**
+   * A sheet's dialog has closed and handed the focus back (ui/Sheet.tsx calls it with that dialog). If the focus ends
+   * on the page's body, or on something no longer on the page, it goes back to what opened the sheet; anywhere else it
+   * stays.
+   */
+  sheetClosed(sheet: PortfolioSheet, dialog: HTMLElement): void;
   /** Says something in the polite live region. */
   say(message: string): void;
   /** Scrolls to and focuses the field or anchor with this data-path, opening what it lives in first. */
@@ -84,7 +95,15 @@ export type Runtime = {
   undoLast(): void;
   /** Sends what is waiting now (the status line's Retry). */
   retry(): void;
+  /**
+   * Next is taking the person to another page (a link, a phone's More, Open), or to this page afresh (leaving.ts): a
+   * save asked for until that is over waits for it. To this page, only while a save is on its way.
+   */
+  navigating(to: Going): void;
 };
+
+/** Where a navigation the editor sees goes: another page of the app, or this page, fetched afresh. */
+export type Going = "away" | "again";
 
 export const RuntimeContext = createContext<Runtime | null>(null);
 export const DataContext = createContext<PortfolioData | null>(null);

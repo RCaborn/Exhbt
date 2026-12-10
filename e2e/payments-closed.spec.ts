@@ -146,7 +146,11 @@ test.describe("the exhbt editor", () => {
     await closePayments(page);
     await page.goto(`/auth/dev?email=${encodeURIComponent(`${freshName("claimclosed")}@example.com`)}&next=/portfolio`);
     await waitPortfolioEditor(page);
-    await page.getByRole("toolbar", { name: "Your portfolio" }).getByRole("button", { name: "Claim your address" }).click();
+    // An address can't be had, so the bar's green button is the next building step and the address is in its menu.
+    const bar = page.getByRole("toolbar", { name: "Your portfolio" });
+    await expect(bar.getByRole("button", { name: "Claim your address" })).toHaveCount(0);
+    await bar.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Claim your address", exact: true }).click();
     const sheet = page.locator('[data-sheet="address"]');
     await expect(sheet.locator('[data-address="blocked"]')).toBeVisible();
     const prompt = sheet.getByTestId("upgrade-prompt");

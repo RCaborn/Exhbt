@@ -79,6 +79,12 @@ export type PortfolioData = {
   admin: boolean;
   /** The person hid the first-run strip in this browser (its cookie, read by page.tsx; components/portfolio-editor/bar/strip.tsx). */
   stripHidden?: boolean;
+  /**
+   * Whether anyone can pay now (lib/stripe.ts paymentsOpen), read by page.tsx for the editor, which is drawn in the
+   * browser. While it is false Free cannot buy an address, so the bar's one green button is the next building step
+   * (components/portfolio-editor/bar/EditorBar.tsx, usePrimary). Unset is taken as closed: nothing offers what cannot be bought.
+   */
+  paymentsOpen?: boolean;
 };
 
 /** An exhbt as the home page draws it, from `doc`, with its picture's address signed when its key figure is one. */
@@ -145,11 +151,16 @@ export async function loadPortfolioData(
         isPublic && e.published ? e.published : e.doc,
         "#",
       );
+      const live = e.status === "published";
+      // The one-page editor marks a draft "Draft" (components/portfolio-editor/tiles/order.ts, arrangedOf's `live`: published,
+      // on a public plan), and our checks run at a publish: on the same fact, its band says they will, not that they have
+      // (HomeProject's `checked`). Not for the step builder, whose preview draws what it always drew.
+      if (editor && !(isPublic && live)) home.checked = false;
       return {
         id: e.id,
         title: home.title,
         home,
-        live: e.status === "published",
+        live,
       };
     }),
   );

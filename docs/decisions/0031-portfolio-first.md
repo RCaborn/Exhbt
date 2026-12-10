@@ -113,6 +113,7 @@ One row in app chrome, built from the exhbt editor's `xe-topbar` classes so the 
 - Job links;
 - the menu: Team projects; "Reorder sections" on a touch screen; "Use the step builder" while the old builder exists;
 - the primary button: "Claim your address" until there is one, then "Share", which opens the same sheet with the address and Copy link.
+- Amended 30 Nov 2026, after a new person's walk through the release: the one green button must be something the person can finish. On Free while payments aren't open (`paymentsOpen()` in `lib/stripe.ts`, which `/portfolio` reads for the editor) no address can be had, so it is the next building step: "Add an exhbt" while the plan has room for one, then "See as a visitor". "Claim your address" moves into the menu, and its sheet says an address comes with Premium and that payments aren't open yet. Where the plan gives an address, or one can be paid for, it is as above.
 
 ### What is edited where
 

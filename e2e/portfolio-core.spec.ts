@@ -247,6 +247,8 @@ test.describe("Typing on the page", () => {
     await expect(textbox(page, "profile.headline")).toHaveAttribute("placeholder", "One line about you");
     await expect(textbox(page, "profile.bio")).toHaveAttribute("placeholder", "A few lines about you, in your own words");
     await expect(textbox(page, "profile.location")).toHaveAttribute("aria-placeholder", "e.g. Leeds");
+    // An example any course fits: the editor knows nothing yet of the job the person wants.
+    await expect(textbox(page, "profile.lookingFor")).toHaveAttribute("aria-placeholder", "e.g. graduate roles from next September");
     await expect(textbox(page, "arrangement.tiles.about.text")).toHaveAttribute("placeholder", "A few sentences about you");
     // Typing in a section with no words yet makes its tile whole: the server takes it.
     await typeIn(page, "arrangement.tiles.about.text", "I time queues, then change one thing.");
