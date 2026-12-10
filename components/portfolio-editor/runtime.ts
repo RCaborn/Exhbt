@@ -6,6 +6,7 @@ import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import type { SaveStatus } from "@/app/(app)/portfolio/useBuilder";
 import { useAtom, type Atom } from "@/components/exhbt-editor/atom";
 import type { HomePath } from "@/components/portfolio/home-ctx";
+import type { JobLinkPick } from "@/lib/store";
 
 /*
  * What every part of the one-page portfolio editor reads and calls (decision 0031): the edited state
@@ -18,8 +19,16 @@ import type { HomePath } from "@/components/portfolio/home-ctx";
  * before the browser paints the key. PortfolioEditor.tsx makes the runtime; saving is `useBuilder`'s.
  */
 
-/** The menus, sheets and popovers a part can ask for by name. */
-export type PortfolioSheet = "photo" | "look" | "address" | "job-links" | "team" | "links" | "reorder" | "item";
+/** The menus, sheets and popovers a part can ask for by name. "jobs" is the picker of pages under the rail's width (jobs/JobRail.tsx). */
+export type PortfolioSheet = "photo" | "look" | "address" | "job-links" | "team" | "links" | "reorder" | "item" | "jobs";
+
+/**
+ * One job link's page as it is being edited (decision 0031: "the job links are all sub portfolios"): the picks
+ * in the order the employer sees them, each with its reason, and the intro, paragraphs a blank line apart.
+ */
+export type JobDraft = { picks: JobLinkPick[]; intro: string };
+/** Every job link's draft, by the link's id. Saved by its own `useBuilder`, as the portfolio's state is. */
+export type JobDrafts = Record<string, JobDraft>;
 
 export type PortfolioEditorApi = {
   /** Applies a change at once and saves it shortly after. `undo` is the past-tense phrase Undo names ("removed Experience"); typing passes none. */
@@ -48,6 +57,13 @@ export type PortfolioEditorApi = {
   previewLook(themeId: string | null): void;
   /** "See as a visitor" on or off: the canvas draws the visitor's page (VisitorView.tsx) in place of the editing page. The bar's button calls it. */
   seeAsVisitor(on: boolean): void;
+  /** Which page the canvas draws: a job link's page, by its id, or null for the portfolio itself (the rail and its picker call it). */
+  showJob(id: string | null): void;
+  /**
+   * Applies a change to one job link's page at once and saves it shortly after, as `change` does the portfolio's.
+   * `undo` names a change to its picks for Undo ("took out Library seats"); the intro's typing passes none.
+   */
+  changeJob(id: string, update: (d: JobDraft) => JobDraft, undo?: string): void;
 };
 
 /** The view: what is open, and what the page is being shown as. */
@@ -66,6 +82,8 @@ export type PortfolioUi = {
   marked: string | null;
   /** The note after joining or leaving a team project (`?joined=1`, `?left=1`), for the Team sheet. */
   team: "joined" | "left" | null;
+  /** The job link whose page the canvas draws, or null for the portfolio. */
+  job: string | null;
 };
 
 /** The save's state as the status line reads it. */
@@ -84,6 +102,8 @@ export type UndoView = { label: string | null };
 /** The editor's working parts. Only the editor's own files read this; everything else uses the hooks below. */
 export type Runtime = {
   state: Atom<BuilderState>;
+  /** The job links' pages as they are being edited. */
+  jobs: Atom<JobDrafts>;
   ui: Atom<PortfolioUi>;
   save: Atom<SaveView>;
   undo: Atom<UndoView>;
@@ -93,6 +113,8 @@ export type Runtime = {
   api: PortfolioEditorApi;
   /** Undoes the newest entry and says so. */
   undoLast(): void;
+  /** Takes in the drafts of job links the visit does not hold yet (made since the page was opened), as they are stored. */
+  adoptJobs(add: JobDrafts): void;
   /** Sends what is waiting now (the status line's Retry). */
   retry(): void;
   /**
@@ -155,4 +177,9 @@ export function usePortfolioUndo(): { label: string | null; undo(): void } {
   const rt = useRuntime();
   const label = useAtom(rt.undo, (u) => u.label);
   return { label, undo: rt.undoLast };
+}
+
+/** One job link's page as it is being edited: re-renders only when that page changes. Undefined for a link the visit does not hold. */
+export function usePortfolioJob(id: string): JobDraft | undefined {
+  return useAtom(useRuntime().jobs, (j) => j[id]);
 }

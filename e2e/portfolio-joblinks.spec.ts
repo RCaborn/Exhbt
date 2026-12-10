@@ -1,0 +1,517 @@
+import AxeBuilder from "@axe-core/playwright";
+import { devices, type Browser, type Page } from "@playwright/test";
+import { ENTITLEMENTS, EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "../lib/entitlements";
+import { fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
+import {
+  JOB_CANVAS,
+  JOB_PAGE,
+  READY,
+  choosePage,
+  expect,
+  fresh,
+  jobSheet,
+  jobsNow,
+  openEditor,
+  pickFrame,
+  pickTitles,
+  picker,
+  rail,
+  saveState,
+  settle,
+  test,
+  typeIn,
+  undoLabel,
+  waitReady,
+  waitSaved,
+  type Seeded,
+} from "./portfolio-editor";
+
+// Job links in the one-page editor (decision 0031: "the job links are all sub portfolios of your main one"). Beside
+// the page, a rail from 75rem (a picker and a sheet under it): "Your portfolio", then each link with Live or Off and
+// its views, then New job link and the live links left. Choosing a link draws its page with the public job page's
+// own renderer, the link across the top, where its picks are reordered, taken out and picked, and its intro typed,
+// each saved as the portfolio is. The public job page itself is held unchanged by e2e/portfolio-parity.spec.ts
+// (its job-link target) and e2e/phase2-joblinks.spec.ts.
+
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+
+/** The full fixture's exhbts, by their titles. */
+const QUEUE = "Would a second till cut the lunch queue?";
+const LIBRARY = "Where do students sit in the library?";
+const POSTER = "Did a new poster bring more people to the food bank?";
+const ROTA = "Could a shared rota stop missed cafe shifts?";
+const SURVEY = "How much food does the halls kitchen throw away?";
+
+const NORTHFIELD = "Northfield Foods · Graduate Operations Analyst";
+const COUNCIL = "Sheffield City Council · Data Apprentice";
+const INTRO = "I like finding the one change that makes a busy service run better, then measuring it.";
+
+/** The full portfolio with two job links: Northfield's three picks, the council's one. */
+function withLinks(tag: string, plan: PortfolioFixture["plan"] = "max"): PortfolioFixture {
+  return fresh(
+    {
+      ...fullFixture("x", null, plan),
+      jobLinks: [
+        {
+          slug: "northfield-analyst",
+          company: "Northfield Foods",
+          roleTitle: "Graduate Operations Analyst",
+          intro: INTRO,
+          picks: [
+            { exhbt: "queue", reason: "A timed trial of a change to a busy service." },
+            { exhbt: "survey", reason: "Measured a change over weeks." },
+            { exhbt: "rota", reason: "" },
+          ],
+        },
+        { slug: "council-data", company: "Sheffield City Council", roleTitle: "Data Apprentice", intro: "", picks: [{ exhbt: "library", reason: "Counts how a public space is used." }] },
+      ],
+    },
+    tag,
+  );
+}
+
+/** A row of the rail by its link's name (its button is named by the whole row). */
+const row = (page: Page, name: string | RegExp) => rail(page).getByRole("button", { name });
+
+/** The id of the job link the canvas shows. */
+const shownJob = (page: Page) => page.locator(JOB_CANVAS).getAttribute("data-job");
+
+/** Reloads the editor and shows the same job's page again. */
+async function reloadOn(page: Page, name: string) {
+  await page.reload();
+  await waitReady(page);
+  await choosePage(page, name);
+}
+
+/** Hovers a pick and presses one of its toolbar's buttons (up, down, remove). */
+async function pickAct(page: Page, title: string, act: "up" | "down" | "remove") {
+  const frame = pickFrame(page, title);
+  await frame.hover();
+  await frame.locator(`[data-pe-tools] [data-act="${act}"]`).click();
+}
+
+test.describe("The rail", () => {
+  test("at 1440: Your portfolio first, then each job link with Live or Off and its views, then New job link and the live links left", async ({ page }) => {
+    const f = withLinks("rail");
+    await openEditor(page, f);
+    await expect(rail(page)).toBeVisible();
+    await expect(picker(page)).toBeHidden();
+    // Your portfolio first, and it is the page shown.
+    const rows = rail(page).getByRole("listitem");
+    await expect(rows.first()).toContainText("Your portfolio");
+    await expect(rows.first()).toHaveAttribute("aria-current", "true");
+    for (const name of [NORTHFIELD, COUNCIL]) {
+      await expect(row(page, new RegExp(`^${name} Live 0 views$`))).toBeVisible();
+    }
+    const limit = ENTITLEMENTS.max.jobLinksActive;
+    await expect(rail(page).getByRole("link", { name: "New job link" })).toHaveAttribute("href", "/job-links/new");
+    await expect(rail(page).locator("[data-job-left]")).toHaveText(`${limit - 2} of ${limit} live links left`);
+
+    // An employer opens Northfield's page: the view is counted, and the rail says so once the page is loaded again.
+    expect((await page.request.get(`/p/${f.username}/northfield-analyst`)).status()).toBe(200);
+    // Turned off on the link's own settings page: Off in the rail, and one more live link left.
+    await choosePage(page, COUNCIL);
+    const settings = page.locator(`${JOB_CANVAS} [data-job-bar]`).getByRole("link", { name: /^Link settings/ });
+    await expect(settings).toHaveAttribute("href", /^\/job-links\/[0-9a-f-]{36}$/);
+    await settings.click();
+    await page.getByRole("button", { name: "Turn off" }).click();
+    await expect(page.getByText("Off", { exact: true })).toBeVisible();
+    await page.goto("/portfolio");
+    await waitReady(page);
+    await expect(row(page, new RegExp(`^${NORTHFIELD} Live 1 view$`))).toBeVisible();
+    await expect(row(page, new RegExp(`^${COUNCIL} Off 0 views$`))).toBeVisible();
+    await expect(rail(page).locator("[data-job-left]")).toHaveText(`${limit - 1} of ${limit} live links left`);
+  });
+
+  test("a person with no job link has no rail: the page keeps the width a visitor gets, and the bar's Job links menu makes the first", async ({ page }) => {
+    await openEditor(page, fresh(fullFixture("x", null, "max"), "norail"));
+    await expect(page.locator(`${READY} [data-rail], ${READY} [data-picker]`)).toHaveCount(0);
+    const home = await page.locator(`${READY} [data-portfolio-home]`).boundingBox();
+    expect(home?.width).toBe(1440);
+    await page.locator(`${READY} [data-bar]`).getByRole("button", { name: "Job links", exact: true }).click();
+    await expect(page.locator("[data-job-links-menu]").getByRole("link", { name: "New job link" })).toHaveAttribute("href", "/job-links/new");
+  });
+});
+
+test.describe("A job's page", () => {
+  test("choosing a job shows its page as the employer sees it, with its link across the top; Your portfolio goes back", async ({ page, browser }) => {
+    test.slow();
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    const f = withLinks("page");
+    await openEditor(page, f);
+    await choosePage(page, NORTHFIELD);
+    await expect(row(page, new RegExp(`^${NORTHFIELD}`)).locator("xpath=..")).toHaveAttribute("aria-current", "true");
+    const canvas = page.locator(JOB_CANVAS);
+    await expect(canvas.getByRole("heading", { level: 1 })).toHaveText(`For ${NORTHFIELD}`);
+    expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
+    await expect(pickFrame(page, QUEUE).locator("[data-reason]")).toHaveText("Why it fits: A timed trial of a change to a busy service.");
+    await expect(pickFrame(page, ROTA).locator("[data-reason]")).toHaveCount(0);
+
+    // The link across the top: Live, the address, Copy link.
+    const bar = canvas.locator("[data-job-bar]");
+    await expect(bar.locator("[data-job-state]")).toHaveText("Live");
+    await expect(bar.locator("[data-job-address]")).toHaveText(`${f.username}.exhbt.co.uk/northfield-analyst`);
+    await bar.getByRole("button", { name: "Copy link" }).click();
+    await expect(page.getByText("Link copied").first()).toBeVisible();
+    const origin = new URL(page.url()).origin;
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/p/${f.username}/northfield-analyst`);
+
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+
+    await choosePage(page, "Your portfolio");
+    await expect(rail(page).getByRole("listitem").first()).toHaveAttribute("aria-current", "true");
+    await expect(page.locator(JOB_CANVAS)).toHaveCount(0);
+
+    // Box for box, the employer's page at the width the editor draws it, once what only the owner sees is taken out
+    // (last: taking it out of the page leaves the editor's markup as React does not know it).
+    await choosePage(page, NORTHFIELD);
+    const editing = await jobBoxes(page, true);
+    const width = await page.locator(`${JOB_CANVAS} ${JOB_PAGE}`).evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    const visiting = await publicBoxes(browser, `${origin}/p/${f.username}/northfield-analyst`, width);
+    expect(visiting.length).toBeGreaterThan(8);
+    expect(differences(visiting, editing)).toEqual([]);
+  });
+
+  test("See as a visitor on a job's page draws it with no editing parts", async ({ page }) => {
+    await openEditor(page, withLinks("visitor"));
+    await choosePage(page, NORTHFIELD);
+    await page.getByTestId("see-as-visitor").click();
+    await expect(page.locator(JOB_CANVAS)).not.toHaveAttribute("data-editing", "true");
+    await expect(page.locator(`${JOB_CANVAS} [data-pick-frame], ${JOB_CANVAS} [data-owner], ${JOB_CANVAS} textarea`)).toHaveCount(0);
+    expect(await page.locator(`${JOB_CANVAS} ${JOB_PAGE} ol > li[data-card] h3`).allTextContents()).toEqual([QUEUE, SURVEY, ROTA]);
+    await page.getByTestId("see-as-visitor").click();
+    await expect(page.locator(`${JOB_CANVAS} [data-pick-frame]`)).toHaveCount(3);
+  });
+});
+
+test.describe("Editing a job's page", () => {
+  test("Move up and Move down, a drag and the keyboard reorder the picks; each saves and survives a reload; Undo puts a move back", async ({ page }) => {
+    test.slow();
+    await openEditor(page, withLinks("order"));
+    await choosePage(page, NORTHFIELD);
+
+    // The buttons.
+    await pickAct(page, QUEUE, "down");
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    expect(await undoLabel(page)).toBe(`moved ${QUEUE}`);
+    await expect(pickFrame(page, QUEUE).locator('[data-act="down"]')).toBeFocused();
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+
+    // A drag by the grip, with the mouse: the last pick to the first place.
+    const grip = pickFrame(page, ROTA).locator('[data-act="grip"]');
+    await pickFrame(page, ROTA).hover();
+    const from = (await grip.boundingBox())!;
+    const to = (await pickFrame(page, SURVEY).boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 + 10, from.y + from.height / 2 - 10, { steps: 4 });
+    await page.mouse.move(to.x + to.width / 3, to.y + to.height / 3, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(() => pickTitles(page)).toEqual([ROTA, SURVEY, QUEUE]);
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([ROTA, SURVEY, QUEUE]);
+
+    // The keyboard: Space on the grip picks it up, the arrows move it, Space drops it, each step read out.
+    await pickFrame(page, SURVEY).hover();
+    await pickFrame(page, SURVEY).locator('[data-act="grip"]').focus();
+    const live = page.locator("[id^=DndLiveRegion]");
+    await page.keyboard.press("Space");
+    await expect.poll(() => live.allTextContents()).toContainEqual(expect.stringContaining(`Picked up ${SURVEY}. Position 2 of 3.`));
+    await page.keyboard.press("ArrowLeft");
+    await expect(live.filter({ hasText: `${SURVEY} is over position 1 of 3.` })).toHaveCount(1);
+    await page.keyboard.press("Space");
+    await expect(live.filter({ hasText: `Dropped ${SURVEY}. Position 1 of 3.` })).toHaveCount(1);
+    await expect.poll(() => pickTitles(page)).toEqual([SURVEY, ROTA, QUEUE]);
+    expect(await undoLabel(page)).toBe(`moved ${SURVEY}`);
+    // Ctrl or Cmd and Z, outside a field, is the editor's Undo.
+    await page.locator(`${READY} #pe-heading`).focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => pickTitles(page)).toEqual([ROTA, SURVEY, QUEUE]);
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([ROTA, SURVEY, QUEUE]);
+  });
+
+  test("taking a pick out and picking another each save and survive a reload; Undo brings one back with its reason; the public page follows", async ({ page }) => {
+    test.slow();
+    const f = withLinks("inout");
+    await openEditor(page, f);
+    await choosePage(page, NORTHFIELD);
+
+    await pickAct(page, SURVEY, "remove");
+    expect(await pickTitles(page)).toEqual([QUEUE, ROTA]);
+    expect(await undoLabel(page)).toBe(`took out ${SURVEY}`);
+    await expect(pickFrame(page, ROTA).locator("[data-pe-tools] button").first()).toBeFocused();
+    await waitSaved(page);
+    // Undo after the save: it comes back where it was, with its reason.
+    await page.locator(`${READY} #pe-undo`).click();
+    expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
+    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits: Measured a change over weeks.");
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
+    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits: Measured a change over weeks.");
+
+    // Out again, for good, then two picked from the live exhbts that are not on the link.
+    await pickAct(page, SURVEY, "remove");
+    await waitSaved(page);
+    const add = page.locator(`${JOB_CANVAS} [data-pe-add="pick"]`);
+    await expect(add.locator("[data-pe-picked]")).toHaveText(`2 of ${EXHBTS_PER_JOB_LINK} picked`);
+    await add.getByRole("button", { name: "Pick an exhbt" }).click();
+    await expect(page.getByRole("menuitem")).toHaveText([LIBRARY, POSTER, SURVEY]);
+    await page.getByRole("menuitem", { name: POSTER }).click();
+    expect(await pickTitles(page)).toEqual([QUEUE, ROTA, POSTER]);
+    expect(await undoLabel(page)).toBe(`picked ${POSTER}`);
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([QUEUE, ROTA, POSTER]);
+
+    // The employer's page has them, in that order.
+    await page.goto(`/p/${f.username}/northfield-analyst`);
+    await expect(page.locator(`${JOB_PAGE} ol > li[data-card] h3`)).toHaveText([QUEUE, ROTA, POSTER]);
+    await expect(page.locator(`${JOB_PAGE} [data-pick-frame], ${JOB_PAGE} [data-owner], ${JOB_PAGE} textarea`)).toHaveCount(0);
+  });
+
+  test("the intro is typed where it sits, paragraphs and all, and saved; one too long is not saved and says why", async ({ page }) => {
+    test.slow();
+    const f = withLinks("intro");
+    await openEditor(page, f);
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+    const path = `job.${id}.intro`;
+    await expect(page.locator(`${JOB_CANVAS} [data-intro] textarea`)).toHaveValue(INTRO);
+
+    await typeIn(page, path, "I time a process, change one thing and time it again.\n\nHere are three pieces that show it.");
+    await expect(page.locator(`${JOB_CANVAS} [data-intro] textarea`)).toHaveCount(2);
+    await waitSaved(page);
+    expect((await jobsNow(page))[id]!.intro).toBe("I time a process, change one thing and time it again.\n\nHere are three pieces that show it.");
+    await reloadOn(page, NORTHFIELD);
+    await expect
+      .poll(() => page.locator(`${JOB_CANVAS} [data-intro] textarea`).evaluateAll((els) => els.map((el) => (el as HTMLTextAreaElement).value)))
+      .toEqual(["I time a process, change one thing and time it again.", "Here are three pieces that show it."]);
+    await page.goto(`/p/${f.username}/northfield-analyst`);
+    await expect(page.locator(`${JOB_PAGE} [data-intro] p`)).toHaveText(["I time a process, change one thing and time it again.", "Here are three pieces that show it."]);
+
+    // Too long: not sent, the status says why, and Show me goes to it.
+    await page.goto("/portfolio");
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    await typeIn(page, path, "word ".repeat(120).trim());
+    await expect(saveState(page)).toHaveAttribute("data-save", "invalid");
+    await expect(saveState(page)).toContainText("Keep the intro to about");
+    await choosePage(page, "Your portfolio");
+    await saveState(page).getByRole("button", { name: "Show me" }).click();
+    await expect(page.locator(JOB_CANVAS)).toBeVisible();
+    await expect(page.locator(`${JOB_CANVAS} [data-intro] textarea`).first()).toBeFocused();
+  });
+
+  test("after the browser's Back a job's page has the change, saved before the link was pressed or still on its way", async ({ page }) => {
+    test.slow();
+    await openEditor(page, withLinks("back"));
+    await choosePage(page, NORTHFIELD);
+    const settings = () => page.locator(`${JOB_CANVAS} [data-job-bar]`).getByRole("link", { name: /^Link settings/ });
+
+    // Saved, then away by a link inside the app (the link's settings) and Back: the page Next kept is older than the save.
+    await pickAct(page, QUEUE, "down");
+    await waitSaved(page);
+    await settings().click();
+    await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
+    await page.goBack();
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+
+    // Pressed before the save went: it goes as the editor goes, and Back waits for it.
+    await pickAct(page, QUEUE, "down");
+    await settings().click();
+    await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
+    await page.goBack();
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([SURVEY, ROTA, QUEUE]);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([SURVEY, ROTA, QUEUE]);
+  });
+
+  test(`at most ${EXHBTS_PER_JOB_LINK} picks: the tile says so, and the server refuses one more`, async ({ page }) => {
+    const base = withLinks("cap");
+    const f: PortfolioFixture = {
+      ...base,
+      jobLinks: [{ ...base.jobLinks![0]!, picks: ["queue", "survey", "rota", "poster"].map((exhbt) => ({ exhbt, reason: "" })) }],
+    };
+    const seeded: Seeded = await openEditor(page, f);
+    await choosePage(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA, POSTER]);
+    const add = page.locator(`${JOB_CANVAS} [data-pe-add="pick"]`);
+    await expect(add).toHaveAttribute("data-full", "true");
+    await expect(add).toContainText(`This job link shows ${EXHBTS_PER_JOB_LINK} exhbts at most. Take one out to pick another.`);
+    await expect(add.getByRole("button")).toHaveCount(0);
+    await expect(add.locator("[data-pe-picked]")).toHaveText(`${EXHBTS_PER_JOB_LINK} of ${EXHBTS_PER_JOB_LINK} picked`);
+
+    // A page that sent one more (made here through the editor's own action) is refused by the server, and nothing is stored.
+    const id = (await shownJob(page))!;
+    await page.evaluate(
+      ([job, extra]) => window.__portfolioEditor!.api.changeJob(job, (d) => ({ ...d, picks: [...d.picks, { exhbtId: extra, reason: "" }] })),
+      [id, seeded.ids.library!] as const,
+    );
+    await expect(saveState(page)).toHaveAttribute("data-save", "error");
+    await expect(saveState(page)).toContainText(`A job link shows at most ${EXHBTS_PER_JOB_LINK} exhbts.`);
+    // The employer's page still has the four (read without leaving the editor, which holds a change it could not save).
+    const html = await (await page.request.get(`/p/${f.username}/northfield-analyst`)).text();
+    for (const t of [QUEUE, SURVEY, ROTA, POSTER]) expect(html).toContain(t);
+    expect(html).not.toContain(LIBRARY);
+  });
+
+  test("below Max the rail has the upgrade note in place of New job link, and a job's page is the employer's, not edited", async ({ page }) => {
+    const f = withLinks("premium", "premium");
+    await openEditor(page, f);
+    const foot = rail(page).locator('[data-job-room="upgrade"]');
+    await expect(foot.getByTestId("upgrade-prompt")).toContainText(`Links for each job come with ${PLAN_NAMES.max}.`);
+    await expect(rail(page).getByRole("link", { name: "New job link" })).toHaveCount(0);
+    await choosePage(page, NORTHFIELD);
+    await expect(page.locator(JOB_CANVAS)).not.toHaveAttribute("data-editing", "true");
+    await expect(page.locator(`${JOB_CANVAS} [data-pick-frame], ${JOB_CANVAS} [data-owner], ${JOB_CANVAS} textarea`)).toHaveCount(0);
+    const bar = page.locator(`${JOB_CANVAS} [data-job-bar]`);
+    await expect(bar.locator("[data-job-state]")).toHaveText("Off");
+    await expect(bar).toContainText("Employers get “not found” on your plan.");
+    await expect(bar.getByTestId("upgrade-prompt")).toContainText(`Changing job links comes with ${PLAN_NAMES.max}.`);
+    expect((await page.request.get(`/p/${f.username}/northfield-analyst`)).status()).toBe(404);
+  });
+});
+
+// On a phone: Playwright's Pixel 7 (a touch screen, 412 wide, a coarse pointer), as the editor's own phone cases use.
+const { defaultBrowserType: _browser, ...PHONE } = devices["Pixel 7"];
+void _browser;
+
+test.describe("On a phone", () => {
+  test.use(PHONE);
+
+  test("the picker at the top opens the pages in a sheet; a pick's More moves it or takes it out, with the one-tap Undo", async ({ page }) => {
+    test.slow();
+    await openEditor(page, withLinks("phone"));
+    await expect(rail(page)).toBeHidden();
+    await expect(picker(page)).toHaveAccessibleName("Choose a page: Your portfolio");
+    await picker(page).click();
+    await expect(jobSheet(page).getByRole("listitem").first()).toHaveAttribute("aria-current", "true");
+    await jobSheet(page).getByRole("button", { name: new RegExp(`^${NORTHFIELD}`) }).click();
+    await expect(jobSheet(page)).toBeHidden();
+    await expect(page.locator(JOB_CANVAS)).toBeVisible();
+    await expect(picker(page)).toHaveAccessibleName(`Choose a page: ${NORTHFIELD}`);
+
+    // A pick's More, at 44px, opens its actions in a sheet: Move up is off on the first, with why.
+    const more = pickFrame(page, QUEUE).getByRole("button", { name: `More for ${QUEUE}` });
+    expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await more.click();
+    const actions = page.locator("[data-item-actions]");
+    await expect(actions.locator('[data-action="up"]')).toHaveAttribute("data-off", "true");
+    await actions.getByRole("button", { name: `Move ${QUEUE} down` }).click();
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    await pickFrame(page, QUEUE).getByRole("button", { name: `More for ${QUEUE}` }).click();
+    await page.locator("[data-item-actions]").getByRole("button", { name: `Take out ${QUEUE}` }).click();
+    expect(await pickTitles(page)).toEqual([SURVEY, ROTA]);
+    // The one-tap Undo, named for what it undoes.
+    await page.getByRole("button", { name: `Undo: took out ${QUEUE}` }).click();
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+
+    await choosePage(page, "Your portfolio");
+    await expect(picker(page)).toHaveAccessibleName("Choose a page: Your portfolio");
+  });
+});
+
+/** The name of what has the focus. */
+const focusedName = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent?.trim() ?? null);
+
+test.describe("By keyboard", () => {
+  test("a row of the rail takes Enter; a pick's toolbar is one stop whose arrow keys walk it, and Enter moves the pick or takes it out", async ({ page }) => {
+    await openEditor(page, withLinks("keys"));
+    await row(page, new RegExp(`^${NORTHFIELD}`)).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(JOB_CANVAS)).toBeVisible();
+    await expect(row(page, new RegExp(`^${NORTHFIELD}`)).locator("xpath=..")).toHaveAttribute("aria-current", "true");
+
+    await pickFrame(page, SURVEY).locator('[data-act="grip"]').focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => focusedName(page)).toBe(`Move ${SURVEY} up`);
+    await page.keyboard.press("Enter");
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    // The focus stays on the button pressed, on the pick that moved, which is first now: Move up says so and does nothing.
+    await expect.poll(() => focusedName(page)).toBe(`Move ${SURVEY} up`);
+    await expect(pickFrame(page, SURVEY).locator('[data-act="up"]')).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("End");
+    await expect.poll(() => focusedName(page)).toBe(`Take out ${SURVEY}`);
+    await page.keyboard.press("Enter");
+    expect(await pickTitles(page)).toEqual([QUEUE, ROTA]);
+    // The focus goes to the pick that took its place.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[data-pick-frame]")?.querySelector("h3")?.textContent ?? null)).toBe(QUEUE);
+    await waitSaved(page);
+  });
+});
+
+/* ---------------- Measuring a job's page ---------------- */
+
+type Box = { key: string; x: number; y: number; w: number; h: number };
+
+/** What is compared, name to selector, inside the job page's root. */
+const JOB_BOXES: Record<string, string> = {
+  "the header": "header",
+  "the face": "[data-avatar]",
+  "the heading": "h1",
+  "the intro": "[data-intro]",
+  "an intro paragraph": "[data-intro] p",
+  "a pick": "ol > li[data-card]",
+  "a card": "ol > li[data-card] > a",
+  "a reason": "[data-reason]",
+  "the way to the portfolio": "section + p",
+  "the footer": "footer",
+};
+
+/** Every box JOB_BOXES names, relative to the job page's root; in the editor, once what only the owner sees is taken out. */
+async function jobBoxes(page: Page, editor: boolean): Promise<Box[]> {
+  await settle(page);
+  return page.evaluate(
+    ([sel, root, owner]) => {
+      const page = document.querySelector<HTMLElement>(root as string)!;
+      if (owner) page.querySelectorAll("[data-owner]").forEach((el) => el.remove());
+      const r0 = page.getBoundingClientRect();
+      const out: Box[] = [];
+      for (const [name, s] of Object.entries(sel as Record<string, string>))
+        page.querySelectorAll(s).forEach((el, i) => {
+          const r = el.getBoundingClientRect();
+          out.push({ key: `${name}#${i + 1}`, x: r.x - r0.x, y: r.y - r0.y, w: r.width, h: r.height });
+        });
+      return out;
+    },
+    [JOB_BOXES, editor ? `${JOB_CANVAS} ${JOB_PAGE}` : JOB_PAGE, editor] as const,
+  );
+}
+
+/** The public job page's boxes in a window as wide as the editor draws the page. */
+async function publicBoxes(browser: Browser, url: string, width: number): Promise<Box[]> {
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(url);
+  await expect(page.locator(JOB_PAGE)).toBeVisible();
+  const out = await jobBoxes(page, false);
+  await context.close();
+  return out;
+}
+
+/** Each box that differs by more than half a pixel, in words. */
+function differences(want: Box[], got: Box[]): string[] {
+  const at = new Map(got.map((b) => [b.key, b]));
+  const off: string[] = [];
+  for (const b of want) {
+    const g = at.get(b.key);
+    if (!g) off.push(`${b.key} is missing`);
+    else if ([b.x - g.x, b.y - g.y, b.w - g.w, b.h - g.h].some((d) => Math.abs(d) > 0.5)) off.push(`${b.key} ${[b.x, b.y, b.w, b.h].map((v) => v.toFixed(1))} is ${[g.x, g.y, g.w, g.h].map((v) => v.toFixed(1))}`);
+  }
+  for (const g of got) if (!want.some((b) => b.key === g.key)) off.push(`${g.key} is extra`);
+  return off;
+}

@@ -54,6 +54,18 @@ export function noteSaved(state: BuilderState, at?: string): void {
   }
 }
 
+/**
+ * A save of another part of the page landed at the server's time `at`: a job link's page (jobs/), saved through its
+ * own action. The portfolio's state is not changed by it, so only the time is noted, for `isBehind`: data loaded
+ * before it holds that link as it was.
+ */
+export function noteSavedAt(at: string): void {
+  if (!savedAt || at > savedAt) {
+    savedAt = at;
+    savedHereAt = Date.now();
+  }
+}
+
 /** A save is on its way: until it is answered, nobody is to think the server is up to date. */
 export function noteSending(save: Promise<unknown>): void {
   sending++;
