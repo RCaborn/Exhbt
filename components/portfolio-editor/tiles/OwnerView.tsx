@@ -174,7 +174,9 @@ const PAGE_BUTTON = "inline-flex items-center gap-2 rounded-[var(--pf-radius-but
  * The Add tile (decision 0033, F2): what the space is for, "Your next project goes here", answering the
  * band's "Your best project goes here", and one link, "Add an exhbt", to /exhbts/new, the chooser that
  * explains both ways to start. Then how many the plan holds. When it is full: the reason and the
- * upgrade, in the alert tone after `?full=1`.
+ * upgrade, in the alert tone after `?full=1`. While nobody can pay there is no upgrade to offer (the loader's
+ * room has no `upgradeTo` then), and Free at its limit is told only that its exhbts are private (`standing`)
+ * until a start is refused.
  */
 function AddTile({ shape, room, isPublic, full }: { shape: "card" | "row"; room: AddRoom; isPublic: boolean; full: boolean }): ReactNode {
   const count = <p className="text-[0.875rem] text-[color:var(--pf-faint)] tabular-nums" data-pe-room>{W.room(room.used, room.limit, room.planName)}</p>;
@@ -191,7 +193,7 @@ function AddTile({ shape, room, isPublic, full }: { shape: "card" | "row"; room:
     </>
   ) : (
     <div role={full ? "alert" : "status"} data-tone={full ? "alert" : "plain"} className="space-y-2">
-      <p className={full ? "font-semibold text-[color:var(--pf-error)]" : "text-[color:var(--pf-soft)]"}>{room.reason}</p>
+      <p className={full ? "font-semibold text-[color:var(--pf-error)]" : "text-[color:var(--pf-soft)]"}>{!full && room.standing ? room.standing : room.reason}</p>
       {count}
       {room.upgradeTo && (
         <p className="flex flex-wrap gap-x-4 gap-y-1">

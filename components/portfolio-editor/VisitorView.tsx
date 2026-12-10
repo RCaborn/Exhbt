@@ -6,6 +6,7 @@ import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
+import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { GROUND } from "./geometry";
 import { visitorHome, type Home } from "./home-props";
 import { usePortfolioApi, usePortfolioData, usePortfolioState } from "./runtime";
@@ -18,7 +19,8 @@ import { usePortfolioApi, usePortfolioData, usePortfolioState } from "./runtime"
  *
  * When visitors get "not found" today, a line above the page says so and why, in this order: the plan
  * has no public page; there is no address; nothing is live (no exhbt yet, only drafts, or every live one
- * hidden). Each line offers the one step that puts the page online. The line is app chrome (Astryx's
+ * hidden). Each line offers the one step that puts the page online; while nobody can pay, the plan's line says so and
+ * offers the plans to compare, not Billing, where there is nothing to buy. The line is app chrome (Astryx's
  * Banner); the page under it is the person's own.
  */
 export function VisitorView(): ReactNode {
@@ -40,17 +42,24 @@ function NotOnline({ data, home }: { data: PortfolioData; home: Home }): ReactNo
   const api = usePortfolioApi();
   const plan = data.builder.plan.name;
   if (!data.visitor.publicPlan) {
+    const open = data.paymentsOpen === true;
     return (
       <Banner
         status="info"
         container="section"
         data-not-online="plan"
         title={`Only you can see this page on ${plan}`}
-        description="Visitors get “not found” for now. This is how your portfolio will look once it is online."
+        description={open ? "Visitors get “not found” for now. This is how your portfolio will look once it is online." : `Visitors get “not found”. This is how your portfolio would look to them. ${PAYMENTS_NOT_OPEN}`}
         endContent={
-          <Button href="/account/billing" size="sm">
-            See plans
-          </Button>
+          open ? (
+            <Button href="/account/billing" size="sm">
+              See plans
+            </Button>
+          ) : (
+            <Button href="/pricing" size="sm">
+              Compare plans
+            </Button>
+          )
         }
       />
     );

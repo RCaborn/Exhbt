@@ -7,7 +7,7 @@ import { confirmNumber, unverifiedOf } from "@/components/editor/model";
 import { ConfirmAction } from "@/components/editor/ConfirmAction";
 import { SeeYourPortfolio, WhereItGoes } from "@/components/editor/PublishWhere";
 import { Finish } from "@/components/finish/Finish";
-import { FinishPanel } from "@/components/finish/FinishPanel";
+import { FinishPanel, type FinishSave } from "@/components/finish/FinishPanel";
 import { freeFinish, liveChecks, liveHeadline, type LiveFinish } from "@/components/finish/words";
 import { exhbtSummary, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { headlineFor } from "@/lib/exhbt/headline";
@@ -201,7 +201,7 @@ function PublishBody() {
     if (env.portfolioFirst) {
       return (
         <div className="xe-sheet-finish">
-          <FinishPanel words={freeFinish({ portfolioHref: portfolioAt, upgradeHref: "/account/billing", paymentsOpen })} />
+          <FreeFinishSaved portfolioHref={portfolioAt} paymentsOpen={paymentsOpen} />
         </div>
       );
     }
@@ -350,6 +350,28 @@ function NumbersToCheck() {
       })}
     </ul>
   );
+}
+
+/**
+ * The finish's Free version at the portfolio switch (decision 0031), as FreeEnding is at steps: the last change is sent
+ * as it opens, and "Saved to your portfolio" waits until the server has it. Until then the heading says what the top
+ * bar says, "Saving…", and after a failed save "Not saved. Kept in this browser." and why, with Retry (or, after the
+ * site was updated, the reload the bar asks for), so nobody is told their work is saved before it is.
+ */
+function FreeFinishSaved({ portfolioHref, paymentsOpen }: { portfolioHref: string; paymentsOpen: boolean }) {
+  const { save: saveAtom } = useRuntime();
+  const { status, flush } = useSave();
+  useEffect(() => {
+    void saveAtom.get().flush();
+  }, [saveAtom]);
+  const failed = status.state === "error";
+  const stale = failed && status.error === STALE_EDITOR;
+  const save: FinishSave = {
+    saved: status.state === "saved",
+    heading: !failed ? "Saving…" : stale ? STALE_EDITOR : `Not saved. Kept in this browser.${status.error ? ` ${status.error}` : ""}`,
+    action: !failed ? undefined : stale ? { label: "Reload", run: () => window.location.reload() } : { label: "Retry", run: () => void flush(), danger: true },
+  };
+  return <FinishPanel words={freeFinish({ portfolioHref, upgradeHref: "/account/billing", paymentsOpen })} save={save} />;
 }
 
 /**

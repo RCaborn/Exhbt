@@ -7,6 +7,7 @@ import { Text } from "@astryxdesign/core/Text";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { Button } from "@/components/ui/Button";
+import { PLAN_NAMES } from "@/lib/entitlements";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 import type { PortfolioEditorApi } from "../runtime";
 
@@ -24,7 +25,8 @@ export type Facts = { name: boolean; headline: boolean; photo: boolean; look: bo
 
 /** `go` is given the strip's button that was pressed: what opens a sheet passes it to `open`, which gives the focus back to it. */
 type Item = { id: keyof Facts; label: string; optional?: boolean; go(api: PortfolioEditorApi, pressed?: HTMLElement): void };
-export type StripStep = { id: string; label: string; description: string; lead: string; items: Item[]; done(f: Facts): boolean; action?: { label: string; go(api: PortfolioEditorApi): void } };
+/** `leadOnlyYou` is the lead where only the person can see their page (onlyYouOf), when it differs. */
+export type StripStep = { id: string; label: string; description: string; lead: string; leadOnlyYou?: string; items: Item[]; done(f: Facts): boolean; action?: { label: string; go(api: PortfolioEditorApi): void } };
 
 /** Scrolls to where the first exhbt goes: the band that says "Your best project goes here", else the Add tile. */
 function toFirstExhbt(): void {
@@ -41,6 +43,8 @@ function toFirstExhbt(): void {
 export const STRIP = {
   title: "Your portfolio in three steps",
   lead: "This is your portfolio, as employers will see it. Type straight onto it.",
+  /** Where only the person can see the page (onlyYouOf): no employer will see it. */
+  leadOnlyYou: `This is your portfolio. On ${PLAN_NAMES.free} only you can see it. Type straight onto it.`,
   skip: "Skip to your first exhbt",
   hide: "Hide this",
   next: "Next",
@@ -72,12 +76,20 @@ export const STRIP = {
       label: "Your first exhbt",
       description: "A project, written up",
       lead: "An exhbt is a short write-up of one project: what you did, how, and the result it got. It goes on your portfolio, with a link of its own to send.",
+      leadOnlyYou: "An exhbt is a short write-up of one project: what you did, how, and the result it got. It goes on your portfolio as a draft that only you can see.",
       items: [],
       done: (f) => f.exhbt,
       action: { label: "Show me where it goes", go: () => toFirstExhbt() },
     },
   ] as StripStep[],
 };
+
+/**
+ * Whether only the person can see their page, with no way to change that now: a plan with no public page (Free) while
+ * nobody can pay (lib/stripe.ts paymentsOpen, read by page.tsx). The strip then says so, and nothing about employers or
+ * links to send. Where the plan has a public page, or payments are open, its words are as they were.
+ */
+export const onlyYouOf = (data: PortfolioData): boolean => !data.builder.plan.isPublic && data.paymentsOpen !== true;
 
 /**
  * The facts from the loader's data and the edited state. `lookChosen` is what only the editor knows: the
@@ -105,9 +117,10 @@ type Handlers = { api: PortfolioEditorApi; hide(): void; skip(): void; view(step
 
 /**
  * The strip as drawn. With no `on` it is the loading view's copy: the same boxes, nothing to press.
- * `narrow` is the one-line strip (a window under 48rem); `size` the bar's control size (md under a finger).
+ * `narrow` is the one-line strip (a window under 48rem); `size` the bar's control size (md under a finger);
+ * `onlyYou`, its words where only the person can see the page (onlyYouOf).
  */
-export function StripView({ facts, current, narrow, size, on }: { facts: Facts; current: number; narrow: boolean; size: "sm" | "md"; on?: Handlers }): ReactNode {
+export function StripView({ facts, current, narrow, size, onlyYou = false, on }: { facts: Facts; current: number; narrow: boolean; size: "sm" | "md"; onlyYou?: boolean; on?: Handlers }): ReactNode {
   const steps = STRIP.steps;
   const step = steps[current]!;
   const press = (run: (h: Handlers, pressed: HTMLElement) => void) => (on ? (e: MouseEvent) => run(on, e.currentTarget as HTMLElement) : undefined);
@@ -143,7 +156,7 @@ export function StripView({ facts, current, narrow, size, on }: { facts: Facts; 
             {STRIP.title}
           </h2>
           <Text type="body" color="secondary" className="pe-first-lead">
-            {STRIP.lead}
+            {onlyYou ? STRIP.leadOnlyYou : STRIP.lead}
           </Text>
         </div>
         <span className="pe-first-actions">
@@ -165,7 +178,7 @@ export function StripView({ facts, current, narrow, size, on }: { facts: Facts; 
         </div>
         <div className="pe-first-now">
           <Text type="body" className="pe-first-lead">
-            {step.lead}
+            {onlyYou && step.leadOnlyYou ? step.leadOnlyYou : step.lead}
           </Text>
           {step.items.length > 0 && (
             <ul className="pe-first-todo">
@@ -211,7 +224,7 @@ export function StripStandIn({ data, state }: { data: PortfolioData; state: Buil
     <div aria-hidden inert className="pe-first-standin" data-first-run-stand-in="">
       {(["wide-sm", "wide-md", "narrow-sm", "narrow-md"] as const).map((v) => (
         <div key={v} data-variant={v}>
-          <StripView facts={facts} current={current} narrow={v.startsWith("narrow")} size={v.endsWith("md") ? "md" : "sm"} />
+          <StripView facts={facts} current={current} narrow={v.startsWith("narrow")} size={v.endsWith("md") ? "md" : "sm"} onlyYou={onlyYouOf(data)} />
         </div>
       ))}
     </div>

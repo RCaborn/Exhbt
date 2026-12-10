@@ -4,7 +4,6 @@ import { ENTITLEMENTS, PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { signedFileUrl } from "@/lib/files";
 import {
   canClaimUsername,
-  canCreateExhbt,
   canMakeJobLinks,
   canPublish as publishVerdict,
   canUseExtraTiles,
@@ -12,8 +11,10 @@ import {
   customisableExhbts,
   getPlan,
   limitsFor,
+  roomToStart,
   visibleOnPortfolio,
 } from "@/lib/plan";
+import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import type { CustomiseState } from "@/lib/portfolio-customise";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
@@ -21,6 +22,7 @@ import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
 import { draftFromProfile } from "@/lib/portfolio-profile";
 import { PORTFOLIO_THEMES, themeById, themeFor } from "@/lib/portfolio-themes";
 import { getStore, type ExhbtRecord, type JobLinkPick } from "@/lib/store";
+import { paymentsOpen } from "@/lib/stripe";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
 import type { BuilderProps } from "./Builder";
 import type { BuilderProject, ThemeLock } from "./steps";
@@ -41,7 +43,10 @@ export type OwnerOnlyExhbt = {
   why: "draft" | "over-limit";
 };
 
-/** The Add tile's words: how many exhbts the plan holds and whether there is room (canCreateExhbt, limitsFor). */
+/**
+ * The Add tile's words: how many exhbts the plan holds and whether there is room, as the person is told it now
+ * (roomToStart in lib/plan.ts: while nobody can pay, a full plan's reason offers no bigger plan and has no `upgradeTo`).
+ */
 export type AddRoom =
   | { ok: true; used: number; limit: number; planName: string }
   | {
@@ -51,6 +56,13 @@ export type AddRoom =
       planName: string;
       reason: string;
       upgradeTo?: Plan;
+      /**
+       * What the tile says while nobody has tried to start another, where that differs from `reason`: on Free at its
+       * limit while nobody can pay, that only the person can see their exhbts (FREE_STAYS_PRIVATE), and not to delete the
+       * one they have just made. The reason is given once a start is refused (`?full=1`), as the list of exhbts does it
+       * (app/(app)/exhbts/page.tsx).
+       */
+      standing?: string;
     };
 
 /** What "See as a visitor" draws from: the published copies a visitor's page would list (visibleOnPortfolio), before the person's order and hiding are applied. */
@@ -270,11 +282,17 @@ export async function loadPortfolioData(
       : [];
 
   const limit = limitsFor(plan).exhbts;
-  const room = canCreateExhbt(plan, exhbts);
+  const [room, open] = await Promise.all([roomToStart(plan, exhbts), paymentsOpen()]);
   const count = { used: exhbts.length, limit, planName: PLAN_NAMES[plan] };
   const addRoom: AddRoom = room.ok
     ? { ok: true, ...count }
-    : { ok: false, ...count, reason: room.reason, upgradeTo: room.upgradeTo };
+    : {
+        ok: false,
+        ...count,
+        reason: room.reason,
+        upgradeTo: room.upgradeTo,
+        standing: !open && !isPublic && exhbts.length === limit ? FREE_STAYS_PRIVATE : undefined,
+      };
 
   const newest = exhbts
     .filter((e) => e.status !== "published")

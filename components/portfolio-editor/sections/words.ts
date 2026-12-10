@@ -38,6 +38,7 @@ export const W = {
   addSectionAllOn: "Every section is on your portfolio",
   onPageAlready: "Already on your portfolio",
   seePlans: "See plans",
+  comparePlans: "Compare plans",
 
   /* ---------- Dragging ---------- */
   sectionsHelp: "To pick up a section, press Space on its grip. Use the arrow keys to move it, then press Space to drop it. Press Escape to cancel.",
