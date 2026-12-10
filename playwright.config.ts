@@ -90,6 +90,7 @@ export default defineConfig({
       // The suite tests the edit-on-page editor as it is once switched on for everyone. The live site's default is the
       // classic editor (DEFAULT_EDITOR in lib/editor-kind.ts); e2e/editor-admin-switch.spec.ts tests that state, per browser.
       EXHBT_EDITOR: "page",
+      EXHBT_PORTFOLIO: "page",
       // "Use a link" on job links may read this server's own /dev/listing page (never in production).
       // Referrals are off in production; this turns them on here, with the Stripe credit recorded, not sent (lib/referrals.ts).
       EXHBT_REFERRALS_TEST: "1",
