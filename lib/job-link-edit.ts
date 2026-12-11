@@ -15,6 +15,13 @@ export type WantedPick = { exhbtId: string; reason?: string };
 
 export type PicksVerdict = { ok: true; picks: JobLinkPick[] } | { ok: false; error: string };
 
+/**
+ * What the save says to someone the one-page editor is not served to (lib/portfolio-kind-server.ts, the check
+ * /portfolio makes to serve it): the save is the editor's own, so it turns them away before reading anything.
+ * An editor left open after the switch went back to "steps" shows it after "Not saved.".
+ */
+export const EDITOR_NOT_SERVED = "The new portfolio editor isn't on for you.";
+
 /** What the save says when a list of picks breaks a rule. A page drawn by the editor never sends one. */
 export const PICK_ERRORS = {
   twice: "An exhbt can be picked once.",

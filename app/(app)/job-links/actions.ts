@@ -2,16 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
+import { isAdmin } from "@/lib/admin";
 import { matchExhbtsToJob } from "@/lib/ai/job-match";
 import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
-import { cleanJobIntro, jobIntroProblem, nextJobPicks } from "@/lib/job-link-edit";
+import { cleanJobIntro, EDITOR_NOT_SERVED, jobIntroProblem, nextJobPicks } from "@/lib/job-link-edit";
 import { pickableExhbts, toCandidate } from "@/lib/job-links";
 import { fetchListing, urlProblem, type ListingResult } from "@/lib/jobs/fetch-listing";
 import { MAX_LISTING_CHARS, listingTextProblem } from "@/lib/jobs/listing-text";
 import { INTRO_MAX_CHARS } from "@/lib/jobs/rank";
 import { canMakeJobLinks, getPlan, limitsFor } from "@/lib/plan";
+import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { jobLinkSlug, takenSlugs, type SlugStyle } from "@/lib/slugs";
 import { getStore, type JobLink, type JobLinkPick } from "@/lib/store";
@@ -220,18 +222,23 @@ const LINK_GONE = "This job link has gone. Reload the page to see your links.";
 
 /**
  * The portfolio editor's save for one job link, its page edited where it sits (decision 0031): the picks in
- * their new order, with any taken out or picked, and the intro. The editor sends it as it sends the
- * portfolio, the newest whole state shortly after the last change, so the rules are checked on the whole
- * of it here: their own link, a plan with job links, an exhbt added only while it is live, each once, at
- * most EXHBTS_PER_JOB_LINK, a picked exhbt's reason held to REASON_MAX_CHARS (lib/job-link-edit.ts), the
- * intro within INTRO_MAX_CHARS. It answers rather than redirecting, so the editor stays on the page, and
- * revalidates nothing, which would draw the editor's page again under the cursor (the portfolio's own save
- * skips it for the same reason).
+ * their new order, with any taken out or picked, and the intro. It is the editor's alone, so it answers
+ * EDITOR_NOT_SERVED to anyone the editor is not served to, by the check /portfolio makes to serve it, before
+ * it reads anything: while the switch is at "steps", a request built by hand gets no further than that. The
+ * editor sends it as it sends the portfolio, the newest whole state shortly after the last change, so the
+ * rules are checked on the whole of it here: their own link, a plan with job links, an exhbt added only
+ * while it is live, each once, at most EXHBTS_PER_JOB_LINK, a picked exhbt's reason held to REASON_MAX_CHARS
+ * (lib/job-link-edit.ts), the intro within INTRO_MAX_CHARS. It answers rather than redirecting, so the
+ * editor stays on the page, and revalidates nothing, which would draw the editor's page again under the
+ * cursor (the portfolio's own save skips it for the same reason).
  */
 export async function saveJobLinkPage(id: string, edit: JobLinkPageEdit): Promise<JobLinkPageResult> {
   if (!isPhase2Enabled()) return { ok: false, error: "This isn't available yet." };
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: LOGGED_OUT_SAVE };
+  // Only for someone the editor is served to, by /portfolio's own check: a pick not yet on the link keeps the reason
+  // it is sent with (nextJobPicks), and employers read that reason on the public page.
+  if ((await portfolioKind(await isAdmin(user))) !== "page") return { ok: false, error: EDITOR_NOT_SERVED };
   const store = getStore();
   const link = await store.getJobLink(String(id ?? ""));
   if (!link || link.userId !== user.id) return { ok: false, error: LINK_GONE, gone: true };

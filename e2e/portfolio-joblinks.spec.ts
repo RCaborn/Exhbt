@@ -2,7 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { devices, type Browser, type Page, type Route } from "@playwright/test";
 import { LOGGED_OUT_SAVE } from "../lib/auth-errors";
 import { ENTITLEMENTS, EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "../lib/entitlements";
+import { EDITOR_NOT_SERVED } from "../lib/job-link-edit";
 import { REASON_MAX_CHARS } from "../lib/jobs/rank";
+import { PORTFOLIO_KIND_COOKIE } from "../lib/portfolio-kind";
 import { fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { closePayments, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
 import {
@@ -621,6 +623,57 @@ test.describe("What the server refuses", () => {
     const stored = (await jobsNow(page))[id]!.picks.find((p) => p.exhbtId === seeded.ids.library)!;
     expect(stored.reason.length).toBeLessThanOrEqual(REASON_MAX_CHARS);
     expect(stored.reason.length).toBeGreaterThan(0);
+  });
+
+  test("the editor's own job-link save, sent again by hand once the editor is not served to its owner, is refused, and the link is as it was", async ({ page }) => {
+    test.slow();
+    const f = withLinks("replay");
+    const seeded = await openEditor(page, f);
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+
+    // The editor's own save of a move on this link: the action's id is its POST's next-action header.
+    const saving = page.waitForRequest((r) => r.method() === "POST" && Boolean(r.headers()["next-action"]) && (r.postData() ?? "").includes(id));
+    await pickAct(page, QUEUE, "down");
+    const save = await saving;
+    await waitSaved(page);
+    expect(save.headers()["next-action"]).toBeTruthy();
+    const body = save.postData()!;
+    const [sentId, sent] = JSON.parse(body) as [string, { picks: { exhbtId: string; reason: string }[]; intro: string }];
+    expect(sentId).toBe(id);
+    expect(sent.picks.map((p) => p.exhbtId)).toEqual([seeded.ids.survey, seeded.ids.queue, seeded.ids.rota]);
+    // That POST sent again by hand: its address and headers, with this browser's cookies as they are when it goes (page.request
+    // shares them), none copied from the editor's.
+    const headers = Object.fromEntries(Object.entries(save.headers()).filter(([k]) => !["cookie", "content-length", "host", "connection", "accept-encoding"].includes(k)));
+    const replay = (data: string) => page.request.post(save.url(), { headers, data });
+
+    // While the editor is served, the same body sent by hand is taken: the replay reaches the action.
+    const control = await replay(body);
+    expect(control.status()).toBe(200);
+    expect(await control.text()).toContain('"ok":true');
+
+    // The development kind cookie removed, the server answers steps for this person, as the live site does while
+    // EXHBT_PORTFOLIO is unset: /portfolio is the step builder.
+    await page.context().clearCookies({ name: PORTFOLIO_KIND_COOKIE });
+    await page.goto("/portfolio");
+    await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+    await expect(page.locator('[data-editor="portfolio"]')).toHaveCount(0);
+
+    // The same POST with a changed intro and a new pick that brings a reason of its own: refused.
+    const forged = { picks: [...sent.picks, { exhbtId: seeded.ids.library!, reason: "Sent by hand, never by the editor." }], intro: "An intro the editor never sent." };
+    const refused = await replay(JSON.stringify([id, forged]));
+    expect(refused.status()).toBe(200);
+    const said = await refused.text();
+    expect(said).toContain(EDITOR_NOT_SERVED);
+    expect(said).not.toContain('"ok":true');
+
+    // The link is as the editor's own save left it: its intro, its picks in that order with their reasons, nothing new.
+    await page.goto(`/p/${f.username}/northfield-analyst`);
+    await expect(page.locator(`${JOB_PAGE} [data-intro] p`)).toHaveText([INTRO]);
+    await expect(page.locator(`${JOB_PAGE} ol > li[data-card] h3`)).toHaveText([SURVEY, QUEUE, ROTA]);
+    await expect(page.locator(`${JOB_PAGE} [data-reason]`)).toHaveText(["Why it fits: Measured a change over weeks.", "Why it fits: A timed trial of a change to a busy service."]);
+    await expect(page.locator(JOB_PAGE)).not.toContainText("Sent by hand");
+    await expect(page.locator(JOB_PAGE)).not.toContainText(LIBRARY);
   });
 });
 
