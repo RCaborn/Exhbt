@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { devices, type Browser, type Page, type Route } from "@playwright/test";
 import { LOGGED_OUT_SAVE } from "../lib/auth-errors";
 import { ENTITLEMENTS, EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "../lib/entitlements";
-import { EDITOR_NOT_SERVED } from "../lib/job-link-edit";
+import { EDITOR_NOT_SERVED, PICK_ERRORS } from "../lib/job-link-edit";
 import { REASON_MAX_CHARS } from "../lib/jobs/rank";
 import { PORTFOLIO_KIND_COOKIE } from "../lib/portfolio-kind";
 import { fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
@@ -903,6 +903,35 @@ test.describe("What the server refuses", () => {
     await expect(page.locator(`${JOB_PAGE} [data-reason]`)).toHaveText(["Why it fits: Measured a change over weeks.", "Why it fits: A timed trial of a change to a busy service."]);
     await expect(page.locator(JOB_PAGE)).not.toContainText("Sent by hand");
     await expect(page.locator(JOB_PAGE)).not.toContainText(LIBRARY);
+  });
+
+  test("a job link the server refuses does not stop another link's change being saved", async ({ page }) => {
+    test.slow();
+    const seeded = await openEditor(page, withLinks("refused-other"));
+    await choosePage(page, NORTHFIELD);
+    const north = (await shownJob(page))!;
+    // The links in the order the editor sends them (its drafts' own).
+    const order = Object.keys(await jobsNow(page));
+    expect(order).toHaveLength(2);
+    const slugOf = (id: string) => (id === north ? "northfield-analyst" : "council-data");
+    // For the first, one pick more than a link shows, every one live (as a forged request would send them); for the second, an intro.
+    const live = Object.values(seeded.ids);
+    expect(live.length, `the fixture has ${EXHBTS_PER_JOB_LINK + 1} live exhbts`).toBeGreaterThanOrEqual(EXHBTS_PER_JOB_LINK + 1);
+    const tooMany = live.slice(0, EXHBTS_PER_JOB_LINK + 1);
+    await page.evaluate(
+      ([first, second, ids, intro]) => {
+        const api = window.__portfolioEditor!.api;
+        api.changeJob(first, (d) => ({ ...d, picks: ids.map((exhbtId) => ({ exhbtId, reason: "" })) }));
+        api.changeJob(second, (d) => ({ ...d, intro }));
+      },
+      [order[0]!, order[1]!, tooMany, "Saved past a refusal."] as const,
+    );
+    await expect(saveState(page)).toHaveAttribute("data-save", "error");
+    await expect(saveState(page)).toContainText(PICK_ERRORS.tooMany);
+    // The second link's change went after the first was refused, and the server has it.
+    await expect.poll(async () => (await page.request.get(`/p/${seeded.username}/${slugOf(order[1]!)}`)).text()).toContain("Saved past a refusal.");
+    // The refused link's page is as it was: none of the picks it was sent.
+    expect(await (await page.request.get(`/p/${seeded.username}/${slugOf(order[0]!)}`)).text()).not.toContain(POSTER);
   });
 });
 

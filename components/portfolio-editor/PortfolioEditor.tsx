@@ -356,8 +356,10 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
    * Sends each job link's page that has changed since the server last had it, one after another, through the
    * job link's own action (saveJobLinkPage: the rules of its page, on the server). Counted as this visit's
    * saves while on their way, so a navigation the editor started holds them as it holds the portfolio's. A link the
-   * server says has gone is not sent again, and the others' pages carry on. Once the site has been updated under this
-   * tab the drafts follow the portfolio's state into the browser, to be offered back after the reload (`send`).
+   * server says has gone is not sent again, and the others' pages carry on. A link the server refuses does not stop the
+   * others either: it stays unsaved, so it goes again with the next save, and the status says why it was refused (the
+   * first refusal's reason). Once the site has been updated under this tab nothing more can be sent, and the drafts
+   * follow the portfolio's state into the browser, to be offered back after the reload (`send`).
    */
   async function sendJobs(all: JobDrafts): Promise<SaveResult> {
     if (rt.save.get().stale) {
@@ -365,6 +367,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
       return { ok: false, error: STALE_EDITOR };
     }
     if (devParam("save") === "fail") return { ok: false, error: "The save was told to fail (?save=fail, development only)." };
+    let refused: string | null = null;
     for (const id of Object.keys(all)) {
       const d = all[id]!;
       if (d === jobsConfirmed[id] || goneJobs.has(id)) continue;
@@ -391,13 +394,15 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
           rt.jobGone(id);
           continue;
         }
-        return { ok: false, error: r.error };
+        // Refused: not confirmed, so it is sent again with the next save, and the links after it are still sent.
+        refused ??= r.error;
+        continue;
       }
       // The server's time of it, for the gate: after the browser's Back, data loaded before it is asked for again.
       noteSavedAt(r.savedAt);
       jobsConfirmed = { ...jobsConfirmed, [id]: d };
     }
-    return { ok: true };
+    return refused === null ? { ok: true } : { ok: false, error: refused };
   }
   /**
    * Sends the job links' pages as `tracked` sends the portfolio's state: one asked for while a navigation the editor
