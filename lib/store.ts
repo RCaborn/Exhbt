@@ -5,6 +5,7 @@ import type { Project, Roadmap, RoadmapInput } from "./ai/schemas";
 import { normaliseDoc, publicDoc, validateForPublish, type ExhbtDoc } from "./exhbt/blocks";
 import { fileIdsIn, looksLikeFileId, withoutFiles } from "./exhbt/doc-files";
 import type { Plan } from "./entitlements";
+import { rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
 import { normaliseLayout, type PortfolioLayout } from "./portfolio-layout";
 import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
@@ -319,6 +320,14 @@ export type JobLink = {
   intro: string;
   /** In the order shown, at most EXHBTS_PER_JOB_LINK. */
   picks: JobLinkPick[];
+  /**
+   * The reason this link has for each exhbt it shows or has shown, by the exhbt's id: a pick's, kept after the pick is
+   * taken out, so it comes back with it (nextJobPicks in lib/job-link-edit.ts; never one a request sends). The owner's
+   * only: the public page draws `picks`, and its loader leaves this out of what it hands the page (assemble in
+   * lib/job-links.ts). Each store keeps it as a change to the picks leaves it (reasonsAfter); the Supabase store in
+   * `ranking`, after the picks.
+   */
+  reasons: Record<string, string>;
   listingText: string | null;
   listingUrl: string | null;
   status: "live" | "off";
@@ -326,7 +335,8 @@ export type JobLink = {
   createdAt: string;
 };
 
-export type NewJobLink = Omit<JobLink, "id" | "status" | "viewCount" | "createdAt">;
+/** A new link's reasons are its picks' own, so they are not given. */
+export type NewJobLink = Omit<JobLink, "id" | "status" | "viewCount" | "createdAt" | "reasons">;
 
 export type JobLinkChanges = Partial<
   Pick<JobLink, "company" | "roleTitle" | "slug" | "slugStyle" | "intro" | "picks" | "status" | "listingText" | "listingUrl">
@@ -1422,6 +1432,7 @@ function supabaseStore(): Store {
         await db.from("curated_links").select(JOB_LINK_COLS).eq("id", id).eq("user_id", userId).maybeSingle(),
       ) as JobLinkRow | null;
       if (!cur) return false;
+      // The row's reasons come along (JobLinkChanges has none), so a pick these changes take out keeps its reason in `ranking`.
       const next = { ...fromJobLinkRow(cur), ...changes };
       const rows = check(
         await db.from("curated_links").update(jobLinkColumns(next)).eq("id", id).eq("user_id", userId).select("id"),
@@ -1892,7 +1903,9 @@ const JOB_LINK_COLS =
   "id, user_id, company, role_title, collection_slug, slug_style, intro, exhbt_ids, ranking, job_listing_text, job_listing_url, status, view_count, created_at";
 
 const fromJobLinkRow = (r: JobLinkRow): JobLink => {
-  // `ranking` holds the picks with their reasons; exhbt_ids keeps the same order for the database's own check (at most 4).
+  // `ranking` holds the picks with their reasons, then the reasons kept for exhbts taken out (rankingOf). exhbt_ids holds
+  // the picks alone, in the same order, for the database's own check on how many a link shows. A row written before the
+  // reasons were kept has only the picks in `ranking`, so its reasons are its picks' own.
   const reasons = new Map((r.ranking ?? []).map((p) => [p.exhbtId, p.reason]));
   return {
     id: r.id,
@@ -1903,6 +1916,7 @@ const fromJobLinkRow = (r: JobLinkRow): JobLink => {
     slugStyle: r.slug_style === "clean" ? "clean" : "suffix",
     intro: r.intro ?? "",
     picks: (r.exhbt_ids ?? []).map((exhbtId) => ({ exhbtId, reason: reasons.get(exhbtId) ?? "" })),
+    reasons: reasonsOfRanking(r.ranking),
     listingText: r.job_listing_text,
     listingUrl: r.job_listing_url,
     status: r.status === "off" ? "off" : "live",
@@ -1911,8 +1925,12 @@ const fromJobLinkRow = (r: JobLinkRow): JobLink => {
   };
 };
 
-/** A job link's fields as curated_links columns (everything but user_id). */
-function jobLinkColumns(l: Omit<NewJobLink, "userId"> & { status?: JobLink["status"] }) {
+/**
+ * A job link's fields as curated_links columns (everything but user_id). `reasons` are the link's as they were before
+ * this write (updateJobLink reads them from the row), so a pick taken out keeps its reason in `ranking`; a new link has
+ * none but its picks' own.
+ */
+function jobLinkColumns(l: Omit<NewJobLink, "userId"> & { status?: JobLink["status"]; reasons?: JobLink["reasons"] }) {
   return {
     name: `${l.company} · ${l.roleTitle}`.slice(0, 250),
     company: l.company.slice(0, 120),
@@ -1921,7 +1939,7 @@ function jobLinkColumns(l: Omit<NewJobLink, "userId"> & { status?: JobLink["stat
     slug_style: l.slugStyle,
     intro: l.intro.slice(0, 400),
     exhbt_ids: l.picks.map((p) => p.exhbtId),
-    ranking: l.picks,
+    ranking: rankingOf(l.picks, l.reasons ?? {}),
     job_listing_text: l.listingText,
     job_listing_url: l.listingUrl,
     ...(l.status ? { status: l.status } : {}),
@@ -2089,6 +2107,18 @@ const g = globalThis as unknown as { __exhbtMem?: Mem };
 function emailFromDevUser(userId: string): string | null {
   if (!userId.startsWith("dev-") || !userId.includes("@")) return null;
   return userId.slice(4);
+}
+
+/**
+ * A job link's reasons as the memory store has them. One stored before the reasons were kept (the store lives on
+ * globalThis, so a development server's links outlast a change to this file) has none, and its picks' own stand in.
+ */
+const memJobReasons = (l: JobLink): JobLink["reasons"] => (l.reasons as JobLink["reasons"] | undefined) ?? reasonsAfter({}, l.picks);
+
+/** A copy of a job link the memory store holds, with its reasons. */
+function memJobLink(l: JobLink): JobLink {
+  const copy = structuredClone(l);
+  return { ...copy, reasons: memJobReasons(copy) };
 }
 
 function memoryStore(): Store {
@@ -2553,27 +2583,30 @@ function memoryStore(): Store {
     /* job links */
     async createJobLink(l) {
       const id = crypto.randomUUID();
-      m.jobLinks.set(id, { ...structuredClone(l), id, status: "live", viewCount: 0, createdAt: new Date().toISOString() });
+      m.jobLinks.set(id, { ...structuredClone(l), reasons: reasonsAfter({}, l.picks), id, status: "live", viewCount: 0, createdAt: new Date().toISOString() });
       return id;
     },
     async listJobLinks(userId) {
       return [...m.jobLinks.values()]
         .filter((l) => l.userId === userId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .map((l) => structuredClone(l));
+        .map(memJobLink);
     },
     async getJobLink(id) {
       const l = m.jobLinks.get(id);
-      return l ? structuredClone(l) : null;
+      return l ? memJobLink(l) : null;
     },
     async getJobLinkBySlug(userId, slug) {
       const l = [...m.jobLinks.values()].find((x) => x.userId === userId && x.slug === slug);
-      return l ? structuredClone(l) : null;
+      return l ? memJobLink(l) : null;
     },
     async updateJobLink(id, userId, changes) {
       const l = m.jobLinks.get(id);
       if (!l || l.userId !== userId) return false;
+      // The reasons before these changes, so a pick they take out keeps its reason (as the Supabase store keeps it in `ranking`).
+      const before = memJobReasons(l);
       for (const [k, v] of Object.entries(changes)) if (v !== undefined) (l as Record<string, unknown>)[k] = structuredClone(v);
+      if (changes.picks) l.reasons = reasonsAfter(before, l.picks);
       return true;
     },
     async deleteJobLink(id, userId) {

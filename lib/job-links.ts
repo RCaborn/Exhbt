@@ -20,7 +20,11 @@ import { getStore, type ExhbtRecord, type JobLink } from "./store";
 export type JobLinkItem = { id: string; slug: string; doc: ExhbtDoc; reason: string; project: HomeProject };
 
 export type LoadedJobLink = {
-  link: JobLink;
+  /**
+   * The link without `reasons`, the reasons it keeps for exhbts it no longer shows, which are the owner's only. The page
+   * is handed the whole of this, and in development React writes a server component's props into the page it sends.
+   */
+  link: Omit<JobLink, "reasons">;
   username: string;
   displayName: string;
   photoUrl: string | null;
@@ -78,8 +82,10 @@ async function assemble(link: JobLink, username: string): Promise<LoadedJobLink 
   );
   if (items.length === 0) return null;
   const profile = await store.getPortfolioProfile(link.userId);
+  // Left out, so no reason kept for an exhbt taken off the link reaches a visitor's page (JobLink's `reasons`).
+  const { reasons: _kept, ...shown } = link;
   return {
-    link,
+    link: shown,
     username,
     displayName: profile.name?.trim() || username,
     photoUrl: await signedFileUrl(profile.photoFileId, link.userId),

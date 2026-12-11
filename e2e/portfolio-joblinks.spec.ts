@@ -284,6 +284,53 @@ test.describe("Editing a job's page", () => {
     await expect(page.locator(`${JOB_PAGE} [data-pick-frame], ${JOB_PAGE} [data-owner], ${JOB_PAGE} textarea`)).toHaveCount(0);
   });
 
+  test("an exhbt taken out and picked again has the reason it had, never one sent with it", async ({ page }) => {
+    test.slow();
+    const seeded = await openEditor(page, withLinks("reasons"));
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+    const employer = `/p/${seeded.username}/northfield-analyst`;
+
+    // Taken out: the link keeps its reason for its owner, and the employer's page has none of it.
+    await pickAct(page, SURVEY, "remove");
+    await waitSaved(page);
+    expect(await (await page.request.get(employer)).text()).not.toContain("Measured a change over weeks.");
+
+    // Picked again with a reason of its own, as a request built by hand could send it: the reason it had is stored, never that one.
+    await page.evaluate(
+      ([job, survey]) =>
+        window.__portfolioEditor!.api.changeJob(job, (d) => ({ ...d, picks: [...d.picks, { exhbtId: survey, reason: "Sent by hand, never by the editor." }] })),
+      [id, seeded.ids.survey!] as const,
+    );
+    await waitSaved(page);
+    await page.goto(employer);
+    await expect(page.locator(`${JOB_PAGE} ol > li[data-card] h3`)).toHaveText([QUEUE, ROTA, SURVEY]);
+    await expect(page.locator(`${JOB_PAGE} [data-reason]`)).toHaveText(["Why it fits: A timed trial of a change to a busy service.", "Why it fits: Measured a change over weeks."]);
+    await expect(page.locator(JOB_PAGE)).not.toContainText("Sent by hand");
+
+    // In the editor: taken out, then picked from "Pick an exhbt", it shows the reason it had at once, and again once saved and reloaded.
+    await page.goto("/portfolio");
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    await pickAct(page, SURVEY, "remove");
+    await waitSaved(page);
+    const add = page.locator(`${JOB_CANVAS} [data-pe-add="pick"]`);
+    await add.getByRole("button", { name: "Pick an exhbt" }).click();
+    await page.getByRole("menuitem", { name: SURVEY }).click();
+    expect(await pickTitles(page)).toEqual([QUEUE, ROTA, SURVEY]);
+    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits: Measured a change over weeks.");
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits: Measured a change over weeks.");
+
+    // An exhbt with a reason on the council's link comes with none here: a reason never crosses from one link to another.
+    await add.getByRole("button", { name: "Pick an exhbt" }).click();
+    await page.getByRole("menuitem", { name: LIBRARY }).click();
+    expect(await pickTitles(page)).toEqual([QUEUE, ROTA, SURVEY, LIBRARY]);
+    await expect(pickFrame(page, LIBRARY).locator("[data-reason]")).toHaveCount(0);
+    await waitSaved(page);
+  });
+
   test("the intro is typed where it sits, paragraphs and all, and saved; one too long is not saved and says why", async ({ page }) => {
     test.slow();
     const f = withLinks("intro");
@@ -602,7 +649,7 @@ test.describe("What the server refuses", () => {
     expect((await jobsNow(page))[id]!.intro).toBe(INTRO);
   });
 
-  test("a picked exhbt's reason is held to its length, and one far longer than any page sends is not read", async ({ page }) => {
+  test("a reason sent with a pick is never stored, and one far longer than any page sends is not read", async ({ page }) => {
     const f = withLinks("reason");
     const seeded = await openEditor(page, f);
     await choosePage(page, NORTHFIELD);
@@ -612,7 +659,8 @@ test.describe("What the server refuses", () => {
     await send("x".repeat(REASON_MAX_CHARS * 10));
     await expect(saveState(page)).toHaveAttribute("data-save", "error");
     await expect(saveState(page)).toContainText("That change could not be read.");
-    // Twenty long words, within what a page may send: stored, cut to REASON_MAX_CHARS characters.
+    // Twenty long words, within what a page may send: the pick is stored with no reason, since this link has none for
+    // it, and none of the words reaches the employer's page.
     await page.goto("/portfolio");
     await waitReady(page);
     await choosePage(page, NORTHFIELD);
@@ -621,8 +669,8 @@ test.describe("What the server refuses", () => {
     await page.goto("/portfolio");
     await waitReady(page);
     const stored = (await jobsNow(page))[id]!.picks.find((p) => p.exhbtId === seeded.ids.library)!;
-    expect(stored.reason.length).toBeLessThanOrEqual(REASON_MAX_CHARS);
-    expect(stored.reason.length).toBeGreaterThan(0);
+    expect(stored.reason).toBe("");
+    expect(await (await page.request.get(`/p/${seeded.username}/northfield-analyst`)).text()).not.toContain("yyyy");
   });
 
   test("the editor's own job-link save, sent again by hand once the editor is not served to its owner, is refused, and the link is as it was", async ({ page }) => {

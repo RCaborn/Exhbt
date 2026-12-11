@@ -7,7 +7,7 @@ import { matchExhbtsToJob } from "@/lib/ai/job-match";
 import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
-import { cleanJobIntro, EDITOR_NOT_SERVED, jobIntroProblem, nextJobPicks } from "@/lib/job-link-edit";
+import { cleanJobIntro, EDITOR_NOT_SERVED, jobIntroProblem, keptReason, nextJobPicks } from "@/lib/job-link-edit";
 import { isJobLinkId, pickableExhbts, toCandidate } from "@/lib/job-links";
 import { fetchListing, urlProblem, type ListingResult } from "@/lib/jobs/fetch-listing";
 import { MAX_LISTING_CHARS, listingTextProblem } from "@/lib/jobs/listing-text";
@@ -149,14 +149,17 @@ export async function removeJobLinkPick(id: string, exhbtId: string) {
   done(id);
 }
 
-/** Puts another live exhbt in a pick's place (from a form: `to`), or adds one when `from` is empty. */
+/**
+ * Puts another live exhbt in a pick's place (from a form: `to`), or adds one when `from` is empty. It comes with the
+ * reason this link had for it, if it was picked here before, else none; the pick it replaces keeps its reason too.
+ */
 export async function swapJobLinkPick(id: string, from: string | null, formData: FormData) {
   const { userId, link } = await ownLink(id);
   await requireJobLinks(userId, `/job-links/${id}`);
   const to = String(formData.get("to") ?? "");
   const live = new Set((await pickableExhbts(userId)).map((e) => e.id));
   if (!live.has(to) || link.picks.some((p) => p.exhbtId === to)) done(id);
-  const added: JobLinkPick = { exhbtId: to, reason: "" };
+  const added: JobLinkPick = { exhbtId: to, reason: keptReason(link.reasons, to) };
   let picks: JobLinkPick[];
   if (from) picks = link.picks.map((p) => (p.exhbtId === from ? added : p));
   else if (link.picks.length < EXHBTS_PER_JOB_LINK) picks = [...link.picks, added];
@@ -205,6 +208,7 @@ export async function deleteJobLink(id: string) {
   redirect("/portfolio#job-links");
 }
 
+/** The editor's draft of a link's page. Each pick comes with its reason, which the save never reads: the link's own is stored (nextJobPicks). */
 export type JobLinkPageEdit = { picks: { exhbtId: string; reason: string }[]; intro: string };
 /**
  * `savedAt` is the server's time once the link is stored: the editor's gate will not open on data loaded before it.
@@ -228,7 +232,7 @@ const LINK_GONE = "This job link has gone. Reload the page to see your links.";
  * it reads anything: while the switch is at "steps", a request built by hand gets no further than that. The
  * editor sends it as it sends the portfolio, the newest whole state shortly after the last change, so the
  * rules are checked on the whole of it here: their own link, a plan with job links, an exhbt added only
- * while it is live, each once, at most EXHBTS_PER_JOB_LINK, a picked exhbt's reason held to REASON_MAX_CHARS
+ * while it is live, each once, at most EXHBTS_PER_JOB_LINK, a pick's reason the link's own, never the request's
  * (lib/job-link-edit.ts), the intro within INTRO_MAX_CHARS. It answers rather than redirecting, so the
  * editor stays on the page, and revalidates nothing, which would draw the editor's page again under the
  * cursor (the portfolio's own save skips it for the same reason).
@@ -237,8 +241,7 @@ export async function saveJobLinkPage(id: string, edit: JobLinkPageEdit): Promis
   if (!isPhase2Enabled()) return { ok: false, error: "This isn't available yet." };
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: LOGGED_OUT_SAVE };
-  // Only for someone the editor is served to, by /portfolio's own check: a pick not yet on the link keeps the reason
-  // it is sent with (nextJobPicks), and employers read that reason on the public page.
+  // The save is the editor's alone, so it is only for someone the editor is served to, by /portfolio's own check.
   if ((await portfolioKind(await isAdmin(user))) !== "page") return { ok: false, error: EDITOR_NOT_SERVED };
   if (!isJobLinkId(id)) return { ok: false, error: LINK_GONE, gone: true };
   const store = getStore();
@@ -256,9 +259,11 @@ export async function saveJobLinkPage(id: string, edit: JobLinkPageEdit): Promis
     return { ok: false, error: "That change could not be read. Reload the page and try again." };
   }
   const live = new Set((await pickableExhbts(user.id)).map((e) => e.id));
+  // Only each pick's exhbt is read: its reason is the link's own (nextJobPicks), whatever the request sends with it.
   const next = nextJobPicks(
     link.picks,
-    picks.map((p) => ({ exhbtId: String(p?.exhbtId ?? ""), reason: typeof p?.reason === "string" ? p.reason : "" })),
+    link.reasons,
+    picks.map((p) => ({ exhbtId: String(p?.exhbtId ?? "") })),
     live,
   );
   if (!next.ok) return next;

@@ -145,7 +145,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
                       <div className="min-w-0">
                         <span className="font-mono text-xs text-graphite">{i + 1}</span>
                         <p className="font-semibold break-words">{t}</p>
-                        <p className="mt-1 text-sm text-graphite">{p.reason || "Added by you."}</p>
+                        <p data-pick-reason className="mt-1 text-sm text-graphite">{p.reason || "Added by you."}</p>
                         {!byId.has(p.exhbtId) && <p className="mt-1 text-sm text-error">It isn&apos;t live, so the page leaves it out.</p>}
                       </div>
                       {canEdit && (
