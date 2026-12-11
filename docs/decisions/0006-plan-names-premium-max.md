@@ -21,4 +21,8 @@ Prices are not set. Figures above are a record; the code wins (`lib/entitlements
 
 ## Update, 16 Nov 2026: yearly billing
 
-The founders set the prices: Premium £9 a year, Max £15 a year, one payment a year, renewing until cancelled. The figure and the period live in `lib/entitlements.ts` (`PRICES`, `BILLING_PERIOD`). The two Stripe prices are yearly recurring prices (`LAUNCH.md`); the checkout code sets no interval of its own. Roadmap refreshes remain a rolling 30-day allowance, which is a usage limit and not the billing period.
+The founders set the prices: Premium £9 a year, Max £15 a year, one payment a year, renewing until cancelled. The figure and the period lived in `lib/entitlements.ts` (`PRICES`, and then a single `BILLING_PERIOD` of `"year"`). Checkout sets no interval of its own: the Stripe price carries it (`LAUNCH.md`). Roadmap refreshes remain a rolling 30-day allowance, which is a usage limit and not the billing period.
+
+## Update, 11 Dec 2026: Max is monthly
+
+Alex set Max at £20 a month. Premium stays £9 a year. `BILLING_PERIODS` in `lib/entitlements.ts` is the only copy of the two intervals. The Max Stripe price is a monthly recurring price; Premium stays yearly.

@@ -1,4 +1,4 @@
-import { BILLING_PERIOD, ENTITLEMENTS, PLAN_NAMES, PRICES, type Plan } from "@/lib/entitlements";
+import { BILLING_PERIODS, ENTITLEMENTS, PLAN_NAMES, priceEach, type Plan } from "@/lib/entitlements";
 import { demoExhbts, demoOwner, demoPortfolio } from "@/lib/exhbt";
 import { APP_HOST, portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { canClaimUsername, canCreateExhbt, canPublish } from "@/lib/plan-rules";
@@ -40,7 +40,7 @@ export type TileWords = {
 export type PlanWords = {
   id: "free" | "premium" | "max";
   name: string;
-  /** "£15 a year", or "£0". */
+  /** "£20 a month", "£9 a year", or "£0". */
   price: string;
   /** What the plan holds, in two or three short lines. */
   lines: string[];
@@ -89,7 +89,7 @@ export type AppWords = {
     planName: string;
     priceLine: string;
     plans: PlanWords[];
-    /** How the paid plans are billed (BILLING_PERIOD). */
+    /** How the paid plans are billed (BILLING_PERIODS). */
     billingLine: string;
   };
 };
@@ -112,8 +112,7 @@ const records = (n: number): ExhbtRecord[] =>
   }));
 
 function priceOf(plan: Plan): string {
-  const p = PRICES[plan] ?? "";
-  return plan === "free" ? p : `${p} a ${BILLING_PERIOD}`;
+  return priceEach(plan) ?? "";
 }
 
 function planLines(plan: "free" | "premium" | "max"): string[] {
@@ -197,7 +196,7 @@ export function appWords(): AppWords {
         lines: planLines(id),
         change: changeTo(id, used, tiles.filter((t) => t.status === "live").length),
       })),
-      billingLine: `Paid plans are billed once a ${BILLING_PERIOD}. You can move to another at any time.`,
+      billingLine: `${PLAN_NAMES.premium} is billed once a ${BILLING_PERIODS.premium} and ${PLAN_NAMES.max} once a ${BILLING_PERIODS.max}. You can move to another at any time.`,
     },
   };
 }

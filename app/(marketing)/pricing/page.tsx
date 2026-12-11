@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Card } from "@astryxdesign/core/Card";
 import { WaitlistForm } from "@/components/waitlist/WaitlistForm";
 import {
-  BILLING_PERIOD,
+  billingPeriod,
+  priceEach,
   ENTITLEMENTS,
   EXHBTS_PER_JOB_LINK,
   JOB_LINKS_LIVE,
@@ -174,8 +175,8 @@ function Plans({ offer }: { offer: Offer }) {
             <div>
               <dt className="font-medium">How does paying work?</dt>
               <dd className="mt-1.5 text-graphite">
-                {PLAN_NAMES.premium} is {PRICES.premium} and {PLAN_NAMES.max} is {PRICES.max} a {BILLING_PERIOD}, paid by card in one
-                payment through Stripe, and renewing each {BILLING_PERIOD} until you cancel. Change plan or cancel from Account, Billing. If you move to a smaller plan, nothing is deleted.
+                {PLAN_NAMES.premium} is {priceEach("premium")} and {PLAN_NAMES.max} is {priceEach("max")}, paid by card
+                through Stripe, and each renews until you cancel. Change plan or cancel from Account, Billing. If you move to a smaller plan, nothing is deleted.
               </dd>
             </div>
           ) : (
@@ -221,7 +222,7 @@ function Tier({
         </div>
         <p className="mt-2 text-[2.6rem] leading-none font-extrabold tracking-[-0.03em]">
           {PRICES[id]}
-          <span className="ml-1 text-base font-semibold tracking-normal text-graphite">a {BILLING_PERIOD}</span>
+          <span className="ml-1 text-base font-semibold tracking-normal text-graphite">a {billingPeriod(id)}</span>
         </p>
         <p className="mt-3 text-graphite">{summary}</p>
         <FeatureList items={marketingFeatures(id)} className="mt-5" />

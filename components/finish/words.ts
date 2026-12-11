@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BILLING_PERIOD, PLAN_NAMES, PRICES } from "@/lib/entitlements";
+import { PLAN_NAMES, priceEach } from "@/lib/entitlements";
 import { liveLine } from "@/lib/exhbt/publish-words";
 import { portfolioHost } from "@/lib/hosts";
 
@@ -92,12 +92,12 @@ export function freeFinish({
   paymentsOpen?: boolean;
 }): FreeFinish {
   const plan = PLAN_NAMES.premium;
-  const price = PRICES.premium;
+  const price = priceEach("premium");
   return {
     kind: "free",
     plan,
     exampleHost: portfolioHost("yourname"),
-    upgrade: paymentsOpen ? { label: `Upgrade to ${plan}${price ? ` (${price} a ${BILLING_PERIOD})` : ""}`, href: upgradeHref } : null,
+    upgrade: paymentsOpen ? { label: `Upgrade to ${plan}${price ? ` (${price})` : ""}`, href: upgradeHref } : null,
     portfolioHref,
     page,
   };

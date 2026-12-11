@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import Stripe from "stripe";
-import { BILLING_PERIOD, PLAN_NAMES, PRICES } from "../lib/entitlements";
+import { PLAN_NAMES, PRICES, billingPeriod } from "../lib/entitlements";
 
 // Must match the webServer env in playwright.config.ts.
 const SECRET = "whsec_test";
@@ -124,7 +124,7 @@ test.describe("Billing (Phase 2)", () => {
     await expect(page.getByRole("button", { name: "Choose Premium" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Choose Max" })).toBeVisible();
     for (const p of ["premium", "max"] as const) {
-      await expect(page.getByText(`${PRICES[p]} a ${BILLING_PERIOD}`, { exact: true })).toBeVisible();
+      await expect(page.getByText(`${PRICES[p]} a ${billingPeriod(p)}`, { exact: true })).toBeVisible();
     }
     const dev = page.getByRole("group", { name: "Development: set plan" });
     await expect(dev).toBeVisible();

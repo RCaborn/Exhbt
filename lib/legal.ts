@@ -4,12 +4,12 @@
  */
 export const LEGAL_UPDATED = {
   privacy: "2026-11-28",
-  terms: "2026-11-16",
+  terms: "2026-12-11",
   cookies: "2026-11-26",
 } as const;
 
 export type LegalKey = keyof typeof LEGAL_UPDATED;
 
-/** "16 November 2026" */
+/** "11 December 2026" */
 export const legalUpdatedLabel = (key: LegalKey) =>
   new Date(`${LEGAL_UPDATED[key]}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
