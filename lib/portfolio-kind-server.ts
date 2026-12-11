@@ -10,8 +10,8 @@ import { decidePortfolio, isPortfolioKind, PORTFOLIO_KIND_COOKIE, PORTFOLIO_OWN_
  * not import; the rule itself has no such need.
  *
  * EXHBT_PORTFOLIO is read on each request, so changing it in the Cloudflare dashboard takes effect without a
- * build, until the next deploy: from the R3 switch-on wrangler.jsonc's vars set it to "page", and every deploy
- * writes that value again (decision 0031, amended 10 Dec 2026). It is not in next.config.ts, which is fixed at build.
+ * build. It is not in wrangler.jsonc, whose vars are reset on every deploy, and not in next.config.ts,
+ * which is fixed at build.
  */
 async function facts(): Promise<PortfolioFacts> {
   const jar = await cookies();

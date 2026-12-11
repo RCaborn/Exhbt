@@ -122,7 +122,7 @@ Phase 2 (portfolios, the exhbt editor, uploads and AI drafts, paid plans) is on 
 | **Stripe** (checkout, billing portal, webhook) | Secrets `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Price ids `STRIPE_PRICE_PREMIUM`, `STRIPE_PRICE_MAX` in `wrangler.jsonc` `vars` (not secret) | Billing page can't take payments, and nothing on the site offers a price: it says "Payments aren't open yet." (`paymentsOpen()` in `lib/stripe.ts`, which counts the `price_REPLACE…` placeholders as missing). A full plan's reason offers no move to a bigger plan then: `roomToStart` in `lib/plan.ts` gives `fullWhileClosed` (`lib/payments.ts`) in its place on the chooser, the upload form, the team projects' alert and a roadmap idea's line. The e2e suite sets test values in `playwright.config.ts`; `/dev/payments?state=closed` closes payments for one browser in development |
 | **Supabase Storage** | Buckets `sources` and `evidence`, both private, created by `supabase/migrations/20261114000000_phase2_schema.sql`. Uses the Supabase keys above | Uploads go to an in-memory stand-in (`/dev/upload`, `/dev/files`) |
 | **The editor switch** | `EXHBT_EDITOR`, a runtime variable set in the Cloudflare dashboard, never in `wrangler.jsonc` or `next.config.ts`: `page` or `classic`, for everyone | `DEFAULT_EDITOR` in `lib/editor-kind.ts` decides: the new editor, `page` (below, "The editor switch") |
-| **The portfolio switch** | `EXHBT_PORTFOLIO`, a runtime variable, `page` or `steps`, for everyone, never in `next.config.ts`. Live: `page`, set in `wrangler.jsonc` `vars` by decision 0031's R3 switch-on (Rory asked for it on 10 Dec 2026) | `DEFAULT_PORTFOLIO` in `lib/portfolio-kind.ts` decides: `steps`, the step builder and its nav (below, "The portfolio switch") |
+| **The portfolio switch** | `EXHBT_PORTFOLIO`, a runtime variable set in the Cloudflare dashboard, never in `wrangler.jsonc` or `next.config.ts`: `page` or `steps`, for everyone | `DEFAULT_PORTFOLIO` in `lib/portfolio-kind.ts` decides: `steps`, today's step builder and nav (below, "The portfolio switch") |
 
 `/api/health` reports these under `phase2`: each Stripe setting (present or not, never the value), whether the Stripe key and both price ids work, and whether both buckets exist and are private. None of it changes the overall `ok` yet. Fold it in when payments are meant to be live.
 
@@ -176,11 +176,11 @@ Where Phase 2 lives:
 
 ### The portfolio switch
 
-One switch carries the one-page portfolio editor and the new structure together (decision 0031), so both reach people on the same day and one change takes both back. It is `DEFAULT_PORTFOLIO` in `lib/portfolio-kind.ts`, which stays `"steps"` until R4, and `EXHBT_PORTFOLIO` (`page` or `steps`) on the Worker overrides it for everyone; anything else, or nothing, leaves the constant to decide. The live Worker has `EXHBT_PORTFOLIO=page`, set in `wrangler.jsonc` `vars` by decision 0031's R3 switch-on (Rory asked for it on 10 Dec 2026), so from the deploy that carries it the live site is the one-page editor and the new structure. `SHIPPED_DEFAULT` at the top of `e2e/portfolio-switch.spec.ts` pins the constant: change both in one commit. `/api/health` reports what an ordinary person gets, as `portfolio`.
+One switch carries the one-page portfolio editor and the new structure together (decision 0031), so both reach people on the same day and one change takes both back. It is `DEFAULT_PORTFOLIO` in `lib/portfolio-kind.ts`, and it is `"steps"` today, so the live site is still the step builder. `EXHBT_PORTFOLIO` (`page` or `steps`) on the Worker overrides it for everyone with no deploy; anything else, or nothing, leaves the constant to decide. `SHIPPED_DEFAULT` at the top of `e2e/portfolio-switch.spec.ts` pins the constant: change both in one commit. `/api/health` reports what an ordinary person gets, as `portfolio`.
 
 What each setting means:
 
-| | `steps` | `page` (live from the R3 switch-on) |
+| | `steps` (today) | `page` |
 |---|---|---|
 | `/portfolio` | The step builder (You, Your look, Your projects, Publish) | The page itself, edited where it sits (`components/portfolio-editor/`) |
 | Signed-in nav | Roadmaps, Your exhbts, Portfolio | Your portfolio, Roadmaps |
@@ -194,7 +194,7 @@ Visitors' pages are the same at both settings.
 
 - **An admin's own switch.** An admin sees "Try the new portfolio" on the step builder; it is remembered in their browser (a cookie, honoured only while the signed-in person is an admin, checked on every request). In the editor's menu, "Use the step builder" is for this visit (`?builder=steps`, also where the editor's crash fallback reloads to), and an admin also gets "Go back to the step builder for good" for this browser.
 - **In development.** `/dev/portfolio-kind?kind=page` stands in for `EXHBT_PORTFOLIO` in this browser alone (`kind=steps`, or `kind=default` for the variable not set). Then sign in as the dev user and open `/portfolio`; `/dev/portfolio?username=amara&plan=premium&count=2` makes a portfolio with exhbts to arrange.
-- **On live, and back.** `"EXHBT_PORTFOLIO": "page"` is in `wrangler.jsonc`'s top-level `vars`, so every deploy sets it. With `keep_vars`, removing that line does not turn it off: to go back for everyone, set it to `"steps"` there and deploy, or set `EXHBT_PORTFOLIO=steps` on the Worker in the Cloudflare dashboard (at once, but the next deploy writes the file's value again). To make `page` the default (R4), change the constant and `SHIPPED_DEFAULT` together. The trial checklist is `docs/briefs/portfolio-first/trial-checklist.md`.
+- **Switching it on.** Set `EXHBT_PORTFOLIO=page` on the Worker and nothing else; to make it the default, change the constant and `SHIPPED_DEFAULT` together. The checklist Rory and Alex use first is `docs/briefs/portfolio-first/trial-checklist.md`. Back to today's app for everyone: set `EXHBT_PORTFOLIO` to `steps`.
 - **The first-run strip** can be hidden with its "Hide this", kept in a first-party cookie, `exhbt_strip_hidden`, named in the cookie policy.
 
 ## Known limits and decisions

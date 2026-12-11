@@ -166,13 +166,13 @@ The editor and the new structure go live switched off. `steps` is what everyone 
 
 - **In the suite:** `/dev/portfolio-kind?kind=page` sets a development cookie for that browser context alone, so a failed test cannot leave it set for the next. `?builder=steps` serves the step builder for that request. Development only: `?crash=render` makes the editor throw the first time it draws and `?crash=change` after the first change; each test sees the step builder next, and after `?crash=change` the words typed before the crash are saved.
 - **On the preview Worker, at R0:** the main session sets `EXHBT_PORTFOLIO=page` there, reads `/api/health` until it says `page`, dispatches `deploy-preview.yml` and checks it still says `page` (so `keep_vars` keeps it), then deletes it and checks for `steps`.
-- **On live:** `/api/health` said `steps` until R3's switch-on and says `page` from then on. The switch-on (Rory asked for it on 10 Dec 2026) is `"EXHBT_PORTFOLIO": "page"` in `wrangler.jsonc`'s top-level `vars`, not the dashboard of step 4 above: with `keep_vars`, removing that line would not turn it off. The way back is `"steps"` there and a deploy, or `EXHBT_PORTFOLIO=steps` on the Worker in the dashboard, which holds until the next deploy writes the file's value again.
+- **On live:** `/api/health` says `steps` until R3's switch-on and `page` from then on.
 
 ## Undoing a release
 
 The main session does this; no agent does.
 
-1. **From R2 on, the switch first:** `EXHBT_PORTFOLIO=steps` on the live Worker. It needs no deploy and brings back the step builder, until the next deploy: from R3 the file sets `page` (`wrangler.jsonc` `vars`), so set `"steps"` there too.
+1. **From R2 on, the switch first:** `EXHBT_PORTFOLIO=steps` on the live Worker. It needs no deploy and brings back today's app.
 2. **Then, if the code itself is wrong:** `npx wrangler rollback` to the Worker version before the release, check `/api/health`, `/demo` and a published exhbt, then revert the release's merge on `main` and push.
 3. **Open editors must reload.** A tab opened before a rollback calls a save action the older Worker lacks: the portfolio editor says "The site was updated. Reload to carry on" and offers the unsaved state back once after the reload. The step builder says "Not saved" and keeps what is on screen.
 4. **Every release writes only what the step builder reads,** so each can be rolled back without touching data.

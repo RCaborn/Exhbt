@@ -47,7 +47,7 @@ Signed in: "Your portfolio", then "Roadmaps", with Account in the corner. Signed
 
 ### Routes
 
-| Route | Switch at `page` | Switch at `steps` (live until the R3 switch-on) |
+| Route | Switch at `page` | Switch at `steps` (today) |
 |---|---|---|
 | `/portfolio` | the one-page editor; the query below | the step builder |
 | `/exhbts` | redirects (307) to `/portfolio`, query kept, for good: sent emails link to `/exhbts#team-projects`, and `createFromScratch` and the team actions redirect to `?full`, `?joined`, `?left` | the list |
@@ -372,7 +372,7 @@ export async function portfolioKind(admin: boolean): Promise<PortfolioKind>;
 export async function portfolioServed(): Promise<PortfolioKind>;
 ```
 
-- `EXHBT_PORTFOLIO` is never listed in `next.config.ts` `env` (it would be fixed at build). It was not to be listed in `wrangler.jsonc` `vars` either (every deploy would reset it). Amended 10 Dec 2026: the switch-on is that line, `"EXHBT_PORTFOLIO": "page"`, made by the deploy because the main session's Cloudflare access is read only, at Rory's "Merge all onto the main & live please!". Every deploy now sets `page`. With `keep_vars`, taking the line out would not turn it off; the way back is `"steps"` in the file and a deploy, or `EXHBT_PORTFOLIO=steps` in the dashboard, which holds until the next deploy.
+- `EXHBT_PORTFOLIO` is never listed in `wrangler.jsonc` `vars` (every deploy would reset it) nor in `next.config.ts` `env` (it would be fixed at build).
 - `POST /api/portfolio/editor` (form field `kind`: `page` or `steps`): 404 for anyone who is not an admin; otherwise sets `PORTFOLIO_OWN_COOKIE` (httpOnly, sameSite lax, one year) and redirects to `/portfolio`.
 - `GET /dev/portfolio-kind?kind=page|steps|default`: sets `PORTFOLIO_KIND_COOKIE` in that browser and redirects to `/portfolio`; 404 in production.
 - `/api/health` gains `portfolio: "page" | "steps"` from `portfolioKindForEveryone()`, never an admin's own choice; `?only=portfolio` answers at once.
@@ -406,7 +406,7 @@ export function appNav(kind: PortfolioKind, phase2: boolean): NavItem[];
 What reads the switch at `page`: `/portfolio` (the editor), the nav, the landing after sign-in, `/exhbts` (the redirect), `/exhbts/new`, the exhbt editor's back link and publish sheet, the team page's back link, `/account` and `/account/portfolio`, `/portfolio/customise`, `/job-links` and the job-link pages' back links, `/team/accept`, the roadmap's "Add as an exhbt", and the billing page's "Back to your portfolio". Everything else is the same at both settings.
 
 **Three ways back,** as with the exhbt editor:
-1. **For everyone, with no deploy:** set `EXHBT_PORTFOLIO=steps` on the live Worker in the Cloudflare dashboard (or delete it while the default is `steps`). From the R3 switch-on (amended above) the file sets `page` on every deploy (`wrangler.jsonc` `vars`, amended above), so a lasting way back is `"steps"` there too.
+1. **For everyone, with no deploy:** set `EXHBT_PORTFOLIO=steps` on the live Worker in the Cloudflare dashboard (or delete it while the default is `steps`).
 2. **For one visit:** "Use the step builder" in the editor's menu opens `/portfolio?builder=steps`.
 3. **By itself:** if the editor throws, `PortfolioGate` sends what is waiting and reloads into `?builder=steps`. The editor is drawn only in the browser, inside that boundary.
 
