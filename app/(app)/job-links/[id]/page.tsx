@@ -9,7 +9,7 @@ import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
 import { portfolioUrl } from "@/lib/hosts";
-import { pickableExhbts } from "@/lib/job-links";
+import { isJobLinkId, pickableExhbts } from "@/lib/job-links";
 import { INTRO_MAX_CHARS, INTRO_WORDS } from "@/lib/jobs/rank";
 import { getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
@@ -44,6 +44,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
   const { saved, error } = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=/job-links/${id}`);
+  if (!isJobLinkId(id)) notFound();
   const store = getStore();
   const link = await store.getJobLink(id);
   if (!link || link.userId !== user.id) notFound();

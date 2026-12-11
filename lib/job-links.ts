@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { findingsOf, plain, type ExhbtDoc } from "./exhbt/blocks";
+import { looksLikeFileId } from "./exhbt/doc-files";
 import { signedFileUrl } from "./files";
 import { parseHost } from "./hosts";
 import type { MatchCandidate } from "./jobs/rank";
@@ -29,6 +30,14 @@ export type LoadedJobLink = {
   /** Where portfolio links point: "" on alex.exhbt.co.uk, "/p/alex" in development and previews. */
   base: string;
 };
+
+/**
+ * Whether an id from a request or an address can be a job link's: a UUID, as every id the store makes is
+ * (looksLikeFileId, the store's own check of that shape). Each read of a link by such an id asks this first and
+ * gives anything else its answer for a link that isn't theirs, before the store is asked: the Supabase store
+ * throws on it at the uuid column, where the stand-in only finds nothing.
+ */
+export const isJobLinkId = (id: unknown): id is string => typeof id === "string" && looksLikeFileId(id);
 
 /** The person's exhbts a job link may show: live, and within what their plan shows. */
 export async function pickableExhbts(userId: string): Promise<ExhbtRecord[]> {
@@ -100,6 +109,7 @@ export async function loadJobLink(username: string, slug: string): Promise<Loade
 
 /** The owner's preview of one of their links, on or off. No view is counted. */
 export async function loadJobLinkPreview(id: string, userId: string): Promise<LoadedJobLink | null> {
+  if (!isJobLinkId(id)) return null;
   const store = getStore();
   const link = await store.getJobLink(id);
   if (!link || link.userId !== userId) return null;

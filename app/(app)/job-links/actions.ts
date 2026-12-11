@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
 import { cleanJobIntro, EDITOR_NOT_SERVED, jobIntroProblem, nextJobPicks } from "@/lib/job-link-edit";
-import { pickableExhbts, toCandidate } from "@/lib/job-links";
+import { isJobLinkId, pickableExhbts, toCandidate } from "@/lib/job-links";
 import { fetchListing, urlProblem, type ListingResult } from "@/lib/jobs/fetch-listing";
 import { MAX_LISTING_CHARS, listingTextProblem } from "@/lib/jobs/listing-text";
 import { INTRO_MAX_CHARS } from "@/lib/jobs/rank";
@@ -31,9 +31,10 @@ async function signedIn(next = "/job-links") {
   return user;
 }
 
-/** Their link, or the list page when it isn't theirs (or is gone). */
+/** Their link, or the list page when it isn't theirs (or is gone, or the id cannot be a link's: isJobLinkId). */
 async function ownLink(id: string): Promise<{ userId: string; link: JobLink }> {
   const user = await signedIn(`/job-links/${id}`);
+  if (!isJobLinkId(id)) redirect("/job-links");
   const link = await getStore().getJobLink(id);
   if (!link || link.userId !== user.id) redirect("/job-links");
   return { userId: user.id, link };
@@ -239,8 +240,9 @@ export async function saveJobLinkPage(id: string, edit: JobLinkPageEdit): Promis
   // Only for someone the editor is served to, by /portfolio's own check: a pick not yet on the link keeps the reason
   // it is sent with (nextJobPicks), and employers read that reason on the public page.
   if ((await portfolioKind(await isAdmin(user))) !== "page") return { ok: false, error: EDITOR_NOT_SERVED };
+  if (!isJobLinkId(id)) return { ok: false, error: LINK_GONE, gone: true };
   const store = getStore();
-  const link = await store.getJobLink(String(id ?? ""));
+  const link = await store.getJobLink(id);
   if (!link || link.userId !== user.id) return { ok: false, error: LINK_GONE, gone: true };
   if (!limitsFor(await getPlan(user.id)).jobLinks) return { ok: false, error: `Changing job links comes with ${PLAN_NAMES.max}.` };
   const picks = edit && Array.isArray(edit.picks) ? edit.picks : null;
