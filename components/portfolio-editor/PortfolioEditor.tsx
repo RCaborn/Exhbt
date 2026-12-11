@@ -22,7 +22,7 @@ import { Canvas } from "./Canvas";
 import { forgetUnsaved, forgetUnsavedJobs, keepUnsaved, keepUnsavedJobs, type KeptWhy } from "./keep";
 import { watchLeaving } from "./leaving";
 import { Notices } from "./Notices";
-import { behind, hasPending, noteSaved, noteSavedAt, noteSending, registerSender } from "./pending";
+import { behind, hasPending, noteEditor, noteSaved, noteSavedAt, noteSending, registerSender } from "./pending";
 import { jobDraftsOf, jobsProblemOf, sameAsStored } from "./jobs/drafts";
 import { Workspace } from "./jobs/Workspace";
 import { JobCanvas } from "./jobs/JobCanvas";
@@ -530,9 +530,15 @@ export function PortfolioEditor({
   // Leaving by a link inside the app (a tile, the Add link, the header): words no save will get to the server (a
   // save refused or failed) reach no server, and the next visit's editor starts from what the server has. So they
   // are kept in this browser and offered back once on the next visit (startVisit's leftBehind, keep.ts, Notices.tsx).
+  // The document is told the editor is on the page, and that it has gone only after this (pending.ts, noteEditor): both
+  // useBuilder hooks above have asked for their saves as it goes by then, and leftBehind has sent those that waited.
   useEffect(() => {
     visit.here();
-    return () => visit.left();
+    noteEditor(true);
+    return () => {
+      visit.left();
+      noteEditor(false);
+    };
   }, [visit]);
 
   // A navigation the editor started is over, and the editor is still here (startVisit's `underWay`): new data for the

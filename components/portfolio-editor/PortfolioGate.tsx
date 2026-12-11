@@ -6,7 +6,7 @@ import { Component, createContext, useContext, useEffect, useState, type ErrorIn
 import { Banner } from "@astryxdesign/core/Banner";
 import { again } from "@/components/exhbt-editor/again";
 import { Button } from "@/components/ui/Button";
-import { behind, flushPending, isBehind, lastState, marginLeft, settledSaves } from "./pending";
+import { behind, flushPending, FRESH_MS, isBehind, lastState, MARGIN_STEP_MS, marginLeft, settledSaves } from "./pending";
 import type { PortfolioEditorProps } from "./PortfolioEditor";
 import { StandInPage } from "./StandIn";
 
@@ -48,10 +48,6 @@ const PortfolioEditor = dynamic(() => again(() => import("./PortfolioEditor")).t
 
 /** The longest the fallback waits for the newest state to reach the server before it reloads. */
 const FLUSH_MS = 3000;
-/** Within the clocks' margin (pending.ts, SKEW_MS), the shortest wait before data is asked for again. */
-const MARGIN_STEP_MS = 250;
-/** How long newer data is waited for before the gate says it could not be fetched. */
-const FRESH_MS = 10_000;
 
 /**
  * This address with ?builder=steps added. The development switches come off, and so does what only the

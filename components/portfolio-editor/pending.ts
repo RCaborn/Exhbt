@@ -15,6 +15,10 @@ import type { BuilderState } from "@/app/(app)/portfolio/steps";
  *    its next key. So the time of the newest save that landed is kept here, and the gate will not mount
  *    an editor on data loaded before it (`isBehind`).
  *
+ * A job link's own settings page (app/(app)/job-links/[id]/FreshGate.tsx) asks the same of its data: the
+ * editor sends a link's change it still has as it is taken off the page, after that page is first drawn,
+ * so the page waits for it (`editorMounted`) rather than show the link as it was before the change.
+ *
  * This file is in the gate's own chunk (PortfolioGate.tsx imports it), so it imports nothing of the
  * editor's: the editor registers how to send. One editor is open at a time, on the signed-in person's
  * one portfolio, so there is one slot. Everything in it is kept with the person it belongs to (`owner`)
@@ -39,6 +43,25 @@ let sender: Sender | null = null;
 let sending = 0;
 /** Each save on its way, until it is answered (settledSaves waits on all of them). */
 const onTheirWay = new Set<Promise<void>>();
+/** Whether the editor is on the page now (PortfolioEditor.tsx says so as it mounts and as it goes). */
+let editorOn = false;
+
+/**
+ * The editor is on the page (true) or has been taken off it (false). It says false only once its own saves as it goes
+ * have been asked for and noted (`noteSending`), so nothing reads "no editor, nothing on its way" in between.
+ */
+export function noteEditor(on: boolean): void {
+  editorOn = on;
+}
+
+/**
+ * Whether the editor is on the page in this document. A page that a link out of the editor brings reads true as it is
+ * first drawn: the editor is taken off the page only after that, and only then sends what it still has. So such a page
+ * waits for that save (FreshGate.tsx), and a page drawn later, with no editor on the page, asks only `isBehind`.
+ */
+export function editorMounted(): boolean {
+  return editorOn;
+}
 
 /** The editor's newest state, noted in every change before any part of the page is told. */
 export function notePending(state: BuilderState): void {
@@ -142,6 +165,11 @@ export function isBehind(who: string, loadedAt: string): boolean {
 export function marginLeft(): number {
   return savedAt === null ? 0 : Math.max(0, savedHereAt + SKEW_MS - Date.now());
 }
+
+/** Within the clocks' margin (SKEW_MS), the shortest wait before data is asked for again: the gates (PortfolioGate.tsx, FreshGate.tsx) never spin. */
+export const MARGIN_STEP_MS = 250;
+/** How long the gates wait for newer data before they say it could not be fetched. */
+export const FRESH_MS = 10_000;
 
 /** The newest state this document had for `who`, for the loading view to draw while newer data is fetched. Null for anyone else. */
 export function lastState(who: string): BuilderState | null {

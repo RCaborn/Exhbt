@@ -489,6 +489,55 @@ test.describe("Saving a job's page, whatever happens", () => {
     expect(await pickTitles(page)).toEqual([ROTA, QUEUE]);
   });
 
+  test("Link settings pressed with a change not yet saved: the settings page waits for the save, then shows it, and Save intro there keeps the editor's intro", async ({ page }) => {
+    test.slow();
+    const seeded = await openEditor(page, withLinks("settings-wait"));
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+    // Built by the development server first, so the settings page comes before useBuilder's 0.6s are up.
+    expect((await page.request.get(`/job-links/${id}`)).status()).toBe(200);
+    // This link's saves wait at the server's door.
+    const held: Route[] = [];
+    await page.route("**/*", (route) => {
+      const r = route.request();
+      if (r.method() === "POST" && r.headers()["next-action"] && (r.postData() ?? "").includes(id)) return void held.push(route);
+      return route.fallback();
+    });
+    const typed = "Typed just before Link settings.";
+    await page.evaluate(([job, text]) => window.__portfolioEditor!.api.changeJob(job, (d) => ({ ...d, intro: text })), [id, typed] as const);
+    await pickAct(page, QUEUE, "down");
+    // At once, before the change is sent: it goes as the editor goes, once the settings page has come.
+    await page.locator(`${JOB_CANVAS} [data-job-bar]`).getByRole("link", { name: /^Link settings/ }).click();
+    await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+
+    // While it is held, the page draws neither the picks nor the intro it was loaded with.
+    await expect(page.locator("form[data-ready=true]")).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Picks, in order" })).toHaveCount(0);
+    const gate = page.locator("[data-fresh-gate]");
+    await expect(gate).toHaveAttribute("data-fresh-gate", "waiting");
+    await expect(gate).toContainText("Getting the newest copy of this link");
+    // It started waiting because the editor was still on the page as it was first drawn, before the editor's last save went.
+    await expect(gate).toHaveAttribute("data-gate-start", "editor");
+    for (const r of held.splice(0)) await r.continue();
+    // Every save from here goes straight through: Save intro posts the link's id too.
+    await page.unroute("**/*");
+
+    // Once the save has landed, the page shows it.
+    await expect(page.getByRole("list", { name: "Picks, in order" }).getByRole("listitem").first()).toContainText(SURVEY);
+    await expect(page.getByLabel(/A line or two to the employer/)).toHaveValue(typed);
+    await expect(gate).toHaveAttribute("data-fresh-gate", "shown");
+
+    // Save intro there keeps the editor's intro. The page its redirect draws shows its sections at once, with no second wait.
+    await page.getByRole("button", { name: "Save intro" }).click();
+    await page.waitForURL(/saved=intro/);
+    await expect(gate).toHaveAttribute("data-gate-start", "fresh");
+    await expect(gate).toHaveAttribute("data-fresh-gate", "shown");
+    await page.goto(`/p/${seeded.username}/northfield-analyst`);
+    await expect(page.locator(`${JOB_PAGE} [data-intro]`)).toContainText(typed);
+    await expect(page.locator(`${JOB_PAGE} ol > li[data-card] h3`)).toHaveText([SURVEY, QUEUE, ROTA]);
+  });
+
   test("a change made on the link's own page in another tab: once the page's data comes again, the editor takes it in, and a change made after keeps it", async ({ page, context }) => {
     test.slow();
     await openEditor(page, withLinks("othertab"));
