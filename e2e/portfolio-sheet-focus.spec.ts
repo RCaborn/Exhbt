@@ -64,8 +64,8 @@ async function expectFocusOn(page: Page, target: Locator, what: string) {
     .toBe("on it");
 }
 
-/** How a person presses: a click with a mouse, a tap with a finger. */
-const press = (l: Locator, finger: boolean) => (finger ? l.tap() : l.click());
+/** How a person presses: a click with a mouse, a tap with a finger. With `scroll: "none"`, where it is in the window, with no scroll first. */
+const press = (l: Locator, finger: boolean, opts?: { scroll: "none" }) => (finger ? l.tap(opts) : l.click(opts));
 
 type Opener = {
   name: string;
@@ -89,7 +89,11 @@ async function pressAndClose(page: Page, o: Opener, how: "Escape" | "the close b
   const opener = o.opener(page);
   await opener.scrollIntoViewIfNeeded();
   await press(opener, finger);
-  if (o.choice) await press(choice(page, o.choice), finger);
+  // A choice is pressed where the menu opened, as a person presses it: with no scroll. Left to itself, Playwright scrolls
+  // what it is waiting on to the top of the window at its fourth try (scrollIntoView, block "start"), and the menu is
+  // still opening for the first three. That scroll moves the bar's More, and the menu with it, and the press lands on the
+  // page under the menu, which closes it (2 runs in 48, 10 Dec). "none" also checks the choice is in the window as it is.
+  if (o.choice) await press(choice(page, o.choice), finger, { scroll: "none" });
   // Strict: one press opens one of it, and a second copy on opening fails here.
   const open = o.open(page);
   await expect(open, `${o.name}: one of it is open`).toBeVisible();
