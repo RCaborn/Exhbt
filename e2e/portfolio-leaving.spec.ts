@@ -32,7 +32,8 @@ import {
  *    and shows it only once that is answered. A tab closed before the next page comes keeps them, as a full load does;
  *  - by a link to this same page, which Next fetches afresh, the same, once the page has come again;
  *  - by a full page load (the page goes, and the browser drops whatever it had not sent), what the server had not said
- *    it had is kept in this browser and offered back on the next visit, once.
+ *    it had is kept in this browser and offered back on the next visit, and on each after it until the person puts
+ *    it back or leaves it out.
  * One save at a time: the newest words are what the server keeps.
  *
  * Each test prints what it saw ("[leaving] …": every save with the address it went to and how it ended, any dialog
@@ -687,7 +688,7 @@ test.describe("A save on its way when the person leaves", () => {
     expect(facts.back, "back by the header's link, the editor opens on the newer words, with nothing to offer back").toEqual({ opened: true, shown: "The newer words", offer: null });
   });
 
-  test("by a full page load: the words the server did not get are kept in this browser and offered back once", async ({ page }) => {
+  test("by a full page load: the words the server did not get are kept in this browser and offered back", async ({ page }) => {
     await openEditor(page, fresh(FULL, "lv-inflight-load"));
     await warm(page, ["/account"]);
     const before = await valueAt(page, HEADLINE);
@@ -715,13 +716,13 @@ test.describe("A save on its way when the person leaves", () => {
     }
     // The server never had them (the browser dropped the save as the page went): the page opens on what it has…
     expect(facts.shown).toBe(before);
-    // …and offers the kept words, once.
+    // …and offers the kept words.
     expect(facts.offer).toBe("left");
     await page.locator("[data-kept-offer]").getByRole("button", { name: "Put back your last changes" }).click();
     await expect(textbox(page, HEADLINE)).toHaveValue(words);
     await waitSaved(page);
     expect(await storedHeadline(page)).toBe(words);
-    expect(await offerWhy(page), "offered once").toBe(null);
+    expect(await offerWhy(page), "put back and saved, so not offered again").toBe(null);
   });
 
   test("slower than the gate's wait, left by a link and back by the header: the editor does not open on older words while it can still land, and the newer edit is what the server keeps", async ({ page }) => {
@@ -940,7 +941,7 @@ test.describe("A link whose page cannot be fetched", () => {
 });
 
 test.describe("Words typed just before a full page load", () => {
-  test("are saved, or kept in this browser and offered back once", async ({ page }) => {
+  test("are saved, or kept in this browser and offered back", async ({ page }) => {
     await openEditor(page, fresh(FULL, "lv-load"));
     await warm(page, ["/account"]);
     const saves = watchSaves(page);
@@ -1140,7 +1141,7 @@ test.describe("A job link's page (jobs/): its changes go every way the portfolio
     }
   });
 
-  test("a reload with its change on its way: the browser drops the save, the change is kept in this browser and offered back once, and taking it stores it", async ({ page }) => {
+  test("a reload with its change on its way: the browser drops the save, the change is kept in this browser and offered back, and taking it stores it", async ({ page }) => {
     await openEditor(page, withJobLink("lv-job-reload"));
     await choosePage(page, NORTHFIELD);
     const saves = watchSaves(page);
@@ -1161,7 +1162,7 @@ test.describe("A job link's page (jobs/): its changes go every way the portfolio
     } finally {
       say("a job's change on its way, then a reload", facts);
     }
-    // The server never had it: the page opens on what it has, and offers the change, once.
+    // The server never had it: the page opens on what it has, and offers the change.
     expect(facts.shown).toEqual([QUEUE, SURVEY, ROTA]);
     expect(facts.offer).toBe("left");
     await page.locator("[data-kept-offer]").getByRole("button", { name: "Put back your last changes" }).click();
@@ -1171,7 +1172,7 @@ test.describe("A job link's page (jobs/): its changes go every way the portfolio
     await waitReady(page);
     await choosePage(page, NORTHFIELD);
     expect(await pickTitles(page)).toEqual([QUEUE, ROTA]);
-    expect(await offerWhy(page), "offered once").toBe(null);
+    expect(await offerWhy(page), "put back and saved, so not offered again").toBe(null);
   });
 });
 

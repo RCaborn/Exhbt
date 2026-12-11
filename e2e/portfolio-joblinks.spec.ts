@@ -439,7 +439,7 @@ test.describe("Editing a job's page", () => {
 });
 
 test.describe("Saving a job's page, whatever happens", () => {
-  test("after the site was updated under the tab, a job link's change is kept in this browser and offered back once after the reload", async ({ page }) => {
+  test("after the site was updated under the tab, a job link's change is kept in this browser and offered back after the reload", async ({ page }) => {
     test.slow();
     await openEditor(page, withLinks("stale"), { query: "?save=stale" });
     await choosePage(page, NORTHFIELD);
@@ -459,7 +459,34 @@ test.describe("Saving a job's page, whatever happens", () => {
     await expect(offer).toHaveCount(0);
     expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
     await waitSaved(page);
-    // Offered once, and stored.
+    // Put back and stored, so not offered again.
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    await settle(page);
+    await expect(page.locator("[data-kept-offer]")).toHaveCount(0);
+  });
+
+  test("a job link's kept change is still offered after a visit elsewhere, and Put back stores it", async ({ page }) => {
+    test.slow();
+    await openEditor(page, withLinks("stale-again"), { query: "?save=stale" });
+    await choosePage(page, NORTHFIELD);
+    await pickAct(page, QUEUE, "down");
+    await expect(saveState(page)).toHaveAttribute("data-save", "stale");
+    // The reload, without ?save=stale: the change is offered.
+    await page.goto("/portfolio");
+    await waitReady(page);
+    const offer = page.locator("[data-kept-offer]");
+    await expect(offer).toHaveAttribute("data-kept-why", "stale");
+    // Away by a link without a choice, and back: still offered.
+    await page.getByRole("link", { name: "Account", exact: true }).first().click();
+    await page.waitForURL(/\/account$/);
+    await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    await expect(offer).toHaveAttribute("data-kept-why", "stale");
+    await offer.getByRole("button", { name: "Put back the changes from before the reload" }).click();
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    await waitSaved(page);
     await reloadOn(page, NORTHFIELD);
     expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
     await settle(page);

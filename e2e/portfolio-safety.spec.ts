@@ -207,4 +207,33 @@ test.describe("Leaving while a save is refused", () => {
     // Still over the limit, so still not saved, and the status says why.
     await expect(saveState(page)).toHaveAttribute("data-save", "invalid");
   });
+
+  test("kept words are offered on every visit until the person puts them back or leaves them out", async ({ page }) => {
+    const f = fresh(FULL, "leftagain");
+    await openEditor(page, f);
+    expect((await page.request.get("/account")).status()).toBe(200);
+    const thirteen = "One two three four five six seven eight nine ten eleven twelve thirteen";
+    await typeIn(page, "profile.headline", thirteen);
+    await expect(saveState(page)).toHaveAttribute("data-save", "invalid");
+    /** Away by the header's Account link, and back by its Your portfolio. */
+    const awayAndBack = async () => {
+      await page.getByRole("link", { name: "Account", exact: true }).first().click();
+      await page.waitForURL(/\/account$/);
+      await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+      await waitReady(page);
+    };
+    await awayAndBack();
+    const offer = page.locator("[data-kept-offer]");
+    await expect(offer).toHaveAttribute("data-kept-why", "left");
+    // Away again without a choice: a visit elsewhere does not take the kept words out.
+    await awayAndBack();
+    await expect(offer).toHaveAttribute("data-kept-why", "left");
+    // Left out: gone, and not offered again.
+    await offer.getByRole("button", { name: "Leave them out" }).click();
+    await expect(offer).toHaveCount(0);
+    await awayAndBack();
+    await settle(page);
+    await expect(offer).toHaveCount(0);
+    expect(await valueAt(page, "profile.headline")).toBe("Operations analyst, food service and retail");
+  });
 });

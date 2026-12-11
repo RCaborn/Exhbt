@@ -529,7 +529,8 @@ export function PortfolioEditor({
 
   // Leaving by a link inside the app (a tile, the Add link, the header): words no save will get to the server (a
   // save refused or failed) reach no server, and the next visit's editor starts from what the server has. So they
-  // are kept in this browser and offered back once on the next visit (startVisit's leftBehind, keep.ts, Notices.tsx).
+  // are kept in this browser and offered back on the next visits until they are put back or left out (startVisit's
+  // leftBehind, keep.ts, Notices.tsx).
   // The document is told the editor is on the page, and that it has gone only after this (pending.ts, noteEditor): both
   // useBuilder hooks above have asked for their saves as it goes by then, and leftBehind has sent those that waited.
   useEffect(() => {
