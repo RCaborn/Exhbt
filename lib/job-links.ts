@@ -113,15 +113,20 @@ export async function loadJobLink(username: string, slug: string): Promise<Loade
   return loaded;
 }
 
-/** The owner's preview of one of their links, on or off. No view is counted. */
-export async function loadJobLinkPreview(id: string, userId: string): Promise<LoadedJobLink | null> {
+/**
+ * The owner's preview of one of their links, on or off. No view is counted. Null when the id is not one of their
+ * links (someone else's, gone, or one no link can have: isJobLinkId), which the preview answers as not found, as the
+ * link's own page does; "empty" when the link is theirs but there is nothing to draw (none of its exhbts is live, or
+ * they have no username yet, which publishing needs).
+ */
+export async function loadJobLinkPreview(id: string, userId: string): Promise<LoadedJobLink | "empty" | null> {
   if (!isJobLinkId(id)) return null;
   const store = getStore();
   const link = await store.getJobLink(id);
   if (!link || link.userId !== userId) return null;
   const { username } = await store.getPortfolioProfile(userId);
-  if (!username) return null;
-  return assemble(link, username);
+  if (!username) return "empty";
+  return (await assemble(link, username)) ?? "empty";
 }
 
 /**

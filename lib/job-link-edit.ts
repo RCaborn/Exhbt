@@ -17,10 +17,12 @@ export type PicksVerdict = { ok: true; picks: JobLinkPick[] } | { ok: false; err
 
 /**
  * What the save says to someone the one-page editor is not served to (lib/portfolio-kind-server.ts, the check
- * /portfolio makes to serve it): the save is the editor's own, so it turns them away before reading anything.
- * An editor left open after the switch went back to "steps" shows it after "Not saved.".
+ * /portfolio makes to serve it): the save is the editor's own, so it turns them away before the link, or anything
+ * of it, is read (who is signed in, and whether they are an admin, are read first: the check needs both). An editor
+ * left open after the switch went back to "steps" shows it after "Not saved.", with no Retry, which would be turned
+ * away the same (components/portfolio-editor/ui/SaveStatus.tsx): a reload gives them the step builder.
  */
-export const EDITOR_NOT_SERVED = "The new portfolio editor isn't on for you.";
+export const EDITOR_NOT_SERVED = "The new portfolio editor isn't on for you. Reload the page.";
 
 /** What the save says when a list of picks breaks a rule. A page drawn by the editor never sends one. */
 export const PICK_ERRORS = {

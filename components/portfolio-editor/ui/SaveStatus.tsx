@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Text } from "@astryxdesign/core/Text";
 import { Said } from "@/components/exhbt-editor/ui/Said";
 import { Button } from "@/components/ui/Button";
+import { EDITOR_NOT_SERVED } from "@/lib/job-link-edit";
 import { usePortfolioApi, usePortfolioData, usePortfolioSave, usePortfolioState, usePortfolioUi, useRuntime } from "../runtime";
 
 /** What the status says when the site was updated under this tab: its save action is gone (a deploy or a rollback since it was opened). */
@@ -14,7 +15,9 @@ export const STALE_EDITOR = "The site was updated. Reload to carry on.";
  * and "Saved · live" when visitors can see the page, so a word going public as it saves is never a
  * surprise; "Saving…" while a change waits or is on its way. When the rules refuse what is on the page,
  * "Not saved:" with the first problem and "Show me", which goes to its field. When a save fails, "Not
- * saved" with what went wrong and Retry; after a deploy or a rollback, the words to reload and Reload.
+ * saved" with what went wrong and Retry; after a deploy or a rollback, the words to reload and Reload. A save
+ * turned away because the editor is no longer served to the person (EDITOR_NOT_SERVED) has no Retry, which
+ * would be turned away the same: its words say to reload the page.
  *
  * What a screen reader hears is separate from what is drawn, in one live region that is there from the
  * start: only a failure, and the recovery after one. The routine "Saving…" and "Saved" stay on screen
@@ -70,7 +73,7 @@ export function SaveStatus(): ReactNode {
           <Button size="sm" onClick={() => api.jumpTo(firstIssue)}>
             Show me
           </Button>
-        ) : status.kind === "error" ? (
+        ) : status.kind === "error" && status.message !== EDITOR_NOT_SERVED ? (
           <Button size="sm" variant="danger" onClick={() => rt.retry()}>
             Retry
           </Button>

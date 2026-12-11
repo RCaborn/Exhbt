@@ -203,6 +203,8 @@ export async function setJobLinkStatus(id: string, status: "live" | "off") {
 
 export async function deleteJobLink(id: string) {
   const user = await signedIn("/job-links");
+  // An id that cannot be a link's gets ownLink's answer before the store is asked: the Supabase store throws on it.
+  if (!isJobLinkId(id)) redirect("/job-links");
   await getStore().deleteJobLink(id, user.id);
   revalidatePath("/job-links");
   redirect("/portfolio#job-links");
@@ -229,7 +231,8 @@ const LINK_GONE = "This job link has gone. Reload the page to see your links.";
  * The portfolio editor's save for one job link, its page edited where it sits (decision 0031): the picks in
  * their new order, with any taken out or picked, and the intro. It is the editor's alone, so it answers
  * EDITOR_NOT_SERVED to anyone the editor is not served to, by the check /portfolio makes to serve it, before
- * it reads anything: while the switch is at "steps", a request built by hand gets no further than that. The
+ * the link, or anything of it, is read (the session and the person's role are read first: that check needs
+ * them): while the switch is at "steps", a request built by hand gets no further than that. The
  * editor sends it as it sends the portfolio, the newest whole state shortly after the last change, so the
  * rules are checked on the whole of it here: their own link, a plan with job links, an exhbt added only
  * while it is live, each once, at most EXHBTS_PER_JOB_LINK, a pick's reason the link's own, never the request's

@@ -22,6 +22,7 @@ import {
   picker,
   rail,
   saveState,
+  seed,
   setKind,
   settle,
   signIn,
@@ -916,6 +917,26 @@ test.describe("What the server refuses", () => {
     await expect(page.locator(JOB_PAGE)).not.toContainText(LIBRARY);
   });
 
+  test("an editor left open once it is no longer served to its owner says to reload the page, with no Retry, and the link is as it was", async ({ page }) => {
+    const f = withLinks("notserved");
+    await openEditor(page, f);
+    await choosePage(page, NORTHFIELD);
+    // The development kind cookie removed under the open editor, as the switch going back to "steps" does on the live site.
+    await page.context().clearCookies({ name: PORTFOLIO_KIND_COOKIE });
+    await pickAct(page, QUEUE, "down");
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    await expect(saveState(page)).toHaveAttribute("data-save", "error");
+    await expect(saveState(page)).toContainText(EDITOR_NOT_SERVED);
+    // Retry would send the same save to the same refusal: the status has none, and its words say what to do instead.
+    await expect(saveState(page).getByRole("button", { name: "Retry" })).toHaveCount(0);
+    await expect(saveState(page)).toContainText("Reload the page.");
+    // Nothing was stored: the employer's page has the picks in their old order (a second tab, so the editor is not left).
+    const visitor = await page.context().newPage();
+    await visitor.goto(`/p/${f.username}/northfield-analyst`);
+    await expect(visitor.locator(`${JOB_PAGE} ol > li[data-card] h3`)).toHaveText([QUEUE, SURVEY, ROTA]);
+    await visitor.close();
+  });
+
   test("a job link the server refuses does not stop another link's change being saved", async ({ page }) => {
     test.slow();
     const seeded = await openEditor(page, withLinks("refused-other"));
@@ -943,6 +964,63 @@ test.describe("What the server refuses", () => {
     await expect.poll(async () => (await page.request.get(`/p/${seeded.username}/${slugOf(order[1]!)}`)).text()).toContain("Saved past a refusal.");
     // The refused link's page is as it was: none of the picks it was sent.
     expect(await (await page.request.get(`/p/${seeded.username}/${slugOf(order[0]!)}`)).text()).not.toContain(POSTER);
+  });
+});
+
+/*
+ * A link's preview (/job-links/<id>/preview, "Preview the page" on the link's settings page), which the live site has
+ * today. It is the same at both settings, so these run at "steps", as the live site is: no development kind cookie.
+ */
+test.describe("A job link's preview", () => {
+  /** A link's id, by its name in the step builder's Job links (the live site's /portfolio). */
+  const idAtSteps = async (page: Page, name: string) => {
+    const href = await page.locator("#job-links").getByRole("link", { name, exact: true }).getAttribute("href");
+    expect(href).toMatch(/^\/job-links\/[0-9a-f-]{36}$/);
+    return href!.slice("/job-links/".length);
+  };
+
+  /** What a preview address answers when it is not one of the signed-in person's links: not found, and nothing of the link. */
+  const notFoundAt = async (page: Page, path: string) => {
+    const res = await page.goto(path);
+    expect(res?.status(), path).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+    await expect(page.getByText("Nothing to show yet")).toHaveCount(0);
+    await expect(page.getByText("Northfield Foods")).toHaveCount(0);
+  };
+
+  test("is its owner's alone: a mistyped address, one that cannot be a link's and another person's link are not found", async ({ page }) => {
+    const theirs = withLinks("prev-theirs");
+    await seed(page, theirs);
+    await signIn(page, theirs.username);
+    const theirLink = await idAtSteps(page, NORTHFIELD);
+    // Its owner sees the employer's page.
+    const own = await page.goto(`/job-links/${theirLink}/preview`);
+    expect(own?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1, name: `For ${NORTHFIELD}` })).toBeVisible();
+    // Mistyped: shaped like a link's id but no link has it (its last digit changed), and an address that cannot be an id.
+    await notFoundAt(page, `/job-links/${theirLink.slice(0, -1)}${theirLink.endsWith("0") ? "1" : "0"}/preview`);
+    await notFoundAt(page, "/job-links/northfield-analyst/preview");
+
+    // Another person, signed in on Max.
+    await page.context().clearCookies();
+    const other = fresh(fullFixture("x", null, "max"), "prev-other");
+    await seed(page, other);
+    await signIn(page, other.username);
+    await notFoundAt(page, `/job-links/${theirLink}/preview`);
+  });
+
+  test("of their own link with none of its exhbts live says there is nothing to show yet", async ({ page }) => {
+    // Every exhbt a draft, the link's picks among them: the link is theirs, and nothing on it is live.
+    const f = withLinks("prev-none");
+    f.exhbts = f.exhbts.map((e) => ({ ...e, draft: true }));
+    await seed(page, f);
+    await signIn(page, f.username);
+    const id = await idAtSteps(page, NORTHFIELD);
+    const res = await page.goto(`/job-links/${id}/preview`);
+    expect(res?.status()).toBe(200);
+    await expect(page.getByRole("status").filter({ hasText: "Nothing to show yet: none of this link's exhbts is live." })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to editing" })).toHaveAttribute("href", `/job-links/${id}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toHaveCount(0);
   });
 });
 

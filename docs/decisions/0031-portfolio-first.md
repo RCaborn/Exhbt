@@ -425,6 +425,8 @@ Each release goes to `main` by a pull request the main session opens, safe with 
 | **R3, trial, then on** | Rory and Alex on a laptop and an iPhone; then `EXHBT_PORTFOLIO=page` | Everyone | `/api/health` says `"portfolio": "page"` |
 | **R4, clean-up, a week later** | The default becomes `page`; the step builder, `frame`, the list's body and the switch go; the old specs' useful checks move | Nothing changes | The suite green without the old builder |
 
+Amended 11 Dec 2026: R3 is not the trial and the variable alone. The switch goes on only once each step under R3 in `docs/briefs/portfolio-first/README.md` ("How each release is verified") is done, in order, the trial first; `EXHBT_PORTFOLIO=page` comes after the others, set in the Cloudflare dashboard, never in `wrangler.jsonc`.
+
 The build starts once the new exhbt editor is on for everyone (Rory's decision; the change is ready on `switch-on-page-editor`); only the hotfix goes before. The removal of the classic exhbt editor (`docs/briefs/edit-on-page/r5-p-remove-classic.md`) and brief H edit the same files: they are never in flight together. `EXHBT_TOOL_HOST` (the move to `app.exhbt.co.uk`, which signs everyone out once) is never switched on in the same week as `EXHBT_PORTFOLIO`.
 
 ## Visitors' pages stay as they are
