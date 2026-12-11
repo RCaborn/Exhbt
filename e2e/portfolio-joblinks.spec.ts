@@ -454,12 +454,23 @@ test.describe("Editing a job's page", () => {
 test.describe("Saving a job's page, whatever happens", () => {
   test("after the site was updated under the tab, a job link's change is kept in this browser and offered back after the reload", async ({ page }) => {
     test.slow();
-    await openEditor(page, withLinks("stale"), { query: "?save=stale" });
+    const seeded = await openEditor(page, withLinks("stale"), { query: "?save=stale" });
     await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
     await pickAct(page, QUEUE, "down");
     expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
     await expect(saveState(page)).toHaveAttribute("data-save", "stale");
     await expect(saveState(page)).toContainText("The site was updated. Reload to carry on.");
+    // Kept in this browser before the reload, as the save could not be made: this person's, kept because the site was
+    // updated, and the one link that changed, with the move.
+    const kept = await page.evaluate(
+      () => JSON.parse(window.localStorage.getItem("exhbt-portfolio-unsaved-jobs") ?? "null") as { owner?: string; why?: string; jobs?: Record<string, { picks: { exhbtId: string }[] }> } | null,
+    );
+    expect(kept, "kept in this browser before the reload").not.toBeNull();
+    expect(kept!.owner).toBe(seeded.userId);
+    expect(kept!.why).toBe("stale");
+    expect(Object.keys(kept!.jobs ?? {})).toEqual([id]);
+    expect(kept!.jobs![id]!.picks.map((p) => p.exhbtId)).toEqual([seeded.ids.survey, seeded.ids.queue, seeded.ids.rota]);
 
     // The reload, without ?save=stale (it would stay in the address): the server never had the move.
     await page.goto("/portfolio");
