@@ -1098,9 +1098,18 @@ async function pickAct(page: Page, title: string, act: "up" | "down" | "remove")
 /** The link's own settings page, from the link across the top of its page. */
 const settingsLink = (page: Page) => page.locator(`${JOB_CANVAS} [data-job-bar]`).getByRole("link", { name: /^Link settings/ });
 
-/** Back to /portfolio by the browser's Back, past the settings page however many entries it made. */
+/**
+ * Back to /portfolio by the browser's Back, past the settings page however many entries it made. After each Back the
+ * editor is given up to 10s to come before the address is read again. A Back pressed just as the settings page has
+ * fetched its newest copy of the link (FreshGate) goes to /portfolio, but Next then draws that copy and writes the
+ * settings page's address over /portfolio's until /portfolio has come (0.4 to 0.7s in development). Read at that
+ * moment, the address said the settings page, and a second Back went past the editor, out of the app.
+ */
 async function backToTheEditor(page: Page) {
-  for (let i = 0; i < 3 && new URL(page.url()).pathname !== "/portfolio"; i++) await page.goBack();
+  for (let i = 0; i < 3 && new URL(page.url()).pathname !== "/portfolio"; i++) {
+    await page.goBack();
+    await page.locator(READY).waitFor({ state: "attached", timeout: 10_000 }).catch(() => {});
+  }
   await waitReady(page);
 }
 
