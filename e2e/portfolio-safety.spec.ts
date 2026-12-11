@@ -237,3 +237,44 @@ test.describe("Leaving while a save is refused", () => {
     expect(await valueAt(page, "profile.headline")).toBe("Operations analyst, food service and retail");
   });
 });
+
+test.describe("Kept changes on a shared computer", () => {
+  /** The two places the editor keeps what the server may not have (components/portfolio-editor/keep.ts). */
+  const KEPT = ["exhbt-portfolio-unsaved", "exhbt-portfolio-unsaved-jobs"];
+
+  test("Log out takes this person's kept changes out of the browser", async ({ page }) => {
+    const seeded = await openEditor(page, fresh(FULL, "logout-kept"));
+    expect((await page.request.get("/account")).status()).toBe(200);
+    const thirteen = "One two three four five six seven eight nine ten eleven twelve thirteen";
+    await typeIn(page, "profile.headline", thirteen);
+    await expect(saveState(page)).toHaveAttribute("data-save", "invalid");
+    // Away by the header's Account link: the words the rules refused are kept as the editor goes.
+    await page.getByRole("link", { name: "Account", exact: true }).first().click();
+    await page.waitForURL(/\/account$/);
+    // A job link's kept drafts beside them, in the shape the editor keeps them.
+    await page.evaluate(
+      ([key, owner]) => window.localStorage.setItem(key, JSON.stringify({ owner, at: Date.now(), jobs: {}, why: "left" })),
+      [KEPT[1]!, seeded.userId] as const,
+    );
+    const kept = () => page.evaluate((keys) => keys.map((k) => window.localStorage.getItem(k)), KEPT);
+    expect((await kept())[0], "kept as the editor went").not.toBeNull();
+    await page.getByRole("button", { name: "Log out", exact: true }).click();
+    await page.waitForURL(/\/login/);
+    expect(await kept()).toEqual([null, null]);
+  });
+
+  test("someone else's kept changes are neither offered nor taken out", async ({ page }) => {
+    const other = "00000000-0000-4000-8000-000000000000";
+    await page.goto("/login");
+    await page.evaluate(
+      ([key, owner]) => window.localStorage.setItem(key, JSON.stringify({ owner, at: Date.now(), state: { profile: {}, arrangement: { order: [], sections: [] } }, why: "left" })),
+      [KEPT[0]!, other] as const,
+    );
+    await openEditor(page, fresh(FULL, "not-mine"));
+    await settle(page);
+    await expect(page.locator("[data-kept-offer]")).toHaveCount(0);
+    const kept = await page.evaluate((key) => window.localStorage.getItem(key), KEPT[0]!);
+    expect(kept, "the other person's entry is still there").not.toBeNull();
+    expect(JSON.parse(kept!).owner).toBe(other);
+  });
+});
