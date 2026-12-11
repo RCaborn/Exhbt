@@ -17,7 +17,7 @@ import { demoHomeProjects } from "@/lib/exhbt";
 import { exhbtSummary } from "@/lib/exhbt/blocks";
 import { headlineFor } from "@/lib/exhbt/headline";
 import { liveLine } from "@/lib/exhbt/publish-words";
-import { BILLING_PERIOD, PLAN_NAMES, PRICES } from "@/lib/entitlements";
+import { PLAN_NAMES, priceEach } from "@/lib/entitlements";
 import { APP_HOST, portfolioHost } from "@/lib/hosts";
 import { canClaimUsername, canPublish } from "@/lib/plan-rules";
 import "@/components/lab/finish/finish.css";
@@ -41,7 +41,7 @@ function wordsFor(): FinishWords {
   const link = sample.exhbtAddress(e.slug);
   const headline = headlineFor(e.doc);
   const premium = PLAN_NAMES.premium;
-  const price = PRICES.premium;
+  const price = priceEach("premium");
   const free = canPublish("free", [], "lab");
   const address = canClaimUsername("free");
   return {
@@ -71,7 +71,7 @@ function wordsFor(): FinishWords {
       reason: free.ok ? "" : free.reason,
       address: address.ok ? "" : address.reason,
       plan: premium,
-      upgrade: `Upgrade to ${premium}${price ? ` (${price} a ${BILLING_PERIOD})` : ""}`,
+      upgrade: `Upgrade to ${premium}${price ? ` (${price})` : ""}`,
       exampleHost: portfolioHost("yourname"),
     },
   };

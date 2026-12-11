@@ -10,7 +10,7 @@ import { Page, PageSection } from "@/components/ui/Page";
 import { portfolioHost } from "@/lib/hosts";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
-import { BILLING_PERIOD, PLAN_NAMES, PRICES, planFeatures, type Plan } from "@/lib/entitlements";
+import { PLAN_NAMES, PRICES, billingPeriod, planFeatures, priceEach, type Plan } from "@/lib/entitlements";
 import { FREE_STAYS_PRIVATE, PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { getPlan } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
@@ -138,7 +138,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   <Button type="submit" variant="primary">Manage billing</Button>
                 </form>
                 <form action={openPortal.bind(null, true)}>
-                  <Button type="submit">{`Switch to ${PLAN_NAMES[other]} (${PRICES[other]} a ${BILLING_PERIOD})`}</Button>
+                  <Button type="submit">{`Switch to ${PLAN_NAMES[other]} (${priceEach(other)})`}</Button>
                 </form>
               </div>
             </>
@@ -150,7 +150,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   <Card padding={5} className="flex grow flex-col">
                     <h3>{PLAN_NAMES[p]}</h3>
                     <p className="mt-1 text-graphite">
-                      <span className="font-mono text-ink">{PRICES[p]}</span> a {BILLING_PERIOD}
+                      <span className="font-mono text-ink">{PRICES[p]}</span> a {billingPeriod(p)}
                     </p>
                     <FeatureList items={planFeatures(p)} className="mt-3 text-sm" />
                     <form action={startCheckout.bind(null, p)} className="mt-auto pt-5">

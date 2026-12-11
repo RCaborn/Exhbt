@@ -13,7 +13,7 @@ import { ProjectView } from "@/components/portfolio/ProjectView";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
 import { demoExhbts, demoHomeProjects, demoOwner, demoPortfolio } from "@/lib/exhbt";
-import { BILLING_PERIOD, JOB_LINKS_LIVE, ORIGINALITY_CHECK_LIVE, PLAN_NAMES, PRICES } from "@/lib/entitlements";
+import { JOB_LINKS_LIVE, ORIGINALITY_CHECK_LIVE, PLAN_NAMES, PRICES, billingPeriod, priceEach } from "@/lib/entitlements";
 import { portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { marketingFeatures } from "@/lib/marketing-features";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
@@ -77,8 +77,7 @@ export default async function Home() {
       a: (
         <>
           Not to start. The roadmap is free, and on {PLAN_NAMES.free} you can try an exhbt and preview your portfolio. You pay to
-          publish at your address: {PLAN_NAMES.premium} is {PRICES.premium} a {BILLING_PERIOD} and {PLAN_NAMES.max} is{" "}
-          {PRICES.max} a {BILLING_PERIOD}.
+          publish at your address: {PLAN_NAMES.premium} is {priceEach("premium")} and {PLAN_NAMES.max} is {priceEach("max")}.
         </>
       ),
     },
@@ -268,7 +267,7 @@ export default async function Home() {
             <Plan
               name={PLAN_NAMES.premium}
               price={PRICES.premium}
-              per={BILLING_PERIOD}
+              per={billingPeriod("premium")}
               badge={sell || closed ? undefined : "Coming soon"}
               features={marketingFeatures("premium")}
               href={sell ? "/account/billing" : "/pricing#premium"}
@@ -278,7 +277,7 @@ export default async function Home() {
             <Plan
               name={PLAN_NAMES.max}
               price={PRICES.max}
-              per={BILLING_PERIOD}
+              per={billingPeriod("max")}
               badge={sell || closed ? undefined : "Coming soon"}
               features={marketingFeatures("max")}
               href={sell ? "/account/billing" : "/pricing#max"}

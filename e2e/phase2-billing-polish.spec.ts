@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import Stripe from "stripe";
-import { BILLING_PERIOD, ENTITLEMENTS, PLAN_NAMES, PRICES } from "../lib/entitlements";
+import { ENTITLEMENTS, PLAN_NAMES, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
 import { ADD, DRAFT_WITH_AI } from "./add-exhbt";
 import { openPublishSheet, signInAs, startFromScratch } from "./editor";
 import { uniqueBytes } from "./unique-bytes";
@@ -71,7 +71,7 @@ test.describe("Upgrade at the point of need", () => {
     await openPublishSheet(page);
     const prompt = page.getByTestId("upgrade-prompt");
     await expect(prompt).toContainText(`Publishing to your own link comes with ${PLAN_NAMES.premium}.`);
-    const upgrade = prompt.getByRole("link", { name: `Upgrade to ${PLAN_NAMES.premium} (${PRICES.premium} a ${BILLING_PERIOD})` });
+    const upgrade = prompt.getByRole("link", { name: `Upgrade to ${PLAN_NAMES.premium} (${priceEach("premium")})` });
     await expect(upgrade).toHaveAttribute("href", "/account/billing");
     await expect(prompt.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
     await upgrade.click();
@@ -105,7 +105,7 @@ test.describe("Pricing with Phase 2 on", () => {
     }
     for (const p of ["premium", "max"] as const) {
       const card = page.locator(`section#${p}`);
-      await expect(card).toContainText(`${PRICES[p]}a ${BILLING_PERIOD}`);
+      await expect(card).toContainText(`${PRICES[p]}a ${billingPeriod(p)}`);
       await expect(card.getByRole("link", { name: `Choose ${PLAN_NAMES[p]}` })).toHaveAttribute("href", "/account/billing");
       await expect(card.getByText("An originality check when you publish (coming soon)")).toBeVisible();
       await expect(card.getByText("Join the waitlist")).toHaveCount(0);

@@ -163,17 +163,32 @@ export function roadmapLimitMessage(plan: Plan): string {
 }
 
 /**
- * Prices (Rory, 12 Nov 2026: £9 and £15; made yearly by the founders, 16 Nov 2026). A launch or new-joiner discount would be a Stripe
- * promotion code on top of these, not a different figure here. Billed per BILLING_PERIOD.
+ * Prices. Rory, 12 Nov 2026, set £9 and £15, and the founders made both yearly on 16 Nov 2026.
+ * Alex, 11 Dec 2026, set Max at £20 a month. Premium stays £9 a year. A launch or new-joiner
+ * discount is a Stripe promotion code on top of these, not a different figure here.
  */
-export const PRICES: Partial<Record<Plan, string>> = { free: "£0", premium: "£9", max: "£15" };
+export const PRICES: Partial<Record<Plan, string>> = { free: "£0", premium: "£9", max: "£20" };
 /**
- * Paid plans are billed once a year (founders, 16 Nov 2026: Premium £9 a year, Max £15 a year).
- * Every "a year" on the site, in emails and in the terms reads this. The two Stripe prices must be
- * yearly recurring prices (LAUNCH.md). Roadmap refreshes stay a rolling 30-day allowance: that is
- * a usage limit, not the billing period.
+ * How often each paid plan is charged. Premium yearly, Max monthly (Alex, 11 Dec 2026).
+ * Every price on the site, in emails and in the terms reads this with PRICES. The Stripe price
+ * for a plan uses this interval (LAUNCH.md). Checkout does not set an interval itself.
+ * Roadmap refreshes stay a rolling 30-day allowance: that is a usage limit, not the billing period.
  */
-export const BILLING_PERIOD = "year";
+export const BILLING_PERIODS = { premium: "year", max: "month" } as const;
+
+export type BillingPeriod = (typeof BILLING_PERIODS)[keyof typeof BILLING_PERIODS];
+
+export function billingPeriod(plan: "premium" | "max"): BillingPeriod {
+  return BILLING_PERIODS[plan];
+}
+
+/** "£9 a year", "£20 a month", or "£0". Missing plans return nothing. */
+export function priceEach(plan: Plan): string | undefined {
+  const price = PRICES[plan];
+  if (!price) return undefined;
+  if (plan !== "premium" && plan !== "max") return price;
+  return `${price} a ${BILLING_PERIODS[plan]}`;
+}
 
 function refreshes(n: number): string {
   return n === 1 ? "1 roadmap refresh a month" : `${n} roadmap refreshes a month`;
