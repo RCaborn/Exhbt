@@ -589,6 +589,50 @@ test.describe("Saving a job's page, whatever happens", () => {
     expect(await pickTitles(page)).toEqual([ROTA, QUEUE]);
   });
 
+  test("a change made on the link's own page in another tab is taken in when the person comes back to the editor's tab; Undo never puts back what it replaced, and a change made after keeps it", async ({ page, context }) => {
+    test.slow();
+    const seeded = await openEditor(page, withLinks("backtotab"));
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+    // A move, saved: a step Undo could take back, from before the other tab's change.
+    await pickAct(page, QUEUE, "down");
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    await waitSaved(page);
+    expect(await undoLabel(page)).toBe(`moved ${QUEUE}`);
+
+    // The person goes to another tab (the browser says this one is hidden), and takes SURVEY out on the link's own page there.
+    const show = (v: "hidden" | "visible") =>
+      page.evaluate((s) => {
+        Object.defineProperty(document, "visibilityState", { value: s, configurable: true });
+        Object.defineProperty(document, "hidden", { value: s === "hidden", configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, v);
+    await show("hidden");
+    const away = Date.now();
+    const other = await context.newPage();
+    await other.goto(`/job-links/${id}`);
+    await other.getByRole("button", { name: `Remove ${SURVEY}` }).click();
+    await expect(other.getByRole("list", { name: "Picks, in order" }).getByRole("listitem")).toHaveCount(2);
+    await other.close();
+
+    // Back after more than a glance away: the editor asks for the page's data again, and takes the link in as the other tab saved it.
+    await page.waitForTimeout(Math.max(0, away + 2500 - Date.now()));
+    await show("visible");
+    await expect.poll(() => pickTitles(page), { timeout: 20_000 }).toEqual([QUEUE, ROTA]);
+    // Undo has none of that link's steps from before it, so it never puts SURVEY back over the other tab's change.
+    await page.locator(`${READY} #pe-heading`).focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    expect((await jobsNow(page))[id]!.picks.map((p) => p.exhbtId)).toEqual([seeded.ids.queue, seeded.ids.rota]);
+    expect(await pickTitles(page)).toEqual([QUEUE, ROTA]);
+    expect(await undoLabel(page)).toBeNull();
+    // A change made here now is made to that, never over it.
+    await pickAct(page, ROTA, "up");
+    expect(await pickTitles(page)).toEqual([ROTA, QUEUE]);
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([ROTA, QUEUE]);
+  });
+
   test("paragraphs typed in the editor's intro survive a save of the intro on the link's own settings page", async ({ page }) => {
     test.slow();
     const f = withLinks("introparas");

@@ -899,6 +899,51 @@ test.describe("A link to this same page (the header's Your portfolio, on /portfo
     expect(facts.laterSaved, "and so is what is typed after").toBe(true);
     expect(facts.stored).toBe("Typed after the link to this page");
   });
+
+  test("with the page's data asked for again as the person came back to the tab and still coming: words typed after the link wait for its page, then go", async ({ page }) => {
+    // A job link on Max: coming back to the tab after two seconds or more away asks for the page's data again (PortfolioEditor.tsx).
+    await openEditor(page, withJobLink("lv-same-back"));
+    const show = (v: "hidden" | "visible") =>
+      page.evaluate((s) => {
+        Object.defineProperty(document, "visibilityState", { value: s, configurable: true });
+        Object.defineProperty(document, "hidden", { value: s === "hidden", configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, v);
+    const saves = watchSaves(page);
+    const again = await hold(page, isGoingTo(/^\/portfolio$/));
+    const words = "Typed while the page was coming again";
+    const facts: Record<string, unknown> = {};
+    try {
+      await show("hidden");
+      await page.waitForTimeout(2_500);
+      await show("visible");
+      // The page's data, asked for again, is slow to come.
+      await expect.poll(() => again.held.length, { timeout: 10_000 }).toBe(1);
+      // The link to this page goes ahead of that request, and its page is slow to come too.
+      await yourPortfolio(page).click();
+      await expect.poll(() => again.held.length, { timeout: 10_000 }).toBe(2);
+      // Words typed meanwhile: their save is asked for while the link's page is coming.
+      await typeIn(page, HEADLINE, words);
+      await expect(saveState(page)).toHaveAttribute("data-save", "saving");
+      await page.waitForTimeout(1_000);
+      facts.sentWhileItWasComing = told(saves);
+      await again.release();
+      facts.saved = await waitSaved(page)
+        .then(() => true)
+        .catch(() => false);
+      // What the server has, once they have landed (a save that never answers would hold the next page).
+      if (facts.saved) {
+        await settled(saves);
+        facts.saves = told(saves);
+        facts.stored = await storedHeadline(page);
+      }
+    } finally {
+      say("a link to this page while the page's data asked for again is coming", facts);
+    }
+    expect(facts.sentWhileItWasComing, "nothing was sent while the page was coming").toEqual([]);
+    expect(facts.saved, "once the page had come, the words went and landed").toBe(true);
+    expect(facts.stored).toBe(words);
+  });
 });
 
 test.describe("A link whose page cannot be fetched", () => {

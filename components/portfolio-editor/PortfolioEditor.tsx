@@ -3,7 +3,7 @@
 import "@/components/exhbt-editor/css/core.css";
 import "./css/core.css";
 import { memo, useEffect, useState, type ReactNode } from "react";
-import { unstable_isUnrecognizedActionError } from "next/navigation";
+import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
 import { saveJobLinkPage, type JobLinkPageResult } from "@/app/(app)/job-links/actions";
 import { savePortfolioAction } from "@/app/(app)/portfolio/actions";
 import { problemOf } from "@/app/(app)/portfolio/builder-state";
@@ -22,7 +22,7 @@ import { Canvas } from "./Canvas";
 import { forgetUnsaved, forgetUnsavedJobs, keepUnsaved, keepUnsavedJobs, type KeptWhy } from "./keep";
 import { watchLeaving } from "./leaving";
 import { Notices } from "./Notices";
-import { behind, hasPending, noteEditor, noteSaved, noteSavedAt, noteSending, registerSender } from "./pending";
+import { behind, FRESH_MS, hasPending, marginLeft, noteEditor, noteSaved, noteSavedAt, noteSending, registerSender, settledSaves } from "./pending";
 import { jobDraftsOf, jobsProblemOf, sameAsStored } from "./jobs/drafts";
 import { Workspace } from "./jobs/Workspace";
 import { JobCanvas } from "./jobs/JobCanvas";
@@ -101,6 +101,13 @@ const isStale = (e: unknown) =>
 
 type SaveResult = { ok: true } | { ok: false; error: string };
 
+/**
+ * How long the tab must have been out of sight for coming back to it to ask for the page's data again (`PortfolioEditor`,
+ * below): a glance at another tab asks for nothing, and a job link changed meanwhile on its own page or in another tab is
+ * taken in.
+ */
+const HIDDEN_MS = 2000;
+
 type Visit = {
   rt: Runtime;
   host: Host;
@@ -118,7 +125,7 @@ type Visit = {
   /**
    * New data for the page has come, read by the server at `loadedAt`: job links made since the visit started are taken
    * in, and so is a link changed elsewhere (its own page, another tab) whose draft here has nothing waiting, as the server
-   * has them.
+   * has them. A link taken in leaves Undo with none of its earlier steps (runtime-core's adoptJobs).
    */
   adoptJobs(jobs: JobDrafts, loadedAt: string): void;
   /** The page is going for good (leaving.ts, `pagehide`): the job links' drafts the server has not said it has are kept in this browser. */
@@ -139,6 +146,14 @@ type Visit = {
    * be dropped (startVisit's `asked`).
    */
   asked(): void;
+  /**
+   * Whether the page's data can be asked for again with nothing lost to it: the editor is on the page, no navigation it
+   * started is under way, no save of the visit's is on its way, held or waiting to be sent, and the data last asked for
+   * has come (startVisit's `refreshing`).
+   */
+  idle(): boolean;
+  /** The page's data has just been asked for again (the person came back to the tab): until it comes, see startVisit's `refreshing`. */
+  refreshed(): void;
 };
 
 function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts): Visit {
@@ -170,31 +185,44 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
   let underWay = false;
   /**
    * The navigation under way went ahead of something Next had not finished: a save of this visit's that Next had not
-   * answered, or a navigation the editor started a moment before that was still under way (a second link pressed while
-   * the first page was coming). Until it is over, a save asked for can be dropped. Without either the navigation is the
-   * last thing in Next's queue, a save asked for runs after it, and nothing is dropped. (Only this visit's saves are
-   * counted, the one kind a person makes all the time: a sheet's own action, a claim or a photo, on its way at a press
-   * is not, and the hold does not wait for it.)
+   * answered, a navigation the editor started a moment before that was still under way (a second link pressed while
+   * the first page was coming), or the page's data asked for again as the person came back to the tab (`refreshing`).
+   * Until it is over, a save asked for can be dropped. Without any of them the navigation is the last thing in Next's
+   * queue, a save asked for runs after it, and nothing is dropped. (Only this visit's saves are counted, the one kind a
+   * person makes all the time: a sheet's own action, a claim or a photo, on its way at a press is not, and the hold
+   * does not wait for it.)
    */
   let mayDrop = false;
   /** This visit's saves that Next has been handed and has not answered. */
   let onItsWay = 0;
   /** The saves asked for while it is under way, each sent when it is over: at once, in that moment, before anything else is asked of Next. */
   const waiting: (() => void)[] = [];
+  /**
+   * The page's data has been asked for again (`refreshed`: the person came back to the tab) and has not come yet. A link
+   * pressed meanwhile goes ahead of it as it goes ahead of a save on its way: Next drops the refresh and leaves the end of
+   * its queue there, so a save handed to Next before that navigation is over is never run. Over when new data comes
+   * (`navigationOver`), or after FRESH_MS at most.
+   */
+  let refreshing = false;
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined;
   function navigating(to: Going): void {
-    // Next runs a navigation at once, ahead of whatever it is running: a save on its way, or the navigation already under
-    // way. Either leaves the end of Next's queue behind, and a save handed to Next before this one is over can be dropped,
-    // so Stay on a reload must not send what waits (`asked`). Before the early return below: a press on a link to this
-    // same page goes ahead of a navigation under way just the same.
-    if (underWay || onItsWay > 0) mayDrop = true;
+    // Next runs a navigation at once, ahead of whatever it is running: a save on its way, the navigation already under
+    // way, or the page's data asked for again. Each leaves the end of Next's queue behind, and a save handed to Next
+    // before this one is over can be dropped, so Stay on a reload must not send what waits (`asked`). Before the early
+    // return below: a press on a link to this same page goes ahead of a navigation under way just the same.
+    if (underWay || onItsWay > 0 || refreshing) mayDrop = true;
     // To this page afresh with nothing on its way, a save asked for runs after Next's navigation and none is dropped,
-    // and the page's new data, which ends a hold, may not come (a page Next has kept): nothing more is held.
-    if (to === "again" && onItsWay === 0) return;
+    // and the page's new data, which ends a hold, may not come (a page Next has kept): nothing more is held. Not while
+    // the page's data asked for again is coming: the navigation goes ahead of that, and a save asked for before it is
+    // over would be dropped, so it waits for the navigation's new data (Next fetches this page afresh for a link to it).
+    if (to === "again" && onItsWay === 0 && !refreshing) return;
     underWay = true;
   }
   function navigationOver(): void {
     underWay = false;
     mayDrop = false;
+    refreshing = false;
+    clearTimeout(refreshTimer);
     for (const go of waiting.splice(0)) go();
   }
   /**
@@ -311,6 +339,14 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
     return Object.fromEntries(Object.keys(now).filter((id) => now[id] !== jobsConfirmed[id] && !goneJobs.has(id)).map((id) => [id, now[id]!]));
   };
   const jobsWaiting = () => Object.keys(unsentJobs()).length > 0;
+  const idle = () => !gone && !underWay && !refreshing && onItsWay === 0 && waiting.length === 0 && !hasPending() && !jobsWaiting();
+  function refreshed(): void {
+    refreshing = true;
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshing = false;
+    }, FRESH_MS);
+  }
   /**
    * Keeps the job links' drafts the server has not said it has in this browser, for the next visit to offer back with the
    * portfolio's (keep.ts, Notices.tsx), as `keepNewest` keeps the portfolio's state. Nothing when it has them all.
@@ -458,6 +494,8 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
     left: leftBehind,
     stayed: navigationOver,
     asked,
+    idle,
+    refreshed,
   };
 }
 
@@ -551,8 +589,43 @@ export function PortfolioEditor({
   useEffect(() => visit.stayed(), [visit, data]);
   // A job link made since the page was opened (in another tab) comes with new data: its page joins the visit's. So does a
   // link changed on its own page (/job-links/<id>) or in another tab, when nothing of the visit's is waiting for it: the
-  // next change to it is then made to what the server has, and never saves the older picks over it.
+  // next change to it is then made to what the server has, and never saves the older picks over it, and nor does Undo,
+  // which has none of that link's steps from before.
   useEffect(() => visit.adoptJobs(jobDraftsOf(data.jobPages.links), data.loadedAt), [visit, data]);
+  // Coming back to this tab after HIDDEN_MS or more away: a job link changed meanwhile on its own page or in another tab
+  // is taken in only when the page's data comes again (above), so it is asked for. It is asked for once every save of
+  // the visit's has landed and the clocks' margin has passed, so the server reads it after them, and only when nothing of
+  // the visit's is waiting (`idle`). Only for someone with a job link on a plan that has them: nobody else has anything
+  // to take in, and each fetch draws the whole page again, with its pictures' addresses signed anew. Not while the
+  // browser says it is offline: Next turns a fetch that fails into a load of the whole page.
+  const router = useRouter();
+  const takeIn = data.jobLinks && data.jobPages.links.length > 0;
+  useEffect(() => {
+    if (!takeIn) return;
+    let live = true;
+    let hiddenAt: number | null = null;
+    const seen = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt ??= Date.now();
+        return;
+      }
+      const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+      hiddenAt = null;
+      if (away < HIDDEN_MS) return;
+      void settledSaves()
+        .then(() => new Promise((done) => setTimeout(done, marginLeft())))
+        .then(() => {
+          if (!live || document.visibilityState !== "visible" || !navigator.onLine || !visit.idle()) return;
+          visit.refreshed();
+          router.refresh();
+        });
+    };
+    document.addEventListener("visibilitychange", seen);
+    return () => {
+      live = false;
+      document.removeEventListener("visibilitychange", seen);
+    };
+  }, [visit, router, takeIn]);
   useEffect(() => {
     const asked = () => void setTimeout(visit.asked, 0);
     window.addEventListener("beforeunload", asked);

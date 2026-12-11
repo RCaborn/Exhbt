@@ -308,20 +308,32 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
   /**
    * Puts these job links' drafts in as the server has them (the visit decides which: PortfolioEditor.tsx, startVisit's
    * adoptJobs): no Undo step, and nothing to send, since the server has them. The same objects go to useBuilder and to the
-   * atom, so the visit can tell them for what the server has said it has.
+   * atom, so the visit can tell them for what the server has said it has. A link taken in takes its own Undo steps with
+   * it (`forgetJobSteps`): each holds the page as it was before the server's copy, and taken back it would be saved over
+   * that copy (a change made on the link's own page, or in another tab).
    */
   function adoptJobs(take: JobDrafts): void {
-    const seen: { all?: JobDrafts } = {};
+    const seen: { all?: JobDrafts; ids?: string[] } = {};
     host.changeJobs((cur) => {
       const ids = Object.keys(take).filter((id) => cur[id] !== take[id]);
       if (ids.length === 0) return cur;
+      seen.ids = ids;
       seen.all = { ...cur, ...Object.fromEntries(ids.map((id) => [id, take[id]!])) };
       return seen.all;
     });
-    if (!seen.all) return;
+    if (!seen.all || !seen.ids) return;
     jobs.set(seen.all);
     jobIssues = jobIssuesOf(seen.all);
     setIssues();
+    forgetJobSteps(seen.ids);
+  }
+
+  /** Takes every Undo step of these job links' pages off the stack, and names Undo for the step now on top, if any. */
+  function forgetJobSteps(ids: readonly string[]): void {
+    const kept = stack.filter((s) => !(s.job && ids.includes(s.job.id)));
+    if (kept.length === stack.length) return;
+    stack.splice(0, stack.length, ...kept);
+    undo.set({ label: stack[stack.length - 1]?.label ?? null });
   }
 
   /** The server said this job link is not there to save to (deleted since the page was loaded): its page says so, and so does the live region, once. */
