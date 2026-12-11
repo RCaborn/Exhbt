@@ -69,6 +69,44 @@ async function logIn(page: Page, email: string, from = "/login") {
   await page.getByRole("button", { name: "Log in" }).click();
 }
 
+/**
+ * Waits until the address is `want` after a log-in or a sign-up. When it is not, the failure also gives the address the
+ * browser is on and what the page says in its live regions, so a red run names its own cause: "Those details don't
+ * match." after a development server restarted and lost the passwords it keeps in memory, the per-connection limit
+ * (EXHBT_LOGINS_PER_HOUR in playwright.config.ts), or nothing at all while the next page is still being built. It waits
+ * exactly as long as toHaveURL does; it only says more when that fails.
+ */
+async function lands(page: Page, want: RegExp) {
+  try {
+    await expect(page).toHaveURL(want);
+  } catch (e) {
+    throw await saidToo(page, e);
+  }
+}
+
+/**
+ * Waits until the browser is on `path` itself, as long as toHaveURL would. A `next` is in the log-in form's own address
+ * too, so a pattern that ends in the next's path would pass on the form before the log-in had done anything: this
+ * compares the whole path.
+ */
+async function landsExactly(page: Page, path: string) {
+  try {
+    await page.waitForURL((url) => url.pathname === path, { timeout: 20_000 });
+  } catch (e) {
+    throw await saidToo(page, e);
+  }
+}
+
+/** The failure `e`, with the address the browser is on and what the page says in its live regions. */
+async function saidToo(page: Page, e: unknown): Promise<Error> {
+  const said = await page
+    .locator("[role=alert], [role=status]")
+    .allInnerTexts()
+    .catch(() => [] as string[]);
+  const words = said.map((s) => s.trim()).filter(Boolean);
+  return new Error(`${e instanceof Error ? e.message : String(e)}\nThe browser is on ${page.url()}; the page says: ${words.length ? words.join(" | ") : "nothing in a live region"}`);
+}
+
 test.describe("the rules that decide, run directly", () => {
   test("landingAfterSignIn: today's places at steps or with Phase 2 off, /portfolio at page with Phase 2 on", () => {
     for (const phase2 of [true, false]) {
@@ -106,12 +144,14 @@ for (const { setting, logIn: logInTo, signUp, password, nav } of SETTINGS) {
       await page.context().clearCookies();
       await say(page, setting);
       await logIn(page, email);
-      await expect(page).toHaveURL(new RegExp(`${logInTo}$`));
+      await lands(page, new RegExp(`${logInTo}$`));
 
+      // A next no route sends on, and not the form's own address: /login?next=/exhbts already ends in "/exhbts", so a
+      // check for it would pass before the log-in did anything (and at "page", /exhbts goes on to /portfolio).
       await page.context().clearCookies();
       await say(page, setting);
-      await logIn(page, email, "/login?next=/exhbts");
-      await expect(page).toHaveURL(/\/exhbts$/);
+      await logIn(page, email, "/login?next=/account");
+      await landsExactly(page, "/account");
     });
 
     test("the email link lands where the setting says, and a next wins", async ({ page }) => {
@@ -152,18 +192,19 @@ for (const { setting, logIn: logInTo, signUp, password, nav } of SETTINGS) {
       await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
       await page.getByLabel("Confirm password").fill(PASSWORD);
       await page.getByRole("button", { name: "Create account" }).click();
-      await expect(page).toHaveURL(new RegExp(`${signUp}$`));
+      await lands(page, new RegExp(`${signUp}$`));
       await page.waitForLoadState("load");
 
+      // The next is one no route sends on, and the whole path is compared: the form's own address ends in its next too.
       await page.context().clearCookies();
       await say(page, setting);
-      await open(page, "/login/new?next=/exhbts");
+      await open(page, "/login/new?next=/account");
       await expect(page.locator("form[data-ready=true]")).toBeAttached();
       await page.getByLabel("Email address").fill(uniqueEmail("sv"));
       await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
       await page.getByLabel("Confirm password").fill(PASSWORD);
       await page.getByRole("button", { name: "Create account" }).click();
-      await expect(page).toHaveURL(/\/exhbts$/);
+      await landsExactly(page, "/account");
     });
 
     test("setting a new password from the one-time link lands where the setting says", async ({ page }) => {
@@ -181,7 +222,7 @@ for (const { setting, logIn: logInTo, signUp, password, nav } of SETTINGS) {
       await page.getByLabel("New password").fill("second-password");
       await page.getByLabel("Confirm password").fill("second-password");
       await page.getByRole("button", { name: "Save password" }).click();
-      await expect(page).toHaveURL(new RegExp(`${password}$`));
+      await lands(page, new RegExp(`${password}$`));
     });
 
     test("the signed-in nav is the one for the setting", async ({ page }) => {

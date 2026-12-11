@@ -4,7 +4,6 @@ import { ENTITLEMENTS, PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { signedFileUrl } from "@/lib/files";
 import {
   canClaimUsername,
-  canCreateExhbt,
   canMakeJobLinks,
   canPublish as publishVerdict,
   canUseExtraTiles,
@@ -12,15 +11,18 @@ import {
   customisableExhbts,
   getPlan,
   limitsFor,
+  roomToStart,
   visibleOnPortfolio,
 } from "@/lib/plan";
+import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import type { CustomiseState } from "@/lib/portfolio-customise";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
 import { draftFromProfile } from "@/lib/portfolio-profile";
 import { PORTFOLIO_THEMES, themeById, themeFor } from "@/lib/portfolio-themes";
-import { getStore, type ExhbtRecord } from "@/lib/store";
+import { getStore, type ExhbtRecord, type JobLinkPick } from "@/lib/store";
+import { paymentsOpen } from "@/lib/stripe";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
 import type { BuilderProps } from "./Builder";
 import type { BuilderProject, ThemeLock } from "./steps";
@@ -41,7 +43,10 @@ export type OwnerOnlyExhbt = {
   why: "draft" | "over-limit";
 };
 
-/** The Add tile's words: how many exhbts the plan holds and whether there is room (canCreateExhbt, limitsFor). */
+/**
+ * The Add tile's words: how many exhbts the plan holds and whether there is room, as the person is told it now
+ * (roomToStart in lib/plan.ts: while nobody can pay, a full plan's reason offers no bigger plan and has no `upgradeTo`).
+ */
 export type AddRoom =
   | { ok: true; used: number; limit: number; planName: string }
   | {
@@ -51,6 +56,13 @@ export type AddRoom =
       planName: string;
       reason: string;
       upgradeTo?: Plan;
+      /**
+       * What the tile says while nobody has tried to start another, where that differs from `reason`: on Free at its
+       * limit while nobody can pay, that only the person can see their exhbts (FREE_STAYS_PRIVATE), and not to delete the
+       * one they have just made. The reason is given once a start is refused (`?full=1`), as the list of exhbts does it
+       * (app/(app)/exhbts/page.tsx).
+       */
+      standing?: string;
     };
 
 /** What "See as a visitor" draws from: the published copies a visitor's page would list (visibleOnPortfolio), before the person's order and hiding are applied. */
@@ -59,6 +71,32 @@ export type VisitorSource = {
   published: { id: string; home: HomeProject }[];
   /** The draft changed most recently (any exhbt not published), for "Open <title>" when nothing is live yet; its title is null when it has none. */
   newestDraft: { id: string; title: string | null } | null;
+};
+
+/** One of the person's job links, as the editor's job pages draw and change it: never the advert it was made from. */
+export type JobPage = {
+  id: string;
+  company: string;
+  roleTitle: string;
+  slug: string;
+  status: "live" | "off";
+  viewCount: number;
+  intro: string;
+  /** In the order the employer sees them. */
+  picks: JobLinkPick[];
+};
+
+/**
+ * The job links the editor draws beside the portfolio (decision 0031: "the job links are all sub portfolios"),
+ * newest first. What a job page may show is `visitor.published`: the live exhbts the plan shows, which is what
+ * a job link may pick (pickableExhbts) and its public page draws. `room` is canMakeJobLinks with the live count,
+ * so "New job link" or the reason it cannot be made; `left` and `limit` are the live links left, from the plan.
+ */
+export type JobPages = {
+  links: JobPage[];
+  room: { ok: true } | { ok: false; reason: string; upgradeTo?: Plan };
+  left: number;
+  limit: number;
 };
 
 export type PortfolioData = {
@@ -75,10 +113,18 @@ export type PortfolioData = {
   teamRequests: number;
   /** canMakeJobLinks(plan).ok, for the bar's Job links menu. */
   jobLinks: boolean;
+  /** The job links and their room, for the editor's job pages; empty for the step builder. */
+  jobPages: JobPages;
   /** Whether the person is an admin, as /admin recognises one: the bar's menu offers an admin the step builder for good (decision 0031, "The admin trial"). */
   admin: boolean;
   /** The person hid the first-run strip in this browser (its cookie, read by page.tsx; components/portfolio-editor/bar/strip.tsx). */
   stripHidden?: boolean;
+  /**
+   * Whether anyone can pay now (lib/stripe.ts paymentsOpen), read by page.tsx for the editor, which is drawn in the
+   * browser. While it is false Free cannot buy an address, so the bar's one green button is the next building step
+   * (components/portfolio-editor/bar/EditorBar.tsx, usePrimary). Unset is taken as closed: nothing offers what cannot be bought.
+   */
+  paymentsOpen?: boolean;
 };
 
 /** An exhbt as the home page draws it, from `doc`, with its picture's address signed when its key figure is one. */
@@ -125,11 +171,12 @@ export async function loadPortfolioData(
   const store = getStore();
   // Stamped before anything is read: a save that lands while this loads is then newer than it.
   const loadedAt = new Date().toISOString();
-  const [plan, exhbts, profile, teamRequests] = await Promise.all([
+  const [plan, exhbts, profile, teamRequests, links] = await Promise.all([
     getPlan(userId),
     store.listExhbts(userId),
     store.getPortfolioProfile(userId),
     editor ? waitingToJoin(userId) : Promise.resolve(0),
+    editor ? store.listJobLinks(userId) : Promise.resolve([]),
   ]);
   const photoUrl = await signedFileUrl(profile.photoFileId, userId);
   const isPublic = ENTITLEMENTS[plan].publicPortfolio;
@@ -145,11 +192,16 @@ export async function loadPortfolioData(
         isPublic && e.published ? e.published : e.doc,
         "#",
       );
+      const live = e.status === "published";
+      // The one-page editor marks a draft "Draft" (components/portfolio-editor/tiles/order.ts, arrangedOf's `live`: published,
+      // on a public plan), and our checks run at a publish: on the same fact, its band says they will, not that they have
+      // (HomeProject's `checked`). Not for the step builder, whose preview draws what it always drew.
+      if (editor && !(isPublic && live)) home.checked = false;
       return {
         id: e.id,
         title: home.title,
         home,
-        live: e.status === "published",
+        live,
       };
     }),
   );
@@ -230,11 +282,17 @@ export async function loadPortfolioData(
       : [];
 
   const limit = limitsFor(plan).exhbts;
-  const room = canCreateExhbt(plan, exhbts);
+  const [room, open] = await Promise.all([roomToStart(plan, exhbts), paymentsOpen()]);
   const count = { used: exhbts.length, limit, planName: PLAN_NAMES[plan] };
   const addRoom: AddRoom = room.ok
     ? { ok: true, ...count }
-    : { ok: false, ...count, reason: room.reason, upgradeTo: room.upgradeTo };
+    : {
+        ok: false,
+        ...count,
+        reason: room.reason,
+        upgradeTo: room.upgradeTo,
+        standing: !open && !isPublic && exhbts.length === limit ? FREE_STAYS_PRIVATE : undefined,
+      };
 
   const newest = exhbts
     .filter((e) => e.status !== "published")
@@ -257,6 +315,17 @@ export async function loadPortfolioData(
           ),
         })),
       );
+
+  // The job links, with nothing of the advert they were made from (listingText): the editor needs only what their pages draw.
+  const activeLinks = links.filter((l) => l.status === "live").length;
+  const linkRoom = canMakeJobLinks(plan, activeLinks);
+  const linkLimit = limitsFor(plan).jobLinksActive;
+  const jobPages: JobPages = {
+    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks })),
+    room: linkRoom.ok ? { ok: true } : { ok: false, reason: linkRoom.reason, upgradeTo: linkRoom.upgradeTo },
+    left: Math.max(0, linkLimit - activeLinks),
+    limit: linkLimit,
+  };
 
   return {
     owner: userId,
@@ -300,6 +369,7 @@ export async function loadPortfolioData(
     teamRequests,
     // Whether the plan has job links at all (the menu shows the links, or the upgrade line).
     jobLinks: canMakeJobLinks(plan, 0).ok,
+    jobPages,
     admin,
   };
 }

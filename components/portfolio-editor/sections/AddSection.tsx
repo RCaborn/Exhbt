@@ -3,7 +3,9 @@
 import type { ReactNode } from "react";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Plus } from "lucide-react";
+import { Text } from "@astryxdesign/core/Text";
 import { Button } from "@/components/ui/Button";
+import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { EXTRA_SECTIONS, SECTION_HINTS, SECTION_KEYS, type SectionKey } from "@/lib/portfolio-layout";
 import { usePortfolioApi, usePortfolioData, usePortfolioState } from "../runtime";
 import { addSection, withSectionWords } from "./arrange";
@@ -13,8 +15,9 @@ import { sectionName, W } from "./words";
  * "Add a section" (brief F, step 3): after the last section and out of the flow (over the last
  * section's bottom edge; in its own place at the end of the page when no section is left). An Astryx
  * DropdownMenu of the six, by their names, with what each holds; those already on the page dimmed and
- * said so; Experience and Quote, where the plan lacks them, dimmed with the plan's reason and the way to
- * upgrade under the list. Adding one puts it at the end with the cursor in its first field. It carries
+ * said so; Experience and Quote, where the plan lacks them, dimmed with the plan's reason and the plans to
+ * see under the list (while nobody can pay, that payments aren't open and the plans to compare, as the upgrade
+ * offer says it, components/site/UpgradePrompt.tsx). Adding one puts it at the end with the cursor in its first field. It carries
  * `data-path="arrangement.sections"`, where the sections' own problem is shown and "Show me" lands.
  */
 
@@ -28,7 +31,9 @@ const FIRST_FIELD: Partial<Record<SectionKey, string>> = {
 export function AddSection({ inFlow = false }: { inFlow?: boolean }): ReactNode {
   const api = usePortfolioApi();
   const sections = usePortfolioState((s) => s.arrangement.sections);
-  const plan = usePortfolioData().builder.plan;
+  const data = usePortfolioData();
+  const plan = data.builder.plan;
+  const open = data.paymentsOpen === true;
   const locked = (k: SectionKey) => EXTRA_SECTIONS.includes(k) && !plan.extraTiles;
   const anyLocked = SECTION_KEYS.some((k) => locked(k) && !sections.includes(k));
   const allOn = SECTION_KEYS.every((k) => sections.includes(k));
@@ -67,8 +72,13 @@ export function AddSection({ inFlow = false }: { inFlow?: boolean }): ReactNode 
         footer={
           anyLocked ? (
             <div className="pe-menu-foot">
+              {!open && (
+                <Text type="supporting" color="secondary" data-payments-closed="">
+                  {PAYMENTS_NOT_OPEN}
+                </Text>
+              )}
               <Button href="/pricing" size="sm">
-                {W.seePlans}
+                {open ? W.seePlans : W.comparePlans}
               </Button>
             </div>
           ) : undefined

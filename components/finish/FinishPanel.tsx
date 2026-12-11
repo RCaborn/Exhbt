@@ -16,6 +16,14 @@ import { portfolioHost } from "@/lib/hosts";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { LinkPreview } from "./LinkPreview";
 import type { FinishWords, FreeFinish, LiveFinish } from "./words";
+
+/**
+ * Where the last change stands, for a Free finish that is shown while it may still be on its way (the exhbt editor's
+ * publish sheet at the portfolio switch): `saved` once the server has it; otherwise `heading` says what is happening in
+ * the editor's own words ("Saving…", or "Not saved. Kept in this browser." and why), with `action` (Retry, or Reload)
+ * after a failure. Without it the panel is drawn as saved, as it always was.
+ */
+export type FinishSave = { saved: boolean; heading: string; action?: { label: string; run(): void; danger?: boolean } };
 import "./finish.css";
 
 /** How long Copy link reads "Link copied" before it offers to copy again. */
@@ -62,8 +70,8 @@ export function WideClose({ onClose }: { onClose: () => void }) {
  * It is announced: its title takes focus, and one status line inside it says what happened (inside, because
  * everything outside a modal is hidden from a screen reader). Copy link says "Link copied" on the button and in a toast.
  */
-export function FinishPanel({ words, onClose }: { words: FinishWords; onClose?: () => void }) {
-  return words.kind === "live" ? <LivePanel words={words} onClose={onClose} /> : <FreePanel words={words} onClose={onClose} />;
+export function FinishPanel({ words, onClose, save }: { words: FinishWords; onClose?: () => void; save?: FinishSave }) {
+  return words.kind === "live" ? <LivePanel words={words} onClose={onClose} /> : <FreePanel words={words} onClose={onClose} save={save} />;
 }
 
 /**
@@ -170,12 +178,15 @@ function LivePanel({ words, onClose }: { words: LiveFinish; onClose?: () => void
  * On Free an exhbt can't go out, so nothing here says it has: no ink, no ticks, no address of the person's, no
  * link preview. It says plainly that the exhbt is saved and only they can see it, and offers the upgrade once:
  * the one green button, with the way back to the portfolio as the quiet second. While payments aren't open there is
- * no upgrade: it says so, and the way back is the one button.
+ * no upgrade: it says so, and the way back is the one button. With `save`, the heading and the status line say Saved
+ * only once the server has the last change (FinishSave).
  */
-function FreePanel({ words, onClose }: { words: FreeFinish; onClose?: () => void }) {
+function FreePanel({ words, onClose, save }: { words: FreeFinish; onClose?: () => void; save?: FinishSave }) {
   const title = useTitleFocus();
   const [said, setSaid] = useState("");
-  useEffect(() => setSaid("Saved to your portfolio as a draft. Only you can see it."), []);
+  const saved = !save || save.saved;
+  const heading = saved ? "Saved to your portfolio" : save.heading;
+  useEffect(() => setSaid(saved ? "Saved to your portfolio as a draft. Only you can see it." : heading), [saved, heading]);
   return (
     <div data-finish="free" className={`relative grid grid-cols-1 gap-8 p-6 pt-8 md:p-10 ${words.page ? "md:grid-cols-2" : ""}`}>
       <p role="status" data-finish-said className="sr-only">
@@ -184,12 +195,19 @@ function FreePanel({ words, onClose }: { words: FreeFinish; onClose?: () => void
       <div className="flex flex-col gap-6">
         <div className="flex items-start justify-between gap-4">
           <Heading level={2} ref={title} className="outline-none">
-            Saved to your portfolio
+            {heading}
           </Heading>
           <span className="-mt-2 -mr-2">
             <Close onClose={onClose} />
           </span>
         </div>
+        {save?.action && (
+          <div>
+            <Button variant={save.action.danger ? "danger" : "secondary"} onClick={save.action.run}>
+              {save.action.label}
+            </Button>
+          </div>
+        )}
         <Text as="p" display="block" type="display-2" className="font-[family-name:var(--font-brand)]">
           Only you can see it.
         </Text>

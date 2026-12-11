@@ -254,3 +254,74 @@ export async function nameCardWithNoName(page: Page, email: string, start?: () =
 
 /** A fresh address for a person who has never given a name or chosen an address, with a "+" in it as many have. */
 export const freshEmail = (tag: string) => `${freshName(tag)}+${Date.now().toString(36)}@example.com`;
+
+/* ---------------- At the portfolio switch: the finish's Free version (components/finish/FinishPanel.tsx) ---------------- */
+
+/** The publish sheet's Free version at the portfolio switch: the finish's own panel, which keeps the step's name, "Review and publish". */
+const freeFinish = (page: Page) => page.locator('dialog[data-sheet="publish"] [data-finish="free"]');
+
+/** Opens a Free person's exhbt in the editor at the portfolio switch, with payments closed. */
+async function openAtThePortfolioSwitch(page: Page, tag: string) {
+  expect((await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 })).status()).toBe(307);
+  await closePayments(page);
+  return openDoc(page, freshName(tag), openBankingDoc as ExhbtDoc, { plan: "free" });
+}
+
+/**
+ * At the portfolio switch, Free's finish says "Saved to your portfolio" only once the server has the last change, as
+ * FreeEnding does at steps: a change typed just before "Review and publish", whose save is held, gives "Saving…" in
+ * the heading and nothing saying Saved, with that payments aren't open; once the save lands, "Saved to your portfolio",
+ * and the stored copy has the change.
+ */
+export async function freeFinishWaitsForTheSave(page: Page) {
+  const { id } = await openAtThePortfolioSwitch(page, "pffreesave");
+  const edit = `**/exhbts/${id}/edit`;
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let saves = 0;
+  await page.route(edit, async (route) => {
+    if (!isSave(route.request())) return route.continue();
+    saves += 1;
+    await held;
+    return route.continue();
+  });
+  const title = "Shorter lunch queues, typed last at the switch";
+  await typeIn(page, "title", title);
+  await page.getByRole("button", { name: "Review and publish" }).click();
+  const f = freeFinish(page);
+  await expect(f.getByRole("heading", { level: 2, name: "Saving…" })).toBeVisible();
+  await expect.poll(() => saves).toBeGreaterThan(0);
+  await expect(f.getByText(/Saved/)).toHaveCount(0);
+  await expect(f.locator("[data-finish-said]")).not.toContainText("Saved");
+  await expect(f.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+  release();
+  await expect(f.getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeVisible();
+  await expect(f.locator("[data-finish-said]")).toHaveText("Saved to your portfolio as a draft. Only you can see it.");
+  expect((await readStored(page, id)).working.title).toBe(title);
+  await page.unroute(edit);
+}
+
+/**
+ * At the portfolio switch, a save that fails (the connection drops for every try) never ends on "Saved": the finish
+ * says what the top bar says, "Not saved. Kept in this browser." and why, with Retry, and the stored copy does not have
+ * the change. Once the connection is back, Retry saves it, and only then does it say "Saved to your portfolio".
+ */
+export async function freeFinishAfterAFailedSave(page: Page) {
+  const { id } = await openAtThePortfolioSwitch(page, "pffreefail");
+  const edit = `**/exhbts/${id}/edit`;
+  await page.route(edit, (route) => (isSave(route.request()) ? route.abort() : route.continue()));
+  const title = "A change the server never had, at the switch";
+  await typeIn(page, "title", title);
+  await page.getByRole("button", { name: "Review and publish" }).click();
+  const f = freeFinish(page);
+  // The editor tries three times, a little apart, before it says the save failed.
+  await expect(f.getByRole("heading", { level: 2, name: "Not saved. Kept in this browser. Couldn't reach the server." })).toBeVisible({ timeout: 20_000 });
+  await expect(f.getByText(/Saved/)).toHaveCount(0);
+  await expect(f.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+  expect((await readStored(page, id)).working.title).not.toBe(title);
+
+  await page.unroute(edit);
+  await f.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(f.getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeVisible();
+  expect((await readStored(page, id)).working.title).toBe(title);
+}

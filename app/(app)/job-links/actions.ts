@@ -2,14 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
+import { isAdmin } from "@/lib/admin";
 import { matchExhbtsToJob } from "@/lib/ai/job-match";
 import { getCurrentUser } from "@/lib/auth";
-import { EXHBTS_PER_JOB_LINK } from "@/lib/entitlements";
-import { pickableExhbts, toCandidate } from "@/lib/job-links";
+import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
+import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
+import { cleanJobIntro, EDITOR_NOT_SERVED, jobIntroProblem, nextJobPicks } from "@/lib/job-link-edit";
+import { isJobLinkId, pickableExhbts, toCandidate } from "@/lib/job-links";
 import { fetchListing, urlProblem, type ListingResult } from "@/lib/jobs/fetch-listing";
 import { MAX_LISTING_CHARS, listingTextProblem } from "@/lib/jobs/listing-text";
 import { INTRO_MAX_CHARS } from "@/lib/jobs/rank";
 import { canMakeJobLinks, getPlan, limitsFor } from "@/lib/plan";
+import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { jobLinkSlug, takenSlugs, type SlugStyle } from "@/lib/slugs";
 import { getStore, type JobLink, type JobLinkPick } from "@/lib/store";
@@ -27,9 +31,10 @@ async function signedIn(next = "/job-links") {
   return user;
 }
 
-/** Their link, or the list page when it isn't theirs (or is gone). */
+/** Their link, or the list page when it isn't theirs (or is gone, or the id cannot be a link's: isJobLinkId). */
 async function ownLink(id: string): Promise<{ userId: string; link: JobLink }> {
   const user = await signedIn(`/job-links/${id}`);
+  if (!isJobLinkId(id)) redirect("/job-links");
   const link = await getStore().getJobLink(id);
   if (!link || link.userId !== user.id) redirect("/job-links");
   return { userId: user.id, link };
@@ -160,12 +165,13 @@ export async function swapJobLinkPick(id: string, from: string | null, formData:
   done(id);
 }
 
+/** The intro from the link's own page, kept in paragraphs and held to the limit as the portfolio editor's save does (lib/job-link-edit.ts). */
 export async function saveJobLinkIntro(id: string, formData: FormData) {
   const { userId } = await ownLink(id);
   await requireJobLinks(userId, `/job-links/${id}`);
-  const intro = String(formData.get("intro") ?? "").replace(/\s+/g, " ").trim();
-  if (intro.length > INTRO_MAX_CHARS) done(id, "error=intro");
-  await getStore().updateJobLink(id, userId, { intro });
+  const raw = String(formData.get("intro") ?? "");
+  if (jobIntroProblem(raw)) done(id, "error=intro");
+  await getStore().updateJobLink(id, userId, { intro: cleanJobIntro(raw) });
   done(id, "saved=intro");
 }
 
@@ -197,4 +203,68 @@ export async function deleteJobLink(id: string) {
   await getStore().deleteJobLink(id, user.id);
   revalidatePath("/job-links");
   redirect("/portfolio#job-links");
+}
+
+export type JobLinkPageEdit = { picks: { exhbtId: string; reason: string }[]; intro: string };
+/**
+ * `savedAt` is the server's time once the link is stored: the editor's gate will not open on data loaded before it.
+ * `gone`: the link is not there to save to (deleted, in another tab or on its own page, or never this person's), so the
+ * editor stops sending its page and carries on with the others.
+ */
+export type JobLinkPageResult = { ok: true; savedAt: string } | { ok: false; error: string; gone?: true };
+
+/** The most a save may carry: far more than a page ever sends, so a forged one is turned away before it is read. */
+const MOST_PICKS_SENT = 50;
+const MOST_INTRO_SENT = 4000;
+const MOST_REASON_SENT = 2000;
+
+/** What the save says of a link that is not there: the same whether it was deleted or is someone else's, so it tells nobody which. */
+const LINK_GONE = "This job link has gone. Reload the page to see your links.";
+
+/**
+ * The portfolio editor's save for one job link, its page edited where it sits (decision 0031): the picks in
+ * their new order, with any taken out or picked, and the intro. It is the editor's alone, so it answers
+ * EDITOR_NOT_SERVED to anyone the editor is not served to, by the check /portfolio makes to serve it, before
+ * it reads anything: while the switch is at "steps", a request built by hand gets no further than that. The
+ * editor sends it as it sends the portfolio, the newest whole state shortly after the last change, so the
+ * rules are checked on the whole of it here: their own link, a plan with job links, an exhbt added only
+ * while it is live, each once, at most EXHBTS_PER_JOB_LINK, a picked exhbt's reason held to REASON_MAX_CHARS
+ * (lib/job-link-edit.ts), the intro within INTRO_MAX_CHARS. It answers rather than redirecting, so the
+ * editor stays on the page, and revalidates nothing, which would draw the editor's page again under the
+ * cursor (the portfolio's own save skips it for the same reason).
+ */
+export async function saveJobLinkPage(id: string, edit: JobLinkPageEdit): Promise<JobLinkPageResult> {
+  if (!isPhase2Enabled()) return { ok: false, error: "This isn't available yet." };
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: LOGGED_OUT_SAVE };
+  // Only for someone the editor is served to, by /portfolio's own check: a pick not yet on the link keeps the reason
+  // it is sent with (nextJobPicks), and employers read that reason on the public page.
+  if ((await portfolioKind(await isAdmin(user))) !== "page") return { ok: false, error: EDITOR_NOT_SERVED };
+  if (!isJobLinkId(id)) return { ok: false, error: LINK_GONE, gone: true };
+  const store = getStore();
+  const link = await store.getJobLink(id);
+  if (!link || link.userId !== user.id) return { ok: false, error: LINK_GONE, gone: true };
+  if (!limitsFor(await getPlan(user.id)).jobLinks) return { ok: false, error: `Changing job links comes with ${PLAN_NAMES.max}.` };
+  const picks = edit && Array.isArray(edit.picks) ? edit.picks : null;
+  if (
+    !picks ||
+    picks.length > MOST_PICKS_SENT ||
+    picks.some((p) => typeof p?.reason === "string" && p.reason.length > MOST_REASON_SENT) ||
+    typeof edit.intro !== "string" ||
+    edit.intro.length > MOST_INTRO_SENT
+  ) {
+    return { ok: false, error: "That change could not be read. Reload the page and try again." };
+  }
+  const live = new Set((await pickableExhbts(user.id)).map((e) => e.id));
+  const next = nextJobPicks(
+    link.picks,
+    picks.map((p) => ({ exhbtId: String(p?.exhbtId ?? ""), reason: typeof p?.reason === "string" ? p.reason : "" })),
+    live,
+  );
+  if (!next.ok) return next;
+  const problem = jobIntroProblem(edit.intro);
+  if (problem) return { ok: false, error: problem };
+  // Owner-scoped in both stores: false when the link went between the read above and this write.
+  if (!(await store.updateJobLink(link.id, user.id, { picks: next.picks, intro: cleanJobIntro(edit.intro) }))) return { ok: false, error: LINK_GONE, gone: true };
+  return { ok: true, savedAt: new Date().toISOString() };
 }

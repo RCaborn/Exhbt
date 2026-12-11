@@ -23,6 +23,13 @@ export type HomeProject = {
   imageUrl?: string | null;
   /** The work (a file or a link) is attached, so the badge can say so. */
   sourceAttached: boolean;
+  /**
+   * False only on the portfolio editor's own page, for an exhbt there that only its owner can see (a draft: on Free,
+   * every exhbt). Our checks run when an exhbt is published, so the band says they will, not that they have
+   * (PortfolioHome's Featured). Never set for a visitor's page, which lists published exhbts only, or for the step
+   * builder's preview: app/(app)/portfolio/load.ts sets it for the editor alone.
+   */
+  checked?: false;
   /** Its skills, for the looks whose top shows them (Notebook's rows, Mono's tags; decision 0018). */
   skills?: string[];
 };

@@ -422,3 +422,47 @@ export const HOME_EDIT_ONLY_IN_FLOW: { name: string; selector: string; allow: "r
   // 7. "Looking for": the field shows the words as stored; the visitor's page lowers their first letter (and Notebook raises it).
   { name: "what you're looking for, as stored", selector: "[data-looking-for], [data-ledger] dt:has([data-path=\"profile.lookingFor\"])", allow: "width" },
 ];
+
+/* ------------------------------------------------------------------------------------------------
+ * Job links' pages (components/portfolio-editor/jobs/): the rail, its picker, and a job's page
+ * ---------------------------------------------------------------------------------------------- */
+
+/** A job link's page in the canvas, as the editor draws it. */
+export const JOB_CANVAS = `${READY} [data-canvas=job]`;
+/** The job page's own root (JobLinkView's), in the editor or on the public page. */
+export const JOB_PAGE = "[data-job-page]";
+
+/** The rail beside the page (from 75rem): "Your portfolio", then each job link. */
+export const rail = (page: Page): Locator => page.getByRole("navigation", { name: "Your portfolio and job links" });
+
+/** The picker under the rail's width, at the top of the page, which opens the same list in a sheet. */
+export const picker = (page: Page): Locator => page.locator(`${READY} [data-picker] button`);
+
+/** The list the picker opens. */
+export const jobSheet = (page: Page): Locator => page.locator("[data-job-sheet]");
+
+/**
+ * Shows a page in the canvas by its row's name ("Your portfolio", or a link's "Company · Role"): from the rail
+ * when it is on the screen, otherwise from the picker's sheet. Waits for that page to be drawn.
+ */
+export async function choosePage(page: Page, name: string | RegExp) {
+  const row = (within: Locator) => within.getByRole("button", { name });
+  if (await rail(page).isVisible()) await row(rail(page)).click();
+  else {
+    await picker(page).click();
+    await expect(jobSheet(page)).toBeVisible();
+    await row(jobSheet(page)).click();
+    await expect(jobSheet(page)).toBeHidden();
+  }
+  const portfolio = typeof name === "string" ? name === "Your portfolio" : name.test("Your portfolio");
+  await expect(page.locator(portfolio ? `${READY} [data-canvas=edit]` : JOB_CANVAS)).toBeVisible();
+}
+
+/** The picks on the job page in the editor, by title, in the order the employer sees them. */
+export const pickTitles = (page: Page): Promise<string[]> => page.locator(`${JOB_CANVAS} [data-pick-frame] h3`).allTextContents();
+
+/** One pick's frame on the job page in the editor, by its title. */
+export const pickFrame = (page: Page, title: string): Locator => page.locator(`${JOB_CANVAS} [data-pick-frame]`).filter({ has: page.locator("h3", { hasText: title }) });
+
+/** The job links' pages as the editor holds them, by the link's id (development only). */
+export const jobsNow = (page: Page) => page.evaluate(() => window.__portfolioEditor!.jobs());

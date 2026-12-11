@@ -153,8 +153,9 @@ No two agents edit the same file in the same release, with these hand-overs: E m
 1. Rory and Alex opt in on live ("Try the new portfolio" on the step builder) and run K's trial checklist on a laptop and an iPhone: typing in Studio, a photo from the camera roll, a press-drag of a tile and a section, Add, publish and back, See as a visitor, Undo, the address sheet.
 2. A new account cannot be an admin, so a new person's first minute, Free's preview and an upgrade are tried with the variable set on the preview Worker if its database has the Phase 2 tables. If it does not, the e2e first-run specs stand in, and the main session makes a fresh test account on live in the first hour after the switch-on, with `steps` one dashboard change away.
 3. The main session tries the session refresh on the preview with a short token life: load `/portfolio` after the access token has expired and check the next page is still signed in.
-4. Set `EXHBT_PORTFOLIO=page` on the live Worker in the Cloudflare dashboard; fetch `/api/health` until it says `"portfolio": "page"`.
-5. Never in the same week as `EXHBT_TOOL_HOST=1`, which signs everyone out and drops admins' own cookies.
+4. The job-link save stops taking a pick's reason from the request. `saveJobLinkPage` turns away anyone the editor is not served to, a gate that opens for everyone at `page`, and it stores the reason a request sends with a pick not on the link (`nextJobPicks` in `lib/job-link-edit.ts`), which employers read as "Why it fits:". Suggested: keep each picked exhbt's reason in the link's `ranking` after it is taken out, and give a pick that comes back its stored reason, else "", whatever the request sends.
+5. Set `EXHBT_PORTFOLIO=page` on the live Worker in the Cloudflare dashboard; fetch `/api/health` until it says `"portfolio": "page"`.
+6. Never in the same week as `EXHBT_TOOL_HOST=1`, which signs everyone out and drops admins' own cookies.
 
 **R4.** The suite green without the old builder; a search outside `docs/decisions/` and `docs/briefs/` for `EXHBT_PORTFOLIO`, `portfolioKind`, `DEFAULT_PORTFOLIO`, `builder=steps` and `?step=` finds nothing; the exhbts list's address still redirects.
 

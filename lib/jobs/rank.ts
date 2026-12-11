@@ -94,3 +94,9 @@ export function tidyMatch(raw: MatchResult, description: string, candidates: Mat
 
 /** Characters allowed in a link's intro (curated_links.intro), roughly INTRO_WORDS words. */
 export const INTRO_MAX_CHARS = 400;
+
+/**
+ * Characters a pick's reason may have when it is sent with a pick (an exhbt picked by hand, or put back by Undo): well
+ * over REASON_WORDS words of ordinary length, so it never cuts a reason the matcher wrote, and a forged one stays small.
+ */
+export const REASON_MAX_CHARS = 300;

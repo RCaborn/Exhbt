@@ -1,7 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { PLAN_NAMES } from "../lib/entitlements";
+import { portfolioHost } from "../lib/hosts";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { FULL, fullFixture } from "./fixtures/portfolio-pages";
+import { closePayments, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
 import { HOME, READY, call, expect, focusedPath, fresh, openEditor, setKind, settle, stateNow, test, valueAt, waitReady, waitSaved } from "./portfolio-editor";
 
 // The portfolio editor's bar and everything it opens (brief G of docs/briefs/portfolio-first; decision
@@ -519,6 +522,105 @@ test.describe("The address sheet", () => {
     await hide.click();
     await expect.poll(() => valueAt(page, "profile.hideFromSearch")).toBe(true);
     await waitSaved(page);
+  });
+});
+
+/*
+ * The one green button is something the person can finish (EditorBar.tsx, usePrimary). On Free while payments aren't
+ * open (lib/stripe.ts paymentsOpen) an address can't be had, so it is the next building step, and the address is in the
+ * menu. The test server's Stripe settings are set, so these close payments for one browser first (e2e/payments-closed.ts),
+ * before the page that reads them is loaded.
+ */
+test.describe("The green button while payments aren't open", () => {
+  test("on Free with room for an exhbt it is Add an exhbt; Claim your address is in the menu, and its sheet says an address comes with Premium and that payments aren't open yet", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await closePayments(page);
+    await newPerson(page, "closed-add");
+    const t = toolbar(page);
+    await expect(bar(page).locator("[data-bar-primary]")).toHaveAttribute("data-bar-primary", "add");
+    const add = t.getByRole("link", { name: "Add an exhbt", exact: true });
+    await expect(add).toHaveAttribute("href", "/exhbts/new");
+    await expect(t.getByRole("button", { name: "Claim your address" })).toHaveCount(0);
+    // The plain See as a visitor is still in the row.
+    await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toBeVisible();
+
+    await t.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Claim your address", exact: true }).click();
+    const sheet = page.locator('[data-sheet="address"]');
+    await expect(sheet.locator('[data-address="blocked"]')).toBeVisible();
+    await expect(sheet).toContainText("a preview only you can see");
+    await expect(sheet).toContainText(`${PLAN_NAMES.premium} gives you your address, like ${portfolioHost("yourname")}`);
+    const prompt = sheet.getByTestId("upgrade-prompt");
+    await expect(prompt.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
+    await expect(prompt.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
+    await expect(priceLinks(page)).toHaveCount(0);
+    await expect(sheet.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+
+    // At a phone's width it is still the green button, whole and in view.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(t.getByRole("link", { name: "Add an exhbt", exact: true })).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // And it goes to the chooser, where an exhbt is started.
+    await add.click();
+    await page.waitForURL(/\/exhbts\/new$/);
+  });
+
+  test("on Free with the plan full it is See as a visitor, which shows the visitor's page and then says Back to editing; it is not offered twice", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await closePayments(page);
+    // Free holds fewer exhbts than this person has, so there is no room for another.
+    await openEditor(page, fresh(fullFixture("pp-full", null, "free"), "closedfull"));
+    const t = toolbar(page);
+    await expect(page.locator(`${READY} [data-owner="add"]`)).toHaveAttribute("data-full", "true");
+    await expect(bar(page).locator("[data-bar-primary]")).toHaveAttribute("data-bar-primary", "visitor");
+    await expect(t.getByRole("link", { name: "Add an exhbt" })).toHaveCount(0);
+    await expect(t.getByRole("button", { name: /^(Claim your address|Share)$/ })).toHaveCount(0);
+    // One See as a visitor in the row: the green one, not the plain one beside it as well.
+    await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toHaveCount(1);
+    await expect(page.getByTestId("see-as-visitor")).toHaveCount(0);
+
+    await t.getByRole("button", { name: "See as a visitor", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.__portfolioEditor!.ui().visitor)).toBe(true);
+    const back = t.getByRole("button", { name: "Back to editing", exact: true });
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect.poll(() => page.evaluate(() => window.__portfolioEditor!.ui().visitor)).toBe(false);
+    await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toBeVisible();
+
+    // The address is in the menu. This person was seeded with one (e2e/portfolio-editor.ts, seed), so it is Share there.
+    await t.getByRole("button", { name: "More", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Share", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // At 700 the rest of the row folds into the menu, but See as a visitor stays the green button, and is not in the menu too.
+    await page.setViewportSize({ width: 700, height: 900 });
+    await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toBeVisible();
+    await t.getByRole("button", { name: "More", exact: true }).click();
+    const menu = page.getByRole("menu");
+    for (const name of ["Undo", "Look", "Job links", "Share", "Team projects"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /See as a visitor|Back to editing/ })).toHaveCount(0);
+  });
+
+  test("where an address can be had it stays Claim your address: on Free while payments are open, and on Premium while they aren't", async ({ page }) => {
+    // Free, payments open (the test server's own settings): an address can be paid for, so the green button offers it, with its price.
+    await newPerson(page, "open-claim");
+    await expect(bar(page).locator("[data-bar-primary]")).toHaveAttribute("data-bar-primary", "address");
+    await toolbar(page).getByRole("button", { name: "More", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Team projects" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Claim your address" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await toolbar(page).getByRole("button", { name: "Claim your address", exact: true }).click();
+    await expect(page.locator('[data-sheet="address"]').getByTestId("upgrade-prompt").getByRole("link", { name: /^Upgrade to / })).toBeVisible();
+
+    // Premium, payments closed: the plan gives an address, so nothing needs paying for.
+    await page.context().clearCookies();
+    await closePayments(page);
+    await newPerson(page, "closed-premium", "premium");
+    await expect(bar(page).locator("[data-bar-primary]")).toHaveAttribute("data-bar-primary", "address");
+    await toolbar(page).getByRole("button", { name: "Claim your address", exact: true }).click();
+    await expect(page.locator('[data-sheet="address"] [data-address="claim"]')).toBeVisible();
   });
 });
 

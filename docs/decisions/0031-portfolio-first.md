@@ -113,6 +113,7 @@ One row in app chrome, built from the exhbt editor's `xe-topbar` classes so the 
 - Job links;
 - the menu: Team projects; "Reorder sections" on a touch screen; "Use the step builder" while the old builder exists;
 - the primary button: "Claim your address" until there is one, then "Share", which opens the same sheet with the address and Copy link.
+- Amended 30 Nov 2026, after a new person's walk through the release: the one green button must be something the person can finish. On Free while payments aren't open (`paymentsOpen()` in `lib/stripe.ts`, which `/portfolio` reads for the editor) no address can be had, so it is the next building step: "Add an exhbt" while the plan has room for one, then "See as a visitor". "Claim your address" moves into the menu, and its sheet says an address comes with Premium and that payments aren't open yet. Where the plan gives an address, or one can be paid for, it is as above.
 
 ### What is edited where
 
@@ -134,6 +135,13 @@ One row in app chrome, built from the exhbt editor's `xe-topbar` classes so the 
 | Address, share, hide from search | The address sheet: on a paid plan the claim (`UsernameForm`, with its live check, its hourly limit and its 30-day redirect, never autosaved), then the address with Copy, Change and "Hide from search". With an address and nothing live, it says the address shows "not found" until an exhbt is published. On Free, the plan's reason and "See plans"; the billing page's success line gains "Back to your portfolio". |
 | Job links | The bar's menu: each link with Live or Off, its views and Edit; New job link; the live links left. With nothing published: "Publish an exhbt first: a job link shows your live exhbts." Below the plan that has them, only the upgrade line. |
 | Team | A notice under the bar when someone has asked to join; Team projects in the bar's menu (a sheet with today's buttons). |
+
+Amended 10 Dec 2026, recording what Rory asked for on 28 Nov ("You should see the job on the left-hand side. You click on it, you see the custom link at the top, and then you see the portfolio as an employer with the link would see it"), which was built then and goes live with this release:
+
+- **Job links beside the page.** A person with a job link gets a rail at the left of the page from 75rem ("Your portfolio", then each link with Live or Off and its views, then New job link or why not, with the live links left), and under that width a picker at the top that opens the same list in a sheet (`components/portfolio-editor/jobs/`). With no job link there is no rail, and the bar's Job links menu is where the first is made, as above.
+- **A link's page is edited where it sits**, drawn by the job page's own renderer (`JobLinkView` with its optional `edit`, which no public page passes): the link across the top (Live or Off, the address, Copy link, Link settings), the picks reordered, taken out or picked from the live exhbts not on it, and the intro typed in place. Undo takes back a change to the picks. On a plan without job links the page is the employer's, not edited, with the reason; while payments aren't open that reason says so and offers the plans to compare, never Billing.
+- **Saved as the portfolio is**: its own `useBuilder` through `saveJobLinkPage` (`app/(app)/job-links/actions.ts`, rules in `lib/job-link-edit.ts`), which checks the link is the person's and the plan has job links. A change waiting or on its way when the person leaves, reloads or the site is updated is held, kept in this browser and offered back with the portfolio's words, as "Saving" says above. A link deleted elsewhere is no longer sent, and its page says it has gone; a link changed on its own page or in another tab is taken in when nothing of the editor's is waiting for it.
+- **What stays on the old pages:** making a link (`/job-links/new`), its address's style, on or off, and delete (`/job-links/[id]`, "Link settings"). Their back links go to the bar's menu (`/portfolio?open=job-links`), not to the link's page; R4 decides whether `/job-links/[id]` keeps editing picks and the intro.
 
 ### Fields, and the path each one has
 

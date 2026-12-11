@@ -14,14 +14,17 @@ import {
   freeEndingAfterAFailedSave,
   freeEndingWaitsForTheSave,
   freeEndingWhileClosed,
+  freeFinishAfterAFailedSave,
+  freeFinishWaitsForTheSave,
   freshEmail,
   nameCardWithNoName,
   PAYMENTS_NOT_OPEN,
   priceLinks,
   reviewCountsAsTrying,
 } from "./payments-closed";
+import { fullFixture } from "./fixtures/portfolio-pages";
 import { freshName, openDoc, READY, seeAsVisitor, waitReady } from "./page-editor";
-import { setKind, waitReady as waitPortfolioEditor } from "./portfolio-editor";
+import { call, fresh, openEditor, READY as PORTFOLIO_READY, setKind, waitReady as waitPortfolioEditor } from "./portfolio-editor";
 
 /*
  * While nobody can pay (lib/stripe.ts paymentsOpen): the live site on 30 Nov 2026, with the Stripe keys not set and the
@@ -141,12 +144,24 @@ test.describe("the exhbt editor", () => {
     await expect(finish.getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", `/portfolio?at=${id}`);
   });
 
+  test("at the portfolio switch, the finish's Free version says Saving until the server has a change typed just before it opened, then Saved to your portfolio", async ({ page }) => {
+    await freeFinishWaitsForTheSave(page);
+  });
+
+  test("at the portfolio switch, after a failed save the finish's Free version says Not saved with Retry, never Saved, until Retry saves it", async ({ page }) => {
+    await freeFinishAfterAFailedSave(page);
+  });
+
   test("at the portfolio switch, Claim your address on Free gives its reason and that payments aren't open, with no price", async ({ page }) => {
     await setKind(page, "page");
     await closePayments(page);
     await page.goto(`/auth/dev?email=${encodeURIComponent(`${freshName("claimclosed")}@example.com`)}&next=/portfolio`);
     await waitPortfolioEditor(page);
-    await page.getByRole("toolbar", { name: "Your portfolio" }).getByRole("button", { name: "Claim your address" }).click();
+    // An address can't be had, so the bar's green button is the next building step and the address is in its menu.
+    const bar = page.getByRole("toolbar", { name: "Your portfolio" });
+    await expect(bar.getByRole("button", { name: "Claim your address" })).toHaveCount(0);
+    await bar.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Claim your address", exact: true }).click();
     const sheet = page.locator('[data-sheet="address"]');
     await expect(sheet.locator('[data-address="blocked"]')).toBeVisible();
     const prompt = sheet.getByTestId("upgrade-prompt");
@@ -224,6 +239,116 @@ test.describe("the exhbt editor", () => {
     await expect(main.getByRole("link", { name: "See plans" })).toHaveCount(0);
     await expect(main.getByText(/move to/i)).toHaveCount(0);
     await expect(priceLinks(page)).toHaveCount(0);
+  });
+});
+
+test.describe("the portfolio editor, at the portfolio switch", () => {
+  /** A Free person with as many exhbts as Free holds, in the editor, while payments aren't open. */
+  async function freeAtItsLimit(page: Page, tag: string, query = "") {
+    await setKind(page, "page");
+    await closePayments(page);
+    const f = fresh(fullFixture("x", null, "free"), tag);
+    f.exhbts = f.exhbts.slice(0, ENTITLEMENTS.free.exhbts);
+    f.featured = null;
+    await openEditor(page, f, { query });
+  }
+  /** Every link to Billing on the page: while nobody can pay, none (no screen sends anyone there with nothing to buy). */
+  const billingLinks = (page: Page) => page.locator('a[href^="/account/billing"]');
+
+  test("Free at its limit: the Add tile says the exhbts are private and how many the plan holds, offers no plan and says nothing of deleting; after a refused start, how to make room", async ({ page }) => {
+    await freeAtItsLimit(page, "closedadd");
+    const n = ENTITLEMENTS.free.exhbts;
+    const add = page.locator(`${PORTFOLIO_READY} [data-owner="add"]`);
+    await expect(add).toContainText(FREE_LINE);
+    await expect(add.locator("[data-pe-room]")).toHaveText(`${n} of ${n} on ${PLAN_NAMES.free}`);
+    await expect(add.getByRole("link", { name: "See plans" })).toHaveCount(0);
+    await expect(add.getByText(/move to|delete/i)).toHaveCount(0);
+    await expect(billingLinks(page)).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
+
+    // A start refused (createFromScratch, and the team's Make my own, send people to ?full=1): how to make room, in the
+    // alert tone, with no plan offered.
+    await page.goto("/portfolio?full=1");
+    await waitPortfolioEditor(page);
+    const alert = page.locator(`${PORTFOLIO_READY} [data-owner="add"]`).getByRole("alert");
+    await expect(alert).toContainText(`Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${n === 1 ? "it" : "one"} to start another.`);
+    await expect(alert.getByText(/move to/i)).toHaveCount(0);
+    await expect(billingLinks(page)).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
+  });
+
+  test("a paid plan at its limit: the Add tile says how many the plan holds and how to make room, with no move up", async ({ page }) => {
+    await setKind(page, "page");
+    await closePayments(page);
+    const n = ENTITLEMENTS.premium.exhbts;
+    const f = fresh(fullFixture("x", null, "premium"), "closedaddpaid");
+    f.exhbts = f.exhbts.slice(0, n);
+    f.featured = null;
+    await openEditor(page, f);
+    const add = page.locator(`${PORTFOLIO_READY} [data-owner="add"]`);
+    // A paid plan's exhbts can go live, so no Free line: the full plan's own words, as the list of exhbts says them.
+    await expect(add).toContainText(`Your plan holds ${n} exhbts. Delete one to start another.`);
+    await expect(add).not.toContainText(FREE_LINE);
+    await expect(add.locator("[data-pe-room]")).toHaveText(`${n} of ${n} on ${PLAN_NAMES.premium}`);
+    await expect(add.getByText(/move to/i)).toHaveCount(0);
+    await expect(add.getByRole("link", { name: "See plans" })).toHaveCount(0);
+    await expect(add.locator('a[href^="/account/billing"]')).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
+  });
+
+  test("See as a visitor on Free: the line says visitors get not found and payments aren't open, with the plans to compare and nothing to buy", async ({ page }) => {
+    await freeAtItsLimit(page, "closedvisitor");
+    await call(page, "seeAsVisitor", true);
+    const line = page.locator("[data-canvas=visitor] [data-not-online]");
+    await expect(line).toHaveAttribute("data-not-online", "plan");
+    await expect(line).toContainText(`Only you can see this page on ${PLAN_NAMES.free}`);
+    await expect(line).toContainText(PAYMENTS_NOT_OPEN);
+    await expect(line).not.toContainText(/for now|once it is online/);
+    await expect(line.getByRole("link", { name: "See plans" })).toHaveCount(0);
+    await expect(line.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
+    await expect(billingLinks(page)).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
+  });
+
+  test("a locked look previewed on Free: the line says payments aren't open, with the plans to compare and nothing to buy", async ({ page }) => {
+    await freeAtItsLimit(page, "closedlook");
+    await page.getByRole("toolbar", { name: "Your portfolio" }).getByRole("button", { name: "Look" }).click();
+    const locked = page.locator('[data-look-menu] [data-locked="true"]').first();
+    await expect(locked).toBeVisible();
+    await locked.getByRole("radio").check();
+    const line = page.locator("[data-look-preview]");
+    await expect(line).toContainText(/Preview of .+, comes with/);
+    await expect(line).toContainText(PAYMENTS_NOT_OPEN);
+    await expect(line.getByRole("link", { name: "See plans" })).toHaveCount(0);
+    await expect(line.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
+    await expect(billingLinks(page)).toHaveCount(0);
+    await expect(priceLinks(page)).toHaveCount(0);
+  });
+
+  test("Add a section on Free: the locked sections' footer says payments aren't open, with the plans to compare", async ({ page }) => {
+    await freeAtItsLimit(page, "closedsection");
+    await page.locator(`${PORTFOLIO_READY} [data-path="arrangement.sections"]`).getByRole("button", { name: "Add a section" }).click();
+    const foot = page.locator(".pe-menu-foot");
+    await expect(foot).toContainText(PAYMENTS_NOT_OPEN);
+    await expect(foot.getByRole("link", { name: "See plans" })).toHaveCount(0);
+    await expect(foot.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
+  });
+
+  test("a new account's first-run strip says only they can see their page, and nothing about employers or a link to send, in the loading view too", async ({ page }) => {
+    await setKind(page, "page");
+    await closePayments(page);
+    await page.goto(`/auth/dev?email=${encodeURIComponent(freshEmail("closedstrip"))}&next=/portfolio`);
+    await waitPortfolioEditor(page);
+    const strip = page.locator(`${PORTFOLIO_READY} [data-first-run]`);
+    await expect(strip).toContainText(`On ${PLAN_NAMES.free} only you can see it.`);
+    await expect(strip).not.toContainText("employers will see");
+    await strip.getByRole("button", { name: "Skip to your first exhbt" }).click();
+    await expect(strip).toContainText("It goes on your portfolio as a draft that only you can see.");
+    await expect(strip).not.toContainText("link of its own");
+    // The loading view, drawn on the server, has the same words, so nothing changes as the editor arrives.
+    const html = await (await page.request.get("/portfolio")).text();
+    expect(html).toContain("only you can see it");
+    expect(html).not.toContain("employers will see");
   });
 });
 

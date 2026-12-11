@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
 import { useBarSize, useNarrow } from "./hooks";
-import { STRIP, StripView, allDone, factsOf, stepShown, writeStripHidden } from "./strip";
+import { STRIP, StripView, allDone, factsOf, onlyYouOf, stepShown, writeStripHidden } from "./strip";
 
 export { STRIP };
 
@@ -60,5 +60,5 @@ export function FirstRun(): ReactNode {
     },
     view: (i: number) => setViewing(i),
   };
-  return <StripView facts={facts} current={current} narrow={narrow} size={size} on={on} />;
+  return <StripView facts={facts} current={current} narrow={narrow} size={size} onlyYou={onlyYouOf(data)} on={on} />;
 }

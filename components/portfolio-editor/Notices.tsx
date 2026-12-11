@@ -4,20 +4,25 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { Button } from "@/components/ui/Button";
-import { takeUnsaved, type KeptWhy } from "./keep";
-import { usePortfolioApi, usePortfolioData } from "./runtime";
+import { CustomiseSchema } from "@/lib/portfolio-customise";
+import { ProfileDraftSchema } from "@/lib/portfolio-profile";
+import { sameAsStored } from "./jobs/drafts";
+import { takeUnsaved, takeUnsavedJobs, type KeptWhy } from "./keep";
+import { usePortfolioApi, usePortfolioData, type JobDrafts } from "./runtime";
 
 /*
  * The editor's own notices, under the bar and above the page, in app chrome (Astryx's Banner): each is
  * there only while it has something to say, so most visits see none.
- *  - After a reload that followed "The site was updated": the changes that could not be saved, offered
- *    back once (decision 0031, "Saving": "After a deploy").
+ *  - Changes this browser kept because they were not saved (keep.ts): after a reload that followed "The
+ *    site was updated" (decision 0031, "Saving": "After a deploy"), or after the page was left (by a link,
+ *    or with the tab closed) or reloaded before a save had answered. The portfolio's and the job links'
+ *    pages' alike, in one offer. Offered back once.
  *  - The page open in another tab: the newest save wins, and this says so ("Two tabs").
  */
 
 /** What Undo calls the change that puts the kept state back. */
 export const PUT_BACK = "put back the changes from before the reload";
-/** What Undo calls it when the changes were kept because the person left the page before they were saved. */
+/** What Undo calls it when the changes were kept because the page was left (a link, a closed tab) or reloaded before they were saved. */
 export const PUT_BACK_LEFT = "put back your last changes";
 
 /** The offer's words, by why the changes were kept (keep.ts). */
@@ -31,9 +36,9 @@ const OFFER: Record<KeptWhy, { title: string; description: string; button: strin
   },
   left: {
     title: "Your last changes were not saved",
-    description: "You left the page before they could be saved, so they were kept in this browser.",
+    description: "This page was left or reloaded before they could be saved, so they were kept in this browser.",
     button: "Put back your last changes",
-    said: "Your last changes were not saved when you left the page. You can put them back.",
+    said: "Your last changes were not saved before this page was left or reloaded. You can put them back.",
     undo: PUT_BACK_LEFT,
   },
 };
@@ -47,22 +52,61 @@ export function Notices(): ReactNode {
   );
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * A state as the server stores it: the same parse the save goes through (app/(app)/portfolio/actions.ts, BuilderSchema),
+ * which trims the words, closes up their spaces and tidies the links. Null for a state the server would refuse.
+ */
+function asStored(s: BuilderState): string | null {
+  const profile = ProfileDraftSchema.safeParse(s.profile);
+  const arrangement = CustomiseSchema.safeParse(s.arrangement);
+  return profile.success && arrangement.success ? JSON.stringify({ profile: profile.data, arrangement: arrangement.data }) : null;
+}
 
 /**
- * The offer, once: the kept state is taken out of the browser as the editor opens, so a second reload
- * does not offer it again, and it is shown only if it differs from the page as it was loaded. Taking it
- * is one change that Undo can take back.
+ * Whether the server already has the kept state: it would store it just as it stores the page that was loaded. The
+ * browser keeps the newest state when a save had not answered as the page went, and that save may still have landed
+ * (its answer lost with the page); kept as typed, it can differ from what was stored only by what the save tidies
+ * away, such as a space at the end of a headline.
+ */
+function serverHas(kept: BuilderState, loaded: BuilderState): boolean {
+  if (JSON.stringify(kept) === JSON.stringify(loaded)) return true;
+  const stored = asStored(kept);
+  return stored !== null && stored === asStored(loaded);
+}
+
+/** What is offered back: the portfolio's state, if the server does not have it, and each job link's draft the server does not have. */
+type Offer = { state: BuilderState | null; jobs: JobDrafts; why: KeptWhy };
+
+/**
+ * The offer, once: what was kept is taken out of the browser as the editor opens, so a second reload does not offer it
+ * again, and it is shown only where the server does not have it already (`serverHas`; for a job link, `sameAsStored`
+ * against the link as the page was loaded, and only for a link that is still there). Taking it is one change of the
+ * portfolio and one of each job link's page, each of which Undo can take back. The site updated under the tab is the
+ * reason given when it is either part's.
  */
 function KeptOffer(): ReactNode {
   const data = usePortfolioData();
   const api = usePortfolioApi();
-  const [kept, setKept] = useState<{ state: BuilderState; why: KeptWhy } | null>(null);
+  const [kept, setKept] = useState<Offer | null>(null);
   const { owner } = data;
   const { initial } = data.builder;
   useEffect(() => {
     const found = takeUnsaved(owner);
-    if (found && !same(found.state, initial)) setKept(found);
+    const foundJobs = takeUnsavedJobs(owner);
+    const state = found && !serverHas(found.state, initial) ? found.state : null;
+    const stored = new Map(data.jobPages.links.map((l) => [l.id, { picks: l.picks, intro: l.intro }]));
+    const jobs: JobDrafts = foundJobs
+      ? Object.fromEntries(
+          Object.entries(foundJobs.jobs).filter(([id, d]) => {
+            const s = stored.get(id);
+            return s !== undefined && !sameAsStored(d, s);
+          }),
+        )
+      : {};
+    const someJobs = Object.keys(jobs).length > 0;
+    if (!state && !someJobs) return;
+    const stale = (state !== null && found?.why === "stale") || (someJobs && foundJobs?.why === "stale");
+    setKept({ state, jobs, why: stale ? "stale" : "left" });
     // Once, as the editor opens: a refresh of the page's data is not a reload.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -86,7 +130,11 @@ function KeptOffer(): ReactNode {
         <Button
           size="sm"
           onClick={() => {
-            api.change(() => kept.state, words.undo);
+            if (kept.state) {
+              const state = kept.state;
+              api.change(() => state, words.undo);
+            }
+            for (const [id, d] of Object.entries(kept.jobs)) api.changeJob(id, () => d, words.undo);
             api.say("Your changes are back on the page.");
             setKept(null);
           }}

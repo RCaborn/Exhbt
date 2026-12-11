@@ -9,7 +9,7 @@ import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
 import { portfolioUrl } from "@/lib/hosts";
-import { pickableExhbts } from "@/lib/job-links";
+import { isJobLinkId, pickableExhbts } from "@/lib/job-links";
 import { INTRO_MAX_CHARS, INTRO_WORDS } from "@/lib/jobs/rank";
 import { getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
@@ -44,6 +44,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
   const { saved, error } = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=/job-links/${id}`);
+  if (!isJobLinkId(id)) notFound();
   const store = getStore();
   const link = await store.getJobLink(id);
   if (!link || link.userId !== user.id) notFound();
@@ -130,7 +131,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
 
         <section aria-labelledby="picks" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
           <h2 id="picks" className="text-[1.375rem]">Your picks</h2>
-          <p className="mt-2 text-graphite">In the order the employer sees them. The reasons are for you; the page doesn&apos;t show them.</p>
+          <p className="mt-2 text-graphite">In the order the employer sees them. Employers see each reason under its exhbt.</p>
           {link.picks.length === 0 ? (
             <p className="mt-4">No exhbts picked. Add one below.</p>
           ) : (

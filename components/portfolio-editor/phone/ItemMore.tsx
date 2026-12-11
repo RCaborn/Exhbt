@@ -19,8 +19,9 @@ import { useOfferUndo } from "./PhoneUndo";
  *
  * After an action the sheet closes and the focus goes back to this button; after Remove or Hide, whose
  * part has gone from the page, to the More of the part that took its place. Closed with nothing done
- * (Escape, its close button, a press outside it), the sheet gives the focus back to this button too,
- * which takes the focus when pressed, Safari included. The frame's action says
+ * (Escape, its close button, a press outside it), the sheet gives the focus back to this button too:
+ * it is the trigger `open` is given, which takes the focus before the sheet opens, Safari included
+ * (runtime-core.ts, takeFocus). The frame's action says
  * what happened in the live region; a move, a remove or a hide also offers a one-tap Undo
  * (PhoneUndo.tsx), since under 48rem the bar keeps its Undo in the menu.
  */
@@ -55,11 +56,16 @@ const GOES: ReadonlySet<ItemAction["id"]> = new Set(["remove", "hide"]);
 /** The actions a phone's one-tap Undo is offered after. */
 const UNDOABLE: ReadonlySet<ItemAction["id"]> = new Set(["up", "down", "remove", "hide", "star", "unstar"]);
 
-/** The frame this More is in (a section's or a tile's), its kind's selector, and the one after or before it. */
+/** Every kind of frame a More is drawn in: a section's, a tile's, and a pick's on a job link's page (jobs/PickFrame.tsx). */
+const FRAMES = "[data-section-frame], [data-tile-frame], [data-pick-frame]";
+const KINDS = ["data-section-frame", "data-tile-frame", "data-pick-frame"] as const;
+const kindOf = (f: HTMLElement) => KINDS.find((k) => f.hasAttribute(k))!;
+
+/** The frame this More is in (a section's, a tile's or a pick's), its kind's selector, and the one after or before it. */
 function nextMore(button: HTMLElement | null): (() => HTMLElement | null) | null {
-  const own = button?.closest<HTMLElement>("[data-section-frame], [data-tile-frame]");
+  const own = button?.closest<HTMLElement>(FRAMES);
   if (!own) return null;
-  const sel = own.hasAttribute("data-section-frame") ? "[data-section-frame]" : "[data-tile-frame]";
+  const sel = `[${kindOf(own)}]`;
   const all = [...document.querySelectorAll<HTMLElement>(sel)].filter((f) => f.querySelector('[data-act="more"]'));
   const i = all.indexOf(own);
   const after = all.slice(i + 1).map(keyOf);
@@ -75,8 +81,10 @@ function nextMore(button: HTMLElement | null): (() => HTMLElement | null) | null
 }
 
 const esc = (s: string) => globalThis.CSS?.escape?.(s) ?? s;
-const keyOf = (f: HTMLElement) =>
-  f.hasAttribute("data-section-frame") ? `[data-section-frame="${esc(f.getAttribute("data-section-frame")!)}"]` : `[data-tile-frame="${esc(f.getAttribute("data-tile-frame")!)}"]`;
+const keyOf = (f: HTMLElement) => {
+  const kind = kindOf(f);
+  return `[${kind}="${esc(f.getAttribute(kind)!)}"]`;
+};
 
 /** After the sheet's own focus return and the frame's (each a frame later): the focus where it belongs. */
 function afterAll(fn: () => void) {
@@ -115,7 +123,7 @@ export function ItemMore({ name, actions }: { name: string; actions: ItemAction[
     if (a.off) return api.say(a.off);
     // Worked out before the part goes: its frame is still on the page now.
     const next = GOES.has(a.id) ? nextMore(button.current) : null;
-    const own = button.current?.closest<HTMLElement>("[data-section-frame], [data-tile-frame]");
+    const own = button.current?.closest<HTMLElement>(FRAMES);
     const ownKey = own ? keyOf(own) : null;
     setMine(false);
     api.close();
@@ -139,12 +147,10 @@ export function ItemMore({ name, actions }: { name: string; actions: ItemAction[
         aria-haspopup="dialog"
         aria-expanded={mine && open}
         onClick={() => {
-          // Safari gives a pressed button no focus, and the sheet gives the focus back on Escape, its close button or a
-          // press outside it to what had it when it opened: there, nothing. So the button takes it here, as the other
-          // browsers give it, before the sheet opens (as the exhbt editor's "+" does, Insert.tsx).
-          if (document.activeElement !== button.current) button.current?.focus({ preventScroll: true });
           setMine(true);
-          api.open("item");
+          // The button is the trigger: `open` gives it the focus before the sheet opens, as the other browsers give a
+          // pressed button and Safari does not, so the sheet gives the focus back to it (runtime-core.ts, takeFocus).
+          api.open("item", button.current);
         }}
         icon={<MoreHorizontal aria-hidden size={18} strokeWidth={2} />}
       />

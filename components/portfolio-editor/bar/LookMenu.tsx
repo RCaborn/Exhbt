@@ -7,6 +7,7 @@ import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Text } from "@astryxdesign/core/Text";
 import { fontFamily } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
+import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { FONTS, PORTFOLIO_THEMES, themeById, variantsOf, DEFAULT_THEME, type LookId, type PortfolioTheme } from "@/lib/portfolio-themes";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
 
@@ -170,26 +171,31 @@ function Colourways({ look, shown, variants, onPick }: { look: LookId; shown: Po
 
 /**
  * The line under the bar while a locked look is previewed: what it is, the plan it comes with, and the
- * two ways out. Nothing is saved while it shows.
+ * two ways out. Nothing is saved while it shows. While nobody can pay it says so, and its way to the plans is
+ * the page that compares them, not Billing, where there is nothing to buy.
  */
 export function PreviewNotice(): ReactNode {
   const previewing = usePortfolioUi((u) => u.previewing);
-  const { locks } = usePortfolioData().builder;
+  const { builder, paymentsOpen } = usePortfolioData();
+  const { locks } = builder;
   const api = usePortfolioApi();
   const t = previewing ? themeById(previewing) : undefined;
   if (!t) return null;
   const lock = locks[t.look];
+  const open = paymentsOpen === true;
+  // On a plan with no public page there are no visitors to see anything.
+  const said = builder.plan.isPublic ? "Only you see this preview. It is not saved, and visitors see your own look." : "Only you see this preview. It is not saved.";
   return (
     <div data-look-preview={t.id}>
       <Banner
         status="info"
         container="section"
         title={lock ? `Preview of ${lookName(t)}, comes with ${lock.planName}` : `Preview of ${lookName(t)}`}
-        description="Only you see this preview. It is not saved, and visitors see your own look."
+        description={open ? said : `${said} ${PAYMENTS_NOT_OPEN}`}
         endContent={
           <span className="pe-bar-end">
-            <Button href="/account/billing" size="sm">
-              See plans
+            <Button href={open ? "/account/billing" : "/pricing"} size="sm">
+              {open ? "See plans" : "Compare plans"}
             </Button>
             <Button size="sm" onClick={() => api.previewLook(null)}>
               Back to yours
