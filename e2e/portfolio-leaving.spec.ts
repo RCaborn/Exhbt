@@ -326,11 +326,12 @@ test.describe("Words typed just before a link inside the app is followed", () =>
     expect(facts.stored).toBe(words);
   });
 
-  test("a next page slow to come, and the person reloads the page while it is coming: the words are not lost", async ({ page }) => {
+  test("a next page slow to come, and the person reloads the page while it is coming: the words are not lost", async ({ page, browserName }) => {
     const seeded = await openEditor(page, fresh(FULL, "lv-slow-reload"));
     await warm(page, [ADD.path(seeded)]);
     const saves = watchSaves(page);
     const dialogs = watchDialogs(page);
+    const errors = watchConsole(page);
     const next = await hold(page, isNextPage(/^\/exhbts\/new$/));
     const words = "Typed, then the next page was slow, then a reload";
     const facts: Record<string, unknown> = {};
@@ -342,13 +343,24 @@ test.describe("Words typed just before a link inside the app is followed", () =>
       facts.sentBeforeTheReload = told(saves);
       // Still on /portfolio (the next page never came): a reload, as a person who gives up does.
       await page.reload();
+      // On WebKit the held request fails as the reload starts, before `pagehide`, and Next answers with a full load of the
+      // Add tile's page ("Falling back to browser navigation"), which may go ahead of the reload. Where the page is now:
+      facts.landedOn = new URL(page.url()).pathname;
+      facts.dialogs = [...dialogs];
+      facts.saves = told(saves);
+      // The page that asked for the slow page has gone: nothing is held on the way back to the editor by its address.
+      await next.release();
+      if (facts.landedOn !== "/portfolio") await page.goto("/portfolio");
       await waitReady(page);
-      facts.dialogs = dialogs;
       facts.shown = await valueAt(page, HEADLINE);
       facts.offer = await offerWhy(page);
     } finally {
+      facts.nextFellBack = errors.some((e) => e.includes("Falling back to browser navigation"));
       say("a slow next page, then a reload", facts);
     }
+    // Back on the editor; on WebKit the Add tile's page too, but only after Next's fallback was heard.
+    const fallbackLanding = browserName === "webkit" && facts.nextFellBack === true && facts.landedOn === "/exhbts/new";
+    expect(facts.landedOn === "/portfolio" || fallbackLanding, `the reload landed on ${String(facts.landedOn)}`).toBe(true);
     expect(facts.shown === words || facts.offer === "left", "saved, or kept and offered back").toBe(true);
   });
 
