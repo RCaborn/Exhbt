@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { devices, type Browser, type Page, type Route } from "@playwright/test";
+import type { Browser, Page, Route } from "@playwright/test";
 import { LOGGED_OUT_SAVE } from "../lib/auth-errors";
 import { ENTITLEMENTS, EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "../lib/entitlements";
 import { EDITOR_NOT_SERVED, PICK_ERRORS } from "../lib/job-link-edit";
 import { REASON_MAX_CHARS } from "../lib/jobs/rank";
 import { PORTFOLIO_KIND_COOKIE } from "../lib/portfolio-kind";
+import { COUNCIL, INTRO, LIBRARY, NORTHFIELD, POSTER, QUEUE, ROTA, SURVEY, pickAct, reloadOn, row, shownJob, withLinks } from "./fixtures/job-links";
 import { fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { closePayments, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
 import {
@@ -14,7 +15,6 @@ import {
   choosePage,
   expect,
   fresh,
-  jobSheet,
   jobsNow,
   openEditor,
   pickFrame,
@@ -40,64 +40,11 @@ import {
 // its views, then New job link and the live links left. Choosing a link draws its page with the public job page's
 // own renderer, the link across the top, where its picks are reordered, taken out and picked, and its intro typed,
 // each saved as the portfolio is. The public job page itself is held unchanged by e2e/portfolio-parity.spec.ts
-// (its job-link target) and e2e/phase2-joblinks.spec.ts.
+// (its job-link target) and e2e/phase2-joblinks.spec.ts. The fixture, its names and the steps every case takes are
+// e2e/fixtures/job-links.ts, which the phone's case (e2e/portfolio-joblinks-phone.spec.ts, on the phones' own
+// devices) shares. On Safari's engine this spec runs on the `safari` project too (playwright.config.ts).
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
-
-/** The full fixture's exhbts, by their titles. */
-const QUEUE = "Would a second till cut the lunch queue?";
-const LIBRARY = "Where do students sit in the library?";
-const POSTER = "Did a new poster bring more people to the food bank?";
-const ROTA = "Could a shared rota stop missed cafe shifts?";
-const SURVEY = "How much food does the halls kitchen throw away?";
-
-const NORTHFIELD = "Northfield Foods · Graduate Operations Analyst";
-const COUNCIL = "Sheffield City Council · Data Apprentice";
-const INTRO = "I like finding the one change that makes a busy service run better, then measuring it.";
-
-/** The full portfolio with two job links: Northfield's three picks, the council's one. */
-function withLinks(tag: string, plan: PortfolioFixture["plan"] = "max"): PortfolioFixture {
-  return fresh(
-    {
-      ...fullFixture("x", null, plan),
-      jobLinks: [
-        {
-          slug: "northfield-analyst",
-          company: "Northfield Foods",
-          roleTitle: "Graduate Operations Analyst",
-          intro: INTRO,
-          picks: [
-            { exhbt: "queue", reason: "A timed trial of a change to a busy service." },
-            { exhbt: "survey", reason: "Measured a change over weeks." },
-            { exhbt: "rota", reason: "" },
-          ],
-        },
-        { slug: "council-data", company: "Sheffield City Council", roleTitle: "Data Apprentice", intro: "", picks: [{ exhbt: "library", reason: "Counts how a public space is used." }] },
-      ],
-    },
-    tag,
-  );
-}
-
-/** A row of the rail by its link's name (its button is named by the whole row). */
-const row = (page: Page, name: string | RegExp) => rail(page).getByRole("button", { name });
-
-/** The id of the job link the canvas shows. */
-const shownJob = (page: Page) => page.locator(JOB_CANVAS).getAttribute("data-job");
-
-/** Reloads the editor and shows the same job's page again. */
-async function reloadOn(page: Page, name: string) {
-  await page.reload();
-  await waitReady(page);
-  await choosePage(page, name);
-}
-
-/** Hovers a pick and presses one of its toolbar's buttons (up, down, remove). */
-async function pickAct(page: Page, title: string, act: "up" | "down" | "remove") {
-  const frame = pickFrame(page, title);
-  await frame.hover();
-  await frame.locator(`[data-pe-tools] [data-act="${act}"]`).click();
-}
 
 test.describe("The rail", () => {
   test("at 1440: Your portfolio first, then each job link with Live or Off and its views, then New job link and the live links left", async ({ page }) => {
@@ -143,9 +90,11 @@ test.describe("The rail", () => {
 });
 
 test.describe("A job's page", () => {
-  test("choosing a job shows its page as the employer sees it, with its link across the top; Your portfolio goes back", async ({ page, browser }) => {
+  test("choosing a job shows its page as the employer sees it, with its link across the top; Your portfolio goes back", async ({ page, browser, browserName }) => {
     test.slow();
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    // Chromium writes and reads the clipboard only with both permissions. WebKit has no clipboard-write (Playwright
+    // throws "Unknown permission" for it): a press writes there with none, and clipboard-read lets a test read it back.
+    await page.context().grantPermissions(browserName === "webkit" ? ["clipboard-read"] : ["clipboard-read", "clipboard-write"]);
     const f = withLinks("page");
     await openEditor(page, f);
     await choosePage(page, NORTHFIELD);
@@ -163,7 +112,14 @@ test.describe("A job's page", () => {
     await bar.getByRole("button", { name: "Copy link" }).click();
     await expect(page.getByText("Link copied").first()).toBeVisible();
     const origin = new URL(page.url()).origin;
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/p/${f.username}/northfield-analyst`);
+    // What was copied is the employer's address, wherever the browser lets a test read the clipboard back: Chromium
+    // must; a WebKit that refuses the read is noted on the test (as e2e/portfolio-bar.spec.ts's Copy link is).
+    const copied = await page.evaluate(() => navigator.clipboard.readText().catch((e: unknown) => ({ refused: String(e) })));
+    if (typeof copied === "string") expect(copied).toBe(`${origin}/p/${f.username}/northfield-analyst`);
+    else {
+      expect(browserName, `the clipboard could not be read: ${copied.refused}`).toBe("webkit");
+      test.info().annotations.push({ type: "clipboard", description: `WebKit did not let the test read the clipboard: ${copied.refused}` });
+    }
 
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
@@ -177,7 +133,7 @@ test.describe("A job's page", () => {
     await choosePage(page, NORTHFIELD);
     const editing = await jobBoxes(page, true);
     const width = await page.locator(`${JOB_CANVAS} ${JOB_PAGE}`).evaluate((el) => Math.round(el.getBoundingClientRect().width));
-    const visiting = await publicBoxes(browser, `${origin}/p/${f.username}/northfield-analyst`, width);
+    const visiting = await publicBoxes(browser, page, `${origin}/p/${f.username}/northfield-analyst`, width);
     expect(visiting.length).toBeGreaterThan(8);
     expect(differences(visiting, editing)).toEqual([]);
   });
@@ -1052,48 +1008,6 @@ test.describe("While payments aren't open", () => {
   });
 });
 
-// On a phone: Playwright's Pixel 7 (a touch screen, 412 wide, a coarse pointer), as the editor's own phone cases use.
-const { defaultBrowserType: _browser, ...PHONE } = devices["Pixel 7"];
-void _browser;
-
-test.describe("On a phone", () => {
-  test.use(PHONE);
-
-  test("the picker at the top opens the pages in a sheet; a pick's More moves it or takes it out, with the one-tap Undo", async ({ page }) => {
-    test.slow();
-    await openEditor(page, withLinks("phone"));
-    await expect(rail(page)).toBeHidden();
-    await expect(picker(page)).toHaveAccessibleName("Choose a page: Your portfolio");
-    await picker(page).click();
-    await expect(jobSheet(page).getByRole("listitem").first()).toHaveAttribute("aria-current", "true");
-    await jobSheet(page).getByRole("button", { name: new RegExp(`^${NORTHFIELD}`) }).click();
-    await expect(jobSheet(page)).toBeHidden();
-    await expect(page.locator(JOB_CANVAS)).toBeVisible();
-    await expect(picker(page)).toHaveAccessibleName(`Choose a page: ${NORTHFIELD}`);
-
-    // A pick's More, at 44px, opens its actions in a sheet: Move up is off on the first, with why.
-    const more = pickFrame(page, QUEUE).getByRole("button", { name: `More for ${QUEUE}` });
-    expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await more.click();
-    const actions = page.locator("[data-item-actions]");
-    await expect(actions.locator('[data-action="up"]')).toHaveAttribute("data-off", "true");
-    await actions.getByRole("button", { name: `Move ${QUEUE} down` }).click();
-    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
-    await pickFrame(page, QUEUE).getByRole("button", { name: `More for ${QUEUE}` }).click();
-    await page.locator("[data-item-actions]").getByRole("button", { name: `Take out ${QUEUE}` }).click();
-    expect(await pickTitles(page)).toEqual([SURVEY, ROTA]);
-    // The one-tap Undo, named for what it undoes.
-    await page.getByRole("button", { name: `Undo: took out ${QUEUE}` }).click();
-    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
-    await waitSaved(page);
-    await reloadOn(page, NORTHFIELD);
-    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
-
-    await choosePage(page, "Your portfolio");
-    await expect(picker(page)).toHaveAccessibleName("Choose a page: Your portfolio");
-  });
-});
-
 /** The name of what has the focus. */
 const focusedName = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent?.trim() ?? null);
 
@@ -1161,9 +1075,13 @@ async function jobBoxes(page: Page, editor: boolean): Promise<Box[]> {
   );
 }
 
-/** The public job page's boxes in a window as wide as the editor draws the page. */
-async function publicBoxes(browser: Browser, url: string, width: number): Promise<Box[]> {
-  const context = await browser.newContext({ viewport: { width, height: 900 } });
+/**
+ * The public job page's boxes in a window as wide as the editor draws the page, on the editor's own device: its pixel
+ * ratio and user agent (Desktop Safari's on the `safari` project), so the words on both pages are set at one scale.
+ */
+async function publicBoxes(browser: Browser, editor: Page, url: string, width: number): Promise<Box[]> {
+  const device = await editor.evaluate(() => ({ deviceScaleFactor: window.devicePixelRatio, userAgent: navigator.userAgent }));
+  const context = await browser.newContext({ viewport: { width, height: 900 }, ...device });
   const page = await context.newPage();
   await page.goto(url);
   await expect(page.locator(JOB_PAGE)).toBeVisible();
