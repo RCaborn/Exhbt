@@ -46,6 +46,29 @@ import {
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
+/**
+ * Opens "Pick an exhbt" on the job's page and waits until its menu has stopped moving. The menu slides in, and a
+ * click on an item while it moves is tried again; before each try after the first, Playwright scrolls the item into
+ * view. The menu sits in the top layer and follows its button only a frame after the page scrolls, so that click
+ * went where the item had been: once onto the footer, which closed the menu, and the item never came back.
+ */
+async function openPickMenu(page: Page) {
+  await page.locator(`${JOB_CANVAS} [data-pe-add="pick"]`).getByRole("button", { name: "Pick an exhbt" }).click();
+  const item = page.getByRole("menuitem").first();
+  await expect(item).toBeVisible();
+  await item.evaluate(async (el) => {
+    const menu = el.closest("[popover]") ?? el;
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    for (let i = 0; i < 20; i++) {
+      await frame();
+      await frame();
+      const moving = menu.getAnimations({ subtree: true }).filter((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
+      if (moving.length === 0) return;
+      await Promise.all(moving.map((a) => a.finished.catch(() => null)));
+    }
+  });
+}
+
 test.describe("The rail", () => {
   test("at 1440: Your portfolio first, then each job link with Live or Off and its views, then New job link and the live links left", async ({ page }) => {
     const f = withLinks("rail");
@@ -226,7 +249,7 @@ test.describe("Editing a job's page", () => {
     await waitSaved(page);
     const add = page.locator(`${JOB_CANVAS} [data-pe-add="pick"]`);
     await expect(add.locator("[data-pe-picked]")).toHaveText(`2 of ${EXHBTS_PER_JOB_LINK} picked`);
-    await add.getByRole("button", { name: "Pick an exhbt" }).click();
+    await openPickMenu(page);
     await expect(page.getByRole("menuitem")).toHaveText([LIBRARY, POSTER, SURVEY]);
     await page.getByRole("menuitem", { name: POSTER }).click();
     expect(await pickTitles(page)).toEqual([QUEUE, ROTA, POSTER]);
@@ -271,8 +294,7 @@ test.describe("Editing a job's page", () => {
     await choosePage(page, NORTHFIELD);
     await pickAct(page, SURVEY, "remove");
     await waitSaved(page);
-    const add = page.locator(`${JOB_CANVAS} [data-pe-add="pick"]`);
-    await add.getByRole("button", { name: "Pick an exhbt" }).click();
+    await openPickMenu(page);
     await page.getByRole("menuitem", { name: SURVEY }).click();
     expect(await pickTitles(page)).toEqual([QUEUE, ROTA, SURVEY]);
     await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits: Measured a change over weeks.");
@@ -281,7 +303,7 @@ test.describe("Editing a job's page", () => {
     await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits: Measured a change over weeks.");
 
     // An exhbt with a reason on the council's link comes with none here: a reason never crosses from one link to another.
-    await add.getByRole("button", { name: "Pick an exhbt" }).click();
+    await openPickMenu(page);
     await page.getByRole("menuitem", { name: LIBRARY }).click();
     expect(await pickTitles(page)).toEqual([QUEUE, ROTA, SURVEY, LIBRARY]);
     await expect(pickFrame(page, LIBRARY).locator("[data-reason]")).toHaveCount(0);
