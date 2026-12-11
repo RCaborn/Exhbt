@@ -680,6 +680,10 @@ test.describe("Saving a job's page, whatever happens", () => {
     await expect(page.locator("form[data-ready=true] textarea#intro")).toHaveValue(two.join("\n\n"));
     await page.getByRole("button", { name: "Save intro" }).click();
     await page.waitForURL(/saved=intro/);
+    // The page the redirect draws says Saved. The address changes before Next has fetched that page, and on WebKit a
+    // page.goto while the fetch is on its way cancels it ("Load failed"): Next then falls back to a browser navigation to
+    // this page, which cuts the goto off. So the test leaves only once the page is drawn, as a person would.
+    await expect(page.locator("form[data-ready=true]").getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
     // Still two paragraphs: on the employer's page, and in the editor.
     await page.goto(`/p/${f.username}/northfield-analyst`);
     await expect(page.locator(`${JOB_PAGE} [data-intro] p`)).toHaveText(two);
