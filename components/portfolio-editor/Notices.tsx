@@ -80,13 +80,13 @@ type Offer = { state: BuilderState | null; jobs: JobDrafts; why: KeptWhy };
 
 /**
  * The offer, read as the editor opens. It is shown only where the server does not have it already (`serverHas`; for a
- * job link, `sameAsStored` against the link as the page was loaded, and only for a link that is still there), and a
- * part with nothing to offer is taken out of the browser at once. What is offered stays in the browser until the
- * person chooses: Put back or Leave them out takes both parts out. So leaving by a link, or reloading, before choosing
- * loses nothing: the next visit offers it again, for a day, unless a newer change of the person's own has been kept in
- * its place (keep.ts has one slot). Only this person's own copies are ever taken out. Taking it is one change of the
- * portfolio and one of each job link's page, each of which Undo can take back. The site updated under the tab is the
- * reason given when it is either part's.
+ * job link, `sameAsStored` against the link as the page was loaded, and only for a link that is still there, on a plan
+ * with job links), and a part with nothing to offer is taken out of the browser at once. What is offered stays in the
+ * browser until the person chooses: Put back or Leave them out takes both parts out. So leaving by a link, or
+ * reloading, before choosing loses nothing: the next visit offers it again, for a day, unless a newer change of the
+ * person's own has been kept in its place (keep.ts has one slot). Only this person's own copies are ever taken out.
+ * Taking it is one change of the portfolio and one of each job link's page, each of which Undo can take back. The site
+ * updated under the tab is the reason given when it is either part's.
  */
 function KeptOffer(): ReactNode {
   const data = usePortfolioData();
@@ -101,7 +101,9 @@ function KeptOffer(): ReactNode {
     // The server has it after all: nothing to offer, now or later.
     if (found && !state) dropUnsaved(owner);
     const stored = new Map(data.jobPages.links.map((l) => [l.id, { picks: l.picks, intro: l.intro }]));
-    const jobs: JobDrafts = foundJobs
+    // On a plan without job links the server refuses any change to their pages, so the job links' part is not offered,
+    // and it is taken out with any other part that has nothing to offer.
+    const jobs: JobDrafts = foundJobs && data.jobLinks
       ? Object.fromEntries(
           Object.entries(foundJobs.jobs).filter(([id, d]) => {
             const s = stored.get(id);

@@ -725,6 +725,24 @@ test.describe("What the server refuses", () => {
     expect((await jobsNow(page))[id]!.intro).toBe(INTRO);
   });
 
+  test("on a plan without job links a kept job-link change is not offered back, and is taken out", async ({ page }) => {
+    await openEditor(page, withLinks("noplan-kept", "premium"), { query: "?save=stale" });
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+    // A change sent all the same (as a forged request would) on a tab the site was updated under: kept in this browser.
+    await page.evaluate(([job, intro]) => window.__portfolioEditor!.api.changeJob(job, (d) => ({ ...d, intro })), [id, "Kept on Premium."] as const);
+    await expect(saveState(page)).toHaveAttribute("data-save", "stale");
+    const keptJobs = () => page.evaluate(() => window.localStorage.getItem("exhbt-portfolio-unsaved-jobs"));
+    expect(await keptJobs(), "kept as the save failed").not.toBeNull();
+    // The reload, without ?save=stale: on this plan the server would refuse it, so it is not offered, and it is taken out.
+    await page.goto("/portfolio");
+    await waitReady(page);
+    await settle(page);
+    await expect(page.locator("[data-kept-offer]")).toHaveCount(0);
+    expect(await keptJobs(), "taken out of the browser").toBeNull();
+    expect((await jobsNow(page))[id]!.intro).toBe(INTRO);
+  });
+
   test("a reason sent with a pick is never stored, and one far longer than any page sends is not read", async ({ page }) => {
     const f = withLinks("reason");
     const seeded = await openEditor(page, f);
