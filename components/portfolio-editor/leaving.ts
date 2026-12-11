@@ -24,7 +24,8 @@ import { useRuntime, type Going, type Runtime } from "./runtime";
  *  - A full page load (an address typed, a reload, the tab closed). The browser drops a save still on its way, and the
  *    one useBuilder starts as the tab is hidden goes with the page. A server action cannot be sent with keepalive or
  *    as a beacon, so as the page goes (`pagehide`) the newest state, unless the server has said it has it, is kept in
- *    this browser (keep.ts) and the next visit offers it back once, unless the server has it by then (Notices.tsx).
+ *    this browser (keep.ts) and the next visits offer it back until it is put back or left out, unless the server has
+ *    it by then (Notices.tsx).
  *  - Newer words waiting behind a save on its way when a link is followed (or typed while the next page is coming).
  *    Next lost the newer save: a navigation that goes ahead of a pending action leaves the end of Next's queue at that
  *    action, and an action added before the navigation is over is never run, so its save never left the browser and

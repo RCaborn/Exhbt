@@ -8,6 +8,7 @@ import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { readInvite, titleOf } from "@/lib/team";
 import { logOut } from "../../login/log-out";
+import { LogOutForm } from "../../login/LogOutForm";
 import { AcceptForm } from "./AcceptForm";
 
 export const metadata: Metadata = { title: "Join a team project", robots: { index: false } };
@@ -120,9 +121,9 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
         </p>
         {/* Log in never shows its form to someone logged in, so this logs them out first, then opens it, coming back here:
             the button says so, so nobody is logged out of their own account by a press that said only "Log in". */}
-        <form action={logOut.bind(null, login)} className="mt-6">
+        <LogOutForm action={logOut.bind(null, login)} className="mt-6">
           <Button type="submit">Log out and log in with that address</Button>
-        </form>
+        </LogOutForm>
       </>,
     );
   }

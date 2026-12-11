@@ -17,6 +17,8 @@ export default async function JobLinkPreviewPage({ params }: { params: Promise<{
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=/job-links/${id}/preview`);
   const data = await loadJobLinkPreview(id, user.id);
+  // Not one of their links (someone else's, gone, or a mistyped address): not found, as the link's own page answers.
+  if (data === null) notFound();
 
   return (
     <>
@@ -28,12 +30,12 @@ export default async function JobLinkPreviewPage({ params }: { params: Promise<{
           </Link>
         </div>
       </div>
-      {data ? (
-        <JobLinkView data={data} embedded />
-      ) : (
+      {data === "empty" ? (
         <p role="status" className="bg-mist px-4 pb-16 text-center sm:px-8">
           Nothing to show yet: none of this link&apos;s exhbts is live.
         </p>
+      ) : (
+        <JobLinkView data={data} embedded />
       )}
     </>
   );

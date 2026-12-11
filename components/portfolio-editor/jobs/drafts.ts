@@ -21,7 +21,7 @@ export function jobDraftsOf(links: readonly JobPage[]): JobDrafts {
 /**
  * Whether two drafts of one job link's page are the same as the server stores them (app/(app)/job-links/actions.ts,
  * saveJobLinkPage): the same exhbts in the same order, and the same intro once tidied (cleanJobIntro). A pick's reason
- * is the server's own once the pick is on the link, so it is not compared.
+ * is not compared: the server stores the link's own, never the one it is sent (nextJobPicks).
  */
 export function sameAsStored(a: JobDraft, b: JobDraft): boolean {
   return a.picks.length === b.picks.length && a.picks.every((p, i) => p.exhbtId === b.picks[i]!.exhbtId) && cleanJobIntro(a.intro) === cleanJobIntro(b.intro);
@@ -54,10 +54,13 @@ export function removePick(d: JobDraft, id: string): JobDraft {
   return d.picks.some((p) => p.exhbtId === id) ? { ...d, picks: d.picks.filter((p) => p.exhbtId !== id) } : d;
 }
 
-/** The picks with a live exhbt added at the end, unless it is picked already or the page is full. */
-export function addPick(d: JobDraft, id: string): JobDraft {
+/**
+ * The picks with a live exhbt added at the end, unless it is picked already or the page is full. `reason` is the one
+ * the link has for it (keptReason), which the server stores, so the page shows it at once.
+ */
+export function addPick(d: JobDraft, id: string, reason = ""): JobDraft {
   if (d.picks.some((p) => p.exhbtId === id) || d.picks.length >= EXHBTS_PER_JOB_LINK) return d;
-  return { ...d, picks: [...d.picks, { exhbtId: id, reason: "" }] };
+  return { ...d, picks: [...d.picks, { exhbtId: id, reason }] };
 }
 
 /** Where a pick's card links: its page on the portfolio with `?for=<the link's address>`, as the public job page links it. */

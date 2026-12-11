@@ -32,7 +32,8 @@ import {
  *    and shows it only once that is answered. A tab closed before the next page comes keeps them, as a full load does;
  *  - by a link to this same page, which Next fetches afresh, the same, once the page has come again;
  *  - by a full page load (the page goes, and the browser drops whatever it had not sent), what the server had not said
- *    it had is kept in this browser and offered back on the next visit, once.
+ *    it had is kept in this browser and offered back on the next visit, and on each after it until the person puts
+ *    it back or leaves it out.
  * One save at a time: the newest words are what the server keeps.
  *
  * Each test prints what it saw ("[leaving] …": every save with the address it went to and how it ended, any dialog
@@ -687,7 +688,7 @@ test.describe("A save on its way when the person leaves", () => {
     expect(facts.back, "back by the header's link, the editor opens on the newer words, with nothing to offer back").toEqual({ opened: true, shown: "The newer words", offer: null });
   });
 
-  test("by a full page load: the words the server did not get are kept in this browser and offered back once", async ({ page }) => {
+  test("by a full page load: the words the server did not get are kept in this browser and offered back", async ({ page }) => {
     await openEditor(page, fresh(FULL, "lv-inflight-load"));
     await warm(page, ["/account"]);
     const before = await valueAt(page, HEADLINE);
@@ -715,13 +716,13 @@ test.describe("A save on its way when the person leaves", () => {
     }
     // The server never had them (the browser dropped the save as the page went): the page opens on what it has…
     expect(facts.shown).toBe(before);
-    // …and offers the kept words, once.
+    // …and offers the kept words.
     expect(facts.offer).toBe("left");
     await page.locator("[data-kept-offer]").getByRole("button", { name: "Put back your last changes" }).click();
     await expect(textbox(page, HEADLINE)).toHaveValue(words);
     await waitSaved(page);
     expect(await storedHeadline(page)).toBe(words);
-    expect(await offerWhy(page), "offered once").toBe(null);
+    expect(await offerWhy(page), "put back and saved, so not offered again").toBe(null);
   });
 
   test("slower than the gate's wait, left by a link and back by the header: the editor does not open on older words while it can still land, and the newer edit is what the server keeps", async ({ page }) => {
@@ -898,6 +899,51 @@ test.describe("A link to this same page (the header's Your portfolio, on /portfo
     expect(facts.laterSaved, "and so is what is typed after").toBe(true);
     expect(facts.stored).toBe("Typed after the link to this page");
   });
+
+  test("with the page's data asked for again as the person came back to the tab and still coming: words typed after the link wait for its page, then go", async ({ page }) => {
+    // A job link on Max: coming back to the tab after two seconds or more away asks for the page's data again (PortfolioEditor.tsx).
+    await openEditor(page, withJobLink("lv-same-back"));
+    const show = (v: "hidden" | "visible") =>
+      page.evaluate((s) => {
+        Object.defineProperty(document, "visibilityState", { value: s, configurable: true });
+        Object.defineProperty(document, "hidden", { value: s === "hidden", configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, v);
+    const saves = watchSaves(page);
+    const again = await hold(page, isGoingTo(/^\/portfolio$/));
+    const words = "Typed while the page was coming again";
+    const facts: Record<string, unknown> = {};
+    try {
+      await show("hidden");
+      await page.waitForTimeout(2_500);
+      await show("visible");
+      // The page's data, asked for again, is slow to come.
+      await expect.poll(() => again.held.length, { timeout: 10_000 }).toBe(1);
+      // The link to this page goes ahead of that request, and its page is slow to come too.
+      await yourPortfolio(page).click();
+      await expect.poll(() => again.held.length, { timeout: 10_000 }).toBe(2);
+      // Words typed meanwhile: their save is asked for while the link's page is coming.
+      await typeIn(page, HEADLINE, words);
+      await expect(saveState(page)).toHaveAttribute("data-save", "saving");
+      await page.waitForTimeout(1_000);
+      facts.sentWhileItWasComing = told(saves);
+      await again.release();
+      facts.saved = await waitSaved(page)
+        .then(() => true)
+        .catch(() => false);
+      // What the server has, once they have landed (a save that never answers would hold the next page).
+      if (facts.saved) {
+        await settled(saves);
+        facts.saves = told(saves);
+        facts.stored = await storedHeadline(page);
+      }
+    } finally {
+      say("a link to this page while the page's data asked for again is coming", facts);
+    }
+    expect(facts.sentWhileItWasComing, "nothing was sent while the page was coming").toEqual([]);
+    expect(facts.saved, "once the page had come, the words went and landed").toBe(true);
+    expect(facts.stored).toBe(words);
+  });
 });
 
 test.describe("A link whose page cannot be fetched", () => {
@@ -940,7 +986,7 @@ test.describe("A link whose page cannot be fetched", () => {
 });
 
 test.describe("Words typed just before a full page load", () => {
-  test("are saved, or kept in this browser and offered back once", async ({ page }) => {
+  test("are saved, or kept in this browser and offered back", async ({ page }) => {
     await openEditor(page, fresh(FULL, "lv-load"));
     await warm(page, ["/account"]);
     const saves = watchSaves(page);
@@ -1052,9 +1098,18 @@ async function pickAct(page: Page, title: string, act: "up" | "down" | "remove")
 /** The link's own settings page, from the link across the top of its page. */
 const settingsLink = (page: Page) => page.locator(`${JOB_CANVAS} [data-job-bar]`).getByRole("link", { name: /^Link settings/ });
 
-/** Back to /portfolio by the browser's Back, past the settings page however many entries it made. */
+/**
+ * Back to /portfolio by the browser's Back, past the settings page however many entries it made. After each Back the
+ * editor is given up to 10s to come before the address is read again. A Back pressed just as the settings page has
+ * fetched its newest copy of the link (FreshGate) goes to /portfolio, but Next then draws that copy and writes the
+ * settings page's address over /portfolio's until /portfolio has come (0.4 to 0.7s in development). Read at that
+ * moment, the address said the settings page, and a second Back went past the editor, out of the app.
+ */
 async function backToTheEditor(page: Page) {
-  for (let i = 0; i < 3 && new URL(page.url()).pathname !== "/portfolio"; i++) await page.goBack();
+  for (let i = 0; i < 3 && new URL(page.url()).pathname !== "/portfolio"; i++) {
+    await page.goBack();
+    await page.locator(READY).waitFor({ state: "attached", timeout: 10_000 }).catch(() => {});
+  }
   await waitReady(page);
 }
 
@@ -1140,7 +1195,7 @@ test.describe("A job link's page (jobs/): its changes go every way the portfolio
     }
   });
 
-  test("a reload with its change on its way: the browser drops the save, the change is kept in this browser and offered back once, and taking it stores it", async ({ page }) => {
+  test("a reload with its change on its way: the browser drops the save, the change is kept in this browser and offered back, and taking it stores it", async ({ page }) => {
     await openEditor(page, withJobLink("lv-job-reload"));
     await choosePage(page, NORTHFIELD);
     const saves = watchSaves(page);
@@ -1161,7 +1216,7 @@ test.describe("A job link's page (jobs/): its changes go every way the portfolio
     } finally {
       say("a job's change on its way, then a reload", facts);
     }
-    // The server never had it: the page opens on what it has, and offers the change, once.
+    // The server never had it: the page opens on what it has, and offers the change.
     expect(facts.shown).toEqual([QUEUE, SURVEY, ROTA]);
     expect(facts.offer).toBe("left");
     await page.locator("[data-kept-offer]").getByRole("button", { name: "Put back your last changes" }).click();
@@ -1171,7 +1226,7 @@ test.describe("A job link's page (jobs/): its changes go every way the portfolio
     await waitReady(page);
     await choosePage(page, NORTHFIELD);
     expect(await pickTitles(page)).toEqual([QUEUE, ROTA]);
-    expect(await offerWhy(page), "offered once").toBe(null);
+    expect(await offerWhy(page), "put back and saved, so not offered again").toBe(null);
   });
 });
 

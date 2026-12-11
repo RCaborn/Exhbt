@@ -84,6 +84,11 @@ export type JobPage = {
   intro: string;
   /** In the order the employer sees them. */
   picks: JobLinkPick[];
+  /**
+   * The reason this link has for each exhbt it shows or has shown (JobLink's `reasons`): what an exhbt picked here again
+   * comes back with, which the server stores whatever the editor sends. The owner's own, like everything here.
+   */
+  reasons: Record<string, string>;
 };
 
 /**
@@ -321,7 +326,7 @@ export async function loadPortfolioData(
   const linkRoom = canMakeJobLinks(plan, activeLinks);
   const linkLimit = limitsFor(plan).jobLinksActive;
   const jobPages: JobPages = {
-    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks })),
+    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks, reasons: l.reasons })),
     room: linkRoom.ok ? { ok: true } : { ok: false, reason: linkRoom.reason, upgradeTo: linkRoom.upgradeTo },
     left: Math.max(0, linkLimit - activeLinks),
     limit: linkLimit,

@@ -2,8 +2,8 @@ import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import type { JobDraft, JobDrafts } from "./runtime";
 
 /*
- * The newest state, kept in this browser when the server may not have it, for the next visit to offer
- * back once (Notices.tsx). It is kept:
+ * The newest state, kept in this browser when the server may not have it, for the next visits to offer
+ * back (Notices.tsx). It is kept:
  *  - when the site was updated under this tab (decision 0031, "Saving": "After a deploy"): the tab's
  *    save action no longer exists, so nothing more can be saved from it;
  *  - as the editor is taken off the page by a link inside the app, when the server has not said it has
@@ -13,8 +13,10 @@ import type { JobDraft, JobDrafts } from "./runtime";
  *    (`forgetUnsaved`);
  *  - as the page goes for good (a reload, an address typed, the tab closed: leaving.ts, `pagehide`)
  *    while a save has not answered, since the browser drops a save still on its way.
- * The next visit offers it only if the server does not have it already, which a save whose answer was
- * lost with the page may have.
+ * A visit offers it only if the server does not have it already, which a save whose answer was lost
+ * with the page may have. It is offered on each visit, for a day, until the person puts it back or leaves
+ * it out (`dropUnsaved`), or until a newer change of their own is kept in its place: there is one slot. A
+ * visit that only looks, or leaves by a link before choosing, does not take it out.
  *
  * Kept by person: on a shared computer the next person to sign in must never be offered someone else's
  * words. Kept for a day: after that the page has moved on. Storage can be full, off or blocked, so
@@ -58,16 +60,20 @@ export function forgetUnsaved(owner: string, state: BuilderState): void {
 }
 
 /**
- * Takes the kept state out of the browser and returns it if it is this person's and recent: it is
- * offered once, so it is gone from the browser whether or not it is taken. Null when there is none.
+ * The kept state, if it is this person's and recent; null when there is none. It takes nothing out of the browser,
+ * so it is offered again on the next visit until it is put back or left out (`dropUnsaved`), except what is past its
+ * day, whoever's it is. Someone else's is never read and never taken out: on a shared computer it stays theirs.
  */
-export function takeUnsaved(owner: string): { state: BuilderState; why: KeptWhy } | null {
+export function readUnsaved(owner: string): { state: BuilderState; why: KeptWhy } | null {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
-    window.localStorage.removeItem(KEY);
     const kept = JSON.parse(raw) as Partial<Kept> | null;
-    if (!kept || kept.owner !== owner || typeof kept.at !== "number" || Date.now() - kept.at > DAY_MS) return null;
+    if (kept && typeof kept.at === "number" && Date.now() - kept.at > DAY_MS) {
+      window.localStorage.removeItem(KEY);
+      return null;
+    }
+    if (!kept || kept.owner !== owner || typeof kept.at !== "number") return null;
     const s = kept.state;
     // Only something shaped like a state is ever offered back; the server checks every word of it on the save.
     if (!s || typeof s !== "object" || typeof s.profile !== "object" || !s.profile || typeof s.arrangement !== "object" || !s.arrangement || !Array.isArray(s.arrangement.order) || !Array.isArray(s.arrangement.sections)) return null;
@@ -77,11 +83,24 @@ export function takeUnsaved(owner: string): { state: BuilderState; why: KeptWhy 
   }
 }
 
+/** Takes out the state kept for `owner`: put back, left out, or nothing to offer (the server has it). Anyone else's stays. */
+export function dropUnsaved(owner: string): void {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (!raw) return;
+    const kept = JSON.parse(raw) as Partial<Kept> | null;
+    if (kept?.owner === owner) window.localStorage.removeItem(KEY);
+  } catch {
+    // Storage blocked, or something unreadable kept: the next visit's offer is checked against the server anyway.
+  }
+}
+
 /*
  * The same for the job links' pages (jobs/): the drafts the server has not said it has, kept as the portfolio's state
- * is kept, at the same moments and for the same reasons, by person and for a day, and offered back once with it
- * (Notices.tsx). Under a key of their own, so a save of the portfolio that lands, or its own copy being kept or offered,
- * never takes the job links' pages with it, nor they the portfolio's.
+ * is kept, at the same moments and for the same reasons, by person and for a day, and offered back with it on each
+ * visit until they are put back or left out (Notices.tsx; `forgetUnsavedJobs` takes them out). Under a key of their
+ * own, so a save of the portfolio that lands, or its own copy being kept, offered or taken out, never takes the job
+ * links' pages with it, nor they the portfolio's.
  */
 
 const JOBS_KEY = "exhbt-portfolio-unsaved-jobs";
@@ -98,7 +117,10 @@ export function keepUnsavedJobs(owner: string, jobs: JobDrafts, why: KeptWhy = "
   }
 }
 
-/** Takes out the job links' drafts kept for `owner`: the server has every one of them after all (a save that landed after the editor had gone). */
+/**
+ * Takes out the job links' drafts kept for `owner`: the server has every one of them after all (a save that landed after
+ * the editor had gone), or they were put back or left out, or none is left to offer. Anyone else's stay.
+ */
 export function forgetUnsavedJobs(owner: string): void {
   try {
     const raw = window.localStorage.getItem(JOBS_KEY);
@@ -118,17 +140,21 @@ const isDraft = (d: unknown): d is JobDraft => {
 };
 
 /**
- * Takes the job links' drafts kept for `owner` out of the browser and returns them if they are recent: offered once,
- * so they are gone from the browser whether or not they are taken. Null when there are none. Only drafts shaped like
- * one are returned; the server checks every pick and word of them on the save.
+ * The job links' drafts kept for `owner`, if they are recent; null when there are none. As `readUnsaved`, it takes
+ * nothing out of the browser but what is past its day, whoever's it is, so they are offered on each visit until they
+ * are put back or left out (`forgetUnsavedJobs`). Only drafts shaped like one are returned; the server checks every
+ * pick and word of them on the save.
  */
-export function takeUnsavedJobs(owner: string): { jobs: JobDrafts; why: KeptWhy } | null {
+export function readUnsavedJobs(owner: string): { jobs: JobDrafts; why: KeptWhy } | null {
   try {
     const raw = window.localStorage.getItem(JOBS_KEY);
     if (!raw) return null;
-    window.localStorage.removeItem(JOBS_KEY);
     const kept = JSON.parse(raw) as Partial<KeptJobs> | null;
-    if (!kept || kept.owner !== owner || typeof kept.at !== "number" || Date.now() - kept.at > DAY_MS) return null;
+    if (kept && typeof kept.at === "number" && Date.now() - kept.at > DAY_MS) {
+      window.localStorage.removeItem(JOBS_KEY);
+      return null;
+    }
+    if (!kept || kept.owner !== owner || typeof kept.at !== "number") return null;
     if (!kept.jobs || typeof kept.jobs !== "object") return null;
     const jobs = Object.fromEntries(Object.entries(kept.jobs).filter(([, d]) => isDraft(d)));
     return Object.keys(jobs).length ? { jobs, why: kept.why === "left" ? "left" : "stale" } : null;

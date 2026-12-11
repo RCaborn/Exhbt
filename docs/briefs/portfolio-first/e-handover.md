@@ -181,7 +181,7 @@ async function send(state: BuilderState): Promise<SaveResult> {
 }
 ```
 
-- **Traps:** the kept copy is keyed by `data.owner` and a day old at most: on a shared computer the next person must not be offered it. It is taken out of the browser as the editor opens, so it is offered once. `?save=stale` stays in the address across a reload, so the test's "reload" is `page.goto("/portfolio")`. A state the rules refuse is never sent, so it is never kept.
+- **Traps:** the kept copy is keyed by `data.owner` and a day old at most: on a shared computer the next person must not be offered it. It was taken out of the browser as the editor opened, so it was offered once. Amended 11 Dec 2026: it stays, offered on each visit for its day, until the person puts it back or leaves it out, or a newer change of theirs is kept in its place (`keep.ts`; decision 0031, "After a deploy"). `?save=stale` stays in the address across a reload, so the test's "reload" is `page.goto("/portfolio")`. A state the rules refuse is never sent, so it is never kept.
 - **Test:** open with `?save=stale`, type, see "The site was updated. Reload to carry on" and Reload; go to `/portfolio`; the offer is there; take it; the words are back, Undo names the step, and it saves. Reload again: no offer.
 
 ### Step 16: two tabs

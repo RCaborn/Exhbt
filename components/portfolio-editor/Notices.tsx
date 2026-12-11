@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { CustomiseSchema } from "@/lib/portfolio-customise";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
 import { sameAsStored } from "./jobs/drafts";
-import { takeUnsaved, takeUnsavedJobs, type KeptWhy } from "./keep";
+import { dropUnsaved, forgetUnsavedJobs, readUnsaved, readUnsavedJobs, type KeptWhy } from "./keep";
 import { usePortfolioApi, usePortfolioData, type JobDrafts } from "./runtime";
 
 /*
@@ -16,7 +16,8 @@ import { usePortfolioApi, usePortfolioData, type JobDrafts } from "./runtime";
  *  - Changes this browser kept because they were not saved (keep.ts): after a reload that followed "The
  *    site was updated" (decision 0031, "Saving": "After a deploy"), or after the page was left (by a link,
  *    or with the tab closed) or reloaded before a save had answered. The portfolio's and the job links'
- *    pages' alike, in one offer. Offered back once.
+ *    pages' alike, in one offer. Offered back on each visit, for a day, until the person puts them back
+ *    or leaves them out, or a newer change of their own is kept in their place.
  *  - The page open in another tab: the newest save wins, and this says so ("Two tabs").
  */
 
@@ -78,11 +79,14 @@ function serverHas(kept: BuilderState, loaded: BuilderState): boolean {
 type Offer = { state: BuilderState | null; jobs: JobDrafts; why: KeptWhy };
 
 /**
- * The offer, once: what was kept is taken out of the browser as the editor opens, so a second reload does not offer it
- * again, and it is shown only where the server does not have it already (`serverHas`; for a job link, `sameAsStored`
- * against the link as the page was loaded, and only for a link that is still there). Taking it is one change of the
- * portfolio and one of each job link's page, each of which Undo can take back. The site updated under the tab is the
- * reason given when it is either part's.
+ * The offer, read as the editor opens. It is shown only where the server does not have it already (`serverHas`; for a
+ * job link, `sameAsStored` against the link as the page was loaded, and only for a link that is still there, on a plan
+ * with job links), and a part with nothing to offer is taken out of the browser at once. What is offered stays in the
+ * browser until the person chooses: Put back or Leave them out takes both parts out. So leaving by a link, or
+ * reloading, before choosing loses nothing: the next visit offers it again, for a day, unless a newer change of the
+ * person's own has been kept in its place (keep.ts has one slot). Only this person's own copies are ever taken out.
+ * Taking it is one change of the portfolio and one of each job link's page, each of which Undo can take back. The site
+ * updated under the tab is the reason given when it is either part's.
  */
 function KeptOffer(): ReactNode {
   const data = usePortfolioData();
@@ -91,11 +95,15 @@ function KeptOffer(): ReactNode {
   const { owner } = data;
   const { initial } = data.builder;
   useEffect(() => {
-    const found = takeUnsaved(owner);
-    const foundJobs = takeUnsavedJobs(owner);
+    const found = readUnsaved(owner);
+    const foundJobs = readUnsavedJobs(owner);
     const state = found && !serverHas(found.state, initial) ? found.state : null;
+    // The server has it after all: nothing to offer, now or later.
+    if (found && !state) dropUnsaved(owner);
     const stored = new Map(data.jobPages.links.map((l) => [l.id, { picks: l.picks, intro: l.intro }]));
-    const jobs: JobDrafts = foundJobs
+    // On a plan without job links the server refuses any change to their pages, so the job links' part is not offered,
+    // and it is taken out with any other part that has nothing to offer.
+    const jobs: JobDrafts = foundJobs && data.jobLinks
       ? Object.fromEntries(
           Object.entries(foundJobs.jobs).filter(([id, d]) => {
             const s = stored.get(id);
@@ -104,6 +112,7 @@ function KeptOffer(): ReactNode {
         )
       : {};
     const someJobs = Object.keys(jobs).length > 0;
+    if (foundJobs && !someJobs) forgetUnsavedJobs(owner);
     if (!state && !someJobs) return;
     const stale = (state !== null && found?.why === "stale") || (someJobs && foundJobs?.why === "stale");
     setKept({ state, jobs, why: stale ? "stale" : "left" });
@@ -125,7 +134,12 @@ function KeptOffer(): ReactNode {
       description={words.description}
       isDismissable
       dismissLabel="Leave them out"
-      onDismiss={() => setKept(null)}
+      onDismiss={() => {
+        // Left out: not offered again.
+        dropUnsaved(owner);
+        forgetUnsavedJobs(owner);
+        setKept(null);
+      }}
       endContent={
         <Button
           size="sm"
@@ -135,6 +149,9 @@ function KeptOffer(): ReactNode {
               api.change(() => state, words.undo);
             }
             for (const [id, d] of Object.entries(kept.jobs)) api.changeJob(id, () => d, words.undo);
+            // Put back: from here they are the page's own changes, saved as any are, and kept again if they are not.
+            dropUnsaved(owner);
+            forgetUnsavedJobs(owner);
             api.say("Your changes are back on the page.");
             setKept(null);
           }}

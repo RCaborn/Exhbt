@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { EXHBTS_PER_JOB_LINK } from "../lib/entitlements";
+import { keptReason, nextJobPicks, PICK_ERRORS, rankingOf, reasonsAfter, reasonsOfRanking } from "../lib/job-link-edit";
 import { htmlToListingText, listingTextProblem } from "../lib/jobs/listing-text";
 import { mockRank, tidyMatch, REASON_WORDS, INTRO_WORDS, type MatchCandidate } from "../lib/jobs/rank";
 import { jobLinkSlug, slugTaken, takenSlugs, JOB_LINK_SLUG_MAX, type SlugSource } from "../lib/slugs";
-import type { ExhbtRecord, JobLink } from "../lib/store";
+import type { ExhbtRecord, JobLink, JobLinkPick } from "../lib/store";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -96,6 +97,50 @@ test.describe("matching", () => {
     expect(r.picks[0]!.reason.split(/\s+/).length).toBe(REASON_WORDS);
     expect(r.intro.split(/\s+/).length).toBe(INTRO_WORDS);
   });
+
+  test("a pick's reason is the link's own: kept once it is taken out, given back when it returns, never read from a save", () => {
+    const pick = (exhbtId: string, reason = ""): JobLinkPick => ({ exhbtId, reason });
+    const before = { a: "Uses SQL.", b: "Uses Python.", c: "Kept from before." };
+
+    // The memory store's reasons: a pick taken out keeps its reason; a pick with none takes away the one it had.
+    expect(reasonsAfter(before, [pick("a", "Uses SQL."), pick("b")])).toEqual({ a: "Uses SQL.", c: "Kept from before." });
+    expect(before).toEqual({ a: "Uses SQL.", b: "Uses Python.", c: "Kept from before." });
+
+    // The Supabase store's ranking: the picks first, in their order, then the reasons kept for exhbts not picked.
+    expect(rankingOf([pick("b", "Uses Python."), pick("d")], before)).toEqual([pick("b", "Uses Python."), pick("d"), pick("a", "Uses SQL."), pick("c", "Kept from before.")]);
+    // Read back, anything that is not a reason is passed over.
+    expect(reasonsOfRanking(null)).toEqual({});
+    expect(reasonsOfRanking({ exhbtId: "a", reason: "Uses SQL." })).toEqual({});
+    expect(reasonsOfRanking([pick("a", "Uses SQL."), { exhbtId: 7, reason: "x" }, { exhbtId: "e", reason: 7 }, pick("f"), null, "g"])).toEqual({ a: "Uses SQL." });
+
+    // Both stores give back the same reasons after the same change: a pick taken out, one with its reason emptied, one new.
+    for (const picks of [[pick("b", "Uses Python.")], [pick("a"), pick("c", "Kept from before.")], [pick("d"), pick("a", "Uses SQL.")], []]) {
+      expect(reasonsOfRanking(rankingOf(picks, before))).toEqual(reasonsAfter(before, picks));
+    }
+
+    // A save: a pick on the link keeps its reason, one coming back gets the reason the link kept, a new one none,
+    // whatever each is sent with (the editor sends each pick's reason).
+    const live = new Set(["a", "b", "c", "d"]);
+    const stored = [pick("a", "Uses SQL.")];
+    const reasons = reasonsAfter(before, stored);
+    const sent = [
+      { exhbtId: "b", reason: "Sent by hand." },
+      { exhbtId: "a", reason: "Changed by hand." },
+      { exhbtId: "d", reason: "Sent by hand." },
+    ];
+    expect(nextJobPicks(stored, reasons, sent, live)).toEqual({ ok: true, picks: [pick("b", "Uses Python."), pick("a", "Uses SQL."), pick("d")] });
+    // Still refused: an exhbt picked twice, one not live (a made-up id among them, before the reasons are read), too many.
+    expect(nextJobPicks(stored, reasons, [{ exhbtId: "b" }, { exhbtId: "b" }], live)).toEqual({ ok: false, error: PICK_ERRORS.twice });
+    expect(nextJobPicks(stored, reasons, [{ exhbtId: "z" }], live)).toEqual({ ok: false, error: PICK_ERRORS.notLive });
+    expect(nextJobPicks(stored, reasons, [{ exhbtId: "constructor" }], live)).toEqual({ ok: false, error: PICK_ERRORS.notLive });
+    const many = Array.from({ length: EXHBTS_PER_JOB_LINK + 1 }, (_, i) => `x${i}`);
+    expect(nextJobPicks([], {}, many.map((exhbtId) => ({ exhbtId })), new Set(many))).toEqual({ ok: false, error: PICK_ERRORS.tooMany });
+
+    // The reason a link has for an exhbt: its own, else "", whatever the id.
+    expect(keptReason(reasons, "b")).toBe("Uses Python.");
+    expect(keptReason(reasons, "d")).toBe("");
+    expect(keptReason(reasons, "constructor")).toBe("");
+  });
 });
 
 test.describe("reading a listing", () => {
@@ -177,13 +222,17 @@ test.describe("job link pages", () => {
     await page.goto(editor);
     await expect(page.getByLabel(/A line or two to the employer/)).toHaveValue("I forecast library footfall and cut missed appointments.");
 
-    // Remove one, then add it back.
+    // Remove one, then add it back: it comes back with the reason it had.
+    await expect(picks(page).nth(0)).toContainText(GP);
+    const gpReason = await picks(page).nth(0).locator("[data-pick-reason]").textContent();
+    expect(gpReason).toMatch(/^Placeholder/);
     await page.getByRole("button", { name: `Remove ${GP}` }).click();
     await expect(picks(page)).toHaveCount(1);
     await page.getByLabel("Add an exhbt").selectOption({ label: GP });
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await expect(picks(page)).toHaveCount(2);
-    await expect(picks(page).nth(1)).toContainText("Added by you.");
+    await expect(picks(page).nth(1)).toContainText(GP);
+    await expect(picks(page).nth(1).locator("[data-pick-reason]")).toHaveText(gpReason!);
 
     // The clean address, and back.
     await page.getByRole("button", { name: "Use a clean address" }).click();

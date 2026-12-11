@@ -897,7 +897,7 @@ test.describe("Saving, after a deploy and in two tabs", () => {
     await expect(saveState(page)).toHaveText("Saved");
   });
 
-  test("after a deploy the words that could not be saved are kept in the browser and offered back once after the reload", async ({ page }) => {
+  test("after a deploy the words that could not be saved are kept in the browser and offered back after the reload", async ({ page }) => {
     const f = fresh(FULL, "stale");
     await openEditor(page, f, { query: "?save=stale" });
     await typeIn(page, "profile.headline", "Analyst, kept through a deploy");
@@ -919,7 +919,7 @@ test.describe("Saving, after a deploy and in two tabs", () => {
     expect(await undoLabel(page)).toBe("put back the changes from before the reload");
     await waitSaved(page);
 
-    // Offered once: the next visit has it saved, and no offer.
+    // Put back and saved: the next visit has it, and no offer.
     await page.goto("/portfolio");
     await waitReady(page);
     expect(await valueAt(page, "profile.headline")).toBe("Analyst, kept through a deploy");

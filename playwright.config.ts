@@ -36,13 +36,15 @@ const NOT_UNDER_SAFARI_FOCUS: [name: RegExp, why: string][] = [];
 const LEFT_OUT = [...NOT_ON_WEBKIT, ...(process.env.E2E_FOCUS === "safari" ? NOT_UNDER_SAFARI_FOCUS : [])].map(([name]) => name);
 const ONLY_WEBKIT = /[\\/][a-z-]+\.webkit\.ts$/;
 /*
- * The one-page portfolio editor's specs (decision 0031; docs/briefs/portfolio-first). Its phone spec runs only on
- * the phones; its arranging spec with a mouse and by touch; and on Safari's engine at 1440, the four that type,
- * drag and open the bar's parts. Every other portfolio spec runs on `desktop` only.
+ * The one-page portfolio editor's specs (decision 0031; docs/briefs/portfolio-first). Its phone specs (the editor's,
+ * and the job links' phone case, e2e/portfolio-joblinks-phone.spec.ts) run only on the phones; its arranging spec
+ * with a mouse and by touch; and on Safari's engine at 1440, the four that type, drag and open the bar's parts, and
+ * the job links' spec (e2e/portfolio-joblinks.spec.ts: a link's page typed in, dragged, copied and left). Every other
+ * portfolio spec runs on `desktop` only.
  */
-const PORTFOLIO_PHONE = /[\\/]portfolio-phone\.spec\.ts$/;
-const PORTFOLIO_TOUCH = /[\\/]portfolio-(arrange|phone|sheet-focus)\.spec\.ts$/; // and where the focus goes as a sheet closes, by touch
-const PORTFOLIO_SAFARI = /[\\/]portfolio-(core|arrange|bar|editor|sheet-focus|leaving)\.spec\.ts$/; // and the focus and leaving specs: six
+const PORTFOLIO_PHONE = /[\\/]portfolio-(joblinks-)?phone\.spec\.ts$/;
+const PORTFOLIO_TOUCH = /[\\/]portfolio-(arrange|phone|joblinks-phone|sheet-focus)\.spec\.ts$/; // and where the focus goes as a sheet closes, by touch
+const PORTFOLIO_SAFARI = /[\\/]portfolio-(core|arrange|bar|editor|sheet-focus|leaving|joblinks)\.spec\.ts$/; // and the focus, leaving and job links' specs: seven
 /** The ways into an account a new person meets (e2e/ways-in.spec.ts): on `desktop`, and by touch on `touch`, a phone's width. */
 const WAYS_IN = /[\\/]ways-in\.spec\.ts$/;
 const webkitProjects = [

@@ -96,7 +96,9 @@ export function tidyMatch(raw: MatchResult, description: string, candidates: Mat
 export const INTRO_MAX_CHARS = 400;
 
 /**
- * Characters a pick's reason may have when it is sent with a pick (an exhbt picked by hand, or put back by Undo): well
- * over REASON_WORDS words of ordinary length, so it never cuts a reason the matcher wrote, and a forged one stays small.
+ * A length well over any reason a link stores: REASON_WORDS words of ordinary length come well under it. Nothing is
+ * cut to it. A stored reason is the matcher's, held to REASON_WORDS words, and a save never stores a reason it is sent
+ * (nextJobPicks in lib/job-link-edit.ts). e2e/portfolio-joblinks.spec.ts sends ten times this, to check that a save
+ * far longer than any page sends is not read.
  */
 export const REASON_MAX_CHARS = 300;

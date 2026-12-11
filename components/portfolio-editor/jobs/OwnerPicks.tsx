@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import { Plus, X } from "lucide-react";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { EXHBTS_PER_JOB_LINK } from "@/lib/entitlements";
+import { keptReason } from "@/lib/job-link-edit";
 import { useCoarse } from "../bar/hooks";
 import { usePortfolioApi, usePortfolioData, usePortfolioJob } from "../runtime";
 import { addPick, goneOf, liveExhbts, removePick } from "./drafts";
@@ -35,7 +36,9 @@ export function OwnerPicks({ jobId }: { jobId: string }): ReactNode {
   const titleOf = (id: string) => data.builder.projects.find((p) => p.id === id)?.title ?? data.ownerOnly.find((e) => e.id === id)?.title ?? data.builder.drafts.find((e) => e.id === id)?.title ?? J.gone;
 
   const add = (id: string, title: string) => {
-    api.changeJob(jobId, (d) => addPick(d, id), J.added(title));
+    // The reason this link had for it, if it was picked here before: the one the server stores, so it shows at once.
+    const reason = keptReason(data.jobPages.links.find((l) => l.id === jobId)?.reasons ?? {}, id);
+    api.changeJob(jobId, (d) => addPick(d, id, reason), J.added(title));
     const at = draft.picks.filter((p) => live.has(p.exhbtId)).length + 1;
     api.say(J.saidAdded(title, at));
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-pick-frame="${CSS.escape(id)}"] [data-pe-tools] button`)?.focus());

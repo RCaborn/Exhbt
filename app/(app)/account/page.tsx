@@ -17,6 +17,7 @@ import { portfolioHref } from "@/lib/portfolio-links";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { logOut } from "../login/log-out";
+import { LogOutForm } from "../login/LogOutForm";
 import { DeleteAccountForm } from "./DeleteAccountForm";
 
 export const metadata: Metadata = { title: "Account", robots: { index: false } };
@@ -44,10 +45,11 @@ export default async function AccountPage() {
       <p>
         <Link href="/login/password" className="link">Set or change your password</Link>
       </p>
-      {/* Log in never shows its form to someone logged in, so changing account starts here: this browser only. */}
-      <form action={logOut.bind(null, "/login")}>
+      {/* Log in never shows its form to someone logged in, so changing account starts here: this browser only. It also
+          takes every copy kept in this browser out (LogOutForm). */}
+      <LogOutForm action={logOut.bind(null, "/login")}>
         <Button type="submit" size="sm">Log out</Button>
-      </form>
+      </LogOutForm>
 
       {phase2 && username && (
         <PageSection id="address" title="Your portfolio address">
