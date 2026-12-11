@@ -63,8 +63,11 @@ function jobIssuesOf(jobs: JobDrafts): Record<HomePath, string> {
   return out;
 }
 
-/** An Undo step: the portfolio's (undo.ts), or the picks of one job link's page as they were before (`job`). */
-type Step = UndoEntry & { job?: { id: string; picks: JobLinkPick[] } };
+/**
+ * An Undo step: the portfolio's (undo.ts), or one job link's page as it was before (`job`): its picks, and its intro
+ * only when that change changed it.
+ */
+type Step = UndoEntry & { job?: { id: string; picks: JobLinkPick[]; intro?: string } };
 
 const sameIssues = (a: Record<string, string>, b: Record<string, string>) => {
   const ka = Object.keys(a);
@@ -125,9 +128,11 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
 
   /**
    * Applies a change to one job link's page through its useBuilder and puts the same pages in the atom. `label`
-   * makes a change to its picks a step Undo can take back: the picks as they were, and nothing else of the page,
-   * so the intro typed since is kept. Every change to the picks is such a step, so a step taken back last in,
-   * first out, puts them back exactly.
+   * makes the change a step Undo can take back when it changes the picks or the intro: the picks as they were, and
+   * the intro as it was only when that change changed it, which only Put back does (typing in the intro is never
+   * labelled, JobCanvas.tsx). So Undo of a move keeps the intro typed since, and Undo after Put back takes back all
+   * that it put back. Every change to the picks is such a step, so a step taken back last in, first out, puts them
+   * back exactly.
    */
   function changeJob(id: string, update: (d: JobDraft) => JobDraft, label?: string): void {
     const seen: { before?: JobDraft; after?: JobDraft; all?: JobDrafts } = {};
@@ -143,8 +148,8 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     });
     const { before, after, all } = seen;
     if (!before || !after || !all) return;
-    if (label && before.picks !== after.picks) {
-      stack.push({ label, steps: [], job: { id, picks: before.picks } });
+    if (label && (before.picks !== after.picks || before.intro !== after.intro)) {
+      stack.push({ label, steps: [], job: { id, picks: before.picks, ...(before.intro !== after.intro ? { intro: before.intro } : {}) } });
       if (stack.length > UNDO_LIMIT) stack.shift();
       undo.set({ label });
     }
@@ -153,18 +158,30 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     setIssues();
   }
 
-  /** Takes back a step of a job link's page: its picks as they were, on its own page, with the focus on the pick it brought back or moved. */
+  /**
+   * Takes back a step of a job link's page: its picks as they were, and its intro when the step holds one, on its own
+   * page, with the focus on the pick it brought back or moved.
+   */
   function undoJob(entry: Step & { job: NonNullable<Step["job"]> }): void {
-    const { id, picks } = entry.job;
+    const { id, picks, intro } = entry.job;
     const now = jobs.get()[id]?.picks ?? [];
-    changeJob(id, (d) => ({ ...d, picks }));
+    changeJob(id, (d) => ({ ...d, picks, ...(intro !== undefined ? { intro } : {}) }));
     undo.set({ label: stack[stack.length - 1]?.label ?? null });
     if (ui.get().job !== id || ui.get().visitor) ui.set((u) => ({ ...u, job: id, visitor: false }));
     say(`Undone: ${entry.label}.`);
     // A pick taken out comes back; a move goes back; a pick added goes again, and the focus goes to "Pick another exhbt".
+    // A step that changed only the intro (Put back's) brings back, moves and takes out no pick: the focus stays where it
+    // is, unless what had it has gone (then Undo, or the bar's heading), with no wait for a pick that is not coming.
     const subject = picks.find((p) => !now.some((n) => n.exhbtId === p.exhbtId))?.exhbtId ?? picks.find((p, i) => now[i]?.exhbtId !== p.exhbtId)?.exhbtId ?? null;
+    const went = now.some((n) => !picks.some((p) => p.exhbtId === n.exhbtId));
     let tries = 0;
+    const elsewhere = () => {
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected) return;
+      document.getElementById(stack.length ? "pe-undo" : "pe-heading")?.focus();
+    };
     const go = () => {
+      if (!subject && !went) return elsewhere();
       const page = root();
       const target = subject
         ? page?.querySelector<HTMLElement>(`[data-pick-frame="${CSS.escape(subject)}"] [data-pe-tools] button`)
@@ -172,9 +189,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
       if (target) return target.focus();
       // The page may still be coming into view.
       if (++tries < 10) return void requestAnimationFrame(go);
-      const a = document.activeElement;
-      if (a && a !== document.body && a.isConnected) return;
-      document.getElementById(stack.length ? "pe-undo" : "pe-heading")?.focus();
+      elsewhere();
     };
     requestAnimationFrame(go);
   }

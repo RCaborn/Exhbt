@@ -364,6 +364,19 @@ test.describe("Editing a job's page", () => {
     await expect(page.locator(`${JOB_CANVAS} [data-intro] textarea`).first()).toBeFocused();
   });
 
+  test("Undo of a move keeps the intro typed after it", async ({ page }) => {
+    await openEditor(page, withLinks("undo-intro"));
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+    await pickAct(page, QUEUE, "down");
+    // Typing is never an Undo step: Undo takes back the move, and the words typed since stay.
+    await typeIn(page, `job.${id}.intro`, "Typed after the move.");
+    await page.locator(`${READY} #pe-undo`).click();
+    expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
+    expect((await jobsNow(page))[id]!.intro).toBe("Typed after the move.");
+    await waitSaved(page);
+  });
+
   test("after the browser's Back a job's page has the change, saved before the link was pressed or still on its way", async ({ page }) => {
     test.slow();
     await openEditor(page, withLinks("back"));
@@ -491,6 +504,36 @@ test.describe("Saving a job's page, whatever happens", () => {
     expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
     await settle(page);
     await expect(page.locator("[data-kept-offer]")).toHaveCount(0);
+  });
+
+  test("Undo after Put back takes back the kept intro as well as the picks", async ({ page }) => {
+    test.slow();
+    await openEditor(page, withLinks("putback-undo"), { query: "?save=stale" });
+    await choosePage(page, NORTHFIELD);
+    const id = (await shownJob(page))!;
+    // Words in the intro (no Undo step, as typing never is) and a move, on a tab the site was updated under: both kept in this browser.
+    await page.evaluate(([job, intro]) => window.__portfolioEditor!.api.changeJob(job, (d) => ({ ...d, intro })), [id, "Kept through a deploy."] as const);
+    await pickAct(page, QUEUE, "down");
+    await expect(saveState(page)).toHaveAttribute("data-save", "stale");
+
+    // The reload, without ?save=stale: Put back brings both back, as one step.
+    await page.goto("/portfolio");
+    await waitReady(page);
+    await choosePage(page, NORTHFIELD);
+    await page.locator("[data-kept-offer]").getByRole("button", { name: "Put back the changes from before the reload" }).click();
+    expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
+    expect((await jobsNow(page))[id]!.intro).toBe("Kept through a deploy.");
+    expect(await undoLabel(page)).toBe("put back the changes from before the reload");
+    await waitSaved(page);
+
+    // Undo takes the whole of it back: the picks, and the intro as it was before Put back.
+    await page.locator(`${READY} #pe-undo`).click();
+    expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
+    expect((await jobsNow(page))[id]!.intro).toBe(INTRO);
+    await waitSaved(page);
+    await reloadOn(page, NORTHFIELD);
+    expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
+    expect((await jobsNow(page))[id]!.intro).toBe(INTRO);
   });
 
   test("a change made on the link's own settings page, then Back: the editor shows it, and a change made there after keeps it", async ({ page }) => {
