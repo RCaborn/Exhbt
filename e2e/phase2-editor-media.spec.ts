@@ -299,7 +299,7 @@ test.describe("Free, the header and the live moment", () => {
     await expect(page.getByRole("banner").getByRole("link", { name: "Account" })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toHaveCount(0);
     await page.getByRole("banner").getByRole("link", { name: "Account" }).click();
-    await expect(page.getByRole("link", { name: "Your exhbts" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Projects" }).first()).toBeVisible();
     // Marketing pages stay as they were.
     await page.goto("/pricing");
     await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toBeVisible();
