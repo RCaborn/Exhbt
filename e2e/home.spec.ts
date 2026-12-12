@@ -38,11 +38,12 @@ test.describe("Home: the first screen", () => {
       await page.setViewportSize({ width, height });
       await page.goto("/");
       const hero = page.locator("section[aria-labelledby=hero]");
-      await expect(hero.getByRole("heading", { level: 1 })).toContainText("A website of your own, built from your projects.");
+      await expect(hero.getByRole("heading", { level: 1 })).toContainText("A website of your own");
+      await expect(hero.getByRole("heading", { level: 1 })).toContainText("built from your projects.");
       // One action: one button in the hero, and it is whole in the first screen.
       const button = hero.getByRole("button");
       await expect(button).toHaveCount(1);
-      await expect(button).toHaveText("Build your exhbt");
+      await expect(button).toHaveText("Build your Exhbt");
       const b = (await button.boundingBox())!;
       expect(b.y + b.height).toBeLessThanOrEqual(height);
       // The product: the real portfolio home in its frame, its address bar and the top of her page above the fold.

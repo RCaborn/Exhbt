@@ -205,7 +205,7 @@ test.describe("redirects and back links", () => {
       // The account page's links.
       await page.goto("/account");
       const nav = page.getByRole("navigation", { name: "Account settings" });
-      await expect(nav.getByRole("link")).toHaveText(at ? ["Your portfolio", "Billing"] : ["Your exhbts", "Build your portfolio", "Billing"]);
+      await expect(nav.getByRole("link")).toHaveText(at ? ["Your portfolio", "Billing"] : ["Your Exhbt", "Projects", "Roadmaps", "Billing"]);
       if (at) await expect(nav.getByRole("link", { name: "Your portfolio" })).toHaveAttribute("href", "/portfolio");
 
       // Billing, after a payment.
