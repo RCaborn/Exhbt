@@ -291,11 +291,11 @@ test.describe("Free, the header and the live moment", () => {
     await expect(page.getByRole("link", { name: /Upgrade to Premium/ })).toHaveAttribute("href", "/account/billing");
   });
 
-  test("signed in, the header shows Your exhbts, Portfolio and Account, and no Log in", async ({ page }) => {
+  test("signed in, the header shows Your Exhbt, Projects and Account, and no Log in", async ({ page }) => {
     await signInAs(page, "hana", "premium");
     const nav = page.getByRole("navigation", { name: "Main" });
-    await expect(nav.getByRole("link", { name: "Your exhbts" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Portfolio" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Your Exhbt" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Projects" })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Account" })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toHaveCount(0);
     await page.getByRole("banner").getByRole("link", { name: "Account" }).click();

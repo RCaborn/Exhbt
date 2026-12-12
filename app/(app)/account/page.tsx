@@ -72,8 +72,9 @@ export default async function AccountPage() {
               <li><Link href="/portfolio" className="link">Your portfolio</Link></li>
             ) : (
               <>
-                <li><Link href="/exhbts" className="link">Your exhbts</Link></li>
-                <li><Link href="/portfolio" className="link">Build your portfolio</Link></li>
+                <li><Link href="/portfolio" className="link">Your Exhbt</Link></li>
+                <li><Link href="/exhbts" className="link">Projects</Link></li>
+                <li><Link href="/roadmap" className="link">Roadmaps</Link></li>
               </>
             )}
             <li><Link href="/account/billing" className="link">Billing</Link></li>

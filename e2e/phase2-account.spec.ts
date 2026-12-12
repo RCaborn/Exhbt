@@ -41,7 +41,7 @@ test.describe("Address and profile", () => {
 
   test("the account page links to the builder and billing", async ({ page }) => {
     await page.goto(`/auth/dev?email=${unique("links")}@example.com&next=/account`);
-    await expect(page.getByRole("link", { name: "Build your portfolio" })).toHaveAttribute("href", "/portfolio");
+    await expect(page.getByRole("navigation", { name: "Account settings" }).getByRole("link", { name: "Your Exhbt" })).toHaveAttribute("href", "/portfolio");
     await expect(page.getByRole("link", { name: "Billing" })).toHaveAttribute("href", "/account/billing");
   });
 
