@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { usePaymentsOpen } from "@/components/site/PaymentsOpen";
-import { BILLING_PERIOD, PLAN_NAMES, PRICES, type Plan } from "@/lib/entitlements";
+import { PLAN_NAMES, priceEach, type Plan } from "@/lib/entitlements";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 
 /**
@@ -32,7 +32,7 @@ export function UpgradePrompt({
   className?: string;
 }) {
   const open = usePaymentsOpen();
-  const price = upgradeTo ? PRICES[upgradeTo] : undefined;
+  const price = upgradeTo ? priceEach(upgradeTo) : undefined;
   return (
     <div
       role={tone === "alert" ? "alert" : "status"}
@@ -49,7 +49,7 @@ export function UpgradePrompt({
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           {open && (
             <Button href="/account/billing" variant={primary ? "primary" : "secondary"} size="sm">
-              {`Upgrade to ${PLAN_NAMES[upgradeTo]}${price ? ` (${price} a ${BILLING_PERIOD})` : ""}`}
+              {`Upgrade to ${PLAN_NAMES[upgradeTo]}${price ? ` (${price})` : ""}`}
             </Button>
           )}
           <Link href="/pricing" className="link text-sm font-semibold text-ink">

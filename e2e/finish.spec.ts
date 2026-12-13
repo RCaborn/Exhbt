@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { BILLING_PERIOD, PLAN_NAMES, PRICES } from "../lib/entitlements";
+import { PLAN_NAMES, priceEach } from "../lib/entitlements";
 import { liveLine, portfolioAddress } from "../lib/exhbt/publish-words";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { openBankingDoc } from "../lib/exhbt/sample";
@@ -301,7 +301,7 @@ test.describe("on Free", () => {
   test("the upgrade is offered once, as the one green button, with Back to your portfolio the quiet second", async ({ page }) => {
     const { finish } = await show(page, "free");
     // The plan's name and price are read from lib/entitlements.ts, as the page reads them.
-    const upgrade = `Upgrade to ${PLAN_NAMES.premium} (${PRICES.premium} a ${BILLING_PERIOD})`;
+    const upgrade = `Upgrade to ${PLAN_NAMES.premium} (${priceEach("premium")})`;
     await expect(primaries(page)).toHaveCount(1);
     await expect(primaries(page)).toHaveAccessibleName(upgrade);
     await expect(primaries(page)).toHaveAttribute("href", "/account/billing");

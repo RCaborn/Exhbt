@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BILLING_PERIOD, PLAN_NAMES, PRICES } from "./entitlements";
+import { PLAN_NAMES, priceEach } from "./entitlements";
 import { MARKETING_HOST, portfolioHost } from "./hosts";
 import { LEGAL_UPDATED } from "./legal";
 
@@ -117,7 +117,7 @@ export const marketingImage = (key: MarketingKey) => ({
 /** Pricing's description: prices only while the plans are on sale, otherwise the waitlist wording. */
 export function pricingDescription(sell: boolean, maxExtra: string): string {
   if (!sell) return `Free includes the roadmap and an exhbt to try. ${PLAN_NAMES.premium} puts your exhbts online at your address, and ${PLAN_NAMES.max} ${maxExtra}. Employers never pay.`;
-  const price = (p: "premium" | "max") => `${PRICES[p]} a ${BILLING_PERIOD}`;
+  const price = (p: "premium" | "max") => priceEach(p);
   return `Free includes the roadmap and an exhbt to try. ${PLAN_NAMES.premium} is ${price("premium")} and puts your exhbts online at your address. ${PLAN_NAMES.max} is ${price("max")} and ${maxExtra}. Employers never pay.`;
 }
 

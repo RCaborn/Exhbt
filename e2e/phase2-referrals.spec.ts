@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import Stripe from "stripe";
-import { BILLING_PERIOD, PRICES, REFERRAL_CREDIT, REFERRAL_CREDIT_PENCE } from "../lib/entitlements";
+import { BILLING_PERIODS, PRICES, REFERRAL_CREDIT, REFERRAL_CREDIT_PENCE } from "../lib/entitlements";
 
 // Yearly prices, and referrals (decision 0020). Referrals are off in production; playwright.config.ts
 // turns them on here with EXHBT_REFERRALS_TEST, which also records the Stripe credit instead of sending it.
@@ -76,31 +76,28 @@ async function post(request: APIRequestContext, payload: string) {
   return request.post("/api/stripe/webhook", { data: payload, headers: { "stripe-signature": header, "content-type": "application/json" } });
 }
 
-test.describe("Yearly prices", () => {
-  test("the pricing page, home page and terms say a year, never a month, for what you pay", async ({ page }) => {
-    expect(BILLING_PERIOD).toBe("year");
+test.describe("Plan prices", () => {
+  test("the pricing page, home page and terms give each plan its own period", async ({ page }) => {
+    expect(BILLING_PERIODS.premium).toBe("year");
+    expect(BILLING_PERIODS.max).toBe("month");
     await page.goto("/pricing");
-    for (const id of ["premium", "max"] as const) {
-      await expect(page.locator(`#${id}`)).toContainText(`${PRICES[id]}a year`);
-    }
-    await expect(page.getByText(/a year, paid by card in one payment/)).toBeVisible();
-    expect(await page.locator("body").innerText()).not.toMatch(/£\d+\s*(a|per|\/)\s*month/i);
+    await expect(page.locator("#premium")).toContainText(`${PRICES.premium}a year`);
+    await expect(page.locator("#max")).toContainText(`${PRICES.max}a month`);
+    await expect(page.getByText(/paid by card through Stripe/)).toBeVisible();
 
     await page.goto("/");
     await expect(page.getByText("a year", { exact: true }).first()).toBeVisible();
-    expect(await page.locator("body").innerText()).not.toMatch(/£\d+\s*(a|per|\/)\s*month/i);
+    await expect(page.getByText("a month", { exact: true }).first()).toBeVisible();
 
     await page.goto("/legal/terms");
-    await expect(page.getByText(/are billed once a year, in one payment, through Stripe/)).toBeVisible();
+    await expect(page.getByText(/billed once a year and Max once a month, through Stripe/)).toBeVisible();
     await expect(page.getByRole("link", { name: "hello@exhbt.co.uk" })).toBeVisible();
-    expect(await page.locator("body").innerText()).not.toMatch(/billed each month/i);
   });
 
-  test("signed in, the billing page prices each plan a year", async ({ page }) => {
-    await page.goto(`/auth/dev?email=${unique("yearly")}@example.com&next=/account/billing`);
-    for (const p of ["premium", "max"] as const) {
-      await expect(page.getByText(`${PRICES[p]} a year`, { exact: true })).toBeVisible();
-    }
+  test("signed in, the billing page prices each plan on its own period", async ({ page }) => {
+    await page.goto(`/auth/dev?email=${unique("prices")}@example.com&next=/account/billing`);
+    await expect(page.getByText(`${PRICES.premium} a year`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`${PRICES.max} a month`, { exact: true })).toBeVisible();
   });
 });
 

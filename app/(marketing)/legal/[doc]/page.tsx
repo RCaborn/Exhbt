@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { legalUpdatedLabel } from "@/lib/legal";
 import { marketingMetadata } from "@/lib/seo";
-import { BILLING_PERIOD, PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements";
+import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements";
 
 const PAID = `${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`;
 
@@ -249,9 +249,9 @@ const DOCS: Record<string, Doc> = {
 
         <h2>Paid plans</h2>
         <p>
-          {PAID} are billed once a {BILLING_PERIOD}, in one payment, through Stripe. They renew automatically each {BILLING_PERIOD} until
-          you cancel. You can cancel at any time from the Billing page and keep the plan until the end of the period you
-          paid for.
+          {PLAN_NAMES.premium} is billed once a {BILLING_PERIODS.premium} and {PLAN_NAMES.max} once a {BILLING_PERIODS.max}, through
+          Stripe. Each renews automatically until you cancel. You can cancel at any time from the Billing page and keep
+          the plan until the end of the period you paid for.
         </p>
         <p>
           If you move to a smaller plan, or your plan ends, nothing is deleted. Your portfolio shows as many published
