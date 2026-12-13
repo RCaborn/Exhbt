@@ -46,7 +46,7 @@ test.describe("Phone header", () => {
     await menu.click();
     await expect(menu).toHaveAttribute("aria-expanded", "true");
     const nav = header.getByRole("navigation", { name: "Main menu" });
-    for (const name of ["Roadmaps", "Your exhbts", "Portfolio"]) await expect(nav.getByRole("link", { name })).toBeVisible();
+    for (const name of ["Your Exhbt", "Projects", "Roadmaps"]) await expect(nav.getByRole("link", { name })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Job links" })).toHaveCount(0);
     // Focus moves into the panel.
     await expect(nav.getByRole("link").first()).toBeFocused();
@@ -73,7 +73,7 @@ test.describe("Phone header", () => {
     const menu = header.getByRole("button", { name: "Menu" });
     await menu.click();
     const nav = header.getByRole("navigation", { name: "Main menu" });
-    for (const label of ["Roadmaps", "Your exhbts", "Portfolio"]) await expect(nav.getByRole("link", { name: label })).toBeVisible();
+    for (const label of ["Your Exhbt", "Projects", "Roadmaps"]) await expect(nav.getByRole("link", { name: label })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Job links" })).toHaveCount(0);
     await expect(header.getByRole("link", { name: "Account" })).toBeVisible();
     // A tap on the page below the panel (the gutter, so it hits no link).

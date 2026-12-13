@@ -180,6 +180,13 @@
     padding-inline: 1.75rem;
     font-size: 1.1rem;
   }
+  /* The home call to action is the mint pill without the satin halo (decision 0034). */
+  .astryx-button.hero-cta[data-variant="primary"],
+  .astryx-button.hero-cta[data-variant="primary"]:hover,
+  .astryx-button.hero-cta[data-variant="primary"]:is([data-astryx-press="fading"]) {
+    background-image: none;
+    box-shadow: none;
+  }
   .field {
     width: 100%;
     border: 1.5px solid var(--color-field);

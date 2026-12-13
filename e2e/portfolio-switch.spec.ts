@@ -51,7 +51,7 @@ async function navLabels(page: Page): Promise<string[]> {
   return page.getByRole("navigation", { name: "Main" }).getByRole("link").allInnerTexts();
 }
 
-const STEPS_NAV = ["Roadmaps", "Your exhbts", "Portfolio"];
+const STEPS_NAV = ["Your Exhbt", "Projects", "Roadmaps"];
 const PAGE_NAV = ["Your portfolio", "Roadmaps"];
 const navFor = (kind: PortfolioKind) => (kind === "page" ? PAGE_NAV : STEPS_NAV);
 

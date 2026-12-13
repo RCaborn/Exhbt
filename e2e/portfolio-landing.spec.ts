@@ -13,8 +13,8 @@ import { buildRoadmap, unlockProjects, waitForResult, waitForStepBuilder } from 
 type Setting = "steps" | "page" | "default";
 // /roadmap sends someone with no roadmap yet on to /roadmap/new, as it always has, so that counts as landing on it.
 const SETTINGS: { setting: Setting; logIn: string; signUp: string; password: string; nav: string[] }[] = [
-  { setting: "default", logIn: "/roadmap(?:/new)?", signUp: "/account", password: "/account", nav: ["Roadmaps", "Your exhbts", "Portfolio"] },
-  { setting: "steps", logIn: "/roadmap(?:/new)?", signUp: "/account", password: "/account", nav: ["Roadmaps", "Your exhbts", "Portfolio"] },
+  { setting: "default", logIn: "/roadmap(?:/new)?", signUp: "/account", password: "/account", nav: ["Your Exhbt", "Projects", "Roadmaps"] },
+  { setting: "steps", logIn: "/roadmap(?:/new)?", signUp: "/account", password: "/account", nav: ["Your Exhbt", "Projects", "Roadmaps"] },
   { setting: "page", logIn: "/portfolio", signUp: "/portfolio", password: "/portfolio", nav: ["Your portfolio", "Roadmaps"] },
 ];
 
@@ -121,12 +121,12 @@ test.describe("the rules that decide, run directly", () => {
     for (const how of ["log-in", "sign-up", "password"] as const) expect(landingAfterSignIn(how, "page", true)).toBe("/portfolio");
   });
 
-  test("appNav: with Phase 2 off, Roadmaps only; steps is today's three; page is Your portfolio then Roadmaps", () => {
+  test("appNav: with Phase 2 off, Roadmaps only; steps is Your Exhbt, Projects, Roadmaps; page is Your portfolio then Roadmaps", () => {
     for (const kind of ["steps", "page"] as const) expect(appNav(kind, false)).toEqual([{ href: "/roadmap", label: "Roadmaps" }]);
     expect(appNav("steps", true)).toEqual([
+      { href: "/portfolio", label: "Your Exhbt" },
+      { href: "/exhbts", label: "Projects" },
       { href: "/roadmap", label: "Roadmaps" },
-      { href: "/exhbts", label: "Your exhbts" },
-      { href: "/portfolio", label: "Portfolio" },
     ]);
     expect(appNav("page", true)).toEqual([
       { href: "/portfolio", label: "Your portfolio" },
@@ -232,7 +232,7 @@ for (const { setting, logIn: logInTo, signUp, password, nav } of SETTINGS) {
       expect(await navLabels(page)).toEqual(nav);
       // Every item goes where its label says.
       const hrefs = await page.getByRole("navigation", { name: "Main" }).getByRole("link").evaluateAll((els) => els.map((el) => el.getAttribute("href")));
-      expect(hrefs).toEqual(setting === "page" ? ["/portfolio", "/roadmap"] : ["/roadmap", "/exhbts", "/portfolio"]);
+      expect(hrefs).toEqual(setting === "page" ? ["/portfolio", "/roadmap"] : ["/portfolio", "/exhbts", "/roadmap"]);
     });
   });
 }
