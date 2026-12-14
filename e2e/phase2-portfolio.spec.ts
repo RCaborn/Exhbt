@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
 import { chartsOf, findingsOf, LIMITS, safeHref, suggestionsFor, text, validateForPublish, wordCount, type ExhbtDoc, type RichText } from "../lib/exhbt/blocks";
 import { sampleDocs } from "../lib/exhbt/sample";
-import { APP_HOST, MARKETING_HOST, canonicalRedirectUrl, parseHost, toolRedirectUrl, usernameProblem } from "../lib/hosts";
+import { APP_HOST, MARKETING_HOST, canonicalRedirectUrl, parseHost, requestOrigin, toolRedirectUrl, usernameProblem } from "../lib/hosts";
 import { canCreateExhbt, canMakeJobLinks, canPublish, visibleOnPortfolio } from "../lib/plan-rules";
 import type { ExhbtRecord } from "../lib/store";
 
@@ -110,6 +110,14 @@ test.describe("Hosts", () => {
     ];
     for (const [host, kind] of cases) expect(parseHost(host), host).toEqual(kind);
     expect(parseHost(null)).toEqual({ kind: "marketing" });
+  });
+
+  test("a checkout return URL uses one host and https on a real domain", () => {
+    expect(requestOrigin("app.exhbt.co.uk", "https", true)).toBe("https://app.exhbt.co.uk");
+    expect(requestOrigin("app.exhbt.co.uk, app.exhbt.co.uk", null, true)).toBe("https://app.exhbt.co.uk");
+    expect(requestOrigin("www.exhbt.co.uk", "https", true)).toBe(`https://${APP_HOST}`);
+    expect(requestOrigin("localhost:3200", null, true)).toBe("http://localhost:3200");
+    expect(requestOrigin("alex.localhost:3200", "http", true)).toBe("http://alex.localhost:3200");
   });
 
   test("www and the apex send sign-in and the builder to the app host", () => {

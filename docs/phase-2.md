@@ -197,7 +197,7 @@ Footer, small: "See the work" (the original file or link, one click away) and th
 ## 10. Keeping the live site safe while building
 - **All Phase 2 work lives on a `phase-2` branch.** Each milestone is its own pull request into `phase-2`, with CI (docs, types, lint, build, e2e). `main`, and so www.exhbt.co.uk, is untouched until launch day, when `phase-2` is merged into `main` once.
 - **Phase 1 fixes still go to `main` as normal.** `main` is merged into `phase-2` regularly so the final merge stays small.
-- **Preview:** `phase-2` deploys to a separate Worker, `terna-preview`, on its own `workers.dev` address, never the real domain. Rory can click through accounts, uploads, the editor and payments (Stripe test mode). Portfolios there are previewed at `/_portfolio/alex` because `workers.dev` has no wildcard subdomains. Real `alex.exhbt.co.uk` routing is tested locally with `alex.localhost` in e2e.
+- **Preview:** `phase-2` deploys to a separate Worker, `exhbt-preview`, on its own `workers.dev` address, never the real domain. Rory can click through accounts, uploads, the editor and payments (Stripe test mode). Portfolios there are previewed at `/_portfolio/alex` because `workers.dev` has no wildcard subdomains. Real `alex.exhbt.co.uk` routing is tested locally with `alex.localhost` in e2e.
 - **The database is shared, so nothing touches production until launch:**
   - The branch, the preview and the tests use the in-memory store, or a Supabase branch database if Rory approves its hourly cost.
   - Production migrations are applied on launch day, just before the merge. Renaming the plan keys and changing the `exhbts` columns would break the live site if applied early.
@@ -239,4 +239,4 @@ Docs:
   - pure tests for the block schema, `validateForPublish`, number verification, slug generation and ranking parsing
   - Stripe in test mode: `stripe trigger` events against the webhook, plus a signature-failure case
 - `npm run check` (docs, theme, types, lint, build, e2e) passes at each milestone. `/api/health` reports Stripe and Storage.
-- **Before launch day (on the `terna-preview` Worker):** a full run on a test account through each tier (Stripe test mode), a real phone check of `alex.exhbt.co.uk`, and an employer's-eye check that each exhbt reads in about 30 seconds.
+- **Before launch day (on the `exhbt-preview` Worker):** a full run on a test account through each tier (Stripe test mode), a real phone check of `alex.exhbt.co.uk`, and an employer's-eye check that each exhbt reads in about 30 seconds.

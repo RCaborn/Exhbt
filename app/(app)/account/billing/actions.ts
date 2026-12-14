@@ -1,14 +1,25 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import type { Plan } from "@/lib/entitlements";
 import { getCurrentUser, siteOrigin } from "@/lib/auth";
+import { checkoutPriceProblem, publicStripeReason } from "@/lib/payments";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES, setPlanForDevelopment } from "@/lib/store";
 import { isPaidPlan, isStripeConfigured, paymentsOpen, priceForPlan, stripe, type PaidPlan } from "@/lib/stripe";
 
 const PAGE = "/account/billing";
+
+/** Stripe's own sentence, with any key-shaped text removed, or a plain fallback. */
+function stripeSaid(e: unknown): string {
+  const raw = e instanceof Error ? e.message : "";
+  return publicStripeReason(raw) ?? "Something went wrong with Stripe. Nothing was charged.";
+}
+
+function errorUrl(reason: string) {
+  return `${PAGE}?status=error&reason=${encodeURIComponent(publicStripeReason(reason) ?? "Something went wrong with Stripe. Nothing was charged.")}`;
+}
 
 async function signedIn() {
   if (!isPhase2Enabled()) redirect("/account");
@@ -34,21 +45,35 @@ export async function startCheckout(plan: PaidPlan) {
 
   const origin = await siteOrigin();
   await store.logEvent("upgrade_clicked", user.id, { plan, from: "billing" });
-  const session = await stripe().checkout.sessions.create({
-    mode: "subscription",
-    line_items: [{ price, quantity: 1 }],
-    // Reuse the Stripe customer from an earlier subscription, so their history stays in one place.
-    ...(existing?.customerId ? { customer: existing.customerId } : { customer_email: user.email }),
-    client_reference_id: user.id,
-    metadata: { user_id: user.id, plan },
-    subscription_data: { metadata: { user_id: user.id, plan } },
-    // A new-joiner discount can be a Stripe promotion code later, with no code change.
-    allow_promotion_codes: true,
-    success_url: `${origin}${PAGE}?status=success`,
-    cancel_url: `${origin}${PAGE}?status=cancelled`,
-  });
-  if (!session.url) redirect(`${PAGE}?status=error`);
-  redirect(session.url);
+  try {
+    const priceObj = await stripe().prices.retrieve(price);
+    const problem = checkoutPriceProblem(plan, {
+      active: priceObj.active,
+      type: priceObj.type,
+      recurring: priceObj.recurring ? { interval: priceObj.recurring.interval } : null,
+    });
+    if (problem) redirect(errorUrl(problem));
+    const session = await stripe().checkout.sessions.create({
+      mode: "subscription",
+      line_items: [{ price, quantity: 1 }],
+      // Reuse the Stripe customer from an earlier subscription, so their history stays in one place.
+      ...(existing?.customerId ? { customer: existing.customerId } : { customer_email: user.email }),
+      client_reference_id: user.id,
+      metadata: { user_id: user.id, plan },
+      subscription_data: { metadata: { user_id: user.id, plan } },
+      // A new-joiner discount can be a Stripe promotion code later, with no code change.
+      allow_promotion_codes: true,
+      success_url: `${origin}${PAGE}?status=success`,
+      cancel_url: `${origin}${PAGE}?status=cancelled`,
+    });
+    if (!session.url) redirect(errorUrl("Stripe did not return a checkout page. Nothing was charged."));
+    redirect(session.url);
+  } catch (e) {
+    unstable_rethrow(e);
+    // The message only: a Stripe error object can carry the request, and that carries the key.
+    console.error("startCheckout failed", e instanceof Error ? e.message : "unknown");
+    redirect(errorUrl(stripeSaid(e)));
+  }
 }
 
 /**
@@ -62,14 +87,20 @@ export async function openPortal(change = false) {
   if (!sub?.customerId) redirect(`${PAGE}?status=no-subscription`);
   const origin = await siteOrigin();
   const live = LIVE_SUBSCRIPTION_STATUSES.includes(sub.status);
-  const session = await stripe().billingPortal.sessions.create({
-    customer: sub.customerId,
-    return_url: `${origin}${PAGE}`,
-    ...(change && live
-      ? { flow_data: { type: "subscription_update" as const, subscription_update: { subscription: sub.subscriptionId } } }
-      : {}),
-  });
-  redirect(session.url);
+  try {
+    const session = await stripe().billingPortal.sessions.create({
+      customer: sub.customerId,
+      return_url: `${origin}${PAGE}`,
+      ...(change && live
+        ? { flow_data: { type: "subscription_update" as const, subscription_update: { subscription: sub.subscriptionId } } }
+        : {}),
+    });
+    redirect(session.url);
+  } catch (e) {
+    unstable_rethrow(e);
+    console.error("openPortal failed", e instanceof Error ? e.message : "unknown");
+    redirect(errorUrl(stripeSaid(e)));
+  }
 }
 
 /** Development only, with the in-memory store: set the plan without Stripe so the flow can be tried. */

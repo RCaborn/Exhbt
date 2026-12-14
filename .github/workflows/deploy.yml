@@ -1,4 +1,4 @@
-# Deploy Worker terna when main moves. Needs repo secrets:
+# Deploy Worker exhbt when main moves. Needs repo secrets:
 #   CLOUDFLARE_API_TOKEN        — Workers Scripts Edit (+ Account Settings Read)
 #   CLOUDFLARE_ACCOUNT_ID       — Cloudflare account id
 # Supabase settings are read at runtime: the URL from wrangler.jsonc "vars", the keys from

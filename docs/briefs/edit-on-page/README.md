@@ -152,7 +152,7 @@ A slot the page parts lack is G's to add. Another agent that needs one says so i
 
 ## The kill switch, and how it is tested
 
-From 24 Nov 2026 the new editor was to go live switched off (Rory's decision; 0026, "Going live: switched off, then on"). It was switched on for everyone on 26 Nov 2026; setting `EXHBT_EDITOR=classic` on the Worker (named "terna" in Cloudflare) puts everyone back without a deploy. An admin can choose either editor for themselves. With the new editor on for everyone, these are the three ways back to the old one during releases 3 and 4 (0026 has the detail):
+From 24 Nov 2026 the new editor was to go live switched off (Rory's decision; 0026, "Going live: switched off, then on"). It was switched on for everyone on 26 Nov 2026; setting `EXHBT_EDITOR=classic` on the Worker (named "exhbt" in Cloudflare) puts everyone back without a deploy. An admin can choose either editor for themselves. With the new editor on for everyone, these are the three ways back to the old one during releases 3 and 4 (0026 has the detail):
 
 1. **For everyone, with no deploy:** set the variable `EXHBT_EDITOR` to `classic` on the live Worker in the Cloudflare dashboard. The rule is `lib/editor-kind.ts`, and `lib/editor-kind-server.ts` (server only) reads the variable on each request. Delete the variable to go back to the default. Set to `page`, the same variable switches the new editor on for everyone while the default is still the classic one.
 2. **For one visit:** "Use the classic editor" in the editor's menu opens `/exhbts/<id>/edit?editor=classic`.

@@ -352,7 +352,7 @@ The choice belongs to the browser it was made in, on the host it was made on: an
 
 Then check `/api/health`: it says `"editor": "page"`.
 
-**26 Nov 2026 (added line):** the new editor was switched on for everyone in the code (`DEFAULT_EDITOR` is now `"page"`, and `SHIPPED_DEFAULT` in `e2e/editor-admin-switch.spec.ts` matches). It was switched on for everyone on 26 Nov 2026; setting `EXHBT_EDITOR=classic` on the Worker (named "terna" in Cloudflare) puts everyone back without a deploy.
+**26 Nov 2026 (added line):** the new editor was switched on for everyone in the code (`DEFAULT_EDITOR` is now `"page"`, and `SHIPPED_DEFAULT` in `e2e/editor-admin-switch.spec.ts` matches). It was switched on for everyone on 26 Nov 2026; setting `EXHBT_EDITOR=classic` on the Worker (named "exhbt" in Cloudflare) puts everyone back without a deploy.
 
 **To force everyone back** to the classic editor, at any time and with no deploy, set `EXHBT_EDITOR` to `classic`. The variable overrides the default, so this works after either way of switching on. An admin's own choice still comes first, so an admin can go on looking at the new editor while everyone else has the classic one.
 

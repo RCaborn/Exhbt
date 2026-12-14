@@ -11,7 +11,7 @@ import { portfolioHost } from "@/lib/hosts";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { PLAN_NAMES, PRICES, billingPeriod, planFeatures, priceEach, type Plan } from "@/lib/entitlements";
-import { FREE_STAYS_PRIVATE, PAYMENTS_NOT_OPEN } from "@/lib/payments";
+import { FREE_STAYS_PRIVATE, PAYMENTS_NOT_OPEN, publicStripeReason } from "@/lib/payments";
 import { getPlan } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -36,12 +36,12 @@ const DEV_PLANS: Plan[] = ["free", "premium", "max"];
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ status?: string; reason?: string }> }) {
   if (!isPhase2Enabled()) notFound();
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/account/billing");
 
-  const [plan, sub, { status }] = await Promise.all([getPlan(user.id), getStore().getSubscription(user.id), searchParams]);
+  const [plan, sub, { status, reason }] = await Promise.all([getPlan(user.id), getStore().getSubscription(user.id), searchParams]);
   const live = sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status) ? sub : null;
   const paidByStripe = Boolean(live) && (plan === "premium" || plan === "max");
   // Manage billing needs only the keys; choosing a plan needs payments open (lib/stripe.ts paymentsOpen).
@@ -56,7 +56,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // Where the page says itself that payments aren't open, a Choose pressed once they had closed (?status=unavailable)
   // adds no second line saying it again.
   const saysClosed = !open && plan !== "institutional" && !(paidByStripe && stripeOn);
-  const message = status && !(status === "unavailable" && saysClosed) ? STATUS[status] : undefined;
+  const stripeReason = status === "error" ? publicStripeReason(reason) : undefined;
+  const message = stripeReason ?? (status && !(status === "unavailable" && saysClosed) ? STATUS[status] : undefined);
   const back = portfolioFirst ? { href: "/portfolio", label: "Back to your portfolio" } : { href: "/exhbts", label: "Back to your exhbts" };
   const other: PaidPlan = plan === "max" ? "premium" : "max";
   // Free while anyone can pay: their own page at the address they would get. Paid and just back from Stripe: what comes next.

@@ -139,7 +139,7 @@ Development pages for Phase 2 (all 404 in production and when Supabase is connec
 
 ### The editor switch
 
-The edit-on-page editor (decision 0026) is the default for everyone. It was switched on for everyone on 26 Nov 2026; setting `EXHBT_EDITOR=classic` on the Worker (named "terna" in Cloudflare) puts everyone back without a deploy. Rory had decided on 24 Nov 2026 to launch it switched off, because three iPhone behaviours cannot be tested without a real iPhone. The rule and its one constant are `lib/editor-kind.ts`; decision 0026 has the detail, under "The classic editor: the switch, the fallback, the escape" and "Going live: switched off, then on".
+The edit-on-page editor (decision 0026) is the default for everyone. It was switched on for everyone on 26 Nov 2026; setting `EXHBT_EDITOR=classic` on the Worker (named "exhbt" in Cloudflare) puts everyone back without a deploy. Rory had decided on 24 Nov 2026 to launch it switched off, because three iPhone behaviours cannot be tested without a real iPhone. The rule and its one constant are `lib/editor-kind.ts`; decision 0026 has the detail, under "The classic editor: the switch, the fallback, the escape" and "Going live: switched off, then on".
 
 - **Switched on by default.** `DEFAULT_EDITOR` in `lib/editor-kind.ts` is `"page"` (it was `"classic"` until 26 Nov 2026). `/api/health` reports what an ordinary person gets, as `editor`.
 - **An admin's own switch.** An admin can turn the new editor on for themselves. On a phone:
