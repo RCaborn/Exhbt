@@ -1,6 +1,6 @@
 # Launch checklist: private preview
 
-This puts Exhbt live on a private Cloudflare address (`https://terna.<your-account>.workers.dev`), with the real database, AI and email. It stays **hidden from search engines** and shows a "Private preview" bar until you choose to go public (see the end).
+This puts Exhbt live on a private Cloudflare address (`https://exhbt.<your-account>.workers.dev`), with the real database, AI and email. It stays **hidden from search engines** and shows a "Private preview" bar until you choose to go public (see the end).
 
 About 30–45 minutes. You'll paste keys into each service's dashboard; **never paste keys into chat or commit them to GitHub.**
 
@@ -47,7 +47,7 @@ You'll come back to Supabase in step 5 once you know the site's address.
 1. **Upgrade to Workers Paid ($5/month)** under Workers & Pages > Plans. The free plan's per-request processing limit is likely too tight for this app. Pages can fail with error **1102** on it.
 2. **Workers & Pages > Create > Import a repository.** Connect GitHub and choose **`RCaborn/Exhbt`** (it was called `RCaborn/Terna` before the rename).
 3. Settings on that screen:
-   - Project name: **`terna`** (must match `"name"` in `wrangler.jsonc`)
+   - Project name: **`exhbt`** (must match `"name"` in `wrangler.jsonc`)
    - Production branch: **`main`**
    - Build command: `npx opennextjs-cloudflare build` (**not** plain `npm run build` — OpenNext calls that itself for the Next step; pointing both at OpenNext recurses until the job is killed)
    - Deploy command: `npx opennextjs-cloudflare deploy`
@@ -71,7 +71,7 @@ You'll come back to Supabase in step 5 once you know the site's address.
 
      For `EXHBT_COOKIE_SECRET`, on a Mac open Terminal and run `openssl rand -base64 32`, then paste the output. Or generate a 40+ character random password in your password manager.
 6. **Deployments > latest > Retry deployment** (or push any commit), so it rebuilds with the build variables.
-7. Note the address shown, e.g. `https://terna.yourname.workers.dev`.
+7. Note the address shown, e.g. `https://exhbt.yourname.workers.dev`.
 8. Optional: add `NEXT_PUBLIC_SITE_URL` = that address as both a build variable and a secret. This makes links in emails use it exactly.
 
 ## 5. Back to Supabase · ~2 min
@@ -79,8 +79,8 @@ You'll come back to Supabase in step 5 once you know the site's address.
 **Authentication > URL Configuration**:
 - Site URL: your `workers.dev` address
 - Redirect URLs: add both
-  - `https://terna.yourname.workers.dev/auth/callback`
-  - `https://terna.yourname.workers.dev/auth/confirm`
+  - `https://exhbt.yourname.workers.dev/auth/callback`
+  - `https://exhbt.yourname.workers.dev/auth/confirm`
 
 **Google sign-in** (optional). In Google Cloud, create an OAuth client (Web application). Its redirect URI is `https://<project-ref>.supabase.co/auth/v1/callback`. In Supabase, under **Authentication > Sign In / Providers**, enable Google and paste the client id and secret. The same email should stay one account: turn on automatic linking if Supabase offers it. The button on `/login` appears once the public Supabase URL and anon key are set. Until Google is enabled, that button says it isn't available and email still works.
 
@@ -109,10 +109,10 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
    - **Max**: one recurring price, **monthly**, £20 GBP.
    Premium is yearly and Max is monthly (Alex, 11 Dec 2026). The site reads both from `PRICES` and `BILLING_PERIODS` in `lib/entitlements.ts`, and the code does not set an interval itself: Checkout charges whatever interval the Stripe price has.
    The amounts must match `PRICES` (that is what the site shows; Stripe is what actually charges). Copy the id on the price, which starts with `price_`. The id on the product starts with `prod_` and will not work in Checkout.
-3. Open each price and copy its id (starts `price_`). In `wrangler.jsonc` under `vars`, replace the placeholders:
+3. Open each price and copy its id (starts `price_`). In `wrangler.jsonc` under `vars`, set:
    - `STRIPE_PRICE_PREMIUM` = the Premium price id
    - `STRIPE_PRICE_MAX` = the Max price id
-   Commit that change on a branch. These ids aren't secret.
+   The test-mode ids are already there. Commit any change on a branch. These ids aren't secret.
 4. **Developers > API keys**: copy the **Secret key** (starts `sk_test_` in test mode).
 5. **Developers > Webhooks > Add endpoint**:
    - URL: `https://app.exhbt.co.uk/api/stripe/webhook`
@@ -134,7 +134,7 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
 
 ## Preview site
 
-A second Worker, `exhbt-preview`, runs the `phase-2` branch with Phase 2 switched on, so you can click through it before launch. It never touches the live site: `terna` still deploys from `main`.
+A second Worker, `exhbt-preview`, runs the `phase-2` branch with Phase 2 switched on, so you can click through it before launch. It never touches the live site: `exhbt` still deploys from `main`.
 
 - **Address:** `https://exhbt-preview.<your-workers-subdomain>.workers.dev`. The subdomain is the one in your Cloudflare account under **Workers & Pages > Overview** (the `.workers.dev` name shown there). The address also shows on the Worker's page once the first deploy has run.
 - **Deploys itself** on every push to `phase-2` (`.github/workflows/deploy-preview.yml`, using the same two GitHub secrets as the live deploy). You can also run it by hand from the Actions tab.
