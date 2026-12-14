@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
 import { chartsOf, findingsOf, LIMITS, safeHref, suggestionsFor, text, validateForPublish, wordCount, type ExhbtDoc, type RichText } from "../lib/exhbt/blocks";
 import { sampleDocs } from "../lib/exhbt/sample";
-import { APP_HOST, MARKETING_HOST, canonicalRedirectUrl, parseHost, requestOrigin, toolRedirectUrl, usernameProblem } from "../lib/hosts";
+import { APP_HOST, MARKETING_HOST, appRootRedirectUrl, canonicalRedirectUrl, parseHost, requestOrigin, toolRedirectUrl, usernameProblem } from "../lib/hosts";
 import { canCreateExhbt, canMakeJobLinks, canPublish, visibleOnPortfolio } from "../lib/plan-rules";
 import type { ExhbtRecord } from "../lib/store";
 
@@ -138,6 +138,23 @@ test.describe("Hosts", () => {
     expect(go("www.exhbt.co.uk", "/job-links/new")).toBe(`https://${APP_HOST}/job-links/new`);
     expect(go("www.exhbt.co.uk", "/team/accept", "?token=abc")).toBe(`https://${APP_HOST}/team/accept?token=abc`);
     expect(go("www.exhbt.co.uk", "/start")).toBeNull();
+  });
+
+  test("the app host's front page is the information site", async ({ request }) => {
+    const go = (host: string, path: string, search = "") => appRootRedirectUrl(host, path, search, true);
+    expect(go("app.exhbt.co.uk", "/")).toBe(`https://${MARKETING_HOST}/`);
+    expect(go("app.exhbt.co.uk", "/", "?from=mark")).toBe(`https://${MARKETING_HOST}/?from=mark`);
+    expect(go("APP.exhbt.co.uk:443", "/")).toBe(`https://${MARKETING_HOST}/`);
+    for (const path of ["/pricing", "/exhbts", "/account", "/login"]) {
+      expect(go("app.exhbt.co.uk", path), path).toBeNull();
+    }
+    for (const host of ["www.exhbt.co.uk", "exhbt.co.uk", "alex.exhbt.co.uk", "localhost:3200", "something.workers.dev"]) {
+      expect(go(host, "/"), host).toBeNull();
+    }
+    expect(appRootRedirectUrl("app.exhbt.co.uk", "/")).toBeNull();
+
+    const home = await request.get("/", { headers: { host: "app.exhbt.co.uk" }, maxRedirects: 0 });
+    expect(home.status()).toBe(200);
   });
 
   test("the move to the app host is off by default, so www keeps its sign-in", async ({ request }) => {

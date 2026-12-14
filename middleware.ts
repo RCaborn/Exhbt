@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { APEX, canonicalRedirectUrl, parseHost, toolRedirectUrl } from "@/lib/hosts";
+import { APEX, appRootRedirectUrl, canonicalRedirectUrl, parseHost, toolRedirectUrl } from "@/lib/hosts";
 import { isPhase2Enabled as phase2 } from "@/lib/site";
 
 /**
@@ -58,6 +58,9 @@ export async function middleware(req: NextRequest) {
 
   const tool = toolRedirectUrl(rawHost, pathname, req.nextUrl.search);
   if (tool) return NextResponse.redirect(tool, 307);
+  // The mark in the header links to `/`. On the app host that front door is www.
+  const home = appRootRedirectUrl(rawHost, pathname, req.nextUrl.search);
+  if (home) return NextResponse.redirect(home, 307);
 
   if (!SESSION_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();
 
