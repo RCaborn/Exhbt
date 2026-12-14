@@ -111,6 +111,22 @@ export function toolRedirectUrl(
 }
 
 /**
+ * The app host's front door is the information site. The header mark links to `/`,
+ * so this is where that click goes once the tool lives on app. Only the exact root
+ * moves. Tool paths stay. Localhost and previews stay one origin.
+ */
+export function appRootRedirectUrl(
+  rawHost: string | null | undefined,
+  pathname: string,
+  search = "",
+  enabled = toolHostEnabled(),
+): string | null {
+  if (!enabled || pathname !== "/") return null;
+  if (parseHost(rawHost).kind !== "app") return null;
+  return `https://${MARKETING_HOST}/${search}`;
+}
+
+/**
  * Where a request on the bare apex should go, or null when it stays put. Only the exact apex
  * moves: www, app, portfolio subdomains, localhost and workers.dev previews are untouched.
  * Sign-in cookies are host-only, so serving both exhbt.co.uk and www would give two sessions.
