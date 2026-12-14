@@ -78,6 +78,25 @@ const TOOL_PATHS = ["/login", "/roadmap", "/auth", "/account", "/exhbts", "/port
  * Only those two hosts move. Localhost and *.workers.dev are one origin in development
  * and on preview builds; sending them to the production app host would break both.
  */
+/**
+ * The origin for links we build (emails, Stripe's return URLs). The first forwarded host wins.
+ * A real domain is https when the proto header is missing or repeated, so Checkout is not handed
+ * an http URL or a comma-joined host.
+ */
+export function requestOrigin(
+  hostHeader: string | null | undefined,
+  protoHeader: string | null | undefined,
+  toolHost = toolHostEnabled(),
+): string {
+  const host = (hostHeader ?? "localhost:3000").split(",")[0]?.trim() || "localhost:3000";
+  const bare = host.toLowerCase().replace(/:\d+$/, "");
+  if (toolHost && (bare === APEX || bare === MARKETING_HOST)) return `https://${APP_HOST}`;
+  const proto = (protoHeader ?? "").split(",")[0]?.trim().toLowerCase();
+  const local = bare === "localhost" || bare.endsWith(".localhost");
+  const scheme = proto === "http" || proto === "https" ? proto : local ? "http" : "https";
+  return `${scheme}://${host}`;
+}
+
 export function toolRedirectUrl(
   rawHost: string | null | undefined,
   pathname: string,

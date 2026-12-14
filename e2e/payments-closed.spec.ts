@@ -4,7 +4,7 @@ import { ENTITLEMENTS, ORIGINALITY_CHECK_LIVE, PLAN_NAMES } from "../lib/entitle
 import { landingAfterSignIn } from "../lib/landing";
 import { openBankingDoc } from "../lib/exhbt/sample";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
-import { isPlaceholderPrice, PAYMENTS_DEV_COOKIE, paymentsOpenFor, type PaymentSettings } from "../lib/payments";
+import { checkoutPriceProblem, isPlaceholderPrice, PAYMENTS_DEV_COOKIE, paymentsOpenFor, publicStripeReason, type PaymentSettings } from "../lib/payments";
 import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
 import { ADD, ADD_EXHBT, BUILD_IT_YOURSELF, DRAFT_WITH_AI, startBlank } from "./add-exhbt";
 import { signInAs } from "./editor";
@@ -83,6 +83,20 @@ test.describe("the rule that decides, run directly, as the live site runs it", (
     }
     expect(paymentsOpenFor({ settings: { ...TEST_SERVER, STRIPE_PRICE_PREMIUM: "price_REPLACE_WITH_PREMIUM" }, production: true })).toBe(false);
     expect(paymentsOpenFor({ settings: { ...TEST_SERVER, STRIPE_PRICE_MAX: "price_REPLACE_WITH_MAX" }, production: true })).toBe(false);
+  });
+
+  test("Checkout refuses a price that is off, one-off, or on the wrong interval", () => {
+    const yearly = { active: true, type: "recurring", recurring: { interval: "year" } };
+    const monthly = { active: true, type: "recurring", recurring: { interval: "month" } };
+    expect(checkoutPriceProblem("premium", yearly)).toBeNull();
+    expect(checkoutPriceProblem("max", monthly)).toBeNull();
+    expect(checkoutPriceProblem("premium", { ...yearly, active: false })).toMatch(/switched off/);
+    expect(checkoutPriceProblem("premium", { active: true, type: "one_time", recurring: null })).toMatch(/one-off/);
+    expect(checkoutPriceProblem("max", yearly)).toMatch(/every year/);
+    expect(checkoutPriceProblem("premium", monthly)).toMatch(/every month/);
+    expect(publicStripeReason("  No such price.\n")).toBe("No such price.");
+    expect(publicStripeReason("key sk_test_abc123 whsec_secret")).toBe("key");
+    expect(publicStripeReason("")).toBeUndefined();
   });
 
   test("the development cookie closes payments in development only, and never opens them", () => {
