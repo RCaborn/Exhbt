@@ -1,0 +1,14 @@
+-- Close an old read rule on exhbts (found in the 14 Dec 2026 legal audit).
+--
+-- 20261105000000_init.sql added "published exhbts are public": anyone holding the project's public
+-- key could read a published exhbt's whole row straight from the database. Since
+-- 20261114000000_phase2_schema.sql that row also holds `blocks`, the private working copy, with the
+-- real figures behind "Protect the real numbers" and changes the owner has not published.
+--
+-- The app never reads through this rule. Every table read goes through the service role
+-- (`supabaseAdmin` in lib/store.ts), which skips row-level security; the signed-in client in
+-- lib/auth.ts and middleware.ts only talks to Supabase Auth. Employers see a published exhbt through
+-- the app's own pages, from `published_blocks`.
+--
+-- With the rule gone, "own exhbts" (the owner only) is the one read rule left on the table.
+drop policy if exists "published exhbts are public" on exhbts;
