@@ -21,16 +21,19 @@
 //    animation (`<animate>`, `beginElement`), smooth scrolling (`behavior: "smooth"`, `scrollBehavior = "smooth"`), a
 //    video or a sound that plays by itself or that a script starts (`autoPlay`, an embed's `?autoplay=1`, `.play()`,
 //    Web Audio's `AudioContext`, `speechSynthesis`), and `<marquee>`.
-// It also fails, whatever the list says, on an animation, smooth-scroll or carousel library (LIBRARIES, below) in
-// package.json or imported anywhere it reads.
+// It also fails, whatever the list says, on a library that moves things for you (animation, smooth scrolling,
+// parallax, carousels and marquees, counting and typing effects: LIBRARIES, below) in package.json or imported
+// anywhere it reads.
 //
 // What it cannot see: movement a script draws a frame at a time (a requestAnimationFrame loop, a timer), an animated
 // picture, a plain `transition` class kept in a variable away from any className or helper, a style or a class name
 // pieced together while the page runs (from parts, or across lines of a template), and a movement put in place of
 // another of the same kind in the same file in one change (the count stays the same). The code uses
-// requestAnimationFrame today to measure and to move focus, not to move things. What Astryx's own components draw (a
-// button's press, a menu, a dialog, a sheet, a toast) moves on the theme's motion tokens and is Astryx's, so it is
-// not counted; the theme's own lines are.
+// requestAnimationFrame today to measure, to place the editors' bars and tools where they belong as the page scrolls
+// or a keyboard opens, to wait for something to be drawn before it moves the focus or scrolls to it, and, in the exhbt
+// editor's drag, to scroll the page while the part being dragged is held near the window's top or bottom (a person
+// dragged, so that movement answers them). What Astryx's own components draw (a button's press, a menu, a dialog, a
+// sheet, a toast) moves on the theme's motion tokens and is Astryx's, so it is not counted; the theme's own lines are.
 // The design lab (app/lab, components/lab) is left out, and so are the theme's built files (exhbt.css, exhbt.js).
 //
 // Something new that moves needs a reason the Motion rule accepts (a person pointed at, pressed, chose, typed, dragged
@@ -288,12 +291,35 @@ function classPlaces(code) {
 }
 
 /**
- * Libraries that move things for you: animation, smooth scrolling, carousels, typing and counting effects. The site
- * moves nothing that CSS or a few lines of its own cannot, so one of these in package.json or an import fails the
- * check whatever the list says (DESIGN.md, Banned: an animation library).
+ * Libraries that move things for you: animation, things that appear as the page scrolls, smooth scrolling and
+ * parallax, carousels and marquees, cards that tilt, typing and counting effects, and transitions between pages. The
+ * site moves nothing that CSS or a few lines of its own cannot, so one of these in package.json or an import fails
+ * the check whatever the list says (DESIGN.md, Banned: an animation library, carousels, numbers that count up,
+ * parallax, page-to-page transitions).
  */
-const LIBRARIES =
-  /^(?:framer-motion|motion|motion-dom|popmotion|@motionone\/.+|gsap|@gsap\/.+|animejs|react-spring|@react-spring\/.+|react-motion|react-transition-group|@formkit\/auto-animate|velocity-animate|lottie-web|lottie-react|@lottiefiles\/.+|@rive-app\/.+|@theatre\/.+|@mojs\/core|aos|react-reveal|react-awesome-reveal|lenis|@studio-freight\/lenis|locomotive-scroll|smooth-scrollbar|tailwindcss-animate|tw-animate-css|swiper|embla-carousel(?:-.+)?|keen-slider|react-slick|slick-carousel|@splidejs\/.+|flickity|typed\.js|react-type-animation|countup\.js|react-countup)$/;
+const LIBRARIES = new RegExp(
+  `^(?:${[
+    // Animation, and Tailwind's animation plug-ins and ready-made animation classes.
+    String.raw`framer-motion|motion|motion-dom|popmotion|@motionone\/.+|gsap|@gsap\/.+|animejs|react-spring|@react-spring\/.+`,
+    String.raw`react-motion|react-transition-group|@formkit\/auto-animate|velocity-animate|lottie-web|lottie-react|@lottiefiles\/.+`,
+    String.raw`@rive-app\/.+|@theatre\/.+|@mojs\/core|tailwindcss-animate|tw-animate-css|tailwindcss-animated|tailwindcss-motion|animate\.css`,
+    // Things that appear as the page scrolls.
+    String.raw`aos|react-reveal|react-awesome-reveal|scrollreveal|sal\.js|wowjs`,
+    // Smooth scrolling and parallax.
+    String.raw`lenis|@studio-freight\/lenis|locomotive-scroll|smooth-scrollbar|react-scroll|smoothscroll-polyfill|zenscroll`,
+    String.raw`react-scroll-parallax|react-parallax|rellax|simple-parallax-js|jarallax`,
+    // Carousels and marquees.
+    String.raw`swiper|embla-carousel(?:-.+)?|keen-slider|react-slick|slick-carousel|@splidejs\/.+|flickity|@glidejs\/.+`,
+    String.raw`react-responsive-carousel|react-multi-carousel|nuka-carousel|pure-react-carousel|react-fast-marquee`,
+    // Cards that tilt under the pointer.
+    String.raw`vanilla-tilt|react-parallax-tilt|react-tilt`,
+    // Typing, and numbers that count up or roll.
+    String.raw`typed\.js|react-type-animation|typewriter-effect|typeit|react-simple-typewriter|countup\.js|react-countup`,
+    String.raw`@number-flow\/.+|number-flow|odometer`,
+    // Transitions between pages.
+    String.raw`@barba\/core|swup`,
+  ].join("|")})$`,
+);
 /** The package an import names: `@scope/name` or `name`, without a path inside it. */
 const packageOf = (spec) => (spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
 const IMPORT_SCRIPT = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)(["'`])([^"'`\n]+)\1/g;
