@@ -2,10 +2,9 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { FootLinks } from "@/components/brand/FootLinks";
 import { Logo } from "@/components/brand/Logo";
 import type { JobEdit } from "@/components/portfolio/job-ctx";
-import { FOOT_LINK, ProjectCard } from "@/components/portfolio/PortfolioHome";
+import { ProjectCard } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import type { JobLinkItem, LoadedJobLink } from "@/lib/job-links";
 import { initialsOf } from "@/lib/portfolio-profile";
@@ -40,15 +39,12 @@ const INTRO_TYPE = "max-w-[40rem] text-[1.125rem] leading-relaxed text-[color:va
 export function JobLinkView({
   data,
   startHref = "/start",
-  pageUrl,
   embedded = false,
   edit,
 }: {
   data: JobPageData;
   /** The sign-off's link to our site (absolute on a person's own host). */
   startHref?: string;
-  /** The page's public address, which "Report this page" puts in its email (FootLinks); none in the owner's preview or the editor. */
-  pageUrl?: string | null;
   /** Inside the app's own page frame (the owner's preview), which already has the main landmark. */
   embedded?: boolean;
   /** The portfolio editor's slots. No public page passes it. */
@@ -121,7 +117,7 @@ export function JobLinkView({
                     <ProjectCard project={it.project} />
                     {it.reason.trim() && (
                       <p data-reason className="px-1 text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">
-                        <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits</span> (written automatically by Exhbt):{" "}
+                        <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits: </span>
                         {it.reason.trim()}
                       </p>
                     )}
@@ -146,10 +142,9 @@ export function JobLinkView({
           <span className="inline-flex items-center gap-1.5">
             Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
           </span>
-          <Link href={startHref} className={FOOT_LINK}>
+          <Link href={startHref} className="underline decoration-[color:var(--pf-line)] underline-offset-4 hover:text-[color:var(--pf-ink)]">
             Build your own roadmap
           </Link>
-          <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
         </p>
       </footer>
     </div>
@@ -161,7 +156,7 @@ function Reason({ reason }: { reason: string }) {
   if (!reason.trim()) return null;
   return (
     <p data-reason className="px-1 text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">
-      <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits</span> (written automatically by Exhbt):{" "}
+      <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits: </span>
       {reason.trim()}
     </p>
   );

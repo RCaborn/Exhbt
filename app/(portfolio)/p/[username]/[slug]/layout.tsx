@@ -4,7 +4,6 @@ import { lookAttrs, printStyle, themeStyle } from "@/components/portfolio/themeF
 import { MARKETING_HOST, parseHost } from "@/lib/hosts";
 import { jobLinkFor } from "@/lib/job-link-request";
 import { portfolioLook } from "@/lib/portfolio";
-import { portfolioCanonical } from "@/lib/seo";
 
 /**
  * The frame around a single exhbt: a column on the person's look, with the "made with exhbt"
@@ -26,7 +25,7 @@ export default async function ProjectFrame({ children, params }: { children: Rea
         {children}
       </main>
       <div className="mx-auto max-w-[64rem] px-4 pb-12 sm:px-8">
-        <MadeWith startHref={onPortfolioHost ? `https://${MARKETING_HOST}/start` : "/start"} pageUrl={portfolioCanonical(username, `/${slug}`)} />
+        <MadeWith startHref={onPortfolioHost ? `https://${MARKETING_HOST}/start` : "/start"} />
       </div>
     </div>
   );

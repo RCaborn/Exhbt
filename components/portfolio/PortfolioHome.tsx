@@ -3,7 +3,6 @@ import { Fragment, memo } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronRight, CircleCheck, CircleDashed, MapPin } from "lucide-react";
 import { Chart } from "@/components/charts/Chart";
-import { FootLinks } from "@/components/brand/FootLinks";
 import { Logo } from "@/components/brand/Logo";
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
 import { portfolioHost } from "@/lib/hosts";
@@ -47,8 +46,6 @@ export type HomeProps = {
   frame?: (key: SectionKey, section: React.ReactNode) => React.ReactNode;
   /** The sign-off's link to our site (absolute on a person's own host). */
   startHref?: string;
-  /** The page's public address, which "Report this page" puts in its email (FootLinks); none on a picture of a page or in an editor. */
-  pageUrl?: string | null;
   /** In the builder's preview: the fixed parts (top bar, hero, footer) are a picture, not links. */
   inertChrome?: boolean;
   /** Only the sections, without the top bar, hero and footer (the lifted section while it is dragged). */
@@ -67,8 +64,6 @@ export const WRAP = "mx-auto w-full max-w-[68rem] px-5 @3xl:px-10";
 const H2 = "pf-display text-[1.75rem] leading-tight [letter-spacing:calc(var(--pf-tracking)*0.6)] @3xl:text-[2rem]";
 export const ROWS = "pf-rows border-y border-[color:var(--pf-line)] [border-style:var(--pf-rule-style)]";
 export const CARD = "border-[length:var(--pf-edge-width)] border-[color:var(--pf-edge)] bg-[var(--pf-card)]";
-/** A link in the footer: in the footer's own faint type, underlined. */
-export const FOOT_LINK = "underline decoration-[color:var(--pf-line)] underline-offset-4 hover:text-[color:var(--pf-ink)]";
 
 /** What each section needs before visitors see it. */
 export function sectionHasContent(key: SectionKey, p: Pick<HomeProps, "projects" | "featuredId" | "sections" | "tiles" | "person">): boolean {
@@ -172,10 +167,9 @@ export function PortfolioHome(props: HomeProps) {
             <span className="inline-flex items-center gap-1.5">
               Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
             </span>
-            <Link href={props.startHref ?? "/start"} className={FOOT_LINK}>
+            <Link href={props.startHref ?? "/start"} className="underline decoration-[color:var(--pf-line)] underline-offset-4 hover:text-[color:var(--pf-ink)]">
               Build your own roadmap
             </Link>
-            <FootLinks pageUrl={props.pageUrl} className={FOOT_LINK} />
           </p>
         </footer>
       )}

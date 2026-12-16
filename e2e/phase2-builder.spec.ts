@@ -1,6 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { CONTACT_EMAIL } from "../lib/business";
 import { sampleDocs } from "../lib/exhbt/sample";
 import { countWords, PROFILE_LIMITS, ProfileDraftSchema } from "../lib/portfolio-profile";
 import { waitForStepBuilder } from "./helpers";
@@ -134,9 +133,7 @@ test.describe("Build your portfolio", () => {
     await expect(page.getByText("Based in Leeds")).toBeVisible();
     await expect(page.locator("[data-section=contact]").getByRole("link", { name: /github\.com\/jordan-m/ })).toHaveAttribute("href", "https://github.com/jordan-m");
     await expect(page.getByText("jordan@example.com")).toBeVisible();
-    // Their email is a quiet line, not a link: the page's one email link is the footer's "Report this page", to us (audit X3).
-    await expect(page.locator("a[href^='mailto:']")).toHaveCount(1);
-    await expect(page.locator("a[href^='mailto:']")).toHaveAttribute("href", new RegExp(`^mailto:${CONTACT_EMAIL.replace(/\./g, "\\.")}\\?subject=Report%20a%20page&body=`));
+    await expect(page.locator("a[href^='mailto:']")).toHaveCount(0);
     await expect(page.locator("[data-section=featured] h2")).toHaveText(LIBRARY);
     await expect(page.locator("[data-card] h3")).toHaveText([GP]);
     // Rory's layout: no catalogue numbers and no headline figures on the home page.

@@ -57,7 +57,7 @@ export default async function PortfolioProject({ params, searchParams }: Params)
   const job = await jobLinkFor(username, slug);
   if (job) {
     const onPortfolioHost = parseHost((await headers()).get("host")).kind === "portfolio";
-    return <JobLinkView data={job} startHref={onPortfolioHost ? `https://${MARKETING_HOST}/start` : "/start"} pageUrl={portfolioCanonical(username, `/${slug}`)} />;
+    return <JobLinkView data={job} startHref={onPortfolioHost ? `https://${MARKETING_HOST}/start` : "/start"} />;
   }
   const p = await loadPortfolio(username, `/${slug}`);
   if (p.status === "redirect") redirect(p.to);
