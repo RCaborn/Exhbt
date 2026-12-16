@@ -4,6 +4,8 @@
 // A file counts when it uses `shadow-pack` or passes elevation="low", "med" or "high" to anything. The files that did
 // so when this check was written are listed below. The list only ever gets shorter: a job that flattens a screen
 // takes its files off it. A file that is not on the list and raises something fails the check.
+// The work shadow (`--exhbt-shadow-work`, decision 0035) is the work in its frame's own, on the marketing pages: only
+// the frame's file may use it, and a file that names it anywhere else fails the check too.
 // The design lab (app/lab, components/lab) is left out: it is not part of the product.
 //
 // Run it with `npm run check:raised`. To count a different place: node scripts/check-raised.mjs <folder>...
@@ -48,17 +50,38 @@ const FLOATS = new Set([
   "components/portfolio-editor/css/arrange.css",
 ]);
 
+/**
+ * The one file allowed the work shadow (decision 0035): the frame the work sits in on the marketing pages, which takes
+ * it when it is asked to. The app's screens that show the same frame keep the pack shadow.
+ */
+const WORK = new Set(["components/home/BrowserFrame.tsx"]);
+
 const RAISED = /shadow-pack|elevation=\{?["'](?:low|med|high)/;
+const WORK_SHADOW = /--exhbt-shadow-work/;
 const roots = process.argv.length > 2 ? process.argv.slice(2) : ["app", "components"];
 const found = [];
-for (const root of roots) for (const f of walk(root, isLab, /\.(ts|tsx|css|mdx)$/)) if (RAISED.test(readFileSync(f, "utf8"))) found.push(f);
+const work = [];
+for (const root of roots) {
+  for (const f of walk(root, isLab, /\.(ts|tsx|css|mdx)$/)) {
+    const text = readFileSync(f, "utf8");
+    if (RAISED.test(text)) found.push(f);
+    if (WORK_SHADOW.test(text)) work.push(f);
+  }
+}
 
 const fresh = found.filter((f) => !BASELINE.has(f) && !FLOATS.has(f));
 const gone = [...BASELINE].filter((f) => !found.includes(f));
+const strayWork = work.filter((f) => !WORK.has(f));
 if (fresh.length) {
   console.error("Raised check failed: these files raise something and are not on the baseline (shadow-pack, or elevation low, med or high):\n");
   for (const f of fresh) console.error(`  ${f}`);
   console.error("\nFlat is the rule (decision 0033, the second). If it truly floats (a menu, a dialog, a toast), say so in your report and ask for it to be allowed.");
+  process.exit(1);
+}
+if (strayWork.length) {
+  console.error("Raised check failed: these files use the work shadow (--exhbt-shadow-work), which only the work's frame takes:\n");
+  for (const f of strayWork) console.error(`  ${f}`);
+  console.error("\nDecision 0035: the work in its frame takes it on the marketing pages, through components/home/BrowserFrame.tsx. Everything else keeps the pack shadow or Astryx's elevation.");
   process.exit(1);
 }
 if (gone.length && process.argv.length <= 2) {

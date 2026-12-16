@@ -1,0 +1,52 @@
+Status: accepted
+Date: 16 Dec 2026
+Amends: 0023 (the skill radar: "Nothing animates"), 0033 (the second of the six, "Only the work is raised", and the motion it proposed), 0034 ("the work in its frame keeps the pack shadow") and `DESIGN.md` (the motion dial, Motion, Shape and depth, the skill radar's rule and the banned list). 0023, 0033 and 0034 are not edited.
+
+# Movement that answers, and the work's own shadow
+
+The plan to give the site's interface depth and life comes in three stages. For the first, the founder answered three questions (16 Dec 2026):
+
+1. Rewrite `DESIGN.md`'s Motion rule from "Feedback only" to "Answers only", and move the motion dial from 3 to 4.
+2. Give the work in its frame a stronger shadow on the marketing pages: a hand-written value kept under one name in the theme, as the satin finish's shadows are. The two app screens that show the same frame, choosing how to add an exhbt and billing, keep today's shadow.
+3. On the skill radar, your shape travels when Now or After is pressed: on a press, never when the page arrives.
+
+## What changes
+
+**Motion answers a person.** Something moves only because a person pressed, chose, typed, dragged or opened something, and the movement shows what changed. A picture of the product may answer too. Two answers come with this decision:
+
+- **Home's looks melt.** Choosing a look under "Try a look" cross-fades the page in the frame into the next look in `--duration-medium` (320ms), drawn by the browser's View Transitions. Only the page inside the frame takes part: the frame, its bar and the look names stay as they are. The looks are not all the same height, so the frame takes the new page's height at once, as it did before; the melt itself never moves or resizes a box. A browser without View Transitions changes the look at once, as before.
+- **Your shape on the skill radar travels.** Pressing Now or After moves each of your points along its own axis to the other view in `--duration-medium`, and the fill follows. The real shape is final at once and the travel is drawn over it, then taken away, so anything that reads the shape reads the new one straight after the press. The job's outline never moves. Both radars have it: Home's example and the roadmap's Gaps view.
+
+The radar's card also stops jumping. Its lists and its note were different heights in the two views, so pressing After grew the card by about 22px on Home and moved the page under it. Both views' lists and notes now take the same room, the taller of the two, so pressing changes what is shown and nothing around it.
+
+Under `prefers-reduced-motion` neither moves: the look and the shape change at once. The site's reduced-motion rule in `app/globals.css` stops CSS transitions and animations, but it does not reach View Transitions, SVG's own animation or the Web Animations API, so each new movement has its own guard. The melt's script asks for the setting before it starts one, and its stylesheet stops the melt's animations under the setting too; the radar's script asks for the setting before it draws a travel, and draws none when it is on.
+
+**The work's own shadow.** On a marketing page the work in its frame (`BrowserFrame`, through `Preview`) takes `--exhbt-shadow-work`: four layers of ink at a low alpha, deeper and longer than the pack shadow, kept in the theme (`themes/exhbt/exhbtTheme.ts`) beside the satin finish's tokens. It is on Home (the portfolio under the hero, the example exhbt and the graph beside the CV), What is an exhbt and For universities. Choosing how to add an exhbt and billing keep the pack shadow: nobody has looked at those screens with the new one. Everywhere else the work keeps the pack shadow too, and what floats keeps Astryx's own elevation.
+
+## Why
+
+The work is what the marketing pages are about, and the pack shadow left it lying flat on white. A deeper shadow makes it read as a thing standing on the page.
+
+Movement that answers a person tells them what their press did: the look they chose arrives, and the gap between now and after the projects is seen as a distance travelled, not two pictures swapped. Without the rule rewritten, the next person to tidy the code would take the melt out as against the rules. Each movement runs once, ends at rest, and never moves the page around it.
+
+## What does not change
+
+- Nothing moves because the page loaded or scrolled, and nothing plays by itself. The page's own words and numbers never fade, slide or count up. Only waiting repeats, and only while the wait lasts.
+- 0033's question 2, whether a marketing page may move as it scrolls, is still open.
+- The radar keeps every other rule of 0023: no numbers on it, Now without JS, the switch only when suggested projects exist, and the hidden table with every level.
+- A person's own page takes none of this: the looks, an exhbt's page and a portfolio are drawn as before.
+- The satin finish (0034), the pack shadow's value and Astryx's elevation for what floats.
+
+## How it is held
+
+- `scripts/check-raised.mjs` knows the work shadow's name: only `components/home/BrowserFrame.tsx` may use it.
+- `scripts/check-motion.mjs` (`npm run check:motion`, part of `npm run check` and of CI's check job) lists every transition and animation in the site's own code and fails on one that is not on its list. The melt and the travel are on it, each with what it is.
+- `e2e/motion.spec.ts` checks that with reduced motion on nothing animates after choosing a look or pressing After, and the radar holds no animation; and that with motion on the frame keeps its place and width through the melt, never resizes during it, and shows the new look straight after the press. One of its tests also runs in Safari's engine.
+
+The plan's third check, a record of the built pages' sizes, is not built yet: it needs a production build on a machine of its own.
+
+## How it reads with the earlier records
+
+- **0023** says of the radar "Nothing animates." Read with this decision: nothing on it moves by itself; your shape travels once when Now or After is pressed, and not at all under reduced motion.
+- **0033, the second of the six,** kept the pack shadow for pictures of work. On a marketing page the work in its frame now takes the work shadow; in the app it keeps the pack shadow.
+- **0034** says the work in its frame keeps the pack shadow. It still does in the app; on a marketing page it takes the work shadow.

@@ -54,7 +54,7 @@ Tokens live in the `@theme` block of `app/globals.css`. The same values feed the
 - One content width on marketing pages (`max-w-[72rem]`), so every section shares its left and right edges.
 
 ## Motion
-Feedback only: buttons respond to hover and press (Astryx), link underlines darken, a linked card lifts 2px (`.card-link`), and a question's plus turns to a cross as it opens. Nothing moves because the page scrolled. Under `prefers-reduced-motion` everything rests.
+Feedback only: buttons respond to hover and press (Astryx), link underlines darken, a linked card lifts 2px (`.card-link`), and a question's plus turns to a cross as it opens. Nothing moves because the page scrolled. Under `prefers-reduced-motion` everything rests. `scripts/check-motion.mjs` (`npm run check:motion`) lists everything that moves today and fails on anything new.
 
 ## Focus
 3px jade outline with a white gap and ink halo: visible on white, mist, mint and ink.
