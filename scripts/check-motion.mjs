@@ -1,8 +1,10 @@
 // Fails when something new moves (DESIGN.md, Motion; decision 0035).
 //
 // BASELINE below lists everything the site's own code moves, file by file: for each file, how many of each kind of
-// movement it holds. A count may fall (lower it here) and may not rise, and a file that is not on the list may not
-// move anything. What is counted, outside comments:
+// movement it holds. The list says exactly what the code moves: a count that rises fails the check, so does a count
+// that falls, and so does a file that is not on the list and moves anything. So the change that takes a movement out
+// lowers its count here too, and the list keeps no room for a new movement to take a gone one's place unseen. What
+// is counted, outside comments:
 //  - in a stylesheet: each transition and animation declaration (`transition`, `animation` and their longhands, but
 //    not `none`), each @keyframes, a view transition (`view-transition-name`, `::view-transition-*`,
 //    `@view-transition`) and smooth scrolling;
@@ -23,8 +25,9 @@
 // package.json or imported anywhere it reads.
 //
 // What it cannot see: movement a script draws a frame at a time (a requestAnimationFrame loop, a timer), an animated
-// picture, a plain `transition` class kept in a variable away from any className or helper, and a style or a class
-// name pieced together while the page runs (from parts, or across lines of a template). The code uses
+// picture, a plain `transition` class kept in a variable away from any className or helper, a style or a class name
+// pieced together while the page runs (from parts, or across lines of a template), and a movement put in place of
+// another of the same kind in the same file in one change (the count stays the same). The code uses
 // requestAnimationFrame today to measure and to move focus, not to move things. What Astryx's own components draw (a
 // button's press, a menu, a dialog, a sheet, a toast) moves on the theme's motion tokens and is Astryx's, so it is
 // not counted; the theme's own lines are.
@@ -38,7 +41,7 @@
 import { existsSync } from "node:fs";
 import { isLab, read, walk } from "./lib-walk.mjs";
 
-/** What each file moves (16 Dec 2026). A count may come down; it may not go up. */
+/** What each file moves (16 Dec 2026), exactly: a change that adds or takes out a movement changes its count here. */
 const BASELINE = {
   // Answers to a hover, a press or a choice.
   // Link underlines, a field's border, the outline button's border, a linked card's 2px lift (.card-link) and a
@@ -372,7 +375,7 @@ const fresh = [];
 for (const [file, kinds] of Object.entries(now)) {
   for (const [kind, n] of Object.entries(kinds)) {
     const allowed = BASELINE[file]?.[kind] ?? 0;
-    if (n > allowed) fresh.push(`  ${file}: ${kind} ${n} ${n === 1 ? "time" : "times"}, the list allows ${allowed} (line ${where[file][kind].join(", ")})`);
+    if (n > allowed) fresh.push(`  ${file}: ${kind} ${n} ${n === 1 ? "time" : "times"}, the list says ${allowed} (line ${where[file][kind].join(", ")})`);
   }
 }
 const fewer = [];
@@ -398,7 +401,14 @@ if (fresh.length) {
       "\nIf this does, give it its own reduced-motion guard, add it to the list with a line saying what it is, and say so in your report.",
   );
 }
-if (libraries.length || fresh.length) process.exit(1);
-if (fewer.length) console.log(`These move less than the list says, so their counts can come down in scripts/check-motion.mjs:\n${fewer.join("\n")}`);
+if (fewer.length) {
+  console.error("Motion check failed: these move less than the list in scripts/check-motion.mjs says.\n");
+  for (const f of fewer) console.error(f);
+  console.error(
+    "\nLower each count, or take the line off, in the change that took the movement out, so the list says what the code moves" +
+      "\nand has no room for something new to take its place unseen.",
+  );
+}
+if (libraries.length || fresh.length || fewer.length) process.exit(1);
 const total = Object.values(now).reduce((n, kinds) => n + Object.values(kinds).reduce((a, b) => a + b, 0), 0);
 console.log(`motion check ok (${total} movements in ${Object.keys(now).length} files, all on the list)`);
