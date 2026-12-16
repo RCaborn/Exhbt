@@ -7,7 +7,7 @@ import { getStore, isSupabaseConfigured, memorySnapshot, type AICall, type Event
  * in-memory store holds them, for e2e/account-delete.spec.ts, e2e/phase2-hardening.spec.ts and e2e/ip-hashes.spec.ts.
  * Everything added carries the tag, so a test finds its own in the store the whole run shares, even after the account
  * and its user id have gone.
- *   POST /dev/events  { tag, events?: [{ name, props?, hoursAgo?, mine? }], aiCalls?: [{ step, mine? }], roadmaps?: [{ ipHash, hoursAgo? }] }
+ *   POST /dev/events  { tag, events?: [{ name, props?, hoursAgo?, mine? }], aiCalls?: [{ step, mine? }], roadmaps?: [{ ipHash, hoursAgo?, mine? }] }
  *                     adds each, as the signed-in person where `mine` is true (else no one), `hoursAgo` hours back
  *   GET  /dev/events?tag=<tag>  what carries the tag now: events (name, userId, props, at), AI calls (userId, step) and
  *                               roadmaps (ipHash, createdAt)
@@ -17,7 +17,7 @@ type Seed = {
   tag?: unknown;
   events?: { name: EventName; props?: Record<string, unknown>; hoursAgo?: number; mine?: boolean }[];
   aiCalls?: { step: AICall["step"]; mine?: boolean }[];
-  roadmaps?: { ipHash: string; hoursAgo?: number }[];
+  roadmaps?: { ipHash: string; hoursAgo?: number; mine?: boolean }[];
 };
 
 const notHere = () => isSupabaseConfigured() || process.env.NODE_ENV === "production";
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const tag = typeof body.tag === "string" ? body.tag.slice(0, 64) : "";
   if (!tag) return new NextResponse("Say a tag", { status: 400 });
   const user = await getCurrentUser();
-  if ([...(body.events ?? []), ...(body.aiCalls ?? [])].some((x) => x.mine) && !user) return new NextResponse("Sign in first", { status: 401 });
+  if ([...(body.events ?? []), ...(body.aiCalls ?? []), ...(body.roadmaps ?? [])].some((x) => x.mine) && !user) return new NextResponse("Sign in first", { status: 401 });
   const store = getStore();
   const mem = memorySnapshot()!;
   // Straight into the store's lists, with their times set back: logEvent would stamp them now.
@@ -41,7 +41,9 @@ export async function POST(req: NextRequest) {
   }
   for (const [i, r] of (body.roadmaps ?? []).entries()) {
     const id = await store.createRoadmap({ email: null, input: { targetRole: "Seeded role" } as never, inputHash: `seed-${tag}-${i}`, ipHash: r.ipHash });
-    mem.roadmaps.get(id)!.createdAt = ago(r.hoursAgo);
+    const made = mem.roadmaps.get(id)!;
+    made.createdAt = ago(r.hoursAgo);
+    if (r.mine) made.userId = user!.id;
   }
   return NextResponse.json({ ok: true });
 }

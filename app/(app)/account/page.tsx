@@ -101,7 +101,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       )}
 
       <PageSection id="data" title="Your data">
-        <p>Download everything we hold about you as a JSON file.</p>
+        <p>
+          Download a JSON file with your profile, roadmaps (with the CV text you gave), project ideas, exhbts, job links, saved
+          ideas, plan, team and referral records, and the details of each file you uploaded. The files themselves aren&rsquo;t in
+          it. It also lists what you did here and when, and each AI step run for you.
+        </p>
         <div className="mt-4">
           <Button href="/api/account/export">Download my data</Button>
         </div>

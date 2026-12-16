@@ -68,7 +68,7 @@ Phase 2 is the paid product: build exhbts, publish them to a portfolio, pay for 
 
 **Teammates and identical files.** An exhbt's owner invites teammates by email from `/exhbts/[id]/team`; accepted ones show under the author on the project page and on the tile, and can make their own exhbt from the project with their own copies of its files (`team_of`). After every upload the server fingerprints the stored file (`/api/files/[id]/complete`); the same file on someone else's exhbt gets a private "Were you on that project together?" and never a public label. `lib/team.ts`, `lib/duplicates.ts`, decision 0013.
 
-**Privacy.** The account export (`/api/account/export`, `exportUserData` in `lib/store.ts`) includes the portfolio profile, every exhbt with both copies, file details (not the files), subscriptions, saved ideas, team memberships and invites, and the person's own side of any file match. The privacy policy and terms are `app/(marketing)/legal/[doc]/page.tsx`.
+**Privacy.** The account export (`/api/account/export`, `exportUserData` in `lib/store.ts`) includes the portfolio profile, every exhbt with both copies, job links, file details (not the files), subscriptions, saved ideas, team memberships and invites, the person's own side of any file match, and their own usage events and AI calls (what was done and when), with no IP hash anywhere. Deleting an account (`app/api/account/delete`) first cancels in Stripe any plan Stripe could still charge, and deletes nothing if that fails (`lib/account-delete.ts`); the person's usage events stay for the counts, with no user and without the keys that point back to them. The privacy policy and terms are `app/(marketing)/legal/[doc]/page.tsx`.
 
 ## Where to change something
 

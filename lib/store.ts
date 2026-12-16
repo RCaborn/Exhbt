@@ -762,16 +762,38 @@ function withoutKeys(props: Record<string, unknown> | null | undefined, keys: re
   return out;
 }
 
-type EventRow = { id: number; props: Record<string, unknown> | null };
+type EventRow = { id: number; name: string; props: Record<string, unknown> | null; created_at: string };
 
-/** Every event of this person, id and props, a page at a time (PostgREST returns 1000 rows at most). */
+/** Every event of this person, oldest first, a page at a time (PostgREST returns 1000 rows at most). */
 async function sbEventsOf(db: SupabaseClient, userId: string): Promise<EventRow[]> {
   const rows: EventRow[] = [];
   for (let after = 0; ; ) {
-    const page = check(await db.from("events").select("id, props").eq("user_id", userId).gt("id", after).order("id").limit(1000)) as EventRow[];
+    const page = check(
+      await db.from("events").select("id, name, props, created_at").eq("user_id", userId).gt("id", after).order("id").limit(1000),
+    ) as EventRow[];
     rows.push(...page);
     if (page.length < 1000) return rows;
     after = page[page.length - 1]!.id;
+  }
+}
+
+type AiUsageRow = { step: string; model: string; input_tokens: number; output_tokens: number; created_at: string | null };
+
+/** Every AI call made for this person, oldest first, a page at a time: the step, model and size, not the cost. */
+async function sbAiUsageOf(db: SupabaseClient, userId: string): Promise<AiUsageRow[]> {
+  const rows: AiUsageRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const page = check(
+      await db
+        .from("ai_call_logs")
+        .select("step, model, input_tokens, output_tokens, created_at")
+        .eq("user_id", userId)
+        .order("created_at")
+        .order("id")
+        .range(from, from + 999),
+    ) as AiUsageRow[];
+    rows.push(...page);
+    if (page.length < 1000) return rows;
   }
 }
 
@@ -1053,7 +1075,7 @@ function supabaseStore(): Store {
     async exportUserData(userId, email) {
       // Rows as stored. Profiles include the portfolio fields; exhbts carry both the working copy
       // (blocks) and the published one (published_blocks). Files are metadata only, never the bytes.
-      // Subscriptions hold Stripe ids and status; card details never reach us.
+      // Subscriptions hold Stripe ids and status; card details never reach us. No IP hash anywhere.
       const [profile, roadmaps, exhbts, files, links, subs, saved, memberships] = await Promise.all([
         db.from("profiles").select("*").eq("id", userId).maybeSingle(),
         db.from("roadmaps").select("*").eq("user_id", userId),
@@ -1082,16 +1104,19 @@ function supabaseStore(): Store {
           .in("outcome", ["asked", "approved", "declined"]),
       ]);
       // Referrals: only this person's side. Who they referred, and who referred them, stays out.
-      const [referralsMade, referredBy] = await Promise.all([
+      const [referralsMade, referredBy, usage, ai] = await Promise.all([
         db.from("referrals").select("status, created_at, earned_at, credited_at").eq("referrer_id", userId),
         db.from("referrals").select("status, created_at").eq("referred_id", userId).maybeSingle(),
+        sbEventsOf(db, userId),
+        sbAiUsageOf(db, userId),
       ]);
       return {
         exportedAt: new Date().toISOString(),
         profile: profile.data,
         referralsYouMade: referralsMade.data,
         referralOnYourAccount: referredBy.data,
-        roadmaps: roadmaps.data,
+        // Never an IP hash (audit P5): the hash of the connection a roadmap was built from stays out.
+        roadmaps: ((roadmaps.data ?? []) as Record<string, unknown>[]).map((r) => withoutKeys(r, ["creator_ip_hash"]) ?? r),
         projectIdeas: ideas.data,
         exhbts: exhbts.data,
         files: files.data,
@@ -1104,6 +1129,10 @@ function supabaseStore(): Store {
         invitesToYou: received.data,
         fileMatchesOnYourUploads: uploads.data,
         joinRequestsOnYourExhbts: owned.data,
+        // What they did here and when, and each AI step run for them (audit P5): their own rows only, without the
+        // IP hash an event may carry.
+        usageEvents: usage.map((e) => ({ name: e.name, props: withoutKeys(e.props, ["ipHash"]) ?? e.props ?? {}, created_at: e.created_at })),
+        aiUsage: ai,
       };
     },
     async deleteUserData(userId, email) {
@@ -2404,13 +2433,15 @@ function memoryStore(): Store {
           .filter((x) => x.referrerId === userId)
           .map((x) => ({ status: x.status, created_at: x.createdAt, earned_at: x.earnedAt, credited_at: x.creditedAt })),
         referralOnYourAccount: refs.filter((x) => x.referredId === userId).map((x) => ({ status: x.status, created_at: x.createdAt }))[0] ?? null,
-        roadmaps,
+        // Never an IP hash (audit P5), as the Supabase export.
+        roadmaps: roadmaps.map((r) => withoutKeys(r, ["ipHash"]) ?? { ...r }),
         projectIdeas: roadmaps.flatMap((r) => m.ideas.get(r.id) ?? []),
         exhbts: [...m.exhbts.values()]
           .filter((e) => e.userId === userId)
           .sort((a, b) => a.position - b.position)
           .map((e) => structuredClone(e)),
         files: [...m.files.values()].filter((f) => f.userId === userId).map((f) => ({ ...f })),
+        curatedLinks: [...m.jobLinks.values()].filter((l) => l.userId === userId).map((l) => structuredClone(l)),
         subscriptions: [...m.subscriptions.values()].filter((x) => x.userId === userId).map((x) => ({ ...x })),
         savedIdeas: [...m.savedIdeas.values()].filter((x) => x.userId === userId).map((x) => ({ ...x })),
         teamMemberships: [...m.members.values()].filter((x) => x.userId === userId).map((x) => ({ exhbtId: x.exhbtId, role: x.role, addedAt: x.addedAt })),
@@ -2424,6 +2455,13 @@ function memoryStore(): Store {
         joinRequestsOnYourExhbts: matches
           .filter((x) => x.ownerId === userId && ["asked", "approved", "declined"].includes(x.outcome))
           .map((x) => ({ sha256: x.sha256, ownerFileId: x.ownerFileId, ownerExhbtId: x.ownerExhbtId, outcome: x.outcome, createdAt: x.createdAt, decidedAt: x.decidedAt })),
+        // As the Supabase export: their own events and AI calls, in the same shape, without the IP hash an event may carry.
+        usageEvents: m.events
+          .filter((e) => e.userId === userId)
+          .map((e) => ({ name: e.name, props: withoutKeys(e.props, ["ipHash"]) ?? { ...e.props }, created_at: e.at })),
+        aiUsage: m.aiCalls
+          .filter((c) => c.userId === userId)
+          .map((c) => ({ step: c.step, model: c.model, input_tokens: c.inputTokens, output_tokens: c.outputTokens, created_at: c.at ?? null })),
       };
     },
     async deleteUserData(userId, email) {
