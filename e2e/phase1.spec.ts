@@ -28,6 +28,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByText("No card")).toHaveCount(0);
     await expect(page.getByText(/A CV says .analytical.\. An exhbt/)).toHaveCount(0);
     await expect(page.getByText("The same layout, every time")).toHaveCount(0);
+    // That section, on /what-is-an-exhbt, is now headed "The same parts, every time" (audit H2): still not here.
+    await expect(page.getByText("The same parts, every time")).toHaveCount(0);
     // One example exhbt below the hero, drawn by the real exhbt page in a frame at its address; the
     // old tile grid, its catalogue numbers and the editor excerpt are gone (Rory, 16 Nov 2026).
     const example = page.locator("section[aria-labelledby=one-exhbt]");
