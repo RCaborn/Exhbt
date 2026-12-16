@@ -17,7 +17,8 @@
 //    `.style.transition =`, `.style["transition"] =`, or in style text set as `cssText` or a `style` attribute), the Web
 //    Animations API (`.animate(`), a view transition (`startViewTransition`, `viewTransitionName`), SVG's own
 //    animation (`<animate>`, `beginElement`), smooth scrolling (`behavior: "smooth"`, `scrollBehavior = "smooth"`), a
-//    video or a sound that plays by itself or that a script starts (`autoPlay`, `.play()`), and `<marquee>`.
+//    video or a sound that plays by itself or that a script starts (`autoPlay`, an embed's `?autoplay=1`, `.play()`,
+//    Web Audio's `AudioContext`, `speechSynthesis`), and `<marquee>`.
 // It also fails, whatever the list says, on an animation, smooth-scroll or carousel library (LIBRARIES, below) in
 // package.json or imported anywhere it reads.
 //
@@ -188,9 +189,12 @@ const SCRIPT = [
     kind: () => "smooth scrolling",
     text: true,
   },
-  // A video or a sound that plays by itself (not `autoPlay={false}`) or that a script starts, and the old scrolling banner.
+  // A video or a sound that plays by itself (not `autoPlay={false}`) or that a script starts (its own player, Web
+  // Audio, or speech), and the old scrolling banner. An embed's `?autoplay=1` is in a string: see movements().
   { re: /\bauto[Pp]lay\b(?!\s*=\s*\{?\s*false\b)/g, kind: () => "autoplay" },
   { re: /\.play\s*\(\s*\)/g, kind: () => ".play()" },
+  { re: /\b(?:webkit)?AudioContext\b/g, kind: () => "Web Audio" },
+  { re: /\bspeechSynthesis\b/g, kind: () => "speechSynthesis" },
   { re: /<marquee\b/gi, kind: () => "<marquee>" },
 ];
 
@@ -334,6 +338,8 @@ function movements(file) {
       if (c.plain && !readsAsClasses(body) && !places.some(([a, b]) => at > a && at <= b)) continue;
       found.push([c.kind, lineOf(text, at + c.at)]);
     }
+    // A video an address asks to play by itself, as an embed's `?autoplay=1` does.
+    for (const m of body.matchAll(/[?&]autoplay=(?:1|true)\b/gi)) found.push(["autoplay", lineOf(text, at + m.index)]);
     // Stylesheet text in a string (it has a brace or a semicolon); its classes are blanked first so none counts twice.
     if (/[{;]/.test(body)) run(STYLE, classes.reduce((s, c) => s.slice(0, c.at) + blank(s.slice(c.at, c.end)) + s.slice(c.end), body), at);
   }
