@@ -10,6 +10,13 @@ export const LEGAL_UPDATED = {
 
 export type LegalKey = keyof typeof LEGAL_UPDATED;
 
+/**
+ * Days a buyer has to change their mind about a plan and get back everything they paid: from the first payment for a
+ * plan, and from each renewal of a yearly one (the terms' "Cancelling and refunds"; the refund design the founder asked
+ * for, 16 Dec 2026, on the Consumer Contracts Regulations 2013). Every page and email that gives the figure reads it here.
+ */
+export const CHANGE_OF_MIND_DAYS = 14;
+
 /** "16 December 2026" */
 export const legalUpdatedLabel = (key: LegalKey) =>
   new Date(`${LEGAL_UPDATED[key]}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });

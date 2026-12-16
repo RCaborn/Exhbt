@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { legalUpdatedLabel } from "@/lib/legal";
+import { CHANGE_OF_MIND_DAYS, legalUpdatedLabel } from "@/lib/legal";
 import { marketingMetadata } from "@/lib/seo";
 import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
 
 const PAID = `${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`;
+/** The paid plans billed once a year, by name: each renewal of one has its own days to change your mind. */
+const YEARLY = (Object.keys(BILLING_PERIODS) as (keyof typeof BILLING_PERIODS)[])
+  .filter((p) => BILLING_PERIODS[p] === "year")
+  .map((p) => PLAN_NAMES[p]);
 
 /** The address these pages give for questions, rights, refunds and reports. */
 const EMAIL = "hello@exhbt.co.uk";
@@ -301,14 +305,35 @@ const DOCS: Record<string, Doc> = {
         <p>
           {PLAN_NAMES.premium} costs {priceEach("premium")} and {PLAN_NAMES.max} costs {priceEach("max")}.{" "}
           {PLAN_NAMES.premium} is billed once a {BILLING_PERIODS.premium} and {PLAN_NAMES.max} once a {BILLING_PERIODS.max}, through
-          Stripe. Each renews automatically until you cancel. From the Billing page you can switch between them, change
-          your card, or cancel at any time and keep the plan until the end of the period you paid for. If a renewal
-          payment fails, you keep your plan while Stripe tries your card again.
+          Stripe. Each renews automatically until you cancel. From the Billing page you can switch between them or
+          change your card. If a renewal payment fails, you keep your plan while Stripe tries your card again.
         </p>
         <p>
           If you move to a smaller plan, or your plan ends, nothing is deleted. Your portfolio shows as many published
           exhbts as the new plan allows, in your order, the saved look falls back to the default, and on Free your
           portfolio is no longer public. Upgrade again and the rest come back.
+        </p>
+
+        <h2 id="cancelling">Cancelling and refunds</h2>
+        <p>
+          You can cancel a plan at any time from the Billing page. It stays on until the end of the period you&rsquo;ve
+          paid for, and then your account goes back to {PLAN_NAMES.free}.
+        </p>
+        <p>
+          Your plan starts as soon as you pay, because you ask us to start it straight away when you buy. You can still
+          change your mind: tell us within {CHANGE_OF_MIND_DAYS} days of the first payment for a plan and we refund what
+          you paid in full, keeping nothing back for the days you&rsquo;ve used.
+          {YEARLY.length > 0 && (
+            <>
+              {" "}The same goes when {YEARLY.join(" or ")} renews each year: tell us within {CHANGE_OF_MIND_DAYS} days
+              of the renewal and we refund the renewal in full.
+            </>
+          )}
+        </p>
+        <p>
+          There&rsquo;s no refund button in the app, so email <Email /> to tell us; any message that says clearly you
+          want to cancel will do. Apart from these refunds, we don&rsquo;t refund part of a period that has already
+          started, unless the law gives you a refund.
         </p>
 
         <h2>Acceptable use</h2>

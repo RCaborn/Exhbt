@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { PLAN_NAMES, priceEach } from "../lib/entitlements";
-import { legalUpdatedLabel } from "../lib/legal";
+import { BILLING_PERIODS, PLAN_NAMES, priceEach } from "../lib/entitlements";
+import { CHANGE_OF_MIND_DAYS, legalUpdatedLabel } from "../lib/legal";
 
 // Phase 2 hardening (docs/phase-2.md section 9): the account export covers the portfolio, and the
 // privacy policy and terms describe what Phase 2 does. The in-memory store starts empty each run.
@@ -122,6 +122,21 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/you keep your plan while Stripe tries your card again/)).toBeVisible();
     await expect(page.getByRole("link", { name: "privacy policy", exact: true })).toHaveAttribute("href", "/legal/privacy");
     await expect(page.getByText(/AI drafts are suggestions: the AI is told to use only what you supplied/)).toBeVisible();
+  });
+
+  test("the terms say how to cancel, and refund in full within the days to change your mind", async ({ page }) => {
+    await page.goto("/legal/terms");
+    await expect(page.getByRole("heading", { level: 2, name: "Cancelling and refunds" })).toBeVisible();
+    await expect(page.getByText(/You can cancel a plan at any time from the Billing page/)).toBeVisible();
+    await expect(page.getByText(/Your plan starts as soon as you pay, because you ask us to start it straight away when you buy/)).toBeVisible();
+    await expect(page.getByText(`tell us within ${CHANGE_OF_MIND_DAYS} days of the first payment for a plan and we refund what you paid in full`)).toBeVisible();
+    // A yearly plan's renewal has its own days; BILLING_PERIODS in lib/entitlements.ts says which plans are yearly.
+    const yearly = (Object.keys(BILLING_PERIODS) as (keyof typeof BILLING_PERIODS)[]).filter((p) => BILLING_PERIODS[p] === "year").map((p) => PLAN_NAMES[p]);
+    const renewal = page.getByText(/renews each year: tell us within/);
+    if (yearly.length) await expect(renewal).toContainText(`The same goes when ${yearly.join(" or ")} renews each year: tell us within ${CHANGE_OF_MIND_DAYS} days of the renewal`);
+    else await expect(renewal).toHaveCount(0);
+    await expect(page.getByText(/Apart from these refunds, we don’t refund part of a period that has already started/)).toBeVisible();
+    await expect(page.getByText(/There’s no refund button in the app/).getByRole("link", { name: "hello@exhbt.co.uk" })).toHaveAttribute("href", "mailto:hello@exhbt.co.uk");
   });
 
   for (const path of ["/legal/privacy", "/legal/terms", "/legal/cookies"]) {
