@@ -107,6 +107,15 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/To complain about how we handle your data, email us/)).toBeVisible();
   });
 
+  test("the privacy policy names the regulator as the Information Commission, with its old name and its website", async ({ page }) => {
+    await page.goto("/legal/privacy");
+    // The Information Commission took over on 30 September 2026 (S.I. 2026/386); its website is still ico.org.uk.
+    await expect(page.getByText(/To complain about how we handle your data, email us/)).toContainText(
+      "You can also complain to the Information Commission (ico.org.uk), which was called the Information Commissioner’s Office (ICO) until 30 September 2026.",
+    );
+    await expect(page.getByText(/complain to the Information Commissioner’s Office/)).toHaveCount(0);
+  });
+
   test("the cookie page names the sign-in cookie, the team-only cookies and what the editors keep", async ({ page }) => {
     await page.goto("/legal/cookies");
     await expect(page.getByText(`Last updated ${legalUpdatedLabel("cookies")}.`)).toBeVisible();

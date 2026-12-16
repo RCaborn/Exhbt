@@ -258,8 +258,8 @@ const DOCS: Record<string, Doc> = {
           unsubscribe link, or by emailing us.
         </p>
         <p>
-          To complain about how we handle your data, email us. You can also complain to the Information
-          Commissioner&rsquo;s Office (ico.org.uk).
+          To complain about how we handle your data, email us. You can also complain to the Information Commission
+          (ico.org.uk), which was called the Information Commissioner&rsquo;s Office (ICO) until 30 September 2026.
         </p>
       </>
     ),
