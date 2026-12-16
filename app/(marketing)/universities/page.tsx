@@ -121,6 +121,7 @@ function Sections() {
             url={portfolioHost(demoOwner.username)}
             label={`${demoOwner.name}'s portfolio home page: her photo, name and intro, then her best piece of work.`}
             className="[zoom:0.6] sm:[zoom:0.75]"
+            shadow="work"
           >
             <PortfolioHome
               person={demoPortfolio.person}

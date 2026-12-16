@@ -111,6 +111,7 @@ export function LookPreview({
           label={`${person.name}'s portfolio home page, in the ${theme.name} look: her photo, name and intro, then her best piece of work.`}
           // Smaller on a phone too, so the band, where a look shows most, is in view.
           className="[zoom:0.62] sm:[zoom:0.75] lg:[zoom:0.7]"
+          shadow="work"
           windowRef={page}
         >
           <PortfolioHome person={person} theme={theme} projects={projects} featuredId={null} sections={sections} tiles={tiles} />

@@ -214,6 +214,7 @@ export default async function Home() {
               // smaller, so it keeps its sidebar layout (48rem of its own width) beside the words at xl.
               crop="max-h-[50rem] lg:max-h-none"
               className="bg-surface p-4 sm:p-6 lg:p-8 lg:[zoom:0.8] xl:[zoom:0.68]"
+              shadow="work"
             >
               <ProjectView
                 doc={featured!.doc}

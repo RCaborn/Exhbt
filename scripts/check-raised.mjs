@@ -5,7 +5,9 @@
 // so when this check was written are listed below. The list only ever gets shorter: a job that flattens a screen
 // takes its files off it. A file that is not on the list and raises something fails the check.
 // The work shadow (`--exhbt-shadow-work`, decision 0035) is the work in its frame's own, on the marketing pages: only
-// the frame's file may use it, and a file that names it anywhere else fails the check too.
+// the frame's file may use it, and a file that names it anywhere else fails the check too. The frame (and Preview,
+// which draws it) takes the pack shadow unless asked for the work shadow with `shadow="work"`, and only the marketing
+// pages and the parts of Home that show the work may ask (MARKETING, below), so a screen in the app that asks fails.
 // The design lab (app/lab, components/lab) is left out: it is not part of the product.
 //
 // Run it with `npm run check:raised`. To count a different place: node scripts/check-raised.mjs <folder>...
@@ -56,22 +58,32 @@ const FLOATS = new Set([
  */
 const WORK = new Set(["components/home/BrowserFrame.tsx"]);
 
+/**
+ * Files that may ask the frame for the work shadow (`shadow="work"`): the marketing pages, and the parts of Home that
+ * show the work. BrowserFrame and Preview are not among them: their default is the pack shadow, which the app keeps.
+ */
+const MARKETING = (f) => f.startsWith("app/(marketing)/") || ["components/home/CvBeside.tsx", "components/home/LookPreview.tsx"].includes(f);
+const ASKS_WORK = /\bshadow\s*[:=]\s*\{?\s*["'`]work["'`]/;
+
 const RAISED = /shadow-pack|elevation=\{?["'](?:low|med|high)/;
 const WORK_SHADOW = /--exhbt-shadow-work/;
 const roots = process.argv.length > 2 ? process.argv.slice(2) : ["app", "components"];
 const found = [];
 const work = [];
+const asks = [];
 for (const root of roots) {
   for (const f of walk(root, isLab, /\.(ts|tsx|css|mdx)$/)) {
     const text = readFileSync(f, "utf8");
     if (RAISED.test(text)) found.push(f);
     if (WORK_SHADOW.test(text)) work.push(f);
+    if (ASKS_WORK.test(text)) asks.push(f);
   }
 }
 
 const fresh = found.filter((f) => !BASELINE.has(f) && !FLOATS.has(f));
 const gone = [...BASELINE].filter((f) => !found.includes(f));
 const strayWork = work.filter((f) => !WORK.has(f));
+const strayAsks = asks.filter((f) => !MARKETING(f));
 if (fresh.length) {
   console.error("Raised check failed: these files raise something and are not on the baseline (shadow-pack, or elevation low, med or high):\n");
   for (const f of fresh) console.error(`  ${f}`);
@@ -82,6 +94,12 @@ if (strayWork.length) {
   console.error("Raised check failed: these files use the work shadow (--exhbt-shadow-work), which only the work's frame takes:\n");
   for (const f of strayWork) console.error(`  ${f}`);
   console.error("\nDecision 0035: the work in its frame takes it on the marketing pages, through components/home/BrowserFrame.tsx. Everything else keeps the pack shadow or Astryx's elevation.");
+  process.exit(1);
+}
+if (strayAsks.length) {
+  console.error('Raised check failed: these files ask the frame for the work shadow (shadow="work") and are not marketing pages:\n');
+  for (const f of strayAsks) console.error(`  ${f}`);
+  console.error("\nDecision 0035: the work shadow is for the work in its frame on the marketing pages. A screen in the app keeps the pack shadow, the frame's default.");
   process.exit(1);
 }
 if (gone.length && process.argv.length <= 2) {

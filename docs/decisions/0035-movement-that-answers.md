@@ -39,7 +39,7 @@ Movement that answers a person tells them what their press did: the look they ch
 
 ## How it is held
 
-- `scripts/check-raised.mjs` knows the work shadow's name: only `components/home/BrowserFrame.tsx` may use it.
+- `scripts/check-raised.mjs` knows the work shadow's name: only `components/home/BrowserFrame.tsx` may use it. The frame and `Preview` take the pack shadow unless asked for the work shadow (`shadow="work"`), and only a marketing page or a part of Home that shows the work may ask, so a screen in the app that asks fails the check.
 - `scripts/check-motion.mjs` (`npm run check:motion`, part of `npm run check` and of CI's check job) lists every transition, animation, view transition, SVG animation, smooth scroll and video that plays by itself in the site's own code. It fails on one that isn't on its list, and on a named animation, smooth-scroll or carousel library in `package.json` or an import. It can't see movement a script draws frame by frame (`requestAnimationFrame`, a timer), an animated picture, or a lone `transition` class kept in a variable, so those are left to review. The melt and the travel are on its list, each with what it is.
 - `e2e/motion.spec.ts` checks that with reduced motion on nothing animates after choosing a look or pressing After, and the radar holds no animation; that with motion on the melt fades the old look off the new one without moving or resizing any picture of it, while the frame keeps its place and width before, during and after it and takes the new look's height in one step; and that your shape travels over its final self, only when pressed, while the radar's card keeps its place and size. Its reduced-motion test also runs in Safari's engine (the `safari` project in `playwright.config.ts`).
 
