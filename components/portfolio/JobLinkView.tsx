@@ -121,7 +121,7 @@ export function JobLinkView({
                     <ProjectCard project={it.project} />
                     {it.reason.trim() && (
                       <p data-reason className="px-1 text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">
-                        <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits: </span>
+                        <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits</span> (written automatically by Exhbt):{" "}
                         {it.reason.trim()}
                       </p>
                     )}
@@ -161,7 +161,7 @@ function Reason({ reason }: { reason: string }) {
   if (!reason.trim()) return null;
   return (
     <p data-reason className="px-1 text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">
-      <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits: </span>
+      <span className="font-semibold text-[color:var(--pf-ink)]">Why it fits</span> (written automatically by Exhbt):{" "}
       {reason.trim()}
     </p>
   );

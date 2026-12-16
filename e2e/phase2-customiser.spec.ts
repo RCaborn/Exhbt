@@ -3,6 +3,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
 import { sampleDocs } from "../lib/exhbt/sample";
 import { canUseExtraTiles, customisableExhbts, listedOnPortfolio } from "../lib/plan-rules";
+import { QUOTE_HINT } from "../lib/exhbt/formats";
 import { checkTiles } from "../lib/portfolio-customise";
 import {
   DEFAULT_LAYOUT,
@@ -425,6 +426,9 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     const u = `ckl${stamp()}`;
     await openCustomiser(page, u, "premium", 2);
     await addSection(page, "A quote");
+    // The line about whose words these are, read out with the field before its count (audit T25, Y1).
+    await expect(page.locator("#quote-hint")).toHaveText(QUOTE_HINT);
+    await expect(page.getByLabel("The quote")).toHaveAccessibleDescription(new RegExp(`^${QUOTE_HINT.replace(/\./g, "\\.")}`));
     await page.getByLabel("The quote").fill(words(TILE_LIMITS.quoteWords + 5));
     await expect(page.locator("#quote-text-error")).toContainText(`${TILE_LIMITS.quoteWords} words`);
     await expect(status(page)).toContainText("Not saved yet");

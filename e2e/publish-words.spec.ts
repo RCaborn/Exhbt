@@ -38,7 +38,7 @@ test.describe("What publishing says about the portfolio", () => {
     const user = freshName("pubclassic");
     await classic.signInAs(page, user, "premium");
     await classic.startFromScratch(page);
-    await expect(page.getByTestId("where-it-goes")).toHaveText(`Publishing puts this exhbt on your portfolio at /p/${user}, with its own link to send with applications.`);
+    await expect(page.getByTestId("where-it-goes")).toHaveText(`Publishing puts this exhbt on your portfolio at /p/${user}, with its own link to send with applications. Anyone can read it there, and search engines can list it unless you hide your portfolio from them.`);
     await classic.fillValid(page, "Shorter lunch queues");
     await classic.waitForSaved(page);
     await classic.publish(page);

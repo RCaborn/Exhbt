@@ -21,7 +21,7 @@ import { PickedFigure, type ReplaceFigure } from "./PickedFigure";
 import { Button } from "@/components/ui/Button";
 import { useReducedMotion } from "@/components/ui/useReducedMotion";
 import { formatLimits, LIMITS, wordCount, words, type ExhbtDoc, type Issue, type Limits, type Section, type SectionKind, type SectionOf } from "@/lib/exhbt/blocks";
-import { FORMAT_COPY, FORMAT_RULES, formatOf, isShown, type Format } from "@/lib/exhbt/formats";
+import { FORMAT_COPY, FORMAT_RULES, formatOf, isShown, QUOTE_HINT, type Format } from "@/lib/exhbt/formats";
 import { isArranged } from "@/lib/exhbt/layouts";
 import { firstOfKinds, layoutNotes, moveSection, newSection, roomFor, sectionLabel } from "@/lib/exhbt/sections";
 import { BlockTools, type DraftTools } from "./BlockTools";
@@ -600,6 +600,7 @@ function SectionBody({
           <TextInput
             id={`${pid}-text`}
             label="The quote, word for word"
+            hint={QUOTE_HINT}
             value={s.text}
             multiline
             onChange={(text) => patch<"quote">(s.id, (x) => ({ ...x, text }))}

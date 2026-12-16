@@ -4,6 +4,7 @@ import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { countWords, lineWords, TILE_LIMITS, TILE_NAMES, type TileKind, type Tiles } from "@/lib/portfolio-layout";
 import type { TileProblems } from "@/lib/portfolio-customise";
+import { QUOTE_HINT } from "@/lib/exhbt/formats";
 
 /**
  * The words in one extra tile, edited in place where the tile sits (decision 0014). Fields are
@@ -147,10 +148,13 @@ function Quote({ value, onChange, problems, ready }: Props<"quote">) {
           rows={3}
           maxLength={400}
           readOnly={!ready}
-          aria-describedby="quote-text-count quote-text-error"
+          aria-describedby="quote-hint quote-text-count quote-text-error"
           className="field"
         />
       </Field>
+      <p id="quote-hint" className="hint">
+        {QUOTE_HINT}
+      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id="quote-name" label="Who said it" error={problems["quote.name"]}>
           <input id="quote-name" value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} maxLength={TILE_LIMITS.nameChars + 20} readOnly={!ready} aria-describedby="quote-name-error" className="field" />
