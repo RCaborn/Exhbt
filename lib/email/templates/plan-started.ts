@@ -1,7 +1,7 @@
 /**
  * "Your <plan> plan has started" email: the confirmation of a new paid plan that reg 16 of the Consumer Contracts
  * Regulations 2013 asks for, on a durable medium and before the service starts. The Stripe webhook sends it once per
- * subscription, just before it turns the plan on, and never for a renewal (app/api/stripe/webhook/route.ts). Its words
+ * subscription, when Checkout completes, and never for a renewal (lib/plan-confirmation.ts). Its words
  * agree with Billing's above the plan buttons and with the terms' "Paid plans" and "Cancelling and refunds"
  * (app/(marketing)/legal/[doc]/page.tsx). Table layout and inline styles, as the other emails here: one button, a line
  * saying why it came, and a Privacy link. It is not a list, so it has no unsubscribe.

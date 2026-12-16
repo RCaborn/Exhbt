@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import Stripe from "stripe";
+import { claimOnce, CLAIM_TRIES, type ClaimRows } from "../lib/claim-once";
 import { planStartedEmail } from "../lib/email/templates/plan-started";
 import { PLAN_NAMES, PRICE_CURRENCY, PRICE_PENCE, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
 import { CHANGE_OF_MIND_DAYS, CONTACT_EMAIL, START_NOW_NEEDED, START_NOW_REQUEST } from "../lib/legal";
@@ -350,6 +351,8 @@ test.describe("Billing (Phase 2)", () => {
     await expect(page.getByTestId("current-plan")).toHaveText(PLAN_NAMES.premium);
     await expect(page.getByText(PAID_UP_TO)).toBeVisible();
     expect((await eventsOf(page, "plan_confirmation_emailed")).map((e) => [e.props.plan, e.props.subscription])).toEqual([["premium", sub]]);
+    // It went, so nothing records it as missed.
+    expect(await eventsOf(page, "plan_confirmation_failed")).toEqual([]);
   });
 
   test("no confirmation without a live plan from Checkout: not for a subscription that isn't live yet, nor for a renewal or a first invoice on its own", async ({ page, request }) => {
@@ -360,6 +363,8 @@ test.describe("Billing (Phase 2)", () => {
     await expect(await confirmations(page, waiting.email)).toHaveCount(0);
     await signIn(page, waiting.email);
     await expect(page.getByTestId("current-plan")).toHaveText(PLAN_NAMES.free);
+    // Not due yet is not missed: no record of a confirmation that wasn't sent.
+    expect(await eventsOf(page, "plan_confirmation_failed")).toEqual([]);
 
     // Invoices never send it, whatever they were raised for: the plan is on all the same.
     for (const reason of ["subscription_cycle", "subscription_create"]) {
@@ -368,6 +373,92 @@ test.describe("Billing (Phase 2)", () => {
       await expect(await confirmations(page, buyer.email)).toHaveCount(0);
       await signIn(page, buyer.email);
       await expect(page.getByTestId("current-plan")).toHaveText(PLAN_NAMES.premium);
+    }
+  });
+
+  test("a confirmation that isn't sent is recorded with why and its claim given back, so the event, if it comes again, sends it; one that went is never sent twice", async ({ request }) => {
+    // app/dev/plan-confirmation runs lib/plan-confirmation.ts, as the webhook does, with a sender that works, fails or
+    // never answers.
+    const tag = `c${Date.now()}${Math.floor(Math.random() * 1e4)}`;
+    type Run = { result: string; emailed: Record<string, unknown>[]; failed: Record<string, unknown>[]; emails: number };
+    const run = async (t: string, send: "works" | "fails" | "hangs", more = "") => {
+      const res = await request.get(`/dev/plan-confirmation?tag=${t}&send=${send}${more}`);
+      expect(res.status()).toBe(200);
+      return (await res.json()) as Run;
+    };
+    const sub = `sub_dev_${tag}`;
+    const emailed = [{ plan: "premium", subscription: sub }];
+    const failed = (reason: string, subscription = sub) => ({ plan: "premium", subscription, reason });
+    // The sender fails: nothing is kept as emailed, and the record says which plan and subscription, and why.
+    expect(await run(tag, "fails")).toEqual({ result: "error", emailed: [], failed: [failed("error")], emails: 0 });
+    // No answer in time: the same, since it may not have gone.
+    expect(await run(tag, "hangs")).toEqual({ result: "timeout", emailed: [], failed: [failed("error"), failed("timeout")], emails: 0 });
+    // The same event again with a sender that works: sent once, and kept as emailed.
+    expect(await run(tag, "works")).toEqual({ result: "sent", emailed, failed: [failed("error"), failed("timeout")], emails: 1 });
+    // And again: it went, so nothing more.
+    expect(await run(tag, "works")).toEqual({ result: "already", emailed, failed: [failed("error"), failed("timeout")], emails: 1 });
+    // An account with no email address: nothing to send to, so nothing is claimed, and the record says so.
+    expect(await run(`${tag}n`, "works", "&address=none")).toEqual({
+      result: "no address",
+      emailed: [],
+      failed: [failed("no address", `${sub}n`)],
+      emails: 0,
+    });
+  });
+
+  test("the claim on the database: two that back off together look again, and one of them wins; never two, in any order", async () => {
+    /** One events table as the database shows it to every caller. Each step takes `hops` turns of the event loop. */
+    const table = (hops: () => number = () => 1) => {
+      const rows = new Set<number>();
+      let next = 1;
+      const turns = async (n: number) => {
+        for (let i = 0; i < n; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+      };
+      const caller = (pauseTurns: () => number): ClaimRows => ({
+        add: async () => {
+          await turns(hops());
+          const id = next++;
+          rows.add(id);
+          return id;
+        },
+        ids: async (limit) => {
+          await turns(hops());
+          return [...rows].slice(0, limit);
+        },
+        remove: async (id) => {
+          await turns(hops());
+          rows.delete(id);
+        },
+        pause: () => turns(pauseTurns()),
+      });
+      return { rows, caller };
+    };
+    // Two at the same moment, step for step: each sees the other's row and backs off, which before gave no winner. Each
+    // looks again, finds no row, and tries again; the one whose pause ends first wins, and the other then sees its row.
+    const parted = table();
+    expect(await Promise.all([claimOnce(parted.caller(() => 1)), claimOnce(parted.caller(() => 30))])).toEqual([true, false]);
+    expect(parted.rows.size).toBe(1);
+    // Two that meet on every try give up after CLAIM_TRIES: nobody, never two, and no row left behind.
+    const met = table();
+    expect(await Promise.all([claimOnce(met.caller(() => 1)), claimOnce(met.caller(() => 1))])).toEqual([false, false]);
+    expect(met.rows.size).toBe(0);
+    expect(CLAIM_TRIES).toBe(3);
+    // A claim already held: a later caller backs off and leaves the winner's row alone.
+    const held = table();
+    expect(await claimOnce(held.caller(() => 1))).toBe(true);
+    expect(await claimOnce(held.caller(() => 1))).toBe(false);
+    expect(held.rows.size).toBe(1);
+    // A write or a read that fails gives up at once.
+    expect(await claimOnce({ ...held.caller(() => 1), add: async () => null })).toBe(false);
+    expect(await claimOnce({ ...table().caller(() => 1), ids: async () => null })).toBe(false);
+    // Three callers at once, each step taking a random number of turns and each pause a random length, many times over:
+    // never more than one winner, and the winner's row is the only one left.
+    const random = (most: number) => () => Math.floor(Math.random() * (most + 1));
+    for (let round = 0; round < 200; round++) {
+      const t = table(random(3));
+      const won = (await Promise.all([1, 2, 3].map(() => claimOnce(t.caller(random(12)))))).filter(Boolean).length;
+      expect(won).toBeLessThanOrEqual(1);
+      expect(t.rows.size).toBe(won);
     }
   });
 
