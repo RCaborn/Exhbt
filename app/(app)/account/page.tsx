@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Card } from "@astryxdesign/core/Card";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
+import { CONTACT_EMAIL, contactMailto } from "@/lib/business";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { Page, PageSection } from "@/components/ui/Page";
@@ -116,7 +117,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <Notice status="error" title="Your account has not been deleted">
             We couldn&rsquo;t cancel your paid plan, so we deleted nothing. Cancel the plan in{" "}
             <Link href="/account/billing" className="link">Billing</Link> first, then delete your account here. Or email{" "}
-            <a href="mailto:hello@exhbt.co.uk" className="link">hello@exhbt.co.uk</a> and ask us to delete it.
+            <a href={contactMailto()} className="link">{CONTACT_EMAIL}</a> and ask us to delete it.
           </Notice>
         )}
         <p>
