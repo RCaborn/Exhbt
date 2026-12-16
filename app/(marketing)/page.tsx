@@ -237,7 +237,7 @@ export default async function Home() {
             Start with the file you already have.
           </Heading>
           <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-[40rem]">
-            We draft from your files and nothing else; you check every word.
+            We draft from your files; you check every word.
           </Text>
           <HowItWorks username={demoOwner.username} fileName={featured!.doc.evidence?.label ?? "Dissertation.pdf"} question={featured!.doc.title} slug={featured!.slug} />
         </div>

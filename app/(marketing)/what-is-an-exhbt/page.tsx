@@ -44,11 +44,11 @@ const PARTS: { name: string; body: string }[] = [
 const MAKE: { name: string; body: string }[] = [
   {
     name: "Upload",
-    body: "Add what you already have from the project: the report, notes, a spreadsheet, slides. Most files are read in your browser. Scans and photos go to the AI only if you say so.",
+    body: "Add what you already have from the project: the report, notes, a spreadsheet, slides. Your files are stored in your account, and your browser reads the text out of most of them. When you ask for a draft, that text goes to the AI, with small images of the pages and pictures that may hold a chart, diagram or photo. A scan with no text in it, or a picture file you add, goes only if you say so.",
   },
   {
     name: "Read the AI draft",
-    body: "The AI writes a first version from your files and nothing else. If a number in the draft isn't in your material, it's flagged so you can fix or delete it.",
+    body: "The AI writes a first version from your files, and it's told to use nothing else. If a number in the draft isn't in your material, it's flagged so you can fix or delete it.",
   },
   {
     name: "Edit",
@@ -125,9 +125,9 @@ export default function WhatIsAnExhbt() {
               word they&rsquo;re asked to believe.
             </p>
             <p>
-              The drafting tool only uses facts you gave it, and it flags any number it can&rsquo;t find in your
-              files. You confirm the finished page is accurate and your own before it goes live, and Exhbt adds the
-              seal to say those checks ran.
+              The drafting tool is told to use only facts you gave it, and it flags any number it can&rsquo;t find
+              in your files. You confirm the finished page is accurate and your own before it goes live, and Exhbt
+              adds the seal to say those checks ran.
             </p>
             <p>
               There is no originality check yet, and no exhbt claims one. And the checks don&rsquo;t grade your
