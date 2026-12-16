@@ -205,6 +205,7 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
               <TextAreaField
                 id="role"
                 label="The job you want"
+                requiredMark
                 rows={3}
                 value={role}
                 onChange={setRole}

@@ -100,6 +100,9 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
   test("builder validates each step and keeps answers on Back", async ({ page }) => {
     await page.goto("/roadmap/new");
     await waitForBuilder(page);
+    // The job is the one answer the builder can't go on without, and its field says so: a mark by the label, and to a screen reader.
+    await expect(page.locator("#role")).toHaveAttribute("aria-required", "true");
+    await expect(page.getByRole("textbox", { name: /^The job you want/ })).toHaveAccessibleName(/Required/);
     await page.getByRole("button", { name: /Continue/ }).click();
     await expect(page.locator("#main").getByText("Describe the job you want.")).toBeVisible();
 
