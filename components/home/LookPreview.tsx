@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
@@ -34,7 +34,9 @@ const MELT = "home-look";
  * answers at once, and only the page inside the frame melts. The looks are not all the same height, so
  * from the first choice the window keeps the height it had: a taller look is cut at the window's foot and
  * a shorter one shows its own ground below, as a browser window would. So the frame's box is the same in
- * every look, before, during and after a melt, and nothing under the picture moves. Without View
+ * every look, before, during and after a melt, and nothing under the picture moves. When the window's
+ * width changes (a phone turned on its side, a browser made narrower) it lets the height go, the page
+ * takes its own height at the new width, and the next choice holds that one. Without View
  * Transitions, or with reduced motion asked for (the site's CSS rule for it does not reach them), the
  * look changes at once.
  */
@@ -56,8 +58,15 @@ export function LookPreview({
   const theme = looks.find((t) => t.id === id) ?? DEFAULT_THEME;
   const page = useRef<HTMLDivElement>(null);
   const melts = useRef(0);
-  // The window's height, held from the first choice (above).
+  // The window's height, held from the first choice until the width changes (above).
   const [height, setHeight] = useState<number>();
+  useEffect(() => {
+    if (height === undefined) return;
+    const width = innerWidth;
+    const free = () => innerWidth !== width && setHeight(undefined);
+    addEventListener("resize", free);
+    return () => removeEventListener("resize", free);
+  }, [height]);
 
   function choose(next: string) {
     setChosen(next);

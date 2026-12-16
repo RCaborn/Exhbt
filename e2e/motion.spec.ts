@@ -4,8 +4,8 @@ import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 /*
  * Movement that answers (decision 0035): Home's looks melt into each other and your shape on the skill radar travels,
  * each only when pressed. With reduced motion asked for, nothing moves at all. Choosing a look never moves or resizes
- * the frame round the page (from the first choice its window keeps the height it had), and the travel moves nothing
- * round the radar. The test tagged @safari also runs in Safari's engine (the `safari` project in playwright.config.ts).
+ * the frame round the page (from the first choice its window keeps the height it had, until its width changes), and
+ * the travel moves nothing round the radar. The test tagged @safari also runs in Safari's engine (the `safari` project in playwright.config.ts).
  */
 
 const HERO = "section[aria-labelledby=hero]";
@@ -138,6 +138,12 @@ test("with motion on, the melt never moves or resizes the frame round the page",
   for (const f of frames) expect(f.frame).toEqual(rest);
   // And the melt left nothing behind.
   expect(frames.at(-1)).toMatchObject({ melting: "", running: [] });
+  // A new width lets the window's height go: the page takes its own height there.
+  await page.setViewportSize({ width: 1000, height: 900 });
+  const held = page.locator(`${HERO} [inert]`);
+  await expect.poll(() => held.evaluate((el) => (el as HTMLElement).style.height)).toBe("");
+  const [windowHeight, pageHeight] = await held.evaluate((el) => [el.getBoundingClientRect().height, el.firstElementChild!.getBoundingClientRect().height]);
+  expect(windowHeight).toBeCloseTo(pageHeight!, 0);
 });
 
 test("with motion on, your shape travels over its final self when pressed, and the card round it holds still", async ({ page }) => {
