@@ -1,8 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import Stripe from "stripe";
+import { planStartedEmail } from "../lib/email/templates/plan-started";
 import { PLAN_NAMES, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
-import { CHANGE_OF_MIND_DAYS, START_NOW_NEEDED, START_NOW_REQUEST } from "../lib/legal";
+import { CHANGE_OF_MIND_DAYS, CONTACT_EMAIL, START_NOW_NEEDED, START_NOW_REQUEST } from "../lib/legal";
+import { withinTime } from "../lib/time-limit";
 
 // Must match the webServer env in playwright.config.ts.
 const SECRET = "whsec_test";
@@ -42,10 +44,19 @@ function subscriptionEvent(type: string, userId: string, status: string) {
   });
 }
 
-/** A signed invoice event with the subscription expanded, so the webhook needs no call to Stripe. */
-function invoiceEvent(type: "invoice.paid" | "invoice.payment_failed", userId: string, status: string, created: number) {
+/**
+ * A signed invoice event with the subscription expanded, so the webhook needs no call to Stripe. `sub` names another
+ * subscription, and `reason` is Stripe's billing_reason (subscription_create for a new one's first invoice).
+ */
+function invoiceEvent(
+  type: "invoice.paid" | "invoice.payment_failed",
+  userId: string,
+  status: string,
+  created: number,
+  more: { sub?: string; reason?: string } = {},
+) {
   const sub = {
-    id: "sub_test_invoice",
+    id: more.sub ?? "sub_test_invoice",
     object: "subscription",
     customer: "cus_test_invoice",
     status,
@@ -61,6 +72,7 @@ function invoiceEvent(type: "invoice.paid" | "invoice.payment_failed", userId: s
       object: {
         id: `in_${type}_${created}`,
         object: "invoice",
+        billing_reason: more.reason,
         parent: { type: "subscription_details", subscription_details: { subscription: sub, metadata: sub.metadata } },
       },
     },
@@ -70,6 +82,47 @@ function invoiceEvent(type: "invoice.paid" | "invoice.payment_failed", userId: s
 async function postSigned(request: APIRequestContext, payload: string) {
   const header = Stripe.webhooks.generateTestHeaderString({ payload, secret: SECRET });
   return request.post("/api/stripe/webhook", { data: payload, headers: { "stripe-signature": header, "content-type": "application/json" } });
+}
+
+/** A checkout.session.completed for a new Premium subscription, expanded, so the webhook needs no call to Stripe. */
+function checkoutCompleted(opts: { userId: string; sub: string; created: number; status?: string }) {
+  return JSON.stringify({
+    id: `evt_checkout_${opts.sub}`,
+    object: "event",
+    type: "checkout.session.completed",
+    created: opts.created,
+    data: {
+      object: {
+        id: `cs_${opts.sub}`,
+        object: "checkout.session",
+        mode: "subscription",
+        client_reference_id: opts.userId,
+        payment_status: "paid",
+        amount_total: 900,
+        subscription: {
+          id: opts.sub,
+          object: "subscription",
+          customer: `cus_${opts.sub}`,
+          status: opts.status ?? "active",
+          metadata: { user_id: opts.userId, plan: "premium" },
+          items: { object: "list", data: [{ id: `si_${opts.sub}`, price: { id: PRICE_PREMIUM }, current_period_end: opts.created + 365 * 86_400 }] },
+        },
+      },
+    },
+  });
+}
+
+/** A new account's address and development id (app/auth/dev), and a subscription id of its own. */
+function newBuyer(tag: string) {
+  const n = `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
+  const email = `${tag}-${n}@example.com`;
+  return { email, userId: `dev-${email}`, sub: `sub_${tag}_${n}` };
+}
+
+/** The plan confirmations in the development outbox sent to this address. */
+async function confirmations(page: Page, to: string) {
+  await page.goto("/dev/emails");
+  return page.getByRole("link", { name: new RegExp(`^Your (${PLAN_NAMES.premium}|${PLAN_NAMES.max}) plan has started.*to ${to.replace(/[+.]/g, "\\$&")}`) });
 }
 
 test.describe("Billing (Phase 2)", () => {
@@ -222,6 +275,119 @@ test.describe("Billing (Phase 2)", () => {
       for (const button of buttons) await expect(button).toBeVisible();
     }
     expect(await eventsOf(page, "start_now_requested")).toEqual([]);
+  });
+
+  test("Checkout's completion emails one confirmation of the new plan, and the plan is on; the event again, twice at once and later, and the plan's invoices send no second", async ({ page, request }) => {
+    const { email, userId, sub } = newBuyer("confirm");
+    const created = Math.floor(Date.now() / 1000);
+    const completed = checkoutCompleted({ userId, sub, created });
+    // Stripe can send an event more than once, even at the same moment.
+    const twice = await Promise.all([postSigned(request, completed), postSigned(request, completed)]);
+    expect(twice.map((r) => r.status())).toEqual([200, 200]);
+    expect((await postSigned(request, completed)).status()).toBe(200);
+    // The plan's first invoice and a renewal come through the same webhook and send nothing more.
+    for (const reason of ["subscription_create", "subscription_cycle"]) {
+      expect((await postSigned(request, invoiceEvent("invoice.paid", userId, "active", created + 1, { sub, reason }))).status()).toBe(200);
+    }
+    const mails = await confirmations(page, email);
+    await expect(mails).toHaveCount(1);
+
+    // What it says is the template's for this plan and the date it renews, with links to this site.
+    const origin = new URL(page.url()).origin;
+    const want = planStartedEmail({
+      plan: "premium",
+      renewsAt: new Date((created + 365 * 86_400) * 1000).toISOString(),
+      billingUrl: `${origin}/account/billing`,
+      termsUrl: `${origin}/legal/terms#cancelling`,
+      privacyUrl: `${origin}/legal/privacy`,
+      logoUrl: `${origin}/brand/exhbt-mark.png`,
+    });
+    await mails.click();
+    const preview = page.getByRole("region", { name: "Email preview" });
+    await expect(preview.getByText(`To: ${email}`)).toBeVisible();
+    await expect(preview.getByText(`Subject: ${want.subject}`)).toBeVisible();
+    await expect(preview.locator("pre")).toHaveText(want.text);
+    const mail = page.frameLocator(`iframe[title="Preview: ${want.subject}"]`);
+    await expect(mail.getByRole("link", { name: "Open Billing" })).toHaveAttribute("href", `${origin}/account/billing`);
+    await expect(mail.getByRole("link", { name: "terms", exact: true })).toHaveAttribute("href", `${origin}/legal/terms#cancelling`);
+    await expect(mail.getByRole("link", { name: "privacy policy", exact: true })).toHaveAttribute("href", `${origin}/legal/privacy`);
+    await expect(mail.getByRole("link", { name: CONTACT_EMAIL, exact: true })).toHaveAttribute("href", `mailto:${CONTACT_EMAIL}`);
+
+    // One claim, for this subscription, and the plan is on.
+    await signIn(page, email);
+    await expect(page.getByTestId("current-plan")).toHaveText(PLAN_NAMES.premium);
+    await expect(page.getByText(PAID_UP_TO)).toBeVisible();
+    expect((await eventsOf(page, "plan_confirmation_emailed")).map((e) => [e.props.plan, e.props.subscription])).toEqual([["premium", sub]]);
+  });
+
+  test("no confirmation without a live plan from Checkout: not for a subscription that isn't live yet, nor for a renewal or a first invoice on its own", async ({ page, request }) => {
+    const created = Math.floor(Date.now() / 1000);
+    // Checkout completes but the subscription isn't live: nothing is confirmed and the plan stays Free.
+    const waiting = newBuyer("confirm-incomplete");
+    expect((await postSigned(request, checkoutCompleted({ ...waiting, created, status: "incomplete" }))).status()).toBe(200);
+    await expect(await confirmations(page, waiting.email)).toHaveCount(0);
+    await signIn(page, waiting.email);
+    await expect(page.getByTestId("current-plan")).toHaveText(PLAN_NAMES.free);
+
+    // Invoices never send it, whatever they were raised for: the plan is on all the same.
+    for (const reason of ["subscription_cycle", "subscription_create"]) {
+      const buyer = newBuyer(`confirm-${reason.replace("subscription_", "")}`);
+      expect((await postSigned(request, invoiceEvent("invoice.paid", buyer.userId, "active", created, { sub: buyer.sub, reason }))).status()).toBe(200);
+      await expect(await confirmations(page, buyer.email)).toHaveCount(0);
+      await signIn(page, buyer.email);
+      await expect(page.getByTestId("current-plan")).toHaveText(PLAN_NAMES.premium);
+    }
+  });
+
+  test("the confirmation says the plan, its price and period, that it renews until cancelled and how to cancel, the refund and how to ask, and links the terms and privacy", () => {
+    const urls = { billingUrl: "https://app.test/account/billing", termsUrl: "https://app.test/legal/terms#cancelling", privacyUrl: "https://app.test/legal/privacy" };
+    const premium = planStartedEmail({ plan: "premium", renewsAt: "2027-12-16T09:00:00.000Z", ...urls });
+    expect(premium.subject).toBe(`Your ${PLAN_NAMES.premium} plan has started`);
+    expect(premium.text.split("\n")).toEqual([
+      `Your ${PLAN_NAMES.premium} plan has started`,
+      "",
+      `${PLAN_NAMES.premium} is ${priceEach("premium")}, paid through Stripe. Your plan is on now. It renews automatically every ${billingPeriod("premium")} until you cancel. The next renewal is on 16 December 2027.`,
+      "",
+      `You can cancel at any time from Billing. Your plan stays on until the end of the period you've paid for, and then your account goes back to ${PLAN_NAMES.free}.`,
+      `Billing: ${urls.billingUrl}`,
+      "",
+      `If you change your mind, tell us within ${CHANGE_OF_MIND_DAYS} days of this first payment and we'll refund what you paid in full. ` +
+        `The same goes each time it renews: tell us within ${CHANGE_OF_MIND_DAYS} days of the renewal and we'll refund the renewal in full. ` +
+        `To ask, email ${CONTACT_EMAIL}. Any message that says clearly you want to cancel will do.`,
+      "",
+      `The terms say how cancelling and refunds work: ${urls.termsUrl}`,
+      `The privacy policy says how we use your data: ${urls.privacyUrl}`,
+      "",
+      "You're getting this because you started a paid plan on Exhbt. Keep it as your record of what you bought.",
+    ]);
+    // Max is monthly: no refund on each renewal, and no date when Stripe gave none.
+    const max = planStartedEmail({ plan: "max", renewsAt: null, ...urls });
+    expect(max.subject).toBe(`Your ${PLAN_NAMES.max} plan has started`);
+    expect(max.text).toContain(
+      `${PLAN_NAMES.max} is ${priceEach("max")}, paid through Stripe. Your plan is on now. It renews automatically every ${billingPeriod("max")} until you cancel.\n`,
+    );
+    expect(max.text).not.toContain("next renewal");
+    expect(max.text).not.toContain("each time it renews");
+    // The HTML says the same, with each address escaped.
+    const odd = planStartedEmail({ plan: "premium", renewsAt: null, ...urls, billingUrl: 'https://app.test/account/billing?a=1&b="<2>"' });
+    expect(odd.html).toContain('href="https://app.test/account/billing?a=1&amp;b=&quot;&lt;2&gt;&quot;"');
+    expect(odd.html).not.toContain("<2>");
+    for (const [href, label] of [[urls.termsUrl, "terms"], [urls.privacyUrl, "privacy policy"], [`mailto:${CONTACT_EMAIL}`, CONTACT_EMAIL]]) {
+      expect(premium.html).toContain(`<a href="${href}" style="color:#0e0f12">${label}</a>`);
+    }
+  });
+
+  test("the confirmation's time limit: a send that answers, throws, rejects or never answers comes back without throwing, in time", async () => {
+    expect(await withinTime(async () => 7, 1_000)).toEqual({ ok: true, value: 7 });
+    expect(
+      await withinTime(() => {
+        throw new Error("no");
+      }, 1_000),
+    ).toMatchObject({ ok: false, reason: "error" });
+    expect(await withinTime(() => Promise.reject(new Error("no")), 1_000)).toMatchObject({ ok: false, reason: "error" });
+    const started = Date.now();
+    expect(await withinTime(() => new Promise<never>(() => {}), 200)).toEqual({ ok: false, reason: "timeout" });
+    expect(Date.now() - started).toBeLessThan(2_000);
   });
 
   test("no accessibility violations on /account/billing", async ({ page }) => {

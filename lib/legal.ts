@@ -24,6 +24,12 @@ export const CHANGE_OF_MIND_DAYS = 14;
  */
 export const START_NOW_REQUEST = `Start my plan as soon as I’ve paid. I can still cancel within ${CHANGE_OF_MIND_DAYS} days for a full refund.`;
 
+/**
+ * The address the terms give for questions, refunds and reports, for what says it outside the legal pages: the email
+ * confirming a new plan (lib/email/templates/plan-started.ts). The legal pages still keep their own copy.
+ */
+export const CONTACT_EMAIL = "hello@exhbt.co.uk";
+
 /** What Billing says beside the tick when a plan button was pressed without it. */
 export const START_NOW_NEEDED =
   "We can only start your plan straight away if you ask us to, so tick the box and choose your plan again. Nothing was charged.";

@@ -260,6 +260,9 @@ export type EventName =
   | "exhbt_published"
   // Claimed once per person, before the first-publish email is built (claimEventOnce).
   | "first_publish_emailed"
+  // Claimed once per subscription, before the email confirming a new plan is sent (app/api/stripe/webhook/route.ts,
+  // claimEventOnce with per "subscription"). props: plan, subscription (Stripe's id) and claim.
+  | "plan_confirmation_emailed"
   // Failed AI calls (lib/ai-failures.ts, decision 0029): feature, reason, status and tokens, never any text.
   | "exhbt_draft_failed"
   | "exhbt_rewrite_failed"
@@ -483,8 +486,10 @@ export interface Store {
    * sees the other's row, and both can back off, which sends nothing rather than twice. A unique index on
    * (user_id, name) for this event would make it exactly one (the 23505 branch is ready for it). A failure to reach
    * the database is null as well: the event is never logged twice, at the price of missing one.
+   * With `per`, the name of one of `props`, it is once per person for each value of that prop instead: the email
+   * confirming a new plan is claimed once per subscription (per "subscription"). The same rules hold for each value.
    */
-  claimEventOnce(name: EventName, userId: string, props?: Record<string, unknown>): Promise<string | null>;
+  claimEventOnce(name: EventName, userId: string, props?: Record<string, unknown>, per?: string): Promise<string | null>;
   /** Records an uploaded (or about-to-be-uploaded) file. The id is chosen by the caller, as it is part of the path. */
   createFile(file: StoredFile & { exhbtId?: string | null }): Promise<void>;
   /** Bytes of every file this user has stored, for the plan's storage cap. */
@@ -1329,7 +1334,7 @@ function supabaseStore(): Store {
       const { error } = await db.from("events").delete().eq("name", name).eq("user_id", userId).eq("props->>claim", claim);
       if (error) console.error("event return failed", error.message);
     },
-    async claimEventOnce(name, userId, props = {}) {
+    async claimEventOnce(name, userId, props = {}, per) {
       const claim = crypto.randomUUID();
       const mine = await db.from("events").insert({ name, user_id: userId, props: { ...props, claim } }).select("id").single();
       // A unique index on (user_id, name) for this event, if the database gets one, answers 23505 to the loser. Without it the
@@ -1340,7 +1345,9 @@ function supabaseStore(): Store {
         return null;
       }
       const ownId = (mine.data as { id: number }).id;
-      const rows = await db.from("events").select("id").eq("name", name).eq("user_id", userId).limit(2);
+      let same = db.from("events").select("id").eq("name", name).eq("user_id", userId);
+      if (per !== undefined) same = same.eq(`props->>${per}`, String(props[per]));
+      const rows = await same.limit(2);
       const ids = (rows.data as { id: number }[] | null)?.map((r) => r.id);
       if (!rows.error && ids?.length === 1 && ids[0] === ownId) return claim;
       if (rows.error) console.error("event claim check failed", rows.error.message);
@@ -2536,9 +2543,10 @@ function memoryStore(): Store {
       const at = m.events.findIndex((e) => e.name === name && e.userId === userId && e.props.claim === claim);
       if (at >= 0) m.events.splice(at, 1);
     },
-    async claimEventOnce(name, userId, props = {}) {
+    async claimEventOnce(name, userId, props = {}, per) {
       // No await between the check and the push: one JavaScript thread, so two callers cannot both pass the check.
-      if (m.events.some((e) => e.name === name && e.userId === userId)) return null;
+      const sameValue = (e: { props: Record<string, unknown> }) => per === undefined || String(e.props[per]) === String(props[per]);
+      if (m.events.some((e) => e.name === name && e.userId === userId && sameValue(e))) return null;
       const claim = crypto.randomUUID();
       m.events.push({ name, userId, props: { ...props, claim }, at: new Date().toISOString() });
       return claim;
