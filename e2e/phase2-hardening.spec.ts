@@ -85,6 +85,18 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/straight from Supabase’s storage/)).toBeVisible();
   });
 
+  test("the privacy policy says Resend sends the email confirming a new plan, and that the tick before Checkout is recorded", async ({ page }) => {
+    await page.goto("/legal/privacy");
+    // The webhook's confirmation (lib/email/templates/plan-started.ts), in the list of who processes data for us.
+    const resend = page.getByRole("listitem").filter({ hasText: /^Resend: / });
+    await expect(resend).toHaveCount(1);
+    await expect(resend).toContainText("one email confirming each new paid plan");
+    // Billing's start_now_requested event (app/(app)/account/billing/actions.ts): plan, price and the terms' date.
+    await expect(
+      page.getByText(/When you tick the box to start a plan straight away and choose it, we keep a record that you asked, with the plan, the price shown and the date of the terms\./),
+    ).toBeVisible();
+  });
+
   test("the privacy policy names consent, each right and a way to complain to us", async ({ page }) => {
     await page.goto("/legal/privacy");
     await expect(page.getByText(/only if you ticked the box for it \(consent\)/)).toBeVisible();

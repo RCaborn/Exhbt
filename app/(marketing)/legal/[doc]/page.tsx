@@ -61,7 +61,8 @@ const DOCS: Record<string, Doc> = {
           </li>
           <li>
             If you pay for a plan: which plan, its status and renewal date, and Stripe&rsquo;s reference for you and
-            your subscription. Not your card details.
+            your subscription. Not your card details. When you tick the box to start a plan straight away and choose
+            it, we keep a record that you asked, with the plan, the price shown and the date of the terms.
           </li>
           <li>
             Referrals are not open yet. When they are, each account gets a short referral code. If you follow
@@ -213,7 +214,7 @@ const DOCS: Record<string, Doc> = {
           <li>Google, if you choose it to sign in: the name and email on that account. Supabase handles the sign-in.</li>
           <li>Cloudflare: hosting and delivery of the website, and Web Analytics, which sets no cookies.</li>
           <li>Anthropic: the AI steps above.</li>
-          <li>Resend: sending sign-in, confirmation and password-reset emails, roadmap emails, teammate invites, and one email when your first exhbt goes live on your portfolio, with a link to the exhbt.</li>
+          <li>Resend: sending sign-in, confirmation and password-reset emails, roadmap emails, teammate invites, one email confirming each new paid plan, and one email when your first exhbt goes live on your portfolio, with a link to the exhbt.</li>
           <li>
             Stripe, when you buy a paid plan: payments. You pay on Stripe&rsquo;s own page, so your card details go
             straight to Stripe and never reach us.
