@@ -28,8 +28,7 @@ export function portfolioUrl(username: string, collection?: string): string {
 
 /**
  * Names that can never be a username: they are, or may become, our own hosts or mail names
- * (decision 0001), the made-up addresses the site prints as examples, or names that look like our
- * own pages. Add to it, never remove.
+ * (decision 0001). Add to it, never remove.
  */
 export const RESERVED_USERNAMES = new Set([
   "www", "app", "api", "mail", "send", "admin", "auth", "login", "static", "demo", "dev", "status",
@@ -37,6 +36,15 @@ export const RESERVED_USERNAMES = new Set([
   "smtp", "imap", "pop", "mx", "ns", "ns1", "ns2", "dashboard", "account", "billing", "pay", "stripe",
   "careers", "jobs", "employers", "universities", "pricing", "privacy", "legal", "terms", "security",
   "exhbt", "exhbts", "hello", "team", "staff", "root", "test", "staging", "preview", "beta", "new",
+]);
+
+/**
+ * Names a new claim can't take (usernameClaimProblem), though hosts and the log-in field still go by them, so
+ * nobody who may already hold one loses their address or their username log-in without warning. Not checked
+ * against the live database: once the founder has checked that nobody holds one, or has told and renamed anyone
+ * who does, they can move to RESERVED_USERNAMES.
+ */
+export const CLAIM_RESERVED_USERNAMES = new Set([
   // The made-up addresses the site prints (amara.exhbt.co.uk, name.exhbt.co.uk and the rest): no real
   // person's page may sit behind one (audit H10).
   "amara", "name", "you", "yourname", "your-name", "username", "example",
@@ -68,7 +76,7 @@ const RESERVED = "That name is reserved. Try another.";
 
 /**
  * Why a username can't be used, or null when it can (taken-ness is checked in the store): its shape and
- * the reserved names. Hosts, the log-in field and the dev seeds go by this alone. A new claim also has to
+ * RESERVED_USERNAMES. Hosts, the log-in field and the dev seeds go by this alone. A new claim also has to
  * pass usernameClaimProblem.
  */
 export function usernameProblem(name: string): string | null {
@@ -80,12 +88,13 @@ export function usernameProblem(name: string): string | null {
 
 /**
  * Why a name can't be claimed, or null when it can: the claim, its live check and the username form
- * use this. usernameProblem first, then any name with ours in it, which would pass as us (exhbt-support,
- * audit Y2 and L8), and the protected names. These two rules stop a new claim; they don't change how
- * a host routes.
+ * use this. usernameProblem first, then CLAIM_RESERVED_USERNAMES, any name with ours in it, which would
+ * pass as us (exhbt-support, audit Y2 and L8), and the protected names. These rules stop a new claim;
+ * they don't change how a host routes or who can log in.
  */
 export function usernameClaimProblem(name: string): string | null {
-  return usernameProblem(name) ?? (name.includes("exhbt") || PROTECTED_USERNAMES.has(name) ? RESERVED : null);
+  const claimOnly = CLAIM_RESERVED_USERNAMES.has(name) || name.includes("exhbt") || PROTECTED_USERNAMES.has(name);
+  return usernameProblem(name) ?? (claimOnly ? RESERVED : null);
 }
 
 export type HostKind =

@@ -106,7 +106,8 @@ test.describe("Hosts", () => {
       ["app.localhost", { kind: "app" }],
       ["a.b.exhbt.co.uk", { kind: "unknown" }],
       ["admin.exhbt.co.uk", { kind: "unknown" }],
-      ["amara.exhbt.co.uk", { kind: "unknown" }],
+      // Refused when claimed, never routed away from: someone may already hold it (CLAIM_RESERVED_USERNAMES).
+      ["amara.exhbt.co.uk", { kind: "portfolio", username: "amara" }],
       ["-bad.exhbt.co.uk", { kind: "unknown" }],
     ];
     for (const [host, kind] of cases) expect(parseHost(host), host).toEqual(kind);
@@ -194,22 +195,20 @@ test.describe("Hosts", () => {
     for (const bad of ["al", "x".repeat(31), "Alex", "-alex", "alex-", "al_ex", "al.ex", ""]) expect(usernameProblem(bad), bad).toMatch(/lower-case/);
     expect(usernameProblem("al--ex")).toMatch(/single hyphens/);
     for (const reserved of ["admin", "www", "app", "api"]) expect(usernameProblem(reserved), reserved).toMatch(/reserved/);
-    // The made-up addresses the site prints, and names that look like our own pages (audit H10, Y2).
-    for (const reserved of ["amara", "name", "you", "yourname", "your-name", "username", "example", "signin", "sign-in", "log-in", "checkout", "verify", "no-reply"]) {
-      expect(usernameProblem(reserved), reserved).toMatch(/reserved/);
-    }
   });
 
-  test("a new claim also refuses any name with exhbt in it and the protected names, which hosts still route", () => {
+  test("a new claim also refuses the made-up and look-alike names, any name with exhbt in it and the protected names, which hosts still route", () => {
     for (const ok of ["alex", "rory", "amara-okafor", "exhibit"]) expect(usernameClaimProblem(ok), ok).toBeNull();
-    for (const bad of ["exhbt-support", "exhbt-billing", "myexhbt", "team-exhbt", "hmrc", "nhs", "barclays", "paypal", "supabase"]) {
+    // The made-up addresses the site prints, names that look like our own pages (audit H10, Y2), ours, and other organisations' (L8).
+    const claimOnly = ["amara", "name", "you", "yourname", "your-name", "username", "example", "signin", "sign-in", "log-in", "checkout", "verify", "no-reply"];
+    for (const bad of [...claimOnly, "exhbt-support", "exhbt-billing", "myexhbt", "team-exhbt", "hmrc", "nhs", "barclays", "paypal", "supabase"]) {
       expect(usernameClaimProblem(bad), bad).toBe("That name is reserved. Try another.");
     }
     expect(usernameClaimProblem("admin")).toMatch(/reserved/);
     expect(usernameClaimProblem("Bad Name")).toMatch(/lower-case/);
-    // Split on purpose: the dev seeds and the parity fixtures hold names like this, and a host routes by usernameProblem.
-    expect(usernameProblem("pp-look-exhbt")).toBeNull();
-    expect(usernameProblem("hmrc")).toBeNull();
+    // Split on purpose: someone may already hold one of these, the dev seeds and the parity fixtures hold names with exhbt
+    // in them, and a host and the log-in field go by usernameProblem.
+    for (const routed of [...claimOnly, "pp-look-exhbt", "hmrc"]) expect(usernameProblem(routed), routed).toBeNull();
   });
 });
 
