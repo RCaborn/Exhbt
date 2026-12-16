@@ -15,13 +15,17 @@ const [, FIRST, NEXT] = PORTFOLIO_THEMES.map((t) => t.id) as [string, string, st
 /** A look's label (its radio is visually hidden inside it). */
 const look = (page: Page, id: string) => page.locator(`${HERO} label`, { has: page.locator(`input[name=home-look][value="${id}"]`) });
 
-/** Chooses a look, pressed until the page takes it (a press before hydration does nothing), and lets any melt end. */
+/**
+ * Chooses a look, pressed until the page takes it (a press before hydration does nothing), and lets any melt end and
+ * the look's faces load (a look's face is fetched when it is first used, and the page takes its height when it comes).
+ */
 async function choose(page: Page, id: string) {
   await expect(async () => {
     await look(page, id).click();
     await expect(page.locator(`${HERO} [data-portfolio-home]`)).toHaveAttribute("data-theme", id, { timeout: 2_000 });
   }).toPass({ timeout: 60_000 });
   await page.waitForFunction((hero) => !document.querySelector<HTMLElement>(`${hero} [inert]`)?.style.viewTransitionName, HERO);
+  await page.evaluate(() => document.fonts.ready.then(() => null));
 }
 
 /** One frame of the page. A box is [left, top from the top of the page, width, height]. */
