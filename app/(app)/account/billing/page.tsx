@@ -20,6 +20,7 @@ import { isPhase2Enabled } from "@/lib/site";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/lib/store";
 import { isStripeConfigured, PAID_PLANS, paymentsOpen, type PaidPlan } from "@/lib/stripe";
 import { openPortal, setDevelopmentPlan, startCheckout } from "./actions";
+import { InView } from "./InView";
 
 export const metadata: Metadata = { title: "Billing", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -170,12 +171,16 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               <div id="start-now" className="mt-6 flex flex-col gap-4">
                 {/* Agrees with the terms' "Paid plans" and "Cancelling and refunds" (app/(marketing)/legal/[doc]/page.tsx). */}
                 <p data-plan-terms="">
-                  {PAID_PLANS.map((p) => `${PLAN_NAMES[p]} is ${priceEach(p)}`).join(" and ")}, paid by card through Stripe.
+                  {PAID_PLANS.map((p) => `${PLAN_NAMES[p]} is ${priceEach(p)}`).join(" and ")}, paid through Stripe.
                   Your plan renews automatically until you cancel, and you can cancel here at any time. Change your mind
                   within {CHANGE_OF_MIND_DAYS} days of your first payment and we&rsquo;ll refund it in full. The{" "}
                   <Link href="/legal/terms#cancelling" className="link">terms</Link> say how cancelling and refunds work.
                 </p>
-                {status === "agree" && <Notice status="error" title={START_NOW_NEEDED} />}
+                {status === "agree" && (
+                  <InView>
+                    <Notice status="error" title={START_NOW_NEEDED} />
+                  </InView>
+                )}
                 <CheckboxField name="startNow" label={START_NOW_REQUEST} required />
                 <div className="flex flex-wrap gap-3">
                   {PAID_PLANS.map((p) => (

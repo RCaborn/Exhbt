@@ -161,11 +161,12 @@ test.describe("Billing (Phase 2)", () => {
   test("the price, renewal, cancelling and refund words and a required tick come directly above the plan buttons; Choose without the tick starts nothing", async ({ page }) => {
     await signIn(page, `billing-tick-${Date.now()}@example.com`);
     // Hydrated (the header's menu and the form are one React root), so a tick is React's and stays.
-    await expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
+    const hydrated = () => expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
+    await hydrated();
     const change = page.locator('section[aria-labelledby="change"]');
     const words = change.locator("[data-plan-terms]");
     await expect(words).toHaveText(
-      `${PLAN_NAMES.premium} is ${priceEach("premium")} and ${PLAN_NAMES.max} is ${priceEach("max")}, paid by card through Stripe. ` +
+      `${PLAN_NAMES.premium} is ${priceEach("premium")} and ${PLAN_NAMES.max} is ${priceEach("max")}, paid through Stripe. ` +
         "Your plan renews automatically until you cancel, and you can cancel here at any time. " +
         `Change your mind within ${CHANGE_OF_MIND_DAYS} days of your first payment and we’ll refund it in full. ` +
         "The terms say how cancelling and refunds work.",
@@ -196,23 +197,31 @@ test.describe("Billing (Phase 2)", () => {
 
     // Ticked, the form carries what the action asks for (startCheckout reads startNow). A ticked press is not made
     // here: it would go on to Stripe.
-    const form = change.locator("form", { has: tick });
+    const form = change.locator("form").filter({ has: page.getByRole("checkbox", { name: START_NOW_REQUEST }) });
     const startNow = () => form.evaluate((f) => new FormData(f as HTMLFormElement).get("startNow"));
     await tick.check();
     expect(await startNow()).toBe("on");
     await tick.uncheck();
     expect(await startNow()).toBeNull();
 
-    // Unticked, Choose goes back to Billing, which says why beside the tick, and nothing is recorded or charged.
-    await buttons[0]!.click();
-    await page.waitForURL(/\/account\/billing\?status=agree(#start-now)?$/);
+    // Unticked, Choose goes back to Billing, which says why beside the tick, in view with the tick on a wide window and
+    // on a phone (the page is taller than either), and nothing is recorded or charged.
     const refusal = change.getByRole("alert").filter({ hasText: START_NOW_NEEDED });
-    await expect(refusal).toBeVisible();
-    await expect(refusal).toBeInViewport();
-    await expect(page.getByText(START_NOW_NEEDED)).toHaveCount(1);
-    await expect(tick).not.toBeChecked();
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 664 }]) {
+      await page.setViewportSize(size);
+      await page.goto("/account/billing");
+      await hydrated();
+      await expect(refusal).toHaveCount(0);
+      await buttons[0]!.click();
+      await page.waitForURL(/\/account\/billing\?status=agree(#start-now)?$/);
+      await expect(refusal).toBeVisible();
+      await expect(refusal).toBeInViewport({ ratio: 1 });
+      await expect(label).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText(START_NOW_NEEDED)).toHaveCount(1);
+      await expect(tick).not.toBeChecked();
+      for (const button of buttons) await expect(button).toBeVisible();
+    }
     expect(await eventsOf(page, "start_now_requested")).toEqual([]);
-    for (const button of buttons) await expect(button).toBeVisible();
   });
 
   test("no accessibility violations on /account/billing", async ({ page }) => {
