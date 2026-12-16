@@ -21,6 +21,7 @@ export function Preview({
   crop = "",
   className = "",
   shadow = "work",
+  windowRef,
 }: {
   url: string;
   /** What the picture shows, for screen readers. */
@@ -32,12 +33,14 @@ export function Preview({
   className?: string;
   /** How the frame stands on the page: the work shadow on a marketing page, the pack shadow in the app. */
   shadow?: "pack" | "work";
+  /** The window the page is drawn in, for a picture that changes (Home's looks melt in it). */
+  windowRef?: React.Ref<HTMLDivElement>;
 }) {
   return (
     <figure className="m-0 min-w-0">
       <figcaption className="sr-only">{label}</figcaption>
       <BrowserFrame url={url} shadow={shadow}>
-        <div inert aria-hidden className={`overflow-hidden ${crop}`}>
+        <div ref={windowRef} inert aria-hidden className={`overflow-hidden ${crop}`}>
           <div className={className}>{children}</div>
         </div>
       </BrowserFrame>

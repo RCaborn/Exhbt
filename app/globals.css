@@ -859,6 +859,41 @@
   }
 }
 
+/* Home's looks melt into each other (decision 0035; components/home/LookPreview.tsx). The browser's View
+   Transitions cross-fade a picture of the page in the frame, in the old look, into the page in the new one.
+   Only the page in the frame is named, and only while it melts, so nothing else on the page is pictured, and a
+   press goes through to the page while it melts. The melt never grows or moves its box: the frame takes the
+   new page's height at once, a taller old page is cut at the frame's foot, and the corners follow the frame's.
+   The rule above does not reach these parts, so they carry their own guard. */
+:root {
+  view-transition-name: none;
+}
+::view-transition {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(home-look) {
+    animation: none;
+    overflow: clip;
+    border-end-start-radius: calc(var(--radius) - 1px);
+    border-end-end-radius: calc(var(--radius) - 1px);
+  }
+  ::view-transition-old(home-look),
+  ::view-transition-new(home-look) {
+    animation-duration: var(--duration-medium);
+    animation-timing-function: var(--ease-standard);
+    animation-fill-mode: both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 /* The editor on a phone: buttons are at least 44px square (WCAG target size, the audit's E7). */
 @media (pointer: coarse) {
   .editor-touch button,

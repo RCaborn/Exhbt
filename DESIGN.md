@@ -8,7 +8,7 @@ Proof, made quick to read. A white canvas, ink text, and one colour: **mint**, w
 artifact: marketing landing page + light app surfaces
 audience: UK final-year students and recent graduates; secondarily hiring managers and universities
 visual-language: white space, one mint accent, crisp type, rounded shapes
-visual-variance: 5   motion-intensity: 3   information-density: 4   asset-dependence: 4
+visual-variance: 5   motion-intensity: 4   information-density: 4   asset-dependence: 4
 ```
 
 ## Mode by surface
@@ -54,7 +54,7 @@ Tokens live in the `@theme` block of `app/globals.css`. The same values feed the
 - One content width on marketing pages (`max-w-[72rem]`), so every section shares its left and right edges.
 
 ## Motion
-Feedback only: buttons respond to hover and press (Astryx), link underlines darken, a linked card lifts 2px (`.card-link`), and a question's plus turns to a cross as it opens. Nothing moves because the page scrolled. Under `prefers-reduced-motion` everything rests. `scripts/check-motion.mjs` (`npm run check:motion`) lists everything that moves today and fails on anything new.
+Answers only (decision 0035). Something moves only because a person pressed, chose, typed, dragged or opened something, and the movement shows what changed: buttons respond to hover and press (Astryx), link underlines darken, a linked card lifts 2px in 160ms (`.card-link`), a question's plus turns to a cross as it opens, and what floats opens and closes as Astryx draws it. A picture of the product may answer too: on Home a look melts into the next (View Transitions, `components/home/LookPreview.tsx`). A picture's answer runs once, takes `--duration-fast` or `--duration-medium` (140ms or 320ms), ends at rest and never moves or resizes a layout box. The page's own words and numbers never fade, slide or count up. Nothing moves because the page loaded or scrolled, and nothing plays by itself. Only waiting repeats (the waiting bar, a spinner on a busy button, the placeholder blocks of a waiting screen), and only while the wait lasts. Under `prefers-reduced-motion` every change is instant and what repeats is still. The site's rule for it in `globals.css` does not reach a view transition, SVG's own animation or the Web Animations API, so each new movement carries its own guard. `scripts/check-motion.mjs` (`npm run check:motion`) lists everything that moves and fails on anything new.
 
 ## Focus
 3px jade outline with a white gap and ink halo: visible on white, mist, mint and ink.
@@ -166,4 +166,4 @@ An exhbt has one of three layouts (decision 0024, `lib/exhbt/formats.ts`); the s
 Same palette in plain hex; table layout; one primary mint button with ink text. The header is the mark as a PNG (`public/brand/exhbt-mark.png`, since email clients strip SVG) beside the wordmark. Every email has unsubscribe and privacy links. Template: `lib/email/templates/roadmap-ready.ts`; preview locally at `/dev/emails`.
 
 ## Banned
-Eyebrow labels; decorative 01/02/03 numbering; icon+heading+text card grids; hero stat strips; fabricated metrics, testimonials or logos; gradients, except the three of the satin finish, which are theme tokens (decision 0034); the highlighter is a flat stroke; glass; emoji icons; stock photos of people; carousels; three or more consecutive left/right zigzag sections (garden "zigzag monotony"); a large headline beside a small floating paragraph (garden "split-header filler"); different labels for the same action.
+Eyebrow labels; decorative 01/02/03 numbering; icon+heading+text card grids; hero stat strips; fabricated metrics, testimonials or logos; gradients, except the three of the satin finish, which are theme tokens (decision 0034); the highlighter is a flat stroke; glass; emoji icons; stock photos of people; carousels; three or more consecutive left/right zigzag sections (garden "zigzag monotony"); a large headline beside a small floating paragraph (garden "split-header filler"); different labels for the same action; words that fade or slide in; numbers that count up; anything that plays by itself (only a wait repeats); parallax; hover lifts on every card; page-to-page transitions; an animation library; a dark first screen.
