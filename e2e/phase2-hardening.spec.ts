@@ -139,6 +139,15 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/There’s no refund button in the app/).getByRole("link", { name: "hello@exhbt.co.uk" })).toHaveAttribute("href", "mailto:hello@exhbt.co.uk");
   });
 
+  test("the terms say how anyone can report a published page, and that it may be hidden meanwhile", async ({ page }) => {
+    await page.goto("/legal/terms");
+    await expect(page.getByRole("heading", { level: 2, name: "Reporting a page" })).toBeVisible();
+    const report = page.getByText(/Anyone can report a published exhbt, portfolio or job link/);
+    await expect(report.getByRole("link", { name: "hello@exhbt.co.uk" })).toHaveAttribute("href", "mailto:hello@exhbt.co.uk");
+    await expect(report).toContainText("with the page’s address");
+    await expect(report).toContainText("We may hide a page while we look into a report.");
+  });
+
   for (const path of ["/legal/privacy", "/legal/terms", "/legal/cookies"]) {
     test(`no accessibility violations on ${path}`, async ({ page }) => {
       await page.goto(path);

@@ -343,6 +343,14 @@ const DOCS: Record<string, Doc> = {
           or try to get round plan limits or reach other people&rsquo;s accounts.
         </p>
 
+        <h2 id="report">Reporting a page</h2>
+        <p>
+          Anyone can report a published exhbt, portfolio or job link, with or without an account. Email <Email /> with
+          the page&rsquo;s address and what is wrong with it: for example, that it copies your work, shows confidential
+          information, says something untrue about you or breaks the law. We may hide a page while we look into a
+          report.
+        </p>
+
         <h2>Contact</h2>
         <p>
           Questions about these terms: <Email />.
