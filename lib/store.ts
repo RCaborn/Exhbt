@@ -2,6 +2,7 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { forgetDevPassword } from "./passwords";
 import type { Project, Roadmap, RoadmapInput } from "./ai/schemas";
+import { sweepIpHashes, updatesWithout, withoutKeys, type KeyedEvent } from "./event-keys";
 import { normaliseDoc, publicDoc, validateForPublish, type ExhbtDoc } from "./exhbt/blocks";
 import { fileIdsIn, looksLikeFileId, withoutFiles } from "./exhbt/doc-files";
 import type { Plan } from "./entitlements";
@@ -354,8 +355,9 @@ export interface Store {
   /**
    * Clears the IP hashes kept longer than `hours` (audit P17): a roadmap's creator_ip_hash, and props.ipHash on events
    * (an IP hash, or the user id or roadmap kept in its place). Nothing reads one older than 24 hours (lib/ip-hashes.ts).
-   * The Supabase store clears a bounded batch of events each time, so a backlog goes over a few runs. Returns how many
-   * roadmaps and events it cleared.
+   * The Supabase store clears events oldest first within a cap on requests (sweepIpHashes in lib/event-keys.ts), so a
+   * backlog goes over a few runs and a hash goes some time after it turns `hours` old. Returns how many roadmaps and
+   * events it cleared.
    */
   clearOldIpHashes(hours: number): Promise<{ roadmaps: number; events: number }>;
   claimPendingRoadmaps(email: string, userId: string): Promise<void>;
@@ -761,14 +763,6 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
  */
 const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId"] as const;
 
-/** The props without `keys`, or null when they had none of them (so there is nothing to write). */
-function withoutKeys(props: Record<string, unknown> | null | undefined, keys: readonly string[]): Record<string, unknown> | null {
-  if (!props || !keys.some((k) => Object.hasOwn(props, k))) return null;
-  const out = { ...props };
-  for (const k of keys) delete out[k];
-  return out;
-}
-
 type EventRow = { id: number; name: string; props: Record<string, unknown> | null; created_at: string };
 
 /** Every event of this person, oldest first, a page at a time (PostgREST returns 1000 rows at most). */
@@ -805,27 +799,15 @@ async function sbAiUsageOf(db: SupabaseClient, userId: string): Promise<AiUsageR
 }
 
 /**
- * Takes `keys` out of these events' props, in place. Events is append-only (its id is generated always), so rows that
- * come out the same are updated together by id: a person's events take a few requests, not one each. `maxUpdates`
- * caps the requests (the rest wait for the next run); returns how many rows were changed.
+ * Takes `keys` out of these events' props, in place: rows that come out the same share an update by id
+ * (updatesWithout in lib/event-keys.ts), ten updates at a time. Returns how many rows were changed.
  */
-async function sbStripEventKeys(db: SupabaseClient, rows: EventRow[], keys: readonly string[], maxUpdates = Infinity): Promise<number> {
-  const groups = new Map<string, { props: Record<string, unknown>; ids: number[] }>();
-  for (const r of rows) {
-    const props = withoutKeys(r.props, keys);
-    if (!props) continue;
-    const key = JSON.stringify(props);
-    const group = groups.get(key) ?? { props, ids: [] };
-    group.ids.push(r.id);
-    groups.set(key, group);
+async function sbStripEventKeys(db: SupabaseClient, rows: EventRow[], keys: readonly string[]): Promise<number> {
+  const updates = updatesWithout(rows, keys);
+  for (let i = 0; i < updates.length; i += 10) {
+    await Promise.all(updates.slice(i, i + 10).map(async (u) => check(await db.from("events").update({ props: u.props }).in("id", u.ids))));
   }
-  const updates: { props: Record<string, unknown>; ids: number[] }[] = [];
-  for (const { props, ids } of groups.values()) for (let i = 0; i < ids.length; i += 200) updates.push({ props, ids: ids.slice(i, i + 200) });
-  const now = updates.slice(0, maxUpdates);
-  for (let i = 0; i < now.length; i += 10) {
-    await Promise.all(now.slice(i, i + 10).map(async (u) => check(await db.from("events").update({ props: u.props }).in("id", u.ids))));
-  }
-  return now.reduce((n, u) => n + u.ids.length, 0);
+  return updates.reduce((n, u) => n + u.ids.length, 0);
 }
 
 function supabaseStore(): Store {
@@ -880,19 +862,19 @@ function supabaseStore(): Store {
       const cutoff = since(hours);
       const cleared = await db.from("roadmaps").update({ creator_ip_hash: null }, { count: "exact" }).not("creator_ip_hash", "is", null).lt("created_at", cutoff);
       if (cleared.error) throw new Error(cleared.error.message);
-      // A batch of events at a time, newest first, and at most 20 updates: this runs after a response, on a Worker with a
-      // cap on its requests. Rows with the same props once the hash is out (most: a log-in count keeps nothing else)
-      // go in one update.
-      const rows = check(
-        await db
-          .from("events")
-          .select("id, name, props, created_at")
-          .lt("created_at", cutoff)
-          .not("props->>ipHash", "is", null)
-          .order("id", { ascending: false })
-          .limit(100),
-      ) as EventRow[];
-      return { roadmaps: cleared.count ?? 0, events: await sbStripEventKeys(db, rows, ["ipHash"], 20) };
+      // Events oldest first, a batch at a time, within a cap on requests: this runs after a response, on a Worker that
+      // caps the requests one visit may make. An update writes only to rows that still have a hash, so it never puts
+      // back a key that deleting an account took out after the batch was read.
+      const swept = await sweepIpHashes({
+        select: async (after, limit) =>
+          check(
+            await db.from("events").select("id, props").lt("created_at", cutoff).not("props->>ipHash", "is", null).gt("id", after).order("id").limit(limit),
+          ) as KeyedEvent[],
+        update: async (u) => {
+          check(await db.from("events").update({ props: u.props }).in("id", u.ids).not("props->>ipHash", "is", null));
+        },
+      });
+      return { roadmaps: cleared.count ?? 0, events: swept.events };
     },
     async claimPendingRoadmaps(email, userId) {
       const pending = check(

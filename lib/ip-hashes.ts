@@ -7,7 +7,9 @@ import { getStore } from "./store";
  * keep the user id or a roadmap in its place. The hashes are only for the limits, and the furthest any limit looks back
  * is 24 hours: the log-in limits and username claims count the last hour; roadmaps, CV and file reads, intro
  * suggestions and AI failures the last 24 hours (the callers of countRecentEvents and countRecentByIpHash). Nothing
- * else reads them. Twice that, and they go.
+ * else reads them. Twice that, and they go: a clearing runs when a hash is made, and on Supabase it takes events a
+ * capped batch at a time (sweepIpHashes in lib/event-keys.ts), so a hash goes some time after 48 hours. Say "about 48
+ * hours", never exactly.
  */
 export const IP_HASH_KEEP_HOURS = 48;
 

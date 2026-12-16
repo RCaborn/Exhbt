@@ -89,8 +89,8 @@ export async function canView(roadmap: RoadmapRecord, user: SessionUser | null):
 }
 
 /**
- * A one-way hash of the caller's IP, for rate limiting without storing the address. Each hash is kept 48 hours: making
- * one clears the older ones (lib/ip-hashes.ts).
+ * A one-way hash of the caller's IP, for rate limiting without storing the address. Each hash is cleared after about 48
+ * hours: making one clears the older ones (lib/ip-hashes.ts).
  */
 export async function callerIpHash(): Promise<string> {
   const h = await headers();
