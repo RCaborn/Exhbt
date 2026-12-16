@@ -4,22 +4,33 @@
 // movement it holds. A count may fall (lower it here) and may not rise, and a file that is not on the list may not
 // move anything. What is counted, outside comments:
 //  - in a stylesheet: each transition and animation declaration (`transition`, `animation` and their longhands, but
-//    not `none`), each @keyframes, a view transition (`view-transition-name`, `::view-transition-*`) and smooth
-//    scrolling;
-//  - in a class: Tailwind's `transition*` and `animate-*` utilities, with their variants (`motion-safe:animate-spin`);
+//    not `none`), each @keyframes, a view transition (`view-transition-name`, `::view-transition-*`,
+//    `@view-transition`) and smooth scrolling;
+//  - in a class: Tailwind's `transition-*`, `animate-*` and `scroll-smooth` utilities, with their variants
+//    (`motion-safe:animate-spin`), wherever they are written. A plain `transition` is also an English word, so it
+//    counts where it can only be a class: in a `className` or `class` attribute, in an argument of a class helper
+//    (`cx`, `clsx`, `cn`, `classNames`, `twMerge`, `twJoin`), in `@apply`, or in a string that holds another
+//    utility with a variant, a number or a bracket;
 //  - in script: a transition or animation set as a style or handed to a sortable list (`transition:`,
 //    `.style.transition =`), the Web Animations API (`.animate(`), a view transition (`startViewTransition`,
-//    `viewTransitionName`), SVG's own animation (`<animate>`, `beginElement`) and smooth scrolling.
-// What Astryx's own components draw (a button's press, a menu, a dialog, a sheet, a toast) moves on the theme's
-// motion tokens and is Astryx's, so it is not counted; the theme's own lines are. A requestAnimationFrame loop is not
-// counted either: the code uses it to measure and to move focus, not to move things.
+//    `viewTransitionName`), SVG's own animation (`<animate>`, `beginElement`), smooth scrolling, and a video or a
+//    sound that plays by itself (`autoPlay`, `<marquee>`).
+// It also fails, whatever the list says, on an animation, smooth-scroll or carousel library (LIBRARIES, below) in
+// package.json or imported anywhere it reads.
+//
+// What it cannot see: movement a script draws a frame at a time (a requestAnimationFrame loop, a timer), an animated
+// picture, and a plain `transition` class kept in a variable away from any className or helper. The code uses
+// requestAnimationFrame today to measure and to move focus, not to move things. What Astryx's own components draw (a
+// button's press, a menu, a dialog, a sheet, a toast) moves on the theme's motion tokens and is Astryx's, so it is
+// not counted; the theme's own lines are.
 // The design lab (app/lab, components/lab) is left out, and so are the theme's built files (exhbt.css, exhbt.js).
 //
-// Something new that moves needs a reason the Motion rule accepts (a person pressed, chose, typed, dragged or opened
-// something, or is waiting), its own reduced-motion guard, and a line here saying what it is.
+// Something new that moves needs a reason the Motion rule accepts (a person pointed at, pressed, chose, typed, dragged
+// or opened something, or is waiting), its own reduced-motion guard, and a line here saying what it is.
 //
 // Run it with `npm run check:motion`. `--print` prints what every file moves now, in the list's own shape. To count
 // somewhere else: node scripts/check-motion.mjs <folder>... (the list is then not used).
+import { existsSync } from "node:fs";
 import { isLab, read, walk } from "./lib-walk.mjs";
 
 /** What each file moves (16 Dec 2026). A count may come down; it may not go up. */
@@ -143,6 +154,8 @@ const STYLE = [
   { re: /@keyframes\s+([\w-]+)/g, kind: (m) => `@keyframes ${m[1]}` },
   { re: /(?<=[\s{;]|^)(view-transition-(?:name|class))\s*:/g, kind: (m) => m[1], still: true },
   { re: /::view-transition(?:-[a-z-]+)?/g, kind: (m) => m[0] },
+  // A view transition between pages (`@view-transition { navigation: auto }`).
+  { re: /@view-transition\b/g, kind: () => "@view-transition" },
   { re: /(?<=[\s{;]|^)scroll-behavior\s*:\s*smooth\b/g, kind: () => "scroll-behavior: smooth" },
 ];
 
@@ -159,13 +172,55 @@ const SCRIPT = [
   { re: /\bcreateElementNS\([^)]*?["'`](animate|animateTransform|animateMotion|set)["'`]/g, kind: (m) => `<${m[1]}>`, text: true },
   { re: /\bbeginElement(?:At)?\s*\(/g, kind: () => "beginElement()" },
   { re: /\b(?:behavior|scrollBehavior)\s*:[^,}\n]*["'`]smooth["'`]/g, kind: () => "smooth scrolling", text: true },
+  // A video or a sound that plays by itself (not `autoPlay={false}`), and the old scrolling banner.
+  { re: /\bauto[Pp]lay\b(?!\s*=\s*\{?\s*false\b)/g, kind: () => "autoplay" },
+  { re: /<marquee\b/gi, kind: () => "<marquee>" },
 ];
 
-/** Tailwind's moving utilities, with any variants: transition, transition-colors, motion-safe:animate-spin, [transition:...]. */
+/** Tailwind's moving utilities, with any variants: transition, transition-colors, motion-safe:animate-spin, scroll-smooth, [transition:...]. */
 const CLASS =
-  /(?<![\w\-[:])((?:[\w-]+:)*)(transition(?:-(?:all|colors|opacity|shadow|transform|discrete|\[[^\]\s]*\]))?|animate-(?!none(?![\w-]))(?:[a-z][\w-]*|\[[^\]\s]*\])|\[(?:transition|animation)[\w-]*:[^\]\s]*\])(?![\w-]|\s*:)/g;
-/** A plain "transition" counts only in a string that reads as classes (another utility with a variant, a number or a bracket), not in a sentence. */
+  /(?<![\w\-[:])((?:[\w-]+:)*)(transition(?:-(?:all|colors|opacity|shadow|transform|discrete|\[[^\]\s]*\]))?|animate-(?!none(?![\w-]))(?:[a-z][\w-]*|\[[^\]\s]*\])|scroll-smooth|\[(?:transition|animation)[\w-]*:[^\]\s]*\])(?![\w-]|\s*:)/g;
+/** A string that reads as classes wherever it is: it holds another utility with a variant, a number or a bracket. */
 const CLASSES = /(?:^|\s)!?-?(?:[\w-]+:)*[a-z][\w-]*-(?:\d|\[|\()|(?:^|\s)[a-z][\w-]*:[a-z[-]/;
+/** Where a string can only be classes: a className or class attribute's value, or what a class helper is given. */
+const CLASS_AT = /\bclass(?:Name)?\s*=\s*(?=["'`{])|\b(?:cx|clsx|cn|classNames|twMerge|twJoin)\s*(?=\()/g;
+
+/** The stretches of `code` where a string can only be classes, as [start, end] offsets. */
+function classPlaces(code) {
+  const places = [];
+  for (const m of code.matchAll(CLASS_AT)) {
+    const start = m.index + m[0].length;
+    const open = code[start];
+    // A string: to its closing quote (a string's inside is blank in `code`, so the next quote of its kind closes it).
+    if (open !== "{" && open !== "(") {
+      places.push([start, code.indexOf(open, start + 1)]);
+      continue;
+    }
+    // An expression or a call's arguments: to the bracket that closes it.
+    let depth = 0;
+    for (let i = start; i < code.length; i++) {
+      if ("{([".includes(code[i])) depth++;
+      else if ("})]".includes(code[i]) && --depth === 0) {
+        places.push([start, i]);
+        break;
+      }
+    }
+  }
+  return places;
+}
+
+/**
+ * Libraries that move things for you: animation, smooth scrolling, carousels, typing and counting effects. The site
+ * moves nothing that CSS or a few lines of its own cannot, so one of these in package.json or an import fails the
+ * check whatever the list says (DESIGN.md, Banned: an animation library).
+ */
+const LIBRARIES =
+  /^(?:framer-motion|motion|motion-dom|popmotion|@motionone\/.+|gsap|@gsap\/.+|animejs|react-spring|@react-spring\/.+|react-motion|react-transition-group|@formkit\/auto-animate|velocity-animate|lottie-web|lottie-react|@lottiefiles\/.+|@rive-app\/.+|@theatre\/.+|@mojs\/core|aos|react-reveal|react-awesome-reveal|lenis|@studio-freight\/lenis|locomotive-scroll|smooth-scrollbar|tailwindcss-animate|tw-animate-css|swiper|embla-carousel(?:-.+)?|keen-slider|react-slick|slick-carousel|@splidejs\/.+|flickity|typed\.js|react-type-animation|countup\.js|react-countup)$/;
+/** The package an import names: `@scope/name` or `name`, without a path inside it. */
+const packageOf = (spec) => (spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
+const IMPORT_SCRIPT = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)(["'`])([^"'`\n]+)\1/g;
+const IMPORT_STYLE = /@import\s+(?:url\(\s*)?["']?([^"')\s;]+)/g;
+const libraries = [];
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
@@ -185,6 +240,7 @@ function movements(file) {
   if (css) {
     run(STYLE, code, 0);
     for (const m of code.matchAll(/@apply\b[^;]*/g)) for (const c of m[0].matchAll(CLASS)) found.push([`${c[1]}${c[2]}`, lineOf(text, m.index + c.index)]);
+    for (const m of text.matchAll(IMPORT_STYLE)) if (LIBRARIES.test(packageOf(m[1]))) libraries.push(`  ${file}: imports ${m[1]} (line ${lineOf(text, m.index)})`);
     return found;
   }
   // Script: a key, a call or an element is read from `code`; a pattern that needs a string's word reads `text`.
@@ -196,9 +252,14 @@ function movements(file) {
       found.push([p.kind(m), lineOf(text, m.index)]);
     }
   }
+  for (const m of text.matchAll(IMPORT_SCRIPT)) {
+    if (code[m.index] === text[m.index] && LIBRARIES.test(packageOf(m[2]))) libraries.push(`  ${file}: imports ${m[2]} (line ${lineOf(text, m.index)})`);
+  }
+  const places = classPlaces(code);
   for (const { at, body } of strings) {
     for (const c of body.matchAll(CLASS)) {
-      if (!c[1] && c[2] === "transition" && !CLASSES.test(body)) continue;
+      // A plain "transition" may be a word in a sentence: it counts where it can only be a class.
+      if (!c[1] && c[2] === "transition" && !CLASSES.test(body) && !places.some(([a, b]) => at > a && at <= b)) continue;
       found.push([`${c[1]}${c[2]}`, lineOf(text, at + c.index)]);
     }
     // Stylesheet text in a string (it has a brace or a semicolon); its classes are blanked first so none counts twice.
@@ -210,7 +271,7 @@ function movements(file) {
 const now = {};
 const where = {};
 for (const root of roots) {
-  for (const file of walk(root, skip, /\.(ts|tsx|css|mdx)$/)) {
+  for (const file of walk(root, skip, /\.(?:[cm]?js|jsx|ts|tsx|css|mdx)$/)) {
     const found = movements(file);
     if (!found.length) continue;
     now[file] = {};
@@ -240,15 +301,26 @@ const fewer = [];
 for (const [file, kinds] of Object.entries(BASELINE)) {
   for (const [kind, n] of Object.entries(kinds)) if ((now[file]?.[kind] ?? 0) < n) fewer.push(`  ${file}: ${kind} ${now[file]?.[kind] ?? 0}, the list says ${n}`);
 }
+if (!custom && existsSync("package.json")) {
+  const pkg = JSON.parse(read("package.json"));
+  for (const field of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+    for (const name of Object.keys(pkg[field] ?? {})) if (LIBRARIES.test(name)) libraries.push(`  package.json: ${name} (${field})`);
+  }
+}
+if (libraries.length) {
+  console.error("Motion check failed: an animation, smooth-scroll or carousel library.\n");
+  for (const l of libraries) console.error(l);
+  console.error("\nDESIGN.md, Banned: an animation library. What moves on the site is CSS, or a few lines of its own, on the theme's motion tokens.\n");
+}
 if (fresh.length) {
   console.error("Motion check failed: something moves that is not on the list in scripts/check-motion.mjs.\n");
   for (const f of fresh) console.error(f);
   console.error(
-    "\nDESIGN.md, Motion: something moves only because a person pressed, chose, typed, dragged or opened something, or while they wait." +
+    "\nDESIGN.md, Motion: something moves only because a person pointed at, pressed, chose, typed, dragged or opened something, or while they wait." +
       "\nIf this does, give it its own reduced-motion guard, add it to the list with a line saying what it is, and say so in your report.",
   );
-  process.exit(1);
 }
+if (libraries.length || fresh.length) process.exit(1);
 if (fewer.length) console.log(`These move less than the list says, so their counts can come down in scripts/check-motion.mjs:\n${fewer.join("\n")}`);
 const total = Object.values(now).reduce((n, kinds) => n + Object.values(kinds).reduce((a, b) => a + b, 0), 0);
 console.log(`motion check ok (${total} movements in ${Object.keys(now).length} files, all on the list)`);

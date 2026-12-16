@@ -12,7 +12,7 @@ The plan to give the site's interface depth and life comes in three stages. For 
 
 ## What changes
 
-**Motion answers a person.** Something moves only because a person pressed, chose, typed, dragged or opened something, and the movement shows what changed. A picture of the product may answer too. Two answers come with this decision:
+**Motion answers a person.** Something moves only because a person pointed at, pressed, chose, typed, dragged or opened something, and the movement shows what changed. A picture of the product may answer too. Two answers come with this decision:
 
 - **Home's looks melt.** Choosing a look under "Try a look" melts the page in the frame into the next look in `--duration-medium` (320ms), drawn by the browser's View Transitions: the page in the new look is laid in the frame at once and a picture of the old look fades off it. Only the page inside the frame takes part: the frame, its bar and the look names stay as they are. The looks are not all the same height, so the frame takes the new page's height at once, as it did before; the melt itself never moves or resizes a box. A browser without View Transitions changes the look at once, as before.
 - **Your shape on the skill radar travels.** Pressing Now or After moves each of your points along its own axis to the other view in `--duration-medium`, and the fill follows. The real shape is final at once and the travel is drawn over it, then taken away, so anything that reads the shape reads the new one straight after the press. The job's outline never moves. Both radars have it: Home's example and the roadmap's Gaps view.
@@ -31,7 +31,7 @@ Movement that answers a person tells them what their press did: the look they ch
 
 ## What does not change
 
-- Nothing moves because the page loaded or scrolled, and nothing plays by itself. The page's own words and numbers never fade, slide or count up. Only waiting repeats, and only while the wait lasts.
+- Nothing moves because a page loaded or scrolled, nothing plays by itself, and the page's own words and numbers don't fade, slide or count up. The one exception is a press that finishes on the screen it leads to: the finish a first publish ends on fills its ticks and settles its address into place (0033, the fourth of the six), and the portfolio editor scrolls to the part a button or a link sent you to, opens the sheet it asked for, and outlines the exhbt you've just published or come back from for two seconds. Only waiting repeats, and only while the wait lasts.
 - 0033's question 2, whether a marketing page may move as it scrolls, is still open.
 - The radar keeps every other rule of 0023: no numbers on it, Now without JS, the switch only when suggested projects exist, and the hidden table with every level.
 - A person's own page takes none of this: the looks, an exhbt's page and a portfolio are drawn as before.
@@ -40,7 +40,7 @@ Movement that answers a person tells them what their press did: the look they ch
 ## How it is held
 
 - `scripts/check-raised.mjs` knows the work shadow's name: only `components/home/BrowserFrame.tsx` may use it.
-- `scripts/check-motion.mjs` (`npm run check:motion`, part of `npm run check` and of CI's check job) lists every transition and animation in the site's own code and fails on one that is not on its list. The melt and the travel are on it, each with what it is.
+- `scripts/check-motion.mjs` (`npm run check:motion`, part of `npm run check` and of CI's check job) lists every transition, animation, view transition, SVG animation, smooth scroll and video that plays by itself in the site's own code. It fails on one that isn't on its list, and on a named animation, smooth-scroll or carousel library in `package.json` or an import. It can't see movement a script draws frame by frame (`requestAnimationFrame`, a timer), an animated picture, or a lone `transition` class kept in a variable, so those are left to review. The melt and the travel are on its list, each with what it is.
 - `e2e/motion.spec.ts` checks that with reduced motion on nothing animates after choosing a look or pressing After, and the radar holds no animation; that with motion on the melt fades the old look off the new one without moving or resizing any picture of it, while the frame keeps its place and width before, during and after it and takes the new look's height in one step; and that your shape travels over its final self, only when pressed, while the radar's card keeps its place and size. Its reduced-motion test also runs in Safari's engine (the `safari` project in `playwright.config.ts`).
 
 The plan's third check, a record of the built pages' sizes, is not built yet: it needs a production build on a machine of its own.
