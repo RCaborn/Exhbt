@@ -28,20 +28,18 @@ const BASELINE = {
   // Link underlines, a field's border, the outline button's border, a linked card's 2px lift (.card-link) and a
   // question's plus turning to a cross (five transitions); the trust ticks' fill (.tick-in, which nothing turns on
   // yet) and its keyframes; the waiting bar's keyframes (used by the roadmap's waiting screens below). Then Home's
-  // looks melting (decision 0035): the melt's parts, its three timings, and its reduced-motion guard.
+  // looks melting (decision 0035): the melt's parts, the old look's fade and its keyframes, and its reduced-motion guard.
   "app/globals.css": {
     "@keyframes indeterminate": 1,
     "@keyframes tick-in": 1,
-    animation: 1,
+    animation: 2,
     transition: 5,
     "::view-transition": 1,
     "::view-transition-group": 2,
     "::view-transition-image-pair": 1,
     "::view-transition-old": 2,
     "::view-transition-new": 2,
-    "animation-duration": 1,
-    "animation-timing-function": 1,
-    "animation-fill-mode": 1,
+    "@keyframes home-look-off": 1,
   },
   // Home's looks melt (decision 0035): the page in the frame is named while it melts, if the browser can and
   // reduced motion is not asked for.

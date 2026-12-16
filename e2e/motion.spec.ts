@@ -116,10 +116,10 @@ test("with motion on, the melt never moves or resizes the frame round the page",
   await expect(page.locator(`${HERO} [data-portfolio-home]`)).toHaveAttribute("data-theme", NEXT);
   const frames = await recorded(page);
   const [before, after] = [frames[0]!.frame, frames.at(-1)!.frame];
-  // The page melted: the browser cross-faded the old look into the new one, and moved or resized no picture of it.
+  // The page melted: the browser faded a picture of the old look off the new one, and moved or resized no picture.
   const running = frames.flatMap((f) => f.running);
   expect(frames.some((f) => f.melting === "home-look")).toBe(true);
-  expect(running).toContain("::view-transition-new(home-look) 320ms");
+  expect(running).toContain("::view-transition-old(home-look) 320ms");
   expect(running.filter((r) => r.startsWith("::view-transition-group"))).toEqual([]);
   // The frame kept its place and width before, during and after the melt. Each look's page is its own height, so the
   // frame took the new one in one step, as it does without the melt: no height in between, and no going back.

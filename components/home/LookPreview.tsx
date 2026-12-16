@@ -29,8 +29,8 @@ const MELT = "home-look";
  * so the frame's width and zoom, the page's props and the radios' markup (a label round an
  * `input[name=home-look]`) stay as they are. The radios are the page's own, not Astryx's, for that reason.
  *
- * Choosing a look melts the page into it (decision 0035): the browser's View Transitions cross-fade a
- * picture of the page in the old look into the page in the new one, in --duration-medium. The radio
+ * Choosing a look melts the page into it (decision 0035): the browser's View Transitions lay the page in
+ * the new look in the frame and fade a picture of the old look off it, in --duration-medium. The radio
  * answers at once; only the page inside the frame melts, and it takes its new height at once, as it
  * always has. Without View Transitions, or with reduced motion asked for (the site's CSS rule for it
  * does not reach them), the look changes at once.
