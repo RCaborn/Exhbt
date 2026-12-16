@@ -41,7 +41,7 @@ Movement that answers a person tells them what their press did: the look they ch
 
 - `scripts/check-raised.mjs` knows the work shadow's name: only `components/home/BrowserFrame.tsx` may use it.
 - `scripts/check-motion.mjs` (`npm run check:motion`, part of `npm run check` and of CI's check job) lists every transition and animation in the site's own code and fails on one that is not on its list. The melt and the travel are on it, each with what it is.
-- `e2e/motion.spec.ts` checks that with reduced motion on nothing animates after choosing a look or pressing After, and the radar holds no animation; and that with motion on the frame keeps its place and width through the melt, never resizes during it, and shows the new look straight after the press. One of its tests also runs in Safari's engine.
+- `e2e/motion.spec.ts` checks that with reduced motion on nothing animates after choosing a look or pressing After, and the radar holds no animation; that with motion on the melt cross-fades the page without moving or resizing any picture of it, while the frame keeps its place and width before, during and after it and takes the new look's height in one step; and that your shape travels over its final self, only when pressed, while the radar's card keeps its place and size. Its reduced-motion test also runs in Safari's engine (the `safari` project in `playwright.config.ts`).
 
 The plan's third check, a record of the built pages' sizes, is not built yet: it needs a production build on a machine of its own.
 

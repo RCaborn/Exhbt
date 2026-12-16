@@ -1,0 +1,154 @@
+import { expect, test, type Page } from "@playwright/test";
+import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
+
+/*
+ * Movement that answers (decision 0035): Home's looks melt into each other and your shape on the skill radar travels,
+ * each only when pressed. With reduced motion asked for, nothing moves at all. With motion on, the melt never moves or
+ * resizes the frame round the page, and the travel moves nothing round the radar. The test tagged @safari also runs in
+ * Safari's engine (the `safari` project in playwright.config.ts).
+ */
+
+const HERO = "section[aria-labelledby=hero]";
+const RADAR = "section[aria-labelledby=gaps-example]";
+const [, FIRST, NEXT] = PORTFOLIO_THEMES.map((t) => t.id) as [string, string, string];
+
+/** A look's label (its radio is visually hidden inside it). */
+const look = (page: Page, id: string) => page.locator(`${HERO} label`, { has: page.locator(`input[name=home-look][value="${id}"]`) });
+
+/** Chooses a look, pressed until the page takes it (a press before hydration does nothing), and lets any melt end. */
+async function choose(page: Page, id: string) {
+  await expect(async () => {
+    await look(page, id).click();
+    await expect(page.locator(`${HERO} [data-portfolio-home]`)).toHaveAttribute("data-theme", id, { timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  await page.waitForFunction((hero) => !document.querySelector<HTMLElement>(`${hero} [inert]`)?.style.viewTransitionName, HERO);
+}
+
+/** One frame of the page. A box is [left, top from the top of the page, width, height]. */
+type Frame = {
+  pressed: boolean;
+  /** The frame round Home's page, and the name the page takes while it melts ("" at rest). */
+  frame: number[];
+  melting: string;
+  /** What the document is animating (CSS, the Web Animations API and view transitions), each as "target duration". */
+  running: string[];
+  /** The radar's card; SVG's own animation in it, which the document's list leaves out; the copies that travel. */
+  card: number[];
+  smil: number;
+  travel: number;
+  /** Your shape on the radar: its points, and whether it is hidden under a travelling copy. */
+  you: string | null;
+  hidden: string | null;
+};
+
+/** Records a frame now and one at every frame after it, until a second after the next press. */
+async function record(page: Page) {
+  await page.evaluate(
+    ([hero, radar]) => {
+      const box = (el: Element | null | undefined) => {
+        if (!el) return [];
+        const r = el.getBoundingClientRect();
+        return [r.x, r.y + scrollY, r.width, r.height];
+      };
+      const motion: { frames: Frame[]; done: boolean } = { frames: [], done: false };
+      (window as unknown as { motion: typeof motion }).motion = motion;
+      let pressed = 0;
+      document.addEventListener("click", () => (pressed ||= performance.now()), { capture: true, once: true });
+      const sample = () => {
+        const you = document.querySelector(`${radar} polygon[data-series=you]`);
+        motion.frames.push({
+          pressed: pressed > 0,
+          frame: box(document.querySelector(`${hero} figure > div`)),
+          melting: document.querySelector<HTMLElement>(`${hero} [inert]`)?.style.viewTransitionName ?? "",
+          running: document
+            .getAnimations()
+            .filter((a) => a.playState === "running")
+            .map((a) => {
+              const e = a.effect as KeyframeEffect | null;
+              return `${e?.pseudoElement ?? e?.target?.nodeName ?? "?"} ${e?.getTiming().duration}ms`;
+            }),
+          card: box(document.querySelector(`${radar} [data-hydrated]`)?.parentElement?.parentElement),
+          smil: document.querySelectorAll(`${radar} :is(animate, animateTransform, animateMotion, set)`).length,
+          travel: document.querySelectorAll(`${radar} [data-travel]`).length,
+          you: you?.getAttribute("points") ?? null,
+          hidden: you?.getAttribute("visibility") ?? null,
+        });
+        if (pressed && performance.now() - pressed > 1000) motion.done = true;
+        else requestAnimationFrame(sample);
+      };
+      sample();
+    },
+    [HERO, RADAR],
+  );
+}
+
+async function recorded(page: Page): Promise<Frame[]> {
+  await page.waitForFunction(() => (window as unknown as { motion: { done: boolean } }).motion.done);
+  return page.evaluate(() => (window as unknown as { motion: { frames: Frame[] } }).motion.frames);
+}
+
+test.describe("with reduced motion asked for", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("nothing animates after choosing a look or pressing After, and the radar holds no animation", { tag: "@safari" }, async ({ page }) => {
+    await page.goto("/");
+    await choose(page, FIRST);
+    await record(page);
+    await look(page, NEXT).click();
+    await expect(page.locator(`${HERO} [data-portfolio-home]`)).toHaveAttribute("data-theme", NEXT);
+    const chosen = await recorded(page);
+    await record(page);
+    await page.locator(RADAR).getByRole("button", { name: "After the projects" }).click();
+    const pressed = await recorded(page);
+    for (const f of [...chosen, ...pressed]) expect(f).toMatchObject({ melting: "", running: [], smil: 0, travel: 0, hidden: null });
+    // Your shape changed at once, in the first frame after the press, and stayed.
+    const shapes = [...new Set(pressed.filter((f) => f.pressed).map((f) => f.you))];
+    expect(shapes).toHaveLength(1);
+    expect(shapes[0]).not.toBe(pressed[0]!.you);
+  });
+});
+
+test("with motion on, the melt never moves or resizes the frame round the page", async ({ page }) => {
+  await page.goto("/");
+  await choose(page, FIRST);
+  await record(page);
+  await look(page, NEXT).click();
+  await expect(page.locator(`${HERO} [data-portfolio-home]`)).toHaveAttribute("data-theme", NEXT);
+  const frames = await recorded(page);
+  const [before, after] = [frames[0]!.frame, frames.at(-1)!.frame];
+  // The page melted: the browser cross-faded the old look into the new one, and moved or resized no picture of it.
+  const running = frames.flatMap((f) => f.running);
+  expect(frames.some((f) => f.melting === "home-look")).toBe(true);
+  expect(running).toContain("::view-transition-new(home-look) 320ms");
+  expect(running.filter((r) => r.startsWith("::view-transition-group"))).toEqual([]);
+  // The frame kept its place and width before, during and after the melt. Each look's page is its own height, so the
+  // frame took the new one in one step, as it does without the melt: no height in between, and no going back.
+  for (const f of frames) expect(f.frame.slice(0, 3)).toEqual(before.slice(0, 3));
+  const heights = frames.map((f) => f.frame[3]);
+  const steps = heights.filter((h, i) => h !== heights[i - 1]);
+  expect(steps).toEqual(steps.length === 1 ? [after[3]] : [before[3], after[3]]);
+  // And the melt left nothing behind.
+  expect(frames.at(-1)).toMatchObject({ melting: "", running: [] });
+});
+
+test("with motion on, your shape travels over its final self when pressed, and the card round it holds still", async ({ page }) => {
+  await page.goto("/");
+  const radar = page.locator(RADAR);
+  await expect(radar.getByRole("button", { name: "After the projects" })).toBeVisible();
+  // Nothing travels when the page arrives.
+  await expect(radar.locator("[data-travel], animate")).toHaveCount(0);
+  await record(page);
+  await radar.getByRole("button", { name: "After the projects" }).click();
+  const frames = await recorded(page);
+  const pressed = frames.filter((f) => f.pressed);
+  // The real shape is final from the first frame after the press (e2e/radar.spec.ts reads it straight away) and hidden
+  // while a copy travels to it; then the copy goes and the real shape shows.
+  expect(new Set(pressed.map((f) => f.you)).size).toBe(1);
+  expect(pressed.some((f) => f.travel > 0 && f.smil > 0 && f.hidden === "hidden")).toBe(true);
+  expect(frames.at(-1)).toMatchObject({ travel: 0, smil: 0, hidden: null });
+  // The card keeps its place and size in both views.
+  await record(page);
+  await radar.getByRole("button", { name: "Now" }).click();
+  const back = await recorded(page);
+  for (const f of [...frames, ...back]) expect(f.card).toEqual(frames[0]!.card);
+});
