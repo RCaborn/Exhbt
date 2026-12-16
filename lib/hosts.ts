@@ -28,7 +28,8 @@ export function portfolioUrl(username: string, collection?: string): string {
 
 /**
  * Names that can never be a username: they are, or may become, our own hosts or mail names
- * (decision 0001). Add to it, never remove.
+ * (decision 0001), the made-up addresses the site prints as examples, or names that look like our
+ * own pages. Add to it, never remove.
  */
 export const RESERVED_USERNAMES = new Set([
   "www", "app", "api", "mail", "send", "admin", "auth", "login", "static", "demo", "dev", "status",
@@ -36,17 +37,55 @@ export const RESERVED_USERNAMES = new Set([
   "smtp", "imap", "pop", "mx", "ns", "ns1", "ns2", "dashboard", "account", "billing", "pay", "stripe",
   "careers", "jobs", "employers", "universities", "pricing", "privacy", "legal", "terms", "security",
   "exhbt", "exhbts", "hello", "team", "staff", "root", "test", "staging", "preview", "beta", "new",
+  // The made-up addresses the site prints (amara.exhbt.co.uk, name.exhbt.co.uk and the rest): no real
+  // person's page may sit behind one (audit H10).
+  "amara", "name", "you", "yourname", "your-name", "username", "example",
+  // Names that look like the service's own log-in, payment or support pages, or its mail (audit Y2).
+  "signin", "sign-in", "signup", "sign-up", "log-in", "logout", "log-out", "secure", "verify", "checkout",
+  "payments", "password", "reset", "accounts", "official", "contact", "abuse", "report", "info",
+  "postmaster", "webmaster", "noreply", "no-reply",
+]);
+
+/**
+ * Other organisations' names, which an address must not pass itself off as (audit L8): public bodies,
+ * banks and payment firms, large employers, universities and our own suppliers. Short on purpose and
+ * matched whole; the founder signs the list off. Refused when a name is claimed (usernameClaimProblem).
+ * Add to it, never remove.
+ */
+export const PROTECTED_USERNAMES = new Set([
+  "gov", "govuk", "gov-uk", "hmrc", "nhs", "dvla", "dwp", "police", "ucas", "studentfinance", "student-finance",
+  "barclays", "hsbc", "lloyds", "natwest", "santander", "nationwide", "halifax", "monzo", "revolut", "paypal",
+  "visa", "mastercard",
+  "google", "apple", "microsoft", "amazon", "linkedin", "indeed", "deloitte", "pwc", "kpmg",
+  "oxford", "cambridge", "ucl", "lse",
+  "supabase", "cloudflare", "resend", "anthropic",
 ]);
 
 /** The shape profiles.username allows (same regex as the database check). */
 export const USERNAME_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 
-/** Why a username can't be used, or null when it can (taken-ness is checked in the store). */
+const RESERVED = "That name is reserved. Try another.";
+
+/**
+ * Why a username can't be used, or null when it can (taken-ness is checked in the store): its shape and
+ * the reserved names. Hosts, the log-in field and the dev seeds go by this alone. A new claim also has to
+ * pass usernameClaimProblem.
+ */
 export function usernameProblem(name: string): string | null {
   if (!USERNAME_RE.test(name)) return "Use 3 to 30 lower-case letters, numbers or hyphens, starting and ending with a letter or number.";
   if (name.includes("--")) return "Use single hyphens only.";
-  if (RESERVED_USERNAMES.has(name)) return "That name is reserved. Try another.";
+  if (RESERVED_USERNAMES.has(name)) return RESERVED;
   return null;
+}
+
+/**
+ * Why a name can't be claimed, or null when it can: the claim, its live check and the username form
+ * use this. usernameProblem first, then any name with ours in it, which would pass as us (exhbt-support,
+ * audit Y2 and L8), and the protected names. These two rules stop a new claim; they don't change how
+ * a host routes.
+ */
+export function usernameClaimProblem(name: string): string | null {
+  return usernameProblem(name) ?? (name.includes("exhbt") || PROTECTED_USERNAMES.has(name) ? RESERVED : null);
 }
 
 export type HostKind =

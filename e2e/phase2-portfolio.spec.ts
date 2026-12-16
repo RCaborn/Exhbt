@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
 import { chartsOf, findingsOf, LIMITS, safeHref, suggestionsFor, text, validateForPublish, wordCount, type ExhbtDoc, type RichText } from "../lib/exhbt/blocks";
 import { sampleDocs } from "../lib/exhbt/sample";
-import { APP_HOST, MARKETING_HOST, appRootRedirectUrl, canonicalRedirectUrl, parseHost, requestOrigin, toolRedirectUrl, usernameProblem } from "../lib/hosts";
+import { APP_HOST, MARKETING_HOST, appRootRedirectUrl, canonicalRedirectUrl, parseHost, requestOrigin, toolRedirectUrl, usernameClaimProblem, usernameProblem } from "../lib/hosts";
 import { canCreateExhbt, canMakeJobLinks, canPublish, visibleOnPortfolio } from "../lib/plan-rules";
 import type { ExhbtRecord } from "../lib/store";
 
@@ -106,6 +106,7 @@ test.describe("Hosts", () => {
       ["app.localhost", { kind: "app" }],
       ["a.b.exhbt.co.uk", { kind: "unknown" }],
       ["admin.exhbt.co.uk", { kind: "unknown" }],
+      ["amara.exhbt.co.uk", { kind: "unknown" }],
       ["-bad.exhbt.co.uk", { kind: "unknown" }],
     ];
     for (const [host, kind] of cases) expect(parseHost(host), host).toEqual(kind);
@@ -193,6 +194,22 @@ test.describe("Hosts", () => {
     for (const bad of ["al", "x".repeat(31), "Alex", "-alex", "alex-", "al_ex", "al.ex", ""]) expect(usernameProblem(bad), bad).toMatch(/lower-case/);
     expect(usernameProblem("al--ex")).toMatch(/single hyphens/);
     for (const reserved of ["admin", "www", "app", "api"]) expect(usernameProblem(reserved), reserved).toMatch(/reserved/);
+    // The made-up addresses the site prints, and names that look like our own pages (audit H10, Y2).
+    for (const reserved of ["amara", "name", "you", "yourname", "your-name", "username", "example", "signin", "sign-in", "log-in", "checkout", "verify", "no-reply"]) {
+      expect(usernameProblem(reserved), reserved).toMatch(/reserved/);
+    }
+  });
+
+  test("a new claim also refuses any name with exhbt in it and the protected names, which hosts still route", () => {
+    for (const ok of ["alex", "rory", "amara-okafor", "exhibit"]) expect(usernameClaimProblem(ok), ok).toBeNull();
+    for (const bad of ["exhbt-support", "exhbt-billing", "myexhbt", "team-exhbt", "hmrc", "nhs", "barclays", "paypal", "supabase"]) {
+      expect(usernameClaimProblem(bad), bad).toBe("That name is reserved. Try another.");
+    }
+    expect(usernameClaimProblem("admin")).toMatch(/reserved/);
+    expect(usernameClaimProblem("Bad Name")).toMatch(/lower-case/);
+    // Split on purpose: the dev seeds and the parity fixtures hold names like this, and a host routes by usernameProblem.
+    expect(usernameProblem("pp-look-exhbt")).toBeNull();
+    expect(usernameProblem("hmrc")).toBeNull();
   });
 });
 
@@ -258,8 +275,8 @@ async function seed(page: Page, username: string, plan: string) {
 
 test.describe("Public portfolio", () => {
   test("the at-a-glance page opens each project, with the way back and on", async ({ page }) => {
-    await seed(page, "amara", "premium");
-    await page.goto("/p/amara");
+    await seed(page, "amara-okafor", "premium");
+    await page.goto("/p/amara-okafor");
     await expect(page.getByRole("heading", { level: 1, name: "Amara Okafor" })).toBeVisible();
     await expect(page.getByText("Data analyst, health and public services")).toBeVisible();
     // Rory's layout (decision 0016): the first exhbt in the band, the next as a card, no catalogue numbers.
@@ -268,7 +285,7 @@ test.describe("Public portfolio", () => {
     await expect(page.locator("[data-catalogue]")).toHaveCount(0);
 
     await page.getByRole("link", { name: "See how I did it" }).click();
-    await page.waitForURL(/\/p\/amara\/gp-reminders$/);
+    await page.waitForURL(/\/p\/amara-okafor\/gp-reminders$/);
     await expect(page.getByRole("heading", { level: 1, name: GP.title })).toBeVisible();
     await expect(page.locator("article [data-catalogue]")).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Methodology" }).getByRole("listitem")).toHaveCount(GP.flow.length);
@@ -282,12 +299,12 @@ test.describe("Public portfolio", () => {
     await expect(checks).toContainText("Source attached");
 
     await page.getByRole("link", { name: "All of Amara's work" }).click();
-    await page.waitForURL(/\/p\/amara$/);
+    await page.waitForURL(/\/p\/amara-okafor$/);
     await page.getByRole("link", { name: "See how I did it" }).click();
     await page.waitForURL(/\/gp-reminders$/);
 
     await page.getByRole("navigation", { name: "Other projects" }).getByRole("link", { name: /Next/ }).click();
-    await page.waitForURL(/\/p\/amara\/library-footfall$/);
+    await page.waitForURL(/\/p\/amara-okafor\/library-footfall$/);
     await expect(page.getByRole("heading", { level: 1, name: LIBRARY.title })).toBeVisible();
     // No work linked, so the checks don't claim a source.
     await expect(page.getByRole("list", { name: "Can you trust it?" })).toContainText("Confirmed by Amara");
@@ -296,8 +313,8 @@ test.describe("Public portfolio", () => {
   });
 
   test("a portfolio on its own subdomain has short links and sends new people to our site", async ({ page, baseURL }) => {
-    const SUBDOMAIN = on(baseURL, "amara");
-    await seed(page, "amara", "premium");
+    const SUBDOMAIN = on(baseURL, "amara-okafor");
+    await seed(page, "amara-okafor", "premium");
     await page.goto(`${SUBDOMAIN}/`);
     await expect(page.getByRole("heading", { level: 1, name: "Amara Okafor" })).toBeVisible();
     await expect(page.getByRole("link", { name: "See how I did it" })).toHaveAttribute("href", "/gp-reminders");
@@ -317,12 +334,12 @@ test.describe("Public portfolio", () => {
     expect((await page.goto("/p/nobody-here"))?.status()).toBe(404);
     expect((await page.goto(`${on(baseURL, "admin")}/`))?.status()).toBe(404);
     // A person's host serves their portfolio only: not the app, not the API.
-    expect((await page.goto(`${on(baseURL, "amara")}/api/health`))?.status()).toBe(404);
+    expect((await page.goto(`${on(baseURL, "amara-okafor")}/api/health`))?.status()).toBe(404);
   });
 
-  for (const path of ["/p/amara", "/p/amara/gp-reminders", "/p/amara/library-footfall"]) {
+  for (const path of ["/p/amara-okafor", "/p/amara-okafor/gp-reminders", "/p/amara-okafor/library-footfall"]) {
     test(`no accessibility violations on ${path}`, async ({ page }) => {
-      await seed(page, "amara", "premium");
+      await seed(page, "amara-okafor", "premium");
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();

@@ -122,8 +122,8 @@ test.describe("Profile photo", () => {
 
 test.describe("Link previews", () => {
   test("the glance page and each project have a 1200×630 PNG preview, linked from their metadata", async ({ page }) => {
-    await seedAndSignIn(page, "amara");
-    for (const path of ["/p/amara", "/p/amara/gp-reminders"]) {
+    await seedAndSignIn(page, "amara-okafor");
+    for (const path of ["/p/amara-okafor", "/p/amara-okafor/gp-reminders"]) {
       await page.goto(path);
       const og = await page.locator('meta[property="og:image"]').getAttribute("content");
       expect(og).toBe(`${new URL(page.url()).origin}${path}/preview.png`);
@@ -139,8 +139,8 @@ test.describe("Link previews", () => {
   });
 
   test("on a person's own host the preview address is on that host too", async ({ page, baseURL }) => {
-    await seedAndSignIn(page, "amara");
-    const host = on(baseURL, "amara");
+    await seedAndSignIn(page, "amara-okafor");
+    const host = on(baseURL, "amara-okafor");
     await page.goto(`${host}/gp-reminders`);
     const og = await page.locator('meta[property="og:image"]').getAttribute("content");
     expect(og).toBe(`${host}/gp-reminders/preview.png`);
@@ -151,15 +151,15 @@ test.describe("Link previews", () => {
   });
 
   test("a missing project has no preview", async ({ page }) => {
-    await seedAndSignIn(page, "amara");
-    expect((await page.request.get("/p/amara/not-a-project/preview.png")).status()).toBe(404);
+    await seedAndSignIn(page, "amara-okafor");
+    expect((await page.request.get("/p/amara-okafor/not-a-project/preview.png")).status()).toBe(404);
   });
 });
 
 test.describe("Project page", () => {
   test("shows the checks with the date, and no headline number or catalogue number (decision 0022)", async ({ page }) => {
-    await seedAndSignIn(page, "amara");
-    await page.goto("/p/amara/gp-reminders");
+    await seedAndSignIn(page, "amara-okafor");
+    await page.goto("/p/amara-okafor/gp-reminders");
     await expect(page.getByRole("heading", { level: 1, name: GP.title })).toBeVisible();
     await expect(page.locator("article [data-headline]")).toHaveCount(0);
     await expect(page.locator("article [data-catalogue]")).toHaveCount(0);
@@ -167,8 +167,8 @@ test.describe("Project page", () => {
   });
 
   test("prints as the exhbt alone, with its address", async ({ page }) => {
-    await seedAndSignIn(page, "amara");
-    await page.goto("/p/amara/gp-reminders");
+    await seedAndSignIn(page, "amara-okafor");
+    await page.goto("/p/amara-okafor/gp-reminders");
     await expect(page.getByRole("button", { name: "Save as PDF" })).toBeVisible();
     await expect(page.locator("[data-print-address]")).toBeHidden();
 
@@ -182,7 +182,7 @@ test.describe("Project page", () => {
     await expect(page.getByRole("table", { name: chartsOf(GP)[0]!.title })).toBeAttached();
     await expect(page.getByRole("list", { name: "Can you trust it?" })).toBeVisible();
     await expect(page.locator("[data-print-address]")).toBeVisible();
-    await expect(page.locator("[data-print-address]")).toHaveText("amara.exhbt.co.uk/gp-reminders");
+    await expect(page.locator("[data-print-address]")).toHaveText("amara-okafor.exhbt.co.uk/gp-reminders");
     // One A4 page.
     const pdf = (await page.pdf({ format: "A4" })).toString("latin1");
     expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1);

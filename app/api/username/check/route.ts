@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { usernameProblem } from "@/lib/hosts";
+import { usernameClaimProblem } from "@/lib/hosts";
 import { canClaimUsername, getPlan } from "@/lib/plan";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   if (!user) return reply({ error: "Not signed in" }, 401);
 
   const name = (req.nextUrl.searchParams.get("name") ?? "").trim().toLowerCase();
-  const problem = usernameProblem(name);
+  const problem = usernameClaimProblem(name);
   if (problem) return reply({ ok: false, reason: problem });
 
   const store = getStore();

@@ -39,7 +39,7 @@ const MAX_COUNT = sampleSeeds.length + MORE_TITLES.length;
 
 /**
  * Development only: makes a fictional portfolio so the pages can be seen and tested before the
- * editor exists. /dev/portfolio?username=amara&plan=premium&count=2 → /p/amara.
+ * editor exists. /dev/portfolio?username=amara-okafor&plan=premium&count=2 → /p/amara-okafor.
  * The user is the dev sign-in user for `<username>@example.com` (app/auth/dev), so signing in
  * as that address later edits the same portfolio. Disabled with Supabase or in production.
  *
@@ -60,7 +60,7 @@ const MAX_COUNT = sampleSeeds.length + MORE_TITLES.length;
 export async function GET(req: NextRequest) {
   if (isSupabaseConfigured() || process.env.NODE_ENV === "production") return new NextResponse("Not found", { status: 404 });
   const q = new URL(req.url).searchParams;
-  const username = (q.get("username") ?? "amara").toLowerCase();
+  const username = (q.get("username") ?? "amara-okafor").toLowerCase();
   const planParam = q.get("plan") ?? "premium";
   const plan = planParam as Plan;
   const count = Math.max(0, Math.min(MAX_COUNT, Number(q.get("count") ?? sampleSeeds.length)));
