@@ -278,6 +278,16 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.locator("section#premium").getByText("You’re on the list.")).toBeVisible();
   });
 
+  test("a waitlist email with a mistake is marked as one, with the reason tied to the field", async ({ page }) => {
+    await page.goto("/pricing?preview=waitlist", { waitUntil: "networkidle" });
+    const field = page.locator("#waitlist-pricing-premium");
+    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    await field.fill("wait-at-example");
+    await page.locator("section#premium").getByRole("button", { name: "Join the waitlist" }).click();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAccessibleDescription("Enter a valid email address.");
+  });
+
   test("roadmap appears straight away, clicks through to the gate, and a copy is emailed", async ({ page, browser }) => {
     const email = uniqueEmail("flow");
     await buildRoadmap(page);

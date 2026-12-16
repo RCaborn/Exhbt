@@ -48,6 +48,7 @@ export function WaitlistForm({ source, interest = "max", defaultEmail = "", tone
           defaultValue={defaultEmail}
           placeholder="Your email"
           aria-describedby={`${id}-error`}
+          aria-invalid={state?.error ? true : undefined}
           className="field min-h-12 flex-1 rounded-full px-5"
         />
         <Submit />
