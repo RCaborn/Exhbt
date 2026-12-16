@@ -351,6 +351,13 @@ export interface Store {
   createRoadmap(r: NewRoadmap): Promise<string>;
   countRecentRoadmaps(email: string, hours: number): Promise<number>;
   countRecentByIpHash(ipHash: string, hours: number): Promise<number>;
+  /**
+   * Clears the IP hashes kept longer than `hours` (audit P17): a roadmap's creator_ip_hash, and props.ipHash on events
+   * (an IP hash, or the user id or roadmap kept in its place). Nothing reads one older than 24 hours (lib/ip-hashes.ts).
+   * The Supabase store clears a bounded batch of events each time, so a backlog goes over a few runs. Returns how many
+   * roadmaps and events it cleared.
+   */
+  clearOldIpHashes(hours: number): Promise<{ roadmaps: number; events: number }>;
   claimPendingRoadmaps(email: string, userId: string): Promise<void>;
   /**
    * Gives a roadmap an email when it has none and no owner, so the next sign-in as that address claims it
@@ -799,9 +806,10 @@ async function sbAiUsageOf(db: SupabaseClient, userId: string): Promise<AiUsageR
 
 /**
  * Takes `keys` out of these events' props, in place. Events is append-only (its id is generated always), so rows that
- * come out the same are updated together by id: a person's events take a few requests, not one each.
+ * come out the same are updated together by id: a person's events take a few requests, not one each. `maxUpdates`
+ * caps the requests (the rest wait for the next run); returns how many rows were changed.
  */
-async function sbStripEventKeys(db: SupabaseClient, rows: EventRow[], keys: readonly string[]): Promise<void> {
+async function sbStripEventKeys(db: SupabaseClient, rows: EventRow[], keys: readonly string[], maxUpdates = Infinity): Promise<number> {
   const groups = new Map<string, { props: Record<string, unknown>; ids: number[] }>();
   for (const r of rows) {
     const props = withoutKeys(r.props, keys);
@@ -813,9 +821,11 @@ async function sbStripEventKeys(db: SupabaseClient, rows: EventRow[], keys: read
   }
   const updates: { props: Record<string, unknown>; ids: number[] }[] = [];
   for (const { props, ids } of groups.values()) for (let i = 0; i < ids.length; i += 200) updates.push({ props, ids: ids.slice(i, i + 200) });
-  for (let i = 0; i < updates.length; i += 10) {
-    await Promise.all(updates.slice(i, i + 10).map(async (u) => check(await db.from("events").update({ props: u.props }).in("id", u.ids))));
+  const now = updates.slice(0, maxUpdates);
+  for (let i = 0; i < now.length; i += 10) {
+    await Promise.all(now.slice(i, i + 10).map(async (u) => check(await db.from("events").update({ props: u.props }).in("id", u.ids))));
   }
+  return now.reduce((n, u) => n + u.ids.length, 0);
 }
 
 function supabaseStore(): Store {
@@ -865,6 +875,24 @@ function supabaseStore(): Store {
         .gte("created_at", since(hours));
       if (res.error) throw new Error(res.error.message);
       return res.count ?? 0;
+    },
+    async clearOldIpHashes(hours) {
+      const cutoff = since(hours);
+      const cleared = await db.from("roadmaps").update({ creator_ip_hash: null }, { count: "exact" }).not("creator_ip_hash", "is", null).lt("created_at", cutoff);
+      if (cleared.error) throw new Error(cleared.error.message);
+      // A batch of events at a time, newest first, and at most 20 updates: this runs after a response, on a Worker with a
+      // cap on its requests. Rows with the same props once the hash is out (most: a log-in count keeps nothing else)
+      // go in one update.
+      const rows = check(
+        await db
+          .from("events")
+          .select("id, name, props, created_at")
+          .lt("created_at", cutoff)
+          .not("props->>ipHash", "is", null)
+          .order("id", { ascending: false })
+          .limit(100),
+      ) as EventRow[];
+      return { roadmaps: cleared.count ?? 0, events: await sbStripEventKeys(db, rows, ["ipHash"], 20) };
     },
     async claimPendingRoadmaps(email, userId) {
       const pending = check(
@@ -2157,7 +2185,8 @@ const readCopies = (e: ExhbtRecord): ExhbtRecord => {
   return { ...c, doc: normaliseDoc(c.doc), published: c.published ? normaliseDoc(c.published) : null };
 };
 
-type MemRoadmap = RoadmapRecord & { ipHash: string; marketingOptIn: boolean };
+/** `ipHash` is cleared once the roadmap is older than IP_HASH_KEEP_HOURS (clearOldIpHashes). */
+type MemRoadmap = RoadmapRecord & { ipHash: string | null; marketingOptIn: boolean };
 type Mem = {
   roadmaps: Map<string, MemRoadmap>;
   ideas: Map<string, ProjectIdea[]>;
@@ -2297,6 +2326,23 @@ function memoryStore(): Store {
     },
     async countRecentByIpHash(ipHash, hours) {
       return [...m.roadmaps.values()].filter((r) => r.ipHash === ipHash && recent(hours, r)).length;
+    },
+    async clearOldIpHashes(hours) {
+      const before = Date.now() - hours * 3_600_000;
+      let roadmaps = 0;
+      let events = 0;
+      for (const r of m.roadmaps.values()) {
+        if (r.ipHash === null || Date.parse(r.createdAt) >= before) continue;
+        r.ipHash = null;
+        roadmaps++;
+      }
+      for (const e of m.events) {
+        const props = Date.parse(e.at) < before ? withoutKeys(e.props, ["ipHash"]) : null;
+        if (!props) continue;
+        e.props = props;
+        events++;
+      }
+      return { roadmaps, events };
     },
     async claimPendingRoadmaps(email, userId) {
       const claimed = [...m.roadmaps.values()].filter((r) => r.pendingEmail === email && !r.userId);
