@@ -71,6 +71,26 @@ function checkoutEvent(opts: { id: string; userId: string; customer: string; sub
     },
   });
 }
+/** A signed customer.subscription.deleted: Stripe saying the plan has ended. */
+function endedEvent(opts: { userId: string; customer: string; sub: string }) {
+  const now = NOW();
+  return JSON.stringify({
+    id: unique("evt_end"),
+    object: "event",
+    type: "customer.subscription.deleted",
+    created: now + 1,
+    data: {
+      object: {
+        id: opts.sub,
+        object: "subscription",
+        customer: opts.customer,
+        status: "canceled",
+        metadata: { user_id: opts.userId, plan: "premium" },
+        items: { object: "list", data: [{ id: "si_ref", price: { id: PRICE_PREMIUM }, current_period_end: now }] },
+      },
+    },
+  });
+}
 async function post(request: APIRequestContext, payload: string) {
   const header = Stripe.webhooks.generateTestHeaderString({ payload, secret: SECRET });
   return request.post("/api/stripe/webhook", { data: payload, headers: { "stripe-signature": header, "content-type": "application/json" } });
@@ -233,16 +253,22 @@ test.describe("Referrals (decision 0020)", () => {
     const referred = `${unique("gone")}@example.com`;
     const referredId = `dev-${referred}`;
     await followAndSignIn(page, code, referred);
-    await post(request, checkoutEvent({ id: unique("evt_g"), userId: referredId, customer: unique("cus_g"), sub: unique("sub_g"), amount: 900 }));
+    const customer = unique("cus_g");
+    const sub = unique("sub_g");
+    await post(request, checkoutEvent({ id: unique("evt_g"), userId: referredId, customer, sub, amount: 900 }));
 
     // The referred person's export says they were referred, not by whom.
     const own = (await (await page.request.get("/api/account/export")).json()) as { referralOnYourAccount: Record<string, unknown> | null };
     expect(own.referralOnYourAccount).toMatchObject({ status: "earned" });
     expect(JSON.stringify(own.referralOnYourAccount)).not.toContain(referrer);
 
-    // They delete their account: the earned referral stays for the referrer, with the link to them cleared.
+    // They delete their account: the earned referral stays for the referrer, with the link to them cleared. Deleting
+    // cancels a live plan in Stripe first, which the e2e server can't reach, so here the plan has ended first (Stripe's
+    // signed event; e2e/account-delete.spec.ts covers a live plan).
+    expect((await post(request, endedEvent({ userId: referredId, customer, sub }))).status()).toBe(200);
     const del = await page.request.post("/api/account/delete", { form: { confirm: "yes" }, maxRedirects: 0 });
     expect(del.status()).toBe(303);
+    expect(new URL(del.headers()["location"] ?? "", "http://localhost").search).toBe("?deleted=1");
 
     await page.context().clearCookies();
     await signInAs(page, referrer);

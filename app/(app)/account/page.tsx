@@ -6,6 +6,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
 import { Page, PageSection } from "@/components/ui/Page";
 import { PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements";
 import { referralLink, referralsLive } from "@/lib/referrals";
@@ -22,9 +23,11 @@ import { DeleteAccountForm } from "./DeleteAccountForm";
 
 export const metadata: Metadata = { title: "Account", robots: { index: false } };
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ delete?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/account");
+  // Back from a deletion that stopped because a paid plan could not be cancelled (app/api/account/delete).
+  const planNotCancelled = (await searchParams).delete === "plan";
   const phase2 = isPhase2Enabled();
   const [plan, profile, host] = await Promise.all([
     getPlan(user.id),
@@ -105,8 +108,16 @@ export default async function AccountPage() {
       </PageSection>
 
       <PageSection id="delete" title="Delete account" tone="danger">
+        {planNotCancelled && (
+          <Notice status="error" title="Your account has not been deleted">
+            We couldn&rsquo;t cancel your paid plan, so we deleted nothing. Cancel the plan in{" "}
+            <Link href="/account/billing" className="link">Billing</Link> first, then delete your account here. Or email{" "}
+            <a href="mailto:hello@exhbt.co.uk" className="link">hello@exhbt.co.uk</a> and ask us to delete it.
+          </Notice>
+        )}
         <p>
           This removes your account, your CV text, your roadmaps, your exhbts and every file you uploaded straight away. It cannot be undone.
+          If you pay for a plan, deleting your account cancels it first, so it won&rsquo;t renew.
         </p>
         <DeleteAccountForm />
       </PageSection>

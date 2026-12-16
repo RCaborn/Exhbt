@@ -458,6 +458,11 @@ export interface Store {
   upsertSubscription(sub: SubscriptionRecord): Promise<boolean>;
   /** The person's current subscription (a live one first, else the latest), or null. */
   getSubscription(userId: string): Promise<SubscriptionRecord | null>;
+  /**
+   * Every subscription the person has, newest first (only rows with a subscription id). Deleting an account reads it
+   * to cancel each one Stripe could still charge (lib/account-delete.ts).
+   */
+  listSubscriptions(userId: string): Promise<SubscriptionRecord[]>;
 
   /* uploads and drafts */
   /** How many events with this name this user had in the last `hours`. For per-user limits (AI drafts). */
@@ -1281,6 +1286,9 @@ function supabaseStore(): Store {
       if (!ins.error) return true;
       // Another delivery inserted the row first: compare against it.
       if (ins.error.code === "23505") return newer();
+      // The account is gone (23503: no profile for user_id). Deleting an account cancels its plan in Stripe first, and
+      // its subscription rows go with it, so Stripe's later events about that subscription have nothing to update.
+      if (ins.error.code === "23503") return false;
       throw new Error(ins.error.message);
     },
     async getSubscription(userId) {
@@ -1308,6 +1316,24 @@ function supabaseStore(): Store {
         subscriptionId: r.provider_subscription_id,
         renewsAt: r.renews_at,
       };
+    },
+    async listSubscriptions(userId) {
+      const rows = check(
+        await db
+          .from("subscriptions")
+          .select("user_id, plan, status, provider_customer_id, provider_subscription_id, renews_at")
+          .eq("user_id", userId)
+          .not("provider_subscription_id", "is", null)
+          .order("created_at", { ascending: false }),
+      ) as { user_id: string; plan: Plan; status: string; provider_customer_id: string | null; provider_subscription_id: string; renews_at: string | null }[];
+      return rows.map((r) => ({
+        userId: r.user_id,
+        plan: r.plan,
+        status: r.status,
+        customerId: r.provider_customer_id,
+        subscriptionId: r.provider_subscription_id,
+        renewsAt: r.renews_at,
+      }));
     },
     /* uploads and drafts */
     async countRecentEventsForUser(name, userId, hours) {
@@ -2522,6 +2548,13 @@ function memoryStore(): Store {
     },
     async getSubscription(userId) {
       return liveSubscription(userId);
+    },
+    async listSubscriptions(userId) {
+      // Newest last in insertion order, so newest first is the reverse.
+      return [...m.subscriptions.values()]
+        .filter((x) => x.userId === userId)
+        .reverse()
+        .map((x) => ({ ...x }));
     },
     /* uploads and drafts */
     async countRecentEventsForUser(name, userId, hours) {
