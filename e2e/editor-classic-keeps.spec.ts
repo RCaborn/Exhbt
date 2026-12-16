@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "./editor-test";
 import { SCHEMA_VERSION, text, type ContentSection, type ExhbtDoc, type Section } from "../lib/exhbt/blocks";
-import type { Format } from "../lib/exhbt/formats";
+import { QUOTE_HINT, type Format } from "../lib/exhbt/formats";
 import { tileFromDoc } from "../lib/exhbt/headline";
 import { ExhbtTile } from "../components/exhbt/ExhbtTile";
 import { SEL, waitForSave } from "./editor-classic-helpers";
@@ -351,6 +351,8 @@ test.describe("what decision 0032 writes survives a visit", () => {
   test("words changed here lose the formatting that belonged to the old words, and nothing else changes", async ({ page }) => {
     const { id } = await open(page, "yx", yourWay());
     const before = await stored(page.request, id);
+    // The line about whose words these are, read out with the field (audit T25, Y1).
+    await expect(page.getByLabel("The quote, word for word")).toHaveAccessibleDescription(new RegExp(`^${QUOTE_HINT.replace(/\./g, "\\.")}`));
     // The classic field holds the plain words. New words cannot carry the old words' bold, so it goes with them.
     await page.getByLabel("The quote, word for word").fill("The queue is out of the doorway.");
     await waitForSave(page);

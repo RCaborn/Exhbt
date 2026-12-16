@@ -21,7 +21,6 @@ import {
   type Section,
 } from "../lib/exhbt/blocks";
 import { chartTexts } from "../lib/exhbt/charts";
-import { QUOTE_HINT } from "../lib/exhbt/formats";
 import { legacyGpDoc } from "../lib/exhbt/sample";
 import { moveSection, nextSectionId, sectionLabel } from "../lib/exhbt/sections";
 import { slugify } from "../lib/exhbt/slug";
@@ -303,8 +302,6 @@ test.describe("Sections in the editor", () => {
     // A quote, what I'd do next and a link.
     await addSection(page, "Add a quote");
     await expect(page.getByLabel("The quote, word for word")).toBeFocused();
-    // The line about whose words these are, read out with the field (audit T25, Y1).
-    await expect(page.getByLabel("The quote, word for word")).toHaveAccessibleDescription(new RegExp(`^${QUOTE_HINT.replace(/\./g, "\\.")}`));
     await page.keyboard.type(QUOTE);
     await fillPlain(page, page.getByLabel("Who said it"), "Priya Shah");
     await fillPlain(page, page.getByLabel("Their role (optional)"), "Cafe manager");
