@@ -119,7 +119,8 @@ test("with motion on, the melt never moves or resizes the frame round the page",
   // The frame at rest, in the first look, once the page has hydrated and its faces are in.
   await expect(page.locator(`${RADAR} [data-hydrated=true]`)).toBeAttached();
   await page.evaluate(() => document.fonts.ready.then(() => null));
-  const rest = await page.locator(`${HERO} figure > div`).evaluate((el) => {
+  // The frame is the hero's first figure's box; the page inside it has figures of its own.
+  const rest = await page.locator(`${HERO} figure > div`).first().evaluate((el) => {
     const r = el.getBoundingClientRect();
     return [r.x, r.y + scrollY, r.width, r.height];
   });
@@ -140,7 +141,7 @@ test("with motion on, the melt never moves or resizes the frame round the page",
   expect(frames.at(-1)).toMatchObject({ melting: "", running: [] });
   // A new width lets the window's height go: the page takes its own height there.
   await page.setViewportSize({ width: 1000, height: 900 });
-  const held = page.locator(`${HERO} [inert]`);
+  const held = page.locator(`${HERO} [inert]`).first();
   await expect.poll(() => held.evaluate((el) => (el as HTMLElement).style.height)).toBe("");
   const [windowHeight, pageHeight] = await held.evaluate((el) => [el.getBoundingClientRect().height, el.firstElementChild!.getBoundingClientRect().height]);
   expect(windowHeight).toBeCloseTo(pageHeight!, 0);
@@ -154,7 +155,7 @@ test.describe("at a phone's width", () => {
     await expect(page.locator(`${RADAR} [data-hydrated=true]`)).toBeAttached();
     await page.evaluate(() => document.fonts.ready.then(() => null));
     const box = () =>
-      page.locator(`${HERO} figure > div`).evaluate((el) => {
+      page.locator(`${HERO} figure > div`).first().evaluate((el) => {
         const r = el.getBoundingClientRect();
         return [r.x, r.y + scrollY, r.width, r.height];
       });
