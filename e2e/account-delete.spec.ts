@@ -4,9 +4,9 @@ import { cancelPlans, plansToCancel } from "../lib/account-delete";
 import type { SubscriptionRecord } from "../lib/store";
 
 // Deleting an account (app/api/account/delete). A paid plan is cancelled in Stripe before anything is deleted, and
-// when it can't be, nothing is deleted. The e2e server has dummy Stripe keys and can't reach Stripe, so here a live
-// plan can never be cancelled: the route tests cover that stop and the plain deletion, and the unit tests cover
-// cancelPlans with a stand-in for Stripe, which is the only way to see a cancel succeed without calling Stripe.
+// when it can't be, nothing is deleted. No test calls Stripe: the e2e server cancels through a recorded stand-in
+// (EXHBT_STRIPE_CANCEL_TEST in playwright.config.ts, lib/account-delete.ts), which can't cancel a subscription with
+// "refuse" in its id and cancels any other. The unit tests cover cancelPlans with stand-ins of their own.
 
 const SECRET = "whsec_test"; // must match playwright.config.ts
 const PRICE_PREMIUM = "price_test_premium";
@@ -62,6 +62,19 @@ async function deleteAccount(page: Page) {
 
 type Export = { subscriptions: { subscriptionId: string; status: string }[] };
 const exported = async (page: Page) => (await (await page.request.get("/api/account/export")).json()) as Export;
+/** The subscriptions the stand-in for Stripe has cancelled (app/dev/plan-cancels). */
+const cancelled = async (page: Page) => ((await (await page.request.get("/dev/plan-cancels")).json()) as { cancelled: string[] }).cancelled;
+
+/** An exhbt's unsent changes, as the editor keeps them in this browser (components/editor/useAutosave.ts). */
+const UNSENT = "exhbt-backup:unsent-exhbt";
+const keepUnsent = (page: Page) => page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ doc: { title: "Unsent words" }, at: Date.now() })), UNSENT);
+const unsentKept = (page: Page) => page.evaluate((k) => localStorage.getItem(k) !== null, UNSENT);
+
+/** Delete my account, through the form on the account page. */
+async function pressDelete(page: Page) {
+  await page.getByLabel("I understand this deletes everything.").check();
+  await page.getByRole("button", { name: "Delete my account" }).click();
+}
 
 test.describe("Deleting an account with a paid plan", () => {
   test("only a Stripe subscription in a live status is cancelled", () => {
@@ -121,19 +134,23 @@ test.describe("Deleting an account with a paid plan", () => {
     expect(called).toEqual([]);
   });
 
-  test("a plan that can't be cancelled stops the deletion, and the account page says what to do", async ({ page, request }) => {
+  test("a plan that can't be cancelled stops the deletion, keeps this browser's unsent work, and the account page says what to do", async ({ page, request }) => {
     const email = `${unique("paid")}@example.com`;
     const userId = `dev-${email}`;
-    const sub = unique("sub_delete");
+    // The stand-in for Stripe can't cancel this one.
+    const sub = unique("sub_refuse");
     const created = Math.floor(Date.now() / 1000);
     await signIn(page, email);
     expect((await postSigned(request, subscriptionEvent("customer.subscription.updated", { userId, sub, status: "active", created }))).status()).toBe(200);
 
-    // Stripe can't be reached with the e2e server's dummy key, so the cancel fails and nothing is deleted.
-    expect(await deleteAccount(page)).toBe("/account?delete=plan#delete");
+    // The cancel fails, so nothing is deleted: not the account, not the plan, and not the unsent work kept in this browser.
+    await keepUnsent(page);
+    await pressDelete(page);
+    await page.waitForURL(/\/account\?delete=plan#delete$/);
+    expect(await unsentKept(page)).toBe(true);
     expect((await exported(page)).subscriptions).toEqual([expect.objectContaining({ subscriptionId: sub, status: "active" })]);
+    expect(await cancelled(page)).not.toContain(sub);
 
-    await page.goto("/account?delete=plan#delete");
     const notice = page.getByRole("alert").filter({ hasText: "Your account has not been deleted" });
     await expect(notice).toBeVisible();
     await expect(notice).toContainText("We couldn’t cancel your paid plan, so we deleted nothing.");
@@ -141,16 +158,57 @@ test.describe("Deleting an account with a paid plan", () => {
     await expect(notice.getByRole("link", { name: "hello@exhbt.co.uk" })).toHaveAttribute("href", "mailto:hello@exhbt.co.uk");
     await expect(page.getByText("If you pay for a plan, deleting your account cancels it first, so it won’t renew.")).toBeVisible();
 
-    // Once Stripe says the plan has ended, there is nothing to cancel and the deletion goes through.
+    // Tried again from the notice's own address: refused again, and the page is loaded afresh with the new answer.
+    await page.evaluate(() => Object.assign(window, { __beforeTry: true }));
+    await pressDelete(page);
+    // Read while the page reloads, the old page's answer is "not yet".
+    await expect.poll(() => page.evaluate(() => "__beforeTry" in window).catch(() => true)).toBe(false);
+    await expect(notice).toBeVisible();
+    expect(await unsentKept(page)).toBe(true);
+
+    // Once Stripe says the plan has ended, there is nothing to cancel and the deletion goes through, unsent work and all.
     const ended = subscriptionEvent("customer.subscription.deleted", { userId, sub, status: "canceled", created: created + 1 });
     expect((await postSigned(request, ended)).status()).toBe(200);
-    expect(await deleteAccount(page)).toBe("/?deleted=1");
+    await pressDelete(page);
+    await page.waitForURL(/\/\?deleted=1$/);
+    expect(await unsentKept(page)).toBe(false);
 
     // Gone: the same address logs in to an empty account.
     await page.context().clearCookies();
     await signIn(page, email);
     expect((await exported(page)).subscriptions).toEqual([]);
     await expect(page.getByRole("alert").filter({ hasText: "Your account has not been deleted" })).toHaveCount(0);
+  });
+
+  test("a live plan is cancelled first, then the account is deleted", async ({ page, request }) => {
+    const email = `${unique("live")}@example.com`;
+    const userId = `dev-${email}`;
+    const sub = unique("sub_live");
+    await signIn(page, email);
+    const created = Math.floor(Date.now() / 1000);
+    expect((await postSigned(request, subscriptionEvent("customer.subscription.updated", { userId, sub, status: "active", created }))).status()).toBe(200);
+    expect((await exported(page)).subscriptions).toEqual([expect.objectContaining({ subscriptionId: sub, status: "active" })]);
+
+    expect(await deleteAccount(page)).toBe("/?deleted=1");
+    expect(await cancelled(page)).toContain(sub);
+    await page.context().clearCookies();
+    await signIn(page, email);
+    expect((await exported(page)).subscriptions).toEqual([]);
+  });
+
+  test("a deletion that doesn't reach the server keeps this browser's unsent work and says so; the next try works", async ({ page }) => {
+    const email = `${unique("offline")}@example.com`;
+    await signIn(page, email);
+    await keepUnsent(page);
+    await page.route("**/api/account/delete", (route) => route.abort("internetdisconnected"));
+    await pressDelete(page);
+    await expect(page.getByRole("alert").filter({ hasText: "reach the server" })).toHaveText("We couldn’t reach the server. Check your connection and try again.");
+    expect(await unsentKept(page)).toBe(true);
+
+    await page.unroute("**/api/account/delete");
+    await page.getByRole("button", { name: "Delete my account" }).click();
+    await page.waitForURL(/\/\?deleted=1$/);
+    expect(await unsentKept(page)).toBe(false);
   });
 
   test("with no paid plan, the account is deleted as before", async ({ page }) => {

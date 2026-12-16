@@ -6,7 +6,8 @@ import type { SubscriptionRecord } from "./store";
  * be cancelled stops the deletion: the caller deletes nothing and the account page says what to do.
  *
  * Pure (Stripe is passed in as `cancel`), so e2e/account-delete.spec.ts tests the decisions directly. The route passes
- * LIVE_SUBSCRIPTION_STATUSES (lib/store.ts), isStripeConfigured() and stripe().subscriptions.cancel (lib/stripe.ts).
+ * LIVE_SUBSCRIPTION_STATUSES (lib/store.ts), isStripeConfigured() and stripe().subscriptions.cancel (lib/stripe.ts), or in
+ * the e2e tests the stand-in below.
  */
 
 /** A Stripe subscription id. A complimentary plan's id starts comp_ (decision 0021): it lives in our table only. */
@@ -52,4 +53,24 @@ function describe(e: unknown): string {
   const code = typeof err.code === "string" ? ` (${err.code})` : "";
   const message = typeof err.message === "string" ? err.message : String(e);
   return `${type}${code}: ${message}`;
+}
+
+/**
+ * Tests only: the e2e server sets EXHBT_STRIPE_CANCEL_TEST=1 (playwright.config.ts), and the route then cancels through
+ * standInCancel instead of Stripe, so no test calls Stripe. Ignored in production and with Supabase, as the referrals'
+ * stand-in is (lib/referrals.ts).
+ */
+export const cancelStandInOn = (supabaseConfigured: boolean) =>
+  process.env.NODE_ENV !== "production" && process.env.EXHBT_STRIPE_CANCEL_TEST === "1" && !supabaseConfigured;
+
+const stub = globalThis as unknown as { __exhbtCancelledPlans?: string[] };
+/** The subscriptions the stand-in has cancelled since the server started (app/dev/plan-cancels reads them). */
+export const standInCancelled = () => (stub.__exhbtCancelledPlans ??= []);
+
+/** Stripe's cancel, stood in for: a subscription id with "refuse" in it can't be cancelled, and any other is, and is recorded. */
+export async function standInCancel(subscriptionId: string): Promise<void> {
+  if (subscriptionId.includes("refuse")) {
+    throw Object.assign(new Error(`The stand-in for Stripe refuses ${subscriptionId}.`), { type: "StripeConnectionError" });
+  }
+  standInCancelled().push(subscriptionId);
 }
