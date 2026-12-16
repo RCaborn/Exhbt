@@ -24,10 +24,11 @@ export function BagMarker() {
   );
 }
 
-export function SkillHighlights({ up, bag }: { up: string[]; bag: string[] }) {
+/** `className` places the lists (a gap above them by default); the radar stacks both views' lists in one place. */
+export function SkillHighlights({ up, bag, className = "mt-6" }: { up: string[]; bag: string[]; className?: string }) {
   if (up.length === 0 && bag.length === 0) return null;
   return (
-    <div className="mt-6 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
+    <div className={`grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] ${className}`}>
       {up.length > 0 && <Group title="Level up next" marker={<UpMarker />} skills={up} />}
       {bag.length > 0 && <Group title="In the bag" marker={<BagMarker />} skills={bag} />}
     </div>

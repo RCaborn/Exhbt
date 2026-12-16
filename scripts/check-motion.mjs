@@ -46,6 +46,9 @@ const BASELINE = {
   // Home's looks melt (decision 0035): the page in the frame is named while it melts, if the browser can and
   // reduced motion is not asked for.
   "components/home/LookPreview.tsx": { startViewTransition: 2, viewTransitionName: 1 },
+  // Your shape on the skill radar travels when Now or After is pressed (decision 0035): a copy over the real shape,
+  // with SVG's own animation, never drawn under reduced motion.
+  "components/charts/SkillRadar.tsx": { "<animate>": 1, "beginElement()": 1 },
   // The Button's hover and press move only what --exhbt-button-moves names.
   "themes/exhbt/exhbtTheme.ts": { "transitionProperty:": 1 },
   // Add an exhbt: a way or a layout lifts under the pointer; a part of the drafting picture fills as it is drafted.
