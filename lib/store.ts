@@ -235,6 +235,10 @@ export type EventName =
   | "login_link_sent_pair"
   | "login_attempt_pair"
   | "subscription_changed"
+  // Billing's tick before Checkout (app/(app)/account/billing/actions.ts): the person asked for their plan to start as
+  // soon as they've paid, inside the days they have to change their mind (reg 36(1) of the Consumer Contracts
+  // Regulations 2013). props: plan, price (as Billing showed it) and terms (the terms' date, lib/legal.ts).
+  | "start_now_requested"
   | "username_claimed"
   | "exhbt_drafted"
   | "file_uploaded"

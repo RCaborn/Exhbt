@@ -17,6 +17,17 @@ export type LegalKey = keyof typeof LEGAL_UPDATED;
  */
 export const CHANGE_OF_MIND_DAYS = 14;
 
+/**
+ * The tick on Billing directly above the plan buttons: the express request to start a plan inside the days to change
+ * your mind, which reg 36(1) of the Consumer Contracts Regulations 2013 asks for before a service starts. Checkout is
+ * not started without it (startCheckout in app/(app)/account/billing/actions.ts).
+ */
+export const START_NOW_REQUEST = `Start my plan as soon as I’ve paid. I can still cancel within ${CHANGE_OF_MIND_DAYS} days for a full refund.`;
+
+/** What Billing says beside the tick when a plan button was pressed without it. */
+export const START_NOW_NEEDED =
+  "We can only start your plan straight away if you ask us to, so tick the box and choose your plan again. Nothing was charged.";
+
 /** "16 December 2026" */
 export const legalUpdatedLabel = (key: LegalKey) =>
   new Date(`${LEGAL_UPDATED[key]}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });

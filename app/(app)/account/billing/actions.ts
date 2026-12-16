@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
-import type { Plan } from "@/lib/entitlements";
+import { priceEach, type Plan } from "@/lib/entitlements";
 import { getCurrentUser, siteOrigin } from "@/lib/auth";
+import { LEGAL_UPDATED } from "@/lib/legal";
 import { checkoutPriceProblem, publicStripeReason } from "@/lib/payments";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES, setPlanForDevelopment } from "@/lib/store";
@@ -28,8 +29,11 @@ async function signedIn() {
   return user;
 }
 
-/** Sends the person to Stripe Checkout for a paid plan. The webhook records the result. */
-export async function startCheckout(plan: PaidPlan) {
+/**
+ * Sends the person to Stripe Checkout for a paid plan. The webhook records the result. Billing's one form posts here
+ * for the plan whose button was pressed, with its tick (START_NOW_REQUEST in lib/legal.ts) as `startNow`.
+ */
+export async function startCheckout(plan: PaidPlan, form: FormData) {
   const user = await signedIn();
   // The one owner of whether anyone can pay (lib/stripe.ts paymentsOpen): the keys alone are not enough, since the price
   // ids may still be wrangler.jsonc's placeholders, which Stripe cannot sell. Billing draws no plan to choose then.
@@ -42,6 +46,14 @@ export async function startCheckout(plan: PaidPlan) {
   const existing = await store.getSubscription(user.id);
   // Already paying: changes go through the portal, so nobody ends up with two subscriptions.
   if (existing && LIVE_SUBSCRIPTION_STATUSES.includes(existing.status)) redirect(`${PAGE}?status=already`);
+
+  // A plan starts as soon as it's paid for, inside the days the buyer has to change their mind, so they must ask for
+  // that first (reg 36(1) of the Consumer Contracts Regulations 2013): the tick above the plan buttons. Without it
+  // nothing goes to Stripe, and Billing says why beside the tick. The native box posts "on" when ticked.
+  if (!(form instanceof FormData) || form.get("startNow") !== "on") redirect(`${PAGE}?status=agree#start-now`);
+  // The record of that request: the plan, its price as Billing showed it, and the date of the terms it was made under.
+  // None of it is sent to Stripe.
+  await store.logEvent("start_now_requested", user.id, { plan, price: priceEach(plan), terms: LEGAL_UPDATED.terms });
 
   const origin = await siteOrigin();
   await store.logEvent("upgrade_clicked", user.id, { plan, from: "billing" });

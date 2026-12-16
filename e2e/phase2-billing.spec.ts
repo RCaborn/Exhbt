@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import Stripe from "stripe";
-import { PLAN_NAMES, PRICES, billingPeriod } from "../lib/entitlements";
+import { PLAN_NAMES, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
+import { CHANGE_OF_MIND_DAYS, START_NOW_NEEDED, START_NOW_REQUEST } from "../lib/legal";
 
 // Must match the webServer env in playwright.config.ts.
 const SECRET = "whsec_test";
@@ -12,6 +13,13 @@ async function signIn(page: Page, email: string) {
   await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=/account/billing`);
   await expect(page.getByRole("heading", { level: 1, name: "Billing" })).toBeVisible();
 }
+
+/** Billing's line under "Your plan" for a live subscription that isn't behind on a payment (audit L21). */
+const PAID_UP_TO = /^Paid up to \d{1,2} [A-Z][a-z]+ \d{4}\. It renews then unless you['’]ve cancelled\.$/;
+
+/** The signed-in person's events of one name, with their props (app/dev/measure). */
+const eventsOf = async (page: Page, name: string): Promise<{ props: Record<string, unknown> }[]> =>
+  ((await (await page.request.get(`/dev/measure?events=${name}`)).json()) as { events: { props: Record<string, unknown> }[] }).events;
 
 /** A hand-built subscription event, so the webhook needs no call to Stripe's API. */
 function subscriptionEvent(type: string, userId: string, status: string) {
@@ -94,7 +102,9 @@ test.describe("Billing (Phase 2)", () => {
 
     await signIn(page, "billing@example.com");
     await expect(page.getByTestId("current-plan")).toHaveText("Premium");
-    await expect(page.getByText(/^Renews on /)).toBeVisible();
+    // Changed on purpose (L21): "Renews on <date>" stayed after a cancel in Stripe's page, so Billing says what stays true.
+    await expect(page.getByText(PAID_UP_TO)).toBeVisible();
+    await expect(page.getByText(/Renews on/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Manage billing" })).toBeVisible();
 
     expect((await postSigned(request, subscriptionEvent("customer.subscription.deleted", userId, "canceled"))).status()).toBe(200);
@@ -110,7 +120,8 @@ test.describe("Billing (Phase 2)", () => {
 
     await signIn(page, "invoice@example.com");
     await expect(page.getByTestId("current-plan")).toHaveText("Premium");
-    await expect(page.getByText(/^Renews on /)).toBeVisible();
+    // Changed on purpose (L21), as above.
+    await expect(page.getByText(PAID_UP_TO)).toBeVisible();
 
     expect((await postSigned(request, invoiceEvent("invoice.payment_failed", userId, "past_due", paidAt + 1))).status()).toBe(200);
     await page.reload();
@@ -145,6 +156,63 @@ test.describe("Billing (Phase 2)", () => {
     await expect(page.getByRole("heading", { name: "Put your portfolio online" })).toHaveCount(0);
     await page.goto("/account/billing?status=success");
     await expect(page.getByRole("status").filter({ hasText: `You're on ${PLAN_NAMES.premium}. Next: choose your address, then publish.` })).toBeVisible();
+  });
+
+  test("the price, renewal, cancelling and refund words and a required tick come directly above the plan buttons; Choose without the tick starts nothing", async ({ page }) => {
+    await signIn(page, `billing-tick-${Date.now()}@example.com`);
+    // Hydrated (the header's menu and the form are one React root), so a tick is React's and stays.
+    await expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
+    const change = page.locator('section[aria-labelledby="change"]');
+    const words = change.locator("[data-plan-terms]");
+    await expect(words).toHaveText(
+      `${PLAN_NAMES.premium} is ${priceEach("premium")} and ${PLAN_NAMES.max} is ${priceEach("max")}, paid by card through Stripe. ` +
+        "Your plan renews automatically until you cancel, and you can cancel here at any time. " +
+        `Change your mind within ${CHANGE_OF_MIND_DAYS} days of your first payment and we’ll refund it in full. ` +
+        "The terms say how cancelling and refunds work.",
+    );
+    await expect(words.getByRole("link", { name: "terms", exact: true })).toHaveAttribute("href", "/legal/terms#cancelling");
+    const tick = change.getByRole("checkbox", { name: START_NOW_REQUEST });
+    await expect(tick).not.toBeChecked();
+    await expect(tick).toHaveAttribute("aria-required", "true");
+    // The label carries Astryx's "Required" mark after the words, so it is found by what it contains.
+    const label = change.locator("label").filter({ hasText: START_NOW_REQUEST });
+    const buttons = (["premium", "max"] as const).map((p) => change.getByRole("button", { name: `Choose ${PLAN_NAMES[p]}`, exact: true }));
+
+    // The words, then the tick, then both plan buttons, on a wide window and on a phone, with nothing past the edge.
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 664 }]) {
+      await page.setViewportSize(size);
+      const w = (await words.boundingBox())!;
+      const t = (await label.boundingBox())!;
+      expect(t.y).toBeGreaterThanOrEqual(w.y + w.height);
+      for (const button of buttons) {
+        const b = (await button.boundingBox())!;
+        expect(b.y).toBeGreaterThanOrEqual(t.y + t.height);
+        expect(b.x + b.width).toBeLessThanOrEqual(size.width);
+      }
+      expect(w.x + w.width).toBeLessThanOrEqual(size.width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Ticked, the form carries what the action asks for (startCheckout reads startNow). A ticked press is not made
+    // here: it would go on to Stripe.
+    const form = change.locator("form", { has: tick });
+    const startNow = () => form.evaluate((f) => new FormData(f as HTMLFormElement).get("startNow"));
+    await tick.check();
+    expect(await startNow()).toBe("on");
+    await tick.uncheck();
+    expect(await startNow()).toBeNull();
+
+    // Unticked, Choose goes back to Billing, which says why beside the tick, and nothing is recorded or charged.
+    await buttons[0]!.click();
+    await page.waitForURL(/\/account\/billing\?status=agree(#start-now)?$/);
+    const refusal = change.getByRole("alert").filter({ hasText: START_NOW_NEEDED });
+    await expect(refusal).toBeVisible();
+    await expect(refusal).toBeInViewport();
+    await expect(page.getByText(START_NOW_NEEDED)).toHaveCount(1);
+    await expect(tick).not.toBeChecked();
+    expect(await eventsOf(page, "start_now_requested")).toEqual([]);
+    for (const button of buttons) await expect(button).toBeVisible();
   });
 
   test("no accessibility violations on /account/billing", async ({ page }) => {
