@@ -4,13 +4,16 @@ import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 /*
  * Movement that answers (decision 0035): Home's looks melt into each other and your shape on the skill radar travels,
  * each only when pressed. With reduced motion asked for, nothing moves at all. Choosing a look never moves or resizes
- * the frame round the page (from the first choice its window keeps the height it had, until its width changes), and
- * the travel moves nothing round the radar. The test tagged @safari also runs in Safari's engine (the `safari` project in playwright.config.ts).
+ * the frame round the page (from the first choice its window keeps the height it had, until its width changes; on
+ * paper it takes the page's own height), and the travel moves nothing round the radar. The test tagged @safari also
+ * runs in Safari's engine (the `safari` project in playwright.config.ts).
  */
 
 const HERO = "section[aria-labelledby=hero]";
 const RADAR = "section[aria-labelledby=gaps-example]";
 const [, FIRST, NEXT] = PORTFOLIO_THEMES.map((t) => t.id) as [string, string, string];
+/** The dark look: paper redraws its page light (printStyle in components/portfolio/themeFonts.ts), but not the window round it. */
+const NIGHT = PORTFOLIO_THEMES.find((t) => t.look === "night")!.id;
 
 /** A look's label (its radio is visually hidden inside it). */
 const look = (page: Page, id: string) => page.locator(`${HERO} label`, { has: page.locator(`input[name=home-look][value="${id}"]`) });
@@ -145,6 +148,29 @@ test("with motion on, the melt never moves or resizes the frame round the page",
   await expect.poll(() => held.evaluate((el) => (el as HTMLElement).style.height)).toBe("");
   const [windowHeight, pageHeight] = await held.evaluate((el) => [el.getBoundingClientRect().height, el.firstElementChild!.getBoundingClientRect().height]);
   expect(windowHeight).toBeCloseTo(pageHeight!, 0);
+});
+
+test("on paper the window takes the page's own height, and back on screen it holds the height it had", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(`${RADAR} [data-hydrated=true]`)).toBeAttached();
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+  const box = () =>
+    page.locator(`${HERO} figure > div`).first().evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.x, r.y + scrollY, r.width, r.height];
+    });
+  const held = page.locator(`${HERO} [inert]`).first();
+  const rest = await box();
+  await choose(page, NIGHT);
+  // Printed (or saved as a PDF), the layout is narrower and its type smaller, so the page is not the height held on
+  // screen. The window still holds that height, but paper lets it go: no band of the look's ground under the page.
+  await page.emulateMedia({ media: "print" });
+  expect(await held.evaluate((el) => (el as HTMLElement).style.height)).not.toBe("");
+  const [windowHeight, pageHeight] = await held.evaluate((el) => [el.getBoundingClientRect().height, el.firstElementChild!.getBoundingClientRect().height]);
+  expect(windowHeight).toBeCloseTo(pageHeight!, 0);
+  // Back on screen the frame is the box it was at rest, held height and all.
+  await page.emulateMedia({ media: "screen" });
+  expect(await box()).toEqual(rest);
 });
 
 test.describe("at a phone's width", () => {

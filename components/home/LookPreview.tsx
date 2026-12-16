@@ -36,7 +36,8 @@ const MELT = "home-look";
  * a shorter one shows its own ground below, as a browser window would. So the frame's box is the same in
  * every look, before, during and after a melt, and nothing under the picture moves. When the window's
  * width changes (a phone turned on its side, a browser made narrower) it lets the height go, the page
- * takes its own height at the new width, and the next choice holds that one. Without View
+ * takes its own height at the new width, and the next choice holds that one. On paper the window takes
+ * the page's own height (Preview), so a printout has no band of the look's ground under the page. Without View
  * Transitions, or with reduced motion asked for (the site's CSS rule for it does not reach them), the
  * look changes at once.
  */

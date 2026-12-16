@@ -37,14 +37,18 @@ export function Preview({
   shadow?: "pack" | "work";
   /** The window the page is drawn in, for a picture that changes (Home's looks melt in it). */
   windowRef?: React.Ref<HTMLDivElement>;
-  /** The window's own style: Home's looks hold its height and paint the look's ground in it. */
+  /**
+   * The window's own style: Home's looks hold its height and paint the look's ground in it. On paper the window
+   * takes the page's own height (`print:h-auto!` beats the held one): the print layout is narrower and its type
+   * smaller, so a height held on screen would print a band of the look's ground under the page.
+   */
   windowStyle?: React.CSSProperties;
 }) {
   return (
     <figure className="m-0 min-w-0">
       <figcaption className="sr-only">{label}</figcaption>
       <BrowserFrame url={url} shadow={shadow}>
-        <div ref={windowRef} inert aria-hidden className={`overflow-hidden ${crop}`} style={windowStyle}>
+        <div ref={windowRef} inert aria-hidden className={`overflow-hidden ${crop} print:h-auto!`} style={windowStyle}>
           <div className={className}>{children}</div>
         </div>
       </BrowserFrame>
