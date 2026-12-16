@@ -130,9 +130,9 @@ export default function WhatIsAnExhbt() {
               seal to say those checks ran.
             </p>
             <p>
-              An originality check on publish is coming soon. Until it arrives, no exhbt shows that tick. And the
-              checks don&rsquo;t grade your work or confirm your results with anyone else; an exhbt is organised
-              evidence to ask you about, not a reference.
+              There is no originality check yet, and no exhbt claims one. And the checks don&rsquo;t grade your
+              work or confirm your results with anyone else; an exhbt is organised evidence to ask you about, not a
+              reference.
             </p>
           </div>
         </div>

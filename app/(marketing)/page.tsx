@@ -289,7 +289,7 @@ export default async function Home() {
           {!ORIGINALITY_CHECK_LIVE && (
             <p className="mt-8 flex flex-wrap items-center gap-2 text-graphite">
               <span className="chip">Coming soon</span>
-              An originality check when you publish, on {PLAN_NAMES.premium} and {PLAN_NAMES.max}.
+              An originality check when you publish. It isn&rsquo;t part of {PLAN_NAMES.premium} or {PLAN_NAMES.max} yet.
             </p>
           )}
           <p className="mt-4 text-graphite">

@@ -32,8 +32,9 @@ type Entitlements = {
   storageMbTotal: number;
   /**
    * An originality check when an exhbt is published. Part of Premium and Max; not built yet (Rory, 12 Nov 2026:
-   * "will be there, just not sorting it now"). Until ORIGINALITY_CHECK_LIVE, it's sold as coming soon
-   * and no exhbt shows the tick.
+   * "will be there, just not sorting it now"). Until ORIGINALITY_CHECK_LIVE, no plan's list names it (audit H3:
+   * nothing unbuilt in a list of what is bought), the home page's note says it isn't part of the plans yet, and no
+   * exhbt shows the tick.
    */
   originalityCheck: boolean;
   /**
@@ -126,7 +127,7 @@ export const PLAN_NAMES: Record<Plan, string> = {
   institutional: "Universities",
 };
 
-/** Flip to true once the originality check runs on publish. Until then, copy says "coming soon". */
+/** Flip to true once the originality check runs on publish. Until then it is in no plan's list (planFeatures). */
 export const ORIGINALITY_CHECK_LIVE = false;
 
 /**
@@ -228,9 +229,7 @@ export function planFeatures(plan: "free" | "premium" | "max"): string[] {
       return [
         `${exhbtCount(e.exhbts, true)} on ${link}`,
         ...(e.drafting ? ["Drafted for you from your files, then yours to edit"] : []),
-        ...(e.originalityCheck
-          ? [ORIGINALITY_CHECK_LIVE ? "An originality check when you publish" : "An originality check when you publish (coming soon)"]
-          : []),
+        ...(e.originalityCheck && ORIGINALITY_CHECK_LIVE ? ["An originality check when you publish"] : []),
         refreshes(e.roadmapsPer30Days),
         ...(e.savedIdeas ? [SAVED_IDEAS_LINE] : []),
         looksLine(e.portfolioThemes),
@@ -241,9 +240,7 @@ export function planFeatures(plan: "free" | "premium" | "max"): string[] {
         `${exhbtCount(e.exhbts, true)} on ${link}`,
         ...(e.jobLinks ? [jobLinksLine()] : []),
         ...(e.drafting ? ["Drafted for you from your files, then yours to edit"] : []),
-        ...(e.originalityCheck
-          ? [ORIGINALITY_CHECK_LIVE ? "An originality check when you publish" : "An originality check when you publish (coming soon)"]
-          : []),
+        ...(e.originalityCheck && ORIGINALITY_CHECK_LIVE ? ["An originality check when you publish"] : []),
         refreshes(e.roadmapsPer30Days),
         ...(e.savedIdeas ? [SAVED_IDEAS_LINE] : []),
         looksLine(e.portfolioThemes),

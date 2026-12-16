@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import Stripe from "stripe";
-import { ENTITLEMENTS, PLAN_NAMES, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
+import { ENTITLEMENTS, ORIGINALITY_CHECK_LIVE, PLAN_NAMES, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
 import { ADD, DRAFT_WITH_AI } from "./add-exhbt";
 import { openPublishSheet, signInAs, startFromScratch } from "./editor";
 import { uniqueBytes } from "./unique-bytes";
@@ -98,7 +98,7 @@ test.describe("Upgrade at the point of need", () => {
 });
 
 test.describe("Pricing with Phase 2 on", () => {
-  test("three plans with prices from entitlements, Choose buttons, and coming soon where not built", async ({ page }) => {
+  test("three plans with prices from entitlements, Choose buttons, and nothing unbuilt in a plan's list", async ({ page }) => {
     await page.goto("/pricing");
     for (const tier of [PLAN_NAMES.free, PLAN_NAMES.premium, PLAN_NAMES.max]) {
       await expect(page.getByRole("heading", { level: 2, name: tier, exact: true })).toBeVisible();
@@ -107,7 +107,8 @@ test.describe("Pricing with Phase 2 on", () => {
       const card = page.locator(`section#${p}`);
       await expect(card).toContainText(`${PRICES[p]}a ${billingPeriod(p)}`);
       await expect(card.getByRole("link", { name: `Choose ${PLAN_NAMES[p]}` })).toHaveAttribute("href", "/account/billing");
-      await expect(card.getByText("An originality check when you publish (coming soon)")).toBeVisible();
+      // In a plan's list only once it runs (audit H3); until then the home page's note says it isn't part of the plans yet.
+      await expect(card.getByText(/An originality check when you publish/)).toHaveCount(ORIGINALITY_CHECK_LIVE ? 1 : 0);
       await expect(card.getByText("Join the waitlist")).toHaveCount(0);
     }
     await expect(page.locator("section#max").getByText(/best fits$/)).toBeVisible();
