@@ -146,6 +146,15 @@ const SATIN = {
   // its deepest point (#F6FEFB) is 4.71:1, graphite 10.1:1, ink 18.7:1.
   "--exhbt-finish-ground": `linear-gradient(180deg, color-mix(in srgb, ${MINT} 5%, ${WHITE}) 0%, ${WHITE} 72%)`,
 };
+/**
+ * The work shadow (decision 0035): the work in its frame on a marketing page, and nothing else. Deeper and longer
+ * than the pack shadow, so the page in the frame stands on the page: a hairline under its edge, a close shadow, a
+ * wide soft one and a long one that falls below it, all ink at a low alpha. The app's screens that show the same
+ * frame keep the pack shadow. components/home/BrowserFrame.tsx is the one file that reads it
+ * (scripts/check-raised.mjs).
+ */
+const WORK_SHADOW =
+  "0 1px 0 rgb(14 15 18 / 0.07), 0 3px 8px -2px rgb(14 15 18 / 0.08), 0 10px 30px rgb(14 15 18 / 0.07), 0 28px 48px -20px rgb(14 15 18 / 0.24)";
 /** A button nobody can press takes no light and no shadow (Astryx takes its own overlays off it too). */
 const OFF = ':is(:disabled,[aria-disabled="true"])';
 /** Astryx's overlays, said again where the top light takes the button's background image. */
@@ -208,6 +217,8 @@ export const exhbtTheme = defineTheme({
     "--exhbt-gutter": "clamp(1rem, 4vw, 2rem)",
     // The light satin finish (decision 0034). SATIN, above, says what each is.
     ...SATIN,
+    // The work in its frame on a marketing page (decision 0035; WORK_SHADOW, above).
+    "--exhbt-shadow-work": WORK_SHADOW,
   },
 
   // The site is light only, so both halves of each pair are the light value.
@@ -246,8 +257,9 @@ export const exhbtTheme = defineTheme({
     "--radius-page": "28px",
     "--radius-chat": "28px",
 
-    // Shadows. In the flow of a page the work (a person's page in its frame) takes --shadow-high, the
-    // site's shadow-pack; a button, a card and the top bar take the satin finish's soft shadows, which
+    // Shadows. In the flow of a page the work (a person's page in its frame) takes the pack shadow
+    // (shadow-pack, app/globals.css), and on a marketing page the work shadow (WORK_SHADOW, above;
+    // decision 0035); a button, a card and the top bar take the satin finish's soft shadows, which
     // are the theme's own tokens (SATIN, above; decision 0034). Low and medium are for what floats
     // over the page for a moment: menus and popovers (low), toasts (medium). Dialogs and sheets take high.
     "--shadow-low": "0 1px 2px rgb(14 15 18 / 0.06), 0 6px 16px rgb(14 15 18 / 0.08)",

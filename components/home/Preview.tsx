@@ -10,6 +10,9 @@ import { BrowserFrame } from "./BrowserFrame";
  * lays out at the wider width (its container queries read the unzoomed size). Without one it
  * renders at its real size, laid out for the room it has, as a phone visitor would see it. `crop`
  * gives it a fixed height, like a browser window showing the first screen.
+ *
+ * On a marketing page the work in its frame takes the work shadow (decision 0035), so that is the
+ * default; a screen in the app that shows the same picture passes `shadow="pack"`.
  */
 export function Preview({
   url,
@@ -17,6 +20,7 @@ export function Preview({
   children,
   crop = "",
   className = "",
+  shadow = "work",
 }: {
   url: string;
   /** What the picture shows, for screen readers. */
@@ -26,11 +30,13 @@ export function Preview({
   crop?: string;
   /** On the page inside the window: its zoom and padding. */
   className?: string;
+  /** How the frame stands on the page: the work shadow on a marketing page, the pack shadow in the app. */
+  shadow?: "pack" | "work";
 }) {
   return (
     <figure className="m-0 min-w-0">
       <figcaption className="sr-only">{label}</figcaption>
-      <BrowserFrame url={url}>
+      <BrowserFrame url={url} shadow={shadow}>
         <div inert aria-hidden className={`overflow-hidden ${crop}`}>
           <div className={className}>{children}</div>
         </div>

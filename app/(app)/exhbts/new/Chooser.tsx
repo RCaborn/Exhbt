@@ -234,6 +234,8 @@ function WhereItEndsUp({ where }: { where: Where }) {
           label={`An example exhbt by ${demoOwner.name}, as it looks on her portfolio: ${example.doc.title}`}
           crop="max-h-64"
           className="add-example"
+          // The app keeps the pack shadow; the work shadow is for the marketing pages (decision 0035).
+          shadow="pack"
         >
           <ProjectView doc={example.doc} owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline }} checkedOn={example.checkedOn} headingLevel="h2" />
         </Preview>
