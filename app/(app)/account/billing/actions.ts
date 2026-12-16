@@ -50,7 +50,12 @@ export async function startCheckout(plan: PaidPlan, form: FormData) {
   // A plan starts as soon as it's paid for, inside the days the buyer has to change their mind, so they must ask for
   // that first (reg 36(1) of the Consumer Contracts Regulations 2013): the tick above the plan buttons. Without it
   // nothing goes to Stripe, and Billing says why beside the tick. The native box posts "on" when ticked.
-  if (!(form instanceof FormData) || form.get("startNow") !== "on") redirect(`${PAGE}?status=agree#start-now`);
+  if (!(form instanceof FormData)) {
+    // Billing's form always posts its fields, so no form at all is a fault of ours, not a box left unticked.
+    console.error("startCheckout: no form data reached the action, so the tick could not be read");
+    redirect(errorUrl("Something went wrong on our side, so nothing went to Stripe and nothing was charged. Please try again."));
+  }
+  if (form.get("startNow") !== "on") redirect(`${PAGE}?status=agree#start-now`);
   // The record of that request: the plan, its price as Billing showed it, and the date of the terms it was made under.
   // None of it is sent to Stripe.
   await store.logEvent("start_now_requested", user.id, { plan, price: priceEach(plan), terms: LEGAL_UPDATED.terms });

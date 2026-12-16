@@ -292,6 +292,23 @@ test.describe("Billing (Phase 2)", () => {
     expect(await eventsOf(page, "start_now_requested")).toEqual([]);
   });
 
+  test("with no JavaScript, Choose without the tick still posts the form, so Billing says why beside the tick and not that something went wrong; nothing is recorded or charged", async ({ browser }) => {
+    // startCheckout tells a form without the tick (the reason beside it) from no form at all (a fault of ours, the error
+    // line). A plain form post, with no script to send it, carries the form too.
+    const off = await browser.newContext({ javaScriptEnabled: false });
+    const page = await off.newPage();
+    await signIn(page, `billing-noscript-${Date.now()}@example.com`);
+    const change = page.locator('section[aria-labelledby="change"]');
+    await change.getByRole("button", { name: `Choose ${PLAN_NAMES.premium}`, exact: true }).click();
+    await page.waitForURL(/\/account\/billing\?status=agree(#start-now)?$/);
+    await expect(change.getByRole("alert").filter({ hasText: START_NOW_NEEDED })).toBeVisible();
+    await expect(page.getByText(START_NOW_NEEDED)).toHaveCount(1);
+    await expect(page.getByText(/Something went wrong/)).toHaveCount(0);
+    await expect(change.getByRole("checkbox", { name: START_NOW_REQUEST })).not.toBeChecked();
+    expect(await eventsOf(page, "start_now_requested")).toEqual([]);
+    await off.close();
+  });
+
   test("Checkout's completion emails one confirmation of the new plan, and the plan is on; the event again, twice at once and later, and the plan's invoices send no second", async ({ page, request }) => {
     const { email, userId, sub } = newBuyer("confirm");
     const created = Math.floor(Date.now() / 1000);
