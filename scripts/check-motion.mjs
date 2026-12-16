@@ -6,11 +6,13 @@
 //  - in a stylesheet: each transition and animation declaration (`transition`, `animation` and their longhands, but
 //    not `none`), each @keyframes, a view transition (`view-transition-name`, `::view-transition-*`,
 //    `@view-transition`) and smooth scrolling;
-//  - in a class: Tailwind's `transition-*`, `animate-*` and `scroll-smooth` utilities, with their variants
-//    (`motion-safe:animate-spin`), wherever they are written. A plain `transition` is also an English word, so it
-//    counts where it can only be a class: in a `className` or `class` attribute, in an argument of a class helper
-//    (`cx`, `clsx`, `cn`, `classNames`, `twMerge`, `twJoin`), in `@apply`, or in a string that holds another
-//    utility with a variant, a number or a bracket;
+//  - in a class: Tailwind's `transition-*`, `animate-*` and `scroll-smooth` utilities (`-[...]` and `-(--x)` values
+//    too) and the bracketed properties that move (`[transition:...]`, `[animation:...]`, `[view-transition-name:...]`,
+//    `[scroll-behavior:smooth]`), whatever their variants (`motion-safe:`, `group-hover/item:`, `data-[state=open]:`,
+//    `has-[:checked]:`, `[&>svg]:`, `*:`) and wherever they are written. A plain `transition` is also an English word,
+//    so it counts where it can only be a class: as the value of a `class` or `className` attribute or key or of any
+//    `...ClassName` prop (`panelClassName`), in an argument of a class helper (`cx`, `clsx`, `cn`, `classNames`,
+//    `twMerge`, `twJoin`), in `@apply`, or in a string that holds another utility with a variant, a number or a bracket;
 //  - in script: a transition or animation set as a style or handed to a sortable list (`transition:`,
 //    `.style.transition =`, `.style["transition"] =`, or in style text set as `cssText` or a `style` attribute), the Web
 //    Animations API (`.animate(`), a view transition (`startViewTransition`, `viewTransitionName`), SVG's own
@@ -192,13 +194,60 @@ const SCRIPT = [
   { re: /<marquee\b/gi, kind: () => "<marquee>" },
 ];
 
-/** Tailwind's moving utilities, with any variants: transition, transition-colors, motion-safe:animate-spin, scroll-smooth, [transition:...]. */
-const CLASS =
-  /(?<![\w\-[:])((?:[\w-]+:)*)(transition(?:-(?:all|colors|opacity|shadow|transform|discrete|\[[^\]\s]*\]))?|animate-(?!none(?![\w-]))(?:[a-z][\w-]*|\[[^\]\s]*\])|scroll-smooth|\[(?:transition|animation)[\w-]*:[^\]\s]*\])(?![\w-]|\s*:)/g;
+/**
+ * Tailwind's moving utilities, once a class's variants are cut off: transition, transition-colors, transition-[...],
+ * transition-(--x), animate-spin, animate-[...], animate-(--x), scroll-smooth, and the bracketed properties that move
+ * ([transition:...], [animation:...], [view-transition-name:...], [scroll-behavior:smooth]).
+ */
+const MOVING =
+  /^(?:transition(?:-(?:all|colors|opacity|shadow|transform|discrete|\[.*\]|\(.*\)))?|animate-(?!none$)(?:[a-z][\w-]*|\[.*\]|\(.*\))|scroll-smooth|\[(?:(?:transition|animation)[\w-]*|view-transition-(?:name|class)):.+\]|\[scroll-behavior:smooth\])$/;
+
+/** What could be a class in some text: what lies between spaces, quotes and braces. */
+const WORDS = /[^\s"'`{}]+/g;
+
+/**
+ * A class cut into its variants and its utility: the utility follows the last colon outside brackets and parentheses,
+ * so any variant comes off (`motion-safe:`, `group-hover/item:`, `data-[state=open]:`, `has-[:checked]:`, `[&>svg]:`,
+ * `*:`), and the important mark (`!`) is dropped.
+ */
+function cut(word) {
+  let depth = 0;
+  let at = 0;
+  for (let i = 0; i < word.length; i++) {
+    if ("[(".includes(word[i])) depth++;
+    else if ("])".includes(word[i])) depth = Math.max(0, depth - 1);
+    else if (word[i] === ":" && depth === 0) at = i + 1;
+  }
+  return [word.slice(0, at), word.slice(at).replace(/^!|!$/g, "")];
+}
+
+/** Each moving class in some text, as { at, end, kind }; `plain` is a lone `transition`, which is also an English word. */
+function classesIn(s) {
+  const found = [];
+  for (const w of s.matchAll(WORDS)) {
+    const end = w.index + w[0].length;
+    // A property name with a space before its colon ("transition : opacity 1s") is stylesheet text, not a class.
+    if (/^\s*:/.test(s.slice(end))) continue;
+    const [variants, utility] = cut(w[0]);
+    if (MOVING.test(utility)) found.push({ at: w.index, end, kind: variants + utility, plain: !variants && utility === "transition" });
+  }
+  return found;
+}
+
 /** A string that reads as classes wherever it is: it holds another utility with a variant, a number or a bracket. */
-const CLASSES = /(?:^|\s)!?-?(?:[\w-]+:)*[a-z][\w-]*-(?:\d|\[|\()|(?:^|\s)[a-z][\w-]*:[a-z[-]/;
-/** Where a string can only be classes: a className or class attribute's value, or what a class helper is given. */
-const CLASS_AT = /\bclass(?:Name)?\s*=\s*(?=["'`{])|\b(?:cx|clsx|cn|classNames|twMerge|twJoin)\s*(?=\()/g;
+function readsAsClasses(s) {
+  for (const w of s.matchAll(WORDS)) {
+    const [variants, utility] = cut(w[0]);
+    if ((variants && /^[a-z[(@*-]/.test(utility)) || /^-?[a-z][\w-]*-(?:\d|\[|\()/.test(utility)) return true;
+  }
+  return false;
+}
+
+/**
+ * Where a string can only be classes: the value of a `class` or `className` attribute or key, or of any `...ClassName`
+ * prop or key (`panelClassName`), and what a class helper is given.
+ */
+const CLASS_AT = /\b(?:class|className|\w+ClassName)\s*(?:=(?!=)|:)\s*|\b(?:cx|clsx|cn|classNames|twMerge|twJoin)\s*(?=\()/g;
 
 /** The stretches of `code` where a string can only be classes, as [start, end] offsets. */
 function classPlaces(code) {
@@ -207,15 +256,22 @@ function classPlaces(code) {
     const start = m.index + m[0].length;
     const open = code[start];
     // A string: to its closing quote (a string's inside is blank in `code`, so the next quote of its kind closes it).
-    if (open !== "{" && open !== "(") {
+    if (open === '"' || open === "'" || open === "`") {
       places.push([start, code.indexOf(open, start + 1)]);
       continue;
     }
-    // An expression or a call's arguments: to the bracket that closes it.
+    // An expression in braces or a call's arguments: to the bracket that closes it. Any other value (a key's
+    // `open ? "a" : "b"`): to the comma, semicolon or bracket that ends it.
     let depth = 0;
     for (let i = start; i < code.length; i++) {
-      if ("{([".includes(code[i])) depth++;
-      else if ("})]".includes(code[i]) && --depth === 0) {
+      const c = code[i];
+      if ("{([".includes(c)) depth++;
+      else if ("})]".includes(c)) {
+        if (depth === 0 || (--depth === 0 && "{(".includes(open))) {
+          places.push([start, i]);
+          break;
+        }
+      } else if (depth === 0 && (c === "," || c === ";")) {
         places.push([start, i]);
         break;
       }
@@ -254,7 +310,7 @@ function movements(file) {
   };
   if (css) {
     run(STYLE, code, 0);
-    for (const m of code.matchAll(/@apply\b[^;]*/g)) for (const c of m[0].matchAll(CLASS)) found.push([`${c[1]}${c[2]}`, lineOf(text, m.index + c.index)]);
+    for (const m of code.matchAll(/@apply\b[^;]*/g)) for (const c of classesIn(m[0])) found.push([c.kind, lineOf(text, m.index + c.at)]);
     for (const m of text.matchAll(IMPORT_STYLE)) if (LIBRARIES.test(packageOf(m[1]))) libraries.push(`  ${file}: imports ${m[1]} (line ${lineOf(text, m.index)})`);
     return found;
   }
@@ -272,13 +328,14 @@ function movements(file) {
   }
   const places = classPlaces(code);
   for (const { at, body } of strings) {
-    for (const c of body.matchAll(CLASS)) {
+    const classes = classesIn(body);
+    for (const c of classes) {
       // A plain "transition" may be a word in a sentence: it counts where it can only be a class.
-      if (!c[1] && c[2] === "transition" && !CLASSES.test(body) && !places.some(([a, b]) => at > a && at <= b)) continue;
-      found.push([`${c[1]}${c[2]}`, lineOf(text, at + c.index)]);
+      if (c.plain && !readsAsClasses(body) && !places.some(([a, b]) => at > a && at <= b)) continue;
+      found.push([c.kind, lineOf(text, at + c.at)]);
     }
     // Stylesheet text in a string (it has a brace or a semicolon); its classes are blanked first so none counts twice.
-    if (/[{;]/.test(body)) run(STYLE, body.replace(CLASS, blank), at);
+    if (/[{;]/.test(body)) run(STYLE, classes.reduce((s, c) => s.slice(0, c.at) + blank(s.slice(c.at, c.end)) + s.slice(c.end), body), at);
   }
   return found;
 }
