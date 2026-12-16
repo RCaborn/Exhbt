@@ -329,8 +329,12 @@ const DOCS: Record<string, Doc> = {
         <h2>Cookies we set</h2>
         <ul>
           <li>
-            <strong>Sign-in session.</strong> Set when you log in or open a sign-in link, and kept fresh while you use the app, to
-            keep you signed in. It is not set on portfolio pages.
+            <strong>Sign-in session (sb-&hellip;-auth-token).</strong> Set by Supabase, which runs our sign-in, when you
+            log in or open a sign-in link, and kept fresh while you use the app, to keep you signed in. The middle of
+            the name is our Supabase project&rsquo;s id, and a long session is split across cookies ending .0, .1 and so
+            on. It lasts up to 400 days, and logging out removes it. If you log in with Google, cookies with the same
+            start and code-verifier at the end of the name hold a one-time code while Google signs you in. None of these
+            is set on portfolio pages.
           </li>
           <li>
             <strong>Roadmap access (exhbt_rm).</strong> Remembers which roadmaps this browser created, so you can come
@@ -340,6 +344,11 @@ const DOCS: Record<string, Doc> = {
           <li>
             <strong>Portfolio steps (exhbt_strip_hidden).</strong> Set only if you hide the steps at the top of your
             portfolio editor, so they stay hidden. It holds your account&rsquo;s id and lasts a year.
+          </li>
+          <li>
+            <strong>Editor choice, team only (exhbt-editor-own and exhbt-portfolio-own).</strong> Set only for a
+            signed-in member of the Exhbt team, never for anyone else, to remember which editor they chose. Each lasts a
+            year.
           </li>
         </ul>
         <h2>Referral cookie (not in use yet)</h2>
@@ -352,8 +361,11 @@ const DOCS: Record<string, Doc> = {
         </p>
         <h2>What your browser stores</h2>
         <p>
-          The exhbt editor keeps a copy of your unsaved changes in your browser&rsquo;s local storage until the server
-          has them, and remembers if you hid the editor guide. Neither is used to track you.
+          The exhbt editor and the portfolio editor (with its job links) keep a copy of your unsaved changes in your
+          browser&rsquo;s local storage until the server has them. The portfolio editor offers its copy back for a day
+          only, and only to the account that made it. The exhbt editor also remembers if you hid its guide. Logging
+          out, or deleting your account, clears all of this from the browser you used. None of it is used to track
+          you.
         </p>
         <h2>Statistics</h2>
         <p>

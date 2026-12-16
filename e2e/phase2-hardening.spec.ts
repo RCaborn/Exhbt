@@ -94,13 +94,25 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/To complain about how we handle your data, email us/)).toBeVisible();
   });
 
+  test("the cookie page names the sign-in cookie, the team-only cookies and what the editors keep", async ({ page }) => {
+    await page.goto("/legal/cookies");
+    await expect(page.getByText(`Last updated ${legalUpdatedLabel("cookies")}.`)).toBeVisible();
+    // The name and lifetime @supabase/ssr gives the session (its DEFAULT_COOKIE_OPTIONS: 400 days).
+    await expect(page.getByText("Sign-in session (sb-…-auth-token).")).toBeVisible();
+    await expect(page.getByText(/It lasts up to 400 days, and logging out removes it/)).toBeVisible();
+    // Set only for the team (app/api/exhbts/editor/route.ts, app/api/portfolio/editor/route.ts).
+    await expect(page.getByText(/exhbt-editor-own and exhbt-portfolio-own/)).toBeVisible();
+    // The portfolio's and job links' unsaved copies (components/portfolio-editor/keep.ts).
+    await expect(page.getByText(/the portfolio editor \(with its job links\) keep a copy of your unsaved changes/)).toBeVisible();
+  });
+
   test("the terms cover confidential information", async ({ page }) => {
     await page.goto("/legal/terms");
     await expect(page.getByRole("heading", { level: 2, name: "Confidential information" })).toBeVisible();
     await expect(page.getByText(/remove exhbts that we believe/)).toBeVisible();
   });
 
-  for (const path of ["/legal/privacy", "/legal/terms"]) {
+  for (const path of ["/legal/privacy", "/legal/terms", "/legal/cookies"]) {
     test(`no accessibility violations on ${path}`, async ({ page }) => {
       await page.goto(path);
       const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
