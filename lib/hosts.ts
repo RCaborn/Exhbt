@@ -49,8 +49,8 @@ export const RESERVED_USERNAMES = new Set([
 /**
  * Other organisations' names, which an address must not pass itself off as (audit L8): public bodies,
  * banks and payment firms, large employers, universities and our own suppliers. Short on purpose and
- * matched whole; the founder signs the list off. Refused when a name is claimed (usernameClaimProblem).
- * Add to it, never remove.
+ * matched whole. A first list: the founder signs it off, and may cut or add names before it goes live.
+ * Refused when a name is claimed (usernameClaimProblem).
  */
 export const PROTECTED_USERNAMES = new Set([
   "gov", "govuk", "gov-uk", "hmrc", "nhs", "dvla", "dwp", "police", "ucas", "studentfinance", "student-finance",
