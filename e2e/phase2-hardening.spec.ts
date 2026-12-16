@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { PLAN_NAMES, priceEach } from "../lib/entitlements";
 import { legalUpdatedLabel } from "../lib/legal";
 
 // Phase 2 hardening (docs/phase-2.md section 9): the account export covers the portfolio, and the
@@ -110,6 +111,17 @@ test.describe("Privacy policy and terms", () => {
     await page.goto("/legal/terms");
     await expect(page.getByRole("heading", { level: 2, name: "Confidential information" })).toBeVisible();
     await expect(page.getByText(/remove exhbts that we believe/)).toBeVisible();
+  });
+
+  test("the terms give each plan's price, link the privacy policy and say what an AI draft is", async ({ page }) => {
+    await page.goto("/legal/terms");
+    await expect(page.getByText(`Last updated ${legalUpdatedLabel("terms")}.`)).toBeVisible();
+    // The prices come from lib/entitlements.ts, never typed into the terms.
+    await expect(page.getByText(`${PLAN_NAMES.premium} costs ${priceEach("premium")} and ${PLAN_NAMES.max} costs ${priceEach("max")}.`)).toBeVisible();
+    // A past_due plan is kept while Stripe retries (LIVE_SUBSCRIPTION_STATUSES in lib/store.ts).
+    await expect(page.getByText(/you keep your plan while Stripe tries your card again/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "privacy policy", exact: true })).toHaveAttribute("href", "/legal/privacy");
+    await expect(page.getByText(/AI drafts are suggestions: the AI is told to use only what you supplied/)).toBeVisible();
   });
 
   for (const path of ["/legal/privacy", "/legal/terms", "/legal/cookies"]) {

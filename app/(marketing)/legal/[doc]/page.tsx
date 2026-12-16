@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { legalUpdatedLabel } from "@/lib/legal";
 import { marketingMetadata } from "@/lib/seo";
-import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements";
+import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
 
 const PAID = `${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`;
 
@@ -260,6 +261,11 @@ const DOCS: Record<string, Doc> = {
     updated: legalUpdatedLabel("terms"),
     body: (
       <>
+        <p>
+          These terms cover your use of Exhbt. How we handle your personal data is in the{" "}
+          <Link href="/legal/privacy" className="link">privacy policy</Link>.
+        </p>
+
         <h2>Your content</h2>
         <p>
           You keep ownership of everything you upload and write. You give us a licence to store it, process it to
@@ -270,9 +276,9 @@ const DOCS: Record<string, Doc> = {
 
         <h2>Accuracy and AI drafts</h2>
         <p>
-          Before publishing an exhbt you confirm it is accurate and your own work. AI drafts are suggestions built only
-          from what you supplied. You are responsible for checking them, and for every number and claim you publish. We
-          may remove exhbts that we believe are copied or misleading.
+          Before publishing an exhbt you confirm it is accurate and your own work. AI drafts are suggestions: the AI is
+          told to use only what you supplied, and it can still get things wrong. You are responsible for checking them,
+          and for every number and claim you publish. We may remove exhbts that we believe are copied or misleading.
         </p>
 
         <h2>Confidential information</h2>
@@ -293,9 +299,11 @@ const DOCS: Record<string, Doc> = {
 
         <h2>Paid plans</h2>
         <p>
+          {PLAN_NAMES.premium} costs {priceEach("premium")} and {PLAN_NAMES.max} costs {priceEach("max")}.{" "}
           {PLAN_NAMES.premium} is billed once a {BILLING_PERIODS.premium} and {PLAN_NAMES.max} once a {BILLING_PERIODS.max}, through
-          Stripe. Each renews automatically until you cancel. You can cancel at any time from the Billing page and keep
-          the plan until the end of the period you paid for.
+          Stripe. Each renews automatically until you cancel. From the Billing page you can switch between them, change
+          your card, or cancel at any time and keep the plan until the end of the period you paid for. If a renewal
+          payment fails, you keep your plan while Stripe tries your card again.
         </p>
         <p>
           If you move to a smaller plan, or your plan ends, nothing is deleted. Your portfolio shows as many published
@@ -312,7 +320,7 @@ const DOCS: Record<string, Doc> = {
 
         <h2>Contact</h2>
         <p>
-          Questions about these terms: <a className="link" href="mailto:hello@exhbt.co.uk">hello@exhbt.co.uk</a>.
+          Questions about these terms: <Email />.
         </p>
       </>
     ),
