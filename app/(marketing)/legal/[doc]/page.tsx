@@ -212,7 +212,11 @@ const DOCS: Record<string, Doc> = {
             Supabase&rsquo;s storage.
           </li>
           <li>Google, if you choose it to sign in: the name and email on that account. Supabase handles the sign-in.</li>
-          <li>Cloudflare: hosting and delivery of the website, and Web Analytics, which sets no cookies.</li>
+          <li>
+            Cloudflare: hosting and delivery of the website; an automatic check that keeps bots off it, which may set a
+            security cookie (see the <Link href="/legal/cookies" className="link">cookie policy</Link>); and Web Analytics,
+            which sets no cookies.
+          </li>
           <li>Anthropic: the AI steps above.</li>
           <li>Resend: sending sign-in, confirmation and password-reset emails, roadmap emails, teammate invites, one email confirming each new paid plan, and one email when your first exhbt goes live on your portfolio, with a link to the exhbt.</li>
           <li>
@@ -392,6 +396,14 @@ const DOCS: Record<string, Doc> = {
             Each lasts a year.
           </li>
         </ul>
+        <h2>Cloudflare&rsquo;s security cookie</h2>
+        <p>
+          <strong>Bot check (cf_clearance).</strong> Cloudflare, which keeps bots off the site, checks browsers
+          automatically and may set this cookie when yours passes. It tells Cloudflare the check was passed, so the check
+          isn&rsquo;t repeated. It is set for every exhbt.co.uk address, portfolio addresses included, and the
+          page&rsquo;s own scripts can&rsquo;t read it. It lasts up to a year. This is a security cookie that Cloudflare
+          sets as part of running the site, so like our own cookies it is strictly necessary.
+        </p>
         <h2>Referral cookie (not in use yet)</h2>
         <p>
           Referrals are not open, so we set no referral cookie today. When they open, following a referral link will

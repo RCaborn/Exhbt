@@ -119,6 +119,35 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/the portfolio editor \(with its job links\) keep a copy of your unsaved changes/)).toBeVisible();
   });
 
+  test("the cookie page names Cloudflare's bot-check cookie apart from ours, as a strictly necessary security cookie", async ({ page }) => {
+    await page.goto("/legal/cookies");
+    // Measured on the live site on 16 Dec 2026: Cloudflare's bot check set cf_clearance for .exhbt.co.uk, httpOnly, for 365 days.
+    await expect(page.getByRole("heading", { level: 2, name: "Cloudflare’s security cookie" })).toBeVisible();
+    const entry = page.locator("p").filter({ hasText: "cf_clearance" });
+    await expect(entry).toHaveCount(1);
+    await expect(entry).toContainText("Bot check (cf_clearance).");
+    await expect(entry).toContainText("Cloudflare, which keeps bots off the site, checks browsers automatically and may set this cookie when yours passes.");
+    await expect(entry).toContainText("It tells Cloudflare the check was passed, so the check isn’t repeated.");
+    await expect(entry).toContainText("It is set for every exhbt.co.uk address, portfolio addresses included, and the page’s own scripts can’t read it.");
+    await expect(entry).toContainText("It lasts up to a year.");
+    await expect(entry).toContainText("This is a security cookie that Cloudflare sets as part of running the site, so like our own cookies it is strictly necessary.");
+    // It is Cloudflare's, so it stays out of "Cookies we set", and the opening (every cookie strictly necessary, so no banner) still holds.
+    const ours = page.getByRole("heading", { level: 2, name: "Cookies we set", exact: true }).locator("xpath=following-sibling::ul[1]");
+    await expect(ours).toContainText("Sign-in session (sb-…-auth-token).");
+    await expect(ours).not.toContainText("cf_clearance");
+    await expect(page.getByText(/We only use cookies that are strictly necessary to run the service/)).toBeVisible();
+  });
+
+  test("the privacy policy says Cloudflare's bot check may set a cookie, points to the cookie policy, and keeps Web Analytics cookie-free", async ({ page }) => {
+    await page.goto("/legal/privacy");
+    const cloudflare = page.getByRole("listitem").filter({ hasText: /^Cloudflare: / });
+    await expect(cloudflare).toHaveCount(1);
+    await expect(cloudflare).toContainText(
+      "Cloudflare: hosting and delivery of the website; an automatic check that keeps bots off it, which may set a security cookie (see the cookie policy); and Web Analytics, which sets no cookies.",
+    );
+    await expect(cloudflare.getByRole("link", { name: "cookie policy", exact: true })).toHaveAttribute("href", "/legal/cookies");
+  });
+
   test("the terms cover confidential information", async ({ page }) => {
     await page.goto("/legal/terms");
     await expect(page.getByRole("heading", { level: 2, name: "Confidential information" })).toBeVisible();
