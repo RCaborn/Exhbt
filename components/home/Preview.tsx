@@ -23,6 +23,7 @@ export function Preview({
   className = "",
   shadow = "pack",
   windowRef,
+  windowStyle,
 }: {
   url: string;
   /** What the picture shows, for screen readers. */
@@ -36,12 +37,14 @@ export function Preview({
   shadow?: "pack" | "work";
   /** The window the page is drawn in, for a picture that changes (Home's looks melt in it). */
   windowRef?: React.Ref<HTMLDivElement>;
+  /** The window's own style: Home's looks hold its height and paint the look's ground in it. */
+  windowStyle?: React.CSSProperties;
 }) {
   return (
     <figure className="m-0 min-w-0">
       <figcaption className="sr-only">{label}</figcaption>
       <BrowserFrame url={url} shadow={shadow}>
-        <div ref={windowRef} inert aria-hidden className={`overflow-hidden ${crop}`}>
+        <div ref={windowRef} inert aria-hidden className={`overflow-hidden ${crop}`} style={windowStyle}>
           <div className={className}>{children}</div>
         </div>
       </BrowserFrame>

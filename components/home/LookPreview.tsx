@@ -31,9 +31,12 @@ const MELT = "home-look";
  *
  * Choosing a look melts the page into it (decision 0035): the browser's View Transitions lay the page in
  * the new look in the frame and fade a picture of the old look off it, in --duration-medium. The radio
- * answers at once; only the page inside the frame melts, and it takes its new height at once, as it
- * always has. Without View Transitions, or with reduced motion asked for (the site's CSS rule for it
- * does not reach them), the look changes at once.
+ * answers at once, and only the page inside the frame melts. The looks are not all the same height, so
+ * from the first choice the window keeps the height it had: a taller look is cut at the window's foot and
+ * a shorter one shows its own ground below, as a browser window would. So the frame's box is the same in
+ * every look, before, during and after a melt, and nothing under the picture moves. Without View
+ * Transitions, or with reduced motion asked for (the site's CSS rule for it does not reach them), the
+ * look changes at once.
  */
 export function LookPreview({
   person,
@@ -53,10 +56,13 @@ export function LookPreview({
   const theme = looks.find((t) => t.id === id) ?? DEFAULT_THEME;
   const page = useRef<HTMLDivElement>(null);
   const melts = useRef(0);
+  // The window's height, held from the first choice (above).
+  const [height, setHeight] = useState<number>();
 
   function choose(next: string) {
     setChosen(next);
     const el = page.current;
+    if (el && height === undefined) setHeight(el.getBoundingClientRect().height);
     if (!el || typeof document.startViewTransition !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setId(next);
       return;
@@ -79,8 +85,8 @@ export function LookPreview({
   }
   return (
     <div>
-      {/* The looks sit above the picture, so they stay put while the page under them changes height
-          (a heading face can wrap the name to two lines). One row: on a phone it scrolls sideways
+      {/* The looks sit above the picture, so they stay put whatever the page under them does (a
+          heading face can wrap the name to two lines). One row: on a phone it scrolls sideways
           inside itself, so the picture stays in the first screen. */}
       <fieldset className="min-w-0">
         <legend className="mb-1 text-[0.875rem] font-semibold text-graphite">Try a look</legend>
@@ -113,6 +119,7 @@ export function LookPreview({
           className="[zoom:0.62] sm:[zoom:0.75] lg:[zoom:0.7]"
           shadow="work"
           windowRef={page}
+          windowStyle={{ height, background: theme.palette.ground }}
         >
           <PortfolioHome person={person} theme={theme} projects={projects} featuredId={null} sections={sections} tiles={tiles} />
         </Preview>

@@ -3,9 +3,9 @@ import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 
 /*
  * Movement that answers (decision 0035): Home's looks melt into each other and your shape on the skill radar travels,
- * each only when pressed. With reduced motion asked for, nothing moves at all. With motion on, the melt never moves or
- * resizes the frame round the page, and the travel moves nothing round the radar. The test tagged @safari also runs in
- * Safari's engine (the `safari` project in playwright.config.ts).
+ * each only when pressed. With reduced motion asked for, nothing moves at all. Choosing a look never moves or resizes
+ * the frame round the page (from the first choice its window keeps the height it had), and the travel moves nothing
+ * round the radar. The test tagged @safari also runs in Safari's engine (the `safari` project in playwright.config.ts).
  */
 
 const HERO = "section[aria-labelledby=hero]";
@@ -105,6 +105,8 @@ test.describe("with reduced motion asked for", () => {
     await page.locator(RADAR).getByRole("button", { name: "After the projects" }).click();
     const pressed = await recorded(page);
     for (const f of [...chosen, ...pressed]) expect(f).toMatchObject({ melting: "", running: [], smil: 0, travel: 0, hidden: null });
+    // The look changed at once and the frame kept its box.
+    for (const f of chosen) expect(f.frame).toEqual(chosen[0]!.frame);
     // Your shape changed at once, in the first frame after the press, and stayed.
     const shapes = [...new Set(pressed.filter((f) => f.pressed).map((f) => f.you))];
     expect(shapes).toHaveLength(1);
@@ -114,23 +116,26 @@ test.describe("with reduced motion asked for", () => {
 
 test("with motion on, the melt never moves or resizes the frame round the page", async ({ page }) => {
   await page.goto("/");
+  // The frame at rest, in the first look, once the page has hydrated and its faces are in.
+  await expect(page.locator(`${RADAR} [data-hydrated=true]`)).toBeAttached();
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+  const rest = await page.locator(`${HERO} figure > div`).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return [r.x, r.y + scrollY, r.width, r.height];
+  });
+  // A shorter look, then a taller one, melting from one to the other.
   await choose(page, FIRST);
   await record(page);
   await look(page, NEXT).click();
   await expect(page.locator(`${HERO} [data-portfolio-home]`)).toHaveAttribute("data-theme", NEXT);
   const frames = await recorded(page);
-  const [before, after] = [frames[0]!.frame, frames.at(-1)!.frame];
   // The page melted: the browser faded a picture of the old look off the new one, and moved or resized no picture.
   const running = frames.flatMap((f) => f.running);
   expect(frames.some((f) => f.melting === "home-look")).toBe(true);
   expect(running).toContain("::view-transition-old(home-look) 320ms");
   expect(running.filter((r) => r.startsWith("::view-transition-group"))).toEqual([]);
-  // The frame kept its place and width before, during and after the melt. Each look's page is its own height, so the
-  // frame took the new one in one step, as it does without the melt: no height in between, and no going back.
-  for (const f of frames) expect(f.frame.slice(0, 3)).toEqual(before.slice(0, 3));
-  const heights = frames.map((f) => f.frame[3]);
-  const steps = heights.filter((h, i) => h !== heights[i - 1]);
-  expect(steps).toEqual(steps.length === 1 ? [after[3]] : [before[3], after[3]]);
+  // The frame's box, height and all, was the one it had at rest before, during and after the melt.
+  for (const f of frames) expect(f.frame).toEqual(rest);
   // And the melt left nothing behind.
   expect(frames.at(-1)).toMatchObject({ melting: "", running: [] });
 });

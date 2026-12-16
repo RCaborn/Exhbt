@@ -862,10 +862,9 @@
 /* Home's looks melt into each other (decision 0035; components/home/LookPreview.tsx). The browser's View
    Transitions lay the page in the new look in the frame at once and fade a picture of the old look off it.
    Only the page in the frame is named, and only while it melts, so nothing else on the page is pictured, and a
-   press goes through to the page while it melts. The melt never grows or moves its box: the frame takes the
-   new page's height at once, a taller old page is cut at the frame's foot, the new page is whole below a
-   shorter one, and the corners follow the frame's. The rule above does not reach these parts, so they carry
-   their own guard. */
+   press goes through to the page while it melts. The melt never grows or moves its box: from the first choice
+   the window keeps one height for every look (LookPreview), and the corners follow the frame's. The rule above
+   does not reach these parts, so they carry their own guard. */
 :root {
   view-transition-name: none;
 }
