@@ -21,9 +21,9 @@
 //    animation (`<animate>`, `beginElement`), smooth scrolling (`behavior: "smooth"`, `scrollBehavior = "smooth"`), a
 //    video or a sound that plays by itself or that a script starts (`autoPlay`, an embed's `?autoplay=1`, `.play()`,
 //    Web Audio's `AudioContext`, `speechSynthesis`), and `<marquee>`.
-// It also fails, whatever the list says, on a library that moves things for you (animation, smooth scrolling,
-// parallax, carousels and marquees, counting and typing effects: LIBRARIES, below) in package.json or imported
-// anywhere it reads.
+// It also fails, whatever the list says, on a library that moves things for you (animation, things that appear as the
+// page scrolls, smooth scrolling and parallax, carousels and marquees, cards that tilt, typing and counting effects,
+// and transitions between pages: LIBRARIES, below) in package.json or imported anywhere it reads.
 //
 // What it cannot see: movement a script draws a frame at a time (a requestAnimationFrame loop, a timer), an animated
 // picture, a plain `transition` class kept in a variable away from any className or helper, a style or a class name
