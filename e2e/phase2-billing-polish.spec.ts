@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import Stripe from "stripe";
-import { ENTITLEMENTS, ORIGINALITY_CHECK_LIVE, PLAN_NAMES, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
+import { ENTITLEMENTS, JOB_LINKS_LIVE, ORIGINALITY_CHECK_LIVE, PLAN_NAMES, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
 import { ADD, DRAFT_WITH_AI } from "./add-exhbt";
 import { openPublishSheet, signInAs, startFromScratch } from "./editor";
 import { uniqueBytes } from "./unique-bytes";
@@ -114,6 +114,10 @@ test.describe("Pricing with Phase 2 on", () => {
     await expect(page.locator("section#max").getByText(/best fits$/)).toBeVisible();
     await expect(page.locator("section#max").getByText(/best fits \(coming soon\)/)).toHaveCount(0);
     await expect(page.getByText("Coming soon", { exact: true })).toHaveCount(0);
+    // How paying works says what stops opening on a smaller plan (audit H14, Y4).
+    const paying = page.locator("dd").filter({ hasText: "If you move to a smaller plan, nothing is deleted." });
+    await expect(paying).toContainText(`On ${PLAN_NAMES.free} your portfolio isn’t public, so your address stops opening until you’re back on ${PLAN_NAMES.premium} or ${PLAN_NAMES.max}.`);
+    if (JOB_LINKS_LIVE) await expect(paying).toContainText(`Job links stop opening when you leave ${PLAN_NAMES.max}, and open again if you come back.`);
 
     // Signed out, Choose goes through sign-in first.
     await page.locator("section#premium").getByRole("link", { name: `Choose ${PLAN_NAMES.premium}` }).click();

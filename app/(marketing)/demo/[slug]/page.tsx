@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const e = demoExhbts.find((x) => x.slug === slug);
   if (!e) return { title: "Not found" };
-  return marketingMetadata("demo", { title: `${e.doc.title} (demo)`, description: e.doc.summary, path: `/demo/${e.slug}` });
+  return marketingMetadata("demo", { title: `${e.doc.title} (demo)`, description: `Example exhbt by a made-up person. ${e.doc.summary}`, path: `/demo/${e.slug}` });
 }
 
 /**

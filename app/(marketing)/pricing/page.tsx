@@ -177,6 +177,8 @@ function Plans({ offer }: { offer: Offer }) {
               <dd className="mt-1.5 text-graphite">
                 {PLAN_NAMES.premium} is {priceEach("premium")} and {PLAN_NAMES.max} is {priceEach("max")}, paid by card
                 through Stripe, and each renews until you cancel. Change plan or cancel from Account, Billing. If you move to a smaller plan, nothing is deleted.
+                On {PLAN_NAMES.free} your portfolio isn&rsquo;t public, so your address stops opening until you&rsquo;re back on {PLAN_NAMES.premium} or{" "}
+                {PLAN_NAMES.max}.{JOB_LINKS_LIVE && ` Job links stop opening when you leave ${PLAN_NAMES.max}, and open again if you come back.`}
               </dd>
             </div>
           ) : (

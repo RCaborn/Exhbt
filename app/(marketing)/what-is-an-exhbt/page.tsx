@@ -37,7 +37,7 @@ const PARTS: { name: string; body: string }[] = [
   },
   {
     name: "The checks",
-    body: "Ticks that Exhbt adds, not you: that you confirmed the exhbt is accurate and your own, that the source is attached, and when Exhbt checked it.",
+    body: "Ticks that Exhbt adds, not you: that you confirmed the exhbt is accurate and your own, that the source is attached (when you attach it), and when Exhbt checked it.",
   },
 ];
 
@@ -83,9 +83,9 @@ export default function WhatIsAnExhbt() {
 
       <section aria-labelledby="layout" className="border-t border-line bg-mist">
         <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
-          <h2 id="layout" className="display-2 max-w-[18ch]">The same layout, every time</h2>
+          <h2 id="layout" className="display-2 max-w-[18ch]">The same parts, every time</h2>
           <p className="mt-4 max-w-[40rem] text-lg text-graphite">
-            Every exhbt has the same parts in the same order, so an employer learns the page once and can then skim
+            Every exhbt is built from the same kinds of parts, so an employer learns the page once and can then skim
             any of them. This one is an example. {demoOwner.name} and the project are made up, so the link to the work is left out.
           </p>
           <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-20">
