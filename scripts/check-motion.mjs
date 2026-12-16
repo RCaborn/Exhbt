@@ -12,14 +12,16 @@
 //    (`cx`, `clsx`, `cn`, `classNames`, `twMerge`, `twJoin`), in `@apply`, or in a string that holds another
 //    utility with a variant, a number or a bracket;
 //  - in script: a transition or animation set as a style or handed to a sortable list (`transition:`,
-//    `.style.transition =`), the Web Animations API (`.animate(`), a view transition (`startViewTransition`,
-//    `viewTransitionName`), SVG's own animation (`<animate>`, `beginElement`), smooth scrolling, and a video or a
-//    sound that plays by itself (`autoPlay`, `<marquee>`).
+//    `.style.transition =`, `.style["transition"] =`, or in style text set as `cssText` or a `style` attribute), the Web
+//    Animations API (`.animate(`), a view transition (`startViewTransition`, `viewTransitionName`), SVG's own
+//    animation (`<animate>`, `beginElement`), smooth scrolling (`behavior: "smooth"`, `scrollBehavior = "smooth"`), a
+//    video or a sound that plays by itself or that a script starts (`autoPlay`, `.play()`), and `<marquee>`.
 // It also fails, whatever the list says, on an animation, smooth-scroll or carousel library (LIBRARIES, below) in
 // package.json or imported anywhere it reads.
 //
 // What it cannot see: movement a script draws a frame at a time (a requestAnimationFrame loop, a timer), an animated
-// picture, and a plain `transition` class kept in a variable away from any className or helper. The code uses
+// picture, a plain `transition` class kept in a variable away from any className or helper, and a style or a class
+// name pieced together while the page runs (from parts, or across lines of a template). The code uses
 // requestAnimationFrame today to measure and to move focus, not to move things. What Astryx's own components draw (a
 // button's press, a menu, a dialog, a sheet, a toast) moves on the theme's motion tokens and is Astryx's, so it is
 // not counted; the theme's own lines are.
@@ -163,6 +165,14 @@ const STYLE = [
 const SCRIPT = [
   { re: /(?<![\w$.])((?:transition|animation)(?:[A-Z][a-z]+)*)\s*:/g, kind: (m) => `${m[1]}:`, still: true },
   { re: /\.style\.((?:transition|animation)\w*)\s*=(?!=)/g, kind: (m) => `.style.${m[1]} =`, still: true },
+  { re: /\.style\[\s*["'`]((?:transition|animation)\w*)["'`]\s*\]\s*=(?!=)/g, kind: (m) => `.style.${m[1]} =`, still: true, text: true },
+  // Style text set whole, as `cssText` or a `style` attribute.
+  {
+    re: /(?:\.cssText\s*\+?=(?!=)|\.setAttribute\(\s*["'`]style["'`]\s*,)[^\n]*?\b((?:transition|animation)(?:-[a-z]+)*)\s*:/g,
+    kind: (m) => `${m[1]}: in style text`,
+    still: true,
+    text: true,
+  },
   { re: /\.setProperty\(\s*["'`]((?:transition|animation|view-transition)[\w-]*)["'`]/g, kind: (m) => `setProperty("${m[1]}")`, text: true },
   { re: /\.animate\s*\(/g, kind: () => ".animate()" },
   { re: /\bnew\s+(Animation|KeyframeEffect)\b/g, kind: (m) => `new ${m[1]}` },
@@ -171,9 +181,14 @@ const SCRIPT = [
   { re: /<(animate|animateTransform|animateMotion|set)(?=[\s/>])/g, kind: (m) => `<${m[1]}>` },
   { re: /\bcreateElementNS\([^)]*?["'`](animate|animateTransform|animateMotion|set)["'`]/g, kind: (m) => `<${m[1]}>`, text: true },
   { re: /\bbeginElement(?:At)?\s*\(/g, kind: () => "beginElement()" },
-  { re: /\b(?:behavior|scrollBehavior)\s*:[^,}\n]*["'`]smooth["'`]/g, kind: () => "smooth scrolling", text: true },
-  // A video or a sound that plays by itself (not `autoPlay={false}`), and the old scrolling banner.
+  {
+    re: /\b(?:behavior|scrollBehavior)\s*(?::|=(?!=))[^,}\n]*["'`]smooth["'`]|\.setProperty\(\s*["'`]scroll-behavior["'`]\s*,\s*["'`]smooth["'`]/g,
+    kind: () => "smooth scrolling",
+    text: true,
+  },
+  // A video or a sound that plays by itself (not `autoPlay={false}`) or that a script starts, and the old scrolling banner.
   { re: /\bauto[Pp]lay\b(?!\s*=\s*\{?\s*false\b)/g, kind: () => "autoplay" },
+  { re: /\.play\s*\(\s*\)/g, kind: () => ".play()" },
   { re: /<marquee\b/gi, kind: () => "<marquee>" },
 ];
 
