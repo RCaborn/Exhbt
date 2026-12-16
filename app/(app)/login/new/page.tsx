@@ -6,6 +6,7 @@ import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { isSupabaseConfigured } from "@/lib/store";
 import Link from "next/link";
+import { AgreeLine } from "../AgreeLine";
 import { AuthFrame } from "../AuthFrame";
 import { GoogleOrEmail } from "../GoogleOrEmail";
 import { SignupForm } from "./SignupForm";
@@ -33,6 +34,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
     >
       <GoogleOrEmail next={next} />
       <SignupForm next={next} email={email && email.length <= 254 ? email : undefined} />
+      <AgreeLine />
       <p className="hint">
         Already have an account?{" "}
         <Link href={loginHref} className="link font-semibold">Log in</Link>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "./LoginForm";
 import { GoogleOrEmail } from "./GoogleOrEmail";
+import { AgreeLine } from "./AgreeLine";
 import { AuthFrame } from "./AuthFrame";
 import { Notice } from "@/components/ui/Notice";
 import { getCurrentUser, safeNext } from "@/lib/auth";
@@ -53,6 +54,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       )}
       <GoogleOrEmail next={next} />
       <LoginForm next={next} />
+      <AgreeLine />
       <p className="hint">
         <Link href="/login/reset" className="link">Forgot your password?</Link>
         {" · "}
