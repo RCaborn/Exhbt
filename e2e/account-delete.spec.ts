@@ -162,3 +162,47 @@ test.describe("Deleting an account with a paid plan", () => {
     await expect(page).toHaveURL(/\/login\?next=%2Faccount|\/login\?next=\/account/);
   });
 });
+
+type Left = {
+  events: { name: string; userId: string | null; props: Record<string, unknown> }[];
+  aiCalls: { userId: string | null; step: string }[];
+};
+
+test.describe("What a deleted account leaves in the usage events", () => {
+  test("its events stay for the counts, with no user and none of the keys that point back to it", async ({ page }) => {
+    const email = `${unique("trace")}@example.com`;
+    const userId = `dev-${email}`;
+    const tag = unique("z4");
+    await signIn(page, email);
+    const seeded = await page.request.post("/dev/events", {
+      data: {
+        tag,
+        events: [
+          { name: "file_uploaded", mine: true, props: { fileId: "file-mine", kind: "source", bytes: 120, mime: "text/csv" } },
+          { name: "exhbt_drafted", mine: true, props: { exhbtId: "exhbt-mine", unverified: 0, files: 1 } },
+          // Where the user id or a roadmap stands in for the IP hash (app/(app)/portfolio/actions.ts, lib/ai-failures.ts).
+          { name: "username_claimed", mine: true, props: { ipHash: userId, changed: false } },
+          { name: "roadmap_failed", mine: true, props: { ipHash: "roadmap:r-mine", roadmapId: "r-mine", reason: "timeout" } },
+          // Someone else's event keeps its keys.
+          { name: "file_uploaded", props: { fileId: "file-other", kind: "source", bytes: 7, mime: "text/csv" } },
+        ],
+        aiCalls: [{ step: "exhbt_draft", mine: true }],
+      },
+    });
+    expect(seeded.ok()).toBe(true);
+
+    expect(await deleteAccount(page)).toBe("/?deleted=1");
+
+    const left = (await (await page.request.get(`/dev/events?tag=${tag}`)).json()) as Left;
+    expect(left.events).toEqual([
+      { name: "file_uploaded", userId: null, props: { kind: "source", bytes: 120, mime: "text/csv", tag }, at: expect.any(String) },
+      { name: "exhbt_drafted", userId: null, props: { unverified: 0, files: 1, tag }, at: expect.any(String) },
+      { name: "username_claimed", userId: null, props: { changed: false, tag }, at: expect.any(String) },
+      { name: "roadmap_failed", userId: null, props: { reason: "timeout", tag }, at: expect.any(String) },
+      { name: "file_uploaded", userId: null, props: { fileId: "file-other", kind: "source", bytes: 7, mime: "text/csv", tag }, at: expect.any(String) },
+    ]);
+    expect(JSON.stringify(left)).not.toContain(email);
+    // The AI call stays for the costs, with no user.
+    expect(left.aiCalls).toEqual([{ userId: null, step: "exhbt_draft" }]);
+  });
+});

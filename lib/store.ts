@@ -747,6 +747,55 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data;
 }
 
+/**
+ * The keys in an event's props that point back to a person or to something of theirs (audit Z4): an IP hash (or the
+ * user id or `roadmap:<id>` kept in its place), an exhbt, a file and a roadmap. Deleting an account takes them out of
+ * its events, which stay for the counts with no user.
+ */
+const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId"] as const;
+
+/** The props without `keys`, or null when they had none of them (so there is nothing to write). */
+function withoutKeys(props: Record<string, unknown> | null | undefined, keys: readonly string[]): Record<string, unknown> | null {
+  if (!props || !keys.some((k) => Object.hasOwn(props, k))) return null;
+  const out = { ...props };
+  for (const k of keys) delete out[k];
+  return out;
+}
+
+type EventRow = { id: number; props: Record<string, unknown> | null };
+
+/** Every event of this person, id and props, a page at a time (PostgREST returns 1000 rows at most). */
+async function sbEventsOf(db: SupabaseClient, userId: string): Promise<EventRow[]> {
+  const rows: EventRow[] = [];
+  for (let after = 0; ; ) {
+    const page = check(await db.from("events").select("id, props").eq("user_id", userId).gt("id", after).order("id").limit(1000)) as EventRow[];
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+    after = page[page.length - 1]!.id;
+  }
+}
+
+/**
+ * Takes `keys` out of these events' props, in place. Events is append-only (its id is generated always), so rows that
+ * come out the same are updated together by id: a person's events take a few requests, not one each.
+ */
+async function sbStripEventKeys(db: SupabaseClient, rows: EventRow[], keys: readonly string[]): Promise<void> {
+  const groups = new Map<string, { props: Record<string, unknown>; ids: number[] }>();
+  for (const r of rows) {
+    const props = withoutKeys(r.props, keys);
+    if (!props) continue;
+    const key = JSON.stringify(props);
+    const group = groups.get(key) ?? { props, ids: [] };
+    group.ids.push(r.id);
+    groups.set(key, group);
+  }
+  const updates: { props: Record<string, unknown>; ids: number[] }[] = [];
+  for (const { props, ids } of groups.values()) for (let i = 0; i < ids.length; i += 200) updates.push({ props, ids: ids.slice(i, i + 200) });
+  for (let i = 0; i < updates.length; i += 10) {
+    await Promise.all(updates.slice(i, i + 10).map(async (u) => check(await db.from("events").update({ props: u.props }).in("id", u.ids))));
+  }
+}
+
 function supabaseStore(): Store {
   const db = supabaseAdmin();
   const ownedIds = async (userId: string, ids: string[]): Promise<Set<string>> => {
@@ -1070,6 +1119,10 @@ function supabaseStore(): Store {
       // credited one stays with the link to them cleared (referred_id on delete set null), so the
       // referrer keeps what they earned.
       check(await db.from("referrals").delete().eq("referred_id", userId).eq("status", "pending"));
+      // Usage events stay for the counts, with nothing in them that points back to this person (audit Z4): the keys
+      // naming an IP hash, an exhbt, a file or a roadmap come out here, before the cascade clears user_id (on delete set
+      // null), after which they could not be found. AI calls keep only the step, model, tokens and cost.
+      await sbStripEventKeys(db, await sbEventsOf(db, userId), IDENTIFYING_EVENT_KEYS);
       const { error } = await db.auth.admin.deleteUser(userId);
       if (error) throw new Error(error.message);
     },
@@ -2409,6 +2462,14 @@ function memoryStore(): Store {
         }
       }
       m.referralCodes.delete(userId);
+      // As the Supabase store does: usage events stay for the counts with no user and without the keys that point back
+      // to the person (audit Z4), and AI calls stay for the costs with no user (both user_id on delete set null).
+      for (const e of m.events) {
+        if (e.userId !== userId) continue;
+        e.userId = null;
+        e.props = withoutKeys(e.props, IDENTIFYING_EVENT_KEYS) ?? e.props;
+      }
+      for (const c of m.aiCalls) if (c.userId === userId) c.userId = null;
       m.profiles.delete(userId);
       m.plans.delete(userId);
       if (userId.startsWith("dev-") && userId.includes("@")) forgetDevPassword(userId.slice(4));
