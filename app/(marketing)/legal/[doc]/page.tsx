@@ -374,7 +374,7 @@ const DOCS: Record<string, Doc> = {
             log in or open a sign-in link, and kept fresh while you use the app, to keep you signed in. The middle of
             the name is our Supabase project&rsquo;s id, and a long session is split across cookies ending .0, .1 and so
             on. It lasts up to 400 days, and logging out removes it. If you log in with Google, cookies with the same
-            start and code-verifier at the end of the name hold a one-time code while Google signs you in. None of these
+            start and code-verifier at the end of the name hold a one-time code while Google logs you in. None of these
             is set on portfolio pages.
           </li>
           <li>
@@ -388,8 +388,8 @@ const DOCS: Record<string, Doc> = {
           </li>
           <li>
             <strong>Editor choice, team only (exhbt-editor-own and exhbt-portfolio-own).</strong> Set only for a
-            signed-in member of the Exhbt team, never for anyone else, to remember which editor they chose. Each lasts a
-            year.
+            member of the Exhbt team who is logged in, never for anyone else, to remember which editor they chose.
+            Each lasts a year.
           </li>
         </ul>
         <h2>Referral cookie (not in use yet)</h2>
