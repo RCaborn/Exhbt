@@ -146,6 +146,29 @@ test("with motion on, the melt never moves or resizes the frame round the page",
   expect(windowHeight).toBeCloseTo(pageHeight!, 0);
 });
 
+test.describe("at a phone's width", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("choosing each look in turn leaves the frame's box as it was at rest", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator(`${RADAR} [data-hydrated=true]`)).toBeAttached();
+    await page.evaluate(() => document.fonts.ready.then(() => null));
+    const box = () =>
+      page.locator(`${HERO} figure > div`).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.x, r.y + scrollY, r.width, r.height];
+      });
+    const rest = await box();
+    // Every look but the first, which is the one at rest; at this width Mono is the tallest and Classic professional the shortest.
+    const looks = await page.locator(`${HERO} input[name=home-look]`).evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+    expect(looks.length).toBeGreaterThan(2);
+    for (const id of looks.slice(1)) {
+      await choose(page, id);
+      expect(await box(), id).toEqual(rest);
+    }
+  });
+});
+
 test("with motion on, your shape travels over its final self when pressed, and the card round it holds still", async ({ page }) => {
   await page.goto("/");
   const radar = page.locator(RADAR);
