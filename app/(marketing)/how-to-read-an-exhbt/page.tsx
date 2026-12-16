@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ProjectView } from "@/components/portfolio/ProjectView";
 import { demoExhbts, demoOwner } from "@/lib/exhbt";
+import { LIMITS } from "@/lib/exhbt/blocks";
 import { JOB_LINKS_LIVE } from "@/lib/entitlements";
 import { marketingMetadata } from "@/lib/seo";
 
@@ -24,7 +25,7 @@ const FIELDS: { id?: string; name: string; body: string }[] = [
   },
   {
     name: "The context line",
-    body: "Why the project mattered. The highlighted words are the gap the author set out to close.",
+    body: "Why the project was needed: the question behind it, the brief the author was given, or what wasn’t known. The highlighted words mark the gap or the ask.",
   },
   {
     name: "The flowchart",
@@ -63,7 +64,8 @@ export default function HowToRead() {
             <h1 className="display">How to read an exhbt</h1>
             <p className="mt-4 text-lg text-graphite">
               For hiring managers and careers staff. An exhbt is one project from a graduate&rsquo;s portfolio.
-              Exhbts come in a few layouts built from the same kinds of parts, and each is short (200 words at most),
+              Exhbts come in a few layouts built from the same kinds of parts, and each is short ({LIMITS.totalWords} words
+              at most),
               so once you know the parts you can read any of them quickly. Free, and you never need an account.
             </p>
             <p className="mt-3 text-graphite">
@@ -110,8 +112,8 @@ function Guide() {
             </p>
             <p className="mt-3">Exhbt does not check who the author is. The name is the one they gave us.</p>
             <p className="mt-3">
-              The words may have started as a draft our AI wrote from the author&rsquo;s files; the author edits it and
-              confirms it before it goes live.
+              The words may have started as a draft our AI wrote from the author&rsquo;s files; the author can change
+              every word, and confirms it before it goes live.
               {JOB_LINKS_LIVE &&
                 " On a job link, the line under each exhbt saying why it fits is written by Exhbt, usually by our AI, not by the candidate. They can take an exhbt off the link but can’t reword that line."}
             </p>
