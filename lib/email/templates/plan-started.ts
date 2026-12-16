@@ -45,7 +45,8 @@ export function planStartedEmail(opts: {
       (period === "year"
         ? ` The same goes each time it renews: tell us within ${CHANGE_OF_MIND_DAYS} days of the renewal and we'll refund the renewal in full.`
         : ""),
-    ask: "Any message that says clearly you want to cancel will do.",
+    // "Changed your mind", not "cancel": cancelling from Billing stops the renewal and refunds nothing.
+    ask: "Any message that says clearly you've changed your mind will do.",
     reason: "You're getting this because you started a paid plan on Exhbt. Keep it as your record of what you bought.",
   };
   const p = (s: string, size = 16) =>

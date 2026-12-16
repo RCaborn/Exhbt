@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CHANGE_OF_MIND_DAYS, legalUpdatedLabel } from "@/lib/legal";
+import { CHANGE_OF_MIND_DAYS, CONTACT_EMAIL, legalUpdatedLabel } from "@/lib/legal";
 import { marketingMetadata } from "@/lib/seo";
 import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
 
@@ -11,11 +11,10 @@ const YEARLY = (Object.keys(BILLING_PERIODS) as (keyof typeof BILLING_PERIODS)[]
   .filter((p) => BILLING_PERIODS[p] === "year")
   .map((p) => PLAN_NAMES[p]);
 
-/** The address these pages give for questions, rights, refunds and reports. */
-const EMAIL = "hello@exhbt.co.uk";
+/** The address these pages give for questions, rights, refunds and reports (CONTACT_EMAIL, lib/legal.ts). */
 const Email = () => (
-  <a className="link" href={`mailto:${EMAIL}`}>
-    {EMAIL}
+  <a className="link" href={`mailto:${CONTACT_EMAIL}`}>
+    {CONTACT_EMAIL}
   </a>
 );
 
@@ -331,9 +330,9 @@ const DOCS: Record<string, Doc> = {
           )}
         </p>
         <p>
-          There&rsquo;s no refund button in the app, so email <Email /> to tell us; any message that says clearly you
-          want to cancel will do. Apart from these refunds, we don&rsquo;t refund part of a period that has already
-          started, unless the law gives you a refund.
+          There&rsquo;s no refund button in the app, so email <Email /> to tell us; any message that says clearly
+          you&rsquo;ve changed your mind will do. Apart from these refunds, we don&rsquo;t refund part of a period that
+          has already started, unless the law gives you a refund.
         </p>
 
         <h2>Acceptable use</h2>

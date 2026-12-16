@@ -137,6 +137,9 @@ test.describe("Privacy policy and terms", () => {
     else await expect(renewal).toHaveCount(0);
     await expect(page.getByText(/Apart from these refunds, we don’t refund part of a period that has already started/)).toBeVisible();
     await expect(page.getByText(/There’s no refund button in the app/).getByRole("link", { name: "hello@exhbt.co.uk" })).toHaveAttribute("href", "mailto:hello@exhbt.co.uk");
+    // The refund is asked for by saying you've changed your mind; "cancel" stays Billing's cancel, which refunds nothing.
+    await expect(page.getByText(/any message that says clearly you’ve changed your mind will do/)).toBeVisible();
+    await expect(page.getByText(/says clearly you want to cancel/)).toHaveCount(0);
   });
 
   test("the terms say how anyone can report a published page, and that it may be hidden meanwhile", async ({ page }) => {

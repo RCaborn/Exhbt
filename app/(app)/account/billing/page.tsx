@@ -12,7 +12,7 @@ import { portfolioHost } from "@/lib/hosts";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { PLAN_NAMES, PRICES, billingPeriod, planFeatures, priceEach, type Plan } from "@/lib/entitlements";
-import { CHANGE_OF_MIND_DAYS, START_NOW_NEEDED, START_NOW_REQUEST } from "@/lib/legal";
+import { CHANGE_OF_MIND_DAYS, CONTACT_EMAIL, START_NOW_NEEDED, START_NOW_REQUEST } from "@/lib/legal";
 import { FREE_STAYS_PRIVATE, PAYMENTS_NOT_OPEN, publicStripeReason } from "@/lib/payments";
 import { getPlan } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
@@ -149,10 +149,10 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               </div>
             </>
           ) : (
-            // One form for both plans, so the price, renewal, cancelling and refund words and the tick come once,
-            // directly above the plan buttons (reg 14(2) and reg 36(1) of the Consumer Contracts Regulations 2013). Each
-            // button posts the form to Checkout for its own plan. noValidate: the action checks the tick and Billing
-            // says why it refused, as the page's other refusals do.
+            // One form for both plans, so the price, renewal, cancelling and refund words, the tick and the line about
+            // the terms come once, directly above the plan buttons (reg 14(2) and reg 36(1) of the Consumer Contracts
+            // Regulations 2013). Each button posts the form to Checkout for its own plan. noValidate: the action checks
+            // the tick and Billing says why it refused, as the page's other refusals do.
             <form noValidate>
               <ul className="grid gap-4 sm:grid-cols-2">
                 {/* Each plan is an Astryx Card at its resting elevation, so the theme's satin finish reaches it (decision 0034). */}
@@ -170,11 +170,13 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               </ul>
               <div id="start-now" className="mt-6 flex flex-col gap-4">
                 {/* Agrees with the terms' "Paid plans" and "Cancelling and refunds" (app/(marketing)/legal/[doc]/page.tsx). */}
+                {/* Cancelling here stops the renewal and refunds nothing, so the refund line says how to ask for one. */}
                 <p data-plan-terms="">
                   {PAID_PLANS.map((p) => `${PLAN_NAMES[p]} is ${priceEach(p)}`).join(" and ")}, paid through Stripe.
-                  Your plan renews automatically until you cancel, and you can cancel here at any time. Change your mind
-                  within {CHANGE_OF_MIND_DAYS} days of your first payment and we&rsquo;ll refund it in full. The{" "}
-                  <Link href="/legal/terms#cancelling" className="link">terms</Link> say how cancelling and refunds work.
+                  Your plan renews automatically until you cancel, and you can cancel here at any time. If you change
+                  your mind within {CHANGE_OF_MIND_DAYS} days of your first payment, email{" "}
+                  <a href={`mailto:${CONTACT_EMAIL}`} className="link">{CONTACT_EMAIL}</a> and we&rsquo;ll refund it in
+                  full.
                 </p>
                 {status === "agree" && (
                   <InView>
@@ -182,6 +184,13 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   </InView>
                 )}
                 <CheckboxField name="startNow" label={START_NOW_REQUEST} required />
+                {/* The log-in pages' line (app/(app)/login/AgreeLine.tsx) at the plan buttons too: whoever made their
+                    account before that line was there hasn't seen it. Outside the tick, which asks only to start now. */}
+                <p className="hint" data-plan-agree="">
+                  By choosing a plan you agree to the <Link href="/legal/terms#cancelling" className="link">terms</Link>,
+                  which say how cancelling and refunds work. The{" "}
+                  <Link href="/legal/privacy" className="link">privacy policy</Link> says how we use your data.
+                </p>
                 <div className="flex flex-wrap gap-3">
                   {PAID_PLANS.map((p) => (
                     <Button key={p} type="submit" formAction={startCheckout.bind(null, p)} variant={p === "premium" ? "primary" : "secondary"}>

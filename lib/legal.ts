@@ -20,13 +20,15 @@ export const CHANGE_OF_MIND_DAYS = 14;
 /**
  * The tick on Billing directly above the plan buttons: the express request to start a plan inside the days to change
  * your mind, which reg 36(1) of the Consumer Contracts Regulations 2013 asks for before a service starts. Checkout is
- * not started without it (startCheckout in app/(app)/account/billing/actions.ts).
+ * not started without it (startCheckout in app/(app)/account/billing/actions.ts). It says "change my mind", not
+ * "cancel": everywhere else "cancel" is Billing's cancel, which stops the renewal and refunds nothing, while the refund
+ * is asked for by email (the terms' "Cancelling and refunds").
  */
-export const START_NOW_REQUEST = `Start my plan as soon as I’ve paid. I can still cancel within ${CHANGE_OF_MIND_DAYS} days for a full refund.`;
+export const START_NOW_REQUEST = `Start my plan as soon as I’ve paid. If I change my mind within ${CHANGE_OF_MIND_DAYS} days, I can still get a full refund.`;
 
 /**
- * The address the terms give for questions, refunds and reports, for what says it outside the legal pages: the email
- * confirming a new plan (lib/email/templates/plan-started.ts). The legal pages still keep their own copy.
+ * The address people write to for questions, their rights, refunds and reports. The one owner of it here: the legal
+ * pages, Billing's refund line and the email confirming a new plan (lib/email/templates/plan-started.ts) read it.
  */
 export const CONTACT_EMAIL = "hello@exhbt.co.uk";
 

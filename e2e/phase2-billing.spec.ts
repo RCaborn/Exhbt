@@ -212,39 +212,53 @@ test.describe("Billing (Phase 2)", () => {
     await expect(page.getByRole("status").filter({ hasText: `You're on ${PLAN_NAMES.premium}. Next: choose your address, then publish.` })).toBeVisible();
   });
 
-  test("the price, renewal, cancelling and refund words and a required tick come directly above the plan buttons; Choose without the tick starts nothing", async ({ page }) => {
+  test("the price, renewal, cancelling and refund words, a required tick and the line about the terms come directly above the plan buttons; Choose without the tick starts nothing", async ({ page }) => {
     await signIn(page, `billing-tick-${Date.now()}@example.com`);
     // Hydrated (the header's menu and the form are one React root), so a tick is React's and stays.
     const hydrated = () => expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
     await hydrated();
     const change = page.locator('section[aria-labelledby="change"]');
     const words = change.locator("[data-plan-terms]");
+    // Changed on purpose: the refund is asked for by email, which the words now say, and the terms link moved to the
+    // line about agreeing to them (below).
     await expect(words).toHaveText(
       `${PLAN_NAMES.premium} is ${priceEach("premium")} and ${PLAN_NAMES.max} is ${priceEach("max")}, paid through Stripe. ` +
         "Your plan renews automatically until you cancel, and you can cancel here at any time. " +
-        `Change your mind within ${CHANGE_OF_MIND_DAYS} days of your first payment and we’ll refund it in full. ` +
-        "The terms say how cancelling and refunds work.",
+        `If you change your mind within ${CHANGE_OF_MIND_DAYS} days of your first payment, email ${CONTACT_EMAIL} and we’ll refund it in full.`,
     );
-    await expect(words.getByRole("link", { name: "terms", exact: true })).toHaveAttribute("href", "/legal/terms#cancelling");
+    await expect(words.getByRole("link", { name: CONTACT_EMAIL, exact: true })).toHaveAttribute("href", `mailto:${CONTACT_EMAIL}`);
+    // The tick speaks of changing your mind, never of cancelling: the cancel here refunds nothing.
+    expect(START_NOW_REQUEST).toContain(`If I change my mind within ${CHANGE_OF_MIND_DAYS} days, I can still get a full refund.`);
+    expect(START_NOW_REQUEST).not.toMatch(/cancel/i);
     const tick = change.getByRole("checkbox", { name: START_NOW_REQUEST });
     await expect(tick).not.toBeChecked();
     await expect(tick).toHaveAttribute("aria-required", "true");
     // The label carries Astryx's "Required" mark after the words, so it is found by what it contains.
     const label = change.locator("label").filter({ hasText: START_NOW_REQUEST });
+    // Choosing a plan is agreeing to the terms, for everyone, whenever they made their account; the privacy policy beside it.
+    const agree = change.locator("[data-plan-agree]");
+    await expect(agree).toHaveText("By choosing a plan you agree to the terms, which say how cancelling and refunds work. The privacy policy says how we use your data.");
+    await expect(agree.getByRole("link", { name: "terms", exact: true })).toHaveAttribute("href", "/legal/terms#cancelling");
+    await expect(agree.getByRole("link", { name: "privacy policy", exact: true })).toHaveAttribute("href", "/legal/privacy");
+    await expect(label.locator("[data-plan-agree]")).toHaveCount(0);
     const buttons = (["premium", "max"] as const).map((p) => change.getByRole("button", { name: `Choose ${PLAN_NAMES[p]}`, exact: true }));
 
-    // The words, then the tick, then both plan buttons, on a wide window and on a phone, with nothing past the edge.
+    // The words, then the tick, then the line about the terms, then both plan buttons, on a wide window and on a phone,
+    // with nothing past the edge.
     for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 664 }]) {
       await page.setViewportSize(size);
       const w = (await words.boundingBox())!;
       const t = (await label.boundingBox())!;
+      const a = (await agree.boundingBox())!;
       expect(t.y).toBeGreaterThanOrEqual(w.y + w.height);
+      expect(a.y).toBeGreaterThanOrEqual(t.y + t.height);
       for (const button of buttons) {
         const b = (await button.boundingBox())!;
-        expect(b.y).toBeGreaterThanOrEqual(t.y + t.height);
+        expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
         expect(b.x + b.width).toBeLessThanOrEqual(size.width);
       }
       expect(w.x + w.width).toBeLessThanOrEqual(size.width);
+      expect(a.x + a.width).toBeLessThanOrEqual(size.width);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -354,7 +368,8 @@ test.describe("Billing (Phase 2)", () => {
       "",
       `If you change your mind, tell us within ${CHANGE_OF_MIND_DAYS} days of this first payment and we'll refund what you paid in full. ` +
         `The same goes each time it renews: tell us within ${CHANGE_OF_MIND_DAYS} days of the renewal and we'll refund the renewal in full. ` +
-        `To ask, email ${CONTACT_EMAIL}. Any message that says clearly you want to cancel will do.`,
+        // Changed on purpose: "cancel" is Billing's cancel, which refunds nothing, so the refund line says "changed your mind".
+        `To ask, email ${CONTACT_EMAIL}. Any message that says clearly you've changed your mind will do.`,
       "",
       `The terms say how cancelling and refunds work: ${urls.termsUrl}`,
       `The privacy policy says how we use your data: ${urls.privacyUrl}`,
