@@ -2,8 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import Stripe from "stripe";
 import { planStartedEmail } from "../lib/email/templates/plan-started";
-import { PLAN_NAMES, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
+import { PLAN_NAMES, PRICE_CURRENCY, PRICE_PENCE, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
 import { CHANGE_OF_MIND_DAYS, CONTACT_EMAIL, START_NOW_NEEDED, START_NOW_REQUEST } from "../lib/legal";
+import { priceAgreement } from "../lib/payments";
 import { withinTime } from "../lib/time-limit";
 
 // Must match the webServer env in playwright.config.ts.
@@ -388,6 +389,27 @@ test.describe("Billing (Phase 2)", () => {
     const started = Date.now();
     expect(await withinTime(() => new Promise<never>(() => {}), 200)).toEqual({ ok: false, reason: "timeout" });
     expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  test("each paid plan's printed price is the amount Stripe should charge, and the health check's comparison says which part of a Stripe price is off", () => {
+    const printed = (pence: number) => `£${pence % 100 === 0 ? pence / 100 : (pence / 100).toFixed(2)}`;
+    for (const p of ["premium", "max"] as const) expect(PRICES[p]).toBe(printed(PRICE_PENCE[p]));
+    // PRICES prints pounds.
+    expect(PRICE_CURRENCY).toBe("gbp");
+
+    const right = { premium: { unitAmount: PRICE_PENCE.premium, currency: "gbp", interval: billingPeriod("premium"), intervalCount: 1 } };
+    const all = { amount: true, currency: true, interval: true };
+    expect(priceAgreement("premium", right.premium)).toEqual(all);
+    expect(priceAgreement("premium", { ...right.premium, currency: "GBP" })).toEqual(all);
+    expect(priceAgreement("premium", { ...right.premium, unitAmount: PRICE_PENCE.premium + 1 })).toEqual({ ...all, amount: false });
+    expect(priceAgreement("premium", { ...right.premium, currency: "eur" })).toEqual({ ...all, currency: false });
+    expect(priceAgreement("premium", { ...right.premium, interval: billingPeriod("max") })).toEqual({ ...all, interval: false });
+    expect(priceAgreement("premium", { ...right.premium, intervalCount: 2 })).toEqual({ ...all, interval: false });
+    expect(priceAgreement("max", { unitAmount: PRICE_PENCE.max, currency: "gbp", interval: billingPeriod("max"), intervalCount: 1 })).toEqual(all);
+    // One plan's right price is wrong for the other.
+    expect(priceAgreement("max", right.premium)).toEqual({ amount: false, currency: true, interval: false });
+    // A price with no fixed amount or no period (tiered, or one-off) agrees on neither.
+    expect(priceAgreement("max", { unitAmount: null, currency: "gbp", interval: null, intervalCount: null })).toEqual({ amount: false, currency: true, interval: false });
   });
 
   test("no accessibility violations on /account/billing", async ({ page }) => {
