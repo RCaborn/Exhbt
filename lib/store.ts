@@ -1397,8 +1397,9 @@ function supabaseStore(): Store {
       // Another delivery inserted the row first: compare against it.
       if (ins.error.code === "23505") return newer();
       // The account is gone (23503: no profile for user_id). Deleting an account cancels its plan in Stripe first, and
-      // its subscription rows go with it, so Stripe's later events about that subscription have nothing to update.
-      if (ins.error.code === "23503") return false;
+      // its subscription rows go with it, so Stripe's later event saying that plan ended has nothing to update. A live
+      // status still fails loudly, and Stripe retries: a plan paid for just before the account went is still charging.
+      if (ins.error.code === "23503" && !LIVE_SUBSCRIPTION_STATUSES.includes(sub.status)) return false;
       throw new Error(ins.error.message);
     },
     async getSubscription(userId) {

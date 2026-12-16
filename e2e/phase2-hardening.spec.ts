@@ -57,7 +57,7 @@ test.describe("Account export", () => {
     const tag = unique("p5");
     await page.goto(`/auth/dev?email=${email}&next=/account`);
     // The account page says what the file holds.
-    await expect(page.getByText("It also lists what you did here and when, and each AI step run for you.")).toBeVisible();
+    await expect(page.getByText("It also lists what you did while logged in, with dates, and each AI step run for your account.")).toBeVisible();
     await expect(page.getByText("The files themselves aren’t in it.", { exact: false })).toBeVisible();
 
     // Tagged rows in the shared in-memory store (app/dev/events): this person's, and someone else's.
