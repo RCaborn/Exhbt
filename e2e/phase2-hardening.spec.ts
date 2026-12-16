@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { legalUpdatedLabel } from "../lib/legal";
 
 // Phase 2 hardening (docs/phase-2.md section 9): the account export covers the portfolio, and the
 // privacy policy and terms describe what Phase 2 does. The in-memory store starts empty each run.
@@ -65,6 +66,32 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByRole("heading", { level: 2, name: "AI", exact: true })).toBeVisible();
     await expect(page.getByText(/Hide my portfolio from search/)).toBeVisible();
     await expect(page.getByText(/card details go straight to\s+Stripe/)).toBeVisible();
+  });
+
+  test("the privacy policy lists what a portfolio shows, the intro suggestion, the news-email choice and the IP hashes", async ({ page }) => {
+    await page.goto("/legal/privacy");
+    await expect(page.getByText(`Last updated ${legalUpdatedLabel("privacy")}.`)).toBeVisible();
+    // What a public portfolio draws (components/portfolio/PortfolioPage.tsx, personFrom; the quote's name and role).
+    await expect(page.getByText(/where you’re based and what you’re looking for, if you gave them/)).toBeVisible();
+    await expect(page.getByText(/If you quote someone, ask them first/)).toBeVisible();
+    // "Suggest an intro" (lib/ai/portfolio-intro.ts) and the gate's tick and account (components/roadmap/ProjectsGate.tsx).
+    await expect(page.getByText(/suggesting an intro for your portfolio when you ask/)).toBeVisible();
+    await expect(page.getByText(/Email me about new features”: that choice and when we recorded it/)).toBeVisible();
+    await expect(page.getByText(/creates an account for that address straight away/)).toBeVisible();
+    // The log-in hashes (app/(app)/login/actions.ts), the page-view skip and where portfolio pictures load from.
+    await expect(page.getByText(/combined with the email address or username typed/)).toBeVisible();
+    await expect(page.getByText(/Do Not Track or Global Privacy Control/)).toBeVisible();
+    await expect(page.getByText(/straight from Supabase’s storage/)).toBeVisible();
+  });
+
+  test("the privacy policy names consent, each right and a way to complain to us", async ({ page }) => {
+    await page.goto("/legal/privacy");
+    await expect(page.getByText(/only if you ticked the box for it \(consent\)/)).toBeVisible();
+    await expect(page.getByText(/You can download your account data or delete your account/)).toBeVisible();
+    await expect(page.getByText(/move your data to another service/)).toBeVisible();
+    await expect(page.getByText(/You can object at any time/)).toBeVisible();
+    await expect(page.getByText(/withdraw that consent at any time/)).toBeVisible();
+    await expect(page.getByText(/To complain about how we handle your data, email us/)).toBeVisible();
   });
 
   test("the terms cover confidential information", async ({ page }) => {

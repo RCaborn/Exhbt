@@ -6,6 +6,14 @@ import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements
 
 const PAID = `${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`;
 
+/** The address these pages give for questions, rights, refunds and reports. */
+const EMAIL = "hello@exhbt.co.uk";
+const Email = () => (
+  <a className="link" href={`mailto:${EMAIL}`}>
+    {EMAIL}
+  </a>
+);
+
 type Doc = { title: string; updated: string; body: React.ReactNode };
 
 const DOCS: Record<string, Doc> = {
@@ -15,14 +23,17 @@ const DOCS: Record<string, Doc> = {
     body: (
       <>
         <p>
-          Exhbt (&ldquo;we&rdquo;) is the controller of the personal data described here. Contact:{" "}
-          <a className="link" href="mailto:hello@exhbt.co.uk">hello@exhbt.co.uk</a>.
+          Exhbt (&ldquo;we&rdquo;) is the controller of the personal data described here. Contact: <Email />.
         </p>
 
         <h2>What we collect</h2>
         <ul>
-          <li>Your email address, and a password you choose, to create your account and sign you in. Supabase Auth stores the password in a form that cannot be read back. We also email you sign-in and password-reset links when you ask for them. If you choose Google, we receive the name and email on that Google account. We never see the Google password.</li>
+          <li>Your email address, and a password you choose, to create your account and sign you in. Supabase Auth stores the password in a form that cannot be read back. We also email you sign-in and password-reset links when you ask for them. If you choose Google, we receive the name and email on that Google account. We never see the Google password. Giving your email to see a roadmap&rsquo;s project ideas creates an account for that address straight away, and the link in your roadmap email logs you in to it.</li>
           <li>Your name, and your LinkedIn profile address if you give it.</li>
+          <li>
+            If you tick &ldquo;Email me about new features&rdquo;: that choice and when we recorded it. We may then email
+            you about new features. The unsubscribe link in your roadmap email, or in any of those emails, turns it off.
+          </li>
           <li>
             The text of your CV and what you type into the roadmap form: the job you want, your education and your
             skills. Your browser reads a CV file itself. If it can&rsquo;t (a scan or a photo) and you choose to send
@@ -30,8 +41,10 @@ const DOCS: Record<string, Doc> = {
           </li>
           <li>Your roadmaps, and the project ideas you save from them. A saved idea is a copy that stays on your list.</li>
           <li>
-            Your portfolio, if you set one up: a username, headline, short bio, profile photo, the look and layout you
-            choose, and the exhbts you write.
+            Your portfolio, if you set one up: a username, headline, short bio, profile photo, where you&rsquo;re based,
+            what you&rsquo;re looking for, links to your GitHub and website, a contact email if you add one, what you
+            write about your education, tools and experience, a quote and the name and role of the person who said it,
+            the look and layout you choose, and the exhbts you write.
           </li>
           <li>The files you upload for an exhbt, the text read from them, and everything you write in the editor.</li>
           <li>
@@ -55,14 +68,17 @@ const DOCS: Record<string, Doc> = {
           </li>
           <li>
             A record of what the service does, linked to your account: events such as &ldquo;roadmap
-            completed&rdquo;, and for each AI request the step, model, tokens used and cost, but not the text. For some
-            requests we also keep a one-way hash of your IP address, to limit abuse. We do not use advertising or
-            tracking cookies.
+            completed&rdquo;, and for each AI request the step, model, tokens used and cost, but not the text. When you
+            log in, create an account, set a password, ask for a sign-in or reset email, make a roadmap or send a file
+            for the AI to read, we also keep a one-way hash of your IP address, to limit abuse. For log-ins, new
+            accounts and those emails we also keep a one-way hash of it combined with the email address or username
+            typed. We do not use advertising or tracking cookies.
           </li>
           <li>
             Anonymous page-view counts: when a page loads we count one view, with the page address (no search
             terms or personal links) and the site that sent you. We use no cookie, store no IP address or browser
-            details, and do not tie a view to your account. We skip it if your browser sends Do Not Track.
+            details, and do not tie a view to your account. We skip it if your browser sends Do Not Track or Global
+            Privacy Control.
           </li>
           <li>If you join the waitlist or write to us as a university: your email and what you tell us.</li>
         </ul>
@@ -71,9 +87,12 @@ const DOCS: Record<string, Doc> = {
         <p>
           On {PAID} you can publish exhbts to your own portfolio at{" "}
           <span className="font-mono text-[0.9em]">username.exhbt.co.uk</span>. Anyone with the link can see your
-          name, headline, bio and profile photo, your LinkedIn link if you added it, and the exhbts you have
-          published, including their images and any evidence file you attached. Drafts and unpublished edits are never
-          shown. Free accounts don&rsquo;t have a public page.
+          name, headline, bio and profile photo; where you&rsquo;re based and what you&rsquo;re looking for, if you
+          gave them; your LinkedIn link if you chose to show it; your GitHub and website links and contact email, if
+          you gave them; what you wrote about your education, tools and experience; any quote, with the name and role
+          you gave for it; and the exhbts you have published, including their images and any evidence file you
+          attached. If you quote someone, ask them first, because their name shows with their words. Drafts and
+          unpublished edits are never shown. Free accounts don&rsquo;t have a public page.
         </p>
         <p>
           Your look and layout (colours, fonts, the order of tiles, any extra tiles you add) are saved with your
@@ -134,6 +153,12 @@ const DOCS: Record<string, Doc> = {
           <li>transcribing a scan or photo of project material, only if you choose to send it;</li>
           <li>drafting an exhbt from your project material, and rewriting a block when you ask;</li>
           <li>
+            suggesting an intro for your portfolio when you ask: your name, headline, where you&rsquo;re based and what
+            you&rsquo;re looking for, your newest roadmap&rsquo;s answers (the job you want, where you are now, your
+            education and skills), the start of your CV text, and the titles, context lines and skills of your exhbts
+            are sent;
+          </li>
+          <li>
             choosing a figure for an exhbt: when you draft one, small images from your files are sent to pick the one
             that best shows your result. They are images of the pages of a PDF that have charts, diagrams or pictures
             on them (from the first 30); the pictures inside a Word or PowerPoint file, leaving out logos and tiny
@@ -167,15 +192,20 @@ const DOCS: Record<string, Doc> = {
 
         <h2>Why, and on what lawful basis</h2>
         <p>
-          We process this data to provide the service you asked for (contract). We use usage records to run, secure and
-          improve Exhbt (legitimate interests). Exhbt staff can view account-level usage data, such as accounts,
-          roadmaps and AI usage, to run the service. If your university licenses Exhbt, it sees counts of activity,
-          never the content of your CV or exhbts.
+          We process this data to provide the service you asked for (contract). We use usage records, the IP address
+          hashes and the page-view counts to run, secure and improve Exhbt (legitimate interests). We email you about
+          new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
+          such as accounts, roadmaps and AI usage, to run the service. If your university licenses Exhbt, it sees
+          counts of activity, never the content of your CV or exhbts.
         </p>
 
         <h2>Who processes it for us</h2>
         <ul>
-          <li>Supabase: database, sign-in and file storage. Your data is stored in the European Union (Paris, France).</li>
+          <li>
+            Supabase: database, sign-in and file storage. The database and the files are stored in the European Union
+            (Paris, France). Pictures and files on a portfolio load in the visitor&rsquo;s browser straight from
+            Supabase&rsquo;s storage.
+          </li>
           <li>Google, if you choose it to sign in: the name and email on that account. Supabase handles the sign-in.</li>
           <li>Cloudflare: hosting and delivery of the website, and Web Analytics, which sets no cookies.</li>
           <li>Anthropic: the AI steps above.</li>
@@ -203,10 +233,24 @@ const DOCS: Record<string, Doc> = {
 
         <h2>Your rights</h2>
         <p>
-          You can download all your data or delete your account yourself from the Account page. The download includes
-          your portfolio, every exhbt, file details (not the files), plans, saved ideas, team records and your side of
-          any file match. You can also ask us to correct or restrict processing, and you can complain to the
-          Information Commissioner&rsquo;s Office (ico.org.uk).
+          You can download your account data or delete your account yourself from the Account page. The download is a
+          JSON file, a machine-readable format, so you can also use it to move your data to another service. It
+          includes your profile and portfolio, your roadmaps and their project ideas, every exhbt, file details (not
+          the files), job links, plans, saved ideas, team records and invites, and your side of any file match or
+          referral. To get a copy of anything else we hold about you, or to have your data corrected, deleted or its
+          use restricted, email <Email />. You don&rsquo;t need an account to ask.
+        </p>
+        <p>
+          You can object at any time to what we do for our legitimate interests: the usage records, IP address hashes
+          and page-view counts above. Email us to object.
+        </p>
+        <p>
+          If you ticked &ldquo;Email me about new features&rdquo;, you can withdraw that consent at any time with the
+          unsubscribe link, or by emailing us.
+        </p>
+        <p>
+          To complain about how we handle your data, email us. You can also complain to the Information
+          Commissioner&rsquo;s Office (ico.org.uk).
         </p>
       </>
     ),
