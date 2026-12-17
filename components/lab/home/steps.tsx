@@ -6,11 +6,11 @@ import { PLAN_NAMES } from "@/lib/entitlements";
 export const STEPS = {
   file: {
     title: "Upload the file you already have",
-    body: "A report, slides, notes or a spreadsheet. Most files are read in your browser.",
+    body: "A report, slides, notes or a spreadsheet. Your browser reads the text out of most files.",
   },
   draft: {
     title: "We write a first draft",
-    body: "From your files and nothing else. Any number we can't find in them is flagged for you to check.",
+    body: "From your files: the AI is told to use nothing else. Any number we can't find in them is flagged for you to check.",
   },
   live: {
     title: "You check it, then publish",
@@ -21,7 +21,7 @@ export const STEPS = {
 /** The draft's one line, as the editor would give it once a draft arrives (the clarity review's sixth finding). */
 export const DRAFT_NOTE = {
   title: "Here's your first draft.",
-  description: "We wrote it from your files and nothing else. Check each number, then publish.",
+  description: "We wrote it from your files. Check each number, then publish.",
 };
 
 /** The file, as the upload shows it once it's in. */

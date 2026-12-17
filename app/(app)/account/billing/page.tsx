@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Card } from "@astryxdesign/core/Card";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
+import { CheckboxField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { PortfolioPreview } from "@/components/billing/PortfolioPreview";
 import { Page, PageSection } from "@/components/ui/Page";
@@ -11,6 +12,8 @@ import { portfolioHost } from "@/lib/hosts";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { PLAN_NAMES, PRICES, billingPeriod, planFeatures, priceEach, type Plan } from "@/lib/entitlements";
+import { CONTACT_EMAIL } from "@/lib/business";
+import { CHANGE_OF_MIND_DAYS, START_NOW_NEEDED, START_NOW_REQUEST } from "@/lib/legal";
 import { FREE_STAYS_PRIVATE, PAYMENTS_NOT_OPEN, publicStripeReason } from "@/lib/payments";
 import { getPlan } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
@@ -18,6 +21,7 @@ import { isPhase2Enabled } from "@/lib/site";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/lib/store";
 import { isStripeConfigured, PAID_PLANS, paymentsOpen, type PaidPlan } from "@/lib/stripe";
 import { openPortal, setDevelopmentPlan, startCheckout } from "./actions";
+import { InView } from "./InView";
 
 export const metadata: Metadata = { title: "Billing", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -108,11 +112,13 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <PageSection id="current" title={<>Your plan: <span data-testid="current-plan">{PLAN_NAMES[plan]}</span></>}>
         <FeatureList items={planFeatures(plan === "institutional" ? "max" : plan)} />
         {plan === "institutional" && <p className="mt-4 text-graphite">Your university&rsquo;s licence covers this. There&rsquo;s nothing to pay.</p>}
+        {/* True whether or not they've cancelled: a plan cancelled in Stripe's billing page stays live to the period's end,
+            and nothing stored here says it was cancelled (audit L21). */}
         {live?.renewsAt && (
           <p className="mt-4 text-graphite">
             {live.status === "past_due"
               ? "Your last payment didn't go through. Stripe will try again; you can update your card in Manage billing."
-              : `Renews on ${dateFormat.format(new Date(live.renewsAt))}.`}
+              : `Paid up to ${dateFormat.format(new Date(live.renewsAt))}. It renews then unless you’ve cancelled.`}
           </p>
         )}
       </PageSection>
@@ -144,23 +150,57 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               </div>
             </>
           ) : (
-            <ul className="grid gap-4 sm:grid-cols-2">
-              {/* Each plan is an Astryx Card at its resting elevation, so the theme's satin finish reaches it (decision 0034). */}
-              {PAID_PLANS.map((p) => (
-                <li key={p} className="flex">
-                  <Card padding={5} className="flex grow flex-col">
-                    <h3>{PLAN_NAMES[p]}</h3>
-                    <p className="mt-1 text-graphite">
-                      <span className="font-mono text-ink">{PRICES[p]}</span> a {billingPeriod(p)}
-                    </p>
-                    <FeatureList items={planFeatures(p)} className="mt-3 text-sm" />
-                    <form action={startCheckout.bind(null, p)} className="mt-auto pt-5">
-                      <Button type="submit" variant={p === "premium" ? "primary" : "secondary"}>{`Choose ${PLAN_NAMES[p]}`}</Button>
-                    </form>
-                  </Card>
-                </li>
-              ))}
-            </ul>
+            // One form for both plans, so the price, renewal, cancelling and refund words, the tick and the line about
+            // the terms come once, directly above the plan buttons (reg 14(2) and reg 36(1) of the Consumer Contracts
+            // Regulations 2013). Each button posts the form to Checkout for its own plan. noValidate: the action checks
+            // the tick and Billing says why it refused, as the page's other refusals do.
+            <form noValidate>
+              <ul className="grid gap-4 sm:grid-cols-2">
+                {/* Each plan is an Astryx Card at its resting elevation, so the theme's satin finish reaches it (decision 0034). */}
+                {PAID_PLANS.map((p) => (
+                  <li key={p} className="flex">
+                    <Card padding={5} className="flex grow flex-col">
+                      <h3>{PLAN_NAMES[p]}</h3>
+                      <p className="mt-1 text-graphite">
+                        <span className="font-mono text-ink">{PRICES[p]}</span> a {billingPeriod(p)}
+                      </p>
+                      <FeatureList items={planFeatures(p)} className="mt-3 text-sm" />
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+              <div id="start-now" className="mt-6 flex flex-col gap-4">
+                {/* Agrees with the terms' "Paid plans" and "Cancelling and refunds" (app/(marketing)/legal/[doc]/page.tsx). */}
+                {/* Cancelling here stops the renewal and refunds nothing, so the refund line says how to ask for one. */}
+                <p data-plan-terms="">
+                  {PAID_PLANS.map((p) => `${PLAN_NAMES[p]} is ${priceEach(p)}`).join(" and ")}, paid through Stripe.
+                  Your plan renews automatically until you cancel, and you can cancel here at any time. If you change
+                  your mind within {CHANGE_OF_MIND_DAYS} days of your first payment, email{" "}
+                  <a href={`mailto:${CONTACT_EMAIL}`} className="link">{CONTACT_EMAIL}</a> and we&rsquo;ll refund it in
+                  full.
+                </p>
+                {status === "agree" && (
+                  <InView>
+                    <Notice status="error" title={START_NOW_NEEDED} />
+                  </InView>
+                )}
+                <CheckboxField name="startNow" label={START_NOW_REQUEST} required />
+                {/* The log-in pages' line (app/(app)/login/AgreeLine.tsx) at the plan buttons too: whoever made their
+                    account before that line was there hasn't seen it. Outside the tick, which asks only to start now. */}
+                <p className="hint" data-plan-agree="">
+                  By choosing a plan you agree to the <Link href="/legal/terms#cancelling" className="link">terms</Link>,
+                  which say how cancelling and refunds work. The{" "}
+                  <Link href="/legal/privacy" className="link">privacy policy</Link> says how we use your data.
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  {PAID_PLANS.map((p) => (
+                    <Button key={p} type="submit" formAction={startCheckout.bind(null, p)} variant={p === "premium" ? "primary" : "secondary"}>
+                      {`Choose ${PLAN_NAMES[p]}`}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </form>
           )}
           <p className="mt-6 text-sm text-graphite">
             If you move to a smaller plan, nothing is deleted. Your portfolio shows your first exhbts in the order you

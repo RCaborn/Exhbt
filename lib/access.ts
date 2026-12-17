@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
+import { clearOldIpHashesSoon } from "./ip-hashes";
 import { pairInput } from "./login-limits";
 import { getStore, type RoadmapRecord } from "./store";
 import type { SessionUser } from "./auth";
@@ -87,10 +88,14 @@ export async function canView(roadmap: RoadmapRecord, user: SessionUser | null):
   return (await readIds()).includes(roadmap.id);
 }
 
-/** A one-way hash of the caller's IP, for rate limiting without storing the address. */
+/**
+ * A one-way hash of the caller's IP, for rate limiting without storing the address. Each hash is cleared after about 48
+ * hours: making one clears the older ones (lib/ip-hashes.ts).
+ */
 export async function callerIpHash(): Promise<string> {
   const h = await headers();
   const ip = h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  clearOldIpHashesSoon();
   return hmac(`ip:${ip}`);
 }
 

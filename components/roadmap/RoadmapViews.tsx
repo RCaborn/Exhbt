@@ -381,7 +381,7 @@ function Next({
           <>
             <p className="mt-3 max-w-[34rem] text-[#c9cbcf]">
               {PLAN_NAMES.premium} drafts your exhbts from your files and puts them online at your address. {PLAN_NAMES.max} adds a
-              custom link for each job you apply to, with your best-fit projects. Both include an originality check when you publish (coming soon), and both open soon.
+              custom link for each job you apply to, with your best-fit projects. Both open soon.
             </p>
             <div className="mt-6">
               <WaitlistForm source="roadmap-next" interest="max" defaultEmail={emailedTo ?? ""} tone="dark" />

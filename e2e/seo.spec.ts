@@ -106,13 +106,16 @@ test.describe("marketing pages", () => {
     expect(descriptions.size).toBe(keys.length);
   });
 
-  test("a demo exhbt has its own canonical", async ({ request }) => {
+  test("a demo exhbt has its own canonical, and its description says the person is made up", async ({ request }) => {
     const html = await (await request.get("/demo")).text();
     const href = /href="(\/demo\/[a-z0-9-]+)"/.exec(html)?.[1];
     expect(href).toBeTruthy();
     const page = await (await request.get(href!)).text();
     expect(canonical(page)).toBe(`https://${MARKETING_HOST}${href}`);
     expect(meta(page, "og:image")).toBe(`https://${MARKETING_HOST}/og/demo.png`);
+    // In search results and link previews too (audit H13).
+    expect(meta(page, "description")).toMatch(/^Example exhbt by a made-up person\. \S/);
+    expect(meta(page, "og:description")).toBe(meta(page, "description"));
   });
 
   test("the preview images are PNGs, 1200 wide, and only exist for known pages", async ({ request }) => {

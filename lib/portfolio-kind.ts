@@ -1,6 +1,6 @@
 /**
- * Which structure the app has: the one-page portfolio editor and the new nav ("page"), or today's step
- * builder and two nav items ("steps"). Decision 0031, "The switch".
+ * Which structure the app has: the one-page portfolio editor and the new nav ("page"), or the step builder
+ * and two nav items ("steps"). Decision 0031, "The switch".
  *
  * This file is the rule and nothing else. It reads no request, so the tests run it exactly as it ships
  * (e2e/portfolio-switch.spec.ts) and anyone can read what the one constant below does. What a request says
@@ -12,11 +12,12 @@
 export type PortfolioKind = "page" | "steps";
 
 /**
- * THE SWITCH for portfolio first: "steps" is today's app for everyone (the step builder, the two nav items,
- * today's landings after sign-in); "page" is the one-page editor and the new structure. Pinned by
- * e2e/portfolio-switch.spec.ts (SHIPPED_DEFAULT): change both in one commit. The runtime variable
- * EXHBT_PORTFOLIO overrides it for everyone without a deploy: "page" switches the new structure on,
- * "steps" forces today's (the emergency switch); deleted, or set to anything else, this line decides.
+ * THE SWITCH for portfolio first, the code's default. "steps" is the step builder, its two nav items and its
+ * landings after sign-in: everyone's until 15 Dec 2026. "page" is the one-page editor and the new structure:
+ * live has run it since then, through EXHBT_PORTFOLIO. Pinned by e2e/portfolio-switch.spec.ts (SHIPPED_DEFAULT):
+ * change both in one commit. The runtime variable EXHBT_PORTFOLIO overrides it for everyone without a deploy:
+ * "page" switches the new structure on, "steps" puts the step builder back (the emergency switch); deleted, or
+ * set to anything else, this line decides.
  */
 export const DEFAULT_PORTFOLIO: PortfolioKind = "steps";
 

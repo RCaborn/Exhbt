@@ -32,8 +32,9 @@ type Entitlements = {
   storageMbTotal: number;
   /**
    * An originality check when an exhbt is published. Part of Premium and Max; not built yet (Rory, 12 Nov 2026:
-   * "will be there, just not sorting it now"). Until ORIGINALITY_CHECK_LIVE, it's sold as coming soon
-   * and no exhbt shows the tick.
+   * "will be there, just not sorting it now"). Until ORIGINALITY_CHECK_LIVE, no plan's list names it (audit H3:
+   * nothing unbuilt in a list of what is bought), the home page's note says it isn't part of the plans yet, and no
+   * exhbt shows the tick.
    */
   originalityCheck: boolean;
   /**
@@ -126,7 +127,7 @@ export const PLAN_NAMES: Record<Plan, string> = {
   institutional: "Universities",
 };
 
-/** Flip to true once the originality check runs on publish. Until then, copy says "coming soon". */
+/** Flip to true once the originality check runs on publish. Until then it is in no plan's list (planFeatures). */
 export const ORIGINALITY_CHECK_LIVE = false;
 
 /**
@@ -168,6 +169,13 @@ export function roadmapLimitMessage(plan: Plan): string {
  * discount is a Stripe promotion code on top of these, not a different figure here.
  */
 export const PRICES: Partial<Record<Plan, string>> = { free: "£0", premium: "£9", max: "£20" };
+/**
+ * What Stripe should charge for each paid plan, in pence, and in which currency (Stripe's code): the same prices as
+ * PRICES, for comparing with each Stripe price (priceAgreement in lib/payments.ts, reported by /api/health).
+ * e2e/phase2-billing.spec.ts checks the two agree, so change them together.
+ */
+export const PRICE_PENCE = { premium: 900, max: 2000 } as const;
+export const PRICE_CURRENCY = "gbp";
 /**
  * How often each paid plan is charged. Premium yearly, Max monthly (Alex, 11 Dec 2026).
  * Every price on the site, in emails and in the terms reads this with PRICES. The Stripe price
@@ -228,9 +236,7 @@ export function planFeatures(plan: "free" | "premium" | "max"): string[] {
       return [
         `${exhbtCount(e.exhbts, true)} on ${link}`,
         ...(e.drafting ? ["Drafted for you from your files, then yours to edit"] : []),
-        ...(e.originalityCheck
-          ? [ORIGINALITY_CHECK_LIVE ? "An originality check when you publish" : "An originality check when you publish (coming soon)"]
-          : []),
+        ...(e.originalityCheck && ORIGINALITY_CHECK_LIVE ? ["An originality check when you publish"] : []),
         refreshes(e.roadmapsPer30Days),
         ...(e.savedIdeas ? [SAVED_IDEAS_LINE] : []),
         looksLine(e.portfolioThemes),
@@ -241,9 +247,7 @@ export function planFeatures(plan: "free" | "premium" | "max"): string[] {
         `${exhbtCount(e.exhbts, true)} on ${link}`,
         ...(e.jobLinks ? [jobLinksLine()] : []),
         ...(e.drafting ? ["Drafted for you from your files, then yours to edit"] : []),
-        ...(e.originalityCheck
-          ? [ORIGINALITY_CHECK_LIVE ? "An originality check when you publish" : "An originality check when you publish (coming soon)"]
-          : []),
+        ...(e.originalityCheck && ORIGINALITY_CHECK_LIVE ? ["An originality check when you publish"] : []),
         refreshes(e.roadmapsPer30Days),
         ...(e.savedIdeas ? [SAVED_IDEAS_LINE] : []),
         looksLine(e.portfolioThemes),

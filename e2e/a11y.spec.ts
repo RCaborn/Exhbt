@@ -2,7 +2,14 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { buildRoadmap, expectStep, uniqueEmail, unlockProjects, waitForResult, withoutFinish } from "./helpers";
 
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+/**
+ * WCAG 2.2 at levels A and AA. In the axe this repo runs (4.10), the 2.2 tags add one rule, target-size (2.5.8: a
+ * control is at least 24 by 24 CSS pixels, or has room around it).
+ */
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
+
+/** A path no page answers, for the 404 page. */
+const MISSING = "/no-such-page-a11y-check";
 
 /**
  * One axe scan, with the satin finish's gradients taken off first so contrast is measured, not left "incomplete". It
@@ -32,17 +39,78 @@ const described = (v: Violation) =>
     })
     .join("; ")}`;
 
-test.describe("Accessibility (WCAG 2.1 AA, automated)", () => {
-  for (const path of ["/", "/what-is-an-exhbt", "/pricing", "/universities", "/how-to-read-an-exhbt", "/legal/privacy", "/login", "/login/new", "/login/link", "/login/reset", "/login/password", "/roadmap/new", "/start", "/demo", "/demo/gp-reminders"]) {
+/** Opens a page ready to scan. The builder's buttons are inert (greyed) until the page is interactive; scan the ready page, not that brief pre-hydration state. */
+async function open(page: Page, path: string) {
+  await page.goto(path);
+  if (path === "/roadmap/new") await expect(page.locator("form[data-ready=true]")).toBeAttached();
+}
+
+const PUBLIC = [
+  "/",
+  "/what-is-an-exhbt",
+  "/pricing",
+  "/universities",
+  "/how-to-read-an-exhbt",
+  "/legal/privacy",
+  "/legal/terms",
+  "/legal/cookies",
+  "/login",
+  "/login/new",
+  "/login/link",
+  "/login/reset",
+  "/login/password",
+  "/roadmap/new",
+  "/start",
+  "/demo",
+  "/demo/gp-reminders",
+  "/demo/ae-forecast",
+  "/demo/bed-dashboard",
+  "/demo/study-habits",
+];
+
+/**
+ * The phone-width pass covers a few pages, not the whole list: CI's browser tests are near their time limit. These
+ * are the ones a student meets first on a phone (home, pricing, the builder), the page with the enquiry form, and an
+ * exhbt as an employer opens it.
+ */
+const ON_A_PHONE = ["/", "/pricing", "/universities", "/roadmap/new", "/demo/gp-reminders"];
+
+test.describe("Accessibility (WCAG 2.2 AA, automated)", () => {
+  for (const path of PUBLIC) {
     test(`no violations on ${path}`, async ({ page }) => {
-      await page.goto(path);
-      // The builder's buttons are inert (greyed) until the page is interactive; scan the ready page,
-      // not that brief pre-hydration state.
-      if (path === "/roadmap/new") await expect(page.locator("form[data-ready=true]")).toBeAttached();
+      await open(page, path);
       const { violations } = await scanPage(page);
       expect(violations.map(described)).toEqual([]);
     });
   }
+
+  test("the page-not-found page says so in its title, and has no violations", async ({ page }) => {
+    const res = await page.goto(MISSING);
+    expect(res?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+    await expect(page).toHaveTitle("Page not found · Exhbt");
+    const { violations } = await scanPage(page);
+    expect(violations.map(described)).toEqual([]);
+  });
+
+  test("the header is one navigation, the links, with no role the browser has to ignore", async ({ page }) => {
+    for (const path of ["/", "/pricing", "/what-is-an-exhbt", "/demo", MISSING]) {
+      await page.goto(path);
+      const header = page.getByRole("banner");
+      await expect(header.getByRole("link", { name: "Exhbt home" })).toBeVisible();
+      // The bar itself is no landmark: Astryx's default name for it must not reach the browser.
+      await expect(page.getByRole("navigation", { name: "Top navigation" }), path).toHaveCount(0);
+      await expect(header.getByRole("navigation"), path).toHaveCount(1);
+      await expect(header.getByRole("navigation"), path).toHaveAccessibleName("Main");
+      // Best-practice rules, outside the WCAG tags the scans use: a role the browser ignores, and one of each of the
+      // page's own landmarks. Not the rules on landmarks inside landmarks: the portfolio on /demo and the example exhbt
+      // on the explainer keep the header, footer and aside that visitors' pages draw (the parity gates hold those).
+      const { violations } = await new AxeBuilder({ page })
+        .withRules(["presentation-role-conflict", "landmark-no-duplicate-banner", "landmark-no-duplicate-contentinfo", "landmark-no-duplicate-main", "landmark-unique"])
+        .analyze();
+      expect(violations.map((v) => `${path} ${described(v)}`)).toEqual([]);
+    }
+  });
 
   test("no violations on each builder step and each roadmap view, before and after the gate", async ({ page }) => {
     await buildRoadmap(page);
@@ -71,6 +139,27 @@ test.describe("Accessibility (WCAG 2.1 AA, automated)", () => {
       await expect(page.locator("form[data-ready=true]")).toBeAttached();
       const { violations } = await scanPage(page);
       expect(violations.map((v) => `step ${step} ${described(v)}`)).toEqual([]);
+    }
+  });
+});
+
+test.describe("Accessibility at phone width (WCAG 2.2 AA, automated)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const path of ON_A_PHONE) {
+    test(`no violations on ${path} at 390px`, async ({ page }) => {
+      await open(page, path);
+      const { violations } = await scanPage(page);
+      expect(violations.map(described)).toEqual([]);
+    });
+  }
+
+  // WCAG 1.4.10 (reflow): at 320 CSS pixels wide, nothing needs a sideways scroll to read.
+  test("no page scrolls sideways at 320px", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const path of ON_A_PHONE) {
+      await open(page, path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path).toBe(true);
     }
   });
 });

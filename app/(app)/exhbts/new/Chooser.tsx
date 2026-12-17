@@ -133,7 +133,7 @@ export function Chooser({
               <VStack gap={2}>
                 <Heading level={2}>Draft it from my files</Heading>
                 <Text as="p" color="secondary">
-                  Upload the report, slides, pictures or notes, or give a link. The AI writes a first version from them and nothing else; you check every word.
+                  Upload the report, slides, pictures or notes, or give a link. The AI writes a first version from them; you check every word.
                 </Text>
                 <Text as="p" type="supporting">
                   It also chooses a layout and looks in your files for the key figure.

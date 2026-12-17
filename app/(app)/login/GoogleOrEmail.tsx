@@ -1,9 +1,21 @@
+"use client";
+
+import { googleLoginReady } from "@/lib/google-login";
+import { useHydrated } from "@/lib/use-hydrated";
 import { GoogleSignIn } from "./GoogleSignIn";
 
-/** Google, then a divider, when the public Supabase keys are set. Hidden in local development. */
+// Named in full, so the build writes this browser build's own values here, as it does in GoogleSignIn.
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+/**
+ * Google, then a divider, only when this browser's build has the public Supabase keys (lib/google-login.ts). The browser
+ * decides once the page has loaded, so a server that has the keys can't show a button the browser can't start. Hidden
+ * in local development without them.
+ */
 export function GoogleOrEmail({ next }: { next: string }) {
-  const on = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-  if (!on) return null;
+  const hydrated = useHydrated();
+  if (!hydrated || !googleLoginReady(SUPABASE_URL, SUPABASE_ANON_KEY)) return null;
   return (
     <div className="flex flex-col gap-6">
       <GoogleSignIn next={next} />

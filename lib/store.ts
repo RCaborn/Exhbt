@@ -2,6 +2,7 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { forgetDevPassword } from "./passwords";
 import type { Project, Roadmap, RoadmapInput } from "./ai/schemas";
+import { sweepIpHashes, updatesWithout, withoutKeys, type KeyedEvent } from "./event-keys";
 import { normaliseDoc, publicDoc, validateForPublish, type ExhbtDoc } from "./exhbt/blocks";
 import { fileIdsIn, looksLikeFileId, withoutFiles } from "./exhbt/doc-files";
 import type { Plan } from "./entitlements";
@@ -9,6 +10,7 @@ import { rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
 import { normaliseLayout, type PortfolioLayout } from "./portfolio-layout";
 import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
+import { claimOnce } from "./claim-once";
 
 export type RoadmapRecord = {
   id: string;
@@ -235,6 +237,10 @@ export type EventName =
   | "login_link_sent_pair"
   | "login_attempt_pair"
   | "subscription_changed"
+  // Billing's tick before Checkout (app/(app)/account/billing/actions.ts): the person asked for their plan to start as
+  // soon as they've paid, inside the days they have to change their mind (reg 36(1) of the Consumer Contracts
+  // Regulations 2013). props: plan, price (as Billing showed it) and terms (the terms' date, lib/legal.ts).
+  | "start_now_requested"
   | "username_claimed"
   | "exhbt_drafted"
   | "file_uploaded"
@@ -256,6 +262,13 @@ export type EventName =
   | "exhbt_published"
   // Claimed once per person, before the first-publish email is built (claimEventOnce).
   | "first_publish_emailed"
+  // Claimed once per subscription, just before the email confirming a new plan is sent, and given back when the send
+  // fails or gives no answer in time (lib/plan-confirmation.ts, claimEventOnce with per "subscription"). props: plan,
+  // subscription (Stripe's id) and claim.
+  | "plan_confirmation_emailed"
+  // A confirmation of a new plan that wasn't sent (lib/plan-confirmation.ts). props: plan, subscription (Stripe's id) and
+  // reason: "no address", "error" or "timeout", never the error's own words.
+  | "plan_confirmation_failed"
   // Failed AI calls (lib/ai-failures.ts, decision 0029): feature, reason, status and tokens, never any text.
   | "exhbt_draft_failed"
   | "exhbt_rewrite_failed"
@@ -351,6 +364,14 @@ export interface Store {
   createRoadmap(r: NewRoadmap): Promise<string>;
   countRecentRoadmaps(email: string, hours: number): Promise<number>;
   countRecentByIpHash(ipHash: string, hours: number): Promise<number>;
+  /**
+   * Clears the IP hashes kept longer than `hours` (audit P17): a roadmap's creator_ip_hash, and props.ipHash on events
+   * (an IP hash, or the user id or roadmap kept in its place). Nothing reads one older than 24 hours (lib/ip-hashes.ts).
+   * The Supabase store clears events oldest first within a cap on requests (sweepIpHashes in lib/event-keys.ts), so a
+   * backlog goes over a few runs and a hash goes some time after it turns `hours` old. Returns how many roadmaps and
+   * events it cleared.
+   */
+  clearOldIpHashes(hours: number): Promise<{ roadmaps: number; events: number }>;
   claimPendingRoadmaps(email: string, userId: string): Promise<void>;
   /**
    * Gives a roadmap an email when it has none and no owner, so the next sign-in as that address claims it
@@ -458,6 +479,11 @@ export interface Store {
   upsertSubscription(sub: SubscriptionRecord): Promise<boolean>;
   /** The person's current subscription (a live one first, else the latest), or null. */
   getSubscription(userId: string): Promise<SubscriptionRecord | null>;
+  /**
+   * Every subscription the person has, newest first (only rows with a subscription id). Deleting an account reads it
+   * to cancel each one Stripe could still charge (lib/account-delete.ts).
+   */
+  listSubscriptions(userId: string): Promise<SubscriptionRecord[]>;
 
   /* uploads and drafts */
   /** How many events with this name this user had in the last `hours`. For per-user limits (AI drafts). */
@@ -472,15 +498,18 @@ export interface Store {
   /**
    * Logs an event only if this user has none with this name yet, and returns its claim token (also in the event's
    * props as `claim`) to the caller that logged it, null to every other. For a thing that must happen once per
-   * person, ever (the first-publish email). At most one caller wins. On Supabase, claims that overlap usually give no winner at all
-   * (see below), which means a missed email, never two.
+   * person, ever (the first-publish email). At most one caller wins, never two.
    * In memory the check and the write are one step, so exactly one wins. On Supabase it writes its row, reads back,
-   * and wins only if its row is the only one, so of two callers at the same moment the one whose read comes second
-   * sees the other's row, and both can back off, which sends nothing rather than twice. A unique index on
+   * and wins only if its row is the only one (lib/claim-once.ts), so of two callers at the same moment the one whose
+   * read comes second sees the other's row. Both can back off, so a caller that backs off looks again, and if no row is
+   * left it tries again after a short random pause, up to CLAIM_TRIES times: claims that overlap usually end with one
+   * winner, and callers that meet on every try end with none, which means a missed email, never two. A unique index on
    * (user_id, name) for this event would make it exactly one (the 23505 branch is ready for it). A failure to reach
    * the database is null as well: the event is never logged twice, at the price of missing one.
+   * With `per`, the name of one of `props`, it is once per person for each value of that prop instead: the email
+   * confirming a new plan is claimed once per subscription (per "subscription"). The same rules hold for each value.
    */
-  claimEventOnce(name: EventName, userId: string, props?: Record<string, unknown>): Promise<string | null>;
+  claimEventOnce(name: EventName, userId: string, props?: Record<string, unknown>, per?: string): Promise<string | null>;
   /** Records an uploaded (or about-to-be-uploaded) file. The id is chosen by the caller, as it is part of the path. */
   createFile(file: StoredFile & { exhbtId?: string | null }): Promise<void>;
   /** Bytes of every file this user has stored, for the plan's storage cap. */
@@ -742,6 +771,61 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data;
 }
 
+/**
+ * The keys in an event's props that point back to a person or to something of theirs (audit Z4): an IP hash (or the
+ * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap and a Stripe subscription (the plan
+ * confirmation's events: plan_confirmation_emailed and plan_confirmation_failed). Deleting an account takes them out of
+ * its events, which stay for the counts with no user.
+ */
+const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription"] as const;
+
+type EventRow = { id: number; name: string; props: Record<string, unknown> | null; created_at: string };
+
+/** Every event of this person, oldest first, a page at a time (PostgREST returns 1000 rows at most). */
+async function sbEventsOf(db: SupabaseClient, userId: string): Promise<EventRow[]> {
+  const rows: EventRow[] = [];
+  for (let after = 0; ; ) {
+    const page = check(
+      await db.from("events").select("id, name, props, created_at").eq("user_id", userId).gt("id", after).order("id").limit(1000),
+    ) as EventRow[];
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+    after = page[page.length - 1]!.id;
+  }
+}
+
+type AiUsageRow = { step: string; model: string; input_tokens: number; output_tokens: number; created_at: string | null };
+
+/** Every AI call made for this person, oldest first, a page at a time: the step, model and size, not the cost. */
+async function sbAiUsageOf(db: SupabaseClient, userId: string): Promise<AiUsageRow[]> {
+  const rows: AiUsageRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const page = check(
+      await db
+        .from("ai_call_logs")
+        .select("step, model, input_tokens, output_tokens, created_at")
+        .eq("user_id", userId)
+        .order("created_at")
+        .order("id")
+        .range(from, from + 999),
+    ) as AiUsageRow[];
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
+}
+
+/**
+ * Takes `keys` out of these events' props, in place: rows that come out the same share an update by id
+ * (updatesWithout in lib/event-keys.ts), ten updates at a time. Returns how many rows were changed.
+ */
+async function sbStripEventKeys(db: SupabaseClient, rows: EventRow[], keys: readonly string[]): Promise<number> {
+  const updates = updatesWithout(rows, keys);
+  for (let i = 0; i < updates.length; i += 10) {
+    await Promise.all(updates.slice(i, i + 10).map(async (u) => check(await db.from("events").update({ props: u.props }).in("id", u.ids))));
+  }
+  return updates.reduce((n, u) => n + u.ids.length, 0);
+}
+
 function supabaseStore(): Store {
   const db = supabaseAdmin();
   const ownedIds = async (userId: string, ids: string[]): Promise<Set<string>> => {
@@ -789,6 +873,24 @@ function supabaseStore(): Store {
         .gte("created_at", since(hours));
       if (res.error) throw new Error(res.error.message);
       return res.count ?? 0;
+    },
+    async clearOldIpHashes(hours) {
+      const cutoff = since(hours);
+      const cleared = await db.from("roadmaps").update({ creator_ip_hash: null }, { count: "exact" }).not("creator_ip_hash", "is", null).lt("created_at", cutoff);
+      if (cleared.error) throw new Error(cleared.error.message);
+      // Events oldest first, a batch at a time, within a cap on requests: this runs after a response, on a Worker that
+      // caps the requests one visit may make. An update writes only to rows that still have a hash, so it never puts
+      // back a key that deleting an account took out after the batch was read.
+      const swept = await sweepIpHashes({
+        select: async (after, limit) =>
+          check(
+            await db.from("events").select("id, props").lt("created_at", cutoff).not("props->>ipHash", "is", null).gt("id", after).order("id").limit(limit),
+          ) as KeyedEvent[],
+        update: async (u) => {
+          check(await db.from("events").update({ props: u.props }).in("id", u.ids).not("props->>ipHash", "is", null));
+        },
+      });
+      return { roadmaps: cleared.count ?? 0, events: swept.events };
     },
     async claimPendingRoadmaps(email, userId) {
       const pending = check(
@@ -999,7 +1101,7 @@ function supabaseStore(): Store {
     async exportUserData(userId, email) {
       // Rows as stored. Profiles include the portfolio fields; exhbts carry both the working copy
       // (blocks) and the published one (published_blocks). Files are metadata only, never the bytes.
-      // Subscriptions hold Stripe ids and status; card details never reach us.
+      // Subscriptions hold Stripe ids and status; card details never reach us. No IP hash anywhere.
       const [profile, roadmaps, exhbts, files, links, subs, saved, memberships] = await Promise.all([
         db.from("profiles").select("*").eq("id", userId).maybeSingle(),
         db.from("roadmaps").select("*").eq("user_id", userId),
@@ -1028,16 +1130,19 @@ function supabaseStore(): Store {
           .in("outcome", ["asked", "approved", "declined"]),
       ]);
       // Referrals: only this person's side. Who they referred, and who referred them, stays out.
-      const [referralsMade, referredBy] = await Promise.all([
+      const [referralsMade, referredBy, usage, ai] = await Promise.all([
         db.from("referrals").select("status, created_at, earned_at, credited_at").eq("referrer_id", userId),
         db.from("referrals").select("status, created_at").eq("referred_id", userId).maybeSingle(),
+        sbEventsOf(db, userId),
+        sbAiUsageOf(db, userId),
       ]);
       return {
         exportedAt: new Date().toISOString(),
         profile: profile.data,
         referralsYouMade: referralsMade.data,
         referralOnYourAccount: referredBy.data,
-        roadmaps: roadmaps.data,
+        // Never an IP hash (audit P5): the hash of the connection a roadmap was built from stays out.
+        roadmaps: ((roadmaps.data ?? []) as Record<string, unknown>[]).map((r) => withoutKeys(r, ["creator_ip_hash"]) ?? r),
         projectIdeas: ideas.data,
         exhbts: exhbts.data,
         files: files.data,
@@ -1050,6 +1155,10 @@ function supabaseStore(): Store {
         invitesToYou: received.data,
         fileMatchesOnYourUploads: uploads.data,
         joinRequestsOnYourExhbts: owned.data,
+        // What they did here and when, and each AI step run for them (audit P5): their own rows only, without the
+        // IP hash an event may carry.
+        usageEvents: usage.map((e) => ({ name: e.name, props: withoutKeys(e.props, ["ipHash"]) ?? e.props ?? {}, created_at: e.created_at })),
+        aiUsage: ai,
       };
     },
     async deleteUserData(userId, email) {
@@ -1065,6 +1174,13 @@ function supabaseStore(): Store {
       // credited one stays with the link to them cleared (referred_id on delete set null), so the
       // referrer keeps what they earned.
       check(await db.from("referrals").delete().eq("referred_id", userId).eq("status", "pending"));
+      // This person's usage events stay for the counts, with nothing in them that points back to them (audit Z4): the
+      // keys naming an IP hash, an exhbt, a file, a roadmap or a Stripe subscription come out here (IDENTIFYING_EVENT_KEYS),
+      // before the cascade clears user_id (on delete set null), after which they could not be found. AI calls keep only
+      // the step, model, tokens and cost. Only events recorded under this account change: one recorded under another
+      // account, or none, keeps any id it holds of this person's exhbts or roadmaps (a teammate's teammate_joined, a
+      // roadmap's failures from before sign-in), and the privacy policy promises only the account's own.
+      await sbStripEventKeys(db, await sbEventsOf(db, userId), IDENTIFYING_EVENT_KEYS);
       const { error } = await db.auth.admin.deleteUser(userId);
       if (error) throw new Error(error.message);
     },
@@ -1281,6 +1397,10 @@ function supabaseStore(): Store {
       if (!ins.error) return true;
       // Another delivery inserted the row first: compare against it.
       if (ins.error.code === "23505") return newer();
+      // The account is gone (23503: no profile for user_id). Deleting an account cancels its plan in Stripe first, and
+      // its subscription rows go with it, so Stripe's later event saying that plan ended has nothing to update. A live
+      // status still fails loudly, and Stripe retries: a plan paid for just before the account went is still charging.
+      if (ins.error.code === "23503" && !LIVE_SUBSCRIPTION_STATUSES.includes(sub.status)) return false;
       throw new Error(ins.error.message);
     },
     async getSubscription(userId) {
@@ -1309,6 +1429,24 @@ function supabaseStore(): Store {
         renewsAt: r.renews_at,
       };
     },
+    async listSubscriptions(userId) {
+      const rows = check(
+        await db
+          .from("subscriptions")
+          .select("user_id, plan, status, provider_customer_id, provider_subscription_id, renews_at")
+          .eq("user_id", userId)
+          .not("provider_subscription_id", "is", null)
+          .order("created_at", { ascending: false }),
+      ) as { user_id: string; plan: Plan; status: string; provider_customer_id: string | null; provider_subscription_id: string; renews_at: string | null }[];
+      return rows.map((r) => ({
+        userId: r.user_id,
+        plan: r.plan,
+        status: r.status,
+        customerId: r.provider_customer_id,
+        subscriptionId: r.provider_subscription_id,
+        renewsAt: r.renews_at,
+      }));
+    },
     /* uploads and drafts */
     async countRecentEventsForUser(name, userId, hours) {
       const res = await db
@@ -1325,24 +1463,37 @@ function supabaseStore(): Store {
       const { error } = await db.from("events").delete().eq("name", name).eq("user_id", userId).eq("props->>claim", claim);
       if (error) console.error("event return failed", error.message);
     },
-    async claimEventOnce(name, userId, props = {}) {
+    async claimEventOnce(name, userId, props = {}, per) {
+      // "Only row wins", and a caller that backs off looks again (lib/claim-once.ts). Each try writes a row with the same
+      // claim token; the rows of tries that lost are removed, so the token names the one row kept.
       const claim = crypto.randomUUID();
-      const mine = await db.from("events").insert({ name, user_id: userId, props: { ...props, claim } }).select("id").single();
-      // A unique index on (user_id, name) for this event, if the database gets one, answers 23505 to the loser. Without it the
-      // rule below decides. Ids are handed out before commit, so "lowest id wins" would let two callers both win; "only row
-      // wins" cannot: each reads after its own insert is committed, so whichever commits second sees the first's row.
-      if (mine.error || !mine.data) {
-        if (mine.error?.code !== "23505") console.error("event claim failed", mine.error?.message);
-        return null;
-      }
-      const ownId = (mine.data as { id: number }).id;
-      const rows = await db.from("events").select("id").eq("name", name).eq("user_id", userId).limit(2);
-      const ids = (rows.data as { id: number }[] | null)?.map((r) => r.id);
-      if (!rows.error && ids?.length === 1 && ids[0] === ownId) return claim;
-      if (rows.error) console.error("event claim check failed", rows.error.message);
-      // Someone else's row is there too, or it cannot be told: take ours back and send nothing.
-      await db.from("events").delete().eq("id", ownId);
-      return null;
+      const won = await claimOnce({
+        add: async () => {
+          const mine = await db.from("events").insert({ name, user_id: userId, props: { ...props, claim } }).select("id").single();
+          // A unique index on (user_id, name) for this event, if the database gets one, answers 23505 to the loser.
+          if (mine.error || !mine.data) {
+            if (mine.error?.code !== "23505") console.error("event claim failed", mine.error?.message);
+            return null;
+          }
+          return (mine.data as { id: number }).id;
+        },
+        ids: async (limit) => {
+          let same = db.from("events").select("id").eq("name", name).eq("user_id", userId);
+          if (per !== undefined) same = same.eq(`props->>${per}`, String(props[per]));
+          const rows = await same.limit(limit);
+          if (rows.error || !rows.data) {
+            console.error("event claim check failed", rows.error?.message);
+            return null;
+          }
+          return (rows.data as { id: number }[]).map((r) => r.id);
+        },
+        remove: async (id) => {
+          const { error } = await db.from("events").delete().eq("id", id);
+          if (error) console.error("event claim release failed", error.message);
+        },
+        pause: () => new Promise<void>((done) => setTimeout(done, 50 + Math.random() * 200)),
+      });
+      return won ? claim : null;
     },
     async createFile(f) {
       check(
@@ -2049,7 +2200,8 @@ const readCopies = (e: ExhbtRecord): ExhbtRecord => {
   return { ...c, doc: normaliseDoc(c.doc), published: c.published ? normaliseDoc(c.published) : null };
 };
 
-type MemRoadmap = RoadmapRecord & { ipHash: string; marketingOptIn: boolean };
+/** `ipHash` is cleared once the roadmap is older than IP_HASH_KEEP_HOURS (clearOldIpHashes). */
+type MemRoadmap = RoadmapRecord & { ipHash: string | null; marketingOptIn: boolean };
 type Mem = {
   roadmaps: Map<string, MemRoadmap>;
   ideas: Map<string, ProjectIdea[]>;
@@ -2190,6 +2342,23 @@ function memoryStore(): Store {
     async countRecentByIpHash(ipHash, hours) {
       return [...m.roadmaps.values()].filter((r) => r.ipHash === ipHash && recent(hours, r)).length;
     },
+    async clearOldIpHashes(hours) {
+      const before = Date.now() - hours * 3_600_000;
+      let roadmaps = 0;
+      let events = 0;
+      for (const r of m.roadmaps.values()) {
+        if (r.ipHash === null || Date.parse(r.createdAt) >= before) continue;
+        r.ipHash = null;
+        roadmaps++;
+      }
+      for (const e of m.events) {
+        const props = Date.parse(e.at) < before ? withoutKeys(e.props, ["ipHash"]) : null;
+        if (!props) continue;
+        e.props = props;
+        events++;
+      }
+      return { roadmaps, events };
+    },
     async claimPendingRoadmaps(email, userId) {
       const claimed = [...m.roadmaps.values()].filter((r) => r.pendingEmail === email && !r.userId);
       for (const r of claimed) r.userId = userId;
@@ -2325,13 +2494,15 @@ function memoryStore(): Store {
           .filter((x) => x.referrerId === userId)
           .map((x) => ({ status: x.status, created_at: x.createdAt, earned_at: x.earnedAt, credited_at: x.creditedAt })),
         referralOnYourAccount: refs.filter((x) => x.referredId === userId).map((x) => ({ status: x.status, created_at: x.createdAt }))[0] ?? null,
-        roadmaps,
+        // Never an IP hash (audit P5), as the Supabase export.
+        roadmaps: roadmaps.map((r) => withoutKeys(r, ["ipHash"]) ?? { ...r }),
         projectIdeas: roadmaps.flatMap((r) => m.ideas.get(r.id) ?? []),
         exhbts: [...m.exhbts.values()]
           .filter((e) => e.userId === userId)
           .sort((a, b) => a.position - b.position)
           .map((e) => structuredClone(e)),
         files: [...m.files.values()].filter((f) => f.userId === userId).map((f) => ({ ...f })),
+        curatedLinks: [...m.jobLinks.values()].filter((l) => l.userId === userId).map((l) => structuredClone(l)),
         subscriptions: [...m.subscriptions.values()].filter((x) => x.userId === userId).map((x) => ({ ...x })),
         savedIdeas: [...m.savedIdeas.values()].filter((x) => x.userId === userId).map((x) => ({ ...x })),
         teamMemberships: [...m.members.values()].filter((x) => x.userId === userId).map((x) => ({ exhbtId: x.exhbtId, role: x.role, addedAt: x.addedAt })),
@@ -2345,6 +2516,13 @@ function memoryStore(): Store {
         joinRequestsOnYourExhbts: matches
           .filter((x) => x.ownerId === userId && ["asked", "approved", "declined"].includes(x.outcome))
           .map((x) => ({ sha256: x.sha256, ownerFileId: x.ownerFileId, ownerExhbtId: x.ownerExhbtId, outcome: x.outcome, createdAt: x.createdAt, decidedAt: x.decidedAt })),
+        // As the Supabase export: their own events and AI calls, in the same shape, without the IP hash an event may carry.
+        usageEvents: m.events
+          .filter((e) => e.userId === userId)
+          .map((e) => ({ name: e.name, props: withoutKeys(e.props, ["ipHash"]) ?? { ...e.props }, created_at: e.at })),
+        aiUsage: m.aiCalls
+          .filter((c) => c.userId === userId)
+          .map((c) => ({ step: c.step, model: c.model, input_tokens: c.inputTokens, output_tokens: c.outputTokens, created_at: c.at ?? null })),
       };
     },
     async deleteUserData(userId, email) {
@@ -2383,6 +2561,14 @@ function memoryStore(): Store {
         }
       }
       m.referralCodes.delete(userId);
+      // As the Supabase store does: usage events stay for the counts with no user and without the keys that point back
+      // to the person (audit Z4), and AI calls stay for the costs with no user (both user_id on delete set null).
+      for (const e of m.events) {
+        if (e.userId !== userId) continue;
+        e.userId = null;
+        e.props = withoutKeys(e.props, IDENTIFYING_EVENT_KEYS) ?? e.props;
+      }
+      for (const c of m.aiCalls) if (c.userId === userId) c.userId = null;
       m.profiles.delete(userId);
       m.plans.delete(userId);
       if (userId.startsWith("dev-") && userId.includes("@")) forgetDevPassword(userId.slice(4));
@@ -2523,6 +2709,13 @@ function memoryStore(): Store {
     async getSubscription(userId) {
       return liveSubscription(userId);
     },
+    async listSubscriptions(userId) {
+      // Newest last in insertion order, so newest first is the reverse.
+      return [...m.subscriptions.values()]
+        .filter((x) => x.userId === userId)
+        .reverse()
+        .map((x) => ({ ...x }));
+    },
     /* uploads and drafts */
     async countRecentEventsForUser(name, userId, hours) {
       const after = Date.now() - hours * 3_600_000;
@@ -2532,9 +2725,10 @@ function memoryStore(): Store {
       const at = m.events.findIndex((e) => e.name === name && e.userId === userId && e.props.claim === claim);
       if (at >= 0) m.events.splice(at, 1);
     },
-    async claimEventOnce(name, userId, props = {}) {
+    async claimEventOnce(name, userId, props = {}, per) {
       // No await between the check and the push: one JavaScript thread, so two callers cannot both pass the check.
-      if (m.events.some((e) => e.name === name && e.userId === userId)) return null;
+      const sameValue = (e: { props: Record<string, unknown> }) => per === undefined || String(e.props[per]) === String(props[per]);
+      if (m.events.some((e) => e.name === name && e.userId === userId && sameValue(e))) return null;
       const claim = crypto.randomUUID();
       m.events.push({ name, userId, props: { ...props, claim }, at: new Date().toISOString() });
       return claim;

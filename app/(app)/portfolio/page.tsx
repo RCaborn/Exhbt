@@ -31,9 +31,10 @@ export const dynamic = "force-dynamic";
 /**
  * A person's portfolio, to build (decisions 0016 and 0031). One switch decides which builder they get
  * (lib/portfolio-kind.ts):
- *  - "steps", today's for everyone: one guided flow in four steps, You, Your look, Your projects and
- *    Publish, with a live preview beside it (Builder.tsx), and the job links under it;
- *  - "page": the page itself, edited where it sits, in their look (components/portfolio-editor).
+ *  - "steps", the code's default (everyone's until 15 Dec 2026): one guided flow in four steps, You, Your
+ *    look, Your projects and Publish, with a live preview beside it (Builder.tsx), and the job links under it;
+ *  - "page", which live has run since 15 Dec 2026 through EXHBT_PORTFOLIO: the page itself, edited where it
+ *    sits, in their look (components/portfolio-editor).
  * `?builder=steps` serves the step builder for this request whatever the switch says. This page only
  * loads (load.ts gives both builders the same data); every change goes through the checks in actions.ts.
  */

@@ -49,8 +49,8 @@ export function SkillsGapExample() {
             Not sure what to make? Build your roadmap.
           </Heading>
           <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-[34rem]">
-            Free, and no account needed. Say which job you want and see what it asks for, where you stand, and
-            projects that would close the gaps.
+            Free. Say which job you want and see what it asks for and where you stand, with no account. For the
+            project ideas that would close the gaps, we ask for your name and email.
           </Text>
           <Text as="p" display="block" color="secondary" className="mt-3 max-w-[34rem]">
             {SOURCING_LINE}

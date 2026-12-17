@@ -79,6 +79,7 @@ export default async function PortfolioGlance({ params }: Params) {
         sections={p.sections}
         tiles={p.layout.tiles}
         startHref={await startHref()}
+        pageUrl={portfolioCanonical(p.profile.username)}
       />
     </main>
   );
@@ -125,6 +126,7 @@ async function OwnerPreview({ userId, allHidden }: { userId: string; base: strin
         tiles={profile.layout.tiles}
         mode="preview"
         startHref={await startHref()}
+        pageUrl={profile.username ? portfolioCanonical(profile.username) : null}
       />
     </main>
   );

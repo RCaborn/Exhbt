@@ -50,7 +50,7 @@ export function CvBeside({ owner, exhbt }: { owner: PortfolioOwner; exhbt: DemoE
                 On her exhbt
               </Text>
             </p>
-            <Preview url={portfolioUrl(owner.username, slug)} label={`The graph on ${first}'s exhbt for the same project. ${doc.summary ?? ""}`}>
+            <Preview url={portfolioUrl(owner.username, slug)} label={`The graph on ${first}'s exhbt for the same project. ${doc.summary ?? ""}`} shadow="work">
               <div className="xp p-5 sm:p-8">
                 <p className="xp-display text-[1.375rem] leading-tight text-balance">{doc.title}</p>
                 {doc.summary && <p className="xp-muted mt-2 mb-5 text-[0.95rem]">{doc.summary}</p>}

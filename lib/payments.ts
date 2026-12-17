@@ -10,7 +10,7 @@
  * It also owns the sentences the site says in place of a price while nobody can pay.
  */
 
-import { PLAN_NAMES, billingPeriod } from "./entitlements";
+import { PLAN_NAMES, PRICE_CURRENCY, PRICE_PENCE, billingPeriod } from "./entitlements";
 
 /** What the site says, plainly, where it would otherwise offer a price or a plan to choose while nobody can pay. */
 export const PAYMENTS_NOT_OPEN = "Payments aren’t open yet.";
@@ -86,6 +86,25 @@ export function checkoutPriceProblem(plan: "premium" | "max", price: CheckoutPri
     return `That Stripe price renews every ${price.recurring.interval}. This plan renews every ${want}. Nothing was charged.`;
   }
   return null;
+}
+
+/** What a Stripe price charges: the amount in the currency's smallest unit (pence), the currency, and how often. */
+export type ChargedPrice = { unitAmount: number | null; currency: string; interval: string | null; intervalCount: number | null };
+
+/** Whether each part of a Stripe price agrees with what the site says the plan costs. */
+export type PriceAgreement = { amount: boolean; currency: boolean; interval: boolean };
+
+/**
+ * Whether a Stripe price charges what the site says for the plan: PRICE_PENCE, in PRICE_CURRENCY, once every
+ * billingPeriod (lib/entitlements.ts). /api/health reports it as true or false only. Checkout never refuses on it
+ * (checkoutPriceProblem is what Checkout asks): a wrong figure is put right in Stripe's dashboard.
+ */
+export function priceAgreement(plan: "premium" | "max", price: ChargedPrice): PriceAgreement {
+  return {
+    amount: price.unitAmount === PRICE_PENCE[plan],
+    currency: price.currency.toLowerCase() === PRICE_CURRENCY,
+    interval: price.interval === billingPeriod(plan) && price.intervalCount === 1,
+  };
 }
 
 /** A Stripe sentence safe to show on Billing. Secrets and control characters are dropped. */

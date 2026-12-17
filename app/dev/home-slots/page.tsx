@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PortfolioHome, type HomeProps } from "@/components/portfolio/PortfolioHome";
 import { personFrom } from "@/components/portfolio/PortfolioPage";
 import { loadPortfolio } from "@/lib/portfolio";
+import { portfolioCanonical } from "@/lib/seo";
 import { themeById } from "@/lib/portfolio-themes";
 import { isSupabaseConfigured } from "@/lib/store";
 import { CASES, isCase, standIn } from "./stand-in";
@@ -20,7 +21,8 @@ export const dynamic = "force-dynamic";
  *   ?u=       the person: any fixture of e2e/fixtures/portfolio-pages.ts seeded through
  *             POST /dev/portfolio-parity, loaded as their public page loads it (loadPortfolio)
  *   ?look=    a look's id (any colourway); the person's own by default
- *   ?read=1   the same page with no adapter: the visitor's page
+ *   ?read=1   the same page with no adapter: the visitor's page (with the public page's address in its
+ *             footer's report link)
  *   ?case=    full (as seeded, the default), none (no exhbt yet), one (one exhbt), no-work (More of
  *             my work off the page), empty (all six sections, no words in any, no links)
  *
@@ -46,7 +48,7 @@ export default async function HomeSlots({ searchParams }: { searchParams: Promis
 
   return (
     <main id="main" data-home-slots={read ? "read" : "edit"}>
-      <PortfolioHome {...props} theme={theme} edit={read ? undefined : standIn()} />
+      <PortfolioHome {...props} theme={theme} pageUrl={portfolioCanonical(p.profile.username)} edit={read ? undefined : standIn()} />
     </main>
   );
 }

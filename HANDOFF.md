@@ -71,12 +71,12 @@ Useful dev-only pages:
 | Roadmap result screens | `components/roadmap/RoadmapViews.tsx` (`VIEWS` at the top) |
 | AI prompt and output shape | `lib/ai/roadmap.ts`, `lib/ai/schemas.ts` |
 | Generation + email orchestration | `lib/roadmap-service.ts` |
-| Email template | `lib/email/templates/roadmap-ready.ts` (sending: `lib/email/send.ts`); the one at a person's first publish is `lib/email/templates/first-exhbt-live.ts`, sent from `lib/publish-follow-up.ts` |
+| Email template | `lib/email/templates/roadmap-ready.ts` (sending: `lib/email/send.ts`); the one at a person's first publish is `lib/email/templates/first-exhbt-live.ts`, sent from `lib/publish-follow-up.ts`; the confirmation of a new plan is `lib/email/templates/plan-started.ts`, sent through `lib/plan-confirmation.ts` from `app/api/stripe/webhook/route.ts` |
 | Database access | `lib/store.ts` (one interface, Supabase + in-memory implementations) |
 | Database schema | `supabase/migrations/` |
 | Sign-in | `lib/auth.ts`, `app/auth/*` |
 | Portfolio tiles and header (what employers scan first) | `components/exhbt/ExhbtTile.tsx`, `components/exhbt/PortfolioHeader.tsx` |
-| Logo, seal, "made with exhbt" sign-off, catalogue numbers | `components/brand/` (`Logo.tsx`, `Seal.tsx`, `MadeWith.tsx`), `catalogueNo()` in `lib/exhbt.ts`; rules in `docs/brand.md` |
+| Logo, seal, "made with exhbt" sign-off and the Privacy and Report this page links after it, catalogue numbers | `components/brand/` (`Logo.tsx`, `Seal.tsx`, `MadeWith.tsx`, `FootLinks.tsx`), `catalogueNo()` in `lib/exhbt.ts`; rules in `docs/brand.md` |
 | Demo portfolio (`/demo`, fictional person, 4 projects), also pictured on Home and the what-is page | `app/(marketing)/demo/`, drawn by the real `PortfolioHome` and `ProjectView`; data in `lib/exhbt.ts` (`demoOwner`, `demoExhbts` in the new exhbt shape, `demoPortfolio`), kept within the product's limits by `e2e/home.spec.ts` |
 | Tier checklists (pricing page, home) | `planFeatures()` in `lib/entitlements.ts`, rendered by `components/site/FeatureList.tsx` |
 | The exhbt card (methodology flow, chart, skills) | `components/exhbt/Exhbt.tsx`, `MethodFlow.tsx`, `BeforeAfterChart.tsx`; data shape and example in `lib/exhbt.ts` |
@@ -122,14 +122,14 @@ Phase 2 (portfolios, the exhbt editor, uploads and AI drafts, paid plans) is on 
 | **Stripe** (checkout, billing portal, webhook) | Secrets `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Price ids `STRIPE_PRICE_PREMIUM`, `STRIPE_PRICE_MAX` in `wrangler.jsonc` `vars` (not secret) | Billing page can't take payments, and nothing on the site offers a price: it says "Payments aren't open yet." (`paymentsOpen()` in `lib/stripe.ts`, which counts the `price_REPLACE…` placeholders as missing). A full plan's reason offers no move to a bigger plan then: `roomToStart` in `lib/plan.ts` gives `fullWhileClosed` (`lib/payments.ts`) in its place on the chooser, the upload form, the team projects' alert and a roadmap idea's line. The e2e suite sets test values in `playwright.config.ts`; `/dev/payments?state=closed` closes payments for one browser in development |
 | **Supabase Storage** | Buckets `sources` and `evidence`, both private, created by `supabase/migrations/20261114000000_phase2_schema.sql`. Uses the Supabase keys above | Uploads go to an in-memory stand-in (`/dev/upload`, `/dev/files`) |
 | **The editor switch** | `EXHBT_EDITOR`, a runtime variable set in the Cloudflare dashboard, never in `wrangler.jsonc` or `next.config.ts`: `page` or `classic`, for everyone | `DEFAULT_EDITOR` in `lib/editor-kind.ts` decides: the new editor, `page` (below, "The editor switch") |
-| **The portfolio switch** | `EXHBT_PORTFOLIO`, a runtime variable set in the Cloudflare dashboard, never in `wrangler.jsonc` or `next.config.ts`: `page` or `steps`, for everyone | `DEFAULT_PORTFOLIO` in `lib/portfolio-kind.ts` decides: `steps`, today's step builder and nav (below, "The portfolio switch") |
+| **The portfolio switch** | `EXHBT_PORTFOLIO`, a runtime variable on the Worker, never in `wrangler.jsonc` or `next.config.ts`: `page` or `steps`, for everyone. On live it is a secret, `page` since 15 Dec 2026 | `DEFAULT_PORTFOLIO` in `lib/portfolio-kind.ts` decides: `steps`, the step builder and its nav (below, "The portfolio switch") |
 
-`/api/health` reports these under `phase2`: each Stripe setting (present or not, never the value), whether the Stripe key and both price ids work, and whether both buckets exist and are private. None of it changes the overall `ok` yet. Fold it in when payments are meant to be live.
+`/api/health` reports these under `phase2`: each Stripe setting (present or not, never the value), whether the Stripe key and both price ids work, whether each price's amount, currency and interval match `PRICE_PENCE`, `PRICE_CURRENCY` and `BILLING_PERIODS` in `lib/entitlements.ts` (true or false only), and whether both buckets exist and are private. None of it changes the overall `ok` yet. Fold it in when payments are meant to be live.
 
 Prices and limits are `lib/entitlements.ts`. The Stripe dashboard steps are in `LAUNCH.md`.
 
 Development pages for Phase 2 (all 404 in production and when Supabase is connected):
-- **`/dev/portfolio?username=amara&plan=premium&count=2`**: makes a fictional portfolio with published exhbts and opens it. The owner is the dev sign-in user `<username>@example.com`, so sign in with that address (`/auth/dev?email=amara@example.com`) to edit the same portfolio. Add `look=night` (any look or colourway id, decision 0018), `rich=1` (every profile field and section filled in), `name=` (try a long one), `graphs=none` and `with=open-banking` to see every look with real-world content. `with` is a comma list: `with=gallery` publishes a gallery at `/p/<username>/freshers-campaign`, `with=research` a research poster at `/p/<username>/walk-and-recall`, and `with=formats` both (decision 0024).
+- **`/dev/portfolio?username=amara-okafor&plan=premium&count=2`**: makes a fictional portfolio with published exhbts and opens it. The owner is the dev sign-in user `<username>@example.com`, so sign in with that address (`/auth/dev?email=amara-okafor@example.com`) to edit the same portfolio. Add `look=night` (any look or colourway id, decision 0018), `rich=1` (every profile field and section filled in), `name=` (try a long one), `graphs=none` and `with=open-banking` to see every look with real-world content. `with` is a comma list: `with=gallery` publishes a gallery at `/p/<username>/freshers-campaign`, `with=research` a research poster at `/p/<username>/walk-and-recall`, and `with=formats` both (decision 0024).
 - **`/dev/plan?plan=max&next=/exhbts`**: puts the signed-in dev user on a plan without Stripe.
 - **`/dev/upload/<id>`** and **`/dev/files/<id>`**: the in-memory stand-in for Storage. Uploads PUT to the first; portfolio pages read from the second. Files are gone when the server restarts.
 - **`/dev/editor?kind=page`**: stands in for `EXHBT_EDITOR` in this browser alone. `kind=classic` and `kind=default` (the variable not set) are the other settings, and an empty `kind=` clears it.
@@ -176,11 +176,11 @@ Where Phase 2 lives:
 
 ### The portfolio switch
 
-One switch carries the one-page portfolio editor and the new structure together (decision 0031), so both reach people on the same day and one change takes both back. It is `DEFAULT_PORTFOLIO` in `lib/portfolio-kind.ts`, and it is `"steps"` today, so the live site is still the step builder. `EXHBT_PORTFOLIO` (`page` or `steps`) on the Worker overrides it for everyone with no deploy; anything else, or nothing, leaves the constant to decide. `SHIPPED_DEFAULT` at the top of `e2e/portfolio-switch.spec.ts` pins the constant: change both in one commit. `/api/health` reports what an ordinary person gets, as `portfolio`.
+One switch carries the one-page portfolio editor and the new structure together (decision 0031), so both reach people on the same day and one change takes both back. It is `DEFAULT_PORTFOLIO` in `lib/portfolio-kind.ts`, which is still `"steps"`; on live, `EXHBT_PORTFOLIO` has been `page` since 15 Dec 2026, so everyone there gets the one-page editor (below, "Switched on"). `EXHBT_PORTFOLIO` (`page` or `steps`) on the Worker overrides it for everyone with no deploy; anything else, or nothing, leaves the constant to decide. `SHIPPED_DEFAULT` at the top of `e2e/portfolio-switch.spec.ts` pins the constant: change both in one commit. `/api/health` reports what an ordinary person gets, as `portfolio`.
 
 What each setting means:
 
-| | `steps` (today) | `page` |
+| | `steps` (the constant) | `page` (live since 15 Dec 2026) |
 |---|---|---|
 | `/portfolio` | The step builder (You, Your look, Your projects, Publish) | The page itself, edited where it sits (`components/portfolio-editor/`) |
 | Signed-in nav | Roadmaps, Your exhbts, Portfolio | Your portfolio, Roadmaps |
@@ -193,8 +193,8 @@ What each setting means:
 Visitors' pages are the same at both settings.
 
 - **An admin's own switch.** An admin sees "Try the new portfolio" on the step builder; it is remembered in their browser (a cookie, honoured only while the signed-in person is an admin, checked on every request). In the editor's menu, "Use the step builder" is for this visit (`?builder=steps`, also where the editor's crash fallback reloads to), and an admin also gets "Go back to the step builder for good" for this browser.
-- **In development.** `/dev/portfolio-kind?kind=page` stands in for `EXHBT_PORTFOLIO` in this browser alone (`kind=steps`, or `kind=default` for the variable not set). Then sign in as the dev user and open `/portfolio`; `/dev/portfolio?username=amara&plan=premium&count=2` makes a portfolio with exhbts to arrange.
-- **Switching it on.** Follow the steps under R3 in `docs/briefs/portfolio-first/README.md` ("How each release is verified"), in order: the trial first (Rory and Alex use `docs/briefs/portfolio-first/trial-checklist.md`), then each step before the variable, and only then `EXHBT_PORTFOLIO=page` on the live Worker, set in the Cloudflare dashboard, never in `wrangler.jsonc`. To make it the default, change the constant and `SHIPPED_DEFAULT` together. Back to today's app for everyone: set `EXHBT_PORTFOLIO` to `steps`.
+- **In development.** `/dev/portfolio-kind?kind=page` stands in for `EXHBT_PORTFOLIO` in this browser alone (`kind=steps`, or `kind=default` for the variable not set). Then sign in as the dev user and open `/portfolio`; `/dev/portfolio?username=amara-okafor&plan=premium&count=2` makes a portfolio with exhbts to arrange.
+- **Switched on.** On 15 Dec 2026 at 10:13 UTC the switch went on for everyone on live: `EXHBT_PORTFOLIO=page`, set as a secret-type variable on the live Worker through Cloudflare's API (live Worker version 67cdb5ce; the version before it is 733fc89a). The founder waived the trial under R3 in `docs/briefs/portfolio-first/README.md` ("live for everyone to see, no questions"). R3's steps 2 and 3 were not done before it either: the preview's database was paused, and no fresh test account was made on live (the README records each step). A deploy from `main` keeps the secret, and `/api/health` says `"portfolio": "page"`. To make `page` the default in the code, change the constant and `SHIPPED_DEFAULT` together. Back to the step builder for everyone, with no deploy: set that secret to `steps`, or delete it (the constant is `steps`).
 - **The first-run strip** can be hidden with its "Hide this", kept in a first-party cookie, `exhbt_strip_hidden`, named in the cookie policy.
 
 ## Known limits and decisions
@@ -254,4 +254,4 @@ On a machine with Chromium already installed (Claude Code cloud), add `PW_CHROMI
 
 ## What comes next
 
-Phase 2 is above. Per-job links on Max are built and their public page is connected (`JOB_LINKS_LIVE`). Still to come: the subdomain routing (being built separately; decision 0001), and the originality check, which is sold as "coming soon" until `ORIGINALITY_CHECK_LIVE` is true in `lib/entitlements.ts`. The decisions are in `docs/decisions/`.
+Phase 2 is above. Per-job links on Max are built and their public page is connected (`JOB_LINKS_LIVE`). Still to come: the subdomain routing (being built separately; decision 0001), and the originality check, which no plan lists until `ORIGINALITY_CHECK_LIVE` is true in `lib/entitlements.ts` (until then the home page notes that it isn't part of the plans yet). The decisions are in `docs/decisions/`.

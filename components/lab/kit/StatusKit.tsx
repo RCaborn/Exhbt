@@ -78,7 +78,7 @@ export function StatusKit() {
           }
           proposed={
             <div className="kit-stack" data-gap="sm">
-              <Banner status="info" title="Here's your first draft." description="We wrote it from your files and nothing else. Check each number, then publish." />
+              <Banner status="info" title="Here's your first draft." description="We wrote it from your files. Check each number, then publish." />
               <Banner status="success" title="Saved." description="Your changes are on your draft." />
               <Banner status="warning" title="Two numbers need checking." description="We couldn't find them in your files." endContent={<Button label="Show me" size="sm" />} />
               <Banner status="error" title="We couldn't read Dissertation.pdf." description="Try a PDF or a Word file." />

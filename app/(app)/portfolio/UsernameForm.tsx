@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { portfolioHost, usernameProblem } from "@/lib/hosts";
+import { portfolioHost, usernameClaimProblem } from "@/lib/hosts";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
 import type { Plan } from "@/lib/entitlements";
@@ -43,7 +43,7 @@ function ClaimForm({ current }: { current: string | null }) {
   }, [value]);
 
   useEffect(() => {
-    if (!settled || settled === current || usernameProblem(settled)) return;
+    if (!settled || settled === current || usernameClaimProblem(settled)) return;
     const ctrl = new AbortController();
     fetch(`/api/username/check?name=${encodeURIComponent(settled)}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
@@ -59,14 +59,14 @@ function ClaimForm({ current }: { current: string | null }) {
   if (state?.name === value && state.error) message = { text: state.error, ok: false };
   else if (state?.name === value && state.saved && value === current) message = { text: "Saved.", ok: true };
   else if (value && value === settled) {
-    const problem = usernameProblem(value);
+    const problem = usernameClaimProblem(value);
     if (value === current) message = null;
     else if (problem) message = { text: problem, ok: false };
     else if (remote?.name === value) message = remote.ok ? { text: "Available.", ok: true } : { text: remote.reason ?? "That name can't be used.", ok: false };
     else message = { text: "Checking…", ok: true };
   }
 
-  const preview = value && !usernameProblem(value) ? portfolioHost(value) : null;
+  const preview = value && (value === current || !usernameClaimProblem(value)) ? portfolioHost(value) : null;
 
   return (
     <form action={action} noValidate className="mt-4 max-w-[32rem]">

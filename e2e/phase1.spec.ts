@@ -28,6 +28,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByText("No card")).toHaveCount(0);
     await expect(page.getByText(/A CV says .analytical.\. An exhbt/)).toHaveCount(0);
     await expect(page.getByText("The same layout, every time")).toHaveCount(0);
+    // That section, on /what-is-an-exhbt, is now headed "The same parts, every time" (audit H2): still not here.
+    await expect(page.getByText("The same parts, every time")).toHaveCount(0);
     // One example exhbt below the hero, drawn by the real exhbt page in a frame at its address; the
     // old tile grid, its catalogue numbers and the editor excerpt are gone (Rory, 16 Nov 2026).
     const example = page.locator("section[aria-labelledby=one-exhbt]");
@@ -98,6 +100,9 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
   test("builder validates each step and keeps answers on Back", async ({ page }) => {
     await page.goto("/roadmap/new");
     await waitForBuilder(page);
+    // The job is the one answer the builder can't go on without, and its field says so: a mark by the label, and to a screen reader.
+    await expect(page.locator("#role")).toHaveAttribute("aria-required", "true");
+    await expect(page.getByRole("textbox", { name: /^The job you want/ })).toHaveAccessibleName(/Required/);
     await page.getByRole("button", { name: /Continue/ }).click();
     await expect(page.locator("#main").getByText("Describe the job you want.")).toBeVisible();
 
@@ -274,6 +279,16 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.locator("#waitlist-pricing-premium").fill(`wait+${Date.now()}@example.com`);
     await page.locator("section#premium").getByRole("button", { name: "Join the waitlist" }).click();
     await expect(page.locator("section#premium").getByText("You’re on the list.")).toBeVisible();
+  });
+
+  test("a waitlist email with a mistake is marked as one, with the reason tied to the field", async ({ page }) => {
+    await page.goto("/pricing?preview=waitlist", { waitUntil: "networkidle" });
+    const field = page.locator("#waitlist-pricing-premium");
+    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    await field.fill("wait-at-example");
+    await page.locator("section#premium").getByRole("button", { name: "Join the waitlist" }).click();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAccessibleDescription("Enter a valid email address.");
   });
 
   test("roadmap appears straight away, clicks through to the gate, and a copy is emailed", async ({ page, browser }) => {

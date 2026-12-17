@@ -3,6 +3,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
 import { sampleDocs } from "../lib/exhbt/sample";
 import { canUseExtraTiles, customisableExhbts, listedOnPortfolio } from "../lib/plan-rules";
+import { QUOTE_HINT } from "../lib/exhbt/formats";
 import { checkTiles } from "../lib/portfolio-customise";
 import {
   DEFAULT_LAYOUT,
@@ -398,6 +399,47 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     expect(await sectionOrder(page, "main")).toEqual(["about", "featured", "work", "contact"]);
   });
 
+  test("Move up and Move down put the tiles and the sections in order without a drag, and keep the focus on the buttons", async ({ page }) => {
+    const u = `ckmb${stamp()}`;
+    await openCustomiser(page, u, "premium", 2);
+    expect(await previewOrder(page)).toEqual([GP, LIBRARY]);
+    // A button with nowhere to go is switched off.
+    await expect(page.getByRole("button", { name: `Move ${GP} up` })).toBeDisabled();
+    await expect(page.getByRole("button", { name: `Move ${LIBRARY} down` })).toBeDisabled();
+
+    await page.getByRole("button", { name: `Move ${GP} down` }).click();
+    await expect.poll(() => previewOrder(page)).toEqual([LIBRARY, GP]);
+    await expect(page.getByRole("status").filter({ hasText: `${GP} moved down: now 2 of 2.` })).toBeAttached();
+    // It is last now, so its Move down is off and the focus is on its Move up.
+    await expect(page.getByRole("button", { name: `Move ${GP} down` })).toBeDisabled();
+    await expect(page.getByRole("button", { name: `Move ${GP} up` })).toBeFocused();
+    await expect(page.getByRole("button", { name: `Undo: Moved ${GP}` })).toBeEnabled();
+    await saved(page);
+    expect(await publicOrder(page, u)).toEqual([LIBRARY, GP]);
+
+    // The sections, in the preview, beside each one's grip. About me needs words to show on the page a visitor sees.
+    await page.goto("/portfolio?step=projects");
+    await waitForStepBuilder(page);
+    await page.getByRole("button", { name: "Edit About me" }).click();
+    await page.locator("#about-text").fill("A line about me.");
+    await saved(page);
+    const preview = page.getByTestId("preview");
+    await expect(preview.getByRole("button", { name: "Move My best piece of work up" })).toBeDisabled();
+    await expect(preview.getByRole("button", { name: "Move Get in touch down" })).toBeDisabled();
+    await preview.getByRole("button", { name: "Move About me up" }).click();
+    await expect.poll(() => sectionOrder(page)).toEqual(["featured", "about", "work", "contact"]);
+    await expect(preview.getByRole("button", { name: "Move About me up" })).toBeFocused();
+    await preview.getByRole("button", { name: "Move About me up" }).click();
+    await expect.poll(() => sectionOrder(page)).toEqual(["about", "featured", "work", "contact"]);
+    // At the top its Move up is off, so the focus moves to its Move down.
+    await expect(preview.getByRole("button", { name: "Move About me down" })).toBeFocused();
+    await expect(page.getByRole("status").filter({ hasText: "About me moved up: now 1 of 4." })).toBeAttached();
+    await expect(page.getByRole("button", { name: "Undo: Moved About me" })).toBeEnabled();
+    await saved(page);
+    await page.goto(`/p/${u}`);
+    expect(await sectionOrder(page, "main")).toEqual(["about", "featured", "work", "contact"]);
+  });
+
   test("a section comes off the page with one click and back with Undo, words and all", async ({ page }) => {
     const u = `ckr${stamp()}`;
     await openCustomiser(page, u, "premium", 2);
@@ -425,6 +467,9 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     const u = `ckl${stamp()}`;
     await openCustomiser(page, u, "premium", 2);
     await addSection(page, "A quote");
+    // The line about whose words these are, read out with the field before its count (audit T25, Y1).
+    await expect(page.locator("#quote-hint")).toHaveText(QUOTE_HINT);
+    await expect(page.getByLabel("The quote")).toHaveAccessibleDescription(new RegExp(`^${QUOTE_HINT.replace(/\./g, "\\.")}`));
     await page.getByLabel("The quote").fill(words(TILE_LIMITS.quoteWords + 5));
     await expect(page.locator("#quote-text-error")).toContainText(`${TILE_LIMITS.quoteWords} words`);
     await expect(status(page)).toContainText("Not saved yet");
@@ -628,6 +673,23 @@ test.describe("Arrange the portfolio on a phone", () => {
     await expect.poll(async () => (await previewOrder(page)).indexOf(GP)).toBeGreaterThan(0);
     await saved(page);
     expect(await publicOrder(page, u)).not.toEqual(before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("a tap on Move down or Move up reorders the tiles and the sections, with no drag", async ({ page }) => {
+    const u = `ckpm${stamp()}`;
+    await openCustomiser(page, u, "premium");
+    expect((await previewOrder(page)).slice(0, 2)).toEqual([GP, LIBRARY]);
+    await page.getByRole("button", { name: `Move ${GP} down` }).tap();
+    await expect.poll(async () => (await previewOrder(page)).slice(0, 2)).toEqual([LIBRARY, GP]);
+    await saved(page);
+
+    const before = await sectionOrder(page);
+    const at = before.indexOf("about");
+    expect(at).toBeGreaterThan(0);
+    await page.getByTestId("preview").getByRole("button", { name: "Move About me up" }).tap();
+    await expect.poll(async () => (await sectionOrder(page)).indexOf("about")).toBe(at - 1);
+    await saved(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 

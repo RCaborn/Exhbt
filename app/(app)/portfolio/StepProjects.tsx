@@ -32,14 +32,16 @@ import {
   type TileKind,
   type Tiles,
 } from "@/lib/portfolio-layout";
+import { MoveButtons, refocusMove } from "./MoveButtons";
 import type { BuilderPlan, BuilderProject } from "./steps";
 import { TileEditor } from "./TileEditor";
 
 /**
  * Step 3, Your portfolio (decisions 0014 and 0016): the exhbts in their order (drag a row by its grip with
- * the mouse, a short press on touch, or Space, arrows, Space on the keyboard), feature one for the band,
- * hide one (it stays live at its own link), open one in the editor; then the page's sections: add one,
- * fill in its words, take one off. The sections are put in order by dragging them in the preview.
+ * the mouse, a short press on touch, or Space, arrows, Space on the keyboard; or press its Move up and Move
+ * down buttons, which need no drag at all), feature one for the band, hide one (it stays live at its own
+ * link), open one in the editor; then the page's sections: add one, fill in its words, take one off. The
+ * sections are put in order in the preview, by a drag or with their own Move up and Move down.
  */
 
 /** Sections whose words are written here. */
@@ -123,6 +125,8 @@ export function StepProjects({
   const [editing, setEditing] = useState<SectionKey | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+  /** What a move with the buttons did, for a screen reader (a drag says its own through dnd-kit). */
+  const [moveNote, setMoveNote] = useState("");
   const byId = new Map(projects.map((p) => [p.id, p]));
   const shown = shownKeys(state.order, new Set(state.hidden), state.featured);
   const featured = state.featured && shown[0] === state.featured ? state.featured : null;
@@ -161,18 +165,30 @@ export function StepProjects({
     onDragCancel: ({ active }) => `Cancelled. ${labelOf(String(active.id))} is back at position ${position(active.id)} of ${shown.length}.`,
   };
 
-  function onDragEnd({ active, over }: DragEndEvent) {
-    setActiveId(null);
-    if (!over || active.id === over.id) return;
-    const from = listKeys.indexOf(String(active.id));
-    const to = listKeys.indexOf(String(over.id));
-    if (from < 0 || to < 0) return;
+  /** Moves a tile to another place in the list (the featured one stays first): the end of a drag and the buttons both come here. */
+  function moveTile(key: string, to: number) {
+    const from = listKeys.indexOf(key);
+    if (from < 0 || to < 0 || to >= listKeys.length || to === from) return false;
     const moved = arrayMove(listKeys, from, to);
     change((s) => {
       const inList = new Set(listKeys);
       let i = 0;
       return { ...s, order: s.order.map((k) => (inList.has(k) ? moved[i++]! : k)) };
-    }, `Moved ${labelOf(String(active.id))}`);
+    }, `Moved ${labelOf(key)}`);
+    return true;
+  }
+
+  function onDragEnd({ active, over }: DragEndEvent) {
+    setActiveId(null);
+    if (!over || active.id === over.id) return;
+    moveTile(String(active.id), listKeys.indexOf(String(over.id)));
+  }
+
+  function stepTile(key: string, by: -1 | 1) {
+    const to = listKeys.indexOf(key) + by;
+    if (!moveTile(key, to)) return;
+    setMoveNote(`${labelOf(key)} moved ${by < 0 ? "up" : "down"}: now ${(featured ? 1 : 0) + to + 1} of ${shown.length}.`);
+    refocusMove(`[data-testid=tile-list] [data-row="${key}"]`, by);
   }
 
   const hide = (id: string) => {
@@ -205,28 +221,35 @@ export function StepProjects({
     const p = byId.get(key);
     if (!p) return null;
     const isFeatured = key === featured;
+    const at = listKeys.indexOf(key);
     return (
-      <div className={`flex items-center gap-2 rounded-[14px] border bg-surface p-2 ${isFeatured ? "border-ink" : "border-line"}`}>
+      <div className={`flex flex-wrap items-center gap-2 rounded-[14px] border bg-surface p-2 ${isFeatured ? "border-ink" : "border-line"}`}>
         {handle ?? <span aria-hidden className="inline-flex size-9 shrink-0 items-center justify-center text-jade"><Star size={16} strokeWidth={2} fill="currentColor" /></span>}
-        <div className="min-w-0 flex-1 px-1">
+        <div className="min-w-0 flex-1 basis-32 px-1">
           <p className="font-semibold leading-snug break-words">{p.title}</p>
           <p className="text-sm text-graphite">{isFeatured ? "Featured, always first" : p.live ? "Live" : "Draft"}</p>
         </div>
-        <IconButton label={isFeatured ? `Take the star off ${p.title}` : `Feature ${p.title}`} pressed={isFeatured} onClick={() => feature(key)}>
-          <Star aria-hidden size={16} strokeWidth={2} fill={isFeatured ? "currentColor" : "none"} />
-        </IconButton>
-        <IconButton label={`Hide ${p.title} from your portfolio`} onClick={() => hide(key)}>
-          <EyeOff aria-hidden size={16} strokeWidth={2} />
-        </IconButton>
-        <Link href={`/exhbts/${key}/edit`} data-icon-button aria-label={`Edit ${p.title}`} title={`Edit ${p.title}`} className={ICON_BTN}>
-          <Pencil aria-hidden size={16} strokeWidth={2} />
-        </Link>
+        <div className="ml-auto flex items-center gap-2">
+          {at >= 0 && <MoveButtons label={p.title} first={at === 0} last={at === listKeys.length - 1} onMove={(by) => stepTile(key, by)} />}
+          <IconButton label={isFeatured ? `Take the star off ${p.title}` : `Feature ${p.title}`} pressed={isFeatured} onClick={() => feature(key)}>
+            <Star aria-hidden size={16} strokeWidth={2} fill={isFeatured ? "currentColor" : "none"} />
+          </IconButton>
+          <IconButton label={`Hide ${p.title} from your portfolio`} onClick={() => hide(key)}>
+            <EyeOff aria-hidden size={16} strokeWidth={2} />
+          </IconButton>
+          <Link href={`/exhbts/${key}/edit`} data-icon-button aria-label={`Edit ${p.title}`} title={`Edit ${p.title}`} className={ICON_BTN}>
+            <Pencil aria-hidden size={16} strokeWidth={2} />
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
     <div>
+      <p role="status" className="sr-only">
+        {moveNote}
+      </p>
       {plan.publishNote && <UpgradePrompt className="mb-6" reason={`On ${plan.name} this is a preview. ${plan.publishNote.reason}`} upgradeTo={plan.publishNote.upgradeTo} />}
 
       {projects.length === 0 ? (
@@ -241,7 +264,7 @@ export function StepProjects({
         </div>
       ) : (
         <>
-          <p className="text-graphite">Top to bottom, as your portfolio shows them. Drag the grip, or focus it and press Space, then the arrow keys, then Space.</p>
+          <p className="text-graphite">Top to bottom, as your portfolio shows them. Use the arrows, or drag the grip, to change the order.</p>
           <DndContext
             id="portfolio-tiles"
             sensors={sensors}
@@ -306,7 +329,7 @@ export function StepProjects({
         <h3 id="sections-heading" className="text-[1.0625rem] font-sans font-semibold tracking-normal">
           Sections on your portfolio
         </h3>
-        <p className="mt-1 text-sm text-graphite">Your name and intro stay at the top. Drag the sections into order in the preview.</p>
+        <p className="mt-1 text-sm text-graphite">Your name and intro stay at the top. In the preview, drag the sections or use their arrows to change the order.</p>
         <ul className="mt-3 space-y-2">
           {state.sections.map((key) => {
             const written = WRITTEN[key];
