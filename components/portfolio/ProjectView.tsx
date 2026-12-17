@@ -56,6 +56,7 @@ export function ProjectView({
   headingLevel = "h1",
   confirmed = true,
   checksHref = CHECKS_GUIDE,
+  checksNote,
   team,
   saveAsPdf = false,
   sectionsSlot,
@@ -77,6 +78,12 @@ export function ProjectView({
   confirmed?: boolean;
   /** Where "Checked by exhbt" explains the checks. On a portfolio host, the marketing site's full address. */
   checksHref?: string;
+  /**
+   * A note in "Can you trust it?", just above the ticks: only the site's own example passes it, to say its project,
+   * numbers and ticks are made up. Above them, because a crop cuts from the foot, so no crop shows a tick without it.
+   * A person's own page never passes it, and without it the page draws exactly what it drew before.
+   */
+  checksNote?: string;
   /** The "Save as PDF" button: on the public page, and drawn the same by the edit-on-page editor (inert while editing, so the two pages match box for box). */
   saveAsPdf?: boolean;
   /** Draws the sections instead (the editor's preview, while arranging them). */
@@ -106,6 +113,7 @@ export function ProjectView({
   // Confirmed by its author, by name. With no name yet the line names no one else instead: "you" on the editing page,
   // where it is the person themselves reading, and nothing in a visitor's view, which leaves the name line out too.
   const confirmedBy = named ? `Confirmed by ${first}` : edit ? "Confirmed by you" : "Confirmed";
+  const note = checksNote?.trim() || null;
   const checks: { label: React.ReactNode; key: string; done: boolean }[] = [
     { key: "confirmed", label: confirmed ? confirmedBy : "Not confirmed yet", done: confirmed },
     ...(doc.evidence ? [{ key: "source", label: "Source attached", done: true }] : []),
@@ -191,6 +199,12 @@ export function ProjectView({
               </>
             )}
             <Fact term="Can you trust it?" wide>
+              {/* Outside the list, so the ticks stay its only items; in the same Fact, so it is part of the checks wherever they show. */}
+              {note && (
+                <p data-checks-note className="xp-muted mb-2 font-medium">
+                  {note}
+                </p>
+              )}
               <ul aria-label="Can you trust it?" className="mt-1 flex flex-wrap gap-x-5 gap-y-1.5 @3xl/xp:block @3xl/xp:space-y-1.5 print:block print:space-y-1" data-checks>
                 {checks.map((c) => (
                   <li key={c.key} className="flex items-start gap-2" data-done={c.done || undefined}>

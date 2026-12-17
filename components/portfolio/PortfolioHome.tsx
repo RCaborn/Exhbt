@@ -56,6 +56,13 @@ export type HomeProps = {
   /** The top bar, the hero and the best-work band, with no anchors: a picture of the page (the builder's look previews). */
   thumbnail?: boolean;
   /**
+   * A note in the best-work band, under the summary and just above "See how I did it" and its tick line: only the
+   * site's own example passes it, to say the project, its numbers and its checks are made up. Above them, because a
+   * crop cuts from the foot, so no crop shows the tick without it. A person's own page never passes it, and without it
+   * the page draws exactly what it drew before.
+   */
+  checksNote?: string;
+  /**
    * The portfolio editor's slots (decision 0031, "The adapter"; types in ./home-ctx.ts). No public page
    * passes it, so the server draws exactly what it drew before; with it, each part asks the adapter for
    * its editing version.
@@ -159,7 +166,7 @@ export function PortfolioHome(props: HomeProps) {
           </div>
         ))}
       {props.thumbnail
-        ? featuredOf(props) && <Featured project={featuredOf(props)!} theme={theme} anchors={false} />
+        ? featuredOf(props) && <Featured project={featuredOf(props)!} theme={theme} anchors={false} checksNote={props.checksNote} />
         : shown.map((key, index) => {
             const node = <Section key={key} sectionKey={key} {...props} theme={theme} />;
             if (edit) return <Fragment key={key}>{edit.section({ key, index, count: shown.length }, node)}</Fragment>;
@@ -585,7 +592,7 @@ function Section(props: HomeProps & { sectionKey: SectionKey; theme: PortfolioTh
       const f = featuredOf(props);
       // Editing with no exhbt yet: the band is the owner's place (the vision).
       if (!f) return <Vision theme={props.theme} edit={edit!} />;
-      const band = <Featured project={f} theme={props.theme} edit={edit} />;
+      const band = <Featured project={f} theme={props.theme} edit={edit} checksNote={props.checksNote} />;
       return edit ? edit.tile({ id: f.id, where: "band", index: 0, count: 1 }, band) : band;
     }
     case "work":
@@ -676,9 +683,24 @@ function Band({ theme, ids, children }: { theme: PortfolioTheme; ids: { id?: str
 /** The band's padding in each treatment. */
 const bandPad = (band: PortfolioTheme["treatment"]["band"]) => (band === "inset" ? "p-6 @3xl:p-12" : band === "ruled" ? "py-12 @3xl:py-16" : "py-14 @3xl:py-20");
 
-function Featured({ project: p, theme, anchors = true, edit }: { project: HomeProject; theme: PortfolioTheme; /** False in a picture of the page, which has no ids. */ anchors?: boolean; edit?: HomeEdit }) {
+function Featured({
+  project: p,
+  theme,
+  anchors = true,
+  edit,
+  checksNote,
+}: {
+  project: HomeProject;
+  theme: PortfolioTheme;
+  /** False in a picture of the page, which has no ids. */
+  anchors?: boolean;
+  edit?: HomeEdit;
+  /** HomeProps' checksNote: drawn above the button and the tick line. */
+  checksNote?: string;
+}) {
   const ids = anchors ? { id: "best-work", "aria-labelledby": "best-work-h" } : {};
   const band = theme.treatment.band;
+  const note = checksNote?.trim() || null;
   return (
     <Band theme={theme} ids={ids}>
       <div className={`grid items-center gap-x-12 gap-y-8 ${hasFigure(p.figure) ? "@3xl:grid-cols-2" : ""} ${bandPad(band)}`}>
@@ -688,6 +710,12 @@ function Featured({ project: p, theme, anchors = true, edit }: { project: HomePr
             {p.title}
           </h2>
           {p.summary && <p className="pf-lead mt-4 max-w-[34rem] text-[1.0625rem] leading-relaxed text-[color:var(--band-soft)]">{p.summary}</p>}
+          {/* The draft tick line's size and weight, in the summary's colour (--band-soft), as that line has too. */}
+          {note && (
+            <p data-checks-note className="mt-4 max-w-[34rem] text-[0.875rem] leading-snug font-medium text-[color:var(--band-soft)]">
+              {note}
+            </p>
+          )}
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
             {p.href && <SeeHow href={p.href} cta={theme.treatment.cta} inert={Boolean(edit)} />}
             {/* A draft on the editor's own page (HomeProject's `checked`, set by the editor's loader alone): our checks run
