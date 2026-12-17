@@ -11,9 +11,10 @@ import { Preview } from "./Preview";
  * "A CV says it. An exhbt shows it." (decision 0033, beat three): the line a CV would give a project,
  * beside that project's graph as its exhbt draws it (the page's own Figure, with the exhbt's data).
  * The CV is a plain sheet, flat, because it isn't the work; the graph is in the browser frame, the one
- * thing raised. Everything on the sheet comes from the made-up person and her exhbt.
+ * thing raised. Everything on the sheet comes from the example portfolio (lib/exhbt.ts): its person is real, and the
+ * project, skills and numbers are made up, as the note under the band says.
  */
-export function CvBeside({ owner, exhbt }: { owner: PortfolioOwner; exhbt: DemoExhbt }) {
+export function CvBeside({ owner, exhbt, project }: { owner: PortfolioOwner; exhbt: DemoExhbt; project: string }) {
   const { doc, slug } = exhbt;
   const graph = doc.sections.find((s) => s.kind === "graph");
   const first = owner.name.split(" ")[0];
@@ -39,7 +40,7 @@ export function CvBeside({ owner, exhbt }: { owner: PortfolioOwner; exhbt: DemoE
               <p className="mt-5 text-[0.8125rem] font-semibold text-slate">Education</p>
               <p className="mt-1">{owner.course}</p>
               <p className="mt-5 text-[0.8125rem] font-semibold text-slate">Projects</p>
-              <p className="mt-1 text-[1.0625rem] font-medium text-ink">Final-year project on reminder texts for GP appointments.</p>
+              <p className="mt-1 text-[1.0625rem] font-medium text-ink">{project}</p>
               <p className="mt-5 text-[0.8125rem] font-semibold text-slate">Skills</p>
               <p className="mt-1">{doc.skills.join(", ")}</p>
             </div>
@@ -47,10 +48,14 @@ export function CvBeside({ owner, exhbt }: { owner: PortfolioOwner; exhbt: DemoE
           <div className="min-w-0">
             <p className="mb-3">
               <Text type="label" color="secondary">
-                On her exhbt
+                On {first}&rsquo;s exhbt
               </Text>
             </p>
-            <Preview url={portfolioUrl(owner.username, slug)} label={`The graph on ${first}'s exhbt for the same project. ${doc.summary ?? ""}`} shadow="work">
+            <Preview
+              url={portfolioUrl(owner.username, slug)}
+              label={`The graph on ${first}'s exhbt for the same project. ${doc.summary ?? ""} Alex is real, but the project and its numbers are made up.`}
+              shadow="work"
+            >
               <div className="xp p-5 sm:p-8">
                 <p className="xp-display text-[1.375rem] leading-tight text-balance">{doc.title}</p>
                 {doc.summary && <p className="xp-muted mt-2 mb-5 text-[0.95rem]">{doc.summary}</p>}
@@ -60,7 +65,7 @@ export function CvBeside({ owner, exhbt }: { owner: PortfolioOwner; exhbt: DemoE
           </div>
         </div>
         <Text as="p" display="block" color="secondary" className="mt-6">
-          {owner.name}, her CV and her project are made up.{" "}
+          Alex McNeil and the physics degree are real; the project, skills and numbers are made up.{" "}
           <Link href={CHECKS_GUIDE} className="link text-ink">
             How employers read an exhbt
           </Link>

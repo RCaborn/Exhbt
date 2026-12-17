@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { BUILD_IT_YOURSELF, DRAFT_WITH_AI } from "@/lib/add-exhbt";
 import type { DraftVerdict } from "@/lib/drafting";
 import { PLAN_NAMES, type Plan } from "@/lib/entitlements";
-import { demoExhbts, demoOwner } from "@/lib/exhbt";
+import { demoExhbts, demoNotes, demoOwner } from "@/lib/exhbt";
 import type { Format } from "@/lib/exhbt/formats";
 import { whereAPublishedExhbtGoes } from "@/lib/exhbt/publish-words";
 import { WHAT_AN_EXHBT_IS } from "@/lib/exhbt/what-it-is";
@@ -205,8 +205,9 @@ function Next({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Where the exhbt ends up, shown with a real one: the demo's first exhbt drawn by the product's own page
- * (ProjectView) at its address, as a picture (components/home/Preview.tsx).
+ * Where the exhbt ends up, shown with an example: the demo's first exhbt drawn by the product's own page
+ * (ProjectView) at its address, as a picture (components/home/Preview.tsx). Its person is real and its project is
+ * made up, as the line beside it says.
  */
 function WhereItEndsUp({ where }: { where: Where }) {
   const example = demoExhbts[0]!;
@@ -223,7 +224,7 @@ function WhereItEndsUp({ where }: { where: Where }) {
             </Text>
           )}
           <Text as="p" type="supporting">
-            The picture is an example: {demoOwner.name} and her project are made up.
+            The picture is an example. Alex McNeil is real, but the project and its numbers are made up.
           </Text>
           <Link href={`/demo/${example.slug}`} isStandalone color="primary" weight="semibold" hasUnderline>
             Open the example
@@ -231,7 +232,7 @@ function WhereItEndsUp({ where }: { where: Where }) {
         </VStack>
         <Preview
           url={portfolioUrl(demoOwner.username, example.slug)}
-          label={`An example exhbt by ${demoOwner.name}, as it looks on her portfolio: ${example.doc.title}`}
+          label={`An example exhbt by ${demoOwner.name}, as it looks on a portfolio: ${example.doc.title} ${demoNotes.exhbtLabel}`}
           crop="max-h-64"
           className="add-example"
         >

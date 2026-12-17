@@ -2,7 +2,7 @@ import { BrowserFrame } from "./BrowserFrame";
 
 /**
  * A real product page shown as a picture on a marketing page: the component itself (ProjectView,
- * PortfolioHome) with fictional data, in a browser frame at its address. It is a picture, so it is
+ * PortfolioHome) with the example portfolio's data, in a browser frame at its address. It is a picture, so it is
  * inert and hidden from screen readers; `label` says what it shows, and the page it pictures is a
  * link away (the demo).
  *

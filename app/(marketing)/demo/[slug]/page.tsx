@@ -30,8 +30,8 @@ export default async function DemoExhbt({ params }: { params: Promise<{ slug: st
   return (
     <>
       <DemoBar>
-        <span className="font-semibold">Example exhbt.</span> {demoOwner.name} and this project are made up, so there&rsquo;s
-        no file to open.
+        <span className="font-semibold">Example exhbt.</span> Alex McNeil is real, but this project, its numbers and its
+        checks are made up, so there&rsquo;s no file to open.
       </DemoBar>
       <div className="mx-auto max-w-[64rem] px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
         <ProjectView

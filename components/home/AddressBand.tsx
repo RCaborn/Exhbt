@@ -13,8 +13,8 @@ const ON_INK_LINK = "font-semibold text-white underline decoration-graphite deco
 const PLACES = ["On your CV", "On LinkedIn, under Featured", "In your email signature"];
 
 /**
- * "An address that's yours." (decision 0033, beat five): the page's one ink band, with the made-up
- * person's address as its loudest line (AddressLine, the one component that draws an address) and the
+ * "An address that's yours." (decision 0033, beat five): the page's one ink band, with the example
+ * portfolio's address as its loudest line (AddressLine, the one component that draws an address) and the
  * three places the link goes. Astryx's MediaTheme says "this is a dark ground", so the theme turns
  * quiet text, links and the focus ring to their on-ink colours. Which plans have an address is read
  * from lib/entitlements.ts.
@@ -54,9 +54,9 @@ export function AddressBand({ username }: { username: string }) {
             </ul>
           </div>
           <Text as="p" display="block" color="secondary" className="mt-8">
-            {host} is a made-up example.{" "}
+            {host} is shown here as an example. Alex McNeil is real, but the projects and numbers are made up.{" "}
             <Link href="/demo" className={ON_INK_LINK}>
-              Open her portfolio
+              Open the example portfolio
             </Link>
           </Text>
         </div>

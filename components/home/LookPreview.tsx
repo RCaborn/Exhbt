@@ -18,11 +18,12 @@ const LOOKS_SHOWN = 8;
 const MELT = "home-look";
 
 /**
- * The home page's portfolio, with the looks to try on it: the real `PortfolioHome` with Amara's
- * fictional page, in a browser frame at her address, and a radio group of looks above it that
- * restyles the page (the same `themeStyle` variables a live portfolio uses). The looks are read from
+ * The home page's portfolio, with the looks to try on it: the real `PortfolioHome` with the example
+ * portfolio's page (lib/exhbt.ts), in a browser frame at its address, and a radio group of looks above it
+ * that restyles the page (the same `themeStyle` variables a live portfolio uses). The looks are read from
  * `PORTFOLIO_THEMES` by position and drawn from `themeStyle`, so a change to the list or its shape
- * doesn't need this file to change.
+ * doesn't need this file to change. `labelNote` ends the picture's label, which screen readers read: the
+ * demo's note that its person is real and the rest is made up.
  *
  * It is the hero's picture, on white (decision 0033, beat one: the product in the first screen), and the
  * only portfolio on Home: e2e/portfolio-parity.spec.ts compares it against golden copies in each look,
@@ -46,11 +47,13 @@ export function LookPreview({
   projects,
   tiles,
   sections,
+  labelNote,
 }: {
   person: PortfolioPerson;
   projects: HomeProject[];
   tiles: Tiles;
   sections: SectionKey[];
+  labelNote: string;
 }) {
   const looks = PORTFOLIO_THEMES.slice(0, LOOKS_SHOWN);
   // The look chosen, which the radios show at once, and the look the page is drawn in, which melts into it.
@@ -124,7 +127,7 @@ export function LookPreview({
       <div className="mt-4">
         <Preview
           url={portfolioHost(person.username ?? "name")}
-          label={`${person.name}'s portfolio home page, in the ${theme.name} look: her photo, name and intro, then her best piece of work.`}
+          label={`${person.name}'s portfolio home page, in the ${theme.name} look: the name and headline, then the best piece of work. ${labelNote}`}
           // Smaller on a phone too, so the band, where a look shows most, is in view.
           className="[zoom:0.62] sm:[zoom:0.75] lg:[zoom:0.7]"
           shadow="work"

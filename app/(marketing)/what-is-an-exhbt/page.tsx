@@ -6,7 +6,7 @@ import { Preview } from "@/components/home/Preview";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { ProjectView } from "@/components/portfolio/ProjectView";
 import { Button } from "@/components/ui/Button";
-import { demoExhbts, demoHomeProjects, demoOwner, demoPortfolio } from "@/lib/exhbt";
+import { demoExhbts, demoHomeProjects, demoNotes, demoOwner, demoPortfolio } from "@/lib/exhbt";
 import { WHAT_AN_EXHBT_IS } from "@/lib/exhbt/what-it-is";
 import { portfolioHost } from "@/lib/hosts";
 import { PLAN_NAMES } from "@/lib/entitlements";
@@ -94,7 +94,8 @@ export default function WhatIsAnExhbt() {
           <h2 id="layout" className="display-2 max-w-[18ch]">The same parts, every time</h2>
           <p className="mt-4 max-w-[40rem] text-lg text-graphite">
             Every exhbt is built from the same kinds of parts, so an employer learns the page once and can then skim
-            any of them. This one is an example. {demoOwner.name} and the project are made up, so the link to the work is left out.
+            any of them. This one is an example. Alex McNeil is real, but the project and its numbers are made up, so the link
+            to the work is left out.
           </p>
           <ExampleParts page="guide" parts={PARTS} className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-20">
             <ExamplePicture className="relative min-w-0 rounded-[20px] border border-line bg-surface p-5 shadow-pack sm:p-6 lg:sticky lg:top-8" pillsClassName="mb-4 lg:hidden">
@@ -185,7 +186,7 @@ export default function WhatIsAnExhbt() {
           <div className="min-w-0">
             <Preview
               url={portfolioHost(demoOwner.username)}
-              label={`${demoOwner.name}'s portfolio home page: her photo, name and intro, then her best piece of work.`}
+              label={`${demoOwner.name}'s portfolio home page: the name and headline, then the best piece of work. ${demoNotes.portfolioLabel}`}
               className="[zoom:0.62] sm:[zoom:0.75] lg:[zoom:0.6]"
               shadow="work"
             >
@@ -193,12 +194,12 @@ export default function WhatIsAnExhbt() {
                 person={demoPortfolio.person}
                 projects={demoHomeProjects()}
                 featuredId={null}
-                // The top of her page and her best work, uncropped; the whole page is on /demo.
+                // The top of the page and the best work, uncropped; the whole page is on /demo.
                 sections={["featured"]}
                 tiles={demoPortfolio.tiles}
               />
             </Preview>
-            <p className="mt-3 text-sm text-graphite">Example: this address and {demoOwner.name} are made up.</p>
+            <p className="mt-3 text-sm text-graphite">{demoNotes.portfolioPicture}</p>
           </div>
         </div>
       </section>

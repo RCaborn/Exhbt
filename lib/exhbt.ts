@@ -61,7 +61,10 @@ export function exhbtWordCount(e: ExhbtData): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
-/** Used on the home page and the guide until real exhbts exist. Fictional author. */
+/**
+ * The Phase 1 card's example, which no page draws any more (see the top of this file). Its author is made up, and is
+ * not the example person of the demo below.
+ */
 export const exampleExhbt: ExhbtData = {
   slug: "gp-reminders",
   author: "Amara Okafor",
@@ -105,213 +108,271 @@ export type PortfolioOwner = {
   lookingFor: string;
 };
 
-/** The owner of the demo portfolio (home page, /demo, the guide). Fictional. */
+/**
+ * The owner of the example portfolio (Home, /demo, the guide, What is an exhbt, the universities page and the
+ * Chooser): Alex McNeil, who is real. The name, the headline and the course hold the only facts in the demo, a
+ * first-class degree in physics from the University of St Andrews. Everything else in it is made up, and Alex
+ * approved every line (decision 0037). The address is only an example; lib/hosts.ts keeps it from being claimed.
+ */
 export const demoOwner: PortfolioOwner = {
-  username: "amara",
-  name: "Amara Okafor",
-  headline: "Data analyst, health and public services",
-  course: "BSc Data Science, University of Example, 2026",
-  lookingFor: "Junior data analyst roles in the NHS or local government",
+  username: "alex-mcneil",
+  name: "Alex McNeil",
+  headline: "Physics graduate, University of St Andrews",
+  // Home's CV band, under Education: no degree title and no year.
+  course: "First-class degree in physics, University of St Andrews",
+  // Empty on purpose: a target job would be a guess about a real person.
+  lookingFor: "",
 };
 
 /**
- * Amara's portfolio, for the home page, /demo and the guide. Fictional person, address and projects,
- * always labelled as made up where they show. Every exhbt is in the page layout Rory drew (decision
- * 0022): the title is the question, the context line has its gap in bold (drawn highlighted), and
- * each has what it is, where and when, and a one-sentence summary. They keep to the product's own
- * limits (validateForPublish in lib/exhbt/blocks.ts; checked in e2e/home.spec.ts), so the demo can't
+ * The example portfolio's exhbts, for Home, /demo and the guide. The person is real; the projects, their numbers and
+ * their checks are made up, and every place that shows them says so, beside the ticks too (demoNotes, below). No
+ * exhbt names a real lab, survey, telescope, mission, charity or company, and none is in the first person. Every
+ * exhbt is in the page layout Rory drew (decision 0022): the title is the question, the context line has its gap in
+ * bold (drawn highlighted), and each has what it is, where and when, and a one-sentence summary. They keep to the
+ * product's own limits (validateForPublish in lib/exhbt/blocks.ts; checked in e2e/home.spec.ts), so the demo can't
  * drift from what a real exhbt can be.
  */
 export type DemoExhbt = {
   /** Its path under /demo. */
   slug: string;
-  /** When the (fictional) checks ran, as the page prints it. */
+  /** When the checks are said to have run, as the page prints it. In the demo it is made up, like the checks. */
   checkedOn: string;
   doc: ExhbtDoc;
 };
 
 const bold = (t: string) => ({ t, b: true });
 
-export const demoExhbts: DemoExhbt[] = [
-  {
-    slug: "gp-reminders",
-    checkedOn: "12 March 2026",
-    doc: {
-      schemaVersion: SCHEMA_VERSION,
-      title: "Does the timing of a reminder text cut missed GP appointments?",
-      context: "BSc Data Science, final-year project",
-      whereWhen: "Two GP practices, autumn 2025",
-      summary: "Sending the reminder 3 hours before instead of 24 cut missed appointments by 18%.",
-      skills: ["Python", "pandas", "Logistic regression", "Trial design", "Data cleaning"],
-      gap: [{ t: "Two GP practices lost about 8% of appointments to no-shows. " }, bold("Nobody had tested whether the timing of the reminder mattered.")],
-      flow: [
-        { step: "Collected appointment records", detail: "14,200 rows" },
-        { step: "Cleaned and matched reminders", detail: "pandas" },
-        { step: "Modelled no-shows by timing", detail: "logistic regression" },
-        { step: "Piloted 3-hour reminders", detail: "6 weeks, 2 practices" },
-        { step: "Missed appointments down 18%" },
-      ],
-      sections: [
-        {
-          id: "findings",
-          kind: "findings",
-          items: [
-            text("3-hour reminders cut missed appointments from 7.9% to 6.5%."),
-            text("Under-30s gained most: 11.2% down to 8.4%."),
-            text("Same-day bookings were unaffected, so the change costs nothing to keep."),
+/** The featured exhbt: Home, the guide, What is an exhbt, the universities page, the Chooser and the CV band show it. */
+const smallPlanets: DemoExhbt = {
+  slug: "small-planets",
+  checkedOn: "2 December 2026",
+  doc: {
+    schemaVersion: SCHEMA_VERSION,
+    title: "Can a filter tuned to each star's noise find more small planets?",
+    context: "Final-year physics project",
+    // The university is a fact; that this project ran there is made up.
+    whereWhen: "University of St Andrews",
+    summary: "A per-star noise filter found 26% more small test planets, with no extra false alarms.",
+    skills: ["Python", "Signal processing", "Fourier analysis", "Monte Carlo"],
+    gap: [
+      // (2 × 6,371 km / 695,700 km)² = 0.034% of the star's light.
+      { t: "A planet twice Earth's size dims a Sun-like star by about 0.03%. " },
+      bold("One filter for every star can hide dips that faint."),
+    ],
+    flow: [
+      { step: "Downloaded survey light curves", detail: "1,500 Sun-like stars" },
+      { step: "Measured each star's noise spectrum" },
+      // Spread evenly in log radius, so half (6,000) are under twice Earth's size.
+      { step: "Hid 12,000 test planets", detail: "1 to 4 Earth radii" },
+      { step: "Searched with both filters", detail: "same false-alarm rate" },
+      { step: "26% more small test planets found" },
+    ],
+    sections: [
+      {
+        id: "findings",
+        kind: "findings",
+        items: [
+          text("Small planets, under twice Earth's size: 43% found, up from 34%."), // 2,580 and 2,040 of 6,000
+          text("All 12,000: 67% found, up from 61%."), // 8,040 and 7,320 of 12,000
+          text("Active stars gained most: starspots force a short median window, which trims dips."),
+        ],
+      },
+      {
+        id: "graph-1",
+        kind: "graph",
+        chart: {
+          kind: "beforeAfter",
+          title: "Test planets found (6,000 per group)",
+          beforeLabel: "Median filter",
+          afterLabel: "Per-star filter",
+          lowerIsBetter: false,
+          rows: [
+            { label: "Small planets", before: 2040, after: 2580 }, // prints +26%
+            { label: "Larger planets", before: 5280, after: 5460 }, // prints +3%
           ],
         },
-        {
-          id: "graph-1",
-          kind: "graph",
-          chart: {
-            kind: "beforeAfter",
-            title: "Missed appointments (%)",
-            beforeLabel: "24-hour reminder",
-            afterLabel: "3-hour reminder",
-            lowerIsBetter: true,
-            unit: "%",
-            rows: [
-              { label: "All patients", before: 7.9, after: 6.5 },
-              { label: "Under 30", before: 11.2, after: 8.4 },
-            ],
-          },
-        },
-        { id: "reflection-1", kind: "reflection", text: text("Agree data-sharing terms before writing the proposal: getting the data took longer than the analysis.") },
-      ],
-      evidence: { kind: "file", fileId: "demo-gp-reminders", label: "Dissertation.pdf" },
-    },
+      },
+      {
+        id: "reflection-1",
+        kind: "reflection",
+        text: text("A bug put every test planet's first dip in one data gap. Plot the test dips before trusting a result."),
+      },
+    ],
+    evidence: { kind: "file", fileId: "demo-small-planets", label: "Final-year report.pdf" },
   },
-  {
-    slug: "ae-forecast",
-    checkedOn: "2 April 2026",
-    doc: {
-      schemaVersion: SCHEMA_VERSION,
-      title: "Can open NHS data forecast A&E waiting times a week ahead?",
-      context: "Personal project, open NHS data",
-      whereWhen: "Self-directed, January 2026",
-      summary: "A seasonal model forecast four-hour A&E performance to within 2.1 percentage points on held-out months.",
-      skills: ["Python", "Time series", "SARIMA", "Back-testing", "Open data"],
-      gap: [{ t: "Trusts plan staffing a week at a time. " }, bold("Could published data alone say how the next week would go?")],
-      flow: [
-        { step: "Pulled open data", detail: "NHS England, 6 years" },
-        { step: "Cleaned in Python", detail: "pandas" },
-        { step: "Modelled seasonality", detail: "SARIMA, statsmodels" },
-        { step: "Back-tested on held-out months", detail: "12 months" },
-        { step: "Forecast within 2.1 points" },
-      ],
-      sections: [
-        {
-          id: "findings",
-          kind: "findings",
-          items: [
-            text("The seasonal model's error was under half that of last year's figure."),
-            text("Bank holidays broke the first model, so I added them as features."),
-            text("Winter weeks were the hardest to call."),
-          ],
-        },
-        {
-          id: "graph-1",
-          kind: "graph",
-          chart: {
-            kind: "bar",
-            title: "Average forecast error (percentage points)",
-            lowerIsBetter: true,
-            highlight: 2,
-            rows: [
-              { label: "Same week last year", value: 5.8 },
-              { label: "Four-week average", value: 3.9 },
-              { label: "Seasonal model", value: 2.1 },
-            ],
-          },
-        },
-        { id: "reflection-1", kind: "reflection", text: text("Test a simpler baseline first, to show the model earns its complexity.") },
-      ],
-      evidence: { kind: "file", fileId: "demo-ae-forecast", label: "forecast-notebook.ipynb" },
-    },
-  },
-  {
-    slug: "bed-dashboard",
-    checkedOn: "20 June 2025",
-    doc: {
-      schemaVersion: SCHEMA_VERSION,
-      title: "Would ward nurses use a live bed dashboard instead of the whiteboard?",
-      context: "Placement project, acute medical ward",
-      whereWhen: "NHS placement, spring 2025",
-      summary: "All six charge nurses in the trial kept using the dashboard after it ended.",
-      skills: ["SQL", "Power BI", "User interviews", "Dashboard design"],
-      gap: [{ t: "Charge nurses tracked beds on a hand-filled whiteboard. " }, bold("Would they trust a live dashboard enough to replace it?")],
-      flow: [
-        { step: "Interviewed charge nurses", detail: "6 interviews" },
-        { step: "Wrote SQL on the bed system" },
-        { step: "Built the dashboard", detail: "Power BI" },
-        { step: "Tested it on shift", detail: "3 weeks" },
-        { step: "6 of 6 nurses kept it" },
-      ],
-      sections: [
-        {
-          id: "findings",
-          kind: "findings",
-          items: [
-            text("The first version showed too much, and nobody opened it twice."),
-            text("Cutting it to the three numbers checked at handover made it stick."),
-            text("All six charge nurses still used it a month after the trial."),
-          ],
-        },
-        { id: "reflection-1", kind: "reflection", text: text("Ask what people check first before designing anything.") },
-      ],
-      evidence: { kind: "file", fileId: "demo-bed-dashboard", label: "Placement report.pdf" },
-    },
-  },
-  {
-    slug: "study-habits",
-    checkedOn: "8 May 2025",
-    doc: {
-      schemaVersion: SCHEMA_VERSION,
-      title: "Do students who space out their revision get better grades?",
-      context: "Second-year module, survey research",
-      whereWhen: "University of Example, spring 2025",
-      summary: "Students who spaced out their revision reported averages 0.4 grade points higher, after allowing for year and subject.",
-      skills: ["R", "Survey design", "Regression", "Report writing"],
-      gap: [{ t: "Revision advice is everywhere and rarely checked. " }, bold("Does spaced practice show up in students' grades?")],
-      flow: [
-        { step: "Designed the survey", detail: "18 questions" },
-        { step: "Collected responses", detail: "412 students" },
-        { step: "Ran a regression in R", detail: "allowing for year and subject" },
-        { step: "Spaced revision: +0.4 grade points" },
-      ],
-      sections: [
-        {
-          id: "graph-1",
-          kind: "graph",
-          chart: {
-            kind: "bar",
-            title: "Reported average grade points, by how students revise",
-            highlight: 2,
-            rows: [
-              { label: "Mostly cramming", value: 2.9 },
-              { label: "A mix", value: 3.1 },
-              { label: "Mostly spaced out", value: 3.3 },
-            ],
-          },
-        },
-        {
-          id: "findings",
-          kind: "findings",
-          items: [
-            text("Spaced revision went with averages 0.4 grade points higher."),
-            text("The gap held after allowing for year of study and subject."),
-            text("Grades were self-reported, which limits what this can show."),
-          ],
-        },
-        { id: "reflection-1", kind: "reflection", text: text("Ask permission to use real module marks instead of self-reported grades.") },
-      ],
-      evidence: { kind: "file", fileId: "demo-study-habits", label: "Module report.pdf" },
-    },
-  },
-];
+};
 
-/** Amara's home page (PortfolioHome): who she is, in her words, and what's on it. */
+/** Five boxes and a "Checked by exhbt" date (e2e/phase1.spec.ts opens this one). */
+const powerDemand: DemoExhbt = {
+  slug: "power-demand",
+  checkedOn: "25 November 2026",
+  doc: {
+    schemaVersion: SCHEMA_VERSION,
+    title: "Can a heat-loss model sharpen next-day forecasts of power demand?",
+    context: "Personal project, public energy data",
+    whereWhen: "Self-directed, over one winter",
+    summary: "A fitted heat-loss term cut next-day forecast error from 4.1% to 2.6% over a held-out winter.",
+    skills: ["Python", "Statistics", "Forecasting", "Physical modelling", "Back-testing"],
+    gap: [
+      { t: "Cold snaps push electricity demand up, but buildings cool slowly. " },
+      bold("Could modelling that delay beat a calendar-only forecast?"),
+    ],
+    flow: [
+      { step: "Matched demand to weather records", detail: "5 winters, half-hourly" },
+      { step: "Built calendar-only baselines", detail: "holiday flags" },
+      { step: "Fitted a heat-loss term", detail: "34-hour thermal lag" },
+      // October to March, so both clock changes fall inside it.
+      { step: "Back-tested on a held-out winter", detail: "October to March" },
+      { step: "Error down from 4.1% to 2.6%" },
+    ],
+    sections: [
+      {
+        id: "findings",
+        kind: "findings",
+        items: [
+          text("Error was under half that of the same-day-last-week forecast."), // 2.6 against 5.4
+          text("Demand trailed the temperature by about 34 hours, as slow-cooling buildings would."),
+          text("The Christmas fortnight was hardest: the calendar mattered more than the weather."),
+        ],
+      },
+      {
+        id: "graph-1",
+        kind: "graph",
+        chart: {
+          kind: "bar",
+          title: "Average next-day forecast error (%)",
+          unit: "%",
+          lowerIsBetter: true,
+          highlight: 2,
+          rows: [
+            { label: "Same day last week", value: 5.4 },
+            { label: "Calendar-only model", value: 4.1 },
+            { label: "With heat-loss term", value: 2.6 },
+          ],
+        },
+      },
+      {
+        id: "reflection-1",
+        kind: "reflection",
+        text: text("Most early error was a clock-change bug: two days a year have 46 or 50 half-hours. Test the dates before the physics."),
+      },
+    ],
+    evidence: { kind: "file", fileId: "demo-power-demand", label: "demand-forecast.ipynb" },
+  },
+};
+
+/** No graph; a team project with a role line ("My role"). */
+const volunteerRota: DemoExhbt = {
+  slug: "volunteer-rota",
+  checkedOn: "18 November 2026",
+  doc: {
+    schemaVersion: SCHEMA_VERSION,
+    title: "Could a small charity plan its volunteer shifts from its own records?",
+    context: "Student volunteering project, team of four",
+    // No charity named.
+    whereWhen: "Two-week sprint with a local charity",
+    myRole: "Data work and the handover",
+    summary: "A spreadsheet planner, built with the charity's coordinators, was still in use a term later.",
+    skills: ["User interviews", "Teamwork", "Data cleaning", "Spreadsheet design"],
+    gap: [
+      { t: "Coordinators planned from memory, and some sessions ran short. " },
+      bold("Could the charity's own sign-in records say how many to call in?"),
+    ],
+    flow: [
+      { step: "Interviewed the volunteer coordinators", detail: "3 interviews" },
+      { step: "Cleaned two years of sign-in counts", detail: "208 sessions" },
+      { step: "Found what fills a session" },
+      { step: "Rebuilt the planner as a spreadsheet", detail: "two inputs" },
+      { step: "Still in use a term later" },
+    ],
+    sections: [
+      {
+        id: "findings",
+        kind: "findings",
+        items: [
+          text("School holidays, not the weather, brought the busiest sessions."),
+          text("Coordinators wanted a number to check by hand, not a model to trust."),
+          text("Updating the planner takes five minutes a week, so it stuck."),
+        ],
+      },
+      {
+        id: "reflection-1",
+        kind: "reflection",
+        text: text("Ask who will run the tool before building it: the first week went on a notebook nobody at the charity could open."),
+      },
+    ],
+    evidence: { kind: "file", fileId: "demo-volunteer-rota", label: "Handover notes.pdf" },
+  },
+};
+
+/** The graph comes first. */
+const galaxyDistances: DemoExhbt = {
+  slug: "galaxy-distances",
+  checkedOn: "11 November 2026",
+  doc: {
+    schemaVersion: SCHEMA_VERSION,
+    title: "Can a galaxy's colours tell you how far away it is?",
+    context: "Personal project, machine learning",
+    // No survey named, and no year.
+    whereWhen: "Self-directed, public survey data",
+    summary: "A machine-learning model estimated galaxy distances from colours alone, with half the error of the standard method.",
+    skills: ["Python", "scikit-learn", "Machine learning", "Feature engineering"],
+    gap: [
+      { t: "Measuring distance properly needs a spectrum, and most galaxies will never get one. " },
+      bold("Can cheap colour images stand in?"),
+    ],
+    flow: [
+      // Downloaded, not queried: the radar puts SQL at 0.
+      { step: "Downloaded a public galaxy catalogue", detail: "200,000 measured redshifts" },
+      // Each colour is the difference of two bands' magnitudes.
+      { step: "Turned five-band magnitudes into four colours" },
+      { step: "Trained two machine-learning models", detail: "20% held back for testing" },
+      { step: "Compared with the standard method", detail: "template fitting" },
+      { step: "Typical error halved, to 0.019" },
+    ],
+    sections: [
+      {
+        id: "graph-1",
+        kind: "graph",
+        chart: {
+          kind: "bar",
+          title: "Typical error in redshift, a measure of distance",
+          lowerIsBetter: true,
+          highlight: 2,
+          rows: [
+            { label: "Template fitting", value: 0.038 },
+            { label: "Nearest neighbours", value: 0.024 },
+            { label: "Gradient boosting", value: 0.019 },
+          ],
+        },
+      },
+      {
+        id: "findings",
+        kind: "findings",
+        items: [
+          text("Gradient boosting halved the template method's typical error, from 0.038 to 0.019."),
+          text("Badly wrong estimates fell from 3.2% of galaxies to 0.9%."),
+          text("Re-weighting the training set fixed faint galaxies coming out too close."),
+        ],
+      },
+      {
+        id: "reflection-1",
+        kind: "reflection",
+        text: text("Hold back the test set before looking at anything: an early peek meant rerunning the whole comparison on fresh galaxies."),
+      },
+    ],
+    evidence: { kind: "file", fileId: "demo-galaxy-distances", label: "redshift-notebook.ipynb" },
+  },
+};
+
+export const demoExhbts: DemoExhbt[] = [smallPlanets, powerDemand, volunteerRota, galaxyDistances];
+
+/**
+ * The example portfolio's home page (PortfolioHome): the person, the tiles and the sections. The intro, the location
+ * and "Looking for" are empty on purpose, so the page draws none of them: each would be a guess about a real person.
+ * There is no about tile; About shows the education line and the tools.
+ */
 export const demoPortfolio: {
   person: { username: string; name: string; headline: string; bio: string; location: string; lookingFor: string; photoUrl: null };
   tiles: Tiles;
@@ -321,19 +382,35 @@ export const demoPortfolio: {
     username: demoOwner.username,
     name: demoOwner.name,
     headline: demoOwner.headline,
-    bio: "I'm a data science graduate who likes messy public data and the people who rely on it. My final-year project changed when two GP practices send their reminder texts.",
-    location: "Leeds",
+    bio: "",
+    location: "",
     lookingFor: demoOwner.lookingFor,
     photoUrl: null,
   },
   tiles: {
-    about: {
-      text: "I learn most from the people the numbers are about: receptionists, charge nurses, students. I like a clear question, a small test and a chart someone can read in ten seconds.",
+    education: {
+      lines: ["First-class degree in physics, University of St Andrews"],
+      tools: "Python, NumPy, SciPy, pandas, scikit-learn, Git",
     },
-    education: { lines: ["BSc Data Science, University of Example 2026", "A levels: Maths, Biology, Economics 2022"], tools: "Python, SQL, R, Power BI, Excel" },
   },
   sections: ["featured", "work", "about"],
 };
+
+/** The line under "Projects" on the CV in Home's CV band (components/home/CvBeside.tsx): the featured exhbt, as a CV puts it. */
+export const CV_PROJECT_LINE = "Final-year project on finding small test planets in noisy starlight.";
+
+/**
+ * Notes the demo prints beside the made-up work, word for word as Alex approved them (decision 0037). Only the demo's
+ * own places pass them: never make one a component's default, because the same components draw real people's pages.
+ */
+export const demoNotes = {
+  /** Under a picture of the portfolio home (What is an exhbt, the universities page). */
+  portfolioPicture: "Example: Alex McNeil and the physics degree are real. The address is only an example, and the rest is made up.",
+  /** Ends the label (read by screen readers) of a picture of the portfolio home. */
+  portfolioLabel: "Alex and the physics degree are real; everything else is made up.",
+  /** Ends the label (read by screen readers) of a picture of an example exhbt. */
+  exhbtLabel: "Alex is real, but the project, its numbers and its ticks are made up.",
+} as const;
 
 /** Each demo exhbt as the portfolio home shows it (title, summary, key figure), linking to its /demo page. */
 export const demoHomeProjects = (): HomeProject[] => demoExhbts.map((e) => homeProject(e.slug, e.doc, `/demo/${e.slug}`));

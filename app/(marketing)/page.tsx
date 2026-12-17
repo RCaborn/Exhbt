@@ -13,7 +13,7 @@ import { SkillsGapExample } from "@/components/home/SkillsGapExample";
 import { ProjectView } from "@/components/portfolio/ProjectView";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
-import { demoExhbts, demoHomeProjects, demoOwner, demoPortfolio } from "@/lib/exhbt";
+import { CV_PROJECT_LINE, demoExhbts, demoHomeProjects, demoNotes, demoOwner, demoPortfolio } from "@/lib/exhbt";
 import { JOB_LINKS_LIVE, ORIGINALITY_CHECK_LIVE, PLAN_NAMES, PRICES, billingPeriod, priceEach } from "@/lib/entitlements";
 import { portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { marketingFeatures } from "@/lib/marketing-features";
@@ -59,7 +59,8 @@ const WRAP = "mx-auto max-w-[72rem] px-4 sm:px-8";
  * Home tells one story in seven beats (decision 0033): a website of your own, with a real portfolio in the
  * first screen; one project, one page; a CV line beside an exhbt's graph; how one is made; the address;
  * the free roadmap for someone with nothing to show yet; and the plans, the questions and the one action
- * again. Each proof is drawn by the product's own components with the made-up person's data.
+ * again. Each proof is drawn by the product's own components with the example portfolio's data (lib/exhbt.ts):
+ * its person is real, and its projects and numbers are made up, as the note beside each proof says.
  */
 export default async function Home() {
   // The plans as the pricing page offers them (app/(marketing)/pricing/page.tsx). Phase 2 on and payments open: the paid
@@ -70,7 +71,6 @@ export default async function Home() {
   const closed = phase2 && !sell;
   const start = START[await portfolioKindForEveryone()];
   const [featured] = demoExhbts;
-  const first = demoOwner.name.split(" ")[0];
 
   const questions: Question[] = [
     {
@@ -130,10 +130,10 @@ export default async function Home() {
 
   return (
     <>
-      {/* 1. The promise, the one action, and her real portfolio in the first screen, in a look you can change. */}
+      {/* 1. The promise, the one action, and a real portfolio page in the first screen, in a look you can change. */}
       <section aria-labelledby="hero" className="bg-surface">
         {/* The hero's ground (decision 0034), read from the theme's token: a little mint in white at the top, plain white
-            by the button. It lies behind the words and the button, so the picture of her portfolio sits on white. */}
+            by the button. It lies behind the words and the button, so the picture of the portfolio sits on white. */}
         <div className="[background-image:var(--exhbt-finish-ground)]">
           <div className={`${WRAP} pt-8 sm:pt-16 lg:pt-24`}>
             <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-y-8">
@@ -161,14 +161,15 @@ export default async function Home() {
               person={demoPortfolio.person}
               projects={demoHomeProjects()}
               tiles={demoPortfolio.tiles}
-              // The top of her page and her best work: the whole page is a click away on /demo.
+              // The top of the page and the best work: the whole page is a click away on /demo.
               sections={["featured"]}
+              labelNote={demoNotes.portfolioLabel}
             />
             <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[0.95rem] text-graphite">
               <span>
-                {first} is made up.{" "}
+                Alex McNeil and the physics degree are real; everything else in the picture is made up.{" "}
                 <Link href="/demo" className="link font-semibold text-ink">
-                  Open her portfolio
+                  Open the example portfolio
                 </Link>
               </span>
               <Link href="#gaps-example" className="link text-ink">
@@ -179,7 +180,7 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 2. One real exhbt, drawn by the product's own page (ProjectView) with the fictional demo, and what each part is for. */}
+      {/* 2. One exhbt, drawn by the product's own page (ProjectView) with the example portfolio's first, and what each part is for. */}
       <section aria-labelledby="one-exhbt" className="border-t border-line bg-surface">
         <ExampleParts page="home" parts={PARTS} className={`${WRAP} grid gap-10 py-20 lg:py-28 xl:grid-cols-[minmax(0,18.5rem)_minmax(0,1fr)] xl:gap-12`}>
           <div className="xl:pt-8">
@@ -207,12 +208,12 @@ export default async function Home() {
                 What is an exhbt?
               </Link>
             </p>
-            <p className="mt-3 text-sm text-slate">{demoOwner.name} and her projects are made up, so the link to the work is left out.</p>
+            <p className="mt-3 text-sm text-slate">Alex McNeil is real, but this project and its numbers are made up, so the link to the work is left out.</p>
           </div>
           <ExamplePicture className="pattern-viewfinder min-w-0 rounded-[24px] p-3 sm:p-6 lg:p-8" pillsClassName="mb-4 xl:hidden">
             <Preview
               url={portfolioUrl(demoOwner.username, featured!.slug)}
-              label={`An example exhbt by ${demoOwner.name}, as it looks on her site: ${featured!.doc.title}`}
+              label={`An example exhbt by ${demoOwner.name}, as it looks on a portfolio site: ${featured!.doc.title} ${demoNotes.exhbtLabel}`}
               // Below lg it's the page as a phone shows it, cropped to its first screen; from lg the whole page,
               // smaller, so it keeps its sidebar layout (48rem of its own width) beside the words at xl.
               crop="max-h-[50rem] lg:max-h-none"
@@ -233,7 +234,7 @@ export default async function Home() {
       </section>
 
       {/* 3. The line a CV gives that project, beside its graph. */}
-      <CvBeside owner={demoOwner} exhbt={featured!} />
+      <CvBeside owner={demoOwner} exhbt={featured!} project={CV_PROJECT_LINE} />
 
       {/* 4. How one is made: the four steps as an exhbt draws a method. */}
       <section aria-labelledby="how" className="border-t border-line bg-surface">
@@ -244,14 +245,17 @@ export default async function Home() {
           <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-[40rem]">
             We draft from your files; you check every word.
           </Text>
-          <HowItWorks username={demoOwner.username} fileName={featured!.doc.evidence?.label ?? "Dissertation.pdf"} question={featured!.doc.title} slug={featured!.slug} />
+          {/* Sample values for the address and the file, so the sketch names no one: with the demo's, it would print the
+              example person's address and file next to the step that ends "confirm it's accurate and your own", with no
+              note. The question and the slug name no one. */}
+          <HowItWorks username="name" fileName="Dissertation.pdf" question={featured!.doc.title} slug={featured!.slug} />
         </div>
       </section>
 
       {/* 5. The address: the one ink section. */}
       <AddressBand username={demoOwner.username} />
 
-      {/* 6. The free roadmap, shown with the fictional demo graduate, beside the job field. */}
+      {/* 6. The free roadmap, shown with the example portfolio's person against a made-up job, beside the job field. */}
       <SkillsGapExample />
 
       {/* 7. The plans (the same cards and buttons as /pricing), the questions, and the one action again. */}

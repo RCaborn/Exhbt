@@ -69,8 +69,8 @@ export default function HowToRead() {
               so once you know the parts you can read any of them quickly. Free, and you never need an account.
             </p>
             <p className="mt-3 text-graphite">
-              The example below is made up: {demoOwner.name} and the project are invented, so there&rsquo;s no file to
-              open.
+              The example below shows what an exhbt looks like. Alex McNeil is real, but the project, its numbers and its
+              checks are made up, so there&rsquo;s no file to open.
             </p>
           </div>
         </div>
