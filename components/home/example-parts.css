@@ -1,0 +1,49 @@
+/*
+ * The example exhbt beside the list of its parts: Home's second section and What is an exhbt (decision 0036).
+ * ExampleParts.tsx draws the press; this file says which elements make up each part and draws the outline. Every
+ * rule here is scoped to the picture, [data-example-parts].
+ */
+
+/* Which elements make up each part. ExampleMark reads --example-part to draw the outline round the chosen one. */
+@property --example-part {
+  syntax: "*";
+  inherits: false;
+}
+[data-example-parts="guide"] .xp-card,
+[data-example-parts="guide"] .xp-fact:not(:has([data-checks])) {
+  --example-part: person;
+}
+[data-example-parts] .xp-title,
+[data-example-parts] .xp-context {
+  --example-part: question;
+}
+[data-example-parts] [data-part="process"] {
+  --example-part: how;
+}
+[data-example-parts] [data-found] {
+  --example-part: found;
+}
+[data-example-parts="home"] :is(.xp-fact:has([data-checks]), .xp-work-button) {
+  --example-part: file;
+}
+[data-example-parts="guide"] .xp-fact:has([data-checks]) {
+  --example-part: checks;
+}
+
+/* The chosen part's outline: 3px of ink with 4px clear, at those sizes on the screen whatever the page's zoom (--z,
+   set beside the zoom). It is a screen thing: print shows the picture without it. */
+[data-example-parts] .example-mark {
+  position: absolute;
+  z-index: 1;
+  display: none;
+  pointer-events: none;
+  border-radius: calc(4px / var(--z, 1));
+  outline: calc(3px / var(--z, 1)) solid var(--color-ink);
+  outline-offset: calc(4px / var(--z, 1));
+  scroll-margin: calc(24px / var(--z, 1));
+}
+@media screen {
+  [data-example-parts] .example-mark[data-placed] {
+    display: block;
+  }
+}
