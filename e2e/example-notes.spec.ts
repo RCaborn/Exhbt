@@ -136,3 +136,43 @@ test("Add an exhbt: the example under Where it ends up", async ({ page }) => {
   await expectLabelNotes(page, 1);
   await expectNotes(page, ["The picture is an example. Alex McNeil is real, but the project and its numbers are made up."]);
 });
+
+/**
+ * Below 64rem Home's picture is cropped to a phone's first screen, and no one can scroll that window: a press brings
+ * the chosen part into it. Wherever a press leaves the window, any tick in it has the whole note above it too. At 412
+ * wide, the Pixel 7's width, "How you did it" once left all three ticks at the window's top without their note.
+ */
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 412, height: 915 } });
+
+  test("Home's cropped window never shows the ticks without their note", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator(".example-mark[data-placed]")).toBeAttached();
+    const pills = page.getByRole("group", { name: "Point to a part" });
+    const inWindow = () =>
+      page.evaluate(() => {
+        const win = document.querySelector("[data-example-parts] [inert]")!;
+        const w = win.getBoundingClientRect();
+        const shows = (r: DOMRect) => Math.min(r.bottom, w.bottom) - Math.max(r.top, w.top) > 0.5;
+        const note = win.querySelector("[data-checks-note]")!.getBoundingClientRect();
+        const part = win.querySelector(".example-mark")!.getBoundingClientRect();
+        return {
+          ticks: [...win.querySelectorAll("ul[data-checks] > li")].filter((li) => shows(li.getBoundingClientRect())).length,
+          noteWhole: note.top >= w.top - 0.5 && note.bottom <= w.bottom + 0.5,
+          partTop: part.top >= w.top && part.top < w.bottom,
+        };
+      });
+    // From the question, chosen as the page loads, every move from one part to another once.
+    for (const name of ["How you did it", "The question", "What you found", "The question", "The file behind it", "How you did it", "What you found", "How you did it", "The file behind it", "What you found", "The file behind it", "The question"]) {
+      await pills.getByRole("button", { name }).click();
+      await expect(pills.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+      const now = await inWindow();
+      expect(now.ticks === 0 || now.noteWhole, `${name}: ${JSON.stringify(now)}`).toBe(true);
+      expect(now.partTop, `${name}: the part's top is in the window`).toBe(true);
+    }
+    // Not an empty check: with the file behind it chosen, the ticks are in the window with their note whole above them.
+    await pills.getByRole("button", { name: "The file behind it" }).click();
+    await expect(pills.getByRole("button", { name: "The file behind it" })).toHaveAttribute("aria-pressed", "true");
+    expect(await inWindow()).toEqual({ ticks: 3, noteWhole: true, partTop: true });
+  });
+});

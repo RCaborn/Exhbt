@@ -123,7 +123,8 @@ export function ExamplePicture({ className, pillsClassName, children }: { classN
  * The outline round the chosen part: one box round every element example-parts.css names for it, measured in the
  * page's own pixels from the box it is drawn in (its parent, which must be positioned), so it sits right in a zoomed
  * picture and the window clips it as it clips the page. It is measured again whenever that box changes size. Each
- * press brings it into sight, at once and no further than it must: the window first, where Home's is cropped.
+ * press brings it into sight, at once and no further than it must: the window first, where Home's is cropped. That
+ * window never stops with ticks in it and their note cut off above, since no one can scroll it to read the note.
  */
 export function ExampleMark() {
   const { chosen, shown } = useContext(PartsContext);
@@ -153,6 +154,22 @@ export function ExampleMark() {
   }, [chosen]);
   useLayoutEffect(() => {
     if (shown) mark.current!.scrollIntoView({ block: "nearest", behavior: "instant" });
+    // Home's cropped window must not stop with ticks in it and the note above them cut off (decision 0037): no one can
+    // scroll it back to read the note. So it moves on until the ticks are out of it or, where that would lose the
+    // part's top, back until the note is in it.
+    const el = mark.current!;
+    const win = shown ? el.closest<HTMLElement>("[inert]") : null;
+    const [note, ticks] = [win?.querySelector("[data-checks-note]"), win?.querySelector("[data-checks]")];
+    if (!win || !note || !ticks) return;
+    const [w, n, t, m] = [win.getBoundingClientRect(), note.getBoundingClientRect(), ticks.getBoundingClientRect(), el.getBoundingClientRect()];
+    const cut = n.top < w.top - 0.5 && t.bottom > w.top + 0.5 && t.top < w.bottom;
+    if (!cut) return;
+    const down = Math.ceil(t.bottom - w.top);
+    const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+    if (m.top - down - margin >= w.top && win.scrollTop + down <= win.scrollHeight - win.clientHeight) {
+      win.scrollTop += down;
+      el.scrollIntoView({ block: "nearest", behavior: "instant" });
+    } else win.scrollTop -= Math.ceil(w.top - n.top);
   }, [shown]);
   return <span ref={mark} aria-hidden className="example-mark" />;
 }
