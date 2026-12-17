@@ -1,12 +1,26 @@
+import { createHash } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { answerKeeper, askSupabaseSettings, googleEnabledIn, KEEP_ANSWER_MS, KEEP_FAILURE_MS, SETTINGS_TIMEOUT_MS } from "../lib/google-login";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import {
+  answerKeeper,
+  askSupabaseSettings,
+  CODE_VERIFIER_MAX_AGE,
+  forgetCodeVerifiers,
+  googleEnabledIn,
+  isCodeVerifierCookie,
+  KEEP_ANSWER_MS,
+  KEEP_FAILURE_MS,
+  SETTINGS_TIMEOUT_MS,
+  supabaseCookies,
+} from "../lib/google-login";
 import { landingAfterSignIn } from "../lib/landing";
 import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
 
 // Google log-in starts on the server (app/auth/google/route.ts), and the log-in pages offer it only when Supabase's own
 // settings say the Google provider is on (lib/google-login.ts, lib/google-login-server.ts). This server has no Supabase,
 // and setting it would switch the whole suite to Supabase, so the rules are tested directly, with a stand-in for
-// Supabase's answer, and the server's side through what it does without Supabase.
+// Supabase's answer, and the server's side through what it does without Supabase. The start and the return that work
+// on the live site are run through Supabase's own libraries, as the routes call them, with a stand-in for the network.
 
 /** Log in's own landing, which replaces a `next` that leaves the site. */
 const LANDING = landingAfterSignIn("log-in", DEFAULT_PORTFOLIO, true);
@@ -170,6 +184,104 @@ test("/api/health reports google: false here, where there is no Supabase", async
   // It answers 503 here (no database), so read the body and ignore the status.
   const body = (await (await request.get("/api/health")).json()) as { google?: unknown };
   expect(body.google).toBe(false);
+});
+
+/** A browser's cookies, standing in for Next's cookies(): setting a cookie with maxAge 0, or deleting it, takes it away. */
+function cookieJar() {
+  const jar = new Map<string, { value: string; options: CookieOptions }>();
+  const store = {
+    getAll: () => [...jar].map(([name, { value }]) => ({ name, value })),
+    set: (name: string, value: string, options: CookieOptions) => {
+      if (options.maxAge === 0) jar.delete(name);
+      else jar.set(name, { value, options });
+    },
+    delete: (name: string) => {
+      jar.delete(name);
+    },
+  };
+  return { jar, store };
+}
+
+test("Google's start and return work through Supabase's own libraries as the routes call them, with no network", async () => {
+  // What the live log-in rests on, from @supabase/ssr and Supabase's auth library: the start writes the code verifier
+  // cookies through setAll before it answers, makes no network call, and leaves the address Google comes back to as it
+  // is; the callback's exchange, which passes no flow id, reads the verifier the start wrote. A stand-in answers only
+  // Supabase's token call; any other call fails, and every call is recorded.
+  const SUPABASE = "https://project.supabase.co";
+  const TOKEN = `${SUPABASE}/auth/v1/token?grant_type=pkce`;
+  const calls: string[] = [];
+  let refuse = false;
+  const sent: string[] = [];
+  const offline: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    calls.push(`${init?.method ?? "GET"} ${url}`);
+    if (url !== TOKEN) throw new TypeError(`no network here: ${url}`);
+    const { code_verifier } = JSON.parse(String(init?.body)) as { code_verifier: string };
+    sent.push(createHash("sha256").update(code_verifier).digest("base64url"));
+    const now = Math.floor(Date.now() / 1000);
+    const user = { id: "11111111-1111-4111-8111-111111111111", aud: "authenticated", role: "authenticated", email: "a@example.com", app_metadata: { provider: "google" }, user_metadata: {}, created_at: new Date().toISOString() };
+    const body = refuse
+      ? { code: 400, error_code: "flow_state_expired", msg: "invalid flow state, flow state has expired" }
+      : { access_token: "header.payload.signature", token_type: "bearer", expires_in: 3600, expires_at: now + 3600, refresh_token: "refresh-token", user };
+    return new Response(JSON.stringify(body), { status: refuse ? 400 : 200, headers: { "content-type": "application/json" } });
+  };
+  // As supabaseServer() in lib/auth.ts builds it, over the stand-in for the request's cookies.
+  const client = (store: ReturnType<typeof cookieJar>["store"]) =>
+    createServerClient(SUPABASE, "anon-key", { global: { fetch: offline }, cookies: supabaseCookies(store) });
+  const redirectTo = `http://localhost:3000/auth/callback?next=${encodeURIComponent("/roadmap/abc?view=projects")}`;
+
+  for (const works of [true, false]) {
+    const { jar, store } = cookieJar();
+    calls.length = 0;
+    sent.length = 0;
+    refuse = !works;
+
+    // The start, as app/auth/google/route.ts makes it.
+    const { data: started, error: startError } = await client(store).auth.signInWithOAuth({ provider: "google", options: { redirectTo, skipBrowserRedirect: true } });
+    expect(startError).toBeNull();
+    expect(calls, "the start makes no network call").toEqual([]);
+    const to = new URL(started.url!);
+    expect(to.origin + to.pathname).toBe(`${SUPABASE}/auth/v1/authorize`);
+    expect(to.searchParams.get("provider")).toBe("google");
+    // As given, with no flow id added: Supabase checks the whole address against its list of redirect URLs.
+    expect(to.searchParams.get("redirect_to")).toBe(redirectTo);
+    expect(to.searchParams.get("code_challenge_method")).toBe("s256");
+    // Supabase's /authorize must send the browser on to Google, not answer with JSON.
+    expect(to.searchParams.has("skip_http_redirect")).toBe(false);
+
+    // The verifiers are in the cookies before the start answers: the one the callback reads, this log-in's own, and the
+    // list of log-ins. Each is for the whole site, on this host only, and lasts an hour at most.
+    const names = [...jar.keys()];
+    expect(names).toHaveLength(3);
+    expect(names.every(isCodeVerifierCookie)).toBe(true);
+    expect(names).toContain("sb-project-auth-token-code-verifier");
+    expect(names).toContain("sb-project-auth-token-flows-code-verifier");
+    expect(names.filter((name) => /^sb-project-auth-token-flow-[\w-]+-code-verifier$/.test(name))).toHaveLength(1);
+    for (const [name, { options }] of jar) {
+      expect(options.maxAge, name).toBeGreaterThan(0);
+      expect(options.maxAge, name).toBeLessThanOrEqual(CODE_VERIFIER_MAX_AGE);
+      expect(options, name).toMatchObject({ path: "/", sameSite: "lax" });
+      expect(options.domain, name).toBeUndefined();
+    }
+
+    // Google sends the person back with a code: the exchange, as app/auth/callback/route.ts makes it, over the cookies
+    // the browser sends back. It sends the verifier the start made the challenge from, whatever Supabase answers.
+    const { data, error } = await client(store).auth.exchangeCodeForSession("code-1");
+    expect(calls).toEqual([`POST ${TOKEN}`]);
+    expect(sent, "the verifier sent matches the start's challenge").toEqual([to.searchParams.get("code_challenge")]);
+    forgetCodeVerifiers(store);
+    if (works) {
+      expect(error).toBeNull();
+      expect(data.user?.email).toBe("a@example.com");
+      // Only the session is left, with the 400 days Supabase gives it.
+      expect([...jar.keys()]).toEqual(["sb-project-auth-token"]);
+      expect(jar.get("sb-project-auth-token")?.options.maxAge).toBe(400 * 24 * 60 * 60);
+    } else {
+      expect(error).not.toBeNull();
+      expect(data.user).toBeNull();
+      expect([...jar.keys()]).toEqual([]);
+    }
+  }
 });
 
 /**
