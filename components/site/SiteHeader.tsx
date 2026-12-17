@@ -9,14 +9,19 @@ import { appNav } from "./app-nav";
 import type { PortfolioKind } from "@/lib/portfolio-kind";
 import "./shell.css";
 
-/** Signed out: the information pages. The roadmap button sits between them. */
+/** Signed out: the information pages. The header's button sits between them. */
 const NAV = [
   { href: "/what-is-an-exhbt", label: "What is an exhbt?" },
   { href: "/pricing", label: "Pricing" },
 ];
 
-/** The one marketing call to action that stays in the header. The page's own button is the mint one. */
-const ROADMAP = { href: "/exhbts/new", label: "Build your Exhbt", variant: "secondary" } as const;
+/**
+ * The one marketing call to action that stays in the header: Home's action as the live site gives it, which has run
+ * the portfolio switch at "page" since 15 Dec 2026 (START in app/(marketing)/page.tsx). It is fixed here, not read
+ * from the switch, so the marketing pages stay static: at "steps" (the code's default, and the way back) Home's own
+ * button says "Build your Exhbt" and this one stays as it is. The page's own button is the mint one.
+ */
+const ACTION = { href: "/portfolio", label: "Start your portfolio", variant: "secondary" } as const;
 
 type HeaderProps = { signedIn?: boolean; phase2?: boolean; portfolio?: PortfolioKind };
 
@@ -61,8 +66,8 @@ export function SiteTopNav({ signedIn = false, phase2 = false, portfolio = "step
           className={signedIn ? "hidden sm:flex" : "hidden lg:flex"}
           middle={
             signedIn ? undefined : (
-              <Button href={ROADMAP.href} variant={ROADMAP.variant} size="sm">
-                {ROADMAP.label}
+              <Button href={ACTION.href} variant={ACTION.variant} size="sm">
+                {ACTION.label}
               </Button>
             )
           }
@@ -70,7 +75,7 @@ export function SiteTopNav({ signedIn = false, phase2 = false, portfolio = "step
       }
       endContent={
         <div className="site-nav-end text-[0.95rem]">
-          <MobileNav items={nav} actions={signedIn ? [] : [ROADMAP]} breakpoint={signedIn ? "sm" : "lg"} />
+          <MobileNav items={nav} actions={signedIn ? [] : [ACTION]} breakpoint={signedIn ? "sm" : "lg"} />
           {signedIn ? (
             <Button href="/account" variant="secondary" size="sm">
               Account

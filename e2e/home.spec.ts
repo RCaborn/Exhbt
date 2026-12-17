@@ -58,15 +58,17 @@ test.describe("Home: the first screen", () => {
     });
   }
 
-  test("the header's button and the closing band say what the hero's button says", async ({ page }) => {
+  test("at steps, the code's default, the closing band says what the hero's button says, and the header keeps live's", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("banner").getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    // The header's button is fixed at live's action (components/site/SiteHeader.tsx), so the marketing pages stay static.
+    await expect(page.getByRole("banner").getByRole("link", { name: "Start your portfolio" })).toHaveAttribute("href", "/portfolio");
+    await expect(page.getByRole("banner").getByRole("link", { name: "Build your exhbt" })).toHaveCount(0);
     const close = page.locator("section[aria-labelledby=close]");
     await expect(close.getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", "/exhbts/new");
     await expect(page.locator("section[aria-labelledby=hero] form")).toHaveAttribute("action", "/exhbts/new");
   });
 
-  test("at page, as on live since 15 Dec 2026, the action starts the portfolio", async ({ page, context, baseURL }) => {
+  test("at page, as on live since 15 Dec 2026, the action starts the portfolio, and the header's button says the same", async ({ page, context, baseURL }) => {
     // Development only: this cookie stands in for EXHBT_PORTFOLIO, for one browser (lib/portfolio-kind.ts).
     await context.addCookies([{ name: PORTFOLIO_KIND_COOKIE, value: "page", url: baseURL! }]);
     await page.goto("/");
@@ -75,6 +77,8 @@ test.describe("Home: the first screen", () => {
     await expect(hero.locator("form")).toHaveAttribute("action", "/portfolio");
     await expect(page.locator("section[aria-labelledby=close]").getByRole("link", { name: "Start your portfolio" })).toHaveAttribute("href", "/portfolio");
     await expect(page.getByRole("main").getByText("Build your exhbt")).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("link", { name: "Start your portfolio" })).toHaveAttribute("href", "/portfolio");
+    await expect(page.getByRole("banner").getByText("Build your exhbt")).toHaveCount(0);
   });
 });
 
