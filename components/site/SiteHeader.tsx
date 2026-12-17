@@ -1,7 +1,8 @@
 import { Link } from "@astryxdesign/core/Link";
-import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
+import { TopNavHeading } from "@astryxdesign/core/TopNav";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/Button";
+import { BareTopNav } from "./BareTopNav";
 import { HeaderLinks } from "./HeaderLinks";
 import { MobileNav } from "./MobileNav";
 import { appNav } from "./app-nav";
@@ -45,15 +46,13 @@ export function SiteHeader(props: HeaderProps = {}) {
  *
  * TopNav always makes its whole bar a navigation landmark. The site's "Main" navigation has only ever held the
  * links (the logo and the account control sit beside it, and e2e/portfolio-landing.spec.ts reads it), so the
- * bar's own landmark is turned off (role "none", no name) and HeaderLinks carries the "Main" one. Layout only
- * is in shell.css; every colour and type setting comes from the theme.
+ * bar's own landmark is turned off (role "none", no name: BareTopNav, which does it in the browser) and
+ * HeaderLinks carries the "Main" one. Layout only is in shell.css; every colour and type setting comes from the theme.
  */
 export function SiteTopNav({ signedIn = false, phase2 = false, portfolio = "steps" }: HeaderProps = {}) {
   const nav = signedIn ? appNav(portfolio, phase2) : NAV;
   return (
-    <TopNav
-      role="none"
-      aria-label={undefined}
+    <BareTopNav
       className="site-nav"
       heading={<TopNavHeading logo={<Logo />} logoLabel="Exhbt home" headingHref="/" />}
       startContent={

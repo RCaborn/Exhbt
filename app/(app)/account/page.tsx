@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { Card } from "@astryxdesign/core/Card";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
+import { CONTACT_EMAIL, contactMailto } from "@/lib/business";
 import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
 import { Page, PageSection } from "@/components/ui/Page";
 import { PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements";
 import { referralLink, referralsLive } from "@/lib/referrals";
@@ -22,9 +24,11 @@ import { DeleteAccountForm } from "./DeleteAccountForm";
 
 export const metadata: Metadata = { title: "Account", robots: { index: false } };
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ delete?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/account");
+  // Back from a deletion that stopped because a paid plan could not be cancelled (app/api/account/delete).
+  const planNotCancelled = (await searchParams).delete === "plan";
   const phase2 = isPhase2Enabled();
   const [plan, profile, host] = await Promise.all([
     getPlan(user.id),
@@ -98,15 +102,27 @@ export default async function AccountPage() {
       )}
 
       <PageSection id="data" title="Your data">
-        <p>Download everything we hold about you as a JSON file.</p>
+        <p>
+          Download a JSON file with your profile, roadmaps (with the CV text you gave), project ideas, exhbts, job links, saved
+          ideas, plan, team and referral records, and the details of each file you uploaded. The files themselves aren&rsquo;t in
+          it. It also lists what you did while logged in, with dates, and each AI step run for your account.
+        </p>
         <div className="mt-4">
           <Button href="/api/account/export">Download my data</Button>
         </div>
       </PageSection>
 
       <PageSection id="delete" title="Delete account" tone="danger">
+        {planNotCancelled && (
+          <Notice status="error" title="Your account has not been deleted">
+            We couldn&rsquo;t cancel your paid plan, so we deleted nothing. Cancel the plan in{" "}
+            <Link href="/account/billing" className="link">Billing</Link> first, then delete your account here. Or email{" "}
+            <a href={contactMailto()} className="link">{CONTACT_EMAIL}</a> and ask us to delete it.
+          </Notice>
+        )}
         <p>
           This removes your account, your CV text, your roadmaps, your exhbts and every file you uploaded straight away. It cannot be undone.
+          If you pay for a plan, deleting your account cancels it first, so it won&rsquo;t renew.
         </p>
         <DeleteAccountForm />
       </PageSection>

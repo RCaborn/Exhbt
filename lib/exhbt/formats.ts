@@ -482,3 +482,10 @@ export function sectionHeading(s: { kind: string; heading?: unknown }, f: Format
  * layout switch and a typed one is kept through it.
  */
 export const titleShown = (own: string | undefined, layoutHeading: string): string => (own === undefined ? layoutHeading : own.trim());
+
+/**
+ * Under the words of a quote, in the two editors that edit one in a form: the classic exhbt editor's quote part
+ * and the portfolio's quote tile. A quote prints someone else's words, often with their name, on a public page
+ * (audit T25, Y1). The on-page editors have no room for a line (decisions 0026 and 0031).
+ */
+export const QUOTE_HINT = "Only use words someone really said, and name them only if they've agreed.";

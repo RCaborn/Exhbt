@@ -29,7 +29,7 @@ Tokens live in the `@theme` block of `app/globals.css`. The same values feed the
 | `mist` | `#F6F7F8` | the second ground: alternate sections, app pages behind white panels |
 | `wash` | `#E3FCF0` | tags and soft fills |
 | `graphite` | `#3E4044` | secondary text |
-| `slate` | `#6F7278` | captions, placeholders (4.8:1) |
+| `slate` | `#6F7278` | captions, placeholders, on white only (4.8:1; on mist and wash it falls just under 4.5:1, so captions there are graphite) |
 | `line` | `#E5E6E8` | hairlines and card edges |
 | `field` | `#85888E` | input borders (3.5:1; not in the kit) |
 | `error` | `#C92324` | errors |
@@ -41,6 +41,7 @@ Tokens live in the `@theme` block of `app/globals.css`. The same values feed the
 - One mint band per page at most (Home: the closing band). No blue, purple or orange anywhere.
 - One ink section on Home, and only there: "A site that's all yours", the address section, where the white browser frame round the portfolio stands out. Never next to the ink footer. Text on it is white, or `on-ink` (`#C9CBCF`) for secondary text; the address's name part is mint.
 - The greys are neutral, with no colour cast.
+- `npm run check:tokens` holds the pairs in use to their contrast: 4.5:1 for text, 3:1 for input edges and the focus ring. A new pairing goes into its list (`scripts/check-tokens.mjs`) before it goes on a page.
 
 ## Type
 - Display: **Bricolage Grotesque** (variable), weight 600, tracking −0.03em. Headings and the wordmark only.

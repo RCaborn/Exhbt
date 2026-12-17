@@ -37,18 +37,18 @@ const PARTS: { name: string; body: string }[] = [
   },
   {
     name: "The checks",
-    body: "Ticks that Exhbt adds, not you: that you confirmed the exhbt is accurate and your own, that the source is attached, and when Exhbt checked it.",
+    body: "Ticks that Exhbt adds, not you: that you confirmed the exhbt is accurate and your own, that the source is attached (when you attach it), and when Exhbt checked it.",
   },
 ];
 
 const MAKE: { name: string; body: string }[] = [
   {
     name: "Upload",
-    body: "Add what you already have from the project: the report, notes, a spreadsheet, slides. Most files are read in your browser. Scans and photos go to the AI only if you say so.",
+    body: "Add what you already have from the project: the report, notes, a spreadsheet, slides. Your files are stored in your account, and your browser reads the text out of most of them. When you ask for a draft, that text goes to the AI, with small images of the pages and pictures that may hold a chart, diagram or photo. A scan with no text in it, or a picture file you add, goes only if you say so.",
   },
   {
     name: "Read the AI draft",
-    body: "The AI writes a first version from your files and nothing else. If a number in the draft isn't in your material, it's flagged so you can fix or delete it.",
+    body: "The AI writes a first version from your files, and it's told to use nothing else. If a number in the draft isn't in your material, it's flagged so you can fix or delete it.",
   },
   {
     name: "Edit",
@@ -83,9 +83,9 @@ export default function WhatIsAnExhbt() {
 
       <section aria-labelledby="layout" className="border-t border-line bg-mist">
         <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
-          <h2 id="layout" className="display-2 max-w-[18ch]">The same layout, every time</h2>
+          <h2 id="layout" className="display-2 max-w-[18ch]">The same parts, every time</h2>
           <p className="mt-4 max-w-[40rem] text-lg text-graphite">
-            Every exhbt has the same parts in the same order, so an employer learns the page once and can then skim
+            Every exhbt is built from the same kinds of parts, so an employer learns the page once and can then skim
             any of them. This one is an example. {demoOwner.name} and the project are made up, so the link to the work is left out.
           </p>
           <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-20">
@@ -125,14 +125,14 @@ export default function WhatIsAnExhbt() {
               word they&rsquo;re asked to believe.
             </p>
             <p>
-              The drafting tool only uses facts you gave it, and it flags any number it can&rsquo;t find in your
-              files. You confirm the finished page is accurate and your own before it goes live, and Exhbt adds the
-              seal to say those checks ran.
+              The drafting tool is told to use only facts you gave it, and it flags any number it can&rsquo;t find
+              in your files. You confirm the finished page is accurate and your own before it goes live, and Exhbt
+              adds the seal to say those checks ran.
             </p>
             <p>
-              An originality check on publish is coming soon. Until it arrives, no exhbt shows that tick. And the
-              checks don&rsquo;t grade your work or confirm your results with anyone else; an exhbt is organised
-              evidence to ask you about, not a reference.
+              There is no originality check yet, and no exhbt claims one. And the checks don&rsquo;t grade your
+              work or confirm your results with anyone else; an exhbt is organised evidence to ask you about, not a
+              reference.
             </p>
           </div>
         </div>

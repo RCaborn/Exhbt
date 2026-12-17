@@ -52,6 +52,51 @@ test.describe("Account export", () => {
     expect(Array.isArray(data.projectIdeas)).toBe(true);
   });
 
+  test("includes the person's own usage events and AI calls, and never an IP hash or anyone else's rows", async ({ page }) => {
+    const email = `${unique("usage")}@example.com`;
+    const tag = unique("p5");
+    await page.goto(`/auth/dev?email=${email}&next=/account`);
+    // The account page says what the file holds.
+    await expect(page.getByText("It also lists what you did while logged in, with dates, and each AI step run for your account.")).toBeVisible();
+    await expect(page.getByText("The files themselves aren’t in it.", { exact: false })).toBeVisible();
+
+    // Tagged rows in the shared in-memory store (app/dev/events): this person's, and someone else's.
+    const seeded = await page.request.post("/dev/events", {
+      data: {
+        tag,
+        events: [
+          { name: "file_read_ai", mine: true, props: { ipHash: "connection-hash-mine", mediaType: "application/pdf", bytes: 2048 } },
+          { name: "exhbt_drafted", mine: true, props: { exhbtId: "exhbt-mine", unverified: 0, files: 1 } },
+          { name: "cv_read_ai", props: { ipHash: "connection-hash-other", mediaType: "application/pdf", bytes: 99 } },
+        ],
+        aiCalls: [{ step: "exhbt_draft", mine: true }, { step: "cv_read" }],
+        roadmaps: [{ ipHash: "connection-hash-roadmap", mine: true }],
+      },
+    });
+    expect(seeded.ok()).toBe(true);
+
+    const res = await page.request.get("/api/account/export");
+    expect(res.ok()).toBe(true);
+    const text = await res.text();
+    const data = JSON.parse(text) as {
+      usageEvents: { name: string; props: Record<string, unknown>; created_at: string }[];
+      aiUsage: { step: string; model: string; input_tokens: number; output_tokens: number; created_at: string }[];
+      roadmaps: Record<string, unknown>[];
+    };
+    expect(data.usageEvents.filter((e) => e.props.tag === tag)).toEqual([
+      { name: "file_read_ai", props: { mediaType: "application/pdf", bytes: 2048, tag }, created_at: expect.any(String) },
+      { name: "exhbt_drafted", props: { exhbtId: "exhbt-mine", unverified: 0, files: 1, tag }, created_at: expect.any(String) },
+    ]);
+    expect(data.aiUsage.filter((c) => c.model === `seed-${tag}`)).toEqual([
+      { step: "exhbt_draft", model: `seed-${tag}`, input_tokens: 100, output_tokens: 20, created_at: expect.any(String) },
+    ]);
+    // The roadmap is there, without the hash of the connection it was built from.
+    expect(data.roadmaps.filter((r) => r.inputHash === `seed-${tag}-0`)).toHaveLength(1);
+    for (const hash of ["connection-hash-mine", "connection-hash-other", "connection-hash-roadmap"]) expect(text).not.toContain(hash);
+    expect(text).not.toContain("ipHash");
+    expect(text).not.toContain("costUsd");
+  });
+
   test("signed out, it refuses", async ({ request }) => {
     expect((await request.get("/api/account/export")).status()).toBe(401);
   });

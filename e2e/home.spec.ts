@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test } from "@playwright/test";
-import { PLAN_NAMES } from "../lib/entitlements";
+import { JOB_LINKS_LIVE, PLAN_NAMES } from "../lib/entitlements";
 import { demoExhbts } from "../lib/exhbt";
 import { LIMITS, validateForPublish, wordCount } from "../lib/exhbt/blocks";
 import { portfolioHost, portfolioUrl } from "../lib/hosts";
@@ -169,6 +169,15 @@ test.describe("Home: sections", () => {
     await expect(faq.locator("details[open]")).toHaveCount(await faq.locator("details").count());
     const { violations } = await new AxeBuilder({ page }).include("section[aria-labelledby=faq]").withTags(WCAG).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+  });
+
+  test("what if I stop paying says the address, and job links, stop opening (audit H14, Y4)", async ({ page }) => {
+    await page.goto("/");
+    const answer = page.locator("section[aria-labelledby=faq] details").filter({ has: page.locator("summary", { hasText: "What if I stop paying?" }) });
+    await answer.locator("summary").click();
+    await expect(answer).toContainText("Nothing is deleted.");
+    await expect(answer).toContainText(`On ${PLAN_NAMES.free} it isn't public, so your address stops opening until you're back on ${PLAN_NAMES.premium} or ${PLAN_NAMES.max}.`);
+    if (JOB_LINKS_LIVE) await expect(answer).toContainText(`Job links stop opening when you leave ${PLAN_NAMES.max}, and open again if you come back.`);
   });
 });
 

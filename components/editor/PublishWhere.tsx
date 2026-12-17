@@ -32,11 +32,12 @@ export function WhereItGoes({ liveBase, hidden, className }: { liveBase: string 
   );
   return hidden ? (
     <p className={className} data-testid="where-it-goes">
-      Publishing puts this exhbt live at its own link on {at}, to send with applications. You&apos;ve hidden it from your portfolio&apos;s home page, so it isn&apos;t listed there.
+      Publishing puts this exhbt live at its own link on {at}, to send with applications. You&apos;ve hidden it from your portfolio&apos;s home page, so it isn&apos;t listed there. Anyone with the link can read it.
     </p>
   ) : (
     <p className={className} data-testid="where-it-goes">
-      Publishing puts this exhbt on your portfolio at {at}, with its own link to send with applications.
+      Publishing puts this exhbt on your portfolio at {at}, with its own link to send with applications. Anyone can read it there, and search
+      engines can list it unless you hide your portfolio from them.
     </p>
   );
 }

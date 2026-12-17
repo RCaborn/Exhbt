@@ -32,10 +32,13 @@ const RAW = /<(?:input\b(?![^>]*\btype=["']hidden["'])|textarea\b|select\b|dialo
 /** A person's own page is drawn from these: the look's variables, not the app's controls. */
 const OWN_PAGE = new Set(["components/portfolio", "components/exhbt", "components/charts", "components/exhbt-editor", "components/portfolio-editor"]);
 
-/** Raw controls today (26 Nov 2026), by folder, hidden inputs not counted. May fall; may not rise. */
+/**
+ * Raw controls today (26 Nov 2026), by folder, hidden inputs not counted. May fall; may not rise. app/(marketing) fell
+ * to 1 on 16 Dec 2026, when the universities enquiry form moved to Field.tsx (its one left is the bots' honeypot).
+ */
 const BASELINE = {
   "app/(app)": 32,
-  "app/(marketing)": 3,
+  "app/(marketing)": 1,
   "components/editor": 30,
   "components/home": 2,
   "components/roadmap": 1,

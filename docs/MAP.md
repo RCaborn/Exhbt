@@ -22,7 +22,7 @@ Production sets `EXHBT_TOOL_HOST=1` in `wrangler.jsonc`, so www and the apex sen
 
 ## Plans
 
-Free, Premium and Max differ by how many exhbts someone can keep, whether they get a public portfolio, how many roadmap refreshes and AI drafts they get, file sizes, whether a job gets its own link, and whether publishing runs an originality check. Universities get Max for their students. Employers are free. The stored keys follow the names (`free`, `premium`, `max`, `institutional`; decision 0006). Counts, prices and the checklist sentences come from `ENTITLEMENTS`, `PRICES` and `planFeatures()` in `lib/entitlements.ts`.
+Free, Premium and Max differ by how many exhbts someone can keep, whether they get a public portfolio, how many roadmap refreshes and AI drafts they get, file sizes, whether a job gets its own link, and whether publishing runs an originality check (once there is one: `ORIGINALITY_CHECK_LIVE`). Universities get Max for their students. Employers are free. The stored keys follow the names (`free`, `premium`, `max`, `institutional`; decision 0006). Counts, prices and the checklist sentences come from `ENTITLEMENTS`, `PRICES` and `planFeatures()` in `lib/entitlements.ts`.
 
 On `main` (the live site) the paid plans are still waitlist-only. Payments arrive with Phase 2, below.
 
@@ -32,7 +32,7 @@ Organic visits start on the home page. Ads, social, and QR codes use `/start`. B
 
 The result is five screens, listed as `VIEWS` in `components/roadmap/RoadmapViews.tsx`: Overview, Gaps, Already strong, Projects, What next. Gaps opens with the one skill radar: the job's levels always, and you, switchable between Now and After the projects (the switch needs the plan's ideas, so it shows after the gate). Projects is behind a gate that asks for a name, an email and optionally LinkedIn, prefilled from the CV. Behind it are three project ideas, each swappable, which become the plan, with a link back to the radar. The ideas are written in the background right after the roadmap, and the page shows progress, or a Try again, until they exist (`docs/decisions/0019-project-ideas-loading.md`). The gate and the plan are in `docs/decisions/0004-email-gate-and-plan.md`. The skill map is in `docs/decisions/0003-cv-step-and-skill-radar.md`; the radar's one-chart design, level anchors and after-projects rule are in `docs/decisions/0023-skill-radar.md` (`lib/roadmap/skills.ts`, `lib/roadmap/radar.ts`).
 
-An exhbt is title, outcome, methodology flow, key-result chart, skill boxes, the work, verification, reflection. The component is `components/exhbt/Exhbt.tsx`. Phase 2 replaces this layout with the block layout below; the demo portfolio, Home and the what-is page already show the new one, and the employer guide (`/how-to-read-an-exhbt`) still shows the old card.
+An exhbt is title, outcome, methodology flow, key-result chart, skill boxes, the work, verification, reflection. The component is `components/exhbt/Exhbt.tsx`. Phase 2 replaces this layout with the block layout below; the demo portfolio, Home, the what-is page and the employer guide (`/how-to-read-an-exhbt`) all show the new one, so no page draws the old card any more.
 
 ## Phase 2 (on the `phase-2` branch)
 
@@ -68,7 +68,7 @@ Phase 2 is the paid product: build exhbts, publish them to a portfolio, pay for 
 
 **Teammates and identical files.** An exhbt's owner invites teammates by email from `/exhbts/[id]/team`; accepted ones show under the author on the project page and on the tile, and can make their own exhbt from the project with their own copies of its files (`team_of`). After every upload the server fingerprints the stored file (`/api/files/[id]/complete`); the same file on someone else's exhbt gets a private "Were you on that project together?" and never a public label. `lib/team.ts`, `lib/duplicates.ts`, decision 0013.
 
-**Privacy.** The account export (`/api/account/export`, `exportUserData` in `lib/store.ts`) includes the portfolio profile, every exhbt with both copies, file details (not the files), subscriptions, saved ideas, team memberships and invites, and the person's own side of any file match. The privacy policy and terms are `app/(marketing)/legal/[doc]/page.tsx`.
+**Privacy.** The account export (`/api/account/export`, `exportUserData` in `lib/store.ts`) includes the portfolio profile, every exhbt with both copies, job links, file details (not the files), subscriptions, saved ideas, team memberships and invites, the person's own side of any file match, and their own usage events and AI calls (what was done and when), with no IP hash anywhere. Deleting an account (`app/api/account/delete`) first cancels in Stripe any plan Stripe could still charge, and deletes nothing if that fails (`lib/account-delete.ts`); the person's usage events stay for the counts, with no user and without the keys that point back to them. IP hashes (a roadmap's `creator_ip_hash`, and `props.ipHash` on events) are cleared after about 48 hours, twice the furthest any limit looks back: making a hash clears the older ones, on Supabase a capped batch at a time, so a backlog can take a few runs (`lib/ip-hashes.ts`, `lib/event-keys.ts`). The privacy policy and terms are `app/(marketing)/legal/[doc]/page.tsx`.
 
 ## Where to change something
 

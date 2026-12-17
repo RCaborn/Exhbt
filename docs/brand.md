@@ -32,7 +32,7 @@ Every exhbt in a portfolio has a number like a museum accession number: `EX·01`
 ## The seal
 `components/brand/Seal.tsx`: the mark, "checked by exhbt" and the check date in a hairline pill.
 
-- Wording is "checked", never "verified" or "certified". The checks confirm the author stands behind the work, the work is attached, and it passed an originality check. They don't confirm the results, and the employer guide says so.
+- Wording is "checked", never "verified" or "certified". The checks confirm the author stands behind the work and, where "Source attached" shows, that the work is attached. There is no originality check yet (`ORIGINALITY_CHECK_LIVE`). They don't confirm the results, and the employer guide says so.
 - On the full exhbt the seal is a link to `/how-to-read-an-exhbt#checks`. On a tile it's plain (`asLink={false}`, `compact`), because the tile is already a link.
 - The three mint ticks stay next to it on the full exhbt.
 

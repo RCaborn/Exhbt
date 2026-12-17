@@ -38,15 +38,63 @@ export const RESERVED_USERNAMES = new Set([
   "exhbt", "exhbts", "hello", "team", "staff", "root", "test", "staging", "preview", "beta", "new",
 ]);
 
+/**
+ * Names a new claim can't take (usernameClaimProblem), though hosts and the log-in field still go by them, so
+ * nobody who may already hold one loses their address or their username log-in without warning. Not checked
+ * against the live database: once the founder has checked that nobody holds one, or has told and renamed anyone
+ * who does, they can move to RESERVED_USERNAMES.
+ */
+export const CLAIM_RESERVED_USERNAMES = new Set([
+  // The made-up addresses the site prints (amara.exhbt.co.uk, name.exhbt.co.uk and the rest): no real
+  // person's page may sit behind one (audit H10).
+  "amara", "name", "you", "yourname", "your-name", "username", "example",
+  // Names that look like the service's own log-in, payment or support pages, or its mail (audit Y2).
+  "signin", "sign-in", "signup", "sign-up", "log-in", "logout", "log-out", "secure", "verify", "checkout",
+  "payments", "password", "reset", "accounts", "official", "contact", "abuse", "report", "info",
+  "postmaster", "webmaster", "noreply", "no-reply",
+]);
+
+/**
+ * Other organisations' names, which an address must not pass itself off as (audit L8): public bodies,
+ * banks and payment firms, large employers, universities and our own suppliers. Short on purpose and
+ * matched whole. A first list: the founder signs it off, and may cut or add names before it goes live.
+ * Refused when a name is claimed (usernameClaimProblem).
+ */
+export const PROTECTED_USERNAMES = new Set([
+  "gov", "govuk", "gov-uk", "hmrc", "nhs", "dvla", "dwp", "police", "ucas", "studentfinance", "student-finance",
+  "barclays", "hsbc", "lloyds", "natwest", "santander", "nationwide", "halifax", "monzo", "revolut", "paypal",
+  "visa", "mastercard",
+  "google", "apple", "microsoft", "amazon", "linkedin", "indeed", "deloitte", "pwc", "kpmg",
+  "oxford", "cambridge", "ucl", "lse",
+  "supabase", "cloudflare", "resend", "anthropic",
+]);
+
 /** The shape profiles.username allows (same regex as the database check). */
 export const USERNAME_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 
-/** Why a username can't be used, or null when it can (taken-ness is checked in the store). */
+const RESERVED = "That name is reserved. Try another.";
+
+/**
+ * Why a username can't be used, or null when it can (taken-ness is checked in the store): its shape and
+ * RESERVED_USERNAMES. Hosts, the log-in field and the dev seeds go by this alone. A new claim also has to
+ * pass usernameClaimProblem.
+ */
 export function usernameProblem(name: string): string | null {
   if (!USERNAME_RE.test(name)) return "Use 3 to 30 lower-case letters, numbers or hyphens, starting and ending with a letter or number.";
   if (name.includes("--")) return "Use single hyphens only.";
-  if (RESERVED_USERNAMES.has(name)) return "That name is reserved. Try another.";
+  if (RESERVED_USERNAMES.has(name)) return RESERVED;
   return null;
+}
+
+/**
+ * Why a name can't be claimed, or null when it can: the claim, its live check and the username form
+ * use this. usernameProblem first, then CLAIM_RESERVED_USERNAMES, any name with ours in it, which would
+ * pass as us (exhbt-support, audit Y2 and L8), and the protected names. These rules stop a new claim;
+ * they don't change how a host routes or who can log in.
+ */
+export function usernameClaimProblem(name: string): string | null {
+  const claimOnly = CLAIM_RESERVED_USERNAMES.has(name) || name.includes("exhbt") || PROTECTED_USERNAMES.has(name);
+  return usernameProblem(name) ?? (claimOnly ? RESERVED : null);
 }
 
 export type HostKind =

@@ -21,15 +21,17 @@ import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
 import { checkTiles } from "@/lib/portfolio-customise";
 import { SECTION_NAMES, tileKindsShownBy, type SectionKey, type Tiles } from "@/lib/portfolio-layout";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
+import { MoveButtons, refocusMove } from "./MoveButtons";
 import type { BuilderProject, BuilderState } from "./steps";
 
 /**
  * The live preview, and the place the page is arranged (decision 0016): the person's home page as
  * visitors see it, drawn by the same component as /p/<username> (`PortfolioHome`). The top bar and
  * hero are fixed; each section below has a grip to drag it (mouse, a short press on touch, or Space,
- * the arrow keys and Space on the keyboard) and a button to take it off the page. Empty sections show
- * as outlines saying what goes there. The page lays itself out by the width it is given (container
- * queries), so the preview column shows the real arrangement without scaling.
+ * the arrow keys and Space on the keyboard), Move up and Move down for the same move without a drag,
+ * and a button to take it off the page. Empty sections show as outlines saying what goes there. The
+ * page lays itself out by the width it is given (container queries), so the preview column shows the
+ * real arrangement without scaling.
  */
 
 const EASE = "cubic-bezier(0.2, 0, 0, 1)";
@@ -68,6 +70,8 @@ export function Preview({
   const a = state.arrangement;
   const reduced = useReducedMotion();
   const [activeId, setActiveId] = useState<SectionKey | null>(null);
+  /** What a move with the buttons did, for a screen reader (a drag says its own through dnd-kit). */
+  const [moveNote, setMoveNote] = useState("");
   const justPicked = useRef(false);
   const byId = new Map(projects.map((p) => [p.id, p]));
   const hidden = new Set(a.hidden);
@@ -109,6 +113,16 @@ export function Preview({
     onSections(arrayMove(sections, from, to), active.id as SectionKey);
   }
 
+  /** Move up or Move down: the move the end of a drag makes, one place at a time. */
+  function step(key: SectionKey, by: -1 | 1) {
+    const from = sections.indexOf(key);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= sections.length) return;
+    onSections(arrayMove(sections, from, to), key);
+    setMoveNote(`${name(key)} moved ${by < 0 ? "up" : "down"}: now ${to + 1} of ${sections.length}.`);
+    refocusMove(`[data-testid=preview] [data-section-key="${key}"]`, by);
+  }
+
   const page = (frame?: (key: SectionKey, node: React.ReactNode) => React.ReactNode, only?: SectionKey) => (
     <PortfolioHome
       person={person}
@@ -126,6 +140,9 @@ export function Preview({
 
   return (
     <div data-testid="preview" className="relative">
+      <p role="status" className="sr-only">
+        {moveNote}
+      </p>
       <DndContext
         id="portfolio-sections"
         sensors={sensors}
@@ -142,7 +159,14 @@ export function Preview({
       >
         <SortableContext items={sections} strategy={verticalListSortingStrategy}>
           {page((key, node) => (
-            <SortableSection id={key} reduced={reduced} onRemove={() => onRemove(key)}>
+            <SortableSection
+              id={key}
+              reduced={reduced}
+              first={sections.indexOf(key) === 0}
+              last={sections.indexOf(key) === sections.length - 1}
+              onMove={(by) => step(key, by)}
+              onRemove={() => onRemove(key)}
+            >
               {node}
             </SortableSection>
           ))}
@@ -161,9 +185,25 @@ export function Preview({
 
 /**
  * A section with its controls. The page inside is a picture (inert: its links don't open and nothing
- * in it takes focus); the grip and the remove button sit on top of it, outside the picture.
+ * in it takes focus); the grip, Move up and Move down, and the remove button sit on top of it, outside the picture.
  */
-function SortableSection({ id, reduced, onRemove, children }: { id: SectionKey; reduced: boolean; onRemove: () => void; children: React.ReactNode }) {
+function SortableSection({
+  id,
+  reduced,
+  first,
+  last,
+  onMove,
+  onRemove,
+  children,
+}: {
+  id: SectionKey;
+  reduced: boolean;
+  first: boolean;
+  last: boolean;
+  onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
+  children: React.ReactNode;
+}) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id,
     transition: reduced ? null : { duration: MOVE_MS, easing: EASE },
@@ -189,6 +229,7 @@ function SortableSection({ id, reduced, onRemove, children }: { id: SectionKey; 
         >
           <GripVertical aria-hidden size={18} strokeWidth={2} />
         </button>
+        <MoveButtons label={label} first={first} last={last} onMove={onMove} />
         <button type="button" onClick={onRemove} aria-label={`Remove ${label}`} title={`Remove ${label}`} className={ICON_BTN}>
           <X aria-hidden size={16} strokeWidth={2.25} />
         </button>

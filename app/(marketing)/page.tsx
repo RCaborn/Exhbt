@@ -106,7 +106,7 @@ export default async function Home() {
     },
     {
       q: "What if I stop paying?",
-      a: "Nothing is deleted. Your portfolio shows as many published exhbts as your new plan allows, in your order.",
+      a: `Nothing is deleted. Your portfolio shows as many published exhbts as your new plan allows, in your order. On ${PLAN_NAMES.free} it isn't public, so your address stops opening until you're back on ${PLAN_NAMES.premium} or ${PLAN_NAMES.max}.${JOB_LINKS_LIVE ? ` Job links stop opening when you leave ${PLAN_NAMES.max}, and open again if you come back.` : ""}`,
     },
     {
       q: "Can I send a different link for each job?",
@@ -204,7 +204,7 @@ export default async function Home() {
                 What is an exhbt?
               </Link>
             </p>
-            <p className="mt-3 text-sm text-slate">{demoOwner.name} and her projects are made up.</p>
+            <p className="mt-3 text-sm text-slate">{demoOwner.name} and her projects are made up, so the link to the work is left out.</p>
           </div>
           <div className="pattern-viewfinder min-w-0 rounded-[24px] p-3 sm:p-6 lg:p-8">
             <Preview
@@ -218,7 +218,6 @@ export default async function Home() {
               <ProjectView
                 doc={featured!.doc}
                 owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline, homeHref: "/demo" }}
-                evidenceUrl="#"
                 checkedOn={featured!.checkedOn}
                 headingLevel="h2"
               />
@@ -237,7 +236,7 @@ export default async function Home() {
             Start with the file you already have.
           </Heading>
           <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-[40rem]">
-            We draft from your files and nothing else; you check every word.
+            We draft from your files; you check every word.
           </Text>
           <HowItWorks username={demoOwner.username} fileName={featured!.doc.evidence?.label ?? "Dissertation.pdf"} question={featured!.doc.title} slug={featured!.slug} />
         </div>
@@ -289,7 +288,7 @@ export default async function Home() {
           {!ORIGINALITY_CHECK_LIVE && (
             <p className="mt-8 flex flex-wrap items-center gap-2 text-graphite">
               <span className="chip">Coming soon</span>
-              An originality check when you publish, on {PLAN_NAMES.premium} and {PLAN_NAMES.max}.
+              An originality check when you publish. It isn&rsquo;t part of {PLAN_NAMES.premium} or {PLAN_NAMES.max} yet.
             </p>
           )}
           <p className="mt-4 text-graphite">

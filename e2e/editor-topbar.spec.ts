@@ -107,7 +107,7 @@ test.describe("the top bar", () => {
     const notice = page.locator("[data-first-draft]");
     await expect(notice).toBeVisible();
     await expect(notice).toContainText("Here's your first draft.");
-    await expect(notice).toContainText("We wrote it from your files and nothing else. Press any part to change it, check each number, then press Review and publish.");
+    await expect(notice).toContainText("We wrote it from your files. Press any part to change it, check each number, then press Review and publish.");
     // Chrome: under the bar and outside the page.
     expect(await notice.evaluate((el) => !!el.closest("article"))).toBe(false);
     // Its words are not in a live region of their own (they are said once, with the layout line).
@@ -139,7 +139,7 @@ test.describe("the top bar", () => {
     await expect(review).toBeVisible();
     await expect(bar(page).getByRole("button", { name: "Review and publish" })).toHaveCount(0);
     // The notice names the button by the name it has, on the page and as it is read out.
-    const then = "We wrote it from your files and nothing else. Press any part to change it, check each number, then press Review.";
+    const then = "We wrote it from your files. Press any part to change it, check each number, then press Review.";
     await expect(page.locator("[data-first-draft]")).toContainText(then);
     await expect(page.locator("[data-said]")).toContainText(then);
     await expect(page.getByText(/then press Review and publish/)).toHaveCount(0);

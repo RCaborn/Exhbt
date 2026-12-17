@@ -5,8 +5,8 @@ import type { SectionKey, Tiles } from "./portfolio-layout";
 /**
  * An exhbt is one piece of a graduate's portfolio: a short, fixed-format account of a
  * real project, with the work attached and a visual of the key result. `ExhbtData` and
- * `exampleExhbt` are the Phase 1 card (components/exhbt/Exhbt.tsx, the employer guide); the
- * demo portfolio below is in the Phase 2 page layout (components/portfolio/ProjectView.tsx).
+ * `exampleExhbt` are the Phase 1 card (components/exhbt/Exhbt.tsx), which no page draws any more;
+ * the demo portfolio below is in the Phase 2 page layout (components/portfolio/ProjectView.tsx).
  */
 
 export type KeyResult = {

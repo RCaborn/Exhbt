@@ -7,7 +7,7 @@ import { SITUATIONS } from "@/lib/ai/schemas";
 import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { ENTITLEMENTS, type Plan } from "@/lib/entitlements";
-import { usernameProblem } from "@/lib/hosts";
+import { usernameClaimProblem } from "@/lib/hosts";
 import { canClaimUsername, canUseTheme, customisableExhbts, getPlan } from "@/lib/plan";
 import { CustomiseSchema, MAX_REQUEST_CHARS } from "@/lib/portfolio-customise";
 import { EXTRA_SECTIONS, layoutFromSections, sectionsOf } from "@/lib/portfolio-layout";
@@ -59,7 +59,7 @@ export async function claimUsernameAction(_prev: UsernameState, form: FormData):
   const verdict = canClaimUsername(await getPlan(user.id));
   if (!verdict.ok) return { name, error: verdict.reason, upgradeTo: verdict.upgradeTo };
 
-  const problem = usernameProblem(name);
+  const problem = usernameClaimProblem(name);
   if (problem) return { name, error: problem };
 
   // Rate limit: the user id stands in for the ipHash the event counter matches on.
