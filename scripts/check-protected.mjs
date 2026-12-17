@@ -15,7 +15,8 @@
 // in ALLOWED below, with the reason and the commit whose copy of the file was signed off. The clean-up (brief L) is one
 // such change. The founder signed off another on 16 Dec 2026: the foot links and the job-link label on visitors' pages
 // (decision 0031, amended 17 Dec 2026). And a third on 17 Dec 2026: the goldens of the example portfolio, recorded
-// again once its person became Alex McNeil (decision 0037).
+// again once its person became Alex McNeil (decision 0037), and four of them once more when the example's exhbt pages
+// stopped naming Alex in words Alex had not approved.
 import { execFileSync } from "node:child_process";
 
 /**
@@ -52,8 +53,8 @@ const FOOT_LINK_GOLDENS = [
 /**
  * The goldens that draw the example portfolio, recorded again once its person became Alex McNeil, with made-up
  * projects and the approved note beside every set of ticks (decision 0037): the /demo page, the portfolio picture on
- * What is an exhbt and Home's look pictures, and the four /demo/<slug> exhbt goldens under their new slugs. The copies
- * signed off are those recorded in 76f354ea.
+ * What is an exhbt and Home's look pictures. The copies signed off are those recorded in 76f354ea. The four /demo/<slug>
+ * exhbt goldens were first recorded there too, and are held to a later copy (EXAMPLE_SIDEBAR).
  * @type {Allowance}
  */
 const EXAMPLE_PERSON = {
@@ -71,6 +72,17 @@ const EXAMPLE_PERSON_GOLDENS = [
  * copy signed off, as the portfolio goldens are. The old slugs' goldens were deleted, and a deleted file is not listed.
  */
 const EXAMPLE_PERSON_EXHBTS = ["small-planets", "power-demand", "volunteer-rota", "galaxy-distances"];
+/**
+ * The goldens of EXAMPLE_PERSON_EXHBTS, recorded again once the example's exhbt pages named Alex only in words Alex
+ * approved: the sidebar's label and its button say "About this work" and "All the work" (decision 0037). Each .html
+ * changed in those three places alone, and each .boxes.json is the copy it was at 76f354ea. The copies signed off are
+ * those in 87a3d0fc.
+ * @type {Allowance}
+ */
+const EXAMPLE_SIDEBAR = {
+  why: "the example exhbts' goldens, recorded again when their sidebar stopped naming Alex in words Alex had not approved (decision 0037); signed off by the founder, who asked on 16 Dec 2026 for the site's examples to be Alex McNeil's and said on 17 Dec 2026 'Alex approved it'",
+  at: "87a3d0fc64a14777bf2365da1aa5e248b9e27613",
+};
 
 /** @type {Map<string, Allowance>} */
 const ALLOWED = new Map([
@@ -91,7 +103,7 @@ const ALLOWED = new Map([
   ),
   ...EXAMPLE_PERSON_EXHBTS.flatMap((slug) =>
     [`e2e/golden/demo-${slug}.boxes.json`, `e2e/golden/demo-${slug}.html`].map(
-      (path) => /** @type {[string, Allowance]} */ ([path, EXAMPLE_PERSON]),
+      (path) => /** @type {[string, Allowance]} */ ([path, EXAMPLE_SIDEBAR]),
     ),
   ),
 ]);
