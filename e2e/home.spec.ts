@@ -66,7 +66,7 @@ test.describe("Home: the first screen", () => {
     await expect(page.locator("section[aria-labelledby=hero] form")).toHaveAttribute("action", "/exhbts/new");
   });
 
-  test("once the portfolio is on for everyone, the action starts the portfolio", async ({ page, context, baseURL }) => {
+  test("at page, as on live since 15 Dec 2026, the action starts the portfolio", async ({ page, context, baseURL }) => {
     // Development only: this cookie stands in for EXHBT_PORTFOLIO, for one browser (lib/portfolio-kind.ts).
     await context.addCookies([{ name: PORTFOLIO_KIND_COOKIE, value: "page", url: baseURL! }]);
     await page.goto("/");

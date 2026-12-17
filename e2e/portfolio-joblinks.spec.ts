@@ -875,8 +875,8 @@ test.describe("What the server refuses", () => {
     expect(control.status()).toBe(200);
     expect(await control.text()).toContain('"ok":true');
 
-    // The development kind cookie removed, the server answers steps for this person, as the live site does while
-    // EXHBT_PORTFOLIO is unset: /portfolio is the step builder.
+    // The development kind cookie removed, the server answers steps for this person, the code's default wherever
+    // EXHBT_PORTFOLIO is not set: /portfolio is the step builder.
     await page.context().clearCookies({ name: PORTFOLIO_KIND_COOKIE });
     await page.goto("/portfolio");
     await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
