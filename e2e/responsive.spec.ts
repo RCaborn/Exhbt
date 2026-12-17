@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fullFixture } from "./fixtures/portfolio-pages";
 import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 
 /** Runs in both the desktop and mobile projects (see playwright.config.ts). */
@@ -74,6 +75,38 @@ test.describe("exhbt layouts on a phone", () => {
     expect(close.height).toBeGreaterThanOrEqual(44);
     expect(close.width).toBeGreaterThanOrEqual(44);
   });
+});
+
+// The foot of a portfolio, an exhbt and a job link on a phone (audit P8, X3): Privacy and Report this page wrap under
+// the sign-off when they don't fit beside it, stay on the screen, and nothing scrolls sideways.
+test("the public pages' foot keeps its links on the screen, at the project's viewport and at 375px", async ({ page }) => {
+  const u = `rf${Date.now().toString(36).slice(-5)}${Math.floor(Math.random() * 1000)}`;
+  const seeded = await page.request.post("/dev/portfolio-parity", {
+    data: {
+      ...fullFixture(u, null),
+      jobLinks: [{ slug: "northfield-analyst", company: "Northfield Foods", roleTitle: "Graduate Operations Analyst", picks: [{ exhbt: "queue", reason: "A timed trial of a change." }] }],
+    },
+  });
+  expect(seeded.status(), await seeded.text()).toBe(200);
+  const feet: [path: string, foot: string][] = [
+    [`/p/${u}`, "[data-portfolio-home] footer"],
+    [`/p/${u}/library-seats`, "aside[aria-label='Made with exhbt']"],
+    [`/p/${u}/northfield-analyst`, "[data-job-page] footer"],
+  ];
+  for (const width of [null, 375]) {
+    if (width) await page.setViewportSize({ width, height: 812 });
+    for (const [path, foot] of feet) {
+      await page.goto(path);
+      const where = width ? `${path} at ${width}` : path;
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), where).toBe(true);
+      for (const name of ["Privacy", "Report this page"]) {
+        const link = page.locator(foot).getByRole("link", { name, exact: true });
+        await expect(link, `${name} on ${where}`).toBeVisible();
+        const box = (await link.boundingBox())!;
+        expect(box.x >= 0 && box.x + box.width <= page.viewportSize()!.width, `${name} on ${where} is on the screen`).toBe(true);
+      }
+    }
+  }
 });
 
 // The roadmap's bottom bar on a phone (components/roadmap/RoadmapViews.tsx): the way back and the next view each keep

@@ -125,7 +125,7 @@ test.describe("A job's page", () => {
     const canvas = page.locator(JOB_CANVAS);
     await expect(canvas.getByRole("heading", { level: 1 })).toHaveText(`For ${NORTHFIELD}`);
     expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
-    await expect(pickFrame(page, QUEUE).locator("[data-reason]")).toHaveText("Why it fits: A timed trial of a change to a busy service.");
+    await expect(pickFrame(page, QUEUE).locator("[data-reason]")).toHaveText("Why it fits (written automatically by Exhbt): A timed trial of a change to a busy service.");
     await expect(pickFrame(page, ROTA).locator("[data-reason]")).toHaveCount(0);
 
     // The link across the top: Live, the address, Copy link.
@@ -238,11 +238,11 @@ test.describe("Editing a job's page", () => {
     // Undo after the save: it comes back where it was, with its reason.
     await page.locator(`${READY} #pe-undo`).click();
     expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
-    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits: Measured a change over weeks.");
+    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits (written automatically by Exhbt): Measured a change over weeks.");
     await waitSaved(page);
     await reloadOn(page, NORTHFIELD);
     expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
-    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits: Measured a change over weeks.");
+    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits (written automatically by Exhbt): Measured a change over weeks.");
 
     // Out again, for good, then two picked from the live exhbts that are not on the link.
     await pickAct(page, SURVEY, "remove");
@@ -285,7 +285,7 @@ test.describe("Editing a job's page", () => {
     await waitSaved(page);
     await page.goto(employer);
     await expect(page.locator(`${JOB_PAGE} ol > li[data-card] h3`)).toHaveText([QUEUE, ROTA, SURVEY]);
-    await expect(page.locator(`${JOB_PAGE} [data-reason]`)).toHaveText(["Why it fits: A timed trial of a change to a busy service.", "Why it fits: Measured a change over weeks."]);
+    await expect(page.locator(`${JOB_PAGE} [data-reason]`)).toHaveText(["Why it fits (written automatically by Exhbt): A timed trial of a change to a busy service.", "Why it fits (written automatically by Exhbt): Measured a change over weeks."]);
     await expect(page.locator(JOB_PAGE)).not.toContainText("Sent by hand");
 
     // In the editor: taken out, then picked from "Pick an exhbt", it shows the reason it had at once, and again once saved and reloaded.
@@ -297,10 +297,10 @@ test.describe("Editing a job's page", () => {
     await openPickMenu(page);
     await page.getByRole("menuitem", { name: SURVEY }).click();
     expect(await pickTitles(page)).toEqual([QUEUE, ROTA, SURVEY]);
-    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits: Measured a change over weeks.");
+    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits (written automatically by Exhbt): Measured a change over weeks.");
     await waitSaved(page);
     await reloadOn(page, NORTHFIELD);
-    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits: Measured a change over weeks.");
+    await expect(pickFrame(page, SURVEY).locator("[data-reason]")).toHaveText("Why it fits (written automatically by Exhbt): Measured a change over weeks.");
 
     // An exhbt with a reason on the council's link comes with none here: a reason never crosses from one link to another.
     await openPickMenu(page);
@@ -894,7 +894,7 @@ test.describe("What the server refuses", () => {
     await page.goto(`/p/${f.username}/northfield-analyst`);
     await expect(page.locator(`${JOB_PAGE} [data-intro] p`)).toHaveText([INTRO]);
     await expect(page.locator(`${JOB_PAGE} ol > li[data-card] h3`)).toHaveText([SURVEY, QUEUE, ROTA]);
-    await expect(page.locator(`${JOB_PAGE} [data-reason]`)).toHaveText(["Why it fits: Measured a change over weeks.", "Why it fits: A timed trial of a change to a busy service."]);
+    await expect(page.locator(`${JOB_PAGE} [data-reason]`)).toHaveText(["Why it fits (written automatically by Exhbt): Measured a change over weeks.", "Why it fits (written automatically by Exhbt): A timed trial of a change to a busy service."]);
     await expect(page.locator(JOB_PAGE)).not.toContainText("Sent by hand");
     await expect(page.locator(JOB_PAGE)).not.toContainText(LIBRARY);
   });

@@ -137,7 +137,10 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
 
           <section aria-labelledby="picks" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
             <h2 id="picks" className="text-[1.375rem]">Your picks</h2>
-            <p className="mt-2 text-graphite">In the order the employer sees them. Employers see each reason under its exhbt.</p>
+            <p className="mt-2 text-graphite">
+              In the order the employer sees them. Employers see each reason under its exhbt, labelled as written automatically by
+              Exhbt. You can&apos;t reword a reason; if one is wrong, remove that pick.
+            </p>
             {link.picks.length === 0 ? (
               <p className="mt-4">No exhbts picked. Add one below.</p>
             ) : (
