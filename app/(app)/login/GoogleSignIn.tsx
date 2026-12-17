@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/Button";
  * sends the person to Log in, whose notice says so (`error=google`). Shown only when Supabase says Google is on
  * (GoogleOrEmail).
  *
- * The button says "Opening Google…" once pressed. It keeps its own state: useFormStatus only follows a form whose
- * action is a function, and this one posts to an address. A browser that keeps the page as it was shows it ready again
- * when the person comes back from Google's page.
+ * Once pressed, the button shows the Astryx Button's loading state until the browser leaves for Google: a spinner over
+ * its words, which are hidden, while its name stays "Continue with Google" and its status line says "Loading". It keeps
+ * its own state: useFormStatus only follows a form whose action is a function, and this one posts to an address. A
+ * browser that keeps the page as it was shows it ready again when the person comes back from Google's page.
  */
 export function GoogleSignIn({ next }: { next: string }) {
   const [pending, setPending] = useState(false);
@@ -26,8 +27,8 @@ export function GoogleSignIn({ next }: { next: string }) {
   return (
     <form method="post" action="/auth/google" onSubmit={() => setPending(true)}>
       <input type="hidden" name="next" value={next} />
-      <Button type="submit" variant="secondary" label="Continue with Google" loading={pending} className="w-full">
-        {pending ? "Opening Google…" : "Continue with Google"}
+      <Button type="submit" variant="secondary" loading={pending} className="w-full">
+        Continue with Google
       </Button>
     </form>
   );
