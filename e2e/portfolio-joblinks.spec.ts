@@ -951,10 +951,10 @@ test.describe("What the server refuses", () => {
 
 /*
  * A link's preview (/job-links/<id>/preview, "Preview the page" on the link's settings page), which the live site has
- * today. It is the same at both settings, so these run at "steps", as the live site is: no development kind cookie.
+ * today. It is the same at both settings, so these run at "steps", the code's default: no development kind cookie.
  */
 test.describe("A job link's preview", () => {
-  /** A link's id, by its name in the step builder's Job links (the live site's /portfolio). */
+  /** A link's id, by its name in the step builder's Job links (/portfolio at "steps"). */
   const idAtSteps = async (page: Page, name: string) => {
     const href = await page.locator("#job-links").getByRole("link", { name, exact: true }).getAttribute("href");
     expect(href).toMatch(/^\/job-links\/[0-9a-f-]{36}$/);
