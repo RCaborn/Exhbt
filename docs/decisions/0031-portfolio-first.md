@@ -406,7 +406,7 @@ export function appNav(kind: PortfolioKind, phase2: boolean): NavItem[];
 What reads the switch at `page`: `/portfolio` (the editor), the nav, the landing after sign-in, `/exhbts` (the redirect), `/exhbts/new`, the exhbt editor's back link and publish sheet, the team page's back link, `/account` and `/account/portfolio`, `/portfolio/customise`, `/job-links` and the job-link pages' back links, `/team/accept`, the roadmap's "Add as an exhbt", and the billing page's "Back to your portfolio". Everything else is the same at both settings.
 
 **Three ways back,** as with the exhbt editor:
-1. **For everyone, with no deploy:** set `EXHBT_PORTFOLIO=steps` on the live Worker in the Cloudflare dashboard (or delete it while the default is `steps`).
+1. **For everyone, with no deploy:** set `EXHBT_PORTFOLIO=steps` on the live Worker (or delete it while the default is `steps`). Since the switch-on it is a secret there, so this means setting that secret to `steps` or deleting it (below, "Releases").
 2. **For one visit:** "Use the step builder" in the editor's menu opens `/portfolio?builder=steps`.
 3. **By itself:** if the editor throws, `PortfolioGate` sends what is waiting and reloads into `?builder=steps`. The editor is drawn only in the browser, inside that boundary.
 
@@ -427,6 +427,8 @@ Each release goes to `main` by a pull request the main session opens, safe with 
 
 Amended 11 Dec 2026: R3 is not the trial and the variable alone. The switch goes on only once each step under R3 in `docs/briefs/portfolio-first/README.md` ("How each release is verified") is done, in order, the trial first; `EXHBT_PORTFOLIO=page` comes after the others, set in the Cloudflare dashboard, never in `wrangler.jsonc`.
 
+Amended 17 Dec 2026, recording R3. On 15 Dec 2026 at 10:13 UTC the switch went on for everyone on live: `EXHBT_PORTFOLIO=page`, set as a secret-type variable on the live Worker through Cloudflare's API (live Worker version 67cdb5ce; the version before it is 733fc89a). The founder waived the trial ("live for everyone to see, no questions"), so it was not run first. R3's steps 2 and 3 were not done either: the preview Worker's database was paused, so neither preview check could run (the e2e first-run specs stood in for step 2's), and no fresh test account was made on live after the switch-on. The switch went on without them, on the same instruction. `DEFAULT_PORTFOLIO` stays `steps`; the variable is what makes it `page` for everyone, and `/api/health` says `"portfolio": "page"`. A deploy from `main` keeps the secret. The way back for everyone, with no deploy: set that secret to `steps`, or delete it.
+
 The build starts once the new exhbt editor is on for everyone (Rory's decision; the change is ready on `switch-on-page-editor`); only the hotfix goes before. The removal of the classic exhbt editor (`docs/briefs/edit-on-page/r5-p-remove-classic.md`) and brief H edit the same files: they are never in flight together. `EXHBT_TOOL_HOST` (the move to `app.exhbt.co.uk`, which signs everyone out once) is never switched on in the same week as `EXHBT_PORTFOLIO`.
 
 ## Visitors' pages stay as they are
@@ -434,6 +436,8 @@ The build starts once the new exhbt editor is on for everyone (Rory's decision; 
 - `PortfolioHome` still draws them on the server. Its one new prop lands alone (R1) and is held to golden copies of every look written on main before any change.
 - Until the clean-up nothing edits `app/(portfolio)/**`, `lib/portfolio.ts` or `lib/plan-rules.ts`; `npm run check:protected` fails if a change does. Drafts never reach the public order: `visibleOnPortfolio`, `listedOnPortfolio` and `loadPortfolio` are unchanged.
 - The owner's own host still has no sign-in cookie, so editing happens at `/portfolio` on the app host, never at the person's address. "See as a visitor" is how the owner sees their page.
+
+Amended 17 Dec 2026: one change edits the visitors' pages before the clean-up, because the founder signed it off on 16 Dec 2026 ("Merge all", then "just merge all automatically"). It is the legal audit's foot links and job-link label: Privacy and Report this page after the sign-off at the foot of every public portfolio, exhbt and job-link page (`components/brand/FootLinks.tsx`), and a job link's reasons labelled as written automatically by Exhbt. It edits `p/[username]/page.tsx`, `p/[username]/[slug]/page.tsx` and `p/[username]/[slug]/layout.tsx`, and records 49 of the portfolio goldens again. A sign-off is recorded in `ALLOWED` in `scripts/check-protected.mjs`: each file by its exact path, with the reason and the commit whose copy was signed off, so a later edit to one of them fails the check again. Every other file under `app/(portfolio)/**`, `lib/portfolio.ts` and `lib/plan-rules.ts` stays as it is until the clean-up.
 
 ## Not done, on purpose
 

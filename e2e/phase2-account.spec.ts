@@ -55,8 +55,15 @@ test.describe("Address and profile", () => {
     // The live check, as you type.
     await page.getByRole("textbox", { name: "Username" }).fill("Bad Name!");
     await expect(status(page)).toHaveText(/Use 3 to 30 lower-case letters/);
-    await page.getByRole("textbox", { name: "Username" }).fill("admin");
-    await expect(status(page)).toHaveText("That name is reserved. Try another.");
+    // A name the site prints as made up, one with ours in it and another organisation's are refused like admin (audit H10, Y2, L8).
+    for (const name of ["admin", "amara", "exhbt-support", "hmrc"]) {
+      // Emptied first, so each answer is this name's and not the one before's.
+      await page.getByRole("textbox", { name: "Username" }).fill("");
+      await expect(status(page)).toHaveText("");
+      await page.getByRole("textbox", { name: "Username" }).fill(name);
+      await expect(status(page), name).toHaveText("That name is reserved. Try another.");
+      expect(await (await page.request.get(`/api/username/check?name=${name}`)).json(), name).toEqual({ ok: false, reason: "That name is reserved. Try another." });
+    }
     await page.getByRole("textbox", { name: "Username" }).fill("two--hyphens");
     await expect(status(page)).toHaveText("Use single hyphens only.");
     await page.getByRole("textbox", { name: "Username" }).fill(taken);
@@ -66,6 +73,9 @@ test.describe("Address and profile", () => {
     for (const [name, reason] of [
       ["no", /Use 3 to 30 lower-case letters/],
       ["admin", /reserved/],
+      ["amara", /reserved/],
+      ["exhbt-support", /reserved/],
+      ["hmrc", /reserved/],
       ["two--hyphens", /single hyphens/],
       [taken, /taken/],
     ] as const) {

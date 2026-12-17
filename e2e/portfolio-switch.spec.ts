@@ -1,9 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { decidePortfolio, DEFAULT_PORTFOLIO, isPortfolioKind, PORTFOLIO_KIND_COOKIE, PORTFOLIO_OWN_COOKIE, portfolioForEveryone, type PortfolioFacts, type PortfolioKind } from "../lib/portfolio-kind";
 
-// The switch for portfolio first (decision 0031, "The switch"): "steps" is today's app for everyone, "page"
-// is the one-page editor and the new structure. Nothing of the new structure exists yet but the nav and
-// the landings after sign-in, so this spec tests the switch itself, twice:
+// The switch for portfolio first (decision 0031, "The switch"): "steps" is the step builder and two nav items,
+// everyone's until 15 Dec 2026; "page" is the one-page editor and the new structure, which live has run since
+// then through EXHBT_PORTFOLIO. Other specs test the new structure; this one tests the switch itself, twice:
 //  - directly: the rule (lib/portfolio-kind.ts), run here as production runs it;
 //  - in the browser: through /dev/portfolio-kind?kind=, a development-only cookie that stands in for the
 //    runtime variable EXHBT_PORTFOLIO for one browser ("page", "steps", or "default" for not set), the
@@ -13,10 +13,10 @@ import { decidePortfolio, DEFAULT_PORTFOLIO, isPortfolioKind, PORTFOLIO_KIND_COO
 // e2e/admin.spec.ts and e2e/editor-admin-switch.spec.ts do.
 
 /**
- * The default the live site ships with. This is the one line that pins it, so that a merge cannot switch
- * portfolio first on for everyone unseen. When DEFAULT_PORTFOLIO in lib/portfolio-kind.ts becomes "page"
- * (the switch-on), change this to "page" in the same commit. Switching on with the variable
- * (EXHBT_PORTFOLIO=page) needs neither change.
+ * The code's default: what everyone gets wherever EXHBT_PORTFOLIO is not set (live has set it to "page" since
+ * 15 Dec 2026). This is the one line that pins it, so that a merge cannot change the default unseen. When
+ * DEFAULT_PORTFOLIO in lib/portfolio-kind.ts becomes "page", change this to "page" in the same commit. The
+ * variable needs neither change.
  */
 const SHIPPED_DEFAULT: PortfolioKind = "steps";
 
@@ -61,8 +61,8 @@ test.describe("the rule that decides, run directly, as the live site runs it", (
   /** The live site: production, and no development cookie counts. */
   const live = (facts: Partial<PortfolioFacts> = {}) => decidePortfolio({ variable: undefined, production: true, ...facts });
 
-  test("the default is the one pinned here: today's app until portfolio first is switched on", () => {
-    expect(DEFAULT_PORTFOLIO, "DEFAULT_PORTFOLIO in lib/portfolio-kind.ts has changed. If this is the switch-on, change SHIPPED_DEFAULT at the top of this file to match; if not, change it back.").toBe(SHIPPED_DEFAULT);
+  test("the default is the one pinned here (the code's constant; live runs page through EXHBT_PORTFOLIO)", () => {
+    expect(DEFAULT_PORTFOLIO, "DEFAULT_PORTFOLIO in lib/portfolio-kind.ts has changed. If you meant to change the default, change SHIPPED_DEFAULT at the top of this file to match; if not, change it back.").toBe(SHIPPED_DEFAULT);
   });
 
   test("with EXHBT_PORTFOLIO not set, or set to anything but page or steps, everyone gets the default", () => {

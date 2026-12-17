@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "./LoginForm";
 import { GoogleOrEmail } from "./GoogleOrEmail";
+import { AgreeLine } from "./AgreeLine";
 import { AuthFrame } from "./AuthFrame";
 import { Notice } from "@/components/ui/Notice";
 import { getCurrentUser, safeNext } from "@/lib/auth";
@@ -12,10 +13,13 @@ import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Log in", robots: { index: false } };
+// Drawn for each request, never at build time: whether Google is offered comes from Supabase on the live server (GoogleOrEmail).
+export const dynamic = "force-dynamic";
 
 /**
  * Where a failed log-in comes back to, and what Log in says about it. `link`: a link from one of our emails that no
- * longer works (app/auth/confirm/route.ts). `google`: a Google log-in that didn't finish (app/auth/callback/route.ts).
+ * longer works (app/auth/confirm/route.ts). `google`: a Google log-in that didn't start (app/auth/google/route.ts) or
+ * didn't finish (app/auth/callback/route.ts).
  * Both are true for someone with no password, and both offer a new link, coming back to the same `next`.
  * `busy`: a link from our emails that Supabase was too busy to check (app/auth/confirm/route.ts, lib/auth-errors.ts).
  * Whether it works isn't known: after a 429 nothing was checked, so it is as it was (working, or already used, replaced
@@ -53,6 +57,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       )}
       <GoogleOrEmail next={next} />
       <LoginForm next={next} />
+      <AgreeLine />
       <p className="hint">
         <Link href="/login/reset" className="link">Forgot your password?</Link>
         {" · "}

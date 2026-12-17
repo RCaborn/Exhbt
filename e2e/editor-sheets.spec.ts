@@ -41,7 +41,7 @@ test.describe("review and publish", () => {
     const s = sheet(page, "publish");
     await expect(s.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
     // Before publishing it says where the exhbt goes: on the portfolio, with a link of its own (development serves a portfolio at /p/<username>).
-    await expect(s.getByTestId("where-it-goes")).toHaveText(`Publishing puts this exhbt on your portfolio at /p/${user}, with its own link to send with applications.`);
+    await expect(s.getByTestId("where-it-goes")).toHaveText(`Publishing puts this exhbt on your portfolio at /p/${user}, with its own link to send with applications. Anyone can read it there, and search engines can list it unless you hide your portfolio from them.`);
     await expect(s.getByTestId("where-it-goes").getByRole("link")).toHaveAttribute("href", `/p/${user}`);
     await s.getByLabel("This is my work, and the numbers are true").check();
     await s.getByRole("button", { name: "Publish", exact: true }).click();

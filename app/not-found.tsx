@@ -1,5 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site/SiteHeader";
+
+/** The tab's title says where you are (WCAG 2.4.2): with the root template, "Page not found · Exhbt", not the home page's. */
+export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
   return (

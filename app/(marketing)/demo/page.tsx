@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { DemoBar } from "@/components/site/DemoBar";
 import { demoHomeProjects, demoOwner, demoPortfolio } from "@/lib/exhbt";
-import { marketingMetadata } from "@/lib/seo";
+import { marketingMetadata, marketingUrl } from "@/lib/seo";
 
 export const metadata: Metadata = marketingMetadata("demo");
 
@@ -24,6 +24,7 @@ export default function DemoPortfolio() {
         featuredId={null}
         sections={demoPortfolio.sections}
         tiles={demoPortfolio.tiles}
+        pageUrl={marketingUrl("/demo")}
       />
     </>
   );

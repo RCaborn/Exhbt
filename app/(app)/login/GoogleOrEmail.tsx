@@ -1,9 +1,14 @@
+import { googleLoginOffered } from "@/lib/google-login-server";
 import { GoogleSignIn } from "./GoogleSignIn";
 
-/** Google, then a divider, when the public Supabase keys are set. Hidden in local development. */
-export function GoogleOrEmail({ next }: { next: string }) {
-  const on = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-  if (!on) return null;
+/**
+ * Google, then a divider, on Log in and Create an account, only when Supabase says the Google provider is on
+ * (googleLoginOffered, lib/google-login-server.ts). The server decides for each request, from Supabase's own settings,
+ * so the button shows once Google is switched on, with no deploy, and never when it can't start. Hidden in local
+ * development, which has no Supabase.
+ */
+export async function GoogleOrEmail({ next }: { next: string }) {
+  if (!(await googleLoginOffered())) return null;
   return (
     <div className="flex flex-col gap-6">
       <GoogleSignIn next={next} />

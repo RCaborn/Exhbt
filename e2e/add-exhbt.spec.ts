@@ -79,7 +79,7 @@ test.describe("The chooser", () => {
     expect(Math.abs(a!.y - b!.y)).toBeLessThan(1);
 
     // Each says what it needs, who writes what, the allowance, and what happens straight after.
-    await expect(draft).toContainText("The AI writes a first version from them and nothing else; you check every word.");
+    await expect(draft).toContainText("The AI writes a first version from them; you check every word.");
     await expect(draft).toContainText(`${ENTITLEMENTS.premium.draftsPer30Days} of ${ENTITLEMENTS.premium.draftsPer30Days} AI drafts left`);
     await expect(draft).toContainText("You'll add your files, then get the first version to edit.");
     await expect(blank).toContainText("Nothing to upload first.");

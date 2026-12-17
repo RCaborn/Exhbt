@@ -5,7 +5,7 @@ import type { PortfolioKind } from "./portfolio-kind";
  * It reads no request: callers pass what they know (the kind from portfolioKindForEveryone(), and
  * isPhase2Enabled()). The landing follows what everyone gets, not an admin's own choice.
  *
- * "steps", or Phase 2 off: today's places (log-in "/roadmap", sign-up "/account", password "/account").
+ * "steps", or Phase 2 off: the step builder's places (log-in "/roadmap", sign-up "/account", password "/account").
  * "page" with Phase 2 on: "/portfolio" for all three.
  */
 export function landingAfterSignIn(how: "log-in" | "sign-up" | "password", kind: PortfolioKind, phase2: boolean): string {

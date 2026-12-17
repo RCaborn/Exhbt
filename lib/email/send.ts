@@ -1,4 +1,5 @@
 import "server-only";
+import { CONTACT_EMAIL } from "@/lib/business";
 
 export type Email = {
   to: string;
@@ -43,7 +44,7 @@ export async function sendEmail(email: Email): Promise<OutboxEntry> {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: process.env.EMAIL_FROM ?? "Exhbt <hello@exhbt.co.uk>",
+      from: process.env.EMAIL_FROM ?? `Exhbt <${CONTACT_EMAIL}>`,
       to: [email.to],
       subject: email.subject,
       html: email.html,

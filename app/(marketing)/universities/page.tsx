@@ -35,9 +35,10 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: "Where is student data stored?",
     a: (
       <>
-        In the European Union (Paris, France). The{" "}
-        <Link href="/legal/privacy" className="link">privacy policy</Link> lists what we collect and who processes it
-        for us.
+        Our database and files are in the European Union (Paris, France). The companies that provide our AI, email,
+        payments and hosting may process data outside the UK and EU. The{" "}
+        <Link href="/legal/privacy" className="link">privacy policy</Link> names each one and the safeguards, and lists
+        what we collect.
       </>
     ),
   },
@@ -103,9 +104,9 @@ function Sections() {
         <h2 id="exhbts" className="display-2">Exhbts: proof an employer can check</h2>
         <div className={BODY}>
           <p>
-            An exhbt is a short write-up of one project: the question, the method, what was found and a key-result
-            chart, with the work itself attached. It carries checks that the student confirmed it is accurate and
-            their own, and that the source is attached.
+            An exhbt is a short write-up of one project: the question, the method, what was found, a key-result
+            chart when the project has numbers, and the work itself when the student attaches it. It shows that the
+            student confirmed it is accurate and their own, and whether the work is attached.
           </p>
           <p>
             A student&rsquo;s exhbts sit together on a personal website at{" "}
@@ -165,8 +166,8 @@ function Sections() {
         <div className={BODY}>
           <p>
             Students own their exhbts and choose what to publish. They can hide their site from search engines, and
-            their data is stored in the European Union. The{" "}
-            <Link href="/legal/privacy" className="link">privacy policy</Link> has the full detail.
+            their account data and files are stored in the European Union. The{" "}
+            <Link href="/legal/privacy" className="link">privacy policy</Link> says who else processes their data, and where.
           </p>
         </div>
       </section>

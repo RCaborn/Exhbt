@@ -7,8 +7,11 @@
 // The work shadow (`--exhbt-shadow-work`, decision 0035) is the work in its frame's own, on the marketing pages: only
 // the frame's file may use it, and a file that names it anywhere else fails the check too. The frame (and Preview,
 // which draws it) takes the pack shadow unless asked for the work shadow with `shadow="work"`, and only the marketing
-// pages and the parts of Home that show the work may ask (MARKETING, below), so a screen in the app that asks fails.
-// The design lab (app/lab, components/lab) is left out: it is not part of the product.
+// pages and the parts of Home that show the work may ask (MARKETING, below). Anywhere else a `shadow` prop or key may
+// only be the pack shadow written out (`shadow="pack"`, or no `shadow` at all): a condition or a constant could be the
+// work shadow, so it fails as an ask does. Preview alone may hand the frame the `shadow` it was given.
+// It reads app, components and lib. The design lab (app/lab, components/lab) is left out: it is not part of the
+// product.
 //
 // Run it with `npm run check:raised`. To count a different place: node scripts/check-raised.mjs <folder>...
 import { readFileSync } from "node:fs";
@@ -63,27 +66,58 @@ const WORK = new Set(["components/home/BrowserFrame.tsx"]);
  * show the work. BrowserFrame and Preview are not among them: their default is the pack shadow, which the app keeps.
  */
 const MARKETING = (f) => f.startsWith("app/(marketing)/") || ["components/home/CvBeside.tsx", "components/home/LookPreview.tsx"].includes(f);
-const ASKS_WORK = /\bshadow\s*[:=]\s*\{?\s*["'`]work["'`]/;
+
+/** A `shadow` prop or key (not `box-shadow`, not `.shadow`), up to its value. */
+const SHADOW_AT = /(?<![\w$.-])shadow\s*(?:=(?!=)|:)\s*/g;
+/** The pack shadow written out, and nothing after it but the end of the value: `"pack"`, `{"pack"}`, `"pack" as const`. */
+const PACK = /^(?:\{\s*)?(["'`])pack\1(?:\s+as\s+const)?(?:\s*\})?(?=\s*(?:[,;)\]}>]|\/>|[\w-]+\s*=(?!=)|$))/;
+/** Preview hands BrowserFrame the `shadow` it was given; its own default is "pack". */
+const HANDS_ON = { "components/home/Preview.tsx": /^\{\s*shadow\s*\}/ };
+
+/** Comments and strings, whichever starts first, so a comment is blanked and a string is known as one. */
+const TOKENS = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g;
+const blank = (s) => s.replace(/[^\n]/g, " ");
+/** A script with its comments blanked: `text` keeps its strings, `code` blanks their insides too (same offsets). */
+function parse(src) {
+  let text = "";
+  let code = "";
+  let last = 0;
+  for (const m of src.matchAll(TOKENS)) {
+    const t = m[0];
+    text += src.slice(last, m.index);
+    code += src.slice(last, m.index);
+    text += t[0] === "/" ? blank(t) : t;
+    code += t[0] === "/" ? blank(t) : t[0] + blank(t.slice(1, -1)) + t.at(-1);
+    last = m.index + t.length;
+  }
+  return { text: text + src.slice(last), code: code + src.slice(last) };
+}
+const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
 const RAISED = /shadow-pack|elevation=\{?["'](?:low|med|high)/;
 const WORK_SHADOW = /--exhbt-shadow-work/;
-const roots = process.argv.length > 2 ? process.argv.slice(2) : ["app", "components"];
+const roots = process.argv.length > 2 ? process.argv.slice(2) : ["app", "components", "lib"];
 const found = [];
 const work = [];
-const asks = [];
+const strayAsks = [];
 for (const root of roots) {
   for (const f of walk(root, isLab, /\.(ts|tsx|css|mdx)$/)) {
-    const text = readFileSync(f, "utf8");
-    if (RAISED.test(text)) found.push(f);
-    if (WORK_SHADOW.test(text)) work.push(f);
-    if (ASKS_WORK.test(text)) asks.push(f);
+    const src = readFileSync(f, "utf8");
+    if (RAISED.test(src)) found.push(f);
+    if (WORK_SHADOW.test(src)) work.push(f);
+    if (MARKETING(f) || f.endsWith(".css")) continue;
+    // Outside the marketing pages, a `shadow` written in code may only be the pack shadow, written out.
+    const { text, code } = parse(src);
+    for (const m of code.matchAll(SHADOW_AT)) {
+      const value = text.slice(m.index + m[0].length);
+      if (!PACK.test(value) && !HANDS_ON[f]?.test(value)) strayAsks.push(`${f} (line ${lineOf(text, m.index)})`);
+    }
   }
 }
 
 const fresh = found.filter((f) => !BASELINE.has(f) && !FLOATS.has(f));
 const gone = [...BASELINE].filter((f) => !found.includes(f));
 const strayWork = work.filter((f) => !WORK.has(f));
-const strayAsks = asks.filter((f) => !MARKETING(f));
 if (fresh.length) {
   console.error("Raised check failed: these files raise something and are not on the baseline (shadow-pack, or elevation low, med or high):\n");
   for (const f of fresh) console.error(`  ${f}`);
@@ -97,9 +131,12 @@ if (strayWork.length) {
   process.exit(1);
 }
 if (strayAsks.length) {
-  console.error('Raised check failed: these files ask the frame for the work shadow (shadow="work") and are not marketing pages:\n');
+  console.error('Raised check failed: these give a shadow something other than "pack" (the work shadow, or a value that could be it) and are not marketing pages:\n');
   for (const f of strayAsks) console.error(`  ${f}`);
-  console.error("\nDecision 0035: the work shadow is for the work in its frame on the marketing pages. A screen in the app keeps the pack shadow, the frame's default.");
+  console.error(
+    "\nDecision 0035: the work shadow is for the work in its frame on the marketing pages. A screen in the app keeps the pack shadow, the frame's default:" +
+      '\nwrite shadow="pack", or leave shadow out.',
+  );
   process.exit(1);
 }
 if (gone.length && process.argv.length <= 2) {

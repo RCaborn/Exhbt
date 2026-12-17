@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/model";
 import { editorForEveryone } from "@/lib/editor-kind-server";
+import { googleLoginOffered } from "@/lib/google-login-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
+import { priceAgreement, type PriceAgreement } from "@/lib/payments";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/store";
-import { isStripeConfigured, priceForPlan, stripe, PAID_PLANS } from "@/lib/stripe";
+import { isStripeConfigured, priceForPlan, stripe, PAID_PLANS, type PaidPlan } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +14,9 @@ export const dynamic = "force-dynamic";
  * Says whether production is wired up: which settings are present (never their values), whether
  * the database has the tables and columns the app uses, and whether the AI key works.
  * Open /api/health after changing anything in Cloudflare.
+ *
+ * `google` is whether the log-in pages offer Google now (googleLoginOffered, lib/google-login-server.ts): true once
+ * Supabase's own settings say the Google provider is on. It leaves `ok` as it is: email and password work without it.
  */
 
 /** Settings the roadmap needs at runtime. Names must match exactly. */
@@ -72,15 +77,27 @@ async function checkAI(): Promise<Check> {
 /** Phase 2 settings (docs/phase-2.md section 2): Stripe keys and the two price ids. Presence only. */
 const PHASE2_SETTINGS = ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_PREMIUM", "STRIPE_PRICE_MAX"] as const;
 
-async function checkStripe(): Promise<Check> {
+/**
+ * With the prices found, `prices` says for each plan whether its Stripe price charges what the site says: the amount,
+ * the currency and the period (priceAgreement in lib/payments.ts). True or false only, never the figures, and they
+ * leave `ok` as it is: Checkout doesn't refuse on them.
+ */
+async function checkStripe(): Promise<Check & { prices?: Record<PaidPlan, PriceAgreement> }> {
   if (!isStripeConfigured()) return { ok: false, detail: "Stripe keys not set" };
   const missing = PAID_PLANS.filter((p) => !priceForPlan(p));
   if (missing.length) return { ok: false, detail: `No price id for ${missing.join(", ")}` };
   try {
     // Read-only: confirms the key works and both price ids exist in the same Stripe mode.
     const client = stripe();
-    await Promise.all(PAID_PLANS.map((p) => client.prices.retrieve(priceForPlan(p)!)));
-    return { ok: true };
+    const found = await Promise.all(PAID_PLANS.map((p) => client.prices.retrieve(priceForPlan(p)!)));
+    const prices = Object.fromEntries(
+      PAID_PLANS.map((p, i) => {
+        const price = found[i]!;
+        const charged = { unitAmount: price.unit_amount, currency: price.currency, interval: price.recurring?.interval ?? null, intervalCount: price.recurring?.interval_count ?? null };
+        return [p, priceAgreement(p, charged)];
+      }),
+    ) as Record<PaidPlan, PriceAgreement>;
+    return { ok: true, prices };
   } catch (e) {
     const status = (e as { statusCode?: number }).statusCode;
     if (status === 401) return { ok: false, detail: "The Stripe key was rejected" };
@@ -110,8 +127,9 @@ export async function GET(req: Request) {
   // ?only=editor answers at once, without the other checks (the end-to-end tests read it, and the full route calls Stripe).
   const only = new URL(req.url).searchParams.get("only");
   if (only === "editor") return NextResponse.json({ editor }, { headers: { "Cache-Control": "no-store" } });
-  // The structure an ordinary person gets (lib/portfolio-kind.ts): "steps" until portfolio first is switched on for
-  // everyone; never an admin's own choice. ?only=portfolio answers at once, as ?only=editor does.
+  // The structure an ordinary person gets (lib/portfolio-kind.ts): EXHBT_PORTFOLIO, else the code's default, "steps"
+  // (live has said "page" since 15 Dec 2026); never an admin's own choice. ?only=portfolio answers at once, as
+  // ?only=editor does.
   const portfolio = await portfolioKindForEveryone();
   if (only === "portfolio") return NextResponse.json({ portfolio }, { headers: { "Cache-Control": "no-store" } });
   const settings: Record<string, boolean> = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
@@ -120,11 +138,12 @@ export async function GET(req: Request) {
   const misnamed = Object.entries(MISNAMED)
     .filter(([wrong]) => process.env[wrong])
     .map(([wrong, right]) => `Rename ${wrong} to ${right}`);
-  const [database, ai, stripeCheck, storage] = await Promise.all([
+  const [database, ai, stripeCheck, storage, google] = await Promise.all([
     checkDatabase(),
     checkAI(),
     checkStripe(),
     checkStorage().catch((): Check => ({ ok: false, detail: "Could not reach Supabase Storage" })),
+    googleLoginOffered(),
   ]);
   const ok = Object.values(settings).every(Boolean) && database.ok && ai.ok;
   // Phase 2 is reported but does NOT affect `ok` (or the 503) until payments are meant to be live:
@@ -135,7 +154,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, google, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

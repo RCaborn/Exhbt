@@ -90,7 +90,7 @@ export function DraftWait({ words, draftPage }: { words: FinishWords; draftPage:
   }, [run]);
 
   const said = arrived
-    ? "Here's your first draft. We wrote it from your files and nothing else. Check each number, then publish."
+    ? "Here's your first draft. We wrote it from your files. Check each number, then publish."
     : `Step ${step + 1} of ${STEPS.length}: ${STEPS[step]!.label}.`;
 
   return (
@@ -138,7 +138,7 @@ export function DraftWait({ words, draftPage }: { words: FinishWords; draftPage:
         <div className="fin-wait-rest">
           {arrived ? (
             <>
-              <Banner status="info" title="We wrote it from your files and nothing else." description="Check each number, then publish." />
+              <Banner status="info" title="We wrote it from your files." description="Check each number, then publish." />
               <div>
                 <Button label="Open it in the editor" variant="primary" size="lg" href={words.editorHref} />
               </div>

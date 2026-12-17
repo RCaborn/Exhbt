@@ -4,11 +4,11 @@ import { landingAfterSignIn } from "../lib/landing";
 import { buildRoadmap, unlockProjects, waitForResult, waitForStepBuilder } from "./helpers";
 
 // Where someone lands after signing in, and the signed-in nav, under each setting of the portfolio switch
-// (decision 0031, "The structure" and "The switch"; lib/portfolio-kind.ts). At "steps", which is what
-// everyone gets until portfolio first is switched on, every sign-in lands where it always has. At "page"
-// (here only by the development cookie, /dev/portfolio-kind) the three landings are /portfolio and the nav
-// is "Your portfolio" and "Roadmaps". A `next` in the address wins both ways. The last tests are the
-// in-memory store's roadmap prefill, which must do what the Supabase store does.
+// (decision 0031, "The structure" and "The switch"; lib/portfolio-kind.ts). At "steps", the code's default
+// (everyone's until 15 Dec 2026), every sign-in lands where it did before portfolio first. At "page" (live since
+// then, through EXHBT_PORTFOLIO; here only by the development cookie, /dev/portfolio-kind) the three landings
+// are /portfolio and the nav is "Your portfolio" and "Roadmaps". A `next` in the address wins both ways. The
+// last tests are the in-memory store's roadmap prefill, which must do what the Supabase store does.
 
 type Setting = "steps" | "page" | "default";
 // /roadmap sends someone with no roadmap yet on to /roadmap/new, as it always has, so that counts as landing on it.
@@ -108,13 +108,13 @@ async function saidToo(page: Page, e: unknown): Promise<Error> {
 }
 
 test.describe("the rules that decide, run directly", () => {
-  test("landingAfterSignIn: today's places at steps or with Phase 2 off, /portfolio at page with Phase 2 on", () => {
+  test("landingAfterSignIn: /roadmap or /account at steps or with Phase 2 off, /portfolio at page with Phase 2 on", () => {
     for (const phase2 of [true, false]) {
       expect(landingAfterSignIn("log-in", "steps", phase2)).toBe("/roadmap");
       expect(landingAfterSignIn("sign-up", "steps", phase2)).toBe("/account");
       expect(landingAfterSignIn("password", "steps", phase2)).toBe("/account");
     }
-    // Phase 2 off, whatever the setting says: today's places, because there is no portfolio to land on.
+    // Phase 2 off, whatever the setting says: /roadmap or /account, because there is no portfolio to land on.
     expect(landingAfterSignIn("log-in", "page", false)).toBe("/roadmap");
     expect(landingAfterSignIn("sign-up", "page", false)).toBe("/account");
     expect(landingAfterSignIn("password", "page", false)).toBe("/account");

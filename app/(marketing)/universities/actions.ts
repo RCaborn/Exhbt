@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod/v4";
+import { CONTACT_EMAIL } from "@/lib/business";
 import { getStore } from "@/lib/store";
 
 export type LeadState = { ok?: boolean; error?: string; fieldErrors?: Record<string, string> } | undefined;
@@ -30,7 +31,7 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
     await store.createLead(parsed.data);
     await store.logEvent("lead_submitted", null, { institution: parsed.data.institution });
   } catch {
-    return { error: "Something went wrong. Email us at hello@exhbt.co.uk instead." };
+    return { error: `Something went wrong. Email us at ${CONTACT_EMAIL} instead.` };
   }
   return { ok: true };
 }

@@ -17,12 +17,12 @@ export function HowItWorks({ username, fileName, question, slug }: { username: s
   const steps: Step[] = [
     {
       title: "Upload your file",
-      body: "A report, notes, slides or a spreadsheet. Most files are read in your browser.",
+      body: "A report, notes, slides or a spreadsheet. Your browser reads the text out of most files.",
       sketch: <UploadSketch fileName={fileName} />,
     },
     {
       title: "We draft the exhbt",
-      body: "The AI writes a first version from your files and nothing else, and flags any number it can’t find in them.",
+      body: "The AI writes a first version from your files. It’s told to use nothing else, and any number it can’t find in them is flagged.",
       sketch: <DraftSketch question={question} />,
     },
     {
