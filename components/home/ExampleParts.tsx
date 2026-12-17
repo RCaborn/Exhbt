@@ -120,15 +120,43 @@ export function ExamplePicture({ className, pillsClassName, children }: { classN
 }
 
 /**
+ * Home's cropped window must not stop with ticks in it and the note above them cut off (decision 0037): no one can
+ * scroll it back to read the note. So it moves on until the ticks are out of it or, where that would lose the part's
+ * top, back until the note is in it. Only the window moves. Says whether it moved on, which leaves the part higher on
+ * the page. Where the mark has no inert window round it (What is an exhbt), or the window has no ticks, it does nothing.
+ */
+function keepNote(mark: HTMLElement): boolean {
+  const win = mark.closest<HTMLElement>("[inert]");
+  const [note, ticks] = [win?.querySelector("[data-checks-note]"), win?.querySelector("[data-checks]")];
+  if (!win || !note || !ticks) return false;
+  const [w, n, t, m] = [win.getBoundingClientRect(), note.getBoundingClientRect(), ticks.getBoundingClientRect(), mark.getBoundingClientRect()];
+  // The ticks are taken to run on below their list by the outline's scroll margin: a link's underline is drawn below
+  // its line, so an edge just under the list would still show a sliver of it.
+  const margin = parseFloat(getComputedStyle(mark).scrollMarginTop) || 0;
+  const cut = n.top < w.top - 0.5 && t.bottom + margin > w.top && t.top < w.bottom;
+  if (!cut) return false;
+  const down = Math.ceil(t.bottom + margin - w.top);
+  if (m.top - down - margin >= w.top && win.scrollTop + down <= win.scrollHeight - win.clientHeight) {
+    win.scrollTop += down;
+    return true;
+  }
+  win.scrollTop -= Math.ceil(w.top - n.top);
+  return false;
+}
+
+/**
  * The outline round the chosen part: one box round every element example-parts.css names for it, measured in the
  * page's own pixels from the box it is drawn in (its parent, which must be positioned), so it sits right in a zoomed
  * picture and the window clips it as it clips the page. It is measured again whenever that box changes size. Each
  * press brings it into sight, at once and no further than it must: the window first, where Home's is cropped. That
- * window never stops with ticks in it and their note cut off above, since no one can scroll it to read the note.
+ * window is checked for the ticks' note after each press and again whenever it or its page changes size after one (a
+ * phone turned, a window narrowed), when only the window moves (keepNote).
  */
 export function ExampleMark() {
   const { chosen, shown } = useContext(PartsContext);
   const mark = useRef<HTMLSpanElement>(null);
+  // Whether someone has pressed a choice yet: until then a change of size is left to the page.
+  const pressed = useRef(false);
   useLayoutEffect(() => {
     const el = mark.current!;
     const box = el.parentElement!;
@@ -148,30 +176,22 @@ export function ExampleMark() {
       Object.assign(el.style, { top: `${top}px`, left: `${left}px`, width: `${right - left}px`, height: `${bottom - top}px` });
     };
     place();
-    const resized = new ResizeObserver(place);
+    const resized = new ResizeObserver(() => {
+      place();
+      // Laid out again after a press, the window can hold the ticks with their note cut off above them.
+      if (pressed.current) keepNote(el);
+    });
     resized.observe(box);
+    const win = el.closest("[inert]");
+    if (win) resized.observe(win);
     return () => resized.disconnect();
   }, [chosen]);
   useLayoutEffect(() => {
-    if (shown) mark.current!.scrollIntoView({ block: "nearest", behavior: "instant" });
-    // Home's cropped window must not stop with ticks in it and the note above them cut off (decision 0037): no one can
-    // scroll it back to read the note. So it moves on until the ticks are out of it or, where that would lose the
-    // part's top, back until the note is in it.
+    pressed.current = shown > 0;
+    if (!shown) return;
     const el = mark.current!;
-    const win = shown ? el.closest<HTMLElement>("[inert]") : null;
-    const [note, ticks] = [win?.querySelector("[data-checks-note]"), win?.querySelector("[data-checks]")];
-    if (!win || !note || !ticks) return;
-    const [w, n, t, m] = [win.getBoundingClientRect(), note.getBoundingClientRect(), ticks.getBoundingClientRect(), el.getBoundingClientRect()];
-    // The ticks are taken to run on below their list by the outline's scroll margin: a link's underline is drawn below
-    // its line, so an edge just under the list would still show a sliver of it.
-    const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
-    const cut = n.top < w.top - 0.5 && t.bottom + margin > w.top && t.top < w.bottom;
-    if (!cut) return;
-    const down = Math.ceil(t.bottom + margin - w.top);
-    if (m.top - down - margin >= w.top && win.scrollTop + down <= win.scrollHeight - win.clientHeight) {
-      win.scrollTop += down;
-      el.scrollIntoView({ block: "nearest", behavior: "instant" });
-    } else win.scrollTop -= Math.ceil(w.top - n.top);
+    el.scrollIntoView({ block: "nearest", behavior: "instant" });
+    if (keepNote(el)) el.scrollIntoView({ block: "nearest", behavior: "instant" });
   }, [shown]);
   return <span ref={mark} aria-hidden className="example-mark" />;
 }

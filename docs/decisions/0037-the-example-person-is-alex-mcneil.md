@@ -17,12 +17,12 @@ The site never says, in its own voice or in Alex's, that the made-up work is rea
 
 Each place the example shows says what is real and what is made up, in the words Alex approved. The ones passed as props are `demoNotes` in `lib/exhbt.ts`; the rest sit where they show. Only the demo's own places pass them. Never make one a component's default: the same components draw real people's pages.
 
-- **Beside every set of ticks.** The exhbt page's "Can you trust it?" ticks and the tick line under the best piece of work on the portfolio home each take a note (`checksNote` on `ProjectView` and `PortfolioHome`, off unless passed), drawn just above the ticks in the same part. The demo passes it wherever they show: `/demo` and each `/demo/<slug>`, Home in every look, the guide, What is an exhbt, the universities page and Add an exhbt. In the picture put together as it is scrolled into view (decision 0036) the note belongs to the ticks' part, so it arrives with them. On a phone, Home's picture is a cropped window no one can scroll, so a press never leaves ticks in it with their note cut off above (`ExampleMark`).
+- **Beside every set of ticks.** The exhbt page's "Can you trust it?" ticks and the tick line under the best piece of work on the portfolio home each take a note (`checksNote` on `ProjectView` and `PortfolioHome`, off unless passed), drawn just above the ticks in the same part. The demo passes it wherever they show: `/demo` and each `/demo/<slug>`, Home in every look, the guide, What is an exhbt, the universities page and Add an exhbt. In the picture put together as it is scrolled into view (decision 0036) the note belongs to the ticks' part, so it arrives with them. On a phone, Home's picture is a cropped window no one can scroll, so after each press, and again when the window or its page changes size after one, the window is moved so that it shows no ticks with their note cut off above (`ExampleMark`).
 - **Beside each picture, and in its label.** A picture is inert and hidden from screen readers, so its label ends with a note too.
 - **On the skill radar.** Its note says the target job and the levels are made up.
 - **In search results and link previews.** The descriptions of `/demo` and `/demo/<slug>`, and the preview card's line, say what is made up.
 
-`e2e/example-notes.spec.ts` checks the notes word for word, that each set of ticks has one beside it, and that Home's cropped window never shows the ticks without it.
+`e2e/example-notes.spec.ts` checks the notes word for word and that each set of ticks has one beside it. In Home's cropped window it checks every move between the parts at 412 wide, and a press followed by a phone turned or a window narrowed, at the two sizes where that once cut the note off.
 
 ## Only approved words name Alex
 
