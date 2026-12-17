@@ -7,7 +7,7 @@ import { LONG_NAME, SAMPLE, devEnabled } from "../sample";
  * The link preview of the dev page's sample exhbt (/dev/finish): the real picture, drawn by the real renderer
  * (projectCard in lib/og/card.tsx) with the fields the live route passes
  * (app/(portfolio)/p/[username]/[slug]/preview.png/route.tsx). The live route reads a portfolio from the
- * database; this one reads the demo instead. A route handler sits under no layout, so it carries the gate itself.
+ * database; this one reads the made-up sample (../sample.ts) instead. A route handler sits under no layout, so it carries the gate itself.
  */
 export const dynamic = "force-dynamic";
 

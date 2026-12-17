@@ -1,14 +1,15 @@
 import { BILLING_PERIODS, ENTITLEMENTS, PLAN_NAMES, priceEach, type Plan } from "@/lib/entitlements";
-import { demoExhbts, demoOwner, demoPortfolio } from "@/lib/exhbt";
+import { fictionalExhbts, fictionalOwner, fictionalPortfolio } from "@/lib/exhbt/fictional";
 import { APP_HOST, portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { canClaimUsername, canCreateExhbt, canPublish } from "@/lib/plan-rules";
 import type { ExhbtRecord } from "@/lib/store";
 
 /**
  * Everything the App screen says that is a fact about the product or the person: the plan's
- * figures, names and reasons from lib/entitlements.ts and lib/plan-rules.ts, her address from
- * lib/hosts.ts, her exhbts from the demo (lib/exhbt.ts). Built on the server and handed to the
- * screen as plain data, so no figure is typed into prose and none can drift from the product.
+ * figures, names and reasons from lib/entitlements.ts and lib/plan-rules.ts, the address from
+ * lib/hosts.ts, the made-up person and exhbts from lib/exhbt/fictional.ts. Built on the server and
+ * handed to the screen as plain data, so no figure is typed into prose and none can drift from the
+ * product.
  */
 
 /** The plan each state of the screen is on: a new account is on Free; with four exhbts she is on Max. */
@@ -33,7 +34,7 @@ export type TileWords = {
   status: TileStatus;
   /** Its own link (name.exhbt.co.uk/slug) once live; null for a draft. */
   link: string | null;
-  /** The made-up person's real public page for it, on this site. */
+  /** Where "View it" goes (WithWork.tsx): /demo/<slug>. */
   viewHref: string;
 };
 
@@ -101,7 +102,7 @@ const records = (n: number): ExhbtRecord[] =>
   Array.from({ length: n }, (_, i) => ({
     id: `sample-${i}`,
     userId: "sample",
-    doc: demoExhbts[i % demoExhbts.length]!.doc,
+    doc: fictionalExhbts[i % fictionalExhbts.length]!.doc,
     published: null,
     status: "draft",
     slug: null,
@@ -136,14 +137,14 @@ function changeTo(plan: "free" | "premium" | "max", total: number, live: number)
 }
 
 export function appWords(): AppWords {
-  const name = demoOwner.name;
+  const name = fictionalOwner.name;
   const tiles: TileWords[] = WORK.map(({ slug, status }) => {
-    const e = demoExhbts.find((x) => x.slug === slug)!;
+    const e = fictionalExhbts.find((x) => x.slug === slug)!;
     return {
       slug,
       title: e.doc.title,
       status,
-      link: status === "live" ? portfolioUrl(demoOwner.username, slug) : null,
+      link: status === "live" ? portfolioUrl(fictionalOwner.username, slug) : null,
       viewHref: `/demo/${slug}`,
     };
   });
@@ -152,23 +153,23 @@ export function appWords(): AppWords {
   const room = canCreateExhbt(WORK_PLAN, records(used));
   const publish = canPublish(FIRST_RUN_PLAN, [], "first");
   const address = canClaimUsername(FIRST_RUN_PLAN);
-  const example = demoExhbts[0]!;
+  const example = fictionalExhbts[0]!;
   return {
     person: {
       name,
       first: name.split(" ")[0]!,
-      email: `${demoOwner.username}@example.com`,
-      username: demoOwner.username,
-      host: portfolioHost(demoOwner.username),
+      email: `${fictionalOwner.username}@example.com`,
+      username: fictionalOwner.username,
+      host: portfolioHost(fictionalOwner.username),
       initials: name
         .split(/\s+/)
         .map((w) => w[0])
         .join("")
         .slice(0, 2),
-      headline: demoPortfolio.person.headline,
+      headline: fictionalPortfolio.person.headline,
     },
     ownerUrl: `${APP_HOST}/portfolio`,
-    exampleUrl: portfolioUrl(demoOwner.username, example.slug),
+    exampleUrl: portfolioUrl(fictionalOwner.username, example.slug),
     firstRun: {
       plan: PLAN_NAMES[FIRST_RUN_PLAN],
       draftNote: `On ${PLAN_NAMES[FIRST_RUN_PLAN]}, your exhbt is a draft only you can see.${publish.ok ? "" : ` ${publish.reason}`}`,

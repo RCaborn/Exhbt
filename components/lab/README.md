@@ -61,7 +61,7 @@ Inside the lab the site's `--radius` and `--radius-sm` are re-pointed at the the
 
 - `Frame` (`Frame.tsx`): a person's page in the site's real browser frame. The one thing in the flow of a page that casts a shadow.
 - `PersonPage` (`LabFrame.tsx`): puts a person's own page back under today's theme and tokens. `Frame` uses it. A person's page is never restyled by the lab.
-- `SampleExhbt`, `SamplePortfolio`, `sample`, `lookOf`, `exhbtOf`, `sectionsAll` (`samples.tsx`): the made-up person from `/demo`, drawn by the real `ProjectView` and `PortfolioHome` in any of the eight looks.
+- `SampleExhbt`, `SamplePortfolio`, `sample`, `lookOf`, `exhbtOf`, `sectionsAll` (`samples.tsx`): the lab's made-up person (`lib/exhbt/fictional.ts`, never the site's example on `/demo`), drawn by the real `ProjectView` and `PortfolioHome` in any of the eight looks.
 - `Address` (`samples.tsx`): a person's address as a line of type, the name in jade (`nameClass="text-mint"` on ink), with its one place to break after the name's dot. At display size an address without it breaks inside a word.
 - `Today` (`LabFrame.tsx`): wraps a sample of the site as it is now, for a comparison.
 

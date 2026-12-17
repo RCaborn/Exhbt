@@ -22,7 +22,7 @@ export type FinishWords = {
   checkedOn: string;
   /** The file the work is attached as, if any. */
   evidence: string | null;
-  /** The live exhbt, for "View it" (the sample's own page, /demo/<slug>). */
+  /** The live exhbt, for "View it": /demo/<slug>. */
   viewHref: string;
   /** "Your portfolio", "Add your next exhbt" and "Open it in the editor": the lab's own states. */
   portfolioHref: string;

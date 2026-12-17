@@ -2,7 +2,7 @@
 
 import { createContext, use, useMemo, useState } from "react";
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
-import { demoPortfolio } from "@/lib/exhbt";
+import { fictionalPortfolio } from "@/lib/exhbt/fictional";
 import { nameState, type NameState } from "./address";
 
 /**
@@ -10,9 +10,10 @@ import { nameState, type NameState } from "./address";
  * eight looks, the closing band). Nothing is sent or stored: it lives in this page's memory and is
  * gone on reload.
  *
- * Until a name gives an address lib/hosts.ts would accept, every picture shows the made-up person
- * exactly as the live home page does (`demoPortfolio.person`), so a promoted page with an empty
- * field draws what the golden copies hold.
+ * Until a name gives an address lib/hosts.ts would accept, every picture shows the lab's made-up
+ * person (`fictionalPortfolio.person`, lib/exhbt/fictional.ts) as it is. Promoted into Home, the page
+ * takes the demo's person (lib/exhbt.ts) instead, so that with an empty field it draws what the golden
+ * copies hold.
  */
 type HomeName = NameState & {
   /** What is in the field, as typed. */
@@ -32,7 +33,7 @@ export function HomeNameProvider({ children }: { children: React.ReactNode }) {
   const [typed, setTyped] = useState("");
   const value = useMemo<HomeName>(() => {
     const state = nameState(typed);
-    const base = demoPortfolio.person;
+    const base = fictionalPortfolio.person;
     const yours = state.address !== null;
     return {
       ...state,

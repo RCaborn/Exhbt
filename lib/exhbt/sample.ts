@@ -1,8 +1,8 @@
 import { normaliseDoc, SCHEMA_VERSION, text, type Chart, type ExhbtDoc, type ExhbtDocV1, type Section } from "./blocks";
 
 /**
- * Fictional exhbts, for development, previews and tests (app/dev/portfolio). Same fictional
- * person as the demo portfolio. Never shown as real work.
+ * Fictional exhbts, for development, previews and tests (app/dev/portfolio). The same made-up
+ * person as lib/exhbt/fictional.ts, which the design lab and /dev/finish draw. Never shown as real work.
  */
 
 /**
