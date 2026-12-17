@@ -1,5 +1,7 @@
+import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeNext, supabaseServer } from "@/lib/auth";
+import { forgetCodeVerifiers } from "@/lib/google-login";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -12,22 +14,30 @@ import { getStore } from "@/lib/store";
  * in the browser that started it, so a roadmap `next` goes back to, made signed out here, goes with the account first
  * (keepRoadmapFor). Today only Google lands here (the emails' links go to /auth/confirm), so a failure goes to Log in
  * as `error=google`, with `next` kept: Log in's notice for a link that no longer works would not be true of it.
+ *
+ * On every way out, with a code or without one (the person turned Google down) and whether the exchange worked or not,
+ * it deletes the cookies that held the log-in's one-time code (forgetCodeVerifiers in lib/google-login.ts): Supabase
+ * deletes only the one it read, and only when the log-in works.
  */
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
-  const code = url.searchParams.get("code");
   const next = safeNext(url.searchParams.get("next"), landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
-  const failed = () => NextResponse.redirect(new URL(`/login?${new URLSearchParams({ error: "google", next })}`, url.origin));
-  if (!code) return failed();
-
-  const sb = await supabaseServer();
-  const { data, error } = await sb.auth.exchangeCodeForSession(code);
-  if (error || !data.user?.email) return failed();
+  const user = await loggedIn(url.searchParams.get("code"));
+  forgetCodeVerifiers(await cookies());
+  if (!user) return NextResponse.redirect(new URL(`/login?${new URLSearchParams({ error: "google", next })}`, url.origin));
 
   const store = getStore();
-  await keepRoadmapFor(data.user.email, next, data.user.id);
-  await store.claimPendingRoadmaps(data.user.email, data.user.id);
-  await store.logEvent("signup_completed", data.user.id);
-  await recordReferralFromCookie(data.user.id, data.user.created_at ?? null);
+  await keepRoadmapFor(user.email, next, user.id);
+  await store.claimPendingRoadmaps(user.email, user.id);
+  await store.logEvent("signup_completed", user.id);
+  await recordReferralFromCookie(user.id, user.created_at ?? null);
   return NextResponse.redirect(new URL(next, url.origin));
+}
+
+/** The account the code logs in to, with the session started; null with no code or when the exchange fails. */
+async function loggedIn(code: string | null): Promise<{ id: string; email: string; created_at?: string } | null> {
+  if (!code) return null;
+  const { data, error } = await (await supabaseServer()).auth.exchangeCodeForSession(code);
+  const email = data.user?.email;
+  return !error && data.user && email ? { id: data.user.id, email, created_at: data.user.created_at } : null;
 }
