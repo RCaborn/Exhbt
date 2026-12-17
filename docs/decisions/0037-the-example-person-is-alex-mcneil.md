@@ -36,9 +36,9 @@ The example address is alex-mcneil.exhbt.co.uk. "alex-mcneil" is in `CLAIM_RESER
 
 The design lab and `/dev/finish` draw a made-up person from their own fixture (`lib/exhbt/fictional.ts`), so lab work never carries Alex's name. The Phase 1 card's `exampleExhbt`, which no page draws, keeps its made-up author. Earlier decisions that name the old example person are records and stay as they are.
 
-## Left for the next step
+## The goldens
 
-The goldens for the pictures change with the content: the `demo-*` layout goldens under the new slugs (`e2e/layout-parity.spec.ts`), and the portfolio goldens `demo`, `what-is-an-exhbt` and `home-look-*` (`e2e/portfolio-parity.spec.ts`). They are re-recorded with the founder's OK and added to check:protected's allowed entries, and the old `demo-*` goldens go then.
+The goldens that draw the example changed with it, and were recorded again with the founder's OK: the founder asked on 16 Dec 2026 for the site's examples to be Alex's, and on 17 Dec 2026 said "Alex approved it". They are the four exhbt goldens under the new slugs, `demo-small-planets`, `demo-power-demand`, `demo-volunteer-rota` and `demo-galaxy-distances` (`e2e/layout-parity.spec.ts`), with the old slugs' goldens deleted, and the portfolio goldens `demo`, `what-is-an-exhbt` and the eight `home-look-*` (`e2e/portfolio-parity.spec.ts`). No other golden changed. `ALLOWED` in `scripts/check-protected.mjs` records the sign-off and holds each of these files to the copy recorded.
 
 ## Undoing it
 
