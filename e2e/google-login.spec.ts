@@ -11,6 +11,7 @@ import {
   KEEP_ANSWER_MS,
   KEEP_FAILURE_MS,
   SETTINGS_TIMEOUT_MS,
+  startGoogleLogin,
   supabaseCookies,
 } from "../lib/google-login";
 import { landingAfterSignIn } from "../lib/landing";
@@ -124,6 +125,38 @@ test("an answer is kept for ten minutes and a failure, as no Google, for one; th
   expect(asks).toBe(4);
 });
 
+test("what the keeper last heard is on, off or no answer, from the same kept answer as the button, asked no more often", async () => {
+  let clock = 0;
+  let asks = 0;
+  const keep = answerKeeper(() => clock);
+  const answer = (value: boolean | null) => async () => {
+    asks += 1;
+    return value;
+  };
+
+  expect(await keep.answer(answer(true))).toBe("on");
+  // The button reads the same kept answer, so neither asks again.
+  expect(await keep(answer(false))).toBe(true);
+  expect(await keep.answer(answer(false))).toBe("on");
+  expect(asks).toBe(1);
+  clock += KEEP_ANSWER_MS;
+  expect(await keep.answer(answer(false))).toBe("off");
+  expect(await keep(answer(true))).toBe(false);
+  expect(asks).toBe(2);
+  clock += KEEP_ANSWER_MS;
+  // A failure is no answer, and no Google, for a minute.
+  expect(await keep.answer(answer(null))).toBe("no answer");
+  expect(await keep(answer(true))).toBe(false);
+  expect(asks).toBe(3);
+  clock += KEEP_FAILURE_MS - 1;
+  expect(await keep.answer(answer(true))).toBe("no answer");
+  expect(asks).toBe(3);
+  clock += 1;
+  expect(await keep(answer(true))).toBe(true);
+  expect(await keep.answer(answer(null))).toBe("on");
+  expect(asks).toBe(4);
+});
+
 test("without Supabase, the button's post goes back to Log in with error=google, next kept when it stays on the site", async ({ request, baseURL }) => {
   // As a browser posts the form: with this site's own Origin.
   const own = new URL(baseURL!).origin;
@@ -180,10 +213,12 @@ test("without Supabase, neither log-in page shows Google or the divider under it
   }
 });
 
-test("/api/health reports google: false here, where there is no Supabase", async ({ request }) => {
+test("/api/health reports google: false and googleAnswer: no answer here, where there is no Supabase", async ({ request }) => {
   // It answers 503 here (no database), so read the body and ignore the status.
-  const body = (await (await request.get("/api/health")).json()) as { google?: unknown };
+  const body = (await (await request.get("/api/health")).json()) as { google?: unknown; googleAnswer?: unknown };
   expect(body.google).toBe(false);
+  // This server never asks Supabase: it has none.
+  expect(body.googleAnswer).toBe("no answer");
 });
 
 /** A browser's cookies, standing in for Next's cookies(): setting a cookie with maxAge 0, or deleting it, takes it away. */
@@ -282,6 +317,39 @@ test("Google's start and return work through Supabase's own libraries as the rou
       expect([...jar.keys()]).toEqual([]);
     }
   }
+});
+
+test("the start the route makes once Supabase says Google is on: the settings are the only network call, the browser goes to Supabase's /authorize with the callback on the request's own host, and the code verifier lasts an hour", async () => {
+  // The live path, which this server (no Supabase) can't take: the gate as googleLoginOffered in
+  // lib/google-login-server.ts asks it (its keeper's answer from Supabase's settings, which must be "on"), then the start
+  // as app/auth/google/route.ts makes it (startGoogleLogin over Supabase's server client, as supabaseServer() in
+  // lib/auth.ts builds it), over a stand-in for the request's cookies. The stand-in network answers the settings call
+  // as Supabase does with Google on; any other call fails.
+  const SUPABASE = "https://project.supabase.co";
+  const SETTINGS = `${SUPABASE}/auth/v1/settings`;
+  const calls: string[] = [];
+  const network: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    calls.push(`${init?.method ?? "GET"} ${url}`);
+    if (url !== SETTINGS) throw new TypeError(`no network here: ${url}`);
+    return new Response(JSON.stringify({ external: { google: true, email: true } }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+
+  const keeper = answerKeeper();
+  expect(await keeper.answer(() => askSupabaseSettings(SUPABASE, "anon-key", network))).toBe("on");
+
+  const { jar, store } = cookieJar();
+  const client = createServerClient(SUPABASE, "anon-key", { global: { fetch: network }, cookies: supabaseCookies(store) });
+  const url = await startGoogleLogin(client, "https://app.exhbt.co.uk", "/roadmap/abc?view=projects");
+  expect(calls, "the settings, and nothing for the start").toEqual([`GET ${SETTINGS}`]);
+
+  const to = new URL(url!);
+  expect(to.origin + to.pathname).toBe(`${SUPABASE}/auth/v1/authorize`);
+  expect(to.searchParams.get("provider")).toBe("google");
+  expect(to.searchParams.get("redirect_to")).toBe("https://app.exhbt.co.uk/auth/callback?next=%2Froadmap%2Fabc%3Fview%3Dprojects");
+  // The verifier the callback reads: an hour exactly, not Supabase's 400 days.
+  expect(CODE_VERIFIER_MAX_AGE).toBe(3600);
+  expect(jar.get("sb-project-auth-token-code-verifier")?.options.maxAge).toBe(3600);
 });
 
 /**

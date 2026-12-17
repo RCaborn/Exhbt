@@ -278,8 +278,8 @@ test.describe("The figure route, with the exhbt stored as the live database stor
 });
 
 // Each editor has its own copy of the offer (components/exhbt-editor/BackupOffer.tsx, components/editor/Editor.tsx), so
-// the test runs in both: the edit-on-page editor, which this suite's server serves, and the classic editor, which is
-// what everyone gets until the new one is switched on (keepClassic sets the development cookie that serves it).
+// the test runs in both: the edit-on-page editor, which everyone gets and this suite's server serves, and the classic
+// editor, the way back (keepClassic sets the development cookie that serves it).
 test.describe("The editor, with the exhbt stored as the live database stores it", () => {
   for (const editor of ["page", "classic"] as const) test(`the ${editor === "page" ? "new" : "classic"} editor: a copy kept in the browser that holds the same data is not offered back; one that differs is`, async ({ page }) => {
     if (editor === "classic") await keepClassic(page);

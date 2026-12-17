@@ -874,7 +874,7 @@ test.describe("Each new layout in the editor", () => {
 // marks, a source with no address), so a person there could pick one and never be able to publish. It therefore
 // never offers them: its picker lists the three of decision 0024 (CLASSIC_FORMATS), plus the exhbt's own layout
 // when that is already one of the four. Every test here pins the classic editor for its browser
-// (/dev/editor?kind=classic stands in for EXHBT_EDITOR), which is the state the live site ships in (DEFAULT_EDITOR).
+// (/dev/editor?kind=classic stands in for EXHBT_EDITOR=classic, which puts everyone on the live site back on it).
 test.describe("The classic editor and the four layouts", () => {
   const CLASSIC_READY = '[data-editor="classic"] [data-ready=true]';
   const NEW_READY = '[data-editor="page"][data-ready="true"]';
