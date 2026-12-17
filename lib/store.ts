@@ -773,10 +773,11 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
 
 /**
  * The keys in an event's props that point back to a person or to something of theirs (audit Z4): an IP hash (or the
- * user id or `roadmap:<id>` kept in its place), an exhbt, a file and a roadmap. Deleting an account takes them out of
+ * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap and a Stripe subscription (the plan
+ * confirmation's events: plan_confirmation_emailed and plan_confirmation_failed). Deleting an account takes them out of
  * its events, which stay for the counts with no user.
  */
-const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId"] as const;
+const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription"] as const;
 
 type EventRow = { id: number; name: string; props: Record<string, unknown> | null; created_at: string };
 
@@ -1174,8 +1175,9 @@ function supabaseStore(): Store {
       // referrer keeps what they earned.
       check(await db.from("referrals").delete().eq("referred_id", userId).eq("status", "pending"));
       // Usage events stay for the counts, with nothing in them that points back to this person (audit Z4): the keys
-      // naming an IP hash, an exhbt, a file or a roadmap come out here, before the cascade clears user_id (on delete set
-      // null), after which they could not be found. AI calls keep only the step, model, tokens and cost.
+      // naming an IP hash, an exhbt, a file, a roadmap or a Stripe subscription come out here (IDENTIFYING_EVENT_KEYS),
+      // before the cascade clears user_id (on delete set null), after which they could not be found. AI calls keep only
+      // the step, model, tokens and cost.
       await sbStripEventKeys(db, await sbEventsOf(db, userId), IDENTIFYING_EVENT_KEYS);
       const { error } = await db.auth.admin.deleteUser(userId);
       if (error) throw new Error(error.message);

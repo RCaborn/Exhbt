@@ -241,8 +241,12 @@ test.describe("What a deleted account leaves in the usage events", () => {
           // Where the user id or a roadmap stands in for the IP hash (app/(app)/portfolio/actions.ts, lib/ai-failures.ts).
           { name: "username_claimed", mine: true, props: { ipHash: userId, changed: false } },
           { name: "roadmap_failed", mine: true, props: { ipHash: "roadmap:r-mine", roadmapId: "r-mine", reason: "timeout" } },
-          // Someone else's event keeps its keys.
+          // The plan confirmation's events name the Stripe subscription (lib/plan-confirmation.ts).
+          { name: "plan_confirmation_emailed", mine: true, props: { plan: "premium", subscription: "sub_mine", claim: "claim-mine" } },
+          { name: "plan_confirmation_failed", mine: true, props: { plan: "max", subscription: "sub_mine_max", reason: "error" } },
+          // Someone else's events keep their keys.
           { name: "file_uploaded", props: { fileId: "file-other", kind: "source", bytes: 7, mime: "text/csv" } },
+          { name: "plan_confirmation_emailed", props: { plan: "premium", subscription: "sub_other", claim: "claim-other" } },
         ],
         aiCalls: [{ step: "exhbt_draft", mine: true }],
       },
@@ -257,7 +261,10 @@ test.describe("What a deleted account leaves in the usage events", () => {
       { name: "exhbt_drafted", userId: null, props: { unverified: 0, files: 1, tag }, at: expect.any(String) },
       { name: "username_claimed", userId: null, props: { changed: false, tag }, at: expect.any(String) },
       { name: "roadmap_failed", userId: null, props: { reason: "timeout", tag }, at: expect.any(String) },
+      { name: "plan_confirmation_emailed", userId: null, props: { plan: "premium", claim: "claim-mine", tag }, at: expect.any(String) },
+      { name: "plan_confirmation_failed", userId: null, props: { plan: "max", reason: "error", tag }, at: expect.any(String) },
       { name: "file_uploaded", userId: null, props: { fileId: "file-other", kind: "source", bytes: 7, mime: "text/csv", tag }, at: expect.any(String) },
+      { name: "plan_confirmation_emailed", userId: null, props: { plan: "premium", subscription: "sub_other", claim: "claim-other", tag }, at: expect.any(String) },
     ]);
     expect(JSON.stringify(left)).not.toContain(email);
     // The AI call stays for the costs, with no user.
