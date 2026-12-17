@@ -161,9 +161,10 @@ test.describe("Privacy policy and terms", () => {
     const deletion = page.getByText(/deleting your account cancels the plan with Stripe first/);
     await expect(deletion).toContainText("If you pay for a plan, deleting your account cancels the plan with Stripe first, so it won’t renew.");
     await expect(deletion).toContainText("If Stripe can’t cancel it, we delete nothing and the Account page tells you what to do.");
-    // What deletion takes out of the usage events that stay (IDENTIFYING_EVENT_KEYS in lib/store.ts).
+    // What deletion takes out of the account's own usage events, which stay (IDENTIFYING_EVENT_KEYS in lib/store.ts). It
+    // is said of those alone: events recorded under another account, or none, are not changed (deleteUserData).
     await expect(deletion).toContainText(
-      "Usage events stay for our counts, without the link to your account and without any IP address hash or any reference to your exhbts, files, roadmaps or Stripe subscription.",
+      "The usage events recorded under your account stay for our counts, without the link to it and without any IP address hash or any reference to an exhbt, file, roadmap or Stripe subscription.",
     );
     // The download's usage history (exportUserData's usageEvents and aiUsage), in the Account page's words.
     await expect(page.getByText(/You can download your account data/)).toContainText(
