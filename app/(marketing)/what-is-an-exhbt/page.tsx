@@ -103,6 +103,7 @@ export default function WhatIsAnExhbt() {
                 doc={example.doc}
                 owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline }}
                 checkedOn={example.checkedOn}
+                checksNote={demoNotes.ticks}
                 headingLevel="h2"
               />
               <ExampleMark />
@@ -197,6 +198,7 @@ export default function WhatIsAnExhbt() {
                 // The top of the page and the best work, uncropped; the whole page is on /demo.
                 sections={["featured"]}
                 tiles={demoPortfolio.tiles}
+                checksNote={demoNotes.featuredTicks}
               />
             </Preview>
             <p className="mt-3 text-sm text-graphite">{demoNotes.portfolioPicture}</p>

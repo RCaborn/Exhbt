@@ -22,8 +22,9 @@ const MELT = "home-look";
  * portfolio's page (lib/exhbt.ts), in a browser frame at its address, and a radio group of looks above it
  * that restyles the page (the same `themeStyle` variables a live portfolio uses). The looks are read from
  * `PORTFOLIO_THEMES` by position and drawn from `themeStyle`, so a change to the list or its shape
- * doesn't need this file to change. `labelNote` ends the picture's label, which screen readers read: the
- * demo's note that its person is real and the rest is made up.
+ * doesn't need this file to change. `checksNote` is passed on to the page, which draws it above the tick of
+ * the best piece of work, and `labelNote` ends the picture's label, which screen readers read: the demo's
+ * notes that its person is real and the rest is made up.
  *
  * It is the hero's picture, on white (decision 0033, beat one: the product in the first screen), and the
  * only portfolio on Home: e2e/portfolio-parity.spec.ts compares it against golden copies in each look,
@@ -47,12 +48,15 @@ export function LookPreview({
   projects,
   tiles,
   sections,
+  checksNote,
   labelNote,
 }: {
   person: PortfolioPerson;
   projects: HomeProject[];
   tiles: Tiles;
   sections: SectionKey[];
+  /** PortfolioHome's note above the best piece of work's tick, passed on (the demo's). */
+  checksNote: string;
   labelNote: string;
 }) {
   const looks = PORTFOLIO_THEMES.slice(0, LOOKS_SHOWN);
@@ -134,7 +138,7 @@ export function LookPreview({
           windowRef={page}
           windowStyle={{ height, background: theme.palette.ground }}
         >
-          <PortfolioHome person={person} theme={theme} projects={projects} featuredId={null} sections={sections} tiles={tiles} />
+          <PortfolioHome person={person} theme={theme} projects={projects} featuredId={null} sections={sections} tiles={tiles} checksNote={checksNote} />
         </Preview>
       </div>
     </div>

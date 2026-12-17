@@ -130,6 +130,7 @@ function Sections() {
               featuredId={null}
               sections={["featured"]}
               tiles={demoPortfolio.tiles}
+              checksNote={demoNotes.featuredTicks}
             />
           </Preview>
           <p className="mt-3 text-sm text-graphite">{demoNotes.portfolioPicture}</p>

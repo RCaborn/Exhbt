@@ -404,6 +404,16 @@ export const CV_PROJECT_LINE = "Final-year project on finding small test planets
  * own places pass them: never make one a component's default, because the same components draw real people's pages.
  */
 export const demoNotes = {
+  /**
+   * Above the ticks of an example exhbt (ProjectView's `checksNote`): /demo/<slug>, Home, the guide, What is an exhbt
+   * and the Chooser. Above, not below, so any crop that shows a tick shows the note.
+   */
+  ticks: "Example: Alex is real, but this project, its numbers and these ticks are made up.",
+  /**
+   * Above "See how I did it" and the tick line of the portfolio home's best piece of work (PortfolioHome's
+   * `checksNote`): /demo, Home's look picture, What is an exhbt and the universities page.
+   */
+  featuredTicks: "Example: Alex is real, but this project, its numbers and its checks are made up.",
   /** Under a picture of the portfolio home (What is an exhbt, the universities page). */
   portfolioPicture: "Example: Alex McNeil and the physics degree are real. The address is only an example, and the rest is made up.",
   /** Ends the label (read by screen readers) of a picture of the portfolio home. */

@@ -163,6 +163,7 @@ export default async function Home() {
               tiles={demoPortfolio.tiles}
               // The top of the page and the best work: the whole page is a click away on /demo.
               sections={["featured"]}
+              checksNote={demoNotes.featuredTicks}
               labelNote={demoNotes.portfolioLabel}
             />
             <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[0.95rem] text-graphite">
@@ -225,6 +226,7 @@ export default async function Home() {
                 doc={featured!.doc}
                 owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline, homeHref: "/demo" }}
                 checkedOn={featured!.checkedOn}
+                checksNote={demoNotes.ticks}
                 headingLevel="h2"
               />
               <ExampleMark />

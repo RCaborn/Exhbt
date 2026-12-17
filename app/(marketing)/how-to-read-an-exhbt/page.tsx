@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ProjectView } from "@/components/portfolio/ProjectView";
-import { demoExhbts, demoOwner } from "@/lib/exhbt";
+import { demoExhbts, demoNotes, demoOwner } from "@/lib/exhbt";
 import { LIMITS } from "@/lib/exhbt/blocks";
 import { JOB_LINKS_LIVE } from "@/lib/entitlements";
 import { marketingMetadata } from "@/lib/seo";
@@ -90,6 +90,7 @@ function Guide() {
             doc={example.doc}
             owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline }}
             checkedOn={example.checkedOn}
+            checksNote={demoNotes.ticks}
             headingLevel="h2"
           />
         </div>

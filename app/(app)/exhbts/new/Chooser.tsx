@@ -236,7 +236,13 @@ function WhereItEndsUp({ where }: { where: Where }) {
           crop="max-h-64"
           className="add-example"
         >
-          <ProjectView doc={example.doc} owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline }} checkedOn={example.checkedOn} headingLevel="h2" />
+          <ProjectView
+            doc={example.doc}
+            owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline }}
+            checkedOn={example.checkedOn}
+            checksNote={demoNotes.ticks}
+            headingLevel="h2"
+          />
         </Preview>
       </Grid>
     </Section>

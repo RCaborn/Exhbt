@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { DemoBar } from "@/components/site/DemoBar";
 import { ProjectPager } from "@/components/portfolio/ProjectNav";
 import { ProjectView } from "@/components/portfolio/ProjectView";
-import { demoExhbts, demoOwner } from "@/lib/exhbt";
+import { demoExhbts, demoNotes, demoOwner } from "@/lib/exhbt";
 import { marketingMetadata } from "@/lib/seo";
 
 export function generateStaticParams() {
@@ -20,7 +20,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 /**
  * One exhbt opened from the demo portfolio, drawn by the real exhbt page (ProjectView, decision 0022)
  * in the frame a live one sits in: a white column, the previous and next below. The work itself
- * isn't attached, because the project is made up, so there's no "See the work" button.
+ * isn't attached, because the project is made up, so there's no "See the work" button. Its ticks are
+ * made up too, and the note above them says so.
  */
 export default async function DemoExhbt({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -38,6 +39,7 @@ export default async function DemoExhbt({ params }: { params: Promise<{ slug: st
           doc={e.doc}
           owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline, homeHref: "/demo" }}
           checkedOn={e.checkedOn}
+          checksNote={demoNotes.ticks}
           headingLevel="h1"
         />
         <ProjectPager base="/demo" prev={demoExhbts[i - 1]} next={demoExhbts[i + 1]} />

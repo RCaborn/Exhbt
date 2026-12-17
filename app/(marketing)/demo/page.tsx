@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { DemoBar } from "@/components/site/DemoBar";
-import { demoHomeProjects, demoPortfolio } from "@/lib/exhbt";
+import { demoHomeProjects, demoNotes, demoPortfolio } from "@/lib/exhbt";
 import { marketingMetadata, marketingUrl } from "@/lib/seo";
 
 export const metadata: Metadata = marketingMetadata("demo");
 
 /**
  * The example portfolio (lib/exhbt.ts), drawn by the real portfolio home (`PortfolioHome`, decision 0016) in the
- * default look, with a bar above it saying what is real and what is made up. Its exhbts open at /demo/<slug>, drawn
- * by the real exhbt page.
+ * default look, with a bar above it saying what is real and what is made up, and a note above the best piece of
+ * work's tick. Its exhbts open at /demo/<slug>, drawn by the real exhbt page.
  */
 export default function DemoPortfolio() {
   return (
@@ -25,6 +25,7 @@ export default function DemoPortfolio() {
         sections={demoPortfolio.sections}
         tiles={demoPortfolio.tiles}
         pageUrl={marketingUrl("/demo")}
+        checksNote={demoNotes.featuredTicks}
       />
     </>
   );
