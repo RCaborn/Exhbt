@@ -67,7 +67,7 @@ export async function startCheckout(plan: PaidPlan, form: FormData) {
     const problem = checkoutPriceProblem(plan, {
       active: priceObj.active,
       type: priceObj.type,
-      recurring: priceObj.recurring ? { interval: priceObj.recurring.interval } : null,
+      recurring: priceObj.recurring ? { interval: priceObj.recurring.interval, intervalCount: priceObj.recurring.interval_count } : null,
     });
     if (problem) redirect(errorUrl(problem));
     const session = await stripe().checkout.sessions.create({
