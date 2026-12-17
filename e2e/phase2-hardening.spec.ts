@@ -199,8 +199,10 @@ test.describe("Privacy policy and terms", () => {
     const entry = page.locator("p").filter({ hasText: "cf_clearance" });
     await expect(entry).toHaveCount(1);
     await expect(entry).toContainText("Bot check (cf_clearance).");
-    await expect(entry).toContainText("Cloudflare, which keeps bots off the site, checks browsers automatically and may set this cookie when yours passes.");
-    await expect(entry).toContainText("It tells Cloudflare the check was passed, so the check isn’t repeated.");
+    await expect(entry).toContainText("Cloudflare, which keeps bots off the site, checks browsers automatically and may set this cookie as part of that check.");
+    // What the cookie records, and that it spares a browser the check again, are not claimed: no source we hold says either.
+    await expect(entry).not.toContainText("when yours passes");
+    await expect(entry).not.toContainText("the check isn’t repeated");
     await expect(entry).toContainText("It is set for every exhbt.co.uk address, portfolio addresses included, and the page’s own scripts can’t read it.");
     await expect(entry).toContainText("It lasts up to a year.");
     await expect(entry).toContainText("This is a security cookie that Cloudflare sets as part of running the site, so like our own cookies it is strictly necessary.");

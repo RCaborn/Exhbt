@@ -409,10 +409,10 @@ const DOCS: Record<string, Doc> = {
         <h2>Cloudflare&rsquo;s security cookie</h2>
         <p>
           <strong>Bot check (cf_clearance).</strong> Cloudflare, which keeps bots off the site, checks browsers
-          automatically and may set this cookie when yours passes. It tells Cloudflare the check was passed, so the check
-          isn&rsquo;t repeated. It is set for every exhbt.co.uk address, portfolio addresses included, and the
-          page&rsquo;s own scripts can&rsquo;t read it. It lasts up to a year. This is a security cookie that Cloudflare
-          sets as part of running the site, so like our own cookies it is strictly necessary.
+          automatically and may set this cookie as part of that check. It is set for every exhbt.co.uk address,
+          portfolio addresses included, and the page&rsquo;s own scripts can&rsquo;t read it. It lasts up to a year.
+          This is a security cookie that Cloudflare sets as part of running the site, so like our own cookies it is
+          strictly necessary.
         </p>
         <h2>Referral cookie (not in use yet)</h2>
         <p>
