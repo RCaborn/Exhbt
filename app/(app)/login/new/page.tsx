@@ -12,6 +12,8 @@ import { GoogleOrEmail } from "../GoogleOrEmail";
 import { SignupForm } from "./SignupForm";
 
 export const metadata: Metadata = { title: "Create an account", robots: { index: false } };
+// Drawn for each request, never at build time: whether Google is offered comes from Supabase on the live server (GoogleOrEmail).
+export const dynamic = "force-dynamic";
 
 /**
  * Create an account. Someone already logged in never sees the form: they go straight on to `next`, or to where a new

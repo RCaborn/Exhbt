@@ -1,47 +1,34 @@
 "use client";
 
-import { useState } from "react";
-import { createBrowserClient } from "@supabase/ssr";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 
-/** Starts Google sign-in. Supabase must have the Google provider switched on (LAUNCH.md). */
+/**
+ * Starts Google log-in: a plain form that posts to /auth/google, which starts it on the server
+ * (app/auth/google/route.ts), so it works before the page's script has loaded. When Google can't start, the server
+ * sends the person to Log in, whose notice says so (`error=google`). Shown only when Supabase says Google is on
+ * (GoogleOrEmail).
+ *
+ * The button says "Opening Google…" once pressed. It keeps its own state: useFormStatus only follows a form whose
+ * action is a function, and this one posts to an address. A browser that keeps the page as it was shows it ready again
+ * when the person comes back from Google's page.
+ */
 export function GoogleSignIn({ next }: { next: string }) {
-  const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-
-  async function start() {
-    setError("");
-    setPending(true);
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!url || !key) {
-      setPending(false);
-      setError("Google isn't available just now. Use your email instead.");
-      return;
-    }
-    const sb = createBrowserClient(url, key);
-    const { error: oauthError } = await sb.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-      },
-    });
-    if (oauthError) {
-      setPending(false);
-      setError("Google isn't available just now. Use your email instead.");
-    }
-  }
+  useEffect(() => {
+    const shown = (e: PageTransitionEvent) => {
+      if (e.persisted) setPending(false);
+    };
+    window.addEventListener("pageshow", shown);
+    return () => window.removeEventListener("pageshow", shown);
+  }, []);
 
   return (
-    <div>
-      <Button type="button" variant="secondary" label="Continue with Google" loading={pending} onClick={() => void start()} className="w-full">
+    <form method="post" action="/auth/google" onSubmit={() => setPending(true)}>
+      <input type="hidden" name="next" value={next} />
+      <Button type="submit" variant="secondary" label="Continue with Google" loading={pending} className="w-full">
         {pending ? "Opening Google…" : "Continue with Google"}
       </Button>
-      {error && (
-        <p className="mt-2 text-sm text-error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
+    </form>
   );
 }
