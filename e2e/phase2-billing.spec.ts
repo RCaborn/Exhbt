@@ -542,3 +542,36 @@ test.describe("Billing (Phase 2)", () => {
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
   });
 });
+
+test.describe("The upgrade click (app/api/events/upgrade)", () => {
+  test("records where a click came from only when the route's list has it, and other for anything else; each goes to pricing", async ({ request }) => {
+    // A new person, so the clicks read back are only this test's (app/dev/measure reads the signed-in person's events).
+    const email = `upgrade-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}@example.com`;
+    expect((await request.get(`/auth/dev?email=${encodeURIComponent(email)}&next=/account`, { maxRedirects: 0 })).status()).toBe(307);
+
+    const sent = [
+      "?from=roadmap",
+      "", // no from at all
+      "?from=",
+      "?from=Roadmap",
+      // Billing records its own clicks, so one typed here can't pass for them.
+      "?from=billing",
+      `?from=${encodeURIComponent("<b>anything a visitor types</b>")}`,
+    ];
+    for (const query of sent) {
+      const res = await request.get(`/api/events/upgrade${query}`, { maxRedirects: 0 });
+      expect(res.status()).toBe(303);
+      expect(new URL(res.headers()["location"] ?? "", "http://localhost").pathname).toBe("/pricing");
+    }
+
+    const seen = (await (await request.get("/dev/measure?events=upgrade_clicked")).json()) as { events: { props: Record<string, unknown> }[] };
+    expect(seen.events.map((e) => e.props)).toEqual([
+      { from: "roadmap" },
+      { from: "other" },
+      { from: "other" },
+      { from: "other" },
+      { from: "other" },
+      { from: "other" },
+    ]);
+  });
+});

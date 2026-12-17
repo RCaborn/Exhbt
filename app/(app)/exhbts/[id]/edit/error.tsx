@@ -11,7 +11,7 @@ import { useEditorServed } from "./served";
  * The edit page's own error page (decision 0026, "The crash fallback"): for what the new editor's
  * boundary cannot see, the page failing on the server. In the new editor it says what the boundary says
  * and links to the classic editor for this visit. In the classic editor, whether the address asked for it
- * or the switch serves it (as it does everyone until the new editor is switched on), it names the classic
+ * or the switch serves it (as it does everyone while EXHBT_EDITOR says classic), it names the classic
  * editor and offers Reload: the route's layout says which (served.tsx), since the address alone told the
  * live site's classic editor that the new one had failed. The link is a full page load: a client
  * navigation that only changes the query would keep this page.

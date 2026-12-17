@@ -11,8 +11,8 @@ export type EditorKind = "page" | "classic";
 /**
  * THE SWITCH: the editor everyone gets when nothing else says otherwise.
  *
- * "classic" keeps the new editor switched off: only an admin can turn it on, for themselves.
- * To switch the new editor on for everyone, change "classic" to "page" on the line below and deploy.
+ * "page" has the new editor on for everyone, as it has been since 26 Nov 2026. "classic" would switch it off: only
+ * an admin could then turn it on, for themselves. To change it, change the value on the line below and deploy.
  * (One test pins this value so that a merge cannot change it unseen: e2e/editor-admin-switch.spec.ts,
  * SHIPPED_DEFAULT. Change it there too.)
  *

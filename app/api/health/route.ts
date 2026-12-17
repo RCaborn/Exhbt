@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/model";
 import { editorForEveryone } from "@/lib/editor-kind-server";
-import { googleLoginOffered } from "@/lib/google-login-server";
+import { googleLoginAnswer } from "@/lib/google-login-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { priceAgreement, type PriceAgreement } from "@/lib/payments";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/store";
@@ -15,8 +15,11 @@ export const dynamic = "force-dynamic";
  * the database has the tables and columns the app uses, and whether the AI key works.
  * Open /api/health after changing anything in Cloudflare.
  *
- * `google` is whether the log-in pages offer Google now (googleLoginOffered, lib/google-login-server.ts): true once
- * Supabase's own settings say the Google provider is on. It leaves `ok` as it is: email and password work without it.
+ * `google` is whether the log-in pages offer Google now: true once Supabase's own settings say the Google provider is on.
+ * `googleAnswer` is what this server last heard from those settings (googleLoginAnswer, lib/google-login-server.ts):
+ * "on", "off", or "no answer" (no answer in time, an error or a reply it can't read, kept for a minute; or no Supabase
+ * set up here), so a false `google` says whether Google is off in Supabase or Supabase didn't answer. Neither changes
+ * `ok`: email and password work without Google.
  */
 
 /** Settings the roadmap needs at runtime. Names must match exactly. */
@@ -121,8 +124,9 @@ async function checkStorage(): Promise<Check> {
 }
 
 export async function GET(req: Request) {
-  // The editor an ordinary person gets (lib/editor-kind.ts): "classic" until the new editor is switched on for
-  // everyone. An admin's own choice never shows here, even when an admin asks.
+  // The editor an ordinary person gets (lib/editor-kind.ts): "page" since the new editor was switched on for everyone
+  // on 26 Nov 2026, "classic" while EXHBT_EDITOR puts everyone back. An admin's own choice never shows here, even when
+  // an admin asks.
   const editor = await editorForEveryone();
   // ?only=editor answers at once, without the other checks (the end-to-end tests read it, and the full route calls Stripe).
   const only = new URL(req.url).searchParams.get("only");
@@ -138,13 +142,15 @@ export async function GET(req: Request) {
   const misnamed = Object.entries(MISNAMED)
     .filter(([wrong]) => process.env[wrong])
     .map(([wrong, right]) => `Rename ${wrong} to ${right}`);
-  const [database, ai, stripeCheck, storage, google] = await Promise.all([
+  const [database, ai, stripeCheck, storage, googleAnswer] = await Promise.all([
     checkDatabase(),
     checkAI(),
     checkStripe(),
     checkStorage().catch((): Check => ({ ok: false, detail: "Could not reach Supabase Storage" })),
-    googleLoginOffered(),
+    googleLoginAnswer(),
   ]);
+  // As googleLoginOffered says it, from the same answer.
+  const google = googleAnswer === "on";
   const ok = Object.values(settings).every(Boolean) && database.ok && ai.ok;
   // Phase 2 is reported but does NOT affect `ok` (or the 503) until payments are meant to be live:
   // when they are, fold phase2 into `ok` here.
@@ -154,7 +160,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, google, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }
