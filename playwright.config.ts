@@ -13,7 +13,8 @@ const PORT = Number(process.env.E2E_PORT) || 3200;
  *    e2e/your-way.spec.ts: the bar that comes to words selected with a mouse, which WebKit had never run (26 Nov:
  *    its Link lost a finding's words in Safari), and e2e/phase2-draft-tools.spec.ts: an AI draft's menus and rewrite
  *    forms, which a press on the page and Escape close (27 Nov: the frame round the editor took the focus from them,
- *    components/exhbt-editor/focus.ts).
+ *    components/exhbt-editor/focus.ts), and the one test in e2e/motion.spec.ts tagged @safari: with reduced motion
+ *    asked for, nothing moves when a look is chosen on Home or After is pressed on the radar (decision 0035).
  *  - `iphone`: Playwright's "iPhone 14" (390 by 664, a touch screen), on the touch project's specs.
  *  - `ipad`: Playwright's "iPad (gen 7)" (810 by 1080, a touch screen), on the tablet project's spec.
  * The first two also run e2e/*.webkit.ts: the tests of what only Safari does, which no other project's pattern matches.
@@ -35,6 +36,9 @@ const NOT_ON_WEBKIT: [name: RegExp, why: string][] = [
 const NOT_UNDER_SAFARI_FOCUS: [name: RegExp, why: string][] = [];
 const LEFT_OUT = [...NOT_ON_WEBKIT, ...(process.env.E2E_FOCUS === "safari" ? NOT_UNDER_SAFARI_FOCUS : [])].map(([name]) => name);
 const ONLY_WEBKIT = /[\\/][a-z-]+\.webkit\.ts$/;
+/** e2e/motion.spec.ts on Safari's engine: only its test tagged @safari (a test's tags end the title it is matched by). */
+const MOTION = /[\\/]motion\.spec\.ts$/;
+const MOTION_UNTAGGED = /motion\.spec\.ts (?!.*@safari\b)/;
 /*
  * The one-page portfolio editor's specs (decision 0031; docs/briefs/portfolio-first). Its phone specs (the editor's,
  * and the job links' phone case, e2e/portfolio-joblinks-phone.spec.ts) run only on the phones; its arranging spec
@@ -48,7 +52,7 @@ const PORTFOLIO_SAFARI = /[\\/]portfolio-(core|arrange|bar|editor|sheet-focus|le
 /** The ways into an account a new person meets (e2e/ways-in.spec.ts): on `desktop`, and by touch on `touch`, a phone's width. */
 const WAYS_IN = /[\\/]ways-in\.spec\.ts$/;
 const webkitProjects = [
-  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: LEFT_OUT },
+  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, MOTION, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: [...LEFT_OUT, MOTION_UNTAGGED] },
   { name: "iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, ONLY_WEBKIT], grepInvert: LEFT_OUT },
   { name: "ipad", fullyParallel: true, use: { ...devices["iPad (gen 7)"], ...engine }, testMatch: /editor-tablet\.spec\.ts/, grepInvert: LEFT_OUT },
 ];

@@ -12,3 +12,44 @@ Date: 8 Nov 2026
 ```
 
 `npm run check:docs` fails if living prose restates a plan count, brings back the retired name for an exhbt, or describes a portfolio as a path under the apex.
+
+## Index
+
+Newest last. Add a line here when you add a decision.
+
+- [0001](0001-portfolio-subdomains.md): Portfolios are subdomains
+- [0002](0002-plan-tiers.md): Free hosts a small portfolio. Pro is the whole product. (superseded by 0006)
+- [0003](0003-cv-step-and-skill-radar.md): The CV gets its own step, and the roadmap charts the skills gap
+- [0004](0004-email-gate-and-plan.md): The radar is free; the email opens the project ideas, and three ideas become the plan
+- [0005](0005-brand-astryx-and-haiku.md): Mint brand, Astryx for buttons, and Haiku as the only model
+- [0006](0006-plan-names-premium-max.md): Free, Premium, Max
+- [0007](0007-exhbt-block-editor.md): An exhbt is a fixed set of blocks, edited in place
+- [0008](0008-job-link-addresses.md): The person chooses how a per-job link reads
+- [0009](0009-word-cap-counts-everything.md): The word cap counts everything on the page
+- [0010](0010-password-login.md): Log in with a password
+- [0010](0010-roadmaps-list-and-saved-ideas.md): A list of roadmaps, and saved ideas on paid plans
+- [0011](0011-flexible-graphs.md): Graphs come in a fixed set of kinds
+- [0012](0012-portfolio-themes.md): Portfolio looks (superseded by 0018)
+- [0013](0013-teammates-and-duplicate-files.md): Teammates, and private matching of identical files
+- [0014](0014-portfolio-customiser.md): The portfolio customiser
+- [0015](0015-exhbt-sections.md): The flowchart stays; what goes below it is up to the person
+- [0016](0016-portfolio-builder.md): One guided portfolio builder, and a page that reads as the person's own
+- [0017](0017-auto-figure.md): The figure from the report, picked when the exhbt is drafted
+- [0018](0018-portfolio-looks.md): Portfolio looks: eight looks, one token set, both pages
+- [0019](0019-project-ideas-loading.md): Project ideas are written in the background, and the page never looks empty
+- [0020](0020-referrals.md): Referrals: £5 credit when someone you refer first pays
+- [0021](0021-admin-panel.md): Admin panel and anonymous page views
+- [0022](0022-exhbt-page-layout.md): The exhbt page: a sidebar, the title as the question, findings beside the chart
+- [0023](0023-skill-radar.md): One skill radar, with anchored levels
+- [0024](0024-exhbt-formats.md): Exhbt layouts: case study, gallery and research
+- [0025](0025-key-visual-from-the-work.md): The key visual comes from the work
+- [0026](0026-edit-on-page-editor.md): The exhbt editor is the page itself
+- [0027](0027-layout-engine.md): A layout engine: every layout is drawn in the doc's own order
+- [0028](0028-four-more-layouts.md): Four more layouts: Build, Essay, Before and after, Event or performance
+- [0029](0029-ai-answer-shape-limit.md): The AI draft's answer must fit the API's grammar limit
+- [0030](0030-one-word-limit-for-the-page.md): One word limit for the page, not one per part
+- [0031](0031-portfolio-first.md): Portfolio first: one page to build, and exhbts added from it
+- [0032](0032-write-it-your-way.md): Write it your way: formatting, your own titles, and nothing compulsory
+- [0033](0033-astryx-is-the-design-guide.md): Astryx is the design guide, and six things make the site Exhbt on top of it
+- [0034](0034-a-light-satin-finish.md): A light satin finish
+- [0035](0035-movement-that-answers.md): Movement that answers, and the work's own shadow

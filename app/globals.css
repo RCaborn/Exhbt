@@ -859,6 +859,47 @@
   }
 }
 
+/* Home's looks melt into each other (decision 0035; components/home/LookPreview.tsx). The browser's View
+   Transitions lay the page in the new look in the frame at once and fade a picture of the old look off it.
+   Only the page in the frame is named, and only while it melts, so nothing else on the page is pictured, and a
+   press goes through to the page while it melts. The melt never grows or moves its box: from the first choice
+   the window keeps one height for every look (LookPreview), and the corners follow the frame's. The rule above
+   does not reach these parts, so they carry their own guard. */
+:root {
+  view-transition-name: none;
+}
+::view-transition {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(home-look) {
+    animation: none;
+    overflow: clip;
+    border-end-start-radius: calc(var(--radius) - 1px);
+    border-end-end-radius: calc(var(--radius) - 1px);
+  }
+  ::view-transition-new(home-look) {
+    animation: none;
+  }
+  ::view-transition-old(home-look) {
+    z-index: 1;
+    animation: home-look-off var(--duration-medium) var(--ease-standard) both;
+  }
+}
+@keyframes home-look-off {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 /* The editor on a phone: buttons are at least 44px square (WCAG target size, the audit's E7). */
 @media (pointer: coarse) {
   .editor-touch button,

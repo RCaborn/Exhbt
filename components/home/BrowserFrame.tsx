@@ -1,11 +1,21 @@
+/** How the frame stands on the page: the pack shadow, or the work shadow (the theme's --exhbt-shadow-work). */
+const SHADOWS = {
+  pack: "shadow-pack",
+  work: "shadow-[var(--exhbt-shadow-work)]",
+} as const;
+
 /**
  * Browser window frame, adapted from garden-skills web-design-engineer
  * (advanced-patterns.md#browser-window-frame) to Exhbt tokens. Used to show
  * what an employer actually opens, rather than a floating card.
+ *
+ * `shadow`: the pack shadow unless asked for the work shadow, which is the work in its frame on a
+ * marketing page only (decision 0035; `Preview` asks for it there). The app's screens that show the
+ * frame (choosing how to add an exhbt, billing) keep the pack shadow.
  */
-export function BrowserFrame({ url, children }: { url: string; children: React.ReactNode }) {
+export function BrowserFrame({ url, shadow = "pack", children }: { url: string; shadow?: keyof typeof SHADOWS; children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-[var(--radius)] border border-line bg-surface shadow-pack">
+    <div className={`overflow-hidden rounded-[var(--radius)] border border-line bg-surface ${SHADOWS[shadow]}`}>
       <div className="flex items-center gap-3 border-b border-line bg-mist px-3.5 py-2.5">
         <div className="flex gap-1.5" aria-hidden>
           <span className="size-2.5 rounded-full bg-field" />

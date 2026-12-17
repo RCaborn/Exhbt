@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
 import { themeStyle } from "@/components/portfolio/themeFonts";
@@ -13,6 +14,9 @@ import { Preview } from "./Preview";
 /** How many looks to offer: the first ones in the list, which is in plan order (decision 0012). */
 const LOOKS_SHOWN = 8;
 
+/** The name the page in the frame takes while it melts into the next look; app/globals.css draws the melt. */
+const MELT = "home-look";
+
 /**
  * The home page's portfolio, with the looks to try on it: the real `PortfolioHome` with Amara's
  * fictional page, in a browser frame at her address, and a radio group of looks above it that
@@ -24,6 +28,18 @@ const LOOKS_SHOWN = 8;
  * only portfolio on Home: e2e/portfolio-parity.spec.ts compares it against golden copies in each look,
  * so the frame's width and zoom, the page's props and the radios' markup (a label round an
  * `input[name=home-look]`) stay as they are. The radios are the page's own, not Astryx's, for that reason.
+ *
+ * Choosing a look melts the page into it (decision 0035): the browser's View Transitions lay the page in
+ * the new look in the frame and fade a picture of the old look off it, in --duration-medium. The radio
+ * answers at once, and only the page inside the frame melts. The looks are not all the same height, so
+ * from the first choice the window keeps the height it had: a taller look is cut at the window's foot and
+ * a shorter one shows its own ground below, as a browser window would. So the frame's box is the same in
+ * every look, before, during and after a melt, and nothing under the picture moves. When the window's
+ * width changes (a phone turned on its side, a browser made narrower) it lets the height go, the page
+ * takes its own height at the new width, and the next choice holds that one. On paper the window takes
+ * the page's own height (Preview), so a printout has no band of the look's ground under the page. Without View
+ * Transitions, or with reduced motion asked for (the site's CSS rule for it does not reach them), the
+ * look changes at once.
  */
 export function LookPreview({
   person,
@@ -37,12 +53,50 @@ export function LookPreview({
   sections: SectionKey[];
 }) {
   const looks = PORTFOLIO_THEMES.slice(0, LOOKS_SHOWN);
+  // The look chosen, which the radios show at once, and the look the page is drawn in, which melts into it.
+  const [chosen, setChosen] = useState(DEFAULT_THEME.id);
   const [id, setId] = useState(DEFAULT_THEME.id);
   const theme = looks.find((t) => t.id === id) ?? DEFAULT_THEME;
+  const page = useRef<HTMLDivElement>(null);
+  const melts = useRef(0);
+  // The window's height, held from the first choice until the width changes (above).
+  const [height, setHeight] = useState<number>();
+  useEffect(() => {
+    if (height === undefined) return;
+    const width = innerWidth;
+    const free = () => innerWidth !== width && setHeight(undefined);
+    addEventListener("resize", free);
+    return () => removeEventListener("resize", free);
+  }, [height]);
+
+  function choose(next: string) {
+    setChosen(next);
+    const el = page.current;
+    if (el && height === undefined) setHeight(el.getBoundingClientRect().height);
+    if (!el || typeof document.startViewTransition !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setId(next);
+      return;
+    }
+    // The page takes the name only while it melts, and a newer choice ends this melt at once.
+    const melt = ++melts.current;
+    const done = () => {
+      if (melts.current === melt) el.style.viewTransitionName = "";
+    };
+    el.style.viewTransitionName = MELT;
+    try {
+      const t = document.startViewTransition(() => flushSync(() => setId(next)));
+      t.finished.then(done, done);
+      t.ready.catch(() => {});
+      t.updateCallbackDone.catch(() => {});
+    } catch {
+      done();
+      setId(next);
+    }
+  }
   return (
     <div>
-      {/* The looks sit above the picture, so they stay put while the page under them changes height
-          (a heading face can wrap the name to two lines). One row: on a phone it scrolls sideways
+      {/* The looks sit above the picture, so they stay put whatever the page under them does (a
+          heading face can wrap the name to two lines). One row: on a phone it scrolls sideways
           inside itself, so the picture stays in the first screen. */}
       <fieldset className="min-w-0">
         <legend className="mb-1 text-[0.875rem] font-semibold text-graphite">Try a look</legend>
@@ -51,7 +105,7 @@ export function LookPreview({
             const v = themeStyle(t) as Record<string, string>;
             return (
               <label key={t.id} className="relative shrink-0 cursor-pointer">
-                <input type="radio" name="home-look" value={t.id} checked={t.id === id} onChange={() => setId(t.id)} className="peer sr-only" />
+                <input type="radio" name="home-look" value={t.id} checked={t.id === chosen} onChange={() => choose(t.id)} className="peer sr-only" />
                 <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3.5 pl-1.5 text-[0.875rem] font-medium whitespace-nowrap text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-jade peer-focus-visible:outline-solid hover:border-ink">
                   <span
                     aria-hidden
@@ -73,6 +127,9 @@ export function LookPreview({
           label={`${person.name}'s portfolio home page, in the ${theme.name} look: her photo, name and intro, then her best piece of work.`}
           // Smaller on a phone too, so the band, where a look shows most, is in view.
           className="[zoom:0.62] sm:[zoom:0.75] lg:[zoom:0.7]"
+          shadow="work"
+          windowRef={page}
+          windowStyle={{ height, background: theme.palette.ground }}
         >
           <PortfolioHome person={person} theme={theme} projects={projects} featuredId={null} sections={sections} tiles={tiles} />
         </Preview>
