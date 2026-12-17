@@ -19,7 +19,7 @@ const PIXEL_7 = (({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }
 
 test.describe("Home: the demo data", () => {
   test("every demo exhbt keeps to the product's own limits, with the new fields", () => {
-    expect(demoExhbts.map((e) => e.slug)).toEqual(["gp-reminders", "ae-forecast", "bed-dashboard", "study-habits"]);
+    expect(demoExhbts.map((e) => e.slug)).toEqual(["small-planets", "power-demand", "volunteer-rota", "galaxy-distances"]);
     for (const { slug, doc } of demoExhbts) {
       expect(validateForPublish(doc), slug).toEqual([]);
       expect(wordCount(doc), slug).toBeLessThanOrEqual(LIMITS.totalWords);
@@ -46,12 +46,12 @@ test.describe("Home: the first screen", () => {
       await expect(button).toHaveText("Build your Exhbt");
       const b = (await button.boundingBox())!;
       expect(b.y + b.height).toBeLessThanOrEqual(height);
-      // The product: the real portfolio home in its frame, its address bar and the top of her page above the fold.
-      const figure = hero.getByRole("figure", { name: /Amara Okafor's portfolio home page/ });
+      // The product: the real portfolio home in its frame, its address bar and the top of the page above the fold.
+      const figure = hero.getByRole("figure", { name: /Alex McNeil's portfolio home page/ });
       await expect(figure).toBeAttached();
       const frame = (await figure.boundingBox())!;
-      expect(frame.y + 150, "at least the frame's bar and the start of her page show").toBeLessThanOrEqual(height);
-      await expect(hero.getByText(portfolioHost("amara"), { exact: true }).first()).toBeVisible();
+      expect(frame.y + 150, "at least the frame's bar and the start of the page show").toBeLessThanOrEqual(height);
+      await expect(hero.getByText(portfolioHost("alex-mcneil"), { exact: true }).first()).toBeVisible();
       // One h1 on the page (the portfolio's own heading is inside the picture), and one portfolio.
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
       await expect(page.locator("[data-portfolio-home]")).toHaveCount(1);
@@ -102,22 +102,22 @@ test.describe("Home: sections", () => {
     await page.goto("/");
     const section = page.locator("section[aria-labelledby=address]");
     await expect(section.getByRole("heading", { level: 2, name: "An address that’s yours." })).toBeVisible();
-    await expect(section.getByText(portfolioHost("amara"), { exact: true }).first()).toBeVisible();
+    await expect(section.getByText(portfolioHost("alex-mcneil"), { exact: true }).first()).toBeVisible();
     await expect(section).toContainText("One link for your CV, LinkedIn and email signature");
     // Paid only, named from PLAN_NAMES; never "your own domain" or a .com.
     await expect(section).toContainText(`Your address comes with ${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`);
     await expect(page.getByText(/your own domain|\.com\b/i)).toHaveCount(0);
-    await expect(section.getByText(/is a made-up example/)).toBeVisible();
+    await expect(section.getByText(/is shown here as an example/)).toBeVisible();
   });
 
   test("a CV line sits beside the same project's graph", async ({ page }) => {
     await page.goto("/");
     const section = page.locator("section[aria-labelledby=cv]");
-    await expect(section.getByText("Final-year project on reminder texts for GP appointments.")).toBeVisible();
+    await expect(section.getByText("Final-year project on finding small test planets in noisy starlight.")).toBeVisible();
     // The graph is the exhbt's own, in a frame at its address, with its hidden table of every value.
-    await expect(section.getByText(portfolioUrl("amara", "gp-reminders"))).toBeVisible();
+    await expect(section.getByText(portfolioUrl("alex-mcneil", "small-planets"))).toBeVisible();
     await expect(section.locator("[data-part=graph]")).toHaveCount(1);
-    await expect(section.getByText(/her CV and her project are made up/)).toBeVisible();
+    await expect(section.getByText(/the project, skills and numbers are made up/)).toBeVisible();
   });
 
   test("trying a look restyles the portfolio picture", async ({ page }) => {

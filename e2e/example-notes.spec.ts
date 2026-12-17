@@ -1,0 +1,138 @@
+import { expect, test, type Page } from "@playwright/test";
+import { demoExhbts, demoNotes } from "../lib/exhbt";
+import { portfolioHost } from "../lib/hosts";
+import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
+import { signInAs } from "./editor";
+import { freshName } from "./page-editor";
+
+/**
+ * The example person is real and the work is made up (decision 0037), so the site says so wherever the example shows,
+ * in the words Alex approved. Every set of the example's ticks has a note in the same part: the exhbt page's "Can you
+ * trust it?" list, and the tick line under the best piece of work on the portfolio home. Each picture of the example
+ * is inert and hidden from screen readers, so its label carries a note too.
+ */
+
+/** The notes the demo passes as props, word for word. */
+const APPROVED = {
+  portfolioPicture: "Example: Alex McNeil and the physics degree are real. The address is only an example, and the rest is made up.",
+  portfolioLabel: "Alex and the physics degree are real; everything else is made up.",
+  exhbtLabel: "Alex is real, but the project, its numbers and its ticks are made up.",
+  ticks: "Example: Alex is real, but this project, its numbers and these ticks are made up.",
+  featuredTicks: "Example: Alex is real, but this project, its numbers and its checks are made up.",
+};
+
+/** The end of the CV band's label, the one picture label that isn't one of the props above. */
+const GRAPH_LABEL_NOTE = "Alex is real, but the project and its numbers are made up.";
+
+type TickSet = { where: "exhbt page" | "portfolio home"; note: string | null };
+
+const EXHBT: TickSet = { where: "exhbt page", note: APPROVED.ticks };
+const HOME: TickSet = { where: "portfolio home", note: APPROVED.featuredTicks };
+
+/**
+ * Every set of ticks on the page with the note in its part, exhbt pages first, and how many notes the page has in all.
+ * An exhbt page's list and its note share a Fact (.xp-fact), the part the scroll picture holds back and shows whole;
+ * the portfolio home's tick line sits in a row under the summary, and its note just above that row.
+ */
+async function tickSets(page: Page) {
+  return page.evaluate(() => {
+    const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim() ?? null;
+    const sets: { where: string; note: string | null }[] = [];
+    for (const list of document.querySelectorAll("ul[data-checks]")) {
+      sets.push({ where: "exhbt page", note: text(list.closest(".xp-fact")?.querySelector("[data-checks-note]")) });
+    }
+    for (const home of document.querySelectorAll("[data-portfolio-home]")) {
+      for (const line of home.querySelectorAll("p")) {
+        if (!/^(Source attached and checked|Checked by exhbt)$/.test(text(line) ?? "")) continue;
+        sets.push({ where: "portfolio home", note: text(line.parentElement?.parentElement?.querySelector(":scope > [data-checks-note]")) });
+      }
+    }
+    return { sets, notes: document.querySelectorAll("[data-checks-note]").length };
+  });
+}
+
+async function expectTickNotes(page: Page, want: TickSet[]) {
+  const { sets, notes } = await tickSets(page);
+  expect(sets).toEqual(want);
+  expect(notes, "every note sits beside a set of ticks").toBe(want.length);
+}
+
+/**
+ * Each picture of the example ends its label, which a screen reader reads in place of the picture (components/home/
+ * Preview.tsx), with one of the approved notes. The visible captions ("On Alex's CV") are not pictures' labels.
+ */
+async function expectLabelNotes(page: Page, count: number) {
+  const labels = await page.locator("figure > figcaption.sr-only").evaluateAll((els) => els.map((e) => e.textContent!.replace(/\s+/g, " ").trim()).filter((t) => /\bAlex\b/.test(t)));
+  expect(labels).toHaveLength(count);
+  for (const label of labels) expect([APPROVED.portfolioLabel, APPROVED.exhbtLabel, GRAPH_LABEL_NOTE].some((n) => label.endsWith(` ${n}`)), label).toBe(true);
+}
+
+/** The visible notes, each word for word somewhere on the page. */
+async function expectNotes(page: Page, notes: string[]) {
+  for (const note of notes) await expect(page.getByText(note).first(), note).toBeVisible();
+}
+
+test("the notes the demo passes are the words Alex approved", () => {
+  expect(demoNotes).toEqual(APPROVED);
+});
+
+test("Home: a note beside both sets of ticks, in every look, and on every picture of the example", async ({ page }) => {
+  await page.goto("/");
+  await expectTickNotes(page, [EXHBT, HOME]);
+  // The hero's portfolio, the exhbt below it, and the graph beside the CV line.
+  await expectLabelNotes(page, 3);
+  await expectNotes(page, [
+    "Alex McNeil and the physics degree are real; everything else in the picture is made up.",
+    "Alex McNeil is real, but this project and its numbers are made up, so the link to the work is left out.",
+    "Alex McNeil and the physics degree are real; the project, skills and numbers are made up.",
+    `${portfolioHost("alex-mcneil")} is shown here as an example. Alex McNeil is real, but the projects and numbers are made up.`,
+    "Example: Alex is real, but the target job and these levels are made up.",
+  ]);
+  // Each look draws the portfolio again: the note and the label's note go with it.
+  const hero = page.locator("section[aria-labelledby=hero]");
+  for (const theme of PORTFOLIO_THEMES) {
+    await hero.getByRole("radio", { name: theme.name, exact: true }).locator("xpath=ancestor::label").click();
+    await expect(hero.locator("[data-portfolio-home]")).toHaveAttribute("data-theme", theme.id);
+    await expectTickNotes(page, [EXHBT, HOME]);
+    await expect(hero.locator("figure > figcaption.sr-only")).toHaveText(`Alex McNeil's portfolio home page, in the ${theme.name} look: the name and headline, then the best piece of work. ${APPROVED.portfolioLabel}`);
+  }
+});
+
+test("the example portfolio and each of its exhbts", async ({ page }) => {
+  await page.goto("/demo");
+  await expectTickNotes(page, [HOME]);
+  await expectNotes(page, ["Example portfolio. Alex McNeil and the physics degree are real. Everything else is made up to show what an employer sees. The address is only an example."]);
+  for (const { slug } of demoExhbts) {
+    await page.goto(`/demo/${slug}`);
+    await expectTickNotes(page, [EXHBT]);
+    await expectNotes(page, ["Example exhbt. Alex McNeil is real, but this project, its numbers and its checks are made up, so there’s no file to open."]);
+  }
+});
+
+test("the guide, What is an exhbt and the universities page", async ({ page }) => {
+  await page.goto("/how-to-read-an-exhbt");
+  await expectTickNotes(page, [EXHBT]);
+  await expectNotes(page, ["The example below shows what an exhbt looks like. Alex McNeil is real, but the project, its numbers and its checks are made up, so there’s no file to open."]);
+
+  await page.goto("/what-is-an-exhbt");
+  await expectTickNotes(page, [EXHBT, HOME]);
+  await expectLabelNotes(page, 1);
+  await expectNotes(page, [
+    "This one is an example. Alex McNeil is real, but the project and its numbers are made up, so the link to the work is left out.",
+    APPROVED.portfolioPicture,
+  ]);
+
+  await page.goto("/universities");
+  await expectTickNotes(page, [HOME]);
+  await expectLabelNotes(page, 1);
+  await expectNotes(page, [APPROVED.portfolioPicture]);
+});
+
+test("Add an exhbt: the example under Where it ends up", async ({ page }) => {
+  await signInAs(page, freshName("notes"), "premium");
+  await page.goto("/exhbts/new");
+  await expect(page.getByRole("heading", { level: 2, name: "Where it ends up" })).toBeVisible();
+  await expectTickNotes(page, [EXHBT]);
+  await expectLabelNotes(page, 1);
+  await expectNotes(page, ["The picture is an example. Alex McNeil is real, but the project and its numbers are made up."]);
+});
