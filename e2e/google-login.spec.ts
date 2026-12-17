@@ -320,8 +320,9 @@ test("Google's start and return work through Supabase's own libraries as the rou
 });
 
 test("the start the route makes once Supabase says Google is on: the settings are the only network call, the browser goes to Supabase's /authorize with the callback on the request's own host, and the code verifier lasts an hour", async () => {
-  // The live path, which this server (no Supabase) can't take: the gate as lib/google-login-server.ts asks it, then the
-  // start as app/auth/google/route.ts makes it (startGoogleLogin over Supabase's server client, as supabaseServer() in
+  // The live path, which this server (no Supabase) can't take: the gate as googleLoginOffered in
+  // lib/google-login-server.ts asks it (its keeper's answer from Supabase's settings, which must be "on"), then the start
+  // as app/auth/google/route.ts makes it (startGoogleLogin over Supabase's server client, as supabaseServer() in
   // lib/auth.ts builds it), over a stand-in for the request's cookies. The stand-in network answers the settings call
   // as Supabase does with Google on; any other call fails.
   const SUPABASE = "https://project.supabase.co";
@@ -334,8 +335,8 @@ test("the start the route makes once Supabase says Google is on: the settings ar
     return new Response(JSON.stringify({ external: { google: true, email: true } }), { status: 200, headers: { "content-type": "application/json" } });
   };
 
-  const offered = answerKeeper();
-  expect(await offered(() => askSupabaseSettings(SUPABASE, "anon-key", network))).toBe(true);
+  const keeper = answerKeeper();
+  expect(await keeper.answer(() => askSupabaseSettings(SUPABASE, "anon-key", network))).toBe("on");
 
   const { jar, store } = cookieJar();
   const client = createServerClient(SUPABASE, "anon-key", { global: { fetch: network }, cookies: supabaseCookies(store) });
