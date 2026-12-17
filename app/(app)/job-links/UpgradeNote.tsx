@@ -14,7 +14,7 @@ export function UpgradeNote({ username, reason, upgradeTo }: { username: string 
       <p className="mt-2">
         Paste a job description, or link to it, and we pick the {EXHBTS_PER_JOB_LINK} of your exhbts that fit it best, each with a
         reason. You reorder them, write a line to the employer, and send one address, like{" "}
-        <span className="font-mono text-[0.9em]">{portfolioUrl(username ?? "alex", "lloyds-x7k2")}</span>.
+        <span className="font-mono text-[0.9em]">{portfolioUrl(username ?? "yourname", "lloyds-x7k2")}</span>.
       </p>
       <UpgradePrompt reason={reason} upgradeTo={upgradeTo} className="mt-4" />
     </section>

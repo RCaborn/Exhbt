@@ -48,6 +48,9 @@ export const CLAIM_RESERVED_USERNAMES = new Set([
   // The made-up addresses the site prints (amara.exhbt.co.uk, name.exhbt.co.uk and the rest): no real
   // person's page may sit behind one (audit H10).
   "amara", "name", "you", "yourname", "your-name", "username", "example",
+  // The example portfolio's address, alex-mcneil.exhbt.co.uk (Alex McNeil is real; the portfolio is an example):
+  // no stranger's page may sit behind it.
+  "alex-mcneil",
   // Names that look like the service's own log-in, payment or support pages, or its mail (audit Y2).
   "signin", "sign-in", "signup", "sign-up", "log-in", "logout", "log-out", "secure", "verify", "checkout",
   "payments", "password", "reset", "accounts", "official", "contact", "abuse", "report", "info",
