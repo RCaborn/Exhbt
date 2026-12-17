@@ -9,14 +9,11 @@ import { appNav } from "./app-nav";
 import type { PortfolioKind } from "@/lib/portfolio-kind";
 import "./shell.css";
 
-/** Signed out: the information pages. The roadmap button sits between them. */
+/** Signed out: the two information pages. The page owns the action (decision 0036). */
 const NAV = [
   { href: "/what-is-an-exhbt", label: "What is an exhbt?" },
   { href: "/pricing", label: "Pricing" },
 ];
-
-/** The one marketing call to action that stays in the header. The page's own button is the mint one. */
-const ROADMAP = { href: "/exhbts/new", label: "Build your Exhbt", variant: "secondary" } as const;
 
 type HeaderProps = { signedIn?: boolean; phase2?: boolean; portfolio?: PortfolioKind };
 
@@ -56,21 +53,11 @@ export function SiteTopNav({ signedIn = false, phase2 = false, portfolio = "step
       className="site-nav"
       heading={<TopNavHeading logo={<Logo />} logoLabel="Exhbt home" headingHref="/" />}
       startContent={
-        <HeaderLinks
-          items={nav}
-          className={signedIn ? "hidden sm:flex" : "hidden lg:flex"}
-          middle={
-            signedIn ? undefined : (
-              <Button href={ROADMAP.href} variant={ROADMAP.variant} size="sm">
-                {ROADMAP.label}
-              </Button>
-            )
-          }
-        />
+        <HeaderLinks items={nav} className={signedIn ? "hidden sm:flex" : "hidden lg:flex"} />
       }
       endContent={
         <div className="site-nav-end text-[0.95rem]">
-          <MobileNav items={nav} actions={signedIn ? [] : [ROADMAP]} breakpoint={signedIn ? "sm" : "lg"} />
+          <MobileNav items={nav} breakpoint={signedIn ? "sm" : "lg"} />
           {signedIn ? (
             <Button href="/account" variant="secondary" size="sm">
               Account

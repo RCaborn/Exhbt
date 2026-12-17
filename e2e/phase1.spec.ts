@@ -41,6 +41,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.locator("#example-portfolio, [data-catalogue]")).toHaveCount(0);
     await expect(page.getByText(/EX·\d/)).toHaveCount(0);
     await expect(example.getByRole("link", { name: "Open this exhbt" })).toHaveAttribute("href", "/demo/gp-reminders");
+    await expect(example.getByRole("link", { name: "How an exhbt is put together" })).toHaveAttribute("href", "/what-is-an-exhbt");
   });
 
   test("home: an example skills chart, labelled as fictional, with its data in a table", async ({ page }) => {
