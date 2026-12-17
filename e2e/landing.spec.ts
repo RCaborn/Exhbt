@@ -7,6 +7,19 @@ const PIXEL_7 = (({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }
 const noSideScroll = (page: import("@playwright/test").Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
+/**
+ * Whether a button's words are cut off, measured as e2e/ways-in.spec.ts measures them. An Astryx button keeps to one
+ * line, and its label, which clips, ends what does not fit with "…", so a button can end before Log in with its words
+ * cut. Only the parts that clip are measured (`measured` says there was one).
+ */
+const wordsOf = (l: import("@playwright/test").Locator) =>
+  l.evaluate((el) => {
+    const clipping = [el, ...Array.from(el.querySelectorAll("*"))].filter(
+      (n): n is HTMLElement => n instanceof HTMLElement && n.getClientRects().length > 0 && getComputedStyle(n).overflowX !== "visible",
+    );
+    return { measured: clipping.length > 0, cutOff: clipping.some((n) => n.scrollWidth > n.clientWidth + 1) };
+  });
+
 test.describe("Landing: header and footer", () => {
   test("the header's button in the nav says what live's hero says, and there is no second one", async ({ page }) => {
     await page.goto("/");
@@ -22,7 +35,7 @@ test.describe("Landing: header and footer", () => {
     await expect(header.getByRole("link", { name: /For universities/ })).toHaveCount(0);
   });
 
-  test("at 1024px, the narrowest width with the whole header, the button fits beside Log in, with no sideways scroll", async ({ page }) => {
+  test("at 1024px, the narrowest width with the whole header, the button fits beside Log in with none of its words cut, and no sideways scroll", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto("/");
     const header = page.getByRole("banner");
@@ -34,6 +47,7 @@ test.describe("Landing: header and footer", () => {
     const l = (await logIn.boundingBox())!;
     expect(b.x + b.width, "the button ends before Log in starts").toBeLessThanOrEqual(l.x);
     expect(l.x + l.width).toBeLessThanOrEqual(1024);
+    expect(await wordsOf(button), "the button's label is whole, not ended with …").toEqual({ measured: true, cutOff: false });
     expect(await noSideScroll(page)).toBe(true);
   });
 
