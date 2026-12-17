@@ -7,7 +7,8 @@
  * saying why it came, and a Privacy link. It is not a list, so it has no unsubscribe.
  */
 import { BILLING_PERIODS, PLAN_NAMES, priceEach } from "@/lib/entitlements";
-import { CHANGE_OF_MIND_DAYS, CONTACT_EMAIL } from "@/lib/legal";
+import { CONTACT_EMAIL } from "@/lib/business";
+import { CHANGE_OF_MIND_DAYS } from "@/lib/legal";
 
 const C = { ink: "#0e0f12", ink2: "#3e4044", sky: "#f6f7f8", mint: "#4fe9b4" };
 

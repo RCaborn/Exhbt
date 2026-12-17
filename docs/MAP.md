@@ -113,4 +113,5 @@ Phase 2 is the paid product: build exhbts, publish them to a portfolio, pay for 
 | What the account export includes | `exportUserData` in `lib/store.ts` (both implementations) |
 | Privacy policy, terms, cookies | `app/(marketing)/legal/[doc]/page.tsx` |
 | A marketing page's title, description or link-preview image, canonical addresses, JSON-LD, sitemaps, robots.txt | `lib/seo.ts`, `lib/og/card.tsx`, `app/(marketing)/og/[key]/route.tsx`, `app/sitemap.ts`, `app/robots.ts`, `app/(portfolio)/p/[username]/sitemap.xml/route.ts` and `robots.txt/route.ts`, `e2e/seo.spec.ts` |
-| When a legal page last changed (printed on the page, and the sitemap's lastmod) | `lib/legal.ts` |
+| When a legal page last changed (printed on the page, and the sitemap's lastmod), the days to change your mind about a plan, and the start-now tick's words | `lib/legal.ts` (`LEGAL_UPDATED`, `CHANGE_OF_MIND_DAYS`, `START_NOW_REQUEST`) |
+| The address people write to: the legal pages, Billing's refund line, the email confirming a plan, the account page, Report this page, and the sender when `EMAIL_FROM` is not set | `CONTACT_EMAIL` in `lib/business.ts`, the one place the app's code types it (the live sender is `EMAIL_FROM` in `wrangler.jsonc`); `contactMailto` and `reportPageMailto` build links to it |

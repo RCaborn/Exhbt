@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CHANGE_OF_MIND_DAYS, CONTACT_EMAIL, legalUpdatedLabel } from "@/lib/legal";
+import { CONTACT_EMAIL } from "@/lib/business";
+import { CHANGE_OF_MIND_DAYS, legalUpdatedLabel } from "@/lib/legal";
 import { marketingMetadata } from "@/lib/seo";
 import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
 
@@ -11,7 +12,7 @@ const YEARLY = (Object.keys(BILLING_PERIODS) as (keyof typeof BILLING_PERIODS)[]
   .filter((p) => BILLING_PERIODS[p] === "year")
   .map((p) => PLAN_NAMES[p]);
 
-/** The address these pages give for questions, rights, refunds and reports (CONTACT_EMAIL, lib/legal.ts). */
+/** The address these pages give for questions, rights, refunds and reports (CONTACT_EMAIL, lib/business.ts). */
 const Email = () => (
   <a className="link" href={`mailto:${CONTACT_EMAIL}`}>
     {CONTACT_EMAIL}

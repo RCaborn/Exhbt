@@ -4,7 +4,8 @@ import Stripe from "stripe";
 import { claimOnce, CLAIM_TRIES, type ClaimRows } from "../lib/claim-once";
 import { planStartedEmail } from "../lib/email/templates/plan-started";
 import { PLAN_NAMES, PRICE_CURRENCY, PRICE_PENCE, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
-import { CHANGE_OF_MIND_DAYS, CONTACT_EMAIL, START_NOW_NEEDED, START_NOW_REQUEST } from "../lib/legal";
+import { CONTACT_EMAIL } from "../lib/business";
+import { CHANGE_OF_MIND_DAYS, START_NOW_NEEDED, START_NOW_REQUEST } from "../lib/legal";
 import { priceAgreement } from "../lib/payments";
 import { withinTime } from "../lib/time-limit";
 

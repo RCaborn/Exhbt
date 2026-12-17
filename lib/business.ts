@@ -4,7 +4,10 @@
  * number are not settled, and come here when they are (audit T2), never into a page.
  */
 
-/** The address people write to: the legal pages, the universities form's error, the account page, the sender of our emails and "Report this page". */
+/**
+ * The address people write to, typed only here: the legal pages, Billing's refund line, the email confirming a new
+ * plan, the universities form's error, the account page, the sender of our emails and "Report this page".
+ */
 export const CONTACT_EMAIL = "hello@exhbt.co.uk";
 
 /** A mailto link to CONTACT_EMAIL, with a subject and a body when given, each encoded for the address. */
