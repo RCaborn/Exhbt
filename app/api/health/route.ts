@@ -121,8 +121,9 @@ async function checkStorage(): Promise<Check> {
 }
 
 export async function GET(req: Request) {
-  // The editor an ordinary person gets (lib/editor-kind.ts): "classic" until the new editor is switched on for
-  // everyone. An admin's own choice never shows here, even when an admin asks.
+  // The editor an ordinary person gets (lib/editor-kind.ts): "page" since the new editor was switched on for everyone
+  // on 26 Nov 2026, "classic" while EXHBT_EDITOR puts everyone back. An admin's own choice never shows here, even when
+  // an admin asks.
   const editor = await editorForEveryone();
   // ?only=editor answers at once, without the other checks (the end-to-end tests read it, and the full route calls Stripe).
   const only = new URL(req.url).searchParams.get("only");

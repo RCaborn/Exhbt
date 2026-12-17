@@ -37,9 +37,9 @@ type Params = { params: Promise<{ id: string }>; searchParams: Promise<Query> };
 /**
  * The exhbt editor (docs/phase-2.md section 6). Only the owner sees it; anyone else gets a 404.
  *
- * Which editor it serves is the switch's to say (lib/editor-kind.ts, decision 0026): the classic one
- * for everyone until the edit-on-page editor is switched on (DEFAULT_EDITOR, or the runtime variable
- * EXHBT_EDITOR for everyone with no deploy), and an admin's own choice before either. An address that
+ * Which editor it serves is the switch's to say (lib/editor-kind.ts, decision 0026): the edit-on-page one
+ * for everyone since 26 Nov 2026 (DEFAULT_EDITOR, or the runtime variable EXHBT_EDITOR for everyone with
+ * no deploy, which can put everyone back on the classic one), and an admin's own choice before either. An address that
  * asks for the classic editor (`?editor=classic`, for this visit: the new editor's menu and its crash
  * fallback open it so) gets it whatever the switch says.
  * The new editor is drawn only in the browser, behind a crash fallback (EditorGate). If this page
