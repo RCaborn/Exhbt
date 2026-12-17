@@ -406,7 +406,7 @@ export function appNav(kind: PortfolioKind, phase2: boolean): NavItem[];
 What reads the switch at `page`: `/portfolio` (the editor), the nav, the landing after sign-in, `/exhbts` (the redirect), `/exhbts/new`, the exhbt editor's back link and publish sheet, the team page's back link, `/account` and `/account/portfolio`, `/portfolio/customise`, `/job-links` and the job-link pages' back links, `/team/accept`, the roadmap's "Add as an exhbt", and the billing page's "Back to your portfolio". Everything else is the same at both settings.
 
 **Three ways back,** as with the exhbt editor:
-1. **For everyone, with no deploy:** set `EXHBT_PORTFOLIO=steps` on the live Worker in the Cloudflare dashboard (or delete it while the default is `steps`).
+1. **For everyone, with no deploy:** set `EXHBT_PORTFOLIO=steps` on the live Worker (or delete it while the default is `steps`). Since the switch-on it is a secret there, so this means setting that secret to `steps` or deleting it (below, "Releases").
 2. **For one visit:** "Use the step builder" in the editor's menu opens `/portfolio?builder=steps`.
 3. **By itself:** if the editor throws, `PortfolioGate` sends what is waiting and reloads into `?builder=steps`. The editor is drawn only in the browser, inside that boundary.
 
@@ -426,6 +426,8 @@ Each release goes to `main` by a pull request the main session opens, safe with 
 | **R4, clean-up, a week later** | The default becomes `page`; the step builder, `frame`, the list's body and the switch go; the old specs' useful checks move | Nothing changes | The suite green without the old builder |
 
 Amended 11 Dec 2026: R3 is not the trial and the variable alone. The switch goes on only once each step under R3 in `docs/briefs/portfolio-first/README.md` ("How each release is verified") is done, in order, the trial first; `EXHBT_PORTFOLIO=page` comes after the others, set in the Cloudflare dashboard, never in `wrangler.jsonc`.
+
+Amended 17 Dec 2026, recording R3. On 15 Dec 2026 at 10:13 UTC the switch went on for everyone on live: `EXHBT_PORTFOLIO=page`, set as a secret-type variable on the live Worker through Cloudflare's API (live Worker version 67cdb5ce; the version before it is 733fc89a). The founder waived the trial ("live for everyone to see, no questions"), so it was not run first. `DEFAULT_PORTFOLIO` stays `steps`; the variable is what makes it `page` for everyone, and `/api/health` says `"portfolio": "page"`. A deploy from `main` keeps the secret. The way back for everyone, with no deploy: set that secret to `steps`, or delete it.
 
 The build starts once the new exhbt editor is on for everyone (Rory's decision; the change is ready on `switch-on-page-editor`); only the hotfix goes before. The removal of the classic exhbt editor (`docs/briefs/edit-on-page/r5-p-remove-classic.md`) and brief H edit the same files: they are never in flight together. `EXHBT_TOOL_HOST` (the move to `app.exhbt.co.uk`, which signs everyone out once) is never switched on in the same week as `EXHBT_PORTFOLIO`.
 

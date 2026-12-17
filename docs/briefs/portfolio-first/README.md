@@ -150,11 +150,11 @@ No two agents edit the same file in the same release, with these hand-overs: E m
 - Four reviews, each finding checked by a sceptic before anyone acts on it: data safety (autosave, undo, the round trip, two tabs, the claim); accessibility; the look of it (eight looks on a laptop and a phone, editing against visiting, against `DESIGN.md`); security (the new action and route, the dev-only pages, the admin check).
 
 **R3.**
-1. Rory and Alex opt in on live ("Try the new portfolio" on the step builder) and run K's trial checklist on a laptop and an iPhone: typing in Studio, a photo from the camera roll, a press-drag of a tile and a section, Add, publish and back, See as a visitor, Undo, the address sheet.
+1. Rory and Alex opt in on live ("Try the new portfolio" on the step builder) and run K's trial checklist on a laptop and an iPhone: typing in Studio, a photo from the camera roll, a press-drag of a tile and a section, Add, publish and back, See as a visitor, Undo, the address sheet. Waived by the founder on 15 Dec 2026 ("live for everyone to see, no questions"): the switch went on without it (step 5).
 2. A new account cannot be an admin, so a new person's first minute, Free's preview and an upgrade are tried with the variable set on the preview Worker if its database has the Phase 2 tables. If it does not, the e2e first-run specs stand in, and the main session makes a fresh test account on live in the first hour after the switch-on, with `steps` one dashboard change away.
 3. The main session tries the session refresh on the preview with a short token life: load `/portfolio` after the access token has expired and check the next page is still signed in.
 4. The job-link save stops taking a pick's reason from the request. Done 11 Dec 2026 on `phase-2-joblinks-d`, in the commit "An exhbt put back on a job link has the reason it had, never one a save sends": a link keeps the reason it had for each exhbt after the pick is taken out (`reasons` on `JobLink`; the Supabase store keeps them in `ranking`, after the picks), and a pick that comes back, in the editor or on the link's own page, gets that reason, else none, whatever the request sends (`nextJobPicks` in `lib/job-link-edit.ts`). The public page still draws the picks alone. Before it, `saveJobLinkPage` stored the reason a request sent with a pick not on the link, which employers read as "Why it fits:"; its gate, which turns away anyone the editor is not served to, stays. Reasons of picks taken out before that change were not kept, so those picks come back with none.
-5. Once steps 1 to 4 are done, set `EXHBT_PORTFOLIO=page` on the live Worker in the Cloudflare dashboard, never in `wrangler.jsonc`; fetch `/api/health` until it says `"portfolio": "page"`.
+5. Once steps 1 to 4 are done, set `EXHBT_PORTFOLIO=page` on the live Worker in the Cloudflare dashboard, never in `wrangler.jsonc`; fetch `/api/health` until it says `"portfolio": "page"`. Done on 15 Dec 2026 at 10:13 UTC, for everyone on live: `EXHBT_PORTFOLIO=page`, set as a secret-type variable on the live Worker through Cloudflare's API (live Worker version 67cdb5ce; the version before it is 733fc89a). `DEFAULT_PORTFOLIO` stays `steps`. A deploy from `main` keeps the secret. The way back for everyone, with no deploy: set that secret to `steps`, or delete it.
 6. Never in the same week as `EXHBT_TOOL_HOST=1`, which signs everyone out and drops admins' own cookies.
 
 **R4.** The suite green without the old builder; a search outside `docs/decisions/` and `docs/briefs/` for `EXHBT_PORTFOLIO`, `portfolioKind`, `DEFAULT_PORTFOLIO`, `builder=steps` and `?step=` finds nothing; the exhbts list's address still redirects.
@@ -167,13 +167,13 @@ The editor and the new structure go live switched off. `steps` is what everyone 
 
 - **In the suite:** `/dev/portfolio-kind?kind=page` sets a development cookie for that browser context alone, so a failed test cannot leave it set for the next. `?builder=steps` serves the step builder for that request. Development only: `?crash=render` makes the editor throw the first time it draws and `?crash=change` after the first change; each test sees the step builder next, and after `?crash=change` the words typed before the crash are saved.
 - **On the preview Worker, at R0:** the main session sets `EXHBT_PORTFOLIO=page` there, reads `/api/health` until it says `page`, dispatches `deploy-preview.yml` and checks it still says `page` (so `keep_vars` keeps it), then deletes it and checks for `steps`.
-- **On live:** `/api/health` says `steps` until R3's switch-on and `page` from then on.
+- **On live:** `/api/health` said `steps` until R3's switch-on, on 15 Dec 2026, and `page` from then on.
 
 ## Undoing a release
 
 The main session does this; no agent does.
 
-1. **From R2 on, the switch first:** `EXHBT_PORTFOLIO=steps` on the live Worker. It needs no deploy and brings back today's app.
+1. **From R2 on, the switch first:** `EXHBT_PORTFOLIO=steps` on the live Worker (since 15 Dec 2026 a secret there: set it to `steps`, or delete it). It needs no deploy and brings back the step builder.
 2. **Then, if the code itself is wrong:** `npx wrangler rollback` to the Worker version before the release, check `/api/health`, `/demo` and a published exhbt, then revert the release's merge on `main` and push.
 3. **Open editors must reload.** A tab opened before a rollback calls a save action the older Worker lacks: the portfolio editor says "The site was updated. Reload to carry on" and offers the unsaved state back once after the reload. The step builder says "Not saved" and keeps what is on screen.
 4. **Every release writes only what the step builder reads,** so each can be rolled back without touching data.
