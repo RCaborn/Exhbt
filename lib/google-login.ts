@@ -1,10 +1,12 @@
 /**
  * Whether the log-in pages offer Google. The server decides, from Supabase's own settings (lib/google-login-server.ts
  * asks, app/(app)/login/GoogleOrEmail.tsx shows the button), so nothing depends on values written into the browser's
- * code at build time. Also the cookies that hold a Google log-in's one-time code, below. This file reads no settings
- * and no request, and imports nothing at run time (only a type), so e2e/google-login.spec.ts tests it directly.
+ * code at build time. Also the start of a Google log-in and the cookies that hold its one-time code, below. This file
+ * reads no settings and no request, and imports nothing at run time (only types), so e2e/google-login.spec.ts tests
+ * it directly.
  */
 import type { CookieOptions } from "@supabase/ssr";
+import type { OAuthResponse, SignInWithOAuthCredentials } from "@supabase/supabase-js";
 
 /** How long one server keeps Supabase's answer: ten minutes after an answer, one minute after a failure. */
 export const KEEP_ANSWER_MS = 10 * 60 * 1000;
@@ -62,6 +64,24 @@ export function answerKeeper(now: () => number = Date.now) {
     return kept.answer;
   };
   return Object.assign(async (ask: () => Promise<boolean | null>): Promise<boolean> => (await answer(ask)) === "on", { answer });
+}
+
+/** The part of Supabase's server client (supabaseServer in lib/auth.ts) that starts a log-in. */
+type OAuthStarter = { auth: { signInWithOAuth(credentials: SignInWithOAuthCredentials): Promise<OAuthResponse> } };
+
+/**
+ * Starts a Google log-in with Supabase's server client, as app/auth/google/route.ts does once Google is offered: Google
+ * is to send the person back to /auth/callback on `origin`, the request's own, with `next` kept. Supabase's client
+ * writes the code verifier cookies through its cookie methods and makes no network call. Returns the address to send
+ * the browser to (Supabase's /authorize, which sends it on to Google), or null when Supabase gives an error or no address.
+ * skipBrowserRedirect: Supabase's client only gives the address, and the route answers with it.
+ */
+export async function startGoogleLogin(client: OAuthStarter, origin: string, next: string): Promise<string | null> {
+  const { data, error } = await client.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`, skipBrowserRedirect: true },
+  });
+  return error || !data.url ? null : data.url;
 }
 
 /*
