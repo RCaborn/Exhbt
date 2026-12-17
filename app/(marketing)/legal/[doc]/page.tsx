@@ -78,7 +78,7 @@ const DOCS: Record<string, Doc> = {
             log in, create an account, set a password, ask for a sign-in or reset email, make a roadmap or send a file
             for the AI to read, we also keep a one-way hash of your IP address, to limit abuse. For log-ins, new
             accounts and those emails we also keep a one-way hash of it combined with the email address or username
-            typed. We do not use advertising or tracking cookies.
+            typed. We clear these hashes after about 48 hours. We do not use advertising or tracking cookies.
           </li>
           <li>
             Anonymous page-view counts: when a page loads we count one view, with the page address (no search
@@ -233,12 +233,19 @@ const DOCS: Record<string, Doc> = {
 
         <h2>How long we keep it</h2>
         <p>
-          Until you delete it or your account. We plan to delete project source material automatically 30 days after
-          upload, but that isn&rsquo;t built yet: for now it stays with its exhbt until you delete the exhbt or your
-          account. Deleting your account from the Account page removes your profile, roadmaps, exhbts, teammate
-          records, saved ideas, job links, subscription records and every stored file from our live systems straight
-          away. Copies in Supabase backups age out afterwards. Usage events and AI usage logs stay, with the link to
-          your account removed. Stripe keeps its own payment records as the law requires.
+          Until you delete it or your account, apart from the IP address hashes, which we clear after about 48 hours.
+          We plan to delete project source material automatically 30 days after upload, but that isn&rsquo;t built
+          yet: for now it stays with its exhbt until you delete the exhbt or your account.
+        </p>
+        <p>
+          If you pay for a plan, deleting your account cancels the plan with Stripe first, so it won&rsquo;t renew. If
+          Stripe can&rsquo;t cancel it, we delete nothing and the Account page tells you what to do. Otherwise,
+          deleting your account from the Account page removes your profile, roadmaps, exhbts, teammate records, saved
+          ideas, job links, subscription records and every stored file from our live systems straight away. Copies in
+          Supabase backups age out afterwards. Usage events stay for our counts, without the link to your account and
+          without any IP address hash or any reference to your exhbts, files, roadmaps or Stripe subscription. AI
+          usage logs stay, with the link to your account removed. Stripe keeps its own payment records as the law
+          requires.
         </p>
 
         <h2>Your rights</h2>
@@ -246,8 +253,9 @@ const DOCS: Record<string, Doc> = {
           You can download your account data or delete your account yourself from the Account page. The download is a
           JSON file, a machine-readable format, so you can also use it to move your data to another service. It
           includes your profile and portfolio, your roadmaps and their project ideas, every exhbt, file details (not
-          the files), job links, plans, saved ideas, team records and invites, and your side of any file match or
-          referral. To get a copy of anything else we hold about you, or to have your data corrected, deleted or its
+          the files), job links, plans, saved ideas, team records and invites, your side of any file match or
+          referral, and your usage history: what you did while logged in, with dates, and each AI step run for your
+          account. To get a copy of anything else we hold about you, or to have your data corrected, deleted or its
           use restricted, email <Email />. You don&rsquo;t need an account to ask.
         </p>
         <p>
@@ -280,7 +288,8 @@ const DOCS: Record<string, Doc> = {
           You keep ownership of everything you upload and write. You give us a licence to store it, process it to
           provide the service (including sending it to our AI provider when you ask for a draft or a job match), and
           show published exhbts to anyone with the link. The licence ends when you delete the content or your account,
-          apart from copies in backups that age out.
+          apart from copies in backups that age out. You can delete your account at any time from the Account page; if
+          you pay for a plan, that cancels the plan first, so it won&rsquo;t renew.
         </p>
 
         <h2>Accuracy and AI drafts</h2>

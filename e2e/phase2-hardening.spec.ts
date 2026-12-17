@@ -152,6 +152,25 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/To complain about how we handle your data, email us/)).toBeVisible();
   });
 
+  test("the privacy policy says when IP hashes go, what deleting an account does to a plan and the usage records, and what the download holds", async ({ page }) => {
+    await page.goto("/legal/privacy");
+    // Cleared after about 48 hours, never said exactly (IP_HASH_KEEP_HOURS in lib/ip-hashes.ts), the hashes with a typed address too.
+    await expect(page.getByText(/combined with the email address or username typed\. We clear these hashes after about 48 hours\./)).toBeVisible();
+    await expect(page.getByText(/^Until you delete it or your account, apart from the IP address hashes, which we clear after about 48 hours\./)).toBeVisible();
+    // A paid plan is cancelled in Stripe before anything is deleted, and nothing is deleted if it can't be (lib/account-delete.ts).
+    const deletion = page.getByText(/deleting your account cancels the plan with Stripe first/);
+    await expect(deletion).toContainText("If you pay for a plan, deleting your account cancels the plan with Stripe first, so it won’t renew.");
+    await expect(deletion).toContainText("If Stripe can’t cancel it, we delete nothing and the Account page tells you what to do.");
+    // What deletion takes out of the usage events that stay (IDENTIFYING_EVENT_KEYS in lib/store.ts).
+    await expect(deletion).toContainText(
+      "Usage events stay for our counts, without the link to your account and without any IP address hash or any reference to your exhbts, files, roadmaps or Stripe subscription.",
+    );
+    // The download's usage history (exportUserData's usageEvents and aiUsage), in the Account page's words.
+    await expect(page.getByText(/You can download your account data/)).toContainText(
+      "and your usage history: what you did while logged in, with dates, and each AI step run for your account.",
+    );
+  });
+
   test("the privacy policy names the regulator as the Information Commission, with its old name and its website", async ({ page }) => {
     await page.goto("/legal/privacy");
     // The Information Commission took over on 30 September 2026 (S.I. 2026/386); its website is still ico.org.uk.
@@ -217,6 +236,14 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/you keep your plan while Stripe tries your card again/)).toBeVisible();
     await expect(page.getByRole("link", { name: "privacy policy", exact: true })).toHaveAttribute("href", "/legal/privacy");
     await expect(page.getByText(/AI drafts are suggestions: the AI is told to use only what you supplied/)).toBeVisible();
+  });
+
+  test("the terms say you can delete your account, and that deleting it cancels a paid plan first", async ({ page }) => {
+    await page.goto("/legal/terms");
+    // Said once deleting an account cancels the plan in Stripe first (app/api/account/delete, lib/account-delete.ts).
+    await expect(page.getByText(/You keep ownership of everything you upload and write/)).toContainText(
+      "You can delete your account at any time from the Account page; if you pay for a plan, that cancels the plan first, so it won’t renew.",
+    );
   });
 
   test("the terms say how to cancel, and refund in full within the days to change your mind", async ({ page }) => {
