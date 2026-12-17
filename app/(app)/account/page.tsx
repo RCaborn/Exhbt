@@ -27,8 +27,9 @@ export const metadata: Metadata = { title: "Account", robots: { index: false } }
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ delete?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/account");
-  // Back from a deletion that stopped because a paid plan could not be cancelled (app/api/account/delete).
-  const planNotCancelled = (await searchParams).delete === "plan";
+  // Back from a deletion that stopped because a paid plan could not be cancelled (app/api/account/delete): "missing" when
+  // Stripe has no record of the plan, so trying again can't help; "plan" for any other failure.
+  const stopped = (await searchParams).delete;
   const phase2 = isPhase2Enabled();
   const [plan, profile, host] = await Promise.all([
     getPlan(user.id),
@@ -113,11 +114,16 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       </PageSection>
 
       <PageSection id="delete" title="Delete account" tone="danger">
-        {planNotCancelled && (
+        {stopped === "missing" && (
           <Notice status="error" title="Your account has not been deleted">
-            We couldn&rsquo;t cancel your paid plan, so we deleted nothing. Cancel the plan in{" "}
-            <Link href="/account/billing" className="link">Billing</Link> first, then delete your account here. Or email{" "}
-            <a href={contactMailto()} className="link">{CONTACT_EMAIL}</a> and ask us to delete it.
+            We couldn&rsquo;t find your paid plan with our payment provider, so we deleted nothing. Email{" "}
+            <a href={contactMailto()} className="link">{CONTACT_EMAIL}</a> and we&rsquo;ll delete your account by hand.
+          </Notice>
+        )}
+        {stopped === "plan" && (
+          <Notice status="error" title="Your account has not been deleted">
+            We couldn&rsquo;t cancel your paid plan, so we deleted nothing. Try again in a few minutes. If it still doesn&rsquo;t
+            work, email <a href={contactMailto()} className="link">{CONTACT_EMAIL}</a> and ask us to delete your account.
           </Notice>
         )}
         <p>
