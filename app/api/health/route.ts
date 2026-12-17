@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/model";
 import { editorForEveryone } from "@/lib/editor-kind-server";
+import { googleLoginOffered } from "@/lib/google-login-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { priceAgreement, type PriceAgreement } from "@/lib/payments";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/store";
@@ -13,6 +14,9 @@ export const dynamic = "force-dynamic";
  * Says whether production is wired up: which settings are present (never their values), whether
  * the database has the tables and columns the app uses, and whether the AI key works.
  * Open /api/health after changing anything in Cloudflare.
+ *
+ * `google` is whether the log-in pages offer Google now (googleLoginOffered, lib/google-login-server.ts): true once
+ * Supabase's own settings say the Google provider is on. It leaves `ok` as it is: email and password work without it.
  */
 
 /** Settings the roadmap needs at runtime. Names must match exactly. */
@@ -133,11 +137,12 @@ export async function GET(req: Request) {
   const misnamed = Object.entries(MISNAMED)
     .filter(([wrong]) => process.env[wrong])
     .map(([wrong, right]) => `Rename ${wrong} to ${right}`);
-  const [database, ai, stripeCheck, storage] = await Promise.all([
+  const [database, ai, stripeCheck, storage, google] = await Promise.all([
     checkDatabase(),
     checkAI(),
     checkStripe(),
     checkStorage().catch((): Check => ({ ok: false, detail: "Could not reach Supabase Storage" })),
+    googleLoginOffered(),
   ]);
   const ok = Object.values(settings).every(Boolean) && database.ok && ai.ok;
   // Phase 2 is reported but does NOT affect `ok` (or the 503) until payments are meant to be live:
@@ -148,7 +153,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, google, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

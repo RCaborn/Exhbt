@@ -165,3 +165,9 @@ test("without Supabase, neither log-in page shows Google or the divider under it
     await expect(page.getByText("or", { exact: true }), path).toHaveCount(0);
   }
 });
+
+test("/api/health reports google: false here, where there is no Supabase", async ({ request }) => {
+  // It answers 503 here (no database), so read the body and ignore the status.
+  const body = (await (await request.get("/api/health")).json()) as { google?: unknown };
+  expect(body.google).toBe(false);
+});
