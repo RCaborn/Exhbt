@@ -25,7 +25,7 @@ import { BASE_LOOKS, BUILDER_LOOK_CARDS, LOOK_IDS, PORTFOLIO_PAGES, type Portfol
  *
  * The targets: every portfolio in e2e/fixtures/portfolio-pages.ts, each seeded through
  * POST /dev/portfolio-parity with fixed ids and a fixed publish date, so a second run, or a run on
- * another day, draws the same page; and, as they are, /demo, /what-is-an-exhbt, the home page's look
+ * another day, draws the same page; and, as they are, /demo, the home page's look
  * pictures (one target per look) and the step builder's look cards (/portfolio?step=look, signed in).
  *
  * GOLDEN=write writes the golden copies instead of comparing; with -g <name> it writes that target's
@@ -86,7 +86,8 @@ const targets: Target[] = [
     return { name, root: root ?? HOME, seed: fixture, signIn: view === "owner" ? u : undefined, open };
   }),
   { name: "demo", root: HOME, open: (page) => go(page, "/demo") },
-  { name: "what-is-an-exhbt", root: HOME, open: (page) => go(page, "/what-is-an-exhbt") },
+  // /what-is-an-exhbt no longer draws a portfolio home (decision 0036), so it is not a target.
+  // Its golden copies stay: deleting a portfolio golden needs a signed-off allowance (check:protected).
   // The home page's look pictures: one page restyled by a radio group of looks above it.
   ...BASE_LOOKS.map(
     (look): Target => ({

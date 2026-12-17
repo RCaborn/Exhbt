@@ -58,10 +58,6 @@
     /* With TopNavItem's own inline padding (--spacing-3 a side) this is 28px between two links' words. */
     gap: var(--spacing-1);
   }
-  .site-links-middle {
-    /* The roadmap button keeps 28px from the words on either side of it. */
-    margin-inline: var(--spacing-3);
-  }
 
   .site-nav-end {
     display: flex;
