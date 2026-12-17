@@ -1,0 +1,45 @@
+Status: accepted
+Date: 17 Dec 2026
+
+# The example person is Alex McNeil
+
+The site's example portfolio, shown whole at `/demo` and pictured on Home, What is an exhbt, the universities page, the employer guide and Add an exhbt, belonged to a made-up person. It now belongs to Alex McNeil, who is real. Alex approved the draft, and its words go in as they are.
+
+## What is real and what is made up
+
+Three things about Alex are stated as facts, and they came from the founder: the name, a first-class degree in physics, and the University of St Andrews. Everything else is made up to show what an employer sees: the four projects, their numbers and dates, the checks and their ticks, the target job and the levels on Home's skill radar, and the address. No real lab, facility, telescope, mission, survey or company is named.
+
+The portfolio has no intro, no location, no "Looking for" line and no about tile, so the page draws none of them. Two lines were offered only with Alex's yes, the "Looking for" line and the intro. They are not part of this change.
+
+The site never says, in its own voice or in Alex's, that the made-up work is real or checked. No page uses a pronoun for Alex, and neither do the comments about the example.
+
+## The notes
+
+Each place the example shows says what is real and what is made up, in the words Alex approved. The ones passed as props are `demoNotes` in `lib/exhbt.ts`; the rest sit where they show. Only the demo's own places pass them. Never make one a component's default: the same components draw real people's pages.
+
+- **Beside every set of ticks.** The exhbt page's "Can you trust it?" ticks and the tick line under the best piece of work on the portfolio home each take a note (`checksNote` on `ProjectView` and `PortfolioHome`, off unless passed), drawn just above the ticks in the same part. The demo passes it wherever they show: `/demo` and each `/demo/<slug>`, Home in every look, the guide, What is an exhbt, the universities page and Add an exhbt. In the picture put together as it is scrolled into view (decision 0036) the note belongs to the ticks' part, so it arrives with them.
+- **Beside each picture, and in its label.** A picture is inert and hidden from screen readers, so its label ends with a note too.
+- **On the skill radar.** Its note says the target job and the levels are made up.
+- **In search results and link previews.** The descriptions of `/demo` and `/demo/<slug>`, and the preview card's line, say what is made up.
+
+`e2e/example-notes.spec.ts` checks the notes word for word, and that each set of ticks has one beside it.
+
+## The address
+
+The example address is alex-mcneil.exhbt.co.uk. "alex-mcneil" is in `CLAIM_RESERVED_USERNAMES` (`lib/hosts.ts`), so no new claim can take it and no stranger's page can sit behind the address the site prints. "amara" stays reserved. "alex" is not reserved and can still be claimed. The job-links example address uses "yourname", and Home's sketch of how an exhbt is made uses the sample values "name" and "Dissertation.pdf".
+
+## Search
+
+`/demo` and `/demo/<slug>` are kept out of search whether or not the site is public. Their metadata says `noindex` (`noindex` on the demo's entry in `lib/seo.ts`), and the sitemap leaves them out.
+
+## What stays made up
+
+The design lab and `/dev/finish` draw a made-up person from their own fixture (`lib/exhbt/fictional.ts`), so lab work never carries Alex's name. The Phase 1 card's `exampleExhbt`, which no page draws, keeps its made-up author. Earlier decisions that name the old example person are records and stay as they are.
+
+## Left for the next step
+
+The goldens for the pictures change with the content: the `demo-*` layout goldens under the new slugs (`e2e/layout-parity.spec.ts`), and the portfolio goldens `demo`, `what-is-an-exhbt` and `home-look-*` (`e2e/portfolio-parity.spec.ts`). They are re-recorded with the founder's OK and added to check:protected's allowed entries, and the old `demo-*` goldens go then.
+
+## Undoing it
+
+Nothing outside the repository changes: no migration and no data. Reverting the merge takes it all back.
