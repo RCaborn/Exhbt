@@ -34,10 +34,10 @@ export const dynamic = "force-dynamic";
 const ADDRESS = portfolioHost("name");
 
 /**
- * The page's one action (decision 0033, question 5), by the portfolio switch (lib/portfolio-kind.ts).
- * While the step builder is what everyone gets, it is today's button, going where it goes today. Once the
- * one-page portfolio is on for everyone it starts the portfolio. The hero and the closing band both draw it;
- * the header's button (components/site/SiteHeader.tsx) is a constant that says the "steps" one.
+ * The page's one action (decision 0033, question 5), by the portfolio switch (lib/portfolio-kind.ts). At
+ * "steps" it is the step builder's button, to /exhbts/new. At "page", which live has run since 15 Dec 2026, it
+ * starts the portfolio. The hero and the closing band both draw it; the header's button
+ * (components/site/SiteHeader.tsx) is a constant that says the "steps" one.
  */
 const START: Record<PortfolioKind, { label: string; href: string }> = {
   steps: { label: "Build your Exhbt", href: "/exhbts/new" },

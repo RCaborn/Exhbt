@@ -242,10 +242,10 @@ const DOCS: Record<string, Doc> = {
           Stripe can&rsquo;t cancel it, we delete nothing and the Account page tells you what to do. Otherwise,
           deleting your account from the Account page removes your profile, roadmaps, exhbts, teammate records, saved
           ideas, job links, subscription records and every stored file from our live systems straight away. Copies in
-          Supabase backups age out afterwards. Usage events stay for our counts, without the link to your account and
-          without any IP address hash or any reference to your exhbts, files, roadmaps or Stripe subscription. AI
-          usage logs stay, with the link to your account removed. Stripe keeps its own payment records as the law
-          requires.
+          Supabase backups age out afterwards. The usage events recorded under your account stay for our counts,
+          without the link to it and without any IP address hash or any reference to an exhbt, file, roadmap or
+          Stripe subscription. AI usage logs stay, with the link to your account removed. Stripe keeps its own
+          payment records as the law requires.
         </p>
 
         <h2>Your rights</h2>

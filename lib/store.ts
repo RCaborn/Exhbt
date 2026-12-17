@@ -1174,10 +1174,12 @@ function supabaseStore(): Store {
       // credited one stays with the link to them cleared (referred_id on delete set null), so the
       // referrer keeps what they earned.
       check(await db.from("referrals").delete().eq("referred_id", userId).eq("status", "pending"));
-      // Usage events stay for the counts, with nothing in them that points back to this person (audit Z4): the keys
-      // naming an IP hash, an exhbt, a file, a roadmap or a Stripe subscription come out here (IDENTIFYING_EVENT_KEYS),
+      // This person's usage events stay for the counts, with nothing in them that points back to them (audit Z4): the
+      // keys naming an IP hash, an exhbt, a file, a roadmap or a Stripe subscription come out here (IDENTIFYING_EVENT_KEYS),
       // before the cascade clears user_id (on delete set null), after which they could not be found. AI calls keep only
-      // the step, model, tokens and cost.
+      // the step, model, tokens and cost. Only events recorded under this account change: one recorded under another
+      // account, or none, keeps any id it holds of this person's exhbts or roadmaps (a teammate's teammate_joined, a
+      // roadmap's failures from before sign-in), and the privacy policy promises only the account's own.
       await sbStripEventKeys(db, await sbEventsOf(db, userId), IDENTIFYING_EVENT_KEYS);
       const { error } = await db.auth.admin.deleteUser(userId);
       if (error) throw new Error(error.message);

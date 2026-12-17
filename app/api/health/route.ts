@@ -127,8 +127,9 @@ export async function GET(req: Request) {
   // ?only=editor answers at once, without the other checks (the end-to-end tests read it, and the full route calls Stripe).
   const only = new URL(req.url).searchParams.get("only");
   if (only === "editor") return NextResponse.json({ editor }, { headers: { "Cache-Control": "no-store" } });
-  // The structure an ordinary person gets (lib/portfolio-kind.ts): "steps" until portfolio first is switched on for
-  // everyone; never an admin's own choice. ?only=portfolio answers at once, as ?only=editor does.
+  // The structure an ordinary person gets (lib/portfolio-kind.ts): EXHBT_PORTFOLIO, else the code's default, "steps"
+  // (live has said "page" since 15 Dec 2026); never an admin's own choice. ?only=portfolio answers at once, as
+  // ?only=editor does.
   const portfolio = await portfolioKindForEveryone();
   if (only === "portfolio") return NextResponse.json({ portfolio }, { headers: { "Cache-Control": "no-store" } });
   const settings: Record<string, boolean> = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
