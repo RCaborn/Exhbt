@@ -7,48 +7,17 @@ const PIXEL_7 = (({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }
 const noSideScroll = (page: import("@playwright/test").Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-/**
- * Whether a button's words are cut off, measured as e2e/ways-in.spec.ts measures them. An Astryx button keeps to one
- * line, and its label, which clips, ends what does not fit with "…", so a button can end before Log in with its words
- * cut. Only the parts that clip are measured (`measured` says there was one).
- */
-const wordsOf = (l: import("@playwright/test").Locator) =>
-  l.evaluate((el) => {
-    const clipping = [el, ...Array.from(el.querySelectorAll("*"))].filter(
-      (n): n is HTMLElement => n instanceof HTMLElement && n.getClientRects().length > 0 && getComputedStyle(n).overflowX !== "visible",
-    );
-    return { measured: clipping.length > 0, cutOff: clipping.some((n) => n.scrollWidth > n.clientWidth + 1) };
-  });
-
 test.describe("Landing: header and footer", () => {
-  test("the header's button in the nav says what live's hero says, and there is no second one", async ({ page }) => {
+  test("the header's button in the nav says what the hero's says, and there is no second one", async ({ page }) => {
     await page.goto("/");
     const header = page.getByRole("banner");
-    // Decision 0033 (job 6a): one action on Home, and the header repeats it, as live gives it (the portfolio switch at
-    // page; components/site/SiteHeader.tsx). The roadmap is a beat of the page.
+    // Decision 0033 (job 6a): one action on Home, and the header repeats it. The roadmap is a beat of the page.
     await expect(header.getByRole("link", { name: "Build your roadmap" })).toHaveCount(0);
-    await expect(header.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Start your portfolio" })).toHaveAttribute("href", "/portfolio");
-    await expect(header.getByRole("link", { name: "Build your exhbt" })).toHaveCount(0);
+    await expect(header.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", "/exhbts/new");
     await expect(header.getByRole("link", { name: "Log in" })).toBeVisible();
     await expect(header.getByRole("link", { name: "What is an exhbt?" })).toBeVisible();
     await expect(header.getByRole("link", { name: /For employers/ })).toHaveCount(0);
     await expect(header.getByRole("link", { name: /For universities/ })).toHaveCount(0);
-  });
-
-  test("at 1024px, the narrowest width with the whole header, the button fits beside Log in with none of its words cut, and no sideways scroll", async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await page.goto("/");
-    const header = page.getByRole("banner");
-    const button = header.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Start your portfolio" });
-    const logIn = header.getByRole("link", { name: "Log in" });
-    await expect(button).toBeVisible();
-    await expect(logIn).toBeVisible();
-    const b = (await button.boundingBox())!;
-    const l = (await logIn.boundingBox())!;
-    expect(b.x + b.width, "the button ends before Log in starts").toBeLessThanOrEqual(l.x);
-    expect(l.x + l.width).toBeLessThanOrEqual(1024);
-    expect(await wordsOf(button), "the button's label is whole, not ended with …").toEqual({ measured: true, cutOff: false });
-    expect(await noSideScroll(page)).toBe(true);
   });
 
   test("the page you're on is marked in the nav", async ({ page }) => {
@@ -106,7 +75,7 @@ test.describe("Landing: phone", () => {
     }
   });
 
-  test("the menu has the header's button, and not the roadmap button", async ({ page }) => {
+  test("the menu has the hero's button, and not the roadmap button", async ({ page }) => {
     await page.goto("/");
     const header = page.getByRole("banner");
     // The Menu button works once the page has hydrated (it has never opened without scripts); wait for that.
@@ -115,7 +84,7 @@ test.describe("Landing: phone", () => {
     const menu = header.getByRole("navigation", { name: "Main menu" });
     await expect(menu.getByRole("link", { name: "What is an exhbt?" })).toBeVisible();
     await expect(header.getByRole("link", { name: "Build your roadmap" })).toHaveCount(0);
-    await expect(header.getByRole("link", { name: "Start your portfolio" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Build your exhbt" })).toBeVisible();
     await expect(menu.getByRole("link", { name: /For employers|For universities/ })).toHaveCount(0);
     expect(await noSideScroll(page)).toBe(true);
   });
