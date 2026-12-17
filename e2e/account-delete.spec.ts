@@ -72,8 +72,12 @@ const UNSENT = "exhbt-backup:unsent-exhbt";
 const keepUnsent = (page: Page) => page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ doc: { title: "Unsent words" }, at: Date.now() })), UNSENT);
 const unsentKept = (page: Page) => page.evaluate((k) => localStorage.getItem(k) !== null, UNSENT);
 
-/** Delete my account, through the form on the account page. */
+/**
+ * Delete my account, through the form on the account page, once its script is running (data-ready): a press before
+ * then is the plain post, which deletes the account and leaves this browser's copies, as a run on a busy machine found.
+ */
 async function pressDelete(page: Page) {
+  await expect(page.locator('form[action="/api/account/delete"][data-ready=true]')).toBeAttached();
   await page.getByLabel("I understand this deletes everything.").check();
   await page.getByRole("button", { name: "Delete my account" }).click();
 }
