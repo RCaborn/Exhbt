@@ -11,12 +11,54 @@
 // Run it with `npm run check:protected`; CI runs it on pull requests. It fetches origin/main itself when the
 // checkout is shallow or has no origin/main.
 //
-// The clean-up (brief L) is the one change allowed to edit a protected file, and it edits this script to say so:
-// list the file it may change in ALLOWED below, with the reason.
+// A change a person has signed off may edit a protected file, and it edits this script to say so: it lists each file
+// in ALLOWED below, with the reason and the commit whose copy of the file was signed off. The clean-up (brief L) is one
+// such change. The founder signed off another on 16 Dec 2026: the foot links and the job-link label on visitors' pages
+// (decision 0031, amended 17 Dec 2026).
 import { execFileSync } from "node:child_process";
 
-/** Files a named change may edit, with the reason. Brief L adds its named edits here. Empty until then. */
-const ALLOWED = new Map(/** @type {[string, string][]} */ ([]));
+/**
+ * What a signed-off change may edit: each file by its exact path, with the reason (`why`) and the commit whose copy of
+ * the file is the one signed off (`at`). A listed file passes only while it is byte for byte that copy, so a later edit
+ * to it fails the check again. Once the change is on main, the file matches origin/main and is not a change at all.
+ * Brief L adds its named edits here.
+ * @typedef {{ why: string, at: string }} Allowance
+ */
+
+/**
+ * The Privacy and Report this page links at the foot of public portfolio, exhbt and job-link pages (audit P8, X3, H11,
+ * L9) and the "written automatically by Exhbt" label on a job link's reasons (H16). The copies signed off are those
+ * phase-2-audit-fixes recorded in a5cdcaaf, the commit before 81bc61ed held them back.
+ * @type {Allowance}
+ */
+const FOOT_LINKS = {
+  why: "the foot links and job-link label on visitors' pages; signed off by the founder, 16 Dec 2026 ('Merge all', 'just merge all automatically')",
+  at: "a5cdcaaf1fd03ea9727407c86c5ed3e28451cdff",
+};
+/** The portfolio goldens recorded again for FOOT_LINKS. Each name is exactly two files: its .boxes.json and its .html. */
+const FOOT_LINK_GOLDENS = [
+  "demo", "exhbt-frame", "featured-hidden", "featured-image", "featured-set", "held-extras",
+  "home-look-bloom", "home-look-classic", "home-look-exhbt", "home-look-ledger", "home-look-mono", "home-look-night",
+  "home-look-notebook", "home-look-studio", "job-link", "legacy-layout", "long-name-exhbt", "long-name-notebook",
+  "long-name-studio", "look-bloom", "look-bloom-blue", "look-bloom-lavender", "look-bloom-mint", "look-classic",
+  "look-classic-black", "look-classic-burgundy", "look-classic-ochre", "look-exhbt", "look-ledger", "look-mono",
+  "look-night", "look-notebook", "look-studio", "look-studio-black", "look-studio-green", "look-studio-mint",
+  "look-studio-pink", "no-photo-exhbt", "no-photo-notebook", "no-photo-studio", "owner-preview", "sections-about-only",
+  "sections-all-six-reversed", "sections-contact-only", "sections-default", "sparse-exhbt", "sparse-notebook",
+  "sparse-studio", "what-is-an-exhbt",
+];
+
+/** @type {Map<string, Allowance>} */
+const ALLOWED = new Map([
+  ["app/(portfolio)/p/[username]/page.tsx", FOOT_LINKS],
+  ["app/(portfolio)/p/[username]/[slug]/page.tsx", FOOT_LINKS],
+  ["app/(portfolio)/p/[username]/[slug]/layout.tsx", FOOT_LINKS],
+  ...FOOT_LINK_GOLDENS.flatMap((name) =>
+    [`e2e/golden/portfolio/${name}.boxes.json`, `e2e/golden/portfolio/${name}.html`].map(
+      (path) => /** @type {[string, Allowance]} */ ([path, FOOT_LINKS]),
+    ),
+  ),
+]);
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const tryGit = (...args) => {
@@ -47,11 +89,24 @@ for (const line of git("diff", "--name-status", "--no-renames", "-z", base).spli
 for (const path of git("ls-files", "--others", "--exclude-standard", "-z").split("\0")) if (path) changes.set(path, "A");
 
 const onMain = (path) => tryGit("cat-file", "-e", `origin/main:${path}`) !== null;
+/** Whether the file in the working tree is byte for byte its copy at `commit` (the same blob id). */
+const sameAs = (path, commit) => {
+  const signedOff = tryGit("rev-parse", "--verify", "--quiet", `${commit}:${path}`);
+  return signedOff !== null && signedOff === tryGit("hash-object", "--", path);
+};
 
 const problems = [];
+let signedOff = 0;
 for (const [path, status] of [...changes].sort()) {
   const allowed = ALLOWED.get(path);
-  if (allowed) continue;
+  if (allowed && sameAs(path, allowed.at)) {
+    signedOff++;
+    continue;
+  }
+  if (allowed) {
+    problems.push([path, `allowed only as it was at ${allowed.at.slice(0, 8)} (${allowed.why}); it differs from that copy`]);
+    continue;
+  }
   if (path.startsWith("app/(portfolio)/")) problems.push([path, "visitors' pages (app/(portfolio)/) are not edited"]);
   else if (path === "lib/portfolio.ts" || path === "lib/plan-rules.ts") problems.push([path, "what visitors' pages are built from; not edited"]);
   else if (path.startsWith("e2e/golden/portfolio/") && status !== "A" && onMain(path)) {
@@ -64,4 +119,4 @@ if (problems.length) {
   for (const [path, why] of problems) console.error(`  ${path}: ${why}`);
   process.exit(1);
 }
-console.log(`protected check ok (${changes.size} changed files, none protected)`);
+console.log(`protected check ok (${changes.size} changed files, ${signedOff ? `${signedOff} protected ones as signed off in ALLOWED` : "none protected"})`);

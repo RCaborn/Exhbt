@@ -435,6 +435,8 @@ The build starts once the new exhbt editor is on for everyone (Rory's decision; 
 - Until the clean-up nothing edits `app/(portfolio)/**`, `lib/portfolio.ts` or `lib/plan-rules.ts`; `npm run check:protected` fails if a change does. Drafts never reach the public order: `visibleOnPortfolio`, `listedOnPortfolio` and `loadPortfolio` are unchanged.
 - The owner's own host still has no sign-in cookie, so editing happens at `/portfolio` on the app host, never at the person's address. "See as a visitor" is how the owner sees their page.
 
+Amended 17 Dec 2026: one change edits the visitors' pages before the clean-up, because the founder signed it off on 16 Dec 2026 ("Merge all", then "just merge all automatically"). It is the legal audit's foot links and job-link label: Privacy and Report this page after the sign-off at the foot of every public portfolio, exhbt and job-link page (`components/brand/FootLinks.tsx`), and a job link's reasons labelled as written automatically by Exhbt. It edits `p/[username]/page.tsx`, `p/[username]/[slug]/page.tsx` and `p/[username]/[slug]/layout.tsx`, and records 49 of the portfolio goldens again. A sign-off is recorded in `ALLOWED` in `scripts/check-protected.mjs`: each file by its exact path, with the reason and the commit whose copy was signed off, so a later edit to one of them fails the check again. Every other file under `app/(portfolio)/**`, `lib/portfolio.ts` and `lib/plan-rules.ts` stays as it is until the clean-up.
+
 ## Not done, on purpose
 
 - **A "publish changes" step for the portfolio,** a draft copy of the profile, or a conflict check between tabs. Each needs a migration (`profiles` has no `updated_at`), and a second meaning of "publish" is what confused Alex.
