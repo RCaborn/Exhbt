@@ -10,11 +10,13 @@
 //    `@view-transition`) and smooth scrolling;
 //  - in a class: Tailwind's `transition-*`, `animate-*` and `scroll-smooth` utilities (`-[...]` and `-(--x)` values
 //    too) and the bracketed properties that move (`[transition:...]`, `[animation:...]`, `[view-transition-name:...]`,
-//    `[scroll-behavior:smooth]`), whatever their variants (`motion-safe:`, `group-hover/item:`, `data-[state=open]:`,
-//    `has-[:checked]:`, `[&>svg]:`, `*:`) and wherever they are written. A plain `transition` is also an English word,
-//    so it counts where it can only be a class: as the value of a `class` or `className` attribute or key or of any
-//    `...ClassName` prop (`panelClassName`), in an argument of a class helper (`cx`, `clsx`, `cn`, `classNames`,
-//    `twMerge`, `twJoin`), in `@apply`, or in a string that holds another utility with a variant, a number or a bracket;
+//    `[scroll-behavior:smooth]`) or tie a movement to the scroll (`[view-timeline-name:...]`,
+//    `[scroll-timeline-name:...]`, `[timeline-scope:...]`), whatever their variants (`motion-safe:`,
+//    `group-hover/item:`, `data-[state=open]:`, `has-[:checked]:`, `[&>svg]:`, `*:`) and wherever they are written. A
+//    plain `transition` is also an English word, so it counts where it can only be a class: as the value of a `class`
+//    or `className` attribute or key or of any `...ClassName` prop (`panelClassName`), in an argument of a class helper
+//    (`cx`, `clsx`, `cn`, `classNames`, `twMerge`, `twJoin`), in `@apply`, or in a string that holds another utility
+//    with a variant, a number or a bracket;
 //  - in script: a transition or animation set as a style or handed to a sortable list (`transition:`,
 //    `.style.transition =`, `.style["transition"] =`, or in style text set as `cssText` or a `style` attribute), the Web
 //    Animations API (`.animate(`), a view transition (`startViewTransition`, `viewTransitionName`), SVG's own
@@ -39,10 +41,31 @@
 // Something new that moves needs a reason the Motion rule accepts (a person pointed at, pressed, chose, typed, dragged
 // or opened something, or is waiting), its own reduced-motion guard, and a line here saying what it is.
 //
+// Tied to the scroll (decision 0036): one picture a page, the example exhbt on Home and on What is an exhbt, is put
+// together as it is scrolled into view. Its rules live in SCROLL_FILE. There, each selector of a rule that moves
+// something must start at the picture's frame ([data-example-parts]) and step into it (a space or >, never ~ or +),
+// so the rule can reach nothing outside the picture. A :where() or :is() round a whole selector is looked inside, and
+// a rule nested in another is read by its own selector. Only PICTURE_FILE may put that attribute on an element: other
+// script may name it only in a selector, so no other element can be the frame. Anything tied to the scroll anywhere
+// else fails, whatever the list says (a timeline, a range or a timeline's scope in a stylesheet, a class or a script),
+// and so does drawing the picture (<ExamplePicture>) anywhere but once on each of PICTURE_PAGES.
+//
 // Run it with `npm run check:motion`. `--print` prints what every file moves now, in the list's own shape. To count
 // somewhere else: node scripts/check-motion.mjs <folder>... (the list is then not used).
 import { existsSync } from "node:fs";
 import { isLab, read, walk } from "./lib-walk.mjs";
+
+/** The only stylesheet that may tie an animation to the scroll, and what it holds. */
+const SCROLL_FILE = "components/home/example-parts.css";
+/** A kind of movement that is tied to the scroll. */
+const SCROLL_TIED = /animation-(?:timeline|range)|(?:view|scroll)-timeline|timeline-scope|animation(?:Timeline|Range)|(?:[Vv]iew|[Ss]croll)Timeline|timelineScope/;
+/** The picture's frame, where each selector of a moving rule in SCROLL_FILE starts, and the one file that draws it. */
+const PICTURE = /^\[data-example-parts(?:="[^"]*")?\]/;
+const PICTURE_FILE = "components/home/ExampleParts.tsx";
+/** The frame's attribute named in script anywhere but in a selector (`[data-example-parts]`), which only reads it. */
+const FRAME = /(?<![\w-]|\[\s*)data-example-parts\b|\bdataset\s*(?:\.\s*exampleParts\b|\[\s*["'`]exampleParts\b)/g;
+/** The pages that draw the picture, once each. No other file may draw it, so no page can have two. */
+const PICTURE_PAGES = ["app/(marketing)/page.tsx", "app/(marketing)/what-is-an-exhbt/page.tsx"];
 
 /** What each file moves (16 Dec 2026), exactly: a change that adds or takes out a movement changes its count here. */
 const BASELINE = {
@@ -87,6 +110,20 @@ const BASELINE = {
   "components/finish/finish.css": { "@keyframes finish-fill": 1, "@keyframes finish-settle": 1, animation: 2, "animation-delay": 3 },
   // The trust ticks' delays, with .tick-in above.
   "components/exhbt/TrustBadge.tsx": { "animationDelay:": 1 },
+  // The example exhbt on Home and on What is an exhbt (decision 0036): its parts arrive whole and its marks draw as it
+  // is scrolled into view. The one file that may tie an animation to the scroll (SCROLL_FILE below).
+  "components/home/example-parts.css": {
+    "@keyframes example-held": 1,
+    "@keyframes example-draw-down": 1,
+    "@keyframes example-draw-right": 1,
+    "@keyframes example-draw-left": 1,
+    animation: 4,
+    "animation-name": 1,
+    "animation-range": 4,
+    "animation-timeline": 9,
+    "timeline-scope": 1,
+    "view-timeline": 5,
+  },
 
   // Dragging: each sortable list's items make room (the sortable's transition, then the style that applies it).
   "app/(app)/portfolio/Preview.tsx": { "transition:": 2 },
@@ -163,7 +200,7 @@ const STILL = /^\s*(?:(["'`])\s*\1|(?:["'`]\s*)?none\b|null\b|undefined\b)/;
 
 /** In a stylesheet, and in stylesheet text a script carries in a string. */
 const STYLE = [
-  { re: /(?<=[\s{;]|^)((?:transition|animation|scroll-timeline|view-timeline)(?:-[a-z]+)*)\s*:/g, kind: (m) => m[1], still: true },
+  { re: /(?<=[\s{;]|^)((?:transition|animation|scroll-timeline|view-timeline|timeline-scope)(?:-[a-z]+)*)\s*:/g, kind: (m) => m[1], still: true },
   { re: /@keyframes\s+([\w-]+)/g, kind: (m) => `@keyframes ${m[1]}` },
   { re: /(?<=[\s{;]|^)(view-transition-(?:name|class))\s*:/g, kind: (m) => m[1], still: true },
   { re: /::view-transition(?:-[a-z-]+)?/g, kind: (m) => m[0] },
@@ -174,19 +211,19 @@ const STYLE = [
 
 /** In script. `text: true` reads the strings as well (the match itself must start outside one). */
 const SCRIPT = [
-  { re: /(?<![\w$.])((?:transition|animation)(?:[A-Z][a-z]+)*)\s*:/g, kind: (m) => `${m[1]}:`, still: true },
-  { re: /\.style\.((?:transition|animation)\w*)\s*=(?!=)/g, kind: (m) => `.style.${m[1]} =`, still: true },
-  { re: /\.style\[\s*["'`]((?:transition|animation)\w*)["'`]\s*\]\s*=(?!=)/g, kind: (m) => `.style.${m[1]} =`, still: true, text: true },
+  { re: /(?<![\w$.])((?:transition|animation|viewTimeline|scrollTimeline|timelineScope)(?:[A-Z][a-z]+)*)\s*:/g, kind: (m) => `${m[1]}:`, still: true },
+  { re: /\.style\.((?:transition|animation|viewTimeline|scrollTimeline|timelineScope)\w*)\s*=(?!=)/g, kind: (m) => `.style.${m[1]} =`, still: true },
+  { re: /\.style\[\s*["'`]((?:transition|animation|viewTimeline|scrollTimeline|timelineScope)\w*)["'`]\s*\]\s*=(?!=)/g, kind: (m) => `.style.${m[1]} =`, still: true, text: true },
   // Style text set whole, as `cssText` or a `style` attribute.
   {
-    re: /(?:\.cssText\s*\+?=(?!=)|\.setAttribute\(\s*["'`]style["'`]\s*,)[^\n]*?\b((?:transition|animation)(?:-[a-z]+)*)\s*:/g,
+    re: /(?:\.cssText\s*\+?=(?!=)|\.setAttribute\(\s*["'`]style["'`]\s*,)[^\n]*?\b((?:transition|animation|view-timeline|scroll-timeline|timeline-scope)(?:-[a-z]+)*)\s*:/g,
     kind: (m) => `${m[1]}: in style text`,
     still: true,
     text: true,
   },
-  { re: /\.setProperty\(\s*["'`]((?:transition|animation|view-transition)[\w-]*)["'`]/g, kind: (m) => `setProperty("${m[1]}")`, text: true },
+  { re: /\.setProperty\(\s*["'`]((?:transition|animation|view-transition|view-timeline|scroll-timeline|timeline-scope)[\w-]*)["'`]/g, kind: (m) => `setProperty("${m[1]}")`, text: true },
   { re: /\.animate\s*\(/g, kind: () => ".animate()" },
-  { re: /\bnew\s+(Animation|KeyframeEffect)\b/g, kind: (m) => `new ${m[1]}` },
+  { re: /\bnew\s+(Animation|KeyframeEffect|ScrollTimeline|ViewTimeline)\b/g, kind: (m) => `new ${m[1]}` },
   { re: /\bstartViewTransition\b/g, kind: () => "startViewTransition" },
   { re: /\bviewTransition(?:Name|Class)\b\s*(?:[:=](?!=))?/g, kind: () => "viewTransitionName", still: true },
   { re: /<(animate|animateTransform|animateMotion|set)(?=[\s/>])/g, kind: (m) => `<${m[1]}>` },
@@ -209,10 +246,11 @@ const SCRIPT = [
 /**
  * Tailwind's moving utilities, once a class's variants are cut off: transition, transition-colors, transition-[...],
  * transition-(--x), animate-spin, animate-[...], animate-(--x), scroll-smooth, and the bracketed properties that move
- * ([transition:...], [animation:...], [view-transition-name:...], [scroll-behavior:smooth]).
+ * ([transition:...], [animation:...], [view-transition-name:...], [scroll-behavior:smooth]) or tie a movement to the
+ * scroll ([view-timeline-name:...], [scroll-timeline-name:...], [timeline-scope:...]).
  */
 const MOVING =
-  /^(?:transition(?:-(?:all|colors|opacity|shadow|transform|discrete|\[.*\]|\(.*\)))?|animate-(?!none$)(?:[a-z][\w-]*|\[.*\]|\(.*\))|scroll-smooth|\[(?:(?:transition|animation)[\w-]*|view-transition-(?:name|class)):.+\]|\[scroll-behavior:smooth\])$/;
+  /^(?:transition(?:-(?:all|colors|opacity|shadow|transform|discrete|\[.*\]|\(.*\)))?|animate-(?!none$)(?:[a-z][\w-]*|\[.*\]|\(.*\))|scroll-smooth|\[(?:(?:transition|animation|view-timeline|scroll-timeline)[\w-]*|timeline-scope|view-transition-(?:name|class)):.+\]|\[scroll-behavior:smooth\])$/;
 
 /** What could be a class in some text: what lies between spaces, quotes and braces. */
 const WORDS = /[^\s"'`{}]+/g;
@@ -377,6 +415,88 @@ function movements(file) {
   return found;
 }
 
+/** A selector list cut at its own commas, not at those inside brackets or parentheses. */
+function selectorsIn(list) {
+  const out = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i <= list.length; i++) {
+    const c = list[i];
+    if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth--;
+    else if (i === list.length || (c === "," && depth === 0)) {
+      out.push(list.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether a selector can find only the picture's frame and what is inside it: it starts at the frame, and its first
+ * step from there goes into the frame (a space or >), never on to what comes after it (~ or +). A :where() or :is()
+ * round the whole selector, its bracket closing at the end, is looked inside: each selector in it must do the same.
+ * (In SCROLL_FILE's code a string's inside is blank, so a bracket in an attribute's value never counts.)
+ */
+function inPicture(selector) {
+  const s = selector.trim();
+  const wrap = /^:(?:where|is)\(/.exec(s);
+  if (wrap) {
+    let depth = 0;
+    let close = -1;
+    for (let i = wrap[0].length - 1; i < s.length && close < 0; i++) {
+      if (s[i] === "(") depth++;
+      else if (s[i] === ")" && --depth === 0) close = i;
+    }
+    return close === s.length - 1 && selectorsIn(s.slice(wrap[0].length, close)).every(inPicture);
+  }
+  if (!PICTURE.test(s)) return false;
+  // The frame's own compound selector ends at the first space or combinator outside brackets and parentheses.
+  let depth = 0;
+  let i = 0;
+  for (; i < s.length; i++) {
+    const c = s[i];
+    if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth--;
+    else if (depth === 0 && /[\s>~+|]/.test(c)) break;
+  }
+  return !/^[~+|]/.test(s.slice(i).trimStart());
+}
+
+/**
+ * In SCROLL_FILE, each movement that is not a @keyframes, with the selector of the rule it is in, when one of that
+ * rule's selectors could find something outside the picture (inPicture).
+ */
+function unscoped(file) {
+  // The selector is tested in `code`, where a string's inside is blank, and quoted from `text`, as it is written.
+  const { text, code } = parse(read(file), true);
+  const at = [];
+  for (const p of STYLE) {
+    for (const m of code.matchAll(p.re)) if (!(p.still && STILL.test(code.slice(m.index + m[0].length))) && !m[0].startsWith("@")) at.push(m.index);
+  }
+  at.sort((a, b) => a - b);
+  const out = [];
+  const open = [];
+  let start = 0;
+  let next = 0;
+  for (let i = 0; i <= code.length && next < at.length; i++) {
+    while (next < at.length && at[next] <= i) {
+      const rule = [...open].reverse().find((s) => !s.code.startsWith("@"));
+      if (!rule || !selectorsIn(rule.code).every(inPicture)) out.push([rule?.text || "(outside any rule)", lineOf(code, at[next])]);
+      next++;
+    }
+    const c = code[i];
+    if (c === "{") {
+      open.push({ code: code.slice(start, i).trim(), text: text.slice(start, i).trim() });
+      start = i + 1;
+    } else if (c === "}") {
+      open.pop();
+      start = i + 1;
+    } else if (c === ";") start = i + 1;
+  }
+  return out;
+}
+
 const now = {};
 const where = {};
 for (const root of roots) {
@@ -397,6 +517,34 @@ if (printing || custom) {
   const row = (f) => `  ${JSON.stringify(f)}: { ${Object.entries(now[f]).sort().map(([k, n]) => `${JSON.stringify(k)}: ${n}`).join(", ")} },`;
   console.log(`{\n${files.map(row).join("\n")}\n}`);
   if (custom) process.exit(0);
+}
+
+const tied = [];
+for (const [file, kinds] of Object.entries(now)) {
+  if (file === SCROLL_FILE) continue;
+  for (const kind of Object.keys(kinds)) if (SCROLL_TIED.test(kind)) tied.push(`  ${file}: ${kind} (line ${where[file][kind].join(", ")})`);
+}
+if (now[SCROLL_FILE]) {
+  for (const [rule, line] of unscoped(SCROLL_FILE)) {
+    tied.push(`  ${SCROLL_FILE}: line ${line} moves something, but its rule does not start each selector at the picture's frame and step into it: ${rule.replace(/\s+/g, " ")}`);
+  }
+}
+for (const root of roots) {
+  for (const file of walk(root, skip, /\.(?:[cm]?js|jsx|ts|tsx|mdx)$/)) {
+    const { text, code } = parse(read(file), false);
+    const n = (code.match(/<ExamplePicture\b/g) ?? []).length;
+    if (n > (PICTURE_PAGES.includes(file) ? 1 : 0)) tied.push(`  ${file}: draws the example picture ${n} ${n === 1 ? "time" : "times"}`);
+    if (file !== PICTURE_FILE) for (const m of text.matchAll(FRAME)) tied.push(`  ${file}: names the picture's frame, data-example-parts, outside a selector (line ${lineOf(text, m.index)})`);
+  }
+}
+if (tied.length) {
+  console.error("Motion check failed: something is tied to the scroll outside the one picture a page (decision 0036).\n");
+  for (const t of tied) console.error(t);
+  console.error(
+    `\nOnly ${SCROLL_FILE} may tie an animation to the scroll, and only in rules whose every selector starts at the picture's frame ([data-example-parts]) and steps into it (a space or >).` +
+      `\nOnly ${PICTURE_FILE} may put that attribute on an element (other code may name it only in a selector), and the picture is drawn once on each of ${PICTURE_PAGES.join(" and ")}.`,
+  );
+  process.exit(1);
 }
 
 const fresh = [];

@@ -53,3 +53,4 @@ Newest last. Add a line here when you add a decision.
 - [0033](0033-astryx-is-the-design-guide.md): Astryx is the design guide, and six things make the site Exhbt on top of it
 - [0034](0034-a-light-satin-finish.md): A light satin finish
 - [0035](0035-movement-that-answers.md): Movement that answers, and the work's own shadow
+- [0036](0036-the-example-exhbt.md): The example exhbt: point to a part, and one picture put together as it is scrolled into view

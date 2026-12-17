@@ -5,6 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { Faq, type Question } from "@/components/home/Faq";
 import { AddressBand } from "@/components/home/AddressBand";
 import { CvBeside } from "@/components/home/CvBeside";
+import { ExampleChoices, ExampleMark, ExampleParts, ExamplePicture, type ExamplePart } from "@/components/home/ExampleParts";
 import { HowItWorks } from "@/components/home/HowItWorks";
 import { LookPreview } from "@/components/home/LookPreview";
 import { Preview } from "@/components/home/Preview";
@@ -44,12 +45,12 @@ const START: Record<PortfolioKind, { label: string; href: string }> = {
   page: { label: "Start your portfolio", href: "/portfolio" },
 };
 
-/** Where each part of the example exhbt is, in the words beside it. */
-const PARTS: { name: string; body: string }[] = [
-  { name: "The question", body: "The title is what the work set out to answer. The line under it highlights the gap it fills." },
-  { name: "How you did it", body: "Your steps as a flowchart, ending on the result." },
-  { name: "What you found", body: "A few short points beside the key graph, with every value printed." },
-  { name: "The file behind it", body: "The work itself, one click away, and ticks for the checks that ran." },
+/** Where each part of the example exhbt is, in the words beside it. Pointing to one marks it on the example (decision 0036). */
+const PARTS: ExamplePart[] = [
+  { id: "question", name: "The question", body: "The title is what the work set out to answer. The line under it highlights the gap it fills." },
+  { id: "how", name: "How you did it", body: "Your steps as a flowchart, ending on the result." },
+  { id: "found", name: "What you found", body: "A few short points beside the key graph, with every value printed." },
+  { id: "file", name: "The file behind it", body: "The work itself, one click away, and ticks for the checks that ran." },
 ];
 
 const WRAP = "mx-auto max-w-[72rem] px-4 sm:px-8";
@@ -180,7 +181,7 @@ export default async function Home() {
 
       {/* 2. One real exhbt, drawn by the product's own page (ProjectView) with the fictional demo, and what each part is for. */}
       <section aria-labelledby="one-exhbt" className="border-t border-line bg-surface">
-        <div className={`${WRAP} grid gap-10 py-20 lg:py-28 xl:grid-cols-[minmax(0,18.5rem)_minmax(0,1fr)] xl:gap-12`}>
+        <ExampleParts page="home" parts={PARTS} className={`${WRAP} grid gap-10 py-20 lg:py-28 xl:grid-cols-[minmax(0,18.5rem)_minmax(0,1fr)] xl:gap-12`}>
           <div className="xl:pt-8">
             <Heading level={2} type="display-2" id="one-exhbt">
               One project, one page.
@@ -188,7 +189,8 @@ export default async function Home() {
             <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-[34rem]">
               That&rsquo;s an exhbt: the question, how you did it, what you found, and the file behind it.
             </Text>
-            <dl className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-1">
+            {/* Beside the picture its rows are the choices; stacked, the list stays and the pills above the picture choose. */}
+            <dl className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4 xl:hidden print:grid">
               {PARTS.map((p) => (
                 <div key={p.name} className="border-t border-line pt-3">
                   <dt className="font-semibold">{p.name}</dt>
@@ -196,6 +198,7 @@ export default async function Home() {
                 </div>
               ))}
             </dl>
+            <ExampleChoices className="mt-8 hidden xl:block" />
             <p className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-[0.95rem]">
               <Link href={`/demo/${featured!.slug}`} className="link font-semibold">
                 Open this exhbt
@@ -206,14 +209,15 @@ export default async function Home() {
             </p>
             <p className="mt-3 text-sm text-slate">{demoOwner.name} and her projects are made up, so the link to the work is left out.</p>
           </div>
-          <div className="pattern-viewfinder min-w-0 rounded-[24px] p-3 sm:p-6 lg:p-8">
+          <ExamplePicture className="pattern-viewfinder min-w-0 rounded-[24px] p-3 sm:p-6 lg:p-8" pillsClassName="mb-4 xl:hidden">
             <Preview
               url={portfolioUrl(demoOwner.username, featured!.slug)}
               label={`An example exhbt by ${demoOwner.name}, as it looks on her site: ${featured!.doc.title}`}
               // Below lg it's the page as a phone shows it, cropped to its first screen; from lg the whole page,
               // smaller, so it keeps its sidebar layout (48rem of its own width) beside the words at xl.
               crop="max-h-[50rem] lg:max-h-none"
-              className="bg-surface p-4 sm:p-6 lg:p-8 lg:[zoom:0.8] xl:[zoom:0.68]"
+              // --z is the zoom, so the outline round a chosen part keeps its size on the screen (example-parts.css).
+              className="relative bg-surface p-4 sm:p-6 lg:p-8 lg:[zoom:0.8] lg:[--z:0.8] xl:[zoom:0.68] xl:[--z:0.68]"
               shadow="work"
             >
               <ProjectView
@@ -222,9 +226,10 @@ export default async function Home() {
                 checkedOn={featured!.checkedOn}
                 headingLevel="h2"
               />
+              <ExampleMark />
             </Preview>
-          </div>
-        </div>
+          </ExamplePicture>
+        </ExampleParts>
       </section>
 
       {/* 3. The line a CV gives that project, beside its graph. */}
