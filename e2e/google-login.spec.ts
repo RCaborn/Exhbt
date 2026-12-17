@@ -124,6 +124,38 @@ test("an answer is kept for ten minutes and a failure, as no Google, for one; th
   expect(asks).toBe(4);
 });
 
+test("what the keeper last heard is on, off or no answer, from the same kept answer as the button, asked no more often", async () => {
+  let clock = 0;
+  let asks = 0;
+  const keep = answerKeeper(() => clock);
+  const answer = (value: boolean | null) => async () => {
+    asks += 1;
+    return value;
+  };
+
+  expect(await keep.answer(answer(true))).toBe("on");
+  // The button reads the same kept answer, so neither asks again.
+  expect(await keep(answer(false))).toBe(true);
+  expect(await keep.answer(answer(false))).toBe("on");
+  expect(asks).toBe(1);
+  clock += KEEP_ANSWER_MS;
+  expect(await keep.answer(answer(false))).toBe("off");
+  expect(await keep(answer(true))).toBe(false);
+  expect(asks).toBe(2);
+  clock += KEEP_ANSWER_MS;
+  // A failure is no answer, and no Google, for a minute.
+  expect(await keep.answer(answer(null))).toBe("no answer");
+  expect(await keep(answer(true))).toBe(false);
+  expect(asks).toBe(3);
+  clock += KEEP_FAILURE_MS - 1;
+  expect(await keep.answer(answer(true))).toBe("no answer");
+  expect(asks).toBe(3);
+  clock += 1;
+  expect(await keep(answer(true))).toBe(true);
+  expect(await keep.answer(answer(null))).toBe("on");
+  expect(asks).toBe(4);
+});
+
 test("without Supabase, the button's post goes back to Log in with error=google, next kept when it stays on the site", async ({ request, baseURL }) => {
   // As a browser posts the form: with this site's own Origin.
   const own = new URL(baseURL!).origin;
@@ -180,10 +212,12 @@ test("without Supabase, neither log-in page shows Google or the divider under it
   }
 });
 
-test("/api/health reports google: false here, where there is no Supabase", async ({ request }) => {
+test("/api/health reports google: false and googleAnswer: no answer here, where there is no Supabase", async ({ request }) => {
   // It answers 503 here (no database), so read the body and ignore the status.
-  const body = (await (await request.get("/api/health")).json()) as { google?: unknown };
+  const body = (await (await request.get("/api/health")).json()) as { google?: unknown; googleAnswer?: unknown };
   expect(body.google).toBe(false);
+  // This server never asks Supabase: it has none.
+  expect(body.googleAnswer).toBe("no answer");
 });
 
 /** A browser's cookies, standing in for Next's cookies(): setting a cookie with maxAge 0, or deleting it, takes it away. */

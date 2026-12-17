@@ -55,22 +55,20 @@ You'll come back to Supabase in step 5 once you know the site's address.
    - Backup path: GitHub Actions workflow **Deploy** on `main` (runs `npm run deploy`). Repo secrets needed: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. The Supabase URL is set in `wrangler.jsonc` and the keys are read at runtime from the Worker's secrets, and `keep_vars` stops a deploy from wiping variables set in the dashboard. Open `/api/health` after any deploy: it lists any setting that's missing.
 4. Click **Deploy**. The first deploy will build but won't work yet (no keys). That's expected.
 5. In the new Worker, open **Settings**:
-   - **Build > Variables and secrets** (used while building). Add:
-     - `NEXT_PUBLIC_SUPABASE_URL`
-     - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - **Build > Variables and secrets** (used while building): nothing to add. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are no longer needed here: the server reads both while running, Google log-in included, and nothing in the browser's code reads them. If they are already there, they may be used in place of the running values below (Next.js can write a build variable whose name starts `NEXT_PUBLIC_` into the server's code too), so keep them the same as those, or delete them.
    - **Variables and Secrets** (used while running). Add each of these as type **Secret**:
 
      | Name | Value |
      |---|---|
-     | `NEXT_PUBLIC_SUPABASE_URL` | same as above |
-     | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same as above |
+     | `NEXT_PUBLIC_SUPABASE_URL` | from step 2 |
+     | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | from step 2 |
      | `SUPABASE_SERVICE_ROLE_KEY` | from step 2 |
      | `ANTHROPIC_API_KEYS` | from step 1 |
      | `RESEND_API_KEY` | from step 3 |
      | `EXHBT_COOKIE_SECRET` | a long random string, see below |
 
      For `EXHBT_COOKIE_SECRET`, on a Mac open Terminal and run `openssl rand -base64 32`, then paste the output. Or generate a 40+ character random password in your password manager.
-6. **Deployments > latest > Retry deployment** (or push any commit), so it rebuilds with the build variables.
+6. No rebuild is needed any more: this step used to rebuild the site with the build variables, which step 5 no longer adds. `/api/health` shows `false` beside any setting the running site can't see.
 7. Note the address shown, e.g. `https://exhbt.yourname.workers.dev`.
 8. Optional: add `NEXT_PUBLIC_SITE_URL` = that address as both a build variable and a secret. This makes links in emails use it exactly.
 
@@ -85,9 +83,10 @@ You'll come back to Supabase in step 5 once you know the site's address.
 1. In Google Cloud, **APIs & Services > Credentials > Create credentials > OAuth client ID**, type **Web application**. Under **Authorised redirect URIs** add `https://<project-ref>.supabase.co/auth/v1/callback`, where `<project-ref>` is the part before `.supabase.co` in `NEXT_PUBLIC_SUPABASE_URL` in `wrangler.jsonc`. Keep the client id and secret it gives you. On the OAuth consent screen (in newer consoles, **Google Auth Platform > Audience**), the user type must be **External** and the app published (**In production**): while it is in **Testing**, only the test users listed there can log in, so your own Google log-in can work while students are turned away.
 2. In Supabase, **Authentication > Sign In / Providers > Google**: switch it on and paste that client id and secret. The same email should stay one account: turn on automatic linking if Supabase offers it.
 3. In Supabase, **Authentication > URL Configuration**: set the Site URL to `https://app.exhbt.co.uk`, and under Redirect URLs add `https://app.exhbt.co.uk/**`. Google comes back to `https://app.exhbt.co.uk/auth/callback?next=…`, and Supabase checks the whole address, query included, so an entry of just `https://app.exhbt.co.uk/auth/callback` doesn't cover it. (Supabase's own auth library says the query counts; how far `/**` reaches is Supabase's wildcard rule, which nothing in this repository checks.) If Google sends someone back to the home page without logging them in, this entry is missing.
-4. Wait about 10 minutes. The Google button then shows by itself on `/login` and `/login/new`: each server asks Supabase at most every 10 minutes. `/api/health` says which: `"google": true` once it's offered. Switching Google off in Supabase hides the button the same way, and email and password work throughout.
+4. Wait about 10 minutes. The Google button then shows by itself on `/login` and `/login/new`. Each server keeps Supabase's answer for 10 minutes, or for 1 minute when Supabase didn't answer (no answer within 2.5 seconds, an error, or a reply it can't read), then asks again. `/api/health` says which: `"google": true` once it's offered. `"googleAnswer"` says what that server last heard: `"on"`; `"off"`, when Google is switched off in Supabase; or `"no answer"`, when Supabase didn't answer (that server asks again a minute later; a server with no Supabase settings says `"no answer"` too). Switching Google off in Supabase hides the button the same way, and email and password work throughout.
+5. **To check (not confirmed):** Supabase's **Allow new users to sign up** setting should be on. With it off, a person's first Google log-in may be refused while `/api/health` still says `"google": true`. Email and password accounts may not show the problem: the site makes them through Supabase's admin API (`lib/password-auth.ts`), not through Supabase's own sign-up.
 
-`"google": true` means only that the provider is switched on in Supabase, not that the client id, the secret or the redirect addresses are right. To check those, log in with Google once in a private window at `https://app.exhbt.co.uk/login`.
+`"google": true` means only that the provider is switched on in Supabase, not that the client id, the secret, the redirect addresses or the sign-up setting above are right. To check those, log in once in a private window at `https://app.exhbt.co.uk/login`, with a Google account that has never logged in to Exhbt.
 
 ## 6. Try it
 

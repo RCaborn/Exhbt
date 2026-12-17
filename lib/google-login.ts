@@ -44,20 +44,24 @@ export async function askSupabaseSettings(supabaseUrl: string, anonKey: string, 
   }
 }
 
+/** What a server last heard from Supabase's settings about Google: "no answer" is a failure, as askSupabaseSettings says. */
+export type GoogleAnswer = "on" | "off" | "no answer";
+
 /**
  * A keeper for the answer: it asks only when nothing is kept, then keeps the answer for KEEP_ANSWER_MS, or a failure
  * (as no Google) for KEEP_FAILURE_MS. It holds the answer and when it runs out, never a question still being asked: on
  * Cloudflare one request can't wait on something another request started, so each request that finds nothing kept asks
- * for itself.
+ * for itself. Called, it says whether Google is offered; its `answer` says what it heard, from the same kept answer.
  */
 export function answerKeeper(now: () => number = Date.now) {
-  let kept: { offered: boolean; until: number } | undefined;
-  return async (ask: () => Promise<boolean | null>): Promise<boolean> => {
-    if (kept && now() < kept.until) return kept.offered;
-    const answer = await ask();
-    kept = { offered: answer === true, until: now() + (answer === null ? KEEP_FAILURE_MS : KEEP_ANSWER_MS) };
-    return kept.offered;
+  let kept: { answer: GoogleAnswer; until: number } | undefined;
+  const answer = async (ask: () => Promise<boolean | null>): Promise<GoogleAnswer> => {
+    if (kept && now() < kept.until) return kept.answer;
+    const heard = await ask();
+    kept = { answer: heard === null ? "no answer" : heard ? "on" : "off", until: now() + (heard === null ? KEEP_FAILURE_MS : KEEP_ANSWER_MS) };
+    return kept.answer;
   };
+  return Object.assign(async (ask: () => Promise<boolean | null>): Promise<boolean> => (await answer(ask)) === "on", { answer });
 }
 
 /*
