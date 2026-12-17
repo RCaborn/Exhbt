@@ -24,6 +24,10 @@ Each place the example shows says what is real and what is made up, in the words
 
 `e2e/example-notes.spec.ts` checks the notes word for word, that each set of ticks has one beside it, and that Home's cropped window never shows the ticks without it.
 
+## Only approved words name Alex
+
+The exhbt page's sidebar makes two phrases from the first name that were not in the draft: its label, which screen readers read ("About Alex and this work"), and its button back to the portfolio ("All of Alex's work"). So every place that draws the example's exhbt page passes `sidebarLabels="plain"` to `ProjectView`, which says "About this work" and "All the work", the words a page with no name uses. The name, the headline and "Confirmed by Alex" stay: they are in the draft. A person's own page never passes it. If Alex approves the two named labels, the example can stop passing it.
+
 ## The address
 
 The example address is alex-mcneil.exhbt.co.uk. "alex-mcneil" is in `CLAIM_RESERVED_USERNAMES` (`lib/hosts.ts`), so no new claim can take it and no stranger's page can sit behind the address the site prints. "amara" stays reserved. "alex" is not reserved and can still be claimed. The job-links example address uses "yourname", and Home's sketch of how an exhbt is made uses the sample values "name" and "Dissertation.pdf".

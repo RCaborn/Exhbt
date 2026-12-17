@@ -104,6 +104,7 @@ export default function WhatIsAnExhbt() {
                 owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline }}
                 checkedOn={example.checkedOn}
                 checksNote={demoNotes.ticks}
+                sidebarLabels="plain"
                 headingLevel="h2"
               />
               <ExampleMark />

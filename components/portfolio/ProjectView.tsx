@@ -57,6 +57,7 @@ export function ProjectView({
   confirmed = true,
   checksHref = CHECKS_GUIDE,
   checksNote,
+  sidebarLabels = "named",
   team,
   saveAsPdf = false,
   sectionsSlot,
@@ -84,6 +85,14 @@ export function ProjectView({
    * A person's own page never passes it, and without it the page draws exactly what it drew before.
    */
   checksNote?: string;
+  /**
+   * The two phrases the sidebar makes from the first name: its label, which screen readers read, and its button to all
+   * the work. "named", the default, says "About <first> and this work" and "All of <first>'s work"; "plain" says "About
+   * this work" and "All the work", the words a page with no name uses, and leaves the name and "Confirmed by <first>" as
+   * they are. Only the site's own example passes "plain": every word it shows about its person was approved by that
+   * person, and these two were not (decision 0037). A person's own page never passes it.
+   */
+  sidebarLabels?: "named" | "plain";
   /** The "Save as PDF" button: on the public page, and drawn the same by the edit-on-page editor (inert while editing, so the two pages match box for box). */
   saveAsPdf?: boolean;
   /** Draws the sections instead (the editor's preview, while arranging them). */
@@ -104,6 +113,8 @@ export function ProjectView({
   // No name yet: only in the editor, before the person has given one (a visitor's page always has one, lib/portfolio.ts).
   // Then nothing says "by" or "'s" with a gap, the editing page shows where the name goes, and a visitor's view leaves it out.
   const named = first.trim() !== "";
+  // The sidebar's label and its button name the person too, unless the page asks for the plain words (sidebarLabels).
+  const namedLabels = named && sidebarLabels === "named";
   const hasWork = Boolean(doc.evidence && evidenceUrl);
   const kind = doc.context.trim();
   const whereWhen = doc.whereWhen?.trim() ?? "";
@@ -141,7 +152,7 @@ export function ProjectView({
         </p>
       )}
       <div className="grid gap-8 @3xl/xp:grid-cols-[13.5rem_minmax(0,1fr)] @3xl/xp:gap-9 print:block">
-        <aside aria-label={named ? `About ${first} and this work` : "About this work"} className="xp-aside min-w-0 print:mb-3 print:grid print:grid-cols-[52mm_minmax(0,1fr)] print:gap-x-6 print:border-b print:pb-3">
+        <aside aria-label={namedLabels ? `About ${first} and this work` : "About this work"} className="xp-aside min-w-0 print:mb-3 print:grid print:grid-cols-[52mm_minmax(0,1fr)] print:gap-x-6 print:border-b print:pb-3">
           <div className="xp-card flex items-center gap-4 p-4 @3xl/xp:flex-col @3xl/xp:items-stretch @3xl/xp:gap-0 @3xl/xp:p-5 print:flex-row print:items-center print:gap-3 print:p-3">
             {/* One photo, sized by .xp-avatar in globals.css: 64px beside the name, 88px over it in the sidebar. */}
             <div className="xp-avatar shrink-0 @3xl/xp:mx-auto print:mx-0">
@@ -172,14 +183,14 @@ export function ProjectView({
               {owner.bio?.trim() && <p className="xp-muted mt-1.5 text-[0.875rem] leading-snug">{owner.bio.trim()}</p>}
               {owner.homeHref && (
                 <Link href={owner.homeHref} inert={edit ? true : undefined} className="xp-outline-button mt-4 hidden h-11 w-full items-center justify-center px-3 text-center text-[0.875rem] leading-tight font-semibold @3xl/xp:flex print:hidden">
-                  {named ? <>All of {first}&apos;s work</> : "All the work"}
+                  {namedLabels ? <>All of {first}&apos;s work</> : "All the work"}
                 </Link>
               )}
             </div>
           </div>
           {owner.homeHref && (
             <Link href={owner.homeHref} inert={edit ? true : undefined} className="xp-outline-button mt-3 flex h-11 w-full items-center justify-center px-3 text-center text-[0.875rem] leading-tight font-semibold @3xl/xp:hidden print:hidden">
-              {named ? <>All of {first}&apos;s work</> : "All the work"}
+              {namedLabels ? <>All of {first}&apos;s work</> : "All the work"}
             </Link>
           )}
 

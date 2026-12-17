@@ -46,6 +46,7 @@ export default async function DemoExhbt({ params }: { params: Promise<{ slug: st
           owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline, homeHref: "/demo" }}
           checkedOn={e.checkedOn}
           checksNote={demoNotes.ticks}
+          sidebarLabels="plain"
           headingLevel="h1"
         />
         <ProjectPager base="/demo" prev={demoExhbts[i - 1]} next={demoExhbts[i + 1]} />

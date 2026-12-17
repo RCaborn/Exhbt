@@ -72,6 +72,21 @@ async function expectNotes(page: Page, notes: string[]) {
   for (const note of notes) await expect(page.getByText(note).first(), note).toBeVisible();
 }
 
+/**
+ * The page's one exhbt (ProjectView) names Alex only in approved words. Its sidebar would build two more from the first
+ * name, "About Alex and this work" (its label, which screen readers read) and "All of Alex's work" (its button back to
+ * the portfolio), and neither was in the draft, so the example asks for the plain words a page with no name uses.
+ * Read from the markup: a picture is inert, so nothing in it is in the accessibility tree.
+ */
+async function expectPlainSidebar(page: Page, { button }: { button: boolean }) {
+  const exhbt = page.locator("article[data-exhbt-page]");
+  await expect(exhbt).toHaveCount(1);
+  await expect(exhbt.locator("aside")).toHaveAttribute("aria-label", "About this work");
+  // The button is drawn twice, for a wide page and a narrow one, and one of the two shows (ProjectView).
+  expect(await exhbt.locator('a[href="/demo"]').allTextContents()).toEqual(button ? ["All the work", "All the work"] : []);
+  await expect(exhbt).not.toContainText("All of Alex");
+}
+
 test("the notes the demo passes are the words Alex approved", () => {
   expect(demoNotes).toEqual(APPROVED);
 });
@@ -79,6 +94,7 @@ test("the notes the demo passes are the words Alex approved", () => {
 test("Home: a note beside both sets of ticks, in every look, and on every picture of the example", async ({ page }) => {
   await page.goto("/");
   await expectTickNotes(page, [EXHBT, HOME]);
+  await expectPlainSidebar(page, { button: true });
   // The hero's portfolio, the exhbt below it, and the graph beside the CV line.
   await expectLabelNotes(page, 3);
   await expectNotes(page, [
@@ -105,6 +121,8 @@ test("the example portfolio and each of its exhbts", async ({ page }) => {
   for (const { slug } of demoExhbts) {
     await page.goto(`/demo/${slug}`);
     await expectTickNotes(page, [EXHBT]);
+    await expectPlainSidebar(page, { button: true });
+    await expect(page.getByRole("complementary", { name: "About this work" })).toBeVisible();
     await expectNotes(page, ["Example exhbt. Alex McNeil is real, but this project, its numbers and its checks are made up, so there’s no file to open."]);
   }
 });
@@ -112,10 +130,12 @@ test("the example portfolio and each of its exhbts", async ({ page }) => {
 test("the guide, What is an exhbt and the universities page", async ({ page }) => {
   await page.goto("/how-to-read-an-exhbt");
   await expectTickNotes(page, [EXHBT]);
+  await expectPlainSidebar(page, { button: false });
   await expectNotes(page, ["The example below shows what an exhbt looks like. Alex McNeil is real, but the project, its numbers and its checks are made up, so there’s no file to open."]);
 
   await page.goto("/what-is-an-exhbt");
   await expectTickNotes(page, [EXHBT, HOME]);
+  await expectPlainSidebar(page, { button: false });
   await expectLabelNotes(page, 1);
   await expectNotes(page, [
     "This one is an example. Alex McNeil is real, but the project and its numbers are made up, so the link to the work is left out.",
@@ -133,6 +153,7 @@ test("Add an exhbt: the example under Where it ends up", async ({ page }) => {
   await page.goto("/exhbts/new");
   await expect(page.getByRole("heading", { level: 2, name: "Where it ends up" })).toBeVisible();
   await expectTickNotes(page, [EXHBT]);
+  await expectPlainSidebar(page, { button: false });
   await expectLabelNotes(page, 1);
   await expectNotes(page, ["The picture is an example. Alex McNeil is real, but the project and its numbers are made up."]);
 });

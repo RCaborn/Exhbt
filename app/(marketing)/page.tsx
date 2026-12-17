@@ -227,6 +227,7 @@ export default async function Home() {
                 owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline, homeHref: "/demo" }}
                 checkedOn={featured!.checkedOn}
                 checksNote={demoNotes.ticks}
+                sidebarLabels="plain"
                 headingLevel="h2"
               />
               <ExampleMark />
