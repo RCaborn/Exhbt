@@ -55,12 +55,11 @@ You'll come back to Supabase in step 5 once you know the site's address.
    - Backup path: GitHub Actions workflow **Deploy** on `main` (runs `npm run deploy`). Repo secrets needed: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. The Supabase URL is set in `wrangler.jsonc` and the keys are read at runtime from the Worker's secrets, and `keep_vars` stops a deploy from wiping variables set in the dashboard. Open `/api/health` after any deploy: it lists any setting that's missing.
 4. Click **Deploy**. The first deploy will build but won't work yet (no keys). That's expected.
 5. In the new Worker, open **Settings**:
-   - **Build > Variables and secrets** (used while building): nothing to add. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are no longer needed here: the server reads both while running, Google log-in included, and nothing in the browser's code reads them. If they are already there, they may be used in place of the running values below (Next.js can write a build variable whose name starts `NEXT_PUBLIC_` into the server's code too), so keep them the same as those, or delete them.
+   - **Build > Variables and secrets** (used while building): nothing to add. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are no longer needed here: the server reads both while running, Google log-in included, and nothing in the browser's code reads them. If they are already there, they may be used in place of the running values, the URL in `wrangler.jsonc` and the key in the table below (Next.js can write a build variable whose name starts `NEXT_PUBLIC_` into the server's code too), so keep them the same as those, or delete them.
    - **Variables and Secrets** (used while running). Add each of these as type **Secret**:
 
      | Name | Value |
      |---|---|
-     | `NEXT_PUBLIC_SUPABASE_URL` | from step 2 |
      | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | from step 2 |
      | `SUPABASE_SERVICE_ROLE_KEY` | from step 2 |
      | `ANTHROPIC_API_KEYS` | from step 1 |
@@ -68,9 +67,11 @@ You'll come back to Supabase in step 5 once you know the site's address.
      | `EXHBT_COOKIE_SECRET` | a long random string, see below |
 
      For `EXHBT_COOKIE_SECRET`, on a Mac open Terminal and run `openssl rand -base64 32`, then paste the output. Or generate a 40+ character random password in your password manager.
+
+     `NEXT_PUBLIC_SUPABASE_URL` isn't in the table because `wrangler.jsonc` sets it, under `vars`, so there's nothing to add for it here. If you made a new Supabase project in step 2, change it there to that project's URL, on a branch.
 6. No rebuild is needed any more: this step used to rebuild the site with the build variables, which step 5 no longer adds. `/api/health` shows `false` beside any setting the running site can't see.
 7. Note the address shown, e.g. `https://exhbt.yourname.workers.dev`.
-8. Optional: add `NEXT_PUBLIC_SITE_URL` = that address as both a build variable and a secret. This makes links in emails use it exactly.
+8. Optional: add `NEXT_PUBLIC_SITE_URL` = that address as a secret, under **Variables and Secrets** as above. This makes links in emails use it exactly. Not as a build variable: only the server reads it, and a build value would be written into the server's code (see step 5) and used in place of the secret.
 
 ## 5. Back to Supabase · ~2 min
 
