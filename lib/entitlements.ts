@@ -170,6 +170,13 @@ export function roadmapLimitMessage(plan: Plan): string {
  */
 export const PRICES: Partial<Record<Plan, string>> = { free: "£0", premium: "£9", max: "£20" };
 /**
+ * What Stripe should charge for each paid plan, in pence, and in which currency (Stripe's code): the same prices as
+ * PRICES, for comparing with each Stripe price (priceAgreement in lib/payments.ts, reported by /api/health).
+ * e2e/phase2-billing.spec.ts checks the two agree, so change them together.
+ */
+export const PRICE_PENCE = { premium: 900, max: 2000 } as const;
+export const PRICE_CURRENCY = "gbp";
+/**
  * How often each paid plan is charged. Premium yearly, Max monthly (Alex, 11 Dec 2026).
  * Every price on the site, in emails and in the terms reads this with PRICES. The Stripe price
  * for a plan uses this interval (LAUNCH.md). Checkout does not set an interval itself.

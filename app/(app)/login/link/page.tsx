@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AgreeLine } from "../AgreeLine";
 import { AuthFrame } from "../AuthFrame";
 import { LinkForm } from "./LinkForm";
 import { getCurrentUser, safeNext } from "@/lib/auth";
@@ -18,6 +19,7 @@ export default async function LinkPage({ searchParams }: { searchParams: Promise
   return (
     <AuthFrame title="Email me a link" lead="We’ll email you a link that logs you in. No password needed." picture={false}>
       <LinkForm next={next} email={email && email.length <= 254 ? email : undefined} />
+      <AgreeLine />
       <p className="hint">
         <Link href={`/login?next=${encodeURIComponent(next)}`} className="link">Back to log in</Link>
       </p>

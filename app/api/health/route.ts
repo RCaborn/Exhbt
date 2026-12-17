@@ -3,8 +3,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/model";
 import { editorForEveryone } from "@/lib/editor-kind-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
+import { priceAgreement, type PriceAgreement } from "@/lib/payments";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/store";
-import { isStripeConfigured, priceForPlan, stripe, PAID_PLANS } from "@/lib/stripe";
+import { isStripeConfigured, priceForPlan, stripe, PAID_PLANS, type PaidPlan } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
 
@@ -72,15 +73,27 @@ async function checkAI(): Promise<Check> {
 /** Phase 2 settings (docs/phase-2.md section 2): Stripe keys and the two price ids. Presence only. */
 const PHASE2_SETTINGS = ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_PREMIUM", "STRIPE_PRICE_MAX"] as const;
 
-async function checkStripe(): Promise<Check> {
+/**
+ * With the prices found, `prices` says for each plan whether its Stripe price charges what the site says: the amount,
+ * the currency and the period (priceAgreement in lib/payments.ts). True or false only, never the figures, and they
+ * leave `ok` as it is: Checkout doesn't refuse on them.
+ */
+async function checkStripe(): Promise<Check & { prices?: Record<PaidPlan, PriceAgreement> }> {
   if (!isStripeConfigured()) return { ok: false, detail: "Stripe keys not set" };
   const missing = PAID_PLANS.filter((p) => !priceForPlan(p));
   if (missing.length) return { ok: false, detail: `No price id for ${missing.join(", ")}` };
   try {
     // Read-only: confirms the key works and both price ids exist in the same Stripe mode.
     const client = stripe();
-    await Promise.all(PAID_PLANS.map((p) => client.prices.retrieve(priceForPlan(p)!)));
-    return { ok: true };
+    const found = await Promise.all(PAID_PLANS.map((p) => client.prices.retrieve(priceForPlan(p)!)));
+    const prices = Object.fromEntries(
+      PAID_PLANS.map((p, i) => {
+        const price = found[i]!;
+        const charged = { unitAmount: price.unit_amount, currency: price.currency, interval: price.recurring?.interval ?? null, intervalCount: price.recurring?.interval_count ?? null };
+        return [p, priceAgreement(p, charged)];
+      }),
+    ) as Record<PaidPlan, PriceAgreement>;
+    return { ok: true, prices };
   } catch (e) {
     const status = (e as { statusCode?: number }).statusCode;
     if (status === 401) return { ok: false, detail: "The Stripe key was rejected" };

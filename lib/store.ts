@@ -10,6 +10,7 @@ import { rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
 import { normaliseLayout, type PortfolioLayout } from "./portfolio-layout";
 import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
+import { claimOnce } from "./claim-once";
 
 export type RoadmapRecord = {
   id: string;
@@ -236,6 +237,10 @@ export type EventName =
   | "login_link_sent_pair"
   | "login_attempt_pair"
   | "subscription_changed"
+  // Billing's tick before Checkout (app/(app)/account/billing/actions.ts): the person asked for their plan to start as
+  // soon as they've paid, inside the days they have to change their mind (reg 36(1) of the Consumer Contracts
+  // Regulations 2013). props: plan, price (as Billing showed it) and terms (the terms' date, lib/legal.ts).
+  | "start_now_requested"
   | "username_claimed"
   | "exhbt_drafted"
   | "file_uploaded"
@@ -257,6 +262,13 @@ export type EventName =
   | "exhbt_published"
   // Claimed once per person, before the first-publish email is built (claimEventOnce).
   | "first_publish_emailed"
+  // Claimed once per subscription, just before the email confirming a new plan is sent, and given back when the send
+  // fails or gives no answer in time (lib/plan-confirmation.ts, claimEventOnce with per "subscription"). props: plan,
+  // subscription (Stripe's id) and claim.
+  | "plan_confirmation_emailed"
+  // A confirmation of a new plan that wasn't sent (lib/plan-confirmation.ts). props: plan, subscription (Stripe's id) and
+  // reason: "no address", "error" or "timeout", never the error's own words.
+  | "plan_confirmation_failed"
   // Failed AI calls (lib/ai-failures.ts, decision 0029): feature, reason, status and tokens, never any text.
   | "exhbt_draft_failed"
   | "exhbt_rewrite_failed"
@@ -486,15 +498,18 @@ export interface Store {
   /**
    * Logs an event only if this user has none with this name yet, and returns its claim token (also in the event's
    * props as `claim`) to the caller that logged it, null to every other. For a thing that must happen once per
-   * person, ever (the first-publish email). At most one caller wins. On Supabase, claims that overlap usually give no winner at all
-   * (see below), which means a missed email, never two.
+   * person, ever (the first-publish email). At most one caller wins, never two.
    * In memory the check and the write are one step, so exactly one wins. On Supabase it writes its row, reads back,
-   * and wins only if its row is the only one, so of two callers at the same moment the one whose read comes second
-   * sees the other's row, and both can back off, which sends nothing rather than twice. A unique index on
+   * and wins only if its row is the only one (lib/claim-once.ts), so of two callers at the same moment the one whose
+   * read comes second sees the other's row. Both can back off, so a caller that backs off looks again, and if no row is
+   * left it tries again after a short random pause, up to CLAIM_TRIES times: claims that overlap usually end with one
+   * winner, and callers that meet on every try end with none, which means a missed email, never two. A unique index on
    * (user_id, name) for this event would make it exactly one (the 23505 branch is ready for it). A failure to reach
    * the database is null as well: the event is never logged twice, at the price of missing one.
+   * With `per`, the name of one of `props`, it is once per person for each value of that prop instead: the email
+   * confirming a new plan is claimed once per subscription (per "subscription"). The same rules hold for each value.
    */
-  claimEventOnce(name: EventName, userId: string, props?: Record<string, unknown>): Promise<string | null>;
+  claimEventOnce(name: EventName, userId: string, props?: Record<string, unknown>, per?: string): Promise<string | null>;
   /** Records an uploaded (or about-to-be-uploaded) file. The id is chosen by the caller, as it is part of the path. */
   createFile(file: StoredFile & { exhbtId?: string | null }): Promise<void>;
   /** Bytes of every file this user has stored, for the plan's storage cap. */
@@ -1444,24 +1459,37 @@ function supabaseStore(): Store {
       const { error } = await db.from("events").delete().eq("name", name).eq("user_id", userId).eq("props->>claim", claim);
       if (error) console.error("event return failed", error.message);
     },
-    async claimEventOnce(name, userId, props = {}) {
+    async claimEventOnce(name, userId, props = {}, per) {
+      // "Only row wins", and a caller that backs off looks again (lib/claim-once.ts). Each try writes a row with the same
+      // claim token; the rows of tries that lost are removed, so the token names the one row kept.
       const claim = crypto.randomUUID();
-      const mine = await db.from("events").insert({ name, user_id: userId, props: { ...props, claim } }).select("id").single();
-      // A unique index on (user_id, name) for this event, if the database gets one, answers 23505 to the loser. Without it the
-      // rule below decides. Ids are handed out before commit, so "lowest id wins" would let two callers both win; "only row
-      // wins" cannot: each reads after its own insert is committed, so whichever commits second sees the first's row.
-      if (mine.error || !mine.data) {
-        if (mine.error?.code !== "23505") console.error("event claim failed", mine.error?.message);
-        return null;
-      }
-      const ownId = (mine.data as { id: number }).id;
-      const rows = await db.from("events").select("id").eq("name", name).eq("user_id", userId).limit(2);
-      const ids = (rows.data as { id: number }[] | null)?.map((r) => r.id);
-      if (!rows.error && ids?.length === 1 && ids[0] === ownId) return claim;
-      if (rows.error) console.error("event claim check failed", rows.error.message);
-      // Someone else's row is there too, or it cannot be told: take ours back and send nothing.
-      await db.from("events").delete().eq("id", ownId);
-      return null;
+      const won = await claimOnce({
+        add: async () => {
+          const mine = await db.from("events").insert({ name, user_id: userId, props: { ...props, claim } }).select("id").single();
+          // A unique index on (user_id, name) for this event, if the database gets one, answers 23505 to the loser.
+          if (mine.error || !mine.data) {
+            if (mine.error?.code !== "23505") console.error("event claim failed", mine.error?.message);
+            return null;
+          }
+          return (mine.data as { id: number }).id;
+        },
+        ids: async (limit) => {
+          let same = db.from("events").select("id").eq("name", name).eq("user_id", userId);
+          if (per !== undefined) same = same.eq(`props->>${per}`, String(props[per]));
+          const rows = await same.limit(limit);
+          if (rows.error || !rows.data) {
+            console.error("event claim check failed", rows.error?.message);
+            return null;
+          }
+          return (rows.data as { id: number }[]).map((r) => r.id);
+        },
+        remove: async (id) => {
+          const { error } = await db.from("events").delete().eq("id", id);
+          if (error) console.error("event claim release failed", error.message);
+        },
+        pause: () => new Promise<void>((done) => setTimeout(done, 50 + Math.random() * 200)),
+      });
+      return won ? claim : null;
     },
     async createFile(f) {
       check(
@@ -2693,9 +2721,10 @@ function memoryStore(): Store {
       const at = m.events.findIndex((e) => e.name === name && e.userId === userId && e.props.claim === claim);
       if (at >= 0) m.events.splice(at, 1);
     },
-    async claimEventOnce(name, userId, props = {}) {
+    async claimEventOnce(name, userId, props = {}, per) {
       // No await between the check and the push: one JavaScript thread, so two callers cannot both pass the check.
-      if (m.events.some((e) => e.name === name && e.userId === userId)) return null;
+      const sameValue = (e: { props: Record<string, unknown> }) => per === undefined || String(e.props[per]) === String(props[per]);
+      if (m.events.some((e) => e.name === name && e.userId === userId && sameValue(e))) return null;
       const claim = crypto.randomUUID();
       m.events.push({ name, userId, props: { ...props, claim }, at: new Date().toISOString() });
       return claim;

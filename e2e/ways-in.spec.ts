@@ -663,3 +663,28 @@ test.describe("Create an account, for an address that is already an account", ()
     await expect(page.getByLabel("Email address")).toHaveValue(email);
   });
 });
+
+test.describe("The terms and the privacy policy at the form", () => {
+  // Each page that can make an account (app/(app)/login/AgreeLine.tsx): Create an account, Log in (a first Google log-in
+  // makes one) and Email me a link (a link to a new address makes one). Not only the footer's links.
+  for (const [path, button] of [
+    ["/login/new", "Create account"],
+    ["/login", "Log in"],
+    ["/login/link", "Email me a link"],
+  ] as const) {
+    test(`${path} says what continuing agrees to, under the form's button, with both links`, async ({ page }) => {
+      await page.goto(path);
+      const line = page.locator("#main").locator("[data-agree-line]");
+      await expect(line).toHaveCount(1);
+      await expect(line).toHaveText("By continuing you agree to the terms. The privacy policy says how we use your data.");
+      await expect(line.getByRole("link", { name: "terms", exact: true })).toHaveAttribute("href", "/legal/terms");
+      await expect(line.getByRole("link", { name: "privacy policy", exact: true })).toHaveAttribute("href", "/legal/privacy");
+      // Right under the form's button, where the eye is as it is pressed.
+      const submit = (await page.locator("#main").getByRole("button", { name: button, exact: true }).boundingBox())!;
+      const box = (await line.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(submit.y + submit.height);
+      // On a phone too (the touch project): the whole line within the window's width.
+      expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    });
+  }
+});

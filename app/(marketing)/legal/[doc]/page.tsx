@@ -1,10 +1,22 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { legalUpdatedLabel } from "@/lib/legal";
+import { CHANGE_OF_MIND_DAYS, CONTACT_EMAIL, legalUpdatedLabel } from "@/lib/legal";
 import { marketingMetadata } from "@/lib/seo";
-import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements";
+import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
 
 const PAID = `${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`;
+/** The paid plans billed once a year, by name: each renewal of one has its own days to change your mind. */
+const YEARLY = (Object.keys(BILLING_PERIODS) as (keyof typeof BILLING_PERIODS)[])
+  .filter((p) => BILLING_PERIODS[p] === "year")
+  .map((p) => PLAN_NAMES[p]);
+
+/** The address these pages give for questions, rights, refunds and reports (CONTACT_EMAIL, lib/legal.ts). */
+const Email = () => (
+  <a className="link" href={`mailto:${CONTACT_EMAIL}`}>
+    {CONTACT_EMAIL}
+  </a>
+);
 
 type Doc = { title: string; updated: string; body: React.ReactNode };
 
@@ -15,14 +27,17 @@ const DOCS: Record<string, Doc> = {
     body: (
       <>
         <p>
-          Exhbt (&ldquo;we&rdquo;) is the controller of the personal data described here. Contact:{" "}
-          <a className="link" href="mailto:hello@exhbt.co.uk">hello@exhbt.co.uk</a>.
+          Exhbt (&ldquo;we&rdquo;) is the controller of the personal data described here. Contact: <Email />.
         </p>
 
         <h2>What we collect</h2>
         <ul>
-          <li>Your email address, and a password you choose, to create your account and sign you in. Supabase Auth stores the password in a form that cannot be read back. We also email you sign-in and password-reset links when you ask for them. If you choose Google, we receive the name and email on that Google account. We never see the Google password.</li>
+          <li>Your email address, and a password you choose, to create your account and sign you in. Supabase Auth stores the password in a form that cannot be read back. We also email you sign-in and password-reset links when you ask for them. If you choose Google, we receive the name and email on that Google account. We never see the Google password. Giving your email to see a roadmap&rsquo;s project ideas creates an account for that address straight away, and the link in your roadmap email logs you in to it.</li>
           <li>Your name, and your LinkedIn profile address if you give it.</li>
+          <li>
+            If you tick &ldquo;Email me about new features&rdquo;: that choice and when we recorded it. We may then email
+            you about new features. The unsubscribe link in your roadmap email, or in any of those emails, turns it off.
+          </li>
           <li>
             The text of your CV and what you type into the roadmap form: the job you want, your education and your
             skills. Your browser reads a CV file itself. If it can&rsquo;t (a scan or a photo) and you choose to send
@@ -30,8 +45,10 @@ const DOCS: Record<string, Doc> = {
           </li>
           <li>Your roadmaps, and the project ideas you save from them. A saved idea is a copy that stays on your list.</li>
           <li>
-            Your portfolio, if you set one up: a username, headline, short bio, profile photo, the look and layout you
-            choose, and the exhbts you write.
+            Your portfolio, if you set one up: a username, headline, short bio, profile photo, where you&rsquo;re based,
+            what you&rsquo;re looking for, links to your GitHub and website, a contact email if you add one, what you
+            write about your education, tools and experience, a quote and the name and role of the person who said it,
+            the look and layout you choose, and the exhbts you write.
           </li>
           <li>The files you upload for an exhbt, the text read from them, and everything you write in the editor.</li>
           <li>
@@ -44,7 +61,8 @@ const DOCS: Record<string, Doc> = {
           </li>
           <li>
             If you pay for a plan: which plan, its status and renewal date, and Stripe&rsquo;s reference for you and
-            your subscription. Not your card details.
+            your subscription. Not your card details. When you tick the box to start a plan straight away and choose
+            it, we keep a record that you asked, with the plan, the price shown and the date of the terms.
           </li>
           <li>
             Referrals are not open yet. When they are, each account gets a short referral code. If you follow
@@ -55,14 +73,17 @@ const DOCS: Record<string, Doc> = {
           </li>
           <li>
             A record of what the service does, linked to your account: events such as &ldquo;roadmap
-            completed&rdquo;, and for each AI request the step, model, tokens used and cost, but not the text. For some
-            requests we also keep a one-way hash of your IP address, to limit abuse. We do not use advertising or
-            tracking cookies.
+            completed&rdquo;, and for each AI request the step, model, tokens used and cost, but not the text. When you
+            log in, create an account, set a password, ask for a sign-in or reset email, make a roadmap or send a file
+            for the AI to read, we also keep a one-way hash of your IP address, to limit abuse. For log-ins, new
+            accounts and those emails we also keep a one-way hash of it combined with the email address or username
+            typed. We do not use advertising or tracking cookies.
           </li>
           <li>
             Anonymous page-view counts: when a page loads we count one view, with the page address (no search
             terms or personal links) and the site that sent you. We use no cookie, store no IP address or browser
-            details, and do not tie a view to your account. We skip it if your browser sends Do Not Track.
+            details, and do not tie a view to your account. We skip it if your browser sends Do Not Track or Global
+            Privacy Control.
           </li>
           <li>If you join the waitlist or write to us as a university: your email and what you tell us.</li>
         </ul>
@@ -71,9 +92,12 @@ const DOCS: Record<string, Doc> = {
         <p>
           On {PAID} you can publish exhbts to your own portfolio at{" "}
           <span className="font-mono text-[0.9em]">username.exhbt.co.uk</span>. Anyone with the link can see your
-          name, headline, bio and profile photo, your LinkedIn link if you added it, and the exhbts you have
-          published, including their images and any evidence file you attached. Drafts and unpublished edits are never
-          shown. Free accounts don&rsquo;t have a public page.
+          name, headline, bio and profile photo; where you&rsquo;re based and what you&rsquo;re looking for, if you
+          gave them; your LinkedIn link if you chose to show it; your GitHub and website links and contact email, if
+          you gave them; what you wrote about your education, tools and experience; any quote, with the name and role
+          you gave for it; and the exhbts you have published, including their images and any evidence file you
+          attached. If you quote someone, ask them first, because their name shows with their words. Drafts and
+          unpublished edits are never shown. Free accounts don&rsquo;t have a public page.
         </p>
         <p>
           Your look and layout (colours, fonts, the order of tiles, any extra tiles you add) are saved with your
@@ -134,6 +158,12 @@ const DOCS: Record<string, Doc> = {
           <li>transcribing a scan or photo of project material, only if you choose to send it;</li>
           <li>drafting an exhbt from your project material, and rewriting a block when you ask;</li>
           <li>
+            suggesting an intro for your portfolio when you ask: your name, headline, where you&rsquo;re based and what
+            you&rsquo;re looking for, your newest roadmap&rsquo;s answers (the job you want, where you are now, your
+            education and skills), the start of your CV text, and the titles, context lines and skills of your exhbts
+            are sent;
+          </li>
+          <li>
             choosing a figure for an exhbt: when you draft one, small images from your files are sent to pick the one
             that best shows your result. They are images of the pages of a PDF that have charts, diagrams or pictures
             on them (from the first 30); the pictures inside a Word or PowerPoint file, leaving out logos and tiny
@@ -167,19 +197,28 @@ const DOCS: Record<string, Doc> = {
 
         <h2>Why, and on what lawful basis</h2>
         <p>
-          We process this data to provide the service you asked for (contract). We use usage records to run, secure and
-          improve Exhbt (legitimate interests). Exhbt staff can view account-level usage data, such as accounts,
-          roadmaps and AI usage, to run the service. If your university licenses Exhbt, it sees counts of activity,
-          never the content of your CV or exhbts.
+          We process this data to provide the service you asked for (contract). We use usage records, the IP address
+          hashes and the page-view counts to run, secure and improve Exhbt (legitimate interests). We email you about
+          new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
+          such as accounts, roadmaps and AI usage, to run the service. If your university licenses Exhbt, it sees
+          counts of activity, never the content of your CV or exhbts.
         </p>
 
         <h2>Who processes it for us</h2>
         <ul>
-          <li>Supabase: database, sign-in and file storage. Your data is stored in the European Union (Paris, France).</li>
+          <li>
+            Supabase: database, sign-in and file storage. The database and the files are stored in the European Union
+            (Paris, France). Pictures and files on a portfolio load in the visitor&rsquo;s browser straight from
+            Supabase&rsquo;s storage.
+          </li>
           <li>Google, if you choose it to sign in: the name and email on that account. Supabase handles the sign-in.</li>
-          <li>Cloudflare: hosting and delivery of the website, and Web Analytics, which sets no cookies.</li>
+          <li>
+            Cloudflare: hosting and delivery of the website; an automatic check that keeps bots off it, which may set a
+            security cookie (see the <Link href="/legal/cookies" className="link">cookie policy</Link>); and Web Analytics,
+            which sets no cookies.
+          </li>
           <li>Anthropic: the AI steps above.</li>
-          <li>Resend: sending sign-in, confirmation and password-reset emails, roadmap emails, teammate invites, and one email when your first exhbt goes live on your portfolio, with a link to the exhbt.</li>
+          <li>Resend: sending sign-in, confirmation and password-reset emails, roadmap emails, teammate invites, one email confirming each new paid plan, and one email when your first exhbt goes live on your portfolio, with a link to the exhbt.</li>
           <li>
             Stripe, when you buy a paid plan: payments. You pay on Stripe&rsquo;s own page, so your card details go
             straight to Stripe and never reach us.
@@ -203,10 +242,24 @@ const DOCS: Record<string, Doc> = {
 
         <h2>Your rights</h2>
         <p>
-          You can download all your data or delete your account yourself from the Account page. The download includes
-          your portfolio, every exhbt, file details (not the files), plans, saved ideas, team records and your side of
-          any file match. You can also ask us to correct or restrict processing, and you can complain to the
-          Information Commissioner&rsquo;s Office (ico.org.uk).
+          You can download your account data or delete your account yourself from the Account page. The download is a
+          JSON file, a machine-readable format, so you can also use it to move your data to another service. It
+          includes your profile and portfolio, your roadmaps and their project ideas, every exhbt, file details (not
+          the files), job links, plans, saved ideas, team records and invites, and your side of any file match or
+          referral. To get a copy of anything else we hold about you, or to have your data corrected, deleted or its
+          use restricted, email <Email />. You don&rsquo;t need an account to ask.
+        </p>
+        <p>
+          You can object at any time to what we do for our legitimate interests: the usage records, IP address hashes
+          and page-view counts above. Email us to object.
+        </p>
+        <p>
+          If you ticked &ldquo;Email me about new features&rdquo;, you can withdraw that consent at any time with the
+          unsubscribe link, or by emailing us.
+        </p>
+        <p>
+          To complain about how we handle your data, email us. You can also complain to the Information Commission
+          (ico.org.uk), which was called the Information Commissioner&rsquo;s Office (ICO) until 30 September 2026.
         </p>
       </>
     ),
@@ -216,6 +269,11 @@ const DOCS: Record<string, Doc> = {
     updated: legalUpdatedLabel("terms"),
     body: (
       <>
+        <p>
+          These terms cover your use of Exhbt. How we handle your personal data is in the{" "}
+          <Link href="/legal/privacy" className="link">privacy policy</Link>.
+        </p>
+
         <h2>Your content</h2>
         <p>
           You keep ownership of everything you upload and write. You give us a licence to store it, process it to
@@ -226,9 +284,9 @@ const DOCS: Record<string, Doc> = {
 
         <h2>Accuracy and AI drafts</h2>
         <p>
-          Before publishing an exhbt you confirm it is accurate and your own work. AI drafts are suggestions built only
-          from what you supplied. You are responsible for checking them, and for every number and claim you publish. We
-          may remove exhbts that we believe are copied or misleading.
+          Before publishing an exhbt you confirm it is accurate and your own work. AI drafts are suggestions: the AI is
+          told to use only what you supplied, and it can still get things wrong. You are responsible for checking them,
+          and for every number and claim you publish. We may remove exhbts that we believe are copied or misleading.
         </p>
 
         <h2>Confidential information</h2>
@@ -249,14 +307,37 @@ const DOCS: Record<string, Doc> = {
 
         <h2>Paid plans</h2>
         <p>
+          {PLAN_NAMES.premium} costs {priceEach("premium")} and {PLAN_NAMES.max} costs {priceEach("max")}.{" "}
           {PLAN_NAMES.premium} is billed once a {BILLING_PERIODS.premium} and {PLAN_NAMES.max} once a {BILLING_PERIODS.max}, through
-          Stripe. Each renews automatically until you cancel. You can cancel at any time from the Billing page and keep
-          the plan until the end of the period you paid for.
+          Stripe. Each renews automatically until you cancel. From the Billing page you can switch between them or
+          change your card. If a renewal payment fails, you keep your plan while Stripe tries your card again.
         </p>
         <p>
           If you move to a smaller plan, or your plan ends, nothing is deleted. Your portfolio shows as many published
           exhbts as the new plan allows, in your order, the saved look falls back to the default, and on Free your
           portfolio is no longer public. Upgrade again and the rest come back.
+        </p>
+
+        <h2 id="cancelling">Cancelling and refunds</h2>
+        <p>
+          You can cancel a plan at any time from the Billing page. It stays on until the end of the period you&rsquo;ve
+          paid for, and then your account goes back to {PLAN_NAMES.free}.
+        </p>
+        <p>
+          Your plan starts as soon as you pay, because you ask us to start it straight away when you buy. You can still
+          change your mind: tell us within {CHANGE_OF_MIND_DAYS} days of the first payment for a plan and we refund what
+          you paid in full, keeping nothing back for the days you&rsquo;ve used.
+          {YEARLY.length > 0 && (
+            <>
+              {" "}The same goes when {YEARLY.join(" or ")} renews each year: tell us within {CHANGE_OF_MIND_DAYS} days
+              of the renewal and we refund the renewal in full.
+            </>
+          )}
+        </p>
+        <p>
+          There&rsquo;s no refund button in the app, so email <Email /> to tell us; any message that says clearly
+          you&rsquo;ve changed your mind will do. Apart from these refunds, we don&rsquo;t refund part of a period that
+          has already started, unless the law gives you a refund.
         </p>
 
         <h2>Acceptable use</h2>
@@ -266,9 +347,17 @@ const DOCS: Record<string, Doc> = {
           or try to get round plan limits or reach other people&rsquo;s accounts.
         </p>
 
+        <h2 id="report">Reporting a page</h2>
+        <p>
+          Anyone can report a published exhbt, portfolio or job link, with or without an account. Email <Email /> with
+          the page&rsquo;s address and what is wrong with it: for example, that it copies your work, shows confidential
+          information, says something untrue about you or breaks the law. We may hide a page while we look into a
+          report.
+        </p>
+
         <h2>Contact</h2>
         <p>
-          Questions about these terms: <a className="link" href="mailto:hello@exhbt.co.uk">hello@exhbt.co.uk</a>.
+          Questions about these terms: <Email />.
         </p>
       </>
     ),
@@ -285,8 +374,12 @@ const DOCS: Record<string, Doc> = {
         <h2>Cookies we set</h2>
         <ul>
           <li>
-            <strong>Sign-in session.</strong> Set when you log in or open a sign-in link, and kept fresh while you use the app, to
-            keep you signed in. It is not set on portfolio pages.
+            <strong>Sign-in session (sb-&hellip;-auth-token).</strong> Set by Supabase, which runs our sign-in, when you
+            log in or open a sign-in link, and kept fresh while you use the app, to keep you signed in. The middle of
+            the name is our Supabase project&rsquo;s id, and a long session is split across cookies ending .0, .1 and so
+            on. It lasts up to 400 days, and logging out removes it. If you log in with Google, cookies with the same
+            start and code-verifier at the end of the name hold a one-time code while Google logs you in. None of these
+            is set on portfolio pages.
           </li>
           <li>
             <strong>Roadmap access (exhbt_rm).</strong> Remembers which roadmaps this browser created, so you can come
@@ -297,7 +390,20 @@ const DOCS: Record<string, Doc> = {
             <strong>Portfolio steps (exhbt_strip_hidden).</strong> Set only if you hide the steps at the top of your
             portfolio editor, so they stay hidden. It holds your account&rsquo;s id and lasts a year.
           </li>
+          <li>
+            <strong>Editor choice, team only (exhbt-editor-own and exhbt-portfolio-own).</strong> Set only for a
+            member of the Exhbt team who is logged in, never for anyone else, to remember which editor they chose.
+            Each lasts a year.
+          </li>
         </ul>
+        <h2>Cloudflare&rsquo;s security cookie</h2>
+        <p>
+          <strong>Bot check (cf_clearance).</strong> Cloudflare, which keeps bots off the site, checks browsers
+          automatically and may set this cookie when yours passes. It tells Cloudflare the check was passed, so the check
+          isn&rsquo;t repeated. It is set for every exhbt.co.uk address, portfolio addresses included, and the
+          page&rsquo;s own scripts can&rsquo;t read it. It lasts up to a year. This is a security cookie that Cloudflare
+          sets as part of running the site, so like our own cookies it is strictly necessary.
+        </p>
         <h2>Referral cookie (not in use yet)</h2>
         <p>
           Referrals are not open, so we set no referral cookie today. When they open, following a referral link will
@@ -308,8 +414,11 @@ const DOCS: Record<string, Doc> = {
         </p>
         <h2>What your browser stores</h2>
         <p>
-          The exhbt editor keeps a copy of your unsaved changes in your browser&rsquo;s local storage until the server
-          has them, and remembers if you hid the editor guide. Neither is used to track you.
+          The exhbt editor and the portfolio editor (with its job links) keep a copy of your unsaved changes in your
+          browser&rsquo;s local storage until the server has them. The portfolio editor offers its copy back for a day
+          only, and only to the account that made it. The exhbt editor also remembers if you hid its guide. Logging
+          out, or deleting your account, clears all of this from the browser you used. None of it is used to track
+          you.
         </p>
         <h2>Statistics</h2>
         <p>

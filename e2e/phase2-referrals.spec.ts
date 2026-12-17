@@ -111,7 +111,8 @@ test.describe("Plan prices", () => {
 
     await page.goto("/legal/terms");
     await expect(page.getByText(/billed once a year and Max once a month, through Stripe/)).toBeVisible();
-    await expect(page.getByRole("link", { name: "hello@exhbt.co.uk" })).toBeVisible();
+    // The terms give the address in more than one section now; this is the one under Contact.
+    await expect(page.getByText(/Questions about these terms/).getByRole("link", { name: "hello@exhbt.co.uk" })).toBeVisible();
   });
 
   test("signed in, the billing page prices each plan on its own period", async ({ page }) => {
