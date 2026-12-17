@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Item } from "@astryxdesign/core/Item";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Button } from "@/components/ui/Button";
@@ -15,6 +15,9 @@ import "./example-parts.css";
  * is marked. Every press of a row or a pill, the chosen one's too, also brings its part into sight at once: Home's
  * cropped window on a phone scrolls to it, and the page moves only as far as it must. The choices are for the screen;
  * print shows the list.
+ *
+ * The scroll is example-parts.css. data-assemble turns it on the first time the picture is out of sight, so nothing
+ * changes as the page loads; without script it never turns on and the picture is whole.
  */
 
 export type ExamplePart = {
@@ -81,6 +84,18 @@ export function ExampleChoices({ className }: { className: string }) {
 export function ExamplePicture({ className, pillsClassName, children }: { className: string; pillsClassName: string; children: React.ReactNode }) {
   const { page, parts, chosen, pointed, choose } = useContext(PartsContext);
   const label = useId();
+  const frame = useRef<HTMLDivElement>(null);
+  const [assemble, setAssemble] = useState(false);
+  useEffect(() => {
+    const sight = new IntersectionObserver(([entry]) => {
+      if (!entry!.isIntersecting) {
+        setAssemble(true);
+        sight.disconnect();
+      }
+    });
+    sight.observe(frame.current!.querySelector("[data-exhbt-page]")!);
+    return () => sight.disconnect();
+  }, []);
   return (
     <div className="min-w-0">
       <div className={`${pillsClassName} print:hidden`}>
@@ -97,7 +112,7 @@ export function ExamplePicture({ className, pillsClassName, children }: { classN
             ))}
         </div>
       </div>
-      <div data-example-parts={page} data-chosen={chosen} data-pointed={pointed || undefined} className={className}>
+      <div ref={frame} data-example-parts={page} data-chosen={chosen} data-pointed={pointed || undefined} data-assemble={assemble || undefined} className={className}>
         {children}
       </div>
     </div>

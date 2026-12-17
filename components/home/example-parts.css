@@ -1,6 +1,7 @@
 /*
  * The example exhbt beside the list of its parts: Home's second section and What is an exhbt (decision 0036).
- * ExampleParts.tsx draws the press; this file says which elements make up each part and draws the outline. Every
+ * ExampleParts.tsx draws the press; this file says which elements make up each part and puts the picture together
+ * on the scroll. It is the only file that may tie an animation to the scroll (scripts/check-motion.mjs), and every
  * rule here is scoped to the picture, [data-example-parts].
  */
 
@@ -45,5 +46,178 @@
 @media screen {
   [data-example-parts] .example-mark[data-placed] {
     display: block;
+  }
+}
+
+/*
+ * Put together on the scroll: only where the browser can tie an animation to the scroll and share a timeline between
+ * the elements of a part (timeline-scope), only when reduced motion is not asked for, only on a screen, only once
+ * script has seen the picture out of sight (data-assemble), so nothing changes as the page loads, and on Home only
+ * from 64rem, where its window shows all of it. Each part is held back until 72px of its first element is on the
+ * screen and then is whole, in one step. Its marks (the flowchart's arrows, the key-result chart's lines, the ticks)
+ * draw as they come up the screen. All of it undoes on the way back up. Only opacity, in that one step, and a mark's
+ * clip change: no word fades, slides or counts, and no box moves. Nothing is held at the end, so the end is the still
+ * picture itself. Every animated rule is wrapped in :where(), so a part that is pointed to or holds the focus wins.
+ */
+@keyframes example-held {
+  from,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes example-draw-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes example-draw-right {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes example-draw-left {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@supports (animation-timeline: view()) and (timeline-scope: none) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    /* A part's timeline is its first element's, shared with the part's other elements. Home's file behind it
+       follows what you found, a step later, so Home's four arrive in its list's order. */
+    [data-example-parts][data-assemble] {
+      timeline-scope: --example-person, --example-question, --example-how, --example-found, --example-checks;
+    }
+    [data-example-parts="guide"][data-assemble] .xp-card {
+      view-timeline: --example-person block;
+    }
+    [data-example-parts][data-assemble] .xp-title {
+      view-timeline: --example-question block;
+    }
+    [data-example-parts][data-assemble] [data-part="process"] {
+      view-timeline: --example-how block;
+    }
+    [data-example-parts][data-assemble] [data-found] {
+      view-timeline: --example-found block;
+    }
+    [data-example-parts="guide"][data-assemble] .xp-fact:has([data-checks]) {
+      view-timeline: --example-checks block;
+    }
+
+    /* Held back until 72px of the part's first element is on the screen, then whole. `entry` alone is entry 0%: next
+       build's minifier would rewrite `entry 0%` as `entry 0`, which no browser but Chromium has been tried with. */
+    :where([data-example-parts="guide"][data-assemble] .xp-card),
+    :where([data-example-parts="guide"][data-assemble] .xp-fact:not(:has([data-checks]))),
+    :where([data-example-parts][data-assemble] .xp-title),
+    :where([data-example-parts][data-assemble] .xp-context),
+    :where([data-example-parts][data-assemble] [data-part="process"]),
+    :where([data-example-parts][data-assemble] [data-found]),
+    :where([data-example-parts="guide"][data-assemble] .xp-fact:has([data-checks])),
+    :where([data-example-parts="home"][data-assemble] :is(.xp-fact:has([data-checks]), .xp-work-button)) {
+      animation: example-held auto linear backwards;
+      animation-range: entry entry calc(72px / var(--z, 1));
+    }
+    :where([data-example-parts="guide"][data-assemble] .xp-card),
+    :where([data-example-parts="guide"][data-assemble] .xp-fact:not(:has([data-checks]))) {
+      animation-timeline: --example-person;
+    }
+    :where([data-example-parts][data-assemble] .xp-title),
+    :where([data-example-parts][data-assemble] .xp-context) {
+      animation-timeline: --example-question;
+    }
+    :where([data-example-parts][data-assemble] [data-part="process"]) {
+      animation-timeline: --example-how;
+    }
+    :where([data-example-parts][data-assemble] [data-found]) {
+      animation-timeline: --example-found;
+    }
+    :where([data-example-parts="guide"][data-assemble] .xp-fact:has([data-checks])) {
+      animation-timeline: --example-checks;
+    }
+    :where([data-example-parts="home"][data-assemble] :is(.xp-fact:has([data-checks]), .xp-work-button)) {
+      animation-timeline: --example-found;
+      animation-range: entry calc(24px / var(--z, 1)) entry calc(96px / var(--z, 1));
+    }
+    /* Until someone points, the first part's outline arrives with it. */
+    :where([data-example-parts][data-assemble]:not([data-pointed]) .example-mark) {
+      animation: example-held auto linear backwards;
+      animation-range: entry entry calc(72px / var(--z, 1));
+    }
+    :where([data-example-parts="home"][data-assemble]:not([data-pointed]) .example-mark) {
+      animation-timeline: --example-question;
+    }
+    :where([data-example-parts="guide"][data-assemble]:not([data-pointed]) .example-mark) {
+      animation-timeline: --example-person;
+    }
+
+    /* The marks draw as they come up the screen, each from 84px to 144px above the bottom edge, and a step later for
+       each one before it in its row (--i). A part arrives by the time its top is 72px up (Home's file a little after
+       what you found), so a mark never draws before its part is there to see. An arrow draws in its own direction, a
+       tick from its left, and a chart's line from its before dot to its after dot (the before dot's value sits on its
+       right when the line falls). */
+    [data-example-parts] :is(.xp-flow, [data-checks]) > li:nth-child(2) {
+      --i: 1;
+    }
+    [data-example-parts] :is(.xp-flow, [data-checks]) > li:nth-child(3) {
+      --i: 2;
+    }
+    [data-example-parts] .xp-flow > li:nth-child(4) {
+      --i: 3;
+    }
+    :where([data-example-parts][data-assemble] .xp-flow-arrow .lucide-arrow-down) {
+      animation: example-draw-down auto linear backwards;
+    }
+    :where([data-example-parts][data-assemble] .xp-flow-arrow .lucide-arrow-right),
+    :where([data-example-parts][data-assemble] [data-checks] .xp-tick svg),
+    :where([data-example-parts][data-assemble] [data-chart] [role="img"] > div > div > span:nth-child(2)) {
+      animation: example-draw-right auto linear backwards;
+    }
+    :where([data-example-parts][data-assemble] [data-chart] [role="img"] > div > div:has(> span:nth-child(3) > [class*="left-[calc(100%+6px)]"]) > span:nth-child(2)) {
+      animation-name: example-draw-left;
+    }
+    :where([data-example-parts][data-assemble] .xp-flow-arrow svg),
+    :where([data-example-parts][data-assemble] [data-checks] .xp-tick svg),
+    :where([data-example-parts][data-assemble] [data-chart] [role="img"] > div > div > span:nth-child(2)) {
+      animation-timeline: view();
+      animation-range: contain calc((84px + var(--i, 0) * 16px) / var(--z, 1)) contain calc((144px + var(--i, 0) * 16px) / var(--z, 1));
+    }
+
+    /* A part you have pointed to is whole, with its marks drawn, wherever the scroll has reached; so is a part that
+       holds the focus (What is an exhbt's checks hold a link). */
+    [data-example-parts="guide"][data-pointed][data-chosen="person"] :is(.xp-card, .xp-fact:not(:has([data-checks]))),
+    [data-example-parts][data-pointed][data-chosen="question"] :is(.xp-title, .xp-context),
+    [data-example-parts][data-pointed][data-chosen="how"] :is([data-part="process"], [data-part="process"] svg),
+    [data-example-parts][data-pointed][data-chosen="found"] :is([data-found], [data-found] [data-chart] span),
+    [data-example-parts="home"][data-pointed][data-chosen="file"] :is(.xp-fact:has([data-checks]), .xp-work-button, [data-checks] svg),
+    [data-example-parts="guide"][data-pointed][data-chosen="checks"] :is(.xp-fact:has([data-checks]), [data-checks] svg),
+    [data-example-parts] :is(.xp-card, .xp-fact, .xp-title, .xp-context, [data-part="process"], [data-found]):focus-within,
+    [data-example-parts] :is(.xp-fact, [data-part="process"], [data-found]):focus-within :is(svg, span) {
+      animation: none;
+    }
+
+    /* From 64rem Home's window shows the whole example. Its frame and window then clip without being boxes that
+       scroll, so the parts in them follow the page's own scroll. Below 64rem the window crops the example to a phone's
+       first screen (the facts above the question, and none of the rest), so there it is not put together: it is whole. */
+    @media (width >= 64rem) {
+      [data-example-parts="home"][data-assemble] > figure > div,
+      [data-example-parts="home"][data-assemble] [inert] {
+        display: flow-root;
+        overflow: clip;
+      }
+    }
+    @media (width < 64rem) {
+      [data-example-parts="home"] * {
+        animation: none;
+      }
+    }
   }
 }

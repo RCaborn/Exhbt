@@ -3,9 +3,11 @@ import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 
 /*
  * Movement that answers (decision 0035): Home's looks melt into each other and your shape on the skill radar travels,
- * each only when pressed. With reduced motion asked for, nothing moves at all. Choosing a look never moves or resizes
- * the frame round the page (from the first choice its window keeps the height it had, until its width changes), and
- * the travel moves nothing round the radar. The test tagged @safari also runs in Safari's engine (the `safari` project in playwright.config.ts).
+ * each only when pressed. With reduced motion asked for, nothing moves at all, not even Home's example exhbt, which
+ * is otherwise put together as it is scrolled into view (decision 0036, e2e/example-parts.spec.ts). Choosing a look
+ * never moves or resizes the frame round the page (from the first choice its window keeps the height it had, until
+ * its width changes), and the travel moves nothing round the radar. The test tagged @safari also runs in Safari's
+ * engine (the `safari` project in playwright.config.ts).
  */
 
 const HERO = "section[aria-labelledby=hero]";
@@ -34,8 +36,10 @@ type Frame = {
   /** The frame round Home's page, and the name the page takes while it melts ("" at rest). */
   frame: number[];
   melting: string;
-  /** What the document is animating (CSS, the Web Animations API and view transitions), each as "target duration". */
+  /** What the document is animating on its clock (CSS, the Web Animations API, view transitions), as "target duration". */
   running: string[];
+  /** Animations tied to the scroll (Home's example exhbt), counted apart: they wait for a scroll, never for time. */
+  scrolled: number;
   /** The radar's card; SVG's own animation in it, which the document's list leaves out; the copies that travel. */
   card: number[];
   smil: number;
@@ -66,11 +70,12 @@ async function record(page: Page) {
           melting: document.querySelector<HTMLElement>(`${hero} [inert]`)?.style.viewTransitionName ?? "",
           running: document
             .getAnimations()
-            .filter((a) => a.playState === "running")
+            .filter((a) => a.playState === "running" && a.timeline === document.timeline)
             .map((a) => {
               const e = a.effect as KeyframeEffect | null;
               return `${e?.pseudoElement ?? e?.target?.nodeName ?? "?"} ${e?.getTiming().duration}ms`;
             }),
+          scrolled: document.getAnimations().filter((a) => a.timeline !== document.timeline).length,
           card: box(document.querySelector(`${radar} [data-hydrated]`)?.parentElement?.parentElement),
           smil: document.querySelectorAll(`${radar} :is(animate, animateTransform, animateMotion, set)`).length,
           travel: document.querySelectorAll(`${radar} [data-travel]`).length,
@@ -104,7 +109,7 @@ test.describe("with reduced motion asked for", () => {
     await record(page);
     await page.locator(RADAR).getByRole("button", { name: "After the projects" }).click();
     const pressed = await recorded(page);
-    for (const f of [...chosen, ...pressed]) expect(f).toMatchObject({ melting: "", running: [], smil: 0, travel: 0, hidden: null });
+    for (const f of [...chosen, ...pressed]) expect(f).toMatchObject({ melting: "", running: [], scrolled: 0, smil: 0, travel: 0, hidden: null });
     // The look changed at once and the frame kept its box.
     for (const f of chosen) expect(f.frame).toEqual(chosen[0]!.frame);
     // Your shape changed at once, in the first frame after the press, and stayed.
