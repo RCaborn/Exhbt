@@ -11,6 +11,7 @@ import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { Toolbar } from "@astryxdesign/core/Toolbar";
 import { Button } from "@/components/ui/Button";
 import { flushPending } from "../pending";
+import { askForGuide } from "./strip-cookie";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi, usePortfolioUndo, type PortfolioSheet } from "../runtime";
 import { AddressSheet } from "../sheets/AddressSheet";
 import { PhotoSheet } from "../sheets/PhotoButton";
@@ -59,6 +60,7 @@ export const BAR = {
   claim: "Claim your address",
   share: "Share",
   reorder: "Reorder sections",
+  guide: "Show the guide",
   steps: "Use the step builder",
   stepsForGood: "Go back to the step builder for good",
 };
@@ -292,6 +294,7 @@ function MoreMenu(): ReactNode {
     ...(primary === "address" ? [] : [{ label: builder.username ? BAR.share : BAR.claim, onClick: () => openSheet("address") }]),
     { label: TEAM_WORDS.title, onClick: () => openSheet("team") },
     ...(coarse ? [{ label: BAR.reorder, onClick: () => openSheet("reorder") }] : []),
+    { label: BAR.guide, onClick: () => askForGuide() },
     { type: "divider" },
     { label: BAR.steps, description: "The guided builder, for this visit.", onClick: () => void leave(() => window.location.assign("/portfolio?builder=steps")) },
     ...(admin ? [{ label: BAR.stepsForGood, description: "Admins only: in this browser.", onClick: () => void leave(() => form.current?.requestSubmit()) }] : []),

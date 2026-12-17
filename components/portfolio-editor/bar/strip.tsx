@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { PLAN_NAMES } from "@/lib/entitlements";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 import type { PortfolioEditorApi } from "../runtime";
+import { pointAt, pointAtSave, pointWhen, showEmployerView } from "./point";
 
 export { writeStripHidden } from "./strip-cookie";
 
@@ -25,27 +26,31 @@ export type Facts = { name: boolean; headline: boolean; photo: boolean; look: bo
 
 /** `go` is given the strip's button that was pressed: what opens a sheet passes it to `open`, which gives the focus back to it. */
 type Item = { id: keyof Facts; label: string; optional?: boolean; go(api: PortfolioEditorApi, pressed?: HTMLElement): void };
+/** A press that points at a control. It is not a tick: nothing has to be done. `hideWhenOnlyYou` drops it where no employer can see the page. */
+type Pointer = { id: string; label: string; hideWhenOnlyYou?: boolean; go(api: PortfolioEditorApi): void };
 /** `leadOnlyYou` is the lead where only the person can see their page (onlyYouOf), when it differs. */
-export type StripStep = { id: string; label: string; description: string; lead: string; leadOnlyYou?: string; items: Item[]; done(f: Facts): boolean; action?: { label: string; go(api: PortfolioEditorApi): void } };
+export type StripStep = { id: string; label: string; description: string; lead: string; leadOnlyYou?: string; items: Item[]; pointers?: Pointer[]; done(f: Facts): boolean; action?: { label: string; go(api: PortfolioEditorApi): void } };
 
-/** Scrolls to where the first exhbt goes: the band that says "Your best project goes here", else the Add tile. */
-function toFirstExhbt(): void {
+/** Scrolls to where the first project goes: the band that says "Your best project goes here", else the Add tile. */
+function toFirstProject(): void {
   const root = document.querySelector<HTMLElement>('[data-editor="portfolio"][data-ready]');
   const at = root?.querySelector<HTMLElement>("#best-work-h") ?? root?.querySelector<HTMLElement>("[data-add-tile], [data-owner]");
   if (!at) return;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   at.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
   const button = at.closest("section, header, [data-owner]")?.querySelector<HTMLElement>("a[href], button") ?? null;
-  (button ?? at).focus?.({ preventScroll: true });
+  const target = button ?? at;
+  target.focus?.({ preventScroll: true });
+  pointAt(target);
 }
 
 /** The strip's words and steps, in one place. */
 export const STRIP = {
-  title: "Your portfolio in three steps",
-  lead: "This is your portfolio, as employers will see it. Type straight onto it.",
+  title: "Your Exhbt in three steps",
+  lead: "This page is your Exhbt. Type straight onto it.",
   /** Where only the person can see the page (onlyYouOf): no employer will see it. */
-  leadOnlyYou: `This is your portfolio. On ${PLAN_NAMES.free} only you can see it. Type straight onto it.`,
-  skip: "Skip to your first exhbt",
+  leadOnlyYou: `This page is your Exhbt. On ${PLAN_NAMES.free} only you can see it. Type straight onto it.`,
+  skip: "Skip to your first project",
   hide: "Hide this",
   next: "Next",
   steps: [
@@ -54,32 +59,37 @@ export const STRIP = {
       id: "account",
       label: "Account",
       description: "Done",
-      lead: "Your account is ready. Next, your portfolio.",
+      lead: "Your account is ready. Next, your Exhbt.",
       items: [],
       done: () => true,
     },
     {
       id: "page",
-      label: "Your portfolio",
+      label: "Your Exhbt",
       description: "About a minute",
       lead: "Who you are, in a line or two.",
       items: [
         { id: "name", label: "Your name", go: (api) => api.jumpTo("profile.name") },
         { id: "headline", label: "One line about you", go: (api) => api.jumpTo("profile.headline") },
-        { id: "photo", label: "A photo", optional: true, go: (api, pressed) => api.open("photo", pressed) },
-        { id: "look", label: "Pick a look", go: (api, pressed) => api.open("look", pressed) },
+        { id: "photo", label: "A photo", optional: true, go: (api, pressed) => { api.open("photo", pressed); pointWhen('[data-sheet="photo"]'); } },
+        { id: "look", label: "Pick a look", go: (api, pressed) => { api.open("look", pressed); pointWhen("[data-look-menu]"); } },
+      ],
+      pointers: [
+        { id: "visitor", label: "See it as an employer would", hideWhenOnlyYou: true, go: showEmployerView },
+        { id: "saves", label: "It saves as you type", go: () => pointAtSave() },
       ],
       done: (f) => f.name && f.headline && f.look,
     },
     {
+      // The id stays "exhbt": addresses and tests already key the step on it. The label is the new name (0035).
       id: "exhbt",
-      label: "Your first exhbt",
+      label: "Your first project",
       description: "A project, written up",
-      lead: "An exhbt is a short write-up of one project: what you did, how, and the result it got. It goes on your portfolio, with a link of its own to send.",
-      leadOnlyYou: "An exhbt is a short write-up of one project: what you did, how, and the result it got. It goes on your portfolio as a draft that only you can see.",
+      lead: "A project is one piece of work on your Exhbt: what you did, how, and the result. It has a link of its own to send.",
+      leadOnlyYou: "A project is one piece of work on your Exhbt: what you did, how, and the result. It sits on your Exhbt as a draft that only you can see.",
       items: [],
       done: (f) => f.exhbt,
-      action: { label: "Show me where it goes", go: () => toFirstExhbt() },
+      action: { label: "Show me where it goes", go: () => toFirstProject() },
     },
   ] as StripStep[],
 };
@@ -105,10 +115,12 @@ export function factsOf(data: PortfolioData, now: { name: string; headline: stri
   };
 }
 
-/** The step shown when the person has not picked one: the first not done, or the last after Skip. */
+/** The step shown when the person has not picked one: the first not done, the last after Skip, or Your Exhbt once every step is done (Show the guide). */
 export function stepShown(facts: Facts, skipped = false): number {
   const steps = STRIP.steps;
-  return skipped ? steps.length - 1 : Math.max(0, steps.findIndex((s) => !s.done(facts)));
+  if (skipped) return steps.length - 1;
+  const i = steps.findIndex((s) => !s.done(facts));
+  return i < 0 ? 1 : i;
 }
 
 export const allDone = (facts: Facts) => STRIP.steps.every((s) => s.done(facts));
@@ -194,6 +206,19 @@ export function StripView({ facts, current, narrow, size, onlyYou = false, on }:
                   </li>
                 );
               })}
+            </ul>
+          )}
+          {step.pointers && (
+            <ul className="pe-first-todo">
+              {step.pointers
+                .filter((p) => !(onlyYou && p.hideWhenOnlyYou))
+                .map((p) => (
+                  <li key={p.id} data-pointer={p.id}>
+                    <Button size={size} onClick={press((h) => p.go(h.api))}>
+                      {p.label}
+                    </Button>
+                  </li>
+                ))}
             </ul>
           )}
           {step.action && (

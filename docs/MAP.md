@@ -4,6 +4,8 @@ Read this first. Plan figures live only in `lib/entitlements.ts`. Hosts live onl
 
 `docs/PLAN.md` is the old plan from when the repo was still called Terna. Do not treat it as current. `design-references/` is other companies' visual notes, not this product.
 
+**What a person calls things (decision 0035).** The site they build is their Exhbt, and a piece of work on it is a project. Sentences below that call the site a portfolio, or call one piece of work an exhbt, are the older wording, and a lot of the code still uses it. New words a person reads follow 0035, even where those sentences and the labels in the code disagree. Routes, database tables and plan rules keep the names they have until a later pass. The first-run strip on the on-page builder already uses the new names (`components/portfolio-editor/bar/strip.tsx`). The brief for the labels still to change is `docs/briefs/exhbt-is-the-site/for-rory.md`.
+
 ## Hosts
 
 ```mermaid
