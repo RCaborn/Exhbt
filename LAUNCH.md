@@ -78,11 +78,16 @@ You'll come back to Supabase in step 5 once you know the site's address.
 
 **Authentication > URL Configuration**:
 - Site URL: your `workers.dev` address
-- Redirect URLs: add both
-  - `https://exhbt.yourname.workers.dev/auth/callback`
-  - `https://exhbt.yourname.workers.dev/auth/confirm`
+- Redirect URLs: add `https://exhbt.yourname.workers.dev/**`. Google log-in comes back to `/auth/callback` with `?next=…` on the end, and Supabase checks the whole address against this list, query included, so an entry of the bare `/auth/callback` path doesn't cover it.
 
-**Google sign-in** (optional). In Google Cloud, create an OAuth client (Web application). Its redirect URI is `https://<project-ref>.supabase.co/auth/v1/callback`. In Supabase, under **Authentication > Sign In / Providers**, enable Google and paste the client id and secret. The same email should stay one account: turn on automatic linking if Supabase offers it. The button on `/login` appears once the public Supabase URL and anon key are set. Until Google is enabled, that button says it isn't available and email still works.
+**Google log-in** (optional). The site starts Google on its own server (`app/auth/google/route.ts`) and asks Supabase whether Google is on, so nothing has to be set at build time and no deploy is needed. For the live site:
+
+1. In Google Cloud, **APIs & Services > Credentials > Create credentials > OAuth client ID**, type **Web application**. Under **Authorised redirect URIs** add `https://<project-ref>.supabase.co/auth/v1/callback`, where `<project-ref>` is the part before `.supabase.co` in `NEXT_PUBLIC_SUPABASE_URL` in `wrangler.jsonc`. Keep the client id and secret it gives you.
+2. In Supabase, **Authentication > Sign In / Providers > Google**: switch it on and paste that client id and secret. The same email should stay one account: turn on automatic linking if Supabase offers it.
+3. In Supabase, **Authentication > URL Configuration**: set the Site URL to `https://app.exhbt.co.uk`, and under Redirect URLs add `https://app.exhbt.co.uk/**`. Google comes back to `https://app.exhbt.co.uk/auth/callback?next=…`, and Supabase checks the whole address, query included, so an entry of just `https://app.exhbt.co.uk/auth/callback` doesn't cover it. (Supabase's own auth library says the query counts; how far `/**` reaches is Supabase's wildcard rule, which nothing in this repository checks.) If Google sends someone back to the home page without logging them in, this entry is missing.
+4. Wait about 10 minutes. The Google button then shows by itself on `/login` and `/login/new`: each server asks Supabase at most every 10 minutes. `/api/health` says which: `"google": true` once it's offered. Switching Google off in Supabase hides the button the same way, and email and password work throughout.
+
+`"google": true` means only that the provider is switched on in Supabase, not that the client id, the secret or the redirect addresses are right. To check those, log in with Google once in a private window at `https://app.exhbt.co.uk/login`.
 
 ## 6. Try it
 
