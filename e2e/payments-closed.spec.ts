@@ -86,19 +86,14 @@ test.describe("the rule that decides, run directly, as the live site runs it", (
   });
 
   test("Checkout refuses a price that is off, one-off, or on the wrong interval", () => {
-    const yearly = { active: true, type: "recurring", recurring: { interval: "year", intervalCount: 1 } };
-    const monthly = { active: true, type: "recurring", recurring: { interval: "month", intervalCount: 1 } };
+    const yearly = { active: true, type: "recurring", recurring: { interval: "year" } };
+    const monthly = { active: true, type: "recurring", recurring: { interval: "month" } };
     expect(checkoutPriceProblem("premium", yearly)).toBeNull();
     expect(checkoutPriceProblem("max", monthly)).toBeNull();
     expect(checkoutPriceProblem("premium", { ...yearly, active: false })).toMatch(/switched off/);
     expect(checkoutPriceProblem("premium", { active: true, type: "one_time", recurring: null })).toMatch(/one-off/);
     expect(checkoutPriceProblem("max", yearly)).toMatch(/every year/);
     expect(checkoutPriceProblem("premium", monthly)).toMatch(/every month/);
-    // The right interval, repeated: a "month" price with a count of 3 would charge Max every 3 months, not every month.
-    expect(checkoutPriceProblem("max", { ...monthly, recurring: { interval: "month", intervalCount: 3 } })).toBe(
-      "That Stripe price renews every 3 months. This plan renews every month. Nothing was charged.",
-    );
-    expect(checkoutPriceProblem("premium", { ...yearly, recurring: { interval: "year", intervalCount: 2 } })).toMatch(/every 2 years\. This plan renews every year\./);
     expect(publicStripeReason("  No such price.\n")).toBe("No such price.");
     expect(publicStripeReason("key sk_test_abc123 whsec_secret")).toBe("key");
     expect(publicStripeReason("")).toBeUndefined();

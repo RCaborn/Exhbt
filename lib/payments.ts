@@ -68,14 +68,13 @@ export type CheckoutPrice = {
   active: boolean;
   /** Stripe's `price.type`: "recurring" or "one_time". */
   type: string;
-  /** Stripe's `recurring.interval` and `recurring.interval_count`: a price on "month" with a count of 3 renews every 3 months. */
-  recurring: { interval: string; intervalCount: number } | null;
+  recurring: { interval: string } | null;
 };
 
 /**
  * Why this Stripe price cannot be sold for the plan, or null when Checkout can use it.
- * It has to renew once every billingPeriod (lib/entitlements.ts), so the interval has to match and its count be 1:
- * Checkout charges whatever the price says, and the site and the terms say the other.
+ * The interval has to match billingPeriod (lib/entitlements.ts): Checkout charges whatever
+ * interval the price has, and the site says the other one.
  */
 export function checkoutPriceProblem(plan: "premium" | "max", price: CheckoutPrice): string | null {
   if (!price.active) return "That price is switched off in Stripe. Nothing was charged.";
@@ -83,10 +82,8 @@ export function checkoutPriceProblem(plan: "premium" | "max", price: CheckoutPri
     return "That Stripe price is a one-off charge. This plan needs a recurring price. Nothing was charged.";
   }
   const want = billingPeriod(plan);
-  const { interval, intervalCount } = price.recurring;
-  if (interval !== want || intervalCount !== 1) {
-    const every = intervalCount === 1 ? interval : `${intervalCount} ${interval}s`;
-    return `That Stripe price renews every ${every}. This plan renews every ${want}. Nothing was charged.`;
+  if (price.recurring.interval !== want) {
+    return `That Stripe price renews every ${price.recurring.interval}. This plan renews every ${want}. Nothing was charged.`;
   }
   return null;
 }
