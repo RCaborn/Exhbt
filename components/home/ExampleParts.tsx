@@ -162,10 +162,12 @@ export function ExampleMark() {
     const [note, ticks] = [win?.querySelector("[data-checks-note]"), win?.querySelector("[data-checks]")];
     if (!win || !note || !ticks) return;
     const [w, n, t, m] = [win.getBoundingClientRect(), note.getBoundingClientRect(), ticks.getBoundingClientRect(), el.getBoundingClientRect()];
-    const cut = n.top < w.top - 0.5 && t.bottom > w.top + 0.5 && t.top < w.bottom;
-    if (!cut) return;
-    const down = Math.ceil(t.bottom - w.top);
+    // The ticks are taken to run on below their list by the outline's scroll margin: a link's underline is drawn below
+    // its line, so an edge just under the list would still show a sliver of it.
     const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+    const cut = n.top < w.top - 0.5 && t.bottom + margin > w.top && t.top < w.bottom;
+    if (!cut) return;
+    const down = Math.ceil(t.bottom + margin - w.top);
     if (m.top - down - margin >= w.top && win.scrollTop + down <= win.scrollHeight - win.clientHeight) {
       win.scrollTop += down;
       el.scrollIntoView({ block: "nearest", behavior: "instant" });

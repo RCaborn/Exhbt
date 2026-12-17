@@ -153,7 +153,8 @@ test.describe("on a phone", () => {
       page.evaluate(() => {
         const win = document.querySelector("[data-example-parts] [inert]")!;
         const w = win.getBoundingClientRect();
-        const shows = (r: DOMRect) => Math.min(r.bottom, w.bottom) - Math.max(r.top, w.top) > 0.5;
+        // A tick's link draws its underline below its line, so a tick shows while the 8px under it are in the window.
+        const shows = (r: DOMRect) => Math.min(r.bottom + 8, w.bottom) - Math.max(r.top, w.top) > 0.5;
         const note = win.querySelector("[data-checks-note]")!.getBoundingClientRect();
         const part = win.querySelector(".example-mark")!.getBoundingClientRect();
         return {
