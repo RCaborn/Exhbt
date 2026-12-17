@@ -171,3 +171,31 @@ test("/api/health reports google: false here, where there is no Supabase", async
   const body = (await (await request.get("/api/health")).json()) as { google?: unknown };
   expect(body.google).toBe(false);
 });
+
+/**
+ * Whether a Set-Cookie line deletes a cookie set as Supabase sets its cookies (for the whole site, on this host only):
+ * Path=/, no Domain, and run out (Max-Age=0, or an Expires gone by).
+ */
+function deletes(setCookie: string): boolean {
+  const attributes = setCookie.split(/;\s*/).slice(1);
+  const ranOut = attributes.some((a) => /^max-age=0$/i.test(a) || (/^expires=/i.test(a) && Date.parse(a.slice("expires=".length)) <= Date.now()));
+  return ranOut && attributes.some((a) => /^path=\/$/i.test(a)) && !attributes.some((a) => /^domain=/i.test(a));
+}
+
+test("the callback deletes every code verifier cookie the browser holds, even when Google didn't log the person in", async ({ request }) => {
+  // With no code, as when the person turns Google down: that way out needs no Supabase, so it runs on this server.
+  const verifiers = [
+    "sb-project-auth-token-code-verifier",
+    "sb-project-auth-token-flows-code-verifier",
+    "sb-project-auth-token-flow-0123456789abcdef0123456789abcdef-code-verifier",
+  ];
+  // The session's cookie and any other cookie are left alone.
+  const cookie = [...verifiers, "sb-project-auth-token", "exhbt_other"].map((name) => `${name}=base64-abc`).join("; ");
+  const res = await request.get("/auth/callback?next=%2Fexhbts", { headers: { cookie }, maxRedirects: 0 });
+  expect(res.status()).toBe(307);
+  const to = new URL(res.headers()["location"] ?? "", "http://localhost");
+  expect(to.pathname + to.search).toBe(failed("/exhbts"));
+  const lines = res.headersArray().filter(({ name }) => name.toLowerCase() === "set-cookie").map(({ value }) => value);
+  expect(lines.map((line) => line.slice(0, line.indexOf("="))).sort()).toEqual([...verifiers].sort());
+  for (const line of lines) expect(deletes(line), line).toBe(true);
+});

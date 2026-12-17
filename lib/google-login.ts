@@ -1,9 +1,10 @@
 /**
  * Whether the log-in pages offer Google. The server decides, from Supabase's own settings (lib/google-login-server.ts
  * asks, app/(app)/login/GoogleOrEmail.tsx shows the button), so nothing depends on values written into the browser's
- * code at build time. This file reads no settings and no request, and imports nothing, so e2e/google-login.spec.ts
- * tests it directly.
+ * code at build time. Also the cookies that hold a Google log-in's one-time code, below. This file reads no settings
+ * and no request, and imports nothing at run time (only a type), so e2e/google-login.spec.ts tests it directly.
  */
+import type { CookieOptions } from "@supabase/ssr";
 
 /** How long one server keeps Supabase's answer: ten minutes after an answer, one minute after a failure. */
 export const KEEP_ANSWER_MS = 10 * 60 * 1000;
@@ -57,4 +58,50 @@ export function answerKeeper(now: () => number = Date.now) {
     kept = { offered: answer === true, until: now() + (answer === null ? KEEP_FAILURE_MS : KEEP_ANSWER_MS) };
     return kept.offered;
   };
+}
+
+/*
+ * The cookies that hold a Google log-in's one-time code (Supabase's PKCE code verifiers). /auth/google sets them as the
+ * log-in starts and /auth/callback reads one when Google sends the person back. Their names start "sb-" and end
+ * "-code-verifier": the one the callback reads, one for each log-in started, and the list of those. Supabase gives each
+ * 400 days and, at the callback, deletes only the one it read, and only when the log-in works. The cookie policy says
+ * they hold a one-time code while Google logs you in, so here they last an hour at most, and /auth/callback deletes
+ * them all whether Google logged the person in or not.
+ */
+
+/** The longest a code verifier cookie lasts, in seconds: an hour, far longer than logging in at Google takes. */
+export const CODE_VERIFIER_MAX_AGE = 60 * 60;
+
+/** Whether a cookie is one of Supabase's code verifiers. */
+export function isCodeVerifierCookie(name: string): boolean {
+  return name.startsWith("sb-") && name.endsWith("-code-verifier");
+}
+
+/**
+ * The cookie methods of Supabase's server client (supabaseServer in lib/auth.ts), over a cookie store: Next's cookies(),
+ * or a test's stand-in. Each cookie is set as Supabase asks, except that a code verifier lasts CODE_VERIFIER_MAX_AGE at
+ * most. Supabase deletes a cookie by setting it with maxAge 0, which stays 0.
+ */
+export function supabaseCookies(store: {
+  getAll(): { name: string; value: string }[];
+  set(name: string, value: string, options: CookieOptions): unknown;
+}) {
+  return {
+    getAll: () => store.getAll(),
+    setAll: (list: { name: string; value: string; options: CookieOptions }[]) => {
+      try {
+        for (const { name, value, options } of list) {
+          const capped = isCodeVerifierCookie(name) ? { ...options, maxAge: Math.min(options.maxAge ?? CODE_VERIFIER_MAX_AGE, CODE_VERIFIER_MAX_AGE) } : options;
+          store.set(name, value, capped);
+        }
+      } catch {
+        // Called from a Server Component: the middleware refreshes the session instead.
+      }
+    },
+  };
+}
+
+/** Deletes every code verifier cookie in a cookie store. /auth/callback calls it on every way out. */
+export function forgetCodeVerifiers(store: { getAll(): { name: string }[]; delete(name: string): unknown }): void {
+  for (const { name } of store.getAll()) if (isCodeVerifierCookie(name)) store.delete(name);
 }

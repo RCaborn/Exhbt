@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { supabaseCookies } from "./google-login";
 import { requestOrigin } from "./hosts";
 import { isSupabaseConfigured } from "./store";
 
@@ -8,19 +9,10 @@ export type SessionUser = { id: string; email: string };
 
 const DEV_COOKIE = "exhbt_dev_user";
 
+/** Supabase's server client, over this request's cookies. Its cookie methods give a Google log-in's code verifiers an hour at most (lib/google-login.ts). */
 export async function supabaseServer() {
-  const store = await cookies();
   return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    cookies: {
-      getAll: () => store.getAll(),
-      setAll: (list) => {
-        try {
-          list.forEach(({ name, value, options }) => store.set(name, value, options));
-        } catch {
-          // Called from a Server Component: the middleware refreshes the session instead.
-        }
-      },
-    },
+    cookies: supabaseCookies(await cookies()),
   });
 }
 
