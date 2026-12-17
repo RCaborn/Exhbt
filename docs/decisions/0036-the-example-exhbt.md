@@ -1,6 +1,6 @@
 Status: accepted
 Date: 16 Dec 2026
-Amends: 0035 ("Nothing moves because the page loaded or scrolled") and `DESIGN.md` (the motion dial, Motion, Components). It answers the question 0035 left open, 0033's second: whether a marketing page may move as it scrolls. 0033 and 0035 are not edited.
+Amends: 0035 ("Nothing moves because a page loaded or scrolled") and `DESIGN.md` (the motion dial, Motion, Components). It answers the question 0035 left open, 0033's second: whether a marketing page may move as it scrolls. 0033 and 0035 are not edited.
 
 # The example exhbt: point to a part, and one picture put together as it is scrolled into view
 
@@ -46,7 +46,7 @@ Both founders liked scroll-led pages (24 Nov, recorded in 0033). 0033 proposed t
 
 ## How it is held
 
-- `components/home/example-parts.css` says once which elements make up each part (`--example-part`); the outline, the scroll and the tests read it from there.
+- `components/home/example-parts.css` says once which elements make up each part (`--example-part`), which the outline and the tests read. CSS can't choose elements by a custom property's value, so the scroll's rules name the same elements again, and `e2e/example-parts.spec.ts` fails when a part's elements stop arriving together.
 - `e2e/example-parts.spec.ts`: the list's rows and the pills choose and outline, by pointer and by keys, and bring the part into sight; on What is an exhbt the list and the part pointed to are on the screen together. It also checks one picture a page, that every rule that moves the picture still finds an element, that the parts arrive whole and in order and the marks end drawn, and that What is an exhbt's picture passes axe when whole. In Safari's engine too, it checks that the outline sits on its part through Home's zoom, and that the picture is whole in print, under reduced motion and once scrolled past.
 - `scripts/check-motion.mjs` fails anything tied to the scroll outside `components/home/example-parts.css`. In that file it fails any rule that moves something unless each of its selectors starts at the picture's frame (`[data-example-parts]`) and steps into it, so no rule there can reach outside the picture; and only `ExampleParts.tsx` may put that attribute on an element. It also fails the picture drawn anywhere but once on Home and once on What is an exhbt.
 - `e2e/a11y.spec.ts`'s wait leaves out animations tied to the scroll inside the picture, and still waits for any other; `e2e/motion.spec.ts` counts them apart and asks for none under reduced motion.
