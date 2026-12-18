@@ -12,11 +12,30 @@ const STRIP_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 /** Whether the cookie's value says this account hid the strip (page.tsx reads the value from cookies()). */
 export const stripHiddenFor = (value: string | undefined, owner: string) => value === owner;
 
+const cookieTail = () => `; Path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+
 /** Keeps "Hide this" for this account in this browser. */
 export function writeStripHidden(owner: string): void {
   try {
-    document.cookie = `${STRIP_COOKIE}=${encodeURIComponent(owner)}; Path=/; SameSite=Lax; Max-Age=${STRIP_COOKIE_MAX_AGE}${location.protocol === "https:" ? "; Secure" : ""}`;
+    document.cookie = `${STRIP_COOKIE}=${encodeURIComponent(owner)}${cookieTail()}; Max-Age=${STRIP_COOKIE_MAX_AGE}`;
   } catch {
     // Kept for this visit only.
   }
+}
+
+/** "Show the guide" clears the cookie, so the next visit draws the strip again. */
+export function clearStripHidden(): void {
+  try {
+    document.cookie = `${STRIP_COOKIE}=${cookieTail()}; Max-Age=0`;
+  } catch {
+    // This visit still shows it: FirstRun listens for SHOW_GUIDE.
+  }
+}
+
+/** The menu asks for the strip. FirstRun listens, including while it is drawing nothing. */
+export const SHOW_GUIDE = "exhbt:show-guide";
+
+export function askForGuide(): void {
+  clearStripHidden();
+  window.dispatchEvent(new Event(SHOW_GUIDE));
 }

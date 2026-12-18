@@ -155,7 +155,7 @@ test.describe("The bar", () => {
     for (const name of ["Look", "Undo", "See as a visitor", "Job links"]) await expect(t.getByRole("button", { name, exact: true })).toHaveCount(0);
     await t.getByRole("button", { name: "More" }).click();
     const menu = page.getByRole("menu");
-    for (const name of ["Undo", "Look", "See as a visitor", "Job links", "Team projects", "Use the step builder"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    for (const name of ["Undo", "Look", "See as a visitor", "Job links", "Team projects", "Show the guide", "Use the step builder"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
     // Look from the menu is a sheet, and choosing a look there applies it.
     await menu.getByRole("menuitem", { name: "Look" }).click();
     const sheet = page.locator('[data-sheet="look"]');
@@ -249,12 +249,13 @@ test.describe("The first minute", () => {
     await newPerson(page, "first");
     const strip = page.locator('[data-first-run="wide"]');
     await expect(strip).toBeVisible();
-    await expect(strip.getByRole("heading", { name: "Your portfolio in three steps" })).toBeVisible();
+    await expect(strip.getByRole("heading", { name: "Your Exhbt in three steps" })).toBeVisible();
     // Three steps, the first already done: signing up was it.
-    for (const name of ["Account", "Your portfolio", "Your first exhbt"]) await expect(strip.locator(".pe-first-steps")).toContainText(name);
+    for (const name of ["Account", "Your Exhbt", "Your first project"]) await expect(strip.locator(".pe-first-steps")).toContainText(name);
     await expect(strip).toHaveAttribute("data-step", "page");
     await strip.getByRole("button", { name: /^One line about you/ }).click();
     await expect.poll(() => focusedPath(page)).toBe("profile.headline");
+    await expect(page.locator("[data-point]")).toHaveCount(1);
     await page.keyboard.type("Data analyst in training");
     await expect(strip.locator('[data-todo="headline"]')).toHaveAttribute("data-done", "true");
     await strip.getByRole("button", { name: /^Pick a look/ }).click();
@@ -262,8 +263,8 @@ test.describe("The first minute", () => {
     // Free has one look: looking through them, and keeping it, is the choice.
     await page.keyboard.press("Escape");
     await expect(strip.locator('[data-todo="look"]')).toHaveAttribute("data-done", "true");
-    // Skip goes straight to the second step.
-    await strip.getByRole("button", { name: "Skip to your first exhbt" }).click();
+    // Skip goes straight to the project step.
+    await strip.getByRole("button", { name: "Skip to your first project" }).click();
     await expect(strip).toHaveAttribute("data-step", "exhbt");
     // Hide keeps it hidden on the next visit.
     await strip.getByRole("button", { name: "Hide this" }).click();
@@ -304,6 +305,34 @@ test.describe("The first minute", () => {
     await settle(page);
     await expect(page.locator("[data-first-run]")).toHaveCount(0);
     expect(await top()).toBe(before);
+  });
+
+  test("the two pointers turn on the employer's view and focus the save status, and Show the guide brings the strip back", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newPerson(page, "guide", "premium");
+    const strip = page.locator('[data-first-run="wide"]');
+    await strip.getByRole("button", { name: "See it as an employer would" }).click();
+    await expect.poll(() => page.evaluate(() => window.__portfolioEditor!.ui().visitor)).toBe(true);
+    await expect(page.getByTestId("see-as-visitor")).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => page.getByTestId("see-as-visitor").getAttribute("data-point")).toBe("");
+    // The strip steps aside while the employer's page is up.
+    await expect(page.locator("[data-first-run]")).toHaveCount(0);
+    await page.getByTestId("see-as-visitor").click();
+    await expect.poll(() => page.evaluate(() => window.__portfolioEditor!.ui().visitor)).toBe(false);
+    await expect(strip).toBeVisible();
+    await strip.getByRole("button", { name: "It saves as you type" }).click();
+    await expect.poll(() => page.locator("[data-save]").getAttribute("data-point")).toBe("");
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[data-save]") != null)).toBe(true);
+    await strip.getByRole("button", { name: "Hide this" }).click();
+    await expect(page.locator("[data-first-run]")).toHaveCount(0);
+    expect((await context.cookies()).some((c) => c.name === "exhbt_strip_hidden" && c.value)).toBe(true);
+    await toolbar(page).getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Show the guide" }).click();
+    await expect(strip).toBeVisible();
+    expect((await context.cookies()).some((c) => c.name === "exhbt_strip_hidden" && c.value)).toBe(false);
+    await page.reload();
+    await waitReady(page);
+    await expect(page.locator('[data-first-run="wide"]')).toBeVisible();
   });
 
   test("someone with a name, a headline, a look of their own and exhbts sees no strip", async ({ page }) => {
