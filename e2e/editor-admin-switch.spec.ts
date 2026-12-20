@@ -5,13 +5,14 @@ import { devices, expect, test, type APIRequestContext, type Page } from "./edit
 import { SCHEMA_VERSION, text, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { decideEditor, decideForEveryone, DEFAULT_EDITOR, EDITOR_OWN_COOKIE, type EditorFacts, type EditorKind } from "../lib/editor-kind";
 
-// The new editor goes live switched off (Rory, 24 Nov 2026; decision 0026, "Going live: switched off, then
-// on"): everyone gets the classic editor, an admin can turn the new one on for themselves, and the runtime
-// variable EXHBT_EDITOR overrides the default for everyone, both ways.
+// The new editor went live switched off (Rory, 24 Nov 2026; decision 0026, "Going live: switched off, then
+// on") and has been on for everyone since 26 Nov 2026 (DEFAULT_EDITOR is "page"). While it is off for everyone,
+// everyone gets the classic editor and an admin can turn the new one on for themselves; the runtime variable
+// EXHBT_EDITOR overrides the default for everyone, both ways.
 //
 // The variable cannot be changed inside one test run: the server reads it from its own environment, and
 // playwright.config.ts starts the server with EXHBT_EDITOR=page, so that every other spec gets the new editor
-// as people will once it is on for everyone. So this spec tests the switch twice:
+// as everyone does. So this spec tests the switch twice:
 //  - directly: the rule itself (lib/editor-kind.ts), run here as production runs it;
 //  - in the browser: through /dev/editor?kind=, a development-only cookie that stands in for the variable for
 //    one browser ("page", "classic", or "default" for a variable that is not set).
@@ -21,17 +22,17 @@ import { decideEditor, decideForEveryone, DEFAULT_EDITOR, EDITOR_OWN_COOKIE, typ
 // /dev/admin?role=admin makes the signed-in person an admin, as e2e/admin.spec.ts does.
 
 /**
- * The default the live site ships with. This is the one line that pins it, so that a merge cannot switch the
- * new editor on for everyone unseen.
- * ON LAUNCH DAY, if the new editor is switched on in the code (DEFAULT_EDITOR in lib/editor-kind.ts becomes
- * "page"), change this to "page" as well. Nothing else in this file changes: every other expectation follows
- * DEFAULT_EDITOR. Switching it on with the variable (EXHBT_EDITOR=page) needs neither change.
+ * The default the live site ships with: the new editor, switched on in the code on 26 Nov 2026 (DEFAULT_EDITOR in
+ * lib/editor-kind.ts is "page"). This is the one line that pins it, so that a merge cannot switch the new editor off
+ * for everyone unseen. If the default is changed on purpose, change this to match. Nothing else in this file
+ * changes: every other expectation follows DEFAULT_EDITOR. Switching it with the variable (EXHBT_EDITOR) needs
+ * neither change.
  */
 const SHIPPED_DEFAULT: EditorKind = "page";
 
 /** What the variable says, for one browser: "default" is a variable that is not set. */
 type Variable = "page" | "classic" | "default";
-/** The setting under which the new editor is off for everyone: today nothing set at all, as on the live site; once the default is "page", the variable set to "classic". */
+/** The setting under which the new editor is off for everyone: with the default "page", as on the live site since 26 Nov 2026, the variable set to "classic"; with a default of "classic", nothing set at all. */
 const OFF: Variable = DEFAULT_EDITOR === "classic" ? "default" : "classic";
 
 const CLASSIC = '[data-editor="classic"]';
@@ -118,8 +119,8 @@ test.describe("the rule that decides, run directly, as the live site runs it", (
   const live = (facts: Partial<EditorFacts> = {}) => decideEditor({ variable: undefined, production: true, ...facts });
   const other = (kind: EditorKind): EditorKind => (kind === "page" ? "classic" : "page");
 
-  test("the default is the one pinned here: the classic editor until the new one is switched on for everyone", () => {
-    expect(DEFAULT_EDITOR, "DEFAULT_EDITOR in lib/editor-kind.ts has changed. If this is the launch, change SHIPPED_DEFAULT at the top of this file to match; if not, change it back.").toBe(SHIPPED_DEFAULT);
+  test("the default is the one pinned here: the new editor, on for everyone since 26 Nov 2026", () => {
+    expect(DEFAULT_EDITOR, "DEFAULT_EDITOR in lib/editor-kind.ts has changed. If that is on purpose, change SHIPPED_DEFAULT at the top of this file to match; if not, change it back.").toBe(SHIPPED_DEFAULT);
   });
 
   test("with EXHBT_EDITOR not set, or set to anything but page or classic, everyone gets the default", () => {
@@ -187,7 +188,7 @@ test.describe("the rule that decides, run directly, as the live site runs it", (
 });
 
 test.describe("what everyone gets", () => {
-  test("with EXHBT_EDITOR not set, a person gets the default, the classic editor until launch, and /api/health says the same", async ({ page }) => {
+  test("with EXHBT_EDITOR not set, a person gets the default pinned here, and /api/health says the same", async ({ page }) => {
     const [edit] = await person(page, "unset", "default");
     expect(await sayVariable(page, "default")).toBe(SHIPPED_DEFAULT);
     expect(await served(page, edit!)).toBe(SHIPPED_DEFAULT);

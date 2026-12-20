@@ -1,10 +1,12 @@
 /**
  * Whether the log-in pages offer Google. The server decides, from Supabase's own settings (lib/google-login-server.ts
  * asks, app/(app)/login/GoogleOrEmail.tsx shows the button), so nothing depends on values written into the browser's
- * code at build time. Also the cookies that hold a Google log-in's one-time code, below. This file reads no settings
- * and no request, and imports nothing at run time (only a type), so e2e/google-login.spec.ts tests it directly.
+ * code at build time. Also the start of a Google log-in and the cookies that hold its one-time code, below. This file
+ * reads no settings and no request, and imports nothing at run time (only types), so e2e/google-login.spec.ts tests
+ * it directly.
  */
 import type { CookieOptions } from "@supabase/ssr";
+import type { OAuthResponse, SignInWithOAuthCredentials } from "@supabase/supabase-js";
 
 /** How long one server keeps Supabase's answer: ten minutes after an answer, one minute after a failure. */
 export const KEEP_ANSWER_MS = 10 * 60 * 1000;
@@ -44,20 +46,42 @@ export async function askSupabaseSettings(supabaseUrl: string, anonKey: string, 
   }
 }
 
+/** What a server last heard from Supabase's settings about Google: "no answer" is a failure, as askSupabaseSettings says. */
+export type GoogleAnswer = "on" | "off" | "no answer";
+
 /**
  * A keeper for the answer: it asks only when nothing is kept, then keeps the answer for KEEP_ANSWER_MS, or a failure
  * (as no Google) for KEEP_FAILURE_MS. It holds the answer and when it runs out, never a question still being asked: on
  * Cloudflare one request can't wait on something another request started, so each request that finds nothing kept asks
- * for itself.
+ * for itself. Called, it says whether Google is offered; its `answer` says what it heard, from the same kept answer.
  */
 export function answerKeeper(now: () => number = Date.now) {
-  let kept: { offered: boolean; until: number } | undefined;
-  return async (ask: () => Promise<boolean | null>): Promise<boolean> => {
-    if (kept && now() < kept.until) return kept.offered;
-    const answer = await ask();
-    kept = { offered: answer === true, until: now() + (answer === null ? KEEP_FAILURE_MS : KEEP_ANSWER_MS) };
-    return kept.offered;
+  let kept: { answer: GoogleAnswer; until: number } | undefined;
+  const answer = async (ask: () => Promise<boolean | null>): Promise<GoogleAnswer> => {
+    if (kept && now() < kept.until) return kept.answer;
+    const heard = await ask();
+    kept = { answer: heard === null ? "no answer" : heard ? "on" : "off", until: now() + (heard === null ? KEEP_FAILURE_MS : KEEP_ANSWER_MS) };
+    return kept.answer;
   };
+  return Object.assign(async (ask: () => Promise<boolean | null>): Promise<boolean> => (await answer(ask)) === "on", { answer });
+}
+
+/** The part of Supabase's server client (supabaseServer in lib/auth.ts) that starts a log-in. */
+type OAuthStarter = { auth: { signInWithOAuth(credentials: SignInWithOAuthCredentials): Promise<OAuthResponse> } };
+
+/**
+ * Starts a Google log-in with Supabase's server client, as app/auth/google/route.ts does once Google is offered: Google
+ * is to send the person back to /auth/callback on `origin`, the request's own, with `next` kept. Supabase's client
+ * writes the code verifier cookies through its cookie methods and makes no network call. Returns the address to send
+ * the browser to (Supabase's /authorize, which sends it on to Google), or null when Supabase gives an error or no address.
+ * skipBrowserRedirect: Supabase's client only gives the address, and the route answers with it.
+ */
+export async function startGoogleLogin(client: OAuthStarter, origin: string, next: string): Promise<string | null> {
+  const { data, error } = await client.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`, skipBrowserRedirect: true },
+  });
+  return error || !data.url ? null : data.url;
 }
 
 /*

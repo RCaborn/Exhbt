@@ -430,6 +430,12 @@
     padding: 0;
     list-style: none;
   }
+  /* The outline a strip item puts on the thing it just went to (bar/point.ts). No transition: with
+     reduced motion it is the same line. */
+  [data-point] {
+    outline: 2px solid var(--color-text-accent);
+    outline-offset: 4px;
+  }
   @media (width < 48rem) {
     .pe-first {
       padding-inline: var(--spacing-2);

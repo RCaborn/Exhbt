@@ -58,12 +58,15 @@ test.describe("Home: the first screen", () => {
     });
   }
 
-  test("the header's button and the closing band say what the hero's button says", async ({ page }) => {
+  test("the closing band says what the hero's button says, and the header has no build button", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("banner").getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    const header = page.getByRole("banner");
+    await expect(header.getByRole("link", { name: "Build your exhbt" })).toHaveCount(0);
+    await expect(header.getByRole("link", { name: "Build your roadmap" })).toHaveCount(0);
     const close = page.locator("section[aria-labelledby=close]");
     await expect(close.getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", "/exhbts/new");
     await expect(page.locator("section[aria-labelledby=hero] form")).toHaveAttribute("action", "/exhbts/new");
+    await expect(page.locator("section[aria-labelledby=one-exhbt]").getByRole("link", { name: "How an exhbt is put together" })).toHaveAttribute("href", "/what-is-an-exhbt");
   });
 
   test("at page, as on live since 15 Dec 2026, the action starts the portfolio", async ({ page, context, baseURL }) => {
@@ -74,6 +77,7 @@ test.describe("Home: the first screen", () => {
     await expect(hero.getByRole("button")).toHaveText("Start your portfolio");
     await expect(hero.locator("form")).toHaveAttribute("action", "/portfolio");
     await expect(page.locator("section[aria-labelledby=close]").getByRole("link", { name: "Start your portfolio" })).toHaveAttribute("href", "/portfolio");
+    await expect(page.getByRole("banner").getByRole("link", { name: "Start your portfolio" })).toHaveCount(0);
     await expect(page.getByRole("main").getByText("Build your exhbt")).toHaveCount(0);
   });
 });

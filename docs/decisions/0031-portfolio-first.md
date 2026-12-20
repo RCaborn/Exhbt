@@ -2,6 +2,8 @@ Status: accepted
 Date: 26 Nov 2026
 Amends: 0016 (the step builder gives way to the page itself, edited where it sits), 0014 (exhbts are arranged on the page; the separate exhbts list goes), 0018 (a look is picked from a list in a menu, and the page itself is the preview), 0026 (the exhbt editor's way back is "Your portfolio", and a first publish returns there), and `DESIGN.md` (the Dragging rule's builder sentence and the builder paragraph, rewritten by brief K)
 
+Names: amended by 0035 (17 Dec 2026). The structure in this file stands. The sentence below that says the names stay does not.
+
 # Portfolio first: one page to build, and exhbts added from it
 
 Rory, 25 Nov 2026, after trying the new exhbt editor: "I wanted the editor to practically be the preview… I hate the two columns… There's no connection from the left side to the right side… like you're editing a Word document practically, just an editable form rather than a left side and a right side."
@@ -10,7 +12,7 @@ And on how the app hangs together: "maybe you get sent straight to building your
 
 In the meeting of 24 Nov, Alex asked: "is this publishing this one exhibit on a named link, or publishing an exhibit to the portfolio, or publishing the portfolio?" Rory: "We need to explain that your exhibit is part of a portfolio… step one build your portfolio, step two build your exhibit… It just all has to be editable for them easily and visual." On job links, Alex: "I think job links is part of portfolio"; Rory: "the job links are all sub portfolios of your main one". Alex: "the thing we should definitely focus on is it being your own personal website."
 
-So the portfolio becomes the thing a person lands on, builds and comes back to, edited on the page as visitors see it, in their own look. Exhbts are added from it, open in the exhbt editor, and come back to it. The names stay: an exhbt is one piece of work; the portfolio is the whole site at `yourname.exhbt.co.uk`.
+So the portfolio becomes the thing a person lands on, builds and comes back to, edited on the page as visitors see it, in their own look. Exhbts are added from it, open in the exhbt editor, and come back to it. The names in this sentence were current on 26 Nov 2026 and are amended by 0035: the site is the person's Exhbt, and the work on it is a project. The address is still `yourname.exhbt.co.uk`.
 
 Three designs were written for this on 25 Nov 2026 and judged against the code on 26 Nov (main at 5261c10). This record takes the most careful of the three as its spine (what is protected, the switch, the order of releases) and the other two's first-run and wording ideas. The build is in `docs/briefs/portfolio-first/`.
 

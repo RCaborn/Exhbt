@@ -32,7 +32,7 @@ const FALLING_LINE =
   '[data-example-parts][data-assemble] [data-chart] [role="img"] > div > div:has(> span:nth-child(3) > [class*="left-[calc(100%+6px)]"]) > span:nth-child(2)';
 const falls = chartsOf(demoExhbts[0]!.doc).some((c) => c.kind === "beforeAfter" && c.rows.some((r) => r.before > r.after));
 
-/** The picture now: each part's elements' opacities, and how many of its marks are not fully drawn. */
+/** The picture now: each part's elements' opacities, how many of its marks have a box, and how many of those are not fully drawn. */
 const picture = (page: Page) =>
   page.evaluate((marks) => {
     const frame = document.querySelector("[data-example-parts]")!;
@@ -41,8 +41,8 @@ const picture = (page: Page) =>
       const part = getComputedStyle(el).getPropertyValue("--example-part").trim();
       if (part) (parts[part] ??= []).push(Number(getComputedStyle(el).opacity));
     }
-    const undrawn = [...frame.querySelectorAll(marks)].filter((m) => m.getClientRects().length && getComputedStyle(m).clipPath !== "none").length;
-    return { parts, undrawn };
+    const boxed = [...frame.querySelectorAll(marks)].filter((m) => m.getClientRects().length);
+    return { parts, marks: boxed.length, undrawn: boxed.filter((m) => getComputedStyle(m).clipPath !== "none").length };
   }, MARKS);
 
 /**
@@ -227,15 +227,20 @@ test("scrolled into view, the parts arrive whole and in order and the marks draw
     const arrived: string[] = [];
     for (let y = Math.max(0, top - 900); y <= bottom + 120; y += 20) {
       await page.evaluate((y) => new Promise((done) => (scrollTo(0, y), requestAnimationFrame(() => requestAnimationFrame(done)))), y);
-      const { parts } = await picture(page);
+      const { parts, marks, undrawn } = await picture(page);
       // Never half there: each element of a part is hidden or whole, and a part's elements together.
       for (const [part, values] of Object.entries(parts)) {
         expect(new Set(values).size, `${path} ${part} at ${y}`).toBe(1);
         expect([0, 1], `${path} ${part} at ${y}`).toContain(values[0]);
         if (values[0] === 1 && !arrived.includes(part)) arrived.push(part);
       }
-      // Before the picture is reached, every part is held back.
-      if (y === Math.max(0, top - 900)) expect(Object.values(parts).flat(), `${path} before it`).not.toContain(1);
+      // Before the picture is reached, every part is held back and every mark is still to draw, so a mark that never
+      // draws can't pass as drawn at the end.
+      if (y === Math.max(0, top - 900)) {
+        expect(Object.values(parts).flat(), `${path} before it`).not.toContain(1);
+        expect(marks, `${path} marks before it`).toBeGreaterThan(0);
+        expect(undrawn, `${path} marks undrawn before it, of ${marks}`).toBe(marks);
+      }
     }
     expect(arrived, path).toEqual(order);
     const end = await picture(page);

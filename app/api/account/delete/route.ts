@@ -34,7 +34,9 @@ export async function POST(req: NextRequest) {
   if (!plans.ok) {
     // Stripe's words with any key-shaped text taken out: a Stripe error can carry the request, and that carries the key.
     console.error(`[account] delete stopped, nothing deleted: subscription ${plans.failed} not cancelled: ${publicStripeReason(plans.why) ?? "no reason given"}`);
-    return goTo(req, "/account?delete=plan#delete");
+    // "missing": Stripe has no record of the plan, so trying again can't help and the page asks the person to email us.
+    // "plan": any other failure, which a later try may get past.
+    return goTo(req, `/account?delete=${plans.missing ? "missing" : "plan"}#delete`);
   }
 
   // Stored files first: the database cascade removes their records, and with them the paths.

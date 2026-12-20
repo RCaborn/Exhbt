@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from "./editor-test";
 
-// The switch between the two editors (lib/editor-kind.ts, release 2: nothing but /api/health reads it).
+// The switch between the two editors (lib/editor-kind.ts): the edit page serves the editor it says, and /api/health reports it.
 // In production it is the runtime variable EXHBT_EDITOR; in development a cookie, set by /dev/editor, overrides
 // it so each browser context has its own and nothing leaks between tests. /api/health answers 503 here (there is no
 // database), so these read `editor` from the body and ignore the status.

@@ -37,8 +37,8 @@ const ADDRESS = portfolioHost("name");
 /**
  * The page's one action (decision 0033, question 5), by the portfolio switch (lib/portfolio-kind.ts). At
  * "steps" it is the step builder's button, to /exhbts/new. At "page", which live has run since 15 Dec 2026, it
- * starts the portfolio. The hero and the closing band both draw it; the header's button
- * (components/site/SiteHeader.tsx) is a constant that says the "steps" one.
+ * starts the portfolio. The hero and the closing band both draw it. The header does not
+ * (decision 0037).
  */
 const START: Record<PortfolioKind, { label: string; href: string }> = {
   steps: { label: "Build your Exhbt", href: "/exhbts/new" },
@@ -206,7 +206,7 @@ export default async function Home() {
                 Open this exhbt
               </Link>
               <Link href="/what-is-an-exhbt" className="link">
-                What is an exhbt?
+                How an exhbt is put together
               </Link>
             </p>
             <p className="mt-3 text-sm text-slate">Alex McNeil is real, but this project and its numbers are made up, so the link to the work is left out.</p>
