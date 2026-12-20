@@ -199,7 +199,7 @@ test.describe("Hosts", () => {
 
   test("a new claim also refuses the example and look-alike names, any name with exhbt in it and the protected names, which hosts still route", () => {
     for (const ok of ["alex", "rory", "amara-okafor", "exhibit"]) expect(usernameClaimProblem(ok), ok).toBeNull();
-    // The example addresses the site prints (the example portfolio's among them, decision 0037), names that look like our own
+    // The example addresses the site prints (the example portfolio's among them, decision 0038), names that look like our own
     // pages (audit H10, Y2), ours, and other organisations' (L8).
     const claimOnly = ["amara", "alex-mcneil", "name", "you", "yourname", "your-name", "username", "example", "signin", "sign-in", "log-in", "checkout", "verify", "no-reply"];
     for (const bad of [...claimOnly, "exhbt-support", "exhbt-billing", "myexhbt", "team-exhbt", "hmrc", "nhs", "barclays", "paypal", "supabase"]) {

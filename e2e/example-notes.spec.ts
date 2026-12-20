@@ -6,7 +6,7 @@ import { signInAs } from "./editor";
 import { freshName } from "./page-editor";
 
 /**
- * The example person is real and the work is made up (decision 0037), so the site says so wherever the example shows,
+ * The example person is real and the work is made up (decision 0038), so the site says so wherever the example shows,
  * in the words Alex approved. Every set of the example's ticks has a note in the same part: the exhbt page's "Can you
  * trust it?" list, and the tick line under the best piece of work on the portfolio home. Each picture of the example
  * is inert and hidden from screen readers, so its label carries a note too.

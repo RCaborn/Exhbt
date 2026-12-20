@@ -36,7 +36,7 @@ const ALLOW = [
   { file: "app/layout.tsx", phrase: "your own portfolio site", why: "frozen: the site's description. Use \"your own portfolio at name.exhbt.co.uk\"", job: "main session" },
   { file: "lib/plan-rules.ts", phrase: "your own link", why: "protected (check:protected): the refusal shown when a publish is refused. Use \"Publishing to your address comes with ...\"", job: "main session" },
   { file: "lib/team.ts", phrase: "your own address", why: "means an email address, not a label", job: "none" },
-  { file: "app/(marketing)/page.tsx", phrase: "as it looks on a portfolio site", why: "the screen-reader caption on Home's example exhbt picture, in the words approved for decision 0037, which ship exactly; it describes the example's page, so \"your portfolio\" can't stand in. To drop the entry, say \"on a portfolio\", as the approved caption on the chooser does", job: "the founder's call" },
+  { file: "app/(marketing)/page.tsx", phrase: "as it looks on a portfolio site", why: "the screen-reader caption on Home's example exhbt picture, in the words approved for decision 0038, which ship exactly; it describes the example's page, so \"your portfolio\" can't stand in. To drop the entry, say \"on a portfolio\", as the approved caption on the chooser does", job: "the founder's call" },
 ];
 
 const isComment = (line) => /^\s*(\/\/|\/\*|\*|\{\/\*)/.test(line);

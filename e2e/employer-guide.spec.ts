@@ -4,7 +4,7 @@ import { demoExhbts, demoNotes, demoOwner } from "../lib/exhbt";
 
 /**
  * The employer guide, where every "Checked by exhbt" link lands (audit H2, Y3, H13, H16): its example is today's
- * exhbt page, with what in it is real and what is made up said above it and beside its ticks (decision 0037), and the
+ * exhbt page, with what in it is real and what is made up said above it and beside its ticks (decision 0038), and the
  * words say what each tick rests on and what an exhbt doesn't tell you.
  */
 test("the employer guide draws today's exhbt page and says what the checks mean", async ({ page }) => {

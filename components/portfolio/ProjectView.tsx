@@ -90,7 +90,7 @@ export function ProjectView({
    * the work. "named", the default, says "About <first> and this work" and "All of <first>'s work"; "plain" says "About
    * this work" and "All the work", the words a page with no name uses, and leaves the name and "Confirmed by <first>" as
    * they are. Only the site's own example passes "plain": every word it shows about its person was approved by that
-   * person, and these two were not (decision 0037). A person's own page never passes it.
+   * person, and these two were not (decision 0038). A person's own page never passes it.
    */
   sidebarLabels?: "named" | "plain";
   /** The "Save as PDF" button: on the public page, and drawn the same by the edit-on-page editor (inert while editing, so the two pages match box for box). */

@@ -25,7 +25,7 @@ const MARKS = ".xp-flow-arrow svg, [data-checks] .xp-tick svg, [data-chart] [rol
 /**
  * The rule that draws a chart's line from right to left, for a row whose line falls (its before dot's value sits on
  * the dot's right: components/exhbt/BeforeAfterChart.tsx). It has something to move only while the example's graph has
- * such a row. The example's graph rises on every row since Alex McNeil's exhbts came in (decision 0037), so on both
+ * such a row. The example's graph rises on every row since Alex McNeil's exhbts came in (decision 0038), so on both
  * pages this rule alone finds nothing, and its draw is not seen by any browser test.
  */
 const FALLING_LINE =

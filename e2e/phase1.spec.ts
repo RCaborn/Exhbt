@@ -91,7 +91,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     // The full exhbt leads back to the portfolio, and its check explains itself on the employer guide.
     await page.goto("/demo/power-demand");
     await expect(page.locator("article [data-catalogue]")).toHaveCount(0);
-    // In the plain words: the example names Alex only in the words Alex approved (decision 0037).
+    // In the plain words: the example names Alex only in the words Alex approved (decision 0038).
     await expect(page.getByRole("link", { name: "All the work" }).first()).toHaveAttribute("href", "/demo");
     await page.getByRole("link", { name: /Checked by exhbt/ }).click();
     await expect(page).toHaveURL(/\/how-to-read-an-exhbt#checks$/);

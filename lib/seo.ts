@@ -78,7 +78,7 @@ export const MARKETING_PAGES: Record<MarketingKey, MarketingPage> = {
     description: "A short guide for hiring managers and careers staff: what each part of an exhbt shows and how to read it. Free, no account needed.",
     card: { headline: "How to read an exhbt", sub: "A guide for hiring managers and careers staff" },
   },
-  // The example portfolio, under a real name with made-up work (decision 0037): kept out of search, with /demo/<slug>.
+  // The example portfolio, under a real name with made-up work (decision 0038): kept out of search, with /demo/<slug>.
   demo: {
     path: "/demo",
     title: "Demo portfolio",

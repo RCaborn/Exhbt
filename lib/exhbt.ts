@@ -112,7 +112,7 @@ export type PortfolioOwner = {
  * The owner of the example portfolio (Home, /demo, the guide, What is an exhbt, the universities page and the
  * Chooser): Alex McNeil, who is real. The name, the headline and the course hold the only facts in the demo, a
  * first-class degree in physics from the University of St Andrews. Everything else in it is made up, and Alex
- * approved every line (decision 0037). The address is only an example; lib/hosts.ts keeps it from being claimed.
+ * approved every line (decision 0038). The address is only an example; lib/hosts.ts keeps it from being claimed.
  */
 export const demoOwner: PortfolioOwner = {
   username: "alex-mcneil",
@@ -400,7 +400,7 @@ export const demoPortfolio: {
 export const CV_PROJECT_LINE = "Final-year project on finding small test planets in noisy starlight.";
 
 /**
- * Notes the demo prints beside the made-up work, word for word as Alex approved them (decision 0037). Only the demo's
+ * Notes the demo prints beside the made-up work, word for word as Alex approved them (decision 0038). Only the demo's
  * own places pass them: never make one a component's default, because the same components draw real people's pages.
  */
 export const demoNotes = {

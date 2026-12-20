@@ -120,7 +120,7 @@ test.describe("marketing pages", () => {
   });
 
   test("the example portfolio and its exhbts are kept out of search in either build, and say what is made up", async ({ request }) => {
-    // Decision 0037: Alex McNeil is real and the work is made up, so /demo and /demo/<slug> say noindex whether or not
+    // Decision 0038: Alex McNeil is real and the work is made up, so /demo and /demo/<slug> say noindex whether or not
     // the site is public. The page's robots replaces the root layout's, so in the private preview it is "noindex" too.
     expect(marketingMetadata("demo").robots).toEqual({ index: false });
     expect(marketingMetadata("home").robots).toBeUndefined();
@@ -158,7 +158,7 @@ test.describe("marketing pages", () => {
     expect(xml).toMatch(new RegExp(`<loc>https://${MARKETING_HOST.replace(/\./g, "\\.")}/legal/privacy</loc>\\s*<lastmod>2026-\\d\\d-\\d\\d</lastmod>`));
     expect(xml).not.toContain("/start");
     expect(xml).not.toContain("/roadmap");
-    // The example portfolio is kept out of search (decision 0037).
+    // The example portfolio is kept out of search (decision 0038).
     expect(xml).not.toContain("/demo");
   });
 

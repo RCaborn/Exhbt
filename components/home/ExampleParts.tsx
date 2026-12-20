@@ -120,7 +120,7 @@ export function ExamplePicture({ className, pillsClassName, children }: { classN
 }
 
 /**
- * Home's cropped window must not stop with ticks in it and the note above them cut off (decision 0037): no one can
+ * Home's cropped window must not stop with ticks in it and the note above them cut off (decision 0038): no one can
  * scroll it back to read the note. So it moves on until the ticks are out of it or, where that would lose the part's
  * top, back until the note is in it. Only the window moves. Says whether it moved on, which leaves the part higher on
  * the page. Where the mark has no inert window round it (What is an exhbt), or the window has no ticks, it does nothing.
