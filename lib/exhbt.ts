@@ -411,10 +411,10 @@ export const demoNotes = {
   ticks: "Example: Alex is real, but this project, its numbers and these ticks are made up.",
   /**
    * Above "See how I did it" and the tick line of the portfolio home's best piece of work (PortfolioHome's
-   * `checksNote`): /demo, Home's look picture, What is an exhbt and the universities page.
+   * `checksNote`): /demo, Home's look picture and the universities page.
    */
   featuredTicks: "Example: Alex is real, but this project, its numbers and its checks are made up.",
-  /** Under a picture of the portfolio home (What is an exhbt, the universities page). */
+  /** Under a picture of the portfolio home (the universities page). */
   portfolioPicture: "Example: Alex McNeil and the physics degree are real. The address is only an example, and the rest is made up.",
   /** Ends the label (read by screen readers) of a picture of the portfolio home. */
   portfolioLabel: "Alex and the physics degree are real; everything else is made up.",
