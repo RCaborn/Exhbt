@@ -2,14 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card } from "@astryxdesign/core/Card";
 import { ExampleChoices, ExampleMark, ExampleParts, ExamplePicture, type ExamplePart } from "@/components/home/ExampleParts";
-import { Preview } from "@/components/home/Preview";
-import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { ProjectView } from "@/components/portfolio/ProjectView";
-import { Button } from "@/components/ui/Button";
-import { demoExhbts, demoHomeProjects, demoOwner, demoPortfolio } from "@/lib/exhbt";
+import { demoExhbts, demoOwner } from "@/lib/exhbt";
 import { WHAT_AN_EXHBT_IS } from "@/lib/exhbt/what-it-is";
-import { portfolioHost } from "@/lib/hosts";
-import { PLAN_NAMES } from "@/lib/entitlements";
 import { marketingMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = marketingMetadata("what-is-an-exhbt");
@@ -70,7 +65,6 @@ const MAKE: { name: string; body: string }[] = [
 
 export default function WhatIsAnExhbt() {
   const example = demoExhbts[0]!;
-  const address = portfolioHost("name");
   return (
     <>
       {/* The hero lies on the hero ground (decision 0034), read from the theme's token. */}
@@ -82,10 +76,6 @@ export default function WhatIsAnExhbt() {
           <p className="mt-6 max-w-[40rem] text-[1.15rem] text-graphite sm:text-[1.3rem]">
             {WHAT_AN_EXHBT_IS} You make a few of them, and together they&rsquo;re your portfolio.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button href="/exhbts/new" size="lg">Add an exhbt</Button>
-            <Button href="/roadmap/new" size="lg" variant="secondary">Build your roadmap</Button>
-          </div>
         </div>
       </section>
 
@@ -164,52 +154,9 @@ export default function WhatIsAnExhbt() {
               </li>
             ))}
           </ol>
-        </div>
-      </section>
-
-      <section aria-labelledby="address" className="bg-surface">
-        <div className="mx-auto grid max-w-[72rem] items-center gap-10 px-4 py-20 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:py-28">
-          <div>
-            <h2 id="address" className="display-2 max-w-[14ch]">Your address</h2>
-            <p className="mt-5 max-w-[34rem] text-lg text-graphite">
-              Publish and your exhbts sit together at <span className="font-semibold text-ink">{address}</span>,
-              where name is the one you choose. Put it on your CV, your LinkedIn and your email signature, and anyone
-              who clicks lands on your work.
-            </p>
-            <p className="mt-4 max-w-[34rem] text-graphite">
-              On {PLAN_NAMES.free} you can build and preview exhbts. Publishing to your address comes with{" "}
-              {PLAN_NAMES.premium} and {PLAN_NAMES.max}.{" "}
-              <Link href="/pricing" className="link text-ink">See pricing</Link>
-            </p>
-          </div>
-          <div className="min-w-0">
-            <Preview
-              url={portfolioHost(demoOwner.username)}
-              label={`${demoOwner.name}'s portfolio home page: her photo, name and intro, then her best piece of work.`}
-              className="[zoom:0.62] sm:[zoom:0.75] lg:[zoom:0.6]"
-              shadow="work"
-            >
-              <PortfolioHome
-                person={demoPortfolio.person}
-                projects={demoHomeProjects()}
-                featuredId={null}
-                // The top of her page and her best work, uncropped; the whole page is on /demo.
-                sections={["featured"]}
-                tiles={demoPortfolio.tiles}
-              />
-            </Preview>
-            <p className="mt-3 text-sm text-graphite">Example: this address and {demoOwner.name} are made up.</p>
-          </div>
-        </div>
-      </section>
-
-      <section aria-labelledby="start" className="bg-mint">
-        <div className="mx-auto flex max-w-[72rem] flex-wrap items-center justify-between gap-8 px-4 py-20 sm:px-8 lg:py-24">
-          <h2 id="start" className="display-2 max-w-[14ch]">Start with the free roadmap.</h2>
-          <div className="flex flex-wrap gap-3">
-            <Button href="/roadmap/new" size="xl" variant="ink">Build your roadmap</Button>
-            <Button href="/exhbts/new" size="xl" variant="secondary">Add an exhbt</Button>
-          </div>
+          <p className="mt-10 max-w-[36rem] text-lg text-graphite">
+            No project to hand? <Link href="/roadmap/new" className="link text-ink">Build your roadmap</Link>. It&rsquo;s free.
+          </p>
         </div>
       </section>
     </>
