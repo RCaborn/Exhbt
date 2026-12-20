@@ -356,8 +356,8 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
     const strip = page.locator(`${PORTFOLIO_READY} [data-first-run]`);
     await expect(strip).toContainText(`On ${PLAN_NAMES.free} only you can see it.`);
     await expect(strip).not.toContainText("employers will see");
-    await strip.getByRole("button", { name: "Skip to your first exhbt" }).click();
-    await expect(strip).toContainText("It goes on your portfolio as a draft that only you can see.");
+    await strip.getByRole("button", { name: "Skip to your first project" }).click();
+    await expect(strip).toContainText("It sits on your Exhbt as a draft that only you can see.");
     await expect(strip).not.toContainText("link of its own");
     // The loading view, drawn on the server, has the same words, so nothing changes as the editor arrives.
     const html = await (await page.request.get("/portfolio")).text();

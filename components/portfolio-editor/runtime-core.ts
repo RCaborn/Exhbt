@@ -9,6 +9,7 @@ import { J } from "./jobs/words";
 import { LINK_PATHS, setAtPath } from "./paths";
 import { notePending } from "./pending";
 import type { Going, JobDraft, JobDrafts, LineDraft, PortfolioEditorApi, PortfolioSheet, PortfolioUi, Runtime, SaveView, UndoView } from "./runtime";
+import { pointAt } from "./bar/point";
 import { applyUndo, entryFor, subjectOf, UNDO_LIMIT, type UndoEntry } from "./undo";
 
 /*
@@ -294,6 +295,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
       const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       (target.closest<HTMLElement>("[data-para-box]") ?? target).scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
       target.focus({ preventScroll: true });
+      pointAt(target);
     };
     requestAnimationFrame(go);
   }
@@ -311,7 +313,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
       if (ui.get().visitor === on) return;
       ui.set((u) => ({ ...u, visitor: on }));
       const job = ui.get().job !== null;
-      say(on ? (job ? "This is the job link's page as the employer sees it." : "This is your portfolio as a visitor sees it.") : job ? "Back to editing the job link's page." : "Back to editing your portfolio.");
+      say(on ? (job ? "This is the job link's page as the employer sees it." : "This is your Exhbt as an employer sees it.") : job ? "Back to editing the job link's page." : "Back to editing your Exhbt.");
     },
     showJob: (id) => {
       if (ui.get().job === id) return;
