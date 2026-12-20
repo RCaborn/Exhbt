@@ -30,7 +30,7 @@ The exhbt page's sidebar makes two phrases from the first name that were not in 
 
 ## The address
 
-The example address is alex-mcneil.exhbt.co.uk. "alex-mcneil" is in `CLAIM_RESERVED_USERNAMES` (`lib/hosts.ts`), so no new claim can take it. Whether anyone already holds it on live is for the founder to check (`lib/hosts.ts`). "amara" stays reserved. "alex" is not reserved and can still be claimed. The job-links example address uses "yourname", and Home's sketch of how an exhbt is made uses the sample values "name" and "Dissertation.pdf".
+The example address is alex-mcneil.exhbt.co.uk. "alex-mcneil" is in `CLAIM_RESERVED_USERNAMES` (`lib/hosts.ts`), so no new claim can take it. On 20 Dec 2026 a read-only query of the live database found no account holding it and no renamed account still redirecting from it. "amara" stays reserved. "alex" is not reserved and can still be claimed. The job-links example address uses "yourname", and Home's sketch of how an exhbt is made uses the sample values "name" and "Dissertation.pdf".
 
 ## Search
 
