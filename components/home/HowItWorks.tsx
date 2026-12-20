@@ -52,7 +52,8 @@ export function HowItWorks({ username, fileName, question, slug }: { username: s
               <ArrowRight size={20} strokeWidth={2} className="hidden lg:block" />
             </span>
           )}
-          <div aria-hidden className={`flex h-40 items-center justify-center rounded-t-[19px] px-3 xl:px-5 ${s.last ? "" : "border-b border-line bg-mist"}`}>
+          {/* Kept out of search snippets (decision 0038): two sketches draw the example's question and its path. */}
+          <div aria-hidden data-nosnippet="" className={`flex h-40 items-center justify-center rounded-t-[19px] px-3 xl:px-5 ${s.last ? "" : "border-b border-line bg-mist"}`}>
             {s.sketch}
           </div>
           <div className="p-5 pt-4">

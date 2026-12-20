@@ -36,6 +36,19 @@ The example address is alex-mcneil.exhbt.co.uk. "alex-mcneil" is in `CLAIM_RESER
 
 `/demo` and `/demo/<slug>` are kept out of search whether or not the site is public. Their metadata says `noindex` (`noindex` on the demo's entry in `lib/seo.ts`), and the sitemap leaves them out.
 
+Home, What is an exhbt, the universities page and the employer guide stay in search, and each shows the example. A search result's snippet from one of them could quote the name beside a made-up project without the note. So on those four pages the example's own words carry Google's `data-nosnippet`, which Google honours on a `div`, a `span` or a `section` and nothing else. It is on:
+
+- each picture of the example: the root of `BrowserFrame`, which `Preview` asks for (`nosnippet`, off unless asked), and a span round the picture's label;
+- the root of `ExamplePicture`, the example exhbt on Home and What is an exhbt, and the card round it on the guide;
+- the CV sheet and its graph (`CvBeside`), the skill radar's card (`SkillsGapExample`), and the address and its three copies in the ink band (`AddressBand`);
+- the sketches in Home's steps (`HowItWorks`), two of which draw the example's question and its path.
+
+Nothing in `ProjectView` or `PortfolioHome` carries it, since they draw real people's pages too, and no golden changed. The notes beside the pictures stay quotable. The radar's own note and the notes above the ticks sit inside the pictures, so snippets leave them out too. The attribute is in the HTML the server sends, not added by a script.
+
+What it does not do: it keeps words out of snippets and nothing more. The four pages stay indexed, and a search for the name can still find them. Google honours `data-nosnippet`; other search engines were not checked. `e2e/example-snippets.spec.ts` checks the four pages as drawn and in the server's HTML: the name is only inside it or in a note, the made-up exhbts' own words (their titles, summaries, opening lines, flowchart steps, findings, chart titles and reflections), the CV line and the radar's title only inside it, the notes outside it, and none of it inside the goldens' roots.
+
+Neither Alex nor the founder asked for this. It was added on 20 Dec 2026, after the founder was told of it on 17 Dec 2026, in one commit of its own that changes nothing else, so reverting that commit takes it out and leaves the rest of the example as it is.
+
 ## What stays made up
 
 The design lab and `/dev/finish` draw a made-up person from their own fixture (`lib/exhbt/fictional.ts`), so lab work never carries Alex's name. The Phase 1 card's `exampleExhbt`, which no page draws, keeps its made-up author. Earlier decisions that name the old example person are records and stay as they are.

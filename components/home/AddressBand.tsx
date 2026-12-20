@@ -28,7 +28,8 @@ export function AddressBand({ username }: { username: string }) {
           <Heading level={2} id="address" color="secondary">
             An address that&rsquo;s yours.
           </Heading>
-          <div className="mt-4">
+          {/* The example address here and in the list is kept out of search snippets; the note under them is not (decision 0038). */}
+          <div data-nosnippet="" className="mt-4">
             <AddressLine username={username} tone="on-ink" size={1} />
           </div>
           <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
@@ -48,7 +49,7 @@ export function AddressBand({ username }: { username: string }) {
               {PLACES.map((place) => (
                 <li key={place} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-graphite py-3.5 last:border-b">
                   <Text color="secondary">{place}</Text>
-                  <span className="font-mono text-[1.0625rem] font-medium text-white">{host}</span>
+                  <span data-nosnippet="" className="font-mono text-[1.0625rem] font-medium text-white">{host}</span>
                 </li>
               ))}
             </ul>

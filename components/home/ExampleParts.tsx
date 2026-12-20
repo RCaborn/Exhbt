@@ -96,8 +96,9 @@ export function ExamplePicture({ className, pillsClassName, children }: { classN
     sight.observe(frame.current!.querySelector("[data-exhbt-page]")!);
     return () => sight.disconnect();
   }, []);
+  // The example is kept out of search snippets (decision 0038). What is an exhbt draws it with no Preview round it.
   return (
-    <div className="min-w-0">
+    <div data-nosnippet="" className="min-w-0">
       <div className={`${pillsClassName} print:hidden`}>
         <p id={label} className="text-[0.95rem] font-semibold">
           Point to a part

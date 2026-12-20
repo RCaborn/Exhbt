@@ -46,8 +46,12 @@ export function Preview({
 }) {
   return (
     <figure className="m-0 min-w-0">
-      <figcaption className="sr-only">{label}</figcaption>
-      <BrowserFrame url={url} shadow={shadow}>
+      {/* The label and the frame are kept out of search snippets (decision 0038): Google honours data-nosnippet on a
+          span or a div, not on a figure. */}
+      <figcaption className="sr-only">
+        <span data-nosnippet="">{label}</span>
+      </figcaption>
+      <BrowserFrame url={url} shadow={shadow} nosnippet>
         <div ref={windowRef} inert aria-hidden className={`overflow-hidden ${crop} print:h-auto!`} style={windowStyle}>
           <div className={className}>{children}</div>
         </div>

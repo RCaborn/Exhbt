@@ -85,7 +85,8 @@ function Guide() {
   return (
     <div className="mx-auto max-w-[76rem] px-4 pb-24 sm:px-8">
       <div className="mt-14 grid gap-14 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-20">
-        <div className="min-w-0 rounded-[20px] border border-line bg-surface p-5 sm:p-6 lg:sticky lg:top-8 lg:self-start">
+        {/* The example is kept out of search snippets; the note above it is not (decision 0038). */}
+        <div data-nosnippet="" className="min-w-0 rounded-[20px] border border-line bg-surface p-5 sm:p-6 lg:sticky lg:top-8 lg:self-start">
           <ProjectView
             doc={example.doc}
             owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline }}

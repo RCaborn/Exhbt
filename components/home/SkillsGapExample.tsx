@@ -63,8 +63,9 @@ export function SkillsGapExample() {
             <StartForm id="start-roadmap" tone="band" />
           </div>
         </div>
-        {/* A card that lies in the page: the satin finish's ground and soft shadow, read from the theme (decision 0034). */}
-        <div className="min-w-0 rounded-[var(--radius)] border border-line bg-surface [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] p-5 sm:p-6">
+        {/* A card that lies in the page: the satin finish's ground and soft shadow, read from the theme (decision 0034).
+            Kept out of search snippets, its note with it (decision 0038). */}
+        <div data-nosnippet="" className="min-w-0 rounded-[var(--radius)] border border-line bg-surface [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] p-5 sm:p-6">
           <SkillRadar title={RADAR_TITLE} skills={radarSkills(ALEX, ALEX_PROJECTS)} showAfter note={NOTE} />
         </div>
       </div>

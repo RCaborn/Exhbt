@@ -28,7 +28,8 @@ export function CvBeside({ owner, exhbt, project }: { owner: PortfolioOwner; exh
           A line on a CV or LinkedIn names the skill. An exhbt is the one-minute version of the work behind it, with
           the file a click away.
         </Text>
-        <div className="mt-12 grid gap-10 lg:grid-cols-2 lg:gap-12">
+        {/* The CV sheet and the graph are kept out of search snippets; the note under them is not (decision 0038). */}
+        <div data-nosnippet="" className="mt-12 grid gap-10 lg:grid-cols-2 lg:gap-12">
           <figure className="m-0 flex min-w-0 flex-col">
             <figcaption className="mb-3">
               <Text type="label" color="secondary">
