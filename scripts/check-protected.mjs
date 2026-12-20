@@ -52,8 +52,8 @@ const FOOT_LINK_GOLDENS = [
 
 /**
  * The goldens that draw the example portfolio, recorded again once its person became Alex McNeil, with made-up
- * projects and the approved note beside every set of ticks (decision 0038): the /demo page, the portfolio picture on
- * What is an exhbt and Home's look pictures. The copies signed off are those recorded in 76f354ea. The four /demo/<slug>
+ * projects and the approved note beside every set of ticks (decision 0038): the /demo page and Home's look pictures.
+ * What is an exhbt no longer draws a portfolio (decision 0037), so its golden is not one of them and stays as main has it. The copies signed off are those recorded in 76f354ea. The four /demo/<slug>
  * exhbt goldens were first recorded there too, and are held to a later copy (EXAMPLE_SIDEBAR).
  * @type {Allowance}
  */
@@ -64,7 +64,7 @@ const EXAMPLE_PERSON = {
 /** The portfolio goldens recorded again for EXAMPLE_PERSON. Each name is exactly two files: its .boxes.json and its .html. */
 const EXAMPLE_PERSON_GOLDENS = [
   "demo", "home-look-bloom", "home-look-classic", "home-look-exhbt", "home-look-ledger", "home-look-mono",
-  "home-look-night", "home-look-notebook", "home-look-studio", "what-is-an-exhbt",
+  "home-look-night", "home-look-notebook", "home-look-studio",
 ];
 /**
  * The exhbt goldens (e2e/layout-parity.spec.ts, decision 0027) of the four example exhbts, new under their new slugs.
@@ -94,7 +94,7 @@ const ALLOWED = new Map([
       (path) => /** @type {[string, Allowance]} */ ([path, FOOT_LINKS]),
     ),
   ),
-  // After FOOT_LINKS on purpose: all ten names are in FOOT_LINK_GOLDENS too, whose copies are on main now, and in a Map
+  // After FOOT_LINKS on purpose: all nine names are in FOOT_LINK_GOLDENS too, whose copies are on main now, and in a Map
   // a later entry for a path takes the place of an earlier one, so these are the copies signed off.
   ...EXAMPLE_PERSON_GOLDENS.flatMap((name) =>
     [`e2e/golden/portfolio/${name}.boxes.json`, `e2e/golden/portfolio/${name}.html`].map(

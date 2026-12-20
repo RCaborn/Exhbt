@@ -133,13 +133,14 @@ test("the guide, What is an exhbt and the universities page", async ({ page }) =
   await expectPlainSidebar(page, { button: false });
   await expectNotes(page, ["The example below shows what an exhbt looks like. Alex McNeil is real, but the project, its numbers and its checks are made up, so there’s no file to open."]);
 
+  // What is an exhbt draws the example exhbt and no portfolio (decision 0037), so it has one set of ticks and no
+  // picture whose label names Alex.
   await page.goto("/what-is-an-exhbt");
-  await expectTickNotes(page, [EXHBT, HOME]);
+  await expectTickNotes(page, [EXHBT]);
   await expectPlainSidebar(page, { button: false });
-  await expectLabelNotes(page, 1);
+  await expectLabelNotes(page, 0);
   await expectNotes(page, [
     "This one is an example. Alex McNeil is real, but the project and its numbers are made up, so the link to the work is left out.",
-    APPROVED.portfolioPicture,
   ]);
 
   await page.goto("/universities");
