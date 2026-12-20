@@ -86,7 +86,7 @@ const targets: Target[] = [
     return { name, root: root ?? HOME, seed: fixture, signIn: view === "owner" ? u : undefined, open };
   }),
   { name: "demo", root: HOME, open: (page) => go(page, "/demo") },
-  // /what-is-an-exhbt no longer draws a portfolio home (decision 0036), so it is not a target.
+  // /what-is-an-exhbt no longer draws a portfolio home (decision 0037), so it is not a target.
   // Its golden copies stay: deleting a portfolio golden needs a signed-off allowance (check:protected).
   // The home page's look pictures: one page restyled by a radio group of looks above it.
   ...BASE_LOOKS.map(

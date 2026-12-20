@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { forgetBrowserCopies } from "@/components/editor/useAutosave";
 import { Button } from "@/components/ui/Button";
 import { CONTACT_EMAIL, contactMailto } from "@/lib/business";
+import { useHydrated } from "@/lib/use-hydrated";
 
 /** The route's answer to the form's script (app/api/account/delete): whether the account went, and where to go next. */
 type Answer = { deleted: boolean; to: string };
@@ -18,12 +19,16 @@ type Answer = { deleted: boolean; to: string };
  */
 export function DeleteAccountForm() {
   const [state, setState] = useState<"ready" | "deleting" | "unreached" | "failed">("ready");
+  // Set once the script is running (lib/use-hydrated.ts), for the tests: a press before then is the plain post, which
+  // deletes the account but can't take this browser's copies out.
+  const hydrated = useHydrated();
   const sending = useRef(false);
   return (
     <form
       action="/api/account/delete"
       method="post"
       className="mt-4 space-y-4"
+      data-ready={hydrated ? "true" : undefined}
       onSubmit={async (e) => {
         e.preventDefault();
         if (sending.current) return;

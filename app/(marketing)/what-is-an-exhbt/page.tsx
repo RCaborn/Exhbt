@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card } from "@astryxdesign/core/Card";
+import { ExampleChoices, ExampleMark, ExampleParts, ExamplePicture, type ExamplePart } from "@/components/home/ExampleParts";
 import { ProjectView } from "@/components/portfolio/ProjectView";
 import { demoExhbts, demoOwner } from "@/lib/exhbt";
 import { WHAT_AN_EXHBT_IS } from "@/lib/exhbt/what-it-is";
@@ -8,29 +9,36 @@ import { marketingMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = marketingMetadata("what-is-an-exhbt");
 
-/** The parts of the example above, top to bottom. */
-const PARTS: { name: string; body: string }[] = [
+/** The parts of the example above, top to bottom. Pointing to one marks it on the example (decision 0036). */
+const PARTS: ExamplePart[] = [
   {
+    id: "person",
     name: "The person and the work",
     body: "Down the side: your photo, name and a line about you, then what the work is (a dissertation, a placement project) and where and when you did it.",
   },
   {
+    id: "question",
     name: "The question",
     body: "The title is the question the work set out to answer. Under it, a line of context with the gap highlighted. This is where a reader decides whether the project is relevant to the job.",
   },
   {
+    id: "how",
     name: "The flowchart",
     body: "The method as a row of boxes, in order, ending on the result. It shows how you work, which a CV rarely does.",
   },
   {
+    id: "found",
     name: "What I found",
     body: "Short ruled points beside the key chart, with every value printed so nobody has to read it off an axis. Each point is something you could be asked about in an interview.",
   },
   {
+    id: "work",
+    off: true,
     name: "The work",
     body: "One button to the thing itself: the report, repository, dataset or recording. The page makes the claim; the work is what backs it.",
   },
   {
+    id: "checks",
     name: "The checks",
     body: "Ticks that Exhbt adds, not you: that you confirmed the exhbt is accurate and your own, that the source is attached (when you attach it), and when Exhbt checked it.",
   },
@@ -78,17 +86,20 @@ export default function WhatIsAnExhbt() {
             Every exhbt is built from the same kinds of parts, so an employer learns the page once and can then skim
             any of them. This one is an example. {demoOwner.name} and the project are made up, so the link to the work is left out.
           </p>
-          <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-20">
-            <div className="min-w-0 rounded-[20px] border border-line bg-surface p-5 shadow-pack sm:p-6 lg:sticky lg:top-8 lg:self-start">
+          <ExampleParts page="guide" parts={PARTS} className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-20">
+            <ExamplePicture className="relative min-w-0 rounded-[20px] border border-line bg-surface p-5 shadow-pack sm:p-6 lg:sticky lg:top-8" pillsClassName="mb-4 lg:hidden">
               <ProjectView
                 doc={example.doc}
                 owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline }}
                 checkedOn={example.checkedOn}
                 headingLevel="h2"
               />
-            </div>
-            <div className="min-w-0 max-w-xl">
-              <ol className="divide-y divide-line border-y border-line" aria-label="The parts of an exhbt">
+              <ExampleMark />
+            </ExamplePicture>
+            {/* From lg the list sticks beside the picture, so the list and the part pointed to are on the screen together. */}
+            <div className="min-w-0 max-w-xl lg:sticky lg:top-8 lg:self-start">
+              {/* Beside the picture its rows are the choices; stacked, the list stays and the pills above the picture choose. */}
+              <ol className="divide-y divide-line border-y border-line lg:hidden print:block" aria-label="The parts of an exhbt">
                 {PARTS.map((p) => (
                   <li key={p.name} className="py-5">
                     <p className="text-[1.2rem] font-bold tracking-[-0.02em]">{p.name}</p>
@@ -96,12 +107,13 @@ export default function WhatIsAnExhbt() {
                   </li>
                 ))}
               </ol>
+              <ExampleChoices className="hidden lg:block" />
               <p className="mt-6 text-graphite">
                 Employers have their own short guide:{" "}
                 <Link href="/how-to-read-an-exhbt" className="link text-ink">how to read an exhbt</Link>.
               </p>
             </div>
-          </div>
+          </ExampleParts>
         </div>
       </section>
 

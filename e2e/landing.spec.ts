@@ -11,7 +11,7 @@ test.describe("Landing: header and footer", () => {
   test("the header is the two pages and Log in, with no build button", async ({ page }) => {
     await page.goto("/");
     const header = page.getByRole("banner");
-    // Decision 0036: the header is wayfinding. Home's hero owns the action.
+    // Decision 0037: the header is wayfinding. Home's hero owns the action.
     const nav = header.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "What is an exhbt?" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Pricing" })).toBeVisible();

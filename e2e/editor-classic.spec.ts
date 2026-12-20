@@ -274,8 +274,9 @@ test.describe("the crash fallback", () => {
     await expect(page.getByRole("link", { name: "Use the classic editor" })).toHaveCount(0);
   });
 
-  // The live site serves the classic editor to everyone until the new one is switched on, with nothing in the address. The
-  // error page went by the address alone, so it told them the new editor had failed, and offered them the one they were in.
+  // The switch can serve the classic editor to everyone, with nothing in the address: the live site did until 26 Nov 2026,
+  // and EXHBT_EDITOR=classic still does. The error page went by the address alone, so it told them the new editor had
+  // failed, and offered them the one they were in.
   test("in the classic editor the switch serves, with nothing in the address, the route's error page names it and offers Reload", async ({ page }) => {
     const CLASSIC_NOTICE = "Something went wrong with the classic editor. Your work is saved.";
     const { edit } = await seed(page, "serverswitch");

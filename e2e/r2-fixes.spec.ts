@@ -557,9 +557,9 @@ test.describe("A pick is counted before the AI call, and given back when the ser
 
 /* ---------------- The server actions ---------------- */
 
-// Each test runs in both editors: the edit-on-page editor, which this suite's server serves (EXHBT_EDITOR in
-// playwright.config.ts), and the classic editor, which is what everyone gets until the new one is switched on
-// (DEFAULT_EDITOR in lib/editor-kind.ts). e2e/editor.ts drives the new editor and e2e/editor-classic-helpers.ts the
+// Each test runs in both editors: the edit-on-page editor, which everyone gets (DEFAULT_EDITOR in lib/editor-kind.ts)
+// and this suite's server serves (EXHBT_EDITOR in playwright.config.ts), and the classic editor, which
+// EXHBT_EDITOR=classic puts everyone back on. e2e/editor.ts drives the new editor and e2e/editor-classic-helpers.ts the
 // classic one, whose signInAs keeps the browser on it.
 //
 // What is refused depends on the person's editor (layoutAllowed in app/(app)/exhbts/[id]/actions.ts). A layout name

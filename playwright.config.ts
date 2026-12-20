@@ -13,8 +13,10 @@ const PORT = Number(process.env.E2E_PORT) || 3200;
  *    e2e/your-way.spec.ts: the bar that comes to words selected with a mouse, which WebKit had never run (26 Nov:
  *    its Link lost a finding's words in Safari), and e2e/phase2-draft-tools.spec.ts: an AI draft's menus and rewrite
  *    forms, which a press on the page and Escape close (27 Nov: the frame round the editor took the focus from them,
- *    components/exhbt-editor/focus.ts), and the one test in e2e/motion.spec.ts tagged @safari: with reduced motion
- *    asked for, nothing moves when a look is chosen on Home or After is pressed on the radar (decision 0035).
+ *    components/exhbt-editor/focus.ts), the one test in e2e/motion.spec.ts tagged @safari: with reduced motion
+ *    asked for, nothing moves when a look is chosen on Home or After is pressed on the radar (decision 0035), and the
+ *    two in e2e/example-parts.spec.ts tagged @safari: the outline sits on the part pointed to through Home's zoom, and
+ *    the example exhbt is whole in print, under reduced motion, with its end on the screen and once past (0036).
  *  - `iphone`: Playwright's "iPhone 14" (390 by 664, a touch screen), on the touch project's specs.
  *  - `ipad`: Playwright's "iPad (gen 7)" (810 by 1080, a touch screen), on the tablet project's spec.
  * The first two also run e2e/*.webkit.ts: the tests of what only Safari does, which no other project's pattern matches.
@@ -36,9 +38,9 @@ const NOT_ON_WEBKIT: [name: RegExp, why: string][] = [
 const NOT_UNDER_SAFARI_FOCUS: [name: RegExp, why: string][] = [];
 const LEFT_OUT = [...NOT_ON_WEBKIT, ...(process.env.E2E_FOCUS === "safari" ? NOT_UNDER_SAFARI_FOCUS : [])].map(([name]) => name);
 const ONLY_WEBKIT = /[\\/][a-z-]+\.webkit\.ts$/;
-/** e2e/motion.spec.ts on Safari's engine: only its test tagged @safari (a test's tags end the title it is matched by). */
-const MOTION = /[\\/]motion\.spec\.ts$/;
-const MOTION_UNTAGGED = /motion\.spec\.ts (?!.*@safari\b)/;
+/** e2e/motion.spec.ts and e2e/example-parts.spec.ts on Safari's engine: only their tests tagged @safari (a test's tags end the title it is matched by). */
+const MOTION = /[\\/](motion|example-parts)\.spec\.ts$/;
+const MOTION_UNTAGGED = /(motion|example-parts)\.spec\.ts (?!.*@safari\b)/;
 /*
  * The one-page portfolio editor's specs (decision 0031; docs/briefs/portfolio-first). Its phone specs (the editor's,
  * and the job links' phone case, e2e/portfolio-joblinks-phone.spec.ts) run only on the phones; its arranging spec
@@ -93,8 +95,8 @@ export default defineConfig({
     // The suite builds many roadmaps from one address, more than the production per-connection cap.
     env: { NEXT_TELEMETRY_DISABLED: "1", NEXT_DIST_DIR: ".next-e2e", EXHBT_PER_IP_PER_DAY: "100", EXHBT_PV_PER_MINUTE: "100000", EXHBT_LOGINS_PER_HOUR: "100",
       STRIPE_SECRET_KEY: "sk_test_dummy", STRIPE_WEBHOOK_SECRET: "whsec_test", STRIPE_PRICE_PREMIUM: "price_test_premium", STRIPE_PRICE_MAX: "price_test_max",
-      // The suite tests the edit-on-page editor as it is once switched on for everyone. The live site's default is the
-      // classic editor (DEFAULT_EDITOR in lib/editor-kind.ts); e2e/editor-admin-switch.spec.ts tests that state, per browser.
+      // The suite tests the edit-on-page editor, which is the live site's default (DEFAULT_EDITOR in lib/editor-kind.ts),
+      // and keeps it whatever the default says. e2e/editor-admin-switch.spec.ts tests the classic editor for everyone, per browser.
       EXHBT_EDITOR: "page",
       // "Use a link" on job links may read this server's own /dev/listing page (never in production).
       // Referrals are off in production; this turns them on here, with the Stripe credit recorded, not sent (lib/referrals.ts).

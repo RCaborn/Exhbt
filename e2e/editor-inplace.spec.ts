@@ -1228,6 +1228,9 @@ test.describe("deleting takes this browser's copies out (the review's security-2
     const { id } = await openDoc(page, freshName("acctdel"), sampleDoc("case-study"));
     await page.goto("/account");
     await keepCopies(page, id);
+    // Press once the form's script runs (data-ready): a press before then is the plain post, which deletes the account
+    // and leaves this browser's copies, as e2e/account-delete.spec.ts's pressDelete says.
+    await expect(page.locator('form[action="/api/account/delete"][data-ready=true]')).toBeAttached();
     await page.getByLabel("I understand this deletes everything.").check();
     await page.getByRole("button", { name: "Delete my account" }).click();
     await page.waitForURL(/\/\?deleted=1$/);

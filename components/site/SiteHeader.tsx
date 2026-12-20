@@ -9,7 +9,7 @@ import { appNav } from "./app-nav";
 import type { PortfolioKind } from "@/lib/portfolio-kind";
 import "./shell.css";
 
-/** Signed out: the two information pages. The page owns the action (decision 0036). */
+/** Signed out: the two information pages. The page owns the action (decision 0037). */
 const NAV = [
   { href: "/what-is-an-exhbt", label: "What is an exhbt?" },
   { href: "/pricing", label: "Pricing" },

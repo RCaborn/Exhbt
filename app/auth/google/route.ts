@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { safeNext, supabaseServer } from "@/lib/auth";
+import { startGoogleLogin } from "@/lib/google-login";
 import { googleLoginOffered } from "@/lib/google-login-server";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
@@ -32,13 +33,9 @@ export async function POST(req: NextRequest) {
   if (!isSupabaseConfigured() || !(await googleLoginOffered())) return failed();
 
   try {
-    const sb = await supabaseServer();
-    const { data, error } = await sb.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${own.origin}/auth/callback?next=${encodeURIComponent(next)}`, skipBrowserRedirect: true },
-    });
-    if (error || !data.url) return failed();
-    return NextResponse.redirect(data.url, 303);
+    // Google comes back to /auth/callback on this request's own origin (lib/google-login.ts).
+    const url = await startGoogleLogin(await supabaseServer(), own.origin, next);
+    return url ? NextResponse.redirect(url, 303) : failed();
   } catch {
     return failed();
   }
