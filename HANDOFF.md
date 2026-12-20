@@ -183,7 +183,7 @@ What each setting means:
 | | `steps` (the constant) | `page` (live since 15 Dec 2026) |
 |---|---|---|
 | `/portfolio` | The step builder (You, Your look, Your projects, Publish) | The page itself, edited where it sits (`components/portfolio-editor/`) |
-| Signed-in nav | Roadmaps, Your exhbts, Portfolio | Your portfolio, Roadmaps |
+| Signed-in nav | Your Exhbt, Projects, Roadmaps | Your portfolio, Roadmaps |
 | After sign-in | `/roadmap` for log-in, `/account` for sign-up and password | `/portfolio` for all three, unless `next` says otherwise |
 | `/exhbts` | The list | Redirects to `/portfolio`, query kept |
 | `/exhbts/new` | The chooser | "Add an exhbt to your portfolio", with "Your portfolio" as the way back |
@@ -195,7 +195,7 @@ Visitors' pages are the same at both settings.
 - **An admin's own switch.** An admin sees "Try the new portfolio" on the step builder; it is remembered in their browser (a cookie, honoured only while the signed-in person is an admin, checked on every request). In the editor's menu, "Use the step builder" is for this visit (`?builder=steps`, also where the editor's crash fallback reloads to), and an admin also gets "Go back to the step builder for good" for this browser.
 - **In development.** `/dev/portfolio-kind?kind=page` stands in for `EXHBT_PORTFOLIO` in this browser alone (`kind=steps`, or `kind=default` for the variable not set). Then sign in as the dev user and open `/portfolio`; `/dev/portfolio?username=amara-okafor&plan=premium&count=2` makes a portfolio with exhbts to arrange.
 - **Switched on.** On 15 Dec 2026 at 10:13 UTC the switch went on for everyone on live: `EXHBT_PORTFOLIO=page`, set as a secret-type variable on the live Worker through Cloudflare's API (live Worker version 67cdb5ce; the version before it is 733fc89a). The founder waived the trial under R3 in `docs/briefs/portfolio-first/README.md` ("live for everyone to see, no questions"). R3's steps 2 and 3 were not done before it either: the preview's database was paused, and no fresh test account was made on live (the README records each step). A deploy from `main` keeps the secret, and `/api/health` says `"portfolio": "page"`. To make `page` the default in the code, change the constant and `SHIPPED_DEFAULT` together. Back to the step builder for everyone, with no deploy: set that secret to `steps`, or delete it (the constant is `steps`).
-- **The first-run strip** can be hidden with its "Hide this", kept in a first-party cookie, `exhbt_strip_hidden`, named in the cookie policy.
+- **The first-run strip** (`components/portfolio-editor/bar/strip.tsx`, decision 0035) calls the page the person's Exhbt and the work on it a project. "Hide this" is kept in a first-party cookie, `exhbt_strip_hidden`, named in the cookie policy. "Show the guide" in the bar's More menu clears that cookie and draws the strip again.
 
 ## Known limits and decisions
 

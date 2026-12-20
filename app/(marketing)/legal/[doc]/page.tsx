@@ -397,8 +397,9 @@ const DOCS: Record<string, Doc> = {
             to 90 days.
           </li>
           <li>
-            <strong>Portfolio steps (exhbt_strip_hidden).</strong> Set only if you hide the steps at the top of your
-            portfolio editor, so they stay hidden. It holds your account&rsquo;s id and lasts a year.
+            <strong>Exhbt builder steps (exhbt_strip_hidden).</strong> Set only if you hide the steps at the top of the
+            Exhbt builder, so they stay hidden. Show the guide, in that builder&rsquo;s More menu, clears it. It holds
+            your account&rsquo;s id and lasts a year.
           </li>
           <li>
             <strong>Editor choice, team only (exhbt-editor-own and exhbt-portfolio-own).</strong> Set only for a
