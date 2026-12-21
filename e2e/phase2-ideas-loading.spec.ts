@@ -54,8 +54,9 @@ test.describe("Project ideas: loading and failure", () => {
     await unlockProjects(page, { email: uniqueEmail("axe") });
     const box = pendingBox(page);
     // The list's markup, read once as that request goes and again after the clock has run on, so a timer that only
-    // restyled a step fails too. Playwright's clock also runs on by itself, so this read can't wait for the request's
-    // answer or a retried check: by then a 0.6-second timer, like the old list's, could have fired unseen.
+    // restyled a step fails too, if it fires after this first read (about a fifth of a second after the request went, in
+    // a lone run's trace). Playwright's clock also runs on by itself, so this read can't wait for the request's answer
+    // or a retried check: by then a 0.6-second timer, like the old list's, could have fired unseen.
     const markup = () => box.getByRole("list").evaluate((el) => el.outerHTML);
     await sent;
     const before = await markup();
