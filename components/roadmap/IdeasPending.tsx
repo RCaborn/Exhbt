@@ -137,9 +137,11 @@ export function IdeasPending({
   return (
     <div className="mt-8" aria-busy="true">
       {/* The box arrives already filled, so a screen reader may say nothing of it. Its heading and hint go into the hidden
-          region in the roadmap's card as well, which is in the page and empty first, even when the page comes from the
-          details gate: the words come as a change to a region already there. They're in it only while this box shows.
-          The region has no role, so it adds no status of its own beside the box, and it's outside this busy container. */}
+          region in the roadmap's card as well. From the details gate, after a reload, across the card's own links and at
+          Try again, that region is in the page and empty first, so the words come as a change to a region already there.
+          Back or Forward from another page draws the card afresh with this box, and the region then arrives holding the
+          words. They're in it only while this box shows. The region has no role, so it adds no status of its own beside
+          the box, and it's outside this busy container. */}
       {host && createPortal(`${TITLE}. ${HINT}`, host)}
       <div className="rounded-[16px] border border-line bg-surface p-5 sm:p-6" role="status" aria-live="polite">
         <p className="font-semibold">{TITLE}</p>

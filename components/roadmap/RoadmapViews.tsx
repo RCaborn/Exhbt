@@ -116,9 +116,9 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
           </div>
 
           {/* The ideas' wait speaks through this hidden region, which it fills (IdeasPending.tsx). It's in the card on every
-              view, so it's in the page and empty before the wait begins, even when the page comes from the details gate,
-              where the wait's box arrives already filled. It comes last, so a reader going down the card meets it after
-              the buttons. */}
+              view, so coming from the details gate, where the wait's box arrives already filled, it's in the page and empty
+              before the wait begins. Back or Forward from another page draws the card afresh with the box, and the region
+              then arrives holding the words. It comes last, so a reader going down the card meets it after the buttons. */}
           <p id={IDEAS_SAID} className="sr-only" aria-live="polite" aria-atomic="true" />
         </div>
       </div>
