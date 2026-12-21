@@ -11,6 +11,11 @@ type Phase = "working" | "failed" | "timeout" | "limit";
 const GIVE_UP_MS = 90_000;
 const POLL_MS = 2_000;
 
+/**
+ * What the run does, in order. A plain list: no step is ticked or marked as the current one, and no clock moves it on
+ * (docs/decisions/0039). The server says only whether the ideas are on their way, ready or failed, and they come from
+ * one AI call, so a tick on any step would be a guess.
+ */
 const STEPS = ["Reading your roadmap", "Matching projects to your gaps", "Writing your three ideas"];
 
 /**
@@ -23,7 +28,6 @@ export function IdeasPending({ id, initial }: { id: string; initial: Exclude<Ide
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>(initial === "failed" ? "failed" : initial === "limit" ? "limit" : "working");
   const [attempt, setAttempt] = useState(0);
-  const [step, setStep] = useState(0);
   const ran = useRef<string | null>(null);
 
   useEffect(() => {
@@ -74,13 +78,10 @@ export function IdeasPending({ id, initial }: { id: string; initial: Exclude<Ide
       .then((done) => {
         if (!done && !stopped) timer = setInterval(poll, POLL_MS);
       });
-    const steps = [setTimeout(() => setStep(1), 600), setTimeout(() => setStep(2), 7_000)];
-    setStep(0);
 
     return () => {
       stopped = true;
       clearInterval(timer);
-      steps.forEach(clearTimeout);
       // Strict mode runs the cleanup and the effect again; let the second run start properly.
       ran.current = null;
     };
@@ -123,14 +124,8 @@ export function IdeasPending({ id, initial }: { id: string; initial: Exclude<Ide
           <span className="block h-full w-1/3 rounded-full bg-jade motion-safe:animate-[indeterminate_1.6s_ease-in-out_infinite]" />
         </div>
         <ol className="mt-4 space-y-1.5 text-graphite">
-          {STEPS.map((label, i) => (
-            <li key={label} className={i === step ? "font-semibold text-ink" : undefined} aria-current={i === step ? "step" : undefined}>
-              <span aria-hidden="true" className="mr-2 inline-block w-4 text-center">
-                {i < step ? "✓" : i === step ? "•" : ""}
-              </span>
-              {label}
-              {i < step && <span className="sr-only"> (done)</span>}
-            </li>
+          {STEPS.map((label) => (
+            <li key={label}>{label}</li>
           ))}
         </ol>
         <p className="hint mt-4">This usually takes under a minute. You can stay on this page; it updates by itself.</p>

@@ -42,12 +42,38 @@ test.describe("Project ideas: loading and failure", () => {
     await expect(page.getByText(NOTHING)).toHaveCount(0);
   });
 
-  test("the pending state passes axe", async ({ page }) => {
+  test("the pending state lists its steps plainly, no clock moves them on, and it passes axe", async ({ page }) => {
     await roadmapWith(page, "[ideas-delay=20000]");
+    const ideasUrl = `/api/roadmap/${roadmapId(page)}/ideas`;
+    const answered = (method: string) => page.waitForResponse((r) => r.request().method() === method && r.url().endsWith(ideasUrl));
+    // Playwright's clock from the Projects page's load on, so the page's timers can be run on without waiting for them.
+    await page.clock.install();
+    const started = answered("POST");
     await unlockProjects(page, { email: uniqueEmail("axe") });
-    await expect(pendingBox(page)).toBeVisible();
+    const box = pendingBox(page);
+    await expect(box).toBeVisible();
+    // Once the box's start request is answered it polls on Playwright's clock, so running the clock on sends its polls.
+    await started;
+    const polled = answered("GET");
+
+    // The server reports no steps, only that the ideas are on their way, so nothing ticks the list (docs/decisions/0039).
+    // The negative checks read the box once: retried, they would pass as soon as the ideas arrived and took the box away.
+    const plainList = async () => {
+      await expect(box).toBeVisible();
+      await expect(box.getByRole("listitem")).toHaveText(["Reading your roadmap", "Matching projects to your gaps", "Writing your three ideas"]);
+      const seen = await box.evaluate((el) => ({ current: el.querySelectorAll("[aria-current]").length, text: el.textContent ?? "" }));
+      expect(seen.current).toBe(0);
+      expect(seen.text).not.toContain("(done)");
+    };
+    await plainList();
+    // 8.5 seconds on at once: a clock that moved the list on would have done so by now.
+    await page.clock.runFor(8_500);
+    await plainList();
+
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+    // The polls went on under the clock, and the server answered that the ideas are on their way.
+    expect((await (await polled).json()).status).toBe("pending");
   });
 
   test("a failed run says so plainly, and Try again brings the ideas", async ({ page }) => {
