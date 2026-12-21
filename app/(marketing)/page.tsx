@@ -171,9 +171,11 @@ export default async function Home() {
               labelNote={demoNotes.portfolioLabel}
               // The floor the frame and its shadow stand on: mist from 96px below the frame's top (64px on a phone) to the
               // hero's foot, edge to edge. It hangs from the frame's row, which moves when the looks wrap. Not printed,
-              // since print keeps grounds (globals.css).
+              // since print keeps grounds (globals.css). The key is for React's check in development: an element this
+              // server page hands to the client picture can arrive after it, and is then checked as a child of a list.
               floor={
                 <div
+                  key="floor"
                   aria-hidden="true"
                   data-hero-floor=""
                   className="absolute inset-x-[calc(50%_-_50cqw)] top-16 -bottom-16 bg-mist lg:top-24 lg:-bottom-24 print:hidden"
