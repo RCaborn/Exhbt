@@ -963,6 +963,7 @@ test("axe: on the page with the bar on a section, with the bar formatting, and w
   await onBar(page, "Done").tap();
   await onBar(page, "Reorder sections").tap();
   await expect(sheet(page)).toBeVisible();
+  await atRest(page);
   expect(await scan(page), "the reorder sheet").toEqual([]);
 });
 
