@@ -889,6 +889,20 @@
   .xe-sheet::backdrop {
     background: rgb(14 15 18 / 0.25);
   }
+  /* A sheet slides in from the edge it stands on, so it is plain where it came from: Astryx's short duration,
+     on its standard easing, which covers most of the way at once and slows as it lands. It closes at once, as
+     a native dialog does, so the page is back as soon as it is asked for. Under reduced motion it opens at
+     rest. The focus goes in as it opens, whatever the slide is doing. */
+  @media (prefers-reduced-motion: no-preference) {
+    .xe-sheet[open] {
+      transition: transform var(--duration-fast) var(--ease-standard);
+    }
+    @starting-style {
+      .xe-sheet[open] {
+        transform: translateX(100%);
+      }
+    }
+  }
   .xe-sheet-head {
     position: sticky;
     top: 0;

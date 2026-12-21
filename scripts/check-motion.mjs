@@ -106,6 +106,9 @@ const BASELINE = {
   "components/portfolio-editor/css/bar.css": { transition: 2 },
   "components/portfolio-editor/css/arrange.css": { transition: 1 },
   "components/portfolio-editor/css/core.css": { "@keyframes pe-mark": 1, animation: 1 },
+  // The exhbt editor: a sheet slides in from its edge as it opens (it closes at once). The slide's start is an
+  // @starting-style, which this check doesn't count; the transition it needs is counted.
+  "components/exhbt-editor/css/core.css": { transition: 1 },
   // The finish (decision 0033, the fourth): when a first publish goes live in the new exhbt editor with the portfolio
   // switch at `steps`, its ticks fill and the address settles. At `page` a first publish goes back to the portfolio
   // instead, and the classic editor has no finish.

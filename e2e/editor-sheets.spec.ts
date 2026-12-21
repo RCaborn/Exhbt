@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, pressFocuses, test, type Page } from "./editor-test";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { openBankingDoc } from "../lib/exhbt/sample";
-import { docNow, field, freshName, openDoc, openNew, READY, readStored, waitSaved } from "./page-editor";
+import { atRest, docNow, field, freshName, jump, openDoc, openNew, READY, readStored, waitSaved } from "./page-editor";
 import { portfolioHost } from "../lib/hosts";
 import { closePayments } from "./payments-closed";
 import { uniqueBytes } from "./unique-bytes";
@@ -278,6 +278,8 @@ test.describe("every sheet", () => {
       await expect(s).toBeVisible();
       await expect(s).toHaveAttribute("aria-labelledby", /.+/);
 
+      // The sheet slides in from its edge; axe reads it once it has arrived.
+      await atRest(page);
       const { violations } = await new AxeBuilder({ page }).include(`dialog[data-sheet="${name}"]`).withTags(WCAG).analyze();
       expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 
@@ -307,6 +309,140 @@ test.describe("every sheet", () => {
       if (pressFocuses || name !== "work") await expect(page.getByRole("button", { name: back })).toBeFocused();
     });
   }
+});
+
+test.describe("how a sheet arrives", () => {
+  /**
+   * Opens a sheet as its button does and reads it on the first frame it is open: what is moving on it, where its right
+   * side is against the edge of the window, and whether the focus is in it. Read in the page, so a slide can't end
+   * before the test looks.
+   */
+  const firstFrame = (page: Page, name: string) =>
+    page.evaluate(
+      (n) =>
+        new Promise<{ moving: string[]; right: number; edge: number; focusIn: boolean }>((done) => {
+          window.__exhbtUi!.open(n as "card");
+          const look = () => {
+            const d = document.querySelector<HTMLDialogElement>(`dialog[data-sheet="${n}"]`);
+            if (!d?.open) return void requestAnimationFrame(look);
+            const moving = d.getAnimations().map((a) => (a as CSSTransition).transitionProperty);
+            done({ moving, right: d.getBoundingClientRect().right, edge: document.documentElement.clientWidth, focusIn: d.contains(document.activeElement) });
+          };
+          requestAnimationFrame(look);
+        }),
+      name,
+    );
+
+  type Held = Window & { __landed: { id: string; out: boolean }[]; __letGo?: () => void };
+  /**
+   * Holds a sheet's slide where it starts, on the first frame the sheet is open, so whatever goes into it goes in while
+   * it is on its way; and notes, each time something in it takes the focus, whether the sheet was still out past the
+   * edge. Set before the sheet is opened.
+   */
+  const holdSlide = (page: Page, name: string) =>
+    page.evaluate((n) => {
+      const w = window as unknown as Held;
+      w.__landed = [];
+      const open = () => document.querySelector<HTMLDialogElement>(`dialog[data-sheet="${n}"][open]`);
+      document.addEventListener("focusin", (e) => {
+        const d = open();
+        if (d?.contains(e.target as Node)) w.__landed.push({ id: (e.target as HTMLElement).id, out: d.getBoundingClientRect().right > document.documentElement.clientWidth + 1 });
+      });
+      const look = () => {
+        const d = open();
+        if (!d) return void requestAnimationFrame(look);
+        const slide = d.getAnimations();
+        slide.forEach((a) => a.pause());
+        w.__letGo = () => slide.forEach((a) => a.play());
+      };
+      requestAnimationFrame(look);
+    }, name);
+  /** The held sheet, read while it is held: its slide's state, whether it is still out past the edge, what has scrolled sideways, and what took the focus in it. */
+  const whileHeld = (page: Page, name: string) =>
+    page.evaluate((n) => {
+      const d = document.querySelector<HTMLDialogElement>(`dialog[data-sheet="${n}"][open]`)!;
+      return {
+        slide: d.getAnimations().map((a) => a.playState),
+        out: d.getBoundingClientRect().right > document.documentElement.clientWidth + 1,
+        sideways: [window.scrollX, d.scrollLeft],
+        landed: (window as unknown as Held).__landed,
+      };
+    }, name);
+  const letGo = (page: Page) => page.evaluate(() => (window as unknown as Held).__letGo!());
+  /** A sheet at rest with a field in it: its right side against the window's edge, the field inside it and focused, and nothing scrolled sideways. */
+  const atRestWith = (page: Page, name: string, fieldId: string) =>
+    sheet(page, name).evaluate((d, f) => {
+      const box = d.getBoundingClientRect();
+      const el = document.getElementById(f)!;
+      const field = el.getBoundingClientRect();
+      return {
+        right: Math.round(box.right) - document.documentElement.clientWidth,
+        inside: field.left >= box.left && field.right <= box.right,
+        focused: document.activeElement === el,
+        sideways: [window.scrollX, d.scrollLeft],
+      };
+    }, fieldId);
+
+  test("a sheet slides in from the edge it stands on and comes to rest there, with the focus in it from its first frame and nothing scrolled sideways; it closes at once", async ({ page }) => {
+    await openNew(page, freshName("shslide"));
+    const first = await firstFrame(page, "card");
+    // On its first frame it is on its way in: its one movement is a slide, it is still out past the edge, and the focus is already in it.
+    expect(first.moving).toEqual(["transform"]);
+    expect(first.right).toBeGreaterThan(first.edge + 1);
+    expect(first.focusIn).toBe(true);
+    await atRest(page);
+    const rest = await sheet(page, "card").evaluate((d) => ({
+      transform: getComputedStyle(d).transform,
+      right: Math.round(d.getBoundingClientRect().right),
+      focusIn: d.contains(document.activeElement),
+      sideways: [window.scrollX, d.scrollLeft],
+    }));
+    expect(rest).toEqual({ transform: "none", right: first.edge, focusIn: true, sideways: [0, 0] });
+    // Shut as its Close button shuts it: at that same moment it is no longer drawn, and nothing moves.
+    const shut = await sheet(page, "card").evaluate((d) => {
+      (d as HTMLDialogElement).close();
+      return { display: getComputedStyle(d).display, moving: d.getAnimations().length };
+    });
+    expect(shut).toEqual({ display: "none", moving: 0 });
+  });
+
+  test("under reduced motion a sheet opens at rest: nothing moves on its first frame, and it is in its place", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openNew(page, freshName("shstill"));
+    const first = await firstFrame(page, "card");
+    expect(first.moving).toEqual([]);
+    expect(Math.round(first.right)).toBe(first.edge);
+  });
+
+  test("Show me into a sheet: the cursor goes into its field while the sheet slides in, nothing scrolls sideways, and at rest the field is inside it", async ({ page }) => {
+    const id = await openNew(page, freshName("shshow"));
+    // A link to the work without https:// is the one thing to fix, and it is fixed in the work sheet.
+    await setDoc(page, id, complete({ evidence: { kind: "link", href: "example.com/report.pdf", label: "Report" } }));
+    await openPublish(page);
+    const s = sheet(page, "publish");
+    await s.getByRole("button", { name: "Publish", exact: true }).click();
+    await holdSlide(page, "work");
+    await s.getByRole("button", { name: "Show me" }).first().click();
+    await expect(page.locator("#evidence-href")).toBeFocused();
+    // Held where its slide starts: the cursor went in while the sheet was out past the edge, and nothing scrolled sideways.
+    expect(await whileHeld(page, "work")).toEqual({ slide: ["paused"], out: true, sideways: [0, 0], landed: expect.arrayContaining([{ id: "evidence-href", out: true }]) });
+    await letGo(page);
+    await atRest(page);
+    expect(await atRestWith(page, "work", "evidence-href")).toEqual({ right: 0, inside: true, focused: true, sideways: [0, 0] });
+  });
+
+  test("a jump to a field in a sheet, as Things to fix makes: the cursor goes into it while the sheet slides in, nothing scrolls sideways, and at rest the field is inside it", async ({ page }) => {
+    const id = await openNew(page, freshName("shjump"));
+    await setDoc(page, id, complete());
+    await holdSlide(page, "card");
+    await jump(page, "summary");
+    await expect(page.locator("#summary")).toBeFocused();
+    // The jump scrolls the field into view and then focuses it (jump.ts), all while the sheet is held out past the edge.
+    expect(await whileHeld(page, "card")).toEqual({ slide: ["paused"], out: true, sideways: [0, 0], landed: expect.arrayContaining([{ id: "summary", out: true }]) });
+    await letGo(page);
+    await atRest(page);
+    expect(await atRestWith(page, "card", "summary")).toEqual({ right: 0, inside: true, focused: true, sideways: [0, 0] });
+  });
 });
 
 test.afterEach(async ({ page }) => {
