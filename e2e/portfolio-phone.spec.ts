@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { BASE_LOOKS, FULL, fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
+import { expectHighShadow } from "./helpers";
 import { finger } from "./page-editor";
 import { READY, call, expect, fresh, openEditor, setKind, stateNow, test, textbox, undoLabel, waitReady, waitSaved } from "./portfolio-editor";
 
@@ -363,6 +364,8 @@ test.describe("Reorder sections", () => {
     const from = { x: g.x + g.width / 2, y: g.y + g.height / 2 };
     await f.down(from.x, from.y);
     await page.waitForTimeout(300);
+    await expect(s.locator('[data-row="contact"][data-dragging]')).toHaveCount(1);
+    await expectHighShadow(s.locator('[data-row="contact"][data-dragging]'));
     await f.slide(from, { x: from.x, y: target.y + 4 }, 20);
     await f.up();
     await expect.poll(async () => (await sections(page)).indexOf("contact")).toBe(0);

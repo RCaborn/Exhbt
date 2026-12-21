@@ -55,6 +55,8 @@ const FLOATS = new Set([
   // The portfolio editor's lifted copy while a part is dragged (.pe-lifted), DESIGN.md's dragging rule; portfolio release 2.
   // Its toolbars, over the part they act on, float too.
   "components/portfolio-editor/css/arrange.css",
+  // The row being dragged in the portfolio editor's phone reorder sheet (.pe-reorder-row), DESIGN.md's dragging rule.
+  "components/portfolio-editor/css/phone.css",
 ]);
 
 /**
