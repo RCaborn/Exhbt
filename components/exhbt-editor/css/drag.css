@@ -28,9 +28,8 @@
     height: 0;
   }
   /* The lifted copy: the section's own drawing on a card of the page's ground, with Astryx's high
-     shadow (it is the highest thing on the screen while it is carried) and an outline in the look's link
-     colour. Never scaled. The card is 12px larger than the section all round, so the section's words sit
-     where they did. */
+     shadow (--shadow-high) and an outline in the look's link colour. Never scaled. The card is 12px larger
+     than the section all round, so the section's words sit where they did. */
   .xe-lift {
     position: absolute;
     z-index: 2;

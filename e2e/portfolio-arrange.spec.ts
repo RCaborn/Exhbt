@@ -134,7 +134,7 @@ test.describe("Sections", () => {
     await page.mouse.down();
     await page.mouse.move(grip.x + grip.width / 2, grip.y - 20, { steps: 4 });
     await expect(page.getByTestId("lifted-section")).toBeVisible();
-    // While it is carried it is the highest thing on the screen.
+    // While it is carried it takes Astryx's high shadow (--shadow-high).
     await expectHighShadow(page.getByTestId("lifted-section"));
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + by, { steps: 16 });
     await page.mouse.up();

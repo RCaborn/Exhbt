@@ -214,7 +214,7 @@ test.describe("Build your portfolio", () => {
     await page.mouse.move(from.x + 10, from.y - 20, { steps: 4 });
     await page.mouse.move(from.x + 10, target.y + 20, { steps: 25 });
     await expect(page.getByTestId("lifted-section")).toBeVisible();
-    // While it is carried it is the highest thing on the screen.
+    // While it is carried it takes Astryx's high shadow (--shadow-high).
     await expectHighShadow(page.getByTestId("lifted-section"));
     await page.mouse.up();
     await expect(page.getByTestId("lifted-section")).toHaveCount(0);

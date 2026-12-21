@@ -103,10 +103,10 @@ export async function withoutFinish(page: Page) {
 }
 
 /**
- * Checks that a lifted copy casts Astryx's high shadow while it is carried: the deepest on the screen (DESIGN.md,
- * dragging). The token is read on a probe put beside the copy, so both resolve in the same place, and it must be a
- * real shadow and not the pack shadow, or the check would pass with neither drawn. Tailwind puts its empty rings
- * (transparent, of no size) before a shadow it draws; they are left out of what the copy casts.
+ * Checks that a lifted copy casts Astryx's high shadow (--shadow-high) while it is carried (DESIGN.md, dragging).
+ * The token is read on a probe put beside the copy, so both resolve in the same place, and it must be a real shadow
+ * and not the pack shadow, or the check would pass with neither drawn. Tailwind puts its empty rings (transparent,
+ * of no size) before a shadow it draws; they are left out of what the copy casts.
  */
 export async function expectHighShadow(copy: Locator, pseudo?: "::before") {
   const { cast, high, pack } = await copy.evaluate((el, pseudo) => {

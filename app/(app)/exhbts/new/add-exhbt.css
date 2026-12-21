@@ -34,9 +34,9 @@
      the screen is the one under the pointer or the keyboard), and under the pointer it lifts by a hair, as a
      linked card does elsewhere on the site, on the theme's longer shadow. Pressed, it goes down onto the
      button's shadow where it is: nothing moves, because a card that dropped could slip from under a still
-     pointer and the click would be lost. For the same reason the cell stays put while its card lifts, so the
-     pointer never falls off the edge it is resting on. The lift rests under reduced motion, and the shadows
-     change at once. */
+     pointer and the click would be lost. The hover is read on the cell, which stays put while its card
+     lifts, so the hover stays on with the pointer just below the lifted card. The lift rests under reduced
+     motion, and the shadows change at once. */
   .add-cell:focus-within .add-go:focus-visible {
     background-color: var(--color-accent);
   }

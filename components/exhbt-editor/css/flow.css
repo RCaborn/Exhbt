@@ -226,8 +226,7 @@
     opacity: 0.4;
   }
   /* The copy, the box lifted from the keyboard, and the box carried in slide style: its own card,
-     Astryx's high shadow (the highest thing on the screen while it is carried) and an outline in the
-     look's link colour. Never scaled. */
+     Astryx's high shadow (--shadow-high) and an outline in the look's link colour. Never scaled. */
   .xe-flow[data-flow-drag="keys"] [data-dragging] > .xp-flow-box,
   .xe-flow[data-flow-style="slide"] [data-dragging] > .xp-flow-box,
   .xe-flow-copy {

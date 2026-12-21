@@ -78,8 +78,8 @@
     border-radius: 2px;
   }
 
-  /* The lifted copy: the part as the page draws it, with Astryx's high shadow (it is the highest thing on
-     the screen while it is carried) and an outline in the look's link colour, never scaled. */
+  /* The lifted copy: the part as the page draws it, with Astryx's high shadow (--shadow-high) and an
+     outline in the look's link colour, never scaled. */
   .pe-lifted {
     cursor: grabbing;
     box-shadow: var(--shadow-high);

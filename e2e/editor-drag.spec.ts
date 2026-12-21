@@ -1420,7 +1420,7 @@ test.describe("while carrying", () => {
       await grip(page, "findings").focus();
       expect(await frame(page, "findings").evaluate((el) => getComputedStyle(el).outlineColor), theme.id).toBe(link);
       // Lifted from the keyboard, the section itself is the card: the ground, an outline in the link colour, and
-      // Astryx's high shadow, the deepest on the screen while it is carried.
+      // Astryx's high shadow (--shadow-high).
       await page.keyboard.press("Space");
       const card = await frame(page, "findings").evaluate((el) => {
         const s = getComputedStyle(el, "::before");

@@ -269,7 +269,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     await page.mouse.move(from!.x + 20, from!.y + 20, { steps: 4 });
     await page.mouse.move(over!.x + over!.width / 2, over!.y + over!.height / 2, { steps: 20 });
     await expect(page.getByTestId("lifted-tile")).toBeVisible();
-    // While it is carried it is the highest thing on the screen.
+    // While it is carried it takes Astryx's high shadow (--shadow-high).
     await expectHighShadow(page.getByTestId("lifted-tile"));
     await page.mouse.up();
     await expect(page.getByTestId("lifted-tile")).toHaveCount(0);
