@@ -70,7 +70,7 @@ export default function WhatIsAnExhbt() {
       {/* The hero lies on the hero ground (decision 0034), read from the theme's token. */}
       <section className="bg-surface [background-image:var(--exhbt-finish-ground)]">
         <div className="mx-auto max-w-[72rem] px-4 pt-14 pb-16 sm:px-8 lg:pt-20 lg:pb-20">
-          <h1 className="display max-w-[14ch]">
+          <h1 className="display display-hero max-w-[14ch]">
             What is an <span className="highlight">exhbt?</span>
           </h1>
           <p className="mt-6 max-w-[40rem] text-[1.15rem] text-graphite sm:text-[1.3rem]">

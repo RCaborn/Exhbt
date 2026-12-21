@@ -89,11 +89,21 @@
       font-size: 2rem;
     }
   }
-  /* Two display steps for marketing pages only: the page's opening line and section titles. */
+  /* Display steps for marketing pages only: the page's opening line and section titles. */
   .display {
     font-size: clamp(2.75rem, 7.2vw, 4.75rem);
     line-height: 1;
     letter-spacing: -0.04em;
+  }
+  /* The larger opening line, from 64rem (Tailwind's lg) only, so phones and tablets keep .display. Opt-in, one line
+     a page: Home, Pricing, For universities and What is an exhbt. Size, leading and tracking are the theme's
+     Heading type="hero" (themes/exhbt/exhbtTheme.ts), so change both together. */
+  @media (min-width: 64rem) {
+    .display-hero {
+      font-size: var(--exhbt-hero-size);
+      line-height: 0.98;
+      letter-spacing: -0.045em;
+    }
   }
   .display-2 {
     font-size: 2rem;

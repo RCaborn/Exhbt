@@ -42,6 +42,8 @@ test.describe("Landing: pages", () => {
   test("what is an exhbt is the anatomy, without the address or a start button", async ({ page }) => {
     await page.goto("/what-is-an-exhbt");
     await expect(page.getByRole("heading", { level: 1, name: "What is an exhbt?" })).toBeVisible();
+    // At 1440 the opening line is the larger one, as on Home (globals.css, .display-hero).
+    await expect(page.getByRole("heading", { level: 1, name: "What is an exhbt?" })).toHaveCSS("font-size", "96px");
     await expect(page.getByRole("heading", { name: "The same parts, every time" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "How it proves a skill" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "How you make one" })).toBeVisible();
