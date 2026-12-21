@@ -294,3 +294,119 @@ test("What is an exhbt's picture passes axe when it is whole", async ({ page }) 
   const scan = await new AxeBuilder({ page }).include("[data-example-parts]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
   expect(scan.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join("; ")}`)).toEqual([]);
 });
+
+/*
+ * PROBE 2, on a throwaway branch only (never merged): the fix in WebKit. The picture with its end on the screen after
+ * two frames, by the test's steps ("media") and with no media changes ("plain"), on Home at 1440 and 1100 wide and on
+ * What is an exhbt; and a walk down Home in 8px steps that fails if a mark starts to draw while its part is held.
+ */
+const probe2Detail = (page: Page) =>
+  page.evaluate((marks) => {
+    const round = (n: number) => Math.round(n * 100) / 100;
+    const span = (el: Element | null | undefined) => {
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      return [round(b.top), round(b.bottom), round(b.width)];
+    };
+    const out: Record<string, unknown> = {};
+    try {
+      const frame = document.querySelector("[data-example-parts]")!;
+      out.y = scrollY;
+      out.iw = innerWidth;
+      out.sh = document.documentElement.scrollHeight;
+      out.fonts = `${document.fonts.status} ${[...document.fonts].filter((f) => f.status === "loaded").length}`;
+      const note = frame.querySelector("[data-checks-note]");
+      out.noteFont = note ? getComputedStyle(note).fontSize : null;
+      const title = frame.querySelector(".xp-title");
+      out.title = title ? [getComputedStyle(title).fontSize, round(title.getBoundingClientRect().height)] : null;
+      out.rects = { frame: span(frame), aside: span(frame.querySelector("aside")), note: span(note), ticks: span(frame.querySelector("[data-checks]")), found: span(frame.querySelector("[data-found]")), chart: span(frame.querySelector("[data-chart]")) };
+      out.marks = [...frame.querySelectorAll(marks)]
+        .filter((m) => m.getClientRects().length)
+        .map((m) => {
+          const a = m.getAnimations()[0] as (Animation & { timeline: (AnimationTimeline & { source?: Element | null }) | null }) | undefined;
+          const src = a?.timeline?.source;
+          return [
+            m.closest(".xp-flow-arrow") ? "arrow" : m.closest("[data-checks]") ? "tick" : "line",
+            round(innerHeight - m.getBoundingClientRect().bottom),
+            getComputedStyle(m).clipPath,
+            src === undefined ? "undef" : src === document.documentElement ? "html" : String(src?.tagName),
+            `${getComputedStyle(m).getPropertyValue("animation-range-start")} / ${getComputedStyle(m).getPropertyValue("animation-range-end")}`,
+          ];
+        });
+    } catch (e) {
+      out.err = String(e);
+    }
+    return out;
+  }, MARKS);
+
+const PROBE2_ENDS = [
+  { name: "home 1440", path: "/", width: 1440 },
+  { name: "home 1100", path: "/", width: 1100 },
+  { name: "guide 1440", path: "/what-is-an-exhbt", width: 1440 },
+] as const;
+
+for (const { name, path, width } of PROBE2_ENDS) {
+  for (const flow of ["media", "plain"] as const) {
+    test(`probe2 end ${name} ${flow}`, { tag: ["@safari", "@probe2"] }, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await ready(page, path);
+      if (flow === "media") {
+        await page.emulateMedia({ media: "print" });
+        await picture(page);
+        await page.emulateMedia({ media: "screen", reducedMotion: "reduce" });
+        await picture(page);
+        await page.emulateMedia({ media: "screen", reducedMotion: "no-preference" });
+      }
+      await page.locator("[data-example-parts]").evaluate((f) => scrollTo(0, f.getBoundingClientRect().bottom + scrollY - innerHeight));
+      await settle(page);
+      await expect.poll(async () => allWhole((await picture(page)).parts), `${path} with its end on the screen`).toBe(true);
+      const first = await picture(page);
+      const detail = await probe2Detail(page);
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 500)));
+      const later = await picture(page);
+      console.log(`PROBE2 ${JSON.stringify({ name, flow, repeat: test.info().repeatEachIndex, first: first.undrawn, later: later.undrawn, detail })}`);
+      expect({ first: first.undrawn, later: later.undrawn }, `PROBE2-FAIL ${name} ${flow} ${JSON.stringify(detail)}`).toEqual({ first: 0, later: 0 });
+    });
+  }
+}
+
+for (const width of [1440, 1100]) {
+  test(`probe2 start home ${width}`, { tag: ["@safari", "@probe2"] }, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await ready(page, "/");
+    await settle(page);
+    const walk = await page.evaluate(
+      async ({ marks }) => {
+        const frame = document.querySelector("[data-example-parts]")!;
+        const all = [...frame.querySelectorAll(marks)].filter((m) => m.getClientRects().length);
+        const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const partOf = (m: Element) => {
+          for (let at: Element | null = m; at && at !== frame; at = at.parentElement) if (getComputedStyle(at).getPropertyValue("--example-part").trim()) return at;
+          return null;
+        };
+        const kind = (m: Element) => (m.closest(".xp-flow-arrow") ? "arrow" : m.closest("[data-checks]") ? "tick" : "line");
+        const start = frame.getBoundingClientRect().top + scrollY - innerHeight;
+        const end = frame.getBoundingClientRect().bottom + scrollY - innerHeight;
+        const before = all.map((m) => getComputedStyle(m).clipPath);
+        const bad: unknown[] = [];
+        const first: Record<number, number | null> = {};
+        for (let y = Math.max(0, Math.floor(start)); y <= end + 8; y += 8) {
+          scrollTo(0, y);
+          await frames();
+          all.forEach((m, n) => {
+            const clip = getComputedStyle(m).clipPath;
+            if (clip === before[n]) return;
+            first[n] ??= Math.round(innerHeight - m.getBoundingClientRect().bottom);
+            const part = partOf(m);
+            const shown = part ? Number(getComputedStyle(part).opacity) : -1;
+            if (shown !== 1) bad.push([kind(m), n, Math.round(innerHeight - m.getBoundingClientRect().bottom), clip, shown]);
+          });
+        }
+        return { bad: bad.slice(0, 12), badCount: bad.length, started: all.map((m, n) => [kind(m), first[n] ?? null]), before: [...new Set(before)] };
+      },
+      { marks: MARKS },
+    );
+    console.log(`PROBE2START ${JSON.stringify({ width, repeat: test.info().repeatEachIndex, walk })}`);
+    expect(walk.badCount, `PROBE2START-FAIL ${width} ${JSON.stringify(walk)}`).toBe(0);
+  });
+}
