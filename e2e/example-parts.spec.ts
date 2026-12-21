@@ -285,3 +285,189 @@ test("What is an exhbt's picture passes axe when it is whole", async ({ page }) 
   const scan = await new AxeBuilder({ page }).include("[data-example-parts]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
   expect(scan.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join("; ")}`)).toEqual([]);
 });
+
+/*
+ * PROBE, on a throwaway branch only (never merged): why Safari's engine leaves marks undrawn on Home with the picture's
+ * end on the screen (the test above, "/ with its end on the screen"). Each arm injects one stylesheet before the
+ * picture is armed, and each runs the test's own steps for "/" ("media") and the same with no media changes ("plain").
+ * The read the assertion uses comes first; the details after it, so measuring cannot mend what it measures.
+ */
+const PROBE_MARK_SET = `:is(.xp-flow-arrow svg, [data-checks] .xp-tick svg, [data-chart] [role="img"] > div > div > span:nth-child(2))`;
+const probeRange = (start: number, end: number) =>
+  `@supports (animation-timeline: view()) and (timeline-scope: none) { @media screen and (prefers-reduced-motion: no-preference) {
+    [data-example-parts="home"][data-assemble] ${PROBE_MARK_SET} {
+      animation-range: contain calc((${start}px + var(--i, 0) * 16px) / var(--z, 1)) contain calc((${end}px + var(--i, 0) * 16px) / var(--z, 1));
+    } } }`;
+const PROBE_CLIP = `@media screen and (width >= 64rem) {
+  [data-example-parts="home"] > figure > div, [data-example-parts="home"] [inert] { display: flow-root; overflow: clip; } }`;
+const PROBE_ARMS: Record<string, string> = {
+  a: "/* probe a: control, the injection alone */",
+  b: PROBE_CLIP,
+  c: probeRange(36, 96),
+  d: `${PROBE_CLIP}\n${probeRange(36, 96)}`,
+  e: `${PROBE_CLIP}\n${probeRange(12, 72)}`,
+};
+
+const probeDetail = (page: Page) =>
+  page.evaluate((marks) => {
+    const round = (n: number) => Math.round(n * 100) / 100;
+    const span = (el: Element | null | undefined) => {
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      return [round(b.top), round(b.bottom)];
+    };
+    const out: Record<string, unknown> = {};
+    try {
+      const frame = document.querySelector("[data-example-parts]")!;
+      const box = frame.querySelector(":scope > figure > div");
+      const win = frame.querySelector<HTMLElement>("[inert]");
+      out.y = scrollY;
+      out.ih = innerHeight;
+      out.sh = document.documentElement.scrollHeight;
+      try {
+        out.fonts = `${document.fonts.status} ${[...document.fonts].filter((f) => f.status === "loaded").length}/${document.fonts.size}`;
+      } catch (e) {
+        out.fonts = `err ${e}`;
+      }
+      out.ov = [box ? getComputedStyle(box).overflow : null, win ? getComputedStyle(win).overflow : null];
+      out.win = win ? [win.scrollHeight, win.clientHeight, win.scrollTop] : null;
+      const title = frame.querySelector(".xp-title");
+      out.title = title ? [getComputedStyle(title).fontSize, round(title.getBoundingClientRect().height)] : null;
+      out.z = getComputedStyle(frame.querySelector("article")!).getPropertyValue("--z").trim();
+      out.rects = {
+        frame: span(frame),
+        box: span(box),
+        win: span(win),
+        aside: span(frame.querySelector("aside")),
+        main: span(frame.querySelector("article .\\@container\\/main")),
+        note: span(frame.querySelector("[data-checks-note]")),
+        ticks: span(frame.querySelector("[data-checks]")),
+        chart: span(frame.querySelector("[data-chart]")),
+      };
+      out.marks = [...frame.querySelectorAll(marks)]
+        .filter((m) => m.getClientRects().length)
+        .map((m, n) => {
+          const o: Record<string, unknown> = { n };
+          try {
+            o.k = m.closest(".xp-flow-arrow") ? "arrow" : m.closest("[data-checks]") ? "tick" : "line";
+            o.i = getComputedStyle(m).getPropertyValue("--i").trim() || "0";
+            o.d = round(innerHeight - m.getBoundingClientRect().bottom);
+            o.clip = getComputedStyle(m).clipPath;
+            const a = m.getAnimations()[0] as (Animation & { rangeStart?: unknown; rangeEnd?: unknown }) | undefined;
+            if (!a) {
+              o.anim = "none";
+              return o;
+            }
+            try {
+              const t = a.currentTime as unknown;
+              o.t = t == null ? null : typeof t === "number" ? round(t) : String(t);
+            } catch (e) {
+              o.t = `err ${e}`;
+            }
+            try {
+              const p = a.effect?.getComputedTiming().progress;
+              o.p = typeof p === "number" ? round(p) : (p ?? null);
+            } catch (e) {
+              o.p = `err ${e}`;
+            }
+            try {
+              const tl = a.timeline as (AnimationTimeline & { source?: Element | null }) | null;
+              o.tl = tl ? tl.constructor.name : null;
+              const src = tl?.source;
+              o.src =
+                src === undefined
+                  ? "undef"
+                  : src === null
+                    ? null
+                    : src === document.documentElement
+                      ? "html"
+                      : `${src.tagName.toLowerCase()}${src.hasAttribute("inert") ? "[inert]" : ""}${src.matches("[data-example-parts] > figure > div") ? "(frame)" : ""}`;
+            } catch (e) {
+              o.src = `err ${e}`;
+            }
+            try {
+              const cs = getComputedStyle(m);
+              o.ar = `${cs.getPropertyValue("animation-range-start")} / ${cs.getPropertyValue("animation-range-end")}`;
+            } catch (e) {
+              o.ar = `err ${e}`;
+            }
+          } catch (e) {
+            o.err = String(e);
+          }
+          return o;
+        });
+    } catch (e) {
+      out.err = String(e);
+    }
+    return out;
+  }, MARKS);
+
+/** Scrolls on from where the picture's end is on the screen, 4px at a time to 100px, and says where each undrawn mark first reads drawn. */
+const probeSweep = (page: Page, undrawn: number[]) =>
+  page.evaluate(
+    async ({ marks, undrawn }) => {
+      const frame = document.querySelector("[data-example-parts]")!;
+      const all = [...frame.querySelectorAll(marks)].filter((m) => m.getClientRects().length);
+      const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const base = scrollY;
+      const done: Record<number, [number, number] | null> = Object.fromEntries(undrawn.map((n) => [n, null]));
+      for (let step = 4; step <= 100; step += 4) {
+        scrollTo(0, base + step);
+        await frames();
+        for (const n of undrawn) {
+          if (done[n] === null && getComputedStyle(all[n]!).clipPath === "none") done[n] = [step, Math.round((innerHeight - all[n]!.getBoundingClientRect().bottom) * 100) / 100];
+        }
+      }
+      scrollTo(0, base);
+      await frames();
+      const back = all.map((m, n) => [n, getComputedStyle(m).clipPath]).filter(([, c]) => c !== "none");
+      return { done, back, y: scrollY };
+    },
+    { marks: MARKS, undrawn },
+  );
+
+for (const arm of Object.keys(PROBE_ARMS)) {
+  for (const flow of ["media", "plain"] as const) {
+    test(`probe ${arm} ${flow}`, { tag: ["@safari", "@probe"] }, async ({ page }) => {
+      const path = "/";
+      await page.goto(path);
+      await page.addStyleTag({ content: PROBE_ARMS[arm]! });
+      await expect(page.locator(".example-mark[data-placed]")).toBeAttached();
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await expect(page.locator("[data-example-parts]")).toHaveAttribute("data-assemble");
+      await page.evaluate(() => scrollTo(0, 0));
+      if (flow === "media") {
+        await page.emulateMedia({ media: "print" });
+        await picture(page);
+        await page.emulateMedia({ media: "screen", reducedMotion: "reduce" });
+        await picture(page);
+        await page.locator("[data-example-parts]").evaluate((f) => f.getAnimations({ subtree: true }).length);
+        await page.emulateMedia({ media: "screen", reducedMotion: "no-preference" });
+      }
+      await page.locator("[data-example-parts]").evaluate((f) => scrollTo(0, f.getBoundingClientRect().bottom + scrollY - innerHeight));
+      await expect.poll(async () => allWhole((await picture(page)).parts), `${path} with its end on the screen`).toBe(true);
+      const first = await picture(page);
+      const detail = await probeDetail(page);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 500)))));
+      const again = await picture(page);
+      const detailAgain = await probeDetail(page);
+      const marks = (detail.marks ?? []) as { n: number; clip: string }[];
+      const undrawn = marks.filter((m) => m.clip !== "none").map((m) => m.n);
+      const sweep = undrawn.length || again.undrawn ? await probeSweep(page, undrawn.length ? undrawn : ((detailAgain.marks ?? []) as { n: number; clip: string }[]).filter((m) => m.clip !== "none").map((m) => m.n)) : null;
+      const record = { arm, flow, retry: test.info().retry, repeat: test.info().repeatEachIndex, first: { undrawn: first.undrawn, marks: first.marks }, again: { undrawn: again.undrawn }, detail, detailAgain: { marks: ((detailAgain.marks ?? []) as Record<string, unknown>[]).map((m) => [m.n, m.clip, m.src, m.t]) }, sweep };
+      console.log(`PROBE ${JSON.stringify(record)}`);
+      const brief = {
+        u: marks.filter((m) => m.clip !== "none"),
+        again: again.undrawn,
+        sweep,
+        y: detail.y,
+        sh: detail.sh,
+        fonts: detail.fonts,
+        ov: detail.ov,
+        title: detail.title,
+        rects: detail.rects,
+      };
+      expect(first, `PROBE-FAIL ${arm} ${flow} ${JSON.stringify(brief)}`).toMatchObject(whole);
+    });
+  }
+}
