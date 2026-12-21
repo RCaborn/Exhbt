@@ -298,7 +298,7 @@
     position: relative;
     z-index: 1;
     border-color: var(--color-jade);
-    box-shadow: var(--shadow-pack);
+    box-shadow: var(--shadow-high);
   }
   .xe-reorder-name {
     flex: 1 1 0;

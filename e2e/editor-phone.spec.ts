@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { DRAFT_WITH_AI } from "./add-exhbt";
+import { expectHighShadow } from "./helpers";
 import { freeEndingWhileClosed, freshEmail, nameCardWithNoName } from "./payments-closed";
 import { expect, test, type Locator, type Page } from "./editor-test";
 import { plain, text, type ExhbtDoc, type RichText, type Section } from "../lib/exhbt/blocks";
@@ -598,6 +599,7 @@ test.describe("reorder sections", () => {
     await page.waitForTimeout(260);
     await touch.move(from.x, from.y - 2);
     await expect(sheet(page).locator('[data-row="link-1"][data-dragging]')).toHaveCount(1);
+    await expectHighShadow(sheet(page).locator('[data-row="link-1"][data-dragging]'));
     await touch.slide(from, { x: from.x, y: from.y - row * 2 });
     await page.waitForTimeout(250);
     await touch.up();
