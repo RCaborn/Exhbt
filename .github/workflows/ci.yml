@@ -38,16 +38,16 @@ jobs:
   # keeps each spec file whole, so a shard's time depends on which files land in it. A 45-minute limit until shard 2's tests
   # took 34.9 minutes (26 Nov 2026), then 60. Ten shards until 27 Nov 2026, when shard 7 of ten spent 48.0 of its 60 minutes
   # on the portfolio editor's specs and twelve split them. They sit together again in shard 8 of twelve (phase2-referrals to
-  # portfolio-joblinks), which ran 41 to 58 minutes of tests on 20 and 21 Dec 2026 against a mean shard of 27 to 30, and was
-  # cut off at 60 minutes in 6 of the 22 runs to 21 Dec. Shard 2 runs long too (36 to 54 minutes in the saved runs since
-  # 17 Dec) and was cut off once, on 21 Dec, when its tests ran about 1.5 times slower than usual from start to end.
-  # Fourteen shards would still keep most of those files together at today's counts, so the limit is 75 minutes since
-  # 21 Dec 2026, and Playwright stops itself after 65 (--global-timeout below, with room for a slow setup): a long shard then
-  # fails with its report uploaded and the tests it did not run listed, instead of being cancelled with nothing.
-  # The main session watches the shard times.
+  # portfolio-joblinks). In the 24 CI runs from 17 to 21 Dec 2026, shard 8's job took 43 to 60 minutes whenever it finished,
+  # against 2 to 56 for the other shards, and was cut off at 60 minutes six times; on 21 Dec, allowed longer, it took 62.
+  # Shard 2 runs long too (37 to 56 minutes) and was cut off once, on 21 Dec, when its tests ran about 1.5 times slower than
+  # usual from start to end. Fourteen shards would still keep most of those files together at today's counts, so since
+  # 21 Dec 2026 the limit is 90 minutes, about one and a half times shard 8's longest finished job, and Playwright stops
+  # itself after 80 (--global-timeout below, with room for a slow setup): a long shard then fails with its report uploaded
+  # and the tests it did not run listed, instead of being cancelled with nothing. The main session watches the shard times.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -75,7 +75,7 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           free -m
           echo "This runner has ${total} MB of memory and $(nproc) CPUs; the dev server's heap may grow to ${heap} MB."
-          NODE_OPTIONS="--max-old-space-size=${heap}" npm run test:e2e -- --shard=${{ matrix.shard }}/12 --global-timeout=3900000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npm run test:e2e -- --shard=${{ matrix.shard }}/12 --global-timeout=4800000
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
