@@ -20,7 +20,10 @@ const roadmapId = (page: Page) => page.url().match(/roadmap\/([0-9a-f-]{36})/)![
 const ideaList = (page: Page) => page.getByRole("list", { name: "Project ideas" }).getByRole("listitem");
 const failure = (page: Page) => page.getByRole("alert").filter({ hasText: "project ideas" });
 const pendingBox = (page: Page) => page.getByRole("status").filter({ hasText: "Writing your project ideas" });
-/** The hidden live region that says the box's heading and hint as each run begins: polite, with no role (IdeasPending.tsx). */
+/**
+ * The hidden live region in the roadmap's card, there on every view, that says the box's heading and hint as each run
+ * begins: polite, with no role (RoadmapViews.tsx, IdeasPending.tsx).
+ */
 const spoken = (page: Page) => page.getByRole("main").locator('.sr-only[aria-live="polite"]:not([role])');
 const SPOKEN = "Writing your project ideas. This usually takes under a minute. You can stay on this page; it updates by itself.";
 const statusOf = async (page: Page, id: string) => (await (await page.request.get(`/api/roadmap/${id}/ideas`)).json()).status;
@@ -42,6 +45,9 @@ test.describe("Project ideas: loading and failure", () => {
     await expect(ideaList(page).first()).toContainText("Placeholder project 1");
     expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept)).toBe(true);
     await expect(pendingBox(page)).toHaveCount(0);
+    // The hidden region outlives the box: still in the card once the ideas are listed, and empty.
+    await expect(spoken(page)).toHaveCount(1);
+    await expect(spoken(page)).toHaveText("");
     await expect(page.getByText(NOTHING)).toHaveCount(0);
   });
 
@@ -66,7 +72,7 @@ test.describe("Project ideas: loading and failure", () => {
     await sent;
     const before = await markup();
     await expect(box).toBeVisible();
-    // The box arrives already filled, so its heading and hint are said again in the hidden region, the page's only one.
+    // The box arrives already filled, so its heading and hint are said again in the card's hidden region, of which main holds one.
     await expect(spoken(page)).toHaveCount(1);
     await expect(spoken(page)).toHaveText(SPOKEN);
     // Once the box's start request is answered it polls on Playwright's clock, so running the clock on sends its polls.
@@ -94,6 +100,26 @@ test.describe("Project ideas: loading and failure", () => {
     expect((await (await polled).json()).status).toBe("pending");
   });
 
+  test("the hidden region is in the page and empty before the gate, and the same region says the wait", async ({ page }) => {
+    // The ideas come a minute after the roadmap is saved, so the run is still pending when the words are read.
+    await roadmapWith(page, "[ideas-delay=60000]");
+    const region = spoken(page);
+    await unlockProjects(page, {
+      email: uniqueEmail("said"),
+      beforeSubmit: async () => {
+        // On the gate, before the wait's box exists: the region is there, and empty.
+        await expect(region).toHaveCount(1);
+        await expect(region).toHaveText("");
+        // Marks it, so a region drawn afresh in its place after the gate would be noticed.
+        await region.evaluate((el) => ((el as unknown as { __kept: boolean }).__kept = true));
+      },
+    });
+    await expect(pendingBox(page)).toBeVisible();
+    // The wait's words come into the region that was there, empty, before the gate was sent.
+    await expect(region).toHaveText(SPOKEN);
+    expect(await region.evaluate((el) => (el as unknown as { __kept?: boolean }).__kept), "the region from the gate page").toBe(true);
+  });
+
   test("a failed run says so plainly, and Try again brings the ideas", async ({ page }) => {
     await roadmapWith(page, "[ideas-fail=1]");
     await unlockProjects(page, { email: uniqueEmail("fail") });
@@ -111,7 +137,7 @@ test.describe("Project ideas: loading and failure", () => {
     await region.evaluate((el) => ((el as unknown as { __kept: boolean }).__kept = true));
 
     await page.getByRole("button", { name: "Try again" }).click();
-    // Read straight after the press: the stand-in can bring the ideas within a couple of seconds, which take the region away.
+    // Read straight after the press: the stand-in can bring the ideas within a couple of seconds, which empty the region.
     await expect(region).toHaveText(SPOKEN);
     expect(await region.evaluate((el) => (el as unknown as { __kept?: boolean }).__kept)).toBe(true);
     await expect(ideaList(page)).toHaveCount(3);

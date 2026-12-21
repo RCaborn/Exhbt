@@ -60,14 +60,15 @@ export async function buildRoadmap(page: Page, opts: { role?: string; withCv?: b
   await page.getByRole("button", { name: /See my roadmap/ }).click();
 }
 
-/** Opens the Projects view, fills in the details gate and submits it. */
-export async function unlockProjects(page: Page, opts: { email: string; name?: string; linkedin?: string; optIn?: boolean }) {
+/** Opens the Projects view, fills in the details gate and submits it. `beforeSubmit` runs on the filled-in gate, just before it's sent. */
+export async function unlockProjects(page: Page, opts: { email: string; name?: string; linkedin?: string; optIn?: boolean; beforeSubmit?: () => Promise<void> }) {
   await page.goto(`${page.url().split("?")[0]}?view=projects`);
   await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
   await page.getByLabel("Name").fill(opts.name ?? "Test Person");
   await page.getByLabel("Email", { exact: true }).fill(opts.email);
   if (opts.linkedin) await page.getByLabel(/LinkedIn/).fill(opts.linkedin);
   if (opts.optIn) await page.getByLabel("Email me about new features.").check();
+  await opts.beforeSubmit?.();
   await page.getByRole("button", { name: "Show my projects" }).click();
 }
 

@@ -65,6 +65,9 @@ type Props = {
   paymentsOpen?: boolean;
 };
 
+/** The id of the hidden region in the roadmap's card that the ideas' wait speaks through (IdeasPending.tsx). */
+const IDEAS_SAID = "ideas-said";
+
 /** The roadmap as five short click-through screens. Each view is its own URL (?view=). */
 export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects, build, save, planIdeas = [], chosen, paymentsOpen = false }: Props) {
   const index = VIEWS.findIndex((v) => v.key === view);
@@ -111,6 +114,12 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
               </Button>
             )}
           </div>
+
+          {/* The ideas' wait speaks through this hidden region, which it fills (IdeasPending.tsx). It's in the card on every
+              view, so it's in the page and empty before the wait begins, even when the page comes from the details gate,
+              where the wait's box arrives already filled. It comes last, so a reader going down the card meets it after
+              the buttons. */}
+          <p id={IDEAS_SAID} className="sr-only" aria-live="polite" aria-atomic="true" />
         </div>
       </div>
     </div>
@@ -226,7 +235,7 @@ function Projects({
         <Context role={role} />
         <h1 className="mt-2">Projects that would prove them</h1>
         <p className="mt-3 text-graphite">Three ideas, each ending in something real you can attach as evidence.</p>
-        <IdeasPending id={id} initial={ideasStatus} />
+        <IdeasPending id={id} initial={ideasStatus} region={IDEAS_SAID} />
       </>
     );
   }
