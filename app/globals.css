@@ -828,6 +828,67 @@
     list-style: disc;
     padding-left: 1.25rem;
   }
+
+  /* The roadmap's skill radar, beside its two lists (SkillRadar's layout "beside"). Below 64rem it is the stacked
+     chart Home draws, with its lists under it: the two shares are PLOT and LABEL_AT in components/charts/SkillRadar.tsx,
+     the plot's radius and where the labels start, each a share of the plot box's width from its centre. From 64rem
+     the lists take a 13rem column beside the chart, and the chart is drawn larger in the rest. */
+  [data-radar="beside"] {
+    --radar-plot: 23.5%;
+    --radar-label: 27.5%;
+  }
+  [data-radar="beside"] figure > [aria-hidden] > svg {
+    left: calc(50% - var(--radar-plot));
+    top: calc(50% - var(--radar-plot));
+    width: calc(2 * var(--radar-plot));
+    height: calc(2 * var(--radar-plot));
+  }
+  /* Labels by the stacked chart's rule (SkillRadar.tsx works it out as numbers there): a label on the right starts
+     where its axis reaches --radar-label and ends at 99% of the box, one on the left mirrors it from 1%, and one at
+     the top or bottom is 46% wide and centred. */
+  [data-radar="beside"] [data-side] {
+    top: calc(50% + var(--sin) * var(--radar-label));
+    transform: translateY(-50%);
+  }
+  [data-radar="beside"] [data-side="right"] {
+    left: calc(50% + var(--cos) * var(--radar-label));
+    width: calc(49% - var(--cos) * var(--radar-label));
+  }
+  [data-radar="beside"] [data-side="left"] {
+    right: calc(50% - var(--cos) * var(--radar-label));
+    width: calc(49% + var(--cos) * var(--radar-label));
+  }
+  /* The top label stands on its point (--sin is -1) and the bottom one hangs from it (1). They keep 27% and 46% at the
+     larger size too: they sit above and below the ring, at other heights from the side labels. */
+  [data-radar="beside"] [data-side="centre"] {
+    left: 27%;
+    width: 46%;
+    transform: translateY(calc((var(--sin) - 1) * 50%));
+  }
+  /* A long word in a skill's name breaks rather than run out of the lists' column. */
+  [data-radar="beside"] li {
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 64rem) {
+    [data-radar="beside"] {
+      --radar-plot: 29%;
+      --radar-label: 33%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 13rem;
+      column-gap: 2rem;
+      align-items: start;
+    }
+    /* The switch across the top, then the chart and, beside it, its lists. */
+    [data-radar="beside"] > [data-hydrated] {
+      grid-column: 1 / -1;
+    }
+    [data-radar="beside"] > figure {
+      grid-column: 1;
+    }
+    [data-radar="beside"] > :last-child {
+      grid-column: 2;
+    }
+  }
 }
 
 @keyframes indeterminate {
@@ -1125,5 +1186,15 @@
 @layer utilities {
   [data-part="pullquote"] strong.font-semibold {
     font-weight: bolder;
+  }
+}
+
+/* The roadmap's skill radar beside its lists (above): from 64rem the plot box fills the chart's column. In the
+   utilities layer because it corrects a utility (max-w-[30rem], where the stacked chart's box stops). */
+@layer utilities {
+  @media (min-width: 64rem) {
+    [data-radar="beside"] figure > [aria-hidden] {
+      max-width: none;
+    }
   }
 }

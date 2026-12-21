@@ -14,7 +14,8 @@ import { groupsFor, statesFor, youLevel, type RadarSkill, type RadarView } from 
  *    exist, where they would take you. Without JS (or before it loads) it shows Now.
  *
  * Every axis is marked for the view shown: a green tick when you meet the job, an ink arrow-up when
- * you are below it. The two lists under the chart (SkillHighlights) name every skill in each group.
+ * you are below it. Two lists (SkillHighlights) name every skill in each group: under the chart, or
+ * beside it on the roadmap's Gaps from 64rem (`layout`).
  *
  * No numbers are printed (Rory, 9 Nov 2026): the levels are AI estimates, and figures would suggest
  * more precision than they have. The meaning is carried in words, and a visually hidden table holds
@@ -30,7 +31,10 @@ import { groupsFor, statesFor, youLevel, type RadarSkill, type RadarView } from 
  */
 
 const MAX_LEVEL = 4;
-/** Radius of the plot, as a share of the box width, leaving the rest for labels. */
+/**
+ * Radius of the plot, as a share of the box width, leaving the rest for labels. Beside its lists the stylesheet
+ * holds this and LABEL_AT as --radar-plot and --radar-label (app/globals.css), so it can draw the chart larger.
+ */
 const PLOT = 0.235;
 /** Where labels start, as a share of the box width from the centre. */
 const LABEL_AT = 0.275;
@@ -42,6 +46,12 @@ type Props = {
   showAfter: boolean;
   /** Where the skills and levels come from. Always shown. */
   note: string;
+  /**
+   * "stacked", the default (Home): the lists under the chart. "beside" (the roadmap's Gaps, which has the card's
+   * width to itself): from 64rem a larger chart with its lists in a column beside it, and stacked below that. The
+   * stylesheet places the plot and the labels for "beside" ([data-radar="beside"] in app/globals.css).
+   */
+  layout?: "stacked" | "beside";
 };
 
 const VIEW_LABEL: Record<RadarView, string> = { now: "Now", after: "After the projects" };
@@ -90,7 +100,8 @@ function Room({ text, room, block = false }: { text: string; room: string; block
   );
 }
 
-export function SkillRadar({ title, skills, showAfter, note }: Props) {
+export function SkillRadar({ title, skills, showAfter, note, layout }: Props) {
+  const beside = layout === "beside";
   const id = useId();
   const [view, setView] = useState<RadarView>("now");
   // The switch needs JS, so it only appears once the page has hydrated.
@@ -137,7 +148,8 @@ export function SkillRadar({ title, skills, showAfter, note }: Props) {
   const youStyle = { fill: SERIES_LIGHT, stroke: "var(--color-surface)", strokeWidth: 1.5, vectorEffect: "non-scaling-stroke" } as const;
 
   return (
-    <div>
+    // Stacked, the root has no attribute at all, so Home's chart is drawn as it was.
+    <div data-radar={layout}>
       {showAfter && (
         <div className="min-h-9" data-hydrated={ready}>
           {ready && (
@@ -174,7 +186,8 @@ export function SkillRadar({ title, skills, showAfter, note }: Props) {
             ref={svg}
             viewBox="-100 -100 200 200"
             className="absolute overflow-visible"
-            style={{ left: `${(0.5 - PLOT) * 100}%`, top: `${(0.5 - PLOT) * 100}%`, width: `${PLOT * 200}%`, height: `${PLOT * 200}%` }}
+            // Beside its lists the stylesheet sizes it from --radar-plot.
+            style={beside ? undefined : { left: `${(0.5 - PLOT) * 100}%`, top: `${(0.5 - PLOT) * 100}%`, width: `${PLOT * 200}%`, height: `${PLOT * 200}%` }}
           >
             {/* Grid: a ring per level and a spoke per skill, recessive. */}
             {[1, 2, 3, 4].map((level) => (
@@ -268,8 +281,10 @@ export function SkillRadar({ title, skills, showAfter, note }: Props) {
             // Each label is sized from where it starts, so it always ends inside the box.
             const at = (v: number) => 50 + v * LABEL_AT * 100;
             const side = cos > 0.25 ? "right" : cos < -0.25 ? "left" : "centre";
-            const style: React.CSSProperties =
-              side === "right"
+            // Beside its lists the stylesheet places the label from its axis and side, by the same rule with --radar-label.
+            const style: React.CSSProperties = beside
+              ? ({ "--cos": cos, "--sin": sin } as React.CSSProperties)
+              : side === "right"
                 ? { left: `${at(cos)}%`, width: `${99 - at(cos)}%`, top: `${at(sin)}%`, transform: "translateY(-50%)" }
                 : side === "left"
                   ? { right: `${100 - at(cos)}%`, width: `${at(cos) - 1}%`, top: `${at(sin)}%`, transform: "translateY(-50%)" }
@@ -282,6 +297,7 @@ export function SkillRadar({ title, skills, showAfter, note }: Props) {
                 key={p.skill}
                 data-axis={p.skill}
                 data-state={state}
+                data-side={beside ? side : undefined}
                 className={`absolute flex flex-col gap-1 leading-tight [overflow-wrap:anywhere] hyphens-auto ${
                   side === "right" ? "items-start text-left" : side === "left" ? "items-end text-right" : "items-center text-center"
                 }`}
