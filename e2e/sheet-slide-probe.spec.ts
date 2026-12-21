@@ -54,9 +54,10 @@ import { atRest, freshName, jump, openDoc, openNew, sampleDoc, waitSaved } from 
  * the sheet's open and transition events; first (a: firstFrame's reading), held (b: whileHeld's), path (c); notes, the
  * waits that missed; odd, why the record was printed.
  * How each explanation would show: H, ret or firstTrue with tf not "none" (trueWhileMoving), or ret's animations empty,
- * paused, idle or "running" with pending, while the slide's transitionend comes after ret; S, secondSlide or a slide in
- * newAfterReturn, openToggled or els > 1, flips > 0, transitionrun after ret; P, every call on time but end or later
- * not at rest (tf not none, or off not 0) after the slide's transitionend.
+ * paused, idle or "running" with pending, while the slide's transitionend comes after ret (newAfterReturn naming the one
+ * slide is H too: a slide atRest's list left out is first seen on that call or on the read); S, secondSlide, a second
+ * slide in newAfterReturn or a second transitionrun after ret, openToggled or els > 1, flips > 0; P, every call on time
+ * but end or later not at rest (tf not none, or off not 0) after the slide's transitionend.
  */
 
 type Mode = "frames" | "passive";
@@ -394,7 +395,11 @@ function report(run: Run, rec: Rec | null, rest: Outcome | null, read: Snap | nu
   for (let k = Math.max(1, openIdx + 1); openIdx >= 0 && k < frames.length; k++) if (tgt(frames[k - 1]!.d, name)?.open && !tgt(frames[k]!.d, name)?.open) frameCloses++;
   const els = new Set([...frames.flatMap((f) => f.d.filter((s) => s.n === name).map((s) => s.el)), ...mine.flatMap((e) => (e.el ? [e.el] : [])), ...[read, later].flatMap((s) => s?.d.filter((x) => x.n === name).map((x) => x.el) ?? [])]);
   const newAfterReturn = ret ? Object.entries(anims).filter(([, a]) => a.n > ret.n).map(([id, a]) => `${id} ${a.k} ${a.p} ${a.on}`) : [];
-  const newSlideAfterReturn = ret ? slideIds.filter((id) => anims[id]!.n > ret.n) : [];
+  // A slide that began after atRest returned is a second one: a slide after the first, first seen after that call, or a
+  // transitionrun on the sheet after it other than the first. Not the first slide: one that atRest's list left out (H) is
+  // first seen on that call or on the read, though it began before it (firstFrame and whileHeld saw it).
+  const newSlideAfterReturn = ret ? slideIds.slice(1).filter((id) => anims[id]!.n > ret.n) : [];
+  const runsAfterReturn = ret ? mine.filter((e) => e.e === "transitionrun").slice(1).filter((e) => e.n > ret.n).length : 0;
 
   // "The transform became none": the frame after the last one on which it was not none.
   let lastMoving = -1;
@@ -458,7 +463,7 @@ function report(run: Run, rec: Rec | null, rest: Outcome | null, read: Snap | nu
   if (away(laterAt)) odd.push("not at rest 300 ms later");
   if (summary.trueWhileMoving) odd.push("predicate true while moving");
   if (summary.secondSlide) odd.push("a second slide");
-  if (newSlideAfterReturn.length) odd.push("a slide began after atRest returned");
+  if (newSlideAfterReturn.length || runsAfterReturn) odd.push("a slide began after atRest returned");
   if (summary.openToggled || els.size > 1) odd.push("the sheet closed or was replaced");
   if (flips > 0) odd.push("it moved again after resting");
   if (away(end)) odd.push("not at rest at the end");
