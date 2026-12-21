@@ -18,7 +18,7 @@ import { engineFor, HOW, HOW_ID, type Engine, type Lift } from "./engine";
  * The drag board (decision 0026, "Dragging"): the React side of the engine in engine.ts. It wraps
  * the canvas and the tray, and while something is carried it draws, inside the page's main column
  * (so the copy is drawn by the page's own rules and container queries): the lifted copy on a card
- * with the pack shadow and an outline in the look's link colour, never scaled, drawn with ItemView
+ * with Astryx's high shadow and an outline in the look's link colour, never scaled, drawn with ItemView
  * and no adapter; the dashed box for the room made; the line. The canvas itself is never drawn
  * again during a drag: what DragBoard holds is beside it.
  */

@@ -12,6 +12,7 @@ import { ORDER_FIXTURES } from "./fixtures/order-docs";
 import { EDIT_ONLY_IN_FLOW } from "./page-editor";
 import {
   allowEditOnly,
+  atRest,
   boxes,
   differences,
   docNow,
@@ -1095,6 +1096,9 @@ test("a sheet's paths: from the open publish sheet, a jump opens the card or the
     await page.waitForTimeout(300);
     await expect(dialog).toBeVisible();
     await expect(page.getByRole("dialog", { name: "Review and publish" })).toHaveCount(0);
+    // The sheet slid in while the cursor went into its field: at rest it is at its edge, and nothing scrolled sideways.
+    await atRest(page);
+    expect(await dialog.evaluate((d) => [Math.round(d.getBoundingClientRect().right) - document.documentElement.clientWidth, window.scrollX, d.scrollLeft])).toEqual([0, 0, 0]);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }

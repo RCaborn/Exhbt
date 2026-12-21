@@ -24,7 +24,7 @@ import {
 } from "../lib/portfolio-layout";
 import { PORTFOLIO_THEMES, themeAllowance } from "../lib/portfolio-themes";
 import type { ExhbtRecord } from "../lib/store";
-import { waitForStepBuilder } from "./helpers";
+import { expectHighShadow, waitForStepBuilder } from "./helpers";
 
 // The portfolio customiser (decision 0014), now the Projects and Look steps of the portfolio builder
 // (decision 0016): the layout rules, the steps, and the public at-a-glance page that renders what
@@ -269,6 +269,8 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     await page.mouse.move(from!.x + 20, from!.y + 20, { steps: 4 });
     await page.mouse.move(over!.x + over!.width / 2, over!.y + over!.height / 2, { steps: 20 });
     await expect(page.getByTestId("lifted-tile")).toBeVisible();
+    // While it is carried it is the highest thing on the screen.
+    await expectHighShadow(page.getByTestId("lifted-tile"));
     await page.mouse.up();
     await expect(page.getByTestId("lifted-tile")).toHaveCount(0);
     expect(await previewOrder(page)).toEqual([LIBRARY, THIRD, FOURTH, GP]);

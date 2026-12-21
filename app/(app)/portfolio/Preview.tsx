@@ -173,7 +173,7 @@ export function Preview({
         </SortableContext>
         <DragOverlay dropAnimation={reduced ? null : { duration: MOVE_MS, easing: EASE }}>
           {activeId ? (
-            <div className="cursor-grabbing overflow-hidden rounded-[16px] bg-surface opacity-95 shadow-pack outline outline-2 outline-jade" data-testid="lifted-section">
+            <div className="cursor-grabbing overflow-hidden rounded-[16px] bg-surface opacity-95 shadow-[var(--shadow-high)] outline outline-2 outline-jade" data-testid="lifted-section">
               {page(undefined, activeId)}
             </div>
           ) : null}

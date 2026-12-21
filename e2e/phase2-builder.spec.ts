@@ -3,7 +3,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 import { CONTACT_EMAIL } from "../lib/business";
 import { sampleDocs } from "../lib/exhbt/sample";
 import { countWords, PROFILE_LIMITS, ProfileDraftSchema } from "../lib/portfolio-profile";
-import { waitForStepBuilder } from "./helpers";
+import { expectHighShadow, waitForStepBuilder } from "./helpers";
 
 // The guided portfolio builder at /portfolio (decision 0016): four steps with a live preview and
 // autosave, the "You" fields on the public page, "Suggest an intro" with the stand-in AI, the owner's
@@ -214,6 +214,8 @@ test.describe("Build your portfolio", () => {
     await page.mouse.move(from.x + 10, from.y - 20, { steps: 4 });
     await page.mouse.move(from.x + 10, target.y + 20, { steps: 25 });
     await expect(page.getByTestId("lifted-section")).toBeVisible();
+    // While it is carried it is the highest thing on the screen.
+    await expectHighShadow(page.getByTestId("lifted-section"));
     await page.mouse.up();
     await expect(page.getByTestId("lifted-section")).toHaveCount(0);
     await expect.poll(() => sections(page)).toEqual(["about", "featured", "work", "contact"]);

@@ -1,11 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { DRAFT_WITH_AI } from "./add-exhbt";
+import { expectHighShadow } from "./helpers";
 import { freeEndingWhileClosed, freshEmail, nameCardWithNoName } from "./payments-closed";
 import { expect, test, type Locator, type Page } from "./editor-test";
 import { plain, text, type ExhbtDoc, type RichText, type Section } from "../lib/exhbt/blocks";
 import { FORMAT_RULES } from "../lib/exhbt/formats";
 import {
   allowEditOnly,
+  atRest,
   boxes,
   chooseAll,
   differences,
@@ -598,6 +600,7 @@ test.describe("reorder sections", () => {
     await page.waitForTimeout(260);
     await touch.move(from.x, from.y - 2);
     await expect(sheet(page).locator('[data-row="link-1"][data-dragging]')).toHaveCount(1);
+    await expectHighShadow(sheet(page).locator('[data-row="link-1"][data-dragging]'));
     await touch.slide(from, { x: from.x, y: from.y - row * 2 });
     await page.waitForTimeout(250);
     await touch.up();
@@ -1107,6 +1110,8 @@ test.describe("figures, pictures and links at 390px", () => {
     await graph.locator(".xe-fig-corner").tap();
     const chart = page.locator(`${READY} dialog[data-sheet="chart"]`);
     await expect(chart).toBeVisible();
+    // It slides in from the right: where it stands is read once it has arrived.
+    await atRest(page);
     expect(await rect(chart)).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
     expect(await chart.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
     const close = await rect(chart.getByRole("button", { name: "Close" }));
@@ -1135,6 +1140,8 @@ test.describe("figures, pictures and links at 390px", () => {
     await item.tap();
     const take = page.locator(`${READY} dialog[data-sheet="figure"]`);
     await expect(take).toBeVisible();
+    // It slides in from the right: where it stands is read once it has arrived.
+    await atRest(page);
     expect(await rect(take)).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
     const picker = take.getByTestId("page-picker");
     await expect(picker.getByRole("button", { name: /^Page \d/ })).toHaveCount(4);

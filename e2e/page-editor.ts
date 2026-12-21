@@ -301,6 +301,13 @@ export async function readStored(page: Page, id: string): Promise<{ working: Exh
   return res.json();
 }
 
+/**
+ * Waits for what moves to come to rest (a sheet slides in from its edge, css/core.css), leaving out what repeats for as
+ * long as a wait lasts. Axe, and a test that reads where something is, read the page at rest.
+ */
+export const atRest = (page: Page) =>
+  page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity), undefined, { timeout: 10_000 });
+
 /** Fonts in, every picture loaded, laid out. */
 export async function settle(page: Page) {
   await page.evaluate(async () => {

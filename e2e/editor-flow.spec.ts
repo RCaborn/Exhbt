@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./editor-test";
+import { expectHighShadow } from "./helpers";
 import { lineAt, moved, placeAt, within } from "../components/exhbt-editor/flow/geometry";
 import { formatLimits, validateForPublish, type ExhbtDoc, type FlowStep } from "../lib/exhbt/blocks";
 import { FORMAT_RULES, type Format } from "../lib/exhbt/formats";
@@ -521,8 +522,9 @@ for (const f of offered()) {
       await page.keyboard.press("Space");
       await expect(said(page)).toHaveText(`Picked up box 2 of ${n}.`);
       await expect(list(page)).toHaveAttribute("data-flow-drag", "keys");
-      // From the keyboard the box itself is lifted (no copy), and nothing moves as it does.
+      // From the keyboard the box itself is lifted (no copy), on Astryx's high shadow, and nothing moves as it does.
       await expect(copy(page)).toHaveCount(0);
+      await expectHighShadow(list(page).locator("[data-dragging] > .xp-flow-box"));
       expect(near(await drawn(page), still)).toBe(true);
       // Right and down both go on, left and up go back, whichever way the flowchart runs.
       await page.keyboard.press("ArrowRight");

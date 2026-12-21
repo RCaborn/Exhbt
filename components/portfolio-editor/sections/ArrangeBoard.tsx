@@ -77,7 +77,7 @@ export function ArrangeBoard({ children }: { children: ReactNode }): ReactNode {
   );
 }
 
-/** The lifted copy: the section as the page draws it, on a card with the pack shadow and an outline in the look's link colour, never scaled. */
+/** The lifted copy: the section as the page draws it, on a card with Astryx's high shadow and an outline in the look's link colour, never scaled (css/arrange.css). */
 function Lifted({ sectionKey }: { sectionKey: SectionKey }): ReactNode {
   const home = useEditingHome();
   return (

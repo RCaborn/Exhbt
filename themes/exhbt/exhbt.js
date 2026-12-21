@@ -248,6 +248,7 @@ export const exhbtTheme = {
     "--exhbt-button-moves": "background-image, background-color, color, opacity, transform, box-shadow",
     "--exhbt-finish-surface": "linear-gradient(180deg, rgb(14 15 18 / 0) 45%, rgb(14 15 18 / 0.012) 100%)",
     "--exhbt-shadow-rest": "0 1px 2px rgb(14 15 18 / 0.05), 0 10px 24px -10px rgb(14 15 18 / 0.13)",
+    "--exhbt-shadow-lift": "0 1px 2px rgb(14 15 18 / 0.05), 0 16px 32px -12px rgb(14 15 18 / 0.16)",
     "--exhbt-shadow-bar": "0 8px 22px -12px rgb(14 15 18 / 0.17)",
     "--exhbt-finish-ground": "linear-gradient(180deg, color-mix(in srgb, #4FE9B4 5%, #FFFFFF) 0%, #FFFFFF 72%)",
     "--exhbt-shadow-work": "0 1px 0 rgb(14 15 18 / 0.07), 0 3px 8px -2px rgb(14 15 18 / 0.08), 0 10px 30px rgb(14 15 18 / 0.07), 0 28px 48px -20px rgb(14 15 18 / 0.24)"
@@ -264,6 +265,7 @@ export const exhbtTheme = {
     "--exhbt-button-moves": "exhbt",
     "--exhbt-finish-surface": "exhbt",
     "--exhbt-shadow-rest": "exhbt",
+    "--exhbt-shadow-lift": "exhbt",
     "--exhbt-shadow-bar": "exhbt",
     "--exhbt-finish-ground": "exhbt",
     "--exhbt-shadow-work": "exhbt"
