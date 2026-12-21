@@ -94,7 +94,9 @@ const BASELINE = {
   "components/charts/SkillRadar.tsx": { "<animate>": 1, "beginElement()": 1 },
   // The Button's hover and press move only what --exhbt-button-moves names.
   "themes/exhbt/exhbtTheme.ts": { "transitionProperty:": 1 },
-  // Add an exhbt: a way or a layout lifts under the pointer; a part of the drafting picture fills as it is drafted.
+  // Add an exhbt: a way or a layout lifts on a longer shadow under the pointer and goes down onto the button's shadow
+  // where it is when pressed, by mouse or by finger (one transition); a part of the drafting picture fills as it is
+  // drafted.
   "app/(app)/exhbts/new/add-exhbt.css": { transition: 2 },
   // A person's page: a project's tile lifts under the pointer; the previous and next cards change colour.
   "components/portfolio/PortfolioHome.tsx": { "transition-[transform,border-color]": 1 },

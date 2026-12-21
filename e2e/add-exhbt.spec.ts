@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LAYOUT_REFUSED } from "../lib/add-exhbt";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { emptyDoc, LIMITS, type ExhbtDoc } from "../lib/exhbt/blocks";
@@ -11,7 +11,7 @@ import { portfolioHost } from "../lib/hosts";
 import { ADD, ADD_EXHBT, BUILD_IT_YOURSELF, DRAFT_WITH_AI } from "./add-exhbt";
 import { DRAFT_PROJECT, keepClassic, layoutButton, layoutGroup, openLayoutMenu, SEL, signInAs, waitEditor } from "./editor";
 import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
-import { freshName, READY } from "./page-editor";
+import { finger, freshName, READY } from "./page-editor";
 
 /*
  * "Add an exhbt" (/exhbts/new): the chooser with its two ways to start, the layouts of "Write it myself",
@@ -33,6 +33,24 @@ async function axe(page: Page) {
 async function stored(page: Page): Promise<{ id: string; doc: ExhbtDoc }[]> {
   return ((await (await page.request.get("/api/account/export")).json()) as { exhbts: { id: string; doc: ExhbtDoc }[] }).exhbts;
 }
+
+/** The shadow a card casts now, as the browser computes it. */
+const shadowOf = (card: Locator) => card.evaluate((el) => getComputedStyle(el).boxShadow);
+/** The theme's shadow tokens, computed the same way, on a probe in the page's main column. */
+const themeShadows = (page: Page) =>
+  page.evaluate(() => {
+    const probe = document.createElement("div");
+    document.querySelector("#main")!.append(probe);
+    const shadow = (token: string) => {
+      probe.style.boxShadow = `var(${token})`;
+      return getComputedStyle(probe).boxShadow;
+    };
+    const out = { rest: shadow("--exhbt-shadow-rest"), lift: shadow("--exhbt-shadow-lift"), down: shadow("--exhbt-shadow-button") };
+    probe.remove();
+    return out;
+  });
+/** Waits for the card's own transitions to end. */
+const settled = (card: Locator) => card.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => undefined));
 
 const idIn = (url: string) => url.match(/\/exhbts\/([0-9a-f-]{36})\/edit/)![1]!;
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -106,10 +124,43 @@ test.describe("The chooser", () => {
 
     // Write it myself: the layouts, and one of them makes an empty exhbt and opens the editor.
     await page.goBack();
-    await blank.getByRole("link", { name: ADD.layoutsLink }).click();
+    await expect(blank.getByRole("link", { name: ADD.layoutsLink })).toBeVisible();
+    // The card answers the hand that presses it. Under the pointer it lifts 2px on the theme's longer shadow; held
+    // down, it goes down onto the button's shadow where it is, so it can't slip from under the pointer, and letting
+    // go follows its link.
+    const shadows = await themeShadows(page);
+    expect(new Set(Object.values(shadows)).size, "three different shadows").toBe(3);
+    expect(await shadowOf(blank)).toBe(shadows.rest);
+    await blank.scrollIntoViewIfNeeded();
+    const atRest = (await blank.boundingBox())!;
+    await blank.hover();
+    await expect.poll(() => shadowOf(blank)).toBe(shadows.lift);
+    await settled(blank);
+    const lifted = (await blank.boundingBox())!;
+    expect(atRest.y - lifted.y).toBeCloseTo(2, 1);
+    await page.mouse.down();
+    await expect.poll(() => shadowOf(blank)).toBe(shadows.down);
+    await settled(blank);
+    expect(await blank.boundingBox()).toEqual(lifted);
+    await page.mouse.up();
     await page.waitForURL(exactly(BUILD_IT_YOURSELF));
     await expect(page.getByRole("heading", ADD.layoutsHeading)).toBeVisible();
     await expect(page).toHaveTitle(/^Choose a layout/);
+    // A layout's card answers in the same way. With reduced motion asked for, nothing moves: no lift, no transition
+    // starts on the card (one that starts is heard, however short it is), and the longer shadow is there at once.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const layout = page.locator(ADD.layoutCard("case-study"));
+    await layout.evaluate((el) => {
+      const heard: string[] = [];
+      (window as Window & { __started?: string[] }).__started = heard;
+      el.addEventListener("transitionrun", (e) => e.target === el && heard.push((e as TransitionEvent).propertyName));
+    });
+    await layout.hover();
+    expect(await layout.evaluate((el) => ({ transform: getComputedStyle(el).transform, shadow: getComputedStyle(el).boxShadow }))).toEqual({ transform: "none", shadow: shadows.lift });
+    // Two frames on: a transition the hover had started would have been announced by now.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await page.evaluate(() => (window as Window & { __started?: string[] }).__started)).toEqual([]);
+    await page.emulateMedia({ reducedMotion: null });
     await page.getByRole("button", { name: ADD.layoutButton("case-study") }).click();
     await page.waitForURL(ADD.editUrl);
     await waitEditor(page);
@@ -186,7 +237,7 @@ test.describe("The chooser", () => {
   });
 });
 
-test.describe("The chooser's headings on a touch screen", () => {
+test.describe("The chooser on a touch screen", () => {
   test("are the theme's heading sizes and leadings, as with a mouse at the same width: an iPad in portrait and a phone", async ({ page, browser }) => {
     // From the review of 26 Nov: the base theme's touch rule set Astryx's headings back to its own type scale under
     // 1024px (on an iPad in portrait the h1 was 26px, not 48), and kept loose leadings on a phone.
@@ -217,6 +268,35 @@ test.describe("The chooser's headings on a touch screen", () => {
     // iPad, as on a laptop, and 28px on a phone. Until then this was the site's 48 and 36px.
     expect((await headings(true, 810, 1080)).sizes[0]).toMatch(/^h1 31px/);
     expect((await headings(true, 390, 844)).sizes[0]).toMatch(/^h1 28px/);
+  });
+
+  test("a finger held on a card presses it where it is, onto the button's shadow, and lifting it follows the link", async ({ page, browser }) => {
+    // Astryx marks the press on the card's button (data-astryx-press) once it is sure the touch is not a scroll, and
+    // the card's shadow reads that mark. Reduced motion, so the shadow changes at once and the hold stays short.
+    await signInAs(page, freshName("addfinger"), "premium");
+    const ctx = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, reducedMotion: "reduce" });
+    const p = await ctx.newPage();
+    await p.goto(ADD_EXHBT);
+    const blank = p.locator(ADD.blankWay);
+    const go = blank.getByRole("link", { name: ADD.layoutsLink });
+    await expect(go).toBeVisible();
+    await blank.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const shadows = await themeShadows(p);
+    expect(await shadowOf(blank)).toBe(shadows.rest);
+    // As a finger lets go, Astryx marks the button "fading" while its own paint fades: the card stays down till then.
+    await go.evaluate((el) => el.setAttribute("data-astryx-press", "fading"));
+    expect(await shadowOf(blank)).toBe(shadows.down);
+    await go.evaluate((el) => el.removeAttribute("data-astryx-press"));
+    expect(await shadowOf(blank)).toBe(shadows.rest);
+    const box = (await blank.boundingBox())!;
+    const touch = await finger(p);
+    await touch.down(box.x + box.width / 2, Math.max(box.y, 0) + Math.min(box.height, 844 - Math.max(box.y, 0)) / 2);
+    await expect(go).toHaveAttribute("data-astryx-press", "on");
+    expect(await blank.evaluate((el) => ({ shadow: getComputedStyle(el).boxShadow, transform: getComputedStyle(el).transform }))).toEqual({ shadow: shadows.down, transform: "none" });
+    expect(await blank.boundingBox()).toEqual(box);
+    await touch.up();
+    await p.waitForURL(exactly(BUILD_IT_YOURSELF));
+    await ctx.close();
   });
 });
 
