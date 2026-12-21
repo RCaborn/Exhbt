@@ -952,6 +952,7 @@ test.describe("axe", () => {
     expect(await scan(page), "while typing").toEqual([]);
     await page.getByRole("button", { name: "Review and publish" }).click();
     await expect(page.getByRole("dialog", { name: "Review and publish" })).toBeVisible();
+    await atRest(page);
     expect(await scan(page), "with a sheet open").toEqual([]);
   });
 

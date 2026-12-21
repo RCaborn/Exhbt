@@ -5,6 +5,7 @@ import { docToRuns, runsToDoc } from "../lib/exhbt/richtext-tiptap";
 import { LIMITS } from "../lib/exhbt/blocks";
 import { ADD } from "./add-exhbt";
 import { addGraphSection, addSkill, box, closeSheet, fieldAt, fillBox, fillContext, fillFinding, fillPlain, fillTitle, fillValid, finding, openPublishSheet, publish, publishSheet, reviewButton, seeAsVisitor, signInAs, startFromScratch, visitorRegion, waitForSave, waitEditor } from "./editor";
+import { atRest } from "./page-editor";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -282,6 +283,7 @@ test.describe("the exhbt editor", () => {
     await fillTitle(page, "Forecasting footfall");
     await addGraphSection(page);
     await expect(page.getByLabel("Graph 1, row 1 group")).toBeVisible();
+    await atRest(page);
     ({ violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze());
     expect(violations.map((v) => `editor ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 
