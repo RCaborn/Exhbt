@@ -48,9 +48,17 @@ test.describe("Project ideas: loading and failure", () => {
     const answered = (method: string) => page.waitForResponse((r) => r.request().method() === method && r.url().endsWith(ideasUrl));
     // Playwright's clock from the Projects page's load on, so the page's timers can be run on without waiting for them.
     await page.clock.install();
+    // The box sends its start request as it mounts, when any timer of its own would start too.
+    const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(ideasUrl));
     const started = answered("POST");
     await unlockProjects(page, { email: uniqueEmail("axe") });
     const box = pendingBox(page);
+    // The list's markup, read once as that request goes and again after the clock has run on, so a timer that only
+    // restyled a step fails too. Playwright's clock also runs on by itself, so this read can't wait for the request's
+    // answer or a retried check: by then a 0.6-second timer, like the old list's, could have fired unseen.
+    const markup = () => box.getByRole("list").evaluate((el) => el.outerHTML);
+    await sent;
+    const before = await markup();
     await expect(box).toBeVisible();
     // Once the box's start request is answered it polls on Playwright's clock, so running the clock on sends its polls.
     await started;
@@ -69,6 +77,7 @@ test.describe("Project ideas: loading and failure", () => {
     // 8.5 seconds on at once: a clock that moved the list on would have done so by now.
     await page.clock.runFor(8_500);
     await plainList();
+    expect(await markup(), "the list's markup after the clock ran on").toBe(before);
 
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);

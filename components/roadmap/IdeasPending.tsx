@@ -13,8 +13,8 @@ const POLL_MS = 2_000;
 
 /**
  * What the run does, in order. A plain list: no step is ticked or marked as the current one, and no clock moves it on
- * (docs/decisions/0039). The server says only whether the ideas are on their way, ready or failed, and they come from
- * one AI call, so a tick on any step would be a guess.
+ * (docs/decisions/0039). The server says only where the run stands (idle, pending, ready, failed or limit), never which
+ * step it is on, and the ideas come from one AI call, so a tick on any step would be a guess.
  */
 const STEPS = ["Reading your roadmap", "Matching projects to your gaps", "Writing your three ideas"];
 
