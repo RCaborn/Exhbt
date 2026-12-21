@@ -47,7 +47,8 @@ test.describe("Home: the first screen", () => {
       const b = (await button.boundingBox())!;
       expect(b.y + b.height).toBeLessThanOrEqual(height);
       // The opening line takes the theme's hero size from 64rem (globals.css, .display-hero); below that, .display.
-      const title = hero.getByRole("heading", { level: 1 });
+      // Picked by its name: the picture holds an h1 of its own (inert).
+      const title = hero.getByRole("heading", { level: 1, name: /^A website of your own/ });
       await expect(title).toHaveCSS("font-size", width >= 1024 ? "96px" : "44px");
       if (width >= 1024) {
         // Two lines across the width, then the paragraph and the button side by side under them.
