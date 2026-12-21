@@ -57,6 +57,13 @@ async function ready(page: Page, path: string) {
   await page.evaluate(() => scrollTo(0, 0));
 }
 
+/**
+ * Two frames, so that a read after a scroll sees what the scroll did. Safari's engine can still show the picture as an
+ * earlier scroll left it (21 Dec 2026: the read straight after the scroll to the picture's end found every mark drawn,
+ * as the scroll to the page's end in ready() had left them, and two frames later two ticks undrawn).
+ */
+const settle = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
 const whole = { undrawn: 0 };
 const allWhole = (parts: Record<string, number[]>) => Object.values(parts).flat().every((o) => o === 1);
 
@@ -268,9 +275,11 @@ test("the picture is whole in print, under reduced motion, with its end on the s
     await page.emulateMedia({ media: "screen", reducedMotion: "no-preference" });
     // With the picture's end on the screen, every part has been in sight for longer than its range.
     await page.locator("[data-example-parts]").evaluate((f) => scrollTo(0, f.getBoundingClientRect().bottom + scrollY - innerHeight));
+    await settle(page);
     await expect.poll(async () => allWhole((await picture(page)).parts), `${path} with its end on the screen`).toBe(true);
     expect(await picture(page), `${path} with its end on the screen`).toMatchObject(whole);
     await page.locator("[data-example-parts]").evaluate((f) => scrollTo(0, f.getBoundingClientRect().bottom + scrollY + 120));
+    await settle(page);
     await expect.poll(async () => allWhole((await picture(page)).parts), `${path} scrolled past`).toBe(true);
     expect(await picture(page), `${path} scrolled past`).toMatchObject(whole);
   }

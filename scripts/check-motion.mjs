@@ -111,7 +111,8 @@ const BASELINE = {
   // The trust ticks' delays, with .tick-in above.
   "components/exhbt/TrustBadge.tsx": { "animationDelay:": 1 },
   // The example exhbt on Home and on What is an exhbt (decision 0036): its parts arrive whole and its marks draw as it
-  // is scrolled into view. The one file that may tie an animation to the scroll (SCROLL_FILE below).
+  // is scrolled into view. The one file that may tie an animation to the scroll (SCROLL_FILE below). Its fifth
+  // animation-range is Home's ticks, which draw lower on the screen than the other marks (decision 0038).
   "components/home/example-parts.css": {
     "@keyframes example-held": 1,
     "@keyframes example-draw-down": 1,
@@ -119,7 +120,7 @@ const BASELINE = {
     "@keyframes example-draw-left": 1,
     animation: 4,
     "animation-name": 1,
-    "animation-range": 4,
+    "animation-range": 5,
     "animation-timeline": 9,
     "timeline-scope": 1,
     "view-timeline": 5,

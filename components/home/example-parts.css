@@ -159,11 +159,11 @@
       animation-timeline: --example-person;
     }
 
-    /* The marks draw as they come up the screen, each from 84px to 144px above the bottom edge, and a step later for
-       each one before it in its row (--i). A part arrives by the time its top is 72px up (Home's file a little after
-       what you found), so a mark never draws before its part is there to see. An arrow draws in its own direction, a
-       tick from its left, and a chart's line from its before dot to its after dot (the before dot's value sits on its
-       right when the line falls). */
+    /* The marks draw as they come up the screen, each from 84px to 144px above the bottom edge (Home's ticks lower:
+       below), and a step later for each one before it in its row (--i). A part arrives by the time its top is 72px up
+       (Home's file a little after what you found), so a mark never draws before its part is there to see. An arrow
+       draws in its own direction, a tick from its left, and a chart's line from its before dot to its after dot (the
+       before dot's value sits on its right when the line falls). */
     [data-example-parts] :is(.xp-flow, [data-checks]) > li:nth-child(2) {
       --i: 1;
     }
@@ -189,6 +189,15 @@
     :where([data-example-parts][data-assemble] [data-chart] [role="img"] > div > div > span:nth-child(2)) {
       animation-timeline: view();
       animation-range: contain calc((84px + var(--i, 0) * 16px) / var(--z, 1)) contain calc((144px + var(--i, 0) * 16px) / var(--z, 1));
+    }
+    /* Except Home's ticks. They sit at the foot of the example's sidebar, with its note above them (decision 0038), and
+       how far that is above the picture's end depends on how the browser sets the example's words: Safari's engine
+       sets them on more lines and leaves the last tick about 70px nearer the end than Chromium does, too near to have
+       drawn from 144px. So each draws from when it is wholly on the screen until it is 40px up, which is always before
+       the picture's end is on the screen: under the ticks there are always the sidebar's padding and the frame's, about
+       62px. They stand one under another there, so they follow one another without --i. */
+    :where([data-example-parts="home"][data-assemble] [data-checks] .xp-tick svg) {
+      animation-range: contain contain calc(40px / var(--z, 1));
     }
 
     /* A part you have pointed to is whole, with its marks drawn, wherever the scroll has reached; so is a part that
