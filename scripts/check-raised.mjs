@@ -123,7 +123,7 @@ const fresh = found.filter((f) => !BASELINE.has(f) && !FLOATS.has(f));
 const gone = [...BASELINE].filter((f) => !found.includes(f));
 const strayWork = work.filter((f) => !WORK.has(f));
 if (fresh.length) {
-  console.error("Raised check failed: these files raise something and are not on the baseline (shadow-pack, or elevation low, med or high):\n");
+  console.error("Raised check failed: these files raise something and are not on the baseline (shadow-pack, Astryx's --shadow-high, or elevation low, med or high):\n");
   for (const f of fresh) console.error(`  ${f}`);
   console.error("\nFlat is the rule (decision 0033, the second). If it truly floats (a menu, a dialog, a toast), say so in your report and ask for it to be allowed.");
   process.exit(1);
