@@ -18,6 +18,10 @@ const POLL_MS = 2_000;
  */
 const STEPS = ["Reading your roadmap", "Matching projects to your gaps", "Writing your three ideas"];
 
+/** The box's heading and hint, which the live region below also says as each run begins. */
+const TITLE = "Writing your project ideas";
+const HINT = "This usually takes under a minute. You can stay on this page; it updates by itself.";
+
 /**
  * The Projects page while the ideas aren't there yet (docs/decisions/0019): a progress state with
  * the shape of the cards to come, never an empty page. It makes sure the ideas have been started
@@ -28,6 +32,8 @@ export function IdeasPending({ id, initial }: { id: string; initial: Exclude<Ide
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>(initial === "failed" ? "failed" : initial === "limit" ? "limit" : "working");
   const [attempt, setAttempt] = useState(0);
+  // Set as the effect below starts a run, so the live region is empty when first drawn, on the server and here alike.
+  const [said, setSaid] = useState(false);
   const ran = useRef<string | null>(null);
 
   useEffect(() => {
@@ -35,6 +41,8 @@ export function IdeasPending({ id, initial }: { id: string; initial: Exclude<Ide
     const key = `${attempt}`;
     if (ran.current === key) return; // React strict-mode double run
     ran.current = key;
+    // Strict mode's second run sets it again, which changes nothing.
+    setSaid(true);
 
     let stopped = false;
     const url = `/api/roadmap/${id}/ideas`;
@@ -92,61 +100,80 @@ export function IdeasPending({ id, initial }: { id: string; initial: Exclude<Ide
     setPhase("working");
   };
 
+  /*
+   * The box arrives already filled, so a screen reader may say nothing of it. This hidden polite region is drawn empty
+   * and takes the box's heading and hint as each run begins: an addition, which a polite region announces. It is empty
+   * while the phase isn't "working", and it comes first in both branches below, so the same element stays through a
+   * failure and Try again, and the next run's words are an addition too. No role (the box stays the page's one status),
+   * and outside the busy container.
+   */
+  const region = (
+    <p className="sr-only" aria-live="polite" aria-atomic="true">
+      {said && phase === "working" && `${TITLE}. ${HINT}`}
+    </p>
+  );
+
   if (phase !== "working") {
     return (
-      <div className="mt-8 rounded-[16px] border border-line bg-surface p-6 sm:p-8" role="alert">
-        <h2 className="text-[1.375rem]">
-          {phase === "timeout" ? "This is taking longer than it should" : "We couldn’t write your project ideas"}
-        </h2>
-        <p className="mt-3 max-w-[38rem] text-graphite">
-          {phase === "limit"
-            ? "We’ve tried a few times and it still hasn’t worked. Your roadmap and answers are saved, so please come back a little later and open this page again."
-            : phase === "timeout"
-              ? "The ideas haven’t come back yet. Your roadmap and answers are saved. You can ask again, and it should only take a moment."
-              : "That’s on our side, not yours. Your roadmap and answers are saved, so trying again only takes a moment."}
-        </p>
-        {phase !== "limit" && (
-          <div className="mt-6">
-            <Button variant="primary" size="lg" onClick={retry}>
-              Try again
-            </Button>
-          </div>
-        )}
-      </div>
+      <>
+        {region}
+        <div className="mt-8 rounded-[16px] border border-line bg-surface p-6 sm:p-8" role="alert">
+          <h2 className="text-[1.375rem]">
+            {phase === "timeout" ? "This is taking longer than it should" : "We couldn’t write your project ideas"}
+          </h2>
+          <p className="mt-3 max-w-[38rem] text-graphite">
+            {phase === "limit"
+              ? "We’ve tried a few times and it still hasn’t worked. Your roadmap and answers are saved, so please come back a little later and open this page again."
+              : phase === "timeout"
+                ? "The ideas haven’t come back yet. Your roadmap and answers are saved. You can ask again, and it should only take a moment."
+                : "That’s on our side, not yours. Your roadmap and answers are saved, so trying again only takes a moment."}
+          </p>
+          {phase !== "limit" && (
+            <div className="mt-6">
+              <Button variant="primary" size="lg" onClick={retry}>
+                Try again
+              </Button>
+            </div>
+          )}
+        </div>
+      </>
     );
   }
 
   return (
-    <div className="mt-8" aria-busy="true">
-      <div className="rounded-[16px] border border-line bg-surface p-5 sm:p-6" role="status" aria-live="polite">
-        <p className="font-semibold">Writing your project ideas</p>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-wash" aria-hidden="true">
-          <span className="block h-full w-1/3 rounded-full bg-jade motion-safe:animate-[indeterminate_1.6s_ease-in-out_infinite]" />
+    <>
+      {region}
+      <div className="mt-8" aria-busy="true">
+        <div className="rounded-[16px] border border-line bg-surface p-5 sm:p-6" role="status" aria-live="polite">
+          <p className="font-semibold">{TITLE}</p>
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-wash" aria-hidden="true">
+            <span className="block h-full w-1/3 rounded-full bg-jade motion-safe:animate-[indeterminate_1.6s_ease-in-out_infinite]" />
+          </div>
+          <ol className="mt-4 space-y-1.5 text-graphite">
+            {STEPS.map((label) => (
+              <li key={label}>{label}</li>
+            ))}
+          </ol>
+          <p className="hint mt-4">{HINT}</p>
         </div>
-        <ol className="mt-4 space-y-1.5 text-graphite">
-          {STEPS.map((label) => (
-            <li key={label}>{label}</li>
+        {/* The shape of the idea cards to come, flat as they are inside this card (IdeaCard.tsx), so only the words change. */}
+        <ul aria-hidden="true" className="mt-4 space-y-4">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="rounded-[16px] border border-line p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="h-6 w-2/3 rounded bg-wash motion-safe:animate-pulse" />
+                <div className="h-6 w-16 rounded-full bg-wash motion-safe:animate-pulse" />
+              </div>
+              <div className="mt-4 h-4 w-full rounded bg-wash motion-safe:animate-pulse" />
+              <div className="mt-2 h-4 w-4/5 rounded bg-wash motion-safe:animate-pulse" />
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="h-10 rounded bg-wash motion-safe:animate-pulse" />
+                <div className="h-10 rounded bg-wash motion-safe:animate-pulse" />
+              </div>
+            </li>
           ))}
-        </ol>
-        <p className="hint mt-4">This usually takes under a minute. You can stay on this page; it updates by itself.</p>
+        </ul>
       </div>
-      {/* The shape of the idea cards to come, flat as they are inside this card (IdeaCard.tsx), so only the words change. */}
-      <ul aria-hidden="true" className="mt-4 space-y-4">
-        {[0, 1, 2].map((i) => (
-          <li key={i} className="rounded-[16px] border border-line p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div className="h-6 w-2/3 rounded bg-wash motion-safe:animate-pulse" />
-              <div className="h-6 w-16 rounded-full bg-wash motion-safe:animate-pulse" />
-            </div>
-            <div className="mt-4 h-4 w-full rounded bg-wash motion-safe:animate-pulse" />
-            <div className="mt-2 h-4 w-4/5 rounded bg-wash motion-safe:animate-pulse" />
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <div className="h-10 rounded bg-wash motion-safe:animate-pulse" />
-              <div className="h-10 rounded bg-wash motion-safe:animate-pulse" />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+    </>
   );
 }
