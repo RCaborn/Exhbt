@@ -213,8 +213,8 @@ const STYLE = [
   { re: /::view-transition(?:-[a-z-]+)?/g, kind: (m) => m[0] },
   // A view transition between pages (`@view-transition { navigation: auto }`).
   { re: /@view-transition\b/g, kind: () => "@view-transition" },
-  // An entrance's start style: where a transition starts from as an element appears.
-  { re: /@starting-style\b/g, kind: () => "@starting-style" },
+  // An entrance's start style: where a transition starts from as an element appears. CSS ignores an at-rule name's case.
+  { re: /@starting-style\b/gi, kind: () => "@starting-style" },
   { re: /(?<=[\s{;]|^)scroll-behavior\s*:\s*smooth\b/g, kind: () => "scroll-behavior: smooth" },
 ];
 
