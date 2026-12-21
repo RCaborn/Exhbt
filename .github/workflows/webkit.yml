@@ -1,11 +1,16 @@
 # The probe branch's WebKit run (phase-2-s2-webkit-probe, thrown away after it). Stage 2's three sheet tests failed on a
 # first try in CI's WebKit, under Safari's rule about the focus, and passed on the retry: e2e/editor-sheets.spec.ts:386 and
-# :434, and e2e/editor-inplace.spec.ts:1082. One dispatched run says why, in two jobs, one plain and one under the focus
-# rule, each with two steps that both always run:
-#  - the baseline: the three tests 20 times each, no retries, as they are on Stage 2;
-#  - the probe: e2e/sheet-slide-probe.spec.ts 10 times, no retries, which walks each test's path and records each sheet's
-#    slide frame by frame, and prints a "[probe]" line per run (and "[probe-frame]" lines when something is odd).
-# The list reporter prints each test's output, so the job's log is the whole result. WebKit on Linux is not Safari on an
+# :434, and e2e/editor-inplace.spec.ts:1082. All three failed in one job (safari 4/6 under the focus rule) and passed in its
+# plain twin, so the run asks the question on several runners, and in the shard's own order as well as on its own:
+#  - "the probe once": e2e/sheet-slide-probe.spec.ts once, so the recorder's first lines from WebKit come in minutes;
+#  - "repeats", on three runners in each mode: the three tests 20 times each, no retries, as they are on Stage 2; then the
+#    probe 10 times, no retries, which walks each test's path and records each sheet's slide frame by frame, and prints a
+#    "[probe]" line per run (and "[probe-frame]" lines when something is odd);
+#  - "shard 4/6": the 162 tests of safari 4/6 in the order CI ran them (.github/probe-shard-4-of-6.txt), with CI's one
+#    retry, then the probe once, in the same run, so the probe comes after the shard's history;
+#  - "the + menu, cold": e2e/editor-drag.spec.ts:1580 failed once on a first try in safari 2/6 (plain), as the sixth test
+#    of a cold dev server, so the five tests before it and it run again and again, each time from a cold dev server.
+# The list reporter prints each test's output, so each job's log is the whole result. WebKit on Linux is not Safari on an
 # iPhone: docs/briefs/edit-on-page/r3-notes-from-earlier-agents.md says what it can and cannot show.
 name: WebKit
 
@@ -30,16 +35,25 @@ permissions:
 
 jobs:
   e2e-webkit:
-    name: e2e-webkit probe (safari${{ matrix.focus && ', the focus rule' || '' }})
+    name: e2e-webkit probe (${{ matrix.label }}${{ matrix.focus && ', the focus rule' || '' }})
     runs-on: ubuntu-latest
-    timeout-minutes: 52
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: plain }
+          - { kind: smoke, label: "the probe once", focus: safari }
+          - { kind: repeats, label: "repeats, runner 1" }
+          - { kind: repeats, label: "repeats, runner 2" }
+          - { kind: repeats, label: "repeats, runner 3" }
           # Safari's rule about the focus, which WebKit on Linux does not have (e2e/editor-test.ts, safariFocus).
-          - { name: focus, focus: safari }
+          - { kind: repeats, label: "repeats, runner 1", focus: safari }
+          - { kind: repeats, label: "repeats, runner 2", focus: safari }
+          - { kind: repeats, label: "repeats, runner 3", focus: safari }
+          - { kind: shard, label: "shard 4/6, then the probe" }
+          - { kind: shard, label: "shard 4/6, then the probe", focus: safari }
+          - { kind: plus, label: "the + menu, cold" }
+          - { kind: plus, label: "the + menu, cold", focus: safari }
     env:
       E2E_WEBKIT: "1"
       E2E_FOCUS: ${{ matrix.focus }}
@@ -51,14 +65,43 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps webkit
+      - name: The probe once
+        if: ${{ matrix.kind == 'smoke' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        run: npx playwright test e2e/sheet-slide-probe.spec.ts --project=safari --retries=0 --reporter=list --global-timeout=780000
       # CI's log has these tests at 7 to 11 s each: 60 runs take about 10 minutes. Each step stops itself inside its own
-      # limit, and the two limits leave the setup steps room inside the job's 52 minutes.
+      # limit, and the two limits leave the setup steps room inside the job's 60 minutes.
       - name: Baseline, the three tests 20 times each
+        if: ${{ matrix.kind == 'repeats' }}
         continue-on-error: true
         timeout-minutes: 22
         run: npx playwright test e2e/editor-sheets.spec.ts:386 e2e/editor-sheets.spec.ts:434 e2e/editor-inplace.spec.ts:1082 --project=safari --repeat-each=20 --retries=0 --reporter=list --global-timeout=1200000
       - name: Probe, each sheet's slide frame by frame, 10 times
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.kind == 'repeats' }}
         continue-on-error: true
         timeout-minutes: 20
         run: npx playwright test e2e/sheet-slide-probe.spec.ts --project=safari --repeat-each=10 --retries=0 --reporter=list --global-timeout=1080000
+      # The shard took 34.2 minutes in CI. Its 105 file:line filters pick exactly its 162 tests, in CI's order, and the
+      # probe's file sorts after them all. Retries stay at CI's one, so a failed test's fresh worker comes as it did there.
+      - name: Safari 4/6 as CI ran it, then the probe once
+        if: ${{ matrix.kind == 'shard' }}
+        continue-on-error: true
+        timeout-minutes: 50
+        run: npx playwright test $(cat .github/probe-shard-4-of-6.txt) e2e/sheet-slide-probe.spec.ts --project=safari --reporter=list --global-timeout=2700000
+      # The six tests that opened safari 2/6, by title (a file:line filter would take all seven layouts' + tests). The dev
+      # server builds into .next-e2e (playwright.config.ts), which goes before each start, so every start is cold.
+      - name: The + menu's graph test and the five before it, from a cold dev server each time
+        if: ${{ matrix.kind == 'plus' }}
+        continue-on-error: true
+        timeout-minutes: 50
+        run: |
+          end=$((SECONDS + 45 * 60))
+          i=0
+          while [ $((SECONDS + 7 * 60)) -lt "$end" ]; do
+            i=$((i + 1))
+            if [ -d .next-e2e ]; then rm -r .next-e2e; fi
+            echo "[cold] start $i at ${SECONDS}s"
+            npx playwright test e2e/editor-drag.spec.ts -g "before-after: a new block lands|event: each . has its own name|event: a new block lands|the same words said twice are announced twice|closing the figures sheet of a graph just added|a new graph opens its figures sheet" --project=safari --retries=0 --reporter=list --global-timeout=420000 || echo "[cold] start $i had a failure"
+          done
+          echo "[cold] $i starts"
