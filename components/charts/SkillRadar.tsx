@@ -46,8 +46,8 @@ type Props = {
   /**
    * "stacked", the default (Home): the lists under the chart. "beside" (the roadmap's Gaps, which has the card's
    * width to itself): from 64rem the lists take a column beside the chart and the chart's box fills the rest, so the
-   * same shares draw the whole chart, labels too, a little larger. Below 64rem it is stacked. The layout is
-   * [data-radar="beside"] in app/globals.css.
+   * same shares draw the ring a little larger and give each label a little more room; the labels' type stays the same
+   * size. Below 64rem it is stacked. The layout is [data-radar="beside"] in app/globals.css.
    */
   layout?: "stacked" | "beside";
 };

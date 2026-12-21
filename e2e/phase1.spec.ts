@@ -279,8 +279,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(both.getByRole("row", { name: "SQL 1 of 4 4 of 4 4 of 4" })).toBeAttached();
     await expect(both.getByRole("row", { name: "Excel 0 of 4 3 of 4 3 of 4" })).toBeAttached();
     await expect(both.getByRole("row", { name: "Data visualisation 0 of 4 0 of 4 3 of 4" })).toBeAttached();
-    // Beside its lists the chart's box is no longer held to 30rem (480px) but fills its column, and the whole chart grows
-    // with it by the shares Home uses: the plot is 0.47 of the box across, and every label stays inside the box.
+    // Beside its lists the chart's box is no longer held to 30rem (480px) but fills its column, and the ring and the labels'
+    // room grow with it by the shares Home uses: the plot is 0.47 of the box across, and every label stays inside the box.
     const wide = await plot();
     expect(wide.width).toBeGreaterThan(480);
     expect(Math.abs(wide.share - 0.47), `plot share ${wide.share}`).toBeLessThanOrEqual(0.01);

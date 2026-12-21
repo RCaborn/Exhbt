@@ -1155,9 +1155,9 @@
   }
 }
 
-/* The roadmap's skill radar beside its lists (above): from 64rem the plot box fills the chart's column, so the chart,
-   its labels and their room grow by one factor. In the utilities layer because it corrects a utility (the 30rem cap
-   where the stacked chart's box stops). */
+/* The roadmap's skill radar beside its lists (above): from 64rem the plot box fills the chart's column, so the ring and
+   the labels' room grow by one factor; the labels' type stays the same size. In the utilities layer because it corrects
+   a utility (the 30rem cap where the stacked chart's box stops). */
 @layer utilities {
   @media (min-width: 64rem) {
     [data-radar="beside"] figure > [aria-hidden] {
