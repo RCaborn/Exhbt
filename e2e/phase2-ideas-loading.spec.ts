@@ -46,7 +46,9 @@ test.describe("Project ideas: loading and failure", () => {
   });
 
   test("the pending state lists its steps plainly, no clock moves them on, and it passes axe", async ({ page }) => {
-    await roadmapWith(page, "[ideas-delay=20000]");
+    // The ideas come a minute after the roadmap is saved, so the run is still pending at this test's last checks, which never
+    // wait for them. A minute is under IDEAS_STALE_MS (75 seconds) and the box's own 90-second wait.
+    await roadmapWith(page, "[ideas-delay=60000]");
     const ideasUrl = `/api/roadmap/${roadmapId(page)}/ideas`;
     const answered = (method: string) => page.waitForResponse((r) => r.request().method() === method && r.url().endsWith(ideasUrl));
     // Playwright's clock from the Projects page's load on, so the page's timers can be run on without waiting for them.
