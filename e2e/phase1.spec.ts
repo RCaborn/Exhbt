@@ -228,11 +228,22 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
         const r = el.getBoundingClientRect();
         return [r.x, r.y + scrollY, r.width, r.height];
       });
-    // On a laptop the roadmap draws the chart larger, with both lists in a column beside it (SkillRadar's layout "beside").
+    // On a laptop the roadmap puts both lists in a column beside the chart (SkillRadar's layout "beside").
     const listsBeside = async () => {
       const [x, , width] = await box(radar());
       for (const name of ["Level up next", "In the bag"]) expect((await box(page.getByRole("list", { name })))[0], name).toBeGreaterThanOrEqual(x + width);
     };
+    // The plot box's width, the plot's share of it across, and any axis label whose box runs out of it.
+    const plot = () =>
+      radar()
+        .locator(":scope > div[aria-hidden]")
+        .evaluate(async (el) => {
+          await document.fonts.ready;
+          const b = el.getBoundingClientRect();
+          const out = (r: DOMRect) => r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5;
+          const outside = [...el.querySelectorAll<HTMLElement>("[data-axis]")].filter((l) => out(l.getBoundingClientRect())).map((l) => l.dataset.axis);
+          return { width: b.width, share: el.querySelector("svg")!.getBoundingClientRect().width / b.width, outside };
+        });
 
     // Before the details gate there is no plan to look at, so no switch: Now only.
     // Development placeholder roadmap: the job asks 4, 3, 3, 2, 2, 1. SQL shows some evidence (1), Excel and Data visualisation none.
@@ -268,8 +279,12 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(both.getByRole("row", { name: "SQL 1 of 4 4 of 4 4 of 4" })).toBeAttached();
     await expect(both.getByRole("row", { name: "Excel 0 of 4 3 of 4 3 of 4" })).toBeAttached();
     await expect(both.getByRole("row", { name: "Data visualisation 0 of 4 0 of 4 3 of 4" })).toBeAttached();
-    // The plot is drawn larger than when its lists sit under it: about 296px across at this width, against about 226px.
-    expect((await box(radar().locator('svg[viewBox="-100 -100 200 200"]')))[2]).toBeGreaterThanOrEqual(280);
+    // Beside its lists the chart's box is no longer held to 30rem (480px) but fills its column, and the whole chart grows
+    // with it by the shares Home uses: the plot is 0.47 of the box across, and every label stays inside the box.
+    const wide = await plot();
+    expect(wide.width).toBeGreaterThan(480);
+    expect(Math.abs(wide.share - 0.47), `plot share ${wide.share}`).toBeLessThanOrEqual(0.01);
+    expect(wide.outside).toEqual([]);
     await listsBeside();
     // Pressing After, then Now, changes what the card shows and never its box, nor where the gaps list under the chart sits.
     const gapsList = page.getByRole("list", { name: "Gaps to close" });
@@ -295,7 +310,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.locator("figure")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "See what these projects do for your skills" })).toBeVisible();
 
-    // The chart doesn't widen the page on a small phone, and its lists go back under it.
+    // The chart doesn't widen the page on a small phone, its lists go back under it, and it keeps the same shares.
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`${base}?view=gaps`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -303,6 +318,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     expect(overflow).toBe(false);
     const [, chartTop, , chartHeight] = await box(radar());
     expect((await box(page.getByRole("list", { name: "Level up next" })))[1]).toBeGreaterThanOrEqual(chartTop + chartHeight);
+    const narrow = await plot();
+    expect(Math.abs(narrow.share - 0.47), `plot share ${narrow.share}`).toBeLessThanOrEqual(0.01);
   });
 
   test("pricing shows Free, Plus and Pro, each paid tier with its own waitlist", async ({ page }) => {

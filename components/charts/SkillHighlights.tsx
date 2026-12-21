@@ -26,8 +26,9 @@ export function BagMarker() {
 }
 
 /**
- * `className` places the lists. The default gap above them parts them from the chart when they sit under it; beside
- * it, the same gap sets their top a little below the chart's title. The radar stacks both views' lists in one place.
+ * `className` places the lists. The default gap above them parts them from the chart when they sit under it, and
+ * beside it (the roadmap's Gaps from 64rem) starts them about level with the chart's title. When the radar offers
+ * After it stacks both views' lists in one place, and the gap comes from its wrapper instead of this default.
  */
 export function SkillHighlights({ up, bag, className = "mt-6" }: { up: string[]; bag: string[]; className?: string }) {
   if (up.length === 0 && bag.length === 0) return null;

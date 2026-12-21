@@ -31,10 +31,7 @@ import { groupsFor, statesFor, youLevel, type RadarSkill, type RadarView } from 
  */
 
 const MAX_LEVEL = 4;
-/**
- * Radius of the plot, as a share of the box width, leaving the rest for labels. Beside its lists the stylesheet
- * holds this and LABEL_AT as --radar-plot and --radar-label (app/globals.css), so it can draw the chart larger.
- */
+/** Radius of the plot, as a share of the box width, leaving the rest for labels. */
 const PLOT = 0.235;
 /** Where labels start, as a share of the box width from the centre. */
 const LABEL_AT = 0.275;
@@ -48,8 +45,9 @@ type Props = {
   note: string;
   /**
    * "stacked", the default (Home): the lists under the chart. "beside" (the roadmap's Gaps, which has the card's
-   * width to itself): from 64rem a larger chart with its lists in a column beside it, and stacked below that. The
-   * stylesheet places the plot and the labels for "beside" ([data-radar="beside"] in app/globals.css).
+   * width to itself): from 64rem the lists take a column beside the chart and the chart's box fills the rest, so the
+   * same shares draw the whole chart, labels too, a little larger. Below 64rem it is stacked. The layout is
+   * [data-radar="beside"] in app/globals.css.
    */
   layout?: "stacked" | "beside";
 };
@@ -101,7 +99,6 @@ function Room({ text, room, block = false }: { text: string; room: string; block
 }
 
 export function SkillRadar({ title, skills, showAfter, note, layout }: Props) {
-  const beside = layout === "beside";
   const id = useId();
   const [view, setView] = useState<RadarView>("now");
   // The switch needs JS, so it only appears once the page has hydrated.
@@ -149,7 +146,7 @@ export function SkillRadar({ title, skills, showAfter, note, layout }: Props) {
 
   return (
     // Stacked, the root has no attribute at all, so Home's chart is drawn as it was.
-    <div data-radar={layout}>
+    <div data-radar={layout === "beside" ? layout : undefined}>
       {showAfter && (
         <div className="min-h-9" data-hydrated={ready}>
           {ready && (
@@ -186,8 +183,7 @@ export function SkillRadar({ title, skills, showAfter, note, layout }: Props) {
             ref={svg}
             viewBox="-100 -100 200 200"
             className="absolute overflow-visible"
-            // Beside its lists the stylesheet sizes it from --radar-plot.
-            style={beside ? undefined : { left: `${(0.5 - PLOT) * 100}%`, top: `${(0.5 - PLOT) * 100}%`, width: `${PLOT * 200}%`, height: `${PLOT * 200}%` }}
+            style={{ left: `${(0.5 - PLOT) * 100}%`, top: `${(0.5 - PLOT) * 100}%`, width: `${PLOT * 200}%`, height: `${PLOT * 200}%` }}
           >
             {/* Grid: a ring per level and a spoke per skill, recessive. */}
             {[1, 2, 3, 4].map((level) => (
@@ -281,10 +277,8 @@ export function SkillRadar({ title, skills, showAfter, note, layout }: Props) {
             // Each label is sized from where it starts, so it always ends inside the box.
             const at = (v: number) => 50 + v * LABEL_AT * 100;
             const side = cos > 0.25 ? "right" : cos < -0.25 ? "left" : "centre";
-            // Beside its lists the stylesheet places the label from its axis and side, by the same rule with --radar-label.
-            const style: React.CSSProperties = beside
-              ? ({ "--cos": cos, "--sin": sin } as React.CSSProperties)
-              : side === "right"
+            const style: React.CSSProperties =
+              side === "right"
                 ? { left: `${at(cos)}%`, width: `${99 - at(cos)}%`, top: `${at(sin)}%`, transform: "translateY(-50%)" }
                 : side === "left"
                   ? { right: `${100 - at(cos)}%`, width: `${at(cos) - 1}%`, top: `${at(sin)}%`, transform: "translateY(-50%)" }
@@ -297,7 +291,6 @@ export function SkillRadar({ title, skills, showAfter, note, layout }: Props) {
                 key={p.skill}
                 data-axis={p.skill}
                 data-state={state}
-                data-side={beside ? side : undefined}
                 className={`absolute flex flex-col gap-1 leading-tight [overflow-wrap:anywhere] hyphens-auto ${
                   side === "right" ? "items-start text-left" : side === "left" ? "items-end text-right" : "items-center text-center"
                 }`}
