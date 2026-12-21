@@ -39,7 +39,8 @@ jobs:
   # took 34.9 minutes (26 Nov 2026), then 60. Ten shards until 27 Nov 2026, when shard 7 of ten spent 48.0 of its 60 minutes
   # on the portfolio editor's specs and twelve split them. They sit together again in shard 8 of twelve (phase2-referrals to
   # portfolio-joblinks), which ran 41 to 58 minutes of tests on 20 and 21 Dec 2026 against a mean shard of 27 to 30, and was
-  # cut off at 60 minutes in 6 of the 22 runs to 21 Dec. Shard 2 was cut off once, on a runner about 1.5 times slower.
+  # cut off at 60 minutes in 6 of the 22 runs to 21 Dec. Shard 2 runs long too (36 to 54 minutes in the saved runs since
+  # 17 Dec) and was cut off once, on 21 Dec, when its tests ran about 1.5 times slower than usual from start to end.
   # Fourteen shards would still keep most of those files together at today's counts, so the limit is 75 minutes since
   # 21 Dec 2026, and Playwright stops itself after 65 (--global-timeout below, with room for a slow setup): a long shard then
   # fails with its report uploaded and the tests it did not run listed, instead of being cancelled with nothing.
