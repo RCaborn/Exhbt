@@ -158,7 +158,7 @@ export default async function Home() {
           </div>
         </div>
         <div className={`${WRAP} pb-16 lg:pb-24`}>
-          <div className="mt-6 lg:mt-16">
+          <div className="mt-6">
             <LookPreview
               person={demoPortfolio.person}
               projects={demoHomeProjects()}
