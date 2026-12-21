@@ -13,8 +13,8 @@ const ON_INK_LINK = "font-semibold text-white underline decoration-graphite deco
 const PLACES = ["On your CV", "On LinkedIn, under Featured", "In your email signature"];
 
 /**
- * "An address that's yours." (decision 0033, beat five): the page's one ink band, with the made-up
- * person's address as its loudest line (AddressLine, the one component that draws an address) and the
+ * "An address that's yours." (decision 0033, beat five): the page's one ink band, with the example
+ * portfolio's address as its loudest line (AddressLine, the one component that draws an address) and the
  * three places the link goes. Astryx's MediaTheme says "this is a dark ground", so the theme turns
  * quiet text, links and the focus ring to their on-ink colours. Which plans have an address is read
  * from lib/entitlements.ts.
@@ -28,7 +28,8 @@ export function AddressBand({ username }: { username: string }) {
           <Heading level={2} id="address" color="secondary">
             An address that&rsquo;s yours.
           </Heading>
-          <div className="mt-4">
+          {/* The example address here and in the list is kept out of search snippets; the note under them is not (decision 0038). */}
+          <div data-nosnippet="" className="mt-4">
             <AddressLine username={username} tone="on-ink" size={1} />
           </div>
           <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
@@ -48,15 +49,15 @@ export function AddressBand({ username }: { username: string }) {
               {PLACES.map((place) => (
                 <li key={place} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-graphite py-3.5 last:border-b">
                   <Text color="secondary">{place}</Text>
-                  <span className="font-mono text-[1.0625rem] font-medium text-white">{host}</span>
+                  <span data-nosnippet="" className="font-mono text-[1.0625rem] font-medium text-white">{host}</span>
                 </li>
               ))}
             </ul>
           </div>
           <Text as="p" display="block" color="secondary" className="mt-8">
-            {host} is a made-up example.{" "}
+            {host} is shown here as an example. Alex McNeil is real, but the projects and numbers are made up.{" "}
             <Link href="/demo" className={ON_INK_LINK}>
-              Open her portfolio
+              Open the example portfolio
             </Link>
           </Text>
         </div>

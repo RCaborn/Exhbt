@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { demoExhbts } from "../lib/exhbt";
+import { chartsOf } from "../lib/exhbt/blocks";
 import { withoutFinish } from "./helpers";
 
 /*
@@ -19,6 +21,16 @@ const PAGES = [
 ] as const;
 
 const MARKS = ".xp-flow-arrow svg, [data-checks] .xp-tick svg, [data-chart] [role=img] > div > div > span:nth-child(2)";
+
+/**
+ * The rule that draws a chart's line from right to left, for a row whose line falls (its before dot's value sits on
+ * the dot's right: components/exhbt/BeforeAfterChart.tsx). It has something to move only while the example's graph has
+ * such a row. The example's graph rises on every row since Alex McNeil's exhbts came in (decision 0038), so on both
+ * pages this rule alone finds nothing, and its draw is not seen by any browser test.
+ */
+const FALLING_LINE =
+  '[data-example-parts][data-assemble] [data-chart] [role="img"] > div > div:has(> span:nth-child(3) > [class*="left-[calc(100%+6px)]"]) > span:nth-child(2)';
+const falls = chartsOf(demoExhbts[0]!.doc).some((c) => c.kind === "beforeAfter" && c.rows.some((r) => r.before > r.after));
 
 /** The picture now: each part's elements' opacities, how many of its marks have a box, and how many of those are not fully drawn. */
 const picture = (page: Page) =>
@@ -44,6 +56,13 @@ async function ready(page: Page, path: string) {
   await expect(page.locator("[data-example-parts]")).toHaveAttribute("data-assemble");
   await page.evaluate(() => scrollTo(0, 0));
 }
+
+/**
+ * Two frames, so that a read after a scroll sees what the scroll did. Safari's engine can still show the picture as an
+ * earlier scroll left it (21 Dec 2026: the read straight after the scroll to the picture's end found every mark drawn,
+ * as the scroll to the page's end in ready() had left them, and two frames later two ticks undrawn).
+ */
+const settle = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
 const whole = { undrawn: 0 };
 const allWhole = (parts: Record<string, number[]>) => Object.values(parts).flat().every((o) => o === 1);
@@ -106,7 +125,7 @@ test("each page has one picture, every rule that moves it finds what it moves, a
         .flatMap((r) => selectors(r.selectorText))
         .filter((s) => !s.includes(other) && document.querySelectorAll(s).length === 0);
     }, name);
-    expect(missing, path).toEqual([]);
+    expect(missing, path).toEqual(falls ? [] : [FALLING_LINE]);
     const elsewhere = await page.evaluate(
       () => document.getAnimations().filter((a) => a.timeline !== document.timeline && !(a.effect as KeyframeEffect | null)?.target?.closest("[data-example-parts]")).length,
     );
@@ -256,9 +275,11 @@ test("the picture is whole in print, under reduced motion, with its end on the s
     await page.emulateMedia({ media: "screen", reducedMotion: "no-preference" });
     // With the picture's end on the screen, every part has been in sight for longer than its range.
     await page.locator("[data-example-parts]").evaluate((f) => scrollTo(0, f.getBoundingClientRect().bottom + scrollY - innerHeight));
+    await settle(page);
     await expect.poll(async () => allWhole((await picture(page)).parts), `${path} with its end on the screen`).toBe(true);
     expect(await picture(page), `${path} with its end on the screen`).toMatchObject(whole);
     await page.locator("[data-example-parts]").evaluate((f) => scrollTo(0, f.getBoundingClientRect().bottom + scrollY + 120));
+    await settle(page);
     await expect.poll(async () => allWhole((await picture(page)).parts), `${path} scrolled past`).toBe(true);
     expect(await picture(page), `${path} scrolled past`).toMatchObject(whole);
   }

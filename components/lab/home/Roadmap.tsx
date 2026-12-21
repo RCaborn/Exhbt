@@ -10,8 +10,8 @@ import type { SkillLevel } from "@/lib/ai/schemas";
 import { radarSkills } from "@/lib/roadmap/skills";
 
 /**
- * The made-up graduate's skills against a junior data analyst job, as the live home page draws
- * them (components/home/SkillsGapExample.tsx keeps the same figures, which aren't exported).
+ * The made-up graduate's skills against a junior data analyst job: the lab's own figures. Home's
+ * skills-gap example (components/home/SkillsGapExample.tsx) keeps its own and exports none.
  * Fixed example data, labelled as such: no claim about real people.
  */
 const AMARA: SkillLevel[] = [

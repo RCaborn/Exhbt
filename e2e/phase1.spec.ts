@@ -37,33 +37,33 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     const heroBottom = (await page.getByRole("button", { name: "Build your exhbt" }).boundingBox())!;
     expect((await example.boundingBox())!.y).toBeGreaterThan(heroBottom.y + heroBottom.height);
     await expect(example.locator("[data-exhbt-page]")).toHaveCount(1);
-    await expect(example.getByText(`${portfolioHost("amara")}/gp-reminders`)).toBeVisible();
+    await expect(example.getByText(`${portfolioHost("alex-mcneil")}/small-planets`)).toBeVisible();
     await expect(page.locator("#example-portfolio, [data-catalogue]")).toHaveCount(0);
     await expect(page.getByText(/EX·\d/)).toHaveCount(0);
-    await expect(example.getByRole("link", { name: "Open this exhbt" })).toHaveAttribute("href", "/demo/gp-reminders");
+    await expect(example.getByRole("link", { name: "Open this exhbt" })).toHaveAttribute("href", "/demo/small-planets");
     await expect(example.getByRole("link", { name: "How an exhbt is put together" })).toHaveAttribute("href", "/what-is-an-exhbt");
   });
 
-  test("home: an example skills chart, labelled as fictional, with its data in a table", async ({ page }) => {
+  test("home: an example skills chart, labelled as an example, with its data in a table", async ({ page }) => {
     await page.goto("/");
     const section = page.locator("section[aria-labelledby=gaps-example]");
     await expect(section.getByRole("heading", { level: 2 })).toBeVisible();
-    await expect(section.getByText("Example: Amara is fictional.")).toBeVisible();
+    await expect(section.getByText("Example: Alex is real, but the target job and these levels are made up.")).toBeVisible();
     // One radar, not two. Its table holds Now, After the projects and what the job asks for.
     await expect(section.getByRole("table")).toHaveCount(1);
-    const table = section.getByRole("table", { name: /Amara/ });
+    const table = section.getByRole("table", { name: /Alex/ });
     await expect(table.getByRole("row", { name: "Skill Now After the projects What the job asks for" })).toBeAttached();
-    await expect(table.getByRole("row", { name: "Dashboards 0 of 4 2 of 4 2 of 4" })).toBeAttached();
-    // Statistics isn't covered by a project, so it stays where it is.
-    await expect(table.getByRole("row", { name: "Statistics 2 of 4 2 of 4 3 of 4" })).toBeAttached();
+    await expect(table.getByRole("row", { name: "SQL 0 of 4 2 of 4 2 of 4" })).toBeAttached();
+    // A/B testing isn't covered by a project, so it stays where it is.
+    await expect(table.getByRole("row", { name: "A/B testing 0 of 4 0 of 4 2 of 4" })).toBeAttached();
 
     // Now: everything short of the job is listed, biggest shortfall first, then what already meets it.
-    expect(await listItems(section.getByRole("list", { name: "Level up next" }))).toEqual(["SQL", "Dashboards", "Data visualisation", "Statistics"]);
-    expect(await listItems(section.getByRole("list", { name: "In the bag" }))).toEqual(["Python", "Excel"]);
-    // After the projects, only Statistics is still short.
+    expect(await listItems(section.getByRole("list", { name: "Level up next" }))).toEqual(["SQL", "A/B testing", "Cloud tools"]);
+    expect(await listItems(section.getByRole("list", { name: "In the bag" }))).toEqual(["Statistics", "Machine learning", "Python"]);
+    // After the projects, only A/B testing is still short.
     await section.getByRole("button", { name: "After the projects" }).click();
-    expect(await listItems(section.getByRole("list", { name: "Level up next" }))).toEqual(["Statistics"]);
-    expect(await listItems(section.getByRole("list", { name: "In the bag" }))).toEqual(["Python", "SQL", "Data visualisation", "Excel", "Dashboards"]);
+    expect(await listItems(section.getByRole("list", { name: "Level up next" }))).toEqual(["A/B testing"]);
+    expect(await listItems(section.getByRole("list", { name: "In the bag" }))).toEqual(["Statistics", "Machine learning", "Python", "SQL", "Cloud tools"]);
     // No numbers on the chart.
     await expect(section.getByText(/\b(now|job|you) \d\b|\d → \d/)).toHaveCount(0);
   });
@@ -71,13 +71,13 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
   test("demo portfolio: the real portfolio home, and a card opens the full exhbt with its flowchart", async ({ page }) => {
     await page.goto("/demo");
     await expect(page.getByText("Example portfolio.")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1, name: "Amara Okafor" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Alex McNeil" })).toBeVisible();
     await expect(page.locator("[data-portfolio-home]")).toHaveCount(1);
-    await expect(page.getByText(portfolioHost("amara"), { exact: true })).toBeVisible();
-    await page.getByRole("link", { name: /Can open NHS data forecast A&E/ }).click();
-    await expect(page).toHaveURL(/\/demo\/ae-forecast$/);
+    await expect(page.getByText(portfolioHost("alex-mcneil"), { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: /Can a heat-loss model sharpen next-day forecasts/ }).click();
+    await expect(page).toHaveURL(/\/demo\/power-demand$/);
     await expect(page.getByText("Example exhbt.")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1, name: /Can open NHS data forecast A&E/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /Can a heat-loss model sharpen next-day forecasts/ })).toBeVisible();
     await expect(page.getByRole("list", { name: "Methodology" }).getByRole("listitem")).toHaveCount(5);
   });
 
@@ -90,9 +90,10 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByRole("complementary", { name: "Made with exhbt" })).toHaveCount(0);
 
     // The full exhbt leads back to the portfolio, and its check explains itself on the employer guide.
-    await page.goto("/demo/ae-forecast");
+    await page.goto("/demo/power-demand");
     await expect(page.locator("article [data-catalogue]")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "All of Amara's work" }).first()).toHaveAttribute("href", "/demo");
+    // In the plain words: the example names Alex only in the words Alex approved (decision 0038).
+    await expect(page.getByRole("link", { name: "All the work" }).first()).toHaveAttribute("href", "/demo");
     await page.getByRole("link", { name: /Checked by exhbt/ }).click();
     await expect(page).toHaveURL(/\/how-to-read-an-exhbt#checks$/);
     await expect(page.locator("#checks")).toBeInViewport();

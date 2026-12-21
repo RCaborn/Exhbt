@@ -7,7 +7,7 @@ import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { ProjectView } from "@/components/portfolio/ProjectView";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
-import { demoHomeProjects, demoPortfolio } from "@/lib/exhbt";
+import { fictionalHomeProjects, fictionalPortfolio } from "@/lib/exhbt/fictional";
 import { portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 import { Frame } from "../Frame";
@@ -88,7 +88,7 @@ export function HeroPage({ live, moves }: { live: boolean; moves: boolean }) {
         label={
           me.yours
             ? `A preview of a portfolio home page with your name, ${me.name}, at ${host}, filled with made-up example projects`
-            : `${demoPortfolio.person.name}'s portfolio home page, a made-up example: her name, her intro and her best piece of work`
+            : `${fictionalPortfolio.person.name}'s portfolio home page, a made-up example: her name, her intro and her best piece of work`
         }
         page="hl-hero-page"
         live={live}
@@ -99,7 +99,7 @@ export function HeroPage({ live, moves }: { live: boolean; moves: boolean }) {
               <div {...lookAttrs(DEFAULT_THEME)} style={themeStyle(DEFAULT_THEME)} className="bg-[var(--pf-ground)] p-8 text-[color:var(--pf-ink)]">
                 <ProjectView
                   doc={shown.doc}
-                  owner={{ name: me.person.name, photoUrl: null, bio: demoPortfolio.person.headline, homeHref: "/demo" }}
+                  owner={{ name: me.person.name, photoUrl: null, bio: fictionalPortfolio.person.headline, homeHref: "/demo" }}
                   evidenceUrl="#"
                   checkedOn={shown.checkedOn}
                   headingLevel="h2"
@@ -109,10 +109,10 @@ export function HeroPage({ live, moves }: { live: boolean; moves: boolean }) {
               <PortfolioHome
                 person={me.person}
                 theme={DEFAULT_THEME}
-                projects={demoHomeProjects()}
+                projects={fictionalHomeProjects()}
                 featuredId={null}
                 sections={["featured"]}
-                tiles={demoPortfolio.tiles}
+                tiles={fictionalPortfolio.tiles}
               />
             )}
           </div>

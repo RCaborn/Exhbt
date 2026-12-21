@@ -5,7 +5,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { MediaTheme } from "@astryxdesign/core/theme";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
-import { demoHomeProjects, demoPortfolio } from "@/lib/exhbt";
+import { fictionalHomeProjects, fictionalPortfolio } from "@/lib/exhbt/fictional";
 import { portfolioHost } from "@/lib/hosts";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 import { Frame } from "../Frame";
@@ -48,7 +48,7 @@ export function Close() {
               label={
                 me.yours
                   ? `A preview of a portfolio home page with your name, ${me.name}, filled with made-up example projects`
-                  : `${demoPortfolio.person.name}'s portfolio home page, a made-up example`
+                  : `${fictionalPortfolio.person.name}'s portfolio home page, a made-up example`
               }
               page="hl-close-page"
               crop="hl-close-crop"
@@ -56,10 +56,10 @@ export function Close() {
               <PortfolioHome
                 person={me.person}
                 theme={DEFAULT_THEME}
-                projects={demoHomeProjects()}
+                projects={fictionalHomeProjects()}
                 featuredId={null}
                 sections={["featured"]}
-                tiles={demoPortfolio.tiles}
+                tiles={fictionalPortfolio.tiles}
               />
             </Frame>
           </div>

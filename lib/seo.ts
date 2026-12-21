@@ -15,7 +15,7 @@ import { LEGAL_UPDATED } from "./legal";
 export const SITE_ORIGIN = `https://${MARKETING_HOST}`;
 export const SITE_NAME = "Exhbt";
 
-/** Every marketing page that is for search engines. */
+/** Every marketing page with its own address, words and link preview. One marked `noindex` stays out of search. */
 export type MarketingKey =
   | "home"
   | "what-is-an-exhbt"
@@ -36,6 +36,11 @@ type MarketingPage = {
   card: { headline: string; sub: string };
   /** ISO date the page last changed, where one is recorded. */
   lastmod?: string;
+  /**
+   * Kept out of search results: the page, and every page under its entry (the `path` of `over` in marketingMetadata),
+   * says noindex, and the sitemap leaves it out. Its description and link preview stay, for a link someone shares.
+   */
+  noindex?: true;
 };
 
 export const HOME_TITLE = "Exhbt: your own website, built from your projects";
@@ -73,11 +78,13 @@ export const MARKETING_PAGES: Record<MarketingKey, MarketingPage> = {
     description: "A short guide for hiring managers and careers staff: what each part of an exhbt shows and how to read it. Free, no account needed.",
     card: { headline: "How to read an exhbt", sub: "A guide for hiring managers and careers staff" },
   },
+  // The example portfolio, under a real name with made-up work (decision 0038): kept out of search, with /demo/<slug>.
   demo: {
     path: "/demo",
     title: "Demo portfolio",
-    description: "A fictional graduate's portfolio, to show what an employer sees. The person, the address and the projects are made up.",
-    card: { headline: "A demo portfolio", sub: "What an employer sees. The person is fictional." },
+    description: "An example portfolio, to show what an employer sees. Alex McNeil and the physics degree are real; everything else is made up.",
+    card: { headline: "A demo portfolio", sub: "What an employer sees. The projects and numbers are made up." },
+    noindex: true,
   },
   "legal-privacy": {
     path: "/legal/privacy",
@@ -122,8 +129,9 @@ export function pricingDescription(sell: boolean, maxExtra: string): string {
 }
 
 /**
- * The full metadata for a marketing page: canonical, description, Open Graph and Twitter card.
- * `over` replaces the table's words (a dynamic description) or the address (a page under one entry).
+ * The full metadata for a marketing page: canonical, description, Open Graph and Twitter card, and noindex for an
+ * entry kept out of search. `over` replaces the table's words (a dynamic description) or the address (a page under
+ * one entry).
  */
 export function marketingMetadata(key: MarketingKey, over: { title?: string; description?: string; path?: string } = {}): Metadata {
   const page = MARKETING_PAGES[key];
@@ -138,12 +146,17 @@ export function marketingMetadata(key: MarketingKey, over: { title?: string; des
     alternates: { canonical: url },
     openGraph: { type: "website", url, siteName: SITE_NAME, locale: "en_GB", title: shown, description, images: [image] },
     twitter: { card: "summary_large_image", title: shown, description, images: [image] },
+    // Out of search, said as the app's own pages say it. Next replaces `robots` for the page, so in the private preview
+    // this stands in for the root layout's, and the X-Robots-Tag header (next.config.ts) still says noindex, nofollow.
+    ...(page.noindex ? { robots: { index: false } } : {}),
   };
 }
 
-/** The sitemap entries for the marketing pages (app/sitemap.ts adds the demo exhbts). */
+/** The sitemap entries for the marketing pages, leaving out those kept out of search (`noindex`). */
 export const marketingSitemapPages = () =>
-  (Object.values(MARKETING_PAGES) as MarketingPage[]).map((p) => ({ url: marketingUrl(p.path), ...(p.lastmod ? { lastModified: p.lastmod } : {}) }));
+  (Object.values(MARKETING_PAGES) as MarketingPage[])
+    .filter((p) => !p.noindex)
+    .map((p) => ({ url: marketingUrl(p.path), ...(p.lastmod ? { lastModified: p.lastmod } : {}) }));
 
 /* ---------- portfolios ---------- */
 

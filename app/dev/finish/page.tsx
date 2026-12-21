@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "The finish", robots: { index: false,
 export const dynamic = "force-dynamic";
 
 /*
- * The finish (components/finish, decision 0033's fourth) in each of its states, on the demo person's first exhbt.
+ * The finish (components/finish, decision 0033's fourth) in each of its states, on a made-up person's first exhbt (./sample.ts).
  * One state to a page (?state=), so each has its one green button. ?form=sheet or ?form=dialog forces the form
  * the finish takes; without it a window under 640px gets the bottom sheet.
  *

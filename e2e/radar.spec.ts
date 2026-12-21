@@ -17,12 +17,12 @@ test.describe("skill radar", () => {
     // Six axes, six labels, each with one marker (a tick or an arrow) and its name.
     for (const axis of await axes.all()) await expect(axis.locator(":scope > span[aria-hidden]")).toHaveCount(1);
     expect(await states(page)).toEqual([
-      "SQL:below",
-      "Data visualisation:below",
-      "Statistics:below",
-      "Excel:meets",
+      "Machine learning:meets",
       "Python:meets",
-      "Dashboards:below",
+      "Statistics:meets",
+      "SQL:below",
+      "A/B testing:below",
+      "Cloud tools:below",
     ]);
     // The lists hold every axis once between them.
     const up = await section(page).getByRole("list", { name: "Level up next" }).getByRole("listitem").count();
@@ -47,12 +47,12 @@ test.describe("skill radar", () => {
     expect(await section(page).locator("polygon[data-series=job]").getAttribute("points")).toBe(job);
     expect(await states(page)).not.toEqual(nowStates);
     expect(await states(page)).toEqual([
-      "SQL:meets",
-      "Data visualisation:meets",
-      "Statistics:below",
-      "Excel:meets",
+      "Machine learning:meets",
       "Python:meets",
-      "Dashboards:meets",
+      "Statistics:meets",
+      "SQL:meets",
+      "A/B testing:below",
+      "Cloud tools:meets",
     ]);
     await expect(section(page).getByText("If you do the suggested projects.")).toBeVisible();
 
@@ -64,17 +64,17 @@ test.describe("skill radar", () => {
 
   test("the hidden table holds now, after and the job's level whichever view shows", async ({ page }) => {
     await page.goto("/");
-    const table = section(page).getByRole("table", { name: /Amara/ });
+    const table = section(page).getByRole("table", { name: /Alex/ });
     const rows = async () => table.getByRole("row").allTextContents();
     const before = await rows();
     expect(before[0]).toMatch(/Skill\s*Now\s*After the projects\s*What the job asks for/);
     expect(before.slice(1)).toEqual([
-      "SQL1 of 44 of 44 of 4",
-      "Data visualisation2 of 43 of 43 of 4",
-      "Statistics2 of 42 of 43 of 4",
-      "Excel2 of 42 of 42 of 4",
-      "Python3 of 43 of 42 of 4",
-      "Dashboards0 of 42 of 42 of 4",
+      "Machine learning3 of 43 of 43 of 4",
+      "Python3 of 43 of 43 of 4",
+      "Statistics3 of 43 of 42 of 4",
+      "SQL0 of 42 of 42 of 4",
+      "A/B testing0 of 40 of 42 of 4",
+      "Cloud tools0 of 41 of 41 of 4",
     ]);
     await section(page).getByRole("button", { name: "After the projects" }).click();
     expect(await rows()).toEqual(before);

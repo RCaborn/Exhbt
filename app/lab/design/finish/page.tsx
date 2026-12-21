@@ -13,7 +13,7 @@ import { exhbtOf, lookOf, sample } from "@/components/lab/samples";
 import { labGate, labMetadata } from "@/components/lab/server";
 import { ProjectCard } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
-import { demoHomeProjects } from "@/lib/exhbt";
+import { fictionalHomeProjects } from "@/lib/exhbt/fictional";
 import { exhbtSummary } from "@/lib/exhbt/blocks";
 import { headlineFor } from "@/lib/exhbt/headline";
 import { liveLine } from "@/lib/exhbt/publish-words";
@@ -24,7 +24,7 @@ import "@/components/lab/finish/finish.css";
 
 export const generateMetadata = labMetadata("Finish");
 
-/** The exhbt the finish publishes: the sample person's first, the one Home pictures. */
+/** The exhbt the finish publishes: the made-up person's first (lib/exhbt/fictional.ts). */
 const SLUG = "gp-reminders";
 
 /** Back on the portfolio: three of her tiles, the one just published first, as she ordered them. */
@@ -98,7 +98,7 @@ export default async function LabFinish({ searchParams }: { searchParams: Promis
   let stage: React.ReactNode;
   if (state === "portfolio") {
     const theme = lookOf();
-    const projects = demoHomeProjects();
+    const projects = fictionalHomeProjects();
     const tiles = TILES.map(({ slug, status }): LandingTile => {
       const p = projects.find((x) => x.id === slug || x.href?.endsWith(`/${slug}`)) ?? projects[0]!;
       // Not a link here: in the stand-in a tile opens nothing.

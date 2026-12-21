@@ -14,7 +14,9 @@
 // A change a person has signed off may edit a protected file, and it edits this script to say so: it lists each file
 // in ALLOWED below, with the reason and the commit whose copy of the file was signed off. The clean-up (brief L) is one
 // such change. The founder signed off another on 16 Dec 2026: the foot links and the job-link label on visitors' pages
-// (decision 0031, amended 17 Dec 2026).
+// (decision 0031, amended 17 Dec 2026). And a third on 17 Dec 2026: the goldens of the example portfolio, recorded
+// again once its person became Alex McNeil (decision 0038), and four of them once more when the example's exhbt pages
+// stopped naming Alex in words Alex had not approved.
 import { execFileSync } from "node:child_process";
 
 /**
@@ -48,6 +50,40 @@ const FOOT_LINK_GOLDENS = [
   "sparse-studio", "what-is-an-exhbt",
 ];
 
+/**
+ * The goldens that draw the example portfolio, recorded again once its person became Alex McNeil, with made-up
+ * projects and the approved note beside every set of ticks (decision 0038): the /demo page and Home's look pictures.
+ * What is an exhbt no longer draws a portfolio (decision 0037), so its golden is not one of them and stays as main has it. The copies signed off are those recorded in 76f354ea. The four /demo/<slug>
+ * exhbt goldens were first recorded there too, and are held to a later copy (EXAMPLE_SIDEBAR).
+ * @type {Allowance}
+ */
+const EXAMPLE_PERSON = {
+  why: "the example portfolio's goldens, recorded again for its new person (decision 0038); signed off by the founder, who asked on 16 Dec 2026 for the site's examples to be Alex McNeil's and said on 17 Dec 2026 'Alex approved it'",
+  at: "76f354eabcf1bb001625960ea06449102e0f2855",
+};
+/** The portfolio goldens recorded again for EXAMPLE_PERSON. Each name is exactly two files: its .boxes.json and its .html. */
+const EXAMPLE_PERSON_GOLDENS = [
+  "demo", "home-look-bloom", "home-look-classic", "home-look-exhbt", "home-look-ledger", "home-look-mono",
+  "home-look-night", "home-look-notebook", "home-look-studio",
+];
+/**
+ * The exhbt goldens (e2e/layout-parity.spec.ts, decision 0027) of the four example exhbts, new under their new slugs.
+ * This script does not guard e2e/golden/ outside portfolio/, so they would pass unlisted; listed, each is held to the
+ * copy signed off, as the portfolio goldens are. The old slugs' goldens were deleted, and a deleted file is not listed.
+ */
+const EXAMPLE_PERSON_EXHBTS = ["small-planets", "power-demand", "volunteer-rota", "galaxy-distances"];
+/**
+ * The goldens of EXAMPLE_PERSON_EXHBTS, recorded again once the example's exhbt pages named Alex only in words Alex
+ * approved: the sidebar's label and its button say "About this work" and "All the work" (decision 0038). Each .html
+ * changed in those three places alone, and each .boxes.json is the copy it was at 76f354ea. The copies signed off are
+ * those in 87a3d0fc.
+ * @type {Allowance}
+ */
+const EXAMPLE_SIDEBAR = {
+  why: "the example exhbts' goldens, recorded again when their sidebar stopped naming Alex in words Alex had not approved (decision 0038); signed off by the founder, who asked on 16 Dec 2026 for the site's examples to be Alex McNeil's and said on 17 Dec 2026 'Alex approved it'",
+  at: "87a3d0fc64a14777bf2365da1aa5e248b9e27613",
+};
+
 /** @type {Map<string, Allowance>} */
 const ALLOWED = new Map([
   ["app/(portfolio)/p/[username]/page.tsx", FOOT_LINKS],
@@ -56,6 +92,18 @@ const ALLOWED = new Map([
   ...FOOT_LINK_GOLDENS.flatMap((name) =>
     [`e2e/golden/portfolio/${name}.boxes.json`, `e2e/golden/portfolio/${name}.html`].map(
       (path) => /** @type {[string, Allowance]} */ ([path, FOOT_LINKS]),
+    ),
+  ),
+  // After FOOT_LINKS on purpose: all nine names are in FOOT_LINK_GOLDENS too, whose copies are on main now, and in a Map
+  // a later entry for a path takes the place of an earlier one, so these are the copies signed off.
+  ...EXAMPLE_PERSON_GOLDENS.flatMap((name) =>
+    [`e2e/golden/portfolio/${name}.boxes.json`, `e2e/golden/portfolio/${name}.html`].map(
+      (path) => /** @type {[string, Allowance]} */ ([path, EXAMPLE_PERSON]),
+    ),
+  ),
+  ...EXAMPLE_PERSON_EXHBTS.flatMap((slug) =>
+    [`e2e/golden/demo-${slug}.boxes.json`, `e2e/golden/demo-${slug}.html`].map(
+      (path) => /** @type {[string, Allowance]} */ ([path, EXAMPLE_SIDEBAR]),
     ),
   ),
 ]);

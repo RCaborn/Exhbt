@@ -18,7 +18,7 @@ const MISSING = "/no-such-page-a11y-check";
  * fade axe measures its label at 2.83:1). Endless ones (the bars that run while a roadmap or its ideas are written) are
  * not waited for: they carry no text to measure. Nor is one tied to the scroll inside [data-example-parts] (the example
  * exhbt on Home and on What is an exhbt, decision 0036): at the top of the page it waits for a scroll that never comes,
- * and what it holds back stays in the page for a screen reader (the same exhbt is scanned whole on /demo/gp-reminders,
+ * and what it holds back stays in the page for a screen reader (the same exhbt is scanned whole on /demo/small-planets,
  * and in e2e/example-parts.spec.ts). One tied to the scroll anywhere else is waited for, as before.
  */
 async function scanPage(page: Page) {
@@ -73,10 +73,10 @@ const PUBLIC = [
   "/roadmap/new",
   "/start",
   "/demo",
-  "/demo/gp-reminders",
-  "/demo/ae-forecast",
-  "/demo/bed-dashboard",
-  "/demo/study-habits",
+  "/demo/small-planets",
+  "/demo/power-demand",
+  "/demo/volunteer-rota",
+  "/demo/galaxy-distances",
 ];
 
 /**
@@ -84,7 +84,7 @@ const PUBLIC = [
  * are the ones a student meets first on a phone (home, pricing, the builder), the page with the enquiry form, and an
  * exhbt as an employer opens it.
  */
-const ON_A_PHONE = ["/", "/pricing", "/universities", "/roadmap/new", "/demo/gp-reminders"];
+const ON_A_PHONE = ["/", "/pricing", "/universities", "/roadmap/new", "/demo/small-planets"];
 
 test.describe("Accessibility (WCAG 2.2 AA, automated)", () => {
   for (const path of PUBLIC) {

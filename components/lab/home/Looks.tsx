@@ -8,7 +8,7 @@ import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Text } from "@astryxdesign/core/Text";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { headingFamily } from "@/components/portfolio/themeFonts";
-import { demoHomeProjects, demoPortfolio } from "@/lib/exhbt";
+import { fictionalHomeProjects, fictionalPortfolio } from "@/lib/exhbt/fictional";
 import { ENTITLEMENTS, PLAN_NAMES } from "@/lib/entitlements";
 import { portfolioHost } from "@/lib/hosts";
 import { DEFAULT_THEME, PORTFOLIO_THEMES } from "@/lib/portfolio-themes";
@@ -45,8 +45,9 @@ type WithTransitions = Document & {
  * At restrained, with Motion off or reduced motion: nothing is pinned, nothing follows the scroll
  * and nothing cross-fades. The radios are the control.
  *
- * The page keeps the live home page's props (her page, `sections={["featured"]}`), and the radios
- * are named `home-look`, so a promoted page can still be pictured look by look (e2e parity spec).
+ * The page takes the live home page's props (`sections={["featured"]}`, with the lab's made-up person
+ * where Home has the demo's), and the radios are named `home-look`, so a promoted page can still be
+ * pictured look by look (e2e parity spec).
  */
 export function Looks() {
   const { level, moves } = useLab();
@@ -157,10 +158,10 @@ export function Looks() {
                   <PortfolioHome
                     person={me.person}
                     theme={look}
-                    projects={demoHomeProjects()}
+                    projects={fictionalHomeProjects()}
                     featuredId={null}
                     sections={["featured"]}
-                    tiles={demoPortfolio.tiles}
+                    tiles={fictionalPortfolio.tiles}
                   />
                 </AspectRatio>
               </Frame>

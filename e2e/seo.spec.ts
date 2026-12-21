@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { demoExhbts } from "../lib/exhbt";
 import { MARKETING_HOST, portfolioHost } from "../lib/hosts";
-import { MARKETING_PAGES, jobTitleFrom, serialiseJsonLd, sitemapXml, type MarketingKey } from "../lib/seo";
+import { MARKETING_PAGES, jobTitleFrom, marketingMetadata, marketingSitemapPages, serialiseJsonLd, sitemapXml, type MarketingKey } from "../lib/seo";
 
 /**
  * Search and link previews: canonical, Open Graph, Twitter and JSON-LD on the home page, a portfolio
@@ -106,7 +107,7 @@ test.describe("marketing pages", () => {
     expect(descriptions.size).toBe(keys.length);
   });
 
-  test("a demo exhbt has its own canonical, and its description says the person is made up", async ({ request }) => {
+  test("a demo exhbt has its own canonical, and its description says the project and numbers are made up", async ({ request }) => {
     const html = await (await request.get("/demo")).text();
     const href = /href="(\/demo\/[a-z0-9-]+)"/.exec(html)?.[1];
     expect(href).toBeTruthy();
@@ -114,8 +115,26 @@ test.describe("marketing pages", () => {
     expect(canonical(page)).toBe(`https://${MARKETING_HOST}${href}`);
     expect(meta(page, "og:image")).toBe(`https://${MARKETING_HOST}/og/demo.png`);
     // In search results and link previews too (audit H13).
-    expect(meta(page, "description")).toMatch(/^Example exhbt by a made-up person\. \S/);
+    expect(meta(page, "description")).toMatch(/^Example: Alex McNeil is real; the project and numbers are made up\. \S/);
     expect(meta(page, "og:description")).toBe(meta(page, "description"));
+  });
+
+  test("the example portfolio and its exhbts are kept out of search in either build, and say what is made up", async ({ request }) => {
+    // Decision 0038: Alex McNeil is real and the work is made up, so /demo and /demo/<slug> say noindex whether or not
+    // the site is public. The page's robots replaces the root layout's, so in the private preview it is "noindex" too.
+    expect(marketingMetadata("demo").robots).toEqual({ index: false });
+    expect(marketingMetadata("home").robots).toBeUndefined();
+    expect(marketingSitemapPages().filter((p) => p.url.includes("/demo"))).toEqual([]);
+    // The words Alex approved, in search results and on the link preview's card.
+    expect(MARKETING_PAGES.demo.description).toBe(
+      "An example portfolio, to show what an employer sees. Alex McNeil and the physics degree are real; everything else is made up.",
+    );
+    expect(MARKETING_PAGES.demo.card.sub).toBe("What an employer sees. The projects and numbers are made up.");
+    for (const path of ["/demo", ...demoExhbts.map((e) => `/demo/${e.slug}`)]) {
+      const html = await (await request.get(path)).text();
+      expect(meta(html, "robots"), path).toBe("noindex");
+      if (path === "/demo") expect(meta(html, "description"), path).toBe(MARKETING_PAGES.demo.description);
+    }
   });
 
   test("the preview images are PNGs, 1200 wide, and only exist for known pages", async ({ request }) => {
@@ -139,6 +158,8 @@ test.describe("marketing pages", () => {
     expect(xml).toMatch(new RegExp(`<loc>https://${MARKETING_HOST.replace(/\./g, "\\.")}/legal/privacy</loc>\\s*<lastmod>2026-\\d\\d-\\d\\d</lastmod>`));
     expect(xml).not.toContain("/start");
     expect(xml).not.toContain("/roadmap");
+    // The example portfolio is kept out of search (decision 0038).
+    expect(xml).not.toContain("/demo");
   });
 
   test("robots.txt on www points at the sitemap (public build) or blocks everything (preview)", async ({ request }) => {

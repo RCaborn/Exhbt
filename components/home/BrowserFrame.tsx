@@ -12,10 +12,24 @@ const SHADOWS = {
  * `shadow`: the pack shadow unless asked for the work shadow, which is the work in its frame on a
  * marketing page only (decision 0035; `Preview` asks for it there). The app's screens that show the
  * frame (choosing how to add an exhbt, billing) keep the pack shadow.
+ *
+ * `nosnippet`: Google's data-nosnippet on the frame, so Google leaves its address and the page in it out of search
+ * snippets (decision 0038). `Preview` asks for it, because every Preview is a picture of an example. It is off unless
+ * asked for: billing draws the frame round the person's own address.
  */
-export function BrowserFrame({ url, shadow = "pack", children }: { url: string; shadow?: keyof typeof SHADOWS; children: React.ReactNode }) {
+export function BrowserFrame({
+  url,
+  shadow = "pack",
+  nosnippet = false,
+  children,
+}: {
+  url: string;
+  shadow?: keyof typeof SHADOWS;
+  nosnippet?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className={`overflow-hidden rounded-[var(--radius)] border border-line bg-surface ${SHADOWS[shadow]}`}>
+    <div data-nosnippet={nosnippet ? "" : undefined} className={`overflow-hidden rounded-[var(--radius)] border border-line bg-surface ${SHADOWS[shadow]}`}>
       <div className="flex items-center gap-3 border-b border-line bg-mist px-3.5 py-2.5">
         <div className="flex gap-1.5" aria-hidden>
           <span className="size-2.5 rounded-full bg-field" />

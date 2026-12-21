@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { JOB_LINKS_LIVE } from "../lib/entitlements";
-import { demoExhbts, demoOwner } from "../lib/exhbt";
+import { demoExhbts, demoNotes, demoOwner } from "../lib/exhbt";
 
 /**
  * The employer guide, where every "Checked by exhbt" link lands (audit H2, Y3, H13, H16): its example is today's
- * exhbt page and is said to be made up, and the words say what each tick rests on and what an exhbt doesn't tell you.
+ * exhbt page, with what in it is real and what is made up said above it and beside its ticks (decision 0038), and the
+ * words say what each tick rests on and what an exhbt doesn't tell you.
  */
 test("the employer guide draws today's exhbt page and says what the checks mean", async ({ page }) => {
   await page.goto("/how-to-read-an-exhbt");
@@ -13,7 +14,8 @@ test("the employer guide draws today's exhbt page and says what the checks mean"
   await expect(page.locator("[data-exhbt-page]")).toHaveCount(1);
   await expect(page.locator("[data-exhbt-page]").getByRole("heading", { level: 2, name: demoExhbts[0]!.doc.title })).toBeVisible();
   await expect(page.getByText(/EX·\d/)).toHaveCount(0);
-  await expect(page.getByText(`The example below is made up: ${demoOwner.name} and the project are invented`)).toBeVisible();
+  await expect(page.getByText(`The example below shows what an exhbt looks like. ${demoOwner.name} is real, but the project, its numbers and its checks are made up`)).toBeVisible();
+  await expect(page.locator("[data-exhbt-page] [data-checks-note]")).toHaveText(demoNotes.ticks);
 
   // What each tick rests on.
   const checks = page.locator("#checks");

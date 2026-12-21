@@ -9,7 +9,7 @@ import { labGate, labMetadata } from "@/components/lab/server";
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
 import { PortfolioHome, ProjectCard } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
-import { demoPortfolio } from "@/lib/exhbt";
+import { fictionalPortfolio } from "@/lib/exhbt/fictional";
 import { homeProject } from "@/lib/portfolio-home";
 import "@/components/lab/app/app.css";
 
@@ -20,7 +20,7 @@ function firstRunArt(words: ReturnType<typeof appWords>): FirstRunArt {
   const theme = lookOf();
   // A new account: no address yet (Free), so the page carries no address chip; her name only.
   const bare: PortfolioPerson = { username: null, name: words.person.name, headline: null, bio: null, location: null, lookingFor: null, photoUrl: null };
-  const filled: PortfolioPerson = { ...demoPortfolio.person, username: null };
+  const filled: PortfolioPerson = { ...fictionalPortfolio.person, username: null };
   const first = exhbtOf(words.firstRun.exampleSlug);
   // Her first exhbt on her page is a draft, so it sits in her work as a card: the band would say "checked".
   const work = [homeProject(first.slug, first.doc, null)];
@@ -59,7 +59,7 @@ function workArt(words: ReturnType<typeof appWords>): WorkArt {
   const band = (
     <PersonPage className="app-tile-page">
       <PortfolioHome
-        person={{ ...demoPortfolio.person }}
+        person={{ ...fictionalPortfolio.person }}
         theme={theme}
         projects={[homeProject(lead.slug, lead.doc, null)]}
         featuredId={null}

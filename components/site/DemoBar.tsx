@@ -1,8 +1,8 @@
 import { Button } from "@/components/ui/Button";
 
 /**
- * The wash bar that says a demo page is fictional, with "Get your own", which starts a portfolio: /portfolio asks a
- * signed-out visitor to log in or sign up and brings them back to it (brief 6c).
+ * The wash bar that says what on a demo page is real and what is made up, with "Get your own", which starts a
+ * portfolio: /portfolio asks a signed-out visitor to log in or sign up and brings them back to it (brief 6c).
  */
 export function DemoBar({ children }: { children: React.ReactNode }) {
   return (

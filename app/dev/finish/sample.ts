@@ -1,7 +1,7 @@
-import { demoExhbts, demoOwner } from "@/lib/exhbt";
+import { fictionalExhbts, fictionalOwner } from "@/lib/exhbt/fictional";
 
-/** The dev page's person and exhbt: the demo portfolio's owner and her first exhbt (lib/exhbt.ts). Fictional. */
-export const SAMPLE = { owner: demoOwner, exhbt: demoExhbts[0]! };
+/** The dev page's person and exhbt: the made-up owner and the first made-up exhbt of lib/exhbt/fictional.ts. */
+export const SAMPLE = { owner: fictionalOwner, exhbt: fictionalExhbts[0]! };
 
 /** Not found in production unless the build has EXHBT_LAB=1 (never set on the live Worker), as /dev/astryx is. */
 export const devEnabled = () => process.env.NODE_ENV !== "production" || process.env.EXHBT_LAB === "1";

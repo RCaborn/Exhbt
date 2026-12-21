@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ProjectView } from "@/components/portfolio/ProjectView";
-import { demoExhbts, demoOwner } from "@/lib/exhbt";
+import { demoExhbts, demoNotes, demoOwner } from "@/lib/exhbt";
 import { LIMITS } from "@/lib/exhbt/blocks";
 import { JOB_LINKS_LIVE } from "@/lib/entitlements";
 import { marketingMetadata } from "@/lib/seo";
@@ -69,8 +69,8 @@ export default function HowToRead() {
               so once you know the parts you can read any of them quickly. Free, and you never need an account.
             </p>
             <p className="mt-3 text-graphite">
-              The example below is made up: {demoOwner.name} and the project are invented, so there&rsquo;s no file to
-              open.
+              The example below shows what an exhbt looks like. Alex McNeil is real, but the project, its numbers and its
+              checks are made up, so there&rsquo;s no file to open.
             </p>
           </div>
         </div>
@@ -85,11 +85,14 @@ function Guide() {
   return (
     <div className="mx-auto max-w-[76rem] px-4 pb-24 sm:px-8">
       <div className="mt-14 grid gap-14 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-20">
-        <div className="min-w-0 rounded-[20px] border border-line bg-surface p-5 sm:p-6 lg:sticky lg:top-8 lg:self-start">
+        {/* The example is kept out of search snippets; the note above it is not (decision 0038). */}
+        <div data-nosnippet="" className="min-w-0 rounded-[20px] border border-line bg-surface p-5 sm:p-6 lg:sticky lg:top-8 lg:self-start">
           <ProjectView
             doc={example.doc}
             owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline }}
             checkedOn={example.checkedOn}
+            checksNote={demoNotes.ticks}
+            sidebarLabels="plain"
             headingLevel="h2"
           />
         </div>
