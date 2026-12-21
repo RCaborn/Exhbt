@@ -125,6 +125,8 @@ test.describe("Project ideas: loading and failure", () => {
     for (let i = 0; i < 4; i++) {
       await page.getByRole("button", { name: "Try again" }).click();
       await expect(failure(page)).toBeVisible();
+      // A run has begun on this page since the first press, so it's the failure that empties the hidden region here.
+      await expect(spoken(page)).toHaveText("");
     }
     await expect(failure(page)).toContainText("tried a few times");
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
