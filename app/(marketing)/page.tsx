@@ -138,19 +138,17 @@ export default async function Home() {
             which counts a scrollbar and would scroll the page sideways. */}
         <div className="[background-image:var(--exhbt-finish-ground)]">
           <div className={`${WRAP} pt-8 sm:pt-16 lg:pt-24`}>
-            {/* From lg the title runs the width in two lines at the larger opening size, with the paragraph and the
-                button in one row under it, so one line is plainly the loudest (decision 0033). Below lg nothing changes. */}
-            <div className="grid gap-y-5 lg:gap-y-8">
-              <h1 id="hero" className="display display-hero max-w-[14ch] lg:max-w-none">
+            <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-y-8">
+              <h1 id="hero" className="display max-w-[14ch]">
                 <span className="block">A website of your own</span>
-                <span className="mt-1 block sm:mt-3 lg:mt-0">built from your projects.</span>
+                <span className="mt-1 block sm:mt-3">built from your projects.</span>
               </h1>
-              <div className="lg:flex lg:items-center lg:gap-10">
+              <div className="lg:pb-2">
                 <Text as="p" display="block" type="large" color="secondary" className="max-w-[30rem]">
                   For students and graduates. Each project becomes an exhbt: a short page an employer reads in a minute
                   and can check.
                 </Text>
-                <form action={start.href} method="get" className="mt-8 lg:mt-0 lg:shrink-0">
+                <form action={start.href} method="get" className="mt-8">
                   <Button type="submit" size="xl" variant="primary" className="hero-cta">
                     {start.label}
                   </Button>
@@ -160,7 +158,7 @@ export default async function Home() {
           </div>
         </div>
         <div className={`${WRAP} pb-16 lg:pb-24`}>
-          <div className="mt-6">
+          <div className="mt-6 lg:mt-16">
             <LookPreview
               person={demoPortfolio.person}
               projects={demoHomeProjects()}

@@ -73,7 +73,7 @@ export default async function PricingPage(props: Props) {
       <div className="[background-image:var(--exhbt-finish-ground)]">
         <div className="mx-auto max-w-[76rem] px-4 pt-14 sm:px-8 lg:pt-20">
           <div className="max-w-2xl">
-            <h1 className="display display-hero">Pricing</h1>
+            <h1 className="display">Pricing</h1>
             <p className="mt-4 text-lg text-graphite">
               The roadmap is free, and so is trying an exhbt. {PLAN_NAMES.premium} puts your exhbts online at your address, and{" "}
               {PLAN_NAMES.max} {maxExtra(sell)}. Employers never pay.
