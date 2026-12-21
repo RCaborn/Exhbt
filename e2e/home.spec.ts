@@ -62,6 +62,16 @@ test.describe("Home: the first screen", () => {
       await expect(figure).toBeAttached();
       const frame = (await figure.boundingBox())!;
       expect(frame.y + 150, "at least the frame's bar and the start of the page show").toBeLessThanOrEqual(height);
+      // The floor: mist from 96px below the frame's top (64px on a phone) to the hero's foot, edge to edge, hidden from
+      // assistive technology, with the note under the picture on it.
+      const floor = hero.locator("[data-hero-floor]");
+      await expect(floor).toHaveAttribute("aria-hidden", "true");
+      const f = (await floor.boundingBox())!;
+      const foot = (await hero.boundingBox())!;
+      expect(Math.round(f.y - frame.y)).toBe(width >= 1024 ? 96 : 64);
+      expect([Math.round(f.x), Math.round(f.width)]).toEqual([0, await page.evaluate(() => document.documentElement.clientWidth)]);
+      expect(Math.round(f.y + f.height)).toBe(Math.round(foot.y + foot.height));
+      expect((await hero.getByText(/^Alex McNeil and the physics degree are real/).boundingBox())!.y).toBeGreaterThan(f.y);
       await expect(hero.getByText(portfolioHost("alex-mcneil"), { exact: true }).first()).toBeVisible();
       // One h1 on the page (the portfolio's own heading is inside the picture), and one portfolio.
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);

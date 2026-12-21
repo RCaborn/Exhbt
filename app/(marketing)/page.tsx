@@ -131,9 +131,11 @@ export default async function Home() {
   return (
     <>
       {/* 1. The promise, the one action, and a real portfolio page in the first screen, in a look you can change. */}
-      <section aria-labelledby="hero" className="bg-surface">
+      <section aria-labelledby="hero" className="@container bg-surface">
         {/* The hero's ground (decision 0034), read from the theme's token: a little mint in white at the top, plain white
-            by the button. It lies behind the words and the button, so the picture of the portfolio sits on white. */}
+            by the button. It lies behind the words and the button; the picture of the portfolio stands on white, its lower
+            part on a floor of mist (below). The section is a size container so the floor can span it without 100vw,
+            which counts a scrollbar and would scroll the page sideways. */}
         <div className="[background-image:var(--exhbt-finish-ground)]">
           <div className={`${WRAP} pt-8 sm:pt-16 lg:pt-24`}>
             {/* From lg the title runs the width in two lines at the larger opening size, with the paragraph and the
@@ -167,18 +169,30 @@ export default async function Home() {
               sections={["featured"]}
               checksNote={demoNotes.featuredTicks}
               labelNote={demoNotes.portfolioLabel}
-            />
-            <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[0.95rem] text-graphite">
-              <span>
-                Alex McNeil and the physics degree are real; everything else in the picture is made up.{" "}
-                <Link href="/demo" className="link font-semibold text-ink">
-                  Open the example portfolio
+              // The floor the frame and its shadow stand on: mist from 96px below the frame's top (64px on a phone) to the
+              // hero's foot, edge to edge. It hangs from the frame's row, which moves when the looks wrap. Not printed,
+              // since print keeps grounds (globals.css).
+              floor={
+                <div
+                  aria-hidden="true"
+                  data-hero-floor=""
+                  className="absolute inset-x-[calc(50%_-_50cqw)] top-16 -bottom-16 bg-mist lg:top-24 lg:-bottom-24 print:hidden"
+                />
+              }
+            >
+              {/* On the floor, so graphite and ink only: slate falls under 4.5:1 on mist. */}
+              <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[0.95rem] text-graphite">
+                <span>
+                  Alex McNeil and the physics degree are real; everything else in the picture is made up.{" "}
+                  <Link href="/demo" className="link font-semibold text-ink">
+                    Open the example portfolio
+                  </Link>
+                </span>
+                <Link href="#gaps-example" className="link text-ink">
+                  Nothing to show yet? Build your free roadmap first
                 </Link>
-              </span>
-              <Link href="#gaps-example" className="link text-ink">
-                Nothing to show yet? Build your free roadmap first
-              </Link>
-            </p>
+              </p>
+            </LookPreview>
           </div>
         </div>
       </section>
