@@ -35,8 +35,8 @@ const FREE = freeFinish({ portfolioHref: "/portfolio" });
 /** The sheet's title and first line, by where the person stands: the words a stranger reads first. */
 export const ADDRESS_WORDS = {
   title: "Your address",
-  claim: `Your address is where your portfolio lives online, like ${portfolioHost("your-name")}. You send it with applications and put it on your CV.`,
-  share: "Where your portfolio lives online. Send it with applications and put it on your CV.",
+  claim: `Your address is the link to your portfolio, like ${portfolioHost("your-name")}. You send it with applications and put it on your CV.`,
+  share: "The link to your portfolio. Send it with applications and put it on your CV.",
   // Then the plan's reason, and the upgrade, or while payments aren't open that they aren't (UsernameForm's UpgradePrompt).
   blocked: (plan: string) =>
     `On ${plan} your portfolio is a preview only you can see. ${FREE.plan} gives you your address, like ${FREE.exampleHost}, and lets you publish exhbts to it, so employers can see them.`,

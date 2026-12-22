@@ -105,7 +105,7 @@ async function pastTheGate(page: Page, touch: boolean, email: string, name = "Pr
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Email", { exact: true }).fill(email);
   await press(page.getByRole("button", { name: "Show my projects" }), touch);
-  await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
   return path;
 }
 
@@ -194,10 +194,10 @@ test.describe("the addresses, built directly", () => {
     const own = roadmapReadyEmail({ ...common, fromGate: false });
     expect(addOf(own.html).href).toBe("https://app.exhbt.co.uk/exhbts/new");
 
-    // Words true for any reader, with or without a password: the buttons log you in, and a dead link gets a new one, by
+    // Words true for any reader, with or without a password: the button logs you in, and a dead link gets a new one, by
     // the words Check your email uses for the same page (one name for one action).
     for (const mail of [gate, own]) {
-      expect(mail.html).toContain("These buttons log you in and keep this roadmap, so you can open it on any device.");
+      expect(mail.html).toContain("The button at the top logs you in and keeps this roadmap, so you can open it on any device.");
       expect(mail.text).toContain(`See your full roadmap (this link logs you in): ${signInUrl}`);
       const ask = mail.html.match(/If the link no longer works, <a href="([^"]+)"[^>]*>we can send a new link<\/a>\./);
       expect(parts(ask![1]!.replace(/&amp;/g, "&"))).toEqual({ path: "/login/link", next: "/roadmap/00000000-0000-4000-8000-000000000000", email: to });
@@ -240,7 +240,7 @@ test.describe("from a roadmap", () => {
     await page.getByLabel("Name").fill("Priya Shah");
     await page.getByLabel("Email", { exact: true }).fill(email);
     await press(page.getByRole("button", { name: "Show my projects" }), hasTouch);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
 
     // Its name is the whole sentence and the idea. A phone shows the sentence's start, and no words are cut off, here or
     // on a phone 360px wide, the narrowest in common use. (innerText, not normalised: one space between the words.)
@@ -284,7 +284,7 @@ test.describe("from a roadmap", () => {
     // Back on the ideas, logged in, at the idea chosen: the page has moved to it, its card is marked in words and by its
     // edge, and its "Add as an exhbt" is on the screen, the next press.
     await page.waitForURL((url) => url.pathname === path && url.searchParams.get("view") === "projects" && url.hash === `#${ideaAnchor(ideaId)}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toHaveCount(0);
     const chosen = page.getByRole("listitem").filter({ has: page.locator(`#${ideaAnchor(ideaId)}`) });
     await expect(chosen.getByRole("heading", { level: 2 })).toHaveText(title);
@@ -359,7 +359,7 @@ test.describe("from a roadmap", () => {
     await expect(refused(ideaItems(page).first())).toHaveCount(0);
     await expect(refused(ideaItems(page).last())).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe(path);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
 
     // The plan kept, each idea's button has its own form, which carries the address: the same refusal, beside it.
     await press(page.getByRole("button", { name: "Keep this plan" }), hasTouch);
@@ -416,7 +416,7 @@ test.describe("from a roadmap", () => {
     await expect(refused(ideaItems(page).last())).toHaveCount(0);
     // Not sent: the page stays on the ideas, with no Check your email and nothing to open.
     expect(new URL(page.url()).pathname).toBe(path);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open the sign-in link" })).toHaveCount(0);
     expect(await outbox()).toBe(before);
@@ -433,7 +433,7 @@ test.describe("from a roadmap", () => {
     await press(page.getByRole("button", { name: "Email me a link" }), hasTouch);
     await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
     await page.goto(`${path}?view=projects`);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     await expect(ideaButtons(page)).toHaveCount(0);
     const links = page.getByRole("link", { name: /^Email me a link to add it as an exhbt: / });
     const link = links.first();
@@ -460,7 +460,7 @@ test.describe("from a roadmap", () => {
     await page.goto(`${path}?view=next`);
     await expect(page.getByText(`We’ve emailed a copy to ${email}. The link in it logs you in and keeps this roadmap, so you can open it on any device.`)).toBeVisible();
     await expect(page.getByText(/saves this roadmap to your account/)).toHaveCount(0);
-    await expect(box.getByText("A dissertation, a module project or placement work counts. Add it as your first exhbt.", { exact: true })).toBeVisible();
+    await expect(box.getByText("A dissertation, a module project or placement work counts.", { exact: true })).toBeVisible();
     await expect(box.getByText(max)).toHaveCount(0);
     await expect(page.locator("#main").getByRole("link", { name: "See the plans" })).toHaveCount(0);
     await expect(button).toBeVisible();
@@ -514,7 +514,7 @@ test.describe("from a roadmap", () => {
     await buildRoadmap(page);
     await waitForResult(page);
     await page.goto(`${new URL(page.url()).pathname}?view=projects`);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     await hydrated(page);
     for (let i = 1; i <= 3; i++) {
       await press(page.getByRole("button", { name: /^Save idea:/ }).first(), hasTouch);
@@ -594,7 +594,7 @@ test.describe("Check your email", () => {
     // A new account has no older link to stop, so nothing says to look for the newest email.
     await expect(page.getByText(NEWEST)).toHaveCount(0);
     // A new link is Email me a link's, which confirms the address as it logs in: nobody types the password again.
-    await expect(page.getByText(/^Didn.t get it\? Check spam, or we can send a new link\.$/)).toBeVisible();
+    await expect(page.getByText(/^If it hasn.t arrived, check spam, or we can send a new link\.$/)).toBeVisible();
     await expect(page.getByText(/create your account again/)).toHaveCount(0);
     const again = page.getByRole("link", { name: "we can send a new link", exact: true });
     expect(parts(await again.getAttribute("href"))).toEqual({ path: "/login/link", next, email });
@@ -622,7 +622,7 @@ test.describe("Check your email", () => {
     await expect(page.getByText(NEWEST, { exact: true })).toBeVisible();
     expect(new URL(page.url()).searchParams.get("next")).toBe("/account");
     // The same words for the same action after either form.
-    await expect(page.getByText(/^Didn.t get it\? Check spam, or we can send a new link\.$/)).toBeVisible();
+    await expect(page.getByText(/^If it hasn.t arrived, check spam, or we can send a new link\.$/)).toBeVisible();
     const again = page.getByRole("link", { name: "we can send a new link", exact: true });
     expect(parts(await again.getAttribute("href"))).toEqual({ path: "/login/link", next: "/account", email });
     expect(parts(await page.getByRole("link", { name: "Use a different address" }).getAttribute("href"))).toEqual({ path: "/login/link", next: "/account", email: null });

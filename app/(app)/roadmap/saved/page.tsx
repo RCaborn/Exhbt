@@ -58,7 +58,7 @@ export default async function SavedIdeasPage({
   return (
     <Page
       title="Saved ideas"
-      lead="Project ideas you’ve kept from any of your roadmaps. A saved idea stays as it was, even if you swap it in the roadmap."
+      lead="A saved idea stays as it was, even if you swap it in the roadmap."
       back={{ href: "/roadmap", label: "Your roadmaps" }}
       measure="list"
     >

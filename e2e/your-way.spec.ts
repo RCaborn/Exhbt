@@ -622,7 +622,7 @@ test.describe("Nothing has to be filled in", () => {
       const list = page.getByRole("region", { name: "Suggestions" });
       await expect(list).toBeVisible();
       for (const message of expected) await expect(list.getByText(message, { exact: true })).toBeVisible();
-      await expect(list.getByText("Up to you. None of these stops you publishing.")).toBeVisible();
+      await expect(list.getByText("None of these stops you publishing.")).toBeVisible();
       // No field carries an error for it.
       await expect(page.locator(`${READY} article [aria-invalid="true"]`)).toHaveCount(0);
       await page.keyboard.press("Escape");

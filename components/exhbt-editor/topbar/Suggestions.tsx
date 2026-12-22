@@ -47,7 +47,7 @@ export function Suggestions({ onPick }: { onPick(path: FieldPath): void }): Reac
           })}
         </List>
         <Text type="supporting" as="p">
-          {review ? "Up to you. None of these is needed." : "Up to you. None of these stops you publishing."}
+          {review ? "None of these is needed." : "None of these stops you publishing."}
         </Text>
       </VStack>
     </div>

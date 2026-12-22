@@ -34,10 +34,7 @@ export function AddressBand({ username }: { username: string }) {
           </div>
           <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
             <div>
-              <Text as="p" display="block" type="large" color="inherit" className="max-w-[32rem]">
-                One link for your CV, LinkedIn and email signature, and it opens on your work.
-              </Text>
-              <Text as="p" display="block" color="secondary" className="mt-4 max-w-[32rem]">
+              <Text as="p" display="block" color="secondary" className="max-w-[32rem]">
                 Pick a name and your portfolio is at {portfolioHost("name")}. Your address comes with {PLAN_NAMES.premium} and{" "}
                 {PLAN_NAMES.max}; on {PLAN_NAMES.free} you can try an exhbt and preview your portfolio first.{" "}
                 <Link href="/pricing" className={ON_INK_LINK}>

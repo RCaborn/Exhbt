@@ -166,7 +166,7 @@ function SuggestIntro(): ReactNode {
     setBusy(false);
     if (!r.ok) return setNote({ text: r.error, error: true });
     api.change((s) => ({ ...s, profile: { ...s.profile, bio: r.intro } }), "suggested an intro");
-    setNote({ text: "Here’s a start, written only from what you’ve told us. Change anything that isn’t how you’d say it.", error: false });
+    setNote({ text: "Written only from what you’ve told us. Change anything that isn’t how you’d say it.", error: false });
   }
 
   return (

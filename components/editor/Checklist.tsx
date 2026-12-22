@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { findingsOf, formatLimits, imagesOf, plain, sectionsOf, words, type ExhbtDoc } from "@/lib/exhbt/blocks";
+import { findingsOf, formatLimits, imagesOf, LIMITS, plain, sectionsOf, words, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { formatOf } from "@/lib/exhbt/formats";
 import { hasData } from "@/lib/exhbt/charts";
 import { Button } from "@/components/ui/Button";
@@ -84,7 +84,7 @@ export function Checklist({ steps, onDismiss, onJump }: { steps: Step[]; onDismi
           <h2 id="guide-title" className="text-[1.375rem]">
             Your first exhbt
           </h2>
-          <p className="hint mt-1">{left === 0 ? "All done." : `${left} to go. Short is good: the whole exhbt is under 200 words.`}</p>
+          <p className="hint mt-1">{left === 0 ? "All done." : `${left} to go. The whole exhbt is ${LIMITS.totalWords} words at most.`}</p>
         </div>
         <Button size="sm" label="Hide the checklist" onClick={onDismiss}>
           <X aria-hidden size={14} strokeWidth={2.25} />

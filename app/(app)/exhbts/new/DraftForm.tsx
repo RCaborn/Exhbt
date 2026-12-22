@@ -474,8 +474,8 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
                   </p>
                   <p className="mt-1 text-sm text-graphite">
                     {it.needs === "image"
-                      ? "We can send it to our AI reader to turn it into text and to see if it is the picture to lead your exhbt. Only the text and a short description and caption of the picture come back, and the file stays private to you."
-                      : "We can send it to our AI reader to turn it into text and to look for a figure, such as a graph, for your exhbt. Only the text, where the figure is, and a short description and caption of it come back, and the file stays private to you."}
+                      ? "We can send it to our AI reader, which turns it into text and checks whether it should be the main picture on your exhbt. Only the text, a short description and a caption come back. The file stays private to you."
+                      : "We can send it to our AI reader, which turns it into text and looks for a figure for your exhbt, such as a graph. Only the text, where the figure is, a short description and a caption come back. The file stays private to you."}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-3">
                     <Button variant="primary" size="sm" onClick={() => void readOnServerFor(it)}>
@@ -530,7 +530,7 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
             </Button>
           }
         >
-          Your files and notes are still here. Nothing needs uploading again.
+          Your files and notes are still here.
         </Notice>
       )}
 

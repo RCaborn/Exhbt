@@ -23,7 +23,7 @@ const COPY = {
     subject: "Set your Exhbt password",
     preheader: "Use this link once to choose a password.",
     heading: "Set your password",
-    body: "You asked to set a password. The button opens a page where you choose one. After that, log in with your email or username and the password.",
+    body: "The button opens a page where you choose a password. After that, log in with your email or username and the password.",
     button: "Set a password",
     after: "The link works once and expires after an hour. If you didn't ask for this, you can ignore this email.",
     reason: "You're getting this because someone asked to set a password for Exhbt with this address.",

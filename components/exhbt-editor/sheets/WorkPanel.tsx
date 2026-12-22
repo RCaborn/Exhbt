@@ -45,7 +45,7 @@ function WorkBody() {
   const busy = files.busy.work;
   return (
     <div className="xe-sheet-stack">
-      <p className="hint">One click to the original: a report, a repository, a dashboard. A link, or a file.</p>
+      <p className="hint">Link to the original or attach it: a report, a repository or a dashboard.</p>
       <input
         ref={input}
         type="file"

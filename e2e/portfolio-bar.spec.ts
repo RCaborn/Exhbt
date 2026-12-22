@@ -466,7 +466,7 @@ test.describe("On the page", () => {
     await openEditor(page, fresh(FULL, "intro"));
     const before = await valueAt(page, "profile.bio");
     await page.locator(`${READY} [data-tools="intro"]`).getByRole("button", { name: "Suggest an intro" }).click();
-    await expect(page.locator("[data-intro-note]")).toContainText("written only from what you’ve told us");
+    await expect(page.locator("[data-intro-note]")).toContainText("Written only from what you’ve told us");
     await expect.poll(() => valueAt(page, "profile.bio")).not.toBe(before);
     await expect(page.locator(`${READY} #pe-undo`)).toHaveAccessibleName("Undo: suggested an intro");
     await waitSaved(page);

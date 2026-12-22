@@ -457,7 +457,7 @@ export function Editor(props: EditorProps & { /** This editor only: how this per
               {save.state === "error" ? (
                 <span className="inline-flex flex-wrap items-center gap-2 text-error">
                   <Button size="sm" variant="danger" onClick={() => void autosave.flush()} label="Not saved. Retry">
-                    Not saved — retry
+                    Not saved. Retry
                   </Button>
                   <span className="text-graphite">Kept in this browser. {save.error}</span>
                 </span>
@@ -642,7 +642,7 @@ export function Editor(props: EditorProps & { /** This editor only: how this per
               id="card-gap"
               title={copy.gap}
               words={cw.gap}
-              hint={f === "case-study" ? "Why the question matters, in one or two short sentences. Select the gap nobody has filled yet and press Highlight." : `${copy.gapHint} Select the words and press Highlight.`}
+              hint={f === "case-study" ? "Why the question matters, in one or two short sentences. Select the gap nobody has filled yet and press Highlight." : copy.gapHint}
               flagged={flaggedBy("gap")}
               heaviest={heaviest === "gap"}
             >
@@ -698,7 +698,7 @@ export function Editor(props: EditorProps & { /** This editor only: how this per
               onReplaceImage={replaceImage}
             />
 
-            <Card id="card-evidence" title="The work" words={cw.evidence} hint="One click to the original: a report, a repository, a dashboard. A link, or a file." flagged={flaggedBy("evidence")} heaviest={heaviest === "evidence"}>
+            <Card id="card-evidence" title="The work" words={cw.evidence} hint="Link to the original or attach it: a report, a repository or a dashboard." flagged={flaggedBy("evidence")} heaviest={heaviest === "evidence"}>
               <input ref={workInput} type="file" hidden tabIndex={-1} aria-label="Choose a file" accept={WORK_ACCEPT} onChange={(e) => void attachWork(e.target.files?.[0])} />
               {doc.evidence?.kind === "file" ? (
                 <div className="space-y-4">

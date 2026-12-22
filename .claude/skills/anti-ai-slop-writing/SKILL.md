@@ -5,6 +5,8 @@ description: Produces human-sounding text that avoids detectable AI writing patt
 
 # Anti-AI-Slop Writing Directive v2
 
+> **For Exhbt:** the writing guide is `.claude/skills/no-ai-slop/SKILL.md` (decision 0041), and it wins wherever the two differ, such as on colons that set up a payoff and on em dashes in short copy. This skill stays because `scripts/eval-drafts.ts` reads its list of banned words.
+
 Produces text that avoids statistically detectable AI writing patterns. Every piece of text — tweets, emails, articles, reports, messages — must follow these constraints.
 
 ## Before Writing Anything

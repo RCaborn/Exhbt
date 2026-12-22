@@ -15,15 +15,6 @@ export const metadata: Metadata = marketingMetadata("universities");
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
-    q: "What would our students get with a licence?",
-    a: (
-      <>
-        Every student gets {PLAN_NAMES.max}. The list above is what that plan includes today, and the{" "}
-        <Link href="/pricing" className="link">pricing page</Link> shows it next to the other plans.
-      </>
-    ),
-  },
-  {
     q: "Who owns what students write?",
     a: "The student. They write and edit their own exhbts, they choose which ones to publish, and they can unpublish one at any time.",
   },
@@ -94,14 +85,14 @@ function Sections() {
             the gaps are.
           </p>
           <p>
-            Then they get project ideas that close those gaps, so the next piece of work they do, for a module, a
-            placement or on their own, is aimed at something an employer wants to see.
+            Then they get project ideas that close those gaps, which they can do for a module, on a placement or on
+            their own.
           </p>
         </div>
       </section>
 
       <section aria-labelledby="exhbts" className={SECTION}>
-        <h2 id="exhbts" className="display-2">Exhbts: proof an employer can check</h2>
+        <h2 id="exhbts" className="display-2">Exhbts an employer can check</h2>
         <div className={BODY}>
           <p>
             An exhbt is a short write-up of one project: the question, the method, what was found, a key-result
@@ -142,8 +133,7 @@ function Sections() {
         <div className={BODY}>
           <p>
             For a particular application, a student can make a link that shows one employer only the exhbts that fit
-            that job best, in order, each under a line on why it fits. The employer doesn&rsquo;t have to hunt through
-            everything else.
+            that job best, in order, each under a line on why it fits.
           </p>
         </div>
       </section>
@@ -152,14 +142,10 @@ function Sections() {
         <h2 id="licence" className="display-2">How a licence works</h2>
         <div className={BODY}>
           <p>
-            Every student at your university gets {PLAN_NAMES.max}. That is what the licence is. This is what the
-            plan includes:
+            Every student at your university gets {PLAN_NAMES.max}. This is what the plan includes:
           </p>
         </div>
         <FeatureList items={marketingFeatures("max")} className="mt-5" />
-        <div className={BODY}>
-          <p>For the details of how it would work for your institution, talk to us.</p>
-        </div>
       </section>
 
       <section aria-labelledby="data" className={SECTION}>

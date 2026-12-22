@@ -191,7 +191,7 @@ export default async function Home() {
                   </Link>
                 </span>
                 <Link href="#gaps-example" className="link text-ink">
-                  Nothing to show yet? Build your free roadmap first
+                  Build your free roadmap first if you have nothing to show yet
                 </Link>
               </p>
             </LookPreview>
@@ -206,9 +206,6 @@ export default async function Home() {
             <Heading level={2} type="display-2" id="one-exhbt">
               One project, one page.
             </Heading>
-            <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-[34rem]">
-              That&rsquo;s an exhbt: the question, how you did it, what you found, and the file behind it.
-            </Text>
             {/* Beside the picture its rows are the choices; stacked, the list stays and the pills above the picture choose. */}
             <dl className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4 xl:hidden print:grid">
               {PARTS.map((p) => (
@@ -263,9 +260,6 @@ export default async function Home() {
           <Heading level={2} type="display-2" id="how">
             Start with the file you already have.
           </Heading>
-          <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-[40rem]">
-            We draft from your files; you check every word.
-          </Text>
           {/* Sample values for the address and the file, so the sketch names no one: with the demo's, it would print the
               example person's address and file next to the step that ends "confirm it's accurate and your own", with no
               note. The question and the slug name no one. */}
@@ -286,8 +280,6 @@ export default async function Home() {
             Free to start. Pay to put it online.
           </Heading>
           <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-2xl">
-            Your roadmap is free, and so is trying an exhbt. {PLAN_NAMES.premium} and {PLAN_NAMES.max} publish your
-            portfolio at your address.{" "}
             <Link href="/pricing" className="link text-ink">
               Compare plans
             </Link>
@@ -345,7 +337,7 @@ export default async function Home() {
       <section aria-labelledby="close" className="bg-mint">
         <div className={`${WRAP} flex flex-col items-start gap-8 py-20 lg:flex-row lg:items-center lg:justify-between lg:py-24`}>
           <Heading level={2} type="display-2" id="close" className="max-w-[16ch]">
-            A website of your own. Free to start.
+            A website of your own.
           </Heading>
           <Button href={start.href} size="xl" variant="ink">
             {start.label}

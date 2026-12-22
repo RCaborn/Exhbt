@@ -58,3 +58,4 @@ Newest last. Add a line here when you add a decision.
 - [0038](0038-the-example-person-is-alex-mcneil.md): The example person is Alex McNeil
 - [0039](0039-the-ideas-wait-and-the-hand.md): The ideas' wait ticks nothing, and the app answers the hand
 - [0040](0040-the-opening-line-and-the-radar.md): A larger opening line on a laptop, and the roadmap's radar beside its lists
+- [0041](0041-the-writing-guide-is-a-rule.md): The writing guide is a rule for every word

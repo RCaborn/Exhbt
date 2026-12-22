@@ -744,7 +744,7 @@ test.describe("A scanned PDF", () => {
     await page.locator("#files").setInputFiles(SCAN_PDF);
     await expect(page.getByText("That PDF looks like a scan, so we can't read it on your device.")).toBeVisible();
     // The consent covers both things the scan would be sent for.
-    await expect(page.getByText("We can send it to our AI reader to turn it into text and to look for a figure, such as a graph, for your exhbt.", { exact: false })).toBeVisible();
+    await expect(page.getByText("We can send it to our AI reader, which turns it into text and looks for a figure for your exhbt, such as a graph.", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Keep it without reading" }).click();
     await page.locator("#notes").fill(NOTES);
     await draft(page);
