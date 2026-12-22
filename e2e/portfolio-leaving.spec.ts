@@ -1,5 +1,6 @@
 import { devices, type Page, type Request, type Route } from "@playwright/test";
 import { FULL, fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
+import { warm } from "./helpers";
 import { closePayments } from "./payments-closed";
 import {
   JOB_CANVAS,
@@ -145,11 +146,6 @@ async function nextPressTime(page: Page): Promise<() => Promise<number>> {
     window.addEventListener("click", () => void ((window as { __pressedAt?: number }).__pressedAt ??= Date.now()), { capture: true, once: true });
   });
   return () => page.evaluate(() => (window as { __pressedAt?: number }).__pressedAt ?? NaN);
-}
-
-/** Asks for each page once, as the person signed in, so a development server has built it before it is measured. */
-async function warm(page: Page, paths: string[]) {
-  for (const p of paths) expect((await page.request.get(p, { timeout: 150_000 })).status(), `${p} is up`).toBeLessThan(500);
 }
 
 /**

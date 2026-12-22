@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 export const SAMPLE_CV =
   "Amara Okafor. BSc Data Science, University of Example, 2026. Final-year project on appointment reminders " +
@@ -126,3 +126,25 @@ export async function expectHighShadow(copy: Locator, pseudo?: "::before") {
   expect(high, "the high shadow is not the pack shadow").not.toBe(pack);
   expect(cast, "the lifted copy's shadow").toBe(high);
 }
+
+/**
+ * Asks for each page once, as the person signed in, so a development server has built it before a test needs it. A page
+ * built in the middle of a test can make the server reload the one the browser has open, and what was typed or drafted
+ * there goes with it. Any answer under 500 will do: "not found" and "wrong method" mean it is built too.
+ */
+export async function warm(by: Page | APIRequestContext, paths: string[]) {
+  const request = "request" in by ? by.request : by;
+  for (const p of paths) expect((await request.get(p, { timeout: 150_000 })).status(), `${p} is up`).toBeLessThan(500);
+}
+
+/**
+ * For `test.beforeAll`, whose time is its own: signs in someone new and has every page and route a spec goes to built
+ * before the first test's clock starts. On a busy machine building them can take longer than the test itself, and the
+ * server drops a page nobody has asked for in a minute when it builds another, so name them all.
+ */
+export async function buildAhead(request: APIRequestContext, paths: string[]) {
+  await warm(request, [`/auth/dev?email=${encodeURIComponent(uniqueEmail("ahead"))}&next=%2Faccount`, ...paths]);
+}
+
+/** An id nobody has, to ask for a page that takes one. */
+export const NO_ONES_ID = "00000000-0000-4000-8000-000000000000";
