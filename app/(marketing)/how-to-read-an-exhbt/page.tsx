@@ -25,15 +25,15 @@ const FIELDS: { id?: string; name: string; body: string }[] = [
   },
   {
     name: "The context line",
-    body: "Why the project was needed: the question behind it, the brief the author was given, or what wasn’t known. The highlighted words mark the gap or the ask.",
+    body: "Why the project was needed: the question behind it, the brief the author was given, or what wasn’t known. The highlighted words mark the gap or what was asked for.",
   },
   {
     name: "The flowchart",
-    body: "The steps the author took, in order. The last step, drawn solid, is where the result came from. Useful for judging whether the way they work fits the job.",
+    body: "The steps the author took, in order. The last step, drawn solid, is where the result came from.",
   },
   {
     name: "What I found, and the graph",
-    body: "The findings, in a few points. When the project has numbers, the main one is drawn as a chart with every value printed, so you never have to read it off an axis. If the author started from our AI draft, any number the AI couldn’t find in their files was flagged for them. The author confirms the numbers are true before publishing; Exhbt does not verify them.",
+    body: "The findings, in a few points. When the project has numbers, the main one is drawn as a graph with every value printed, so you never have to read it off an axis. If the author started from our AI draft, any number the AI couldn’t find in their files was flagged for them. The author confirms the numbers are true before publishing; Exhbt does not verify them.",
   },
   {
     name: "Skills used",
@@ -50,7 +50,7 @@ const FIELDS: { id?: string; name: string; body: string }[] = [
   },
   {
     name: "What I’d do next",
-    body: "What the author would change or do next (in a piece of research, the limitations too). It tells you how they think about their own work, which a CV rarely does.",
+    body: "What the author would change or do next (in a piece of research, the limitations too). It tells you how they think about their own work.",
   },
 ];
 
@@ -111,7 +111,7 @@ function Guide() {
             <p className="mt-3">
               The checks confirm that the author stands behind it and, where Source attached shows, that they attached
               the work. They do not grade the work or verify results with a third party such as a supervisor. Treat an
-              exhbt as well-organised evidence to look at and ask about, not as a reference.
+              exhbt as evidence to look at and ask about, not as a reference.
             </p>
             <p className="mt-3">Exhbt does not check who the author is. The name is the one they gave us.</p>
             <p className="mt-3">

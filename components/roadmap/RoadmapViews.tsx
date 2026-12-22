@@ -144,7 +144,7 @@ function Overview({ roadmap, role, href }: { roadmap: Roadmap; role: string; hre
       {roadmap.summary && <p className="mt-5 max-w-[38rem] text-lg text-graphite">{roadmap.summary}</p>}
       <ul className="mt-8 divide-y divide-line border-y border-line">
         <SummaryRow href={href("gaps")} label={n(roadmap.gaps.length, "gap to close", "gaps to close")} />
-        <SummaryRow href={href("projects")} label="Project ideas to prove them" />
+        <SummaryRow href={href("projects")} label="Project ideas to close them" />
         <SummaryRow href={href("strengths")} label={n(roadmap.strengths.length, "strength already in your CV", "strengths already in your CV")} />
       </ul>
     </>
@@ -180,7 +180,7 @@ function Gaps({ roadmap, role, planIdeas }: { roadmap: Roadmap; role: string; pl
         </div>
       )}
       {roadmap.gaps.length === 0 ? (
-        <Empty>Your CV already covers what this role usually asks for. Look at the projects anyway: evidence beats claims.</Empty>
+        <Empty>Your CV already covers what this role usually asks for. Look at the projects anyway.</Empty>
       ) : (
         <ul aria-label="Gaps to close" className="mt-8 divide-y divide-line border-y border-line">
           {gaps.map((g) => (
@@ -234,8 +234,7 @@ function Projects({
     return (
       <>
         <Context role={role} />
-        <h1 className="mt-2">Projects that would prove them</h1>
-        <p className="mt-3 text-graphite">Three ideas, each ending in something real you can attach as evidence.</p>
+        <h1 className="mt-2">Projects to close your gaps</h1>
         <IdeasPending id={id} initial={ideasStatus} region={IDEAS_SAID} />
       </>
     );
@@ -243,10 +242,8 @@ function Projects({
   return (
     <>
       <Context role={role} />
-      <h1 className="mt-2">{done ? "Your plan" : "Projects that would prove them"}</h1>
-      <p className="mt-3 text-graphite">
-        {done ? "Each one ends with something real you can attach as evidence." : "Swap any that don’t fit, then keep your plan."}
-      </p>
+      <h1 className="mt-2">{done ? "Your plan" : "Projects to close your gaps"}</h1>
+      {!done && <p className="mt-3 text-graphite">Swap any that don&rsquo;t fit, then keep your plan.</p>}
       {done ? (
         <ol aria-label="Your plan" className="mt-8 space-y-4">
           {ideas.map((p) => (
@@ -294,7 +291,6 @@ function Strengths({ roadmap, role }: { roadmap: Roadmap; role: string }) {
     <>
       <Context role={role} />
       <h1 className="mt-2">Already in your CV</h1>
-      <p className="mt-3 text-graphite">What you can already point to, and where it shows.</p>
       {roadmap.strengths.length === 0 ? (
         <Empty>We couldn&rsquo;t match anything in your CV to this role yet. The projects are the place to start.</Empty>
       ) : (
@@ -359,7 +355,7 @@ function Next({
         {isPhase2Enabled() ? (
           <>
             <p className="mt-3 max-w-[34rem] text-[#c9cbcf]">
-              A dissertation, a module project or placement work counts. Add it as your first exhbt.
+              A dissertation, a module project or placement work counts.
               {/* A paid plan, and the plans, only while someone can pay for one. */}
               {paymentsOpen && <> {PLAN_NAMES.max} adds a custom link for each job you apply to.</>}
             </p>
@@ -401,7 +397,7 @@ function Next({
       </div>
 
       <p className="mt-8 text-graphite">
-        Aiming at a different role? <Link href="/roadmap/new" className="link text-ink">Build another roadmap</Link>
+        <Link href="/roadmap/new" className="link text-ink">Build a roadmap for a different role</Link>
       </p>
     </>
   );

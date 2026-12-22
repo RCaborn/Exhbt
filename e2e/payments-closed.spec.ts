@@ -241,7 +241,7 @@ test.describe("the exhbt editor", () => {
     // full, each idea's line says how to make room, as the list and the chooser do, with no plans to see and no move up.
     const n = ENTITLEMENTS.free.exhbts;
     await page.goto(`${roadmap}?view=projects`);
-    await expect(page.getByRole("heading", { level: 1, name: /^(Projects that would prove them|Your plan)$/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /^(Projects to close your gaps|Your plan)$/ })).toBeVisible();
     const main = page.locator("#main");
     const line = main.getByText(`Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${n === 1 ? "it" : "one"} to start another.`, { exact: true });
     await expect(line.first()).toBeVisible();
@@ -391,7 +391,7 @@ test.describe("adding an exhbt and the list", () => {
     // The chooser says the Free line before anyone starts, so nothing here asks about sharing or names a paid plan.
     await expect(page.locator('section[aria-labelledby="preview-only"]')).toHaveCount(0);
     await expect(main.getByText(`Preview only on ${PLAN_NAMES.free}`)).toHaveCount(0);
-    await expect(main.getByText("Ready to share them?")).toHaveCount(0);
+    await expect(main.getByText(`${PLAN_NAMES.premium} puts them online at your address.`)).toHaveCount(0);
     await expect(main.getByText(new RegExp(`\\b${PLAN_NAMES.premium}\\b`))).toHaveCount(0);
     await expect(page.getByTestId("upgrade-prompt")).toHaveCount(0);
     await expect(page.locator("[data-plan-notes]")).toHaveCount(0);
@@ -404,7 +404,7 @@ test.describe("adding an exhbt and the list", () => {
     await page.goto("/exhbts");
     const note = page.locator('section[aria-labelledby="preview-only"]');
     await expect(note.getByRole("heading", { level: 2, name: `Preview only on ${PLAN_NAMES.free}` })).toBeVisible();
-    await expect(note.getByTestId("upgrade-prompt")).toContainText(`Ready to share them? ${PLAN_NAMES.premium} puts them online at your address.`);
+    await expect(note.getByTestId("upgrade-prompt")).toContainText(`${PLAN_NAMES.premium} puts them online at your address.`);
     await above(note, main.getByText("Nothing here yet. Your first exhbt will show here."));
   });
 

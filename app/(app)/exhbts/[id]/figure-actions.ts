@@ -24,7 +24,7 @@ export async function draftedGraph(id: string, index: number): Promise<{ ok: tru
   if (!isPhase2Enabled()) notFound();
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(`/exhbts/${id}/edit`)}`);
-  const gone = { ok: false as const, error: "The drafted chart isn't kept any more, so it can't be put back." };
+  const gone = { ok: false as const, error: "The drafted graph isn't kept any more, so it can't be put back." };
   if (typeof id !== "string" || !UUID.test(id) || !Number.isInteger(index) || index < 0) return gone;
   const record = await getStore().getExhbt(id);
   if (!record || record.userId !== user.id) return { ok: false, error: "This exhbt isn't yours to edit." };

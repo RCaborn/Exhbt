@@ -96,12 +96,12 @@ test.describe("The chooser", () => {
     expect(Math.abs(a!.height - b!.height)).toBeLessThan(1);
     expect(Math.abs(a!.y - b!.y)).toBeLessThan(1);
 
-    // Each says what it needs, who writes what, the allowance, and what happens straight after.
+    // Each says what it needs, who writes what, and the allowance.
     await expect(draft).toContainText("The AI writes a first version from them; you check every word.");
     await expect(draft).toContainText(`${ENTITLEMENTS.premium.draftsPer30Days} of ${ENTITLEMENTS.premium.draftsPer30Days} AI drafts left`);
-    await expect(draft).toContainText("You'll add your files, then get the first version to edit.");
+    await expect(draft).toContainText("Upload the report, slides, pictures or notes, or give a link.");
     await expect(blank).toContainText("Nothing to upload first.");
-    await expect(blank).toContainText("You'll choose a layout, then land on the empty page.");
+    await expect(blank).toContainText("Start on an empty page in the layout you choose, and type straight onto it.");
     // The second way shows the layouts on offer: one sketch for each, with shapes in it.
     await expect(blank.locator("[data-offered] svg")).toHaveCount(OFFERED_FORMATS.length);
 
@@ -456,7 +456,7 @@ test.describe("Addresses that skip the chooser", () => {
     await waitForResult(page);
     const roadmap = new URL(page.url()).pathname;
     await unlockProjects(page, { email });
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(`${roadmap}?view=projects`)}`);
 
     const seen: string[] = [];

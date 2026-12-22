@@ -117,7 +117,7 @@ function NothingLive({ data }: { data: PortfolioData }): ReactNode {
         container="section"
         data-not-online="drafts-only"
         title="Not online yet: publish an exhbt"
-        description="Visitors get “not found” until one of your exhbts is live. Finish a draft and publish it. This is how your portfolio will look."
+        description="Visitors get “not found” until one of your exhbts is live. This is how your portfolio will look."
         endContent={
           <Button href={`/exhbts/${draft.id}/edit`} size="sm">
             {draft.title ? `Open ${short(draft.title)}` : "Open your draft"}

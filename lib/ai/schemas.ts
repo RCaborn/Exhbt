@@ -60,7 +60,7 @@ export type Project = z.infer<typeof ProjectSchema>;
  */
 export const RoadmapSchema = z.object({
   targetRole: z.string(),
-  summary: z.string().describe("Two sentences at most, based only on the CV and inputs."),
+  summary: z.string().describe("At most two short sentences, written to the graduate as 'you': what they already have for this job, if their input shows any, then the main gap. Based only on the CV and inputs."),
   strengths: z
     .array(
       z.object({
@@ -73,7 +73,7 @@ export const RoadmapSchema = z.object({
     .array(
       z.object({
         skill: z.string(),
-        whyItMatters: z.string().describe("One sentence on why the target role needs it."),
+        whyItMatters: z.string().describe("One short sentence on what this job uses it for: the task, with no claim that it is important."),
         currentEvidence: z.enum(["none", "some"]),
       }),
     )

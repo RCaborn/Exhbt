@@ -332,7 +332,7 @@
     font-weight: 600;
   }
 
-  /* ---------- The drafted chart, kept: a quiet line under the page, in the page's colours ---------- */
+  /* ---------- The drafted graph, kept: a quiet line under the page, in the page's colours ---------- */
   .xe-fig-drafted {
     max-width: 64rem;
     margin: 0 auto;

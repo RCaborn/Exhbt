@@ -42,7 +42,7 @@ export default async function NewJobLinkPage() {
           // A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034).
           <div className="mt-3 rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">
             <h1 className="text-[2rem] sm:text-[2.6rem]">New job link</h1>
-            <p className="mt-3 text-graphite">We match the job description against your live exhbts. Only what you published and what the advert says is used.</p>
+            <p className="mt-3 text-graphite">We match the job you describe against your live exhbts and use nothing else.</p>
             {!room.ok ? (
               <p role="alert" className="mt-6 rounded-[var(--radius)] border border-error/40 bg-surface px-4 py-3 text-error">
                 {room.reason}

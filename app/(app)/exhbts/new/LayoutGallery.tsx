@@ -33,7 +33,7 @@ export function LayoutGallery({ offered, refused, canDraft }: { offered: readonl
         <Back href={ADD_EXHBT}>Add an exhbt</Back>
         <Heading level={1}>Choose a layout</Heading>
         <Text as="p" type="large" weight="normal" color="secondary" className="max-w-3xl">
-          Choose one and you land on an empty page in that layout. Type straight onto it, and add pictures, graphs and links with the “+”.
+          You start on an empty page. Type straight onto it, and add pictures, graphs and links with the “+”.
         </Text>
       </VStack>
       {refused && <Banner status="error" title={LAYOUT_NOT_OFFERED} />}
@@ -68,7 +68,7 @@ export function LayoutGallery({ offered, refused, canDraft }: { offered: readonl
           })}
           <VStack gap={2} padding={4} vAlign="center">
             <Heading level={3} accessibilityLevel={2}>
-              Not sure which?
+              Help choosing
             </Heading>
             <Text as="p" color="secondary">
               Take the closest. You can switch layout in the editor and keep everything you&apos;ve written.

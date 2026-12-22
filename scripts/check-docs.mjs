@@ -28,7 +28,7 @@ const bans = [
 ];
 
 // A handwritten plan count. Figures belong in lib/entitlements.ts, which is skipped.
-const countRe = /\b\d+\s+(?:roadmap refreshes|roadmap refresh|exhbts|exhbt)\b/i;
+const countRe = /\b\d+\s+(?:roadmap refreshes|roadmap refresh|roadmaps? a month|exhbts|exhbt)\b/i;
 
 // Haiku only (lib/ai/model.ts). Any other Claude model named in the app's code fails the check.
 const ONLY_MODEL = "claude-haiku-5-5";

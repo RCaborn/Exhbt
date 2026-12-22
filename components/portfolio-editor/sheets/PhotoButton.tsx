@@ -2,7 +2,6 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Camera } from "lucide-react";
-import { Text } from "@astryxdesign/core/Text";
 import { PhotoField } from "@/app/(app)/portfolio/PhotoField";
 import { Button } from "@/components/ui/Button";
 import { useBarSize } from "../bar/hooks";
@@ -79,9 +78,6 @@ export function PhotoSheet(): ReactNode {
   return (
     <Sheet name="photo" title={photoUrl ? "Your photo" : "Add a photo"} width={440}>
       <div className="pe-sheet-body" data-photo-sheet>
-        <Text type="body" className="pe-sheet-lead">
-          A clear photo of your face helps an employer put a name to your work. It is optional: without one, your initials show in your look.
-        </Text>
         <PhotoField name={name || "You"} photoUrl={photoUrl} maxMb={plan.uploadMb} />
       </div>
     </Sheet>

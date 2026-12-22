@@ -215,14 +215,14 @@ test.describe("A section's More", () => {
     const featured = (await stateNow(page)).arrangement.featured;
     const s = await openMore(page, tools(page, "featured").locator('[data-act="more"]'), "My best piece of work");
     const got = await actionNames(s);
-    const star = got.find((n) => / in the band$| out of the band$/.test(n))!;
+    const star = got.find((n) => /^Star |^Take the star off /.test(n))!;
     expect(star).toBeTruthy();
     expect(got.some((n) => n.startsWith("Hide "))).toBe(true);
     expect(got.some((n) => n.startsWith("Open "))).toBe(true);
     await s.getByRole("button", { name: star, exact: true }).click();
     await expect.poll(async () => (await stateNow(page)).arrangement.featured).not.toBe(featured);
     const label = (await undoLabel(page))!;
-    expect(label).toMatch(/^(put|took) .* the band$/);
+    expect(label).toMatch(/^(starred|took the star off) /);
     await undoToast(page, label).click();
     await expect.poll(async () => (await stateNow(page)).arrangement.featured).toBe(featured);
 
@@ -246,7 +246,7 @@ test.describe("A tile's More", () => {
       const name = (await more.getAttribute("aria-label"))!.replace(/^More for /, "");
       await expect(tileTools(page, id).getByRole("button")).toHaveCount(2);
       const s = await openMore(page, more, name);
-      expect(await actionNames(s)).toEqual([`Open ${name}`, `Put ${name} in the band`, `Hide ${name}`, "Move up", "Move down"]);
+      expect(await actionNames(s)).toEqual([`Open ${name}`, `Star ${name}`, `Hide ${name}`, "Move up", "Move down"]);
       if (i === 0) {
         await expect(s.getByRole("button", { name: "Move up", exact: true })).toHaveAccessibleDescription("Already first");
       }
@@ -280,9 +280,9 @@ test.describe("A tile's More", () => {
     // The star puts it in the band.
     const featured = (await stateNow(page)).arrangement.featured;
     s = await openMore(page, tileTools(page, first).locator('[data-act="more"]'), name);
-    await s.getByRole("button", { name: `Put ${name} in the band`, exact: true }).click();
+    await s.getByRole("button", { name: `Star ${name}`, exact: true }).click();
     await expect.poll(async () => (await stateNow(page)).arrangement.featured).toBe(first);
-    await undoToast(page, `put ${name} in the band`).click();
+    await undoToast(page, `starred ${name}`).click();
     await expect.poll(async () => (await stateNow(page)).arrangement.featured).toBe(featured);
     await waitSaved(page);
   });
@@ -306,7 +306,7 @@ test.describe("Undo only for a change", () => {
     more = tileTools(page, ids[0]!).locator('[data-act="more"]');
     name = (await more.getAttribute("aria-label"))!.replace(/^More for /, "");
     s = await openMore(page, more, name);
-    await s.getByRole("button", { name: `Put ${name} in the band`, exact: true }).click();
+    await s.getByRole("button", { name: `Star ${name}`, exact: true }).click();
     await page.waitForTimeout(400);
     await expect(page.locator(".astryx-toast").filter({ visible: true })).toHaveCount(0);
     expect((await stateNow(page)).arrangement.featured).toBe(ids[0]);

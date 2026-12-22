@@ -46,7 +46,7 @@ Who can view a roadmap: its signed-in owner, or the browser that created it (`li
 ```bash
 npm install
 npm run dev            # http://localhost:3000
-npm run check          # typecheck + lint + build + all e2e tests
+npm run check          # docs, theme, design, wording and motion checks + typecheck + lint + build + all e2e tests
 npm run test:e2e       # e2e only (starts its own server on :3200)
 ```
 
@@ -87,7 +87,7 @@ Useful dev-only pages:
 | UK jobs data (skills per role) | `lib/jobs/`; importer `scripts/import-jobs.mjs` |
 | Legal text (drafts, need a solicitor) | `app/(marketing)/legal/[doc]/page.tsx` |
 
-Copy lives next to the component that shows it. Follow the writing rules in `DESIGN.md` (plain British English, no hype words).
+Copy lives next to the component that shows it. Every word follows the writing guide, `.claude/skills/no-ai-slop/SKILL.md` (decision 0041), and `npm run check:words` catches part of it.
 
 ## Connecting the real services
 

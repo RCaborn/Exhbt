@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, CornerDownRight, FileText, Image as Picture, Link2, Presentation } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileText, Image as Picture, Link2, Presentation } from "lucide-react";
 import { Icon } from "@astryxdesign/core/Icon";
 
 /*
@@ -11,7 +11,6 @@ import { Icon } from "@astryxdesign/core/Icon";
 const GLYPHS = {
   back: ArrowLeft,
   go: ArrowRight,
-  next: CornerDownRight,
   report: FileText,
   slides: Presentation,
   picture: Picture,

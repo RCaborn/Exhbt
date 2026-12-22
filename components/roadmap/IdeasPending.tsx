@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { CONTACT_EMAIL, contactMailto } from "@/lib/business";
 import type { IdeasStatus } from "@/lib/roadmap/ideas";
 
 type Phase = "working" | "failed" | "timeout" | "limit";
@@ -118,10 +119,13 @@ export function IdeasPending({
         </h2>
         <p className="mt-3 max-w-[38rem] text-graphite">
           {phase === "limit"
-            ? "We’ve tried a few times and it still hasn’t worked. Your roadmap and answers are saved, so please come back a little later and open this page again."
+            ? <>
+                We’ve tried a few times and it still hasn’t worked, so we’ve stopped trying. Your roadmap and answers are saved. Email{" "}
+                <a href={contactMailto()} className="link">{CONTACT_EMAIL}</a> and ask us to look into it.
+              </>
             : phase === "timeout"
-              ? "The ideas haven’t come back yet. Your roadmap and answers are saved. You can ask again, and it should only take a moment."
-              : "That’s on our side, not yours. Your roadmap and answers are saved, so trying again only takes a moment."}
+              ? "Your roadmap and answers are saved, so you can try again."
+              : "That’s on our side. Your roadmap and answers are saved, so trying again only takes a moment."}
         </p>
         {phase !== "limit" && (
           <div className="mt-6">

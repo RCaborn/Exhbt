@@ -47,7 +47,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const create = `/login/new?next=${encodeURIComponent(next)}`;
   const failed = error === "link" || error === "google" || error === "busy" ? error : undefined;
   return (
-    <AuthFrame title="Log in" lead="Use your email and password, or we can email you a link. New here? Create an account first.">
+    <AuthFrame title="Log in" lead="Use your email and password, or we can email you a link.">
       {failed && (
         <Notice
           status="error"

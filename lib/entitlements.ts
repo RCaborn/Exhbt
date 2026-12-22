@@ -180,7 +180,7 @@ export const PRICE_CURRENCY = "gbp";
  * How often each paid plan is charged. Premium yearly, Max monthly (Alex, 11 Dec 2026).
  * Every price on the site, in emails and in the terms reads this with PRICES. The Stripe price
  * for a plan uses this interval (LAUNCH.md). Checkout does not set an interval itself.
- * Roadmap refreshes stay a rolling 30-day allowance: that is a usage limit, not the billing period.
+ * The roadmaps a plan includes are counted over a rolling 30 days: that is a usage limit, not the billing period.
  */
 export const BILLING_PERIODS = { premium: "year", max: "month" } as const;
 
@@ -198,8 +198,8 @@ export function priceEach(plan: Plan): string | undefined {
   return `${price} a ${BILLING_PERIODS[plan]}`;
 }
 
-function refreshes(n: number): string {
-  return n === 1 ? "1 roadmap refresh a month" : `${n} roadmap refreshes a month`;
+function roadmapsLine(n: number): string {
+  return n === 1 ? "1 roadmap a month" : `${n} roadmaps a month`;
 }
 
 function exhbtCount(n: number, hosted: boolean): string {
@@ -216,7 +216,7 @@ const SAVED_IDEAS_LINE = "A saved list of project ideas from every roadmap";
 const TILES_LINE = "Extra tiles on your portfolio: about you, education, experience, a quote, your links";
 
 function jobLinksLine(): string {
-  const line = `A custom link for every job: we pick your ${EXHBTS_PER_JOB_LINK} best fits`;
+  const line = `A custom link for every job, and we pick your ${EXHBTS_PER_JOB_LINK} best fits`;
   return JOB_LINKS_LIVE || !isPhase2Enabled() ? line : `${line} (coming soon)`;
 }
 
@@ -228,16 +228,16 @@ export function planFeatures(plan: "free" | "premium" | "max"): string[] {
     case "free":
       return [
         "Skills roadmap for the job you want",
-        refreshes(e.roadmapsPer30Days),
+        roadmapsLine(e.roadmapsPer30Days),
         `Build and preview ${exhbtCount(e.exhbts, false)}`,
-        "Emailed to you to keep",
+        "A copy of your roadmap by email",
       ];
     case "premium":
       return [
         `${exhbtCount(e.exhbts, true)} on ${link}`,
         ...(e.drafting ? ["Drafted for you from your files, then yours to edit"] : []),
         ...(e.originalityCheck && ORIGINALITY_CHECK_LIVE ? ["An originality check when you publish"] : []),
-        refreshes(e.roadmapsPer30Days),
+        roadmapsLine(e.roadmapsPer30Days),
         ...(e.savedIdeas ? [SAVED_IDEAS_LINE] : []),
         looksLine(e.portfolioThemes),
         ...(e.extraTiles ? [TILES_LINE] : []),
@@ -248,7 +248,7 @@ export function planFeatures(plan: "free" | "premium" | "max"): string[] {
         ...(e.jobLinks ? [jobLinksLine()] : []),
         ...(e.drafting ? ["Drafted for you from your files, then yours to edit"] : []),
         ...(e.originalityCheck && ORIGINALITY_CHECK_LIVE ? ["An originality check when you publish"] : []),
-        refreshes(e.roadmapsPer30Days),
+        roadmapsLine(e.roadmapsPer30Days),
         ...(e.savedIdeas ? [SAVED_IDEAS_LINE] : []),
         looksLine(e.portfolioThemes),
         ...(e.extraTiles ? [TILES_LINE] : []),

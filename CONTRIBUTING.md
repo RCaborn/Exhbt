@@ -36,12 +36,13 @@ their email. Updates the wizard, server-side step mapping and tests.
 
 - First line: imperative, under about 70 characters ("Add…", "Fix…", "Move…"), no full stop.
 - Body: the reason, and anything a reviewer should check.
+- Commit messages, PRs and docs follow the writing guide too: `.claude/skills/no-ai-slop/SKILL.md` (decision 0041).
 - One logical change per commit. Don't mix a redesign with a bug fix.
 
 ## Before you push
 
 ```bash
-npm run check   # typecheck, lint, build and all end-to-end tests
+npm run check   # docs, theme, design, wording and motion checks, then typecheck, lint, build and all end-to-end tests
 ```
 
 CI runs the same on every push and pull request. A newer push replaces a run still waiting on the same branch. Don't merge with it red. Never skip or delete a test to make it pass; fix the cause, or ask.

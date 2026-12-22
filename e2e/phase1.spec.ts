@@ -361,13 +361,13 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.locator("a.next-view")).toHaveCount(0);
 
     await unlockProjects(page, { email, name: "Amara Okafor", optIn: true });
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     await page.locator("a.next-view").click();
     await expect(page.getByRole("heading", { level: 1, name: "What next" })).toBeVisible();
     await expect(page.getByText(`We’ve emailed a copy to ${email}`)).toBeVisible();
     // The last view says what to do with a project already finished, and links to Add an exhbt.
     await expect(page.getByRole("heading", { level: 2, name: "Already finished a project?" })).toBeVisible();
-    await expect(page.getByText("A dissertation, a module project or placement work counts. Add it as your first exhbt.")).toBeVisible();
+    await expect(page.getByText("A dissertation, a module project or placement work counts.")).toBeVisible();
     // Free holds one exhbt, so the ideas are not promised as a second and a third (REVIEW.md finding 6).
     await expect(page.getByText(/second and third/)).toHaveCount(0);
     // Logged out after the gate, that address is an account on the live site already (the roadmap email's link made it
@@ -390,10 +390,10 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     // Titled with the matched job from the jobs data (seed in development).
     await expect(frame.getByText(/^Your roadmap to /).first()).toBeVisible();
     await expect(frame.getByText("Already finished a project?")).toBeVisible();
-    await expect(frame.getByText(/A dissertation, a module project or placement work counts\. Add it as your first exhbt\./)).toBeVisible();
+    await expect(frame.getByText(/A dissertation, a module project or placement work counts\./)).toBeVisible();
     await expect(frame.getByText(/second and third/)).toHaveCount(0);
-    // In the email the reader is one line under a button that logs them in: Add an exhbt is that same sign-in link, for
-    // this address, with only its way on changed to Add an exhbt (e2e/ways-in.spec.ts reads the live site's token).
+    // The email's own button logs the reader in: Add an exhbt is that same sign-in link, for this
+    // address, with only its way on changed to Add an exhbt (e2e/ways-in.spec.ts reads the live site's token).
     const mailed = new URL((await frame.getByRole("link", { name: "Add an exhbt" }).getAttribute("href"))!);
     const signIn = await frame.getByRole("link", { name: "See your full roadmap" }).getAttribute("href");
     expect(signIn).toContain("/auth/dev?email=");
@@ -410,7 +410,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await otherPage.goto(signIn!);
     await expect(otherPage.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible();
     await otherPage.goto(`${resultUrl}?view=projects`);
-    await expect(otherPage.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(otherPage.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     await other.close();
   });
 
@@ -419,7 +419,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await buildRoadmap(page);
     await waitForResult(page);
     await unlockProjects(page, { email });
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     await page.reload();
     await page.reload();
     await page.goto("/dev/emails");
@@ -433,7 +433,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
       await buildRoadmap(page, { role: `Role ${i}` });
       await waitForResult(page);
       await unlockProjects(page, { email });
-      await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     }
     await buildRoadmap(page, { role: "One more" });
     await waitForResult(page);
@@ -463,7 +463,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.getByLabel("Email", { exact: true }).fill(uniqueEmail("gate"));
     await page.getByLabel(/LinkedIn/).fill("linkedin.com/in/amara-okafor");
     await page.getByRole("button", { name: "Show my projects" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
   });
 
   test("the gate's one way past is Show my projects, and the address it was given is the one an idea's Email me a link sends to", async ({ page }) => {
@@ -503,7 +503,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     // The email read from the CV goes across, and the way back is the ideas.
     await expect(page.getByLabel("Email", { exact: true })).toHaveValue(fromCv);
     await page.getByRole("button", { name: "Show my projects" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     const first = await ideaLink();
     expect(first).toEqual({ email: fromCv, next: chosenNext(first.idea, { roadmapId: roadmapPath.split("/").pop()! }), idea: first.idea });
 
@@ -517,7 +517,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     const typed = uniqueEmail("signup");
     await page.getByLabel("Email", { exact: true }).fill(typed);
     await page.getByRole("button", { name: "Show my projects" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     const second = await ideaLink();
     expect(second).toEqual({ email: typed, next: chosenNext(second.idea, { roadmapId: secondPath.split("/").pop()! }), idea: second.idea });
   });

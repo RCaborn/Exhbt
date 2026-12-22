@@ -116,7 +116,7 @@ function TakeFigure() {
   return (
     <div className="xe-fig-take" data-testid="take-figure">
       <p className="text-graphite">
-        The pages are drawn here from your stored report. Choose the page with the figure, then crop it to the figure. You tick that you may share it on the page.
+        Choose the page with the figure, then crop it to the figure. Once it&apos;s on your exhbt, tick that you may share it.
       </p>
       {reports.length > 1 && (
         <fieldset className="mt-4">
