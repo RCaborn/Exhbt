@@ -56,7 +56,7 @@ export default async function BuildPortfolioPage({ searchParams }: { searchParam
     return (
       <>
         {admin && <TryNewPortfolio />}
-        <Builder step={step} {...data.builder} />
+        <Builder step={step} {...data.builder} aim={{ aimKnown: data.aimKnown, aimFrom: data.aimFrom }} />
         <JobLinksSection userId={user.id} />
       </>
     );

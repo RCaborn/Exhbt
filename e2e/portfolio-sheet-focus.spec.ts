@@ -127,6 +127,7 @@ function everyOpener() {
       { name: "Look", opener: (p) => toolbar(p).getByRole("button", { name: "Look", exact: true }), open: (p) => p.locator("[data-look-menu]") },
       { name: "Job links", opener: (p) => toolbar(p).getByRole("button", { name: "Job links", exact: true }), open: (p) => p.locator("[data-job-links-menu]") },
       { name: "Your links", opener: linksButton, open: (p) => p.locator("[data-links-panel]") },
+      { name: "Suggest an intro", opener: (p) => p.locator(`${READY} [data-tools="intro"]`).getByRole("button", { name: "Suggest an intro", exact: true }), open: (p) => p.locator("[data-intro-panel]") },
     ];
     for (const o of openers) {
       test(`${o.name}: the focus comes back to it`, async ({ page }) => {
@@ -161,10 +162,11 @@ function everyOpener() {
       await pressAndClose(page, claim, "Escape");
     });
 
-    test("the first-run strip: A photo and Pick a look give the focus back to the strip's own button", async ({ page }) => {
+    test("the first-run strip: the job or industry, A photo and Pick a look give the focus back to the strip's own button", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await newPerson(page, "strip");
       const todo = (id: string) => (p: Page) => p.locator(`${READY} [data-first-run="wide"] [data-todo="${id}"]`).getByRole("button");
+      await pressAndClose(page, { name: "the strip's job or industry", opener: todo("aim"), open: (p) => sheet(p, "aim") }, "Escape");
       await pressAndClose(page, { name: "the strip's A photo", opener: todo("photo"), open: (p) => sheet(p, "photo") }, "Escape");
       await pressAndClose(page, { name: "the strip's Pick a look", opener: todo("look"), open: (p) => p.locator("[data-look-menu]") }, "Escape");
     });

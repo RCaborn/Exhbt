@@ -14,6 +14,8 @@ export const PROFILE_LIMITS = {
   /** The intro that leads the page. The database allows 700 characters. */
   introWords: 60,
   introChars: 700,
+  /** One line from "Suggest an intro" (decision 0042). Ours to keep to: a person's own intro may run to introWords. */
+  suggestedIntroWords: 14,
   locationChars: 60,
   lookingForWords: 16,
   lookingForChars: 140,

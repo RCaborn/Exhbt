@@ -11,7 +11,7 @@ import { cleanJobIntro, EDITOR_NOT_SERVED, jobIntroProblem, keptReason, nextJobP
 import { isJobLinkId, pickableExhbts, toCandidate } from "@/lib/job-links";
 import { fetchListing, urlProblem, type ListingResult } from "@/lib/jobs/fetch-listing";
 import { MAX_LISTING_CHARS, listingTextProblem } from "@/lib/jobs/listing-text";
-import { INTRO_MAX_CHARS } from "@/lib/jobs/rank";
+import { INTRO_MAX_CHARS } from "@/lib/jobs/limits";
 import { canMakeJobLinks, getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";

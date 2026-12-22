@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { AimSchema, storedAim } from "./aim";
 import { normaliseLinkedin } from "./cv-contact";
 import { safeHref } from "./exhbt/blocks";
 
@@ -15,6 +16,7 @@ import { safeHref } from "./exhbt/blocks";
  *   tiles   the words in each extra tile that is on the page. A tile is on the page when its name
  *           is in `slots`; removing it deletes its words.
  *   header  the two bits of the top band a person can switch off.
+ *   aim     the job or industry they want (lib/aim.ts). Private: `publicLayout` takes it off, and no public page reads it.
  *
  * A missing, old or damaged value gives today's page: every project in order, no extra tiles, the
  * skills strip and the LinkedIn button showing (`normaliseLayout`).
@@ -157,11 +159,22 @@ export const PortfolioLayoutSchema = z.object({
   slots: z.array(z.string()).max(MAX_SLOTS),
   tiles: TilesSchema,
   header: HeaderBitsSchema,
+  aim: AimSchema.optional(),
 });
 export type PortfolioLayout = z.infer<typeof PortfolioLayoutSchema>;
 
+/** The layout without the aim: what every page but the owner's builder reads. The type refuses a layout that still has it. */
+export type PublicLayout = Omit<PortfolioLayout, "aim"> & { aim?: never };
+export function publicLayout(layout: PortfolioLayout): PublicLayout {
+  const { v, slots, tiles, header } = layout;
+  return { v, slots, tiles, header };
+}
+
+/** The layout to store with this aim; "" stores none. */
+export const withAim = (layout: PublicLayout, aim: string): PortfolioLayout => (aim ? { ...layout, aim } : layout);
+
 export const DEFAULT_HEADER: HeaderBits = { skills: true, linkedin: true };
-export const DEFAULT_LAYOUT: PortfolioLayout = { v: 1, slots: [], tiles: {}, header: DEFAULT_HEADER };
+export const DEFAULT_LAYOUT: PublicLayout = { v: 1, slots: [], tiles: {}, header: DEFAULT_HEADER };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -187,11 +200,13 @@ export function normaliseLayout(raw: unknown): PortfolioLayout {
     if (one.success && one.data[kind]) (tiles as Record<string, unknown>)[kind] = one.data[kind];
   }
   const h = isObject(raw.header) ? raw.header : {};
+  const aim = storedAim(raw.aim);
   return {
     v: 1,
     slots,
     tiles,
     header: { skills: h.skills !== false, linkedin: h.linkedin !== false },
+    ...(aim ? { aim } : {}),
   };
 }
 
@@ -356,7 +371,7 @@ export function sectionsOf(layout: Pick<PortfolioLayout, "slots">): SectionKey[]
 }
 
 /** The layout to store for these sections: the slots are the sections; tiles are kept for the sections that show them. */
-export function layoutFromSections(sections: readonly SectionKey[], tiles: Tiles, header: HeaderBits): PortfolioLayout {
+export function layoutFromSections(sections: readonly SectionKey[], tiles: Tiles, header: HeaderBits): PublicLayout {
   const slots = [...new Set(sections)];
   const keep = tileKindsShownBy(slots);
   const kept: Tiles = {};

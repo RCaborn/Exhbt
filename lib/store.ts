@@ -7,7 +7,7 @@ import { normaliseDoc, publicDoc, validateForPublish, type ExhbtDoc } from "./ex
 import { fileIdsIn, looksLikeFileId, withoutFiles } from "./exhbt/doc-files";
 import type { Plan } from "./entitlements";
 import { rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
-import { normaliseLayout, type PortfolioLayout } from "./portfolio-layout";
+import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
 import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
 import { claimOnce } from "./claim-once";
@@ -118,8 +118,15 @@ export type PortfolioProfile = {
   /** The exhbt shown first, as a wide tile (decision 0014). Null: none. */
   featuredExhbtId: string | null;
   /** How the at-a-glance page is arranged: where the extra tiles sit, their words, the header bits (lib/portfolio-layout.ts). */
-  layout: PortfolioLayout;
+  layout: PublicLayout;
 };
+
+/** A profile as its owner's builder reads it: with the job or industry they told us they want ("" for none), which no one else sees (lib/aim.ts). */
+export type OwnPortfolioProfile = PortfolioProfile & { aim: string };
+/** A profile as it is stored, the private aim still in its layout. */
+type StoredProfile = Omit<PortfolioProfile, "layout"> & { layout: PortfolioLayout };
+const forAnyone = (p: StoredProfile): PortfolioProfile => ({ ...p, layout: publicLayout(p.layout) });
+const forOwner = (p: StoredProfile): OwnPortfolioProfile => ({ ...forAnyone(p), aim: p.layout.aim ?? "" });
 
 /**
  * An exhbt. `doc` is the working copy (always saved, may break limits); `published` is what
@@ -426,7 +433,10 @@ export interface Store {
   /* Phase 2: portfolios and exhbts (docs/phase-2.md) */
   /** The plan that applies now: an active subscription, else an institution licence, else free. */
   planFor(userId: string): Promise<Plan>;
+  /** A person's profile, for any page. Never their aim: a public page reads this. */
   getPortfolioProfile(userId: string): Promise<PortfolioProfile>;
+  /** The same with their aim, for the owner's own builder only. Never call it for a page anyone else can open. */
+  getOwnPortfolioProfile(userId: string): Promise<OwnPortfolioProfile>;
   /** A username to its owner, or to the name it now redirects to (for 30 days after a change). */
   lookupUsername(username: string): Promise<UsernameLookup>;
   /** The account email for a username, including one that still redirects. Null if nobody has that name. */
@@ -839,6 +849,18 @@ function supabaseStore(): Store {
     const ids = fileIdsIn(doc);
     return ids.length ? withoutFiles(doc, await ownedIds(userId, ids)) : doc;
   };
+  const storedProfile = async (userId: string): Promise<StoredProfile> => {
+    const row = check(
+      await db
+        .from("profiles")
+        .select(
+          "id, username, name, headline, bio, photo_file_id, linkedin_url, hide_from_search, portfolio_theme, featured_exhbt_id, portfolio_layout, location, looking_for, github_url, website_url, contact_email",
+        )
+        .eq("id", userId)
+        .maybeSingle(),
+    ) as ProfileRow | null;
+    return row ? fromProfileRow(row) : emptyProfile(userId);
+  };
   const since = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
   return {
     async createRoadmap(r) {
@@ -1205,16 +1227,10 @@ function supabaseStore(): Store {
       return "free";
     },
     async getPortfolioProfile(userId) {
-      const row = check(
-        await db
-          .from("profiles")
-          .select(
-            "id, username, name, headline, bio, photo_file_id, linkedin_url, hide_from_search, portfolio_theme, featured_exhbt_id, portfolio_layout, location, looking_for, github_url, website_url, contact_email",
-          )
-          .eq("id", userId)
-          .maybeSingle(),
-      ) as ProfileRow | null;
-      return row ? fromProfileRow(row) : emptyProfile(userId);
+      return forAnyone(await storedProfile(userId));
+    },
+    async getOwnPortfolioProfile(userId) {
+      return forOwner(await storedProfile(userId));
     },
     async lookupUsername(username) {
       const row = check(await db.from("profiles").select("id, username").eq("username", username).maybeSingle()) as
@@ -2115,7 +2131,7 @@ type ProfileRow = {
   website_url?: string | null;
   contact_email?: string | null;
 };
-const fromProfileRow = (r: ProfileRow): PortfolioProfile => ({
+const fromProfileRow = (r: ProfileRow): StoredProfile => ({
   userId: r.id,
   username: r.username,
   name: r.name,
@@ -2133,7 +2149,7 @@ const fromProfileRow = (r: ProfileRow): PortfolioProfile => ({
   website: r.website_url ?? null,
   contactEmail: r.contact_email ?? null,
 });
-const emptyProfile = (userId: string): PortfolioProfile => ({
+const emptyProfile = (userId: string): StoredProfile => ({
   userId,
   username: null,
   name: null,
@@ -2210,7 +2226,7 @@ type Mem = {
   events: { name: string; userId: string | null; props: Record<string, unknown>; at: string }[];
   leads: unknown[];
   waitlist: { email: string; interest: WaitlistInterest; source: string; at?: string }[];
-  profiles: Map<string, PortfolioProfile>;
+  profiles: Map<string, StoredProfile>;
   usernameRedirects: Map<string, { userId: string; expiresAt: number }>;
   exhbts: Map<string, ExhbtRecord>;
   files: Map<string, StoredFile>;
@@ -2582,7 +2598,10 @@ function memoryStore(): Store {
       return sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status) ? sub.plan : "free";
     },
     async getPortfolioProfile(userId) {
-      return { ...profile(userId) };
+      return forAnyone(profile(userId));
+    },
+    async getOwnPortfolioProfile(userId) {
+      return forOwner(profile(userId));
     },
     async lookupUsername(username) {
       for (const p of m.profiles.values()) if (p.username === username) return { userId: p.userId, username };

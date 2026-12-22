@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
 import { SHOW_GUIDE } from "./strip-cookie";
 import { useBarSize, useNarrow } from "./hooks";
-import { STRIP, StripView, allDone, factsOf, onlyYouOf, stepShown, writeStripHidden } from "./strip";
+import { STRIP, StripView, allDone, factsOf, onlyYouOf, stepShown, stripAimOf, writeStripHidden } from "./strip";
 
 export { STRIP };
 
@@ -12,10 +12,13 @@ export { STRIP };
  * The first minute (decision 0031, "A new student" and "Data": first run). Under the bar, in app chrome,
  * a strip that tells a stranger what this page is, what to do now and what comes next, in three steps:
  *   1. Account, done: signing up was the first step, so the strip starts one in (decision 0033, G5);
- *   2. Your Exhbt, about a minute: the name, a one-line headline, a photo (optional) and a look, each one
- *      going to its field or opening its menu, and ticked when done. Two presses sit under those, and are
- *      not ticks: see the page as an employer would, and that it saves as you type (decision 0035);
+ *   2. Your Exhbt, about a minute: the job or industry they want, asked only when nothing said as the page
+ *      loaded (decision 0042), then the name, a one-line headline, a photo (optional) and a look, each one
+ *      going to its field or opening its menu or sheet, and ticked when done. Two presses sit under those, and
+ *      are not ticks: see the page as an employer would, and that it saves as you type (decision 0035);
  *   3. Your first project: it goes to the band ("Your best project goes here") or the Add tile.
+ * The job or industry alone never keeps the strip up: Next offers it once, and someone who has done the rest
+ * is done.
  * "Skip to your first project" is there from the start; "Hide this" is kept for this person in a cookie the
  * server reads (STRIP_COOKIE). "Show the guide" in More clears it. The strip shows until the steps are done,
  * or until it is hidden, unless the guide is asked for again. On a narrow window it is one line, "Step 2 of 3", with Next.
@@ -40,6 +43,17 @@ export function FirstRun(): ReactNode {
   useEffect(() => {
     if (lookOpen) setLookSeen(true);
   }, [lookOpen]);
+  const told = usePortfolioState((s) => s.arrangement.aim);
+  const lookingFor = usePortfolioState((s) => s.profile.lookingFor);
+  // Asked for the whole visit or not at all, whatever is read again meanwhile.
+  const [asked] = useState(data.aimKnown === "");
+  const aim = { ...stripAimOf(data, { told, lookingFor }), asked };
+  // Next offers the job or industry once: closed without an answer, it goes on to the name, so nobody is held there.
+  const aimOpen = usePortfolioUi((u) => u.sheet === "aim");
+  const [aimPassed, setAimPassed] = useState(false);
+  useEffect(() => {
+    if (aimOpen) setAimPassed(true);
+  }, [aimOpen]);
   // Hidden by "Hide this" before: the server read its cookie (STRIP_COOKIE), so the strip never draws.
   const [hidden, setHidden] = useState(Boolean(data.stripHidden));
   const [forced, setForced] = useState(false);
@@ -56,11 +70,12 @@ export function FirstRun(): ReactNode {
     return () => window.removeEventListener(SHOW_GUIDE, show);
   }, []);
 
-  const facts = factsOf(data, { name, headline, themeId }, lookSeen || themeId !== firstLook);
+  const facts = factsOf(data, { name, headline, themeId }, aim, lookSeen || themeId !== firstLook);
   // A visitor's page has no strip over it. Hidden, or finished, stays hidden until Show the guide.
   if (visitor || ((hidden || allDone(facts)) && !forced)) return null;
 
-  const current = viewing ?? stepShown(facts, skipped);
+  // On one line, Next leaves a job sheet that was closed behind, so the step moves on without it too.
+  const current = viewing ?? stepShown({ ...facts, aim: facts.aim || (narrow && aimPassed) }, skipped);
   const on = {
     api,
     hide: () => {
@@ -75,5 +90,5 @@ export function FirstRun(): ReactNode {
     },
     view: (i: number) => setViewing(i),
   };
-  return <StripView facts={facts} current={current} narrow={narrow} size={size} onlyYou={onlyYouOf(data)} on={on} />;
+  return <StripView facts={facts} aim={aim} aimPassed={aimPassed} current={current} narrow={narrow} size={size} onlyYou={onlyYouOf(data)} on={on} />;
 }

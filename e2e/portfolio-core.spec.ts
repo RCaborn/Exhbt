@@ -245,9 +245,9 @@ test.describe("Typing on the page", () => {
     await openEditor(page, f);
     // Every field is there to type in, the empty ones too, each named.
     await expect(textbox(page, "profile.headline")).toHaveAttribute("placeholder", "One line about you");
-    await expect(textbox(page, "profile.bio")).toHaveAttribute("placeholder", "A few lines about you, in your own words");
+    await expect(textbox(page, "profile.bio")).toHaveAttribute("placeholder", "One line on the work you're proudest of");
     await expect(textbox(page, "profile.location")).toHaveAttribute("aria-placeholder", "e.g. Leeds");
-    // An example any course fits: the editor knows nothing yet of the job the person wants.
+    // An example any course fits: the job the person wants is private, so it is no hint on their page.
     await expect(textbox(page, "profile.lookingFor")).toHaveAttribute("aria-placeholder", "e.g. graduate roles from next September");
     await expect(textbox(page, "arrangement.tiles.about.text")).toHaveAttribute("placeholder", "A few sentences about you");
     // Typing in a section with no words yet makes its tile whole: the server takes it.

@@ -1,11 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { FULL, fullFixture } from "./fixtures/portfolio-pages";
 import { closePayments, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
-import { HOME, READY, call, expect, focusedPath, fresh, openEditor, setKind, settle, stateNow, test, valueAt, waitReady, waitSaved } from "./portfolio-editor";
+import { HOME, READY, call, countActions, expect, focusedPath, fresh, openEditor, setKind, settle, stateNow, test, valueAt, waitReady, waitSaved } from "./portfolio-editor";
 
 // The portfolio editor's bar and everything it opens (brief G of docs/briefs/portfolio-first; decision
 // 0031, "The bar" and "What is edited where"): the chip, Look, See as a visitor, Job links, the menu and
@@ -253,6 +253,8 @@ test.describe("The first minute", () => {
     // Three steps, the first already done: signing up was it.
     for (const name of ["Account", "Your Exhbt", "Your first project"]) await expect(strip.locator(".pe-first-steps")).toContainText(name);
     await expect(strip).toHaveAttribute("data-step", "page");
+    // Nothing says yet what job they want, so it is asked first.
+    await expect(strip.locator("[data-todo]").first()).toHaveAttribute("data-todo", "aim");
     await strip.getByRole("button", { name: /^One line about you/ }).click();
     await expect.poll(() => focusedPath(page)).toBe("profile.headline");
     await expect(page.locator("[data-point]")).toHaveCount(1);
@@ -272,6 +274,43 @@ test.describe("The first minute", () => {
     await page.reload();
     await waitReady(page);
     await expect(page.locator("[data-first-run]")).toHaveCount(0);
+  });
+
+  test("the strip asks for the job or industry when nothing says; given, it is ticked, named and kept, and not asked again", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newPerson(page, "first-aim");
+    // The loading view draws the same item, so nothing moves as the editor arrives.
+    expect(await (await page.request.get("/portfolio")).text()).toContain('data-todo="aim"');
+    const item = page.locator('[data-first-run="wide"] [data-todo="aim"]');
+    await item.getByRole("button", { name: "The job or industry you want", exact: true }).click();
+    const sheet = page.locator('[data-sheet="aim"]');
+    const job = sheet.getByRole("textbox", { name: "The job or industry you want" });
+    await expect(job).toBeFocused();
+    await expect(sheet).toContainText("Only you see this.");
+    // Empty, it says what to do and stays open.
+    await sheet.getByRole("button", { name: "Save" }).click();
+    await expect(sheet).toContainText("Type the job or industry you want.");
+    await job.fill("  Museum   archivist ");
+    await job.press("Enter");
+    await expect(sheet).toBeHidden();
+    await expect(item).toHaveAttribute("data-done", "true");
+    await expect(item.getByRole("button")).toHaveAccessibleName("Aiming for: Museum archivist, done");
+    await expect(item.getByRole("button")).toBeFocused();
+    // Not a change Undo names, and nothing of it is on the page.
+    await expect(page.locator(`${READY} #pe-undo`)).toHaveAccessibleName("Undo");
+    await expect(page.locator(HOME)).not.toContainText("Museum archivist");
+    await waitSaved(page);
+    await page.reload();
+    await waitReady(page);
+    expect(await valueAt(page, "arrangement.aim")).toBe("Museum archivist");
+    await expect(page.locator('[data-first-run="wide"]')).toBeVisible();
+    await expect(page.locator("[data-todo='aim']")).toHaveCount(0);
+  });
+
+  test("the strip does not ask someone whose page already says what they are looking for", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "first-known"));
+    await expect(page.locator('[data-first-run="wide"] [data-todo="name"]')).toBeVisible();
+    await expect(page.locator("[data-todo='aim']")).toHaveCount(0);
   });
 
   test("once hidden, the strip is in its cookie, so neither the loading view nor the editor draws it, and nothing moves", async ({ page, context }) => {
@@ -345,7 +384,12 @@ test.describe("The first minute", () => {
     await newPerson(page, "first-narrow");
     const strip = page.locator('[data-first-run="narrow"]');
     await expect(strip).toContainText("Step 2 of 3");
-    await strip.getByRole("button", { name: /^Next/ }).click();
+    // The job or industry first; closed without an answer, Next goes on to the name.
+    await strip.getByRole("button", { name: "Next: The job or industry you want" }).click();
+    await expect(page.locator('[data-sheet="aim"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-sheet="aim"]')).toBeHidden();
+    await strip.getByRole("button", { name: "Next: Your name" }).click();
     await expect.poll(() => focusedPath(page)).toBe("profile.name");
   });
 });
@@ -462,18 +506,6 @@ test.describe("On the page", () => {
     }
   });
 
-  test("Suggest an intro fills the intro from the stand-in, and Undo takes it back", async ({ page }) => {
-    await openEditor(page, fresh(FULL, "intro"));
-    const before = await valueAt(page, "profile.bio");
-    await page.locator(`${READY} [data-tools="intro"]`).getByRole("button", { name: "Suggest an intro" }).click();
-    await expect(page.locator("[data-intro-note]")).toContainText("written only from what you’ve told us");
-    await expect.poll(() => valueAt(page, "profile.bio")).not.toBe(before);
-    await expect(page.locator(`${READY} #pe-undo`)).toHaveAccessibleName("Undo: suggested an intro");
-    await waitSaved(page);
-    await page.locator(`${READY} #pe-undo`).click();
-    await expect.poll(() => valueAt(page, "profile.bio")).toBe(before);
-  });
-
   test("Your links saves each link, shows its problem, and turns LinkedIn on and off", async ({ page }) => {
     await openEditor(page, fresh(FULL, "links"));
     await page.locator(`${READY} [data-tools="contact"]`).getByRole("button", { name: "Your links" }).click();
@@ -493,6 +525,265 @@ test.describe("On the page", () => {
     const was = await show.isChecked();
     await show.click();
     await expect.poll(() => valueAt(page, "arrangement.header.linkedin")).toBe(!was);
+  });
+});
+
+test.describe("Suggest an intro", () => {
+  const LOOKING = FULL.person.lookingFor!;
+  const NEAREST = "I used Python and Data cleaning for my Year 3 sustainability module.";
+  const button = (page: Page) => page.locator(`${READY} [data-tools="intro"]`).getByRole("button", { name: "Suggest an intro", exact: true });
+  const box = (page: Page) => page.getByRole("dialog", { name: "Suggest an intro" });
+  const lines = (page: Page) => box(page).getByRole("list", { name: "Lines to choose from" }).getByRole("button");
+  const job = (page: Page) => box(page).getByRole("textbox", { name: "The job or industry you want" });
+  // By its own hook: every Button holds a hidden status of its own.
+  const note = (page: Page) => box(page).locator("[data-intro-note]");
+  /** The full page with nothing on it that says what job they want. */
+  const notLooking = (tag: string) => {
+    const f = fresh(FULL, tag);
+    return { ...f, person: { ...f.person, lookingFor: undefined } };
+  };
+  /** Takes over what the editor sends the server from now on: `then` says what becomes of each. */
+  const takeActions = (page: Page, then: (route: Route) => Promise<void>) => page.route("**/portfolio*", (route) => (route.request().headers()["next-action"] ? then(route) : route.fallback()));
+  /** Holds each request for lines until `release(i)`, and counts them. Saves go through. */
+  const holdLines = async (page: Page) => {
+    const held: (() => void)[] = [];
+    await takeActions(page, async (route) => {
+      const body = route.request().postData() ?? "";
+      if (!body.includes('"lookingFor"') || body.includes('"arrangement"')) return route.continue();
+      await new Promise<void>((go) => held.push(go));
+      await route.continue();
+    });
+    return { sent: () => held.length, release: (i: number) => held[i]!() };
+  };
+
+  test("it offers three lines for the job they want; the one pressed is in the intro, and Undo takes it back", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "intro"));
+    const before = await valueAt(page, "profile.bio");
+    await button(page).click();
+    await expect(box(page).locator("[data-intro-aim]")).toHaveText(LOOKING);
+    await expect(lines(page)).toHaveCount(3);
+    await expect(note(page)).toHaveText("Three lines, written only from what you’ve told us. Press one to use it.");
+    // Nothing changes until one is pressed.
+    expect(await valueAt(page, "profile.bio")).toBe(before);
+    const second = (await lines(page).nth(1).innerText()).trim();
+    await lines(page).nth(1).click();
+    await expect(box(page)).toBeHidden();
+    await expect.poll(() => valueAt(page, "profile.bio")).toBe(second);
+    await expect(button(page)).toBeFocused();
+    await expect(page.locator(`${READY} #pe-undo`)).toHaveAccessibleName("Undo: suggested an intro");
+    await waitSaved(page);
+    // The job on their page is not kept as one they told us here.
+    expect(await valueAt(page, "arrangement.aim")).toBe("");
+    await page.locator(`${READY} #pe-undo`).click();
+    await expect.poll(() => valueAt(page, "profile.bio")).toBe(before);
+  });
+
+  test("changing the job gets lines for the new one, and it is kept after a reload", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "intro-change"));
+    const before = await valueAt(page, "profile.bio");
+    await button(page).click();
+    await expect(lines(page)).toHaveCount(3);
+    await expect(lines(page).first()).not.toHaveText(NEAREST);
+    await box(page).getByRole("button", { name: "Change the job or industry" }).click();
+    await expect(job(page)).toBeFocused();
+    await expect(job(page)).toHaveValue(LOOKING);
+    await job(page).fill("Sustainability officer");
+    await job(page).press("Enter");
+    await expect(box(page).locator("[data-intro-aim]")).toHaveText("Sustainability officer");
+    await expect(lines(page).first()).toHaveText(NEAREST);
+    await expect(box(page).getByRole("button", { name: "Change the job or industry" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(box(page)).toBeHidden();
+    expect(await valueAt(page, "profile.bio")).toBe(before);
+    expect(await valueAt(page, "profile.lookingFor")).toBe(LOOKING);
+    await waitSaved(page);
+    await page.reload();
+    await waitReady(page);
+    expect(await valueAt(page, "arrangement.aim")).toBe("Sustainability officer");
+    await button(page).click();
+    await expect(box(page).locator("[data-intro-aim]")).toHaveText("Sustainability officer");
+    await expect(lines(page).first()).toHaveText(NEAREST);
+  });
+
+  test("with nothing to say what job they want, it asks before it sends anything", async ({ page }) => {
+    await openEditor(page, notLooking("intro-ask"));
+    const sent = countActions(page);
+    await button(page).click();
+    await expect(job(page)).toBeFocused();
+    await expect(box(page)).toContainText("Only you see this.");
+    await box(page).getByRole("button", { name: "Write my lines" }).click();
+    await expect(box(page)).toContainText("Type the job or industry you want.");
+    expect(sent()).toBe(0);
+    await job(page).fill("Sustainability officer");
+    await box(page).getByRole("button", { name: "Write my lines" }).click();
+    await expect(lines(page).first()).toHaveText(NEAREST);
+    // The strip had asked too: it is answered.
+    await expect(page.locator('[data-first-run="wide"] [data-todo="aim"]')).toHaveAttribute("data-done", "true");
+  });
+
+  test("by keyboard alone: it opens, moves to a line and picks it; opened again and left with Escape, the page is as it was", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "intro-keys"));
+    await button(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(lines(page)).toHaveCount(3);
+    await expect(box(page).getByRole("button", { name: "Change the job or industry" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(lines(page).first()).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(lines(page).nth(1)).toBeFocused();
+    const second = (await lines(page).nth(1).innerText()).trim();
+    await page.keyboard.press("Enter");
+    await expect(box(page)).toBeHidden();
+    await expect.poll(() => valueAt(page, "profile.bio")).toBe(second);
+    // Placed again for the new words, the button may change to its icon: it keeps the focus.
+    await page.waitForTimeout(800);
+    await expect(button(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(lines(page)).toHaveCount(3);
+    await page.keyboard.press("Escape");
+    await expect(box(page)).toBeHidden();
+    await expect(button(page)).toBeFocused();
+    expect(await valueAt(page, "profile.bio")).toBe(second);
+  });
+
+  test("it says it is writing and keeps the lines' room; when that fails it says so, and Try again writes them", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "intro-wait"));
+    let answer!: (how: "fail" | "go") => void;
+    let asked = new Promise<"fail" | "go">((r) => (answer = r));
+    await takeActions(page, async (route) => ((await asked) === "fail" ? route.abort() : route.continue()));
+    const list = box(page).getByRole("list", { name: "Lines to choose from" });
+    const height = async () => (await list.boundingBox())!.height;
+    await button(page).click();
+    await expect(note(page)).toHaveText("Writing three lines…");
+    // It is read out as it changes: it is a status, and nothing around it is marked busy.
+    await expect(note(page)).toHaveAttribute("role", "status");
+    await expect(list).toHaveAttribute("aria-busy", "true");
+    expect(await note(page).evaluate((el) => el.closest("[aria-busy]"))).toBeNull();
+    await page.waitForTimeout(400);
+    const waiting = await height();
+    answer("fail");
+    await expect(note(page)).toContainText("We couldn't reach the server.");
+    expect(await height()).toBeCloseTo(waiting, 0);
+    asked = Promise.resolve("go");
+    await box(page).getByRole("button", { name: "Try again" }).click();
+    await expect(lines(page)).toHaveCount(3);
+    expect(await height()).toBeCloseTo(waiting, 0);
+    // Write more: the stand-in has only the same ones, and it says so.
+    await box(page).getByRole("button", { name: "Write more" }).click();
+    await expect(note(page)).toContainText("You’ve seen all of these.");
+    await expect(lines(page)).toHaveCount(3);
+  });
+
+  test("closed while it writes and opened again, it waits for the same answer; a quick double press asks once", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "intro-close"));
+    const held = await holdLines(page);
+    await button(page).click();
+    await expect.poll(held.sent).toBe(1);
+    await page.keyboard.press("Escape");
+    await expect(box(page)).toBeHidden();
+    await button(page).click();
+    await expect(box(page).locator("[data-intro-aim]")).toHaveText(LOOKING);
+    await expect(note(page)).toHaveText("Writing three lines…");
+    held.release(0);
+    await expect(lines(page)).toHaveCount(3);
+    expect(held.sent()).toBe(1);
+    // Closed, and the answer comes after: the lines are there when it is opened again.
+    await box(page).getByRole("button", { name: "Write more" }).dblclick();
+    await expect.poll(held.sent).toBe(2);
+    await page.keyboard.press("Escape");
+    await expect(box(page)).toBeHidden();
+    held.release(1);
+    await page.waitForTimeout(800);
+    await button(page).click();
+    await expect(lines(page)).toHaveCount(3);
+    expect(held.sent()).toBe(2);
+  });
+
+  test("a new job sent while lines for the old one are being written gets its own lines, and never shows the old ones", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "intro-overtake"));
+    const held = await holdLines(page);
+    await button(page).click();
+    await expect.poll(held.sent).toBe(1);
+    await box(page).getByRole("button", { name: "Change the job or industry" }).click();
+    await job(page).fill("Sustainability officer");
+    await job(page).press("Enter");
+    await expect(box(page).locator("[data-intro-aim]")).toHaveText("Sustainability officer");
+    held.release(0);
+    await expect.poll(held.sent).toBe(2);
+    await page.waitForTimeout(800);
+    await expect(note(page)).toHaveText("Writing three lines…");
+    await expect(lines(page)).toHaveCount(0);
+    held.release(1);
+    await expect(lines(page).first()).toHaveText(NEAREST);
+    await expect(box(page).locator("[data-intro-aim]")).toHaveText("Sustainability officer");
+  });
+
+  test("the job changed in the strip while it writes, closed: opened again, it writes for the new one", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openEditor(page, notLooking("intro-stale"));
+    const held = await holdLines(page);
+    await button(page).click();
+    await job(page).fill("Museum archivist");
+    await job(page).press("Enter");
+    await expect.poll(held.sent).toBe(1);
+    await page.keyboard.press("Escape");
+    await expect(box(page)).toBeHidden();
+    await page.locator('[data-first-run="wide"] [data-todo="aim"]').getByRole("button", { name: /^Aiming for: Museum archivist/ }).click();
+    const sheet = page.locator('[data-sheet="aim"]');
+    await sheet.getByRole("textbox", { name: "The job or industry you want" }).fill("Sustainability officer");
+    await sheet.getByRole("button", { name: "Save" }).click();
+    await expect(sheet).toBeHidden();
+    await button(page).click();
+    await expect(box(page).locator("[data-intro-aim]")).toHaveText("Sustainability officer");
+    await expect(note(page)).toHaveText("Writing three lines…");
+    held.release(0);
+    await expect.poll(held.sent).toBe(2);
+    held.release(1);
+    await expect(lines(page).first()).toHaveText(NEAREST);
+    await expect(box(page).locator("[data-intro-aim]")).toHaveText("Sustainability officer");
+  });
+
+  test("the line that is already in the intro, pressed again, says so and adds nothing to Undo", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "intro-same"));
+    await button(page).click();
+    const first = (await lines(page).first().innerText()).trim();
+    await lines(page).first().click();
+    await expect.poll(() => valueAt(page, "profile.bio")).toBe(first);
+    await button(page).click();
+    await lines(page).first().click();
+    await expect(box(page)).toBeHidden();
+    await expect(page.locator("[data-said]")).toHaveText("That line is already in your intro.");
+    expect(await valueAt(page, "profile.bio")).toBe(first);
+    await page.locator(`${READY} #pe-undo`).click();
+    await expect.poll(() => valueAt(page, "profile.bio")).not.toBe(first);
+    await expect(page.locator(`${READY} #pe-undo`)).toHaveAccessibleName("Undo");
+  });
+
+  test("after the day's ten, it says so and offers nothing to press again", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "intro-limit"));
+    for (let i = 0; i < 10; i++) expect(await (await page.request.post("/dev/intro", { data: {} })).json()).toMatchObject({ ok: true });
+    await button(page).click();
+    await expect(note(page)).toContainText("That's all the intro suggestions for today.");
+    await expect(box(page).getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await expect(lines(page)).toHaveCount(0);
+    // No empty rows either, which would look as if lines were still to come.
+    await expect(box(page).locator(".pe-intro-room")).toHaveCount(0);
+    await expect(box(page).getByRole("button", { name: "Change the job or industry" })).toBeVisible();
+  });
+
+  test("axe finds nothing with the lines showing, and with the job being changed", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "intro-axe"));
+    // The popover is in the top layer, which axe can't see: the contrast is measured on its own surface.
+    const check = async (where: string) => {
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).disableRules(["color-contrast"]).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), where).toEqual([]);
+      expect(await lowContrast(page, "[data-intro-panel]"), `${where}: contrast`).toEqual([]);
+    };
+    await button(page).click();
+    await expect(lines(page)).toHaveCount(3);
+    await check("the lines");
+    await box(page).getByRole("button", { name: "Change the job or industry" }).click();
+    await check("the job");
   });
 });
 
@@ -720,6 +1011,8 @@ test.describe("Job links and Team", () => {
       ["job-links", "[data-job-links-menu]"],
       ["team", "[data-team-sheet]"],
       ["links", "[data-links-panel]"],
+      ["intro", "[data-intro-panel]"],
+      ["aim", "[data-aim-sheet]"],
     ] as const) {
       await call(page, "open", name);
       await expect(page.locator(sel)).toBeVisible();
@@ -751,10 +1044,12 @@ test.describe("Accessibility", () => {
       ["job-links", "[data-job-links-menu]"],
       ["team", "[data-team-sheet]"],
       ["links", "[data-links-panel]"],
+      ["intro", "[data-intro-panel]"],
+      ["aim", "[data-aim-sheet]"],
     ] as const) {
       await call(page, "open", name);
       await expect(page.locator(sel)).toBeVisible();
-      await check(`the ${name} menu or sheet`, name === "links" ? sel : undefined);
+      await check(`the ${name} menu or sheet`, name === "links" || name === "intro" ? sel : undefined);
       await call(page, "close");
       await expect(page.locator(sel)).toBeHidden();
     }

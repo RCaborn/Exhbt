@@ -122,6 +122,10 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/If you quote someone, ask them first/)).toBeVisible();
     // "Suggest an intro" (lib/ai/portfolio-intro.ts) and the gate's tick and account (components/roadmap/ProjectsGate.tsx).
     await expect(page.getByText(/suggesting an intro for your portfolio when you ask/)).toBeVisible();
+    await expect(page.getByText(/the job or industry you want, if you tell us, which only you see on Exhbt and no visitor is shown/)).toBeVisible();
+    await expect(page.getByText(/We send the company, the role, the job description and, for each of your published exhbts/)).toBeVisible();
+    await expect(page.getByText(/the job or industry you want \(what you told us when you built your portfolio, or else/)).toBeVisible();
+    await expect(page.getByText(/the titles, context lines, one-sentence summaries and skills of the exhbts you have written up/)).toBeVisible();
     await expect(page.getByText(/Email me about new features”: that choice and when we recorded it/)).toBeVisible();
     await expect(page.getByText(/creates an account for that address straight away/)).toBeVisible();
     // The log-in hashes (app/(app)/login/actions.ts), the page-view skip and where portfolio pictures load from.

@@ -1,4 +1,5 @@
 import "server-only";
+import { aimOf, type AimFrom } from "@/lib/aim";
 import { joinRequestsFor } from "@/lib/duplicates";
 import { ENTITLEMENTS, PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { signedFileUrl } from "@/lib/files";
@@ -111,6 +112,13 @@ export type PortfolioData = {
   loadedAt: string;
   /** Exactly what page.tsx gives Builder today, but `step`. */
   builder: Omit<BuilderProps, "step">;
+  /**
+   * The job or industry the person wants, as far as we know it (lib/aim.ts aimOf): what they told us here, else their
+   * newest roadmap's job, else their page's "Looking for" line. "" and null when none of them says. Only the owner's
+   * builder is given it.
+   */
+  aimKnown: string;
+  aimFrom: AimFrom | null;
   ownerOnly: OwnerOnlyExhbt[];
   addRoom: AddRoom;
   visitor: VisitorSource;
@@ -160,11 +168,21 @@ async function waitingToJoin(userId: string): Promise<number> {
   }
 }
 
+/** The job their newest roadmap was built for, or "". A failure is logged and read as none: it must never cost anyone the page. */
+async function roadmapJob(userId: string): Promise<string> {
+  try {
+    return (await getStore().latestRoadmapFor(userId))?.input.targetRole ?? "";
+  } catch (e) {
+    console.error("portfolio: could not read the newest roadmap, so its job is left out:", (e as Error).message);
+    return "";
+  }
+}
+
 /**
  * `admin` is isAdmin(user), checked on this request by the page, which decides the builder with it.
- * `editor`: whether the one-page editor is served. Without it (the step builder) only `builder` is read, as
- * main's page read it, and the editor's own parts are left empty: no requests to join are looked up, and no
- * owner-only tile or visitor's copy is drawn or has its picture signed.
+ * `editor`: whether the one-page editor is served. Without it (the step builder) only `builder` and the job they want
+ * are read, and the editor's own parts are left empty: no requests to join are looked up, and no owner-only tile or
+ * visitor's copy is drawn or has its picture signed.
  */
 export async function loadPortfolioData(
   userId: string,
@@ -176,13 +194,15 @@ export async function loadPortfolioData(
   const store = getStore();
   // Stamped before anything is read: a save that lands while this loads is then newer than it.
   const loadedAt = new Date().toISOString();
-  const [plan, exhbts, profile, teamRequests, links] = await Promise.all([
+  const [plan, exhbts, profile, teamRequests, links, targetRole] = await Promise.all([
     getPlan(userId),
     store.listExhbts(userId),
-    store.getPortfolioProfile(userId),
+    store.getOwnPortfolioProfile(userId),
     editor ? waitingToJoin(userId) : Promise.resolve(0),
     editor ? store.listJobLinks(userId) : Promise.resolve([]),
+    roadmapJob(userId),
   ]);
+  const goal = aimOf({ told: profile.aim, targetRole, lookingFor: profile.lookingFor });
   const photoUrl = await signedFileUrl(profile.photoFileId, userId);
   const isPublic = ENTITLEMENTS[plan].publicPortfolio;
   const tilesVerdict = canUseExtraTiles(plan);
@@ -244,6 +264,7 @@ export async function loadPortfolioData(
     tiles: Object.fromEntries(
       TILE_KINDS.filter((k) => stateTiles[k]).map((k) => [k, stateTiles[k]]),
     ) as CustomiseState["tiles"],
+    aim: profile.aim,
   };
 
   const locks: Record<string, ThemeLock> = {};
@@ -368,6 +389,8 @@ export async function loadPortfolioData(
         storedTheme && storedTheme.id !== shown.id ? storedTheme.name : null,
       viewHref,
     },
+    aimKnown: goal?.aim ?? "",
+    aimFrom: goal?.from ?? null,
     ownerOnly,
     addRoom,
     visitor: { publicPlan: isPublic, published, newestDraft },

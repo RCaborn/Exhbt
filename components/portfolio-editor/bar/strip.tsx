@@ -7,6 +7,7 @@ import { Text } from "@astryxdesign/core/Text";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { Button } from "@/components/ui/Button";
+import { AIM_LABEL, aimNow } from "@/lib/aim";
 import { PLAN_NAMES } from "@/lib/entitlements";
 import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 import type { PortfolioEditorApi } from "../runtime";
@@ -22,7 +23,13 @@ export { writeStripHidden } from "./strip-cookie";
  */
 
 /** What the strip knows to tick its items. */
-export type Facts = { name: boolean; headline: boolean; photo: boolean; look: boolean; exhbt: boolean };
+export type Facts = { aim: boolean; name: boolean; headline: boolean; photo: boolean; look: boolean; exhbt: boolean };
+
+/**
+ * The first item, the job or industry the person wants (decision 0042). `asked` is whether nothing said as the page was
+ * read, which decides for the whole visit whether the item is drawn; `now` is what they want as the page stands, or "".
+ */
+export type StripAim = { asked: boolean; now: string };
 
 /** `go` is given the strip's button that was pressed: what opens a sheet passes it to `open`, which gives the focus back to it. */
 type Item = { id: keyof Facts; label: string; optional?: boolean; go(api: PortfolioEditorApi, pressed?: HTMLElement): void };
@@ -53,6 +60,7 @@ export const STRIP = {
   skip: "Skip to your first project",
   hide: "Hide this",
   next: "Next",
+  aimingFor: "Aiming for",
   steps: [
     {
       // A true head start: signing up was the first step, so the strip starts one in (decision 0033, G5).
@@ -69,6 +77,7 @@ export const STRIP = {
       description: "About a minute",
       lead: "Who you are, in a line or two.",
       items: [
+        { id: "aim", label: AIM_LABEL, go: (api, pressed) => api.open("aim", pressed) },
         { id: "name", label: "Your name", go: (api) => api.jumpTo("profile.name") },
         { id: "headline", label: "One line about you", go: (api) => api.jumpTo("profile.headline") },
         { id: "photo", label: "A photo", optional: true, go: (api, pressed) => { api.open("photo", pressed); pointWhen('[data-sheet="photo"]'); } },
@@ -78,7 +87,7 @@ export const STRIP = {
         { id: "visitor", label: "See it as an employer would", hideWhenOnlyYou: true, go: showEmployerView },
         { id: "saves", label: "It saves as you type", go: () => pointAtSave() },
       ],
-      done: (f) => f.name && f.headline && f.look,
+      done: (f) => f.aim && f.name && f.headline && f.look,
     },
     {
       // The id stays "exhbt": addresses and tests already key the step on it. The label is the new name (0035).
@@ -101,12 +110,16 @@ export const STRIP = {
  */
 export const onlyYouOf = (data: PortfolioData): boolean => !data.builder.plan.isPublic && data.paymentsOpen !== true;
 
+/** What the strip says of the job or industry. The editor keeps `asked` as it was when the page loaded (FirstRun.tsx). */
+export const stripAimOf = (data: PortfolioData, now: { told?: string; lookingFor: string }): StripAim => ({ asked: data.aimKnown === "", now: aimNow(data, now)?.aim ?? "" });
+
 /**
  * The facts from the loader's data and the edited state. `lookChosen` is what only the editor knows: the
  * Look menu opened this visit, or the look changed since it opened. A look other than the default counts.
  */
-export function factsOf(data: PortfolioData, now: { name: string; headline: string; themeId: string }, lookChosen = false): Facts {
+export function factsOf(data: PortfolioData, now: { name: string; headline: string; themeId: string }, aim: StripAim, lookChosen = false): Facts {
   return {
+    aim: !aim.asked || aim.now !== "",
     name: now.name.trim().length > 0,
     headline: now.headline.trim().length > 0,
     photo: Boolean(data.builder.photoUrl),
@@ -123,25 +136,27 @@ export function stepShown(facts: Facts, skipped = false): number {
   return i < 0 ? 1 : i;
 }
 
-export const allDone = (facts: Facts) => STRIP.steps.every((s) => s.done(facts));
+/** Whether there is nothing left for the strip to say. The job or industry alone doesn't keep it up, or bring it back to someone who has finished. */
+export const allDone = (facts: Facts) => STRIP.steps.every((s) => s.done({ ...facts, aim: true }));
 
 type Handlers = { api: PortfolioEditorApi; hide(): void; skip(): void; view(step: number): void };
 
 /**
  * The strip as drawn. With no `on` it is the loading view's copy: the same boxes, nothing to press.
  * `narrow` is the one-line strip (a window under 48rem); `size` the bar's control size (md under a finger);
- * `onlyYou`, its words where only the person can see the page (onlyYouOf).
+ * `onlyYou`, its words where only the person can see the page (onlyYouOf); `aim`, the job or industry's item; `aimPassed`,
+ * whether Next leaves that item behind (its sheet was opened and closed).
  */
-export function StripView({ facts, current, narrow, size, onlyYou = false, on }: { facts: Facts; current: number; narrow: boolean; size: "sm" | "md"; onlyYou?: boolean; on?: Handlers }): ReactNode {
+export function StripView({ facts, aim, aimPassed = false, current, narrow, size, onlyYou = false, on }: { facts: Facts; aim: StripAim; aimPassed?: boolean; current: number; narrow: boolean; size: "sm" | "md"; onlyYou?: boolean; on?: Handlers }): ReactNode {
   const steps = STRIP.steps;
   const step = steps[current]!;
   const press = (run: (h: Handlers, pressed: HTMLElement) => void) => (on ? (e: MouseEvent) => run(on, e.currentTarget as HTMLElement) : undefined);
   const hideButton = <IconButton label={STRIP.hide} tooltip={STRIP.hide} variant="ghost" size={size} icon={<X aria-hidden size={18} />} onClick={press((h) => h.hide())} />;
 
   if (narrow) {
-    // Next goes to what is still to do and leaves out what is optional (the photo), so it goes name, line, look, then
-    // the first exhbt, never back to a photo the person closed. The photo stays a press away: "Add a photo" on the page.
-    const next = step.items.find((i) => !i.optional && !facts[i.id]);
+    // Next goes to what is still to do and leaves out what is optional (the photo), so it goes job (once), name, line,
+    // look, then the first exhbt, never back to a photo the person closed. The photo stays a press away: "Add a photo" on the page.
+    const next = step.items.find((i) => !i.optional && !facts[i.id] && !(i.id === "aim" && aimPassed));
     const go = (h: Handlers, pressed: HTMLElement) => (next ? next.go(h.api, pressed) : step.action ? step.action.go(h.api) : h.view(Math.min(steps.length - 1, current + 1)));
     return (
       <section className="pe-first" aria-label={STRIP.title} data-first-run={on ? "narrow" : undefined} data-step={step.id}>
@@ -194,13 +209,14 @@ export function StripView({ facts, current, narrow, size, onlyYou = false, on }:
           </Text>
           {step.items.length > 0 && (
             <ul className="pe-first-todo">
-              {step.items.map((item) => {
+              {step.items.filter((item) => item.id !== "aim" || aim.asked).map((item) => {
                 const done = facts[item.id];
+                const label = item.id === "aim" && done ? `${STRIP.aimingFor}: ${aim.now}` : item.label;
                 return (
                   <li key={item.id} data-todo={item.id} data-done={done ? "true" : undefined}>
-                    <Button size={size} onClick={press((h, pressed) => item.go(h.api, pressed))} label={`${item.label}${item.optional ? " (optional)" : ""}${done ? ", done" : ""}`}>
+                    <Button size={size} onClick={press((h, pressed) => item.go(h.api, pressed))} label={`${label}${item.optional ? " (optional)" : ""}${done ? ", done" : ""}`}>
                       {done ? <Check aria-hidden size={16} strokeWidth={2.75} className="pe-first-tick" /> : <Circle aria-hidden size={16} strokeWidth={2} className="pe-first-open" />}
-                      {item.label}
+                      <span className="pe-first-name">{label}</span>
                       {item.optional && <span className="pe-first-optional">optional</span>}
                     </Button>
                   </li>
@@ -242,14 +258,15 @@ export function StripView({ facts, current, narrow, size, onlyYou = false, on }:
  */
 export function StripStandIn({ data, state }: { data: PortfolioData; state: BuilderState }): ReactNode {
   if (data.stripHidden) return null;
-  const facts = factsOf(data, { name: state.profile.name, headline: state.profile.headline, themeId: state.arrangement.themeId });
+  const aim = stripAimOf(data, { told: state.arrangement.aim, lookingFor: state.profile.lookingFor });
+  const facts = factsOf(data, { name: state.profile.name, headline: state.profile.headline, themeId: state.arrangement.themeId }, aim);
   if (allDone(facts)) return null;
   const current = stepShown(facts);
   return (
     <div aria-hidden inert className="pe-first-standin" data-first-run-stand-in="">
       {(["wide-sm", "wide-md", "narrow-sm", "narrow-md"] as const).map((v) => (
         <div key={v} data-variant={v}>
-          <StripView facts={facts} current={current} narrow={v.startsWith("narrow")} size={v.endsWith("md") ? "md" : "sm"} onlyYou={onlyYouOf(data)} />
+          <StripView facts={facts} aim={aim} current={current} narrow={v.startsWith("narrow")} size={v.endsWith("md") ? "md" : "sm"} onlyYou={onlyYouOf(data)} />
         </div>
       ))}
     </div>

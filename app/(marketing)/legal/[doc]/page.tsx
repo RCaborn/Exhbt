@@ -49,7 +49,8 @@ const DOCS: Record<string, Doc> = {
             Your portfolio, if you set one up: a username, headline, short bio, profile photo, where you&rsquo;re based,
             what you&rsquo;re looking for, links to your GitHub and website, a contact email if you add one, what you
             write about your education, tools and experience, a quote and the name and role of the person who said it,
-            the look and layout you choose, and the exhbts you write.
+            the look and layout you choose, the exhbts you write, and the job or industry you want, if you tell us,
+            which only you see on Exhbt and no visitor is shown.
           </li>
           <li>The files you upload for an exhbt, the text read from them, and everything you write in the editor.</li>
           <li>
@@ -159,10 +160,11 @@ const DOCS: Record<string, Doc> = {
           <li>transcribing a scan or photo of project material, only if you choose to send it;</li>
           <li>drafting an exhbt from your project material, and rewriting a block when you ask;</li>
           <li>
-            suggesting an intro for your portfolio when you ask: your name, headline, where you&rsquo;re based and what
-            you&rsquo;re looking for, your newest roadmap&rsquo;s answers (the job you want, where you are now, your
-            education and skills), the start of your CV text, and the titles, context lines and skills of your exhbts
-            are sent;
+            suggesting an intro for your portfolio when you ask: your name, headline and where you&rsquo;re based, the
+            job or industry you want (what you told us when you built your portfolio, or else the job in your newest
+            roadmap, or else what you&rsquo;re looking for), your newest roadmap&rsquo;s other answers (where you are
+            now, your education and skills), the start of your CV text, and the titles, context lines, one-sentence
+            summaries and skills of the exhbts you have written up are sent;
           </li>
           <li>
             choosing a figure for an exhbt: when you draft one, small images from your files are sent to pick the one
@@ -188,8 +190,8 @@ const DOCS: Record<string, Doc> = {
         <h2>Job links ({PLAN_NAMES.max})</h2>
         <p>
           When you make one, you paste a
-          job description or a link to it. If you give a link, our server reads that web page. We send the job
-          description and, for each of your published exhbts, its title, context line, skills and findings to
+          job description or a link to it. If you give a link, our server reads that web page. We send the
+          company, the role, the job description and, for each of your published exhbts, its title, context line, skills and findings to
           Anthropic, which picks the best fits and writes a short reason for each and a draft note to the employer. We
           keep the description and link with the job link so you can see what it was made from. A visit to the link
           adds one to a view count, with no cookie and nothing recorded about the visitor. Search engines are told not

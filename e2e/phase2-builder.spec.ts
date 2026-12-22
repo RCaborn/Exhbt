@@ -158,22 +158,78 @@ test.describe("Build your portfolio", () => {
     await expect(page.getByLabel(/Website/)).toHaveValue("");
   });
 
-  test("Suggest an intro drafts one from the person's own facts, and Undo takes it back", async ({ page }) => {
+  test("Suggest an intro offers lines from the person's own facts; the one pressed fills the field, and Undo takes it back", async ({ page }) => {
     const u = `bli${stamp()}`;
     await open(page, u);
     const intro = page.getByLabel(/Your intro/);
     const before = await intro.inputValue();
     await page.getByLabel(/What you’re looking for/).fill("Graduate data roles in the NHS");
-    await page.getByRole("button", { name: "Suggest an intro" }).click();
-    await expect(page.getByText("written only from what you’ve told us")).toBeVisible();
+    const button = page.getByRole("button", { name: "Suggest an intro" });
+    await button.click();
+    const lines = page.getByRole("list", { name: "Lines to choose from" }).getByRole("button");
+    await expect(page.locator("[data-intro-aim]")).toHaveText("Graduate data roles in the NHS");
+    await expect(lines.first()).toBeVisible();
+    // Nothing is in the field until one is pressed.
+    await expect(intro).toHaveValue(before);
+    await axe(page);
+    await lines.first().click();
+    await expect(page.locator("[data-intro-panel]")).toHaveCount(0);
+    await expect(button).toBeFocused();
     const suggested = await intro.inputValue();
     expect(suggested).not.toBe(before);
-    expect(countWords(suggested)).toBeLessThanOrEqual(PROFILE_LIMITS.introWords);
-    // The stand-in only uses what it was given: the exhbts' skills and the line typed above.
-    expect(suggested).toContain("NHS");
-    await saved(page);
+    expect(countWords(suggested)).toBeLessThanOrEqual(PROFILE_LIMITS.suggestedIntroWords);
+    // The line typed above is what the intro is framed for, never a fact in it: the words are the exhbts' own.
+    expect(suggested).not.toContain("NHS");
+    expect(suggested).toBe("3-hour reminders cut missed appointments from 7.9% to 6.5%.");
+    await expect(status(page)).toHaveText("Saved");
     await page.getByRole("button", { name: "Undo: Suggested an intro" }).click();
     await expect(intro).toHaveValue(before);
+  });
+
+  test("with nothing to say what job they want, Suggest an intro asks for it first, and keeps the answer", async ({ page }) => {
+    const u = `bla${stamp()}`;
+    await open(page, u);
+    await page.getByLabel(/What you’re looking for/).fill("");
+    const before = await page.getByLabel(/Your intro/).inputValue();
+    await page.getByRole("button", { name: "Suggest an intro" }).click();
+    const job = page.getByRole("textbox", { name: "The job or industry you want" });
+    await job.fill("GP practice manager");
+    await job.press("Enter");
+    await expect(page.locator("[data-intro-aim]")).toHaveText("GP practice manager");
+    await expect(page.getByRole("list", { name: "Lines to choose from" }).getByRole("button").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Change the job or industry" })).toBeFocused();
+    await expect(page.getByLabel(/Your intro/)).toHaveValue(before);
+    await expect(status(page)).toHaveText("Saved");
+    await page.reload();
+    await waitForStepBuilder(page);
+    await page.getByRole("button", { name: "Suggest an intro" }).click();
+    await expect(page.locator("[data-intro-aim]")).toHaveText("GP practice manager");
+  });
+
+  test("Undo puts the intro back and leaves the job typed since as it is", async ({ page }) => {
+    const u = `blu${stamp()}`;
+    await open(page, u);
+    await page.getByLabel(/What you’re looking for/).fill("Graduate data roles");
+    const intro = page.getByLabel(/Your intro/);
+    const before = await intro.inputValue();
+    const button = page.getByRole("button", { name: "Suggest an intro" });
+    await button.click();
+    await page.getByRole("list", { name: "Lines to choose from" }).getByRole("button").first().click();
+    await expect(intro).not.toHaveValue(before);
+    await button.click();
+    await page.getByRole("button", { name: "Change the job or industry" }).click();
+    const job = page.getByRole("textbox", { name: "The job or industry you want" });
+    await job.fill("GP practice manager");
+    await job.press("Enter");
+    await expect(page.locator("[data-intro-aim]")).toHaveText("GP practice manager");
+    await page.getByRole("button", { name: "Undo: Suggested an intro" }).click();
+    await expect(intro).toHaveValue(before);
+    await expect(status(page)).toHaveText("Saved");
+    await page.reload();
+    await waitForStepBuilder(page);
+    await expect(intro).toHaveValue(before);
+    await page.getByRole("button", { name: "Suggest an intro" }).click();
+    await expect(page.locator("[data-intro-aim]")).toHaveText("GP practice manager");
   });
 
   test("the owner sees a preview of an unpublished page; everyone else gets not found", async ({ page, browser }) => {

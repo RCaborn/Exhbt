@@ -177,9 +177,14 @@ test("a new person's first journey: the strip, then the vision's Add an exhbt, a
   await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(`/dev/plan?plan=premium&next=${encodeURIComponent("/portfolio")}`)}`);
   await waitReady(page);
 
-  // The strip, on its first step, with the cursor in the name.
+  // The strip, on its first step.
   const strip = page.locator('[data-first-run="wide"]');
   await expect(strip).toHaveAttribute("data-step", "page");
+  // Nothing says yet what job they want, so that is asked first.
+  await strip.getByRole("button", { name: "The job or industry you want" }).click();
+  await page.getByRole("textbox", { name: "The job or industry you want" }).fill("Data analyst");
+  await page.keyboard.press("Enter");
+  await expect(strip.locator('[data-todo="aim"]')).toHaveAttribute("data-done", "true");
   await strip.getByRole("button", { name: /^Your name/ }).click();
   await expect.poll(() => focusedPath(page)).toBe("profile.name");
   await page.keyboard.type("Sam Taylor");
@@ -190,7 +195,7 @@ test("a new person's first journey: the strip, then the vision's Add an exhbt, a
   // Looking through the looks and keeping the one shown is the choice (as G's spec has it).
   await expect(page.locator("[data-look-menu]")).toBeVisible();
   await page.keyboard.press("Escape");
-  // The photo is optional and skipped: with the name, the headline and the look done, the strip moves to its
+  // The photo is optional and skipped: with the job, the name, the headline and the look done, the strip moves to its
   // second step by itself.
   await expect(strip).toHaveAttribute("data-step", "exhbt");
 
