@@ -9,8 +9,8 @@ Rory, 22 Dec 2026, on the suggested bios: "could they be shorter and snappier!" 
 ## The rule
 
 - **Suggest an intro** offers up to three lines to pick from. Each is one sentence of at most 14 words, and leads with the work that matters most to the job or industry they want.
-- **A job link's intro** is at most 24 words, in one or two sentences: the work that matters most to that job description, then how the picked projects relate to it as a set. Each reason is at most 14 words and ties one finding or skill to one thing the description asks for.
-- Both use only the person's facts. Neither claims a fit or an interest, calls them by the title they want, or hints at a gap.
+- **A job link's intro** is at most 24 words, in one or two sentences: the finding that matters most to that job description, then what the next picked project found. The projects relate to the job by which findings are chosen and their order; the intro never says that they do. Each reason is at most 14 words: what that project found or did that bears on one thing the description asks for.
+- Both use only the person's facts, in the project's own terms: work is never reworded to sound closer to the job, a rise that fell back is told with the fall, and an unclear result is called unclear. Neither claims a fit or an interest, calls them by the title they want, or hints at a gap.
 
 ## The job or industry
 
@@ -32,6 +32,10 @@ A job link's words are held to the figures, the exclamation mark, the length and
 
 An unpublished exhbt with no summary isn't sent: it may be a roadmap idea, not work done. A published one always is, with the line under its title when it has no summary.
 
+## Tried on Haiku
+
+On 22 Dec 2026 Haiku was given these instructions for made-up students and adverts: 13 cases, nine at a time, in five rounds, through a helper and not the site's own paid call. Of 75 short lines, 72 passed the checks. The other three were too long, and one of those also claimed "two years" nobody had given, which the check on figures catches at any length. The first wording for job links bent one finding: a test of whether shoppers found the tills came back as "measured how people move through a space". The rules on a project's own terms, half findings, what a figure counts and joining two projects were added after that, and nothing was bent in the four rounds since. One slip is left: "at 40% it failed" can come back as "40% failed".
+
 ## Not tried
 
-"Write more" doesn't tell the AI which lines were shown, so some can come back; when all of them do, the panel says so. No run against the real AI. The room for its answer was measured on the old prompt. Claims and titles are matched by lists of words, so one put in an unusual way can pass, and the person still chooses. On a job link nobody does before the page is live, though the intro can be edited.
+"Write more" doesn't tell the AI which lines were shown, so some can come back; when all of them do, the panel says so. The site's own call hasn't been run with these instructions. The room for its answer was measured on the old prompt. Claims and titles are matched by lists of words, so one put in an unusual way can pass, and the person still chooses. On a job link nobody does before the page is live, though the intro can be edited.

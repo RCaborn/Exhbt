@@ -27,8 +27,13 @@ Rules:
 - Use only facts in the job description and the exhbts you are given. Never invent skills, results, employers, tools or numbers.
 - Pick up to ${EXHBTS_PER_JOB_LINK} exhbts that best show what this job asks for, best fit first. Pick fewer only when fewer are given.
 - For each pick, "ref" is the exhbt's ref exactly as given (E1, E2...).
-- "reason": one sentence of at most ${REASON_WORDS} words. Tie one finding or skill in that exhbt to one thing the description asks for, using the description's own word for it. No praise. If nothing in the exhbt matches, leave it empty.
-- "intro": at most ${INTRO_WORDS} words, one or two short sentences, in the graduate's own voice (first person singular). First say the work of theirs that matters most to this job description. Then say how the exhbts you picked relate to it as a set.
+- "reason": one sentence of at most ${REASON_WORDS} words. Say what that exhbt found or did that bears on one thing the description asks for. Use the description's own word for that thing only if the word is true of the work. No praise. If nothing in the exhbt bears on the description, leave it empty.
+- "intro": at most ${INTRO_WORDS} words, one or two short sentences, in the graduate's own voice (first person singular). First, the finding or result of theirs that matters most to this job description, with its figure if it has one. Then, if there is room, what the next exhbt you picked found or did.
+- The intro shows how the work relates to the job by which findings you choose and the order you put them in. Don't say that they relate: no "this role", "your team", "matches", "needs" or "asks for", and nothing about the exhbts as a set.
+- Keep to what each exhbt says it did, in its own terms. Never reword the work to sound closer to the description: if it counted cars at a junction, it did not study "how people drive".
+- Never give half a finding. If a figure rose and then fell, or a thing worked in one case and failed in another, say both or use a different finding. If a result was unclear, say it was unclear.
+- A figure keeps what it is a figure of. If the mix with 5% salt cracked, "5% cracked" is wrong.
+- Keep one exhbt's facts apart from another's. Never join two of them into one claim, or say which came first.
 - If the description asks for something no exhbt shows, leave it out. Don't hint at it, excuse it or promise to learn it.
 - Never call the graduate by the role's title, and never say they fit the job or want it.
 - Copy a figure exactly as the exhbt gives it. Never work out a new one, "halved" and "a third" included, and never use one from the description.
