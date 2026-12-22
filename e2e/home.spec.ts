@@ -46,11 +46,33 @@ test.describe("Home: the first screen", () => {
       await expect(button).toHaveText("Build your Exhbt");
       const b = (await button.boundingBox())!;
       expect(b.y + b.height).toBeLessThanOrEqual(height);
+      // The opening line takes the theme's hero size from 64rem (globals.css, .display-hero); below that, .display.
+      // Picked by its name: the picture holds an h1 of its own (inert).
+      const title = hero.getByRole("heading", { level: 1, name: /^A website of your own/ });
+      await expect(title).toHaveCSS("font-size", width >= 1024 ? "96px" : "44px");
+      if (width >= 1024) {
+        // Two lines across the width, then the paragraph and the button side by side under them.
+        expect((await title.boundingBox())!.height).toBeLessThan(2.2 * 96);
+        const p = (await hero.getByText(/^For students and graduates/).boundingBox())!;
+        expect(b.y + b.height / 2).toBeGreaterThan(p.y);
+        expect(b.y + b.height / 2).toBeLessThan(p.y + p.height);
+        expect(b.x).toBeGreaterThan(p.x + p.width);
+      }
       // The product: the real portfolio home in its frame, its address bar and the top of the page above the fold.
       const figure = hero.getByRole("figure", { name: /Alex McNeil's portfolio home page/ });
       await expect(figure).toBeAttached();
       const frame = (await figure.boundingBox())!;
       expect(frame.y + 150, "at least the frame's bar and the start of the page show").toBeLessThanOrEqual(height);
+      // The floor: mist from 96px below the frame's top (64px on a phone) to the hero's foot, edge to edge, hidden from
+      // assistive technology, with the note under the picture on it.
+      const floor = hero.locator("[data-hero-floor]");
+      await expect(floor).toHaveAttribute("aria-hidden", "true");
+      const f = (await floor.boundingBox())!;
+      const foot = (await hero.boundingBox())!;
+      expect(Math.round(f.y - frame.y)).toBe(width >= 1024 ? 96 : 64);
+      expect([Math.round(f.x), Math.round(f.width)]).toEqual([0, await page.evaluate(() => document.documentElement.clientWidth)]);
+      expect(Math.round(f.y + f.height)).toBe(Math.round(foot.y + foot.height));
+      expect((await hero.getByText(/^Alex McNeil and the physics degree are real/).boundingBox())!.y).toBeGreaterThan(f.y);
       await expect(hero.getByText(portfolioHost("alex-mcneil"), { exact: true }).first()).toBeVisible();
       // One h1 on the page (the portfolio's own heading is inside the picture), and one portfolio.
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);

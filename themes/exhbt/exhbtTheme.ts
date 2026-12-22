@@ -194,9 +194,9 @@ export const exhbtTheme = defineTheme({
   extends: neutralTheme,
   // Type with a voice (decision 0033, the confident level). Ratio 1.25 from 16px: text 16, large 20,
   // Astryx's headings 31, 25 and 20, display 61, 49 and 39. The display steps are semibold and set
-  // tight (VOICE); Home keeps a larger step, `type="hero"`. The scale also sizes the bare text
-  // Astryx's reset gives every page, visitors' included: every box on a person's page was measured
-  // before and after, with a mouse and by touch, and none moved (brief 1a, step 9).
+  // tight (VOICE); the larger hero step, `type="hero"`, sizes the opening line on wide screens. The scale
+  // also sizes the bare text Astryx's reset gives every page, visitors' included: every box on a person's
+  // page was measured before and after, with a mouse and by touch, and none moved (brief 1a, step 9).
   typography: {
     scale: { base: 16, ratio: 1.25 },
     body: { family: "Inter", fallbacks: "system-ui, sans-serif" },
@@ -212,7 +212,8 @@ export const exhbtTheme = defineTheme({
 
   // The theme's own tokens, beside Astryx's.
   localTokens: {
-    // Home's opening line is fluid: 48px on a phone, 96px on a wide screen.
+    // The hero size, fluid: 48px on a phone, 86px at 1024 wide, 96px from about 1143. The site's pages read it
+    // only from 64rem, for their opening line (globals.css, .display-hero); the lab's type="hero" at every width.
     "--exhbt-hero-size": "clamp(3rem, 8.4vw, 6rem)",
     // The one content line: every page's content is this wide at most, with this gutter, and the
     // top bar pads itself to the same edge (top-nav, below). 72rem is the site's width today.
@@ -425,7 +426,8 @@ export const exhbtTheme = defineTheme({
       "type:display-1": { letterSpacing: "-0.04em" },
       "type:display-2": { letterSpacing: "-0.035em" },
       "type:display-3": { letterSpacing: "-0.03em" },
-      // Home's own step: the one line a visitor reads first. Fluid, so it is as deliberate on a phone.
+      // The hero step: the one line a visitor reads first. Only the lab sets this type; the site's opening line
+      // takes the same size, leading and tracking from 64rem in globals.css (.display-hero), so change both together.
       "type:hero": {
         fontSize: "var(--exhbt-hero-size)",
         fontWeight: "var(--font-weight-semibold)",
