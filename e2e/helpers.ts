@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export const SAMPLE_CV =
   "Amara Okafor. BSc Data Science, University of Example, 2026. Final-year project on appointment reminders " +
@@ -60,14 +60,15 @@ export async function buildRoadmap(page: Page, opts: { role?: string; withCv?: b
   await page.getByRole("button", { name: /See my roadmap/ }).click();
 }
 
-/** Opens the Projects view, fills in the details gate and submits it. */
-export async function unlockProjects(page: Page, opts: { email: string; name?: string; linkedin?: string; optIn?: boolean }) {
+/** Opens the Projects view, fills in the details gate and submits it. `beforeSubmit` runs on the filled-in gate, just before it's sent. */
+export async function unlockProjects(page: Page, opts: { email: string; name?: string; linkedin?: string; optIn?: boolean; beforeSubmit?: () => Promise<void> }) {
   await page.goto(`${page.url().split("?")[0]}?view=projects`);
   await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
   await page.getByLabel("Name").fill(opts.name ?? "Test Person");
   await page.getByLabel("Email", { exact: true }).fill(opts.email);
   if (opts.linkedin) await page.getByLabel(/LinkedIn/).fill(opts.linkedin);
   if (opts.optIn) await page.getByLabel("Email me about new features.").check();
+  await opts.beforeSubmit?.();
   await page.getByRole("button", { name: "Show my projects" }).click();
 }
 
@@ -100,4 +101,28 @@ export async function withoutFinish(page: Page) {
   });
   expect(left.themed, "an element that carries the theme").toBeGreaterThan(0);
   expect(left.notOff, "finish tokens still on").toEqual([]);
+}
+
+/**
+ * Checks that a lifted copy casts Astryx's high shadow (--shadow-high) while it is carried (DESIGN.md, dragging).
+ * The token is read on a probe put beside the copy, so both resolve in the same place, and it must be a real shadow
+ * and not the pack shadow, or the check would pass with neither drawn. Tailwind puts its empty rings (transparent,
+ * of no size) before a shadow it draws; they are left out of what the copy casts.
+ */
+export async function expectHighShadow(copy: Locator, pseudo?: "::before") {
+  const { cast, high, pack } = await copy.evaluate((el, pseudo) => {
+    const probe = document.createElement("div");
+    el.after(probe);
+    const read = (value: string) => {
+      probe.style.boxShadow = value;
+      return getComputedStyle(probe).boxShadow;
+    };
+    const tokens = { high: read("var(--shadow-high)"), pack: read("var(--shadow-pack)") };
+    probe.remove();
+    const layers = getComputedStyle(el, pseudo ?? null).boxShadow.split(/,(?![^(]*\))/).map((s) => s.trim());
+    return { cast: layers.filter((s) => s !== "rgba(0, 0, 0, 0) 0px 0px 0px 0px").join(", "), ...tokens };
+  }, pseudo);
+  expect(high, "the high shadow, read beside the copy").not.toBe("none");
+  expect(high, "the high shadow is not the pack shadow").not.toBe(pack);
+  expect(cast, "the lifted copy's shadow").toBe(high);
 }

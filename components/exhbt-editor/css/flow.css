@@ -225,13 +225,13 @@
   .xe-flow[data-flow-style="line"][data-flow-drag="pointer"] [data-dragging] {
     opacity: 0.4;
   }
-  /* The copy, the box lifted from the keyboard, and the box carried in slide style: its own card, the
-     pack shadow and an outline in the look's link colour. Never scaled. */
+  /* The copy, the box lifted from the keyboard, and the box carried in slide style: its own card,
+     Astryx's high shadow (--shadow-high) and an outline in the look's link colour. Never scaled. */
   .xe-flow[data-flow-drag="keys"] [data-dragging] > .xp-flow-box,
   .xe-flow[data-flow-style="slide"] [data-dragging] > .xp-flow-box,
   .xe-flow-copy {
     outline: 2px solid var(--xp-link);
-    box-shadow: var(--shadow-pack);
+    box-shadow: var(--shadow-high);
   }
   .xe-flow[data-flow-style="slide"] [data-dragging] {
     z-index: 15;

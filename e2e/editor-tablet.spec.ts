@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "./editor-test";
 import { FORMAT_RULES } from "../lib/exhbt/formats";
 import { labelOf } from "../components/exhbt-editor/labels";
-import { coveredControls, docNow, field, finger, flowChipsNearWords, frame, grip, offered, openTiming, pageOrder, plusClashes, READY, smallPresses, textbox, toolbarClashes, typeIn, undoLabel, waitLive } from "./page-editor";
+import { atRest, coveredControls, docNow, field, finger, flowChipsNearWords, frame, grip, offered, openTiming, pageOrder, plusClashes, READY, smallPresses, textbox, toolbarClashes, typeIn, undoLabel, waitLive } from "./page-editor";
 
 /*
  * The editor on a tablet (decision 0026, "The chrome"; docs/briefs/edit-on-page/r3-l-phone.md), on the
@@ -414,6 +414,7 @@ test("Reorder sections is in the top bar's menu, and its sheet moves sections by
   await page.getByRole("button", { name: "Reorder sections" }).tap();
   await expect(sheet(page)).toBeVisible();
   expect(await sheet(page).locator("[data-row]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-row")))).toEqual(order);
+  await atRest(page);
   expect(await new AxeBuilder({ page }).include('[data-editor="page"]').withTags(WCAG).analyze().then((r) => r.violations.map((v) => v.id))).toEqual([]);
 
   // Every control in the sheet takes a thumb.

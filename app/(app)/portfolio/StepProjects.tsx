@@ -289,7 +289,7 @@ export function StepProjects({
             </SortableContext>
             <DragOverlay dropAnimation={reduced ? null : { duration: MOVE_MS, easing: EASE }}>
               {activeId ? (
-                <div className="cursor-grabbing rounded-[14px] shadow-pack outline outline-2 outline-jade" data-testid="lifted-tile">
+                <div className="cursor-grabbing rounded-[14px] shadow-[var(--shadow-high)] outline outline-2 outline-jade" data-testid="lifted-tile">
                   {row(activeId, <span aria-hidden className={ICON_BTN}><GripVertical size={18} strokeWidth={2} /></span>)}
                 </div>
               ) : null}

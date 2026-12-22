@@ -140,6 +140,9 @@ const SATIN = {
   // A card that lies in the page: white falling a whisper towards its foot, and a soft shadow (C's).
   "--exhbt-finish-surface": "linear-gradient(180deg, rgb(14 15 18 / 0) 45%, rgb(14 15 18 / 0.012) 100%)",
   "--exhbt-shadow-rest": "0 1px 2px rgb(14 15 18 / 0.05), 0 10px 24px -10px rgb(14 15 18 / 0.13)",
+  // The same card under the pointer, where the whole card is one thing to press (choosing how to add an exhbt): it
+  // lifts 2px and its shadow falls a little longer and deeper. Pressed, it goes down onto the button's shadow.
+  "--exhbt-shadow-lift": "0 1px 2px rgb(14 15 18 / 0.05), 0 16px 32px -12px rgb(14 15 18 / 0.16)",
   // Under the top bar, whose hairline stays (C's).
   "--exhbt-shadow-bar": "0 8px 22px -12px rgb(14 15 18 / 0.17)",
   // A hero's ground: a little mint in white at the top, plain white by the button. Slate small print on

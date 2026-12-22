@@ -7,6 +7,7 @@ import { fullDoc, openBankingDoc } from "../lib/exhbt/sample";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import {
   allowEditOnly,
+  atRest,
   boxes,
   chooseAll,
   differences,
@@ -377,6 +378,7 @@ test.describe("take a figure from my report", () => {
     await expect(s).toBeVisible();
     const picker = s.getByTestId("page-picker");
     await expect(picker.getByRole("button", { name: /^Page \d/ })).toHaveCount(4);
+    await atRest(page);
     expect(await scan(page, 'dialog[data-sheet="figure"]')).toEqual([]);
     await picker.getByRole("button", { name: "Page 3", exact: true }).click();
     const cropper = s.getByTestId("cropper");

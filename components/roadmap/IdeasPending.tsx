@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import type { IdeasStatus } from "@/lib/roadmap/ideas";
@@ -11,7 +12,16 @@ type Phase = "working" | "failed" | "timeout" | "limit";
 const GIVE_UP_MS = 90_000;
 const POLL_MS = 2_000;
 
+/**
+ * What the run does, in order. A plain list: no step is ticked or marked as the current one, and no clock moves it on
+ * (docs/decisions/0039). The server says only where the run stands (idle, pending, ready, failed or limit), never which
+ * step it is on, and the ideas come from one AI call, so a tick on any step would be a guess.
+ */
 const STEPS = ["Reading your roadmap", "Matching projects to your gaps", "Writing your three ideas"];
+
+/** The box's heading and hint, which the hidden region in the roadmap's card also says as each run begins. */
+const TITLE = "Writing your project ideas";
+const HINT = "This usually takes under a minute. You can stay on this page; it updates by itself.";
 
 /**
  * The Projects page while the ideas aren't there yet (docs/decisions/0019): a progress state with
@@ -19,11 +29,21 @@ const STEPS = ["Reading your roadmap", "Matching projects to your gaps", "Writin
  * (idempotent), asks every couple of seconds, and refreshes into the ideas the moment they exist.
  * A failure or a long wait gets a plain message and "Try again".
  */
-export function IdeasPending({ id, initial }: { id: string; initial: Exclude<IdeasStatus, "ready"> }) {
+export function IdeasPending({
+  id,
+  initial,
+  region,
+}: {
+  id: string;
+  initial: Exclude<IdeasStatus, "ready">;
+  /** The id of the hidden region in the roadmap's card that the wait speaks through (RoadmapViews.tsx). */
+  region: string;
+}) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>(initial === "failed" ? "failed" : initial === "limit" ? "limit" : "working");
   const [attempt, setAttempt] = useState(0);
-  const [step, setStep] = useState(0);
+  // The region's element, found as the effect below starts a run: none on the server or in the first draw here, so the two match.
+  const [host, setHost] = useState<HTMLElement | null>(null);
   const ran = useRef<string | null>(null);
 
   useEffect(() => {
@@ -31,6 +51,8 @@ export function IdeasPending({ id, initial }: { id: string; initial: Exclude<Ide
     const key = `${attempt}`;
     if (ran.current === key) return; // React strict-mode double run
     ran.current = key;
+    // Strict mode's second run sets the same element, which changes nothing.
+    setHost(document.getElementById(region));
 
     let stopped = false;
     const url = `/api/roadmap/${id}/ideas`;
@@ -74,17 +96,14 @@ export function IdeasPending({ id, initial }: { id: string; initial: Exclude<Ide
       .then((done) => {
         if (!done && !stopped) timer = setInterval(poll, POLL_MS);
       });
-    const steps = [setTimeout(() => setStep(1), 600), setTimeout(() => setStep(2), 7_000)];
-    setStep(0);
 
     return () => {
       stopped = true;
       clearInterval(timer);
-      steps.forEach(clearTimeout);
       // Strict mode runs the cleanup and the effect again; let the second run start properly.
       ran.current = null;
     };
-  }, [id, phase, attempt, router]);
+  }, [id, phase, attempt, router, region]);
 
   const retry = () => {
     setAttempt((a) => a + 1);
@@ -117,23 +136,24 @@ export function IdeasPending({ id, initial }: { id: string; initial: Exclude<Ide
 
   return (
     <div className="mt-8" aria-busy="true">
+      {/* The box arrives already filled, so a screen reader may say nothing of it. Its heading and hint go into the hidden
+          region in the roadmap's card as well. From the details gate, after a reload, across the card's own links and at
+          Try again, that region is in the page and empty first, so the words come as a change to a region already there.
+          Back or Forward from another page draws the card afresh with this box, and the region then arrives holding the
+          words. They're in it only while this box shows. The region has no role, so it adds no status of its own beside
+          the box, and it's outside this busy container. */}
+      {host && createPortal(`${TITLE}. ${HINT}`, host)}
       <div className="rounded-[16px] border border-line bg-surface p-5 sm:p-6" role="status" aria-live="polite">
-        <p className="font-semibold">Writing your project ideas</p>
+        <p className="font-semibold">{TITLE}</p>
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-wash" aria-hidden="true">
           <span className="block h-full w-1/3 rounded-full bg-jade motion-safe:animate-[indeterminate_1.6s_ease-in-out_infinite]" />
         </div>
         <ol className="mt-4 space-y-1.5 text-graphite">
-          {STEPS.map((label, i) => (
-            <li key={label} className={i === step ? "font-semibold text-ink" : undefined} aria-current={i === step ? "step" : undefined}>
-              <span aria-hidden="true" className="mr-2 inline-block w-4 text-center">
-                {i < step ? "✓" : i === step ? "•" : ""}
-              </span>
-              {label}
-              {i < step && <span className="sr-only"> (done)</span>}
-            </li>
+          {STEPS.map((label) => (
+            <li key={label}>{label}</li>
           ))}
         </ol>
-        <p className="hint mt-4">This usually takes under a minute. You can stay on this page; it updates by itself.</p>
+        <p className="hint mt-4">{HINT}</p>
       </div>
       {/* The shape of the idea cards to come, flat as they are inside this card (IdeaCard.tsx), so only the words change. */}
       <ul aria-hidden="true" className="mt-4 space-y-4">

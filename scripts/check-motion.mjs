@@ -6,8 +6,8 @@
 // lowers its count here too, and the list keeps no room for a new movement to take a gone one's place unseen. What
 // is counted, outside comments:
 //  - in a stylesheet: each transition and animation declaration (`transition`, `animation` and their longhands, but
-//    not `none`), each @keyframes, a view transition (`view-transition-name`, `::view-transition-*`,
-//    `@view-transition`) and smooth scrolling;
+//    not `none`), each @keyframes, an entrance's start style (`@starting-style`), a view transition
+//    (`view-transition-name`, `::view-transition-*`, `@view-transition`) and smooth scrolling;
 //  - in a class: Tailwind's `transition-*`, `animate-*` and `scroll-smooth` utilities (`-[...]` and `-(--x)` values
 //    too) and the bracketed properties that move (`[transition:...]`, `[animation:...]`, `[view-transition-name:...]`,
 //    `[scroll-behavior:smooth]`) or tie a movement to the scroll (`[view-timeline-name:...]`,
@@ -28,7 +28,8 @@
 // and transitions between pages: LIBRARIES, below) in package.json or imported anywhere it reads.
 //
 // What it cannot see: movement a script draws a frame at a time (a requestAnimationFrame loop, a timer), an animated
-// picture, a plain `transition` class kept in a variable away from any className or helper, a style or a class name
+// picture, a plain `transition` class kept in a variable away from any className or helper, a start style written
+// with Tailwind's starting variant (a class is judged by its utility, not its variants), a style or a class name
 // pieced together while the page runs (from parts, or across lines of a template), and a movement put in place of
 // another of the same kind in the same file in one change (the count stays the same). The code uses
 // requestAnimationFrame today to measure, to place the editors' bars and tools where they belong as the page scrolls
@@ -94,7 +95,9 @@ const BASELINE = {
   "components/charts/SkillRadar.tsx": { "<animate>": 1, "beginElement()": 1 },
   // The Button's hover and press move only what --exhbt-button-moves names.
   "themes/exhbt/exhbtTheme.ts": { "transitionProperty:": 1 },
-  // Add an exhbt: a way or a layout lifts under the pointer; a part of the drafting picture fills as it is drafted.
+  // Add an exhbt: a way or a layout lifts on a longer shadow under the pointer and goes down onto the button's shadow
+  // where it is when pressed, by mouse or by finger (one transition); a part of the drafting picture fills as it is
+  // drafted.
   "app/(app)/exhbts/new/add-exhbt.css": { transition: 2 },
   // A person's page: a project's tile lifts under the pointer; the previous and next cards change colour.
   "components/portfolio/PortfolioHome.tsx": { "transition-[transform,border-color]": 1 },
@@ -104,6 +107,9 @@ const BASELINE = {
   "components/portfolio-editor/css/bar.css": { transition: 2 },
   "components/portfolio-editor/css/arrange.css": { transition: 1 },
   "components/portfolio-editor/css/core.css": { "@keyframes pe-mark": 1, animation: 1 },
+  // The exhbt editor: a sheet slides in from its edge as it opens (it closes at once). The slide's start style
+  // (@starting-style, one width out past the edge) and its transition are both counted.
+  "components/exhbt-editor/css/core.css": { transition: 1, "@starting-style": 1 },
   // The finish (decision 0033, the fourth): when a first publish goes live in the new exhbt editor with the portfolio
   // switch at `steps`, its ticks fill and the address settles. At `page` a first publish goes back to the portfolio
   // instead, and the classic editor has no finish.
@@ -207,6 +213,8 @@ const STYLE = [
   { re: /::view-transition(?:-[a-z-]+)?/g, kind: (m) => m[0] },
   // A view transition between pages (`@view-transition { navigation: auto }`).
   { re: /@view-transition\b/g, kind: () => "@view-transition" },
+  // An entrance's start style: where a transition starts from as an element appears. CSS ignores an at-rule name's case.
+  { re: /@starting-style\b/gi, kind: () => "@starting-style" },
   { re: /(?<=[\s{;]|^)scroll-behavior\s*:\s*smooth\b/g, kind: () => "scroll-behavior: smooth" },
 ];
 

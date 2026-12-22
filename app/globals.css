@@ -165,6 +165,7 @@
     --exhbt-button-moves: background-image, background-color, color, opacity, transform;
     --exhbt-finish-surface: none;
     --exhbt-shadow-rest: none;
+    --exhbt-shadow-lift: none;
     --exhbt-shadow-bar: none;
     --exhbt-finish-ground: none;
   }

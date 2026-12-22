@@ -27,9 +27,9 @@
     width: 0;
     height: 0;
   }
-  /* The lifted copy: the section's own drawing on a card of the page's ground, with the pack shadow
-     and an outline in the look's link colour. Never scaled. The card is 12px larger than the section
-     all round, so the section's words sit where they did. */
+  /* The lifted copy: the section's own drawing on a card of the page's ground, with Astryx's high
+     shadow (--shadow-high) and an outline in the look's link colour. Never scaled. The card is 12px larger
+     than the section all round, so the section's words sit where they did. */
   .xe-lift {
     position: absolute;
     z-index: 2;
@@ -41,7 +41,7 @@
     background: var(--xp-ground);
     border-radius: var(--xp-radius-card);
     outline: 2px solid var(--xp-link);
-    box-shadow: var(--shadow-pack);
+    box-shadow: var(--shadow-high);
   }
   .xe-lift-body {
     position: relative;
@@ -104,7 +104,7 @@
     background: var(--xp-ground);
     border-radius: var(--xp-radius-card);
     outline: 2px solid var(--xp-link);
-    box-shadow: var(--shadow-pack);
+    box-shadow: var(--shadow-high);
     pointer-events: none;
   }
   .xe-frame[data-lifted] > .xe-tools {
@@ -403,11 +403,11 @@
     box-shadow: var(--shadow-pack);
     pointer-events: none;
   }
-  /* The block being carried from the tray: its tile, lifted. */
+  /* The block being carried from the tray: its tile, lifted, on the high shadow as a carried section is. */
   .xe-tray-lifted {
     height: 100%;
     cursor: grabbing;
     outline: 2px solid var(--xp-link);
-    box-shadow: var(--shadow-pack);
+    box-shadow: var(--shadow-high);
   }
 }

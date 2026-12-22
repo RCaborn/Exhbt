@@ -1,8 +1,9 @@
 // Fails when a new file raises something with a shadow (decision 0033, the second of the six: nothing is raised
 // but what floats or what is the work).
 //
-// A file counts when it uses `shadow-pack` or passes elevation="low", "med" or "high" to anything. The files that did
-// so when this check was written are listed below. The list only ever gets shorter: a job that flattens a screen
+// A file counts when it uses `shadow-pack` or Astryx's `--shadow-high` (what a block casts while it is dragged,
+// DESIGN.md's dragging rule), or passes elevation="low", "med" or "high" to anything. The files that did so when this
+// check was written are listed below. The list only ever gets shorter: a job that flattens a screen
 // takes its files off it. A file that is not on the list and raises something fails the check.
 // The work shadow (`--exhbt-shadow-work`, decision 0035) is the work in its frame's own, on the marketing pages: only
 // the frame's file may use it, and a file that names it anywhere else fails the check too. The frame (and Preview,
@@ -52,7 +53,10 @@ const FLOATS = new Set([
   // The bar that comes to the words selected in the exhbt editor (decision 0032), in the browser's top layer.
   "components/exhbt-editor/fields/SelectionBar.tsx",
   // The portfolio editor's lifted copy while a part is dragged (.pe-lifted), DESIGN.md's dragging rule; portfolio release 2.
+  // Its toolbars, over the part they act on, float too.
   "components/portfolio-editor/css/arrange.css",
+  // The row being dragged in the portfolio editor's phone reorder sheet (.pe-reorder-row), DESIGN.md's dragging rule.
+  "components/portfolio-editor/css/phone.css",
 ]);
 
 /**
@@ -94,7 +98,7 @@ function parse(src) {
 }
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
-const RAISED = /shadow-pack|elevation=\{?["'](?:low|med|high)/;
+const RAISED = /shadow-pack|--shadow-high|elevation=\{?["'](?:low|med|high)/;
 const WORK_SHADOW = /--exhbt-shadow-work/;
 const roots = process.argv.length > 2 ? process.argv.slice(2) : ["app", "components", "lib"];
 const found = [];
@@ -119,7 +123,7 @@ const fresh = found.filter((f) => !BASELINE.has(f) && !FLOATS.has(f));
 const gone = [...BASELINE].filter((f) => !found.includes(f));
 const strayWork = work.filter((f) => !WORK.has(f));
 if (fresh.length) {
-  console.error("Raised check failed: these files raise something and are not on the baseline (shadow-pack, or elevation low, med or high):\n");
+  console.error("Raised check failed: these files raise something and are not on the baseline (shadow-pack, Astryx's --shadow-high, or elevation low, med or high):\n");
   for (const f of fresh) console.error(`  ${f}`);
   console.error("\nFlat is the rule (decision 0033, the second). If it truly floats (a menu, a dialog, a toast), say so in your report and ask for it to be allowed.");
   process.exit(1);

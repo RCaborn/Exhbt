@@ -301,6 +301,38 @@ export async function readStored(page: Page, id: string): Promise<{ working: Exh
   return res.json();
 }
 
+/**
+ * Waits for what moves to come to rest (a sheet slides in from its edge, css/core.css), leaving out what repeats for as
+ * long as a wait lasts. Axe, and a test that reads where something is, read the page at rest.
+ *
+ * It looks only at the start of an animation frame, and wants two frames in a row with nothing moving: nothing running
+ * (an endless animation aside) and nothing about to start or stop (`pending`). Between two frames CI's WebKit could
+ * list a slide finished while the sheet still read as out past its edge, until the next frame came, and its frames
+ * could come far apart, so a wait that also looked between frames let tests read the sheet there (decision 0039). A
+ * paused animation doesn't count as moving: nothing moves it until something plays it.
+ */
+export const atRest = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const still = () => document.getAnimations().every((a) => !a.pending && (a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity));
+        let calm = 0;
+        let over = false;
+        const late = setTimeout(() => {
+          over = true;
+          reject(new Error("atRest: something on the page was still moving after 10 seconds"));
+        }, 10_000);
+        const frame = () => {
+          if (over) return;
+          calm = still() ? calm + 1 : 0;
+          if (calm < 2) return void requestAnimationFrame(frame);
+          clearTimeout(late);
+          resolve();
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+
 /** Fonts in, every picture loaded, laid out. */
 export async function settle(page: Page) {
   await page.evaluate(async () => {

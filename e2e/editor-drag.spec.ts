@@ -9,6 +9,7 @@ import { ALL_THEMES, PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { labelOf } from "../components/exhbt-editor/labels";
 import { HYSTERESIS, makePlan, orderWith, placeAt, pointFor, rowsInfo, type Box } from "../components/exhbt-editor/drag/plan";
 import { docNow, finger, frame, freshName, grip, offered, openDoc, openTiming, pageOrder, plusClashes, READY, SAMPLES, toolbarClashes, typeIn, waitLive, waitReady } from "./page-editor";
+import { expectHighShadow } from "./helpers";
 import { uniqueBytes } from "./unique-bytes";
 import { sampleDoc } from "./page-editor";
 
@@ -1418,14 +1419,15 @@ test.describe("while carrying", () => {
       // The frame, while the focus is in the section.
       await grip(page, "findings").focus();
       expect(await frame(page, "findings").evaluate((el) => getComputedStyle(el).outlineColor), theme.id).toBe(link);
-      // Lifted from the keyboard, the section itself is the card: the ground, an outline in the link colour, the pack shadow.
+      // Lifted from the keyboard, the section itself is the card: the ground, an outline in the link colour, and
+      // Astryx's high shadow (--shadow-high).
       await page.keyboard.press("Space");
       const card = await frame(page, "findings").evaluate((el) => {
         const s = getComputedStyle(el, "::before");
-        return { bg: s.backgroundColor, outline: s.outlineColor, width: s.outlineWidth, shadow: s.boxShadow };
+        return { bg: s.backgroundColor, outline: s.outlineColor, width: s.outlineWidth };
       });
-      expect(card, theme.id).toMatchObject({ bg: ground, outline: link, width: "2px" });
-      expect(card.shadow).not.toBe("none");
+      expect(card, theme.id).toEqual({ bg: ground, outline: link, width: "2px" });
+      await expectHighShadow(frame(page, "findings"), "::before");
       await page.keyboard.press("Escape");
       // The flowchart's line.
       await grip(page, "flow").focus();
@@ -1442,6 +1444,7 @@ test.describe("while carrying", () => {
         return { bg: s.backgroundColor, outline: s.outlineColor, width: s.outlineWidth };
       });
       expect(copy, theme.id).toEqual({ bg: ground, outline: link, width: "2px" });
+      await expectHighShadow(page.locator(`${READY} [data-xe-copy] .xe-card`));
       const end = at[(await pageOrder(page)).at(-1)!]!;
       await page.mouse.move(end.x + end.w / 2, end.y + end.h + 30, { steps: 10 });
       expect(await page.locator(`${READY} [data-xe-landing]`).evaluate((el) => getComputedStyle(el).borderTopColor), theme.id).toBe(link);
