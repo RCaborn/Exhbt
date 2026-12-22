@@ -7,7 +7,7 @@ import { emptyDoc, text } from "../lib/exhbt/blocks";
 import { unverifiedNumbers } from "../lib/exhbt/verify";
 import { DRAFT_WITH_AI } from "./add-exhbt";
 import { makeDocx, makePdf } from "./doc-fixtures";
-import { uniqueEmail } from "./helpers";
+import { buildAhead, NO_ONES_ID, uniqueEmail } from "./helpers";
 import { uniqueBytes } from "./unique-bytes";
 
 // Upload → AI draft (docs/phase-2.md section 6): the readers, the number check, and /exhbts/new
@@ -89,6 +89,12 @@ async function signIn(page: Page, tag: string) {
 const ready = (page: Page) => expect(page.locator("form[data-ready=true]")).toBeAttached();
 
 test.describe("Draft it from your files", () => {
+  // The first test here goes through all of these, and building them inside its own 90 seconds took 84 of them.
+  test.beforeAll(async ({ request }) => {
+    test.setTimeout(600_000);
+    await buildAhead(request, [DRAFT_WITH_AI, "/api/files/upload-url", "/api/exhbts/draft", `/exhbts/${NO_ONES_ID}/edit`]);
+  });
+
   test("a Word file is read, uploaded and drafted, then the editor opens", async ({ page }) => {
     await signIn(page, "draft");
     await ready(page);
@@ -135,6 +141,20 @@ test.describe("Draft it from your files", () => {
     await expect(alert.getByRole("link", { name: /^Upgrade to Premium/ })).toHaveAttribute("href", "/account/billing");
     await expect(alert.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
     await expect(page.getByRole("button", { name: "Draft my exhbt" })).toHaveCount(0);
+  });
+
+  test("two drafts written at once with room for one: the one that isn't kept isn't counted", async ({ page }) => {
+    const { exhbts, draftsPer30Days } = ENTITLEMENTS.premium;
+    const username = `cross${Date.now().toString(36)}`;
+    await page.request.get(`/dev/portfolio?username=${username}&plan=premium&count=${exhbts - 1}`);
+    await page.goto(`/auth/dev?email=${username}@example.com&next=${encodeURIComponent(DRAFT_WITH_AI)}`);
+    await expect(page.locator("#allowance")).toContainText(`${draftsPer30Days} of ${draftsPer30Days} AI`);
+
+    const draft = () => page.request.post("/api/exhbts/draft", { data: { text: PROJECT.join(" "), notes: "stand-in: slow" } });
+    const both = await Promise.all([draft(), draft()]);
+    expect(both.map((r) => r.status()).sort()).toEqual([200, 403]);
+    await page.reload();
+    await expect(page.locator("#allowance")).toContainText(`${draftsPer30Days - 1} of ${draftsPer30Days} AI`);
   });
 
   test("a file over the plan's cap is refused on the device", async ({ page }) => {
