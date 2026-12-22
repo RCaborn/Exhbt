@@ -65,7 +65,7 @@ export default function UniversitiesPage() {
       <div className="[background-image:var(--exhbt-finish-ground)]">
         <div className="mx-auto max-w-[72rem] px-4 pt-14 sm:px-8 lg:pt-20">
           <div className="max-w-3xl">
-            <h1 className="display">For universities</h1>
+            <h1 className="display display-hero">For universities</h1>
             <p className="mt-4 text-lg text-graphite">
               Exhbt helps students work out what a job asks for, close the gaps with real projects, and show the result to
               employers. A licence gives every student {PLAN_NAMES.max}.

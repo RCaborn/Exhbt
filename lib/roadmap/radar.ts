@@ -25,8 +25,8 @@ export function statesFor(skills: RadarSkill[], view: RadarView): SkillState[] {
 }
 
 /**
- * The two lists under the chart, for the view shown, with no cap: "Level up next" holds every
- * skill below the job (largest shortfall first) and "In the bag" every skill that meets it
+ * The chart's two lists (SkillHighlights), for the view shown, with no cap: "Level up next" holds
+ * every skill below the job (largest shortfall first) and "In the bag" every skill that meets it
  * (biggest margin first). Ties keep the job's order. Together they hold every axis once.
  */
 export function groupsFor(skills: RadarSkill[], view: RadarView): { up: string[]; bag: string[] } {

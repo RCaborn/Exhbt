@@ -176,6 +176,8 @@ test("on paper the window takes the page's own height, and back on screen it hol
   // Printed (or saved as a PDF), the layout is narrower and its type smaller, so the page is not the height held on
   // screen. The window still holds that height, but paper lets it go: no band of the look's ground under the page.
   await page.emulateMedia({ media: "print" });
+  // Print keeps grounds exactly (globals.css), so the floor under the picture is left off paper.
+  await expect(page.locator(`${HERO} [data-hero-floor]`)).toBeHidden();
   expect(await held.evaluate((el) => (el as HTMLElement).style.height)).not.toBe("");
   const [windowHeight, pageHeight] = await held.evaluate((el) => [el.getBoundingClientRect().height, el.firstElementChild!.getBoundingClientRect().height]);
   expect(windowHeight).toBeCloseTo(pageHeight!, 0);

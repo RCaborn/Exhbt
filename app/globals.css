@@ -89,11 +89,21 @@
       font-size: 2rem;
     }
   }
-  /* Two display steps for marketing pages only: the page's opening line and section titles. */
+  /* Display steps for marketing pages only: the page's opening line and section titles. */
   .display {
     font-size: clamp(2.75rem, 7.2vw, 4.75rem);
     line-height: 1;
     letter-spacing: -0.04em;
+  }
+  /* The larger opening line, from 64rem (Tailwind's lg) only, so phones and tablets keep .display. Opt-in, one line
+     a page: Home, Pricing, For universities and What is an exhbt. Size, leading and tracking are the theme's
+     Heading type="hero" (themes/exhbt/exhbtTheme.ts), so change both together. */
+  @media (min-width: 64rem) {
+    .display-hero {
+      font-size: var(--exhbt-hero-size);
+      line-height: 0.98;
+      letter-spacing: -0.045em;
+    }
   }
   .display-2 {
     font-size: 2rem;
@@ -829,6 +839,33 @@
     list-style: disc;
     padding-left: 1.25rem;
   }
+
+  /* The roadmap's skill radar beside its two lists (SkillRadar's layout "beside"). Below 64rem nothing here applies:
+     it is the stacked chart Home draws, its lists under it. From 64rem the lists take a 13rem column beside the
+     chart, and the chart, drawn by SkillRadar's own shares, grows with its box (whose cap comes off at the end of
+     this file). */
+  @media (min-width: 64rem) {
+    [data-radar="beside"] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 13rem;
+      column-gap: 2rem;
+      align-items: start;
+    }
+    /* The switch across the top, then the chart and, beside it, its lists. */
+    [data-radar="beside"] > [data-hydrated] {
+      grid-column: 1 / -1;
+    }
+    [data-radar="beside"] > figure {
+      grid-column: 1;
+    }
+    [data-radar="beside"] > :last-child {
+      grid-column: 2;
+    }
+    /* A long word in a skill's name breaks rather than run out of the narrow column. */
+    [data-radar="beside"] li {
+      overflow-wrap: anywhere;
+    }
+  }
 }
 
 @keyframes indeterminate {
@@ -1126,5 +1163,16 @@
 @layer utilities {
   [data-part="pullquote"] strong.font-semibold {
     font-weight: bolder;
+  }
+}
+
+/* The roadmap's skill radar beside its lists (above): from 64rem the plot box fills the chart's column, so the ring and
+   the labels' room grow by one factor; the labels' type stays the same size. In the utilities layer because it corrects
+   a utility (the 30rem cap where the stacked chart's box stops). */
+@layer utilities {
+  @media (min-width: 64rem) {
+    [data-radar="beside"] figure > [aria-hidden] {
+      max-width: none;
+    }
   }
 }

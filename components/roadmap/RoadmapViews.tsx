@@ -174,8 +174,9 @@ function Gaps({ roadmap, role, planIdeas }: { roadmap: Roadmap; role: string; pl
       <h1 className="mt-2">Gaps to close</h1>
       <p className="mt-3 text-graphite">Skills this role asks for that your CV doesn&rsquo;t show yet, or not enough.</p>
       {radar && (
+        // Here the chart has the card's whole width (Home's shares a row with words), so from 64rem its two lists go beside it and the chart fills the rest, a little larger than with the lists under it.
         <div className="mt-8">
-          <SkillRadar title="You, against what the job asks for" skills={radar} showAfter={showAfter} note={SKILLS_SOURCE_NOTE} />
+          <SkillRadar title="You, against what the job asks for" skills={radar} showAfter={showAfter} note={SKILLS_SOURCE_NOTE} layout="beside" />
         </div>
       )}
       {roadmap.gaps.length === 0 ? (

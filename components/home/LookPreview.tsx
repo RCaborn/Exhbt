@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
@@ -26,7 +26,8 @@ const MELT = "home-look";
  * the best piece of work, and `labelNote` ends the picture's label, which screen readers read: the demo's
  * notes that its person is real and the rest is made up.
  *
- * It is the hero's picture, on white (decision 0033, beat one: the product in the first screen), and the
+ * It is the hero's picture (decision 0033, beat one: the product in the first screen), on white with the
+ * caller's `floor` under its lower part and the caller's note (`children`) under it, and the
  * only portfolio on Home: e2e/portfolio-parity.spec.ts compares it against golden copies in each look,
  * so the frame's width and zoom, the page's props and the radios' markup (a label round an
  * `input[name=home-look]`) stay as they are. The radios are the page's own, not Astryx's, for that reason.
@@ -50,6 +51,8 @@ export function LookPreview({
   sections,
   checksNote,
   labelNote,
+  floor,
+  children,
 }: {
   person: PortfolioPerson;
   projects: HomeProject[];
@@ -58,6 +61,10 @@ export function LookPreview({
   /** PortfolioHome's note above the best piece of work's tick, passed on (the demo's). */
   checksNote: string;
   labelNote: string;
+  /** A ground under the frame, placed by the caller from the top of the frame's row (Home's floor). */
+  floor?: ReactNode;
+  /** What lies under the frame, on the floor (Home's note). */
+  children?: ReactNode;
 }) {
   const looks = PORTFOLIO_THEMES.slice(0, LOOKS_SHOWN);
   // The look chosen, which the radios show at once, and the look the page is drawn in, which melts into it.
@@ -128,18 +135,23 @@ export function LookPreview({
           })}
         </div>
       </fieldset>
-      <div className="mt-4">
-        <Preview
-          url={portfolioHost(person.username ?? "name")}
-          label={`${person.name}'s portfolio home page, in the ${theme.name} look: the name and headline, then the best piece of work. ${labelNote}`}
-          // Smaller on a phone too, so the band, where a look shows most, is in view.
-          className="[zoom:0.62] sm:[zoom:0.75] lg:[zoom:0.7]"
-          shadow="work"
-          windowRef={page}
-          windowStyle={{ height, background: theme.palette.ground }}
-        >
-          <PortfolioHome person={person} theme={theme} projects={projects} featuredId={null} sections={sections} tiles={tiles} checksNote={checksNote} />
-        </Preview>
+      <div className="relative mt-4">
+        {floor}
+        {/* Placed too, and after the floor, so the frame, its shadow and the note are drawn over it. */}
+        <div className="relative">
+          <Preview
+            url={portfolioHost(person.username ?? "name")}
+            label={`${person.name}'s portfolio home page, in the ${theme.name} look: the name and headline, then the best piece of work. ${labelNote}`}
+            // Smaller on a phone too, so the band, where a look shows most, is in view.
+            className="[zoom:0.62] sm:[zoom:0.75] lg:[zoom:0.7]"
+            shadow="work"
+            windowRef={page}
+            windowStyle={{ height, background: theme.palette.ground }}
+          >
+            <PortfolioHome person={person} theme={theme} projects={projects} featuredId={null} sections={sections} tiles={tiles} checksNote={checksNote} />
+          </Preview>
+          {children}
+        </div>
       </div>
     </div>
   );

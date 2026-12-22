@@ -131,22 +131,26 @@ export default async function Home() {
   return (
     <>
       {/* 1. The promise, the one action, and a real portfolio page in the first screen, in a look you can change. */}
-      <section aria-labelledby="hero" className="bg-surface">
+      <section aria-labelledby="hero" className="@container bg-surface">
         {/* The hero's ground (decision 0034), read from the theme's token: a little mint in white at the top, plain white
-            by the button. It lies behind the words and the button, so the picture of the portfolio sits on white. */}
+            by the button. It lies behind the words and the button; the picture of the portfolio stands on white, its lower
+            part on a floor of mist (below). The section is a size container so the floor can span it without 100vw,
+            which counts a scrollbar and would scroll the page sideways. */}
         <div className="[background-image:var(--exhbt-finish-ground)]">
           <div className={`${WRAP} pt-8 sm:pt-16 lg:pt-24`}>
-            <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-y-8">
-              <h1 id="hero" className="display max-w-[14ch]">
+            {/* From lg the title runs the width in two lines at the larger opening size, with the paragraph and the
+                button in one row under it, so one line is plainly the loudest (decision 0033). Below lg nothing changes. */}
+            <div className="grid gap-y-5 lg:gap-y-8">
+              <h1 id="hero" className="display display-hero max-w-[14ch] lg:max-w-none">
                 <span className="block">A website of your own</span>
-                <span className="mt-1 block sm:mt-3">built from your projects.</span>
+                <span className="mt-1 block sm:mt-3 lg:mt-0">built from your projects.</span>
               </h1>
-              <div className="lg:pb-2">
+              <div className="lg:flex lg:items-center lg:gap-10">
                 <Text as="p" display="block" type="large" color="secondary" className="max-w-[30rem]">
                   For students and graduates. Each project becomes an exhbt: a short page an employer reads in a minute
                   and can check.
                 </Text>
-                <form action={start.href} method="get" className="mt-8">
+                <form action={start.href} method="get" className="mt-8 lg:mt-0 lg:shrink-0">
                   <Button type="submit" size="xl" variant="primary" className="hero-cta">
                     {start.label}
                   </Button>
@@ -156,7 +160,7 @@ export default async function Home() {
           </div>
         </div>
         <div className={`${WRAP} pb-16 lg:pb-24`}>
-          <div className="mt-6 lg:mt-16">
+          <div className="mt-6">
             <LookPreview
               person={demoPortfolio.person}
               projects={demoHomeProjects()}
@@ -165,18 +169,32 @@ export default async function Home() {
               sections={["featured"]}
               checksNote={demoNotes.featuredTicks}
               labelNote={demoNotes.portfolioLabel}
-            />
-            <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[0.95rem] text-graphite">
-              <span>
-                Alex McNeil and the physics degree are real; everything else in the picture is made up.{" "}
-                <Link href="/demo" className="link font-semibold text-ink">
-                  Open the example portfolio
+              // The floor the frame and its shadow stand on: mist from 96px below the frame's top (64px on a phone) to the
+              // hero's foot, edge to edge. It hangs from the frame's row, which moves when the looks wrap. Not printed,
+              // since print keeps grounds (globals.css). The key is for React's check in development: an element this
+              // server page hands to the client picture can arrive after it, and is then checked as a child of a list.
+              floor={
+                <div
+                  key="floor"
+                  aria-hidden="true"
+                  data-hero-floor=""
+                  className="absolute inset-x-[calc(50%_-_50cqw)] top-16 -bottom-16 bg-mist lg:top-24 lg:-bottom-24 print:hidden"
+                />
+              }
+            >
+              {/* On the floor, so graphite and ink only: slate falls under 4.5:1 on mist. */}
+              <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[0.95rem] text-graphite">
+                <span>
+                  Alex McNeil and the physics degree are real; everything else in the picture is made up.{" "}
+                  <Link href="/demo" className="link font-semibold text-ink">
+                    Open the example portfolio
+                  </Link>
+                </span>
+                <Link href="#gaps-example" className="link text-ink">
+                  Nothing to show yet? Build your free roadmap first
                 </Link>
-              </span>
-              <Link href="#gaps-example" className="link text-ink">
-                Nothing to show yet? Build your free roadmap first
-              </Link>
-            </p>
+              </p>
+            </LookPreview>
           </div>
         </div>
       </section>
