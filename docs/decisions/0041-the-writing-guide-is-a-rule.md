@@ -29,7 +29,7 @@ Two prompts don't carry it. Transcription copies a file word for word. The figur
 
 ## Lines kept
 
-Rory agreed these by name, so they stay as they are until he decides on each:
+Rory agreed these by name, so they stay as they are until Rory decides on each:
 
 - "A CV says it. An exhbt shows it."
 - "Free to start. Pay to put it online."
