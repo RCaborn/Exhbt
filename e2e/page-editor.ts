@@ -304,9 +304,35 @@ export async function readStored(page: Page, id: string): Promise<{ working: Exh
 /**
  * Waits for what moves to come to rest (a sheet slides in from its edge, css/core.css), leaving out what repeats for as
  * long as a wait lasts. Axe, and a test that reads where something is, read the page at rest.
+ *
+ * It looks only at the start of an animation frame, and wants two frames in a row with nothing moving: nothing running
+ * (an endless animation aside) and nothing about to start or stop (`pending`). Between two frames WebKit can call a
+ * slide finished while the page still draws it part of the way out, until the next frame comes: CI's WebKit, whose
+ * frames can come 300ms apart, read a sheet 450px out that way, so a wait that also looked between frames let tests read
+ * it there (decision 0039). A paused animation is held, not moving: Astryx's animator can hold one (@astryxdesign/core,
+ * src/motion/carryAnimations.ts).
  */
 export const atRest = (page: Page) =>
-  page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity), undefined, { timeout: 10_000 });
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const still = () => document.getAnimations().every((a) => !a.pending && (a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity));
+        let calm = 0;
+        let over = false;
+        const late = setTimeout(() => {
+          over = true;
+          reject(new Error("atRest: something on the page was still moving after 10 seconds"));
+        }, 10_000);
+        const frame = () => {
+          if (over) return;
+          calm = still() ? calm + 1 : 0;
+          if (calm < 2) return void requestAnimationFrame(frame);
+          clearTimeout(late);
+          resolve();
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
 
 /** Fonts in, every picture loaded, laid out. */
 export async function settle(page: Page) {

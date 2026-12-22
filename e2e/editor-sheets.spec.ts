@@ -313,31 +313,34 @@ test.describe("every sheet", () => {
 
 test.describe("how a sheet arrives", () => {
   /**
-   * Opens a sheet as its button does and reads it on the first frame it is open: what is moving on it, where its right
-   * side is against the edge of the window, and whether the focus is in it. Read in the page, so a slide can't end
-   * before the test looks.
+   * Opens a sheet as its button does and reads it as it opens, before its first frame is drawn: what is moving on it,
+   * where its right side is against the edge of the window, and whether the focus is in it. Read in the page the moment
+   * the sheet's `open` is set (a MutationObserver), so a slide can't end before the test looks: in CI's WebKit the first
+   * frame can come 300ms after the open, when a 140ms slide is over (decision 0039). Measuring the sheet first brings its
+   * styles up to date, so its slide has begun when it is listed.
    */
-  const firstFrame = (page: Page, name: string) =>
+  const asItOpens = (page: Page, name: string) =>
     page.evaluate(
       (n) =>
         new Promise<{ moving: string[]; right: number; edge: number; focusIn: boolean }>((done) => {
-          window.__exhbtUi!.open(n as "card");
-          const look = () => {
-            const d = document.querySelector<HTMLDialogElement>(`dialog[data-sheet="${n}"]`);
-            if (!d?.open) return void requestAnimationFrame(look);
+          new MutationObserver((changes, watch) => {
+            const d = changes.map((c) => c.target as HTMLDialogElement).find((t) => t.matches(`dialog[data-sheet="${n}"]`) && t.open);
+            if (!d) return;
+            watch.disconnect();
+            const right = d.getBoundingClientRect().right;
             const moving = d.getAnimations().map((a) => (a as CSSTransition).transitionProperty);
-            done({ moving, right: d.getBoundingClientRect().right, edge: document.documentElement.clientWidth, focusIn: d.contains(document.activeElement) });
-          };
-          requestAnimationFrame(look);
+            done({ moving, right, edge: document.documentElement.clientWidth, focusIn: d.contains(document.activeElement) });
+          }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["open"] });
+          window.__exhbtUi!.open(n as "card");
         }),
       name,
     );
 
   type Held = Window & { __landed: { id: string; out: boolean }[]; __letGo?: () => void };
   /**
-   * Holds a sheet's slide where it starts, on the first frame the sheet is open, so whatever goes into it goes in while
-   * it is on its way; and notes, each time something in it takes the focus, whether the sheet was still out past the
-   * edge. Set before the sheet is opened.
+   * Holds a sheet's slide where it starts, the moment the sheet's `open` is set and before its first frame is drawn (as
+   * `asItOpens` reads it), so whatever goes into it goes in while it is on its way; and notes, each time something in it
+   * takes the focus, whether the sheet was still out past the edge. Set before the sheet is opened.
    */
   const holdSlide = (page: Page, name: string) =>
     page.evaluate((n) => {
@@ -348,14 +351,15 @@ test.describe("how a sheet arrives", () => {
         const d = open();
         if (d?.contains(e.target as Node)) w.__landed.push({ id: (e.target as HTMLElement).id, out: d.getBoundingClientRect().right > document.documentElement.clientWidth + 1 });
       });
-      const look = () => {
-        const d = open();
-        if (!d) return void requestAnimationFrame(look);
+      new MutationObserver((changes, watch) => {
+        const d = changes.map((c) => c.target as HTMLDialogElement).find((t) => t.matches(`dialog[data-sheet="${n}"]`) && t.open);
+        if (!d) return;
+        watch.disconnect();
+        d.getBoundingClientRect();
         const slide = d.getAnimations();
         slide.forEach((a) => a.pause());
         w.__letGo = () => slide.forEach((a) => a.play());
-      };
-      requestAnimationFrame(look);
+      }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["open"] });
     }, name);
   /** The held sheet, read while it is held: its slide's state, whether it is still out past the edge, what has scrolled sideways, and what took the focus in it. */
   const whileHeld = (page: Page, name: string) =>
@@ -385,8 +389,8 @@ test.describe("how a sheet arrives", () => {
 
   test("a sheet slides in from the edge it stands on and comes to rest there, with the focus in it from its first frame and nothing scrolled sideways; it closes at once", async ({ page }) => {
     await openNew(page, freshName("shslide"));
-    const first = await firstFrame(page, "card");
-    // On its first frame it is on its way in: its one movement is a slide, it is still out past the edge, and the focus is already in it.
+    const first = await asItOpens(page, "card");
+    // As it opens it is on its way in: its one movement is a slide, it is still out past the edge, and the focus is already in it.
     expect(first.moving).toEqual(["transform"]);
     expect(first.right).toBeGreaterThan(first.edge + 1);
     expect(first.focusIn).toBe(true);
@@ -409,7 +413,7 @@ test.describe("how a sheet arrives", () => {
   test("under reduced motion a sheet opens at rest: nothing moves on its first frame, and it is in its place", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openNew(page, freshName("shstill"));
-    const first = await firstFrame(page, "card");
+    const first = await asItOpens(page, "card");
     expect(first.moving).toEqual([]);
     expect(Math.round(first.right)).toBe(first.edge);
   });
