@@ -30,8 +30,9 @@ import { atRest, freshName, jump, openDoc, openNew, sampleDoc, waitSaved } from 
  *    the summary's animIds.
  *  - polls: every call to document.getAnimations() other than the probe's own, which is atRest's predicate (nothing else
  *    in the page calls it): when, after which frame, the predicate's value, each animation's state, and, when the value is
- *    true (the call atRest returns on), the target's transform and right side at that instant. atRest's first check runs
- *    at once, between frames; the rest on frames.
+ *    true (a calm call; atRest returns on the second of two in a row), the target's transform and right side at that
+ *    instant. Since run 50923908343 atRest checks only at the start of a frame (that run found its first check, made at
+ *    once between frames, true while WebKit still drew the sheet part of the way out).
  *  - events: the sheets' open, class and style attributes as they change (a MutationObserver, so a close and an open
  *    inside one frame still shows), and every transitionrun, transitionstart, transitionend and transitioncancel.
  *  - read and later: the page as the real test reads it just after atRest returned, and again 300 ms later.
@@ -144,8 +145,8 @@ function probeInPage({ target, mode }: { target: string; mode: Mode }) {
     return id;
   };
   const state = (a: Animation, src?: string): AnimState => (src ? [reg(a), a.playState, a.pending, num(a.currentTime), num(a.startTime), src] : [reg(a), a.playState, a.pending, num(a.currentTime), num(a.startTime)]);
-  // atRest's predicate, exactly as e2e/page-editor.ts writes it.
-  const pred = (list: Animation[]) => list.every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity);
+  // atRest's predicate, exactly as e2e/page-editor.ts writes it (it returns on the second of two calm frames in a row).
+  const pred = (list: Animation[]) => list.every((a) => !a.pending && (a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity));
   const row = (d: HTMLDialogElement, an: number[]): SheetRow => {
     const b = d.getBoundingClientRect();
     const cw = document.documentElement.clientWidth;
@@ -263,25 +264,42 @@ async function setDoc(page: Page, id: string, doc: ExhbtDoc) {
   await waitSaved(page, id);
 }
 
-/** e2e/editor-sheets.spec.ts's firstFrame: opens a sheet as its button does and reads it on the first frame it is open. */
-const firstFrame = (page: Page, name: string) =>
+/**
+ * e2e/editor-sheets.spec.ts's asItOpens: opens a sheet as its button does and reads it the moment its `open` is set,
+ * before its first frame. Also what styled the sheet then (position, transition-duration, whether any stylesheet holds
+ * a .xe-sheet rule, how many sheets): on a cold dev server the first sheet opened has come up unstyled.
+ */
+const asItOpens = (page: Page, name: string) =>
   page.evaluate(
     (n) =>
-      new Promise<{ moving: string[]; right: number; edge: number; focusIn: boolean }>((done) => {
-        window.__exhbtUi!.open(n as "card");
-        const look = () => {
-          const d = document.querySelector<HTMLDialogElement>(`dialog[data-sheet="${n}"]`);
-          if (!d?.open) return void requestAnimationFrame(look);
+      new Promise<{ moving: string[]; right: number; edge: number; focusIn: boolean; pos: string; dur: string; rule: boolean | null; sheets: number }>((done) => {
+        new MutationObserver((changes, watch) => {
+          const d = changes.map((c) => c.target as HTMLDialogElement).find((t) => t.matches(`dialog[data-sheet="${n}"]`) && t.open);
+          if (!d) return;
+          watch.disconnect();
+          const right = d.getBoundingClientRect().right;
           const moving = d.getAnimations().map((a) => (a as CSSTransition).transitionProperty);
-          done({ moving, right: d.getBoundingClientRect().right, edge: document.documentElement.clientWidth, focusIn: d.contains(document.activeElement) });
-        };
-        requestAnimationFrame(look);
+          const cs = getComputedStyle(d);
+          let rule: boolean | null = false;
+          for (const s of document.styleSheets) {
+            try {
+              if ([...s.cssRules].some((r) => r.cssText.includes(".xe-sheet"))) {
+                rule = true;
+                break;
+              }
+            } catch {
+              rule = null;
+            }
+          }
+          done({ moving, right, edge: document.documentElement.clientWidth, focusIn: d.contains(document.activeElement), pos: cs.position, dur: cs.transitionDuration, rule, sheets: document.styleSheets.length });
+        }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["open"] });
+        window.__exhbtUi!.open(n as "card");
       }),
     name,
   );
 
 type Held = Window & { __landed: { id: string; out: boolean }[]; __letGo?: () => void };
-/** e2e/editor-sheets.spec.ts's holdSlide: pauses the sheet's slide on its first open frame. */
+/** e2e/editor-sheets.spec.ts's holdSlide: pauses the sheet's slide the moment its `open` is set, before its first frame. */
 const holdSlide = (page: Page, name: string) =>
   page.evaluate((n) => {
     const w = window as unknown as Held;
@@ -291,14 +309,15 @@ const holdSlide = (page: Page, name: string) =>
       const d = open();
       if (d?.contains(e.target as Node)) w.__landed.push({ id: (e.target as HTMLElement).id, out: d.getBoundingClientRect().right > document.documentElement.clientWidth + 1 });
     });
-    const look = () => {
-      const d = open();
-      if (!d) return void requestAnimationFrame(look);
+    new MutationObserver((changes, watch) => {
+      const d = changes.map((c) => c.target as HTMLDialogElement).find((t) => t.matches(`dialog[data-sheet="${n}"]`) && t.open);
+      if (!d) return;
+      watch.disconnect();
+      d.getBoundingClientRect();
       const slide = d.getAnimations();
       slide.forEach((a) => a.pause());
       w.__letGo = () => slide.forEach((a) => a.play());
-    };
-    requestAnimationFrame(look);
+    }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["open"] });
   }, name);
 /** e2e/editor-sheets.spec.ts's whileHeld. */
 const whileHeld = (page: Page, name: string) =>
@@ -368,7 +387,8 @@ function report(run: Run, rec: Rec | null, rest: Outcome | null, read: Snap | nu
 
   const firstTrueFrame = inPhase.find((f) => f.pred);
   const trueMoving = inPhase.filter((f) => f.pred && moving(tgt(f.d, name)));
-  const ret = polls.find((p) => p.pred) ?? null;
+  // The call atRest returned on: the second of two calm calls in a row, each at the start of a frame.
+  const ret = polls.find((p, k) => p.pred && k > 0 && polls[k - 1]!.pred) ?? null;
   // A slide is a CSS transition on the target sheet; a second one (a new number) is a new slide.
   const slideIds = Object.entries(anims)
     .filter(([, a]) => a.k === "T" && a.on === `sheet:${name}`)
@@ -469,6 +489,11 @@ function report(run: Run, rec: Rec | null, rest: Outcome | null, read: Snap | nu
   if (away(end)) odd.push("not at rest at the end");
   if (restRow && restAt && away(at(restRow, restAt.cw))) odd.push("right not 0 at rest");
   if (notes.length) odd.push("a wait missed or the run stopped");
+  // What the real tests check before the wait: as it opens, a slide on its way in (a); held out past the edge (b).
+  const fr = extra.first as { moving?: string[]; right?: number; edge?: number } | null | undefined;
+  if (fr && !(fr.moving?.length === 1 && fr.moving[0] === "transform" && (fr.right ?? 0) > (fr.edge ?? 0) + 1)) odd.push("not on its way in as it opened");
+  const hd = extra.held as { slide?: string[]; out?: boolean } | null | undefined;
+  if (hd && !(hd.out === true && hd.slide?.length === 1 && hd.slide[0] === "paused")) odd.push("not held out past the edge");
   run.budget.left -= 1;
   console.log(`[probe] ${JSON.stringify({ ...summary, odd })}`);
   if (FRAMES === "none" || (FRAMES !== "all" && !odd.length)) return;
@@ -562,7 +587,7 @@ test.describe("sheet slide probe", () => {
       let rec: Rec | null = null;
       try {
         await install(page, "card", mode);
-        firstRead = await firstFrame(page, "card");
+        firstRead = await asItOpens(page, "card");
         rest = await timedAtRest(page);
         read = await snap(page);
         await page.waitForTimeout(300);
