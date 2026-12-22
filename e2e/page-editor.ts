@@ -306,11 +306,10 @@ export async function readStored(page: Page, id: string): Promise<{ working: Exh
  * long as a wait lasts. Axe, and a test that reads where something is, read the page at rest.
  *
  * It looks only at the start of an animation frame, and wants two frames in a row with nothing moving: nothing running
- * (an endless animation aside) and nothing about to start or stop (`pending`). Between two frames WebKit can call a
- * slide finished while the page still draws it part of the way out, until the next frame comes: CI's WebKit, whose
- * frames can come 300ms apart, read a sheet 450px out that way, so a wait that also looked between frames let tests read
- * it there (decision 0039). A paused animation is held, not moving: Astryx's animator can hold one (@astryxdesign/core,
- * src/motion/carryAnimations.ts).
+ * (an endless animation aside) and nothing about to start or stop (`pending`). Between two frames CI's WebKit could
+ * list a slide finished while the sheet still read as out past its edge, until the next frame came, and its frames
+ * could come far apart, so a wait that also looked between frames let tests read the sheet there (decision 0039). A
+ * paused animation doesn't count as moving: nothing moves it until something plays it.
  */
 export const atRest = (page: Page) =>
   page.evaluate(

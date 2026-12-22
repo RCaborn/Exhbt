@@ -315,9 +315,9 @@ test.describe("how a sheet arrives", () => {
   /**
    * Opens a sheet as its button does and reads it as it opens, before its first frame is drawn: what is moving on it,
    * where its right side is against the edge of the window, and whether the focus is in it. Read in the page the moment
-   * the sheet's `open` is set (a MutationObserver), so a slide can't end before the test looks: in CI's WebKit the first
-   * frame can come 300ms after the open, when a 140ms slide is over (decision 0039). Measuring the sheet first brings its
-   * styles up to date, so its slide has begun when it is listed.
+   * the sheet's `open` is set (a MutationObserver), so a slide can't end before the test looks: in CI's WebKit the
+   * first frame can come after the slide is over (decision 0039). Measuring the sheet first brings its styles up to
+   * date, so its slide has begun when it is listed.
    */
   const asItOpens = (page: Page, name: string) =>
     page.evaluate(
