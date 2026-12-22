@@ -11,7 +11,7 @@ test.describe("On a phone", () => {
     test.slow();
     await openEditor(page, withLinks("phone"));
     await expect(rail(page)).toBeHidden();
-    await expect(picker(page)).toHaveAccessibleName("Choose a page: Your portfolio");
+    await expect(picker(page)).toHaveAccessibleName("Choose a page: Your exhbt");
     await picker(page).click();
     await expect(jobSheet(page).getByRole("listitem").first()).toHaveAttribute("aria-current", "true");
     await jobSheet(page).getByRole("button", { name: new RegExp(`^${NORTHFIELD}`) }).click();
@@ -37,7 +37,7 @@ test.describe("On a phone", () => {
     await reloadOn(page, NORTHFIELD);
     expect(await pickTitles(page)).toEqual([SURVEY, QUEUE, ROTA]);
 
-    await choosePage(page, "Your portfolio");
-    await expect(picker(page)).toHaveAccessibleName("Choose a page: Your portfolio");
+    await choosePage(page, "Your exhbt");
+    await expect(picker(page)).toHaveAccessibleName("Choose a page: Your exhbt");
   });
 });

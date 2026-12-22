@@ -40,7 +40,7 @@ const PARTS: ExamplePart[] = [
   {
     id: "checks",
     name: "The checks",
-    body: "Ticks that Exhbt adds, not you: that you confirmed the exhbt is accurate and your own, that the source is attached (when you attach it), and when Exhbt checked it.",
+    body: "Ticks that Exhbt adds, not you: that you confirmed the project is accurate and your own, that the source is attached (when you attach it), and when Exhbt checked it.",
   },
 ];
 
@@ -59,7 +59,7 @@ const MAKE: { name: string; body: string }[] = [
   },
   {
     name: "Publish",
-    body: "Confirm it's accurate and yours, and it goes onto your portfolio. Until you publish, nobody else can see it.",
+    body: "Confirm it's accurate and yours, and it goes onto your exhbt. Until you publish, nobody else can see it.",
   },
 ];
 
@@ -74,7 +74,7 @@ export default function WhatIsAnExhbt() {
             What is an <span className="highlight">exhbt?</span>
           </h1>
           <p className="mt-6 max-w-[40rem] text-[1.15rem] text-graphite sm:text-[1.3rem]">
-            {WHAT_AN_EXHBT_IS} You make a few of them, and together they&rsquo;re your portfolio.
+            An exhbt is an online portfolio of your projects, at an address of your own. {WHAT_AN_EXHBT_IS}
           </p>
         </div>
       </section>
@@ -83,7 +83,7 @@ export default function WhatIsAnExhbt() {
         <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
           <h2 id="layout" className="display-2 max-w-[18ch]">The same parts, every time</h2>
           <p className="mt-4 max-w-[40rem] text-lg text-graphite">
-            Every exhbt is built from the same kinds of parts, so an employer learns the page once and can then skim
+            Every project is built from the same kinds of parts, so an employer learns the page once and can then skim
             any of them. This one is an example. Alex McNeil is real, but the project and its numbers are made up, so the link
             to the work is left out.
           </p>
@@ -102,7 +102,7 @@ export default function WhatIsAnExhbt() {
             {/* From lg the list sticks beside the picture, so the list and the part pointed to are on the screen together. */}
             <div className="min-w-0 max-w-xl lg:sticky lg:top-8 lg:self-start">
               {/* Beside the picture its rows are the choices; stacked, the list stays and the pills above the picture choose. */}
-              <ol className="divide-y divide-line border-y border-line lg:hidden print:block" aria-label="The parts of an exhbt">
+              <ol className="divide-y divide-line border-y border-line lg:hidden print:block" aria-label="The parts of a project">
                 {PARTS.map((p) => (
                   <li key={p.name} className="py-5">
                     <p className="text-[1.2rem] font-bold tracking-[-0.02em]">{p.name}</p>
@@ -125,7 +125,7 @@ export default function WhatIsAnExhbt() {
           <h2 id="proof" className="display-2 max-w-[14ch]">How it proves a skill</h2>
           <div className="max-w-[36rem] space-y-5 text-lg text-graphite">
             <p>
-              A CV says you&rsquo;re good with data. An exhbt shows the question you asked, the steps you took, the
+              A CV says you&rsquo;re good with data. A project on your exhbt shows the question you asked, the steps you took, the
               figures you got and the file behind them.
             </p>
             <p>
@@ -134,7 +134,7 @@ export default function WhatIsAnExhbt() {
               adds the ticks to say those checks ran.
             </p>
             <p>
-              There is no originality check yet, and no exhbt claims one. And the checks don&rsquo;t grade your
+              There is no originality check yet, and no project claims one. And the checks don&rsquo;t grade your
               work or confirm your results with anyone else.
             </p>
           </div>
@@ -143,7 +143,7 @@ export default function WhatIsAnExhbt() {
 
       <section aria-labelledby="make" className="border-t border-line bg-mist">
         <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
-          <h2 id="make" className="display-2 max-w-[18ch]">How you make one</h2>
+          <h2 id="make" className="display-2 max-w-[18ch]">How you add a project</h2>
           <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {MAKE.map((s) => (
               <li key={s.name} className="flex">

@@ -23,7 +23,7 @@ const stepsAsked = (q: Search) => q.builder === "steps";
 /** The tab's title follows the builder served: "Your portfolio" for the page itself, the step builder's own otherwise. */
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
   const page = !stepsAsked(await searchParams) && (await portfolioServed()) === "page";
-  return { title: page ? "Your portfolio" : "Build your portfolio", robots: { index: false } };
+  return { title: page ? "Your exhbt" : "Build your exhbt", robots: { index: false } };
 }
 // Per person, and EXHBT_PHASE2 is read at request time: never prerender (it would bake in the 404).
 export const dynamic = "force-dynamic";

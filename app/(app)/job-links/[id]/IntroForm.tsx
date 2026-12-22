@@ -28,7 +28,7 @@ export function IntroForm({
   return (
     <form action={action} data-ready={ready ? "true" : undefined} className="mt-2">
       <label htmlFor="intro" className="hint block">
-        A line or two to the employer, in your words. About {words} words. We suggested this from the advert and your exhbts.
+        A line or two to the employer, in your words. About {words} words. We suggested this from the advert and your projects.
       </label>
       <textarea
         id="intro"

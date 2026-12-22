@@ -17,7 +17,7 @@ const PAGES = [
   // `list` is the page's own list of the parts, which print shows in place of the choices (the first match: on Home
   // the example draws a list of its own further down).
   { path: "/", page: "home", order: ["question", "how", "found", "file"], list: 'section[aria-labelledby="one-exhbt"] dl' },
-  { path: "/what-is-an-exhbt", page: "guide", order: ["person", "checks", "question", "how", "found"], list: 'ol[aria-label="The parts of an exhbt"]' },
+  { path: "/what-is-an-exhbt", page: "guide", order: ["person", "checks", "question", "how", "found"], list: 'ol[aria-label="The parts of a project"]' },
 ] as const;
 
 const MARKS = ".xp-flow-arrow svg, [data-checks] .xp-tick svg, [data-chart] [role=img] > div > div > span:nth-child(2)";

@@ -114,7 +114,7 @@ test.describe("a new exhbt in the new editor", () => {
   test("opens in the new editor; the title, a box, a finding and the context line are typed in place, saved, and there after a reload", async ({ page }) => {
     const id = await openNew(page, freshName("inplace"));
     await expect(page.locator(READY)).toHaveCount(1);
-    await expect(page.getByRole("heading", { level: 1, name: "Edit exhbt" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Edit project" })).toBeVisible();
 
     await typeIn(page, "title", "Would a second till cut lunchtime queues?");
     await typeIn(page, "flow.0.step", "Timed the queue");
@@ -688,7 +688,7 @@ test("publishing keeps the order: an arranged doc goes live with its parts in th
   await page.getByRole("button", { name: "Review and publish" }).click();
   await page.getByLabel("This is my work, and the numbers are true").check();
   await page.getByRole("button", { name: /^Publish( changes)?$/ }).click();
-  await expect(page.getByText(/^(It's live|Your changes are live) on your portfolio\.$/)).toBeVisible();
+  await expect(page.getByText(/^(It's live|Your changes are live) on your exhbt\.$/)).toBeVisible();
   await page.goto(url);
   expect(await parts()).toEqual(editing);
 });
@@ -1070,7 +1070,7 @@ test("the live status: publishing from the sheet turns the chip to Live, and Unp
   await page.getByRole("button", { name: "Review and publish" }).click();
   await page.getByLabel("This is my work, and the numbers are true").check();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
-  await expect(page.getByText("It's live on your portfolio.")).toBeVisible();
+  await expect(page.getByText("It's live on your exhbt.")).toBeVisible();
   await expect(chip).toHaveText("Live");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Menu" }).click();
@@ -1192,7 +1192,7 @@ test.describe("the copy kept in this browser (the review's data-safety-3)", () =
     await page.getByRole("button", { name: "Review and publish" }).click();
     await page.getByLabel("This is my work, and the numbers are true").check();
     await page.getByRole("button", { name: /^Publish( changes)?$/ }).click();
-    await expect(page.getByText(/^(It's live|Your changes are live) on your portfolio\.$/)).toBeVisible();
+    await expect(page.getByText(/^(It's live|Your changes are live) on your exhbt\.$/)).toBeVisible();
     await expect(page.getByText(OFFER)).toHaveCount(0);
     expect(await keptNow(page, id)).toBeNull();
     expect((await readStored(page, id)).working.title).not.toBe("From an older visit");
@@ -1212,7 +1212,7 @@ test.describe("deleting takes this browser's copies out (the review's security-2
     const { id } = await openDoc(page, freshName("menudel"), sampleDoc("case-study"));
     await keepCopies(page, id);
     await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("button", { name: "Delete this exhbt" }).click();
+    await page.getByRole("button", { name: "Delete this project" }).click();
     await page.getByRole("button", { name: "Yes, delete" }).click();
     await page.waitForURL(/\/exhbts$/);
     expect(await keys(page)).toEqual(["exhbt-backup:another-exhbt", "exhbt-guide-hidden"]);
@@ -1277,7 +1277,7 @@ test("a picture removed and saved: its file goes when the visit ends, as no Undo
   await waitSaved(page, id);
   expect(await fileExists(page, files["image-1"]!)).toBe(true);
   // Leaving by the app's own link: the editor unmounts and the visit, with its undo list, is over.
-  await page.getByRole("link", { name: "Your exhbts" }).first().click();
+  await page.getByRole("link", { name: "Your projects" }).first().click();
   await page.waitForURL(/\/exhbts$/);
   await expect.poll(() => fileExists(page, files["image-1"]!)).toBe(false);
 });

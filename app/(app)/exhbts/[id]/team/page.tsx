@@ -25,10 +25,10 @@ const SAID: Record<string, string> = {
   resent: "Invite sent again, with a new link.",
   "not-sent": "We couldn't send that just now. Try again in a minute.",
   cancelled: "Invite cancelled. The link no longer works.",
-  removed: "Teammate removed. They no longer show on this exhbt.",
+  removed: "Teammate removed. They no longer show on this project.",
   approved: "Added as a teammate. They'll get an email to say so.",
-  declined: "Declined. Nothing changes on your exhbt.",
-  full: `An exhbt can have ${TEAMMATES_PER_EXHBT} teammates, counting invites still open. Remove someone first.`,
+  declined: "Declined. Nothing changes on your project.",
+  full: `A project can have ${TEAMMATES_PER_EXHBT} teammates, counting invites still open. Remove someone first.`,
 };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -59,7 +59,7 @@ export default async function TeamPage({ params, searchParams }: Params) {
   const rootOwner = root ? await displayNameFor(root.userId, "someone") : null;
   const used = members.length + invites.length;
   const title = titleOf(exhbt);
-  const back = (await portfolioKind(await isAdmin(user))) === "page" ? { href: `/exhbts/${id}/edit`, text: "Back to the exhbt" } : { href: "/exhbts", text: "Your exhbts" };
+  const back = (await portfolioKind(await isAdmin(user))) === "page" ? { href: `/exhbts/${id}/edit`, text: "Back to the project" } : { href: "/exhbts", text: "Your projects" };
 
   // The page's cards (On this exhbt, Waiting to accept, Invite a teammate) take the satin finish's ground and soft
   // shadow from the theme (decision 0034). Asked to join, with its ink edge, is a notice and stays matte.
@@ -74,11 +74,11 @@ export default async function TeamPage({ params, searchParams }: Params) {
         <p className="mt-1 font-semibold break-words">{title}</p>
         <p className="mt-3 max-w-[40rem] text-graphite">
           Add the people you did this project with. When it&apos;s live, their photo, name and role show under yours, linked to their
-          portfolio if they have one. They&apos;re a byline, so they don&apos;t count towards your word limit.
+          exhbt if they have one. They&apos;re a byline, so they don&apos;t count towards your word limit.
         </p>
         {rootOwner && (
           <p className="mt-3 max-w-[40rem] text-graphite">
-            This is your own exhbt, made from {rootOwner}&apos;s team project. Their team shows on it while you&apos;re on that project.
+            This is your own version of {rootOwner}&apos;s team project. Their team shows on it while you&apos;re on that project.
           </p>
         )}
         {said && SAID[said] && (
@@ -93,7 +93,7 @@ export default async function TeamPage({ params, searchParams }: Params) {
               Asked to join
             </h2>
             <p className="mt-2 text-graphite">
-              They uploaded a file that&apos;s also on this exhbt and say they worked on it with you. They can&apos;t see who you are unless you add them.
+              They uploaded a file that&apos;s also on this project and say they worked on it with you. They can&apos;t see who you are unless you add them.
             </p>
             <ul className="mt-4 space-y-3">
               {requests.map((r) => (
@@ -124,7 +124,7 @@ export default async function TeamPage({ params, searchParams }: Params) {
         <section aria-labelledby="members" className="mt-8 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="members" className="text-[1.375rem]">
-              On this exhbt
+              On this project
             </h2>
             <p className="text-sm text-graphite">
               <span className="font-mono text-ink">{used}</span> of <span className="font-mono text-ink">{TEAMMATES_PER_EXHBT}</span> places used, counting
@@ -148,7 +148,7 @@ export default async function TeamPage({ params, searchParams }: Params) {
                     label="Remove"
                     accessibleLabel={`Remove ${m.name}`}
                     variant="danger"
-                    question="Take them off this exhbt?"
+                    question="Take them off this project?"
                     confirmLabel="Yes, remove"
                     action={removeTeammateAction.bind(null, id, m.userId)}
                   />

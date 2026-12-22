@@ -58,7 +58,7 @@ const EVW = draftTargets("event");
 export { MAX_MATERIAL_CHARS };
 
 /** The rules, and the fields every draft has whichever layouts it may choose. Shared by both prompts, word for word. */
-const HEAD = `You draft "exhbts": short, checked write-ups of a UK student's or graduate's project, read by recruiters in about 30 seconds.
+const HEAD = `You draft "projects". Each is a short, checked write-up of a piece of work by a UK student or graduate, read by recruiters in about 30 seconds. A person's projects sit together on one page, which is called their exhbt.
 
 Rules:
 - Use only facts in the material you are given (text from their files, their notes, a link they gave). Never invent results, numbers, methods, tools, organisations or dates.
@@ -71,7 +71,7 @@ ${HOUSE_STYLE}
 Fields:
 - format: the layout of the page (see Layout below).
 - title: the question the work set out to answer, written as a question that ends with "?", at most ${L.titleChars} characters, e.g. "Will banks and fintechs cooperate under open banking?". Use the material's own subject and words. For a gallery it is instead the plain name of the work, not a question, e.g. "Freshers' Week campaign for the Law Society".
-- summary: one sentence, at most ${LW.summaryWords} words, on what the work found. It goes on portfolio cards, so it must make sense on its own.
+- summary: one sentence, at most ${LW.summaryWords} words, on what the work found. It goes on the project's card on the person's exhbt, so it must make sense on its own.
 - context: what the work is, at most ${L.contextChars} characters, e.g. "MSc Finance dissertation" or "Year 2 group project". Empty if the material doesn't say.
 - whereWhen: where and when it was done, at most ${L.whereWhenChars} characters, e.g. "University of St Andrews, August 2026". Only what the material states; empty if it doesn't say.
 - skills: up to ${L.skills.max} skills the material shows being used, each at most ${L.skills.wordsEach} words (e.g. "Python", "Regression analysis").

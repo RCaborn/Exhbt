@@ -58,7 +58,7 @@ test.describe("The same addresses at steps", () => {
     ] as const) {
       await arrive(page, rest);
       await expect(page).toHaveURL(new RegExp(`/exhbts\\${rest.split("#")[0]}`));
-      await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
       await expect(page.locator("[data-said]")).toHaveText(note);
       await expect(page.locator(READY)).toHaveCount(0);
     }
@@ -83,10 +83,10 @@ test.describe("A roadmap idea, signed out, at page: the one-press way in (lib/ro
     await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
 
     // One press on an idea: Check your email, and the email's link (the development server's stand-in for it).
-    const pressable = page.getByRole("button", { name: /^Email me a link to add it as an exhbt: / });
+    const pressable = page.getByRole("button", { name: /^Email me a link to add it as a project: / });
     const card = page.getByRole("listitem").filter({ has: pressable }).first();
     const title = (await card.getByRole("heading", { level: 2 }).innerText()).trim();
-    await card.getByRole("button", { name: /^Email me a link to add it as an exhbt: / }).click();
+    await card.getByRole("button", { name: /^Email me a link to add it as a project: / }).click();
     await page.waitForURL(/\/check-email\?/);
     await page.getByRole("link", { name: "Open the sign-in link" }).click();
 
@@ -94,7 +94,7 @@ test.describe("A roadmap idea, signed out, at page: the one-press way in (lib/ro
     await page.waitForURL((url) => url.pathname === roadmap && url.searchParams.get("view") === "projects");
     const chosen = page.getByRole("listitem").filter({ hasText: "You chose this idea." });
     await expect(chosen.getByRole("heading", { level: 2 })).toHaveText(title);
-    await chosen.getByRole("button", { name: /^Add to your portfolio as an exhbt/ }).click();
+    await chosen.getByRole("button", { name: /^Add as a project to your exhbt/ }).click();
 
     // A first exhbt lands on the portfolio, where it lives: the editor, with the draft in the band and the address's
     // ?at= taken out once acted on.

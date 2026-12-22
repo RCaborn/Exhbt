@@ -43,7 +43,7 @@ test.describe("Home: the first screen", () => {
       // One action: one button in the hero, and it is whole in the first screen.
       const button = hero.getByRole("button");
       await expect(button).toHaveCount(1);
-      await expect(button).toHaveText("Build your Exhbt");
+      await expect(button).toHaveText("Build your exhbt");
       const b = (await button.boundingBox())!;
       expect(b.y + b.height).toBeLessThanOrEqual(height);
       // The opening line takes the theme's hero size from 64rem (globals.css, .display-hero); below that, .display.
@@ -59,7 +59,7 @@ test.describe("Home: the first screen", () => {
         expect(b.x).toBeGreaterThan(p.x + p.width);
       }
       // The product: the real portfolio home in its frame, its address bar and the top of the page above the fold.
-      const figure = hero.getByRole("figure", { name: /Alex McNeil's portfolio home page/ });
+      const figure = hero.getByRole("figure", { name: /The home page of Alex McNeil's exhbt/ });
       await expect(figure).toBeAttached();
       const frame = (await figure.boundingBox())!;
       expect(frame.y + 150, "at least the frame's bar and the start of the page show").toBeLessThanOrEqual(height);
@@ -88,7 +88,7 @@ test.describe("Home: the first screen", () => {
     const close = page.locator("section[aria-labelledby=close]");
     await expect(close.getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", "/exhbts/new");
     await expect(page.locator("section[aria-labelledby=hero] form")).toHaveAttribute("action", "/exhbts/new");
-    await expect(page.locator("section[aria-labelledby=one-exhbt]").getByRole("link", { name: "How an exhbt is put together" })).toHaveAttribute("href", "/what-is-an-exhbt");
+    await expect(page.locator("section[aria-labelledby=one-exhbt]").getByRole("link", { name: "How a project is put together" })).toHaveAttribute("href", "/what-is-an-exhbt");
   });
 
   test("at page, as on live since 15 Dec 2026, the action starts the portfolio", async ({ page, context, baseURL }) => {
@@ -96,10 +96,10 @@ test.describe("Home: the first screen", () => {
     await context.addCookies([{ name: PORTFOLIO_KIND_COOKIE, value: "page", url: baseURL! }]);
     await page.goto("/");
     const hero = page.locator("section[aria-labelledby=hero]");
-    await expect(hero.getByRole("button")).toHaveText("Start your portfolio");
+    await expect(hero.getByRole("button")).toHaveText("Start your exhbt");
     await expect(hero.locator("form")).toHaveAttribute("action", "/portfolio");
-    await expect(page.locator("section[aria-labelledby=close]").getByRole("link", { name: "Start your portfolio" })).toHaveAttribute("href", "/portfolio");
-    await expect(page.getByRole("banner").getByRole("link", { name: "Start your portfolio" })).toHaveCount(0);
+    await expect(page.locator("section[aria-labelledby=close]").getByRole("link", { name: "Start your exhbt" })).toHaveAttribute("href", "/portfolio");
+    await expect(page.getByRole("banner").getByRole("link", { name: "Start your exhbt" })).toHaveCount(0);
     await expect(page.getByRole("main").getByText("Build your exhbt")).toHaveCount(0);
   });
 });
@@ -167,7 +167,7 @@ test.describe("Home: sections", () => {
 
   test("how it works is a flow of four steps, ending on the person's own site", async ({ page }) => {
     await page.goto("/");
-    const steps = page.getByRole("list", { name: "How an exhbt gets made" }).getByRole("listitem");
+    const steps = page.getByRole("list", { name: "How a project gets onto your exhbt" }).getByRole("listitem");
     await expect(steps).toHaveCount(4);
     await expect(steps.last()).toContainText("It goes live on your site");
     await expect(steps.last()).toContainText(`on ${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`);

@@ -48,7 +48,7 @@ async function signedIn(browser: Browser, username: string) {
   const page = await context.newPage();
   await page.goto(`/dev/portfolio?username=${username}&plan=premium&count=1`);
   await page.goto(`/auth/dev?email=${username}@example.com&next=/exhbts`);
-  await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
   return { context, page };
 }
 

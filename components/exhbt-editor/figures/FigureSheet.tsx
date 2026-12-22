@@ -51,7 +51,7 @@ function TakeFigure() {
   const full = useDoc(noRoom);
   const report = reports.find((r) => r.fileId === fileId) ?? reports[0];
 
-  if (!report) return <p>There&apos;s no report stored with this exhbt to take a figure from.</p>;
+  if (!report) return <p>There&apos;s no report stored with this project to take a figure from.</p>;
   if (full) return <p>{full}. Remove an image first, then take a figure from your report.</p>;
 
   async function take(box: FigureBox) {
@@ -90,7 +90,7 @@ function TakeFigure() {
       onPage = true;
       const id = placed.id;
       uiApi.close();
-      uiApi.say(`The figure from page ${page} is on your exhbt. Describe it, and tick that you may share it.`);
+      uiApi.say(`The figure from page ${page} is in your project. Describe it, and tick that you may share it.`);
       // The page is inert while the sheet is open: two frames after it shuts, the cursor goes to the new picture's description.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
@@ -116,7 +116,7 @@ function TakeFigure() {
   return (
     <div className="xe-fig-take" data-testid="take-figure">
       <p className="text-graphite">
-        Choose the page with the figure, then crop it to the figure. Once it&apos;s on your exhbt, tick that you may share it.
+        Choose the page with the figure, then crop it to the figure. Once it&apos;s in your project, tick that you may share it.
       </p>
       {reports.length > 1 && (
         <fieldset className="mt-4">
@@ -156,7 +156,7 @@ function TakeFigure() {
         </div>
       )}
       <p role="status" className="mt-3 text-sm text-graphite empty:hidden">
-        {busy ? "Putting the figure on your exhbt…" : null}
+        {busy ? "Adding the figure to your project…" : null}
       </p>
       {error && (
         <p role="alert" className="mt-1 text-sm text-error">

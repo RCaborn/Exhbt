@@ -36,7 +36,7 @@ const keepAim = (back: BuilderState, now: BuilderState): BuilderState => ({ ...b
 const TITLES: Record<Step, string> = {
   you: "About you",
   look: "Your look",
-  projects: "Your portfolio",
+  projects: "Your exhbt",
   publish: "Publish and share",
 };
 const INTROS: Record<Step, string> = {
@@ -140,14 +140,14 @@ export function Builder(props: BuilderProps & Known) {
     <div className="bg-mist" data-ready={ready ? "true" : undefined}>
       <div className="mx-auto max-w-[84rem] px-4 pt-8 pb-16 sm:px-8 lg:pt-10">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <h1>Build your portfolio</h1>
+          <h1>Build your exhbt</h1>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <a href="#job-links" className="link text-sm font-semibold">
               Job links
             </a>
             {viewHref && (
               <a href={viewHref} className="link text-sm font-semibold">
-                View my portfolio
+                View my exhbt
               </a>
             )}
           </div>
@@ -276,18 +276,18 @@ export function Builder(props: BuilderProps & Known) {
                   </Button>
                 ) : viewHref && plan.isPublic && counts.live > 0 ? (
                   <Button variant="primary" href={viewHref}>
-                    View my portfolio
+                    View my exhbt
                   </Button>
                 ) : (
                   <Button variant="primary" href="/exhbts">
-                    Go to your exhbts
+                    Go to your projects
                   </Button>
                 )}
               </div>
             </section>
           </div>
 
-          <aside aria-label="Preview of your portfolio" className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+          <aside aria-label="Preview of your exhbt" className="min-w-0 lg:sticky lg:top-4 lg:self-start">
             <p className="mb-2 text-sm font-semibold text-graphite">Preview</p>
             <div tabIndex={0} role="region" aria-label="Preview, scrolls" className="overflow-hidden rounded-[20px] border border-line bg-mist shadow-pack lg:max-h-[calc(100svh-4rem)] lg:overflow-y-auto">
               <Preview

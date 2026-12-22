@@ -18,7 +18,7 @@ import { membershipsFor } from "@/lib/team";
 /** What just happened on a team project, from the query string (app/(app)/team/actions.ts). */
 export const TEAM_SAID: Record<"joined" | "left", string> = {
   joined: "You're on the team. The project shows below.",
-  left: "You've left the project. Your own exhbt made from it, if you made one, is still yours.",
+  left: "You've left the project. Your own version of it, if you made one, is still yours.",
 };
 
 /** "Someone asked to join your exhbt": each request with Review. Draws nothing when there is none. */
@@ -28,7 +28,7 @@ export async function JoinRequests({ userId }: { userId: string }): Promise<Reac
   return (
     <section aria-labelledby="join-requests" className="mt-6 rounded-[20px] border border-ink bg-surface p-5 sm:p-6">
       <h2 id="join-requests" className="text-[1.375rem]">
-        {requests.length === 1 ? "Someone asked to join your exhbt" : "People asked to join your exhbts"}
+        {requests.length === 1 ? "Someone asked to join your project" : "People asked to join your projects"}
       </h2>
       <ul className="mt-3 space-y-2">
         {requests.map((r) => (
@@ -72,7 +72,7 @@ export async function TeamProjects({ userId, host, said, full }: TeamProps): Pro
           <h2 id="team-projects-title" className="text-[1.375rem]">
             Team projects
           </h2>
-          <p className="mt-1 text-graphite">Other people&apos;s exhbts you&apos;re on as a teammate. Your name shows on them when they&apos;re live.</p>
+          <p className="mt-1 text-graphite">Other people&apos;s projects you&apos;re on as a teammate. Your name shows on them when they&apos;re live.</p>
           {full && !room.ok && <UpgradePrompt className="mt-3" reason={room.reason} upgradeTo={room.upgradeTo} tone="alert" />}
           <ul className="mt-4 space-y-3" aria-label="Team projects you're on">
             {memberships.map((m) => (
@@ -80,22 +80,22 @@ export async function TeamProjects({ userId, host, said, full }: TeamProps): Pro
                 <div className="min-w-0">
                   <p className="font-semibold break-words">{m.title}</p>
                   <p className="text-sm text-graphite">
-                    {m.ownerName}&apos;s exhbt{m.role ? ` · Your part: ${m.role}` : ""}
+                    {m.ownerName}&apos;s project{m.role ? ` · Your part: ${m.role}` : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {m.ownId ? (
-                    <Button href={`/exhbts/${m.ownId}/edit`} size="sm" label={`Open your own exhbt of ${m.title}`}>
-                      Open your own exhbt
+                    <Button href={`/exhbts/${m.ownId}/edit`} size="sm" label={`Open your own version of ${m.title}`}>
+                      Open your own version
                     </Button>
                   ) : room.ok ? (
                     <form action={makeOwnAction.bind(null, m.rootId)}>
-                      <Button type="submit" size="sm" label={`Make my own exhbt from ${m.title}`}>
-                        Make my own exhbt from this project
+                      <Button type="submit" size="sm" label={`Make my own version of ${m.title}`}>
+                        Make my own version
                       </Button>
                     </form>
                   ) : (
-                    <span className="text-sm text-graphite">Your plan is full, so you can&apos;t make your own exhbt of this yet.</span>
+                    <span className="text-sm text-graphite">Your plan is full, so you can&apos;t make your own version of this yet.</span>
                   )}
                   {m.liveHref && (
                     <Button href={m.liveHref} size="sm" label={`View ${m.title}`}>

@@ -134,7 +134,7 @@ test.describe("the exhbt editor", () => {
 
     await page.getByLabel("This is my work, and the numbers are true").check();
     await page.getByRole("button", { name: "Publish", exact: true }).click();
-    await expect(page.getByText("It's live on your portfolio.")).toBeVisible();
+    await expect(page.getByText("It's live on your exhbt.")).toBeVisible();
     await expect(page.getByRole("link", { name: "View it" })).toHaveAttribute("href", `/p/eddie/${SLUG}`);
     await expect(page.locator('[data-finish="live"] [data-finish-address]')).toContainText(`/${SLUG}`);
 
@@ -264,7 +264,7 @@ test.describe("the exhbt editor", () => {
       await waitForSave(page);
       await page.goto("/exhbts");
     }
-    const list = page.getByRole("list", { name: "Your exhbts, in portfolio order" });
+    const list = page.getByRole("list", { name: "Your projects, in the order on your exhbt" });
     await expect(list.getByRole("listitem").first()).toContainText("First project");
     await page.getByRole("button", { name: "Move First project down" }).click();
     await expect(list.getByRole("listitem").first()).toContainText("Second project");

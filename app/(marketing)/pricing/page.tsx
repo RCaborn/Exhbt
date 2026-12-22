@@ -75,7 +75,7 @@ export default async function PricingPage(props: Props) {
           <div className="max-w-2xl">
             <h1 className="display display-hero">Pricing</h1>
             <p className="mt-4 text-lg text-graphite">
-              The roadmap is free, and so is trying an exhbt. {PLAN_NAMES.premium} puts your exhbts online at your address, and{" "}
+              The roadmap is free, and so is adding your first project. {PLAN_NAMES.premium} puts your exhbt, an online portfolio of your projects, at your address, and{" "}
               {PLAN_NAMES.max} {maxExtra(sell)}. Employers never pay.
             </p>
           </div>
@@ -128,8 +128,8 @@ function Plans({ offer }: { offer: Offer }) {
           featured
           summary={
             !sell || JOB_LINKS_LIVE
-              ? "Send each employer the exhbts that fit the job."
-              : "Room for more exhbts, and a custom link for every job when it arrives."
+              ? "Send each employer the projects that fit the job."
+              : "Room for more projects, and a custom link for every job when it arrives."
           }
           offer={offer}
         />
@@ -157,7 +157,7 @@ function Plans({ offer }: { offer: Offer }) {
           <div>
             <dt className="font-medium">What&rsquo;s the difference between {PLAN_NAMES.premium} and {PLAN_NAMES.max}?</dt>
             <dd className="mt-1.5 text-graphite">
-              {PLAN_NAMES.premium} gives you your own portfolio link with up to {premium.exhbts} exhbts. {PLAN_NAMES.max} holds up to{" "}
+              {PLAN_NAMES.premium} puts your exhbt at your address, with up to {premium.exhbts} projects. {PLAN_NAMES.max} holds up to{" "}
               {max.exhbts}, and makes a separate link for each job you apply to, showing the {EXHBTS_PER_JOB_LINK} that
               fit that job description best.{sell && !JOB_LINKS_LIVE && " The links for each job are coming soon."}
             </dd>
@@ -169,7 +169,7 @@ function Plans({ offer }: { offer: Offer }) {
               <dd className="mt-1.5 text-graphite">
                 {PLAN_NAMES.premium} is {priceEach("premium")} and {PLAN_NAMES.max} is {priceEach("max")}, paid by card
                 through Stripe, and each renews until you cancel. Change plan or cancel from Account, Billing. If you move to a smaller plan, nothing is deleted.
-                On {PLAN_NAMES.free} your portfolio isn&rsquo;t public, so your address stops opening until you&rsquo;re back on {PLAN_NAMES.premium} or{" "}
+                On {PLAN_NAMES.free} your exhbt isn&rsquo;t public, so your address stops opening until you&rsquo;re back on {PLAN_NAMES.premium} or{" "}
                 {PLAN_NAMES.max}.{JOB_LINKS_LIVE && ` Job links stop opening when you leave ${PLAN_NAMES.max}, and open again if you come back.`}
               </dd>
             </div>

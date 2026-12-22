@@ -11,7 +11,7 @@ import { freshName } from "./page-editor";
  */
 test.describe.configure({ timeout: 240_000 });
 
-const LINE = `On ${PLAN_NAMES.free}, an exhbt stays private: only you can see it until you pay to put it online.`;
+const LINE = `On ${PLAN_NAMES.free}, a project stays private: only you can see it until you pay to put it online.`;
 
 test("a Free account landing on the draft form sees the same Free line as the chooser", async ({ page }) => {
   await signInAs(page, freshName("freeline"), "free");

@@ -150,8 +150,8 @@ test("the roadmap's Email me a link buttons keep their words whole at 390 and 36
   await expect(page.getByRole("list", { name: "Project ideas" }).getByRole("listitem")).toHaveCount(3, { timeout: 60_000 });
   const base = page.url().split("?")[0];
   const buttons = [
-    { view: "projects", name: /^Email me a link to add it as an exhbt: /, words: "Email me a link to add it" },
-    { view: "next", name: "Email me a link to add an exhbt", words: "Email me a link" },
+    { view: "projects", name: /^Email me a link to add it as a project: /, words: "Email me a link to add it" },
+    { view: "next", name: "Email me a link to add a project", words: "Email me a link" },
   ] as const;
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 });

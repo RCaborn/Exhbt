@@ -330,7 +330,7 @@ export type Box = { key: string; x: number; y: number; w: number; h: number };
 
 /** What a box-for-box test of the portfolio compares, unless it says otherwise: the page's landmarks, name to selector. */
 export const HOME_BOXES: Record<string, string> = {
-  "the top bar": "nav[aria-label=Portfolio]",
+  "the top bar": "nav[aria-label='On this page']",
   "the hero": `${HOME} > div > header, ${HOME} > header`,
   "the name": "h1",
   "the face": "[data-avatar]",
@@ -433,7 +433,7 @@ export const JOB_CANVAS = `${READY} [data-canvas=job]`;
 export const JOB_PAGE = "[data-job-page]";
 
 /** The rail beside the page (from 75rem): "Your portfolio", then each job link. */
-export const rail = (page: Page): Locator => page.getByRole("navigation", { name: "Your portfolio and job links" });
+export const rail = (page: Page): Locator => page.getByRole("navigation", { name: "Your exhbt and job links" });
 
 /** The picker under the rail's width, at the top of the page, which opens the same list in a sheet. */
 export const picker = (page: Page): Locator => page.locator(`${READY} [data-picker] button`);
@@ -454,7 +454,7 @@ export async function choosePage(page: Page, name: string | RegExp) {
     await row(jobSheet(page)).click();
     await expect(jobSheet(page)).toBeHidden();
   }
-  const portfolio = typeof name === "string" ? name === "Your portfolio" : name.test("Your portfolio");
+  const portfolio = typeof name === "string" ? name === "Your exhbt" : name.test("Your exhbt");
   await expect(page.locator(portfolio ? `${READY} [data-canvas=edit]` : JOB_CANVAS)).toBeVisible();
 }
 

@@ -35,7 +35,7 @@ export function Finish({
 }) {
   const narrow = useMediaQuery(NARROW);
   const sheet = presentation ? presentation === "bottom-sheet" : narrow;
-  const label = words.kind === "live" ? words.headline : "Saved to your portfolio";
+  const label = words.kind === "live" ? words.headline : "Saved to your exhbt";
   const close = () => onOpenChange(false);
   // The panel is drawn only while it is open, so its title takes focus and its line is said each time it opens.
   // In the dialog it scrolls itself: Astryx's dialog keeps inside the window and clips what doesn't fit (its inner box is

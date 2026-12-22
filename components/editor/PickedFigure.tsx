@@ -127,7 +127,7 @@ export function PickedFigure({
           aria-describedby={`${id}-issues`}
           className="mt-1 size-4 shrink-0 accent-jade"
         />
-        I may share this figure on my portfolio
+        I may share this figure on my exhbt
       </label>
       <FieldIssues id={`${id}-issues`} issues={issuesAt(issues, `${path}.picked.shareOk`)} />
 

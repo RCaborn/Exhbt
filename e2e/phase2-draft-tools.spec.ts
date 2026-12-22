@@ -47,9 +47,9 @@ test.describe("Draft from a file", () => {
     await signInToDraft(page, "txt");
     await page.locator("#files").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from(PROJECT) });
     await expect(page.getByTestId("file-status")).toContainText("uploaded");
-    await page.getByRole("button", { name: "Draft my exhbt" }).click();
+    await page.getByRole("button", { name: "Draft my write-up" }).click();
     await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Edit exhbt" })).toBeAttached();
+    await expect(page.getByRole("heading", { level: 1, name: "Edit project" })).toBeAttached();
     // Each block's More actions, on a section from its toolbar's own More actions where that is the compact pair (decision 0026).
     for (const block of ["header", "skills", "gap", "flow", "findings"]) {
       await revealCardMenu(page, block);
@@ -65,7 +65,7 @@ test.describe("Draft from a file", () => {
     await page.goto("/exhbts");
     await startBlank(page);
     await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Edit exhbt" })).toBeAttached();
+    await expect(page.getByRole("heading", { level: 1, name: "Edit project" })).toBeAttached();
     await expect(page.getByTestId("tools-findings")).toHaveCount(0);
   });
 });
@@ -146,21 +146,21 @@ test.describe("Rewrite and back to the AI version", () => {
       await expect(rewritesLeft(page, "flow")).toContainText(`${FREE_REWRITES - i} of`);
     }
     await startRewrite(page, "flow");
-    await expect(page.getByTestId("tools-flow")).toContainText("No rewrites left on this exhbt.");
+    await expect(page.getByTestId("tools-flow")).toContainText("No rewrites left on this project.");
     await expect(page.getByTestId("tools-flow").getByRole("link", { name: "See your plan" })).toHaveAttribute("href", "/account/billing");
     // It holds nothing and has no Cancel: Escape closes it, and gives the focus back to More actions; so does a press anywhere else.
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("tools-flow")).not.toContainText("No rewrites left on this exhbt.");
+    await expect(page.getByTestId("tools-flow")).not.toContainText("No rewrites left on this project.");
     await expect(cardMenuButton(page, "flow")).toBeFocused();
     await startRewrite(page, "flow");
-    await expect(page.getByTestId("tools-flow")).toContainText("No rewrites left on this exhbt.");
+    await expect(page.getByTestId("tools-flow")).toContainText("No rewrites left on this project.");
     await page.mouse.click(4, 600);
-    await expect(page.getByTestId("tools-flow")).not.toContainText("No rewrites left on this exhbt.");
+    await expect(page.getByTestId("tools-flow")).not.toContainText("No rewrites left on this project.");
 
     await startRewrite(stale, "flow");
     await stale.getByRole("button", { name: "Rewrite the process now" }).click();
     const status = stale.getByTestId("tools-flow").getByTestId("tools-status");
-    await expect(status).toContainText(`You've used all ${FREE_REWRITES} rewrites for this exhbt on the Free plan.`);
+    await expect(status).toContainText(`You've used all ${FREE_REWRITES} rewrites for this project on the Free plan.`);
     await expect(status.getByRole("link", { name: "See your plan" })).toHaveAttribute("href", "/account/billing");
     await expect(stale.locator("body")).not.toContainText(`Preview rewrite ${FREE_REWRITES + 1}`);
   });
@@ -463,7 +463,7 @@ test.describe("An open rewrite form stays up and takes the press", () => {
       for (const p of [page, stale]) await p.locator(`${READY} [data-kind="flow"] > .xe-tools`).first().evaluate(hold, null);
       await openCardMenu(page, "flow");
       await rewriteFromKeys(page, "flow");
-      await expect(page.getByTestId("tools-flow")).toContainText("No rewrites left on this exhbt.");
+      await expect(page.getByTestId("tools-flow")).toContainText("No rewrites left on this project.");
       await leave(page);
       expect(await groundProblems(page, "flow", "panel"), "No rewrites left").toEqual([]);
 
@@ -579,7 +579,7 @@ test.describe("The drafting screen", () => {
     });
     await page.locator("#files").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from(PROJECT) });
     await expect(page.getByTestId("file-status")).toContainText("uploaded");
-    await page.getByRole("button", { name: "Draft my exhbt" }).click();
+    await page.getByRole("button", { name: "Draft my write-up" }).click();
 
     const view = page.getByTestId("drafting");
     await expect(view).toContainText("usually takes about 20 seconds");
@@ -587,7 +587,7 @@ test.describe("The drafting screen", () => {
     await expect(steps).toHaveCount(3);
     await expect(steps.nth(0)).toContainText("Reading your files");
     await expect(steps.nth(1)).toContainText("Finding the numbers");
-    await expect(steps.nth(2)).toContainText("Writing your exhbt");
+    await expect(steps.nth(2)).toContainText("Writing up your project");
     await expect(steps.nth(0)).toHaveAttribute("data-state", "active");
     await expect(steps.nth(2)).toHaveAttribute("data-state", "waiting");
     // The timer moves on while we wait.
@@ -608,9 +608,9 @@ test.describe("The drafting screen", () => {
     await page.locator("#notes").fill("Two practices over six weeks.");
 
     await page.route("**/api/exhbts/draft", (route) =>
-      route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "We couldn't draft your exhbt just now. Your files are saved: try again in a moment." }) }),
+      route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "We couldn't draft your write-up just now. Your files are saved: try again in a moment." }) }),
     );
-    await page.getByRole("button", { name: "Draft my exhbt" }).click();
+    await page.getByRole("button", { name: "Draft my write-up" }).click();
     const alert = page.getByRole("alert").filter({ hasText: "couldn't draft" });
     await expect(alert).toBeVisible();
     await expect(page.getByTestId("drafting")).toHaveCount(0);

@@ -45,14 +45,14 @@ import { ReorderSheet } from "../phone/ReorderSheet";
 
 /** The chip's words, and what each one means. `short` is its word on a phone (under 30rem). */
 export const CHIP: Record<Standing, { label: string; short: string; variant: "success" | "neutral"; means: string }> = {
-  live: { label: "Live", short: "Live", variant: "success", means: "Visitors can see your portfolio at your address." },
-  offline: { label: "Not online yet", short: "Not live", variant: "neutral", means: "Visitors get “not found” until you have an address and a published exhbt." },
-  preview: { label: "Preview only", short: "Preview", variant: "neutral", means: "Only you can see your portfolio on your plan." },
+  live: { label: "Live", short: "Live", variant: "success", means: "Visitors can see your exhbt at your address." },
+  offline: { label: "Not online yet", short: "Not live", variant: "neutral", means: "Visitors get “not found” until you have an address and a published project." },
+  preview: { label: "Preview only", short: "Preview", variant: "neutral", means: "Only you can see your exhbt on your plan." },
 };
 
 /** The bar's own words, in one place. */
 export const BAR = {
-  heading: "Your portfolio",
+  heading: "Your exhbt",
   look: "Look",
   visitor: "See as a visitor",
   backToEditing: "Back to editing",

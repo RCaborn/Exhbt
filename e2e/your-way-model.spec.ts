@@ -212,7 +212,7 @@ test.describe("What still stops publishing, and what no longer does", () => {
     expect(messages(core([FLOW, findings()], undefined, { evidence: { kind: "link", href: "example.com/report", label: "The report" } }))).toEqual(["evidence: Use a full https:// link to the work."]);
     // The page's own total.
     const wordy = core([FLOW, findings([text(Array.from({ length: 201 }, (_, i) => `w${i}`).join(" "))])]);
-    expect(messages(wordy)).toEqual([`: Keep the whole exhbt to 200 words (it's ${wordCount(wordy)}).`]);
+    expect(messages(wordy)).toEqual([`: Keep the whole write-up to 200 words (it's ${wordCount(wordy)}).`]);
   });
 
   test("a part's own title is one line of at most the limit, wherever it is kept", () => {
@@ -236,7 +236,7 @@ test.describe("What still stops publishing, and what no longer does", () => {
 test.describe("Suggestions: what a layout usually has, and nothing requires", () => {
   /** Each layout's sample with one of the things it used to need taken away, the suggestion that must be listed, and nothing to fix. */
   const cases: { format: Format; doc: ExhbtDoc; says: string }[] = [
-    { format: "case-study", doc: core([FLOW, quote()]), says: "sections: Add findings or a graph, so the exhbt shows what came of the work." },
+    { format: "case-study", doc: core([FLOW, quote()]), says: "sections: Add findings or a graph, so the project shows what came of the work." },
     { format: "gallery", doc: { ...galleryDoc(["g1"]), sections: galleryDoc(["g1"]).sections.filter((s, i, all) => s.kind !== "image" || all.findIndex((x) => x.kind === "image") === i) }, says: "sections: A gallery works best with at least 2 images." },
     { format: "research", doc: { ...researchDoc("r1"), sections: researchDoc("r1").sections.filter((s) => s.kind !== "aim") }, says: "sections: Add your aim or hypothesis." },
     { format: "build", doc: { ...buildDoc(["b1", "b2"]), sections: buildDoc(["b1", "b2"]).sections.filter((s) => s.kind !== "image" && s.kind !== "link") }, says: "sections: Add a screenshot or a link, so people can see it working." },
@@ -269,7 +269,7 @@ test.describe("Suggestions: what a layout usually has, and nothing requires", ()
     expect(suggested(core([FLOW, aim(""), conclusion(), graph(), findings()], "research"))).toEqual(["sections: Add your aim or hypothesis."]);
     expect(suggested(core([FLOW, aim(), conclusion(), graph(), findings()], "research"))).toEqual([]);
     // A new exhbt's empty findings do not count as findings either.
-    expect(suggested({ ...emptyDoc(), title: "Shorter queues", gap: text("Why it mattered.") })).toEqual(["sections: Add findings or a graph, so the exhbt shows what came of the work."]);
+    expect(suggested({ ...emptyDoc(), title: "Shorter queues", gap: text("Why it mattered.") })).toEqual(["sections: Add findings or a graph, so the project shows what came of the work."]);
   });
 
   test("a short flowchart and a single point are suggestions too, each at its own place", () => {

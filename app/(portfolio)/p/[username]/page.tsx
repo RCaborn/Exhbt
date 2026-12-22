@@ -31,11 +31,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       const profile = await getStore().getPortfolioProfile(ownerId);
       return { title: { absolute: `Preview · ${profile.name?.trim() || profile.username}` }, robots: { index: false, follow: false } };
     }
-    return { title: "Portfolio not found", robots: { index: false } };
+    return { title: "Page not found", robots: { index: false } };
   }
   const title = pageTitle(p.displayName, p.profile.headline);
   const description = p.profile.bio?.split(/\n/)[0] || p.profile.headline || `Projects by ${p.displayName}.`;
-  const image = await previewImage(p.base, `${p.displayName}'s portfolio`);
+  const image = await previewImage(p.base, `${p.displayName}'s exhbt`);
   return {
     title: { absolute: title },
     description,
@@ -97,10 +97,10 @@ async function OwnerPreview({ userId, allHidden }: { userId: string; base: strin
   const photoUrl = await signedFileUrl(profile.photoFileId, userId);
   const isPublic = ENTITLEMENTS[plan].publicPortfolio;
   const message = !isPublic
-    ? `This is a preview. Portfolios go public on ${PLAN_NAMES.premium}, so visitors can’t see this page yet.`
+    ? `This is a preview. An exhbt goes public on ${PLAN_NAMES.premium}, so visitors can’t see this page yet.`
     : allHidden
-      ? "Every exhbt is hidden, so visitors can’t see this page. Show at least one and it comes back."
-      : "This is how your page will look. Publish your first exhbt and it goes live at this address.";
+      ? "Every project is hidden, so visitors can’t see this page. Show at least one and it comes back."
+      : "This is how your page will look. Publish your first project and it goes live at this address.";
 
   return (
     <main id="main">
@@ -110,10 +110,10 @@ async function OwnerPreview({ userId, allHidden }: { userId: string; base: strin
         </p>
         <div className="flex flex-wrap gap-2">
           <Button href={allHidden ? "/portfolio?step=projects" : "/exhbts"} size="sm">
-            {allHidden ? "Choose what to show" : "Go to your exhbts"}
+            {allHidden ? "Choose what to show" : "Go to your projects"}
           </Button>
           <Button href="/portfolio" variant="secondary" size="sm">
-            Build your portfolio
+            Build your exhbt
           </Button>
         </div>
       </div>

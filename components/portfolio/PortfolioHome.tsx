@@ -192,7 +192,7 @@ export function PortfolioHome(props: HomeProps) {
 
 function TopBar({ username, nav, contact, chip, inert }: { username: string | null; nav: { href: string; label: string }[]; contact: boolean; chip: boolean; inert?: boolean }) {
   return (
-    <nav aria-label="Portfolio" inert={inert || undefined} className={`${WRAP} flex flex-wrap items-center justify-between gap-3 pt-5 pb-2`}>
+    <nav aria-label="On this page" inert={inert || undefined} className={`${WRAP} flex flex-wrap items-center justify-between gap-3 pt-5 pb-2`}>
       {username && chip ? (
         <p className="rounded-[var(--pf-radius-button)] border border-[color:var(--pf-line)] px-3 py-1 text-[0.8125rem] text-[color:var(--pf-soft)]">{portfolioHost(username)}</p>
       ) : (

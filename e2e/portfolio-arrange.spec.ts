@@ -166,7 +166,7 @@ test.describe("Sections", () => {
     await expect(remove).toHaveAttribute("aria-disabled", "true");
     await remove.hover();
     // The work always stays: a stored layout with no band, work or Get in touch reads as the defaults.
-    await expect(page.getByRole("tooltip").filter({ hasText: "Your portfolio always shows your work." })).toBeVisible();
+    await expect(page.getByRole("tooltip").filter({ hasText: "Your exhbt always shows your work." })).toBeVisible();
     await remove.click({ force: true });
     // The keyboard: Enter and Space on it do nothing either.
     await remove.focus();
@@ -192,7 +192,7 @@ test.describe("Sections", () => {
     const remove = tools(page, "contact").getByRole("button", { name: "Remove Get in touch" });
     await expect(remove).toHaveAttribute("aria-disabled", "true");
     await remove.hover();
-    await expect(page.getByRole("tooltip").filter({ hasText: "Your portfolio keeps your work, your best piece of work or Get in touch." })).toBeVisible();
+    await expect(page.getByRole("tooltip").filter({ hasText: "Your exhbt keeps your work, your best piece of work or Get in touch." })).toBeVisible();
     await remove.click({ force: true });
     expect(await sections(page)).toEqual(["about", "contact"]);
     // About can go; then Get in touch is the last section.
@@ -201,7 +201,7 @@ test.describe("Sections", () => {
     expect(await sections(page)).toEqual(["contact"]);
     await pointAt(page, "contact");
     await tools(page, "contact").getByRole("button", { name: "Remove Get in touch" }).hover();
-    await expect(page.getByRole("tooltip").filter({ hasText: "Your portfolio keeps at least one section." })).toBeVisible();
+    await expect(page.getByRole("tooltip").filter({ hasText: "Your exhbt keeps at least one section." })).toBeVisible();
   });
 
   test("Undo of adding a section takes it off the page but keeps what was typed into it, and adding it again brings the words", async ({ page }) => {
@@ -451,7 +451,7 @@ test.describe("Exhbt tiles", () => {
     const add = page.locator(`${READY} [data-owner="add"]`);
     await expect(add.getByRole("heading", { name: "Your next project goes here" })).toBeVisible();
     await expect(add.getByRole("link")).toHaveCount(1);
-    await expect(add.getByRole("link", { name: "Add an exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    await expect(add.getByRole("link", { name: "Add a project" })).toHaveAttribute("href", "/exhbts/new");
     // No blank-page form: /exhbts/new is the chooser that explains both ways.
     await expect(add.getByRole("button")).toHaveCount(0);
     await expect(add.locator("form")).toHaveCount(0);
@@ -461,7 +461,7 @@ test.describe("Exhbt tiles", () => {
     const full = page.locator(`${READY} [data-owner="add"]`);
     await expect(full).toHaveAttribute("data-full", "true");
     await expect(full.getByRole("status")).toBeVisible();
-    await expect(full.getByRole("link", { name: "Add an exhbt" })).toHaveCount(0);
+    await expect(full.getByRole("link", { name: "Add a project" })).toHaveCount(0);
   });
 
   test("over a paid plan's limit, the extra exhbt is an owner-only tile with its chip, after the work and before the Add tile", async ({ page }) => {
@@ -487,7 +487,7 @@ test.describe("Exhbt tiles", () => {
     const end = page.locator(`${READY} [data-owner="page-end"]`);
     await expect(end).toBeVisible();
     await expect(end.locator('[data-owner="owner-only"][data-why="draft"]')).toHaveCount(1);
-    await expect(end.locator('[data-owner="add"]').getByRole("link", { name: "Add an exhbt" })).toBeVisible();
+    await expect(end.locator('[data-owner="add"]').getByRole("link", { name: "Add a project" })).toBeVisible();
     // After the last section on the page.
     const below = await page.evaluate(() => {
       const last = document.querySelector('[data-section-frame="contact"]')!.getBoundingClientRect();
@@ -540,7 +540,7 @@ test.describe("In every look", () => {
         expect(await toolbarClashes(page), `${look}: tile ${id}`).toEqual([]);
       }
       await expect(page.locator(`${READY} [data-owner="owner-only"]`)).toHaveCount(1);
-      await expect(page.locator(`${READY} [data-owner="add"]`).getByRole("link", { name: "Add an exhbt" })).toBeVisible();
+      await expect(page.locator(`${READY} [data-owner="add"]`).getByRole("link", { name: "Add a project" })).toBeVisible();
     });
   }
 });
@@ -577,7 +577,7 @@ test.describe("Exhbt tiles, after the Add tile", () => {
     await openEditor(page, none);
     const band = page.locator(`${READY} [data-section="featured"]`);
     await expect(band.getByRole("heading", { name: "Your best project goes here" })).toBeVisible();
-    await expect(band.getByRole("link", { name: "Add an exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    await expect(band.getByRole("link", { name: "Add a project" })).toHaveAttribute("href", "/exhbts/new");
     await expect(page.locator(`${READY} [data-section="work"] [data-owner="add"]`)).toBeVisible();
   });
 });

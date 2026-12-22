@@ -107,10 +107,10 @@ test.describe("Account export", () => {
 test.describe("Privacy policy and terms", () => {
   test("the privacy policy covers public portfolios, project files and AI drafting", async ({ page }) => {
     await page.goto("/legal/privacy");
-    await expect(page.getByRole("heading", { level: 2, name: "Public portfolios" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Public exhbts" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Project files" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "AI", exact: true })).toBeVisible();
-    await expect(page.getByText(/Hide my portfolio from search/)).toBeVisible();
+    await expect(page.getByText(/the setting that hides it from search/)).toBeVisible();
     await expect(page.getByText(/card details go straight to\s+Stripe/)).toBeVisible();
   });
 
@@ -121,11 +121,11 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/where you’re based and what you’re looking for, if you gave them/)).toBeVisible();
     await expect(page.getByText(/If you quote someone, ask them first/)).toBeVisible();
     // "Suggest an intro" (lib/ai/portfolio-intro.ts) and the gate's tick and account (components/roadmap/ProjectsGate.tsx).
-    await expect(page.getByText(/suggesting an intro for your portfolio when you ask/)).toBeVisible();
+    await expect(page.getByText(/suggesting an intro for your exhbt when you ask/)).toBeVisible();
     await expect(page.getByText(/the job or industry you want, if you tell us, which only you see on Exhbt and no visitor is shown/)).toBeVisible();
     await expect(page.getByText(/We send the company, the role, the job description and, for each of your published exhbts/)).toBeVisible();
-    await expect(page.getByText(/the job or industry you want \(what you told us when you built your portfolio, or else/)).toBeVisible();
-    await expect(page.getByText(/the titles, context lines, one-sentence summaries and skills of the exhbts you have written up/)).toBeVisible();
+    await expect(page.getByText(/the job or industry you want \(what you told us when you built your exhbt, or else/)).toBeVisible();
+    await expect(page.getByText(/the titles, context lines, one-sentence summaries and skills of the projects you have written up/)).toBeVisible();
     await expect(page.getByText(/Email me about new features”: that choice and when we recorded it/)).toBeVisible();
     await expect(page.getByText(/creates an account for that address straight away/)).toBeVisible();
     // The log-in hashes (app/(app)/login/actions.ts), the page-view skip and where portfolio pictures load from.
@@ -168,7 +168,7 @@ test.describe("Privacy policy and terms", () => {
     // What deletion takes out of the account's own usage events, which stay (IDENTIFYING_EVENT_KEYS in lib/store.ts). It
     // is said of those alone: events recorded under another account, or none, are not changed (deleteUserData).
     await expect(deletion).toContainText(
-      "The usage events recorded under your account stay for our counts, without the link to it and without any IP address hash or any reference to an exhbt, file, roadmap or Stripe subscription.",
+      "The usage events recorded under your account stay for our counts, without the link to it and without any IP address hash or any reference to a project, file, roadmap or Stripe subscription.",
     );
     // The download's usage history (exportUserData's usageEvents and aiUsage), in the Account page's words.
     await expect(page.getByText(/You can download your account data/)).toContainText(
@@ -194,7 +194,7 @@ test.describe("Privacy policy and terms", () => {
     // Set only for the team (app/api/exhbts/editor/route.ts, app/api/portfolio/editor/route.ts).
     await expect(page.getByText(/exhbt-editor-own and exhbt-portfolio-own/)).toBeVisible();
     // The portfolio's and job links' unsaved copies (components/portfolio-editor/keep.ts).
-    await expect(page.getByText(/the portfolio editor \(with its job links\) keep a copy of your unsaved changes/)).toBeVisible();
+    await expect(page.getByText(/the exhbt editor \(with its job links\) keep a copy of your unsaved changes/)).toBeVisible();
   });
 
   test("the cookie page names Cloudflare's bot-check cookie apart from ours, as a strictly necessary security cookie", async ({ page }) => {
@@ -208,7 +208,7 @@ test.describe("Privacy policy and terms", () => {
     // What the cookie records, and that it spares a browser the check again, are not claimed: no source we hold says either.
     await expect(entry).not.toContainText("when yours passes");
     await expect(entry).not.toContainText("the check isn’t repeated");
-    await expect(entry).toContainText("It is set for every exhbt.co.uk address, portfolio addresses included, and the page’s own scripts can’t read it.");
+    await expect(entry).toContainText("It is set for every exhbt.co.uk address, the addresses of people’s exhbts included, and the page’s own scripts can’t read it.");
     await expect(entry).toContainText("It lasts up to a year.");
     await expect(entry).toContainText("This is a security cookie that Cloudflare sets as part of running the site, so like our own cookies it is strictly necessary.");
     // It is Cloudflare's, so it stays out of "Cookies we set", and the opening (every cookie strictly necessary, so no banner) still holds.
@@ -231,7 +231,7 @@ test.describe("Privacy policy and terms", () => {
   test("the terms cover confidential information", async ({ page }) => {
     await page.goto("/legal/terms");
     await expect(page.getByRole("heading", { level: 2, name: "Confidential information" })).toBeVisible();
-    await expect(page.getByText(/remove exhbts that we believe/)).toBeVisible();
+    await expect(page.getByText(/remove projects that we believe/)).toBeVisible();
   });
 
   test("the terms give each plan's price, link the privacy policy and say what an AI draft is", async ({ page }) => {
@@ -274,7 +274,7 @@ test.describe("Privacy policy and terms", () => {
   test("the terms say how anyone can report a published page, and that it may be hidden meanwhile", async ({ page }) => {
     await page.goto("/legal/terms");
     await expect(page.getByRole("heading", { level: 2, name: "Reporting a page" })).toBeVisible();
-    const report = page.getByText(/Anyone can report a published exhbt, portfolio or job link/);
+    const report = page.getByText(/Anyone can report a published project, exhbt or job link/);
     await expect(report.getByRole("link", { name: "hello@exhbt.co.uk" })).toHaveAttribute("href", "mailto:hello@exhbt.co.uk");
     await expect(report).toContainText("with the page’s address");
     await expect(report).toContainText("We may hide a page while we look into a report.");

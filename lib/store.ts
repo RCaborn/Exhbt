@@ -3070,7 +3070,7 @@ export function setPlanForDevelopment(userId: string, plan: Plan) {
 export function setStoredCopiesForDevelopment(id: string, copies: { doc: unknown; published: unknown }) {
   if (process.env.NODE_ENV === "production") throw new Error("Development only.");
   const e = g.__exhbtMem?.exhbts.get(id);
-  if (!e) throw new Error("No such exhbt.");
+  if (!e) throw new Error("No such project.");
   Object.assign(e, { doc: structuredClone(copies.doc), published: structuredClone(copies.published) });
 }
 

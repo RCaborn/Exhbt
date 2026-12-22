@@ -162,7 +162,7 @@ export const FORMAT_RULES: Record<Format, FormatRule> = {
     fromWork: "figure",
     template: [{ kinds: ["flow"] }, { kinds: ["findings"] }, { kinds: ["graph"] }, { kinds: ["image"] }, { kinds: ["quote"] }, { kinds: ["reflection"] }, { kinds: ["link"] }],
     legacy: "flow-first",
-    needs: [{ need: "results", message: "Add findings or a graph, so the exhbt shows what came of the work." }],
+    needs: [{ need: "results", message: "Add findings or a graph, so the project shows what came of the work." }],
   },
   gallery: {
     name: "Gallery",

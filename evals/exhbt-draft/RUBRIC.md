@@ -1,6 +1,6 @@
 # Exhbt draft rubric
 
-How we score one AI draft of an exhbt against the material it was drafted from. Eight criteria, each scored 0, 1 or 2, so a draft scores out of 16.
+How we score one AI draft of a project against the material it was drafted from. Eight criteria, each scored 0, 1 or 2, so a draft scores out of 16.
 
 Some criteria are checked by code (`scripts/eval-drafts.ts`), some need judgement. The judgement scores come from a person reading the draft, or from `--model-judge`, which asks Haiku to score every criterion against this file. Treat Haiku's scores as AI-judged: useful for spotting patterns across runs, not a verdict. Where the code checks a criterion, the code's score is the one to trust; the judge's score sits beside it.
 

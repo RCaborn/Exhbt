@@ -1,6 +1,6 @@
 # Figure eval
 
-When an exhbt is drafted from a PDF, the AI picks the one figure in it that best shows the result, and the app cuts it out (`docs/decisions/0017-auto-figure.md`, `0025-key-visual-from-the-work.md`). This eval measures that pick with the real model on fourteen made-up reports: does it choose the right page, say the right kind, and give a box that holds the whole figure and little else?
+When a project is drafted from a PDF, the AI picks the one figure in it that best shows the result, and the app cuts it out (`docs/decisions/0017-auto-figure.md`, `0025-key-visual-from-the-work.md`). This eval measures that pick with the real model on fourteen made-up reports: does it choose the right page, say the right kind, and give a box that holds the whole figure and little else?
 
 It measures. It doesn't change the prompt or anything the app does.
 

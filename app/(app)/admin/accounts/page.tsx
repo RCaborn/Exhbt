@@ -44,7 +44,7 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
       <div>
         <DataTable
           caption="Accounts"
-          head={["Email", "Created", "Plan", "Username", "Roadmaps", "Exhbts", "Last activity"]}
+          head={["Email", "Created", "Plan", "Username", "Roadmaps", "Projects", "Last activity"]}
           numeric={[4, 5]}
           empty="No accounts match."
           rows={data.rows.map((a) => [

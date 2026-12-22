@@ -110,20 +110,20 @@ test("Home: a note beside both sets of ticks, in every look, and on every pictur
     await hero.getByRole("radio", { name: theme.name, exact: true }).locator("xpath=ancestor::label").click();
     await expect(hero.locator("[data-portfolio-home]")).toHaveAttribute("data-theme", theme.id);
     await expectTickNotes(page, [EXHBT, HOME]);
-    await expect(hero.locator("figure > figcaption.sr-only")).toHaveText(`Alex McNeil's portfolio home page, in the ${theme.name} look: the name and headline, then the best piece of work. ${APPROVED.portfolioLabel}`);
+    await expect(hero.locator("figure > figcaption.sr-only")).toHaveText(`The home page of Alex McNeil's exhbt, in the ${theme.name} look: the name and headline, then the best piece of work. ${APPROVED.portfolioLabel}`);
   }
 });
 
 test("the example portfolio and each of its exhbts", async ({ page }) => {
   await page.goto("/demo");
   await expectTickNotes(page, [HOME]);
-  await expectNotes(page, ["Example portfolio. Alex McNeil and the physics degree are real. Everything else is made up to show what an employer sees. The address is only an example."]);
+  await expectNotes(page, ["Example exhbt. Alex McNeil and the physics degree are real. Everything else is made up to show what an employer sees. The address is only an example."]);
   for (const { slug } of demoExhbts) {
     await page.goto(`/demo/${slug}`);
     await expectTickNotes(page, [EXHBT]);
     await expectPlainSidebar(page, { button: true });
     await expect(page.getByRole("complementary", { name: "About this work" })).toBeVisible();
-    await expectNotes(page, ["Example exhbt. Alex McNeil is real, but this project, its numbers and its checks are made up, so there’s no file to open."]);
+    await expectNotes(page, ["Example project. Alex McNeil is real, but this project, its numbers and its checks are made up, so there’s no file to open."]);
   }
 });
 
@@ -131,7 +131,7 @@ test("the guide, What is an exhbt and the universities page", async ({ page }) =
   await page.goto("/how-to-read-an-exhbt");
   await expectTickNotes(page, [EXHBT]);
   await expectPlainSidebar(page, { button: false });
-  await expectNotes(page, ["The example below shows what an exhbt looks like. Alex McNeil is real, but the project, its numbers and its checks are made up, so there’s no file to open."]);
+  await expectNotes(page, ["The example below is one project from an exhbt. Alex McNeil is real, but the project, its numbers and its checks are made up, so there’s no file to open."]);
 
   // What is an exhbt draws the example exhbt and no portfolio (decision 0037), so it has one set of ticks and no
   // picture whose label names Alex.

@@ -275,7 +275,7 @@ test.describe("The model: a removed flowchart and the published copy", () => {
       return suggested(d);
     };
     expect(needs(core([], "gallery"))).toEqual(["sections: A gallery works best with at least 2 images."]);
-    expect(needs(core([quote()]))).toEqual(["sections: Add findings or a graph, so the exhbt shows what came of the work."]);
+    expect(needs(core([quote()]))).toEqual(["sections: Add findings or a graph, so the project shows what came of the work."]);
     // The four new layouts.
     expect(needs(core([findings()], "build"))).toEqual(["sections: Add a screenshot or a link, so people can see it working."]);
     expect(needs(core([findings(), link()], "build"))).toEqual([]);

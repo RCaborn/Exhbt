@@ -42,7 +42,7 @@ ${esc(o.why)} <a href="${esc(o.privacyUrl)}" style="color:${C.ink2}">Privacy</a>
 </body></html>`;
 }
 
-const titled = (title: string) => (title.trim() ? `“${title.trim()}”` : "an untitled exhbt");
+const titled = (title: string) => (title.trim() ? `“${title.trim()}”` : "an untitled project");
 
 /** To the person invited. The link opens the accept page; they log in with this address to accept. */
 export function teamInviteEmail(o: Common & { ownerName: string; title: string; role: string; acceptUrl: string }): Mail {
@@ -69,15 +69,15 @@ export function joinRequestEmail(o: Common & { requesterName: string; requesterE
   const project = titled(o.title);
   const subject = `${o.requesterName} asked to join ${project}`;
   const paragraphs = [
-    `${o.requesterName} (${o.requesterEmail}) uploaded a file that's also on your exhbt ${project}, and says you worked on the project together.${o.role ? ` Their part: “${o.role}”.` : ""}`,
-    "If that's right, add them as a teammate. If not, decline. Nothing changes on your exhbt, and they won't find out who you are.",
+    `${o.requesterName} (${o.requesterEmail}) uploaded a file that's also on your project ${project}, and says you worked on it together.${o.role ? ` Their part: “${o.role}”.` : ""}`,
+    "If that's right, add them as a teammate. If not, decline. Nothing changes on your project, and they won't find out who you are.",
   ];
   const note = "Files are matched only when they're identical. Group projects often share files, so a match on its own isn't a problem.";
-  const why = "You're getting this because a file on one of your exhbts matched someone's upload.";
+  const why = "You're getting this because a file on one of your projects matched someone's upload.";
   return {
     subject,
-    html: layout({ ...o, subject, preview: "Someone says they worked on this project with you.", heading: "A request to join your exhbt", paragraphs, button: { href: o.reviewUrl, label: "Review the request" }, note, why }),
-    text: ["A request to join your exhbt", "", ...paragraphs, "", `Review the request: ${o.reviewUrl}`, "", note, "", `Privacy: ${o.privacyUrl}`].join("\n"),
+    html: layout({ ...o, subject, preview: "Someone says they worked on this project with you.", heading: "A request to join your project", paragraphs, button: { href: o.reviewUrl, label: "Review the request" }, note, why }),
+    text: ["A request to join your project", "", ...paragraphs, "", `Review the request: ${o.reviewUrl}`, "", note, "", `Privacy: ${o.privacyUrl}`].join("\n"),
   };
 }
 
@@ -87,9 +87,9 @@ export function joinApprovedEmail(o: Common & { ownerName: string; title: string
   const subject = `You're on ${project} as a teammate`;
   const paragraphs = [
     `${o.ownerName} added you as a teammate on ${project}. Your name, photo and role show on it when it's published.`,
-    "You can make your own exhbt from the project too, with its files ready to draft from.",
+    "You can make your own version of the project too, with its files ready to draft from.",
   ];
-  const note = "You can leave the project at any time from Your exhbts.";
+  const note = "You can leave the project at any time from your team projects.";
   const why = "You're getting this because you asked to join this project on Exhbt.";
   return {
     subject,

@@ -12,8 +12,8 @@ export { ADD_EXHBT, BUILD_IT_YOURSELF, DRAFT_WITH_AI };
 
 export const ADD = {
   /** On "Your exhbts": the one way to start an exhbt. */
-  listLink: "Add an exhbt",
-  chooserHeading: { level: 1 as const, name: "Add an exhbt to your portfolio" },
+  listLink: "Add a project",
+  chooserHeading: { level: 1 as const, name: "Add a project to your exhbt" },
   /** The chooser's two ways, each a card (`data-way`) with one link. */
   draftWay: '[data-way="draft"]',
   draftLink: "Upload my files",

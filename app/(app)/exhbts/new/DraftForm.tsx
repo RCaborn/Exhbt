@@ -86,7 +86,7 @@ export type PreloadFile = { fileId: string; name: string; mime: string; url: str
 const DRAFT_STEPS = [
   { label: "Reading your files", at: 0 },
   { label: "Finding the numbers", at: 6 },
-  { label: "Writing your exhbt", at: 13 },
+  { label: "Writing up your project", at: 13 },
 ] as const;
 
 const MB = 1024 * 1024;
@@ -370,7 +370,7 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
       if (!res.ok || !data.id) {
         // A plan limit (403/429) gets the upgrade offer; anything else is a plain error.
         const limit = res.status === 403 || res.status === 429;
-        setError({ message: data.error ?? "We couldn't draft your exhbt just now. Try again in a moment.", limit, upgradeTo: data.upgradeTo ?? undefined });
+        setError({ message: data.error ?? "We couldn't draft your write-up just now. Try again in a moment.", limit, upgradeTo: data.upgradeTo ?? undefined });
         dropUnplaced();
         setFigure("none");
         setBusy(false);
@@ -474,8 +474,8 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
                   </p>
                   <p className="mt-1 text-sm text-graphite">
                     {it.needs === "image"
-                      ? "We can send it to our AI reader, which turns it into text and checks whether it should be the main picture on your exhbt. Only the text, a short description and a caption come back. The file stays private to you."
-                      : "We can send it to our AI reader, which turns it into text and looks for a figure for your exhbt, such as a graph. Only the text, where the figure is, a short description and a caption come back. The file stays private to you."}
+                      ? "We can send it to our AI reader, which turns it into text and checks whether it should be the main picture for your project. Only the text, a short description and a caption come back. The file stays private to you."
+                      : "We can send it to our AI reader, which turns it into text and looks for a figure for your project, such as a graph. Only the text, where the figure is, a short description and a caption come back. The file stays private to you."}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-3">
                     <Button variant="primary" size="sm" onClick={() => void readOnServerFor(it)}>
@@ -539,8 +539,8 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
           {working ? "Reading and uploading your files…" : `${totalWords.toLocaleString("en-GB")} words to draft from`}
         </p>
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <Button type="submit" variant="primary" size="lg" label="Draft my exhbt" disabled={!canDraft}>
-            Draft my exhbt <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
+          <Button type="submit" variant="primary" size="lg" label="Draft my write-up" disabled={!canDraft}>
+            Draft my write-up <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
           </Button>
           {!canDraft && !working && totalWords < MIN_WORDS && (
             <p id="draft-hint" className="text-sm text-graphite">
@@ -607,7 +607,7 @@ function DraftingView({ step, done, words, figure }: { step: number; done: boole
     <section aria-labelledby="drafting-title" data-testid="drafting" className="drafting-view">
       <ExhbtOutline stage={stage} busy={!done} />
       <h2 id="drafting-title" className="text-[1.375rem]">
-        {done ? "Your exhbt is ready" : "Drafting your exhbt"}
+        {done ? "Your draft is ready" : "Drafting your write-up"}
       </h2>
       <p className="mt-1 text-graphite">
         Drafting from {words.toLocaleString("en-GB")} words. This usually takes about 20 seconds. Stay on this page.
@@ -632,7 +632,7 @@ function DraftingView({ step, done, words, figure }: { step: number; done: boole
         })}
       </ol>
       <p role="status" aria-live="polite" className="sr-only">
-        {done ? "Done. Opening your exhbt." : `Step ${step + 1} of ${DRAFT_STEPS.length}: ${DRAFT_STEPS[step]!.label}`}
+        {done ? "Done. Opening your project." : `Step ${step + 1} of ${DRAFT_STEPS.length}: ${DRAFT_STEPS[step]!.label}`}
       </p>
     </section>
   );
@@ -646,7 +646,7 @@ function DraftingView({ step, done, words, figure }: { step: number; done: boole
 function ExhbtOutline({ stage, busy }: { stage: number; busy: boolean }) {
   const fill = (on: boolean) => (on ? "var(--color-success)" : "var(--color-background-muted)");
   return (
-    <div role="progressbar" aria-label="Drafting your exhbt" aria-busy={busy} className="drafting-outline" data-stage={stage}>
+    <div role="progressbar" aria-label="Drafting your write-up" aria-busy={busy} className="drafting-outline" data-stage={stage}>
       <svg viewBox="0 0 160 120" width="160" height="120" aria-hidden focusable="false">
         <rect x="1.5" y="1.5" width="157" height="117" rx="10" fill="var(--color-background-surface)" stroke="var(--color-border)" strokeWidth="1.5" />
         <rect className="drafting-part" x="14" y="14" width="70" height="9" rx="4.5" fill={fill(stage >= 1)} />

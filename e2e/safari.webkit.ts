@@ -42,7 +42,7 @@ test.describe("leaving the editor before the formatted fields' code has arrived"
 
     // Somewhere else, as Reload, Back, a link out and a typed address all go.
     await page.goto("/exhbts");
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
     // And the page that was left opens nothing after it: three seconds on, this is still the list.
     await page.waitForTimeout(3000);
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/exhbts");
@@ -137,7 +137,7 @@ test.describe("the viewport while the editor is open (an iPhone zooms in on a fi
         else expect(open).not.toMatch(/maximum-scale/);
         // Out by the top bar's own link: no new document, so it is the editor going that puts the viewport back.
         await page.locator(`${READY} [data-topbar] a.xe-back`).click();
-        await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
         expect(await viewport(page)).not.toMatch(/maximum-scale/);
       });
     });
@@ -213,7 +213,7 @@ test.describe("in a browser with no popovers (Safari before 17)", () => {
     await label.locator(".xe-fig-picked-open").scrollIntoViewIfNeeded();
     await label.locator(".xe-fig-picked-open").click();
     await expect(strip).toBeVisible();
-    await expect(strip.getByRole("checkbox", { name: "I may share this figure on my portfolio" })).toBeVisible();
+    await expect(strip.getByRole("checkbox", { name: "I may share this figure on my exhbt" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(strip).toBeHidden();
   });

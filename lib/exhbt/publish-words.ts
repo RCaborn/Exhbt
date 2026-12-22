@@ -11,7 +11,7 @@ export const portfolioAddress = (liveBase: string): string => liveBase.replace(/
  * The first line after publishing. An exhbt the person has hidden from the portfolio's home page (decision 0014) is
  * live at its own link, not on the home page, so it says that instead.
  */
-export const liveLine = (changed: boolean, hidden: boolean): string => `${changed ? "Your changes are live" : "It's live"}${hidden ? " at its own link" : " on your portfolio"}.`;
+export const liveLine = (changed: boolean, hidden: boolean): string => `${changed ? "Your changes are live" : "It's live"}${hidden ? " at its own link" : " on your exhbt"}.`;
 
 /**
  * The same promise for someone who can't publish yet, said on "Add an exhbt" (/exhbts/new) to a person on a plan
@@ -19,4 +19,4 @@ export const liveLine = (changed: boolean, hidden: boolean): string => `${change
  * plan rule's own reason follows it on the page (canPublish). Keep it in step with WhereItGoes in
  * components/editor/PublishWhere.tsx, which says this at the publish step to people who can.
  */
-export const whereAPublishedExhbtGoes = (address: string): string => `Once published, an exhbt sits on your portfolio at ${address}, with its own link to send with applications.`;
+export const whereAPublishedExhbtGoes = (address: string): string => `Once published, a project sits on your exhbt at ${address}, with its own link to send with applications.`;

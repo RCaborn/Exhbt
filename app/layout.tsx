@@ -13,7 +13,7 @@ import { isPrivatePreview } from "@/lib/site";
 export const metadata: Metadata = {
   title: { default: HOME_TITLE, template: "%s · Exhbt" },
   description:
-    "A free skills-gap roadmap for graduates, then your own portfolio site at name.exhbt.co.uk, built from short, checked exhbts of your project work.",
+    "A free skills-gap roadmap for graduates, then your own online portfolio at name.exhbt.co.uk, built from short, checked write-ups of your projects.",
   // Private preview: keep every page out of search results (see lib/site.ts).
   ...(isPrivatePreview ? { robots: { index: false, follow: false } } : {}),
 };

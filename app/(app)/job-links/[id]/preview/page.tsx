@@ -32,7 +32,7 @@ export default async function JobLinkPreviewPage({ params }: { params: Promise<{
       </div>
       {data === "empty" ? (
         <p role="status" className="bg-mist px-4 pb-16 text-center sm:px-8">
-          Nothing to show yet: none of this link&apos;s exhbts is live.
+          Nothing to show yet: none of this link&apos;s projects is live.
         </p>
       ) : (
         <JobLinkView data={data} embedded />

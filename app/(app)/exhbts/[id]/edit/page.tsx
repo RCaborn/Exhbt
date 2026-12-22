@@ -29,7 +29,7 @@ import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
 
-export const metadata: Metadata = { title: "Edit exhbt", robots: { index: false } };
+export const metadata: Metadata = { title: "Edit project", robots: { index: false } };
 
 type Query = { skipped?: string; drafted?: string; why?: string; fig?: string; editor?: string; crash?: string };
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<Query> };

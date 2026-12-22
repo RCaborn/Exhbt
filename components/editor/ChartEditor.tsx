@@ -331,7 +331,7 @@ function ProtectChoice({ c, p, set, issues }: { c: ProtectableChart; p: string; 
         {modes.includes("index") && <option value="index">Yes: show an index, {start[c.kind]} = 100</option>}
       </select>
       <p id={`${p}-protect-hint`} className="hint mt-1.5">
-        For confidential work. Type the real figures, or ones you&apos;ve already turned into changes. When protected, your exhbt shows only the change, with a note saying so, and the figures you typed stay in your draft: they&apos;re never published. Check the title, labels and findings don&apos;t give them away.
+        For confidential work. Type the real figures, or ones you&apos;ve already turned into changes. When protected, your project shows only the change, with a note saying so, and the figures you typed stay in your draft: they&apos;re never published. Check the title, labels and findings don&apos;t give them away.
       </p>
       <FieldIssues id={`${p}-protect-issues`} issues={issues} />
     </div>

@@ -21,7 +21,7 @@ export function HowItWorks({ username, fileName, question, slug }: { username: s
       sketch: <UploadSketch fileName={fileName} />,
     },
     {
-      title: "We draft the exhbt",
+      title: "We draft the write-up",
       body: "The AI writes a first version from your files. It’s told to use nothing else, and any number it can’t find in them is flagged.",
       sketch: <DraftSketch question={question} />,
     },
@@ -38,7 +38,7 @@ export function HowItWorks({ username, fileName, question, slug }: { username: s
     },
   ];
   return (
-    <ol aria-label="How an exhbt gets made" className="mt-12 grid gap-10 lg:grid-cols-4 lg:gap-8">
+    <ol aria-label="How a project gets onto your exhbt" className="mt-12 grid gap-10 lg:grid-cols-4 lg:gap-8">
       {steps.map((s, i) => (
         <li
           key={s.title}

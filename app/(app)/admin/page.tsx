@@ -98,7 +98,7 @@ function PageViews({ o }: { o: Overview }) {
       <Part s={o.pageViews}>
         {(v) => (
           <>
-            <Stats items={[{ id: "views-total", label: "Page views", value: num(v.total) }, { id: "views-portfolio", label: "On portfolios", value: num(v.portfolio), hint: pct(v.portfolio, v.total) }]} />
+            <Stats items={[{ id: "views-total", label: "Page views", value: num(v.total) }, { id: "views-portfolio", label: "On people's exhbts", value: num(v.portfolio), hint: pct(v.portfolio, v.total) }]} />
             <DayColumns title="Page views per day" data={v.daily} />
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
               <DataTable caption="Top pages" head={["Page", "Views"]} numeric={[1]} rows={v.paths.map((p) => [p.key, num(p.n)])} empty="No views in this range." />
@@ -165,7 +165,7 @@ function Ideas({ o }: { o: Overview }) {
 
 function Exhbts({ o }: { o: Overview }) {
   return (
-    <Panel id="exhbts" title="Exhbts">
+    <Panel id="exhbts" title="Projects">
       <Part s={o.exhbts}>
         {(e) => (
           <>
@@ -178,7 +178,7 @@ function Exhbts({ o }: { o: Overview }) {
               ]}
             />
             <DataTable
-              caption="Exhbts started, per person"
+              caption="Projects started, per person"
               head={["People with", "Count"]}
               numeric={[1]}
               rows={[
@@ -196,16 +196,16 @@ function Exhbts({ o }: { o: Overview }) {
 
 function PublishNumbers({ o }: { o: Overview }) {
   return (
-    <Panel id="publish-numbers" title="First and second exhbt" note="All time. Every account counts, roadmap-only sign-ups included; an exhbt counts once published, even if unpublished later, and stops counting when deleted.">
+    <Panel id="publish-numbers" title="First and second project" note="All time. Every account counts, roadmap-only sign-ups included; a project counts once published, even if unpublished later, and stops counting when deleted.">
       <Part s={o.publishNumbers}>
         {(p) => (
           <DataTable
-            caption="Accounts that have published a first and a second exhbt"
+            caption="Accounts that have published a first and a second project"
             head={["Published", "Accounts"]}
             numeric={[1]}
             rows={[
-              ["A first exhbt (N1)", <span key="n1" data-stat="n1">{`${num(p.first)} of ${num(p.accounts)} accounts (${pct(p.first, p.accounts)})`}</span>],
-              ["A second exhbt (N2)", <span key="n2" data-stat="n2">{`${num(p.second)} of ${num(p.accounts)} accounts (${pct(p.second, p.accounts)})`}</span>],
+              ["A first project (N1)", <span key="n1" data-stat="n1">{`${num(p.first)} of ${num(p.accounts)} accounts (${pct(p.first, p.accounts)})`}</span>],
+              ["A second project (N2)", <span key="n2" data-stat="n2">{`${num(p.second)} of ${num(p.accounts)} accounts (${pct(p.second, p.accounts)})`}</span>],
             ]}
           />
         )}

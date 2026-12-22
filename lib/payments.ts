@@ -20,7 +20,7 @@ export const PAYMENTS_NOT_OPEN = "Payments aren’t open yet.";
  * app/(app)/exhbts/new/Chooser.tsx): said by the chooser and the upload form, and by the list of exhbts and Billing
  * where they would otherwise offer Premium. With payments open the chooser adds how that changes.
  */
-export const FREE_STAYS_PRIVATE = `On ${PLAN_NAMES.free}, an exhbt stays private: only you can see it.`;
+export const FREE_STAYS_PRIVATE = `On ${PLAN_NAMES.free}, a project stays private: only you can see it.`;
 
 /**
  * A full plan while nobody can pay: how many exhbts it holds and how to make room, with no move to a bigger plan (the
@@ -31,7 +31,7 @@ export const FREE_STAYS_PRIVATE = `On ${PLAN_NAMES.free}, an exhbt stays private
  */
 export function fullWhileClosed(max: number, count: number): string {
   const over = count - max + 1;
-  return `Your plan holds ${max} ${max === 1 ? "exhbt" : "exhbts"}. Delete ${over > 1 ? over : count === 1 ? "it" : "one"} to start another.`;
+  return `Your plan holds ${max} ${max === 1 ? "project" : "projects"}. Delete ${over > 1 ? over : count === 1 ? "it" : "one"} to start another.`;
 }
 
 /** The four Stripe settings (docs/phase-2.md section 2), as they are set, if they are. */

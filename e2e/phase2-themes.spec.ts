@@ -78,8 +78,8 @@ test.describe("The eight looks", () => {
   });
 
   test("the pricing lines read the figure, not a typed count", () => {
-    expect(planFeatures("premium")).toContain(`${ENTITLEMENTS.premium.portfolioThemes} portfolio looks to choose from`);
-    expect(planFeatures("max")).toContain("Every portfolio look, in every colour");
+    expect(planFeatures("premium")).toContain(`${ENTITLEMENTS.premium.portfolioThemes} looks for your exhbt to choose from`);
+    expect(planFeatures("max")).toContain("Every look for your exhbt, in every colour");
   });
 });
 
@@ -121,7 +121,7 @@ async function openSettings(page: Page, username: string, plan: string) {
 
 async function openLook(page: Page) {
   if (!page.url().includes("step=look")) await page.goto("/portfolio?step=look");
-  await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Build your exhbt" })).toBeVisible();
   await expect(page.locator("[data-ready=true] [data-testid=preview]")).toBeAttached();
 }
 
@@ -174,7 +174,7 @@ test.describe("Portfolio looks (Phase 2)", () => {
     expect(await shown(page, username)).toEqual({ id: "classic-burgundy", band: themeById("classic-burgundy")!.palette.band });
     await page.locator("[data-portfolio-home] a", { hasText: "See how I did it" }).first().click();
     await page.waitForURL(/\/p\/[^/]+\/[^/]+$/);
-    await expect(page.locator('[data-look="classic"][data-theme="classic-burgundy"]')).toContainText("Portfolio made with");
+    await expect(page.locator('[data-look="classic"][data-theme="classic-burgundy"]')).toContainText("Made with");
 
     await openLook(page);
     await expect(lookRadios(page).and(page.locator("[value=classic-burgundy]"))).toBeChecked();

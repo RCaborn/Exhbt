@@ -338,7 +338,7 @@ export function LinksPanel(): ReactNode {
           {l.key === "linkedin" && (
             <div data-path="arrangement.header.linkedin" className="pe-links-switch">
               <Switch
-                label="Show LinkedIn on your portfolio"
+                label="Show LinkedIn on your exhbt"
                 size="sm"
                 value={showLinkedin}
                 onChange={(on) => api.change((s) => ({ ...s, arrangement: { ...s.arrangement, header: { ...s.arrangement.header, linkedin: on } } }), on ? "showed LinkedIn" : "hid LinkedIn")}

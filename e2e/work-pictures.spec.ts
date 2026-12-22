@@ -31,7 +31,7 @@ const NOTES = "Final-year project on GP appointment reminders at two practices i
 const inLayout = (layout: string) => `${NOTES} stand-in: layout ${layout}`;
 const GALLERY_NOTES = inLayout("gallery");
 const CHART_LINE = "We couldn't lift the chart from this file. Save it as a PDF and we'll take it from that.";
-const TICK = "I may share this figure on my portfolio";
+const TICK = "I may share this figure on my exhbt";
 const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 /** Every sentence the editor's line may say about a figure (lib/exhbt/drafted.ts): a layout that takes nothing says none of them. */
@@ -189,7 +189,7 @@ async function waitUploaded(page: Page, n: number) {
 }
 /** Drafts and waits for the editor. The editor takes what the draft page passed on off the address once it has read it. */
 async function draft(page: Page) {
-  await page.getByRole("button", { name: "Draft my exhbt" }).click();
+  await page.getByRole("button", { name: "Draft my write-up" }).click();
   await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit$/, { timeout: 90_000 });
   await waitEditor(page);
 }

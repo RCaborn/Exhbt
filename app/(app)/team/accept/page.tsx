@@ -68,7 +68,7 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
       <>
         <h1 className="text-[2rem]">This invite has expired</h1>
         {summary}
-        <p className="mt-3 text-graphite">Ask {view.ownerName} to send it again from their exhbt&apos;s Teammates page.</p>
+        <p className="mt-3 text-graphite">Ask {view.ownerName} to send it again from their project&apos;s Teammates page.</p>
       </>,
     );
   }
@@ -88,7 +88,7 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
               </Button>
             ) : (
               <Button href="/exhbts#team-projects" variant="primary">
-                Go to your exhbts
+                Go to your projects
               </Button>
             )}
           </div>
@@ -134,8 +134,8 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
       <h1 className="text-[2rem]">Join a team project</h1>
       {summary}
       <p className="mt-3 text-graphite">
-        Your photo, name and role show on the project when it&apos;s published, linked to your portfolio if you have one. You can leave at any
-        time, and you can make your own exhbt from the project.
+        Your photo, name and role show on the project when it&apos;s published, linked to your exhbt if you have one. You can leave at any
+        time, and you can make your own version of the project.
       </p>
       <AcceptForm token={token!} name={profile.name?.trim() ?? ""} />
     </>,

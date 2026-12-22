@@ -25,7 +25,7 @@ export async function rewriteBlockAction(id: string, block: string, note: string
   if (!isDraftBlock(block)) return { ok: false, error: "That part can't be rewritten." };
   const store = getStore();
   const record = await store.getExhbt(id);
-  if (!record || record.userId !== user.id) return { ok: false, error: "This exhbt isn't yours to edit." };
+  if (!record || record.userId !== user.id) return { ok: false, error: "This project isn't yours to edit." };
   if (JSON.stringify(rawDoc ?? null).length > 60_000) return { ok: false, error: "This couldn't be read. Reload the page and try again." };
   const parsed = ExhbtDocSchema.safeParse(rawDoc);
   if (!parsed.success) return { ok: false, error: "This couldn't be read. Reload the page and try again." };
@@ -35,7 +35,7 @@ export async function rewriteBlockAction(id: string, block: string, note: string
   if (allowance.left === 0) return { ok: false, error: allowance.reason!, atLimit: true, left: 0 };
 
   const source = await loadDraftSource(user.id, id);
-  if (!source) return { ok: false, error: "There are no files to rewrite from. This exhbt wasn't drafted from your files, or they have expired." };
+  if (!source) return { ok: false, error: "There are no files to rewrite from. This project wasn't drafted from your files, or they have expired." };
 
   if (await tooManyFailures("exhbt_rewrite", { userId: user.id })) return { ok: false, error: TOO_MANY_FAILURES, left: allowance.left };
   let result;

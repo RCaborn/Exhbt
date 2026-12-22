@@ -17,7 +17,7 @@ export function PortfolioPreview({ host, name, titles }: { host: string; name: s
             {name || "Your name"}
           </Text>
           <ul className="mt-4 grid gap-3 sm:grid-cols-3">
-            {(titles.length ? titles.slice(0, 3) : ["Your first exhbt"]).map((t, i) => (
+            {(titles.length ? titles.slice(0, 3) : ["Your first project"]).map((t, i) => (
               <li key={i} className="rounded-[var(--radius-element)] border border-line p-3">
                 <Text as="p" size="sm" weight="medium" maxLines={3}>
                   {t}

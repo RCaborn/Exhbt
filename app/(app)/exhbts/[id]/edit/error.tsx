@@ -28,9 +28,9 @@ export default function EditError({ error }: { error: Error & { digest?: string 
     <div className="bg-mist" data-edit-error>
       <div className="mx-auto max-w-[78rem] px-4 pt-8 pb-16 sm:px-8 xl:max-w-[90rem]">
         <Link href="/exhbts" className="inline-flex items-center gap-1.5 text-sm font-semibold hover:text-graphite">
-          <ArrowLeft aria-hidden size={15} strokeWidth={2.25} /> Your exhbts
+          <ArrowLeft aria-hidden size={15} strokeWidth={2.25} /> Your projects
         </Link>
-        <h1 className="mt-3 text-[2rem] sm:text-[2.5rem]">Edit exhbt</h1>
+        <h1 className="mt-3 text-[2rem] sm:text-[2.5rem]">Edit project</h1>
         <p role="alert" className="mt-4 font-semibold">
           Something went wrong with the {classicAsked ? "classic" : "new"} editor. Your work is saved.
         </p>

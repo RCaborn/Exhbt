@@ -48,7 +48,7 @@ test.beforeEach(({ isMobile }, info) => {
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const CHART_PDF = "e2e/fixtures/report-with-chart.pdf";
-const TICK = "I may share this figure on my portfolio";
+const TICK = "I may share this figure on my exhbt";
 
 const bar = (page: Page) => page.locator(`${READY} [data-topbar]`);
 const sheet = (page: Page, name: string) => page.locator(`dialog[data-sheet="${name}"]`);
@@ -89,7 +89,7 @@ async function draftFromReport(page: Page, tag: string, opts: { failPick?: boole
   await page.locator("#files").setInputFiles(CHART_PDF);
   await expect(page.getByTestId("file-status")).toContainText("uploaded");
   if (opts.notes) await page.locator("#notes").fill(opts.notes);
-  await page.getByRole("button", { name: "Draft my exhbt" }).click();
+  await page.getByRole("button", { name: "Draft my write-up" }).click();
   await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit/, { timeout: 120_000 });
   await waitReady(page);
   return page.url().match(/\/exhbts\/([0-9a-f-]{36})\/edit/)![1]!;
@@ -212,7 +212,7 @@ test.describe("a picture's description", () => {
     expect(((await readStored(page, id)).working.sections[n] as SectionOf<"image">).alt).toBe("A bar chart of missed appointments by reminder time");
     await bar(page).getByRole("button", { name: "Review and publish" }).click();
     await publish.getByRole("button", { name: /^Publish( changes)?$/ }).click();
-    await expect(publish.getByText(/^(It's live|Your changes are live) on your portfolio\.$/)).toBeVisible();
+    await expect(publish.getByText(/^(It's live|Your changes are live) on your exhbt\.$/)).toBeVisible();
   });
 
   test("in a gallery's narrow tiles the empty description wraps in its caption's type, and its mark stays inside the tile, a dot where the words don't fit", async ({ page }) => {

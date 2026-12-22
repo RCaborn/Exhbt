@@ -199,7 +199,7 @@ export async function saveDraft(id: string, raw: unknown): Promise<SaveResult> {
   if (!doc) return { ok: false, error: "This couldn't be saved. Reload the page and try again." };
   if (!(await layoutAllowed(id, user, raw, doc))) return { ok: false, error: LAYOUT_NOT_OFFERED };
   const ok = await getStore().saveExhbtDraft(id, user.id, doc);
-  return ok ? { ok: true, savedAt: new Date().toISOString() } : { ok: false, error: "This exhbt isn't yours to edit." };
+  return ok ? { ok: true, savedAt: new Date().toISOString() } : { ok: false, error: "This project isn't yours to edit." };
 }
 
 export type PublishResult = { ok: true; slug: string; publishedAt: string | null } | { ok: false; reasons: string[] };
@@ -214,7 +214,7 @@ export async function publishExhbt(id: string, raw: unknown, confirmed: boolean)
   const doc = readDoc(raw);
   if (!doc) return { ok: false, reasons: ["This couldn't be saved. Reload the page and try again."] };
   if (!(await layoutAllowed(id, user, raw, doc))) return { ok: false, reasons: [LAYOUT_NOT_OFFERED] };
-  if (!(await store.saveExhbtDraft(id, user.id, doc))) return { ok: false, reasons: ["This exhbt isn't yours to publish."] };
+  if (!(await store.saveExhbtDraft(id, user.id, doc))) return { ok: false, reasons: ["This project isn't yours to publish."] };
 
   const [plan, all, profile] = await Promise.all([getPlan(user.id), store.listExhbts(user.id), store.getPortfolioProfile(user.id)]);
   const reasons: string[] = [];
@@ -231,7 +231,7 @@ export async function publishExhbt(id: string, raw: unknown, confirmed: boolean)
   const me = all.find((e) => e.id === id)!;
   // One slug space per person: a new exhbt slug also misses their job links (lib/slugs.ts).
   const slug = me.slug ?? uniqueSlug(slugify(doc.title), await takenSlugs(user.id, { exceptExhbtId: id }));
-  if (!(await store.publishExhbt(id, user.id, slug))) return { ok: false, reasons: ["This exhbt isn't yours to publish, or it changed while it was being published. Reload the page and try again."] };
+  if (!(await store.publishExhbt(id, user.id, slug))) return { ok: false, reasons: ["This project isn't yours to publish, or it changed while it was being published. Reload the page and try again."] };
   revalidatePath("/exhbts");
   revalidatePath("/portfolio");
   revalidatePath(`/exhbts/${id}/edit`);

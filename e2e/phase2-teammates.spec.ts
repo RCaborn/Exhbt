@@ -245,7 +245,7 @@ test.describe("A teammate's own exhbt", () => {
     const max = ENTITLEMENTS.free.exhbts;
     await page.goto("/exhbts");
     await expect(page.getByText(new RegExp(`0 of ${max} used on Free`))).toBeVisible();
-    await page.getByRole("button", { name: `Make my own exhbt from ${TITLE}` }).click();
+    await page.getByRole("button", { name: `Make my own version of ${TITLE}` }).click();
     await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit/);
     const mine = page.url().match(/\/exhbts\/([0-9a-f-]{36})\/edit/)![1]!;
     expect(mine).not.toBe(id);
@@ -258,14 +258,14 @@ test.describe("A teammate's own exhbt", () => {
     await page.goto("/exhbts");
     await expect(page.getByText(new RegExp(`1 of ${max} used on Free`))).toBeVisible();
     if (max === 1) await expect(page.getByRole("link", { name: ADD.listLink })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: `Open your own exhbt of ${TITLE}` })).toBeVisible();
+    await expect(page.getByRole("link", { name: `Open your own version of ${TITLE}` })).toBeVisible();
 
     // Drafting from the team's files fills this exhbt; it doesn't start another.
     await page.goto(`/exhbts/${mine}/edit`);
     await page.getByRole("link", { name: "Draft from these files" }).click();
     await page.waitForURL(new RegExp(`/exhbts/new\\?into=${mine}`));
     await expect(page.getByTestId("file-status")).toContainText("from the team project");
-    await page.getByRole("button", { name: "Draft my exhbt" }).click();
+    await page.getByRole("button", { name: "Draft my write-up" }).click();
     await page.waitForURL(new RegExp(`/exhbts/${mine}/edit`));
     await expect(page.locator("#title")).not.toHaveValue("");
 
@@ -327,7 +327,7 @@ test.describe("The same file on someone else's exhbt", () => {
     // The work sheet the file was chosen in is a modal dialog, so the prompt is a modal dialog of its own above it (MatchPrompt.tsx,
     // f6a0abf): it is answered there, with the sheet still open, and the sheet is closed after.
     const prompt = page.getByTestId("match-prompt");
-    await expect(prompt.getByRole("heading", { name: "This file is already on someone else's exhbt" })).toBeVisible();
+    await expect(prompt.getByRole("heading", { name: "This file is already on someone else's project" })).toBeVisible();
     await expect(prompt).toContainText("Were you on that project together?");
     for (const secret of ["Amara", own, "GP appointments"]) await expect(prompt).not.toContainText(secret);
     await axe(page, "[data-testid=match-prompt]");
@@ -357,7 +357,7 @@ test.describe("The same file on someone else's exhbt", () => {
     await page.goto("/dev/emails");
     await expect(page.getByRole("link", { name: new RegExp(`Erin Moss asked to join.*to ${own}@example\\.com`) })).toBeVisible();
     await signInAs(page, `${own}@example.com`);
-    await expect(page.getByRole("heading", { level: 2, name: "Someone asked to join your exhbt" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Someone asked to join your project" })).toBeVisible();
     await page.getByRole("link", { name: "Review Erin Moss's request" }).click();
     const asked = page.getByRole("region", { name: "Asked to join" });
     await expect(asked).toContainText(stranger);
@@ -397,7 +397,7 @@ test.describe("The same file on someone else's exhbt", () => {
     await expect(prompt).toContainText("Were you on that project together?");
     await prompt.getByRole("button", { name: "No, it's mine" }).click();
     await expect(prompt.getByRole("heading", { name: "Thanks" })).toBeVisible();
-    await expect(prompt).toContainText("Nothing about this shows on any exhbt.");
+    await expect(prompt).toContainText("Nothing about this shows on any project.");
     await prompt.getByRole("button", { name: "Close" }).click();
     await expect(prompt).toHaveCount(0);
 

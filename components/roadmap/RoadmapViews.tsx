@@ -362,16 +362,16 @@ function Next({
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               {/* Logged out after the gate, the address it was given is an account on the live site already (the roadmap
                   email's link made it one, lib/auth.ts signInLinkFor), so one press emails it a link to log in with, which
-                  comes back to Add an exhbt. A phone shows the sentence's start, which fits the ink box at 360px wide. */}
+                  comes back to Add a project. A phone shows the sentence's start, which fits the ink box at 360px wide. */}
               {!signedIn && emailedTo ? (
-                <EmailLinkButton email={emailedTo} next="/exhbts/new" variant="primary" size="lg" label="Email me a link to add an exhbt">
+                <EmailLinkButton email={emailedTo} next="/exhbts/new" variant="primary" size="lg" label="Email me a link to add a project">
                   <span>
-                    Email me a link<span className="max-sm:hidden"> to add an exhbt</span>
+                    Email me a link<span className="max-sm:hidden"> to add a project</span>
                   </span>
                 </EmailLinkButton>
               ) : (
                 <Button href="/exhbts/new" variant="primary" size="lg">
-                  Add an exhbt
+                  Add a project
                 </Button>
               )}
               {/* Logged in, Billing, where a plan is chosen, as it always was; logged out, the pricing page, which they can
@@ -386,7 +386,7 @@ function Next({
         ) : (
           <>
             <p className="mt-3 max-w-[34rem] text-[#c9cbcf]">
-              {PLAN_NAMES.premium} drafts your exhbts from your files and puts them online at your address. {PLAN_NAMES.max} adds a
+              {PLAN_NAMES.premium} drafts each project&rsquo;s write-up from your files and puts your exhbt online at your address. {PLAN_NAMES.max} adds a
               custom link for each job you apply to, with your best-fit projects. Both open soon.
             </p>
             <div className="mt-6">

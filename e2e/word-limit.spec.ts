@@ -24,7 +24,7 @@ test("the classic editor holds a finding to no cap of its own; only the page's 2
   await expect(first).not.toHaveAttribute("aria-invalid", "true");
   // Past the page's 200 words, the page's own limit holds, and publishing is refused.
   await page.getByRole("textbox", { name: "Finding 2" }).fill(nWords(LIMITS.totalWords));
-  await expect(page.getByText(`Keep the whole exhbt to ${LIMITS.totalWords} words`).first()).toBeVisible();
+  await expect(page.getByText(`Keep the whole write-up to ${LIMITS.totalWords} words`).first()).toBeVisible();
   await page.getByLabel("This is my work, and the numbers are true").check();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText(/^(It's live|Your changes are live)\b/)).toHaveCount(0);

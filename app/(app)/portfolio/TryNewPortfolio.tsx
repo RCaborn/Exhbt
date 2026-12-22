@@ -18,11 +18,11 @@ export function TryNewPortfolio() {
       <Banner
         status="info"
         container="section"
-        title="Admins only: the new portfolio editor"
-        description="Your portfolio itself, edited where it sits. It stays on in this browser, and “Use the step builder” in its menu brings you back."
+        title="Admins only: the new editor for your exhbt"
+        description="Your exhbt itself, edited where it sits. It stays on in this browser, and “Use the step builder” in its menu brings you back."
         endContent={
           <Button type="submit" size="sm">
-            Try the new portfolio
+            Try the new editor
           </Button>
         }
       />

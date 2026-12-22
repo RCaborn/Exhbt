@@ -33,7 +33,7 @@ export async function waitForBuilder(page: Page) {
  * If the page ever puts an element between #main and the root, the wait times out: mend the selector, do not widen it.
  */
 export async function waitForStepBuilder(page: Page) {
-  await expect(page.locator("#main > [data-ready=true]").filter({ has: page.getByRole("heading", { level: 1, name: "Build your portfolio" }) })).toBeAttached();
+  await expect(page.locator("#main > [data-ready=true]").filter({ has: page.getByRole("heading", { level: 1, name: "Build your exhbt" }) })).toBeAttached();
 }
 
 /** A CV whose top has the details the project-ideas gate can prefill. */

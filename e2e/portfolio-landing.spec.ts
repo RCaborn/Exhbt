@@ -13,9 +13,9 @@ import { buildRoadmap, unlockProjects, waitForResult, waitForStepBuilder } from 
 type Setting = "steps" | "page" | "default";
 // /roadmap sends someone with no roadmap yet on to /roadmap/new, as it always has, so that counts as landing on it.
 const SETTINGS: { setting: Setting; logIn: string; signUp: string; password: string; nav: string[] }[] = [
-  { setting: "default", logIn: "/roadmap(?:/new)?", signUp: "/account", password: "/account", nav: ["Your Exhbt", "Projects", "Roadmaps"] },
-  { setting: "steps", logIn: "/roadmap(?:/new)?", signUp: "/account", password: "/account", nav: ["Your Exhbt", "Projects", "Roadmaps"] },
-  { setting: "page", logIn: "/portfolio", signUp: "/portfolio", password: "/portfolio", nav: ["Your portfolio", "Roadmaps"] },
+  { setting: "default", logIn: "/roadmap(?:/new)?", signUp: "/account", password: "/account", nav: ["Your exhbt", "Projects", "Roadmaps"] },
+  { setting: "steps", logIn: "/roadmap(?:/new)?", signUp: "/account", password: "/account", nav: ["Your exhbt", "Projects", "Roadmaps"] },
+  { setting: "page", logIn: "/portfolio", signUp: "/portfolio", password: "/portfolio", nav: ["Your exhbt", "Roadmaps"] },
 ];
 
 /** The unique part before the "+": the log-in pages' email limit reads sam+1@ and sam+2@ as one inbox (lib/login-limits.ts). */
@@ -121,15 +121,15 @@ test.describe("the rules that decide, run directly", () => {
     for (const how of ["log-in", "sign-up", "password"] as const) expect(landingAfterSignIn(how, "page", true)).toBe("/portfolio");
   });
 
-  test("appNav: with Phase 2 off, Roadmaps only; steps is Your Exhbt, Projects, Roadmaps; page is Your portfolio then Roadmaps", () => {
+  test("appNav: with Phase 2 off, Roadmaps only; steps is Your exhbt, Projects, Roadmaps; page is Your portfolio then Roadmaps", () => {
     for (const kind of ["steps", "page"] as const) expect(appNav(kind, false)).toEqual([{ href: "/roadmap", label: "Roadmaps" }]);
     expect(appNav("steps", true)).toEqual([
-      { href: "/portfolio", label: "Your Exhbt" },
+      { href: "/portfolio", label: "Your exhbt" },
       { href: "/exhbts", label: "Projects" },
       { href: "/roadmap", label: "Roadmaps" },
     ]);
     expect(appNav("page", true)).toEqual([
-      { href: "/portfolio", label: "Your portfolio" },
+      { href: "/portfolio", label: "Your exhbt" },
       { href: "/roadmap", label: "Roadmaps" },
     ]);
   });
@@ -254,7 +254,7 @@ test.describe("the in-memory store fills an empty profile from the gate, as Supa
     const email = uniqueEmail("gate");
     await answerGate(page, email, "Gate Person", "linkedin.com/in/gate-person");
     await open(page, `/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(YOU)}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Build your exhbt" })).toBeVisible();
     await waitForStepBuilder(page);
     await expect(nameField(page)).toHaveValue("Gate Person");
     await expect(linkedinField(page)).toHaveValue(/linkedin\.com\/in\/gate-person/);
@@ -264,7 +264,7 @@ test.describe("the in-memory store fills an empty profile from the gate, as Supa
     const email = uniqueEmail("keep");
     // An account with a profile name of its own, before any gate answer exists.
     await open(page, `/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(YOU)}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Build your exhbt" })).toBeVisible();
     await waitForStepBuilder(page);
     await nameField(page).fill("Sam Taylor");
     await expect(page.getByTestId("save-status")).toHaveText("Saved");
@@ -273,7 +273,7 @@ test.describe("the in-memory store fills an empty profile from the gate, as Supa
     await page.context().clearCookies();
     await answerGate(page, email, "Gate Person", "linkedin.com/in/gate-person");
     await open(page, `/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(YOU)}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Build your exhbt" })).toBeVisible();
     await waitForStepBuilder(page);
     await expect(nameField(page)).toHaveValue("Sam Taylor");
     await expect(linkedinField(page)).toHaveValue(/linkedin\.com\/in\/gate-person/);

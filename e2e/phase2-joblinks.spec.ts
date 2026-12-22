@@ -264,7 +264,7 @@ test.describe("job link pages", () => {
     await page.getByLabel("Job description", { exact: true }).fill(DESCRIPTION);
     // The suffixed address is the default.
     await expect(page.getByRole("radio", { name: /With a short code/ })).toBeChecked();
-    await page.getByRole("button", { name: "Pick my exhbts" }).click();
+    await page.getByRole("button", { name: "Pick my projects" }).click();
 
     await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
     const editor = page.url();
@@ -302,7 +302,7 @@ test.describe("job link pages", () => {
     expect(gpReason).toMatch(/^Placeholder/);
     await page.getByRole("button", { name: `Remove ${GP}` }).click();
     await expect(picks(page)).toHaveCount(1);
-    await page.getByLabel("Add an exhbt").selectOption({ label: GP });
+    await page.getByLabel("Add a project").selectOption({ label: GP });
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await expect(picks(page)).toHaveCount(2);
     await expect(picks(page).nth(1)).toContainText(GP);
@@ -375,7 +375,7 @@ test.describe("job link pages", () => {
     const read = page.getByLabel("The description we read");
     await expect(read).toHaveValue(/graduate data analyst to join our customer insight team/);
     await expect(read).not.toHaveValue(/Sign in/);
-    await page.getByRole("button", { name: "Pick my exhbts" }).click();
+    await page.getByRole("button", { name: "Pick my projects" }).click();
     await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
     await expect(picks(page)).toHaveCount(2);
   });
@@ -390,7 +390,7 @@ async function makeLink(page: Page, company: string, role: string, style: "suffi
   await page.getByLabel("Role title", { exact: true }).fill(role);
   await page.getByLabel("Job description", { exact: true }).fill(DESCRIPTION);
   if (style === "clean") await page.getByRole("radio", { name: /^Clean/ }).check();
-  await page.getByRole("button", { name: "Pick my exhbts" }).click();
+  await page.getByRole("button", { name: "Pick my projects" }).click();
   await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
   return page.url();
 }

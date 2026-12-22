@@ -90,7 +90,7 @@ ${r.summary ? `<tr><td style="padding:12px 32px 0;font:400 16px/1.55 Arial,sans-
 <tr><td style="padding:24px 32px 0">${button(signInUrl, "See your full roadmap")}</td></tr>
 ${gaps.length ? `<tr><td style="padding:32px 32px 4px;font:800 18px/1.2 Arial,sans-serif;color:${C.ink}">Gaps to close</td></tr><tr><td style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${gapRows}</table></td></tr>` : ""}
 ${projects.length ? `<tr><td style="padding:28px 32px 12px;font:800 18px/1.2 Arial,sans-serif;color:${C.ink}">Projects to close your gaps</td></tr><tr><td style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${projectRows}</table></td></tr>` : ""}
-${addExhbtUrl ? `<tr><td style="padding:24px 32px 0;font:400 15px/1.55 Arial,sans-serif;color:${C.ink2}"><strong style="color:${C.ink}">${FINISHED}</strong> ${FINISHED_LINE} <a href="${esc(addExhbtUrl)}" style="color:${C.ink};font-weight:700">Add an exhbt</a></td></tr>` : ""}
+${addExhbtUrl ? `<tr><td style="padding:24px 32px 0;font:400 15px/1.55 Arial,sans-serif;color:${C.ink2}"><strong style="color:${C.ink}">${FINISHED}</strong> ${FINISHED_LINE} <a href="${esc(addExhbtUrl)}" style="color:${C.ink};font-weight:700">Add a project</a></td></tr>` : ""}
 <tr><td style="padding:16px 32px 32px;font:400 14px/1.6 Arial,sans-serif;color:${C.ink2}">The button at the top logs you in and keeps this roadmap, so you can open it on any device. If the link no longer works, <a href="${esc(newLinkUrl)}" style="color:${C.ink}">we can send a new link</a>.</td></tr>
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td style="padding:20px 32px;font:400 12px/1.6 Arial,sans-serif;color:${C.ink2}">
@@ -112,7 +112,7 @@ You're getting this because you asked for a roadmap on Exhbt. <a href="${esc(uns
     ...projects.map((p) => `- ${p.title} (${p.weeks} ${p.weeks === 1 ? "week" : "weeks"}): ${p.brief} You end up with: ${p.deliverable}`),
     "",
     addExhbtUrl ? `${FINISHED} ${FINISHED_LINE}` : "",
-    addExhbtUrl ? `Add an exhbt: ${addExhbtUrl}` : "",
+    addExhbtUrl ? `Add a project: ${addExhbtUrl}` : "",
     "",
     `If that link no longer works, we can send a new link: ${newLinkUrl}`,
     "",

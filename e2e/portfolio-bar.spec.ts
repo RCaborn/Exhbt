@@ -15,7 +15,7 @@ import { HOME, READY, call, countActions, expect, focusedPath, fresh, openEditor
 
 const BAR = `${READY} [data-bar]`;
 const bar = (page: Page) => page.locator(BAR);
-const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Your portfolio" });
+const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Your exhbt" });
 
 /** A brand-new person: no address, no exhbts, on `plan`, in the editor. */
 async function newPerson(page: Page, tag: string, plan: "free" | "premium" | "max" = "free") {
@@ -112,14 +112,14 @@ test.describe("The bar", () => {
   test("at 1440 the row holds every part, and the chip says the page is live", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openEditor(page, fresh(FULL, "bar-wide"));
-    await expect(bar(page).getByRole("heading", { level: 2, name: "Your portfolio" })).toBeVisible();
+    await expect(bar(page).getByRole("heading", { level: 2, name: "Your exhbt" })).toBeVisible();
     await expect(bar(page).locator("[data-chip]")).toHaveAttribute("data-chip", "live");
     await expect(bar(page).locator("[data-chip]")).toContainText("Live");
     const t = toolbar(page);
     for (const name of ["Look", "Undo", "See as a visitor", "Job links", "More", "Share"]) await expect(t.getByRole("button", { name, exact: true })).toBeVisible();
     // The toolbar holds controls only: the heading sits before it, and is not a Tab stop.
     await expect(t.getByRole("heading")).toHaveCount(0);
-    await expect(bar(page).getByRole("heading", { level: 2, name: "Your portfolio", exact: true })).toHaveAttribute("tabindex", "-1");
+    await expect(bar(page).getByRole("heading", { level: 2, name: "Your exhbt", exact: true })).toHaveAttribute("tabindex", "-1");
     // The bar is exactly as tall as the exhbt editor's, and stays at the top while the page scrolls.
     const h = await bar(page).evaluate((el) => el.getBoundingClientRect().height);
     expect(h).toBe(56);
@@ -135,7 +135,7 @@ test.describe("The bar", () => {
       await expect(chip).toHaveAttribute("data-chip", "offline");
       await expect(chip.locator(".pe-status-short")).toBeVisible();
       await expect(chip.locator(".pe-status-short")).toHaveText("Not live");
-      await expect(bar(page).getByRole("heading", { level: 2, name: "Your portfolio", exact: true })).toBeAttached();
+      await expect(bar(page).getByRole("heading", { level: 2, name: "Your exhbt", exact: true })).toBeAttached();
       const primary = toolbar(page).getByRole("button", { name: "Claim your address" });
       await expect(primary).toBeInViewport({ ratio: 1 });
       // Nothing in the row is cut off or pushed past the window's edge.
@@ -249,9 +249,9 @@ test.describe("The first minute", () => {
     await newPerson(page, "first");
     const strip = page.locator('[data-first-run="wide"]');
     await expect(strip).toBeVisible();
-    await expect(strip.getByRole("heading", { name: "Your Exhbt in three steps" })).toBeVisible();
+    await expect(strip.getByRole("heading", { name: "Your exhbt in three steps" })).toBeVisible();
     // Three steps, the first already done: signing up was it.
-    for (const name of ["Account", "Your Exhbt", "Your first project"]) await expect(strip.locator(".pe-first-steps")).toContainText(name);
+    for (const name of ["Account", "Your exhbt", "Your first project"]) await expect(strip.locator(".pe-first-steps")).toContainText(name);
     await expect(strip).toHaveAttribute("data-step", "page");
     // Nothing says yet what job they want, so it is asked first.
     await expect(strip.locator("[data-todo]").first()).toHaveAttribute("data-todo", "aim");
@@ -521,7 +521,7 @@ test.describe("On the page", () => {
     await expect(page.locator(`${READY} [data-save]`)).toHaveAttribute("data-save", "invalid");
     await panel.getByRole("textbox", { name: /Email/ }).fill("maya@example.com");
     await waitSaved(page);
-    const show = panel.getByRole("switch", { name: "Show LinkedIn on your portfolio" });
+    const show = panel.getByRole("switch", { name: "Show LinkedIn on your exhbt" });
     const was = await show.isChecked();
     await show.click();
     await expect.poll(() => valueAt(page, "arrangement.header.linkedin")).toBe(!was);
@@ -811,7 +811,7 @@ test.describe("The address sheet", () => {
     await expect(sheet.locator('[data-address="share"]')).toBeVisible();
     await expect(sheet.locator("[data-address-host]")).toContainText(name);
     // Nothing is live yet, so the address says not found until there is.
-    await expect(sheet).toContainText("shows “not found” until you publish an exhbt");
+    await expect(sheet).toContainText("shows “not found” until you publish a project");
     await expect(toolbar(page).getByRole("button", { name: "Share" })).toBeVisible();
   });
 
@@ -858,7 +858,7 @@ test.describe("The green button while payments aren't open", () => {
     await newPerson(page, "closed-add");
     const t = toolbar(page);
     await expect(bar(page).locator("[data-bar-primary]")).toHaveAttribute("data-bar-primary", "add");
-    const add = t.getByRole("link", { name: "Add an exhbt", exact: true });
+    const add = t.getByRole("link", { name: "Add a project", exact: true });
     await expect(add).toHaveAttribute("href", "/exhbts/new");
     await expect(t.getByRole("button", { name: "Claim your address" })).toHaveCount(0);
     // The plain See as a visitor is still in the row.
@@ -880,7 +880,7 @@ test.describe("The green button while payments aren't open", () => {
 
     // At a phone's width it is still the green button, whole and in view.
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(t.getByRole("link", { name: "Add an exhbt", exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(t.getByRole("link", { name: "Add a project", exact: true })).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 1440, height: 900 });
     // And it goes to the chooser, where an exhbt is started.
     await add.click();
@@ -895,7 +895,7 @@ test.describe("The green button while payments aren't open", () => {
     const t = toolbar(page);
     await expect(page.locator(`${READY} [data-owner="add"]`)).toHaveAttribute("data-full", "true");
     await expect(bar(page).locator("[data-bar-primary]")).toHaveAttribute("data-bar-primary", "visitor");
-    await expect(t.getByRole("link", { name: "Add an exhbt" })).toHaveCount(0);
+    await expect(t.getByRole("link", { name: "Add a project" })).toHaveCount(0);
     await expect(t.getByRole("button", { name: /^(Claim your address|Share)$/ })).toHaveCount(0);
     // One See as a visitor in the row: the green one, not the plain one beside it as well.
     await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toHaveCount(1);
@@ -964,7 +964,7 @@ test.describe("Job links and Team", () => {
   test("Job links on Max with none published says to publish first; on Premium, the upgrade line only", async ({ page }) => {
     await newPerson(page, "jl-none", "max");
     await toolbar(page).getByRole("button", { name: "Job links" }).click();
-    await expect(page.locator("[data-job-links-menu]")).toContainText("Publish an exhbt first: a job link shows your live exhbts.");
+    await expect(page.locator("[data-job-links-menu]")).toContainText("Publish a project first: a job link shows your live projects.");
     await page.keyboard.press("Escape");
     await openEditor(page, fresh(fullFixture("x", null, "premium"), "jl-prem"));
     await toolbar(page).getByRole("button", { name: "Job links" }).click();
@@ -1000,7 +1000,7 @@ test.describe("Job links and Team", () => {
     await page.getByRole("menuitem", { name: "Team projects" }).click();
     const sheet = page.locator('[data-sheet="team"]');
     await expect(sheet.getByRole("heading", { name: "Team projects" }).first()).toBeVisible();
-    await expect(sheet).toContainText("each of you can have an exhbt of it");
+    await expect(sheet).toContainText("each of you can have your own version of it");
   });
 
   test("each part opens by name, as the address's ?open= will open it", async ({ page }) => {

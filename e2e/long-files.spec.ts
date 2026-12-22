@@ -139,7 +139,7 @@ test.describe("A long file on the draft page", () => {
     await expect(page.getByTestId("file-status")).toContainText("uploaded");
     await expect(page.getByText(`${n(total)} words to draft from`)).toBeVisible();
     const sent = page.waitForRequest((r) => r.url().endsWith("/api/exhbts/draft") && r.method() === "POST");
-    await page.getByRole("button", { name: "Draft my exhbt" }).click();
+    await page.getByRole("button", { name: "Draft my write-up" }).click();
     const text = ((await sent).postDataJSON() as { text: string }).text;
     expect(text).toContain(LAST);
     expect(text).not.toContain(LEFT_OUT);
@@ -177,7 +177,7 @@ test.describe("A long file on the draft page", () => {
     await expect(page.getByText(`${n(read + words(short))} words to draft from`)).toBeVisible();
 
     const sent = page.waitForRequest((r) => r.url().endsWith("/api/exhbts/draft") && r.method() === "POST");
-    await page.getByRole("button", { name: "Draft my exhbt" }).click();
+    await page.getByRole("button", { name: "Draft my write-up" }).click();
     const text = ((await sent).postDataJSON() as { text: string }).text;
     expect(text.length).toBeLessThanOrEqual(MAX_MATERIAL_CHARS - NOTES_ROOM);
     expect(text).toContain(paragraph(1));

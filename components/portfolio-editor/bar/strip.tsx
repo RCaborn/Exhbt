@@ -53,10 +53,10 @@ function toFirstProject(): void {
 
 /** The strip's words and steps, in one place. */
 export const STRIP = {
-  title: "Your Exhbt in three steps",
-  lead: "This page is your Exhbt. Type straight onto it.",
+  title: "Your exhbt in three steps",
+  lead: "This page is your exhbt. Type straight onto it.",
   /** Where only the person can see the page (onlyYouOf): no employer will see it. */
-  leadOnlyYou: `This page is your Exhbt. On ${PLAN_NAMES.free} only you can see it. Type straight onto it.`,
+  leadOnlyYou: `This page is your exhbt. On ${PLAN_NAMES.free} only you can see it. Type straight onto it.`,
   skip: "Skip to your first project",
   hide: "Hide this",
   next: "Next",
@@ -67,13 +67,13 @@ export const STRIP = {
       id: "account",
       label: "Account",
       description: "Done",
-      lead: "Your account is ready. Next, your Exhbt.",
+      lead: "Your account is ready. Next, your exhbt.",
       items: [],
       done: () => true,
     },
     {
       id: "page",
-      label: "Your Exhbt",
+      label: "Your exhbt",
       description: "About a minute",
       lead: "Who you are, in a line or two.",
       items: [
@@ -94,8 +94,8 @@ export const STRIP = {
       id: "exhbt",
       label: "Your first project",
       description: "A project, written up",
-      lead: "A project is one piece of work on your Exhbt: what you did, how, and the result. It has a link of its own to send.",
-      leadOnlyYou: "A project is one piece of work on your Exhbt: what you did, how, and the result. It sits on your Exhbt as a draft that only you can see.",
+      lead: "A project is one piece of work on your exhbt: what you did, how, and the result. It has a link of its own to send.",
+      leadOnlyYou: "A project is one piece of work on your exhbt: what you did, how, and the result. It sits on your exhbt as a draft that only you can see.",
       items: [],
       done: (f) => f.exhbt,
       action: { label: "Show me where it goes", go: () => toFirstProject() },

@@ -201,15 +201,15 @@ test.describe("Billing (Phase 2)", () => {
 
   test("Free opens on putting the portfolio online, with their own page at the address; paid and back from Stripe says what is next", async ({ page }) => {
     await signIn(page, "billing-online@example.com");
-    await expect(page.getByRole("heading", { level: 2, name: "Put your portfolio online" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Put your exhbt online" })).toBeVisible();
     const preview = page.getByTestId("portfolio-preview");
     await expect(preview).toContainText("your-name.exhbt.co.uk");
     // It comes before "Your plan".
     const headings = await page.getByRole("heading", { level: 2 }).allInnerTexts();
-    expect(headings[0]).toBe("Put your portfolio online");
+    expect(headings[0]).toBe("Put your exhbt online");
     await page.getByRole("group", { name: "Development: set plan" }).getByRole("button", { name: "Premium", exact: true }).click();
     await expect(page.getByTestId("current-plan")).toHaveText("Premium");
-    await expect(page.getByRole("heading", { name: "Put your portfolio online" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Put your exhbt online" })).toHaveCount(0);
     await page.goto("/account/billing?status=success");
     await expect(page.getByRole("status").filter({ hasText: `You're on ${PLAN_NAMES.premium}. Next: choose your address, then publish.` })).toBeVisible();
   });

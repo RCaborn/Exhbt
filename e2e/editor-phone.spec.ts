@@ -1131,7 +1131,7 @@ test.describe("figures, pictures and links at 390px", () => {
     await expect(page.locator("form[data-ready=true]")).toBeAttached();
     await page.locator("#files").setInputFiles("e2e/fixtures/report-with-chart.pdf");
     await expect(page.getByTestId("file-status")).toContainText("uploaded");
-    await page.getByRole("button", { name: "Draft my exhbt" }).click();
+    await page.getByRole("button", { name: "Draft my write-up" }).click();
     await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit/, { timeout: 120_000 });
     await expect(page.locator(READY)).toBeAttached();
 
@@ -1161,9 +1161,9 @@ test.describe("figures, pictures and links at 390px", () => {
     await waitLive(page);
     await page.getByRole("button", { name: "Menu" }).tap();
     const menu = page.locator(`${READY} .xe-menu-items`);
-    await expect(menu.getByRole("button", { name: "Delete this exhbt" })).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Delete this project" })).toBeVisible();
     expect(await small(menu)).toEqual([]);
-    await menu.getByRole("button", { name: "Delete this exhbt" }).tap();
+    await menu.getByRole("button", { name: "Delete this project" }).tap();
     await expect(menu.getByRole("button", { name: "Yes, delete" })).toBeVisible();
     expect(await small(menu)).toEqual([]);
     await menu.getByRole("button", { name: "Cancel" }).tap();

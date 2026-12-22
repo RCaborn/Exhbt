@@ -138,7 +138,7 @@ function LivePanel({ words, onClose }: { words: LiveFinish; onClose?: () => void
               </Text>
             </div>
             <Text as="p" display="block" data-finish-portfolio color="secondary">
-              {words.portfolio.listed ? "It's on your portfolio: " : "Your portfolio: "}
+              {words.portfolio.listed ? "It's on your exhbt: " : "Your exhbt: "}
               <a href={words.portfolio.href} className="font-semibold text-white underline decoration-on-ink decoration-2 underline-offset-4 hover:decoration-mint">
                 {portfolioAddress(words.portfolio.href)}
               </a>
@@ -185,8 +185,8 @@ function FreePanel({ words, onClose, save }: { words: FreeFinish; onClose?: () =
   const title = useTitleFocus();
   const [said, setSaid] = useState("");
   const saved = !save || save.saved;
-  const heading = saved ? "Saved to your portfolio" : save.heading;
-  useEffect(() => setSaid(saved ? "Saved to your portfolio as a draft. Only you can see it." : heading), [saved, heading]);
+  const heading = saved ? "Saved to your exhbt" : save.heading;
+  useEffect(() => setSaid(saved ? "Saved to your exhbt as a draft. Only you can see it." : heading), [saved, heading]);
   return (
     <div data-finish="free" className={`relative grid grid-cols-1 gap-8 p-6 pt-8 md:p-10 ${words.page ? "md:grid-cols-2" : ""}`}>
       <p role="status" data-finish-said className="sr-only">
@@ -212,7 +212,7 @@ function FreePanel({ words, onClose, save }: { words: FreeFinish; onClose?: () =
           Only you can see it.
         </Text>
         <Text as="p" display="block" type="large" color="secondary">
-          It&rsquo;s on your portfolio as a draft. {words.plan} puts it online at your address, like {words.exampleHost}, so anyone you send its link to can open it.
+          It&rsquo;s on your exhbt as a draft. {words.plan} puts it online at your address, like {words.exampleHost}, so anyone you send its link to can open it.
         </Text>
         {/* Payments aren't open (words.upgrade is null): no price, the fact instead, and the way back is the one button. */}
         {!words.upgrade && (
@@ -227,7 +227,7 @@ function FreePanel({ words, onClose, save }: { words: FreeFinish; onClose?: () =
             </Button>
           )}
           <Button variant={words.upgrade ? "secondary" : "primary"} size="lg" href={words.portfolioHref}>
-            Back to your portfolio
+            Back to your exhbt
           </Button>
         </div>
       </div>

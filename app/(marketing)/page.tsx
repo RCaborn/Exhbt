@@ -41,8 +41,8 @@ const ADDRESS = portfolioHost("name");
  * (decision 0037).
  */
 const START: Record<PortfolioKind, { label: string; href: string }> = {
-  steps: { label: "Build your Exhbt", href: "/exhbts/new" },
-  page: { label: "Start your portfolio", href: "/portfolio" },
+  steps: { label: "Build your exhbt", href: "/exhbts/new" },
+  page: { label: "Start your exhbt", href: "/portfolio" },
 };
 
 /** Where each part of the example exhbt is, in the words beside it. Pointing to one marks it on the example (decision 0036). */
@@ -77,7 +77,7 @@ export default async function Home() {
       q: "Do I have to pay?",
       a: (
         <>
-          Not to start. The roadmap is free, and on {PLAN_NAMES.free} you can try an exhbt and preview your portfolio. You pay to
+          Not to start. The roadmap is free, and on {PLAN_NAMES.free} you can add a project and preview your exhbt. You pay to
           publish at your address: {PLAN_NAMES.premium} is {priceEach("premium")} and {PLAN_NAMES.max} is {priceEach("max")}.
         </>
       ),
@@ -102,18 +102,18 @@ export default async function Home() {
       ),
     },
     {
-      q: "Who can see my exhbts?",
-      a: "Only you, until you publish one. A published exhbt is on your public portfolio, and you can ask search engines to leave it out.",
+      q: "Who can see my projects?",
+      a: "Only you, until you publish one. A published project is on your public exhbt, and you can ask search engines to leave it out.",
     },
     {
       q: "What if I stop paying?",
-      a: `Nothing is deleted. Your portfolio shows as many published exhbts as your new plan allows, in your order. On ${PLAN_NAMES.free} it isn't public, so your address stops opening until you're back on ${PLAN_NAMES.premium} or ${PLAN_NAMES.max}.${JOB_LINKS_LIVE ? ` Job links stop opening when you leave ${PLAN_NAMES.max}, and open again if you come back.` : ""}`,
+      a: `Nothing is deleted. Your exhbt shows as many published projects as your new plan allows, in your order. On ${PLAN_NAMES.free} it isn't public, so your address stops opening until you're back on ${PLAN_NAMES.premium} or ${PLAN_NAMES.max}.${JOB_LINKS_LIVE ? ` Job links stop opening when you leave ${PLAN_NAMES.max}, and open again if you come back.` : ""}`,
     },
     {
       q: "Can I send a different link for each job?",
       a: JOB_LINKS_LIVE
-        ? `Yes, on ${PLAN_NAMES.max}: paste a job description and we pick the exhbts that fit it best.`
-        : `Not yet. It's coming soon on ${PLAN_NAMES.max}: you'll paste a job description and get a link with the exhbts that fit it best.`,
+        ? `Yes, on ${PLAN_NAMES.max}: paste a job description and we pick the projects that fit it best.`
+        : `Not yet. It's coming soon on ${PLAN_NAMES.max}: you'll paste a job description and get a link with the projects that fit it best.`,
     },
     {
       q: "Does my university need to be involved?",
@@ -147,8 +147,8 @@ export default async function Home() {
               </h1>
               <div className="lg:flex lg:items-center lg:gap-10">
                 <Text as="p" display="block" type="large" color="secondary" className="max-w-[30rem]">
-                  For students and graduates. Each project becomes an exhbt: a short page an employer reads in a minute
-                  and can check.
+                  For students and graduates. An exhbt is an online portfolio where employers read each project in a
+                  minute and can check it.
                 </Text>
                 <form action={start.href} method="get" className="mt-8 lg:mt-0 lg:shrink-0">
                   <Button type="submit" size="xl" variant="primary" className="hero-cta">
@@ -187,7 +187,7 @@ export default async function Home() {
                 <span>
                   Alex McNeil and the physics degree are real; everything else in the picture is made up.{" "}
                   <Link href="/demo" className="link font-semibold text-ink">
-                    Open the example portfolio
+                    Open the example exhbt
                   </Link>
                 </span>
                 <Link href="#gaps-example" className="link text-ink">
@@ -218,10 +218,10 @@ export default async function Home() {
             <ExampleChoices className="mt-8 hidden xl:block" />
             <p className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-[0.95rem]">
               <Link href={`/demo/${featured!.slug}`} className="link font-semibold">
-                Open this exhbt
+                Open this project
               </Link>
               <Link href="/what-is-an-exhbt" className="link">
-                How an exhbt is put together
+                How a project is put together
               </Link>
             </p>
             <p className="mt-3 text-sm text-slate">Alex McNeil is real, but this project and its numbers are made up, so the link to the work is left out.</p>
@@ -229,7 +229,7 @@ export default async function Home() {
           <ExamplePicture className="pattern-viewfinder min-w-0 rounded-[24px] p-3 sm:p-6 lg:p-8" pillsClassName="mb-4 xl:hidden">
             <Preview
               url={portfolioUrl(demoOwner.username, featured!.slug)}
-              label={`An example exhbt by ${demoOwner.name}, as it looks on a portfolio site: ${featured!.doc.title} ${demoNotes.exhbtLabel}`}
+              label={`An example project by ${demoOwner.name}, as it looks on an exhbt: ${featured!.doc.title} ${demoNotes.exhbtLabel}`}
               // Below lg it's the page as a phone shows it, cropped to its first screen; from lg the whole page,
               // smaller, so it keeps its sidebar layout (48rem of its own width) beside the words at xl.
               crop="max-h-[50rem] lg:max-h-none"

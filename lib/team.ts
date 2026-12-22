@@ -45,7 +45,7 @@ export async function displayNameFor(userId: string, fallback = "Teammate"): Pro
 }
 
 /** The title to show for an exhbt in the app: the live title if it's published, else the working one. */
-export const titleOf = (e: ExhbtRecord) => (e.published?.title ?? e.doc.title).trim() || "Untitled exhbt";
+export const titleOf = (e: ExhbtRecord) => (e.published?.title ?? e.doc.title).trim() || "Untitled project";
 
 /* ---------------- Invites ---------------- */
 
@@ -82,7 +82,7 @@ export async function slotsUsed(exhbtId: string): Promise<number> {
 }
 
 const fullReason = () =>
-  `An exhbt can have ${TEAMMATES_PER_EXHBT} teammates, counting invites still open. Cancel an invite or remove someone first.`;
+  `A project can have ${TEAMMATES_PER_EXHBT} teammates, counting invites still open. Cancel an invite or remove someone first.`;
 
 async function ownedExhbt(ownerId: string, exhbtId: string): Promise<ExhbtRecord | null> {
   const e = await getStore().getExhbt(exhbtId);
@@ -119,7 +119,7 @@ const NOT_SENT = "The invite is saved, but the email didn't go just now. Try Res
 export async function inviteTeammate(owner: SessionUser, exhbtId: string, rawEmail: string, rawRole: string): Promise<TeamResult> {
   const store = getStore();
   const exhbt = await ownedExhbt(owner.id, exhbtId);
-  if (!exhbt) return refuse("This exhbt isn't yours.");
+  if (!exhbt) return refuse("This project isn't yours.");
   const parsed = z.email().safeParse(rawEmail.trim().toLowerCase());
   if (!parsed.success) return refuse("Enter a valid email address.");
   const email = parsed.data;
@@ -135,7 +135,7 @@ export async function inviteTeammate(owner: SessionUser, exhbtId: string, rawEma
     return res.ok ? { ok: true, message: `${email} already had an invite, so we sent it again.` } : res;
   }
   for (const m of await store.listMembers(exhbtId)) {
-    if ((await store.emailFor(m.userId))?.toLowerCase() === email) return refuse(`${email} is already on this exhbt.`);
+    if ((await store.emailFor(m.userId))?.toLowerCase() === email) return refuse(`${email} is already on this project.`);
   }
   if ((await slotsUsed(exhbtId)) >= TEAMMATES_PER_EXHBT) return refuse(fullReason());
 
@@ -183,7 +183,7 @@ export async function acceptInvite(user: SessionUser, token: string, rawName: st
     return members.some((m) => m.userId === user.id) ? { ok: true, exhbtId: view.exhbt.id } : refuse("This invite has already been used.");
   }
   if (view.invite.email.toLowerCase() !== user.email.toLowerCase()) return refuse("This invite was sent to a different email address.");
-  if (view.exhbt.userId === user.id) return refuse("This is your own exhbt.");
+  if (view.exhbt.userId === user.id) return refuse("This is your own project.");
   const name = rawName.replace(/\s+/g, " ").trim();
   if (!name) return refuse("Add your name, so it can show on the project.");
   if (name.length > NAME_MAX_CHARS) return refuse(`Keep your name to ${NAME_MAX_CHARS} characters.`);

@@ -227,7 +227,7 @@ test.describe("guidance", () => {
     await expect(fieldAt(page, "gap")).not.toHaveAttribute("data-invalid");
     await expect(page.getByText(/Keep the context to/)).toHaveCount(0);
     const fixes = await openThingsToFix(page);
-    await expect(fixes).toContainText(`Keep the whole exhbt to ${LIMITS.totalWords} words (it's ${LIMITS.totalWords + 30}).`);
+    await expect(fixes).toContainText(`Keep the whole write-up to ${LIMITS.totalWords} words (it's ${LIMITS.totalWords + 30}).`);
     await expect(fixes).not.toContainText(/Keep the context/);
   });
 
@@ -257,11 +257,11 @@ test.describe("roadmap to exhbt", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
 
     // Signed out: one press emails a link to log in with, which comes back here (e2e/ways-in.spec.ts follows it through).
-    await expect(page.getByRole("button", { name: /Email me a link to add it as an exhbt/ }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /Email me a link to add it as a project/ }).first()).toBeVisible();
     await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(new URL(roadmapUrl).pathname + "?view=projects")}`);
-    const first = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Add as an exhbt/ }) }).first();
+    const first = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Add as a project/ }) }).first();
     const title = (await first.getByRole("heading", { level: 2 }).innerText()).trim();
-    await first.getByRole("button", { name: /^Add as an exhbt/ }).click();
+    await first.getByRole("button", { name: /^Add as a project/ }).click();
 
     await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit$/);
     await waitEditor(page);
@@ -272,8 +272,8 @@ test.describe("roadmap to exhbt", () => {
 
     // Free holds one exhbt: now the Projects page says why and points to billing.
     await page.goto(`${roadmapUrl}?view=projects`);
-    await expect(page.getByRole("button", { name: /^Add as an exhbt/ })).toHaveCount(0);
-    await expect(page.getByText(/Your plan holds \d+ exhbt/).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Add as a project/ })).toHaveCount(0);
+    await expect(page.getByText(/Your plan holds \d+ project/).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "See plans" }).first()).toHaveAttribute("href", "/account/billing");
   });
 });
@@ -291,10 +291,10 @@ test.describe("Free, the header and the live moment", () => {
     await expect(page.getByRole("link", { name: /Upgrade to Premium/ })).toHaveAttribute("href", "/account/billing");
   });
 
-  test("signed in, the header shows Your Exhbt, Projects and Account, and no Log in", async ({ page }) => {
+  test("signed in, the header shows Your exhbt, Projects and Account, and no Log in", async ({ page }) => {
     await signInAs(page, "hana", "premium");
     const nav = page.getByRole("navigation", { name: "Main" });
-    await expect(nav.getByRole("link", { name: "Your Exhbt" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Your exhbt" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Projects" })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Account" })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toHaveCount(0);

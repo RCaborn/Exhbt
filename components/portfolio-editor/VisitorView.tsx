@@ -49,7 +49,7 @@ function NotOnline({ data, home }: { data: PortfolioData; home: Home }): ReactNo
         container="section"
         data-not-online="plan"
         title={`Only you can see this page on ${plan}`}
-        description={open ? "Visitors get “not found” for now. This is how your portfolio will look once it is online." : `Visitors get “not found”. This is how your portfolio would look to them. ${PAYMENTS_NOT_OPEN}`}
+        description={open ? "Visitors get “not found” for now. This is how your exhbt will look once it is online." : `Visitors get “not found”. This is how your exhbt would look to them. ${PAYMENTS_NOT_OPEN}`}
         endContent={
           open ? (
             <Button href="/account/billing" size="sm">
@@ -71,7 +71,7 @@ function NotOnline({ data, home }: { data: PortfolioData; home: Home }): ReactNo
         container="section"
         data-not-online="address"
         title="Not online yet: claim your address"
-        description="Your portfolio needs an address before anyone can visit it. This is how it will look."
+        description="Your exhbt needs an address before anyone can visit it. This is how it will look."
         endContent={
           <Button size="sm" onClick={(e) => api.open("address", e.currentTarget as HTMLElement)}>
             Claim your address
@@ -100,8 +100,8 @@ function NothingLive({ data }: { data: PortfolioData }): ReactNode {
         status="info"
         container="section"
         data-not-online="all-hidden"
-        title="Not online yet: every exhbt is hidden"
-        description="Visitors get “not found” while none of your live exhbts is shown on your portfolio. This is how your portfolio will look."
+        title="Not online yet: every project is hidden"
+        description="Visitors get “not found” while none of your live projects is shown on your exhbt. This is how it will look."
         endContent={
           <Button size="sm" onClick={() => showHidden(api)}>
             Show one
@@ -116,8 +116,8 @@ function NothingLive({ data }: { data: PortfolioData }): ReactNode {
         status="info"
         container="section"
         data-not-online="drafts-only"
-        title="Not online yet: publish an exhbt"
-        description="Visitors get “not found” until one of your exhbts is live. This is how your portfolio will look."
+        title="Not online yet: publish a project"
+        description="Visitors get “not found” until one of your projects is live. This is how your exhbt will look."
         endContent={
           <Button href={`/exhbts/${draft.id}/edit`} size="sm">
             {draft.title ? `Open ${short(draft.title)}` : "Open your draft"}
@@ -131,11 +131,11 @@ function NothingLive({ data }: { data: PortfolioData }): ReactNode {
       status="info"
       container="section"
       data-not-online="no-exhbt"
-      title="Not online yet: add an exhbt"
-      description="Visitors get “not found” until one of your exhbts is live. This is how your portfolio will look."
+      title="Not online yet: add a project"
+      description="Visitors get “not found” until one of your projects is live. This is how your exhbt will look."
       endContent={
         <Button href="/exhbts/new" size="sm">
-          Add an exhbt
+          Add a project
         </Button>
       }
     />

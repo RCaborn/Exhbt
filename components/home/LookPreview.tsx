@@ -141,7 +141,7 @@ export function LookPreview({
         <div className="relative">
           <Preview
             url={portfolioHost(person.username ?? "name")}
-            label={`${person.name}'s portfolio home page, in the ${theme.name} look: the name and headline, then the best piece of work. ${labelNote}`}
+            label={`The home page of ${person.name}'s exhbt, in the ${theme.name} look: the name and headline, then the best piece of work. ${labelNote}`}
             // Smaller on a phone too, so the band, where a look shows most, is in view.
             className="[zoom:0.62] sm:[zoom:0.75] lg:[zoom:0.7]"
             shadow="work"

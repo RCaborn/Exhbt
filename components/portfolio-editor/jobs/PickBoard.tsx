@@ -126,7 +126,7 @@ export function PickBoard({ jobId, items, theme, children }: { jobId: string; it
   );
 }
 
-const SORTABLE = { roleDescription: "draggable exhbt" };
+const SORTABLE = { roleDescription: "draggable project" };
 const esc = (s: string) => globalThis.CSS?.escape?.(s) ?? s;
 
 /**

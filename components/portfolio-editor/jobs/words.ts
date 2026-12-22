@@ -12,20 +12,20 @@ import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
 
 export const J = {
   /* ---------- The rail, and its picker under the rail's width ---------- */
-  rail: "Your portfolio and job links",
-  portfolio: "Your portfolio",
+  rail: "Your exhbt and job links",
+  portfolio: "Your exhbt",
   portfolioWhat: "What every visitor sees",
   heading: "Job links",
-  what: "A version of your portfolio for one job, at a link of its own.",
+  what: "A version of your exhbt for one job, at a link of its own.",
   live: "Live",
   off: "Off",
   views: (n: number) => (n === 1 ? "1 view" : `${n.toLocaleString("en-GB")} views`),
   newLink: "New job link",
   left: (left: number, limit: number) => `${left} of ${limit} live links left`,
-  publishFirst: "Publish an exhbt first: a job link shows your live exhbts.",
+  publishFirst: "Publish a project first: a job link shows your live projects.",
   pick: "Choose a page",
   showing: (name: string) => `This is the page for ${name}, as the employer sees it.`,
-  back: "Back to your portfolio.",
+  back: "Back to your exhbt.",
 
   /* ---------- The link across the top of a job's page ---------- */
   bar: (name: string) => `The link for ${name}`,
@@ -38,7 +38,7 @@ export const J = {
   offWhy: {
     off: "Turned off: employers get “not found”.",
     plan: "Employers get “not found” on your plan.",
-    empty: "Employers get “not found” until one of its exhbts is live.",
+    empty: "Employers get “not found” until one of its projects is live.",
   },
   readOnly: `Changing job links comes with ${PLAN_NAMES.max}. You can still turn this one off or delete it in its settings.`,
   linkGone: "This job link has gone.",
@@ -53,9 +53,9 @@ export const J = {
   first: "Already first",
   last: "Already last",
   remove: (t: string) => `Take out ${t}`,
-  removeTip: "Take it off this job link. It stays on your portfolio.",
+  removeTip: "Take it off this job link. It stays on your exhbt.",
   more: (t: string) => `More for ${t}`,
-  picksHelp: "To pick up an exhbt, press Space on its grip. Use the arrow keys to move it, then press Space to drop it. Press Escape to cancel.",
+  picksHelp: "To pick up a project, press Space on its grip. Use the arrow keys to move it, then press Space to drop it. Press Escape to cancel.",
 
   /* ---------- Undo, and what is read out ---------- */
   moved: (t: string) => `moved ${t}`,
@@ -66,15 +66,15 @@ export const J = {
   saidAdded: (t: string, at: number) => `${t} picked for this job link, at position ${at}.`,
 
   /* ---------- What only the owner sees on the page ---------- */
-  addHeading: "Pick another exhbt",
-  addWhat: "Put one more of your live exhbts on this job link.",
-  addButton: "Pick an exhbt",
+  addHeading: "Pick another project",
+  addWhat: "Put one more of your live projects on this job link.",
+  addButton: "Pick a project",
   count: (n: number) => `${n} of ${EXHBTS_PER_JOB_LINK} picked`,
-  full: `This job link shows ${EXHBTS_PER_JOB_LINK} exhbts at most. Take one out to pick another.`,
-  allPicked: "Every live exhbt is on this job link. Publish another to pick it here.",
+  full: `This job link shows ${EXHBTS_PER_JOB_LINK} projects at most. Take one out to pick another.`,
+  allPicked: "Every live project is on this job link. Publish another to pick it here.",
   ownerOnly: "Only you can see this",
   notLive: "Not live",
   notLiveWhy: "It isn't live, so employers don't see it here.",
-  gone: "An exhbt that is no longer live",
+  gone: "A project that is no longer live",
   takeOut: "Take it out",
 } as const;

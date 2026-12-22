@@ -25,7 +25,7 @@ const SCAN_PDF = "e2e/fixtures/scan-report.pdf";
 const PRINTED_ESSAY_PDF = "evals/figure-pick/fixtures/08-text-only.pdf";
 const LONG_TEXT_PDF = "e2e/fixtures/report-long-text.pdf";
 const WARNING = "Picked from your report. Check you're allowed to share it.";
-const TICK = "I may share this figure on my portfolio";
+const TICK = "I may share this figure on my exhbt";
 const NEEDS_TICK = "Tick that you may share this figure, or remove it.";
 const CASE_STUDY_LINE = "Laid out as Case study because your work sets out a question and what you found.";
 
@@ -179,7 +179,7 @@ test.describe("The work's own graph wins (decision 0025)", () => {
   });
 
   test("a case study drafted with a graph and no findings: the work's graph shows what came of the work, as the drafted graph did", () => {
-    const NEEDS = "Add findings or a graph, so the exhbt shows what came of the work.";
+    const NEEDS = "Add findings or a graph, so the project shows what came of the work.";
     // What a case study usually has is a suggestion since decision 0032: it is asked of the suggestions, and it never stops publishing.
     const messages = (d: ExhbtDoc) => {
       expect(validateForPublish(d).map((i) => i.message)).not.toContain(NEEDS);
@@ -399,7 +399,7 @@ async function addFile(page: Page, path: string) {
 
 /** Drafts and waits for the editor. The editor takes what the draft page passed on off the address once it has read it. */
 async function draft(page: Page) {
-  await page.getByRole("button", { name: "Draft my exhbt" }).click();
+  await page.getByRole("button", { name: "Draft my write-up" }).click();
   await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit$/, { timeout: 60_000 });
   await waitEditor(page);
   // The line the draft leaves is in the layout menu, where the layout is changed: leave the menu open for it.
@@ -456,7 +456,7 @@ test.describe("Draft from a PDF with a chart", () => {
 
     const pickedResponse = page.waitForResponse((r) => r.url().includes("/api/exhbts/figure-pick"));
     const placed = page.waitForResponse((r) => /\/api\/exhbts\/[0-9a-f-]{36}\/figure$/.test(r.url()));
-    await page.getByRole("button", { name: "Draft my exhbt" }).click();
+    await page.getByRole("button", { name: "Draft my write-up" }).click();
     // Beside the draft, its own step.
     await expect(page.getByTestId("drafting").getByText("Picking a figure from your report")).toBeVisible();
     const pick = await pickedResponse;
@@ -763,7 +763,7 @@ test.describe("A scanned PDF", () => {
     await page.locator("#files").setInputFiles(SCAN_PDF);
     await expect(page.getByText("That PDF looks like a scan, so we can't read it on your device.")).toBeVisible();
     // The consent covers both things the scan would be sent for.
-    await expect(page.getByText("We can send it to our AI reader, which turns it into text and looks for a figure for your exhbt, such as a graph.", { exact: false })).toBeVisible();
+    await expect(page.getByText("We can send it to our AI reader, which turns it into text and looks for a figure for your project, such as a graph.", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Keep it without reading" }).click();
     await page.locator("#notes").fill(NOTES);
     await draft(page);

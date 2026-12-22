@@ -16,11 +16,11 @@ export const metadata: Metadata = marketingMetadata("universities");
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
     q: "Who owns what students write?",
-    a: "The student. They write and edit their own exhbts, they choose which ones to publish, and they can unpublish one at any time.",
+    a: "The student. They write and edit their own projects, they choose which ones to publish, and they can unpublish one at any time.",
   },
   {
     q: "Can a student keep their site out of search results?",
-    a: "Yes. A setting in their portfolio asks search engines not to list it. Anyone who has the link can still open the page, so students send it to the people they choose.",
+    a: "Yes. A setting in their exhbt asks search engines not to list it. Anyone who has the link can still open the page, so students send it to the people they choose.",
   },
   {
     q: "Where is student data stored?",
@@ -40,7 +40,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
         The AI is told to use only facts the student supplied. We then check every number in a draft against the
         student&rsquo;s own material and flag any we can&rsquo;t find, and the student decides what is published.{" "}
         <Link href="/how-to-read-an-exhbt" className="link">How to read an exhbt</Link> explains what the checks on
-        a published exhbt do and don&rsquo;t show.
+        a published project do and don&rsquo;t show.
       </>
     ),
   },
@@ -92,15 +92,15 @@ function Sections() {
       </section>
 
       <section aria-labelledby="exhbts" className={SECTION}>
-        <h2 id="exhbts" className="display-2">Exhbts an employer can check</h2>
+        <h2 id="exhbts" className="display-2">Projects an employer can check</h2>
         <div className={BODY}>
           <p>
-            An exhbt is a short write-up of one project: the question, the method, what was found, a key-result
-            chart when the project has numbers, and the work itself when the student attaches it. It shows that the
+            Each project is a short write-up: the question, the method, what was found, a key-result chart when the
+            project has numbers, and the work itself when the student attaches it. It shows that the
             student confirmed it is accurate and their own, and whether the work is attached.
           </p>
           <p>
-            A student&rsquo;s exhbts sit together on a personal website at{" "}
+            A student&rsquo;s projects sit together on their exhbt, a personal website at{" "}
             <span className="font-mono text-[0.9em] text-ink">{portfolioHost("name")}</span>, an address they can put
             on a CV or in an application.
           </p>
@@ -111,7 +111,7 @@ function Sections() {
         <div className="mt-10 max-w-3xl">
           <Preview
             url={portfolioHost(demoOwner.username)}
-            label={`${demoOwner.name}'s portfolio home page: the name and headline, then the best piece of work. ${demoNotes.portfolioLabel}`}
+            label={`The home page of ${demoOwner.name}'s exhbt: the name and headline, then the best piece of work. ${demoNotes.portfolioLabel}`}
             className="[zoom:0.6] sm:[zoom:0.75]"
             shadow="work"
           >
@@ -132,7 +132,7 @@ function Sections() {
         <h2 id="job-links" className="display-2">A link for each job</h2>
         <div className={BODY}>
           <p>
-            For a particular application, a student can make a link that shows one employer only the exhbts that fit
+            For a particular application, a student can make a link that shows one employer only the projects that fit
             that job best, in order, each under a line on why it fits.
           </p>
         </div>
@@ -152,7 +152,7 @@ function Sections() {
         <h2 id="data" className="display-2">Students own their work</h2>
         <div className={BODY}>
           <p>
-            Students own their exhbts and choose what to publish. They can hide their site from search engines, and
+            Students own their projects and choose what to publish. They can hide their exhbt from search engines, and
             their account data and files are stored in the European Union. The{" "}
             <Link href="/legal/privacy" className="link">privacy policy</Link> says who else processes their data, and where.
           </p>

@@ -234,7 +234,7 @@ export async function loadPortfolioData(
   const unlisted = exhbts.filter((e) => !listed.has(e.id));
   const drafts = unlisted.map((e) => ({
     id: e.id,
-    title: e.doc.title.trim() || "Untitled exhbt",
+    title: e.doc.title.trim() || "Untitled project",
     live: e.status === "published",
   }));
 

@@ -40,7 +40,7 @@ export type FigurePickResult = {
   raw: Answer | null;
 };
 
-const SYSTEM = `You look at page images from a UK student's or graduate's project (a report, a dissertation, slides, a poster) and choose the one visual from the work itself that best shows what the project found or made. It is cut out of the page and shown on a short portfolio page that recruiters read in 30 seconds, so it has to be the work's key result, readable when it stands alone.
+const SYSTEM = `You look at page images from a UK student's or graduate's project (a report, a dissertation, slides, a poster) and choose the one visual from the work itself that best shows what the project found or made. It is cut out of the page and shown on the project's own short page, which recruiters read in 30 seconds, so it has to be the work's key result, readable when it stands alone.
 
 What to choose, in this order:
 1. The main results graph or chart: the one that answers the project's question or shows its headline result. When there are several, choose the one the work itself treats as the main result (its title, its caption or the heading over it says so), not a chart that only describes the data or the sample, a check on the method, or one in an appendix.

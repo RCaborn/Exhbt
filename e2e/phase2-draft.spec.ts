@@ -111,7 +111,7 @@ test.describe("Draft it from your files", () => {
 
     await page.locator("#notes").fill("Done with two GP practices over six weeks.");
     const drafted = page.waitForResponse((r) => r.url().includes("/api/exhbts/draft"));
-    await page.getByRole("button", { name: "Draft my exhbt" }).click();
+    await page.getByRole("button", { name: "Draft my write-up" }).click();
     const res = await drafted;
     expect(res.status()).toBe(200);
     const body = (await res.json()) as { id: string; unverified: string[] };
@@ -134,7 +134,7 @@ test.describe("Draft it from your files", () => {
     await expect(alert).toContainText("You've used your");
     await expect(alert.getByRole("link", { name: /^Upgrade to Premium/ })).toHaveAttribute("href", "/account/billing");
     await expect(alert.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
-    await expect(page.getByRole("button", { name: "Draft my exhbt" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Draft my write-up" })).toHaveCount(0);
   });
 
   test("a file over the plan's cap is refused on the device", async ({ page }) => {
@@ -147,7 +147,7 @@ test.describe("Draft it from your files", () => {
     const cap = ENTITLEMENTS.free.uploadMbPerFile;
     await page.locator("#files").setInputFiles({ name: "huge.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(cap * 1024 * 1024 + 1, 0x20) });
     await expect(page.locator("#file-list")).toContainText(`Over the ${cap} MB limit`);
-    await expect(page.getByRole("button", { name: "Draft my exhbt" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Draft my write-up" })).toBeDisabled();
     expect(asked).toBe(false);
   });
 

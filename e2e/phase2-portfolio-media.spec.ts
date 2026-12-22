@@ -20,7 +20,7 @@ async function seedAndSignIn(page: Page, username: string) {
   const res = await page.request.get(`/dev/portfolio?username=${username}&plan=premium`, { maxRedirects: 0 });
   expect(res.status(), await res.text()).toBe(307);
   await page.goto(`/auth/dev?email=${username}@example.com&next=${encodeURIComponent("/portfolio?step=you")}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Build your exhbt" })).toBeVisible();
 }
 
 /** A real PNG, drawn in the page: wider than tall, so the crop has something to do. */
@@ -114,7 +114,7 @@ test.describe("Profile photo", () => {
     // the document for a few milliseconds (measured: 1 run in 3, about 30ms). The page has its title at first
     // paint; axe was sometimes run inside that gap. So wait for the refresh to finish and the title to be back.
     await page.waitForLoadState("networkidle");
-    await expect(page).toHaveTitle(/Build your portfolio/);
+    await expect(page).toHaveTitle(/Build your exhbt/);
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
   });
@@ -173,7 +173,7 @@ test.describe("Project page", () => {
     await expect(page.locator("[data-print-address]")).toBeHidden();
 
     await page.emulateMedia({ media: "print" });
-    await expect(page.getByRole("navigation", { name: "Portfolio" })).toBeHidden();
+    await expect(page.getByRole("navigation", { name: "On this page" })).toBeHidden();
     await expect(page.getByRole("navigation", { name: "Other projects" })).toBeHidden();
     await expect(page.getByRole("complementary", { name: "Made with exhbt" })).toBeHidden();
     await expect(page.getByRole("button", { name: "Save as PDF" })).toBeHidden();

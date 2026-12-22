@@ -89,7 +89,7 @@ class CrashFallback extends Component<{ children: ReactNode }, { failed: boolean
     if (!this.state.failed) return this.props.children;
     return (
       <div data-editor="failed" className="mx-auto max-w-3xl px-4 py-10 sm:px-8">
-        <Banner status="error" role="alert" title="Something went wrong with the new portfolio editor" description="Your work is saved. Opening the step builder…" />
+        <Banner status="error" role="alert" title="Something went wrong with the new editor for your exhbt" description="Your work is saved. Opening the step builder…" />
       </div>
     );
   }
@@ -178,7 +178,7 @@ export function PortfolioGate(props: PortfolioEditorProps) {
                 <Banner
                   status="warning"
                   role="alert"
-                  title="We could not fetch the newest copy of your portfolio"
+                  title="We could not fetch the newest copy of your exhbt"
                   description="Check your connection, then try again. Nothing you saved is lost."
                   endContent={
                     <Button size="sm" onClick={fresh.retry}>

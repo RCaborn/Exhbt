@@ -170,7 +170,7 @@ async function openCustomiser(page: Page, username: string, plan: string, count 
   const res = await page.request.get(`/dev/portfolio?username=${username}&plan=${plan}&count=${count}`, { maxRedirects: 0 });
   expect(res.status(), await res.text()).toBe(307);
   await page.goto(`/auth/dev?email=${encodeURIComponent(`${username}@example.com`)}&next=${encodeURIComponent(next)}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Build your exhbt" })).toBeVisible();
   await waitForStepBuilder(page);
 }
 
@@ -281,7 +281,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
   test("hide takes an exhbt off the glance page; its own link still works, is not for search engines, and Show brings it back", async ({ page }) => {
     const u = `ckh${stamp()}`;
     await openCustomiser(page, u, "premium");
-    await page.getByRole("button", { name: `Hide ${LIBRARY} from your portfolio` }).click();
+    await page.getByRole("button", { name: `Hide ${LIBRARY} from your exhbt` }).click();
     expect(await previewOrder(page)).toEqual([GP, THIRD, FOURTH]);
     const tray = page.getByTestId("hidden-tray");
     await expect(tray).toContainText(LIBRARY);
@@ -296,11 +296,11 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     await expect(page.locator("meta[name=robots]")).toHaveAttribute("content", /noindex/);
     // And the /exhbts list says it's hidden.
     await page.goto("/exhbts");
-    await expect(page.getByText("Hidden from portfolio")).toBeVisible();
+    await expect(page.getByText("Hidden from your exhbt")).toBeVisible();
 
     await page.goto("/portfolio?step=projects");
     await expect(page.getByTestId("hidden-tray")).toContainText(LIBRARY);
-    await page.getByRole("button", { name: `Show ${LIBRARY} on your portfolio` }).click();
+    await page.getByRole("button", { name: `Show ${LIBRARY} on your exhbt` }).click();
     // It returns to the place it had.
     expect(await previewOrder(page)).toEqual([GP, LIBRARY, THIRD, FOURTH]);
     await saved(page);
@@ -322,7 +322,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     await expect(page.locator("[data-section=featured]").getByRole("link", { name: "See how I did it" })).toHaveAttribute("href", `/p/${u}/project-3`);
 
     await page.goto("/portfolio?step=projects");
-    await page.getByRole("button", { name: `Hide ${THIRD} from your portfolio` }).click();
+    await page.getByRole("button", { name: `Hide ${THIRD} from your exhbt` }).click();
     await expect(page.getByText("Featured, always first")).toHaveCount(0);
     await saved(page);
     await page.reload();
@@ -459,7 +459,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     await expect(page.locator("[data-section=quote]")).toContainText("messy spreadsheet");
 
     await page.goto("/portfolio?step=projects");
-    await page.getByRole("button", { name: "Take A quote off your portfolio" }).click();
+    await page.getByRole("button", { name: "Take A quote off your exhbt" }).click();
     await saved(page);
     await page.goto(`/p/${u}`);
     await expect(page.locator("[data-section=quote]")).toHaveCount(0);
@@ -527,7 +527,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     const contact = page.locator("[data-testid=preview] [data-section=contact]");
     await expect(contact.getByRole("link", { name: /linkedin/i })).toBeAttached();
 
-    await page.getByLabel("Show it on my portfolio").uncheck();
+    await page.getByLabel("Show it on my exhbt").uncheck();
     // With nothing else to show, Get in touch is empty and visitors won't see it.
     await expect(contact.getByRole("link", { name: /linkedin/i })).toHaveCount(0);
     await saved(page);
@@ -535,8 +535,8 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     await expect(page.getByRole("link", { name: /linkedin/i })).toHaveCount(0);
 
     await page.goto("/portfolio?step=you");
-    await expect(page.getByLabel("Show it on my portfolio")).not.toBeChecked();
-    await page.getByLabel("Show it on my portfolio").check();
+    await expect(page.getByLabel("Show it on my exhbt")).not.toBeChecked();
+    await page.getByLabel("Show it on my exhbt").check();
     await saved(page);
     await page.goto(`/p/${u}`);
     await expect(page.locator("[data-section=contact]").getByRole("link", { name: /linkedin/i })).toBeVisible();
@@ -547,7 +547,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     const u = `ckp${stamp()}`;
     await openCustomiser(page, u, "premium");
     await keyboardMove(page, FOURTH, ["ArrowUp"]);
-    await page.getByRole("button", { name: `Hide ${GP} from your portfolio` }).click();
+    await page.getByRole("button", { name: `Hide ${GP} from your exhbt` }).click();
     await saved(page);
 
     await page.reload();
@@ -559,7 +559,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
 
     // /exhbts is in the same order, and keeps its up and down buttons as the simple way.
     await page.goto("/exhbts");
-    const titles = await page.locator("ol[aria-label='Your exhbts, in portfolio order'] > li a.link").allTextContents();
+    const titles = await page.locator("ol[aria-label='Your projects, in the order on your exhbt'] > li a.link").allTextContents();
     const expected = [...after];
     expect(titles.filter((t) => t !== GP)).toEqual(expected);
     await expect(page.getByRole("button", { name: `Move ${GP} down` })).toBeVisible();
@@ -567,7 +567,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     const first = titles.find((t) => t !== GP)!;
     await page.getByRole("button", { name: `Move ${first} down` }).click();
     // Wait for the list to show the move before leaving, so the save has landed.
-    const list = page.locator("ol[aria-label='Your exhbts, in portfolio order'] > li a.link");
+    const list = page.locator("ol[aria-label='Your projects, in the order on your exhbt'] > li a.link");
     await expect.poll(async () => (await list.allTextContents()).indexOf(first)).toBeGreaterThan(titles.indexOf(first));
     await page.goto("/portfolio?step=projects");
     const moved = await previewOrder(page);
@@ -622,7 +622,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     const u = `cka${stamp()}`;
     await openCustomiser(page, u, "premium");
     await page.getByRole("button", { name: `Feature ${THIRD}` }).click();
-    await page.getByRole("button", { name: `Hide ${LIBRARY} from your portfolio` }).click();
+    await page.getByRole("button", { name: `Hide ${LIBRARY} from your exhbt` }).click();
     await addSection(page, "Experience");
     await page.locator("#experience-line-0").fill("Retail supervisor, 2023 to 2025");
     await saved(page);
@@ -699,7 +699,7 @@ test.describe("Arrange the portfolio on a phone", () => {
     await openCustomiser(page, `ckpb${stamp()}`, "premium");
     await page.getByRole("button", { name: `Feature ${LIBRARY}` }).tap();
     expect((await previewOrder(page))[0]).toBe(LIBRARY);
-    await page.getByRole("button", { name: `Hide ${GP} from your portfolio` }).tap();
+    await page.getByRole("button", { name: `Hide ${GP} from your exhbt` }).tap();
     await expect(page.getByTestId("hidden-tray")).toContainText(GP);
     await page.getByRole("button", { name: "Add a section" }).tap();
     await page.locator("#add-section-menu").getByRole("button", { name: /^Experience/ }).tap();

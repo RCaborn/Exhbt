@@ -21,7 +21,7 @@ import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
 
-export const metadata: Metadata = { title: "Your exhbts", robots: { index: false } };
+export const metadata: Metadata = { title: "Your projects", robots: { index: false } };
 // Per request: the EXHBT_PHASE2 switch and the session are read at runtime, never baked in at build.
 export const dynamic = "force-dynamic";
 
@@ -62,7 +62,7 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
           className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6"
         >
           <h2 id="preview-only" className="text-[1.375rem]">Preview only on {PLAN_NAMES[plan]}</h2>
-          <p className="mt-2 text-graphite">Build and preview your exhbts here.{!room.ok && <> Putting them online at your address comes with {PLAN_NAMES.premium}.</>}</p>
+          <p className="mt-2 text-graphite">Build and preview your projects here.{!room.ok && <> Putting them online at your address comes with {PLAN_NAMES.premium}.</>}</p>
           {/* When the plan is full, the upgrade prompt below says so instead, and the line above says what puts them online. */}
           {room.ok && <UpgradePrompt className="mt-3" reason={`${PLAN_NAMES.premium} puts them online at your address.`} upgradeTo="premium" />}
         </section>
@@ -91,12 +91,12 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
     <div className="bg-mist">
       <div className="mx-auto max-w-3xl px-4 pt-10 pb-16 sm:px-8 lg:pt-14">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1>Your exhbts</h1>
+          <h1>Your projects</h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <p className="text-sm text-graphite">
               {exhbts.length > max ? (
                 <>
-                  <span className="font-mono text-ink">{exhbts.length}</span> exhbts · {PLAN_NAMES[plan]} holds <span className="font-mono text-ink">{max}</span>
+                  <span className="font-mono text-ink">{exhbts.length}</span> projects · {PLAN_NAMES[plan]} holds <span className="font-mono text-ink">{max}</span>
                 </>
               ) : (
                 <>
@@ -107,7 +107,7 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
             {/* The one way to start an exhbt: the chooser ("Draft it from my files" or "Write it myself"). With the plan full, the note below stands in for it: the upgrade offer, or while nobody can pay, how to make room. */}
             {room.ok && (
               <Button href={ADD_EXHBT} variant="primary">
-                Add an exhbt
+                Add a project
               </Button>
             )}
           </div>
@@ -115,9 +115,9 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
 
         {profile.username && exhbts.length > 0 && (
           <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-graphite">
-            The order here is your portfolio&apos;s order.
+            The order here is the order on your exhbt.
             <Button href="/portfolio?step=projects" size="sm">
-              Arrange your portfolio
+              Arrange your exhbt
             </Button>
           </p>
         )}
@@ -127,11 +127,11 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
         {open && planNotes}
 
         {exhbts.length === 0 ? (
-          <p className="mt-8 text-graphite">Nothing here yet. Your first exhbt will show here.</p>
+          <p className="mt-8 text-graphite">Nothing here yet. Your first project will show here.</p>
         ) : (
-          <ol aria-label="Your exhbts, in portfolio order" className="mt-8 space-y-3">
+          <ol aria-label="Your projects, in the order on your exhbt" className="mt-8 space-y-3">
             {exhbts.map((e, i) => {
-              const title = e.doc.title.trim() || "Untitled exhbt";
+              const title = e.doc.title.trim() || "Untitled project";
               const headline = headlineFor(e.doc);
               const viewHref = canGoLive && e.status === "published" && e.slug && profile.username ? `${portfolioHref(profile.username, host)}/${e.slug}` : null;
               // Each exhbt is a card that lies in the page: the satin finish's ground and soft shadow (decision 0034).
@@ -144,7 +144,7 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
                     <span className={canGoLive && e.status === "published" ? "chip" : "chip bg-mist text-graphite"}>
                       {!canGoLive ? "Preview only" : e.status === "published" ? "Live" : "Draft"}
                     </span>
-                    {canGoLive && e.status === "published" && e.hiddenOnPortfolio && <span className="chip ml-1.5 bg-mist text-graphite">Hidden from portfolio</span>}
+                    {canGoLive && e.status === "published" && e.hiddenOnPortfolio && <span className="chip ml-1.5 bg-mist text-graphite">Hidden from your exhbt</span>}
                     <Link href={`/exhbts/${e.id}/edit`} className="link mt-1.5 block font-semibold break-words">
                       {title}
                     </Link>

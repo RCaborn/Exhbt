@@ -38,8 +38,8 @@ function flaggedDoc(): ExhbtDoc {
 test.describe("the top bar", () => {
   test("has the way back, the heading, the chip and Review and publish", async ({ page }) => {
     await openNew(page, freshName("tbrow"));
-    await expect(bar(page).getByRole("link", { name: "Your exhbts" })).toHaveAttribute("href", "/exhbts");
-    await expect(page.getByRole("heading", { level: 1, name: "Edit exhbt" })).toHaveCount(1);
+    await expect(bar(page).getByRole("link", { name: "Your projects" })).toHaveAttribute("href", "/exhbts");
+    await expect(page.getByRole("heading", { level: 1, name: "Edit project" })).toHaveCount(1);
     await expect(bar(page).locator(".chip")).toHaveText("Draft");
     await expect(bar(page).getByRole("button", { name: "Review and publish" })).toBeVisible();
     // It is exactly the height the loading view leaves room for.
@@ -202,7 +202,7 @@ test.describe("the top bar", () => {
     // ... and sends it to the heading when there is nothing left to undo.
     await undo.click();
     await expect(undo).toHaveAttribute("aria-disabled", "true");
-    await expect(page.getByRole("heading", { level: 1, name: "Edit exhbt" })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 1, name: "Edit project" })).toBeFocused();
   });
 
   test("the word bar counts as you type and turns over past the cap", async ({ page }) => {
@@ -407,7 +407,7 @@ test.describe("the top bar", () => {
   test("the menu has Delete, no Unpublish on a draft and, with a mouse, no Reorder sections", async ({ page }) => {
     await openNew(page, freshName("tbmenu"));
     await openMenu(page);
-    await expect(page.getByRole("button", { name: "Delete this exhbt" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete this project" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Use the classic editor" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Unpublish" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Reorder sections" })).toHaveCount(0);
@@ -435,7 +435,7 @@ test.describe("the top bar", () => {
     expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // What stays: back, the word count, the things to fix, the save status, the menu and Review and publish.
-    for (const name of ["Your exhbts", "1 number to check", "Menu", "Review and publish"]) await expect(bar(page).getByRole("button", { name }).or(bar(page).getByRole("link", { name })).first()).toBeVisible();
+    for (const name of ["Your projects", "1 number to check", "Menu", "Review and publish"]) await expect(bar(page).getByRole("button", { name }).or(bar(page).getByRole("link", { name })).first()).toBeVisible();
     await expect(bar(page).locator("[data-word-bar]")).toBeVisible();
     await expect(bar(page).locator(".xe-save")).toBeVisible();
     // What moves into the menu.

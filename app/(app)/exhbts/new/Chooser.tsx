@@ -33,7 +33,7 @@ import "./add-exhbt.css";
 export function FreePrivateLine({ paymentsOpen, className = "max-w-2xl" }: { paymentsOpen: boolean; className?: string }) {
   return (
     <Text as="p" weight="semibold" className={className} data-free-private="">
-      {paymentsOpen ? <>On {PLAN_NAMES.free}, an exhbt stays private: only you can see it until you pay to put it online.</> : FREE_STAYS_PRIVATE}
+      {paymentsOpen ? <>On {PLAN_NAMES.free}, a project stays private: only you can see it until you pay to put it online.</> : FREE_STAYS_PRIVATE}
     </Text>
   );
 }
@@ -60,13 +60,13 @@ export function AddFrame({ children }: { children: React.ReactNode }) {
 function Top({ portfolioFirst }: { portfolioFirst: boolean }) {
   return portfolioFirst ? (
     <>
-      <Back href="/portfolio">Your portfolio</Back>
-      <Heading level={1}>Add an exhbt to your portfolio</Heading>
+      <Back href="/portfolio">Your exhbt</Back>
+      <Heading level={1}>Add a project to your exhbt</Heading>
     </>
   ) : (
     <>
-      <Back href="/exhbts">Your exhbts</Back>
-      <Heading level={1}>Add an exhbt to your portfolio</Heading>
+      <Back href="/exhbts">Your projects</Back>
+      <Heading level={1}>Add a project to your exhbt</Heading>
     </>
   );
 }
@@ -218,7 +218,7 @@ function WhereItEndsUp({ where }: { where: Where }) {
         </VStack>
         <Preview
           url={portfolioUrl(demoOwner.username, example.slug)}
-          label={`An example exhbt by ${demoOwner.name}, as it looks on a portfolio: ${example.doc.title} ${demoNotes.exhbtLabel}`}
+          label={`An example project by ${demoOwner.name}, as it looks on an exhbt: ${example.doc.title} ${demoNotes.exhbtLabel}`}
           crop="max-h-64"
           className="add-example"
         >

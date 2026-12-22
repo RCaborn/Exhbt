@@ -268,7 +268,7 @@ test("a link from our emails that doesn't verify: logged in, it goes on to next;
   expect(await redirectOf(page, stale)).toEqual({ status: 307, to: "/exhbts/new" });
   await page.goto(stale);
   await page.waitForURL((url) => url.pathname === "/exhbts/new");
-  await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Add a project to your exhbt" })).toBeVisible();
 });
 
 test("a link Supabase was too busy to check: Log in says to open it again in a minute, never that it still works, and its notice offers no new link", async ({ page }) => {
@@ -404,7 +404,7 @@ test("Log out takes the account's roadmaps off this browser: one it owns goes to
 test("logged out, the API's answers say Log in, never Sign in", async ({ request }) => {
   const id = "00000000-0000-4000-8000-000000000000";
   const answers: [path: string, method: "post" | "delete", words: string][] = [
-    ["/api/exhbts/draft", "post", "Log in to add an exhbt."],
+    ["/api/exhbts/draft", "post", "Log in to add a project."],
     [`/api/exhbts/${id}/figure`, "post", "Log in first."],
     ["/api/exhbts/figure-pick", "post", "Log in first."],
     ["/api/files/transcribe", "post", "Log in to read files."],
@@ -476,7 +476,7 @@ test.describe("signing up from the roadmap gate", () => {
     await page.getByRole("navigation", { name: "Roadmap sections" }).getByRole("link", { name: "What next" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "What next" })).toBeVisible();
     // Not past the gate, so What next's Add an exhbt is the plain one (it opens Create an account itself).
-    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveAttribute("href", "/exhbts/new");
+    await expect(page.locator("#main").getByRole("link", { name: "Add a project", exact: true })).toHaveAttribute("href", "/exhbts/new");
     await page.locator("#main").getByRole("link", { name: "Log in", exact: true }).click();
     await page.waitForURL(/\/login\?next=/);
     expect(new URL(page.url()).searchParams.get("next")).toBe(path);

@@ -60,13 +60,13 @@ export async function freeEndingWhileClosed(page: Page) {
   const [nothingBox, savedBox] = await Promise.all([nothing.boundingBox(), s.getByRole("heading", { level: 3 }).boundingBox()]);
   expect(nothingBox!.y + nothingBox!.height).toBeLessThanOrEqual(savedBox!.y);
   await expect(s.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
-  const back = s.getByRole("link", { name: "Back to your exhbts" });
+  const back = s.getByRole("link", { name: "Back to your projects" });
   await expect(back).toHaveAttribute("href", "/exhbts");
   await expect(s.getByRole("link")).toHaveCount(1);
   await expect(priceLinks(page)).toHaveCount(0);
   await expect(s.getByTestId("upgrade-prompt")).toHaveCount(0);
   await expect(s.getByRole("button", { name: /^Publish/ })).toHaveCount(0);
-  await expect(s.getByText("This exhbt is a preview only: nobody else can see it.")).toHaveCount(0);
+  await expect(s.getByText("This project is a preview only: nobody else can see it.")).toHaveCount(0);
   await expect(s.getByText(/to fix before this can go live/)).toHaveCount(0);
   await expect.poll(async () => canon((await readStored(page, id)).working) === canon(await docNow(page))).toBe(true);
 
@@ -295,8 +295,8 @@ export async function freeFinishWaitsForTheSave(page: Page) {
   await expect(f.locator("[data-finish-said]")).not.toContainText("Saved");
   await expect(f.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
   release();
-  await expect(f.getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeVisible();
-  await expect(f.locator("[data-finish-said]")).toHaveText("Saved to your portfolio as a draft. Only you can see it.");
+  await expect(f.getByRole("heading", { level: 2, name: "Saved to your exhbt" })).toBeVisible();
+  await expect(f.locator("[data-finish-said]")).toHaveText("Saved to your exhbt as a draft. Only you can see it.");
   expect((await readStored(page, id)).working.title).toBe(title);
   await page.unroute(edit);
 }
@@ -322,6 +322,6 @@ export async function freeFinishAfterAFailedSave(page: Page) {
 
   await page.unroute(edit);
   await f.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(f.getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeVisible();
+  await expect(f.getByRole("heading", { level: 2, name: "Saved to your exhbt" })).toBeVisible();
   expect((await readStored(page, id)).working.title).toBe(title);
 }

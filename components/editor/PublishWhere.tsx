@@ -18,7 +18,7 @@ export function WhereItGoes({ liveBase, hidden, className }: { liveBase: string 
   if (!liveBase) {
     return (
       <p className={className}>
-        You need a username to publish, because your exhbts go on your own portfolio at {portfolioHost("yourname")}.{" "}
+        You need a username to publish, because your projects go on your own exhbt at {portfolioHost("yourname")}.{" "}
         <Link href="/account/portfolio" className="link font-semibold text-ink">
           Choose one
         </Link>
@@ -32,12 +32,12 @@ export function WhereItGoes({ liveBase, hidden, className }: { liveBase: string 
   );
   return hidden ? (
     <p className={className} data-testid="where-it-goes">
-      Publishing puts this exhbt live at its own link on {at}, to send with applications. You&apos;ve hidden it from your portfolio&apos;s home page, so it isn&apos;t listed there. Anyone with the link can read it.
+      Publishing puts this project live at its own link on {at}, to send with applications. You&apos;ve hidden it from your exhbt, so it isn&apos;t listed there. Anyone with the link can read it.
     </p>
   ) : (
     <p className={className} data-testid="where-it-goes">
-      Publishing puts this exhbt on your portfolio at {at}, with its own link to send with applications. Anyone can read it there, and search
-      engines can list it unless you hide your portfolio from them.
+      Publishing puts this project on your exhbt at {at}, with its own link to send with applications. Anyone can read it there, and search
+      engines can list it unless you hide your exhbt from them.
     </p>
   );
 }
@@ -45,8 +45,8 @@ export function WhereItGoes({ liveBase, hidden, className }: { liveBase: string 
 /** After publishing, in the classic editor and on a republish in the new one: the button to the portfolio's home page. A first publish in the new editor has the finish's link instead. */
 export function SeeYourPortfolio({ liveBase }: { liveBase: string }) {
   return (
-    <Button href={liveBase} label="See your portfolio">
-      See your portfolio
+    <Button href={liveBase} label="See your exhbt">
+      See your exhbt
     </Button>
   );
 }

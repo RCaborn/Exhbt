@@ -35,18 +35,18 @@ const FREE = freeFinish({ portfolioHref: "/portfolio" });
 /** The sheet's title and first line, by where the person stands: the words a stranger reads first. */
 export const ADDRESS_WORDS = {
   title: "Your address",
-  claim: `Your address is the link to your portfolio, like ${portfolioHost("your-name")}. You send it with applications and put it on your CV.`,
-  share: "The link to your portfolio. Send it with applications and put it on your CV.",
+  claim: `Your address is the link to your exhbt, like ${portfolioHost("your-name")}. You send it with applications and put it on your CV.`,
+  share: "The link to your exhbt. Send it with applications and put it on your CV.",
   // Then the plan's reason, and the upgrade, or while payments aren't open that they aren't (UsernameForm's UpgradePrompt).
   blocked: (plan: string) =>
-    `On ${plan} your portfolio is a preview only you can see. ${FREE.plan} gives you your address, like ${FREE.exampleHost}, and lets you publish exhbts to it, so employers can see them.`,
-  notFound: "Your address shows “not found” until you publish an exhbt.",
+    `On ${plan} your exhbt is a preview only you can see. ${FREE.plan} gives you your address, like ${FREE.exampleHost}, and lets you publish projects to it, so employers can see them.`,
+  notFound: "Your address shows “not found” until you publish a project.",
 };
 
 export function AddressSheet(): ReactNode {
   const data = usePortfolioData();
   const { username, addressBlocked } = data.builder;
-  const title = username && !addressBlocked ? "Share your portfolio" : ADDRESS_WORDS.title;
+  const title = username && !addressBlocked ? "Share your exhbt" : ADDRESS_WORDS.title;
   return (
     <Sheet name="address" title={title} purpose="form" width={480}>
       <AddressBody />
@@ -102,7 +102,7 @@ function AddressBody(): ReactNode {
             portfolioHost(username)
           )}
         </Heading>
-        {live === 0 && <Banner status="info" title={ADDRESS_WORDS.notFound} description="Add an exhbt and publish it, and your portfolio is online." />}
+        {live === 0 && <Banner status="info" title={ADDRESS_WORDS.notFound} description="Add a project and publish it, and your exhbt is online." />}
         <span className="pe-bar-end">
           {viewHref && <CopyAddress href={viewHref} />}
           <Button size="sm" aria-expanded={changing} aria-controls="pe-address-change" onClick={() => setChanging((c) => !c)}>
@@ -117,9 +117,9 @@ function AddressBody(): ReactNode {
       </section>
       <Switch
         label="Hide from search"
-        description="Search engines leave your portfolio out. People with the link can still open it."
+        description="Search engines leave your exhbt out. People with the link can still open it."
         value={hide}
-        onChange={(on) => api.change((s) => ({ ...s, profile: { ...s.profile, hideFromSearch: on } }), on ? "hid your portfolio from search" : "showed your portfolio to search")}
+        onChange={(on) => api.change((s) => ({ ...s, profile: { ...s.profile, hideFromSearch: on } }), on ? "hid your exhbt from search" : "showed your exhbt to search")}
       />
       <Checklist />
     </div>
@@ -156,12 +156,12 @@ function Checklist(): ReactNode {
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const checks = [
     { done: Boolean(username), text: username ? `Your address is ${portfolioHost(username)}` : "Choose your address" },
-    { done: live > 0, text: live > 0 ? `${plural(live, "exhbt is", "exhbts are")} on your portfolio` : "Add an exhbt and publish it" },
-    { done: plan.isPublic, text: plan.isPublic ? `Your portfolio is public on ${plan.name}` : "Your portfolio goes public on a paid plan" },
+    { done: live > 0, text: live > 0 ? `${plural(live, "project is", "projects are")} on your exhbt` : "Add a project and publish it" },
+    { done: plan.isPublic, text: plan.isPublic ? `Your exhbt is public on ${plan.name}` : "Your exhbt goes public on a paid plan" },
   ];
   return (
     <section className="pe-sheet-part" aria-labelledby="pe-live-h">
-      <h3 id="pe-live-h">{online ? "Your portfolio is online" : "Before your portfolio goes online"}</h3>
+      <h3 id="pe-live-h">{online ? "Your exhbt is online" : "Before your exhbt goes online"}</h3>
       <ul className="pe-checks" data-testid="publish-checklist">
         {checks.map((c) => (
           <li key={c.text} className="pe-check" data-done={c.done ? "true" : undefined}>

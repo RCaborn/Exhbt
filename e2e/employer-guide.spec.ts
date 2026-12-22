@@ -14,7 +14,7 @@ test("the employer guide draws today's exhbt page and says what the checks mean"
   await expect(page.locator("[data-exhbt-page]")).toHaveCount(1);
   await expect(page.locator("[data-exhbt-page]").getByRole("heading", { level: 2, name: demoExhbts[0]!.doc.title })).toBeVisible();
   await expect(page.getByText(/EX·\d/)).toHaveCount(0);
-  await expect(page.getByText(`The example below shows what an exhbt looks like. ${demoOwner.name} is real, but the project, its numbers and its checks are made up`)).toBeVisible();
+  await expect(page.getByText(`The example below is one project from an exhbt. ${demoOwner.name} is real, but the project, its numbers and its checks are made up`)).toBeVisible();
   await expect(page.locator("[data-exhbt-page] [data-checks-note]")).toHaveText(demoNotes.ticks);
 
   // What each tick rests on.

@@ -110,7 +110,7 @@ async function pastTheGate(page: Page, touch: boolean, email: string, name = "Pr
 }
 
 /** The ideas' one-press buttons, logged out after the gate, in the order shown. */
-const ideaButtons = (page: Page) => page.getByRole("button", { name: /^Email me a link to add it as an exhbt: / });
+const ideaButtons = (page: Page) => page.getByRole("button", { name: /^Email me a link to add it as a project: / });
 
 /**
  * The ideas that have one, in the order shown. Pick one with first(), nth() or last() on this, not inside `has`: there
@@ -177,7 +177,7 @@ test.describe("the addresses, built directly", () => {
     const to = "priya.shah+1@example.com";
     const common = { roadmap, viewUrl, signInUrl, to, unsubscribeUrl: "https://app.exhbt.co.uk/u", privacyUrl: "https://www.exhbt.co.uk/legal/privacy" };
     const addOf = (html: string) => {
-      const m = html.match(/<a href="([^"]+)"[^>]*>Add an exhbt<\/a>/);
+      const m = html.match(/<a href="([^"]+)"[^>]*>Add a project<\/a>/);
       return new URL(m![1]!.replace(/&amp;/g, "&"));
     };
 
@@ -189,7 +189,7 @@ test.describe("the addresses, built directly", () => {
     // The same token, type and via: the one link the account has, not a second.
     for (const key of ["token_hash", "type", "via"]) expect(add.searchParams.get(key), key).toBe(button.searchParams.get(key));
     expect([...add.searchParams.keys()].sort()).toEqual([...button.searchParams.keys()].sort());
-    expect(gate.text).toContain(`Add an exhbt: ${add.href}`);
+    expect(gate.text).toContain(`Add a project: ${add.href}`);
 
     const own = roadmapReadyEmail({ ...common, fromGate: false });
     expect(addOf(own.html).href).toBe("https://app.exhbt.co.uk/exhbts/new");
@@ -218,7 +218,7 @@ test.describe("Build your exhbt", () => {
     await atSignUp(page, "/exhbts/new", null);
     await createAccount(page, hasTouch, uniqueEmail("hero"));
     await expect(page).toHaveURL(/\/exhbts\/new$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Add a project to your exhbt" })).toBeVisible();
   });
 });
 
@@ -251,7 +251,7 @@ test.describe("from a roadmap", () => {
     await expect(idea).toBeVisible();
     const shown = () => idea.evaluate((el) => (el as HTMLElement).innerText.trim());
     const size = page.viewportSize()!;
-    expect(await shown()).toBe(size.width < 640 ? "Email me a link to add it" : "Email me a link to add it as an exhbt");
+    expect(await shown()).toBe(size.width < 640 ? "Email me a link to add it" : "Email me a link to add it as a project");
     expect(await wordsOf(idea)).toEqual({ measured: true, cutOff: false });
     await page.setViewportSize({ width: 360, height: 780 });
     await expect.poll(shown).toBe("Email me a link to add it");
@@ -260,7 +260,7 @@ test.describe("from a roadmap", () => {
     await expect(page.getByText(/Sign in to add/)).toHaveCount(0);
     await expect(page.getByText(/Create an account to add/)).toHaveCount(0);
     // No form in between: the button sends the email itself, so nothing links to "Email me a link".
-    await expect(page.getByRole("link", { name: /^Email me a link to add it as an exhbt: / })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Email me a link to add it as a project: / })).toHaveCount(0);
 
     // The way back is this idea: the Projects view, the idea named with a check of its title, and its card's anchor.
     const card = ideaItems(page).last();
@@ -290,14 +290,14 @@ test.describe("from a roadmap", () => {
     await expect(chosen.getByRole("heading", { level: 2 })).toHaveText(title);
     await expect(chosen.getByText("You chose this idea.", { exact: true })).toBeVisible();
     await expect(page.getByText("You chose this idea.")).toHaveCount(1);
-    const add = chosen.getByRole("button", { name: /^Add as an exhbt/ });
+    const add = chosen.getByRole("button", { name: /^Add as a project/ });
     await expect(add).toBeInViewport();
     await expect(chosen.getByText("You chose this idea.", { exact: true })).toBeInViewport();
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     // The mark is the card's ink edge too, not the words alone; the other ideas keep the hairline.
     const edge = (l: Locator) => l.locator(":scope > div").evaluate((el) => getComputedStyle(el).borderTopColor);
     expect(await edge(chosen)).toBe("rgb(14, 15, 18)");
-    expect(await edge(page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Add as an exhbt/ }) }).first())).not.toBe("rgb(14, 15, 18)");
+    expect(await edge(page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Add as a project/ }) }).first())).not.toBe("rgb(14, 15, 18)");
 
     // A short phone (360 by 520) and an idea much taller than the screen, as a real one can be: opened afresh, as the
     // email's link is, the line and the button are still on the screen, parked near its foot.
@@ -318,7 +318,7 @@ test.describe("from a roadmap", () => {
     const shortChosen = short.getByRole("listitem").filter({ has: short.locator(`#${ideaAnchor(ideaId)}`) });
     expect(await shortChosen.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(520);
     await expect(shortChosen.getByText("You chose this idea.", { exact: true })).toBeInViewport();
-    await expect(shortChosen.getByRole("button", { name: /^Add as an exhbt/ })).toBeInViewport();
+    await expect(shortChosen.getByRole("button", { name: /^Add as a project/ })).toBeInViewport();
     await short.close();
 
     // "Add as an exhbt" opens the editor on the idea, under the name typed at the gate.
@@ -330,7 +330,7 @@ test.describe("from a roadmap", () => {
 
     // Logged in, What next's "Add an exhbt" opens Add an exhbt itself: there is no link to ask for.
     await page.goto(`${path}?view=next`);
-    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveAttribute("href", "/exhbts/new");
+    await expect(page.locator("#main").getByRole("link", { name: "Add a project", exact: true })).toHaveAttribute("href", "/exhbts/new");
     await expect(page.locator("#main").getByRole("button", { name: /^Email me a link/ })).toHaveCount(0);
 
     // The account took the name typed at the gate (decision 0004), so nothing falls back to the email's first half.
@@ -435,7 +435,7 @@ test.describe("from a roadmap", () => {
     await page.goto(`${path}?view=projects`);
     await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     await expect(ideaButtons(page)).toHaveCount(0);
-    const links = page.getByRole("link", { name: /^Email me a link to add it as an exhbt: / });
+    const links = page.getByRole("link", { name: /^Email me a link to add it as a project: / });
     const link = links.first();
     const title = (await page.getByRole("listitem").filter({ has: links }).first().getByRole("heading", { level: 2 }).innerText()).trim();
     const next = parts(await link.getAttribute("href")).next!;
@@ -445,14 +445,14 @@ test.describe("from a roadmap", () => {
     await atEmailLink(page, next, null);
     // What next has no address to send to either: its Add an exhbt is the plain one.
     await page.goto(`${path}?view=next`);
-    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveAttribute("href", "/exhbts/new");
+    await expect(page.locator("#main").getByRole("link", { name: "Add a project", exact: true })).toHaveAttribute("href", "/exhbts/new");
   });
 
   test("What next, logged out after the gate: one press emails a link that comes back to Add an exhbt; the plans and Max only while payments are open", async ({ page, hasTouch }) => {
     const email = uniqueEmail("next");
     const path = await pastTheGate(page, hasTouch, email);
     const box = page.locator("#main").locator("div.bg-ink");
-    const button = page.locator("#main").getByRole("button", { name: "Email me a link to add an exhbt", exact: true });
+    const button = page.locator("#main").getByRole("button", { name: "Email me a link to add a project", exact: true });
     const max = /adds a custom link for each job you apply to/;
 
     // While nobody can pay: no paid plan named, nothing to see the plans with.
@@ -471,10 +471,10 @@ test.describe("from a roadmap", () => {
     await expect(box.getByText(max)).toBeVisible();
     await expect(page.locator("#main").getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "/pricing");
     // Logged out, Add an exhbt says what it does; there is no plain link to it, and its words fit the ink box.
-    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveCount(0);
+    await expect(page.locator("#main").getByRole("link", { name: "Add a project", exact: true })).toHaveCount(0);
     const size = page.viewportSize()!;
     const shown = () => button.evaluate((el) => (el as HTMLElement).innerText.trim());
-    expect(await shown()).toBe(size.width < 640 ? "Email me a link" : "Email me a link to add an exhbt");
+    expect(await shown()).toBe(size.width < 640 ? "Email me a link" : "Email me a link to add a project");
     expect(await wordsOf(button)).toEqual({ measured: true, cutOff: false });
     await page.setViewportSize({ width: 360, height: 780 });
     await expect.poll(shown).toBe("Email me a link");
@@ -495,12 +495,12 @@ test.describe("from a roadmap", () => {
     const devLink = await atCheckEmail(page, "/exhbts/new", email);
     await press(devLink, hasTouch);
     await page.waitForURL((url) => url.pathname === "/exhbts/new");
-    await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Add a project to your exhbt" })).toBeVisible();
 
     // Logged in now, with payments open: Add an exhbt is the plain link, and See the plans is Billing, where a logged-in
     // person chooses a plan, as it was before this round.
     await page.goto(`${path}?view=next`);
-    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveAttribute("href", "/exhbts/new");
+    await expect(page.locator("#main").getByRole("link", { name: "Add a project", exact: true })).toHaveAttribute("href", "/exhbts/new");
     await expect(button).toHaveCount(0);
     await expect(page.locator("#main").getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "/account/billing");
   });
@@ -533,7 +533,7 @@ test.describe("from a roadmap", () => {
     const chosen = saved.filter({ has: page.locator(`#${anchor}`) });
     await expect(chosen.getByText("You chose this idea.", { exact: true })).toBeVisible();
     await expect(page.getByText("You chose this idea.")).toHaveCount(1);
-    await expect(chosen.getByRole("button", { name: /^Add as an exhbt/ })).toBeInViewport();
+    await expect(chosen.getByRole("button", { name: /^Add as a project/ })).toBeInViewport();
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
     // A check that doesn't match the idea as it is: nothing is marked, and the list is as it was.
@@ -551,7 +551,7 @@ test.describe("from a roadmap", () => {
     await waitForResult(page);
     await page.goto("/dev/emails");
     await press(page.getByRole("link", { name: new RegExp(`^Your roadmap to .*to ${escape(email)}`) }), hasTouch);
-    const href = new URL((await page.frameLocator("iframe").getByRole("link", { name: "Add an exhbt" }).getAttribute("href"))!);
+    const href = new URL((await page.frameLocator("iframe").getByRole("link", { name: "Add a project" }).getAttribute("href"))!);
     expect(href.pathname + href.search).toBe("/exhbts/new");
   });
 
@@ -561,7 +561,7 @@ test.describe("from a roadmap", () => {
     await page.goto("/dev/emails");
     await press(page.getByRole("link", { name: new RegExp(`^Your roadmap to .*to ${escape(email)}`) }), hasTouch);
     const frame = page.frameLocator("iframe");
-    const add = new URL((await frame.getByRole("link", { name: "Add an exhbt" }).getAttribute("href"))!);
+    const add = new URL((await frame.getByRole("link", { name: "Add a project" }).getAttribute("href"))!);
     const see = new URL((await frame.getByRole("link", { name: "See your full roadmap" }).getAttribute("href"))!);
     // On this server the sign-in link is /auth/dev's stand-in; on the live site, /auth/confirm's token (the direct case above).
     expect(add.origin + add.pathname).toBe(see.origin + see.pathname);
@@ -574,7 +574,7 @@ test.describe("from a roadmap", () => {
     const elsewhere = await other.newPage();
     await elsewhere.goto(add.href);
     await elsewhere.waitForURL((url) => url.pathname === "/exhbts/new");
-    await expect(elsewhere.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio" })).toBeVisible();
+    await expect(elsewhere.getByRole("heading", { level: 1, name: "Add a project to your exhbt" })).toBeVisible();
     await other.close();
   });
 });

@@ -186,13 +186,13 @@ test.describe("A section's More", () => {
       exact: true,
     });
     await expect(remove).toHaveAttribute("aria-disabled", "true");
-    await expect(remove).toHaveAccessibleDescription("Your portfolio always shows your work.");
-    await expect(s.getByText("Your portfolio always shows your work.")).toBeVisible();
+    await expect(remove).toHaveAccessibleDescription("Your exhbt always shows your work.");
+    await expect(s.getByText("Your exhbt always shows your work.")).toBeVisible();
     // Off, but still focusable, so its reason is read out with it.
     await remove.focus();
     await expect(remove).toBeFocused();
     await remove.click({ force: true });
-    await expect(said(page)).toHaveText("Your portfolio always shows your work.");
+    await expect(said(page)).toHaveText("Your exhbt always shows your work.");
     expect(await sections(page)).toEqual(["work"]);
     expect(await undoLabel(page)).toBe(null);
     await page.keyboard.press("Escape");
@@ -205,7 +205,7 @@ test.describe("A section's More", () => {
     // A layout from before the work always stayed, with one section left: that one stays too.
     await openEditor(page, withLayout("ph-lone-contact", ["contact"]));
     const s2 = await openMore(page, tools(page, "contact").getByRole("button", { name: "More for Get in touch" }), "Get in touch");
-    await expect(s2.getByRole("button", { name: "Remove Get in touch", exact: true })).toHaveAccessibleDescription("Your portfolio keeps at least one section.");
+    await expect(s2.getByRole("button", { name: "Remove Get in touch", exact: true })).toHaveAccessibleDescription("Your exhbt keeps at least one section.");
   });
 
   test("the band's More holds its exhbt's star, Hide and Open, each with Undo", async ({ page }) => {

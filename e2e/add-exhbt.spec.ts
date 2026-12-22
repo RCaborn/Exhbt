@@ -74,7 +74,7 @@ test.describe("The chooser", () => {
     await page.getByRole("link", { name: ADD.listLink }).click();
     await page.waitForURL(exactly(ADD_EXHBT));
     await expect(page.getByRole("heading", ADD.chooserHeading)).toBeVisible();
-    await expect(page).toHaveTitle(/^Add an exhbt/);
+    await expect(page).toHaveTitle(/^Add a project/);
 
     // What it is: the product's own sentence, the one /what-is-an-exhbt opens with.
     await expect(page.getByText(WHAT_AN_EXHBT_IS)).toBeVisible();
@@ -107,7 +107,7 @@ test.describe("The chooser", () => {
 
     // Where it ends up: the publish step's own sentence, with this person's portfolio address.
     const where = page.getByTestId("where-it-goes");
-    await expect(where).toContainText("Publishing puts this exhbt on your portfolio at");
+    await expect(where).toContainText("Publishing puts this project on your exhbt at");
     await expect(where).toContainText("with its own link to send with applications.");
     await expect(where.getByRole("link")).toHaveAttribute("href", `/p/${username}`);
     // On a plan with a public portfolio nothing says an exhbt stays private.
@@ -120,7 +120,7 @@ test.describe("The chooser", () => {
     await page.waitForURL(exactly(DRAFT_WITH_AI));
     await expect(page.getByRole("heading", SEL.draftHeading)).toBeVisible();
     await expect(page.locator(SEL.draftForm)).toBeAttached();
-    await expect(page.getByRole("button", { name: "Draft my exhbt" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Draft my write-up" })).toBeVisible();
 
     // Write it myself: the layouts, and one of them makes an empty exhbt and opens the editor.
     await page.goBack();
@@ -415,7 +415,7 @@ test.describe("Addresses that skip the chooser", () => {
     await page.getByLabel("Your name, as it shows on the project").fill("Dev Patel");
     await page.getByRole("button", { name: "Join the team" }).click();
     await page.waitForURL(/\/exhbts\?joined=1/);
-    await page.getByRole("button", { name: `Make my own exhbt from ${title}` }).click();
+    await page.getByRole("button", { name: `Make my own version of ${title}` }).click();
     await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit/);
     const mine = idIn(page.url());
 
@@ -427,15 +427,15 @@ test.describe("Addresses that skip the chooser", () => {
     await expect(page.locator(SEL.draftForm)).toBeAttached();
     await expect(page.getByRole("heading", ADD.chooserHeading)).toHaveCount(0);
     // Its way back is to the list, where the teammate's draft is: they came by no chooser.
-    await expect(page.locator("#main").getByRole("link", { name: "Your exhbts", exact: true })).toHaveAttribute("href", "/exhbts");
-    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveCount(0);
+    await expect(page.locator("#main").getByRole("link", { name: "Your projects", exact: true })).toHaveAttribute("href", "/exhbts");
+    await expect(page.locator("#main").getByRole("link", { name: "Add a project", exact: true })).toHaveCount(0);
 
     // An exhbt that can't be drafted into: someone else's goes to a fresh upload form, never the chooser.
     await page.goto(`${ADD_EXHBT}?into=${original}`);
     await page.waitForURL(exactly(DRAFT_WITH_AI));
     await expect(page.getByRole("heading", SEL.draftHeading)).toBeVisible();
     // The upload form's way back is to the chooser (from the review of 26 Nov: it had none).
-    const back = page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true });
+    const back = page.locator("#main").getByRole("link", { name: "Add a project", exact: true });
     await expect(back).toHaveAttribute("href", ADD_EXHBT);
     await back.click();
     await page.waitForURL(exactly(ADD_EXHBT));
@@ -444,7 +444,7 @@ test.describe("Addresses that skip the chooser", () => {
     // ?start=draft is the form too, and the bare address is the chooser, which says the plan is full.
     await page.goto(ADD_EXHBT);
     await expect(page.getByRole("heading", ADD.chooserHeading)).toBeVisible();
-    await expect(page.getByTestId("upgrade-prompt")).toContainText(`Your plan holds ${ENTITLEMENTS.free.exhbts} exhbt`);
+    await expect(page.getByTestId("upgrade-prompt")).toContainText(`Your plan holds ${ENTITLEMENTS.free.exhbts} project`);
   });
 
   test("a roadmap idea's Add as an exhbt opens the editor prefilled, with no chooser on the way", async ({ page }) => {
@@ -463,9 +463,9 @@ test.describe("Addresses that skip the chooser", () => {
     page.on("framenavigated", (frame) => {
       if (frame === page.mainFrame()) seen.push(new URL(frame.url()).pathname);
     });
-    const first = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Add as an exhbt/ }) }).first();
+    const first = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Add as a project/ }) }).first();
     const title = (await first.getByRole("heading", { level: 2 }).innerText()).trim();
-    await first.getByRole("button", { name: /^Add as an exhbt/ }).click();
+    await first.getByRole("button", { name: /^Add as a project/ }).click();
     await page.waitForURL(ADD.editUrl);
     await waitEditor(page);
     await expect(page.locator(SEL.titleField)).toHaveValue(title.slice(0, LIMITS.titleChars));
@@ -478,7 +478,7 @@ test.describe("The plan's rules", () => {
     const username = freshName("addfull");
     expect((await page.request.get(`/dev/portfolio?username=${username}&plan=free&count=1`, { maxRedirects: 0 })).status()).toBe(307);
     await page.goto(`/auth/dev?email=${username}@example.com&next=/exhbts`);
-    const reason = `Your plan holds ${ENTITLEMENTS.free.exhbts} exhbt. Delete one, or move to ${PLAN_NAMES.premium} for ${ENTITLEMENTS.premium.exhbts}.`;
+    const reason = `Your plan holds ${ENTITLEMENTS.free.exhbts} project. Delete one, or move to ${PLAN_NAMES.premium} for ${ENTITLEMENTS.premium.exhbts}.`;
 
     // The list: the upgrade offer stands where "Add an exhbt" would be.
     await expect(page.getByRole("heading", SEL.listHeading)).toBeVisible();
@@ -498,7 +498,7 @@ test.describe("The plan's rules", () => {
     // The upload form refuses as it always did.
     await page.goto(DRAFT_WITH_AI);
     await expect(page.getByRole("alert").filter({ hasText: reason })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Draft my exhbt" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Draft my write-up" })).toHaveCount(0);
   });
 
   test("with no AI drafts left, the first way says so with the form's reason, and Write it myself still works", async ({ page }) => {
@@ -529,7 +529,7 @@ test.describe("The plan's rules", () => {
     // On Free nothing is promised now: the page says where an exhbt goes once published, then the plan rule's own reason.
     await expect(page.getByTestId("where-it-goes")).toHaveCount(0);
     // Before anyone starts: on Free an exhbt stays private.
-    await expect(page.locator("[data-free-private]")).toHaveText(`On ${PLAN_NAMES.free}, an exhbt stays private: only you can see it until you pay to put it online.`);
+    await expect(page.locator("[data-free-private]")).toHaveText(`On ${PLAN_NAMES.free}, a project stays private: only you can see it until you pay to put it online.`);
     await expect(page.locator('[data-where="later"]')).toHaveText(
       `${whereAPublishedExhbtGoes(portfolioHost("yourname"))} Publishing to your own link comes with ${PLAN_NAMES.premium}.`,
     );

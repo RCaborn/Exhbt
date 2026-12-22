@@ -43,7 +43,7 @@ const fail = (error: string, status: number, extra: Record<string, unknown> = {}
 export async function POST(req: Request) {
   if (!isPhase2Enabled()) return fail("Not found", 404);
   const user = await getCurrentUser();
-  if (!user) return fail("Log in to add an exhbt.", 401);
+  if (!user) return fail("Log in to add a project.", 401);
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("That request wasn't complete. Try again.", 400);
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
   const store = getStore();
   const { into } = parsed.data;
   const target = into ? await store.getExhbt(into) : null;
-  if (into && !canDraftInto(target, user.id)) return fail("That exhbt can't be drafted into. Open it and edit it instead.", 409);
+  if (into && !canDraftInto(target, user.id)) return fail("That project can't be drafted into. Open it and edit it instead.", 409);
   const verdict = await draftVerdict(user.id, undefined, into);
   if (!verdict.ok) return fail(verdict.reason, verdict.status, { upgradeTo: verdict.upgradeTo ?? null });
 
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
   } catch (e) {
     // Recorded with its reason and tokens; it doesn't use up a draft.
     await recordAIFailure("exhbt_draft", { userId: user.id }, e);
-    return fail("We couldn't draft your exhbt just now. Your files are saved and it didn't use up a draft: try again in a moment.", 502);
+    return fail("We couldn't draft your write-up just now. Your files are saved and it didn't use up a draft: try again in a moment.", 502);
   }
   await store.logAICall({
     userId: user.id,

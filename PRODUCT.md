@@ -1,10 +1,10 @@
 # Exhbt product context
 
-**What:** A web app that gives graduates a free skills-gap roadmap, then turns their own project work into a portfolio of exhbts (short, checked write-ups with a key-result chart) that hiring managers can scan in 30 seconds. Domain: exhbt.co.uk.
+**What:** A web app that gives graduates a free skills-gap roadmap, then turns their own work into an exhbt, an online portfolio of projects (short, checked write-ups with a key-result chart) that hiring managers can scan in 30 seconds. Domain: exhbt.co.uk.
 
 **Who:**
 - Graduates and final-year students (UK first). They use it on laptops, often on a phone for checking results.
-- Hiring managers. They never sign up; they open a portfolio or per-employer link from an application, usually on a laptop, sometimes a phone, between other tasks.
+- Hiring managers. They never sign up; they open an exhbt or per-employer link from an application, usually on a laptop, sometimes a phone, between other tasks.
 - University careers services. They buy institutional licences and want privacy, accessibility and usage data.
 
 **Promise:** Proof, not claims. AI only structures what the user supplied; it never invents results.

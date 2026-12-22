@@ -21,7 +21,7 @@ export type IntroResult = { intros: string[]; model: string; inputTokens: number
 
 const WORDS = PROFILE_LIMITS.suggestedIntroWords;
 
-const SYSTEM = `You write the opening line of a UK student's or graduate's portfolio page. Someone hiring reads it first, before the person's projects. The person is shown your lines and picks one.
+const SYSTEM = `You write the opening line of a UK student's or graduate's exhbt, their online portfolio. Someone hiring reads it first, before the person's projects. The person is shown your lines and picks one.
 
 Rules:
 - Give three lines, best first. Each is ONE sentence of at most ${WORDS} words. Aim for 8 to 12.

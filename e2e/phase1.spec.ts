@@ -41,8 +41,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(example.getByText(`${portfolioHost("alex-mcneil")}/small-planets`)).toBeVisible();
     await expect(page.locator("#example-portfolio, [data-catalogue]")).toHaveCount(0);
     await expect(page.getByText(/EX·\d/)).toHaveCount(0);
-    await expect(example.getByRole("link", { name: "Open this exhbt" })).toHaveAttribute("href", "/demo/small-planets");
-    await expect(example.getByRole("link", { name: "How an exhbt is put together" })).toHaveAttribute("href", "/what-is-an-exhbt");
+    await expect(example.getByRole("link", { name: "Open this project" })).toHaveAttribute("href", "/demo/small-planets");
+    await expect(example.getByRole("link", { name: "How a project is put together" })).toHaveAttribute("href", "/what-is-an-exhbt");
   });
 
   test("home: an example skills chart, labelled as an example, with its data in a table", async ({ page }) => {
@@ -71,13 +71,13 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
 
   test("demo portfolio: the real portfolio home, and a card opens the full exhbt with its flowchart", async ({ page }) => {
     await page.goto("/demo");
-    await expect(page.getByText("Example portfolio.")).toBeVisible();
+    await expect(page.getByText("Example exhbt.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "Alex McNeil" })).toBeVisible();
     await expect(page.locator("[data-portfolio-home]")).toHaveCount(1);
     await expect(page.getByText(portfolioHost("alex-mcneil"), { exact: true })).toBeVisible();
     await page.getByRole("link", { name: /Can a heat-loss model sharpen next-day forecasts/ }).click();
     await expect(page).toHaveURL(/\/demo\/power-demand$/);
-    await expect(page.getByText("Example exhbt.")).toBeVisible();
+    await expect(page.getByText("Example project.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: /Can a heat-loss model sharpen next-day forecasts/ })).toBeVisible();
     await expect(page.getByRole("list", { name: "Methodology" }).getByRole("listitem")).toHaveCount(5);
   });
@@ -373,8 +373,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     // Logged out after the gate, that address is an account on the live site already (the roadmap email's link made it
     // one), so Add an exhbt emails that address a link to log in with, in one press, and the link comes back to Add an
     // exhbt. Its words say so.
-    await expect(page.locator("#main").getByRole("link", { name: "Add an exhbt", exact: true })).toHaveCount(0);
-    const add = page.locator("#main").getByRole("button", { name: "Email me a link to add an exhbt", exact: true });
+    await expect(page.locator("#main").getByRole("link", { name: "Add a project", exact: true })).toHaveCount(0);
+    const add = page.locator("#main").getByRole("button", { name: "Email me a link to add a project", exact: true });
     const sends = await add.evaluate((b) => {
       const button = b as HTMLButtonElement;
       return [(button.form?.elements.namedItem("email") as HTMLInputElement | null)?.value ?? null, button.value];
@@ -394,7 +394,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(frame.getByText(/second and third/)).toHaveCount(0);
     // The email's own button logs the reader in: Add an exhbt is that same sign-in link, for this
     // address, with only its way on changed to Add an exhbt (e2e/ways-in.spec.ts reads the live site's token).
-    const mailed = new URL((await frame.getByRole("link", { name: "Add an exhbt" }).getAttribute("href"))!);
+    const mailed = new URL((await frame.getByRole("link", { name: "Add a project" }).getAttribute("href"))!);
     const signIn = await frame.getByRole("link", { name: "See your full roadmap" }).getAttribute("href");
     expect(signIn).toContain("/auth/dev?email=");
     expect([mailed.pathname, mailed.searchParams.get("next"), mailed.searchParams.get("email")]).toEqual(["/auth/dev", "/exhbts/new", email]);
@@ -478,9 +478,9 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
      * title), from which that way back is built (e2e/ways-in.spec.ts follows it through).
      */
     const ideaLink = async () => {
-      const button = page.getByRole("button", { name: /^Email me a link to add it as an exhbt: / });
+      const button = page.getByRole("button", { name: /^Email me a link to add it as a project: / });
       const item = page.getByRole("listitem").filter({ has: button }).first();
-      const [email, next] = await item.getByRole("button", { name: /^Email me a link to add it as an exhbt: / }).evaluate((b) => {
+      const [email, next] = await item.getByRole("button", { name: /^Email me a link to add it as a project: / }).evaluate((b) => {
         const el = b as HTMLButtonElement;
         return [(el.form?.elements.namedItem("email") as HTMLInputElement | null)?.value ?? null, el.value];
       });

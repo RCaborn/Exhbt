@@ -38,7 +38,7 @@ import { call, fresh, openEditor, READY as PORTFOLIO_READY, setKind, waitReady a
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 /** The chooser's line while nobody can pay, which Billing and the list of exhbts say too. */
-const FREE_LINE = `On ${PLAN_NAMES.free}, an exhbt stays private: only you can see it.`;
+const FREE_LINE = `On ${PLAN_NAMES.free}, a project stays private: only you can see it.`;
 
 // Several tests open the editor, which a development server is slow to serve the first time; one builds a roadmap.
 test.describe.configure({ timeout: 240_000 });
@@ -150,12 +150,12 @@ test.describe("the exhbt editor", () => {
     await expect(page.getByRole("button", { name: "Review", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Review and publish" }).click();
     const finish = page.locator('dialog[data-sheet="publish"] [data-finish="free"]');
-    await expect(finish.getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeVisible();
+    await expect(finish.getByRole("heading", { level: 2, name: "Saved to your exhbt" })).toBeVisible();
     await expect(finish.getByText("Only you can see it.", { exact: true })).toBeVisible();
     await expect(finish.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
     await expect(priceLinks(page)).toHaveCount(0);
     await expect(finish.getByRole("link")).toHaveCount(1);
-    await expect(finish.getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", `/portfolio?at=${id}`);
+    await expect(finish.getByRole("link", { name: "Back to your exhbt" })).toHaveAttribute("href", `/portfolio?at=${id}`);
   });
 
   test("at the portfolio switch, the finish's Free version says Saving until the server has a change typed just before it opened, then Saved to your portfolio", async ({ page }) => {
@@ -172,7 +172,7 @@ test.describe("the exhbt editor", () => {
     await page.goto(`/auth/dev?email=${encodeURIComponent(`${freshName("claimclosed")}@example.com`)}&next=/portfolio`);
     await waitPortfolioEditor(page);
     // An address can't be had, so the bar's green button is the next building step and the address is in its menu.
-    const bar = page.getByRole("toolbar", { name: "Your portfolio" });
+    const bar = page.getByRole("toolbar", { name: "Your exhbt" });
     await expect(bar.getByRole("button", { name: "Claim your address" })).toHaveCount(0);
     await bar.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("menuitem", { name: "Claim your address", exact: true }).click();
@@ -190,10 +190,10 @@ test.describe("the exhbt editor", () => {
 
   test("an account with no name ticks the confirmation: Confirmed by you while editing, Confirmed in See as a visitor, never a new name for them", async ({ page }) => {
     await page.goto(`/auth/dev?email=${encodeURIComponent(freshEmail("confirmnoname"))}&next=/exhbts`);
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
     // A paid plan, so the publish step has the tick; still no name and no address.
     await page.goto("/dev/plan?plan=premium&next=/exhbts");
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
     await startBlank(page);
     await page.waitForURL(ADD.editUrl);
     await waitReady(page);
@@ -226,7 +226,7 @@ test.describe("the exhbt editor", () => {
       await expect(page.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible({ timeout: 120_000 });
       await waitForResult(page);
       await page.goto(`${new URL(page.url()).pathname}?view=projects`);
-      const add = page.getByRole("button", { name: /^Add as an exhbt/ }).first();
+      const add = page.getByRole("button", { name: /^Add as a project/ }).first();
       await expect(add).toBeVisible({ timeout: 120_000 });
       // On Free the star to save an idea is locked: its upgrade note gives the reason and offers no price (components/roadmap/SaveIdea.tsx).
       await page.getByRole("button", { name: /^Save idea: .*\(locked\)$/ }).first().click();
@@ -243,9 +243,9 @@ test.describe("the exhbt editor", () => {
     await page.goto(`${roadmap}?view=projects`);
     await expect(page.getByRole("heading", { level: 1, name: /^(Projects to close your gaps|Your plan)$/ })).toBeVisible();
     const main = page.locator("#main");
-    const line = main.getByText(`Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${n === 1 ? "it" : "one"} to start another.`, { exact: true });
+    const line = main.getByText(`Your plan holds ${n} ${n === 1 ? "project" : "projects"}. Delete ${n === 1 ? "it" : "one"} to start another.`, { exact: true });
     await expect(line.first()).toBeVisible();
-    await expect(main.getByRole("button", { name: /^Add as an exhbt/ })).toHaveCount(0);
+    await expect(main.getByRole("button", { name: /^Add as a project/ })).toHaveCount(0);
     // One line under each idea: each has its own (locked) star on Free.
     const ideas = await main.getByRole("button", { name: /^Save idea: .*\(locked\)$/ }).count();
     expect(ideas).toBeGreaterThan(0);
@@ -285,7 +285,7 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
     await page.goto("/portfolio?full=1");
     await waitPortfolioEditor(page);
     const alert = page.locator(`${PORTFOLIO_READY} [data-owner="add"]`).getByRole("alert");
-    await expect(alert).toContainText(`Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${n === 1 ? "it" : "one"} to start another.`);
+    await expect(alert).toContainText(`Your plan holds ${n} ${n === 1 ? "project" : "projects"}. Delete ${n === 1 ? "it" : "one"} to start another.`);
     await expect(alert.getByText(/move to/i)).toHaveCount(0);
     await expect(billingLinks(page)).toHaveCount(0);
     await expect(priceLinks(page)).toHaveCount(0);
@@ -301,7 +301,7 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
     await openEditor(page, f);
     const add = page.locator(`${PORTFOLIO_READY} [data-owner="add"]`);
     // A paid plan's exhbts can go live, so no Free line: the full plan's own words, as the list of exhbts says them.
-    await expect(add).toContainText(`Your plan holds ${n} exhbts. Delete one to start another.`);
+    await expect(add).toContainText(`Your plan holds ${n} projects. Delete one to start another.`);
     await expect(add).not.toContainText(FREE_LINE);
     await expect(add.locator("[data-pe-room]")).toHaveText(`${n} of ${n} on ${PLAN_NAMES.premium}`);
     await expect(add.getByText(/move to/i)).toHaveCount(0);
@@ -326,7 +326,7 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
 
   test("a locked look previewed on Free: the line says payments aren't open, with the plans to compare and nothing to buy", async ({ page }) => {
     await freeAtItsLimit(page, "closedlook");
-    await page.getByRole("toolbar", { name: "Your portfolio" }).getByRole("button", { name: "Look" }).click();
+    await page.getByRole("toolbar", { name: "Your exhbt" }).getByRole("button", { name: "Look" }).click();
     const locked = page.locator('[data-look-menu] [data-locked="true"]').first();
     await expect(locked).toBeVisible();
     await locked.getByRole("radio").check();
@@ -357,7 +357,7 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
     await expect(strip).toContainText(`On ${PLAN_NAMES.free} only you can see it.`);
     await expect(strip).not.toContainText("employers will see");
     await strip.getByRole("button", { name: "Skip to your first project" }).click();
-    await expect(strip).toContainText("It sits on your Exhbt as a draft that only you can see.");
+    await expect(strip).toContainText("It sits on your exhbt as a draft that only you can see.");
     await expect(strip).not.toContainText("link of its own");
     // The loading view, drawn on the server, has the same words, so nothing changes as the editor arrives.
     const html = await (await page.request.get("/portfolio")).text();
@@ -386,7 +386,7 @@ test.describe("adding an exhbt and the list", () => {
     await closePayments(page);
     await page.goto("/exhbts");
     const main = page.locator("#main");
-    await expect(main.getByText("Nothing here yet. Your first exhbt will show here.")).toBeVisible();
+    await expect(main.getByText("Nothing here yet. Your first project will show here.")).toBeVisible();
     await expect(page.getByRole("link", { name: ADD.listLink })).toBeVisible();
     // The chooser says the Free line before anyone starts, so nothing here asks about sharing or names a paid plan.
     await expect(page.locator('section[aria-labelledby="preview-only"]')).toHaveCount(0);
@@ -405,7 +405,7 @@ test.describe("adding an exhbt and the list", () => {
     const note = page.locator('section[aria-labelledby="preview-only"]');
     await expect(note.getByRole("heading", { level: 2, name: `Preview only on ${PLAN_NAMES.free}` })).toBeVisible();
     await expect(note.getByTestId("upgrade-prompt")).toContainText(`${PLAN_NAMES.premium} puts them online at your address.`);
-    await above(note, main.getByText("Nothing here yet. Your first exhbt will show here."));
+    await above(note, main.getByText("Nothing here yet. Your first project will show here."));
   });
 
   test("the full list on Free: the exhbt first, then the Free line alone; no move to Premium, and nothing telling them to delete it", async ({ page }) => {
@@ -415,7 +415,7 @@ test.describe("adding an exhbt and the list", () => {
     await closePayments(page);
     await page.goto(`/auth/dev?email=${username}@example.com&next=/exhbts`);
     const main = page.locator("#main");
-    const item = page.getByRole("list", { name: "Your exhbts, in portfolio order" }).getByRole("listitem");
+    const item = page.getByRole("list", { name: "Your projects, in the order on your exhbt" }).getByRole("listitem");
     await expect(item).toHaveCount(n);
     // One line under the exhbt: the chooser's. How many Free holds is said once, above the list; how to make room is
     // said where another is started (the chooser's full screen, checked below).
@@ -450,9 +450,9 @@ test.describe("adding an exhbt and the list", () => {
     expect((await page.request.get(`/dev/portfolio?username=${paid}&plan=premium&count=${holds}`, { maxRedirects: 0 })).status()).toBe(307);
     await closePayments(page);
     await page.goto(`/auth/dev?email=${paid}@example.com&next=/exhbts`);
-    await expect(page.getByRole("list", { name: "Your exhbts, in portfolio order" }).getByRole("listitem")).toHaveCount(holds);
+    await expect(page.getByRole("list", { name: "Your projects, in the order on your exhbt" }).getByRole("listitem")).toHaveCount(holds);
     // A paid plan's exhbts can go live, so there is no Free line; only the full plan's.
-    await expect(page.locator("[data-plan-notes] p")).toHaveText([`Your plan holds ${holds} exhbts. Delete one to start another.`]);
+    await expect(page.locator("[data-plan-notes] p")).toHaveText([`Your plan holds ${holds} projects. Delete one to start another.`]);
     await expect(page.locator("#main").getByText(new RegExp(`\\b${PLAN_NAMES.max}\\b`))).toHaveCount(0);
     await expect(page.getByTestId("upgrade-prompt")).toHaveCount(0);
 
@@ -464,7 +464,7 @@ test.describe("adding an exhbt and the list", () => {
     const n = ENTITLEMENTS.free.exhbts;
     await expect(page.locator("[data-plan-notes] p")).toHaveText([
       FREE_LINE,
-      `Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${have - n + 1} to start another.`,
+      `Your plan holds ${n} ${n === 1 ? "project" : "projects"}. Delete ${have - n + 1} to start another.`,
     ]);
     await expect(page.locator("#main").getByText(new RegExp(`\\b${PLAN_NAMES.premium}\\b`))).toHaveCount(0);
   });
@@ -473,7 +473,7 @@ test.describe("adding an exhbt and the list", () => {
 test.describe("starting another on a full plan", () => {
   /** The rule's reason for a full Free plan while nobody can pay (lib/payments.ts fullWhileClosed): no move up. */
   const n = ENTITLEMENTS.free.exhbts;
-  const MAKE_ROOM = `Your plan holds ${n} ${n === 1 ? "exhbt" : "exhbts"}. Delete ${n === 1 ? "it" : "one"} to start another.`;
+  const MAKE_ROOM = `Your plan holds ${n} ${n === 1 ? "project" : "projects"}. Delete ${n === 1 ? "it" : "one"} to start another.`;
 
   test("the chooser, the layouts and the upload form say how to make room, with no plan offered and nothing withdrawn", async ({ page }) => {
     const username = freshName("closednoroom");
@@ -492,7 +492,7 @@ test.describe("starting another on a full plan", () => {
       await expect(priceLinks(page)).toHaveCount(0);
       // Nothing to start here, and the way back is to the list, where an exhbt is deleted.
       await expect(page.locator("[data-way], [data-layout]")).toHaveCount(0);
-      await expect(main.getByRole("link", { name: "Your exhbts", exact: true })).toHaveAttribute("href", "/exhbts");
+      await expect(main.getByRole("link", { name: "Your projects", exact: true })).toHaveAttribute("href", "/exhbts");
     }
     await axe(page);
     // The upload form's refusal, the same words (lib/drafting.ts).
@@ -500,7 +500,7 @@ test.describe("starting another on a full plan", () => {
     await expect(page.getByRole("alert").filter({ hasText: MAKE_ROOM })).toBeVisible();
     await expect(main.getByText(/move to/i)).toHaveCount(0);
     await expect(main.getByText(PAYMENTS_NOT_OPEN)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Draft my exhbt" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Draft my write-up" })).toHaveCount(0);
 
     // With payments open, as before: the rule's own reason, with its move up.
     expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
@@ -533,7 +533,7 @@ test.describe("starting another on a full plan", () => {
     await page.getByRole("button", { name: "Join the team" }).click();
     await page.waitForURL(/\/exhbts\?joined=1/);
     const team = page.locator("#team-projects");
-    await expect(team.getByText("Your plan is full, so you can't make your own exhbt of this yet.")).toBeVisible();
+    await expect(team.getByText("Your plan is full, so you can't make your own version of this yet.")).toBeVisible();
 
     // Make my own refused (?full=1, app/(app)/team/actions.ts) while payments are closed: how to make room, no plan, and
     // nothing on the page offers a move and withdraws it.
@@ -570,9 +570,9 @@ test.describe("starting another on a full plan", () => {
     await closePayments(page);
     await page.goto("/roadmap/saved");
     const main = page.locator("#main");
-    const room = `Your plan holds ${holds} ${holds === 1 ? "exhbt" : "exhbts"}. Delete ${holds === 1 ? "it" : "one"} to start another.`;
+    const room = `Your plan holds ${holds} ${holds === 1 ? "project" : "projects"}. Delete ${holds === 1 ? "it" : "one"} to start another.`;
     await expect(main.getByText(room, { exact: true })).toHaveCount(1);
-    await expect(main.getByRole("button", { name: /^Add as an exhbt/ })).toHaveCount(0);
+    await expect(main.getByRole("button", { name: /^Add as a project/ })).toHaveCount(0);
     await expect(main.getByRole("link", { name: "See plans" })).toHaveCount(0);
     await expect(main.getByText(/move to/i)).toHaveCount(0);
     await expect(priceLinks(page)).toHaveCount(0);
@@ -597,10 +597,10 @@ test.describe("Billing and pricing", () => {
     await expect(top.locator("p")).toHaveText([PAYMENTS_NOT_OPEN, `${FREE_LINE} See what each plan includes on the pricing page.`]);
     await above(top, page.getByRole("heading", { level: 2, name: `Your plan: ${PLAN_NAMES.free}` }));
     await expect(top.getByRole("link", { name: "pricing page" })).toHaveAttribute("href", "/pricing");
-    const back = top.getByRole("link", { name: "Back to your exhbts" });
+    const back = top.getByRole("link", { name: "Back to your projects" });
     await expect(back).toHaveAttribute("href", "/exhbts");
     // No page at an address nobody can have yet, no Upgrade, nothing to choose; the closed line once.
-    await expect(page.getByRole("heading", { name: "Put your portfolio online" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Put your exhbt online" })).toHaveCount(0);
     await expect(page.getByTestId("portfolio-preview")).toHaveCount(0);
     await expect(page.getByText("This is your page at the address you would get.")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Upgrade" })).toHaveCount(0);
@@ -618,12 +618,12 @@ test.describe("Billing and pricing", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
 
     await back.click();
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
 
     // With payments open, Billing on Free is as it was: the page at the address, Choose a plan below, Upgrade.
     expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
     await page.goto("/account/billing");
-    await expect(page.getByRole("heading", { level: 2, name: "Put your portfolio online" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Put your exhbt online" })).toBeVisible();
     await expect(page.getByText("This is your page at the address you would get. Choose a plan below to publish it.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Upgrade" })).toBeVisible();
     await expect(page.getByRole("button", { name: `Choose ${PLAN_NAMES.premium}` })).toBeVisible();
@@ -637,8 +637,8 @@ test.describe("Billing and pricing", () => {
     await page.goto(`/auth/dev?email=${encodeURIComponent(`${freshName("closedbillpf")}@example.com`)}&next=/account/billing`);
     const top = page.locator("[data-free-closed]");
     await expect(top.locator("p").first()).toHaveText(PAYMENTS_NOT_OPEN);
-    await expect(top.getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", "/portfolio");
-    await expect(page.getByRole("link", { name: "Back to your exhbts" })).toHaveCount(0);
+    await expect(top.getByRole("link", { name: "Back to your exhbt" })).toHaveAttribute("href", "/portfolio");
+    await expect(page.getByRole("link", { name: "Back to your projects" })).toHaveCount(0);
   });
 
   test("pricing: the plans and prices stay, each paid plan says payments aren't open, nothing goes to Billing, and Free offers to start", async ({ page }) => {
@@ -708,7 +708,7 @@ test.describe("Billing and pricing", () => {
     await page.goto("/pricing");
     await expect(page.getByRole("heading", { level: 1, name: "Pricing" })).toBeVisible();
     expect(await freeCardLinks()).toEqual(loggedOut);
-    await expect(page.getByRole("link", { name: "Back to your exhbts" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Back to your projects" })).toHaveCount(0);
     await expect(page.locator('section[aria-labelledby="tier-free"]').getByRole("link", { name: "Start free" })).toHaveAttribute("href", "/login/new");
     await expect(priceLinks(page)).toHaveCount(0);
 
