@@ -12,7 +12,7 @@ import { formatOf } from "@/lib/exhbt/formats";
 import { misquoted, normaliseNumber, unverifiedNumbers } from "@/lib/exhbt/verify";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
-import { recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
+import { FAILURE_EVENT, recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
 import { canDraftInto } from "@/lib/team";
 
 /**
@@ -102,17 +102,25 @@ export async function POST(req: Request) {
   };
   const id = target ? target.id : await store.createExhbt(user.id, doc);
   if (target) await store.saveExhbtDraft(id, user.id, doc);
-  await store.logEvent("exhbt_drafted", user.id, { exhbtId: id, model: result.model, unverified: unverified.length, files: fileIds.length });
+  // The claim marks this request's own event, so that one, and never another request's, is what a refusal below gives back.
+  const claim = crypto.randomUUID();
+  await store.logEvent("exhbt_drafted", user.id, { exhbtId: id, model: result.model, unverified: unverified.length, files: fileIds.length, claim });
 
   // The draft limit race: two requests can both pass the check above while the AI works. Now
   // this draft is saved and counted, check again and, if it went over (drafts or exhbts), take
-  // it back. Fail closed: when two race at the limit, both are refused and the person tries
+  // it back. Fail closed: when two race at the limit, both can be refused and the person tries
   // again. Files are attached only after this, so a refusal leaves their uploads for the retry.
   const after = await draftVerdict(user.id, id, into);
   if (!after.ok) {
     // Drafting into an existing exhbt puts back what it held; a new one is taken back.
     if (target) await store.saveExhbtDraft(id, user.id, target.doc);
     else await store.deleteExhbt(id, user.id);
+    // Nothing was kept, so it isn't counted: left on the record, two requests that crossed used up Free's one draft and
+    // left the person with none. The AI had answered, so it counts towards the day's limit on calls that came to nothing.
+    await store.returnEvent("exhbt_drafted", user.id, claim);
+    await store.logEvent(FAILURE_EVENT.exhbt_draft, user.id, { feature: "exhbt_draft", reason: "crossed", inputTokens: 0, outputTokens: 0, ipHash: user.id });
+    const now = await draftVerdict(user.id, undefined, into);
+    if (now.ok) return fail("Two drafts were being written at once, so neither was kept. It didn't use up a draft: try again.", 409);
     return fail(after.reason, after.status, { upgradeTo: after.upgradeTo ?? null });
   }
   if (fileIds.length) await store.attachFiles(user.id, id, fileIds);
