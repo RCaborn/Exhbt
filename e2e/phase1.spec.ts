@@ -1,9 +1,10 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator } from "@playwright/test";
 import { ROADMAP_INPUT_MAX } from "../lib/ai/schemas";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
 import { chosenNext } from "../lib/roadmap/chosen";
-import { buildRoadmap, CV_WITH_CONTACT, expectStep, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult } from "./helpers";
+import { buildRoadmap, CV_WITH_CONTACT, expectStep, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult, withoutFinish } from "./helpers";
 
 test.describe("Phase 1: from the home page to a roadmap", () => {
   test("the home hero goes to building an exhbt, by way of Create an account", async ({ page }) => {
@@ -220,6 +221,29 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await waitForResult(page);
     const base = page.url().split("?")[0];
     const radar = () => page.locator("figure");
+    // A box from the top of the page, once the faces are in: [left, top, width, height].
+    const box = (l: Locator) =>
+      l.evaluate(async (el) => {
+        await document.fonts.ready;
+        const r = el.getBoundingClientRect();
+        return [r.x, r.y + scrollY, r.width, r.height];
+      });
+    // On a laptop the roadmap puts both lists in a column beside the chart (SkillRadar's layout "beside").
+    const listsBeside = async () => {
+      const [x, , width] = await box(radar());
+      for (const name of ["Level up next", "In the bag"]) expect((await box(page.getByRole("list", { name })))[0], name).toBeGreaterThanOrEqual(x + width);
+    };
+    // The plot box's width, the plot's share of it across, and any axis label whose box runs out of it.
+    const plot = () =>
+      radar()
+        .locator(":scope > div[aria-hidden]")
+        .evaluate(async (el) => {
+          await document.fonts.ready;
+          const b = el.getBoundingClientRect();
+          const out = (r: DOMRect) => r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5;
+          const outside = [...el.querySelectorAll<HTMLElement>("[data-axis]")].filter((l) => out(l.getBoundingClientRect())).map((l) => l.dataset.axis);
+          return { width: b.width, share: el.querySelector("svg")!.getBoundingClientRect().width / b.width, outside };
+        });
 
     // Before the details gate there is no plan to look at, so no switch: Now only.
     // Development placeholder roadmap: the job asks 4, 3, 3, 2, 2, 1. SQL shows some evidence (1), Excel and Data visualisation none.
@@ -240,6 +264,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
       "Statistics",
       "Dashboards (Power BI or Tableau)",
     ]);
+    await listsBeside();
     // No numbers on the chart: the levels live in the hidden table only.
     await expect(page.locator("figure").getByText(/\b(now|job|you) \d\b|\d → \d/)).toHaveCount(0);
 
@@ -254,22 +279,47 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(both.getByRole("row", { name: "SQL 1 of 4 4 of 4 4 of 4" })).toBeAttached();
     await expect(both.getByRole("row", { name: "Excel 0 of 4 3 of 4 3 of 4" })).toBeAttached();
     await expect(both.getByRole("row", { name: "Data visualisation 0 of 4 0 of 4 3 of 4" })).toBeAttached();
+    // Beside its lists the chart's box is no longer held to 30rem (480px) but fills its column, and the ring and the labels'
+    // room grow with it by the shares Home uses: the plot is 0.47 of the box across, and every label stays inside the box.
+    const wide = await plot();
+    expect(wide.width).toBeGreaterThan(480);
+    expect(Math.abs(wide.share - 0.47), `plot share ${wide.share}`).toBeLessThanOrEqual(0.01);
+    expect(wide.outside).toEqual([]);
+    await listsBeside();
+    // Pressing After, then Now, changes what the card shows and never its box, nor where the gaps list under the chart sits.
+    const gapsList = page.getByRole("list", { name: "Gaps to close" });
+    const still = async () => [await box(gapsList.locator("xpath=..")), await box(gapsList)];
+    const rest = await still();
     await page.getByRole("button", { name: "After the projects" }).click();
     await expect(page.getByText("If you do the suggested projects.")).toBeVisible();
     expect(await listItems(page.getByRole("list", { name: "Level up next" }))).toEqual(["Data visualisation"]);
     expect(await listItems(page.getByRole("list", { name: "In the bag" }))).toEqual(["Python or R", "SQL", "Excel", "Statistics", "Dashboards (Power BI or Tableau)"]);
+    expect(await still()).toEqual(rest);
+    // Gaps with After pressed passes the same scan as the rest of the site (e2e/a11y.spec.ts scans Gaps before the gate,
+    // where there is no switch): the satin finish off so contrast is measured, once the switch's fades have ended.
+    await withoutFinish(page);
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity), undefined, { timeout: 10_000 });
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join("; ")}`)).toEqual([]);
+    await page.getByRole("button", { name: "Now" }).click();
+    await expect(page.getByRole("button", { name: "Now" })).toHaveAttribute("aria-pressed", "true");
+    expect(await still()).toEqual(rest);
 
     // The Projects page has no second radar, just a way back to this one.
     await page.goto(`${base}?view=projects`);
     await expect(page.locator("figure")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "See what these projects do for your skills" })).toBeVisible();
 
-    // The chart doesn't widen the page on a small phone.
+    // The chart doesn't widen the page on a small phone, its lists go back under it, and it keeps the same shares.
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`${base}?view=gaps`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(overflow).toBe(false);
+    const [, chartTop, , chartHeight] = await box(radar());
+    expect((await box(page.getByRole("list", { name: "Level up next" })))[1]).toBeGreaterThanOrEqual(chartTop + chartHeight);
+    const narrow = await plot();
+    expect(Math.abs(narrow.share - 0.47), `plot share ${narrow.share}`).toBeLessThanOrEqual(0.01);
   });
 
   test("pricing shows Free, Plus and Pro, each paid tier with its own waitlist", async ({ page }) => {

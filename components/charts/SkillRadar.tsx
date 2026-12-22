@@ -14,7 +14,8 @@ import { groupsFor, statesFor, youLevel, type RadarSkill, type RadarView } from 
  *    exist, where they would take you. Without JS (or before it loads) it shows Now.
  *
  * Every axis is marked for the view shown: a green tick when you meet the job, an ink arrow-up when
- * you are below it. The two lists under the chart (SkillHighlights) name every skill in each group.
+ * you are below it. Two lists (SkillHighlights) name every skill in each group: under the chart, or
+ * beside it on the roadmap's Gaps from 64rem (`layout`).
  *
  * No numbers are printed (Rory, 9 Nov 2026): the levels are AI estimates, and figures would suggest
  * more precision than they have. The meaning is carried in words, and a visually hidden table holds
@@ -42,6 +43,13 @@ type Props = {
   showAfter: boolean;
   /** Where the skills and levels come from. Always shown. */
   note: string;
+  /**
+   * "stacked", the default (Home): the lists under the chart. "beside" (the roadmap's Gaps, which has the card's
+   * width to itself): from 64rem the lists take a column beside the chart and the chart's box fills the rest, so the
+   * same shares draw the ring a little larger and give each label a little more room; the labels' type stays the same
+   * size. Below 64rem it is stacked. The layout is [data-radar="beside"] in app/globals.css.
+   */
+  layout?: "stacked" | "beside";
 };
 
 const VIEW_LABEL: Record<RadarView, string> = { now: "Now", after: "After the projects" };
@@ -90,7 +98,7 @@ function Room({ text, room, block = false }: { text: string; room: string; block
   );
 }
 
-export function SkillRadar({ title, skills, showAfter, note }: Props) {
+export function SkillRadar({ title, skills, showAfter, note, layout }: Props) {
   const id = useId();
   const [view, setView] = useState<RadarView>("now");
   // The switch needs JS, so it only appears once the page has hydrated.
@@ -137,7 +145,8 @@ export function SkillRadar({ title, skills, showAfter, note }: Props) {
   const youStyle = { fill: SERIES_LIGHT, stroke: "var(--color-surface)", strokeWidth: 1.5, vectorEffect: "non-scaling-stroke" } as const;
 
   return (
-    <div>
+    // Stacked, the root has no attribute at all, so Home's chart is drawn as it was.
+    <div data-radar={layout === "beside" ? layout : undefined}>
       {showAfter && (
         <div className="min-h-9" data-hydrated={ready}>
           {ready && (
