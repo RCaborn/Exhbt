@@ -34,7 +34,7 @@ import {
  * Graphs, pictures, links and the figure from the person's report, edited on the page (decisions
  * 0025 and 0026, agent J's): a graph's figures in a side sheet with the graph redrawing behind it; a
  * picture's description under it; the picked figure's label, its tick and its strip; a link's "Web
- * address"; "Take a figure from my report" when nothing was picked; and the drafted chart put back
+ * address"; "Take a figure from my report" when nothing was picked; and the drafted graph put back
  * once the report's own graph has gone. Drafts use the placeholder AI and e2e/fixtures/report-with-chart.pdf
  * (three pages of text and a bar chart on page 3), as e2e/auto-figure.spec.ts does.
  */
@@ -420,7 +420,7 @@ test.describe("take a figure from my report", () => {
   });
 });
 
-test.describe("the drafted chart, put back", () => {
+test.describe("the drafted graph, put back", () => {
   test("not while the report's graph is on the page; after it is removed and the findings rewritten, Put it back returns it with its numbers to check, and the stored doc never held it meanwhile", async ({ page }) => {
     test.setTimeout(180_000);
     // The placeholder AI adds a worked-out total to its graph: a number the report doesn't have.
@@ -440,7 +440,7 @@ test.describe("the drafted chart, put back", () => {
     await frame(page, image.id).hover();
     await frame(page, image.id).locator('[data-tool="remove"]').click();
     await expect(offer).toBeVisible();
-    await expect(offer).toContainText("The chart drafted from your numbers is kept.");
+    await expect(offer).toContainText("The graph drafted from your numbers is kept.");
     await waitSaved(page, id);
     expect((await readStored(page, id)).working.sections.some((s) => s.kind === "graph")).toBe(false);
 
@@ -465,7 +465,7 @@ test.describe("the drafted chart, put back", () => {
     expect(now.sections[now.sections.indexOf(g) - 1]!.kind).toBe("findings");
     // The worked-out total is in the numbers to check again.
     expect((now.unverified ?? []).map(normaliseNumber)).toContain(normaliseNumber(String(total)));
-    expect(await page.evaluate(() => window.__exhbtEditor!.undoLabel())).toBe("put the drafted chart back");
+    expect(await page.evaluate(() => window.__exhbtEditor!.undoLabel())).toBe("put the drafted graph back");
     await expect(frame(page, g.id).getByRole("button", { name: /^Edit figures: / })).toBeFocused();
     await waitSaved(page, id);
     expect((await readStored(page, id)).working.sections.some((s) => s.kind === "graph")).toBe(true);

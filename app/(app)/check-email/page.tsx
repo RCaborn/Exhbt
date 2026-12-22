@@ -43,7 +43,7 @@ export default async function CheckEmail({
           </p>
         )}
         <p className="hint mt-6">
-          Didn&rsquo;t get it? Check spam, or{" "}
+          If it hasn&rsquo;t arrived, check spam, or{" "}
           <Link href={emailLinkHref(next, address)} className="link">we can send a new link</Link>.
         </p>
         <p className="hint mt-3">

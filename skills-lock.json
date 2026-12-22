@@ -5,13 +5,19 @@
       "source": "jalaalrd/anti-ai-slop-writing",
       "sourceType": "github",
       "skillPath": "skills/anti-ai-slop-writing/SKILL.md",
-      "computedHash": "894339ca94325115c37cb7be1f703cee6fd2d840d3971b765e0db7f3613c4fa9"
+      "computedHash": "b9946a2922119b628cd2c611934e9ecbfaedc09df4a0e49bad95b7baff5faa4c"
     },
     "design-taste-frontend": {
       "source": "Leonxlnx/taste-skill",
       "sourceType": "github",
       "skillPath": "skills/taste-skill/SKILL.md",
       "computedHash": "23b3930015c478034b222e1a015da03a962c8ab48aee9fb4f3f69d977034feaa"
+    },
+    "no-ai-slop": {
+      "source": "petergyang/no-ai-slop",
+      "sourceType": "github",
+      "skillPath": "skills/no-ai-slop/SKILL.md",
+      "computedHash": "b8a803bc5149f9be7fe0520ea722156078af95499d631d2c59d115eb86dc0b18"
     },
     "web-design-engineer": {
       "source": "ConardLi/garden-skills",

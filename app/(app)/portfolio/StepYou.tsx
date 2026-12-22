@@ -40,7 +40,7 @@ export function StepYou({
     setSuggesting(false);
     if (!r.ok) return setSuggestNote({ text: r.error, error: true });
     set("bio", r.intro, "Suggested an intro");
-    setSuggestNote({ text: "Here’s a start, written only from what you’ve told us. Change anything that isn’t how you’d say it.", error: false });
+    setSuggestNote({ text: "Written only from what you’ve told us. Change anything that isn’t how you’d say it.", error: false });
   }
 
   const input = (key: Exclude<ProfileField, "bio">, { "aria-describedby": more, ...extra }: React.InputHTMLAttributes<HTMLInputElement> = {}) => (

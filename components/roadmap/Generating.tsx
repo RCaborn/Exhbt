@@ -9,8 +9,10 @@ type Status = "working" | "slow" | "failed";
 /**
  * Shown while a roadmap is being written. Asks the server to generate (idempotent),
  * then refreshes into the result. Failure offers a retry; the answers are kept.
+ * `emailing`: we hold an address for this roadmap, so a copy is emailed once it's written (lib/roadmap-service.ts).
+ * Logged out, the address is only asked for after this screen, so it says nothing about email.
  */
-export function Generating({ id, role }: { id: string; role: string }) {
+export function Generating({ id, role, emailing }: { id: string; role: string; emailing: boolean }) {
   const router = useRouter();
   const [status, setStatus] = useState<Status>("working");
   const [attempt, setAttempt] = useState(0);
@@ -50,9 +52,8 @@ export function Generating({ id, role }: { id: string; role: string }) {
           </>
         ) : (
           <>
-            <p className="text-sm font-semibold text-graphite">Building your roadmap</p>
-            <h1 className="mt-3">
-              Mapping the road to <span className="highlight">{role.length > 70 ? `${role.slice(0, 67).trimEnd()}…` : role}</span>
+            <h1>
+              Building your roadmap to <span className="highlight">{role.length > 70 ? `${role.slice(0, 67).trimEnd()}…` : role}</span>
             </h1>
             <div className="mt-8 h-2 overflow-hidden rounded-full bg-wash" role="progressbar" aria-label="Building your roadmap" aria-busy="true">
               <span className="block h-full w-1/3 rounded-full bg-jade motion-safe:animate-[indeterminate_1.6s_ease-in-out_infinite]" />
@@ -60,9 +61,9 @@ export function Generating({ id, role }: { id: string; role: string }) {
             <p className="mt-6 text-graphite">
               {status === "slow"
                 ? "Still working. Longer answers take a little more time."
-                : "Reading your answers and comparing them with the job. Usually under a minute. Your project ideas are written right after, in the background."}
+                : "Reading your answers and comparing them with the job. Usually under a minute."}
             </p>
-            <p className="hint mt-2">We&rsquo;ll also email you a copy.</p>
+            {emailing && <p className="hint mt-2">We&rsquo;ll also email you a copy.</p>}
           </>
         )}
       </div>

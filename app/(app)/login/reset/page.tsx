@@ -14,8 +14,8 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
       picture={false}
       lead={
         sent
-          ? "If an account uses that address, we’ve sent a link to set a password. It works for one hour. After that, log in with the password."
-          : "If you already have an account, we’ll email you a link to choose a password. You only need this once."
+          ? "If an account uses that address, we’ve sent a link to set a password. It works for one hour."
+          : "If you already have an account, we’ll email you a link to choose a password."
       }
     >
       {sent ? (

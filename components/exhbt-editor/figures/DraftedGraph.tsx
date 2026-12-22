@@ -12,7 +12,7 @@ import { useEnv, useRuntime } from "../context";
 import { useDoc, useStoreInternal } from "../store";
 
 /*
- * "Put back the chart drafted from your numbers" (decisions 0025 and 0026, "The key visual"): a quiet
+ * "The graph drafted from your numbers is kept. Put it back" (decisions 0025 and 0026, "The key visual"): a quiet
  * line under the page. When a figure from the person's report took the place of the graph the draft
  * drew, that graph was kept with the AI version. Once the report's own graph or table is off the page
  * (removed, say, because it isn't theirs to share), and the exhbt has no graph, the line offers it
@@ -91,10 +91,10 @@ function PutBack() {
         added.id = ins.id;
         const sections = ins.doc.sections.map((s) => (s.id === ins.id && s.kind === "graph" ? { ...s, chart: r.chart } : s));
         return { ...ins.doc, sections, unverified: mergeUnverified(ins.doc.unverified ?? [], r.flags) };
-      }, "put the drafted chart back");
+      }, "put the drafted graph back");
       if (!added.id) return setError("There's no room for a graph in this layout.");
       const n = r.flags.length;
-      uiApi.say(`The drafted chart is back.${n ? ` Check the ${n === 1 ? "number" : `${n} numbers`} flagged at the top.` : ""}`);
+      uiApi.say(`The drafted graph is back.${n ? ` Check the ${n === 1 ? "number" : `${n} numbers`} flagged at the top.` : ""}`);
       // This line goes with it: the cursor goes to the graph's "Edit figures".
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
@@ -113,7 +113,7 @@ function PutBack() {
   return (
     <div className="xe-fig-drafted" data-edit-only data-testid="drafted-graph">
       <p>
-        The chart drafted from your numbers is kept.{" "}
+        The graph drafted from your numbers is kept.{" "}
         <button type="button" className="xe-fig-chip" disabled={busy} onClick={() => void putBack()}>
           {busy ? "Putting it back…" : "Put it back"}
         </button>

@@ -81,9 +81,9 @@ export const MARKETING_PAGES: Record<MarketingKey, MarketingPage> = {
   // The example portfolio, under a real name with made-up work (decision 0038): kept out of search, with /demo/<slug>.
   demo: {
     path: "/demo",
-    title: "Demo portfolio",
+    title: "Example portfolio",
     description: "An example portfolio, to show what an employer sees. Alex McNeil and the physics degree are real; everything else is made up.",
-    card: { headline: "A demo portfolio", sub: "What an employer sees. The projects and numbers are made up." },
+    card: { headline: "An example portfolio", sub: "What an employer sees. The projects and numbers are made up." },
     noindex: true,
   },
   "legal-privacy": {

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { CONTACT_EMAIL } from "../lib/business";
 import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 
 /**
@@ -33,7 +34,7 @@ test.describe("Project ideas: loading and failure", () => {
     await roadmapWith(page, "[ideas-delay=9000]");
     await unlockProjects(page, { email: uniqueEmail("slow") });
 
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     await expect(pendingBox(page)).toBeVisible();
     await expect(pendingBox(page).getByText("Matching projects to your gaps")).toBeVisible();
     await expect(page.getByText(NOTHING)).toHaveCount(0);
@@ -155,6 +156,8 @@ test.describe("Project ideas: loading and failure", () => {
       await expect(spoken(page)).toHaveText("");
     }
     await expect(failure(page)).toContainText("tried a few times");
+    // Nothing starts the count again, so the way on is to write to us.
+    await expect(failure(page).getByRole("link", { name: CONTACT_EMAIL })).toHaveAttribute("href", `mailto:${CONTACT_EMAIL}`);
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   });
 

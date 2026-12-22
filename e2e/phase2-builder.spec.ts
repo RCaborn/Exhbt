@@ -165,7 +165,7 @@ test.describe("Build your portfolio", () => {
     const before = await intro.inputValue();
     await page.getByLabel(/What you’re looking for/).fill("Graduate data roles in the NHS");
     await page.getByRole("button", { name: "Suggest an intro" }).click();
-    await expect(page.getByText("written only from what you’ve told us")).toBeVisible();
+    await expect(page.getByText("Written only from what you’ve told us")).toBeVisible();
     const suggested = await intro.inputValue();
     expect(suggested).not.toBe(before);
     expect(countWords(suggested)).toBeLessThanOrEqual(PROFILE_LIMITS.introWords);

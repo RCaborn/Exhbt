@@ -40,7 +40,7 @@ const NOTE = "Example: Alex is real, but the target job and these levels are mad
 const RADAR_TITLE = "Alex, against a graduate data scientist job";
 
 /**
- * "Not sure what to make? Build your roadmap." (decision 0033, beat six): the way in for someone with
+ * "Build your roadmap if you're not sure what to make." (decision 0033, beat six): the way in for someone with
  * nothing to show yet. The real radar beside the real way into the builder, the job field (StartForm).
  * Its button is ink: the page's one mint action is the hero's.
  */
@@ -50,7 +50,7 @@ export function SkillsGapExample() {
       <div className="mx-auto grid max-w-[72rem] gap-12 px-4 py-20 sm:px-8 lg:grid-cols-2 lg:items-center lg:gap-12 lg:py-28">
         <div>
           <Heading level={2} type="display-2" id="gaps-example">
-            Not sure what to make? Build your roadmap.
+            Build your roadmap if you&rsquo;re not sure what to make.
           </Heading>
           <Text as="p" display="block" type="large" color="secondary" className="mt-5 max-w-[34rem]">
             Free. Say which job you want and see what it asks for and where you stand, with no account. For the

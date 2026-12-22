@@ -18,5 +18,5 @@ export const SKILLS_SOURCE_NOTE = JOBS_DATASET_LOADED
   : "Skills picked by AI. Levels estimated from what you told us.";
 
 export const SOURCING_LINE = JOBS_DATASET_LOADED
-  ? `We’ve read ${roles.toLocaleString("en-GB")} UK job profiles so you don’t have to.`
+  ? `The skills come from ${roles.toLocaleString("en-GB")} UK job profiles.`
   : "The skills come from the job you describe, picked by AI.";
