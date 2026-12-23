@@ -71,8 +71,8 @@ export default async function BuildPortfolioPage({ searchParams }: { searchParam
   // "Hide this" on the first-run strip, read here so neither the loading view nor the editor draws it.
   const kept = await cookies();
   const stripHidden = stripHiddenFor(kept.get(STRIP_COOKIE)?.value, user.id);
-  // The note about the new names (lib/new-names.ts). In development only where the address asks for it (?names=1), because
-  // nearly every made-up person the tests sign in has old projects.
+  // The note about the new names (lib/new-names.ts), read here for the same reason. In development it shows only where the
+  // address asks for it (?names=1), because nearly every made-up person the tests sign in has old projects.
   const told = stripHiddenFor(kept.get(NAMES_COOKIE)?.value, user.id) || (process.env.NODE_ENV !== "production" && !asked.names);
   const namesNote = data.knewOldNames && !told;
   // Whether anyone can pay, for the bar's one green button: the editor is drawn in the browser, which cannot read it.

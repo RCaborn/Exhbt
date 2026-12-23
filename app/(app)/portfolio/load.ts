@@ -134,7 +134,7 @@ export type PortfolioData = {
   admin: boolean;
   /** They had a project before the new names went live, so the old ones are the ones they know (lib/new-names.ts). */
   knewOldNames: boolean;
-  /** Those people, until they close the note in this browser (its cookie, read by page.tsx). */
+  /** Those people, until they close the note about it in this browser (its cookie, read by page.tsx; components/portfolio-editor/bar/strip.tsx). */
   namesNote?: boolean;
   /** The person hid the first-run strip in this browser (its cookie, read by page.tsx; components/portfolio-editor/bar/strip.tsx). */
   stripHidden?: boolean;
