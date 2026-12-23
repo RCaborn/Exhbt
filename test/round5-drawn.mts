@@ -133,7 +133,7 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
 /* 6. Every value as its source writes it. */
 {
   const bad: string[] = [], has = (id: string, w: number, want: string[], not?: RegExp) => { const T = words(at(G[id]!, w)).map((t) => t.t), left = [...T]; for (const v of want) { const k = left.indexOf(v); if (k < 0) bad.push(`${id} at ${w}: no "${v}" in ${T.join(" | ")}`); else left.splice(k, 1); } if (not && T.some((t) => not.test(t))) bad.push(`${id} at ${w}: ${T.find((t) => not.test(t))}`); };
-  for (const w of [340, 720]) { has("s12", w, ["600+", "600+", "<0.1", "95.5", "480"]); has("s05", w, ["3.1", "8.6", "4,120", "5.0"]); has("s13", w, ["\u22121.8%", "\u22123.0%", "\u221212.4%", "6.5%"], /(?<!\u2212)\b12\.4%/); has("s14", w, ["9.1%", "4.0%", "1.8%"], /[\u2212-]\d/); }
+  for (const w of [340, 720]) { has("s12", w, ["600+ N", "600+ N", "<0.1", "95.5", "480"]); has("s05", w, ["3.1", "8.6", "4,120", "5.0"]); has("s13", w, ["\u22121.8%", "\u22123.0%", "\u221212.4%", "6.5%"], /(?<!\u2212)\b12\.4%/); has("s14", w, ["9.1%", "4.0%", "1.8%"], /[\u2212-]\d/); }
   is("6. values are printed as the source writes them, with a minus only where the measure doesn't already say loss", !bad.length, bad.slice(0, 5).join("\n     "));
 }
 

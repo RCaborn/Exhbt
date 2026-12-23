@@ -134,7 +134,7 @@ export function plural(w: string, n: number): string {
   return oddPlural(w) ? oddPlural(w)! : /(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /person$/.test(w) ? w.replace(/person$/, "people") : `${w}s`;
 }
 /** What the ticks and the tall lines are, each by what it marks and never by its colour, which is the theme's to choose: said under the graph where there is room, and one press away where there isn't. */
-export const TICKS = /^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) )/;
+export const TICKS = /^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) |(?:Small dots|Dots) are )/;
 /** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
 const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
 /** How many steps the lines under a graph can be cut by. */
@@ -157,6 +157,8 @@ export function unit(text: string, u?: string): string {
 export const lineIs = (name: string, line: "upright line" | "line across") => `${name.charAt(0).toUpperCase()}${name.slice(1)} (the ${line})`;
 /** Whether a unit is said once, on the scale's name, and not again at every number: letters are ("ms", "°C"), and a sign (%, £, an angle's °) stays with each number. */
 export const lettered = (u?: string): u is string => !!u && !/^[%£$€°]$|^£/.test(u);
+/** A unit in letters short enough to stand beside the numbers that matter most: "335 ms". The rest have it on their scale. */
+export const brief = (u?: string): u is string => lettered(u) && u.length <= 7 && !/\s/.test(u);
 /** "31 weeks" as "31", beside a scale that has said weeks. */
 export const bared = (t: string, u?: string) => (u && t.length > u.length && t.endsWith(u) ? t.slice(0, -u.length).trimEnd() : t);
 /** A scale's name without the sign that every number beside it has already: "Daylight factor, %" over 1.3% is "Daylight factor". "% of images correct" is a name and stays. */
