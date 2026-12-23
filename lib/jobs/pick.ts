@@ -69,3 +69,12 @@ export function publicPicks(picks: readonly ({ exhbtId: string } & PickExtras)[]
     }),
   );
 }
+
+/** One of the student's matches, for them to check: `on` is whether the page prints it now. */
+export type OwnMatch = { id: string; asks: string; by: string | null; on: boolean };
+/** Every match the page could print, in its order. The student alone is shown them (components/portfolio-editor/jobs/MatchList.tsx). */
+export function ownMatches(picks: readonly ({ exhbtId: string } & PickExtras)[], projects: Readonly<Record<string, Shown | undefined>>): OwnMatch[] {
+  const all = pairsNow(picks, projects);
+  const on = new Set(printed(all, Object.fromEntries(picks.map((p) => [p.exhbtId, p.yes]))).map((m) => m.id));
+  return all.flatMap(({ id, asks, by }) => (asks === null ? [] : [{ id, asks, by, on: on.has(id) }]));
+}

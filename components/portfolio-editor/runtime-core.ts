@@ -50,6 +50,9 @@ export function takeFocus(el: HTMLElement | null | undefined): void {
   if (el?.isConnected && document.activeElement !== el) el.focus({ preventScroll: true });
 }
 
+/** What gives a sheet's opener the focus back: the bar's heading, if the opener was the green button and that has made way for a change that isn't saved (bar/EditorBar.tsx). */
+const backTo = (opener: HTMLElement): HTMLElement => (opener.closest("[hidden]") && document.getElementById("pe-heading")) || opener;
+
 /** Where a job link's intro is, as a path: its problem is shown there, and "Show me" goes there. */
 export const jobIntroPath = (id: string): HomePath => `job.${id}.intro`;
 
@@ -81,7 +84,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
   /** Each path's problem, the portfolio's and the job links', kept apart and shown together. */
   let pageIssues = issuesOf(initial);
   let jobIssues = jobIssuesOf(initialJobs);
-  const ui = atom<PortfolioUi>({ sheet: null, previewing: null, issues: { ...pageIssues, ...jobIssues }, visitor: false, full: false, marked: null, team: null, job: null, gone: [] });
+  const ui = atom<PortfolioUi>({ sheet: null, previewing: null, issues: { ...pageIssues, ...jobIssues }, visitor: false, full: false, marked: null, team: null, job: null, gone: [], on: {} });
   const setIssues = () => {
     const issues = { ...pageIssues, ...jobIssues };
     ui.set((u) => (sameIssues(u.issues, issues) ? u : { ...u, issues }));
@@ -242,7 +245,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     // that leaves the focus on the page's body when it goes.
     requestAnimationFrame(() => {
       const a = document.activeElement;
-      if (back?.isConnected && !ui.get().sheet && (!a || a === document.body)) back.focus();
+      if (back?.isConnected && !ui.get().sheet && (!a || a === document.body)) backTo(back).focus();
     });
   }
 
@@ -266,7 +269,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     const settle = () => {
       if (!back.isConnected || ui.get().sheet) return;
       const a = document.activeElement;
-      if (!a || a === document.body || !a.isConnected) return takeFocus(back);
+      if (!a || a === document.body || !a.isConnected) return takeFocus(backTo(back));
       if (dialog.contains(a) && ++frames <= 10) requestAnimationFrame(settle);
     };
     settle();
@@ -319,6 +322,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
       if (ui.get().job === id) return;
       ui.set((u) => ({ ...u, job: id }));
     },
+    jobOn: (id, at) => ui.set((u) => ({ ...u, on: { ...u.on, [id]: at } })),
     changeJob,
   };
 

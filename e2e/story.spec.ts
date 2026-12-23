@@ -40,6 +40,16 @@ test(`details sit beside their steps while all of them hold ${STEP_WORDS} words,
   expect(shownSteps(steps(4))).toEqual(Array(4).fill({ lead: "Three words here", beside: "", more: ["one more", "What I said."] }));
 });
 
+test("on group work the person's own steps are marked, and only where some are theirs and some aren't", () => {
+  const flow = (...mine: boolean[]): FlowStep[] => mine.map((m, i) => ({ step: `Step ${i}`, ...(m ? { mine: true as const } : {}) }));
+  const marks = (f: FlowStep[]) => { const s = storyOf(f); return [...s.steps, s.finding!].map((q) => q.mine ?? false); };
+  expect(marks(flow(true, false, true))).toEqual([true, false, true]);
+  expect(marks(flow(true, true, true))).toEqual([false, false, false]);
+  expect(marks(flow(false, false, false))).toEqual([false, false, false]);
+  // An empty box is no step, so it can't be the one that isn't theirs.
+  expect(marks([...flow(true, true), { step: " " }])).toEqual([false, false]);
+});
+
 test("a turn is drawn before what was found, never after it", () => {
   const { steps, finding } = storyOf(POWER);
   expect(steps.map((s) => s.turn?.words)).toEqual([undefined, undefined, "The clocks changed", undefined]);

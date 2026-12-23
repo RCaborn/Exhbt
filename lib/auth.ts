@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { confirmToken } from "./confirm-link";
 import { supabaseCookies } from "./google-login";
 import { requestOrigin } from "./hosts";
 import { isSupabaseConfigured } from "./store";
@@ -56,6 +57,17 @@ export async function signInLinkFor(email: string, next: string, via = "roadmap_
   if (res.error || !props?.hashed_token) throw new Error(res.error?.message ?? "Could not create sign-in link");
   const type = props.verification_type ?? "magiclink";
   return `${origin}/auth/confirm?token_hash=${props.hashed_token}&type=${type}&next=${n}&via=${encodeURIComponent(via)}`;
+}
+
+/**
+ * The link that confirms the address of an account made with a password (lib/password-auth.ts), and keeps that password
+ * (confirmToken, lib/confirm-link.ts). Null when nothing is waiting: the address was confirmed since, or never an account.
+ */
+export async function confirmLinkFor(email: string, password: string, next: string): Promise<string | null> {
+  const origin = await siteOrigin();
+  const { supabaseAdmin } = await import("./store");
+  const token = await confirmToken(supabaseAdmin().auth.admin, email, password);
+  return token && `${origin}/auth/confirm?${new URLSearchParams({ token_hash: token, type: "signup", next, via: "signup" })}`;
 }
 
 /**

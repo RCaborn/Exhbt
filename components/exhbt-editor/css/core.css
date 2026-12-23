@@ -106,6 +106,11 @@
   .xp-flow-box[data-last] .xe-inline:empty::before {
     color: var(--xp-flow-end-soft);
   }
+  /* A box marked "Mine" lies on the look's highlight, the last one too (decision 0048): its placeholder takes the ink that passes there. */
+  .xp-flow-box[data-mine] .xe-text::placeholder,
+  .xp-flow-box[data-mine] .xe-inline:empty::before {
+    color: inherit;
+  }
 
   /* A formatted field: Tiptap's stylesheet is off (it breaks lines differently and turns ligatures off); these are the rules the field needs. */
   .xe-rich {

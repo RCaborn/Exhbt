@@ -1,5 +1,6 @@
 import { boxFilled, filledFlow, findingAt, plain, text, type ExhbtDoc, type FlowStep, type RichText } from "./blocks";
 import { flowShown } from "./formats";
+import { someMarked } from "./marks";
 
 /**
  * A project told as a story (decision 0053): what its line of steps shows, and what opens at a press. Pure, so the
@@ -14,11 +15,12 @@ export const STEP_WORDS = 16;
 export type ShownTurn = { words: string; said: RichText };
 /**
  * One step. `lead` is always shown, `beside` follows it more quietly ("" for none), and `more` opens under it, with
- * nothing to press when it is empty. `at` is its place in the stored flow, for the editor.
+ * nothing to press when it is empty. `at` is its place in the stored flow, for the editor. `mine` is a step the person
+ * marked as theirs on group work (decision 0048), and is there only where some are marked and some aren't.
  */
-export type ShownStep = { at: number; lead: string; beside: string; more: string[]; turn?: ShownTurn };
+export type ShownStep = { at: number; lead: string; beside: string; more: string[]; mine?: true; turn?: ShownTurn };
 /** What was found, from the last box: the heading the line runs to, and what opens under it. */
-export type ShownFinding = { at: number; lead: string; more: string[] };
+export type ShownFinding = { at: number; lead: string; more: string[]; mine?: true };
 export type Story = { steps: ShownStep[]; finding: ShownFinding | null; next: RichText };
 
 const count = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
@@ -46,7 +48,7 @@ function halves(s: FlowStep): { lead: string; other: string; turned: boolean } {
  * together stay within STEP_WORDS, else it opens under it. `axis` is what the graph the line runs into prints along
  * its edge, and is given only where that graph is drawn.
  */
-export function shownSteps(steps: readonly FlowStep[], axis: readonly string[] = []): Omit<ShownStep, "at" | "turn">[] {
+export function shownSteps(steps: readonly FlowStep[], axis: readonly string[] = []): Omit<ShownStep, "at" | "mine" | "turn">[] {
   const all = steps.map((s) => {
     const h = halves(s);
     return { ...h, soft: !h.turned && h.other && !printedBy(axis, h.other) ? h.other : "", said: (s.said ?? "").trim() };
@@ -65,16 +67,18 @@ const turnOf = (s: FlowStep | undefined): ShownTurn | null => (s?.turn?.trim() ?
 export function storyOf(flow: readonly FlowStep[], { axis = [], reflection = [] }: { axis?: readonly string[]; reflection?: RichText } = {}): Story {
   const last = findingAt([...flow]);
   const at = flow.map((_, i) => i).filter((i) => i < last && boxFilled(flow[i]!));
+  const some = someMarked(flow.filter(boxFilled));
+  const mine = (s: FlowStep) => (some && s.mine ? { mine: true as const } : {});
   const shown = shownSteps(at.map((i) => flow[i]!), axis);
   const steps: ShownStep[] = shown.map((s, k) => {
     const turn = turnOf(flow[at[k]!]);
-    return { at: at[k]!, ...s, ...(turn ? { turn } : {}) };
+    return { at: at[k]!, ...s, ...mine(flow[at[k]!]!), ...(turn ? { turn } : {}) };
   });
   if (last < 0) return { steps, finding: null, next: reflection };
 
   const box = flow[last]!;
   const h = halves(box);
-  const finding: ShownFinding = { at: last, lead: h.lead, more: [h.other, (box.said ?? "").trim()].filter(Boolean) };
+  const finding: ShownFinding = { at: last, lead: h.lead, more: [h.other, (box.said ?? "").trim()].filter(Boolean), ...mine(box) };
   const late = turnOf(box);
   const end = steps.at(-1);
   if (late && end && !end.turn) end.turn = late;
@@ -127,6 +131,27 @@ export function splitReflection(reflection: RichText, turn: string): { why: Rich
     a = b;
   }
   return { why: [], next: reflection };
+}
+
+/** Where a first sentence ends, or 0 where it is the only one. An initial ("J. Smith") or a short form ("e.g.") doesn't end one. */
+function firstEnd(all: string): number {
+  for (const m of all.matchAll(/[.!?]+["\u201d\u2019')]*(?=\s+["\u201c\u2018'(]*[\p{Lu}\d])/gu)) {
+    const word = all.slice(0, m.index).match(/[\p{L}\d]*$/u)![0];
+    if (m[0][0] !== "." || !/^(\p{L}|vs|etc|approx|no|fig|dr|mr|mrs|ms|prof|st)$/iu.test(word)) return m.index + m[0].length;
+  }
+  return 0;
+}
+
+/**
+ * The line under the title in two parts: its first sentence, which is always shown, and the rest, which opens. A line
+ * of one sentence has no rest. One whose first sentence holds a link stays whole, since a press can't sit on a press.
+ */
+export function openingOf(line: RichText): { lead: RichText; rest: RichText } {
+  const all = plain(line);
+  const at = firstEnd(all);
+  if (!at) return { lead: line, rest: [] };
+  const lead = slice(line, 0, at);
+  return lead.some((r) => r.href) ? { lead: line, rest: [] } : { lead, rest: slice(line, at, all.length) };
 }
 
 /* ---------- the turn's place ---------- */

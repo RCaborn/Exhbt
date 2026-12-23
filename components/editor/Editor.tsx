@@ -14,6 +14,7 @@ import { formatLimits, LIMITS, normaliseDoc, safeHref, validateForPublish, wordC
 import { flowShown, FORMAT_COPY, formatOf } from "@/lib/exhbt/formats";
 import { drawnFlow, isArranged, restoreFlow } from "@/lib/exhbt/layouts";
 import { hasData } from "@/lib/exhbt/charts";
+import { READ_FIRST } from "@/lib/exhbt/numbers";
 import { newImageSection, roomFor } from "@/lib/exhbt/sections";
 import { sameJson } from "@/lib/json";
 import { LayoutPicker, type Drafted, type NewEditorWay } from "./LayoutPicker";
@@ -22,9 +23,11 @@ import { ConfirmAction } from "./ConfirmAction";
 import { DeleteExhbt } from "./DeleteExhbt";
 import { FieldIssues } from "./FieldIssues";
 import { FlowEditor } from "./FlowEditor";
+import { TILE } from "./tile-words";
 import { Checklist, isBlank, stepsFor } from "./Checklist";
 import { IMAGE_ACCEPT, WORK_ACCEPT, checkFile, fileIdsOf, prepareImage, readSize, removeFile, UploadError, uploadForExhbt } from "./media";
-import { cardOf, cardWords, confirmNumber, issuesAt, labelOf, unverifiedOf, visibleIssues, type CardKey } from "./model";
+import { CheckRows, focusOn } from "./CheckRows";
+import { cardOf, cardWords, issuesAt, labelOf, visibleIssues, type CardKey } from "./model";
 import { Card, TextInput } from "./parts";
 import { PreviewArrange } from "./PreviewArrange";
 import { SeeYourPortfolio, WhereItGoes } from "./PublishWhere";
@@ -77,6 +80,12 @@ export type EditorProps = {
    * once: the editor takes it off the address, so a reload doesn't say it again (decision 0025).
    */
   drafted?: Drafted;
+  /**
+   * What the editors offer beyond a project's own parts, read from the switches by the edit page: a story's drawing and
+   * boxes (EXHBT_STORY, decision 0053) and a tile's words (EXHBT_TILES, decision 0050). Absent: neither. Something
+   * already stored is shown and edited either way.
+   */
+  offers?: { story: boolean; tiles: boolean };
 };
 
 /** Where the list at the top jumps to for an issue: the card's heading, or the "Add a section" button for the sections as a whole. */
@@ -198,7 +207,6 @@ export function Editor(
   const issues = useMemo(() => visibleIssues(doc, all, triedPublish), [doc, all, triedPublish]);
   const total = wordCount(doc);
   const cw = cardWords(doc);
-  const flags = unverifiedOf(doc);
   const over = total > L.totalWords;
   // When the whole exhbt is over, the card with the most words is where to trim.
   const heaviest = over ? (Object.entries(cw).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0] as CardKey | undefined) : undefined;
@@ -416,7 +424,7 @@ export function Editor(
   const problems = [
     ...issues.map((i) => ({ message: labelOf(i.path, doc) ? `${labelOf(i.path, doc)}: ${i.message}` : i.message, target: targetOf(cardOf(i.path)) })),
     ...(triedPublish && result && !result.ok
-      ? result.lines.filter((l) => !/^Fix /.test(l)).map((l) => ({ message: l, target: /flagged number/.test(l) ? "card-header" : "card-publish" }))
+      ? result.lines.filter((l) => !/^Fix /.test(l)).map((l) => ({ message: l, target: /flagged number/.test(l) || l === READ_FIRST ? "card-header" : "card-publish" }))
       : []),
   ];
   const summaryLines = result && !result.ok ? result.lines.filter((l) => /^Fix /.test(l)) : [];
@@ -550,23 +558,11 @@ export function Editor(
                 }}
               />
             )}
-            <LayoutPicker id={id} doc={doc} setDoc={setDoc} drafted={drafted} newEditor={props.newEditor} />
+            <LayoutPicker id={id} doc={doc} setDoc={setDoc} drafted={drafted} sources={dt.ai.numbers ?? null} newEditor={props.newEditor} />
             <Card id="card-header" title={copy.header} words={cw.header} flagged={flaggedBy("header")} heaviest={heaviest === "header"}>
-              {flags.length > 0 && (
-                <ul aria-label="Numbers to check" className="mb-4 space-y-2">
-                  {flags.map((n) => (
-                    <li key={n} className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-error bg-surface px-3 py-2">
-                      <span>
-                        Check this number: <strong className="font-mono">{n}</strong>
-                        <span className="block text-sm text-graphite">We couldn&apos;t find it in your files. Fix it in the text, or confirm it.</span>
-                      </span>
-                      <Button size="sm" label={`That's right: ${n}`} onClick={() => setDoc((d) => confirmNumber(d, n))}>
-                        That&apos;s right
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <div className="mb-4 empty:hidden">
+                <CheckRows doc={doc} sources={dt.ai.numbers ?? null} change={(fn) => setDoc(fn)} onLast={() => requestAnimationFrame(() => focusOn(document.getElementById("card-header")))} />
+              </div>
               <BlockTools dt={dt} block="header" />
               <div className="space-y-4">
                 <TextInput
@@ -594,6 +590,14 @@ export function Editor(
                   multiline
                   placeholder="What you found, in one sentence. Shown on this project's card on your exhbt."
                 />
+                {/* The project's tile (decision 0050), where EXHBT_TILES is on or the project has the words already. */}
+                {(props.offers?.tiles || doc.result !== undefined || doc.line !== undefined) && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {TILE.map(({ key, label, hint }) => (
+                      <TextInput key={key} id={key} label={label} hint={hint} value={doc[key] ?? ""} onChange={(v) => setDoc((d) => withKey(d, key, v || undefined))} issues={issuesAt(issues, key)} />
+                    ))}
+                  </div>
+                )}
                 <div className={`grid gap-4 ${showMyRole ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                   <TextInput id="context" label="What it is" value={doc.context} max={LIMITS.contextChars} onChange={(context) => update({ context })} issues={issuesAt(issues, "context")} placeholder="e.g. MSc Finance dissertation" />
                   <TextInput
@@ -681,7 +685,13 @@ export function Editor(
                   </Button>
                 </div>
               )}
-              <FlowEditor steps={doc.flow} onChange={(flow) => update({ flow })} issues={issues} />
+              <FlowEditor
+                steps={doc.flow}
+                onChange={(flow) => update({ flow })}
+                issues={issues}
+                story={doc.story === true}
+                onStory={doc.story || props.initialDoc.story || props.offers?.story ? (on) => setDoc((d) => withKey(d, "story", on || undefined)) : undefined}
+              />
               <FieldIssues id="flow-issues" issues={issuesAt(issues, "flow")} />
             </Card>
 
@@ -900,6 +910,13 @@ function WordBar({ total, target, limit }: { total: number; target: number; limi
 
 
 
+
+/** The doc with one of its optional keys set, or taken away. */
+function withKey<K extends "result" | "line" | "story">(d: ExhbtDoc, key: K, value: ExhbtDoc[K]): ExhbtDoc {
+  const next = { ...d, [key]: value };
+  if (value === undefined) delete next[key];
+  return next;
+}
 
 const headline = (value: string, label: string) => (value.trim() || label.trim() ? { value, label } : undefined);
 const evidence = (href: string, label: string): ExhbtDoc["evidence"] => (href.trim() || label.trim() ? { kind: "link", href: href.trim(), label } : undefined);

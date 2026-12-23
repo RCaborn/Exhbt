@@ -4,6 +4,7 @@ import { getCurrentUser, safeNext } from "@/lib/auth";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
+import { signUpLanding } from "@/lib/start-landing";
 import { isSupabaseConfigured } from "@/lib/store";
 import Link from "next/link";
 import { AgreeLine } from "../AgreeLine";
@@ -22,9 +23,11 @@ export const dynamic = "force-dynamic";
  */
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string; email?: string }> }) {
   const { next: rawNext, email } = await searchParams;
-  const next = safeNext(rawNext, landingAfterSignIn("sign-up", await portfolioKindForEveryone(), isPhase2Enabled()));
-  if (await getCurrentUser()) redirect(next);
-  const loginHref = `/login?next=${encodeURIComponent(next)}`;
+  const next = safeNext(rawNext, await signUpLanding());
+  // Someone who has an account already goes where they always have: only a new one starts at /build.
+  const known = safeNext(rawNext, landingAfterSignIn("sign-up", await portfolioKindForEveryone(), isPhase2Enabled()));
+  if (await getCurrentUser()) redirect(known);
+  const loginHref = `/login?next=${encodeURIComponent(known)}`;
   return (
     <AuthFrame
       title="Create an account"

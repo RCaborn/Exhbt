@@ -88,28 +88,34 @@ export function pickAgain(link: { reasons: Readonly<Record<string, string>>; kep
 /** A pick as a store keeps it: nothing on it that this code can't read. */
 export const cleanPick = (p: JobLinkPick): JobLinkPick => ({ exhbtId: p.exhbtId, reason: p.reason, ...readExtras(p) });
 
-/** The last entry of a `ranking`: what no project shows, for the student alone. It has no id, so code that reads the picks passes over it. */
-type Missing = { missing: string };
+/**
+ * The last entry of a `ranking`: the order the projects were matched in, on a link whose page is one of tiles (decision
+ * 0049), and what no project shows. It has no id, so code that reads the picks passes over it.
+ */
+type Last = { matched?: string[]; missing?: string };
+/** The most ids `matched` keeps, and the longest of them: more than any link is made with. */
+const readMatched = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 64).slice(0, EXHBTS_PER_JOB_LINK) : undefined);
 
 /**
  * A link's `ranking` as the Supabase store writes it (curated_links.ranking, jsonb): the picks in order, each with its
- * reason and its extras, then what the link keeps for each exhbt that is not picked, then `missing` when there is one.
+ * reason and its extras, then what the link keeps for each exhbt that is not picked, then `matched` and `missing` when there is either.
  * `exhbt_ids` holds the picks alone, in the same order, so the database's own limit on them still holds, and a reader
  * that looks up only the picks' reasons (the code before the reasons were kept) still finds each one.
  */
-export function rankingOf(picks: readonly JobLinkPick[], reasons: Readonly<Record<string, string>>, { kept, missing }: { kept?: Kept; missing?: string } = {}): (JobLinkPick | Missing)[] {
+export function rankingOf(picks: readonly JobLinkPick[], reasons: Readonly<Record<string, string>>, { kept, missing, matched }: { kept?: Kept; missing?: string; matched?: string[] } = {}): (JobLinkPick | Last)[] {
   const picked = new Set(picks.map((p) => p.exhbtId));
   const out = new Set([...Object.keys(reasons).filter((id) => keptReason(reasons, id) !== ""), ...Object.keys(kept ?? {})]);
   const gone = readPhrase(missing);
+  const order = readMatched(matched);
   return [
     ...picks.map(cleanPick),
     ...[...out].filter((id) => !picked.has(id)).map((id) => ({ exhbtId: id, reason: keptReason(reasons, id), ...readExtras(ownOf(kept, id)) })),
-    ...(gone ? [{ missing: gone }] : []),
+    ...(gone || order ? [{ ...(order ? { matched: order } : {}), ...(gone ? { missing: gone } : {}) }] : []),
   ];
 }
 
-/** A stored `ranking` read back against the picks the row holds: each pick whole, what is kept for the others, and what is missing. Reads a row of any age. */
-export function linkOfRanking(ids: readonly string[], ranking: unknown): { picks: JobLinkPick[]; kept?: Record<string, PickExtras>; missing?: string } {
+/** A stored `ranking` read back against the picks the row holds: each pick whole, what is kept for the others, the order they were matched in, and what is missing. Reads a row of any age. */
+export function linkOfRanking(ids: readonly string[], ranking: unknown): { picks: JobLinkPick[]; kept?: Record<string, PickExtras>; matched?: string[]; missing?: string } {
   const all = Array.isArray(ranking) ? ranking.filter((e): e is Record<string, unknown> => typeof e === "object" && e !== null) : [];
   const byId = new Map(all.flatMap((e) => (typeof e.exhbtId === "string" ? [[e.exhbtId, e] as const] : [])));
   const picks = ids.map((exhbtId): JobLinkPick => {
@@ -117,8 +123,10 @@ export function linkOfRanking(ids: readonly string[], ranking: unknown): { picks
     return { exhbtId, reason: typeof reason === "string" ? reason : "", ...readExtras(byId.get(exhbtId)) };
   });
   const kept = keptAfter({ picks: [], kept: Object.fromEntries([...byId].map(([id, e]) => [id, readExtras(e)])) }, picks);
-  const missing = readPhrase(all.find((e) => !("exhbtId" in e) && "missing" in e)?.missing);
-  return { picks, ...(kept ? { kept } : {}), ...(missing ? { missing } : {}) };
+  const last = all.filter((e) => !("exhbtId" in e));
+  const missing = readPhrase(last.find((e) => "missing" in e)?.missing);
+  const matched = readMatched(last.find((e) => "matched" in e)?.matched);
+  return { picks, ...(kept ? { kept } : {}), ...(matched ? { matched } : {}), ...(missing ? { missing } : {}) };
 }
 
 /** The reasons a stored `ranking` holds, by exhbt: each entry whose id and reason are strings and whose reason is not empty. Anything else is passed over. */

@@ -26,7 +26,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
-import { DRAFT_OUTPUT_CONFIG, DRAFT_OUTPUT_CONFIG_SEVEN, DraftSchemaSeven } from "@/lib/ai/exhbt-draft";
+import { DRAFT_OUTPUT_CONFIG, DRAFT_OUTPUT_CONFIG_SEVEN, draftOutputConfig, DraftSchemaSeven } from "@/lib/ai/exhbt-draft";
 import { rewriteOutputConfig } from "@/lib/ai/exhbt-rewrite";
 import { FIGURE_PICK_OUTPUT_CONFIG } from "@/lib/ai/figure-pick";
 import { JOB_MATCH_OUTPUT_CONFIG } from "@/lib/ai/job-match";
@@ -45,11 +45,15 @@ const cfg = (c: { effort: "low"; format: { type: "json_schema"; schema: Json } }
 /**
  * Every structured answer the app asks for, as the app sends it. The draft has two: "draft" chooses among the
  * three layouts of the classic editor and is what was sent before release 4; "draft: seven layouts" is sent
- * for a person whose editor is the new one (lib/ai/exhbt-draft.ts).
+ * for a person whose editor is the new one (lib/ai/exhbt-draft.ts). Each is also sent asking for a story, a tile's words
+ * or both, where EXHBT_STORY and EXHBT_TILES are on (decisions 0053 and 0050).
  */
 const APP_SHAPES: Shape[] = [
   { name: "draft", config: cfg(DRAFT_OUTPUT_CONFIG), kind: "app" },
   { name: "draft: seven layouts", config: cfg(DRAFT_OUTPUT_CONFIG_SEVEN), kind: "app" },
+  ...(["three", "seven"] as const).flatMap((l) =>
+    [{ story: true }, { tiles: true }, { story: true, tiles: true }].map((x) => ({ name: `draft: ${l} layouts, with ${Object.keys(x).join(" and ")}`, config: cfg(draftOutputConfig(l, x)), kind: "app" as const })),
+  ),
   ...DRAFT_BLOCKS.map((b) => ({ name: `rewrite: ${b}`, config: cfg(rewriteOutputConfig(b)), kind: "app" as const })),
   { name: "figure pick", config: cfg(FIGURE_PICK_OUTPUT_CONFIG), kind: "app" },
   { name: "job match", config: cfg(JOB_MATCH_OUTPUT_CONFIG), kind: "app" },

@@ -1,5 +1,6 @@
 Status: accepted
 Date: 16 Nov 2026
+Amended by: 0054 (one page of it, `/admin/try`, turns a new part on for the admin asking; an admin's own Account page links to the panel, and nobody else's does)
 
 # Admin panel and anonymous page views
 

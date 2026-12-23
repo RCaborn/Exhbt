@@ -723,6 +723,48 @@
     }
   }
 
+  /* 8. The start's own glass (decision 0045): the sheet a question sits on at /build, and the address on the page behind
+     it. A finer blur than the site's, so the fine dots on that page glow through with some grain; the site's melts them
+     into white. Only fine dots, empty frames and white ever lie under it, never words, so it can be this clear:
+     graphite on it is 4.5:1 over solid jade. scripts/check-glass.mjs knows these rules by name, allows them in
+     components/start/ and nowhere else, and allows no third blur. data-glass says how much shows:
+       (none)  a question
+       thick   while the exhbt is built: small print, over a page that can be scrolled under it
+       solid   something to read or decide, and the second the dots fly, when a blur would be made again for each frame */
+  .glass-fine {
+    background-color: var(--color-surface);
+    background-image: none;
+    box-shadow: var(--exhbt-glass-rim), var(--exhbt-glass-edge), var(--exhbt-glass-drop);
+    color: var(--color-ink);
+    --color-slate: var(--color-graphite);
+  }
+  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .glass-fine:not([data-glass="solid"]) {
+      -webkit-backdrop-filter: blur(5px) saturate(2);
+      backdrop-filter: blur(5px) saturate(2);
+      background-color: transparent;
+      background-image: linear-gradient(rgb(255 255 255 / 0.68), rgb(255 255 255 / 0.48));
+    }
+    .glass-fine[data-glass="thick"] {
+      background-image: linear-gradient(rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.86));
+    }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active), print {
+    .glass-fine:not([data-glass="solid"]) {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background-color: var(--color-surface);
+      background-image: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .glass-fine {
+      background-color: Canvas;
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+
   /* ── Buttons that answer (decision 0043) ────────────────────────────────────────────────────────────────
      The press is the theme's (exhbtTheme.ts, ANSWER). Here: the light under the pointer, icons that move the way they
      point, and the tick that is drawn. Nothing here changes a button's size or moves what is beside it. Under reduced
@@ -1236,6 +1278,21 @@
   }
   .xp-flow-box[data-last] .xp-flow-detail {
     color: var(--xp-flow-end-soft);
+  }
+  /* Group work: a step the person did (decision 0048), the last one too. "Mine" sits at the box's foot (components/exhbt/MineMark.tsx). */
+  .xp-flow-box[data-mine] {
+    display: flex;
+    flex-direction: column;
+    background: var(--xp-highlight);
+    border-color: color-mix(in srgb, var(--xp-highlight) 80%, var(--xp-highlight-ink, var(--xp-ink)));
+    color: var(--xp-highlight-ink, var(--xp-ink));
+  }
+  .xp-flow-box[data-mine] .xp-flow-detail {
+    color: inherit;
+  }
+  .xp-mine {
+    margin-top: auto;
+    padding-top: 0.5rem;
   }
   .xp-flow-arrow {
     color: var(--xp-arrow);

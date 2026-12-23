@@ -452,6 +452,9 @@ export const flowShown = (doc: Pick<ExhbtDoc, "sections" | "flowOff">): boolean 
  */
 export const flowHeading = (f: Format): string => (f === "case-study" ? "" : FORMAT_COPY[f].flow);
 
+/** The same heading once the person has marked which of the steps were theirs (lib/exhbt/marks.ts, decision 0048): the "I" is "we". */
+export const sharedFlowHeading = (f: Format): string => flowHeading(f).replace(/ I /, " we ");
+
 /** The heading a layout draws over a list of links: research's "References", an essay's "Sources". */
 export const refsHeading = (f: Format): string => FORMAT_COPY[f].refs ?? FORMAT_COPY[f].link;
 

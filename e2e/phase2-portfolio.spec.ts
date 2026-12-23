@@ -254,6 +254,7 @@ test.describe("Plan rules", () => {
     confirmedAt: null,
     publishedAt: null,
     updatedAt: "2026-11-12T00:00:00Z",
+    createdAt: "2026-11-12T00:00:00Z",
   });
   const many = (n: number, status: ExhbtRecord["status"]) => Array.from({ length: n }, (_, i) => record(i, status));
 

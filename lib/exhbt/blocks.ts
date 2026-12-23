@@ -151,7 +151,15 @@ const LaterText = z.string().optional().catch(undefined);
  * sentence the turn came from. They sit on the step, so they go with it when it moves, and they are kept
  * whether or not the project is drawn as a story.
  */
-export const FlowStepSchema = z.object({ step: z.string(), detail: z.string().optional(), said: LaterText, turn: LaterText, turnSaid: LaterText });
+export const FlowStepSchema = z.object({
+  step: z.string(),
+  detail: z.string().optional(),
+  /** Group work: the person marked this step as theirs (lib/exhbt/marks.ts, decision 0048). Only their tap sets it; the AI is never asked. */
+  mine: z.literal(true).optional().catch(undefined),
+  said: LaterText,
+  turn: LaterText,
+  turnSaid: LaterText,
+});
 
 /** A graph: before/after, bars, grouped or stacked bars, a line, scatter, big numbers or a small table (lib/exhbt/charts.ts). */
 export { ChartSchema };
@@ -328,6 +336,13 @@ const DocSchema = z.object({
   evidence: EvidenceSchema.optional(),
   /** Numbers the AI wrote that weren't found in the uploaded material (lib/exhbt/verify.ts); the editor flags each one. */
   unverified: z.array(z.string()).optional(),
+  /**
+   * On an AI draft made under decision 0048 (getsChecks, lib/folder/switch.ts). Absent on older drafts and on work written
+   * by hand, which keep the older rules. `read`: nothing was listed to check, so the person has to say they have read it.
+   * `we`: some of its steps were marked as theirs, so the words need a look. `marked`: when the drafting page last saved
+   * the marks, so an editor opened before then can't wipe them (keepMarks, lib/exhbt/marks.ts). Never in the live copy (publicDoc).
+   */
+  checks: z.object({ read: z.literal(true).optional(), we: z.literal(true).optional(), marked: z.number().optional() }).optional().catch(undefined),
 });
 export type ExhbtDoc = z.infer<typeof DocSchema>;
 export type FlowStep = z.infer<typeof FlowStepSchema>;
@@ -933,6 +948,9 @@ export function publicDoc(raw: ExhbtDoc): ExhbtDoc {
   if ("result" in next && !said(next.result)) delete next.result;
   if ("line" in next && !said(next.line)) delete next.line;
   if (d.skills.some((s) => !said(s))) next.skills = d.skills.filter(said);
+  // What the person still has to check is theirs alone.
+  delete next.checks;
+  if (next.unverified?.length) next.unverified = [];
   return next;
 }
 

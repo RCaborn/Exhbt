@@ -12,6 +12,7 @@ import { SECTION_HINTS, SECTION_NAMES, splitYear, TILE_LIMITS, type SectionKey, 
 import { initialsOf } from "@/lib/portfolio-profile";
 import { DEFAULT_THEME, type FontKey, type PortfolioTheme } from "@/lib/portfolio-themes";
 import type { HomeEdit, HomeTextSlot } from "./home-ctx";
+import type { DrawTile, TileProject } from "./tiles/tile-ctx";
 import { lookAttrs, printStyle, themeStyle } from "./themeFonts";
 
 /**
@@ -68,6 +69,22 @@ export type HomeProps = {
    * its editing version.
    */
   edit?: HomeEdit;
+  /**
+   * What a wall of tiles draws besides `projects` (decision 0050), by project id. Read only in a new theme, for a person
+   * who has hung their projects (`person.hang`); a project it doesn't name is a tile of its title and its figure. The
+   * server passes `draw` too, so the graphs are in the page as it arrives.
+   */
+  wall?: { tiles: Record<string, Omit<TileProject, "project">>; draw?: DrawTile };
+  /**
+   * The start's three slots (/build, decision 0045), where the page is drawn while its owner answers the questions. No
+   * other page passes one, and without them this draws exactly what it drew before (e2e/start-page.spec.ts).
+   *  - `chipSlot` is drawn in place of the address in the top bar, whether or not they have one.
+   *  - `introSlot` is drawn in place of the intro, under the name and the headline, in the looks whose hero is the photo beside the name.
+   *  - `bandSlot` is drawn in place of the best-work band, whether or not there is a project.
+   */
+  chipSlot?: React.ReactNode;
+  introSlot?: React.ReactNode;
+  bandSlot?: React.ReactNode;
 };
 
 export const WRAP = "mx-auto w-full max-w-[68rem] px-5 @3xl:px-10";
@@ -142,7 +159,7 @@ export function PortfolioHome(props: HomeProps) {
   // picture, as `inertChrome` makes them; the links inside the sections are inert (a click on a card
   // reaches the editor's frame); and the owner's places are asked for. The nav still follows what has
   // words, so the top bar is the visitor's.
-  const shown = edit ? sections : sections.filter((k) => mode === "preview" || sectionHasContent(k, props));
+  const shown = edit ? sections : sections.filter((k) => mode === "preview" || sectionHasContent(k, props) || (k === "featured" && props.bandSlot !== undefined));
   const has = (k: SectionKey) => shown.includes(k) && sectionHasContent(k, props);
   const nav = [
     (has("featured") || has("work")) && { href: has("featured") ? "#best-work" : "#work", label: "Work" },
@@ -162,7 +179,7 @@ export function PortfolioHome(props: HomeProps) {
           </div>
         ) : (
           <div inert={props.inertChrome || undefined}>
-            <TopBar username={person.username} nav={nav} contact={has("contact")} chip={theme.treatment.hero !== "terminal"} />
+            <TopBar username={person.username} nav={nav} contact={has("contact")} chip={theme.treatment.hero !== "terminal"} chipSlot={props.chipSlot} />
             <Hero {...props} theme={theme} />
           </div>
         ))}
@@ -191,10 +208,12 @@ export function PortfolioHome(props: HomeProps) {
   );
 }
 
-function TopBar({ username, nav, contact, chip, inert }: { username: string | null; nav: { href: string; label: string }[]; contact: boolean; chip: boolean; inert?: boolean }) {
+function TopBar({ username, nav, contact, chip, inert, chipSlot }: { username: string | null; nav: { href: string; label: string }[]; contact: boolean; chip: boolean; inert?: boolean; chipSlot?: React.ReactNode }) {
   return (
     <nav aria-label="On this page" inert={inert || undefined} className={`${WRAP} flex flex-wrap items-center justify-between gap-3 pt-5 pb-2`}>
-      {username && chip ? (
+      {chipSlot !== undefined ? (
+        chipSlot
+      ) : username && chip ? (
         <p className="rounded-[var(--pf-radius-button)] border border-[color:var(--pf-line)] px-3 py-1 text-[0.8125rem] text-[color:var(--pf-soft)]">{portfolioHost(username)}</p>
       ) : (
         <span />
@@ -349,7 +368,7 @@ function Meta({ person, className = "mt-5", edit }: { person: PortfolioPerson; c
 }
 
 /** Exhbt and Night (the photo beside "Hi, I'm" and the name very large), and Bloom's friendlier greeting. */
-function PortraitHero({ person, theme, edit, greeting = false }: HeroProps & { greeting?: boolean }) {
+function PortraitHero({ person, theme, edit, introSlot, greeting = false }: HeroProps & { greeting?: boolean }) {
   return (
     <header className={`${WRAP} grid items-center gap-x-12 gap-y-6 pt-10 pb-14 @3xl:grid-cols-[auto_minmax(0,1fr)] @3xl:pt-14 @3xl:pb-20`}>
       <div className={greeting ? "pf-ring w-fit rounded-full" : "w-fit"}>
@@ -368,7 +387,7 @@ function PortraitHero({ person, theme, edit, greeting = false }: HeroProps & { g
           {nameOf({ person, edit })}
         </h1>
         <Headline person={person} edit={edit} className="mt-4 text-[1.0625rem] font-medium" />
-        <Intro person={person} edit={edit} className="mt-6" />
+        {introSlot !== undefined ? introSlot : <Intro person={person} edit={edit} className="mt-6" />}
         <Meta person={person} edit={edit} />
       </div>
     </header>
@@ -587,6 +606,7 @@ function LedgerHero(props: HeroProps) {
 export function Section(props: HomeProps & { sectionKey: SectionKey; theme: PortfolioTheme }) {
   const key = props.sectionKey;
   const { edit } = props;
+  if (key === "featured" && props.bandSlot !== undefined) return <>{props.bandSlot}</>;
   if (!edit && !sectionHasContent(key, props)) return <EmptySection sectionKey={key} />;
   switch (key) {
     case "featured": {

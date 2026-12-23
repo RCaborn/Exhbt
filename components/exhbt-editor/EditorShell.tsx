@@ -39,6 +39,7 @@ import { PhoneBar } from "./phone/PhoneBar";
 import { ReorderSheet } from "./phone/ReorderSheet";
 import { CardSheet } from "./sheets/CardSheet";
 import { PublishSheet } from "./sheets/PublishSheet";
+import { StepsSheet } from "./sheets/StepsSheet";
 import { WorkPanel } from "./sheets/WorkPanel";
 import { StoreContext, useDoc, useRenderCount, useShell, useStoreInternal } from "./store";
 import { createStore, type Store } from "./store-core";
@@ -147,6 +148,7 @@ export function PageEditor(props: PageEditorProps) {
                 <ChartSheet />
                 <FigureSheet />
                 <ReorderSheet />
+                <StepsSheet />
                 <PhoneBar />
                 <StatusLine />
                 <LiveRegion />

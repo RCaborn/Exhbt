@@ -5,6 +5,7 @@ import { createContext, useContext, useMemo, useSyncExternalStore } from "react"
 import { rewriteBlockAction } from "@/app/(app)/exhbts/[id]/draft-tools-actions";
 import { BlockTools, type DraftTools, type DraftToolsInit } from "@/components/editor/BlockTools";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import { withSources, type NumberSource } from "@/lib/exhbt/numbers";
 import { BLOCK_NAMES, blockValue, replaceBlock, type AiVersion, type DraftBlock } from "@/lib/exhbt/draft-blocks";
 import { atom, useAtom, type Atom } from "./atom";
 import { useStoreInternal } from "./store";
@@ -39,7 +40,7 @@ export function createDraftTools(store: Store, id: string, init: DraftToolsInit)
         store.patchDoc((d) => replaceBlock(d, block, r.value as never, r.flags), `the rewrite of the ${BLOCK_NAMES[block]}`);
         shared.set((s) => ({
           ...s,
-          ai: { blocks: { ...s.ai.blocks, [block]: r.value }, unverified: { ...s.ai.unverified, [block]: r.flags } },
+          ai: { ...s.ai, blocks: { ...s.ai.blocks, [block]: r.value }, unverified: { ...s.ai.unverified, [block]: r.flags }, numbers: withSources(s.ai.numbers, r.sources, r.flags) },
           left: r.left,
           message: { block, ok: true, text: `Rewritten. ${r.left} ${r.left === 1 ? "rewrite" : "rewrites"} left.${r.flags.length ? " Check the flagged numbers." : ""}` },
         }));
@@ -61,6 +62,11 @@ export function createDraftTools(store: Store, id: string, init: DraftToolsInit)
 }
 
 export const DraftToolsContext = createContext<DraftToolsRuntime | null>(null);
+
+/** Where the draft's numbers came from (CheckRows), or null when that isn't known: no AI version, one we couldn't read, or one made before 0048. */
+export function useNumberSources(): NumberSource[] | null {
+  return useAtom(useContext(DraftToolsContext)?.shared ?? EMPTY).ai.numbers ?? null;
+}
 
 /** What a block's value depends on, as one string for the header (whose value is a new object each time) or the slice itself. */
 const sliceOf = (d: ExhbtDoc, block: DraftBlock): unknown =>

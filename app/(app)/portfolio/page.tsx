@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { STRIP_COOKIE, stripHiddenFor } from "@/components/portfolio-editor/bar/strip-cookie";
+import { NAMES_COOKIE, STRIP_COOKIE, stripHiddenFor } from "@/components/portfolio-editor/bar/strip-cookie";
 import { PortfolioGate } from "@/components/portfolio-editor/PortfolioGate";
 import { TeamPanel } from "@/components/team/TeamPanel";
 import { isAdmin } from "@/lib/admin";
@@ -15,7 +15,7 @@ import { loadPortfolioData } from "./load";
 import { isStep, type Step } from "./steps";
 import { TryNewPortfolio } from "./TryNewPortfolio";
 
-type Search = { crash?: string; step?: string; builder?: string; joined?: string; left?: string; full?: string };
+type Search = { crash?: string; names?: string; step?: string; builder?: string; joined?: string; left?: string; full?: string };
 
 /** The address's own word for the step builder: the escape, and where the editor's crash fallback reloads to. */
 const stepsAsked = (q: Search) => q.builder === "steps";
@@ -69,12 +69,17 @@ export default async function BuildPortfolioPage({ searchParams }: { searchParam
   // meanwhile draws the panel with them still.
   const said = asked.joined ? "joined" : asked.left ? "left" : null;
   // "Hide this" on the first-run strip, read here so neither the loading view nor the editor draws it.
-  const stripHidden = stripHiddenFor((await cookies()).get(STRIP_COOKIE)?.value, user.id);
+  const kept = await cookies();
+  const stripHidden = stripHiddenFor(kept.get(STRIP_COOKIE)?.value, user.id);
+  // The note about the new names (lib/new-names.ts), read here for the same reason. In development it shows only where the
+  // address asks for it (?names=1), because nearly every made-up person the tests sign in has old projects.
+  const told = stripHiddenFor(kept.get(NAMES_COOKIE)?.value, user.id) || (process.env.NODE_ENV !== "production" && !asked.names);
+  const namesNote = data.knewOldNames && !told;
   // Whether anyone can pay, for the bar's one green button: the editor is drawn in the browser, which cannot read it.
   const payments = await paymentsOpen();
   return (
     <PortfolioGate
-      data={{ ...data, stripHidden, paymentsOpen: payments }}
+      data={{ ...data, stripHidden, namesNote, paymentsOpen: payments }}
       team={<TeamPanel userId={user.id} host={host} said={said} full={asked.full === "1"} />}
       jobLinks={<JobLinksSection compact userId={user.id} />}
     />

@@ -110,6 +110,7 @@ const records = (n: number): ExhbtRecord[] =>
     confirmedAt: null,
     publishedAt: null,
     updatedAt: "",
+    createdAt: "",
   }));
 
 function priceOf(plan: Plan): string {

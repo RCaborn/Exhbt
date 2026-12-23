@@ -72,7 +72,7 @@ export function NewJobLinkForm() {
         slugStyle: style,
       });
       if (res.ok) {
-        router.push(`/job-links/${res.id}`);
+        router.push(res.edit ?? `/job-links/${res.id}`);
         return;
       }
       setError(res.error);

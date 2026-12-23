@@ -3,17 +3,9 @@ import { flowShown, FORMAT_COPY, formatOf, isShown, refsHeading } from "@/lib/ex
 import { sectionLabel, sectionWords } from "@/lib/exhbt/sections";
 
 /**
- * Pure helpers the editor and its server actions share: which card an issue belongs to,
- * when to show it, and the numbers the AI flagged.
+ * Pure helpers the editor and its server actions share: which card an issue belongs to, and
+ * when to show it. What is left to check on an AI draft is lib/exhbt/numbers.ts.
  */
-
-/** Numbers the AI draft couldn't find in the person's files (docs/phase-2.md section 6). Optional on the doc. */
-export const unverifiedOf = (doc: ExhbtDoc): string[] => (doc as { unverified?: string[] }).unverified ?? [];
-
-/** The doc with one flagged number confirmed ("That's right"), so it no longer blocks publishing. */
-export function confirmNumber(doc: ExhbtDoc, n: string): ExhbtDoc {
-  return { ...doc, unverified: unverifiedOf(doc).filter((u) => u !== n) } as ExhbtDoc;
-}
 
 /**
  * The editor's cards: the fixed core, one per section below the flowchart (`section-2` is the

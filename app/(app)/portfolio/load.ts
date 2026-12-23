@@ -3,8 +3,8 @@ import { aimOf, type AimFrom } from "@/lib/aim";
 import { joinRequestsFor } from "@/lib/duplicates";
 import { ENTITLEMENTS, PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { signedFileUrl } from "@/lib/files";
+import { canClaimLink } from "@/lib/link-rules";
 import {
-  canClaimUsername,
   canMakeJobLinks,
   canPublish as publishVerdict,
   canUseExtraTiles,
@@ -15,18 +15,25 @@ import {
   roomToStart,
   visibleOnPortfolio,
 } from "@/lib/plan";
+import { knewOldNames } from "@/lib/new-names";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import type { CustomiseState } from "@/lib/portfolio-customise";
+import { folderHere } from "@/lib/folder-here-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
 import { draftFromProfile } from "@/lib/portfolio-profile";
 import { NEW_DEFAULT_THEME, NEW_THEMES, themeById, themeFor, THEMES_IN } from "@/lib/every-theme";
-import { startsOnNew, themesOffered } from "@/lib/themes-switch-server";
+import { startOpen } from "@/lib/start-switch-server";
+import { startsOnNew, themesOffered } from "@/lib/themes-here-server";
 import { tilesOn } from "@/lib/tiles-switch";
 import { getStore, type ExhbtRecord, type JobLink, type JobLinkPick } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import { thingsLeft, type Left } from "@/lib/exhbt/numbers";
+import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
+import { tileOf } from "@/lib/tiles/tile";
+import { rowsFileOf } from "@/lib/graph-recipe";
 import type { BuilderProps } from "./Builder";
 import type { BuilderProject, ThemeLock } from "./steps";
 
@@ -44,6 +51,8 @@ export type OwnerOnlyExhbt = {
   title: string;
   home: HomeProject;
   why: "draft" | "over-limit";
+  /** What an AI draft still has to have checked, as BuilderProject's `left`. */
+  left: Left | null;
 };
 
 /**
@@ -71,7 +80,8 @@ export type AddRoom =
 /** What "See as a visitor" draws from: the published copies a visitor's page would list (visibleOnPortfolio), before the person's order and hiding are applied. */
 export type VisitorSource = {
   publicPlan: boolean;
-  published: { id: string; home: HomeProject }[];
+  /** `tile`: what a wall of tiles draws besides `home` (tileOf, lib/tiles/tile.ts). Only where tiles are offered, or for someone with a job link whose page is one. */
+  published: { id: string; home: HomeProject; tile?: Omit<TileProject, "project"> }[];
   /** The draft changed most recently (any exhbt not published), for "Open <title>" when nothing is live yet; its title is null when it has none. */
   newestDraft: { id: string; title: string | null } | null;
 };
@@ -94,6 +104,8 @@ export type JobPage = {
   reasons: Record<string, string>;
   /** The match, answer, size and view kept for each exhbt taken out, and what no project shows (JobLink's `kept` and `missing`). Absent when there is none. */
   kept?: JobLink["kept"];
+  /** The order they were matched in, on a link whose page is one of tiles (JobLink's `matched`). */
+  matched?: string[];
   missing?: string;
 };
 
@@ -127,6 +139,8 @@ export type PortfolioData = {
   ownerOnly: OwnerOnlyExhbt[];
   addRoom: AddRoom;
   visitor: VisitorSource;
+  /** Where the browser fetches the rows a tile's graph is drawn from, by their file, when they are too many to send with the page (tiles/rows.ts). Links that work for an hour. */
+  graphRows?: Record<string, string>;
   /** How many people are waiting for an answer to join one of the person's exhbts (joinRequestsFor). */
   teamRequests: number;
   /** canMakeJobLinks(plan).ok, for the bar's Job links menu. */
@@ -135,6 +149,10 @@ export type PortfolioData = {
   jobPages: JobPages;
   /** Whether the person is an admin, as /admin recognises one: the bar's menu offers an admin the step builder for good (decision 0031, "The admin trial"). */
   admin: boolean;
+  /** They had a project before the new names went live, so the old ones are the ones they know (lib/new-names.ts). */
+  knewOldNames: boolean;
+  /** Those people, until they close the note about it in this browser (its cookie, read by page.tsx; components/portfolio-editor/bar/strip.tsx). */
+  namesNote?: boolean;
   /** The person hid the first-run strip in this browser (its cookie, read by page.tsx; components/portfolio-editor/bar/strip.tsx). */
   stripHidden?: boolean;
   /**
@@ -143,7 +161,12 @@ export type PortfolioData = {
    * (components/portfolio-editor/bar/EditorBar.tsx, usePrimary). Unset is taken as closed: nothing offers what cannot be bought.
    */
   paymentsOpen?: boolean;
+  /** Whether an empty exhbt also offers to start from a folder: the folder import's switch is "on" (decision 0048). */
+  folder: boolean;
 };
+
+/** What is left to check on a draft the AI wrote under decision 0048; null for any other project, and for one that is live. */
+const leftOf = (e: ExhbtRecord): Left | null => (e.status !== "published" && e.doc.checks ? thingsLeft(e.doc) : null);
 
 /** An exhbt as the home page draws it, from `doc`, with its picture's address signed when its key figure is one. */
 async function homeOf(
@@ -215,13 +238,22 @@ export async function loadPortfolioData(
 
   // The exhbts the portfolio lists (any exhbt on Free, which can't publish, so there is something to arrange).
   const candidates = customisableExhbts(plan, exhbts);
+  // What a wall draws of each project (decision 0050), for the editor: where tiles are offered, and wherever a page of them is already stored.
+  const tiled = editor && (tilesOn() || Boolean(profile.layout.hang) || links.some((l) => l.matched));
+  const tiles = new Map<ExhbtDoc, Omit<TileProject, "project">>();
+  // The page and what a visitor sees are often one copy: it is sent once.
+  const tileFor = (home: HomeProject, doc: ExhbtDoc) => {
+    if (!tiled) return {};
+    if (!tiles.has(doc)) {
+      const { project: _home, ...tile } = tileOf(home, doc);
+      tiles.set(doc, tile);
+    }
+    return { tile: tiles.get(doc)! };
+  };
   const projects: BuilderProject[] = await Promise.all(
     candidates.map(async (e) => {
-      const home = await homeOf(
-        e,
-        isPublic && e.published ? e.published : e.doc,
-        "#",
-      );
+      const doc = isPublic && e.published ? e.published : e.doc;
+      const home = await homeOf(e, doc, "#");
       const live = e.status === "published";
       // The one-page editor marks a draft "Draft" (components/portfolio-editor/tiles/order.ts, arrangedOf's `live`: published,
       // on a public plan), and our checks run at a publish: on the same fact, its band says they will, not that they have
@@ -232,6 +264,8 @@ export async function loadPortfolioData(
         title: home.title,
         home,
         live,
+        left: leftOf(e),
+        ...tileFor(home, doc),
       };
     }),
   );
@@ -290,7 +324,8 @@ export async function loadPortfolioData(
   // The new themes this page may draw, all of them where they are offered: browser code has none of its own (lib/every-theme.ts).
   const newThemes = lookSets.includes("new") ? NEW_THEMES : shown.parts ? [shown] : [];
   const storedTheme = themeById(profile.themeId);
-  const address = canClaimUsername(plan);
+  const start = await startOpen();
+  const address = canClaimLink(plan, profile.username, start);
   const viewHref = profile.username
     ? portfolioHref(profile.username, host)
     : null;
@@ -313,13 +348,14 @@ export async function loadPortfolioData(
                   e.status === "published"
                     ? ("over-limit" as const)
                     : ("draft" as const),
+                left: leftOf(e),
               };
             }),
         )
       : [];
 
   const limit = limitsFor(plan).exhbts;
-  const [room, open] = await Promise.all([roomToStart(plan, exhbts), paymentsOpen()]);
+  const [room, open, folder] = await Promise.all([roomToStart(plan, exhbts), paymentsOpen(), folderHere()]);
   const count = { used: exhbts.length, limit, planName: PLAN_NAMES[plan] };
   const addRoom: AddRoom = room.ok
     ? { ok: true, ...count }
@@ -343,22 +379,21 @@ export async function loadPortfolioData(
   const published = !editor
     ? []
     : await Promise.all(
-        visibleOnPortfolio(plan, exhbts).map(async (e) => ({
-          id: e.id,
-          home: await homeOf(
-            e,
-            e.published!,
-            viewHref ? `${viewHref}/${e.slug}` : "#",
-          ),
-        })),
+        visibleOnPortfolio(plan, exhbts).map(async (e) => {
+          const home = await homeOf(e, e.published!, viewHref ? `${viewHref}/${e.slug}` : "#");
+          return { id: e.id, home, ...tileFor(home, e.published!) };
+        }),
       );
+
+  const files = [...new Set([...tiles.values()].flatMap((t) => rowsFileOf(t.graph?.recipe) ?? []))];
+  const graphRows = Object.fromEntries((await Promise.all(files.map(async (f) => [f, await signedFileUrl(f, userId)] as const))).flatMap(([f, url]) => (url ? [[f, url]] : [])));
 
   // The job links, with nothing of the advert they were made from (listingText): the editor needs only what their pages draw.
   const activeLinks = links.filter((l) => l.status === "live").length;
   const linkRoom = canMakeJobLinks(plan, activeLinks);
   const linkLimit = limitsFor(plan).jobLinksActive;
   const jobPages: JobPages = {
-    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.missing ? { missing: l.missing } : {}) })),
+    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.matched ? { matched: l.matched } : {}), ...(l.missing ? { missing: l.missing } : {}) })),
     room: linkRoom.ok ? { ok: true } : { ok: false, reason: linkRoom.reason, upgradeTo: linkRoom.upgradeTo },
     left: Math.max(0, linkLimit - activeLinks),
     limit: linkLimit,
@@ -367,6 +402,7 @@ export async function loadPortfolioData(
   return {
     owner: userId,
     loadedAt,
+    knewOldNames: knewOldNames(exhbts),
     builder: {
       initial: { profile: draftFromProfile(profile), arrangement },
       projects,
@@ -390,7 +426,8 @@ export async function loadPortfolioData(
       addressBlocked: address.ok
         ? null
         : {
-            reason: profile.username
+            // While Free keeps one link, the plan rule has its own words for someone who has one.
+            reason: profile.username && !start
               ? `Changing your address comes with ${PLAN_NAMES.premium}.`
               : address.reason,
             upgradeTo: address.upgradeTo,
@@ -407,10 +444,12 @@ export async function loadPortfolioData(
     ownerOnly,
     addRoom,
     visitor: { publicPlan: isPublic, published, newestDraft },
+    ...(files.length ? { graphRows } : {}),
     teamRequests,
     // Whether the plan has job links at all (the menu shows the links, or the upgrade line).
     jobLinks: canMakeJobLinks(plan, 0).ok,
     jobPages,
     admin,
+    folder: folder === "on",
   };
 }

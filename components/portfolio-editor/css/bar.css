@@ -33,20 +33,27 @@
     min-width: 0;
   }
   /* Short of room, only the save status gives way, to an ellipsis: a button's word is never cut. */
-  @media (width >= 48rem) {
-    .pe-bar > .pe-bar-start,
-    .pe-bar-end > :not(.pe-save),
-    .pe-bar-end > [data-bar-primary] > *,
-    .pe-save > :not(.pe-save-words) {
-      flex-shrink: 0;
+  .pe-bar > .pe-bar-start,
+  .pe-bar-end > :not(.pe-save),
+  .pe-bar-end > [data-bar-primary] > *,
+  .pe-save > :not(.pe-save-words) {
+    flex-shrink: 0;
+  }
+  /* On a phone the row is the window's width less the bar's own edge: the toolbar's frame has the kit's card padding. */
+  @media (width < 48rem) {
+    .pe-bar :has(> [role="toolbar"]) {
+      padding-inline: var(--spacing-2) 0;
     }
   }
   /* Where the page stands: a dot in its colour and the word (no Badge for a status, decision 0033).
-     Named pe-status, not pe-chip: F's draft chip on a card is .pe-chip (css/arrange.css). */
+     Named pe-status, not pe-chip: F's draft chip on a card is .pe-chip (css/draft-badge.css). */
   .pe-status {
     display: inline-flex;
     align-items: center;
     gap: var(--spacing-1-5);
+  }
+  /* Said to the words themselves: the kit's Text sets its own. */
+  .pe-status > * {
     white-space: nowrap;
   }
   .pe-joblink-state {
@@ -66,11 +73,11 @@
   }
   /* On a phone the row keeps the status and the main button: the screen's name is in the site's
      header already, so the bar's heading is kept for screen readers only. The chip keeps a word at every
-     width, never the dot alone (WCAG 1.4.1): under 30rem its short form ("Live", "Not live", "Preview"). */
+     width, never the dot alone (WCAG 1.4.1): under 34rem its short form ("Live", "Not live", "Preview"). */
   .pe-status-short {
     display: none;
   }
-  @media (width < 30rem) {
+  @media (width < 34rem) {
     .pe-bar-heading {
       position: absolute;
       width: 1px;
@@ -84,6 +91,26 @@
     }
     .pe-status-short {
       display: inline;
+    }
+  }
+  /* With no room for the whole word beside the longest button, "Saving…" and then "Saved" are for screen readers only. A
+     change that isn't saved is always in sight. */
+  @media (width < 23.5rem) {
+    .pe-save:is([data-save="pending"], [data-save="saving"]) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  @media (width < 22.5rem) {
+    .pe-save[data-save="saved"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 
@@ -461,7 +488,8 @@
     color: var(--color-text-secondary);
     font-weight: var(--font-weight-normal);
   }
-  [data-first-run="narrow"] .pe-first-head {
+  [data-first-run="narrow"] .pe-first-head,
+  .pe-first-note {
     flex-wrap: nowrap;
     align-items: center;
   }
@@ -495,6 +523,17 @@
      the room the editor's strip takes. The width is useNarrow's (under 48rem), the pointer useCoarse's. */
   .pe-first-standin > [data-variant] {
     display: none;
+  }
+  /* The note about the new names is drawn alike at every width. */
+  @media (not (pointer: coarse)) {
+    .pe-first-standin > [data-variant="any-sm"] {
+      display: block;
+    }
+  }
+  @media (pointer: coarse) {
+    .pe-first-standin > [data-variant="any-md"] {
+      display: block;
+    }
   }
   @media (width >= 48rem) and (not (pointer: coarse)) {
     .pe-first-standin > [data-variant="wide-sm"] {

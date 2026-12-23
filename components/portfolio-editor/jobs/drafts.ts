@@ -1,8 +1,12 @@
 import type { JobLinkPageEdit } from "@/app/(app)/job-links/actions";
 import type { JobPage, PortfolioData } from "@/app/(app)/portfolio/load";
 import type { JobPageData } from "@/components/portfolio/JobLinkView";
+import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
 import { EXHBTS_PER_JOB_LINK } from "@/lib/entitlements";
 import { cleanJobIntro, jobIntroProblem } from "@/lib/job-link-edit";
+import type { JobPageAbout } from "@/lib/job-links";
+import type { Shown } from "@/lib/jobs/phrase";
+import { publicPicks } from "@/lib/jobs/pick";
 import type { HomeProject } from "@/lib/portfolio-home";
 import type { JobLinkPick } from "@/lib/store";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
@@ -78,6 +82,37 @@ export function addPick(d: JobDraft, id: string, again: JobLinkPick = { exhbtId:
   return { ...d, picks: [...d.picks, again] };
 }
 
+/** The picks with the student's answer to one match. */
+export const answerPick = (d: JobDraft, id: string, yes: boolean): JobDraft => (d.picks.some((p) => p.exhbtId === id && p.yes !== yes) ? { ...d, picks: d.picks.map((p) => (p.exhbtId === id ? { ...p, yes } : p)) } : d);
+
+/** The picks in the order they were matched to the advert, any picked since after them. */
+function asMatched(picks: readonly JobLinkPick[], matched: readonly string[]): JobLinkPick[] {
+  const at = (p: JobLinkPick) => (matched.includes(p.exhbtId) ? matched.indexOf(p.exhbtId) : matched.length);
+  return [...picks].sort((a, b) => at(a) - at(b));
+}
+/** Whether the student has changed what the advert gave: the order, a size, or what a tile shows. A pick taken out or added isn't one. */
+export const overruled = (d: JobDraft, matched: readonly string[] | undefined): boolean =>
+  Boolean(matched) && (d.picks.some((p) => p.size !== undefined || p.shows !== undefined) || asMatched(d.picks, matched!).some((p, i) => p !== d.picks[i]));
+/** The advert's order and sizes back. The answers to the matches stay. */
+export const advertsOrder = (d: JobDraft, matched: readonly string[]): JobDraft => ({
+  ...d,
+  picks: asMatched(d.picks, matched).map((p) => {
+    const next = { ...p };
+    delete next.size;
+    delete next.shows;
+    return next;
+  }),
+});
+
+/** Each live exhbt's steps and skills, which its matches are held to (pairsNow in lib/jobs/phrase.ts), as the public page's loader takes them. */
+export function shownOf(data: PortfolioData): Record<string, Shown> {
+  return Object.fromEntries(data.visitor.published.map((p) => [p.id, { steps: p.tile?.work.steps ?? [], skills: p.home.skills ?? [] }]));
+}
+
+/** What a page of tiles is drawn from besides the picks: each live exhbt's tile, what its matches are held to, and what the page says of the person (visitorHome). */
+export type Tiled = { tiles: Map<string, Omit<TileProject, "project">>; shown: Record<string, Shown>; about: JobPageAbout };
+export const tilesOf = (data: PortfolioData): Tiled["tiles"] => new Map(data.visitor.published.flatMap((p) => (p.tile ? [[p.id, p.tile] as const] : [])));
+
 /** Where a pick's card links: its page on the portfolio with `?for=<the link's address>`, as the public job page links it. */
 const forLink = (href: string | null, slug: string) => (href && href !== "#" ? `${href}?for=${encodeURIComponent(slug)}` : href);
 
@@ -90,30 +125,36 @@ export function liveExhbts(data: PortfolioData): Map<string, HomeProject> {
 }
 
 /** Each pick's card as last drawn, with what it was made from. */
-export type CardCache = Map<string, { home: HomeProject; href: string | null; project: HomeProject }>;
+export type CardCache = Map<string, { home: HomeProject; href: string | null; project: HomeProject; tile?: TileProject }>;
 
 /**
  * The page as JobLinkView draws it. `cards` keeps each pick's card from one draw to the next while the exhbt
  * and the link's address are the same, so a key typed in the intro draws no card again (the card is memoised).
  */
 export function jobPageOf(
-  link: Pick<JobPage, "company" | "roleTitle" | "slug">,
+  link: Pick<JobPage, "company" | "roleTitle" | "slug" | "matched">,
   draft: JobDraft,
   live: Map<string, HomeProject>,
   person: { name: string; username: string | null; photoUrl: string | null; base: string },
   theme: PortfolioTheme,
   cards: CardCache,
+  /** For a page of tiles (tiledOf). */
+  tiled?: Tiled,
 ): JobPageData {
+  // As the public page works them out: over the picks that are on the page (assemble in lib/job-links.ts).
+  const tiles = link.matched && tiled ? publicPicks(draft.picks.filter((p) => live.has(p.exhbtId)), tiled.shown) : {};
   const items = draft.picks.flatMap((p) => {
     const home = live.get(p.exhbtId);
     if (!home) return [];
     const href = forLink(home.href, link.slug);
     let card = cards.get(p.exhbtId);
     if (!card || card.home !== home || card.href !== href) {
-      card = { home, href, project: { ...home, href } };
+      const project = { ...home, href };
+      const tile = tiled?.tiles.get(p.exhbtId);
+      card = { home, href, project, ...(tile ? { tile: { ...tile, project } } : {}) };
       cards.set(p.exhbtId, card);
     }
-    return [{ id: p.exhbtId, reason: p.reason, project: card.project }];
+    return [{ id: p.exhbtId, reason: p.reason, project: card.project, ...(card.tile ? { tile: card.tile } : {}), ...tiles[p.exhbtId] }];
   });
   return {
     link: { company: link.company, roleTitle: link.roleTitle, intro: draft.intro },
@@ -121,6 +162,7 @@ export function jobPageOf(
     photoUrl: person.photoUrl,
     theme,
     items,
+    ...(link.matched && tiled ? { about: tiled.about } : {}),
     base: person.base,
   };
 }

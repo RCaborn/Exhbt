@@ -76,6 +76,8 @@ export const PROTECTED_USERNAMES = new Set([
 export const USERNAME_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 
 const RESERVED = "That name is reserved. Try another.";
+/** All that somebody on Free is told of a name they can't have while the start is open (decision 0045), whoever has it. */
+export const NOT_FREE = "That name isn’t free. Try another.";
 
 /**
  * Why a username can't be used, or null when it can (taken-ness is checked in the store): its shape and
@@ -99,6 +101,8 @@ export function usernameClaimProblem(name: string): string | null {
   const claimOnly = CLAIM_RESERVED_USERNAMES.has(name) || name.includes("exhbt") || PROTECTED_USERNAMES.has(name);
   return usernameProblem(name) ?? (claimOnly ? RESERVED : null);
 }
+/** Whether a name has the right shape and is one we keep back. */
+export const isKeptBack = (name: string): boolean => usernameClaimProblem(name) === RESERVED;
 
 export type HostKind =
   | { kind: "marketing" }
@@ -123,6 +127,9 @@ export function toolHostEnabled(): boolean {
  * /start stays on www: it is an ad landing page, not the tool.
  */
 const TOOL_PATHS = ["/login", "/roadmap", "/auth", "/account", "/exhbts", "/portfolio", "/job-links", "/team"];
+
+/** The start's page, a tool path only while its switch isn't off (lib/start-switch.ts): off, www answers 404 for it as it always has. */
+const START_PATHS = ["/build"];
 
 /**
  * Where www and the apex should send a tool path, or null when the request stays put.
@@ -153,11 +160,13 @@ export function toolRedirectUrl(
   pathname: string,
   search = "",
   enabled = toolHostEnabled(),
+  startOpen = false,
 ): string | null {
   if (!enabled) return null;
   const host = (rawHost ?? "").toLowerCase().replace(/:\d+$/, "");
   if (host !== APEX && host !== MARKETING_HOST) return null;
-  if (!TOOL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
+  const paths = startOpen ? [...TOOL_PATHS, ...START_PATHS] : TOOL_PATHS;
+  if (!paths.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
   return `https://${APP_HOST}${pathname}${search}`;
 }
 

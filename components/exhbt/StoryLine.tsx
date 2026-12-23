@@ -1,77 +1,215 @@
 import type { ReactNode } from "react";
 import { RichText } from "@/components/exhbt/RichText";
-import type { Story } from "@/lib/exhbt/story";
+import type { RichText as RichTextValue } from "@/lib/exhbt/blocks";
+import { openingOf, type Story } from "@/lib/exhbt/story";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
+import { STORY_CSS } from "./story-css";
+import { storyVars } from "./story-look";
+import { StoryHand } from "./StoryHand";
 
 /**
  * The line that runs through a project's steps and into its graph (decision 0053). One component draws it everywhere:
- * the project's page, a Full tile, and a Full tile on a page for a job. This is a plain stand-in, with the words in
- * their order and nothing drawn, so the pages round it can be built. Nothing on the site uses it yet.
+ * the project's page (Story.tsx), a Full tile, and a Full tile on a page for a job. No hooks and nothing measured, so
+ * the server draws it whole. Put it inside the look's wrapper.
+ *
+ * The line runs on into `graph` when that holds a meeting point: LineGraph (components/graphs/Graph.tsx) puts one in,
+ * and `comes()` in components/graphs/meets.ts makes one for any other drawing. With none, it stops at what was found.
  */
 export type StoryLineProps = {
-  /** What it says: storyOf() in lib/exhbt/story.ts. What comes next is the page's to draw, not the line's. */
+  /** What it says: storyOf() in lib/exhbt/story.ts. */
   story: Pick<Story, "steps" | "finding">;
-  /** The line's colour comes from lib/graph-vars.ts, so it matches the graph's own line. */
+  /** The line's colour is the graph's own strong colour in this look. */
   theme: PortfolioTheme;
   /** The list's name, for a screen reader. The page passes the flowchart's own title. */
   label: string;
-  /** "page" opens at a press and names what was found; a "tile" prints each step's lead alone, and its heading says the rest. */
+  /** "page" opens at a press and names what was found; a "tile" prints each step's lead alone, thinner, and its heading says the rest. */
   size?: "page" | "tile";
   heading?: "h2" | "h3";
-  /** The graph the line runs into, already drawn. With none, the line stops at what was found. */
+  /** What stands over the steps in the same column: a tile's heading and its line. */
+  above?: ReactNode;
   graph?: ReactNode;
-  /** Where the line comes in: how high over the graph's foot, and how far along it stops (its far edge when absent). CSS lengths, from the engine. */
-  meets?: { at: string; stop?: string };
-  /** A page for a job: the step that answers the advert, by its words. */
+  /** A page for a job: the step that answers the advert, by its words. The look's highlighter goes over it. */
   marked?: string;
+  /** Something comes after the finding, so the line goes on, dotted. */
+  goes?: boolean;
+  /** What comes after it, inside the same column (Story.tsx). */
+  children?: ReactNode;
 };
 
-export function StoryLine({ story, label, size = "page", heading: Heading = "h2", graph, marked }: StoryLineProps) {
+export function StoryLine({ story, theme, label, size = "page", heading: Heading = "h2", above, graph, marked, goes, children }: StoryLineProps) {
   const { steps, finding } = story;
   const page = size === "page";
+  const lands = graph || (page && finding);
   return (
-    <div data-story={size}>
-      <ol aria-label={label}>
-        {steps.map((s) => (
-          <li key={s.at} data-marked={marked === s.lead || undefined}>
-            {page ? <Opens lead={s.lead} beside={s.beside} more={s.more} /> : s.lead}
-            {page && s.turn && (
-              <div data-turn>
-                <span className="sr-only">Where it turned: </span>
-                <Opens lead={s.turn.words} more={s.turn.said.length ? [<RichText key="said" value={s.turn.said} />] : []} />
-              </div>
+    <div data-story={size} className="st" style={storyVars(theme)}>
+      <style href="exhbt-story" precedence="medium">
+        {STORY_CSS}
+      </style>
+      <div className="st-in" data-goes={goes || undefined}>
+        <div className="st-words">
+          {above}
+          {steps.length > 0 && (
+            <ol aria-label={label} className="st-steps" data-stops={!lands || undefined}>
+              {steps.map((s) => (
+                <li key={s.at}>
+                  <div className="st-part">
+                    <Opens className="st-s" before={<i className="st-bead" />} lead={s.lead} big={page} marked={marked === s.lead} beside={page ? s.beside : ""} more={page ? s.more : []} mine={page && s.mine} />
+                  </div>
+                  {page && s.turn && (
+                    <div className="st-turn" data-turn>
+                      <Opens className="st-t" before={<Bend />} lead={s.turn.words} more={s.turn.said.length ? [<RichText key="said" value={s.turn.said} />] : []} />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+          {!page && steps.length > 0 && <div aria-hidden className="st-fall" />}
+        </div>
+        {lands && (
+          <div className="st-land" data-long={(finding && page && count(finding.lead) > LONG) || undefined}>
+            {page && steps.length > 0 && (
+              <i aria-hidden className="st-end">
+                <b />
+                <b />
+                <b />
+              </i>
             )}
-          </li>
-        ))}
-      </ol>
-      {page && finding && (
-        <>
-          <Heading>{finding.lead}</Heading>
-          {finding.more.map((m, i) => (
-            <p key={i}>{m}</p>
-          ))}
-        </>
-      )}
-      {graph}
+            {page && finding && <Opens className="st-f" lead={finding.lead} more={finding.more} heading={Heading} mine={finding.mine} />}
+            {graph}
+          </div>
+        )}
+        {children}
+      </div>
+      {page && <StoryHand />}
     </div>
   );
 }
 
+/**
+ * The line under a story's title: its first sentence, and the rest at a press (openingOf, lib/exhbt/story.ts). It stands
+ * in the page's own context line, so its face and size are the look's.
+ */
+export function StoryContext({ line, className }: { line: RichTextValue; className: string }) {
+  const { lead, rest } = openingOf(line);
+  if (!rest.length)
+    return (
+      <p className={className}>
+        <RichText value={lead} highlight />
+      </p>
+    );
+  const last = lead.at(-1)!;
+  const cut = last.t.lastIndexOf(" ") + 1;
+  return (
+    <div data-story="context" className={`st-why ${className}`}>
+      <details>
+        <summary>
+          <span className="st-w">
+            <RichText value={[...lead.slice(0, -1), { ...last, t: last.t.slice(0, cut) }]} highlight />
+            <span className="st-nb">
+              <RichText value={[{ ...last, t: last.t.slice(cut) }]} highlight />
+              <i aria-hidden className="st-chev" />
+            </span>
+          </span>
+        </summary>
+        <div className="st-d">
+          <p>
+            <RichText value={rest} highlight />
+          </p>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+const count = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
+/** A finding of more words than this is a sentence, and is set smaller. */
+const LONG = 14;
+
 /** A line that opens, or the same line with nothing to press. */
-function Opens({ lead, beside = "", more }: { lead: string; beside?: string; more: ReactNode[] }) {
-  const line = (
+export function Opens({ className, before, lead, beside = "", more, big = false, marked = false, mine = false, heading: H }: { className: string; before?: ReactNode; lead: string; beside?: string; more: ReactNode[]; big?: boolean; marked?: boolean; mine?: boolean; heading?: "h2" | "h3" }) {
+  const opens = more.length > 0;
+  const line = <Line text={lead} big={big} marked={marked} end={opens} />;
+  const words = <span className="st-w">{line}</span>;
+  // Group work: real text after the words, so it is there on paper and to a screen reader (MineMark.tsx, decision 0048).
+  const own = mine && (
     <>
-      {lead}
-      {beside && ` ${beside}`}
+      {" "}
+      <span className="st-mine">Mine</span>
     </>
   );
-  if (more.length === 0) return <p>{line}</p>;
+  if (!opens)
+    return H ? (
+      <>
+        <H className={className}>{line}</H>
+        {own}
+      </>
+    ) : (
+      <p className={className} data-marked={marked || undefined}>
+        {before}
+        {words}
+        {beside && (
+          <>
+            {" "}
+            <span className="st-x">{beside}</span>
+          </>
+        )}
+        {own}
+      </p>
+    );
   return (
     <details>
-      <summary>{line}</summary>
-      {more.map((m, i) => (
-        <p key={i}>{m}</p>
-      ))}
+      <summary className={className} data-marked={marked || undefined}>
+        {before}
+        {H ? <H>{words}</H> : words}
+        {own}
+      </summary>
+      <div className="st-d">
+        {more.map((m, i) => (
+          <p key={i}>{m}</p>
+        ))}
+      </div>
     </details>
   );
 }
+
+const COUNTED = /^\d[\d,.]*(%|-\p{L}+)?[,.]?$/u;
+const YEAR = /^(1[5-9]|20)\d\d[,.]?$/;
+/** A line of words: a step's first count is set larger, a short hyphenated word stays in one piece, and the mark that says a press shows more never wraps alone. */
+function Line({ text, big, marked, end }: { text: string; big: boolean; marked: boolean; end: boolean }) {
+  const all = text.split(" ");
+  const at = big ? all.findIndex((w) => COUNTED.test(w) && !YEAR.test(w)) : -1;
+  const drawn = all.map((w, i) => {
+    const word = i === at ? <b className="st-num">{w}</b> : w;
+    const last = end && i === all.length - 1;
+    const whole = last || (i !== at && w.length < 15 && /\p{L}-\p{L}/u.test(w));
+    return (
+      <span key={i}>
+        {i > 0 && " "}
+        {whole ? (
+          <span className="st-nb">
+            {word}
+            {last && <i aria-hidden className="st-chev" />}
+          </span>
+        ) : (
+          word
+        )}
+      </span>
+    );
+  });
+  return marked ? <mark className="st-hl">{drawn}</mark> : <>{drawn}</>;
+}
+
+/** The turn: the line leaves its column, doubles back and rejoins it lower down. x = 0 is the middle of the line. */
+const BEND = (() => {
+  const h = 60, r = 11, out = 37, a = h / 2 - r, b = h / 2 + r;
+  return { box: `0 0 ${out} ${h}`, d: `M0 0V${a - r}A${r} ${r} 0 0 0 ${r} ${a}H${out - r}A${r} ${r} 0 0 1 ${out - r} ${b}H${r}A${r} ${r} 0 0 0 0 ${b + r}V${h}` };
+})();
+const Bend = () => (
+  <>
+    <svg className="st-bend" viewBox={BEND.box} aria-hidden="true">
+      <path d={BEND.d} />
+    </svg>
+    <span className="sr-only">Where it turned: </span>
+  </>
+);
