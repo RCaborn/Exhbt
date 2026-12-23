@@ -73,6 +73,9 @@ function useOnline(stage: Stage, field: string) {
   return { busy, run, forget: () => void (waiting.current = null) };
 }
 
+/** How long the Google button waits for the page to go before it can be pressed again. */
+const TRIP_FOR = 10_000;
+
 /** Sends the email. What went wrong, or null once it has gone. */
 async function send(stage: Stage, email: string): Promise<string | null> {
   try {
@@ -194,6 +197,9 @@ function useGoogle(s: StartState, stage: Stage) {
     form.append(Object.assign(document.createElement("input"), { name: "next", value: "/build?step=make" }));
     document.body.append(form);
     form.submit();
+    form.remove();
+    // Still here: the trip was lost, or they stopped it. The button can be pressed again.
+    setTimeout(() => setGoing(false), TRIP_FOR);
   };
   return { offered, going, go };
 }

@@ -228,8 +228,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
         const h = await lookForFigure(all, held);
         hunt = null;
         const { figure, news } = await h.settle(project!.id, project!.format);
-        const cut = figure && (await cutOf(figure, all, held).catch((e) => (console.error('DBG', String(e)), null)));
-        console.error('DBG2', !!cut, figure?.picked?.sourceFileId, JSON.stringify(all.map((i) => [i.file.name, i.fileId, i.file.size])), JSON.stringify(get().files.map((f) => f.fileId)));
+        const cut = figure && (await cutOf(figure, all, held).catch(() => null));
         if (cut) desk.mark({ cut });
         if (news === "failed") count({ name: "build_failed", step: "figure" });
         stage.dispatch({ do: "figured", placed: !!figure, page: figure?.picked?.page });

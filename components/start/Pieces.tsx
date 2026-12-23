@@ -179,11 +179,11 @@ export function MainPiece({ s, stage }: At) {
   // The graph is in its place but out of sight, under the file. It is measured, and then everything moves at once.
   useLayoutEffect(() => {
     if (phase === "rest" && !desk.marks().landed) {
-      desk.mark({ landed: true });
+      desk.mark({ landed: shown?.kind ?? "flow" });
       // Drawn at once, so the dots go without a flight.
       if (stage.still()) stage.gather(() => [0, 0, "#fff", 0], () => {});
     }
-    if (phase === "file" && desk.marks().landed) desk.mark({ landed: false });
+    if (phase === "file" && desk.marks().landed) desk.mark({ landed: null });
     if (phase !== "set") return;
     let id = requestAnimationFrame(() => {
       id = requestAnimationFrame(() => {
@@ -196,7 +196,7 @@ export function MainPiece({ s, stage }: At) {
       });
     });
     return () => cancelAnimationFrame(id);
-  }, [phase, desk, stage]);
+  }, [phase, desk, stage, shown?.kind]);
   useLayoutEffect(() => {
     if (phase !== "fly") return;
     const page = document.querySelector<HTMLElement>(".start-page");
@@ -345,10 +345,10 @@ export function SidePiece({ place, s, stage }: At & { place: "left" | "right" })
   const { landed, cut, work } = desk.marks();
   const [falls] = useState(() => desk.up());
   const built = s.step === "build" || s.step === "done";
-  const main = built && landed && s.build.figure !== "todo" ? figureOf(s, desk) : null;
-  if (!main) return null;
+  if (!built || !landed || s.build.figure === "todo") return null;
   if (place === "left") {
-    if (!cut || main.kind !== "chart") return null;
+    // The picture may have become the project's own figure since, and the graph that is up stays up.
+    if (!cut || landed !== "chart") return null;
     return (
       <Piece tilt="5deg" falls={falls || desk.up()} className="start-second">
         <div className="start-graph" data-figure>
@@ -360,7 +360,7 @@ export function SidePiece({ place, s, stage }: At & { place: "left" | "right" })
     );
   }
   const steps = work?.steps ?? [];
-  if (steps.length < 2 || main.kind === "flow") return null;
+  if (steps.length < 2 || landed === "flow") return null;
   return (
     <Piece tilt="-4.6deg" late={300} falls={falls || desk.up()} className="start-how">
       <Steps steps={steps} />

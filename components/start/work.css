@@ -647,10 +647,11 @@
   /* The two ways on stay on one line, and what is done is said whole. */
   .start .start-line-ways {
     gap: 6px;
+    font-size: 13px;
   }
   .start .start-line-ways .start-pill {
-    padding: 0 12px;
-    font-size: 15px;
+    padding: 0 10px;
+    font-size: 14px;
   }
   .start .start-log li {
     gap: 6px;

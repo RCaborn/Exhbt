@@ -381,7 +381,8 @@ function createDesk(stage: Stage) {
 
   // ---- the build's own marks, which every part of the page goes by ----
 
-  let marks = { landed: false, work: null as StartWork | null, cut: null as Cut | null, used: null as string | null };
+  /** `landed`: which kind of figure hangs in the large frame, once it does. */
+  let marks = { landed: null as "chart" | "image" | "flow" | null, work: null as StartWork | null, cut: null as Cut | null, used: null as string | null };
   const mark = (p: Partial<typeof marks>) => {
     marks = { ...marks, ...p };
     tell();

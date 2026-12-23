@@ -11,7 +11,8 @@ import { answers, answersWith, axe, connection, fits, go, heading, kept, LAPTOP,
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(300_000);
-  await ready(request, ["/account", "/portfolio"]);
+  // A route built for the first time reloads the page that asked for it, which would lose the trip to Google.
+  await ready(request, ["/account", "/portfolio", "/auth/google"]);
 });
 test.beforeEach(async ({ page }, info) => {
   test.setTimeout(150_000);
@@ -175,6 +176,16 @@ test.describe("Google", () => {
     await page.reload();
     await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
     await expect(problem(page)).toHaveText("");
+  });
+
+  test("a trip that never starts leaves the button to press again", async ({ page }) => {
+    await withGoogle(page, (route) => route.fulfill({ status: 204 }));
+    await openOn(page, answersWith(uniqueLink("goo")));
+    const google = page.locator(".start-google");
+    await google.click();
+    await expect(google).toHaveAttribute("aria-busy", "true");
+    await expect(google).not.toHaveAttribute("aria-busy", "true", { timeout: 20_000 });
+    await expect(google).toBeEnabled();
   });
 
   test("it isn't offered where the answers can't be kept to come back to", async ({ page }) => {
