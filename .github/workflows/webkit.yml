@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe start link2"
+run-name: "probe start link3"
 on:
   workflow_dispatch:
 concurrency:
@@ -23,11 +23,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Let Safari's engine run any spec
+        run: |
+          python3 - <<'P'
+          p = "playwright.config.ts"; s = open(p, encoding="utf8").read(); a = "    ...(WEBKIT ? webkitProjects : []),\n"
+          assert s.count(a) == 1
+          s = s.replace(a, a + '    ...(WEBKIT ? [{ name: "any-safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine } }, { name: "any-iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine } }] : []),\n')
+          open(p, "w", encoding="utf8").write(s)
+          P
       - name: Run
         run: |
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
+          export E2E_WEBKIT=1
           
-          
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/start-link.spec.ts e2e/start-account.spec.ts e2e/start-quiet-wire.spec.ts e2e/start-switch.spec.ts e2e/start-speed.spec.ts e2e/start-screens.spec.ts e2e/start-page.spec.ts e2e/start-keep.spec.ts e2e/start-build.spec.ts e2e/start-work.spec.ts --shard=${{ matrix.shard }}/3 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --project=any-iphone --project=any-safari e2e/start-link.spec.ts e2e/start-account.spec.ts e2e/start-quiet-wire.spec.ts --shard=${{ matrix.shard }}/3 --retries=0 --reporter=list --global-timeout=4800000
