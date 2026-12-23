@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 // globals.css first: it declares the cascade-layer order that Astryx and Tailwind share.
 import "./globals.css";
+// Before the typefaces themselves: what stands in for them until they arrive.
+import "./typeface-stand-ins.css";
 import "@fontsource-variable/bricolage-grotesque/opsz.css";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
