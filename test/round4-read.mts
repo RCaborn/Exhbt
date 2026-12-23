@@ -148,7 +148,7 @@ for (const [a, b] of [["Before", "After"], ["2023", "2024"], ["First design", "F
 
 /* ---------- one panel, not two ---------- */
 {
-  const rows = Array.from({ length: 40 }, (_, i) => `${i + 1},${["Bus", "Bike"][i % 2]},${["Late", "On time"][i % 5 === 0 || i % 4 === 1 ? 0 : 1]},${10 + (i % 7) + (i % 2) * 4}`), m = await load({ "trips.csv": `Trip,Way,Arrived,Minutes\n${rows.join("\n")}\n`, "r.md": "# Bus or bike\n\nI made 40 trips. The bike took longer on average.\n" }), ids = m.facts.filter((f) => f.cols.includes("Arrived") && f.cols.includes("Way")).slice(0, 4).map((f) => f.id), q = draw(m, { form: "spreads", y: ["Minutes"], by: "Way", title: "The bike took longer", also: ids });
+  const rows = Array.from({ length: 40 }, (_, i) => `${i + 1},${["Bus", "Bike"][i % 2]},${["Late", "On time"][i % 5 === 0 || i % 4 === 1 ? 0 : 1]},${10 + (i % 7) + (i % 2) * 4}`), m = await load({ "trips.csv": `Trip,Way,Arrived,Minutes\n${rows.join("\n")}\n`, "r.md": "# Bus or bike\n\nI made 40 trips. The bike took longer on average.\n" }), ids = m.facts.filter((f) => f.cols.includes("Arrived") && f.cols.includes("Way")).slice(0, 4).map((f) => f.id), q = draw(m, { form: "spreads", y: ["Minutes"], by: "Way", title: "The bike took longer", also: ids.flatMap((z) => z ?? []) });
   is("the same rows make one small panel", ids.length > 1 && (q.r?.minis.length ?? 9) <= 1, `${ids.length} asked, ${q.r?.minis.length} drawn`);
 }
 /* ---------- found by trying the edges of the rules ---------- */
@@ -180,6 +180,6 @@ for (const [a, b] of [["Before", "After"], ["2023", "2024"], ["First design", "F
 }
 {
   const rows = Array.from({ length: 40 }, (_, i) => `${i + 1},${["Bus", "Bike"][i % 2]},${10 + (i % 7) + (i % 2) * 4},${3 + (i % 5)}`), m = await load({ "trips.csv": `Trip,Way,Minutes,Hills\n${rows.join("\n")}\n`, "r.md": "# Bus or bike\n\nI made 40 trips. The bike took longer on average.\n" }), of = (w: boolean) => m.facts.find((f) => f.cols[0] === "Hills" && f.kind === "mean" && f.cols.length === (w ? 2 : 1))?.id, ids = [of(false), of(true)].filter(Boolean);
-  const q = draw(m, { form: "marks", y: ["Minutes"], by: "Way", title: "The bike took longer", also: ids }); is("rows drawn in their groups aren't drawn again without them", (q.r?.minis.length ?? 9) <= 1, `${ids} ${JSON.stringify(q.r?.minis)}`);
+  const q = draw(m, { form: "marks", y: ["Minutes"], by: "Way", title: "The bike took longer", also: ids.flatMap((z) => z ?? []) }); is("rows drawn in their groups aren't drawn again without them", (q.r?.minis.length ?? 9) <= 1, `${ids} ${JSON.stringify(q.r?.minis)}`);
 }
 end();
