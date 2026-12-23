@@ -16,7 +16,8 @@ const PORT = Number(process.env.E2E_PORT) || 3200;
  *    components/exhbt-editor/focus.ts), the one test in e2e/motion.spec.ts tagged @safari: with reduced motion
  *    asked for, nothing moves when a look is chosen on Home or After is pressed on the radar (decision 0035), and the
  *    two in e2e/example-parts.spec.ts tagged @safari: the outline sits on the part pointed to through Home's zoom, and
- *    the example exhbt is whole in print, under reduced motion, with its end on the screen and once past (0036).
+ *    the example exhbt is whole in print, under reduced motion, with its end on the screen and once past (0036), and the
+ *    one in e2e/shell.spec.ts tagged @safari: the public bar's own links never move the page (0043).
  *  - `iphone`: Playwright's "iPhone 14" (390 by 664, a touch screen), on the touch project's specs.
  *  - `ipad`: Playwright's "iPad (gen 7)" (810 by 1080, a touch screen), on the tablet project's spec.
  * The first two also run e2e/*.webkit.ts: the tests of what only Safari does, which no other project's pattern matches.
@@ -38,9 +39,9 @@ const NOT_ON_WEBKIT: [name: RegExp, why: string][] = [
 const NOT_UNDER_SAFARI_FOCUS: [name: RegExp, why: string][] = [];
 const LEFT_OUT = [...NOT_ON_WEBKIT, ...(process.env.E2E_FOCUS === "safari" ? NOT_UNDER_SAFARI_FOCUS : [])].map(([name]) => name);
 const ONLY_WEBKIT = /[\\/][a-z-]+\.webkit\.ts$/;
-/** e2e/motion.spec.ts and e2e/example-parts.spec.ts on Safari's engine: only their tests tagged @safari (a test's tags end the title it is matched by). */
-const MOTION = /[\\/](motion|example-parts)\.spec\.ts$/;
-const MOTION_UNTAGGED = /(motion|example-parts)\.spec\.ts (?!.*@safari\b)/;
+/** e2e/motion.spec.ts, e2e/example-parts.spec.ts and e2e/shell.spec.ts on Safari's engine: only their tests tagged @safari (a test's tags end the title it is matched by). */
+const MOTION = /[\\/](motion|example-parts|shell)\.spec\.ts$/;
+const MOTION_UNTAGGED = /(motion|example-parts|shell)\.spec\.ts (?!.*@safari\b)/;
 /*
  * The one-page portfolio editor's specs (decision 0031; docs/briefs/portfolio-first). Its phone specs (the editor's,
  * and the job links' phone case, e2e/portfolio-joblinks-phone.spec.ts) run only on the phones; its arranging spec

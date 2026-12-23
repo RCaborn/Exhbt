@@ -487,8 +487,8 @@ test.describe("The bar on a phone", () => {
           .map((n) => n.getAttribute("aria-label") ?? n.textContent),
       );
       expect(out, `at ${width}`).toEqual([]);
+      await expect.poll(async () => (await pastEdge(page)).editor, `at ${width}: what reaches past the edge`).toEqual([]);
       const wide = await pastEdge(page);
-      expect(wide.editor, `at ${width}: what reaches past the edge`).toEqual([]);
       if (width > 320 || !wide.header) expect(wide.scroll, `no sideways scroll at ${width}`).toBeLessThanOrEqual(width);
       // Only the bar sticks: the site's header scrolls away.
       await page.evaluate(() => window.scrollTo(0, 2000));
@@ -513,8 +513,10 @@ test.describe("Every look at a phone's widths", () => {
       for (const width of [320, 390, 412]) {
         await page.setViewportSize({ width, height: 800 });
         await page.waitForTimeout(150);
+        // The two corner tools are placed again a frame or two after a new width (tools/PartTools.tsx), and a slow machine's
+        // frames in Safari can take longer than that wait.
+        await expect.poll(async () => (await pastEdge(page)).editor, `${look} at ${width}: what reaches past the edge`).toEqual([]);
         const wide = await pastEdge(page);
-        expect(wide.editor, `${look} at ${width}: what reaches past the edge`).toEqual([]);
         if (width > 320 || !wide.header) expect(wide.scroll, `${look} at ${width}: no sideways scroll`).toBeLessThanOrEqual(wide.w);
       }
       await page.setViewportSize({ width: 390, height: 800 });

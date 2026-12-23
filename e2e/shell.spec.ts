@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { settle } from "./page-editor";
 
 /*
  * The frame round every app and marketing page (docs/briefs/appeal/2a-shell.md, step 2): the header drawn by
@@ -160,6 +161,18 @@ test.describe("the frame", () => {
         });
         expect(under, `Shift+Tab ${i + 1} at ${size.width}`).toBeNull();
       }
+    }
+  });
+
+  test("the focus going from one of the bar's own links to another leaves the page where it is", { tag: "@safari" }, async ({ page }) => {
+    await page.goto("/pricing");
+    await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
+    await page.getByRole("banner").getByRole("link", { name: "Pricing" }).focus();
+    for (const step of ["the first link", "Tab", "Shift+Tab"]) {
+      if (step !== "the first link") await page.keyboard.press(step);
+      // Safari scrolls to what has the focus a moment after it moves.
+      await settle(page);
+      expect(await page.evaluate(() => [document.activeElement!.closest(".site-nav") !== null, window.scrollY]), step).toEqual([true, 700]);
     }
   });
 
