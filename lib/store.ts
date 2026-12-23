@@ -456,7 +456,7 @@ export interface Store {
   /** Sets or changes the username; the old one redirects for 30 days. "taken" if someone else has it. */
   claimUsername(userId: string, username: string): Promise<"ok" | "taken">;
   /**
-   * Gives someone with no username their first one, for a plan that can't change it (canClaimUsername). The check and
+   * Gives someone with no username their first one, for a plan that can't change it (canClaimLink, lib/link-rules.ts). The check and
    * the write are one step, so two tabs that ask for two names end with one: "has-one" when they already have a name,
    * "taken" when someone else has this one or it still redirects to them. Asking again for the name they have is "ok".
    */

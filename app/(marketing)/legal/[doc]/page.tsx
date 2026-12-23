@@ -477,8 +477,12 @@ const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
 
 const isDoc = (doc: string): doc is LegalKey => Object.hasOwn(LEGAL_UPDATED, doc);
 
-// Per request: the start's switch is read at runtime (lib/start-everyone-server.ts).
-export const dynamic = "force-dynamic";
+// Made with the build and again at most once a minute, because the start's switch is read at runtime (lib/start-everyone-server.ts).
+export const revalidate = 60;
+
+export function generateStaticParams() {
+  return Object.keys(LEGAL_UPDATED).map((doc) => ({ doc }));
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ doc: string }> }): Promise<Metadata> {
   const { doc } = await params;

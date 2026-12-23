@@ -111,20 +111,12 @@ export function canUseTheme(plan: Plan, theme: PortfolioTheme): Verdict {
   return { ok: false, reason: `The ${theme.name} look comes with ${PLAN_NAMES[upgradeTo]}.`, upgradeTo };
 }
 
-/** What someone on Free who has a link is told when they try to change it, while Free keeps one. */
-export const FREE_KEEPS_ONE = `You can change your link once you're on ${PLAN_NAMES.premium}.`;
-
 /**
- * Can they claim (or change to) a username, the address of their portfolio? On a plan with a public
- * portfolio (`publicPortfolio` in lib/entitlements.ts), yes. Free has no page to put at an address, so there
- * it is no (Rory and Alex, 16 Nov 2026), except while the start at /build is open (`freeKeepsOne`: startOpen in
- * lib/start-switch-server.ts, decision 0045): then someone on Free with no username (`current`) may claim a
- * first one, which waits for them, and may not change it. A username someone already has stays theirs after
- * a downgrade.
+ * Can they claim (or change to) a username, the address of their portfolio? Only on a plan with a
+ * public portfolio (`publicPortfolio` in lib/entitlements.ts): Free has no page to put at an address
+ * (Rory and Alex, 16 Nov 2026). A username someone already has stays theirs after a downgrade.
  */
-export function canClaimUsername(plan: Plan, current: string | null = null, freeKeepsOne = false): Verdict {
+export function canClaimUsername(plan: Plan): Verdict {
   if (ENTITLEMENTS[plan].publicPortfolio) return { ok: true };
-  if (!freeKeepsOne) return { ok: false, reason: `An address for your exhbt comes with ${PLAN_NAMES.premium}.`, upgradeTo: "premium" };
-  if (current === null) return { ok: true };
-  return { ok: false, reason: FREE_KEEPS_ONE, upgradeTo: "premium" };
+  return { ok: false, reason: `An address for your exhbt comes with ${PLAN_NAMES.premium}.`, upgradeTo: "premium" };
 }
