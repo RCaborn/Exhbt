@@ -8,18 +8,20 @@
  * hold only letters both our files have, so anything else, an arrow say, is drawn as it was. A device with none of these letters
  * goes on to the next name in the list, as before.
  *
- * The widths were measured over the site's own headings and sentences on 23 Dec 2026. Bricolage narrows as it grows (0.99 of
- * Arial Bold at 22px, 0.96 at 48px), so its figure is the middle one. `size-adjust` multiplies the ascent and the descent as well,
+ * The widths were measured over the site's own headings and sentences on 23 Dec 2026, then tried a little wider and narrower on eight
+ * of the public pages at nine sizes: with these, the first screen held still on 71 of the 72. Bricolage narrows as it grows (0.99 of
+ * Arial Bold at 22px, 0.96 at 48px), so its figure is near the middle. `size-adjust` multiplies the ascent and the descent as well,
  * so ours are divided by it here. Android has no bold of its own to ask for by name, hence the two that are regular and wider.
- * e2e/typefaces.spec.ts holds all this.
+ * "Arial" ends the two bold lists for WebKit on Linux, where our Safari tests run: it knows a typeface by its family alone, and
+ * takes the family's bold itself. e2e/steady.spec.ts holds all this.
  */
 @font-face {
   font-family: "Inter";
   font-weight: 400;
   src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans"), local("Roboto"), local("Roboto-Regular");
-  size-adjust: 106.8%;
-  ascent-override: 90.6%;
-  descent-override: 22.6%;
+  size-adjust: 107.2%;
+  ascent-override: 90.3%;
+  descent-override: 22.5%;
   line-gap-override: 0%;
   unicode-range: U+0020-007E, U+00A0-00A3, U+00A5-00AC, U+00AE-00FF, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026, U+20AC, U+2212;
 }
@@ -27,8 +29,8 @@
   font-family: "Inter";
   font-weight: 500;
   src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans"), local("Roboto"), local("Roboto-Regular");
-  size-adjust: 108%;
-  ascent-override: 89.6%;
+  size-adjust: 108.3%;
+  ascent-override: 89.4%;
   descent-override: 22.3%;
   line-gap-override: 0%;
   unicode-range: U+0020-007E, U+00A0-00A3, U+00A5-00AC, U+00AE-00FF, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026, U+20AC, U+2212;
@@ -46,10 +48,10 @@
 @font-face {
   font-family: "Inter";
   font-weight: 600;
-  src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold");
-  size-adjust: 101%;
-  ascent-override: 95.8%;
-  descent-override: 23.9%;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"), local("Arial");
+  size-adjust: 101.3%;
+  ascent-override: 95.6%;
+  descent-override: 23.8%;
   line-gap-override: 0%;
   unicode-range: U+0020-007E, U+00A0-00A3, U+00A5-00AC, U+00AE-00FF, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026, U+20AC, U+2212;
 }
@@ -66,7 +68,7 @@
 @font-face {
   font-family: "Bricolage Grotesque Variable";
   font-weight: 200 800;
-  src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold");
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"), local("Arial");
   size-adjust: 98%;
   ascent-override: 94.9%;
   descent-override: 27.6%;

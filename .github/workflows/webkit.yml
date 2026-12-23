@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe headings faces1wk"
+run-name: "probe headings steady1"
 on:
   workflow_dispatch:
 concurrency:
@@ -23,7 +23,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      # A download here can stall for good: three minutes a try, three tries (23 Dec, 11:50).
+      - run: |
+          for try in 1 2 3; do timeout 180 npx playwright install --with-deps chromium webkit && exit 0; echo "try $try did not finish"; sudo pkill -x apt-get || true; sleep 5; done; exit 1
       - name: Let Safari's engine run any spec
         run: |
           python3 - <<'P'
@@ -38,4 +40,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           export E2E_WEBKIT=1
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=any-safari --project=any-iphone e2e/typefaces.spec.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --project=any-safari --project=any-iphone e2e/steady.spec.ts e2e/roadmap-input.spec.ts e2e/step-back.spec.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
