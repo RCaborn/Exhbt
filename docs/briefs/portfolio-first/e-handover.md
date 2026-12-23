@@ -21,6 +21,7 @@ Written by agent E on 26 Nov 2026 for whoever takes over E's files. Read `e-edit
   - Checked by hand with `next start`: with Supabase settings present it answers 404 both with and without the switch, and it also answers 404 with neither.
   - On 26 Nov both tests passed on the production build. Back behaved as on the development server: two fetches of the page, no wait on the stand-in.
   - One difference: in production the header's link prefetches `/portfolio`.
+  - Since 23 Dec 2026 CI runs it too, in the job called `production`.
 - **Not done:** nothing has run on WebKit itself.
 
 

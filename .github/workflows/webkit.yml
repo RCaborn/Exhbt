@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe saves built1"
+run-name: "probe saves built2"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 3)"
+    name: "probe (${{ matrix.shard }} of 2)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3]
+        shard: [1,2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,8 +32,10 @@ jobs:
           assert s.count(a) == 1
           s = s.replace(a, a + """  typescript: { ignoreBuildErrors: true },
             eslint: { ignoreDuringBuilds: true },
-            webpack: (c) => {
+            webpack: (c, { isServer }) => {
               const here = process.cwd();
+              // A held-back file is known by its name (RichEditor, PortfolioEditor), as on the development server.
+              if (!isServer) c.optimization.chunkIds = "named";
               c.module.rules.unshift({ test: /\\.(ts|tsx)$/, include: (f: string) => f.startsWith(here) && !f.includes("node_modules"), enforce: "pre", use: [{ loader: here + "/built-loader.cjs" }] });
               return c;
             },
@@ -52,4 +54,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/portfolio-actions-probe.spec.ts e2e/portfolio-core.spec.ts e2e/portfolio-leaving.spec.ts e2e/portfolio-joblinks.spec.ts e2e/bios.spec.ts e2e/editor-typing.spec.ts e2e/editor-topbar.spec.ts e2e/editor-classic-keeps.spec.ts e2e/portfolio-routes.spec.ts e2e/phase2-builder.spec.ts --shard=${{ matrix.shard }}/3 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/portfolio-core.spec.ts e2e/editor-typing.spec.ts e2e/editor-classic-keeps.spec.ts e2e/editor-classic.spec.ts e2e/portfolio-bar.spec.ts e2e/portfolio-arrange.spec.ts --shard=${{ matrix.shard }}/2 --retries=0 --reporter=list --global-timeout=4800000
