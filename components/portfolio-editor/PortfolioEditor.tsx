@@ -25,6 +25,7 @@ import { Notices } from "./Notices";
 import { behind, FRESH_MS, hasPending, marginLeft, noteEditor, noteSaved, noteSavedAt, noteSending, registerSender, settledSaves } from "./pending";
 import { jobDraftsOf, jobsProblemOf, picksToSend, sameAsStored } from "./jobs/drafts";
 import { Workspace } from "./jobs/Workspace";
+import { useTileRows } from "./tiles/rows";
 import { JobCanvas } from "./jobs/JobCanvas";
 import {
   DataContext,
@@ -641,9 +642,10 @@ export function PortfolioEditor({
   // what the server has not said it has (leaving.ts).
   useEffect(() => watchLeaving(rt, visit.owner, visit.keepJobs), [rt, visit]);
 
+  const drawn = useTileRows(data);
   return (
     <RuntimeContext value={rt}>
-      <DataContext value={data}>
+      <DataContext value={drawn}>
         <Shell ready={ready} team={team} jobLinks={jobLinks} />
       </DataContext>
     </RuntimeContext>

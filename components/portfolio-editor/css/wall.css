@@ -7,6 +7,15 @@
     /* The browser must not move the page to make up for a tile that has grown: the hand is on it. */
     overflow-anchor: none;
   }
+  /* On a job's page the student's own parts take half a row each, and on a phone a whole one, as OwnerView.tsx has them at home. */
+  .tj-work .hg > [data-owner] {
+    grid-column: 1 / -1;
+  }
+  @container wall (min-width: 780px) {
+    .tj-work .hg > [data-owner] {
+      grid-column: span 6;
+    }
+  }
   /* The whole tile is its button. Dashed at rest: it can be shaped. */
   .pe-wall-cover {
     position: absolute;
@@ -35,6 +44,17 @@
   }
   .pe-wall-tile:has(> [data-pe-tools] > [aria-pressed="true"]) {
     z-index: 4;
+  }
+
+  /* While a tile has its tools, its section's own keep out of their way: they stand on the same edge. */
+  [data-section-frame]:has(.pe-wall-cover[aria-pressed="true"]) > [data-pe-tools] {
+    visibility: hidden;
+  }
+
+  /* Before a page's first sizes, the best piece's are asked for in its area's tools, so those show while the piece itself is pointed at. */
+  [data-editor="portfolio"] .pe-sec:has(> .pe-tools [data-act="size"]):has(.pe-tile-band:hover) > .pe-tools[data-placed] {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   /* The corner to pull: 44px to take hold of, a bracket to see. */
@@ -122,7 +142,8 @@
   .pe-wall-word {
     font-size: 1rem;
   }
-  @media (max-width: 379.98px) {
+  /* Where the row is full its sign says it alone: a word that is cut short says less. */
+  @media (max-width: 511.98px), (max-width: 1179.98px) and (max-height: 479.98px) {
     .pe-wall-word {
       display: none;
     }
@@ -149,6 +170,9 @@
     overflow: visible;
     font-family: var(--font-family-body);
   }
+  .pe-wall-bench > [aria-disabled="true"] {
+    opacity: 0.5;
+  }
   .pe-wall-note {
     padding-inline: var(--spacing-3) var(--spacing-2);
     font-size: 0.9375rem;
@@ -166,7 +190,7 @@
       position: fixed;
       inset: auto auto calc(66px + env(safe-area-inset-bottom)) 50%;
       translate: -50% 0;
-      width: min(calc(100vw - 24px), 420px);
+      width: min(calc(100vw - 24px), 472px);
       margin: 0;
       padding: 0;
       border: 0;
@@ -183,9 +207,13 @@
     .pe-wall-tools[popover] .pe-tools-row [role="toolbar"] > * {
       justify-content: space-between;
     }
+    .pe-wall-tools[popover] .pe-wall-see {
+      flex: none;
+      min-width: 44px;
+    }
     .pe-wall-bench {
       bottom: calc(10px + env(safe-area-inset-bottom));
-      width: min(calc(100vw - 16px), 432px);
+      width: min(calc(100vw - 16px), 488px);
       padding: 56px 8px 8px;
     }
     .pe-wall-bench > .astryx-button {
@@ -207,8 +235,24 @@
       text-align: center;
     }
   }
-  /* On a screen as low as a phone on its side, one row: the tools on the left, the buttons on the right. */
-  @media (max-width: 1179.98px) and (max-height: 479.98px) {
+  /* On the narrowest phones the eight share the tray's whole width, so the last one stays on it. */
+  @media (max-width: 389.98px) {
+    .pe-wall-tools[popover] {
+      width: calc(100vw - 16px);
+    }
+    .pe-wall-tools[popover] :is(.pe-tools-row, .pe-tools-row > *, [role="toolbar"], [role="toolbar"] > *, .pe-wall-sizes) {
+      gap: 0;
+      padding-inline: 0;
+    }
+    .pe-wall-tools[popover] button {
+      flex: none;
+      width: calc((100vw - 24px) / 8);
+      min-width: 0;
+      padding-inline: 0;
+    }
+  }
+  /* On a screen as low as a phone on its side, one row where there is room for it: the tools on the left, the buttons on the right. */
+  @media (min-width: 800px) and (max-width: 1179.98px) and (max-height: 479.98px) {
     .pe-wall-bench {
       width: calc(100vw - 16px);
       bottom: calc(6px + env(safe-area-inset-bottom));

@@ -25,6 +25,12 @@ test("a number leads, and its step opens under it", () => {
   expect(finding).toEqual({ at: 4, lead: "Error down from 4.1% to 2.6%", more: [] });
 });
 
+test("a detail leads only when it says something without its step", () => {
+  const lead = (detail: string) => shownSteps([{ step: "Did the work", detail }])[0]!.lead;
+  for (const d of ["5 winters, half-hourly", "34-hour thermal lag", "26,304 hours", "88 days of takings", "7 days over 10%", "about 40 interviews", "208 sheets"]) expect(lead(d), d).toBe(d);
+  for (const d of ["up 4.6%", "on 3 July", "in week 11", "for 26 weeks", "2,337 of them", "2019 to 2024", "May 2025", "12.6%", "from 12 schools", "the 3rd"]) expect(lead(d), d).toBe("Did the work");
+});
+
 test("the graph's own axis says a detail once, and only when it says all of it", () => {
   const step = { step: "Tested on a held-out winter", detail: "from October to March" };
   expect(shownSteps([step], ["October", "March"])[0]).toEqual({ lead: step.step, beside: "", more: [] });
@@ -38,6 +44,16 @@ test(`details sit beside their steps while all of them hold ${STEP_WORDS} words,
   const steps = (n: number): FlowStep[] => Array.from({ length: n }, () => ({ step: "Three words here", detail: "one more", said: "What I said." }));
   expect(shownSteps(steps(3))).toEqual(Array(3).fill({ lead: "Three words here", beside: "one more", more: ["What I said."] }));
   expect(shownSteps(steps(4))).toEqual(Array(4).fill({ lead: "Three words here", beside: "", more: ["one more", "What I said."] }));
+});
+
+test("on group work the person's own steps are marked, and only where some are theirs and some aren't", () => {
+  const flow = (...mine: boolean[]): FlowStep[] => mine.map((m, i) => ({ step: `Step ${i}`, ...(m ? { mine: true as const } : {}) }));
+  const marks = (f: FlowStep[]) => { const s = storyOf(f); return [...s.steps, s.finding!].map((q) => q.mine ?? false); };
+  expect(marks(flow(true, false, true))).toEqual([true, false, true]);
+  expect(marks(flow(true, true, true))).toEqual([false, false, false]);
+  expect(marks(flow(false, false, false))).toEqual([false, false, false]);
+  // An empty box is no step, so it can't be the one that isn't theirs.
+  expect(marks([...flow(true, true), { step: " " }])).toEqual([false, false]);
 });
 
 test("a turn is drawn before what was found, never after it", () => {

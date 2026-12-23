@@ -53,7 +53,7 @@ export function StoryLine({ story, theme, label, size = "page", heading: Heading
               {steps.map((s) => (
                 <li key={s.at}>
                   <div className="st-part">
-                    <Opens className="st-s" before={<i className="st-bead" />} lead={s.lead} big={page} marked={marked === s.lead} beside={page ? s.beside : ""} more={page ? s.more : []} />
+                    <Opens className="st-s" before={<i className="st-bead" />} lead={s.lead} big={page} marked={marked === s.lead} beside={page ? s.beside : ""} more={page ? s.more : []} mine={page && s.mine} />
                   </div>
                   {page && s.turn && (
                     <div className="st-turn" data-turn>
@@ -75,7 +75,7 @@ export function StoryLine({ story, theme, label, size = "page", heading: Heading
                 <b />
               </i>
             )}
-            {page && finding && <Opens className="st-f" lead={finding.lead} more={finding.more} heading={Heading} />}
+            {page && finding && <Opens className="st-f" lead={finding.lead} more={finding.more} heading={Heading} mine={finding.mine} />}
             {graph}
           </div>
         )}
@@ -127,13 +127,23 @@ const count = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).
 const LONG = 14;
 
 /** A line that opens, or the same line with nothing to press. */
-export function Opens({ className, before, lead, beside = "", more, big = false, marked = false, heading: H }: { className: string; before?: ReactNode; lead: string; beside?: string; more: ReactNode[]; big?: boolean; marked?: boolean; heading?: "h2" | "h3" }) {
+export function Opens({ className, before, lead, beside = "", more, big = false, marked = false, mine = false, heading: H }: { className: string; before?: ReactNode; lead: string; beside?: string; more: ReactNode[]; big?: boolean; marked?: boolean; mine?: boolean; heading?: "h2" | "h3" }) {
   const opens = more.length > 0;
   const line = <Line text={lead} big={big} marked={marked} end={opens} />;
   const words = <span className="st-w">{line}</span>;
+  // Group work: real text after the words, so it is there on paper and to a screen reader (MineMark.tsx, decision 0048).
+  const own = mine && (
+    <>
+      {" "}
+      <span className="st-mine">Mine</span>
+    </>
+  );
   if (!opens)
     return H ? (
-      <H className={className}>{line}</H>
+      <>
+        <H className={className}>{line}</H>
+        {own}
+      </>
     ) : (
       <p className={className} data-marked={marked || undefined}>
         {before}
@@ -144,6 +154,7 @@ export function Opens({ className, before, lead, beside = "", more, big = false,
             <span className="st-x">{beside}</span>
           </>
         )}
+        {own}
       </p>
     );
   return (
@@ -151,6 +162,7 @@ export function Opens({ className, before, lead, beside = "", more, big = false,
       <summary className={className} data-marked={marked || undefined}>
         {before}
         {H ? <H>{words}</H> : words}
+        {own}
       </summary>
       <div className="st-d">
         {more.map((m, i) => (

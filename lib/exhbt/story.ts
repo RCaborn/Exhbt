@@ -1,5 +1,6 @@
 import { boxFilled, filledFlow, findingAt, plain, text, type ExhbtDoc, type FlowStep, type RichText } from "./blocks";
 import { flowShown } from "./formats";
+import { someMarked } from "./marks";
 
 /**
  * A project told as a story (decision 0053): what its line of steps shows, and what opens at a press. Pure, so the
@@ -14,11 +15,12 @@ export const STEP_WORDS = 16;
 export type ShownTurn = { words: string; said: RichText };
 /**
  * One step. `lead` is always shown, `beside` follows it more quietly ("" for none), and `more` opens under it, with
- * nothing to press when it is empty. `at` is its place in the stored flow, for the editor.
+ * nothing to press when it is empty. `at` is its place in the stored flow, for the editor. `mine` is a step the person
+ * marked as theirs on group work (decision 0048), and is there only where some are marked and some aren't.
  */
-export type ShownStep = { at: number; lead: string; beside: string; more: string[]; turn?: ShownTurn };
+export type ShownStep = { at: number; lead: string; beside: string; more: string[]; mine?: true; turn?: ShownTurn };
 /** What was found, from the last box: the heading the line runs to, and what opens under it. */
-export type ShownFinding = { at: number; lead: string; more: string[] };
+export type ShownFinding = { at: number; lead: string; more: string[]; mine?: true };
 export type Story = { steps: ShownStep[]; finding: ShownFinding | null; next: RichText };
 
 const count = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
@@ -32,12 +34,20 @@ function printedBy(axis: readonly string[], detail: string): boolean {
   return said.length > 0 && said.every((w) => there.has(w));
 }
 
-/** The half that leads: the detail when it holds a number and the step doesn't, and the step's name then opens under it. */
+const TIES = new Set("a an the of in on at by to for from until till since during with without within before after up down over under about and or per than them it that this week month year day term january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec".split(" "));
+/**
+ * Does a detail say something by itself: a number, and what it counts? "5 winters, half-hourly" does. "up 4.6%", "on 3 July"
+ * and "for 26 weeks" only finish what their step says, so with the step's name shut away they would tell a reader nothing.
+ */
+const standsAlone = (detail: string): boolean =>
+  /\d/.test(detail) && !/^(in|on|at|by|to|for|from|until|till|since|during|with|within|before|after|up|down|of)\b/i.test(detail) && wordsOf(detail).some((w) => /\p{L}{2}/u.test(w) && !TIES.has(w) && !/^\d+(st|nd|rd|th)$/.test(w));
+
+/** The half that leads: the detail when it holds a number and stands alone, and the step doesn't hold one. The step's name then opens under it. */
 function halves(s: FlowStep): { lead: string; other: string; turned: boolean } {
   const name = s.step.trim();
   const detail = (s.detail ?? "").trim();
   if (!name) return { lead: detail, other: "", turned: false };
-  if (/\d/.test(detail) && !/\d/.test(name)) return { lead: detail, other: name, turned: true };
+  if (standsAlone(detail) && !/\d/.test(name)) return { lead: detail, other: name, turned: true };
   return { lead: name, other: detail, turned: false };
 }
 
@@ -46,7 +56,7 @@ function halves(s: FlowStep): { lead: string; other: string; turned: boolean } {
  * together stay within STEP_WORDS, else it opens under it. `axis` is what the graph the line runs into prints along
  * its edge, and is given only where that graph is drawn.
  */
-export function shownSteps(steps: readonly FlowStep[], axis: readonly string[] = []): Omit<ShownStep, "at" | "turn">[] {
+export function shownSteps(steps: readonly FlowStep[], axis: readonly string[] = []): Omit<ShownStep, "at" | "mine" | "turn">[] {
   const all = steps.map((s) => {
     const h = halves(s);
     return { ...h, soft: !h.turned && h.other && !printedBy(axis, h.other) ? h.other : "", said: (s.said ?? "").trim() };
@@ -65,16 +75,18 @@ const turnOf = (s: FlowStep | undefined): ShownTurn | null => (s?.turn?.trim() ?
 export function storyOf(flow: readonly FlowStep[], { axis = [], reflection = [] }: { axis?: readonly string[]; reflection?: RichText } = {}): Story {
   const last = findingAt([...flow]);
   const at = flow.map((_, i) => i).filter((i) => i < last && boxFilled(flow[i]!));
+  const some = someMarked(flow.filter(boxFilled));
+  const mine = (s: FlowStep) => (some && s.mine ? { mine: true as const } : {});
   const shown = shownSteps(at.map((i) => flow[i]!), axis);
   const steps: ShownStep[] = shown.map((s, k) => {
     const turn = turnOf(flow[at[k]!]);
-    return { at: at[k]!, ...s, ...(turn ? { turn } : {}) };
+    return { at: at[k]!, ...s, ...mine(flow[at[k]!]!), ...(turn ? { turn } : {}) };
   });
   if (last < 0) return { steps, finding: null, next: reflection };
 
   const box = flow[last]!;
   const h = halves(box);
-  const finding: ShownFinding = { at: last, lead: h.lead, more: [h.other, (box.said ?? "").trim()].filter(Boolean) };
+  const finding: ShownFinding = { at: last, lead: h.lead, more: [h.other, (box.said ?? "").trim()].filter(Boolean), ...mine(box) };
   const late = turnOf(box);
   const end = steps.at(-1);
   if (late && end && !end.turn) end.turn = late;

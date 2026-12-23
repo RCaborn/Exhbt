@@ -7,7 +7,7 @@ import type { GraphView } from "./tile-ctx";
  * mark stands and what it says, and nothing is drawn again but a ring and a readout, so nothing on the tile moves. A
  * finger can still drag the page up and down. Escape, or leaving, puts the readout away.
  */
-export function feel(el: HTMLElement, data: Checked, views: readonly Pick<GraphView, "at" | "w" | "tall">[], first: Event): () => void {
+export function feel(el: HTMLElement, data: Checked, views: readonly Pick<GraphView, "at" | "w" | "tall">[], first?: Event): () => void {
   const css = getComputedStyle(el);
   const look = readLook((n) => css.getPropertyValue(n));
   const laid = new Map<string, ReturnType<typeof laidAgain>>();

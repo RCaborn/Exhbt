@@ -92,8 +92,15 @@ function createHand(rt: Runtime) {
   let press: Press | null = null;
   let held: Held | null = null;
   let pull: Pull | null = null;
-  /** When a drag last ended, so the click that follows it is not taken for a press. */
+  /** What last pressed a tile. */
+  let pressedBy: Kind | null = null;
+  /** When a drag last ended, until something is pressed again: the click that follows it, late in a browser that is busy, is not a press. */
   let ended = -1e9;
+  const pressing = () => {
+    ended = -1e9;
+    window.removeEventListener("pointerdown", pressing, true);
+    window.removeEventListener("keydown", pressing, true);
+  };
   let quiet: ReturnType<typeof setTimeout> | undefined;
 
   /* ---------- the wall ---------- */
@@ -143,7 +150,7 @@ function createHand(rt: Runtime) {
     draw(() => chosen.set(id === null ? null : { page, id }));
     if (id === null) return;
     // Said the first time a tile is chosen, to a hand that can use it.
-    if (!was) say(window.matchMedia("(pointer: coarse)").matches ? H.howFinger : H.howMouse);
+    if (!was) say((pressedBy ? pressedBy === "finger" : window.matchMedia("(pointer: coarse)").matches) ? H.howFinger : H.howMouse);
     reveal(id);
   }
 
@@ -250,6 +257,9 @@ function createHand(rt: Runtime) {
     // A copy of a canvas is blank until it is drawn on.
     const drawn = art.querySelectorAll("canvas");
     copy.querySelectorAll("canvas").forEach((c, i) => c.getContext("2d")?.drawImage(drawn[i]!, 0, 0));
+    // Its graph is drawn for four widths of wall and shows one: the other three would only slow the copy down.
+    const views = art.querySelectorAll<HTMLElement>(".hg-view");
+    copy.querySelectorAll(".hg-view").forEach((v, i) => views[i]!.offsetWidth || v.remove());
     for (const e of [copy, ...copy.querySelectorAll("[id]")]) e.removeAttribute("id");
     ghost.appendChild(copy);
     Object.assign(ghost.style, { width: `${r.width}px`, height: `${r.height}px`, transformOrigin: `${p.x - r.left}px ${p.y - r.top}px` });
@@ -454,6 +464,7 @@ function createHand(rt: Runtime) {
       letGo(false);
     }
     const kind: Kind = e.pointerType === "mouse" ? "mouse" : "finger";
+    pressedBy = kind;
     if (part === "cover" && kind === "finger") return;
     // Not the start of choosing words.
     if (part !== "cover") e.preventDefault();
@@ -495,7 +506,11 @@ function createHand(rt: Runtime) {
       if (keep) settle(true);
       drop(keep);
     }
-    if (was) ended = performance.now();
+    if (was) {
+      ended = performance.now();
+      window.addEventListener("pointerdown", pressing, true);
+      window.addEventListener("keydown", pressing, true);
+    }
     stop();
   }
   const listen = () => {
@@ -587,10 +602,12 @@ function createHand(rt: Runtime) {
     down,
     onKey,
     /** A press on a tile's cover: the click that ends a drag is not one. */
-    pressed: () => performance.now() - ended > 60,
+    pressed: () => performance.now() - ended > 500,
     undo(): void {
       if (!rt.undo.get().label) return say(H.noUndo);
       draw(() => rt.undoLast());
+      const c = chosen.get();
+      if (c) reveal(c.id);
     },
     /** A tile has gone from the page (hidden, another page, a visitor's view, a look with no wall): it is neither held nor chosen. */
     gone(page: WallPage, id: string): void {

@@ -11,6 +11,7 @@ import { useEnv, useRuntime } from "../context";
 import { holdFocus, notePointer } from "../drag/grip";
 import { BlockText, InlineText } from "../fields/InlineText";
 import { IssueNote, issueId, useFieldIssue } from "../fields/issues";
+import { usePhone } from "../phone/usePhone";
 import { useDoc, useStoreInternal } from "../store";
 import { STORY } from "./story-words";
 
@@ -44,14 +45,24 @@ const setOpen = (key: string, on: boolean) =>
 const later = (fn: () => void) => requestAnimationFrame(() => requestAnimationFrame(fn));
 export const turnGrip = () => document.querySelector<HTMLElement>('[data-editor="page"] [data-turn-grip]');
 
-/** "Boxes" or "Story", over the flowchart's top edge, as an aim's switch sits over the aim. */
+/** Whether the switch is there: a story is offered, or the project was one when it was opened, so the way back never goes. */
+export function useStorySwitch(): boolean {
+  const env = useEnv();
+  const story = useStory();
+  const [was] = useState(story);
+  const some = useDoc((d) => d.flow.length > 0);
+  return some && (story || was || env.offers?.story === true);
+}
+
+/**
+ * "Boxes" or "Story", over the flowchart's top edge, as an aim's switch sits over the aim. A phone's edge has room for
+ * one chip beside the "+", "Add a title" and the section's grip, so there "Story" is on or off.
+ */
 export function StorySwitch() {
   const store = useStoreInternal();
-  const env = useEnv();
   const { uiApi } = useRuntime();
   const story = useStory();
-  const some = useDoc((d) => d.flow.length > 0);
-  if (!some || !(story || env.offers?.story)) return null;
+  const phone = usePhone();
   const pick = (on: boolean) => {
     if (on === story) return;
     store.patchDoc((d) => {
@@ -67,10 +78,12 @@ export function StorySwitch() {
   };
   return (
     <span className="xe-above xe-story-switch" data-edit-only role="group" aria-label={STORY.how}>
-      <button type="button" className="xe-chip" aria-pressed={!story} onClick={() => pick(false)}>
-        {STORY.boxes}
-      </button>
-      <button type="button" className="xe-chip" aria-pressed={story} onClick={() => pick(true)}>
+      {!phone && (
+        <button type="button" className="xe-chip" aria-pressed={!story} onClick={() => pick(false)}>
+          {STORY.boxes}
+        </button>
+      )}
+      <button type="button" className="xe-chip" aria-pressed={story} onClick={() => pick(phone ? !story : true)}>
         {STORY.story}
       </button>
     </span>
@@ -120,7 +133,7 @@ function Parts({ index, count, boxKey }: { index: number; count: number; boxKey:
   const has = Boolean(turn || why);
   const name = found || (!free && !has) ? STORY.openSaid(n) : STORY.open(n);
   return (
-    <span className="xe-story" data-edit-only>
+    <span className="xe-story" data-edit-only="story">
       <button type="button" className="xe-story-open" data-story-open={n} data-full={said || why ? "" : undefined} aria-expanded={open} aria-label={name} data-tip={name} onClick={() => setOpen(boxKey, !open)}>
         <ChevronDown aria-hidden size={18} strokeWidth={2.25} />
       </button>
@@ -173,7 +186,8 @@ function Turn({ index, count, set, onHeld, children }: { index: number; count: n
       data-turn={set || undefined}
       data-dragging={isDragging || undefined}
       style={transform ? { transform: `translate3d(0, ${transform.y}px, 0)` } : undefined}
-      onFocus={() => onHeld(true)}
+      // Its words, not its buttons: a button pressed to move the turn is gone from here before it can say it lost the focus.
+      onFocus={(e) => onHeld(!e.target.closest(".xe-turn-tools"))}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onHeld(false)}
     >
       {children}

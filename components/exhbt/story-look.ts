@@ -1,12 +1,10 @@
 import type { CSSProperties } from "react";
 import { graphPairs, graphVars } from "@/lib/graph-vars";
+import { plated } from "@/components/graphs/drawn";
 import { contrastRatio, type PortfolioTheme } from "@/lib/portfolio-themes";
 
 /** Each new theme's heading face against Bricolage Grotesque, so a step's number and the finding look the same size in all of them. */
 const FACE: Record<string, number> = { plate: 1.05, field: 0.96, drawing: 0.88, night2: 1.2, ledger2: 0.99, logbook: 0.85, gallery: 0.93 };
-
-/** The page's own ground is another colour than the one a graph stands on, so the graph gets a plate of its own. */
-export const plated = ({ palette: p }: PortfolioTheme): boolean => p.ground.toLowerCase() !== p.figure.toLowerCase();
 
 /**
  * Whether the look's highlighter can be drawn behind words. A dark look's reads as a stain, one that is all but the

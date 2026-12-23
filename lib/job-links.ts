@@ -78,6 +78,8 @@ async function assemble(link: JobLink, username: string): Promise<LoadedJobLink 
   const store = getStore();
   const [plan, base] = await Promise.all([store.planFor(link.userId), basePath(username)]);
   const visible = new Map(visibleOnPortfolio(plan, await store.listExhbts(link.userId)).map((e) => [e.id, e]));
+  // A page of tiles prints no reason, so none is sent with it.
+  const reasonOf = (p: JobLink["picks"][number]) => (link.matched ? "" : p.reason);
   const forParam = `?for=${encodeURIComponent(link.slug)}`;
   const on = link.picks.flatMap((p) => {
     const e = visible.get(p.exhbtId);
@@ -90,13 +92,13 @@ async function assemble(link: JobLink, username: string): Promise<LoadedJobLink 
       // The same card the portfolio home draws; each opens the project with ?for=<link>, so it can offer the way back.
       const card = homeProject(id, doc, `${base}/${slug}${forParam}`);
       const project = card.figure.kind === "image" ? { ...card, imageUrl: await signedFileUrl(card.figure.fileId, link.userId) } : card;
-      return { id, slug, doc, reason: p.reason, project, ...(link.matched ? { tile: tileOf(project, doc) } : {}), ...tiles[id] };
+      return { id, slug, doc, reason: reasonOf(p), project, ...(link.matched ? { tile: tileOf(project, doc) } : {}), ...tiles[id] };
     }),
   );
   if (items.length === 0) return null;
   const profile = await store.getPortfolioProfile(link.userId);
   // Left out, so nothing kept for an exhbt taken off the link, no unanswered match, no advert and not what is missing reaches a visitor's page.
-  const shown: LoadedJobLink["link"] & Partial<JobLink> = { ...link, picks: link.picks.map(({ exhbtId, reason }) => ({ exhbtId, reason })) };
+  const shown: LoadedJobLink["link"] & Partial<JobLink> = { ...link, picks: link.picks.map((p) => ({ exhbtId: p.exhbtId, reason: reasonOf(p) })) };
   delete shown.reasons;
   delete shown.kept;
   delete shown.missing;

@@ -17,6 +17,8 @@ import { EDGE, GAP, GUTTER } from "@/lib/tiles/room";
 const WIDE = "@container wall (min-width:780px)";
 const FACE = "font-stretch:var(--pf-display-stretch);color:var(--pf-heading)";
 const u = (n: number | string) => `calc(${n}*var(--u))`;
+/** The same on a whole pixel, where the pieces of one line have to meet: on a fraction, two of them can round apart. */
+const whole = (sum: string) => `round(${sum},1px)`;
 /** The two larger sizes. */
 const BIG = ':is([data-z="3"],[data-z="4"])';
 
@@ -27,7 +29,7 @@ export const WALL_CSS = `
 .hg{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .hg,.tj-work{gap:max(1px,calc(var(--gs)*var(--u)));--u:clamp(.78px,calc(100cqi/${SLIM}),1.9px)}
 .hg-slot{--u:clamp(.78px,calc(100cqi/${SLIM}),1.9px);position:relative;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-column:span var(--sw)}
-.hg-tile{--th:var(--hs);--pn:var(--ns);--pl:var(--ls);--pp:var(--ps);--pt:var(--ts);--pq:var(--qs);--pad:calc(var(--pz)*var(--u));--thread:var(--g-strong);position:relative;min-width:0;display:flex;flex-direction:column;padding:var(--pad);font:400 16px/1.4 var(--pf-font-body);color:var(--pf-ink)}
+.hg-tile{--th:var(--hs);--pn:var(--ns);--pl:var(--ls);--pp:var(--ps);--pt:var(--ts);--pq:var(--qs);--pad:${whole("var(--pz)*var(--u)")};--thread:var(--g-strong);position:relative;min-width:0;display:flex;flex-direction:column;padding:var(--pad);font:400 16px/1.4 var(--pf-font-body);color:var(--pf-ink)}
 .hg-tile *{text-rendering:geometricPrecision}
 ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--m${z})}`).join("")}
 .hg-tx{display:flex;flex-direction:column;min-width:0}.hg-h{min-width:0;letter-spacing:0}
@@ -35,7 +37,7 @@ ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--m${z})}`).join("")
 .hg-go{display:grid;grid-template-columns:var(--cols,minmax(0,1fr));align-items:end;gap:calc(var(--rg,10)*var(--u) + var(--un,0px)) ${u("var(--cg,14)")}}
 .hg-tile${BIG}:has(.hg-n){--un:calc(var(--pn)*var(--ud,0)*var(--u))}.hg-tile[data-z="3"]:not([data-see=number]) .hg-go{padding-bottom:var(--un,0px)}.hg-tile[data-z="4"]{--rg:14}
 a.hg-go::after{content:"";position:absolute;inset:0;z-index:1}a.hg-go:focus-visible{outline:0}.hg-tile:has(a.hg-go:focus-visible){outline:2.5px solid var(--pf-focus);outline-offset:3px}
-.hg-n{display:block;font:var(--pf-display-weight) ${u("var(--pn)")}/var(--blh,.84) var(--font-display);${FACE};letter-spacing:var(--nt);color:var(--big-ink,var(--pf-heading));white-space:nowrap}.hg-n[data-word]{letter-spacing:var(--wt)}.hg-n i{display:inline-block;font-style:normal}.hg-n[data-word] i{padding-right:var(--wo,0)}.hg-n s{margin-right:.05em;text-decoration:none}.hg-n small{font-size:.42em;letter-spacing:-.02em}
+.hg-n{display:block;font:var(--pf-display-weight) ${u("var(--pn)")}/var(--blh,.84) var(--font-display);${FACE};letter-spacing:var(--nt);color:var(--big-ink,var(--pf-heading));white-space:nowrap}.hg-n[data-word]{letter-spacing:var(--wt)}.hg-n i{display:inline-block;font-style:normal}.hg-n[data-word] i{padding-right:var(--wo,0)}.hg-n s{margin-right:.05em;text-decoration:none}.hg-n small{font-size:.42em;letter-spacing:-.02em;color:inherit}
 .hg-l{display:block;min-width:0;font:var(--pf-title-weight) max(15px,${u("var(--pl)")})/var(--rlh,1.16) var(--font-display);${FACE};font-stretch:var(--rest-stretch,var(--pf-display-stretch));letter-spacing:var(--rtrack,-.015em);text-wrap:balance;overflow-wrap:break-word}
 .hg-t{display:block;grid-column:1/-1;font:var(--pf-display-weight) max(15px,${u("var(--pt)")})/var(--th) var(--font-display);${FACE};letter-spacing:var(--tt);text-wrap:balance;overflow-wrap:break-word}.hg-tile:not([data-z="1"]) .hg-t{padding-bottom:.17em}
 .hg-nb{white-space:nowrap}
@@ -65,10 +67,11 @@ a.hg-go::after{content:"";position:absolute;inset:0;z-index:1}a.hg-go:focus-visi
 
 /* The line through a Full tile's steps and into its graph, and on a page for a job through the one step that answers the advert (components/exhbt/story-css.ts). Whether it goes round to the graph's side is the wall's to say, so the list is what it measures. */
 .hg-slot .hg-tile .st{container:none;font-family:var(--pf-font-body)}
-.hg-slot .hg-tile .st .st-in{--pad:0px;--gut:${u(GUTTER)};--row:${u(34)};font-size:16px}
+.hg-slot .hg-tile .st .st-in{--pad:0px;--gut:${whole(`${GUTTER}*var(--u)`)};--row:${whole("34*var(--u)")};font-size:16px}
 .hg-slot .hg-tile .st .st-steps{margin-top:${u(18)}}
 .hg-slot .hg-tile .st .st-s{padding-block:calc((var(--row) - 1.3em)/2);font-size:max(16px,${u(16.5)});line-height:1.3}
 .hg-slot .hg-tile .st .st-hl{margin:0;text-decoration:none}.hg-slot .hg-tile .st .st-s[data-marked],.hg-slot .hg-tile[data-run] .st .st-s{font-weight:var(--by-w,600)}
+.hg-slot .hg-tile .st .st-come>b:nth-child(2){clip-path:none}
 .hg-slot .hg-tile .st .st-land{padding-top:${u(12)}}.hg-slot .hg-tile .st .st-land .hg-fig{margin-top:0}
 .hg-fig[data-pic]{height:${u(200)};margin:${u(18)} calc(var(--pad)*-1) calc(var(--pad)*-1);overflow:hidden;border-radius:0 0 var(--pf-radius) var(--pf-radius)}.hg-tile${BIG} .hg-fig[data-pic]{height:${u(262)}}.hg-fig img{display:block;width:100%;height:100%;object-fit:cover}
 .hg-fig[data-simple]{margin-top:${u(18)}}.hg-fig .tc-title{font:var(--pf-note-font);font-stretch:var(--pf-note-stretch);letter-spacing:var(--pf-note-track);text-transform:var(--pf-note-case);line-height:1.3;color:var(--pf-soft)}.hg-fig .tc-draw{margin-top:10px}
@@ -94,7 +97,7 @@ ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--p${z})}`).join("")
 .hg-tile[data-slim][data-lay=strip][data-z]{justify-content:center;--cols:auto minmax(0,1fr);--cg:18}.hg-tile[data-slim][data-lay=strip] .hg-go{align-items:center}.hg-tile[data-slim][data-lay=strip] .hg-tx:has(.hg-ask){flex-direction:row;align-items:center;gap:${u(18)}}.hg-tile[data-slim][data-lay=strip] .hg-h{flex:1}.hg-tile[data-slim][data-lay=strip] .hg-tx>:is(.hg-pair,.hg-ask){order:2;flex:0 0 ${u("var(--cw)")};margin:0}
 .hg-tile[data-slim][data-z]:is([data-lay=poster],[data-lay=stack]):not([data-see=number]){--cols:auto minmax(0,1fr);--cg:16}.hg-tile[data-slim][data-lay=stack][data-z]{--cg:20}
 .hg-tile>.hg-fig:is([data-bare],[data-scales],[data-pic]){flex:1 1 0;height:auto;aspect-ratio:auto;min-height:${u(90)}}.hg-tile>.hg-fig[data-scales]{margin-top:${u(GAP.stack)}}
-.hg-fig[data-scales]{container-type:size;aspect-ratio:auto}.hg-fig[data-scales] .hg-view{position:absolute;left:0;bottom:0;width:min(100%,calc(100cqh*var(--ar)))}
+.hg-fig[data-scales]{container-type:size;aspect-ratio:auto}.hg-fig[data-scales] .hg-view{--low:round(down,(100cqh - min(100cqw,100cqh*var(--ar))/var(--ar))/2,1px);position:absolute;left:0;bottom:var(--low);width:min(100%,calc(100cqh*var(--ar)))}
 .hg-view[data-at~=m]{display:none}.hg-view[data-at~=l]{display:block}
 .hg-tile[data-lay=side]:is([data-see=graph],[data-see=picture]){flex-direction:row}.hg-tile[data-lay=side]:is([data-see=graph],[data-see=picture]) .hg-tx{flex:0 0 ${u("var(--cw)")}}
 .hg-tile[data-lay=side]>.hg-fig:is([data-bare],[data-pic]){margin:calc(var(--pad)*-1) calc(var(--pad)*-1) calc(var(--pad)*-1) ${u(GAP.side2)};border-radius:0 var(--pf-radius) var(--pf-radius) 0}.hg-tile[data-lay=side]>.hg-fig[data-scales]{margin:0 0 0 ${u(GAP.side3)}}
@@ -106,9 +109,13 @@ ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--p${z})}`).join("")
 /* The line comes down beside the steps, across under the last one and up into the graph. Under its words, as on a phone, where the graph stands below them. */
 .hg{container:story/inline-size}
 .hg-slot .hg-tile>.st{flex:1;display:grid;min-height:0}.hg-slot .hg-tile>.st:not(:only-child){flex-grow:0}
-.hg-slot .hg-tile .st .st-in{--st-words:${u("var(--cw)")};--st-gap:${u(GAP.side3)}}.hg-slot .hg-tile[data-lay=wide] .st .st-in{--st-gap:${u(GAP.wide)};--row:${u(44)}}.hg-slot .hg-tile .st .st-in:has(.st-come) .st-fall{margin-right:calc(var(--r) - var(--gap)/2 - 1px)}
+.hg-slot .hg-tile .st .st-in{--st-words:${u("var(--cw)")};--st-gap:${u(GAP.side3)}}.hg-slot .hg-tile[data-lay=wide] .st .st-in{--st-gap:${u(GAP.wide)};--row:${whole("44*var(--u)")}}.hg-slot .hg-tile .st .st-in:has(.st-come) .st-fall{margin-right:calc(var(--r) - var(--gap)/2 - 1px)}
 .hg-slot .hg-tile[data-lay=wide] .st .st-steps{margin-top:${u(20)}}.hg-slot .hg-tile[data-lay=wide] .st .st-s{font-size:max(16px,${u(18.5)})}.hg-slot .hg-tile[data-run] .st .st-s{font-size:max(16px,${u(17.5)})}
+/* A Full tile's steps use the height there is, up to a step's own room each. */
+.hg-slot .hg-tile[data-lay=wide] .st .st-in:not(:has(.st-come)){display:grid}.hg-slot .hg-tile[data-lay=wide] .st .st-words{display:flex;flex-direction:column}.hg-slot .hg-tile[data-lay=wide] .st .st-steps{flex:99 1 auto;display:flex;flex-direction:column;max-height:calc(var(--steps)*${whole("62*var(--u)")})}.hg-slot .hg-tile[data-lay=wide] .st .st-steps>li{flex:1;display:grid}
 .hg-slot .hg-tile .st .st-in:has(.st-come) .st-land{align-self:stretch;display:grid;padding-top:0}
+.hg-slot .hg-tile .st .st-in:has(.st-come) .st-come>b:nth-child(3){bottom:calc(-1*var(--low))}
+.hg-slot .hg-tile:not([data-lay=stack]) .st .st-in:has(.st-come) .st-come>b:first-child{height:calc(50% + var(--lw)/2 + 2px)}
 .hg-slot .hg-tile[data-lay=stack] .st{min-height:0}
 .hg-slot .hg-tile[data-lay=stack] .st .st-in:has(.st-come){display:flex;flex-direction:column}
 .hg-slot .hg-tile[data-lay=stack] .st .st-in:has(.st-come) .st-fall{display:none}
@@ -146,7 +153,7 @@ const OWN: Record<NewThemeId, string> = {
   night2: `T .hg-on,T .tj-work{--big-ink:var(--pf-accent);--ask-r:4px}T .hg-tile{background:var(--pf-figure);box-shadow:0 0 0 1px #2c3654}T .hg-tile :is(.hg-n,.hg-l,.hg-t,blockquote,mark){font-variant-numeric:proportional-nums}${RULED("var(--pf-edge)")}`,
   ledger2: `T .hg-on,T .tj-work{--ask-r:2px}T .hg-tile{background:var(--pf-ground);box-shadow:0 0 0 1px var(--pf-edge);border-top:1.5px solid var(--pf-rule)}T .hg{border-bottom:4px double var(--pf-rule)}${NUMBER}{padding-bottom:.09em;border-bottom:4px double var(--pf-rule)}${RULED("var(--pf-edge)")}`,
   logbook: `T .hg-on,T .tj-work{--ask-r:0}T .hg-tile{--blh:1;box-shadow:0 0 0 1px var(--pf-ink);background:var(--pf-card)}T .hg-n{text-box:normal}T .hg-n i{padding:.08em .16em .1em .1em;border:1.6px solid var(--pf-accent);background:var(--pf-card)}T .hg-tile blockquote{line-height:1.24;letter-spacing:-.05em}${RULED("var(--pf-ink)")}`,
-  gallery: `T .hg-on,T .tj-work{--rest-stretch:80%;--ask-bg:var(--pf-ink);--ask-ink:#fff;--ask-r:0;--ask-w:700}T .hg-tile{--thread:var(--pf-ink)}T .hg-on{margin-top:34px}T .hg-slot .hg-tile .st .st-land{padding-bottom:40px;margin-bottom:-40px}T .hg-slot .hg-tile .st .st-in{--pad:${EDGE.side}px;--pad-x:${EDGE.side}px;--by-w:780}T .hg-fig:is([data-bare],[data-scales],[data-pic]){box-sizing:border-box;background:#fff;box-shadow:var(--pf-tile-shadow);border:${EDGE.bare}px solid #fff;border-radius:0}T .hg-fig[data-scales]{box-sizing:content-box;border-width:${EDGE.side}px ${EDGE.side}px ${EDGE.foot}px}${WIDE}{T .hg-slot .hg-tile:not([data-lay=stack]) .st .st-land{padding-bottom:0;margin-bottom:0}T .hg-slot .hg-tile .st .st-land .hg-fig[data-scales]{box-sizing:border-box}T .hg-tile>.hg-fig[data-scales]{box-sizing:border-box}T .hg-slot .hg-tile:not([data-lay=stack]) .st .st-in:has(.st-come) .st-come{left:calc(var(--gap)/-2 - ${EDGE.side}px);width:calc(var(--gap)/2 + ${EDGE.side}px + var(--mx)/var(--mw)*100%)}T .hg-slot .hg-tile:not([data-lay=stack]) .st .st-in:has(.st-come) .st-come>b:nth-child(3){bottom:-${EDGE.foot}px}}T .hg-tile :is(.hg-line,cite){font-weight:520;color:var(--pf-ink)}T .hg-steps li{font-weight:560}T .hg-steps [data-marked]{font-weight:780}T .hg-tile[data-z="1"] .hg-go{align-content:start;gap:10px}${DOWN}`,
+  gallery: `T .hg-on,T .tj-work{--rest-stretch:80%;--ask-bg:var(--pf-ink);--ask-ink:#fff;--ask-r:0;--ask-w:700}T .hg-tile{--thread:var(--pf-ink)}T .hg-on{margin-top:34px}T .hg-slot .hg-tile .st .st-land{padding-bottom:40px;margin-bottom:-40px}T .hg-slot .hg-tile .st .st-in{--pad:${EDGE.side}px;--pad-x:${EDGE.side}px;--by-w:780}T .hg-fig:is([data-bare],[data-scales],[data-pic]){box-sizing:border-box;background:#fff;box-shadow:var(--pf-tile-shadow);border:${EDGE.bare}px solid #fff;border-radius:0}T .hg-fig[data-scales]{box-sizing:content-box;border-width:${EDGE.side}px ${EDGE.side}px ${EDGE.foot}px}${WIDE}{T .hg-slot .hg-tile:not([data-lay=stack]) .st .st-land{padding-bottom:0;margin-bottom:0}T .hg-slot .hg-tile .st .st-land .hg-fig[data-scales]{box-sizing:border-box}T .hg-tile>.hg-fig[data-scales]{box-sizing:border-box}T .hg-slot .hg-tile:not([data-lay=stack]) .st .st-in:has(.st-come) .st-come{left:calc(var(--gap)/-2 - ${EDGE.side}px);width:calc(var(--gap)/2 + ${EDGE.side}px + var(--mx)/var(--mw)*100%)}T .hg-slot .hg-tile:not([data-lay=stack]) .st .st-in:has(.st-come) .st-come>b:nth-child(3){bottom:calc(-1*var(--low) - ${EDGE.foot}px)}}T .hg-tile :is(.hg-line,cite){font-weight:520;color:var(--pf-ink)}T .hg-steps li{font-weight:560}T .hg-steps [data-marked]{font-weight:780}T .hg-tile[data-z="1"] .hg-go{align-content:start;gap:10px}${DOWN}`,
 };
 
 /** The theme's part. Its gaps, its rooms and how tight its letters sit are the numbers its sizes were worked out with. */
