@@ -1,0 +1,1021 @@
+/* The strip of glass that feeds a file through (Feed.tsx, decision 0051): a page above it, the file it was made from
+   below. The page lies whole over the file. A window on it, from its top down to the middle of the glass, is what
+   moves, and the page inside is held still by moving the other way, so nothing is painted again as the glass goes by.
+
+   On Home the scroll does it, in this stylesheet and with no script. This is one of the two files that may tie an
+   animation to the scroll (scripts/check-motion.mjs). Everywhere else, and in print, with less motion asked for, and in
+   a browser that can't, the page is whole. */
+@layer components {
+  /* ---- the top of Home ---- */
+  .front-top {
+    padding-top: 6px;
+  }
+  /* Clear of the glass, which ends half over the sheet's foot. */
+  .front-top > .front-fact {
+    margin-top: 2.25rem;
+  }
+
+  /* ---- the sheet ---- */
+  .front-feed {
+    /* The room at the sides, the glass's height, a graph's height and the sheet's corners. */
+    --pad: 1.5rem;
+    --pane: 4.5rem;
+    --plot: clamp(12.25rem, 34svh, 18.75rem);
+    --round: 22px;
+    --row: 1.6875rem;
+    --paper: color-mix(in srgb, var(--color-mist) 55%, var(--color-line));
+    /* Where the glass stays in the window, and the highest it may lie on the sheet: just under the first thing found. */
+    --hold: min(80svh - var(--pane), 42rem);
+    --rest: 14.25rem;
+    position: relative;
+  }
+  .front-top:not([data-graphs]) .front-feed {
+    --rest: 23rem;
+  }
+  .front-cut {
+    position: relative;
+    /* How much of this page is out when it starts to come out, and where its file's headings start. */
+    --out: 0px;
+    --gap: 14px;
+    --odd: mod(100% - var(--gap), var(--row));
+    --under: calc(var(--row) - var(--pane) / 2 + 1px);
+  }
+  .front-feed[data-feed="scroll"] .front-cut:first-child {
+    --out: calc(var(--rest) + var(--pane) / 2);
+    --under: var(--out);
+  }
+  .front-face {
+    position: relative;
+    overflow: hidden;
+    overflow: clip;
+  }
+  .front-face > div {
+    position: relative;
+    padding: 0 var(--pad) 2.125rem;
+    background: var(--color-surface);
+  }
+  /* The first page has the sheet's top corners, and the last one its bottom corners. */
+  .front-cut:first-child :is(.front-face > div, .front-file) {
+    border-top-left-radius: var(--round);
+    border-top-right-radius: var(--round);
+  }
+  .front-cut:nth-last-child(2) :is(.front-face > div, .front-file) {
+    border-bottom-left-radius: var(--round);
+    border-bottom-right-radius: var(--round);
+  }
+  .front-cut:nth-last-child(2) > .front-face > div {
+    padding-bottom: 3.625rem;
+  }
+  .front-top:not([data-graphs]) .front-cut:first-child > .front-face > div {
+    padding-bottom: 13rem;
+  }
+  /* The hairline round the page, and round the file. Drawn inside, so the moving window has nothing to cut. */
+  .front-face > div::after,
+  .front-file::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .front-cut:nth-last-child(2) > .front-file {
+    box-shadow: 0 30px 60px -34px rgb(14 15 18 / 0.4);
+  }
+  /* Its first pixel is left out, or it shows as a line between two pages where a screen's pixels fall between them. */
+  .front-cut + .front-cut > .front-file {
+    clip-path: inset(1px -60px -90px);
+  }
+  .front-file::after {
+    z-index: 1;
+    box-shadow: inset 0 0 0 1px rgb(14 15 18 / 0.12);
+  }
+  /* Past the edge where one page goes on into the next, so the line runs round both. */
+  .front-face > div::after {
+    box-shadow: inset 0 0 0 1px rgb(14 15 18 / 0.1);
+  }
+  .front-cut:first-child:not(:nth-last-child(2)) > .front-face > div::after {
+    bottom: -2px;
+  }
+  .front-cut + .front-cut > .front-face > div::after {
+    top: -2px;
+  }
+  .front-found {
+    margin: 0;
+    padding-top: 14px;
+    font-size: 1.8125rem;
+    line-height: 1.9375rem;
+    letter-spacing: -0.034em;
+  }
+  .front-cut + .front-cut .front-found {
+    padding-top: 2.125rem;
+  }
+  .front-found-line {
+    padding-top: 12px;
+    font-size: 0.96875rem;
+    line-height: 1.375rem;
+    color: var(--color-graphite);
+    text-wrap: pretty;
+  }
+  /* The address floats over the top of Alex's page. */
+  .front-face .front-address {
+    position: absolute;
+    inset: 12px 0 auto;
+  }
+  .front-face .front-alex {
+    min-height: 8rem;
+    padding-top: 4.5rem;
+  }
+
+  /* ---- a graph, edge to edge ---- */
+  .front-plot {
+    --look-many-size: 2.1px;
+    --look-found-size: 3.3px;
+    --look-missed-size: 1.7px;
+    position: relative;
+    height: var(--plot);
+    margin: 12px calc(-1 * var(--pad)) 0;
+  }
+  .front-plot[data-low] {
+    height: 9.375rem;
+  }
+  .front-plot svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    /* A mark on the edge stays whole, and the line stops at the foot. */
+    clip-path: inset(-4px 0);
+    fill: none;
+    stroke-linecap: round;
+  }
+  .front-plot [data-more] {
+    display: inline;
+  }
+  .front-plot[data-low] path {
+    vector-effect: non-scaling-stroke;
+    stroke: var(--front-many);
+    stroke-width: var(--look-many-size);
+  }
+  .front-plot[data-low] path.stem {
+    stroke-width: 1.5px;
+    stroke-linecap: butt;
+  }
+  .front-plot[data-low] path.found {
+    stroke: var(--color-jade);
+    stroke-width: var(--look-found-size);
+  }
+  .front-plot[data-low] path.stem.found {
+    stroke-width: 1.7px;
+  }
+  .front-plot[data-low] path.floor {
+    stroke: color-mix(in srgb, var(--color-field) 45%, var(--color-surface));
+    stroke-width: 1px;
+  }
+  .front-plot > span {
+    position: absolute;
+    left: 10px;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: rgb(255 255 255 / 0.86);
+    font-size: 0.8125rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--color-graphite);
+    white-space: nowrap;
+    translate: 0 -50%;
+  }
+  .front-plot > span[data-end] {
+    right: 8px;
+    left: auto;
+    color: var(--color-ink);
+  }
+  .front-plot-ends {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 9px;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--color-slate);
+  }
+  .front-plot-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 16px;
+    padding-top: 7px;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--color-graphite);
+  }
+  .front-plot-key li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .front-plot-key li::before {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-jade);
+  }
+  .front-plot-key [data-kind="many"]::before {
+    background: var(--front-many);
+  }
+  .front-plot-key [data-kind="missed"]::before {
+    background: color-mix(in srgb, var(--color-field) 70%, var(--color-surface));
+  }
+  .front-feed-bars {
+    padding: 14px 0 6px;
+  }
+
+  /* ---- the file: rows large enough to read ---- */
+  .front-file {
+    position: absolute;
+    isolation: isolate;
+    /* It ends with a whole row, a little before its page does, so two files never touch. */
+    inset: 0 0 calc(var(--gap) + var(--odd));
+    overflow: hidden;
+    overflow: clip;
+    background: var(--paper);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .front-file [data-t]::before {
+    content: attr(data-t);
+  }
+  .front-file[data-kind="sheet"] {
+    font: 400 0.84375rem / 1 Calibri, Carlito, Arial, sans-serif;
+  }
+  .front-file[data-kind="sheet"] > :first-child,
+  .front-file-heads > div {
+    display: grid;
+    grid-template-columns: 3.375rem 0.7fr 0.8fr 1.25fr 1.35fr;
+    grid-auto-rows: var(--row);
+  }
+  .front-file i {
+    --rule: color-mix(in srgb, var(--color-ink) 17%, var(--color-surface));
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 9px;
+    border: solid var(--rule);
+    border-width: 0 1px 1px 0;
+    background: var(--color-surface);
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--color-ink);
+  }
+  .front-file :is(.no, .co) {
+    justify-content: center;
+    padding: 0;
+    background: color-mix(in srgb, var(--color-line) 70%, var(--color-surface));
+    font-size: 0.9em;
+    color: var(--color-graphite);
+  }
+  .front-file .hd {
+    font-weight: 700;
+  }
+  .front-file .on {
+    background: color-mix(in srgb, var(--color-mint) 45%, var(--color-surface));
+  }
+  /* The top row stays under the glass, as a frozen one does. At rest it lies on the row it is a copy of. */
+  .front-file-heads {
+    position: absolute;
+    inset: 0;
+    transform: translateY(var(--row));
+  }
+  .front-file-heads > div {
+    box-shadow: 0 -1px 0 color-mix(in srgb, var(--color-ink) 17%, var(--color-surface)), 0 3px 5px -3px rgb(14 15 18 / 0.3);
+  }
+  .front-file-heads .hd {
+    background: var(--color-mist);
+  }
+
+  /* ---- the glass ---- */
+  .front-feed-track {
+    position: absolute;
+    inset: 0 0 calc(var(--pane) / -2);
+    pointer-events: none;
+  }
+  .front-pane {
+    --glass-round: 2.5rem;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: var(--pane);
+    margin: var(--rest) -6px 0;
+    padding: 0 12px 0 20px;
+    border-radius: 2.5rem;
+    pointer-events: auto;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .front-feed[data-feed="scroll"] .front-pane {
+    position: sticky;
+    top: var(--hold);
+  }
+  .front-pane-grip {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    cursor: ns-resize;
+    touch-action: pan-y;
+  }
+  .front-pane[data-held],
+  .front-pane[data-held] :is(.front-pane-grip, .front-pane-hold) {
+    cursor: grabbing;
+  }
+  /* The one place a finger drags the glass from: 84 by 44 round a short bar. */
+  .front-pane-hold {
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    bottom: -17px;
+    width: 84px;
+    height: 44px;
+    margin-left: -42px;
+    cursor: ns-resize;
+    touch-action: none;
+  }
+  .front-pane-hold::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    width: 44px;
+    height: 4px;
+    margin-left: -22px;
+    border-radius: 4px;
+    background: rgb(14 15 18 / 0.42);
+  }
+  .front-pane-name {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 0.84375rem;
+    line-height: 1.0625rem;
+    font-weight: 500;
+    pointer-events: none;
+  }
+  .front-pane-name svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: var(--color-jade);
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+  }
+  /* The names lie on each other, and the glass shows the name of the file it is on. */
+  .front-pane-name > span {
+    display: grid;
+    min-width: 0;
+  }
+  .front-pane-name b {
+    grid-area: 1 / 1;
+    font-weight: 500;
+  }
+  .front-pane-name b + b,
+  .front-feed[data-second] .front-pane-name b:first-child {
+    visibility: hidden;
+  }
+  .front-feed[data-second] .front-pane-name b + b {
+    visibility: visible;
+  }
+  .front-pane .astryx-button {
+    position: relative;
+    flex: none;
+    padding-inline: 1.1875rem;
+  }
+
+  /* ---- fed by the scroll ---- */
+  @keyframes front-feed-face {
+    from {
+      transform: translateY(calc(var(--out) - 100%));
+    }
+    to {
+      transform: translateY(0%);
+    }
+  }
+  @keyframes front-feed-page {
+    from {
+      transform: translateY(calc(100% - var(--out)));
+    }
+    to {
+      transform: translateY(0%);
+    }
+  }
+  @keyframes front-feed-heads {
+    from {
+      transform: translateY(calc(var(--under) + var(--pane) / 2 - 1px));
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes front-feed-first {
+    to {
+      visibility: hidden;
+    }
+  }
+  @keyframes front-feed-second {
+    to {
+      visibility: visible;
+    }
+  }
+  @supports (animation-timeline: view()) and (animation-range: exit-crossing 0%) and (timeline-scope: none) {
+    @media screen and (prefers-reduced-motion: no-preference) {
+      /* The hand's script reads this, to know that it has nothing to do (FeedHand.tsx). */
+      .front-feed[data-feed="scroll"] {
+        --by-itself: yes;
+        timeline-scope: --front-second;
+      }
+      /* A page's own way through the middle of the glass, from its top edge to its foot. */
+      .front-feed[data-feed="scroll"] .front-cut {
+        view-timeline: --front-cut block;
+        view-timeline-inset: calc(var(--hold) + var(--pane) / 2) auto;
+      }
+      .front-feed[data-feed="scroll"] .front-cut + .front-cut {
+        view-timeline-name: --front-cut, --front-second;
+      }
+      .front-feed[data-feed="scroll"]:not([data-hand]) .front-face,
+      .front-feed[data-feed="scroll"]:not([data-hand]) .front-face > div {
+        animation: front-feed-face auto linear both;
+        animation-timeline: --front-cut;
+        animation-range: exit-crossing var(--out) exit-crossing;
+      }
+      .front-feed[data-feed="scroll"]:not([data-hand]) .front-face > div {
+        animation-name: front-feed-page;
+      }
+      .front-feed[data-feed="scroll"]:not([data-hand]) .front-file-heads {
+        animation: front-feed-heads auto linear both;
+        animation-timeline: --front-cut;
+        /* As far as the file's last row, at the glass's own pace. */
+        animation-range: exit-crossing var(--under) exit-crossing calc(100% - var(--gap) - var(--odd) - var(--pane) / 2 + 1px);
+      }
+      /* The name on the glass turns as the second file reaches it. */
+      .front-feed[data-feed="scroll"]:not([data-hand]) .front-pane-name b {
+        animation: front-feed-first auto step-end both;
+        animation-timeline: --front-second;
+        animation-range: exit-crossing exit-crossing 1px;
+      }
+      .front-feed[data-feed="scroll"]:not([data-hand]) .front-pane-name b + b {
+        animation-name: front-feed-second;
+      }
+    }
+  }
+  /* While a hand has it, the script moves the same four things. */
+  .front-feed[data-hand] :is(.front-face, .front-face > div, .front-file-heads) {
+    will-change: transform;
+  }
+
+  /* ---- fed by hand ---- */
+  .front-feed[data-feed="hand"] {
+    --pane: 3.25rem;
+    --rest: calc(28.125rem * 0.6 - var(--pane) / 2);
+  }
+  .front-feed[data-feed="hand"] .front-face > div {
+    display: flex;
+    flex-direction: column;
+    min-height: 28.125rem;
+    padding: 10px var(--pad) 2.75rem;
+  }
+  .front-feed[data-feed="hand"] .front-cut {
+    --gap: 0px;
+    --odd: 0px;
+  }
+  .front-feed[data-feed="hand"] .front-pane {
+    justify-content: center;
+    padding: 0 0 6px;
+  }
+  .front-feed[data-feed="hand"] .front-pane-name {
+    font-size: 0.875rem;
+  }
+  .front-feed[data-feed="hand"] .front-pane-name b {
+    font-weight: 600;
+  }
+  /* Until the script is here to move it there is no glass, and the page is whole. */
+  .front-feed[data-feed="hand"]:not([data-ready]) .front-feed-track {
+    visibility: hidden;
+  }
+  .front-feed[data-feed="hand"] .front-found {
+    font-size: 1.5625rem;
+    line-height: 1.6875rem;
+  }
+
+  /* ---- an essay: its words, and its dates on a line ---- */
+  .front-essay {
+    margin-top: 76px;
+    padding-block: 64px 60px;
+    background: var(--color-mist);
+  }
+  .front-essay .front-feed {
+    margin-top: 22px;
+  }
+  .front-essay .front-fact {
+    padding-top: 2.125rem;
+    color: var(--color-graphite);
+  }
+  .front-file[data-kind="essay"] {
+    font: 400 0.7125rem / 1.025rem "Times New Roman", Tinos, Times, serif;
+  }
+  .front-file[data-kind="essay"] > div {
+    position: absolute;
+    inset: auto 0 16px;
+    padding-inline: var(--pad);
+  }
+  .front-file p {
+    margin-top: 6px;
+    font: inherit;
+    text-align: justify;
+    hyphens: auto;
+  }
+  .front-file p.h {
+    margin-top: 10px;
+    font-weight: 700;
+    font-size: 0.78125rem;
+    line-height: 1rem;
+  }
+  .front-file p.t {
+    margin: 0;
+    font-weight: 700;
+    font-size: 0.96875rem;
+    line-height: 1.125rem;
+    text-align: left;
+  }
+  .front-file :is(s, u) {
+    text-decoration: none;
+  }
+  .front-file u {
+    background: color-mix(in srgb, var(--color-mint) 62%, transparent);
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-mint) 62%, transparent);
+  }
+  .front-dates {
+    --line: 3.25rem;
+    position: relative;
+    flex: 1;
+    margin-top: 1.5rem;
+    min-height: 20rem;
+  }
+  /* From a date to its name, and the empty years. */
+  .front-dates svg {
+    position: absolute;
+    left: calc(var(--line) + 8px);
+    width: 0.625rem;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke: var(--color-field);
+    stroke-width: 1.5px;
+  }
+  .front-dates path {
+    vector-effect: non-scaling-stroke;
+  }
+  .front-dates path:last-child {
+    stroke-width: 2px;
+    stroke-linecap: round;
+    stroke-dasharray: 0.1 5;
+  }
+  /* The line itself. */
+  .front-dates::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 calc(var(--line) - 1.5px);
+    width: 3px;
+    background: var(--color-jade);
+  }
+  .front-dates :is(li, .front-dates-year, .front-dates-gap) {
+    position: absolute;
+    line-height: 1.125rem;
+    translate: 0 -50%;
+    white-space: nowrap;
+  }
+  .front-dates-year,
+  .front-dates-gap {
+    top: var(--p);
+    font-size: 0.8125rem;
+    color: var(--color-slate);
+    font-variant-numeric: tabular-nums;
+  }
+  .front-dates-gap,
+  .front-dates li {
+    left: calc(var(--line) + 1.5rem);
+  }
+  .front-dates li {
+    top: var(--name);
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+  .front-dates li[data-loud] {
+    font-family: var(--font-display);
+    font-size: 1.1875rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .front-dates > i {
+    position: absolute;
+    top: var(--p);
+    left: var(--line);
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--color-jade);
+    border-radius: 50%;
+    background: var(--color-surface);
+    translate: -50% -50%;
+  }
+  .front-dates > i[data-loud] {
+    width: 11px;
+    height: 11px;
+    background: var(--color-jade);
+  }
+
+  /* A short phone gives the glass a little less, so more of what was found is over it. */
+  @media (width < 64rem) and (height <= 700px) {
+    .front-feed {
+      --hold: calc(86svh - var(--pane));
+    }
+  }
+  /* ---- narrow phones ---- */
+  @media (width <= 22rem) {
+    .front-feed {
+      --rest: 13.75rem;
+    }
+    .front-found {
+      font-size: 1.5625rem;
+      line-height: 1.6875rem;
+    }
+    .front-pane {
+      gap: 8px;
+      padding-left: 16px;
+    }
+    .front-pane-name {
+      font-size: 0.8125rem;
+    }
+    .front-pane-name svg {
+      display: none;
+    }
+    .front-pane .astryx-button {
+      padding-inline: 0.9375rem;
+    }
+    /* The two words over the graph have no room side by side. */
+    .front-plot > span[data-end] {
+      margin-top: -0.9rem;
+    }
+    .front-file[data-kind="sheet"] {
+      font-size: 0.75rem;
+    }
+    .front-file[data-kind="sheet"] > :first-child,
+    .front-file-heads > div {
+      grid-template-columns: 2.75rem 0.6fr 0.7fr 1.2fr 1.3fr;
+    }
+    .front-file i {
+      padding: 0 6px;
+    }
+  }
+
+  /* ---- a tablet ---- */
+  @media (40rem <= width < 64rem) {
+    .front-top .front-h1[data-size="home"] {
+      font-size: 4.5rem;
+    }
+    .front-feed {
+      --pad: 2.25rem;
+      --row: 1.875rem;
+      --rest: 13rem;
+    }
+    .front-found {
+      font-size: 2.375rem;
+      line-height: 2.5rem;
+    }
+    .front-file[data-kind="sheet"] {
+      font-size: 0.9375rem;
+    }
+  }
+  /* A phone on its side: the name, what was found and the button, in one short window. */
+  @media (width < 64rem) and (height <= 500px) {
+    .front-top .front-h1[data-size="home"] {
+      padding: 14px 0 12px;
+      font-size: min(4.7vw, 2.125rem);
+    }
+    .front-top .front-h1[data-size="home"] span {
+      display: inline;
+    }
+  }
+
+  /* ---- a laptop ---- */
+  @media (width >= 64rem) {
+    .front-top > .front-fact {
+      margin-top: 2.5rem;
+    }
+    .front-feed {
+      --pad: 2.75rem;
+      --pane: 5rem;
+      --plot: clamp(14.375rem, 36svh, 23.75rem);
+      --round: 30px;
+      --row: 2.0625rem;
+      --hold: min(85svh - var(--pane), 50rem);
+      --rest: 16rem;
+    }
+    .front-top:not([data-graphs]) .front-feed {
+      --rest: 22rem;
+    }
+    .front-face > div {
+      padding-bottom: 4.375rem;
+    }
+    .front-cut:nth-last-child(2) > .front-face > div {
+      padding-bottom: 4.875rem;
+    }
+    .front-top:not([data-graphs]) .front-cut:first-child > .front-face > div {
+      padding-bottom: 14rem;
+    }
+    .front-face .front-address {
+      top: 18px;
+    }
+    .front-face .front-alex {
+      min-height: 10.75rem;
+      padding-top: 6rem;
+    }
+    .front-found {
+      padding-top: 16px;
+      font-size: 2.875rem;
+      line-height: 1.03;
+      letter-spacing: -0.04em;
+    }
+    .front-cut + .front-cut .front-found {
+      padding-top: 2.875rem;
+    }
+    .front-found-line {
+      padding-top: 14px;
+      font-size: 1.125rem;
+      line-height: 1.625rem;
+    }
+    .front-plot {
+      --look-many-size: 2.7px;
+      --look-found-size: 4.4px;
+      --look-missed-size: 1.9px;
+    }
+    .front-plot[data-low] {
+      height: 13.75rem;
+    }
+    .front-plot > span,
+    .front-plot-ends {
+      font-size: 0.875rem;
+    }
+    .front-plot > span {
+      left: 20px;
+    }
+    .front-plot > span[data-end] {
+      right: 20px;
+      left: auto;
+    }
+    .front-plot-key {
+      gap: 4px 26px;
+      padding-top: 12px;
+      font-size: 0.9375rem;
+    }
+    .front-file[data-kind="sheet"] {
+      font-size: 1.0625rem;
+    }
+    .front-file[data-kind="sheet"] > :first-child,
+    .front-file-heads > div {
+      grid-template-columns: 5.375rem 1fr 1fr 1.2fr 1.2fr;
+    }
+    .front-file i {
+      padding: 0 16px;
+    }
+    .front-pane {
+      margin-inline: -16px;
+      padding: 0 14px 0 32px;
+    }
+    .front-pane-name {
+      gap: 11px;
+      font-size: 1.0625rem;
+      line-height: 1.375rem;
+    }
+    .front-pane-name svg {
+      width: 1.375rem;
+      height: 1.5rem;
+    }
+    .front-pane .astryx-button {
+      min-height: 3.375rem;
+      padding-inline: 2rem;
+      font-size: 1.125rem;
+    }
+
+    .front-essay {
+      margin-top: 120px;
+      padding-block: 110px;
+    }
+    .front-essay .front-feed {
+      margin-top: 34px;
+    }
+    .front-feed[data-feed="hand"] {
+      --pane: 3.25rem;
+      --rest: calc(33.75rem * 0.74 - var(--pane) / 2);
+    }
+    .front-feed[data-feed="hand"] .front-face > div {
+      min-height: 33.75rem;
+    }
+    .front-feed[data-feed="hand"] .front-pane {
+      padding: 0 0 6px;
+    }
+    .front-feed[data-feed="hand"] .front-found {
+      font-size: 2.25rem;
+      line-height: 2.375rem;
+    }
+    .front-file[data-kind="essay"] {
+      font-size: 0.875rem;
+      line-height: 1.28125rem;
+    }
+    .front-file[data-kind="essay"] > div {
+      columns: 2;
+      column-gap: 64px;
+    }
+    .front-file p.h {
+      font-size: 0.96875rem;
+      line-height: 1.25rem;
+    }
+    .front-file p.t {
+      column-span: all;
+      margin-bottom: 12px;
+      font-size: 1.1875rem;
+      line-height: 1.4375rem;
+    }
+
+    /* The line lies across, the years over it and the names hanging from it. */
+    .front-dates {
+      flex: none;
+      height: 14.375rem;
+      min-height: 0;
+      margin: 5rem 0 0;
+    }
+    .front-dates::before {
+      inset: -1.5px 0 auto;
+      width: auto;
+      height: 3px;
+    }
+    .front-dates svg {
+      display: none;
+    }
+    .front-dates-year {
+      top: -1.75rem;
+      left: var(--p);
+      font-size: 0.9375rem;
+      translate: -50% -50%;
+    }
+    .front-dates-year:first-child {
+      translate: 0 -50%;
+    }
+    .front-dates-gap {
+      top: 1.4375rem;
+      left: var(--p);
+      font-size: 0.9375rem;
+      translate: -50% -50%;
+    }
+    .front-dates li,
+    .front-dates li[data-loud] {
+      --drop: calc(1.25rem + var(--low) * 2.625rem);
+      top: var(--drop);
+      right: calc(100% - var(--p));
+      left: auto;
+      padding-right: 11px;
+      font-size: 1.0625rem;
+      line-height: 1.375rem;
+      translate: none;
+    }
+    .front-dates li[data-loud] {
+      font-size: 1.5625rem;
+      line-height: 1.625rem;
+    }
+    .front-dates li:first-child {
+      right: auto;
+      left: 0;
+      padding: 0 0 0 11px;
+    }
+    .front-dates li::after {
+      content: "";
+      position: absolute;
+      top: calc(-1 * var(--drop));
+      right: -0.75px;
+      bottom: 3px;
+      width: 1.5px;
+      background: var(--color-field);
+    }
+    .front-dates li:first-child::after {
+      right: auto;
+      left: 0;
+    }
+    .front-dates li[data-loud]::after,
+    .front-dates li:last-child::after {
+      background: var(--color-jade);
+    }
+    .front-dates > i {
+      top: 0;
+      left: var(--p);
+    }
+  }
+  /* A short laptop window still has what was found and the button in its first screen. */
+  @media (width >= 64rem) and (height <= 800px) {
+    .front-feed {
+      --rest: 14rem;
+    }
+    .front-top:not([data-graphs]) .front-feed {
+      --rest: 20rem;
+    }
+    .front-face .front-address {
+      top: 14px;
+      min-height: 3.25rem;
+      font-size: 1.4375rem;
+    }
+    .front-face .front-alex {
+      min-height: 8.75rem;
+      padding-top: 4.875rem;
+    }
+    .front-face .front-alex-round {
+      width: 3.875rem;
+      height: 3.875rem;
+      font-size: 1.4375rem;
+    }
+    .front-face .front-alex-name {
+      font-size: 1.75rem;
+      line-height: 1.9375rem;
+    }
+    .front-feed[data-feed="scroll"] .front-found {
+      font-size: 2.375rem;
+    }
+    .front-feed[data-feed="scroll"] .front-cut:first-child .front-found {
+      padding-top: 12px;
+    }
+  }
+
+  /* With scripts off the scroll still feeds the page. What only a hand moves is not offered, and the essay's page is whole. */
+  @media (scripting: none) {
+    .front-pane-grip,
+    .front-pane-hold {
+      display: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .front-pane-hold::after,
+    .front-dates::before,
+    .front-dates li::after {
+      background: CanvasText;
+    }
+    .front-dates > i,
+    .front-plot-key li::before {
+      forced-color-adjust: none;
+      border-color: CanvasText;
+    }
+    .front-file {
+      forced-color-adjust: none;
+    }
+    .front-plot[data-low] {
+      --front-many: GrayText;
+      --color-jade: CanvasText;
+    }
+  }
+  @media print {
+    .front-feed-track,
+    .front-file {
+      display: none;
+    }
+    .front-feed {
+      --plot: 12.5rem;
+      box-shadow: none;
+    }
+    .front-feed .front-face,
+    .front-feed .front-face > div {
+      /* Over what a hand left on them. */
+      transform: none !important;
+    }
+    .front-cut,
+    .front-top:not([data-graphs]) .front-cut:first-child > .front-face > div {
+      break-inside: avoid;
+      padding-bottom: 1rem;
+    }
+    .front-essay {
+      margin-top: 28px;
+      padding-block: 0;
+      background: none;
+      break-inside: avoid;
+    }
+    .front-feed[data-feed="hand"] .front-face > div {
+      min-height: 26rem;
+    }
+    .front-plot,
+    .front-plot-key,
+    .front-dates,
+    .front-found mark {
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+  }
+}

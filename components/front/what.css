@@ -1,0 +1,208 @@
+/* What is an exhbt? (decision 0051): what this page has and no other. The shared sheet is components/front/front.css. */
+@layer components {
+  /* The two clouds, stretched to their boxes (home/Clouds.tsx), and what each kind of mark in the first is. */
+  .front-planets {
+    height: 200px;
+  }
+  .front-galaxies {
+    aspect-ratio: 320 / 200;
+  }
+  .front-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 26px;
+    padding-top: 14px;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--color-graphite);
+  }
+  .front-key li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .front-key li::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-slate) 55%, var(--color-surface));
+  }
+  .front-key [data-mark="strong"]::before {
+    background: var(--color-jade);
+  }
+  .front-key [data-mark="soft"]::before {
+    background: var(--color-mint);
+  }
+
+  .front-drafted {
+    padding-top: 84px;
+  }
+  .front-pair {
+    position: relative;
+    margin-top: 26px;
+  }
+  /* The file, as paper: its own typeface, because it is a picture of somebody's document. */
+  .front-report {
+    background: var(--color-mist);
+    box-shadow: 0 0 0 1px rgb(14 15 18 / 0.1), 0 18px 30px -24px rgb(14 15 18 / 0.5);
+    color: var(--color-graphite);
+    font-family: "Times New Roman", Times, serif;
+  }
+  .front-report p {
+    color: inherit;
+    font-family: inherit;
+  }
+  .front-report b {
+    display: block;
+    color: var(--color-ink);
+  }
+  .front-report-page {
+    display: none;
+  }
+  .front-report-scrap {
+    margin-bottom: 28px;
+    padding: 18px 22px 20px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .front-report-from {
+    background: color-mix(in srgb, var(--color-mint) 34%, transparent);
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-mint) 34%, transparent);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .front-report-said {
+    background: var(--color-mint);
+    box-shadow: 0 0 0 3px var(--color-mint);
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+  /* The step that sentence became, marked as it is: the third one, "34-hour thermal lag". */
+  .front-pair .front-steps li:nth-child(3) span {
+    width: fit-content;
+    color: var(--color-ink);
+    background: linear-gradient(transparent 54%, color-mix(in srgb, var(--color-mint) 42%, transparent) 54% 92%, transparent 92%);
+  }
+  .front-thread {
+    display: none;
+  }
+
+  @media (width >= 64rem) {
+    .front-planets {
+      height: 314px;
+    }
+    .front-key {
+      font-size: 0.9375rem;
+      line-height: 1.375rem;
+    }
+    .front-drafted {
+      padding-top: 130px;
+    }
+    .front-pair {
+      --front-between: clamp(70px, 9vw, 130px);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: var(--front-between);
+      align-items: start;
+      margin-top: 44px;
+    }
+    .front-report-scrap {
+      display: none;
+    }
+    .front-report-page {
+      display: block;
+      padding: 44px 48px 40px;
+      font-size: 0.8125rem;
+      line-height: 1.15rem;
+      text-align: justify;
+      anchor-name: --front-report;
+    }
+    .front-report-page p {
+      margin-top: 5px;
+    }
+    .front-report-page b {
+      margin-top: 11px;
+      text-align: left;
+    }
+    .front-report-page .front-report-title {
+      margin: 0;
+      font-size: 1rem;
+      line-height: 1.2rem;
+      font-weight: 700;
+      text-align: left;
+      color: var(--color-ink);
+    }
+    /* A figure in somebody's report is printed in greys. */
+    .front-report-figure {
+      margin-top: 8px;
+      padding: 6px;
+      border: 1px solid currentColor;
+      filter: grayscale(1);
+    }
+
+    /* The line from the sentence to the step it became: along to the middle of the gap, up, and along to the step's mark.
+       The browser finds both ends (CSS anchor positioning), so it needs no script. One that can't leaves the line out, and
+       the two marks still say it. */
+    @supports (left: anchor(--a right)) {
+      .front-report-page .front-report-said {
+        anchor-name: --front-said;
+      }
+      .front-pair .front-steps li:nth-child(3) {
+        anchor-name: --front-step;
+      }
+      .front-thread {
+        --front-mark: 14px;
+        --front-turn: 16px;
+        display: contents;
+      }
+      .front-thread i {
+        position: absolute;
+        border: 0 solid var(--color-jade);
+        pointer-events: none;
+      }
+      .front-thread i:first-child {
+        top: calc((anchor(--front-said center) + anchor(--front-step top) + var(--front-mark)) / 2 - 1px);
+        bottom: calc(anchor(--front-said center) - 1.5px);
+        left: calc(anchor(--front-said right) + 3px);
+        right: calc(anchor(--front-report right) - var(--front-between) / 2 - 1.5px);
+        border-width: 0 3px 3px 0;
+        border-bottom-right-radius: var(--front-turn);
+      }
+      .front-thread i:last-child {
+        top: calc(anchor(--front-step top) + var(--front-mark) - 1.5px);
+        bottom: calc((anchor(--front-said center) + anchor(--front-step top) - var(--front-mark)) / 2 - 1px);
+        left: calc(anchor(--front-report right) + var(--front-between) / 2 - 1.5px);
+        right: calc(anchor(--front-step left) + 3px);
+        border-width: 3px 0 0 3px;
+        border-top-left-radius: var(--front-turn);
+      }
+    }
+  }
+  @media (forced-colors: active) {
+    .front-report {
+      border: 1px solid CanvasText;
+    }
+    .front-key li::before {
+      forced-color-adjust: none;
+    }
+    .front-thread i {
+      border-color: CanvasText;
+    }
+  }
+  @media print {
+    .front-drafted {
+      padding-top: 28px;
+    }
+    .front-report {
+      break-inside: avoid;
+    }
+    .front-report,
+    .front-key,
+    .front-pair {
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+  }
+}

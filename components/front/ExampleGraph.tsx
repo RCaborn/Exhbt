@@ -13,7 +13,7 @@ type Width = 320 | 480 | 700 | 1000;
 
 const drawn = new Map<string, { svg: string; said: string[]; w: number }>();
 /** One drawing, kept: a cloud of three thousand marks takes 50 ms. */
-function draw(of: GraphKey, theme: PortfolioTheme, w: number, words: boolean, height?: number) {
+export function draw(of: GraphKey, theme: PortfolioTheme, w: number, words: boolean, height?: number) {
   const vars = graphVars(theme);
   const look = readLook((n) => vars[n as `--g-${string}`]);
   const key = [of, w, words, height, JSON.stringify(look)].join(" ");
