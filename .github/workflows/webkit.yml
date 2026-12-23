@@ -21,11 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { label: cursor with the fix, engine: webkit, wk: "1", args: "--project=safari e2e/editor-inplace.spec.ts -g takes.the.cursor.back --repeat-each=20" }
-          - { label: cursor with the fix and the focus rule, engine: webkit, wk: "1", focus: safari, args: "--project=safari e2e/editor-inplace.spec.ts -g takes.the.cursor.back --repeat-each=20" }
-          - { label: cursor without the fix, engine: webkit, wk: "1", undo: "yes", args: "--project=safari e2e/editor-inplace.spec.ts -g takes.the.cursor.back --repeat-each=6" }
-          - { label: ipad and tablet, engine: webkit chromium, wk: "1", args: "--project=ipad --project=tablet e2e/editor-tablet.spec.ts --repeat-each=2" }
-          - { label: menus and pages first, engine: chromium, args: "--project=desktop e2e/seo.spec.ts e2e/shell.spec.ts e2e/phase2-draft-tools.spec.ts e2e/editor-frame.spec.ts e2e/ai-emphasis.spec.ts e2e/phase2-formats.spec.ts e2e/phase2-polish-2.spec.ts" }
+          - { label: the page frame alone, engine: chromium, args: "--project=desktop e2e/shell.spec.ts --repeat-each=3" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
