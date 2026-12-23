@@ -15,6 +15,7 @@ import {
   roomToStart,
   visibleOnPortfolio,
 } from "@/lib/plan";
+import { knewOldNames } from "@/lib/new-names";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import type { CustomiseState } from "@/lib/portfolio-customise";
 import { portfolioHref } from "@/lib/portfolio-links";
@@ -130,6 +131,10 @@ export type PortfolioData = {
   jobPages: JobPages;
   /** Whether the person is an admin, as /admin recognises one: the bar's menu offers an admin the step builder for good (decision 0031, "The admin trial"). */
   admin: boolean;
+  /** They had a project before the new names went live, so the old ones are the ones they know (lib/new-names.ts). */
+  knewOldNames: boolean;
+  /** Those people, until they close the note about it in this browser (its cookie, read by page.tsx; components/portfolio-editor/bar/strip.tsx). */
+  namesNote?: boolean;
   /** The person hid the first-run strip in this browser (its cookie, read by page.tsx; components/portfolio-editor/bar/strip.tsx). */
   stripHidden?: boolean;
   /**
@@ -356,6 +361,7 @@ export async function loadPortfolioData(
   return {
     owner: userId,
     loadedAt,
+    knewOldNames: knewOldNames(exhbts),
     builder: {
       initial: { profile: draftFromProfile(profile), arrangement },
       projects,

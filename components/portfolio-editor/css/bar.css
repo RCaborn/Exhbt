@@ -461,7 +461,8 @@
     color: var(--color-text-secondary);
     font-weight: var(--font-weight-normal);
   }
-  [data-first-run="narrow"] .pe-first-head {
+  [data-first-run="narrow"] .pe-first-head,
+  .pe-first-note {
     flex-wrap: nowrap;
     align-items: center;
   }
@@ -495,6 +496,17 @@
      the room the editor's strip takes. The width is useNarrow's (under 48rem), the pointer useCoarse's. */
   .pe-first-standin > [data-variant] {
     display: none;
+  }
+  /* The note about the new names is drawn alike at every width. */
+  @media (not (pointer: coarse)) {
+    .pe-first-standin > [data-variant="any-sm"] {
+      display: block;
+    }
+  }
+  @media (pointer: coarse) {
+    .pe-first-standin > [data-variant="any-md"] {
+      display: block;
+    }
   }
   @media (width >= 48rem) and (not (pointer: coarse)) {
     .pe-first-standin > [data-variant="wide-sm"] {

@@ -2,9 +2,9 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
-import { SHOW_GUIDE } from "./strip-cookie";
+import { SHOW_GUIDE, writeNamesTold } from "./strip-cookie";
 import { useBarSize, useNarrow } from "./hooks";
-import { STRIP, StripView, allDone, factsOf, onlyYouOf, stepShown, stripAimOf, writeStripHidden } from "./strip";
+import { NamesView, STRIP, StripView, allDone, factsOf, onlyYouOf, stepShown, stripAimOf, writeStripHidden } from "./strip";
 
 export { STRIP };
 
@@ -22,6 +22,8 @@ export { STRIP };
  * "Skip to your first project" is there from the start; "Hide this" is kept for this person in a cookie the
  * server reads (STRIP_COOKIE). "Show the guide" in More clears it. The strip shows until the steps are done,
  * or until it is hidden, unless the guide is asked for again. On a narrow window it is one line, "Step 2 of 3", with Next.
+ *
+ * Someone who knew the old names is told the new ones first, in the same place, until they close it (lib/new-names.ts).
  *
  * The steps, their words and what ticks them are data (STRIP, in strip.tsx), and the strip is drawn there
  * with no hooks, so the loading view draws the same strip and nothing moves when the editor arrives.
@@ -56,11 +58,13 @@ export function FirstRun(): ReactNode {
   }, [aimOpen]);
   // Hidden by "Hide this" before: the server read its cookie (STRIP_COOKIE), so the strip never draws.
   const [hidden, setHidden] = useState(Boolean(data.stripHidden));
+  const [note, setNote] = useState(Boolean(data.namesNote));
   const [forced, setForced] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
   useEffect(() => {
     const show = () => {
+      setNote(false);
       setHidden(false);
       setForced(true);
       setSkipped(false);
@@ -76,7 +80,13 @@ export function FirstRun(): ReactNode {
   const [finished, setFinished] = useState(done);
   if (finished !== done && !(done && lookOpen)) setFinished(done);
   // A visitor's page has no strip over it. Hidden, or finished, stays hidden until Show the guide.
-  if (visitor || ((hidden || finished) && !forced)) return null;
+  if (visitor) return null;
+  const closeNote = () => {
+    writeNamesTold(data.owner);
+    setNote(false);
+  };
+  if (note) return <NamesView size={size} close={closeNote} />;
+  if ((hidden || finished) && !forced) return null;
 
   // On one line, Next leaves a job sheet that was closed behind, so the step moves on without it too.
   const current = viewing ?? stepShown({ ...facts, aim: facts.aim || (narrow && aimPassed) }, skipped);
