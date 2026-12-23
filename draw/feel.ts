@@ -1,5 +1,5 @@
 import { layout, miniOf, readLook, type Checked, type Laid } from "./index";
-import { DROPS, type Measure } from "./text";
+import { fewer, type Measure } from "./text";
 
 /**
  * What makes a graph answer a hand. It redraws the graph at the page's exact width, then:
@@ -36,7 +36,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const put = () => {
     laid = layout(g, width, { look, measure, id, brief: root.hasAttribute("data-brief"), window: win, head: win && laid?.width === width ? laid.scene.head : undefined });
     stage.innerHTML = laid.svg;
-    if (main) { const s = root.querySelector("[data-said]"), few = Number(s?.getAttribute("data-few") ?? 0), seen = laid.said.filter((t) => !DROPS.slice(0, few).some((q) => q.test(t))); if (s) s.textContent = seen.length ? ` ${seen.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : ""; }
+    if (main) { const s = root.querySelector("[data-said]"), few = Number(s?.getAttribute("data-few") ?? 0), seen = fewer(laid.said, few); if (s) s.textContent = seen.length ? ` ${seen.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : ""; }
     const z = laid.zoom;
     if (z) {
       const px = (v: number) => z.strip.x + ((v - z.lo) / (z.hi - z.lo)) * z.strip.w, a = px(z.window[0]), b = px(z.window[1]);

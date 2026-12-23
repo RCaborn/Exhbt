@@ -188,16 +188,16 @@ export function plane(s: Scene, g: Graph) {
     const gone = mark?.kind === "slope" && mark.where && /^(?:without|leaving out|apart from|except|not counting)\b|, left out of the line$/i.test((note.text ?? "").trim()) ? X.map((_, i) => i).filter((i) => X[i] !== null && Y[i] !== null && !hot.includes(i)) : [];
     const c = gone.length === 1 ? at(gone[0]!) : step ? target.filter((i) => X[i] === two[1]).map(at).reduce((p, q) => (q[1] < p[1] ? q : p)) : jump?.every(Boolean) ? [(jump[0][0] + jump[1][0]) / 2, (jump[0][1] + jump[1][1]) / 2] : col ? [target.map(at).reduce((p, q) => p + q[0], 0) / target.length, Math.min(...target.map((i) => at(i)[1]))] : heart(target.map(at));
     // One row picked out is named, where rows have names.
-    const max = s.phone ? 132 : 190, who = target.length === 1 ? g.label(target[0]!) : "", said1 = (m: number, small = false): Line[] => { const l = s.noteLines(note, m, small), n: Line[] = who && !g.words(r.note).toLowerCase().includes(who.toLowerCase()) ? wrap(who, m, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const })) : []; return n.length ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))] : l; };
+    const max = s.phone ? 132 : 190, who = target.length === 1 ? g.label(target[0]!) : "", said1 = (m: number, small = 0): Line[] => { const l = s.noteLines(note, m, small), n: Line[] = who && !g.words(r.note).toLowerCase().includes(who.toLowerCase()) ? wrap(who, m, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const })) : []; return n.length ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))] : l; };
     s.tell(said1, max, { x: c[0], y: c[1], r: rings.length ? bold + 4.5 : bold + 1 }, plot);
   }
   if (s.words) {
     // Group names stand by their own marks.
     if (by?.levels && by.levels.length > 1 && !none) by.levels.forEach((name, k) => {
-      const e = ends.find((q) => q.name === name), pts = e ? e.pts : rows.filter((i) => by.v![i] === k).map(at);
-      const v: Line[] = [{ text: g.called(name), weight: "b" }];
+      const e = ends.find((q) => q.name === name), own = rows.filter((i) => by.v![i] === k), pts = e ? e.pts : own.map(at), dot = own.some(strong) ? "strong" as const : own.length ? shade(own[0]!) : "soft" as const;
+      const v: Line[] = [{ text: g.called(name), weight: "b", dot }];
       if (e) s.along("groups", v, dense(e.pts), all, { end: "end" }) ?? s.along("groups", v, dense(e.pts), all, { gap: 14 }) ?? s.callout("groups", [v], { x: e.pts[e.pts.length - 1][0], y: e.pts[e.pts.length - 1][1], r: 3 }, all, { must: true, loose: true });
-      else if (pts.length) { const c = heart(pts); s.callout("groups", s.named(g.called(name)), { x: c[0], y: c[1], r: 2 }, all, { far: 260, must: true, loose: true }); }
+      else if (pts.length) { const c = heart(pts); s.callout("groups", s.named(g.called(name), dot), { x: c[0], y: c[1], r: 2 }, all, { far: 260, must: true, loose: true }); }
     });
     if (r.guide && guideLine.length) {
       const f = g.value(r.guide.at), step = (f as { step?: number } | undefined)?.step ?? 1, num = f && note?.big?.startsWith(f.text) ? "" : f ? f.text : "", rising = !!f && f.value > 0 && !yc.unit && g.name(yn).split(" ").length < 4;

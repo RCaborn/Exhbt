@@ -88,7 +88,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
       for (const q of e) if (right < s.w - 4) s.write("groups", [{ text: q.m.name, weight: "b" }], right + 8, q.y);
         else s.callout("groups", [[{ text: q.m.name, weight: "b" }]], { x: q.m.pts[q.m.pts.length - 1][0], y: q.y + h / 2, r: 3 }, box, { near: 12, far: 200, prefer: [-0.5, q === e[0] ? -1 : 1] });
     }
-    else if (ys.length > 1 && !(facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])))) ys.forEach((n, k) => { const p = pts.filter((q) => q.k === k), best = p.reduce((a, b) => (k ? b.p[1] > a.p[1] : b.p[1] < a.p[1]) ? b : a); s.callout("groups", [[{ text: short(g.name(n)), weight: "b" }]], { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 }); });
+    else if (ys.length > 1 && !(facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])))) ys.forEach((n, k) => { const p = pts.filter((q) => q.k === k), best = p.reduce((a, b) => (k ? b.p[1] > a.p[1] : b.p[1] < a.p[1]) ? b : a); s.callout("groups", s.named(short(g.name(n)), k ? "strong" : "soft"), { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 }); });
   }
   s.h = Math.max(s.h, end + 2);
   if (!windowed) s.hits = { x: pts.map((q) => q.p[0]), y: pts.map((q) => q.p[1]), shade: pts.map((q) => (strong(q.i, q.k) ? "strong" : "soft")), steps: order(pts.map((_, i) => i), (H.length ? H : hot.length ? hot : pts).map((q) => pts.indexOf(q)), pts.map((q) => q.p[0]), pts.map((q) => -q.p[1])), read: (j) => said(g, pts[j].i, ys, strong) };

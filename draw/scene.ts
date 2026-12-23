@@ -15,10 +15,12 @@ export type Hits = { x: number[]; y: number[]; shade: Shade[]; read: (i: number)
 /** A graph with a window over a longer run: where the strip is and how to turn pixels into its values. */
 export type Zoom = { strip: Box; plot: Box; lo: number; hi: number; window: [number, number]; min: number; jumps: { name: string; at: number }[]; say: (w: [number, number]) => string };
 
-export type Line = { text: string; size?: number; weight?: Weight; tone?: "ink" | "muted"; /** A number on a scale. */ tick?: boolean; /** Words about no mark. */ apart?: boolean };
+export type Line = { text: string; size?: number; weight?: Weight; tone?: "ink" | "muted"; /** A number on a scale. */ tick?: boolean; /** Words about no mark. */ apart?: boolean; /** One mark of this shade before it, so a group's name is told by its marks. */ dot?: Exclude<Shade, "ink"> };
 /** The words joined to the finding: its number large, a few words, and the caution a gap inside the scatter carries. */
-export type Note = { big?: string; text: string; chance?: string; /** "Pay went from £1,400 to £2,100" beside a line of rent is about no mark, so no line joins it to one. */ apart?: boolean };
+export type Note = { big?: string; /** What the number counts, where that is part of `big`: "bird species" in "4 bird species". */ noun?: string; text: string; chance?: string; /** "Pay went from £1,400 to £2,100" beside a line of rent is about no mark, so no line joins it to one. */ apart?: boolean };
 export const LEAD = 1.24;
+/** What the mark before a group's name takes. */
+const DOT = 14;
 /** Headroom is added a little at a time, so a graph is never taller than its words need. */
 const STEP = 20;
 
@@ -54,11 +56,11 @@ export class Graph {
   note(): Note | null {
     const r = this.r, f = this.fact(r.mark), lead = /^\{([FS]\d+)\}[\s,:;]*(.*)$/.exec(r.note ?? ""), v = lead ? this.value(lead[1]) : undefined, all = `${r.title} ${r.note ?? ""}`;
     const slope = (q: { kind?: string; step?: number }, t: string, rest: string) => { const u = q.kind === "slope" && r.x ? this.col(r.x)?.unit : undefined, k = q.step ?? 1; return q.kind === "slope" && (u || k !== 1) && !/^(?:more |less )?(?:per|for (?:each|every)|a|an|each|every)\b/.test(rest) ? (k === 1 ? `${t}/${u}` : `${t} ${forEach(k, u).replace("for each", "per")}`) : t; };
-    let big: string | undefined, text = this.words(r.note);
+    let big: string | undefined, noun = "", text = this.words(r.note);
     if (lead && v) { big = slope(v as { kind?: string }, fill(`{${lead[1]}}${lead[2] ? ` ${lead[2].split(" ")[0]}` : ""}`, r).replace(lead[2] ? ` ${fill(lead[2].split(" ")[0], r)}` : /$^/, ""), lead[2]); text = fill(lead[2], r); }
     // A number in the title is still printed at its marks, so the title can be seen in the picture.
     else if (f && this.beside() && !`${r.note ?? ""}`.includes(`{${f.id}}`) && !r.stated.some((s) => (r.note ?? "").includes(`{${s.id}}`) && (f.agrees === s.id || s.text === f.text)) && ((r.form === "time" && !r.small && r.title.includes(`{${f.id}}`) && (f.kind === "min" || f.kind === "max")) || (r.form === "cloud" && (f.kind === "min" || f.kind === "max" || f.kind === "change" || (!r.small && !!this.picked() && ["mean", "median", "value"].includes(f.kind)))) || r.form === "dated" || r.form === "calendar" || r.form === "tail")) {
-      const n = this.name(f.cols[0]).replace(/,(?!\d).*$/, ""), noun = r.form === "cloud" && !this.col(f.cols[0])?.unit && n.split(" ").length < 4 ? ` ${/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n}` : "";
+      const n = this.name(f.cols[0]).replace(/,(?!\d).*$/, ""); noun = r.form === "cloud" && !this.col(f.cols[0])?.unit && n.split(" ").length < 4 ? ` ${/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n}` : "";
       big = fill(`{${f.id}}`, r) + noun;
       if (!text && r.form === "dated") { const d = [...(f.where ?? "").matchAll(/(\d{4}-\d\d-\d\d)/g)].map((q) => Date.parse(q[1]) / 864e5), show = dateShow(this.col(r.x)?.v ?? []) === "year" ? "year" : "month"; if (d.length === 2) text = `${date(d[0], show)} to ${date(d[1], show)}`; else if (d.length === 1) text = />=/.test(f.where!) ? `from ${date(d[0], show)} on` : `up to ${date(d[0], show)}`; }
     }
@@ -66,7 +68,7 @@ export class Graph {
     if (!big && /^[a-z][a-z]+ /.test(text)) text = text.charAt(0).toUpperCase() + text.slice(1);
     const chance = r.unclear && !/chance|\bluck|scatter|\bnot? (?:a |an )?(?:real |clear|significant|distinguish)|can['’]t (?:tell|be told)|too (?:small|close)|zero/i.test(this.words(all)) ? "A gap this size could be chance" : undefined;
     const apart = !big && !!r.note && !r.note.includes("{") && / went from \S+ to /.test(r.note);
-    return big || text || chance ? { ...(big ? { big } : {}), ...(apart ? { apart } : {}), text, ...(chance ? { chance } : {}) } : null;
+    return big || text || chance ? { ...(big ? { big } : {}), ...(noun ? { noun: noun.trim() } : {}), ...(apart ? { apart } : {}), text, ...(chance ? { chance } : {}) } : null;
   }
   /** Whether the note stands by the marked rows themselves: its number is only printed over words that are about it. */
   private beside(): boolean { const at = this.noted()?.rows, p = this.picked(); return !at || !p || at.some((i) => p[i]); }
@@ -188,7 +190,7 @@ export class Scene {
    * One shade of marks. `on` is the layer it belongs to. When that is later than `marks`, a copy in
    * the soft shade stands in its place until then, so the same dots are on show from the first step.
    */
-  marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; phoneCut?: boolean } = {}) {
+  marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; /** No copy of it stands in the steps before. */ sole?: boolean } = {}) {
     if (!pts.length) return;
     const put = (as: Exclude<Shade, "ink">, rad: number, halo: boolean) => {
       const shape: Shape = this.look[as], paint = paintOf(shape), id = `${this.id}p${this.uses++}`;
@@ -204,7 +206,7 @@ export class Scene {
       if (paint === "ring") s += use(`gx-m ${cap} gx-under`, Math.max(0.6, width - 2.1));
       return s;
     };
-    if (on !== "marks") this.add("marks", `<g class="gx-till-${on}">${put("soft", shade === "strong" ? r / 1.25 : r, false)}</g>`);
+    if (on !== "marks" && !o.sole) this.add("marks", `<g class="gx-till-${on}">${put("soft", shade === "strong" ? r / 1.25 : r, false)}</g>`);
     this.add(on, put(shade, r, !!o.halo));
   }
   ring(layer: Layer, x: number, y: number, r: number) { this.add(layer, `<circle class="gx-ring-back" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}"/><circle class="gx-ring" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}"/>`); }
@@ -213,18 +215,19 @@ export class Scene {
   capsule(layer: Layer, b: Box) { const r = r1(Math.min(b.w, b.h) / 2), at = `x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${r}"`; this.add(layer, `<rect class="gx-ring-back" ${at}/><rect class="gx-ring" ${at}/>`); this.room.hold({ x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4 }, "mark"); }
 
   size(lines: Line[]) {
-    let w = 0, h = 0;
-    for (const l of lines) { const s = l.size ?? this.tag; w = Math.max(w, this.m(l.text, s, l.weight ?? "r")); h += s * LEAD; }
+    let w = 0, h = 0; const by = lines.some((l) => l.dot) ? DOT : 0;
+    for (const l of lines) { const s = l.size ?? this.tag; w = Math.max(w, by + this.m(l.text, s, l.weight ?? "r")); h += s * LEAD; }
     return { w: Math.ceil(w) + 1, h: Math.ceil(h) };
   }
   /** Writes lines into a box that is already known to be clear, and holds the space. */
   write(layer: Layer, lines: Line[], x: number, y: number, anchor: "start" | "middle" | "end" = "start", o: { halo?: boolean; hold?: boolean } = {}): Box {
     const s = this.size(lines), left = anchor === "start" ? x : anchor === "end" ? x - s.w : x - s.w / 2;
     if (!this.words) return { x: left, y, w: 0, h: 0 };
-    let top = y;
+    let top = y; const by = !lines.some((l) => l.dot) ? 0 : anchor === "start" ? DOT : anchor === "middle" ? DOT / 2 : 0;
     for (const l of lines) {
       const z = l.size ?? this.tag;
-      this.add(layer, `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`);
+      if (l.dot) { const w = this.m(l.text, z, l.weight ?? "r"); this.marks(layer, l.dot, [[(anchor === "start" ? x : anchor === "end" ? x - w - DOT : x - w / 2 - DOT / 2) + 4.5, top + z * 0.64]], 4.2, { halo: !!o.halo, sole: true }); }
+      this.add(layer, `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`);
       top += z * LEAD;
     }
     const b = { x: left, y, w: s.w, h: s.h };
@@ -232,23 +235,24 @@ export class Scene {
     return b;
   }
 
-  /** The note joined to the finding: its number is printed large, the words under it. `small` takes the number down a step. */
-  noteLines(n: Note, max: number, small = false): Line[] {
-    const size = this.phone ? (small ? 21 : 25) : small ? 24 : 30, reg = (t: string): Line[] => wrap(t, max, this.tag, "r", this.m).map((text) => ({ text }));
-    return [...(n.big ? [{ text: n.big, size, weight: "f" as Weight }, ...(n.text ? reg(n.text) : [])] : n.text ? wrap(n.text, max, this.tag, "b", this.m).map((text) => ({ text, weight: "b" as Weight, ...(n.apart ? { apart: true } : {}) })) : []), ...(n.chance ? reg(n.chance) : [])];
+  /** The note joined to the finding: its number is printed large, the words under it. With `small` the number is a step down at 1, and at 2 what it counts is left to the words. */
+  noteLines(n: Note, max: number, small = 0): Line[] {
+    const apart = small > 1 && !!n.noun && n.big!.endsWith(n.noun), big = apart ? n.big!.slice(0, -n.noun!.length).trimEnd() : n.big, text = apart ? [n.noun, n.text.replace(/^(?:The|A|An|In|At|On|After|Before|With|Without)\b/, (w) => w.toLowerCase())].filter(Boolean).join(", ") : n.text;
+    const size = this.phone ? (small && !apart ? 21 : 25) : small && !apart ? 24 : 30, reg = (t: string): Line[] => wrap(t, max, this.tag, "r", this.m).map((text) => ({ text }));
+    return [...(big ? [{ text: big, size, weight: "f" as Weight }, ...(text ? reg(text) : [])] : text ? wrap(text, max, this.tag, "b", this.m).map((text) => ({ text, weight: "b" as Weight, ...(n.apart ? { apart: true } : {}) })) : []), ...(n.chance ? reg(n.chance) : [])];
   }
 
   /** A name on one line, or on two where the line is long. */
-  named(name: string): Line[][] { const cut = wrap(name, Math.max(56, this.m(name, this.tag, "b") * 0.62), this.tag, "b", this.m); return (cut.length === 2 ? [[name], cut] : [[name]]).map((v) => v.map((text) => ({ text, weight: "b" as Weight }))); }
+  named(name: string, dot?: Exclude<Shade, "ink">): Line[][] { const cut = wrap(name, Math.max(56, this.m(name, this.tag, "b") * 0.62), this.tag, "b", this.m); return (cut.length === 2 ? [[name], cut] : [[name]]).map((v) => v.map((text, i) => ({ text, weight: "b" as Weight, ...(dot && !i ? { dot } : {}) }))); }
 
   /**
    * The finding's words. They are set before any others, beside their point: on one more line, on the other side of it or a size down
    * before they go any further off, and only then with a longer line, which crosses no other.
    */
-  tell(make: (max: number, small: boolean) => Line[], max: number, to: { x: number; y: number; r: number }, within: Box, o: { near?: number; far?: number; pad?: number; line?: boolean } = {}): Box | null {
-    const near = o.near ?? 8, pad = o.pad ?? 8, forms = (small: boolean) => { const seen = new Set<string>(); return [1, 0.72, 1.5, 0.55].map((k) => make(max * k, small)).filter((v) => { const t = v.map((l) => l.text).join("|"); return !seen.has(t) && !!seen.add(t); }); };
-    for (const [far, small] of [[32, false], [32, true], [80, false], [80, true]] as const) { const b = this.callout("finding", forms(small), to, within, { ...o, near, pad, far, only: true, strict: true }); if (b) return b; }
-    return this.callout("finding", forms(false), to, within, { ...o, near, pad, far: o.far ?? 330, must: true });
+  tell(make: (max: number, small: number) => Line[], max: number, to: { x: number; y: number; r: number }, within: Box, o: { near?: number; far?: number; pad?: number; line?: boolean } = {}): Box | null {
+    const near = o.near ?? 8, pad = o.pad ?? 8, forms = (small: number) => { const seen = new Set<string>(); return [1, 0.72, 1.5, 0.55].map((k) => make(max * k, small)).filter((v) => { const t = v.map((l) => l.text).join("|"); return !seen.has(t) && !!seen.add(t); }); };
+    for (const [far, small] of [[32, 0], [32, 1], [32, 2], [80, 0], [80, 1], [80, 2]] as const) { const b = this.callout("finding", forms(small), to, within, { ...o, near, pad, far, only: true, strict: true }); if (b) return b; }
+    return this.callout("finding", forms(0), to, within, { ...o, near, pad, far: o.far ?? 330, must: true });
   }
 
   /** Puts words near a point with a hairline to it, or asks for more room, or leaves them for the line under the graph. */

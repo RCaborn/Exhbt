@@ -92,7 +92,7 @@ export function strips(s: Scene, g: Graph) {
   // Room asked for by the note opens under the row it is about, or above the first.
   const twoRows = diff && !picked && !noted ? pair.map(rowOf).filter((k) => k >= 0) : [];
   const lane = !up && sets.length > 1 ? (star >= 0 ? star : twoRows.length === 2 ? Math.min(...twoRows) : noted && about.length ? rowOf(about[0]!) : group !== null ? rowOf(group) : -1) : -1, head = lane >= 0 ? 0 : s.head;
-  const guided = ((up && !side && sets.length > 1) || (s.phone && sets.length === 1)) && s.words && r.guide?.kind === "level" ? s.tag * LEAD + 6 : 0;
+  const guided = ((!side && sets.length > 1) || (s.phone && sets.length === 1)) && s.words && r.guide?.kind === "level" ? s.tag * LEAD + 6 : 0;
   let y = head + guided + (s.words && note && !dated ? 8 : 2) + tall * laneH + (named ? 10 : 0);
   const base: number[] = [], tops: number[] = [];
   sets.forEach((q, k) => {
@@ -147,19 +147,19 @@ export function strips(s: Scene, g: Graph) {
   });
   if (r.guide?.kind === "level" && s.words && aims.length) {
     const text = (show && r.guide.name) || g.limit() || g.value(r.guide.at)!.text;
-    s.callout("guides", [[{ text }], wrap(text, guided && sets.length === 1 ? 220 : 110, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: aims.at(-1)!, y: head + 12, r: 2 }, { ...all, y: 2 }, { line: false, near: 5, far: 60, prefer: [-1, 0], must: true, say: `The upright line is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });
+    s.callout("guides", [[{ text }], wrap(text, guided ? 220 : 110, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: aims.at(-1)!, y: head + 12, r: 2 }, { ...all, y: 2 }, { line: false, near: 5, far: 60, prefer: [-1, 0], must: true, say: `The upright line is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });
   }
 
   const plot = { x: left, y: 2, w: right - left, h: foot - 4 }; let after = "";
   // The finding's words stand beside its number, or under its row where a phone has no room beside it.
   if (star >= 0 && spots[0] && said1) {
-    const b = spots[0], h = reach[star]! + 5; if (!flank(s, b, large.has(star) ? big : s.tag, said1, side ? left - 14 : 0, s.w - EDGE)) s.callout("finding", [320, 210, 140].map((m) => wrap(said1, Math.min(m, s.w - EDGE), s.tag, "r", s.m).map((text) => ({ text }))), { x: x(middles[star]!), y: base[star]! + h - 3, r: 1 }, { ...plot, x: 0, w: s.w - EDGE }, { must: true, far: 70, near: 5, prefer: [0, 1], pad: 4, say: fronted(sets[star]!.name ? g.called(sets[star]!.name) : "", said1) });
+    const b = spots[0], h = reach[star]! + 5; if (!flank(s, b, large.has(star) ? big : s.tag, said1, side ? left - 14 : 0, s.w - EDGE)) s.callout("finding", [320, 210, 140].map((m) => wrap(said1, Math.min(m, s.w - EDGE), s.tag, "r", s.m).map((text) => ({ text }))), { x: x(middles[star]!), y: base[star]! + h - 3, r: 1 }, { ...plot, x: 0, w: s.w - EDGE }, { must: true, far: s.last ? 70 : 24, near: 5, prefer: [0, 1], pad: 4, say: fronted(sets[star]!.name ? g.called(sets[star]!.name) : "", said1) });
   } else if (note && star < 0) {
     const chosenRows = noted && about.length ? noted.rows.filter((i) => rows.includes(i)) : [], target = chosenRows.length ? chosenRows : H.length ? H : rows, max = s.phone ? 140 : 210;
     if ((!H.length || (diff && !picked)) && !chosenRows.length) {
       // A difference between two middles is shown as the gap itself.
       const at2 = pair.map((q) => rowOf(q)), j = at2[0] !== undefined && at2[0] >= 0 && at2[1]! >= 0 ? Math.min(...at2) : 0, k = at2[0] !== undefined && at2[0] >= 0 && at2[1]! >= 0 ? Math.max(...at2) : sets.length - 1, a = x(middles[j] ?? centre(own[j]!)), b = x(middles[k] ?? centre(own[k]!)), n = j + 1 < sets.length ? j + 1 : k, yy = (base[j]! + reach[j]! + base[n]! - reach[n]!) / 2;
-      s.callout("finding", [s.noteLines(note, max), s.noteLines(note, max * 1.6)], { x: (a + b) / 2, y: yy, r: 2 }, plot, { must: true, far: s.last ? 330 : 100, line: false, near: 4, pad: 10 });
+      s.callout("finding", [s.noteLines(note, max), s.noteLines(note, max * 1.6)], { x: (a + b) / 2, y: yy, r: 2 }, s.last || n !== j + 1 ? plot : { ...plot, y: base[j]! + 2, h: base[n]! - base[j]! - 4 }, { must: true, far: s.last ? 330 : 100, line: false, near: 4, pad: 10 });
     } else {
       const far = [...target].sort((p, q) => V[q]! - V[p]!).slice(0, Math.max(3, Math.ceil(target.length / 2)));
       // Its line ends on a mark at the edge of the pile that faces the room kept for the words, so it crosses none of the others.

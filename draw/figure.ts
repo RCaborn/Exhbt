@@ -1,6 +1,6 @@
 import { counts, drawn, layout, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../recipe";
-import { DROPS, esc, fill, number, sentences } from "./text";
+import { CUTS, esc, fewer, fill, number, sentences } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
@@ -16,12 +16,12 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   const midOf = (k: number) => { const f = r.facts.find((q) => q.id === r.minis[k]?.fact), w = r.facts.find((q) => q.id === f?.parts?.[0])?.kind ?? f?.kind; return ["marks", "nothing"].includes(r.minis[k]!.form) && (w === "mean" || w === "median") ? `<span data-mid> (${w === "mean" ? "average" : "median"})</span>` : ""; };
   let minis = r.minis.map((m, k) => { const c = miniOf(g, k); return c ? `<div class="gx-mini"><h4>${esc(fill(m.title, r))}${midOf(k)}</h4><div class="gx-plot" data-mini="${k}" tabindex="0">${widths.map((w) => at(c, w < 480 ? w : (w - 30) / (r.minis.length > 1 ? 2 : 1), `m${k}`, {}, w < 480 ? "phone" : w < 640 ? "mid" : "wide")).join("")}</div></div>` : ""; }).join("");
   const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${r.from.part ? `, ${r.from.part}` : ""}` : r.from.part ? `the ${r.from.part}` : "the write-up"}.`;
-  const gone = (k: number) => (t: string) => DROPS.slice(0, k).some((q) => q.test(t.replace(/\.$/, ""))), spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
+  const spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
   // Rows left out are said where they can be seen. Where the rows came from and how a column was worked out wait behind one press.
   const notes = (r.notes ?? []).filter((t) => !/^The line leaves out/.test(t)), seen1 = notes.filter((t) => SEEN.test(t) && !/worked out/.test(t) && !SUMS.test(t)), wide = drawings[widths.length - 1];
   const curt = (t: string) => t.replace(/^.+ (?:is|are) missing for ([a-z]+(?:-[a-z]+)?|\d[\d,]*) (readings?)\.$/, (_, n: string, w: string) => `${n.charAt(0).toUpperCase()}${n.slice(1)} ${w} ${n === "one" ? "is" : "are"} missing.`).replace(/, as the (?:write-up|file) says/, "").replace(/^The (".*?" row) is/, "$1").replace(/ rows are left out/, " rows left out").replace(/^Run (\S+) and Run /, "Runs $1 and ");
   const more = [from, ...new Set([...(wide?.more ?? []), ...drawings.slice(0, widths.length).flatMap((d) => d.scene.asides)]), ...notes.filter((t) => !seen1.includes(t)).map((t) => (SUMS.test(t) ? (/^\d/.test(t) ? "The file's own rows of totals aren't drawn." : "The file's own row of totals isn't drawn.") : t))]; const inView = [...new Set(seen1.map(curt).map(stop))]; let lines = spelt.join(" "); const footed = () => [blank && r.form !== "few" ? `${said[0]}.` : "", lines, ...inView].filter(Boolean).join(" ");
-  // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and then DROPS.
+  // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and then what `fewer` takes from the lines under it.
   const title = glue(fill(r.title, r)), last = (k: number) => k % widths.length === widths.length - 1, total = () => countWords(`${title} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings.filter((_, k) => last(k)).map((d) => d.svg).join(" ")} How the data was read`);
   const test = (r.tested ?? "").replace(/^(?:We|I) tested /, ""), tests = [...new Set([r.tested ?? "", ...sentences(test)])].filter(Boolean), whats = [...new Set([each(g, n), each(g, n, true), ...(spare(g) ? [""] : [])])], least = whats.at(-1)!;
   let rest = total(); const told = (minis.match(/data-mid/g) ?? []).length; if (told && rest + told + countWords(least) <= PLOT_LIMITS.seenWords) rest += told;
@@ -29,8 +29,8 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   // The counts beside a column of percentages, and a note that says only what the page has already, wait for the press before a line about the scale does.
   if ((r.form === "shares" || r.small) && rest + countWords(least) > PLOT_LIMITS.seenWords) { const spare = drawings.splice(widths.length); drawings.length = 0; plots = widths.map((w) => at(g, w, "a", { brief: true })).join(""); drawings.push(...spare); brief = true; rest = total(); }
   // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.
-  let few = 0; while (few < DROPS.length && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; lines = spelt.filter((t) => !gone(few)(t)).join(" "); rest = total(); }
-  if (!spelt.some(gone(few))) few = 0; else more.splice(1, 0, ...spelt.filter(gone(few)));
+  let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; lines = fewer(spelt, few).join(" "); rest = total(); }
+  const kept1 = fewer(spelt, few); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
   const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: "", w }))).find((q) => rest + countWords(`${q.w} ${q.t} ${q.t ? "Tested" : ""}`) <= PLOT_LIMITS.seenWords) ?? { t: "", w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n));
   if (r.tested && seenTest !== r.tested) more.unshift(`Tested: ${low(r.tested)}`);
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}>
