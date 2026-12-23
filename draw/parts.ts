@@ -1,4 +1,4 @@
-import { BIG, EDGE, fitRows, level, noteWords, R, short, under, upright, type Pt } from "./kit";
+import { BIG, EDGE, fitRows, level, lighter, noteWords, R, short, under, upright, type Pt } from "./kit";
 import { r1, radius } from "./marks";
 import { inOrder } from "./order";
 import { footAxis, frame, heart, leftAxis, leftRoom, order, seg, tickSize } from "./plane";
@@ -63,11 +63,11 @@ function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => 
   const dp = Math.max(given, Math.min(...cells.map((c) => c.b)) >= 100 && (top < 10 || alike) ? 1 : 0), rate = (c: Cell) => `${number(share(c), dp)}%`, count = (c: Cell) => `${number(c.a)} of ${number(c.b)}`;
   // Where the title gives the counts themselves, "8 of 41", they are what is printed large. Under ten cases there is no percentage.
   const counted = !given && (ids(r.title).filter((q) => g.fact(q)?.kind === "count").length > 1 || cells.some((c) => inWords(title, c))), few = (c: Cell) => c.b < PLOT_LIMITS.shareRows, two = last > 0;
-  const say = (c: Cell, big: boolean) => ({ text: counted || few(c) ? count(c) : rate(c), ...(few(c) || (s.brief && !big && c !== o.stands) ? {} : { tail: counted ? rate(c) : count(c) }), size: big ? BIG(s) : s.tag, weight: (big ? "f" : two ? "r" : "b") as Weight });
+  const say = (c: Cell, big: boolean) => ({ text: counted || few(c) ? count(c) : rate(c), ...(few(c) || (g.brief && !big && c !== o.stands) ? {} : { tail: counted ? rate(c) : count(c) }), size: big ? BIG(s) : s.tag, weight: (big ? "f" : two ? "r" : "b") as Weight });
   const lined = g.lines().filter((v) => v > 0 && v <= 100), most = Math.max(top, ...lined), [end, step] = most < 25 ? ENDS.find((q) => q[0] >= most * 1.04) ?? [100, 50] : [100, 50], marks = Array.from({ length: Math.round(end / step) + 1 }, (_, i) => i * step), text = (v: number) => `${number(v, v % 1 ? places(step) : 0)}%`;
   const F = sheet(s, kinds.map((x): Row => {
     const cs = cells.filter((c) => c.x === x).sort((p, q) => p.k - q.k), low = cs.length > 1 && share(cs[1]!) < share(cs[0]!) ? 1 : 0;
-    return { name: name(x), strong: hot(x), dots: cs.map((c, j) => ({ v: share(c), side: cs.length > 1 && j === low ? -1 : 1, label: say(c, hot(x) && (!two || c.k === last)) })), ...(o.stands && cs.includes(o.stands) && o.note ? { note: { text: o.note, v: share(o.stands) } } : {}) };
+    return { name: name(x), strong: hot(x), dots: cs.map((c, j) => ({ v: share(c), side: cs.length > 1 && j === low ? -1 : 1, label: say(c, hot(x) && (!two || c.k === last)) })), ...(o.stands && cs.includes(o.stands) && o.note ? { note: { text: lighter(o.note, rate(o.stands)), v: share(o.stands) } } : {}) };
   }), { axis: o.axis, ...(two ? { key: [["soft", g.called(by!.levels![0]!, r.by)], ["strong", g.called(by!.levels![last]!, r.by)]] as [Shade, string][] } : {}), limits: lined, limit: lined.length ? g.limit() : "", loose: 1, span: [0, end], reach: s.words ? s.m(text(end), z, "r") / 2 : 0 });
 
   const { x, mid } = F, rad = R(s), seen = kinds.flatMap((k, row) => cells.filter((c) => c.x === k).sort((p, q) => p.k - q.k).map((c) => ({ c, p: [x(share(c)), mid[row]!] as Pt }))), strong = (c: Cell) => (two ? c.k === last : hot(c.x)), foot = F.foot + 2;

@@ -123,6 +123,8 @@ export function unit(text: string, u?: string): string {
   return `${text} ${u}`;
 }
 
+/** The name of a scale without what the picture has made needless: a minus stands where the source had brackets, and "number" or "count" at its end is no unit. */
+export const scaleName = (t: string) => t.replace(/\s*\((?:(?:numbers|figures|values) in )?(?:brackets|parentheses) (?:mean|show|are|is|for|indicate)[^)]*\)/i, "").replace(/(?<=\w)\s*(?:,\s*(?:number|count|counts|no\.)|\((?:number|count|counts|no\.)\))$/i, "").trim();
 /** A number as its source writes it, with a unit it doesn't have yet. A sign stands before the pound: "<£0.10". */
 export function said(t: string, u?: string): string { const m = /^([<>~\u2264\u2265]\s?)(.+)$/.exec(t); return !u || t.includes(u) ? t : m && /^[£$€]/.test(u) ? m[1]! + unit(m[2]!, u) : unit(t, u); }
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];

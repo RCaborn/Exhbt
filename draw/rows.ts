@@ -1,5 +1,5 @@
 import type { Fact } from "../recipe";
-import { BIG, cap, EDGE, ends, fitRows, flag, GAP, level, listed, missing, noteWords, R, rowsOf, short, topRow, under, upright, type Pt } from "./kit";
+import { BIG, cap, EDGE, ends, fitRows, flag, GAP, level, lighter, listed, missing, noteWords, R, rowsOf, short, topRow, under, upright, type Pt } from "./kit";
 import { r1 } from "./marks";
 import { inOrder } from "./order";
 import { tickSize } from "./plane";
@@ -95,6 +95,15 @@ const cutSaid = (s: Scene, F: Sheet) => { if (F.cut && s.words) s.said.push(F.x.
 /** The picked-out marks first, then every row from the top, so the arrow keys land on the finding and then read the rest. */
 export const walk = (n: number, hot: (j: number) => boolean) => { const all = Array.from({ length: n }, (_, j) => j); return [...all.filter(hot), ...all.filter((j) => !hot(j))]; };
 
+/**
+ * What each row is called, in the order drawn. Steps that carry their own unit (0%, 1%, 2%; 10 °C, 20 °C) don't each need the name
+ * of what they measure: the title or the scale gives it, or else the first row does. "Site 1" and "Site 2" keep theirs.
+ */
+function titled(g: Graph, levels: string[], by: string): string[] {
+  const all = levels.map((l) => g.called(l, by)), what = `${g.name(by).replace(/,(?!\d).*$/, "").trim()} `.toLowerCase(), cut = all.map((t) => (t.toLowerCase().startsWith(what) && /^[-\u2212]?[\d.,]+\s?(?:%|[^\d\s.,]\S*(?: \S+)?)$/.test(t.slice(what.length)) ? t.slice(what.length) : "")); if (cut.filter(Boolean).length < 2) return all;
+  const page = [g.words(g.r.title), ...g.r.y.map((n) => g.name(n)), g.r.names.scale ?? ""].join(" ").toLowerCase(), known = what.split(/[^a-z]+/).some((w) => w.length > 3 && page.includes(w.replace(/s$/, ""))); return all.map((t, i) => (cut[i] && (known || i > 0) ? cut[i]! : t));
+}
+
 export function names(s: Scene, g: Graph) {
   const r = g.r, yn = r.y[0]!, c = g.col(yn)!, sign = g.drops ? -1 : 1, raw = g.val(yn), V = raw.map((v) => (v === null ? null : v * sign)), by = g.col(r.by)!, f = g.fact(r.mark), called = (i: number) => g.called(by.levels![by.v![i]!]!, by.name);
   // Most comes first, and for falls that is the biggest fall.
@@ -105,9 +114,9 @@ export function names(s: Scene, g: Graph) {
   const hot = new Set(told ? rows.filter((i) => told.includes(by.v![i]!)) : two.length === 2 ? two : one >= 0 ? [one] : picked ? rows.filter((i) => picked[i]) : []), main = told ? (hot.has(one) ? one : hot.size === 1 ? [...hot][0]! : -1) : two.length === 2 ? two[1]! : one, large = new Set(told ? hot : main >= 0 ? [main] : []);
   const mids = r.facts.filter((q) => ["mean", "median"].includes(q.kind) && !q.where && q.cols[0] === yn && q.id === r.mark), limits = g.lines().map((v) => (sign < 0 ? Math.abs(v) : v)), axis = g.title(yn), bare = lettered(c.unit) && !!axis;
   const line = limits.length ? g.limit() : mids[0] ? `${mids[0].kind === "mean" ? "Average" : "Middle one"} ${mids[0].text}` : "", words = noteWords(g), on = r.noteOn ? g.noted()?.rows.find((i) => V[i] !== null) ?? -1 : main;
-  const F = sheet(s, rows.map((i): Row => {
-    if (V[i] === null) return { name: called(i), strong: hot.has(i), dots: [], blank: `No ${missing(c.unit, axis)}` };
-    const big = large.has(i); return { name: called(i), strong: hot.has(i), dots: [{ v: V[i]!, side: V[i]! < 0 ? -1 : 1, label: { text: g.print(yn, i, bare && !big), size: big ? BIG(s) : s.tag, weight: big ? "f" : hot.has(i) ? "b" : "r" } }], ...(i === on && words ? { note: { text: words, v: V[i]! } } : {}) };
+  const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), F = sheet(s, rows.map((i, at): Row => {
+    if (V[i] === null) return { name: shown[at]!, strong: hot.has(i), dots: [], blank: `No ${missing(c.unit, axis)}` };
+    const big = large.has(i); return { name: shown[at]!, strong: hot.has(i), dots: [{ v: V[i]!, side: V[i]! < 0 ? -1 : 1, label: { text: g.print(yn, i, bare && !big), size: big ? BIG(s) : s.tag, weight: big ? "f" : hot.has(i) ? "b" : "r" } }], ...(i === on && words ? { note: { text: lighter(words, g.print(yn, i, true)), v: V[i]! } } : {}) };
   }), { axis, limits: limits.length ? limits : mids.map((q) => q.value * sign), limit: line, loose: /^(?:number|share|total|count)\b/i.test(yn) || LEVEL.test(g.words(r.title)) ? 1 : 0.75 });
 
   const { x, mid } = F, rad = R(s), zero = F.cut ? undefined : x(0), seen = rows.flatMap((i, k) => (V[i] === null ? [] : [{ i, k }])), pts = seen.map((q): Pt => [x(V[q.i]!), mid[q.k]!]), of = (i?: number) => pts[seen.findIndex((q) => q.i === i)]; cutSaid(s, F);
@@ -150,11 +159,11 @@ export function pair(s: Scene, g: Graph) {
   // The scale's name carries the unit. With none, a unit in letters is said once beside the names of the two dots, where there are rows enough to print it a dozen times.
   const u = ca.unit ?? "", axis = r.names.scale && u === (cb.unit ?? "") ? g.headed(r.names.scale, u) : r.names.scale ?? "", once = !axis && ((rows.length > 5 && /^[a-z]{2,}$/i.test(u)) || /^[a-z]{3,}$/i.test(u)) && u === cb.unit, bare = once || (!!axis && lettered(u) && axis.includes(u));
   const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))), words = noteWords(g), spot = r.noteOn ? g.noted() : null, on = r.noteOn ? spot?.rows.find((i) => A[i] !== null || B[i] !== null) : [...hot][0], noteAt = on === undefined ? null : spot?.col === an && A[on] !== null ? A[on]! : B[on] ?? A[on]!;
-  const F = sheet(s, list.map((i): Row => {
-    const a = av(i), b = bv(i), name = called(i), strong = hot.has(i) || i === AVG, label = (col: string, big: boolean): Label => ({ text: i < 0 ? as(avg![col === an ? 0 : 1]) : g.print(col, i, bare && (once || !big)), size: big ? BIG(s) : s.tag, weight: big ? "f" : "r", ...(back(i) ? { quiet: true } : {}) });
+  const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), F = sheet(s, list.map((i, at): Row => {
+    const a = av(i), b = bv(i), name = i < 0 ? "Average" : shown[at]!, strong = hot.has(i) || i === AVG, label = (col: string, big: boolean): Label => ({ text: i < 0 ? as(avg![col === an ? 0 : 1]) : g.print(col, i, bare && (once || !big)), size: big ? BIG(s) : s.tag, weight: big ? "f" : "r", ...(back(i) ? { quiet: true } : {}) });
     const la = () => label(an, cells.has(`${i}|${an}`)), lb = () => label(bn, i === AVG || hot.has(i) && !cells.size || cells.has(`${i}|${bn}`)); if (a === null && b === null) return { name, strong, dots: [], blank: `No ${missing(u, axis)}s` };
     const dots: Dot[] = a === null ? [{ v: b, side: 1, label: lb() }] : b === null ? [{ v: a, side: 1, label: la() }] : [{ v: a, side: b >= a ? -1 : 1, label: la() }, { v: b, side: b >= a ? 1 : -1, label: lb() }];
-    return { name, strong, dots, ...(i === on && noteAt !== null && words ? { note: { text: words, v: noteAt } } : {}) };
+    return { name, strong, dots, ...(i === on && noteAt !== null && words ? { note: { text: lighter(words, g.print(noteAt === A[i] && spot?.col === an ? an : B[i] === null ? an : bn, i, true)), v: noteAt } } : {}) };
   }), { axis, key: [["soft", wa], ["strong", wb]], ...(once ? { tail: s.m(`${wa}${wb}Both in ${u}`, s.tag, "b") + 90 < s.w ? `Both in ${u}` : u } : {}), limits, limit: limits.length ? g.limit() : "", loose: 0.3 });
 
   const { x, mid } = F, rad = R(s) * 0.94, P = list.flatMap((i, k) => { const a = av(i), b = bv(i); return a === null && b === null ? [] : [{ i, a: a === null ? null : ([x(a), mid[k]!] as Pt), b: b === null ? null : ([x(b), mid[k]!] as Pt) }]; }); cutSaid(s, F);

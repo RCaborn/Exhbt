@@ -3,7 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import type { Look } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { Room, type Box } from "./place";
-import { date, dateShow, esc, fill, forEach, number, said, saysNumber, unit, wrap, type Measure, type Weight } from "./text";
+import { date, dateShow, esc, fill, forEach, number, said, saysNumber, scaleName, unit, wrap, type Measure, type Weight } from "./text";
 import { conditions, match } from "./slice";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
@@ -26,6 +26,8 @@ const STEP = 20;
 export class Graph {
   readonly n: number;
   readonly r: Recipe;
+  /** Fewer words: what can wait for a press is left to it. Set where a page would pass its forty words. */
+  brief = false;
   /** Labels print each number the short way; the table and the press read the recipe's own. */
   constructor(r: Recipe, readonly data: PlotData, /** Every row there is, when a small screen draws fewer: counts and averages are taken from here. */ readonly whole: PlotData = data) { this.n = data.rows; const short = <T extends { text: string; say?: string }>(q: T): T => (q.say ? { ...q, text: q.say } : q); this.r = { ...r, facts: r.facts.map(short), stated: r.stated.map(short) }; }
   col(name?: string) { return name ? this.data.cols.find((c) => c.name === name) : undefined; }
@@ -46,7 +48,7 @@ export class Graph {
   title(col: string) { const n = this.name(col), c = this.col(col), many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined; return `${this.heading(col)}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`; }
   private heading(col: string) { return this.headed(this.name(col), this.col(col)?.unit); }
   /** Words over a scale, with its unit unless they give it. */
-  headed(n: string, u?: string): string { if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`; }
+  headed(n0: string, u0?: string): string { const n = scaleName(n0), u = u0 && /^(?:number|count|no\.?|n|#)$/i.test(u0) ? undefined : u0; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`; }
   words(t?: string) { return t ? fill(t, this.r) : ""; }
   /** The note as it stands beside the mark. A marked number that no title, note or label prints is printed here. */
   note(): Note | null {
@@ -155,6 +157,8 @@ export class Scene {
   readonly below: string[] = [];
   /** Things the reader must be told: a cut axis, a log scale, marks on the edge. */
   readonly said: string[] = [];
+  /** Words that say what the page has already, left to the press where the picture has no room for them. */
+  readonly asides: string[] = [];
   hits: Hits = { x: [], y: [], shade: [], read: () => ({ title: "", rows: [] }), steps: [] };
   zoom?: Zoom;
   /** More headroom asked for by a label that didn't fit. */
@@ -162,8 +166,6 @@ export class Scene {
   /** How many labels asked. */
   asks = 0;
   h = 0;
-  /** Fewer words: what can wait for a press is left to it. Set where a page would pass its forty words. */
-  brief = false;
   private uses = 0;
   readonly phone: boolean;
   readonly tag: number;

@@ -68,8 +68,28 @@ export function under(s: Scene, text: string): void {
   if (!s.words || !text) return; const lines = wrap(text, s.w - EDGE, s.tag, "r", s.m); s.write("finding", lines.map((t) => ({ text: t })), 0, s.h + 12); s.h += 14 + lines.length * s.tag * LEAD;
 }
 
+/**
+ * The note without the number that is printed large right beside it: "Roundest stretch, 0.66 at the far end" beside 0.66 is
+ * "Roundest stretch at the far end". Only where the number stands between commas or at an end, so what is left reads as it was written.
+ */
+export function lighter(note: string, shown: string): string {
+  const n = /\d[\d,]*(?:\.\d+)?/.exec(shown)?.[0]; if (!n) return note;
+  const N = `(?:about |just )?[-\u2212£$€<>~]?${n.replace(/\./g, "\\.")}\\+?(?:\\s?(?:%|°[CF]?|[a-zµΩ][a-zµΩ/²³⁻¹·]{0,7}(?=[\\s,;.]|$)))??`, cut = [
+    [new RegExp(`^(.*\\S), ${N}(?= (?:at|in|on|for|with|after|before|by|from|when|near|over|under)\\b)`), "$1"], [new RegExp(`: ${N}, `), ": "], [new RegExp(`^${N}, `), ""], [new RegExp(`, ${N}, (?=[a-z])`), " "], [new RegExp(`, (?:rated |at |with )?${N}$`), ""],
+  ] as const;
+  for (const [re, to] of cut) { const t = note.replace(re, to).trim(); if (t !== note && t.split(/\s+/).length > 1 && !/[,:;]$/.test(t)) return cap(t); } return note;
+}
+/** Words that say nothing alone, so a note made of these and of what the page has already is said twice. */
+const SMALL = new Set("a an the of at in on to by with for from and but or than as it its is was were are still only just after before under over above below past all each every both here there this that now then when per up down out not no".split(" "));
+/** A note whose every number and every word is on the page already: in the title, on a scale, at the limit, or in a row's own name or number. */
+export function saidTwice(g: Graph): boolean {
+  const r = g.r, n = g.note(); if (!n || n.chance || !r.small) return false;
+  const bare = (t: string) => t.toLowerCase().replace(/['\u2019]s\b/g, "").replace(/(?<=\d),(?=\d{3})/g, ""), split = (t: string) => bare(t).match(/\d+(?:\.\d+)?|[a-z]+/g) ?? [], root = (w: string) => w.replace(/(?:ies|es|s)$/, ""), cells = [r.x, ...r.y].flatMap((c) => (c ? Array.from({ length: g.n }, (_, i) => g.print(c, i)) : []));
+  const page = new Set(split([g.words(r.title), ...[r.x, ...r.y, r.by].map((c) => g.name(c)), r.names.scale ?? "", g.limit(), ...(g.col(r.by)?.levels ?? []), ...cells].join(" ")).map(root)), unit1 = new Set(r.y.map((c) => g.col(c)?.unit?.toLowerCase()));
+  return split(`${n.big ?? ""} ${n.text}`).every((w) => SMALL.has(w) || unit1.has(w) || page.has(root(w)));
+}
 /** The note as plain words: its number, what it says, and the caution about chance. */
-export function noteWords(g: Graph): string { const n = g.note(); return n ? [[n.big, n.text].filter(Boolean).join(" "), n.chance].filter(Boolean).join(". ") : ""; }
+export function noteWords(g: Graph): string { const n = g.brief && saidTwice(g) ? null : g.note(); return n ? [[n.big, n.text].filter(Boolean).join(" "), n.chance].filter(Boolean).join(". ") : ""; }
 const LEADS = /^(?:a|all|also|an|after|ahead|almost|around|at|back|before|below|behind|best|biggest|both|brightest|by|clear|closest|cool|down|each|every|faintest|far|fell|first|from|hardly|highest|in|it|its|just|largest|last|least|longest|lowest|middle|more|most|nearest|nearly|no|none|not|now|on|one|only|over|past|quickest|rose|same|second|shortest|slowest|smallest|still|the|their|then|these|this|two|under|up|well|with|within|worst|above|half|three|four|five|six)$/i;
 /** A note that couldn't stand by its point says whose it is: "Reading room: rose from 1.4% to 3.2%". One that names it already stays as it is. */
 export function fronted(name: string, note: string): string {
