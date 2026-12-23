@@ -112,7 +112,7 @@ export const LOOK_NOT_SAVED = `Saved, but not the look. ${NOT_A_LOOK}`;
 
 /**
  * Can they choose this portfolio look? The cheapest plan that has it is the upgrade offer. `sets` is what they are
- * offered (themesOffered in lib/themes-switch-server.ts): the earlier looks alone while the new themes are off.
+ * offered (themesOffered in lib/themes-here-server.ts): the earlier looks alone while the new themes are off.
  */
 export function canUseTheme(plan: Plan, theme: PortfolioTheme, sets: readonly ThemeSet[] = ["earlier"]): Verdict {
   if (!sets.includes(theme.set)) return { ok: false, reason: NOT_A_LOOK };

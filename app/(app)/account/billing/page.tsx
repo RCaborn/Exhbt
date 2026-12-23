@@ -20,7 +20,7 @@ import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/lib/store";
 import { isStripeConfigured, PAID_PLANS, paymentsOpen, type PaidPlan } from "@/lib/stripe";
-import { themesSwitch } from "@/lib/themes-switch-server";
+import { themesHere } from "@/lib/themes-here-server";
 import { openPortal, setDevelopmentPlan, startCheckout } from "./actions";
 import { InView } from "./InView";
 
@@ -68,7 +68,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // Free while anyone can pay: their own page at the address they would get. Paid and just back from Stripe: what comes next.
   const store = getStore();
   const [profile, exhbts] = plan === "free" && open ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
-  const newThemes = (await themesSwitch()).on;
+  const newThemes = (await themesHere()).on;
   const paidNow = status === "success" && (plan === "premium" || plan === "max");
 
   return (

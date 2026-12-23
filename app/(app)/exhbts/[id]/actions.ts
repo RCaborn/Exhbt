@@ -22,7 +22,7 @@ import { afterPublish } from "@/lib/publish-follow-up";
 import { docTooLong } from "@/lib/graph-recipe";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
-import { startPageOnNew } from "@/lib/themes-switch-server";
+import { startPageOnNew } from "@/lib/themes-here-server";
 import { deleteExhbtWithFiles } from "@/lib/uploads";
 
 /**

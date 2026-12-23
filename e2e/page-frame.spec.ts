@@ -76,6 +76,7 @@ test.describe("The page frame", () => {
       await check(page, "/admin?range=all", w, "admin");
       await check(page, "/admin/accounts", w, "admin accounts");
       await check(page, account, w, "an admin account");
+      await check(page, "/admin/try", w, "try what's next");
     }
   });
 
