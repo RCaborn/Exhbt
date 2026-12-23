@@ -10,6 +10,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
 import { portfolioUrl } from "@/lib/hosts";
 import { isJobLinkId, pickableExhbts } from "@/lib/job-links";
+import { stepLines } from "@/lib/exhbt/story";
+import { ownMatches } from "@/lib/jobs/pick";
 import { INTRO_MAX_CHARS, INTRO_SAVE_WORDS } from "@/lib/jobs/limits";
 import { getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
@@ -25,6 +27,7 @@ import {
   swapJobLinkPick,
 } from "../actions";
 import { FreshGate } from "./FreshGate";
+import { MatchAnswers } from "./MatchAnswers";
 import { IntroForm } from "./IntroForm";
 
 export const metadata: Metadata = { title: "Edit job link", robots: { index: false } };
@@ -61,6 +64,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
   const unpicked = live.filter((e) => !link.picks.some((p) => p.exhbtId === e.id));
   const name = [link.company, link.roleTitle].filter(Boolean).join(" · ");
   const isLive = link.status === "live";
+  const shown = Object.fromEntries(live.map((e) => [e.id, { steps: stepLines(e.published!), skills: e.published!.skills }]));
 
   // The page's cards take the satin finish's ground and soft shadow from the theme (decision 0034). The picks inside
   // Your picks stay flat: a card inside a card does not take the finish again.
@@ -80,6 +84,19 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
         <FreshGate owner={user.id} loadedAt={loadedAt}>
           {error && ERRORS[error] && (
             <UpgradePrompt reason={ERRORS[error]} upgradeTo={error === "plan" ? "max" : undefined} tone="alert" className="mt-6" />
+          )}
+
+          {link.matched && (
+            <div className="mt-8 overflow-hidden rounded-[20px]">
+              <MatchAnswers
+                id={link.id}
+                matches={ownMatches(link.picks.filter((p) => byId.has(p.exhbtId)), shown)}
+                missing={link.missing}
+                titles={Object.fromEntries(live.map((e) => [e.id, title(e.id)]))}
+                open={!isLive}
+                canEdit={canEdit}
+              />
+            </div>
           )}
 
           <section aria-labelledby="address" className="mt-8 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
@@ -137,10 +154,14 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
 
           <section aria-labelledby="picks" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
             <h2 id="picks" className="text-[1.375rem]">Your picks</h2>
-            <p className="mt-2 text-graphite">
-              In the order the employer sees them. Employers see each reason under its project, labelled as written automatically by
-              Exhbt. You can&apos;t reword a reason; if one is wrong, remove that pick.
-            </p>
+            {link.matched ? (
+              <p className="mt-2 text-graphite">In the order the employer sees them.</p>
+            ) : (
+              <p className="mt-2 text-graphite">
+                In the order the employer sees them. Employers see each reason under its project, labelled as written automatically by
+                Exhbt. You can&apos;t reword a reason; if one is wrong, remove that pick.
+              </p>
+            )}
             {link.picks.length === 0 ? (
               <p className="mt-4">No projects picked. Pick one below.</p>
             ) : (
@@ -154,7 +175,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
                         <div className="min-w-0">
                           <span className="font-mono text-xs text-graphite">{i + 1}</span>
                           <p className="font-semibold break-words">{t}</p>
-                          <p data-pick-reason className="mt-1 text-sm text-graphite">{p.reason || "Added by you."}</p>
+                          {!link.matched && <p data-pick-reason className="mt-1 text-sm text-graphite">{p.reason || "Added by you."}</p>}
                           {!byId.has(p.exhbtId) && <p className="mt-1 text-sm text-error">It isn&apos;t live, so the page leaves it out.</p>}
                         </div>
                         {canEdit && (

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { usePortfolioApi, usePortfolioData, usePortfolioUi } from "../runtime";
 import { Sheet } from "../ui/Sheet";
 import { jobName } from "./drafts";
+import { useJobLive } from "./live";
 import { J } from "./words";
 
 /*
@@ -75,7 +76,7 @@ function Picker(): ReactNode {
 
 /** Live or Off, as a dot and the word, and the views: one link's line. */
 function LinkState({ link }: { link: JobPage }): ReactNode {
-  const live = link.status === "live";
+  const live = useJobLive()(link);
   return (
     <span className="pe-rail-meta">
       <span className="pe-joblink-state">
@@ -140,7 +141,10 @@ function JobList({ inSheet = false }: { inSheet?: boolean }): ReactNode {
 /** "New job link", or why one cannot be made, with the live links left; below the plan that has them, the upgrade only. */
 function Foot(): ReactNode {
   const data = usePortfolioData();
-  const { room, left, limit } = data.jobPages;
+  const { room, limit, links } = data.jobPages;
+  const isLive = useJobLive();
+  // Less the ones turned on here since the page was loaded.
+  const left = Math.max(0, data.jobPages.left - links.filter((l) => l.status !== "live" && isLive(l)).length);
   if (!data.jobLinks) {
     return (
       <div className="pe-rail-foot" data-job-room="upgrade">

@@ -27,7 +27,9 @@ import { rewriteAllowance } from "@/lib/rewriting";
 import { teamFor } from "@/lib/team";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { storyOn } from "@/lib/story-switch";
 import { paymentsOpen } from "@/lib/stripe";
+import { tilesOn } from "@/lib/tiles-switch";
 
 export const metadata: Metadata = { title: "Edit project", robots: { index: false } };
 
@@ -106,6 +108,8 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
     paymentsOpen: await paymentsOpen(),
     maxFileMb: ENTITLEMENTS[plan].uploadMbPerFile,
     liveFileIds: record.status === "published" && record.published ? fileIdsOf(record.published) : [],
+    // Only when a switch is on, so a page with both off is sent what it always was.
+    ...(storyOn() || tilesOn() ? { offers: { story: storyOn(), tiles: tilesOn() } } : {}),
   };
 
   // Which editor: the classic one when the address asks for it, or when the switch says so for this person

@@ -81,7 +81,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
   /** Each path's problem, the portfolio's and the job links', kept apart and shown together. */
   let pageIssues = issuesOf(initial);
   let jobIssues = jobIssuesOf(initialJobs);
-  const ui = atom<PortfolioUi>({ sheet: null, previewing: null, issues: { ...pageIssues, ...jobIssues }, visitor: false, full: false, marked: null, team: null, job: null, gone: [] });
+  const ui = atom<PortfolioUi>({ sheet: null, previewing: null, issues: { ...pageIssues, ...jobIssues }, visitor: false, full: false, marked: null, team: null, job: null, gone: [], on: {} });
   const setIssues = () => {
     const issues = { ...pageIssues, ...jobIssues };
     ui.set((u) => (sameIssues(u.issues, issues) ? u : { ...u, issues }));
@@ -319,6 +319,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
       if (ui.get().job === id) return;
       ui.set((u) => ({ ...u, job: id }));
     },
+    jobOn: (id, at) => ui.set((u) => ({ ...u, on: { ...u.on, [id]: at } })),
     changeJob,
   };
 

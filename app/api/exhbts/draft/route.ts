@@ -12,7 +12,9 @@ import { formatOf } from "@/lib/exhbt/formats";
 import { misquoted, normaliseNumber, unverifiedNumbers } from "@/lib/exhbt/verify";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { storyOn } from "@/lib/story-switch";
 import { startPageOnNew } from "@/lib/themes-switch-server";
+import { tilesOn } from "@/lib/tiles-switch";
 import { FAILURE_EVENT, recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
 import { canDraftInto } from "@/lib/team";
 
@@ -24,6 +26,7 @@ import { canDraftInto } from "@/lib/team";
  * upload (picture files, PDF pages, pages with pictures), so the AI can choose a layout; never the pages.
  * `formatReason` is why that layout: one of a fixed set of signals, said once in the editor (lib/exhbt/drafted.ts).
  * Which layouts it may choose follows the person's editor (lib/editor-kind-server.ts): seven in the new one, three in the classic one.
+ * It is written as a story where EXHBT_STORY is on, and given a tile's result and line where EXHBT_TILES is.
  */
 
 const Body = z.object({
@@ -70,7 +73,7 @@ export async function POST(req: Request) {
   const layouts = (await editorKind(await isAdmin(user))) === "page" ? "seven" : "three";
   let result;
   try {
-    result = await draftExhbt({ text, notes, link, signals: parsed.data.signals, layouts });
+    result = await draftExhbt({ text, notes, link, signals: parsed.data.signals, layouts, story: storyOn(), tiles: tilesOn() });
   } catch (e) {
     // Recorded with its reason and tokens; it doesn't use up a draft.
     await recordAIFailure("exhbt_draft", { userId: user.id }, e);

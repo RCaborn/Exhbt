@@ -1,0 +1,81 @@
+import type { Recipe } from "@/lib/graphs/recipe";
+
+/**
+ * Where a project's own line comes into its graph (decision 0053): the start of the line the graph draws for what was
+ * found, at the height the rows give. It is read off the finished drawing, so it can never say anything the drawing
+ * doesn't. The server reads it from what it sends, and the browser from what it redraws. Pure.
+ *
+ *   levels over time    the marked level, at its own start
+ *   dates               the line of time, to its end. In a list of dates, the first one picked out
+ *   people as circles   the row that was found, to the last person counted
+ *
+ * Any other drawing has no line of its own to run into: null, and the project's line stops at the words.
+ */
+export type Meets = {
+  /** The point, and the drawing's size, in the drawing's own pixels. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** It runs all the way at its full width, because it is the graph's own line there. */
+  through?: "end" | "people";
+};
+
+/** What the meeting point needs to know of a graph, small enough to go in the page beside it. `level` is the marked level's place among them, -1 for none. */
+export type Marked = { form: string; levels: number; level: number };
+export function markedIn(r: Pick<Recipe, "form" | "steps" | "mark" | "facts">): Marked {
+  const steps = r.steps ?? [];
+  // A finding that compares two levels is about where it ended.
+  const parts = r.facts.find((f) => f.id === r.mark)?.parts ?? [];
+  const level = Math.max(...[r.mark ?? "", ...parts].map((id) => steps.indexOf(id)));
+  return { form: r.form, levels: steps.length, level };
+}
+
+const N = "(-?[\\d.]+)";
+const nums = (m: RegExpMatchArray | null) => (m ? m.slice(1).map(Number) : null);
+
+export function meetsIn(svg: string, r: Marked): Meets | null {
+  const size = nums(new RegExp(`viewBox="0 0 ${N} ${N}"`).exec(svg));
+  if (!size) return null;
+  const [w, h] = size as [number, number];
+
+  const levels = [...svg.matchAll(new RegExp(`class="gx-l gx-level" d="M${N} ${N}H`, "g"))].map((m) => nums(m)!);
+  if (levels.length) {
+    // With one of them out of view there is no telling which is which, and a line at the wrong height would be a lie.
+    if (r.level < 0 || levels.length !== r.levels) return null;
+    const [x, y] = levels[r.level]! as [number, number];
+    return { x, y, w, h };
+  }
+
+  // The marks the finding picks out: a <use> of a path of points.
+  const strong = /<use href="#(\w+)" class="[^"]*\bgx-strong\b/.exec(svg)?.[1];
+  const points = strong ? [...(new RegExp(`<path id="${strong}" d="([^"]*)"`).exec(svg)?.[1] ?? "").matchAll(new RegExp(`M${N} ${N}h`, "g"))].map((m) => nums(m)! as [number, number]) : [];
+
+  if (r.form === "dated") {
+    const across = nums(new RegExp(`class="gx-l gx-axis" d="M${N} ${N}H${N}`).exec(svg));
+    if (across) return { x: across[2]!, y: across[1]!, w, h, through: "end" };
+    const down = nums(new RegExp(`class="gx-l gx-axis" d="M${N} ${N}V${N}`).exec(svg));
+    return down && points[0] ? { x: down[0]!, y: points[0][1], w, h } : null;
+  }
+
+  // One circle for each person, empty for one who didn't. Only one row, or the line would have to jump.
+  const last = points.at(-1);
+  if (last && r.form === "shares" && svg.includes('class="gx-open"') && points.every((p) => p[1] === last[1])) {
+    const first = points[0]![0];
+    // On a wide drawing the row's own name stands in the way, so the line comes only as far as the name.
+    const named = [...svg.matchAll(new RegExp(`<text class="gx-t gx-b" x="${N}" y="${N}"`, "g"))].some((m) => Number(m[1]) < first && Math.abs(Number(m[2]) - last[1]) < 12);
+    return named ? { x: -9, y: last[1], w, h } : { x: last[0], y: last[1], w, h, through: "people" };
+  }
+  return null;
+}
+
+/** The words along a drawing's edges, so a step doesn't say again what its graph prints. */
+export const edgesIn = (svg: string): string[] => [...svg.matchAll(/<text class="[^"]*\bgx-tk\b[^"]*"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!);
+
+/**
+ * The end of the project's line, as markup to put just before the drawing's <svg> in a box of the drawing's own shape
+ * (`position:relative`, no padding). components/exhbt/story-css.ts draws it: the way down beside the graph, the turn in
+ * and the last stretch. It is a picture of what the words say, so a screen reader passes over it.
+ */
+export const comes = (m: Meets): string =>
+  `<i class="st-come" aria-hidden="true"${m.through ? ` data-through="${m.through}"` : ""} style="--mx:${m.x};--my:${m.y};--mw:${m.w};--mh:${m.h}"><b></b><b></b><b></b></i>`;

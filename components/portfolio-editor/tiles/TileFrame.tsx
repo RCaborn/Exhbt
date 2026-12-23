@@ -6,20 +6,24 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS as Dnd } from "@dnd-kit/utilities";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { IconButton } from "@astryxdesign/core/IconButton";
-import { EyeOff, GripVertical, MoreHorizontal, Star } from "lucide-react";
+import { EyeOff, GripVertical, MoreHorizontal, Scaling, Star } from "lucide-react";
 import { usePhone } from "@/components/exhbt-editor/phone/usePhone";
 import type { HomeTileSlot } from "@/components/portfolio/home-ctx";
 import { pageGlass, useUnderBar } from "../bar/under";
 import { useGoTo } from "../leaving";
 import { ItemMore, type ItemAction } from "../phone/ItemMore";
-import { usePortfolioApi } from "../runtime";
+import { usePortfolioApi, usePortfolioData, usePortfolioState, useRuntime } from "../runtime";
 import { hideTile, moveTile, setStar } from "../sections/arrange";
 import { EASE, gripAttributes, MOVE_MS, useReducedMotion } from "../sections/drag";
 import { placeRow, placeTile, useSpot } from "../sections/place";
 import { refocus } from "../sections/SectionFrame";
 import { ToolRow } from "../sections/ToolRow";
 import { W } from "../sections/words";
+import { useShownLook } from "../home";
 import { useArranged } from "./arranged";
+import { unhung } from "./first";
+import { handOf } from "./hand";
+import { H } from "./hand-words";
 import { useTileNodes } from "./TileBoard";
 
 /*
@@ -134,7 +138,11 @@ function WorkTile({ id, where, index, count, children }: HomeTileSlot & { childr
     />
   );
 
+  // Where tiles are offered and nothing is hung yet, asking for a size hangs the page.
+  const sizes = useSizes();
+  const size = sizes && (() => sizes(id));
   const actions: ItemAction[] = [
+    ...(size ? [{ id: "size" as const, label: H.changeSize, run: size }] : []),
     { id: "open", label: W.open(title), run: () => goTo(`/exhbts/${id}/edit`) },
     { id: "star", label: W.star(title), run: star },
     { id: "hide", label: W.hide(title), run: hide },
@@ -166,6 +174,7 @@ function WorkTile({ id, where, index, count, children }: HomeTileSlot & { childr
           <>
             <IconButton data-act="star" variant="ghost" aria-pressed={false} label={W.star(title)} tooltip={W.starTip} onClick={star} icon={<Star aria-hidden size={16} strokeWidth={2} />} />
             <IconButton data-act="hide" variant="ghost" label={W.hide(title)} tooltip={W.hideTip} onClick={hide} icon={<EyeOff aria-hidden size={16} strokeWidth={2} />} />
+            {size && <IconButton data-act="size" variant="ghost" label={`${H.changeSize}: ${title}`} tooltip={H.changeSize} onClick={size} icon={<Scaling aria-hidden size={16} strokeWidth={2} />} />}
             {grip}
             <DropdownMenu
               className="glass-look"
@@ -182,6 +191,15 @@ function WorkTile({ id, where, index, count, children }: HomeTileSlot & { childr
       </ToolRow>
     </div>
   );
+}
+
+/** The way to a page's first sizes, on a page that could have them and hasn't: null anywhere else. */
+export function useSizes(): ((id?: string) => void) | null {
+  const rt = useRuntime();
+  const data = usePortfolioData();
+  const offered = usePortfolioState(unhung);
+  const parts = useShownLook().parts;
+  return offered && parts ? (id) => handOf(rt).start(data, id) : null;
 }
 
 const CSS_ESCAPE = (s: string) => globalThis.CSS?.escape?.(s) ?? s;

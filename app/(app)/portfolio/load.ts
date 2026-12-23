@@ -23,9 +23,12 @@ import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
 import { draftFromProfile } from "@/lib/portfolio-profile";
 import { NEW_DEFAULT_THEME, NEW_THEMES, themeById, themeFor, THEMES_IN } from "@/lib/every-theme";
 import { startsOnNew, themesOffered } from "@/lib/themes-switch-server";
-import { getStore, type ExhbtRecord, type JobLinkPick } from "@/lib/store";
+import { tilesOn } from "@/lib/tiles-switch";
+import { getStore, type ExhbtRecord, type JobLink, type JobLinkPick } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
+import { tileOf } from "@/lib/tiles/tile";
 import type { BuilderProps } from "./Builder";
 import type { BuilderProject, ThemeLock } from "./steps";
 
@@ -70,7 +73,8 @@ export type AddRoom =
 /** What "See as a visitor" draws from: the published copies a visitor's page would list (visibleOnPortfolio), before the person's order and hiding are applied. */
 export type VisitorSource = {
   publicPlan: boolean;
-  published: { id: string; home: HomeProject }[];
+  /** `tile`: what a wall of tiles draws besides `home` (tileOf, lib/tiles/tile.ts). Only where tiles are offered, or for someone with a job link whose page is one. */
+  published: { id: string; home: HomeProject; tile?: Omit<TileProject, "project"> }[];
   /** The draft changed most recently (any exhbt not published), for "Open <title>" when nothing is live yet; its title is null when it has none. */
   newestDraft: { id: string; title: string | null } | null;
 };
@@ -91,6 +95,11 @@ export type JobPage = {
    * comes back with, which the server stores whatever the editor sends. The owner's own, like everything here.
    */
   reasons: Record<string, string>;
+  /** The match, answer, size and view kept for each exhbt taken out, and what no project shows (JobLink's `kept` and `missing`). Absent when there is none. */
+  kept?: JobLink["kept"];
+  /** The order they were matched in, on a link whose page is one of tiles (JobLink's `matched`). */
+  matched?: string[];
+  missing?: string;
 };
 
 /**
@@ -267,6 +276,8 @@ export async function loadPortfolioData(
       TILE_KINDS.filter((k) => stateTiles[k]).map((k) => [k, stateTiles[k]]),
     ) as CustomiseState["tiles"],
     aim: profile.aim,
+    // Null where tiles are offered and there is none yet, so Undo of the first size has something to go back to (nextHang).
+    ...(profile.layout.hang || tilesOn() ? { hang: profile.layout.hang ?? null } : {}),
   };
 
   const lookSets = await themesOffered(profile.createdAt);
@@ -337,14 +348,12 @@ export async function loadPortfolioData(
   const published = !editor
     ? []
     : await Promise.all(
-        visibleOnPortfolio(plan, exhbts).map(async (e) => ({
-          id: e.id,
-          home: await homeOf(
-            e,
-            e.published!,
-            viewHref ? `${viewHref}/${e.slug}` : "#",
-          ),
-        })),
+        visibleOnPortfolio(plan, exhbts).map(async (e) => {
+          const home = await homeOf(e, e.published!, viewHref ? `${viewHref}/${e.slug}` : "#");
+          if (!tilesOn() && !links.some((l) => l.matched)) return { id: e.id, home };
+          const { project: _home, ...tile } = tileOf(home, e.published!);
+          return { id: e.id, home, tile };
+        }),
       );
 
   // The job links, with nothing of the advert they were made from (listingText): the editor needs only what their pages draw.
@@ -352,7 +361,7 @@ export async function loadPortfolioData(
   const linkRoom = canMakeJobLinks(plan, activeLinks);
   const linkLimit = limitsFor(plan).jobLinksActive;
   const jobPages: JobPages = {
-    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks, reasons: l.reasons })),
+    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.matched ? { matched: l.matched } : {}), ...(l.missing ? { missing: l.missing } : {}) })),
     room: linkRoom.ok ? { ok: true } : { ok: false, reason: linkRoom.reason, upgradeTo: linkRoom.upgradeTo },
     left: Math.max(0, linkLimit - activeLinks),
     limit: linkLimit,

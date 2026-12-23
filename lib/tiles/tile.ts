@@ -1,0 +1,68 @@
+import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
+import { attributionOf, filledFlow, words, type ExhbtDoc, type SectionOf } from "../exhbt/blocks";
+import { asChart, isProtected, type Chart } from "../exhbt/charts";
+import { flowShown, shownSections } from "../exhbt/formats";
+import { headlineFor } from "../exhbt/headline";
+import { storyOf } from "../exhbt/story";
+import { sketchOf } from "../graph-recipe";
+import type { HomeProject } from "../portfolio-home";
+import type { TileWork } from "./fit";
+import type { TileShows } from "./hang";
+
+/**
+ * A project as a tile prints it (decision 0050): its number, its result, its line and its steps, and what it has to
+ * show. Every word is the student's own, as the project holds it, and one it doesn't hold is "". Pure, so the public
+ * page, a page for a job, the editor and the tests read a project the same way. Pinned by e2e/tiles-page.spec.ts.
+ */
+export function tileOf(project: HomeProject, doc: ExhbtDoc): TileProject {
+  const on = shownSections(doc).map(({ s }) => s);
+  const graph = on.find((s): s is SectionOf<"graph"> => s.kind === "graph");
+  const quote = quoteOf(on);
+  const headline = headlineFor({ headline: doc.headline, sections: on });
+  const story = flowShown(doc) ? storyOf(filledFlow(doc.flow)) : null;
+  const drawn = project.figure.kind === "image" ? project.figure : null;
+  const recipe = graph?.recipe && !isProtected(graph.chart) ? graph.recipe : null;
+  const sketch = graph && sketchOf(graph);
+
+  const work: TileWork = {
+    number: headline?.value.trim() ?? "",
+    label: headline?.label.trim() ?? "",
+    result: doc.result?.trim() ?? "",
+    title: project.title,
+    line: doc.line?.trim() ?? "",
+    steps: story?.steps.map((s) => s.lead).filter(Boolean) ?? [],
+    ...(quote ? { quote } : {}),
+    ...(graph && !recipe ? { bars: rowsOf(graph.chart) } : {}),
+  };
+  const has: TileShows[] = [
+    // The page's own key figure first: an exhibition's picture stands before its graph.
+    ...(drawn && project.imageUrl ? (["picture"] as const) : []),
+    ...(graph ? (["graph"] as const) : []),
+    ...(work.number ? (["number"] as const) : []),
+    ...(quote ? (["quote"] as const) : []),
+    "words",
+  ];
+  return {
+    project,
+    work,
+    has,
+    ...(story ? { story: { steps: story.steps, finding: story.finding } } : {}),
+    ...(graph ? { chart: graph.chart } : {}),
+    ...(recipe ? { graph: { recipe } } : {}),
+    ...(sketch ? { sketch } : {}),
+  };
+}
+
+/** The most words a quote can have and still be set large on a tile. A longer one stays on the project's own page. */
+const QUOTE_WORDS = 30;
+function quoteOf(on: readonly ExhbtDoc["sections"][number][]): TileWork["quote"] {
+  const s = on.find((q): q is SectionOf<"quote"> | SectionOf<"pullquote"> => (q.kind === "quote" || q.kind === "pullquote") && q.text.trim() !== "");
+  if (!s || words(s.text) > QUOTE_WORDS) return null;
+  return { words: s.text.trim(), who: s.kind === "quote" ? attributionOf(s) : "" };
+}
+
+/** How many lines today's simple chart takes, for the room it is given. A line graph or a scatter stands as tall as four. */
+function rowsOf(raw: Chart): number {
+  const c = asChart(raw);
+  return "rows" in c ? Math.max(1, c.rows.length) : 4;
+}
