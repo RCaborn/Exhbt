@@ -20,7 +20,7 @@ export function spreads(s: Scene, g: Graph) {
   const bins = Math.min(s.phone ? 44 : 72, Math.max(16, Math.round(Math.sqrt(Math.min(...sets.map((q) => q.v.length))) * 1.6))), step = (t(hi) - t(lo)) / bins;
   const share = sets.map((q) => { const n = new Array<number>(bins).fill(0); for (const v of q.v) n[Math.min(bins - 1, Math.max(0, Math.floor((t(v) - t(lo)) / step)))]++; return n.map((c) => (100 * c) / q.v.length); });
   const most = Math.max(...share.flat()), counts = sets.map((q, k) => share[k].map((p) => Math.round((p * q.v.length) / 100)));
-  const left = s.phone ? 6 : 8, right = s.w - left, top = s.head + (s.words ? s.tag * 2.8 : 4), high = s.tall ? s.tall * 0.62 : s.phone ? 190 : 260, foot = top + high;
+  const left = s.phone ? 6 : 8, right = s.w - left, top = s.head + (s.words ? s.tag * 1.3 * sets.length + 8 : 4), high = s.tall ? s.tall * 0.62 : s.phone ? 190 : 260, foot = top + high;
   const x = scale(lo, hi, left, right, log), y = scale(0, most, foot, top), last = sets.length - 1, shade = (k: number): Shade => (k === last ? "strong" : "soft");
   const mids = (k: number) => share[k].map((p, j): [number, number] => [x(u(t(lo) + (j + 0.5) * step)), y(p)]);
   s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
@@ -42,7 +42,20 @@ export function spreads(s: Scene, g: Graph) {
 
   // The marked values, one for each set, joined by an arrow: from the first set to the last.
   const mark = g.fact(r.mark), pair = mark ? sets.map((q, k) => r.facts.find((f) => f.kind === mark.kind && f.cols[0] === mark.cols[0] && (by ? g.group(f.where) === k : f.cols[0] === r.y[k]))) : [];
-  const meds = sets.map((q) => median(q.v)), ends = pair.map((f) => f?.value), told = ends.length > 1 && ends.every((v) => v !== undefined) && mark!.kind !== "median";
+  const meds = sets.map((q) => median(q.v));
+  // Medians, each named at the head of its own line: the names step down one line at a time, so none is read as another's.
+  const close = Math.abs(x(meds[0]!) - x(meds[last]!)) < 6, mdp = reads(meds, (yc.dp ?? 0) - 1 < 0 ? 0 : yc.dp ?? 0), txt = (k: number) => unit(number(meds[k]!, Math.min(mdp, yc.dp ?? 0)), yc.unit), rise = sets.map(() => y(most) - 8);
+  const steps = (() => {
+    if (close || !s.words) return null; const row = s.tag * 1.3, w = sets.map((q, k) => 16 + s.m(q.name, s.tag, "b") + s.m(` median ${txt(k)}`, s.tag, "r")), by = meds.map((_, k) => k).sort((a, b) => meds[a]! - meds[b]!), X = (k: number) => x(meds[k]!);
+    const way = by.every((k) => X(k) + 8 + w[k]! <= s.w) ? 1 : by.every((k) => X(k) - 8 - w[k]! >= 0) ? -1 : by.length === 2 && X(by[0]!) - 8 - w[by[0]!]! >= 0 && X(by[1]!) + 8 + w[by[1]!]! <= s.w ? 0 : null; if (way === null) return null;
+    const down = way < 0 ? [...by].reverse() : by; return down.map((k, n) => ({ k, y: top - 6 - row * (way === 0 ? 1 : down.length - n), left: way < 0 || (way === 0 && n === 0) }));
+  })();
+  for (const q of steps ?? []) {
+    rise[q.k] = q.y + 2; const px = x(meds[q.k]!), a = s.m(sets[q.k]!.name, s.tag, "b"), b = s.m(` median ${txt(q.k)}`, s.tag, "r"), l = (q.left ? px - 8 - a - b : px + 24);
+    s.marks("groups", q.k === last ? "strong" : "soft", [[l - 11, q.y + s.tag * 0.62]], 4.5);
+    s.write("groups", [{ text: sets[q.k]!.name, weight: "b" }], l, q.y, "start", { halo: true }); s.write("groups", [{ text: `median ${txt(q.k)}` }], l + a + s.m(" ", s.tag, "r"), q.y, "start", { halo: true });
+  }
+  const ends = pair.map((f) => f?.value), told = ends.length > 1 && ends.every((v) => v !== undefined) && mark!.kind !== "median";
   if (told) {
     const k95 = mark!.kind === "p95" || pair[0]!.kind === "p95", avg = pair[0]!.kind === "mean"; if (k95 || avg) s.said.push(k95 ? "95% are under the black lines" : "The black lines are averages");
     const a = x(ends[0]!), b = x(ends[last]!), yy = top + high * 0.3, dir = Math.sign(b - a) || 1;
@@ -50,19 +63,19 @@ export function spreads(s: Scene, g: Graph) {
     for (const v of [a, b]) for (const [p, q] of seg([v, yy], [v, foot], 30)) s.room.hold({ x: p - 1, y: q - 3, w: 2, h: 6 }, "line");
     s.line("finding", `M${r1(a)} ${r1(yy)}H${r1(b)}M${r1(b - dir * 8)} ${r1(yy - 5)}L${r1(b)} ${r1(yy)}L${r1(b - dir * 8)} ${r1(yy + 5)}`, "gx-arrow");
     const size = s.phone ? 20 : 26, wa = s.m(pair[0]!.text, size, "f"), wb = s.m(pair[last]!.text, size, "f"), ly = yy - size * 1.24 - 5;
-    const near = Math.abs(a - b) < (wa + wb) / 2 + 12, ax = Math.min(s.w - wa / 2, Math.max(wa / 2, a + (near ? -dir * ((wa + wb) / 2 + 12 - Math.abs(a - b)) / 2 : 0))), bx = Math.min(s.w - wb / 2, Math.max(wb / 2, b + (near ? dir * ((wa + wb) / 2 + 12 - Math.abs(a - b)) / 2 : 0)));
+    // A number is moved along until no median's line runs through it, as long as it still stands over its own.
+    const off = (own: number, w: number, at: number) => { for (const v of meds.map(x)) if (Math.abs(v - own) > 6 && Math.abs(v - at) < w / 2 + 5) { const to = v < own ? v + w / 2 + 6 : v - w / 2 - 6; if (Math.abs(to - own) <= w / 2 && to - w / 2 >= 0 && to + w / 2 <= s.w && !(near && Math.sign(to - at) === Math.sign((own === a ? b : a) - own))) return to; } return at; };
+    const near = Math.abs(a - b) < (wa + wb) / 2 + 12, ax = off(a, wa, Math.min(s.w - wa / 2, Math.max(wa / 2, a + (near ? -dir * ((wa + wb) / 2 + 12 - Math.abs(a - b)) / 2 : 0)))), bx = off(b, wb, Math.min(s.w - wb / 2, Math.max(wb / 2, b + (near ? dir * ((wa + wb) / 2 + 12 - Math.abs(a - b)) / 2 : 0))));
     s.write("finding", [{ text: pair[0]!.text, size, weight: "f" }], ax, ly, "middle", { halo: true }); s.write("finding", [{ text: pair[last]!.text, size, weight: "f" }], bx, ly, "middle", { halo: true });
     for (const v of [[a, yy], [b, yy]]) s.room.hold({ x: Math.min(a, b), y: yy - 2, w: Math.abs(a - b), h: 4 }, "line"), void v;
     const said = g.note(), note = said ? [said.big && !pair.some((f) => f!.text === said.big) ? said.big : "", said.text, said.chance].filter(Boolean).join(said.chance ? ". " : " ") : "", mx = (a + b) / 2;
     if (note) { const max = s.phone ? 150 : 230, L = [wrap(note, max, s.tag, "r", s.m).map((text) => ({ text })), wrap(note, max * 0.7, s.tag, "r", s.m).map((text) => ({ text }))]; s.callout("finding", L, { x: mx, y: ly + size * 0.6, r: size * 0.6 }, { ...all, y: 0 }, { must: true, line: false, near: 2, far: 90, prefer: [0, -1] }); }
   }
-  // Medians, named with their set.
-  const close = Math.abs(x(meds[0]) - x(meds[last])) < 6;
-  meds.forEach((v, k) => { s.line("guides", `M${r1(x(v))} ${r1(foot)}V${r1(y(most) - 8)}`, "gx-guide gx-dots"); for (const [p, q] of seg([x(v), foot], [x(v), y(most) - 8], 30)) s.room.hold({ x: p - 1, y: q - 4, w: 2, h: 8 }, "line"); void k; });
+  meds.forEach((v, k) => { s.line("guides", `M${r1(x(v))} ${r1(foot)}V${r1(rise[k]!)}`, "gx-guide gx-dots"); for (const [p, q] of seg([x(v), foot], [x(v), rise[k]!], 30)) s.room.hold({ x: p - 1, y: q - 4, w: 2, h: 8 }, "line"); });
   if (s.words) {
-    const mdp = reads(meds, (yc.dp ?? 0) - 1 < 0 ? 0 : yc.dp ?? 0), txt = (k: number) => unit(number(meds[k], Math.min(mdp, yc.dp ?? 0)), yc.unit);
     if (close) s.callout("guides", [[{ text: `Median ${txt(0)}`, weight: "b" }, { text: `then ${txt(last)}` }]], { x: x(meds[0]), y: y(most) - 2, r: 3 }, all, { line: false, near: 5, far: 120, prefer: [-1, 0], must: true, loose: true });
     sets.forEach((q, k) => {
+      if (steps) return;
       if (!close) { s.callout("groups", [[{ text: q.name, weight: "b" }, { text: `median ${txt(k)}` }]], { x: x(meds[k]), y: y(most) - 2, r: 3 }, all, { line: false, near: 5, far: 200, prefer: [k ? 1 : -1, 0], must: true, loose: true }); return; }
       // Named where this set stands furthest clear of the others.
       const p = mids(k), j = p.reduce((b, _, i) => (share[k][i] - Math.max(...share.map((o, m) => (m === k ? 0 : o[i]))) > share[k][b] - Math.max(...share.map((o, m) => (m === k ? 0 : o[b]))) ? i : b), 0), far = p.map((_, i) => i).filter((i) => share[k][i] > 0.25 && x(meds[k]) + 40 < p[i][0] && share[k][i] > 1.5 * Math.max(...share.map((o, m) => (m === k ? 0 : o[i])))), i = far.length ? far.reduce((a, b) => (share[k][b] > share[k][a] ? b : a)) : j;

@@ -2,7 +2,9 @@ import type { Settled } from "./card";
 import { colOf, tableOf, type View } from "./choose";
 import type { F } from "./facts";
 import { has, type Table } from "./table";
+import { aside } from "./beside";
 import { count } from "./claims";
+import { plainName } from "./num";
 import { many } from "./reader";
 
 /**
@@ -38,6 +40,24 @@ export function shareNote(m: Settled, v: View, title: string, mark?: F): string 
     if (Math.abs((100 * mark.value) / sum - q.value) <= 0.51) return `{${id}} of ${sum} ${t.holds ? many(t.holds.what) : many(t.rowName)}`;
   }
   return null;
+}
+/** The same, when the title calls the other column by its everyday name: the write-up gives that name with the column's own first and last numbers. */
+function elsewhere(m: Settled, v: View, title: string): string | null {
+  const parts = title.split(/,?\s(?:while|whereas|but|though|although)\s/i); if (v.form !== "time" || v.by || parts.length !== 2) return null; const t = tableOf(m, v.table)!, run = colOf(t, v.x); if (!run?.num) return null;
+  for (const p of parts) {
+    const who = /^((?:the|its|our|their) [a-z-]+(?: [a-z-]+)??|[a-z-]+) (?:(?:only|nearly|almost|barely|roughly|about|more than|over|just) )*(?:[a-z]+(?:ed|led)|grew|rose|fell|shrank|went|sank|stood|stayed|held|kept)\b/i.exec(p.trim())?.[1]; if (!who || /[\d{]/.test(p)) continue;
+    for (const c of t.cols) {
+      if (!c.num || c === run || c.type !== "number" || c.made || v.y.includes(c.name)) continue; const is = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && has(c, i) && has(run, i)).sort((a, b) => run.num![a]! - run.num![b]!); if (is.length < 2) continue;
+      const from = c.raw[is[0]!]!.trim(), to = c.raw[is.at(-1)!]!.trim(), noun = who.toLowerCase().split(" ").at(-1)!, name = plainName(c.name).toLowerCase(); if (from === to) continue;
+      if (m.sentences.some((s) => s.low.includes(noun) && new RegExp(`(?<![\\d.,])${from.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d).*(?<![\\d.,])${to.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d)`).test(s.text))) return `${who.charAt(0).toUpperCase()}${who.slice(1)} went from ${from} to ${to}${c.unit ? "" : ` ${name}`}`;
+    }
+  }
+  return null;
+}
+/** "While the town nearly tripled", over the bakeries alone: the other column isn't drawn, so its two ends are said beside the line. */
+export function otherSide(m: Settled, v: View, title: string): string | null {
+  const q = aside(m, title, { v }); if (!q || !("other" in q)) return elsewhere(m, v, title); const { col, from, to } = q.other, u = col.unit && !from.includes(col.unit) && !/^[£$€]/.test(from) ? (/^[£$€]$/.test(col.unit) ? [col.unit, ""] : ["", /^%$/.test(col.unit) ? "%" : ` ${col.unit}`]) : ["", ""], name = plainName(col.name);
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} went from ${u[0]}${from}${u[1]} to ${u[0]}${to}${u[1]}`;
 }
 /**
  * A title about a number worked out from the line's slope: "a gradient of 4.03 gives g = 9.79". The slope is what

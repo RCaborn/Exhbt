@@ -23,7 +23,7 @@ import { fewClaims } from "./ends";
 import { countsFor } from "./asked";
 import { claimsCause, softened, uncompared, withoutNumber } from "./soft";
 import { race } from "./race";
-import { given, once, overcounts, shareNote } from "./once";
+import { given, once, otherSide, overcounts, shareNote } from "./once";
 import { plusMinus } from "./called";
 import { allBut, aside, farRow } from "./apart";
 import { giver, notItsName, testsAnother, withoutIt, undrawn } from "./whose";
@@ -170,8 +170,8 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   const table = t;
   if (!t.turned && fromCells(m, t, pick)) miss("column", "cells of one row were given for columns, so their columns are drawn");
   if (t.turned) { const { thing, when, value } = t.turned;
-    // The names came in the order of the wide table's columns, so each follows its own column round.
-    if (pick.y.length < 2 && pick.names.length) { const old = [pick.x, ...pick.y, pick.by].filter((n) => n && !/^none$/i.test(n)), of = (n: string) => pick.names[old.findIndex((q) => flat(q) === flat(n))] ?? "", row = pick.names[old.length] ?? ""; pick.names = [of(when), of(value) || (pick.y[0] && flat(pick.y[0]) !== flat(thing) ? of(pick.y[0]) : ""), of(thing), row]; }
+    // The names came in the order of the wide table's columns, so each follows its own column round. "July" names the month asked for, and not what was measured.
+    if (pick.y.length < 2 && pick.names.length) { const old = [pick.x, ...pick.y, pick.by].filter((n) => n && !/^none$/i.test(n)), of = (n: string) => pick.names[old.findIndex((q) => flat(q) === flat(n))] ?? "", row = pick.names[old.length] ?? ""; pick.names = [of(when), of(value) || (pick.y[0] && flat(pick.y[0]) !== flat(thing) && !whenOf(of(pick.y[0]).replace(/,.*$/, "")) ? of(pick.y[0]) : ""), of(thing), row]; }
     else if (pick.names.length > 4) pick.names = [];
     pick.x = when; pick.by = thing; pick.y = [value]; }
   const asked = [pick.x, ...pick.y, pick.by].map((n) => (/^none$/i.test(n) && !findCol(table, n) ? "" : n)), got = asked.map((n) => findCol(table, n)), last = asked.length - 1;
@@ -262,6 +262,7 @@ function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark
   if (w.note) { const said = once(m, v, w.note); if (said !== w.note) misses.push({ id: "words", what: "note: its number is beside the mark already" }); w.note = said ?? undefined; }
   if (w.note) { const why = badNote(m, v, w.note, pick2, pick, w.title ?? ""); if (why) { misses.push({ id: "words", what: `note: ${why}` }); w.note = undefined; } }
   if (w.title && fact) w.note = given(m, v, w.title, fact) ?? w.note;
+  if (w.title && !w.note) w.note = otherSide(m, v, w.title) ?? undefined;
   if (w.title && !w.note && fact) w.note = shareNote(m, v, w.title, fact) ?? undefined;
   if (w.title && !w.note && fact && !v.small && (v.form === "marks" || v.form === "cloud") && !v.by) { const q = ownNote(m, v, fact, w.title); if (q) { w.note = q.note; fact = q.f; } }
   // Names come in the order the columns were asked for, so each goes to the column asked for in its place.

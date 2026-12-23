@@ -113,7 +113,7 @@ function clear(s: Scene, px: number, w: number, h: number, away: boolean, limits
 }
 /** An upright line with a break wherever words lie across it. */
 function upTo(px: number, from: number, to: number, words: Box[]): string {
-  let d = "", y = from; for (const b of words.filter((q) => px > q.x && px < q.x + q.w).sort((a, q) => a.y - q.y)) { if (b.y > y) d += `M${r1(px)} ${r1(y)}V${r1(b.y)}`; y = Math.max(y, b.y + b.h); } return y < to ? `${d}M${r1(px)} ${r1(y)}V${r1(to)}` : d;
+  let d = "", y = from; for (const b of words.filter((q) => px > q.x && px < q.x + q.w).sort((a, q) => a.y - q.y)) { if (b.y > y + (y === from ? 20 : 0)) d += `M${r1(px)} ${r1(y)}V${r1(b.y)}`; y = Math.max(y, b.y + b.h); } return y < to ? `${d}M${r1(px)} ${r1(y)}V${r1(to)}` : d;
 }
 /** The note, near its row where there is clear space and otherwise under the graph. */
 function beside(s: Scene, g: Graph, to: Pt | undefined, box: Box) {
@@ -138,7 +138,7 @@ function pair(s: Scene, g: Graph) {
   // The average, where it is the result, has a row of its own under the rest.
   const isMean = f?.kind === "mean" || (ends(f) && g.fact(f!.parts![0])?.kind === "mean"), ma = r.facts.find((q) => q.kind === "mean" && q.cols[0] === an && !q.where), mb = r.facts.find((q) => q.kind === "mean" && q.cols[0] === bn && !q.where), avg = isMean && ma && mb ? [ma, mb] : null, AVG = -1; if (avg) rows.push(AVG);
   const av = (i: number) => (i < 0 ? avg![0]!.value : A[i]!), bv = (i: number) => (i < 0 ? avg![1]!.value : B[i]!), as = (q: Fact) => { const c = g.col(an)!.unit; return c && !q.text.includes(c) ? unit(q.text, c) : q.text; };
-  const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))).map((n, k) => (once && k ? `${n}, ${u}` : n)) as [string, string], all = [...rows.flatMap((i) => [av(i), bv(i)]), ...g.lines()];
+  const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))) as [string, string], all = [...rows.flatMap((i) => [av(i), bv(i)]), ...g.lines()];
   // A large number on the top row may have to stand over its dot, where the line has its name.
   const lift = big * 0.75, head = !s.words ? 0 : (s.tag * 1.24 + 10) + (line ? s.tag * 1.24 + 6 : 0) + (line && rows[0] === one ? lift : 0), wide = (t: string, h: number, w: "r" | "f") => s.m(t, h, w) + rad + 9;
   const called = (i: number) => (i < 0 ? "Average" : g.called(by.levels![by.v![i]!]!, by.name));
@@ -159,6 +159,7 @@ function pair(s: Scene, g: Graph) {
     const ups = [...g.lines(), ...(F.lo < 0 ? [0] : [])].map(x);
     // What each shade is, said once over the rows.
     let lx = 0; const ly = s.head + 2 + s.tag * 0.6; ([["soft", wa], ["strong", wb]] as const).forEach(([shade, t]) => { s.marks("groups", shade, [[lx + rad, ly]], rad); const b = s.write("groups", [{ text: t, weight: "b" }], lx + 2 * rad + 7, ly - s.tag * 0.62); lx = b.x + b.w + 20; });
+    if (once) { const t = s.m(`Both in ${u}`, s.tag, "r") + lx <= s.w ? `Both in ${u}` : u; s.write("groups", [{ text: t, tone: "muted" }], lx, ly - s.tag * 0.62); }
     P.forEach((p) => {
       const right = p.b[0] >= p.a[0], hot = p.i === one, ink = (strong: boolean, col: string) => cells.has(`${p.i}|${col}`) ? { size: big, weight: "f" as const } : strong && hot ? { size: big, weight: "f" as const } : { size: s.tag, weight: "r" as const }, limits = ups, put = (at2: Pt, t: string, away: boolean, strong: boolean) => { const k = ink(strong, strong ? bn : an), q = clear(s, at2[0], s.m(t, k.size, k.weight), k.size, away, limits); if (q.dy < -k.size && lifted) q.dy = R(s) + 3; else if (q.dy < -k.size) lifted = true; return s.write(strong && hot ? "finding" : "marks", [{ text: t, ...k, ...(back(p.i) ? { tone: "muted" as const } : {}) }], q.x, at2[1] + q.dy, q.anchor, { halo: true }); }; let lifted = false;
       put(p.a, ta(p.i), !right, false); put(p.b, tb(p.i), right, true); s.room.hold({ x: Math.min(p.a[0], p.b[0]) - rad, y: p.a[1] - rad, w: Math.abs(p.a[0] - p.b[0]) + 2 * rad, h: 2 * rad }, "mark");
