@@ -79,7 +79,7 @@ async function ask(body: string, on: (step: DraftStep) => void, signal: AbortSig
   let began = Date.now();
   for (;;) {
     if (!navigator.onLine) {
-      await online(signal);
+      await whenOnline(signal);
       began = Date.now();
     }
     signal.throwIfAborted();
@@ -126,7 +126,9 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-function online(signal: AbortSignal): Promise<void> {
+/** Straight away with a connection, and when it is back without one. */
+export function whenOnline(signal: AbortSignal): Promise<void> {
+  if (navigator.onLine || signal.aborted) return Promise.resolve();
   return new Promise((done) => {
     const end = () => {
       window.removeEventListener("online", end);

@@ -5,7 +5,7 @@ import { MIN_WORDS } from "@/lib/draft-limits";
 import type { Plan } from "@/lib/entitlements";
 import type { FolderWork } from "@/lib/folder/client";
 import type { Sending } from "@/lib/folder/types";
-import { draftOne, type DraftOneResult, type FigureLook, type NotKept } from "../draft-one";
+import { draftOne, whenOnline, type DraftOneResult, type FigureLook, type NotKept } from "../draft-one";
 import { END, PROJECTS, SAY, TROUBLE, type RowState } from "./words";
 
 /** A project to draft: what its "Sends" line promised, and nothing else. */
@@ -153,10 +153,15 @@ type Outcome = { done: NonNullable<Row["done"]> } | { why: string; look?: Figure
 
 /** One project: read whole on the device, then drafted. */
 async function one(row: Row, work: FolderWork, maxFileMb: number, on: (state: RowState) => void, signal: AbortSignal): Promise<Outcome> {
-  on("reading");
   const { send } = row;
-  const m = await work.material(send).catch(() => null);
-  signal.throwIfAborted();
+  let m: Awaited<ReturnType<FolderWork["material"]>> | null = null;
+  // The reading is done here, but its own code may still have to come. One lost to the connection is read once it is back.
+  do {
+    await whenOnline(signal);
+    on("reading");
+    m = await work.material(send).catch(() => null);
+    signal.throwIfAborted();
+  } while (!m && !navigator.onLine);
   if (!m) return { why: TROUBLE.unread(row.name) };
   // The page said these files would be sent, so none is sent without them.
   if (m.unread.length) return { why: TROUBLE.unread(m.unread[0]!) };
