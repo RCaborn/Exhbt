@@ -254,7 +254,9 @@ test("the ads page leads to the start while its ways in are open, and asks for t
   await page.goto("/start");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make a website from your coursework.");
   await expect(page.locator('.front[data-ground="mint"]')).toHaveCount(1);
-  await expect(page.getByRole("main").getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", /\/build$/);
+  // The button sends the name typed beside it, so it is a form's. It opens the start with no script too.
+  await expect(page.locator("main form")).toHaveAttribute("action", /\/build$/);
+  await expect(page.locator("main form").getByRole("button", { name: "Build your exhbt" })).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map((v) => v.id)).toEqual([]);
 });
 

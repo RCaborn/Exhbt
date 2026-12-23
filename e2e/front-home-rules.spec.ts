@@ -7,12 +7,15 @@ import { PLANETS, WINTER_DAYS } from "../lib/front/example-data";
 import { FIRST_WEEK, hoursOf, linesOf, weekOf, weeksIn } from "../lib/front/week";
 import { WINTER_HOURS } from "../lib/front/winter-hours";
 import { nameState } from "../lib/link-suggest";
-import { givenHash, readGiven } from "../lib/start/given";
+import { PROFILE_LIMITS } from "../lib/portfolio-profile";
+import { givenHash, readGiven as read } from "../lib/start/given";
 import { ROOT } from "./imports";
 
 /* Home under its first screen (decision 0051): the week of the winter, the clouds of points, and a name handed to the start. It opens no page. */
 
 const DAYS = WINTER_DAYS.heat.length;
+
+const readGiven = (hash: string) => read(hash, PROFILE_LIMITS.nameChars);
 
 test.describe("The winter's week", () => {
   test("it opens on 18 to 24 January, and there is one for every day it can start on", () => {

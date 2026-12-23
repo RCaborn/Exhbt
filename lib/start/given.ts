@@ -1,6 +1,5 @@
 import { usernameClaimProblem } from "@/lib/hosts";
 import { isSeen, tidyLink, tidyName } from "@/lib/link-suggest";
-import { PROFILE_LIMITS } from "@/lib/portfolio-profile";
 
 /**
  * A name and an address typed on Home or the ads page, handed to the start. They go after the # of its address, which a
@@ -13,11 +12,15 @@ export const GIVEN = "#name=";
 
 export const givenHash = ({ name, link }: Given): string => `#${new URLSearchParams({ name, ...(link ? { link } : {}) })}`;
 
-/** What an address carries, or null. Anybody can write a link, so both are tidied and an address nobody could claim is left out. */
-export function readGiven(hash: string): Given | null {
+/**
+ * What an address carries, or null. Anybody can write a link, so both are tidied and an address nobody could claim is left
+ * out. `max` is the longest name a profile takes: passed in, because its file brings a large library with it and Home
+ * loads this one.
+ */
+export function readGiven(hash: string, max: number): Given | null {
   if (!hash.startsWith(GIVEN)) return null;
   const said = new URLSearchParams(hash.slice(1));
-  const name = tidyName(said.get("name") ?? "", PROFILE_LIMITS.nameChars).trim();
+  const name = tidyName(said.get("name") ?? "", max).trim();
   if (!isSeen(name)) return null;
   const link = tidyLink(said.get("link") ?? "");
   return { name, link: link && !usernameClaimProblem(link) ? link : null };

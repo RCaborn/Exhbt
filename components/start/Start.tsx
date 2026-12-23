@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { PROFILE_LIMITS } from "@/lib/portfolio-profile";
 import { readGiven } from "@/lib/start/given";
 import { inAppBrowser } from "@/lib/start/in-app";
 import { openKeep, seenThisVisit } from "@/lib/start/keep";
@@ -228,7 +229,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       arrived = new URLSearchParams(location.search);
       // Typed before this script had loaded: the letters are in the field and nowhere else.
       const early = document.querySelector<HTMLInputElement>("#start-name")?.value ?? "";
-      const given = readGiven(location.hash);
+      const given = readGiven(location.hash, PROFILE_LIMITS.nameChars);
       const now = new Date();
       const saved = keep.read();
       // Theirs for certain: their account is on the copy, or they came by the link it asked for.

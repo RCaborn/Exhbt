@@ -40,7 +40,7 @@ export async function NameBlock({ title, as: Heading = "h2", note, graphs = grap
           </NameForm>
         ) : (
           <>
-            <p className="front-url" data-mine style={{ "--em": 9.34 } as React.CSSProperties}>
+            <p className="front-url" data-mine style={{ "--em": 9.4 } as React.CSSProperties}>
               <b>{demoOwner.username}</b>
               <span>.{APEX}</span>
             </p>

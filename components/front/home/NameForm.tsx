@@ -43,15 +43,22 @@ export function NameForm({ to, action, example, note, children }: { to: string; 
   const part = taken ? example : address;
   const line = !name ? (asked ? "Type your name to start." : "") : taken ? "The example has this one. You pick yours next." : (why ?? "We’ll check it’s free when you start.");
 
-  // The address fills the width whatever its length, so it is measured: again when a face arrives.
+  // The address fills the width whatever its length, so it is measured: again when a face arrives or the window changes.
   useEffect(() => {
     const p = shown.current!;
+    const ems = () => [...p.children].reduce((sum, e) => sum + e.getBoundingClientRect().width, 0) / parseFloat(getComputedStyle(p).fontSize);
+    // Twice, because some screens round each letter's width and it comes out a little different at the new size.
     const measure = () => {
-      const wide = [...p.children].reduce((sum, e) => sum + e.getBoundingClientRect().width, 0);
-      if (wide) p.style.setProperty("--em", (wide / parseFloat(getComputedStyle(p).fontSize) + 0.03).toFixed(3));
+      let em = 0;
+      for (let i = 0; i < 2; i++) {
+        em = Math.max(em, ems());
+        if (em) p.style.setProperty("--em", (em + 0.03).toFixed(3));
+      }
     };
     measure();
     void document.fonts.ready.then(measure);
+    addEventListener("resize", measure);
+    return () => removeEventListener("resize", measure);
   }, [part]);
 
   const go = (e: FormEvent) => {
