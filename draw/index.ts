@@ -137,7 +137,7 @@ export function counts(g: Checked, n: number, short = false, always = false): st
 }
 /** Whether the title, a scale's name or the rows' own names already say what a row is: "ferries" in the title, "Room 12" for a room. */
 function named(g: Checked): boolean {
-  const r = g.recipe, w = r.names.row!.toLowerCase().split(/\s+/).pop()!.replace(/ies$|y$/, "").replace(/(ss|sh|ch|x)es$/, "$1").replace(/s$/, "").replace(/[^a-z]/g, ""), G = new Graph(r, rowsOf(g)), page = [G.words(r.title), ...r.y.map((n) => G.name(n)), r.names.scale ?? "", r.x ? G.name(r.x) : "", ...(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? [])].join(" ").toLowerCase();
+  const r = g.recipe, w = r.names.row!.toLowerCase().split(/\s+/).pop()!.replace(/ies$|y$/, "").replace(/(ss|sh|ch|x)es$/, "$1").replace(/s$/, "").replace(/[^a-z]/g, ""), G = new Graph(r, rowsOf(g)), page = [G.words(r.title), ...r.y.map((n) => G.name(n)), r.names.scale ?? "", r.x ? G.name(r.x) : "", ...(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []).map((l) => G.called(l, r.by))].join(" ").toLowerCase();
   return w.length > 1 && new RegExp(`(?<![a-z])${w}(?:s|es|y|ies)?(?![a-z])`).test(page);
 }
 export const plural = (w: string, n: number) => (n === 1 ? w : oddPlural(w) ? oddPlural(w)! : /(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /person$/.test(w) ? w.replace(/person$/, "people") : `${w}s`);

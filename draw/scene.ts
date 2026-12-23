@@ -122,8 +122,10 @@ export class Graph {
   /** The limit in words: its name, with its number unless the name gives it: "Design strength 40", "Formula angle 45, nearest setting". */
   limit(): string {
     const d = this.r.guide, v = d?.kind === "level" ? this.value(d.at) : undefined; if (!d || !v) return d?.name ?? "";
-    if (!d.name) return v.text; if (saysNumber(d.name, v.value, v.text)) return d.name;
-    const cut = /^[^,(]{3,}?(?=\s*[,(])/.exec(d.name)?.[0]; return cut ? `${cut} ${v.text}${d.name.slice(cut.length)}` : `${d.name} ${v.text}`;
+    // A unit in letters is on the scale already. A sign (%, £, °C) goes with every number.
+    const u = this.col(d.axis === "x" ? this.r.x : this.r.y[0])?.unit, t = u && /^[%£$€°]/.test(u) ? said(v.text, u) : v.text;
+    if (!d.name) return t; if (saysNumber(d.name, v.value, v.text)) return d.name;
+    const cut = /^[^,(]{3,}?(?=\s*[,(])/.exec(d.name)?.[0]; return cut ? `${cut} ${t}${d.name.slice(cut.length)}` : `${d.name} ${t}`;
   }
   /** A group's name as words a reader can use alone: "1" is "Day 1", "yes" says what of, "no_cache" loses its underscore. */
   called(level: string, col = this.r.by): string {
