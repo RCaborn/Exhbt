@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { AimSchema } from "./aim";
 import type { Plan } from "./entitlements";
 import { HeaderBitsSchema, SECTION_KEYS, TILE_KINDS, TilesSchema, type HeaderBits, type SectionKey, type Tiles } from "./portfolio-layout";
 
@@ -24,6 +25,8 @@ export type CustomiseState = {
   header: HeaderBits;
   /** The words the sections show (About me, Experience, a quote). */
   tiles: Tiles;
+  /** The job or industry they told us here, "" for none (lib/aim.ts). Only they see it. Missing from a tab opened before it existed: the save then keeps the stored one. */
+  aim?: string;
 };
 
 /** The most keys an order can hold: every exhbt a plan allows and every extra tile, with room to spare. */
@@ -38,6 +41,7 @@ export const CustomiseSchema = z.object({
   themeId: z.string().max(40),
   header: HeaderBitsSchema,
   tiles: TilesSchema,
+  aim: AimSchema.optional(),
 });
 
 export type SaveResult = { ok: true; savedAt: string } | { ok: false; error: string; upgradeTo?: Plan };

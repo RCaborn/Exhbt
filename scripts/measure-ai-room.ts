@@ -42,7 +42,8 @@ import { DraftSchema, repairDraft } from "@/lib/ai/draft-answer";
 import { rewriteRequest, SCHEMAS } from "@/lib/ai/exhbt-rewrite";
 import { AnswerSchema, figurePickRequest, repairAnswer, type PageImage } from "@/lib/ai/figure-pick";
 import { jobMatchRequest, MatchSchema } from "@/lib/ai/job-match";
-import { IntroSchema, introRequest, MAX_CV_CHARS, type IntroFacts } from "@/lib/ai/portfolio-intro";
+import { MAX_CV_CHARS, type IntroFacts } from "@/lib/ai/intro-facts";
+import { IntroSchema, introRequest } from "@/lib/ai/portfolio-intro";
 import { ideasRequest, IdeasSchema, swapRequest, SwapSchema } from "@/lib/ai/projects";
 import { repairIdeas, repairRoadmap, repairSwap } from "@/lib/ai/repair";
 import { roadmapRequest } from "@/lib/ai/roadmap";
@@ -294,19 +295,18 @@ function heavyListing(): string {
   return s.slice(0, MAX_LISTING_CHARS);
 }
 
+const INTRO_AIM = "Graduate data analyst";
 /**
- * The intro's facts. "sparse" is a person with a name, a target role and two exhbts: the case
+ * The intro's facts. "sparse" is a person with a name, an aim and two exhbts: the case
  * where the model thinks longest (it was the one cut off at the old 400). "full" is every fact at
  * its longest (the CV to MAX_CV_CHARS, the 8 exhbts the app sends), which the model answers quickly.
  */
 function introFacts(full: boolean): IntroFacts {
-  const projects = candidates(full ? 8 : 2, false).map((c) => ({ title: c.title, context: c.context, skills: c.skills }));
+  const projects = candidates(full ? 8 : 2, false).map((c) => ({ title: c.title, context: c.context, summary: c.findings[0] ?? "", skills: c.skills }));
   return {
     name: "Priya Shah",
     headline: full ? "Economics graduate who checks every number" : "",
     location: full ? "Leeds" : "",
-    lookingFor: full ? "A graduate data or policy analyst role, in Leeds or London, from September 2026" : "",
-    targetRole: "Graduate data analyst",
     situation: "At university",
     education: full ? heavyRoadmapInput.education : "BSc Economics, University of Leeds",
     skills: full ? heavyRoadmapInput.skills : "R, Excel",
@@ -359,8 +359,8 @@ async function cases(): Promise<Case[]> {
     { feature: "project swap", size: "heavy", request: () => swapRequest({ input: heavyRoadmapInput, roadmap: hRoad, replacing: project("A dashboard of school data", hRoad.gaps[2]!.skill), keeping: keeping(hRoad), note: "Use real government data, and something I can finish in my final term alongside exams.", round: 3 }), read: swap },
     { feature: "job match", size: "typical", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: LISTING, candidates: candidates(EXHBTS_PER_JOB_LINK, false) }), read: structured("job_match", MatchSchema) },
     { feature: "job match", size: "heavy", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: heavyListing(), candidates: candidates(ENTITLEMENTS.max.exhbts, true) }), read: structured("job_match", MatchSchema) },
-    { feature: "portfolio intro", size: "typical", request: () => introRequest(introFacts(false)), read: structured("portfolio_intro", IntroSchema) },
-    { feature: "portfolio intro", size: "heavy", request: () => introRequest(introFacts(true)), read: structured("portfolio_intro", IntroSchema) },
+    { feature: "portfolio intro", size: "typical", request: () => introRequest(introFacts(false), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
+    { feature: "portfolio intro", size: "heavy", request: () => introRequest(introFacts(true), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "figure pick", size: "typical", request: () => figurePickRequest(pageImages(3)), read: structured("figure_pick", AnswerSchema, repairAnswer) },
     { feature: "figure pick", size: "heavy", request: () => figurePickRequest(pageImages(FIGURE.maxImages)), read: structured("figure_pick", AnswerSchema, repairAnswer) },
     { feature: "file read: cv", size: "typical", request: () => transcribeRequest(scan("cv-typical.jpg"), "image/jpeg", "cv"), read: { kind: "transcript" } },

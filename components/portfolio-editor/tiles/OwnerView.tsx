@@ -138,12 +138,13 @@ function OwnerTile({ exhbt: e, shape, index, n }: { exhbt: OwnerOnlyExhbt; shape
       {draft ? W.finish : W.openIt}
     </Link>
   );
-  const why = draft ? W.draftWhy : W.overLimitWhy;
+  // A draft needs no reason: its chip and its link, "Finish and publish", say it.
+  const why = draft ? null : W.overLimitWhy;
   if (shape === "row") {
     return (
       <li data-owner="owner-only" data-tile={e.id} data-why={e.why}>
         {/* The look's own row (PortfolioHome's WorkRow), then what only the owner sees, under its words. */}
-        <WorkRow project={{ title: e.title, summary: why, href: null }} n={n} look={index ? "index" : "list"} inert />
+        <WorkRow project={{ title: e.title, summary: why ?? "", href: null }} n={n} look={index ? "index" : "list"} inert />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-4 pl-[1.875rem]">
           {chip}
           {action}
@@ -159,7 +160,7 @@ function OwnerTile({ exhbt: e, shape, index, n }: { exhbt: OwnerOnlyExhbt; shape
           <span className="text-[0.8125rem] text-[color:var(--pf-faint)]">{W.ownerOnly}</span>
         </div>
         <h3 className="pf-display text-[1.125rem] leading-snug [letter-spacing:calc(var(--pf-tracking)*0.3)]">{e.title}</h3>
-        <p className="text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">{why}</p>
+        {why && <p className="text-[0.9375rem] leading-relaxed text-[color:var(--pf-soft)]">{why}</p>}
         <p className="mt-auto pt-1">{action}</p>
       </div>
     </li>

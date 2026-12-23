@@ -307,7 +307,7 @@ test.describe("Exhbt tiles", () => {
     await tile(page, id).hover();
     const bar = tileTools(page, id).getByRole("toolbar");
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("button", { name: /^Put .* in the band$/ })).toBeVisible();
+    await expect(bar.getByRole("button", { name: /^Star / })).toBeVisible();
     await expect(bar.getByRole("button", { name: /^Hide / })).toBeVisible();
     await expect(bar.getByRole("button", { name: /^Drag / })).toBeVisible();
     await expect(bar.getByRole("button", { name: /^More for / })).toBeVisible();
@@ -351,12 +351,12 @@ test.describe("Exhbt tiles", () => {
     await openEditor(page, fresh(FULL, "star"));
     const id = (await workIds(page))[2]!;
     await tile(page, id).hover();
-    await tileTools(page, id).getByRole("button", { name: /^Put .* in the band$/ }).click();
+    await tileTools(page, id).getByRole("button", { name: /^Star / }).click();
     expect((await arrangement(page)).featured).toBe(id);
     await expect(page.locator(`${READY} [data-section-frame="featured"] [data-tile-frame="${id}"]`)).toHaveCount(1);
     expect(await workIds(page)).not.toContain(id);
     await pointAt(page, "featured");
-    await tools(page, "featured").getByRole("button", { name: /^Take .* out of the band$/ }).click();
+    await tools(page, "featured").getByRole("button", { name: /^Take the star off / }).click();
     expect((await arrangement(page)).featured).toBe(null);
   });
 
@@ -377,7 +377,7 @@ test.describe("Exhbt tiles", () => {
     // Hiding the band's exhbt takes its star off.
     const band = await page.locator(`${READY} [data-section-frame="featured"] [data-tile-frame]`).getAttribute("data-tile-frame");
     await tile(page, (await workIds(page))[0]!).hover();
-    await tileTools(page, (await workIds(page))[0]!).getByRole("button", { name: /^Put .* in the band$/ }).click();
+    await tileTools(page, (await workIds(page))[0]!).getByRole("button", { name: /^Star / }).click();
     const starred = (await arrangement(page)).featured!;
     expect(starred).not.toBe(band);
     await pointAt(page, "featured");

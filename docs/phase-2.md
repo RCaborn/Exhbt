@@ -179,7 +179,7 @@ Footer, small: "See the work" (the original file or link, one click away) and th
   - a server-side fetch with a 10-second timeout, HTML reduced to text, and a quality check
   - works for many company career sites, Greenhouse and Lever
   - LinkedIn, Indeed and JavaScript-only boards usually block or return nothing, so the user is asked to paste instead. I'm not certain which boards will work; this is best-effort by design.
-- **Ranking** (`lib/ai/job-match.ts`, Haiku): the user's published exhbts against the job description. Returns the top `EXHBTS_PER_JOB_LINK` with a one-line reason each, drawn only from the exhbt and the description. It also suggests a ≤ 40-word intro, which the user can edit. AI step `link_ranking` is already allowed. The user can reorder or swap picks.
+- **Ranking** (`lib/ai/job-match.ts`, Haiku): the user's published exhbts against the job description. Returns the top `EXHBTS_PER_JOB_LINK` with a one-line reason each, drawn only from the exhbt and the description. It also suggests a short intro framed to that description (decision 0042), which the user can edit. AI step `link_ranking` is already allowed. The user can reorder or swap picks.
 - **Address:** `alex.exhbt.co.uk/lloyds` or `/lloyds-x7k2`; the user chooses, suffix by default. The slug comes from the company name, and the user can edit it. Clean slugs must be unique per user.
 - **Page:** "For Lloyds Banking Group · Graduate Data Analyst", the intro, and 4 tiles. Opening a tile keeps "← Back to Lloyds" context. Always `noindex`. A view count (no cookies, no tracking), shown to the owner. Can be turned off or deleted.
 - Limit: `jobLinksActive` at a time (placeholder figure).

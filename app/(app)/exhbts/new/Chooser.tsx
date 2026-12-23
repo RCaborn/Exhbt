@@ -140,7 +140,7 @@ export function Chooser({
                 </Text>
               </VStack>
               {draft.ok ? (
-                <VStack gap={3} className="mt-auto">
+                <VStack className="mt-auto">
                   {/* The count wraps inside its own space beside the button, never under it: the two cards' buttons stay level. */}
                   <HStack gap={4} vAlign="center">
                     <Button href={DRAFT_WITH_AI} label="Upload my files" className="add-go shrink-0">
@@ -150,7 +150,6 @@ export function Chooser({
                       {draft.left} of {draft.perPeriod} AI {draft.perPeriod === 1 ? "draft" : "drafts"} left
                     </Text>
                   </HStack>
-                  <Next>You&apos;ll add your files, then get the first version to edit.</Next>
                 </VStack>
               ) : (
                 <VStack className="mt-auto">
@@ -174,13 +173,12 @@ export function Chooser({
                   Nothing to upload first. You add pictures, graphs and links on the page with the “+”.
                 </Text>
               </VStack>
-              <VStack gap={3} className="mt-auto">
+              <VStack className="mt-auto">
                 <HStack gap={4} vAlign="center">
                   <Button href={BUILD_IT_YOURSELF} label="Choose a layout" className="add-go shrink-0">
                     Choose a layout <Glyph name="go" />
                   </Button>
                 </HStack>
-                <Next>You&apos;ll choose a layout, then land on the empty page.</Next>
               </VStack>
             </VStack>
           </Card>
@@ -189,18 +187,6 @@ export function Chooser({
 
       <WhereItEndsUp where={where} />
     </AddFrame>
-  );
-}
-
-/** What happens straight after the button above it is pressed. */
-function Next({ children }: { children: React.ReactNode }) {
-  return (
-    <HStack gap={1.5} vAlign="start">
-      <Glyph name="next" color="secondary" className="mt-0.5 shrink-0" />
-      <Text as="p" type="supporting">
-        {children}
-      </Text>
-    </HStack>
   );
 }
 

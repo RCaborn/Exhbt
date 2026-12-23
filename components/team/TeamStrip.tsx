@@ -31,7 +31,7 @@ export async function TeamStrip({ exhbt, userId, skipped = 0, offerInMenu = fals
                 Team project with <span className="font-semibold">{namesList(team.map((t) => t.name))}</span>.
               </>
             ) : (
-              "Worked on this with other people? Add them as teammates."
+              "If you worked on this with other people, add them as teammates."
             )}
           </p>
           <Link href={`/exhbts/${exhbt.id}/team`} className="link text-sm font-semibold text-ink">

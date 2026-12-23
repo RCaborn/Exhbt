@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { EXHBTS_PER_JOB_LINK } from "../lib/entitlements";
 import { keptReason, nextJobPicks, PICK_ERRORS, rankingOf, reasonsAfter, reasonsOfRanking } from "../lib/job-link-edit";
 import { htmlToListingText, listingTextProblem } from "../lib/jobs/listing-text";
-import { mockRank, tidyMatch, REASON_WORDS, INTRO_WORDS, type MatchCandidate } from "../lib/jobs/rank";
+import { INTRO_WORDS, REASON_WORDS } from "../lib/jobs/limits";
+import { mockRank, sharedSkills, tidyMatch, type MatchCandidate } from "../lib/jobs/rank";
 import { jobLinkSlug, slugTaken, takenSlugs, JOB_LINK_SLUG_MAX, type SlugSource } from "../lib/slugs";
 import type { ExhbtRecord, JobLink, JobLinkPick } from "../lib/store";
 
@@ -73,10 +74,12 @@ test.describe("matching", () => {
     expect(r.picks[0]!.reason).toContain("SQL, Time series, Excel");
     for (const p of r.picks) {
       expect(p.reason).toMatch(/^Placeholder/);
-      expect(p.reason.split(/\s+/).length).toBeLessThanOrEqual(REASON_WORDS + 1);
+      expect(p.reason.split(/\s+/).length).toBeLessThanOrEqual(REASON_WORDS);
     }
     expect(r.intro).toMatch(/^Placeholder/);
-    expect(r.intro.split(/\s+/).length).toBeLessThanOrEqual(INTRO_WORDS + 1);
+    expect(r.intro.split(/\s+/).length).toBeLessThanOrEqual(INTRO_WORDS);
+    // The intro leads with the closest project, then what the others add.
+    expect(r.intro).toBe("Placeholder intro for Acme: my closest project uses SQL, Time series and Excel. The others add Python.");
     // Deterministic.
     expect(mockRank(DESCRIPTION, candidates, "Acme")).toEqual(r);
   });
@@ -86,7 +89,7 @@ test.describe("matching", () => {
     expect(mockRank(DESCRIPTION, many).picks).toHaveLength(EXHBTS_PER_JOB_LINK);
   });
 
-  test("the model's answer is tidied: unknown or repeated ids go, reasons are clipped, gaps are filled", () => {
+  test("the model's answer is tidied: unknown or repeated ids go, an answer too long gives way to the skills in common, gaps are filled", () => {
     const long = Array.from({ length: 40 }, () => "word").join(" ");
     const r = tidyMatch(
       { picks: [{ exhbtId: "zzz", reason: "made up" }, { exhbtId: "b", reason: long }, { exhbtId: "b", reason: "again" }], intro: long },
@@ -94,8 +97,77 @@ test.describe("matching", () => {
       candidates,
     );
     expect(r.picks.map((p) => p.exhbtId)).toEqual(["b", "a", "c"]);
-    expect(r.picks[0]!.reason.split(/\s+/).length).toBe(REASON_WORDS);
-    expect(r.intro.split(/\s+/).length).toBe(INTRO_WORDS);
+    // Never cut part-way: one sentence too long is left out whole.
+    expect(r.picks.map((p) => p.reason)).toEqual(["Uses SQL, Time series, Excel, named in the description.", "Uses Python, named in the description.", ""]);
+    expect(r.intro).toBe("I used SQL, Time series and Excel in these projects, and your description names them.");
+  });
+
+  test("the model's words are kept as whole sentences within the limits, and only with figures the exhbt has", () => {
+    const measured: MatchCandidate[] = [
+      { id: "a", title: "GP reminders", context: "", skills: ["Python"], findings: ["Reminders cut missed appointments from 7.9% to 6.5%."] },
+      { id: "b", title: "Library footfall", context: "Year 2", skills: ["SQL"], findings: ["Forecasts were within 6% for eight weeks."] },
+    ];
+    const tidy = (reasonA: string, reasonB: string, intro: string, role = "Graduate data analyst") =>
+      tidyMatch({ picks: [{ exhbtId: "a", reason: reasonA }, { exhbtId: "b", reason: reasonB }], intro }, DESCRIPTION, measured, role);
+
+    const good = tidy(
+      "Cutting missed appointments to 6.5% shows turning messy data into a plain answer.",
+      "Its forecasts, within 6%, match the forecasts of weekly demand you need.",
+      "I cut missed GP appointments from 7.9% to 6.5%. Both projects turn messy data into a plain answer.",
+    );
+    expect(good.picks.map((p) => p.reason)).toEqual([
+      "Cutting missed appointments to 6.5% shows turning messy data into a plain answer.",
+      "Its forecasts, within 6%, match the forecasts of weekly demand you need.",
+    ]);
+    expect(good.intro).toBe("I cut missed GP appointments from 7.9% to 6.5%. Both projects turn messy data into a plain answer.");
+
+    // A figure the exhbt doesn't have, even one another exhbt or the description has, takes the reason with it.
+    expect(tidy("Cut missed appointments by 18%.", "Forecast 6.5% of demand.", "").picks.map((p) => p.reason)).toEqual(["Uses Python, named in the description.", "Uses SQL, named in the description."]);
+    expect(tidy("", "", "I cut missed appointments by a third, in 12 weeks.").intro).toBe("I used Python and SQL in these projects, and your description names them.");
+    // How many projects there are may be said.
+    expect(tidy("", "", "These two projects turn messy data into a plain answer.").intro).toBe("These two projects turn messy data into a plain answer.");
+    // The second sentence doesn't fit in the limit, so the first stands alone.
+    const first = "I cut missed GP appointments from 7.9% to 6.5% by changing when the reminder text was sent.";
+    expect(tidy("", "", `${first} Both of these projects also turn messy data into a plain answer.`).intro).toBe(first);
+    // Never called by the role's title; the role itself may be named.
+    expect(tidy("", "", "I'm a data analyst who cuts missed appointments.").intro).toMatch(/^I used Python and SQL/);
+    expect(tidy("", "", "Your data analyst role asks for SQL, which I used on library footfall.").intro).toBe("Your data analyst role asks for SQL, which I used on library footfall.");
+    // Nor said to fit the job or want it, in the intro or a reason.
+    for (const claim of ["I'm the ideal candidate for this role. I cut missed appointments.", "I'd love to join your team.", "I'm a great fit for this role and want to join you."]) {
+      expect(tidy("", "", claim).intro, claim).toMatch(/^I used Python and SQL/);
+    }
+    expect(tidy("A perfect match for this role.", "", "").picks[0]!.reason).toBe("Uses Python, named in the description.");
+    // A ratio nobody gave is a figure too.
+    expect(tidy("", "", "I halved missed appointments. Both projects use real data.").intro).toMatch(/^I used Python and SQL/);
+  });
+
+  test("how many projects there are may be said, and the same number of anything else may not", () => {
+    const four: MatchCandidate[] = ["a", "b", "c", "d"].map((id) => ({ id, title: id, context: "", skills: ["Python"], findings: id === "a" ? ["Waits fell by 13%."] : [] }));
+    const intro = (words: string) => tidyMatch({ picks: four.map((c) => ({ exhbtId: c.id, reason: "" })), intro: words }, DESCRIPTION, four).intro;
+    for (const kept of [
+      "My Python cut waits by 13%. Two of these projects use SQL on real data.",
+      "My Python cut waits by 13%. All four use real data.",
+      "These four projects use Python on real data.",
+      "My Python cut waits by 13%. The other three projects use real data.",
+    ]) {
+      expect(intro(kept), kept).toBe(kept);
+    }
+    for (const dropped of ["I bring four years of Python to this. These projects show it.", "I have 4 years of Python. These projects all use it.", "These six projects use Python.", "All four years taught me Python."]) {
+      expect(intro(dropped), dropped).toBe("I used Python in these projects, and your description names it.");
+    }
+  });
+
+  test("a skill of one or two letters is found only where the description means it", () => {
+    const has = (skill: string, description: string) => sharedSkills(description, { id: "x", title: "", context: "", skills: [skill], findings: [] }).length > 0;
+    for (const [skill, description] of [["R", "R, Python and SQL"], ["R", "Python/R."], ["r", "You know Python or R"], ["C", "Skills: C; C++ (or Go)"], ["Go", "Skills: C; C++ (or Go)"], ["UX", "UX/UI design"], ["C#", "C# and .NET"]] as const) {
+      expect(has(skill, description), `${skill} in ${description}`).toBe(true);
+    }
+    for (const [skill, description] of [["R", "Join our R&D team"], ["R", "our R & D team"], ["C", "Present to the C-suite."], ["C", "GCSE Maths at grade C"], ["C", "C++ and C#"], ["Go", "Go to our website"], ["IT", "Apply when it is open"]] as const) {
+      expect(has(skill, description), `${skill} in ${description}`).toBe(false);
+    }
+    // So the plain line never says the description names a skill it doesn't.
+    const one: MatchCandidate = { id: "a", title: "Stats", context: "", skills: ["R", "C"], findings: [] };
+    expect(tidyMatch({ picks: [{ exhbtId: "a", reason: "Saved 99 days." }], intro: "I saved 99 days." }, "Join our R&D team and present to the C-suite. You will write reports.", [one])).toEqual({ picks: [{ exhbtId: "a", reason: "" }], intro: "" });
   });
 
   test("a pick's reason is the link's own: kept once it is taken out, given back when it returns, never read from a save", () => {

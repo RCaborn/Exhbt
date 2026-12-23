@@ -225,7 +225,7 @@ export async function publishExhbt(id: string, raw: unknown, confirmed: boolean)
   const left = unverifiedOf(doc).length;
   if (left) reasons.push(`Check ${left === 1 ? "the flagged number" : `the ${left} flagged numbers`} at the top, or take them out.`);
   if (!confirmed) reasons.push("Tick the box to confirm this is your work and the numbers are true.");
-  if (!profile.username) reasons.push("Choose your username first, at Account, Portfolio.");
+  if (!profile.username) reasons.push("Choose your username first.");
   if (reasons.length) return { ok: false, reasons };
 
   const me = all.find((e) => e.id === id)!;

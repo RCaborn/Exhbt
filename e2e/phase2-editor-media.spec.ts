@@ -254,7 +254,7 @@ test.describe("roadmap to exhbt", () => {
     await waitForResult(page);
     const roadmapUrl = page.url().split("?")[0]!;
     await unlockProjects(page, { email });
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
 
     // Signed out: one press emails a link to log in with, which comes back here (e2e/ways-in.spec.ts follows it through).
     await expect(page.getByRole("button", { name: /Email me a link to add it as an exhbt/ }).first()).toBeVisible();

@@ -227,7 +227,7 @@ test("a link that no longer works says so on Log in, in words true without a pas
   await expect(notice).not.toContainText("We can email you a new one.");
   await expect(page.getByText(/That didn.t log you in|with your password/)).toHaveCount(0);
   // The page's own line names both ways in, a password and a link, so it is true for someone with no password too.
-  await expect(page.getByText("Use your email and password, or we can email you a link. New here? Create an account first.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Use your email and password, or we can email you a link.", { exact: true })).toBeVisible();
   const again = notice.getByRole("link", { name: "Email me a link" });
   expect(parts(await again.getAttribute("href"))).toEqual({ path: "/login/link", next: "/exhbts/new", email: null });
   await again.click();
@@ -511,7 +511,7 @@ test.describe("signing up from the roadmap gate", () => {
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible();
     await page.goto(`${path}?view=projects`);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
 
     // Another browser, none of this one's cookies: logged in as the new account, the roadmap opens and is listed.
     const other = await browser.newContext();
@@ -568,7 +568,7 @@ test.describe("signing up from the roadmap gate", () => {
     const elsewhere = await other.newPage();
     await elsewhere.goto(link);
     await expect(elsewhere).toHaveURL(new RegExp(`${path}\\?view=projects$`));
-    await expect(elsewhere.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(elsewhere.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
     await elsewhere.goto("/roadmap");
     await expect(listed(elsewhere, role)).toBeVisible();
     await other.close();
@@ -581,7 +581,7 @@ test.describe("signing up from the roadmap gate", () => {
     await page.getByLabel("Name").fill("Test Person");
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByRole("button", { name: "Show my projects" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Projects that would prove them" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
 
     // A second one, and from its gate the email link for the same address.
     const { path } = await atGate(page, "second");

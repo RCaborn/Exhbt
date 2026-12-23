@@ -167,7 +167,7 @@ test.describe("the top bar", () => {
   test("Add teammates is in the menu, and there is no strip above a plain exhbt", async ({ page }) => {
     const { id } = await openDoc(page, freshName("tbteam"), openBankingDoc);
     await expect(page.locator("[data-team-strip]")).toHaveCount(0);
-    await expect(page.getByText("Worked on this with other people?")).toHaveCount(0);
+    await expect(page.getByText("If you worked on this with other people")).toHaveCount(0);
     await openMenu(page);
     const add = bar(page).getByRole("button", { name: "Add teammates" }).or(bar(page).getByRole("link", { name: "Add teammates" }));
     await expect(add).toHaveAttribute("href", `/exhbts/${id}/team`);

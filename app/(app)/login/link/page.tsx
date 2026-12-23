@@ -17,7 +17,7 @@ export default async function LinkPage({ searchParams }: { searchParams: Promise
   const next = safeNext(rawNext, landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
   if (await getCurrentUser()) redirect(next);
   return (
-    <AuthFrame title="Email me a link" lead="We’ll email you a link that logs you in. No password needed." picture={false}>
+    <AuthFrame title="Email me a link" lead="We’ll email you a link that logs you in." picture={false}>
       <LinkForm next={next} email={email && email.length <= 254 ? email : undefined} />
       <AgreeLine />
       <p className="hint">

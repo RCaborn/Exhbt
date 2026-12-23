@@ -156,10 +156,10 @@ test.describe("Home: sections", () => {
       "A CV says it. An exhbt shows it.",
       "Start with the file you already have.",
       "An address that's yours.",
-      "Not sure what to make? Build your roadmap.",
+      "Build your roadmap if you're not sure what to make.",
       "Free to start. Pay to put it online.",
       "Questions",
-      "A website of your own. Free to start.",
+      "A website of your own.",
     ]);
     await expect(page.getByText("What you get")).toHaveCount(0);
     // Job links are a line of the plan that has them, not a section.
@@ -172,7 +172,8 @@ test.describe("Home: sections", () => {
     const section = page.locator("section[aria-labelledby=address]");
     await expect(section.getByRole("heading", { level: 2, name: "An address that’s yours." })).toBeVisible();
     await expect(section.getByText(portfolioHost("alex-mcneil"), { exact: true }).first()).toBeVisible();
-    await expect(section).toContainText("One link for your CV, LinkedIn and email signature");
+    // The three places the one address goes.
+    await expect(section.getByRole("listitem")).toContainText(["On your CV", "On LinkedIn, under Featured", "In your email signature"]);
     // Paid only, named from PLAN_NAMES; never "your own domain" or a .com.
     await expect(section).toContainText(`Your address comes with ${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`);
     await expect(page.getByText(/your own domain|\.com\b/i)).toHaveCount(0);

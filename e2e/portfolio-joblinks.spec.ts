@@ -3,7 +3,7 @@ import type { Browser, Page, Route } from "@playwright/test";
 import { LOGGED_OUT_SAVE } from "../lib/auth-errors";
 import { ENTITLEMENTS, EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "../lib/entitlements";
 import { EDITOR_NOT_SERVED, PICK_ERRORS } from "../lib/job-link-edit";
-import { REASON_MAX_CHARS } from "../lib/jobs/rank";
+import { REASON_MAX_CHARS } from "../lib/jobs/limits";
 import { PORTFOLIO_KIND_COOKIE } from "../lib/portfolio-kind";
 import { COUNCIL, INTRO, LIBRARY, NORTHFIELD, POSTER, QUEUE, ROTA, SURVEY, pickAct, reloadOn, row, shownJob, withLinks } from "./fixtures/job-links";
 import { fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";

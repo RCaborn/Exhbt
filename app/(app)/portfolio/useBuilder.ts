@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
  *  - A state the rules refuse (`problemOf`: a quote over its word cap, an address that isn't https)
  *    is not sent; the status says so and the field shows what to fix. Everything else waits with it.
  *  - The last structural change can be undone: the whole state before it comes back and saves.
- *    Typing into a field is not a change to undo; it is just edited.
+ *    Typing into a field is not a change to undo; it is just edited. `onUndo` may keep something as it is now.
  *  - A failed save keeps the state on screen and says so; the next change, or "Try again", sends it.
  */
 
@@ -28,7 +28,7 @@ const SAVE_AFTER_MS = 600;
 
 type SaveResult = { ok: true } | { ok: false; error: string };
 
-export function useBuilder<T>(initial: T, save: (state: T) => Promise<SaveResult>, problemOf: (state: T) => string | null | undefined) {
+export function useBuilder<T>(initial: T, save: (state: T) => Promise<SaveResult>, problemOf: (state: T) => string | null | undefined, onUndo?: (back: T, now: T) => T) {
   const [state, setState] = useState(initial);
   const [status, setStatus] = useState<SaveStatus>({ kind: "saved" });
   const [undoable, setUndoable] = useState<{ label: string; state: T } | null>(null);
@@ -41,6 +41,8 @@ export function useBuilder<T>(initial: T, save: (state: T) => Promise<SaveResult
   saveRef.current = save;
   const problemRef = useRef(problemOf);
   problemRef.current = problemOf;
+  const onUndoRef = useRef(onUndo);
+  onUndoRef.current = onUndo;
   const flushRef = useRef<() => Promise<void>>(async () => {});
 
   flushRef.current = async () => {
@@ -105,8 +107,9 @@ export function useBuilder<T>(initial: T, save: (state: T) => Promise<SaveResult
     if (!u) return;
     undoRef.current = null;
     setUndoable(null);
-    latest.current = u.state;
-    setState(u.state);
+    const back = onUndoRef.current?.(u.state, latest.current) ?? u.state;
+    latest.current = back;
+    setState(back);
     schedule();
   }, [schedule]);
 

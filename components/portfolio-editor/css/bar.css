@@ -343,13 +343,13 @@
     inset-block-start: 0;
     translate: 0 calc(-100% - var(--spacing-1));
   }
-  [data-intro]:not(:hover):not(:focus-within) > .pe-part-tools[data-filled] {
+  [data-intro]:not(:hover):not(:focus-within) > .pe-part-tools[data-filled]:not([data-open]) {
     opacity: 0;
   }
   /* Under a mouse, pointing at it is pointing at the intro, so it shows itself. Under a finger nothing
      shows it before the tap, so unseen it must not take a tap meant for the headline under it. */
   @media (hover: none) {
-    [data-intro]:not(:focus-within) > .pe-part-tools[data-filled] {
+    [data-intro]:not(:focus-within) > .pe-part-tools[data-filled]:not([data-open]) {
       pointer-events: none;
     }
   }
@@ -363,23 +363,6 @@
   .pe-part-tools[data-where="contact"] {
     inset-block-start: calc(2.25rem + var(--spacing-4));
     translate: none;
-  }
-  .pe-part-tools-note {
-    position: absolute;
-    inset-inline-end: 0;
-    inset-block-start: calc(100% + var(--spacing-2));
-    width: min(22rem, 80vw);
-    margin: 0;
-    padding: var(--spacing-2) var(--spacing-3);
-    border-radius: var(--radius-container);
-    border: 1px solid var(--color-border);
-    background: var(--color-background-surface);
-    color: var(--color-text-secondary);
-    font: var(--font-size-sm) / 1.4 var(--font-family-body);
-    box-shadow: var(--shadow-med);
-  }
-  .pe-part-tools-note[data-error] {
-    color: var(--color-text-error);
   }
   .pe-links {
     display: grid;
@@ -437,6 +420,13 @@
   }
   .pe-first-open {
     color: var(--color-icon-secondary);
+  }
+  /* The job or industry, once given, can be a long one: its first words are enough here. */
+  [data-todo="aim"] .pe-first-name {
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .pe-first-optional {
     color: var(--color-text-secondary);

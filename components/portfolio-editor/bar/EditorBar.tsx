@@ -14,6 +14,7 @@ import { flushPending } from "../pending";
 import { askForGuide } from "./strip-cookie";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi, usePortfolioUndo, type PortfolioSheet } from "../runtime";
 import { AddressSheet } from "../sheets/AddressSheet";
+import { AimSheet } from "../sheets/AimSheet";
 import { PhotoSheet } from "../sheets/PhotoButton";
 import { TeamNotice, TeamSheet, TEAM_WORDS } from "../sheets/TeamSheet";
 import { SaveStatus } from "../ui/SaveStatus";
@@ -125,6 +126,7 @@ export function EditorBar({ team, jobLinks }: { team: ReactNode; jobLinks: React
       {/* The sheets: the same at every width. */}
       <PhotoSheet />
       <AddressSheet />
+      <AimSheet />
       <TeamSheet team={team} />
       {/* "Reorder sections", the menu's item under a finger (brief I). */}
       <ReorderSheet />

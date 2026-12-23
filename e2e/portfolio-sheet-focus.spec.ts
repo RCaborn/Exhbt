@@ -77,8 +77,8 @@ type Opener = {
   open: (page: Page) => Locator;
   /** Also closed with the sheet's own close button. */
   closeButton?: boolean;
-  /** Done first: the page the opener is on. */
-  before?: (page: Page) => Promise<void>;
+  /** Done first, when something else shows the opener. */
+  before?: (page: Page, finger: boolean) => Promise<void>;
 };
 
 /**
@@ -87,6 +87,7 @@ type Opener = {
  */
 async function pressAndClose(page: Page, o: Opener, how: "Escape" | "the close button", finger = false, readMs = 0) {
   const opener = o.opener(page);
+  await o.before?.(page, finger);
   await opener.scrollIntoViewIfNeeded();
   await press(opener, finger);
   // A choice is pressed where the menu opened, as a person presses it: with no scroll. Left to itself, Playwright scrolls
@@ -110,6 +111,13 @@ async function pressAndClose(page: Page, o: Opener, how: "Escape" | "the close b
 const SHARE: Opener = { name: "Share", opener: (p) => toolbar(p).getByRole("button", { name: "Share", exact: true }), open: (p) => sheet(p, "address"), closeButton: true };
 const PHOTO: Opener = { name: "Change your photo", opener: photoButton, open: (p) => sheet(p, "photo"), closeButton: true };
 const TEAM: Opener = { name: "Team projects, in the menu", opener: more, choice: "Team projects", open: (p) => sheet(p, "team") };
+/** An intro with words in it shows its button to a mouse that points at it. On a touch screen, whatever the width, it takes a tap into the words first (css/bar.css). */
+const INTRO: Opener = {
+  name: "Suggest an intro",
+  before: (p, finger) => press(p.locator(`${READY} [data-intro] [data-path="profile.bio"]`), finger),
+  opener: (p) => p.locator(`${READY} [data-tools="intro"]`).getByRole("button", { name: "Suggest an intro", exact: true }),
+  open: (p) => p.locator("[data-intro-panel]"),
+};
 /** On Free while payments aren't open the bar's green button is the next building step, and the address is in the menu (EditorBar.tsx, usePrimary). */
 const CLAIM_IN_MENU: Opener = { name: "Claim your address, in the menu", opener: more, choice: "Claim your address", open: (p) => sheet(p, "address"), closeButton: true };
 
@@ -127,6 +135,7 @@ function everyOpener() {
       { name: "Look", opener: (p) => toolbar(p).getByRole("button", { name: "Look", exact: true }), open: (p) => p.locator("[data-look-menu]") },
       { name: "Job links", opener: (p) => toolbar(p).getByRole("button", { name: "Job links", exact: true }), open: (p) => p.locator("[data-job-links-menu]") },
       { name: "Your links", opener: linksButton, open: (p) => p.locator("[data-links-panel]") },
+      INTRO,
     ];
     for (const o of openers) {
       test(`${o.name}: the focus comes back to it`, async ({ page }) => {
@@ -161,10 +170,11 @@ function everyOpener() {
       await pressAndClose(page, claim, "Escape");
     });
 
-    test("the first-run strip: A photo and Pick a look give the focus back to the strip's own button", async ({ page }) => {
+    test("the first-run strip: the job or industry, A photo and Pick a look give the focus back to the strip's own button", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await newPerson(page, "strip");
       const todo = (id: string) => (p: Page) => p.locator(`${READY} [data-first-run="wide"] [data-todo="${id}"]`).getByRole("button");
+      await pressAndClose(page, { name: "the strip's job or industry", opener: todo("aim"), open: (p) => sheet(p, "aim") }, "Escape");
       await pressAndClose(page, { name: "the strip's A photo", opener: todo("photo"), open: (p) => sheet(p, "photo") }, "Escape");
       await pressAndClose(page, { name: "the strip's Pick a look", opener: todo("look"), open: (p) => p.locator("[data-look-menu]") }, "Escape");
     });
@@ -198,6 +208,7 @@ function everyOpener() {
       { name: "Reorder sections, in the menu", opener: more, choice: "Reorder sections", open: (p) => sheet(p, "reorder") },
       { name: "About me's More", opener: (p) => p.locator(`${READY} [data-section-frame="about"] > [data-pe-tools] [data-act="more"]`), open: (p) => p.getByRole("dialog", { name: "About me", exact: true }) },
       { name: "Your links", opener: linksButton, open: (p) => p.getByRole("dialog", { name: "Your links" }) },
+      INTRO,
     ];
     for (const o of openers) {
       test(`${o.name}: the focus comes back`, async ({ page }) => {

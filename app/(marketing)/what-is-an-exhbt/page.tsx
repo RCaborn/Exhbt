@@ -19,23 +19,23 @@ const PARTS: ExamplePart[] = [
   {
     id: "question",
     name: "The question",
-    body: "The title is the question the work set out to answer. Under it, a line of context with the gap highlighted. This is where a reader decides whether the project is relevant to the job.",
+    body: "The title is the question the work set out to answer. Under it, a line of context with the gap highlighted.",
   },
   {
     id: "how",
     name: "The flowchart",
-    body: "The method as a row of boxes, in order, ending on the result. It shows how you work, which a CV rarely does.",
+    body: "The method as a row of boxes, in order, ending on the result.",
   },
   {
     id: "found",
     name: "What I found",
-    body: "Short ruled points beside the key chart, with every value printed so nobody has to read it off an axis. Each point is something you could be asked about in an interview.",
+    body: "Short points beside the key graph, with every value printed so nobody has to read it off an axis. Each point is something you could be asked about in an interview.",
   },
   {
     id: "work",
     off: true,
     name: "The work",
-    body: "One button to the thing itself: the report, repository, dataset or recording. The page makes the claim; the work is what backs it.",
+    body: "One button to the thing itself: the report, repository, dataset or recording.",
   },
   {
     id: "checks",
@@ -55,7 +55,7 @@ const MAKE: { name: string; body: string }[] = [
   },
   {
     name: "Edit",
-    body: "Change any card, add or remove findings and graphs, drag sections into the order you want, and watch the preview as you go. The whole page stays short on purpose.",
+    body: "Change any card, add or remove findings and graphs, drag sections into the order you want, and watch the preview as you go.",
   },
   {
     name: "Publish",
@@ -127,18 +127,16 @@ export default function WhatIsAnExhbt() {
           <div className="max-w-[36rem] space-y-5 text-lg text-graphite">
             <p>
               A CV says you&rsquo;re good with data. An exhbt shows the question you asked, the steps you took, the
-              figures you got and the file behind them, so the skill is something the reader watches happen, not a
-              word they&rsquo;re asked to believe.
+              figures you got and the file behind them.
             </p>
             <p>
-              The drafting tool is told to use only facts you gave it, and it flags any number it can&rsquo;t find
+              The AI is told to use only facts you gave it, and it flags any number it can&rsquo;t find
               in your files. You confirm the finished page is accurate and your own before it goes live, and Exhbt
-              adds the seal to say those checks ran.
+              adds the ticks to say those checks ran.
             </p>
             <p>
               There is no originality check yet, and no exhbt claims one. And the checks don&rsquo;t grade your
-              work or confirm your results with anyone else; an exhbt is organised evidence to ask you about, not a
-              reference.
+              work or confirm your results with anyone else.
             </p>
           </div>
         </div>
@@ -159,7 +157,7 @@ export default function WhatIsAnExhbt() {
             ))}
           </ol>
           <p className="mt-10 max-w-[36rem] text-lg text-graphite">
-            No project to hand? <Link href="/roadmap/new" className="link text-ink">Build your roadmap</Link>. It&rsquo;s free.
+            If you have no project to hand, <Link href="/roadmap/new" className="link text-ink">build your roadmap</Link>. It&rsquo;s free.
           </p>
         </div>
       </section>

@@ -6,7 +6,7 @@ import { roomFor, sectionLabel, withKeyFigure, withWorkVisual } from "../lib/exh
 import { imageSize } from "../lib/figures/image-size";
 import { FIGURE, boxFromPixels, clampBox, fitCaption, mayHoldFigure, pixelsFromBox, withMargin } from "../lib/figures/rules";
 import { DRAFT_WITH_AI } from "./add-exhbt";
-import { uniqueEmail } from "./helpers";
+import { buildAhead, NO_ONES_ID, uniqueEmail } from "./helpers";
 import { card, closeOpenSheet, openLayoutMenu, openPublishSheet, openThingsToFix, publish, removeSection, waitEditor, waitForSaved } from "./editor";
 import { READY } from "./page-editor";
 import { uniqueBytes } from "./unique-bytes";
@@ -428,6 +428,25 @@ const countPicks = (page: Page) => {
 };
 
 test.describe("Draft from a PDF with a chart", () => {
+  // From signing in to the live page, in the order the first test goes to them.
+  test.beforeAll(async ({ request }) => {
+    test.setTimeout(600_000);
+    await buildAhead(request, [
+      `/dev/portfolio?username=ahead${Date.now().toString(36)}&plan=premium&count=0`,
+      DRAFT_WITH_AI,
+      "/api/files/upload-url",
+      `/dev/upload/${NO_ONES_ID}`,
+      `/api/files/${NO_ONES_ID}/complete`,
+      `/api/files/${NO_ONES_ID}`,
+      "/api/exhbts/draft",
+      "/api/exhbts/figure-pick",
+      `/api/exhbts/${NO_ONES_ID}/figure`,
+      `/exhbts/${NO_ONES_ID}/edit`,
+      "/p/nobody-here/nothing",
+      "/api/pv",
+    ]);
+  });
+
   test("the chart is picked and takes the place of the drafted graph; publishing waits for the share tick", async ({ page }) => {
     // Drafts, publishes and opens the live page: three pages compiled for the first time in dev.
     test.setTimeout(180_000);
@@ -744,7 +763,7 @@ test.describe("A scanned PDF", () => {
     await page.locator("#files").setInputFiles(SCAN_PDF);
     await expect(page.getByText("That PDF looks like a scan, so we can't read it on your device.")).toBeVisible();
     // The consent covers both things the scan would be sent for.
-    await expect(page.getByText("We can send it to our AI reader to turn it into text and to look for a figure, such as a graph, for your exhbt.", { exact: false })).toBeVisible();
+    await expect(page.getByText("We can send it to our AI reader, which turns it into text and looks for a figure for your exhbt, such as a graph.", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Keep it without reading" }).click();
     await page.locator("#notes").fill(NOTES);
     await draft(page);

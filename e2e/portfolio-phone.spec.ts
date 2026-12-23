@@ -215,14 +215,14 @@ test.describe("A section's More", () => {
     const featured = (await stateNow(page)).arrangement.featured;
     const s = await openMore(page, tools(page, "featured").locator('[data-act="more"]'), "My best piece of work");
     const got = await actionNames(s);
-    const star = got.find((n) => / in the band$| out of the band$/.test(n))!;
+    const star = got.find((n) => /^Star |^Take the star off /.test(n))!;
     expect(star).toBeTruthy();
     expect(got.some((n) => n.startsWith("Hide "))).toBe(true);
     expect(got.some((n) => n.startsWith("Open "))).toBe(true);
     await s.getByRole("button", { name: star, exact: true }).click();
     await expect.poll(async () => (await stateNow(page)).arrangement.featured).not.toBe(featured);
     const label = (await undoLabel(page))!;
-    expect(label).toMatch(/^(put|took) .* the band$/);
+    expect(label).toMatch(/^(starred|took the star off) /);
     await undoToast(page, label).click();
     await expect.poll(async () => (await stateNow(page)).arrangement.featured).toBe(featured);
 
@@ -246,7 +246,7 @@ test.describe("A tile's More", () => {
       const name = (await more.getAttribute("aria-label"))!.replace(/^More for /, "");
       await expect(tileTools(page, id).getByRole("button")).toHaveCount(2);
       const s = await openMore(page, more, name);
-      expect(await actionNames(s)).toEqual([`Open ${name}`, `Put ${name} in the band`, `Hide ${name}`, "Move up", "Move down"]);
+      expect(await actionNames(s)).toEqual([`Open ${name}`, `Star ${name}`, `Hide ${name}`, "Move up", "Move down"]);
       if (i === 0) {
         await expect(s.getByRole("button", { name: "Move up", exact: true })).toHaveAccessibleDescription("Already first");
       }
@@ -280,9 +280,9 @@ test.describe("A tile's More", () => {
     // The star puts it in the band.
     const featured = (await stateNow(page)).arrangement.featured;
     s = await openMore(page, tileTools(page, first).locator('[data-act="more"]'), name);
-    await s.getByRole("button", { name: `Put ${name} in the band`, exact: true }).click();
+    await s.getByRole("button", { name: `Star ${name}`, exact: true }).click();
     await expect.poll(async () => (await stateNow(page)).arrangement.featured).toBe(first);
-    await undoToast(page, `put ${name} in the band`).click();
+    await undoToast(page, `starred ${name}`).click();
     await expect.poll(async () => (await stateNow(page)).arrangement.featured).toBe(featured);
     await waitSaved(page);
   });
@@ -306,7 +306,7 @@ test.describe("Undo only for a change", () => {
     more = tileTools(page, ids[0]!).locator('[data-act="more"]');
     name = (await more.getAttribute("aria-label"))!.replace(/^More for /, "");
     s = await openMore(page, more, name);
-    await s.getByRole("button", { name: `Put ${name} in the band`, exact: true }).click();
+    await s.getByRole("button", { name: `Star ${name}`, exact: true }).click();
     await page.waitForTimeout(400);
     await expect(page.locator(".astryx-toast").filter({ visible: true })).toHaveCount(0);
     expect((await stateNow(page)).arrangement.featured).toBe(ids[0]);
@@ -539,7 +539,7 @@ test.describe("Every look at a phone's widths", () => {
 
   test("every field in the bar's sheets is 16px or more", async ({ page }) => {
     await openEditor(page, fresh(FULL, "ph-sheet-fields"));
-    for (const name of ["address", "photo", "links", "team", "job-links", "look"] as const) {
+    for (const name of ["address", "aim", "photo", "links", "team", "job-links", "look"] as const) {
       await call(page, "open", name);
       const s = page.locator(`[data-sheet="${name}"]`);
       if (!(await s.count())) continue;
@@ -579,7 +579,7 @@ test.describe("The first minute on a phone", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   });
 
-  test("Next goes the name, the line, the look, then the first exhbt, and never opens the optional photo; Add a photo on the page still adds one", async ({ page }) => {
+  test("Next goes the job or industry, the name, the line, the look, then the first exhbt, and never opens the optional photo; Add a photo on the page still adds one", async ({ page }) => {
     await setKind(page, "page");
     const email = `pe-phone-next-${Math.random().toString(36).slice(2, 8)}@example.com`;
     await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent("/portfolio")}`);
@@ -600,6 +600,14 @@ test.describe("The first minute on a phone", () => {
     const strip = page.locator('[data-first-run="narrow"]');
     const next = strip.getByRole("button", { name: /^Next/ });
 
+    // Nothing says yet what job they want. Its sheet closed without an answer, Next goes on to the name.
+    await expect(next).toHaveAccessibleName("Next: The job or industry you want");
+    await next.click();
+    await expect(page.locator('dialog[data-sheet="aim"]').getByRole("textbox", { name: "The job or industry you want" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await page.evaluate(() => window.__portfolioEditor!.ui().sheet))).toBe(null);
+    await expect(page.locator('dialog[data-sheet="aim"]')).toBeHidden();
+
     await expect(next).toHaveAccessibleName("Next: Your name");
     await next.click();
     await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[data-path]")?.getAttribute("data-path") ?? null)).toBe("profile.name");
@@ -618,12 +626,12 @@ test.describe("The first minute on a phone", () => {
     await page.keyboard.press("Escape");
     await expect.poll(async () => (await page.evaluate(() => window.__portfolioEditor!.ui().sheet))).toBe(null);
 
-    // Then the first exhbt: the strip is on its last step, and Next goes to where it goes.
+    // Then the first exhbt: the job or industry passed over holds nothing up, so the strip is on its last step.
     await expect(strip).toContainText("Step 3 of 3");
     await expect(next).toHaveAccessibleName("Next: Show me where it goes");
     await next.click();
     await expect.poll(() => page.evaluate(() => document.activeElement?.closest("#best-work") !== null)).toBe(true);
-    expect(await sheetsSeen(), "the sheets Next opened: the look's alone, and never the photo's").toEqual(["look"]);
+    expect(await sheetsSeen(), "the sheets Next opened: the job's and the look's, and never the photo's").toEqual(["aim", "look"]);
 
     // The photo is still a press away, on the page, and a photo added there is saved on Free.
     const add = page.locator(`${READY} [data-photo-button]`).getByRole("button", { name: "Add a photo" });
@@ -634,7 +642,40 @@ test.describe("The first minute on a phone", () => {
     await sheet.getByTestId("photo-input").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: await png(page) });
     await expect(sheet.getByRole("status").filter({ hasText: "Photo saved." })).toBeVisible();
     await expect(page.locator(`${READY} [data-portfolio-home] [data-avatar="photo"]`).first()).toBeVisible();
-    expect(await sheetsSeen(), "the photo's sheet opened once, from Add a photo").toEqual(["look", "photo"]);
+    expect(await sheetsSeen(), "the photo's sheet opened once, from Add a photo").toEqual(["aim", "look", "photo"]);
+  });
+});
+
+test.describe("Suggest an intro on a phone", () => {
+  test("it asks for the job in a sheet, with a 16px field, then offers lines a thumb can press; the one pressed is in the intro", async ({ page }) => {
+    const f = fresh(FULL, "ph-intro");
+    await openEditor(page, { ...f, person: { ...f.person, bio: undefined, lookingFor: undefined } });
+    const button = page.locator(`${READY} [data-tools="intro"]`).getByRole("button", { name: "Suggest an intro", exact: true });
+    await button.scrollIntoViewIfNeeded();
+    await button.click();
+    const box = page.getByRole("dialog", { name: "Suggest an intro" }).filter({ visible: true });
+    const job = box.getByRole("textbox", { name: "The job or industry you want" });
+    await expect(job).toBeFocused();
+    expect(await job.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+    await job.fill("Sustainability officer");
+    await box.getByRole("button", { name: "Write my lines" }).click();
+    const lines = box.getByRole("list", { name: "Lines to choose from" }).getByRole("button");
+    await expect(lines).toHaveCount(3);
+    const vw = page.viewportSize()!.width;
+    for (const b of [...(await lines.all()), box.getByRole("button", { name: "Write more" }), box.getByRole("button", { name: "Change the job or industry" })]) {
+      const r = (await b.boundingBox())!;
+      const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
+      expect(r.height, name).toBeGreaterThanOrEqual(35.5);
+      expect(r.x, name).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.width, name).toBeLessThanOrEqual(vw);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(vw);
+    await lines.first().click();
+    await expect(box).toHaveCount(0);
+    await expect.poll(async () => (await stateNow(page)).profile.bio).toBe("I used Python and Data cleaning for my Year 3 sustainability module.");
+    expect((await stateNow(page)).arrangement.aim).toBe("Sustainability officer");
+    await expect(button).toBeFocused();
+    await waitSaved(page);
   });
 });
 

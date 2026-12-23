@@ -1,0 +1,118 @@
+/* Suggest an intro and the field for the job or industry (app/(app)/portfolio/IntroPicker.tsx, decision 0042): app
+   chrome in Astryx's own tokens. The popover sits inside the page's intro, so the panel sets every piece of type a
+   look could hand down to it. */
+@layer components {
+  .pe-intro {
+    display: grid;
+    gap: var(--spacing-4);
+    width: 100%;
+    color: var(--color-text-primary);
+    font: var(--font-weight-normal) var(--font-size-base) / 1.5 var(--font-family-body);
+    letter-spacing: normal;
+    text-align: start;
+    text-transform: none;
+  }
+  .pe-aim {
+    display: grid;
+    gap: var(--spacing-4);
+  }
+  .pe-aim-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+  }
+  /* iOS zooms in on a field under 16px, and the popover's sheet on a phone is not one of the editor's (css/phone.css). */
+  @media (max-width: 47.99rem) and (pointer: coarse) {
+    .pe-aim input {
+      font-size: max(1rem, 16px);
+    }
+  }
+
+  .pe-intro-for {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+  }
+  .pe-intro-aim {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .pe-intro-aim strong {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  /* The lines: each row starts as tall as most lines of 14 words need (two rows of type and its edge, three on a phone), so little
+     or nothing moves as the words arrive. */
+  .pe-intro-lines {
+    display: grid;
+    gap: var(--spacing-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pe-intro-lines > li,
+  .pe-intro-line {
+    min-height: calc(2.8125rem + 2 * var(--spacing-3) + 0.375rem);
+  }
+  @media (width < 48rem) {
+    .pe-intro-lines > li,
+    .pe-intro-line {
+      min-height: calc(4.21875rem + 2 * var(--spacing-3) + 0.375rem);
+    }
+  }
+  .pe-intro-lines > li {
+    display: grid;
+    margin: 0;
+  }
+  .pe-intro-line {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    justify-content: flex-start;
+    padding: var(--spacing-3) var(--spacing-4);
+    border-color: var(--color-border);
+    border-radius: var(--radius-container);
+    text-align: start;
+    white-space: normal;
+  }
+  .pe-intro-line:is(:hover, :focus-visible) {
+    border-color: var(--color-border-emphasized);
+  }
+  .pe-intro-line > span {
+    width: 100%;
+  }
+  .pe-intro-words {
+    font: var(--font-weight-semibold) 1.125rem / 1.25 var(--font-family-heading);
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .pe-intro-room {
+    border-radius: var(--radius-container);
+  }
+  .pe-intro-room[data-empty] {
+    border: 1px solid var(--color-border);
+    background: var(--color-background-muted);
+  }
+
+  .pe-intro-foot {
+    min-height: var(--size-element-sm);
+  }
+  /* Two rows are kept for what is said over the lines. */
+  .pe-intro-note {
+    min-height: 2lh;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+  }
+  /* Empty while the field is asked: it takes no room, and stays there for a screen reader. */
+  .pe-intro[data-intro-panel="ask"] > .pe-intro-note {
+    position: absolute;
+    min-height: 0;
+  }
+  .pe-intro-note[data-error] {
+    color: var(--color-text-error);
+  }
+}

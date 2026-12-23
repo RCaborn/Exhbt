@@ -10,7 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
 import { portfolioUrl } from "@/lib/hosts";
 import { isJobLinkId, pickableExhbts } from "@/lib/job-links";
-import { INTRO_MAX_CHARS, INTRO_WORDS } from "@/lib/jobs/rank";
+import { INTRO_MAX_CHARS, INTRO_SAVE_WORDS } from "@/lib/jobs/limits";
 import { getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -35,7 +35,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: 
 const ERRORS: Record<string, string> = {
   plan: `Changing job links comes with ${PLAN_NAMES.max}. You can still turn this one off or delete it.`,
   limit: "You have as many live links as your plan allows. Turn another one off first.",
-  intro: `Keep the intro to about ${INTRO_WORDS} words.`,
+  intro: `Keep the intro to about ${INTRO_SAVE_WORDS} words.`,
 };
 
 /** One job link: the picks in order with their reasons, the intro, the address, on or off. */
@@ -225,7 +225,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
               key={link.intro}
               action={saveJobLinkIntro.bind(null, link.id)}
               initial={link.intro}
-              words={INTRO_WORDS}
+              words={INTRO_SAVE_WORDS}
               maxChars={INTRO_MAX_CHARS}
               canEdit={canEdit}
               saved={saved === "intro"}

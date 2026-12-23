@@ -39,7 +39,7 @@ export default async function RoadmapPage({
     notFound();
   }
 
-  if (!record.output) return <Generating id={id} role={record.input.targetRole} />;
+  if (!record.output) return <Generating id={id} role={record.input.targetRole} emailing={Boolean(record.pendingEmail)} />;
 
   const current = parseView(view);
   let projects: ProjectsState;

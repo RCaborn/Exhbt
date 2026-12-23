@@ -43,7 +43,6 @@ export default async function RoadmapIndex() {
   return (
     <Page
       title="Your roadmaps"
-      lead="One for each job you’ve looked at, newest first."
       measure="list"
       action={
         <Link href="/roadmap/saved" className="link font-semibold text-ink">

@@ -55,7 +55,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   return marketingMetadata("pricing", { description: pricingDescription(sell, maxExtra(sell)) });
 }
 
-const { free, premium, max } = ENTITLEMENTS;
+const { premium, max } = ENTITLEMENTS;
 
 /**
  * One treatment for every plan: an Astryx Card at its resting elevation, so it takes the theme's satin finish (decision
@@ -96,7 +96,7 @@ function Plans({ offer }: { offer: Offer }) {
           <Card className={CARD}>
             <h2 id="tier-free" className="text-[1.375rem]">{PLAN_NAMES.free}</h2>
             <p className="mt-2 text-[2.6rem] leading-none font-extrabold tracking-[-0.03em]">{PRICES.free}</p>
-            <p className="mt-3 text-graphite">Start here. No card, nothing to install. Anything you build stays private: publishing to a public address comes with {PLAN_NAMES.premium} and {PLAN_NAMES.max}.</p>
+            <p className="mt-3 text-graphite">No card needed. Anything you build stays private: publishing to a public address comes with {PLAN_NAMES.premium} and {PLAN_NAMES.max}.</p>
             <FeatureList items={marketingFeatures("free")} className="mt-5" />
             {offer === "closed" ? (
               // While nobody can pay, the way on from this page is to start free: an account (the sign-up page picks where it
@@ -128,8 +128,8 @@ function Plans({ offer }: { offer: Offer }) {
           featured
           summary={
             !sell || JOB_LINKS_LIVE
-              ? "A tailored link for every application, built from the job description."
-              : "Room for more exhbts, and a tailored link for every application when it arrives."
+              ? "Send each employer the exhbts that fit the job."
+              : "Room for more exhbts, and a custom link for every job when it arrives."
           }
           offer={offer}
         />
@@ -154,14 +154,6 @@ function Plans({ offer }: { offer: Offer }) {
       <section aria-labelledby="faq" className="mt-20 grid gap-12 border-t border-line pt-12 lg:grid-cols-[18rem_1fr]">
         <h2 id="faq" className="">Questions</h2>
         <dl className="max-w-2xl space-y-8">
-          <div>
-            <dt className="font-medium">What counts as a roadmap refresh?</dt>
-            <dd className="mt-1.5 text-graphite">
-              Building a new roadmap, for example for a different job or after your situation changes. {PLAN_NAMES.free}{" "}
-              includes {free.roadmapsPer30Days} {free.roadmapsPer30Days === 1 ? "refresh" : "refreshes"} a month.{" "}
-              {PLAN_NAMES.premium} includes {premium.roadmapsPer30Days} refreshes, and {PLAN_NAMES.max} includes {max.roadmapsPer30Days} refreshes.
-            </dd>
-          </div>
           <div>
             <dt className="font-medium">What&rsquo;s the difference between {PLAN_NAMES.premium} and {PLAN_NAMES.max}?</dt>
             <dd className="mt-1.5 text-graphite">

@@ -25,7 +25,7 @@ import { Tick } from "@/components/ui/Tick";
 // Minimal words on every step (Rory, 9 Nov 2026): a title, the fields, at most one short line.
 const STEPS = [
   { title: "What job do you want?", hint: "" },
-  { title: "Add your CV", hint: "It gives you the sharpest roadmap." },
+  { title: "Add your CV", hint: "We compare it with what the job asks for." },
   { title: "Where are you now?", hint: "" },
 ] as const;
 /** What the stepper calls each step: short, as the kit asks. The titles above are the questions. */

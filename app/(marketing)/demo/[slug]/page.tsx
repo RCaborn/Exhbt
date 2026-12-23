@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // Under the demo's entry (lib/seo.ts), so it is kept out of search as /demo is; the description still says, in search
   // results and link previews, what is real and what is made up.
   return marketingMetadata("demo", {
-    title: `${e.doc.title} (demo)`,
+    title: `${e.doc.title} (example)`,
     description: `Example: Alex McNeil is real; the project and numbers are made up. ${e.doc.summary}`,
     path: `/demo/${e.slug}`,
   });

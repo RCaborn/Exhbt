@@ -111,7 +111,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
       <PageSection id="current" title={<>Your plan: <span data-testid="current-plan">{PLAN_NAMES[plan]}</span></>}>
         <FeatureList items={planFeatures(plan === "institutional" ? "max" : plan)} />
-        {plan === "institutional" && <p className="mt-4 text-graphite">Your university&rsquo;s licence covers this. There&rsquo;s nothing to pay.</p>}
+        {plan === "institutional" && <p className="mt-4 text-graphite">Your university&rsquo;s licence covers this, so there&rsquo;s nothing to pay.</p>}
         {/* True whether or not they've cancelled: a plan cancelled in Stripe's billing page stays live to the period's end,
             and nothing stored here says it was cancelled (audit L21). */}
         {live?.renewsAt && (
