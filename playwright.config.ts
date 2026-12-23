@@ -6,7 +6,7 @@ const PORT = Number(process.env.E2E_PORT) || 3200;
 /**
  * E2E_BUILT=1 (`npm run test:e2e:built`, and CI) tests a finished build of the site: `next build` with the tests' own settings
  * (next.config.ts), then `next start`. The development server is quicker to start for one spec, and stays the default. For the
- * whole suite the build is quicker, since no page is compiled while a test waits, and it is closer to the live site: on 22 Dec 2026 a
+ * whole suite the build is quicker, since no page is compiled while a test waits, and it is closer to the live site: on 23 Dec 2026 a
  * fault that lost people's last change went live with every test green, because a development server hides that kind.
  * npm names the script it is running, so the script needs no setting of its own (Windows would write one differently).
  */
@@ -14,7 +14,7 @@ const BUILT = process.env.E2E_BUILT === "1" || process.env.npm_lifecycle_event =
 
 /*
  * Safari's engine (WebKit), for the edit-on-page editor's own specs and nothing else. The three projects are
- * listed only when E2E_WEBKIT is set, so a plain `playwright test`, and CI's twelve e2e groups, are the four
+ * listed only when E2E_WEBKIT is set, so a plain `playwright test`, and CI's e2e jobs, are the four
  * projects below and nothing more. .github/workflows/webkit.yml sets E2E_WEBKIT=1 on a runner that installs
  * WebKit. E2E_WEBKIT=chromium runs the same three projects (their sizes, pixel ratios and user agents) on
  * Chromium, for a machine with no WebKit: a test that fails there too fails on the size, not on the engine.
@@ -25,8 +25,9 @@ const BUILT = process.env.E2E_BUILT === "1" || process.env.npm_lifecycle_event =
  *    components/exhbt-editor/focus.ts), the one test in e2e/motion.spec.ts tagged @safari: with reduced motion
  *    asked for, nothing moves when a look is chosen on Home or After is pressed on the radar (decision 0035), and the
  *    two in e2e/example-parts.spec.ts tagged @safari: the outline sits on the part pointed to through Home's zoom, and
- *    the example exhbt is whole in print, under reduced motion, with its end on the screen and once past (0036), and the
- *    one in e2e/shell.spec.ts tagged @safari: the public bar's own links never move the page (0043).
+ *    the example exhbt is whole in print, under reduced motion, with its end on the screen and once past (0036), the
+ *    one in e2e/shell.spec.ts tagged @safari: the public bar's own links never move the page (0043), and the one in
+ *    e2e/typefaces.spec.ts tagged @safari: once our typefaces are here, the letters that stood in for them are never used.
  *  - `iphone`: Playwright's "iPhone 14" (390 by 664, a touch screen), on the touch project's specs.
  *  - `ipad`: Playwright's "iPad (gen 7)" (810 by 1080, a touch screen), on the tablet project's spec.
  * The first two also run e2e/*.webkit.ts: the tests of what only Safari does, which no other project's pattern matches.
@@ -48,9 +49,9 @@ const NOT_ON_WEBKIT: [name: RegExp, why: string][] = [
 const NOT_UNDER_SAFARI_FOCUS: [name: RegExp, why: string][] = [];
 const LEFT_OUT = [...NOT_ON_WEBKIT, ...(process.env.E2E_FOCUS === "safari" ? NOT_UNDER_SAFARI_FOCUS : [])].map(([name]) => name);
 const ONLY_WEBKIT = /[\\/][a-z-]+\.webkit\.ts$/;
-/** e2e/motion.spec.ts, e2e/example-parts.spec.ts and e2e/shell.spec.ts on Safari's engine: only their tests tagged @safari (a test's tags end the title it is matched by). */
-const MOTION = /[\\/](motion|example-parts|shell)\.spec\.ts$/;
-const MOTION_UNTAGGED = /(motion|example-parts|shell)\.spec\.ts (?!.*@safari\b)/;
+/** e2e/motion.spec.ts, example-parts.spec.ts, shell.spec.ts and typefaces.spec.ts on Safari's engine: only their tests tagged @safari (a test's tags end the title it is matched by). */
+const MOTION = /[\\/](motion|example-parts|shell|typefaces)\.spec\.ts$/;
+const MOTION_UNTAGGED = /(motion|example-parts|shell|typefaces)\.spec\.ts (?!.*@safari\b)/;
 /*
  * The one-page portfolio editor's specs (decision 0031; docs/briefs/portfolio-first). Its phone specs (the editor's,
  * and the job links' phone case, e2e/portfolio-joblinks-phone.spec.ts) run only on the phones; its arranging spec

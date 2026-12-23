@@ -1,49 +1,80 @@
-import { expect, test, type CDPSession, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-// Our two typefaces, and what is drawn until they arrive (app/typeface-stand-ins.css).
+// Our two typefaces, and the device's own letters that stand in for them until they arrive (app/typeface-stand-ins.css).
 
-const PAGES = ["/", "/pricing", "/demo", "/demo/power-demand", "/login"];
-
-/** Every heading and paragraph a person can see, with how tall it is and where it starts. */
+/** A page's text, whole: what each heading, sentence and link says, where it starts and how tall it is. */
 const words = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>("h1, h2, h3, p, li, button, a")]
+    [...document.querySelectorAll<HTMLElement>("h1, h2, h3, p, li, a, button")]
       .filter((e) => e.checkVisibility() && e.textContent?.trim())
       .map((e) => {
-        const b = e.getBoundingClientRect();
-        return { text: e.textContent!.trim().slice(0, 40), y: Math.round(b.y + scrollY), h: Math.round(b.height) };
+        const box = e.getBoundingClientRect();
+        return { text: e.textContent!.trim().slice(0, 40), y: Math.round(box.y + scrollY), tall: Math.round(box.height) };
       }),
   );
 
-/** The fonts the browser really drew an element's letters with. */
-async function drawnWith(cdp: CDPSession, selector: string): Promise<string[]> {
-  const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
-  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
-  const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
-  return fonts.map((f) => f.familyName.replace(/ \d+pt.*$/, ""));
+/** Hold the typefaces' files back, as a slow connection does. `come()` lets them through; `asked()` counts them. */
+async function hold(page: Page) {
+  let come!: () => void;
+  let asked = 0;
+  const held = new Promise<void>((done) => (come = done));
+  await page.route(/\.woff2?(\?|$)/, async (route) => {
+    asked++;
+    await held;
+    await route.continue();
+  });
+  return { come, asked: () => asked };
 }
 
-for (const path of PAGES)
-  test(`${path}: the page is as tall before the typefaces arrive as after, and then drawn in them`, async ({ page }) => {
-    let let_go!: () => void;
-    const held = new Promise<void>((done) => (let_go = done));
-    let asked = 0;
-    await page.route(/\.woff2?(\?|$)/, async (route) => {
-      asked++;
-      await held;
-      await route.continue();
+const drawn = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
+
+for (const [size, width, height] of [["laptop", 1440, 900], ["phone", 390, 844]] as const)
+  for (const path of ["/", "/pricing", "/demo", "/demo/power-demand", "/login"])
+    test(`${path} on a ${size}: nothing on the first screen moves when the typefaces arrive`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const files = await hold(page);
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("h1").first()).toBeVisible();
+      await expect.poll(files.asked, "the page asks for its typefaces").toBeGreaterThan(1);
+      const before = await words(page);
+      files.come();
+      await drawn(page);
+      const after = await words(page);
+      expect(after.map((w) => w.text), "the same words, before and after").toEqual(before.map((w) => w.text));
+      const moved = after.map((w, i) => ({ ...w, was: before[i]! })).filter((w) => w.y < height && (Math.abs(w.y - w.was.y) > 4 || Math.abs(w.tall - w.was.tall) > 4));
+      expect(moved, "moved, or changed height").toEqual([]);
     });
-    await page.goto(path, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("h1").first()).toBeVisible();
-    await expect.poll(() => asked, "the page asks for its typefaces").toBeGreaterThan(1);
-    const before = await words(page);
-    let_go();
-    await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
-    const after = await words(page);
-    const moved = after.map((a, i) => ({ ...a, from: before[i]?.y ?? -1, was: before[i]?.h ?? -1 })).filter((a) => Math.abs(a.y - a.from) > 2 || Math.abs(a.h - a.was) > 2);
-    console.log(`TYPE ${test.info().project.name} ${path}: ${after.length} pieces, ${moved.length} moved or changed height; ${JSON.stringify(moved.slice(0, 5))}`);
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("DOM.enable");
-    await cdp.send("CSS.enable");
-    expect(await drawnWith(cdp, "h1")).toEqual(["Bricolage Grotesque"]);
-  });
+
+// A browser asks the rule declared last first. Were the stand-ins ever to come after the real ones, they would be used for good.
+test("once the typefaces are here, every word is drawn in them", { tag: "@safari" }, async ({ page }) => {
+  const urls: string[] = [];
+  page.on("request", (r) => void (/\.woff2(\?|$)/.test(r.url()) && urls.push(r.url())));
+  await page.goto("/pricing");
+  await drawn(page);
+  const faces = [
+    { family: "Bricolage Grotesque Variable", weight: "600", file: /bricolage-grotesque-latin-opsz-normal/ },
+    { family: "Inter", weight: "400", file: /inter-latin-400-normal/ },
+    { family: "Inter", weight: "500", file: /inter-latin-500-normal/ },
+    { family: "Inter", weight: "600", file: /inter-latin-600-normal/ },
+  ].map(({ file, ...face }) => ({ ...face, url: urls.find((u) => file.test(u)) }));
+  expect(faces.filter((f) => !f.url), "files this page never asked for").toEqual([]);
+  const widths = await page.evaluate(async (faces) => {
+    const wide = (family: string, weight: string) => {
+      const line = document.createElement("span");
+      line.textContent = "Could a small charity plan its volunteer shifts from its own records?";
+      line.style.cssText = `position:absolute;white-space:nowrap;font:${weight} 32px "${family}"`;
+      document.body.append(line);
+      const width = line.getBoundingClientRect().width;
+      line.remove();
+      return width;
+    };
+    const seen: { face: string; page: number; file: number }[] = [];
+    for (const [i, { family, weight, url }] of faces.entries()) {
+      // The same file under a name of its own: how wide the line is when it is surely drawn in it.
+      document.fonts.add(await new FontFace(`Sure ${i}`, `url("${url}")`, { weight: "200 800" }).load());
+      seen.push({ face: `${family} ${weight}`, page: wide(family, weight), file: wide(`Sure ${i}`, weight) });
+    }
+    return seen;
+  }, faces);
+  for (const w of widths) expect(Math.abs(w.page - w.file), `${w.face}: ${w.page}px on the page, ${w.file}px in its own file`).toBeLessThan(0.5);
+});
