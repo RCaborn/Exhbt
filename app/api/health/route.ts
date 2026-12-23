@@ -4,6 +4,7 @@ import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/mode
 import { editorForEveryone } from "@/lib/editor-kind-server";
 import { googleLoginAnswer } from "@/lib/google-login-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
+import { startSwitch } from "@/lib/start-switch-server";
 import { priceAgreement, type PriceAgreement } from "@/lib/payments";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/store";
 import { isStripeConfigured, priceForPlan, stripe, PAID_PLANS, type PaidPlan } from "@/lib/stripe";
@@ -136,6 +137,9 @@ export async function GET(req: Request) {
   // ?only=editor does.
   const portfolio = await portfolioKindForEveryone();
   if (only === "portfolio") return NextResponse.json({ portfolio }, { headers: { "Cache-Control": "no-store" } });
+  // Where the start at /build stands (lib/start-switch.ts): "off", "quiet" or "on". ?only=start answers at once.
+  const start = await startSwitch();
+  if (only === "start") return NextResponse.json({ start }, { headers: { "Cache-Control": "no-store" } });
   const settings: Record<string, boolean> = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
   // Read under either name (lib/ai/model.ts).
   settings[ANTHROPIC_API_KEYS_ENV] = Boolean(anthropicApiKey());
@@ -160,7 +164,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

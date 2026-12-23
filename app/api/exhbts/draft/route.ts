@@ -7,6 +7,7 @@ import { getCurrentUser, type SessionUser } from "@/lib/auth";
 import { countFromConnection, giveBack } from "@/lib/connection-limit";
 import { editorKind } from "@/lib/editor-kind-server";
 import { saveAiVersion, saveDraftSource } from "@/lib/draft-tools";
+import { signedFileUrl } from "@/lib/files";
 import { draftVerdict } from "@/lib/drafting";
 import { aiVersionOf } from "@/lib/exhbt/draft-blocks";
 import { safeHref } from "@/lib/exhbt/blocks";
@@ -15,7 +16,7 @@ import { misquoted, normaliseNumber, unverifiedNumbers } from "@/lib/exhbt/verif
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { getPlan } from "@/lib/plan";
-import { DRAFTS_FROM_CONNECTION } from "@/lib/start-account";
+import { countsOnConnection, DRAFTS_FROM_CONNECTION } from "@/lib/start-account";
 import { holdBuild, isBuildId, projectOf, releaseBuild, START_CALL, startDraft } from "@/lib/start-draft";
 import { startOpen } from "@/lib/start-switch-server";
 import type { DraftRefusal } from "@/lib/start-types";
@@ -71,7 +72,12 @@ export async function POST(req: Request) {
   try {
     // Asked with the hold in hand: a try that was still writing a moment ago has finished, or been given up.
     const made = await projectOf(user.id, buildId);
-    if (made) return NextResponse.json(startDraft(made.id, made.doc, made.formatReason));
+    if (made) {
+      const said = startDraft(made.id, made.doc, made.formatReason);
+      // By now the picture picked from their file may be its figure, and the page that asks again has to draw it.
+      const { figure } = said.home;
+      return NextResponse.json(figure.kind === "image" ? { ...said, home: { ...said.home, imageUrl: await signedFileUrl(figure.fileId, user.id) } } : said);
+    }
     return await draft(parsed.data, user, buildId);
   } finally {
     await releaseBuild(user.id, hold);
@@ -98,7 +104,7 @@ async function draft(body: z.infer<typeof Body>, user: SessionUser, buildId?: st
 
   if (await tooManyFailures("exhbt_draft", { userId: user.id })) return fail(TOO_MANY_FAILURES, 429, why("failures"));
   // Accounts are cheap to make, so on Free the start's drafts are counted by connection as well as by person.
-  const begun = buildId && (await getPlan(user.id)) === "free" ? await countFromConnection("draft_started") : undefined;
+  const begun = buildId && (await countsOnConnection(user.id, (await getPlan(user.id)) === "free")) ? await countFromConnection("draft_started") : undefined;
   if (begun === null) {
     return fail(`${DRAFTS_FROM_CONNECTION}${fileIds.length ? " Your file is saved." : ""} Try again tomorrow.`, 429, why("connection"));
   }

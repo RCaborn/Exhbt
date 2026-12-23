@@ -1,0 +1,852 @@
+/*
+ * Their work on the start (decision 0045): the list of files, what hangs in the frames, the build and the finished page.
+ * The sheet, the page and the frames themselves are start.css. Everything here is under .start, so it reaches no other page.
+ */
+
+/* ── Adding work ────────────────────────────────────────────────────────────────────────────────────────── */
+.start .start-zone {
+  display: none;
+}
+.start .start-hint + .start-hint {
+  margin-top: 4px;
+}
+.start .start-files {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.start .start-file {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 0 10px;
+  align-items: center;
+  min-height: 62px;
+  padding: 6px 4px 6px 8px;
+  border-radius: 16px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px rgb(14 15 18 / 0.14);
+}
+.start .start-file b {
+  display: block;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.start .start-file small {
+  display: block;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--color-graphite);
+  overflow-wrap: anywhere;
+}
+.start .start-file[data-status="bad"] small {
+  color: var(--color-error);
+}
+.start .start-thumb {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 50px;
+  border-radius: 7px;
+  background: var(--color-surface) center top / cover no-repeat;
+  box-shadow:
+    0 0 0 1px var(--color-line),
+    0 4px 8px -4px rgb(14 15 18 / 0.3);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-graphite);
+}
+/* A file being read has a line that runs along under its name. */
+.start .start-reading {
+  display: block;
+  position: relative;
+  height: 3px;
+  margin-top: 5px;
+  border-radius: 3px;
+  background: var(--color-line);
+  overflow: hidden;
+}
+.start .start-reading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: 3px;
+  background: var(--color-jade);
+  animation: start-read 1.1s ease-in-out infinite alternate;
+}
+@keyframes start-read {
+  to {
+    transform: translateX(150%);
+  }
+}
+.start .start-consent {
+  grid-column: 1 / -1;
+  padding: 8px 4px 6px 0;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--color-graphite);
+}
+.start .start-consent p {
+  margin-bottom: 8px;
+}
+.start .start-another {
+  display: flex;
+  justify-content: center;
+}
+.start .start-another .start-link {
+  width: 100%;
+  min-height: 44px;
+}
+.start .start-veil {
+  position: fixed;
+  z-index: 60;
+  inset: 14px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--color-jade);
+  border-radius: 32px;
+  background: rgb(245 246 247 / 0.86);
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  pointer-events: none;
+}
+
+/* ── What hangs in a frame ──────────────────────────────────────────────────────────────────────────────── */
+.start .start-piece {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--color-surface);
+  box-shadow:
+    0 0 0 1px #dfe1e4,
+    0 1px 2px rgb(14 15 18 / 0.06),
+    0 16px 26px -16px rgb(14 15 18 / 0.34);
+  transform-origin: 50% -12.5px;
+}
+.start .start-wire {
+  position: absolute;
+  left: 50%;
+  top: -18px;
+  width: 72px;
+  height: 19px;
+  margin-left: -36px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 1;
+}
+.start .start-wire circle {
+  fill: var(--color-ink);
+  stroke: none;
+}
+.start .start-piece h3 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex: none;
+  font-size: 18px;
+  line-height: 22px;
+}
+.start [data-frame="main"] .start-piece h3 {
+  font-size: 20px;
+  line-height: 24px;
+}
+.start .start-piece > p {
+  flex: none;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--color-graphite);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.start .start-piece[data-move="wait"] {
+  visibility: hidden;
+}
+/* It falls onto its wire, tilted, swings once and is still. */
+.start .start-piece[data-move="drop"] {
+  z-index: 3;
+  animation: start-hang 0.84s 1 backwards;
+  will-change: transform, opacity;
+}
+.start .start-piece[data-move="settle"] {
+  animation: start-settle 0.56s 1;
+}
+@keyframes start-hang {
+  0% {
+    opacity: 0;
+    transform: translateY(-54px) rotate(var(--tilt));
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  14% {
+    opacity: 1;
+  }
+  34% {
+    transform: translateY(0) rotate(var(--tilt));
+    animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1);
+  }
+  66% {
+    transform: rotate(calc(var(--tilt) * -0.42));
+    animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes start-settle {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: rotate(var(--tilt));
+  }
+  66% {
+    transform: rotate(calc(var(--tilt) * -0.42));
+  }
+}
+/* Their file, and the marks on the numbers found in it. */
+.start .start-paper {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: -12px -12px 10px;
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 18px 18px 0 0;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.start .start-strip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  transform-origin: 0 0;
+  transition: transform 0.42s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.start .start-strip[data-still] {
+  transition: none;
+}
+.start .start-leaf {
+  position: relative;
+  width: 100%;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface) center top / 100% auto no-repeat;
+}
+.start .start-leaf i {
+  position: absolute;
+  box-sizing: content-box;
+  margin: -0.2% -0.5%;
+  padding: 0.2% 0.5%;
+  border-radius: 4px;
+  background: rgb(79 233 180 / 0.55);
+  mix-blend-mode: multiply;
+  transform-origin: 0 50%;
+  animation: start-found 0.2s ease-out backwards;
+}
+@keyframes start-found {
+  from {
+    transform: scaleX(0.1);
+  }
+}
+/* The page folding away to the corner of the graph. */
+.start .start-peel {
+  position: absolute;
+  z-index: 4;
+  border-radius: 18px 18px 0 0;
+  background: var(--color-surface) center top / cover no-repeat;
+  box-shadow:
+    0 0 0 1px #dfe1e4,
+    0 10px 20px -10px rgb(14 15 18 / 0.4);
+  transform-origin: 0 0;
+}
+/* The project's own graph. While the dots fly only the card is there, and the graph comes in as they land. */
+.start .start-graph {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.start .start-graph,
+.start .start-lead > :is(h3, p) {
+  transition: opacity 0.24s;
+}
+.start .start-lead[data-move="fly"] > :is(.start-graph, h3, p) {
+  opacity: 0;
+}
+.start .start-lead[data-move="fly"]:not([data-cornered]) > .start-from {
+  visibility: hidden;
+}
+.start .start-graph > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.start .start-fit {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.start .start-fit > div {
+  position: absolute;
+  left: 0;
+  transform-origin: 0 0;
+}
+/* The piece has the graph's title under it. */
+.start .start-fit figcaption > span:first-child {
+  display: none;
+}
+.start .start-lead:has(.start-from) > :is(h3, p) {
+  padding-right: 52px;
+}
+.start .start-from {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 40px;
+  height: 52px;
+  border-radius: 6px;
+  background: var(--color-surface) center top / cover no-repeat;
+  box-shadow:
+    0 0 0 1px #dfe1e4,
+    0 6px 10px -6px rgb(14 15 18 / 0.4);
+}
+.start .start-from span {
+  display: none;
+}
+.start .start-second .start-graph {
+  margin: -12px -12px 8px;
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 18px 18px 0 0;
+}
+.start .start-second .start-graph > img {
+  padding: 6px;
+}
+.start .start-steps {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  height: 100%;
+  margin: 0 0 8px;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+.start .start-steps::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 9px;
+  bottom: 9px;
+  width: 1px;
+  background: #2fc797;
+}
+.start .start-steps li {
+  position: relative;
+  flex: none;
+  padding-left: 18px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.start .start-steps li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4.5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2fc797;
+}
+.start .start-steps li:last-child::before {
+  background: var(--color-jade);
+}
+.start [data-frame="main"] .start-steps li {
+  font-size: 16px;
+  line-height: 21px;
+}
+.start [data-frame="main"] .start-steps li::before {
+  top: 6px;
+}
+.start .start-tile {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  width: 40px;
+  height: 52px;
+  border-radius: 6px;
+  background: var(--color-surface) center top / cover no-repeat;
+  box-shadow:
+    0 0 0 1px #dfe1e4,
+    0 8px 12px -7px rgb(14 15 18 / 0.45);
+  rotate: 4deg;
+}
+
+/* ── The intro, and what the project says ───────────────────────────────────────────────────────────────── */
+.start .start-line > p {
+  font-size: 17px;
+  line-height: 24px;
+}
+.start .start-line-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.start .start-below {
+  display: grid;
+  gap: 30px;
+  width: 100%;
+  max-width: 1056px;
+  margin: 44px auto 0;
+  padding-inline: 18px;
+}
+.start .start-below h2 {
+  font-size: 27px;
+  line-height: 31px;
+}
+.start .start-below p {
+  margin-top: 10px;
+  font-size: 17px;
+  line-height: 25px;
+  color: var(--color-graphite);
+}
+.start .start-below ul {
+  margin: 12px 0 0;
+  padding: 0;
+  border-top: 1.5px solid var(--color-ink);
+  list-style: none;
+}
+.start .start-below li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 17px;
+  line-height: 24px;
+}
+.start .start-below li:last-child {
+  border-bottom: 0;
+}
+/* On the finished page an empty frame is taken down. */
+.start-wall:has(.start-below) .start-frame:not(:has([data-piece])) {
+  display: none;
+}
+.start-wall:has(.start-below) .start-hang:not(:has([data-frame="left"] [data-piece])) [data-frame="right"],
+.start-wall:has(.start-below) .start-hang:not(:has([data-frame="right"] [data-piece])) [data-frame="left"] {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 1024px) {
+  /* The one that is left stands the height of the main piece, and its steps have room to run on. */
+  .start-wall:has(.start-below) .start-hang:not(:has([data-frame="left"] [data-piece])) [data-frame="right"],
+  .start-wall:has(.start-below) .start-hang:not(:has([data-frame="right"] [data-piece])) [data-frame="left"] {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .start-wall:has(.start-below) .start-hang:not(:has([data-frame="left"] [data-piece])) [data-frame="right"] .start-steps li {
+    font-size: 16px;
+    line-height: 21px;
+    white-space: normal;
+  }
+  .start-wall:has(.start-below) .start-hang:not(:has([data-frame="left"] [data-piece])) [data-frame="right"] .start-steps li::before {
+    top: 6px;
+  }
+}
+
+/* ── The build ──────────────────────────────────────────────────────────────────────────────────────────── */
+.start .start-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  margin-top: 2px;
+  font-size: 15px;
+  color: var(--color-graphite);
+}
+.start .start-now[data-idle] {
+  visibility: hidden;
+}
+.start .start-now svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.start .start-now span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.start .start-spin {
+  fill: none;
+  stroke: var(--color-graphite);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  animation: start-spin 0.8s linear infinite;
+}
+@keyframes start-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.start .start-tube {
+  height: 14px;
+  margin-top: 9px;
+  padding: 3px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.5);
+  box-shadow:
+    inset 0 0 0 1px rgb(14 15 18 / 0.12),
+    inset 0 1px 2px rgb(14 15 18 / 0.1);
+  overflow: hidden;
+}
+.start .start-tube i {
+  display: block;
+  height: 8px;
+  border-radius: 99px;
+  background: linear-gradient(#8bf5d3, #4fe9b4 55%, #35d6a0);
+  transition: translate 0.4s cubic-bezier(0.2, 0, 0, 1);
+}
+.start .start-log {
+  height: 50px;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow: hidden auto;
+  border-radius: 6px;
+  list-style: none;
+  scrollbar-width: none;
+}
+.start .start-log li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 25px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.start .start-log li > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* What went wrong is said whole. */
+.start .start-log li[data-bad] > span:last-child,
+.start .start-log li[data-line="figure"] > span:last-child {
+  white-space: normal;
+}
+.start .start-log svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.start .start-mark {
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  border: 1.5px solid var(--color-error);
+  border-radius: 50%;
+  color: var(--color-error);
+}
+.start .start-mark::before {
+  content: "";
+  width: 1.5px;
+  height: 7px;
+  background: currentColor;
+}
+.start .start-log .start-pop {
+  animation: start-pop 0.28s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+@keyframes start-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* ── What’s next ────────────────────────────────────────────────────────────────────────────────────────── */
+.start .start-nexts {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.start .start-next {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 16px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 7px 14px 8px;
+  border-radius: 18px;
+  text-align: left;
+  white-space: normal;
+}
+.start .start-next[data-plain] {
+  grid-template-columns: minmax(0, 1fr) 16px;
+}
+.start .start-next b {
+  display: block;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.start .start-next small {
+  display: block;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--color-graphite);
+}
+.start .start-ring {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.start i.start-ring {
+  box-shadow: inset 0 0 0 1.5px var(--color-slate);
+}
+
+/* ── Widths ─────────────────────────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 389px) {
+  .start .start-steps li {
+    padding-left: 15px;
+    font-size: 13px;
+  }
+  /* The two ways on stay on one line, and what is done is said whole. */
+  .start .start-line-ways {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .start .start-line-ways .start-pill {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  .start .start-log li {
+    gap: 6px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 359px) {
+  .start .start-piece {
+    padding: 10px;
+  }
+  .start .start-paper {
+    margin: -10px -10px 8px;
+  }
+  .start .start-piece h3 {
+    font-size: 16px;
+    line-height: 20px;
+  }
+  .start [data-frame="main"] .start-piece h3 {
+    font-size: 18px;
+    line-height: 22px;
+  }
+}
+@media (min-width: 700px) {
+  .start .start-piece {
+    padding: 16px 18px;
+  }
+  .start .start-paper {
+    margin: -16px -18px 12px;
+  }
+  .start .start-second .start-graph {
+    margin: -16px -18px 10px;
+  }
+  .start .start-piece h3 {
+    font-size: 20px;
+    line-height: 24px;
+  }
+  .start [data-frame="main"] .start-piece h3 {
+    font-size: 24px;
+    line-height: 28px;
+  }
+  .start .start-from {
+    right: 18px;
+    bottom: 16px;
+  }
+  .start .start-from span {
+    position: absolute;
+    right: 52px;
+    bottom: 0;
+    display: block;
+    font-size: 14px;
+    line-height: 18px;
+    color: var(--color-graphite);
+    white-space: nowrap;
+  }
+  .start .start-lead:has(.start-from) > :is(h3, p) {
+    padding-right: 128px;
+  }
+  .start .start-line > p {
+    max-width: 62ch;
+    font-size: 18px;
+    line-height: 26px;
+  }
+  .start .start-below {
+    grid-template-columns: 1fr 1fr;
+    gap: 34px 44px;
+    padding-inline: 24px;
+  }
+  .start .start-below > div:first-child {
+    grid-column: 1 / -1;
+    max-width: 72ch;
+  }
+  .start .start-below h2 {
+    font-size: 32px;
+    line-height: 36px;
+  }
+  .start .start-sheet[data-shape="wide"] .start-nexts {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .start .start-sheet[data-shape="wide"] .start-nexts[data-n="4"] {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .start .start-sheet:is([data-shape="wide"], [data-shape="end"]) .start-next {
+    min-height: 70px;
+  }
+}
+@media (min-width: 1024px) {
+  .start .start-zone {
+    display: grid;
+    gap: 4px;
+    place-items: center;
+    align-content: center;
+    min-height: 128px;
+    margin-top: 14px;
+    padding: 16px;
+    border: 1.5px dashed #85888e;
+    border-radius: 18px;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .start .start-zone .start-small {
+    font-weight: 400;
+  }
+  .start .start-zone ~ .start-hint {
+    margin-top: 10px;
+  }
+  .start .start-kinds {
+    display: none;
+  }
+  .start .start-piece {
+    padding: 14px 16px;
+  }
+  .start .start-paper {
+    margin: -14px -16px 12px;
+  }
+  .start .start-second .start-graph {
+    margin: -14px -16px 10px;
+  }
+  /* The file ends where the sheet begins, and takes its whole frame when the sheet lies down for the build. */
+  .start [data-frame="main"] .start-filed {
+    right: 0;
+    transition: right 0.32s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  .start-wall:not([data-built]) [data-frame="main"] .start-filed {
+    right: var(--under);
+  }
+}
+/* The sheet stands beside the page there, so the file never leaves its frame. */
+@media (min-width: 1024px), (min-width: 640px) and (max-height: 520px) {
+  .start .start-tile {
+    display: none;
+  }
+}
+/* The dock lies flat on a laptop and on a phone on its side: the heading and what is happening on one line. */
+@media (min-width: 1024px), (min-width: 640px) and (max-height: 520px) {
+  .start .start-sheet[data-shape="dock"] .start-form {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 24px;
+    align-items: baseline;
+  }
+  .start .start-sheet[data-shape="dock"] :is(.start-mid, .start-mid > div) {
+    display: contents;
+  }
+  .start .start-now {
+    margin: 0;
+  }
+  .start :is(.start-tube, .start-log),
+  .start .start-sheet[data-shape="dock"] :is(.start-alert, .start-foot) {
+    grid-column: 1 / -1;
+  }
+  .start .start-sheet[data-shape="dock"] .start-pair .astryx-button {
+    width: auto;
+    min-width: 180px;
+  }
+  .start .start-sheet[data-shape="dock"] .start-foot {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+  .start .start-log {
+    display: flex;
+    flex-flow: row wrap;
+    align-content: flex-start;
+    gap: 0 28px;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) and (max-height: 520px) {
+  .start-wall:not([data-built]) [data-frame="main"] .start-filed {
+    right: calc(50vw - 14px);
+  }
+  .start .start-tube {
+    margin-block: 8px 0;
+  }
+  .start .start-log {
+    height: 46px;
+    margin-top: 6px;
+  }
+}
+
+/* Nothing falls, swings, pans or turns: each thing is simply there. The spinner stands still and the words beside it say what is happening. */
+@media (prefers-reduced-motion: reduce) {
+  .start :is(.start-piece, .start-leaf i, .start-spin, .start-pop, .start-reading::before) {
+    animation: none;
+  }
+  .start :is(.start-strip, .start-graph, .start-lead > *, .start-filed, .start-tube i) {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .start :is(.start-piece, .start-file, .start-from, .start-tile, .start-tube, .start-thumb) {
+    border: 1px solid;
+  }
+  .start :is(.start-graph, .start-paper, .start-from, .start-tile, .start-peel, .start-thumb, .start-tube i, .start-steps li::before, .start-steps::before, .start-reading::before) {
+    forced-color-adjust: none;
+  }
+  .start .start-graph {
+    background: #fff;
+    color: #0e0f12;
+  }
+}

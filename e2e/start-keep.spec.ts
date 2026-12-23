@@ -42,7 +42,7 @@ async function open(page: Page, owner: string | null = null, before?: () => void
     // Only a name is let through, as cleanStart lets through only what it lists.
     window.k = window.keep.openKeep((raw) => (raw && typeof (raw as State).name === "string" ? { name: (raw as State).name } : null), who);
     window.heard = [];
-    window.k.watch({ moved: () => window.heard.push("moved"), cleared: () => window.heard.push("cleared") });
+    window.k.watch({ moved: () => window.heard.push("moved"), cleared: () => window.heard.push("cleared"), out: () => window.heard.push("out") });
   }, owner);
 }
 const read = (page: Page) => page.evaluate(() => window.k.read()?.name ?? null);
@@ -116,6 +116,51 @@ test("someone else signing in takes it out; signing in, or out, as the same pers
   await expect.poll(() => fileText(page, "a")).toBeNull();
 });
 
+test("a copy written before anybody signed in is nobody's until it is written again by whoever is", async ({ page }) => {
+  const ours = () => page.evaluate(() => window.k.ours());
+  await open(page);
+  await write(page, "Priya");
+  expect(await ours()).toBe(false);
+  await open(page, "sam-id");
+  expect(await read(page)).toBe("Priya");
+  expect(await ours()).toBe(false);
+  // Using this tab reads it, and doesn't make it theirs.
+  await page.evaluate(() => window.k.takeOver());
+  expect(await ours()).toBe(false);
+  await write(page, "Sam");
+  expect(await ours()).toBe(true);
+});
+
+test("logging out in one tab is heard in the others, with or without a copy", async ({ page, context }) => {
+  for (const wrote of [true, false]) {
+    await open(page, "priya-id");
+    await read(page);
+    if (wrote) await write(page, "Priya");
+    const other = await context.newPage();
+    await open(other);
+    // As Log out does: every key of ours goes (forgetBrowserCopies).
+    await other.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("exhbt-")).forEach((k) => localStorage.removeItem(k)));
+    await expect.poll(() => page.evaluate(() => window.heard)).toContain("out");
+    await other.close();
+  }
+});
+
+test("a browser that won't keep a File keeps its bytes, and one that keeps nothing says so", async ({ page }) => {
+  await open(page, null, () => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (v, k) {
+      if ((window as unknown as { none?: boolean }).none || v instanceof Blob) throw new DOMException("Error preparing Blob/File data to be stored in object store", "UnknownError");
+      return put.call(this, v, k);
+    };
+  });
+  expect(await page.evaluate(() => window.files.holdsFiles())).toBe(true);
+  expect(await putFile(page, "a")).toBe(true);
+  expect(await fileText(page, "a")).toBe("words in it");
+  await page.evaluate(() => void ((window as unknown as { none: boolean }).none = true));
+  expect(await page.evaluate(() => window.files.holdsFiles())).toBe(false);
+  expect(await putFile(page, "b")).toBe(false);
+});
+
 test("two tabs: the newer one stops the older, which writes nothing until Use this tab. Clearing one clears both", async ({ page, context }) => {
   await open(page);
   await write(page, "Priya");
@@ -142,6 +187,18 @@ test("two tabs: the newer one stops the older, which writes nothing until Use th
   await expect.poll(() => page.evaluate(() => window.heard)).toEqual(["moved", "cleared", "cleared"]);
   expect(await write(page, "Ghost")).toBe("cleared");
   expect(await page.evaluate(() => localStorage.getItem("exhbt-build-v1"))).toBeNull();
+});
+
+test("a tab that was only opened, and writes back the answers it found, doesn't stop the one at work", async ({ page, context }) => {
+  await open(page);
+  await write(page, "Priya");
+  const other = await context.newPage();
+  await open(other);
+  expect(await read(other)).toBe("Priya");
+  expect(await other.evaluate(() => window.k.write({ name: "Priya" } as State))).toBe("kept");
+  expect(await page.evaluate(() => window.k.write({ name: "Priya S" } as State))).toBe("kept");
+  expect(await other.evaluate(() => window.k.write({ name: "Priya" } as State))).toBe("moved");
+  await other.close();
 });
 
 test("the clock going back doesn't let an older tab win", async ({ page, context }) => {
