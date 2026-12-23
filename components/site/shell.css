@@ -131,6 +131,15 @@
     gap: var(--spacing-4);
     white-space: nowrap;
   }
+  /* The narrowest phones, and a page zoomed to 400%: room for the whole logo beside Menu and Account. */
+  @media (width < 22.5rem) {
+    .site-nav-end {
+      gap: var(--spacing-2);
+    }
+    .site-nav-end .astryx-button {
+      padding-inline: var(--spacing-2);
+    }
+  }
 
   /* The phone drawer's calls to action, under its links. */
   .site-drawer-actions {

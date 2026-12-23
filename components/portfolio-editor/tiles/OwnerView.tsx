@@ -4,17 +4,21 @@ import { Eye, Plus } from "lucide-react";
 import type { AddRoom, OwnerOnlyExhbt, PortfolioData } from "@/app/(app)/portfolio/load";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import type { HomeOwnerPlace } from "@/components/portfolio/home-ctx";
-import { bandButtonClass, ROWS, WorkRow, WRAP } from "@/components/portfolio/PortfolioHome";
+import { bandButtonClass, ProjectCard, ROWS, WorkRow, WRAP } from "@/components/portfolio/PortfolioHome";
+import { START_FROM_FOLDER } from "@/lib/add-exhbt";
+import { CHECK_HASH } from "@/lib/exhbt/numbers";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { lookOf } from "../home-props";
 import { W } from "../sections/words";
+import { DraftBadge, draftLink, draftState } from "./DraftBadge";
 import { arrangedOf } from "./order";
 
 /*
  * What only the owner sees on the page (brief F, steps 6 to 9), all in the person's own look, since it
  * sits in the page's flow (decision 0031, "What the editing page adds that takes room", 3 and 4):
  *  - "band": the look's own button, "Add an exhbt", in the vision's button row (the page draws the band
- *    and "Your best project goes here" itself);
+ *    and "Your best project goes here" itself), then, while the folder import is on (decision 0048), a
+ *    quieter link to it: second, because the first-run strip puts the focus on the band's first link;
  *  - "work-end": the owner-only tiles (a draft, an exhbt over the plan's limit), the Add tile and the
  *    hidden row, as <li>s, the last children of the work's list;
  *  - "page-end": the same after the last section, when More of my work is off the page, with "Add a
@@ -31,6 +35,8 @@ export type OwnerViewProps = {
   cta: PortfolioTheme["treatment"]["cta"];
   treatment: PortfolioTheme["treatment"]["work"];
   room: AddRoom;
+  /** An empty exhbt also offers to start from a folder (PortfolioData's `folder`). */
+  folder: boolean;
   isPublic: boolean;
   /** The address said `?full=1`. */
   full: boolean;
@@ -47,7 +53,8 @@ export type OwnerViewProps = {
 };
 
 export function OwnerView(p: OwnerViewProps): ReactNode {
-  if (p.where === "band") return <VisionButton room={p.room} cta={p.cta} />;
+  // With the plan full of drafts from a folder, the Add tile under them says so; the band doesn't say it too.
+  if (p.where === "band") return p.room.ok || !p.ownerOnly.some((e) => e.left) ? <VisionButton room={p.room} cta={p.cta} folder={p.folder} /> : null;
   const shape = p.treatment === "cards" ? "card" : "row";
   if (p.where === "work-end") return <Parts {...p} shape={shape} list={false} />;
   return (
@@ -73,6 +80,7 @@ export function OwnerPartsStill({ where, data, state }: { where: HomeOwnerPlace;
       cta={look.treatment.cta}
       treatment={look.treatment.work}
       room={data.addRoom}
+      folder={data.folder}
       isPublic={plan.isPublic}
       full={false}
       ownerOnly={data.ownerOnly}
@@ -84,12 +92,24 @@ export function OwnerPartsStill({ where, data, state }: { where: HomeOwnerPlace;
 }
 
 /** The look's own button in the vision: does what the Add tile does (to /exhbts/new, the chooser). */
-function VisionButton({ room, cta }: { room: AddRoom; cta: PortfolioTheme["treatment"]["cta"] }): ReactNode {
+function VisionButton({ room, cta, folder }: { room: AddRoom; cta: PortfolioTheme["treatment"]["cta"]; folder: boolean }): ReactNode {
   if (!room.ok) return <span data-owner="vision" className="text-[0.95rem] text-[color:var(--band-soft)]">{room.reason}</span>;
   return (
-    <Link href="/exhbts/new" data-owner="vision" className={bandButtonClass(cta)}>
-      {W.visionAdd}
-    </Link>
+    <>
+      <Link href="/exhbts/new" data-owner="vision" className={bandButtonClass(cta)}>
+        {W.visionAdd}
+      </Link>
+      {folder && (
+        <Link
+          href={START_FROM_FOLDER}
+          data-owner="vision-folder"
+          className="inline-flex min-h-11 items-center text-[0.95rem] text-[color:var(--band-text)] underline decoration-[color:var(--band-soft)] underline-offset-[6px] hover:decoration-[color:var(--band-text)]"
+        >
+          <span className="pointer-coarse:hidden">{W.visionFolder}</span>
+          <span className="hidden pointer-coarse:inline">{W.visionFiles}</span>
+        </Link>
+      )}
+    </>
   );
 }
 
@@ -134,8 +154,8 @@ function OwnerTile({ exhbt: e, shape, index, n }: { exhbt: OwnerOnlyExhbt; shape
   const draft = e.why === "draft";
   const chip = <Chip>{draft ? W.draft : W.overLimit}</Chip>;
   const action = (
-    <Link href={`/exhbts/${e.id}/edit`} className={ACCENT_LINK}>
-      {draft ? W.finish : W.openIt}
+    <Link href={`/exhbts/${e.id}/edit${e.left && draftState(e.left) !== "done" ? CHECK_HASH : ""}`} className={e.left ? `${ACCENT_LINK} pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center` : ACCENT_LINK}>
+      {e.left ? draftLink(e.left) : draft ? W.finish : W.openIt}
     </Link>
   );
   // A draft needs no reason: its chip and its link, "Finish and publish", say it.
@@ -148,6 +168,20 @@ function OwnerTile({ exhbt: e, shape, index, n }: { exhbt: OwnerOnlyExhbt; shape
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-4 pl-[1.875rem]">
           {chip}
           {action}
+        </div>
+      </li>
+    );
+  }
+  // An AI draft with checks (decision 0048): the project's own tile, in outline until nothing is left to check.
+  if (e.left) {
+    return (
+      <li data-owner="owner-only" data-tile={e.id} data-why={e.why} className="flex flex-col pb-2">
+        <DraftBadge left={e.left} className="grow">
+          <ProjectCard project={e.home} />
+        </DraftBadge>
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+          {action}
+          <span className="text-[0.8125rem] text-[color:var(--pf-faint)]">{W.ownerOnly}</span>
         </div>
       </li>
     );

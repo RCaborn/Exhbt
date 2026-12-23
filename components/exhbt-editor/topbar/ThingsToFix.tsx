@@ -3,9 +3,12 @@
 import type { ReactNode } from "react";
 import { Lightbulb, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { confirmNumber, labelOf, unverifiedOf } from "@/components/editor/model";
-import { pathOfNumber } from "@/lib/exhbt/verify";
+import { CheckRows, focusOn } from "@/components/editor/CheckRows";
+import { labelOf } from "@/components/editor/model";
+import type { FieldPath } from "@/components/portfolio/page-ctx";
+import { CHECK_HASH, thingsLeft } from "@/lib/exhbt/numbers";
 import { useEnv, useIssues, useSuggestions, useUi } from "../context";
+import { useNumberSources } from "../draft-tools";
 import { useDoc, useStore } from "../store";
 import { Popover } from "./Popover";
 import { reviewName, reviewOnly } from "./review-name";
@@ -14,7 +17,7 @@ import { HEADING_ID } from "./UndoButton";
 
 /**
  * "3 things to fix" (decision 0026, "What the page does not draw"): shown whenever there is an issue that
- * stops publishing or a number to check, hidden only when there is neither. A complete AI draft with one
+ * stops publishing or something left to check, hidden only when there is neither. A complete AI draft with one
  * flagged number has no issue, and publishing refuses it, so this is where the person finds the number.
  * The panel lists the numbers first, then the issues worth showing now (all of them once publishing has
  * been tried); each issue puts the cursor in its exact field.
@@ -28,39 +31,46 @@ import { HEADING_ID } from "./UndoButton";
  * the region is "Things to fix", and the ones not listed yet are listed once the person presses "Review", whose
  * ending counts as trying (sheets/PublishSheet.tsx, FreeEnding).
  */
-const NONE: string[] = [];
-
 export function ThingsToFix(): ReactNode {
   const review = reviewOnly(useEnv());
   const issues = useIssues();
-  // The slice must be the same object while it has not changed (useDoc), so no new empty list each time.
-  const flags = useDoc((d) => d.unverified) ?? NONE;
+  // One string, so the slice is the same while it has not changed (useDoc): the numbers left, and whether it still has to be read through.
+  const [numbers = 0, reads = 0] = useDoc((d) => {
+    const left = thingsLeft(d);
+    return `${left.numbers} ${Number(left.read) + Number(left.we)}`;
+  })
+    .split(" ")
+    .map(Number);
+  const checks = useDoc((d) => d.checks !== undefined);
   const suggestions = useSuggestions();
-  // Real problems now (all of them once publishing has been tried) and the numbers to check: empty parts are not nagged about.
-  const count = issues.shown.length + flags.length;
+  // Real problems now (all of them once publishing has been tried) and what is left to check: empty parts are not nagged about.
+  const count = issues.shown.length + numbers + reads;
   // Nothing to fix or check, and nothing that would stop publishing either: the suggestions alone, quietly.
   const onlySuggestions = count === 0 && issues.all.length === 0 && suggestions.length > 0;
   if (count === 0 && !onlySuggestions) return null;
   const onlyNumbers = issues.shown.length === 0;
-  const n = onlySuggestions ? suggestions.length : count;
+  const n = onlySuggestions ? suggestions.length : onlyNumbers && numbers > 0 ? numbers : count;
   const words = onlySuggestions
     ? n === 1
       ? "1 suggestion"
       : `${n} suggestions`
     : onlyNumbers
-      ? flags.length === 1
-        ? "1 number to check"
-        : `${flags.length} numbers to check`
+      ? numbers === 0
+        ? "Read it through"
+        : numbers === 1
+          ? "1 number to check"
+          : `${numbers} numbers to check`
       : count === 1
         ? "1 thing to fix"
         : `${count} things to fix`;
   return (
     <Popover
       className="xe-fix"
+      openAt={CHECK_HASH}
       panelClassName="xe-fix-panel"
       region={onlySuggestions ? "Suggestions" : review ? "Things to fix" : "Things to fix before publishing"}
       trigger={({ id, open, toggle, panelId }) => (
-        <Button id={id} variant={onlySuggestions ? "ghost" : "secondary"} size="sm" className={onlySuggestions ? "xe-tb xe-suggest-button" : "xe-tb xe-fix-button"} aria-expanded={open} aria-controls={open ? panelId : undefined} label={words} onClick={toggle}>
+        <Button id={id} variant={onlySuggestions ? "ghost" : "secondary"} size="sm" className={onlySuggestions ? "xe-tb xe-suggest-button" : "xe-tb xe-fix-button"} data-words={checks || undefined} aria-expanded={open} aria-controls={open ? panelId : undefined} label={words} onClick={toggle}>
           {onlySuggestions ? <Lightbulb aria-hidden size={16} strokeWidth={2.25} className="shrink-0" /> : <TriangleAlert aria-hidden size={16} strokeWidth={2.25} className="shrink-0" />}
           <span className="xe-fix-count" aria-hidden>
             {n}
@@ -80,52 +90,28 @@ function FixPanel({ close }: { close(restoreFocus?: boolean): void }): ReactNode
   const env = useEnv();
   const issues = useIssues();
   const doc = useDoc((d) => d);
-  const flags = unverifiedOf(doc);
+  const sources = useNumberSources();
   const listed = issues.tried ? issues.all : issues.shown;
   const unlisted = issues.all.length - listed.length;
 
   return (
     <>
-      {flags.length > 0 && (
-        <ul aria-label="Numbers to check" className="xe-fix-list">
-          {flags.map((n) => (
-            <li key={n} className="xe-fix-number">
-              <span>
-                Check this number: <strong className="font-mono">{n}</strong>
-                <span className="block text-sm text-graphite">We couldn&apos;t find it in your files. Fix it in the text, or confirm it.</span>
-              </span>
-              <span className="xe-fix-actions">
-                <Button
-                  size="sm"
-                  className="xe-tb"
-                  label={`That's right: ${n}`}
-                  onClick={() => {
-                    store.patchDoc((d) => confirmNumber(d, n), `confirm ${n}`);
-                    ui.say(`Confirmed ${n}.`);
-                    // The last thing to fix: the button goes, so the focus goes to the heading.
-                    if (flags.length === 1 && issues.shown.length === 0) requestAnimationFrame(() => document.getElementById(HEADING_ID)?.focus());
-                  }}
-                >
-                  That&apos;s right
-                </Button>
-                <Button
-                  size="sm"
-                  className="xe-tb"
-                  label="Show me"
-                  onClick={() => {
-                    const path = pathOfNumber(store.get(), n);
-                    if (path === null) return;
-                    ui.jumpTo(path);
-                    close();
-                  }}
-                >
-                  Show me
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <CheckRows
+        doc={doc}
+        sources={sources}
+        change={store.patchDoc}
+        say={ui.say}
+        buttonClass="xe-tb"
+        showMe={(path) => {
+          ui.jumpTo(path as FieldPath);
+          close();
+        }}
+        // With nothing else to fix the button goes too, so the focus goes to the heading.
+        onLast={(box) => {
+          const panel = box?.closest<HTMLElement>(".xe-fix-panel");
+          requestAnimationFrame(() => focusOn(issues.shown.length === 0 ? document.getElementById(HEADING_ID) : panel));
+        }}
+      />
       {listed.length > 0 && (
         <ul aria-label="To fix" className="xe-fix-list">
           {listed.map((i) => {

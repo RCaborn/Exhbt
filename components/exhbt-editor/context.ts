@@ -33,9 +33,14 @@ export type PageEditorProps = EditorProps & {
    * back says "Your portfolio" and waits for the last save, and a first publish returns to the portfolio.
    */
   portfolioFirst?: boolean;
+  /**
+   * True while the folder switch is "on" (lib/folder-switch.ts, decision 0048): the flowchart's tools offer "Mark your
+   * steps". A project with `checks` or a mark already offers it whatever this says.
+   */
+  marks?: boolean;
 };
 
-export type SheetName = "publish" | "card" | "work" | "chart" | "figure" | "reorder";
+export type SheetName = "publish" | "card" | "work" | "chart" | "figure" | "reorder" | "steps";
 export type Ui = {
   /** The sheet that is open, if any. `sectionId` for the chart and figure sheets. */
   sheet: { name: SheetName; sectionId?: string } | null;

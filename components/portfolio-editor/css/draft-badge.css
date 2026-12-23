@@ -1,0 +1,110 @@
+/* An AI draft on the owner's page while something is left to check (decision 0048; tiles/DraftBadge.tsx): the person's own
+   page, so every colour is the look's (--pf-*). Nothing here takes room or takes a press. In a file of its own because the
+   loading view draws these parts too (tiles/OwnerView.tsx), before the editor's own styles have come. */
+@layer components {
+  /* "Draft" over a card's top edge, at its left: in the look's own colours. */
+  [data-editor="portfolio"] .pe-chip {
+    position: absolute;
+    top: 0;
+    left: 0.75rem;
+    z-index: 2;
+    transform: translateY(-50%);
+    padding: 0.125rem 0.625rem;
+    border: 1px solid var(--pf-line);
+    border-radius: var(--pf-radius-pill);
+    color: var(--pf-soft);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    pointer-events: none;
+  }
+  [data-editor="portfolio"] .pe-chip:not(.glass-look) {
+    background: var(--pf-card);
+  }
+  /* In the band it is glass (tiles/TileFrame.tsx), whose own edge stands in for the line. */
+  [data-editor="portfolio"] .pe-tile-band > .pe-chip {
+    top: 0.75rem;
+    transform: none;
+    border-color: transparent;
+  }
+
+  /* Round one card, which fills it. */
+  [data-editor="portfolio"] .pe-draft {
+    position: relative;
+    display: grid;
+  }
+  /* The dashed line lies where the card's own was: a border, so forced colours keep it. On Free the tile's own frame carries it. */
+  [data-editor="portfolio"] [data-dashed]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px dashed var(--pf-accent);
+    border-radius: var(--pf-radius);
+    pointer-events: none;
+  }
+  /* Important: the card's own line is a utility class, which would win. */
+  [data-editor="portfolio"] [data-dashed] > :first-child {
+    border-color: transparent !important;
+  }
+
+  /* On the corner, outside the card, which cuts off what crosses its edge. */
+  [data-editor="portfolio"] .pe-count {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.875rem;
+    height: 1.875rem;
+    padding-inline: 0.375rem;
+    border-radius: 999px;
+    transform: translate(35%, -40%);
+    background: var(--pf-ink);
+    color: var(--pf-ground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  [data-editor="portfolio"] .pe-draft-tick {
+    background: var(--pf-tick);
+    color: var(--pf-tick-ink);
+  }
+
+  /* Free's tiles and the band: what is left, in words, beside "Draft" (.pe-chip, above). Two chips reach under the tile's
+     tools, which start 8px into the card (sections/place.ts), so they lie 5px higher than one does and end above them. */
+  [data-editor="portfolio"] .pe-chips {
+    position: absolute;
+    top: 0;
+    left: 0.75rem;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    transform: translateY(calc(-50% - 5px));
+    pointer-events: none;
+  }
+  [data-editor="portfolio"] .pe-tile-band > .pe-chips {
+    top: 0.75rem;
+    transform: none;
+  }
+  [data-editor="portfolio"] .pe-chips > .pe-chip {
+    position: static;
+    transform: none;
+    white-space: nowrap;
+  }
+  [data-editor="portfolio"] .pe-tile-band > .pe-chips > .pe-chip {
+    border-color: transparent;
+  }
+  [data-editor="portfolio"] .pe-chips > .pe-draft-tick {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 999px;
+  }
+}

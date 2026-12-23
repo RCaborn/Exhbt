@@ -7,6 +7,7 @@ import { figureSentence, layoutSentence } from "@/lib/exhbt/drafted";
 import { FORMAT_RULES, formatOf, OFFERED_FORMATS, type Format } from "@/lib/exhbt/formats";
 import { layoutNotes } from "@/lib/exhbt/sections";
 import { useEnv, useUi } from "../context";
+import { useNumberSources } from "../draft-tools";
 import { useDoc, useStore } from "../store";
 import { FIRST_DRAFT_TITLE, firstDraftWords } from "./FirstDraftNotice";
 import { Popover } from "./Popover";
@@ -142,6 +143,7 @@ export function LayoutMenu({ inline = false }: { inline?: boolean } = {}): React
 function LayoutPanel(): ReactNode {
   const store = useStore();
   const { drafted } = useEnv();
+  const sources = useNumberSources();
   const doc = useDoc((d) => d);
   const f = formatOf(doc);
   const group = useId();
@@ -159,7 +161,7 @@ function LayoutPanel(): ReactNode {
   const showSaid = said === f;
   const notes = showSaid ? layoutNotes(doc) : null;
   const layoutLine = drafted && drafted.format === f && !said ? layoutSentence(f, drafted.reason) : null;
-  const figureLine = drafted && !said ? figureSentence(doc, drafted.figure) : null;
+  const figureLine = drafted && !said ? figureSentence(doc, drafted.figure, sources) : null;
 
   return (
     <>
@@ -220,12 +222,13 @@ export function useDraftedLine(): void {
   const { drafted } = env;
   const ui = useUi();
   const store = useStore();
+  const sources = useNumberSources();
   const done = useRef(false);
   useEffect(() => {
     if (!drafted || done.current) return;
     done.current = true;
     // The notice under the bar (FirstDraftNotice.tsx) is not a live region: its words are said here, once, before the layout line.
-    const line = [FIRST_DRAFT_TITLE, firstDraftWords(env), layoutSentence(drafted.format, drafted.reason), figureSentence(store.get(), drafted.figure)].filter(Boolean).join(" ");
+    const line = [FIRST_DRAFT_TITLE, firstDraftWords(env), layoutSentence(drafted.format, drafted.reason), figureSentence(store.get(), drafted.figure, sources)].filter(Boolean).join(" ");
     ui.say(line);
     const url = new URL(window.location.href);
     if (["drafted", "why", "fig"].some((k) => url.searchParams.has(k))) {

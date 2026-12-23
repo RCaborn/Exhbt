@@ -912,6 +912,11 @@ test.describe("What the server refuses", () => {
     // Retry would send the same save to the same refusal: the status has none, and its words say what to do instead.
     await expect(saveState(page).getByRole("button", { name: "Retry" })).toHaveCount(0);
     await expect(saveState(page)).toContainText("Reload the page.");
+    // With no button, the words are all there is, so they are in sight on the narrowest phone too.
+    const was = page.viewportSize()!;
+    await page.setViewportSize({ width: 340, height: 800 });
+    await expect.poll(async () => (await saveState(page).locator(".pe-save-words").boundingBox())?.width ?? 0).toBeGreaterThan(80);
+    await page.setViewportSize(was);
     // Nothing was stored: the employer's page has the picks in their old order (a second tab, so the editor is not left).
     const visitor = await page.context().newPage();
     await visitor.goto(`/p/${f.username}/northfield-analyst`);

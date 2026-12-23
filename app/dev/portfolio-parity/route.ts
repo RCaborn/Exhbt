@@ -28,7 +28,7 @@ import { getStore, isSupabaseConfigured, memorySnapshot, setPlanForDevelopment, 
  *   featured   the key of the starred exhbt, or null
  *   jobLinks   [{ slug, company, roleTitle, intro?, missing?, matched?: [key], status?: "off", picks: [{ exhbt: key, reason, asks?,
  *              by?, yes?, size?, shows? }] }], live unless told. With `matched` its page is one of tiles (decision 0049).
- *   publishedAt  every exhbt's publish date (default 15 January 2026, noon UTC), so no date on a page moves
+ *   publishedAt  every exhbt's publish date, and the day it was made (default 15 January 2026, noon UTC), so no date on a page moves
  *
  * Every id is fixed: an exhbt's id, the photo's file id and each picture's file id are name-based UUIDs
  * made from the username and the exhbt's key (and the section's id), so the same fixture gives the same
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
     mem.exhbts.set(id, record);
     if (!e.draft) await store.publishExhbt(id, userId, e.slug, { unchecked: true });
     setStoredCopiesForDevelopment(id, { doc: e.draft ? published : working, published: e.draft ? null : published });
-    Object.assign(record, e.draft ? { updatedAt: publishedAt } : { publishedAt, confirmedAt: publishedAt, updatedAt: publishedAt });
+    Object.assign(record, { createdAt: publishedAt, updatedAt: publishedAt }, e.draft ? {} : { publishedAt, confirmedAt: publishedAt });
     ids[e.key] = id;
   }
 

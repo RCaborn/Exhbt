@@ -2,7 +2,7 @@
 
 import "../css/phone.css";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Bold, Highlighter, Italic, Link2, Plus, Star, Trash2, Undo2, Unlink, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Bold, Highlighter, Italic, Link2, Plus, Trash2, Undo2, Unlink, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
 import type { DraftBlock } from "@/lib/exhbt/draft-blocks";
@@ -13,9 +13,9 @@ import { MoreActions } from "../draft-tools";
 import { useBoard } from "../drag";
 import { jumpTo } from "../jump";
 import { labelOf } from "../labels";
-import { useStoreInternal } from "../store";
+import { useDoc, useStoreInternal } from "../store";
 import type { Store } from "../store-core";
-import { actionsFor, useRoving } from "../Toolbar";
+import { actionsFor, canMarkSteps, doAction, useRoving } from "../Toolbar";
 import { usePhone } from "./usePhone";
 
 /*
@@ -237,7 +237,9 @@ function ReorderButton() {
 function SectionTools({ id, info }: { id: string; info: Info }) {
   const store = useStoreInternal();
   const board = useBoard();
+  const { env, uiApi } = useRuntime();
   const { label, place, count, kind, f } = info;
+  const marks = useDoc((d) => kind === "flow" && canMarkSteps(d, env.marks));
   const block: DraftBlock | null = kind === "flow" ? "flow" : kind === "findings" ? "findings" : null;
   return (
     <>
@@ -248,10 +250,10 @@ function SectionTools({ id, info }: { id: string; info: Info }) {
       <Button variant="ghost" size="sm" className="xe-bar-btn" data-tool="down" label={`Move ${label} down`} disabled={place >= count - 1} onClick={() => board.moveBy(id, 1)}>
         <ArrowDown {...ICON} />
       </Button>
-      {/* The layout's own actions, as the section's toolbar has them (Toolbar.tsx); the lead's star at the bar's size. */}
-      {actionsFor(store.get(), id, kind, f, store).map((a) => (
-        <Button key={a.name} variant="ghost" size="sm" className="xe-bar-btn" data-tool="action" label={a.name} aria-pressed={a.pressed} onClick={a.run}>
-          {a.icon ? <Star {...ICON} /> : a.name}
+      {/* The layout's own actions, as the section's toolbar has them (Toolbar.tsx), each icon at the bar's size. */}
+      {actionsFor(store.get(), id, kind, f, store, { marks }).map((a) => (
+        <Button key={a.name} variant="ghost" size="sm" className="xe-bar-btn" data-tool="action" label={a.name} aria-pressed={a.pressed} onClick={() => doAction(a, uiApi.open)}>
+          {a.icon ? <a.icon {...ICON} /> : a.name}
         </Button>
       ))}
       {block && (

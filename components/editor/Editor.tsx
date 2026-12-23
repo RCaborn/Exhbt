@@ -14,6 +14,7 @@ import { formatLimits, LIMITS, normaliseDoc, safeHref, validateForPublish, wordC
 import { flowShown, FORMAT_COPY, formatOf } from "@/lib/exhbt/formats";
 import { drawnFlow, isArranged, restoreFlow } from "@/lib/exhbt/layouts";
 import { hasData } from "@/lib/exhbt/charts";
+import { READ_FIRST } from "@/lib/exhbt/numbers";
 import { newImageSection, roomFor } from "@/lib/exhbt/sections";
 import { sameJson } from "@/lib/json";
 import { LayoutPicker, type Drafted, type NewEditorWay } from "./LayoutPicker";
@@ -25,7 +26,8 @@ import { FlowEditor } from "./FlowEditor";
 import { TILE } from "./tile-words";
 import { Checklist, isBlank, stepsFor } from "./Checklist";
 import { IMAGE_ACCEPT, WORK_ACCEPT, checkFile, fileIdsOf, prepareImage, readSize, removeFile, UploadError, uploadForExhbt } from "./media";
-import { cardOf, cardWords, confirmNumber, issuesAt, labelOf, unverifiedOf, visibleIssues, type CardKey } from "./model";
+import { CheckRows, focusOn } from "./CheckRows";
+import { cardOf, cardWords, issuesAt, labelOf, visibleIssues, type CardKey } from "./model";
 import { Card, TextInput } from "./parts";
 import { PreviewArrange } from "./PreviewArrange";
 import { SeeYourPortfolio, WhereItGoes } from "./PublishWhere";
@@ -205,7 +207,6 @@ export function Editor(
   const issues = useMemo(() => visibleIssues(doc, all, triedPublish), [doc, all, triedPublish]);
   const total = wordCount(doc);
   const cw = cardWords(doc);
-  const flags = unverifiedOf(doc);
   const over = total > L.totalWords;
   // When the whole exhbt is over, the card with the most words is where to trim.
   const heaviest = over ? (Object.entries(cw).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0] as CardKey | undefined) : undefined;
@@ -423,7 +424,7 @@ export function Editor(
   const problems = [
     ...issues.map((i) => ({ message: labelOf(i.path, doc) ? `${labelOf(i.path, doc)}: ${i.message}` : i.message, target: targetOf(cardOf(i.path)) })),
     ...(triedPublish && result && !result.ok
-      ? result.lines.filter((l) => !/^Fix /.test(l)).map((l) => ({ message: l, target: /flagged number/.test(l) ? "card-header" : "card-publish" }))
+      ? result.lines.filter((l) => !/^Fix /.test(l)).map((l) => ({ message: l, target: /flagged number/.test(l) || l === READ_FIRST ? "card-header" : "card-publish" }))
       : []),
   ];
   const summaryLines = result && !result.ok ? result.lines.filter((l) => /^Fix /.test(l)) : [];
@@ -557,23 +558,11 @@ export function Editor(
                 }}
               />
             )}
-            <LayoutPicker id={id} doc={doc} setDoc={setDoc} drafted={drafted} newEditor={props.newEditor} />
+            <LayoutPicker id={id} doc={doc} setDoc={setDoc} drafted={drafted} sources={dt.ai.numbers ?? null} newEditor={props.newEditor} />
             <Card id="card-header" title={copy.header} words={cw.header} flagged={flaggedBy("header")} heaviest={heaviest === "header"}>
-              {flags.length > 0 && (
-                <ul aria-label="Numbers to check" className="mb-4 space-y-2">
-                  {flags.map((n) => (
-                    <li key={n} className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-error bg-surface px-3 py-2">
-                      <span>
-                        Check this number: <strong className="font-mono">{n}</strong>
-                        <span className="block text-sm text-graphite">We couldn&apos;t find it in your files. Fix it in the text, or confirm it.</span>
-                      </span>
-                      <Button size="sm" label={`That's right: ${n}`} onClick={() => setDoc((d) => confirmNumber(d, n))}>
-                        That&apos;s right
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <div className="mb-4 empty:hidden">
+                <CheckRows doc={doc} sources={dt.ai.numbers ?? null} change={(fn) => setDoc(fn)} onLast={() => requestAnimationFrame(() => focusOn(document.getElementById("card-header")))} />
+              </div>
               <BlockTools dt={dt} block="header" />
               <div className="space-y-4">
                 <TextInput

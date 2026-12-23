@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
 import { figureSentence, layoutSentence, type FigureNews, type LayoutReason } from "@/lib/exhbt/drafted";
 import { FORMAT_RULES, formatOf, offeredIn, withFormat, type Format } from "@/lib/exhbt/formats";
+import type { NumberSource } from "@/lib/exhbt/numbers";
 import { layoutNotes } from "@/lib/exhbt/sections";
 
 /**
@@ -74,7 +75,7 @@ const SKETCHES: Partial<Record<Format, React.ReactNode>> = {
  */
 export type Drafted = { format: Format; reason?: LayoutReason; figure?: FigureNews };
 
-export function LayoutPicker({ id, doc, setDoc, drafted, newEditor }: { id: string; doc: ExhbtDoc; setDoc: React.Dispatch<React.SetStateAction<ExhbtDoc>>; drafted?: Drafted; newEditor?: NewEditorWay }) {
+export function LayoutPicker({ id, doc, setDoc, drafted, sources = null, newEditor }: { id: string; doc: ExhbtDoc; setDoc: React.Dispatch<React.SetStateAction<ExhbtDoc>>; drafted?: Drafted; sources?: NumberSource[] | null; newEditor?: NewEditorWay }) {
   const f = formatOf(doc);
   const name = useId();
   const group = useRef<HTMLDivElement>(null);
@@ -97,7 +98,7 @@ export function LayoutPicker({ id, doc, setDoc, drafted, newEditor }: { id: stri
   const showSaid = said && said.to === f;
   // The one line after a draft: the layout and why (until it is switched), then the figure.
   const layoutLine = drafted && drafted.format === f && !said ? layoutSentence(f, drafted.reason) : null;
-  const figureLine = drafted ? figureSentence(doc, drafted.figure) : null;
+  const figureLine = drafted ? figureSentence(doc, drafted.figure, sources) : null;
   const showDrafted = !dismissed && Boolean(layoutLine || figureLine);
 
   return (

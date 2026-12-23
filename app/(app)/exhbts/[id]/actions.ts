@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { unverifiedOf } from "@/components/editor/model";
 import { canView } from "@/lib/access";
 import { BUILD_IT_YOURSELF, LAYOUT_REFUSED } from "@/lib/add-exhbt";
 import { isAdmin } from "@/lib/admin";
@@ -12,6 +11,8 @@ import { runInBackground } from "@/lib/background";
 import { editorKind } from "@/lib/editor-kind-server";
 import { emptyDoc, ExhbtDocSchema, LIMITS, text, validateForPublish, withoutStrayLinks, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { formatOf, isFormat, LAYOUT_NOT_OFFERED, mayCarryFormat, offeredIn } from "@/lib/exhbt/formats";
+import { markStepsOn, numbersLeftOn, withKeptMarks, type MarkResult } from "@/lib/exhbt/mark-steps";
+import { MAX_LISTED_NUMBERS, READ_FIRST, thingsLeft } from "@/lib/exhbt/numbers";
 import { slugify, uniqueSlug } from "@/lib/exhbt/slug";
 import { startingDoc } from "@/lib/exhbt/sections";
 import { canCreateExhbt, canPublish, getPlan } from "@/lib/plan";
@@ -22,7 +23,7 @@ import { afterPublish } from "@/lib/publish-follow-up";
 import { docTooLong } from "@/lib/graph-recipe";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
-import { startPageOnNew } from "@/lib/themes-switch-server";
+import { startPageOnNew } from "@/lib/themes-here-server";
 import { hangFirst } from "@/lib/tiles/first-hang";
 import { deleteExhbtWithFiles } from "@/lib/uploads";
 
@@ -46,7 +47,7 @@ function readDoc(raw: unknown): ExhbtDoc | null {
   // A quote, a pull quote and a link's line take no links (decision 0032), whatever the request holds.
   const doc = withoutStrayLinks(parsed.data);
   const unverified = (raw as { unverified?: unknown }).unverified;
-  return Array.isArray(unverified) && unverified.every((u) => typeof u === "string") ? ({ ...doc, unverified: unverified.slice(0, 50) } as ExhbtDoc) : doc;
+  return Array.isArray(unverified) && unverified.every((u) => typeof u === "string") ? ({ ...doc, unverified: unverified.slice(0, MAX_LISTED_NUMBERS) } as ExhbtDoc) : doc;
 }
 
 /**
@@ -207,22 +208,33 @@ export async function saveDraft(id: string, raw: unknown): Promise<SaveResult> {
   const doc = readDoc(raw);
   if (!doc) return { ok: false, error: "This couldn't be saved. Reload the page and try again." };
   if (!(await layoutAllowed(id, user, raw, doc))) return { ok: false, error: LAYOUT_NOT_OFFERED };
-  const ok = await getStore().saveExhbtDraft(id, user.id, doc);
+  const ok = await getStore().saveExhbtDraft(id, user.id, await withKeptMarks(id, user.id, doc));
   return ok ? { ok: true, savedAt: new Date().toISOString() } : { ok: false, error: "This project isn't yours to edit." };
+}
+
+/** How many numbers still wait to be checked, for the drafting page (decision 0048). Null unless the project is theirs. */
+export async function numbersLeft(id: string): Promise<number | null> {
+  return numbersLeftOn(id);
+}
+
+/** Group work: marks the steps the person did, and unmarks the rest (lib/exhbt/mark-steps.ts). */
+export async function markSteps(id: string, steps: string[], mine: number[]): Promise<MarkResult> {
+  return markStepsOn(id, steps, mine);
 }
 
 export type PublishResult = { ok: true; slug: string; publishedAt: string | null } | { ok: false; reasons: string[] };
 
 /**
  * Saves the latest edits, then puts them live if everything passes: the limits, the plan,
- * the person's confirmation, no numbers left to check, and a username to publish under.
+ * the person's confirmation, nothing left to check, and a username to publish under.
  */
 export async function publishExhbt(id: string, raw: unknown, confirmed: boolean): Promise<PublishResult> {
   const user = await signedIn();
   const store = getStore();
-  const doc = readDoc(raw);
-  if (!doc) return { ok: false, reasons: ["This couldn't be saved. Reload the page and try again."] };
-  if (!(await layoutAllowed(id, user, raw, doc))) return { ok: false, reasons: [LAYOUT_NOT_OFFERED] };
+  const sent = readDoc(raw);
+  if (!sent) return { ok: false, reasons: ["This couldn't be saved. Reload the page and try again."] };
+  if (!(await layoutAllowed(id, user, raw, sent))) return { ok: false, reasons: [LAYOUT_NOT_OFFERED] };
+  const doc = await withKeptMarks(id, user.id, sent);
   if (!(await store.saveExhbtDraft(id, user.id, doc))) return { ok: false, reasons: ["This project isn't yours to publish."] };
 
   const [plan, all, profile] = await Promise.all([getPlan(user.id), store.listExhbts(user.id), store.getPortfolioProfile(user.id)]);
@@ -231,8 +243,9 @@ export async function publishExhbt(id: string, raw: unknown, confirmed: boolean)
   if (issues.length) reasons.push(issues.length === 1 ? `Fix one thing first: ${issues[0]!.message}` : `Fix ${issues.length} things first; each is shown beside its part.`);
   const verdict = canPublish(plan, all, id);
   if (!verdict.ok) reasons.push(verdict.reason);
-  const left = unverifiedOf(doc).length;
-  if (left) reasons.push(`Check ${left === 1 ? "the flagged number" : `the ${left} flagged numbers`} at the top, or take them out.`);
+  const left = thingsLeft(doc);
+  if (left.numbers) reasons.push(`Check ${left.numbers === 1 ? "the flagged number" : `the ${left.numbers} flagged numbers`} at the top, or take them out.`);
+  else if (left.read || left.we) reasons.push(READ_FIRST);
   if (!confirmed) reasons.push("Tick the box to confirm this is your work and the numbers are true.");
   if (!profile.username) reasons.push("Choose your username first.");
   if (reasons.length) return { ok: false, reasons };

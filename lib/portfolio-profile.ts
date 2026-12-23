@@ -11,6 +11,8 @@ import { normaliseGithub, normaliseWebsite } from "./portfolio-layout";
 export const PROFILE_LIMITS = {
   nameChars: 60,
   headlineWords: 12,
+  /** The database allows no more. Twelve long words can go past it. */
+  headlineChars: 120,
   /** The intro that leads the page. The database allows 700 characters. */
   introWords: 60,
   introChars: 700,
@@ -40,7 +42,8 @@ const link = (check: (s: string) => string | null, message: string) =>
   z
     .string()
     .transform((s) => s.trim())
-    .refine((s) => !s || (s.length <= L.linkChars && check(s) !== null), message)
+    // As it is stored, with the https:// it may have been typed without.
+    .refine((s) => !s || (check(s)?.length ?? Infinity) <= L.linkChars, message)
     .transform((s) => (s ? check(s) : null));
 
 /** Everything the builder's "You" step saves, as the page holds it (strings, empty for none). */
@@ -52,7 +55,9 @@ export const ProfileDraftSchema = z.object({
   headline: z
     .string()
     .transform(oneLine)
-    .refine((s) => countWords(s) <= L.headlineWords, `Keep the headline to ${L.headlineWords} words or fewer.`),
+    .refine((s) => countWords(s) <= L.headlineWords, `Keep the headline to ${L.headlineWords} words or fewer.`)
+    // Counted as the database counts them: a bold letter pasted from LinkedIn, or an emoji, is one.
+    .refine((s) => [...s].length <= L.headlineChars, `Keep the headline to ${L.headlineChars} characters or fewer.`),
   bio: z
     .string()
     .transform(paragraphs)

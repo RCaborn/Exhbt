@@ -78,6 +78,12 @@ export const W = {
   saidStarred: (t: string) => `${t} now shows as your best piece of work.`,
   saidUnstarred: (t: string) => `${t} is back with the rest of your work.`,
 
+  /* ---------- A draft with something left to check (decision 0048) ---------- */
+  checkNumbers: (n: number) => (n === 1 ? "Check 1 number" : `Check ${n} numbers`),
+  numbersToCheck: (n: number) => (n === 1 ? "1 number to check" : `${n} numbers to check`),
+  readThrough: "Read it through",
+  nothingLeft: "Nothing left to check",
+
   /* ---------- What only the owner sees ---------- */
   ownerOnly: "Only you can see this",
   overLimit: "Over your plan's limit",
@@ -98,6 +104,9 @@ export const W = {
 
   /* ---------- The vision ---------- */
   visionAdd: "Add a project",
+  /** The folder import's row on the chooser, by the same words (decision 0048): a phone gives files, not a folder. */
+  visionFolder: "Start from a folder",
+  visionFiles: "Start from your files",
 
   /* ---------- Lines of education and experience ---------- */
   lineTools: (kind: "education" | "experience", n: number) => `${kind === "education" ? "Education" : "Experience"} line ${n}`,

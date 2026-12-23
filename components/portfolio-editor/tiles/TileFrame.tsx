@@ -9,6 +9,7 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { EyeOff, GripVertical, MoreHorizontal, Scaling, Star } from "lucide-react";
 import { usePhone } from "@/components/exhbt-editor/phone/usePhone";
 import type { HomeTileSlot } from "@/components/portfolio/home-ctx";
+import type { Left } from "@/lib/exhbt/numbers";
 import { pageGlass, useUnderBar } from "../bar/under";
 import { useGoTo } from "../leaving";
 import { ItemMore, type ItemAction } from "../phone/ItemMore";
@@ -21,6 +22,7 @@ import { ToolRow } from "../sections/ToolRow";
 import { W } from "../sections/words";
 import { useShownLook } from "../home";
 import { useArranged } from "./arranged";
+import { draftState, DraftTick } from "./DraftBadge";
 import { unhung } from "./first";
 import { handOf } from "./hand";
 import { H } from "./hand-words";
@@ -31,7 +33,8 @@ import { useTileNodes } from "./TileBoard";
  * (a link laid over it, so the toolbar beside it stays its own control); over its corner, the owner's
  * controls: the star (it goes in the band), Hide, the grip, and More with Move up and Move down. On
  * Free, where nothing can be published, a "Draft" chip over its top edge says only its owner sees it;
- * it is still arranged (the server's rule).
+ * it is still arranged (the server's rule). An AI draft with something left to check says so beside it, and a
+ * card wears a dashed line until nothing is (decision 0048; DraftBadge.tsx).
  *
  * In the band, the exhbt is not dragged (the band is not a drop target) and its star and Hide are on the
  * band's own section toolbar (SectionFrame.tsx), so the corner holds one toolbar.
@@ -43,13 +46,39 @@ export function TileFrame(props: HomeTileSlot & { children: ReactNode }): ReactN
 }
 
 /** `band`: in the coloured band the chip is glass; over a card's edge it lies on the page's own ground, and is solid. */
-function DraftChip({ band = false }: { band?: boolean }): ReactNode {
+function Chip({ band, kind, title, children }: { band: boolean; kind: "draft" | "left"; title?: string; children: ReactNode }): ReactNode {
   const chip = useRef<HTMLSpanElement>(null);
   const under = useUnderBar(chip);
   return (
-    <span ref={chip} className={band ? `pe-chip ${pageGlass("glass-bar", under)}` : "pe-chip"} data-pe-chip="draft" title={W.draftTip}>
-      {W.draft}
+    <span ref={chip} className={band ? `pe-chip ${pageGlass("glass-bar", under)}` : "pe-chip"} data-pe-chip={kind} title={title}>
+      {children}
     </span>
+  );
+}
+
+/**
+ * "Draft", and on an AI draft with checks (decision 0048) what is left beside it: how many numbers, or that it hasn't been
+ * read, or a tick. In words, because the corner holds the tile's tools and there is no link here to explain a bare number.
+ */
+function DraftChips({ band = false, left }: { band?: boolean; left: Left | null }): ReactNode {
+  const draft = (
+    <Chip band={band} kind="draft" title={W.draftTip}>
+      {W.draft}
+    </Chip>
+  );
+  if (!left) return draft;
+  const state = draftState(left);
+  return (
+    <div className="pe-chips" data-owner="draft" data-draft={state}>
+      {draft}
+      {state === "done" ? (
+        <DraftTick className="" />
+      ) : (
+        <Chip band={band} kind="left">
+          {state === "numbers" ? W.numbersToCheck(left.numbers) : W.readThrough}
+        </Chip>
+      )}
+    </div>
   );
 }
 
@@ -60,7 +89,7 @@ function BandTile({ id, children }: HomeTileSlot & { children: ReactNode }): Rea
     <div className="pe-tile pe-tile-band" data-tile-frame={id}>
       {children}
       <Link href={`/exhbts/${id}/edit`} className="pe-open" aria-label={W.open(title)} data-pe-open />
-      {!arranged.live(id) && <DraftChip band />}
+      {!arranged.live(id) && <DraftChips band left={arranged.left(id)} />}
     </div>
   );
 }
@@ -100,6 +129,7 @@ function WorkTile({ id, where, index, count, children }: HomeTileSlot & { childr
   );
 
   const title = arranged.title(id);
+  const left = arranged.left(id);
   const at = `[data-tile-frame="${CSS_ESCAPE(id)}"]`;
   const first = index === 0;
   const last = index === count - 1;
@@ -159,11 +189,12 @@ function WorkTile({ id, where, index, count, children }: HomeTileSlot & { childr
       className={`pe-frame pe-tile pe-tile-${where}`}
       data-tile-frame={id}
       data-dragging={isDragging ? "true" : undefined}
+      data-dashed={where === "card" && left && draftState(left) !== "done" ? "" : undefined}
       style={{ transform: Dnd.Translate.toString(transform), transition: transition ?? undefined }}
     >
       {children}
       <Link href={`/exhbts/${id}/edit`} className="pe-open" aria-label={W.open(title)} data-pe-open />
-      {!arranged.live(id) && <DraftChip />}
+      {!arranged.live(id) && <DraftChips left={left} />}
       <ToolRow ref={tools} spot={spot} kind="tile" label={W.tileTools(title)}>
         {phone ? (
           <>

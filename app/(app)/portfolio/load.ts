@@ -3,8 +3,8 @@ import { aimOf, type AimFrom } from "@/lib/aim";
 import { joinRequestsFor } from "@/lib/duplicates";
 import { ENTITLEMENTS, PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { signedFileUrl } from "@/lib/files";
+import { canClaimLink } from "@/lib/link-rules";
 import {
-  canClaimUsername,
   canMakeJobLinks,
   canPublish as publishVerdict,
   canUseExtraTiles,
@@ -15,18 +15,22 @@ import {
   roomToStart,
   visibleOnPortfolio,
 } from "@/lib/plan";
+import { knewOldNames } from "@/lib/new-names";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import type { CustomiseState } from "@/lib/portfolio-customise";
+import { folderHere } from "@/lib/folder-here-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
 import { draftFromProfile } from "@/lib/portfolio-profile";
 import { NEW_DEFAULT_THEME, NEW_THEMES, themeById, themeFor, THEMES_IN } from "@/lib/every-theme";
-import { startsOnNew, themesOffered } from "@/lib/themes-switch-server";
+import { startOpen } from "@/lib/start-switch-server";
+import { startsOnNew, themesOffered } from "@/lib/themes-here-server";
 import { tilesOn } from "@/lib/tiles-switch";
 import { getStore, type ExhbtRecord, type JobLink, type JobLinkPick } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import { thingsLeft, type Left } from "@/lib/exhbt/numbers";
 import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
 import { tileOf } from "@/lib/tiles/tile";
 import type { BuilderProps } from "./Builder";
@@ -46,6 +50,8 @@ export type OwnerOnlyExhbt = {
   title: string;
   home: HomeProject;
   why: "draft" | "over-limit";
+  /** What an AI draft still has to have checked, as BuilderProject's `left`. */
+  left: Left | null;
 };
 
 /**
@@ -140,6 +146,10 @@ export type PortfolioData = {
   jobPages: JobPages;
   /** Whether the person is an admin, as /admin recognises one: the bar's menu offers an admin the step builder for good (decision 0031, "The admin trial"). */
   admin: boolean;
+  /** They had a project before the new names went live, so the old ones are the ones they know (lib/new-names.ts). */
+  knewOldNames: boolean;
+  /** Those people, until they close the note about it in this browser (its cookie, read by page.tsx; components/portfolio-editor/bar/strip.tsx). */
+  namesNote?: boolean;
   /** The person hid the first-run strip in this browser (its cookie, read by page.tsx; components/portfolio-editor/bar/strip.tsx). */
   stripHidden?: boolean;
   /**
@@ -148,7 +158,12 @@ export type PortfolioData = {
    * (components/portfolio-editor/bar/EditorBar.tsx, usePrimary). Unset is taken as closed: nothing offers what cannot be bought.
    */
   paymentsOpen?: boolean;
+  /** Whether an empty exhbt also offers to start from a folder: the folder import's switch is "on" (decision 0048). */
+  folder: boolean;
 };
+
+/** What is left to check on a draft the AI wrote under decision 0048; null for any other project, and for one that is live. */
+const leftOf = (e: ExhbtRecord): Left | null => (e.status !== "published" && e.doc.checks ? thingsLeft(e.doc) : null);
 
 /** An exhbt as the home page draws it, from `doc`, with its picture's address signed when its key figure is one. */
 async function homeOf(
@@ -237,6 +252,7 @@ export async function loadPortfolioData(
         title: home.title,
         home,
         live,
+        left: leftOf(e),
       };
     }),
   );
@@ -295,7 +311,8 @@ export async function loadPortfolioData(
   // The new themes this page may draw, all of them where they are offered: browser code has none of its own (lib/every-theme.ts).
   const newThemes = lookSets.includes("new") ? NEW_THEMES : shown.parts ? [shown] : [];
   const storedTheme = themeById(profile.themeId);
-  const address = canClaimUsername(plan);
+  const start = await startOpen();
+  const address = canClaimLink(plan, profile.username, start);
   const viewHref = profile.username
     ? portfolioHref(profile.username, host)
     : null;
@@ -318,13 +335,14 @@ export async function loadPortfolioData(
                   e.status === "published"
                     ? ("over-limit" as const)
                     : ("draft" as const),
+                left: leftOf(e),
               };
             }),
         )
       : [];
 
   const limit = limitsFor(plan).exhbts;
-  const [room, open] = await Promise.all([roomToStart(plan, exhbts), paymentsOpen()]);
+  const [room, open, folder] = await Promise.all([roomToStart(plan, exhbts), paymentsOpen(), folderHere()]);
   const count = { used: exhbts.length, limit, planName: PLAN_NAMES[plan] };
   const addRoom: AddRoom = room.ok
     ? { ok: true, ...count }
@@ -370,6 +388,7 @@ export async function loadPortfolioData(
   return {
     owner: userId,
     loadedAt,
+    knewOldNames: knewOldNames(exhbts),
     builder: {
       initial: { profile: draftFromProfile(profile), arrangement },
       projects,
@@ -393,7 +412,8 @@ export async function loadPortfolioData(
       addressBlocked: address.ok
         ? null
         : {
-            reason: profile.username
+            // While Free keeps one link, the plan rule has its own words for someone who has one.
+            reason: profile.username && !start
               ? `Changing your address comes with ${PLAN_NAMES.premium}.`
               : address.reason,
             upgradeTo: address.upgradeTo,
@@ -415,5 +435,6 @@ export async function loadPortfolioData(
     jobLinks: canMakeJobLinks(plan, 0).ok,
     jobPages,
     admin,
+    folder: folder === "on",
   };
 }

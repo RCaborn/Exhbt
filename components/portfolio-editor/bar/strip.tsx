@@ -250,6 +250,27 @@ export function StripView({ facts, aim, aimPassed = false, current, narrow, size
   );
 }
 
+/** What someone who knew the old names is told, once (decision 0044, lib/new-names.ts). */
+export const NAMES = {
+  title: "New names",
+  line: "Your whole page is now called your exhbt. What we called an exhbt is now a project. Your links still work.",
+  close: "Close this note",
+};
+
+/** The note, in the strip's place until it is closed; steps still to do wait behind it. With no `close` it is the loading view's copy. */
+export function NamesView({ size, close }: { size: "sm" | "md"; close?: () => void }) {
+  return (
+    <section className="pe-first" aria-label={NAMES.title} data-names-note={close ? "" : undefined}>
+      <div className="pe-first-head pe-first-note">
+        <Text type="body" className="pe-first-lead">
+          {NAMES.line}
+        </Text>
+        <IconButton label={NAMES.close} tooltip={NAMES.close} variant="ghost" size={size} icon={<X aria-hidden size={18} />} onClick={close} />
+      </div>
+    </section>
+  );
+}
+
 /**
  * The strip as the loading view draws it (StandIn.tsx, under the empty bar): the strip the editor will
  * draw first, inert and hidden from assistive technology. The server knows neither the window's width
@@ -257,6 +278,16 @@ export function StripView({ facts, aim, aimPassed = false, current, narrow, size
  * nothing when the editor's strip would not show, "Hide this" included (STRIP_COOKIE, read by the server).
  */
 export function StripStandIn({ data, state }: { data: PortfolioData; state: BuilderState }): ReactNode {
+  if (data.namesNote)
+    return (
+      <div aria-hidden inert className="pe-first-standin" data-first-run-stand-in="">
+        {(["sm", "md"] as const).map((size) => (
+          <div key={size} data-variant={`any-${size}`}>
+            <NamesView size={size} />
+          </div>
+        ))}
+      </div>
+    );
   if (data.stripHidden) return null;
   const aim = stripAimOf(data, { told: state.arrangement.aim, lookingFor: state.profile.lookingFor });
   const facts = factsOf(data, { name: state.profile.name, headline: state.profile.headline, themeId: state.arrangement.themeId }, aim);

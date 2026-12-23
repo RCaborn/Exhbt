@@ -54,6 +54,21 @@ test.describe("Account export", () => {
     expect(Array.isArray(data.projectIdeas)).toBe(true);
   });
 
+  test("the server makes the file when its button is pressed, once, and not before", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => r.url().includes("/api/account/export") && asked.push(r.url()));
+    await page.goto(`/auth/dev?email=${unique("press")}@example.com&next=/account`);
+    const button = page.getByRole("link", { name: "Download my data" });
+    await button.scrollIntoViewIfNeeded();
+    // A finished build asks for the pages its links lead to as they come into view.
+    await page.waitForTimeout(1_500);
+    expect(asked).toEqual([]);
+    const [file] = await Promise.all([page.waitForEvent("download"), button.click()]);
+    expect(file.suggestedFilename()).toBe("exhbt-data.json");
+    expect(asked).toHaveLength(1);
+    await expect(page).toHaveURL(/\/account$/);
+  });
+
   test("includes the person's own usage events and AI calls, and never an IP hash or anyone else's rows", async ({ page }) => {
     const email = `${unique("usage")}@example.com`;
     const tag = unique("p5");
@@ -193,6 +208,9 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/It lasts up to 400 days, and logging out removes it/)).toBeVisible();
     // Set only for the team (app/api/exhbts/editor/route.ts, app/api/portfolio/editor/route.ts).
     await expect(page.getByText(/exhbt-editor-own and exhbt-portfolio-own/)).toBeVisible();
+    // The same, for the parts they are trying first (app/api/admin/try/route.ts).
+    await expect(page.getByText("New parts, team only (exhbt-try-own).")).toBeVisible();
+    await expect(page.getByText("New parts, team only (exhbt-try-start).")).toBeVisible();
     // The portfolio's and job links' unsaved copies (components/portfolio-editor/keep.ts).
     await expect(page.getByText(/the exhbt editor \(with its job links\) keep a copy of your unsaved changes/)).toBeVisible();
   });

@@ -5,8 +5,9 @@ import { MAX_NOTE_CHARS, rewriteBlock as aiRewrite } from "@/lib/ai/exhbt-rewrit
 import { getCurrentUser } from "@/lib/auth";
 import { loadAiVersion, loadDraftSource, saveAiVersion } from "@/lib/draft-tools";
 import { ExhbtDocSchema } from "@/lib/exhbt/blocks";
-import { blockValue, flagsForBlock, isDraftBlock, replaceBlock, type BlockValue } from "@/lib/exhbt/draft-blocks";
-import { misquoted } from "@/lib/exhbt/verify";
+import { blockValue, flagsForBlock, isDraftBlock, numbersInBlock, replaceBlock, type BlockValue } from "@/lib/exhbt/draft-blocks";
+import { checkedAgainst, sourcesOf, withSources, type NumberSource } from "@/lib/exhbt/numbers";
+import { misquoted, normaliseNumber } from "@/lib/exhbt/verify";
 import { rewriteAllowance } from "@/lib/rewriting";
 import { docTooLong } from "@/lib/graph-recipe";
 import { isPhase2Enabled } from "@/lib/site";
@@ -16,7 +17,8 @@ import { recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-fa
 /** "Rewrite this block" (docs/phase-2.md section 6). Every rule is checked here; the card only shows it. */
 
 export type RewriteResult =
-  | { ok: true; value: BlockValue; flags: string[]; left: number }
+  /** `sources`: where the numbers we found came from, on a project with `checks` (lib/exhbt/numbers.ts). */
+  | { ok: true; value: BlockValue; flags: string[]; sources: NumberSource[]; left: number }
   | { ok: false; error: string; atLimit?: boolean; left?: number };
 
 export async function rewriteBlockAction(id: string, block: string, note: string, rawDoc: unknown): Promise<RewriteResult> {
@@ -57,15 +59,21 @@ export async function rewriteBlockAction(id: string, block: string, note: string
   await store.logEvent("exhbt_rewritten", user.id, { exhbtId: id, block, model: result.model });
 
   // Numbers the material doesn't contain, including any whose quoted source isn't really there.
-  const badQuotes = misquoted(result.numbers, source);
+  const words = checkedAgainst(doc, source);
+  const badQuotes = misquoted(result.numbers, words);
   const next = replaceBlock(doc, block, result.value as never, []);
-  const flags = flagsForBlock(next, block, source, badQuotes);
+  const flags = flagsForBlock(next, block, words, badQuotes);
+  const flagged = new Set(flags.map(normaliseNumber));
+  const sources = doc.checks ? sourcesOf(numbersInBlock(next, block).filter((n) => !flagged.has(normaliseNumber(n))), result.numbers, words) : [];
 
   // The latest AI version of this block, for "Back to the AI version".
   const ai = await loadAiVersion(user.id, id);
   (ai.blocks as Record<string, unknown>)[block] = blockValue(next, block);
   ai.unverified[block] = flags;
-  await saveAiVersion(user.id, id, ai).catch((e) => console.error("ai version save failed", (e as Error).message));
+  const numbers = withSources(ai.numbers, sources, flags);
+  if (numbers) ai.numbers = numbers;
+  // One that couldn't be read just now is left as it is: saved over, its other blocks and its sources would be lost.
+  if (!ai.unread) await saveAiVersion(user.id, id, ai).catch((e) => console.error("ai version save failed", (e as Error).message));
 
-  return { ok: true, value: result.value, flags, left: allowance.left - 1 };
+  return { ok: true, value: result.value, flags, sources, left: allowance.left - 1 };
 }

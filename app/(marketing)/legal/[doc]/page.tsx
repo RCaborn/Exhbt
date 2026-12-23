@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CONTACT_EMAIL } from "@/lib/business";
-import { CHANGE_OF_MIND_DAYS, legalUpdatedLabel } from "@/lib/legal";
+import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } from "@/lib/legal";
 import { marketingMetadata } from "@/lib/seo";
+import { KEEP_MS } from "@/lib/start/keep";
+import { folderSwitch, type FolderSwitch } from "@/lib/folder-switch";
+import { startForEveryone } from "@/lib/start-everyone-server";
 import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
 
 const PAID = `${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`;
@@ -21,10 +24,22 @@ const Email = () => (
 
 type Doc = { title: string; updated: string; body: React.ReactNode };
 
-const DOCS: Record<string, Doc> = {
+/** How long the start keeps somebody's answers in their browser (lib/start/keep.ts), in days. */
+const KEPT_DAYS = KEEP_MS / 86_400_000;
+
+/** When we keep a hash of the connection's address. One string, so the page is the same to the byte as it was while the start is off. */
+const hashedWhen = (start: boolean) =>
+  `A record of what the service does, linked to your account: events such as \u201croadmap completed\u201d, and for each AI request the step, model, tokens used and cost, but not the text. When you log in, create an account, set a password, ask for a sign-in or reset email, make a roadmap${start ? ", check or claim a link, draft a project" : ""} or send a file for the AI to read, we also keep a one-way hash of your IP address, to limit abuse. For log-ins, new accounts and those emails we also keep a one-way hash of it combined with the email address or username typed. We clear these hashes after about 48 hours. We do not use advertising or tracking cookies.`;
+
+/**
+ * `start`: the start at /build is open (lib/start-switch.ts), so the pages also say what it collects and keeps (decision 0045).
+ * `folder`: the folder import's switch (lib/folder/switch.ts, decision 0048). Not off, the privacy page says what it reads, sends
+ * and keeps; "on", when every AI draft follows the new rules, it also says that every number waits to be checked.
+ */
+const docsFor = (start: boolean, folder: FolderSwitch): Record<LegalKey, Doc> => ({
   privacy: {
     title: "Privacy policy",
-    updated: legalUpdatedLabel("privacy"),
+    updated: legalUpdatedLabel("privacy", start),
     body: (
       <>
         <p>
@@ -52,6 +67,15 @@ const DOCS: Record<string, Doc> = {
             the look and layout you choose, the projects you write up, and the job or industry you want, if you tell us,
             which only you see on Exhbt and no visitor is shown.
           </li>
+          {start && (
+            <li>
+              If you start by building your exhbt: your name, the job or industry you want, what you study and where, the
+              link you choose, and the files you add. Visitors never see the job or industry. We use it to choose what
+              your intro leads with. Before you make an account, your answers and files stay in your browser. We receive
+              the link names you check, and a count that the page was opened. On {PLAN_NAMES.free} we keep the link you
+              choose. Nobody else can take it, and no page shows at it until you put your exhbt online.
+            </li>
+          )}
           <li>The files you upload for a project, the text read from them, and everything you write in the editor.</li>
           <li>
             If you invite teammates: their email addresses and the roles you give them. If you are invited: your email
@@ -73,14 +97,7 @@ const DOCS: Record<string, Doc> = {
             credited, never who you are. If they get {REFERRAL_CREDIT} credit when you first pay, that credit is
             applied to their own Stripe balance.
           </li>
-          <li>
-            A record of what the service does, linked to your account: events such as &ldquo;roadmap
-            completed&rdquo;, and for each AI request the step, model, tokens used and cost, but not the text. When you
-            log in, create an account, set a password, ask for a sign-in or reset email, make a roadmap or send a file
-            for the AI to read, we also keep a one-way hash of your IP address, to limit abuse. For log-ins, new
-            accounts and those emails we also keep a one-way hash of it combined with the email address or username
-            typed. We clear these hashes after about 48 hours. We do not use advertising or tracking cookies.
-          </li>
+          <li>{hashedWhen(start)}</li>
           <li>
             Anonymous page-view counts: when a page loads we count one view, with the page address (no search
             terms or personal links) and the site that sent you. We use no cookie, store no IP address or browser
@@ -135,6 +152,30 @@ const DOCS: Record<string, Doc> = {
           profile photo uses
           the same file. When you delete your account we delete every file you have stored.
         </p>
+        {folder !== "off" && (
+          <>
+            <p>
+              If you start from a folder, your browser sorts its files on your device. To do that it reads their names,
+              dates and authors and the start of most of them. None of that is sent to us. Files whose names look
+              private aren&rsquo;t opened.
+            </p>
+            <p>
+              When you press Draft, the projects you ticked are sent one at a time. For each one we get the names and
+              words of the newest version of its files: reports, essays, slides, notes, code, and notebooks with their
+              short printed results. From a data file we get its column headings and how many rows it has, never the
+              rows. Your browser takes out email addresses, UK mobile numbers, student numbers and lines that look like
+              passwords or keys. It can miss some, and people&rsquo;s names stay in. The words go to Anthropic, with
+              small images from the newest report: its pages that have pictures, or the pictures inside a Word or
+              PowerPoint file.
+            </p>
+            <p>
+              We keep those words, and a copy of each newest report, essay or set of slides, with the project until you
+              delete it. Copies are compared with other people&rsquo;s files as described under &ldquo;Teammates and
+              shared files&rdquo;. If a draft fails we keep a record that it failed and nothing from your files. Only
+              add work you&rsquo;re allowed to share.
+            </p>
+          </>
+        )}
 
         <h2>Teammates and shared files</h2>
         <p>
@@ -183,9 +224,19 @@ const DOCS: Record<string, Doc> = {
           </li>
         </ul>
         <p>
-          The model is told to use only facts you supplied. We then check every number in a draft against your material
-          and flag any we can&rsquo;t find, so you can check or remove it before you publish. A draft is a suggestion;
-          you decide what is published. Anthropic receives only what a request needs, and its API terms say it
+          The model is told to use only facts you supplied.{" "}
+          {folder === "on" ? (
+            <>
+              We then look in your material for every number it writes in digits. We show you where each one came from,
+              or say we couldn&rsquo;t find it, and you check every one before you publish.
+            </>
+          ) : (
+            <>
+              We then check every number in a draft against your material and flag any we can&rsquo;t find, so you can
+              check or remove it before you publish.
+            </>
+          )}{" "}
+          A draft is a suggestion; you decide what is published. Anthropic receives only what a request needs, and its API terms say it
           doesn&rsquo;t use API inputs to train its models.
         </p>
 
@@ -379,7 +430,7 @@ const DOCS: Record<string, Doc> = {
   },
   cookies: {
     title: "Cookie policy",
-    updated: legalUpdatedLabel("cookies"),
+    updated: legalUpdatedLabel("cookies", start),
     body: (
       <>
         <p>
@@ -407,9 +458,22 @@ const DOCS: Record<string, Doc> = {
             your account&rsquo;s id and lasts a year.
           </li>
           <li>
+            <strong>New names (exhbt_names_told).</strong> Set only if you close the note in the exhbt editor about our
+            new names, so it doesn&rsquo;t come back. It holds your account&rsquo;s id and lasts 90 days.
+          </li>
+          <li>
             <strong>Editor choice, team only (exhbt-editor-own and exhbt-portfolio-own).</strong> Set only for a
             member of the Exhbt team who is logged in, never for anyone else, to remember which editor they chose.
             Each lasts a year.
+          </li>
+          <li>
+            <strong>New parts, team only (exhbt-try-own).</strong> Set only for a member of the Exhbt team who is
+            logged in, never for anyone else, to remember which new parts of the site they are trying. It lasts 30
+            days.
+          </li>
+          <li>
+            <strong>New parts, team only (exhbt-try-start).</strong> Set only for a member of the Exhbt team, so this
+            browser can open a part of the site we are still testing. It lasts a day.
           </li>
         </ul>
         <h2>Cloudflare&rsquo;s security cookie</h2>
@@ -436,6 +500,14 @@ const DOCS: Record<string, Doc> = {
           out, or deleting your account, clears all of this from the browser you used. None of it is used to track
           you.
         </p>
+        {start && (
+          <p>
+            The page where you start your exhbt keeps your answers and the files you chose in this browser for up to{" "}
+            {KEPT_DAYS} days, until you finish, clear them or log out. After {KEPT_DAYS} days we remove them the next time
+            this browser opens that page. It also keeps a note that somebody is signed in, with no name in it, until you
+            log out.
+          </p>
+        )}
         <h2>Statistics</h2>
         <p>
           Cloudflare Web Analytics gives us basic visit counts without cookies or fingerprinting your device. Visits to
@@ -446,22 +518,29 @@ const DOCS: Record<string, Doc> = {
       </>
     ),
   },
-};
+});
+
+const isDoc = (doc: string): doc is LegalKey => Object.hasOwn(LEGAL_UPDATED, doc);
+
+// Made with the build and again at most once a minute, because the start's switch and the folder import's are read at runtime
+// (lib/start-everyone-server.ts, lib/folder-switch.ts). On the live site neither reads the request.
+export const revalidate = 60;
 
 export function generateStaticParams() {
-  return Object.keys(DOCS).map((doc) => ({ doc }));
+  return Object.keys(LEGAL_UPDATED).map((doc) => ({ doc }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ doc: string }> }): Promise<Metadata> {
   const { doc } = await params;
-  if (!Object.hasOwn(DOCS, doc)) return { title: "Page not found" };
+  if (!isDoc(doc)) return { title: "Page not found" };
   return marketingMetadata(`legal-${doc}` as "legal-privacy" | "legal-terms" | "legal-cookies");
 }
 
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
-  const d = DOCS[doc];
-  if (!d) notFound();
+  if (!isDoc(doc)) notFound();
+  const [start, folder] = await Promise.all([startForEveryone(), folderSwitch()]);
+  const d = docsFor(start !== "off", folder)[doc];
   return (
     <>
       {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}

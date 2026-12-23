@@ -10,7 +10,7 @@ import { DRAFT_TARGETS, draftTargets } from "./draft-targets";
 import { EMPHASIS } from "@/lib/exhbt/emphasis";
 import { normaliseNumber, numbersIn } from "@/lib/exhbt/verify";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey, costUsd } from "./model";
-import { AIFailure, structuredCall } from "./call";
+import { AIFailure, structuredCall, type CallLimits } from "./call";
 import { HOUSE_STYLE } from "./house-style";
 import { keepStartAndEnd, LEFT_OUT_OF_MATERIAL, MAX_MATERIAL_CHARS } from "@/lib/material";
 
@@ -282,7 +282,8 @@ export function draftRequest(input: DraftInput) {
 /** How long the stand-in takes over a draft whose notes say "stand-in: slow". */
 const MOCK_SLOW_MS = 2000;
 
-export async function draftExhbt(input: DraftInput): Promise<DraftResult> {
+/** `limits`: how long the call may take in all and how often it is tried again (DRAFT_CALL, lib/drafting.ts; START_CALL, lib/start-draft.ts). */
+export async function draftExhbt(input: DraftInput, limits?: CallLimits): Promise<DraftResult> {
   const apiKey = anthropicApiKey();
   if (!apiKey) {
     // Never hand real people a placeholder draft.
@@ -299,6 +300,7 @@ export async function draftExhbt(input: DraftInput): Promise<DraftResult> {
     request: draftRequest(input),
     schema: draftSchema(layouts, input),
     repair: (raw) => repairDraft(raw, layouts, input),
+    limits,
   });
   const doc = toDoc(draft, materialText(input));
   return {
@@ -381,6 +383,8 @@ function mockDraft(input: DraftInput): DraftResult {
   // "stand-in: fail" in the notes: the failure a real draft has when it runs out of room, so the
   // failure path (the event, the admin panel, the message) can be seen without an API key.
   if (/stand-in: fail/i.test(input.notes ?? "")) throw new AIFailure("exhbt_draft", "cut_off", { inputTokens: 5000, outputTokens: 16000 });
+  // "stand-in: too long": the draft that went over its time, which counts towards the day's limit and uses no draft.
+  if (/stand-in: too long/i.test(input.notes ?? "")) throw new AIFailure("exhbt_draft", "timed_out");
   // "stand-in: unanswered": the failure of a call the service never answered, as the API refuses a key
   // that is out of credit (a 400). It spends nothing and isn't counted towards the day's limit.
   if (/stand-in: unanswered/i.test(input.notes ?? "")) throw new AIFailure("exhbt_draft", "service", { status: 400 });
