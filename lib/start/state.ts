@@ -45,8 +45,8 @@ export type StartFile = {
   refused: boolean;
 };
 
-/** What came back with the draft. The counts are worked out by code on the server. */
-export type StartProject = { id: string; title: string; format: (typeof FORMATS)[number]; found: number; flagged: number };
+/** What came back with the draft. The counts are worked out by code on the server. `toCheck`: how many numbers wait for the person; a copy kept before it was counted has none. */
+export type StartProject = { id: string; title: string; format: (typeof FORMATS)[number]; found: number; flagged: number; toCheck?: number };
 
 export type Build = {
   /** Made once and sent with the draft, so a request sent twice gives one project. */
@@ -541,7 +541,7 @@ const KeptSchema = z.object({
     link: z.enum(["todo", "yours", "taken", "refused"]).catch("todo"),
     saved: flag(false),
     sentAt: z.number().nullable().catch(null),
-    project: z.object({ id: z.string().min(1).max(64), title: text(300), format: z.enum(FORMATS), found: count, flagged: count }).nullable().catch(null),
+    project: z.object({ id: z.string().min(1).max(64), title: text(300), format: z.enum(FORMATS), found: count, flagged: count, toCheck: z.number().int().min(0).optional().catch(undefined) }).nullable().catch(null),
     figure: z.enum(["todo", "placed", "none"]).catch("none"),
     figurePage: z.number().int().min(1).nullable().catch(null),
     intros: z.array(z.string().max(300)).max(5).nullable().catch(null),

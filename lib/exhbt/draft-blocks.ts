@@ -2,7 +2,9 @@ import { z } from "zod/v4";
 import { sameJson } from "../json";
 import { ChartSchema, emptyDoc, findingsOf, plain, type Chart, type ExhbtDoc, type FlowStep, type RichText } from "./blocks";
 import { sameChart } from "./charts";
-import { normaliseNumber, numbersIn, numbersInDoc, unverifiedNumbers } from "./verify";
+import { someMarked } from "./marks";
+import { withNewNumbers, type NumberSource } from "./numbers";
+import { normaliseNumber, numbersIn, unverifiedNumbers } from "./verify";
 
 /**
  * The parts of an exhbt the AI drafts, and so the parts it can rewrite or be undone to
@@ -46,13 +48,21 @@ export type AiVersion = {
    * while it is still the fresh draft. Missing from AI versions kept before this: then nothing is removed.
    */
   drafted?: Chart[];
+  /**
+   * The sentence of the person's files behind each number we found, on a draft with `checks` (decision 0048,
+   * lib/exhbt/numbers.ts). Missing from any other, and nothing is then said of where a number came from.
+   */
+  numbers?: NumberSource[];
 };
 
 export const emptyAiVersion = (): AiVersion => ({ blocks: {}, unverified: {} });
 
+const Sources = z.array(z.object({ value: z.string(), quote: z.string() }));
+
 /**
- * An AI version as stored (JSON, lib/draft-tools.ts), read back: its blocks and flags, and its
- * graphs when they read as a list of charts (each by ChartSchema); otherwise no `graphs` key.
+ * An AI version as stored (JSON, lib/draft-tools.ts), read back: its blocks and flags, its
+ * graphs when they read as a list of charts (each by ChartSchema), otherwise no `graphs` key, and the
+ * sources of its numbers in the same way.
  * Nothing stored, or nothing readable, is the empty version.
  */
 export function readAiVersion(raw: string | null): AiVersion {
@@ -61,7 +71,14 @@ export function readAiVersion(raw: string | null): AiVersion {
     const v = JSON.parse(raw) as Partial<AiVersion> & { graphs?: unknown };
     const graphs = z.array(ChartSchema).safeParse(v.graphs);
     const drafted = z.array(ChartSchema).safeParse((v as { drafted?: unknown }).drafted);
-    return { blocks: v.blocks ?? {}, unverified: v.unverified ?? {}, ...(graphs.success ? { graphs: graphs.data } : {}), ...(drafted.success ? { drafted: drafted.data } : {}) };
+    const numbers = Sources.safeParse(v.numbers);
+    return {
+      blocks: v.blocks ?? {},
+      unverified: v.unverified ?? {},
+      ...(graphs.success ? { graphs: graphs.data } : {}),
+      ...(drafted.success ? { drafted: drafted.data } : {}),
+      ...(numbers.success ? { numbers: numbers.data } : {}),
+    };
   } catch {
     return emptyAiVersion();
   }
@@ -102,6 +119,30 @@ function withFindings(doc: ExhbtDoc, items: RichText[]): ExhbtDoc {
   return { ...doc, sections: [...doc.sections.slice(0, at), { id, kind: "findings", items }, ...doc.sections.slice(at)] };
 }
 
+/**
+ * The doc with a new flowchart. A step whose words are unchanged keeps the person's mark ("Mine", decision 0048), and no
+ * other step has one: only a tap sets a mark. When that leaves some marked where none or all were, or the other way round,
+ * the question about "we" follows, as it does for a tap (withMarks, lib/exhbt/marks.ts).
+ */
+function withFlow(doc: ExhbtDoc, value: FlowStep[]): ExhbtDoc {
+  const wordsOf = (s: FlowStep) => JSON.stringify([s.step, s.detail ?? ""]);
+  const marked = doc.flow.filter((s) => s.mine).map(wordsOf);
+  if (!marked.length && !value.some((s) => s.mine)) return { ...doc, flow: value };
+  const flow = value.map((s): FlowStep => {
+    const step = { ...s };
+    delete step.mine;
+    const at = marked.indexOf(wordsOf(s));
+    if (at < 0) return step;
+    marked.splice(at, 1);
+    return { ...step, mine: true };
+  });
+  const some = someMarked(flow);
+  if (!doc.checks || some === someMarked(doc.flow)) return { ...doc, flow };
+  const checks = { ...doc.checks };
+  delete checks.we;
+  return { ...doc, flow, checks: some ? { ...checks, we: true } : checks };
+}
+
 export function applyBlock<K extends DraftBlock>(doc: ExhbtDoc, key: K, value: BlockValues[K]): ExhbtDoc;
 export function applyBlock(doc: ExhbtDoc, key: DraftBlock, value: BlockValue): ExhbtDoc {
   switch (key) {
@@ -123,7 +164,7 @@ export function applyBlock(doc: ExhbtDoc, key: DraftBlock, value: BlockValue): E
     case "gap":
       return { ...doc, gap: value as RichText };
     case "flow":
-      return { ...doc, flow: value as FlowStep[] };
+      return withFlow(doc, value as FlowStep[]);
     case "findings":
       return withFindings(doc, value as RichText[]);
     case "skills":
@@ -135,9 +176,11 @@ export function applyBlock(doc: ExhbtDoc, key: DraftBlock, value: BlockValue): E
  * Same words, same order, same formatting. Compared by what the two hold, not as JSON text: the
  * editor compares a block of the stored exhbt (out of jsonb, keys reordered) with the AI version's
  * (out of a file, keys as written), and a bold run or a headline number reads `b, t` in one and
- * `t, b` in the other.
+ * `t, b` in the other. A step marked "Mine" is the same step: the mark is the person's and not the AI's.
  */
-export const sameBlock = (a: unknown, b: unknown): boolean => sameJson(a, b);
+export const sameBlock = (a: unknown, b: unknown): boolean => sameJson(withoutMarks(a), withoutMarks(b));
+const withoutMarks = (v: unknown): unknown =>
+  Array.isArray(v) && v.some((s) => s && typeof s === "object" && "mine" in s) ? v.map((s: FlowStep) => ({ ...s, mine: undefined })) : v;
 
 /**
  * Whether every graph on the exhbt is one the draft drew (`drafted`, from the AI version): the figure
@@ -172,7 +215,7 @@ export function aiVersionOf(doc: ExhbtDoc, source: string, extraUnverified: stri
 export function flagsForBlock(doc: ExhbtDoc, key: DraftBlock, source: string, extra: string[] = []): string[] {
   const only = applyBlock({ ...emptyDoc(), flow: [], sections: [] }, key, blockValue(doc, key) as never);
   const found = unverifiedNumbers(only, source);
-  const here = new Set(blockTexts(doc, key).flatMap(numbersIn).map(normaliseNumber));
+  const here = new Set(numbersInBlock(doc, key).map(normaliseNumber));
   const seen = new Set(found.map((n) => normaliseNumber(n) ?? n));
   for (const n of extra) {
     const k = normaliseNumber(n) ?? n;
@@ -199,6 +242,9 @@ function blockTexts(doc: ExhbtDoc, key: DraftBlock): string[] {
   }
 }
 
+/** Every number written in one block. */
+export const numbersInBlock = (doc: ExhbtDoc, key: DraftBlock): string[] => blockTexts(doc, key).flatMap(numbersIn);
+
 /** Adds flagged numbers to the doc's list, once each (by value). */
 export function mergeUnverified(existing: string[], add: string[]): string[] {
   const seen = new Set(existing.map((n) => normaliseNumber(n) ?? n));
@@ -215,12 +261,8 @@ export function mergeUnverified(existing: string[], add: string[]): string[] {
 
 /**
  * The doc with one block replaced (by a rewrite, or by going back to the AI version) and its
- * list of numbers to check brought up to date: flags for numbers that are no longer anywhere
- * in the exhbt are dropped, and the new block's own flags are added.
+ * list of numbers to check brought up to date (withNewNumbers, lib/exhbt/numbers.ts).
  */
 export function replaceBlock<K extends DraftBlock>(doc: ExhbtDoc, key: K, value: BlockValues[K], flags: string[]): ExhbtDoc {
-  const next = applyBlock(doc, key, value);
-  const present = new Set(numbersInDoc(next).map(normaliseNumber));
-  const kept = (next.unverified ?? []).filter((n) => present.has(normaliseNumber(n)));
-  return { ...next, unverified: mergeUnverified(kept, flags) };
+  return withNewNumbers(doc, applyBlock(doc, key, value), flags);
 }

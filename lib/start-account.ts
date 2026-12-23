@@ -1,7 +1,7 @@
 import "server-only";
 import type { SessionUser } from "./auth";
 import { connectionFull } from "./connection-limit";
-import { DRAFT_WINDOW_HOURS, draftVerdict } from "./drafting";
+import { DRAFT_WINDOW_HOURS, draftedToday, draftVerdict } from "./drafting";
 import { canClaimUsername, getPlan, limitsFor, roomToStart } from "./plan";
 import type { DraftRoom, StartAccount } from "./start-types";
 import { getStore } from "./store";
@@ -44,7 +44,7 @@ export async function startAccount(user: SessionUser): Promise<StartAccount> {
 async function draftRoom(userId: string, free: boolean): Promise<DraftRoom> {
   const verdict = await draftVerdict(userId);
   if (verdict.ok) {
-    if (!free || !(await connectionFull("draft_started"))) return { ok: true };
+    if (!free || (await draftedToday(userId)) || !(await connectionFull("draft_started"))) return { ok: true };
     return { ok: false, why: "connection", reason: `${DRAFTS_FROM_CONNECTION} Try again tomorrow.`, freeAt: null };
   }
   if (verdict.status === 429) {

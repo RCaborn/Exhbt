@@ -153,10 +153,10 @@ function restoreStructure(doc: ExhbtDoc, s: NonNullable<Entry["structure"]>): Ex
   return next;
 }
 
-/** The list joined with `before`, limited to numbers on the page in `doc`. */
+/** The list joined with `before`, limited to numbers on the page in `doc`. On a draft with checks an entry that isn't a number stays too, as leftToCheck keeps it (lib/exhbt/numbers.ts). */
 export function numbersAfterUndo(doc: ExhbtDoc, before: string[]): string[] {
   const present = new Set(numbersInDoc(doc).map(normaliseNumber));
-  return mergeUnverified(unverifiedOf(doc), before).filter((n) => present.has(normaliseNumber(n)));
+  return mergeUnverified(unverifiedOf(doc), before).filter((n) => present.has(normaliseNumber(n)) || (doc.checks !== undefined && normaliseNumber(n) === null));
 }
 
 const move = <T>(list: T[], from: number, to: number): T[] => {

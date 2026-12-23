@@ -1,6 +1,7 @@
 import { findingsOf, imagesOf, plain, sectionsOf, type ExhbtDoc } from "./blocks";
 import { FIGURE } from "@/lib/figures/rules";
 import { FORMAT_RULES, FORMATS, formatOf, type Format } from "./formats";
+import { notFoundLeft, type NumberSource } from "./numbers";
 
 /**
  * What the editor says, once, when it opens after a draft (decision 0025): which layout the AI
@@ -159,8 +160,9 @@ export const isFigureNews = (v: unknown): v is FigureNews => typeof v === "strin
 /**
  * The sentence about the figure, or null when there's nothing to say. A picked figure on the doc
  * speaks for itself: its file and page come from its own note, never from the address bar.
+ * `sources`: where the numbers of a draft with `checks` came from (AiVersion.numbers), or null when that isn't known.
  */
-export function figureSentence(doc: ExhbtDoc, news: FigureNews | undefined): string | null {
+export function figureSentence(doc: ExhbtDoc, news: FigureNews | undefined, sources: NumberSource[] | null = null): string | null {
   const picked = imagesOf(doc).find((im) => im.picked)?.picked;
   if (picked) {
     const where = picked.page ? `page ${picked.page} of ${picked.from}` : picked.media ? `a picture in ${picked.from}` : picked.from;
@@ -169,7 +171,8 @@ export function figureSentence(doc: ExhbtDoc, news: FigureNews | undefined): str
   switch (news) {
     case "none":
       // Where the graph's numbers came from is only said when none of the draft's numbers is flagged as not found in the material.
-      return sectionsOf(doc, "graph").length > 0 && (doc.unverified ?? []).length === 0
+      // On a draft with checks the list holds the found ones too, so the ones we couldn't find are asked for by name.
+      return sectionsOf(doc, "graph").length > 0 && (!doc.checks || sources !== null) && notFoundLeft(doc, sources).length === 0
         ? "No figure was found in your files, so the graph uses numbers from your files and notes."
         : "No figure was found in your files.";
     case "partial":

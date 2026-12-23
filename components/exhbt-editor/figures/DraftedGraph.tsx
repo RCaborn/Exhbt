@@ -7,6 +7,7 @@ import type { ExhbtDoc } from "@/lib/exhbt/blocks";
 import { mergeUnverified } from "@/lib/exhbt/draft-blocks";
 import { FORMAT_RULES, formatOf, type PageKind } from "@/lib/exhbt/formats";
 import { insertBlock, pageItems } from "@/lib/exhbt/layouts";
+import { leftToCheck, withNewNumbers } from "@/lib/exhbt/numbers";
 import { roomFor } from "@/lib/exhbt/sections";
 import { useEnv, useRuntime } from "../context";
 import { useDoc, useStoreInternal } from "../store";
@@ -85,15 +86,19 @@ function PutBack() {
       const r = await draftedGraph(env.id, 0);
       if (!r.ok) return setError(r.error);
       const added = { id: "" };
+      const waiting = leftToCheck(store.get()).length;
       store.patchDoc((d) => {
         const ins = insertBlock(d, "graph", graphPlace(d));
         if (!ins) return d;
         added.id = ins.id;
         const sections = ins.doc.sections.map((s) => (s.id === ins.id && s.kind === "graph" ? { ...s, chart: r.chart } : s));
-        return { ...ins.doc, sections, unverified: mergeUnverified(ins.doc.unverified ?? [], r.flags) };
+        const back = { ...ins.doc, sections };
+        // On a draft with checks every number on it waits (decision 0048), the ones found in the files too.
+        return d.checks ? withNewNumbers(d, back, r.flags) : { ...back, unverified: mergeUnverified(back.unverified ?? [], r.flags) };
       }, "put the drafted graph back");
+      const now = store.get();
       if (!added.id) return setError("There's no room for a graph in this layout.");
-      const n = r.flags.length;
+      const n = now.checks ? leftToCheck(now).length - waiting : r.flags.length;
       uiApi.say(`The drafted graph is back.${n ? ` Check the ${n === 1 ? "number" : `${n} numbers`} flagged at the top.` : ""}`);
       // This line goes with it: the cursor goes to the graph's "Edit figures".
       requestAnimationFrame(() =>

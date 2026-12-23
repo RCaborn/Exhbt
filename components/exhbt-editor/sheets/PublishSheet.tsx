@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
 import { publishExhbt, unpublishExhbt } from "@/app/(app)/exhbts/[id]/actions";
-import { confirmNumber, unverifiedOf } from "@/components/editor/model";
+import { CheckRows, focusOn } from "@/components/editor/CheckRows";
 import { ConfirmAction } from "@/components/editor/ConfirmAction";
 import { SeeYourPortfolio, WhereItGoes } from "@/components/editor/PublishWhere";
 import { Finish } from "@/components/finish/Finish";
@@ -11,19 +11,20 @@ import { FinishPanel, type FinishSave } from "@/components/finish/FinishPanel";
 import { freeFinish, liveChecks, liveHeadline, type LiveFinish } from "@/components/finish/words";
 import { exhbtSummary, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { headlineFor } from "@/lib/exhbt/headline";
+import { thingsLeft } from "@/lib/exhbt/numbers";
 import { liveLine } from "@/lib/exhbt/publish-words";
 import { parseHost, portfolioHost } from "@/lib/hosts";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
 import { CopyLink } from "@/components/ui/CopyLink";
-import { pathOfNumber } from "@/lib/exhbt/verify";
 import type { FieldPath } from "@/components/portfolio/page-ctx";
 import { STALE_EDITOR, useEnv, useIssues, useRuntime, useSave, useUi, type PageEditorProps } from "../context";
 import { reviewName } from "../topbar/review-name";
 import { Suggestions } from "../topbar/Suggestions";
 import { useFiles } from "../files";
 import { noteSaved } from "../pending";
+import { useNumberSources } from "../draft-tools";
 import { useDoc, useStore } from "../store";
 import { Sheet } from "../ui/Sheet";
 import { setLive, useLive } from "./live";
@@ -131,7 +132,7 @@ function liveFinishOf(env: PageEditorProps, sent: ExhbtDoc, slug: string, liveBa
   };
 }
 
-/** The server words one reason with "at the top", which this editor does not have. */
+/** The server words one reason with "at the top", which this editor does not have. "Read this draft through first." has its row below as it is. */
 const FLAGGED = /flagged number/;
 
 function PublishBody() {
@@ -262,7 +263,7 @@ function PublishBody() {
       {env.planBlock && <UpgradePrompt reason={env.planBlock.reason} upgradeTo={env.planBlock.upgradeTo} primary={false} />}
       {(!base || (!published && !result?.ok)) && <WhereItGoes liveBase={base} hidden={hidden} className="text-graphite" />}
       {first && <FixLine count={issues.all.length} onShow={() => showMe(first.path as FieldPath)} />}
-      <NumbersToCheck />
+      <NumbersToCheck onLast={(box) => focusOn(box?.closest("dialog")?.querySelector<HTMLElement>("h2"))} />
       {/* What the layout usually has and this page lacks (decision 0032): advice, said where the page is reviewed. It stops nothing. */}
       <Suggestions onPick={(path) => showMe(path)} />
       <label className="flex items-start gap-3">
@@ -316,40 +317,14 @@ function FixLine({ count, onShow, review = false }: { count: number; onShow: () 
 }
 
 /**
- * The numbers an AI draft flagged as not found in the files, each with "That's right" and, where it is on the page,
- * "Show me". Nothing when there are none. The paid sheet and Free's ending draw it alike.
+ * What is left to check on an AI draft (components/editor/CheckRows.tsx). Nothing when there is none. The paid sheet and
+ * Free's ending draw it alike.
  */
-function NumbersToCheck() {
+function NumbersToCheck({ onLast }: { onLast?: (root: HTMLElement | null) => void }) {
   const store = useStore();
   const doc = useDoc((d) => d);
   const showMe = useShowMe();
-  const flags = unverifiedOf(doc);
-  if (flags.length === 0) return null;
-  return (
-    <ul aria-label="Numbers to check" className="xe-sheet-list">
-      {flags.map((n) => {
-        const at = pathOfNumber(doc, n);
-        return (
-          <li key={n} className="xe-flag">
-            <span>
-              Check this number: <strong className="font-mono">{n}</strong>
-              <span className="block text-sm text-graphite">We couldn&apos;t find it in your files. Fix it in the text, or confirm it.</span>
-            </span>
-            <span className="flex flex-wrap gap-2">
-              <Button size="sm" label={`That's right: ${n}`} onClick={() => store.patchDoc((d) => confirmNumber(d, n), `confirm ${n}`)}>
-                That&apos;s right
-              </Button>
-              {at && (
-                <Button size="sm" label={`Show me: ${n}`} onClick={() => showMe(at as FieldPath)}>
-                  Show me
-                </Button>
-              )}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
+  return <CheckRows doc={doc} sources={useNumberSources()} change={store.patchDoc} showMe={(path) => showMe(path as FieldPath)} onLast={onLast} />;
 }
 
 /**
@@ -397,8 +372,11 @@ function FreeEnding() {
   const { setTried } = issues;
   const showMe = useShowMe();
   const first = issues.all[0];
-  // A flagged number is something to check before the exhbt could go live, as the bar's "1 number to check" says.
-  const flags = useDoc((d) => unverifiedOf(d).length);
+  // A number left, or a draft not read, is something to check before the exhbt could go live, as the bar's "1 number to check" says.
+  const flags = useDoc((d) => {
+    const left = thingsLeft(d);
+    return left.numbers + Number(left.read) + Number(left.we);
+  });
   const flagged = flags > 0;
   const review = useRef<HTMLDivElement>(null);
   const flagsBefore = useRef(flags);

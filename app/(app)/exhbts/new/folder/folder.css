@@ -1,0 +1,513 @@
+/* The folder page (/exhbts/new?start=folder, decision 0048): a folder sorted into piles of paper, then drafted. Colours,
+   corners and shadows are the theme's. What moves here answers a person: a pile they point at slides open, the piles
+   settle once when the folder they chose is sorted, a sheet settles on the pile they put it on, and a draft they asked
+   for fills in as it is really made. Each is written for no-preference only, so with less motion asked for the page is
+   the same and still. */
+@layer components {
+  .folder,
+  .folder > section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-8);
+  }
+  .folder {
+    --focus-outline-color: var(--color-text-accent);
+    /* The lines on a sheet of paper. */
+    --folder-ink: color-mix(in srgb, var(--color-border-emphasized) 35%, var(--color-background-surface));
+  }
+  .folder-heading {
+    font-size: clamp(2rem, 1.4rem + 2.6vw, 2.75rem);
+    text-wrap: balance;
+  }
+  /* The heading is given the focus when its screen arrives, for a screen reader. It isn't a control, so it wears no ring. */
+  .folder-heading:focus {
+    outline: none;
+  }
+  .folder-intro {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-3);
+    max-inline-size: 42rem;
+  }
+  .folder-lead {
+    color: var(--color-text-secondary);
+    font-size: 1.125rem;
+  }
+  .folder-room {
+    font-weight: 600;
+  }
+  .folder-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-3);
+  }
+
+  /* ---- 1. Choose: one large box, with three sheets over its words that part when it is pointed at or dragged onto. */
+  .folder-reading {
+    max-inline-size: 42rem;
+  }
+  .folder-box {
+    position: relative;
+  }
+  .folder-box .astryx-file-input {
+    min-block-size: 20rem;
+    padding-block-start: 9.5rem;
+    border-radius: 24px;
+    background-color: var(--color-background-surface);
+  }
+  .folder-box .astryx-file-input-icon {
+    display: none;
+  }
+  .folder-sheets {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 3.25rem;
+    inset-inline-start: calc(50% - 2.75rem);
+    inline-size: 5.5rem;
+    aspect-ratio: 5 / 7;
+    pointer-events: none;
+  }
+  .folder-sheets > span,
+  .pile-sheet,
+  .left-cards > span {
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    background: var(--color-background-surface);
+    box-shadow: var(--exhbt-shadow-button);
+  }
+  .folder-sheets > span {
+    position: absolute;
+    inset: 0;
+  }
+  .folder-sheets > span:nth-child(3) {
+    background: linear-gradient(var(--folder-ink) 0 0) 0.75rem 1rem / 45% 5px no-repeat content-box, repeating-linear-gradient(to bottom, var(--folder-ink) 0 2px, transparent 2px 10px) 0 2rem / 100% 3.6rem no-repeat content-box,
+      var(--color-background-surface);
+    padding-inline: 0.75rem;
+  }
+  .folder-sheets > span:nth-child(1) {
+    transform: rotate(-9deg);
+  }
+  .folder-sheets > span:nth-child(2) {
+    transform: rotate(7deg);
+  }
+  .folder-box:hover .folder-sheets > span:nth-child(1),
+  .folder-box:focus-within .folder-sheets > span:nth-child(1) {
+    transform: translateX(-38%) rotate(-16deg);
+  }
+  .folder-box:hover .folder-sheets > span:nth-child(2),
+  .folder-box:focus-within .folder-sheets > span:nth-child(2) {
+    transform: translateX(38%) rotate(14deg);
+  }
+
+  /* ---- 2. Reading */
+  .folder-bar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--spacing-4);
+  }
+
+  /* ---- 3. The piles: rows on a phone, two across on a tablet, four on a laptop. */
+  .piles {
+    display: grid;
+    gap: var(--spacing-6);
+  }
+  .pile {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: var(--spacing-5);
+    align-items: start;
+  }
+  .pile-art {
+    position: relative;
+    isolation: isolate;
+    aspect-ratio: 5 / 7;
+    margin-block-start: var(--spacing-1);
+    cursor: pointer;
+  }
+  .pile-sheet {
+    position: absolute;
+    inset: 0;
+  }
+  .pile-top {
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    overflow: hidden;
+    padding: 0.5rem 0.375rem;
+    box-shadow: var(--exhbt-shadow-rest);
+  }
+  /* The sheets behind: the nearest a little to the left, the next to the right, the last further to the left. */
+  .pile-back {
+    --turn: -4deg;
+    --out: -5%;
+    z-index: 2;
+    transform: rotate(var(--turn));
+  }
+  .pile-back:nth-child(2) {
+    --turn: 4.5deg;
+    --out: 6%;
+    z-index: 1;
+  }
+  .pile-back:nth-child(3) {
+    --turn: -8deg;
+    --out: -10%;
+    z-index: 0;
+  }
+  .pile-title {
+    display: none;
+  }
+  .pile-lines {
+    block-size: 38%;
+    background: repeating-linear-gradient(to bottom, var(--folder-ink) 0 1.5px, transparent 1.5px 6px);
+  }
+  .pile-lines-short {
+    inline-size: 75%;
+    block-size: 20%;
+  }
+  .pile-cell {
+    flex: none;
+    block-size: 16%;
+    border-inline-start: 2px solid color-mix(in srgb, var(--color-border-emphasized) 60%, var(--color-background-surface));
+    background: var(--color-background-muted);
+  }
+  .pile-cell-tall {
+    block-size: 30%;
+  }
+  .pile-words {
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .pile-name {
+    display: flex;
+    inline-size: 100%;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+  }
+  /* The menu's round button is taller than a line of words: it takes no more room than one, and still sits level. */
+  .pile-name > :last-child:not(:first-child) {
+    margin-block: -0.5rem;
+  }
+  .pile-name label,
+  .pile-label {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .pile-label {
+    padding-block: 0.375rem;
+  }
+  .folder-open {
+    display: inline-flex;
+    min-block-size: 2rem;
+    align-items: center;
+    gap: var(--spacing-1);
+    cursor: pointer;
+    text-align: start;
+    color: var(--color-text-secondary);
+    border-radius: 6px;
+  }
+  .folder-open:hover {
+    color: var(--color-text-primary);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .folder-chevron {
+    flex: none;
+  }
+  .folder-open[aria-expanded="true"] .folder-chevron {
+    transform: rotate(180deg);
+  }
+  .pile-sends,
+  .pile-hint,
+  .file-note,
+  .left-under {
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .pile-hint {
+    margin-block-start: var(--spacing-1);
+    color: var(--color-text-primary);
+    font-weight: 600;
+  }
+  .file-list {
+    inline-size: 100%;
+    margin-block-start: var(--spacing-2);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .file-list[hidden],
+  .left-groups[hidden] {
+    display: none;
+  }
+  .file-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    padding-block: var(--spacing-2);
+    border-block-end: 1px solid var(--color-border);
+  }
+  .file-row[data-older] {
+    padding-inline-start: var(--spacing-4);
+  }
+  .file-words {
+    min-inline-size: 0;
+  }
+  .file-name {
+    font-size: 0.9375rem;
+    overflow-wrap: anywhere;
+  }
+
+  @media (width >= 40rem) {
+    .piles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--spacing-10) var(--spacing-8);
+    }
+    .pile {
+      display: block;
+    }
+    .pile-art {
+      max-inline-size: 13rem;
+      margin-block: var(--spacing-3) var(--spacing-6);
+    }
+    .pile-top {
+      gap: 0.75rem;
+      padding: 1.125rem 1rem;
+    }
+    .pile-title {
+      display: -webkit-box;
+      flex: none;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 4;
+      font-size: 0.875rem;
+      font-weight: 600;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+    .pile-lines {
+      background: repeating-linear-gradient(to bottom, var(--folder-ink) 0 2px, transparent 2px 11px);
+    }
+    .pile-cell {
+      border-inline-start-width: 4px;
+    }
+  }
+  @media (width >= 64rem) {
+    .piles {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      column-gap: var(--spacing-6);
+    }
+  }
+
+  /* Pointed at, or with the focus in it, a pile opens like a hand of cards, and its top sheet rises. Pressed, it goes down. */
+  .pile:focus-within .pile-back {
+    transform: translateX(var(--out)) rotate(calc(var(--turn) * 1.6));
+  }
+  @media (hover: hover) {
+    .pile:hover .pile-back {
+      transform: translateX(var(--out)) rotate(calc(var(--turn) * 1.6));
+    }
+    .pile-art:hover .pile-top {
+      box-shadow: var(--exhbt-shadow-lift);
+      transform: translateY(-3px);
+    }
+  }
+  .pile-art:active .pile-top {
+    box-shadow: var(--exhbt-shadow-button);
+    transform: none;
+  }
+
+  /* ---- What was left out: a hairline, four blank cards and one line that opens. */
+  .left-out {
+    padding-block-start: var(--spacing-6);
+    border-block-start: 1px solid var(--color-border);
+  }
+  .left-line {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-5);
+  }
+  .left-cards {
+    display: none;
+  }
+  @media (width >= 40rem) {
+    .left-cards {
+      display: flex;
+      flex: none;
+    }
+    .left-cards > span {
+      inline-size: 2.5rem;
+      block-size: 3.25rem;
+    }
+    .left-cards > span + span {
+      margin-inline-start: -1.5rem;
+    }
+  }
+  .left-groups {
+    display: grid;
+    gap: var(--spacing-6);
+    margin-block-start: var(--spacing-6);
+    max-inline-size: 42rem;
+  }
+  .left-heading {
+    font-size: 1.125rem;
+  }
+  .left-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-3);
+    margin-block-start: var(--spacing-3);
+  }
+  .folder-foot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-4);
+  }
+  .folder-foot > p {
+    max-inline-size: 42rem;
+  }
+
+  /* ---- 4. Drafting: a white card for each project, with a small sheet on it that fills in as the draft is really made. */
+  .folder-steps-line {
+    min-block-size: 1.5em;
+    font-weight: 600;
+  }
+  .folder-signed-out {
+    padding: var(--spacing-3) var(--spacing-4);
+    border: 1px solid var(--color-border-emphasized);
+    border-radius: var(--radius);
+    background: var(--color-background-surface);
+  }
+  .draft-rows {
+    display: grid;
+    gap: var(--spacing-4);
+  }
+  .draft-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--spacing-4);
+    align-items: center;
+    padding: var(--spacing-4);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-background-surface);
+  }
+  .draft-row[aria-current] {
+    box-shadow: var(--exhbt-shadow-rest);
+  }
+  /* Drafted, and still in outline until the person has checked it. */
+  .draft-row[data-state="drafted"] {
+    border: 1px dashed var(--color-text-accent);
+  }
+  .draft-title {
+    font-size: 1.125rem;
+    overflow-wrap: anywhere;
+  }
+  .draft-state {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    color: var(--color-text-secondary);
+  }
+  .draft-row[data-state="drafted"] .draft-state {
+    color: var(--color-text-primary);
+    font-weight: 600;
+  }
+  .draft-why {
+    color: var(--color-text-error);
+  }
+  .draft-note {
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+  }
+  .draft-steps {
+    grid-column: 1 / -1;
+  }
+  .draft-paper {
+    position: relative;
+    display: block;
+    inline-size: 2.75rem;
+    aspect-ratio: 5 / 7;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    background: var(--color-background-surface);
+  }
+  .draft-paper > span {
+    position: absolute;
+    inset-inline: 0.375rem;
+    block-size: 2px;
+    background: var(--folder-ink);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .draft-paper > span:nth-child(1) {
+    inset-block-start: 14%;
+    inset-inline-end: 1rem;
+    block-size: 4px;
+    background: var(--color-text-primary);
+  }
+  .draft-paper > span:nth-child(2) {
+    inset-block-start: 30%;
+  }
+  .draft-paper > span:nth-child(3) {
+    inset-block-start: 39%;
+  }
+  .draft-paper > span:nth-child(4) {
+    inset-block-start: 48%;
+    inset-inline-end: 0.875rem;
+  }
+  .draft-paper > span:nth-child(5) {
+    inset-block: 60% 10%;
+    block-size: auto;
+    background: var(--color-accent);
+    transform: scaleY(0);
+    transform-origin: bottom;
+  }
+  .draft-paper:is([data-filled="1"], [data-filled="2"], [data-filled="3"], [data-filled="4"]) > span:nth-child(1),
+  .draft-paper:is([data-filled="2"], [data-filled="3"], [data-filled="4"]) > span:nth-child(n + 2):nth-child(-n + 4),
+  .draft-paper:is([data-filled="3"], [data-filled="4"]) > span:nth-child(5) {
+    transform: none;
+  }
+
+  @media (width < 40rem) {
+    .folder .folder-buttons,
+    .folder .folder-buttons > * {
+      inline-size: 100%;
+    }
+    .folder-box .astryx-file-input {
+      min-block-size: 14rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .folder-sheets > span,
+    .pile-sheet,
+    .folder-chevron,
+    .draft-paper > span {
+      transition:
+        transform var(--duration-medium) var(--ease-move),
+        box-shadow var(--duration-fast) var(--ease-standard);
+    }
+    .draft-paper > span:nth-child(3) {
+      transition-delay: 90ms;
+    }
+    .draft-paper > span:nth-child(4) {
+      transition-delay: 180ms;
+    }
+    /* The pages lie straight and settle into their fan, once: when the folder is sorted, or a sheet joins a pile. */
+    .pile-back {
+      animation: pile-settle 420ms var(--ease-move) backwards;
+    }
+    @keyframes pile-settle {
+      from {
+        transform: none;
+      }
+    }
+  }
+}
