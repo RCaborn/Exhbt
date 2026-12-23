@@ -7,7 +7,7 @@ import { sheet, stand, walk, type Row } from "./rows";
 import { dateTicks, scale, ticks } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { conditions, match, stretch } from "./slice";
-import { cell, dateShow, number, places, wrap, type Weight } from "./text";
+import { cell, dateShow, lineIs, number, places, wrap, type Weight } from "./text";
 import { PLOT_LIMITS } from "../recipe";
 
 /** `shares`: a share for each group, always with what it is a share of. Forty or fewer cases are drawn one by one. */
@@ -155,5 +155,5 @@ const kindsOf = (v: number[]) => Math.max(1, new Set(v).size - 1);
 export function moment(s: Scene, px: number, top: number, foot: number, text: string, all: { x: number; y: number; w: number; h: number }): () => void {
   s.line("guides", `M${r1(px)} ${r1(top)}V${r1(foot)}`, "gx-guide");
   s.room.line([px, top], [px, foot], 1, true);
-  return () => void s.callout("guides", [[{ text }], wrap(text, 96, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: px, y: top + 10, r: 2 }, { ...all, y: Math.min(all.y, top) }, { line: false, near: 4, far: 80, prefer: [-1, 0], must: true, say: `The upright line is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });
+  return () => void s.callout("guides", [[{ text }], wrap(text, 96, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: px, y: top + 10, r: 2 }, { ...all, y: Math.min(all.y, top) }, { line: false, near: 4, far: 80, prefer: [-1, 0], must: true, say: lineIs(text, "upright line") });
 }

@@ -54,7 +54,7 @@ export class Room {
    * The best clear spot for a box of `w` by `h` near `to`, with the point its line should end on. The line that joins them crosses
    * no other line but a limit's, and not that either with `strict`: a place that would need it to is no place.
    */
-  place(sizes: { w: number; h: number }[], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; clean?: boolean; pad?: number; /** Its line crosses nothing at all, and its words keep well clear of every line. With "guides" the line may cross a limit. */ strict?: boolean | "guides" } = {}): (Box & { size: number; from: [number, number]; end: [number, number]; long: number }) | null {
+  place(sizes: { w: number; h: number }[], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; clean?: boolean; /** The most marks the words may lie over: a picked-out one counts as six. */ most?: number; pad?: number; /** Its line crosses nothing at all, and its words keep well clear of every line. With "guides" the line may cross a limit. */ strict?: boolean | "guides" } = {}): (Box & { size: number; from: [number, number]; end: [number, number]; long: number }) | null {
     let best: (Box & { size: number; from: [number, number]; end: [number, number]; long: number }) | null = null, cost = Infinity;
     const gaps = [0, 6, 14, 24, 36, 52, 72, 96, 124, 156, 192, 232, 280, 330].map((g) => g + (o.near ?? 6)).filter((g) => g <= (o.far ?? 240)), lines = this.held.filter((h) => h.kind === "line"), solid = this.held.filter((h) => h.kind !== "line" && !(to.x >= h.x - 1 && to.x <= h.x + h.w + 1 && to.y >= h.y - 1 && to.y <= h.y + h.h + 1));
     sizes.forEach((s, size) => {
@@ -67,7 +67,7 @@ export class Room {
         // Kept inside the edge, a box could slide back over the mark it names.
         if (Math.hypot(Math.max(x - to.x, 0, to.x - x - s.w), Math.max(y - to.y, 0, to.y - y - s.h)) < to.r + 1) continue;
         const over = this.under({ x: x - 3, y: y - 2, w: s.w + 6, h: s.h + 4 });
-        if (o.clean && over) continue;
+        if (over > (o.clean ? 0 : o.most ?? Infinity)) continue;
         const from: [number, number] = [Math.max(x - 4, Math.min(x + s.w + 4, to.x)), Math.max(y - 1, Math.min(y + s.h + 1, to.y))];
         if (to.y > y && to.y < y + s.h) from[0] = to.x < x ? x - 5 : x + s.w + 5; else from[0] = Math.max(x + 6, Math.min(x + s.w - 6, to.x));
         const dx = to.x - from[0], dy = to.y - from[1], long = Math.hypot(dx, dy), end: [number, number] = [to.x - (dx / (long || 1)) * to.r, to.y - (dy / (long || 1)) * to.r];

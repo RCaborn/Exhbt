@@ -67,8 +67,9 @@ const COUNTS = ["spreads", "shares"];
 export function layout(g: Checked, width: number, o: Options = {}): Laid {
   const phone = width < 480, cut = COUNTS.includes(g.recipe.form) ? g : thin(g, o.words === false ? PLOT_LIMITS.sketchMarks : phone ? PLOT_LIMITS.rowsPhone : PLOT_LIMITS.rows);
   const r = cut.recipe, look = o.look ?? readLook(), m = o.measure ?? guess(look.wide), data = rowsOf(cut);
+  let keys = false;
   const at = (head: number, last: boolean, wide = width, tall = o.height) => {
-    const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief;
+    const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; s.keys = keys;
     // Nothing to draw. The checks stop this before it gets here; a page still shouldn't break on it.
     if (r.form !== "few" && !drawable(r, data)) { s.h = 1; s.said.push("There are no rows to draw"); return s; }
     if (r.small && r.form !== "few") small(s, G);
@@ -87,11 +88,13 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
     for (let go = 0; go < 6 && s.h > o.height * k * 1.02; go++) { k *= Math.min(1.5, Math.sqrt(s.h / (o.height * k)) * 1.04); s = at(0, true, width * k, o.height * k); }
     return { svg: s.svg(o.upTo ?? "finding", speak(cut), { w: width, h: o.height }), width, height: o.height, hits: s.hits, said: s.said, more: [], scene: s };
   }
-  let s = at(o.head ?? 0, o.head !== undefined || !!o.height);
   // A label with no clear place asks for headroom. If more of it doesn't help, the least that did is kept and the words go under the graph.
-  let best = { head: 0, asks: s.asks };
-  for (let go = 1; s.want && go <= 7; go++) { const head = s.head + s.want; s = at(head, false); if (s.asks < best.asks) best = { head, asks: s.asks }; }
-  if (s.want) s = at(best.head, true);
+  const settle = (): Scene => {
+    let s = at(o.head ?? 0, o.head !== undefined || !!o.height), best = { head: 0, asks: s.asks };
+    for (let go = 1; s.want && go <= 7; go++) { const head = s.head + s.want; s = at(head, false); if (s.asks < best.asks) best = { head, asks: s.asks }; }
+    return s.want ? at(best.head, true) : s;
+  };
+  let s = settle(); if (s.wantKey) { keys = true; s = settle(); }
   if (o.height) s.h = o.height;
   // What changes how the picture is read stays in view. How the lines were made waits behind one press.
   const must = /starts at|^The line across |^The (?:upright|dotted) line |^(?:Lines join|The line joins) |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall|Each tall) (?:tick|line)|^(?:The thick line|Thick lines) |^No |^The scale |^Each step |^Press |have a (?:reading|figure) missing$/, said = s.said.filter((t) => must.test(t)), more = s.said.filter((t) => !must.test(t));

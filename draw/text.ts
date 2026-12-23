@@ -135,6 +135,8 @@ export function unit(text: string, u?: string): string {
   return `${text} ${u}`;
 }
 
+/** Under the graph, for a line whose name found no room beside it: "Safe limit 50 (the upright line)". */
+export const lineIs = (name: string, line: "upright line" | "line across") => `${name.charAt(0).toUpperCase()}${name.slice(1)} (the ${line})`;
 /** Whether a unit is said once, on the scale's name, and not again at every number: letters are ("ms", "°C"), and a sign (%, £, an angle's °) stays with each number. */
 export const lettered = (u?: string): u is string => !!u && !/^[%£$€°]$|^£/.test(u);
 /** "31 weeks" as "31", beside a scale that has said weeks. */

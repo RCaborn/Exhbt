@@ -1,4 +1,3 @@
-import { twoTimes } from "./text";
 import { BIG, EDGE, fitRows, flank, fronted, held, lighter, noteLine, under, upright } from "./kit";
 import { pile, r1, radius } from "./marks";
 import { stepsOf } from "./order";
@@ -6,7 +5,7 @@ import type { Box } from "./place";
 import { footAxis, heart, order, tickSize } from "./plane";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, startsAt } from "./scale";
 import { LEAD, type Graph, type Line, type Note, type Scene, type Shade } from "./scene";
-import { cell, dateShow, number, reads, unit, wrap } from "./text";
+import { cell, dateShow, lineIs, number, reads, twoTimes, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const places2 = (t: string) => /\.(\d+)/.exec(t)?.[1].length ?? 0;
@@ -154,7 +153,7 @@ export function strips(s: Scene, g: Graph) {
   });
   if (r.guide?.kind === "level" && s.words && aims.length) {
     const text = (show && r.guide.name) || g.limit() || g.value(r.guide.at)!.text;
-    s.callout("guides", [[{ text }], wrap(text, guided ? 220 : 110, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: aims.at(-1)!, y: head + 12, r: 2 }, { ...all, y: 2 }, { line: false, near: 5, far: 60, prefer: [-1, 0], must: true, say: `The upright line is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });
+    s.callout("guides", [[{ text }], wrap(text, guided ? 220 : 110, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: aims.at(-1)!, y: head + 12, r: 2 }, { ...all, y: 2 }, { line: false, near: 5, far: 60, prefer: [-1, 0], must: true, say: lineIs(text, "upright line") });
   }
 
   const plot = { x: left, y: 2, w: right - left, h: foot - 4 }; let after = "";

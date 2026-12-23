@@ -131,7 +131,7 @@ export function spreads(s: Scene, g: Graph) {
     s.write("finding", [{ text: pair[0]!.text, size, weight: "f", dot: shade(0) }], band.ax, ly, "middle", { halo: true }); s.write("finding", [{ text: pair[last]!.text, size, weight: "f", dot: shade(last) }], band.bx, ly, "middle", { halo: true });
     s.room.line([a, yy], [b, yy], 2);
     // The one between them has its number too, under the arrow and beside its own line.
-    for (let k = 1; k < last; k++) { const v = mids[k]!, text = pair[k]!.text, w = s.m(text, s.tag, "b") + DOT + 1, free = (from: number, to: number) => from >= 0 && to <= s.w && ![a, b].some((q) => q > from - 3 && q < to + 3), side = free(v + PAD, v + PAD + w) ? 1 : free(v - PAD - w, v - PAD) ? -1 : 0; if (side) s.write("finding", [{ text, weight: "b", dot: shade(k) }], v + side * PAD, yy + 5, side < 0 ? "end" : "start", { halo: true }); else if (s.words) s.below.push(`${sets[k]!.name}: ${text}`); }
+    for (let k = 1; k < last; k++) { const v = mids[k]!, text = pair[k]!.text, w = s.m(text, s.tag, "b") + DOT + 1, free = (from: number, to: number) => from >= 0 && to <= s.w && ![a, b].some((q) => q > from - 3 && q < to + 3), side = free(v + PAD, v + PAD + w) ? 1 : free(v - PAD - w, v - PAD) ? -1 : 0; if (side) s.write("finding", [{ text, weight: "b", dot: shade(k) }], v + side * PAD, yy + 5, side < 0 ? "end" : "start", { halo: true }); else if (s.words) s.below.push(`${sets[k]!.name}: ${text} (the middle tall line)`); }
     if (band.note.length) s.write("finding", band.note, band.nx, foot - band.top, "middle", { halo: true });
   }
   // The medians' own lines come last and stop for any words on their way.

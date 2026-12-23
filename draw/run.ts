@@ -49,7 +49,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   }
   const single = pts.length === rows.length && new Set(xs).size === rows.length && !r.window && !by;
   if (single && rows.length <= 400) { s.line("marks", path(pts.map((q) => q.p)), "gx-hair gx-s-soft"); pts.forEach((q, j) => { if (j) for (const [a, b] of seg(pts[j - 1].p, q.p, 8)) s.room.dot(a, b, 0.5); }); }
-  for (const q of pts) s.room.dot(q.p[0], q.p[1], strong(q.i, q.k) ? 3 : 1);
+  for (const q of pts) s.room.dot(q.p[0], q.p[1], strong(q.i, q.k) ? 6 : 1);
   const hot = pts.filter((q) => strong(q.i, q.k)), many = ys.length > 1 || !!by;
   s.marks("marks", "soft", pts.filter((q) => !strong(q.i, q.k)).map((q) => q.p), by ? rad * 0.8 : rad);
   s.marks(many ? "groups" : "finding", "strong", hot.map((q) => q.p), by ? rad * 0.8 : rad * (windowed ? 1.7 : 1.2), { halo: !by });
