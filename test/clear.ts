@@ -40,7 +40,8 @@ export function faults(L: Laid, wide = 1): string[] {
     const ink = { x: a.x + 1, y: a.y + 1.5, w: a.w - 2, h: a.h - 3 }, met = new Set(P.filter((p) => !QUIET.test(p.cls) && p.at.some((s) => cuts(...s, ink))).map((p) => p.cls.replace("gx-l ", "")));
     for (const c of met) out.push(`LINE ${c} through "${a.t}"`);
   });
-  const leads = P.filter((p) => /gx-lead\b/.test(p.cls)).flatMap((p) => p.at), runs = P.filter((p) => /gx-(?:run|fit)\b/.test(p.cls)).flatMap((p) => p.at), short = (s: Seg): Seg => { const n = Math.hypot(s[2] - s[0], s[3] - s[1]) || 1, k = Math.min(0.4, 3 / n); return [s[0] + (s[2] - s[0]) * k, s[1] + (s[3] - s[1]) * k, s[2] - (s[2] - s[0]) * k, s[3] - (s[3] - s[1]) * k]; };
+  // A joining line may cross a grey line, or the level line of a limit. The finding's lines and a fitted or slanting line it may not.
+  const leads = P.filter((p) => /gx-lead\b/.test(p.cls)).flatMap((p) => p.at), slant = (s: Seg) => Math.abs(s[2] - s[0]) > 2 && Math.abs(s[3] - s[1]) > 2, runs = [...P.filter((p) => /gx-run\b/.test(p.cls) && !/gx-s-quiet/.test(p.cls)).flatMap((p) => p.at), ...P.filter((p) => /gx-guide\b/.test(p.cls)).flatMap((p) => p.at.filter(slant))], short = (s: Seg): Seg => { const n = Math.hypot(s[2] - s[0], s[3] - s[1]) || 1, k = Math.min(0.4, 3 / n); return [s[0] + (s[2] - s[0]) * k, s[1] + (s[3] - s[1]) * k, s[2] - (s[2] - s[0]) * k, s[3] - (s[3] - s[1]) * k]; };
   leads.forEach((a, i) => { const q = short(a); if (runs.some((b) => meet(q, b))) out.push(`LEAD across a run at ${r(a[0])},${r(a[1])}`); if (leads.slice(i + 1).some((b) => meet(q, short(b)))) out.push(`LEAD across a lead at ${r(a[0])},${r(a[1])}`); });
   return out;
 }

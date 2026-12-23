@@ -24,7 +24,7 @@ export function averaged(g: Graph): { graph: Graph; behind: Behind } | null {
     const at = cs.find((c) => c.col === r.x), of = cs.find((c) => c.col === r.by), k = wb ? wb.levels!.findIndex((l) => l.toLowerCase() === of?.value.toLowerCase()) : 0, c = at && cells.get(`${k}|${Math.round(Number(at.value) * kx)}`); if (c) { c.f = f; kinds ||= f.kind; }
   }
   const list = [...cells.values()].sort((a, b) => a.k - b.k || a.raw - b.raw), steps = new Set(list.map((c) => c.raw)).size, lines = new Set(list.map((c) => c.k)).size, given = list.filter((c) => c.f).length;
-  if (!kinds || steps < 3 || steps > 24 || lines > 5 || given * 2 < list.length || list.reduce((n, c) => n + c.v.length, 0) < list.length * 2) return null;
+  if (!kinds || steps < 3 || steps > 24 || lines > 5 || (given * 2 < list.length && given < 20) || list.reduce((n, c) => n + c.v.length, 0) < list.length * 2) return null;
   // The averages take the decimals the write-up gives them, and print as it writes them.
   const plain = (t: string) => t.replace(/^[£$€]/, "").replace(/\s?[A-Za-z%°£$€].*$/, ""), dp = Math.max(0, ...list.map((c) => /\.(\d+)/.exec(c.f?.text ?? "")?.[1]?.length ?? 0)), mid = kinds === "mean" ? mean : median, vals = list.map((c) => c.f?.value ?? mid(c.v)), say = list.map((c, i) => { const t = c.f ? plain(c.f.text) : ""; return t && t.replace(/-/g, "\u2212") !== number(vals[i]!, dp) ? t : null; });
   const data: PlotData = { rows: list.length, cols: [{ ...xc, v: list.map((c) => c.raw), text: undefined }, ...(by ? [{ ...by, v: list.map((c) => c.k) }] : []), { ...yc, dp, v: vals.map((v) => Math.round(v * 10 ** dp)), ...(say.some(Boolean) ? { say } : {}) }].map((c) => JSON.parse(JSON.stringify(c)) as PlotData["cols"][number]) };

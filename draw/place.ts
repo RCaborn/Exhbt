@@ -35,12 +35,14 @@ const off = (x: number, y: number, [x1, y1, x2, y2]: readonly [number, number, n
 export class Room {
   held: Held[] = [];
   private grid = new Map<number, number>();
+  /** How many marks have been set down. */
+  marks = 0;
   constructor(readonly w: number, readonly h: number) {}
   hold(b: Box, kind: Kind, guide = false) { this.held.push({ ...b, kind, ...(guide ? { guide } : {}) }); }
   /** A line, from one end to the other. Words keep off it, and no line that joins words to a mark may cross it. */
   line(a: readonly [number, number], b: readonly [number, number], half = 2, guide = false) { this.held.push({ x: Math.min(a[0], b[0]) - half, y: Math.min(a[1], b[1]) - half, w: Math.abs(a[0] - b[0]) + 2 * half, h: Math.abs(a[1] - b[1]) + 2 * half, kind: "line", ends: [a[0], a[1], b[0], b[1]], half, ...(guide ? { guide } : {}) }); }
   /** A mark that isn't picked out: words may sit over it if they must, at a cost. */
-  dot(x: number, y: number, weight = 1) { const k = Math.floor(y / 8) * 1000 + Math.floor(x / 8); this.grid.set(k, (this.grid.get(k) ?? 0) + weight); }
+  dot(x: number, y: number, weight = 1) { if (weight >= 1) this.marks++; const k = Math.floor(y / 8) * 1000 + Math.floor(x / 8); this.grid.set(k, (this.grid.get(k) ?? 0) + weight); }
   under(b: Box): number {
     let n = 0;
     for (let j = Math.floor(b.y / 8); j <= Math.floor((b.y + b.h) / 8); j++) for (let i = Math.floor(b.x / 8); i <= Math.floor((b.x + b.w) / 8); i++) n += this.grid.get(j * 1000 + i) ?? 0;

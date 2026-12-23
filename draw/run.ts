@@ -1,6 +1,6 @@
 import { r1, radius } from "./marks";
 import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, seg, tickSize } from "./plane";
-import { keyed } from "./kit";
+import { keyed, noteLine } from "./kit";
 import { levels, mainStep } from "./levels";
 import { moment } from "./parts";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, startsAt } from "./scale";
@@ -59,6 +59,8 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     const centre = (r.centre ?? (r.facts.some((f) => f.kind === "mean" || f.kind === "diff") ? "mean" : "median")) === "mean" ? mean : median, vs = [...new Set(xs)];
     by.levels.slice(0, 2).forEach((name, k) => mids.push({ name: g.called(name), strong: k === group, pts: vs.flatMap((v): [number, number][] => { const q = rows.filter((i) => X[i] === v && by.v![i] === k).map((i) => Y[0][i]!); return q.length ? [[x(v), y(centre(q))]] : []; }) }));
     s.line("groups", mids[0].pts.map(([a, b], j) => (mids[1].pts[j] ? `M${r1(a)} ${r1(b)}V${r1(mids[1].pts[j][1])}` : "")).join(""), "gx-hair gx-s-ink");
+    // A word never lies on one of these, and a joining line may cross them.
+    mids[0].pts.forEach((p, j) => { if (mids[1].pts[j]) s.room.line(p, [p[0], mids[1].pts[j]![1]], 1, true); });
     for (const m of mids) { s.line("groups", path(m.pts), `gx-run ${m.strong ? "gx-s-strong" : "gx-s-deep"}`); m.pts.forEach((q, j) => { if (j) s.room.line(m.pts[j - 1]!, q, 2); }); }
     s.said.push(`Lines join the ${centre === mean ? "averages" : "medians"}`);
   }
@@ -81,7 +83,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     const gapped = mids.length === 2 && D?.kind === "diff" && !along1, since = r.guide?.axis === "x" ? g.value(r.guide.at)?.value ?? xs[0] : xs[0];
     const c = along1 ?? (gapped ? middle(mids[0].pts, mids[1].pts, mids[0].pts.findIndex(([a]) => a > x(since)) + 1) : tip(g, pts, Y, picked) || H.length ? tip(g, pts, Y, picked) ?? heart(H.map((q) => q.p)) : heart(hot.length ? hot.map((q) => q.p) : pts.map((q) => q.p))), max = s.phone ? 140 : 200;
     if (H.length && H.length <= 3 && !gapped) for (const q of H) s.ring("finding", q.p[0], q.p[1], rad * 1.2 + 3.2);
-    s.tell((m, small) => s.noteLines(note, m, small), max, { x: c[0], y: c[1], r: 3 }, { ...box, y: top - s.head + 2, h: foot - top + s.head - 6 });
+    s.tell((m, small) => s.noteLines(note, m, small), max, { x: c[0], y: c[1], r: 3 }, { ...box, y: top - s.head + 2, h: foot - top + s.head - 6 }, { say: noteLine(g, note) });
   }
   nameLine?.(); label?.();
   if (s.words && !windowed) {
@@ -122,7 +124,7 @@ function opened(s: Scene, g: Graph, c: Ctx): number {
   for (const q of pts) { s.room.dot(q.p[0], q.p[1]); if (c.strong(q.i, q.k) && hot.length <= 60) s.room.hold({ x: q.p[0] - bold, y: q.p[1] - bold, w: 2 * bold, h: 2 * bold }, "mark"); }
   s.marks("marks", "soft", pts.filter((q) => !c.strong(q.i, q.k)).map((q) => q.p), rad);
   s.marks("finding", "strong", hot.map((q) => q.p), bold, { halo: true });
-  if (c.note && hot.length) { const h = tip(g, pts, c.Y, c.picked) ?? heart(hot.map((q) => q.p)), note = c.note; s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 140 : 210, { x: h[0], y: h[1], r: bold + 1 }, { x: left + 2, y: t0 - s.head + 2, w: right - left - 4, h: high + s.head - 4 }, { far: 260, pad: 5 }); }
+  if (c.note && hot.length) { const h = tip(g, pts, c.Y, c.picked) ?? heart(hot.map((q) => q.p)), note = c.note; s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 140 : 210, { x: h[0], y: h[1], r: bold + 1 }, { x: left + 2, y: t0 - s.head + 2, w: right - left - 4, h: high + s.head - 4 }, { far: 260, pad: 5, say: noteLine(g, note) }); }
   const lo = c.xs[0], hi = c.xs[c.xs.length - 1], show = c.show;
   s.zoom = { strip: { x: x(lo), y: c.top - 5, w: x(hi) - x(lo), h: c.foot - c.top + 10 }, plot: { x: left, y: t0, w: right - left, h: high }, lo, hi, window: open, min: (hi - lo) / 40, jumps: jumps(g, c), say: (w) => (show ? `${date(w[0], show === "time" ? "time" : show)} to ${date(w[1], show)}` : `${number(w[0])} to ${number(w[1])}`) };
   s.hits = { x: pts.map((q) => q.p[0]), y: pts.map((q) => q.p[1]), shade: pts.map((q) => (c.strong(q.i, q.k) ? "strong" : "soft")), steps: order(pts.map((_, i) => i), (hot.length ? hot : pts).map((q) => pts.indexOf(q)), pts.map((q) => q.p[0]), pts.map((q) => -q.p[1])), read: (j) => said(g, pts[j].i, g.r.y.slice(0, 2), c.strong) };
@@ -168,7 +170,8 @@ export function calendar(s: Scene, g: Graph) {
     if (k === years - 1) end = footAxis(s, x, years === 1 ? dateTicks(lo, hi, s.phone ? 5 : 8, "day") : dateTicks(f, f + span, s.phone ? 4 : 8, "month").map((t) => ({ v: t.v, text: /^\d/.test(t.text) ? month(0) : t.text })), foot + drop + 2, left, right, "", { gap: 2 });
   }
   const pts = rows.map((i) => at.get(i)!), hot = rows.filter(strong), bold = rad * 1.25;
-  for (const i of hot) { const [a, b] = at.get(i)!; s.room.hold({ x: a - bold, y: b - bold, w: 2 * bold, h: 2 * bold }, "mark"); }
+  // A joining line goes round a few picked-out marks. Through a hundred of them, one beside the next, it may pass, and words still keep off them all.
+  if (hot.length <= 40) for (const i of hot) { const [a, b] = at.get(i)!; s.room.hold({ x: a - bold, y: b - bold, w: 2 * bold, h: 2 * bold }, "mark"); }
   s.marks("marks", "soft", rows.filter((i) => !strong(i)).map((i) => at.get(i)!), rad);
   s.marks("finding", "strong", hot.map((i) => at.get(i)!), bold, { halo: false });
   const B = boxes[0], all = { x: left + 2, y: Math.max(1, name.length) * z * 1.24 + 4, w: right - left - 2, h: B.foot - Math.max(1, name.length) * z * 1.24 - 10 };
@@ -176,10 +179,10 @@ export function calendar(s: Scene, g: Graph) {
   if (mark?.kind === "top" && mark.of) { const big = [...rows].sort((a, b) => Y[b]! - Y[a]!).slice(0, mark.of); for (const i of big) { const [a, b] = at.get(i)!; s.ring("finding", a, b, bold + 2.8); s.room.hold({ x: a - bold - 3, y: b - bold - 3, w: 2 * bold + 6, h: 2 * bold + 6 }, "mark"); } }
   const line = r.guide?.kind === "level" && r.guide.axis === "x" ? g.value(r.guide.at) : undefined, nameLine = line ? moment(s, B.x(line.value - 0.5), B.top - s.head, B.foot, r.guide!.name ?? line.text, all) : undefined;
   const label = steps.length ? levels(s, g, steps, B.x, B.y, [lo, hi], all, undefined, main) : null;
-  const note = main >= 0 ? null : g.note(), noted = g.noted()?.rows.filter((i) => at.has(i)) ?? [], aim = noted.length && noted.length < rows.length ? noted : hot;
+  const note = main >= 0 ? null : g.note(), noted = g.noted()?.rows.filter((i) => at.has(i)) ?? [], one = g.tip(rows, r.y[0]), aim = noted.length && noted.length < rows.length ? noted : one !== undefined ? [one] : hot;
   if (note && aim.length) {
     const c = aim.map((i) => at.get(i)!).reduce((a, b) => (b[1] < a[1] ? b : a));
-    s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 140 : 210, { x: c[0], y: c[1], r: bold + 2 }, { ...all, y: B.top - s.head + 2, h: B.foot - B.top + s.head - 6 }, { pad: 5 });
+    s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 140 : 210, { x: c[0], y: c[1], r: bold + 2 }, { ...all, y: B.top - s.head + 2, h: B.foot - B.top + s.head - 6 }, { pad: 5, say: noteLine(g, note) });
   }
   nameLine?.(); label?.();
   s.h = Math.max(s.h, end + 2);

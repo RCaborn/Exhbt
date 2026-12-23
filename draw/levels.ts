@@ -20,7 +20,7 @@ export function mainStep(g: Graph, facts: readonly Fact[]): number {
  */
 export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => number, y: (v: number) => number, span: [number, number], all: { x: number; y: number; w: number; h: number }, margin?: number, main = -1, /** Where a line runs, when its rows stand among others at the same steps. */ over?: (f: Fact) => [number, number][]): () => void {
   const X = g.val(g.r.x!), every = [...new Set(X.filter((v): v is number => v !== null))].sort((a, b) => a - b), half = every.length > 1 ? 0.42 * Math.min(...every.slice(1).map((v, i) => v - every[i])) : 0;
-  const done: { text: string; name: string; main: boolean; pts: [number, number][]; boxes: (typeof all)[] }[] = [], several = g.r.y.length > 1 && new Set(facts.map((f) => f.cols?.[0])).size > 1;
+  const done: { text: string; name: string; /** The one at the left, at the right, or between them. */ place: string; main: boolean; pts: [number, number][]; boxes: (typeof all)[] }[] = [], several = g.r.y.length > 1 && new Set(facts.map((f) => f.cols?.[0])).size > 1;
   for (const [j, f] of facts.entries()) {
     const m = f.where ? match(g.data, f.where) : null, on = new Set(X.filter((v, i) => v !== null && (!m || m[i]))), runs: [number, number][] = [];
     every.forEach((v, i) => { if (!on.has(v)) return; if (i && on.has(every[i - 1])) runs[runs.length - 1][1] = v; else runs.push([v, v]); });
@@ -31,7 +31,7 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
     for (const [p, q] of ends) s.room.line([p, y(f.value)], [q, y(f.value)], 1.5);
     // Its words stay over its own stretch, so nobody reads them against the wrong part.
     const boxes = [...ends].sort((a, b) => b[1] - b[0] - (a[1] - a[0])).filter(([p, q]) => q - p > 50).map(([p, q]) => ({ ...all, x: Math.max(all.x, p), w: Math.min(all.x + all.w, q) - Math.max(all.x, p) }));
-    done.push({ text: f.text, name: several && f.cols ? short(g.name(f.cols[0])) : "", main: j === main, pts, boxes: [...(boxes.length ? boxes : [all]), all] });
+    done.push({ text: f.text, place: facts.length < 2 ? "" : !j ? " at the left" : j === facts.length - 1 ? " at the right" : facts.length === 3 ? " in the middle" : `, number ${j + 1} from the left,`, name: several && f.cols ? short(g.name(f.cols[0])) : "", main: j === main, pts, boxes: [...(boxes.length ? boxes : [all]), all] });
   }
   const label = () => {
     if (margin && s.words) {
@@ -58,7 +58,7 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
       if (!put && !s.last) { s.want = 20; s.asks++; continue; }
       if (put) continue;
       // With no clear place even then, the number keeps its line and the words go under the graph.
-      if (!forms.some((lines) => s.along(layer, lines, q.pts, q.boxes[0])) && !s.callout(layer, forms, { x: mid[0], y: mid[1], r: 2 }, all, { near: 8, far: 200 })) { if (!s.along(layer, base, q.pts, q.boxes[0])) s.callout(layer, [base], { x: mid[0], y: mid[1], r: 2 }, all, { near: 8, far: 200, must: true }); if (said1) s.below.push(said1); }
+      if (!forms.some((lines) => s.along(layer, lines, q.pts, q.boxes[0])) && !s.callout(layer, forms, { x: mid[0], y: mid[1], r: 2 }, all, { near: 8, far: 200 })) { if (!s.along(layer, base, q.pts, q.boxes[0])) s.callout(layer, [base], { x: mid[0], y: mid[1], r: 2 }, all, { near: 8, far: 200, must: true, say: `The thick line${q.place} is ${num.text}` }); if (said1) s.below.push(said1); }
     }
   };
   const kinds = new Set(facts.map((f) => f.kind));

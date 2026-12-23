@@ -1,5 +1,5 @@
 import type { Fact } from "../recipe";
-import { BIG, cap, EDGE, ends, fitRows, flag, flank, fronted, held, lighter, listed, missing, noteWords, path, R, rowsOf, saidTwice, short, topRow, under, upright, whenSaid, type Pt } from "./kit";
+import { BIG, cap, EDGE, endNames, ends, fitRows, flag, flank, fronted, held, lighter, listed, missing, noteWords, path, R, rowsOf, saidTwice, short, topRow, under, upright, whenSaid, type Pt, type Tag } from "./kit";
 import type { Behind, Reading } from "./columns";
 import { pile, r1, radius } from "./marks";
 import { cuts, hit, type Box } from "./place";
@@ -83,7 +83,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
 
     // The stretches each line is drawn in: a blank step ends one.
     const stretches = lines.map((l) => { const out: Pt[][] = []; let open: Pt[] = []; for (const q of l.at) { if (q.v === null) { if (open.length) out.push(open); open = []; } else open.push([x(q.x), y(q.v)]); } if (open.length) out.push(open); return { k: l.k, runs: out }; });
-    const flats = levels.filter((v) => v >= Math.min(geo.lo, geo.hi) - 1e-9 && v <= Math.max(geo.lo, geo.hi) + 1e-9).map(y), joins = stretches.flatMap((q) => q.runs.flatMap((p) => p.slice(1).map((b, j) => [p[j]!, b] as [Pt, Pt])));
+    const flats = levels.filter((v) => v >= Math.min(geo.lo, geo.hi) - 1e-9 && v <= Math.max(geo.lo, geo.hi) + 1e-9).map(y), joins = stretches.flatMap((q) => q.runs.flatMap((p) => p.slice(1).map((b, j) => [p[j]!, b, shade(q.k) === "quiet"] as [Pt, Pt, boolean])));
 
     let laid: { q: (typeof pts)[number]; box: Box; lines: Line[] }[] = [], withNote = false;
     if (printed) {
@@ -95,7 +95,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     const box = { x: left + 3, y: stripY + strip, w: right - left - 3, h: foot - stripY - strip - 3 }, ring = rad * 1.3;
     const hold = () => {
       if (geo.lo < 0 && geo.hi > 0 && !L.y) held(s, [left, y(0)], [right, y(0)], true); for (const v of flats) held(s, [left, v], [right, v], true); if (px !== null) held(s, [px, top - s.head], [px, foot], true);
-      for (const [a, b] of joins) held(s, a, b); for (const q of pts) s.room.hold({ x: q.p[0] - rad, y: q.p[1] - rad, w: 2 * rad, h: 2 * rad }, "mark");
+      // Words lie on no line. A short line to a point may cross a quiet one where there is no other way to it.
+      for (const [a, b, quiet] of joins) held(s, a, b, quiet); for (const q of pts) s.room.hold({ x: q.p[0] - rad, y: q.p[1] - rad, w: 2 * rad, h: 2 * rad }, "mark");
     };
     // A note about a line's last point stands beside it, or under the line's own name where the plot has no room for it. The names then take a wider column.
     const lastNote = !printed && !!words && many && s.words && !!noteAt && !s.phone && tags.some((t) => t.n && t.k === lineOf(noteAt.i).k) && lastOf(lineOf(noteAt.i)).i === noteAt.i, before = s.room.held.length; let under1 = false, twice = false;
@@ -115,7 +116,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     timesSaid(s, L.y, !L.y && mult > 1 ? mult : 0);
     const end = stepAxis(s, x, lab, steps, foot, left, right, X);
     hold();
-    for (const v of flats) s.line("guides", `M${r1(left)} ${r1(v)}H${r1(right)}`, "gx-guide");
+    let upTo = right;
     // Readings at the same value step sideways in their own column, so every one shows.
     const marked = new Set(pts.filter((q) => spot.has(q.i)).map((q) => q.x)), dark = (q: Reading) => (many ? shade(q.k) === "strong" : marked.has(q.x)), dots: { q: Reading; p: Pt }[] = [], sideways = steps.length > 1 ? Math.min(...steps.slice(1).map((v, j) => Math.abs(x(v) - x(steps[j]!)))) : 60, fine = behind ? radius(behind.readings.length, s.look.dot, s.phone) : 0;
     if (behind) {
@@ -134,7 +135,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     if (f?.kind === "past" && H[0]) { const v = g.value(f.against)?.value; if (v !== undefined) s.line("finding", `M${r1(H[0].p[0])} ${r1(y(v * (sign < 0 ? Math.sign(v) || 1 : 1)))}V${r1(H[0].p[1])}`, "gx-run gx-s-strong gx-span"); }
     if (!alone) s.marks("finding", "strong", H.map((q) => q.p), rad * 1.3, { halo: true });
     const hits = () => { const lead1 = leads[0] ?? (many ? -1 : lines[0]?.k ?? -1), first = pts.map((_, j) => j).sort((a, b) => Number(spot.has(pts[b]!.i)) - Number(spot.has(pts[a]!.i)) || Number(pts[b]!.k === lead1) - Number(pts[a]!.k === lead1) || pts[a]!.k - pts[b]!.k || pts[a]!.x - pts[b]!.x); s.hits = { x: [...pts.map((q) => q.p[0]), ...dots.map((d) => d.p[0])], y: [...pts.map((q) => q.p[1]), ...dots.map((d) => d.p[1])], shade: [...pts.map((q) => (spot.has(q.i) ? "strong" as const : shade(q.k))), ...dots.map((d) => (dark(d.q) ? "strong" as const : many ? shade(d.q.k) : "soft" as const))], steps: first, read: (j) => { const d = dots[j - pts.length]; if (d) return behind!.read(d.q.i, dark(d.q) ? "strong" : many ? shade(d.q.k) : "soft"); const q = pts[j]!, l = lines.find((v) => v.k === q.k)!, when = lab.all[steps.indexOf(q.x)]!; return { title: text(q, q.k, true), rows: [{ ...(many ? { shade: shade(q.k) as Shade } : {}), text: [behind ? cap(behind.word.replace(/s$/, "")) : "", l.name, xc.type === "date" || (xc.levels && !/^[\d.,]+$/.test(when)) ? when : `${short(g.name(r.x!))} ${unit(when, xc.unit && !short(g.name(r.x!)).toLowerCase().includes(xc.unit.toLowerCase()) && !lab.years ? xc.unit : undefined)}`].filter(Boolean).join(", ") }] }; } }; };
-    if (!s.words) { if (px !== null) s.line("guides", `M${r1(px)} ${r1(top)}V${r1(foot)}`, "gx-guide"); s.h = Math.max(s.h, end + 2); hits(); return true; }
+    const level = (upTo: number) => { for (const [j, v] of flats.entries()) s.line("guides", `M${r1(left)} ${r1(v)}H${r1(j === flats.length - 1 ? upTo : right)}`, "gx-guide"); };
+    if (!s.words) { level(right); if (px !== null) s.line("guides", `M${r1(px)} ${r1(top)}V${r1(foot)}`, "gx-guide"); s.h = Math.max(s.h, end + 2); hits(); return true; }
 
     if (sign1) s.write("guides", sign1.lines, sign1.x, stripY, sign1.anchor);
     if (laid.length) for (const q of laid.sort((a, b) => a.q.p[0] - b.q.p[0])) { const [at, anchor] = s.hang(q.box, q.q.p[0]); s.write(spot.has(q.q.i) ? "finding" : "marks", q.lines, at, q.box.y, anchor, { halo: true }); }
@@ -146,10 +148,11 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     // The names at the right, each at the height its line ends, spread where they are close.
     if (endName) {
       for (const t of tags) { const p = t.k < 0 ? mids.at(-1)! : pts.filter((q) => q.k === t.k).at(-1)!.p; t.from = p; t.y = p[1]; }
-      const lim: Tag | null = limitName.length && flats.length ? { name: limitName, y: flats.at(-1)!, from: [right, flats.at(-1)!] as Pt, sh: "ink" as Shade, k: -2 } : null, all = [...tags, ...(lim ? [lim] : [])];
+      const lim: Tag | null = limitName.length && flats.length ? { name: limitName, y: flats.at(-1)!, from: [right, flats.at(-1)!] as Pt, sh: "ink" as Shade, k: -2, stop: (x1) => { upTo = x1; } } : null, all = [...tags, ...(lim ? [lim] : [])];
       const own = under1 ? all.find((t) => t.k === lineOf(noteAt!.i).k) : undefined; if (own) { const l = wrap(lighter(words, text(noteAt!, lineOf(noteAt!.i).k)), nameW - 12, s.tag, "r", s.m); if (l.length <= 5) { own.note = l; own.y += (l.length * s.tag * LEAD) / 2; said = true; } }
       writeNames = endNames(s, all, { top: stripY + strip + 2, foot, right, rad, big, bold }, (y1) => { low = Math.max(low, y1); });
     }
+    level(upTo);
     // The numbers picked out, each at its own point.
     if (!printed) for (const q of H.filter((h) => !ended(h)).sort((a, b) => Number(b.i === noteAt?.i) - Number(a.i === noteAt?.i)).slice(0, 5)) {
       const t = text(q, q.k), num: Line = { text: t, size: big, weight: "f" }, mine = plainNote && q.i === noteAt?.i, light = mine ? lighter(words, t) : words, has = mine && light === words && saysNumber(words, q.v, t);
@@ -228,7 +231,7 @@ function stepAxis(s: Scene, x: (v: number) => number, lab: Labels, steps: number
 }
 
 /** A clear place for every number of one line, each beside its own point, or null when any of them has none. */
-function printedAt<T extends { p: Pt; i: number; k: number }>(s: Scene, list: { q: T; lines: Line[]; first: number }[], joins: [Pt, Pt][], flats: [Pt, Pt][], rad: number, area: Box): { q: T; box: Box; lines: Line[] }[] | null {
+function printedAt<T extends { p: Pt; i: number; k: number }>(s: Scene, list: { q: T; lines: Line[]; first: number }[], joins: [Pt, Pt, boolean][], flats: [Pt, Pt][], rad: number, area: Box): { q: T; box: Box; lines: Line[] }[] | null {
   const out: { q: T; box: Box; lines: Line[] }[] = [], dots = list.map((l) => l.q.p), order = [...list].sort((a, b) => b.first - a.first || a.q.p[0] - b.q.p[0]);
   for (const { q, lines, first } of order) {
     const b = s.size(lines), [px, py] = q.p, g = (first ? rad * 1.3 : rad) + 3; let best: { box: Box } | null = null, cost = Infinity;
@@ -245,24 +248,6 @@ function printedAt<T extends { p: Pt; i: number; k: number }>(s: Scene, list: { 
   return out;
 }
 
-/** Each line is named where it ends. Names too close together are spread in the order of their lines, so no two leaders cross. Their places are held at once; what is returned writes them, after the numbers along the lines. */
-type Tag = { name: string[]; n?: string; y: number; from: Pt; sh: Shade; k: number; /** Words about the line's last point, under its name. */ note?: string[] };
-function endNames(s: Scene, list: Tag[], o: { top: number; foot: number; right: number; rad: number; big: number; bold: (k: number) => boolean }, reach: (y: number) => void): () => void {
-  let tags = list.map((q) => ({ ...q, h: (q.name.length + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0) })).sort((a, b) => a.from[1] - b.from[1] || (a.k === -2 ? 1 : 0) - (b.k === -2 ? 1 : 0)); const last = o.foot + (list.some((q) => q.note) ? 48 : 10), room = last - o.top;
-  // Where they still don't fit, the quiet line whose name stands closest to another's is left for the press and the table, and that is said.
-  let gone = 0; while (tags.reduce((a, q) => a + q.h, 0) > room) { const quiet = tags.map((q, j) => ({ j, sh: q.sh, k: q.k, near: Math.min(j ? q.y - tags[j - 1]!.y : 1e9, j < tags.length - 1 ? tags[j + 1]!.y - q.y : 1e9) })).filter((q) => q.sh === "quiet" || (q.sh === "soft" && !tags.some((t) => t.sh === "quiet"))); if (quiet.length < 2) break; const cut = quiet.sort((a, b) => a.near - b.near)[0]!.j; tags = tags.filter((_, j) => j !== cut); gone++; }
-  if (gone) s.said.push(`Press a line to see its name`);
-  for (let go = 0; go < 80; go++) { let moved = false; for (let j = 1; j < tags.length; j++) { const a = tags[j - 1]!, b = tags[j]!, over = a.y + a.h / 2 + 1 - (b.y - b.h / 2); if (over > 0.2) { a.y -= over / 2; b.y += over / 2; moved = true; } } if (!moved) break; }
-  let from = o.top; for (const q of tags) { q.y = Math.max(q.y, from + q.h / 2); from = q.y + q.h / 2; } let to = Math.max(last, from > last && tags.reduce((a, q) => a + q.h, 0) > room ? from : 0); for (const q of [...tags].reverse()) { q.y = Math.min(q.y, to - q.h / 2); to = q.y - q.h / 2; }
-  reach(Math.max(...tags.map((q) => q.y + q.h / 2)));
-  const far = (q: (typeof tags)[number]) => Math.abs(q.y - q.from[1]) > 7 || q.from[0] < o.right - 40; for (const q of tags) { s.room.hold({ x: o.right + 9, y: q.y - q.h / 2, w: s.w - o.right - 9, h: q.h }, "label"); if (q.k !== -2 && far(q)) held(s, [q.from[0] + o.rad + 3, q.from[1]], [o.right + 5, q.y]); }
-  return () => { for (const q of tags) {
-    const limit = q.k === -2, end = o.right + (limit ? 1 : 5); if (far(q)) s.line("groups", `M${r1(limit ? o.right : q.from[0] + o.rad + 3)} ${r1(q.from[1])}L${r1(limit ? o.right + 6 : end)} ${r1(q.y)}`, limit ? "gx-guide" : "gx-lead gx-faded");
-    if (q.n) s.write("finding", [{ text: q.n, size: o.big, weight: "f" }], o.right + 9, q.y - q.h / 2 - 2, "start", { halo: true });
-    s.write(limit ? "guides" : "groups", q.name.map((text) => ({ text, weight: limit || !o.bold(q.k) ? "r" as const : "b" as const, ...(q.sh === "quiet" ? { tone: "muted" as const } : {}) })), o.right + 9, q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0), "start", { halo: true });
-    if (q.note) s.write("finding", q.note.map((text) => ({ text })), o.right + 9, q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0) + q.name.length * s.tag * LEAD, "start", { halo: true });
-  } };
-}
 /** What the blank steps are, in the write-up's own words: "No readings in February". */
 function gaps(lines: Ln[], steps: number[], lab: Labels, u: string | undefined, name: string): string[] {
   const word = missing(u, name), gone = lines.map((l) => ({ name: l.name, x: l.at.filter((q) => q.v === null && !l.at.some((p) => p.x === q.x && p.v !== null)).map((q) => q.x), all: l.at.every((q) => q.v === null) })), whole = steps.filter((x) => lines.every((l) => l.at.some((q) => q.x === x && q.v === null) && !l.at.some((q) => q.x === x && q.v !== null))), join = (xs: number[]) => { const t = xs.map(lab.say), pre = /^(in|on|at|for) (?:(?:week|day|month|year|term|session|lesson|round) )?/.exec(t[0]!)?.[0] ?? ""; return listed(t.map((v, i) => (i && pre && v.startsWith(pre) ? v.slice(pre.length) : v))); };

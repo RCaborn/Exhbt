@@ -1,7 +1,7 @@
 import type { Fact } from "../recipe";
 import { r1 } from "./marks";
 import type { Box } from "./place";
-import { LEAD, type Graph, type Layer, type Line, type Scene, type Shade } from "./scene";
+import { LEAD, type Graph, type Layer, type Line, type Note, type Scene, type Shade } from "./scene";
 import { match } from "./slice";
 import { wrap, type Weight } from "./text";
 
@@ -72,6 +72,25 @@ export function flag(s: Scene, text: string, px: number, left = 0): { lines: Lin
   if (one.ok && one.l.length <= 3) return { lines: lay(one.l), x: side > 0 ? px + gap : px - gap, anchor: side > 0 ? "start" : "end", h: one.l.length * z * LEAD, over: false };
   const l = wrap(text, s.w - left - EDGE, z, "r", s.m), wide = Math.max(...l.map((t) => s.m(t, z, "r"))) + 1; return { lines: lay(l), x: Math.max(left, Math.min(s.w - EDGE - wide, px - wide / 2)), anchor: "start", h: l.length * z * LEAD, over: true };
 }
+/** Each line is named where it ends. Names too close together are spread in the order of their lines, so no two leaders cross. Their places are held at once; what is returned writes them, after the numbers along the lines. */
+export type Tag = { name: string[]; n?: string; y: number; from: Pt; sh: Shade; k: number; /** Words about the line's last point, under its name. */ note?: string[]; /** Told where a limit's level line has to stop, so that it can bend to its name beside the others' lines and cross none of them. */ stop?: (x: number) => void };
+export function endNames(s: Scene, list: Tag[], o: { top: number; foot: number; right: number; rad: number; big: number; bold: (k: number) => boolean }, reach: (y: number) => void): () => void {
+  let tags = list.map((q) => ({ ...q, h: (q.name.length + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0) })).sort((a, b) => a.from[1] - b.from[1] || (a.k === -2 ? 1 : 0) - (b.k === -2 ? 1 : 0)); const last = o.foot + (list.some((q) => q.note) ? 48 : 10), room = last - o.top;
+  // Where they still don't fit, the quiet line whose name stands closest to another's is left for the press and the table, and that is said.
+  let gone = 0; while (tags.reduce((a, q) => a + q.h, 0) > room) { const quiet = tags.map((q, j) => ({ j, sh: q.sh, k: q.k, near: Math.min(j ? q.y - tags[j - 1]!.y : 1e9, j < tags.length - 1 ? tags[j + 1]!.y - q.y : 1e9) })).filter((q) => q.sh === "quiet" || (q.sh === "soft" && !tags.some((t) => t.sh === "quiet"))); if (quiet.length < 2) break; const cut = quiet.sort((a, b) => a.near - b.near)[0]!.j; tags = tags.filter((_, j) => j !== cut); gone++; }
+  if (gone) s.said.push(`Press a line to see its name`);
+  for (let go = 0; go < 80; go++) { let moved = false; for (let j = 1; j < tags.length; j++) { const a = tags[j - 1]!, b = tags[j]!, over = a.y + a.h / 2 + 1 - (b.y - b.h / 2); if (over > 0.2) { a.y -= over / 2; b.y += over / 2; moved = true; } } if (!moved) break; }
+  let from = o.top; for (const q of tags) { q.y = Math.max(q.y, from + q.h / 2); from = q.y + q.h / 2; } let to = Math.max(last, from > last && tags.reduce((a, q) => a + q.h, 0) > room ? from : 0); for (const q of [...tags].reverse()) { q.y = Math.min(q.y, to - q.h / 2); to = q.y - q.h / 2; }
+  reach(Math.max(...tags.map((q) => q.y + q.h / 2)));
+  const far = (q: (typeof tags)[number]) => Math.abs(q.y - q.from[1]) > 7 || q.from[0] < o.right - 40; for (const q of tags) { s.room.hold({ x: o.right + 9, y: q.y - q.h / 2, w: s.w - o.right - 9, h: q.h }, "label"); if (q.k !== -2 && far(q)) held(s, [q.from[0] + o.rad + 3, q.from[1]], [o.right + 5, q.y]); }
+  const bend = Math.min(o.right, ...tags.filter((q) => q.k !== -2).map((q) => q.from[0] + o.rad + 3)); for (const q of tags) if (q.k === -2 && far(q)) q.stop?.(bend);
+  return () => { for (const q of tags) {
+    const limit = q.k === -2, end = o.right + (limit ? 1 : 5); if (far(q)) s.line("groups", `M${r1(limit ? (q.stop ? bend : o.right) : q.from[0] + o.rad + 3)} ${r1(q.from[1])}L${r1(limit ? o.right + 6 : end)} ${r1(q.y)}`, limit ? "gx-guide" : "gx-lead gx-faded");
+    if (q.n) s.write("finding", [{ text: q.n, size: o.big, weight: "f" }], o.right + 9, q.y - q.h / 2 - 2, "start", { halo: true });
+    s.write(limit ? "guides" : "groups", q.name.map((text) => ({ text, weight: limit || !o.bold(q.k) ? "r" as const : "b" as const, ...(q.sh === "quiet" ? { tone: "muted" as const } : {}) })), o.right + 9, q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0), "start", { halo: true });
+    if (q.note) s.write("finding", q.note.map((text) => ({ text })), o.right + 9, q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0) + q.name.length * s.tag * LEAD, "start", { halo: true });
+  } };
+}
 /** Words under the graph, inside the picture, so each width carries its own. */
 export function under(s: Scene, text: string): void {
   if (!s.words || !text) return; const lines = wrap(text, s.w - EDGE, s.tag, "r", s.m); s.write("finding", lines.map((t) => ({ text: t })), 0, s.h + 12); s.h += 14 + lines.length * s.tag * LEAD;
@@ -111,12 +130,21 @@ export function saidTwice(g: Graph): boolean {
   return split(`${n.big ?? ""} ${n.text}`).every((w) => SMALL.has(w) || unit1.has(w) || page.has(root(w)));
 }
 /** The note as plain words: its number, what it says, and the caution about chance. */
-export function noteWords(g: Graph): string { const n = g.brief && saidTwice(g) ? null : g.note(); return n ? [[n.big, n.text].filter(Boolean).join(" "), n.chance].filter(Boolean).join(". ") : ""; }
-const LEADS = /^(?:a|all|also|an|after|ahead|almost|around|at|back|before|below|behind|best|biggest|both|brightest|by|clear|closest|cool|down|each|every|faintest|far|fell|first|from|hardly|highest|in|it|its|just|largest|last|least|longest|lowest|middle|more|most|nearest|nearly|no|none|not|now|on|one|only|over|past|quickest|rose|same|second|shortest|slowest|smallest|still|the|their|then|these|this|two|under|up|well|with|within|worst|above|half|three|four|five|six)$/i;
+export function noteWords(g: Graph): string { const n = g.brief && saidTwice(g) ? null : g.note(); return n ? sentence(n) : ""; }
+/** "10.2 cm, the only one over the limit", "38 at the highest count", "4.1 s. Oak was wet". */
+const sentence = (n: Note): string => [n.big && n.text ? (soft(n.text) ? `${n.big}${/^[A-Z]/.test(n.text) ? "," : ""} ${n.text.charAt(0).toLowerCase()}${n.text.slice(1)}` : /^[A-Z]/.test(n.text) ? `${n.big}. ${n.text}` : `${n.big} ${n.text}`) : n.big ?? n.text, n.chance].filter(Boolean).join(". ");
+/** The finding as a line under a graph that has no room for it, with whose it is in front. */
+export function noteLine(g: Graph, n: Note): string {
+  const at = g.noted()?.rows ?? [], by = g.col(g.r.by), k = at.length ? by?.v?.[at[0]!] : g.group(g.fact(g.r.mark)?.where), own = at.length === 1 ? g.label(at[0]!) : "";
+  return fronted(own || (by?.levels && k != null && at.every((i) => by.v![i] === k) ? g.called(by.levels[k]!, g.r.by) : ""), sentence(n));
+}
+const LEADS = /^(?:a|all|also|an|after|ahead|almost|around|at|back|before|below|behind|best|biggest|both|brightest|by|clear|closest|cool|down|each|every|faintest|far|fell|first|from|hardly|highest|in|it|its|just|largest|last|least|longest|lowest|middle|more|most|nearest|nearly|no|none|not|now|on|one|only|over|past|quickest|rose|same|second|shortest|slowest|smallest|still|the|their|then|these|this|two|under|up|well|with|within|worst|above|half|three|four|five|six|twice|double|once|nobody|nothing|everyone|some|most|many|few|fewer|less|never|always|often|about|roughly|exactly|slightly|much|even|broken|lost|new|old|better|slower|faster|higher|lower|longer|shorter|warmer|cooler|wetter|drier|too|very)$/i;
+/** Whether a note opens with a plain word, which can go on after a comma, and not with a name. */
+const soft = (note: string) => { const first = note.split(/[\s,]/)[0]!; return LEADS.test(first) || /^[A-Z][a-z]+(?:est|ed|ing)$/.test(first); };
 /** A note that couldn't stand by its point says whose it is: "Reading room: rose from 1.4% to 3.2%". One that names it already stays as it is. */
 export function fronted(name: string, note: string): string {
   const key = name.toLowerCase().split(/[^a-z0-9%.]+/).filter((w) => w.length > 3 || /\d/.test(w)), low = note.toLowerCase(); if (!name || !note || low.includes(name.toLowerCase()) || key.some((w) => new RegExp(`(?<![a-z0-9.])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`).test(low))) return note;
-  const first = note.split(/[\s,]/)[0]!, soft = LEADS.test(first) || /^[A-Z][a-z]+(?:est|ed|ing)$/.test(first); return `${name}${/[:.]\s/.test(note) ? "." : ":"} ${/[:.]\s/.test(note) || !soft ? note : note.charAt(0).toLowerCase() + note.slice(1)}`;
+  return `${name}${/[:.]\s/.test(note) ? "." : ":"} ${/[:.]\s/.test(note) || !soft(note) ? note : note.charAt(0).toLowerCase() + note.slice(1)}`;
 }
 
 /** What a blank cell is missing: a reading where something was measured, a figure where it was counted or worked out. The unit is the column's own, or the one its name ends with ("Nitrate, mg/l as N"). */

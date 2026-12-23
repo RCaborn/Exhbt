@@ -1,4 +1,4 @@
-import { BIG, EDGE, fitRows, keyed, level, lighter, noteWords, R, short, under, upright, type Pt } from "./kit";
+import { BIG, EDGE, fitRows, keyed, level, lighter, noteLine, noteWords, R, short, under, upright, type Pt } from "./kit";
 import { levels, mainStep } from "./levels";
 import { r1, radius } from "./marks";
 import { inOrder } from "./order";
@@ -140,7 +140,7 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
   const upon = r.guide?.kind !== "level" || r.guide.axis !== "x" ? undefined : moment(s, x(g.value(r.guide.at)!.value), top - s.head, foot, r.guide.name ?? g.value(r.guide.at)!.text, all);
   const label = levels(s, g, steps, x, y, [lo - pad * 0.7, hi + pad * 0.7], all, undefined, main);
   const noted = g.noted()?.rows ?? [], hot = cells.map((_, i) => i).filter((i) => (noted.length ? noted.includes(cells[i].i) : picked?.[cells[i].i])), note = main >= 0 ? null : g.note();
-  if (note) { const c = heart((hot.length ? hot : cells.map((_, i) => i)).map((i) => at[i])); s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 130 : 190, { x: c[0], y: c[1], r: rad + 2 }, all, { near: 6, pad: 5 }); }
+  if (note) { const c = heart((hot.length ? hot : cells.map((_, i) => i)).map((i) => at[i])); s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 130 : 190, { x: c[0], y: c[1], r: rad + 2 }, all, { near: 6, pad: 5, say: noteLine(g, note) }); }
   upon?.(); label();
   // Each series is named by its own marks, or by one mark of its own under the graph where the plot has no room for its name.
   const unnamed: [Shade, string][] = [];

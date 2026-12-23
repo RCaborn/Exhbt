@@ -117,6 +117,11 @@ export class Graph {
     for (const n of [this.r.by, this.r.x]) { const c = this.col(n), k = c?.levels?.findIndex((l) => l.toLowerCase() === w.toLowerCase()) ?? -1, rows = k < 0 ? [] : c!.v!.flatMap((v, i) => (v === k ? [i] : [])); if (rows.length) return { rows }; }
     return null;
   }
+  /** The one row the marked number belongs to, where it is the smallest, the largest or a single value: its words point at that row and at no other. */
+  tip(rows: readonly number[], name = this.r.y[0]!): number | undefined {
+    const f = this.fact(this.r.mark); if (!f || !["min", "max", "value"].includes(f.kind) || f.cols[0] !== name || !this.col(name)?.v) return undefined;
+    const V = this.val(name), p = this.picked(); return rows.find((i) => (!p || p[i]) && V[i] !== null && Math.abs(V[i]! - f.value) <= 1e-6 * Math.max(1, Math.abs(f.value)));
+  }
   /** True when every number drawn is a fall or a loss already and below nothing: "a loss of \u22124" says it twice, so they are drawn and printed without the minus. */
   get drops(): boolean { return (this.dropped ??= !!this.r.small && this.r.form !== "cloud" && this.r.y.length > 0 && this.r.y.every((n) => this.falls(n))); }
   private dropped?: boolean;
@@ -256,7 +261,7 @@ export class Scene {
    * The finding's words. They are set before any others, beside their point: on one more line, on the other side of it or a size down
    * before they go any further off, over it in room made for them, and only then with a longer line, which crosses no other.
    */
-  tell(make: (max: number, small: number) => Line[], max: number, to: { x: number; y: number; r: number }, within: Box, o: { near?: number; far?: number; pad?: number; line?: boolean } = {}): Box | null {
+  tell(make: (max: number, small: number) => Line[], max: number, to: { x: number; y: number; r: number }, within: Box, o: { near?: number; far?: number; pad?: number; line?: boolean; /** What goes under the graph where nothing is clear. */ say?: string } = {}): Box | null {
     const near = o.near ?? 8, pad = o.pad ?? 8, forms = (small: number) => { const seen = new Set<string>(); return [1, 0.72, 1.5, 0.55].map((k) => make(max * k, small)).filter((v) => { const t = v.map((l) => l.text).join("|"); return !seen.has(t) && !!seen.add(t); }); };
     // A point near the top gets more room over it before its words go off to one side. Lower down, more room at the top wouldn't help.
     const over = to.y - within.y - this.head; for (const [far, short] of [[32, 60], [80, 150]] as const) {
@@ -292,8 +297,9 @@ export class Scene {
   /** A line across the picture always has its name: along it, or beside it, or under the graph when neither has room. */
   lineName(text: string, pts: [number, number][], within: Box): void {
     if (!this.words || !text || !pts.length) return; const mid = pts[pts.length >> 1]!;
-    if (this.along("guides", [{ text }], pts, within, { end: "end" }) ?? this.along("guides", [{ text }], pts, within, { gap: 12 })) return;
-    this.callout("guides", [[{ text }], wrap(text, 120, this.tag, "r", this.m).map((t) => ({ text: t }))], { x: mid[0], y: mid[1], r: 2 }, within, { must: true, near: 10, far: 200, prefer: [0.8, 0.3], say: `The line across is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });
+    const full = this.room.marks > 900; // Among thousands of marks no place is clear of them all, and a name on its line is worth a few faint ones.
+    if (this.along("guides", [{ text }], pts, within, { end: "end", clean: true }) ?? this.along("guides", [{ text }], pts, within, { gap: 12, clean: true }) ?? (full ? this.along("guides", [{ text }], pts, within, { end: "end" }) : null)) return;
+    this.callout("guides", [[{ text }], wrap(text, 120, this.tag, "r", this.m).map((t) => ({ text: t }))], { x: mid[0], y: mid[1], r: 2 }, within, { must: true, only: !full, near: 10, far: 200, prefer: [0.8, 0.3], say: `The line across is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });
   }
   /** The best clear place for a few words along a line: over it or under it, wherever there are fewest marks. */
   along(layer: Layer, lines: Line[], pts: [number, number][], within: Box, o: { side?: "over" | "under" | "both"; gap?: number; end?: "start" | "end"; clean?: boolean } = {}): Box | null {

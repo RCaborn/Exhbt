@@ -1,7 +1,7 @@
 import { pile, r1, radius } from "./marks";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick, startsAt } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
-import { EDGE, keyed } from "./kit";
+import { EDGE, endNames, fitRows, keyed, noteLine, type Tag } from "./kit";
 import { match } from "./slice";
 import { fill, cell, dateShow, forEach, number, unit, wrap } from "./text";
 import { levels as flat, mainStep } from "./levels";
@@ -85,7 +85,9 @@ export function plane(s: Scene, g: Graph) {
   else if (lx) { x0 *= 0.92; x1 *= 1.08; }
 
   const yt = ly ? logTicks(y0, y1, ny) : ticks(y0, y1, ny);
-  const left = leftRoom(s, yt), right = s.w - (columns ? 2 : 6), z = tickSize(s);
+  const left = leftRoom(s, yt), z = tickSize(s);
+  // Lines of averages are named where they end, in a margin kept for the names.
+  const called = columns && !none && s.words && by?.levels && by.levels.length > 1 ? by.levels.map((n) => g.called(n)) : null, widest = Math.max(0, ...(called ?? []).flatMap((n) => n.split(/\s+/)).map((t) => s.m(t, s.tag, "b"))), names = called?.map((n) => fitRows(s, n, Math.min(s.w * 0.42 - 14, Math.max(widest + 1, s.phone ? 88 : 140)), "b", 4)), right = s.w - (columns ? 2 : 6) - (names ? Math.max(...names.flat().map((t) => s.m(t, s.tag, "b"))) + 14 : 0);
   const wide = right - left, over = nameRows(s, g.title(yn)).length * z * LEAD;
   // Groups that lie among each other have no place of their own to be named at, so a key over the plot names them.
   const key = by?.levels && by.levels.length > 1 && !columns && !none && s.words && mixed(rows.map((i) => [((lx ? Math.log(X[i]!) - Math.log(x0) : X[i]! - x0) / ((lx ? Math.log(x1) - Math.log(x0) : x1 - x0) || 1)), ((ly ? Math.log(Y[i]!) - Math.log(y0) : Y[i]! - y0) / ((ly ? Math.log(y1) - Math.log(y0) : y1 - y0) || 1)) * 0.7]), rows.map((i) => by.v![i]!)) ? keyed(s, by.levels.flatMap((n, k): [Shade, string][] => { const own = rows.filter((i) => by.v![i] === k); return own.length ? [[own.some(strong) ? "strong" : shade(own[0]!), g.called(n)]] : []; }), undefined, over ? over + 6 : 0, 4.5) : 0;
@@ -125,7 +127,7 @@ export function plane(s: Scene, g: Graph) {
   const ends: { shade: Shade; name: string; pts: [number, number][] }[] = [];
   if (columns) {
     const mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean") ? "mean" : "median")) === "mean" ? mean : median, gap = Math.abs(x(xs[0] + (x1 - x0) / kinds) - x(xs[0])) * 0.3;
-    const sets = by?.levels ? by.levels.map((name, k) => ({ name, is: rows.filter((i) => by.v![i] === k), shade: (k === group || (group === null && k === by.levels!.length - 1) ? "strong" : "soft") as Shade })) : [{ name: "", is: rows, shade: "ink" as Shade }];
+    const sets = by?.levels ? by.levels.map((name, k) => ({ name, is: rows.filter((i) => by.v![i] === k), shade: ((L ? L.includes(k) : k === group || (group === null && k === by.levels!.length - 1)) ? "strong" : "soft") as Shade })) : [{ name: "", is: rows, shade: "ink" as Shade }];
     // A group with a line fitted through it already has its line.
     const fit = r.guide?.kind === "fit" && by ? g.group(r.guide.where) : null;
     const cut = r.guide?.kind === "means" ? g.value(r.guide.at)?.value : r.guide?.kind === "level" && r.guide.axis === "x" ? levels : undefined;
@@ -177,8 +179,10 @@ export function plane(s: Scene, g: Graph) {
     });
   }
 
+  // The names' places are kept before the finding is told, and written after it.
+  const drawn = ends.filter((e) => e.pts.length), writeNames = names && drawn.length ? endNames(s, drawn.map((e, k): Tag => ({ name: names[by!.levels!.indexOf(e.name)]!, y: e.pts.at(-1)![1], from: e.pts.at(-1)!, sh: e.shade, k })), { top, foot, right, rad, big: 0, bold: (k) => drawn[k]!.shade === "strong" }, (y1) => { end = Math.max(end, y1); }) : null;
   // Rings on a small picked-out set; for a big one, the note's line finds its heart.
-  const noted = (g.noted()?.rows ?? []).filter((i) => rows.includes(i)), by1 = noted.length && noted.length < rows.length ? noted : null, rings = by1 && by1.length <= 3 ? by1 : slice ? [] : ringed ?? (hot.length <= 3 ? hot : []);
+  const noted = (g.noted()?.rows ?? []).filter((i) => rows.includes(i)), by1 = noted.length && noted.length < rows.length ? noted : null, tip = by1 ? undefined : g.tip(rows, yn), rings = by1 && by1.length <= 3 ? by1 : tip !== undefined ? [tip] : slice ? [] : ringed ?? (hot.length <= 3 ? hot : []);
   // A picked-out column gets one outline; its marks sit too close for one each.
   const col = columns && rings.length > 2 && new Set(rings.map((i) => X[i])).size === 1;
   if (col) { const p = rings.map(at), ax = p.map((q) => q[0]), ay = p.map((q) => q[1]), m = bold + 5; s.capsule("finding", { x: Math.min(...ax) - m, y: Math.min(...ay) - m, w: Math.max(...ax) - Math.min(...ax) + 2 * m, h: Math.max(...ay) - Math.min(...ay) + 2 * m }); }
@@ -197,11 +201,12 @@ export function plane(s: Scene, g: Graph) {
     const c = gone.length === 1 ? at(gone[0]!) : step ? target.filter((i) => X[i] === two[1]).map(at).reduce((p, q) => (q[1] < p[1] ? q : p)) : jump?.every(Boolean) ? [(jump[0][0] + jump[1][0]) / 2, (jump[0][1] + jump[1][1]) / 2] : col ? [target.map(at).reduce((p, q) => p + q[0], 0) / target.length, Math.min(...target.map((i) => at(i)[1]))] : heart(target.map(at));
     // One row picked out is named, where rows have names.
     const max = s.phone ? 132 : 190, who = target.length === 1 ? g.label(target[0]!) : "", said1 = (m: number, small = 0): Line[] => { const l = s.noteLines(note, m, small), n: Line[] = who && !g.words(r.note).toLowerCase().includes(who.toLowerCase()) ? wrap(who, m, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const })) : []; return n.length ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))] : l; };
-    s.tell(said1, max, { x: c[0], y: c[1], r: rings.length ? bold + 4.5 : bold + 1 }, plot);
+    s.tell(said1, max, { x: c[0], y: c[1], r: rings.length ? bold + 4.5 : bold + 1 }, plot, { say: noteLine(g, note) });
   }
   if (s.words) {
     // Group names stand by their own marks.
-    if (by?.levels && by.levels.length > 1 && !none && !key) by.levels.forEach((name, k) => {
+    writeNames?.();
+    if (!writeNames && by?.levels && by.levels.length > 1 && !none && !key) by.levels.forEach((name, k) => {
       const e = ends.find((q) => q.name === name), own = rows.filter((i) => by.v![i] === k), pts = e ? e.pts : own.map(at), dot = own.some(strong) ? "strong" as const : own.length ? shade(own[0]!) : "soft" as const;
       const v: Line[] = [{ text: g.called(name), weight: "b", dot }];
       if (e) s.along("groups", v, dense(e.pts), all, { end: "end" }) ?? s.along("groups", v, dense(e.pts), all, { gap: 14 }) ?? s.callout("groups", [v], { x: e.pts[e.pts.length - 1][0], y: e.pts[e.pts.length - 1][1], r: 3 }, all, { must: true, loose: true });
