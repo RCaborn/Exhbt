@@ -84,7 +84,7 @@ export const CASES9: Case9[] = [
   one("scale-start", "where the scale starts",
     "# Who reacts first?\n\nThe gap between the flash and the press was shortest for gamers, 4.40 s on average.\n",
     { form: "marks", table: "T1", y: ["Gap (s)"], by: "Group", mark: "", title: "Gamers pressed soonest after the flash", names: ["Gap, s", "Group", "person"] },
-    ["gaps.csv", csv("Group,Gap (s)", ...[4.25, 4.31, 4.4, 4.48, 4.56].map((v) => `Gamers,${v}`), ...[4.62, 4.71, 4.83, 4.94, 5.02].map((v) => `Drivers,${v}`), ...[4.88, 4.97, 5.13, 5.26, 5.4].map((v) => `Others,${v}`)))]),
+    ["gaps.csv", csv("Group,Gap (s)", ...[4.25, 4.31, 4.4, 4.48, 4.56].map((v) => `Gamers,${v}`), ...[4.62, 4.71, 4.83, 4.94, 5.02].map((v) => `Drivers,${v}`), ...[4.88, 4.97, 5.13, 5.26, 5.4].map((v) => `Others,${v}`))]),
   one("cut-test", "a Tested line cut to a scrap",
     "# Does digging help?\n\nUndug beds gave 4.2 kg a plot and dug beds 3.6 kg. Plots were drawn at random, eight dug and eight undug, and the yield was weighed on one day by the same person using one scale.\n",
     { form: "marks", table: "T1", y: ["Yield (kg)"], by: "Bed", mark: "", title: "Undug beds gave more than dug ones", tested: "Randomly drawn plots, yield compared between dug and undug beds, all weighed on one day by the same person using one scale", names: ["Yield, kg", "Bed", "plot"] },

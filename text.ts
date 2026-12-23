@@ -251,18 +251,21 @@ export function namesAfter(all: Sentence[]): Map<string, number> {
 
 /* ---------------- rows left out ---------------- */
 
-const LEFT = /\b(left (?:it|them|him|her|this|these|both|that one|all \d+|\S+(?: \S+)? itself)?\s?out|leave (?:it )?out|excluded?|removed|dropped (?:it|them)|threw (?:it|them) out|not included|ignore)\b/i;
+const LEFT = /\b(left (?:it|them|him|her|this|these|both|that one|all \d+|\S+(?: \S+)? itself)?\s?out|leave (?:it |them )?out|excluded?|removed|dropped (?:it|them)|threw (?:it|them) out|thrown out|struck (?:it |them )?(?:out|off)|disqualified|discarded|omitted|disregarded|not (?:been )?(?:included|used|counted)|ignored?)\b/i;
+/** "Nobody was left out", "it was not removed": the words are there and nothing is gone. */
+const STAYS = /\b(?:not|never|nobody|nothing|none|no one|weren['\u2019]t|wasn['\u2019]t|isn['\u2019]t|didn['\u2019]t)\b(?: \w+){0,2} (?:left (?:\w+ )?out|leave (?:\w+ )?out|excluded?|removed|dropped|struck|disqualified|discarded|omitted|disregarded|ignored?)\b/i;
+export const saysOut = (s: string) => LEFT.test(s) && !STAYS.test(s);
 /** Whether the write-up says a row it names was left out, in the same sentence or the one after. */
 export function leftOut(label: string, all: Sentence[]): string | null {
   const re = new RegExp(`(?<![\\w])${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i");
   for (let i = 0; i < all.length; i++) if (re.test(all[i]!.text)) {
     const s = all[i]!.text;
     const same = LEFT.exec(s);
-    if (same && !/\b(kept|with(?:out)? it|included)\b/i.test(s) && Math.abs(same.index - s.search(re)) < 130) return tame(s);
+    if (same && !STAYS.test(s) && !/\b(kept|with(?:out)? it|(?<!not )(?<!not been )included)\b/i.test(s) && Math.abs(same.index - s.search(re)) < 130) return tame(s);
   }
   return null;
 }
-export const cellSaysOut = (c: string) => /\b(leave (?:it )?out|ignore|exclude[ds]?|do not use|don't use|not valid|invalid|discard(?:ed)?)\b/i.test(c);
+export const cellSaysOut = (c: string) => saysOut(c) || /\b(?:do not use|don['\u2019]t use|does(?: not|n['\u2019]t) count|not valid|invalid|void|reject(?:ed)?|unusable|discard|omit|disregard)\b/i.test(c);
 
 /* ---------------- sources and dated events ---------------- */
 

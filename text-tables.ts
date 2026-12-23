@@ -12,7 +12,7 @@ import { whenOf } from "./when";
  *  D  "Old window: 1 of 6 found the hours", a count and its whole on each line
  * Anything that doesn't repeat evenly is left as prose: a wrong table is worse than none.
  */
-export const isNumberish = (s: string) => /^[~<>≈]?\s*[-+−–]?\s*[£$€]?\s*[-+−–]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\s*(%|°C?|[a-zA-Zµ/²³]{1,5})?(\s*\([^)]*\))?$/.test(s.trim()) && /\d/.test(s.replace(/\([^)]*\)/g, "")) || inBrackets(s);
+export const isNumberish = (s: string) => /^[~<>≈]?\s*[-+−–]?\s*[£$€]?\s*[-+−–]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\s*(%|°C?|[a-zA-Zµ/²³]{1,5})?(\s*\([^)]*\))?\s?[*\u2020\u2021]*$/.test(s.trim()) && /\d/.test(s.replace(/\([^)]*\)/g, "")) || inBrackets(s);
 /** What people write where a reading is missing. */
 export const isLost = (s: string) => isGap(s) || /^\(?(?:lost|missing|closed|shut|broken|spoilt|spoiled|void|absent|ill|away|unclear|illegible|no (?:data|reading|record|sample)|not (?:measured|recorded|taken|done|known|read|open)|n\.?[dkr]\.?|tbc|x)\)?\.?$/i.test(s.trim());
 const CAPTION = /^\s*(table|tab\.|listing)\s*[\dA-Z]+(?:\.\d+)?\b[:.]?\s*/i;
@@ -99,11 +99,13 @@ function spaced(lines: string[], used: Set<number>, add: Add) {
       if (rows.length > 1 && k > 2 && isData(c) && next.length === k && isData(next)) { notes.push(lost(c[0]!)); took.push(j); miss = 0; continue; }
       break;
     }
-    if (rows.length < 3 || (k === 2 && rows.filter((r) => isNumberish(r[1]!)).length < rows.length - 1)) continue;
+    // A rule of dashes under the first line says it is the heading, however odd a cell further down is.
+    const ruled = lines[i]!.includes("|") && /^\s*\|?\s*:?-{2,}[-|:\s]*$/.test(lines[i + 1] ?? "") && !lines[i]!.split("|").slice(1).every((c) => !c.trim() || isNumberish(c));
+    if (rows.length < 3 || (k === 2 && rows.filter((r) => isNumberish(r[1]!)).length < (ruled ? (rows.length - 1) / 2 : rows.length - 1))) continue;
     took.forEach((t) => used.add(t));
     const [h, ...rest] = rows as [string[], ...string[][]];
     // The first line is a row like the ones under it, so the heading is the shorter line above, or there is none.
-    const data = isData(h) && rest.every((r) => isData(r)) && !h.slice(1).every((c) => /^(?:19|20)\d\d$/.test(c)), over = data ? shortHead(lines, i, k, cut, used) : null;
+    const data = !ruled && isData(h) && rest.every((r) => isData(r)) && !h.slice(1).every((c) => /^(?:19|20)\d\d$/.test(c)), over = data ? shortHead(lines, i, k, cut, used) : null;
     if (over) { used.add(over.at); add(over.head, rows, over.at, undefined, notes); }
     else if (!data && h.some((c) => c && !isNumberish(c)) || !data && rest.length < 3) add(h, rest, i, undefined, notes); else add(h.map((_, n) => (n ? `Column ${n + 1}` : "")), rows, i, undefined, notes);
     i = j - 1;

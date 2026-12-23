@@ -1,7 +1,7 @@
 import { PLOT_LIMITS, type ColumnType, type Source } from "./recipe";
 import type { RawTable } from "./read";
-import { cellNumber, headingUnit, inBrackets, isGap, normaliseUnit, parseDay, plainName, squash, stats, unitFactor, type Cell, type Grain } from "./num";
-import { cellSaysOut, leftOut, tame, type Sentence } from "./text";
+import { cellNumber, headingUnit, inBrackets, isGap, normaliseUnit, parseDay, plainName, squash, stats, unitFactor, withUnit, type Cell, type Grain } from "./num";
+import { cellSaysOut, leftOut, saysOut, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
 import { namesColumn } from "./reader";
 import { readKeys } from "./key";
@@ -81,7 +81,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   readKeys(t, [raw.caption ?? "", ...alone.map((r) => r.find((c) => c.trim()) ?? "")], said);
   fillFromPartner(t);
   orphanUnits(t);
-  leaveOut(t, said);
+  leaveOut(t, said, [raw.caption ?? "", ...(raw.notes ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")]);
   const label = cols.find((c) => c.type === "label");
   t.rowName = label ? plainName(label.name).toLowerCase() : "row";
   return t;
@@ -233,16 +233,52 @@ function orphanUnits(t: Table) {
   }
 }
 
-/** Rows the person says they left out, in the write-up or beside the row itself. They stay out of every sum, and the graph says so. */
-function leaveOut(t: Table, said: Sentence[]) {
-  const label = t.cols.find((c) => c.type === "label"), order = t.cols.find((c) => c.type === "order" && new Set(c.raw).size === t.n), comments = t.cols.filter((c) => c.type === "other" || c.type === "label");
-  if (t.n > 5000) return;
-  for (let i = 0; i < t.n; i++) {
-    const id = label?.raw[i], no = order?.raw[i];
-    const beside = comments.find((c) => c !== label && cellSaysOut(c.raw[i] ?? ""));
-    const why = beside ? tame(beside.raw[i]!) : id && id.length > 1 && !/^\d+$/.test(id) ? leftOut(tame(id), said) : no ? leftOut(`${plainName(order!.name).toLowerCase().replace(/\.$/, "")} ${no}`, said) : null;
-    if (why) { t.left.push({ row: i, why: why.slice(0, 120), name: tame(id ?? `${plainName(order?.name ?? "row")} ${no ?? i + 1}`).slice(0, 30) }); t.keep[i] = 0; }
+const STAR = /(?<=[\d%)])\s?([*\u2020\u2021]+)$/;
+/** A column that answers "was it used?" with yes or no: 1 where yes means the row is in, -1 where yes means it is out. */
+const usedCol = (c: Col): 1 | -1 | 0 => (c.type !== "group" && c.type !== "other" || c.num || !c.raw.some((r) => /^(?:no?|false|yes?|true)$/i.test(r)) || !c.raw.every((r) => isGap(r) || /^(?:no?|false|yes?|true)$/i.test(r)) ? 0 : /^(?:used|include[ds]?|keep|kept|valid|counted|counts)\b\??$/i.test(c.name.trim()) ? 1 : /^(?:exclude[ds]?|left out|ignore[ds]?|dropped|discarded|rejected|omit(?:ted)?|not used)\b\??$/i.test(c.name.trim()) ? -1 : 0);
+/** The reading a sentence says was left out by its value alone: "one shade reading, 31 cm, is not used". Only when one row has it and the sentence gives its unit or its group. */
+function byValue(t: Table, said: Sentence[]): Map<number, string> {
+  const out = new Map<number, string>();
+  for (const s of said) {
+    if (s.under === "table" || !saysOut(s.text) || !/\b(?:readings?|values?|results?|measurements?|outliers?|figures?|scores?|times?|weights?|one)\b/i.test(s.text)) continue;
+    for (const c of t.cols) if (c.type === "number" && c.num) for (const q of s.text.matchAll(/(?<![\w.,])([£$€]?)(\d[\d,]*(?:\.\d+)?)(?:\s?([a-zµ°%²³/]{1,6}))?(?![\w]|\.\d)/gi)) {
+      if (/\b(?:over|above|under|below|than|past|least|most|to|from|between|and|after|before|until|of|about|average|week|day|month|year)\s+$/i.test(s.text.slice(0, q.index))) continue;
+      const v = Number(q[2]!.replace(/,/g, "")), rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => c.num![i] === v), unit = !!c.unit && normaliseUnit(q[3] || q[1] || "") === c.unit; if (rows.length !== 1) continue;
+      const named = t.cols.some((g) => g.levels && !g.num && g.lv![rows[0]!]! >= 0 && new RegExp(`(?<![\\w])${g.levels[g.lv![rows[0]!]!]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i").test(s.text));
+      if (unit && (named || !t.cols.some((g) => g.type === "group" && !g.num)) || named && q[2]!.length > 1) out.set(rows[0]!, tame(s.text));
+    }
   }
-  if (t.left.length > t.n * 0.2) { t.left = []; t.keep.fill(1); return; }
-  if (t.left.length) t.notes.push(`${t.left.map((l) => l.name).join(" and ")} left out, as the ${"write-up"} says.`);
+  return out;
+}
+/** Rows the person says they left out, in the write-up, beside the row itself or by a star with a note. They stay out of every sum, and the graph says so. */
+function leaveOut(t: Table, said: Sentence[], under: string[]) {
+  const label = t.cols.find((c) => c.type === "label"), order = t.cols.find((c) => c.type === "order" && new Set(c.raw).size === t.n), nums = t.cols.filter((c) => c.type === "number" && c.num), comments = t.cols.filter((c) => c.type === "other" || c.type === "label" || (c.type === "group" && !c.num));
+  if (t.n > 5000) return;
+  // What each star stands for, wherever its note is: in a cell, under the table or in the write-up. "Starred readings are not used" covers them all.
+  const stars = new Map<string, string>(), notes = [...t.cols.flatMap((c) => (c.num ? [] : c.raw)), ...under, ...said.map((s) => s.text)];
+  for (const q of notes) { const k = /^\s*([*\u2020\u2021]+)\s*\S/.exec(q)?.[1]; if (k && cellSaysOut(q) && !stars.has(k)) stars.set(k, tame(q.replace(/^\s*[*\u2020\u2021]+\s*/, ""))); }
+  const every = said.find((s) => /\b(?:starred|asterisk\w*|marked (?:with )?(?:a |an )?(?:star|asterisk|\*))/i.test(s.text) && saysOut(s.text)); if (every && !stars.has("*")) stars.set("*", tame(every.text));
+  const uses = t.cols.map((c) => [c, usedCol(c)] as const).filter((q) => q[1] !== 0), known = new Map<string, boolean>(), out = (c: string) => { let k = known.get(c); if (k === undefined) known.set(c, k = c.length > 1 && cellSaysOut(c)); return k; };
+  const value = byValue(t, said), clear = new Set<number>(); let cells = 0;
+  for (let i = 0; i < t.n; i++) {
+    const id = label?.raw[i], no = order?.raw[i], starred = !stars.size ? [] : nums.filter((c) => stars.has(STAR.exec(c.raw[i] ?? "")?.[1] ?? "")), row = !stars.size ? undefined : t.cols.find((c) => !c.num && stars.has(/([*\u2020\u2021]+)$/.exec(c.raw[i] ?? "")?.[1] ?? ""));
+    // One reading of several in the row is marked: that reading goes and the rest of the row stays.
+    if (starred.length && starred.length < nums.length && !row) { for (const c of starred) { c.num![i] = NaN; c.gaps++; cells++; } continue; }
+    const beside = comments.find((c) => c !== label && out(c.raw[i] ?? "")), no2 = uses.find(([c, k]) => !isGap(c.raw[i] ?? "") && /^(?:yes?|true)$/i.test(c.raw[i]!) !== (k === 1))?.[0], mark = starred[0] ?? row;
+    const by = beside ? tame(beside.raw[i]!) : no2 ? plainName(no2.name) : mark ? stars.get(/([*\u2020\u2021]+)$/.exec(mark.raw[i]!)![1]!)! : null;
+    const why = by ?? value.get(i) ?? (id && id.length > 1 && !/^\d+$/.test(id) ? leftOut(tame(id).replace(/\s?[*\u2020\u2021]+$/, ""), said) : no ? leftOut(`${plainName(order!.name).toLowerCase().replace(/\.$/, "")} ${no}`, said) : null);
+    if (by || value.has(i)) clear.add(i);
+    if (why) { t.left.push({ row: i, why: why.slice(0, 120), name: tame(id ?? (no ? `${plainName(order!.name)} ${no}` : "")).replace(/\s?[*\u2020\u2021]+$/, "").slice(0, 30) }); t.keep[i] = 0; }
+  }
+  // Marked in the table itself, up to half the rows may go. A sentence that seems to name more than a few is about something else.
+  const loose = t.left.filter((l) => !clear.has(l.row)), drop = (q: Left[]) => { for (const l of q) t.keep[l.row] = 1; t.left = t.left.filter((l) => !q.includes(l)); };
+  if (loose.length > Math.max(t.n >= 4 ? 1 : 0, t.n * 0.2)) drop(loose);
+  if (t.left.length > t.n * 0.5) drop([...t.left]);
+  const by = t.left.length && t.left.every((l) => clear.has(l.row) && !value.has(l.row)) ? "file" : "write-up";
+  if (cells) t.notes.push(`${cells === 1 ? "One reading" : `${cells} readings`} marked as not used ${cells === 1 ? "is" : "are"} left out.`);
+  if (!t.left.length) return;
+  // A row with a name goes by it. One with none goes by its reading and its group.
+  const called = t.left.map((l) => { if (l.name) return l.name; const c = nums.length === 1 ? nums[0]! : undefined, g = t.cols.find((q) => q.levels && !q.num && usedCol(q) === 0 && !q.raw.some(out)); return c && has(c, l.row) ? `The ${withUnit(String(c.num![l.row]).replace("-", "\u2212"), c.unit)} reading${g && g.lv![l.row]! >= 0 ? ` in ${g.levels![g.lv![l.row]!]}` : ""}` : ""; });
+  if (called.length === 1 && !t.left[0]!.name && called[0]) { t.notes.push(`${called[0]} is left out, as the ${by} says.`); return; }
+  t.notes.push(called.every(Boolean) && called.length <= 3 ? `${called.map((q, k) => (k && !t.left[k]!.name ? q.replace(/^The/, "the") : q)).join(called.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, called.length > 2 ? " and $1" : ", $1")} left out, as the ${by} says.` : `${t.left.length} rows left out, as the ${by} says.`);
 }
