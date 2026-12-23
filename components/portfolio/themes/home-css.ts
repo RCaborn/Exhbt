@@ -20,9 +20,9 @@ const STRETCH = "font-stretch:var(--pf-display-stretch)";
 const RULE = "1px solid var(--pf-rule)";
 const EDGE = "1px solid var(--pf-edge)";
 
-/** The name's size: on one line where it fits at three quarters of its size or more, on more where it doesn't, and never as small as the words under it. Field's greeting takes it too, so it is never larger than the name. */
+/** The name's size: on one line where it fits at three quarters of its size or more, on more where it doesn't, and never as small as the words under it. Field's greeting takes it too, so it is never larger than the name. The sizes come from the letters' own widths (lib/name-widths.ts), so the browser is told not to round each letter to a whole pixel, as Chromium does on a screen with one pixel to a CSS pixel: a long name came out a tenth wider than its line. */
 const NAME_SIZE =
-  "display:block;--line:calc(var(--room)*var(--snug)/var(--one));font-size:max(1.375rem,min(1em,calc(var(--room)*var(--snug)/var(--two)),max(var(--line),min(1em,(.78em - var(--line))*999))))";
+  "display:block;text-rendering:geometricPrecision;--line:calc(var(--room)*var(--snug)/var(--one));font-size:max(1.375rem,min(1em,calc(var(--room)*var(--snug)/var(--two)),max(var(--line),min(1em,(.78em - var(--line))*999))))";
 
 export const SHARED_CSS = `
 .nh{${sizes("")};--side:clamp(20px,4cqi,40px);--w:calc(min(1200px,100cqi) - 2*var(--side));font-variant-numeric:lining-nums}
@@ -178,7 +178,7 @@ ${T} [data-fit-phone=above]>.nh-face{--face:92px;margin:4px 0 18px 2px}
 ${T} .nh-bio{font-weight:560;letter-spacing:-.01em;margin-top:calc(22px + var(--tail)*var(--size));color:var(--pf-ink)}${T} .nh-bio :is(.nh-f,.nh-line){font-weight:760}${T} .nh-status{font-weight:560}
 ${T} .nh-btn{padding:0 26px;font:800 19px/1 var(--font-display);font-stretch:78%}
 ${T} .nh-title,${T} .nh-n{font-variant-numeric:normal;font-stretch:80%;letter-spacing:-.012em;text-decoration:none}${T} .nh-tile:hover .nh-title a{text-decoration-thickness:2.5px}
-${T} .nh-title .nh-f,${T} .nh-n{display:block;font:850 var(--word) var(--font-display);font-stretch:75%;letter-spacing:-.03em;margin:.06em 0 .09em -.03em}${T} .nh{--huge:112px}${T} .nh-tile{--col:var(--w)}${T} :is(.nh-title .nh-f,.nh-n){font-size:min(var(--huge),calc(var(--col)/var(--n,1)))}
+${T} .nh-title .nh-f,${T} .nh-n{display:block;text-rendering:geometricPrecision;font:850 var(--word) var(--font-display);font-stretch:75%;letter-spacing:-.03em;margin:.06em 0 .09em -.03em}${T} .nh{--huge:112px}${T} .nh-tile{--col:var(--w)}${T} :is(.nh-title .nh-f,.nh-n){font-size:min(var(--huge),calc(var(--col)/var(--n,1)))}
 ${T} .nh-text{font-weight:520;color:var(--pf-ink)}${T} .nh-small{color:var(--pf-ink)}
 ${T} .nh-tile>.nh-fig{background:var(--pf-figure);border:solid var(--pf-figure);border-width:14px 14px 10px;box-shadow:var(--pf-tile-shadow);margin-top:18px}${T} .nh-tile>[data-key-figure=flow]{flex:0 0 auto}${T} .nh-fig img{border-radius:0}
 ${wide(`${T} .nh{--huge:128px}${T} .nh-hero{padding-bottom:64px;--size:${size("w")};--lead:var(--lead-w);--tail:var(--tail-w);--hat:var(--hat-w)}${T} .nh-br-p{display:none}${T} .nh-br-w{display:inline}

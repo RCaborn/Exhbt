@@ -84,8 +84,8 @@ ${[
 @media screen{
 @container xp (max-width:47.99rem){& .xp>.grid>aside{order:2}& .xp>.grid>aside+div{display:flex;flex-direction:column}& .xp>.grid>aside+div>:first-child:has(.xp-pill){order:2;margin-top:28px}& .xp>.grid>aside+div>.xp-title{margin-top:0}}
 & [data-found]:has([data-part=graph]){grid-template-columns:minmax(0,1fr)}
-}
 @container main (min-width:42rem){& .xp-figure .tc-row{padding-block:11px}& .xp-figure .tc-title{font-size:1.5rem}& .xp-figure :is(.tc-label,.tc-val,.tc-change,.tc-keys){font-size:1.0625rem}& .xp-figure .tc-change{bottom:calc(11px + 1rem)}& .xp-figure .tc-field .tc-plot{height:22rem}}
+}
 
 & nav[aria-label="Other projects"]{margin-top:42px;gap:0 32px}
 & nav[aria-label="Other projects"]>a{padding:18px 0 20px;border:0;border-top:var(--next-rule,1px) solid var(--pf-rule);border-radius:0;background:none}
