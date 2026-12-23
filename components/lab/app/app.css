@@ -134,6 +134,7 @@
   /* The logo is a link home: as tall as a press target. */
   [data-app-lab] .app-logo {
     min-height: 44px;
+    padding-block: 8px;
   }
   [data-app-lab] .app-page {
     padding-bottom: 6rem;

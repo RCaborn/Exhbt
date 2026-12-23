@@ -62,3 +62,4 @@ Newest last. Add a line here when you add a decision.
 - [0042](0042-a-bio-is-framed-to-the-job.md): A bio is framed to the job
 - [0043](0043-glass-on-what-floats-and-buttons-that-answer.md): Glass on what floats, and buttons that answer
 - [0044](0044-your-exhbt-and-its-projects.md): The page is your exhbt, and each piece on it is a project
+- [0052](0052-the-logo-redrawn.md): The logo is redrawn, and kept in one place

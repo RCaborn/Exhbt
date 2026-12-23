@@ -172,5 +172,13 @@ test.describe("Accessibility at phone width (WCAG 2.2 AA, automated)", () => {
       await open(page, path);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path).toBe(true);
     }
+    // Signed in, the header holds Account as well as Menu, so the logo is the mark alone and Menu covers none of it (decision 0052).
+    await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail("reflow"))}&next=/account`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "/account").toBe(true);
+    const header = page.getByRole("banner");
+    const mark = (await header.getByRole("link", { name: "Exhbt home" }).locator("svg:visible").boundingBox())!;
+    const menu = (await header.getByRole("button", { name: "Menu" }).boundingBox())!;
+    expect(mark.x + mark.width).toBeLessThanOrEqual(menu.x);
   });
 });

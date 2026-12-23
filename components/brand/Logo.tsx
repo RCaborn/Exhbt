@@ -1,10 +1,11 @@
 import { SiteLink } from "@/components/site/SiteLink";
+import { DOT, FRAME, SMALL_DOT, SMALL_FRAME, SMALL_TILE, TILE, WORD } from "./logo-art";
 
 /**
- * The exhbt mark (brand kit v1, the Frame route): viewfinder brackets put one piece of work
- * in focus, and the dot is the evidence. A mint tile with ink brackets on white and on ink;
- * on a mint background pass `tone="on-mint"` and the colours flip so it never disappears.
- * Rules in docs/brand.md.
+ * The exhbt mark: viewfinder brackets put one piece of work in focus, and the dot is the evidence. A mint tile with
+ * ink brackets on white and on ink; on a mint background pass `tone="on-mint"` and the colours flip so it never
+ * disappears. At 24px or less it takes the small drawing, whose edges stay sharp there. The shapes are in logo-art.ts
+ * and the rules in docs/brand.md.
  */
 export function Mark({
   size = 24,
@@ -17,28 +18,31 @@ export function Mark({
 }) {
   const tile = tone === "on-mint" ? "var(--color-ink)" : "var(--color-mint)";
   const line = tone === "on-mint" ? "var(--color-mint)" : "var(--color-ink)";
+  const small = size <= 24;
   return (
-    <svg aria-hidden width={size} height={size} viewBox="0 0 220 220" className={`shrink-0 ${className}`} focusable="false">
-      <rect width="220" height="220" rx="55" fill={tile} />
-      <path
-        d="M50 100V65a15 15 0 0 1 15-15h35M170 120v35a15 15 0 0 1-15 15h-35"
-        fill="none"
-        stroke={line}
-        strokeWidth="20"
-        strokeLinecap="round"
-      />
-      <circle cx="110" cy="110" r="16" fill={line} />
+    <svg aria-hidden width={size} height={size} viewBox={small ? "0 0 16 16" : "0 0 220 220"} className={`shrink-0 ${className}`} focusable="false">
+      <path d={small ? SMALL_TILE : TILE} fill={tile} />
+      <path d={small ? SMALL_FRAME : FRAME} fill={line} />
+      <circle {...(small ? SMALL_DOT : DOT)} fill={line} />
     </svg>
   );
 }
 
+/**
+ * The three heights whose edges land on whole pixels. `room` is the box the logo takes in the page. For sm and md it is
+ * the box the logo before this one took (decision 0052), so nothing beside or below it moved. `art` sets the drawing in
+ * that box, with the word's foot, a fifth of the way up, on the baseline of any words beside it.
+ */
 const SIZES = {
-  sm: { mark: 20, text: "text-[1.2rem]", gap: "gap-1.5" },
-  md: { mark: 28, text: "text-[1.65rem]", gap: "gap-2" },
-  lg: { mark: 40, text: "text-[2.4rem]", gap: "gap-2.5" },
+  sm: { height: 20, room: "-mt-px h-5 w-[74.625px]", art: "align-[-4px]" },
+  md: { height: 30, room: "h-7 w-[102.125px]", art: "-my-px align-[-5px]" },
+  lg: { height: 40, room: "h-10 w-36", art: "align-[-8px]" },
 } as const;
 
-/** Mark plus the lower-case wordmark. Pass `href` to make it a link home. */
+/**
+ * The mark and the word as one drawing. The word takes the text colour; to a screen reader it is "exhbt".
+ * Pass `href` to make it a link home.
+ */
 export function Logo({
   size = "md",
   href,
@@ -51,11 +55,16 @@ export function Logo({
   const s = SIZES[size];
   const body = (
     <>
-      <Mark size={s.mark} />
-      <span className="translate-y-[-0.04em]">exhbt</span>
+      <svg aria-hidden width={s.height * 3.6} height={s.height} viewBox="0 0 792 220" className={`inline max-w-none ${s.art}`} focusable="false">
+        <path d={TILE} fill="var(--color-mint)" />
+        <path d={FRAME} fill="var(--color-ink)" />
+        <circle {...DOT} fill="var(--color-ink)" />
+        <path d={WORD} fill="currentColor" />
+      </svg>
+      <span className="sr-only">exhbt</span>
     </>
   );
-  const cls = `inline-flex items-center ${s.gap} ${s.text} font-[family-name:var(--font-brand)] leading-none font-semibold tracking-[-0.04em] ${className}`;
+  const cls = `relative inline-block shrink-0 leading-[0] ${s.room} ${className}`;
   return href ? (
     <SiteLink href={href} className={cls} aria-label="Exhbt home">
       {body}

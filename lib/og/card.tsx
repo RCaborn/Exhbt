@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
+import { DOT, FRAME, TILE, WORD } from "@/components/brand/logo-art";
 import { BRICOLAGE_600, BRICOLAGE_LETTERS_600, INTER_400, INTER_600, INTER_LETTERS_400, INTER_LETTERS_600, SIGNS_400, SIGNS_600 } from "./fonts";
 
 /**
@@ -98,12 +99,14 @@ const initialsOf = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join("") || "?";
 
-function Mark({ size }: { size: number }) {
+/** The mark and the word, from the one drawing (components/brand/logo-art.ts), with the word in white. */
+function Logo() {
   return (
-    <svg width={size} height={size} viewBox="0 0 220 220">
-      <rect width="220" height="220" rx="55" fill={MINT} />
-      <path d="M50 100V65a15 15 0 0 1 15-15h35M170 120v35a15 15 0 0 1-15 15h-35" fill="none" stroke={INK} strokeWidth="20" strokeLinecap="round" />
-      <circle cx="110" cy="110" r="16" fill={INK} />
+    <svg width={180} height={50} viewBox="0 0 792 220">
+      <path d={TILE} fill={MINT} />
+      <path d={FRAME} fill={INK} />
+      <circle {...DOT} fill={INK} />
+      <path d={WORD} fill="white" />
     </svg>
   );
 }
@@ -161,10 +164,7 @@ function Frame({ host, children }: { host: string; children: React.ReactNode }) 
       {children}
       <div style={{ marginTop: "auto", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", border: `2px solid ${EDGE}`, borderRadius: 999, padding: "8px 22px", fontSize: 26, color: "white" }}>{host}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <Mark size={44} />
-          <span style={{ fontFamily: DISPLAY, fontWeight: 600, fontSize: 40, letterSpacing: "-0.04em" }}>exhbt</span>
-        </div>
+        <Logo />
       </div>
     </div>
   );

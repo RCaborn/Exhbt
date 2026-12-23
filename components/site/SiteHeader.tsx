@@ -1,6 +1,6 @@
 import { Link } from "@astryxdesign/core/Link";
 import { TopNavHeading } from "@astryxdesign/core/TopNav";
-import { Logo } from "@/components/brand/Logo";
+import { Logo, Mark } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/Button";
 import { BareTopNav } from "./BareTopNav";
 import { HeaderLinks } from "./HeaderLinks";
@@ -53,7 +53,7 @@ export function SiteTopNav({ signedIn = false, phase2 = false, portfolio = "step
   return (
     <BareTopNav
       className={floats ? "site-nav glass-bar glass-behind glass-pill glass-top-below-lg" : "site-nav"}
-      heading={<TopNavHeading logo={<Logo />} logoLabel="Exhbt home" headingHref="/" />}
+      heading={<TopNavHeading logo={signedIn ? <AppLogo /> : <Logo />} logoLabel="Exhbt home" headingHref="/" />}
       startContent={
         <HeaderLinks items={nav} className={signedIn ? "hidden sm:flex" : "hidden lg:flex"} />
       }
@@ -72,5 +72,15 @@ export function SiteTopNav({ signedIn = false, phase2 = false, portfolio = "step
         </div>
       }
     />
+  );
+}
+
+/** Signed in, Menu and Account leave no room for the word on a screen narrower than 360px, so the mark stands alone there. */
+function AppLogo() {
+  return (
+    <>
+      <Logo className="max-[360px]:hidden" />
+      <Mark size={30} className="-my-px min-[360px]:hidden" />
+    </>
   );
 }
