@@ -1,4 +1,4 @@
-import { inWords, many, spell } from "./reader";
+import { inWords, many, rowNoun, spell } from "./reader";
 import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, type PlotData, type Recipe } from "./recipe";
 import type { Material } from "./read-all";
 import { creditOf, whereOf, type Cond, type F } from "./facts";
@@ -367,11 +367,12 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   // Lines from columns of their own have no one heading, so what they measure is said by the words in every bracket or by the table's caption.
   if (v.small === "run" && v.y.length > 1 && !v.by && !colOf(t, "scale")) { const tail = new Set(ys.map((c) => /\(([^()]{2,24})\)\s*$/.exec(c.name)?.[1]?.trim() ?? "")), one = [...tail][0], over = captionUnit(t.caption).name; if (tail.size === 1 && one && /[a-z]{3}/i.test(one) && !ys[0]!.unit) names.scale = cap(one); else if (over && over.split(" ").length <= 5 && ys.every((c) => c.unit === ys[0]!.unit)) names.scale = `${cap(over)}${ys[0]!.unit ? `, ${ys[0]!.unit}` : ""}`; }
   Object.assign(names, o.words?.names ?? {});
+  const each = v.small && names.row ? rowNoun(t, names.row, v.y, m.sentences) : null; if (each) names.row = each.row;
   const wide = (c: Col) => { let lo = Infinity, hi = -Infinity; for (const i of rows) if (has(c, i)) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return lo > 0 && hi / lo > 100; };
   const log: ("x" | "y")[] = v.form === "shares" || v.form === "dated" ? [] : [...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []), ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : [])];
-  const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : [])];
+  const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(c.from && c.from === v.x) && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : [])];
   notes.push(...missing(t, v, notes));
-  const holds = v.small && t.holds && t.holds.n > t.n ? `${plainNumber(t.holds.n, 0)} ${many(t.holds.what)}` : undefined;
+  const inside = each ? each.holds : t.holds, holds = v.small && inside && inside.n > t.n ? `${plainNumber(inside.n, 0)} ${many(inside.what)}` : undefined;
   // A small graph that would draw the same picture again adds nothing.
   const pic = (form: string, xs: (string | undefined)[], g?: string) => `${form}|${xs.filter(Boolean).join()}|${g ?? ""}`, seen = new Set([pic(v.form === "nothing" && !v.x ? "marks" : v.form, [v.x, ...v.y], v.by)]);
   const panels = new Set([`${v.form}|${[v.x, ...v.y, v.by].filter((q): q is string => !!q).sort().join()}`]);

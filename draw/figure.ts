@@ -1,4 +1,4 @@
-import { layout, miniOf, plural, rowsOf, table, type Checked, type Laid, type Options } from "./index";
+import { counts, drawn, layout, miniOf, plural, rowsOf, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../recipe";
 import { DROPS, esc, fill, number } from "./text";
 
@@ -40,23 +40,9 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
 }
 /** Words in view: anything with a letter in it, the numbers on a scale left out. */
 export const countWords = (html: string) => html.replace(/<text class="[^"]*gx-tk[^"]*"[^>]*>[^<]*<\/text>/g, " ").replace(/<[^>]+>/g, " ").split(/\s+/).filter((w) => /[a-z]/i.test(w)).length;
-/** Rows with a value on every scale the graph has. */
-function drawn(g: Checked): number {
-  const d = rowsOf(g), cols = [g.recipe.x, ...(g.recipe.form === "calendar" ? g.recipe.y.slice(0, 1) : g.recipe.y)].map((n) => d.cols.find((c) => c.name === n)?.v).filter((v) => !!v);
-  let n = 0;
-  for (let i = 0; i < d.rows; i++) if (cols.every((v) => v[i] !== null)) n++;
-  return n;
-}
 /** Keeps a number with its unit or month when a title wraps. */
 const glue = (t: string) => t.replace(/(\d) (?=(?:ms|s|m|mm|cm|km|kg|g|N|kN|MPa|h|min|Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec|°[CF])\b)/g, "$1\u00a0");
 const stop = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 const low = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 /** One short line on what a mark is, so nobody has to guess. */
-function each(g: Checked, n: number, short = false): string {
-  const r = g.recipe;
-  if (r.form === "few" || r.form === "shares" || !r.names.row) return "";
-  const many = `${r.holds ? `${r.holds} in ` : ""}${number(n)} ${plural(r.names.row, n)}${r.only ? ` ${r.only}` : ""}`;
-  // In a table of a few rows a row is a name or a point, and in a wide one each thing is a line.
-  if (r.small) { const lines = r.small === "run" && r.by ? rowsOf(g).cols.find((c) => c.name === r.by)?.levels?.length ?? 0 : 0; if (r.small === "run" && r.by && lines < 2) return ""; const one1 = r.holds ? ` for each ${r.names.row}` : " each", t = lines ? `${number(lines)} ${plural(r.names.row, lines)}, one line each.` : r.small === "pair" ? `${many}, one line${one1}.` : r.small === "run" && r.y.length > 1 ? `${many}, two marks${one1}.` : `${many}, one mark${one1}.`; return `<p class="gx-each">${esc(t)}</p>`; }
-  return `<p class="gx-each">${esc(short ? `${many}.` : r.form === "spreads" ? `${many}, all of them counted.` : r.form === "calendar" ? `${many}, one line each.` : n > 2000 ? `${many}.` : `${many}, ${r.form === "time" && !r.by && r.y.length > 1 ? "two marks" : "one mark"} each.`)}</p>`;
-}
+const each = (g: Checked, n: number, short = false): string => { const t = counts(g, n, short); return t ? `<p class="gx-each">${esc(t)}</p>` : ""; };

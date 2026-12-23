@@ -107,3 +107,20 @@ export function holdsOf(t: Table, said: Sentence[]): { n: number; what: string }
   for (const s of said) { const m = re.exec(s.text), n = m ? Number(m[1]!.replace(/,/g, "")) : 0, what = m ? single(m[2]!.toLowerCase()) : ""; if (n > t.n && what && !NOT_ROWS.test(m![2]!.toLowerCase())) return { n, what }; }
   return undefined;
 }
+
+/** Words for people, however the write-up calls them: members, swimmers, patients, pupils. */
+const FOLK = /^(?:person|child|man|woman|adult|pupil|student|boy|girl|teen|teenager|friend|classmate|volunteer|guest|staff|[a-z]{2,}(?:er|or|ist|ant|ent|ian))$/, NOT_FOLK = /^(?:number|letter|paper|computer|water|order|answer|flower|tower|river|power|winter|summer|quarter|corner|poster|filter|layer|container|meter|counter|printer|trainer|burger|cooler|heater|sensor|motor|factor|colour|floor|door|plant|event|percent|component|segment|experiment|treatment|apartment|current|moment|element|restaurant|comment|environment)$/;
+const folk = (w: string) => FOLK.test(w) && !NOT_FOLK.test(w);
+/**
+ * What each mark of a small table is, when the name asked for is of something else. A row is an age band, and the
+ * swimmers are the people in it: "3 swimmers, one mark each" is false. Their total is given where the table has it.
+ */
+export function rowNoun(t: Table, word: string, y: readonly string[], said: Sentence[]): { row: string; holds?: { n: number; what: string } } | null {
+  const label = t.cols.find((c) => c.type === "label") ?? t.cols.find((c) => (c.type === "group" || c.type === "order") && !repeats(t, c)); if (!label || t.n < 2 || t.n > 12 || t.made || repeats(t, label)) return null;
+  const last = (w: string) => { const q = w.toLowerCase().trim().split(/\s+/).pop() ?? ""; return single(q) || q; }, head = nounOf(plainName(label.name)).toLowerCase(), asked = last(word), own = last(head);
+  if (!asked || own === asked || !/^[a-z][a-z -]{2,24}$/.test(head) || /^(?:name|names|label|item|row|id|code|initials|no|number|who)$/.test(own)) return null;
+  const row = [...head.split(" ").slice(0, -1), own].join(" "), size = t.cols.find((c) => { if (c === label || !c.num || c.type !== "number" || c.unit || c.dp || y.includes(c.name) || c.num.some((v, i) => t.keep[i] && !(v >= 1 && v % 1 === 0))) return false; const h = plainName(c.name).toLowerCase(); return /^(?:n|no\.?|number|count|size|people|participants?|sample|sample size)$|^number (?:of|in)\b/.test(h) || last(h) === asked || (!h.includes(" ") && folk(last(h))); });
+  if (size) { const h = last(plainName(size.name)); return { row, holds: { n: size.num!.reduce((a, v, i) => a + (t.keep[i] ? v : 0), 0), what: folk(h) ? h : asked } }; }
+  const told = said.some((s) => s.under !== "table" && [...s.text.matchAll(new RegExp(`(\\d[\\d,]*|[a-z]+) (?:[a-z]+ )?${many(asked)}\\b`, "gi"))].some((m) => { const k = Number(m[1]!.replace(/,/g, "")); return k > t.n; })), same = countedAs(t.n, said) === asked;
+  return !same && (told || (folk(asked) && !folk(own) && !PEOPLE.test(own))) ? { row } : null;
+}

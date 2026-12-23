@@ -109,9 +109,29 @@ export const draw = (g: Checked, width: number, o: Options = {}): string => layo
 
 /** What a screen reader hears first. */
 export function speak(g: Checked): string {
-  const r = g.recipe, G = new Graph(r, rowsOf(g)), n = r.thin?.of ?? G.n;
-  const what = r.form === "few" ? r.y.map((id) => `${r.names[id] ?? ""} ${G.value(id)?.text ?? ""}`.trim()).join(", ") : `${number(n)} ${r.names.row ? plural(r.names.row, n) : "rows"}`;
-  return `${G.words(r.title)}. ${what}.`;
+  const r = g.recipe, G = new Graph(r, rowsOf(g)), n = r.thin?.of ?? drawn(g), said = counts(g, n);
+  const cells = r.form === "shares" && drawable(r, rowsOf(g)) ? shareCells(G) : [], groups = new Set(cells.map((c) => c.x)).size, xc = G.col(r.x);
+  // Shares are read out as they are printed: "Old window 1 of 6, New signs 5 of 6".
+  const what = cells.length && cells.length <= 4 && xc?.levels ? cells.map((c) => `${G.called(xc.levels![c.x]!, r.x!)}${r.by && G.col(r.by)?.levels ? `, ${G.called(G.col(r.by)!.levels![c.k]!, r.by)}` : ""} ${number(c.a)} of ${number(c.b)}`).join(", ") : cells.length && r.y[1] ? `${number(cells.length)} shares${r.x && !xc?.levels ? `, by ${G.name(r.x).toLowerCase().replace(/,.*$/, "")}` : ` in ${number(groups)} groups`}` : r.form === "few" ? r.y.map((id) => `${r.names[id] ?? ""} ${G.value(id)?.text ?? ""}`.trim()).join(", ") : `${number(n)} ${r.names.row ? plural(r.names.row, n) : "rows"}`;
+  return `${G.words(r.title)}. ${said || `${what}.`}`;
+}
+/** Rows with a value on every scale the graph has. */
+export function drawn(g: Checked): number {
+  const d = rowsOf(g), cols = [g.recipe.x, ...(g.recipe.form === "calendar" ? g.recipe.y.slice(0, 1) : g.recipe.y)].map((n) => d.cols.find((c) => c.name === n)?.v).filter((v) => !!v);
+  let n = 0;
+  for (let i = 0; i < d.rows; i++) if (cols.every((v) => v[i] !== null)) n++;
+  return n;
+}
+/** What is counted and what a mark is: "54 swimmers in 3 age bands, one mark for each age band." The page prints it and a screen reader hears the same. */
+export function counts(g: Checked, n: number, short = false): string {
+  const r = g.recipe;
+  if (r.form === "few" || r.form === "shares" || !r.names.row) return "";
+  const many = `${r.holds ? `${r.holds} in ` : ""}${number(n)} ${plural(r.names.row, n)}${r.only ? ` ${r.only}` : ""}`;
+  // In a table of a few rows a row is a name or a point, and in a wide one each thing is a line.
+  if (r.small) { const lines = r.small === "run" && r.by ? rowsOf(g).cols.find((c) => c.name === r.by)?.levels?.length ?? 0 : 0; if (r.small === "run" && r.by && lines < 2) return ""; const one1 = r.holds ? ` for each ${r.names.row}` : " each", by = (r.names[r.by ?? ""] ?? "").toLowerCase(), own = by.split(/\s+/).pop() === r.names.row.toLowerCase().split(/\s+/).pop() || !/^[a-z][a-z ]+$/.test(by) || /s$/.test(by);
+    // The rows of a graph of lines are its points, so what they are is said with the lines they make up.
+    const t = lines && !own ? `${many}${by === "kind" ? "" : ","} ${by === "kind" ? `in ${number(lines)} lines` : `one line for each ${by}`}.` : lines ? `${number(lines)} ${plural(r.names.row, lines)}, one line each.` : r.small === "pair" ? `${many}, one line${one1}.` : r.small === "run" && r.y.length > 1 ? `${many}, two marks${one1}.` : `${many}, one mark${one1}.`; return t; }
+  return short ? `${many}.` : r.form === "spreads" ? `${many}, all of them counted.` : r.form === "calendar" ? `${many}, one line each.` : n > 2000 ? `${many}.` : `${many}, ${r.form === "time" && !r.by && r.y.length > 1 ? "two marks" : "one mark"} each.`;
 }
 export const plural = (w: string, n: number) => (n === 1 ? w : oddPlural(w) ? oddPlural(w)! : /(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /person$/.test(w) ? w.replace(/person$/, "people") : `${w}s`);
 

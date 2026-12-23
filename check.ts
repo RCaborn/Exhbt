@@ -191,7 +191,10 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   // The marked fact may be about a slice the columns don't show: then only that slice is drawn.
   const picked = m.facts.find((f) => f.id === pick.mark.toUpperCase()), said = m.sid(pick.mark.toUpperCase());
   let mark = picked && slice(m, table, v, picked), statedMark: Said | undefined;
-  if (!mark && said) { mark = [...m.facts].filter((f) => f.table === table.id && f.meets.some((h) => h.s === said)).sort((a, b) => creditOf(b) - creditOf(a)).map((f) => slice(m, table, v, f)).find((q) => q) ?? null; if (!mark) statedMark = said; }
+  if (!mark && said) { mark = [...m.facts].filter((f) => f.table === table.id && f.meets.some((h) => h.s === said)).sort((a, b) => creditOf(b) - creditOf(a)).map((f) => slice(m, table, v, f)).find((q) => q) ?? null; 
+    // "80% of them" is one group's share, when only one group has it.
+    if (!mark && v.form === "shares" && said.unit === "%") { const own = visible(m, { ...v, only: [] }).filter((f) => f.kind === "share" && !f.conds.some((c) => c.col === v.y[0] && !/^(?:yes|y|true|1)$/i.test(c.value)) && Math.abs(f.value - said.value) < 0.5 * 10 ** -said.dp + 1e-9); if (own.length === 1) mark = slice(m, table, v, own[0]!); }
+    if (!mark) statedMark = said; }
   if (mark) v = { ...v, only: mark.only };
   let n = rowsIn(table, v).length;
   for (let k = 0; k < 4 && n < leastRows(v); k++) {
@@ -213,6 +216,8 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     }
     if (!mark && !statedMark && !markOf(m, v)) { const all = m.facts.find((f) => f.table === table.id && f.kind === "rows"); if (all) { miss("mark", "nothing was marked"); mark = { f: all, only: v.only }; } }
   }
+  // Groups the write-up joins, "a large garden or bigger", are picked out on the split asked for, with every group still there.
+  if (!mark && !statedMark && v.form === "shares" && !markOf(m, v)) { const f = m.facts.find((q) => q.table === table.id && q.kind === "share" && q.meets.length > 0 && q.conds.some((c) => colOf(table, c.col)?.from === v.x)); if (f) { mark = slice(m, table, v, f); if (mark) miss("mark", "nothing was marked"); } }
   if (!mark && !statedMark) { const f = markOf(m, v); miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked"); if (!f) { const c = byCode2(), q = c.graph ? undefined : plainest(m, v); if (!q) return c; mark = { f: q, only: v.only }; } else mark = { f, only: v.only }; }
   let fact = mark?.f;
 
@@ -313,11 +318,13 @@ function refit(t: Table, v: View): View | null {
 /** Whether a fact can be shown on these columns, and the one slice it needs when it is about part of the rows. */
 function slice(m: Settled, t: Table, v: View, f: F): { f: F; only: Cond[] } | null {
   if (f.table !== t.id) return null;
-  const here = new Set([v.x, ...v.y, v.by]), alias = (n: string) => { const c = colOf(t, n); return here.has(n) || (v.small === "pair" && n === gapCol(t, v)) || (c?.spans && c.spans.on === v.x) || t.cols.some((q) => q.tests?.on === n && here.has(q.name)); };
+  const here = new Set([v.x, ...v.y, v.by]), alias = (n: string) => { const c = colOf(t, n); return here.has(n) || (v.small === "pair" && n === gapCol(t, v)) || (v.form === "shares" && !!c?.from && c.from === v.x) || (c?.spans && c.spans.on === v.x) || t.cols.some((q) => q.tests?.on === n && here.has(q.name)); };
   const only = f.conds.filter((c) => !alias(c.col)), q = { ...v, only };
   // A step from one place to the next is about these columns whichever way the rows are drawn.
   const step = f.kind === "change" && !!v.x && f.cols[0] === v.y[0] && f.cols[1] === v.x && ["time", "cloud"].includes(v.form);
-  return visible(m, q).includes(f) || (step && !only.some((c) => c.col !== v.x)) || (f.kind === "rows" && !only.length) ? { f, only: step ? [] : only } : null;
+  // The last two groups together are two of the groups drawn, so every group stays and the two are picked out.
+  const joint = v.form === "shares" && !only.length && f.kind === "share" && f.conds.some((c) => colOf(t, c.col)?.from === v.x);
+  return visible(m, q).includes(f) || joint || (step && !only.some((c) => c.col !== v.x)) || (f.kind === "rows" && !only.length) ? { f, only: step ? [] : only } : null;
 }
 
 /** A mean that sits outside the middle half of its own rows describes none of them, so it isn't the number to pick out. */

@@ -36,6 +36,7 @@ const SCALES = [
   ["very poor", "poor", "fair", "ok", "okay", "average", "good", "very good", "excellent"],
   ["very unhappy", "unhappy", "neutral", "happy", "very happy"], ["very dissatisfied", "dissatisfied", "neutral", "satisfied", "very satisfied"], ["very unlikely", "unlikely", "neutral", "likely", "very likely"],
   ["not at all", "a little", "slightly", "somewhat", "moderately", "quite", "a lot", "very", "extremely"], ["none", "very low", "low", "medium", "moderate", "high", "very high"],
+  ["none", "tiny", "very small", "small", "medium", "middling", "average", "big", "large", "very big", "very large", "extra large", "huge"], ["short", "medium", "long", "very long"], ["mild", "moderate", "severe", "very severe"], ["light", "medium", "heavy", "very heavy"], ["slow", "medium", "fast", "very fast"],
 ];
 /** Puts a question's answers in their own order: ranges from low to high, and shades of agreement from one end to the other. */
 export function inTheirOrder(t: Table) {
@@ -57,6 +58,8 @@ function named(q: Split, s: Set1, low: string): number {
     if (s.b === L - 1) return new RegExp(`(?:over|more than|above|at least|older than)\\s+(?:the\\s+)?£?${esc(String(lo))}\\b|\\b${esc(String(lo))}\\s*\\w* (?:or|and) (?:more|over|above|older|up)|\\b${esc(String(lo))}\\+`).test(low) ? 1 : 0;
     return number(lo, low) && number(hi, low) ? 1 : 0;
   }
+  // "A large garden or bigger" names the end of an order by the group it starts at.
+  if (q.ordered && s.a !== s.b) { const from = (l: string, way: string) => new RegExp(`\\b${esc(l.toLowerCase())}\\b(?: [a-z]+){0,3} (?:or|and) (?:${way})\\b|\\bat (?:least|most) (?:an? )?${esc(l.toLowerCase())}\\b`).test(low); if (s.b === L - 1 && from(q.names[s.a]!, "more|over|above|up|bigger|larger|higher|longer|better|worse|later|older|heavier|faster|stronger|beyond")) return 1; if (s.a === 0 && from(q.names[s.b]!, "less|under|below|down|smaller|lower|shorter|worse|earlier|younger|lighter|slower|weaker|fewer")) return 1; }
   let n = 0; for (let k = s.a; k <= s.b; k++) n += seen(q.names[k]!, low); return n / (s.b - s.a + 1);
 }
 const lower = (s: string) => (/^[A-Z][a-z]/.test(s) || /^[A-Z] /.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
@@ -74,6 +77,9 @@ function call(q: Split, s: Set1, said: Said[]): string {
 const runs = (n: number, ordered: boolean): Set1[] => { const out: Set1[] = []; for (let a = 0; a < n; a++) for (let b = a; b < n && (ordered || b - a < 2); b++) if (b - a < n - 1) out.push({ a, b }); return out; };
 const LIKERT = /^(strongly |slightly |very |quite |not |never|rarely|sometimes|often|always|neither|neutral|agree|disagree|poor|fair|good|excellent)/i;
 
+/** "Every day" is what a column called "daily" says. */
+const often = (s: string) => s.replace(/\b(?:every|each) (day|week|month|year|night|hour)\b/g, (q, w: string) => `${q} ${w === "day" ? "daily" : `${w}ly`}`);
+
 /** Finds the cuts and adds their columns to the table. */
 export function crossed(t: Table, said: Said[]): Cut[] {
   if (t.n < 12 || t.n > 200_000 || t.made || t.turnedInto) return [];
@@ -87,7 +93,7 @@ export function crossed(t: Table, said: Said[]): Cut[] {
     for (const v of [...at].slice(0, 6)) { const lv = new Int16Array(t.n); let lo = 0, hi = 0; for (let i = 0; i < t.n; i++) { const x = c.num![i]!; lv[i] = Number.isNaN(x) || !t.keep[i] ? -1 : x < v ? 0 : 1; if (lv[i] === 0) lo++; else if (lv[i] === 1) hi++; } if (lo > 2 && hi > 2) splits.push({ col: c, lv, names: ["below", "above"], reach: [[-Infinity, v], [v, Infinity]], ordered: true, numeric: v }); }
   }
   type Found = { q: Split; sets: Set1[]; meets: Said[]; score: number; out?: { s: Split; set: Set1 }; m?: Col }; const all: Found[] = [];
-  const near = (s: Said) => s.where.filter((w) => w.under !== "table").slice(0, 4).map((w) => ({ own: w.low, both: `${former(w)?.low ?? ""} ${w.low}` }));
+  const near = (s: Said) => s.where.filter((w) => w.under !== "table").slice(0, 4).map((w) => ({ own: w.low, both: often(`${former(w)?.low ?? ""} ${w.low}`) }));
   const keep = (hits: { p: Said; set: Set1; ev: number }[]) => { const by = new Map<Said, (typeof hits)[number]>(); for (const h of hits) { const b = by.get(h.p); if (!b || h.ev > b.ev || (h.ev === b.ev && h.set.b - h.set.a < b.set.b - b.set.a)) by.set(h.p, h); } const out: typeof hits = []; for (const h of [...by.values()].sort((a, b) => b.ev - a.ev)) if (!out.some((o) => !(o.set.b < h.set.a || h.set.b < o.set.a) && !(o.set.a === h.set.a && o.set.b === h.set.b))) out.push(h); return out; };
   if (stated.length) for (const O of splits.filter((q) => q.numeric === undefined && q.names.length <= 8)) for (const S of splits) {
     if (S.col === O.col) continue; const no = O.names.length, ns = S.names.length, c = Array.from({ length: ns + 1 }, () => new Float64Array(no + 1));
