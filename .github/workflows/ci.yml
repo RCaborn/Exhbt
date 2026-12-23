@@ -33,6 +33,24 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
+      # The build just made: every save runs where it is sent (scripts/check-actions.mjs).
+      - run: npm run check:actions
+
+  # The portfolio editor's Back tests on a production build, which this job makes for itself (playwright.prod.config.ts).
+  # The end-to-end suite below runs on the development server, and that holds every server action on every page: it stayed
+  # green on 22 and 23 Dec 2026 while the live site lost changes made just before leaving the editor.
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test -c playwright.prod.config.ts
 
   # The end-to-end suite, split across twelve runners, each with its own dev server. Playwright splits by count of tests and
   # keeps each spec file whole, so a shard's time depends on which files land in it. A 45-minute limit until shard 2's tests
