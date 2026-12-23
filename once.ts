@@ -39,3 +39,15 @@ export function shareNote(m: Settled, v: View, title: string, mark?: F): string 
   }
   return null;
 }
+/**
+ * A title about a number worked out from the line's slope: "a gradient of 4.03 gives g = 9.79". The slope is what
+ * is drawn, so the note says what it gives, and the title's number can be found in the picture.
+ */
+export function given(m: Settled, v: View, title: string, mark?: F): string | null {
+  if (v.form !== "cloud" || mark?.kind !== "slope") return null; const mine = /\d[\d,]*(?:\.\d+)?/.exec(mark.text)?.[0]; if (!mine || mine.replace(/\D/g, "").length < 2) return null;
+  for (const id of [...title.matchAll(/\{(S\d+)\}/g)].map((q) => q[1]!)) {
+    const s = m.sid(id); if (!s || s.value === mark.value) continue; const num = s.text.replace(/[^\d.,]/g, "");
+    if (s.where.some((w) => { const a = w.text.indexOf(mine), b = w.text.indexOf(num, a + mine.length); return a >= 0 && b > a && /\b(?:gives?|gave|giving|makes?|means?|puts?|so|works? out|comes? (?:out|to)|equals?)\b/i.test(w.text.slice(a, b)); })) return `{${mark.id}}, which gives {${id}}`;
+  }
+  return null;
+}

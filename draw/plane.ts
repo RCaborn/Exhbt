@@ -102,7 +102,7 @@ export function plane(s: Scene, g: Graph) {
   const plot: Box = { x: left + 2, y: top - s.head + 2, w: right - left - 2, h: high + s.head - 6 };
 
   // The middle of each column, joined, one run per group.
-  let joins = "";
+  let joins = ""; const told: { p: [number, number]; t: string }[] = [];
   const ends: { shade: Shade; name: string; pts: [number, number][] }[] = [];
   if (columns) {
     const mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean") ? "mean" : "median")) === "mean" ? mean : median, gap = Math.abs(x(xs[0] + (x1 - x0) / kinds) - x(xs[0])) * 0.3;
@@ -119,6 +119,8 @@ export function plane(s: Scene, g: Graph) {
       if (q.shade === "ink") s.line("guides", pts.map(([a, b]) => `M${r1(a - Math.min(gap, 10))} ${r1(b)}h${r1(2 * Math.min(gap, 10))}`).join(""), "gx-mid");
       pts.forEach((p, k) => { if (!k || (cut !== undefined && vs[k - 1] < cut && vs[k] >= cut)) return; for (const [a, b] of seg(pts[k - 1], p, 14)) s.room.hold({ x: a - 2, y: b - 2, w: 4, h: 4 }, "line"); });
       ends.push({ shade: q.shade, name: q.name, pts });
+      // "From 65 mm to 34 mm": an average the title gives is marked and printed where it stands on the line.
+      if (!by && s.words && mid === mean) { const mids = vs.map((v) => mean(q.is.filter((i) => X[i] === v).map((i) => Y[i]!))); for (const id of [...new Set([...r.title.matchAll(/\{([FS]\d+)\}/g)].map((h) => h[1]!))]) { const f = g.value(id); if (!f || !("text" in f) || (f as { unit?: string }).unit !== yc.unit) continue; const dp = /\.(\d+)/.exec(f.text)?.[1]?.length ?? 0, k = mids.findIndex((t) => Math.abs(t - f.value) <= 0.5 * 10 ** -dp + 1e-9); if (k >= 0) told.push({ p: pts[k]!, t: f.text.includes(yc.unit ?? "") ? f.text : unit(f.text, yc.unit) }); } if (told.length > 3) told.length = 0; }
     }
     joins = (`${fit === null ? "Lines join" : "The other line joins"} the ${mid === mean ? "averages" : "medians"}`);
   }
@@ -146,6 +148,7 @@ export function plane(s: Scene, g: Graph) {
   }
 
   if (joins) s.said.push(joins);
+  if (told.length) { s.marks("finding", "strong", told.map((q) => q.p), bold, { halo: true }); for (const q of told) s.callout("finding", [[{ text: q.t, size: s.phone ? 19 : 22, weight: "f" }]], { x: q.p[0], y: q.p[1], r: bold + 2 }, plot, { must: true, near: 6, far: 200, prefer: [q.p[0] < (left + right) / 2 ? 1 : -1, -1] }); }
   // Medians of a result of no difference: both lines and both values.
   if (none && by?.levels) {
     by.levels.slice(0, 2).forEach((name, k) => {

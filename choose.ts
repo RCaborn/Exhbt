@@ -2,7 +2,7 @@ import { inWords, many, rowNoun, spell } from "./reader";
 import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, type PlotData, type Recipe } from "./recipe";
 import type { Material } from "./read-all";
 import { creditOf, whereOf, type Cond, type F } from "./facts";
-import { has, numeric, sayCol, type Col, type Table } from "./table";
+import { bound, has, numeric, sayCol, type Col, type Table } from "./table";
 import { prettyUnit, plainName, plainNumber, squash, withUnit } from "./num";
 import { captionUnit } from "./units";
 import { farRow, lineWithout } from "./apart";
@@ -403,13 +403,19 @@ function missing(t: Table, v: View, told: string[]): string[] {
   if (t.turned || t.summary || v.form === "few" || t.n > 20_000) return [];
   const all = rowsIn(t, { ...v, y: [] }), by = colOf(t, v.small === "run" ? v.x : v.by ?? v.x);
   // Two columns with the same rows missing are said together.
-  const lost = new Map<string, { gone: number[]; what: string[] }>();
+  const out2: string[] = [], lost = new Map<string, { gone: number[]; what: string[] }>();
   for (const n of v.y) {
-    const c = colOf(t, n); if (!c || c.type !== "number" || c.made && !t.few || told.some((q) => q.includes(`"${n}"`))) continue;
-    const gone = all.filter((i) => !has(c, i)); if (!gone.length || gone.length === all.length) continue;
+    const c = colOf(t, n); if (!c || c.type !== "number" || c.made && !t.few) continue;
+    // A reading given as "<2" is told with its sign, since it was taken and the graph can't place it.
+    const under = all.filter((i) => !has(c, i) && bound(c.raw[i]!)); if (under.length) {
+      const qs = under.map((i) => bound(c.raw[i]!)!), same2 = qs.every((q) => q.way === qs[0]!.way && q.than === qs[0]!.than), what = same2 ? `${qs[0]!.way} than ${withUnit(qs[0]!.than, c.unit)}` : `only as ${qs.every((q) => q.way === "less") ? "less" : "more or less"} than a number`, row = t.rowName === "row" ? "reading" : t.rowName;
+      out2.push(under.length <= 3 && v.small && by && same2 ? `${cap(under.map((i) => keySaid(t, by, i)).join(", ").replace(/, ([^,]*)$/, " and $1"))} read ${what} and ${under.length > 1 ? "are" : "is"} left out.` : `${cap(under.length < 100 ? inWords(under.length) : plainNumber(under.length, 0))} ${under.length === 1 ? row : many(row)} that read ${what} ${under.length > 1 ? "are" : "is"} left out.`);
+    }
+    if (told.some((q) => q.includes(`"${n}"`))) continue;
+    const gone = all.filter((i) => !has(c, i) && !under.includes(i)); if (!gone.length || gone.length === all.length) continue;
     const k = gone.join(), had = lost.get(k), what = plainName(sayCol(t, n)); if (had) had.what.push(what); else lost.set(k, { gone, what: [what] });
   }
-  return [...lost.values()].map(({ gone, what }) => { const w = `${cap(what.join(" and "))} ${what.length > 1 ? "are" : "is"} missing for`, row = t.rowName === "row" ? "reading" : t.rowName; return gone.length <= 2 && v.small && by ? `${w} ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.` : `${w} ${gone.length < 100 ? inWords(gone.length) : plainNumber(gone.length, 0)} ${gone.length === 1 ? row : many(row)}.`; });
+  return [...out2, ...[...lost.values()].map(({ gone, what }) => { const w = `${cap(what.join(" and "))} ${what.length > 1 ? "are" : "is"} missing for`, row = t.rowName === "row" ? "reading" : t.rowName; return gone.length <= 2 && v.small && by ? `${w} ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.` : `${w} ${gone.length < 100 ? inWords(gone.length) : plainNumber(gone.length, 0)} ${gone.length === 1 ? row : many(row)}.`; })];
 }
 /** The before-and-after column that stands for this across column: the one the finding is about, or the first. */
 export const stageOf = (t: Table, x: Col, vis: F[], mark?: F) => t.cols.find((c) => c.spans?.on === x.name && vis.some((f) => f.conds.some((q) => q.col === c.name) && (mark?.conds.some((q) => q.col === c.name) || mark?.over === c.name))) ?? t.cols.find((c) => c.spans?.on === x.name);
