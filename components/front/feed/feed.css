@@ -5,6 +5,13 @@
    On Home the scroll does it, in this stylesheet and with no script. This is one of the two files that may tie an
    animation to the scroll (scripts/check-motion.mjs). Everywhere else, and in print, with less motion asked for, and in
    a browser that can't, the page is whole. */
+
+/* Where a hand has something (hand.ts). It isn't passed down, so a drag costs the page three elements and not all of them. */
+@property --by {
+  syntax: "*";
+  inherits: false;
+}
+
 @layer components {
   /* ---- the top of Home ---- */
   .front-top {
@@ -385,12 +392,8 @@
     grid-area: 1 / 1;
     font-weight: 500;
   }
-  .front-pane-name b + b,
-  .front-feed[data-second] .front-pane-name b:first-child {
+  .front-pane-name b + b {
     visibility: hidden;
-  }
-  .front-feed[data-second] .front-pane-name b + b {
-    visibility: visible;
   }
   .front-pane .astryx-button {
     position: relative;
@@ -448,35 +451,46 @@
       .front-feed[data-feed="scroll"] .front-cut + .front-cut {
         view-timeline-name: --front-cut, --front-second;
       }
-      .front-feed[data-feed="scroll"]:not([data-hand]) .front-face,
-      .front-feed[data-feed="scroll"]:not([data-hand]) .front-face > div {
+      .front-feed[data-feed="scroll"] .front-face,
+      .front-feed[data-feed="scroll"] .front-face > div {
         animation: front-feed-face auto linear both;
         animation-timeline: --front-cut;
         animation-range: exit-crossing var(--out) exit-crossing;
       }
-      .front-feed[data-feed="scroll"]:not([data-hand]) .front-face > div {
+      .front-feed[data-feed="scroll"] .front-face > div {
         animation-name: front-feed-page;
       }
-      .front-feed[data-feed="scroll"]:not([data-hand]) .front-file-heads {
+      .front-feed[data-feed="scroll"] .front-file-heads {
         animation: front-feed-heads auto linear both;
         animation-timeline: --front-cut;
         /* As far as the file's last row, at the glass's own pace. */
         animation-range: exit-crossing var(--under) exit-crossing calc(100% - var(--gap) - var(--odd) - var(--pane) / 2 + 1px);
       }
       /* The name on the glass turns as the second file reaches it. */
-      .front-feed[data-feed="scroll"]:not([data-hand]) .front-pane-name b {
+      .front-feed[data-feed="scroll"] .front-pane-name b {
         animation: front-feed-first auto step-end both;
         animation-timeline: --front-second;
         animation-range: exit-crossing exit-crossing 1px;
       }
-      .front-feed[data-feed="scroll"]:not([data-hand]) .front-pane-name b + b {
+      .front-feed[data-feed="scroll"] .front-pane-name b + b {
         animation-name: front-feed-second;
       }
     }
   }
-  /* While a hand has it, the script moves the same four things. */
-  .front-feed[data-hand] :is(.front-face, .front-face > div, .front-file-heads) {
-    will-change: transform;
+  /* While a hand has it, the script moves the same four things. The scroll's own animations go on underneath: started again,
+     they would leave Safari a moment with the whole page out. */
+  @media screen {
+    .front-feed[data-hand] :is(.front-face, .front-face > div, .front-file-heads) {
+      transform: var(--by) !important;
+      will-change: transform;
+    }
+    .front-feed[data-hand] .front-pane-name b:not(:only-child) {
+      visibility: hidden !important;
+    }
+    .front-feed[data-hand]:not([data-second]) .front-pane-name b:first-child,
+    .front-feed[data-hand][data-second] .front-pane-name b + b {
+      visibility: visible !important;
+    }
   }
   .front-feed[data-hand] .front-pane {
     will-change: translate;
@@ -1030,11 +1044,6 @@
     .front-feed {
       --plot: 12.5rem;
       box-shadow: none;
-    }
-    .front-feed .front-face,
-    .front-feed .front-face > div {
-      /* Over what a hand left on them. */
-      transform: none !important;
     }
     .front-cut {
       break-inside: avoid;

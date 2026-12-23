@@ -25,10 +25,10 @@ export function hand(grip: HTMLElement): () => void {
   const base = () => (scrolls ? within(scrollY + hold - top, rest, tall - ph / 2) : rest);
   const lineAt = () => within(base() + ph / 2 + pull, scrolls ? ph : ph / 2, tall);
 
-  /** A page that isn't under the glass isn't touched, so a drag on a slow phone writes three styles and no more. */
-  const move = (el: HTMLElement, by: number | null) => {
-    const to = by === null ? "" : `translateY(${Math.round(by * 100) / 100}px)`;
-    if (el.style.transform !== to) el.style.transform = to;
+  /** The stylesheet reads --by. A page that isn't under the glass isn't touched, so a drag on a slow phone writes three styles and no more. */
+  const move = (el: HTMLElement, by: number) => {
+    const to = `translateY(${Math.round(by * 100) / 100}px)`;
+    if (el.style.getPropertyValue("--by") !== to) el.style.setProperty("--by", to);
   };
 
   function draw() {
@@ -40,11 +40,12 @@ export function hand(grip: HTMLElement): () => void {
     pane.style.translate = pull ? `0 ${pull}px` : "";
     feed.toggleAttribute("data-hand", byHand);
     cuts.forEach((c, i) => {
+      if (i) feed.toggleAttribute("data-second", line > c.top);
+      if (!byHand) return;
       const out = within(line - c.top, 0, c.tall);
-      move(c.face, byHand ? out - c.tall : null);
-      move(c.page, byHand ? c.tall - out : null);
-      if (c.heads) move(c.heads, byHand ? within(line - c.top + ph / 2 - 1, row, c.tall) : null);
-      if (i) feed.toggleAttribute("data-second", !(byItself && !byHand) && line > c.top);
+      move(c.face, out - c.tall);
+      move(c.page, c.tall - out);
+      if (c.heads) move(c.heads, within(line - c.top + ph / 2 - 1, row, c.tall));
     });
     const v = Math.round(((byHand || !less.matches ? line : tall) / tall) * 100);
     if (grip.ariaValueNow !== String(v)) {

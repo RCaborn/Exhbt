@@ -17,8 +17,17 @@ const slider = (page: Page, of: "scroll" | "hand" = "scroll") => page.locator(`[
 const bar = (page: Page, of: "scroll" | "hand" = "scroll") => page.locator(`[data-feed="${of}"] .front-pane-hold`);
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
+const drawn = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+const scrollTo = async (page: Page, y: number) => {
+  await page.evaluate((y) => window.scrollTo(0, y), y);
+  await drawn(page);
+};
+
 /** The line that says a preview isn't public yet isn't on the live site, and takes room from a first screen. */
-const asLive = (page: Page) => page.evaluate(() => [...document.querySelectorAll("p, div")].filter((e) => e.textContent!.trim().startsWith("Private preview.") && e.textContent!.length < 120)[0]?.remove());
+const asLive = async (page: Page) => {
+  await page.evaluate(() => [...document.querySelectorAll("p, div")].filter((e) => e.textContent!.trim().startsWith("Private preview.") && e.textContent!.length < 120)[0]?.remove());
+  await drawn(page);
+};
 
 /** Where everything in a feed is, in pixels from its own top. */
 const read = (page: Page, of: "scroll" | "hand" = "scroll") =>
@@ -44,10 +53,6 @@ function right(at: Seen, says: string, off = 1.5) {
 }
 const whole = (at: Seen) => at.cuts.every((c) => Math.abs(c.out - c.tall) <= 1.5 && Math.abs(c.drift) <= 1.5);
 const ready = (page: Page) => expect(page.locator("[data-feed]").last()).toHaveAttribute("data-ready", "");
-const scrollBy = async (page: Page, y: number) => {
-  await page.evaluate((y) => scrollTo(0, y), y);
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-};
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(400_000);
@@ -94,7 +99,7 @@ for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as con
       return f.getBoundingClientRect().top + scrollY + f.offsetHeight - p.offsetHeight / 2 - parseFloat(getComputedStyle(p).top);
     });
     for (const part of [0.2, 0.45, 0.6, 0.8, 1, 0.5, 0.1]) {
-      await scrollBy(page, Math.round(end * part));
+      await scrollTo(page, Math.round(end * part));
       const at = await read(page);
       right(at, `${part} of the way`);
       const second = at.glass > at.cuts[1]!.top + 1;
@@ -103,16 +108,15 @@ for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as con
       const c = at.cuts[second ? 1 : 0]!, under = at.glass + at.paneTall / 2;
       if (under > c.top + 40 && under < c.top + c.tall - 90) expect(Math.abs(c.heads - under), `the headings at ${part}`).toBeLessThanOrEqual(2.5);
     }
-    await scrollBy(page, Math.ceil(end) + 200);
+    await scrollTo(page, Math.ceil(end) + 200);
     expect(whole(await read(page)), "both pages are out at the end").toBe(true);
-    await scrollBy(page, 0);
+    await scrollTo(page, 0);
     expect(Math.abs((await read(page)).glass - start.glass)).toBeLessThanOrEqual(1);
   });
 }
 
-test("the browser alone feeds the page: it is right with scripts off, and no part of it waits for one", async ({ browser, baseURL, browserName }) => {
-  test.skip(browserName !== "chromium", "the browsers that tie a picture to the scroll by themselves");
-  const context = await browser.newContext({ javaScriptEnabled: false, viewport: PHONE, baseURL });
+test("the browser alone feeds the page: it is right with scripts off, and no part of it waits for one", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: PHONE, baseURL, isMobile: false, hasTouch: false });
   const page = await context.newPage();
   await page.goto(TOP);
   const shot = async () => ({ face: await page.locator('[data-feed="scroll"] .front-face').first().boundingBox(), pane: await page.locator('[data-feed="scroll"] [data-pane]').boundingBox(), cut: await page.locator("[data-cut]").nth(1).boundingBox(), second: await page.locator('[data-feed="scroll"] .front-face').nth(1).boundingBox() });
@@ -135,7 +139,7 @@ test("a mouse drags the glass from anywhere on it, a scroll takes it back, and a
   await page.setViewportSize(LAPTOP);
   await page.goto(TOP);
   await ready(page);
-  await scrollBy(page, 200);
+  await scrollTo(page, 200);
   const from = await read(page);
   await page.mouse.move(520, from.paneTop + 40);
   await page.mouse.down();
@@ -145,10 +149,10 @@ test("a mouse drags the glass from anywhere on it, a scroll takes it back, and a
   expect(at.hand).toBe(true);
   right(at, "in the hand");
   await page.mouse.up();
-  await page.mouse.wheel(0, 500);
+  await scrollTo(page, from.y + 500);
   await expect.poll(async () => (await read(page)).hand).toBe(false);
   right(await read(page), "after the scroll");
-  await scrollBy(page, 0);
+  await scrollTo(page, 0);
   const rest = await read(page);
   await page.mouse.click(400, rest.paneFoot + 70);
   await expect.poll(async () => Math.round((await read(page)).glass - rest.glass)).toBeGreaterThan(60);
@@ -243,17 +247,17 @@ test("with less motion the pages are whole and the glass only carries the button
   await page.goto(TOP);
   await ready(page);
   for (const y of [0, 300, 700]) {
-    await scrollBy(page, y);
+    await scrollTo(page, y);
     expect(whole(await read(page)), `at ${y}`).toBe(true);
   }
-  await scrollBy(page, 100);
+  await scrollTo(page, 100);
   const from = await read(page);
   await page.mouse.move(520, from.paneTop + 40);
   await page.mouse.down();
   await page.mouse.move(520, from.paneTop - 60, { steps: 3 });
   right(await read(page), "in the hand");
   await page.mouse.up();
-  await page.mouse.wheel(0, 80);
+  await scrollTo(page, 180);
   await expect.poll(async () => whole(await read(page))).toBe(true);
 });
 
@@ -310,7 +314,7 @@ for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as con
       await page.goto(`${TOP}?graphs=${graphs}`);
       await ready(page);
       for (const y of [0, 420]) {
-        await scrollBy(page, y);
+        await scrollTo(page, y);
         const { violations } = await new AxeBuilder({ page }).withTags(WCAG).include(".front-top").analyze();
         expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
       }
