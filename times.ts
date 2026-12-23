@@ -176,13 +176,14 @@ function byPart(names: string[], hour: Float64Array): Way[] {
   return (night ? [[6, 18, 22, 1], [5, 17, 21, 0.7], [6, 18, 24, 0.5], [6, 17, 22, 0.5]] : eve ? [[0, 17, 24, 1], [0, 18, 24, 1]] : [[0, 24, 24, 1]]).map(([a, e, z, w]) => ({ to: go(a!, e!, z!), how: `by part of the day${eve ? `, evening from ${e}:00` : ""}`, w: w! }));
 }
 /** What a column says about when: whole days since 1970, and hours of the day. A date typed with a time beside it has both. */
-function whens(t: Table): { c: Col; day?: Float64Array; hour?: Float64Array }[] {
+function whens(t: Table, told: number | undefined): { c: Col; day?: Float64Array; hour?: Float64Array }[] {
   return t.cols.flatMap((c): { c: Col; day?: Float64Array; hour?: Float64Array }[] => {
     if (c.made || c.raw.length !== t.n || c.type === "order" && c.levels) return []; const full = c.raw.filter((r) => !isGap(r)), some = full.slice(0, 40), clock = (): Float64Array | undefined => { if (some.filter((r) => hourOf(r) !== null).length < some.length * 0.8) return undefined; const v = Float64Array.from(c.raw, (r) => hourOf(r) ?? NaN); return v.filter((x) => !Number.isNaN(x)).length >= full.length * 0.8 ? v : undefined; };
     if (c.type === "date" && c.num) { const fine = c.grain === "day" || c.grain === "time", hour = fine ? clock() : undefined; return [{ c, day: c.num, ...(hour ? { hour } : {}) }]; }
     if (c.type === "number" || c.type === "order" || c.num) return c.num && /\bhours?\b|\bhr\b/i.test(c.name) && c.num.every((v) => Number.isNaN(v) || v >= 0 && v < 24 && v % 1 === 0) ? [{ c, hour: c.num }] : []; if (full.length < 4) return []; const hour = clock(); if (hour) return [{ c, hour }];
     // "3 Mar" and "Mon 3/3": days with the year left off, which goes up by one where the months start again.
-    let y = 2001, was = -1; const bare = new RegExp(`^(?:[a-z]{3,9}\\.?,?\\s+)?(?:(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+(${MONTH})|(${MONTH})\\s+(\\d{1,2})(?:st|nd|rd|th)?|(\\d{1,2})/(\\d{1,2}))$`, "i"), read = (r: string): number => { const m = bare.exec(squash(r)); if (!m) return NaN; const d = Number(m[1] ?? m[4] ?? m[5]), mo = m[6] ? Number(m[6]) - 1 : monthOf((m[2] ?? m[3])!); if (mo < 0 || mo > 11) return NaN; if (was >= 0 && mo < was - 6) y++; was = mo; return dayNumber(y, mo, d) ?? NaN; };
+    // The year is the last one whose weekdays fit the cells, or the one the write-up or the file's name gives.
+    const wdOf = (q: string) => WEEK.indexOf(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b/i.exec(q)?.[1]?.toLowerCase() ?? ""); let y = 0, was = -1; const bare = new RegExp(`^(?:[a-z]{3,9}\\.?,?\\s+)?(?:(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+(${MONTH})|(${MONTH})\\s+(\\d{1,2})(?:st|nd|rd|th)?|(\\d{1,2})/(\\d{1,2}))$`, "i"), read = (r: string): number => { const q = squash(r), m = bare.exec(q); if (!m) return NaN; const d = Number(m[1] ?? m[4] ?? m[5]), mo = m[6] ? Number(m[6]) - 1 : monthOf((m[2] ?? m[3])!); if (mo < 0 || mo > 11) return NaN; if (!y) { const w = wdOf(q); y = told ?? 2001; if (w >= 0) for (let x = (told ?? 2027) + 1, k = 0; k < 12; k++) if (dow(dayNumber(x - k, mo, d) ?? 0) === w && (told === undefined || x - k <= told + 1)) { y = x - k; break; } } if (was >= 0 && mo < was - 6) y++; was = mo; return dayNumber(y, mo, d) ?? NaN; };
     if (some.filter((r) => bare.test(squash(r))).length < some.length * 0.8) return []; return [{ c, day: Float64Array.from(c.raw, read) }];
   });
 }
@@ -193,7 +194,7 @@ const same = (a: Int16Array, b: Int16Array) => { for (let i = 0; i < a.length; i
  */
 export function stretchedTimes(t: Table, names: string[], said: string, all: Sentence[]): Col[] {
   if (names.length < 2 || names.length > 60 || t.n > 60_000 || !names.every((n) => /\d|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|autumn|fall|spring|summer|michaelmas|lent|hilary|epiphany|trinity|easter|morning|noon|evening|night|[ap]\.?m/i.test(n))) return [];
-  const out: Col[] = []; for (const { c, day, hour } of whens(t).slice(0, 6)) {
+  const out: Col[] = []; const texts = [t.from.file, ...all.map((s) => s.text)], years = texts.flatMap((s) => [...s.matchAll(/(?<!\d)(20[0-3]\d)(?!\d)/g)].map((m) => Number(m[1]))), told = years.length ? years.sort((a, b) => years.filter((q) => q === b).length - years.filter((q) => q === a).length)[0] : undefined; for (const { c, day, hour } of whens(t, told).slice(0, 6)) {
     const ways = [...(hour ? [...byHour(names, hour, said), ...byPart(names, hour)] : []), ...(day ? byDay(names, day, said, all) : [])], got: Int16Array[] = [];
     for (const { to, how, w } of ways) { const lv = new Int16Array(t.n), n = new Int32Array(names.length); let gaps = 0; for (let i = 0; i < t.n; i++) { const j = to(i); lv[i] = j; if (j >= 0) n[j]!++; else gaps++; } if (n.some((v) => !v) || got.some((q) => same(q, lv))) continue; got.push(lv); out.push({ name: `${plainName(c.name)}, ${how}`, short: plainName(c.name), type: "group", dp: 0, raw: [], levels: names, lv, gaps, made: `"${c.name}" ${how}`, odds: w }); }
   }

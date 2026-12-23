@@ -176,7 +176,7 @@ function axesOf(f: Frame, names: string[], what: string, unit: string | undefine
   const k = names.length, t = f.t, out: Axis[] = []; if (k < 2) return [NONE];
   const st = stretches(names), stats = statsOf(names); if (stats) return [{ kind: "stats", w: 100, named: 1, k, stats }];
   for (const g of f.sorters) {
-    const L = g.levels.length; if (L < k || g.col.type === "other") continue; const col = about(what, g.col.name), n = named(names, g.levels, g.col.name), odds = g.col.odds ?? 1;
+    const L = g.levels.length; if (L < k || g.col.type === "other") continue; const col = about(what, g.col.name), odds = g.col.odds ?? 1, n = g.col.odds ? (g.levels.length === k && names.every((x, i) => x === g.levels[i]) ? { score: 1, at: names.map((_, i) => i) } : null) : named(names, g.levels, g.col.name);
     if (n && n.score >= 0.5) { const to = new Int32Array(L).fill(-1); n.at.forEach((l, i) => (to[l] = i)); const code = new Int32Array(t.n); for (let i = 0; i < t.n; i++) code[i] = g.lv[i]! < 0 ? -1 : to[g.lv[i]!]!; out.push({ kind: "levels", w: 100 ** n.score * (1 + col) * odds, named: n.score, k, code, g, at: n.at }); }
     // Codes, or words of the file's own: the numbers will have to say which is which.
     else if (L <= 12 && !st && !g.col.odds) out.push({ kind: "levels", w: (1 + 30 * col ** 2) * (L <= 8 ? 1 : 0.4) * (g.col.made && !/set$/.test(g.col.name) ? 0.5 : 1), named: col >= 0.6 ? 0.5 : 0, k: L, code: Int32Array.from(g.lv as ArrayLike<number>), free: true, g });
