@@ -1,6 +1,6 @@
 import { Names, speaksOf } from "./alike";
 import { titleFault } from "./headline";
-import { headingAlong, headingOf, limitThere, otherUnit, unitThere, unknownName } from "./held";
+import { headingAlong, headingOf, limitThere, otherUnit, telling, unitThere, unknownName } from "./held";
 import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
@@ -50,6 +50,8 @@ export type Doubt = {
   names: { name: string; there: string }[];
   /** Names in words the material hasn't got, with nothing beside their numbers to take instead. */
   unheard: string[];
+  /** What the answer calls the numbers or the scale along the bottom, where the source has no name for them. The page points to it when it asks whether the graph is right. */
+  ours?: string;
 };
 export type Read = { plan: Copied | null; misses: Miss[]; ask?: Ask; doubt?: Doubt };
 
@@ -63,7 +65,7 @@ export function copied(raw: unknown, paper: Paper): Read {
   const done = (plan: Copied | null): Read => {
     // The title is held against the rows as they now stand. With most of them missing, it can't be.
     const fault = plan && !ask.title.length && !ask.left.length && !ask.shape ? titleFault(plan, paper) ?? promised(plan, paper) : null; if (fault) { ask.words = fault.ask; miss("title", `The title doesn't fit the graph: ${fault.why}.`); }
-    return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words || ask.measure ? { ask } : {}), ...(unsettled.differs.length || unsettled.names.length || unsettled.unheard.length ? { doubt: unsettled } : {}) };
+    return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words || ask.measure ? { ask } : {}), ...(unsettled.differs.length || unsettled.names.length || unsettled.unheard.length || unsettled.ours ? { doubt: unsettled } : {}) };
   };
   const a = mend(raw); if (!a) { miss("shape", "The answer can't be read."); ask.shape = "empty"; return done(null); }
   a.bent.forEach((b) => miss("bent", b));
@@ -139,13 +141,13 @@ export function copied(raw: unknown, paper: Paper): Read {
     if (add.length && line.every((x) => x !== undefined)) { const order = [...across.map((name, j) => ({ name, at: at[j]!, j })), ...add.map((x) => ({ name: x.s.name, at: x.at, j: -1, s: x.s }))].sort((x, y) => x.at - y.at) as { name: string; at: number; j: number; s?: { spots: Spot[] } }[]; if (new Set(order.map((o) => o.name.toLowerCase())).size === order.length) { for (const [i, r] of cells.entries()) r.splice(0, r.length, ...order.map((o) => (o.j < 0 ? null : r[o.j] ?? null))); for (const n of ask.numbers) if (n.j !== undefined) n.j = order.findIndex((o) => o.j === n.j); for (const o of order) if (o.s) skipped.set(o.name, line.map((x) => { const p = o.s!.spots.find((y) => y[cross] === x); return p ? cellIn(p.w[0]!, p, placeOf(T, p)) : null; })); across = order.map((o) => o.name); } }
   }
   const kept = cells.flat().filter(Boolean).length; if (kept < Math.max(1, given * 0.5) || kept < 2) { miss("shape", "Too few of the numbers are in the source."); return done(null); }
-  // What was measured, in a word the source never uses: the heading over the numbers takes its place, and with no heading there is no graph.
-  const invented = kind === "cloud" ? null : unknownName(m.name, paper); let called2 = m.name; if (invented) { const there = headingOf(tr, kind === "dots"), h = there ? measured(there) : null; miss("name", `Nothing in the source says "${invented}", which is what the measure is called${h ? `: the table says ${h.name}` : ""}.`); ask.measure = { word: invented, ...(h ? { there: h.name } : {}) }; if (!h) return done(null); called2 = h.name; }
+  // What was measured, in a word the source never uses: a heading over the numbers that says something takes its place. With none, the word is the answer's own, and the person says whether it is right.
+  const invented = kind === "cloud" ? null : unknownName(m.name, paper, true); let called2 = m.name; if (invented) { const there = headingOf(tr, kind === "dots"), h = there && telling(there).length ? measured(there) : null; if (h) { miss("name", `Nothing in the source says "${invented}", which is what the measure is called: the table says ${h.name}.`); ask.measure = { word: invented, there: h.name }; called2 = h.name; } else unsettled.ours = m.name; }
   // The unit beside the numbers, or over them, is theirs, whatever the answer calls it.
   const beside = kind === "cloud" || kind === "shares" || clock ? null : unitThere(tr, own, cells, paper, a.file?.table ? a.file.x : undefined), wrongUnit = !!beside && !!(m.unit ?? m.tail) && otherUnit((m.unit ?? m.tail)!, beside); if (wrongUnit) miss("unit", `The answer is in ${m.unit ?? m.tail}, and the source has ${beside} there.`);
   const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, wrongUnit ? beside! : m.unit ?? sameUnit(values, tr)), tail = wrongUnit ? undefined : m.tail;
-  const foreignAcross = a.acrossName ? unknownName(a.acrossName, paper) : null; if (foreignAcross) { const own = headingAlong(T, tables); miss("name", `Nothing in the source says "${foreignAcross}", which is what the scale along the bottom is called${own ? `: the table has ${own}` : ""}.`); ask.names.push({ name: a.acrossName, there: own ?? "" }); a.acrossName = own ?? ""; }
-  for (const k of ["rowIs", "rowsAre"] as const) { const f = a[k] ? unknownName(a[k], paper) : null; if (f) { miss("name", `Nothing in the source says "${f}", which is what the rows are called.`); a[k] = ""; } }
+  const foreignAcross = a.acrossName ? unknownName(a.acrossName, paper, true) : null; if (foreignAcross) { const own = headingAlong(T, tables); if (own && telling(own).length) { miss("name", `Nothing in the source says "${foreignAcross}", which is what the scale along the bottom is called: the table has ${own}.`); ask.names.push({ name: a.acrossName, there: own }); a.acrossName = own; } else unsettled.ours ??= a.acrossName; }
+  for (const k of ["rowIs", "rowsAre"] as const) { const f = a[k] ? unknownName(a[k], paper, true) : null; if (!f) continue; /* The table has its own word for them, so a word nobody wrote isn't used. */ if (telling(headingAlong(T, tables, "things") ?? "").length) a[k] = ""; else unsettled.ours ??= a[k]; }
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null, where = kind === "lines" ? points(across) : {};
   const strong = [...new Set(a.strong.flatMap((s) => { const k = match(s, names, rows); if (k < 0) miss("strong", `${s} isn't one of the rows.`); return k < 0 ? [] : [names[k]!]; }))].slice(0, 2);
   const limit = limitIn(a, paper, { ...m, ...(unit ? { unit } : {}) }, alongside, kind, cells, miss), on = a.note.text ? match(a.note.on, names, rows) : -1, at = a.note.at ? match(a.note.at, across, q.across) : -1, turned = q.turned && a.note.at ? match(a.note.at, names, rows) : -1;

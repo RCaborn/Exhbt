@@ -85,7 +85,7 @@ export function vouch(T: Tracer, from: Table[], tr: Trace[][], names: string[], 
   const wrong: Doubted["wrong"] = []; for (const [i, n] of names.entries()) {
     if (done.has(i) || !cells[i]!.some((t) => t.hit)) continue; const code = strange(n, beside.map((l) => l[i]).join(" "), paper), f = code ?? unknownName(n, paper); if (!f) continue;
     // A name in words of the answer's own, where the table has one: a short code there ("PS") may well be what it spells out, and only the person can say.
-    if (!code) { const own = label(i); if (own && /^[A-Z\d][A-Za-z\d./-]{0,4}$/.test(own) && own.toLowerCase() !== n.toLowerCase()) continue; wrong.push({ i, there: own, foreign: f }); continue; }
+    if (!code) { const own = label(i); if (own && own.toLowerCase() === n.toLowerCase()) continue; if (own && /^[A-Z\d][A-Za-z\d./-]{0,4}$/.test(own) && own.toLowerCase() !== n.toLowerCase()) continue; wrong.push({ i, there: own, foreign: f }); continue; }
     const s = shorn(n, f, paper); wrong.push(s && !names.some((x, k) => k !== i && x.toLowerCase() === s.toLowerCase()) ? { i, there: s, foreign: f, cut: true } : { i, there: label(i), foreign: f });
   }
   // One name along the bottom that isn't there: the table's own do for them all, so that they stay of one kind.

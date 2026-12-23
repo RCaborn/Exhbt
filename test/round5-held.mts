@@ -134,4 +134,25 @@ The heavier the load, the slower the turn.
   const size = (title: string) => { const t = wordsOf(layout(a(title).plain!, 720, { look: LOOKS[0]!.look }).svg, guess(LOOKS[0]!.look.wide)); return [t.find((q) => q.t === "5.1")?.size ?? 0, Math.max(0, ...t.filter((q) => /^(?:0\.4|1\.9|6\.8|14\.6)$/.test(q.t)).map((q) => q.size))]; };
   const quiet = size("Water got saltier towards the sea"), loud = size("Salt dips to 5.1 g/l at 6 km, where a stream comes in"); is("the estuary: 5.1 is marked and no larger than the rest when the title is about something else", quiet[0]! > 0 && quiet[0]! <= quiet[1]! + 1, quiet); is("the estuary: and large when the title gives it", loud[0]! > loud[1]! + 4, loud);
 }
+/* ---- a name the source has no word for: it stands, nobody is asked again, and the page is told it is the answer's own ---- */
+{
+  const { paper } = await planOf([file("report.md", "# Getting in\n\nI asked my class how they get to school and how long it takes.\n"), file("ways.csv", "How,Mean\nBus,31\nWalk,14\nBike,11\n")]), a = (o: any = {}) => answer({ rowIs: "way", rowsAre: "ways", measure: "Journey, minutes", rows: [{ name: "Bus", values: ["31"] }, { name: "Walk", values: ["14"] }, { name: "Bike", values: ["11"] }], title: "The bus took longest", ...o }), r = copied(a(), paper);
+  is("the way in: the measure stands", (r.plan as any)?.measure === "Journey", r); is("the way in: nobody is asked again", !r.ask && askAgain(a(), paper) === null, r.ask); is("the way in: the page is told the word isn't the source's", r.doubt?.ours === "Journey", r.doubt);
+}
+/* ---- a formula is its name ---- */
+{
+  const { paper } = await planOf([file("report.md", "# Stuffy rooms\n\nThe hall was the stuffiest.\n"), file("co2.csv", "Room,CO\u2082 (ppm)\nHall,1420\nLibrary,880\nGym,640\n")]), a = (m: string) => answer({ rowIs: "room", rowsAre: "rooms", measure: m, rows: [{ name: "Hall", values: ["1420"] }, { name: "Library", values: ["880"] }, { name: "Gym", values: ["640"] }], title: "The hall had the most" });
+  is("the rooms: carbon dioxide is CO\u2082", !copied(a("Carbon dioxide, ppm"), paper).ask); is("the rooms: and radon isn't", !!copied(a("Radon, ppm"), paper).ask?.measure, copied(a("Radon, ppm"), paper));
+}
+/* ---- a row the write-up says it left out doesn't count against the title, and any other does ---- */
+{
+  const dogs = (said: string) => [file("report.md", `# Does a radio settle the dogs?\n\nI tested six dogs with the radio off and on. ${said} The rest are in the results.\n`), file("dogs.csv", "Dog,Radio off (s),Radio on (s)\nMoss,75,47\nTilly,282,154\nKip,212,284\nOlive,46,30\nRex,173,179\nNell,88,85\n")], a = answer({ kind: "pairs", rowIs: "dog", rowsAre: "dogs", measure: "Time barking, s", across: ["Radio off", "Radio on"], rows: [{ name: "Moss", values: ["75", "47"] }, { name: "Tilly", values: ["282", "154"] }, { name: "Kip", values: ["212", "284"] }, { name: "Olive", values: ["46", "30"] }], title: "Only Kip barked longer with the radio on" });
+  const out = await planOf(dogs("Rex and Nell are deaf, so the radio could not reach them. I left them out.")), all = await planOf(dogs("Rex and Nell are deaf."));
+  is("the dogs: Rex was left out, so Rex isn't held against it", !/Rex/.test(askAgain(a, out.paper) ?? ""), askAgain(a, out.paper)); is("the dogs: nobody said Rex was left out, so Rex is", /Rex/.test(askAgain(a, all.paper) ?? ""), askAgain(a, all.paper));
+}
+/* ---- what goes back to the model and what is the person's to say ---- */
+{
+  const { paper } = await planOf([heaps]), t = (title: string) => askAgain(heap({ title }), paper);
+  is("the heap: a number nobody wrote goes back", /73 isn.t in the source/.test(t("The carpet heap was the hottest and killed 73 weeds") ?? ""), t("The carpet heap was the hottest and killed 73 weeds")); is("the heap: a cause nobody wrote goes back", !!t("The carpet caused the hottest heap"), t("The carpet caused the hottest heap")); is("the heap: a title the rows deny goes back", !!t("The straw heap was the hottest"));
+}
 console.log(`${ok} passed, ${bad} failed`); if (bad) process.exit(1);
