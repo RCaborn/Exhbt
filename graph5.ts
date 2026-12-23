@@ -5,6 +5,8 @@ import { copied, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
 import { titled } from "./headline";
 import { laid } from "./laid";
+import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./look5";
+import { measured } from "./measure";
 import { Slots } from "./slots";
 import { fill } from "./draw/text";
 import { deep, fromFile } from "./every";
@@ -22,7 +24,8 @@ import { PLOT_LIMITS, RecipeSchema } from "./recipe";
  *
  *   const { system, user, paper } = await planOf(files);     // what the model is sent, and what code checks it against
  *   const more = askAgain(answer, paper);                      // the one follow-up, or null when the answer can stand
- *   const drawn = graphOf(paper.m, paper, answer, second);     // the graph, both ways, and what to ask the person
+ *   const look = lookAt(paper, answer, second);                // the second look: are the words on it true?
+ *   const drawn = graphOf(paper.m, paper, answer, second, looked); // the graph, both ways, and what to ask the person
  *
  * The model reads and code checks. An answer that can't be used after the follow-up gives way to the graph code
  * chooses for itself, when a number the write-up says it found comes back from a table (`byCode`), and otherwise to
@@ -40,6 +43,11 @@ export async function planOf(files: InFile[]): Promise<Message> {
 
 /** The one follow-up message, or null when the answer can stand. Only the first answer is ever sent back. */
 export function askAgain(answer: unknown, paper: Paper): string | null { try { return again5(copied(answer, paper)); } catch { return null; } }
+
+/** What the second look is sent about the answer that will be drawn, or null when no rows of it can be. */
+export function lookAt(paper: Paper, answer: unknown, second?: unknown): { system: string; user: string; lines: Line[] } | null {
+  try { const r = better(paper, answer, second, []).best?.r, p = r?.plan && r.ask?.shape !== "column" ? gapped(r.plan, r.ask?.numbers ?? []) : null; return p ? lookOf(p, paper, r!.doubt) : null; } catch { return null; }
+}
 
 type Misses = Drawn["misses"];
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e)).slice(0, 200);
@@ -101,8 +109,23 @@ const nameless = (name: string, shares: boolean): boolean => !/[A-Za-z\u00c0-\u0
 
 /* ---------------- the whole of it ---------------- */
 
-/** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one. */
-export function graphOf(material: Material, paper: Paper, answer: unknown, second?: unknown): Drawn {
+/** The better of the two answers. */
+function better(paper: Paper, answer: unknown, second: unknown, misses: Misses): { best: { a: unknown; r: Read; first: boolean } | null; many: boolean } {
+  const reads = [second, answer].flatMap((a, k) => { if (a === undefined) return []; const r = safe<Read | null>(misses, "the answer", () => copied(a, paper), null); return r ? [{ a, r, first: k === 1 }] : []; });
+  return { best: reads.reduce<(typeof reads)[number] | null>((b, q) => (!b || faults(q.r) < faults(b.r) ? q : b), null), many: reads.length > 1 };
+}
+
+/** What the look put right among the names: what the numbers are, what runs along the bottom, what the limit is. Each one is marked for the person, like any it couldn't bear out. */
+function righted(p: Copied, look: Looked, misses: Misses, marked: string[]): Copied {
+  let q = p; const wrong = (what: string, s: Seen) => misses.push({ id: "words", what: `${what}: ${s.wrong || "the second look says it isn't true"}` }), fits = (s: string, most: number) => !!s && s.split(" ").length <= most && s.length <= PLOT_LIMITS.nameChars * 2;
+  if (look.measure?.answer === "false") { wrong("measure", look.measure); if (p.kind !== "cloud" && fits(look.measure.better, 14)) { const { name, unit, tail } = measured(look.measure.better); q = { ...q, measure: name, unit: unit ?? undefined, tail: tail ?? undefined }; if (!q.unit) delete q.unit; if (!q.tail) delete q.tail; } marked.push(q.measure); } else if (look.measure?.answer === "unsure") marked.push(p.measure);
+  if (p.acrossName && look.across?.answer === "false") { wrong("across", look.across); if (fits(look.across.better, 12)) { const { name, unit } = measured(look.across.better); q = { ...q, acrossName: name, acrossUnit: unit ?? undefined }; if (!unit) delete q.acrossUnit; } marked.push(q.acrossName!); } else if (p.acrossName && look.across?.answer === "unsure") marked.push(p.acrossName);
+  if (p.limit && look.limit?.answer === "false") { wrong("limit", look.limit); if (fits(look.limit.better, 5) && !/\d/.test(look.limit.better)) { q = { ...q, limit: { ...p.limit, name: look.limit.better } }; marked.push(look.limit.better); } else { q = { ...q }; delete q.limit; } } else if (p.limit && look.limit?.answer === "unsure") marked.push(p.limit.name);
+  return q;
+}
+
+/** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one, and `looked` the second look's, when it was made. */
+export function graphOf(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
   const misses: Misses = [], none = (questions: string[] = [FOUND_ASK]): Drawn => ({ show: "none", questions, misses });
   /** Code's own choice, when a number the write-up says it found comes back from a table. */
   const own = (): Drawn => {
@@ -116,8 +139,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     if (told && !g.recipe.y.some((y) => about(told, g.recipe.names?.[y] ?? y) >= 0.5) && !(mark.replace(/\D/g, "").length > 1 && told.includes(mark))) { misses.push({ id: "code", what: `Code's own graph is of "${g.recipe.y.map((y) => g.recipe.names?.[y] ?? y).join(" and ")}", and the finding isn't, so nothing is drawn.` }); return none(); }
     misses.push({ id: "code", what: "The graph is code's own choice." }); return { ...(g.recipe.small ? { plain: g, show: "plain" as const } : { every: g, show: "every" as const }), questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
   };
-  const reads = [second, answer].flatMap((a, k) => { if (a === undefined) return []; const r = safe<Read | null>(misses, "the answer", () => copied(a, paper), null); return r ? [{ a, r, first: k === 1 }] : []; }), best = reads.reduce<(typeof reads)[number] | null>((b, q) => (!b || faults(q.r) < faults(b.r) ? q : b), null);
-  if (!best) return own(); const { r, a } = best; misses.push(...r.misses); if (reads.length > 1 && best.first) misses.push({ id: "again", what: "The first answer was the better of the two." });
+  const { best, many } = better(paper, answer, second, misses);
+  if (!best) return own(); const { r, a } = best; misses.push(...r.misses); if (many && best.first) misses.push({ id: "again", what: "The first answer was the better of the two." });
 
   if (!r.plan) {
     if (r.misses.some((m) => m.id === "none")) return none([]);
@@ -128,25 +151,28 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   // The scale would be named for numbers that aren't on it.
   if (r.ask?.shape === "column") return own();
   let p = gapped(r.plan, r.ask?.numbers ?? []); if (!p) { misses.push({ id: "shape", what: "Too many of the numbers aren't the source's." }); return own(); }
+  const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt)), null), marked: string[] = r.doubt?.ours ? [r.doubt.ours] : []; if (look) p = righted(p, look, misses, marked);
+  if (p.limit?.loose && look?.limit?.answer !== "true") { misses.push({ id: "limit", what: `The limit ${p.limit.text} isn't drawn: nothing in the source calls it a limit.` }); p = { ...p }; delete p.limit; }
 
   const b = safe(misses, "the search", () => behind(p!, material), null); if (b?.above) p = above(p);
-  const rows = safe(misses, "the rows", () => plain(p!, paper), null), flat = stands(rows, misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
+  const rows = safe(misses, "the rows", () => plain(p!, paper, look), null), flat = stands(rows, misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
   const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every, misses, "every reading") : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
   if (!flat && !every) return own();
 
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
   const untold = !!flat && !!every && rows!.recipe.origin !== "code" && fill(every.recipe.title, every.recipe) !== fill(flat.recipe.title, flat.recipe); if (untold) misses.push({ id: "show", what: "the title is true of the rows and not of every reading" });
-  const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper).asks, undefined) : undefined;
-  const seen = new Set<string>(), questions = [
+  const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title).asks, undefined) : undefined;
+  // A name the files don't have, and the look says is a fair one: nobody needs to be asked.
+  const fair = new Set((look?.names ?? []).filter((n) => n.seen.answer === "true").map((n) => n.name)), seen = new Set<string>(), questions = [
     ...(r.ask?.numbers ?? []).map((w) => ({ at: where(w.row, w.at), q: wrongAsked(w) })),
     // Nothing bears the title out, so the page waits for the person's word.
     ...(doubted ? [{ at: "", q: doubted }] : []),
     ...(b?.miss ? [{ at: where(p.rows[b.miss.row]!.name, p.across.length > 1 ? p.across[b.miss.col]?.name : undefined), q: safe(misses, "the question", () => asks(b, p!, material), null) }] : []),
     ...(r.doubt?.differs ?? []).map((x) => ({ at: where(x.row, x.at), q: `Your write-up gives ${short(x.wrote, 20)} for ${where(x.row, x.at)}, and your table has ${short(x.there, 20)}. Which is right?` })),
-    ...(r.doubt?.unheard ?? []).slice(0, 1).map((x) => ({ at: x, q: `We couldn\u2019t find \u201c${short(x)}\u201d in your work. What do you call it there?` })),
-    ...(r.doubt?.names ?? []).slice(0, 1).map((x) => ({ at: x.name, q: `Is \u201c${short(x.name)}\u201d the right name for ${/^[\d\s.,-]+$/.test(x.there) ? "the row your file calls " : ""}\u201c${short(x.there)}\u201d?` })),
+    ...(r.doubt?.unheard ?? []).filter((x) => !fair.has(x)).slice(0, 1).map((x) => ({ at: x, q: `We couldn\u2019t find \u201c${short(x)}\u201d in your work. What do you call it there?` })),
+    ...(r.doubt?.names ?? []).filter((x) => !fair.has(x.name)).slice(0, 1).map((x) => ({ at: x.name, q: `Is \u201c${short(x.name)}\u201d the right name for ${/^[\d\s.,-]+$/.test(x.there) ? "the row your file calls " : ""}\u201c${short(x.there)}\u201d?` })),
     // The rows are right and the title is code's own, so nobody has said yet what they show.
     ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
   ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
-  return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), misses };
+  return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
 }

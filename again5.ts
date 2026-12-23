@@ -10,7 +10,7 @@ const END = "Read the source again and send the whole object again.";
 const words = (s: string): number => s.split(/\s+/).filter(Boolean).length;
 const short = (s: string, most = 36): string => (s.length <= most ? s : `${s.slice(0, most - 1).replace(/[\s,;]+\S*$/, "")}…`), quoted = (s: string): string => `"${short(s).replace(/"/g, "'")}"`;
 const SHAPES: Record<NonNullable<Ask["shape"]>, string> = {
-  empty: "Your answer had no rows.",
+  empty: "Your answer had no rows. Give one for each thing that was compared, with its numbers copied from the write-up or a table. If only a long file shows the finding, name a view of it in file instead.",
   one: "You gave one group, and shares needs two or more to compare.",
   across: "Give a name in across for every number in a row.",
   units: 'The two numbers for each thing are in different units. Give one measure for both, or use "cloud".',

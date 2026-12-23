@@ -25,6 +25,8 @@ export type Paper = {
   m: Settled;
   /** What wasn't sent, in plain words. For the log. */
   cut: string[];
+  /** A second look will read the words on the graph (look5.ts), so the follow-up asks only about the title's shape and never whether it is true. */
+  looks?: boolean;
 };
 
 /** A closing tag typed into a file can't end the block it sits in. */
