@@ -50,7 +50,7 @@ function safe<T>(misses: Misses, where: string, step: () => T, other: T): T { tr
 /** How far an answer is from one that can be drawn as it stands. A number that isn't the source's weighs most. */
 export function faults(r: Read): number {
   if (!r.plan) return r.misses.some((m) => m.id === "file") ? 1 : r.misses.some((m) => m.id === "none") ? 50 : 100;
-  const a = r.ask; return a ? 2 + a.numbers.length * 3 + a.names.length * 2 + a.title.length + (a.left.length ? 1 : 0) + (a.shape ? 4 : 0) + (a.words ? 1 : 0) : 0;
+  const a = r.ask; return a ? 2 + a.numbers.length * 3 + a.names.length * 2 + a.title.length + (a.left.length ? 1 : 0) + (a.shape ? 4 : 0) + (a.words ? 1 : 0) + (a.measure ? 2 : 0) : 0;
 }
 
 /* ---------------- numbers that never came right ---------------- */

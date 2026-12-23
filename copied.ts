@@ -1,5 +1,6 @@
 import { Names, speaksOf } from "./alike";
 import { titleFault } from "./headline";
+import { headingOf, limitThere, otherUnit, unitThere, unknownName } from "./held";
 import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
@@ -36,6 +37,8 @@ export type Ask = {
   shape?: "empty" | "one" | "across" | "units" | "column" | "many";
   /** The heading the measure names, when the numbers came from under another. */
   column?: string;
+  /** A word of the measure that the source never uses, and what the table calls these numbers, when it says. */
+  measure?: { word: string; there?: string };
   /** What is wrong with the title, when the rows deny it or are about something else. In words for the model. */
   words?: string;
 };
@@ -58,7 +61,7 @@ export function copied(raw: unknown, paper: Paper): Read {
   const done = (plan: Copied | null): Read => {
     // The title is held against the rows as they now stand. With most of them missing, it can't be.
     const fault = plan && !ask.title.length && !ask.left.length && !ask.shape ? titleFault(plan, paper) ?? promised(plan, paper) : null; if (fault) { ask.words = fault.ask; miss("title", `The title doesn't fit the graph: ${fault.why}.`); }
-    return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words ? { ask } : {}), ...(unsettled.differs.length || unsettled.names.length ? { doubt: unsettled } : {}) };
+    return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words || ask.measure ? { ask } : {}), ...(unsettled.differs.length || unsettled.names.length ? { doubt: unsettled } : {}) };
   };
   const a = mend(raw); if (!a) { miss("shape", "The answer can't be read."); ask.shape = "empty"; return done(null); }
   a.bent.forEach((b) => miss("bent", b));
@@ -127,13 +130,17 @@ export function copied(raw: unknown, paper: Paper): Read {
   const should = kind === "dots" ? wrongColumn(T, tables, a.measure) : null; if (should) { ask.shape = "column"; ask.column = should; miss("unit", `The numbers don't stand under ${should}, which is what the measure names.`); }
 
   const kept = cells.flat().filter(Boolean).length; if (kept < Math.max(1, given * 0.5) || kept < 2) { miss("shape", "Too few of the numbers are in the source."); return done(null); }
-  const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, m.unit ?? sameUnit(values, tr));
+  // What was measured, in a word the source never uses: the heading over the numbers takes its place, and with no heading there is no graph.
+  const invented = kind === "cloud" ? null : unknownName(m.name, paper); let called2 = m.name; if (invented) { const there = headingOf(tr, kind === "dots"), h = there ? measured(there) : null; miss("name", `Nothing in the source says "${invented}", which is what the measure is called${h ? `: the table says ${h.name}` : ""}.`); ask.measure = { word: invented, ...(h ? { there: h.name } : {}) }; if (!h) return done(null); called2 = h.name; }
+  // The unit beside the numbers, or over them, is theirs, whatever the answer calls it.
+  const beside = kind === "cloud" || kind === "shares" || clock ? null : unitThere(tr, own, cells, paper, a.file?.table ? a.file.x : undefined), wrongUnit = !!beside && !!(m.unit ?? m.tail) && otherUnit((m.unit ?? m.tail)!, beside); if (wrongUnit) miss("unit", `The answer is in ${m.unit ?? m.tail}, and the source has ${beside} there.`);
+  const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, wrongUnit ? beside! : m.unit ?? sameUnit(values, tr)), tail = wrongUnit ? undefined : m.tail;
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null, where = kind === "lines" ? points(across) : {};
   const strong = [...new Set(a.strong.flatMap((s) => { const k = match(s, names, rows); if (k < 0) miss("strong", `${s} isn't one of the rows.`); return k < 0 ? [] : [names[k]!]; }))].slice(0, 2);
-  const limit = limitIn(a, paper, m, alongside, kind, cells, miss), on = a.note.text ? match(a.note.on, names, rows) : -1, at = a.note.at ? match(a.note.at, across, q.across) : -1, turned = q.turned && a.note.at ? match(a.note.at, names, rows) : -1;
+  const limit = limitIn(a, paper, { ...m, ...(unit ? { unit } : {}) }, alongside, kind, cells, miss), on = a.note.text ? match(a.note.on, names, rows) : -1, at = a.note.at ? match(a.note.at, across, q.across) : -1, turned = q.turned && a.note.at ? match(a.note.at, names, rows) : -1;
   if (a.note.text && on < 0 && turned < 0 && names.length > 1) miss("note", `The note is about ${a.note.on || "no row"}.`);
   return done({
-    kind, measure: m.name || cap(a.rowIs || "Value"), ...(unit ? { unit } : {}), ...(m.tail && m.tail !== unit ? { tail: m.tail } : {}),
+    kind, measure: called2 || cap(a.rowIs || "Value"), ...(unit ? { unit } : {}), ...(tail && tail !== unit ? { tail } : {}),
     across: across.map((name, j) => ({ name, ...(where.at ? { at: where.at[j]! } : {}) })), ...(alongside?.name ? { acrossName: alongside.name } : {}), ...(alongside?.unit ?? alongside?.tail ?? where.unit ? { acrossUnit: (alongside?.unit ?? alongside?.tail ?? where.unit)! } : {}),
     rows: names.map((name, i) => ({ name, cells: cells[i]! })), rowIs: q.turned ? "" : a.rowIs, rowsAre: q.turned ? "" : a.rowsAre || (a.rowIs ? plural(a.rowIs) : ""), strong, ...(limit ? { limit } : {}), title: cap(a.title),
     ...(a.note.text ? { note: { text: a.note.text, on: turned >= 0 ? names[turned]! : on >= 0 ? names[on]! : names.length === 1 ? names[0]! : "", ...(at >= 0 && !q.turned ? { at: across[at]! } : {}) } } : {}), ...(a.tested ? { tested: a.tested } : {}), from: sourceOf(tr, paper), leftOut: left.said,
@@ -234,6 +241,7 @@ function limitIn(a: Answer, paper: Paper, m: { unit?: string; tail?: string }, a
   const fits = (u?: string) => !w.unit || !u ? null : unitFactor(w.unit, u) !== null || normaliseUnit(w.unit) === normaliseUnit(u), l = cells.flat().filter((c): c is Cell => !!c).map((c) => c.v), lo = Math.min(...l), hi = Math.max(...l), span = hi - lo || Math.abs(hi) || 1;
   let on = a.limit.on || "values"; if (kind !== "lines" && kind !== "cloud") on = "values"; else if (!a.limit.on) on = fits(along?.unit) && !fits(m.unit) || w.v < lo - span * 1.2 || w.v > hi + span * 1.2 ? "across" : "values";
   const unit = on === "across" ? along?.unit : m.unit; if (fits(unit) === false) { miss("limit", `The limit ${w.text} ${w.unit} isn't in the unit of the ${on === "across" ? "scale along the bottom" : "numbers"}.`); return undefined; }
+  const bad = limitThere(w, a.limit.name, on === "across" ? a.acrossName : a.measure, unit ?? (on === "across" ? along?.tail : m.tail), paper); if (bad) { miss("limit", `The limit ${w.text} isn't drawn: ${bad}.`); return undefined; }
   const k = w.unit && unit ? unitFactor(w.unit, unit) ?? 1 : 1, name = squash(a.limit.name); return { v: k === 1 ? w.v : Math.round(w.v * k * 1e6) / 1e6, text: k === 1 ? w.text : `${w.text} ${w.unit}`, name: name.length <= 40 ? name : name.slice(0, 41).replace(/[\s,]+\S*$/, ""), on };
 }
 /** Where most of the numbers came from. */

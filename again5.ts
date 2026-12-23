@@ -28,6 +28,7 @@ export function again5(read: Read): string | null {
   if (gone.length === 1) say(`${at(gone[0]!)} isn't in the source.`); else if (gone.length) list("These aren't in the source: ", gone.map(at));
   const lost = a.names.filter((n) => !n.there), other = a.names.filter((n) => n.there); if (lost.length) list(lost.length > 1 ? "These names hold a number or a month that isn't in the source: " : "This name holds a number or a month that isn't in the source: ", lost.map((n) => quoted(n.name)));
   if (other.length === 1) say(`${quoted(other[0]!.name)} isn't the name beside its numbers in the source. ${quoted(other[0]!.there)} is.`); else if (other.length) list("These aren't the names beside their numbers: ", other.map((n) => `${quoted(n.name)} (the source has ${quoted(n.there)})`));
+  if (a.measure) say(`The source never says ${quoted(a.measure.word)}. Name the measure in its own words${a.measure.there ? `: it has ${quoted(a.measure.there)} there` : ""}.`);
   if (a.title.length) list("Your title names something that isn't in rows: ", a.title.map(quoted), "Add it, or change the title.");
   if (a.words) say(a.words);
   if (a.left.length) list("You copied fewer than half of what was compared. Left out: ", a.left.map((n) => short(n)));
