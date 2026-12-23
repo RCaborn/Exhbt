@@ -1,7 +1,7 @@
 import { timesFit } from "./beside";
 import { count as countOf } from "./claims";
 import { measured } from "./measure";
-import { squash } from "./num";
+import { book, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
 import { clausesOf, dirs, fieldOf, HELD, masked, mean, PT, ROW, same, sortOf as fieldSort, SPAN, spanWord, wayOf, type Clause, type Dir, type Ent, type Field, type Masked } from "./said";
@@ -35,7 +35,7 @@ export function denied(p: Copied, text: string, on: On = {}): string | null {
     away = mine ? false : theirs ? true : own && !away ? false : away; if (away && !(own && !theirs)) continue;
     // "It was the fastest": on a graph of several, nobody has said what it is.
     if (!met && !own && f.rows.length > 1 && /^\s*,?\s*(?:(?:and|but|while|whereas|as|then|although|though|by|in|at|on|after|before)\s+(?:[^\s]+\s+){0,4}?)?(?:it|they|this|that|these|those|he|she|we|i|you)\b/i.test(c.s) && !/\bthose (?:with|in|on|who|from|without|aged)\b/i.test(c.s)) continue;
-    const q: Asked = { f, m, c, k, on, rows, own, met: met && !soft, lone: lead.length > 0 && !mine && !c.ents.some((e) => e.end <= first), pts: c.pts, d }, why = belongs(q) ?? nearer(q) ?? even(q) ?? apart(q) ?? unlike(q, before) ?? ends(q) ?? throughout(q) ?? than(q) ?? sooner(q) ?? howMany(q) ?? nobody(q) ?? sideOf(q) ?? times(q) ?? passed(q) ?? peak(q) ?? treated(q) ?? moved(q) ?? bare(q) ?? level(q); if (why) return why; before.push(q); if (own && !near && d.length) soft = true;
+    const q: Asked = { f, m, c, k, on, rows, own, met: met && !soft, lone: lead.length > 0 && !mine && !c.ents.some((e) => e.end <= first), pts: c.pts, d }, why = belongs(q) ?? nearer(q) ?? even(q) ?? apart(q) ?? unlike(q, before) ?? ends(q) ?? standing(q) ?? ofShare(q) ?? stepBy(q) ?? throughout(q) ?? than(q) ?? sooner(q) ?? howMany(q) ?? nobody(q) ?? sideOf(q) ?? times(q) ?? passed(q) ?? peak(q) ?? treated(q) ?? moved(q) ?? bare(q) ?? level(q); if (why) return why; before.push(q); if (own && !near && d.length) soft = true;
   }
   return f.shape === "cloud" ? tops(f, m) ?? together(f, m) : twoEnds(f, m) ?? stepwise(f, m);
 }
@@ -100,10 +100,10 @@ function ends(q: Asked): string | null {
     if (turn && !f.sense) continue;
     // "The longest cold run": held against the cold ones, when the names say which those are.
     const few = some && !turn && f.shape !== "cloud" ? among(f, after) : undefined; if (few !== undefined) { if (few && some) { const l = new Set([...few, ...S]), cut = (v: (number | null)[]) => v.map((x, i) => (l.has(i) ? x : null)), cols = from(q, at).length ? from(q, at) : f.V[0]!.map((_, j) => j); for (const j of cols) says.push(areEnds(cut(col(f, j)), S, to)); if (wide(f) > 1) says.push(areEnds(cut(f.V.map(mean)), S, to)); if (none(says)) return `${named(f, S)} ${isnt(S)} the one with the ${word} of those`; } continue; }
-    if (noun && !turn && (!meets(f.known, noun) || f.shape === "shares" && meets(wordsOf(f.p.across[1]?.name ?? ""), noun))) { if (f.shape === "shares" && f.P) { if (some && (meets(f.known, noun) || !/^(?:people|pupils|students|users|visitors|customers|patients)$/i.test(noun))) says.push(areEnds(f.P.map((r) => r[1] ?? null), S, to), areEnds(f.P.map((r) => r[0] ?? null), S, to), areEnds(col(f, 0), S, to)); if (none(says)) return `${named(f, S)} ${isnt(S)} ${word}`; continue; } if (meets(f.others, noun) || /^(?:best|worst|top)$/.test(word)) continue; }
+    if (noun && !turn && (!meets(f.known, noun) || f.shape === "shares" && meets(wordsOf(f.p.across[1]?.name ?? ""), noun))) { if (f.shape === "shares" && f.P) { if (some && (meets(f.known, noun) || !/^(?:people|pupils|students|users|visitors|customers|patients)$/i.test(noun))) says.push(...(ofPart(f, noun) ? [] : [areEnds(f.P.map((r) => r[1] ?? null), S, to)]), areEnds(f.P.map((r) => r[0] ?? null), S, to), areEnds(col(f, 0), S, to)); if (none(says)) return `${named(f, S)} ${isnt(S)} ${word}`; continue; } if (meets(f.others, noun) || /^(?:best|worst|top)$/.test(word)) continue; }
     if (f.shape === "cloud") { const next = c.ents.find((x) => x.of === "pt" && x.at >= end && x.at - end < 8)?.ks, cols = next ?? (noun && [0, 1].some((j) => meets(wordsOf(f.pts[j]!), noun)) ? [0, 1].filter((j) => meets(wordsOf(f.pts[j]!), noun)) : [0, 1]); if (some) for (const j of cols) { const w = wayOf({ ...f, sort: sideOf1(f, j) }, word); says.push(w === null ? null : areEnds(col(f, j), S, w)); } if (none(says)) return `${named(f, S)} ${isnt(S)} ${word}`; continue; }
     if (some) {
-      const P = from(q, at), cols = P.length ? P : f.V[0]!.map((_, j) => j); if (f.shape === "shares" && f.P) says.push(areEnds(f.P.map((r) => r[0] ?? null), S, to), ...(noun ? [areEnds(f.P.map((r) => r[1] ?? null), S, to)] : []));
+      const P = from(q, at), cols = P.length ? P : f.V[0]!.map((_, j) => j); if (f.shape === "shares" && f.P) says.push(areEnds(f.P.map((r) => r[0] ?? null), S, to), ...(noun && !ofPart(f, noun) ? [areEnds(f.P.map((r) => r[1] ?? null), S, to)] : []));
       for (const j of cols) says.push(areEnds(col(f, j), S, to)); if (wide(f) > 1 && !P.length) says.push(areEnds(f.V.map(mean), S, to), S.some((i) => f.V[i]!.some((_, j) => isEnd(f.V.flat(), i * wide(f) + j, to))));
       if (P.length && f.shape !== "dots") for (const i of S) for (const j of P) says.push(isEnd(f.V[i]!, j, to)); if (none(says)) return `${named(f, S)} ${isnt(S)} the one with the ${word}`; continue;
     }
@@ -116,6 +116,8 @@ function ends(q: Asked): string | null {
 }
 /** Which rows "cold run" and "rural sites" are about: undefined when the words narrow nothing, and null when the names don't say. */
 function among(f: Field, after: string): number[] | null | undefined {
+  // "Least of the three feeds", with a fourth row that had none.
+  const some = new RegExp(`^(?:\\s+[a-z]+){0,2}?\\s+of\\s+(?:all\\s+|the\\s+|our\\s+|my\\s+)*(${SOME})\\b`, "i").exec(after), fed = f.rows.flatMap((r, i) => (CONTROL.test(r) ? [] : [i])); if (some && fed.length > 1 && fed.length < f.rows.length && num(some[1]) === fed.length) return fed;
   const x = /^\s+([a-z][a-z-]+)\s+([a-z][a-z-]+)/i.exec(after); if (!x || !meets(wordsOf(`${f.p.rowIs} ${f.p.rowsAre}`), x[2]!) || meets(wordsOf(f.p.measure), x[1]!) || /(?:ing|ed|paid)$|^(?:overall|single|average|mean|median|total|individual|other|of|in|on|at)$/i.test(x[1]!)) return undefined;
   const l = f.rows.flatMap((r, i) => (meets(wordsOf(r), x[1]!) ? [i] : [])); return l.length ? l : null;
 }
@@ -149,7 +151,7 @@ function than(q: Asked): string | null {
     const P = q.pts.length ? q.pts : f.V[0]!.map((_, j) => j); for (const j of P) says.push(beats(col(f, j))); if (P.length > 1) says.push(beats(f.V.map((r) => mean(P.map((j) => r[j]))))); return none(says) ? `${named(f, A)} ${isnt(A)} ${cmp.word} than ${rest ? "the rest" : named(f, B)}` : null;
   }
   if (X.length && Y.length && !X.some((j) => Y.includes(j)) && f.shape !== "cloud") {
-    const over = c.rows.length ? c.rows : q.rows.length ? q.rows : every(f), win = (r: (number | null)[]) => { const a = mean(X.map((j) => r[j])), b = rest ? null : mean(Y.map((j) => r[j])); return a === null ? null : rest ? Y.every((j) => r[j] === null || Math.sign(a - r[j]!) === cmp.way) : b === null ? null : Math.sign(a - b) === cmp.way; }, says = over.map((i) => win(f.V[i]!)); says.push(win(f.V[0]!.map((_, j) => mean(over.map((i) => f.V[i]![j]))))); return none(says) ? `${list(X.map((j) => f.pts[j]!))} isn't ${cmp.word} than ${list(Y.map((j) => f.pts[j]!))}` : null;
+    const over = c.rows.length ? c.rows : q.rows.length ? q.rows : every(f), win = (r: (number | null)[]) => { const a = mean(X.map((j) => r[j])), b = rest ? null : mean(Y.map((j) => r[j])); return a === null ? null : rest ? Y.every((j) => r[j] === null || Math.sign(a - r[j]!) === cmp.way) : b === null ? null : Math.sign(a - b) === cmp.way; }, says = over.map((i) => win(f.V[i]!)); if (over.length > 1 && !c.rows.length && EACH_ROW(f, before)) { const bad = says.indexOf(false); return bad >= 0 ? `${f.rows[over[bad]!]!} ${isnt([0])} ${cmp.word} there` : null; } says.push(win(f.V[0]!.map((_, j) => mean(over.map((i) => f.V[i]![j]))))); return none(says) ? `${list(X.map((j) => f.pts[j]!))} isn't ${cmp.word} than ${list(Y.map((j) => f.pts[j]!))}` : null;
   }
   return null;
 }
@@ -239,12 +241,54 @@ function placesOf(f: Field): Word[] {
 }
 /** "Every day but one", "until day 3", "nearly always": not a claim about the whole of it. */
 const PARTLY = /\b(?:but|except\w*|apart from|other than|bar|until|till|up to|since|from|before|after|once|by|at first|for (?:the )?(?:first|last|most|a|\d+|two|three|four|five|six)|most|mostly|usually|often|in the end|at the end|overall|on average)\b/i;
+/** "Both shops", "all four classes", "every room": said of each row. */
+const EACH_ROW = (f: Field, s: string): boolean => { const m = new RegExp(`\\b(?:both|all|every|each)(?:\\s+(?:of\\s+)?(?:the\\s+|our\\s+)?(?:(?:${SOME})\\s+)?([a-z]+))?`, "i").exec(s), kinds = wordsOf(`${f.p.rowsAre} ${f.p.rowIs}`).filter((w) => !w.small); return !!m && (/^both/i.test(m[0]) && f.rows.length === 2 || !!m[1] && wordsOf(m[1]).some((x) => kinds.some((k) => same(x, k)))); };
+const NTH: Record<string, number> = book({ first: 1, top: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, last: -1, bottom: -1 }), NTHS = Object.keys(NTH).join("|"), CONTROL = /^(?:no|not|without|none|never|untreated|unfed|plain|bare|control)\b|\bcontrol\b/i;
+/** "Came second to compost", "finished last", "went from third to first", "led until June": where it stood among the rest. */
+function standing(q: Asked): string | null {
+  const { f, c } = q, s = c.s; if (f.shape === "cloud" || f.rows.length < 2 || NOT.test(s) || /\bjoint\b|\bequal\b|\btied\b/i.test(s)) return null;
+  const low = f.good < 0 || f.good === 0 && (f.sort === "time" || f.sort === "cost" || f.sort === "place"), ways: (1 | -1)[] = f.good > 0 || !low && (f.count || f.unit === "%") ? [1] : [1, -1];
+  // Its place on one column, counted from one end, among all the rows or among those that aren't the control.
+  const at = (v: (number | null)[], i: number, k: number, way: 1 | -1, I: number[]): boolean | null => { const x = v[i]; if (x === null || x === undefined || !I.includes(i)) return null; const l = I.map((z) => v[z]).filter((z): z is number => z !== null && z !== undefined), over = l.filter((z) => (z - x) * way > 0 && !close(z, x)).length, same1 = l.filter((z) => close(z, x)).length, want = k < 0 ? l.length : k; return want > over && want <= over + same1; };
+  const sets = (i: number) => { const all = every(f), some = all.filter((z) => !CONTROL.test(f.rows[z]!)); return some.length > 1 && some.length < all.length && some.includes(i) ? [all, some] : [all]; };
+  const from = f.shape === "lines" || f.shape === "pairs" ? new RegExp(`\\bfrom\\s+(${NTHS})(?:\\s+place)?\\s+to\\s+(${NTHS})\\b`, "i").exec(s) : null, S0 = from ? about(q, from.index) : [];
+  if (from && S0.length === 1 && f.rows.length > 2) { const i = S0[0]!, [a, b] = [NTH[from[1]!.toLowerCase()]!, NTH[from[2]!.toLowerCase()]!], n = wide(f), end = c.pts.at(-1) ?? n - 1, starts = c.pts.length > 1 ? [c.pts[0]!] : [0, Math.max(0, end - 1)], ok = ways.some((w) => sets(i).some((I) => starts.some((x) => at(col(f, x), i, a, w, I) !== false) && at(col(f, end), i, b, w, I) !== false)); return ok ? null : `${f.rows[i]!} didn't go from ${from[1]!.toLowerCase()} to ${from[2]!.toLowerCase()}`; }
+  const t = f.rows.length > 2 ? new RegExp(`\\b(?:came|comes?|finish(?:ed|es)|ranked|ranks|placed)\\s+(?:in\\s+)?(${NTHS})\\b(?=\\s*(?:$|[,.;:)${PT}]|(?:place|overall|of|in|at|on|for|by|after|before|when|with|to|behind)\\b))`, "i").exec(s) : null, S = t ? about(q, t.index) : [];
+  if (t && S.length === 1) {
+    const i = S[0]!, k = NTH[t[1]!.toLowerCase()]!, B = new RegExp(`^\\s+(?:to|behind)\\s+(?:the\\s+)?(?=${ROW})`, "i").test(s.slice(t.index + t[0].length)) ? c.ents.find((e) => e.of === "row" && e.at >= t.index + t[0].length)?.ks ?? [] : [], J = c.pts.length ? c.pts : col(f, 0).length ? f.V[0]!.map((_, j) => j) : [], cols = [...J.map((j) => col(f, j)), ...(J.length > 1 ? [f.V.map((r) => mean(J.map((j) => r[j])))] : [])];
+    const ok = cols.some((v) => ways.some((w) => sets(i).some((I) => at(v, i, k, w, I) !== false && (B.length !== 1 || k < 2 || at(v, B[0]!, k - 1, w, I) !== false)))); return ok ? null : `${f.rows[i]!} didn't come ${t[1]!.toLowerCase()}${B.length === 1 ? ` to ${f.rows[B[0]!]!}` : ""}`;
+  }
+  // "The cafe led until June".
+  const led = f.shape === "lines" && wide(f) > 2 ? /\b(?:led|leads|(?:was|were|stayed|kept|remained)\s+(?:always\s+|still\s+)?(?:in front|ahead|in the lead))\b(?!\s+(?:to|by|of the)\b)/i.exec(s) : null, L = led ? about(q, led.index) : []; if (!led || L.length !== 1) return null;
+  const i = L[0]!, rest = s.slice(led.index + led[0].length), one = c.ents.find((e) => e.of === "row" && e.at >= led.index + led[0].length && /^\s*of\s+(?:the\s+)?$/i.test(s.slice(led.index + led[0].length, e.at)))?.ks, n = wide(f), p = c.pts[0], till = p !== undefined && /\b(?:until|till|up to|before)\b/i.test(rest), since = p !== undefined && /\b(?:from|since|after)\b/i.test(rest), all = c.pts.length === 0 && /\b(?:all|every|each|whole|entire|throughout|always|start to finish)\b/i.test(`${led[0]} ${rest}`) || /\balways\s+$/i.test(s.slice(0, led.index)), J = till ? f.pts.map((_, j) => j).slice(0, p) : since ? f.pts.map((_, j) => j).slice(p) : c.pts.length ? c.pts : all ? f.pts.map((_, j) => j) : [];
+  if (!J.length || J.length === n && !all && !since) return null; const front = (j: number, w: 1 | -1, k: number) => { const x = f.V[i]![j], o = (one ?? every(f)).filter((z) => z !== i).map((z) => f.V[z]![j]); return x === null || x === undefined || o.every((z) => z === null || z === undefined || (x - z) * w > 0 || close(x, z)) || k < 0; };
+  return ways.some((w) => J.every((j) => front(j, w, 1))) ? null : `${f.rows[i]!} wasn't in front there`;
+}
+/** The words name what was counted and not the whole it is of: "yeses", of people asked. */
+const ofPart = (f: Field, w: string): boolean => meets(wordsOf(f.p.across[0]?.name ?? ""), w) && !meets(wordsOf(f.p.across[1]?.name ?? ""), w);
+/** "Heart rate fell by 3 bpm on Wednesdays", when it fell by 8. */
+function stepBy(q: Asked): string | null {
+  const { f, c, d } = q, s = c.s, v = d.filter((x) => x.verb).at(-1); if (!v || f.shape !== "pairs" && f.shape !== "lines" || wide(f) < 2 || negated(c, v.at) || /\bthan\b|\beach\b|\bevery\b|\ba (?:day|week|month|year|time)\b|\bper\b|\btotal\b|\bbetween\b/i.test(s)) return null;
+  const m = /^\s+(?:[a-z]+\s+){0,2}?by\s+(?:(about|around|nearly|almost|roughly|over|more than|just under|just over|only|just)\s+)?/i.exec(s.slice(v.end)); if (!m) return null; const from = v.end + m[0].length, w = written(s).find((x) => x.at - from >= 0 && x.at - from < 2 && /\d/.test(x.text)); if (!w || w.unit && f.unit && w.unit !== "%" && w.unit !== "points" && !sameUnit(w.unit, f.unit)) return null; const after = nounAt(s, w.end); if (!w.unit && f.unit && after && !meets(f.known, after)) return null;
+  const S = c.rows.length ? c.rows : q.rows.length ? q.rows : f.rows.length === 1 ? [0] : []; if (S.length !== 1) return null; const r = f.V[S[0]!]!, n = r.length, ends1 = c.pts.length > 1 ? [[c.pts[0]!, c.pts.at(-1)!]] : c.pts.length === 1 ? [[0, c.pts[0]!], [c.pts[0]! - 1, c.pts[0]!], [c.pts[0]!, n - 1], [0, n - 1]] : [[0, n - 1], ...r.map((_, j) => [j - 1, j]), ...r.map((_, j) => [0, j]), ...r.map((_, j) => [j, n - 1])];
+  const slack = m[1] && !/only|just$/i.test(m[1]) ? 0.12 : 0, is = (got: number) => Math.abs(got - Math.abs(w.v)) <= Math.max(0.5 * 10 ** -w.dp + 1e-9, slack * Math.abs(w.v)), l = ends1.flatMap(([a, b]) => { const x = r[a!], y = r[b!]; return a === undefined || a < 0 || a === b || x === null || y === null || x === undefined || y === undefined ? [] : [Math.abs(y - x), ...(x ? [Math.abs((100 * (y - x)) / x)] : [])]; }); if (!l.length || l.some(is)) return null;
+  const whole = change(f, S[0]!); return whole === null ? null : `${f.rows[S[0]!]!} changed by ${Math.abs(whole).toFixed(Math.max(0, ...f.p.rows[S[0]!]!.cells.map((x) => x?.dp ?? 0)))}`;
+}
+/** "18 of 24 finished in the canteen" with another room's count, "everyone in the hall finished" when some didn't. */
+function ofShare(q: Asked): string | null {
+  const { f, c } = q, s = c.s, /* "up from 9" isn't the row "Up to 5" */ named1 = [...new Set(c.ents.filter((e) => e.of === "row" && /[a-z]{3}|\d/i.test(q.m.raw.slice(c.at + e.at, c.at + e.end))).flatMap((e) => e.ks))]; if (f.shape !== "shares" || !f.P || named1.length !== 1) return null; const i = named1[0]!, [part, whole] = [f.P[i]![0], f.P[i]![1]]; if (part === null || part === undefined || whole === null || whole === undefined) return null;
+  const two = /(?<![\d.,])(\d[\d,]*)\s+(?:out\s+)?of\s+(?:the\s+|all\s+)?(\d[\d,]*)(?![\d.,]*\d|\s*%)/i.exec(s); if (two && !NOT.test(s)) { const [a, b] = [two[1]!, two[2]!].map((x) => Number(x.replace(/,/g, ""))) as [number, number]; if (!(close(a, part) && close(b, whole)) && !(close(a, whole - part) && close(b, whole)) && f.P.some((r, k) => k !== i && r[0] === a && r[1] === b)) return `${two[0]} isn't ${f.rows[i]!}`; }
+  const fold = FOLD.map(([re, x]) => ({ at: re.exec(s), x })).find((x) => x.at && /times|twice|half|\bthe\b|\bas\b/i.test(x.at[0])), A = fold ? q.m.ents.filter((e) => e.of === "row" && e.end <= c.at + fold.at!.index).at(-1)?.ks : undefined, B = fold ? c.ents.find((e) => e.of === "row" && e.at >= fold.at!.index + fold.at![0].length)?.ks : undefined;
+  if (fold && A?.length === 1 && B?.length === 1 && A[0] !== B[0] && !NOT.test(s) && !/\bmore than\s+$|\bover\s+$|\bless than\s+$|\bunder\s+$/i.test(s.slice(0, fold.at!.index))) { const l = [f.V[A[0]!]![0]! / f.V[B[0]!]![0]!, f.P[A[0]!]![0]! / f.P[B[0]!]![0]!, f.P[A[0]!]![1]! / f.P[B[0]!]![1]!].filter(Number.isFinite); if (l.length && !l.some((x) => Math.abs(x / fold.x - 1) <= 0.22 || Math.abs(1 / x / fold.x - 1) <= 0.22 && fold.x > 1 && /\b(?:less|fewer|lower|smaller)\b/i.test(s))) return `${f.rows[A[0]!]!} is ${l[0]!.toFixed(1)} times ${f.rows[B[0]!]!}`; }
+  const body = /\b(?:(everyone|everybody|all of them)|(?:nobody|no one|no-one|none of them))\b(?!\s+else)/i.exec(s), did = wordsOf(`${f.p.across[0]?.name ?? ""} ${f.p.measure}`).filter((w) => !w.small && w.n === undefined), rest = body ? wordsOf(s.slice(body.index + body[0].length)) : [];
+  if (body && !/\bnot\b|n't\b|\b(?:nearly|almost)\b/i.test(s) && rest.some((x) => did.some((k) => same(x, k)))) return body[1] ? (part === whole ? null : `${part} of ${whole} did`) : part === 0 ? null : `${part} did`; return null;
+}
 const BAR = new RegExp(`^\\s*,?\\s*(?:but|except|bar|save|apart from)\\s+(?:for\\s+|on\\s+)?(?:the\\s+)?(?:one|two|three|first|last|${PT})`, "i");
 /** "Every day", "on all four days", "always", "never", "week after week": one place that says otherwise is enough. */
 function throughout(q: Asked): string | null {
   const { f, c, d } = q, n = wide(f); if (f.shape !== "lines" || n < 3 || c.pts.length) return null;
   const s = c.s, names = placesOf(f), here = (w?: string) => !!w && wordsOf(w).some((x) => names.some((o) => same(o, x))), last = f.p.across.at(-1)?.at;
-  const each = /\b(?:every|each)\s+(?:single\s+)?([a-z]+)\b/i.exec(s), all = new RegExp(`\\ball\\s+(?:of\\s+)?(?:the\\s+)?(${SOME})\\s+([a-z]+)\\b`, "i").exec(s), run = /\b([a-z]+)\s+(?:after|by)\s+\1\b/i.exec(s), never = /\b(?:never|at no (?:point|time))\b/i.exec(s), always = /\b(?:always|throughout|the whole time|all the way (?:along|through)|stay(?:s|ed)?|remain(?:s|ed)?|kept)\b/i.exec(s), count1 = num(all?.[1]);
+  const each = /\b(?:every|each)\s+(?:single\s+)?([a-z]+)\b/i.exec(s), all = new RegExp(`\\ball\\s+(?:of\\s+)?(?:the\\s+)?(${SOME})\\s+([a-z]+)\\b`, "i").exec(s), run = /\b([a-z]+)\s+(?:after|by)\s+\1\b/i.exec(s), never = /\b(?:never|at no (?:point|time))\b/i.exec(s), always = /\b(?:always|throughout|(?:all|the whole|the entire)\s+(?:day|week|month|term|season|year|spring|summer|autumn|winter|time|way)|from start to finish|all the way (?:along|through)|stay(?:s|ed)?|remain(?:s|ed)?|kept)\b/i.exec(s), count1 = num(all?.[1]);
   const hit = here(each?.[1]) ? each : all && count1 !== undefined && (count1 === n || count1 === last) && here(all[2]) ? all : here(run?.[1]) ? run : never ?? always; if (!hit) return null;
   const rest = `${s.slice(0, hit.index)} ${s.slice(hit.index + hit[0].length)}`; if (PARTLY.test(rest.replace(/\b(?:for|on|over|in|at)\s+all\b/i, " ")) || NOT.test(rest.replace(/\bnever\b/gi, " ")) || MIGHT.test(rest) || BAR.test(q.m.s.slice(c.at + s.length))) return null;
   const S = c.rows.length ? c.rows : q.rows.length ? q.rows : f.rows.length === 1 ? [0] : [], where = (j: number) => `at ${f.pts[j]!}`, seen = (is: (i: number, j: number) => boolean | null): [number, number] | null => { for (const i of S) for (let j = 0; j < n; j++) if (is(i, j) === false) return [i, j]; return null; };
@@ -268,6 +312,8 @@ function nobody({ f, c, rows, own }: Asked): string | null {
   const t = f.shape === "lines" || f.shape === "pairs" ? new RegExp(`\\b(?:nobody|no one|no-one|none|no (?:people|pupils|students|players|visitors|patients))\\s+(?=${PT})`, "i").exec(c.s) : null, e = t ? c.ents.find((x) => x.of === "pt" && x.at === t.index + t[0].length) : undefined; if (!e || !f.count && f.unit !== "%") return null;
   const v = (own ? rows : every(f)).flatMap((i) => e.ks.map((j) => f.V[i]![j])).filter((x): x is number => x !== null && x !== undefined); return v.length && v.every((x) => x > 0) ? `${Math.min(...v)} did` : null;
 }
+/** "In every class but 7C": the ones left out by name. */
+const BARRED = (q: Asked): number[] => { const end = q.c.at + q.c.s.length, m = /^\s*,?\s*(?:but|except|bar|save|apart from)\s+(?:for\s+|in\s+|on\s+|at\s+)?(?:the\s+)?/i.exec(q.m.s.slice(end)), e = m ? q.m.ents.find((x) => x.of === "row" && x.at === end + m[0].length) : undefined; return e?.ks ?? []; };
 /** "Four of seven rose", "all four rooms", "only two", "no stall", "13 of 16 dogs". */
 function howMany(q: Asked): string | null {
   const { f, c } = q; if (f.rows.length < 2 || f.shape === "cloud" || f.shape === "shares") return null; const N = f.rows.length, s = c.s, does = doing(q); if (!does.length) return null;
@@ -278,7 +324,7 @@ function howMany(q: Asked): string | null {
   else {
     const all = new RegExp(`\\b(?:all|every one of|each of|both)(?:\\s+(?:the|our|of the))?(?:\\s+(${SOME}))?\\b`, "i").exec(s), ev = /\b(?:every|each)\s+([a-z-]+)/i.exec(s), no = /\b(?:no|none of(?: the)?|not one)\s+([a-z-]+)/i.exec(s), few = new RegExp(`\\b(${SOME})\\s+((?:[a-z-]+\\s+){0,3}[a-z-]+)`, "gi"), body = FOLK.test(`${f.p.rowIs} ${f.p.rowsAre}`) ? /\b(?:(everyone|everybody|each of them|they all|all of them)|(?:nobody|no one|no-one|none of them))\b(?! else)/i.exec(s) : null;
     if (all && (all[1] ? theirs(s.slice(all.index + all[0].length)) || [N, read, set.length].includes(num(all[1])!) : /both/i.test(all[0]) ? N === 2 && !c.pts.length : theirs(s.slice(all.index + all[0].length)))) { want = all[1] ? num(all[1]) : read; whole = want ?? 0; how = all[0]; }
-    else if (ev && theirs(ev[1]!) && !HELD.test(s.slice(0, ev.index))) { want = read; whole = read; how = ev[0]; } else if (no && theirs(no[1]!)) { want = 0; how = no[0]; } else if (body) { want = whole = body[1] ? read : 0; how = body[0]; }
+    else if (ev && theirs(ev[1]!) && !HELD.test(s.slice(0, ev.index))) { const out = BARRED(q); if (out.length) { const ok = does.some((d) => out.every((i) => d.is(i) !== true) && set.every((i) => out.includes(i) || d.is(i) !== false)); return ok ? null : `${named(f, out)} ${isnt(out)} the only one`; } want = read; whole = read; how = ev[0]; } else if (no && theirs(no[1]!)) { want = 0; how = no[0]; } else if (body) { want = whole = body[1] ? read : 0; how = body[0]; }
     else for (const x of s.matchAll(few)) { const n = num(x[1]); if (n === undefined || n > N || !theirs(x[2]!) || /\b(?:over|under|after|for|by|in|about|first|last|than|at|with|of|the|these|those|our)\s+$/i.test(s.slice(0, x.index)) || /[\d.,%£]$/.test(s.slice(0, x.index).trimEnd())) continue; want = n; how = x[0]; break; }
   }
   const bare1 = want === undefined ? new RegExp(`^\\s*,?\\s*(?:and|but|while)?\\s*(${SOME})\\s+$`, "i").exec(s.slice(0, q.d.find((x) => x.verb)?.at ?? 0)) : null; if (bare1) { want = num(bare1[1]); how = bare1[0]; }
@@ -403,7 +449,7 @@ function times(q: Asked): string | null {
 /** "Tarrowgate overtook Hobbin from FY2023". */
 function passed({ f, c }: Asked): string | null {
   const t = /\b(?:overtook|overtakes?|passed|went past|pulled ahead of|moved ahead of|caught)\b/i.exec(c.s); if (!t || f.shape !== "lines" || NOT.test(c.s)) return null; const A = c.ents.filter((e) => e.of === "row" && e.end <= t.index).flatMap((e) => e.ks), B = c.ents.filter((e) => e.of === "row" && e.at >= t.index).flatMap((e) => e.ks); if (A.length !== 1 || B.length !== 1) return null;
-  const a = f.V[A[0]!]!, b = f.V[B[0]!]!, ahead = a.map((x, j) => (x === null || b[j] === null || b[j] === undefined ? null : Math.sign(x - b[j]!))), cross = ahead.flatMap((s, j) => { const was = ahead.slice(0, j).filter((x) => x !== null && x !== 0).at(-1); return s && was && s !== was ? [{ j, way: s }] : []; }), low = f.sort === "time" || f.sort === "cost" || f.sort === "place"; return cross.some((x) => (low || x.way > 0) && (!c.pts.length || c.pts.includes(x.j))) ? null : `${f.rows[A[0]!]} didn't pass ${f.rows[B[0]!]} there`;
+  const a = f.V[A[0]!]!, b = f.V[B[0]!]!, ahead = a.map((x, j) => (x === null || b[j] === null || b[j] === undefined ? null : Math.sign(x - b[j]!))), cross = ahead.flatMap((s, j) => { const was = ahead.slice(0, j).filter((x) => x !== null && x !== 0).at(-1); return s && was && s !== was ? [{ j, way: s }] : []; }), low = f.good <= 0 && (f.sort === "time" || f.sort === "cost" || f.sort === "place"); return cross.some((x) => (low || x.way > 0) && (!c.pts.length || c.pts.includes(x.j))) ? null : `${f.rows[A[0]!]} didn't pass ${f.rows[B[0]!]} there`;
 }
 /** "Power peaked at 60 degrees", "It won the last race", "back to normal five minutes later". */
 function peak(q: Asked): string | null {
