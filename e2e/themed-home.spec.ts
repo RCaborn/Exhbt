@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { figureIn, byFigures, resultOf } from "../lib/figures";
+import { byFigures, countedBy, figureIn, resultOf } from "../lib/figures";
 import { hyphenated, isLatin, nameRun, runs, wallName } from "../lib/name-fit";
 import { LETTERS, LETTER_WIDTHS } from "../lib/name-widths";
 import { initialsOf } from "../lib/portfolio-profile";
@@ -83,6 +83,8 @@ test.describe("The number a project leads with", () => {
   test("a graph that picks out one bar gives that bar's value, unless it is shown as an index", () => {
     const chart = { kind: "bar" as const, title: "Typical error", highlight: 1, rows: [{ label: "Usual way", value: 0.038 }, { label: "New way", value: 0.019 }] };
     expect(resultOf({ title: "Galaxies", summary: "Half the error.", chart })).toBe("0.019");
+    expect(countedBy(chart)).toBe("Typical error: New way");
+    expect(countedBy({ ...chart, title: "Markets ending in cooperation (%)", unit: "%" })).toBe("Markets ending in cooperation: New way");
     expect(resultOf({ title: "Galaxies", summary: "Half the error.", chart: { ...chart, protect: "index" } })).toBeNull();
     expect(resultOf({ title: "Galaxies", summary: "Half the error.", chart: { ...chart, highlight: undefined } })).toBeNull();
   });
@@ -90,6 +92,8 @@ test.describe("The number a project leads with", () => {
   test("a before and after graph of one measure gives its own change; a protected one gives only what it shows", () => {
     const chart = { kind: "beforeAfter" as const, title: "Uncovered shifts", beforeLabel: "Before", afterLabel: "After", lowerIsBetter: true, rows: [{ label: "Shifts", before: 8, after: 2 }] };
     expect(resultOf({ title: "Shift Swap", summary: "", chart })).toBe("−75%");
+    expect(countedBy(chart)).toBe("Uncovered shifts: 8 to 2");
+    expect(countedBy({ ...chart, protect: "change" })).toBe("Uncovered shifts");
     expect(resultOf({ title: "Shift Swap", summary: "", chart: { ...chart, protect: "change" } })).toBe("−75%");
     expect(resultOf({ title: "Shift Swap", summary: "", chart: { ...chart, rows: [...chart.rows, { label: "Swaps", before: 1, after: 3 }] } })).toBeNull();
   });

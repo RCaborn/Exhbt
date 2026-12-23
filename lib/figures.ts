@@ -49,6 +49,18 @@ export function resultOf({ title, summary, chart }: { title: string; summary: st
   return said(ended?.at === 0 ? ended.text : null) ?? said(figureIn(summary)?.text) ?? said(chart && (changeOn(chart) ?? pickedOn(chart)));
 }
 
+/**
+ * What a number read off a graph counts, in the graph's own words: "Typical error: New way", "Uncovered shifts: 8 to 2". A
+ * project's page prints it beside a number the person's summary doesn't say, so none stands there unexplained.
+ */
+export function countedBy(raw: Chart): string {
+  const c = displayed(raw);
+  const named = c.title.trim().replace(/\s*\([^()]*\)$/, "");
+  const bar = c.kind === "bar" && c.highlight !== undefined ? c.rows[c.highlight]?.label.trim() : "";
+  const change = c.kind === "beforeAfter" && !c.protect && c.rows[0] ? `${fmtValue(c.rows[0].before, c.unit)} to ${fmtValue(c.rows[0].after, c.unit)}` : "";
+  return [named, bar || change].filter(Boolean).join(": ");
+}
+
 /** The change a before and after graph prints beside its one row (components/exhbt/BeforeAfterChart.tsx). */
 function changeOn(raw: Chart): string | null {
   const c = displayed(raw);
