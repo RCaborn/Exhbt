@@ -411,7 +411,7 @@ export const PICK_RULES = `- graph: the one graph that proves the main finding, 
   - note: at most ${PLOT_LIMITS.noteWords} words joined to the marked value, such as "{F7} small planets only the tuned filter found". "" if the title already says it.
   - tested: at most ${PLOT_LIMITS.testedWords} words on how it was tested, only from the material: how many were measured, compared with what.
   - line: at most ${PLOT_LIMITS.nameWords} words, no digits, naming the card's G1, such as "New rota starts".
-  - names: plain names for the x column, each y column, the by column (each only if used), then what one row is, in that order. At most ${PLOT_LIMITS.nameWords} words each, with the unit, such as ["Rain, mm", "People", "session"]. For "few", one for each number in y.
+  - names: plain names, in order, for the x column, each y column, the by column (each only if used), then what one row is. At most ${PLOT_LIMITS.nameWords} words each, with the unit, such as ["Rain, mm", "People", "session"]. For "few": the numbers in y's order, then what is measured, then what one row is.
   - Do no sums. If a number has no id, choose another or leave the note empty.`;
 
 /* ------------------------------------------------------------------------------------------ */

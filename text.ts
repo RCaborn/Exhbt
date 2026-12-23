@@ -185,8 +185,10 @@ const AIM = new RegExp(`\\b(${LEAST}|design strength|target|limit|threshold|goal
 export const isLeast = (s: Said) => s.where.some((w) => new RegExp(`\\b(?:${LEAST})\\b[^.;]{0,40}?${s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(w.text));
 /** A number the work is measured against: "a 28 day cube strength of 40 N/mm²", "the accepted 9.81". */
 export const isAim = (s: Said) => !!s.unit && s.unit !== "points" && s.unit !== "%" && aimed(s);
+/** A percentage is a limit only where the write-up calls it one: "a target of 95%", "the 5% limit". */
+const shareAim = (s: Said) => { const n = s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), w = "(?:target|limit|threshold|goal|pass mark|benchmark|standard|maximum|minimum)"; return s.where.some((q) => new RegExp(`\\b${w}\\b(?: \\w+){0,3} (?<![\\d.])${n} ?(?:%|per ?cent)|(?<![\\d.])${n} ?(?:%|per ?cent) (?:\\w+ )?${w}\\b`, "i").test(q.text)); };
 /** The same for a scale with no unit, "the safe limit of pH 4.6": only when the column's own name stands before the number. */
-export const isAimOf = (s: Said, col: string, unit?: string) => (unit ? s.unit === unit && isAim(s) : !s.unit && s.figs > 0 && s.where.some((w) => new RegExp(`\\b${col.replace(/[^\w ]/g, ".")}\\s+(?:of\\s+)?${s.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d.]*\\d)`, "i").test(w.text)) && aimed(s));
+export const isAimOf = (s: Said, col: string, unit?: string) => (unit === "%" ? s.unit === "%" && s.of === undefined && shareAim(s) && aimed(s) : unit ? s.unit === unit && isAim(s) : !s.unit && s.figs > 0 && s.where.some((w) => new RegExp(`\\b${col.replace(/[^\w ]/g, ".")}\\s+(?:of\\s+)?${s.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d.]*\\d)`, "i").test(w.text)) && aimed(s));
 /** "28 kN the design asks for", "the standard allows 40 dB": a level set by something that isn't called a target. */
 const SETTER = "design|standard|code|brief|guidance|guideline|manual|specification|spec|rule|law|council|supplier|maker|recipe";
 const asked = (s: Said, w: Sentence): string | null => {

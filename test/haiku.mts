@@ -72,7 +72,7 @@ const WANT2: Record<string, Want2> = {
   "09": { origin: "ai", form: "dated", title: "5 of 9 school events bunched after the Ellery Mill fire", mark: /where they bunch/, sees: [/9 events/] },
   "10": { origin: "ai-repaired", form: "shares", title: "The new panel: 5 of 6 found the hours within ten seconds", mark: /New signs/, sees: [/Old window/, /of 6/] },
   "11": { origin: "ai", form: "shares", title: "Late claims let in rose to 44% after Saltmere", mark: /after Saltmere/, sees: [/of 18/] },
-  "12": { origin: "ai-repaired", form: "cloud", title: "Long axis against distance from west end", sees: [/for each 100 m/, /Long axis, mm/], never: [/correlation/i, /for each m\b/], lost: /correlation/ },
+  "12": { origin: "ai-repaired", form: "cloud", title: "Long axis and distance from west end", sees: [/for each 100 m/, /Long axis, mm/], never: [/correlation/i, /for each m\b/], lost: /correlation/ },
 };
 for (const [nn, w] of Object.entries(WANT2)) {
   const m = await load(nn), q = asShown(nn, m, real2[nn]), o = choose(m, q), r = o.graph!.recipe, more = show(o);

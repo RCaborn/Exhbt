@@ -12,7 +12,7 @@ const WANT: Record<string, [string, string, string[]]> = {
   c: ["marks", "VO2 post minus pre for each runner", ["16 of 18"]], // each runner's own change
   d: ["marks", "Electricity before and after Jan 2024", ["211 kWh", "165 kWh"]],
   e: ["marks", "Height gain by feed", ["13.5 cm", "18.8 cm"]], // "None" is the control, not a gap
-  f: ["cloud", "Sleep against evening screen", ["−0.77"]], // what was set goes across
+  f: ["cloud", "Sleep and evening screen", ["−0.77"]], // what was set goes across
   g: ["time", "Gate count by date", ["605", "341"]], // a stretch, never "then"
   i: ["time", "Hove shop and Lewes shop by month", ["£3,343", "£3,771"]], // two columns, a line each
   j: ["nothing", "Words recalled by condition", ["60.4%", "60.9%"]], // the write-up says so, and the rows agree
