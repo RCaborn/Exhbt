@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { readGiven } from "@/lib/start/given";
 import { inAppBrowser } from "@/lib/start/in-app";
 import { openKeep, seenThisVisit } from "@/lib/start/keep";
 import { holdsFiles } from "@/lib/start/keep-files";
@@ -227,6 +228,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       arrived = new URLSearchParams(location.search);
       // Typed before this script had loaded: the letters are in the field and nowhere else.
       const early = document.querySelector<HTMLInputElement>("#start-name")?.value ?? "";
+      const given = readGiven(location.hash);
       const now = new Date();
       const saved = keep.read();
       // Theirs for certain: their account is on the copy, or they came by the link it asked for.
@@ -234,8 +236,14 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       let s = openStart({ saved, who: store.get().who, mine, buildId: crypto.randomUUID(), now, param: arrived.get("step"), sameVisit: seenThisVisit(), inApp: !!inAppBrowser(navigator.userAgent), roadmapJob: known.roadmapJob ?? undefined });
       store.replace(s);
       if (early.trim() && !s.name && s.step === "name") s = store.dispatch({ do: "name", name: early }, false);
+      // Typed on Home or the ads page, so it isn't asked again. What they had here already, or have on their account, stays.
+      else if (given && !s.name && s.step === "name") {
+        s = store.dispatch({ do: "name", name: given.name }, false);
+        if (given.link && !s.who.link) s = store.dispatch({ do: "link", link: given.link, typed: true }, false);
+        s = store.dispatch({ do: "next", now }, false);
+      }
       const to = stepParam(s.step);
-      if (arrived.get("step") !== to || arrived.size > 1) rename(to);
+      if (arrived.get("step") !== to || arrived.size > 1 || given) rename(to);
       sees.name = screenOf(s) === "name";
       if (!sees.name) void loadRest();
       countAccount(store, saved, s.aside === "elsewhere");

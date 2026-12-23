@@ -15,7 +15,9 @@ export function Address({ name = demoOwner.username, on = "page", className = ""
   return (
     <div className={`front-address ${on === "page" ? "glass-bar glass-behind glass-pill " : ""}${className}`.trim()} data-on={on} aria-hidden>
       <span>
-        <b>{name}</b>.{APEX}
+        {/* It takes a second line, here, only when a reader's own text size leaves no room for one. */}
+        <b>{name}</b>
+        <wbr />.{APEX}
       </span>
     </div>
   );
