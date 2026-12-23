@@ -20,9 +20,9 @@ export function ReadGraph({ said, data, views, className, style, children }: { s
     let stop: (() => void) | undefined;
     let gone = false;
     let asked = false;
-    let last: Event;
+    let last: Event | undefined;
     const start = (e: Event) => {
-      last = e; // what the hand did last while the code was on its way is what is answered
+      if (e.type !== "focus") last = e; // what the hand did last while the code was on its way is what is answered
       if (asked) return;
       asked = true;
       import("./feel").then(
