@@ -357,8 +357,10 @@ for (const look of LOOKS)
       const faint = await page.evaluate(() => {
         const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
         const light = (colours: string[]) => {
-          pen.fillStyle = "#fff", pen.fillRect(0, 0, 1, 1);
-          for (const c of colours) pen.fillStyle = c, pen.fillRect(0, 0, 1, 1);
+          for (const c of ["#fff", ...colours]) {
+            pen.fillStyle = c;
+            pen.fillRect(0, 0, 1, 1);
+          }
           const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number];
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
@@ -370,6 +372,12 @@ for (const look of LOOKS)
         });
       });
       is(`${slug}: the graph's words read on paper`, !faint.length, faint.join("; "));
+      // Some looks draw a ring outside the person's picture, and the sheet's edge must not cut it.
+      const ring = await page.evaluate(() => Math.min(...[...document.querySelectorAll(".st-who .xp-avatar, .st-who .xp-avatar *")].flatMap((e) => {
+        const b = e.getBoundingClientRect(), s = getComputedStyle(e).boxShadow;
+        return [b.left, b.top, ...[...s.matchAll(/(-?[\d.]+)px (-?[\d.]+)px 0px (-?[\d.]+)px(?! inset)/g)].flatMap((m) => [b.left + +m[1]! - +m[3]!, b.top + +m[2]! - +m[3]!])];
+      })));
+      is(`${slug}: the picture's ring is whole`, ring >= 0, String(ring));
       const shut = await page.evaluate(() => [...document.querySelectorAll("[data-story] details")].flatMap((d) => [...d.children].filter((c) => c.tagName !== "SUMMARY" && c.getBoundingClientRect().height < 4).map((c) => c.textContent!.slice(0, 40))));
       is(`${slug}: every word open`, !shut.length, shut.join("; "));
       await page.emulateMedia({ media: null });
