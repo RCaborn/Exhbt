@@ -24,7 +24,8 @@ import { WordBar } from "./WordBar";
  * chrome, in the app's own tokens. Everything it does goes through the store and the hooks: the layout
  * menu, Undo, the word bar, "Things to fix", See as a visitor, the save status, Card and link details, the
  * menu and "Review and publish". Under 48rem the row keeps the way back, the word count, the things to
- * fix, the save status and "Review and publish"; the rest is in the menu.
+ * fix, the save status and "Review and publish"; the rest is in the menu. On the bar's glass a button is bare
+ * (decision 0043): only "Review and publish" is mint, and only a red "thing to fix" has a white ground, to be read.
  */
 export function TopBar(): ReactNode {
   const narrow = useNarrow();
@@ -47,13 +48,14 @@ export function TopBar(): ReactNode {
   };
 
   const visitor = (
-    <Button size="sm" className="xe-tb xe-visitor" label="See as a visitor" aria-pressed={ui.visitor} onClick={() => ui.setVisitor(!ui.visitor)}>
+    <Button variant="ghost" size="sm" className="xe-tb xe-visitor" label="See as a visitor" aria-pressed={ui.visitor} onClick={() => ui.setVisitor(!ui.visitor)}>
       <Eye aria-hidden size={16} strokeWidth={2.25} className="shrink-0" />
       <span className="xe-tb-text">See as a visitor</span>
     </Button>
   );
   const card = (close?: (restoreFocus?: boolean) => void) => (
     <Button
+      variant="ghost"
       size="sm"
       className="xe-tb xe-card-button"
       label="Card and link details"
@@ -69,7 +71,7 @@ export function TopBar(): ReactNode {
 
   return (
     <>
-    <header className="xe-topbar" data-topbar>
+    <header className="xe-topbar glass-bar glass-behind glass-top" data-topbar>
       <div className="xe-topbar-row">
         <Link href={back.href} className="xe-back" aria-label={back.text} onClick={env.portfolioFirst ? waitThenGo : undefined}>
           <ArrowLeft aria-hidden size={16} strokeWidth={2.25} />
@@ -108,7 +110,7 @@ export function TopBar(): ReactNode {
           }
         />
         {/* "Review" on Free while nobody can pay, where nobody can publish (review-name.ts). */}
-        <Button variant="primary" size="sm" className="xe-tb xe-publish" onClick={() => ui.open("publish")}>
+        <Button variant="primary" size="sm" className="xe-tb xe-publish glass-mint" onClick={() => ui.open("publish")}>
           {reviewName(env)}
         </Button>
       </div>

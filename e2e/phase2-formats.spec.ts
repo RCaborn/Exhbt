@@ -515,6 +515,24 @@ test.describe("The gallery page", () => {
     }
   });
 
+  test("the zoom chip is glass in the look's own card colour, and flat on a touch screen", async ({ page, browser }) => {
+    const paint = (p: Page) => p.locator(".xp-zoom-chip").first().evaluate((el) => {
+      const s = getComputedStyle(el);
+      return [s.getPropertyValue("backdrop-filter") || s.getPropertyValue("-webkit-backdrop-filter"), s.backgroundColor, s.color];
+    });
+    const u = await seed(page);
+    await page.goto(`/p/${u}/freshers-campaign`);
+    expect(await paint(page)).toEqual(["blur(9px) saturate(1.7)", "color(srgb 1 1 1 / 0.68)", "rgb(14, 15, 18)"]);
+    const touch = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+    const phone = await touch.newPage();
+    await phone.goto(`/p/${u}/freshers-campaign`);
+    expect(await paint(phone)).toEqual(["none", "color(srgb 1 1 1 / 0.92)", "rgb(14, 15, 18)"]);
+    await touch.close();
+    const dark = await seed(page, "night");
+    await page.goto(`/p/${dark}/freshers-campaign`);
+    expect((await paint(page))[2]).toBe("rgb(255, 255, 255)");
+  });
+
   test("it prints on one A4 page, and the zoom chips and dialog stay out of the print", async ({ page }) => {
     const u = await seed(page);
     await page.goto(`/p/${u}/freshers-campaign`);

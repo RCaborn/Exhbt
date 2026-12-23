@@ -326,6 +326,29 @@ async function openReorder(page: Page): Promise<Locator> {
   return s;
 }
 
+test("on a finger's screen the tools on the page have no blur, so no more than three pieces of glass show at once", async ({ page }) => {
+  await openEditor(page, fresh(FULL, "ph-glass"));
+  const blurs = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("*")].flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || r.bottom <= 0 || r.top >= innerHeight) return [];
+        return [null, "::before"].flatMap((p) => {
+          const s = getComputedStyle(el, p);
+          const b = s.getPropertyValue("backdrop-filter") || s.getPropertyValue("-webkit-backdrop-filter");
+          return b && b !== "none" && (!p || s.content !== "none") ? [`${el.className}${p ?? ""}`] : [];
+        });
+      }),
+    );
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  expect((await blurs()).length).toBeLessThanOrEqual(3);
+  await frame(page, "work").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+  await expect(tools(page, "work")).toHaveCSS("opacity", "1");
+  const now = await blurs();
+  expect(now.length).toBeLessThanOrEqual(3);
+  expect(now.filter((c) => c.includes("pe-tools"))).toEqual([]);
+});
+
 test.describe("Reorder sections", () => {
   test("a sheet of the sections in order, each with Move up, Move down and a grip; each move has Undo, and Done goes to it", async ({ page }) => {
     await openEditor(page, fresh(FULL, "ph-reorder"));
@@ -341,6 +364,11 @@ test.describe("Reorder sections", () => {
       const bb = (await b.boundingBox())!;
       expect(Math.min(bb.width, bb.height), (await b.getAttribute("aria-label")) ?? "a button").toBeGreaterThanOrEqual(43.5);
     }
+    // The list goes under the sheet's head and foot, which are glass; the rows are solid.
+    for (const part of [".pe-sheet-head", ".pe-sheet-foot"]) expect(await s.locator(part).evaluate((el) => getComputedStyle(el, "::before").backdropFilter), part).toMatch(/blur\(/);
+    await expect(rows.first()).toHaveCSS("backdrop-filter", "none");
+    const foot = (await s.locator(".pe-sheet-foot").boundingBox())!;
+    expect(foot.y + foot.height, "the foot is at the sheet's end").toBeCloseTo(r.y + r.height, 0);
     // The first cannot go up.
     await expect(rows.first().locator('[data-move="up"]')).toBeDisabled();
 
@@ -459,8 +487,8 @@ test.describe("The bar on a phone", () => {
           .map((n) => n.getAttribute("aria-label") ?? n.textContent),
       );
       expect(out, `at ${width}`).toEqual([]);
+      await expect.poll(async () => (await pastEdge(page)).editor, `at ${width}: what reaches past the edge`).toEqual([]);
       const wide = await pastEdge(page);
-      expect(wide.editor, `at ${width}: what reaches past the edge`).toEqual([]);
       if (width > 320 || !wide.header) expect(wide.scroll, `no sideways scroll at ${width}`).toBeLessThanOrEqual(width);
       // Only the bar sticks: the site's header scrolls away.
       await page.evaluate(() => window.scrollTo(0, 2000));
@@ -485,8 +513,10 @@ test.describe("Every look at a phone's widths", () => {
       for (const width of [320, 390, 412]) {
         await page.setViewportSize({ width, height: 800 });
         await page.waitForTimeout(150);
+        // The two corner tools are placed again a frame or two after a new width (tools/PartTools.tsx), and a slow machine's
+        // frames in Safari can take longer than that wait.
+        await expect.poll(async () => (await pastEdge(page)).editor, `${look} at ${width}: what reaches past the edge`).toEqual([]);
         const wide = await pastEdge(page);
-        expect(wide.editor, `${look} at ${width}: what reaches past the edge`).toEqual([]);
         if (width > 320 || !wide.header) expect(wide.scroll, `${look} at ${width}: no sideways scroll`).toBeLessThanOrEqual(wide.w);
       }
       await page.setViewportSize({ width: 390, height: 800 });

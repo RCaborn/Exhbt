@@ -81,7 +81,7 @@ const ShellToolbar = memo(function ShellToolbar({ block }: ShellTools) {
   if (!rt?.init) return null;
   return (
     <div className="xe-shell-tools" data-edit-only data-block={block}>
-      <MoreActions block={block} />
+      <MoreActions block={block} look />
     </div>
   );
 });

@@ -96,7 +96,7 @@ export function Popover({
     <div ref={root} className={`xe-pop ${inline ? "xe-pop-inline" : ""} ${className}`.trim()}>
       {trigger({ id, open, toggle: () => (open ? close(true) : setOpen(true)), panelId })}
       {open && (
-        <div ref={panel} id={panelId} tabIndex={-1} {...(region ? { role: "region", "aria-label": region } : {})} className={`xe-pop-panel ${panelClassName}`.trim()}>
+        <div ref={panel} id={panelId} tabIndex={-1} {...(region ? { role: "region", "aria-label": region } : {})} className={`xe-pop-panel glass-panel ${panelClassName}`.trim()}>
           {children({ close })}
         </div>
       )}

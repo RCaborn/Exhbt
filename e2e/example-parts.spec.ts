@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { demoExhbts } from "../lib/exhbt";
 import { chartsOf } from "../lib/exhbt/blocks";
-import { withoutFinish } from "./helpers";
+import { warm, withoutFinish } from "./helpers";
 
 /*
  * The example exhbt beside the list of its parts, on Home and on What is an exhbt (decision 0036). Pointing to a part
@@ -196,6 +196,14 @@ test("on What is an exhbt the list sticks beside the picture, and a row brings i
   }
 });
 
+/** Stacked, the part pointed to rests between the bar and the dock of pills, under neither (decision 0043). */
+const clear = (page: Page) =>
+  page.evaluate(() => {
+    const mark = document.querySelector(".example-mark")!.getBoundingClientRect();
+    const dock = document.querySelector('[role=group][aria-labelledby]')!.closest(".glass-bar")!.getBoundingClientRect();
+    return { bar: mark.top >= document.querySelector(".site-nav")!.getBoundingClientRect().bottom, dock: mark.bottom <= dock.top };
+  });
+
 test.describe("stacked, on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -216,6 +224,7 @@ test.describe("stacked, on a phone", () => {
       return { scrolled: win.scrollTop > 0, inWindow: m.top >= w.top && m.top < w.bottom, onScreen: m.top >= 0 && m.top < innerHeight };
     });
     expect(home).toEqual({ scrolled: true, inWindow: true, onScreen: true });
+    expect(await clear(page)).toEqual({ bar: true, dock: true });
     // What is an exhbt's card is not cropped, so the page comes to the part.
     await ready(page, "/what-is-an-exhbt");
     await page.getByRole("group", { name: "Point to a part" }).getByRole("button", { name: "What I found" }).click();
@@ -223,10 +232,13 @@ test.describe("stacked, on a phone", () => {
     const top = await page.locator(".example-mark").evaluate((m) => m.getBoundingClientRect().top);
     expect(top).toBeGreaterThanOrEqual(0);
     expect(top).toBeLessThan(844);
+    expect(await clear(page)).toEqual({ bar: true, dock: true });
   });
 });
 
 test("scrolled into view, the parts arrive whole and in order and the marks draw; once past, all of it is whole", async ({ page }) => {
+  // Both pages are built first: a development server that builds the second reloads the first.
+  await warm(page, PAGES.map((p) => p.path));
   for (const { path, order } of PAGES) {
     await ready(page, path);
     const frame = page.locator("[data-example-parts]");
@@ -257,6 +269,7 @@ test("scrolled into view, the parts arrive whole and in order and the marks draw
 });
 
 test("the picture is whole in print, under reduced motion, with its end on the screen and once scrolled past", { tag: "@safari" }, async ({ page }) => {
+  await warm(page, PAGES.map((p) => p.path));
   for (const { path, list } of PAGES) {
     await ready(page, path);
     await page.emulateMedia({ media: "print" });

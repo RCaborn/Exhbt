@@ -1,13 +1,14 @@
 "use client";
 
 import "../css/figures.css";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import type { ExtraSlot } from "@/components/portfolio/page-ctx";
 import { chartValues, hasData, type Chart } from "@/lib/exhbt/charts";
 import { useRuntime } from "../context";
 import { labelOf } from "../labels";
 import { useDoc } from "../store";
+import { useFlatUnderBar } from "../under";
 
 /** A graph with no figures in it yet: a new graph (one row of noughts), or one whose every value is still 0. A table, when no cell has words. */
 export function noNumbersYet(c: Chart): boolean {
@@ -31,6 +32,8 @@ export function GraphExtras(props: ExtraSlot): ReactNode {
 
 function GraphOver({ sectionId }: { sectionId: string }) {
   const { uiApi } = useRuntime();
+  const chip = useRef<HTMLButtonElement>(null);
+  useFlatUnderBar(chip);
   const label = useDoc((d) => labelOf(d, sectionId));
   const empty = useDoc((d) => {
     const s = d.sections.find((x) => x.id === sectionId);
@@ -45,7 +48,7 @@ function GraphOver({ sectionId }: { sectionId: string }) {
           Add your numbers
         </span>
       )}
-      <button type="button" className="xe-fig-chip xe-fig-corner" aria-label={`Edit figures: ${label}`}>
+      <button ref={chip} type="button" className="xe-fig-chip xe-fig-corner glass-clear glass-look glass-many" aria-label={`Edit figures: ${label}`}>
         <SlidersHorizontal aria-hidden size={13} strokeWidth={2.25} />
         Edit figures
       </button>

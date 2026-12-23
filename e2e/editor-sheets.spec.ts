@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, pressFocuses, test, type Page } from "./editor-test";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { openBankingDoc } from "../lib/exhbt/sample";
-import { atRest, docNow, field, freshName, jump, openDoc, openNew, READY, readStored, waitSaved } from "./page-editor";
+import { atRest, BLUR, docNow, field, freshName, glassOf, jump, openDoc, openNew, READY, readStored, waitSaved } from "./page-editor";
 import { portfolioHost } from "../lib/hosts";
 import { closePayments } from "./payments-closed";
 import { uniqueBytes } from "./unique-bytes";
@@ -311,6 +311,35 @@ test.describe("every sheet", () => {
   }
 });
 
+test("a sheet's head is glass and stays while its form goes under it, and a control with the focus is never behind it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await openDoc(page, freshName("shglass"), complete());
+  await page.locator(".xe-fig-chip", { hasText: "Edit figures" }).first().click();
+  const s = page.locator(`${READY} dialog[open], dialog[open]`).first();
+  await expect(s).toBeVisible();
+  await atRest(page);
+  const head = s.locator(".xe-sheet-head");
+  expect(await glassOf(head, "::before")).toMatchObject({ blur: BLUR, ground: "rgba(255, 255, 255, 0.74)" });
+  expect(await glassOf(s)).toMatchObject({ blur: "none", ground: "rgb(255, 255, 255)" });
+  const at = (await head.boundingBox())!;
+  await s.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  expect(await s.evaluate((el) => el.scrollTop)).toBeGreaterThan(at.height);
+  expect(await head.boundingBox()).toEqual(at);
+  // Back up the form, as Shift and Tab goes: each control stops clear of the head.
+  const hidden = await s.locator(".xe-sheet-body").evaluate(async (form, foot) => {
+    const out: string[] = [];
+    for (const el of [...form.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea")].reverse()) {
+      el.focus();
+      // Safari scrolls to what has the focus a moment after it moves.
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      if (document.activeElement === el && el.getClientRects().length > 0 && el.getBoundingClientRect().top < foot) out.push(el.getAttribute("aria-label") ?? el.textContent ?? el.tagName);
+    }
+    return out;
+  }, at.y + at.height);
+  expect(hidden).toEqual([]);
+  await page.keyboard.press("Escape");
+});
+
 test.describe("how a sheet arrives", () => {
   /**
    * Opens a sheet as its button does and reads it as it opens, before its first frame is drawn: what is moving on it,
@@ -453,6 +482,18 @@ test.afterEach(async ({ page }) => {
   await expect(page.locator(READY)).toBeAttached();
 });
 
+test("over the page, with no sheet open, the same question is a panel of glass that takes no focus", async ({ page }) => {
+  await openNew(page, freshName("matchglass"));
+  await field(page, "title").click();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("exhbt:file-match", { detail: { matchId: "m", fileName: "poster.pdf", name: "" } })));
+  const prompt = page.getByTestId("match-prompt");
+  await expect(prompt.getByRole("heading", { name: "This file is already on someone else's exhbt" })).toBeVisible();
+  expect(await glassOf(prompt)).toMatchObject({ blur: BLUR, ground: "rgba(255, 255, 255, 0.92)" });
+  expect(await prompt.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+  await prompt.getByRole("button", { name: "Decide later" }).click();
+  await expect(prompt).toHaveCount(0);
+});
+
 test.describe("a file already on someone else's exhbt, attached in the work sheet", () => {
   test("the question appears above the sheet and can be answered without closing it; the focus goes in and comes back", async ({ page }) => {
     const notes = Buffer.from(`Survey of 412 patients about reminders, cleaned in Python. Ref ${freshName("n")}.`);
@@ -475,6 +516,8 @@ test.describe("a file already on someone else's exhbt, attached in the work shee
     // Above the sheet, with the focus in it, and a real press reaches it (no `intercepts pointer events`).
     await expect(prompt.getByRole("button", { name: "Ask to join" })).toBeFocused();
     expect(await prompt.evaluate((el) => el.matches(":modal"))).toBe(true);
+    // Over a sheet it is a dialog, so solid (decision 0043).
+    expect(await glassOf(prompt)).toMatchObject({ blur: "none", ground: "rgb(255, 255, 255)" });
     await prompt.getByRole("button", { name: "Ask to join" }).click();
     await expect(prompt.getByLabel(/Your part in it/)).toBeVisible();
     await expect(s).toBeAttached();

@@ -48,6 +48,17 @@
     display: block;
   }
 }
+/* Stacked, the dock of parts floats over the picture's foot (Dock.tsx), so a part is brought to rest above it. */
+@media (width < 80rem) {
+  [data-example-parts="home"] .example-mark {
+    scroll-margin-bottom: calc(88px / var(--z, 1));
+  }
+}
+@media (width < 64rem) {
+  [data-example-parts="guide"] .example-mark {
+    scroll-margin-bottom: calc(88px / var(--z, 1));
+  }
+}
 
 /*
  * Put together on the scroll: only where the browser can tie an animation to the scroll and share a timeline between

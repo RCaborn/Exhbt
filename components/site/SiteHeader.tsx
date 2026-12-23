@@ -15,7 +15,7 @@ const NAV = [
   { href: "/pricing", label: "Pricing" },
 ];
 
-type HeaderProps = { signedIn?: boolean; phase2?: boolean; portfolio?: PortfolioKind };
+type HeaderProps = { signedIn?: boolean; phase2?: boolean; portfolio?: PortfolioKind; floats?: boolean };
 
 /**
  * The header, drawn by Astryx: a TopNav with the logo in its heading, the "Main" navigation in its start slot
@@ -26,6 +26,8 @@ type HeaderProps = { signedIn?: boolean; phase2?: boolean; portfolio?: Portfolio
  * With Phase 2 off (`phase2` false) there are no exhbts or portfolio yet, so the nav is just Roadmaps.
  * `portfolio` is the structure the person gets (lib/portfolio-kind.ts); the nav for each is in app-nav.ts.
  * Job links are a section of the portfolio page, so the header does not list them.
+ * `floats` is the marketing pages' bar: glass that stays in view with the page passing under it (decision 0043). In the
+ * app the header scrolls away, because the editors have bars of their own.
  *
  * Use it on a page with no AppShell (the 404 page): it is its own banner. The two layouts put SiteTopNav in
  * AppShell's topNav slot instead, where the shell draws the banner.
@@ -46,11 +48,11 @@ export function SiteHeader(props: HeaderProps = {}) {
  * bar's own landmark is turned off (role "none", no name: BareTopNav, which does it in the browser) and
  * HeaderLinks carries the "Main" one. Layout only is in shell.css; every colour and type setting comes from the theme.
  */
-export function SiteTopNav({ signedIn = false, phase2 = false, portfolio = "steps" }: HeaderProps = {}) {
+export function SiteTopNav({ signedIn = false, phase2 = false, portfolio = "steps", floats = false }: HeaderProps = {}) {
   const nav = signedIn ? appNav(portfolio, phase2) : NAV;
   return (
     <BareTopNav
-      className="site-nav"
+      className={floats ? "site-nav glass-bar glass-behind glass-pill glass-top-below-lg" : "site-nav"}
       heading={<TopNavHeading logo={<Logo />} logoLabel="Exhbt home" headingHref="/" />}
       startContent={
         <HeaderLinks items={nav} className={signedIn ? "hidden sm:flex" : "hidden lg:flex"} />

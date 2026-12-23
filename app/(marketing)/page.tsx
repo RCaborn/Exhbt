@@ -137,7 +137,7 @@ export default async function Home() {
             part on a floor of mist (below). The section is a size container so the floor can span it without 100vw,
             which counts a scrollbar and would scroll the page sideways. */}
         <div className="[background-image:var(--exhbt-finish-ground)]">
-          <div className={`${WRAP} pt-8 sm:pt-16 lg:pt-24`}>
+          <div className={`${WRAP} pt-6 sm:pt-16 lg:pt-24 lg:[@media(height<52rem)]:pt-10`}>
             {/* From lg the title runs the width in two lines at the larger opening size, with the paragraph and the
                 button in one row under it, so one line is plainly the loudest (decision 0033). Below lg nothing changes. */}
             <div className="grid gap-y-5 lg:gap-y-8">
@@ -150,7 +150,7 @@ export default async function Home() {
                   For students and graduates. Each project becomes an exhbt: a short page an employer reads in a minute
                   and can check.
                 </Text>
-                <form action={start.href} method="get" className="mt-8 lg:mt-0 lg:shrink-0">
+                <form action={start.href} method="get" className="mt-6 lg:mt-0 lg:shrink-0">
                   <Button type="submit" size="xl" variant="primary" className="hero-cta">
                     {start.label}
                   </Button>
@@ -160,7 +160,7 @@ export default async function Home() {
           </div>
         </div>
         <div className={`${WRAP} pb-16 lg:pb-24`}>
-          <div className="mt-6">
+          <div className="mt-4 sm:mt-6">
             <LookPreview
               person={demoPortfolio.person}
               projects={demoHomeProjects()}
@@ -206,7 +206,7 @@ export default async function Home() {
             <Heading level={2} type="display-2" id="one-exhbt">
               One project, one page.
             </Heading>
-            {/* Beside the picture its rows are the choices; stacked, the list stays and the pills above the picture choose. */}
+            {/* Beside the picture its rows are the choices; stacked, the list stays and the pills in a dock over the picture choose. */}
             <dl className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4 xl:hidden print:grid">
               {PARTS.map((p) => (
                 <div key={p.name} className="border-t border-line pt-3">
@@ -226,7 +226,7 @@ export default async function Home() {
             </p>
             <p className="mt-3 text-sm text-slate">Alex McNeil is real, but this project and its numbers are made up, so the link to the work is left out.</p>
           </div>
-          <ExamplePicture className="pattern-viewfinder min-w-0 rounded-[24px] p-3 sm:p-6 lg:p-8" pillsClassName="mb-4 xl:hidden">
+          <ExamplePicture className="pattern-viewfinder min-w-0 rounded-[24px] p-3 sm:p-6 lg:p-8" stackedBelow="xl">
             <Preview
               url={portfolioUrl(demoOwner.username, featured!.slug)}
               label={`An example exhbt by ${demoOwner.name}, as it looks on a portfolio site: ${featured!.doc.title} ${demoNotes.exhbtLabel}`}

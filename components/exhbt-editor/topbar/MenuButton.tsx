@@ -68,7 +68,7 @@ export function MenuButton({ before }: { before?: (close: (restoreFocus?: boolea
       className="xe-menu"
       panelClassName="xe-menu-panel"
       trigger={({ id, open, toggle, panelId }) => (
-        <Button id={id} size="sm" className="xe-tb xe-tb-icon" aria-expanded={open} aria-controls={open ? panelId : undefined} label="Menu" onClick={toggle}>
+        <Button id={id} variant="ghost" size="sm" className="xe-tb xe-tb-icon" aria-expanded={open} aria-controls={open ? panelId : undefined} label="Menu" onClick={toggle}>
           <Ellipsis aria-hidden size={18} strokeWidth={2.25} />
         </Button>
       )}
@@ -78,6 +78,7 @@ export function MenuButton({ before }: { before?: (close: (restoreFocus?: boolea
           {before?.(close)}
           {offerTeam && (
             <Button
+              variant="ghost"
               size="sm"
               className="xe-tb"
               href={`/exhbts/${env.id}/team`}
@@ -96,6 +97,7 @@ export function MenuButton({ before }: { before?: (close: (restoreFocus?: boolea
           )}
           {coarse && (
             <Button
+              variant="ghost"
               size="sm"
               className="xe-tb"
               onClick={() => {
@@ -109,6 +111,7 @@ export function MenuButton({ before }: { before?: (close: (restoreFocus?: boolea
           {live && (
             <ConfirmAction
               label="Unpublish"
+              variant="ghost"
               question="Take it off your portfolio?"
               confirmLabel="Yes, unpublish"
               action={async () => {
@@ -119,7 +122,7 @@ export function MenuButton({ before }: { before?: (close: (restoreFocus?: boolea
             />
           )}
           <DeleteExhbt id={env.id} action={() => deleteExhbt(env.id)} />
-          <Button size="sm" className="xe-tb" onClick={() => void classic()}>
+          <Button variant="ghost" size="sm" className="xe-tb" onClick={() => void classic()}>
             Use the classic editor
           </Button>
         </div>
