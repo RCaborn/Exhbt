@@ -1,6 +1,6 @@
 import type { Fact, PlotData, Recipe } from "../recipe";
 import { PLOT_LIMITS } from "../recipe";
-import { fronted, noteWords, saidTwice } from "./kit";
+import { fronted, noteWhole, saidTwice } from "./kit";
 import { stepsOf } from "./order";
 import { readLook, type Look } from "./look";
 import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
@@ -102,7 +102,7 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
   const must = /starts at|^The line across |^The (?:upright|dotted) line |^(?:Lines join|The line joins) |^(?:Small dots|Dots) are |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall|Each tall) (?:tick|line)|^(?:The thick line|Thick lines) |^No |^The scale |^Each grid line |^Along the bottom, |^Press |have a (?:reading|figure) missing$/, said = s.said.filter((t) => must.test(t)), more = s.said.filter((t) => !must.test(t));
   if (r.thin && r.thin.shown < r.thin.of) said.push(`Showing ${number(r.thin.shown)} of ${number(r.thin.of)}, chosen evenly`);
   for (const c of r.clamp ?? []) said.push(`${number(c.n)} past ${number(c.at)} sit on the edge`);
-  if (o.brief) { const G = new Graph(r, data); if (saidTwice(G)) { const at = G.noted()?.rows[0], by = G.col(r.by); more.push(fronted(at !== undefined && by?.levels && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, r.by) : "", noteWords(G))); } }
+  { const G = new Graph(r, data); if (saidTwice(G)) { const at = G.noted()?.rows[0], by = G.col(r.by); more.push(fronted(at !== undefined && by?.levels && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, r.by) : "", noteWhole(G))); } }
   said.push(...s.below.filter((t) => /[a-z]{3}/i.test(t)).map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
   return { svg: s.svg(o.upTo ?? "finding", speak(cut)), width, height: s.h, hits: s.hits, zoom: s.zoom, said, more: [...more, ...s.asides], scene: s };
 }

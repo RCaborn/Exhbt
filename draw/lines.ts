@@ -1,6 +1,7 @@
 import type { Fact } from "../recipe";
 import { BIG, cap, EDGE, endNames, ends, fitRows, flag, flank, fronted, held, lighter, listed, missing, noteWords, path, R, rowsOf, saidTwice, short, topRow, turned, under, upright, whenSaid, PLACES, type Pt, type Tag } from "./kit";
 import type { Behind, Reading } from "./columns";
+import { wordNumber } from "../written";
 import { clump, r1, radius } from "./marks";
 import { cuts, hit, type Box } from "./place";
 import { frame, leftAxis, leftRoom, seg, tickSize } from "./plane";
@@ -257,10 +258,10 @@ function printedAt<T extends { p: Pt; i: number; k: number }>(s: Scene, list: { 
 const plainDate = (t: string) => t.toLowerCase().replace(/(\d)(?:st|nd|rd|th)\b/g, "$1").replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b\.?/g, "$1");
 /** The steps the title names: "cost 11" on a scale of costs, "5 hours" on one of hours, "30 December" where 30 Dec is a step. A bare number is any number. */
 function stepsSaid(title: string, lab: Labels, steps: number[], name: string, u?: string): number[] {
-  const t = plainDate(title), safe = (q: string) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), on = [...new Set(`${name} ${lab.name}`.toLowerCase().match(/[a-z]{3,}/g) ?? [])].map((w) => w.replace(/s$/, ""));
+  const t = plainDate(title), told = t.replace(/\b[a-z]{3,9}(?:-[a-z]{3,5})?\b/g, (w) => String(wordNumber(w) ?? w)), safe = (q: string) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), on = [...new Set(`${name} ${lab.name}`.toLowerCase().match(/[a-z]{3,}/g) ?? [])].map((w) => w.replace(/s$/, ""));
   return steps.filter((_, j) => {
     const l = plainDate(lab.all[j]!).trim(); if (!l) return false; if (/[a-z]{3}/.test(l)) return new RegExp(`(?<![a-z0-9])${safe(l)}(?![a-z0-9])`).test(t);
-    const n = `${safe(l)}(?![\\d.,]*\\d)`; return on.some((w) => new RegExp(`\\b${w}s?\\s+${n}`).test(t)) || !!u && new RegExp(`(?<![\\d.,£$€])${n}\\s?${safe(u.toLowerCase())}(?![a-z])`).test(t);
+    const n = `${safe(l)}(?![\\d.,]*\\d)`; return on.some((w) => new RegExp(`\\b${w}s?\\s+${n}`).test(told)) || !!u && new RegExp(`(?<![\\d.,£$€])${n}\\s?${safe(u.toLowerCase())}(?![a-z])`).test(t);
   });
 }
 /** What the blank steps are, in the write-up's own words: "No readings in February". */
