@@ -194,6 +194,8 @@ const BASELINE = {
   // The same wall on a person's page: a tile gives a little when it is pressed, and lifts under a mouse in the looks whose tiles stand off
   // the page. Both are written only where motion is welcome.
   "components/portfolio/tiles/wall-css.ts": { transition: 2 },
+  // A page for a job (decision 0049): a phrase of the advert that a person presses brings the page to the tile that shows it. It jumps there with less motion.
+  "components/portfolio/jobs/GoToTile.tsx": { "smooth scrolling": 1 },
 
   // Waiting, and only while the wait lasts: the waiting bar, a spinner on a busy button, the placeholder blocks.
   "app/(app)/exhbts/new/DraftForm.tsx": { "motion-safe:animate-spin": 1 },

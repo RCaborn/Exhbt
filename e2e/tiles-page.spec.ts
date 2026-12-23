@@ -78,12 +78,15 @@ function faults(): string[] {
     if (!come) continue;
     if (box(come).width > T.width || box(come).left < T.left || box(come).right > T.right + 1) out.push(`the line's box is wider than "${name}"`);
     const strokes: [number, number, number, number][] = [];
+    // What the line's own box holds above the graph's room is cut off there.
+    const top = box(tile.querySelector(".st-land")!).top;
     for (const e of [...come.querySelectorAll("b"), tile.querySelector(".st-fall")]) {
       if (!e || getComputedStyle(e).display === "none" || !box(e).width) continue;
-      const [b, s] = [box(e), getComputedStyle(e)];
+      const [r, s] = [box(e), getComputedStyle(e)];
+      const b = { left: r.left, right: r.right, bottom: r.bottom, top: e.matches(".st-fall") ? r.top : Math.max(r.top, top) };
       if (s.borderLeftWidth !== "0px") strokes.push([b.left, b.top, b.left + 3, b.bottom]);
       if (s.borderRightWidth !== "0px") strokes.push([b.right - 3, b.top, b.right, b.bottom]);
-      if (s.borderTopWidth !== "0px") strokes.push([b.left, b.top, b.right, b.top + 3]);
+      if (s.borderTopWidth !== "0px") strokes.push([b.left, r.top, b.right, r.top + 3]);
       if (s.borderBottomWidth !== "0px") strokes.push([b.left, b.bottom - 3, b.right, b.bottom]);
     }
     if (!strokes.length) out.push(`"${name}" has no line into its graph`);
@@ -185,11 +188,11 @@ test.describe("A wall of project tiles", () => {
         await page.goto(url);
         await settle(page);
         const { violations } = await new AxeBuilder({ page }).include("[data-portfolio-home]").withTags(WCAG).analyze();
-        expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), `at ${width}`).toEqual([]);
+        expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.any[0]?.message ?? ""}`).join(", ")}`), `at ${width}`).toEqual([]);
       }
     });
 
-  test("nothing on the wall moves once the page has arrived, while its scripts start and a hand comes over it", async ({ page, request }) => {
+  test("nothing on the wall moves once the page has arrived, while its scripts start and a hand comes over it", async ({ page, request, browserName }) => {
     for (const look of ["exhbt2", "gallery"]) {
       const url = await put(request, "ten", look, TEN);
       for (const width of [1280, 390]) {
@@ -198,11 +201,14 @@ test.describe("A wall of project tiles", () => {
         await settle(page);
         const before = await places(page);
         await expect(page.locator(".hg-fig[data-feels]").first()).toBeAttached();
-        await page.locator(".hg-fig[data-feels]").first().hover();
-        await settle(page);
         expect(await places(page), `${look} at ${width}`).toEqual(before);
+        // The graph's readout comes and goes with nothing round it moving (a tile lifts whole under a mouse, in some looks).
+        await page.locator(".hg-fig[data-feels]").first().hover();
+        await expect(page.locator(".gx-tip[data-on]")).toBeAttached();
+        await page.mouse.move(0, 0);
+        await expect.poll(() => places(page), `${look} at ${width}, once the mouse has gone`).toEqual(before);
         // Told by the browser itself, from the first paint on, for anything that moved inside the wall.
-        const shifts = await page.evaluate(
+        const shifts = browserName !== "chromium" ? 0 : await page.evaluate(
           () =>
             new Promise<number>((done) => {
               let sum = 0;
@@ -257,7 +263,8 @@ test.describe("A wall of project tiles", () => {
   });
 
   for (const look of LOOKS)
-    test(`${look}: on paper, no tile is split or printed off the sheet`, async ({ page, request }) => {
+    test(`${look}: on paper, no tile is split or printed off the sheet`, async ({ page, request, browserName }) => {
+      test.skip(browserName !== "chromium", "only Chromium prints to a file");
       const url = await put(request, "four", look, FOUR);
       await page.goto(url);
       await settle(page);

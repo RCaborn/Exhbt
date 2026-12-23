@@ -173,7 +173,7 @@ const CSS = `
 .tj-open{padding-block:2px 24px}
 .tj-want{font:var(--pf-title-weight) var(--want) var(--font-display);${HEAD};letter-spacing:-.018em}
 .tj-want a{-webkit-tap-highlight-color:transparent;text-decoration:none}
-.tj-want mark{padding:.12em .4em .15em;border-radius:var(--ask-r,6px);background:var(--pf-highlight);color:var(--pf-highlight-ink);font-weight:var(--ask-w,600);-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:box-shadow .2s}
+.tj-want mark{padding:.12em .4em .15em;border-radius:var(--ask-r,6px);background:var(--pf-highlight);color:var(--pf-highlight-ink);font-weight:var(--ask-w,600);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 @media (hover:hover){.tj-want a:hover mark{box-shadow:0 0 0 2px var(--pf-focus)}}
 .tj [data-lit]>*{outline:3px solid var(--pf-focus);outline-offset:3px}
 .tj-bio{position:relative;font:400 18.5px/1.42 var(--pf-font-body);color:var(--pf-soft);text-wrap:pretty;overflow-wrap:break-word}.tj-bio p{font:inherit;color:inherit}
@@ -193,6 +193,6 @@ ${t("night2")} .tj{--ask-r:4px}${t("night2")} .tj-want mark{padding-inline:.32em
 ${t("ledger2")} .tj{--ask-r:2px}${t("ledger2")} .tj .nh-top::after{position:absolute;inset:auto var(--side) 0}${t("drawing")} .tj,${t("logbook")} .tj{--ask-r:0}${t("logbook")} .tj-for{padding-top:14px;font-size:18.5px;letter-spacing:-.05em}${t("logbook")} .tj-want{letter-spacing:-.05em}
 ${t("gallery")} .tj{--ask-r:0;--ask-w:700}${t("gallery")} .tj-want{font-weight:800}${t("gallery")} .tj-want mark{background:var(--pf-ink);color:#fff}${t("gallery")} .tj-for{font-weight:800;font-size:27px;line-height:1.05}
 ${wide(`${t("night2")} .tj-for{font-size:36px}${t("logbook")} .tj-for{font-size:21px}${t("gallery")} .tj-for{font-size:42px}${t("plate")} .tj-bio{font-size:21px}`)}
-@media (prefers-reduced-motion:reduce){.tj-want mark{transition:none}}
+
 @media print{.tj .nh-top .nh-btn,.tj .nh-end{display:none}.tj-open,.tj-words,.tj-under>*{break-inside:avoid}}
 `;
