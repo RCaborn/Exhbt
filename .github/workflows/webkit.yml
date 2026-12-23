@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe built dragold"
+run-name: "probe built dragnew"
 on:
   workflow_dispatch:
 concurrency:
@@ -23,13 +23,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # A download here can stall for good: three minutes a try, three tries (23 Dec, 11:50).
+      # A download here can stall for good, or crawl: three minutes a try, eight tries, each keeping what the last one fetched.
       - run: |
-          for try in 1 2 3; do timeout 180 npx playwright install --with-deps chromium && exit 0; echo "try $try did not finish"; sudo pkill -x apt-get || true; sleep 5; done; exit 1
+          for try in 1 2 3 4 5 6 7 8; do timeout 180 npx playwright install --with-deps chromium webkit && exit 0; echo "try $try did not finish"; sudo pkill -x apt-get || true; sleep 5; done; exit 1
+      - name: Let Safari's engine run any spec
+        run: |
+          python3 - <<'P'
+          p = "playwright.config.ts"; s = open(p, encoding="utf8").read(); a = "    ...(WEBKIT ? webkitProjects : []),\n"
+          assert s.count(a) == 1
+          s = s.replace(a, a + '    ...(WEBKIT ? [{ name: "any-safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine } }, { name: "any-iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine } }] : []),\n')
+          open(p, "w", encoding="utf8").write(s)
+          P
       - name: Run
         run: |
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
-          
+          export E2E_WEBKIT=1
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=touch e2e/editor-drag.spec.ts:1950 --repeat-each=15 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=touch --project=iphone e2e/editor-drag.spec.ts:1950 --repeat-each=15 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
