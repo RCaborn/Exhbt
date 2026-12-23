@@ -351,6 +351,19 @@
     --glass-rim: var(--exhbt-glass-rim-dark);
     --glass-edge: 0 0 0 1px rgb(0 0 0 / 0.4);
   }
+  /* A new theme says what its glass is (decision 0047): its tint, its edge with the shadow in it, and what stands in for
+     it where there is no glass. The blur is the one above for every theme. A bar takes the tint; what floats over a
+     picture, and a panel of small print, keep their own strengths of that same ground. */
+  [data-theme-set="new"] :is(.glass-look, .xp-zoom-chip) {
+    --glass-solid: var(--pf-glass-solid);
+    --glass-rim: 0 0 #0000;
+    --glass-edge: 0 0 0 1px var(--pf-line);
+  }
+  [data-theme-set="new"] .glass-look.glass-bar {
+    --glass-fill: var(--pf-glass-tint);
+    --glass-edge: var(--pf-glass-edge);
+    --glass-drop: 0 0 #0000;
+  }
   .glass-pill {
     --glass-run: 14px;
     --glass-cut: inset(var(--glass-run) round var(--glass-round, 99rem));
@@ -358,6 +371,16 @@
   /* The portfolio editor's tools stand 8px from the window's side where a section is as wide as the window. */
   .pe-tools.glass-pill {
     --glass-run: 8px;
+  }
+  /* The dock of themes (components/portfolio/ThemeDock.tsx) takes the theme's corners, and calmer ones on a phone. */
+  .theme-dock {
+    --glass-round: min(var(--pf-glass-radius, 22px), 22px);
+    border-radius: var(--glass-round);
+  }
+  @media (width >= 54rem) {
+    .theme-dock {
+      --glass-round: var(--pf-glass-radius, 99rem);
+    }
   }
   .glass-top {
     --glass-rim: 0 0 #0000;

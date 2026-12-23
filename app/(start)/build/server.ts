@@ -14,6 +14,7 @@ import { startForEveryone } from "@/lib/start-everyone-server";
 import { startOpen } from "@/lib/start-switch-server";
 import { backToBuild } from "@/lib/start-types";
 import { getStore } from "@/lib/store";
+import { startPageOnNew } from "@/lib/themes-here-server";
 import { TRY_START_COOKIE } from "@/lib/try-first";
 
 const OFF = "This isn’t available yet.";
@@ -119,6 +120,7 @@ export async function saveForLater(raw: unknown): Promise<{ ok: true; id: string
     const plan = await getPlan(user.id);
     const room = canCreateExhbt(plan, await store.listExhbts(user.id));
     if (!room.ok) return { ok: false, error: room.reason };
+    await startPageOnNew(user.id);
     const id = await store.createExhbt(user.id, { ...emptyDoc(), title });
     const after = canCreateExhbt(plan, (await store.listExhbts(user.id)).filter((e) => e.id !== id));
     if (!after.ok) {

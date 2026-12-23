@@ -115,7 +115,7 @@ test.describe("what is taken out first", () => {
     for (const [from, to] of Object.entries(gone)) expect(tidyForSending(from, false)).toBe(to);
     for (const stays of ["We surveyed 201412345 cells", "a sample of 14,200 people in 2019", "Student numbers rose to 14,200", "Student numbers fell from 10400 in 2010", "grid ref TQ299808", "£1,250.50", "library 1234567 visits a year", "Exam numbers 20000 to 30000", "gene P1234567 was up", "student id cards 25000 issued", "0.07123456789", "tokens = text.split()", "password_field.click()", "for token in doc:", "key = lambda r: r[1]", "url = 'https://example.org/data.csv'", "07-12-2019 100 200", "Seen 07/12/2019 at 10:30", "RMSE 0.71 23 45 67 89", "Candidate 4 won 1234 votes", "primary_key='planet_name'", "df.merge(b, on='key')", "sort(key='radius')", "https://example.org/page?id=20190712", "login(request)", "author('Smith')"]) expect(tidyForSending(stays, true)).toBe(stays);
     for (const line of ['password = "hunter22"', "DB_PASSWORD: s3cret!", 'token <- "9f8e7d6c5b"', 'engine = create_engine("postgresql://ana:pa55word@db.host/uni")', 'k = "AKIAIOSFODNN7EXAMPLE"', "Authorization: Bearer abcdef123456", 'PASSWORD = "my dog rex"', 'KEY = "b6907d289e10d714a6e88b30761fae22"', 'x = "b6907d289e10d714a6e88b30761fae22"', 'os.environ["OPENAI_KEY"] = "abc123def456"', "SECRET_KEY_BASE=abcdefghij", 'url = "https://api.example.org/data?appid=b6907d289e10"', 'db = connect("localhost", "root", "hunter2!")', 'login("ana", "Hunter2!")', 'user, pw = "ana", "Hunter2!"', 'password = (\n    "hunter2"\n)', 'api_key = \\\n  "abcd1234efgh"', 'db = mysql.connect(\n  host="h",\n  user="ana",\n  passwd="hunter2",\n)']) expect(tidyForSending(`a = 1\n${line}\nb = 2`, true)).toBe("a = 1\nb = 2");
-    expect(["report 201412345.docx", "ana@uni.ac.uk essay.pdf", "201412345.pdf", "essay (2).docx", "2025-03-01 notes.md"].map(tidyName)).toEqual(["report.docx", "essay.pdf", "file.pdf", "essay (2).docx", "2025-03-01 notes.md"]);
+    expect(["report 201412345.docx", "ana@uni.ac.uk essay.pdf", "201412345.pdf", "essay (2).docx", "2025-03-01 notes.md", "07123 456789 cv.docx", "CV +44 7700 900 456.pdf"].map(tidyName)).toEqual(["report.docx", "essay.pdf", "file.pdf", "essay (2).docx", "2025-03-01 notes.md", "cv.docx", "CV.pdf"]);
   });
 
   test("a line that says a file isn't to be shared is known from a sentence with the word in it", () => {
@@ -142,6 +142,14 @@ test("code keeps its indentation and stops at 400 lines, and a minified file is 
   expect(got.unread).toEqual([]);
 });
 
+test("a log far too long to send is read from its two ends", async () => {
+  const text = await read("readings.txt", `Set up at 06:50.\n${"The sensor read 12.5 at 07:00 and I wrote it down.\n".repeat(400_000)}Taken down at 19:10.`);
+  expect(text.length).toBeLessThanOrEqual(4_000_000);
+  expect(text.slice(0, 16)).toBe("Set up at 06:50.");
+  expect(text.slice(-20)).toBe("Taken down at 19:10.");
+  expect(text.split(LEFT_OUT)).toHaveLength(2);
+});
+
 test("a long report isn't cut when big code is beside it", async () => {
   const report = Array.from({ length: 15_000 }, (_, i) => `Finding ${i}.`).join(" ");
   const code = Array.from({ length: 400 }, (_, i) => `row_${i} = "${"a tide table line ".repeat(8)}"`).join("\n");
@@ -157,6 +165,10 @@ test("Word, PowerPoint and PDF are read whole", async () => {
   const slide = (t: string) => `<p:sld><a:p><a:r><a:t>${t}</a:t></a:r></a:p></p:sld>`;
   const docx = await word(`${para("The body.")}<mc:AlternateContent><mc:Choice>${para("A box.")}</mc:Choice><mc:Fallback>${para("A box.")}</mc:Fallback></mc:AlternateContent>`, { "word/footnotes.xml": `<w:footnotes>${para("A footnote.")}</w:footnotes>`, "word/header1.xml": para("Sam Reed") });
   expect((await read("a.docx", docx)).split("\n").filter(Boolean)).toEqual(["The body.", "A box.", "A footnote."]);
+  // A damaged file: half a million start tags and no end. One pass reads it; looking for each one's end would take minutes.
+  const began = Date.now();
+  expect((await read("b.docx", await word(para("The body.") + "<mc:Fallback>".repeat(500_000)))).trim()).toBe("The body.");
+  expect(Date.now() - began).toBeLessThan(20_000);
   const deck = await zipped({ "ppt/slides/slide10.xml": slide("Ten"), "ppt/slides/slide2.xml": slide("Two"), "ppt/notesSlides/notesSlide2.xml": slide("Say this") });
   expect(await read("a.pptx", deck)).toBe("Slide 2\nTwo\nNotes: Say this\n\nSlide 10\nTen");
   const pdf = pickedFolder("tidy").find((p) => p.path.endsWith("small-planets-final.pdf"))!;

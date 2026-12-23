@@ -20,6 +20,7 @@ import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/lib/store";
 import { isStripeConfigured, PAID_PLANS, paymentsOpen, type PaidPlan } from "@/lib/stripe";
+import { themesHere } from "@/lib/themes-here-server";
 import { openPortal, setDevelopmentPlan, startCheckout } from "./actions";
 import { InView } from "./InView";
 
@@ -67,6 +68,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // Free while anyone can pay: their own page at the address they would get. Paid and just back from Stripe: what comes next.
   const store = getStore();
   const [profile, exhbts] = plan === "free" && open ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
+  const newThemes = (await themesHere()).on;
   const paidNow = status === "success" && (plan === "premium" || plan === "max");
 
   return (
@@ -110,7 +112,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       )}
 
       <PageSection id="current" title={<>Your plan: <span data-testid="current-plan">{PLAN_NAMES[plan]}</span></>}>
-        <FeatureList items={planFeatures(plan === "institutional" ? "max" : plan)} />
+        <FeatureList items={planFeatures(plan === "institutional" ? "max" : plan, { newThemes })} />
         {plan === "institutional" && <p className="mt-4 text-graphite">Your university&rsquo;s licence covers this, so there&rsquo;s nothing to pay.</p>}
         {/* True whether or not they've cancelled: a plan cancelled in Stripe's billing page stays live to the period's end,
             and nothing stored here says it was cancelled (audit L21). */}
@@ -164,7 +166,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                       <p className="mt-1 text-graphite">
                         <span className="font-mono text-ink">{PRICES[p]}</span> a {billingPeriod(p)}
                       </p>
-                      <FeatureList items={planFeatures(p)} className="mt-3 text-sm" />
+                      <FeatureList items={planFeatures(p, { newThemes })} className="mt-3 text-sm" />
                     </Card>
                   </li>
                 ))}

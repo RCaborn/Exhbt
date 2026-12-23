@@ -1,0 +1,46 @@
+Cube ID,Glass % (of sand),Age at test,Mass (g),Max load kN,Strength N/mm2,Failure / comments
+G00-7A,0,7 d,2387,354,35.4,normal
+G00-7B,0,7 d,2392,356,35.6,normal
+G00-7C,0,7 d,2401,334,33.4,normal
+G00-28A,0,28 d,2398,484,48.4,normal
+G00-28B,0,28 d,2394,515,51.5,normal
+G00-28C,0,28 days,2386,469,46.9,normal
+G00-28D,0,28 d,2379,502,50.2,normal
+G00-28E,0,28 d,2395,490,49.0,normal
+G00-28F,0,28 d,2394,468,46.8,normal
+G10-7A,10,7 d,2369,341,34.1,normal
+G10-7B,10,7 d,2381,330,33.0,normal
+G10-7C,10,7 d,2368,322,32.2,normal
+G10-28A,10,28 d,2377,494,,normal (forgot to work out strength)
+G10-28B,10,28 d,2376,456,45.6,normal
+G10-28C,10,28 d,2362,510,51.0,normal
+G10-28D,10,28 d,2383,492,49.2,normal
+G10-28E,10,28 d,2381,476,47.6,normal
+G10-28F,10,28 d,2390,468,46.8,normal
+G20-7A,20,7 d,2352,323,32.3,normal
+G20-7B,20,7 d,2361,304,30.4,normal
+G20-7C,20,7 d,2363,300,30.0,normal
+G20-28A,20,28 d,2365,433,43.3,normal
+G20-28B,20,28 d,2360,445,44.5,normal
+G20-28C,20,28 d,2368,458 kN,45.8,normal
+G20-28D,20,28 d,2367,434,43.4,normal
+G20-28E,20,28 d,2359,464,46.4,normal
+G20-28F,20,28 d,2353,476,47.6,normal
+G30-7A,30,7 d,2347,264,26.4,normal
+G30-7B,30,7 d,2357,263,26.3,normal
+G30-7C,30,7 d,2359,272,27.2,normal
+G30-28A,30,28 d,2335,392,39.2,normal
+G30-28B,30,28 d,2335,430,43.0,normal
+G30-28C,30,28 d,,426,42.6,normal
+G30-28D,30,28 d,2354,413,41.3,normal
+G30-28E,30,28 d,2334,408,40.8,normal
+G30-28F,30,28 d,2354,401,40.1,normal
+G40-7A,40,7 d,2334,225,22.5,normal
+G40-7B,40,7 d,2331,224,22.4,normal
+G40-7C,40,7 d,2319,221,22.1,normal
+G40-28A,40,28 d,2330,357,35.7,normal
+G40-28B,40,28 d,2328,316,31.6,normal
+G40-28C,40,28 d,2345,364,36.4,normal
+G40-28D,40,28 d,2329,326,32.6,one corner chipped before test
+G40-28E,40,28 d,2335,357,35.7,normal
+G40-28F,40,28 d,2333,337,33.7,normal

@@ -1,3 +1,7 @@
+/** Where a dock floats: near the window's foot while its picture is there. Also under Home's dock of new themes, whose glass is its own. */
+export const FLOATS =
+  "pointer-events-none z-10 min-w-0 max-w-full self-end justify-self-center px-2 [@media(height>=30rem)]:sticky [@media(height>=30rem)]:bottom-[max(0.75rem,env(safe-area-inset-bottom))] lg:[@media(height>=30rem)]:bottom-5 print:hidden";
+
 /**
  * A picture's own control: a pill of glass that floats over the picture it changes (decision 0043). Home's looks and
  * "Point to a part" are in one.
@@ -14,7 +18,7 @@ export function Dock({ label, labelClassName = "", name, overDark = false, class
   return (
     <div
       data-over-dark={overDark || undefined}
-      className={`pointer-events-none z-10 min-w-0 max-w-full self-end justify-self-center px-2 [@media(height>=30rem)]:sticky [@media(height>=30rem)]:bottom-[max(0.75rem,env(safe-area-inset-bottom))] lg:[@media(height>=30rem)]:bottom-5 print:hidden ${className}`}
+      className={`${FLOATS} ${className}`}
     >
       <div data-melt={name} className="glass-bar glass-behind glass-pill pointer-events-auto rounded-full">
         <div className="flex items-center gap-1 overflow-x-auto rounded-full p-1.5 [scrollbar-width:none]">

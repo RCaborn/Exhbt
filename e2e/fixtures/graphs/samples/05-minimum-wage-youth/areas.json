@@ -1,0 +1,134 @@
+{
+ "note": "made up for coursework",
+ "policy": {
+  "from": "2017 Q1",
+  "old_floor_pence": 650,
+  "new_floor_pence": 720
+ },
+ "areas": [
+  {
+   "name": "Aldmoor",
+   "rise": false,
+   "coastal": false
+  },
+  {
+   "name": "Brackwell Vale",
+   "rise": false,
+   "coastal": true
+  },
+  {
+   "name": "Carrowby",
+   "rise": true,
+   "coastal": true
+  },
+  {
+   "name": "Dunmere",
+   "rise": false,
+   "coastal": true
+  },
+  {
+   "name": "Eskerton",
+   "rise": false,
+   "coastal": false
+  },
+  {
+   "name": "Fennick",
+   "rise": true,
+   "coastal": false
+  },
+  {
+   "name": "Garrowdale",
+   "rise": true,
+   "coastal": false
+  },
+  {
+   "name": "Holmstead",
+   "rise": false,
+   "coastal": false
+  },
+  {
+   "name": "Inchley",
+   "rise": false,
+   "coastal": false
+  },
+  {
+   "name": "Jarrowmere",
+   "rise": true,
+   "coastal": true
+  },
+  {
+   "name": "Kelbourne",
+   "rise": false,
+   "coastal": false
+  },
+  {
+   "name": "Larkfold",
+   "rise": false,
+   "coastal": false
+  },
+  {
+   "name": "Marrick Bay",
+   "rise": false,
+   "coastal": false
+  },
+  {
+   "name": "Netherwyke",
+   "rise": true,
+   "coastal": false
+  },
+  {
+   "name": "Ostley",
+   "rise": true,
+   "coastal": false
+  },
+  {
+   "name": "Pellham",
+   "rise": false,
+   "coastal": true
+  },
+  {
+   "name": "Quarnside",
+   "rise": true,
+   "coastal": false
+  },
+  {
+   "name": "Ravensfold",
+   "rise": true,
+   "coastal": false
+  },
+  {
+   "name": "Skelby",
+   "rise": false,
+   "coastal": false
+  },
+  {
+   "name": "Thornmere",
+   "rise": false,
+   "coastal": false
+  },
+  {
+   "name": "Ulverley",
+   "rise": true,
+   "coastal": true
+  },
+  {
+   "name": "Vennbridge",
+   "rise": true,
+   "coastal": false
+  },
+  {
+   "name": "Wrayfield",
+   "rise": false,
+   "coastal": true
+  },
+  {
+   "name": "Yarmsby",
+   "rise": false,
+   "coastal": false
+  }
+ ],
+ "symbols": {
+  "..": "too few people in the survey to publish",
+  "p": "provisional"
+ }
+}

@@ -5,7 +5,7 @@ import { RichText } from "@/components/exhbt/RichText";
 import { Avatar } from "@/components/portfolio/Avatar";
 import { FlowPart, firstSentence, SectionBlock, type ImageUrls, type Sub } from "@/components/portfolio/exhbt-parts";
 import { LayoutMain } from "@/components/portfolio/LayoutMain";
-import type { EditAdapter, PageCtx } from "@/components/portfolio/page-ctx";
+import type { EditAdapter, PageCtx, ProjectDress } from "@/components/portfolio/page-ctx";
 import { PrintButton } from "@/components/portfolio/PrintButton";
 import { Button } from "@/components/ui/Button";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
@@ -63,6 +63,7 @@ export function ProjectView({
   sectionsSlot,
   back,
   edit,
+  dress,
 }: {
   doc: ExhbtDoc;
   owner: Owner;
@@ -101,6 +102,8 @@ export function ProjectView({
   back?: { href: string; label: string };
   /** The editor's slots (components/portfolio/page-ctx.ts). Only the edit-on-page editor passes it. */
   edit?: EditAdapter;
+  /** What a new theme brings (decision 0047): its stylesheet, its own graphs, and the result in its number. An earlier look has none, and its page is what it was. */
+  dress?: ProjectDress;
 }) {
   const H = headingLevel;
   const format = formatOf(doc);
@@ -108,7 +111,7 @@ export function ProjectView({
   const Sub: Sub = headingLevel === "h1" ? "h2" : "h3";
   // A layout that leads with a picture (the gallery, Build, Event) sets the title and the context line a little closer on a narrow page.
   const leads = FORMAT_RULES[format].first?.as === "lead";
-  const ctx: PageCtx = { Sub, imageUrls, format, edit };
+  const ctx: PageCtx = { Sub, imageUrls, format, edit, chart: dress?.chart };
   const first = owner.name.trim().split(/\s+/)[0] || owner.name;
   // No name yet: only in the editor, before the person has given one (a visitor's page always has one, lib/portfolio.ts).
   // Then nothing says "by" or "'s" with a gap, the editing page shows where the name goes, and a visitor's view leaves it out.
@@ -143,6 +146,7 @@ export function ProjectView({
 
   return (
     <article data-exhbt-page data-format={format} className="xp @container/xp">
+      {dress?.sheet}
       {back && (
         <p className="mb-5 print:hidden">
           <Link href={back.href} data-back-to-job className="xp-link text-[0.9375rem] font-semibold">
@@ -287,6 +291,7 @@ export function ProjectView({
               <RichText value={doc.gap} highlight />
             </p>
           )}
+          {dress?.result(doc)}
 
           {format === "case-study" && sectionsSlot ? (
             // The classic editor's "Arrange sections": the flowchart, then its own list of the sections.

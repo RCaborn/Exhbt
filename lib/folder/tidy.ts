@@ -110,11 +110,11 @@ export function tidyForSending(text: string, code: boolean): string {
   return NAMES_STUDENTS.test(text.slice(0, 3000)) ? out.replace(LETTERED, "") : out;
 }
 
-/** A file's name as the AI may see it: no email address, no run of seven digits or more. */
+/** A file's name as the AI may see it: no email address, no mobile, no run of seven digits or more. */
 export function tidyName(name: string): string {
   const dot = name.lastIndexOf(".");
   const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
-  const out = stem.replace(EMAIL, "").replace(/[a-z]?\d{7,}[a-z]?/gi, "").replace(/([ _-])[ _-]+/g, "$1").replace(/\(\s*\)/g, "").replace(/^[ _.-]+|[ _.-]+$/g, "");
+  const out = withoutMobiles(stem.replace(EMAIL, "")).replace(/[a-z]?\d{7,}[a-z]?/gi, "").replace(/([ _-])[ _-]+/g, "$1").replace(/\(\s*\)/g, "").replace(/^[ _.-]+|[ _.-]+$/g, "");
   return `${out || "file"}${ext}`;
 }
 

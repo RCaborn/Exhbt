@@ -1,7 +1,6 @@
 "use client";
 
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
 import { inAppBrowser } from "@/lib/start/in-app";
 import { openKeep, seenThisVisit } from "@/lib/start/keep";
 import { holdsFiles } from "@/lib/start/keep-files";
@@ -46,20 +45,15 @@ const cameFrom = (): string | null => (history.state as { startFrom?: string } |
  * `waits`: the server already knows the first screen isn't the name, so nothing shows until the browser has decided.
  */
 export function Start({ known, waits = false }: { known: StartKnown; waits?: boolean }) {
-  const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const live = useRef<HTMLDivElement>(null);
   const page = useRef<PageHandle>(null);
   const toast = useRef<Toast | null>(null);
   /** Said before the toasts were here. */
   const unsaid = useRef<string[]>([]);
-  const goTo = useRef(router);
-  useEffect(() => {
-    goTo.current = router;
-  });
 
   // Made once. Everything in it reads the newest state, so it never goes out of date.
-  const [{ stage, sees, open, write, again }] = useState(() => {
+  const [{ stage, sees, open, write, cleared }] = useState(() => {
     const store = createStartStore(known);
     const keep = openKeep(cleanStart, known.account?.id ?? null);
     const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -76,8 +70,11 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       saving = 0;
       const s = store.get();
       const { ready, holds } = store.shown().look;
-      // Nothing is put in anybody's name until they have said the answers are theirs.
-      if (!ready || s.whose || s.aside === "moved" || (!hasSaid(s) && s.step === questionsFor(s)[0])) return;
+      // Nothing is put in anybody's name until they have said the answers are theirs. Nor is a copy made for somebody on
+      // the way to the exhbt they have: it would say nothing, and the next visit would open on a question. A build that
+      // has ended is written, or the next visit would carry it on and save the same answers again.
+      const nothingBuilt = screenOf(s) === "leave" && !s.build.begun;
+      if (!ready || s.whose || s.aside === "moved" || nothingBuilt || (!hasSaid(s) && s.step === questionsFor(s)[0])) return;
       if (!holds) {
         // Answers without their file would open in another tab as if they were whole. So it is all of it or none.
         if (!dropped) keep.clear();
@@ -94,6 +91,12 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       // Reading begins again: a tab that was told its copy had gone writes nothing until it does.
       store.replace(openStart({ saved: keep.read(), who: s.who, mine: keep.ours(), buildId: crypto.randomUUID(), now: new Date(), sameVisit: true, inApp: false }));
       show(s, true);
+    };
+    /** The copy went in another tab. Signed in by now, they finished there, so this tab says that still; otherwise it begins again. */
+    const cleared = async () => {
+      const left = store.get().aside === "moved";
+      again();
+      if (left && (await fetch("/api/build/state", { cache: "no-store" }).catch(() => null))?.ok) store.dispatch({ do: "aside", aside: "moved" });
     };
     store.subscribe(() => {
       if (store.shown().look.ready) saving ||= window.setTimeout(write, 200);
@@ -196,6 +199,8 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       takeOver() {
         const s = store.get();
         const saved = keep.takeOver();
+        // The other tab has finished with the answers. The page is asked for afresh, and somebody with a project goes to it.
+        if (!saved) return void stage.restart(false);
         store.replace(openStart({ saved, who: s.who, mine: keep.ours(), buildId: crypto.randomUUID(), now: new Date(), sameVisit: true, inApp: false }));
         show(s, true);
       },
@@ -240,7 +245,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
         void holdsFiles().then((yes) => yes || store.look({ holds: false }));
       }, 1_000);
     };
-    return { stage, sees, open, write, again };
+    return { stage, sees, open, write, cleared };
   });
 
   const { s, look } = useSyncExternalStore(stage.store.subscribe, stage.store.shown, stage.store.shown);
@@ -263,7 +268,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
   }, [open, stage]);
   // Said again once Next can hear it: the address was put right before anything had been drawn.
   useEffect(() => {
-    const id = setTimeout(() => stage.store.shown().look.ready && rename(stepParam(stage.get().step)), 0);
+    const id = setTimeout(() => stage.store.shown().look.ready && screenOf(stage.get()) !== "leave" && rename(stepParam(stage.get().step)), 0);
     return () => clearTimeout(id);
   }, [stage]);
   useEffect(() => {
@@ -271,9 +276,10 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
     return () => cancelAnimationFrame(id);
   }, [sees]);
 
-  // There is nothing for them here: they have a project already, and nothing half done.
+  // There is nothing for them here: they have a project already, and nothing half done. A whole page load, because Next
+  // drops a move of its own when the address is put right during it.
   useEffect(() => {
-    if (ready && screen === "leave") goTo.current.replace("/portfolio");
+    if (ready && screen === "leave") location.replace("/portfolio");
   }, [screen, ready]);
 
   // ---- the browser ----
@@ -286,7 +292,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       if (new URLSearchParams(location.search).get("step") !== to) rename(to);
     };
     const hidden = () => document.visibilityState === "hidden" && write();
-    const stop = stage.keep.watch({ moved: () => stage.store.dispatch({ do: "aside", aside: "moved" }), cleared: again, out: () => void stage.restart(true) });
+    const stop = stage.keep.watch({ moved: () => stage.store.dispatch({ do: "aside", aside: "moved" }), cleared: () => void cleared(), out: () => void stage.restart(true) });
     let told = false;
     const offline = () => {
       if (told) return;
@@ -309,7 +315,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       removeEventListener("offline", offline);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [stage, write, again]);
+  }, [stage, write, cleared]);
 
   // ---- a phone's keyboard, and the window ----
 

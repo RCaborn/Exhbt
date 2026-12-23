@@ -18,7 +18,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
  */
 
 export type SaveStatus =
-  | { kind: "saved" }
+  /** `note`: what was kept as it was, when something in the state could not be stored. */
+  | { kind: "saved"; note?: string }
   | { kind: "pending" }
   | { kind: "saving" }
   | { kind: "invalid"; message: string }
@@ -26,7 +27,7 @@ export type SaveStatus =
 
 const SAVE_AFTER_MS = 600;
 
-type SaveResult = { ok: true } | { ok: false; error: string };
+type SaveResult = { ok: true; note?: string } | { ok: false; error: string };
 
 export function useBuilder<T>(initial: T, save: (state: T) => Promise<SaveResult>, problemOf: (state: T) => string | null | undefined, onUndo?: (back: T, now: T) => T) {
   const [state, setState] = useState(initial);
@@ -76,7 +77,7 @@ export function useBuilder<T>(initial: T, save: (state: T) => Promise<SaveResult
     }
     saved.current = sending;
     if (latest.current !== sending) void flushRef.current();
-    else setStatus({ kind: "saved" });
+    else setStatus({ kind: "saved", note: result.note });
   };
 
   const schedule = useCallback(() => {

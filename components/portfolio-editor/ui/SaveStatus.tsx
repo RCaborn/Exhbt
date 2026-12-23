@@ -5,10 +5,13 @@ import { Text } from "@astryxdesign/core/Text";
 import { Said } from "@/components/exhbt-editor/ui/Said";
 import { Button } from "@/components/ui/Button";
 import { EDITOR_NOT_SERVED } from "@/lib/job-link-edit";
-import { usePortfolioApi, usePortfolioData, usePortfolioSave, usePortfolioState, usePortfolioUi, useRuntime } from "../runtime";
+import { usePortfolioApi, usePortfolioData, usePortfolioSave, usePortfolioState, usePortfolioUi, useRuntime, type SaveView } from "../runtime";
 
 /** What the status says when the site was updated under this tab: its save action is gone (a deploy or a rollback since it was opened). */
 export const STALE_EDITOR = "The site was updated. Reload to carry on.";
+
+/** Whether the person's last change isn't saved and won't be by itself: a save that failed or was refused, or a tab that is out of date. */
+export const notSaved = ({ status, stale }: SaveView): boolean => stale || status.kind === "invalid" || status.kind === "error";
 
 /**
  * The save status, for the bar (decision 0031, "Saving": "One status in the bar"). Quiet words: "Saved",
@@ -40,9 +43,7 @@ export function SaveStatus(): ReactNode {
       : status.kind === "error"
         ? `Not saved. ${status.message}`
         : status.kind === "saved"
-          ? live
-            ? "Saved · live"
-            : "Saved"
+          ? (status.note ?? (live ? "Saved · live" : "Saved"))
           : "Saving…";
 
   const [said, setSaid] = useState({ text: "", n: 0 });

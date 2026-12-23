@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PortfolioHome, type HomeProps } from "@/components/portfolio/PortfolioHome";
+import type { HomeProps } from "@/components/portfolio/PortfolioHome";
+import { HomePage } from "@/components/portfolio/themes/pages";
 import { personFrom } from "@/components/portfolio/PortfolioPage";
 import { loadPortfolio } from "@/lib/portfolio";
 import { portfolioCanonical } from "@/lib/seo";
-import { themeById } from "@/lib/portfolio-themes";
+import { themeById } from "@/lib/every-theme";
 import { isSupabaseConfigured } from "@/lib/store";
 import { CASES, isCase, standIn } from "./stand-in";
 
@@ -48,7 +49,7 @@ export default async function HomeSlots({ searchParams }: { searchParams: Promis
 
   return (
     <main id="main" data-home-slots={read ? "read" : "edit"}>
-      <PortfolioHome {...props} theme={theme} pageUrl={portfolioCanonical(p.profile.username)} edit={read ? undefined : standIn()} />
+      <HomePage {...props} theme={theme} pageUrl={portfolioCanonical(p.profile.username)} edit={read ? undefined : standIn()} />
     </main>
   );
 }

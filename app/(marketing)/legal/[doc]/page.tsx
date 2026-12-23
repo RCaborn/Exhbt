@@ -467,6 +467,11 @@ const docsFor = (start: boolean, folder: FolderSwitch): Record<LegalKey, Doc> =>
             Each lasts a year.
           </li>
           <li>
+            <strong>New parts, team only (exhbt-try-own).</strong> Set only for a member of the Exhbt team who is
+            logged in, never for anyone else, to remember which new parts of the site they are trying. It lasts 30
+            days.
+          </li>
+          <li>
             <strong>New parts, team only (exhbt-try-start).</strong> Set only for a member of the Exhbt team, so this
             browser can open a part of the site we are still testing. It lasts a day.
           </li>

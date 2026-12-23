@@ -103,6 +103,12 @@ const BASELINE = {
   // Home's looks melt (decision 0035): the page in the frame is named while it melts, if the browser can and
   // reduced motion is not asked for.
   "components/home/LookPreview.tsx": { startViewTransition: 2, viewTransitionName: 1 },
+  // The dock of themes (decision 0047): a swatch lifts under the pointer and gives when it is pressed. Its two rules are
+  // inside prefers-reduced-motion: no-preference.
+  "components/portfolio/theme-dock.css": { transition: 1, "transition-duration": 1 },
+  // A home page in a new theme (decision 0047): the button to the work gives when it is pressed, and a card in Exhbt and
+  // in Field lifts under the pointer. All three are inside prefers-reduced-motion: no-preference (`still`).
+  "components/portfolio/themes/home-css.ts": { "transition:": 2, transition: 1 },
   "components/site/shell.css": { "view-transition-name": 1 },
   // Your shape on the skill radar travels when Now or After is pressed (decision 0035): a copy over the real shape,
   // with SVG's own animation, never drawn under reduced motion.
@@ -135,6 +141,9 @@ const BASELINE = {
   // switch at `steps`, its ticks fill and the address settles. At `page` a first publish goes back to the portfolio
   // instead, and the classic editor has no finish.
   "components/finish/finish.css": { "@keyframes finish-fill": 1, "@keyframes finish-settle": 1, animation: 2, "animation-delay": 3 },
+  // A graph's zoom handle gives a little under the finger, never under reduced motion (decision 0046). One transition,
+  // and the guard that takes it off.
+  "components/graphs/draw/css.ts": { transition: 1 },
   // The trust ticks' delays, with .tick-in above.
   "components/exhbt/TrustBadge.tsx": { "animationDelay:": 1 },
   // The example exhbt on Home and on What is an exhbt (decision 0036): its parts arrive whole and its marks draw as it

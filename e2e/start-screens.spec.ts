@@ -122,8 +122,11 @@ for (const [on, viewport] of [["a phone", PHONE], ["a laptop", LAPTOP]] as const
     test("nothing is wider than the screen, every target can be pressed, and the page's words keep clear of the sheet", async ({ page }) => {
       const look = async (what: string) => {
         await page.waitForTimeout(600);
-        const r = await page.evaluate(() => {
-          const sheet = document.querySelector(".start-sheet")!.getBoundingClientRect();
+        const r = await page.evaluate(async () => {
+          // Measured at rest: where a frame takes half a second to draw, the sheet is still on its way to its new size.
+          const box = document.querySelector(".start-sheet")!;
+          for (let moves = box.getAnimations(); moves.length; moves = box.getAnimations()) await Promise.allSettled(moves.map((m) => m.finished));
+          const sheet = box.getBoundingClientRect();
           const seen = (e: Element) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
           const small = [...document.querySelectorAll(".start-sheet :is(button, .start-chip, .start-field, .start-option)")].filter(seen).map((e) => ({ e: (e.textContent || e.getAttribute("aria-label") || "").slice(0, 30), r: e.getBoundingClientRect() })).filter(({ r }) => r.height < 43.5 || r.width < 43.5).map(({ e }) => e);
           const words = [...document.querySelectorAll(".start-wall :is(h1, h1 + p, .start-tag, .start-frame > p > span)")].filter(seen).flatMap((e) => {

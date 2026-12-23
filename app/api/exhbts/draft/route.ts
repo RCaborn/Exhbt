@@ -19,7 +19,8 @@ import { formatOf } from "@/lib/exhbt/formats";
 import { stepNames } from "@/lib/exhbt/marks";
 import { aiNumbers, checkedAgainst, notFoundLeft, thingsLeft } from "@/lib/exhbt/numbers";
 import { misquoted } from "@/lib/exhbt/verify";
-import { folderSwitch, getsChecks } from "@/lib/folder-switch";
+import { folderHere } from "@/lib/folder-here-server";
+import { getsChecks } from "@/lib/folder/switch";
 import { getPlan } from "@/lib/plan";
 import { isPhase2Enabled } from "@/lib/site";
 import { countsOnConnection, DRAFTS_FROM_CONNECTION } from "@/lib/start-account";
@@ -27,6 +28,7 @@ import { holdBuild, isBuildId, projectOf, releaseBuild, START_CALL, startDraft }
 import { startOpen } from "@/lib/start-switch-server";
 import { getStore } from "@/lib/store";
 import { canDraftInto } from "@/lib/team";
+import { startPageOnNew } from "@/lib/themes-here-server";
 
 /**
  * Drafts an exhbt from the person's material and saves it as a new draft exhbt
@@ -102,7 +104,7 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail(NOT_WHOLE, 400, "input");
   const body = parsed.data;
-  const [folder, start] = await Promise.all([folderSwitch(), startOpen()]);
+  const [folder, start] = await Promise.all([folderHere(), startOpen()]);
   const from = folder !== "off" && body.from === "folder" ? "folder" : undefined;
   const asked: Asked = { from, start: false, folder: folder !== "off", checks: getsChecks(folder, from) };
   const { buildId } = body;
@@ -210,6 +212,7 @@ async function write(body: z.infer<typeof Body>, user: SessionUser, asked: Asked
     // Nothing to check still has to be read (decision 0048).
     ...(asked.checks ? { checks: toCheck.length ? {} : { read: true as const } } : {}),
   };
+  if (!target) await startPageOnNew(user.id);
   const id = target ? target.id : await store.createExhbt(user.id, doc);
   if (target) await store.saveExhbtDraft(id, user.id, doc);
   // The claim marks this request's own event, so that one, and never another request's, is what a refusal below gives back.

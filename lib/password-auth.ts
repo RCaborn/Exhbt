@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod/v4";
-import { getCurrentUser, signInLinkFor, siteOrigin, supabaseServer } from "./auth";
+import { confirmLinkFor, getCurrentUser, sendMagicLink, siteOrigin, supabaseServer } from "./auth";
 import { supabaseBusy } from "./auth-errors";
 import {
   consumeDevReset,
@@ -23,6 +23,12 @@ const MISMATCH = "Those details don't match.";
  */
 export const EXISTS = "An account with that email already exists. Log in, or we can email you a link.";
 const LATER = "We could not finish that just now. Please try again in a minute.";
+/** The right password, for an account still waiting for its address to be confirmed. */
+const UNCONFIRMED = "Confirm your email address first. Open the link we sent you, or we can email you a new one.";
+
+/** Supabase says so only when the password is right. */
+const isUnconfirmed = (error: { code?: string; message: string } | null) =>
+  error?.code === "email_not_confirmed" || /not confirmed/i.test(error?.message ?? "");
 
 /** Password hashes in memory are for local development and tests. Production uses Supabase. */
 function devPasswordsAllowed() {
@@ -31,7 +37,8 @@ function devPasswordsAllowed() {
 
 type Ok = { ok: true; devLogin?: string };
 type Created = { ok: true; pending: boolean; devLogin?: string };
-type Fail = { ok: false; error: string };
+/** `confirming`: the address is waiting to be confirmed, so the link to offer is the one that does it. */
+type Fail = { ok: false; error: string; confirming?: true };
 
 async function sendAccountEmail(kind: "confirm" | "reset", email: string, url: string): Promise<void> {
   const origin = await siteOrigin();
@@ -46,10 +53,26 @@ async function sendAccountEmail(kind: "confirm" | "reset", email: string, url: s
   await sendEmail({ to: email, ...content });
 }
 
-/** One email to prove the address. The password is already stored; the link only confirms it. */
-async function sendConfirmLink(email: string, next: string): Promise<Ok | Fail> {
+/**
+ * One email to prove the address. The password is already stored; the link only confirms it. An address with nothing
+ * left to confirm (it was, since) gets a log-in link, so whoever asks is never left without one.
+ */
+async function sendConfirm(email: string, password: string, next: string): Promise<{ devLink?: string }> {
+  const url = isSupabaseConfigured() ? await confirmLinkFor(email, password, next) : null;
+  if (!url) return sendMagicLink(email, next);
+  await sendAccountEmail("confirm", email, url);
+  return {};
+}
+
+/**
+ * The same email again, for somebody who made an account and has no link that works: from "Check your email", or from
+ * Log in after a link that had run out. Development signs a new account in at once, so there it is a log-in link.
+ */
+export const sendConfirmAgain = (email: string, next: string) => sendConfirm(email, "", next);
+
+async function sendConfirmLink(email: string, password: string, next: string): Promise<Ok | Fail> {
   try {
-    await sendAccountEmail("confirm", email, await signInLinkFor(email, next, "signup"));
+    await sendConfirm(email, password, next);
     return { ok: true };
   } catch (e) {
     console.error("confirm email failed", (e as Error).message);
@@ -87,7 +110,7 @@ export async function createAccount(
   const admin = supabaseAdmin().auth.admin;
   const created = await admin.createUser({ email, password, email_confirm: false });
   if (!created.error) {
-    const sent = await sendConfirmLink(email, next);
+    const sent = await sendConfirmLink(email, password, next);
     if (!sent.ok) return sent;
     await keepRoadmapFor(email, next);
     return { ok: true, pending: true };
@@ -107,8 +130,10 @@ export async function createAccount(
     await getStore().claimPendingRoadmaps(signed.data.user.email, signed.data.user.id);
     return { ok: true, pending: false };
   }
-  if (signed.error && /not confirmed/i.test(signed.error.message)) {
-    const sent = await sendConfirmLink(email, next);
+  // Busy: nothing says whether the password is right, so nothing here says that they have an account and a link would do.
+  if (supabaseBusy(signed.error)) return { ok: false, error: LATER };
+  if (isUnconfirmed(signed.error)) {
+    const sent = await sendConfirmLink(email, password, next);
     if (!sent.ok) return sent;
     await keepRoadmapFor(email, next);
     return { ok: true, pending: true };
@@ -118,7 +143,8 @@ export async function createAccount(
 
 /**
  * Email or username, then the password. One failure message for a bad email, an unknown name, or a wrong password; when
- * Supabase is busy or out of reach (lib/auth-errors.ts), "try again in a minute" instead.
+ * Supabase is busy or out of reach (lib/auth-errors.ts), "try again in a minute" instead; and with the right password
+ * for an address never confirmed, what is left to do.
  */
 export async function signInWithIdentifier(raw: string, password: string): Promise<Ok | Fail> {
   const s = raw.trim().toLowerCase();
@@ -145,6 +171,7 @@ export async function signInWithIdentifier(raw: string, password: string): Promi
   const { error, data } = await sb.auth.signInWithPassword({ email, password });
   // Supabase busy or out of reach (a 429, a 5xx, no answer): nothing says the password is wrong, so it is not called wrong.
   if (supabaseBusy(error)) return { ok: false, error: LATER };
+  if (isUnconfirmed(error)) return { ok: false, error: UNCONFIRMED, confirming: true };
   if (error || !data.user?.email) return { ok: false, error: MISMATCH };
   await getStore().claimPendingRoadmaps(data.user.email, data.user.id);
   return { ok: true };

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { HomeOwnerPlace } from "@/components/portfolio/home-ctx";
-import { lookOf } from "../home-props";
+import { useShownLook } from "../home";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
 import { showTile } from "../sections/arrange";
 import { AddSection } from "../sections/AddSection";
@@ -18,12 +18,10 @@ import { OwnerView } from "./OwnerView";
 export function OwnerParts({ where }: { where: HomeOwnerPlace }): ReactNode {
   const api = usePortfolioApi();
   const { addRoom, folder, ownerOnly, builder } = usePortfolioData();
-  const themeId = usePortfolioState((s) => s.arrangement.themeId);
   const noSections = usePortfolioState((s) => s.arrangement.sections.length === 0);
-  const previewing = usePortfolioUi((u) => u.previewing);
   const full = usePortfolioUi((u) => u.full);
   const arranged = useArranged();
-  const look = lookOf(themeId, previewing);
+  const look = useShownLook();
 
   const show = (id: string) => {
     const title = arranged.title(id);

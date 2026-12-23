@@ -99,7 +99,7 @@ const isStale = (e: unknown) =>
   (e instanceof Error &&
     (e.name === "UnrecognizedActionError" || NO_SUCH_ACTION.test(e.message)));
 
-type SaveResult = { ok: true } | { ok: false; error: string };
+type SaveResult = { ok: true; note?: string } | { ok: false; error: string };
 
 /**
  * How long the tab must have been out of sight for coming back to it to ask for the page's data again (`PortfolioEditor`,
@@ -266,7 +266,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
       // The server has it, as of its own clock: noted for the crash fallback and for the gate (pending.ts).
       noteSaved(state, r.savedAt);
       confirmed = state;
-      return { ok: true };
+      return { ok: true, note: r.note };
     } catch (e) {
       // Anything else is thrown on to useBuilder, which says the server could not be reached.
       if (!isStale(e)) throw e;

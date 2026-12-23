@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
-import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
+import { HomePage, loadThemed } from "@/components/portfolio/themes/pages-lazy";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { portfolioHost } from "@/lib/hosts";
 import type { HomeProject } from "@/lib/portfolio-home";
 import type { SectionKey, Tiles } from "@/lib/portfolio-layout";
-import { DEFAULT_THEME, PORTFOLIO_THEMES } from "@/lib/portfolio-themes";
-import { Dock, DOCKED, OVERHANG } from "./Dock";
+import { PORTFOLIO_THEMES, type PortfolioTheme } from "@/lib/portfolio-themes";
+import { Dock, DOCKED, FLOATS, OVERHANG } from "./Dock";
 import { Preview } from "./Preview";
+
+/** The new themes' dock comes down only with them (decision 0047). */
+const ThemeDock = dynamic(() => import("@/components/portfolio/ThemeDock").then((m) => m.ThemeDock));
 
 /** How many looks to offer: the first ones in the list, which is in plan order (decision 0012). */
 const LOOKS_SHOWN = 8;
@@ -53,6 +57,9 @@ const MELT = "home-look";
  * the page's own height (Preview), so a printout has no band of the look's ground under the page. Without View
  * Transitions, or with reduced motion asked for (the site's CSS rule for it does not reach them), the
  * look changes at once.
+ *
+ * `offered`, with the themes switch on (decision 0047): the eight new themes instead, in their own dock. Their data and
+ * the page in the first of them come from the server, and what draws the others is fetched once the page is up.
  */
 export function LookPreview({
   person,
@@ -62,6 +69,7 @@ export function LookPreview({
   checksNote,
   labelNote,
   floor,
+  offered,
   children,
 }: {
   person: PortfolioPerson;
@@ -73,16 +81,24 @@ export function LookPreview({
   labelNote: string;
   /** A ground under the frame, placed by the caller from the top of the frame's row (Home's floor). */
   floor?: ReactNode;
+  /** The new themes, and the page as it opens, in the first of them. Without it, the earlier looks. */
+  offered?: { themes: readonly PortfolioTheme[]; page: ReactNode };
   /** What lies under the frame, on the floor (Home's note). */
   children?: ReactNode;
 }) {
-  const looks = PORTFOLIO_THEMES.slice(0, LOOKS_SHOWN);
+  const looks = offered?.themes ?? PORTFOLIO_THEMES.slice(0, LOOKS_SHOWN);
+  const first = looks[0]!;
   // The look chosen, which the radios show at once, and the look the page is drawn in, which melts into it.
-  const [chosen, setChosen] = useState(DEFAULT_THEME.id);
-  const [id, setId] = useState(DEFAULT_THEME.id);
-  const theme = looks.find((t) => t.id === id) ?? DEFAULT_THEME;
+  const [chosen, setChosen] = useState(first.id);
+  const [id, setId] = useState(first.id);
+  const theme = looks.find((t) => t.id === id) ?? first;
   const page = useRef<HTMLDivElement>(null);
+  const wanted = useRef(first.id);
   const melts = useRef(0);
+  const newThemes = Boolean(offered);
+  useEffect(() => {
+    if (newThemes) loadThemed().catch(() => {});
+  }, [newThemes]);
   // The window's height, held from the first choice until the width changes (above).
   const [height, setHeight] = useState<number>();
   useEffect(() => {
@@ -93,8 +109,14 @@ export function LookPreview({
     return () => removeEventListener("resize", free);
   }, [height]);
 
-  function choose(next: string) {
+  async function choose(next: string) {
     setChosen(next);
+    wanted.current = next;
+    // A new theme's page is drawn whole or not at all: its code first, then the melt, for the newest press alone.
+    if (offered) {
+      const here = await loadThemed().then(() => true, () => false);
+      if (!here || wanted.current !== next) return;
+    }
     const el = page.current;
     if (el && height === undefined) setHeight(el.getBoundingClientRect().height);
     if (!el || typeof document.startViewTransition !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -126,6 +148,13 @@ export function LookPreview({
           {/* The looks float over the picture they change, so its colours pass behind them (Dock). */}
           {/* The margin is how high the dock may float: below the person's name and headline, so it never covers them. */}
           {/* From lg to xl the eight fit only without the words "Try a look"; the legend still says them. */}
+          {offered ? (
+            <div className={`${FLOATS} mt-70 sm:max-lg:mt-88`}>
+              <div className="pointer-events-auto" {...lookAttrs(theme)} style={themeStyle(theme)}>
+                <ThemeDock themes={looks} chosen={chosen} onChoose={choose} legend="Try a theme" name="home-look" melt="home-dock" />
+              </div>
+            </div>
+          ) : (
           <Dock name="home-dock" overDark={lookAttrs(theme)["data-dark"] !== undefined} label={<span aria-hidden>Try a look</span>} labelClassName="lg:max-xl:hidden" className="mt-70 sm:max-lg:mt-88">
             <fieldset className="flex shrink-0 gap-1">
               <legend className="sr-only">Try a look</legend>
@@ -152,6 +181,7 @@ export function LookPreview({
               })}
             </fieldset>
           </Dock>
+          )}
           <div className={`min-w-0 ${OVERHANG}`}>
             <Preview
               url={portfolioHost(person.username ?? "name")}
@@ -162,7 +192,7 @@ export function LookPreview({
               windowRef={page}
               windowStyle={{ height, background: theme.palette.ground }}
             >
-              <PortfolioHome person={person} theme={theme} projects={projects} featuredId={null} sections={sections} tiles={tiles} checksNote={checksNote} />
+              {offered && theme === first ? offered.page : <HomePage person={person} theme={theme} projects={projects} featuredId={null} sections={sections} tiles={tiles} checksNote={checksNote} />}
             </Preview>
           </div>
         </div>

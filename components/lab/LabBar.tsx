@@ -43,7 +43,7 @@ function Switches({ fill = false }: { fill?: boolean }) {
 
 /**
  * The lab bar: a slim strip above every lab screen that says this is not the live site, links the
- * four screens, and holds the two switches every screen reads (the level, and Motion off, which
+ * screens, and holds the two switches every screen reads (the level, and Motion off, which
  * forces the resting state). On a wide window everything is in the strip; below that the links and
  * switches are one press away in a panel, so a phone loses one row and no more.
  * It can be folded away to a small button, to see a screen as a visitor would.

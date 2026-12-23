@@ -9,14 +9,17 @@ const C = { ink: "#0e0f12", ink2: "#3e4044", sky: "#f6f7f8", mint: "#4fe9b4" };
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/** "Check your email" names this email, so the two can't differ (app/(app)/check-email/page.tsx). */
+export const CONFIRM_SUBJECT = "Confirm your email for Exhbt";
+
 const COPY = {
   confirm: {
-    subject: "Confirm your email for Exhbt",
+    subject: CONFIRM_SUBJECT,
     preheader: "One tap to confirm your address. After that, use your password.",
     heading: "Confirm your email",
     body: "Tap the button to confirm this address and open your account. Next time, log in with your email or username and the password you chose.",
     button: "Confirm email",
-    after: "The link works once and expires after an hour. If you didn't create an account, you can ignore this email.",
+    after: "The link works once and expires after an hour. If you didn't create an account, don't open it. Whoever did could then log in with the password they chose.",
     reason: "You're getting this because someone created an Exhbt account with this address.",
   },
   reset: {

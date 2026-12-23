@@ -15,7 +15,7 @@ import { ENTITLEMENTS } from "@/lib/entitlements";
 import { imagesOf } from "@/lib/exhbt/blocks";
 import { isFigureNews, isLayoutReason } from "@/lib/exhbt/drafted";
 import { isFormat } from "@/lib/exhbt/formats";
-import { folderSwitch } from "@/lib/folder-switch";
+import { folderHere } from "@/lib/folder-here-server";
 import { isDraftHelperFile, loadAiVersion, loadDraftSource } from "@/lib/draft-tools";
 import { signedFileUrl } from "@/lib/files";
 import { parseHost, portfolioHost } from "@/lib/hosts";
@@ -23,7 +23,7 @@ import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { canPublish, getPlan } from "@/lib/plan";
 import { mediaFor, portfolioLook } from "@/lib/portfolio";
-import { themeFor } from "@/lib/portfolio-themes";
+import { themeFor } from "@/lib/every-theme";
 import { rewriteAllowance } from "@/lib/rewriting";
 import { teamFor } from "@/lib/team";
 import { isPhase2Enabled } from "@/lib/site";
@@ -146,8 +146,8 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
         {...editorProps}
         // An admin's "Use the classic editor" is stored as their choice; everyone else's is for the visit.
         adminSwitch={admin}
-        // "Mark your steps", for group work, while the folder import is on for everyone (decision 0048).
-        marks={(await folderSwitch()) === "on"}
+        // "Mark your steps", for group work, while the folder import is on (decision 0048).
+        marks={(await folderHere()) === "on"}
         // The look the person's public pages use (as app/(portfolio)/p/[username]/[slug]/layout.tsx gets it); with no username yet, the one their plan allows.
         theme={profile.username ? await portfolioLook(profile.username) : themeFor(profile, plan)}
         reportFiles={await reportFilesOf(user.id, record.id)}

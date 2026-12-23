@@ -18,7 +18,8 @@ const SOFT = "#C9CBCF";
 const EDGE = "rgba(255,255,255,0.25)";
 const DISPLAY = "Bricolage, Bricolage letters";
 
-const buf = (b64: string) => {
+/** The bytes of a bundled face. */
+export const base64Bytes = (b64: string) => {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -32,17 +33,17 @@ let fonts: { name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal"
  * It stays first: a word is drawn in the first face that holds its first letter, so the signs must come before a face
  * that also holds digits, and hold none themselves.
  */
-const loadFonts = () =>
+export const loadFonts = () =>
   (fonts ??= [
-    { name: "Signs", data: buf(SIGNS_400), weight: 400, style: "normal" },
-    { name: "Signs", data: buf(SIGNS_600), weight: 600, style: "normal" },
-    { name: "Inter", data: buf(INTER_400), weight: 400, style: "normal" },
-    { name: "Inter", data: buf(INTER_600), weight: 600, style: "normal" },
+    { name: "Signs", data: base64Bytes(SIGNS_400), weight: 400, style: "normal" },
+    { name: "Signs", data: base64Bytes(SIGNS_600), weight: 600, style: "normal" },
+    { name: "Inter", data: base64Bytes(INTER_400), weight: 400, style: "normal" },
+    { name: "Inter", data: base64Bytes(INTER_600), weight: 600, style: "normal" },
     // The accented letters the package's files leave out, such as Ł, ş, ẹ and ễ, so a name keeps one face from end to end.
-    { name: "Inter letters", data: buf(INTER_LETTERS_400), weight: 400, style: "normal" },
-    { name: "Inter letters", data: buf(INTER_LETTERS_600), weight: 600, style: "normal" },
-    { name: "Bricolage", data: buf(BRICOLAGE_600), weight: 600, style: "normal" },
-    { name: "Bricolage letters", data: buf(BRICOLAGE_LETTERS_600), weight: 600, style: "normal" },
+    { name: "Inter letters", data: base64Bytes(INTER_LETTERS_400), weight: 400, style: "normal" },
+    { name: "Inter letters", data: base64Bytes(INTER_LETTERS_600), weight: 600, style: "normal" },
+    { name: "Bricolage", data: base64Bytes(BRICOLAGE_600), weight: 600, style: "normal" },
+    { name: "Bricolage letters", data: base64Bytes(BRICOLAGE_LETTERS_600), weight: 600, style: "normal" },
   ]);
 
 /** The image types the renderer can draw, by their first bytes. WebP and others: null (initials instead). */
@@ -98,7 +99,7 @@ const initialsOf = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join("") || "?";
 
-function Mark({ size }: { size: number }) {
+export function Mark({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 220 220">
       <rect width="220" height="220" rx="55" fill={MINT} />
@@ -150,7 +151,7 @@ const plain = (s: string) =>
     .replace(/\u2011/g, "-")
     .replace(/[\u00ad\u200b\ufeff]/g, "");
 
-const clip = (words: string, n: number) => {
+export const clip = (words: string, n: number) => {
   const s = plain(words);
   return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s;
 };
@@ -170,8 +171,12 @@ function Frame({ host, children }: { host: string; children: React.ReactNode }) 
   );
 }
 
+/** What a card says. A page in a new theme says the same in the theme's hand: ./themed-card.tsx. */
+export type PortfolioCard = { name: string; headline: string | null; photo: string | null; host: string };
+export type ProjectCard = { name: string; photo: string | null; host: string; title: string; headline: { value: string; label: string } | null; skills: string[] };
+
 /** The glance page: photo (or initials), name, headline. */
-export function portfolioCard({ name, headline, photo, host }: { name: string; headline: string | null; photo: string | null; host: string }) {
+export function portfolioCard({ name, headline, photo, host }: PortfolioCard) {
   return new ImageResponse(
     (
       <Frame host={host}>
@@ -190,21 +195,7 @@ export function portfolioCard({ name, headline, photo, host }: { name: string; h
 }
 
 /** One project: whose it is, the title, the headline number and up to three skills. */
-export function projectCard({
-  name,
-  photo,
-  host,
-  title,
-  headline,
-  skills,
-}: {
-  name: string;
-  photo: string | null;
-  host: string;
-  title: string;
-  headline: { value: string; label: string } | null;
-  skills: string[];
-}) {
+export function projectCard({ name, photo, host, title, headline, skills }: ProjectCard) {
   return new ImageResponse(
     (
       <Frame host={host}>

@@ -7,7 +7,8 @@ import { parseHost } from "./hosts";
 import type { MatchCandidate } from "./jobs/rank";
 import { canMakeJobLinks, visibleOnPortfolio } from "./plan-rules";
 import { homeProject, type HomeProject } from "./portfolio-home";
-import { themeFor, type PortfolioTheme } from "./portfolio-themes";
+import { themeFor } from "./every-theme";
+import type { PortfolioTheme } from "./portfolio-themes";
 import { getStore, type ExhbtRecord, type JobLink } from "./store";
 
 /**

@@ -22,7 +22,8 @@ import {
   TilesSchema,
   wideIndexes,
 } from "../lib/portfolio-layout";
-import { PORTFOLIO_THEMES, themeAllowance } from "../lib/portfolio-themes";
+import { themeAllowance } from "../lib/every-theme";
+import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import type { ExhbtRecord } from "../lib/store";
 import { expectHighShadow, pickedUp, waitForStepBuilder } from "./helpers";
 

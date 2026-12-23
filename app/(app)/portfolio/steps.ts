@@ -3,6 +3,7 @@ import type { Left } from "@/lib/exhbt/numbers";
 import type { CustomiseState } from "@/lib/portfolio-customise";
 import type { HomeProject } from "@/lib/portfolio-home";
 import type { ProfileDraft } from "@/lib/portfolio-profile";
+import type { PortfolioTheme } from "@/lib/portfolio-themes";
 
 /** The builder's steps, in order (decision 0016). `?step=` holds the id. */
 export const STEPS = [
@@ -36,3 +37,6 @@ export type BuilderPlan = {
   heldTiles: boolean;
   uploadMb: number;
 };
+
+/** Said over a list that doesn't hold the look they are on, in both builders. */
+export const onUnlisted = (t: Pick<PortfolioTheme, "name">) => `Your exhbt is on ${t.name}. It isn't in this list now, so if you change, you can't come back to it.`;

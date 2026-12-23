@@ -124,7 +124,7 @@ export function workProjects(p: Pick<HomeProps, "projects" | "featuredId" | "sec
  * words sit; the links are not here (Get in touch's "Your links", `tools("contact")`).
  */
 type Field = Pick<HomeTextSlot, "path" | "label" | "placeholder">;
-const FIELD = {
+export const FIELD = {
   name: { path: "profile.name", label: "Your name", placeholder: "Your name" },
   headline: { path: "profile.headline", label: "One line about you", placeholder: "One line about you" },
   bio: { path: "profile.bio", label: "Your intro", placeholder: "One line on the work you're proudest of" },
@@ -144,6 +144,7 @@ const LINE = {
   experience: { label: (n: number) => `Role ${n}`, year: "Years", placeholder: "e.g. Retail supervisor, Example Stores", yearPlaceholder: "e.g. 2023 to 2025" },
 } as const;
 
+/** The page in an earlier look. A person's own look may be a new theme (decision 0047), so what draws it is `HomePage` (themes/pages.tsx on the server, themes/pages-lazy.tsx in the browser). */
 export function PortfolioHome(props: HomeProps) {
   const { person, theme = DEFAULT_THEME, sections, mode = "public", frame, edit } = props;
   // Editing (decision 0031, "The adapter"): every section in `sections` is drawn, an empty one with its
@@ -236,7 +237,7 @@ function TopBar({ username, nav, contact, chip, inert, chipSlot }: { username: s
 /* ---------------- The hero, in the look's arrangement ---------------- */
 
 /** About how wide a face's letters run, in ems, at display size and tracking. */
-const CHAR_EM: Record<FontKey, number> = { bricolage: 0.52, inter: 0.56, "inter-tight": 0.56, newsreader: 0.5, "jetbrains-mono": 0.6, "plex-sans": 0.55, nunito: 0.58 };
+const CHAR_EM: Record<FontKey, number> = { bricolage: 0.52, inter: 0.56, "inter-tight": 0.56, newsreader: 0.5, "jetbrains-mono": 0.6, "plex-sans": 0.55, nunito: 0.58, "newsreader-italic": 0.5, "mona-sans": 0.56, "instrument-serif": 0.42 };
 
 /**
  * Shrinks a very large name so its longest word fits its column instead of breaking mid-word:
@@ -302,7 +303,7 @@ function FaceOnly({ person, theme, className, initialsClass = "" }: { person: Po
   );
 }
 
-const introOf = (person: PortfolioPerson) => (person.bio ?? "").split(/\n{2,}/).filter((p) => p.trim());
+export const introOf = (person: PortfolioPerson) => (person.bio ?? "").split(/\n{2,}/).filter((p) => p.trim());
 
 const INTRO = "pf-lead max-w-[38rem] text-[1.125rem] leading-relaxed text-[color:var(--pf-soft)] @3xl:text-[1.3rem]";
 
@@ -595,7 +596,7 @@ function LedgerHero(props: HeroProps) {
 
 /* ---------------- Sections ---------------- */
 
-function Section(props: HomeProps & { sectionKey: SectionKey; theme: PortfolioTheme }) {
+export function Section(props: HomeProps & { sectionKey: SectionKey; theme: PortfolioTheme }) {
   const key = props.sectionKey;
   const { edit } = props;
   if (key === "featured" && props.bandSlot !== undefined) return <>{props.bandSlot}</>;
@@ -1078,7 +1079,7 @@ function EmptySection({ sectionKey }: { sectionKey: SectionKey }) {
  * the page (decision 0027) has none: keyFigureOf gives a flowchart with no steps, and the card and
  * the band then leave the figure's well out rather than draw an empty grey box.
  */
-const hasFigure = (f: KeyFigure) => f.kind !== "flow" || f.steps.length > 0;
+export const hasFigure = (f: KeyFigure) => f.kind !== "flow" || f.steps.length > 0;
 
 /** The key figure: a graph as the exhbt page draws it, an image, or the steps of the process. Memoised on the exhbt, as the card is. */
 const Figure = memo(function Figure({ project: p, large = false }: { project: HomeProject; large?: boolean }) {
@@ -1125,7 +1126,7 @@ const KeyFigureView = memo(function KeyFigureView({ figure, imageUrl, large }: {
 });
 
 /** "Graduate data roles" reads on after "Looking for"; a name or acronym ("NHS data roles") keeps its capital. */
-function lowerFirst(s: string): string {
+export function lowerFirst(s: string): string {
   const t = s.trim().replace(/^looking for\s+/i, "");
   return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
 }

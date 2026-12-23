@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import type { PageEditorProps } from "@/components/exhbt-editor/context";
 import { emptyDoc, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { BEFORE_AFTER_IMAGES, beforeAfterDoc, BUILD_IMAGES, buildDoc, essayDoc, EVENT_IMAGES, eventDoc, fullDoc, GALLERY_IMAGES, galleryDoc, researchDoc } from "@/lib/exhbt/sample";
-import { DEFAULT_THEME, themeById } from "@/lib/portfolio-themes";
+import { themeById } from "@/lib/every-theme";
+import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 import { full } from "../edit-slots/stand-in";
 import { TimingEditor } from "./TimingEditor";
 
