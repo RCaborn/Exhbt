@@ -1,7 +1,6 @@
 "use client";
 
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
 import { inAppBrowser } from "@/lib/start/in-app";
 import { openKeep, seenThisVisit } from "@/lib/start/keep";
 import { holdsFiles } from "@/lib/start/keep-files";
@@ -46,17 +45,12 @@ const cameFrom = (): string | null => (history.state as { startFrom?: string } |
  * `waits`: the server already knows the first screen isn't the name, so nothing shows until the browser has decided.
  */
 export function Start({ known, waits = false }: { known: StartKnown; waits?: boolean }) {
-  const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const live = useRef<HTMLDivElement>(null);
   const page = useRef<PageHandle>(null);
   const toast = useRef<Toast | null>(null);
   /** Said before the toasts were here. */
   const unsaid = useRef<string[]>([]);
-  const goTo = useRef(router);
-  useEffect(() => {
-    goTo.current = router;
-  });
 
   // Made once. Everything in it reads the newest state, so it never goes out of date.
   const [{ stage, sees, open, write, cleared }] = useState(() => {
@@ -271,7 +265,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
   }, [open, stage]);
   // Said again once Next can hear it: the address was put right before anything had been drawn.
   useEffect(() => {
-    const id = setTimeout(() => stage.store.shown().look.ready && rename(stepParam(stage.get().step)), 0);
+    const id = setTimeout(() => stage.store.shown().look.ready && screenOf(stage.get()) !== "leave" && rename(stepParam(stage.get().step)), 0);
     return () => clearTimeout(id);
   }, [stage]);
   useEffect(() => {
@@ -279,9 +273,10 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
     return () => cancelAnimationFrame(id);
   }, [sees]);
 
-  // There is nothing for them here: they have a project already, and nothing half done.
+  // There is nothing for them here: they have a project already, and nothing half done. A whole page load, because Next
+  // drops a move of its own when the address is put right during it.
   useEffect(() => {
-    if (ready && screen === "leave") goTo.current.replace("/portfolio");
+    if (ready && screen === "leave") location.replace("/portfolio");
   }, [screen, ready]);
 
   // ---- the browser ----
