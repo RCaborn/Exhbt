@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { AuthClient } from "@supabase/supabase-js";
 import { supabaseBusy } from "../lib/auth-errors";
+import { emailLinkHref } from "../lib/auth-links";
+import { confirmToken } from "../lib/confirm-link";
+import { accountEmail, CONFIRM_SUBJECT } from "../lib/email/templates/account";
 import { signInEmail } from "../lib/email/templates/sign-in";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
@@ -267,9 +270,15 @@ test("a link from our emails that doesn't verify: logged in, it goes on to next;
   expect(await redirectOf(page, late)).toEqual({ status: 307, to: `/login?${new URLSearchParams({ error: "link", next: "/exhbts/new", confirm: "1" })}` });
   await page.goto(late);
   await page.waitForURL(/\/login\?/);
+  // Both of the page's, the notice's and the one under the form: an ordinary log-in link would clear that password.
+  const offered = page.locator("#main").getByRole("link", { name: "Email me a link", exact: true });
+  await expect(offered).toHaveCount(2);
+  for (const link of await offered.all()) expect(await link.getAttribute("href")).toBe(emailLinkHref("/exhbts/new", null, true));
   await page.getByRole("alert").getByRole("link", { name: "Email me a link" }).click();
   await page.waitForURL(/\/login\/link\?/);
   await expect(page.locator('input[name="confirm"]')).toHaveValue("1");
+  // Not a log-in link, which Supabase also calls "signup" when the address is new to it: nobody chose a password there.
+  expect(await redirectOf(page, stale.replace("type=magiclink", "type=signup"))).toEqual({ status: 307, to: `/login?${new URLSearchParams({ error: "link", next: "/exhbts/new" })}` });
   // Nobody else's form has the mark.
   await page.goto("/login/link?next=%2Fexhbts%2Fnew&confirm=yes");
   await expect(page.getByRole("heading", { level: 1, name: "Email me a link" })).toBeVisible();
@@ -339,6 +348,41 @@ test.describe("Supabase busy or out of reach, decided directly", () => {
       expect(supabaseBusy(link.error), `the link: ${what}`).toBe(busy);
       expect(supabaseBusy(password.error), `the password: ${what}`).toBe(busy);
     }
+  });
+});
+
+test.describe("The link that confirms a new account, asked for through Supabase's own library", () => {
+  /** The library's client over a stand-in for the network, which gives this answer and keeps what it was asked. */
+  function asked(answer: () => Response) {
+    const calls: { path: string; body: unknown }[] = [];
+    const stand = async (url: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ path: new URL(String(url)).pathname, body: JSON.parse(String(init?.body)) });
+      return answer();
+    };
+    return { calls, admin: new AuthClient({ url: "http://auth.invalid/auth/v1", fetch: stand, persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }).admin };
+  }
+  const json = (status: number, body: object) => () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "x-supabase-api-version": "2024-01-01" } });
+
+  test("it is a sign-up link, the one kind that keeps the password they chose, with that password or, for a new link later, none", async () => {
+    for (const password of ["right-password", ""]) {
+      const { calls, admin } = asked(json(200, { id: "1", email: "sam@example.com", hashed_token: "the-token", verification_type: "signup" }));
+      expect(await confirmToken(admin, "sam@example.com", password)).toBe("the-token");
+      expect(calls).toEqual([{ path: "/auth/v1/admin/generate_link", body: { type: "signup", email: "sam@example.com", password } }]);
+    }
+  });
+
+  test("nothing waiting to be confirmed gives no link, so a log-in link goes instead; Supabase busy is said, not taken for that", async () => {
+    for (const [status, code] of [[422, "email_exists"], [400, "validation_failed"], [403, "a_rule_not_made_yet"]] as const) {
+      expect(await confirmToken(asked(json(status, { code, msg: code })).admin, "sam@example.com", ""), code).toBeNull();
+    }
+    const busy = [json(429, { code: "over_request_rate_limit", msg: "slow down" }), () => new Response("Service unavailable", { status: 503 }), () => { throw new TypeError("fetch failed"); }];
+    for (const answer of busy) await expect(confirmToken(asked(answer).admin, "sam@example.com", "right-password")).rejects.toThrow();
+  });
+
+  test("the email tells somebody who made no account not to open it: opening it would make the other person's password work", () => {
+    const mail = accountEmail({ kind: "confirm", url: "https://example.com/x", privacyUrl: "https://example.com/p" });
+    expect(mail.subject).toBe(CONFIRM_SUBJECT);
+    for (const words of [mail.html, mail.text]) expect(words).toContain("If you didn't create an account, don't open it. Whoever did could then log in with the password they chose.");
   });
 });
 

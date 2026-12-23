@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { safeNext } from "@/lib/auth";
 import { emailLinkHref, signUpHref } from "@/lib/auth-links";
+import { CONFIRM_SUBJECT } from "@/lib/email/templates/account";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -34,13 +35,17 @@ export default async function CheckEmail({
         <h1 className="">Check your email</h1>
         <p className="mt-4 text-lg text-graphite">
           We sent a link to <span className="text-ink">{email ?? "your inbox"}</span>.{" "}
-          {isLink ? "Open it to log in." : "Open it to confirm your address."} It works once, on any device, for an hour.
+          {kind === "confirm" ? "Open it to confirm your address." : "Open it to log in."} It works once, on any device, for an hour.
         </p>
-        {/* An account has one working link at a time, so this one has stopped any we sent before: the roadmap email's,
-            after one of its ideas' "Email me a link", say. Not said of a new account's first link: there is none older. */}
+        {/* A new link stops the older ones of its kind: the roadmap email's, after one of its ideas' "Email me a link",
+            say. Not said of a new account's first link: there is none older. A log-in link and a confirming link don't
+            stop each other, and the first one opened decides whether a password chosen at sign-up is kept
+            (lib/confirm-link.ts), so a log-in link's page names the other email. It says so to everyone: nothing here
+            looks the address up. */}
         {(isLink || kind === "again") && (
           <p className="mt-3 text-lg text-graphite" data-newest="">
             Each new link stops the ones before it, so use the newest email from us.
+            {isLink && <> To keep a password you&rsquo;ve just chosen, open &ldquo;{CONFIRM_SUBJECT}&rdquo; instead.</>}
           </p>
         )}
         <p className="hint mt-6">
