@@ -5,6 +5,7 @@ import { Camera } from "lucide-react";
 import { PhotoField } from "@/app/(app)/portfolio/PhotoField";
 import { Button } from "@/components/ui/Button";
 import { useBarSize } from "../bar/hooks";
+import { pageGlass, useUnderBar } from "../bar/under";
 import { usePortfolioApi, usePortfolioData, usePortfolioState } from "../runtime";
 import { Sheet } from "../ui/Sheet";
 
@@ -27,6 +28,7 @@ export function PhotoButton({ children }: { children: ReactNode }): ReactNode {
   const wrap = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLSpanElement>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
+  const under = useUnderBar(button);
 
   useLayoutEffect(() => {
     const face = wrap.current?.firstElementChild as HTMLElement | null;
@@ -62,7 +64,7 @@ export function PhotoButton({ children }: { children: ReactNode }): ReactNode {
     <span ref={wrap} className="pe-photo" data-photo-slot>
       {children}
       <span ref={button} className="pe-photo-button" data-photo-button style={spot ? { left: spot.left, top: spot.top } : { visibility: "hidden" }}>
-        <Button size={size} onClick={(e) => api.open("photo", e.currentTarget as HTMLElement)} label={label}>
+        <Button size={size} className={pageGlass("glass-clear", under)} onClick={(e) => api.open("photo", e.currentTarget as HTMLElement)} label={label}>
           <Camera aria-hidden size={16} strokeWidth={2.25} />
           {label}
         </Button>

@@ -64,7 +64,8 @@ export function placeSection(frame: HTMLElement, body: Element, tools: HTMLEleme
   const f = frame.getBoundingClientRect();
   const w = tools.offsetWidth;
   const h = tools.offsetHeight;
-  const right = Math.min(f.right, contentRight(body));
+  // Never flush to the window's edge, which cut the pill's own edge off on a phone.
+  const right = Math.min(f.right, contentRight(body), document.documentElement.clientWidth - MARGIN);
   const x = right - f.left - w;
   const words = wordRects(body);
   const top = words.length ? Math.min(...words.map((r) => r.top)) : f.bottom;

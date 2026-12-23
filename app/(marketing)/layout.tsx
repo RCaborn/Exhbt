@@ -14,14 +14,14 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
     <>
       {/* Organization and WebSite describe the whole site, so they sit here and are on each marketing page. */}
       <JsonLd data={siteLd()} />
-      {/* The frame (components/site/shell.css says what it changes in AppShell and why). */}
+      {/* The frame (components/site/shell.css says what it changes in AppShell and why). Here the top bar floats. */}
       <AppShell
         height="auto"
         contentPadding={0}
         variant="surface"
         mobileNav={false}
-        className="site-shell"
-        topNav={<SiteTopNav />}
+        className="site-shell site-float"
+        topNav={<SiteTopNav floats />}
       >
         <div id="main" tabIndex={-1} className="outline-none">
           {children}

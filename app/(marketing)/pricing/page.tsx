@@ -208,7 +208,7 @@ async function Tier({
   offer: Offer;
 }) {
   return (
-    <section id={id} aria-labelledby={`tier-${id}`} className="scroll-mt-8">
+    <section id={id} aria-labelledby={`tier-${id}`}>
       <Card className={featured ? `${CARD} border-2 border-ink` : CARD}>
         <div className="flex flex-wrap items-center gap-3">
           <h2 id={`tier-${id}`} className="text-[1.375rem]">{name}</h2>

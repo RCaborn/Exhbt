@@ -39,6 +39,8 @@ type Frame = {
   /** The frame round Home's page, and the name the page takes while it melts ("" at rest). */
   frame: number[];
   melting: string;
+  /** The names the site's bar and the dock of looks have. */
+  held: string[];
   /**
    * What the document is animating (CSS, the Web Animations API, view transitions), as "target duration", leaving out
    * only the example exhbt's animations tied to the scroll: they wait for a scroll, never for time. One tied to the
@@ -77,6 +79,7 @@ async function record(page: Page) {
           pressed: pressed > 0,
           frame: box(document.querySelector(`${hero} figure > div`)),
           melting: document.querySelector<HTMLElement>(`${hero} [inert]`)?.style.viewTransitionName ?? "",
+          held: [".site-nav", `${hero} .glass-bar`].map((s) => getComputedStyle(document.querySelector(s)!).viewTransitionName),
           running: document
             .getAnimations()
             .filter((a) => a.playState === "running" && !inPicture(a))
@@ -149,6 +152,11 @@ test("with motion on, the melt never moves or resizes the frame round the page",
   expect(frames.some((f) => f.melting === "home-look")).toBe(true);
   expect(running).toContain("::view-transition-old(home-look) 320ms");
   expect(running.filter((r) => r.startsWith("::view-transition-group"))).toEqual([]);
+  // The top bar and the dock of looks have names of their own while it runs, so they are drawn over the melt and hold
+  // still. At rest the bar has none: a named part sees nothing of the page, so its glass would go plain.
+  expect(running.filter((r) => /site-bar|home-dock/.test(r))).toEqual([]);
+  for (const f of frames.filter((f) => f.running.some((r) => r.includes("(home-look)")))) expect(f.held).toEqual(["site-bar", "home-dock"]);
+  expect(frames.at(-1)!.held).toEqual(["none", "none"]);
   // The frame's box, height and all, was the one it had at rest before, during and after the melt.
   for (const f of frames) expect(f.frame).toEqual(rest);
   // And the melt left nothing behind.

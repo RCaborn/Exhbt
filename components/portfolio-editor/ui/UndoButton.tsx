@@ -22,7 +22,7 @@ export function UndoButton(): ReactNode {
   const label = useAtom(rt.undo, (u) => u.label);
   const name = label ? `Undo: ${label}` : "Undo";
   return (
-    <Button id={UNDO_ID} size="sm" className="pe-undo" label={name} {...(label ? {} : ({ "aria-disabled": true } as object))} onClick={() => rt.undoLast()}>
+    <Button id={UNDO_ID} variant="ghost" size="sm" className="pe-undo" label={name} {...(label ? {} : ({ "aria-disabled": true } as object))} onClick={() => rt.undoLast()}>
       <Undo2 aria-hidden size={16} strokeWidth={2.25} className="shrink-0" />
       <span>
         Undo

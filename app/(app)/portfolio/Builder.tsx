@@ -196,7 +196,7 @@ export function Builder(props: BuilderProps & Known) {
         <div className="mt-6 grid gap-6 lg:mt-8 lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)] lg:gap-8">
           <div className="min-w-0">
             {/* Status and undo stay in view while the step scrolls. */}
-            <div className="sticky top-0 z-20 -mx-4 border-y border-line bg-surface px-4 py-2 sm:mx-0 sm:rounded-[14px] sm:border">
+            <div className="glass-panel sticky top-0 z-20 -mx-4 px-4 py-2 sm:mx-0 sm:rounded-[14px]">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <p
                   role="status"

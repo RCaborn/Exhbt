@@ -76,7 +76,7 @@ function DoneButton(): ReactNode {
         <Undo2 aria-hidden size={16} strokeWidth={2.25} className="shrink-0" />
         Undo
       </Button>
-      <Button variant="primary" size="md" onClick={done}>
+      <Button variant="primary" className="glass-mint" size="md" onClick={done}>
         {REORDER.done}
       </Button>
     </span>

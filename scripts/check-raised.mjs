@@ -25,13 +25,11 @@ const BASELINE = new Set([
   "app/(app)/portfolio/StepProjects.tsx",
   "app/(marketing)/what-is-an-exhbt/page.tsx",
   "app/globals.css",
-  "components/editor/BlockTools.tsx",
   "components/editor/PreviewArrange.tsx",
   "components/editor/Sections.tsx",
   "components/exhbt-editor/css/core.css",
   "components/exhbt-editor/css/draft-tools.css",
   "components/exhbt-editor/css/drag.css",
-  "components/exhbt-editor/css/figures.css",
   "components/exhbt-editor/css/flow.css",
   "components/exhbt-editor/css/phone.css",
   "components/exhbt-editor/css/topbar.css",
@@ -50,8 +48,6 @@ const BASELINE = new Set([
  * is raised but what floats or what is the work"). Unlike the baseline, these stay: add one only when it truly floats.
  */
 const FLOATS = new Set([
-  // The bar that comes to the words selected in the exhbt editor (decision 0032), in the browser's top layer.
-  "components/exhbt-editor/fields/SelectionBar.tsx",
   // The portfolio editor's lifted copy while a part is dragged (.pe-lifted), DESIGN.md's dragging rule; portfolio release 2.
   // Its toolbars, over the part they act on, float too.
   "components/portfolio-editor/css/arrange.css",

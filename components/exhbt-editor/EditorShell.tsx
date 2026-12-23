@@ -260,7 +260,7 @@ function StatusLine() {
   const error = [files.error.image, files.error.work].filter(Boolean).join("\n");
   return (
     <div className="xe-status" data-edit-only>
-      <p role="status" className="xe-status-line">
+      <p role="status" className={`xe-status-line${files.status ? " glass-ink" : ""}`}>
         {files.status}
       </p>
       {error && (

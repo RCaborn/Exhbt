@@ -61,7 +61,7 @@ export function BackupOffer(): ReactNode {
 
   if (!offer || changed) return null;
   return (
-    <div role="status" className="xe-offer">
+    <div role="status" className="xe-offer glass-panel">
       <p className="font-semibold">We kept changes from {new Date(offer.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} that never reached the server.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button

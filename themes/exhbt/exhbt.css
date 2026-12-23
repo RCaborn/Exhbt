@@ -317,6 +317,28 @@
     --exhbt-shadow-lift: 0 1px 2px rgb(14 15 18 / 0.05), 0 16px 32px -12px rgb(14 15 18 / 0.16);
     --exhbt-shadow-bar: 0 8px 22px -12px rgb(14 15 18 / 0.17);
     --exhbt-finish-ground: linear-gradient(180deg, color-mix(in srgb, #4FE9B4 5%, #FFFFFF) 0%, #FFFFFF 72%);
+    --exhbt-glass-clear: 56%;
+    --exhbt-glass-bar: 74%;
+    --exhbt-glass-panel: 92%;
+    --exhbt-glass-over-dark: 96%;
+    --exhbt-glass-ink: 90%;
+    --exhbt-glass-mint: 55%;
+    --exhbt-glass-mint-alone: 68%;
+    --exhbt-glass-look-clear: 68%;
+    --exhbt-glass-look-bar: 84%;
+    --exhbt-glass-look-panel: 92%;
+    --exhbt-glass-rim: inset 0 0 0 1.5px rgb(255 255 255 / 0.75), inset 0 2px 3px rgb(255 255 255 / 0.9);
+    --exhbt-glass-rim-dark: inset 0 0 0 1px rgb(255 255 255 / 0.14), inset 0 1px 1px rgb(255 255 255 / 0.16);
+    --exhbt-glass-edge: 0 0 0 1px rgb(14 15 18 / 0.1);
+    --exhbt-glass-drop: 0 14px 30px -10px rgb(14 15 18 / 0.35);
+    --exhbt-press-scale: 0.97;
+    --exhbt-press-spring: cubic-bezier(0.3, 2.2, 0.5, 1);
+    --exhbt-button-times: var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-medium), var(--duration-fast);
+    --exhbt-button-times-down: var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast), 90ms, var(--duration-fast);
+    --exhbt-button-curves: var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--exhbt-press-spring), var(--ease-standard);
+    --exhbt-light-mint: color-mix(in srgb, #4FE9B4 55%, #FFFFFF);
+    --exhbt-light-white: #FFFFFF;
+    --exhbt-light-ink: color-mix(in srgb, #0E0F12 70%, #FFFFFF);
     --exhbt-shadow-work: 0 1px 0 rgb(14 15 18 / 0.07), 0 3px 8px -2px rgb(14 15 18 / 0.08), 0 10px 30px rgb(14 15 18 / 0.07), 0 28px 48px -20px rgb(14 15 18 / 0.24);
   }
 
@@ -482,7 +504,27 @@
     border-radius: 9999px;
     font-weight: 600;
     transition-property: var(--exhbt-button-moves);
+    transition-duration: var(--exhbt-button-times);
+    transition-timing-function: var(--exhbt-button-curves);
     --_button-radius: 9999px;
+  }
+
+  .astryx-button:active:not(:disabled,[aria-disabled="true"],.astryx-button-group *) {
+    transform: scale(var(--exhbt-press-scale));
+    transition-duration: var(--exhbt-button-times-down);
+    transition-timing-function: var(--ease-standard);
+  }
+
+  .astryx-button:is([data-pressed]):not(:disabled,[aria-disabled="true"],.astryx-button-group *) {
+    transform: scale(var(--exhbt-press-scale));
+    transition-duration: var(--exhbt-button-times-down);
+    transition-timing-function: var(--ease-standard);
+  }
+
+  .astryx-button:is([data-astryx-press="on"]):not(:disabled,[aria-disabled="true"],.astryx-button-group *) {
+    transform: scale(var(--exhbt-press-scale));
+    transition-duration: var(--exhbt-button-times-down);
+    transition-timing-function: var(--ease-standard);
   }
 
   .astryx-button[data-variant="primary"] {
@@ -1081,6 +1123,10 @@
     color: #C92324;
   }
 
+  .astryx-dropdown-menu-item[data-variant="destructive"]:focus {
+    background-color: var(--_menu-row-focus-paint, #FBEBEB);
+  }
+
   .astryx-context-menu {
     background-color: #FFFFFF;
     border-width: 1px;
@@ -1380,6 +1426,16 @@
 
 @media (pointer: coarse) {
   @scope ([data-astryx-theme="exhbt"]) to ([data-astryx-theme]) {
+    .astryx-button:active:not(:disabled,[aria-disabled="true"],.astryx-button-group *) {
+    transform: none;
+  }
+
+    .astryx-button:is([data-astryx-press="on"]):not(:disabled,[aria-disabled="true"],.astryx-button-group *) {
+    transform: scale(var(--exhbt-press-scale));
+    transition-duration: var(--exhbt-button-times-down);
+    transition-timing-function: var(--ease-standard);
+  }
+
     .astryx-button[data-variant="primary"]:hover:where(:not(:disabled,[aria-disabled="true"])) {
     background-color: #4FE9B4;
     background-image: var(--exhbt-finish-light);
@@ -1429,6 +1485,22 @@
 
     .astryx-button[data-variant="ink"]:is(:disabled,[aria-disabled="true"]) {
     box-shadow: none;
+  }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @scope ([data-astryx-theme="exhbt"]) to ([data-astryx-theme]) {
+    .astryx-button:active:not(:disabled,[aria-disabled="true"],.astryx-button-group *) {
+    transform: none;
+  }
+
+    .astryx-button:is([data-pressed]):not(:disabled,[aria-disabled="true"],.astryx-button-group *) {
+    transform: none;
+  }
+
+    .astryx-button:is([data-astryx-press="on"]):not(:disabled,[aria-disabled="true"],.astryx-button-group *) {
+    transform: none;
   }
   }
 }

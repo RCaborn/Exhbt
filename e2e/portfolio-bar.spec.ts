@@ -1022,6 +1022,123 @@ test.describe("Job links and Team", () => {
   });
 });
 
+/** The glass on the first match of `sel` as drawn: its blur ("none" when it is flat), its ground and its words' colour. */
+const glassOf = (page: Page, sel: string, pseudo: "::before" | null = null) =>
+  page.locator(sel).first().evaluate((el, pseudo) => {
+    const s = getComputedStyle(el, pseudo);
+    return { blur: s.getPropertyValue("backdrop-filter") || s.getPropertyValue("-webkit-backdrop-filter"), ground: s.backgroundColor, words: s.color };
+  }, pseudo);
+
+test.describe("Glass on what floats (decision 0043)", () => {
+  test("the bar is glass with the page under it, and the photo's button and a toolbar go flat as they reach it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openEditor(page, fresh(FULL, "glass"));
+    expect((await glassOf(page, BAR, "::before")).blur).toContain("blur(");
+    expect((await glassOf(page, BAR)).blur, "the bar itself, round its menus").toBe("none");
+    // The main button inside the glass is a tint, never glass on glass.
+    expect((await glassOf(page, `${BAR} .glass-mint`)).blur).toBe("none");
+    const photo = ".pe-photo-button .astryx-button";
+    const tools = `${READY} [data-section-frame="work"] > [data-pe-tools]`;
+    // The toolbar is a pill, so its glass is behind it while it is glass; flat, its ground is its own.
+    for (const [sel, pseudo] of [[photo, null], [tools, "::before"]] as const) {
+      expect((await glassOf(page, sel, pseudo)).blur, `${sel} on the page`).toContain("blur(");
+      // Half under the bar, then wholly behind it: one jump of the page each time.
+      for (const top of [40, 2]) {
+        await page.locator(sel).first().evaluate((el, top) => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: "instant" }), top);
+        await expect.poll(async () => (await glassOf(page, sel, pseudo)).blur, `${sel} at ${top}px`).toBe("none");
+        expect((await glassOf(page, sel)).ground, `${sel} at ${top}px is solid`).toMatch(/^rgb\(/);
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+        await expect.poll(async () => (await glassOf(page, sel, pseudo)).blur, `${sel} back on the page`).toContain("blur(");
+      }
+    }
+  });
+
+  test("a keyboard going back up the page never lands behind the bar, and the bar's menus open clear of it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 600 });
+    await openEditor(page, fresh(FULL, "glass-walk"));
+    await page.locator(`${READY} [data-section-frame] button`).last().focus();
+    let reached = 0;
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const at = await page.evaluate((bar) => {
+        const el = document.activeElement!;
+        const top = document.querySelector(bar)!;
+        if (el === document.body || top.contains(el) || el.closest(".site-nav")) return null;
+        const r = el.getBoundingClientRect();
+        return { what: el.getAttribute("aria-label") ?? el.textContent, under: r.width > 1 && r.bottom > 0 && r.top < top.getBoundingClientRect().bottom };
+      }, BAR);
+      if (at) reached++;
+      expect(at?.under ?? false, `Shift+Tab ${i + 1}: ${at?.what}`).toBe(false);
+    }
+    expect(reached).toBeGreaterThan(20);
+    const foot = await page.locator(BAR).evaluate((el) => el.getBoundingClientRect().bottom);
+    for (const [name, sel] of [["look", "[data-look-menu]"], ["job-links", "[data-job-links-menu]"]] as const) {
+      await call(page, "open", name);
+      await expect(page.locator(sel)).toBeVisible();
+      await settle(page);
+      expect(await page.locator(sel).evaluate((el) => (el.closest("[popover]") ?? el).getBoundingClientRect().top), name).toBeGreaterThanOrEqual(foot);
+      await call(page, "close");
+      await expect(page.locator(sel)).toBeHidden();
+    }
+    // The bar's own controls are always in view, so a press on one leaves the page where it is, there and back.
+    await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
+    await page.locator(BAR).getByRole("button", { name: "Job links" }).click();
+    await expect(page.locator("[data-job-links-menu]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-job-links-menu]")).toBeHidden();
+    expect(await page.evaluate(() => window.scrollY)).toBe(700);
+  });
+
+  test("on Night the tools and a tile's menu are the look's dark glass with white words, and a tooltip stays ink", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openEditor(page, fresh(FULL, "glass-night"));
+    await call(page, "setAt", "arrangement.themeId", "night");
+    // The app's own white bar is nearly solid over it, or it would come out grey.
+    await expect.poll(async () => (await glassOf(page, BAR, "::before")).ground).toBe("rgba(255, 255, 255, 0.96)");
+    const section = page.locator(`${READY} [data-section-frame="work"]`);
+    const tools = section.locator(":scope > [data-pe-tools]");
+    await expect.poll(async () => (await glassOf(page, `${READY} [data-section-frame="work"] > [data-pe-tools]`)).words).toBe("rgb(255, 255, 255)");
+    await section.scrollIntoViewIfNeeded();
+    await section.hover({ position: { x: 40, y: 60 } });
+    await tools.locator('[data-act="down"]').hover();
+    const tip = tools.locator(".astryx-tooltip:popover-open");
+    await expect(tip).toHaveCSS("background-color", "rgb(14, 15, 18)");
+    await expect(tip).toHaveCSS("color", "rgb(255, 255, 255)");
+    const tile = section.locator("[data-tile-frame]").first();
+    await tile.scrollIntoViewIfNeeded();
+    await tile.hover();
+    await tile.locator('[data-act="more"]').click();
+    const menu = page.locator(".astryx-dropdown-menu").filter({ visible: true });
+    await expect(menu).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(menu).toHaveCSS("backdrop-filter", /blur\(/);
+  });
+
+  test("a sheet's head is glass and stays while its form goes under it, and a control with the focus is never behind it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 380 });
+    await openEditor(page, fresh(FULL, "glass-sheet"));
+    await call(page, "open", "address");
+    const sheet = '[data-sheet="address"]';
+    const head = page.locator(`${sheet} .pe-sheet-head`);
+    await expect(head).toBeVisible();
+    await settle(page);
+    expect((await glassOf(page, `${sheet} .pe-sheet-head`, "::before")).blur).toContain("blur(");
+    expect((await glassOf(page, `${sheet} .pe-sheet-form`)).blur, "the form lies on solid ground").toBe("none");
+    const at = (await head.boundingBox())!;
+    await page.locator(`${sheet} .pe-sheet-scroll`).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    expect(await head.boundingBox()).toEqual(at);
+    expect((await page.locator(`${sheet} .pe-sheet-form`).boundingBox())!.y, "the form is under the head").toBeLessThan(at.y);
+    const hidden = await page.locator(`${sheet} .pe-sheet-form`).evaluate((form, foot) => {
+      const out: string[] = [];
+      for (const el of [...form.querySelectorAll<HTMLElement>("a[href], button, input")].reverse()) {
+        el.focus();
+        if (document.activeElement === el && el.getBoundingClientRect().top < foot) out.push(el.getAttribute("aria-label") ?? el.textContent ?? el.tagName);
+      }
+      return out;
+    }, at.y + at.height);
+    expect(hidden).toEqual([]);
+  });
+});
+
 test.describe("Accessibility", () => {
   test("axe finds nothing with the strip, and with each menu and sheet open", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

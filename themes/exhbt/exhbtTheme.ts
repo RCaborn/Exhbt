@@ -114,7 +114,8 @@ const VOICE = {
 /**
  * The light satin finish (decision 0034; Rory, 28 Nov 2026: "B with C's shadows"). Light is added, never
  * hue: every colour here is white or ink at a low alpha, but the hero ground, which mixes a little mint
- * into white. No gloss, glass, blur or glow. The values are the finish proof's (finish B; C for the two
+ * into white. No gloss or glow, and no glass or blur in what lies in the page (what floats is glass: GLASS,
+ * below). The values are the finish proof's (finish B; C for the two
  * shadows of what lies in the page). They are the theme's own tokens (localTokens, below) because Astryx's
  * shadow scale is for what floats: low, medium and high keep that meaning.
  *
@@ -158,6 +159,56 @@ const SATIN = {
  */
 const WORK_SHADOW =
   "0 1px 0 rgb(14 15 18 / 0.07), 0 3px 8px -2px rgb(14 15 18 / 0.08), 0 10px 30px rgb(14 15 18 / 0.07), 0 28px 48px -20px rgb(14 15 18 / 0.24)";
+/**
+ * Glass (decision 0043): what content passes under. These are its measures; the recipe that uses them is the
+ * GLASS block of app/globals.css, the one place that writes backdrop-filter. The blur itself is written out there,
+ * because some versions of Safari are reported to ignore a variable in it.
+ *
+ * Each strength is how much of the ground shows, and each is the least that keeps its words at 4.5:1 over the worst
+ * thing that can pass under it, with the pressed tint on top. scripts/check-tokens.mjs works that out and
+ * scripts/check-glass.mjs holds the floor, so a strength can go up and never down.
+ */
+const GLASS = {
+  // White glass: ink on clear, ink and graphite on a bar, anything but slate on a panel.
+  "--exhbt-glass-clear": "56%",
+  "--exhbt-glass-bar": "74%",
+  "--exhbt-glass-panel": "92%",
+  // Any white glass over a dark look, which would turn it mid grey.
+  "--exhbt-glass-over-dark": "96%",
+  // Ink glass, with white words.
+  "--exhbt-glass-ink": "90%",
+  // Mint: inside a piece of glass, and alone on a picture.
+  "--exhbt-glass-mint": "55%",
+  "--exhbt-glass-mint-alone": "68%",
+  // The same on a look's own card colour. Higher, because Night's quiet text is a light grey on a dark card.
+  "--exhbt-glass-look-clear": "68%",
+  "--exhbt-glass-look-bar": "84%",
+  "--exhbt-glass-look-panel": "92%",
+  // The white rim and the light along its top; the hairline round it; the shadow under it.
+  "--exhbt-glass-rim": "inset 0 0 0 1.5px rgb(255 255 255 / 0.75), inset 0 2px 3px rgb(255 255 255 / 0.9)",
+  "--exhbt-glass-rim-dark": "inset 0 0 0 1px rgb(255 255 255 / 0.14), inset 0 1px 1px rgb(255 255 255 / 0.16)",
+  "--exhbt-glass-edge": "0 0 0 1px rgb(14 15 18 / 0.1)",
+  "--exhbt-glass-drop": "0 14px 30px -10px rgb(14 15 18 / 0.35)",
+};
+/**
+ * Buttons that answer (decision 0043). A press gives to 97% in 90ms and springs back past its size once, about 1%,
+ * in the medium tempo. Under a finger it gives the same and comes back without passing its size: Astryx draws a press
+ * by touch itself, with times of its own. The lists of times and curves follow --exhbt-button-moves in order: five colours and the
+ * like, then the transform, then the shadow (a person's page has no shadow in its list and the last pair is unused).
+ */
+const ANSWER = {
+  "--exhbt-press-scale": "0.97",
+  "--exhbt-press-spring": "cubic-bezier(0.3, 2.2, 0.5, 1)",
+  "--exhbt-button-times":
+    "var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-medium), var(--duration-fast)",
+  "--exhbt-button-times-down": "var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast), 90ms, var(--duration-fast)",
+  "--exhbt-button-curves":
+    "var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--exhbt-press-spring), var(--ease-standard)",
+  // The light under the pointer, in the button's own colour made lighter (globals.css, "Buttons that answer").
+  "--exhbt-light-mint": `color-mix(in srgb, ${MINT} 55%, ${WHITE})`,
+  "--exhbt-light-white": WHITE,
+  "--exhbt-light-ink": `color-mix(in srgb, ${INK} 70%, ${WHITE})`,
+};
 /** A button nobody can press takes no light and no shadow (Astryx takes its own overlays off it too). */
 const OFF = ':is(:disabled,[aria-disabled="true"])';
 /** Astryx's overlays, said again where the top light takes the button's background image. */
@@ -173,6 +224,23 @@ const PRESSED_TINT = "linear-gradient(var(--color-overlay-pressed), var(--color-
  */
 const PRESS_ON = ':is([data-astryx-press="on"])';
 const PRESS_FADING = ':is([data-astryx-press="fading"])';
+/**
+ * The press itself. By mouse, pen or the space bar it is :active; by Enter, which has no :active, the site's one
+ * script marks the button data-pressed for the 90ms it takes to go down (components/site/ButtonLight.tsx); by touch
+ * it is Astryx's own mark, so a finger that is only scrolling presses nothing. A button inside a group stays still,
+ * as Astryx has it, because its edges are joined to its neighbours'.
+ */
+const CAN_PRESS = ':not(:disabled,[aria-disabled="true"],.astryx-button-group *)';
+const PRESS_BY_MOUSE = `:active${CAN_PRESS}`;
+const PRESS_BY_KEY = `:is([data-pressed])${CAN_PRESS}`;
+const PRESS_BY_TOUCH = `${PRESS_ON}${CAN_PRESS}`;
+const GIVES = {
+  transform: "scale(var(--exhbt-press-scale))",
+  transitionDuration: "var(--exhbt-button-times-down)",
+  // Down is plain: only the way back passes its mark.
+  transitionTimingFunction: "var(--ease-standard)",
+};
+const STILL = { transform: "none" };
 const PRIMARY_TOUCH = {
   [PRESS_FADING]: { backgroundImage: "var(--exhbt-finish-light), var(--_press-paint-image)", boxShadow: "var(--exhbt-shadow-primary)" },
   [PRESS_ON]: { backgroundImage: "var(--_press-paint-image)", boxShadow: "none" },
@@ -181,7 +249,10 @@ const PRIMARY_TOUCH = {
 const AT_REST = { backgroundColor: MINT, backgroundImage: "var(--exhbt-finish-light)", boxShadow: "var(--exhbt-shadow-primary)" };
 const QUIET_TOUCH = { [PRESS_ON]: { boxShadow: "none" }, [OFF]: { boxShadow: "none" } };
 
-/** A surface that floats over the page (a menu, a popover): white, a hairline and the low shadow. */
+/**
+ * A surface that floats over the page (a menu, a popover): white, a hairline and the low shadow. This is what a
+ * browser without glass draws; where there is glass, the GLASS block of app/globals.css takes these over.
+ */
 const floating = {
   backgroundColor: WHITE,
   borderWidth: "1px",
@@ -221,6 +292,9 @@ export const exhbtTheme = defineTheme({
     "--exhbt-gutter": "clamp(1rem, 4vw, 2rem)",
     // The light satin finish (decision 0034). SATIN, above, says what each is.
     ...SATIN,
+    // Glass, and buttons that answer (decision 0043; GLASS and ANSWER, above).
+    ...GLASS,
+    ...ANSWER,
     // The work in its frame on a marketing page (decision 0035; WORK_SHADOW, above).
     "--exhbt-shadow-work": WORK_SHADOW,
   },
@@ -266,6 +340,7 @@ export const exhbtTheme = defineTheme({
     // decision 0035); a button, a card and the top bar take the satin finish's soft shadows, which
     // are the theme's own tokens (SATIN, above; decision 0034). Low and medium are for what floats
     // over the page for a moment: menus and popovers (low), toasts (medium). Dialogs and sheets take high.
+    // A menu, a popover or a toast that is drawn as glass takes the glass's own shadow instead (GLASS, above).
     "--shadow-low": "0 1px 2px rgb(14 15 18 / 0.06), 0 6px 16px rgb(14 15 18 / 0.08)",
     "--shadow-med": "0 1px 2px rgb(14 15 18 / 0.06), 0 10px 28px rgb(14 15 18 / 0.12)",
     "--shadow-high": "0 1px 2px rgb(14 15 18 / 0.06), 0 20px 48px -12px rgb(14 15 18 / 0.2)",
@@ -351,6 +426,7 @@ export const exhbtTheme = defineTheme({
         value: {
           components: {
             button: {
+              base: { [PRESS_BY_MOUSE]: STILL, [PRESS_BY_TOUCH]: GIVES },
               "variant:primary": { ":hover": AT_REST, ":active": AT_REST, ...PRIMARY_TOUCH },
               "variant:secondary": { ":active": { boxShadow: "var(--exhbt-shadow-button)" }, ...QUIET_TOUCH },
               "variant:ink": { ":active": { boxShadow: "var(--exhbt-shadow-button)" }, ...QUIET_TOUCH },
@@ -358,6 +434,8 @@ export const exhbtTheme = defineTheme({
           },
         },
       },
+      // Reduced motion: a press changes the colour and nothing moves.
+      { when: { motion: "reduce" }, value: { components: { button: { base: { [PRESS_BY_MOUSE]: STILL, [PRESS_BY_KEY]: STILL, [PRESS_BY_TOUCH]: STILL } } } } },
       // The neutral base theme re-derives the scale for a touch screen below 1024px (ratio 1.17),
       // which would flatten the display steps. These come after it and set the scale on purpose:
       // a tablet keeps the desktop scale, and anything narrower than 640px, at any pointer, steps
@@ -370,7 +448,17 @@ export const exhbtTheme = defineTheme({
   components: {
     button: {
       // One pill shape for every button; ink text on mint (12.4:1), never white on mint.
-      base: { borderRadius: "9999px", fontWeight: "600", transitionProperty: "var(--exhbt-button-moves)" },
+      // It gives when it is pressed and springs back (ANSWER, above); the light and the icons are in globals.css.
+      base: {
+        borderRadius: "9999px",
+        fontWeight: "600",
+        transitionProperty: "var(--exhbt-button-moves)",
+        transitionDuration: "var(--exhbt-button-times)",
+        transitionTimingFunction: "var(--exhbt-button-curves)",
+        [PRESS_BY_MOUSE]: GIVES,
+        [PRESS_BY_KEY]: GIVES,
+        [PRESS_BY_TOUCH]: GIVES,
+      },
       // The mint button, satin (decision 0034): a top light over its own colour, a 1px highlight on its
       // top edge and a soft shadow. Astryx draws hover and pressed as a background image of its own, and
       // the top light is one too, so each state is said here with Astryx's overlay token in it: under the
@@ -525,7 +613,8 @@ export const exhbtTheme = defineTheme({
     "dropdown-menu": { base: { ...floating, borderRadius: "var(--radius-element)", padding: "var(--spacing-1-5)" } },
     "dropdown-menu-item": {
       base: { borderRadius: "var(--radius-inner)" },
-      "variant:destructive": { color: ERROR },
+      // The error red needs a ground of its own under the pointer: a grey tint over glass would take it to 3.8:1.
+      "variant:destructive": { color: ERROR, ":focus": { backgroundColor: `var(--_menu-row-focus-paint, ${ERROR_WASH})` } },
     },
     "context-menu": { base: { ...floating, borderRadius: "var(--radius-element)" } },
     // A tooltip and a toast are ink already (the text and inverted-ground tokens), and Astryx
