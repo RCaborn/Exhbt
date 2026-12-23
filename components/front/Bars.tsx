@@ -1,16 +1,24 @@
 import type { CSSProperties } from "react";
 import { fmtValue } from "@/lib/exhbt/charts";
 import { barsOf, type ExampleKey } from "@/lib/front/example-graphs";
+import { graphVars } from "@/lib/graph-vars";
+import { DEFAULT_THEME, type PortfolioTheme } from "@/lib/portfolio-themes";
+
+/** A look's own ink and shades, under the names the stylesheet reads. */
+function worn(theme: PortfolioTheme): CSSProperties {
+  const v = graphVars(theme);
+  return { color: v["--g-ink"], "--chart-soft": v["--g-soft"], "--chart-strong": v["--g-strong"] } as CSSProperties;
+}
 
 /**
  * Today's graph of an example project, as thin bars or as two dots on a line: what stands wherever the graph engine is off,
  * and under a story's steps until the story is here. One hue, two shades, every value printed. It takes the width and the
- * type size it is given. `plain` leaves the words out, for a picture. A box round it sets the shades with --chart-soft and
- * --chart-strong, as a person's look does.
+ * type size it is given. `plain` leaves the words out, for a picture. `theme` is the look it wears: put it on that look's
+ * figure colour. `silent` hides it from a screen reader, where the words beside it already say it.
  */
-export function Bars({ of, plain, className = "" }: { of: ExampleKey; plain?: boolean; className?: string }) {
+export function Bars({ of, plain, theme, silent, className = "" }: { of: ExampleKey; plain?: boolean; theme?: PortfolioTheme; silent?: boolean; className?: string }) {
   const chart = barsOf(of);
-  const box = { className: `front-chart ${className}`.trim(), "data-plain": plain || undefined, "aria-hidden": plain || undefined };
+  const box = { className: `front-chart ${className}`.trim(), "data-plain": plain || undefined, "aria-hidden": plain || silent || undefined, style: theme && theme !== DEFAULT_THEME ? worn(theme) : undefined };
   if (chart.kind === "beforeAfter") {
     const all = chart.rows.flatMap((r) => [r.before, r.after]);
     // Dots say where, not how much, so the scale leaves room at both ends for the numbers beside them.

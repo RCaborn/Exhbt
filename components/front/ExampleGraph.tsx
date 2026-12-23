@@ -62,7 +62,7 @@ export function ExampleGraph({
   silent?: boolean;
   className?: string;
 }) {
-  if (!graphsOn()) return of === "essay" ? null : <Bars of={of} plain={Boolean(plain)} className={className} />;
+  if (!graphsOn()) return of === "essay" ? null : <Bars of={of} plain={Boolean(plain)} theme={theme} silent={silent} className={className} />;
   const { more, paper } = graphPairs(theme);
   const vars = { ...graphVars(theme), "--g-strong-more": more.strong, "--g-soft-more": more.soft, "--g-strong-paper": paper.strong, "--g-soft-paper": paper.soft } as CSSProperties;
   const sizes = widths.map((w, i) => draw(of, theme, w, plain !== true, height[i]));

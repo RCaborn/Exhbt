@@ -18,13 +18,14 @@ export default async function NewStart({ searchParams }: { searchParams: Promise
   const utm = Object.fromEntries(
     Object.entries(await searchParams).flatMap(([k, v]) => (k.startsWith("utm_") && typeof v === "string" && v ? [[k, v.slice(0, 100)]] : [])),
   );
+  const start = await startWaysIn();
   return (
-    <Frame at="/start" ads>
+    <Frame at="/start" ads ground={start ? "mint" : undefined}>
       <div className="front-wrap front-page">
-        {(await startWaysIn()) ? (
+        {start ? (
           <>
             <Title lines={["Make a website from", "your coursework."]} />
-            <BuildButton size="xl" />
+            <BuildButton size="xl" variant="ink" />
           </>
         ) : (
           <>

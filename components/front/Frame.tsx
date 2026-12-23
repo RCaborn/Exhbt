@@ -19,16 +19,17 @@ const COOKIES = ["/legal/cookies", "Cookies"] as const;
  * header marks. The page has to say it: the server draws a page at its own address under /new and the browser shows the
  * public one, so nothing in here may ask which page it is on (usePathname).
  *
- * `ads` is the page ads lead to: the logo alone over it, and two small links under it.
+ * `ads` is the page ads lead to: the logo alone over it, and two small links under it. `ground="mint"` puts the whole page on
+ * mint, bar included; its button is then `<BuildButton variant="ink" />`.
  */
-export function Frame({ at, ads = false, children }: { at: keyof typeof NEW_PAGES; ads?: boolean; children: ReactNode }) {
+export function Frame({ at, ads = false, ground, children }: { at: keyof typeof NEW_PAGES; ads?: boolean; ground?: "mint"; children: ReactNode }) {
   const link = ([href, label]: readonly [string, string]) => (
     <SiteLink key={href} href={href} aria-current={href === at ? "page" : undefined}>
       {label}
     </SiteLink>
   );
   return (
-    <div className="front">
+    <div className="front" data-ground={ground}>
       {/* What describes the whole site, on each page that search reads. The ads page has never had it. */}
       {!ads && <JsonLd data={siteLd()} />}
       <header className="front-bar glass-bar glass-behind glass-pill glass-top-below-lg">

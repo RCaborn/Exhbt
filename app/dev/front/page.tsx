@@ -39,7 +39,7 @@ export default function FrontParts() {
           <section key={g} data-part={`graph-${g}`} className="mt-10">
             <h2 className="front-tile-title mb-4">{g === "essay" ? "An essay’s dates" : foundTitle(g)}</h2>
             <ExampleGraph of={g} widths={[320, 480, 700, 1000]} />
-            <div className="mt-6 grid grid-cols-3 items-end gap-6">
+            <div className="mt-6 grid sm:grid-cols-3 items-end gap-6">
               <ExampleGraph of={g} widths={[320]} height={[200]} plain silent />
               <ExampleGraph of={g} widths={[320]} />
               {g !== "essay" && <Bars of={g} />}

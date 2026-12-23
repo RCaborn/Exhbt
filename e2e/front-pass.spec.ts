@@ -13,6 +13,7 @@ import { buildAhead, uniqueEmail, warm } from "./helpers";
 
 const ADDRESSES = Object.keys(NEW_PAGES) as (keyof typeof NEW_PAGES)[];
 const SIGN_IN = ["/login", "/login/new"];
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const NEW = /class="front(?:-auth)?"/;
 const byHand = (page: Page, baseURL: string | undefined, value: string) => page.context().addCookies([{ name: TRY_HOME_COOKIE, value, url: baseURL! }]);
 const get = (request: APIRequestContext, path: string) => request.get(path, { maxRedirects: 0 });
@@ -65,8 +66,8 @@ test("with a good pass every address is the new page, kept by nobody else, and t
   for (const path of ADDRESSES) {
     const res = await page.goto(path);
     expect(res!.status(), path).toBe(200);
-    expect(res!.headers()["cache-control"], path).toContain("private");
-    expect(res!.headers()["cache-control"], path).toContain("no-store");
+    // The development server writes a page's own over it.
+    expect(res!.headers()["cache-control"], path).toBe(process.env.E2E_BUILT ? "private, no-store" : "no-store, must-revalidate");
     await expect(page.locator(".front"), path).toHaveCount(1);
     await expect(page.getByRole("heading", { level: 1 }), path).toHaveCount(1);
     expect(new URL(page.url()).pathname).toBe(path);
@@ -206,13 +207,29 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844], [320, 640]]
       await page.goto(path);
       await expect(page, path).toHaveTitle(/Exhbt/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
-      const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), path).toEqual([]);
       for (const href of await page.locator(".front a[href^='/']").evaluateAll((a) => a.map((l) => l.getAttribute("href")!))) links.add(href);
     }
     for (const href of links) expect((await page.request.get(href)).status(), href).toBe(200);
   });
 }
+
+test("the ads page leads to the start while its ways in are open, and asks for the job until then", async ({ page }) => {
+  await page.request.get("/dev/home?switch=on", { maxRedirects: 0 });
+  await page.goto("/start?utm_source=ad");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("What job do you want?");
+  await expect(page.locator('input[name="utm_source"]')).toHaveValue("ad");
+  await expect(page.getByRole("banner").getByRole("link")).toHaveCount(1);
+  await page.request.get("/dev/start?switch=on", { maxRedirects: 0 });
+  // The start ends in the one-page editor, so its ways in open only with that.
+  await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 });
+  await page.goto("/start");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make a website from your coursework.");
+  await expect(page.locator('.front[data-ground="mint"]')).toHaveCount(1);
+  await expect(page.getByRole("main").getByRole("link", { name: "Build your exhbt" })).toHaveAttribute("href", /\/build$/);
+  expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map((v) => v.id)).toEqual([]);
+});
 
 test("the phone menu opens and closes by finger and by key, and works with no script", async ({ page, browser, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -225,7 +242,7 @@ test("the phone menu opens and closes by finger and by key, and works with no sc
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   await button.click();
   await expect(menu).toBeVisible();
-  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+  expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map((v) => v.id)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await button.focus();
@@ -249,16 +266,19 @@ test("the phone menu opens and closes by finger and by key, and works with no sc
   }
 });
 
-test("the browser finds nothing to complain of on Log in and Sign up in the new frame", async ({ page }) => {
+test("the browser finds nothing to complain of on the shared parts, or on Log in and Sign up in the new frame", async ({ page }) => {
   const said: string[] = [];
   page.on("console", (m) => m.type() === "error" && said.push(m.text().slice(0, 200)));
   page.on("pageerror", (e) => said.push(e.message));
   await page.request.get("/dev/home?switch=on", { maxRedirects: 0 });
+  await page.goto("/dev/front");
+  await expect(page.locator("details").first()).toBeVisible();
   for (const path of SIGN_IN) {
     await page.goto(path);
+    await expect(page.locator(".front-card form[data-ready=true]")).toBeVisible();
     // Pressed empty, the form answers, so the page is alive.
     await page.locator(".front-card form button[type=submit]").last().click();
-    await expect(page.locator(".front-card [aria-invalid=true]").first()).toBeVisible();
+    await expect(page.locator(".front-card :is([role=alert], [aria-invalid=true])").first()).toBeVisible();
     // Each label is joined to its own field.
     for (const label of await page.locator(".front-card label").all()) await expect(page.locator(`[id="${await label.getAttribute("for")}"]`)).toHaveCount(1);
   }

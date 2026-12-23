@@ -138,6 +138,9 @@ const BASELINE = {
   // A graph's zoom handle gives a little under the finger, never under reduced motion (decision 0046). One transition,
   // and the guard that takes it off.
   "components/graphs/draw/css.ts": { transition: 1 },
+  // The new Home and public pages (decision 0051): a row's arrow gives under a press, and a question's plus turns to a
+  // minus when it is opened. Both stop under reduced motion.
+  "components/front/front.css": { transition: 2 },
   // The trust ticks' delays, with .tick-in above.
   "components/exhbt/TrustBadge.tsx": { "animationDelay:": 1 },
   // The example exhbt on Home and on What is an exhbt (decision 0036): its parts arrive whole and its marks draw as it
