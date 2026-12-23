@@ -80,6 +80,7 @@ ${[
 & .xp-result{display:grid;gap:10px;margin-top:26px}
 & .xp-result-number{--n:min(var(--result,4rem),calc(100cqi/(var(--len)*.62)));font:var(--pf-display-weight) var(--n)/.95 var(--font-display);${DISPLAY};letter-spacing:-.03em;white-space:nowrap}
 & .xp-result-says{max-width:34rem;font:400 1.125rem/1.42 var(--pf-font-body);color:var(--pf-ink);text-wrap:pretty}
+& .xp-result-counts{font-weight:650;margin-bottom:.2em;text-wrap:balance}
 @container main (min-width:42rem){& .xp-result{grid-template-columns:auto minmax(0,1fr);align-items:end;gap:28px;margin-top:34px}& .xp-result-number{--n:min(var(--result-wide,6rem),calc(60cqi/(var(--len)*.62)))}& .xp-result-says{padding-bottom:.35rem;font-size:1.25rem}}
 @media screen{
 @container xp (max-width:47.99rem){& .xp>.grid>aside{order:2}& .xp>.grid>aside+div{display:flex;flex-direction:column}& .xp>.grid>aside+div>:first-child:has(.xp-pill){order:2;margin-top:28px}& .xp>.grid>aside+div>.xp-title{margin-top:0}}
