@@ -216,7 +216,10 @@ test("on paper the plans are whole, and the page is out from under its glass", a
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".front-cover")).toBeHidden();
   for (const name of ["Free", "Premium", "Max"]) expect((await lines(page, name)).length).toBeGreaterThan(3);
-  await expect(page.getByText("No. The licence gives you Max.")).toBeVisible();
+  // Every answer is printed, though none is open. Asked of the browser: Playwright calls what a closed question holds hidden in Safari.
+  const answers = page.locator(".front-qs summary + *");
+  await expect(answers).toHaveCount(3);
+  expect(await answers.evaluateAll((all) => all.map((e) => (e as HTMLElement).checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && e.getBoundingClientRect().height > 20))).toEqual([true, true, true]);
 });
 
 test("with everything on, axe finds nothing, glass down and up", async ({ page }) => {
