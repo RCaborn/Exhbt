@@ -27,7 +27,9 @@ function read(t: Table, y: Col, thing?: Col, when?: Col): Rows {
 }
 /** The point along the run that a clause names: "week 5", "2021", "40 °C", "December". */
 export function whenIn(r: Rows, x: Col | undefined, s: string): number[] {
-  if (!x) return []; const low = s.toLowerCase(), word = (x.say ?? x.name).toLowerCase().replace(/[^a-z ].*$/, "").trim().split(" ")[0] ?? "";
+  if (!x) return [];
+  // "The third quarter" is Q3, and "the second week" is week 2.
+  const NTH: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 }, low = s.toLowerCase().replace(/\b(first|second|third|fourth|fifth|sixth) (quarter|week|term|day|session|visit|round|year|season|lap|test|trial|month)\b/g, (_, n: string, w: string) => (w === "quarter" ? `q${NTH[n]}` : `${w} ${NTH[n]}`)), word = (x.say ?? x.name).toLowerCase().replace(/[^a-z ].*$/, "").trim().split(" ")[0] ?? "";
   return r.whens.filter((w) => { const l = w.label.toLowerCase(); if (/[a-z]/.test(l)) return new RegExp(`\\b${l.slice(0, 3)}[a-z]*\\b`).test(low) && (!/\d/.test(l) || new RegExp(`\\b${l.replace(/[^\w ]/g, ".")}\\b`).test(low)); const n = String(w.v).replace(".", "\\."); return /^(1[5-9]|20)\d\d$/.test(String(w.v)) && !x.unit ? new RegExp(`\\b${n}\\b`).test(low) : new RegExp(x.unit ? `(?<![\\d.])${n}\\s?${x.unit.replace(/[^\w]/g, ".").toLowerCase()}(?!\\w)` : `\\b${word || "\u0000"}s?\\s+${n}(?![\\d.])`).test(low); }).map((w) => w.v);
 }
 

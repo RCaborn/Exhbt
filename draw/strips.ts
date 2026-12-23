@@ -220,7 +220,9 @@ export function few(s: Scene, g: Graph) {
   const lo0 = Math.min(...ends), hi0 = Math.max(...ends), tight = lo0 > 0 && hi0 - lo0 < hi0 * 0.25, nx = s.phone ? 4 : 7;
   // Values close together are shown close up, and the graph says where its scale starts.
   const pad = (hi0 - lo0) * 0.12, [lo, hi] = tight ? nice(lo0 - pad, hi0 + pad, nx * 1.5) : nice(Math.min(0, lo0), hi0, nx);
-  const two = vals.length === 2 && !vals.some((q) => q.v.pm), side = !s.phone && !two, big = s.phone ? 25 : 30;
+  // Two names that can't both stand over their dots would leave a number over the wrong one, so each gets a line of its own.
+  const near = () => { const X = scale(lo, hi, 10, s.w - 14), t = vals.map((q) => { const big = s.phone ? 25 : 30, w = Math.max(s.m(q.v.text, big, "f"), s.m(q.name, s.tag, "r")), a = X(q.v.value); return { a, w, n: s.m(q.v.text, big, "f") / 2 + 6, c: Math.max(w / 2, Math.min(s.w - w / 2, a)) }; }).sort((p, q) => p.a - q.a), close = t[0]!.c + t[0]!.w / 2 + 12 - (t[1]!.c - t[1]!.w / 2); if (close <= 0) return t.every((q) => Math.abs(q.c - q.a) <= q.n + 14); const l = Math.min(close / 2 + Math.max(0, close / 2 - (s.w - t[1]!.w / 2 - t[1]!.c)), t[0]!.c - t[0]!.w / 2), r2 = Math.min(close / 2 + Math.max(0, close / 2 - (t[0]!.c - t[0]!.w / 2)), s.w - t[1]!.w / 2 - t[1]!.c); return Math.abs(t[0]!.c - l - t[0]!.a) <= t[0]!.n + 14 && Math.abs(t[1]!.c + r2 - t[1]!.a) <= t[1]!.n + 14; };
+  const two = vals.length === 2 && !vals.some((q) => q.v.pm) && (!s.words || near()), side = !s.phone && !two, big = s.phone ? 25 : 30;
   const nameW = side ? Math.min(230, Math.max(...vals.map((q) => s.m(q.name, s.tag, "b")))) + 22 : 0;
   const left = side ? nameW : 10, right = s.w - 14, x = scale(lo, hi, left, right), R = s.phone ? 6 : 7;
   let y = s.head + 4;

@@ -551,7 +551,10 @@ function per(q: Said2, vals: Map<string, F | Said>): string | null {
   return null;
 }
 /** What a sentence claims, against what the marked fact shows. Returns the over-claim, or null. */
-export function claim(m: Settled, s: string, at: At, facts: F[], saids: Said[]): string | null {
+/** pH runs the other way to its word: a lower number is more acid. Said of a column of pH, the word becomes the direction the numbers go. */
+const acid = (m: Settled, s: string, at: At): string => { if (!at || !/\b(?:acid|acidic|alkaline)\b/i.test(s)) return s; const y = colOf(tableOf(m, at.v.table)!, at.v.y[0]); return y?.unit || /acid/i.test(y?.name ?? "") || !/\bpH\b/.test(`${y?.name ?? ""} ${m.text}`) ? s : s.replace(/\b(more|less) (acid|acidic|alkaline)\b/gi, (_, w: string, a: string) => (/more/i.test(w) === /alkaline/i.test(a) ? "higher" : "lower")); };
+export function claim(m: Settled, said: string, at: At, facts: F[], saids: Said[]): string | null {
+  const s = acid(m, said, at);
   const cause = causes(s); if (cause && !loggedCause(m, s, at) && !(/^(because|due to|caus)/i.test(cause) && backed(m, s, /\b(because|due to|caus\w*)\b/i, 3))) return `"${cause}" claims a cause or a proof`;
   const wide = /\b(?:to|for|in|at|on) any (?!other|of|given|clear|rate|case|time|longer|more)\w+|\beverywhere\b|\balways works?\b/i.exec(s)?.[0]; if (wide && !m.text.toLowerCase().includes(wide.toLowerCase())) return `"${wide}" is wider than what was measured`;
   const ever = /\b(for good(?! reason)|forever|for ever|permanent\w*|once and for all|complete(?:ly)?|entire(?:ly)?|totally|flawless\w*|instant\w*|triumph\w*|collapse\w*|crash\w*|plummet\w*|soar\w*|skyrocket\w*|miracl\w*)\b/i.exec(s)?.[0]; if (ever && !m.text.toLowerCase().includes(ever.toLowerCase())) return `"${ever}" is more than the write-up says`;

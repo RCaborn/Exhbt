@@ -24,9 +24,9 @@ export function ended(m: Settled, s: string, at: At): string | null {
   const first = (is: number[]) => (x?.num ? [...is].sort((a, b) => x.num![a]! - x.num![b]!) : is);
 
   // "Downloads peaked in May": the point named is the top of the line, or of the one line the title names.
-  const top = /\b(peak(?:s|ed)?|bottomed out|hit (?:its|their) (?:high|low)(?:est)?(?: point)?|(?:was|were) (?:at (?:its|their) )?(?:highest|lowest|busiest|quietest))\b/i.exec(s);
-  if (top && x?.num && ys.length === 1 && (at.v.small === "run" || at.v.form === "time")) {
-    const is = rowsOf(t, at, x, y).filter((i) => !it || !by || nameAt(by, i) === it), named = whenIn({ cells: [], names: [], whens: [...new Map(is.map((i) => [x.num![i]!, x.raw[i]!]))].map(([v, label]) => ({ v, label })) }, x, s.slice(top.index));
+  const top = /\b(peak(?:s|ed)?|bottomed out|hit (?:its|their) (?:high|low)(?:est)?(?: point)?|(?:was|were) (?:at (?:its|their) |the )?(?:highest|lowest|busiest|quietest))\b/i.exec(s);
+  if (top && !/\b(?:except|but|apart from|other than|every|all)\b/i.test(s) && x?.num && ys.length === 1 && (at.v.small === "run" || at.v.form === "time")) {
+    const is = rowsOf(t, at, x, y).filter((i) => !it || !by || nameAt(by, i) === it), when = (q: string) => whenIn({ cells: [], names: [], whens: [...new Map(is.map((i) => [x.num![i]!, x.raw[i]!]))].map(([v, label]) => ({ v, label })) }, x, q), said = when(s.slice(top.index)), named = said.length || !/^(?:was|were)/i.test(top[0]) ? said : when(s.slice(0, top.index));
     if (named.length === 1 && (it || !by) && new Set(is.map((i) => x.num![i])).size === is.length) { const low = /bottom|low|quiet/i.test(top[0]), v = is.map((i) => y.num![i]!), me = y.num[is.find((i) => x.num![i] === named[0])!]!; if (me !== (low ? Math.min(...v) : Math.max(...v))) return `"${top[0]}", and that isn't where it did`; }
   }
 

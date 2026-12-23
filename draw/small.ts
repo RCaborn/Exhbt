@@ -137,15 +137,16 @@ function pair(s: Scene, g: Graph) {
   const isMean = f?.kind === "mean" || (ends(f) && g.fact(f!.parts![0])?.kind === "mean"), ma = r.facts.find((q) => q.kind === "mean" && q.cols[0] === an && !q.where), mb = r.facts.find((q) => q.kind === "mean" && q.cols[0] === bn && !q.where), avg = isMean && ma && mb ? [ma, mb] : null, AVG = -1; if (avg) rows.push(AVG);
   const av = (i: number) => (i < 0 ? avg![0]!.value : A[i]!), bv = (i: number) => (i < 0 ? avg![1]!.value : B[i]!), as = (q: Fact) => { const c = g.col(an)!.unit; return c && !q.text.includes(c) ? unit(q.text, c) : q.text; };
   const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))).map((n, k) => (once && k ? `${n}, ${u}` : n)) as [string, string], all = [...rows.flatMap((i) => [av(i), bv(i)]), ...g.lines()];
-  const head = !s.words ? 0 : (s.tag * 1.24 + 10) + (line ? s.tag * 1.24 + 6 : 0), wide = (t: string, h: number, w: "r" | "f") => s.m(t, h, w) + rad + 9;
+  // A large number on the top row may have to stand over its dot, where the line has its name.
+  const lift = big * 0.75, head = !s.words ? 0 : (s.tag * 1.24 + 10) + (line ? s.tag * 1.24 + 6 : 0) + (line && rows[0] === one ? lift : 0), wide = (t: string, h: number, w: "r" | "f") => s.m(t, h, w) + rad + 9;
   const called = (i: number) => (i < 0 ? "Average" : g.called(by.levels![by.v![i]!]!, by.name));
   // "From 8.1 to 3.3": two readings of one column, each printed large where it stands.
   const cells = new Set(ends(f) && f!.parts!.every((p) => g.fact(p)?.kind === "value") ? f!.parts!.flatMap((p) => { const q = g.fact(p)!; return (rowsOf(g, q)[0] ?? []).slice(0, 1).map((i) => `${i}|${q.cols[0]}`); }) : []);
   const F = rowsFrame(s, g, rows, all, s.words ? rows.flatMap((i) => { const right = bv(i) >= av(i); return [{ v: av(i), w: cells.has(`${i}|${an}`) ? wide(ta(i), big, "f") : wide(ta(i), s.tag, "r"), left: right }, { v: bv(i), w: i === one || cells.has(`${i}|${bn}`) ? wide(tb(i), big, "f") : wide(tb(i), s.tag, "r"), left: !right }]; }) : [], 0.3, (y) => y + head), { x, at } = F;
   if (F.lo <= 0) s.line("ground", `M${r1(x(0))} ${r1(F.top)}V${r1(F.foot)}`, "gx-axis");
   s.line("ground", at.map((y) => `M${r1(F.left)} ${r1(y)}H${r1(F.right)}`).join(""), "gx-grid");
-  for (const v of g.lines()) s.line("guides", `M${r1(x(v))} ${r1(F.top - 4)}V${r1(F.foot)}`, "gx-guide");
-  if (line && s.words && g.lines().length) { const px = x(g.lines().at(-1)!), lw = s.m(line, s.tag, "r"); s.write("guides", [{ text: line }], Math.max(lw / 2, Math.min(s.w - lw / 2, px)), F.top - 6 - s.tag * 1.24, "middle"); }
+  for (const v of g.lines()) s.line("guides", `M${r1(x(v))} ${r1(F.top - 4 - (line && s.words && rows[0] === one ? lift : 0))}V${r1(F.foot)}`, "gx-guide");
+  if (line && s.words && g.lines().length) { const px = x(g.lines().at(-1)!), lw = s.m(line, s.tag, "r"); s.write("guides", [{ text: line }], Math.max(lw / 2, Math.min(s.w - lw / 2, px)), F.top - 6 - s.tag * 1.24 - (rows[0] === one ? lift : 0), "middle"); }
   const P = rows.map((i, k) => ({ i, a: [x(av(i)), at[k]!] as Pt, b: [x(bv(i)), at[k]!] as Pt }));
   const bar = (q: typeof P) => q.map((p) => `M${r1(p.a[0])} ${r1(p.a[1])}H${r1(p.b[0])}`).join("");
   s.line("marks", bar(P.filter((p) => !back(p.i) && p.i !== one)), "gx-run gx-s-soft"); s.line("marks", bar(P.filter((p) => back(p.i))), "gx-run gx-s-quiet"); s.line("finding", bar(P.filter((p) => p.i === one)), "gx-run gx-s-strong gx-span");

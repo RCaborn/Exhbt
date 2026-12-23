@@ -4,6 +4,7 @@ import type { Material } from "./read-all";
 import { creditOf, whereOf, type Cond, type F } from "./facts";
 import { has, numeric, sayCol, type Col, type Table } from "./table";
 import { prettyUnit, plainName, plainNumber, squash, withUnit } from "./num";
+import { captionUnit } from "./units";
 import { nullWords, saysNothing, type Said } from "./text";
 import { levelOf } from "./lines";
 import { SMALL, isSmall, keySaid, nameCol, runCol, smallView, type Small } from "./small";
@@ -201,7 +202,7 @@ export function markOf(m: Material, v: View, vis = visible(m, v)): F | undefined
   const t = tableOf(m, v.table)!;
   // Of two shares the write-up gives side by side, the first is the one it leads with.
   const first = (s: Said) => { const w = s.where[0]!, at = w.text.indexOf(s.text); return at < 0 ? 1 : at / w.text.length; };
-  const best = (l: F[]) => l.reduce<{ f?: F; s: number }>((a, f) => { const s = (creditOf(f) + 0.12 * f.pull) * (shows(v, f.kind) ?? 0) * (lift[f.kind] ?? 1) * (v.by && !f.conds.length && !f.parts ? 0.8 : 1) * (v.form === "shares" && !f.conds.some((c) => c.col === v.x || colOf(t, c.col)?.spans?.on === v.x) && f.over === undefined ? 0.4 : 1) * (v.form === "shares" && colOf(t, v.y[0])?.tests && !f.conds.some((c) => c.col === v.y[0] && c.value === yesOf(colOf(t, v.y[0])!)) ? 0.3 : 1) * (f.conds.some((c) => { const g = colOf(t, c.col); return g?.ordered && !g.from && (g.spans || g.levels!.length === 2 || g.num) && g.levels![0] !== c.value; }) ? 1.2 : 1) * (v.form === "shares" && f.meets[0] ? 1 + 0.03 * (1 - first(f.meets[0].s)) : 1); return s > a.s ? { f, s } : a; }, { s: 0 }).f;
+  const best = (l: F[]) => l.reduce<{ f?: F; s: number }>((a, f) => { const s = (creditOf(f) + 0.12 * f.pull) * (shows(v, f.kind) ?? 0) * (lift[f.kind] ?? 1) * (v.small === "pair" && !f.meets.length && f.parts?.[0]?.kind === "value" && f.parts[0].cols[0] === f.parts[1]?.cols[0] ? 0.2 : 1) * (v.by && !f.conds.length && !f.parts ? 0.8 : 1) * (v.form === "shares" && !f.conds.some((c) => c.col === v.x || colOf(t, c.col)?.spans?.on === v.x) && f.over === undefined ? 0.4 : 1) * (v.form === "shares" && colOf(t, v.y[0])?.tests && !f.conds.some((c) => c.col === v.y[0] && c.value === yesOf(colOf(t, v.y[0])!)) ? 0.3 : 1) * (f.conds.some((c) => { const g = colOf(t, c.col); return g?.ordered && !g.from && (g.spans || g.levels!.length === 2 || g.num) && g.levels![0] !== c.value; }) ? 1.2 : 1) * (v.form === "shares" && f.meets[0] ? 1 + 0.03 * (1 - first(f.meets[0].s)) : 1); return s > a.s ? { f, s } : a; }, { s: 0 }).f;
   // A row far off the line is what the reader will ask about, so it is the one picked out.
   if (v.form === "cloud") { const far = vis.find((f) => f.kind === "min" && f.conds.length === 1 && f.conds[0]!.op === "=" && f.n === 1); if (far && vis.some((f) => f.kind === "slope" && f.conds.some((c) => c.op === "!=") && f.meets.length)) return far; }
   const top = best(vis);
@@ -335,7 +336,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   let guide: Guide | undefined;
   const statedUsed = new Map<string, Said>(), state = (s: Said) => { const id = o.ids(s); statedUsed.set(id, s); return id; };
   const line = v.form === "cloud" ? [...(mark?.kind === "slope" ? [mark] : []), ...vis.filter((f) => f.kind === "slope" && f.meets.length && (!v.by || f.conds.some((c) => c.col === v.by) || !f.conds.length)).sort((a, b) => creditOf(b) - creditOf(a)), ...vis.filter((f) => f.kind === "slope" && !f.unclear && !f.conds.length && !repeats(t, x!))][0] : undefined;
-  const level = levelOf(m, v, mark), named = level && o.line && o.line.key === level.key ? `${o.line.name}${level.kind === "aim" ? ` ${level.text}` : ""}` : level?.name;
+  const level = levelOf(m, v, mark), named = level && o.line && o.line.key === level.key ? `${cap(o.line.name.replace(/^the /i, ""))}${level.kind === "aim" ? ` ${level.text}` : ""}` : level?.name;
   if (level?.said) guide = { kind: "level", at: state(level.said), axis: level.axis, ...(level.side ? { side: level.side } : {}), name: named };
   else if (level?.kind === "cut" || level?.kind === "zero") {
     // The line's place is a value on the scale, so it is kept as a fact of its own.
@@ -363,6 +364,8 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
 
   const names: Record<string, string> = { row: t.rowName === "row" && t.cols.some((c) => c.type === "number" && c.num && !c.made) ? "reading" : t.rowName };
   for (const c of cols) names[c.name] = cap(spell(sayCol(t, c.name), m.sentences, c.unit)).slice(0, PLOT_LIMITS.nameChars);
+  // Lines from columns of their own have no one heading, so what they measure is said by the words in every bracket or by the table's caption.
+  if (v.small === "run" && v.y.length > 1 && !v.by && !colOf(t, "scale")) { const tail = new Set(ys.map((c) => /\(([^()]{2,24})\)\s*$/.exec(c.name)?.[1]?.trim() ?? "")), one = [...tail][0], over = captionUnit(t.caption).name; if (tail.size === 1 && one && /[a-z]{3}/i.test(one) && !ys[0]!.unit) names.scale = cap(one); else if (over && over.split(" ").length <= 5 && ys.every((c) => c.unit === ys[0]!.unit)) names.scale = `${cap(over)}${ys[0]!.unit ? `, ${ys[0]!.unit}` : ""}`; }
   Object.assign(names, o.words?.names ?? {});
   const wide = (c: Col) => { let lo = Infinity, hi = -Infinity; for (const i of rows) if (has(c, i)) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return lo > 0 && hi / lo > 100; };
   const log: ("x" | "y")[] = v.form === "shares" || v.form === "dated" ? [] : [...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []), ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : [])];

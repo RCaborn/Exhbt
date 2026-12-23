@@ -95,6 +95,8 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
   if (!mark) return { strong: thing ? "" : undefined };
   const noted = slotsOf(note).map((id) => m.facts.find((q) => q.id === id)).find((q) => q && (here.includes(q) || q === mark));
   const unit = colOf(t, v.y[0])?.unit, ways = [...moves(title, unit), ...waysOf(title, kindOf(unit, v.y[0]))].length > 0, single = ["value", "min", "max", "past"].includes(mark.kind);
+  // "Members nearly doubled in six seasons": the two ends of a single line are where it is read from.
+  if (single && v.small === "run" && !v.by && v.y.length === 1 && !ENDS.test(title) && !BUT.test(title) && !onLine(m, v, mark, title) && (ways || /\b(?:doubl|tripl|trebl|halv|quadrupl)\w*/i.test(title))) { const f = here.find((q) => q.kind === "diff" && q.ends && q.cols[0] === v.y[0]); if (f) return { f }; }
   if (single) {
     // "Two of five are louder than the limit", "the tower and the desk fan": the line on the graph parts them, and no single one is the finding.
     if (who.length > 1 || (SOME.test(title) && !/\b(?:one|only)\b/i.test(title))) return {};
