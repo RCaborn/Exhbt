@@ -249,14 +249,20 @@ function distinct(names: string[], T: Tracer): string[] {
   });
 }
 /** The limit, when the source gives it: in the unit of the numbers, on the scale it belongs to. */
+/** What a level others are judged by is called. */
+const LINE_NAME = /\b(?:limits?|targets?|ceilings?|floors?|thresholds?|cut-?offs?|guidelines?|minimum|maximum|min|max|pass mark|standards?|goals?|aims?|briefs?|specs?|specifications?|budgets?|benchmarks?|requirements?|recommend\w*|required|allowed|averages?|means?|medians?|typical|normal|usual|expected|accepted|rated|declared|label\w*|design|book|published|textbook|national|legal|safe|safety|trigger|baseline|chance|random|guess\w*)\b/i;
 function limitIn(a: Answer, paper: Paper, m: { unit?: string; tail?: string }, along: { unit?: string; tail?: string } | null, kind: Shaped["kind"], cells: (Cell | null)[][], miss: (id: Miss["id"], what: string) => void): Copied["limit"] {
-  if (!a.limit.value) return undefined; const w = valueIn(a.limit.value, paper.grids.some((g) => g.comma), undefined, false); if (!w) { miss("limit", `The limit "${a.limit.value}" isn't a number.`); return undefined; }
+  if (!a.limit.value) return undefined; const read = valueIn(a.limit.value, paper.grids.some((g) => g.comma), undefined, false), w = { ...read! }; if (!read) { miss("limit", `The limit "${a.limit.value}" isn't a number.`); return undefined; }
+  // "(£2,150)" is a loss where the rows' own brackets are losses.
+  if (w.held && w.v > 0 && cells.some((r) => r.some((c) => c && c.v < 0 && /^\(/.test(c.text)))) w.v = -w.v;
   const same = (x: Written) => Math.abs(Math.abs(x.v) - Math.abs(w.v)) < 1e-9, there = sentences(paper.text).some((s) => written(s.text).some(same)) || written(paper.text).some(same) || paper.grids.some((g) => g.cells.some((r) => r.some((c) => cellNumbers(c, g.comma).some(same)))) || paper.facts.some((f) => Math.abs(f.value - w.v) < 1e-9);
   if (!there) { miss("limit", `The limit ${w.text} isn't in the source.`); return undefined; }
   const fits = (u?: string) => !w.unit || !u ? null : unitFactor(w.unit, u) !== null || normaliseUnit(w.unit) === normaliseUnit(u), l = cells.flat().filter((c): c is Cell => !!c).map((c) => c.v), lo = Math.min(...l), hi = Math.max(...l), span = hi - lo || Math.abs(hi) || 1;
   let on = a.limit.on || "values"; if (kind !== "lines" && kind !== "cloud") on = "values"; else if (!a.limit.on) on = fits(along?.unit) && !fits(m.unit) || w.v < lo - span * 1.2 || w.v > hi + span * 1.2 ? "across" : "values";
   const unit = on === "across" ? along?.unit : m.unit; if (fits(unit) === false) { miss("limit", `The limit ${w.text} ${w.unit} isn't in the unit of the ${on === "across" ? "scale along the bottom" : "numbers"}.`); return undefined; }
   const bad = limitThere(w, a.limit.name, on === "across" ? a.acrossName : a.measure, unit ?? (on === "across" ? along?.tail : m.tail), paper); const loose = bad === UNCALLED && !!paper.looks && !!a.limit.name; if (bad && !loose) { miss("limit", `The limit ${w.text} isn't drawn: ${bad}.`); return undefined; }
+  // One of the numbers drawn is that number, and no line to judge the others by, unless its name says it is one.
+  if (on === "values" && l.some((v) => Math.abs(v - w.v) < 1e-9) && !LINE_NAME.test(a.limit.name)) { miss("limit", `The limit ${w.text} isn't drawn: it is one of the numbers on the graph.`); return undefined; }
   const k = w.unit && unit ? unitFactor(w.unit, unit) ?? 1 : 1, name = squash(a.limit.name); return { v: k === 1 ? w.v : Math.round(w.v * k * 1e6) / 1e6, text: k === 1 ? w.text : `${w.text} ${w.unit}`, name: name.length <= 40 ? name : name.slice(0, 41).replace(/[\s,]+\S*$/, ""), on, ...(loose ? { loose } : {}) };
 }
 /** Where most of the numbers came from. */

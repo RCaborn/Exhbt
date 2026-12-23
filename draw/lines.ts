@@ -1,6 +1,7 @@
 import type { Fact } from "../recipe";
 import { BIG, cap, EDGE, endNames, ends, fitRows, flag, flank, fronted, held, lighter, listed, missing, noteWords, path, R, rowsOf, saidTwice, short, topRow, turned, under, upright, whenSaid, PLACES, type Pt, type Tag } from "./kit";
 import type { Behind, Reading } from "./columns";
+import { wordNumber } from "../written";
 import { clump, r1, radius } from "./marks";
 import { cuts, hit, type Box } from "./place";
 import { frame, leftAxis, leftRoom, seg, tickSize } from "./plane";
@@ -103,10 +104,10 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
       // Words lie on no line. A short line to a point may cross a quiet one where there is no other way to it.
       for (const [a, b, quiet] of joins) held(s, a, b, quiet); for (const q of pts) { s.room.hold({ x: q.p[0] - rad, y: q.p[1] - rad, w: 2 * rad, h: 2 * rad }, "mark"); if (alone) held(s, [q.p[0] - bar, q.p[1]], [q.p[0] + bar, q.p[1]]); }
     };
-    // A note about a line's last point stands beside it, or under the line's own name where the plot has no room for it. The names then take a wider column.
+    // A note about a line's last point stands under the line's own name, with its number, so that nothing floats among the lines. The names then take a wider column.
     const lastNote = !printed && !!words && many && s.words && !!noteAt && !s.phone && tags.some((t) => t.n && t.k === lineOf(noteAt.i).k) && lastOf(lineOf(noteAt.i)).i === noteAt.i, before = s.room.held.length; let under1 = false, twice = false;
     // One that only says again what the page has already waits for the press.
-    if (lastNote) { hold(); const full1 = !room4(s, words, at1(noteAt!.i).p, ring, box, true); s.room.held.length = before; twice = full1 && saidTwice(g); if (twice) s.asides.push(words); else if (full1 && !col1) return draw(false, up, down, noted1, 140, col0); else under1 = full1; }
+    if (lastNote) { twice = saidTwice(g); if (twice) s.asides.push(words); else if (!col1) return draw(false, up, down, noted1, 140, col0); else under1 = true; }
     // A number at the first step that has no clear place among the lines gets a column of its own at the left, as the last ones have at the right.
     if (many && s.words && !printed && !col0 && steps.length > 1) {
       const first = [...pts.filter((q) => q.x === steps[0] && spot.has(q.i) && q.i !== noteAt?.i).map((q) => ({ t: loud(q, q.k), p: q.p })), ...meanAt.filter((q) => !q.j).map((q) => ({ t: q.t, p: [x(steps[0]!), y(mean(full.filter((v) => v.x === steps[0]).map((v) => v.v)))] as Pt }))].map((q) => ({ ...q, b: s.size([{ text: q.t, size: big, weight: "f" }]) }));
@@ -191,8 +192,6 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   if (few && ((stands && ROOM.some(([up, down]) => draw(true, up, down, true))) || draw(true))) return; draw(false);
 }
 const ROOM = [[0, 0], [20, 0], [40, 0], [0, 34], [0, 56], [20, 56]] as const;
-/** Whether a note has a clear place beside its point: with `clear`, one whose line crosses nothing at all. */
-const room4 = (s: Scene, words: string, p: Pt, r: number, box: Box, clear = false) => { const sizes = [190, 280, 130].map((m) => s.size(wrap(words, m, s.tag, "r", s.m).map((text) => ({ text })))); return (clear ? [true] : [true, "guides" as const]).some((strict) => !!s.room.place(sizes, { x: p[0], y: p[1], r }, box, { line: true, near: 6, far: 120, pad: 4, strict })); };
 const rank = (sh: Shade) => (sh === "quiet" ? 0 : sh === "soft" ? 1 : 2);
 /** Above nothing at a high point and below it at a low one, against the points either side on its line. */
 const peak = (pts: { k: number; x: number; v: number }[], q: { k: number; x: number; v: number }) => { const l = pts.filter((p) => p.k === q.k).sort((a, b) => a.x - b.x), j = l.findIndex((p) => p.x === q.x), n = [l[j - 1], l[j + 1]].filter((p) => !!p); return n.length ? q.v - mean(n.map((p) => p!.v)) : 1; };
@@ -259,10 +258,10 @@ function printedAt<T extends { p: Pt; i: number; k: number }>(s: Scene, list: { 
 const plainDate = (t: string) => t.toLowerCase().replace(/(\d)(?:st|nd|rd|th)\b/g, "$1").replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b\.?/g, "$1");
 /** The steps the title names: "cost 11" on a scale of costs, "5 hours" on one of hours, "30 December" where 30 Dec is a step. A bare number is any number. */
 function stepsSaid(title: string, lab: Labels, steps: number[], name: string, u?: string): number[] {
-  const t = plainDate(title), safe = (q: string) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), on = [...new Set(`${name} ${lab.name}`.toLowerCase().match(/[a-z]{3,}/g) ?? [])].map((w) => w.replace(/s$/, ""));
+  const t = plainDate(title), told = t.replace(/\b[a-z]{3,9}(?:-[a-z]{3,5})?\b/g, (w) => String(wordNumber(w) ?? w)), safe = (q: string) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), on = [...new Set(`${name} ${lab.name}`.toLowerCase().match(/[a-z]{3,}/g) ?? [])].map((w) => w.replace(/s$/, ""));
   return steps.filter((_, j) => {
     const l = plainDate(lab.all[j]!).trim(); if (!l) return false; if (/[a-z]{3}/.test(l)) return new RegExp(`(?<![a-z0-9])${safe(l)}(?![a-z0-9])`).test(t);
-    const n = `${safe(l)}(?![\\d.,]*\\d)`; return on.some((w) => new RegExp(`\\b${w}s?\\s+${n}`).test(t)) || !!u && new RegExp(`(?<![\\d.,£$€])${n}\\s?${safe(u.toLowerCase())}(?![a-z])`).test(t);
+    const n = `${safe(l)}(?![\\d.,]*\\d)`; return on.some((w) => new RegExp(`\\b${w}s?\\s+${n}`).test(told)) || !!u && new RegExp(`(?<![\\d.,£$€])${n}\\s?${safe(u.toLowerCase())}(?![a-z])`).test(t);
   });
 }
 /** What the blank steps are, in the write-up's own words: "No readings in February". */

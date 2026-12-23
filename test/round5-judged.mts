@@ -78,4 +78,16 @@ async function dots(measure: string, rows: [string, string[]][], more: Record<st
   const g = await dots("Falls for 1,000 bed days", [["Before", ["9.2"]], ["After", ["5.5"]]], { title: "Falls fell from 9.2 to 5.5 once checks began" }), t = texts(g).filter((q) => /^(?:9\.2|5\.5)$/.test(q.says)); is("both numbers in the title are large", t.length === 2 && t[0]!.is === t[1]!.is, t);
   const h = await dots("Eggs, a day", [["Barn one", ["9.2"]], ["Barn two", ["5.5"]], ["Barn three", ["7.1"]], ["Barn four", ["6.4"]]], { title: "Barn one laid 9.2 eggs a day" }), u = texts(h).filter((q) => /^\d\.\d$/.test(q.says)), big = u.find((q) => q.says === "9.2")?.is; is("and only those", !!big && u.filter((q) => q.is === big).length === 1, u);
 }
+/* ---------------- a loss in brackets, a number that is no limit, and a step named in words ---------------- */
+{
+  const across = ["Start", "1", "2", "3", "4", "5"], rows: [string, string[]][] = [["Running total", ["(\u00a32,150)", "(\u00a31,701)", "(\u00a3843)", "(\u00a3300)", "\u00a3389", "\u00a3950"]]], more = { measure: "Running total after costs, \u00a3", title: "The stall broke even in week four", limit: { value: "(\u00a32,150)", name: "Money spent before trading", on: "values" } };
+  const g = await lines("Week", across, rows, more, "The stall broke even in week four. Before trading we had spent \u00a32,150."), t = texts(g).map((q) => q.says);
+  is("a number of the graph's own that nothing calls a limit is no line", !t.some((q) => /Money spent/.test(q)), t); is("week four has its number", t.some((q) => /389/.test(q)), t);
+  const h = await lines("Week", across, rows, { ...more, limit: { value: "(\u00a31,000)", name: "Overdraft limit", on: "values" } }, "The stall broke even in week four. The bank set an overdraft limit of (\u00a31,000)."), u = html(h), y = (n: string) => Number(new RegExp(`<text class="[^"]*"[^>]*\\by="([\\d.]+)"[^>]*>(?:<[^>]+>)*${n}`).exec(u)?.[1] ?? NaN);
+  is("a limit in brackets stands below nothing, as the rows' losses do", y("Overdraft") > y("\u2212\u00a3300"), [y("Overdraft"), y("\u2212\u00a3300")]); is("and is printed as they are", texts(h).some((q) => /^Overdraft limit,? \u2212\u00a31,000$/.test(q.says)), texts(h).map((q) => q.says));
+}
+/* ---------------- a note that says what stands beside it is said once ---------------- */
+{
+  const g = await dots("Mean weight, g", [["Head one", ["605.2"]], ["Head three", ["587.2"]]], { strong: ["Head three"], title: "Head three filled its pots too lightly", note: { text: "Down to 587.2 g by the end", on: "Head three", at: "" } }); is("no second 587.2", (html(g).match(/<text[^>]*>[^<]*587\.2/g) ?? []).length === 1, texts(g).map((q) => q.says));
+}
 console.log(`round5-judged: ${ok} passed, ${bad} failed`); if (bad) process.exit(1);

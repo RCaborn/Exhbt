@@ -140,16 +140,18 @@ export function lighter(note: string, shown: string): string {
   for (const [re, to] of cut) { const t = note.replace(re, to).trim(); if (t !== note && t.split(/\s+/).length > 1 && !/[,:;]$/.test(t)) return cap(t); } return note;
 }
 /** Words that say nothing alone, so a note made of these and of what the page has already is said twice. */
-const SMALL = new Set("a an the of at in on to by with for from and but or than as it its is was were are still only just after before under over above below past all each every both here there this that now then when per up down out not no".split(" "));
+const SMALL = new Set("a an the of at in on to by with for from and but or than as it its is was were are still only just after before under over above below past all each every both here there this that now then when per up down out not no end start".split(" "));
 /** A note whose every number and every word is on the page already: in the title, on a scale, at the limit, or in a row's own name or number. */
 export function saidTwice(g: Graph): boolean {
-  const r = g.r, n = g.note(); if (!n || n.chance || !r.small) return false;
+  const r = g.r, n = g.note(); if (!n || n.chance || !r.small && r.form !== "shares") return false;
   const bare = (t: string) => t.toLowerCase().replace(/['\u2019]s\b/g, "").replace(/(?<=\d),(?=\d{3})/g, ""), split = (t: string) => bare(t).match(/\d+(?:\.\d+)?|[a-z]+/g) ?? [], root = (w: string) => w.replace(/(?:ies|es|s)$/, ""), cells = [r.x, ...r.y].flatMap((c) => (c ? Array.from({ length: g.n }, (_, i) => g.print(c, i)) : []));
   const page = new Set(split([g.words(r.title), ...[r.x, ...r.y, r.by].map((c) => g.name(c)), r.names.scale ?? "", g.limit(), ...(g.col(r.by)?.levels ?? []), ...cells].join(" ")).map(root)), unit1 = new Set(r.y.map((c) => g.col(c)?.unit?.toLowerCase()));
   return split(`${n.big ?? ""} ${n.text}`).every((w) => SMALL.has(w) || unit1.has(w) || page.has(root(w)));
 }
 /** The note as plain words: its number, what it says, and the caution about chance. */
-export function noteWords(g: Graph): string { const n = g.brief && saidTwice(g) ? null : g.note(); return n ? sentence(n) : ""; }
+export function noteWords(g: Graph): string { return saidTwice(g) ? "" : noteWhole(g); }
+/** The same for the press, where a note that says nothing new still stands. */
+export function noteWhole(g: Graph): string { const n = g.note(); return n ? sentence(n) : ""; }
 /** "10.2 cm, the only one over the limit", "38 at the highest count", "4.1 s. Oak was wet". */
 const sentence = (n: Note): string => [n.big && n.text ? (soft(n.text) ? `${n.big}${/^[A-Z]/.test(n.text) ? "," : ""} ${n.text.charAt(0).toLowerCase()}${n.text.slice(1)}` : /^[A-Z]/.test(n.text) ? `${n.big}. ${n.text}` : `${n.big} ${n.text}`) : n.big ?? n.text, n.chance].filter(Boolean).join(". ");
 /** The finding as a line under a graph that has no room for it, with whose it is in front. */
