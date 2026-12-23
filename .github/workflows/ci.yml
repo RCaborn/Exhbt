@@ -1,57 +1,33 @@
+# The probe branch's Chromium run (phase-2-glass-wk-probe, thrown away after it): every file with a red on the glass
+# branch's run 51217373568, after their cures, each on its own runner. The list reporter prints each test's result.
 name: CI
 
 on:
-  push:
-  pull_request:
-  # By hand, for a branch whose pushes all carried the CI-skip marker (builders' commits do).
   workflow_dispatch:
 
-# One run per branch at a time. A newer push takes the place of a run still waiting;
-# the run already in progress finishes, so its results are not lost.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
-jobs:
-  # Docs, theme, types, lint and the production build.
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run check:docs
-      # Visitors' pages are not edited (portfolio first, rule 10); fetches origin/main itself.
-      - run: npm run check:protected
-        if: github.event_name == 'pull_request'
-      - run: npm run check:theme
-      - run: npm run check:tokens && npm run check:raised && npm run check:glass && npm run check:astryx && npm run check:labels && npm run check:words && npm run check:motion
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run build
+permissions:
+  contents: read
 
-  # The end-to-end suite, split across twelve runners, each with its own dev server. Playwright splits by count of tests and
-  # keeps each spec file whole, so a shard's time depends on which files land in it. A 45-minute limit until shard 2's tests
-  # took 34.9 minutes (26 Nov 2026), then 60. Ten shards until 27 Nov 2026, when shard 7 of ten spent 48.0 of its 60 minutes
-  # on the portfolio editor's specs and twelve split them. They sit together again in shard 8 of twelve (phase2-referrals to
-  # portfolio-joblinks). In the 24 CI runs from 17 to 21 Dec 2026, shard 8's job took 43 to 60 minutes whenever it finished,
-  # against 2 to 56 for the other shards, and was cut off at 60 minutes six times; on 21 Dec, allowed longer, it took 62.
-  # Shard 2 runs long too (37 to 56 minutes) and was cut off once, on 21 Dec, when its tests ran about 1.5 times slower than
-  # usual from start to end. Fourteen shards would still keep most of those files together at today's counts, so since
-  # 21 Dec 2026 the limit is 90 minutes, about one and a half times shard 8's longest finished job, and Playwright stops
-  # itself after 80 (--global-timeout below, with room for a slow setup): a long shard then fails with its report uploaded
-  # and the tests it did not run listed, instead of being cancelled with nothing. The main session watches the shard times.
+jobs:
   e2e:
+    name: probe (${{ matrix.label }})
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        include:
+          - { label: touch portfolio, project: touch, files: e2e/portfolio-phone.spec.ts e2e/portfolio-sheet-focus.spec.ts }
+          - { label: touch editor, project: touch, files: e2e/editor-phone.spec.ts e2e/editor-figures.spec.ts }
+          - { label: portfolio bar, project: desktop, files: e2e/portfolio-bar.spec.ts }
+          - { label: portfolio editor, project: desktop, files: e2e/portfolio-editor.spec.ts e2e/portfolio-core.spec.ts e2e/portfolio-leaving.spec.ts }
+          - { label: public pages, project: desktop, files: e2e/home.spec.ts e2e/a11y.spec.ts e2e/shell.spec.ts e2e/responsive.spec.ts e2e/glass.spec.ts e2e/example-parts.spec.ts }
+          - { label: project editor, project: desktop, files: e2e/editor-topbar.spec.ts e2e/editor-sheets.spec.ts e2e/add-exhbt.spec.ts e2e/your-way.spec.ts e2e/editor-glass-probe.spec.ts }
+          - { label: mobile, project: mobile, files: e2e/responsive.spec.ts e2e/shell.spec.ts e2e/home.spec.ts e2e/a11y.spec.ts }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,25 +36,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # The dev server's heap, sized to this runner, and what the runner has, in the log. next dev gives its server half the
-      # machine's memory unless NODE_OPTIONS sets it (next/dist/cli/next-dev.js), and restarts it once its heap passes 80% of
-      # that (next/dist/server/lib/start-server.js), which empties the in-memory store mid-run. In each of the eight CI runs
-      # read from 27 and 28 Nov 2026, three of them on main, four to six shards' servers restarted so (1, 6, 7, 8, 9 and 10 of
-      # twelve; 1, 5, 6, 7 and 8 of ten), and the test under way failed and passed on its retry. In run 46109184070 shard 7's
-      # server died of "heap out of memory" instead, and its last six tests found no server. The heap grows as routes are
-      # first built, not with what the tests store. At the heap this sets on a 16 GB machine (9943 MB), shard 7 ran to its end
-      # with no restart and a peak of 9.7 GB resident, beside about 1.4 GB for Chromium and Playwright, so the heap gets what
-      # is left after 6 GB, and never less than next dev's half. A large server builds a route slowly, though: late in that
-      # run /job-links/new took 21 s to build, and the test that waited 20 s for it failed once and passed on its retry.
       - run: |
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
-          free -m
-          echo "This runner has ${total} MB of memory and $(nproc) CPUs; the dev server's heap may grow to ${heap} MB."
-          NODE_OPTIONS="--max-old-space-size=${heap}" npm run test:e2e -- --shard=${{ matrix.shard }}/12 --global-timeout=4800000
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report-${{ matrix.shard }}
-          path: playwright-report/
-          retention-days: 7
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=${{ matrix.project }} --reporter=list --global-timeout=3000000 ${{ matrix.files }}
