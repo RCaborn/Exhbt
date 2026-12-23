@@ -444,6 +444,11 @@ export const PlotColumnSchema = z.object({
    */
   text: z.array(z.string()).optional(),
   v: z.array(z.number().nullable()).optional(),
+  /**
+   * How a value prints where the source writes it another way than `dp` would: "600+", "<0.1", "30.1" in a column of
+   * hundredths. "" for a row that prints as usual. Only on a table of copied rows, never on a long file.
+   */
+  say: z.array(z.string()).optional(),
 });
 export const PlotDataSchema = z.object({
   rows: z.number().int(),
@@ -531,6 +536,12 @@ export const RecipeSchema = z.object({
    * or "" when the title names none and no group is darker than another. Left out, the mark says which it is.
    */
   strong: z.string().optional(),
+  /** The one or two rows, lines or shares drawn strong, by name, when the finding is about two. Wins over `strong`. */
+  strongs: z.array(z.string()).max(2).optional(),
+  /** The row, or the point on it, that the note stands by, in the grammar of Fact.where. Left out, the note belongs to the mark. */
+  noteOn: z.string().optional(),
+  /** The value axis runs the other way up because less is more: a star's magnitude, a finishing place. The axis says so. */
+  flip: z.boolean().optional(),
   /**
    * Up to four facts (medians, means or shares) drawn as level lines over the stretch their slice
    * covers, with their values printed: before, after, after without the strike. Code's choice:
