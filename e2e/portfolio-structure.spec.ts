@@ -1,6 +1,6 @@
 import { FULL } from "./fixtures/portfolio-pages";
 import { READY, expect, fresh, openEditor, setKind, test, uiNow, waitReady } from "./portfolio-editor";
-import { buildRoadmap, waitForResult } from "./helpers";
+import { buildAhead, buildRoadmap, NO_ONES_ID, waitForResult } from "./helpers";
 
 // Portfolio first's structure, end to end (decision 0031, "The structure"; brief J of docs/briefs/portfolio-first).
 // What e2e/portfolio-routes.spec.ts (H's) already proves is not repeated: the list's redirect with its query, the
@@ -66,6 +66,23 @@ test.describe("The same addresses at steps", () => {
 });
 
 test.describe("A roadmap idea, signed out, at page: the one-press way in (lib/roadmap/chosen.ts)", () => {
+  // In the order the test goes to them. The roadmap's page gives its answer 20 seconds, and a server still building the
+  // route that writes it can take longer.
+  test.beforeAll(async ({ request }) => {
+    test.setTimeout(600_000);
+    await buildAhead(request, [
+      "/dev/portfolio-kind?kind=page",
+      "/roadmap/new",
+      `/roadmap/${NO_ONES_ID}`,
+      `/api/roadmap/${NO_ONES_ID}/generate`,
+      `/api/roadmap/${NO_ONES_ID}/ideas`,
+      "/check-email",
+      "/exhbts/new",
+      "/portfolio",
+      "/api/pv",
+    ]);
+  });
+
   test("after the gate, one press emails a link; the link logs in back on that idea, marked; Add as an exhbt lands on the portfolio with the draft in the band", async ({ page }) => {
     test.slow();
     await setKind(page, "page");
