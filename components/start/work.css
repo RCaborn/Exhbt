@@ -804,6 +804,11 @@
     width: auto;
     min-width: 180px;
   }
+  .start .start-sheet[data-shape="dock"] .start-foot {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
   .start .start-log {
     display: flex;
     flex-flow: row wrap;
