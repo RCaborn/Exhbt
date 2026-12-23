@@ -211,7 +211,7 @@ export function few(s: Scene, g: Graph) {
   const r = g.r, vals = r.y.map((id) => ({ id, v: g.value(id)!, name: r.names[id] ?? "" })).filter((q) => q.v), z = tickSize(s);
   const u = (vals[0].v as { unit?: string }).unit, aim = r.guide?.kind === "level" ? g.value(r.guide.at) : undefined;
   const dp = Math.max(0, ...vals.map((q) => (q.v.text.match(/\.(\d+)/)?.[1].length ?? 0)));
-  // "About two in three were upheld" over a lone 52 can't be weighed up, so what the 52 is out of is said under it.
+  // "About two in three said yes" over a lone 40 can't be weighed up, so what the 40 is out of is said under it.
   const outOf = vals.length === 1 && vals[0].name ? (vals[0].v as { of?: number }).of : undefined;
   if (vals.length === 1) return one(s, g, vals[0].v.text, outOf && !vals[0].v.text.includes(String(outOf)) && !vals[0].name.includes(String(outOf)) ? `${vals[0].name}, out of ${number(outOf)}` : vals[0].name);
   const marked = vals.findIndex((q) => q.id === r.mark), hot = marked < 0 ? (r.strong === "" ? -1 : vals.length - 1) : marked;

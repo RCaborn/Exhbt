@@ -81,7 +81,7 @@ const THAN = /\b(than|against|compared (?:with|to)|versus|vs\.?|rather than|inst
 export const grouped = (t: Table, name: string): Table => (colOf(t, name)?.levels ? t : ({ ...t, cols: t.cols.map((c) => (c.name === name ? { ...c, levels: [...new Set(c.raw.filter(Boolean))] } : c)) } as Table));
 /** The one level a clause is about: the only one it names, or the one before "than". */
 export function about(t: Table, over: string, clause: string): string | null {
-  // "More than doubled in Barrow" compares with a number, so it has no second side.
+  // "More than doubled in the north" compares with a number, so it has no second side.
   const ms = marksOf(t, over), cut = clause.replace(/\b(?:more|less|fewer|other|rather) than(?= (?:half|twice|a (?:third|quarter|fifth)|one|two|three|four|five|six|seven|eight|nine|ten|doubl|trebl|tripl|quadrupl|halv|\{|[£$€]?\d))/gi, (w) => "_".repeat(w.length)).search(THAN), named = (s: string) => ms.filter((q) => q.re?.test(s)).map((q) => q.level);
   const all = named(clause);
   if (all.length === 1) return cut >= 0 && !named(clause.slice(0, cut)).length ? null : all[0]!;
@@ -103,7 +103,7 @@ const sayUnit = (q: F | Said) => q.unit ?? "";
 type Said2 = { s: string; at: At; facts: F[]; saids: Said[]; m: Settled };
 const CAUSE = /\b(caus(?:e[sd]?|ing)|prov(?:es?|ed|en|ing)|proof|thanks to|because|due to|leads? to|led to|results? in|resulted in|guarantees?|the reason)\b/i;
 export const causes = (s: string) => CAUSE.exec(s)?.[0] ?? null;
-/** "The lathe caused more than half of the stoppages", over a log that says which machine each stoppage was at: a share of the log, and no more than that. */
+/** "One door let in more than half of the visitors", over a log that says which door each visitor used: a share of the log, and no more than that. */
 const loggedCause = (m: Settled, s: string, at: At): boolean => {
   const h = at && /\bcaused (?:(?:more than|over|nearly|almost|about|just over|less than) )?(?:most|half|two thirds|three quarters|(?:a|one) (?:third|quarter|fifth|tenth)|\{[FS]\d+\}|\d+|[a-z]+)(?: (?:out )?of)?(?: the| all)? (?:\d+ )?([a-z]+)\b/i.exec(s), t = at && tableOf(m, at.v.table); if (!h || !at || !t) return false;
   const src = t.summary ? tableOf(m, t.summary.from ?? "") ?? t : t, rows = stems(`${t.rowName} ${src.rowName} ${src.from.file.replace(/\.\w+$/, "")} ${plainName(at.v.y[0] ?? "")}`); return (!!t.summary || at.v.form === "shares") && [...stems(h[1]!)].some((w) => rows.has(w));
@@ -478,7 +478,7 @@ function remainder(q: Said2): boolean {
 const TIMES: [RegExp, number][] = [[/\bhalv(?:ed|es|ing)\b|\bby half\b|\bhalf as\b/i, 0.5], [/\bdoubl(?:ed|es|ing)\b|\bdouble\b(?![- ](?:blind|check|glaz|act))|\btwice\b|\btwo times\b/i, 2], [/\btrebl\w+|\btripl\w+|\bthree times\b/i, 3], [/\bfour times\b|\bquadrupl\w+/i, 4], [/\bfive times\b/i, 5], [/\bsix times\b/i, 6], [/\bten times\b/i, 10]];
 function times(q: Said2, vals: Map<string, F | Said>): string | null {
   const { s, at, m, facts } = q, n = /\b(\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|fifty|hundred) times (?:as |the |more|less|\w+er\b|over\b)/i.exec(s), word = TIMES.find(([re]) => re.test(s)), want = word && /\bby half\b/i.test(s) && moves(s).length > 0 && moves(s).every((x) => x.way > 0) ? 1.5 : word?.[1] ?? count(n?.[1]) ?? (n ? Number(n[1]) : undefined);
-  // "Dough doubled sooner", over a column called "hours to double": the doubling is what was timed.
+  // "Cells halved sooner", over a column called "hours to halve": the halving is what was timed.
   if (word && at && at.v.y.some((n) => new RegExp(`\\b${word[0].exec(s)![0].toLowerCase().replace(/(?:ed|es)$/, "").replace(/halv$/, "hal")}`, "i").test(plainName(n)))) return null;
   if (want === undefined || /\b(tested|asked|measured|repeated|visited|walked) \w* ?(?:twice|(?:two|three|four|five|six|ten) times)|\btwice (?:over|each)\b/i.test(s)) return null;
   const r = [...runs(s, vals).map((x) => x.to / x.from), ...(at ? [...comparisons(m, at), ...facts.flatMap((f) => (f.parts ? [f] : [])), ...visible(m, at.v).filter((x) => x.parts && (x.parts.includes(at.f) || x === at.f))].map((f) => f.parts![1].value / f.parts![0].value) : []), ...[at?.f, ...facts].filter((f): f is F => f?.kind === "ratio").map((f) => f.value)].filter((x) => Number.isFinite(x) && x > 0);
@@ -489,7 +489,7 @@ function times(q: Said2, vals: Map<string, F | Said>): string | null {
     const a = about(t, over, s.slice(0, k)), b = about(t, over, after.slice(then.index)), of = at.f.parts?.[0] ?? at.f, kind = of.kind === "count" ? "share" : of.kind, rest = (x: { conds: F["conds"] }) => x.conds.filter((c) => c.col !== over).map((c) => `${c.col}${c.op}${c.value}`).join();
     const mid = (l: string | null) => (l === null ? undefined : m.facts.find((x) => x.table === t.id && x.kind === kind && !x.parts && x.cols[0] === of.cols[0] && levelOf(x, over) === l && rest(x) === rest(of))?.value), p = mid(a), o = mid(b); if (a !== b && p && o) first = p / o;
   }
-  // "Push taps used twice as much water": with two groups and one of them named, it is held against the other.
+  // "The new pump moved twice as much oil": with two groups and one of them named, it is held against the other.
   if (first === undefined && at && t && over && !then && colOf(t, over)?.levels?.length === 2 && !at.v.small) {
     const a = about(t, over, s.slice(0, k)), b = colOf(t, over)!.levels!.find((l) => l !== a), of = at.f.parts?.[0] ?? at.f, kind = of.kind === "count" ? "share" : of.kind, rest = (x: { conds: F["conds"] }) => x.conds.filter((c) => c.col !== over).map((c) => `${c.col}${c.op}${c.value}`).join(), mid = (l?: string | null) => m.facts.find((x) => x.table === t.id && x.kind === kind && !x.parts && x.cols[0] === of.cols[0] && levelOf(x, over) === l && rest(x) === rest(of))?.value;
     if (a !== null && about(t, over, after) === null && /\bas (?:much|many|long|often|big|high|heavy|far|loud|deep)\b/i.test(s)) { const p = mid(a), o = mid(b); if (p && o) first = p / o; }
@@ -498,7 +498,7 @@ function times(q: Said2, vals: Map<string, F | Said>): string | null {
   if (at && t && at.v.small === "run" && !t.turned && ["value", "min", "max"].includes(at.f.kind)) { const x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]), on = x?.num && y?.num ? Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && Number.isFinite(y.num![i]!)).sort((a, b) => x.num![a]! - x.num![b]!) : [], i = on.findIndex((q) => Math.abs(y!.num![q]! - at.f.value) < 1e-9); if (i > 0) for (const o of [on[i - 1]!, on[0]!]) if (y!.num![o]! > 0 && at.f.value > 0) r.push(at.f.value / y!.num![o]!); }
   // One line over the years: "doubled" is the last reading over the first.
   if (at && t && at.v.form === "time" && !at.v.by && !t.turned) { const x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]), on = x?.num && y?.num ? Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && Number.isFinite(y.num![i]!) && Number.isFinite(x.num![i]!)).sort((a, b) => x.num![a]! - x.num![b]!) : []; if (on.length > 1 && x!.num![on[0]!] !== x!.num![on[1]!] && y!.num![on[0]!]! > 0 && y!.num![on.at(-1)!]! > 0) r.push(y!.num![on.at(-1)!]! / y!.num![on[0]!]!); }
-  // The one line the title names, last over first: "the wait more than doubled in Barrow", whichever line was marked.
+  // The one line the title names, last over first: "the wage more than doubled in the north", whichever line was marked.
   if (at && t && at.v.small === "run" && t.turned) { const x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]), g = grouped(t, t.turned.thing), c = colOf(g, t.turned.thing)!, who = about(g, c.name, s), on = who && x?.num && y?.num ? Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && c.levels![c.lv![i]!] === who && Number.isFinite(y.num![i]!)).sort((a, b) => x.num![a]! - x.num![b]!) : []; if (on.length > 1 && y!.num![on[0]!]! > 0 && y!.num![on.at(-1)!]! > 0) r.push(y!.num![on.at(-1)!]! / y!.num![on[0]!]!); }
   if (first !== undefined && first > 0 && !/\b(?:less|fewer|lower|smaller|shorter|slower|faster|quicker)\b/i.test(after)) { if (first > 1 !== want > 1) return `"${text}", and it is the other way round`; r.push(first); }
   // "Less than half as often", "more than twice": past the number on the side it says, and not far past it.

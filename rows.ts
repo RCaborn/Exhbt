@@ -48,14 +48,14 @@ export function rowClaims(m: Settled, s: string, at: At, facts: F[]): string | t
   if (when && t.turned && lead && (each || (since && named.length))) {
     const down = /^(behind|below|trail|less|fewer|lower|fewest|least|lowest|smallest|quietest)/i.test(lead[0]), cut = lead.index, all = R.names.filter((n) => new RegExp(`(?<!\\w)${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "i").test(s)), pos = (n: string) => s.toLowerCase().indexOf(n.toLowerCase());
     const a = all.filter((n) => pos(n) < cut).sort((p, q) => pos(p) - pos(q))[0] ?? who(s.slice(0, cut)), b = all.filter((n) => n !== a), from = named.length ? Math.min(...named) : -Infinity, after = /\bafter\b/i.test(s);
-    // "The meadow hive gave less honey every year": less than the year before, when nobody else is named.
+    // "The north sold less every year": less than the year before, when nobody else is named.
     if (a && !b.length && each && !named.length && /^(?:more|higher|bigger|less|fewer|lower)$/i.test(lead[0]) && !/\bthan\b/i.test(s)) { const own = R.whens.flatMap((w) => R.cells.find((c) => c.name === a && c.at === w.v)?.v ?? []); return own.every((v, i) => !i || (down ? v < own[i - 1]! : v > own[i - 1]!)) ? true : `"${lead[0]} ${each[0]}", and it wasn't`; }
     if (a) { const from2 = R.whens.filter((w) => (after ? w.v > from : w.v >= from)), v = (n: string, w: number) => R.cells.find((c) => c.name === n && c.at === w)?.v; for (const w of from2) { const me = v(a, w.v); if (me === undefined) continue; for (const o of b.length ? b : R.names.filter((n) => n !== a)) { const other = v(o, w.v); if (other !== undefined && (down ? me >= other : me <= other)) return `"${lead[0]}", and in ${w.label} it wasn't`; } } return true; }
   }
 
   // The one that stands at an end.
   const tops = [...s.matchAll(BEST)]; let sure = false;
-  // "Route 27 was the emptiest": a word for an end that isn't on the list still means one end or the other.
+  // "Ward 12 was the calmest": a word for an end that isn't on the list still means one end or the other.
   const odd = !tops.length && at.v.small === "names" && thing && !/\{|\b(?:one of the|among the|second|third|not|never)\b/i.test(s) ? /\bthe (?!(?:latest|earliest|newest|forest|interest|contest|harvest|request|honest|modest|nearest|closest)\b)(?:[a-z]{2,}iest|[a-z]{2,}est|best|worst)\b/i.exec(s) : null, oddOne = odd ? who(s) : null;
   if (odd && oddOne) { const v = R.cells.find((c) => c.name === oddOne)?.v, all = R.cells.map((c) => c.v); if (v !== undefined && v !== Math.max(...all) && v !== Math.min(...all)) return `"${odd[0]}", and it is at neither end`; }
   // "Saturday was busiest for every stall except fish": the point along the run is what stands out, thing by thing.

@@ -303,7 +303,7 @@ function spanOut(m: Settled, s: string): string {
     return fits ? `${a}${tail}` : all;
   });
 }
-/** "Six months", "four projects over two years": how many rows, groups or dated columns a table has is there to be counted. */
+/** "Eight weeks", "five clubs over three years": how many rows, groups or dated columns a table has is there to be counted. */
 function sizesOut(m: Settled, s: string): string {
   return s.replace(/(?<![\w.])(\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)((?:\s+(?!over|in|at|on|for|of|and|from)[a-z]+)?\s+([a-z]{3,}))\b/gi, (all, n: string, tail: string, noun: string) => {
     const k = NUMBER_WORDS[n.toLowerCase()] ?? Number(n), last = noun.toLowerCase(), base = single(last), first = tail.trim().split(/\s+/)[0]!.toLowerCase(); if (!Number.isFinite(k) || k < 2) return all; const one = ({ monthly: "month", weekly: "week", yearly: "year", daily: "day" } as Record<string, string>)[first] ?? (base || single(first)); if (!one) return all;
@@ -314,10 +314,10 @@ function sizesOut(m: Settled, s: string): string {
 /** "In four years", where the sentences the drawn numbers stand in run from 2019 to 2023. */
 const yearsOut = (s: string, stated: Said[]) => { const y = stated.flatMap((q) => q.where.flatMap((w) => [...w.text.matchAll(/\b(?:19|20)\d\d\b/g)].map((k) => Number(k[0])))), gap = y.length ? Math.max(...y) - Math.min(...y) : 0; return s.replace(/\b(in|over|within|after) (\d+|[a-z]+) years\b/gi, (all, a: string, n: string) => (gap > 0 && (NUMBER_WORDS[n.toLowerCase()] ?? Number(n)) === gap ? `${a} years` : all)); };
 /** Numbers typed in digits or as words that the material doesn't hold. */
-/** Whether it names something the rows do: "gym" and "Q3" are as good as a longer word. */
+/** Whether it names something the rows do: "den" and "Q3" are as good as a longer word. */
 const cellsOf = (t: Table) => t.cols.flatMap((c) => [c.name, ...(c.levels ?? (c.type === "label" || c.type === "order" ? [...new Set(c.raw.slice(0, 60))] : []))]);
 const namesOne = (m: Settled, s: string) => m.tables.some((t) => cellsOf(t).some((n) => /[a-z]{2}/i.test(n) && new RegExp(`(?<![\\w])${n.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i").test(s)));
-/** "Route 27 was the emptiest": a name with a number in it, written out in full, is a name. */
+/** "Ward 12 was the calmest": a name with a number in it, written out in full, is a name. */
 const namedOut = (m: Settled, s: string) => { let q = s; for (const t of m.tables) for (const c of t.cols) if (c.type === "label" || c.levels && !c.num) for (const n of c.levels ?? c.raw.slice(0, 60)) if (/[a-z]{2}/i.test(n) && /\d/.test(n)) q = q.replace(new RegExp(`(?<![\\w])${n.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "gi"), " "); return q; };
 /** "Peaked in Q3": a letter and a number together are a name when a cell or a heading is that name. */
 const codesOut = (m: Settled, given: string) => namedOut(m, given).replace(/\b[a-z]{1,3}\d{1,3}\b/gi, (w) => (m.tables.some((t) => cellsOf(t).some((n) => n.trim().toLowerCase() === w.toLowerCase())) ? " " : w));

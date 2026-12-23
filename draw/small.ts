@@ -128,7 +128,7 @@ function beside(s: Scene, g: Graph, to: Pt | undefined, box: Box) {
 function pair(s: Scene, g: Graph) {
   const r = g.r, [an, bn] = r.y as [string, string], A = g.val(an), B = g.val(bn), by = g.col(r.by)!, f = g.fact(r.mark), rows: number[] = []; for (let i = 0; i < g.n; i++) if (A[i] !== null && B[i] !== null) rows.push(i);
   rows.sort((a, b) => Math.abs(B[b]! - A[b]!) * Math.sign(B[b]! - A[b]!) - Math.abs(B[a]! - A[a]!) * Math.sign(B[a]! - A[a]!)); const down = mean(rows.map((i) => B[i]! - A[i]!)) < 0; if (down) rows.reverse();
-  // The change may be held as either column less the other: "usual minus box" is the same row as "box minus usual".
+  // The change may be held as either column less the other: "old minus new" is the same row as "new minus old".
   const gapOf = (way: 1 | -1) => B.map((b, i) => (b === null || A[i] === null ? null : way * (b - A[i]!)));
   const top1 = topRow(g, f, f && f.cols[0] === an ? A : f && f.cols[0] === bn ? B : topRow(g, f, gapOf(1)) >= 0 ? gapOf(1) : gapOf(-1)), picked = f && ["count", "share"].includes(f.kind) ? g.picked() : null, line = (r.guide?.kind === "level" ? r.guide.name ?? g.value(r.guide.at)?.text : "") ?? "";
   const one = f && (f.kind === "mean" || (ends(f) && g.fact(f.parts![0])?.kind === "mean")) ? -1 : top1 < 0 ? -2 : top1;

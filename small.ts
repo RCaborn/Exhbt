@@ -47,7 +47,7 @@ export function runCol(t: Table): Col | undefined {
 /** What each row is called by, for a fact about one row. */
 export const rowKey = (t: Table) => (isSmall(t) ? nameCol(t) ?? runCol(t) : undefined);
 
-const FOLK = /^(?:ppts?|pp|pps|participants?|subjects?|subj|respondents?|persons?|people|students?|pupils?|children|child|patients?|volunteers?|players?|speakers?|users?|adults?|runners?|drivers?|riders?|singers?|swimmers?|testers?|households?|houses?|homes?|plants?|trees?|pots?|dogs?|cats?|birds?)(?: (?:id|no\.?|number|code))?$/i;
+const FOLK = /^(?:ppts?|pp|pps|participants?|subjects?|subj|respondents?|persons?|people|students?|pupils?|children|child|patients?|volunteers?|players?|users?|adults?|runners?|drivers?|riders?|swimmers?|testers?|households?|houses?|homes?|plants?|trees?|pots?|dogs?|cats?|birds?)(?: (?:id|no\.?|number|code))?$/i;
 type Asked = { form: string; x?: string; y: string[]; by?: string };
 export type SmallView = { small: Small; form: "marks" | "time" | "cloud"; x?: string; y: string[]; by?: string };
 /** How a small or a turned table is drawn when these columns are asked for, or null when its rows are drawn like any others. */
@@ -96,7 +96,7 @@ export function turned(t: Table, id: string, said: Said[], all: Sentence[] = [])
   let set = [...by.values()].filter((s) => s.length >= 3 && new Set(s.map((q) => q.w.at)).size === s.length).sort((a, b) => b.length - a.length)[0];
   // A winter runs November to March: months with no year that turn over once keep the file's order.
   if (set?.every((q) => q.w.kind === "Month" && q.w.at < 12)) { const down = set.flatMap((q, k) => (k && q.w.at < set![k - 1]!.w.at ? [k] : [])); if (down.length === 1 && set[set.length - 1]!.w.at < set[0]!.w.at) set = set.map((q, k) => (k >= down[0]! ? { ...q, w: { ...q.w, at: q.w.at + 12 } } : q)); }
-  // Two rows are two things as well, as long as they have two names: the group that walked and the one that didn't.
+  // Two rows are two things as well, as long as they have two names: the group that trained and the one that didn't.
   const two = (c: Col) => t.n === 2 && !!c.raw[0]?.trim() && !!c.raw[1]?.trim() && c.raw[0]!.toLowerCase() !== c.raw[1]!.toLowerCase(), thing = t.cols.find((c) => !c.made && c.type === "label" && (once(t, c) || two(c))) ?? t.cols.find((c) => !c.made && c.type === "group" && !c.num && (once(t, c) || two(c)));
   if (!set) {
     // No heading says when, but five columns or more share a unit: the stages of one thing.

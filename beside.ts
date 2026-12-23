@@ -16,7 +16,7 @@ const NUM: Record<string, number> = { no: 0, none: 0, one: 1, two: 2, three: 3, 
 const num = (w?: string) => (w === undefined ? undefined : NUM[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined));
 const rowsOf = (t: Table, ...cs: (Col | undefined)[]) => Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] === 1 && cs.every((c) => !c || has(c, i)));
 
-/** "Cheaper as the print run grows": the bottom scale has no everyday words of its own, so the half after "as" has to name it, by its heading or by what the write-up calls its numbers, "a run of 50". */
+/** "Lighter as the span grows": the bottom scale has no everyday words of its own, so the half after "as" has to name it, by its heading or by what the write-up calls its numbers, "a span of 50". */
 function asIt(m: Settled, t: Table, s: string, x: Col, y: Col, at: NonNullable<At>): string | true | null {
   const parts = s.split(/,?\s+as\s+(?=(?:the|a|an|its|their|more|[a-z]+s)\b)/i); if (parts.length !== 2 || /[,;]|\b(?:but|while|not|never|than)\b/i.test(s)) return null;
   const [a, b] = parts as [string, string], heads = stems(plainName(x.name)), vals = new Set(Array.from(x.num!).filter((v) => Number.isFinite(v)).map(String)), word = (b.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !/^(?:the|its|their|grows?|gets?|got|rises?|falls?|more|less)$/.test(w));
@@ -45,7 +45,7 @@ type Tally = { n: number; counts: number[]; names: string[] };
 /** How many of the things drawn do what the sentence says, one row a thing: went up or down from first to last, or stand over or under the line. */
 export function tally(m: Settled, raw: string, at: At): Tally | null {
   if (!at) return null;
-  // "Broke below the brief" is a bolt giving way under the number, and not a limit broken.
+  // "Broke below the brief" is a thing giving way under the number, and not a limit broken.
   const s = raw.replace(/\b(?:broke|breaks?|breaking)(?= (?:below|under|short|before|at)\b)/gi, "gave way");
   const { v, f } = at, t = tableOf(m, v.table)!, ys = v.y.map((n) => colOf(t, n)).filter((c): c is Col => !!c?.num); if (!ys.length || (!v.small && !t.turned)) return null;
   const thing = colOf(t, t.turned?.thing ?? v.by) ?? t.cols.find((c) => c.type === "label"), name = (i: number) => (thing?.levels ? thing.levels[thing.lv![i]!] : thing?.raw[i]) ?? "", y = ys[0]!, when = v.small === "run" ? colOf(t, v.x) : undefined;
@@ -75,7 +75,7 @@ export function counted(m: Settled, raw: string, at: At): { ok: boolean; text: s
   const s = raw.replace(/\{([FS]\d+)\}(?: of \d+(?= of\b))?/g, (all, id: string) => { const f = m.facts.find((q) => q.id === id), q = f ? undefined : m.sid(id); return f?.kind === "count" ? String(f.value) : q && q.of !== undefined ? String(q.value) : all; });
   const t = tableOf(m, at.v.table)!, nouns = [...stems(`${t.rowName} ${plainName(t.turned?.thing ?? at.v.by ?? "")}`)], W = "(no|none|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|\\d+)", N = nouns.length ? `(?:${nouns.map((w) => w.slice(0, 5)).join("|")})\\w*` : "\u0000";
   // The rest of a sentence after a second statement, "; the last one still misses it", is counted by itself.
-  // "Every route but Stroma": all of them do it, and the ones named after "but" don't.
+  // "Every class but one named": all of them do it, and the ones named after "but" don't.
   { const q = new RegExp(`\\b(?:every ${N}|all (?:of them |the ${N} |${N} )?)\\s*(?:but|except(?: for)?|apart from|bar|other than|save)\\s+(?!${W}\\b)([^;,]+)`, "i").exec(s), col = q && colOf(t, t.turned?.thing ?? at.v.by), k = q && col ? tally(m, s.replace(q[0], " "), at) : null; if (q && col && k?.counts.length === 1) { const g = grouped(t, col.name), out = marksOf(g, col.name).filter((z) => z.re?.test(q[2]!) || q[2]!.toLowerCase().includes(z.level.toLowerCase())).map((z) => z.level); if (out.length) return { ok: k.n - k.names.length === out.length && out.every((l) => !k.names.includes(l)), text: q[0].trim() }; } }
   for (const part of s.split(/;|,? \b(?:but(?! (?:one|two|three|for)\b)|while|whereas)\b/i)) {
     const of = new RegExp(`\\b${W} (?:out )?of (?:the |my |our |all )?${W}\\b`, "i").exec(part), all = new RegExp(`\\b(?:all|every one of)(?: of)?(?: the| my| our)? ${W}\\b|\\b(?:every|each) ${N}(?! (?:but|except))|\\ball (?:the |my |our )?${N}`, "i").exec(part), but = new RegExp(`\\b(?:every ${N}|all) (?:but|except(?: for)?) ${W}\\b`, "i").exec(part), none = new RegExp(`\\b(?:none of(?: the| my)?(?: ${W})?|no ${N})\\b`, "i").exec(part), some = new RegExp(`(?<!\\b(?:of|the last|the first|the|than) (?:the |my |our |all )?)\\b(?:only |just )?${W} (?:\\w+ )?${N}`, "i").exec(part), hit = of ?? but ?? none ?? all ?? some; if (!hit) continue;
