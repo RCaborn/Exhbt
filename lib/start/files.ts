@@ -1,8 +1,5 @@
-import { DOC_ACCEPT, countWords } from "@/lib/doc-readers";
+import { DOC_ACCEPT } from "@/lib/doc-readers";
 import { MIN_WORDS } from "@/lib/draft-limits";
-import type { OfficeRead } from "@/lib/figures/office";
-import type { PdfPages } from "@/lib/figures/pdf";
-import { mayHoldFigure } from "@/lib/figures/rules";
 
 /** One project is made from at most this many files (the draft route takes no more). */
 export const FILES_MAX = 20;
@@ -67,11 +64,6 @@ export function leftOutLine({ left, hidden, over, given }: { left: string[]; hid
 
 /** What was counted in a file, for its row and the piece on their page. `visuals`: pages with a graph or a picture, or pictures in a Word or PowerPoint file. */
 export type Counts = { words: number; pages: number; visuals: number };
-export const countsOf = (text: string, pdf: PdfPages | null, office: OfficeRead | null): Counts => ({
-  words: countWords(text),
-  pages: pdf?.pageCount ?? 0,
-  visuals: pdf ? pdf.pages.filter((p) => mayHoldFigure(p.marks)).length : (office?.pictures.length ?? 0),
-});
 
 /** "14 pages, 6,240 words". */
 export const countsLine = ({ pages, words }: Counts): string => [pages ? many(pages, "page") : "", many(words, "word")].filter(Boolean).join(", ");
