@@ -60,6 +60,14 @@ test.describe("The profile rules, no browser", () => {
     expect(bad("contactEmail", "not an email")).toBe(true);
     expect(bad("bio", Array.from({ length: PROFILE_LIMITS.introWords + 1 }, () => "w").join(" "))).toBe(true);
     expect(bad("bio", Array.from({ length: PROFILE_LIMITS.introWords }, () => "w").join(" "))).toBe(false);
+    // What the database allows, which words alone don't keep to.
+    const long = "Biomedical engineering undergraduate specialising in computational neuroscience, electrophysiology instrumentation and pharmaceutical biotechnology";
+    expect(countWords(long)).toBeLessThanOrEqual(PROFILE_LIMITS.headlineWords);
+    expect(bad("headline", long)).toBe(true);
+    expect(bad("headline", long.slice(0, PROFILE_LIMITS.headlineChars))).toBe(false);
+    const address = `amara.dev/${"a".repeat(PROFILE_LIMITS.linkChars - "https://amara.dev/".length)}`;
+    expect(bad("website", address)).toBe(false);
+    expect(bad("website", `${address}a`)).toBe(true);
   });
 });
 
