@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe starttry rest8"
+run-name: "probe starttry focus44"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 1)"
+    name: "probe (${{ matrix.shard }} of 2)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1]
+        shard: [1,2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,5 +39,5 @@ jobs:
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           export E2E_WEBKIT=1
-          export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=any-iphone --repeat-each=8 e2e/start-screens.spec.ts:122 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          export E2E_FOCUS=safari E2E_BUILT=1
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=safari e2e/editor-grip-focus.spec.ts e2e/editor-inplace.spec.ts --shard=${{ matrix.shard }}/2 --retries=0 --reporter=list --global-timeout=4800000
