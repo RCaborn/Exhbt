@@ -3,7 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import type { Look } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { Room, type Box } from "./place";
-import { date, dateShow, esc, fill, forEach, wrap, type Measure, type Weight } from "./text";
+import { date, dateShow, esc, fill, forEach, unit, wrap, type Measure, type Weight } from "./text";
 import { conditions, match } from "./slice";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
@@ -44,7 +44,7 @@ export class Graph {
   name(col?: string) { return col ? this.r.names[col] ?? col : ""; }
   /** The unit is in the name already in "Rain, mm"; otherwise it follows a comma. A new name for "10 swings" still says 10 swings. */
   title(col: string) { const n = this.name(col), c = this.col(col), many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined; return `${this.heading(col)}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`; }
-  private heading(col: string) { const n = this.name(col), u = this.col(col)?.unit; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`; }
+  private heading(col: string) { const n = this.name(col), u = this.col(col)?.unit; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`; }
   words(t?: string) { return t ? fill(t, this.r) : ""; }
   /** The note as it stands beside the mark. A marked number that no title, note or label prints is printed here. */
   note(): Note | null {
@@ -86,13 +86,20 @@ export class Graph {
   /** A group's name as words a reader can use alone: "1" is "Day 1", "yes" says what of, "no_cache" loses its underscore. */
   called(level: string, col = this.r.by): string {
     const t = level.replace(/_+/g, " ").trim(), n = this.name(col).replace(/,(?!\d).*$/, "").trim(), of = n.charAt(0).toUpperCase() + n.slice(1);
-    if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) return `${of} ${t}`;
-    if (n && /^(yes|no|y|n|true|false)$/i.test(t)) return `${of}: ${/^(y|yes|true)$/i.test(t) ? "yes" : "no"}`;
+    if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) { const u = this.col(col)?.unit ?? inHead(col); return `${of} ${u && !/%$/.test(t) && !takes(of, u) ? unit(t, u) : t}`; }
+    if (n && /^(yes|no|y|n|true|false)$/i.test(t) && !(this.col(col)?.levels ?? []).some((l) => l && !/^(yes|no|y|n|true|false)$/i.test(l.trim()))) return `${of}: ${/^(y|yes|true)$/i.test(t) ? "yes" : "no"}`;
     return /^[a-z][a-z]+( |$)/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
   }
   /** One row's label, when the person has switched row names on. */
   label(i: number) { return this.data.cols.find((c) => c.type === "label" && c.text)?.text?.[i] ?? ""; }
 }
+
+/** The unit in a heading's brackets: "Oven setting (\u00b0C)". */
+const inHead = (col?: string) => { const u = /\(([^()]{1,12})\)\s*$/.exec(col ?? "")?.[1]?.trim(); return u && (u in LONG_UNIT || /^(?:\u00b0[CF]|K|m\/s|mph|km\/h|g\/l|mol\/l|lux|pH)$/.test(u)) ? u : undefined; };
+/** "Week 3" and "Day 3" say their unit already. */
+const takes = (name: string, u: string) => { const w = name.toLowerCase().split(/\s+/).pop()!, long = LONG_UNIT[u]; return !!long && w.replace(/s$/, "") === long.replace(/s$/, "") || u.toLowerCase().replace(/s$/, "") === w.replace(/s$/, ""); };
+/** Units as people write them out: "Wait, minutes" doesn't need "min" after it. */
+export const LONG_UNIT: Record<string, string> = { min: "minutes", s: "seconds", h: "hours", ms: "milliseconds", mm: "millimetres", cm: "centimetres", m: "metres", km: "kilometres", g: "grams", kg: "kilograms", l: "litres", ml: "millilitres", dB: "decibels", "\u00b0C": "degrees", "%": "per cent", "\u00a3": "pounds", N: "newtons", V: "volts", p: "pence", W: "watts" };
 
 export class Scene {
   readonly room: Room;

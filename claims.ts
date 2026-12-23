@@ -55,7 +55,7 @@ export const stems = (s: string) => new Set((s.toLowerCase().replace(/\{[^}]*\}/
 const shared = (a: Set<string>, b: Set<string>) => [...a].filter((q) => b.has(q));
 const NOT = /\b(not|never|can['’]t|cannot|couldn['’]t|don['’]t|doesn['’]t|didn['’]t|isn['’]t|wasn['’]t|won['’]t|wouldn['’]t|careful|may|might|could|unless|if)\b/i;
 const N: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
-const count = (w?: string) => (w === undefined ? undefined : N[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined));
+export const count = (w?: string) => (w === undefined ? undefined : N[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined));
 
 /* ---------------- which side of a comparison a clause is about ---------------- */
 

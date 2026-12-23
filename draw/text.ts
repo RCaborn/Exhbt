@@ -19,6 +19,12 @@ export const guess = (wide: number): Measure => (text, size, weight) => {
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Fewest lines that fit `max`, with the lines kept near the same length. */
+/** The shorter ways to say how it was tested, longest first: whole clauses from the front that still say what was done to what. "Randomly drawn plots" alone says neither. */
+export function clauses(s: string): string[] {
+  const cuts = [...s.matchAll(/[;.,](?=\s)/g)].map((q) => q.index).reverse();
+  return cuts.map((k) => s.slice(0, k)).filter((t, i) => { const rest = s.slice(cuts[i]!).replace(/^[;.,\s]+/, ""); return says(t) && !/^(?:but|except|not|only|without|all but|unless|although|though|and|or)\b/i.test(rest) && !(/\b(?:both|either|between|from)\b[^,;]*$/i.test(t) && !/\b(?:both|either|between)\b[^,;]*\b(?:and|or)\b|\bfrom\b[^,;]*\bto\b/i.test(t)); });
+}
+const says = (t: string) => t.split(/\s+/).length > 3 && /\b(?:compar\w*|against|versus|vs|between|with|without|before|after|both|each|every|either|twice|times|per|in|at|on|for|from|by|over|under|than|and|or|to|until|as|[a-z]{2,}ed|read|taken|given|kept|sent|run|held|grown|drawn|put|cut|shown|made|met|seen|set)\b/i.test(t);
 export function wrap(text: string, max: number, size: number, weight: Weight, m: Measure): string[] {
   const words = text.trim().split(/\s+/);
   const fill = (limit: number) => {
