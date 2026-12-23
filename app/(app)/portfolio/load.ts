@@ -21,7 +21,8 @@ import { portfolioHref } from "@/lib/portfolio-links";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
 import { draftFromProfile } from "@/lib/portfolio-profile";
-import { PORTFOLIO_THEMES, themeById, themeFor } from "@/lib/portfolio-themes";
+import { NEW_DEFAULT_THEME, themeById, themeFor, THEMES_IN } from "@/lib/portfolio-themes";
+import { startsOnNew, themesOffered } from "@/lib/themes-switch-server";
 import { getStore, type ExhbtRecord, type JobLinkPick } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
@@ -249,7 +250,8 @@ export async function loadPortfolioData(
       ? profile.featuredExhbtId
       : null;
   const hidden = candidates.filter((e) => e.hiddenOnPortfolio).map((e) => e.id);
-  const shown = themeFor(profile, plan);
+  // A new account that has made nothing yet starts on the new Exhbt; what they press stores it (startPageOnNew).
+  const shown = (await startsOnNew(profile, exhbts.length)) ? NEW_DEFAULT_THEME : themeFor(profile, plan);
   const stored = profile.layout.tiles;
   const stateTiles: CustomiseState["tiles"] = tilesVerdict.ok
     ? stored
@@ -267,10 +269,11 @@ export async function loadPortfolioData(
     aim: profile.aim,
   };
 
+  const lookSets = await themesOffered(profile.createdAt);
   const locks: Record<string, ThemeLock> = {};
   // By look: a look's colourways come with it.
-  for (const t of PORTFOLIO_THEMES) {
-    const v = canUseTheme(plan, t);
+  for (const t of lookSets.flatMap((set) => THEMES_IN[set])) {
+    const v = canUseTheme(plan, t, lookSets);
     if (!v.ok)
       locks[t.look] = {
         reason: v.reason,
@@ -384,6 +387,7 @@ export async function loadPortfolioData(
               : address.reason,
             upgradeTo: address.upgradeTo,
           },
+      lookSets,
       locks,
       savedButLocked:
         storedTheme && storedTheme.id !== shown.id ? storedTheme.name : null,

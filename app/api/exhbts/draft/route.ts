@@ -12,6 +12,7 @@ import { formatOf } from "@/lib/exhbt/formats";
 import { misquoted, normaliseNumber, unverifiedNumbers } from "@/lib/exhbt/verify";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { startPageOnNew } from "@/lib/themes-switch-server";
 import { FAILURE_EVENT, recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
 import { canDraftInto } from "@/lib/team";
 
@@ -100,6 +101,7 @@ export async function POST(req: Request) {
     ...(link ? { evidence: { kind: "link" as const, href: link, label: "See the work" } } : {}),
     unverified,
   };
+  if (!target) await startPageOnNew(user.id);
   const id = target ? target.id : await store.createExhbt(user.id, doc);
   if (target) await store.saveExhbtDraft(id, user.id, doc);
   // The claim marks this request's own event, so that one, and never another request's, is what a refusal below gives back.

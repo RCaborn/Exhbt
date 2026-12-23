@@ -224,7 +224,7 @@ function TopBar({ username, nav, contact, chip, inert }: { username: string | nu
 /* ---------------- The hero, in the look's arrangement ---------------- */
 
 /** About how wide a face's letters run, in ems, at display size and tracking. */
-const CHAR_EM: Record<FontKey, number> = { bricolage: 0.52, inter: 0.56, "inter-tight": 0.56, newsreader: 0.5, "jetbrains-mono": 0.6, "plex-sans": 0.55, nunito: 0.58 };
+const CHAR_EM: Record<FontKey, number> = { bricolage: 0.52, inter: 0.56, "inter-tight": 0.56, newsreader: 0.5, "jetbrains-mono": 0.6, "plex-sans": 0.55, nunito: 0.58, "newsreader-italic": 0.5, "mona-sans": 0.56, "instrument-serif": 0.42 };
 
 /**
  * Shrinks a very large name so its longest word fits its column instead of breaking mid-word:

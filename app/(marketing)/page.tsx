@@ -285,13 +285,13 @@ export default async function Home() {
             </Link>
           </Text>
           <div className="mt-12 grid gap-4 lg:grid-cols-3 lg:items-start">
-            <Plan name={PLAN_NAMES.free} price={PRICES.free} features={marketingFeatures("free")} href="/roadmap/new" cta="Build your roadmap" />
+            <Plan name={PLAN_NAMES.free} price={PRICES.free} features={await marketingFeatures("free")} href="/roadmap/new" cta="Build your roadmap" />
             <Plan
               name={PLAN_NAMES.premium}
               price={PRICES.premium}
               per={billingPeriod("premium")}
               badge={sell || closed ? undefined : "Coming soon"}
-              features={marketingFeatures("premium")}
+              features={await marketingFeatures("premium")}
               href={sell ? "/account/billing" : "/pricing#premium"}
               cta={sell ? `Choose ${PLAN_NAMES.premium}` : "Join the waitlist"}
               closed={closed}
@@ -301,7 +301,7 @@ export default async function Home() {
               price={PRICES.max}
               per={billingPeriod("max")}
               badge={sell || closed ? undefined : "Coming soon"}
-              features={marketingFeatures("max")}
+              features={await marketingFeatures("max")}
               href={sell ? "/account/billing" : "/pricing#max"}
               cta={sell ? `Choose ${PLAN_NAMES.max}` : "Join the waitlist"}
               closed={closed}

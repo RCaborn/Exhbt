@@ -7,7 +7,7 @@ import type { AimLoaded } from "@/lib/aim";
 import type { Plan } from "@/lib/entitlements";
 import { SECTION_NAMES } from "@/lib/portfolio-layout";
 import { profileProblems, type ProfileDraft } from "@/lib/portfolio-profile";
-import { DEFAULT_THEME, themeById } from "@/lib/portfolio-themes";
+import { DEFAULT_THEME, isStartingLook, themeById, type ThemeSet } from "@/lib/portfolio-themes";
 import { useHydrated } from "@/lib/use-hydrated";
 import { saveBuilderAction } from "./actions";
 import { personOf, problemOf } from "./builder-state";
@@ -57,6 +57,9 @@ export type BuilderProps = {
   username: string | null;
   plan: BuilderPlan;
   addressBlocked: { reason: string; upgradeTo?: Plan } | null;
+  /** The sets of looks to list, in order (THEMES_IN). With two, the second goes under a heading: "Earlier looks". */
+  lookSets: readonly ThemeSet[];
+  /** By look: the ones their plan doesn't have. */
   locks: Record<string, ThemeLock>;
   savedButLocked: string | null;
   viewHref: string | null;
@@ -110,7 +113,7 @@ export function Builder(props: BuilderProps & Known) {
   };
   const done: Record<Step, boolean> = {
     you: Boolean(state.profile.name.trim() && (photoUrl || state.profile.bio.trim())),
-    look: visited.has("look") || a.themeId !== DEFAULT_THEME.id,
+    look: visited.has("look") || !isStartingLook(a.themeId),
     projects: counts.live > 0,
     publish: Boolean(username) && plan.isPublic && counts.live > 0,
   };

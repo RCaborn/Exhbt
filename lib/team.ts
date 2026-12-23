@@ -13,6 +13,7 @@ import { canCreateExhbt, getPlan, limitsFor, visibleOnPortfolio } from "./plan";
 import { portfolioHref } from "./portfolio-links";
 import { getStore, type ExhbtRecord, type StoredFile, type TeamInvite } from "./store";
 import { INVITE_DAYS, INVITES_PER_HOUR, TEAMMATES_PER_EXHBT, cleanRole, roleProblem, type Teammate } from "./team-rules";
+import { startPageOnNew } from "./themes-switch-server";
 import { copyStoredObject } from "./uploads";
 
 /**
@@ -233,6 +234,7 @@ export async function makeOwnExhbt(userId: string, rootId: string): Promise<Make
   const plan = await getPlan(userId);
   const room = canCreateExhbt(plan, await store.listExhbts(userId));
   if (!room.ok) return { ok: false, reason: room.reason, upgradeTo: room.upgradeTo };
+  await startPageOnNew(userId);
   const id = await store.createExhbt(userId, emptyDoc(), { teamOf: rootId });
   // Two quick clicks can both pass the check above; look again now this one exists.
   const after = canCreateExhbt(await getPlan(userId), (await store.listExhbts(userId)).filter((e) => e.id !== id));

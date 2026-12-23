@@ -10,7 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { ENTITLEMENTS, type Plan } from "@/lib/entitlements";
 import { usernameClaimProblem } from "@/lib/hosts";
-import { canClaimUsername, canUseTheme, customisableExhbts, getPlan } from "@/lib/plan";
+import { canClaimUsername, canUseTheme, customisableExhbts, getPlan, NOT_A_LOOK } from "@/lib/plan";
 import { CustomiseSchema, MAX_REQUEST_CHARS } from "@/lib/portfolio-customise";
 import { EXTRA_SECTIONS, layoutFromSections, sectionsOf, withAim } from "@/lib/portfolio-layout";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
@@ -18,6 +18,7 @@ import { themeById, themeFor } from "@/lib/portfolio-themes";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
+import { startPageOnNew, themesOffered } from "@/lib/themes-switch-server";
 import { deleteFile } from "@/lib/uploads";
 
 /**
@@ -69,6 +70,7 @@ export async function claimUsernameAction(_prev: UsernameState, form: FormData):
     return { name, error: "You've changed your username several times in the last hour. Try again later." };
   }
   if ((await store.claimUsername(user.id, name)) === "taken") return { name, error: "That name is taken. Try another." };
+  await startPageOnNew(user.id);
   await store.logEvent("username_claimed", user.id, { ipHash: user.id, changed: Boolean(current) });
   revalidate();
   return { name, saved: true };
@@ -126,7 +128,7 @@ const BuilderSchema = z.object({ profile: ProfileDraftSchema, arrangement: Custo
  *
  * The arrangement keeps the customiser's rules (decision 0014): only their exhbts the plan lists,
  * each once, any it missed on the end; extra tiles only on a plan that has them (saved ones are kept
- * where they were otherwise); the look only if the plan has it, and sending back the look already
+ * where they were otherwise); the look only if they are offered it and the plan has it, and sending back the look already
  * showing never overwrites a stored choice that is held after a downgrade. A save that sends no aim (a
  * tab opened before there was one) keeps the stored one.
  */
@@ -174,8 +176,8 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
   let themeId: string | undefined;
   if (input.themeId !== themeFor(profile, plan).id) {
     const theme = themeById(input.themeId);
-    if (!theme) return { ok: false, error: "Choose one of the looks in the list." };
-    const verdict = canUseTheme(plan, theme);
+    if (!theme) return { ok: false, error: NOT_A_LOOK };
+    const verdict = canUseTheme(plan, theme, await themesOffered(profile.createdAt));
     if (!verdict.ok) return { ok: false, error: verdict.reason, upgradeTo: verdict.upgradeTo };
     themeId = theme.id;
   }

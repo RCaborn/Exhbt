@@ -9,7 +9,7 @@ import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { Button } from "@/components/ui/Button";
 import { AIM_LABEL, aimNow } from "@/lib/aim";
 import { PLAN_NAMES } from "@/lib/entitlements";
-import { DEFAULT_THEME } from "@/lib/portfolio-themes";
+import { isStartingLook } from "@/lib/portfolio-themes";
 import type { PortfolioEditorApi } from "../runtime";
 import { pointAt, pointAtSave, pointWhen, showEmployerView } from "./point";
 
@@ -123,7 +123,7 @@ export function factsOf(data: PortfolioData, now: { name: string; headline: stri
     name: now.name.trim().length > 0,
     headline: now.headline.trim().length > 0,
     photo: Boolean(data.builder.photoUrl),
-    look: lookChosen || now.themeId !== DEFAULT_THEME.id,
+    look: lookChosen || !isStartingLook(now.themeId),
     exhbt: data.builder.projects.length + data.builder.drafts.length + data.ownerOnly.length > 0,
   };
 }

@@ -1,5 +1,9 @@
-import { IBM_Plex_Sans, Inter_Tight, JetBrains_Mono, Newsreader, Nunito } from "next/font/google";
-import { chartWash, contrastRatio, DEFAULT_THEME, type FontKey, type PortfolioTheme } from "@/lib/portfolio-themes";
+import { IBM_Plex_Sans, Instrument_Serif, Inter_Tight, JetBrains_Mono, Mona_Sans, Newsreader, Nunito } from "next/font/google";
+import localFont from "next/font/local";
+import { chartWash, contrastRatio, DEFAULT_THEME, redressed, type FontKey, type PortfolioTheme } from "@/lib/portfolio-themes";
+import type { WordFace } from "@/lib/portfolio-themes-new-types";
+import type { AnyThemeVar } from "@/lib/theme-vars";
+import { graphVars } from "./graph-vars";
 
 /*
  * The faces a portfolio look can use besides the site's own Bricolage Grotesque and Inter
@@ -15,6 +19,13 @@ const jetbrainsMono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], display:
 const plexSans = IBM_Plex_Sans({ subsets: ["latin", "latin-ext"], display: "swap", preload: false });
 const nunito = Nunito({ subsets: ["latin", "latin-ext"], display: "swap", preload: false });
 
+// The new themes' faces (decision 0047). Mona Sans with its width axis: Drawing and Gallery set their headings narrow.
+const monaSans = Mona_Sans({ subsets: ["latin", "latin-ext"], axes: ["wdth"], display: "swap", preload: false });
+const instrumentSerif = Instrument_Serif({ subsets: ["latin", "latin-ext"], weight: "400", style: ["normal", "italic"], display: "swap", preload: false });
+// Plate's italic, under a name of its own. Asked for through Newsreader above it would join that family, and the italic
+// words on a Classic page, which the browser slants today, would change. Google's file, with its licence beside it.
+const newsreaderItalic = localFont({ src: "./fonts/newsreader-italic.woff2", weight: "200 800", style: "italic", display: "swap", preload: false, adjustFontFallback: false });
+
 const SANS = '"Inter", system-ui, sans-serif';
 const FAMILY: Record<FontKey, string> = {
   bricolage: `"Bricolage Grotesque Variable", ${SANS}`,
@@ -24,6 +35,9 @@ const FAMILY: Record<FontKey, string> = {
   "jetbrains-mono": `${jetbrainsMono.style.fontFamily}, ui-monospace, Menlo, Consolas, monospace`,
   "plex-sans": `${plexSans.style.fontFamily}, ${SANS}`,
   nunito: `${nunito.style.fontFamily}, ${SANS}`,
+  "newsreader-italic": `${newsreaderItalic.style.fontFamily}, ${newsreader.style.fontFamily}, Georgia, "Times New Roman", serif`,
+  "mona-sans": `${monaSans.style.fontFamily}, ${SANS}`,
+  "instrument-serif": `${instrumentSerif.style.fontFamily}, Georgia, "Times New Roman", serif`,
 };
 
 /** The CSS font-family for a face. */
@@ -41,6 +55,9 @@ export const headingFamily = (t: Pick<PortfolioTheme, "type">) => FAMILY[t.type.
  *   --band-*    the best-work band
  *   --chart-*   the graphs' two shades and their ramp
  *   --font-display  the heading face (the site's own variable, so every heading inside follows)
+ *   --g-*       the graph engine's names (./graph-vars.ts), on a new theme only
+ * A new theme sets more --pf-* names besides: marks, lines, axes, notes, glass, the type scale and the tiles
+ * (lib/theme-vars.ts says what each is for).
  * The exhbt page's --xp-* names (decision 0022) and the graphs' text colours are read from these
  * in globals.css (`[data-look]`), so a look defines each colour once.
  */
@@ -106,7 +123,14 @@ export function themeStyle(t: PortfolioTheme): React.CSSProperties {
     "--chart-3": p.chartRamp[2],
     "--chart-4": p.chartRamp[3],
     "--chart-wash": chartWash(p),
+    ...(t.parts ? { ...newVars(t.parts), ...graphVars(t, FAMILY) } : {}),
   } as React.CSSProperties;
+}
+
+/** What only a new theme sets: its own variables, and its faces by the names they load under. */
+function newVars({ words, vars }: NonNullable<PortfolioTheme["parts"]>): Record<AnyThemeVar, string> {
+  const font = (w: WordFace) => `${w.italic ? "italic" : "normal"} ${w.weight} ${w.size}px/1.2 ${FAMILY[w.face]}`;
+  return { ...vars, "--pf-axis-font": font(words.axis), "--pf-note-font": font(words.note), "--pf-area-font": font(words.area), "--pf-font-second": FAMILY[words.second] };
 }
 
 /**
@@ -128,11 +152,21 @@ export function lookAttrs(t: PortfolioTheme): Record<string, string> {
 const isDark = (t: PortfolioTheme) => contrastRatio(t.palette.ground, "#ffffff") > 3;
 
 /**
- * Paper for a dark look: in print (and Save as PDF) its colours become the default look's, so a
- * printout isn't a page of black ink. The look's values are inline, so this needs !important, and
- * it is written from the default look's own values rather than by hand. Null for a light look.
+ * What a look changes on paper, as a rule to put on the page beside themeStyle, or null when it prints as it is. The
+ * look's values are inline, so these need !important, and they are worked out from data rather than written by hand.
+ *
+ * An earlier look: a dark one takes the default look's colours, so a printout isn't a page of black ink; a light one is null.
+ * A new theme: its own paper version, and its firmer colours for a reader who asks for more contrast (Exhbt's marks).
  */
 export function printStyle(t: PortfolioTheme): string | null {
+  if (t.parts) {
+    const here = `[data-look="${t.look}"]`;
+    const rules = [
+      t.parts.contrast && `@media (prefers-contrast:more){${here}{${changes(t, redressed(t, "contrast"))}}}`,
+      `@media print{${here}{${changes(t, redressed(t, "paper"))}}}`,
+    ];
+    return rules.filter(Boolean).join("");
+  }
   if (!isDark(t)) return null;
   const light = Object.entries(themeStyle(DEFAULT_THEME))
     .filter(([k]) => k.startsWith("--pf-") || k.startsWith("--band-") || k.startsWith("--chart-"))
@@ -140,4 +174,10 @@ export function printStyle(t: PortfolioTheme): string | null {
     .map(([k, v]) => `${k}:${v} !important`)
     .join(";");
   return `@media print{[data-look][data-dark]{${light}}}`;
+}
+
+/** The variables that are different in `b`, as declarations. */
+function changes(a: PortfolioTheme, b: PortfolioTheme): string {
+  const was = themeStyle(a) as Record<string, string>;
+  return Object.entries(themeStyle(b)).filter(([k, v]) => was[k] !== v).map(([k, v]) => `${k}:${v} !important`).join(";");
 }

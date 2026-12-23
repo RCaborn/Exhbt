@@ -122,11 +122,16 @@ export type PortfolioProfile = {
 };
 
 /** A profile as its owner's builder reads it: with the job or industry they told us they want ("" for none), which no one else sees (lib/aim.ts). */
-export type OwnPortfolioProfile = PortfolioProfile & { aim: string };
+export type OwnPortfolioProfile = PortfolioProfile & { aim: string } & Joined;
+/** When the account was made, for what a new account is offered (lib/themes-switch.ts). Null when nothing says. */
+type Joined = { createdAt: string | null };
 /** A profile as it is stored, the private aim still in its layout. */
-type StoredProfile = Omit<PortfolioProfile, "layout"> & { layout: PortfolioLayout };
-const forAnyone = (p: StoredProfile): PortfolioProfile => ({ ...p, layout: publicLayout(p.layout) });
-const forOwner = (p: StoredProfile): OwnPortfolioProfile => ({ ...forAnyone(p), aim: p.layout.aim ?? "" });
+type StoredProfile = Omit<PortfolioProfile, "layout"> & { layout: PortfolioLayout } & Joined;
+const forAnyone = ({ createdAt, ...p }: StoredProfile): PortfolioProfile => {
+  void createdAt; // Theirs alone: the owner's pages have it (forOwner).
+  return { ...p, layout: publicLayout(p.layout) };
+};
+const forOwner = (p: StoredProfile): OwnPortfolioProfile => ({ ...forAnyone(p), aim: p.layout.aim ?? "", createdAt: p.createdAt });
 
 /**
  * An exhbt. `doc` is the working copy (always saved, may break limits); `published` is what
@@ -854,7 +859,7 @@ function supabaseStore(): Store {
       await db
         .from("profiles")
         .select(
-          "id, username, name, headline, bio, photo_file_id, linkedin_url, hide_from_search, portfolio_theme, featured_exhbt_id, portfolio_layout, location, looking_for, github_url, website_url, contact_email",
+          "id, username, name, headline, bio, photo_file_id, linkedin_url, hide_from_search, portfolio_theme, featured_exhbt_id, portfolio_layout, location, looking_for, github_url, website_url, contact_email, created_at",
         )
         .eq("id", userId)
         .maybeSingle(),
@@ -2130,6 +2135,7 @@ type ProfileRow = {
   github_url?: string | null;
   website_url?: string | null;
   contact_email?: string | null;
+  created_at?: string | null;
 };
 const fromProfileRow = (r: ProfileRow): StoredProfile => ({
   userId: r.id,
@@ -2148,6 +2154,7 @@ const fromProfileRow = (r: ProfileRow): StoredProfile => ({
   github: r.github_url ?? null,
   website: r.website_url ?? null,
   contactEmail: r.contact_email ?? null,
+  createdAt: r.created_at ?? null,
 });
 const emptyProfile = (userId: string): StoredProfile => ({
   userId,
@@ -2166,6 +2173,7 @@ const emptyProfile = (userId: string): StoredProfile => ({
   github: null,
   website: null,
   contactEmail: null,
+  createdAt: null,
 });
 
 /** Whether a stored doc may be copied to the live page: it passes validateForPublish and has no flagged numbers left. */
@@ -2246,6 +2254,8 @@ type Mem = {
   /** Development and tests only: accounts whose role is exhbt_admin (the Supabase profiles.role). Set from /dev/admin. */
   admins?: Set<string>;
 };
+/** In memory every account is as old as the server: before no day in the past, and after every day in the future. */
+const MEMORY_SINCE = new Date().toISOString();
 const newMem = (): Mem => ({
   roadmaps: new Map(),
   ideas: new Map(),
@@ -2321,7 +2331,7 @@ function memoryStore(): Store {
     const s = mine.find((x) => LIVE_SUBSCRIPTION_STATUSES.includes(x.status)) ?? mine[0];
     return s ? { ...s } : null;
   };
-  const profile = (userId: string) => m.profiles.get(userId) ?? emptyProfile(userId);
+  const profile = (userId: string) => m.profiles.get(userId) ?? { ...emptyProfile(userId), createdAt: MEMORY_SINCE };
   const own = (id: string, userId: string) => {
     const e = m.exhbts.get(id);
     return e && e.userId === userId ? e : null;

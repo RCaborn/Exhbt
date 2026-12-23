@@ -208,8 +208,10 @@ function exhbtCount(n: number, hosted: boolean): string {
   return `${prefix}${n} ${noun}${hosted ? " hosted" : ""}`;
 }
 
-function looksLine(n: number | "all"): string {
-  return n === "all" ? "Every look for your exhbt, in every colour" : `${n} looks for your exhbt to choose from`;
+/** The new themes come in one colour each, so with them on the line doesn't promise more (decision 0047). */
+function looksLine(n: number | "all", newThemes: boolean): string {
+  if (n !== "all") return `${n} looks for your exhbt to choose from`;
+  return newThemes ? "Every look for your exhbt" : "Every look for your exhbt, in every colour";
 }
 
 const SAVED_IDEAS_LINE = "A saved list of project ideas from every roadmap";
@@ -220,8 +222,8 @@ function jobLinksLine(): string {
   return JOB_LINKS_LIVE || !isPhase2Enabled() ? line : `${line} (coming soon)`;
 }
 
-/** What each tier includes, as short checklist lines (pricing page and home summary). */
-export function planFeatures(plan: "free" | "premium" | "max"): string[] {
+/** What each tier includes, as short checklist lines (pricing page and home summary). `newThemes`: the switch in lib/themes-switch.ts is on. */
+export function planFeatures(plan: "free" | "premium" | "max", { newThemes = false } = {}): string[] {
   const e = ENTITLEMENTS[plan];
   const link = portfolioHost("you");
   switch (plan) {
@@ -239,7 +241,7 @@ export function planFeatures(plan: "free" | "premium" | "max"): string[] {
         ...(e.originalityCheck && ORIGINALITY_CHECK_LIVE ? ["An originality check when you publish"] : []),
         roadmapsLine(e.roadmapsPer30Days),
         ...(e.savedIdeas ? [SAVED_IDEAS_LINE] : []),
-        looksLine(e.portfolioThemes),
+        looksLine(e.portfolioThemes, newThemes),
         ...(e.extraTiles ? [TILES_LINE] : []),
       ];
     case "max":
@@ -250,7 +252,7 @@ export function planFeatures(plan: "free" | "premium" | "max"): string[] {
         ...(e.originalityCheck && ORIGINALITY_CHECK_LIVE ? ["An originality check when you publish"] : []),
         roadmapsLine(e.roadmapsPer30Days),
         ...(e.savedIdeas ? [SAVED_IDEAS_LINE] : []),
-        looksLine(e.portfolioThemes),
+        looksLine(e.portfolioThemes, newThemes),
         ...(e.extraTiles ? [TILES_LINE] : []),
       ];
   }
