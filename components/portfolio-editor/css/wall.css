@@ -142,6 +142,9 @@
   .pe-wall-word {
     font-size: 1rem;
   }
+  .pe-wall-see svg {
+    vertical-align: middle;
+  }
   /* Where the row is full its sign says it alone: a word that is cut short says less. */
   @media (max-width: 511.98px), (max-width: 1179.98px) and (max-height: 479.98px) {
     .pe-wall-word {
@@ -263,7 +266,7 @@
       flex: none;
     }
     .pe-wall-tools[popover] {
-      inset: auto auto calc(10px + env(safe-area-inset-bottom)) 14px;
+      inset: auto auto calc(6px + env(safe-area-inset-bottom)) 14px;
       translate: none;
       width: calc(100vw - 300px);
       max-width: 400px;
