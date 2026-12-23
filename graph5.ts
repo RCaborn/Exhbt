@@ -1,7 +1,7 @@
 import { again5 } from "./again5";
 import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
-import { copied, type Ask, type Read } from "./copied";
+import { cellKey, copied, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
 import { titled } from "./headline";
 import { laid, lengthSaid } from "./laid";
@@ -115,9 +115,14 @@ const nameless = (name: string, shares: boolean): boolean => !/[A-Za-z\u00c0-\u0
 
 /* ---------------- the whole of it ---------------- */
 
-/** The better of the two answers. */
-function better(paper: Paper, answer: unknown, second: unknown, misses: Misses): { best: { a: unknown; r: Read; first: boolean } | null; many: boolean } {
-  const reads = [second, answer].flatMap((a, k) => { if (a === undefined) return []; const r = safe<Read | null>(misses, "the answer", () => copied(a, paper), null); return r ? [{ a, r, first: k === 1 }] : []; });
+/** How many numbers given twice the look is asked about, at most. */
+const HELD = 6;
+/** The better of the two answers. `strict` takes no number that stands nearer another name. */
+function better(paper: Paper, answer: unknown, second: unknown, misses: Misses, strict = false): { best: { a: unknown; r: Read; first: boolean } | null; many: boolean } {
+  const reads: { a: unknown; r: Read; first: boolean }[] = [second, answer].flatMap((a, k) => { if (a === undefined) return []; const r = safe<Read | null>(misses, "the answer", () => copied(a, paper), null); return r ? [{ a, r, first: k === 1 }] : []; });
+  // A number that comes back the same after a second reading, and is in the source, may be right: code knows only that another name stands nearer. The look is asked.
+  const [b, a] = reads, moved = (q?: { r: Read }) => (q?.r.ask?.numbers ?? []).filter((n) => n.moved).map(cellKey), twice = !strict && paper?.looks && a && b ? new Set(moved(b).filter((k) => moved(a).includes(k))) : null;
+  if (twice?.size && twice.size <= HELD) { const r = safe<Read | null>(misses, "the answer", () => copied(second, paper, twice), null); if (r?.plan && r.doubt?.twice.length) reads.unshift({ a: second, r, first: false }); }
   return { best: reads.reduce<(typeof reads)[number] | null>((b, q) => (!b || faults(q.r) < faults(b.r) ? q : b), null), many: reads.length > 1 };
 }
 
@@ -145,7 +150,9 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     if (told && !g.recipe.y.some((y) => about(told, g.recipe.names?.[y] ?? y) >= 0.5) && !(mark.replace(/\D/g, "").length > 1 && told.includes(mark))) { misses.push({ id: "code", what: `Code's own graph is of "${g.recipe.y.map((y) => g.recipe.names?.[y] ?? y).join(" and ")}", and the finding isn't, so nothing is drawn.` }); return none(); }
     misses.push({ id: "code", what: "The graph is code's own choice." }); return { ...(g.recipe.small ? { plain: g, show: "plain" as const } : { every: g, show: "every" as const }), questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
   };
-  const { best, many } = better(paper, answer, second, misses);
+  let { best, many } = better(paper, answer, second, misses);
+  // Numbers given twice stand only when the look finds each of them in the write-up under that very name.
+  if (best?.r.doubt?.twice.length) { const seen = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(gapped(best!.r.plan!, best!.r.ask?.numbers ?? []) ?? best!.r.plan!, best!.r.doubt)), null); if (!seen?.cells?.length || seen.cells.some((c) => c.seen.answer !== "true")) { misses.push({ id: "again", what: "A number given twice isn't borne out." }); ({ best, many } = better(paper, answer, second, misses, true)); } }
   if (!best) return own(); const { r, a } = best; misses.push(...r.misses); if (many && best.first) misses.push({ id: "again", what: "The first answer was the better of the two." });
 
   if (!r.plan) {

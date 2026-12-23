@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Doubt } from "./copied";
+import { cellKey, type Doubt } from "./copied";
+import { plainly } from "./mend";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
 
@@ -45,18 +46,18 @@ export const LookSchema = z.object({
 });
 export type Look = z.infer<typeof LookSchema>;
 
-export type Part = "title" | "note" | "tested" | "measure" | "across" | "limit" | "name";
+export type Part = "title" | "note" | "tested" | "measure" | "across" | "limit" | "name" | "cell";
 /** A line of the message: which words of the graph it holds, and what was sent. `name` is the one of the graph's names it is about. */
 export type Line = { part: Part; text: string; name?: string };
 
 /** What the look said of each part. A part that isn't there wasn't answered, and nobody has read it. */
 export type Seen = { answer: "true" | "false" | "unsure"; wrong: string; better: string };
-export type Looked = Partial<Record<Exclude<Part, "name">, Seen>> & { /** Names nobody could find in the files: what the look made of each. */ names?: { name: string; seen: Seen }[] };
+export type Looked = Partial<Record<Exclude<Part, "name" | "cell">, Seen>> & { /** Numbers given twice, each with what the look made of it. */ cells?: { name: string; seen: Seen }[]; /** Names nobody could find in the files: what the look made of each. */ names?: { name: string; seen: Seen }[] };
 
 const words1 = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "");
 /** The opening words of a line, which aren't part of what is on the graph. */
 const OPENS: Record<Part, RegExp> = {
-  title: /^$/, name: /^$/, note: /^Of [^:]*:\s*/i, tested: /^How it was tested:\s*/i, limit: /^[^:]*? is:\s*/i, across: /^.*? are:\s*/i,
+  title: /^$/, name: /^$/, cell: /^$/, note: /^Of [^:]*:\s*/i, tested: /^How it was tested:\s*/i, limit: /^[^:]*? is:\s*/i, across: /^.*? are:\s*/i,
   measure: /^(?:The (?:two )?numbers in (?:the graph|each row) are|In each row, the first number out of the second is|The date in each row is):\s*/i,
 };
 /** Reads the answer. A line it left out, or answered twice in two ways, counts as unsure; an answer that can't be read is null. */
@@ -65,8 +66,8 @@ export function lookedAt(raw: unknown, lines: Line[]): Looked | null {
   const list = Array.isArray(a) ? a : (a as { lines?: unknown } | null)?.lines; if (!Array.isArray(list)) return null; const out: Looked = {}; let read = 0;
   for (const [i, l] of lines.entries()) {
     const mine = list.filter((q): q is Record<string, unknown> => !!q && typeof q === "object" && Number((q as { line?: unknown }).line) === i + 1), said = [...new Set(mine.map((q) => words1(q.answer).toLowerCase()))], one = said.length === 1 && ["true", "false", "unsure"].includes(said[0]!) ? (said[0] as Seen["answer"]) : "unsure"; if (mine.length) read++;
-    const better = words1(mine[0]?.better).replace(OPENS[l.part], "").replace(/^["\u201c]+|["\u201d]+$/g, "").trim(); const seen: Seen = { answer: one, wrong: words1(mine[0]?.wrong), better: one === "false" ? better : "" };
-    if (l.part === "name") (out.names ??= []).push({ name: l.name ?? "", seen }); else out[l.part] = seen;
+    const better = words1(mine[0]?.better).replace(OPENS[l.part], "").replace(/^["\u201c]+|["\u201d]+$/g, "").trim(); const seen: Seen = { answer: one, wrong: words1(mine[0]?.wrong), better: one === "false" ? plainly(better) : "" };
+    if (l.part === "name") (out.names ??= []).push({ name: l.name ?? "", seen }); else if (l.part === "cell") (out.cells ??= []).push({ name: l.name ?? "", seen }); else out[l.part] = seen;
   }
   return read ? out : null;
 }
@@ -90,6 +91,7 @@ export function linesOf(p: Copied, doubt?: Doubt): Line[] {
     ...(p.kind === "lines" && p.acrossName ? [{ part: "across" as const, text: `${some} are: ${unit(p.acrossName, p.acrossUnit)}` }] : []),
     ...(p.limit ? [{ part: "limit" as const, text: `${p.limit.text} is: ${p.limit.name}` }] : []),
     ...(doubt?.names ?? []).slice(0, 3).map((n) => ({ part: "name" as const, name: n.name, text: `"${n.name}" is a fair name for what the files call "${n.there}"` })),
+    ...(doubt?.twice ?? []).map((n) => ({ part: "cell" as const, name: cellKey(n), text: `The write-up itself gives ${n.text} for this: ${what}; ${n.row}${n.at ? `, ${n.at}` : ""}` })),
     ...(doubt?.unheard ?? []).slice(0, 2).map((n) => ({ part: "name" as const, name: n, text: `"${n}" is a fair name for something in the write-up` })),
   ];
 }

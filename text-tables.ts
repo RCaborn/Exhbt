@@ -136,9 +136,9 @@ function counts(lines: string[], used: Set<number>, add: Add) {
 }
 
 function stacked(lines: string[], used: Set<number>, add: Add) {
+  const short = (l: string | undefined, k: number) => l !== undefined && !used.has(k) && l.trim().length > 0 && l.trim().length <= 45 && !/[a-z]{2}[.!?]$/.test(l.trim()) && !CAPTION.test(l) && !OTHER_CAPTION.test(l) && !/^#/.test(l.trim());
   let i = 0;
   while (i < lines.length) {
-    const short = (l: string | undefined, k: number) => l !== undefined && !used.has(k) && l.trim().length > 0 && l.trim().length <= 45 && !/[a-z]{2}[.!?]$/.test(l.trim()) && !CAPTION.test(l) && !OTHER_CAPTION.test(l) && !/^#/.test(l.trim());
     if (!short(lines[i], i)) { i++; continue; }
     let j = i;
     while (j < lines.length && short(lines[j], j)) j++;
@@ -147,15 +147,36 @@ function stacked(lines: string[], used: Set<number>, add: Add) {
     if (best) { for (let k = i; k < j; k++) used.add(k); add(best.head, best.rows, i); }
     i = j;
   }
+  apart(lines, used, short, add);
+}
+/**
+ * A table out of a Word file, or pasted from one: every cell is a paragraph, so a blank line stands after each, and an empty
+ * cell is a blank line more. A heading before the table or after it looks like a cell too, so up to two at either end may go.
+ */
+function apart(lines: string[], used: Set<number>, short: (l: string | undefined, k: number) => boolean, add: Add) {
+  for (let i = 0; i < lines.length; i++) {
+    if (!short(lines[i], i) || (lines[i + 1] ?? "x").trim()) continue;
+    const cells = [lines[i]!.trim()], at = [i]; let k = i;
+    for (;;) { if ((lines[k + 1] ?? "x").trim()) break; const l = lines[k + 2]; if (short(l, k + 2)) { cells.push(l!.trim()); at.push(k + 2); k += 2; } else if (l !== undefined && !l.trim() && !(lines[k + 3] ?? "x").trim() && short(lines[k + 4], k + 4)) { cells.push("", lines[k + 4]!.trim()); at.push(k + 2, k + 4); k += 4; } else break; }
+    let best: { head: string[]; rows: string[][]; score: number } | null = null, from = 0, to = 0;
+    if (cells.length >= 6) for (let a = 0; a <= 2; a++) for (let b = 0; b <= 2; b++) {
+      const out = [...cells.slice(0, a), ...(b ? cells.slice(-b) : [])]; if (out.some((c) => !c || isNumberish(c)) || cells.length - a - b < 6) continue;
+      const f = fold(cells.slice(a, cells.length - b), true); if (f && f.score - 0.1 * (a + b) > (best?.score ?? 1.2)) { best = { ...f, score: f.score - 0.1 * (a + b) }; from = a; to = cells.length - b; }
+    }
+    // "Contents" over "Page" is where things are.
+    if (best && !/^(?:page|pg|p)\b/i.test(best.head.at(-1)!)) { for (let q = at[from]!; q <= at[to - 1]!; q++) used.add(q); add(best.head, best.rows, at[from]!); }
+    i = k;
+  }
 }
 /** The one way to fold a run of cells into even rows: every number column all numbers, the first column names or steps. */
-function fold(cells: string[]): { head: string[]; rows: string[][] } | null {
+function fold(cells: string[], whole1 = false): { head: string[]; rows: string[][]; score: number } | null {
   let best: { head: string[]; rows: string[][]; score: number } | null = null;
-  for (let k = 2; k <= 8; k++) for (const off of [k, k - 1, 0]) {
+  // Paragraphs with nothing over them are a list of contents or a title page as often as a table, so those need their headings.
+  for (let k = 2; k <= 8; k++) for (const off of whole1 ? [k, k - 1] : [k, k - 1, 0]) {
     const head = off === k ? cells.slice(0, k) : off ? ["", ...cells.slice(0, k - 1)] : Array.from({ length: k }, (_, i) => (i ? `Column ${i + 1}` : ""));
     if (off && head.some((c) => c && isNumberish(c) && !/[a-z]{3}/i.test(c))) continue;
     const rest = cells.slice(off), whole = Math.floor(rest.length / k), over = rest.length % k;
-    if (whole < 2 || (over && !(over >= 2 && whole >= 2))) continue;
+    if (whole < 2 || (over && (whole1 || !(over >= 2 && whole >= 2)))) continue;
     const rows = Array.from({ length: whole }, (_, r) => rest.slice(r * k, r * k + k));
     if (over && !isNumberish(rest[whole * k]!)) rows.push([...rest.slice(whole * k), ...new Array<string>(k - over).fill("")]); else if (over) continue;
     const full = rows.slice(0, whole);
@@ -163,8 +184,9 @@ function fold(cells: string[]): { head: string[]; rows: string[][] } | null {
     const run = full.flat().filter((v) => isNumberish(v)).map((v) => Number(v.replace(/[^\d.−-]/g, "").replace("−", "-")));
     if (run.length > 3 && run.every((v, i) => i < 2 || Math.abs(v - 2 * run[i - 1]! + run[i - 2]!) < 1e-6)) continue;
     const kinds = Array.from({ length: k }, (_, c) => { const col = full.map((r) => r[c]!); const n = col.filter((v) => isNumberish(v)).length, e = col.filter(isLost).length; return n + e === col.length && n > (e ? 1 : 0) ? "number" : n === 0 ? "text" : "mixed"; });
-    if (kinds.includes("mixed") || !kinds.slice(1).includes("number")) continue;
-    const score = kinds.filter((x) => x === "number").length / k + (kinds[0] === "text" ? 0.6 : 0) + (off === k ? 0.5 : off ? 0.35 : 0) + (new Set(full.map((r) => r[0])).size === full.length ? 0.4 : 0) - (over ? 0.3 : 0);
+    // "None", "1 or 2", "3 to 5", "6": steps with names, when all that stands beside them is numbers under a heading.
+    const steps = kinds[0] === "mixed" && off === k && kinds.slice(1).every((x) => x === "number"); if (steps) kinds[0] = "text"; if (kinds.includes("mixed") || !kinds.slice(1).includes("number")) continue;
+    const score = kinds.filter((x) => x === "number").length / k + (steps ? 0.2 : kinds[0] === "text" ? 0.6 : 0) + (off === k ? 0.5 : off ? 0.35 : 0) + (new Set(full.map((r) => r[0])).size === full.length ? 0.4 : 0) - (over ? 0.3 : 0);
     if (!best || score > best.score) best = { head, rows, score };
   }
   return best && best.score > 1.2 ? best : null;

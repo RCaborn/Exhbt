@@ -16,6 +16,7 @@ import { many } from "./reader";
 import { FORM_RULES, PLOT_LIMITS, RecipeSchema, type FactKind, type Pick, type Recipe } from "./recipe";
 import { has, type Col, type Table } from "./table";
 import { LASTS, nullWords } from "./text";
+import { LAID } from "./shapes";
 import { heading, listed, lostRows, meanSaid, onlySaid, rowsSaid, workedOut, type Rows } from "./undrawn";
 
 /**
@@ -70,7 +71,7 @@ const groupsOf = (name: string, levels: string[], lv: number[], more: Partial<Co
 const tableOf = (from: Table, n: number, cols: Col[], rowName: string): Table => ({ id: "T1", from: from.from, n, cols, left: [], keep: new Uint8Array(n).fill(1), notes: [], rowName, rowSaid: true, made: true });
 const view = (form: View["form"], y: string[], more: Partial<View> = {}): View => ({ form, table: "T1", y, only: [], score: 1, ...more });
 /** The scale a column runs along, with its own kind kept: a date stays a date. */
-const alongOf = (name: string, from: Col, rows: number[]): Col => ({ ...numbers(name, rows.map((i) => from.num![i]!), from.unit, from.dp), type: from.type === "date" || from.type === "order" ? from.type : "number", ...(from.grain ? { grain: from.grain } : {}) });
+const alongOf = (name: string, from: Col, rows: number[]): Col => ({ ...numbers(name, rows.map((i) => from.num![i]!), from.unit, from.dp), type: from.type === "date" || from.type === "order" ? from.type : "number", ...(from.grain ? { grain: from.grain } : {}), ...(from.type === "order" && from.levels && from.lv ? { raw: rows.map((i) => from.raw[i]!), levels: from.levels, lv: Int16Array.from(rows, (i) => from.lv![i]!), ordered: true } : {}) });
 
 const cap = (s: string) => (/^[a-z][A-Z]/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1)), low = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 const dpOf = (c: Copied) => Math.max(0, ...c.rows.flatMap((r) => r.cells.map((q) => q?.dp ?? 0)));
@@ -109,7 +110,7 @@ function standing(side: { name: string; at?: number }[], on: { x: Col; at: [numb
   return on && on.x.type !== "date" ? { at: on.at.map(([lo, hi]) => (lo + hi) / 2), middle: true } : null;
 }
 /** A stretch as the rows between its first reading and its last, in the grammar of a slice. */
-const between = (X: string, x: Col, rows: number[]): string => { const v = rows.map((i) => x.num![i]!), say = (n: number) => (x.type === "date" ? dayAs(n) : String(n)); return `${X} >= ${say(Math.min(...v))} and ${X} <= ${say(Math.max(...v))}`; };
+const between = (X: string, x: Col, rows: number[]): string => { const v = rows.map((i) => x.num![i]!), say = (n: number) => (x.type === "date" ? dayAs(n) : x.type === "order" && x.levels && x.lv ? x.levels[x.lv[rows[v.indexOf(n)]!]!]! : String(n)); return `${X} >= ${say(Math.min(...v))} and ${X} <= ${say(Math.max(...v))}`; };
 
 /** Words that only place a stretch on its scale. */
 const PLACING = /^(?:the|a|and|of|in|at|to|up|than|less|more|fewer|under|over|below|above|plus|before|after|from|until|till|since|between|onwards?|on|first|last|early|late|end|wks?|weeks?|days?|months?|yrs?|years?|hrs?|hours?|mins?|minutes?|secs?|seconds?|ages?|aged)$/i;
@@ -205,6 +206,8 @@ function columns(a: Ask): Built | null {
 /** The copied row the finding is about, where each row is a part of the file: the one picked out, or the last. */
 const leading = (a: Ask) => { const k = a.c.rows.findIndex((r) => r.name === a.c.strong[0]); return k < 0 ? a.rows - 1 : k; };
 
+/** What a rate is worked out from, by the file's own headings. */
+const totals = (S: Table, p: Col, w: Col) => `the total of "${heading(S, p)}" over the total of "${heading(S, w)}"`;
 /** Every reading along the column the stretches are cut from, with each stretch's average as a level line over it. */
 function along(a: Ask): Built | null {
   const rate = a.b.stat === "rate", kind = rate ? "mean" : KIND[a.b.stat]; if (kind !== "mean" && kind !== "median") return null;
@@ -219,7 +222,7 @@ function along(a: Ask): Built | null {
   const where = names.map((_, k) => `${between(X, r.x, at.filter((i) => of.get(i) === k))}${out ? ` and ${T} != ${out}` : ""}`), stage = groupsOf(T, out ? [...names, out] : names, at.map((i) => of.get(i) ?? names.length), { ordered: true, made: "the write-up's own stretches", spans: { on: X, where: out ? [...where, `${T} = ${out}`] : where } });
   return { t: tableOf(S, at.length, [alongOf(X, r.x, at), numbers(a.Y, v, a.unit, places(v, dpOf(a.c) + (rate ? 1 : 0))), stage], a.row), v: view("time", [a.Y], { x: X, stage: T }), steps: told.map((_, k) => k),
     facts: told.map((q) => ({ i: q.i, j: q.j, kind, cols: [a.Y, T], conds: [{ col: T, op: "=", value: names[mine.indexOf(q)]! }], n: q.rows.length, ...(rate ? { own: true as const } : {}) })),
-    ...(rest.size ? { aside: { conds: [{ col: T, op: "=", value: out }], text: `${many(a.row)} left out of "${a.c.rows[lead]!.name}"`, n: rest.size } } : {}), ...(rate ? { notes: [`Each level line is all the ${low(heading(S, p!))} in that part over all its ${low(heading(S, w!))}.`] } : {}) };
+    ...(rest.size ? { aside: { conds: [{ col: T, op: "=", value: out }], text: `${many(a.row)} left out${kind === "mean" ? " of the average" : ""}`, n: rest.size } } : {}), ...(rate ? { notes: [`Each level line is ${totals(S, p!, w!)} in that part.`] } : {}) };
 }
 
 /** Every reading by group, each group's average a tick with its number. */
@@ -233,6 +236,14 @@ function groups(a: Ask): Built | null {
     facts: cells.map((x, g) => ({ i: x.i, j: x.j, kind, cols: [a.Y, G], conds: [{ col: G, op: "=", value: names[g]! }], n: x.rows.length })) };
 }
 
+/** Each row's own rate by group, with the group's rate a tick: all of one thing over all of the other, so a busy month counts for more than a quiet one. */
+function overs(a: Ask): Built | null {
+  if (a.b.stat !== "rate" || a.b.y.length !== 2 || a.b.each) return null; const S = a.s.t, [p, w] = a.b.y.map((n) => S.cols.find((c) => c.name === n)), cells = a.s.cells.filter((x) => a.c.rows[x.i]!.cells[x.j]), names = cellNames(a, cells); if (!p?.num || !w?.num || !names || cells.length < 2 || cells.length > MOST.groups) return null;
+  const val = (i: number) => (a.scale * p.num![i]!) / w.num![i]!, each = cells.map((x) => x.rows.filter((i) => Number.isFinite(val(i)))); if (each.some((r) => r.length < 2)) return null; const v = each.flatMap((r) => r.map(val)), G = called(a, a.G, [a.Y, ...names]);
+  return { t: tableOf(S, v.length, [groupsOf(G, names, each.flatMap((r, g) => r.map(() => g)), { ordered: !!stretches(names) }), numbers(a.Y, v, a.unit, places(v, dpOf(a.c) + 1))], a.row), v: view("marks", [a.Y], { by: G }), notes: [`Each tall tick is ${totals(S, p, w)} in that group.`],
+    facts: cells.map((x, g) => ({ i: x.i, j: x.j, kind: "mean" as const, cols: [a.Y, G], conds: [{ col: G, op: "=" as const, value: names[g]! }], n: each[g]!.length, own: true as const })) };
+}
+
 /* ---------------- the recipe ---------------- */
 
 /** `rows` is the recipe the copied rows were given: its words are said again here, each number tied to the cell it was tied to there. */
@@ -244,7 +255,7 @@ export function deep(copied: Copied, behind: Behind, material: Material, rows?: 
   const own = s.cells.find((q) => q.y)?.y, a: Ask = { c: copied, b: behind, s, m: material, rows: copied.rows.length, names: copied.kind === "shares" ? 1 : Math.max(1, copied.across.length), full: book({}), Y: "", G: cap(copied.rowIs || "Group"), scale: behind.scale ?? 1, unit: copied.unit ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined), ...rowsSaid(s, material) };
   const each = meanSaid(s.t, behind.y); a.Y = called(a, each ? `${each} ${low(reading(copied.measure))}` : reading(copied.measure), [...copied.rows.map((r) => r.name), ...copied.across.map((q) => q.name)]);
   const misses: Miss[] = []; let why = "no picture of every reading suits these numbers";
-  for (const make of [spread, twice, cases, weeks, columns, along, groups]) {
+  for (const make of [spread, twice, cases, weeks, columns, along, groups, overs]) {
     const q = make(a); if (!q) continue; if (q.t.n < FORM_RULES[q.v.form].rows[0]) { why = "too few readings for the picture"; continue; }
     const g = drawn(a, q, misses, rows ? { p: given0, rows, say: new Map() } : undefined); if (typeof g === "string") { why = g; continue; }
     return { every: g, ...(copied.limit && Number.isFinite(copied.limit.v) && g.recipe.guide?.kind !== "level" ? { show: "plain" as const, why: "the limit the write-up works to has no place on this picture" } : first(a, q)), misses };
@@ -318,7 +329,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   if (turned(c) || moreBelow(c) && ["cloud", "time"].includes(q.v.form)) r.flip = true; else delete r.flip; if (q.times && !r.log?.includes("x")) r.log = ["x", ...(r.log ?? [])];
   delete r.guide; if (q.guide) r.guide = q.guide; const off = c.limit ? limited(r, c) : "";
   const names: Record<string, string> = { row: q.t.rowName }; for (const x of q.t.cols) names[x.name] = a.full[x.name] ?? x.name; if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${tailSaid(c)}`; r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names, ...stages };
-  r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t), notes = [...workedOut(a.b, a.s.t, c, a.full[a.Y] ?? a.Y, a.thing), ...(q.notes ?? []), ...hidden(a, q), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, off ? 6 : 7); if (off) notes.unshift(off); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
+  r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t), notes = [...a.s.t.notes.filter((n) => LAID.test(n)), ...workedOut(a.b, a.s.t, c, a.full[a.Y] ?? a.Y, a.thing), ...(q.notes ?? []), ...hidden(a, q), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, off ? 6 : 7); if (off) notes.unshift(off); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
   const back = given(a, q, mine, g.data, r); if (back) return back;
   const ok = RecipeSchema.safeParse(JSON.parse(JSON.stringify(r))); return ok.success ? { recipe: ok.data, ...(g.data ? { data: g.data } : {}) } : `the recipe doesn't parse: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}`;
 }
