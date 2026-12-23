@@ -2,6 +2,7 @@ import { has, isNum, numeric, type Col, type Table } from "./table";
 import { dayText, fitLine, plainName, stats, type Grain } from "./num";
 import { crossed, inTheirOrder, summed, type Cut as Joined } from "./cuts";
 import { turned, whenOf } from "./small";
+import { folded, timed } from "./fold";
 import { nounOf } from "./reader";
 import { cutsIn, namesAfter, TYPES, type Cut, type Event, type Reference, type Said, type Sentence } from "./text";
 
@@ -18,6 +19,7 @@ const distinct = (c: Col) => new Set(Array.from(c.num!).filter((v) => !Number.is
 export function derive(tables: Table[], all: Sentence[], said: Said[], refs: Reference[], events: Event[]): Work {
   const w: Work = { tables: [...tables], parts: new Map(), pairs: new Map(), cuts: new Map() };
   for (const t of tables) { inTheirOrder(t); stages(t, all); if (t.n <= 20_000) { pairs(t, w); parts(t, w, said); } squares(t, said); outcomes(t, said); }
+  for (const t of tables) { if (w.tables.length > 38) break; const q = folded(t, `T${w.tables.length + 1}`, said); if (!q) continue; if (timed(q).length === 2) pairs(q, w); w.tables.push(q); if (timed(q).length > 2) { const r = turned(q, `T${w.tables.length + 1}`, said, all); if (r) { r.only = q.only; w.tables.push(r); } } }
   for (const t of tables) { const p = panel(t, `T${w.tables.length + 1}`); if (p) w.tables.push(p); }
   for (const t of tables) { if (w.tables.length > 40) break; const q = turned(t, `T${w.tables.length + 1}`, said, all); if (q) w.tables.push(q); }
   for (const t of tables) { const c = crossed(t, said); if (c.length) w.cuts.set(t.id, c); if (w.tables.length < 40) for (const q of summed(t, () => `T${w.tables.length + 1}`, said).slice(0, 2)) { q.id = `T${w.tables.length + 1}`; w.tables.push(q); } }
@@ -102,15 +104,16 @@ function cover(ranges: Cut[], vals: number[]): Cut[] | null {
 /* ---------------- two readings of the same thing ---------------- */
 
 function pairs(t: Table, w: Work) {
-  const m = t.cols.filter((c) => c.type === "number" && c.num && !c.made), words = (c: Col) => c.name.toLowerCase().replace(/\([^)]*\)/g, " ").split(/[\s_/]+/).filter(Boolean), out: { diff: string; a: string; b: string }[] = [];
+  const m = t.cols.filter((c) => c.type === "number" && c.num && !c.made), words = (c: Col) => c.name.toLowerCase().replace(/\([^)]*\)/g, " ").split(/[\s_/]+/).filter(Boolean), out: { diff: string; a: string; b: string }[] = [], twice = timed(t);
   const kin = (a: Col, b: Col) => { const x = words(a), y = words(b), same = x.filter((q) => y.includes(q)); return a.unit === b.unit && same.length > 0 && same.length < Math.max(x.length, y.length); };
   for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) {
     const a = m[i]!, b = m[j]!, both = words(a).join(" ") + "|" + words(b).join(" "), named = /before|after|pre|post|baseline|old|new|control/.test(both);
-    if (!(kin(a, b) || (named && a.unit === b.unit)) || m.filter((c) => c !== a && kin(a, c)).length > 1) continue;
+    const two = twice.length === 2 && twice.includes(a) && twice.includes(b);
+    if (!(two || kin(a, b) || (named && a.unit === b.unit)) || !two && m.filter((c) => c !== a && kin(a, c)).length > 1) continue;
     const idx = [...Array(t.n).keys()].filter((k) => has(a, k) && has(b, k));
     if (idx.length < 3) continue;
     const x = idx.map((k) => a.num![k]!), y = idx.map((k) => b.num![k]!), sx = stats(x)!, sy = stats(y)!;
-    if (!(sx.median > 0 && sy.median > 0) || sx.median / sy.median > 5 || sy.median / sx.median > 5 || x.every((v, k) => v <= y[k]!) && x.every((v) => Number.isInteger(v)) && /total|all|seen|out of|sales/i.test(b.name)) continue;
+    if (!two && !(sx.median > 0 && sy.median > 0) || !two && (sx.median / sy.median > 5 || sy.median / sx.median > 5) || !two && x.every((v, k) => v <= y[k]!) && x.every((v) => Number.isInteger(v)) && /total|all|seen|out of|sales/i.test(b.name)) continue;
     // Later minus earlier where the names say which is which; otherwise the first column minus the second.
     const [wa, wb] = [whenOf(a.name), whenOf(b.name)], flip = /before|pre|baseline|old|control/i.test(a.name) && /after|post|new/i.test(b.name) || !!wa && !!wb && wa.kind === wb.kind && wa.at < wb.at, [p, q] = flip ? [b, a] : [a, b];
     const num = new Float64Array(t.n).fill(NaN);

@@ -14,6 +14,7 @@ import { causes, claim, moves, stems, unmoved } from "./claims";
 import { countsItself } from "./placed";
 import { has, type Col, type Table } from "./table";
 import { canBeRow } from "./reader";
+import { countsFor } from "./asked";
 
 /**
  * The model's answer, checked in the order recipe.ts lists. Each check passes, repairs, or hands
@@ -110,6 +111,10 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   if (!t) { const holds = m.tables.filter((q) => pick.y.length && [pick.x, ...pick.y].every((n) => findCol(q, n))); t = holds.length === 1 ? holds[0] : only1.size === 1 ? tableOf(m, [...only1][0]!) : undefined; miss("table", `there is no table ${tame(pick.table).slice(0, 20)}`); if (!t) return byCode2(); }
   // A wide table is drawn turned round, so its columns are the thing, when, and the value.
   if (t.turnedInto) t = tableOf(m, t.turnedInto) ?? t;
+  // A before and an after for several rows a place: the table with one row a place is the one drawn.
+  if (t.foldedInto) { const q = tableOf(m, t.foldedInto), ys = pick.y.map((n) => findCol(t!, n)?.name); if (q && ys.length && ys.every((n) => n && q.cols.some((c) => c.name === n))) { t = q.turnedInto ? tableOf(m, q.turnedInto) ?? q : q; if (t === q) { const by = findCol(q, pick.by); pick.by = by?.name ?? q.cols[0]!.name; pick.x = ""; } } }
+  // A column split by itself says nothing. How many rows gave each answer does.
+  { const y = pick.y.length === 1 ? findCol(t, pick.y[0]!)?.name : undefined, c = colOf(t, y), split = [pick.x, pick.by].map((n) => findCol(t!, n)?.name).filter(Boolean); if (c && !c.num && c.levels && split.length && split.every((n) => n === y)) { const q = countsFor(m, t, c.name); if (q) { miss("fit", `"${tame(c.name).slice(0, 40)}" was split by itself, so its answers are counted`); t = q; Object.assign(pick, { form: "marks", x: "", y: [q.cols[1]!.name], by: q.cols[0]!.name, names: pick.names.length > 1 ? ["", pick.names[0]!, pick.names[pick.names.length - 1]!] : [] }); } } }
   const table = t;
   if (t.turned) { const { thing, when, value } = t.turned; pick.x = when; pick.by = thing; pick.y = [value]; if (pick.names.length > 3 && pick.names.length !== 4) pick.names = []; }
   const asked = [pick.x, ...pick.y, pick.by].map((n) => (/^none$/i.test(n) && !findCol(table, n) ? "" : n)), got = asked.map((n) => findCol(table, n)), last = asked.length - 1;
@@ -166,7 +171,7 @@ function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark
   if (w.title && !w.note && fact && !v.small && (v.form === "marks" || v.form === "cloud") && !v.by) { const q = ownNote(m, v, fact, w.title); if (q) { w.note = q.note; fact = q.f; } }
   // Names come in the order the columns were asked for, so each goes to the column asked for in its place.
   const names: Record<string, string> = {};
-  pick.names.slice(0, named.length + 1).forEach((q, i) => { const ok = goodName(q, m), col = named[i]; if (i >= named.length && (table.rowSaid || ok && !canBeRow(table, ok, m.sentences))) return; if (ok && col !== null && !loses(ok, col)) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase(); });
+  pick.names.slice(0, named.length + 1).forEach((q, i) => { const ok = goodName(q, m), col = named[i]; if (i >= named.length && (table.rowSaid || table.summary || ok && !canBeRow(table, ok, m.sentences))) return; if (ok && col !== null && !loses(ok, col)) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase(); });
   const first = linesOf(m)[0], line = pick.line ? goodLine(pick.line, m) : ""; if (line === null) misses.push({ id: "words", what: "line: not the write-up's own words" });
   // The model's words made it a graph of the model's as much as of the code's.
   const kept = origin === "ai" || !!(w.title || w.note || w.tested), by = kept ? "ai" as const : "code" as const;

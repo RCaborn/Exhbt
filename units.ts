@@ -54,14 +54,18 @@ function names(w: Sentence, name: string, not: string): boolean {
   return low.split(/[^\p{L}\p{N}]+/u).some((q) => q.length > 3 && q !== not && new RegExp(`\\b${q}`, "i").test(w.text));
 }
 /** Units for the columns that have none, set in place. */
-export function giveUnits(t: Table, raw: RawTable, said: Said[], name: (c: Col, i: number) => string, rows: Col | undefined): void {
+export function giveUnits(t: Table, raw: RawTable, said: Said[], all: Sentence[], name: (c: Col, i: number) => string): void {
   const bare = t.cols.filter((c) => c.type === "number" && c.num && !c.unit && !c.made && takesUnit(c.name)); if (!bare.length) return;
   if (raw.unit) { for (const c of bare) c.unit = raw.unit; return; }
-  if (!rows || t.n > 40) return;
+  // "The figures are in dB."
+  if (!t.cols.some((c) => c.unit)) for (const s of all) { const q = /\b(?:figures|values|numbers|readings|measurements|results|amounts|heights|weights|lengths|times|distances|temperatures|levels|sales|prices|costs|everything)\s+(?:here |below |above |in the table )?(?:is|are|were)\s+(?:all\s+|given\s+|measured\s+)*(in\s+\S+)/i.exec(s.text), u = q ? unitWords(q[1]!) : undefined; if (u) { for (const c of bare) c.unit = u; return; } }
+  if (t.n > 40) return;
+  // What each row is called: the names that stand in it.
+  const rows = t.cols.filter((c) => !c.made && !c.unit && (c.type === "label" || c.type === "group" || c.type === "order" || c.type === "date") && !bare.includes(c)); if (!rows.length) return;
   // Columns that are one thing at several times share a unit, or have none between them.
   const sets = new Map<string, Col[]>(); for (const c of bare) { const w = whenOf(c.name), k = w ? `${w.kind}|${w.rest.toLowerCase()}` : c.name; (sets.get(k) ?? sets.set(k, []).get(k)!).push(c); }
   for (const cs of sets.values()) {
-    const cells = cs.flatMap((c) => Array.from({ length: t.n }, (_, i) => i).filter((i) => !Number.isNaN(c.num![i]!)).map((i) => ({ v: c.num![i]!, of: [name(rows, i), ...(sets.size > 1 ? [c.name] : [])] }))), u = sentenceUnit(said, cells);
+    const cells = cs.flatMap((c) => Array.from({ length: t.n }, (_, i) => i).filter((i) => !Number.isNaN(c.num![i]!)).map((i) => ({ v: c.num![i]!, of: [...rows.map((q) => name(q, i)).filter(Boolean).slice(0, 2), ...(sets.size > 1 ? [c.name] : [])] }))), u = sentenceUnit(said, cells);
     if (u) for (const c of cs) c.unit = u;
   }
 }

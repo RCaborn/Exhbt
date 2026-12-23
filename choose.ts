@@ -3,7 +3,7 @@ import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, 
 import type { Material } from "./read-all";
 import { creditOf, whereOf, type Cond, type F } from "./facts";
 import { has, numeric, sayCol, type Col, type Table } from "./table";
-import { prettyUnit, plainName, squash, withUnit } from "./num";
+import { prettyUnit, plainName, plainNumber, squash, withUnit } from "./num";
 import { nullWords, saysNothing, type Said } from "./text";
 import { levelOf } from "./lines";
 import { SMALL, isSmall, keySaid, nameCol, runCol, smallView, type Small } from "./small";
@@ -349,7 +349,8 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   Object.assign(names, o.words?.names ?? {});
   const wide = (c: Col) => { let lo = Infinity, hi = -Infinity; for (const i of rows) if (has(c, i)) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return lo > 0 && hi / lo > 100; };
   const log: ("x" | "y")[] = v.form === "shares" || v.form === "dated" ? [] : [...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []), ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : [])];
-  const only = onlyWords(t, v.only), notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : [])];
+  const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : [])];
+  const holds = v.small && t.holds && t.holds.n > t.n ? `${plainNumber(t.holds.n, 0)} ${many(t.holds.what)}` : undefined;
   // A small graph that would draw the same picture again adds nothing.
   const pic = (form: string, xs: (string | undefined)[], g?: string) => `${form}|${xs.filter(Boolean).join()}|${g ?? ""}`, seen = new Set([pic(v.form === "nothing" && !v.x ? "marks" : v.form, [v.x, ...v.y], v.by)]);
   const fresh = (f: F) => { const form = miniForm(t, f), nums = f.cols.filter((n) => { const c = colOf(t, n); return c?.num && !c.levels && c.type !== "date"; }), g = f.cols.find((n) => colOf(t, n)?.levels), k = pic(form, form === "cloud" ? [nums[1], nums[0]] : [nums[0]], g); if (seen.has(k)) return false; seen.add(k); return true; };
@@ -359,7 +360,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
     v: 1, form: v.form, ...(v.small ? { small: v.small } : {}), table: v.table, ...(v.x ? { x: x!.name } : {}), y: ys.map((c) => c.name), ...(by ? { by: by.name } : {}), names, title,
     ...(note ? { note } : {}), ...(o.words?.tested ? { tested: o.words.tested } : {}),
     ...(mark ? { mark: mark.id } : o.statedMark ? { mark: o.ids(o.statedMark) } : {}), ...(steps ? { steps } : {}), ...(centre ? { centre } : {}), ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}),
-    ...(only ? { only } : {}), minis, facts, stated: [...statedUsed].slice(0, PLOT_LIMITS.facts).map(([id, s]) => statedOf(id, s)), ...(guide ? { guide } : {}), ...(log.length ? { log } : {}), ...(window ? { window } : {}), from: t.from,
+    ...(only ? { only } : {}), ...(holds ? { holds } : {}), minis, facts, stated: [...statedUsed].slice(0, PLOT_LIMITS.facts).map(([id, s]) => statedOf(id, s)), ...(guide ? { guide } : {}), ...(log.length ? { log } : {}), ...(window ? { window } : {}), from: t.from,
     ...(rows.length < of ? { thin: { shown: rows.length, of, how: "even" as const } } : {}),
     data: rows.length <= PLOT_LIMITS.inlineRows ? { in: data } : { file: "", rows: rows.length }, origin: o.origin, misses: o.misses ?? [],
   };

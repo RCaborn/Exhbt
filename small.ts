@@ -23,7 +23,7 @@ export const SMALL = { rows: 12, points: 9, lines: 9, min: { names: 3, pair: 3, 
 const kept = (t: Table) => Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i]);
 /** Ten rows or more with two different things measured are already a cloud, and are drawn as one. */
 const twoThings = (t: Table) => { const q = t.cols.filter((c) => c.type === "number" && !c.made); return new Set(q.map((c) => c.unit ?? c.name)).size > 1 && !t.cols.some((c) => c.type === "date" || c.type === "order"); };
-export const isSmall = (t: Table) => !t.turned && !t.turnedInto && (!t.made || !!t.summary) && t.n >= 3 && (t.n <= SMALL.points || (t.n <= SMALL.rows && !twoThings(t)));
+export const isSmall = (t: Table) => !t.turned && !t.turnedInto && (!t.made || !!t.summary || !!t.few) && t.n >= 3 && (t.n <= SMALL.points || (t.n <= SMALL.rows && !twoThings(t)));
 const once = (t: Table, c: Col) => { const s = new Set<string>(); for (const i of kept(t)) { if (!has(c, i)) return false; const k = keyOf(c, i).toLowerCase(); if (s.has(k)) return false; s.add(k); } return s.size > 2; };
 /** What a condition on this row's own cell says: its name, its number or its day. */
 export const keyOf = (c: Col, i: number): string => (c.lv && c.levels ? c.levels[c.lv[i]!] ?? "" : c.type === "date" ? new Date(Math.floor(c.num![i]!) * 864e5).toISOString().slice(0, 10) : c.num ? String(c.num[i]) : c.raw[i] ?? "");
@@ -86,7 +86,7 @@ function measured(all: Sentence[], unit: string | undefined, file: string): stri
 }
 /** A column for each month, year or stage becomes three columns: the thing, when, and the value. */
 export function turned(t: Table, id: string, said: Said[], all: Sentence[] = []): Table | null {
-  if (t.made || t.n < 2 || t.n > 5000) return null;
+  if (t.made && !t.few || t.n < 2 || t.n > 5000) return null;
   const nums = t.cols.filter((c) => c.num && !c.made && (c.type === "number" || c.type === "group")), by = new Map<string, { c: Col; w: When }[]>();
   for (const [n, c] of nums.entries()) { const h = whenOf(c.name), w = h?.round ? { ...h, at: n } : h; if (w) { const k = `${w.kind}|${w.rest.toLowerCase()}|${c.unit ?? ""}`; (by.get(k) ?? by.set(k, []).get(k)!).push({ c, w }); } }
   let set = [...by.values()].filter((s) => s.length >= 3 && new Set(s.map((q) => q.w.at)).size === s.length).sort((a, b) => b.length - a.length)[0];

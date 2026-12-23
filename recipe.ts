@@ -540,6 +540,8 @@ export const RecipeSchema = z.object({
   notes: z.array(z.string()).optional(),
   /** Which part of the rows is drawn, when it isn't all of them, as the quiet line under the title says it: "at 14 days" in "18 plants at 14 days". */
   only: z.string().optional(),
+  /** What a table of groups is made of, where the write-up says: "51 pupils". It goes before the count of rows. */
+  holds: z.string().optional(),
   minis: z.array(MiniSchema).max(PLOT_LIMITS.also),
   /** Only the facts and stated numbers the words, the mark and the minis use. */
   facts: z.array(FactSchema).max(PLOT_LIMITS.facts),
