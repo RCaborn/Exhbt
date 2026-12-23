@@ -1,9 +1,9 @@
-import { readdirSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { datedFolder } from "./fixtures/folder/load";
 import { uniqueEmail } from "./helpers";
-test.describe.configure({ timeout: 900_000, mode: "parallel" });
+test.describe.configure({ timeout: 420_000, mode: "parallel" });
 test("drop @probe", async ({ page, context }) => {
   await page.goto("/login");
   const said = await page.evaluate(async () => {
@@ -55,6 +55,17 @@ for (const [size, w, h] of [["laptop", 1280, 800], ["phone", 390, 844]] as const
     await p.goto("/exhbts/new?start=folder");
     await expect(p.locator(phone ? "#folder-files:not([webkitdirectory])" : "#folder-files[webkitdirectory]")).toBeAttached();
     await shot(p, "2-choose");
+    const box = p.locator("#folder-files");
+    const bare = info.outputPath("bare");
+    mkdirSync(bare);
+    for (const f of ["Projects.zip", "scan.pages", "Notes.gdoc", "photo.jpg"]) writeFileSync(path.join(bare, f), "x");
+    await box.setInputFiles(phone ? [path.join(bare, "Projects.zip")] : { name: "Projects.zip", mimeType: "application/zip", buffer: Buffer.from("x") }).catch(() => undefined);
+    await shot(p, "2b-problem");
+    await box.setInputFiles(phone ? readdirSync(bare).map((f) => path.join(bare, f)) : bare);
+    await p.waitForSelector('[data-screen="projects"]');
+    await shot(p, "2c-none-found");
+    await p.getByRole("button", { name: phone ? "Choose other files" : "Choose another folder" }).click();
+    await expect(p.locator(phone ? "#folder-files:not([webkitdirectory])" : "#folder-files[webkitdirectory]")).toBeAttached();
     let hold: null | (() => void) = null;
     let n = 0;
     await p.route("**/api/exhbts/draft", async (r) => {
@@ -75,6 +86,7 @@ for (const [size, w, h] of [["laptop", 1280, 800], ["phone", 390, 844]] as const
       await shot(p, "4-pile-open");
       await second.locator(".file-row button").first().click();
       await shot(p, "5-file-menu", false);
+      console.log("PROBE", size, "menu", await p.getByRole("menuitem").first().evaluate((el) => { const out: unknown[] = []; for (let e: HTMLElement | null = el as HTMLElement; e; e = e.parentElement) if (e.scrollTop) out.push([e.className.slice(0, 40), e.scrollTop, e.scrollHeight, e.clientHeight]); return JSON.stringify(out); }));
       await p.keyboard.press("Escape");
       await p.waitForTimeout(400);
       await second.locator("[data-count]").click();
@@ -103,8 +115,5 @@ for (const [size, w, h] of [["laptop", 1280, 800], ["phone", 390, 844]] as const
       await p.waitForSelector("[data-draft] h2 a", { timeout: 90_000 });
       await shot(p, "9-end-all");
     }
-    await p.goto("/exhbts/new?start=folder");
-    await p.locator("#folder-files").setInputFiles({ name: "Projects.zip", mimeType: "application/zip", buffer: Buffer.from("x") }).catch(() => undefined);
-    await shot(p, "10-problem");
     await c.close();
   });

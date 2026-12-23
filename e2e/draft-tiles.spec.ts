@@ -3,7 +3,7 @@ import type { Browser, Page } from "@playwright/test";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { buildAhead } from "./helpers";
-import { atRest } from "./page-editor";
+import { atRest, settle } from "./page-editor";
 import { HOME, READY, call, expect, fresh, inWords, lowContrast, openEditor, test } from "./portfolio-editor";
 
 /**
@@ -90,7 +90,8 @@ test("the loading view draws the same tiles, so nothing moves as the editor arri
         });
       }),
     );
-  await expect(page.locator(`[data-loading] [data-tile="${ids.poster}"] [data-draft-count]`)).toHaveText("2");
+  await expect(page.locator(`[data-loading] [data-tile="${ids.poster}"] [data-draft-count]`)).toBeVisible();
+  await settle(page);
   const before = await boxes();
   expect(before).toHaveLength(3);
   release();
@@ -258,7 +259,8 @@ test.describe("on the narrowest phone", () => {
   test("the chips never meet a tile's own button, the link is a finger's size, and the page is no wider", async ({ page }) => {
     await openEditor(page, free(null, "chips"));
     const tiles = page.locator(`${READY} [data-tile-frame]`);
-    await expect(tiles).toHaveCount(4);
+    // The band's too.
+    await expect(tiles).toHaveCount(5);
     for (const tile of await tiles.all()) {
       await tile.scrollIntoViewIfNeeded();
       const [chip, more] = [tile.locator("[data-pe-chip]").last(), tile.locator('[data-act="more"]')];

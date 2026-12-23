@@ -54,7 +54,11 @@ export function Pile({ pile, sorted, byId, open, onOpen, change }: { pile: PileO
               className="pile-tick"
             />
           )}
-          {menu.length > 0 && <More label={PROJECTS.more(pile.name)} items={menu} />}
+          {menu.length > 0 && (
+            <span className="pile-more">
+              <More label={PROJECTS.more(pile.name)} items={menu} />
+            </span>
+          )}
         </div>
         <button type="button" className="folder-open" data-count={pile.id} aria-expanded={open} aria-controls={ids.files} aria-label={`${line}, ${pile.name}`} onClick={() => onOpen(!open)}>
           <span>{line}</span>

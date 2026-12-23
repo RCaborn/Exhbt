@@ -22,6 +22,7 @@
   /* The heading is given the focus when its screen arrives, for a screen reader. It isn't a control, so it wears no ring. */
   .folder-heading:focus {
     outline: none;
+    box-shadow: none;
   }
   .folder-intro {
     display: flex;
@@ -190,8 +191,11 @@
     gap: var(--spacing-2);
   }
   /* The menu's round button is taller than a line of words: it takes no more room than one, and still sits level. */
-  .pile-name > :last-child:not(:first-child) {
-    margin-block: -0.5rem;
+  .pile-more {
+    display: flex;
+    flex: none;
+    block-size: 1.5rem;
+    align-items: center;
   }
   .pile-name label,
   .pile-label {
@@ -482,6 +486,15 @@
     }
     .folder-box .astryx-file-input {
       min-block-size: 14rem;
+      padding-block-start: 8.5rem;
+    }
+    .folder-sheets {
+      inset-block-start: 2rem;
+      inset-inline-start: calc(50% - 2.125rem);
+      inline-size: 4.25rem;
+    }
+    .folder-sheets > span:nth-child(3) {
+      background-size: 45% 5px, 100% 2.4rem, auto;
     }
   }
 
