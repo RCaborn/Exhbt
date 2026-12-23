@@ -20,7 +20,11 @@ test("name probe", async ({ page, browser }) => {
     span.textContent = el.textContent;
     document.body.append(span);
     const at = (css: string) => { span.style.cssText = `position:absolute;white-space:nowrap;font-family:${cs.fontFamily};${css}`; const s = parseFloat(getComputedStyle(span).fontSize); return (span.getBoundingClientRect().width / s).toFixed(3); };
-    for (const w of [780, 850, 900]) for (const s of [75, 80, 84, 100]) for (const px of [26.6834, 100]) for (const t of ["0", "-.03em"]) { const css = `font-weight:${w};font-stretch:${s}%;font-size:${px}px;letter-spacing:${t}`; at(css); await document.fonts.ready; out.push(`${css} ${at(css)}`); }
+    for (const s of [75, 100]) for (const px of [18, 26.6834, 39.4, 100]) for (const r of ["auto", "optimizeLegibility", "geometricPrecision"]) { const css = `font-weight:850;font-stretch:${s}%;font-size:${px}px;letter-spacing:-.03em;text-rendering:${r}`; at(css); await document.fonts.ready; out.push(`${css} ${at(css)}`); }
+    const was = document.documentElement.scrollWidth - innerWidth;
+    el.style.textRendering = "geometricPrecision";
+    await new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
+    out.push(`the page is ${was}px too wide as it stands, ${document.documentElement.scrollWidth - innerWidth}px with geometricPrecision; the name ${el.getBoundingClientRect().width} ${el.getBoundingClientRect().right}`);
     span.style.cssText = `position:absolute;white-space:nowrap;font-family:Arial;font-size:100px`;
     out.push(`Arial ${span.getBoundingClientRect().width / 100}`);
     return out;
