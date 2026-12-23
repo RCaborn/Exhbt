@@ -1,0 +1,62 @@
+/**
+ * THE SWITCH for the new Home and public pages (decision 0051), and the addresses they stand at. This file is the rule and
+ * nothing else: it reads no request, so the middleware can ask it and the tests run it as it ships (e2e/front-rules.spec.ts).
+ *
+ * The runtime variable EXHBT_HOME is "on", or anything else, which is off and is what ships.
+ *   off   every public page, Log in and Sign up are as they were.
+ *   on    everyone gets the new ones, at the same addresses.
+ * While it is off an admin can have them in one browser, with a pass (lib/try-first.ts, decision 0054).
+ */
+
+/** Development only: stands in for EXHBT_HOME, for one browser (app/dev/home). Never read in production. */
+export const HOME_COOKIE = "exhbt-home";
+
+export type HomeSwitch = "off" | "on";
+export const isHomeSwitch = (v: unknown): v is HomeSwitch => v === "off" || v === "on";
+
+export type HomeFacts = {
+  /** The runtime variable EXHBT_HOME as it is set, if it is. */
+  variable: string | undefined;
+  /** process.env.NODE_ENV is "production". */
+  production: boolean;
+  /** isPhase2Enabled(). The new pages offer an address and paid plans, so without Phase 2 they are off whatever the variable says. */
+  phase2: boolean;
+  /** The development cookie (HOME_COOKIE), if the browser sent one. */
+  devCookie?: string;
+  /** This browser holds an admin's pass to the new Home. */
+  pass?: boolean;
+};
+
+export function homeSwitchFor({ variable, production, phase2, devCookie, pass }: HomeFacts): HomeSwitch {
+  if (!phase2) return "off";
+  const said = !production && isHomeSwitch(devCookie) ? devCookie : variable;
+  return said === "on" || pass ? "on" : "off";
+}
+
+/**
+ * Each public address, and the new page that stands in for it (app/(front)/new). The middleware rewrites the first to the
+ * second and the address stays as it was. Nobody can type the second (isNewPath). Everything else under these addresses,
+ * /demo/<project> for one, is today's.
+ */
+export const NEW_PAGES = {
+  "/": "/new",
+  "/pricing": "/new/pricing",
+  "/what-is-an-exhbt": "/new/what-is-an-exhbt",
+  "/how-to-read-an-exhbt": "/new/how-to-read-an-exhbt",
+  "/universities": "/new/universities",
+  "/demo": "/new/demo",
+  "/start": "/new/start",
+} as const;
+
+export const newPageAt = (pathname: string): string | undefined => (Object.hasOwn(NEW_PAGES, pathname) ? NEW_PAGES[pathname as keyof typeof NEW_PAGES] : undefined);
+
+/** Whether an address is a new page's own, however it is spelt: it answers as an address that isn't there. */
+export function isNewPath(pathname: string): boolean {
+  let path = pathname;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    // Not an address Next can read either.
+  }
+  return /^\/+new(\/|$)/.test(path);
+}

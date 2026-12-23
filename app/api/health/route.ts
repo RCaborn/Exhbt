@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/model";
 import { editorForEveryone } from "@/lib/editor-kind-server";
 import { googleLoginAnswer } from "@/lib/google-login-server";
+import { homeForEveryone } from "@/lib/home-switch-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { priceAgreement, type PriceAgreement } from "@/lib/payments";
@@ -145,6 +146,10 @@ export async function GET(req: Request) {
   // Where the start at /build stands for everyone (lib/start-switch.ts): "off", "quiet" or "on". ?only=start answers at once.
   const start = await startForEveryone();
   if (only === "start") return NextResponse.json({ start }, { headers: { "Cache-Control": "no-store" } });
+  // The new Home and public pages, "on" or "off" for everyone (EXHBT_HOME, lib/home-switch.ts); never what an admin's pass
+  // shows them. ?only=home answers at once.
+  const home = await homeForEveryone();
+  if (only === "home") return NextResponse.json({ home }, { headers: { "Cache-Control": "no-store" } });
   const settings: Record<string, boolean> = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
   // Read under either name (lib/ai/model.ts).
   settings[ANTHROPIC_API_KEYS_ENV] = Boolean(anthropicApiKey());
@@ -169,7 +174,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, start, themes, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, themes, home, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

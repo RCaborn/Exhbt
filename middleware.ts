@@ -1,16 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { APEX, appRootRedirectUrl, canonicalRedirectUrl, parseHost, toolHostEnabled, toolRedirectUrl } from "@/lib/hosts";
+import { HOME_COOKIE, homeSwitchFor, isNewPath, newPageAt } from "@/lib/home-switch";
 import { isPhase2Enabled as phase2 } from "@/lib/site";
 import { START_COOKIE, startSwitchFor } from "@/lib/start-switch";
-import { passCookie, startPassGood, TRY_START_COOKIE } from "@/lib/try-first";
+import { passCookie, passGood, startPassGood, TRY_HOME_COOKIE, TRY_START_COOKIE } from "@/lib/try-first";
 
 /**
  * 0. The apex redirects to www (308, path and query kept).
  * 1. Hosts (docs/decisions/0001): alex.exhbt.co.uk is rewritten to the portfolio route group
  *    (/p/alex/...), with no sign-in cookies on that host. Reserved or malformed names 404.
  *    www and the apex send /login, /roadmap and /auth to app.exhbt.co.uk (docs/phase-2.md).
- * 2. Keeps the Supabase session cookie fresh on the routes that read it. A no-op when
+ * 2. The new Home and public pages (decision 0051) are rewritten to at today's addresses while their switch is on, or in
+ *    a browser that holds a pass (lib/home-switch.ts). Their own addresses, under /new, 404.
+ * 3. Keeps the Supabase session cookie fresh on the routes that read it. A no-op when
  *    Supabase is not configured (local dev).
  */
 
@@ -84,6 +87,36 @@ export async function middleware(req: NextRequest) {
   // The mark in the header links to `/`. On the app host that front door is www.
   const home = appRootRedirectUrl(rawHost, pathname, req.nextUrl.search);
   if (home) return NextResponse.redirect(home, 307);
+
+  // What an address that isn't there answers: Next's own page for one, from an address no file has.
+  if (isNewPath(pathname)) return NextResponse.rewrite(new URL("/not-here", req.url));
+  const newPage = newPageAt(pathname);
+  if (newPage) {
+    const given = req.nextUrl.searchParams.get("pass");
+    if (await passGood("home", given)) {
+      const to = req.nextUrl.clone();
+      to.searchParams.delete("pass");
+      const res = NextResponse.redirect(to, 303);
+      res.cookies.set(passCookie(given!, undefined, "home"));
+      res.headers.set("Cache-Control", "private, no-store");
+      return res;
+    }
+    const facts = {
+      variable: process.env.EXHBT_HOME,
+      production: process.env.NODE_ENV === "production",
+      phase2: phase2(),
+      devCookie: req.cookies.get(HOME_COOKIE)?.value,
+    };
+    const everyone = homeSwitchFor(facts) === "on";
+    if (everyone || homeSwitchFor({ ...facts, pass: await passGood("home", req.cookies.get(TRY_HOME_COOKIE)?.value) }) === "on") {
+      const to = req.nextUrl.clone();
+      to.pathname = newPage;
+      const res = NextResponse.rewrite(to);
+      // One person's, so nothing between them and us may keep it for the next.
+      if (!everyone) res.headers.set("Cache-Control", "private, no-store");
+      return res;
+    }
+  }
 
   const sessionPaths = startOpen ? [...SESSION_PATHS, ...START_SESSION_PATHS] : SESSION_PATHS;
   if (!sessionPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();
