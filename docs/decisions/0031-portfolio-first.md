@@ -445,6 +445,8 @@ Amended 17 Dec 2026: one change edits the visitors' pages before the clean-up, b
 
 Amended 17 Dec 2026, again: nine of the portfolio goldens are recorded again, because the example portfolio they draw now belongs to Alex McNeil (decision 0038). They are `demo` and the eight `home-look-*` (What is an exhbt no longer draws a portfolio, decision 0037, so its golden stays as it is): the site's own pictures of the example, not a visitor's page, so no file under `app/(portfolio)/**`, `lib/portfolio.ts` or `lib/plan-rules.ts` changes. The founder asked on 16 Dec 2026 for the site's examples to be Alex's, and on 17 Dec 2026 said "Alex approved it". The sign-off is recorded in `ALLOWED` in `scripts/check-protected.mjs`, as above.
 
+Amended 23 Dec 2026: the new names (decision 0044) and the eight new themes (decision 0047) each change some of these files, signed off by the founder that day. `scripts/check-protected.mjs` lists the files, the words of the yes and the copies signed off. With the themes switched off, no page that is live looks any different.
+
 ## Not done, on purpose
 
 - **A "publish changes" step for the portfolio,** a draft copy of the profile, or a conflict check between tabs. Each needs a migration (`profiles` has no `updated_at`), and a second meaning of "publish" is what confused Alex.
