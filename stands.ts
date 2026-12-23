@@ -1,7 +1,7 @@
 import { wordsOf } from "./alike";
 import { isGap, squash } from "./num";
 import type { Grid } from "./read";
-import { cellNumbers, type Written } from "./written";
+import { cellNumbers, type Clock, type Written } from "./written";
 
 /**
  * Where every number of a table stands: the names at the side of its row, the headings over its column, the
@@ -48,9 +48,9 @@ export class Sheet {
   private readonly rows = new Map<string, Spot[]>(); private readonly cols = new Map<number, Spot[]>();
   private readonly by = new Map<string, Spot>(); private readonly parts = new Map<number, boolean[]>();
   /** `names` are the lists of names the numbers go by: a row or a column of numbers that holds most of one list is taken as names. */
-  constructor(readonly g: Grid, readonly index: number, names: string[][] = []) {
+  constructor(readonly g: Grid, readonly index: number, names: string[][] = [], clock?: Clock) {
     const cells = g.cells; this.R = cells.length; this.C = Math.max(0, ...cells.map((r) => r.length));
-    this.num = cells.map((r) => Array.from({ length: this.C }, (_, c) => (r[c] ? cellNumbers(r[c]!, g.comma) : [])));
+    this.num = cells.map((r) => Array.from({ length: this.C }, (_, c) => (r[c] ? cellNumbers(r[c]!, g.comma, clock) : [])));
     this.text = cells.map((r, i) => Array.from({ length: this.C }, (_, c) => !!r[c]?.trim() && !this.num[i]![c]!.length && !isGap(r[c]!)));
     this.from = []; for (let r = 0; r < this.R; r++) this.from.push(r > 0 && g.at[r]! - g.at[r - 1]! <= 1 ? this.from[r - 1]! : r);
     this.place = [g.caption, g.from.part && g.from.kind === "sheet" ? g.from.part : "", g.name.replace(/\.[a-z]{2,5}\b.*$/i, "").replace(/[_-]+/g, " ")].filter((s): s is string => !!s);

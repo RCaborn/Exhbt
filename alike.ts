@@ -10,7 +10,7 @@ export type Word = { w: string; n?: number; /** The number of a code: 10 in "H10
 const SAME: string[][] = [
   ["under", "below", "less", "fewer", "lt", "<"], ["over", "above", "more", "greater", "plus", "gt", ">", "+"], ["none", "no", "zero", "without", "nil", "never", "off"], ["male", "men", "man", "boy", "m"], ["female", "women", "woman", "girl", "f"],
   ["before", "pre", "baseline", "previous", "old", "first", "original", "start"], ["after", "post", "since", "following", "new", "final", "end", "last", "follow"], ["mean", "average", "avg", "typical"], ["total", "overall", "all", "sum", "both"], ["percent", "%", "pct", "percentage", "share", "rate"], ["maximum", "max", "highest", "most", "largest"], ["minimum", "min", "lowest", "least", "smallest"],
-  ["number", "no", "count", "num", "nr"], ["day", "d"], ["hour", "h", "hr"], ["minute", "min"], ["second", "sec", "s"], ["week", "wk", "w"], ["month", "mth", "mo"], ["year", "yr", "y"], ["quarter", "q", "qtr"], ["metre", "m", "meter"], ["autumn", "fall"], ["control", "ctrl", "untreated"], ["yes", "y", "with"], ["found", "succeeded"], ["temperature", "temp"], ["experiment", "expt", "exp"], ["question", "q"], ["group", "grp"], ["versus", "vs", "against"],
+  ["number", "no", "count", "num", "nr"], ["day", "d"], ["hour", "h", "hr"], ["minute", "min"], ["second", "sec", "s"], ["week", "wk", "w"], ["month", "mth", "mo"], ["year", "yr", "y"], ["quarter", "q", "qtr"], ["metre", "m", "meter"], ["autumn", "fall"], ["control", "ctrl", "untreated"], ["yes", "y", "with"], ["found", "succeeded"], ["temperature", "temp"], ["experiment", "expt", "exp"], ["question", "q"], ["group", "grp"], ["monday", "mon"], ["tuesday", "tue", "tues", "tu"], ["wednesday", "wed", "weds", "we"], ["thursday", "thu", "thur", "thurs", "th"], ["friday", "fri", "fr"], ["saturday", "sat", "sa"], ["sunday", "sun", "su"], ["versus", "vs", "against"],
 ];
 const OPPOSITE: [string, string][] = [["before", "after"], ["pre", "post"], ["male", "female"], ["men", "women"], ["yes", "no"], ["old", "new"], ["with", "without"], ["left", "right"], ["north", "south"], ["east", "west"], ["on", "off"], ["upper", "lower"], ["higher", "lower"], ["high", "low"], ["maximum", "minimum"], ["under", "over"], ["inside", "outside"], ["indoor", "outdoor"], ["wet", "dry"], ["hot", "cold"], ["fast", "slow"], ["major", "minor"], ["first", "final"], ["first", "last"], ["start", "end"]];
 const STOP = new Set(["the", "a", "an", "of", "in", "on", "at", "to", "for", "from", "by", "and", "or", "per", "out", "each", "its", "their", "is", "was", "were", "are", "who", "that", "this", "as", "than", "it", "into", "only", "very", "my", "our"]);
@@ -41,9 +41,18 @@ function shortFor(a: string, b: string): boolean {
   if (a.length < 2 || b.length <= a.length || a[0] !== b[0]) return false; if (a.length >= 3 && b.startsWith(a)) return true;
   if (a.length > 5 || (a.match(/[aeiou]/g) ?? []).length > 1 || b.length < 4) return false; let i = 0; for (const c of b) if (c === a[i]) i++; return i === a.length && /[^aeiou]{2}/.test(a);
 }
+const NOTHING = new Set(["none", "no", "zero", "without", "nil", "nought", "nothing"]);
+/** One letter out, or two that changed places, in a word of six letters or more: "lavander", "recieved". */
+function slip(a: string, b: string): boolean {
+  if (Math.min(a.length, b.length) < 6 || Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++; let j = 0; while (j < Math.min(a.length, b.length) - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  const x = a.slice(i, a.length - j), y = b.slice(i, b.length - j); return x.length <= 1 && y.length <= 1 || x.length === 2 && y.length === 2 && x[0] === y[1] && x[1] === y[0];
+}
 const pairs = new Map<string, number>();
 /** How far two words are the same: 1, nearly 1 for another word for it, less for a short form. */
 export function sameWord(a: Word, b: Word): number {
+  // "No layers" is the 0 in the file.
+  if (a.n === 0 && NOTHING.has(b.w) || b.n === 0 && NOTHING.has(a.w)) return 0.9;
   if (a.n !== undefined || b.n !== undefined) return a.n !== undefined && b.n !== undefined ? (Math.abs(a.n - b.n) < 1e-9 ? 1 : 0) : (a.nth ?? a.n) === (b.nth ?? b.n) ? 0.95 : 0;
   if (a.nth && b.nth) return a.nth === b.nth ? 1 : 0;
   if (a.w === b.w) return 1; const k = a.w < b.w ? `${a.w} ${b.w}` : `${b.w} ${a.w}`, had = pairs.get(k); if (had !== undefined) return had;
@@ -54,6 +63,7 @@ function compare(a: string, b: string): number {
   const p = monthOf(a), q = monthOf(b); if (p >= 0 && p === q && a.length >= 3 && b.length >= 3) return 1;
   const g = groups.get(a), h = groups.get(b); if (g && h && g.some((k) => h.includes(k))) return 0.9;
   if (a.length > 2 && b.length > 2 && (shortFor(a, b) || shortFor(b, a))) return 0.8;
+  if (slip(a, b)) return 0.85;
   if (x.length > 4 && y.length > 4 && x.startsWith(y.slice(0, 5)) && Math.abs(x.length - y.length) < 4) return 0.6;
   return (a.length <= 2 || b.length <= 2) && (shortFor(a, b) || shortFor(b, a)) ? 0.6 : 0;
 }

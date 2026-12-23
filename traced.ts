@@ -8,7 +8,7 @@ import type { Grid } from "./read";
 import { Sheet, type Spot } from "./stands";
 import { sentences, type Sentence } from "./text";
 import { whenOf } from "./when";
-import { cellNumbers, written, type Written } from "./written";
+import { cellNumbers, clocked, written, type Clock, type Written } from "./written";
 
 /**
  * Where each copied number stands in the person's own material. A number is looked for in every table that was
@@ -16,7 +16,7 @@ import { cellNumbers, written, type Written } from "./written";
  * names round it. Its names are the row's and the one across, in either direction, so a table may be turned
  * round, and a table that knows neither can still say which line the other numbers stand on.
  */
-export type Asked = { rows: { name: string; values: (Written | null)[] }[]; across: string[]; measure: string; shares?: boolean; /** The names across are measures of their own, each with its unit. */ mixed?: boolean };
+export type Asked = { rows: { name: string; values: (Written | null)[] }[]; across: string[]; measure: string; shares?: boolean; /** The names across are measures of their own, each with its unit. */ mixed?: boolean; /** The numbers are times such as 7:42. */ clock?: Clock };
 /** How far the names round a number are the two names it was copied under, each from -1 to 1. Below nothing means another's. */
 type Fit = { row: number; across: number; all: number };
 export type Hit = {
@@ -61,7 +61,7 @@ export function meanings(grids: Grid[], text: string): Map<string, string[]> {
     for (const r of g.cells) for (const c of r) if (c.includes("=") || /\(\s*\d+\s+[a-z]/i.test(c)) read(c);
     // A sheet that only says what the codes are: "S1  Cliff end".
     const rows = g.cells.filter((r) => r.filter((c) => c.trim()).length > 1); if (rows.length < 2 || rows.length > 40) continue;
-    const C = Math.max(...rows.map((r) => r.length)); for (let c = 0; c + 1 < C && c < 2; c++) { const a = rows.map((r) => squash(r[c] ?? "")), b = rows.map((r) => squash(r[c + 1] ?? "")), codes = a.filter((x) => /^[A-Za-z]{0,3}[ -]?\d{0,3}[A-Za-z]?$/.test(x) && x), names = b.filter((x) => /[A-Za-z]{3}/.test(x)); if (codes.length >= rows.length - 1 && names.length >= rows.length - 1 && new Set(a).size === a.length) a.forEach((x, i) => { if (x && b[i]) put(x, b[i]!); }); }
+    const C = Math.max(...rows.map((r) => r.length)); for (let c = 0; c + 1 < C && c < 2; c++) { const a = rows.map((r) => squash(r[c] ?? "")), b = rows.map((r) => squash(r[c + 1] ?? "")), codes = a.filter((x) => /^[A-Za-z]{0,3}[ -]?\d{0,3}[A-Za-z]?$/.test(x) && x), names = b.filter((x) => /[A-Za-z]{3}/.test(x)); if (codes.length >= rows.length - 1 && names.length >= rows.length - 1 && new Set(a).size === a.length && new Set(b).size >= b.length * 0.8) a.forEach((x, i) => { if (x && b[i]) put(x, b[i]!); }); }
   }
   return out;
 }
@@ -83,15 +83,17 @@ export class Tracer {
   /** What sort of unit the measure has, when it has one. */
   private readonly sort: string | null;
   constructor(readonly q: Asked, grids: Grid[], text: string, private readonly facts: F[], also = meanings(grids, text)) {
-    this.rowNames = q.rows.map((r) => r.name); this.sheets = grids.map((g, i) => new Sheet(g, i, [this.rowNames, q.across]));
+    // "0 = no tutor, 1 = had a tutor": a column of noughts and ones is then a column of names.
+    const digits = [...also].filter(([k]) => /^\d{1,3}$/.test(k)), coded = (l: string[]) => { if (l.length < 2 || digits.length < 2) return [l]; const c = digits.filter(([, to]) => new Names(l, to).of(to).some((f) => f >= 0.5)).map(([k]) => k); return c.length > 1 ? [l, c] : [l]; };
+    this.rowNames = q.rows.map((r) => r.name); const lists = [...coded(this.rowNames), ...coded(q.across)]; this.sheets = grids.map((g, i) => new Sheet(g, i, lists, q.clock));
     // "p75" is 0.75 in a notebook's own print.
     if ([...this.rowNames, ...q.across].some((n) => /^p\s?\d{1,2}\b|percentile/i.test(n))) { also = new Map(also); for (const g of grids) for (const r of g.cells) for (const c of r) if (/^0?\.\d{1,3}$/.test(c.trim())) { const p = String(Math.round(Number(c) * 1000) / 10); also.set(squash(c).toLowerCase(), [`p${p}`, `${p}th percentile`]); } }
     // The rows of a table are read as a table.
-    this.told = sentences(text).filter((s) => !/\S\s*\|\s*\S.*\|/.test(s.text) && !flat(s.text)).map((s, i, all) => ({ s, w: written(s.text), round: [...[1, 2, 3].flatMap((k) => (all[i - k] && all[i - k]!.under === s.under ? [all[i - k]!.text] : [])), s.under] }));
+    this.told = sentences(text).filter((s) => !/\S\s*\|\s*\S.*\|/.test(s.text) && !flat(s.text)).map((s, i, all) => ({ s, w: numbersIn(s.text, q.clock), round: [...[1, 2, 3].flatMap((k) => (all[i - k] && all[i - k]!.under === s.under ? [all[i - k]!.text] : [])), s.under] }));
     const lines = text.split(/\r?\n/).map(squash).filter(Boolean), held = grids.filter((g) => g.inText).map((g) => new Set(g.cells.flatMap((r) => r.map((c) => squash(c).toLowerCase()))));
     // The reader made a table of these lines already, and its headings say more.
     const read = (l: string, i: number) => held.some((h) => h.has(l.toLowerCase()) && [1, 2, 3].filter((k) => lines[i - k] && h.has(lines[i - k]!.toLowerCase())).length >= 2);
-    lines.forEach((l, i) => { if (l.length > 24) return; const w = cellNumbers(l); if (w.length && !read(l, i)) this.lone.push({ w: w[0]!, text: l, above: lines.slice(Math.max(0, i - 14), i).reverse().filter((x) => x.length < 60) }); });
+    lines.forEach((l, i) => { if (l.length > 24) return; const w = cellNumbers(l, false, q.clock); if (w.length && !read(l, i)) this.lone.push({ w: w[0]!, text: l, above: lines.slice(Math.max(0, i - 14), i).reverse().filter((x) => x.length < 60) }); });
     // "n" at the head of a column of wholes.
     if (q.shares && q.across[1]) { also = new Map(also); for (const k of ["n", "total", "out of", "all", "base", "sample"]) also.set(k, [...(also.get(k) ?? []), q.across[1]]); }
     const wholes = q.shares ? q.rows.map((r) => r.values[1]) : []; this.oneWhole = wholes.length > 1 && wholes.every((w) => !!w && !!wholes[0] && near(w.v, wholes[0].v)); this.addsUp = this.oneWhole && near(q.rows.reduce((a, r) => a + (r.values[0]?.v ?? NaN), 0), wholes[0]!.v);
@@ -132,6 +134,8 @@ export class Tracer {
   fit(p: Spot, i: number, j: number): Fit {
     const row = this.rowDim || !this.acrossDim ? this.whose(this.byRow[p.g]!, p)[i]! : 0, across = this.acrossDim ? this.whose(this.byAcross[p.g]!, p)[j]! : 0; return { row, across, all: (row + across) / this.dims };
   }
+  /** How far one label of a table is a row's name, or a name across. */
+  speaks(g: number, label: string, i: number, j: number): number { return Math.max(this.byRow[g]!.of([label])[i] ?? 0, this.acrossDim ? this.byAcross[g]!.of([label])[j] ?? 0 : 0); }
   /** How far the headings over it are the measure's. It breaks ties and settles nothing. */
   about(p: Spot): number { const n = this.byMeasure[p.g]!; return Math.max(n.of(p.heads)[0]!, p.side.length ? n.of(p.side.slice(0, 1))[0]! * 0.8 : 0, p.titles.length ? n.of(p.titles)[0]! * 0.6 : 0); }
   private placeOf(p: Spot): Place { const g = this.sheets[p.g]!.g; return { file: g.from.file, ...(g.from.part ? { part: g.from.part } : {}), row: g.at[p.r]!, col: p.c + 1 }; }
@@ -170,6 +174,9 @@ export class Tracer {
     const ends = names === this.rowNames && this.acrossDim && !this.q.shares, first = ends && fromTo(low, t.w, k) === 2 ? t.w[k - 1]! : w;
     const like = t.w.filter((q, y) => (mine ? role(y) === mine : sameKind(q, w)) && (inside(w) || !inside(q)) && !(ends && fromTo(low, t.w, y) === 2) && !names.some((n) => wordsOf(n).some((z) => z.n === q.v && !z.small)));
     if (like.length === there.length && new Set(there.map((q) => q.at)).size === there.length) return there[like.indexOf(first)]?.x === i ? 1 : -1;
+    // "The oak and the ash both had 14, the willow 5": names joined by "and" share one number.
+    const heap: { x: number; at: number }[][] = []; for (const q of there) { const last = heap.at(-1)?.at(-1); if (last && joined(low.slice(last.at, q.at), names[last.x]!) && !t.w.some((z) => z.at >= last.at && z.at < q.at)) heap.at(-1)!.push(q); else heap.push([q]); }
+    if (heap.length < there.length && like.length === heap.length) return heap[like.indexOf(first)]?.some((q) => q.x === i) ? 1 : -1;
     // The nearest name in its own part of the sentence.
     const cut = (a: number, b: number) => /[;,.]|\b(?:and|but|while|against|compared|versus|than|whereas)\b/.test(low.slice(Math.min(a, b), Math.max(a, b))), close = there.filter((q) => !cut(q.at, w.at)); if (close.length === 1) return close[0]!.x === i ? 0.9 : -0.6;
     return there.some((q) => q.x === i) ? 0.45 : -0.2;
@@ -322,6 +329,13 @@ export class Tracer {
     const loose = cells.filter((c) => out[c.i]![c.j]!.is === "unsure"); if (loose.length === 1 && cells.length > 1) { const [c] = loose, t = out[c!.i]![c!.j]!, u = headingUnit(this.q.measure).unit ?? this.q.measure.split(/[,(]/).slice(-1)[0]!.trim(); if (t.hit?.place.quote && mine(t.hit) && ((t.hit.w.unit ?? "") !== "" && normaliseUnit(t.hit.w.unit!) === normaliseUnit(u) || speaksOf(t.hit.place.quote, this.q.measure) >= 0.4)) t.is = "line"; }
     return out;
   }
+}
+/** Nothing but "and" stands between one name and the next. */
+const joined = (between: string, name: string): boolean => { const own = new Set(wordsOf(name).map((w) => w.w)); return /^[\s,]*(?:and|or|&|,)\s*$/i.test(between.replace(/[A-Za-z']+/g, (w) => (/^(?:and|or)$/i.test(w) ? w : own.has(wordsOf(w)[0]?.w ?? "") || /^(?:the|a|an|our|my|both|in|for|at|of|with)$/i.test(w) ? "" : w)).replace(/\s+/g, " ")); };
+/** The numbers of a sentence, with its times where those are what was copied. */
+function numbersIn(s: string, clock?: Clock): Written[] {
+  const all = written(s); if (!clock) return all; const times = [...s.matchAll(/(?<![\d:])\d{1,3}:[0-5]\d(?::[0-5]\d)?(?![\d:])|\b\d{1,3}\s?(?:h|m)[a-z]{0,6}\s?\d{1,2}\s?(?:m|s)[a-z]{0,6}\b/gi)].flatMap((m) => { const w = clocked(m[0], clock); return w ? [{ ...w, at: m.index, end: m.index + m[0].length }] : []; });
+  return [...all.filter((w) => !times.some((t) => w.at < t.end && t.at < w.end)), ...times].sort((a, b) => a.at - b.at);
 }
 /** A table that ran together into one line: as many numbers as words. */
 function flat(s: string): boolean { const w = s.split(/\s+/), n = w.filter((x) => /^[(£$€+\u2212-]*\d[\d,.]*%?\)?$/.test(x)).length; return n >= 8 && n >= w.length * 0.4; }

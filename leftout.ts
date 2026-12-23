@@ -14,11 +14,15 @@ type Used = { i: number; j: number; p: Spot };
 export type Table = { g: number; used: Used[]; things: "down" | "along" | null; points: "down" | "along" | null };
 const pairsOf = (l: Used[], same: (a: Used, b: Used) => boolean): "down" | "along" | null => { let down = 0, along = 0; for (let x = 0; x < l.length; x++) for (let y = x + 1; y < l.length; y++) { const a = l[x]!, b = l[y]!; if (!same(a, b)) continue; if (a.p.c === b.p.c && a.p.r !== b.p.r) down++; else if (a.p.r === b.p.r && a.p.c !== b.p.c) along++; } return down === 0 && along === 0 ? null : down >= along ? "down" : "along"; };
 
+/** A file of single readings, ten of them called "before", holds an average by chance: the numbers didn't come from there. */
+function readings(T: Tracer, used: Used[]): boolean {
+  const many = used.filter(({ i, j, p }) => { const fits = (l: string) => T.speaks(p.g, l, i, j) >= 0.5, mine = p.side.filter(fits); return mine.length > 0 && T.sheets[p.g]!.col(p).filter((q) => q.r !== p.r && mine.every((l) => q.side.includes(l))).length > 1; }).length; return many > used.length / 2;
+}
 /** The tables the numbers came from, the one with most of them first. A second is read only for what the first doesn't hold. */
 export function tablesOf(T: Tracer): Table[] {
   const all = T.found.flatMap((r, i) => r.map((_, j) => ({ i, j }))).filter(({ i, j }) => T.found[i]![j]!.length > 0), out: Table[] = []; let rest = all;
   while (out.length < 3 && rest.length >= Math.max(2, all.length * 0.3)) {
-    const by = T.sheets.map((_, g) => ({ g, used: rest.flatMap(({ i, j }) => { const h = T.found[i]![j]![g]; return h?.spot && !h.not ? [{ i, j, p: h.spot }] : []; }) })).filter((x) => x.used.length >= Math.max(2, rest.length * 0.5)); if (!by.length) break;
+    const by = T.sheets.map((_, g) => ({ g, used: rest.flatMap(({ i, j }) => { const h = T.found[i]![j]![g]; return h?.spot && !h.not ? [{ i, j, p: h.spot }] : []; }) })).filter((x) => x.used.length >= Math.max(2, rest.length * 0.5) && !readings(T, x.used)); if (!by.length) break;
     const top = Math.max(...by.map((x) => x.used.length)), some = by.filter((x) => x.used.length >= top * 0.9).map((x) => { const t: Table = { ...x, things: pairsOf(x.used, (a, b) => a.j === b.j), points: pairsOf(x.used, (a, b) => a.i === b.i) }; return { t, n: others(T, t).things.length + others(T, t).points.length }; }).sort((a, b) => a.n - b.n);
     // The person may have picked these rows out in a table of their own.
     const t = some[0]!.t; out.push(t); rest = rest.filter(({ i, j }) => !t.used.some((u) => u.i === i && u.j === j));
@@ -40,7 +44,7 @@ export function others(T: Tracer, t: Table): Other {
   const common = (l: string[][]) => { const a = l[0] ?? []; return new Set(l.length > 1 ? a.filter((x) => l.every((q) => q.includes(x))) : []); };
   const lines = (which: "r" | "c") => {
     const mine = which === "r" ? rs : cs, cross = which === "r" ? cs : rs, by = new Map<number, Spot[]>();
-    for (const p of s.spots) { const at = p[which]; if (mine.has(at) || !fair(p)) continue; const k = which === "r" ? p.c : p.r; if (!cross.has(k) || (units.get(which === "r" ? `c${k}` : `r${k}`) ?? "") !== (p.w[0]!.unit ?? "") || !(which === "r" ? heads.has(`${p.c}|${p.heads[0] ?? ""}`) : sides.has(`${p.r}|${p.side[0] ?? ""}`))) continue; const l = by.get(at); if (l) l.push(p); else by.set(at, [p]); }
+    for (const p of s.spots) { const at = p[which]; if (mine.has(at) || !fair(p) || (which === "r" ? s.nameRows : s.nameCols).includes(at)) continue; const k = which === "r" ? p.c : p.r; if (!cross.has(k) || (units.get(which === "r" ? `c${k}` : `r${k}`) ?? "") !== (p.w[0]!.unit ?? "") || !(which === "r" ? heads.has(`${p.c}|${p.heads[0] ?? ""}`) : sides.has(`${p.r}|${p.side[0] ?? ""}`))) continue; const l = by.get(at); if (l) l.push(p); else by.set(at, [p]); }
     return [...by.values()];
   };
   const size = t.used.map((u) => Math.abs(u.p.w[0]!.v)).filter((v) => v > 0).sort((a, b) => a - b), mid = size[size.length >> 1] ?? 0, far = (l: Spot[]) => { const v = l.map((p) => Math.abs(p.w[0]!.v)).filter((x) => x > 0).sort((a, b) => a - b), m = v[v.length >> 1] ?? 0; return mid > 0 && m > 0 && size.at(-1)! < mid * 40 && (m > size.at(-1)! * 30 || m < size[0]! / 30); };

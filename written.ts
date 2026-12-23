@@ -81,11 +81,31 @@ export function written(raw: string, comma = false): Written[] {
   return out.sort((a, b) => a.at - b.at);
 }
 
+const CLOCK = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(\.\d+)?$/, SPOKEN = /^(\d{1,3})\s?(h|m)(?:(?:ou)?rs?|ins?|inutes?)?\s?(\d{1,2})\s?(m|s)(?:ins?|inutes?|ecs?|econds?)?$/i;
+/** "7:42" and "1h 20m" count minutes or hours, when the numbers copied are written that way. Nothing else in the file is read so: "14:05" is a time of day anywhere else. */
+export type Clock = "min" | "h";
+/** Which of the two a list of values is in, or nothing when they are plain numbers. */
+export function clockOf(values: string[], measure: string): Clock | undefined {
+  const v = values.map(squash).filter(Boolean); if (!v.length || v.filter((s) => CLOCK.test(s) || SPOKEN.test(s)).length < v.length * 0.6) return undefined;
+  if (/\bhours?\b|\bhrs?\b|\bh:mm|\bo'?clock\b|\btime of (?:day|night)|\b(?:sun|moon)(?:rise|set)\b|\b(?:bed|wak\w*|arriv\w*|start|finish) ?time/i.test(measure)) return "h"; if (/\bmin/i.test(measure)) return "min";
+  return v.some((s) => /:\d\d:/.test(s) || /^\d+\s?h/i.test(s)) ? "h" : "min";
+}
+export function clocked(raw: string, as: Clock): Written | null {
+  const s = squash(raw), m = CLOCK.exec(s), q = m ? null : SPOKEN.exec(s); if (!m && !q) return null; const long = m ? !!m[3] || as === "h" : q![2]!.toLowerCase() === "h";
+  const mins = m ? (long ? Number(m[1]) * 60 + Number(m[2]) + Number(m[3] ?? 0) / 60 : Number(m[1]) + (Number(m[2]) + Number(m[4] ?? 0)) / 60) : long ? Number(q![1]) * 60 + Number(q![3]) : Number(q![1]) + Number(q![3]) / 60;
+  return { v: Math.round((as === "h" ? mins / 60 : mins) * 1e4) / 1e4, dp: 2, text: s, at: 0, end: s.length };
+}
+/** "3-4" and "10 to 12" stand between their ends, and print as they were typed. */
+export function between(raw: string): Written | null { const m = /^([£$€]?)(\d+(?:\.\d+)?)\s?([%£a-zA-Z]{0,3})\s?(?:-|\u2013|to)\s?[£$€]?(\d+(?:\.\d+)?)\s?([%a-zA-Z]{0,4})$/.exec(squash(raw)); if (!m || Number(m[4]) <= Number(m[2])) return null; const dp = Math.max(m[2]!.split(".")[1]?.length ?? 0, m[4]!.split(".")[1]?.length ?? 0) + 1; return { v: Math.round(((Number(m[2]) + Number(m[4])) / 2) * 1e6) / 1e6, dp, text: squash(raw), at: 0, end: raw.length }; }
+
 const NOT_ONE = new RegExp(`^\\d{1,4}[/.-]\\d{1,2}[/.-]\\d{1,4}\\b|^\\d{1,2}(?:st|nd|rd|th)?[ -]${MONTH}\\b|^\\d{1,2}:\\d\\d\\b|^\\d+(?:\\.\\d+)?\\s?[-\\u2013]\\s?\\d+(?:\\.\\d+)?(?:\\s?[A-Za-z%]+)?$|^\\d+(?:\\.\\d+)?\\s?to\\s?\\d+(?:\\.\\d+)?`, "i");
 const LOOSE_WORD = /\b(?:of|out|from|to|and|approx|approximately|about|est|estimated|ish|per|less|more|fewer|than|under|over|above|below|or|so|c|ca|sd|se|n|p|r|e|day|days|d|hours?|mins?|minutes?|secs?|seconds?)\b\.?/gi;
 /** A cell that is a number and not a name with one in it: the number first, then any other it holds ("14 (67%)", "30/40"). Empty for words, dates and ranges. */
-export function cellNumbers(raw: string, comma = false): Written[] {
+export function cellNumbers(raw: string, comma = false, clock?: Clock): Written[] {
+  const time = clock ? clocked(raw, clock) : null; if (time) return [time];
   let s = squash(raw); if (!s || s.length > 60 || !/\d/.test(s) || NOT_ONE.test(s)) return [];
+  // "6th" is a place in a race.
+  if (/^\d{1,3}(?:st|nd|rd|th)=?$/i.test(s)) return [{ v: parseInt(s), dp: 0, text: s, at: 0, end: s.length }];
   if (/^[£$€(\u2212-]*\d{1,3}(?: \d{3})+(?:\.\d+)?\)?$/.test(s)) s = s.replace(/ (?=\d{3})/g, ",");
   const all = written(s, comma).filter((w) => /\d/.test(w.text)); if (!all.length || all.length > 4) return [];
   // Between and round the numbers there may be a unit, a mark, a word or two. More than that is a sentence or a name.

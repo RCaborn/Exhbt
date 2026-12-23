@@ -10,7 +10,7 @@ import { sentences } from "./text";
 import { meanings, Tracer, type Trace } from "./traced";
 import { measured } from "./measure";
 import { timesIn } from "./when";
-import { cellNumbers, wordNumber, written, type Written } from "./written";
+import { between, cellNumbers, clockOf, wordNumber, written, type Clock, type Written } from "./written";
 
 /**
  * Reads the model's answer and holds every number in it to the source. A number found under its own names is kept as
@@ -47,9 +47,9 @@ export function copied(raw: unknown, paper: Paper): Read {
   if (!a.rows.length) { if (a.file) miss("file", `The answer gives a view of ${a.file.table} and no rows.`); else { miss("shape", "The answer has no rows."); ask.shape = "empty"; } return done(null); }
   if (a.kind === "dates") return dated(a, paper, miss, ask, done);
 
-  const q = shaped(a, miss); if (typeof q === "string") { miss("shape", q === "units" ? "The numbers for each thing are in two units." : "There are no names over the numbers."); ask.shape = q; return done(null); }
-  const { kind, across, rows, values } = q, m = measured(a.measure), given = values.flat().filter(Boolean).length;
-  const words = [a.measure, a.title, a.finding].join(" "), T = new Tracer({ rows: rows.map((name, i) => ({ name, values: values[i]! })), across, measure: a.measure, shares: kind === "shares", mixed: kind === "cloud" }, paper.grids, paper.text, paper.facts, meanings(paper.grids, paper.text)), tr = T.all();
+  const clock = clockOf(a.rows.flatMap((r) => r.values), a.measure), q = shaped(a, miss, paper.grids.some((g) => g.comma), clock); if (typeof q === "string") { miss("shape", q === "units" ? "The numbers for each thing are in two units." : "There are no names over the numbers."); ask.shape = q; return done(null); }
+  const { kind, across, rows, values } = q, m0 = measured(a.measure), m = clock ? { name: m0.name.replace(/[\s,(]+(?:in )?(?:h:mm(?::ss)?|m{1,2}:ss|(?:hours?|mins?|minutes?)(?:(?:,| and|:)\s*(?:mins?|minutes?|secs?|seconds?)){0,2})\)?$/i, ""), tail: clock === "h" ? "hours" : "minutes" } : m0, given = values.flat().filter(Boolean).length;
+  const words = [a.measure, a.title, a.finding].join(" "), T = new Tracer({ rows: rows.map((name, i) => ({ name, values: values[i]! })), across, measure: a.measure, shares: kind === "shares", mixed: kind === "cloud", ...(clock ? { clock } : {}) }, paper.grids, paper.text, paper.facts, meanings(paper.grids, paper.text)), tr = T.all();
 
   // Each number as the source writes it.
   const lossy = (p?: Spot) => LOSSY.test(`${words} ${p ? [...p.heads, ...p.titles, ...T.sheets[p.g]!.place, p.block ?? ""].join(" ") : ""}`) || BRACKETS.test(paper.text);
@@ -100,18 +100,18 @@ const placeOf = (T: Tracer, p: Spot): Place => { const g = T.sheets[p.g]!.g; ret
 
 /** The answer as a grid: the kind that fits what was given, the names across, and every value read. */
 type Shaped = { kind: Exclude<Kind, "none" | "dates">; rows: string[]; across: string[]; values: (Written | null)[][]; /** Its one row was laid on its side. */ turned?: boolean };
-function shaped(a: Answer, miss: (id: Miss["id"], what: string) => void): Shaped | "across" | "units" {
+function shaped(a: Answer, miss: (id: Miss["id"], what: string) => void, comma: boolean, clock?: Clock): Shaped | "across" | "units" {
   let kind = a.kind as Shaped["kind"], across = a.across, rows = a.rows.map((r) => r.name), text = a.rows.map((r) => r.values); const say = (s: string) => miss("bent", s);
   // Two names given as rows and the things across.
   if (kind === "pairs" && across.length > 2 && rows.length === 2) { say("rows and names across were the wrong way round"); [rows, across, text] = [across, rows, across.map((_, j) => text.map((r) => r[j] ?? ""))]; }
   const wide = Math.max(...text.map((r) => r.length)), pct = /%|\bper ?cent/i.test(a.measure);
   // "8 of 41" in one cell is a part and its whole.
   if (kind === "shares" && wide === 1) {
-    const two = text.map((r) => { const w = written(r[0] ?? ""); return w.length > 1 && /\d\s*(?:\/|(?:out )?of)\s*(?:the\s|all\s)?\d/i.test(r[0]!) ? w.slice(0, 2) : null; });
+    const two = text.map((r) => { const w = written(r[0] ?? "", comma); return w.length > 1 && /\d\s*(?:\/|(?:out )?of)\s*(?:the\s|all\s)?\d/i.test(r[0]!) ? w.slice(0, 2) : null; });
     if (two.every(Boolean)) return { kind, rows, across: across.length === 2 ? across : [a.measure.split(/[,(]/)[0]!.trim() || "Part", a.rowsAre && !/group/i.test(a.rowsAre) ? cap(a.rowsAre) : "All"], values: two as Written[][] };
     say("shares without their wholes were read as dots"); kind = "dots";
   }
-  let values = text.map((r) => Array.from({ length: Math.max(wide, across.length) }, (_, j) => valueIn(r[j] ?? "", pct || kind !== "shares" && /%|\bper ?cent/i.test(across[j] ?? ""))));
+  let values = text.map((r) => Array.from({ length: Math.max(wide, across.length) }, (_, j) => valueIn(r[j] ?? "", comma, clock, pct || kind !== "shares" && /%|\bper ?cent/i.test(across[j] ?? ""))));
   if (kind === "shares" && values.some(([p, w]) => p?.unit === "%" && w && w.unit !== "%")) { say("the parts are percentages, so they were read as dots"); return { kind: "dots", rows, across: [], values: values.map((r) => [r[0]!]) }; }
   if (kind === "dots" && wide > 1) kind = wide === 2 ? "pairs" : "lines"; if ((kind === "pairs" || kind === "lines" || kind === "cloud" || kind === "shares") && wide === 1 && across.length < 2) { say(`${kind} with one number each were read as dots`); kind = "dots"; }
   if (kind === "dots") return { kind, rows, across: [], values: values.map((r) => [r[0] ?? null]) };
@@ -125,8 +125,8 @@ function shaped(a: Answer, miss: (id: Miss["id"], what: string) => void): Shaped
   // A point no row has a number at, when the names are all that was given.
   return { kind, rows, across, values };
 }
-const valueIn = (v: string, pct: boolean): Written | null => {
-  if (!v || isGap(v)) return null; const w = cellNumbers(v), all = w.length ? w : written(v); if (!all.length) { const n = wordNumber(v); return n === null ? null : { v: n, dp: 0, text: String(n), at: 0, end: v.length }; }
+const valueIn = (v: string, comma: boolean, clock: Clock | undefined, pct: boolean): Written | null => {
+  if (!v || isGap(v)) return null; const w = cellNumbers(v, comma, clock), all = w.length ? w : written(v, comma); if (!all.length) { const n = wordNumber(v); return n === null ? null : { v: n, dp: 0, text: String(n), at: 0, end: v.length }; }
   return (pct && all.length > 1 ? all.find((x) => x.unit === "%") : undefined) ?? all[0]!;
 };
 
@@ -169,7 +169,7 @@ function distinct(names: string[], T: Tracer): string[] {
 }
 /** The limit, when the source gives it: in the unit of the numbers, on the scale it belongs to. */
 function limitIn(a: Answer, paper: Paper, m: { unit?: string; tail?: string }, along: { unit?: string; tail?: string } | null, kind: Shaped["kind"], cells: (Cell | null)[][], miss: (id: Miss["id"], what: string) => void): Copied["limit"] {
-  if (!a.limit.value) return undefined; const w = valueIn(a.limit.value, false); if (!w) { miss("limit", `The limit "${a.limit.value}" isn't a number.`); return undefined; }
+  if (!a.limit.value) return undefined; const w = valueIn(a.limit.value, paper.grids.some((g) => g.comma), undefined, false); if (!w) { miss("limit", `The limit "${a.limit.value}" isn't a number.`); return undefined; }
   const same = (x: Written) => Math.abs(Math.abs(x.v) - Math.abs(w.v)) < 1e-9, there = sentences(paper.text).some((s) => written(s.text).some(same)) || written(paper.text).some(same) || paper.grids.some((g) => g.cells.some((r) => r.some((c) => cellNumbers(c, g.comma).some(same)))) || paper.facts.some((f) => Math.abs(f.value - w.v) < 1e-9);
   if (!there) { miss("limit", `The limit ${w.text} isn't in the source.`); return undefined; }
   const fits = (u?: string) => !w.unit || !u ? null : unitFactor(w.unit, u) !== null || normaliseUnit(w.unit) === normaliseUnit(u), l = cells.flat().filter((c): c is Cell => !!c).map((c) => c.v), lo = Math.min(...l), hi = Math.max(...l), span = hi - lo || Math.abs(hi) || 1;
@@ -186,11 +186,13 @@ function sourceOf(tr: Trace[][], paper: Paper): Source {
 /* Dates --------------------------------------------------------------------------------------- */
 
 const MONTHS = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
-const DATE = new RegExp(`\\b\\d{4}-\\d\\d-\\d\\d\\b|\\b\\d{1,2}[/.]\\d{1,2}[/.]\\d{2,4}\\b|\\b(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?)?${MONTHS}\\.?,?\\s+\\d{4}\\b|\\b${MONTHS}\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4}\\b|(?<![\\d,.£$€-])(?:1[0-9]|20)\\d\\d(?![\\d,]|\\.\\d)`, "gi");
+const DATE = new RegExp(`\\b\\d{4}-\\d\\d-\\d\\d\\b|\\b\\d{1,2}[/.]\\d{1,2}[/.]\\d{2,4}\\b|\\b(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?)?${MONTHS}\\.?,?\\s+\\d{4}\\b|\\b${MONTHS}\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4}\\b|\\bAD\\s?\\d{2,4}\\b|\\b\\d{2,4}\\s?(?:AD|CE)\\b|(?<![\\d,.£$€-])(?:1[0-9]|20)\\d\\d(?![\\d,]|\\.\\d)`, "gi");
 type Day = { d: number; grain: Grain; text: string };
+/** The first of January, for a year too early for the reader's own dates. */
+const yearDay = (y: number): { d: number; grain: Grain } => { const t = new Date(0); t.setUTCFullYear(y, 0, 1); return { d: t.getTime() / 864e5, grain: "year" }; };
 /** A date as people write it, with "of", a comma or the month first put in order. */
 function dayIn(raw: string): Day | null {
-  const s = squash(raw).replace(/^(?:c\.?|ca\.?|circa|about|around|in|by|early|late|mid)[\s-]*/i, ""), t = s.replace(/(\d)(?:st|nd|rd|th)\b/gi, "$1").replace(/\bof\b/gi, " ").replace(/,/g, " "), first = new RegExp(`^(${MONTHS})\\s+(\\d{1,2})\\s+(\\d{4})$`, "i").exec(squash(t)), d = parseDay(first ? `${first[2]} ${first[1]} ${first[3]}` : squash(t).replace(/^(1[0-3]\d\d)$/, "$1"));
+  const s = squash(raw).replace(/^(?:c\.?|ca\.?|circa|about|around|in|by|early|late|mid)[\s-]*/i, ""), t = s.replace(/(\d)(?:st|nd|rd|th)\b/gi, "$1").replace(/\bof\b/gi, " ").replace(/,/g, " "), first = new RegExp(`^(${MONTHS})\\s+(\\d{1,2})\\s+(\\d{4})$`, "i").exec(squash(t)), old = /^(?:AD\s?(\d{2,4})|(\d{2,4})\s?(?:AD|CE)|(1[0-3]\d\d))$/i.exec(squash(t)), d = old ? yearDay(Number(old[1] ?? old[2] ?? old[3])) : parseDay(first ? `${first[2]} ${first[1]} ${first[3]}` : squash(t));
   if (d) return { ...d, text: squash(raw) }; const span = new RegExp(DATE.source, "i").exec(s); return span && span[0].length < s.length ? (() => { const x = dayIn(span[0]); return x ? { ...x, text: squash(raw) } : null; })() : null;
 }
 const FINE: Record<Grain, number> = { year: 0, quarter: 1, month: 2, day: 3, time: 4 };
