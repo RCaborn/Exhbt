@@ -145,6 +145,8 @@ export type ExhbtRecord = {
   confirmedAt: string | null;
   publishedAt: string | null;
   updatedAt: string;
+  /** The day it was made. Nothing changes it. */
+  createdAt: string;
   /** The team project this was made from, for a teammate's own exhbt (decision 0013). Null otherwise. */
   teamOf?: string | null;
   /** Left off the at-a-glance page by the person. Still live at its own link (decision 0014). Absent means false. */
@@ -2174,7 +2176,7 @@ const publishable = (stored: ExhbtDoc): boolean => {
   return validateForPublish(doc).length === 0 && ((doc as { unverified?: string[] }).unverified ?? []).length === 0;
 };
 
-const EXHBT_COLS = "id, user_id, blocks, published_blocks, status, public_slug, position, confirmed_at, published_at, updated_at, team_of, hidden_on_portfolio";
+const EXHBT_COLS = "id, user_id, blocks, published_blocks, status, public_slug, position, confirmed_at, published_at, updated_at, created_at, team_of, hidden_on_portfolio";
 type ExhbtRow = {
   id: string;
   user_id: string;
@@ -2186,6 +2188,7 @@ type ExhbtRow = {
   confirmed_at: string | null;
   published_at: string | null;
   updated_at: string;
+  created_at: string;
   team_of: string | null;
   hidden_on_portfolio: boolean | null;
 };
@@ -2204,6 +2207,7 @@ const fromExhbtRow = (r: ExhbtRow): ExhbtRecord => ({
   confirmedAt: r.confirmed_at,
   publishedAt: r.published_at,
   updatedAt: r.updated_at,
+  createdAt: r.created_at,
   teamOf: r.team_of ?? null,
   hiddenOnPortfolio: Boolean(r.hidden_on_portfolio),
 });
@@ -2638,6 +2642,7 @@ function memoryStore(): Store {
       doc = await ownDocOnly(doc, userId);
       const id = crypto.randomUUID();
       const mine = [...m.exhbts.values()].filter((e) => e.userId === userId);
+      const now = new Date().toISOString();
       m.exhbts.set(id, {
         id,
         userId,
@@ -2648,7 +2653,8 @@ function memoryStore(): Store {
         position: mine.length ? Math.max(...mine.map((e) => e.position)) + 1 : 0,
         confirmedAt: null,
         publishedAt: null,
-        updatedAt: new Date().toISOString(),
+        updatedAt: now,
+        createdAt: now,
         teamOf: opts?.teamOf ?? null,
         hiddenOnPortfolio: false,
       });

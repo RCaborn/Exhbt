@@ -155,6 +155,7 @@ test.describe("Layout rules", () => {
       confirmedAt: null,
       publishedAt: null,
       updatedAt: "2026-11-13T00:00:00Z",
+      createdAt: "2026-11-13T00:00:00Z",
       ...over,
     });
     const list = [rec("a", 0), rec("b", 1, { hiddenOnPortfolio: true }), rec("c", 2), rec("d", 3, { status: "draft", published: null, slug: null })];
