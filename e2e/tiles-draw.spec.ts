@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { TileProject, WallTheme } from "../components/portfolio/tiles/tile-ctx";
 import { drawTile } from "../components/portfolio/tiles/tile-graph";
@@ -14,7 +16,7 @@ import { tileOf } from "../lib/tiles/tile";
 import { tileDocs } from "./fixtures/tiles/pages";
 import { WORK } from "./fixtures/tiles/work";
 import { dirs, filesOf, is } from "./graphs";
-import { reached, wayTo } from "./imports";
+import { reached, ROOT, wayTo } from "./imports";
 
 /*
  * A tile's graph and the line into it (decision 0050), without a page: every sample graph at every place a tile can
@@ -142,10 +144,35 @@ test("each theme's part of the stylesheet speaks of that theme alone, and no blu
   expect(WALL_CSS + THEMES.map((t) => wallCss(t.id as NewThemeId)).join("")).not.toMatch(/backdrop-filter|blur\(/);
 });
 
-test("nothing that draws a graph is sent to a browser until a hand is on one", () => {
-  const engine = /^(components\/graphs\/draw\/(?!css\.ts)|components\/portfolio\/tiles\/(tile-graph|feel)\.tsx?$)/;
-  for (const entry of ["components/portfolio/tiles/ReadGraph.tsx", "components/portfolio/tiles/Soon.tsx", "components/portfolio-editor/PortfolioEditor.tsx"]) {
-    const from = reached(entry);
-    expect([...from.keys()].filter((f) => engine.test(f)).map((f) => wayTo(from, f)), entry).toEqual([]);
-  }
+const ENGINE = /^(components\/graphs\/draw\/(?!css\.ts)|components\/graphs\/drawn\.ts|components\/portfolio\/tiles\/(tile-graph|feel|Soon)\.tsx?$)/;
+const isBrowsers = (file: string) => /^\s*"use client"/m.test(readFileSync(path.join(ROOT, file), "utf8").slice(0, 400));
+/** The browser files a page's own code names. Next sends every one of them, and all it imports, whichever the page draws. */
+function sentWith(page: string): string[] {
+  const seen = new Set([page]);
+  const sent: string[] = [];
+  for (const file of seen)
+    for (const [next, by] of reached(file)) {
+      if (by !== file || seen.has(next)) continue;
+      if (isBrowsers(next)) sent.push(next);
+      else seen.add(next);
+    }
+  return [...new Set(sent)];
+}
+
+for (const page of ["app/(portfolio)/p/[username]/page.tsx", "app/(portfolio)/p/[username]/[slug]/page.tsx", "app/(marketing)/page.tsx", "app/(app)/job-links/[id]/preview/page.tsx"])
+  test(`${page}: no visitor is sent what draws a graph, whatever the look`, () => {
+    const sent = sentWith(page);
+    expect(sent, "the tiles were followed").toContain("components/portfolio/tiles/ReadGraph.tsx");
+    for (const entry of sent) {
+      const from = reached(entry);
+      // GraphFeel.tsx is the project page's own, and asks for the engine by `import()` as ReadGraph.tsx does.
+      expect([...from.keys()].filter((f) => ENGINE.test(f)).map((f) => wayTo(from, f)), entry).toEqual([]);
+    }
+  });
+
+test("the editor is not sent the engine with its own code", () => {
+  const from = reached("components/portfolio-editor/PortfolioEditor.tsx");
+  expect([...from.keys()].filter((f) => ENGINE.test(f)).map((f) => wayTo(from, f))).toEqual([]);
+  // And a browser that draws a new theme has the one that fetches it, by the only file that may name it.
+  expect([...reached("components/portfolio/themes/themed.ts").keys()]).toContain("components/portfolio/tiles/Soon.tsx");
 });
