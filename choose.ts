@@ -384,10 +384,11 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   const log: ("x" | "y")[] = v.form === "shares" || v.form === "dated" ? [] : [...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []), ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : [])];
   const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(c.from && c.from === v.x) && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : guide?.where && lineWithout(m, v) ? [`${cap(rowSaid(t, farRow(m, v)!.row))} is left out of the line.`] : [])];
   notes.push(...missing(t, v, notes));
-  // "51 pupils in 3 groups": the drawn counts add up to it, or the sentence that says so goes with the graph.
-  const inside = each ? each.holds : t.holds, everyone = v.small && inside && inside.n > t.n ? inside : undefined, adds = !!everyone && ys.some((c) => !!c.num && rows.reduce((a, i) => a + (c.num![i] || 0), 0) === everyone.n);
+  // "51 pupils in 3 groups": the drawn counts add up to it, the column it comes from goes with the rows undrawn, or the sentence that says so goes with the graph.
+  const size = each?.holds?.col, sum = (c: Col) => rows.reduce((a, i) => a + (c.num?.[i] || 0), 0), inside = each ? size && { n: sum(size), what: each.holds!.what } : t.holds, everyone = v.small && inside && inside.n > t.n ? inside : undefined, adds = !!everyone && (!!size || ys.some((c) => !!c.num && sum(c) === everyone.n));
   const says = everyone && !adds ? m.said.find((s) => s.value === everyone.n && s.where.some((q) => q.text.toLowerCase().includes(everyone.what))) : undefined; if (says) state(says);
   const holds = everyone && (adds || says) ? `${plainNumber(everyone.n, 0)} ${many(everyone.what)}` : undefined;
+  if (holds && size && !cols.includes(size)) data = plot(rows, [...cols, size], v);
   // A small graph that would draw the same picture again adds nothing.
   const pic = (form: string, xs: (string | undefined)[], g?: string) => `${form}|${xs.filter(Boolean).join()}|${g ?? ""}`, seen = new Set([pic(v.form === "nothing" && !v.x ? "marks" : v.form, [v.x, ...v.y], v.by)]);
   const panels = new Set([`${v.form}|${[v.x, ...v.y, v.by].filter((q): q is string => !!q).sort().join()}`]);

@@ -113,6 +113,8 @@ for (const c of OTHER) {
 }
 
 // The words by themselves.
+// The total of a group of people comes from a column that goes with the rows, or the server has nothing to add up.
+{ const c = the("wrong-noun"), q = draw9(await load9(c), c.answer), d = q.o.graph?.data; is("wrong-noun: the column its total comes from goes with the rows", q.r?.holds === "54 members" && !!d?.cols.some((k) => k.v?.reduce<number>((a, v) => a + (v ?? 0), 0) === 54), JSON.stringify(d)); }
 is("a cause is softened to what came after", softened("The course made our gardeners grow more") === "Our gardeners grew more after the course", String(softened("The course made our gardeners grow more")));
 is("a number comes off the end of a title", withoutNumber("Kiln B overtook Kiln A, reaching {S1}") === "Kiln B overtook Kiln A", String(withoutNumber("Kiln B overtook Kiln A, reaching {S1}")));
 is("a title that is only its number isn't cut down", !withoutNumber("The kitchen used {S1} litres"), String(withoutNumber("The kitchen used {S1} litres")));
