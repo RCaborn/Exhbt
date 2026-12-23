@@ -162,6 +162,20 @@ test("a file that is no use says why, in its own row, and the good one goes on",
   await expect(heading(page, /link/i)).toBeVisible();
 });
 
+test("when the PDF reader doesn't load, a report isn't called a scan: it is tried again, then it says so", async ({ page, context }) => {
+  let fails = 1;
+  await context.route(/unpdf/, (route) => (fails-- > 0 ? route.abort() : route.continue()));
+  await openOn(page, atWork());
+  await pick(page, REPORT);
+  await expect(row(page, "report-with-chart.pdf")).toHaveAttribute("data-status", "ready");
+  expect(fails, "it was asked for again").toBeLessThan(0);
+  await page.reload();
+  await expect(page.locator(".start[data-ready]")).toBeAttached();
+  fails = 100;
+  await pick(page, { name: "Second.pdf", mimeType: "application/pdf", buffer: makePdf([WORDS]) });
+  await expect(row(page, "Second.pdf")).toContainText("Our file reader didn’t load. Check your connection, then remove this file and add it again.", { timeout: 30_000 });
+});
+
 test("nothing that can be read is said over the buttons", async ({ page }) => {
   await openOn(page, atWork());
   await pick(page, ["clip.mp4", "song.mp3"].map((name) => ({ name, mimeType: "video/mp4", buffer: Buffer.from("x") })));

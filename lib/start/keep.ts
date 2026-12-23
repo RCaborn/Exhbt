@@ -88,6 +88,9 @@ export type Keep<S> = {
   holds: (fileIds: string[]) => Promise<boolean>;
 };
 
+/** The same answers are written again after this long, so that a copy still in use doesn't grow old. */
+const FRESH_MS = 3_600_000;
+
 /** `owner`: the signed-in account's id, or null. */
 export function openKeep<S>(clean: (raw: unknown) => S | null, owner: string | null): Keep<S> {
   const tab = Math.random().toString(36).slice(2);
@@ -139,6 +142,12 @@ export function openKeep<S>(clean: (raw: unknown) => S | null, owner: string | n
           return "failed";
         }
         return (stopped = "cleared");
+      }
+      // The answers it already holds: a tab that was only opened, or is waiting on another one's build, hasn't carried on.
+      if (c && Date.now() - c.at < FRESH_MS && c.owner === (owner ?? c.owner) && JSON.stringify(c.state) === JSON.stringify(clean(state))) {
+        behind = false;
+        mine = c.at;
+        return "kept";
       }
       return put(state, c);
     },

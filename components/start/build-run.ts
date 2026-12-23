@@ -228,6 +228,8 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
         const h = await lookForFigure(all, held);
         hunt = null;
         const { figure, news } = await h.settle(project!.id, project!.format);
+        // Drawing it holds a slow phone up, so the dots land first.
+        if (figure) await desk.settled();
         const cut = figure && (await cutOf(figure, all, held).catch(() => null));
         if (cut) desk.mark({ cut });
         if (news === "failed") count({ name: "build_failed", step: "figure" });

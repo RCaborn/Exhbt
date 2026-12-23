@@ -112,7 +112,7 @@ function Add({ screen, s, look, stage }: ScreenProps) {
           <FileRow key={f.id} f={f} desk={desk} signedIn={s.who.signedIn} />
         ))}
         {shown.length < rows.length && (
-          <li className="start-more">
+          <li className="start-another">
             <button type="button" className="start-link" onClick={() => setAll(true)}>
               {rows.length - shown.length} more
             </button>

@@ -10,9 +10,6 @@
 .start .start-hint + .start-hint {
   margin-top: 4px;
 }
-.start .start-after {
-  margin-top: 10px;
-}
 .start .start-files {
   display: grid;
   gap: 8px;
@@ -98,11 +95,11 @@
 .start .start-consent p {
   margin-bottom: 8px;
 }
-.start .start-more {
+.start .start-another {
   display: flex;
   justify-content: center;
 }
-.start .start-more .start-link {
+.start .start-another .start-link {
   width: 100%;
   min-height: 44px;
 }

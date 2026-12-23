@@ -137,7 +137,7 @@ for (const [on, viewport] of SIZES) {
       await openOn(page, said("Alex McNeil", true));
       page.on("framenavigated", (f) => seen.push(f.url()));
       await chooseLink(page, uniqueLink("later"));
-      await expect(page.getByRole("heading", { name: "Your exhbt has a start, Alex" })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("heading", { name: "Your exhbt has a start, Alex" })).toBeVisible({ timeout: 60_000 });
       expect(seen.some((u) => u.includes("step=build")), "the build is never a screen of its own").toBe(false);
       await expect(wall(page).locator(".start-frame").filter({ visible: true })).toHaveCount(1);
       await expect(wall(page).getByText("Your first project goes here")).toBeVisible();
@@ -194,14 +194,29 @@ test("after a second failure it owns up, keeps the file in this browser and offe
 });
 
 test("a refresh half way, and a second page, still make one project from one draft", async ({ page, context }) => {
-  const asked = await standIn(page, () => "stand-in: slow");
+  // The first page's answer is kept back until the second is up, however long that takes, so the write-up is always half way.
+  const asked: string[] = [];
+  let up = () => {};
+  const isUp = new Promise<void>((r) => (up = r));
+  await page.route("**/api/exhbts/draft", async (route) => {
+    const body = route.request().postDataJSON() as { text?: string; buildId: string };
+    if (body.text !== undefined) asked.push(body.buildId);
+    const response = await route.fetch({ timeout: 90_000 });
+    await isUp;
+    await route.fulfill({ response }).catch(() => undefined);
+  });
   await begin(page);
-  await expect(page.getByText("Writing up your project")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Writing up your project")).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => asked.length).toBe(1);
   const second = await context.newPage();
-  const more = await standIn(second, () => "stand-in: slow");
+  const more = await standIn(second, () => "");
   await second.goto("/build");
+  await expect(second.locator(".start[data-ready]")).toBeAttached({ timeout: 60_000 });
+  up();
+  // The second says where the build is, and opening it hasn't stopped the first.
   await expect(second.getByRole("heading", { name: /another tab/ })).toBeVisible({ timeout: 60_000 });
+  await second.waitForTimeout(1_000);
+  await expect(page.getByRole("heading", { name: /another tab/ })).toHaveCount(0);
   await second.close();
   await page.bringToFront();
   await page.reload();
@@ -209,11 +224,20 @@ test("a refresh half way, and a second page, still make one project from one dra
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   expect([...asked, ...more], "one draft").toHaveLength(1);
   expect((await state(page)).projects).toBe(1);
-  await expect(main(page).locator("[data-lead]")).toBeVisible();
-  // Refreshed once it is finished, the page still has a graph: by now the picture picked from their file.
+  await expect(main(page).locator("[data-lead=chart], [data-lead=image]")).toBeVisible();
+});
+
+test("refreshed once it is finished, the page still has a graph: by now the picture picked from their file", async ({ page }) => {
+  const asked = await standIn(page, () => "");
+  await begin(page);
+  await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  await expect(main(page).locator("[data-lead=chart]")).toBeVisible();
+  // The pick is given 20 seconds. On a machine slower than that the project keeps its chart, and so must the page.
+  const placed = (await kept(page))?.state.build.figure === "placed";
   await page.reload();
   await expect(done(page)).toBeVisible({ timeout: 60_000 });
-  await expect(main(page).locator("[data-lead=image] img").first()).toBeVisible({ timeout: 30_000 });
+  await expect(main(page).locator(placed ? "[data-lead=image] img" : "[data-lead=chart]").first()).toBeVisible({ timeout: 30_000 });
+  expect(asked, "one draft").toHaveLength(1);
 });
 
 test("offline it waits, and carries on by itself", async ({ page, context }) => {

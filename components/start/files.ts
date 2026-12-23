@@ -152,7 +152,7 @@ function createDesk(stage: Stage) {
       return;
     }
     if (got.status === "error") {
-      stage.store.dispatch({ do: "file-bad", id, why: /much text/i.test(got.error) ? "We found hardly any words in this file." : curly(whyUnread(file.name, got.error)) });
+      stage.store.dispatch({ do: "file-bad", id, why: got.unloaded ? "Our file reader didn’t load. Check your connection, then remove this file and add it again." : /much text/i.test(got.error) ? "We found hardly any words in this file." : curly(whyUnread(file.name, got.error)) });
       return;
     }
     const words = countWords(got.text);
@@ -160,8 +160,9 @@ function createDesk(stage: Stage) {
       stage.store.dispatch({ do: "file-bad", id, why: "There are no words in this file." });
       return;
     }
-    patch(id, { text: got.text, pages: got.pages, numbers: got.numbers });
+    patch(id, { text: got.text, pages: got.pages, numbers: got.numbers, ...faced(got) });
     void putKept("texts", id, got.text);
+    if (got.face) void putKept("thumbs", id, got.face.picture);
     // The page is drawn before the row says it is read, so the piece falls onto their page whole.
     if (leadOf({ files: stage.get().files.map((f) => (f.id === id ? { ...f, status: "ready" as const } : f)) })?.id === id) await drawFace(id);
     if (has(id)) stage.dispatch({ do: "file-read", id, counts: { words, pages: got.pages, visuals: 0 } }, document.querySelector(`[data-file="${id}"]`));
@@ -307,7 +308,7 @@ function createDesk(stage: Stage) {
       papers.set(SAMPLE.id, blank(file));
       const got = await read(file, () => {});
       if (sample !== "reading" || got.status !== "ready") throw new Error("not read");
-      patch(SAMPLE.id, { text: got.text, pages: got.pages, numbers: got.numbers });
+      patch(SAMPLE.id, { text: got.text, pages: got.pages, numbers: got.numbers, ...faced(got) });
       await drawFace(SAMPLE.id);
       sample = "on";
       tell();
@@ -414,6 +415,10 @@ function createDesk(stage: Stage) {
     },
   };
 }
+
+/** The first page, when the reader drew it as well. */
+const faced = ({ face, numbers }: Extract<FileWords, { status: "ready" }>): Partial<Paper> =>
+  face ? { face: { url: URL.createObjectURL(face.picture), ratio: face.ratio, page: numbers[0] ?? null } } : {};
 
 /** A figure cut from their own page, as it can be shown before the server has been asked for it. */
 export type Cut = { url: string; alt: string; ratio: number };

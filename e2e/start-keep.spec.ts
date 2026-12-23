@@ -144,6 +144,18 @@ test("two tabs: the newer one stops the older, which writes nothing until Use th
   expect(await page.evaluate(() => localStorage.getItem("exhbt-build-v1"))).toBeNull();
 });
 
+test("a tab that was only opened, and writes back the answers it found, doesn't stop the one at work", async ({ page, context }) => {
+  await open(page);
+  await write(page, "Priya");
+  const other = await context.newPage();
+  await open(other);
+  expect(await read(other)).toBe("Priya");
+  expect(await other.evaluate(() => window.k.write({ name: "Priya" } as State))).toBe("kept");
+  expect(await page.evaluate(() => window.k.write({ name: "Priya S" } as State))).toBe("kept");
+  expect(await other.evaluate(() => window.k.write({ name: "Priya" } as State))).toBe("moved");
+  await other.close();
+});
+
 test("the clock going back doesn't let an older tab win", async ({ page, context }) => {
   await open(page);
   await write(page, "First");

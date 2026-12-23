@@ -240,7 +240,7 @@ test.describe("a draft with a buildId", () => {
     const first = await draft(me, { buildId });
     expect(first.status()).toBe(200);
     const made = (await first.json()) as StartDraft;
-    expect(Object.keys(made).sort()).toEqual(["format", "formatReason", "home", "id", "numbers", "unverified"]);
+    expect(Object.keys(made).sort()).toEqual(["format", "formatReason", "home", "id", "numbers", "unverified", "work"]);
     expect(made.home).toMatchObject({ id: made.id, checked: false });
     expect(made.numbers.flagged).toBe(made.unverified.length);
     expect(made.numbers.found).toBeGreaterThanOrEqual(made.numbers.flagged);
