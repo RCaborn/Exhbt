@@ -198,9 +198,10 @@ function useGoogle(s: StartState, stage: Stage) {
   return { offered, going, go };
 }
 
-function Sent({ look, stage }: ScreenProps) {
+function Sent({ s, look, stage }: ScreenProps) {
   const [again, setAgain] = useState(false);
   const { devLink } = mailOf(stage);
+  const given = !hasWork(s) ? "are" : s.files.length > 1 ? "and files are" : "and file are";
   const { run } = useOnline(stage, "sent");
   useEffect(() => {
     if (!again) return;
@@ -226,7 +227,7 @@ function Sent({ look, stage }: ScreenProps) {
         { label: "Use a different email", onClick: stage.back },
       ]}
     >
-      <p className="start-hint">Open it on this device, in this browser. Your answers and file are kept here, and nowhere else.</p>
+      <p className="start-hint">Open it on this device, in this browser. Your answers {given} kept here, and nowhere else.</p>
       {devLink && (
         <p className="start-small start-after">
           Development only: <a href={devLink} className="link">open the link</a>

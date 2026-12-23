@@ -26,6 +26,8 @@
   flex: none;
   display: block;
   min-width: 4px;
+  /* A field sets its words a pixel lower than the host beside it. */
+  margin-bottom: 1px;
 }
 .start-addr .astryx-field {
   display: block;
@@ -142,6 +144,12 @@
   width: 100%;
   height: 52px;
   min-height: 52px;
+  border-color: transparent;
+  background: linear-gradient(rgb(255 255 255 / 0.86), rgb(255 255 255 / 0.6));
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    inset 0 2px 2px #fff,
+    0 6px 12px -8px rgb(14 15 18 / 0.35);
   font-size: 16px;
 }
 .start-agree {
@@ -151,6 +159,7 @@
 /* ── Their address, on the page ─────────────────────────────────────────────────────────────────────────── */
 .start-address-pill {
   display: flex;
+  width: 100%;
 }
 .start-address-pill span {
   overflow: hidden;
@@ -250,8 +259,17 @@
     min-height: 22px;
     margin-top: 8px;
   }
-  .start-link-more {
+  /* No room for everything: what is said last can go, and the field that is wrong can't. */
+  .start-link-more,
+  .start-mid:has(.start-addr[data-two]) .start-link-said[data-said="free"] + .start-names,
+  .start-stack:has(#start-email[aria-invalid="true"]) .start-google,
+  .start-mid:has(#start-email[aria-invalid="true"]) #start-keeps {
     display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .start-link-said[data-long="open"] {
+    min-height: 44px;
   }
 }
 @media (forced-colors: active) {

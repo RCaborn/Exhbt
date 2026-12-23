@@ -47,33 +47,6 @@ for (const [k, w, h] of [["p", 390, 844], ["l", 1280, 800], ["s", 360, 640], ["r
     const c = await browser.newContext({ baseURL, viewport: { width: w, height: h } }); await switchOn(c);
     const q = await c.newPage(); await q.goto(href); await expect(q.locator(".start[data-ready]")).toBeAttached({ timeout: 60_000 }); await pic(q, `${k}-12-elsewhere`); await c.close();
   });
-test("where the address goes", async ({ page }, info) => {
-  test.setTimeout(200_000);
-  await page.setExtraHTTPHeaders(connection(info));
-  await switchOn(page.context());
-  await page.addInitScript(() => {
-    const o = history.replaceState;
-    History.prototype.replaceState = function (...a) { console.log("REPLACE", String(a[2]), JSON.stringify(Object.keys(a[0] ?? {}))); return o.apply(this, a as never); };
-  });
-  page.on("console", (m) => console.log("SAID", m.text().slice(0, 200)));
-  await openOn(page, answersWith("alexmcneil"));
-  await page.evaluate(() => { const f = document.createElement("form"); f.method = "post"; f.action = "/auth/google"; f.innerHTML = '<input name="next" value="/build?step=make">'; document.body.append(f); f.submit(); });
-  await expect(page.locator("#start-problem")).toBeVisible({ timeout: 60_000 });
-  for (let i = 0; i < 5; i++) { console.log("AT", await page.evaluate(() => location.href)); await page.waitForTimeout(500); }
-  page.on("request", (r) => r.isNavigationRequest() && console.log("NAV", r.method(), r.url()));
-  await page.reload();
-  await expect(page.locator(".start[data-ready]")).toBeAttached({ timeout: 60_000 });
-  console.log("AFTER", page.url(), await page.locator("#start-problem").allInnerTexts());
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openOn(page, answers());
-  await open(page, "/build?step=studying");
-  await page.locator("#start-subject").fill("Civil and Environmental Engineering");
-  await page.locator("[data-choice=year-finished]").click();
-  await page.waitForTimeout(600);
-  console.log("YEARS", await page.locator(".start-years .start-chip").evaluateAll((all) => JSON.stringify(all.map((e) => [e.getBoundingClientRect().width, e.getBoundingClientRect().height, getComputedStyle(e).minHeight, getComputedStyle(e).scale]))), await page.locator(".start").evaluate((e) => [...e.attributes].map((a) => `${a.name}=${a.value}`).join(" ")));
-  await page.waitForTimeout(1500);
-  console.log("YEARS", await page.locator(".start-years .start-chip").evaluateAll((all) => JSON.stringify(all.map((e) => [e.getBoundingClientRect().width, e.getBoundingClientRect().height]))));
-});
 test("what the script weighs and how the frames run", async ({ page }, info) => {
   test.setTimeout(200_000);
   await page.setViewportSize({ width: 360, height: 640 });
@@ -87,4 +60,30 @@ test("what the script weighs and how the frames run", async ({ page }, info) => 
   const frames = () => page.evaluate(() => { const w = window as unknown as { f: number[] }; w.f = []; let last = performance.now(); const go = (t: number) => { w.f.push(Math.round(t - last)); last = t; if (w.f.length < 60) requestAnimationFrame(go); }; requestAnimationFrame(go); });
   await frames(); await go(page).click(); await page.waitForTimeout(1500);
   console.log("FRAMES flight", await page.evaluate(() => JSON.stringify((window as unknown as { f: number[] }).f)));
+});
+
+test("weight", async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await switchOn(page.context());
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.enable");
+  const js = new Map<string, string>(); let n = 0, raw = 0, files = 0;
+  cdp.on("Network.responseReceived", (e) => { if (/\.js(\?|$)/.test(e.response.url)) js.set(e.requestId, e.response.url); });
+  cdp.on("Network.dataReceived", (e) => { if (js.has(e.requestId)) raw += e.dataLength; });
+  cdp.on("Network.loadingFinished", (e) => { if (js.has(e.requestId)) { n += e.encodedDataLength; files++; } });
+  for (const path of ["/build", "/login/new", "/build?step=name"]) {
+    n = raw = files = 0;
+    await page.goto(path); await page.waitForTimeout(4000);
+    console.log("WEIGHT", path, `${files} files`, `${n} sent`, `${raw} whole`);
+  }
+  await openOn(page, answers()); await page.waitForTimeout(3000);
+  const cdp2 = await page.context().newCDPSession(page);
+  await cdp2.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.evaluate(() => { const w = window as unknown as { k: number[] }; w.k = []; addEventListener("keydown", () => { const t = performance.now(); requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = () => w.k.push(Math.round(performance.now() - t)); c.port2.postMessage(0); }); }, true); });
+  await field(page).click(); await page.keyboard.type("-of-leeds", { delay: 130 }); await page.waitForTimeout(900);
+  console.log("KEYS link", await page.evaluate(() => JSON.stringify((window as unknown as { k: number[] }).k.splice(0))));
+  await go(page).click(); await expect(page.locator("#start-email")).toBeVisible(); await page.waitForTimeout(900);
+  await page.locator("#start-email").click(); await page.keyboard.type("alex@example.com", { delay: 130 }); await page.waitForTimeout(600);
+  console.log("KEYS email", await page.evaluate(() => JSON.stringify((window as unknown as { k: number[] }).k)));
 });

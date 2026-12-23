@@ -25,7 +25,7 @@ const TIGHT = 0.025;
 const widthOf = (text: string, px: number) => {
   if (!gauge) return 0;
   gauge.font = `600 ${px}px "Bricolage Grotesque Variable", sans-serif`;
-  return gauge.measureText(text).width - text.length * px * TIGHT + 3;
+  return gauge.measureText(text).width - text.length * px * TIGHT + 2;
 };
 /** Its size where there is room for it. A laptop's sheet is narrower than a tablet's. */
 const baseSize = () => {
@@ -286,8 +286,8 @@ export function Link({ screen, s, look, stage }: ScreenProps) {
     >
       <AddressField label={q} value={s.link} onType={asking ? type : () => {}} wrong={!!problem} />
       {!problem && asking && (
-        <p id="start-link-said" className="start-link-said" data-said={said.state} data-long={said.more || (said.state === "wait" && !opened) ? "" : undefined}>
-          {said.state === "wait" && <Spinner size="lg" shade="subtle" aria-hidden />}
+        <p id="start-link-said" className="start-link-said" data-said={said.state} data-long={said.more || (said.state === "wait" && !opened) ? (stage.known.paymentsOpen ? "open" : "") : undefined}>
+          {said.state === "wait" && <Spinner size="md" shade="subtle" aria-hidden />}
           {(said.state === "free" || said.state === "yours") && <JadeTick key={s.link} />}
           <span>
             <b>{said.line}</b>

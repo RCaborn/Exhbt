@@ -71,7 +71,7 @@ for (const [on, viewport] of SIZES) {
 
       const to = uniqueEmail("start-account");
       await send(page, to);
-      await expect(page.getByText("Open it on this device, in this browser. Your answers and file are kept here, and nowhere else.")).toBeVisible();
+      await expect(page.getByText("Open it on this device, in this browser. Your answers are kept here, and nowhere else.")).toBeVisible();
       await expect(go(page)).toHaveCount(0);
       await fits(page, "the email has gone");
       await axe(page, "the email has gone");
@@ -173,7 +173,7 @@ test.describe("Google", () => {
     // Said once.
     await page.reload();
     await expect(heading(page, `Keep ${link}.exhbt.co.uk`)).toBeVisible();
-    await expect(problem(page)).toHaveCount(0);
+    await expect(problem(page)).toHaveText("");
   });
 
   test("it isn't offered where the answers can't be kept to come back to", async ({ page }) => {

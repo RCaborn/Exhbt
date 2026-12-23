@@ -75,6 +75,7 @@ test("before the account only the link and the visit are sent, and nothing they 
   await page.locator("#start-email").fill(to);
   await go(page).click();
   await expect(heading(page, "Open the link we emailed you")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Your answers and file are kept here, and nowhere else.")).toBeVisible();
   await page.waitForTimeout(500);
   expect(emailed).toBe(1);
   expect(sent).toEqual([]);
