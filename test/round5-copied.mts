@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { again5 } from "../again5";
 import { copied, type Read } from "../copied";
 import { paperOf, type Paper } from "../paper";
+import { unitFactor } from "../num";
 import { PLOT_LIMITS } from "../recipe";
 import { readAll } from "../read-all";
 import { dirs, filesOf, nameOf } from "../run-samples.mts";
@@ -17,6 +18,8 @@ import { is, end } from "./ok";
 const here = dirname(fileURLToPath(import.meta.url)), night = join(here, "../../.."), SETS = ["graphs/samples", "fresh/samples", "fresh2/samples", "fresh3/samples"].map((d) => join(night, d));
 const HAIKU: Record<string, Ans> = JSON.parse(readFileSync(join(here, "haiku48.json"), "utf8"));
 const size = (s: string) => s.split(/\s+/).filter(Boolean).length, val = (v: string) => cellNumbers(v)[0]?.v ?? written(v)[0]?.v ?? NaN, near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+/** What a typed number is worth on the graph's own scale: "39p" is 0.39 of a pound. */
+const worth = (t: string, comma: boolean, unit?: string) => { const w = cellNumbers(t, comma)[0]; return Math.abs((w?.v ?? val(t)) * (unitFactor(w?.unit, unit) ?? 1)); };
 type Set1 = { id: string; a: Ans; paper: Paper; left?: string[]; mended?: string[]; ours: boolean };
 const all: Set1[] = [];
 for (const s of SETS) for (const d of dirs(s)) all.push({ id: nameOf(d), a: HAIKU[nameOf(d)]!, paper: paperOf(await readAll(filesOf(d, s))).paper, ours: false });
@@ -33,9 +36,11 @@ for (const p of all) {
   // Each number as the source has it: its place says so.
   for (const q of r.plan?.rows ?? []) for (const c of q.cells) if (c) is(`${p.id}: ${q.name} ${c.text} says where it was found`, !!c.place && (c.place.quote !== undefined || !!c.place.row && !!c.place.col));
   // It is the number that was copied, and below nothing only where the answer has brackets or a minus sign: "(9.38)" in a sentence is an aside.
-  if (r.plan && p.a.kind !== "dates") { const typed = p.a.rows.length === 1 && r.plan.rows.length > 1 ? p.a.rows[0]!.values.map((v) => [v]) : p.a.rows.map((q) => q.values); r.plan.rows.forEach((q, i) => q.cells.forEach((c, j) => { const t = typed[i]?.[j] ?? ""; if (c && !/\d:\d|\dh/.test(t)) is(`${p.id}: ${q.name} has the number that was copied, ${t}`, near(Math.abs(c.v), Math.abs(cellNumbers(t, p.paper.grids.some((g) => g.comma))[0]?.v ?? val(t))) && c.v < 0 === /^\s*\(|^\s*[£$€]?\s*[-\u2212\u2013]\s?[£$€]?\d/.test(t), `${c.v}`); })); }
+  if (r.plan && p.a.kind !== "dates") { const typed = p.a.rows.length === 1 && r.plan.rows.length > 1 ? p.a.rows[0]!.values.map((v) => [v]) : p.a.rows.map((q) => q.values); r.plan.rows.forEach((q, i) => q.cells.forEach((c, j) => { const t = typed[i]?.[j] ?? ""; if (c && !/\d:\d|\dh/.test(t)) is(`${p.id}: ${q.name} has the number that was copied, ${t}`, near(Math.abs(c.v), worth(t, p.paper.grids.some((g) => g.comma), r.plan!.unit)) && c.v < 0 === /^\s*\(|^\s*[£$€]?\s*[-\u2212\u2013]\s?[£$€]?\d/.test(t), `${c.v}`); })); }
   if (p.ours) { const said = r.plan?.leftOut ?? []; is(`${p.id}: what isn't drawn is told, and nothing else`, p.left ? p.left.every((l) => said.some((s) => s.includes(l))) && said.length === 1 : said.length === 0, said.join(" / ")); for (const m of p.mended ?? []) is(`${p.id}: ${m} stands in for a name that is nowhere`, !!r.plan?.rows.some((q) => q.name === m)); }
 }
+// "39p" beside "£1.40", and "£1.2k" beside "£950": one scale, each printed as it was typed.
+for (const [id, row, v, text] of [["pence beside pounds", "Beans", 0.39, "39p"], ["pence beside pounds", "Rice", 1.1, "£1.10"], ["money in thousands beside money in pounds", "Concert", 1200, "£1.2k"], ["money in thousands beside money in pounds", "Raffle", 950, "£950"]] as const) { const c = base.get(id)?.plan?.rows.find((r) => r.name === row)?.cells[0]; is(`${id}: ${text} stands on one scale with the rest`, !!c && near(c.v, v) && c.text === text, `${c?.v} ${c?.text}`); }
 const kinds = new Map<string, number>(); for (const p of all) kinds.set(p.a.kind, (kinds.get(p.a.kind) ?? 0) + 1);
 console.log(`${all.length} true answers (${all.filter((p) => !p.ours).length} of Haiku's, ${all.filter((p) => p.ours).length} made up): ${whole} pass whole, ${all.filter((p) => base.get(p.id)!.ask).length} asked again, ${all.filter((p) => p.a.kind === "none").length} without a graph. ${[...kinds].map(([k, n]) => `${n} ${k}`).join(", ")}`);
 

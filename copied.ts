@@ -52,12 +52,12 @@ export function copied(raw: unknown, paper: Paper): Read {
   const words = [a.measure, a.title, a.finding].join(" "), T = new Tracer({ rows: rows.map((name, i) => ({ name, values: values[i]! })), across, measure: a.measure, shares: kind === "shares", mixed: kind === "cloud", ...(clock ? { clock } : {}) }, paper.grids, paper.text, paper.facts, meanings(paper.grids, paper.text)), tr = T.all();
 
   // Each number as the source writes it.
-  const lossy = (p?: Spot) => LOSSY.test(`${words} ${p ? [...p.heads, ...p.titles, ...T.sheets[p.g]!.place, p.block ?? ""].join(" ") : ""}`) || BRACKETS.test(paper.text);
+  const own = new Map<Cell, string>(), lossy = (p?: Spot) => LOSSY.test(`${words} ${p ? [...p.heads, ...p.titles, ...T.sheets[p.g]!.place, p.block ?? ""].join(" ") : ""}`) || BRACKETS.test(paper.text);
   const cells = rows.map((name, i) => values[i]!.map((v, j): Cell | null => {
-    if (!v) return null; const t = tr[i]![j]!, at = across[j], own = t.own;
+    if (!v) return null; const t = tr[i]![j]!, at = across[j], its = t.own;
     if (t.is === "swap" || t.is === "nowhere") {
-      miss(t.is === "swap" ? "swap" : "number", `${called(name, at)}: ${v.text} ${t.is === "swap" ? (t.under ? `stands beside ${t.under}` : "belongs to another name") : "isn't in the source"}${own ? `, and ${own.w[0]!.text} is there` : ""}.`);
-      ask.numbers.push({ row: name, ...(at ? { at } : {}), text: v.text, ...(t.is === "swap" ? { moved: true, ...(t.under ? { under: t.under } : {}) } : {}) }); return own ? cellIn(own.w[0]!, own, placeOf(T, own)) : null;
+      miss(t.is === "swap" ? "swap" : "number", `${called(name, at)}: ${v.text} ${t.is === "swap" ? (t.under ? `stands beside ${t.under}` : "belongs to another name") : "isn't in the source"}${its ? `, and ${its.w[0]!.text} is there` : ""}.`);
+      ask.numbers.push({ row: name, ...(at ? { at } : {}), text: v.text, ...(t.is === "swap" ? { moved: true, ...(t.under ? { under: t.under } : {}) } : {}) }); return its ? cellIn(its.w[0]!, its, placeOf(T, its)) : null;
     }
     if (t.is === "unsure") miss("unsure", t.there ? `${called(name, at)}: the write-up says ${v.text}, and the table has ${t.there.text}.` : `${called(name, at)}: ${v.text} is in the source, and nothing there says it is its own.`);
     const h = t.hit!; return cellIn(h.loose || !h.w.text ? { ...h.w, text: v.text, dp: v.dp } : h.w, h.spot, { ...h.place, ...(h.place.file ? {} : { file: written1(paper) }) }, v);
@@ -67,7 +67,7 @@ export function copied(raw: unknown, paper: Paper): Read {
     let n = Math.abs(w.v); const alone = !!w.held && (!p || p.w.length === 1), /* In a sentence, brackets are an aside unless the answer has them too or the write-up says what they mean. */ low = w.v < 0 || alone && lossy(p) && (!!p || !!v && (v.v < 0 || !!v.held) || BRACKETS.test(paper.text)), text = /\d/.test(w.text) ? w.text : String(w.v);
     if (low) n = -n; else if (v && v.v < 0 && !w.held) { if (!p && place.quote && falls(place.quote, w)) n = -n; else miss("sign", `${v.text} has a minus sign in the answer and none in the source.`); }
     else if (!p && v && place.quote && /\bchange|\bdifference/i.test(a!.measure) && falls(place.quote, w)) n = -n;
-    return { v: n, dp: w.dp, text: low || !alone ? text : text.replace(/[()]/g, ""), ...(w.bound ? { bound: w.bound } : {}), place };
+    const cell: Cell = { v: n, dp: w.dp, text: low || !alone ? text : text.replace(/[()]/g, ""), ...(w.bound ? { bound: w.bound } : {}), place }; if (w.unit) own.set(cell, w.unit); return cell;
   }
   const tables = tablesOf(T), called1 = new Map(wrongNames(T, tables, rows, paper, tr).map((w) => { if (w.from === "doubt") { miss("unsure", `${rows[w.i]} isn't a name the material gives to ${w.there}, where its numbers stand.`); return [w.i, rows[w.i]!]; } miss("name", w.from === "nowhere" ? `${rows[w.i]} isn't in the material: the table calls it ${w.there}.` : `${rows[w.i]} isn't the name beside its numbers: ${w.there} is.`); if (w.from === "elsewhere") ask.names.push({ name: rows[w.i]!, there: w.there }); return [w.i, w.there]; })), names = distinct(rows.map((n, i) => called1.get(i) ?? n), T);
 
@@ -79,12 +79,13 @@ export function copied(raw: unknown, paper: Paper): Read {
   const should = kind === "dots" ? wrongColumn(T, tables, a.measure) : null; if (should) { ask.shape = "column"; ask.column = should; miss("unit", `The numbers don't stand under ${should}, which is what the measure names.`); }
 
   const kept = cells.flat().filter(Boolean).length; if (kept < Math.max(1, given * 0.5) || kept < 2) { miss("shape", "Too few of the numbers are in the source."); return done(null); }
+  const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, m.unit ?? sameUnit(values, tr));
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null, where = kind === "lines" ? points(across) : {};
   const strong = [...new Set(a.strong.flatMap((s) => { const k = match(s, names, rows); if (k < 0) miss("strong", `${s} isn't one of the rows.`); return k < 0 ? [] : [names[k]!]; }))].slice(0, 2);
   const limit = limitIn(a, paper, m, alongside, kind, cells, miss), on = a.note.text ? match(a.note.on, names, rows) : -1, at = a.note.at ? match(a.note.at, across, across) : -1, turned = q.turned && a.note.at ? match(a.note.at, names, rows) : -1;
-  const unit = m.unit ?? sameUnit(values, tr); if (a.note.text && on < 0 && turned < 0 && names.length > 1) miss("note", `The note is about ${a.note.on || "no row"}.`);
+  if (a.note.text && on < 0 && turned < 0 && names.length > 1) miss("note", `The note is about ${a.note.on || "no row"}.`);
   return done({
-    kind, measure: m.name || cap(a.rowIs || "Value"), ...(unit && kind !== "shares" && kind !== "cloud" ? { unit } : {}), ...(m.tail && m.tail !== unit ? { tail: m.tail } : {}),
+    kind, measure: m.name || cap(a.rowIs || "Value"), ...(unit ? { unit } : {}), ...(m.tail && m.tail !== unit ? { tail: m.tail } : {}),
     across: across.map((name, j) => ({ name, ...(where.at ? { at: where.at[j]! } : {}) })), ...(alongside?.name ? { acrossName: alongside.name } : {}), ...(alongside?.unit ?? alongside?.tail ?? where.unit ? { acrossUnit: (alongside?.unit ?? alongside?.tail ?? where.unit)! } : {}),
     rows: names.map((name, i) => ({ name, cells: cells[i]! })), rowIs: q.turned ? "" : a.rowIs, rowsAre: q.turned ? "" : a.rowsAre || (a.rowIs ? plural(a.rowIs) : ""), strong, ...(limit ? { limit } : {}), title: cap(a.title),
     ...(a.note.text ? { note: { text: a.note.text, on: turned >= 0 ? names[turned]! : on >= 0 ? names[on]! : names.length === 1 ? names[0]! : "", ...(at >= 0 && !q.turned ? { at: across[at]! } : {}) } } : {}), ...(a.tested ? { tested: a.tested } : {}), from: sourceOf(tr, paper), leftOut: left.said,
@@ -142,6 +143,16 @@ function points(names: string[]): { at?: number[]; unit?: string } {
 /** The one unit every number is written with, when the measure gives none. */
 function sameUnit(values: (Written | null)[][], tr: Trace[][]): string | undefined {
   const l = values.flatMap((r, i) => r.flatMap((v, j) => (v ? [tr[i]![j]!.hit?.w.unit ?? v.unit ?? ""] : []))), u = new Set(l); return u.size === 1 && l[0] && l[0].length <= 5 ? measured(`x, ${l[0]}`).unit : undefined;
+}
+/** Every number on one scale: the measure's unit, or the one most of them have. "39p" beside "£1.40" is worth 0.39, and prints as it was typed. */
+function oneUnit(cells: (Cell | null)[][], own: Map<Cell, string>, unit?: string): string | undefined {
+  const l = cells.flat().filter((c): c is Cell => !!c), u = l.map((c) => { const x = own.get(c); return x === "£" && /^£./.test(unit ?? "") ? undefined : x; }), kinds = [...new Set(u.filter((x): x is string => !!x))], many1 = (x: string) => u.filter((y) => y === x).length;
+  if (!kinds.length || !unit && u.filter(Boolean).length < l.length / 2) return unit;
+  // All in one unit, and the measure in another of its kind: the numbers' own.
+  if (kinds.length === 1 && u.every(Boolean)) return !unit || unitFactor(kinds[0], unit) !== null ? unitFactor(kinds[0], unit) === 1 ? unit : kinds[0]!.length <= 5 ? kinds[0] : unit : unit;
+  const to = unit ?? kinds.sort((a, b) => many1(b) - many1(a))[0]!;
+  l.forEach((c, i) => { const f = u[i] ? unitFactor(u[i], to) : null; if (!f || f === 1) return; c.v = Number((c.v * f).toPrecision(12)); c.dp = Math.max(0, c.dp - Math.round(Math.log10(f))); if (!/[A-Za-z£$€%]/.test(c.text)) c.text = `${c.text}${u[i] === "p" ? "" : " "}${u[i]}`; });
+  return to;
 }
 /** The row a name means: the same words, or else the one that is clearly closest. */
 function match(s: string, names: string[], before: string[]): number {

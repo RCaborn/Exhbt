@@ -59,6 +59,8 @@ export function written(raw: string, comma = false): Written[] {
     const power = POWER.exec(s.slice(end)); if (power) { const k = Number([...power[2]!].map((c) => (HIGH.includes(c) ? HIGH.indexOf(c) : c)).join("")) * (power[1] ? -1 : 1); bare = v; v *= 10 ** k; dp = Math.max(0, dp - k); end += power[0].length; }
     let unit: string | undefined = money, stop = end;
     const big = money ? /^\s?(k|m|bn|million|billion|thousand)\b/i.exec(s.slice(end)) : null; if (big) { unit = `${money}${big[1]!.toLowerCase().replace("million", "m").replace("billion", "bn").replace("thousand", "k")}`; end += big[0].length; stop = end; }
+    // "12.4K" views and "3k": thousands. "300K" is a temperature.
+    const k = money || power || m[10] ? null : (dp ? /^[kK](?![A-Za-z\d/])/ : /^k(?![A-Za-z\d/])/).exec(s.slice(end)); if (k) { v = Number((v * 1000).toPrecision(12)); dp = Math.max(0, dp - 3); end += 1; stop = end; }
     const pc = /^\s?(?:%|per ?cent\b)/.exec(s.slice(end)); if (pc) { unit = "%"; end += pc[0].length; if (pc[0].includes("%")) stop = end; }
     const plus = /^\s?\+(?!\s?\/?\s?\d)/.exec(s.slice(end)); if (plus) { end += plus[0].length; stop = end; }
     // The bracket it opened with closes round it, or it was never its own.
