@@ -30,7 +30,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   const x = scale(xs[0] - pad, xs[xs.length - 1] + pad, left + 2, right - 2), y = r.flip ? scale(lo, hi, top, foot, log) : scale(lo, hi, foot, top, log);
   const range: [number, number] = [xs[0], xs[xs.length - 1]];
   leftAxis(s, y, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, left, right, title, 0, { grid: true }); frame(s, left, top, right, foot);
-  if (!log && lo > 0 && !r.flip) s.said.push(startsAt(short(title), lo, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, (t) => unit(t, yc.unit)));
+  if (!log && lo > 0 && !r.flip) s.said.push(startsAt(lo, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, (t) => unit(t, yc.unit)));
   if (log) s.said.push("The upright scale is logarithmic");
   const xt = (a: number, b: number) => (show ? dateTicks(a, b, s.phone ? 5 : 8, show) : ticks(a, b, s.phone ? 5 : 8, xc.type === "order"));
   // The strip's own dates give way to the window's lines and its handle, and the window's scale says the year for them.

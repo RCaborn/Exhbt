@@ -27,7 +27,7 @@ export const GRAPH_CSS = `
 .gx-mini .gx-plot{margin-top:12px}
 .gx-foot{margin-top:22px;padding-top:13px;border-top:1px solid ${v("--g-grid")};font-size:15px;line-height:1.42;color:${v("--g-muted")}}
 .gx-foot b{font-weight:600;color:${v("--g-ink")}}
-.gx-foot p{margin:0;text-wrap:pretty}.gx-foot p+p{margin-top:5px;font-size:14px}.gx-foot .gx-told:not(:has(span:not(:empty))){display:none}.gx-foot:not(:has(p b,p span:not(:empty))){padding-top:3px}
+.gx-foot p{margin:0;text-wrap:pretty}.gx-foot p+p{margin-top:5px;font-size:14px}.gx-foot .gx-told:not(:has(span:not(:empty))){display:none}.gx-foot:not(:has([data-tested],p span:not(:empty))){padding-top:3px}
 .gx-more{margin-top:4px;font-size:14px}.gx-more summary{display:inline-block;padding:7px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}.gx-more summary:focus-visible{outline:2px solid ${v("--g-focus")};outline-offset:3px}.gx-more ul{margin:2px 0 0;padding-left:18px}.gx-more li+li{margin-top:3px}
 .gx-box{container-type:inline-size}
 @container (min-width:560px){.gx-part{display:inline-block}}

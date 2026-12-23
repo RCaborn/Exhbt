@@ -106,7 +106,7 @@ export function plane(s: Scene, g: Graph) {
   leftAxis(s, y, yt, left, right, title, 0, { grid: rows.length < 400 && !same });
   let end = footAxis(s, x, xt, foot, left, right, show ? datesOf(g.title(xn), undated(Math.min(...xs), Math.max(...xs), xt, show)) : g.title(xn));
   frame(s, left, top, right, foot);
-  if (!ly && y0 > 0 && !flip) s.said.push(startsAt(g.name(yn).replace(/,(?!\d).*$/, ""), y0, yt, (t) => unit(t, yc.unit)));
+  if (!ly && y0 > 0 && !flip) s.said.push(startsAt(y0, yt, (t) => unit(t, yc.unit), "The upright scale"));
   if (lx || ly) s.said.push(lx && ly ? "Both scales are logarithmic" : `The ${ly ? "upright" : "across"} scale is logarithmic`);
 
   // Marks. In columns, marks at the same reading step sideways so every one shows.

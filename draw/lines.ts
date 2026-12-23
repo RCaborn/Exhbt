@@ -22,8 +22,8 @@ export function logs(g: Graph, ys: number[], steps: number[]): { x: boolean; y: 
 }
 /** How many times more each step along is, where they are far enough apart to need it. Weeks 1, 2 and 4 stay as far apart as they were. */
 const grows = (g: Graph, steps: number[]) => { const k = times(steps), of = `${g.name(g.r.x!)} ${g.col(g.r.x)?.unit ?? ""}`; return k > 1 && steps.at(-1)! / steps[0]! >= (/\b(?:years?|months?|weeks?|days?|hours?|h|minutes?|mins?|seconds?|s|age|time)\b/i.test(of) ? 30 : 8) ? k : 0; };
-/** "Each step up is 10 times more", once. */
-const timesSaid = (s: Scene, up: boolean, along: number) => { if (s.words && (up || along)) s.said.push(up ? "Each step up is 10 times more" : along === 2 ? "Each step along doubles" : `Each step along is ${number(along, along % 1 ? 1 : 0)} times more`); };
+/** "Each grid line is 10 times the one below", once. "Each step up" was read as a step of what was tested, and what was tested went up in steps of its own. */
+const timesSaid = (s: Scene, up: boolean, along: number, flip = false) => { if (s.words && (up || along)) s.said.push(up ? `Each grid line is 10 times the one ${flip ? "above" : "below"}` : along === 2 ? "Along the bottom, each step doubles" : `Along the bottom, each step is ${number(along, along % 1 ? 1 : 0)} times the last`); };
 const legible = (t: string, all: readonly string[]) => (/^\d{5,}$/.test(t) || (/^\d{4}$/.test(t) && !all.every((q) => /^(?:1[4-9]|20)\d\d$/.test(q)) && all.some((q) => /^\d{5,}$/.test(q))) ? number(Number(t)) : t);
 
 /** `behind`: every reading the points are averages of, drawn small and light in its own column. */
@@ -112,8 +112,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     if (printed) s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis"); else { leftAxis(s, y, yt, left, right, "", 0, { grid: true }); frame(s, left, top, right, foot); }
     // Where a value is below nothing, nothing itself is the line to read from.
     if (geo.lo < 0 && geo.hi > 0 && !L.y) { const v = y(0); s.line("ground", `M${r1(left)} ${r1(v)}H${r1(right)}`, "gx-axis"); }
-    if (geo.cut && !r.flip) s.said.push(startsAt(measure && (by || r.y.length < 2) && !/^value$/i.test(short(g.name(r.y[0]!))) ? cap(short(g.name(r.y[0]!))) : "The scale", geo.lo, yt, (t) => unit(t, y0.unit)));
-    timesSaid(s, L.y, !L.y && mult > 1 ? mult : 0);
+    if (geo.cut && !r.flip) s.said.push(startsAt(geo.lo, yt, (t) => unit(t, y0.unit)));
+    timesSaid(s, L.y, !L.y && mult > 1 ? mult : 0, !!r.flip);
     const end = stepAxis(s, x, lab, steps, foot, left, right, X);
     hold();
     let upTo = right;
@@ -255,7 +255,9 @@ function printedAt<T extends { p: Pt; i: number; k: number }>(s: Scene, list: { 
 function gaps(lines: Ln[], steps: number[], lab: Labels, u: string | undefined, name: string): string[] {
   const word = missing(u, name), gone = lines.map((l) => ({ name: l.name, x: l.at.filter((q) => q.v === null && !l.at.some((p) => p.x === q.x && p.v !== null)).map((q) => q.x), all: l.at.every((q) => q.v === null) })), whole = steps.filter((x) => lines.every((l) => l.at.some((q) => q.x === x && q.v === null) && !l.at.some((q) => q.x === x && q.v !== null))), join = (xs: number[]) => { const t = xs.map(lab.say), pre = /^(in|on|at|for) (?:(?:week|day|month|year|term|session|lesson|round) )?/.exec(t[0]!)?.[0] ?? ""; return listed(t.map((v, i) => (i && pre && v.startsWith(pre) ? v.slice(pre.length) : v))); };
   const out: string[] = []; if (whole.length) out.push(`No ${word}s ${join(whole)}`);
-  for (const l of gone) { const rest = l.x.filter((x) => !whole.includes(x)); if (!rest.length) continue; out.push(l.all ? `No ${word}s for ${l.name}` : `No ${rest.length > 1 ? `${word}s` : word}${l.name ? ` for ${l.name}` : ""} ${join(rest)}`); }
+  // "No figure for Mothers or Under fives on 25 Nov 1939", and not the same words twice.
+  const same = new Map<string, { names: string[]; rest: number[]; all: boolean }>(); for (const l of gone) { const rest = l.x.filter((x) => !whole.includes(x)), id = `${l.all}|${rest.join("|")}`; if (rest.length) (same.get(id) ?? same.set(id, { names: [], rest, all: l.all }).get(id)!).names.push(l.name); }
+  for (const { names, rest, all } of same.values()) { const who = names.filter(Boolean), of = who.length > 3 ? ` for ${who.length} of the lines` : who.length ? ` for ${listed(who).replace(/ and (?=[^,]*$)/, " or ")}` : ""; out.push(all ? `No ${word}s${of}` : `No ${rest.length > 1 ? `${word}s` : word}${of} ${join(rest)}`); }
   return out.length > 4 ? [...out.slice(0, 3), `${out.length - 3} more lines have a ${word} missing`] : out;
 }
 /** Every name's own code, "R1" of "R1 Spring head", when each has one and no two are the same. */
@@ -290,7 +292,7 @@ export function points(s: Scene, g: Graph) {
   const [xl, xh] = span(xv, s.phone ? 4 : 7, lx), [yl, yh] = span(yv, 5, ly, r.flip), yt = ly ? decadeTicks(yl, yh) : ticks(yl, yh, 5), left = leftRoom(s, yt), right = s.w - 10, titled = s.words ? wrap(turned(g, g.title(yn)), s.w - EDGE, z, "r", s.m) : [];
   const xt = lx ? decadeTicks(xl, xh) : ticks(xl, xh, s.phone ? 4 : 7), x = scale(xl, xh, left + (xl === 0 && !lx ? 0 : 12), right - 8, lx), sign1 = stand.length && s.words && g.limit() ? flag(s, g.limit(), x(stand.at(-1)!), left) : null, strip = sign1 ? sign1.h + 6 : 0, stripY = titled.length * z * LEAD + (titled.length ? 8 : 0), top = stripY + strip + 8 + s.head, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : s.phone ? 270 : 340, foot = top + high;
   const y = r.flip ? scale(yl, yh, top, foot, ly) : scale(yl, yh, foot, top, ly); leftAxis(s, y, yt, left, right, "", 0, { grid: true }); if (titled.length) s.write("ground", titled.map((text) => ({ text, size: z, tone: "muted" as const })), 0, 0); frame(s, left, top, right, foot);
-  if (yl > 0 && !ly && !r.flip) s.said.push(startsAt(cap(short(g.name(yn))), yl, yt, (t) => unit(t, yc.unit))); timesSaid(s, ly, !ly && lx ? 10 : 0);
+  if (yl > 0 && !ly && !r.flip) s.said.push(startsAt(yl, yt, (t) => unit(t, yc.unit), "The upright scale")); timesSaid(s, ly, !ly && lx ? 10 : 0, !!r.flip);
   if (yl < 0 && yh > 0) { s.line("ground", `M${r1(left)} ${r1(y(0))}H${r1(right)}`, "gx-axis"); held(s, [left, y(0)], [right, y(0)], true); } if (xl < 0 && xh > 0) { s.line("ground", `M${r1(x(0))} ${r1(top)}V${r1(foot)}`, "gx-axis"); held(s, [x(0), top], [x(0), foot], true); }
   const end = pointAxis(s, x, xt, foot, right, g.title(xn)), box = { x: left + 3, y: stripY + strip, w: right - left - 3, h: foot - stripY - strip - 3 }, P = rows.map((i): Pt => [x(X[i]!), y(Y[i]!)]);
   for (const p of P) s.room.hold({ x: p[0] - rad, y: p[1] - rad, w: 2 * rad, h: 2 * rad }, "mark");

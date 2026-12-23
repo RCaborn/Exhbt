@@ -131,7 +131,7 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
   const r = g.r, xc = g.col(r.x)!, by = g.col(r.by), z = tickSize(s), show = xc.type === "date" ? dateShow(xc.v!) : null;
   const share = (c: { a: number; b: number }) => (100 * c.a) / c.b, names = by?.levels?.map((n) => g.called(n)) ?? [""], xs = cells.map((c) => c.x), lo = Math.min(...xs), hi = Math.max(...xs);
   const low = Math.min(...cells.map(share)), from = low < 35 ? 0 : Math.min(80, 20 * Math.floor((low - 4) / 20));
-  if (from) s.said.push(`The upright scale starts at ${from}%`);
+  if (from) s.said.push(`The upright scale starts at ${from}%, not zero`);
   const yt = ticks(from, 100, 4).map((t) => ({ v: t.v, text: `${t.text}%` })), left = leftRoom(s, yt), steps = (r.steps ?? []).map((id) => g.fact(id)).filter((f) => !!f);
   const right = s.w - 6, title = r.names.share ?? `${short(g.name(r.y[0]))}, share of ${short(g.name(r.y[1])).toLowerCase()}`;
   const top = nameRoom(s, title) + s.head, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : s.phone ? 250 : 310, foot = top + high;

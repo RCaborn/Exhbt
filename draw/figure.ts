@@ -1,5 +1,6 @@
 import { counts, drawn, layout, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../recipe";
+import { cap } from "./kit";
 import { CUTS, esc, fewer, fill, number, sentences, typeset } from "./text";
 
 /**
@@ -32,12 +33,12 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.
   let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; lines = fewer(spelt, few).join(" "); rest = total(); }
   const kept1 = fewer(spelt, few); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
-  const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: "", w }))).find((q) => rest + countWords(`${q.w} ${q.t} ${q.t ? "Tested" : ""}`) <= PLOT_LIMITS.seenWords) ?? { t: "", w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n));
-  if (r.tested && seenTest !== r.tested) more.unshift(`Tested: ${low(r.tested)}`);
+  const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: "", w }))).find((q) => rest + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: "", w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n));
+  if (r.tested && seenTest !== r.tested) more.unshift(cap(r.tested.replace(/^(?:We|I) tested /, "")));
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.live ? " data-live" : ""}>
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${what}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
-<figcaption class="gx-foot">${seenTest ? `<p><b>Tested:</b> ${esc(stop(low(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
+<figcaption class="gx-foot">${seenTest ? `<p data-tested>${esc(stop(cap(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
 <div class="gx-sr">${table(g)}</div></figure></div>`;
   return { html, drawings };
 }
@@ -68,6 +69,5 @@ const SEEN = /(?:is|are|was|were)? left out|\bonly$|drawn at|^The \d+ include |\
 /** The file's own row of totals. Nobody looks for it among the marks, so it waits with how the data was read. */
 const SUMS = /^(?:The|\d+) "(?:grand |sub ?)?(?:total|all|sum|overall)[^"]*" rows? /i;
 const stop = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
-const low = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 /** One short line on what a mark is, so nobody has to guess. */
 const each = (g: Checked, n: number, short = false): string => { const t = counts(g, n, short); return t ? `<p class="gx-each">${esc(t)}</p>` : ""; };

@@ -36,9 +36,9 @@ const words = (g: NonNullable<ReturnType<typeof graphOf>["plain"]>) => figure(g,
 /* ---------------- a fall from 362 to 85 stands on a plain scale ---------------- */
 {
   const { paper } = await planOf([file("r.md", "| Month | All | Mothers |\n|---|---|---|\n| Sept | 362 | 54 |\n| Oct | 229 | 19 |\n| Nov | 182 | 9 |\n| Dec | 126 | 6 |\n| Jan | 85 | 2 |\n\nThe number of evacuees fell from 362 to 85.")]), ask = (strong: string[]) => graphOf(paper.m, paper, { ...base, kind: "lines", measure: "Evacuees", across: ["Sept", "Oct", "Nov", "Dec", "Jan"], rows: [{ name: "All", values: ["362", "229", "182", "126", "85"] }, { name: "Mothers", values: ["54", "19", "9", "6", "2"] }], strong, title: "All evacuees fell from 362 to 85" }).plain;
-  const g = ask(["All"]); is("small groups under a large one don't bring a times-ten scale", !!g && !/10 times more/.test(words(g)), g && words(g));
+  const g = ask(["All"]); is("small groups under a large one don't bring a times-ten scale", !!g && !/grid line is 10 times/.test(words(g)), g && words(g));
   const { paper: q } = await planOf([file("r.md", "| Hour | Cells |\n|---|---|\n| 0 | 20 |\n| 1 | 160 |\n| 2 | 1,300 |\n| 3 | 10,200 |\n\nThe cells grew from 20 to 10,200.")]), up = graphOf(q.m, q, { ...base, kind: "lines", measure: "Cells", across: ["0", "1", "2", "3"], acrossName: "Hour", rows: [{ name: "Cells", values: ["20", "160", "1,300", "10,200"] }], title: "Cells grew from 20 to 10,200 in three hours" }).plain;
-  is("a line that climbs five hundred times keeps one", !!up && /10 times more/.test(words(up)), up && words(up));
+  is("a line that climbs five hundred times keeps one", !!up && /grid line is 10 times/.test(words(up)), up && words(up));
 }
 
 /* ---------------- the row the finding is about is picked out, whatever became of the title ---------------- */

@@ -99,9 +99,7 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
   let s = settle(); if (s.wantKey) { keys = true; s = settle(); }
   if (o.height) s.h = o.height;
   // What changes how the picture is read stays in view. How the lines were made waits behind one press.
-  const must = /starts at|^The line across |^The (?:upright|dotted) line |^(?:Lines join|The line joins) |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall|Each tall) (?:tick|line)|^(?:The thick line|Thick lines) |^No |^The scale |^Each step |^Press |have a (?:reading|figure) missing$/, said = s.said.filter((t) => must.test(t)), more = s.said.filter((t) => !must.test(t));
-  // "Swimmers starts at 100" isn't English: a name that may be a plural leaves the scale to start.
-  said.forEach((t, i) => { const n = /^(.+) (starts (?:at .+|above zero))$/.exec(t); if (n && n[1]!.split(" ").some((w, j, l) => (j === 0 || j === l.length - 1) && w.length > 3 && /[^su]s$/i.test(w))) said[i] = `The scale ${n[2]}`; });
+  const must = /starts at|^The line across |^The (?:upright|dotted) line |^(?:Lines join|The line joins) |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall|Each tall) (?:tick|line)|^(?:The thick line|Thick lines) |^No |^The scale |^Each grid line |^Along the bottom, |^Press |have a (?:reading|figure) missing$/, said = s.said.filter((t) => must.test(t)), more = s.said.filter((t) => !must.test(t));
   if (r.thin && r.thin.shown < r.thin.of) said.push(`Showing ${number(r.thin.shown)} of ${number(r.thin.of)}, chosen evenly`);
   for (const c of r.clamp ?? []) said.push(`${number(c.n)} past ${number(c.at)} sit on the edge`);
   if (o.brief) { const G = new Graph(r, data); if (saidTwice(G)) { const at = G.noted()?.rows[0], by = G.col(r.by); more.push(fronted(at !== undefined && by?.levels && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, r.by) : "", noteWords(G))); } }

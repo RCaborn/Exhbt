@@ -140,7 +140,7 @@ const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above 
 /** How many steps the lines under a graph can be cut by. */
 export const CUTS = DROPS.length + 1;
 /** The lines under a graph with `few` steps taken out: first what a tall line marks, and that a scale is logarithmic, are said shortly, then DROPS go, a kind at a time. The page and the script that redraws it both ask here. */
-export const fewer = (lines: readonly string[], few: number): string[] => lines.map((t) => (few > 0 ? t.replace(/^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/, (_, w: string, n: string) => `95% are left of ${w.toLowerCase()} ${n}`).replace(/^The scale is logarithmic(?=\.?$)/, "Log scale") : t)).filter((t) => !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, ""))));
+export const fewer = (lines: readonly string[], few: number): string[] => lines.map((t) => (few > 0 ? t.replace(/^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/, (_, w: string, n: string) => `95% are left of ${w.toLowerCase()} ${n}`).replace(/^The scale is logarithmic(?=\.?$)/, "Log scale").replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1") : t)).filter((t) => !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, ""))));
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) => s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
 
