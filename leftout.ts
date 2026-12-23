@@ -50,7 +50,7 @@ export function others(T: Tracer, t: Table): Other {
     const things = t.things === way, points = t.points === way, had = copiedNames.size, mine = things ? T.q.rows.map((r) => r.name) : T.q.across, timed = (s: string) => !!whenOf(s) || /^[^A-Za-z]*\d/.test(s), times = points && [...copiedNames].every(timed);
     // "Gross margin, Hobbin & Rye" is another number for a company that is there, and a row of populations is no kind of shop.
     const other = (x: { n: string; far: boolean }) => x.far || times && !timed(x.n) || things && T.q.rows.length > 1 && mine.some((m, k) => speaksOf(x.n, m, mine.filter((_, z) => z !== k)) >= 0.5);
-    if (things || points) { const same = uniq.filter((x) => !other(x)).map((x) => x.n); if (things) { out.things.push(...same); out.had.things = had; } else { out.points.push(...same); out.had.points = had; } out.more.push(...uniq.filter(other).map((x) => x.n)); } else out.more.push(...uniq.map((x) => x.n).filter((n) => !DERIVED.test(n) && /[A-Za-z]{2}/.test(n) && n.length < 60));
+    if (things || points) { const same = uniq.filter((x) => !other(x)).map((x) => x.n); if (things) { out.things.push(...same); out.had.things = had; } else { out.points.push(...same); out.had.points = had; } out.more.push(...uniq.filter(other).map((x) => x.n).filter((n) => /[A-Za-z]{2}/.test(n))); } else out.more.push(...uniq.map((x) => x.n).filter((n) => !DERIVED.test(n) && /[A-Za-z]{2}/.test(n) && n.length < 60));
   }
   return out;
 }
