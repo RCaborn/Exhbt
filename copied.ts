@@ -30,6 +30,8 @@ export type Ask = {
   left: string[];
   /** What the answer as a whole lacks: its rows, a second group to compare, the names over the numbers, one unit, the right column. */
   shape?: "empty" | "one" | "across" | "units" | "column";
+  /** The heading the measure names, when the numbers came from under another. */
+  column?: string;
 };
 export type Read = { plan: Copied | null; misses: Miss[]; ask?: Ask };
 
@@ -74,7 +76,7 @@ export function copied(raw: unknown, paper: Paper): Read {
   if (spoken.length) { ask.title.push(...spoken); miss("title", `${listed(spoken)} is in the title and wasn't copied.`); }
   if (left.most) { ask.left = left.most; miss("left", `Fewer than half were copied: ${listed(left.most)} left out.`); }
   if (kind === "shares" && rows.length < 2) { ask.shape = "one"; miss("shape", "There is one share and nothing to compare it with."); }
-  const should = kind === "dots" ? wrongColumn(T, tables, a.measure) : null; if (should) { ask.shape = "column"; miss("unit", `The numbers don't stand under ${should}, which is what the measure names.`); }
+  const should = kind === "dots" ? wrongColumn(T, tables, a.measure) : null; if (should) { ask.shape = "column"; ask.column = should; miss("unit", `The numbers don't stand under ${should}, which is what the measure names.`); }
 
   const kept = cells.flat().filter(Boolean).length; if (kept < Math.max(1, given * 0.5) || kept < 2) { miss("shape", "Too few of the numbers are in the source."); return done(null); }
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null, where = kind === "lines" ? points(across) : {};
@@ -152,7 +154,7 @@ const many = (s: string): string => (/(?:s|x|z|ch|sh)$/i.test(s) && !/(?:ies|ses
 
 /** The rows, points and columns of the same table that weren't copied, as the graph says it, and as the model is asked. */
 function leftOut(T: Tracer, tables: Table[], kind: Shaped["kind"], a: Answer): { rows: string[]; points: string[]; most?: string[]; said: string[] } {
-  const all = tables.map((t) => others(T, t)), join = (f: (o: (typeof all)[number]) => string[]) => [...new Set(all.flatMap(f))], rows = join((o) => o.things), points = join((o) => (kind === "lines" ? o.points : [])), more = join((o) => [...o.more, ...(kind === "lines" ? [] : o.points)]), said: string[] = [];
+  const all = tables.map((t) => others(T, t)), join = (f: (o: (typeof all)[number]) => string[]) => [...new Set(all.flatMap(f))], rows = join((o) => o.things), points = join((o) => (kind === "lines" ? o.points : [])), more = join((o) => [...o.more, ...(kind === "lines" ? [] : o.points)]).filter((n) => /[A-Za-z]{2}/.test(n)), said: string[] = [];
   const things = a.rowsAre || (a.rowIs && plural(a.rowIs)) || "", word = things && things.split(" ").length < 3 ? cap(things) : "Rows"; if (rows.length) said.push(`${word} not shown: ${listed(rows)}`);
   if (points.length) said.push(`Not shown: ${listed(points)}${points.every((p) => /^[\d.,\s\u2212-]+$/.test(p)) && a.acrossName ? ` (${a.acrossName})` : ""}`); if (more.length) said.push(`Also in the table: ${listed(more)}`);
   // Most of it was left out, and it would have fitted.
