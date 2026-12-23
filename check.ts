@@ -166,7 +166,11 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     } }
   const table = t;
   if (!t.turned && fromCells(m, t, pick)) miss("column", "cells of one row were given for columns, so their columns are drawn");
-  if (t.turned) { const { thing, when, value } = t.turned; pick.x = when; pick.by = thing; pick.y = [value]; if (pick.names.length > 3 && pick.names.length !== 4) pick.names = []; }
+  if (t.turned) { const { thing, when, value } = t.turned;
+    // The names came in the order of the wide table's columns, so each follows its own column round.
+    if (pick.y.length < 2 && pick.names.length) { const old = [pick.x, ...pick.y, pick.by].filter((n) => n && !/^none$/i.test(n)), of = (n: string) => pick.names[old.findIndex((q) => flat(q) === flat(n))] ?? "", row = pick.names[old.length] ?? ""; pick.names = [of(when), of(value) || (pick.y[0] && flat(pick.y[0]) !== flat(thing) ? of(pick.y[0]) : ""), of(thing), row]; }
+    else if (pick.names.length > 4) pick.names = [];
+    pick.x = when; pick.by = thing; pick.y = [value]; }
   const asked = [pick.x, ...pick.y, pick.by].map((n) => (/^none$/i.test(n) && !findCol(table, n) ? "" : n)), got = asked.map((n) => findCol(table, n)), last = asked.length - 1;
   if (got.some((g) => g?.bent)) miss("column", "a column's name was put right");
   // One wrong field is mended and the rest of the answer kept. The split can simply go.
@@ -203,7 +207,9 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     miss("small", `${n} rows are too few for "${v.form}"`);
     const small = FORM_RULES[v.form].small;
     // The rows behind a few averages say more than the averages, so the engine's own graph comes before loose numbers.
-    if (!small || small === "few") { const c = byCode2(); if (c.graph && !c.unsure) return c; const s = simpleFrom(m, v); return s ? done(m, s, misses, []) : c; }
+    if (!small || small === "few") { const before = [...misses], c = byCode2(); if (c.graph && !c.unsure && (!said || prints(m, c.graph, said))) return c;
+      // The engine's own graph is of something else, so the write-up's own numbers are shown instead.
+      if (c.graph && !c.unsure) { const b = bySimple(m, before, pick); return b.graph && prints(m, b.graph, said!) ? b : c; } const s = simpleFrom(m, v); return s ? done(m, s, misses, []) : c; }
     const next = refit(table, { ...v, form: small }); if (!next) return byCode2();
     v = { ...next, only: v.only }; n = rowsIn(table, v).length;
   }
@@ -523,6 +529,8 @@ function nothingYet(m: Settled, misses: Miss[]): Outcome {
   for (const v of m.views) { const t = tableOf(m, v.table)!, k = `${v.y[0]}|${v.by ?? v.x ?? ""}`; if (options.length > 2 || !v.mark || t.from.kind === "doc-table" && !t.made || seen.has(k)) continue; seen.add(k); const g = compose(m, v, { origin: "code", ids: m.ids }); if (g.recipe.form !== "nothing" && looseGap(m, g.recipe.title, v.mark)) g.recipe.unclear = true; readable(g.recipe, t); g.recipe = RecipeSchema.parse(g.recipe); options.push(g); }
   return { graph: null, origin: "none", misses, questions: [options.length ? "Which of these shows your result?" : "What did you find, in one sentence with its number?"], ...(options.length ? { options } : {}) };
 }
+/** Whether a graph the engine chose for itself has the number that was asked for on it. "The 4 mm sink ran coolest, at 60.6" says nothing over a picture of the 2 mm one. */
+const prints = (m: Settled, g: Graph, s: Said) => (g.recipe.form === "few" ? g.recipe.y : [g.recipe.mark]).some((id) => !!id && m.sid(id) === s) || m.facts.some((f) => f.table === g.recipe.table && g.recipe.facts.some((q) => q.id === f.id) && f.meets.some((h) => h.s === s));
 function simpleFrom(m: Settled, v: View): Graph | null {
   const s = visible(m, v).flatMap((f) => f.meets.map((h) => h.s)).filter((q, i, a) => a.indexOf(q) === i && q.unit === a[0]!.unit);
   return s.length > 1 ? few(m, s.slice(0, 6)) : null;

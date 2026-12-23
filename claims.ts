@@ -76,7 +76,7 @@ export function marksOf(t: Table, over: string): { level: string; re: RegExp | n
   // Day 1 is "the first day" too.
   const nth = ls.every((l) => /^(?:[a-z]+ )?\d$/i.test(l)) ? ls.map((_, i) => (FIRST[i] ? [FIRST[i]!] : [])) : ls.map(() => [] as string[]);
   const all = ls.map((l, i) => [...words(l), ...nth[i]!]);
-  return ls.map((level, i) => { const mine = [...new Set(all[i]!)].filter((w) => !all.some((o, k) => k !== i && o.includes(w)) && !/^(to|and|of|the|in|on)$/.test(w)); return { level, re: mine.length ? new RegExp(`(?<![\\w.])(${mine.map((w) => (/^[a-z]{4,}$/.test(w) && !SMALL.has(w) ? `${w.slice(0, Math.max(4, w.length - 2))}\\w*` : w.replace(".", "\\."))).join("|")})(?![\\w]|\\.\\d)`, "i") : null }; });
+  return ls.map((level, i) => { const mine = [...new Set(all[i]!)].filter((w) => !all.some((o, k) => k !== i && o.includes(w)) && !/^(to|and|of|the|in|on)$/.test(w) && (all[i]!.length === 1 || !/^(?:more|less|than)$/.test(w))); return { level, re: mine.length ? new RegExp(`(?<![\\w.])(${mine.map((w) => (/^[a-z]{4,}$/.test(w) && !SMALL.has(w) ? `${w.slice(0, Math.max(4, w.length - 2))}\\w*` : w.replace(".", "\\."))).join("|")})(?![\\w]|\\.\\d)`, "i") : null }; });
 }
 const THAN = /\b(than|against|compared (?:with|to)|versus|vs\.?|rather than|instead of|as (?:many|much) as)\b/i;
 /** The table with this column's own values standing in as groups, for one line a group. */

@@ -7,9 +7,11 @@ import type { Settled } from "./card";
  */
 const ALONE = /\b(?:no|without an?|without any|had no|have no|lacked an?|not have an?|wasn['\u2019]t an?|was not an?|isn['\u2019]t an?|didn['\u2019]t (?:have|use) an?|never had an?) (?:[a-z]+ )?(?:comparison|control)(?: (?:group|class|bed|plot|sample|site|week|arm|set|team|ward|room))?s?\b|\b(?:nobody|no one|no-one|nothing|none|no other [a-z]+|no [a-z]+ (?:who|that) [a-z' ]{3,30}) (?:[a-z',]+ ){0,6}(?:to compare|to set (?:it|them|this) against|for comparison)\b|\b(?:can(?:no|['\u2019])t|could(?: not|n['\u2019]t)) (?:be (?:sure|certain) (?:it|that|the)|say (?:that |for sure |whether |if )*(?:it|the [a-z]+|this) (?:was|did|caused|made)|(?:rule|ruled) out|separate|tell (?:whether|if|which|how much))/i;
 const TOO = /\b(?:something|other things?|things|much) (?:else )?(?:also )?(?:changed|could have changed|may have|might have|could have)\b|\balso (?:changed|moved|started|switched|went (?:up|down)|got (?:[a-z]+er)|opened|closed)\b|\b(?:changed|moved|started|opened|closed|arrived|came in) (?:too|as well|at the same time|in the same (?:week|month|year|term|summer)|that same (?:week|month|year|term|summer))\b|\bthe (?:second|third|next|later|following|last|new|after) (?:summer|winter|week|month|year|term|season|half|period|day|visit|round) was (?:also |much |a lot |far )?(?:[a-z]{3,}er|more [a-z]+|less [a-z]+)\b/i;
+/** "I also asked if they played an instrument, but nearly everyone did, so there was nothing to compare": a side question, and not the work. */
+const ASIDE = /\b(?:I|we) also (?:asked|checked|recorded|noted|collected|looked at|wrote down|wondered)\b/i;
 const seen = new WeakMap<Settled, boolean>();
 export function uncompared(m: Settled): boolean {
-  let q = seen.get(m); if (q === undefined) { q = m.sentences.some((s) => s.under !== "table" && (ALONE.test(s.text) || TOO.test(s.text))); seen.set(m, q); } return q;
+  let q = seen.get(m); if (q === undefined) { q = m.sentences.some((s) => s.under !== "table" && !ASIDE.test(s.text) && (ALONE.test(s.text) || TOO.test(s.text))); seen.set(m, q); } return q;
 }
 
 const PAST: Record<string, string> = { grow: "grew", sleep: "slept", run: "ran", eat: "ate", drink: "drank", feel: "felt", get: "got", go: "went", read: "read", write: "wrote", sell: "sold", spend: "spent", do: "did", swim: "swam", make: "made", give: "gave", take: "took", lose: "lost", win: "won", keep: "kept", hold: "held", rise: "rose", fall: "fell", hit: "hit", cut: "cut", put: "put", see: "saw", find: "found", leave: "left", bring: "brought", buy: "bought", think: "thought", teach: "taught", ride: "rode", drive: "drove", fly: "flew", throw: "threw", know: "knew", speak: "spoke", break: "broke", come: "came", sit: "sat", stand: "stood", say: "said", tell: "told", hear: "heard", meet: "met", pay: "paid", send: "sent", bend: "bent", build: "built", burn: "burned", learn: "learned", shrink: "shrank", sink: "sank", sing: "sang", set: "set", let: "let", have: "had", be: "were", stay: "stayed", drop: "dropped", stop: "stopped", step: "stepped", jog: "jogged", plan: "planned", spot: "spotted", skip: "skipped", nap: "napped", chat: "chatted" };
@@ -31,6 +33,10 @@ export function softened(title: string, text = ""): string | null {
   if (made && !/^(?:more|less|much|even|far|a|the|our|no|any)$/i.test(made[4]!) && !/er$/.test(made[4]!) && !many(made[4]!)) return `${who(`${made[2]}${made[3] ? ` ${made[3].trim()}` : ""}`)} ${past(made[4]!.toLowerCase())}${made[5]} after ${low(made[1]!)}`;
   if (be) { const n = who(be[2]!); return `${n} ${n === "I" ? "was" : many(n) ? "were" : "was"} ${be[3]} after ${low(be[1]!)}`; }
   const did = /^(.{3,40}?) (?:really |clearly |greatly |more than )?(cuts?|reduce[ds]|lower(?:ed|s)|lift(?:ed|s)|raise[ds]|boost(?:ed|s)|increase[ds]|pushed|improve[ds]|slow(?:ed|s)|double[ds]|halve[ds]|trebled)(?: up| down)? ((?:the |our |my |their |all |most )?(?!by\b|from\b|to\b|in\b)[a-z][a-z' -]*?)((?: (?:by|from|to|in|on|at|for|among|during) .*)?)$/i.exec(s);
+  // "Fast tempo lifted happiness more than major key did": the thing moved more after one than after the other.
+  const two = did && /^(.+?) (more|less|further) than (.+?)(?: (?:did|does|do|has|had))?$/i.exec(`${did[3]}${did[4] ?? ""}`);
+  if (did && two && ITSELF[did[2]!.toLowerCase()]) return /\b(?:more|less|than|and|but)\b/i.test(two[1]!) ? null : `${who(two[1]!)} ${ITSELF[did[2]!.toLowerCase()]} ${two[2]!.toLowerCase()} after ${low(did[1]!)} than after ${low(two[3]!)}`;
+  if (did && /\b(?:more|less|than|and|but|while|when|as|so|which|that|who|did|does)\b/i.test(did[3]!)) return null;
   if (did && ITSELF[did[2]!.toLowerCase()]) return `${who(did[3]!)} ${ITSELF[did[2]!.toLowerCase()]}${did[4] ?? ""} after ${low(did[1]!)}`;
   return null;
 }

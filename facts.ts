@@ -287,6 +287,15 @@ function rowSeen(v: string, low: string): boolean {
 /** "23.1 minutes" against a column headed "Minutes" or "Hours to answer", which carries its unit as its name. */
 const SPELT: Record<string, RegExp> = { minutes: /^min(?:ute)?s?\b/i, hours: /^h(?:ou)?rs?\b/i, seconds: /^sec(?:ond)?s?\b/i, metres: /^metres?\b/i, pounds: /^pounds\b/i, min: /^min(?:ute)?s?\b/i, h: /^h(?:ou)?rs?\b/i, s: /^sec(?:ond)?s?\b/i, day: /^days?\b/i, days: /^days?\b/i, m: /^metres?\b/i, km: /^k(?:ilo)?m(?:etre)?s?\b/i, kg: /^k(?:ilo)?g(?:ram)?s?\b/i, "£": /^pounds\b/i };
 const headed = (f: F, u: string) => ["value", "mean", "median", "min", "max", "p95", "diff", "change"].includes(f.kind) && !!SPELT[u]?.test(f.cols[0] ?? "");
+/** "The 4 mm sink ran coolest, at 60.6 \u00b0C" gives its number to 4 mm, so a column called "fin gap 8mm" has no claim on it, however well the two agree. */
+function notMine(t: Table | undefined, name: string, text: string, value: string): boolean {
+  const c = t?.cols.find((q) => q.name === name); if (!t || !c?.unit) return false;
+  const bits = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}.%]+/u).filter((w) => w.length > 2 || /^\d+[a-z]+$/.test(w)), kin = t.cols.filter((q) => q !== c && !q.made && q.num && q.unit === c.unit && bits(q.name).some((b) => bits(name).includes(b))); if (!kin.length) return false;
+  const own = (q: Col, rest: Col[]) => bits(q.name).filter((b) => !rest.some((o) => bits(o.name).includes(b))), all = [c, ...kin];
+  const at = text.indexOf(value), from = Math.max(0, text.slice(0, Math.max(0, at)).search(/[.;!?]\s+(?=[A-Z][^.;!?]*$)/) + 1), end = text.slice(at + value.length).search(/[.;!?]\s+[A-Z]/), here = at < 0 ? text : text.slice(from, end < 0 ? undefined : at + value.length + end);
+  const says = (b: string) => { const z = /^(\d+(?:\.\d+)?)([a-z]+)$/.exec(b); return new RegExp(z ? `(?<![\\d.])${z[1]!.replace(".", "\\.")}\\s?-?${z[2]}\\b` : `\\b${b.replace(/[.%]/g, "\\$&")}`, "i").test(here); };
+  return !own(c, kin).some(says) && kin.some((q) => own(q, all.filter((o) => o !== q)).some(says));
+}
 function match(fs: F[], said: Said[], w: Work) {
   const byId = new Map(w.tables.map((t) => [t.id, t])), nameStems = new Map<string, string[]>(), stemsOf = (s: string) => { let q = nameStems.get(s); if (!q) nameStems.set(s, (q = stems(s))); return q; };
   const doc = new Set(w.tables.filter((t) => t.from.kind === "doc-table" && !t.made && t.n < 10).map((t) => t.id));
@@ -318,6 +327,7 @@ function match(fs: F[], said: Said[], w: Work) {
         const nm = col.flatMap(stemsOf); x *= nm.some((z) => low.includes(z)) || (f.unit && s.unit && f.unit !== "%" && f.unit !== "points") ? 1 : 0.62;
         for (const c of f.conds) { const z = /^\d{4}-\d\d-\d\d$/.test(c.value) && c.op === "=" ? [c.value.slice(0, 4)] : stemsOf(c.value); if (/^[\d.]+%?$/.test(c.value) && c.op === "=") { x *= new RegExp(`(?<![\\d.])${c.value.replace(".", "\\.").replace("%", "")}(?![\\d.]*\\d)`).test(low) ? 0.98 : 0.45; continue; } x *= !z.length || z.some((y) => low.includes(y)) || (c.op !== "=" && c.op !== "!=") || c.op === "!=" && low.includes("without") ? 0.97 : 0.6; }
         if (f.parts) x *= 0.97;
+        else if (["mean", "median", "min", "max", "tail"].includes(f.kind) && notMine(byId.get(f.table), f.cols[0]!, s.where[n]!.text, s.text)) x *= 0.2;
         // Two rows against each other, in a sentence that names neither or only one of them, agree by luck more often than not.
         if (f.parts?.[0].kind === "value") { const seen = f.parts.map((p) => p.conds.some((c) => rowSeen(c.value, low))); x *= (w.pairs.get(f.table)?.length && !f.cols[0]!.includes(" minus ") && f.kind === "diff" ? 0.55 : 1) * (seen[0] && seen[1] ? 1 : seen[0] || seen[1] ? 0.72 : 0.4); }
         if (f.kind === "value") { const by = f.conds.every((c) => rowSeen(c.value, low)); named ||= by; if (by) x *= 1 - 0.04 * Math.max(0, low.indexOf(s.text.toLowerCase())) / low.length - 0.06; }

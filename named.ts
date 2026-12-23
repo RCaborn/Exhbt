@@ -131,6 +131,8 @@ export function leans(note: string, names: string[]): boolean {
   if (/^(?:\{|[\u2212-]?[£$€]?\d)/.test(s)) return false;
   if (/^(?:of|per|by|to|from|and|or|out of|for each|each|times|per cent|percent|percentage)\b/i.test(s) && !/\d|\{/.test(s.slice(0, 14)) && !/^(?:from|to|by) (?:the|a|an|[A-Z])/.test(s)) return true;
   if (/^(?:[a-z%£°/]+ ){0,2}(?:apart|fewer|further apart)\b/i.test(s)) return true;
+  // The number stands alone over the note, so "than pupils who started highest" is half a sentence.
+  if (/^than\b/i.test(s)) return true;
   // A unit with no number before it: "minutes faster", "points lower than the north".
   const first = /^([a-z%°]+)\s+(?:more|less|fewer|higher|lower|faster|slower|longer|shorter|sooner|later|quieter|louder|cheaper|warmer|cooler|further|above|below|over|under|off|better|worse)\b/i.exec(s); if (!first) return false;
   const u = first[1]!.toLowerCase(); return /^(?:minutes?|mins?|seconds?|secs?|hours?|days?|weeks?|months?|years?|points?|percent|metres?|miles?|degrees?|pounds?|pence|grams?|litres?|decibels?|words?|marks?|ms|cm|mm|kg|km|db|m|s|g)$/.test(u) || names.some((n) => squash(n).toLowerCase().split(/[ ,]/).some((w) => w === u && /s$/.test(w)));

@@ -1,6 +1,7 @@
 import { PLOT_LIMITS, type ColumnType, type Source } from "./recipe";
 import type { RawTable } from "./read";
-import { cellNumber, headingUnit, inBrackets, isGap, normaliseUnit, parseDay, plainName, squash, stats, unitFactor, withUnit, type Cell, type Grain } from "./num";
+import { cellNumber, headingUnit, inBrackets, isGap, normaliseUnit, parseDay, plainName, squash, stats, unitFactor, withUnit, type Cell, type Grain, isUnit } from "./num";
+import { unitWords } from "./units";
 import { cellSaysOut, leftOut, saysOut, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
 import { namesColumn } from "./reader";
@@ -44,10 +45,17 @@ export const has = (c: Col, i: number) => (c.num ? !Number.isNaN(c.num[i]!) : c.
 
 /** A long question cut to fit, at a word and with a mark to say so. Brackets go first, then the words. */
 function shortHead(s: string): string { const max = PLOT_LIMITS.nameChars; if (s.length <= max) return s.trim(); const bare = squash(s.replace(/\([^)]*\)/g, " ")); if (bare && bare.length <= max) return bare; const cut = (bare || s).slice(0, max - 1); return `${(cut.includes(" ") ? cut.slice(0, cut.lastIndexOf(" ")) : cut).replace(/[\s,;:(/-]+$/, "").replace(/(?:\s+(?:a|an|the|of|to|in|on|at|as|and|or|for|with|is|are|you|your))+$/i, "")}\u2026`; }
+/** The row of units many people put under their headings, "", "km", "mg/l N", "mg/l N": it says what the columns are in, and is no reading. */
+function unitRow(row: string[], head: string[], rest: string[][]): (string | undefined)[] | null {
+  const got = head.map((_, i) => { const s = (row[i] ?? "").trim().replace(/^[([](.*)[)\]]$/, "$1").trim(), first = s.split(/\s+/)[0] ?? ""; return !s || /\d/.test(s) && !/\^/.test(s) ? undefined : isUnit(s) ? normaliseUnit(s) : unitWords(s) ?? (first.includes("/") && isUnit(first) ? normaliseUnit(first) : undefined); });
+  const filled = head.map((_, i) => i).filter((i) => (row[i] ?? "").trim() && !(i === 0 && /^\(?units?\)?$/i.test(row[0]!.trim()))), numbers = (i: number) => rest.filter((r) => /^[<>~]?\s*[-\u2212]?[£$€]?\d/.test((r[i] ?? "").trim())).length;
+  return filled.length > 0 && rest.length > 2 && filled.every((i) => got[i]) && filled.filter((i) => numbers(i) >= Math.min(3, rest.length * 0.5)).length >= filled.length * 0.7 ? got : null;
+}
+
 export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | null {
   const notes: string[] = [];
   let rows = raw.rows;
-  const width = raw.head.length;
+  const width = raw.head.length, given = unitRow(rows[0] ?? [], raw.head, rows.slice(1)); if (given) rows = rows.slice(1);
   for (const q of raw.notes ?? []) notes.push(tame(q));
   if (!rows.length || !width) return null;
   // A note under the table: one filled cell where the rest have several.
@@ -70,7 +78,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     let name = shortHead(tame(raw.head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
     taken.add(name.toLowerCase());
-    cols.push(typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss));
+    const col = typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss); if (given?.[c] && col.type === "number") col.unit ??= given[c]; cols.push(col);
   }
   const t: Table = { id, ...(raw.caption ? { caption: tame(raw.caption).slice(0, 120) } : {}), from: { ...raw.from, file: tame(raw.from.file).slice(0, 80) }, n, cols, left: [], keep: new Uint8Array(n).fill(1), notes, rowName: "row", confirm: raw.confirm, more: raw.more };
   // "Within 24 hours" over a column of answers is no unit: the whole heading is its name.

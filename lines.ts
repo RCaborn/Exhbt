@@ -44,10 +44,12 @@ export function namesLine(name: string, l: Level): boolean {
   return !mine.length || !from.size || mine.some((w) => from.has(w));
 }
 const DOWN = "lower|less|fewer|smaller|shorter|lighter|cheaper|quieter", UP = "higher|more|bigger|larger|longer|greater|louder|heavier";
+/** What a unit is called in a sentence: seconds are a time, kilograms a weight. */
+const TIME = ["time", "times"], SPOKEN: Record<string, readonly string[]> = { ms: TIME, s: TIME, min: TIME, h: TIME, kg: ["weigh"], g: ["weigh"], "\u00b0C": ["tempe"], "\u00a3": ["cost", "costs", "price"], dB: ["noise", "loudn"] };
 /** Which way the write-up calls better on this scale: 1 when a rise is good, \u22121 when a fall is, 0 when it doesn't say. */
 export function goodWay(m: Material, aim: Said, y: Col): 1 | -1 | 0 {
   for (const w of aim.where) { const q = trusted(aim, w)?.way; if (q) return turn(y, q); }
-  const mine = plainName(y.name).toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3 && !/^(?:change|difference|after|before|minus|week|rate|less)$/.test(w)).map((w) => w.slice(0, 5));
+  const mine = plainName(y.name).toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3 && !/^(?:change|difference|after|before|minus|week|rate|less)$/.test(w)).map((w) => w.slice(0, 5)); mine.push(...(SPOKEN[y.unit ?? ""] ?? []));
   for (const s of m.sentences) {
     const q = new RegExp(`\\b(?:an? |the )?(?:(${DOWN})|(${UP}))((?: [a-z]+){0,3}?) (?:is|are|was|were|means|the) (?:the )?(better|good|best|healthier|safer|wanted|worse|bad|worst)\\b`, "i").exec(s.text) ?? new RegExp(`\\b(?:hoped|wanted|aimed|aim|meant|supposed|tr(?:y|ied|ying))\\b[^.;,]{0,16}?\\b(?:(lower|reduce|cut|bring down|shorten)|(raise|lift|increase|lengthen|improve))((?: [a-z]+){1,4})()`, "i").exec(s.text); if (!q) continue;
     const words = q[3]!.toLowerCase().split(/\s+/).filter((x) => x.length > 3).map((x) => x.slice(0, 5)); if (words.length && !words.some((x) => mine.includes(x))) continue;
