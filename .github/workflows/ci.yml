@@ -58,8 +58,8 @@ jobs:
   #
   # Until that day the suite ran on twelve development servers, and took 40 to 60 minutes. A development server builds a page
   # the first time a test asks for it, and restarts when its heap passes 80% of its limit, which empties the in-memory store
-  # in the middle of a test. That was behind most of main's red runs. It also holds every server action on every page, so on 22 and
-  # 23 Dec the tests stayed green while the live site lost changes made just before leaving the portfolio editor.
+  # in the middle of a test. That was behind most of main's red runs. It also holds every server action on every page, so the
+  # tests stayed green that morning while the live site lost changes made just before leaving the portfolio editor.
   #
   # Playwright stops itself ten minutes before the job's limit, so a slow group still uploads its report.
   e2e:
