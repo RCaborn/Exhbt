@@ -25,6 +25,19 @@ const instrumentSerif = Instrument_Serif({ subsets: ["latin", "latin-ext"], weig
 // Plate's italic, under a name of its own. Asked for through Newsreader above it would join that family, and the italic
 // words on a Classic page, which the browser slants today, would change. Google's file, with its licence beside it.
 const newsreaderItalic = localFont({ src: "./fonts/newsreader-italic.woff2", weight: "200 800", style: "italic", display: "swap", preload: false, adjustFontFallback: false });
+// Instrument Serif draws its 1 like its l, so "11%" reads as two letters. Night borrows that one figure from Libre Caslon
+// Condensed, at the size that matches Instrument's other figures: a file of 784 bytes, for the character 1 and nothing else.
+const nightOne = localFont({
+  src: "./fonts/night-one.woff2",
+  weight: "400",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [
+    { prop: "unicode-range", value: "U+31" },
+    { prop: "size-adjust", value: "95%" },
+  ],
+});
 
 const SANS = '"Inter", system-ui, sans-serif';
 const FAMILY: Record<FontKey, string> = {
@@ -37,7 +50,7 @@ const FAMILY: Record<FontKey, string> = {
   nunito: `${nunito.style.fontFamily}, ${SANS}`,
   "newsreader-italic": `${newsreaderItalic.style.fontFamily}, ${newsreader.style.fontFamily}, Georgia, "Times New Roman", serif`,
   "mona-sans": `${monaSans.style.fontFamily}, ${SANS}`,
-  "instrument-serif": `${instrumentSerif.style.fontFamily}, Georgia, "Times New Roman", serif`,
+  "instrument-serif": `${nightOne.style.fontFamily}, ${instrumentSerif.style.fontFamily}, Georgia, "Times New Roman", serif`,
 };
 
 /** The CSS font-family for a face. */
