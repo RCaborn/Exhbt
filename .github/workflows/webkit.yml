@@ -37,6 +37,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps webkit
-      - name: Who scrolls the page
+      - name: The tests that failed, twice each
         continue-on-error: true
-        run: npx playwright test --project=${{ matrix.phone && 'iphone' || 'safari' }} ${{ matrix.phone && 'e2e/zz-editor-phone.spec.ts' || 'e2e/editor-glass-probe.spec.ts' }} --retries=0 --reporter=list --global-timeout=1200000
+        run: npx playwright test --project=${{ matrix.phone && 'iphone' || 'safari' }} ${{ matrix.phone && 'e2e/portfolio-phone.spec.ts e2e/editor-phone.spec.ts' || 'e2e/portfolio-bar.spec.ts e2e/portfolio-editor.spec.ts e2e/editor-topbar.spec.ts e2e/editor-sheets.spec.ts e2e/shell.spec.ts' }} -g "never lands behind the bar|axe finds nothing with the strip|with each of its menus and sheets open|leaves the page where it is|past the window|sideways|stays clear|never behind|at the foot" --retries=0 --repeat-each=${{ matrix.phone && '1' || '2' }} --reporter=list --global-timeout=1500000
