@@ -1,6 +1,5 @@
-import type { F } from "./facts";
 import type { Settled } from "./card";
-import { about, grouped, marksOf, moves, stems, type At } from "./claims";
+import { grouped, marksOf, moves, stems, type At } from "./claims";
 import { colOf, tableOf } from "./choose";
 import { levelOf } from "./lines";
 import { has, numeric, type Col, type Table } from "./table";

@@ -375,7 +375,9 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   const log: ("x" | "y")[] = v.form === "shares" || v.form === "dated" ? [] : [...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []), ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : [])];
   const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(c.from && c.from === v.x) && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : guide?.where && lineWithout(m, v) ? [`${cap(rowSaid(t, farRow(m, v)!.row))} is left out of the line.`] : [])];
   notes.push(...missing(t, v, notes));
-  const inside = each ? each.holds : t.holds, holds = v.small && inside && inside.n > t.n ? `${plainNumber(inside.n, 0)} ${many(inside.what)}` : undefined;
+  const size = each?.holds?.col, inside = each ? size && { n: rows.reduce((a, i) => a + size.num![i]!, 0), what: each.holds!.what } : t.holds, holds = v.small && inside && inside.n > t.n ? `${plainNumber(inside.n, 0)} ${many(inside.what)}` : undefined;
+  // The column the total comes from goes with the rows, undrawn, so whoever stores the recipe can add it up again.
+  if (holds && size && !cols.includes(size)) data = plot(rows, [...cols, size], v);
   // A small graph that would draw the same picture again adds nothing.
   const pic = (form: string, xs: (string | undefined)[], g?: string) => `${form}|${xs.filter(Boolean).join()}|${g ?? ""}`, seen = new Set([pic(v.form === "nothing" && !v.x ? "marks" : v.form, [v.x, ...v.y], v.by)]);
   const panels = new Set([`${v.form}|${[v.x, ...v.y, v.by].filter((q): q is string => !!q).sort().join()}`]);

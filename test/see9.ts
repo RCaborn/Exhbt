@@ -11,7 +11,7 @@ export function answerOf(m: Settled, a: Case9["answer"]) {
   return { form: "marks", table: "T1", x: "", by: "", also: [], line: "", tested: "", names: [], ...a, y: (a.y ?? []).map(id), mark: id(a.mark ?? ""), title: words(a.title), note: words(a.note) };
 }
 export function draw9(m: Settled, a: Case9["answer"]) {
-  const o = choose(m, answerOf(m, a) as any), r = o.graph?.recipe; if (r) RecipeSchema.parse(JSON.parse(JSON.stringify(r)));
+  const o = choose(m, answerOf(m, a) as Parameters<typeof choose>[1]), r = o.graph?.recipe; if (r) RecipeSchema.parse(JSON.parse(JSON.stringify(r)));
   const full = (w: number) => (o.graph ? figure(o.graph, [w], { id: `j${w}` }).html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, "") : "");
   const wide = full(720), narrow = full(340), big = (h: string) => [...h.matchAll(/<text class="gx-t gx-f[^>]*>([\s\S]*?)<\/text>/g)].map((z) => z[1]!.replace(/<[^>]+>/g, "")), text = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   const seen = (h: string) => text(h.split(/How the data was read|<table/)[0]!);

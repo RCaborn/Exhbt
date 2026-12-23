@@ -54,7 +54,7 @@ function elsewhere(m: Settled, v: View, title: string): string | null {
   }
   return null;
 }
-/** "While the town nearly tripled", over the bakeries alone: the other column isn't drawn, so its two ends are said beside the line. */
+/** "While the town nearly tripled", over the clubs alone: the other column isn't drawn, so its two ends are said beside the line. */
 export function otherSide(m: Settled, v: View, title: string): string | null {
   const q = aside(m, title, { v }); if (!q || !("other" in q)) return elsewhere(m, v, title); const { col, from, to } = q.other, u = col.unit && !from.includes(col.unit) && !/^[£$€]/.test(from) ? (/^[£$€]$/.test(col.unit) ? [col.unit, ""] : ["", /^%$/.test(col.unit) ? "%" : ` ${col.unit}`]) : ["", ""], name = plainName(col.name);
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} went from ${u[0]}${from}${u[1]} to ${u[0]}${to}${u[1]}`;
