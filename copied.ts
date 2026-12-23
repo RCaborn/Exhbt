@@ -64,7 +64,7 @@ export function copied(raw: unknown, paper: Paper): Read {
   }));
   /** Its sign: the source's own, brackets below nothing where the table is about money, a change or a loss. */
   function cellIn(w: Written, p: Spot | undefined, place: Place, v?: Written): Cell {
-    let n = Math.abs(w.v); const alone = !!w.held && (!p || p.w.length === 1), low = w.v < 0 || alone && lossy(p), text = /\d/.test(w.text) ? w.text : String(w.v);
+    let n = Math.abs(w.v); const alone = !!w.held && (!p || p.w.length === 1), /* In a sentence, brackets are an aside unless the answer has them too or the write-up says what they mean. */ low = w.v < 0 || alone && lossy(p) && (!!p || !!v && (v.v < 0 || !!v.held) || BRACKETS.test(paper.text)), text = /\d/.test(w.text) ? w.text : String(w.v);
     if (low) n = -n; else if (v && v.v < 0 && !w.held) { if (!p && place.quote && falls(place.quote, w)) n = -n; else miss("sign", `${v.text} has a minus sign in the answer and none in the source.`); }
     else if (!p && v && place.quote && /\bchange|\bdifference/i.test(a!.measure) && falls(place.quote, w)) n = -n;
     return { v: n, dp: w.dp, text: low || !alone ? text : text.replace(/[()]/g, ""), ...(w.bound ? { bound: w.bound } : {}), place };

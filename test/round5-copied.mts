@@ -32,6 +32,8 @@ for (const p of all) {
   is(`${p.id}: every number given is on it`, !!r.plan && r.plan.rows.flatMap((q) => q.cells).filter(Boolean).length === p.a.rows.flatMap((q) => q.values).filter((v) => v && !/^(?:n\/a|-|abs|none)$/i.test(v)).length);
   // Each number as the source has it: its place says so.
   for (const q of r.plan?.rows ?? []) for (const c of q.cells) if (c) is(`${p.id}: ${q.name} ${c.text} says where it was found`, !!c.place && (c.place.quote !== undefined || !!c.place.row && !!c.place.col));
+  // It is the number that was copied, and below nothing only where the answer has brackets or a minus sign: "(9.38)" in a sentence is an aside.
+  if (r.plan && p.a.kind !== "dates") { const typed = p.a.rows.length === 1 && r.plan.rows.length > 1 ? p.a.rows[0]!.values.map((v) => [v]) : p.a.rows.map((q) => q.values); r.plan.rows.forEach((q, i) => q.cells.forEach((c, j) => { const t = typed[i]?.[j] ?? ""; if (c && !/\d:\d|\dh/.test(t)) is(`${p.id}: ${q.name} has the number that was copied, ${t}`, near(Math.abs(c.v), Math.abs(cellNumbers(t, p.paper.grids.some((g) => g.comma))[0]?.v ?? val(t))) && c.v < 0 === /^\s*\(|^\s*[£$€]?\s*[-\u2212\u2013]\s?[£$€]?\d/.test(t), `${c.v}`); })); }
   if (p.ours) { const said = r.plan?.leftOut ?? []; is(`${p.id}: what isn't drawn is told, and nothing else`, p.left ? p.left.every((l) => said.some((s) => s.includes(l))) && said.length === 1 : said.length === 0, said.join(" / ")); for (const m of p.mended ?? []) is(`${p.id}: ${m} stands in for a name that is nowhere`, !!r.plan?.rows.some((q) => q.name === m)); }
 }
 const kinds = new Map<string, number>(); for (const p of all) kinds.set(p.a.kind, (kinds.get(p.a.kind) ?? 0) + 1);
