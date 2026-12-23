@@ -29,6 +29,9 @@ export function meet(a: readonly [number, number, number, number], b: readonly [
   return side(x1, y1, x2, y2, x3, y3) * side(x1, y1, x2, y2, x4, y4) < 0 && side(x3, y3, x4, y4, x1, y1) * side(x3, y3, x4, y4, x2, y2) < 0;
 }
 
+/** How far a point is from a line between two ends. */
+const off = (x: number, y: number, [x1, y1, x2, y2]: readonly [number, number, number, number]) => { const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - x1 - t * dx, y - y1 - t * dy); };
+
 export class Room {
   held: Held[] = [];
   private grid = new Map<number, number>();
@@ -70,10 +73,14 @@ export class Room {
         if (o.line && drawn > 9) {
           if (solid.some((h) => cuts(from[0], from[1], end[0], end[1], { x: h.x - 2, y: h.y - 2, w: h.w + 4, h: h.h + 4 }))) continue;
           const run = [from[0], from[1], end[0], end[1]] as const, crossed = lines.filter((h) => (h.ends ? meet(run, h.ends) : cuts(...run, h))); if (crossed.some((h) => !h.guide || o.strict === true)) continue;
+          // A joining line that runs along another line, a hair's breadth from it, reads as part of it.
+          const back = Math.min(0.6, 16 / drawn), nx = end[0] + (from[0] - end[0]) * back, ny = end[1] + (from[1] - end[1]) * back; if (lines.some((h) => h.ends && off(nx, ny, h.ends) < 5)) { if (o.strict) continue; c += 60; }
           // Each mark its line would run over counts against a place too, so a long one is only drawn where it can be followed.
           let met = 0; for (let k = 8; k < drawn - 4; k += 8) met += Math.min(2, this.grid.get(Math.floor((from[1] + ((end[1] - from[1]) * k) / drawn) / 8) * 1000 + Math.floor((from[0] + ((end[0] - from[0]) * k) / drawn) / 8)) ?? 0);
           c += Math.min(3, crossed.length) * 34 + met * 3;
         }
+        // Words with a line between them and their own mark are read as that line's.
+        else if (drawn > 2 && lines.some((h) => !h.guide && h.ends && meet([from[0], from[1], end[0], end[1]], h.ends))) { if (o.clean) continue; c += 80; }
         if (c < cost) { cost = c; best = { ...b, size, from, end, long: drawn }; }
       }
     });

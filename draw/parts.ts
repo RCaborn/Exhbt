@@ -1,9 +1,9 @@
-import { BIG, EDGE, fitRows, level, lighter, noteWords, R, short, under, upright, type Pt } from "./kit";
+import { BIG, EDGE, fitRows, keyed, level, lighter, noteWords, R, short, under, upright, type Pt } from "./kit";
 import { levels, mainStep } from "./levels";
 import { r1, radius } from "./marks";
 import { inOrder } from "./order";
 import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, tickSize } from "./plane";
-import { keyed, sheet, stand, walk, type Row } from "./rows";
+import { sheet, stand, walk, type Row } from "./rows";
 import { dateTicks, scale, ticks } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { conditions, match, stretch } from "./slice";
@@ -96,7 +96,7 @@ function singly(s: Scene, g: Graph, o: Parts) {
   const rows = kinds.flatMap((x) => cells.filter((c) => c.x === x).sort((p, q) => p.k - q.k)), loud = (c: Cell) => rows.length < 4 || hot(c.x), size = (c: Cell) => (loud(c) ? big : tag), face = (c: Cell): Weight => (loud(c) ? "f" : "b"), bold = (c: Cell): Weight => (hot(c.x) ? "b" : "r");
   const numW = s.words ? Math.max(...rows.map((c) => s.m(large(c), size(c), face(c)))) : 0, endW = s.words ? numW + Math.max(...rows.map((c) => s.m(rest(c), tag, "r"))) + 6 + 14 + EDGE : 2, most = Math.max(...cells.map((c) => c.b));
   // Names stand beside their dots where that leaves the dots room enough to be counted, and over them where it doesn't.
-  const room = s.w * (phone ? 0.32 : 0.36), widest = s.words ? Math.max(...rows.map((c) => s.m(whom(c), tag, bold(c)))) : 0, nameW = Math.min(widest, room) + (phone ? 14 : 24), perOf = (w: number) => (most <= 10 ? most : [10, 15, 20, 25, 30, 40, 50].filter((k) => k <= Math.max(10, w / (phone ? 11.5 : 12.5))).find((k) => Math.ceil(most / k) <= (most <= 30 ? (phone ? 2 : 1) : 4)) ?? Math.max(10, Math.min(50, Math.floor(w / (phone ? 11.5 : 12.5) / 5) * 5)));
+  const room = s.w * (phone ? 0.32 : 0.36), widest = s.words ? Math.max(...rows.map((c) => s.m(whom(c), tag, bold(c)))) : 0, nameW = Math.min(widest, room) + (phone ? 14 : 24), perOf = (w: number) => (most <= 10 || most <= w / (phone ? 17 : 12.5) ? most : [10, 15, 20, 25, 30, 40, 50].filter((k) => k <= Math.max(10, w / (phone ? 11.5 : 12.5))).find((k) => Math.ceil(most / k) <= (most <= 30 ? (phone ? 2 : 1) : 4)) ?? Math.max(10, Math.min(50, Math.floor(w / (phone ? 11.5 : 12.5) / 5) * 5)));
   const side = !s.words || !phone || (widest <= room && (s.w - nameW - endW) / Math.min(most, perOf(s.w - nameW - endW)) >= 17), left = side ? (s.words ? nameW : 0) : 0, avail = s.w - left - endW, per = Math.min(most, perOf(avail)), step = Math.min(phone ? 32 : 48, avail / per), dot = Math.min(step * 0.33, 15), numX = left + per * step + 14 + numW;
   let y = s.head; const lines = s.words && o.axis ? wrap(o.axis, s.w - EDGE, tickSize(s), "r", s.m) : []; if (lines.length) { s.write("ground", lines.map((text) => ({ text, size: tickSize(s), tone: "muted" as const })), 0, y); y += lines.length * tickSize(s) * LEAD + (phone ? 10 : 14); }
   const hits = { x: [] as number[], y: [] as number[], shade: [] as Shade[], cell: [] as Cell[], full: [] as boolean[] };

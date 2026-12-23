@@ -1,5 +1,6 @@
 import { r1, radius } from "./marks";
 import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, seg, tickSize } from "./plane";
+import { keyed } from "./kit";
 import { levels, mainStep } from "./levels";
 import { moment } from "./parts";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, startsAt } from "./scale";
@@ -21,8 +22,9 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   let lo = Math.min(...all), hi = Math.max(...all);
   if (!log && r.guide?.axis !== "x") for (const v of g.lines()) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   if (log) { lo *= 0.88; hi *= 1.14; } else [lo, hi] = nice(lo > 0 && lo < hi * 0.35 ? 0 : Math.min(lo, lo), hi, 5);
-  const yt = log ? logTicks(lo, hi, 5) : ticks(lo, hi, 5), left = leftRoom(s, yt), own = !by && ys.length > 1 && facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])) && s.words, ownW = own ? Math.max(...facts.flatMap((f) => [s.m(f.text, s.phone ? 17 : 22, "f"), ...wrap(short(g.name(f.cols[0])), s.phone ? 74 : 110, s.tag, "b", s.m).map((t) => s.m(t, s.tag, "b"))])) + 12 : 0, tagW = own ? ownW : by && s.words ? Math.max(...by.levels!.slice(0, 2).map((n) => s.m(n, s.tag, "b"))) + 12 : 0, right = s.w - 4 - (tagW && tagW < (s.phone ? 84 : 150) ? tagW : 0);
-  const title = r.names.measure ?? g.title(ys[0]), top = nameRoom(s, title) + (windowed ? 0 : s.head);
+  const yt = log ? logTicks(lo, hi, 5) : ticks(lo, hi, 5), left = leftRoom(s, yt), own = !by && ys.length > 1 && facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])) && s.words, ownW = own ? Math.max(...facts.flatMap((f) => [s.m(f.text, s.phone ? 17 : 22, "f"), ...wrap(short(g.name(f.cols[0])), s.phone ? 74 : 110, s.tag, "b", s.m).map((t) => s.m(t, s.tag, "b"))])) + 12 : 0, tags = by && s.words ? by.levels!.slice(0, 2).map((n) => wrap(g.called(n), s.phone ? 92 : 140, s.tag, "b", s.m)) : [], tagW = own ? ownW : tags.length ? Math.max(...tags.flat().map((n) => s.m(n, s.tag, "b"))) + 12 : 0, margin = tagW > 0 && tagW < (own ? (s.phone ? 84 : 150) : s.phone ? 106 : 154) && tags.every((t) => t.length < 4), right = s.w - 4 - (margin ? tagW : 0);
+  // Two lines whose names are too wide for the margin are named over the plot instead, each beside a mark of its own shade.
+  const title = r.names.measure ?? g.title(ys[0]), over = nameRows(s, title).length * z * LEAD, key = tags.length > 0 && (windowed || !margin) ? keyed(s, by!.levels!.slice(0, 2).map((n, k) => [k === group ? "strong" : "soft", g.called(n)]), undefined, over ? over + 6 : 0, 4.5) : 0, top = (key ? key + 14 : nameRoom(s, title)) + (windowed ? 0 : s.head);
   const high = s.tall ? s.tall - top - (s.words ? 52 : 6) : windowed ? (s.phone ? 120 : 130) : s.phone ? 270 : 340, foot = top + high;
   const gap = xs.length > 1 ? (xs[xs.length - 1] - xs[0]) / Math.max(1, new Set(xs).size - 1) : 1, pad = windowed ? ((xs[xs.length - 1] - xs[0]) * 10) / (s.w - 80) : gap * 0.6;
   const x = scale(xs[0] - pad, xs[xs.length - 1] + pad, left + 2, right - 2), y = scale(lo, hi, foot, top, log);
@@ -32,7 +34,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   if (log) s.said.push("The upright scale is logarithmic");
   const xt = (a: number, b: number) => (show ? dateTicks(a, b, s.phone ? 5 : 8, show) : ticks(a, b, s.phone ? 5 : 8, xc.type === "order"));
   let end = footAxis(s, x, xt(range[0], range[1]), foot, left, right, show || windowed ? "" : g.title(r.x!));
-  const named = Math.max(1, nameRows(s, title).length) * z * LEAD, box = { x: left + 2, y: s.words ? named + 4 : 0, w: right - left - 2, h: foot - named - 8 };
+  const named = Math.max(key, Math.max(1, nameRows(s, title).length) * z * LEAD), box = { x: left + 2, y: s.words ? named + 4 : 0, w: right - left - 2, h: foot - named - 8 };
 
   const rad = radius(rows.length * ys.length, s.look.dot, s.phone), jitter = by && rows.length > new Set(xs).size * 2 ? Math.min(5, Math.abs(x(xs[0] + gap) - x(xs[0])) * 0.2) : 0;
   const strong = (i: number, k: number) => (ys.length > 1 ? k === 1 : by ? by.v![i] === group : !!picked?.[i]);
@@ -74,21 +76,22 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   if (windowed) end = opened(s, g, { rows, X, Y, xs, x, y, yt, left, right, top, foot, end, log, show, open: open ?? r.window!, rad, strong, note, picked }) ;
   else if (note) {
     // A difference between two lines is joined to the gap itself, a little after the change.
-    const gapped = mids.length === 2 && g.fact(r.mark)?.kind === "diff", since = r.guide?.axis === "x" ? g.value(r.guide.at)?.value ?? xs[0] : xs[0];
-    const c = gapped ? middle(mids[0].pts, mids[1].pts, mids[0].pts.findIndex(([a]) => a > x(since)) + 1) : tip(g, pts, Y, picked) || H.length ? tip(g, pts, Y, picked) ?? heart(H.map((q) => q.p)) : heart(hot.length ? hot.map((q) => q.p) : pts.map((q) => q.p)), max = s.phone ? 140 : 200;
+    // A change along one line, or in one group, is told at that line's end.
+    const D = g.fact(r.mark), whose = D?.kind === "diff" ? (D.parts?.length === 2 ? D.parts.map((id) => g.group(g.fact(id)?.where)) : [g.group(D.where), g.group(D.where)]) : [], along1 = mids.length === 2 && whose.length === 2 && whose[0] !== null && whose[0] === whose[1] ? mids[whose[0]!]?.pts.at(-1) : undefined;
+    const gapped = mids.length === 2 && D?.kind === "diff" && !along1, since = r.guide?.axis === "x" ? g.value(r.guide.at)?.value ?? xs[0] : xs[0];
+    const c = along1 ?? (gapped ? middle(mids[0].pts, mids[1].pts, mids[0].pts.findIndex(([a]) => a > x(since)) + 1) : tip(g, pts, Y, picked) || H.length ? tip(g, pts, Y, picked) ?? heart(H.map((q) => q.p)) : heart(hot.length ? hot.map((q) => q.p) : pts.map((q) => q.p))), max = s.phone ? 140 : 200;
     if (H.length && H.length <= 3 && !gapped) for (const q of H) s.ring("finding", q.p[0], q.p[1], rad * 1.2 + 3.2);
     s.tell((m, small) => s.noteLines(note, m, small), max, { x: c[0], y: c[1], r: 3 }, { ...box, y: top - s.head + 2, h: foot - top + s.head - 6 });
   }
   nameLine?.(); label?.();
   if (s.words && !windowed) {
-    if (mids.length) {
+    if (mids.length && !key) {
       // Each line is named where it ends, in the margin kept for it.
-      const h = s.tag * 1.24, e = mids.map((m) => ({ m, y: m.pts[m.pts.length - 1][1] - h / 2 })).sort((a, b) => a.y - b.y);
-      if (e.length > 1 && e[1].y - e[0].y < h) { const c = (e[0].y + e[1].y) / 2; e[0].y = c - h / 2; e[1].y = c + h / 2; }
-      for (const q of e) if (right < s.w - 4) s.write("groups", [{ text: q.m.name, weight: "b" }], right + 8, q.y);
-        else s.callout("groups", [[{ text: q.m.name, weight: "b" }]], { x: q.m.pts[q.m.pts.length - 1][0], y: q.y + h / 2, r: 3 }, box, { near: 12, far: 200, prefer: [-0.5, q === e[0] ? -1 : 1] });
+      const h = s.tag * LEAD, e = mids.map((m, k) => ({ m, l: tags[k]!, y: m.pts[m.pts.length - 1][1] - (tags[k]!.length * h) / 2 })).sort((a, b) => a.y - b.y);
+      const over = e.length > 1 ? e[0]!.y + e[0]!.l.length * h + 2 - e[1]!.y : 0; if (over > 0) { e[0]!.y -= over / 2; e[1]!.y += over / 2; }
+      for (const q of e) s.write("groups", q.l.map((text) => ({ text, weight: "b" as const })), right + 8, q.y);
     }
-    else if (ys.length > 1 && !(facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])))) ys.forEach((n, k) => { const p = pts.filter((q) => q.k === k), best = p.reduce((a, b) => (k ? b.p[1] > a.p[1] : b.p[1] < a.p[1]) ? b : a); s.callout("groups", s.named(short(g.name(n)), k ? "strong" : "soft"), { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 }); });
+    else if (!by && ys.length > 1 && !(facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])))) ys.forEach((n, k) => { const p = pts.filter((q) => q.k === k), best = p.reduce((a, b) => (k ? b.p[1] > a.p[1] : b.p[1] < a.p[1]) ? b : a); s.callout("groups", s.named(short(g.name(n)), k ? "strong" : "soft"), { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 }); });
   }
   s.h = Math.max(s.h, end + 2);
   if (!windowed) s.hits = { x: pts.map((q) => q.p[0]), y: pts.map((q) => q.p[1]), shade: pts.map((q) => (strong(q.i, q.k) ? "strong" : "soft")), steps: order(pts.map((_, i) => i), (H.length ? H : hot.length ? hot : pts).map((q) => pts.indexOf(q)), pts.map((q) => q.p[0]), pts.map((q) => -q.p[1])), read: (j) => said(g, pts[j].i, ys, strong) };

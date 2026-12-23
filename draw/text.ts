@@ -33,7 +33,8 @@ function listed(before: string, rest: string): boolean {
 }
 const says = (t: string) => t.split(/\s+/).length > 3 && /\b(?:compar\w*|against|versus|vs|between|with|without|before|after|both|each|every|either|twice|times|per|in|at|on|for|from|by|over|under|than|and|or|to|until|as|[a-z]{2,}ed|read|taken|given|kept|sent|run|held|grown|drawn|put|cut|shown|made|met|seen|set)\b/i.test(t);
 export function wrap(text: string, max: number, size: number, weight: Weight, m: Measure): string[] {
-  const words = text.trim().split(/\s+/);
+  // "40 h" and "46 MPa" are one word: no line ends between a number and its unit.
+  const words = text.trim().split(/\s+/).reduce<string[]>((out, w) => { const p = out.at(-1); if (p !== undefined && /\d[\d,.]*$/.test(p) && UNIT.test(w)) out[out.length - 1] = `${p} ${w}`; else out.push(w); return out; }, []);
   const fill = (limit: number) => {
     const out: string[] = [];
     for (const w of words) {
@@ -53,6 +54,8 @@ export function wrap(text: string, max: number, size: number, weight: Weight, m:
   }
   return fill(hi);
 }
+
+const UNIT = /^(?:%|\u00b0[CF]?|[kmcn\u00b5]?(?:g|m|l|s|A|V|W|J|N|Pa|Hz|mol|cal)|min|mins|h|hrs?|secs?|[kM]Wh|[MG]Pa|dB|mph|ppm|ppb|rpm|[A-Za-z\u00b5]{1,4}\/[A-Za-z\d\u00b2\u00b3]{1,6})[,;:.)]*$/;
 
 /** How a unit is written in a sentence, so a number never prints it twice. */
 export const SPOKEN: Record<string, string> = { ms: "ms|milliseconds?", s: "s|secs?|seconds?", min: "mins?|minutes?", h: "h|hrs?|hours?", hr: "h|hrs?|hours?", mm: "mm|millimetres?", cm: "cm|centimetres?", m: "m|metres?", km: "km|kilomet(?:re|er)s?", g: "g|grams?", kg: "kg|kilos?|kilograms?", "%": "%|per ?cent|percent(?:age)?", points: "(?:percentage )?points?", "£": "pounds?", "°C": "°C|degrees?", "°": "°|degrees?", "m/s²": "m/s[2²]|metres? per second", "m/s2": "m/s[2²]|metres? per second", "m/s": "m/s|metres? (?:per|a|each) second", "km/h": "km/h|kilometres? (?:per|an) hour", "mg/l": "mg/l|milligrams? (?:per|a) litre", J: "J|joules?", kJ: "kJ|kilojoules?", N: "N|newtons?", W: "W|watts?", V: "V|volts?", ml: "ml|millilitres?", l: "l|litres?" };
@@ -118,8 +121,8 @@ export const TICKS = /^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:The 
 const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
 /** How many steps the lines under a graph can be cut by. */
 export const CUTS = DROPS.length + 1;
-/** The lines under a graph with `few` steps taken out: first what a tall line marks is said shortly, then DROPS go, a kind at a time. The page and the script that redraws it both ask here. */
-export const fewer = (lines: readonly string[], few: number): string[] => lines.map((t) => (few > 0 ? t.replace(/^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/, (_, w: string, n: string) => `95% are left of ${w.toLowerCase()} ${n}`) : t)).filter((t) => !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, ""))));
+/** The lines under a graph with `few` steps taken out: first what a tall line marks, and that a scale is logarithmic, are said shortly, then DROPS go, a kind at a time. The page and the script that redraws it both ask here. */
+export const fewer = (lines: readonly string[], few: number): string[] => lines.map((t) => (few > 0 ? t.replace(/^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/, (_, w: string, n: string) => `95% are left of ${w.toLowerCase()} ${n}`).replace(/^The scale is logarithmic(?=\.?$)/, "Log scale") : t)).filter((t) => !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, ""))));
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) => s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
 
@@ -136,6 +139,8 @@ export function unit(text: string, u?: string): string {
 export const lettered = (u?: string): u is string => !!u && !/^[%£$€°]$|^£/.test(u);
 /** "31 weeks" as "31", beside a scale that has said weeks. */
 export const bared = (t: string, u?: string) => (u && t.length > u.length && t.endsWith(u) ? t.slice(0, -u.length).trimEnd() : t);
+/** A scale's name without the sign that every number beside it has already: "Daylight factor, %" over 1.3% is "Daylight factor". "% of images correct" is a name and stays. */
+export const unsigned = (t: string, u?: string) => (u && !lettered(u) ? t.replace(/\s*(?:,\s*(?:in\s+)?|\((?:in\s+)?)?(?:%|£(?:k|m|bn)?|\$|€|°)\)?$/, (all, at: number) => (at && /^[\s]*[,(]/.test(all) ? "" : at ? all : "")) : t);
 /** The name of a scale without what the picture has made needless: a minus stands where the source had brackets, and "number" or "count" at its end is no unit. */
 export const scaleName = (t: string) => t.replace(/\s*\((?:(?:numbers|figures|values) in )?(?:brackets|parentheses) (?:mean|show|are|is|for|indicate)[^)]*\)/i, "").replace(/(?<=\w)\s*(?:,\s*(?:number|count|counts|no\.)|\((?:number|count|counts|no\.)\))$/i, "").trim();
 /** A number as its source writes it, with a unit it doesn't have yet. A sign stands before the pound: "<£0.10". */

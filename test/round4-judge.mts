@@ -29,7 +29,7 @@ const WANT: Record<string, Want> = {
   "missing-limit": { title: "Two stalls broke the noise rule", has: [/Rule 85 dB/], not: [/0\.36/] },
   "no-comparison": { title: "Our gardeners grew more after the course", has: [/Both in kg/], not: [/made our/] },
   "scrap-note": { title: "Every kite but the torn one flew higher in more wind", has: [/torn kite, left out of the line/, /3\.97 m/], not: [/without the torn/i, /3\.38/] },
-  "bare-letter": { title: "Loam sprouted best", has: [/Seeds that sprouted, tray P, %/] },
+  "bare-letter": { title: "Loam sprouted best", has: [/Seeds that sprouted, tray P\b/, /\b88%/, /\b62%/], not: [/tray P, %/, /88 P|62 P/] },
   "rows-unsaid": { title: "Most pupils held a plank for longer in June", has: [/8 pupils/, /T7 left out/, /June is missing for T6/], not: [/ten pupils/i] },
   "months-across": { title: "Mill pond warmed most by July", has: [/Temperature, °C/, /Apr/, /Jul/, /\b9\b/] },
   "scale-start": { title: "Gamers pressed soonest after the flash", has: [/Gap starts at 4\.2/, /4\.40/] },

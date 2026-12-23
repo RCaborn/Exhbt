@@ -20,7 +20,7 @@ export type Line = { text: string; size?: number; weight?: Weight; tone?: "ink" 
 export type Note = { big?: string; /** What the number counts, where that is part of `big`: "bird species" in "4 bird species". */ noun?: string; text: string; chance?: string; /** "Pay went from £1,400 to £2,100" beside a line of rent is about no mark, so no line joins it to one. */ apart?: boolean };
 export const LEAD = 1.24;
 /** What the mark before a group's name takes. */
-const DOT = 14;
+export const DOT = 14;
 /** Headroom is added a little at a time, so a graph is never taller than its words need. */
 const STEP = 20;
 
@@ -50,7 +50,7 @@ export class Graph {
   title(col: string) { const n = this.name(col), c = this.col(col), many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined; return `${this.heading(col)}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`; }
   private heading(col: string) { return this.headed(this.name(col), this.col(col)?.unit); }
   /** Words over a scale, with its unit unless they give it. */
-  headed(n0: string, u0?: string): string { const n = scaleName(n0), u = u0 && /^(?:number|count|no\.?|n|#)$/i.test(u0) ? undefined : u0; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$|^${LONG_UNIT[u]}\\b`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`; }
+  headed(n0: string, u0?: string): string { const n = scaleName(n0), u = u0 && /^(?:[Nn]umber|[Cc]ount|[Nn]o\.?|n|#)$/.test(u0) ? undefined : u0; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$|^${LONG_UNIT[u]}\\b`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`; }
   words(t?: string) { return t ? fill(t, this.r) : ""; }
   /** The note as it stands beside the mark. A marked number that no title, note or label prints is printed here. */
   note(): Note | null {
@@ -71,7 +71,12 @@ export class Graph {
     return big || text || chance ? { ...(big ? { big } : {}), ...(noun ? { noun: noun.trim() } : {}), ...(apart ? { apart } : {}), text, ...(chance ? { chance } : {}) } : null;
   }
   /** Whether the note stands by the marked rows themselves: its number is only printed over words that are about it. */
-  private beside(): boolean { const at = this.noted()?.rows, p = this.picked(); return !at || !p || at.some((i) => p[i]); }
+  private beside(): boolean {
+    const at = this.noted()?.rows, p = this.picked(), f = this.fact(this.r.mark); if (!at) return true;
+    // The smallest or largest is one row's number, and is never printed beside another's.
+    if (f && ["min", "max", "value"].includes(f.kind) && this.col(f.cols[0])?.v) { const V = this.val(f.cols[0]!), m = f.where ? match(this.data, f.where) : null; return at.some((i) => (!m || m[i]) && V[i] !== null && Math.abs(V[i]! - f.value) <= 1e-6 * Math.max(1, Math.abs(f.value))); }
+    return !p || at.some((i) => p[i]);
+  }
   fact(id?: string) { return this.r.facts.find((f) => f.id === id); }
   stated(id?: string) { return this.r.stated.find((s) => s.id === id); }
   /** Where the level line stands: one place, or both sides of nothing. */
@@ -126,14 +131,16 @@ export class Graph {
     const t = c.say?.[i]?.trim() || number(v / 10 ** (c.dp ?? 0), c.dp ?? 0);
     return said(this.drops && this.r.y.includes(name) ? t.replace(/^([<>~\u2264\u2265]?\s?)[\u2212-]/, "$1") : t, bare ? undefined : c.unit);
   }
-  /** The limit in words: its name, with its number unless the name gives it: "Design strength 40", "Formula angle 45, nearest setting", "Accepted value of g, 9.81". */
+  /** The limit in words: its name, with its number unless the name gives it: "Design strength 40", "Formula angle 45, nearest setting", "Accepted value of g, 9.81", "Design strength (28 day) 40". */
   limit(): string {
     const d = this.r.guide, v = d?.kind === "level" ? this.value(d.at) : undefined; if (!d || !v) return d?.name ?? "";
     // A unit in letters is on the scale already. A sign (%, £, °C) goes with every number.
     const u = this.col(d.axis === "x" ? this.r.x : this.r.y[0])?.unit, t = u && /^[%£$€°]/.test(u) ? said(v.text, u) : v.text;
     if (!d.name) return t; if (saysNumber(d.name, v.value, v.text)) return d.name;
+    // Halfway between race 3 and race 4 there is no race 3.5 to name.
+    if (d.axis === "x" && v.value % 1 === 0.5 && this.val(this.r.x!).every((q) => q === null || q % 1 === 0)) return d.name;
     // "Formula angle 45", but "Expected gain without scheme, 3": after "without", "of" or "for" the number would belong to the wrong word.
-    const cut = /^[^,(]{3,}?(?=\s*[,(])/.exec(d.name)?.[0]; return cut ? `${cut} ${t}${d.name.slice(cut.length)}` : `${d.name}${/\S (?:of|for|in|with|without|by|at|on|from|to|per|before|after|between|under|over|across|during)\s+\S/i.test(d.name) ? "," : ""} ${t}`;
+    const cut = /^[^,(]{3,}?(?=\s*[,(])/.exec(d.name)?.[0]; return cut ? (/^\s*,\s*\d/.test(d.name.slice(cut.length)) ? `${cut} (${d.name.slice(cut.length).replace(/^\s*,\s*/, "")}) ${t}` : `${cut} ${t}${d.name.slice(cut.length)}`) : `${d.name}${/\S (?:of|for|in|with|without|by|at|on|from|to|per|before|after|between|under|over|across|during)\s+\S/i.test(d.name) ? "," : ""} ${t}`;
   }
   /** A group's name as words a reader can use alone: "1" is "Day 1", "yes" says what of, "no_cache" loses its underscore. */
   called(level: string, col = this.r.by): string {
@@ -247,14 +254,20 @@ export class Scene {
 
   /**
    * The finding's words. They are set before any others, beside their point: on one more line, on the other side of it or a size down
-   * before they go any further off, and only then with a longer line, which crosses no other.
+   * before they go any further off, over it in room made for them, and only then with a longer line, which crosses no other.
    */
   tell(make: (max: number, small: number) => Line[], max: number, to: { x: number; y: number; r: number }, within: Box, o: { near?: number; far?: number; pad?: number; line?: boolean } = {}): Box | null {
     const near = o.near ?? 8, pad = o.pad ?? 8, forms = (small: number) => { const seen = new Set<string>(); return [1, 0.72, 1.5, 0.55].map((k) => make(max * k, small)).filter((v) => { const t = v.map((l) => l.text).join("|"); return !seen.has(t) && !!seen.add(t); }); };
-    for (const [far, small] of [[32, 0], [32, 1], [32, 2], [80, 0], [80, 1], [80, 2]] as const) { const b = this.callout("finding", forms(small), to, within, { ...o, near, pad, far, only: true, strict: true }); if (b) return b; }
+    // A point near the top gets more room over it before its words go off to one side. Lower down, more room at the top wouldn't help.
+    const over = to.y - within.y - this.head; for (const [far, short] of [[32, 60], [80, 150]] as const) {
+      for (const small of [0, 1, 2]) { const b = this.callout("finding", forms(small), to, within, { ...o, near, pad, far, only: true, strict: true }); if (b) return b; }
+      if (!this.last && this.words && over < short) { this.want = STEP; this.asks++; return null; }
+    }
     return this.callout("finding", forms(0), to, within, { ...o, near, pad, far: o.far ?? 330, must: true });
   }
 
+  /** Words to the left of their point end at it. Words over or under it hang from it: from their middle, or from the end that is nearer. */
+  hang(b: Box, x: number): [number, "start" | "middle" | "end"] { const at = (x - b.x) / b.w; return at > 0.72 ? [b.x + b.w, "end"] : at > 0.28 ? [b.x + b.w / 2, "middle"] : [b.x, "start"]; }
   /** Puts words near a point with a hairline to it, or asks for more room, or leaves them for the line under the graph. */
   callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; /** Clear of every mark, or not at all. */ only?: boolean; pad?: number; say?: string; strict?: boolean | "guides" } = {}): Box | null {
     if (variants[0]?.some((l) => l.apart)) o = { ...o, line: false };
@@ -266,14 +279,14 @@ export class Scene {
       if (o.must) { if (this.last) this.below.push(o.say ?? variants[0].map((l) => l.text).join(" ")); else { this.want = STEP; this.asks++; } }
       return null;
     }
-    const lines = variants[spot.size], right = to.x > spot.x + spot.w;
+    const lines = variants[spot.size];
     if (o.line !== false && spot.long > 9) {
       this.line(layer, `M${r1(spot.from[0])} ${r1(spot.from[1])}L${r1(spot.end[0])} ${r1(spot.end[1])}`, "gx-lead");
       // The line itself is held too, so a later label can't be written across it.
       this.room.line(spot.from, spot.end, 1);
     }
     if (o.line === false) return this.write(layer, lines, spot.x, spot.y, "start", { halo: true });
-    return this.write(layer, lines, right && spot.from[0] > spot.x + spot.w ? spot.x + spot.w : spot.x, spot.y, right && spot.from[0] > spot.x + spot.w ? "end" : "start", { halo: true });
+    const [x, anchor] = this.hang(spot, to.x); return this.write(layer, lines, x, spot.y, anchor, { halo: true });
   }
 
   /** A line across the picture always has its name: along it, or beside it, or under the graph when neither has room. */

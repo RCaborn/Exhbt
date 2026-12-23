@@ -1,7 +1,7 @@
 import { pile, r1, radius } from "./marks";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick, startsAt } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
-import { EDGE } from "./kit";
+import { EDGE, keyed } from "./kit";
 import { match } from "./slice";
 import { fill, cell, dateShow, forEach, number, unit, wrap } from "./text";
 import { levels as flat, mainStep } from "./levels";
@@ -40,6 +40,12 @@ export const frame = (s: Scene, l: number, t: number, r: number, b: number) => s
 
 const low = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 
+/** Whether groups of points lie among each other: more than a few have one of another group as their nearest neighbour. */
+function mixed(p: number[][], of: number[]): boolean {
+  const step = Math.max(1, Math.floor(p.length / 120)), other = Math.max(1, Math.floor(p.length / 1500)); let own = 0, n = 0;
+  for (let i = 0; i < p.length; i += step) { let best = Infinity, k = -1; for (let j = 0; j < p.length; j += other) if (j !== i) { const d = (p[i]![0]! - p[j]![0]!) ** 2 + (p[i]![1]! - p[j]![1]!) ** 2; if (d < best) { best = d; k = of[j]!; } } n++; if (k === of[i]) own++; }
+  return n > 4 && own / n < 0.8;
+}
 /** Least squares, on the scales as drawn. */
 function fitted(xs: number[], ys: number[]) {
   const a = mean(xs), b = mean(ys);
@@ -80,8 +86,10 @@ export function plane(s: Scene, g: Graph) {
 
   const yt = ly ? logTicks(y0, y1, ny) : ticks(y0, y1, ny);
   const left = leftRoom(s, yt), right = s.w - (columns ? 2 : 6), z = tickSize(s);
-  const top = nameRoom(s, g.title(yn)) + s.head;
-  const wide = right - left, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : same ? Math.min(wide, s.phone ? wide : wide * 0.74) : s.phone ? wide * 0.98 : Math.min(430, wide * (rows.length < 40 ? 0.6 : 0.64));
+  const wide = right - left, over = nameRows(s, g.title(yn)).length * z * LEAD;
+  // Groups that lie among each other have no place of their own to be named at, so a key over the plot names them.
+  const key = by?.levels && by.levels.length > 1 && !columns && !none && s.words && mixed(rows.map((i) => [((lx ? Math.log(X[i]!) - Math.log(x0) : X[i]! - x0) / ((lx ? Math.log(x1) - Math.log(x0) : x1 - x0) || 1)), ((ly ? Math.log(Y[i]!) - Math.log(y0) : Y[i]! - y0) / ((ly ? Math.log(y1) - Math.log(y0) : y1 - y0) || 1)) * 0.7]), rows.map((i) => by.v![i]!)) ? keyed(s, by.levels.flatMap((n, k): [Shade, string][] => { const own = rows.filter((i) => by.v![i] === k); return own.length ? [[own.some(strong) ? "strong" : shade(own[0]!), g.called(n)]] : []; }), undefined, over ? over + 6 : 0, 4.5) : 0;
+  const top = (key ? key + 14 : nameRoom(s, g.title(yn))) + s.head, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : same ? Math.min(wide, s.phone ? wide : wide * 0.74) : s.phone ? wide * 0.98 : Math.min(430, wide * (rows.length < 40 ? 0.6 : 0.64));
   const foot = top + high;
   const x = scale(x0, x1, left, right, lx), y = scale(y0, y1, foot, top, ly);
   const show = xc.type === "date" ? dateShow(xc.v!) : null;
@@ -109,7 +117,7 @@ export function plane(s: Scene, g: Graph) {
   for (const sh of ["quiet", "soft"] as const) s.marks("marks", sh, rest.filter((i) => shade(i) === sh).map(at), rad);
   s.marks(by && !slice ? "groups" : "finding", "strong", hot.map(at), bold, { halo: true });
 
-  const named = Math.max(1, nameRows(s, g.title(yn)).length) * z * LEAD + 4, all: Box = { x: left + 2, y: s.words ? named : 0, w: right - left - 2, h: foot - named - 4 };
+  const named = Math.max(key, Math.max(1, nameRows(s, g.title(yn)).length) * z * LEAD) + 4, all: Box = { x: left + 2, y: s.words ? named : 0, w: right - left - 2, h: foot - named - 4 };
   const plot: Box = { x: left + 2, y: top - s.head + 2, w: right - left - 2, h: high + s.head - 6 };
 
   // The middle of each column, joined, one run per group.
@@ -193,7 +201,7 @@ export function plane(s: Scene, g: Graph) {
   }
   if (s.words) {
     // Group names stand by their own marks.
-    if (by?.levels && by.levels.length > 1 && !none) by.levels.forEach((name, k) => {
+    if (by?.levels && by.levels.length > 1 && !none && !key) by.levels.forEach((name, k) => {
       const e = ends.find((q) => q.name === name), own = rows.filter((i) => by.v![i] === k), pts = e ? e.pts : own.map(at), dot = own.some(strong) ? "strong" as const : own.length ? shade(own[0]!) : "soft" as const;
       const v: Line[] = [{ text: g.called(name), weight: "b", dot }];
       if (e) s.along("groups", v, dense(e.pts), all, { end: "end" }) ?? s.along("groups", v, dense(e.pts), all, { gap: 14 }) ?? s.callout("groups", [v], { x: e.pts[e.pts.length - 1][0], y: e.pts[e.pts.length - 1][1], r: 3 }, all, { must: true, loose: true });
@@ -248,8 +256,10 @@ function differences(s: Scene, g: Graph, rows: number[], X: (number | null)[], Y
   s.marks("marks", "soft", rows.map((_, k): [number, number] => [x(d[k]), base - off[k]]).filter((_, k) => !strong(rows[k])), rad);
   s.marks("finding", "strong", rows.map((_, k): [number, number] => [x(d[k]), base - off[k]]).filter((_, k) => strong(rows[k])), rad * 1.1);
   const f = g.r.facts.find((q) => q.kind === "diff" && q.cols.length === 2), m = f?.value ?? mean(d);
-  s.line("finding", `M${r1(x(m))} ${r1(base - high - 14)}V${r1(base + 6)}`, "gx-mean");
-  s.write("finding", [{ text: `${m > 0 ? "+" : ""}${f?.text ?? number(m, (yc.dp ?? 0) + (far < 10 ? 1 : 0))} on average`, weight: "b" }], x(m) + 6, base - high - 14 - 8, "start", { halo: true });
+  // Its number stands clear over the zero line, to the right of its own line, or to the left where the edge is in the way.
+  const said = `${m > 0 ? "+" : ""}${f?.text ?? number(m, (yc.dp ?? 0) + (far < 10 ? 1 : 0))} on average`, over = x(m) + 6 + s.m(said, s.tag, "b") > s.w - EDGE;
+  s.line("finding", `M${r1(x(m))} ${r1(base - high - 24)}V${r1(base + 6)}`, "gx-mean");
+  s.write("finding", [{ text: said, weight: "b" }], x(m) + (over ? -6 : 6), base - high - 32, over ? "end" : "start", { halo: true });
   void all;
   return footAxis(s, x, ts.map((t) => ({ v: t.v, text: (t.v > 0 ? "+" : "") + t.text })), base + 6, left, right, "", { gap: 0 });
 }

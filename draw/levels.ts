@@ -49,9 +49,10 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
       const put = q.boxes.slice(0, -1).some((box) => {
         const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1);
         if (forms.some((lines) => s.along(layer, lines, own, box, { gap: 5, clean: true }))) return true;
-        const spots = own.filter((_, i) => i % 3 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: 200, line: true, clean: true }) })).filter((k) => k.b);
+        const spots = own.filter((_, i) => i % 2 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: 200, line: true, clean: true }) })).filter((k) => k.b);
         if (!spots.length) return false;
-        const best = spots.reduce((a, b) => (b.b!.long < a.b!.long ? b : a)).p;
+        // The hairline is short, and upright where it can be.
+        const far = (k: (typeof spots)[number]) => k.b!.long + 1.5 * Math.abs(k.b!.from[0] - k.p[0]), best = spots.reduce((a, b) => (far(b) < far(a) ? b : a)).p;
         return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: 200 });
       });
       if (!put && !s.last) { s.want = 20; s.asks++; continue; }

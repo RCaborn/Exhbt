@@ -34,7 +34,7 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: "", w }))).find((q) => rest + countWords(`${q.w} ${q.t} ${q.t ? "Tested" : ""}`) <= PLOT_LIMITS.seenWords) ?? { t: "", w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n));
   if (r.tested && seenTest !== r.tested) more.unshift(`Tested: ${low(r.tested)}`);
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}>
-<h3 class="gx-title" data-layer="finding">${kept(title)}</h3>${what}
+<h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${what}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
 <figcaption class="gx-foot">${seenTest ? `<p><b>Tested:</b> ${esc(stop(low(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
 <div class="gx-sr">${table(g)}</div></figure></div>`;
@@ -50,6 +50,13 @@ const NO_UNIT = /^(?:to|and|or|in|on|at|by|for|from|with|than|against|but|after|
 const WORD = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half", COUNTED = new RegExp(`\\b(${WORD}) (?=(?:seconds?|minutes?|mins?|hours?|days?|weeks?|months?|years?|times|marks?|points?|degrees?|pounds?|pence|per cent)\\b)`, "gi"), NAMED = new RegExp(`\\b(day|week|month|year|term|lesson|round|run|trial|site|room|group|class|phase|stage|step|part|chapter) (?=(?:${WORD}|\\d{1,2}|[A-Z])(?:[\\s,.;:)]|$))`, "gi");
 /** A hyphened word stays whole: never "28-" at the end of a line and "day" on the next. */
 const kept = (t: string) => t.split(/([ \u00a0])/).map((w) => (/[^\s]-[^\s]/.test(w) && w.length <= 20 ? `<span class="gx-keep">${esc(w)}</span>` : esc(w))).join("");
+/** A title of two parts breaks between them: "Small swings gave g of 9.79;" and then "large swings gave 9.31". The parts must be of a size, and short enough for a line each. A list's comma is no such place. */
+function parted(t: string, wide = 1): string {
+  const at = [...t.matchAll(/(?<=[\p{L}\d%)"\u201d'\u2019])([;:,])[ \u00a0](?!\d+[ \u00a0](?:and|or)\b)/gu)], strong = at.filter((m) => m[1] !== ","), m = strong.length === 1 ? strong[0] : strong.length || at.length > 1 ? undefined : at[0]; if (!m) return kept(t);
+  const a = t.slice(0, m.index + 1), b = t.slice(m.index + 2), long = Math.max(a.length, b.length) * wide, short = Math.min(a.length, b.length) * wide;
+  if (short < long * 0.38 || long > 46 || (m[1] === "," && /^\S+(?:[ \u00a0]\S+)?[ \u00a0](?:and|or)\b/.test(b))) return kept(t);
+  return [a, b].map((p) => `<span class="gx-part${long <= 27 ? " gx-part-s" : ""}">${kept(p)}</span>`).join(" ");
+}
 /** Rows with a blank in a column the graph needs, in the write-up's words: "4 swimmers have no number under 50 m time". */
 function blanks(g: Checked, n: number): string {
   const r = g.recipe, need = [...new Set([r.x, ...(r.form === "calendar" ? r.y.slice(0, 1) : r.y)])].flatMap((c) => rowsOf(g).cols.filter((q) => q.name === c && q.v?.some((v) => v === null))), name = need.map((c) => (r.names[c.name] || c.name).replace(/,(?!\d).*$/, "").trim());

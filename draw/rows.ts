@@ -1,11 +1,11 @@
 import type { Fact } from "../recipe";
-import { BIG, cap, EDGE, ends, fitRows, flag, GAP, level, lighter, listed, missing, noteWords, R, rowsOf, short, topRow, under, upright, type Pt } from "./kit";
+import { BIG, cap, EDGE, ends, fitRows, flag, GAP, keyed, level, lighter, listed, missing, noteWords, R, rowsOf, short, topRow, under, upright, type Pt } from "./kit";
 import { r1 } from "./marks";
 import { inOrder } from "./order";
 import { tickSize } from "./plane";
 import { mean, scale, type Scale } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade } from "./scene";
-import { bared, lettered, unit, wrap, type Weight } from "./text";
+import { bared, lettered, unit, unsigned, wrap, type Weight } from "./text";
 
 /**
  * Tables where each row is a thing with a name: one number a row ("names"), or two joined by a line ("pair").
@@ -47,14 +47,14 @@ export function sheet(s: Scene, rows: Row[], o: Plan): Sheet {
 
   // A number keeps off the limit: beside its dot, else a little further along, else over its dot on the dot's own side of the line. Only when none of these is clear does the line break for it.
   const upon = o.limits.map((v) => x(v)), spots = rows.map((r, i) => r.dots.map((d) => {
-    const w = s.words ? long(d.label) + 1 : 0, c = x(d.v), from = c + d.side * (rad + GAP), at = (a: number): [number, number] => (d.side > 0 ? [a, a + w] : [a - w, a]), clear = ([a, b]: [number, number]) => !upon.some((q) => q > a - 4 && q < b + 4), plain = { x: from, over: false, w }; if (!s.words || clear(at(from))) return plain;
+    const w = s.words ? long(d.label) + 1 : 0, c = x(d.v), from = c + d.side * (rad + GAP), at = (a: number): [number, number] => (d.side > 0 ? [a, a + w] : [a - w, a]), clear = ([a, b]: [number, number]) => !upon.some((q) => q > a - 4 && q < b + 4), plain: { x: number; over: boolean; /** The row's own name is over it, so it takes a line between the two. */ under?: boolean; w: number } = { x: from, over: false, w }; if (!s.words || clear(at(from))) return plain;
     const near = upon.filter((q) => q > at(from)[0] - 4 && q < at(from)[1] + 4), on = d.side > 0 ? Math.max(...near) + 5 : Math.min(...near) - 5, far = at(on); if (Math.abs(on - from) <= 12 && clear(far) && far[0] >= edge + 2 && far[1] <= s.w - EDGE) return { x: on, over: false, w };
-    let a = c - w / 2; for (const q of upon) if (q > a - 5 && q < a + w + 5) a = q >= c ? q - 5 - w : q + 5; const top: [number, number] = [a, a + w], over = clear(top) && top[0] >= edge + 2 && top[1] <= s.w - EDGE && c >= a - 2 && c <= a + w + 2 && (side || a > Math.max(0, ...names[i]!.map((t) => s.m(t, tag, bold(r)))) + 12); return over ? { x: a, over: true, w } : plain;
+    let a = c - w / 2; for (const q of upon) if (q > a - 5 && q < a + w + 5) a = q >= c ? q - 5 - w : q + 5; const top: [number, number] = [a, a + w], over = clear(top) && top[0] >= edge + 2 && top[1] <= s.w - EDGE && c >= a - 2 && c <= a + w + 2, under = !side && a < Math.max(0, ...names[i]!.map((t) => s.m(t, tag, bold(r)))) + 12; return over ? { x: a, over: true, under, w } : plain;
   })).map((q) => (q.length === 2 && q[0]!.over && q[1]!.over && q[0]!.x < q[1]!.x + q[1]!.w + 6 && q[1]!.x < q[0]!.x + q[0]!.w + 6 ? q.map((k) => ({ ...k, over: false, x: NaN })) : q));
 
   const mid: number[] = [], pitch = s.tall ? Math.max(16, (s.tall - y - 8) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27, air = n <= 8 ? 15 : n <= 14 ? 12 : 9;
   rows.forEach((r, i) => {
-    const tall = names[i]!.length * tag * LEAD, big = s.words ? Math.max(0, ...r.dots.map((d) => size(d.label) * LEAD)) : 0, high = s.words ? Math.max(0, ...r.dots.map((d, j) => (spots[i]![j]!.over ? rad + 6 + size(d.label) * 0.97 : 0))) : 0, up = side ? Math.max(pitch / 2, tall / 2 + 5, big / 2 + 2, high) : tall + 3 + Math.max(big / 2, rad + 3), c = y + up; mid.push(c);
+    const tall = names[i]!.length * tag * LEAD, big = s.words ? Math.max(0, ...r.dots.map((d) => size(d.label) * LEAD)) : 0, high = s.words ? Math.max(0, ...r.dots.map((d, j) => (spots[i]![j]!.over ? rad + 6 + size(d.label) * 0.97 : 0))) : 0, up = side ? Math.max(pitch / 2, tall / 2 + 5, big / 2 + 2, high) : tall + 3 + Math.max(big / 2, rad + 3, r.dots.some((_, j) => spots[i]![j]!.under) ? high : 0), c = y + up; mid.push(c);
     if (s.words) s.write("marks", names[i]!.map((text) => ({ text, weight: bold(r) })), 0, side ? c - tall / 2 : y);
     if (s.words && r.blank) s.write("marks", [{ text: r.blank, tone: "muted" }], edge, c - tag * 0.62);
     y = c + (side ? Math.max(pitch / 2, tall / 2 + 5, big / 2 + 2) : Math.max(big / 2, rad + 2) + air);
@@ -62,7 +62,7 @@ export function sheet(s: Scene, rows: Row[], o: Plan): Sheet {
     r.dots.forEach((d, j) => { const h = size(d.label), w = heavy(d.label), at = spots[i]![j]!, own = at.over ? at.x : Number.isNaN(at.x) ? x(d.v) + d.side * (rad + GAP) : at.x; s.write(w === "r" ? "marks" : "finding", [{ text: d.label.text, size: h, weight: w, ...(d.label.quiet ? { tone: "muted" as const } : {}) }], own, at.over ? c - rad - 5 - h * 0.97 : c - h * 0.62, at.over || d.side > 0 ? "start" : "end", { halo: true });
       if (after(d.label)) { const on = (at.over ? c - rad - 5 - h * 0.97 : c - h * 0.62) + h * 0.97 - tag * 0.97, past = s.m(d.label.text, h, w) + 7; s.write("marks", [{ text: d.label.tail!, tone: "muted" }], at.over || d.side > 0 ? own + past : own - past, on, at.over || d.side > 0 ? "start" : "end", { halo: true }); } });
     if (r.dots.length) { const xs = r.dots.map((d) => x(d.v)); s.room.hold({ x: Math.min(...xs) - rad, y: c - rad, w: Math.max(...xs) - Math.min(...xs) + 2 * rad, h: 2 * rad }, "mark"); }
-    if (r.note) y = Math.max(y, stand(s, r.note.text, [x(r.note.v), c], { x: edge, w: s.w - EDGE - edge }, big, rad, upon) + (side ? pitch * 0.32 : air));
+    if (r.note) y = Math.max(y, stand(s, r.note.text, [x(r.note.v), c], { x: edge, w: s.w - EDGE - edge }, big, rad, side && lo < 0 && hi > 0 ? [...upon, x(0)] : upon) + (side ? pitch * 0.32 : air));
   });
   return { x, cut, side, left, right, mid, top: head, foot: y, limits: o.limits.map((v) => x(v)) };
 }
@@ -76,16 +76,6 @@ export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: numb
   const max = s.phone ? 230 : 270, lo = Math.max(room.x, ...limits.filter((q) => q < at[0] - 1).map((q) => q + 6)), hi = Math.min(end, ...limits.filter((q) => q > at[0] + 1).map((q) => q - 6)), whole = lay(max, room.x, end)!, own = lo > room.x || hi < end ? lay(max, lo, hi) : null, put = own && own.lines.length <= whole.lines.length + 1 ? own : whole;
   s.write("finding", put.lines.map((t) => ({ text: t })), put.x, top, put.back ? "end" : "start");
   if (joined) s.line("finding", `M${r1(at[0])} ${r1(at[1] + rad + 3)}V${r1(top + 1)}`, "gx-lead"); return top + put.lines.length * s.tag * LEAD;
-}
-/** What each shade is, said once over the rows. */
-export function keyed(s: Scene, key: [Shade, string][], tail: string | undefined, y: number, rad: number): number {
-  const h = s.tag * LEAD; let x = 0, line = y;
-  for (const [shade, t] of key) {
-    const max = s.w - EDGE - 2 * rad - 8, w = 2 * rad + 8 + s.m(t, s.tag, "b") + 1; if (x && x + w > s.w - EDGE) { x = 0; line += h + 4; }
-    const l = fitRows(s, t, max, "b"); s.marks("groups", shade as "soft" | "strong", [[x + rad + 1, line + h / 2]], rad); s.write("groups", l.map((text) => ({ text, weight: "b" as const })), x + 2 * rad + 8, line); line += (l.length - 1) * h; x += w + 21;
-  }
-  if (tail) { const w = s.m(tail, s.tag, "r") + 1; if (x && x + w > s.w - EDGE) { x = 0; line += h + 2; } s.write("groups", [{ text: tail, tone: "muted" }], x, line); }
-  return line + h;
 }
 /** A title that says there was next to nothing in it is drawn on the whole scale, so the picture says the same. */
 const LEVEL = /\b(?:slightly|barely|hardly|no (?:clear |real |sign\b|difference|change|effect|link|evidence)|about the same|much the same|did ?n[o'\u2019]t (?:clearly |really )?(?:change|differ|matter|fall|rise)|(?:made|makes) (?:little|no)|little (?:difference|change)|similar|unchanged)\b/i;
@@ -110,7 +100,7 @@ export function names(s: Scene, g: Graph) {
   // Whom the recipe draws strong, or else whom the marked number is about.
   const told = g.leads(), one = topRow(g, f, raw), two = !told && ends(f) ? rowsOf(g, f).map((q) => q[0]).filter((i): i is number => i !== undefined) : [], picked = !told && f && !["mean", "median"].includes(f.kind) ? g.picked() : null;
   const hot = new Set(told ? rows.filter((i) => told.includes(by.v![i]!)) : two.length === 2 ? two : one >= 0 ? [one] : picked ? rows.filter((i) => picked[i]) : []), main = told ? (hot.has(one) ? one : hot.size === 1 ? [...hot][0]! : -1) : two.length === 2 ? two[1]! : one, large = new Set(told ? hot : main >= 0 ? [main] : []);
-  const mids = r.facts.filter((q) => ["mean", "median"].includes(q.kind) && !q.where && q.cols[0] === yn && q.id === r.mark), limits = g.lines().map((v) => (sign < 0 ? Math.abs(v) : v)), axis = g.title(yn), bare = lettered(c.unit) && !!axis;
+  const mids = r.facts.filter((q) => ["mean", "median"].includes(q.kind) && !q.where && q.cols[0] === yn && q.id === r.mark), limits = g.lines().map((v) => (sign < 0 ? Math.abs(v) : v)), axis = unsigned(g.title(yn), c.unit), bare = lettered(c.unit) && !!axis;
   const line = limits.length ? g.limit() : mids[0] ? `${mids[0].kind === "mean" ? "Average" : "Middle one"} ${mids[0].text}` : "", words = noteWords(g), on = r.noteOn ? g.noted()?.rows.find((i) => V[i] !== null) ?? -1 : main;
   const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), F = sheet(s, rows.map((i, at): Row => {
     if (V[i] === null) return { name: shown[at]!, strong: hot.has(i), dots: [], blank: `No ${missing(c.unit, axis)}` };
@@ -155,7 +145,7 @@ export function pair(s: Scene, g: Graph) {
   const av = (i: number) => (i < 0 ? avg![0].value * sign : A[i]!), bv = (i: number) => (i < 0 ? avg![1].value * sign : B[i]!), called = (i: number) => (i < 0 ? "Average" : g.called(by.levels![by.v![i]!]!, by.name));
 
   // The scale's name carries the unit. With none, a unit in letters is said once beside the names of the two dots, where there are rows enough to print it a dozen times.
-  const u = ca.unit ?? "", axis = r.names.scale && u === (cb.unit ?? "") ? g.headed(r.names.scale, u) : r.names.scale ?? "", once = !axis && ((rows.length > 5 && /^[a-z]{2,}$/i.test(u)) || /^[a-z]{3,}$/i.test(u)) && u === cb.unit, bare = once || (!!axis && lettered(u) && axis.includes(u));
+  const u = ca.unit ?? "", axis = r.names.scale && u === (cb.unit ?? "") ? unsigned(g.headed(r.names.scale, u), u) : r.names.scale ?? "", once = !axis && ((rows.length > 5 && /^[a-z]{2,}$/i.test(u)) || /^[a-z]{3,}$/i.test(u)) && u === cb.unit, bare = once || (!!axis && lettered(u) && axis.includes(u));
   const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))), words = noteWords(g), spot = r.noteOn ? g.noted() : null, on = r.noteOn ? spot?.rows.find((i) => A[i] !== null || B[i] !== null) : [...hot][0], noteAt = on === undefined ? null : spot?.col === an && A[on] !== null ? A[on]! : B[on] ?? A[on]!;
   const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), F = sheet(s, list.map((i, at): Row => {
     const a = av(i), b = bv(i), name = i < 0 ? "Average" : shown[at]!, strong = hot.has(i) || i === AVG, label = (col: string, big: boolean): Label => ({ text: i < 0 ? (bare ? bared(as(avg![col === an ? 0 : 1]), u) : as(avg![col === an ? 0 : 1])) : g.print(col, i, bare), size: big ? BIG(s) : s.tag, weight: big ? "f" : "r", ...(back(i) ? { quiet: true } : {}) });

@@ -1,7 +1,7 @@
 import type { Fact } from "../recipe";
 import { r1 } from "./marks";
 import type { Box } from "./place";
-import { LEAD, type Graph, type Layer, type Line, type Scene } from "./scene";
+import { LEAD, type Graph, type Layer, type Line, type Scene, type Shade } from "./scene";
 import { match } from "./slice";
 import { wrap, type Weight } from "./text";
 
@@ -55,6 +55,16 @@ export function fitRows(s: Scene, text: string, max: number, weight: Weight, n =
   const last = out.length - 1; if (cut || wide(out[last]!)) { let t = out[last]!; while (t.length > 1 && wide(`${t}\u2026`)) t = /\s\S+$/.test(t) && t.length > 12 ? t.replace(/\s\S+$/, "") : t.slice(0, -1); out[last] = `${t.replace(/[,;:\s(]+$/, "")}\u2026`; }
   return out;
 }
+/** What each shade is, said once over the rows. */
+export function keyed(s: Scene, key: [Shade, string][], tail: string | undefined, y: number, rad: number): number {
+  const h = s.tag * LEAD; let x = 0, line = y;
+  for (const [shade, t] of key) {
+    const max = s.w - EDGE - 2 * rad - 8, w = 2 * rad + 8 + s.m(t, s.tag, "b") + 1; if (x && x + w > s.w - EDGE) { x = 0; line += h + 4; }
+    const l = fitRows(s, t, max, "b"); s.marks("groups", shade as "soft" | "strong", [[x + rad + 1, line + h / 2]], rad); s.write("groups", l.map((text) => ({ text, weight: "b" as const })), x + 2 * rad + 8, line); line += (l.length - 1) * h; x += w + 21;
+  }
+  if (tail) { const w = s.m(tail, s.tag, "r") + 1; if (x && x + w > s.w - EDGE) { x = 0; line += h + 2; } s.write("groups", [{ text: tail, tone: "muted" }], x, line); }
+  return line + h;
+}
 /** Where the name of an upright line goes: beside its head on the side with room, in as few rows as that takes, or over its head where neither side has any. */
 export function flag(s: Scene, text: string, px: number, left = 0): { lines: Line[]; x: number; anchor: "start" | "end"; h: number; over: boolean } {
   const z = s.tag, gap = 7, right = s.w - EDGE - px - gap, back = px - gap - left, w = s.m(text, z, "r") + 1, fits = (max: number) => { const l = wrap(text, Math.max(20, max), z, "r", s.m); return { l, ok: l.every((t) => s.m(t, z, "r") + 1 <= max) }; };
@@ -87,7 +97,7 @@ export function flank(s: Scene, num: Box, size: number, text: string, left: numb
 export function lighter(note: string, shown: string): string {
   const n = /\d[\d,]*(?:\.\d+)?/.exec(shown)?.[0]; if (!n) return note;
   const N = `(?:about |just )?[-\u2212£$€<>~]?${n.replace(/\./g, "\\.")}\\+?(?:\\s?(?:%|°[CF]?|[A-Za-zµΩ][A-Za-zµΩ/²³⁻¹·]{0,7}(?=[\\s,;.]|$)))??`, cut = [
-    [new RegExp(`^(.*\\S), ${N}(?= (?:at|in|on|for|with|after|before|by|from|when|near|over|under)\\b)`), "$1"], [new RegExp(`: ${N}, `), ": "], [new RegExp(`^${N}, `), ""], [new RegExp(`, ${N}, (?=[a-z])`), " "], [new RegExp(`, (?:rated |at |with )?${N}$`), ""], [new RegExp(`: ${N}(?: an? [a-z]+)?$`), ""],
+    [new RegExp(`^(.*\\S), ${N}(?= (?:at|in|on|for|with|after|before|by|from|when|near|over|under)\\b)`), "$1"], [new RegExp(`: ${N}, `), ": "], [new RegExp(`^${N}, `), ""], [new RegExp(`^${N} (?=(?:after|at|on|when|with|before|near)\\s+(?!\\d))`), ""], [new RegExp(`, ${N}, (?=[a-z])`), " "], [new RegExp(`, (?:rated |at |with )?${N}$`), ""], [new RegExp(`: ${N}(?: an? [a-z]+)?$`), ""],
   ] as const;
   for (const [re, to] of cut) { const t = note.replace(re, to).trim(); if (t !== note && t.split(/\s+/).length > 1 && !/[,:;]$/.test(t)) return cap(t); } return note;
 }
