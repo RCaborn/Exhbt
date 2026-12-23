@@ -91,28 +91,34 @@ export class Tracer {
     this.byRow = this.sheets.map((s) => new Names(this.rowNames, labels(s), also)); this.byAcross = this.sheets.map((s) => new Names(q.across, labels(s), also)); this.byMeasure = this.sheets.map((s) => new Names([q.measure], labels(s)));
   }
 
-  private labels(p: Spot, k: number): string[] { const over = [...(p.block ? [p.block] : []), ...p.titles]; return k === 0 ? p.side : k === 1 ? p.heads : k === 2 ? over : over.length ? [...(k === 3 ? p.side : p.heads), ...over] : []; }
+  private labels(n: Names, p: Spot, k: number): string[] {
+    if (k === 0) return p.side; if (k === 1) return p.heads; const over = [...(p.block ? [p.block] : []), ...p.titles]; if (k === 2 || !over.length) return over;
+    // The name of a block helps only when it says something of the names.
+    return n.of(over).some((x) => x > 0.05) ? [...(k === 3 ? p.side : p.heads), ...over] : [];
+  }
   /** The best each name does anywhere in a table, for each kind of label: a name lays claim only to the line that is most its own. */
   private readonly tops = new Map<Names, number[][]>();
   private best(n: Names, g: number): number[][] {
     const had = this.tops.get(n); if (had) return had; const out = Array.from({ length: KINDS }, () => n.names.map(() => 0)), seen = new Set<string>();
-    for (const p of this.sheets[g]!.spots) for (let k = 0; k < KINDS; k++) { const l = this.labels(p, k); if (!l.length) continue; const key = `${k}|${l.join("\u0001")}`; if (seen.has(key)) continue; seen.add(key); n.of(l).forEach((f, i) => { if (f > out[k]![i]!) out[k]![i] = f; }); }
+    for (const p of this.sheets[g]!.spots) for (let k = 0; k < KINDS; k++) { const l = this.labels(n, p, k); if (!l.length) continue; const key = `${k}|${l.join("\u0001")}`; if (seen.has(key)) continue; seen.add(key); n.of(l).forEach((f, i) => { if (f > out[k]![i]!) out[k]![i] = f; }); }
     this.tops.set(n, out); return out;
   }
-  /** How far a spot's labels are name i's: below nothing when they are more another's, and it has none better. */
-  private whose(n: Names, p: Spot, i: number): number {
-    const most = this.best(n, p.g); let best = 0, clear = -1;
+  /** How far a spot's labels are each name's: below nothing when they are more another's, and it has none better. */
+  private readonly owned = new Map<Names, Map<Spot, number[]>>();
+  private whose(n: Names, p: Spot): number[] {
+    const kept = this.owned.get(n) ?? new Map<Spot, number[]>(), had = kept.get(p); if (had) return had; this.owned.set(n, kept);
+    const most = this.best(n, p.g), best = n.names.map(() => 0), clear = n.names.map(() => -1); let any = false;
     const look = (labels: string[], k: number) => {
-      if (!labels.length) return; const f = n.of(labels).map((x, q) => (q === i || k < 0 || x >= most[k]![q]! - 0.05 ? x : 0)), top = Math.max(...f); if (top < 0.35) return;
-      const mine = f[i]!, rest = Math.max(0, ...f.filter((_, q) => q !== i)), second = [...f].sort((a, b) => b - a)[1] ?? 0, d = (top - second) * top; if (d > clear + 1e-6) { clear = d; best = mine >= top - 0.05 ? mine : mine - rest; }
+      if (!labels.length) return; const f = n.of(labels).map((x, q) => (k < 0 || x >= most[k]![q]! - 0.05 ? x : 0)), all = n.of(labels);
+      for (let i = 0; i < best.length; i++) {
+        const mine = all[i]!; let top = mine, rest = 0, second = -1; for (let q = 0; q < f.length; q++) if (q !== i) { if (f[q]! > rest) { second = rest; rest = f[q]!; } else if (f[q]! > second) second = f[q]!; }
+        top = Math.max(mine, rest); if (top < 0.35) continue; any = true; const next = mine >= rest ? rest : Math.max(mine, second), d = (top - next) * top; if (d > clear[i]! + 1e-6) { clear[i] = d; best[i] = mine >= top - 0.05 ? mine : mine - rest; }
+      }
     };
-    for (let k = 0; k < KINDS; k++) look(this.labels(p, k), k); if (clear < 0) look(this.sheets[p.g]!.place, -1); return best;
+    for (let k = 0; k < KINDS; k++) look(this.labels(n, p, k), k); if (!any) look(this.sheets[p.g]!.place, -1); kept.set(p, best); return best;
   }
-  private readonly fitted = new Map<string, Fit>();
   fit(p: Spot, i: number, j: number): Fit {
-    const k = `${p.g}|${p.r}|${p.c}|${i}|${j}`, had = this.fitted.get(k); if (had) return had;
-    const row = this.rowDim || !this.acrossDim ? this.whose(this.byRow[p.g]!, p, i) : 0, across = this.acrossDim ? this.whose(this.byAcross[p.g]!, p, j) : 0, f = { row, across, all: (row + across) / this.dims };
-    this.fitted.set(k, f); return f;
+    const row = this.rowDim || !this.acrossDim ? this.whose(this.byRow[p.g]!, p)[i]! : 0, across = this.acrossDim ? this.whose(this.byAcross[p.g]!, p)[j]! : 0; return { row, across, all: (row + across) / this.dims };
   }
   /** How far the headings over it are the measure's. It breaks ties and settles nothing. */
   about(p: Spot): number { const n = this.byMeasure[p.g]!; return Math.max(n.of(p.heads)[0]!, p.side.length ? n.of(p.side.slice(0, 1))[0]! * 0.8 : 0, p.titles.length ? n.of(p.titles)[0]! * 0.6 : 0); }
@@ -130,12 +136,19 @@ export class Tracer {
     return out;
   }
 
+  /** How much of each name a stretch of words speaks of, and which it names, in the order it names them. */
+  private readonly heard = new Map<string, { much: number[]; there: { x: number; at: number }[] }>();
+  private hears(text: string, names: string[]): { much: number[]; there: { x: number; at: number }[] } {
+    const key = `${names === this.rowNames ? "r" : "a"}${text}`, had = this.heard.get(key); if (had) return had;
+    const much = names.map((n, x) => speaksOf(text, n, names.filter((_, y) => y !== x))), rest = (x: number) => Math.max(0, ...much.filter((_, y) => y !== x));
+    const there = names.flatMap((n, x) => (much[x]! >= (names.length === 1 ? 0.5 : 0.6) || much[x]! >= 0.35 && much[x]! >= rest(x) + 0.3 ? [{ x, at: whereSaid(text, n, names) }] : [])).sort((a, b) => a.at - b.at), out = { much, there };
+    this.heard.set(key, out); return out;
+  }
   /** Whose number it is in a sentence: 1 its own, below nothing for another's, and in between when the sentence doesn't say. */
   private said(t: Told, k: number, names: string[], i: number): number {
-    const low = t.s.text, w = t.w[k]!, others = (x: number) => names.filter((_, y) => y !== x), much = names.map((n, x) => speaksOf(low, n, others(x))), rest = (x: number) => Math.max(0, ...much.filter((_, y) => y !== x));
-    const there = names.flatMap((n, x) => (much[x]! >= (names.length === 1 ? 0.5 : 0.6) || much[x]! >= 0.35 && much[x]! >= rest(x) + 0.3 ? [{ x, at: whereSaid(low, n, names) }] : [])).sort((a, b) => a.at - b.at);
+    const low = t.s.text, w = t.w[k]!, { there } = this.hears(low, names);
     // The sentence names nobody: it is about whoever was named last.
-    if (!there.length) { for (const r of t.round) { const m = names.map((n, x) => speaksOf(r, n, others(x))), top = Math.max(...m); if (top < 0.7) continue; return m[i]! < top - 0.05 ? -0.4 : m.filter((x) => x >= top - 0.05).length === 1 ? 0.5 : 0.2; } return 0; }
+    if (!there.length) { for (const r of t.round) { const m = this.hears(r, names).much, top = Math.max(...m); if (top < 0.7) continue; return m[i]! < top - 0.05 ? -0.4 : m.filter((x) => x >= top - 0.05).length === 1 ? 0.5 : 0.2; } return 0; }
     if (there.length === 1) return there[0]!.x === i ? 0.8 : -0.4;
     // As many names as numbers of its kind: the first number is the first name's, and so on. An aside in brackets isn't one of them.
     const role = (q: number) => (this.q.shares ? partOf(low, t.w, q) : null), mine = role(k), inside = (q: Written) => (low.slice(0, q.at).match(/\(/g) ?? []).length > (low.slice(0, q.at).match(/\)/g) ?? []).length;
@@ -149,7 +162,7 @@ export class Tracer {
     const A = this.q.across, own = this.q.rows[i]!.values, mate = this.q.shares ? own[1 - j] : null, text = t.s.text; let across = 0;
     const row = this.rowDim ? (this.q.shares && j === 1 && this.oneWhole ? 0.8 : this.said(t, k, this.rowNames, i)) : this.acrossDim ? 0 : this.said(t, k, this.rowNames, i);
     if (this.acrossDim) {
-      const part = this.q.shares ? partOf(text, t.w, k) : null, move = !this.q.shares && A.length === 2 ? fromTo(text, t.w, k) : null, named = A.some((a, x) => speaksOf(text, a, A.filter((_, y) => y !== x)) >= 0.7);
+      const part = this.q.shares ? partOf(text, t.w, k) : null, move = !this.q.shares && A.length === 2 ? fromTo(text, t.w, k) : null, named = this.hears(text, A).much.some((x) => x >= 0.7);
       // "8 of 18" is a part and its whole, and only with its own partner.
       if (part) { const other = t.w[part === 1 ? k + 1 : k - 1]; across = (part === 1) !== (j === 0) ? -1 : mate && other && !equal(mate, other) ? -0.6 : 1; }
       else if (this.q.shares && mate && !near(mate.v, v.v) && t.w.some((x) => equal(x, mate))) across = (Math.abs(v.v) < Math.abs(mate.v)) === (j === 0) ? 1 : -1;
@@ -158,6 +171,8 @@ export class Tracer {
     }
     return { row, across, all: (row + across) / this.dims };
   }
+  /** A small whole number turns up in any write-up: "at least 7 hours a night". */
+  private chance(v: Written): boolean { return !v.unit && v.dp === 0 && Math.abs(v.v) < 20; }
   /** The number must be written there at least as finely as it was copied: "three" isn't 3.0. */
   private readonly inIt = (v: Written, w: Written, t: Told) => equal(v, w) && w.dp >= v.dp && !NOT_A_NUMBER.test(t.s.text.slice(0, w.at));
   inWords(v: Written, i: number, j: number): Hit[] {
@@ -174,7 +189,7 @@ export class Tracer {
     const out: Hit[] = [], A = this.q.across;
     for (const f of this.facts) {
       const w: Written = { v: f.value, dp: Math.max(0, (String(f.value).split(".")[1] ?? "").length), text: f.text, at: 0, end: 0 }, same = near(Math.abs(v.v), Math.abs(f.value)); if (!same && !looseEqual(v, { ...w, dp: w.dp || 1 })) continue;
-      const one = (names: string[], k: number) => { const m = names.map((n, x) => speaksOf(f.words, n, names.filter((_, y) => y !== x))), top = Math.max(...m); return m[k]! >= 0.5 && m[k]! >= top - 0.05 ? m[k]! : top > 0.6 ? -0.5 : 0; };
+      const one = (names: string[], k: number) => { const m = this.hears(f.words, names).much, top = Math.max(...m); return m[k]! >= 0.5 && m[k]! >= top - 0.05 ? m[k]! : top > 0.6 ? -0.5 : 0; };
       // A change, or something else measured on the same people, isn't what was copied.
       const off = speaksOf(f.words, this.q.measure) < 0.2 || /^(?:difference|percentage change|ratio)\b/.test(f.words) && !/\b(?:change|difference|gain|gap|rise|fall|drop)\b/i.test(this.q.measure) ? 0.45 : 0.9;
       const row = this.rowDim ? one(this.rowNames, i) : 0, across = this.acrossDim ? one(A, j) : 0; out.push({ fit: { row: row * off, across: across * off, all: ((row + across) / this.dims) * off }, w: { ...w, text: v.text }, place: { file: "", quote: `${f.text}: ${f.words}` }, ...(same ? {} : { loose: true }) });
@@ -234,7 +249,7 @@ export class Tracer {
         if (said && said.fit.all >= 0.9 && (c.v.unit || c.v.dp > 0 || Math.abs(c.v.v) >= 100)) { T({ is: "placed", hit: said, there: there.w[0]! }); continue; }
         T({ is: "swap", ...(wrong ? { hit: wrong } : {}), ...(wrong?.spot ? { under: differs(wrong.spot, there) } : {}), there: there.w[0]! }); continue;
       }
-      const top = most([own, said, fact, other].filter((h): h is Hit => !!h)), fine = most([own, said, fact, other].filter((h): h is Hit => !!h && mine(h))); if (fine && fine.fit.all >= 0.4) { T({ is: "placed", hit: fine }); continue; }
+      const top = most([own, said, fact, other].filter((h): h is Hit => !!h)), fine = most([own, said, fact, other].filter((h): h is Hit => !!h && mine(h))); if (fine && fine.fit.all >= (!fine.spot && this.chance(c.v) ? 0.6 : 0.4)) { T({ is: "placed", hit: fine }); continue; }
       // Found only beside another's name, while its own has a number of its own.
       const theirs = this.ownInWords(c.v, c.i, c.j); if (theirs) { T({ is: top ?? line ? "swap" : "nowhere", ...(top ?? line ? { hit: (top ?? line)! } : {}), there: theirs }); continue; }
       if (line) { T({ is: "line", hit: line }); continue; }
@@ -243,6 +258,8 @@ export class Tracer {
     }
     // A part is never more than its whole.
     if (this.q.shares) for (const [i, r] of rows.entries()) { const [p, w] = r.values; if (p && w && p.v > w.v + 1e-9) { out[i]![0] = { is: "swap", ...(out[i]![0]!.hit ? { hit: out[i]![0]!.hit! } : {}), there: w }; out[i]![1] = { is: "swap", ...(out[i]![1]!.hit ? { hit: out[i]![1]!.hit! } : {}), there: p }; } }
+    // The very same place can't be two rows' own.
+    for (const c of cells) { const t = out[c.i]![c.j]!, h = t.hit; if (t.is !== "unsure" || !h || h.fit.row >= 0) continue; if (cells.some((o) => { const q = o !== c && o.j === c.j && equal(o.v, c.v) ? out[o.i]![o.j]! : null; return !!q?.hit && q.is === "placed" && (h.spot ? q.hit.spot === h.spot : q.hit.place.quote === h.place.quote && q.hit.w.at === h.w.at); })) t.is = "swap"; }
     // Every other number is where it belongs, so one that is only found in the text can be nobody else's.
     const loose = cells.filter((c) => out[c.i]![c.j]!.is === "unsure"); if (loose.length === 1 && cells.length > 1) { const [c] = loose, t = out[c!.i]![c!.j]!, u = headingUnit(this.q.measure).unit ?? this.q.measure.split(/[,(]/).slice(-1)[0]!.trim(); if (t.hit?.place.quote && mine(t.hit) && ((t.hit.w.unit ?? "") !== "" && normaliseUnit(t.hit.w.unit!) === normaliseUnit(u) || speaksOf(t.hit.place.quote, this.q.measure) >= 0.4)) t.is = "line"; }
     return out;

@@ -81,14 +81,14 @@ export class Names {
   /** From 0 to 1 for each name. A name may take a word from each label. */
   of(labels: string[]): number[] {
     const key = labels.join("\u0001"), had = this.seen.get(key); if (had) return had;
-    const list = [...new Set(labels.flatMap((l) => [l, ...(this.also.get(squash(l).toLowerCase()) ?? [])]))].map((s) => ({ s, w: wordsOf(s) })).filter((l) => l.w.length);
+    const list = [...new Set(labels.flatMap((l) => [l, ...(this.also.get(squash(l).toLowerCase()) ?? [])]))].map((s) => ({ s, w: wordsOf(s), low: squash(s).toLowerCase(), short: initials(s) })).filter((l) => l.w.length);
     const out = this.names.map((name, i) => {
-      const n = this.w[i]!; if (!n.length || !list.length) return 0; const low = squash(name).toLowerCase(); if (list.some((l) => squash(l.s).toLowerCase() === low)) return 1;
+      const n = this.w[i]!; if (!n.length || !list.length) return 0; const low = squash(name).toLowerCase(); if (list.some((l) => l.low === low)) return 1;
       const good = list.filter((l) => !clash(n, l.w)); if (!good.length) return 0;
       const a = cover(n, good.flatMap((l) => l.w), this.weigh), b = Math.max(...good.map((l) => cover(l.w, n, this.labels))), s = 0.6 * Math.max(a, b) + 0.4 * Math.min(a, b);
       // "H10" isn't told by a bare 10, which may be a count.
       if (n.some((q) => q.code) && !good.some((l) => l.w.some((q) => q.n === undefined && !q.small))) return s * 0.6;
-      const letters = this.short[i]!.some((q) => good.some((l) => l.w[0]!.w === q)) || good.some((l) => initials(l.s).some((q) => n[0]!.w === q)); return Math.min(1, Math.max(s, letters ? 0.8 : 0));
+      const letters = this.short[i]!.some((q) => good.some((l) => l.w[0]!.w === q)) || good.some((l) => l.short.some((q) => n[0]!.w === q)); return Math.min(1, Math.max(s, letters ? 0.8 : 0));
     });
     this.seen.set(key, out); return out;
   }
