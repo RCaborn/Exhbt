@@ -135,6 +135,26 @@ test("the browser alone feeds the page: it is right with scripts off, and no par
   await context.close();
 });
 
+test("a browser that can't tie a picture to the scroll gets the same picture from the script", async ({ page }) => {
+  let changed = 0;
+  await page.route(/\.css(\?|$)/, async (route) => {
+    const res = await route.fetch(), body = await res.text();
+    const old = body.replace(/animation-timeline:\s*view\(\)/g, () => (changed++, "no-such:thing"));
+    await route.fulfill({ response: res, body: old });
+  });
+  await page.setViewportSize(LAPTOP);
+  await page.goto(TOP);
+  await ready(page);
+  expect(changed, "the stylesheet's own question was changed").toBeGreaterThan(0);
+  for (const y of [0, 250, 500, 1000, 100]) {
+    await scrollTo(page, y);
+    await expect.poll(async () => (await read(page)).cuts[0]!.out > 0).toBe(true);
+    const at = await read(page);
+    right(at, `at ${y}`);
+    expect(at.names, `at ${y}`).toEqual([at.glass > at.cuts[1]!.top + 1 ? "Sign-in counts.xlsx" : "Test planets.xlsx"]);
+  }
+});
+
 test("a mouse drags the glass from anywhere on it, a scroll takes it back, and a press on the file brings it there", async ({ page }) => {
   await page.setViewportSize(LAPTOP);
   await page.goto(TOP);

@@ -78,6 +78,14 @@ for (const [on, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as const
       }
     });
 
+    test("what was found stands clear of its graph, with the graphs on or off", async ({ page }) => {
+      for (const path of ["/", PARTS]) {
+        await page.goto(path);
+        const gap = await page.locator(".front-said .front-found").evaluate((h) => h.nextElementSibling!.getBoundingClientRect().top - h.getBoundingClientRect().bottom);
+        expect(gap, path).toBeGreaterThan(12);
+      }
+    });
+
     test("nothing runs off the side at any width, in any look, on Home or the ads page", async ({ page }) => {
       for (const path of ["/", PARTS, "/start"]) {
         await page.goto(path);
