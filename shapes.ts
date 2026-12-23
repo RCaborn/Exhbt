@@ -22,7 +22,9 @@ export type Block = { g: Grid; titles: string[]; heads: number[]; rows: { r: num
 /** A table made for the search, and how likely it is to be the one beside the file's own. */
 export type Shape = { t: Table; w: number };
 /** The line that says how a table made here comes from the file's own. */
-export const LAID = /^The file (?:counts how many|sets out) /;
+export const LAID = /^The (?:file|table) (?:counts how many|sets out) /;
+/** A table typed into the write-up isn't a file. */
+const holder = (g: Grid) => (g.from.kind === "doc-table" ? "The table" : "The file");
 /** More people than this in one tally are not drawn one by one, so they aren't laid out. */
 const MOST = 5000;
 
@@ -126,7 +128,7 @@ const said = (g: Grid, s: string) => { const q = digits(g, s); return q ? { v: q
 
 /** The counts of a block, with its answers down the side or across the top. */
 function talliesOf(b: Block): Tally[] {
-  if (b.rows.length > 600) return [];
+  if (b.rows.length > 200) return [];
   const { g } = b, H = headsOf(b), out: Tally[] = [], c0 = b.cols[0]!, title = [...b.titles].reverse().find((s) => s.length > 2) ?? "";
   const put = (asked: string, q: Side, by: string[], noun: string, notes: string[]) => {
     const total = q.sets.reduce((s, x) => s + x.n.reduce((a, v) => a + v, 0), 0); if (!q.sets.length || total < 8 || total > MOST || !q.sets.some((x) => x.n.some((v) => v > 1)) || NOT_ASKED.test(plainName(asked)) && q.a.every((x) => x.v !== null && /^[\d.]+$/.test(x.say))) return;
@@ -184,7 +186,7 @@ function unfold(q: Tally, id: string, back: boolean): Table {
   else if (!scale) { const n = name(`${q.asked}, 1 to ${k}`), [lo, hi] = back ? [q.answers.at(-1)!, q.answers[0]!] : [q.answers[0]!, q.answers.at(-1)!]; cols.push({ name: n, short: q.asked, type: "number", dp: 0, raw, num, gaps: 0, made: `each answer counted from 1 for "${lo.say}" to ${k} for "${hi.say}"` }); }
   for (const f of q.by) { const levels = [...new Set(f.of)]; cols.push(group(name(f.name), levels, who.map((g) => levels.indexOf(f.of[g]!)))); }
   const noun = single(q.noun.replace(/^(?:number|no\.?|count) of /i, "").toLowerCase());
-  const t: Table = { id, from: q.from ?? q.b.g.from, ...(q.b.titles[0] && !q.from ? { caption: q.b.titles[0].slice(0, 120) } : {}), n: who.length, cols, left: [], keep: new Uint8Array(who.length).fill(1), notes: [...q.notes, `The file counts how many ${words || /\?|\b(?:rat(?:e|ing)|answer|repl|response|scale|agree|import|satisf|confiden|how )/i.test(q.asked) ? "gave each answer" : "there were of each"}. Each mark is one of them.`], rowName: /^[a-z]{3,20}$/.test(noun) ? noun : "answer", made: true };
+  const t: Table = { id, from: q.from ?? q.b.g.from, ...(q.b.titles[0] && !q.from ? { caption: q.b.titles[0].slice(0, 120) } : {}), n: who.length, cols, left: [], keep: new Uint8Array(who.length).fill(1), notes: [...q.notes, `${holder(q.b.g)} counts how many ${words || /\?|\b(?:rat(?:e|ing)|answer|repl|response|scale|agree|import|satisf|confiden|how )/i.test(q.asked) ? "gave each answer" : "there were of each"}. Each mark is one of them.`], rowName: /^[a-z]{3,20}$/.test(noun) ? noun : "answer", made: true };
   OWN.set(t, { who, cells: q.cells }); return t;
 }
 /** The file's own mean of each group of a tally, by where it stands. */
@@ -252,19 +254,19 @@ function turnedOf(b: Block, id: string): Turned | null {
   }
   if (!out.some((c) => c.type === "number")) return null;
   const gone = b.cols.slice(side).filter((c) => !cols.includes(c)).map((c) => H.own.get(c) || H.over.map((o) => o.get(c)).find(Boolean) || "").filter(Boolean);
-  const t: Table = { id, from: g.from, ...(b.titles[0] ? { caption: b.titles[0].slice(0, 120) } : {}), n, cols: out, left: [], keep: new Uint8Array(n).fill(1), notes: [`The file sets out ${h.type === "label" ? "its readings across the page" : `${h.name === "Reading" ? "its readings" : `each ${h.row}`} in a column of its own`}.${goneSaid(gone)}`], rowName: n > cols.length ? "reading" : h.row, made: true };
+  const t: Table = { id, from: g.from, ...(b.titles[0] ? { caption: b.titles[0].slice(0, 120) } : {}), n, cols: out, left: [], keep: new Uint8Array(n).fill(1), notes: [`${holder(g)} sets out ${h.type === "label" ? "its readings across the page" : `${h.name === "Reading" ? "its readings" : `each ${h.row}`} in a column of its own`}.${goneSaid(gone)}`], rowName: n > cols.length ? "reading" : h.row, made: true };
   return { t, w: h.type === "label" ? 0.5 : 1, when };
 }
 const group1 = group;
 /** Every number of the table a row of its own: whose row it stands in, what stands over it, and which go it is. For goes under two headings, where the average is over everybody. */
 function longOf(b: Block, id: string): Table | null {
-  if (b.rows.length > 1000) return null;
+  if (b.rows.length > 300) return null;
   const { g } = b, H = headsOf(b), c0 = b.cols[0]!, body = b.rows.filter((q) => at(g, q.r, c0) && !ACROSS_ALL.test(at(g, q.r, c0))), cols = b.cols.slice(1).filter((c) => { const h = H.own.get(c) ?? ""; return !ACROSS_ALL.test(h) && (h || H.over.some((o) => o.get(c))); }), over = H.over.filter((o) => new Set(cols.map((c) => o.get(c) ?? "")).size > 1 && cols.every((c) => o.get(c)));
   if (!over.length || body.length < 2 || cols.length < 4 || new Set(body.map((q) => headingUnit(at(g, q.r, c0)).unit ?? "")).size > 1) return null; const cells = body.flatMap((q, i) => cols.map((c, k) => ({ i, k, raw: at(g, q.r, c), v: digits(g, at(g, q.r, c)) }))), use = cells.filter((q) => q.v); if (use.length < cells.length * 0.7 || use.length > MOST) return null;
   const taken = new Set<string>(), free = (s: string) => { const w = squash(s).slice(0, 80).trim() || "Value"; let q = w; for (let k = 2; taken.has(q.toLowerCase()); k++) q = `${w} ${k}`; taken.add(q.toLowerCase()); return q; }, side = at(g, b.heads.at(-1)!, c0), names = body.map((q) => at(g, q.r, c0)), own = cols.map((c) => H.own.get(c) || ""), units = [...new Set(use.flatMap((q) => (q.v!.unit ? [q.v!.unit] : [])))], what = headingUnit(b.titles.at(-1) ?? "");
   const group2 = (name: string, all: string[], of: number[]) => { const levels = [...new Set(all)]; return group(free(name), levels, of.map((k) => levels.indexOf(all[k]!))); }, out = [group2(side || "Row", names, use.map((q) => q.i)), ...over.map((o) => group2(H.name[H.over.indexOf(o)] || "Group", cols.map((c) => o.get(c)!), use.map((q) => q.k))), ...(new Set(own).size > 1 ? [group2("Go", own, use.map((q) => q.k))] : [])];
   out.push({ name: free("Value"), short: "Value", type: "number", ...(what.unit ?? (units.length === 1 ? units[0] : undefined) ? { unit: what.unit ?? units[0] } : {}), dp: Math.max(0, ...use.map((q) => q.v!.dp)), raw: use.map((q) => q.raw), num: Float64Array.from(use, (q) => q.v!.v), gaps: 0 });
-  return { id, from: g.from, ...(b.titles[0] ? { caption: b.titles[0].slice(0, 120) } : {}), n: use.length, cols: out, left: [], keep: new Uint8Array(use.length).fill(1), notes: [`The file sets out its readings across the page.${goneSaid(b.cols.slice(1).filter((c) => !cols.includes(c)).map((c) => H.own.get(c) ?? "").filter(Boolean))}`], rowName: "reading", made: true };
+  return { id, from: g.from, ...(b.titles[0] ? { caption: b.titles[0].slice(0, 120) } : {}), n: use.length, cols: out, left: [], keep: new Uint8Array(use.length).fill(1), notes: [`${holder(g)} sets out its readings across the page.${goneSaid(b.cols.slice(1).filter((c) => !cols.includes(c)).map((c) => H.own.get(c) ?? "").filter(Boolean))}`], rowName: "reading", made: true };
 }
 /** Where a word stands along the months, weeks or years across the top: "October", "Week 6", "2020". */
 function placed(word: string, said: string[]): number { const w = lower(word), full = whenOf(word); return said.findIndex((s) => { const q = whenOf(s); return lower(s) === w || !!q && !!full && q.kind === full.kind && (q.at === full.at || q.kind === "Month" && (q.at % 12) === (full.at % 12) && (q.at < 12 || full.at < 12)); }); }
@@ -293,17 +295,17 @@ function inParts(q: Turned, c: Copied): Table {
 export type Ask = { share: boolean; rate: number };
 export function shapes(m: Material, c: Copied, h: Ask): Shape[] {
   const out: Shape[] = [], v = c.rows.flatMap((r) => r.cells.flatMap((q) => (q && Number.isFinite(q.v) ? [q.v] : []))); if (!v.length || !m.grids?.length) return out;
-  const blocks = m.grids.filter((g) => !g.inText && g.from.kind !== "notebook" && g.from.kind !== "pdf-figure").slice(0, 40).flatMap(blocksOf).slice(0, 80), lo = Math.min(...v), hi = Math.max(...v);
+  const blocks = m.grids.filter((g) => g.from.kind !== "notebook" && g.from.kind !== "pdf-figure").slice(0, 40).flatMap(blocksOf).slice(0, 80), typed = (b: Block) => (b.g.from.kind === "doc-table" ? 0.3 : 1), lo = Math.min(...v), hi = Math.max(...v);
   const own = blocks.flatMap(talliesOf), tallies = [...own, ...joined(own)];
   tallies.forEach((q, i) => {
     const words = q.answers.every((a) => a.v === null), k = q.answers.length, vals = words ? [1, k] : q.answers.map((a) => a.v ?? NaN), inside = vals.every(Number.isFinite) && !(words && q.answers.some((a) => a.scale === undefined)) && lo >= Math.min(...vals) && hi <= Math.max(...vals); if (!inside && !h.share) return;
-    const w = (q.proved > 1 ? 3 : 1) * (q.b.g.from.kind === "doc-table" ? 0.3 : 1); out.push({ t: unfold(q, `tally ${i + 1}`, false), w });
+    const w = (q.proved > 1 ? 3 : 1) * typed(q.b); out.push({ t: unfold(q, `tally ${i + 1}`, false), w });
     // Nobody wrote down which end of the scale is 1, unless a mean in the file has said so.
     if (words && inside && !q.mean.some((x) => x !== null)) out.push({ t: unfold(q, `tally ${i + 1} from the other end`, true), w: w * 0.15 });
   });
-  blocks.forEach((b, i) => { const q = turnedOf(b, `turned ${i + 1}`); if (q) out.push({ t: inParts(q, c), w: q.w }); const l = longOf(b, `long ${i + 1}`);
+  blocks.forEach((b, i) => { const q = turnedOf(b, `turned ${i + 1}`); if (q) out.push({ t: inParts(q, c), w: q.w * typed(b) }); const l = longOf(b, `long ${i + 1}`);
     // Its one column of numbers stands for a column of the turned table for every row, so it is worth as much as they are together.
-    if (l) out.push({ t: l, w: 0.7 * Math.min(l.cols[0]!.levels!.length, 12) }); });
+    if (l) out.push({ t: l, w: 0.7 * Math.min(l.cols[0]!.levels!.length, 12) * typed(b) }); });
   return out;
 }
 

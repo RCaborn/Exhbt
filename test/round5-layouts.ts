@@ -1,7 +1,7 @@
 import type { Copied } from "../plan";
 import type { InFile } from "../read";
 import { book, type Put, type Sheet } from "./book";
-import type { Rng } from "./round5-random";
+import { rng, type Rng } from "./round5-random";
 import { copy, file, mean } from "./round5-ways";
 /**
  * Tables the way students lay them out by hand. Every file here is made up for the test and none is a sample project. Each layout is
@@ -12,8 +12,16 @@ export const text = (name: string, rows: Put[][], by = ","): InFile => file(name
 /** So many people over so many answers, leaning to one that is told. */
 export function lean(r: Rng, n: number, k: number, mid: number, wide: number): number[] { const out = new Array<number>(k).fill(0); for (let i = 0; i < n; i++) { let v = Math.round(mid + wide * Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r())); if (v < 0 || v >= k) v = int(r, 0, k - 1); out[v]!++; } return out; }
 export const spread = (n: number[], v: number[]) => n.flatMap((q, i) => new Array<number>(q).fill(v[i]!));
-export type Case = { files: InFile[] | Promise<InFile[]>; copied: Copied; /** Readings there have to be. */ n: number; say: string };
+export type Case = { files: InFile[] | Promise<InFile[]>; copied: Copied; /** Readings there have to be. */ n: number; say: string; /** The write-up is among the files, with the table typed into it. */ typed?: boolean };
 export const paper = (say: string) => file("write-up.md", `# My project\n\n${say}\n`);
+/** The same layouts with the table typed into the write-up and no file beside it: those that are one plain CSV. */
+export function typedIn(list: Record<string, (r: Rng) => Case>): Record<string, (r: Rng) => Case> {
+  const rowsOf = (f: InFile) => new TextDecoder().decode(f.bytes).split("\n").map((l) => l.split(",")), plain = (q: Case): q is Case & { files: InFile[] } => Array.isArray(q.files) && q.files.length === 1 && /\.csv$/.test(q.files[0]!.name) && !/[";]/.test(new TextDecoder().decode(q.files[0]!.bytes));
+  return Object.fromEntries(Object.entries(list).filter(([, make]) => plain(make(rng(3)))).map(([name, make]) => [`${name}, typed into the write-up`, (r: Rng): Case => {
+    const q = make(r) as Case & { files: InFile[] }, rows = rowsOf(q.files[0]!).filter((v) => v.some((c) => c.trim())), i = rows.findIndex((v) => v.filter((c) => c.trim()).length > 1), W = Math.max(...rows.map((v) => v.length)), line = (v: string[]) => `| ${Array.from({ length: W }, (_, k) => v[k] ?? "").join(" | ")} |`;
+    return { ...q, typed: true, files: [paper([q.say, ...rows.slice(0, i).map((v) => v.join(" ").trim()), [line(rows[i]!), line(Array.from({ length: W }, () => "---")), ...rows.slice(i + 1).map(line)].join("\n")].join("\n\n"))] };
+  }]));
+}
 export const f2 = (v: number) => v.toFixed(2), f1 = (v: number) => v.toFixed(1);
 
 /* ---------------- how many gave each answer ---------------- */
