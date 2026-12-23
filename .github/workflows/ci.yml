@@ -48,7 +48,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh chromium
       - run: npx playwright test -c playwright.prod.config.ts
 
   # The end-to-end suite against a finished build of the site (E2E_BUILT, playwright.config.ts), split across six runners.
@@ -78,7 +78,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh chromium
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6 --global-timeout=3000000
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -99,7 +99,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh chromium
       - run: npm run test:e2e -- e2e/phase1.spec.ts e2e/shell.spec.ts e2e/portfolio-core.spec.ts --global-timeout=1200000
       - uses: actions/upload-artifact@v4
         if: failure()

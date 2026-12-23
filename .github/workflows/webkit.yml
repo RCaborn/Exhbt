@@ -56,7 +56,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps webkit
+      - run: bash scripts/install-browser.sh webkit
       # It stops itself after 45 minutes, inside the job's 52, so a slow run still writes its report and its summary.
       - run: npx playwright test --project=safari --project=iphone --project=ipad --shard=${{ matrix.shard }}/4 --reporter=list,github,html,json --global-timeout=2700000
         env:
