@@ -50,7 +50,13 @@ export function sheet(s: Scene, rows: Row[], o: Plan): Sheet {
     const w = s.words ? long(d.label) + 1 : 0, c = x(d.v), from = c + d.side * (rad + GAP), at = (a: number): [number, number] => (d.side > 0 ? [a, a + w] : [a - w, a]), clear = ([a, b]: [number, number]) => !upon.some((q) => q > a - 4 && q < b + 4), plain: { x: number; over: boolean; /** The row's own name is over it, so it takes a line between the two. */ under?: boolean; w: number } = { x: from, over: false, w }; if (!s.words || clear(at(from))) return plain;
     const near = upon.filter((q) => q > at(from)[0] - 4 && q < at(from)[1] + 4), on = d.side > 0 ? Math.max(...near) + 5 : Math.min(...near) - 5, far = at(on); if (Math.abs(on - from) <= 12 && clear(far) && far[0] >= edge + 2 && far[1] <= s.w - EDGE) return { x: on, over: false, w };
     let a = c - w / 2; for (const q of upon) if (q > a - 5 && q < a + w + 5) a = q >= c ? q - 5 - w : q + 5; const top: [number, number] = [a, a + w], over = clear(top) && top[0] >= edge + 2 && top[1] <= s.w - EDGE && c >= a - 2 && c <= a + w + 2, under = !side && a < Math.max(0, ...names[i]!.map((t) => s.m(t, tag, bold(r)))) + 12; return over ? { x: a, over: true, under, w } : plain;
-  })).map((q) => (q.length === 2 && q[0]!.over && q[1]!.over && q[0]!.x < q[1]!.x + q[1]!.w + 6 && q[1]!.x < q[0]!.x + q[0]!.w + 6 ? q.map((k) => ({ ...k, over: false, x: NaN })) : q));
+  })).map((q, i) => {
+    if (q.length !== 2 || !(q[0]!.over || q[1]!.over)) return q; const beside = (k: (typeof q)[number]) => ({ ...k, over: false, x: NaN });
+    if (q[0]!.over && q[1]!.over) return q[0]!.x < q[1]!.x + q[1]!.w + 6 && q[1]!.x < q[0]!.x + q[0]!.w + 6 ? q.map(beside) : q;
+    // One over its dot, the other beside its own: where they would touch, the one over moves along, or both go beside.
+    const n = q[0]!.over ? 0 : 1, a = q[n]!, b = q[1 - n]!, side1 = rows[i]!.dots[1 - n]!.side, c = x(rows[i]!.dots[n]!.v), from = side1 > 0 ? b.x : b.x - b.w, to = from + b.w; if (a.x > to + 4 || a.x + a.w < from - 4) return q;
+    const move = [to + 5, from - 5 - a.w].find((v) => c >= v - 2 && c <= v + a.w + 2 && v >= edge + 2 && v + a.w <= s.w - EDGE && !upon.some((l) => l > v - 4 && l < v + a.w + 4)); return q.map((k, j) => (j !== n ? k : move === undefined ? beside(k) : { ...k, x: move }));
+  });
 
   const mid: number[] = [], pitch = s.tall ? Math.max(16, (s.tall - y - 8) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27, air = n <= 8 ? 15 : n <= 14 ? 12 : 9;
   rows.forEach((r, i) => {
@@ -69,11 +75,13 @@ export function sheet(s: Scene, rows: Row[], o: Plan): Sheet {
 /** The note beneath its own dot, joined to it by a short upright line, and on the dot's own side of a limit where that fits. Returns where it ends. */
 export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: number }, big: number, rad: number, limits: number[], low = at[1]): number {
   const top = low + Math.max(rad + 15, big / 2 + 3), end = room.x + room.w, lay = (max: number, from: number, to: number) => {
-    const lines = wrap(text, Math.min(max, to - from), s.tag, "r", s.m), w = Math.max(...lines.map((t) => s.m(t, s.tag, "r"))) + 1; if (w > to - from + 0.5) return null;
+    const lines = wrap(text, Math.min(max, to - from - 1), s.tag, "r", s.m), w = Math.max(...lines.map((t) => s.m(t, s.tag, "r"))) + 1; if (w > to - from + 0.5) return null;
     // Its words start at the line where they fit to the right of it, end at it where they fit to the left, and otherwise go as near as the edges let them.
     const right = at[0] - 1 + w <= to, back = !right && at[0] + 1 - w >= from; return { lines, w, x: right ? at[0] - 1 : back ? at[0] + 1 : Math.max(from, to - w), back };
   };
-  const max = s.phone ? 230 : 270, lo = Math.max(room.x, ...limits.filter((q) => q < at[0] - 1).map((q) => q + 6)), hi = Math.min(end, ...limits.filter((q) => q > at[0] + 1).map((q) => q - 6)), whole = lay(max, room.x, end)!, own = lo > room.x || hi < end ? lay(max, lo, hi) : null, put = own && own.lines.length <= whole.lines.length + 1 ? own : whole;
+  const max = s.phone ? 230 : 270, lo = Math.max(room.x, ...limits.filter((q) => q < at[0] - 1).map((q) => q + 6)), hi = Math.min(end, ...limits.filter((q) => q > at[0] + 1).map((q) => q - 6)), whole = lay(max, room.x, end) ?? lay(s.w, 0, end), own = lo > room.x || hi < end ? lay(max, lo, hi) : null, put = own && (!whole || own.lines.length <= whole.lines.length + 1) ? own : whole;
+  // A word wider than the whole picture is left to the press.
+  if (!put) { s.asides.push(text); return low; }
   s.write("finding", put.lines.map((t) => ({ text: t })), put.x, top, put.back ? "end" : "start");
   s.line("finding", `M${r1(at[0])} ${r1(at[1] + rad + 3)}V${r1(top + 1)}`, "gx-lead"); return top + put.lines.length * s.tag * LEAD;
 }

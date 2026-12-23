@@ -143,7 +143,7 @@ export function plane(s: Scene, g: Graph) {
       pts.forEach(([a, b], k) => { d += k && !(cut !== undefined && vs[k - 1] < cut && vs[k] >= cut) ? `L${r1(a)} ${r1(b)}` : `M${r1(a)} ${r1(b)}`; });
       // Two groups take their own shades and a plain line; one group gets ink, with a bar at each average.
       if (fit === null || q.name !== by!.levels![fit]) s.line("guides", d, `gx-run ${q.shade === "ink" ? "gx-ink" : q.shade === "strong" ? "gx-s-strong" : "gx-s-deep"}`);
-      if (q.shade === "ink") s.line("guides", pts.map(([a, b]) => `M${r1(a - Math.min(gap, 10))} ${r1(b)}h${r1(2 * Math.min(gap, 10))}`).join(""), "gx-mid");
+      if (q.shade === "ink") { const bar = Math.min(gap, 10); s.line("guides", pts.map(([a, b]) => `M${r1(a - bar)} ${r1(b)}h${r1(2 * bar)}`).join(""), "gx-mid"); for (const [a, b] of pts) s.room.line([a - bar, b], [a + bar, b], 2); }
       pts.forEach((p, k) => { if (!k || (cut !== undefined && vs[k - 1] < cut && vs[k] >= cut)) return; s.room.line(pts[k - 1]!, p, 2); });
       ends.push({ shade: q.shade, name: q.name, pts });
       // "From 65 mm to 34 mm": an average the title gives is marked and printed where it stands on the line.

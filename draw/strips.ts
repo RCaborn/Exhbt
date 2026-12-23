@@ -233,7 +233,7 @@ function stagger(items: { i: number; x: number; w: number }[], width: number) {
 }
 
 /** `few`: two to twelve stated numbers on one scale. */
-export function few(s: Scene, g: Graph) {
+export function few(s: Scene, g: Graph, stacked = false): void {
   const r = g.r, vals = r.y.map((id) => ({ id, v: g.value(id)!, name: r.names[id] ?? "" })).filter((q) => q.v), z = tickSize(s);
   const u = (vals[0].v as { unit?: string }).unit, aim = r.guide?.kind === "level" ? g.value(r.guide.at) : undefined;
   const dp = Math.max(0, ...vals.map((q) => (q.v.text.match(/\.(\d+)/)?.[1].length ?? 0)));
@@ -251,13 +251,16 @@ export function few(s: Scene, g: Graph) {
   // Two names that can't both stand over their dots would leave a number over the wrong one, so each gets a line of its own.
   const under2 = (max: number) => vals.map((q) => wrap(q.name, max, s.tag, "r", s.m)), wide2 = (l: string[]) => Math.max(...l.map((t) => s.m(t, s.tag, "r"))), near = (rows: string[][]) => { const X = scale(lo, hi, 10, s.w - 14), t = vals.map((q, k) => { const big = s.phone ? 25 : 30, w = Math.max(s.m(q.v.text, big, "f"), wide2(rows[k]!)), a = X(q.v.value); return { a, w, n: s.m(q.v.text, big, "f") / 2 + 6, c: Math.max(w / 2, Math.min(s.w - w / 2, a)) }; }).sort((p, q) => p.a - q.a), close = t[0]!.c + t[0]!.w / 2 + 12 - (t[1]!.c - t[1]!.w / 2); if (close <= 0) return t.every((q) => Math.abs(q.c - q.a) <= q.n + 14); const l = Math.min(close / 2 + Math.max(0, close / 2 - (s.w - t[1]!.w / 2 - t[1]!.c)), t[0]!.c - t[0]!.w / 2), r2 = Math.min(close / 2 + Math.max(0, close / 2 - (t[0]!.c - t[0]!.w / 2)), s.w - t[1]!.w / 2 - t[1]!.c); return l + r2 > close - 0.5 && Math.abs(t[0]!.c - l - t[0]!.a) <= t[0]!.n + 14 && Math.abs(t[1]!.c + r2 - t[1]!.a) <= t[1]!.n + 14; };
   // Whole on one line first, then each in a column of its own under its number.
-  const rows2 = vals.length === 2 && !vals.some((q) => q.v.pm) ? (s.words ? [under2(1e4), under2(s.w * 0.45), under2(s.w * 0.3)].find((l) => l.every((t) => t.length < 4) && near(l)) : [[""], [""]]) : undefined, two = !!rows2, side = !s.phone && !two, big = s.phone ? 25 : 30;
+  const rows2 = vals.length === 2 && !vals.some((q) => q.v.pm) ? (s.words ? [under2(1e4), under2(s.w * 0.45), under2(s.w * 0.3)].find((l) => l.every((t) => t.length < 4) && near(l)) : [[""], [""]]) : undefined, two = !!rows2, side = !s.phone && !two && !stacked, big = s.phone ? 25 : 30;
   const nameW = side ? Math.min(230, Math.max(...vals.map((q) => s.m(q.name, s.tag, "b")))) + 22 : 0;
   const left = side ? nameW : 10, right = s.w - 14, x = scale(lo, hi, left, right), R = s.phone ? 6 : 7;
   // On a phone a name shares its line with the number, and takes a second line before it is cut.
   const labels = vals.map((q) => q.v.text + (q.v.pm ? ` \u00b1 ${number(q.v.pm, dp)}` : "")), text = vals.map((q, k) => { const hot = hots.has(k), w = hot || !hots.size ? "b" as const : "r" as const; return two || !s.words ? [q.name] : fitRows(s, q.name, side ? nameW - 20 : s.w - s.m(labels[k]!, hot ? 22 : s.tag, hot ? "f" : "r") - 14, w); }), more = text.map((t) => (t.length - 1) * s.tag * LEAD);
+  // A number with room on neither side of its mark goes over its own line, as on a phone.
+  if (side && s.words && vals.some((q, k) => { const a = x(q.v.value), edge = q.v.pm ? Math.abs(x(q.v.value + q.v.pm) - a) + 8 : R + 8, w = s.m(labels[k]!, s.tag, hots.has(k) ? "f" : "r"); return a + edge + w > s.w - 2 && a - edge - w <= left; })) return few(s, g, true);
+  const sign = aim && s.words ? wrap(g.limit() || aim.text, s.w - 4, s.tag, "r", s.m) : [];
   let y = s.head + 4;
-  if (aim) y += s.tag * 1.24 + 6;
+  if (aim) y += Math.max(1, sign.length) * s.tag * LEAD + 6;
   const top = y, at: [number, number][] = [];
   if (two) { y += big + s.tag * (1.36 + LEAD * Math.max(...rows2!.map((t) => t.length))); vals.forEach((q) => at.push([x(q.v.value), y])); y += 26; }
   else vals.forEach((q, k) => { y += side ? 34 : 54 + more[k]!; at.push([x(q.v.value), y]); y += side ? 20 : 12; });
@@ -270,7 +273,7 @@ export function few(s: Scene, g: Graph) {
   const end = footAxis(s, x, ts, foot, left, right, r.names.scale ?? u ?? "", { gap: 0 });
   if (aim) {
     const ax = x(aim.value); if (!side && !two) s.line("guides", `${runs(ax, top - 6)}M${r1(ax)} ${r1(top + 5)}V${r1(top - 6)}`, "gx-guide gx-dots");
-    const t = r.guide!.name ?? aim.text, w = s.m(t, s.tag, "r"); s.write("guides", [{ text: t }], Math.max(w / 2, Math.min(s.w - w / 2, ax)), s.head, "middle");
+    const w = Math.max(0, ...sign.map((t) => s.m(t, s.tag, "r"))); s.write("guides", sign.map((text) => ({ text })), Math.max(w / 2, Math.min(s.w - w / 2, ax)), s.head, "middle");
   }
   vals.forEach((q, k) => { const [a, b] = at[k]; if (q.v.pm) { const p = Math.abs(x(q.v.value + q.v.pm) - a); s.line("marks", `M${r1(a - p)} ${r1(b)}H${r1(a + p)}M${r1(a - p)} ${r1(b - 5)}v10M${r1(a + p)} ${r1(b - 5)}v10`, hots.has(k) ? "gx-range gx-s-strong" : "gx-range gx-s-soft"); } });
   if (two) {

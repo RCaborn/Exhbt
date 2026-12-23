@@ -26,7 +26,8 @@ const spoken = (t: string) => flat(t).split(" ").map((w) => w.replace(/^[^\p{L}\
 {
   const wrong: string[] = [], lost: string[] = [], drawnOf: Record<string, number> = {}, colour: string[] = []; let n = 0;
   const one = (id: string, g: Checked, k: number) => {
-    for (const w of WIDTHS) {
+    // The five widths the page draws, and one nobody chose: a line that ends within half a pixel of its room once stopped a drawing.
+    for (const w of [...WIDTHS, 290 + ((k * 7919 + id.length * 1049 + id.charCodeAt(id.length - 2) * 613) % 60000) / 100]) {
       const L = at(g, w, k), tag = `${id} at ${w} in ${LOOKS[k % LOOKS.length]!.name}`, wide = LOOKS[k % LOOKS.length]!.look.wide; n++;
       for (const t of [...faults(L, wide), ...covered(L, wide)]) wrong.push(`${tag}: ${t}`);
       // Among few marks no words lie over any. A line that joins words to an average may pass its own readings; one in a cloud passes none.

@@ -88,7 +88,7 @@ export function endNames(s: Scene, list: Tag[], o: { top: number; foot: number; 
   // The values give way before a name does.
   const tall = (q: Tag) => (q.name.length + (q.v ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0); if (list.some((q) => q.v) && list.reduce((a, q) => a + tall(q), 0) > o.foot + 10 - o.top) list = list.map((q) => ({ ...q, v: undefined }));
   let tags = list.map((q) => ({ ...q, h: (q.name.length + (q.v ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0) })).sort((a, b) => a.from[1] - b.from[1] || (a.k === -2 ? 1 : 0) - (b.k === -2 ? 1 : 0)); // Words under a name may go below the foot, unless the last step's own name reaches into their margin.
-  const wide = s.room.held.some((b) => b.kind === "label" && b.x + b.w > o.right + 5 && b.y > o.foot - 2 && b.y < o.foot + 40), last = o.foot + (list.some((q) => q.note) && !wide ? 48 : 10), room = last - o.top;
+  const wide = s.room.held.some((b) => b.kind === "label" && b.x + b.w > o.right + 5 && b.y > o.foot - 2 && b.y < o.foot + 40), last = o.foot + (tags.at(-1)?.note && !wide ? 48 : 10), room = last - o.top;
   // Where they still don't fit, the quiet line whose name stands closest to another's is left for the press and the table, and that is said.
   let gone = 0; while (tags.reduce((a, q) => a + q.h, 0) > room) { const quiet = tags.map((q, j) => ({ j, sh: q.sh, k: q.k, near: Math.min(j ? q.y - tags[j - 1]!.y : 1e9, j < tags.length - 1 ? tags[j + 1]!.y - q.y : 1e9) })).filter((q) => q.sh === "quiet" || (q.sh === "soft" && !tags.some((t) => t.sh === "quiet"))); if (quiet.length < 2) break; const cut = quiet.sort((a, b) => a.near - b.near)[0]!.j; tags = tags.filter((_, j) => j !== cut); gone++; }
   if (gone) s.said.push(`Press a line to see its name`);
@@ -117,7 +117,7 @@ export function flank(s: Scene, num: Box, size: number, text: string, left: numb
     const room = Math.min(n === 1 ? 460 : 300, side > 0 ? right - num.x - num.w - gap : num.x - gap - left); if (n > most || room < 56) continue;
     const l = wrap(text, room, s.tag, "r", s.m); if (l.length > n || l.some((t) => s.m(t, s.tag, "r") > room)) continue;
     const lines = l.map((t) => ({ text: t })), z = s.size(lines), b = { x: side > 0 ? num.x + num.w + gap : num.x - gap - z.w, y: foot - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD, w: z.w, h: z.h };
-    if (b.y < 0 || !s.room.free(b, 4, 2) || s.room.under({ x: b.x, y: b.y + 2, w: b.w, h: b.h - 6 })) continue;
+    if (b.y < 0 || !s.room.free(b, 4, 2) || s.room.under({ x: b.x, y: b.y + 2, w: b.w, h: b.h - 6 }) || s.room.over(b)) continue;
     return s.write("finding", lines, side > 0 ? b.x : num.x - gap, b.y, side > 0 ? "start" : "end", { halo: true });
   }
   return null;

@@ -251,10 +251,10 @@ export class Scene {
     return b;
   }
 
-  /** The note joined to the finding: its number is printed large, the words under it. With `small` the number is a step down at 1, and at 2 what it counts is left to the words. */
+  /** The note joined to the finding: its number is printed large, the words under it. With `small` the number is a step down at 1. At 2 what it counts is left to the words, or it goes down one step more. */
   noteLines(n: Note, max: number, small = 0): Line[] {
     const apart = small > 1 && !!n.noun && n.big!.endsWith(n.noun), big = apart ? n.big!.slice(0, -n.noun!.length).trimEnd() : n.big, text = apart ? [n.noun, n.text.replace(/^(?:The|A|An|In|At|On|After|Before|With|Without)\b/, (w) => w.toLowerCase())].filter(Boolean).join(", ") : n.text;
-    const size = this.phone ? (small && !apart ? 21 : 25) : small && !apart ? 24 : 30, reg = (t: string): Line[] => wrap(t, max, this.tag, "r", this.m).map((text) => ({ text }));
+    const size = apart ? (this.phone ? 25 : 30) : this.phone ? [25, 21, 18][small]! : [30, 24, 19][small]!, reg = (t: string): Line[] => wrap(t, max, this.tag, "r", this.m).map((text) => ({ text }));
     return [...(big ? [{ text: big, size, weight: "f" as Weight }, ...(text ? reg(text) : [])] : text ? wrap(text, max, this.tag, "b", this.m).map((text) => ({ text, weight: "b" as Weight, ...(n.apart ? { apart: true } : {}) })) : []), ...(n.chance ? reg(n.chance) : [])];
   }
 
@@ -266,10 +266,12 @@ export class Scene {
    * before they go any further off, over it in room made for them, and only then with a longer line, which crosses no other.
    */
   tell(make: (max: number, small: number) => Line[], max: number, to: { x: number; y: number; r: number }, within: Box, o: { near?: number; far?: number; pad?: number; line?: boolean; /** What goes under the graph where nothing is clear. */ say?: string } = {}): Box | null {
-    const near = o.near ?? 8, pad = o.pad ?? 8, forms = (small: number) => { const seen = new Set<string>(); return [1, 0.72, 1.5, 0.55].map((k) => make(max * k, small)).filter((v) => { const t = v.map((l) => l.text).join("|"); return !seen.has(t) && !!seen.add(t); }); };
+    const near = o.near ?? 8, pad = o.pad ?? 8, forms = (small: number, narrow = false) => { const seen = new Set<string>(); return [1, 0.72, 1.5, 0.55, ...(narrow ? [0.42] : [])].map((k) => make(max * k, small)).filter((v) => { const t = v.map((l) => l.text).join("|"); return !seen.has(t) && !!seen.add(t); }); };
     // A point near the top gets more room over it before its words go off to one side. Lower down, more room at the top wouldn't help.
     const over = to.y - within.y - this.head; for (const [far, short] of [[32, 60], [80, 150]] as const) {
       for (const small of [0, 1, 2]) { const b = this.callout("finding", forms(small), to, within, { ...o, near, pad, far, only: true, strict: true }); if (b) return b; }
+      // In a tight spot they stand closer in, on one line more, before they ask for more room or go further off.
+      for (const small of [0, 1, 2]) { const b = this.callout("finding", forms(small, true), to, within, { ...o, near: Math.min(near, 3), pad: 5, far, only: true, strict: true }); if (b) return b; }
       if (!this.last && this.words && over < short) { this.want = STEP; this.asks++; return null; }
     }
     return this.callout("finding", forms(0), to, within, { ...o, near, pad, far: o.far ?? 330, must: true });

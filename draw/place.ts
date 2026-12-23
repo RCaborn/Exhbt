@@ -8,7 +8,7 @@
  */
 export type Box = { x: number; y: number; w: number; h: number };
 export type Kind = "label" | "mark" | "line";
-export type Held = Box & { kind: Kind; /** A limit's line, which a short line to a mark may cross when there is no other way to it. */ guide?: boolean; /** A line's own two ends and half its thickness. Its box is only the frame round them. */ ends?: readonly [number, number, number, number]; half?: number };
+export type Held = Box & { kind: Kind; /** A limit's line, which a short line to a mark may cross when there is no other way to it. */ guide?: boolean; /** A line's own two ends and half its thickness. Its box is only the frame round them. */ ends?: readonly [number, number, number, number]; half?: number; /** The same line a little longer at both ends, so nothing slips past its last point. */ past?: readonly [number, number, number, number] };
 
 export const hit = (a: Box, b: Box, pad = 0) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
 
@@ -43,7 +43,7 @@ export class Room {
   constructor(readonly w: number, readonly h: number) {}
   hold(b: Box, kind: Kind, guide = false) { this.held.push({ ...b, kind, ...(guide ? { guide } : {}) }); }
   /** A line, from one end to the other. Words keep off it, and no line that joins words to a mark may cross it. */
-  line(a: readonly [number, number], b: readonly [number, number], half = 2, guide = false) { this.held.push({ x: Math.min(a[0], b[0]) - half, y: Math.min(a[1], b[1]) - half, w: Math.abs(a[0] - b[0]) + 2 * half, h: Math.abs(a[1] - b[1]) + 2 * half, kind: "line", ends: [a[0], a[1], b[0], b[1]], half, ...(guide ? { guide } : {}) }); }
+  line(a: readonly [number, number], b: readonly [number, number], half = 2, guide = false) { const n = (half + 2) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1), ux = (b[0] - a[0]) * n, uy = (b[1] - a[1]) * n; this.held.push({ x: Math.min(a[0], b[0]) - half, y: Math.min(a[1], b[1]) - half, w: Math.abs(a[0] - b[0]) + 2 * half, h: Math.abs(a[1] - b[1]) + 2 * half, kind: "line", ends: [a[0], a[1], b[0], b[1]], half, past: [a[0] - ux, a[1] - uy, b[0] + ux, b[1] + uy], ...(guide ? { guide } : {}) }); }
   /** A mark that isn't picked out: words may sit over it if they must, at a cost. */
   dot(x: number, y: number, weight = 1) { if (weight >= 1) this.marks++; if (this.each.length <= EACH) this.each.push([x, y]); const k = Math.floor(y / 8) * 1000 + Math.floor(x / 8); this.grid.set(k, (this.grid.get(k) ?? 0) + weight); }
   /** The marks a line would run over, on its way from its words to its own mark. None are counted among a great many: there it can't be helped. */
@@ -51,6 +51,8 @@ export class Room {
     if (this.each.length > EACH) return 0; const dx = x2 - x1, dy = y2 - y1, n = dx * dx + dy * dy || 1;
     return this.each.filter(([x, y]) => { const k = ((x - x1) * dx + (y - y1) * dy) / n; return k > 0 && k < 1 && Math.hypot(x - x1 - k * dx, y - y1 - k * dy) < 3; }).length;
   }
+  /** Whether words in a box would lie over a mark, to the pixel, while there are few enough marks to tell apart. */
+  over(b: Box): boolean { return this.each.length <= EACH && this.each.some(([x, y]) => x > b.x - 2 && x < b.x + b.w + 2 && y > b.y && y < b.y + b.h); }
   under(b: Box): number {
     let n = 0;
     for (let j = Math.floor(b.y / 8); j <= Math.floor((b.y + b.h) / 8); j++) for (let i = Math.floor(b.x / 8); i <= Math.floor((b.x + b.w) / 8); i++) n += this.grid.get(j * 1000 + i) ?? 0;
@@ -87,7 +89,7 @@ export class Room {
         if (o.others?.length && !(o.line && drawn > 9)) { const away = (px: number, py: number) => Math.hypot(Math.max(x - px, 0, px - x - s.w), Math.max(y - py, 0, py - y - s.h)), mine = away(to.x, to.y); if (o.others.some(([px, py]) => away(px, py) < mine + 5)) continue; }
         if (o.line && drawn > 9) {
           if (solid.some((h) => cuts(from[0], from[1], end[0], end[1], { x: h.x - 2, y: h.y - 2, w: h.w + 4, h: h.h + 4 }))) continue;
-          const run = [from[0], from[1], end[0], end[1]] as const, crossed = lines.filter((h) => (h.ends ? meet(run, h.ends) : cuts(...run, h))); if (crossed.some((h) => !h.guide || o.strict === true)) continue;
+          const run = [from[0], from[1], end[0], end[1]] as const, crossed = lines.filter((h) => (h.past ? meet(run, h.past) : cuts(...run, h))); if (crossed.some((h) => !h.guide || o.strict === true)) continue;
           // A joining line that runs along another line, a hair's breadth from it, reads as part of it.
           const back = Math.min(0.6, 16 / drawn), nx = end[0] + (from[0] - end[0]) * back, ny = end[1] + (from[1] - end[1]) * back; if (lines.some((h) => h.ends && off(nx, ny, h.ends) < 5)) { if (o.strict) continue; c += 60; }
           const others = this.met(from[0], from[1], end[0], end[1]); if (others && o.strict === true) continue;
