@@ -16,7 +16,10 @@
     position: relative;
     margin-top: 24px;
   }
+  /* A look moves the words and the graph inside the picture. The browser must not scroll the page to follow them, or the
+     dock would jump from under the finger that pressed it. */
   .front-look-page {
+    overflow-anchor: none;
     position: relative;
     height: 570px;
     overflow: hidden;
