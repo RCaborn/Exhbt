@@ -26,7 +26,6 @@ jobs:
           - { label: safari }
           - { label: safari, focus: safari }
           - { label: iphone, phone: "yes" }
-          - { label: iphone, phone: "yes", focus: safari }
     env:
       E2E_WEBKIT: "1"
       E2E_FOCUS: ${{ matrix.focus }}
@@ -38,17 +37,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps webkit
-      - name: The desktop tests that failed, twice each
-        if: ${{ !matrix.phone }}
+      - name: Who scrolls the page
         continue-on-error: true
-        run: >-
-          npx playwright test --project=safari --retries=0 --repeat-each=2 --reporter=list --global-timeout=1500000
-          -g "the bar is glass with the page under it|never makes the page scroll sideways|never lands behind the bar|head is glass and stays|axe finds nothing with the strip|night: axe finds no WCAG 2.1 AA violation in the bar|the row fits without scrolling|why a save failed can be read whole|on a phone the row keeps its short list|solid once it has gone under the bar|one long word breaks inside the page|Undo takes back the newest step|picture is whole in print"
-      - name: The probe
-        if: ${{ !cancelled() && !matrix.phone }}
-        continue-on-error: true
-        run: npx playwright test --project=safari e2e/editor-glass-probe.spec.ts --retries=0 --reporter=list --global-timeout=900000
-      - name: The phone's tests that failed, and the rest of their files
-        if: ${{ matrix.phone }}
-        continue-on-error: true
-        run: npx playwright test --project=iphone --retries=0 --reporter=list --global-timeout=1500000 e2e/portfolio-phone.spec.ts e2e/editor-phone.spec.ts:192 e2e/editor-phone.spec.ts:732 e2e/editor-phone.spec.ts:897
+        run: npx playwright test --project=${{ matrix.phone && 'iphone' || 'safari' }} ${{ matrix.phone && 'e2e/zz-editor-phone.spec.ts' || 'e2e/editor-glass-probe.spec.ts' }} --retries=0 --reporter=list --global-timeout=1200000
