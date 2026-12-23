@@ -240,6 +240,18 @@
   }
 
   @media (pointer: coarse) {
+    /* The section's grip hangs 16px over the top edge, where the first step's chevron takes its press. */
+    .xe-flow[data-story] {
+      padding-top: 1.5rem;
+    }
+    .xe-story-switch .xe-chip {
+      position: relative;
+    }
+    .xe-story-switch .xe-chip::before {
+      content: "";
+      position: absolute;
+      inset: -0.5rem 0;
+    }
     /* A finger's own room. The step's grip stays on its top right corner, with the chevron beside it; its Remove is there
        once the step is open, under the grip, so the dots and the line stay clear. The turn's four chips are 44px presses
        in a row of their own under its words. */

@@ -220,8 +220,8 @@ test.describe("On a phone", () => {
         if (name === "open") for (const n of [1, 2, 3, 4]) await opener(page, n).tap();
         await settle(page);
         expect(await sideways(page), name).toBeLessThanOrEqual(0);
-        expect(await smallPresses(page, `${READY} .xe-flow button, ${READY} .xe-frame[data-kind="flow"] .xe-title-add button, ${READY} .xe-insert .xe-plus`), name).toEqual([]);
         expect(await coveredControls(page), name).toEqual([]);
+        expect(await smallPresses(page, `${READY} .xe-flow button, ${READY} .xe-frame[data-kind="flow"] .xe-title-add button, ${READY} .xe-insert .xe-plus`), name).toEqual([]);
         expect(await toolbarClashes(page), name).toEqual([]);
         expect(await plusClashes(page), name).toEqual([]);
       }
@@ -266,8 +266,8 @@ test.describe("On a tablet", () => {
     for (const name of ["closed", "open"]) {
       if (name === "open") for (const n of [1, 2, 3, 4]) await opener(page, n).tap();
       await settle(page);
-      expect(await smallPresses(page, `${READY} .xe-flow button`), name).toEqual([]);
       expect(await coveredControls(page), name).toEqual([]);
+      expect(await smallPresses(page, `${READY} .xe-flow button`), name).toEqual([]);
       expect(await toolbarClashes(page), name).toEqual([]);
       expect(await plusClashes(page), name).toEqual([]);
     }
