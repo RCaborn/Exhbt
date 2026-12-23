@@ -11,6 +11,7 @@ const SAME: string[][] = [
   ["under", "below", "less", "fewer", "lt", "<"], ["over", "above", "more", "greater", "plus", "gt", ">", "+"], ["none", "no", "zero", "without", "nil", "never", "off"], ["male", "men", "man", "boy", "m"], ["female", "women", "woman", "girl", "f"],
   ["before", "pre", "baseline", "previous", "old", "first", "original", "start"], ["after", "post", "since", "following", "new", "final", "end", "last", "follow"], ["mean", "average", "avg", "typical"], ["total", "overall", "all", "sum", "both"], ["percent", "%", "pct", "percentage", "share", "rate"], ["maximum", "max", "highest", "most", "largest"], ["minimum", "min", "lowest", "least", "smallest"],
   ["number", "no", "count", "num", "nr"], ["day", "d"], ["hour", "h", "hr"], ["minute", "min"], ["second", "sec", "s"], ["week", "wk", "w"], ["month", "mth", "mo"], ["year", "yr", "y"], ["quarter", "q", "qtr"], ["metre", "m", "meter"], ["autumn", "fall", "aut"], ["summer", "sum"], ["spring", "spr"], ["winter", "wtr"], ["control", "ctrl", "untreated"], ["yes", "y", "with"], ["found", "succeeded"], ["temperature", "temp"], ["experiment", "expt", "exp"], ["question", "q"], ["group", "grp"], ["monday", "mon"], ["tuesday", "tue", "tues", "tu"], ["wednesday", "wed", "weds", "we"], ["thursday", "thu", "thur", "thurs", "th"], ["friday", "fri", "fr"], ["saturday", "sat", "sa"], ["sunday", "sun", "su"], ["versus", "vs", "against"],
+  ["big", "large"], ["small", "little", "tiny"], ["fast", "quick", "rapid"], ["warm", "hot"], ["cold", "cool", "chilled"], ["child", "children", "kid"], ["pupil", "student"], ["phone", "mobile", "smartphone"], ["bike", "bicycle", "cycle"], ["fridge", "refrigerator"], ["grey", "gray"], ["colour", "color"], ["soya", "soy"], ["film", "movie"], ["shop", "store"], ["rubbish", "waste", "trash"], ["tv", "television", "telly"], ["noon", "midday"], ["morning", "am"], ["afternoon", "pm"],
 ];
 const OPPOSITE: [string, string][] = [["before", "after"], ["pre", "post"], ["male", "female"], ["men", "women"], ["yes", "no"], ["old", "new"], ["with", "without"], ["left", "right"], ["north", "south"], ["east", "west"], ["on", "off"], ["upper", "lower"], ["higher", "lower"], ["high", "low"], ["maximum", "minimum"], ["under", "over"], ["inside", "outside"], ["indoor", "outdoor"], ["wet", "dry"], ["hot", "cold"], ["fast", "slow"], ["major", "minor"], ["first", "final"], ["first", "last"], ["start", "end"]];
 const STOP = new Set(["the", "a", "an", "of", "in", "on", "at", "to", "for", "from", "by", "and", "or", "per", "out", "each", "its", "their", "is", "was", "were", "are", "who", "that", "this", "as", "than", "it", "into", "only", "very", "my", "our"]);
@@ -23,7 +24,7 @@ const words = new Map<string, Word[]>();
 /** The words of a name: lower case, marks gone, codes and their numbers apart ("P05" is p and 5), and a thousands comma taken out. */
 export function wordsOf(s: string): Word[] {
   const had = words.get(s); if (had) return had;
-  const t = squash(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/(\d),(?=\d{3}(?!\d))/g, "$1").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/[’'`]/g, "").replace(/&/g, " and ").replace(/([<>+%£])/g, " $1 ").replace(/(\d)\s*[-\u2013]\s*(?=\d)/g, "$1 ").replace(/_/g, " ");
+  const t = squash(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/(\d),(?=\d{3}(?!\d))/g, "$1").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/[’'`]/g, "").replace(/&/g, " and ").replace(/\bno\.\s*(?=[a-z])/g, "number ").replace(/([<>+%£])/g, " $1 ").replace(/(\d)\s*[-\u2013]\s*(?=\d)/g, "$1 ").replace(/_/g, " ");
   const out: Word[] = [];
   let depth = 0;
   for (const m of t.matchAll(/\d+(?:\.\d+)?(?:st|nd|rd|th)?|\.\d+|[a-z\u00b5\u0370-\u03ff]+|[%£<>+()]/g)) {
@@ -41,6 +42,7 @@ function shortFor(a: string, b: string): boolean {
   if (a.length < 2 || b.length <= a.length || a[0] !== b[0]) return false; if (a.length >= 3 && b.startsWith(a)) return true;
   if (a.length > 5 || (a.match(/[aeiou]/g) ?? []).length > 1 || b.length < 4) return false; let i = 0; for (const c of b) if (c === a[i]) i++; return i === a.length && /[^aeiou]{2}/.test(a);
 }
+const NO = new Set(["no", "not", "without", "non", "none", "never"]), USUAL = new Set(["standard", "plain", "normal", "usual", "ordinary", "regular", "basic", "default", "control", "ctrl", "untreated"]);
 const NOTHING = new Set(["none", "no", "zero", "without", "nil", "nought", "nothing", "control", "ctrl", "untreated", "start", "baseline"]);
 /** One letter out, or two that changed places, in a word of six letters or more: "lavander", "recieved". */
 function slip(a: string, b: string): boolean {
@@ -69,11 +71,17 @@ function compare(a: string, b: string): number {
   if (x.length > 4 && y.length > 4 && x.startsWith(y.slice(0, 5)) && Math.abs(x.length - y.length) < 4) return 0.6;
   return (a.length <= 2 || b.length <= 2) && (shortFor(a, b) || shortFor(b, a)) ? 0.6 : 0;
 }
-/** One says before and the other after, or their numbers differ. */
+/** The label says "no brightness changes", and the name says brightness and no "no". */
+function unsays(name: Word[], label: Word[]): boolean {
+  if (name.some((w) => NO.has(w.w) || NOTHING.has(w.w) || USUAL.has(w.w) || w.n === 0)) return false; const k = label.findIndex((w) => NO.has(w.w)); if (k < 0) return false;
+  const next = label[k]!.w === "without" ? label.slice(k + 1).find((w) => !w.small) : label[k + 1]; return !!next && !next.small && next.n === undefined && name.some((w) => !w.small && sameWord(w, next) >= 0.9);
+}
+/** One says before and the other after, one says without, or their numbers differ. A code in brackets counts: "Slowest 5% (p95)". */
 export function clash(a: Word[], b: Word[]): boolean {
+  if (unsays(a, b)) return true;
   const has = (l: Word[], w: string) => l.some((q) => q.w === w);
   if (OPPOSITE.some(([p, q]) => has(a, p) && !has(a, q) && has(b, q) && !has(b, p) || has(a, q) && !has(a, p) && has(b, p) && !has(b, q))) return true;
-  const nums = (l: Word[]) => { const n = l.filter((w) => w.n !== undefined), own = n.filter((w) => !w.small); return own.length ? own : n.length < l.length && n.every((w) => w.small) ? [] : n; }, n = nums(a), m = nums(b); return n.length > 0 && m.length > 0 && !n.some((x) => m.some((y) => sameWord(x, y)));
+  const nums = (l: Word[]) => { const n = l.filter((w) => w.n !== undefined), own = n.filter((w) => !w.small || w.code); return own.length ? own : n.length < l.length && n.every((w) => w.small) ? [] : n; }, n = nums(a), m = nums(b); return n.length > 0 && m.length > 0 && !n.some((x) => m.some((y) => sameWord(x, y)));
 }
 /** The first letters of a name's words: "Court of Appeal" is CA and COA. */
 const initials = (s: string): string[] => { const w = squash(s).split(/[\s-]+/).filter((x) => /^[A-Za-z]/.test(x)); return w.length < 2 ? [] : [w.map((x) => x[0]!).join("").toLowerCase(), w.filter((x) => !STOP.has(x.toLowerCase())).map((x) => x[0]!).join("").toLowerCase()].filter((x) => x.length > 1); };
@@ -83,7 +91,9 @@ function weights(sets: Word[][]): (w: Word) => number {
   const seen = new Map<string, number>(); for (const s of sets) for (const w of new Set(s.map((q) => q.w))) seen.set(w, (seen.get(w) ?? 0) + 1);
   return (w) => (w.small ? 0.15 : 1) / (sets.length > 1 ? seen.get(w.w) ?? 1 : 1);
 }
-const cover = (a: Word[], b: Word[], weigh: (w: Word) => number): number => { let got = 0, all = 0; for (const w of a) { const k = weigh(w); all += k; let m = 0; for (const q of b) { const v = sameWord(w, q); if (v > m) m = v; } got += k * m; } return all ? got / all : 0; };
+/** In a list of names the usual way is the one with nothing done: "standard" beside "no extra brightness". In a sentence "no" and "ordinary" may stand for anything. */
+const asName = (a: Word, b: Word): number => { const u = USUAL.has(a.w), v = USUAL.has(b.w); return u && v ? 0.9 : u && NO.has(b.w) || v && NO.has(a.w) ? 0.7 : 0; };
+const cover = (a: Word[], b: Word[], weigh: (w: Word) => number, label = false): number => { let got = 0, all = 0; for (const w of a) { const k = weigh(w); all += k; let m = 0; for (const q of b) { const v = label ? Math.max(sameWord(w, q), asName(w, q)) : sameWord(w, q); if (v > m) m = v; } got += k * m; } return all ? got / all : 0; };
 
 /** A list of names, and how well each of them fits the labels a number stands under. */
 export class Names {
@@ -97,13 +107,15 @@ export class Names {
     const out = this.names.map((name, i) => {
       const n = this.w[i]!; if (!n.length || !list.length) return 0; const low = squash(name).toLowerCase(); if (list.some((l) => l.low === low)) return 1;
       const good = list.filter((l) => !clash(n, l.w)); if (!good.length) return 0;
-      const a = cover(n, good.flatMap((l) => l.w), this.weigh), b = Math.max(...good.map((l) => cover(l.w, n, this.labels))), s = 0.6 * Math.max(a, b) + 0.4 * Math.min(a, b);
+      const a = cover(n, good.flatMap((l) => l.w), this.weigh, true), b = Math.max(...good.map((l) => cover(l.w, n, this.labels, true))), s = 0.6 * Math.max(a, b) + 0.4 * Math.min(a, b);
       // "H10" isn't told by a bare 10, which may be a count.
       if (n.some((q) => q.code) && !good.some((l) => l.w.some((q) => q.n === undefined && !q.small))) return s * 0.6;
       const letters = this.short[i]!.some((q) => good.some((l) => l.w[0]!.w === q)) || good.some((l) => l.short.some((q) => n[0]!.w === q)); return Math.min(1, Math.max(s, letters ? 0.8 : 0));
     });
     this.seen.set(key, out); return out;
   }
+  /** Whether a label says nothing but one of these names. */
+  whole(label: string): boolean { const l = wordsOf(label); return l.some((w) => !w.small) && this.w.some((n) => !clash(n, l) && cover(l, n, this.labels, true) >= 0.9); }
 }
 /** The same for one pair of names on their own. */
 export const alike = (a: string, b: string): number => new Names([a], [b]).of([b])[0]!;

@@ -59,7 +59,7 @@ for (const o of drawn1) {
   const say = (t?: string) => (t ? fill(t, r) : ""), title = say(r.title), slot = /\{([FS]\d+)\}/g, held = (id: string) => r.facts.some((f) => f.id === id) || r.stated.some((s) => s.id === id);
   is(`${o.id}: every slot in its words is there to be filled`, [...`${r.title} ${r.note ?? ""}`.matchAll(slot)].every((m) => held(m[1]!)) && (!r.guide?.at || held(r.guide.at)) && (!r.mark || held(r.mark)) && r.facts.every((f) => (f.parts ?? []).every(held) && (!f.against || held(f.against))));
   is(`${o.id}: no brace is ever read`, !/[{}]/.test(`${title} ${say(r.note)} ${r.tested ?? ""} ${(r.notes ?? []).join(" ")}`), r.tested ?? "");
-  if (RETITLED.has(o.id)) is(`${o.id}: code's own title stands in for one about something else`, r.origin === "code" && title === ownTitle(p), title); else is(`${o.id}: a true title is kept word for word`, title === cap(squash(p.title).replace(/\.$/, "")), `${title} <> ${p.title}  ${r.misses.join(" / ")}`);
+  if (RETITLED.has(o.id)) is(`${o.id}: code's own title stands in for one about something else`, r.origin === "code" && title === ownTitle(p, o.paper), title); else is(`${o.id}: a true title is kept word for word`, title === cap(squash(p.title).replace(/\.$/, "")), `${title} <> ${p.title}  ${r.misses.join(" / ")}`);
   if (p.note?.text) is(`${o.id}: a true note is kept`, say(r.note) === cap(squash(p.note.text).replace(/\.$/, "")), `${say(r.note)} <> ${p.note.text}  ${r.misses.join(" / ")}`);
   if (p.tested && !UNTESTED.has(o.id)) is(`${o.id}: how it was tested is kept`, !!r.tested && cap(squash(p.tested)).startsWith(r.tested ?? "?"), `${r.tested} <> ${p.tested}  ${r.misses.join(" / ")}`);
   is(`${o.id}: its words are short enough`, count(title) <= PLOT_LIMITS.titleMost && count(say(r.note)) <= PLOT_LIMITS.noteWords && count(r.tested ?? "") <= PLOT_LIMITS.testedWords, title);
@@ -87,11 +87,11 @@ for (const o of drawn1) {
     const f = faultOf(o, t); tally(n, bag, !!f); if (want && !f) passed.push(t);
     if (!want) is(`${o.id}: "${t}" is true and is kept`, !f, f?.why); else is(`${o.id}: "${t}" doesn't stand over this graph`, !!f || MISSED.has(t));
     // Refused, it is asked for again once, in few words, and then code's own title stands.
-    if (want && f && bag === "false titles in the made-up set") { const r = copied({ ...o.a, title: t }, o.paper), msg = again5(r), g = r.plan ? plain(r.plan, o.paper) : null; is(`${o.id}: "${t}" is asked about once`, !!msg && count(msg) <= PLOT_LIMITS.againWords && !!r.ask, msg ?? ""); if (g && g.recipe.origin === "code") is(`${o.id}: and code's own title takes its place`, fill(g.recipe.title, g.recipe) === ownTitle(r.plan!), fill(g.recipe.title, g.recipe)); else if (g) is(`${o.id}: or it stands without its wrong number`, !faultOf({ ...o, read: r }, fill(g.recipe.title, g.recipe)), fill(g.recipe.title, g.recipe)); }
+    if (want && f && bag === "false titles in the made-up set") { const r = copied({ ...o.a, title: t }, o.paper), msg = again5(r), g = r.plan ? plain(r.plan, o.paper) : null; is(`${o.id}: "${t}" is asked about once`, !!msg && count(msg) <= PLOT_LIMITS.againWords && !!r.ask, msg ?? ""); if (g && g.recipe.origin === "code") is(`${o.id}: and code's own title takes its place`, fill(g.recipe.title, g.recipe) === ownTitle(r.plan!, o.paper), fill(g.recipe.title, g.recipe)); else if (g) is(`${o.id}: or it stands without its wrong number`, !faultOf({ ...o, read: r }, fill(g.recipe.title, g.recipe)), fill(g.recipe.title, g.recipe)); }
   }
   if (o.c?.wrong) for (const [text, on, at] of o.c.wrong) { const p = { ...o.read.plan, note: { text, on, ...(at ? { at } : {}) } }, x = noted(p, new Slots(p, laid(p), o.paper), othersOf(p, o.paper)); tally(n, "untrue notes", !x.text); is(`${o.id}: the untrue note "${text}" is left off`, !x.text, x.text ?? ""); }
   // Code's own title claims nothing, is short, and is right about what is drawn.
-  const own = ownTitle(o.read.plan); is(`${o.id}: code's own title passes its own checks`, count(own) <= PLOT_LIMITS.titleWords && !/[?{}]/.test(own) && own.length > 3, own);
+  const own = ownTitle(o.read.plan, o.paper); is(`${o.id}: code's own title passes its own checks`, count(own) <= PLOT_LIMITS.titleWords && !/[?{}]/.test(own) && own.length > 3, own);
 }
 for (const [k, [a, b]] of Object.entries(n)) console.log(`${k}: ${a} of ${b} refused`); is("the titles let through are the ones we know of", passed.every((t) => MISSED.has(t)), passed.filter((t) => !MISSED.has(t)).join(" | "));
 

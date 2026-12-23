@@ -52,11 +52,17 @@ function looseEqual(a: Written, b: Written): boolean {
   const v = Math.abs(a.v), w = Math.abs(b.v), half = 0.5 * 10 ** -a.dp; if (b.dp > a.dp && figures(a.text) >= 2 && Math.abs(v - w) <= half * (1 + 1e-6)) return true;
   return a.unit === "%" && b.unit !== "%" && w <= 1 && b.dp >= 2 && Math.abs(v - w * 100) <= Math.max(half, 0.5 * 10 ** (2 - b.dp)) * (1 + 1e-6) && b.dp + 1 >= a.dp + 2;
 }
+/** The words that lead up to a name in a sentence, and aren't part of it. */
+const LED = /^(?:(?:and|or|but|then|once|one|two|with|using|used|the|a|an|to|by|for|in|on|we|i|it|they|compared|against|versus|vs|called|is|was|were|are|had|got|tested|tried|made|gave|took|both|either|between|from|of|as|at|my|our|other|group|half|while|where|which|that|this|these|those|each|every|all|have|has)\s+)+/i;
 /** What the codes mean, from every key in the write-up, in a heading, in a title or in a small table of its own. */
 export function meanings(grids: Grid[], text: string): Map<string, string[]> {
   const out = new Map<string, string[]>(), put = (a: string, b: string) => { const k = squash(a).toLowerCase(), v = squash(b); if (k && v && k !== v.toLowerCase() && k.length <= 24 && v.length <= 60) out.set(k, [...new Set([...(out.get(k) ?? []), v])].slice(0, 6)); };
   const read = (s: string) => { const k = keyIn(s); if (k) for (const [a, b] of k.to) put(a, b); for (const m of s.matchAll(/([A-Za-z][\w ]{0,18}?\d{0,3})\s*=\s*([^=,;\n]{2,40}?)(?=\s*(?:[,;)\]]|$|\s\w+\s*=))/g)) { put(m[1]!.replace(/^.*\b(?:and|where|key:?)\s+/i, ""), m[2]!); } };
   for (const s of text.split(/\n|(?<=[.;])\s/)) if (/=|\b(?:is|means|for|was)\b|\(\s*\d/.test(s) && s.length < 400) read(s);
+  // "Once with standard augmentation (model A) and once with brightness changed (model B)".
+  for (const s of text.split(/\n|(?<=[.;])\s/)) if (/\([^()]{0,14}[A-Z\d]\)/.test(s)) for (const m of s.matchAll(/([^(),;:]{3,120}?)\s*\(((?:[A-Za-z]+ )?(?:[A-Z]{1,3}\d{0,2}|(?<= )\d{1,2}))\)/g)) {
+    const words = squash(m[1]!).split(" ").slice(-9).join(" ").replace(LED, "").trim(), code = squash(m[2]!); if (words.length < 3 || !/[a-z]{3}/i.test(words)) continue; put(code, words); if (/ [A-Z]$/.test(code)) put(code.slice(-1), words);
+  }
   for (const g of grids) {
     if (g.caption) read(g.caption);
     for (const r of g.cells) for (const c of r) if (c.includes("=") || /\(\s*\d+\s+[a-z]/i.test(c)) read(c);
@@ -110,10 +116,17 @@ export class Tracer {
     this.byRow = this.sheets.map((s) => new Names(this.rowNames, labels(s), also)); this.byAcross = this.sheets.map((s) => new Names(q.across, labels(s), also)); this.byMeasure = this.sheets.map((s) => new Names([q.measure], labels(s)));
   }
 
+  /** A label that is a name of the other kind and nothing more: "bright" is the row called Bright light, and says nothing of the column called Brightness added. */
+  private readonly other = new Map<Names, Map<string, boolean>>();
+  private theirs(n: Names, g: number, l: string): boolean {
+    const m = !this.rowDim || !this.acrossDim ? undefined : n === this.byRow[g] ? this.byAcross[g] : n === this.byAcross[g] ? this.byRow[g] : undefined; if (!m) return false;
+    const kept = this.other.get(n) ?? new Map<string, boolean>(), had = kept.get(l); if (had !== undefined) return had; this.other.set(n, kept); const a = Math.max(...n.of([l])), v = a > 0 && a < 1 && Math.max(...m.of([l])) > a + 0.02 && m.whole(l); kept.set(l, v); return v;
+  }
   private labels(n: Names, p: Spot, k: number): string[] {
-    if (k === 0) return p.side; if (k === 1) return p.heads; const over = [...(p.block ? [p.block] : []), ...p.titles]; if (k === 2 || !over.length) return over;
+    const own = (l: string[]) => (l.some((x) => this.theirs(n, p.g, x)) ? l.filter((x) => !this.theirs(n, p.g, x)) : l);
+    if (k === 0) return own(p.side); if (k === 1) return own(p.heads); const over = own([...(p.block ? [p.block] : []), ...p.titles]); if (k === 2 || !over.length) return over;
     // The name of a block helps only when it says something of the names.
-    return n.of(over).some((x) => x > 0.05) ? [...(k === 3 ? p.side : p.heads), ...over] : [];
+    return n.of(over).some((x) => x > 0.05) ? [...own(k === 3 ? p.side : p.heads), ...over] : [];
   }
   /** The best each name does anywhere in a table, for each kind of label: a name lays claim only to the line that is most its own. */
   private readonly tops = new Map<Names, number[][]>();

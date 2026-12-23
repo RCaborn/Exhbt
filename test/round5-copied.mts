@@ -28,8 +28,11 @@ for (const c of [...MESSY, ...MESSY2]) all.push({ id: c.id, a: c.a, paper: paper
 /* 1. True answers pass whole. ------------------------------------------------------------------ */
 
 const NOTED: Record<string, string[]> = { "42": ["bent"], "66": ["none"], "names a reader would know, for names in brackets": ["name", "unsure"], "names that hold their own numbers": ["limit"] }, base = new Map<string, Read>(); let whole = 0;
-/** True numbers under a title that isn't about them: 51 counts the inns, and its title says "per person". Its words are asked about, never its numbers. */
-const WORDS: Record<string, RegExp> = { "51": /per person/ };
+/**
+ * True numbers, and a title a reader couldn't check against them. 51 counts the inns, and its title says "per person". 44's title is about
+ * the brightness training, and the graph only says Model A and Model B. The words are asked about once, never the numbers.
+ */
+const WORDS: Record<string, RegExp> = { "51": /per person/, "44": /which of Model A and Model B your title means/ };
 for (const p of all) {
   const r = copied(p.a, p.paper), ids = [...new Set(r.misses.map((m) => m.id))].sort(); base.set(p.id, r);
   if (WORDS[p.id]) is(`${p.id}: only its title is asked about`, WORDS[p.id]!.test(r.ask?.words ?? "") && !r.ask!.numbers.length && !r.ask!.names.length && !r.ask!.left.length && !r.ask!.title.length && !r.ask!.shape && ids.join() === "title", JSON.stringify(r)); else { is(`${p.id}: a true answer isn't asked again`, !r.ask && again5(r) === null, JSON.stringify(r.ask)); is(`${p.id}: nothing in it is doubted`, ids.join() === (NOTED[p.id] ?? []).join(), JSON.stringify(r.misses)); }

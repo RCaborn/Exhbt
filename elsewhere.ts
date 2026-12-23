@@ -24,6 +24,8 @@ export function elsewhere(p: Copied, text: string, paper?: Paper): Away | null {
   // Two numbers side by side, and the graph holds neither. "At 20 to 22 °C" is one setting.
   const gone = new Set<string>(), bare = text.replace(/\([^()]*\)/g, (t) => " ".repeat(t.length)), after = (w: Written) => text.slice(w.end), before = (w: Written) => text.slice(0, w.at), here = (w: Written) => R.level(w) || R.worked(w, before(w), after(w)), own = (w: Written) => ownUnit(f, w, after(w));
   for (const [k, a] of nums.entries()) { const b = nums[k + 1], join = b ? bare.slice(a.end, b.at) : ""; if (b && PAIR.test(join) && !(/\bto\s+$/.test(join) && AT.test(before(a)) && !own(b)) && !R.level(a) && !R.level(b)) { gone.add(a.text); gone.add(b.text); } }
+  // "78%, up from 67%": two ends of one thing, and no row, column or average goes from the one to the other.
+  for (const [k, a] of nums.entries()) { const b = nums[k + 1]; if (!b || p.kind !== "pairs" && p.kind !== "lines" || !/\d/.test(a.text) || !/\d/.test(b.text)) continue; const join = bare.slice(a.end, b.at); if ((/\b(?:up|down) from\s+$/.test(join) && !/[.;:]/.test(join) || /^[^.,;:]{0,24}\bto\s+$/.test(join) && CHANGED.test(before(a))) && R.level(a) && R.level(b) && !names2(p, a) && !names2(p, b) && !R.ends(a, b)) { gone.add(a.text); gone.add(b.text); } }
   // One in the graph's own unit that its rows don't give, however they are worked. Or a reading in another unit, or a few numbers, and nothing drawn beside them.
   for (const w of nums) if (own(w) && !(LEVEL.test(before(w)) && w.unit === "%" ? R.level(w) : here(w))) gone.add(w.text);
   const free = nums.filter((w) => /\d/.test(w.text) && !SETTING.test(after(w)) && !along(p, w, after(w))), drawn = nums.some((w) => (/\d/.test(w.text) || own(w)) && (R.drawn(w) || R.worked(w, before(w), after(w)))); if (!drawn) for (const w of free) { const by = before(w), sign = w.unit ?? /^\s?([A-Za-zµ°Ω]{1,4}\/[A-Za-zµ°Ω]{1,4}|bpm|mph|kph|rpm|dB)\b/.exec(after(w))?.[1]; if (free.length > 1 && !nums.some(here) || sign && sign !== "%" && !own(w) && !R.level(w) && (GIVEN.test(by) || KEPT.test(by) || /^£|^[$€]/.test(sign) && PAID.test(by)) || sign === "%" && !own(w) && !here(w) && LEVEL.test(by) && !/^\s*(?:confidence|certain|humidity|significance)/i.test(after(w))) gone.add(w.text); }
@@ -38,12 +40,15 @@ export function elsewhere(p: Copied, text: string, paper?: Paper): Away | null {
   const other = paper && !drawn ? another(f, text, p, paper) : null; return other ? { why: `it is about ${other}, which isn't on the graph`, ask: `Your title is about ${other}, which isn't in rows. Copy its numbers, or change your title.` } : null;
 }
 const PAIR = /^\s*(?:[a-z%°£$€/²³]+\s+){0,2}?,?\s*(?:to|against|versus|vs\.?|up from|down from|compared with|instead of)\s+(?:(?:about|only|just|nearly|over|under|around)\s+)?$/i;
+const CHANGED = /\b(?:rose|rises?|fell|falls?|grew|grows?|drop(?:ped|s)?|climb(?:ed|s)?|increased?|decreased?|improved?|went|jump(?:ed|s)?|slipped|up|down|cut|raised|lifted|moved)\b[^.;:]*\bfrom\s+(?:(?:about|only|just|nearly|over|under|around)\s+)?$/i;
+/** The number is part of a name on the graph, or the limit: "from 2019 to 2024", "from 4 mm to 8 mm". */
+const names2 = (p: Copied, w: Written): boolean => p.limit?.v === Math.abs(w.v) || [...p.across.map((a) => a.name), ...p.rows.map((r) => r.name)].some((n) => [...n.matchAll(/\d[\d,]*(?:\.\d+)?/g)].some((m) => Number(m[0].replace(/,/g, "")) === Math.abs(w.v)));
 /** "Six weeks", "20-minute", "3rd": a number that says when or how long, or is part of a name. */
 const SETTING = /^(?:\s*-?\s*(?:years?|months?|weeks?|days?|hours?|hrs?|h|minutes?|mins?|seconds?|secs?|s)\b|-[a-z]|st\b|nd\b|rd\b|th\b)/i;
 /** The words before a setting, and before a reading. */
 const AT = /\b(?:at|in|between|over|with|for|under|of|aged?|about|around)\s+(?:about\s+)?$/i, GIVEN = /(?:\b(?:was|were|is|are|reached|hit|averaged|gave|to|by|lost|gained|rose|fell|only|just|about|nearly|near|peaked at|stayed at)\s+|[,;:]\s*)$/i;
 /** The words before a level, and never before a change. */
-const LEVEL = /\b(?:at|was|were|is|are|of|only|just|to|reached|hit|averaged|scored)\s+(?:(?:about|only|just|nearly|over|under|around|almost)\s+)*$/i;
+const LEVEL = /\b(?:at|was|were|is|are|of|only|just|from|to|reached|hit|averaged|scored)\s+(?:(?:about|only|just|nearly|over|under|around|almost)\s+)*$/i;
 const KEPT = /\b(?:stay(?:ed|s)?|was|were|is|are|kept|keeps?|remain(?:ed|s)?|reach(?:ed|es)?|went|got|rose|fell|held)\s+(?:just |well )?(?:above|below|over|under|at|around|near|between)\s+$/i, PAID = /\b(?:costs?|earn(?:ed|s)|made|raised|paid|spent|took|sold for|worth|charged)\s+(?:(?:about|only|just|nearly|over|under)\s+)?$/i;
 const TOOK = /\b(?:took|takes|lasted|waited|needed)\s+(?:(?:about|only|just|nearly|over|under|around)\s+)?$/i;
 /** On the scale along the bottom: "each 10 °C" over temperatures. */
@@ -64,7 +69,7 @@ function perOf(text: string, held: string, p: Copied, paper?: Paper): string | n
 /* ---------------- numbers the rows give ---------------- */
 
 /** Whether a number in the words is on the graph: drawn or named, or worked out from what is drawn. */
-function reckoner(p: Copied, held: string, sums: boolean): { /** A reading, a share, a total, the limit. */ drawn: (w: Written) => boolean; /** That, or a number in a name. */ level: (w: Written) => boolean; worked: (w: Written, before: string, after: string) => boolean; /** Something on it is that many times something else, more or less. */ times: (n: number) => boolean } {
+function reckoner(p: Copied, held: string, sums: boolean): { /** A reading, a share, a total, the limit. */ drawn: (w: Written) => boolean; /** That, or a number in a name. */ level: (w: Written) => boolean; worked: (w: Written, before: string, after: string) => boolean; /** Something on it is that many times something else, more or less. */ times: (n: number) => boolean; /** One row or column holds them both, or one average or total of each column. */ ends: (a: Written, b: Written) => boolean } {
   const rows = p.rows.map((r) => r.cells.map((c) => (c ? c.v : null))), wide = Math.max(...rows.map((r) => r.length)), cols = Array.from({ length: wide }, (_, j) => rows.map((r) => r[j] ?? null)), names = new Set([...held.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, "")))), mid = (l: number[]) => { const s = [...l].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k]! : (s[k - 1]! + s[k]!) / 2; };
   const real = (l: (number | null)[]) => l.filter((x): x is number => x !== null), all = [...(p.kind === "cloud" ? [] : rows), ...cols].map(real).filter((l) => l.length), level: number[] = [...all.flat()], counts = [p.rows.length, wide], gap: number[] = [], pct: number[] = [], ratio: number[] = []; if (p.limit) level.push(p.limit.v);
   if (p.kind === "shares") for (const [a, b] of rows) if (a !== null && a !== undefined && b) { level.push((100 * a) / b, 100 - (100 * a) / b, b - a); }
@@ -79,7 +84,9 @@ function reckoner(p: Copied, held: string, sums: boolean): { /** A reading, a sh
   if (ends.length > 1) { const d = ends.map(([a, b]) => b - a), q = ends.flatMap(([a, b]) => (a ? [(100 * (b - a)) / a] : [])); gap.push(mean(d)!, mid(d)); if (q.length) pct.push(mean(q)!, mid(q)); two(ends.reduce((n, e) => n + e[0], 0), ends.reduce((n, e) => n + e[1], 0)); two(mid(ends.map((e) => e[0])), mid(ends.map((e) => e[1]))); }
   // "About two minutes" and "nearly 400" are said of numbers close by.
   const is = (l: number[], w: Written) => l.some((v) => { const x = Math.abs(v), y = Math.abs(w.v); return Math.abs(x - y) <= 0.5 * 10 ** -w.dp + 1e-9 && (w.dp > 0 || y >= 10 || Math.abs(x - y) < 1e-9 || w.text.search(/\d/) < 0) || y >= 100 && y % 10 === 0 && Math.abs(x - y) <= 0.05 * y; });
+  const stats = [mean, mid, (l: number[]) => l.reduce((a, b) => a + b, 0)].map((of) => cols.map(real).filter((l) => l.length > 1).map((l) => of(l)!));
   return {
+    ends: (a, b) => [...rows, ...cols].map(real).some((l) => is(l, a) && is(l, b)) || stats.some((l) => is(l, a) && is(l, b)),
     drawn: (w) => !foreign(p, w) && is(level, w), level: (w) => names.has(Math.abs(w.v)) || !foreign(p, w) && (is(counts, w) || is(level, w)), times: (n) => ratio.some((x) => x > n * 0.75 && x < n * 1.35) || pct.some((x) => x / 100 > n * 0.75 && x / 100 < n * 1.35),
     worked: (w, before, after) => { const p1 = /%$/.test(w.text) || /^\s?(?:%|per ?cent|percentage)/i.test(after); return p1 ? is(pct, w) || is(gap, w) : /^\s*(?:times|x\b|×|-?fold)/i.test(after) ? is(ratio, w) : is(gap, w) && (/\b(?:by|gap|difference|apart|within|only|another|extra|up|down|about|nearly|over|under|lost|gained|rose|fell|grew|saved|dropped|cut|shrank|added?|adds)\s+[£$€]?$/i.test(before) || /^\s*[a-z%°£$€/²³]*\s*(?:[a-z]+\s+)?(?:more|less|fewer|higher|lower|apart|extra|ahead|behind|gap|difference|[a-z]{2,}er)\b/i.test(after) || w.text.search(/\d/) < 0); },
   };

@@ -70,7 +70,7 @@ export function mend(raw: unknown): Answer | null {
   const f = isMap(o.file) ? o.file : {}, file = some(f.table) && some(f.form) ? { table: some(f.table), form: some(f.form), x: some(f.x), y: list(f.y).map(some).filter(Boolean), by: some(f.by) } : null;
   const lim = isMap(o.limit) ? o.limit : { value: o.limit }, on = some(lim.on).toLowerCase(), n = isMap(o.note) ? o.note : { text: o.note };
   for (const k of ["kind", "measure", "across", "rows", "title", "note", "limit"]) if (o[k] === undefined) note(`${k} was missing`);
-  const wide = Math.max(0, ...rows.map((r) => r.values.length)); let kind = kind0 ?? "none";
+  const wide = Math.max(0, ...rows.map((r) => r.values.length)); /* "file", with a view of a long file and no rows */ let kind = kind0 ?? (file && !rows.length ? "dots" : "none");
   if (kind === "none" && rows.length && !(rows.every((r) => !r.values.some(Boolean)))) { kind = guessed(rows, across, wide); note(`kind was "${said(o.kind)}" over ${rows.length} rows: read as ${kind}`); }
   if (kind !== "none" && !rows.length && !file) note("rows were empty");
   return {

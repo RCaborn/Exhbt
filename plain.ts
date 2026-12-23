@@ -2,9 +2,9 @@ import { alike, speaksOf } from "./alike";
 import { othersOf } from "./denies";
 import type { Checked } from "./draw";
 import { unit as withUnit } from "./draw/text";
-import { footnotes } from "./foot";
+import { coded, footnotes } from "./foot";
 import { noted, ownTitle, spotOf, testedLine, titled } from "./headline";
-import { cap, laid, list, low } from "./laid";
+import { cap, inside, laid, list } from "./laid";
 import { squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
@@ -22,9 +22,9 @@ export { recounted } from "./recount";
  * Without the paper, a number in the words that isn't drawn can't be looked up, and is taken as made up.
  */
 export function plain(p: Copied, paper?: Paper): Checked {
-  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others), own = head.title === null, tried = noted(p, slots, others), note = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss } : tried, tested = testedLine(p, slots), said = [...p.leftOut, ...gaps(p), ...(paper ? footnotes(p, paper) : []), ...reading(p)];
+  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others), own = head.title === null, tried = noted(p, slots, others), note = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss } : tried, tested = testedLine(p, slots), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
   const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], strong = own ? [] : strongOf(p, head.title!);
-  recipe.title = head.title ?? ownTitle(p); if (note.text) recipe.note = note.text; if (tested.text) recipe.tested = tested.text;
+  recipe.title = head.title ?? ownTitle(p, paper); if (note.text) recipe.note = note.text; if (tested.text) recipe.tested = tested.text;
   const at = note.text ? spotOf(p) : null; if (at) recipe.noteOn = g.where(at, true);
   if (strong.length > 1) recipe.strongs = strong; else if (strong.length) recipe.strong = strong[0]!; else if (p.rows.length > 1) recipe.strong = "";
   // The one row the finding is about has its number picked out; on a line, at the point the note or the title speaks of.
@@ -69,5 +69,5 @@ const limitText = (p: Copied): string => { const t = squash(p.limit!.text), u = 
 /* ---------------- what is said underneath ---------------- */
 
 /** A share with no part or no whole isn't drawn, and the drawing has nowhere to say so. */
-function gaps(p: Copied): string[] { if (p.kind !== "shares") return []; return [0, 1].flatMap((j) => { const l = p.rows.filter((r) => !r.cells[j]).map((r) => r.name); return l.length ? [`No ${low(p.across[j]!.name)} for ${list(l)}`] : []; }); }
+function gaps(p: Copied, text?: string): string[] { if (p.kind !== "shares") return []; return [0, 1].flatMap((j) => { const l = p.rows.filter((r) => !r.cells[j]).map((r) => r.name); return l.length ? [`No ${inside(p.across[j]!.name, text)} for ${list(l)}`] : []; }); }
 function reading(p: Copied): string[] { return p.rows.some((r) => r.cells.some((c) => c && c.v < 0 && /^[£$€]?\s?\(/.test(c.text))) ? ["Numbers in brackets are below zero"] : []; }

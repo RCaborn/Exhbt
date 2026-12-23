@@ -3,6 +3,8 @@ import { cap, list } from "./laid";
 import { squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
+import { same } from "./said";
+import { meanings } from "./traced";
 
 /**
  * "Elm Grove*" in the write-up, and "* not in the scheme" underneath: the mark says something about one row, one
@@ -24,6 +26,24 @@ function keys(lines: string[]): Map<string, string> {
 }
 /** After a name and a colon a sentence loses its capital, unless its first word is a name itself. */
 const soft = (t: string, text: string): string => { const w = /^([A-Z][a-z]+)\b/.exec(t)?.[1]; return w && (/^(?:The|An?|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Not|No|Only|This|These|It|All|Both|Some|Read|Taken|Measured|Estimated|Mean|Average)$/.test(w) || new RegExp(`\\b${w.toLowerCase()}\\b`).test(text)) ? t.charAt(0).toLowerCase() + t.slice(1) : t; };
+const CODE = /^(?:[A-Z][a-z]+\s)?(?:[A-Z]{1,2}-?\d{0,3}[a-z]?|\d{1,2})$/;
+/** Names on the graph that are only codes, with what the write-up's own key says each one is: "Model A" is "standard augmentation". */
+export function coded(p: Copied, paper: Paper): { name: string; means: string }[][] {
+  let K: Map<string, string[]> | undefined; return [p.rows.map((r) => r.name), p.kind === "dots" || p.kind === "dates" || p.kind === "lines" ? [] : p.across.map((a) => a.name)].flatMap((l) => {
+    const c = l.filter((n) => CODE.test(n)); if (c.length < 2 || c.length > 8) return []; K ??= meanings(paper.grids, paper.text); const m = c.flatMap((name) => { const t = K!.get(name.toLowerCase()) ?? K!.get(name.split(" ").at(-1)!.toLowerCase()); return t?.[0] && /[a-z]{3}/i.test(t[0]) ? [{ name, means: t[0] }] : []; }); return m.length === c.length ? [m] : [];
+  });
+}
+/** Words for what was done or what became of it, and not for what it was done with: "changed" isn't the "changes" of a key. */
+const DOING = new Set(wordsOf("change changes changed changing add added adding remove removed use used using increase increased decrease decreased improve improved raise raised lower lowered reduce reduced test tested train trained differ different difference compare compared stay stayed move moved make made run ran follow followed give given gave take taken took set put apply applied try tried part group half").map((w) => w.w));
+/** What a title speaks of that is on the graph only as a code: "brightness" over Model A and Model B. */
+export function onlyCoded(p: Copied, text: string, paper: Paper): { word: string; names: string[] } | null {
+  for (const l of coded(p, paper)) {
+    const own = (s: string) => wordsOf(s).filter((w) => !w.small && w.n === undefined && w.w.length > 2), said = own(text), shown = own([p.measure, p.rowIs, p.rowsAre, p.acrossName ?? "", ...p.across.map((a) => a.name), ...p.rows.map((r) => r.name)].join(" "));
+    if (l.some((c) => flat(` ${text} `).includes(flat(c.name)))) continue;
+    const w = said.find((x) => !DOING.has(x.w) && !shown.some((q) => q.w === x.w || same(q, x) && !l.some((o) => own(o.means).some((m) => m.w === x.w))) && l.filter((o) => own(o.means).some((q) => same(q, x))).length === 1); if (w) return { word: w.w, names: l.map((o) => o.name) };
+  }
+  return null;
+}
 /** One line for each mark that stands by something on the graph: "Elm Grove and Foundry Lane: not in the scheme". The mark may stand in the person's own sheet, and what it means has to be in the write-up. */
 export function footnotes(p: Copied, paper: Paper): string[] {
   const grids = paper.grids.filter((g) => g.inText), lines = [...paper.text.split(/\n|(?<=[.!?)])\s+(?=[*\u2020\u2021\u00a7]+\s?[A-Za-z\d])/), ...grids.flatMap((g) => g.cells.flatMap((r) => { const l = r.filter(Boolean); return l.length === 1 ? l : []; }))], K = keys(lines); if (!K.size) return [];

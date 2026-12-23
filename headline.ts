@@ -2,10 +2,12 @@ import { twoLines, UNSAID } from "./check";
 import { wordCount } from "./choose";
 import { denied, othersOf } from "./denies";
 import { elsewhere } from "./elsewhere";
-import { cap, laid, list, low, type Spot } from "./laid";
+import { onlyCoded } from "./foot";
+import { cap, inside, laid, list, low, type Spot } from "./laid";
 import { named } from "./leftout";
 import { measured } from "./measure";
 import { squash } from "./num";
+import { wordsOf } from "./alike";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
 import { PLOT_LIMITS } from "./recipe";
@@ -35,6 +37,8 @@ export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? 
   let fault: Fault | undefined;
   for (let k = 0; k < 2; k++) {
     const tied = slots.tie(t), bad = tied.bad.length ? typedBad(tied.bad) : null, why = bad ?? denied(p, t, { others }), size = wordCount(t), long = size > PLOT_LIMITS.titleWords && !(size <= PLOT_LIMITS.titleMost && twoLines(t));
+    // The title is true, and a reader can't see which of them it means: it stands, and the names are asked for once.
+    const code = !why && !long && paper && !fault ? onlyCoded(p, t, paper) : null; if (code) fault = { why: `it speaks of ${code.word}, and the graph only says ${list(code.names)}`, ask: `Nothing on the graph says which of ${list(code.names)} your title means. Give each the name the source gives it, in a few words.` };
     if (!why && !long) return { title: cap(tied.text), notes, ...(fault ? { fault } : {}) }; if (long && !why) return no(`it is ${size} words`, `Your title is ${size} words. Use at most ${PLOT_LIMITS.titleWords}.`);
     // A true title with one wrong number keeps its words, and is held against the rows again without it.
     fault ??= { why: why!, ask: bad ? `${bad.replace("the material", "the source")}, and your title says it.` : `Your title isn't what the rows show: ${why}.` };
@@ -69,15 +73,19 @@ export function testedLine(p: Copied, slots: Slots): Said {
 }
 
 /** Code's own title says what is on the graph and claims nothing: "Time above 60 °C for each mug". */
-export function ownTitle(p: Copied): string {
-  const one = p.rowIs && !/^(?:row|name|item|value)$/i.test(p.rowIs) ? low(p.rowIs) : "", M = cap(p.measure || "The numbers").replace(/,\s.*$/, ""), [a, b] = p.across.map((x) => x.name), each = one ? ` for each ${one}` : "", x = p.acrossName ? low(p.acrossName) : "", head = (n: string) => measured(n).name;
+export function ownTitle(p: Copied, paper?: Paper): string {
+  const one = p.rowIs && !/^(?:row|name|item|value)$/i.test(p.rowIs) ? low(p.rowIs) : "", all = squash(p.measure || "The numbers"), M = cap(squash(all.replace(/,\s.*$/, ""))), [a, b] = p.across.map((x) => x.name), x = p.acrossName ? low(p.acrossName) : "", head = (n: string) => measured(n).name, name = (n: string) => inside(n, paper?.text);
+  // "North side and south side": what is done to one is done to the other.
+  const both = (l: string[]): string => { const q = l.map(name), last = l.map((n) => n.split(" ").slice(1).join(" ").toLowerCase()); return (last[0] && last.every((w) => w === last[0]) && q.some((n, i) => n !== l[i]) ? l.map(low) : q).join(" and "); };
+  // "Records meeting each standard" names its rows already, and "counted in each directory" its years.
+  const says = (t: string) => new RegExp(`\\b(?:each|every|per|by)\\s+(?:[a-z-]+\\s+)?${t.split(" ").at(-1)!.replace(/[^\w]/g, ".")}`, "i"), each = one && !says(one).test(M) ? ` for each ${one}` : "", nouns = (t: string) => wordsOf(t).filter((w) => !w.small && w.n === undefined).map((w) => w.w), twice = /^(?:when|where|which|what|how|who)\b/.test(x) || nouns(x).some((w) => nouns(M).includes(w));
   const tries: Record<Copied["kind"], () => string[]> = {
     dates: () => [p.rowsAre ? `${cap(p.rowsAre)} by date` : "", "What happened, by date"],
-    shares: () => [`${cap(a!)} out of ${low(b!)}${each}`, `${cap(a!)} out of ${low(b!)}`],
-    cloud: () => [`${cap(head(a!))} and ${low(head(b!))}${each}`, `${cap(head(a!))} and ${low(head(b!))}`],
-    pairs: () => [`${M}${each}, ${low(a!)} and ${low(b!)}`, `${M}, ${low(a!)} and ${low(b!)}`, `${M}${each}`],
-    lines: () => [x ? `${M} by ${x}` : "", `${M}, ${a} to ${p.across.at(-1)!.name}`],
-    dots: () => [p.rows.length === 2 ? `${M}, ${p.rows.map((r) => low(r.name)).join(" and ")}` : "", `${M}${each}`],
+    shares: () => [...(wordCount(all) > 1 ? [one && !says(one).test(all) ? `${cap(all)}, by ${one}` : "", cap(all), M] : []), `${cap(a!)} out of ${low(b!)}${each}`, `${cap(a!)} out of ${low(b!)}`],
+    cloud: () => [`${cap(head(a!))} and ${name(head(b!))}${each}`, `${cap(head(a!))} and ${name(head(b!))}`],
+    pairs: () => [`${M}${each}, ${both([a!, b!])}`, `${M}, ${both([a!, b!])}`, `${M}${each}`],
+    lines: () => [x && !twice ? `${M} by ${x}` : "", `${M}, ${name(a!)} to ${name(p.across.at(-1)!.name)}`],
+    dots: () => [p.rows.length === 2 ? `${M}, ${both(p.rows.map((r) => r.name))}` : "", `${M}${each}`],
   };
   return [...tries[p.kind](), M].find((t) => t && wordCount(t) <= PLOT_LIMITS.titleWords && !/[?{}]/.test(t)) ?? squash(M).split(" ").slice(0, PLOT_LIMITS.titleWords).join(" ");
 }

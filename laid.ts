@@ -22,6 +22,11 @@ export type Laid = {
 };
 export const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 export const low = (t: string): string => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+const EVERYDAY = /^(?:before|after|with|without|first|second|third|last|final|old|new|start|end|pre|post|control|baseline|yes|none|all|other|boys?|girls?|men|women|males?|females?|mornings?|afternoons?|evenings?|days?|weeks?|months?|years?|terms?|rounds?|runs?|under|over|less|more|both|rested|spring|summer|autumn|winter|school|half|big|small|hot|cold|warm|wet|dry|left|right|top|bottom|standard|average|mean|median|total|number|count|share|people|students|pupils)\b/i, DATED = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)\b/i;
+/** A name in the middle of a line: "before", and "January" and "Kingston" as they are. A word the write-up has in small letters is an everyday one. */
+export function inside(t: string, text = ""): string {
+  const w = /^[A-Z][a-z]+/.exec(t)?.[0]; return !w || DATED.test(t) || !EVERYDAY.test(t) && !new RegExp(`(?<![A-Za-z])${w.toLowerCase()}(?![A-Za-z])`).test(text) ? t : low(t);
+}
 /** Names that hold a comma or an "and" of their own go in quotation marks, so a list of them can be told apart. */
 export const marked = (l: string[]): string[] => (l.some((n) => /,\s|\sand\s/.test(n)) ? l.map((n) => `\u201c${n}\u201d`) : l);
 export const list = (l: string[]): string => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0] ?? "");
