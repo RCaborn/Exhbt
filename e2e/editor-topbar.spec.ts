@@ -421,9 +421,10 @@ test.describe("the top bar", () => {
       const row = bar(page).locator(".xe-topbar-row");
       await expect(row).toBeVisible();
       if (process.env.TOPBAR_SHOTS) await bar(page).screenshot({ path: `${process.env.TOPBAR_SHOTS}/bar-${width}.png` });
-      const over = await row.evaluate((el) => [...el.children].filter((c) => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5 || c.getBoundingClientRect().left < -0.5).map((c) => c.className));
-      expect(over, `at ${width}px`).toEqual([]);
-      expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth), `at ${width}px`).toBe(true);
+      // Asked for up to two seconds: React folds the row's buttons a moment after the window changes.
+      const inTime = { message: `at ${width}px`, timeout: 2_000 };
+      await expect.poll(() => row.evaluate((el) => [...el.children].filter((c) => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5 || c.getBoundingClientRect().left < -0.5).map((c) => c.className)), inTime).toEqual([]);
+      await expect.poll(() => row.evaluate((el) => el.scrollWidth <= el.clientWidth), inTime).toBe(true);
     }
   });
 
