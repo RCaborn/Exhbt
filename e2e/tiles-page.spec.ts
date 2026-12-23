@@ -165,8 +165,15 @@ test.describe("A wall of project tiles", () => {
           const wrong = await page.evaluate(faults);
           is(`${name} at ${width}`, wrong.length === 0, wrong.join("\n"));
         }
-        if (name === "four" || look === "exhbt2") await golden(page, `${name}-${look}`);
       }
+      await page.context().close();
+    });
+
+  for (const [name, look, sizes] of [...LOOKS.map((l) => ["four", l, FOUR] as const), ["fulls", "exhbt2", FULLS] as const, ["ten", "exhbt2", TEN] as const])
+    test(`golden: ${name} in ${look}`, async ({ browser, baseURL, request }) => {
+      const page = await still(browser, baseURL!);
+      await page.goto(await put(request, `gold-${name}`, look, sizes));
+      await golden(page, `${name}-${look}`);
       await page.context().close();
     });
 
