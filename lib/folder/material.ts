@@ -56,6 +56,23 @@ function unpacker(f: File) {
   };
 }
 
+/**
+ * Word keeps a text box twice, the second time for older versions: this takes the second out. It looks for the end tag
+ * once and stops when there is none, so a damaged file with half a million start tags is read as fast as any other.
+ */
+function withoutCopies(xml: string): string {
+  const [start, end] = ["<mc:Fallback>", "</mc:Fallback>"];
+  let out = "";
+  let at = 0;
+  for (;;) {
+    const from = xml.indexOf(start, at);
+    const to = from < 0 ? -1 : xml.indexOf(end, from);
+    if (to < 0) return out + xml.slice(at);
+    out += xml.slice(at, from);
+    at = to + end.length;
+  }
+}
+
 const WHOLE: Record<string, (file: File) => Promise<string>> = {
   async docx(f) {
     const entries = await zipIndex(f);
@@ -64,8 +81,7 @@ const WHOLE: Record<string, (file: File) => Promise<string>> = {
     // The body, then its notes. Not the headers: they hold a name and a page number, over and over.
     for (const re of [/^word\/document\d*\.xml$/, /^word\/footnotes\.xml$/, /^word\/endnotes\.xml$/]) {
       const entry = entries.find((e) => re.test(e.name));
-      // Word keeps a text box twice, the second time for older versions.
-      if (entry) out.push(wordXmlToText((await part(entry)).replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, "")));
+      if (entry) out.push(wordXmlToText(withoutCopies(await part(entry))));
     }
     return out.join("\n");
   },

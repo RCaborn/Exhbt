@@ -157,6 +157,10 @@ test("Word, PowerPoint and PDF are read whole", async () => {
   const slide = (t: string) => `<p:sld><a:p><a:r><a:t>${t}</a:t></a:r></a:p></p:sld>`;
   const docx = await word(`${para("The body.")}<mc:AlternateContent><mc:Choice>${para("A box.")}</mc:Choice><mc:Fallback>${para("A box.")}</mc:Fallback></mc:AlternateContent>`, { "word/footnotes.xml": `<w:footnotes>${para("A footnote.")}</w:footnotes>`, "word/header1.xml": para("Sam Reed") });
   expect((await read("a.docx", docx)).split("\n").filter(Boolean)).toEqual(["The body.", "A box.", "A footnote."]);
+  // A damaged file: half a million start tags and no end. One pass reads it; looking for each one's end would take minutes.
+  const began = Date.now();
+  expect((await read("b.docx", await word(para("The body.") + "<mc:Fallback>".repeat(500_000)))).trim()).toBe("The body.");
+  expect(Date.now() - began).toBeLessThan(20_000);
   const deck = await zipped({ "ppt/slides/slide10.xml": slide("Ten"), "ppt/slides/slide2.xml": slide("Two"), "ppt/notesSlides/notesSlide2.xml": slide("Say this") });
   expect(await read("a.pptx", deck)).toBe("Slide 2\nTwo\nNotes: Say this\n\nSlide 10\nTen");
   const pdf = pickedFolder("tidy").find((p) => p.path.endsWith("small-planets-final.pdf"))!;
