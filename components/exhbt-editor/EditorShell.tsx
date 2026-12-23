@@ -12,6 +12,7 @@ import { MARKETING_HOST } from "@/lib/hosts";
 import { drawnFlow, keptItems, pageItems } from "@/lib/exhbt/layouts";
 import type { PageCtx } from "@/components/portfolio/page-ctx";
 import { ProjectView, type Owner } from "@/components/portfolio/ProjectView";
+import { projectDressLazy } from "@/components/exhbt/project-dress-lazy";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { formatOf } from "@/lib/exhbt/formats";
 import { useAdapter } from "./adapter";
@@ -219,14 +220,15 @@ function Canvas() {
   const confirmed = useUiState((s) => s.confirmed);
   const owner = useOwner();
   const format = formatOf(shell);
-  const ctx = useMemo<PageCtx>(() => ({ Sub: "h3", imageUrls, format, edit: adapter }), [imageUrls, format, adapter]);
-  // Save as PDF, the checked-on line and the team byline, as "See as a visitor" draws them, inert: the page is the visitor's box for box.
   const env = useEnv();
+  const dress = projectDressLazy(env.theme);
+  const ctx = useMemo<PageCtx>(() => ({ Sub: "h3", imageUrls, format, edit: adapter, chart: dress?.chart }), [imageUrls, format, adapter, dress]);
+  // Save as PDF, the checked-on line and the team byline, as "See as a visitor" draws them, inert: the page is the visitor's box for box.
   const { publishedAt } = useLive();
   const parts = useMemo(() => visitorParts(env, publishedAt), [env, publishedAt]);
   return (
     <PageCtxContext value={ctx}>
-      <ProjectView doc={shell} owner={owner} imageUrls={imageUrls} headingLevel="h2" confirmed={confirmed} edit={adapter} {...parts} />
+      <ProjectView doc={shell} owner={owner} imageUrls={imageUrls} headingLevel="h2" confirmed={confirmed} edit={adapter} dress={dress} {...parts} />
     </PageCtxContext>
   );
 }
@@ -248,7 +250,7 @@ function Visitor() {
   const parts = useMemo(() => visitorParts(env, publishedAt), [env, publishedAt]);
   return (
     <>
-      <ProjectView doc={doc} owner={owner} imageUrls={imageUrls} evidenceUrl={evidenceUrl} headingLevel="h2" confirmed={confirmed} {...parts} />
+      <ProjectView doc={doc} owner={owner} imageUrls={imageUrls} evidenceUrl={evidenceUrl} headingLevel="h2" confirmed={confirmed} dress={projectDressLazy(env.theme)} {...parts} />
       <div data-visitor-signoff>
         <MadeWith startHref={onPortfolioHost(env) ? `https://${MARKETING_HOST}/start` : "/start"} />
       </div>

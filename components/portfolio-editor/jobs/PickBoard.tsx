@@ -11,6 +11,7 @@ import { usePhone } from "@/components/exhbt-editor/phone/usePhone";
 import type { JobPickSlot } from "@/components/portfolio/job-ctx";
 import type { JobPageData } from "@/components/portfolio/JobLinkView";
 import { ProjectCard } from "@/components/portfolio/PortfolioHome";
+import { LiftedPick } from "@/components/portfolio/themes/pages-lazy";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { ItemMore, type ItemAction } from "../phone/ItemMore";
@@ -114,7 +115,7 @@ export function PickBoard({ jobId, items, theme, children }: { jobId: string; it
             <DragOverlay dropAnimation={reduced ? null : { duration: MOVE_MS, easing: EASE }}>
               {lifted ? (
                 <div {...lookAttrs(theme)} style={themeStyle(theme)} className="pe-lifted pe-lifted-tile @container text-[color:var(--pf-ink)]" data-testid="lifted-pick" inert aria-hidden>
-                  <ProjectCard project={lifted.project} inert />
+                  {theme.parts ? <LiftedPick project={lifted.project} theme={theme} /> : <ProjectCard project={lifted.project} inert />}
                 </div>
               ) : null}
             </DragOverlay>,
@@ -133,7 +134,7 @@ const esc = (s: string) => globalThis.CSS?.escape?.(s) ?? s;
  * One pick as its own <li data-card>, the item that is dragged, with the classes the page gives it, so it is
  * laid out exactly as the employer's is; its toolbar is drawn over it and takes no room.
  */
-export function PickFrame({ jobId, id, index, count, title, className, children }: JobPickSlot & { jobId: string; children: ReactNode }): ReactNode {
+export function PickFrame({ jobId, id, index, count, title, className, style, children }: JobPickSlot & { jobId: string; children: ReactNode }): ReactNode {
   const api = usePortfolioApi();
   const rt = useRuntime();
   const phone = usePhone();
@@ -208,7 +209,7 @@ export function PickFrame({ jobId, id, index, count, title, className, children 
       data-pick-frame={id}
       className={`${className} pe-frame pe-tile pe-pick`}
       data-dragging={isDragging ? "true" : undefined}
-      style={{ transform: Dnd.Translate.toString(transform), transition: transition ?? undefined }}
+      style={{ ...style, transform: Dnd.Translate.toString(transform), transition: transition ?? undefined }}
     >
       {children}
       <ToolRow ref={tools} spot={spot} kind="tile" label={J.pickTools(title)}>

@@ -9,6 +9,7 @@ import { blockValue, flagsForBlock, isDraftBlock, numbersInBlock, replaceBlock, 
 import { checkedAgainst, sourcesOf, withSources, type NumberSource } from "@/lib/exhbt/numbers";
 import { misquoted, normaliseNumber } from "@/lib/exhbt/verify";
 import { rewriteAllowance } from "@/lib/rewriting";
+import { docTooLong } from "@/lib/graph-recipe";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
@@ -28,7 +29,7 @@ export async function rewriteBlockAction(id: string, block: string, note: string
   const store = getStore();
   const record = await store.getExhbt(id);
   if (!record || record.userId !== user.id) return { ok: false, error: "This project isn't yours to edit." };
-  if (JSON.stringify(rawDoc ?? null).length > 60_000) return { ok: false, error: "This couldn't be read. Reload the page and try again." };
+  if (docTooLong(rawDoc)) return { ok: false, error: "This couldn't be read. Reload the page and try again." };
   const parsed = ExhbtDocSchema.safeParse(rawDoc);
   if (!parsed.success) return { ok: false, error: "This couldn't be read. Reload the page and try again." };
   const doc = parsed.data;

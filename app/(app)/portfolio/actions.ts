@@ -6,13 +6,14 @@ import { nextAim } from "@/lib/aim";
 import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { ENTITLEMENTS, type Plan } from "@/lib/entitlements";
-import { canUseTheme, customisableExhbts, getPlan } from "@/lib/plan";
+import { canUseTheme, customisableExhbts, getPlan, LOOK_NOT_SAVED, NOT_A_LOOK } from "@/lib/plan";
 import { CustomiseSchema, MAX_REQUEST_CHARS } from "@/lib/portfolio-customise";
 import { EXTRA_SECTIONS, layoutFromSections, sectionsOf, withAim } from "@/lib/portfolio-layout";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
-import { themeById, themeFor } from "@/lib/portfolio-themes";
+import { themeById, themeFor } from "@/lib/every-theme";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { themesOffered } from "@/lib/themes-here-server";
 import { deleteFile } from "@/lib/uploads";
 import { claimUsername, type UsernameState } from "./claim-username";
 import { suggestIntro, type IntroSuggestion } from "./suggest-intro";
@@ -81,7 +82,7 @@ export async function removePhotoAction(): Promise<PhotoState> {
 /* ---------- everything else: autosaved ---------- */
 
 export type BuilderSaveResult =
-  | { ok: true; savedAt: string }
+  | { ok: true; savedAt: string; note?: string }
   | { ok: false; error: string; upgradeTo?: Plan; field?: string };
 
 const BuilderSchema = z.object({ profile: ProfileDraftSchema, arrangement: CustomiseSchema });
@@ -93,7 +94,7 @@ const BuilderSchema = z.object({ profile: ProfileDraftSchema, arrangement: Custo
  *
  * The arrangement keeps the customiser's rules (decision 0014): only their exhbts the plan lists,
  * each once, any it missed on the end; extra tiles only on a plan that has them (saved ones are kept
- * where they were otherwise); the look only if the plan has it, and sending back the look already
+ * where they were otherwise); the look only if the plan has it, and one they aren't offered is left out of the save with a note; sending back the look already
  * showing never overwrites a stored choice that is held after a downgrade. A save that sends no aim (a
  * tab opened before there was one) keeps the stored one.
  */
@@ -139,12 +140,19 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
   const featured = input.featured && candidateIds.has(input.featured) && !hidden.includes(input.featured) ? input.featured : null;
 
   let themeId: string | undefined;
+  let note: string | undefined;
   if (input.themeId !== themeFor(profile, plan).id) {
     const theme = themeById(input.themeId);
-    if (!theme) return { ok: false, error: "Choose one of the looks in the list." };
-    const verdict = canUseTheme(plan, theme);
-    if (!verdict.ok) return { ok: false, error: verdict.reason, upgradeTo: verdict.upgradeTo };
-    themeId = theme.id;
+    if (!theme) return { ok: false, error: NOT_A_LOOK };
+    const sets = await themesOffered(profile.createdAt);
+    if (sets.includes(theme.set)) {
+      const verdict = canUseTheme(plan, theme, sets);
+      if (!verdict.ok) return { ok: false, error: verdict.reason, upgradeTo: verdict.upgradeTo };
+      themeId = theme.id;
+    } else {
+      // The switch went off under an open page: the look stays as it is stored, and no word of theirs is lost to it.
+      note = LOOK_NOT_SAVED;
+    }
   }
 
   // Their exhbts take the places the listed ones had, so drafts and anything else stay put.
@@ -171,7 +179,7 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
     hiddenIds: [...hidden, ...keptHidden],
     order: positions,
   });
-  return { ok: true, savedAt: new Date().toISOString() };
+  return { ok: true, savedAt: new Date().toISOString(), note };
 }
 
 /**

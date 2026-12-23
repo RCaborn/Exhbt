@@ -16,7 +16,8 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, X } from "lucide-react";
-import { PortfolioHome, type HomeProps } from "@/components/portfolio/PortfolioHome";
+import type { HomeProps } from "@/components/portfolio/PortfolioHome";
+import { HomePage } from "@/components/portfolio/themes/pages-lazy";
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
 import { checkTiles } from "@/lib/portfolio-customise";
 import { SECTION_NAMES, tileKindsShownBy, type SectionKey, type Tiles } from "@/lib/portfolio-layout";
@@ -124,7 +125,7 @@ export function Preview({
   }
 
   const page = (frame?: (key: SectionKey, node: React.ReactNode) => React.ReactNode, only?: SectionKey) => (
-    <PortfolioHome
+    <HomePage
       person={person}
       theme={theme}
       projects={shownProjects}

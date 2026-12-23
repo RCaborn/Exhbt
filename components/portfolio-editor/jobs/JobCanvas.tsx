@@ -9,12 +9,12 @@ import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import type { JobPage } from "@/app/(app)/portfolio/load";
 import type { JobEdit } from "@/components/portfolio/job-ctx";
-import { JobLinkView } from "@/components/portfolio/JobLinkView";
+import { JobLinkPage } from "@/components/portfolio/themes/pages-lazy";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
 import { portfolioHost } from "@/lib/hosts";
 import { ParasField } from "../fields/ParasField";
-import { lookOf } from "../home-props";
+import { useShownLook } from "../home";
 import { usePortfolioApi, usePortfolioData, usePortfolioJob, usePortfolioState, usePortfolioUi } from "../runtime";
 import { jobIntroPath } from "../runtime-core";
 import { jobName, jobPageOf, liveExhbts, type CardCache } from "./drafts";
@@ -25,7 +25,7 @@ import { J } from "./words";
 /*
  * A job link's page in the canvas (decision 0031, "a job link is a version of your portfolio for one job"):
  * across the top, in app chrome, the link itself (the address, Copy link, Live or Off, and its settings);
- * under it the page an employer gets, drawn by the job page's own renderer (JobLinkView, with its `edit`
+ * under it the page an employer gets, drawn by the job page's own renderer (themes/pages-lazy.tsx, with its `edit`
  * adapter) from what its public page is drawn from: the picks that are live, in the person's order for this
  * job, each as the portfolio's card. So what is edited is what the employer sees.
  *
@@ -39,9 +39,7 @@ export function JobCanvas({ id, visitor }: { id: string; visitor: boolean }): Re
   const link = data.jobPages.links.find((l) => l.id === id);
   const draft = usePortfolioJob(id);
   const name = usePortfolioState((s) => s.profile.name);
-  const themeId = usePortfolioState((s) => s.arrangement.themeId);
-  const previewing = usePortfolioUi((u) => u.previewing);
-  const theme = lookOf(themeId, previewing);
+  const theme = useShownLook();
   const live = useMemo(() => liveExhbts(data), [data]);
   const cards = useRef<CardCache>(new Map()).current;
   const { username, photoUrl, viewHref } = data.builder;
@@ -59,10 +57,10 @@ export function JobCanvas({ id, visitor }: { id: string; visitor: boolean }): Re
       <JobBar link={link} shown={page.items.length} />
       {editing ? (
         <PickBoard jobId={id} items={page.items} theme={theme}>
-          <JobLinkView data={page} embedded edit={edit} />
+          <JobLinkPage data={page} embedded edit={edit} />
         </PickBoard>
       ) : (
-        <JobLinkView data={page} embedded />
+        <JobLinkPage data={page} embedded />
       )}
     </section>
   );

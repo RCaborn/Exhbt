@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { JobLinkView } from "@/components/portfolio/JobLinkView";
+import { JobLinkPage } from "@/components/portfolio/themes/pages";
 import { getCurrentUser } from "@/lib/auth";
 import { loadJobLinkPreview } from "@/lib/job-links";
 import { isPhase2Enabled } from "@/lib/site";
@@ -35,7 +35,7 @@ export default async function JobLinkPreviewPage({ params }: { params: Promise<{
           Nothing to show yet: none of this link&apos;s projects is live.
         </p>
       ) : (
-        <JobLinkView data={data} embedded />
+        <JobLinkPage data={data} embedded />
       )}
     </>
   );

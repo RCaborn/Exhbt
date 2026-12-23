@@ -27,6 +27,7 @@ import { holdBuild, isBuildId, projectOf, releaseBuild, START_CALL, startDraft }
 import { startOpen } from "@/lib/start-switch-server";
 import { getStore } from "@/lib/store";
 import { canDraftInto } from "@/lib/team";
+import { startPageOnNew } from "@/lib/themes-here-server";
 
 /**
  * Drafts an exhbt from the person's material and saves it as a new draft exhbt
@@ -210,6 +211,7 @@ async function write(body: z.infer<typeof Body>, user: SessionUser, asked: Asked
     // Nothing to check still has to be read (decision 0048).
     ...(asked.checks ? { checks: toCheck.length ? {} : { read: true as const } } : {}),
   };
+  if (!target) await startPageOnNew(user.id);
   const id = target ? target.id : await store.createExhbt(user.id, doc);
   if (target) await store.saveExhbtDraft(id, user.id, doc);
   // The claim marks this request's own event, so that one, and never another request's, is what a refusal below gives back.

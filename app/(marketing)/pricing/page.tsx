@@ -87,7 +87,7 @@ export default async function PricingPage(props: Props) {
 }
 
 /** The page under its top: the plans, who else it is for, and the questions. */
-function Plans({ offer }: { offer: Offer }) {
+async function Plans({ offer }: { offer: Offer }) {
   const sell = offer === "selling";
   return (
     <div className="mx-auto max-w-[76rem] px-4 pb-24 sm:px-8">
@@ -97,7 +97,7 @@ function Plans({ offer }: { offer: Offer }) {
             <h2 id="tier-free" className="text-[1.375rem]">{PLAN_NAMES.free}</h2>
             <p className="mt-2 text-[2.6rem] leading-none font-extrabold tracking-[-0.03em]">{PRICES.free}</p>
             <p className="mt-3 text-graphite">No card needed. Anything you build stays private: publishing to a public address comes with {PLAN_NAMES.premium} and {PLAN_NAMES.max}.</p>
-            <FeatureList items={marketingFeatures("free")} className="mt-5" />
+            <FeatureList items={await marketingFeatures("free")} className="mt-5" />
             {offer === "closed" ? (
               // While nobody can pay, the way on from this page is to start free: an account (the sign-up page picks where it
               // lands). The page is the same for everyone and never asks who is reading: its header says Log in whoever reads
@@ -194,7 +194,7 @@ function Plans({ offer }: { offer: Offer }) {
   );
 }
 
-function Tier({
+async function Tier({
   id,
   name,
   summary,
@@ -219,7 +219,7 @@ function Tier({
           <span className="ml-1 text-base font-semibold tracking-normal text-graphite">a {billingPeriod(id)}</span>
         </p>
         <p className="mt-3 text-graphite">{summary}</p>
-        <FeatureList items={marketingFeatures(id)} className="mt-5" />
+        <FeatureList items={await marketingFeatures(id)} className="mt-5" />
         {offer === "selling" ? (
           <div className="mt-auto pt-7">
             {/* Billing sends anyone signed out to sign in first, then back (app/(app)/account/billing). */}

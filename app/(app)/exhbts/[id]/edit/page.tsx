@@ -23,7 +23,7 @@ import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { canPublish, getPlan } from "@/lib/plan";
 import { mediaFor, portfolioLook } from "@/lib/portfolio";
-import { themeFor } from "@/lib/portfolio-themes";
+import { themeFor } from "@/lib/every-theme";
 import { rewriteAllowance } from "@/lib/rewriting";
 import { teamFor } from "@/lib/team";
 import { isPhase2Enabled } from "@/lib/site";

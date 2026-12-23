@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
-import { themeById } from "@/lib/portfolio-themes";
+import { themeById } from "@/lib/every-theme";
 import { Group } from "../astryx/parts";
 import { Answers, Bar, LookTools, Strengths } from "./Samples";
 

@@ -222,8 +222,11 @@ const SHARED_KINDS: StoredFile["kind"][] = ["source", "evidence", "image"];
  * them, and so deleting the original (or the owner's account) never breaks theirs. Copies count
  * towards the teammate's storage; a file their plan couldn't hold is left out and counted.
  * The new exhbt counts against the teammate's own plan (canCreateExhbt).
+ *
+ * `startPage` is startPageOnNew (lib/themes-here-server.ts), run just before the draft is made. It is handed in because
+ * visitors' pages read this file too, and what an admin is trying must stay out of their reach (decision 0054).
  */
-export async function makeOwnExhbt(userId: string, rootId: string): Promise<MakeOwnResult> {
+export async function makeOwnExhbt(userId: string, rootId: string, startPage: (userId: string) => Promise<void>): Promise<MakeOwnResult> {
   const store = getStore();
   const root = await store.getExhbt(rootId);
   if (!root || !(await store.listMembers(rootId)).some((m) => m.userId === userId)) return { ok: false, reason: "You're not on this project." };
@@ -233,6 +236,7 @@ export async function makeOwnExhbt(userId: string, rootId: string): Promise<Make
   const plan = await getPlan(userId);
   const room = canCreateExhbt(plan, await store.listExhbts(userId));
   if (!room.ok) return { ok: false, reason: room.reason, upgradeTo: room.upgradeTo };
+  await startPage(userId);
   const id = await store.createExhbt(userId, emptyDoc(), { teamOf: rootId });
   // Two quick clicks can both pass the check above; look again now this one exists.
   const after = canCreateExhbt(await getPlan(userId), (await store.listExhbts(userId)).filter((e) => e.id !== id));

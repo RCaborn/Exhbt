@@ -2,7 +2,7 @@ import "server-only";
 import { devBlobs, devStorageEnabled } from "./files";
 import { readAiVersion, type AiVersion } from "./exhbt/draft-blocks";
 import { deleteFile } from "./uploads";
-import { getStore, isSupabaseConfigured, supabaseAdmin, type StoredFile } from "./store";
+import { getStore, isGraphRowsFile, isSupabaseConfigured, supabaseAdmin, type StoredFile } from "./store";
 
 /**
  * What an exhbt keeps from its draft so the AI can help later (docs/phase-2.md section 6):
@@ -47,10 +47,11 @@ async function getObject(file: StoredFile): Promise<string | null> {
 }
 
 /**
- * One of the app's own helper files above, not something the person uploaded. Teammates are
- * never given these (lib/team.ts): the source text includes the owner's own notes.
+ * One of the app's own helper files above, or a graph's rows (lib/store.ts), not something the person uploaded.
+ * Teammates are never given these (lib/team.ts): the source text includes the owner's own notes, and a teammate's
+ * own project starts with no graph to draw the rows on.
  */
-export const isDraftHelperFile = (f: StoredFile) => f.kind === "source" && (nameOf(f) === SOURCE_NAME || nameOf(f) === AI_NAME);
+export const isDraftHelperFile = (f: StoredFile) => isGraphRowsFile(f) || (f.kind === "source" && (nameOf(f) === SOURCE_NAME || nameOf(f) === AI_NAME));
 
 async function find(userId: string, exhbtId: string, name: string): Promise<StoredFile | undefined> {
   return (await getStore().listFiles(userId, exhbtId)).find((f) => f.kind === "source" && nameOf(f) === name);

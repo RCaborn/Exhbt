@@ -6,6 +6,7 @@ import { Component, createContext, useContext, useEffect, useMemo, useState, typ
 import { Banner } from "@astryxdesign/core/Banner";
 import { again } from "@/components/exhbt-editor/again";
 import { notLeaving, watchLeaving } from "@/components/exhbt-editor/leaving";
+import { useThemedReady } from "@/components/portfolio/themes/pages-lazy";
 import { Button } from "@/components/ui/Button";
 import { putAwayHere } from "./bar/strip-cookie";
 import { behind, flushPending, FRESH_MS, isBehind, lastState, MARGIN_STEP_MS, marginLeft, settledSaves } from "./pending";
@@ -176,6 +177,11 @@ function useFresh(owner: string, loadedAt: string): { state: "yes" | "wait" | "f
   };
 }
 
+/** The editor, once the code that draws a new theme is here if the person has one or is offered them (decision 0047): the editor's fields are never put on a page still coming. */
+function WithThemes(props: PortfolioEditorProps) {
+  return useThemedReady(props.data.builder.newThemes.length > 0) ? <PortfolioEditor {...props} /> : <Loading />;
+}
+
 /**
  * The page's data, with what this browser has put away since the page was made: a page Next kept for the browser's Back
  * would draw the hidden strip, or the closed note, again. Asked once, as the gate mounts. A page loaded in the ordinary
@@ -194,7 +200,7 @@ export function PortfolioGate({ data, ...rest }: PortfolioEditorProps) {
     <GateProps value={props}>
       <CrashFallback>
         {fresh.state === "yes" ? (
-          <PortfolioEditor {...props} />
+          <WithThemes {...props} />
         ) : (
           <>
             {fresh.state === "failed" && (

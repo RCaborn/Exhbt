@@ -15,7 +15,12 @@
 //     none on a part of the page that is there to be read (an article, a section, a form);
 //  6. in a stylesheet, no rule outside the recipe gives a glass class a ground, a strength, a filter or a shadow of its
 //     own, unless it is made of the recipe's variables;
-//  7. there is a second recipe, `glass-fine`, for the start's sheet and the address on its page (decision 0045). Its
+//  7. one other file may write the filter: components/graphs/draw/css.ts, the graphs' own stylesheet. It is a string that
+//     goes wherever a graph goes, and app/globals.css isn't always there. Its readout and its
+//     handle are the recipe written out, so it is held to the same blur, -webkit- first, inside @supports, on a solid
+//     ground before it, and solid again for less transparency, more contrast, forced colours and paper. Nothing in it or
+//     anywhere else gives the two another ground, and --g-tip, their glass, is at the bar's strength or over.
+//  8. there is a second recipe, `glass-fine`, for the start's sheet and the address on its page (decision 0045). Its
 //     finer blur is written once, on that class, its two grounds are the two below, and only files in components/start/
 //     name it. There is no third.
 //
@@ -33,6 +38,11 @@ import { isLab, walk } from "./lib-walk.mjs";
 const root = process.argv[2] ?? ".";
 const RECIPE = "app/globals.css";
 const THEME = "themes/exhbt/exhbtTheme.ts";
+const THEMES = "lib/portfolio-themes-new.ts";
+/** The one other stylesheet that may write the filter, because it is used where RECIPE isn't (7, above). */
+const GRAPHS = "components/graphs/draw/css.ts";
+/** Where the drawing's variables have their values, --g-tip among them. A theme may set it too, and is held to the same. */
+const GRAPH_VARS = "lib/graphs/limits.ts";
 /** The blur, as signed off. */
 const BLUR = "blur(9px) saturate(1.7)";
 /** The start's own (decision 0045), on `.glass-fine` and nothing else, and the only grounds it may have: a question's, and the build's. */
@@ -190,6 +200,105 @@ function readStyles(file, src, code) {
   }
 }
 
+/** Every blur in `code` from `lo` to `hi`: the one blur or none, written twice, -webkit- first. `second` is another allowed on one rule alone, and counts how often it is there. Gives how many there are. */
+function readBlurs(file, src, code, lo, hi, home, second) {
+  let count = 0;
+  let webkit;
+  const alone = () => webkit && say(file, webkit.at, src, "-webkit-backdrop-filter without the plain one after it");
+  for (const m of code.matchAll(/(-webkit-)?backdrop-filter\s*:\s*([^;{}]+)|(?:-webkit-)?backdrop-filter\b|backdrop-(?:blur|saturate)\S*/g)) {
+    if (m.index < lo || m.index > hi) say(file, m.index, src, `backdrop-filter outside ${home}`);
+    // A question about support, `(backdrop-filter: blur(1px))`, is not a declaration.
+    if (/\(\s*$/.test(code.slice(0, m.index))) continue;
+    if (m[2] === undefined) {
+      say(file, m.index, src, `${m[0]} named outside a declaration. The blur is never animated`);
+      continue;
+    }
+    const value = m[2].trim();
+    if (second && value === second.blur) {
+      const rule = code.slice(0, m.index).split(/[{}]/).at(-2)?.trim();
+      if (rule !== second.rule) say(file, m.index, src, `the start's finer blur on ${rule}. It is ${second.rule}'s alone`);
+      second.times++;
+    } else if (value !== BLUR && value !== "none") say(file, m.index, src, `the blur is ${value}. It is ${BLUR}, or none`);
+    if (m[1]) {
+      alone();
+      webkit = { value, at: m.index, end: m.index + m[0].length };
+    } else {
+      if (!webkit || webkit.value !== value || !/^\s*;\s*$/.test(code.slice(webkit.end, m.index))) say(file, m.index, src, "backdrop-filter without the same -webkit-backdrop-filter just before it");
+      webkit = undefined;
+      count++;
+    }
+  }
+  alone();
+  return count;
+}
+
+/** The rules of a stylesheet in order, each with the at-rules round it. */
+function rulesOf(text, at = 0, round = []) {
+  const out = [];
+  for (let i = 0; i < text.length; ) {
+    const open = text.indexOf("{", i);
+    if (open < 0) break;
+    let depth = 1;
+    let end = open + 1;
+    for (; end < text.length && depth; end++) depth += text[end] === "{" ? 1 : text[end] === "}" ? -1 : 0;
+    const head = text.slice(i, open).trim();
+    const inside = text.slice(open + 1, end - 1);
+    if (head.startsWith("@")) out.push(...rulesOf(inside, at + open + 1, [...round, head]));
+    else out.push({ parts: head.split(",").map((p) => p.trim()), head, body: inside, at: at + open + 1, round });
+    i = end;
+  }
+  return out;
+}
+/** The graphs' glass as a value: the ground at the bar's strength or over it, or the ground itself. */
+const strong = (value) => value === "var(--g-ground)" || Number(/^color-mix\(in srgb, var\(--g-ground\) (\d+(?:\.\d+)?)%, transparent\)$/.exec(value)?.[1] ?? 0) >= FLOORS.bar;
+/** The readout and the handle as a rule's own subject, after anything that stands before them. */
+const PIECE = /\.gx-(?:tip|grip)(?![\w-])[^\s>+~]*$/;
+/** Whatever would show through the two, or take their glass off. */
+const SEEN = /(?:^|;)\s*(background(?:-[\w-]+)?|(?:-webkit-)?filter|mix-blend-mode|opacity|(?:-webkit-)?mask(?:-[\w-]+)?)\s*:\s*([^;]+)/gi;
+/** The graphs' own stylesheet (7, above). */
+function readGraphs(file, src, code) {
+  // Its colours are written as calls: `${v("--g-ground")}` is that variable. Everything stays on its line.
+  const flat = code.replace(/\$\{v\("(--[\w-]+)"\)\}/g, "var($1)");
+  const start = flat.indexOf("GRAPH_CSS = `");
+  const lo = start < 0 ? 0 : flat.indexOf("`", start) + 1;
+  const hi = start < 0 ? 0 : flat.indexOf("`", lo);
+  if (start < 0) return void problems.push(`${file}: GRAPH_CSS is gone, so the check can't read the graphs' glass`);
+  const line = (index, what) => say(file, index, flat, what);
+  for (const m of flat.slice(lo, hi).matchAll(/\$\{/g)) line(lo + m.index, "a piece this check can't read. Write it out, or as v() on one of the look's variables");
+  readBlurs(file, flat, flat, lo, hi, "GRAPH_CSS");
+  for (const m of flat.matchAll(FILTER)) if (!m[0].includes("-filter")) line(m.index, `${m[0]}. Write the recipe out as it is`);
+
+  for (const m of flat.matchAll(/backdrop-filter/gi)) if (m[0] !== "backdrop-filter") line(m.index, `${m[0]}. Write it in small letters, so it can be read`);
+
+  const all = rulesOf(flat.slice(lo, hi), lo);
+  const says = (rule, name) => [...rule.body.matchAll(new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([^;]+)`, "g"))].pop()?.[1].trim();
+  const solid = (rule) => says(rule, "background") === "var(--g-ground)";
+  const off = (rule) => solid(rule) && says(rule, "backdrop-filter") === "none";
+  const blurred = all.filter((q) => (says(q, "backdrop-filter") ?? says(q, "-webkit-backdrop-filter") ?? "none") !== "none");
+  if (!blurred.length) problems.push(`${file}: no glass is left in it, so take it out of this check`);
+  for (const part of [".gx-tip", ".gx-grip"]) if (blurred.length && !blurred.some((q) => q.parts.includes(part))) problems.push(`${file}: ${part} is no longer glass, and the other is. They go together`);
+  for (const q of all) {
+    if (!q.parts.some((p) => PIECE.test(p))) continue;
+    for (const [, name, value] of q.body.matchAll(SEEN)) {
+      const what = value.trim();
+      // The readout is not there until it is asked for.
+      if (/^opacity$/i.test(name) ? /^[01]$/.test(what) : name === "background" && what === (blurred.includes(q) ? "var(--g-tip)" : "var(--g-ground)")) continue;
+      line(q.at, `${q.head} has ${name}: ${what}. The glass is ${blurred.includes(q) ? "var(--g-tip)" : "on var(--g-ground)"} and nothing else`);
+    }
+  }
+  for (const q of blurred) {
+    if (!q.round.some((a) => /^@supports[^{]*backdrop-filter/.test(a) && !/\bnot\b/.test(a))) line(q.at, `the blur on ${q.head} is outside @supports, so a browser without glass gets no ground to read on`);
+    if (q.round.some((a) => /^@media/.test(a))) line(q.at, `the blur on ${q.head} is inside ${q.round.find((a) => /^@media/.test(a))}. It is written once, for everyone`);
+    for (const part of q.parts) {
+      const on = all.filter((r) => r.parts.includes(part));
+      if (!on.some((r) => r.at < q.at && !r.round.length && solid(r))) line(q.at, `${part} has no solid ground, var(--g-ground), before its glass`);
+      const after = (query, ok) => on.some((r) => r.at > q.at && r.round.length === 1 && r.round[0].startsWith("@media") && r.round[0].slice(6).split(",").some((a) => a.replace(/\s/g, "") === query) && ok(r));
+      for (const query of ["(prefers-reduced-transparency:reduce)", "(prefers-contrast:more)", "(forced-colors:active)"]) if (!after(query, off)) line(q.at, `${part} isn't solid again for ${query.slice(1, -1).replace(":", ": ")}`);
+      if (!after("print", (r) => says(r, "display") === "none" || off(r))) line(q.at, `${part} is neither hidden nor solid on paper`);
+    }
+  }
+}
+
 const css = readFileSync(join(root, RECIPE), "utf8");
 const from = css.indexOf("/* ── Glass (decision 0043)");
 const to = css.indexOf("/* ── Buttons that answer (decision 0043)");
@@ -209,7 +318,12 @@ for (const path of walk(root, skip, /\.(ts|tsx|js|jsx|mjs|cjs|css|scss|mdx|html)
     readStyles(file, src, from >= 0 && to > from ? code.slice(0, from) + blank(code.slice(from, to)) + code.slice(to) : code);
     continue;
   }
-  for (const m of code.matchAll(FILTER)) say(file, m.index, src, `${m[0]}. Use a glass class instead`);
+  // The graphs' readout and handle have their ground from GRAPHS alone, and it is never thinner than the bar.
+  if (file !== GRAPHS) for (const m of code.matchAll(/\.gx-(?:tip|grip)(?![\w-])[^{}"'`;]*\{([^{}]*)/g)) if ([...m[1].matchAll(SEEN)].length) say(file, m.index, src, "gives the graphs' readout or handle a ground of its own, or something over it. Theirs is in components/graphs/draw/css.ts");
+  for (const m of code.matchAll(/--g-tip(?![\w-])["'\]]*\s*(?::|,\s*fallback\s*:|,\s*(?=["'`]))\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`|([^;{}]*))/g)) if (!strong((m[1] ?? m[2] ?? m[3] ?? m[4]).trim())) say(file, m.index, src, `--g-tip is ${(m[1] ?? m[2] ?? m[3] ?? m[4]).trim()}. It is color-mix(in srgb, var(--g-ground) N%, transparent), with N at ${FLOORS.bar} or over`);
+  if (file === GRAPH_VARS && !code.includes('"--g-tip"')) problems.push(`${file}: --g-tip is gone, so the check can't tell how strong the graphs' glass is`);
+  if (file === GRAPHS) readGraphs(file, src, code);
+  else for (const m of code.matchAll(FILTER)) say(file, m.index, src, `${m[0]}. Use a glass class instead`);
   // Put together from pieces: "backdrop" + "Filter".
   const joined = code.replace(/(["'`])\s*\+\s*(["'`])/g, "");
   if (joined !== code && [...joined.matchAll(FILTER)].length > [...code.matchAll(FILTER)].length) problems.push(`${file}: backdrop-filter put together from pieces. Use a glass class instead`);
@@ -222,31 +336,9 @@ for (const path of walk(root, skip, /\.(ts|tsx|js|jsx|mjs|cjs|css|scss|mdx|html)
 // ── 2 and 3: the recipe ──────────────────────────────────────────────────────────────────────────
 if (from < 0 || to < from) problems.push(`${RECIPE}: the glass recipe's heading ("── Glass (decision 0043)") or the one after it ("── Buttons that answer") is gone, so the check can't find it`);
 const rules = uncomment(css, true);
-let glassed = 0;
-let fined = 0;
-let webkit;
-for (const m of rules.matchAll(/(-webkit-)?backdrop-filter\s*:\s*([^;{}]+)|(?:-webkit-)?backdrop-filter\b|backdrop-(?:blur|saturate)\S*/g)) {
-  if (m.index < from || m.index > to) say(RECIPE, m.index, css, "backdrop-filter outside the recipe");
-  // A question about support, `(backdrop-filter: blur(1px))`, is not a declaration.
-  if (/\(\s*$/.test(rules.slice(0, m.index))) continue;
-  if (m[2] === undefined) {
-    say(RECIPE, m.index, css, `${m[0]} named outside a declaration. The blur is never animated`);
-    continue;
-  }
-  const value = m[2].trim();
-  if (value === FINE) {
-    const rule = rules.slice(0, m.index).split(/[{}]/).at(-2)?.trim();
-    if (rule !== FINE_RULE) say(RECIPE, m.index, css, `the start's finer blur on ${rule}. It is ${FINE_RULE}'s alone`);
-    fined++;
-  } else if (value !== BLUR && value !== "none") say(RECIPE, m.index, css, `the blur is ${value}. It is ${BLUR}, or none`);
-  if (m[1]) webkit = { value, end: m.index + m[0].length };
-  else {
-    if (!webkit || webkit.value !== value || !/^\s*;\s*$/.test(rules.slice(webkit.end, m.index))) say(RECIPE, m.index, css, "backdrop-filter without the same -webkit-backdrop-filter just before it");
-    webkit = undefined;
-    glassed++;
-  }
-}
-if (fined !== 2) problems.push(`${RECIPE}: the start's finer blur is written ${fined} times. It is written once with -webkit- and once without`);
+const fine = { blur: FINE, rule: FINE_RULE, times: 0 };
+const glassed = readBlurs(RECIPE, css, rules, from, to, "the recipe", fine);
+if (fine.times !== 2) problems.push(`${RECIPE}: the start's finer blur is written ${fine.times} times. It is written once with -webkit- and once without`);
 const recipe = rules.slice(Math.max(from, 0), Math.max(to, 0));
 // Every rule that ends in glass-fine: its grounds are the two above, plain white, or a system colour.
 for (const m of recipe.matchAll(/([^{};]*\.glass-fine[^{};]*)\{([^{}]*)\}/g))
@@ -274,8 +366,15 @@ for (const [name, floor] of Object.entries(FLOORS)) {
   if (!recipe.includes(`var(--exhbt-glass-${name})`)) problems.push(`${RECIPE}: the recipe no longer reads --exhbt-glass-${name} from the theme`);
 }
 for (const m of rules.matchAll(/--exhbt-glass-[\w-]+\s*:/g)) say(RECIPE, m.index, css, `sets ${m[0].replace(/\s*:/, "")}, which is the theme's`);
+// A new theme's glass is its own (decision 0047): one flat tint, over the least any strength may show. What the words on it come to is
+// worked out in e2e/themes-new.spec.ts.
+const tints = [...uncomment(readFileSync(join(root, THEMES), "utf8"), false).matchAll(/"--pf-glass-tint"\s*:\s*"([^"]*)"/g)];
+for (const [, tint] of tints) {
+  const share = /^rgb\(\d+ \d+ \d+ \/ (0\.\d+)\)$/.exec(tint)?.[1];
+  if (!share || Number(share) * 100 < FLOORS.clear) problems.push(`${THEMES}: --pf-glass-tint is "${tint}". It is one flat colour with a share of at least ${FLOORS.clear}%`);
+}
 for (const m of recipe.matchAll(/--glass-fill\s*:\s*([^;]+);/g))
-  if (!/^(?:rgb\([\d ]+ \/ var\(--exhbt-glass-(?:clear|bar|panel|over-dark|ink)\)\)|color-mix\(in srgb, var\(--glass-solid\) var\(--glass-share\), transparent\))$/.test(m[1].trim()))
+  if (!/^(?:var\(--pf-glass-tint\)|rgb\([\d ]+ \/ var\(--exhbt-glass-(?:clear|bar|panel|over-dark|ink)\)\)|color-mix\(in srgb, var\(--glass-solid\) var\(--glass-share\), transparent\))$/.test(m[1].trim()))
     say(RECIPE, from + m.index, css, `--glass-fill is ${m[1].trim()}. A strength's share is the theme's, and its fill is flat`);
 
 if (problems.length) {
@@ -284,4 +383,4 @@ if (problems.length) {
   console.error("\nThe rule, the classes and what each may carry are at the head of the Glass block in app/globals.css (decision 0043; DESIGN.md, Glass).");
   process.exit(1);
 }
-console.log(`glass check ok (one recipe and the start's, ${glassed} places in it; ${Object.keys(FLOORS).length} strengths at or over their floors)`);
+console.log(`glass check ok (one recipe and the start's, ${glassed} places in it, and the graphs' copy of it; ${Object.keys(FLOORS).length} strengths at or over their floors)`);

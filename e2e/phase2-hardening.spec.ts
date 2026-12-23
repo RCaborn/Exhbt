@@ -208,7 +208,8 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/It lasts up to 400 days, and logging out removes it/)).toBeVisible();
     // Set only for the team (app/api/exhbts/editor/route.ts, app/api/portfolio/editor/route.ts).
     await expect(page.getByText(/exhbt-editor-own and exhbt-portfolio-own/)).toBeVisible();
-    // The same, for a part they are trying first (app/api/admin/try/route.ts).
+    // The same, for the parts they are trying first (app/api/admin/try/route.ts).
+    await expect(page.getByText("New parts, team only (exhbt-try-own).")).toBeVisible();
     await expect(page.getByText("New parts, team only (exhbt-try-start).")).toBeVisible();
     // The portfolio's and job links' unsaved copies (components/portfolio-editor/keep.ts).
     await expect(page.getByText(/the exhbt editor \(with its job links\) keep a copy of your unsaved changes/)).toBeVisible();

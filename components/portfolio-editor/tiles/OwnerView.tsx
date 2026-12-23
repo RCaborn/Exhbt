@@ -73,7 +73,7 @@ export function OwnerPartsStill({ where, data, state }: { where: HomeOwnerPlace;
   const s = state ?? data.builder.initial;
   const { projects, plan } = data.builder;
   const arranged = arrangedOf(s.arrangement, projects, plan.isPublic);
-  const look = lookOf(s.arrangement.themeId, null);
+  const look = lookOf(data.builder.newThemes, s.arrangement.themeId, null);
   return (
     <OwnerView
       where={where}

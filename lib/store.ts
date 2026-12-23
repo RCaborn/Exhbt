@@ -4,8 +4,14 @@ import { forgetDevPassword } from "./passwords";
 import type { Project, Roadmap, RoadmapInput } from "./ai/schemas";
 import { sweepIpHashes, updatesWithout, withoutKeys, type KeyedEvent } from "./event-keys";
 import { normaliseDoc, publicDoc, validateForPublish, type ExhbtDoc } from "./exhbt/blocks";
-import { fileIdsIn, looksLikeFileId, withoutFiles } from "./exhbt/doc-files";
+import { isProtected } from "./exhbt/charts";
+import { fileIdsIn, looksLikeFileId, rowsFilesIn, withoutFiles } from "./exhbt/doc-files";
 import { thingsLeft } from "./exhbt/numbers";
+import { devBlobs } from "./files";
+import { checkGraphs, protectGraphs } from "./graph-check";
+import { withoutRecipe } from "./graph-recipe";
+import type { PlotData } from "./graphs/recipe";
+import { graphsOn } from "./graphs-switch";
 import type { Plan } from "./entitlements";
 import { rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
@@ -124,11 +130,16 @@ export type PortfolioProfile = {
 };
 
 /** A profile as its owner's builder reads it: with the job or industry they told us they want ("" for none), which no one else sees (lib/aim.ts). */
-export type OwnPortfolioProfile = PortfolioProfile & { aim: string };
+export type OwnPortfolioProfile = PortfolioProfile & { aim: string } & Joined;
+/** When the account was made, for what a new account is offered (lib/themes-switch.ts). Null when nothing says. */
+type Joined = { createdAt: string | null };
 /** A profile as it is stored, the private aim still in its layout. */
-type StoredProfile = Omit<PortfolioProfile, "layout"> & { layout: PortfolioLayout };
-const forAnyone = (p: StoredProfile): PortfolioProfile => ({ ...p, layout: publicLayout(p.layout) });
-const forOwner = (p: StoredProfile): OwnPortfolioProfile => ({ ...forAnyone(p), aim: p.layout.aim ?? "" });
+type StoredProfile = Omit<PortfolioProfile, "layout"> & { layout: PortfolioLayout } & Joined;
+const forAnyone = ({ createdAt, ...p }: StoredProfile): PortfolioProfile => {
+  void createdAt; // Theirs alone: the owner's pages have it (forOwner).
+  return { ...p, layout: publicLayout(p.layout) };
+};
+const forOwner = (p: StoredProfile): OwnPortfolioProfile => ({ ...forAnyone(p), aim: p.layout.aim ?? "", createdAt: p.createdAt });
 
 /**
  * An exhbt. `doc` is the working copy (always saved, may break limits); `published` is what
@@ -478,7 +489,9 @@ export interface Store {
   ): Promise<void>;
   /**
    * `createExhbt` and `saveExhbtDraft` are the only ways a doc is written, and both drop any image
-   * or work file that isn't the person's own (stripped, never refused: see lib/exhbt/doc-files.ts).
+   * or work file that isn't the person's own (stripped, never refused: see lib/exhbt/doc-files.ts). Both check a
+   * graph's recipe against its rows (checkGraphs, decision 0046): one that doesn't hold up is taken out and its
+   * plain chart stays. A recipe whose rows are in a file can only be saved into the project the file belongs to.
    * `teamOf`: the team project a teammate's own exhbt is made from (decision 0013).
    */
   createExhbt(userId: string, doc: ExhbtDoc, opts?: { teamOf?: string | null }): Promise<string>;
@@ -558,6 +571,14 @@ export interface Store {
   createFile(file: StoredFile & { exhbtId?: string | null }): Promise<void>;
   /** Bytes of every file this user has stored, for the plan's storage cap. */
   storageBytesUsed(userId: string): Promise<number>;
+  /**
+   * Keeps a long graph's rows as one private file of the project's (decision 0046), and returns its id. The caller has
+   * checked them and the plan's storage (lib/graph-store.ts). The file is never changed: other rows are another file.
+   * Counted, attached and deleted as every file is; the store itself deletes it once no copy of the project uses it.
+   */
+  putGraphRows(userId: string, exhbtId: string, rows: PlotData): Promise<string>;
+  /** A project's rows file as it was written, or null when it is gone, isn't one, or isn't that project's. */
+  getGraphRows(fileId: string, userId: string, exhbtId: string): Promise<PlotData | null>;
   /** Links the user's unattached files to one of their exhbts. Returns how many were attached. */
   attachFiles(userId: string, exhbtId: string, fileIds: string[]): Promise<number>;
   /** Removes the record, if it's theirs, and returns it so the caller can remove the stored object. */
@@ -884,12 +905,37 @@ function supabaseStore(): Store {
     const ids = fileIdsIn(doc);
     return ids.length ? withoutFiles(doc, await ownedIds(userId, ids)) : doc;
   };
+  const rowsIn = async (fileId: string, userId: string, exhbtId: string): Promise<PlotData | null> => {
+    if (!looksLikeFileId(fileId)) return null;
+    const r = check(await db.from("exhbt_files").select(FILE_COLS).eq("id", fileId).eq("user_id", userId).eq("exhbt_id", exhbtId).maybeSingle()) as FileRow | null;
+    const file = r && fromFileRow(r);
+    if (!file || !isGraphRowsFile(file)) return null;
+    const { data, error } = await db.storage.from(file.bucket).download(file.path);
+    return error || !data ? null : readRows(new Uint8Array(await data.arrayBuffer()));
+  };
+  /** Deletes the rows files the project has let go of. A failure is reported and leaves the file for next time: it never fails a save. */
+  const sweepRows = async (userId: string, exhbtId: string, doc: ExhbtDoc, published: ExhbtDoc | null, keep: number) => {
+    try {
+      const rows = check(await db.from("exhbt_files").select(FILE_COLS).eq("user_id", userId).eq("exhbt_id", exhbtId).order("created_at", { ascending: true })) as FileRow[];
+      const gone = spareRows(rows.map(fromFileRow), doc, published, keep);
+      if (!gone.length) return;
+      const { error } = await db.storage.from("evidence").remove(gone.map((f) => f.path));
+      if (error) throw new Error(error.message);
+      check(await db.from("exhbt_files").delete().eq("user_id", userId).in("id", gone.map((f) => f.id)));
+    } catch (e) {
+      console.error("graph rows not swept", (e as Error).message);
+    }
+  };
+  const copiesOf = async (id: string, userId: string) => {
+    const row = check(await db.from("exhbts").select("blocks, published_blocks").eq("id", id).eq("user_id", userId).maybeSingle()) as Pick<ExhbtRow, "blocks" | "published_blocks"> | null;
+    return row && { doc: normaliseDoc(row.blocks), published: row.published_blocks ? normaliseDoc(row.published_blocks) : null };
+  };
   const storedProfile = async (userId: string): Promise<StoredProfile> => {
     const row = check(
       await db
         .from("profiles")
         .select(
-          "id, username, name, headline, bio, photo_file_id, linkedin_url, hide_from_search, portfolio_theme, featured_exhbt_id, portfolio_layout, location, looking_for, github_url, website_url, contact_email",
+          "id, username, name, headline, bio, photo_file_id, linkedin_url, hide_from_search, portfolio_theme, featured_exhbt_id, portfolio_layout, location, looking_for, github_url, website_url, contact_email, created_at",
         )
         .eq("id", userId)
         .maybeSingle(),
@@ -1350,7 +1396,7 @@ function supabaseStore(): Store {
           .insert({
             user_id: userId,
             title: doc.title.slice(0, 80),
-            blocks: await ownDocOnly(doc, userId),
+            blocks: await checkGraphs(mayHoldRecipes(await ownDocOnly(protectGraphs(doc), userId)), null, async () => null),
             position: (last?.position ?? -1) + 1,
             team_of: opts?.teamOf ?? null,
           })
@@ -1370,7 +1416,9 @@ function supabaseStore(): Store {
       return rows.map(fromExhbtRow);
     },
     async saveExhbtDraft(id, userId, doc) {
-      doc = await ownDocOnly(doc, userId);
+      doc = await ownDocOnly(protectGraphs(doc), userId);
+      const had = readsFirst(doc) ? await copiesOf(id, userId) : null;
+      doc = await checkGraphs(mayHoldRecipes(doc, had?.doc ?? null, had?.published ?? null), had?.doc, (file) => rowsIn(file, userId, id));
       const rows = check(
         await db
           .from("exhbts")
@@ -1379,24 +1427,27 @@ function supabaseStore(): Store {
           .eq("user_id", userId)
           .select("id"),
       ) as { id: string }[];
+      if (rows.length && had && justProtected(had.doc, doc)) await sweepRows(userId, id, doc, had.published, 0);
       return rows.length > 0;
     },
     async publishExhbt(id, userId, slug, opts) {
-      const cur = check(await db.from("exhbts").select("blocks").eq("id", id).eq("user_id", userId).maybeSingle()) as {
-        blocks: ExhbtDoc;
-      } | null;
+      const cur = check(await db.from("exhbts").select("blocks, published_blocks").eq("id", id).eq("user_id", userId).maybeSingle()) as Pick<
+        ExhbtRow,
+        "blocks" | "published_blocks"
+      > | null;
       if (!cur) return false;
       if (!opts?.unchecked && !publishable(cur.blocks)) return false;
-      const now = new Date().toISOString();
+      const now = new Date().toISOString(), live = publicDoc(cur.blocks), doc = normaliseDoc(cur.blocks);
       check(
         await db
           .from("exhbts")
           // The public copy: a graph with protected numbers keeps only its index (decision 0011).
           // publicDoc reads an old (pre-sections) doc as sections first (decision 0015).
-          .update({ published_blocks: publicDoc(cur.blocks), status: "published", public_slug: slug, confirmed_at: now, published_at: now })
+          .update({ published_blocks: live, status: "published", public_slug: slug, confirmed_at: now, published_at: now })
           .eq("id", id)
           .eq("user_id", userId),
       );
+      if (graphsOn() || holdsRecipe(doc) || (cur.published_blocks && holdsRecipe(normaliseDoc(cur.published_blocks)))) await sweepRows(userId, id, doc, live, holdsProtected(doc) ? 0 : ROWS_SPARE);
       return true;
     },
     async unpublishExhbt(id, userId) {
@@ -1602,6 +1653,23 @@ function supabaseStore(): Store {
     async storageBytesUsed(userId) {
       const rows = check(await db.from("exhbt_files").select("bytes").eq("user_id", userId)) as { bytes: number }[];
       return rows.reduce((n, r) => n + r.bytes, 0);
+    },
+    async putGraphRows(userId, exhbtId, rows) {
+      const copies = await copiesOf(exhbtId, userId);
+      if (!copies) throw new Error("No such project.");
+      const { file, bytes } = newRowsFile(userId, rows);
+      // The record first, so the storage total counts it at once, as an upload's is.
+      await this.createFile({ ...file, exhbtId });
+      const { error } = await db.storage.from(file.bucket).upload(file.path, bytes, { contentType: file.mime });
+      if (error) {
+        await this.deleteFile(file.id, userId);
+        throw new Error(`storage upload failed: ${error.message}`);
+      }
+      await sweepRows(userId, exhbtId, copies.doc, copies.published, ROWS_SPARE);
+      return file.id;
+    },
+    async getGraphRows(fileId, userId, exhbtId) {
+      return rowsIn(fileId, userId, exhbtId);
     },
     async attachFiles(userId, exhbtId, fileIds) {
       if (!fileIds.length) return 0;
@@ -2203,6 +2271,7 @@ type ProfileRow = {
   github_url?: string | null;
   website_url?: string | null;
   contact_email?: string | null;
+  created_at?: string | null;
 };
 const fromProfileRow = (r: ProfileRow): StoredProfile => ({
   userId: r.id,
@@ -2221,6 +2290,7 @@ const fromProfileRow = (r: ProfileRow): StoredProfile => ({
   github: r.github_url ?? null,
   website: r.website_url ?? null,
   contactEmail: r.contact_email ?? null,
+  createdAt: r.created_at ?? null,
 });
 const emptyProfile = (userId: string): StoredProfile => ({
   userId,
@@ -2239,6 +2309,7 @@ const emptyProfile = (userId: string): StoredProfile => ({
   github: null,
   website: null,
   contactEmail: null,
+  createdAt: null,
 });
 
 /** Whether a stored doc may be copied to the live page: it passes validateForPublish and has nothing left to check (thingsLeft, lib/exhbt/numbers.ts). */
@@ -2247,6 +2318,43 @@ const publishable = (stored: ExhbtDoc): boolean => {
   const left = thingsLeft(doc);
   return validateForPublish(doc).length === 0 && !left.numbers && !left.read && !left.we;
 };
+
+/* ---------------- Graph rows (decision 0046) ---------------- */
+
+const ROWS_NAME = "graph-rows.json";
+const ROWS_MIME = "application/json";
+/** How many rows files a project keeps that neither copy uses, so an undo in the editor still finds them. */
+const ROWS_SPARE = 3;
+
+/** A long graph's rows, written by the app itself. No upload can pass for one: JSON isn't a type anyone can upload (storedType in lib/uploads.ts). */
+export const isGraphRowsFile = (f: StoredFile) => f.kind === "evidence" && f.mime === ROWS_MIME && f.path.endsWith(`/${ROWS_NAME}`);
+
+/** The record and the bytes of a new rows file. In `evidence`, with the other files a published page shows. */
+function newRowsFile(userId: string, rows: PlotData): { file: StoredFile; bytes: Uint8Array } {
+  const id = crypto.randomUUID(), bytes = new TextEncoder().encode(JSON.stringify(rows));
+  return { file: { id, userId, bucket: "evidence", path: `${userId}/${id}/${ROWS_NAME}`, mime: ROWS_MIME, bytes: bytes.length, kind: "evidence" }, bytes };
+}
+const readRows = (bytes: Uint8Array | null | undefined): PlotData | null => {
+  try {
+    return bytes ? (JSON.parse(new TextDecoder().decode(bytes)) as PlotData) : null;
+  } catch {
+    return null;
+  }
+};
+const holdsRecipe = (doc: ExhbtDoc | null) => !!doc?.sections.some((s) => s.kind === "graph" && s.recipe);
+const holdsProtected = (doc: ExhbtDoc) => doc.sections.some((s) => s.kind === "graph" && isProtected(s.chart));
+/** Rows files to delete, oldest first: those neither copy uses, but for the newest `keep`. */
+const spareRows = (files: StoredFile[], doc: ExhbtDoc, published: ExhbtDoc | null, keep: number) => {
+  const used = new Set([...rowsFilesIn(doc), ...rowsFilesIn(published)]), spare = files.filter((f) => isGraphRowsFile(f) && !used.has(f.id));
+  return spare.slice(0, Math.max(0, spare.length - keep));
+};
+/** Whether this save protects the numbers of a graph that was drawn from rows. Its rows go then, with no spare kept. */
+const justProtected = (before: ExhbtDoc, after: ExhbtDoc) => after.sections.some((s) => s.kind === "graph" && isProtected(s.chart) && before.sections.some((b) => b.id === s.id && b.kind === "graph" && b.recipe));
+/** Whether a save has to read the stored copies first. Only for a graph drawn from rows, or one that may have just been protected: every other save is one write, as it always was. */
+const readsFirst = (doc: ExhbtDoc) => holdsRecipe(doc) || holdsProtected(doc);
+/** With the switch off, no recipe gets into a project that has none. One that has them can go on being edited. */
+const mayHoldRecipes = (doc: ExhbtDoc, ...stored: (ExhbtDoc | null)[]): ExhbtDoc =>
+  !holdsRecipe(doc) || graphsOn() || stored.some(holdsRecipe) ? doc : { ...doc, sections: doc.sections.map((s) => (s.kind === "graph" ? withoutRecipe(s) : s)) };
 
 const EXHBT_COLS = "id, user_id, blocks, published_blocks, status, public_slug, position, confirmed_at, published_at, updated_at, created_at, team_of, hidden_on_portfolio";
 type ExhbtRow = {
@@ -2322,6 +2430,8 @@ type Mem = {
   /** Development and tests only: accounts whose role is exhbt_admin (the Supabase profiles.role). Set from /dev/admin. */
   admins?: Set<string>;
 };
+/** In memory every account is as old as the server: before no day in the past, and after every day in the future. */
+const MEMORY_SINCE = new Date().toISOString();
 const newMem = (): Mem => ({
   roadmaps: new Map(),
   ideas: new Map(),
@@ -2375,6 +2485,17 @@ function memoryStore(): Store {
     const ids = fileIdsIn(doc);
     return ids.length ? withoutFiles(doc, await ownedIds(userId, ids)) : doc;
   };
+  const rowsIn = async (fileId: string, userId: string, exhbtId: string): Promise<PlotData | null> => {
+    const file = m.files.get(fileId) as MemFile | undefined;
+    return file && file.userId === userId && file.exhbtId === exhbtId && isGraphRowsFile(file) ? readRows(devBlobs().get(fileId)) : null;
+  };
+  /** Deletes the rows files the project has let go of. */
+  const sweepRows = (exhbtId: string, doc: ExhbtDoc, published: ExhbtDoc | null, keep: number) => {
+    for (const f of spareRows([...m.files.values()].filter((f) => (f as MemFile).exhbtId === exhbtId), doc, published, keep)) {
+      devBlobs().delete(f.id);
+      m.files.delete(f.id);
+    }
+  };
   m.ideas ??= new Map(); // a store created before ideas existed (hot reload in development)
   m.profiles ??= new Map();
   m.usernameRedirects ??= new Map();
@@ -2397,7 +2518,7 @@ function memoryStore(): Store {
     const s = mine.find((x) => LIVE_SUBSCRIPTION_STATUSES.includes(x.status)) ?? mine[0];
     return s ? { ...s } : null;
   };
-  const profile = (userId: string) => m.profiles.get(userId) ?? emptyProfile(userId);
+  const profile = (userId: string) => m.profiles.get(userId) ?? { ...emptyProfile(userId), createdAt: MEMORY_SINCE };
   const own = (id: string, userId: string) => {
     const e = m.exhbts.get(id);
     return e && e.userId === userId ? e : null;
@@ -2721,7 +2842,7 @@ function memoryStore(): Store {
       m.profiles.set(userId, next);
     },
     async createExhbt(userId, doc, opts) {
-      doc = await ownDocOnly(doc, userId);
+      doc = await checkGraphs(mayHoldRecipes(await ownDocOnly(protectGraphs(doc), userId)), null, async () => null);
       const id = crypto.randomUUID();
       const mine = [...m.exhbts.values()].filter((e) => e.userId === userId);
       const now = new Date().toISOString();
@@ -2752,17 +2873,21 @@ function memoryStore(): Store {
     async saveExhbtDraft(id, userId, doc) {
       const e = own(id, userId);
       if (!e) return false;
-      doc = await ownDocOnly(doc, userId);
+      doc = await ownDocOnly(protectGraphs(doc), userId);
+      const had = readsFirst(doc) ? readCopies(e) : null;
+      doc = await checkGraphs(mayHoldRecipes(doc, had?.doc ?? null, had?.published ?? null), had?.doc, (file) => rowsIn(file, userId, id));
       e.doc = structuredClone(doc);
       e.updatedAt = new Date().toISOString();
+      if (had && justProtected(had.doc, doc)) sweepRows(id, doc, had.published, 0);
       return true;
     },
     async publishExhbt(id, userId, slug, opts) {
       const e = own(id, userId);
       if (!e) return false;
       if (!opts?.unchecked && !publishable(e.doc)) return false;
-      const now = new Date().toISOString();
-      Object.assign(e, { published: publicDoc(structuredClone(e.doc)), status: "published", slug, confirmedAt: now, publishedAt: now });
+      const now = new Date().toISOString(), had = readCopies(e), live = publicDoc(structuredClone(e.doc));
+      Object.assign(e, { published: live, status: "published", slug, confirmedAt: now, publishedAt: now });
+      if (graphsOn() || holdsRecipe(had.doc) || holdsRecipe(had.published)) sweepRows(id, had.doc, live, holdsProtected(had.doc) ? 0 : ROWS_SPARE);
       return true;
     },
     async unpublishExhbt(id, userId) {
@@ -2853,6 +2978,18 @@ function memoryStore(): Store {
     },
     async storageBytesUsed(userId) {
       return [...m.files.values()].filter((f) => f.userId === userId).reduce((n, f) => n + f.bytes, 0);
+    },
+    async putGraphRows(userId, exhbtId, rows) {
+      const e = own(exhbtId, userId);
+      if (!e) throw new Error("No such project.");
+      const { file, bytes } = newRowsFile(userId, rows), copies = readCopies(e);
+      devBlobs().set(file.id, bytes);
+      await this.createFile({ ...file, exhbtId });
+      sweepRows(exhbtId, copies.doc, copies.published, ROWS_SPARE);
+      return file.id;
+    },
+    async getGraphRows(fileId, userId, exhbtId) {
+      return rowsIn(fileId, userId, exhbtId);
     },
     async attachFiles(userId, exhbtId, fileIds) {
       let n = 0;
