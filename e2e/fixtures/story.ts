@@ -1,4 +1,5 @@
 import type { ExhbtDoc, FlowStep, RichText, Section } from "../../lib/exhbt/blocks";
+import { twinOf } from "../../lib/graph-twin";
 import { byCode, readAll, settle } from "../../lib/graphs";
 import { filesOf } from "../graphs";
 
@@ -16,10 +17,10 @@ const found = (...items: string[]) => ({ id: "found", kind: "findings", items: i
 const next = (s: string) => ({ id: "next", kind: "reflection", text: t(s) });
 export const CHART = { kind: "beforeAfter", title: "Average forecast error", beforeLabel: "Calendar only", afterLabel: "With heat loss", lowerIsBetter: true, unit: "%", rows: [{ label: "Error", before: 4.1, after: 2.6 }] };
 
-/** A sample's graph, as a project stores it: the recipe with its rows inside. */
+/** A sample's graph, as a project stores it: the recipe with its rows inside, and the plain chart code writes from its numbers. */
 export async function graphOf(dir: string): Promise<Section> {
   const g = byCode(settle(await readAll(filesOf(dir)))).graph!;
-  return { id: "graph", kind: "graph", chart: CHART, recipe: { ...g.recipe, data: { in: g.data } } } as unknown as Section;
+  return { id: "graph", kind: "graph", chart: twinOf(g.recipe, g.data), recipe: { ...g.recipe, data: { in: g.data } } } as unknown as Section;
 }
 
 export const POWER: FlowStep[] = [
@@ -106,10 +107,10 @@ export async function stories(): Promise<Record<string, ExhbtDoc>> {
       title: "Can a heat-loss model sharpen next-day forecasts of electricity demand?",
       gap: POWER_WHY,
       flow: [
-        { step: "Matched half-hourly demand to weather records", detail: "five winters, 43,824 half-hours", said: "Two stations had gaps, which I filled from the nearest one with a reading." },
-        { step: "Built calendar-only baselines to beat", detail: "holidays and weekday flags", said: "Everything I tried later had to do better than these." },
-        { step: "Fitted a heat-loss term to the buildings", detail: "34-hour thermal lag", said: "The lag was longer than I expected, so I checked it on two regions." },
-        { step: "Back-tested on a winter it hadn't seen", detail: "October to March", turn: "A clock-change bug", turnSaid: "Most early error came from two days a year that have 46 or 50 half-hours." },
+        { step: "Matched half-hourly demand to weather records", detail: "five winters, 43,824 half-hours", said: "Two stations had gaps, so I used the nearest one." },
+        { step: "Built calendar-only baselines to beat", detail: "holidays and weekday flags", said: "Later models had to beat these." },
+        { step: "Fitted a heat-loss term to the buildings", detail: "34-hour thermal lag", said: "I checked the lag on two regions." },
+        { step: "Back-tested on a winter it hadn't seen", detail: "October to March", turn: "A clock-change bug", turnSaid: "Two days a year have 46 or 50 half-hours." },
         { step: "Checked where the biggest misses fell", detail: "7 days over 10%" },
         { step: "Average error for the next day's demand fell from 4.1% to 2.6%" },
       ],

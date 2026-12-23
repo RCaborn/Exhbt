@@ -260,6 +260,11 @@
     .xe-flow[data-story] .xp-flow-arrow {
       pointer-events: none;
     }
+    /* The box's tools lie over the whole box, and only its chips take a press: a box just touched counts as hovered, and
+       its tools would then lie over its own chevron. */
+    .xe-flow[data-story] .xe-flow-tools {
+      pointer-events: none !important;
+    }
     .xe-story-said,
     .xe-turn {
       margin-right: -2.25rem;

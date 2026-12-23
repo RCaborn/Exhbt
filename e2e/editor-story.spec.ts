@@ -48,6 +48,8 @@ const open = async (page: Page, tag: string, doc: ExhbtDoc) => {
 const list = (page: Page) => page.locator(`${READY} .xe-flow`);
 const opener = (page: Page, n: number) => page.locator(`${READY} [data-story-open="${n}"]`);
 const turnTool = (page: Page, name: string) => page.locator(`${READY} .xe-turn-tools`).getByRole("button", { name });
+/** What was said aloud last. */
+const said = (page: Page) => page.locator(`${READY} [data-said]`);
 const pick = (page: Page, name: "Boxes" | "Story") => page.locator(`${READY} .xe-story-switch`).getByRole("button", { name }).click();
 /** The turn's words by step. */
 const turns = async (page: Page) => (await docNow(page)).flow.map((s) => s.turn ?? "");
@@ -128,19 +130,27 @@ test.describe("In the editor on the page", () => {
     await expect(turnTool(page, "Move the turn down")).toBeDisabled();
     await expect(turnTool(page, "Move the turn up")).toBeFocused();
 
+    await expect(page.locator(`${READY} .xe-turn`)).toHaveCount(1);
+
     // From the keyboard, by its grip.
     await turnTool(page, "Drag the turn to move it").focus();
     await page.keyboard.press("Space");
-    await expect(page.locator(`${READY} [data-said]`)).toHaveText("Picked up the turn.");
+    await expect(said(page)).toHaveText("Picked up the turn.");
     await page.keyboard.press("ArrowUp");
-    await expect(page.locator(`${READY} [data-said]`)).toHaveText("The turn would go after box 2.");
+    await expect(said(page)).toHaveText("The turn would go after box 2.");
     await page.keyboard.press("ArrowUp");
+    await expect(said(page)).toHaveText("The turn would go after box 1.");
     await page.keyboard.press("Space");
     await expect.poll(() => turns(page)).toEqual(["The till broke", "", "", ""]);
+    // Only one turn is drawn: the steps it left hold no empty one.
+    await expect(page.locator(`${READY} .xe-turn`)).toHaveCount(1);
     await expect(turnTool(page, "Drag the turn to move it")).toBeFocused();
     await page.keyboard.press("Space");
+    await expect(said(page)).toHaveText("Picked up the turn.");
     await page.keyboard.press("ArrowDown");
+    await expect(said(page)).toHaveText("The turn would go after box 2.");
     await page.keyboard.press("Escape");
+    await expect(said(page)).toHaveText("Moving the turn cancelled. It's back where it was.");
     expect(await turns(page)).toEqual(["The till broke", "", "", ""]);
 
     // By the mouse, to the foot of the story: it stops after the last step.
@@ -169,7 +179,9 @@ test.describe("In the editor on the page", () => {
     await open(page, "stcarry", STORY);
     await page.locator(`${READY} [data-flow-grip="2"]`).focus();
     await page.keyboard.press("Space");
+    await expect(said(page)).toHaveText("Picked up box 2 of 4.");
     await page.keyboard.press("ArrowUp");
+    await expect(said(page)).toHaveText("The box would go to place 1 of 4.");
     await page.keyboard.press("Space");
     await expect.poll(async () => (await docNow(page)).flow).toEqual([STORY.flow[1], STORY.flow[0], ...STORY.flow.slice(2)]);
   });
@@ -213,6 +225,9 @@ test.describe("On a phone", () => {
         expect(await toolbarClashes(page), name).toEqual([]);
         expect(await plusClashes(page), name).toEqual([]);
       }
+      // The step just touched closes at a second tap.
+      await opener(page, 4).tap();
+      await expect(field(page, "flow.3.said")).toHaveCount(0);
     });
   }
 

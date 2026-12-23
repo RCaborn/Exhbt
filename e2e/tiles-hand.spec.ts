@@ -413,4 +413,73 @@ test.describe("with a finger", () => {
     await undo(page).click();
     expect(await w.kept()).toEqual({ order: KEYS, size: SIZES });
   });
+
+  // A cheap phone: the processor slowed four times. What is read is the time between one drawn frame and the next.
+  test("on a phone slowed four times, the tile keeps up with the finger", async ({ page }) => {
+    test.skip(page.context().browser()?.browserType().name() !== "chromium", "only Chromium's processor can be slowed");
+    const w = await openWall(page, "frames");
+    await w.choose("galaxies");
+    const cdp = await page.context().newCDPSession(page);
+    const h = await hand(page, "finger");
+    const frames = async (name: string, act: () => Promise<unknown>) => {
+      await page.evaluate(() => {
+        const f = ((window as unknown as { frames: number[] }).frames = []) as number[];
+        let last = 0;
+        const go = (t: number) => {
+          if ((window as unknown as { frames: number[] }).frames !== f) return;
+          if (last) f.push(t - last);
+          last = t;
+          requestAnimationFrame(go);
+        };
+        requestAnimationFrame(go);
+      });
+      await act();
+      const all = await page.evaluate(() => {
+        const f = (window as unknown as { frames: number[] }).frames;
+        (window as unknown as { frames: number[] }).frames = [];
+        return f;
+      });
+      all.sort((a, b) => a - b);
+      const at = (share: number) => Math.round(all[Math.min(all.length - 1, Math.floor(all.length * share))]!);
+      const read = { median: at(0.5), p95: at(0.95), worst: at(1) };
+      console.log(`frames, ${name}: ${all.length}, median ${read.median} ms, 19 in 20 under ${read.p95} ms, worst ${read.worst} ms`);
+      return read;
+    };
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await page.waitForTimeout(600);
+    const from = middle(await box(w.tile("galaxies").locator("[data-wall-handle]")));
+    await frames("still", () => page.waitForTimeout(700));
+    await frames("lifting", async () => {
+      await h.down(from.x, from.y);
+      await slide(page, h, from, { x: from.x - 24, y: from.y + 24 }, 6);
+      await page.waitForTimeout(200);
+    });
+    const carried = await frames("carrying", async () => {
+      await slide(page, h, { x: from.x - 24, y: from.y + 24 }, { x: 110, y: 330 }, 40);
+      await slide(page, h, { x: 110, y: 330 }, { x: 290, y: 600 }, 40);
+      await slide(page, h, { x: 290, y: 600 }, { x: 120, y: 260 }, 40);
+    });
+    await frames("letting go", async () => {
+      await h.up();
+      await page.waitForTimeout(700);
+    });
+    await still(w.tile("galaxies"));
+    const c = middle(await box(w.tile("galaxies").locator("[data-wall-corner]")));
+    const pulled = await frames("pulling", async () => {
+      await h.down(c.x, c.y);
+      await slide(page, h, c, { x: 120, y: Math.max(120, c.y - 260) }, 40);
+      await slide(page, h, { x: 120, y: Math.max(120, c.y - 260) }, { x: 300, y: Math.max(160, c.y - 120) }, 30);
+    });
+    await frames("a new size", async () => {
+      await h.up();
+      await page.waitForTimeout(700);
+    });
+    await frames("rehanging", async () => {
+      await bench(page).getByRole("button", { name: "Rehang" }).click();
+      await page.waitForTimeout(800);
+    });
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    expect(carried.median).toBeLessThanOrEqual(34);
+    expect(pulled.median).toBeLessThanOrEqual(34);
+  });
 });

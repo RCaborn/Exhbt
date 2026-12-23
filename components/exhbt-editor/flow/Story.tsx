@@ -179,7 +179,8 @@ function Turn({ index, count, set, onHeld, children }: { index: number; count: n
       data-turn={set || undefined}
       data-dragging={isDragging || undefined}
       style={transform ? { transform: `translate3d(0, ${transform.y}px, 0)` } : undefined}
-      onFocus={() => onHeld(true)}
+      // Its words, not its buttons: a button pressed to move the turn is gone from here before it can say it lost the focus.
+      onFocus={(e) => onHeld(!e.target.closest(".xe-turn-tools"))}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onHeld(false)}
     >
       {children}
