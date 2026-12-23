@@ -1,15 +1,12 @@
 import type { Settled } from "./card";
-import { about, grouped, marksOf } from "./claims";
+import { about, grouped, marksOf, moves, stems } from "./claims";
 import { colOf, gapCol, tableOf, visible, type View } from "./choose";
 import { creditOf, type F } from "./facts";
 import { levelOf } from "./lines";
-import { stems } from "./claims";
-import { moves } from "./claims";
 import { kindOf, waysOf } from "./ways";
 import type { Said } from "./text";
 import type { Table } from "./table";
-import { cap } from "./simple";
-import { plainName, squash } from "./num";
+import { squash } from "./num";
 
 /**
  * What the picture picks out: whatever the title is about, whichever number was sent as the mark. A thing,
@@ -54,6 +51,8 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
   const said = [...slotsOf(title).map((id) => m.facts.find((q) => q.id === id) ?? m.sid(id)), ...typedIn(m, title)].filter((q): q is F | Said => !!q), own: F[] = [];
   for (const q of said) {
     const fs = "kind" in q ? [q.sizeOf ?? q] : [...kin.filter((f) => f.meets.some((h) => h.s === q)), ...here.filter((f) => f.meets.some((h) => h.s === q && (h.q >= 0.3 || f.kind === "value"))).sort((a, b) => Number(!!one && levelsOf(b, col).includes(one)) - Number(!!one && levelsOf(a, col).includes(one)) || Number(b.kind === "value") - Number(a.kind === "value") || creditOf(b) - creditOf(a))];
+    // "From 9.6% to 4.2%" beside columns whose heading leaves the unit out: the same figures are the same readings.
+    if (!fs.length && !("kind" in q)) fs.push(...here.filter((f) => ["value", "mean", "median"].includes(f.kind) && !colOf(t, f.cols[0])?.unit && Math.abs(f.value) === Math.abs(q.value)));
     const f = fs.find((k) => kin.includes(k) || here.includes(k)); if (f) own.push(f);
   }
   // "Eggs went up most, by 80p" is the eggs' rise, whoever else has an 80 in the table.
@@ -90,6 +89,8 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
     // The note names a number: its own mark is the reason one is picked out.
     const f = noted; return f ? { f: related(f, mark) ? mark : f } : { strong: thing ? "" : undefined };
   }
+  // "Dries faster in warmer air" is about the whole cloud, so no one stop on the way is picked out.
+  if (v.form === "cloud" && !v.small && !mark.parts && mark.conds.length === 1 && mark.conds[0]!.col === v.x && mark.conds[0]!.op === "=" && !ENDS.test(title)) return {};
   if (thing && v.small && v.by) { const l = levelsOf(mark, col); if (l.length) return { strong: "" }; }
   // One group's average beside others that weren't named says nothing about the title.
   if (thing && !mark.parts && levelsOf(mark, col).length && noted && related(noted, mark)) return { f: mark };
@@ -136,4 +137,4 @@ export function elsewhere(m: Settled, v: View, note: string, p: Picked, titled: 
   if (p.f && fs.some((f) => f === p.f || f.parts?.includes(p.f!) || p.f!.parts?.includes(f))) return false;
   const l = fs.flatMap((f) => levelsOf(f, col)); return l.length > 0 && mine.length > 0 && !l.some((q) => mine.includes(q));
 }
-export { cap, plainName };
+
