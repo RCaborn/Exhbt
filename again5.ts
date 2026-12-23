@@ -1,4 +1,5 @@
 import type { Ask, Read } from "./copied";
+import { PLAN_LIMITS } from "./plan";
 import { PLOT_LIMITS } from "./recipe";
 
 /**
@@ -14,6 +15,7 @@ const SHAPES: Record<NonNullable<Ask["shape"]>, string> = {
   across: "Give a name in across for every number in a row.",
   units: 'The two numbers for each thing are in different units. Give one measure for both, or use "cloud".',
   column: "The numbers aren't the ones your measure names.",
+  many: `Give at most ${PLAN_LIMITS.rows} rows. When the finding needs more, name a view of the long file in file instead.`,
 };
 
 export function again5(read: Read): string | null {

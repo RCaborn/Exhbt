@@ -19,10 +19,12 @@ export type Answer = {
 const MARKS: Record<string, string> = book({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", pound: "£", euro: "€", deg: "°", micro: "µ", ndash: "\u2013", mdash: "\u2014", minus: "\u2212", times: "×", plusmn: "±", sup2: "²", sup3: "³", frac12: "½", hellip: "…", lsquo: "\u2018", rsquo: "\u2019", ldquo: "\u201c", rdquo: "\u201d", middot: "·", le: "≤", ge: "≥" });
 const ENTITY = /&(?:#(\d{1,6})|#x([\da-f]{1,5})|([a-z]{2,6}\d?\d?));/gi;
 const decoded = (s: string) => s.replace(ENTITY, (all, d?: string, h?: string, n?: string) => { const k = d ? Number(d) : h ? parseInt(h, 16) : 0; return k > 31 && k < 0x110000 ? String.fromCodePoint(k) : (n && MARKS[n.toLowerCase()]) || all; });
-/** Any value as the words it holds. */
+/** No answer has a sentence longer than this. What is over it is noise, and slow to look for. */
+const LONGEST = 600;
+/** Any value as the words it holds, without the characters a database refuses: half of a pair, and the ones nobody can see. */
 export function said(v: unknown): string {
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : ""; if (typeof v !== "string") return "";
-  let s = decoded(decoded(v)).replace(/[\u200b-\u200f\u2060\ufeff]/g, ""); s = squash(s.replace(/<\/?(?:b|i|em|strong|sub|sup|br|p|span)\b[^>]*>/gi, " "));
+  let s = decoded(decoded(v.slice(0, LONGEST))).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u2060\ufeff]/g, "").replace(/[\ud800-\udfff]/gu, ""); s = squash(s.replace(/<\/?(?:b|i|em|strong|sub|sup|br|p|span)\b[^>]*>/gi, " "));
   for (let k = 0; k < 2; k++) { const q = /^(?:"(.*)"|'(.*)'|\u201c(.*)\u201d|\u2018(.*)\u2019|`(.*)`|\*\*(.*)\*\*|\\"(.*)\\")$/s.exec(s), t = q?.slice(1).find((x) => x !== undefined); if (t === undefined || new RegExp(`[${s[0]!.replace(/[\\*]/g, "\\$&")}]`).test(t)) break; s = t.trim(); }
   return s;
 }

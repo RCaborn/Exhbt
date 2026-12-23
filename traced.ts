@@ -362,7 +362,7 @@ export class Tracer {
       }
       if (there && minus >= 0.5) {
         // The write-up may give a number the table doesn't: only when it says so in as many words.
-        if (said && said.fit.all >= 0.9 && (c.v.unit || c.v.dp > 0 || Math.abs(c.v.v) >= 100) && !c.hits.some((h) => h.fit.row >= 0.5 || h.fit.across >= 0.5)) { T({ is: "unsure", hit: said, there: there.w[0]! }); continue; }
+        if (said && said.fit.all >= 0.9 && (c.v.unit || c.v.dp > 0 || Math.abs(c.v.v) >= 100 || !c.hits.length && !this.chance(c.v)) && !c.hits.some((h) => h.fit.row >= 0.5 || h.fit.across >= 0.5)) { T({ is: "unsure", hit: said, there: there.w[0]! }); continue; }
         T({ is: wrong || c.hits.length || said ? "swap" : "nowhere", ...(wrong ? { hit: wrong } : {}), ...(wrong?.spot ? { under: differs(wrong.spot, there) } : {}), there: there.w[0]!, ...(minus >= 0.7 && !(this.q.shares && best.get(cells.find((o) => o.i === c.i && o.j !== c.j)!)?.[there.g]?.spot === there) ? { own: there } : {}) }); continue;
       }
       const top = most([own, said, fact, other].filter((h): h is Hit => !!h)), fine = most([own, said, fact, other].filter((h): h is Hit => !!h && mine(h))); if (fine && fine.fit.all >= (!fine.spot && this.chance(c.v) ? 0.6 : 0.4)) { /* It is this row's only because the line before spoke of it, and another line gives the row a number of its own. */ const other2 = !fine.spot && this.rowDim && fine.fit.row <= 0.5 && fine === said ? this.ownInWords(c.v, c.i, c.j, true) : undefined; T(other2 ? { is: "swap", hit: fine, there: other2 } : { is: "placed", hit: fine }); continue; }

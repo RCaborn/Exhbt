@@ -71,13 +71,19 @@ export const FOUND_ASK = "What did you find, in one sentence with its number?";
 /* ---------------- a graph the page can draw ---------------- */
 
 const WIDTHS = [340, 720];
+/** Characters a database refuses, in names that came straight from a file: nobody can see them, so they go. */
+const ODD = /\u0000|[\ud800-\udfff]/gu;
+function storable<T>(v: T): T {
+  if (typeof v === "string") return v.replace(ODD, "") as T; if (Array.isArray(v)) return v.map((x) => (typeof x === "number" || x === null ? x : storable(x))) as T;
+  return v && typeof v === "object" ? (Object.fromEntries(Object.entries(v).map(([k, x]) => [k.replace(ODD, ""), storable(x)])) as T) : v;
+}
 /** The graph as it will be stored and drawn, or null when it can't be. */
 function stands(g: Checked | null | undefined, misses: Misses, what: string): Checked | undefined {
   if (!g) return undefined;
   return safe(misses, what, () => {
     const ok = RecipeSchema.safeParse(g.recipe); if (!ok.success) { misses.push({ id: "shape", what: `${what}: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}` }); return undefined; }
     for (const w of WIDTHS) if (layout(g, w).said.some((t) => /^There are no rows to draw/.test(t))) { misses.push({ id: "shape", what: `${what}: there is nothing to draw` }); return undefined; }
-    return g;
+    return /\\u(?:0000|d[89a-f])/i.test(JSON.stringify([g.recipe, g.data?.cols.map((c) => [c.name, c.levels, c.text])])) ? storable(g) : g;
   }, undefined);
 }
 /** The same plan with the words that got through the checks: every reading is drawn under the very title the rows were given. */

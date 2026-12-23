@@ -32,7 +32,7 @@ export type Ask = {
   /** What was compared and wasn't copied, when that is most of it. */
   left: string[];
   /** What the answer as a whole lacks: its rows, a second group to compare, the names over the numbers, one unit, the right column. */
-  shape?: "empty" | "one" | "across" | "units" | "column";
+  shape?: "empty" | "one" | "across" | "units" | "column" | "many";
   /** The heading the measure names, when the numbers came from under another. */
   column?: string;
   /** What is wrong with the title, when the rows deny it or are about something else. In words for the model. */
@@ -61,8 +61,12 @@ export function copied(raw: unknown, paper: Paper): Read {
   };
   const a = mend(raw); if (!a) { miss("shape", "The answer can't be read."); ask.shape = "empty"; return done(null); }
   a.bent.forEach((b) => miss("bent", b));
+  // "none" is an answer only where it was said: an object with no kind and no rows says nothing.
+  if (a.kind === "none" && a.bent.includes("kind was missing")) { miss("shape", "The answer has no kind and no rows."); ask.shape = "empty"; return done(null); }
   if (a.kind === "none") { miss("none", "The answer says no number proves the finding."); return done(null); }
   if (!a.rows.length) { if (a.file) miss("file", `The answer gives a view of ${a.file.table} and no rows.`); else { miss("shape", "The answer has no rows."); ask.shape = "empty"; } return done(null); }
+  // Far more than was asked for, and than any graph of rows can hold. Each number is looked for in the whole source, so this is said before the looking starts.
+  const wide = Math.max(...a.rows.map((r) => r.values.length)); if (a.rows.length > PLAN_LIMITS.typedRows || wide > 2 * PLAN_LIMITS.across || a.rows.length * wide > PLAN_LIMITS.rows * PLAN_LIMITS.across) { miss("shape", `The answer has ${a.rows.length} rows of ${wide}.`); ask.shape = "many"; return done(null); }
   if (a.kind === "dates") return dated(a, paper, miss, ask, done);
 
   const clock = clockOf(a.rows.flatMap((r) => r.values), a.measure), q = shaped(a, miss, paper.grids.some((g) => g.comma), clock); if (typeof q === "string") { miss("shape", q === "units" ? "The numbers for each thing are in two units." : "There are no names over the numbers."); ask.shape = q; return done(null); }
