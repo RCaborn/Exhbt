@@ -9,6 +9,7 @@ import { formatOf } from "@/lib/exhbt/formats";
 import { useFieldIssue } from "../fields/issues";
 import { labelOf } from "../labels";
 import { useDoc, useStore } from "../store";
+import { useFlatUnderBar } from "../under";
 import { useAnchoredPopover } from "./anchor";
 import { closePanel, opensPanel, Panel } from "./pop";
 
@@ -42,6 +43,7 @@ function WebAddress({ sectionId }: { sectionId: string }) {
   const pop = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useAnchoredPopover(button, pop, "end");
+  useFlatUnderBar(button);
   // Opened by its button, the cursor goes straight into the field (the jump to an issue puts it there itself).
   useEffect(() => {
     const p = pop.current;
@@ -64,7 +66,7 @@ function WebAddress({ sectionId }: { sectionId: string }) {
       <button
         ref={button}
         type="button"
-        className="xe-fig-chip xe-fig-corner"
+        className={`xe-fig-chip xe-fig-corner${wrong ? "" : " glass-clear glass-look glass-many"}`}
         {...opensPanel(`${id}-pop`, () => pop.current)}
         aria-label={`Web address: ${label}`}
         aria-describedby={wrong ? `${id}-state` : undefined}

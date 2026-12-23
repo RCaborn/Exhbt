@@ -4,12 +4,8 @@
    keeps the way back, the word count, the things to fix, the save status and "Review and publish", with the
    rest in the menu. */
 @layer components {
-  /* The bar keeps its hairline (core.css), and the satin finish's soft shadow falls on the page under it, as under the
-     site's own top bar (decision 0034). The value is the theme's token: the bar is app chrome, never inside a person's
-     page, where the token is none. */
-  .xe-topbar {
-    box-shadow: var(--exhbt-shadow-bar);
-  }
+  /* The bar is glass: glass-bar glass-behind glass-top (TopBar.tsx; decision 0043). Its glass is on ::before, since its
+     panels are its children and are glass of their own. */
   .xe-topbar .xe-topbar-row {
     gap: 0.5rem;
     min-width: 0;
@@ -99,6 +95,13 @@
     outline: 3px solid var(--color-jade);
     outline-offset: 2px;
   }
+  /* Over the limit the count is red, which can't be read on the bar's glass: it lies on white, which takes no room
+     and stops short of the next word. */
+  .xe-wordbar[data-over] .xe-wordbar-text > .text-error {
+    border-radius: 999px;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 0.125rem var(--color-surface);
+  }
   .xe-wordbar-limits {
     display: none;
   }
@@ -161,13 +164,14 @@
     text-wrap: pretty;
   }
 
-  /* The panels: a card under the button that opened them. */
+  /* The panels: glass-panel, under the button that opened them (Popover.tsx). */
   .xe-pop {
     position: relative;
   }
   .xe-pop-panel {
     position: absolute;
-    top: calc(100% + 0.5rem);
+    /* Clear of the bar's own edge: glass never lies on glass. */
+    top: calc(100% + 0.75rem);
     left: 0;
     z-index: 40;
     box-sizing: border-box;
@@ -176,23 +180,20 @@
     max-height: calc(100dvh - var(--xe-topbar-h) - 1rem);
     overflow: auto;
     padding: 0.75rem;
-    border: 1px solid var(--color-line);
     border-radius: var(--radius);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    box-shadow: var(--shadow-pack);
     font-size: 0.9375rem;
   }
-  .xe-pop-panel:focus-visible {
+  /* The focus goes to the panel itself as it opens: a ring inside it, and the glass's own shadow, not the halo a control has. */
+  .xe-topbar .xe-pop-panel[tabindex]:focus-visible {
     outline: 3px solid var(--color-jade);
     outline-offset: -3px;
+    box-shadow: var(--glass-rim), var(--glass-edge), var(--glass-drop);
   }
   .xe-pop-inline > .xe-pop-panel {
     position: static;
     max-width: none;
     max-height: none;
     margin-top: 0.5rem;
-    box-shadow: none;
   }
   .xe-menu .xe-pop-panel,
   .xe-fix .xe-pop-panel {
@@ -485,6 +486,9 @@
       width: auto;
       min-width: 0;
       max-width: none;
+    }
+    .xe-topbar .xe-pop-panel {
+      right: 0.5rem;
     }
     .xe-pop-inline {
       position: relative;

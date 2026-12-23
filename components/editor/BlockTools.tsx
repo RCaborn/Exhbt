@@ -86,7 +86,19 @@ const cardNames = (f: Format): Record<DraftBlock, string> => ({ header: FORMAT_C
 
 const ITEM = "flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-left text-[0.95rem] font-medium text-ink hover:bg-mist disabled:opacity-50";
 
-export function BlockTools({ dt, block }: { dt: DraftTools; block: DraftBlock }) {
+export function BlockTools({
+  dt,
+  block,
+  look = false,
+  bare = false,
+}: {
+  dt: DraftTools;
+  block: DraftBlock;
+  /** Over a person's page: its button and its menu are glass in the look's colour (decision 0043). */
+  look?: boolean;
+  /** On glass that is there already (a section's tools, the phone's bar): its button has no ground of its own. */
+  bare?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const [note, setNote] = useState("");
@@ -152,6 +164,8 @@ export function BlockTools({ dt, block }: { dt: DraftTools; block: DraftBlock })
   const pending = dt.busy === block;
   const msg = dt.message?.block === block ? dt.message : null;
   const noteId = `rewrite-note-${block}`;
+  // In a card the button is solid white.
+  const buttonGround = bare ? "hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)]" : look ? "glass-clear glass-look glass-many" : "border border-line bg-surface text-ink hover:border-ink";
 
   return (
     // data-open: its menu, or its panel (the rewrite form, or "No rewrites left"), is open. The edit-on-page editor draws
@@ -181,11 +195,11 @@ export function BlockTools({ dt, block }: { dt: DraftTools; block: DraftBlock })
           aria-expanded={menu}
           aria-controls={menuId}
           onClick={() => setMenu((m) => !m)}
-          className="inline-flex size-9 items-center justify-center rounded-full border border-line bg-surface text-ink hover:border-ink"
+          className={`inline-flex size-9 items-center justify-center rounded-full ${buttonGround}`}
         >
           <MoreHorizontal aria-hidden size={18} strokeWidth={2.25} />
         </button>
-        <div id={menuId} hidden={!menu} data-tools-menu className="absolute top-full right-0 z-10 mt-1 w-64 rounded-[12px] border border-line bg-surface p-1.5 shadow-pack">
+        <div id={menuId} hidden={!menu} data-tools-menu className={`glass-panel absolute top-full right-0 z-10 mt-1 w-64 rounded-[12px] p-1.5${look ? " glass-look" : ""}`}>
           <button
             type="button"
             className={ITEM}

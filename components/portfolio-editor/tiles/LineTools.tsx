@@ -142,7 +142,7 @@ export function LineTools({ path, kind, count, max }: HomeLinesSlot): ReactNode 
       <div className="pe-line-tools-body">
         <ToolRow spot={{ x: 0, y: 0, where: "edge" }} kind="line" label={W.lineTools(kind, (n ?? 0) + 1)}>
           {count < max && (
-            <Button size="sm" label={W.addLine(kind)} onClick={add} {...({ "data-act": "add-line" } as object)}>
+            <Button variant="ghost" size="sm" label={W.addLine(kind)} onClick={add} {...({ "data-act": "add-line" } as object)}>
               <Plus aria-hidden size={15} strokeWidth={2.5} /> {W.addLine(kind)}
             </Button>
           )}

@@ -251,6 +251,28 @@ export const exhbtTheme = {
     "--exhbt-shadow-lift": "0 1px 2px rgb(14 15 18 / 0.05), 0 16px 32px -12px rgb(14 15 18 / 0.16)",
     "--exhbt-shadow-bar": "0 8px 22px -12px rgb(14 15 18 / 0.17)",
     "--exhbt-finish-ground": "linear-gradient(180deg, color-mix(in srgb, #4FE9B4 5%, #FFFFFF) 0%, #FFFFFF 72%)",
+    "--exhbt-glass-clear": "56%",
+    "--exhbt-glass-bar": "74%",
+    "--exhbt-glass-panel": "92%",
+    "--exhbt-glass-over-dark": "96%",
+    "--exhbt-glass-ink": "90%",
+    "--exhbt-glass-mint": "55%",
+    "--exhbt-glass-mint-alone": "68%",
+    "--exhbt-glass-look-clear": "68%",
+    "--exhbt-glass-look-bar": "84%",
+    "--exhbt-glass-look-panel": "92%",
+    "--exhbt-glass-rim": "inset 0 0 0 1.5px rgb(255 255 255 / 0.75), inset 0 2px 3px rgb(255 255 255 / 0.9)",
+    "--exhbt-glass-rim-dark": "inset 0 0 0 1px rgb(255 255 255 / 0.14), inset 0 1px 1px rgb(255 255 255 / 0.16)",
+    "--exhbt-glass-edge": "0 0 0 1px rgb(14 15 18 / 0.1)",
+    "--exhbt-glass-drop": "0 14px 30px -10px rgb(14 15 18 / 0.35)",
+    "--exhbt-press-scale": "0.97",
+    "--exhbt-press-spring": "cubic-bezier(0.3, 2.2, 0.5, 1)",
+    "--exhbt-button-times": "var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-medium), var(--duration-fast)",
+    "--exhbt-button-times-down": "var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast), 90ms, var(--duration-fast)",
+    "--exhbt-button-curves": "var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--exhbt-press-spring), var(--ease-standard)",
+    "--exhbt-light-mint": "color-mix(in srgb, #4FE9B4 55%, #FFFFFF)",
+    "--exhbt-light-white": "#FFFFFF",
+    "--exhbt-light-ink": "color-mix(in srgb, #0E0F12 70%, #FFFFFF)",
     "--exhbt-shadow-work": "0 1px 0 rgb(14 15 18 / 0.07), 0 3px 8px -2px rgb(14 15 18 / 0.08), 0 10px 30px rgb(14 15 18 / 0.07), 0 28px 48px -20px rgb(14 15 18 / 0.24)"
   },
   __localTokenOwners: {
@@ -268,6 +290,28 @@ export const exhbtTheme = {
     "--exhbt-shadow-lift": "exhbt",
     "--exhbt-shadow-bar": "exhbt",
     "--exhbt-finish-ground": "exhbt",
+    "--exhbt-glass-clear": "exhbt",
+    "--exhbt-glass-bar": "exhbt",
+    "--exhbt-glass-panel": "exhbt",
+    "--exhbt-glass-over-dark": "exhbt",
+    "--exhbt-glass-ink": "exhbt",
+    "--exhbt-glass-mint": "exhbt",
+    "--exhbt-glass-mint-alone": "exhbt",
+    "--exhbt-glass-look-clear": "exhbt",
+    "--exhbt-glass-look-bar": "exhbt",
+    "--exhbt-glass-look-panel": "exhbt",
+    "--exhbt-glass-rim": "exhbt",
+    "--exhbt-glass-rim-dark": "exhbt",
+    "--exhbt-glass-edge": "exhbt",
+    "--exhbt-glass-drop": "exhbt",
+    "--exhbt-press-scale": "exhbt",
+    "--exhbt-press-spring": "exhbt",
+    "--exhbt-button-times": "exhbt",
+    "--exhbt-button-times-down": "exhbt",
+    "--exhbt-button-curves": "exhbt",
+    "--exhbt-light-mint": "exhbt",
+    "--exhbt-light-white": "exhbt",
+    "--exhbt-light-ink": "exhbt",
     "--exhbt-shadow-work": "exhbt"
   },
   __localTokenLineage: ["neutral","exhbt"],
@@ -417,7 +461,24 @@ export const exhbtTheme = {
       "base": {
         "borderRadius": "9999px",
         "fontWeight": "600",
-        "transitionProperty": "var(--exhbt-button-moves)"
+        "transitionProperty": "var(--exhbt-button-moves)",
+        "transitionDuration": "var(--exhbt-button-times)",
+        "transitionTimingFunction": "var(--exhbt-button-curves)",
+        ":active:not(:disabled,[aria-disabled=\"true\"],.astryx-button-group *)": {
+          "transform": "scale(var(--exhbt-press-scale))",
+          "transitionDuration": "var(--exhbt-button-times-down)",
+          "transitionTimingFunction": "var(--ease-standard)"
+        },
+        ":is([data-pressed]):not(:disabled,[aria-disabled=\"true\"],.astryx-button-group *)": {
+          "transform": "scale(var(--exhbt-press-scale))",
+          "transitionDuration": "var(--exhbt-button-times-down)",
+          "transitionTimingFunction": "var(--ease-standard)"
+        },
+        ":is([data-astryx-press=\"on\"]):not(:disabled,[aria-disabled=\"true\"],.astryx-button-group *)": {
+          "transform": "scale(var(--exhbt-press-scale))",
+          "transitionDuration": "var(--exhbt-button-times-down)",
+          "transitionTimingFunction": "var(--ease-standard)"
+        }
       },
       "variant:primary": {
         "backgroundColor": "#4FE9B4",
@@ -944,7 +1005,10 @@ export const exhbtTheme = {
         "borderRadius": "var(--radius-inner)"
       },
       "variant:destructive": {
-        "color": "#C92324"
+        "color": "#C92324",
+        ":focus": {
+          "backgroundColor": "var(--_menu-row-focus-paint, #FBEBEB)"
+        }
       }
     },
     "context-menu": {
@@ -1194,6 +1258,16 @@ export const exhbtTheme = {
         "value": {
           "components": {
             "button": {
+              "base": {
+                ":active:not(:disabled,[aria-disabled=\"true\"],.astryx-button-group *)": {
+                  "transform": "none"
+                },
+                ":is([data-astryx-press=\"on\"]):not(:disabled,[aria-disabled=\"true\"],.astryx-button-group *)": {
+                  "transform": "scale(var(--exhbt-press-scale))",
+                  "transitionDuration": "var(--exhbt-button-times-down)",
+                  "transitionTimingFunction": "var(--ease-standard)"
+                }
+              },
               "variant:primary": {
                 ":hover": {
                   "backgroundColor": "#4FE9B4",
@@ -1238,6 +1312,28 @@ export const exhbtTheme = {
                 },
                 ":is(:disabled,[aria-disabled=\"true\"])": {
                   "boxShadow": "none"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "when": {
+          "motion": "reduce"
+        },
+        "value": {
+          "components": {
+            "button": {
+              "base": {
+                ":active:not(:disabled,[aria-disabled=\"true\"],.astryx-button-group *)": {
+                  "transform": "none"
+                },
+                ":is([data-pressed]):not(:disabled,[aria-disabled=\"true\"],.astryx-button-group *)": {
+                  "transform": "none"
+                },
+                ":is([data-astryx-press=\"on\"]):not(:disabled,[aria-disabled=\"true\"],.astryx-button-group *)": {
+                  "transform": "none"
                 }
               }
             }

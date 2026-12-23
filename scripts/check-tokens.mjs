@@ -9,11 +9,20 @@
 // DESIGN.md's colour table says where each colour is used. Slate is on white only: on mist (4.497:1) and wash
 // (4.467:1) it falls just under 4.5:1, so captions there are graphite.
 //
+// Glass (decision 0043) has no ground of its own, so its words are measured over the worst thing that could pass under
+// it: black under white glass, white under ink glass, and both under a look's. GLASS below lists each strength with the
+// words it may carry, at rest and with the tint Astryx lays on a pressed control, and each must keep 4.5:1. The blur is
+// left out, because it can only bring the ground nearer the middle. The looks are read from lib/portfolio-themes.ts, so
+// a new look is measured the day it is added.
+//
 // Run it with `npm run check:tokens`. To try a changed copy of either file: node scripts/check-tokens.mjs [theme.ts] [globals.css]
+// To see every glass pair: node scripts/check-tokens.mjs --glass
 import { readFileSync } from "node:fs";
+import { tsImport } from "tsx/esm/api";
 
-const themePath = process.argv[2] ?? "themes/exhbt/exhbtTheme.ts";
-const cssPath = process.argv[3] ?? "app/globals.css";
+const files = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const themePath = files[0] ?? "themes/exhbt/exhbtTheme.ts";
+const cssPath = files[1] ?? "app/globals.css";
 
 /** The theme's constant, the stylesheet's variable, and the name to print. */
 const PAIRS = [
@@ -122,4 +131,77 @@ if (weak.length) {
   console.error("\nChange the colour, or stop using the pair (DESIGN.md says where each colour goes).");
   process.exit(1);
 }
-console.log(`token check ok (${PAIRS.length} colours match; ${CONTRAST.length} pairs keep their contrast)`);
+
+/** [r, g, b], 0 to 1, of #rrggbb; laid over a ground at a share; and back to #rrggbb for the luminance above. */
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const over = (top, share, ground) => rgb(top).map((c, i) => c * share + ground[i] * (1 - share));
+const lum = (c) => c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+const between = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+/** A glass's share, from the theme: "56%" is 0.56. */
+const shareOf = (name) => {
+  const m = theme.match(new RegExp(`"--exhbt-glass-${name}"\\s*:\\s*"(\\d+(?:\\.\\d+)?)%"`));
+  return m ? Number(m[1]) / 100 : undefined;
+};
+const BLACK = [0, 0, 0];
+const PAPER = [1, 1, 1];
+/** Astryx's pressed tint (--color-overlay-pressed) under a control's words: 10% ink on white glass, 22% white on ink. */
+const PRESS = [value("--color-ink"), 0.1];
+const PRESS_ON_INK = ["#ffffff", 0.22];
+
+/** Strength, its colour, what is under it, the words it may carry, the pressed tint, and any glass it sits on. */
+const GLASS = [
+  ["clear", "--color-surface", [BLACK], ["--color-ink"], PRESS],
+  ["bar", "--color-surface", [BLACK], ["--color-ink", "--color-graphite"], PRESS],
+  ["panel", "--color-surface", [BLACK], ["--color-ink", "--color-graphite"], PRESS],
+  // Every white glass over a dark look, the panels with their jade and red words included.
+  ["over-dark", "--color-surface", [BLACK], ["--color-ink", "--color-graphite"], PRESS],
+  ["over-dark", "--color-surface", [BLACK], ["--color-jade", "--color-error"], null],
+  // A link or an error on a panel is words, not a control with a tint; a red menu item has a solid ground of its own.
+  ["panel", "--color-surface", [BLACK], ["--color-jade", "--color-error"], null],
+  ["ink", "--color-ink", [PAPER], ["--color-surface"], PRESS_ON_INK],
+  ["ink", "--color-ink", [PAPER], ["--color-on-ink"], null],
+  ["mint", "--color-mint", [over("#ffffff", shareOf("clear") ?? 0, BLACK)], ["--color-ink"], PRESS],
+  ["mint-alone", "--color-mint", [BLACK], ["--color-ink"], PRESS],
+];
+const thin = [];
+let least = Infinity;
+let glassPairs = 0;
+const measure = (name, share, colour, grounds, words, wordsName, press) => {
+  for (const ground of grounds) {
+    for (const tint of press ? [null, press] : [null]) {
+      const glass = over(colour, share, ground);
+      const at = tint ? rgb(tint[0]).map((c, i) => c * tint[1] + glass[i] * (1 - tint[1])) : glass;
+      const r = between(rgb(words), at);
+      glassPairs++;
+      least = Math.min(least, r);
+      if (process.argv.includes("--glass")) console.log(`${name.padEnd(30)} ${wordsName.padEnd(18)} ${lum(ground) > 0.5 ? "over white" : "over dark "} ${tint ? "pressed" : "at rest"} ${r.toFixed(2)}`);
+      if (r < 4.5) thin.push(`${name} at ${Math.round(share * 100)}%: ${wordsName} over ${lum(ground) > 0.5 ? "white" : "black"}${tint ? ", pressed," : ""} is ${r.toFixed(2)}:1`);
+    }
+  }
+};
+for (const [name, colour, grounds, words, press] of GLASS) {
+  const share = shareOf(name);
+  if (share === undefined) thin.push(`no "--exhbt-glass-${name}": "..%" in ${themePath}`);
+  else for (const w of words) measure(`glass-${name}`, share, value(colour), grounds, value(w), w, press);
+}
+const { ALL_THEMES } = await tsImport("../lib/portfolio-themes.ts", import.meta.url);
+for (const look of ALL_THEMES) {
+  const { card, well, ink, soft } = look.palette;
+  for (const [name, words] of [
+    ["look-clear", { ink }],
+    ["look-bar", { ink, soft }],
+    ["look-panel", { ink, soft }],
+  ]) {
+    const share = shareOf(name);
+    if (share === undefined) thin.push(`no "--exhbt-glass-${name}": "..%" in ${themePath}`);
+    // A portfolio's glass is tinted from its card, an exhbt's from its well.
+    else for (const [ground, colour] of Object.entries({ card, well })) for (const [w, hex] of Object.entries(words)) measure(`${look.id} ${name} on its ${ground}`, share, colour, [BLACK, PAPER], hex, w, [ink, 0.1]);
+  }
+}
+if (thin.length) {
+  console.error("Token check failed: words on glass are under 4.5:1 over the worst thing that can pass under it (decision 0043).\n");
+  for (const p of new Set(thin)) console.error(`  ${p}`);
+  console.error("\nMake the glass thicker (themes/exhbt/exhbtTheme.ts, GLASS, then `npm run theme`), or keep those words off it.");
+  process.exit(1);
+}
+console.log(`token check ok (${PAIRS.length} colours match; ${CONTRAST.length} pairs keep their contrast; words on glass are ${least.toFixed(2)}:1 or better in ${glassPairs} worst cases)`);

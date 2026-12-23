@@ -76,6 +76,8 @@ export function MatchPrompt() {
   // Closing the modal dialog restores the focus to where it was (the sheet); its close event moves on to the next prompt.
   const leave = () => (dialog.current?.open ? dialog.current.close() : next());
   const Box = (modal ? "dialog" : "section") as "section";
+  // Over the page it is glass, as the page passes under it; opened over a sheet it is a dialog, and solid (decision 0043).
+  const ground = modal ? "m-0 top-auto border border-line bg-surface text-ink shadow-pack" : "glass-panel";
   const box = (modal ? { ref: dialog, onClose: next } : {}) as Record<string, never>;
 
   return (
@@ -86,7 +88,7 @@ export function MatchPrompt() {
           {...box}
           aria-labelledby="match-title"
           data-testid="match-prompt"
-          className={`fixed inset-x-4 bottom-4 z-40 rounded-[16px] border border-line bg-surface p-5 shadow-pack sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[26rem]${modal ? " m-0 top-auto text-ink" : ""}`}
+          className={`fixed inset-x-4 bottom-4 z-40 rounded-[16px] p-5 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[26rem] ${ground}`}
         >
           {step === "ask" && (
             <>

@@ -75,26 +75,41 @@ const BASELINE = {
   // question's plus turning to a cross (five transitions); the trust ticks' fill (.tick-in, which nothing turns on
   // yet) and its keyframes; the waiting bar's keyframes (used by the roadmap's waiting screens below). Then Home's
   // looks melting (decision 0035): the melt's parts, the old look's fade and its keyframes, and its reduced-motion guard.
+  // Then decision 0043. Opening a menu or a pop-up: its layer grows (animation-name, glass-grow) while the glass in it
+  // fades in (glass-fade). Pointing at a button: the light under the pointer comes and goes (a transition, its delay and
+  // its quicker press), and an icon moves the way it points (a transition). Doing what a button says: its tick is drawn
+  // (tick-drawn). The lights and icons are only written for no-preference; the rest stops with the page's own guard.
+  // Choosing a look: the marketing bar and the dock of looks have names of their own, so the browser draws them, still,
+  // over the melt (their group, new and old parts below; the names are in shell.css and here, while the melt runs).
   "app/globals.css": {
     "@keyframes indeterminate": 1,
     "@keyframes tick-in": 1,
-    animation: 2,
-    transition: 5,
+    "@keyframes glass-grow": 1,
+    "@keyframes glass-fade": 1,
+    "@keyframes tick-drawn": 1,
+    animation: 4,
+    "animation-name": 1,
+    transition: 7,
+    "transition-delay": 1,
+    "transition-duration": 1,
+    "view-transition-name": 1,
     "::view-transition": 1,
-    "::view-transition-group": 2,
+    "::view-transition-group": 5,
     "::view-transition-image-pair": 1,
-    "::view-transition-old": 2,
-    "::view-transition-new": 2,
+    "::view-transition-old": 4,
+    "::view-transition-new": 4,
     "@keyframes home-look-off": 1,
   },
   // Home's looks melt (decision 0035): the page in the frame is named while it melts, if the browser can and
   // reduced motion is not asked for.
   "components/home/LookPreview.tsx": { startViewTransition: 2, viewTransitionName: 1 },
+  "components/site/shell.css": { "view-transition-name": 1 },
   // Your shape on the skill radar travels when Now or After is pressed (decision 0035): a copy over the real shape,
   // with SVG's own animation, never drawn under reduced motion.
   "components/charts/SkillRadar.tsx": { "<animate>": 1, "beginElement()": 1 },
-  // The Button's hover and press move only what --exhbt-button-moves names.
-  "themes/exhbt/exhbtTheme.ts": { "transitionProperty:": 1 },
+  // The Button's hover and press move only what --exhbt-button-moves names. A press goes down in 90ms and springs back
+  // (decision 0043): a list of times and curves at rest, and another while it is pressed.
+  "themes/exhbt/exhbtTheme.ts": { "transitionProperty:": 1, "transitionDuration:": 2, "transitionTimingFunction:": 2 },
   // Add an exhbt: a way or a layout lifts on a longer shadow under the pointer and goes down onto the button's shadow
   // where it is when pressed, by mouse or by finger (one transition); a part of the drafting picture fills as it is
   // drafted.
