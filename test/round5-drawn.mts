@@ -11,7 +11,7 @@ import { layout, type Checked, type Laid } from "../draw";
 import { fill, guess } from "../draw/text";
 import { covered, faults, linesOf, smudged, wordsOf, type Word } from "./clear";
 import { LOOKS } from "./looks";
-import { made, SMALL } from "./made";
+import { dates, dice, fact, gap, group, made, num, recipe, rows, says, SMALL } from "./made";
 import { fromRows, type Ans } from "./made-rows";
 import { end, is } from "./ok";
 import { KINDS, roll } from "./random";
@@ -259,6 +259,38 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
   is(`no date lies under the handle of an opened window (${windows})`, windows > 5 && !under.length, under.slice(0, 5).join("\n     "));
   for (let s = 1; s <= 16; s++) for (const w of [320, 340, 640, 720]) { const L = at(roll("small shares", s)!, w); for (const q of L.svg.matchAll(/<circle class="gx-open"[^>]* r="([\d.]+)"/g)) if (Number(q[1]) > 9) thick.push(`shares ${s} at ${w}: a dot ${2 * Number(q[1])} wide`); }
   is("a person's dot in a share is never a blob", !thick.length, [...new Set(thick)].slice(0, 5).join("\n     "));
+}
+
+/* ---------------- a gap, a jump and a name ---------------- */
+{
+  const q = dice(907), each = <T,>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i)), mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length, leads = (L: Laid) => linesOf(L.svg).filter((p) => /gx-lead/.test(p.cls)).flatMap((p) => p.at), text1 = (g: Checked) => fill(g.recipe.note!, g.recipe);
+  // Two averages that hardly differ: the words stand between the two rows, with no line to any one reading.
+  const H = ["Quiet hall", "Loud hall"], soup = each(80, (i) => 312 + (i < 40 ? 0 : 3) + q.bell() * 38), A = rows(num("Soup", soup, 0, "g"), group("Hall", soup.map((_, i) => H[i < 40 ? 0 : 1]!), H)), apart = mean(A.cols[0]!.v!.slice(40) as number[]) - mean(A.cols[0]!.v!.slice(0, 40) as number[]);
+  const between: Checked = { data: A, recipe: recipe({ form: "nothing", y: ["Soup"], by: "Hall", centre: "mean", title: "Noise made no difference to how much soup people ate", mark: "F1", note: "{F1} g apart", names: { Soup: "Soup eaten, g", Hall: "Hall", row: "diner" }, facts: [gap("F1", ["Soup", "Hall"], apart, String(Math.round(Math.abs(apart)))), fact(A, "F2", "mean", "Soup", `Hall = ${H[0]}`, { dp: 0 }), fact(A, "F3", "mean", "Soup", `Hall = ${H[1]}`, { dp: 0 })] }) }, loose: string[] = [];
+  for (const w of [320, 340, 390, 640, 720]) LOOKS.forEach(({ name }, k) => { const L = at(between, w, k), b = phrase(words(L, k), text1(between)), of = (n: number) => [...L.hits.x.keys()].filter((i) => (i < 40 ? 0 : 1) === n).map((i) => L.hits.y[i]!); if (leads(L).length) loose.push(`${w} in ${name}: a line joins it to a reading`); if (!b) loose.push(`${w} in ${name}: not on the picture`); else if (b.y + b.h < Math.min(...of(0)) || b.y > Math.max(...of(1))) loose.push(`${w} in ${name}: at ${Math.round(b.y)}, outside the two rows`); });
+  is("the words for a gap between two averages stand between them, joined to no one reading", !loose.length, loose.slice(0, 5).join("\n     "));
+  // Two lines through time. A gap between them is joined after the change; a change along one of them at that line's end.
+  const T1 = ["Lanes later", "Lanes now"], Q = each(16, (i) => new Date(Date.UTC(2019, i * 3, 1)).toISOString().slice(0, 10)), c = Q.flatMap((t, i) => each(12, (j) => ({ t, g: T1[j % 2]!, v: 61 + (j % 2 ? -5 : 0) + (i > 7 && j % 2 ? 2 : 0) + Math.sin(i) * 3 + q.bell() * 6 }))), B = rows(num("Rides", c.map((r) => r.v), 0), dates("Quarter", c.map((r) => r.t)), group("Town", c.map((r) => r.g), T1)), since = Date.UTC(2021, 0, 1) / 864e5;
+  const through = (f: ReturnType<typeof gap>, note: string): Checked => ({ data: B, recipe: recipe({ form: "time", x: "Quarter", y: ["Rides"], by: "Town", centre: "mean", title: "Cycle lanes made no clear difference yet", mark: "F1", note, strong: T1[1]!, guide: { kind: "level", at: "S1", axis: "x", name: "Lanes open" }, names: { Rides: "Rides past the counter each hour", Quarter: "Quarter", Town: "Town", row: "count" }, facts: [f], stated: [says("S1", "2021", since)] }) });
+  const gap1 = through(gap("F1", ["Rides", "Town"], 1.4, "1.4", undefined, `Town = ${T1[1]}`), "{F1} rides, too few to call"), along = through(gap("F1", ["Rides", "Town", "Quarter"], 2.1, "2.1", undefined, `Town = ${T1[1]}`), "{F1} rides more than at the start"), astray: string[] = [];
+  for (const w of [340, 390, 640, 720]) LOOKS.slice(0, 8).forEach(({ name }, k) => { for (const [g, end1] of [[gap1, false], [along, true]] as const) {
+    const L = at(g, w, k), T = words(L, k), b = phrase(T, text1(g)), runs = linesOf(L.svg).filter((p) => /gx-run/.test(p.cls)).map((p) => p.at), bar = linesOf(L.svg).filter((p) => /gx-guide/.test(p.cls)).flatMap((p) => p.at)[0]![0], tag = `${end1 ? "a change" : "a gap"} at ${w} in ${name}`; if (!b) { if (w > 480 || !flat(L.said.join(" ")).includes(flat(`${T1[1]}: ${text1(g)}`))) astray.push(`${tag}: neither on the picture nor under it by its line's name`); continue; }
+    const own = leads(L).map((s) => [s[2], s[3]] as const).filter(([x, y]) => runs.some((r) => r.some((s) => Math.min(Math.hypot(s[0] - x, s[1] - y), Math.hypot(s[2] - x, s[3] - y)) < 9)));
+    const near = (x: number, y: number) => off(b, x, y) < 26 || own.some(([a, c]) => Math.hypot(a - x, c - y) < 9), last = runs.map((r) => r.at(-1)!), pts = runs.flat().filter((s) => s[2] > bar + 1);
+    if (end1 ? !last.some((s) => near(s[2], s[3])) : !pts.some((s) => near(s[2], s[3]))) astray.push(`${tag}: it stands ${Math.round(Math.min(...(end1 ? last : pts).map((s) => off(b, s[2], s[3]))))} px off with no line`);
+    if (!end1 && own.some(([x]) => x < bar - 1)) astray.push(`${tag}: its line ends before the change`);
+  } });
+  is("a gap between two lines is joined after the change, and a change along one line at that line's end", !astray.length, `${astray.length}: ${astray.slice(0, 5).join("\n     ")}`);
+  // A jump with an upright line across its middle: the words join it from their own side of the line.
+  const D = each(14, (i) => i * 20), s = D.flatMap((d) => each(9, () => ({ d, v: 0.9 - (d % 141) * 0.004 + (d > 130 ? 0.05 : 0) + q.bell() * 0.07 }))), C = rows(num("Speed", s.map((r) => r.v), 2, "m/s"), num("Distance", s.map((r) => r.d), 0, "m")), v = (d: number) => mean(C.cols[0]!.v!.filter((_, i) => s[i]!.d === d) as number[]) / 100;
+  const jump: Checked = { data: C, recipe: recipe({ form: "cloud", x: "Distance", y: ["Speed"], centre: "mean", title: "The stream slowed along its length, then sped up at the weir", mark: "F1", note: "{F1} faster just past the weir", guide: { kind: "level", at: "S1", axis: "x", name: "Weir" }, names: { Speed: "Speed of the water, m/s", Distance: "Distance downstream, m", row: "reading" }, facts: [gap("F1", ["Speed", "Distance"], v(160) - v(140), `${(v(160) - v(140)).toFixed(2)} m/s`, undefined, "Distance >= 140 and Distance <= 160"), fact(C, "F2", "mean", "Speed", "Distance = 140", { dp: 2, extra: ["Distance"] }), fact(C, "F3", "mean", "Speed", "Distance = 160", { dp: 2, extra: ["Distance"] })], stated: [says("S1", "150 m", 150)] }) }, over: string[] = [];
+  for (const w of [340, 390, 640, 720]) LOOKS.forEach(({ name }, k) => { const L = at(jump, w, k), b = phrase(words(L, k), text1(jump)), bars = linesOf(L.svg).filter((p) => /gx-guide/.test(p.cls)).flatMap((p) => p.at); if (!b) { over.push(`${w} in ${name}: not on the picture`); return; } if (!bars.length) over.push(`${w} in ${name}: no upright line`); for (const a of leads(L)) if (bars.some((c) => Math.min(a[0], a[2]) < c[0] - 0.6 && Math.max(a[0], a[2]) > c[0] + 0.6)) over.push(`${w} in ${name}: its line crosses the weir`); });
+  is("the words for a jump never reach across the upright line that stands in it", !over.length, `${over.length}: ${over.slice(0, 5).join("\n     ")}`);
+  // In the plot every mark is a reading. A name stands by a mark of its own, with no mark beside itself.
+  const extra: string[] = []; let named1 = 0; const drawn1 = (svg: string) => [...svg.matchAll(/<path id="[^"]*" d="([^"]*)"/g)].flatMap((m) => [...m[1]!.matchAll(/M(-?[\d.]+) (-?[\d.]+)h\.01/g)].map((p) => [Number(p[1]), Number(p[2])] as const));
+  const look = (tag: string, g: Checked) => { for (const w of [340, 720]) { const L = at(g, w), grid = linesOf(L.svg).filter((p) => /gx-grid/.test(p.cls)).flatMap((p) => p.at).flatMap((p) => [p[1], p[3]]); if (!grid.length) continue; const [t, f] = [Math.min(...grid) - 1, Math.max(...grid) + 1], T = words(L).filter((q) => /gx-b/.test(q.cls)); named1 += T.length; for (const [x, y] of drawn1(L.svg)) if (y > t && y < f && !L.hits.x.some((a, i) => Math.abs(a - x) < 1.2 && Math.abs(L.hits.y[i]! - y) < 1.2) && T.some((q) => x < q.x && q.x - x < 16 && Math.abs(q.y + q.h / 2 - y) < 9)) extra.push(`${tag} at ${w}: a mark at ${Math.round(x)},${Math.round(y)} is no reading`); } };
+  for (const kind of KINDS.filter((k) => /field|cloud|time|weeks|sides/.test(k))) for (let n = 1; n <= 12; n++) { const g = roll(kind, n); if (g) look(`${kind} ${n}`, g); } for (const [id, g] of Object.entries(G)) if (/^(?:cloud|time|shares)$/.test(g.recipe.form)) look(id, g);
+  is(`no name in a plot has a mark beside it that could be read as one more reading (${named1})`, named1 > 200 && !extra.length, `${extra.length}: ${extra.slice(0, 5).join("\n     ")}`);
 }
 
 /* ---------------- what the themes showed ---------------- */
