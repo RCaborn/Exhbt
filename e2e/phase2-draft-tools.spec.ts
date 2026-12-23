@@ -4,8 +4,9 @@ import { ENTITLEMENTS } from "../lib/entitlements";
 import { emptyDoc, text, type ExhbtDoc, type RichText } from "../lib/exhbt/blocks";
 import { aiVersionOf, blockValue, replaceBlock, sameBlock } from "../lib/exhbt/draft-blocks";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
-import { DRAFT_WITH_AI, startBlank } from "./add-exhbt";
+import { BUILD_IT_YOURSELF, DRAFT_WITH_AI, startBlank } from "./add-exhbt";
 import { backToAiVersion, cardMenuButton, chooseLayout, closeRewrite, DRAFT_PROJECT as PROJECT, draftAndOpen, findingsField, openCardMenu, openWithTeamStrip, previewArticle, revealCardMenu, rewritesLeft, signInToDraft, startRewrite, waitForSaved } from "./editor";
+import { buildAhead, NO_ONES_ID } from "./helpers";
 import { freshName, READY } from "./page-editor";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -15,6 +16,13 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 // labelled placeholder (lib/ai/exhbt-draft.ts, lib/ai/exhbt-rewrite.ts).
 
 const FREE_REWRITES = ENTITLEMENTS.free.blockRegenerations;
+
+// The pages and routes these tests press their way to, built first: a route built while a press waits for it reloads the page
+// that was pressed (next dev only), and "started from scratch" then waited for the editor until its time ran out.
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(600_000);
+  await buildAhead(request, [DRAFT_WITH_AI, "/api/files/upload-url", "/api/exhbts/draft", "/exhbts", BUILD_IT_YOURSELF, `/exhbts/${NO_ONES_ID}/edit`]);
+});
 
 test.describe("Block helpers", () => {
   /** The findings block is the findings section (decision 0015). */

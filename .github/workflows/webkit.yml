@@ -75,7 +75,13 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps webkit
       # It stops itself after 45 minutes, inside the job's 52, so a slow run still writes its report and its summary.
-      - run: npx playwright test ${{ matrix.projects }} --shard=${{ matrix.shard }}/${{ matrix.of }} --reporter=list,github,html,json --global-timeout=2700000
+      # The dev server's heap is sized as ci.yml sizes it, for the reasons given there. Until 23 Dec 2026 it had next dev's half
+      # of the machine, and in run 51239241537 the server of a safari group died of "heap out of memory" with 18 tests to go.
+      - run: |
+          total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
+          heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
+          echo "This runner has ${total} MB of memory and $(nproc) CPUs; the dev server's heap may grow to ${heap} MB."
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test ${{ matrix.projects }} --shard=${{ matrix.shard }}/${{ matrix.of }} --reporter=list,github,html,json --global-timeout=2700000
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/webkit.json
           PLAYWRIGHT_HTML_OPEN: never
