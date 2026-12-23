@@ -1,0 +1,281 @@
+import { apart, type Apart } from "./behind";
+import { settle, type Settled } from "./card";
+import { choose, finish, type Miss } from "./check";
+import type { View } from "./choose";
+import type { Checked } from "./draw";
+import { match } from "./draw/slice";
+import { factsOf, whereOf, type Cond, type F } from "./facts";
+import { stretches } from "./likeness";
+import { plainNumber, round, withUnit } from "./num";
+import type { Behind, Cell, Copied, Plan, Split, Stat } from "./plan";
+import type { Material } from "./read-all";
+import { many } from "./reader";
+import { FORM_RULES, PLOT_LIMITS, RecipeSchema, type FactKind, type Pick, type Recipe } from "./recipe";
+import { has, type Col, type Table } from "./table";
+import { nullWords } from "./text";
+import { heading, listed, lostRows, onlySaid, rowsSaid, type Rows } from "./undrawn";
+
+/**
+ * Every measurement behind the copied numbers, with those numbers marked and printed on it. The readings go into a table
+ * of their own under the write-up's names, today's checks make the recipe, and each copied number is worked out once more
+ * from the rows that are drawn. A picture that can't give one back isn't drawn at all.
+ */
+export type Deep = {
+  every: Checked | null;
+  /** Which of the two the page shows first, and why: for the log. */
+  show: "every" | "plain"; why: string;
+  misses: Miss[];
+};
+export function every(copied: Copied, behind: Behind, material: Material): Checked | null { return deep(copied, behind, material).every; }
+
+/** The most groups with their averages printed, lines side by side, stretches with a level line, points along a scale, and cases drawn one by one; and the fewest pairs a cloud of them is worth. */
+export const MOST = { groups: 8, lines: 5, stretches: 4, points: 24, cases: 200, pairs: 20 } as const;
+
+/* ---------------- the table of readings, under the write-up's names ---------------- */
+
+/** One copied number on the new table: which it is, its slice, and how many readings it was worked out from. */
+type Mine = { i: number; j: number; kind: FactKind; cols: string[]; conds: Cond[]; n: number; /** Not an average of the marks as drawn. */ own?: true };
+type Built = {
+  t: Table; v: View; facts: Mine[];
+  parts?: { part: string; whole: string }[]; pairs?: { diff: string; a: string; b: string }[];
+  /** The copied numbers drawn as level lines, in order. */
+  steps?: number[];
+  guide?: Recipe["guide"];
+  /** Rows picked out by code, and the words that say what they are. */
+  aside?: { conds: Cond[]; text: string; n: number };
+  notes?: string[]; names?: Record<string, string>;
+};
+type Ask = {
+  c: Copied; b: Behind; s: Apart; m: Material; rows: number; names: number;
+  /** What each new column is really called, where its name had to be cut or changed to stand in a slice. */
+  full: Record<string, string>;
+  Y: string; G: string; unit?: string; scale: number;
+} & Rows;
+const numbers = (name: string, v: number[], unit: string | undefined, dp: number, more: Partial<Col> = {}): Col => ({ name, short: name, say: name, type: "number", ...(unit ? { unit } : {}), dp, raw: v.map((q) => (Number.isNaN(q) ? "" : String(q))), num: Float64Array.from(v), gaps: v.filter((q) => Number.isNaN(q)).length, ...more });
+const groupsOf = (name: string, levels: string[], lv: number[], more: Partial<Col> = {}): Col => ({ name, short: name, say: name, type: "group", dp: 0, raw: lv.map((k) => levels[k] ?? ""), levels, lv: Int16Array.from(lv), gaps: lv.filter((k) => k < 0).length, ...more });
+const tableOf = (from: Table, n: number, cols: Col[], rowName: string): Table => ({ id: "T1", from: from.from, n, cols, left: [], keep: new Uint8Array(n).fill(1), notes: [], rowName, rowSaid: true, made: true });
+const view = (form: View["form"], y: string[], more: Partial<View> = {}): View => ({ form, table: "T1", y, only: [], score: 1, ...more });
+/** The scale a column runs along, with its own kind kept: a date stays a date. */
+const alongOf = (name: string, from: Col, rows: number[]): Col => ({ ...numbers(name, rows.map((i) => from.num![i]!), from.unit, from.dp), type: from.type === "date" || from.type === "order" ? from.type : "number", ...(from.grain ? { grain: from.grain } : {}) });
+
+const cap = (s: string) => (/^[a-z][A-Z]/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1)), low = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+const dpOf = (c: Copied) => Math.max(0, ...c.rows.flatMap((r) => r.cells.map((q) => q?.dp ?? 0)));
+/** Decimals enough to hold these values, and no more than two past what the write-up prints. */
+function places(v: number[], printed: number): number { for (let d = 0; d < printed + 2; d++) { const f = 10 ** d; if (v.every((q) => Number.isNaN(q) || Math.abs(q * f - Math.round(q * f)) < 1e-6 * Math.max(1, Math.abs(q * f)))) return d; } return printed + 2; }
+/** What one reading measures: each dot is one cube's strength, and only the line through them is a mean. */
+const reading = (measure: string) => cap(measure.replace(/^(?:the )?(?:mean|average|avg\.?|median|typical|total)\s+(?=\S)/i, "").trim() || measure);
+/** A name that can stand in a slice: no signs in it, cut where a word ends, and nothing else called the same. The whole of it goes on the page. */
+function called(a: Ask, want: string, taken: string[]): string {
+  const said = want.replace(/\s+/g, " ").trim() || "Value"; let s = said.replace(/[<>=!{}]/g, " ").replace(/\s+/g, " ").trim();
+  if (s.length > PLOT_LIMITS.nameChars) s = s.slice(0, PLOT_LIMITS.nameChars + 1).replace(/\s+\S*$/, "").replace(/(?:[\s,]+(?:a|an|the|of|from|to|in|on|at|by|for|and|or|per|with))+$/i, "").slice(0, PLOT_LIMITS.nameChars);
+  const clash = (n: string) => taken.some((t) => t.toLowerCase() === n.toLowerCase() || t.toLowerCase().includes(` and ${n.toLowerCase()}`)); let n = s; for (let k = 2; clash(n) && k < 99; k++) n = `${s.slice(0, PLOT_LIMITS.nameChars - 3)} ${k}`;
+  if (n !== said) a.full[n] = said; return n;
+}
+const KIND: Partial<Record<Stat, FactKind>> = { mean: "mean", median: "median", p95: "p95", highest: "max", lowest: "min" };
+const written = (c: Cell, unit?: string) => `${c.bound === "<" || c.bound === ">" ? c.bound : ""}${withUnit(plainNumber(c.v, c.dp), unit)}${c.bound === "+" ? "+" : ""}`;
+
+/** The column a set of stretches is cut from, and where each begins and ends. */
+function run(split: Split | undefined, t: Table): { x: Col; at: [number, number][] } | null {
+  if (!split || split.kind !== "ranges" && split.kind !== "levels") return null; const g = t.cols.find((c) => c.name === split.col)!; if (split.kind === "ranges") return g?.num ? { x: g, at: split.ranges } : null;
+  const x = g?.spans && t.cols.find((c) => c.name === g.spans!.on); if (!x?.num || !g.lv) return null;
+  const at = split.levels.map((l): [number, number] => { const k = g.levels!.indexOf(l); let lo = Infinity, hi = -Infinity; for (let i = 0; i < t.n; i++) if (g.lv![i] === k && has(x, i)) { lo = Math.min(lo, x.num![i]!); hi = Math.max(hi, x.num![i]!); } return [lo, hi]; });
+  return at.every(([lo, hi]) => lo <= hi) ? { x, at } : null;
+}
+/** A stretch as the rows between its first reading and its last, in the grammar of a slice. */
+const between = (X: string, x: Col, rows: number[]): string => { const v = rows.map((i) => x.num![i]!), say = (n: number) => (x.type === "date" ? new Date(Math.floor(n) * 864e5).toISOString().slice(0, 10) : String(n)); return `${X} >= ${say(Math.min(...v))} and ${X} <= ${say(Math.max(...v))}`; };
+
+/* ---------------- the pictures ---------------- */
+
+/** Statistics of the same readings: how they spread, with the copied ones marked. */
+function spread(a: Ask): Built | null {
+  const split = a.b.rows?.kind === "stats" ? a.b.rows : a.b.across?.kind === "stats" ? a.b.across : null; if (!split) return null; const down = split === a.b.rows, sets = down ? a.names : a.rows, other = down ? a.c.across.map((q) => q.name) : a.c.rows.map((r) => r.name); if (sets < 2 || sets > 3) return null;
+  const first = Array.from({ length: sets }, (_, g) => a.s.cells.find((q) => (down ? q.j : q.i) === g)!); if (first.some((q) => !q?.y?.num)) return null;
+  const v = first.flatMap((q) => q.rows.map((r) => q.y!.num![r]! * a.scale)), G = called(a, down || !a.c.rowIs ? "Set" : a.G, [a.Y, ...other]), marked = a.s.cells.filter((q) => KIND[q.stat] && a.c.rows[q.i]!.cells[q.j]), rest = [...new Set(a.s.cells.filter((q) => !KIND[q.stat]).map((q) => (down ? a.c.rows[q.i]!.name : a.c.across[q.j]!.name)))];
+  return { t: tableOf(a.s.t, v.length, [groupsOf(G, other, first.flatMap((q, g) => q.rows.map(() => g))), numbers(a.Y, v, a.unit, places(v, dpOf(a.c)))], a.row), v: view("spreads", [a.Y], { by: G }), ...(rest.length ? { notes: [`Not marked: ${listed(rest)}.`] } : {}),
+    facts: marked.map((q) => ({ i: q.i, j: q.j, kind: KIND[q.stat]!, cols: [a.Y, G], conds: [{ col: G, op: "=", value: other[down ? q.j : q.i]! }], n: q.rows.length })) };
+}
+
+/** The same people or things measured twice: one against the other, with the line of no difference, and each one's own difference under it. */
+function twice(a: Ask): Built | null {
+  const [p, q] = a.s.cells; if (a.rows * a.names !== 2 || !a.b.both || a.b.stat !== "mean" || !p?.y?.num || !q?.y?.num || p.rows.length < MOST.pairs || p.rows.some((r, k) => r !== q.rows[k])) return null;
+  const at = [p, q].map((c) => c.rows.map((r) => c.y!.num![r]! * a.scale)) as [number[], number[]], name = [p, q].map((c) => (a.names === 1 ? a.c.rows[c.i]!.name : a.c.across[c.j]!.name)), kinds = new Set(at[1]).size; if (kinds <= 24 && p.rows.length >= 2.5 * kinds) return null;
+  const mean = [p, q].map((c) => written(a.c.rows[c.i]!.cells[c.j]!, a.unit)), Y = called(a, name[0]!, []), X = called(a, name[1]!, [Y]), cols = [Y, X].map((n, k) => numbers(n, at[k]!, a.unit, places(at[k]!, dpOf(a.c)))), axis = (k: number) => `${name[k]} (average ${mean[k]})`;
+  return { t: tableOf(a.s.t, p.rows.length, cols, a.thing), v: view("cloud", [Y], { x: X }), guide: { kind: "same" }, names: { [Y]: axis(0), [X]: axis(1), measure: a.Y },
+    facts: [Y, X].map((n, k) => ({ i: [p, q][k]!.i, j: [p, q][k]!.j, kind: "mean" as const, cols: [n], conds: [], n: p.rows.length })) };
+}
+
+/** Part of a whole: each one a dot, filled or open. */
+function cases(a: Ask): Built | null {
+  if (a.b.stat !== "share" || !a.b.yes || a.c.kind !== "shares") return null; const S = a.s.t, q = S.cols.find((c) => c.name === a.b.y[0]), of = a.s.cells.filter((x) => x.j === 1), yes = (i: number) => a.b.yes!.includes(q!.levels![q!.lv![i]!]!); if (!q?.levels || !q.lv || of.length !== a.rows || a.rows < 2 || a.rows > MOST.groups) return null;
+  // Of all the yeses: each group's own are filled, and everybody else's are open.
+  const part = (i: number) => a.s.cells.find((z) => z.i === i && z.j === 0)!.rows, all = a.b.ofYes ? of.flatMap((x) => part(x.i)) : [], filled = of.map((x) => { if (!a.b.ofYes) return x.rows.map(yes); const own = new Set(part(x.i)); return all.map((i) => own.has(i)); }), n = filled.reduce((s, r) => s + r.length, 0);
+  if (n > MOST.cases || of.some((x, k) => filled[k]!.length !== a.c.rows[x.i]!.cells[1]?.v)) return null;
+  const names = a.c.rows.map((r) => r.name), P = called(a, a.c.across[0]!.name, names), G = called(a, a.G, [P, ...names]), side = filled.map((r) => [...r].sort((x, y) => Number(y) - Number(x)));
+  return { t: tableOf(S, n, [groupsOf(G, names, side.flatMap((r, g) => r.map(() => g))), groupsOf(P, ["No", "Yes"], side.flatMap((r) => r.map(Number)))], a.row), v: view("shares", [P], { x: G }),
+    facts: names.map((name, i) => ({ i, j: 0, kind: "count", cols: [P, G], conds: [{ col: G, op: "=", value: name }, { col: P, op: "=", value: "Yes" }], n: filled[i]!.length })) };
+}
+
+/** Totals by stage through time: each row's own share, with the stages' as level lines. */
+function weeks(a: Ask): Built | null {
+  if (a.b.stat !== "share" || a.b.yes || a.b.y.length !== 2 || a.c.kind !== "shares") return null; const S = a.s.t, r = run(a.b.rows, S), [p, w] = a.b.y.map((n) => S.cols.find((c) => c.name === n)), of = a.s.cells.filter((q) => q.j === 1);
+  if (!r || a.rows > MOST.stretches || !p?.num || !w?.num) return null; const names = a.c.rows.map((q) => q.name), at = of.flatMap((q) => q.rows.map((i) => ({ i, k: q.i }))).filter((q) => has(r.x, q.i)).sort((f, g) => r.x.num![f.i]! - r.x.num![g.i]!), idx = at.map((q) => q.i); if (new Set(idx.map((i) => r.x.num![i])).size <= MOST.groups) return null;
+  const P = called(a, a.c.across[0]!.name, names), W = called(a, a.c.across[1]!.name, [P, ...names]), X = called(a, heading(S, r.x), [P, W, ...names]), T = called(a, a.G, [P, W, X, ...names]), x = alongOf(X, r.x, idx);
+  return { t: tableOf(S, at.length, [{ ...x, type: x.type === "date" ? "date" : "order" }, numbers(P, idx.map((i) => p.num![i]!), undefined, 0), numbers(W, idx.map((i) => w.num![i]!), undefined, 0), groupsOf(T, names, at.map((q) => q.k), { ordered: true, made: "the write-up's own stretches", spans: { on: X, where: names.map((_, k) => between(X, r.x, at.filter((q) => q.k === k).map((q) => q.i))) } })], a.row),
+    v: view("shares", [P, W], { x: X, stage: T }), parts: [{ part: P, whole: W }], steps: names.map((_, k) => k), facts: names.map((name, i) => ({ i, j: 0, kind: "share", cols: [P, W, T], conds: [{ col: T, op: "=", value: name }], n: of[i]!.rows.length })) };
+}
+
+/** Readings in columns along a measured scale, with their averages joined: a line for each thing compared. */
+function columns(a: Ask): Built | null {
+  const kind = KIND[a.b.stat]; if (a.rows > MOST.lines && a.names > 1 || kind !== "mean" && kind !== "median") return null;
+  // Rows that are stretches of a scale run along it as well as names across do.
+  const flat = a.names === 1, side: { name: string; at?: number }[] = flat ? a.c.rows.map((r) => ({ name: r.name })) : a.c.across, sp = side.every((x) => x.at !== undefined) ? null : stretches(side.map((x) => x.name)), on = run(flat ? a.b.rows : a.b.across, a.s.t);
+  if (side.length < 3 || side.length > MOST.points || (sp || on) && side.length <= MOST.stretches && (flat || a.rows === 1)) return null;
+  const at = side.map((x, k) => x.at ?? (sp && Number.isFinite(sp.at[k]!.lo + sp.at[k]!.hi) ? (sp.at[k]!.lo + sp.at[k]!.hi) / 2 : on ? (on.at[k]![0] + on.at[k]![1]) / 2 : NaN)); if (at.some(Number.isNaN) || new Set(at).size < at.length) return null;
+  const cells = a.s.cells.filter((x) => x.y?.num && x.rows.length), n = cells.reduce((s, x) => s + x.rows.length, 0), lines = flat ? 1 : a.rows, spot = (x: Apart["cells"][number]) => at[flat ? x.i : x.j]!; if (n < side.length * 2.5) return null;
+  const v = cells.flatMap((x) => x.rows.map((r) => x.y!.num![r]! * a.scale)), names = a.c.rows.map((r) => r.name), X = called(a, a.c.acrossName ?? (on ? heading(a.s.t, on.x) : a.G), [a.Y, ...names]), G = called(a, a.G, [a.Y, X, ...names]);
+  const t = tableOf(a.s.t, n, [numbers(X, cells.flatMap((x) => x.rows.map(() => spot(x))), a.c.acrossUnit ?? (flat ? on?.x.unit : undefined), places(at, 2)), numbers(a.Y, v, a.unit, places(v, dpOf(a.c))), ...(lines > 1 ? [groupsOf(G, names, cells.flatMap((q) => q.rows.map(() => q.i)))] : [])], a.row);
+  return { t, v: view("cloud", [a.Y], { x: X, ...(lines > 1 ? { by: G } : {}) }), ...(sp || on ? { notes: ["Each reading stands at the middle of its stretch."] } : {}),
+    facts: cells.filter((q) => a.c.rows[q.i]!.cells[q.j]).map((q) => ({ i: q.i, j: q.j, kind, cols: [a.Y, ...(lines > 1 ? [G] : []), X], conds: [...(lines > 1 ? [{ col: G, op: "=" as const, value: names[q.i]! }] : []), { col: X, op: "=" as const, value: String(spot(q)) }], n: q.rows.length })) };
+}
+
+/** Every reading along the column the stretches are cut from, with each stretch's average as a level line over it. */
+function along(a: Ask): Built | null {
+  const rate = a.b.stat === "rate", kind = rate ? "mean" : KIND[a.b.stat]; if (kind !== "mean" && kind !== "median") return null;
+  // Where the rows are parts of the file, the one the finding is about gives the lines.
+  const lead = a.b.each ? Math.max(0, a.c.strong.length ? a.c.rows.findIndex((r) => r.name === a.c.strong[0]) : a.rows - 1) : 0, down = !a.b.each && a.names === 1, names = down ? a.c.rows.map((r) => r.name) : a.c.across.map((q) => q.name), S = a.s.t, r = run(down ? a.b.rows : a.b.across, S);
+  if (!r || names.length < 2 || names.length > MOST.stretches || !down && !a.b.each && a.rows > 1) return null;
+  const mine = a.s.cells.filter((q) => down || q.i === lead).sort((p, q) => (down ? p.i - q.i : p.j - q.j)); if (mine.length !== names.length || mine.some((q) => !q.y?.num && !rate)) return null;
+  const [p, w] = rate ? a.b.y.map((n) => S.cols.find((c) => c.name === n)!) : [], y0 = mine[0]!.y, val = (i: number) => (rate ? (a.scale * p!.num![i]!) / w!.num![i]! : y0!.num![i]! * a.scale), of = new Map<number, number>(); mine.forEach((q, k) => q.rows.forEach((i) => of.set(i, k)));
+  const rest = new Set(a.s.cells.flatMap((q) => q.rows).filter((i) => !of.has(i))), at = [...of.keys(), ...rest].filter((i) => has(r.x, i) && Number.isFinite(val(i))).sort((i, j) => r.x.num![i]! - r.x.num![j]!);
+  const out = rest.size ? called(a, "Left out", names) : "", X = called(a, down ? heading(S, r.x) : a.c.acrossName ?? heading(S, r.x), [a.Y, ...names, out]), T = called(a, a.G, [a.Y, X, ...names, out]), v = at.map(val), other = a.c.rows[a.c.rows.findIndex((_, i) => i !== lead)]?.name;
+  const where = names.map((_, k) => `${between(X, r.x, at.filter((i) => of.get(i) === k))}${out ? ` and ${T} != ${out}` : ""}`), stage = groupsOf(T, out ? [...names, out] : names, at.map((i) => of.get(i) ?? names.length), { ordered: true, made: "the write-up's own stretches", spans: { on: X, where: out ? [...where, `${T} = ${out}`] : where } });
+  return { t: tableOf(S, at.length, [alongOf(X, r.x, at), numbers(a.Y, v, a.unit, places(v, dpOf(a.c) + (rate ? 1 : 0))), stage], a.row), v: view("time", [a.Y], { x: X, stage: T }), steps: mine.map((_, k) => k),
+    facts: mine.map((q, k) => ({ i: q.i, j: q.j, kind, cols: [a.Y, T], conds: [{ col: T, op: "=", value: names[k]! }], n: q.rows.length, ...(rate ? { own: true as const } : {}) })),
+    ...(rest.size ? { aside: { conds: [{ col: T, op: "=", value: out }], text: `${many(a.row)} are in "${other}" only`, n: rest.size } } : {}), ...(rate ? { notes: [`Each level line is all the ${low(heading(S, p!))} in that part over all its ${low(heading(S, w!))}.`] } : {}) };
+}
+
+/** Every reading by group, each group's average a tick with its number. */
+function groups(a: Ask): Built | null {
+  const cells = a.s.cells.filter((x) => a.c.rows[x.i]!.cells[x.j] && x.y?.num), kind = KIND[a.b.stat]; if (cells.length < 2 || cells.length > MOST.groups || kind !== "mean" && kind !== "median" || cells.some((x) => x.stat !== a.b.stat) || a.b.each) return null;
+  const names = cells.map((x) => (a.names === 1 ? a.c.rows[x.i]!.name : a.rows === 1 ? a.c.across[x.j]!.name : `${a.c.rows[x.i]!.name}, ${low(a.c.across[x.j]!.name)}`)); if (new Set(names.map((n) => n.toLowerCase())).size < names.length) return null;
+  const v = cells.flatMap((x) => x.rows.map((r) => x.y!.num![r]! * a.scale)), G = called(a, a.G, [a.Y, ...names]);
+  return { t: tableOf(a.s.t, v.length, [groupsOf(G, names, cells.flatMap((x, g) => x.rows.map(() => g)), { ordered: !!stretches(names) }), numbers(a.Y, v, a.unit, places(v, dpOf(a.c)))], a.row), v: view("marks", [a.Y], { by: G }),
+    facts: cells.map((x, g) => ({ i: x.i, j: x.j, kind, cols: [a.Y, G], conds: [{ col: G, op: "=", value: names[g]! }], n: x.rows.length })) };
+}
+
+/* ---------------- the recipe ---------------- */
+
+export function deep(copied: Copied, behind: Behind, material: Material): Deep {
+  const no = (why: string, misses: Miss[] = []): Deep => ({ every: null, show: "plain", why, misses });
+  if (behind.miss) return no("one of the copied numbers doesn't come back");
+  const s = apart(behind, copied, material); if (!s) return no("the rows can't be told apart again");
+  const own = s.cells.find((q) => q.y)?.y, a: Ask = { c: copied, b: behind, s, m: material, rows: copied.rows.length, names: copied.kind === "shares" ? 1 : Math.max(1, copied.across.length), full: {}, Y: "", G: cap(copied.rowIs || "Group"), scale: behind.scale ?? 1, unit: copied.unit ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined), ...rowsSaid(s, material) };
+  a.Y = called(a, reading(copied.measure), [...copied.rows.map((r) => r.name), ...copied.across.map((q) => q.name)]);
+  const misses: Miss[] = []; let why = "no picture of every reading suits these numbers";
+  for (const make of [spread, twice, cases, weeks, columns, along, groups]) {
+    const q = make(a); if (!q) continue; if (q.t.n < FORM_RULES[q.v.form].rows[0]) { why = "too few readings for the picture"; continue; }
+    const g = drawn(a, q, misses); if (typeof g === "string") { why = g; continue; }
+    return { every: g, ...first(a, q), misses };
+  }
+  return no(why, misses);
+}
+
+/** Words about each reading, which the readings can deny where the averages couldn't. */
+const EACH = /\b(?:every|each|all|none|never|always|any|(?:most|half)(?= (?:of|the|[a-z]+s)\b))\b/i;
+
+function drawn(a: Ask, q: Built, misses: Miss[]): Checked | string {
+  const { c, m } = a, id = q.t.id, work = { tables: [q.t], parts: new Map([[id, q.parts ?? []]]), pairs: new Map([[id, q.pairs ?? []]]), cuts: new Map() }, fs = factsOf(work, m.said), key = (l: Cond[]) => l.map((x) => `${x.col}|${x.op}|${x.value}`).sort().join("&").toLowerCase();
+  // The copied numbers, as the write-up prints them, in place of the same ones worked out here.
+  const mine = q.facts.map((f): F => {
+    const cell = c.rows[f.i]!.cells[f.j]!, share = f.kind === "share", whole = c.kind === "shares" ? c.rows[f.i]!.cells[1]?.v : undefined, had = fs.find((x) => x.kind === f.kind && x.cols[0] === f.cols[0] && key(x.conds) === key(f.conds)); if (had && (share || f.kind === "count")) return had;
+    const value = share ? round((100 * cell.v) / whole!, 1) : cell.v, text = share ? `${plainNumber(value, 1)}%` : written(cell, f.kind === "count" ? undefined : a.unit); if (had) return Object.assign(had, { value, text, n: f.n });
+    const x: F = { id: "", kind: f.kind, table: id, cols: [...new Set(f.cols)], ...(f.conds.length ? { where: whereOf(f.conds) } : {}), conds: f.conds, value, text, ...(whole !== undefined ? { of: whole } : {}), from: "all", n: f.n, ...(a.unit && !share && f.kind !== "count" ? { unit: a.unit } : {}), meets: [], pull: 1, words: [low(a.Y), ...f.conds.map((z) => z.value)].join(", ") }; fs.push(x); return x;
+  });
+  const aside: F | undefined = q.aside && { id: "", table: id, from: "all", meets: [], pull: 0.2, kind: "count", cols: q.v.stage ? [q.v.stage] : [], conds: q.aside.conds, where: whereOf(q.aside.conds), value: q.aside.n, text: plainNumber(q.aside.n, 0), n: q.aside.n, words: "in one of the rows only" }; if (aside) fs.push(aside);
+  // Measured twice, the size of the finding is the average of each one's own difference.
+  const gap = q.guide?.kind === "same" ? apartBy(a, q, mine, fs) : undefined;
+  const S: Settled = settle({ ...work, facts: fs, said: m.said, sentences: m.sentences, text: m.text, problems: [] }), cell = (i: number, j: number) => { const k = q.facts.findIndex((f) => f.i === i && f.j === j); return k < 0 ? undefined : mine[k]; };
+
+  // What is picked out: the note's own number, or the one row the finding is about.
+  const row = (n: string) => c.rows.findIndex((r) => r.name.toLowerCase() === n.trim().toLowerCase()), over = (n?: string) => (n ? c.across.findIndex((x) => x.name.toLowerCase() === n.trim().toLowerCase()) : -1), last = c.kind === "shares" ? 0 : a.names - 1, spreads = q.v.form === "spreads";
+  const on = c.note ? row(c.note.on) : -1, at = over(c.note?.at), noted = on >= 0 ? cell(on, at >= 0 ? at : last) : undefined, one = c.strong.length === 1 ? row(c.strong[0]!) : -1, main = one >= 0 ? cell(one, last) : undefined, two = q.v.form === "marks" && mine.length === 2 ? fs.find((f) => f.kind === "diff" && f.parts?.every((p) => mine.includes(p))) : undefined;
+  const end = spreads ? endOf(mine, c, row) : undefined, about = end ?? gap ?? noted ?? main ?? two ?? mine.at(-1)!, slots = (t: string) => slotted(t, mine, a.unit);
+  const pick: Pick = { form: q.v.form, table: id, x: q.v.x ?? "", y: q.v.y, by: q.v.by ?? "", mark: "", also: [], title: slots(c.title), note: c.note ? slots(c.note.text) : "", tested: c.tested ?? "", line: "", names: [] }, from = misses.length;
+  const o = finish(S, pick, { ...q.v, mark: about }, about, undefined, [], misses, []), g = o.graph; if (!g) return "the checks left nothing to draw";
+  const r = g.recipe; if (r.form !== q.v.form || r.small || r.x !== q.v.x || r.by !== q.v.by || r.y.join("|") !== q.v.y.join("|")) return `asked for ${q.v.form} and got ${r.small ?? r.form}`;
+
+  // The words were held to the copied numbers when they were read. Here only the readings may still deny them: "every cube passed".
+  const lost = misses.slice(from).some((x) => /^title:/.test(x.what)), denied = lost && EACH.test(c.title) && !nullWords(c.title); if (lost && !denied) { r.title = pick.title; r.origin = "ai-repaired"; }
+  // The copied numbers are the ones marked, so what the checks picked out for themselves gives way to them.
+  const use = (f: F): string => { if (!r.facts.some((x) => x.id === f.id)) r.facts.push({ id: f.id, kind: f.kind, table: f.table, cols: f.cols, ...(f.conds.length ? { where: sliced(f.conds, q.t, r) } : f.where ? { where: f.where } : {}), value: f.value, text: f.text, ...(f.of !== undefined ? { of: f.of } : {}), from: "all" }); return f.id; };
+  const mark = aside ?? end ?? gap ?? noted ?? main; if (mark) r.mark = use(mark); else delete r.mark; delete r.strong; delete r.strongs;
+  if (!spreads) {
+    const levels = q.t.cols.find((x) => x.name === (q.v.by ?? (q.v.form === "shares" && !q.v.stage ? q.v.x : undefined)))?.levels, named = c.strong.flatMap((n) => { const f = row(n) >= 0 ? cell(row(n), last) : undefined, l = f?.conds.find((x) => levels?.includes(x.value))?.value; return l ? [l] : []; });
+    if (levels) { if (named.length === 2) r.strongs = named; r.strong = named.length === 1 ? named[0]! : named.length ? noted?.conds.find((x) => named.includes(x.value))?.value ?? named[0]! : ""; }
+  }
+  if (aside) r.note = `{${aside.id}} ${q.aside!.text}`; else if (gap) r.note = c.note ? pick.note : undefined; else if (c.note && !(noted ?? end)) delete r.note; else if (!c.note) delete r.note; if (r.note === undefined) delete r.note;
+  for (const f of [...new Set(mine)]) if (r.facts.length < PLOT_LIMITS.facts) use(f);
+  for (const [, x] of `${r.title} ${r.note ?? ""}`.matchAll(/\{(F\d+)\}/g)) { const f = fs.find((z) => z.id === x); if (f) use(f); }
+  if (q.steps) r.steps = q.steps.map((k) => use(mine[k]!)); else delete r.steps;
+  if (!["shares", "spreads"].includes(q.v.form) && (a.b.stat === "median" || a.b.stat === "mean" || a.b.stat === "rate")) r.centre = a.b.stat === "median" ? "median" : "mean";
+  delete r.guide; if (q.guide) r.guide = q.guide; else if (c.limit && !["shares", "spreads"].includes(q.v.form)) limited(r, c, q.v.form === "marks");
+  const names: Record<string, string> = { row: q.t.rowName }; for (const x of q.t.cols) names[x.name] = a.full[x.name] ?? x.name; if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${c.tail}`; r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names };
+  r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(a.b, a.s.t), notes = [...(q.notes ?? []), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, 6); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
+  const back = given(a, q, mine, g.data, r); if (back) return back;
+  const ok = RecipeSchema.safeParse(JSON.parse(JSON.stringify(r))); return ok.success ? { recipe: ok.data, ...(g.data ? { data: g.data } : {}) } : `the recipe doesn't parse: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}`;
+}
+/** The average of each one's own difference, first less second. */
+function apartBy(a: Ask, q: Built, mine: F[], fs: F[]): F { const [y, x] = [q.v.y[0]!, q.v.x!], dp = dpOf(a.c), v = q.t.cols[0]!.num!.map((n, i) => n - q.t.cols[1]!.num![i]!).reduce((p, n) => p + n, 0) / q.t.n, f: F = { id: "", kind: "diff", table: q.t.id, cols: [y, x], conds: [], value: round(v, dp + 1), text: withUnit(plainNumber(Math.abs(round(v, dp + 1)), dp + 1), a.unit), ...(a.unit ? { unit: a.unit } : {}), parts: [mine[0]!, mine[1]!], from: "all", n: q.t.n, meets: [], pull: 0.5, words: "the average difference" }; fs.push(f); return f; }
+/** For a spread, the end of the scale the finding is about: the slow end of both runs, or both their middles. */
+function endOf(mine: F[], c: Copied, row: (n: string) => number): F | undefined { const want = c.strong[0] ? row(c.strong[0]) : -1, kinds = mine.map((f) => f.kind), said = want >= 0 ? (/95/.test(c.rows[want]!.name) ? "p95" : /median|\bp ?50\b/i.test(c.rows[want]!.name) ? "median" : /mean|average/i.test(c.rows[want]!.name) ? "mean" : undefined) : undefined, kind = said && kinds.includes(said) ? said : kinds.includes("p95") ? "p95" : kinds[0]; return mine.filter((f) => f.kind === kind).at(-1); }
+/** A slice in the words of the columns that are drawn: a stretch by where it runs along the scale. */
+const sliced = (conds: Cond[], t: Table, r: Recipe): string => conds.map((x) => { const c = t.cols.find((z) => z.name === x.col); return c?.spans && c.spans.on === r.x ? c.spans.where[c.levels!.indexOf(x.value)]! : whereOf([x]); }).join(" and ");
+/** The limit the write-up works to, on the scale it belongs to. */
+function limited(r: Recipe, c: Copied, strips: boolean) {
+  const l = c.limit!, across = l.on === "across"; if (across && strips) return; const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`, unit = across ? c.acrossUnit : c.unit, bare = l.text.replace(/[^\d.,]+$/, "").replace(/^[£$€]/, ""), name = l.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/,.*$/, "").trim();
+  r.stated.push({ id, text: bare, value: l.v, ...(unit ? { unit } : {}), quote: "" }); r.guide = { kind: "level", at: id, axis: across || strips ? "x" : "y", name: `${cap(name || "Limit")} ${withUnit(bare, unit && /^[a-z]/i.test(unit) ? undefined : unit)}`.trim() };
+}
+/** Numbers in the words that are the copied ones become slots, so they are marked where they stand and change with the data. */
+function slotted(text: string, mine: F[], unit?: string): string {
+  let out = text; for (const f of [...new Set(mine)].sort((x, y) => y.text.length - x.text.length)) {
+    if (!f.id || !/\d/.test(f.text) || mine.some((g) => g !== f && g.text === f.text)) continue; const bare = plainNumber(f.value, /\.(\d+)/.exec(f.text)?.[1]?.length ?? 0), forms = [...new Set([f.text, bare, ...(/\.0+$/.test(bare) ? [bare.replace(/\.0+$/, "")] : [])])];
+    for (const t of forms) { const tail = unit && t !== f.text && f.text !== bare ? `(?:\\s?${unit.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")})` : "", re = new RegExp(`(?<![\\d.,£$€{FS-])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${tail}(?![\\d%]|[.,]\\d)`); if (re.test(out)) { out = out.replace(re, `{${f.id}}`); break; } }
+  }
+  return out;
+}
+
+/* ---------------- the last look ---------------- */
+
+/** Every copied number worked out again from the rows that are drawn, through the recipe's own slices. */
+function given(a: Ask, q: Built, mine: F[], data: Checked["data"], r: Recipe): string | null {
+  if (!data) return "no rows to draw"; if (r.thin) return null;
+  for (const [k, f] of q.facts.entries()) {
+    const stored = r.facts.find((x) => x.id === mine[k]!.id); if (f.own || !stored) continue; const on = match(data, stored.where ?? ""); if (!on) return `the slice "${stored.where}" can't be read`;
+    const cell = a.c.rows[f.i]!.cells[f.j]!, col = data.cols.find((c) => c.name === f.cols[0]), v = (col?.v ?? []).flatMap((x, i) => (x !== null && on[i] ? [x / 10 ** (col!.dp ?? 0)] : [])).sort((x, y) => x - y), half = 0.5 * 10 ** -cell.dp + 10 ** -(col?.dp ?? 0) * 0.51 + 1e-9;
+    if (f.kind === "count") { const n = on.filter(Boolean).length; if (n !== cell.v) return `${n} are drawn where the write-up gives ${cell.text}`; continue; }
+    if (f.kind === "share") { const sum = (n: string) => data.cols.find((c) => c.name === n)!.v!.reduce<number>((s, x, i) => s + (on[i] ? x ?? 0 : 0), 0); if (sum(r.y[0]!) !== cell.v || sum(r.y[1]!) !== a.c.rows[f.i]!.cells[1]!.v) return "the shares drawn add up to other counts"; continue; }
+    const at = (p: number) => { const z = (v.length - 1) * p, l = Math.floor(z); return l + 1 < v.length ? v[l]! + (z - l) * (v[l + 1]! - v[l]!) : v[l]!; }, got = f.kind === "mean" ? v.reduce((p, x) => p + x, 0) / v.length : f.kind === "median" ? at(0.5) : f.kind === "p95" ? at(0.95) : f.kind === "max" ? v.at(-1)! : v[0]!;
+    if (!(Math.abs(got - cell.v) <= half) && !cell.bound) return `the rows drawn give ${got} where the write-up gives ${cell.text}`;
+  }
+  return null;
+}
+
+/* ---------------- which is shown first ---------------- */
+
+/** A gap too small to see in the cloud it stands in is shown plain first, unless the finding is that there is no gap. */
+function first(a: Ask, q: Built): { show: "every" | "plain"; why: string } {
+  const y = q.t.cols.find((c) => c.name === q.v.y[0]); if (q.v.form === "shares" || q.v.form === "spreads" || q.guide?.kind === "same" || !y?.num) return { show: "every", why: "each one is drawn" };
+  const by = q.t.cols.find((c) => c.name === (q.v.by ?? q.v.stage)), v = q.facts.map((f) => a.c.rows[f.i]!.cells[f.j]!.v), gap = Math.max(...v) - Math.min(...v), sets = new Map<number, number[]>(); for (let i = 0; i < q.t.n; i++) { const k = by?.lv?.[i] ?? 0; (sets.get(k) ?? sets.set(k, []).get(k)!).push(y.num[i]!); }
+  let ss = 0, n = 0; for (const s of sets.values()) { const m = s.reduce((p, x) => p + x, 0) / s.length; for (const x of s) ss += (x - m) ** 2; n += s.length; } const sd = Math.sqrt(ss / Math.max(1, n)), size = sd ? gap / sd : Infinity;
+  if (size < 0.3 && q.t.n > 400 && !nullWords(a.c.title)) return { show: "plain", why: `the gap is ${size.toFixed(2)} of the readings' own spread, among ${q.t.n} of them` };
+  return { show: "every", why: `the gap is ${size === Infinity ? "all" : size.toFixed(2)} of the readings' own spread` };
+}
+
+/* ---------------- a view of one long file, where the model gave no rows ---------------- */
+
+/** The model named a view of one file in place of rows: round four's checks hold it to the file, and draw it as they did. */
+export function fromFile(file: Plan["file"], words: { title: string; note?: string; tested?: string }, material: Material): { every: Checked | null; questions: string[]; misses: Miss[] } {
+  if (!file.table || !file.form) return { every: null, questions: [], misses: [] };
+  const o = choose(settle(material), { form: file.form, table: file.table, x: file.x, y: file.y, by: file.by, mark: "", also: [], title: words.title, note: words.note ?? "", tested: words.tested ?? "", line: "", names: [] });
+  return { every: o.graph, questions: o.questions, misses: o.misses };
+}

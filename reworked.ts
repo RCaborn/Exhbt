@@ -1,7 +1,7 @@
 import { has, type Col, type Table } from "./table";
 import { monthOf, plainName } from "./num";
 import type { Sentence } from "./text";
-import { named, stretch, stretches } from "./alike";
+import { named, stretch, stretches } from "./likeness";
 
 /**
  * Tables and columns worked out only to look behind a write-up's numbers, because write-ups work this way:

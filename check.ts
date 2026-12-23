@@ -248,7 +248,7 @@ function plainest(m: Settled, v: View): F | undefined {
   return visible(m, v).filter((f) => f.kind === "share" && f.conds.some((c) => c.col === v.x) && f.conds.some((c) => c.col === v.y[0] && c.value === yes)).sort((a, b) => b.value - a.value)[0];
 }
 /** The words held against the view, then the view with the words that passed. Whatever the drawing had to become, each keeps its place as long as it is still true of it. */
-function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark: Said | undefined, also: F[], misses: Miss[], named: (string | null)[], origin: "ai" | "code" = "ai", questions: string[] = [], unsure = false): Outcome {
+export function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark: Said | undefined, also: F[], misses: Miss[], named: (string | null)[], origin: "ai" | "code" = "ai", questions: string[] = [], unsure = false): Outcome {
   const table = tableOf(m, v.table)!, run = colOf(table, v.x);
   // The smallest of a cloud may be the row that stands apart from its line. That row is then left out of the line, and the picture says so.
   if (fact) fact = farRow(m, v, fact)?.row ?? fact;

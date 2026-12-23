@@ -4,7 +4,7 @@ import type { Material } from "./read-all";
 import { has, type Col, type Table } from "./table";
 import { cutsIn, saysOut, type Sentence } from "./text";
 import { squash } from "./num";
-import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, wordsOf, type Stretch } from "./alike";
+import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, wordsOf, type Stretch } from "./likeness";
 import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
 
 /**
@@ -528,8 +528,11 @@ export function asks(b: Behind, c: Copied, m: Material): string | null {
   return `Your write-up gives ${unit[0]}${bare}${unit[1]} for ${what}, but ${t?.from.file || "your file"} works out at ${unit[0]}${b.miss.v.toFixed(cell.dp)}${unit[1]}. Which is right?`;
 }
 
+/** Every reading counts once, however many of the numbers it is in: 88 days, not 88 and then the 74 without the heatwave. */
+export function readings(s: Apart): number { const seen = new Set<string>(); for (const c of s.cells) for (const i of c.rows) seen.add(`${c.y && !c.y.levels ? c.y.name : ""}|${i}`); return seen.size; }
+
 export function behind(copied: Copied, material: Material): Behind | null {
-  const q = hunt(copied, material).best; if (!q) return null;
+  const q = hunt(copied, material).best; if (!q) return null; const own = apart(q, copied, material); if (own) q.n = readings(own);
   const { table, y, yes, stat, rows, across, only, scale, n, hit, of, sure, both, ofYes, whole, each, made, miss } = q;
   return { table, y, ...(yes ? { yes } : {}), stat, ...(rows ? { rows } : {}), ...(across ? { across } : {}), ...(only ? { only } : {}), ...(scale !== undefined ? { scale } : {}), n, hit, of, sure, ...(both ? { both } : {}), ...(ofYes ? { ofYes } : {}), ...(whole ? { whole } : {}), ...(each ? { each } : {}), ...(made ? { made } : {}), ...(miss ? { miss } : {}) };
 }
