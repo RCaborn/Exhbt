@@ -11,7 +11,7 @@ import { editorKind } from "@/lib/editor-kind-server";
 import { ENTITLEMENTS } from "@/lib/entitlements";
 import { offeredIn } from "@/lib/exhbt/formats";
 import { signedFileUrl } from "@/lib/files";
-import { folderSwitch } from "@/lib/folder-switch";
+import { folderHere } from "@/lib/folder-here-server";
 import { canPublish, getPlan, roomToStart } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
@@ -29,7 +29,7 @@ type Query = { into?: string; start?: string; refused?: string };
 const TITLES = { choose: "Add a project", draft: "Draft it from your files", blank: "Choose a layout", folder: "Start from a folder" };
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Query> }): Promise<Metadata> {
-  return { title: TITLES[addExhbtView(await searchParams, (await folderSwitch()) !== "off")], robots: { index: false } };
+  return { title: TITLES[addExhbtView(await searchParams, (await folderHere()) !== "off")], robots: { index: false } };
 }
 /** Phase 2 is switched on at runtime (EXHBT_PHASE2), so this page must never be prerendered as a 404. */
 export const dynamic = "force-dynamic";
@@ -47,7 +47,7 @@ export const dynamic = "force-dynamic";
 export default async function NewExhbtPage({ searchParams }: { searchParams: Promise<Query> }) {
   if (!isPhase2Enabled()) notFound();
   const q = await searchParams;
-  const folder = await folderSwitch();
+  const folder = await folderHere();
   const view = addExhbtView(q, folder !== "off");
   const user = await getCurrentUser();
   if (!user) {

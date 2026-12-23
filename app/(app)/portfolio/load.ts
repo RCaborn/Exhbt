@@ -18,7 +18,7 @@ import {
 import { knewOldNames } from "@/lib/new-names";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import type { CustomiseState } from "@/lib/portfolio-customise";
-import { folderSwitch } from "@/lib/folder-switch";
+import { folderHere } from "@/lib/folder-here-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
@@ -331,7 +331,7 @@ export async function loadPortfolioData(
       : [];
 
   const limit = limitsFor(plan).exhbts;
-  const [room, open, folder] = await Promise.all([roomToStart(plan, exhbts), paymentsOpen(), folderSwitch()]);
+  const [room, open, folder] = await Promise.all([roomToStart(plan, exhbts), paymentsOpen(), folderHere()]);
   const count = { used: exhbts.length, limit, planName: PLAN_NAMES[plan] };
   const addRoom: AddRoom = room.ok
     ? { ok: true, ...count }
