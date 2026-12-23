@@ -27,7 +27,7 @@ for (const [name, make] of Object.entries(WAYS)) for (const seed of [101, 404]) 
 /* "List n = 16" and "List n = 64" are told apart by that number and nothing else, so it stays in the name. "Members (n = 23)" is Members. */
 {
   const r = rng(640), N = [16, 64, 256], rows: Row[] = Array.from({ length: 60 }, (_, i): Row => ({ run: i + 1, n: N[i % 3]!, sorter: ["Merge", "Insertion"][Math.floor(i / 3) % 2]!, "time ms": (0.04 * N[i % 3]! + 1.2 * r()).toFixed(2) })), of = (n: number) => mean(rows.filter((q) => q.n === n).map((q) => Number(q["time ms"])));
-  const b = behind(copy({ kind: "dots", measure: "Mean time", unit: "ms", rows: N.map((n) => [`List n = ${n}`, [of(n)]]), rowIs: "length of list", dp: 2 }), await readAll([file("sorts.csv", csv(rows))])); is("List n = 16, n = 64, n = 256: three rows, each its own", !!b && b.hit === 3 && b.rows && "col" in b.rows && b.rows.col === "n", JSON.stringify(b && { ...b, made: undefined }));
+  const b = behind(copy({ kind: "dots", measure: "Mean time", unit: "ms", rows: N.map((n) => [`List n = ${n}`, [of(n)]]), rowIs: "length of list", dp: 2 }), await readAll([file("sorts.csv", csv(rows))])); is("List n = 16, n = 64, n = 256: three rows, each its own", !!b && b.hit === 3 && !!b.rows && "col" in b.rows && b.rows.col === "n", JSON.stringify(b && { ...b, made: undefined }));
   const w = WAYS["groups by columns"]!(rng(101)), c: Copied = { ...w.copied, rows: w.copied.rows.map((q, i) => ({ ...q, name: `${q.name} (n = ${20 + i})` })) }, z = behind(c, await readAll(w.files)); is("a name with its count is the name", !!z && z.hit === z.of, JSON.stringify(z && { ...z, made: undefined }));
 }
 /* A unit nobody listed, typed in every cell, is still a unit. A few numbers of days are names of sets. */
