@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
-import { BRICOLAGE_600, INTER_400, INTER_600 } from "./fonts";
+import { BRICOLAGE_600, INTER_400, INTER_600, SIGNS_400, SIGNS_600 } from "./fonts";
 
 /**
  * Link-preview images (Open Graph, 1200×630) for a portfolio and each project, drawn with
@@ -25,8 +25,16 @@ const buf = (b64: string) => {
 };
 
 let fonts: { name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal" }[] | undefined;
+/**
+ * "Signs" is Inter's ≈, ≥, →, σ, ⁻¹ and their kind (scripts/og-fonts.mjs), which the files under it leave out. Without them the
+ * renderer asks Google's font service while it draws, is refused, and "≈40%" goes out as an empty box and "40%".
+ * It stays first: a word is drawn in the first face that holds its first letter, so the signs must come before a face
+ * that also holds digits, and hold none themselves.
+ */
 const loadFonts = () =>
   (fonts ??= [
+    { name: "Signs", data: buf(SIGNS_400), weight: 400, style: "normal" },
+    { name: "Signs", data: buf(SIGNS_600), weight: 600, style: "normal" },
     { name: "Inter", data: buf(INTER_400), weight: 400, style: "normal" },
     { name: "Inter", data: buf(INTER_600), weight: 600, style: "normal" },
     { name: "Bricolage", data: buf(BRICOLAGE_600), weight: 600, style: "normal" },
@@ -121,7 +129,13 @@ function Face({ name, photo, size }: { name: string; photo: string | null; size:
   );
 }
 
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+/** Words out of a PDF or a word processor bring thin spaces, hyphens that don't break and marks nobody sees: none is in any face here. */
+const plain = (s: string) => s.replace(/[\u2007-\u200a\u202f]/g, "\u00a0").replace(/\u2011/g, "-").replace(/[\u00ad\u200b\ufeff]/g, "");
+
+const clip = (words: string, n: number) => {
+  const s = plain(words);
+  return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s;
+};
 
 function Frame({ host, children }: { host: string; children: React.ReactNode }) {
   return (
