@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
 import { opening, OPENING } from "../lib/jobs/phrase";
-import { NEW_THEMES } from "../lib/portfolio-themes";
+import { NEW_THEMES } from "../lib/every-theme";
 import { JOB, jobPage, MISSING, PICKS, REASON, type JobPick } from "./fixtures/tiles/job";
 import { expect, fresh, JOB_CANVAS, seed, setKind, signIn, test, undoLabel, waitReady, waitSaved, type Seeded } from "./portfolio-editor";
 

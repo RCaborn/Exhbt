@@ -33,7 +33,7 @@ const PROJECTS: MatchCandidate[] = [
   { id: "rota", title: "When do volunteers turn up?", context: "", skills: ["Interviews"], findings: [], steps: ["Interviewed three organisers"] },
 ];
 const JOB = { company: "Skerrow Energy", roleTitle: "Demand forecaster" };
-const INPUT = { ...JOB, description: ADVERT, candidates: PROJECTS.map(({ steps: _steps, ...c }) => c) };
+const INPUT = { ...JOB, description: ADVERT, candidates: PROJECTS.map((c) => ({ id: c.id, title: c.title, context: c.context, skills: c.skills, findings: c.findings })) };
 const answer = (picks: [id: string, asks: string, by: string][], missing = "") => ({ picks: picks.map(([exhbtId, asks, by]) => ({ exhbtId, reason: "", asks, by })), intro: "", missing });
 const kept = (picks: [string, string, string][], missing?: string) => tidyTiles(answer(picks, missing), ADVERT, PROJECTS, JOB);
 
