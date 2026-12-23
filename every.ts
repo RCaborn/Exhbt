@@ -319,9 +319,16 @@ function first(a: Ask, q: Built): { show: "every" | "plain"; why: string } {
 
 /* ---------------- a view of one long file, where the model gave no rows ---------------- */
 
+/** The model's names for codes, on the levels themselves and on every fact about them: "1" is "Friend or family". */
+function relabelled(m: Material, table: string, by: string, groups: { code: string; name: string }[]): Material {
+  const t = m.tables.find((q) => q.id === table), g = t?.cols.find((c) => c.name === by); if (!t || !g?.levels || !groups.length) return m;
+  const to = new Map(groups.map((q) => [q.code.trim().toLowerCase(), q.name.replace(/[<>=!{}]/g, " ").replace(/\s+/g, " ").trim().slice(0, PLOT_LIMITS.nameChars)])), levels = g.levels.map((l) => to.get(l.toLowerCase()) || l); if (new Set(levels.map((l) => l.toLowerCase())).size < levels.length) return m;
+  const old = new Map(g.levels.map((l, k) => [l.toLowerCase(), levels[k]!])), col: Col = { ...g, levels, raw: g.raw.map((r, i) => (g.lv![i]! < 0 ? r : levels[g.lv![i]!]!)) }, facts = m.facts.map((f) => { if (f.table !== table || !f.conds.some((x) => x.col === by)) return f; const conds = f.conds.map((x) => (x.col === by ? { ...x, value: old.get(x.value.toLowerCase()) ?? x.value } : x)); return { ...f, conds, where: whereOf(conds) }; });
+  return { ...m, tables: m.tables.map((q) => (q === t ? { ...t, cols: t.cols.map((c) => (c === g ? col : c)) } : q)), facts };
+}
 /** The model named a view of one file in place of rows: round four's checks hold it to the file, and draw it as they did. */
-export function fromFile(file: Plan["file"], words: { title: string; note?: string; tested?: string }, material: Material): { every: Checked | null; questions: string[]; misses: Miss[] } {
+export function fromFile(file: Plan["file"] & { groups?: { code: string; name: string }[] }, words: { title: string; note?: string; tested?: string }, material: Material): { every: Checked | null; questions: string[]; misses: Miss[] } {
   if (!file.table || !file.form) return { every: null, questions: [], misses: [] };
-  const o = choose(settle(material), { form: file.form, table: file.table, x: file.x, y: file.y, by: file.by, mark: "", also: [], title: words.title, note: words.note ?? "", tested: words.tested ?? "", line: "", names: [] });
+  const o = choose(settle(relabelled(material, file.table, file.by, file.groups ?? [])), { form: file.form, table: file.table, x: file.x, y: file.y, by: file.by, mark: "", also: [], title: words.title, note: words.note ?? "", tested: words.tested ?? "", line: "", names: [] });
   return { every: o.graph, questions: o.questions, misses: o.misses };
 }
