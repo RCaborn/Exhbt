@@ -42,6 +42,12 @@
     visibility: hidden;
   }
 
+  /* Before a page's first sizes, the best piece's are asked for in its area's tools, so those show while the piece itself is pointed at. */
+  [data-editor="portfolio"] .pe-sec:has(> .pe-tools [data-act="size"]):has(.pe-tile-band:hover) > .pe-tools[data-placed] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
   /* The corner to pull: 44px to take hold of, a bracket to see. */
   .pe-wall-corner {
     position: absolute;
@@ -190,6 +196,9 @@
     }
     .pe-wall-tools[popover] .pe-tools-row [role="toolbar"] > * {
       justify-content: space-between;
+    }
+    .pe-wall-tools[popover] .pe-wall-see {
+      min-width: 44px;
     }
     .pe-wall-bench {
       bottom: calc(10px + env(safe-area-inset-bottom));
