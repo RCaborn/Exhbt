@@ -1,7 +1,7 @@
 // Today's site as a student uses it, with the new start switched off: a roadmap, an account, a project from a file, the address,
 // what a visitor sees, a job link, the note about the names, the data download and the deletion; then a password account.
 import { existsSync, readFileSync } from "node:fs";
-import { aiCalls, APP, complaints, done, expect, fault, held, HOMEREADY, idOf, LAPTOP, log, logIn, mailed, mails, part, PDF, person, PHONE, pic, PROJREADY, q, rows, say, saw, server, typeIn, WWW } from "./kit.mjs";
+import { aiCalls, APP, complaints, done, expect, fault, held, HOMEREADY, idOf, LAPTOP, log, logIn, mailed, mails, part, PDF, person, PHONE, pic, PROJREADY, q, rows, say, saw, server, typeIn, mendThings, WWW } from "./kit.mjs";
 server();
 const S1 = "student-today@example.com", S2 = "student-password@example.com", NAME = "alex-walks-today";
 const CV = "Alex McNeil. BSc Physics, University of St Andrews, 2026. Final-year project on appointment reminders using Python and pandas, with a logistic regression across 14,000 records. Part-time retail supervisor, 2023-2025.";
@@ -72,7 +72,7 @@ await part("on Max by hand: a photo, the address, and the project put online", a
   await expect(sheet.locator('[data-address="share"]')).toBeVisible({ timeout: 20_000 }); same("the name in the table", q(`select username from profiles where id='${idOf(S1)}'`), NAME);
   const v = await asVisitor(); say("a visitor before anything is live:", await status(v, `https://${NAME}.exhbt.co.uk/`)); await v.context().close();
   await lap.goto(`${APP}/exhbts/${project}/edit`); await expect(lap.locator(PROJREADY)).toBeAttached({ timeout: 45_000 }); await lap.locator("header[data-topbar]").getByRole("button", { name: "Review and publish" }).click();
-  const pub = lap.locator("dialog[data-sheet=publish]"); await expect(pub).toBeVisible(); say("the sheet on Max:", (await pub.innerText()).replace(/\s+/g, " ").slice(0, 500));
+  const pub = lap.locator("dialog[data-sheet=publish]"); await expect(pub).toBeVisible(); say("the sheet on Max:", (await pub.innerText()).replace(/\s+/g, " ").slice(0, 500)); await mendThings(lap, ["Reminders sent three hours before cut missed appointments the most."]);
   for (let i = 0; i < 12; i++) { const ok = pub.getByRole("button", { name: /^That's right/ }).first(); if (!(await ok.isVisible().catch(() => false))) break; await ok.click(); await lap.waitForTimeout(200); }
   await pub.getByLabel("This is my work, and the numbers are true").check(); await pic(lap, "t7-publish"); await pub.getByRole("button", { name: "Publish", exact: true }).click();
   await lap.waitForURL(/\/portfolio\?at=/, { timeout: 45_000 }); await expect(lap.locator(HOMEREADY)).toBeAttached({ timeout: 45_000 }); await lap.waitForTimeout(1500); await saw(lap, "their exhbt with it live", 500); await pic(lap, "t8-live");

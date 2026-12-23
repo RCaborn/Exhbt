@@ -147,5 +147,18 @@ export async function typeIn(page, root, path, words, { wait = true } = {}) {
   const f = page.locator(`${root} [data-path="${path}"]`).first(); await f.scrollIntoViewIfNeeded(); await f.click({ position: { x: 10, y: 8 } });
   const into = page.locator(`${root} [data-path="${path}"]:is(textarea,input,[role=textbox]), ${root} [data-path="${path}"] textarea, ${root} [data-path="${path}"] .ProseMirror`).first();
   await into.click({ position: { x: 10, y: 8 } }); await page.keyboard.press("ControlOrMeta+A"); await page.keyboard.press("Backspace"); await page.keyboard.type(words);
-  if (wait) await expect(page.locator(`${root} [data-save]`).first()).toHaveAttribute("data-save", "saved", { timeout: 20_000 });
+  if (!wait) return;
+  if (await page.locator("header[data-topbar]").count()) { await page.waitForTimeout(1200); await expect(page.locator("header[data-topbar] .xe-save").first()).toHaveText("Saved", { timeout: 20_000 }); }
+  else await expect(page.locator(`${root} [data-save]`).first()).toHaveAttribute("data-save", "saved", { timeout: 20_000 });
+}
+/** The publish sheet is open: while it says something is left to fix, press "Show me", fill in the field it leads to, and open the sheet again. */
+export async function mendThings(page, words) {
+  const pub = page.locator("dialog[data-sheet=publish]");
+  for (let i = 0; i < 5; i++) {
+    const show = pub.getByRole("button", { name: "Show me" }).first(); if (!(await show.isVisible().catch(() => false))) return;
+    await show.click(); await page.waitForTimeout(1000);
+    say(`Show me, ${i + 1}, puts the cursor in:`, await page.evaluate(() => { const e = document.activeElement; return { path: e?.closest("[data-path]")?.getAttribute("data-path") ?? null, tag: e?.tagName, label: e?.getAttribute("aria-label") ?? e?.getAttribute("placeholder") }; }));
+    await page.keyboard.type(words[i] ?? "Measured over six weeks in two practices."); await page.waitForTimeout(1200); await expect(page.locator("header[data-topbar] .xe-save").first()).toHaveText("Saved", { timeout: 20_000 });
+    await page.locator("header[data-topbar]").getByRole("button", { name: /^Review/ }).first().click(); await expect(pub).toBeVisible(); await page.waitForTimeout(400);
+  }
 }
