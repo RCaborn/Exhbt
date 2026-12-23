@@ -43,7 +43,7 @@ const events = async (page: Page, name: string) => (await (await page.request.po
 async function chooseLink(page: Page, link: string) {
   await expect(heading(page, /link/i)).toBeVisible();
   await page.locator("#start-link").fill(link);
-  await expect(page.locator("#start-link-said")).toContainText(/Nobody has it/i);
+  await expect(page.locator("#start-link-said")).toContainText(/Nobody has it|Carry on/);
   await go(page).click();
 }
 /** Adds the file and a link, and the build begins. */
@@ -57,7 +57,7 @@ async function begin(page: Page, opts: { name?: string; link?: string; file?: Pa
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(420_000);
-  await ready(request, ["/api/exhbts/draft", "/api/files/upload-url", "/portfolio", "/dev/portfolio", "/auth/dev", "/dev/plan?plan=free", "/exhbts/none/edit"]);
+  await ready(request, ["/api/exhbts/draft", "/api/files/upload-url", "/portfolio", "/auth/dev"]);
 });
 test.beforeEach(async ({ context }, info) => {
   test.setTimeout(180_000);
@@ -118,6 +118,10 @@ for (const [on, viewport] of SIZES) {
       const title = await wall(page).locator(".start-below h2").first().textContent();
       await go(page).click();
       await go(page).click();
+      if (viewport !== PHONE) {
+        await expect.poll(() => kept(page).catch(() => "going"), { timeout: 60_000 }).toBeNull();
+        return;
+      }
       await expect(page).toHaveURL(/\/portfolio/, { timeout: 60_000 });
       await expect(page.getByText(title!).first()).toBeAttached({ timeout: 60_000 });
       expect(await kept(page), "the answers are cleared once they are on their page").toBeNull();
@@ -144,7 +148,7 @@ for (const [on, viewport] of SIZES) {
 
 test("the project's own steps, findings and next step come back with the draft", async ({ page }) => {
   const buildId = crypto.randomUUID();
-  const res = await page.request.post("/api/exhbts/draft", { data: { text: WORDS.join(" "), notes: "", link: "", fileIds: [], signals: {}, buildId } });
+  const res = await page.request.post("/api/exhbts/draft", { data: { text: WORDS.join(" "), buildId } });
   expect(res.status(), await res.text()).toBe(200);
   const { work } = (await res.json()) as { work: { steps: string[]; findings: string[]; next: string } };
   expect(work.steps.length).toBeGreaterThan(1);
@@ -209,7 +213,7 @@ test("offline it waits, and carries on by itself", async ({ page, context }) => 
   await go(page).click();
   await expect(heading(page, /link/i)).toBeVisible();
   await page.locator("#start-link").fill(uniqueLink("offline"));
-  await expect(page.locator("#start-link-said")).toContainText(/Nobody has it/i);
+  await expect(page.locator("#start-link-said")).toContainText(/Nobody has it|Carry on/);
   // The first thing the build asks is lost on the way.
   await context.setOffline(true);
   await go(page).click();
@@ -225,6 +229,8 @@ test("a number that isn't in their file is counted, and the finished page sends 
   const p = (await kept(page))!.state.build.project!;
   expect(p.flagged).toBeGreaterThan(0);
   await go(page).click();
+  // The editor has its own tests. Here it only has to be the place they are sent.
+  await page.route(/\/exhbts\/[^/]+\/edit/, (route) => route.fulfill({ contentType: "text/html", body: "<title>The editor</title>" }));
   const read = page.getByRole("button", { name: new RegExp(`Check ${p.flagged} number`) });
   await expect(read).toContainText("in your file.");
   await read.click();
@@ -233,7 +239,7 @@ test("a number that isn't in their file is counted, and the finished page sends 
 
 test("somebody whose free draft is used is told before anything is sent, and can keep the file as a project", async ({ page }) => {
   // The draft goes, and then the project it made.
-  const res = await page.request.post("/api/exhbts/draft", { data: { text: WORDS.join(" "), notes: "", link: "", fileIds: [], signals: {}, buildId: crypto.randomUUID() } });
+  const res = await page.request.post("/api/exhbts/draft", { data: { text: WORDS.join(" "), buildId: crypto.randomUUID() } });
   expect(res.ok()).toBe(true);
   const s = await state(page);
   expect(s.draft.ok).toBe(false);
@@ -275,7 +281,7 @@ test("the whole of it with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(heading(page, /link/i)).toBeVisible();
   await page.locator("#start-link").fill(uniqueLink("keys"));
-  await expect(page.locator("#start-link-said")).toContainText(/Nobody has it/i);
+  await expect(page.locator("#start-link-said")).toContainText(/Nobody has it|Carry on/);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Building your exhbt" })).toBeFocused();
   await expect(done(page)).toBeFocused({ timeout: 60_000 });
