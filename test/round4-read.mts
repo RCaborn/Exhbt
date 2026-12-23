@@ -1,8 +1,9 @@
 /** Round four, first half: nothing a student wrote is lost without a word, what one row is, and the graphs that were there and weren't found. Made-up projects, one or more for each rule. */
-import { choose, readAll, settle, type Settled } from "../index";
+import { again, choose, readAll, settle, type Settled } from "../index";
 import { figure } from "../draw/figure";
 import { cellNumber } from "../num";
 import { keyIn } from "../key";
+import { RecipeSchema } from "../recipe";
 import { captionUnit, unitWords } from "../units";
 import { timesIn } from "../when";
 import { end, is } from "./ok";
@@ -10,7 +11,7 @@ import { end, is } from "./ok";
 type Pick = Record<string, any>;
 const P = (q: Pick): Pick => ({ form: "marks", table: "T1", x: "", y: [], by: "", mark: "", also: [], title: "", note: "", line: "", tested: "", names: [], ...q });
 const load = async (files: Record<string, string>) => settle(await readAll(Object.entries(files).map(([name, s]) => ({ name, bytes: new TextEncoder().encode(s) }))));
-const draw = (m: Settled, q: Pick) => { const o = choose(m, P(q)), g = o.graph; if (!g) return { o, r: undefined as any, page: "", wide: "", narrow: "", d: undefined as any }; const one = (w: number) => figure(g, [w], { id: `t${w}` }).html; const wide = one(720), narrow = one(340); return { o, r: g.recipe, d: g.data, wide, narrow, page: wide.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") }; };
+const draw = (m: Settled, q: Pick) => { const o = choose(m, P(q)), g = o.graph; again(m, P(q), o); if (g) RecipeSchema.parse(JSON.parse(JSON.stringify(g.recipe))); if (!g) return { o, r: undefined as any, page: "", wide: "", narrow: "", d: undefined as any }; const one = (w: number) => figure(g, [w], { id: `t${w}` }).html; const wide = one(720), narrow = one(340); return { o, r: g.recipe, d: g.data, wide, narrow, page: wide.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") }; };
 const words = (html: string) => [...html.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)].map((q) => q[1]!.replace(/<[^>]+>/g, ""));
 const each = (page: string) => /(\d[\d,]* [^.]*?(?:each)\.)/.exec(page)?.[1] ?? "";
 const T = (m: Settled, i = 0) => m.tables[i]!;
@@ -68,7 +69,7 @@ is("ordinary words aren't", !timesIn(["Oak", "Ash", "Elm"], (c) => !c) && !times
 {
   const m = await load({ "knee.md": "# Knee bend after physio\n\nTable 1. Knee bend in degrees\nPatient    Baseline   6 weeks   6 months\nP1         62         88        118\nP2         70         92        121\nP3         55         71        102\n\nEvery patient could bend further at 6 months.\n" }), q = draw(m, { form: "time", y: ["Baseline", "6 weeks", "6 months"], title: "Every patient could bend further at 6 months" }), w = words(q.wide);
   is("the axis prints the student's own words", ["Baseline", "6 weeks", "6 months"].every((v) => w.includes(v)), w.join("|"));
-  const x = (t: string) => Number(new RegExp(`<text[^>]*x="([\\d.]+)"[^>]*>${t}<`).exec(q.wide)?.[1] ?? NaN); is("six weeks stands nearer the start than six months", !(x("6 weeks") - x("Baseline") > x("6 months") - x("6 weeks")), `${x("Baseline")} ${x("6 weeks")} ${x("6 months")}`);
+  const x = (t: string) => Number(new RegExp(`<text[^>]*x="([\\d.]+)"[^>]*>${t}<`).exec(q.wide)?.[1] ?? NaN); is("six weeks stands nearer the start than six months", x("6 weeks") > x("Baseline") && x("6 weeks") - x("Baseline") < x("6 months") - x("6 weeks"), `${x("Baseline")} ${x("6 weeks")} ${x("6 months")}`);
 }
 {
   const m = await load({ "visits.csv": "Quarter,Visitors\nQ1,310\nQ2,480\nQ3,655\nQ4,290\n", "r.md": "# Visitors to a small museum\n\nThe museum had 655 visitors in the third quarter.\n" }), q = draw(m, { form: "time", x: "Quarter", y: ["Visitors"], title: "The museum was busiest in the third quarter" }), w = words(q.wide);
@@ -124,7 +125,7 @@ for (const [a, b] of [["Before", "After"], ["2023", "2024"], ["First design", "F
 }
 {
   const rows = ["Library", "Canteen", "Gym"].flatMap((r, i) => ["9 am", "1 pm", "4 pm"].map((h, k) => `${r},${h},${16 + i + k},${19 + i * 2 + k}`)), m = await load({ "warm.csv": `Room,Time,Before,After\n${rows.join("\n")}\n`, "r.md": "# Did the new boiler help?\n\nFigures are in °C. I took each room at three times of day.\n\nThe gym warmed from 19 °C to 24 °C on average.\n" }), q = draw(m, { y: ["Before", "After"], title: "The gym warmed most" });
-  is("several rows a place become the average the write-up quotes", q.r?.small === "pair" && /^3 rooms on average/.test(each(q.page)), each(q.page) + JSON.stringify(q.o.misses)); is("one line a place", (q.d?.rows ?? 0) === 3);
+  is("several rows a place become the average the write-up quotes", q.r?.small === "pair" && /^3 rooms averaged over 3 times/.test(each(q.page)), each(q.page) + JSON.stringify(q.o.misses)); is("one line a place", (q.d?.rows ?? 0) === 3);
 }
 {
   const rows = ["Library", "Canteen", "Gym"].flatMap((r, i) => ["morning", "midday", "evening"].map((h, k) => `${r},${h},${16 + i + k * 3},${19 + i * 2 + k * 4}`)), m = await load({ "warm.csv": `Room,Slot,Before,After\n${rows.join("\n")}\n`, "r.md": "# Did the new boiler help?\n\nFigures are in °C.\n\nIn the evening slot the gym went from 24 °C to 31 °C.\n" }), q = draw(m, { y: ["Before", "After"], title: "The gym warmed most" });
@@ -149,5 +150,36 @@ for (const [a, b] of [["Before", "After"], ["2023", "2024"], ["First design", "F
 {
   const rows = Array.from({ length: 40 }, (_, i) => `${i + 1},${["Bus", "Bike"][i % 2]},${["Late", "On time"][i % 5 === 0 || i % 4 === 1 ? 0 : 1]},${10 + (i % 7) + (i % 2) * 4}`), m = await load({ "trips.csv": `Trip,Way,Arrived,Minutes\n${rows.join("\n")}\n`, "r.md": "# Bus or bike\n\nI made 40 trips. The bike took longer on average.\n" }), ids = m.facts.filter((f) => f.cols.includes("Arrived") && f.cols.includes("Way")).slice(0, 4).map((f) => f.id), q = draw(m, { form: "spreads", y: ["Minutes"], by: "Way", title: "The bike took longer", also: ids });
   is("the same rows make one small panel", ids.length > 1 && (q.r?.minis.length ?? 9) <= 1, `${ids.length} asked, ${q.r?.minis.length} drawn`);
+}
+/* ---------- found by trying the edges of the rules ---------- */
+{
+  const m = await load({ "fair.csv": `Quarter,Stand,Sales (£)\n${["Q1", "Q2", "Q3", "Q4"].flatMap((q, i) => ["Cakes", "Tea", "Books"].map((s, k) => `${q},${s},${[[120, 140, 160, 210], [80, 85, 70, 95], [60, 40, 35, 20]][k]![i]}`)).join("\n")}\n`, "r.md": "# The church fair stands\n\nCakes rose from £120 to £210. Books fell to £20.\n" }), q = draw(m, { form: "time", x: "Quarter", y: ["Sales (£)"], by: "Stand", title: "Cakes sold most" });
+  is("a list with a row for each stand and quarter is a line for each stand", q.r?.small === "run" && /^3 stands, one line each/.test(each(q.page)), `${q.r?.form} ${each(q.page)}`);
+}
+{
+  const m = await load({ "read.md": "# Reading at home\n\nTable 1. Minutes read each night\nClass    Autumn   Spring   Summer\n3A       12       15       19\n3B       -        11       14\n3C       9        -        13\n3D       -        -        -\n3E       14       16       22\n\n3E read most, 22 minutes a night by summer.\n" }), q = draw(m, { form: "time", y: ["Autumn", "Spring", "Summer"], title: "3E read most by summer" });
+  is("a row with nothing in it isn't counted, and is named", /^4 classes/.test(each(q.page)) && /3D is missing/.test(q.page), q.page); is("each hole is told", /Autumn is missing for one class\. Spring is missing for one class\./.test(q.page), q.page);
+}
+{
+  const m = await load({ "bikes.csv": "Month,Hires\nJan,40\nFeb,52\nMar,\nApr,88\nMay,120\nJun,131\n", "r.md": "# Bike hires\n\nHires rose from 40 in January to 131 in June.\n" }), q = draw(m, { form: "time", x: "Month", y: ["Hires"], title: "Hires rose to 131 by June" }), at = (t: string) => Number(new RegExp(`<text[^>]*x="([\\d.]+)"[^>]*>${t}<`).exec(q.wide)?.[1] ?? NaN);
+  is("a month with no number is told", /Hires is missing for Mar/.test(q.page), q.page); is("and leaves its place on the axis", at("Apr") - at("Feb") > 1.8 * (at("Feb") - at("Jan")), `${at("Jan")} ${at("Feb")} ${at("Apr")}`);
+}
+{
+  const m = await load({ "clubs.csv": "Club,Before,After\nChess,(40),25\nDrama,\"£(120)\",-30\nChoir,60,95\nFilm,-£15,45\n", "r.md": "# Did a fee help?\n\nEach club's balance in pounds. Two clubs made a loss before.\n\nDrama still runs at a loss of £30.\n" }), q = draw(m, { y: ["Before", "After"], title: "Drama still runs at a loss" });
+  is("losses written four ways are one column of pounds", /Chess −£40 £25 Drama −£120 −£30 Choir £60 £95 Film −£15 £45/.test(q.page), q.page);
+}
+{
+  const m = await load({ "ph.csv": `Tank,Day,Start,End\n${["A", "B", "C", "D"].flatMap((t, i) => [1, 2, 3].map((d) => `${t},${d},${(6 + i * 0.2 + d * 0.1).toFixed(1)},${(7 + i * 0.1 + d * 0.1).toFixed(1)}`)).join("\n")}\n`, "r.md": "# pH in the fish tanks\n\nEvery tank became less acid.\n" }), q = draw(m, { y: ["Start", "End"], title: "Every tank became less acid" });
+  is("start and end are a before and an after", /^4 tanks averaged over 3 days, one line each/.test(each(q.page)), each(q.page)); is("an average keeps the places the file has when it needs no more", /A 6\.2 7\.2/.test(q.page), q.page);
+}
+{
+  const rows = Array.from({ length: 36 }, (_, i) => `${i + 1},${["Day", "Night"][i % 2]},${["Solved", "Passed on", "Dropped"][i % 3]}`), m = await load({ "calls.csv": `Call,Desk,Result\n${rows.join("\n")}\n`, "r.md": "# A helpdesk\n\nOf 36 calls, 12 were solved.\n" }), q = draw(m, { form: "shares", x: "Result", y: ["Result"], title: "Only 12 calls were solved" });
+  is("a count is drawn from nought", !/starts/.test(q.page) && /gx-axis/.test(q.wide), q.page); is("and the answer the title names is the one marked", q.r?.facts.find((f: any) => f.id === q.r.mark)?.where?.includes("Solved"), JSON.stringify(q.r?.facts.map((f: any) => [f.id, f.where])));
+  const made = T(m).cols.find((c) => c.tests?.on === "Result"); if (made) { const z = draw(m, { form: "shares", x: "Result", y: [made.name], title: "Only 12 calls were solved" }); is("so is a yes or no made from the same column", z.r?.form === "marks" && /Solved 12/.test(z.page), `${z.r?.form} ${z.page}`); }
+  else is("so is a yes or no made from the same column", false, "no such column");
+}
+{
+  const rows = Array.from({ length: 40 }, (_, i) => `${i + 1},${["Bus", "Bike"][i % 2]},${10 + (i % 7) + (i % 2) * 4},${3 + (i % 5)}`), m = await load({ "trips.csv": `Trip,Way,Minutes,Hills\n${rows.join("\n")}\n`, "r.md": "# Bus or bike\n\nI made 40 trips. The bike took longer on average.\n" }), of = (w: boolean) => m.facts.find((f) => f.cols[0] === "Hills" && f.kind === "mean" && f.cols.length === (w ? 2 : 1))?.id, ids = [of(false), of(true)].filter(Boolean);
+  const q = draw(m, { form: "marks", y: ["Minutes"], by: "Way", title: "The bike took longer", also: ids }); is("rows drawn in their groups aren't drawn again without them", (q.r?.minis.length ?? 9) <= 1, `${ids} ${JSON.stringify(q.r?.minis)}`);
 }
 end();

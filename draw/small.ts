@@ -149,7 +149,7 @@ function pair(s: Scene, g: Graph) {
  
   s.marks("groups", "strong", P.filter((p) => !back(p.i)).map((p) => p.b), rad * 1.06, { halo: true });
   if (s.words) {
-    const ups = g.lines().map(x);
+    const ups = [...g.lines(), ...(F.lo < 0 ? [0] : [])].map(x);
     // What each shade is, said once over the rows.
     let lx = 0; const ly = s.head + 2 + s.tag * 0.6; ([["soft", wa], ["strong", wb]] as const).forEach(([shade, t]) => { s.marks("groups", shade, [[lx + rad, ly]], rad); const b = s.write("groups", [{ text: t, weight: "b" }], lx + 2 * rad + 7, ly - s.tag * 0.62); lx = b.x + b.w + 20; });
     P.forEach((p) => {

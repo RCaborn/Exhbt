@@ -114,7 +114,16 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   // A before and an after for several rows a place: the table with one row a place is the one drawn.
   if (t.foldedInto) { const q = tableOf(m, t.foldedInto), ys = pick.y.map((n) => findCol(t!, n)?.name); if (q && ys.length && ys.every((n) => n && q.cols.some((c) => c.name === n))) { t = q.turnedInto ? tableOf(m, q.turnedInto) ?? q : q; if (t === q) { const by = findCol(q, pick.by); pick.by = by?.name ?? q.cols[0]!.name; pick.x = ""; } } }
   // A column split by itself says nothing. How many rows gave each answer does.
-  { const y = pick.y.length === 1 ? findCol(t, pick.y[0]!)?.name : undefined, c = colOf(t, y), split = [pick.x, pick.by].map((n) => findCol(t!, n)?.name).filter(Boolean); if (c && !c.num && c.levels && split.length && split.every((n) => n === y)) { const q = countsFor(m, t, c.name); if (q) { miss("fit", `"${tame(c.name).slice(0, 40)}" was split by itself, so its answers are counted`); t = q; Object.assign(pick, { form: "marks", x: "", y: [q.cols[1]!.name], by: q.cols[0]!.name, names: pick.names.length > 1 ? ["", pick.names[0]!, pick.names[pick.names.length - 1]!] : [] }); } } }
+  { const y = pick.y.length === 1 ? findCol(t, pick.y[0]!)?.name : undefined, c = colOf(t, y), on = colOf(t, c?.tests?.on ?? y), split = [pick.x, pick.by].map((n) => findCol(t!, n)?.name).filter(Boolean);
+    if (c && !c.num && c.levels && on && !on.num && on.levels && split.length && split.every((n) => n === y || n === on.name)) {
+      const q = countsFor(m, t, on.name);
+      if (q) {
+        miss("fit", `"${tame(on.name).slice(0, 40)}" was split by itself, so its answers are counted`); t = q;
+        // The answer the title speaks of is the one marked.
+        const said = ` ${pick.title.toLowerCase()} `, lead = [...q.cols[0]!.levels!].sort((a, b) => b.length - a.length).find((l) => new RegExp(`\\b${l.toLowerCase().replace(/[^\w\s]/g, "\\$&")}\\b`).test(said)), f = lead ? m.facts.find((k) => k.table === q.id && k.kind === "value" && k.conds.length === 1 && k.conds[0]!.value === lead) : undefined;
+        Object.assign(pick, { form: "marks", x: "", y: [q.cols[1]!.name], by: q.cols[0]!.name, names: [], ...(f ? { mark: f.id } : {}) });
+      }
+    } }
   const table = t;
   if (t.turned) { const { thing, when, value } = t.turned; pick.x = when; pick.by = thing; pick.y = [value]; if (pick.names.length > 3 && pick.names.length !== 4) pick.names = []; }
   const asked = [pick.x, ...pick.y, pick.by].map((n) => (/^none$/i.test(n) && !findCol(table, n) ? "" : n)), got = asked.map((n) => findCol(table, n)), last = asked.length - 1;

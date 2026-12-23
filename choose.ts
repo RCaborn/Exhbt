@@ -359,7 +359,10 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
     // Nor do two panels of the same rows under two headings, or of the same two numbers.
     const all = `${form}|${[...new Set(f.cols)].sort().join()}`, two = f.parts?.length === 2 ? `=${f.parts.map((p) => p.text).sort().join()}` : "";
     if (seen.has(k) || panels.has(all) || two && panels.has(two)) return false; seen.add(k); panels.add(all); if (two) panels.add(two); return true; };
-  const minis = (o.also ?? []).filter(fresh).slice(0, PLOT_LIMITS.also).map((f) => ({ fact: f.id, form: miniForm(t, f), title: miniTitle(t, f, names) }));
+  // The same rows are drawn once: in their groups where one of the two has them.
+  const shape = (f: F) => { const nums = f.cols.filter((n) => { const c = colOf(t, n); return c?.num && !c.levels && c.type !== "date"; }), g = f.cols.find((n) => colOf(t, n)?.levels); return { k: `${miniForm(t, f)}|${nums[0] ?? ""}`, g: nums.length === 1 ? g : "-" }; };
+  const alone = (f: F) => { const q = shape(f); return !!q.g || !(o.also ?? []).some((h) => { const z = shape(h); return h !== f && z.k === q.k && !!z.g && z.g !== "-"; }); };
+  const minis = (o.also ?? []).filter(alone).filter(fresh).slice(0, PLOT_LIMITS.also).map((f) => ({ fact: f.id, form: miniForm(t, f), title: miniTitle(t, f, names) }));
   const window = v.form === "time" && rows.length >= 400 && x ? windowOf(rows, x, mark && extreme(rows, mark, t) !== undefined ? { ...mark, conds: [] } : mark, t, mark ? extreme(rows, mark, t) : undefined) : undefined;
   const recipe: Recipe = {
     v: 1, form: v.form, ...(v.small ? { small: v.small } : {}), table: v.table, ...(v.x ? { x: x!.name } : {}), y: ys.map((c) => c.name), ...(by ? { by: by.name } : {}), names, title,
@@ -373,7 +376,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
 }
 /** Rows with a place on the graph and no value to put there, said in a line: "Hires is missing for March." */
 function missing(t: Table, v: View, told: string[]): string[] {
-  if (t.turned || t.summary || v.form === "none" || v.form === "few" || t.n > 20_000) return [];
+  if (t.turned || t.summary || v.form === "few" || t.n > 20_000) return [];
   const all = rowsIn(t, { ...v, y: [] }), by = colOf(t, v.small === "run" ? v.x : v.by ?? v.x);
   return v.y.flatMap((n) => {
     const c = colOf(t, n); if (!c || c.type !== "number" || c.made && !t.few || told.some((q) => q.includes(`"${n}"`))) return [];
