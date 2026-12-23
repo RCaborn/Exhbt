@@ -3,8 +3,8 @@ import { FULL } from "./fixtures/portfolio-pages";
 import { expect, fresh, HOME, openEditor, settle, test, waitReady } from "./portfolio-editor";
 
 /*
- * The note that tells someone who knew the old names what they are now (decision 0044, lib/new-names.ts). `?names=old`
- * is a development stand-in for a project from before the new names went live: a test can only make one today.
+ * The note that tells someone who knew the old names what they are now (decision 0044, lib/new-names.ts). In development it
+ * shows only where the address asks for it (?names=1), so it isn't in the way of every other test of the editor.
  */
 
 const at = (changed: number, published: number | null = null) => ({
@@ -24,8 +24,13 @@ test("only someone with a project from before that day knew the old names, and n
 });
 
 test("the note stays until it is closed, moves nothing, and does not come back", async ({ page, context }) => {
-  const note = page.getByText("Your whole page is now called your exhbt.", { exact: false });
+  const note = page.locator(".astryx-toast").filter({ hasText: "Your whole page is now called your exhbt." });
   const top = () => page.locator(HOME).first().evaluate((el) => el.getBoundingClientRect().y + scrollY);
+  const visit = async () => {
+    await page.goto("/portfolio?names=1");
+    await waitReady(page);
+    await settle(page);
+  };
   // Another account closed it in this browser: this person is still told.
   await context.addCookies([{ name: "exhbt_names_told", value: "someone-else", url: "http://localhost" }]);
   await openEditor(page, fresh(FULL, "names"));
@@ -33,20 +38,20 @@ test("the note stays until it is closed, moves nothing, and does not come back",
   await expect(note).toHaveCount(0);
   const before = await top();
 
-  await page.goto("/portfolio?names=old");
-  await waitReady(page);
+  await visit();
   await expect(note).toBeVisible();
-  await settle(page);
   expect(await top()).toBe(before);
-  await page.locator(".astryx-toast").filter({ has: note }).getByRole("button").click();
+  await note.getByRole("button").click();
   await expect(note).toHaveCount(0);
   const cookie = (await context.cookies()).find((c) => c.name === "exhbt_names_told");
   expect(cookie).toMatchObject({ sameSite: "Lax", path: "/" });
   expect(cookie!.value).not.toBe("someone-else");
   expect(cookie!.expires - Date.now() / 1000).toBeGreaterThan(89 * 24 * 3600);
+  await visit();
+  await expect(note).toHaveCount(0);
 
-  await page.goto("/portfolio?names=old");
-  await waitReady(page);
-  await settle(page);
+  // Someone whose first project came after the new names has nothing to be told.
+  await openEditor(page, { ...fresh(FULL, "names-since"), publishedAt: new Date(NAMES_LIVE + 1).toISOString() });
+  await visit();
   await expect(note).toHaveCount(0);
 });

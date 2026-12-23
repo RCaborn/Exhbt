@@ -26,6 +26,8 @@ const answers = async (request: APIRequestContext) => ({
 });
 const SHUT = { page: 404, state: 404, link: 404 };
 const OPEN = { page: 200, state: 200, link: 200 };
+/** Open to someone logged out, who has no account to tell them about. */
+const OPEN_OUT = { ...OPEN, state: 401 };
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(300_000);
@@ -88,7 +90,7 @@ test("a pass that isn't ours, or is a day old, opens nothing", async ({ page, ba
     expect((await cookie(page))?.value, name).toBe(value);
   }
   await byHand(page, baseURL, good);
-  expect(await answers(page.request)).toEqual(OPEN);
+  expect(await answers(page.request)).toEqual(OPEN_OUT);
 });
 
 test("the emailed link opens the start in another browser, which keeps the pass and drops it from the address", async ({ page, browser, baseURL }) => {
@@ -101,7 +103,8 @@ test("the emailed link opens the start in another browser, which keeps the pass 
   try {
     const mail = await phone.newPage();
     await mail.goto(sent.devLink);
-    await expect(mail).toHaveURL(/\/build\?step=make$/);
+    // It has none of their answers, so it opens at the first question.
+    await expect(mail).toHaveURL(/\/build\?step=name$/);
     await expect(mail.locator("main[data-start=signed-in]")).toHaveCount(1);
     expect(await cookie(mail)).toMatchObject({ value: pass, httpOnly: true, sameSite: "Lax", path: "/" });
     expect(await answers(mail.request)).toEqual(OPEN);
@@ -156,7 +159,7 @@ test("Home, Pricing, the roadmap and the legal pages are the same with a pass in
   const before: Record<string, string> = {};
   for (const path of paths) before[path] = await sent(path);
   await byHand(page, baseURL, await startPass());
-  expect(await answers(page.request)).toEqual(OPEN);
+  expect(await answers(page.request)).toEqual(OPEN_OUT);
   for (const path of paths) expect((await sent(path)) === before[path], path).toBe(true);
   expect(await healthSays(page.request)).toBe("off");
 });
