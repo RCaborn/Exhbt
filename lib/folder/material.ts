@@ -35,6 +35,8 @@ const MAX_SLIDES = 500;
 const OUTPUT = { lines: 12, chars: 800 };
 /** Rows of a sheet looked at for its headings. The rest are counted. */
 const HEAD_ROWS = 20;
+/** Letters of one text file that are tidied. A log can be a hundred megabytes, and its two ends are still far more than a draft has room for. */
+const MAX_TIDIED = 4_000_000;
 
 const noPictures = (s: string) => s.replace(/!\[[^\]]*\]\((?:data:|attachment:)[^)]*\)/g, "").replace(/data:[\w/+.-]+;base64,[A-Za-z0-9+/=]+/g, "");
 
@@ -280,7 +282,7 @@ export async function readWhole(path: string, file: File): Promise<Whole> {
   if (kind === "code") return { name, part: "code", text: codeLines(tidyForSending(lineBreaks(textHead(await bytesOf(file, 0, 2 * MB))), true)) };
   if (WHOLE[ext]) return { name, part: "write-up", text: cleanCvText(tidyForSending(await WHOLE[ext](file), false), Infinity) };
   // Plain text, Markdown, LaTeX and R notebooks.
-  return { name, part: kind === "notebook" ? "notebook" : "write-up", text: tidyForSending(noPictures(lineBreaks(decodeText(await bytesOf(file)))), true).replace(/\n{3,}/g, "\n\n").trim() };
+  return { name, part: kind === "notebook" ? "notebook" : "write-up", text: tidyForSending(keepStartAndEnd(noPictures(lineBreaks(decodeText(await bytesOf(file)))), MAX_TIDIED), true).replace(/\n{3,}/g, "\n\n").trim() };
 }
 
 /** The words of a project's files inside a draft's budget, each group having what the ones before it left. One text for each file, in the order given. */

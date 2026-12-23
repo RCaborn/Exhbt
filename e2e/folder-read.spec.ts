@@ -142,6 +142,14 @@ test("code keeps its indentation and stops at 400 lines, and a minified file is 
   expect(got.unread).toEqual([]);
 });
 
+test("a log far too long to send is read from its two ends", async () => {
+  const text = await read("readings.txt", `Set up at 06:50.\n${"The sensor read 12.5 at 07:00 and I wrote it down.\n".repeat(400_000)}Taken down at 19:10.`);
+  expect(text.length).toBeLessThanOrEqual(4_000_000);
+  expect(text.slice(0, 16)).toBe("Set up at 06:50.");
+  expect(text.slice(-20)).toBe("Taken down at 19:10.");
+  expect(text.split(LEFT_OUT)).toHaveLength(2);
+});
+
 test("a long report isn't cut when big code is beside it", async () => {
   const report = Array.from({ length: 15_000 }, (_, i) => `Finding ${i}.`).join(" ");
   const code = Array.from({ length: 400 }, (_, i) => `row_${i} = "${"a tide table line ".repeat(8)}"`).join("\n");
