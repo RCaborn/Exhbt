@@ -1990,13 +1990,15 @@ test.describe("by touch", () => {
     await expect(lifting(page)).toHaveCount(0);
     expect(await pageOrder(page)).toEqual(order);
 
-    // A 260ms press picks up; nothing moves as it does; carried over the next tile's far half, it drops after it.
-    // First the whole way is brought to the middle of the window. In its top and bottom fifths the page scrolls itself
-    // under the finger, and the place runs on with it, so what is read here would be old by the time the finger lifts.
+    // A 260ms press picks up; nothing moves as it does; carried up over the first half of the tile before it, it drops
+    // before that one. Up, because the grip is at a tile's top: on a phone the tiles are stacked, and down past the next
+    // one is most of a window. The whole way is brought to the middle first. In the window's top and bottom fifths the
+    // page scrolls itself under the finger, and the place read here would be old by the time the finger lifts.
+    const lower = tiles[2]!;
     const way = async () => {
-      const from = (await grip(page, id).boundingBox())!;
-      const next = (await frame(page, tiles[2]!).boundingBox())!;
-      return [{ x: from.x + from.width / 2, y: from.y + from.height / 2 }, { x: next.x + next.width * 0.8, y: next.y + next.height * 0.7 }] as const;
+      const from = (await grip(page, lower).boundingBox())!;
+      const above = (await frame(page, id).boundingBox())!;
+      return [{ x: from.x + from.width / 2, y: from.y + from.height / 2 }, { x: above.x + above.width * 0.2, y: above.y + above.height * 0.3 }] as const;
     };
     const tall = page.viewportSize()!.height;
     const [a, b] = await way();
@@ -2015,9 +2017,9 @@ test.describe("by touch", () => {
     await page.waitForTimeout(250);
     expect(await layout(page)).toEqual(boxes);
     const shown = (await place(page))!;
-    expect(shown).toBe(order.indexOf(tiles[2]!));
+    expect(shown).toBe(order.indexOf(id));
     await touch.up();
-    expect(await pageOrder(page)).toEqual(orderWith(order, id, shown));
+    expect(await pageOrder(page)).toEqual(orderWith(order, lower, shown));
     await settled(page);
     await expect(lifting(page)).toHaveCount(0);
   });
