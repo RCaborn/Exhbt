@@ -2,6 +2,7 @@ import { alike, speaksOf } from "./alike";
 import { othersOf } from "./denies";
 import type { Checked } from "./draw";
 import { unit as withUnit } from "./draw/text";
+import { footnotes } from "./foot";
 import { noted, ownTitle, spotOf, testedLine, titled } from "./headline";
 import { cap, laid, list, low } from "./laid";
 import { squash } from "./num";
@@ -21,7 +22,7 @@ export { recounted } from "./recount";
  * Without the paper, a number in the words that isn't drawn can't be looked up, and is taken as made up.
  */
 export function plain(p: Copied, paper?: Paper): Checked {
-  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others), own = head.title === null, note = own ? {} : noted(p, slots, others), tested = testedLine(p, slots), said = [...p.leftOut, ...gaps(p), ...reading(p)];
+  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others), own = head.title === null, tried = noted(p, slots, others), note = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss } : tried, tested = testedLine(p, slots), said = [...p.leftOut, ...gaps(p), ...(paper ? footnotes(p, paper) : []), ...reading(p)];
   const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], strong = own ? [] : strongOf(p, head.title!);
   recipe.title = head.title ?? ownTitle(p); if (note.text) recipe.note = note.text; if (tested.text) recipe.tested = tested.text;
   const at = note.text ? spotOf(p) : null; if (at) recipe.noteOn = g.where(at, true);
@@ -60,7 +61,7 @@ function limitLine(p: Copied, words: string, slots: Slots): { guide?: Recipe["gu
   // One row's own number under its own name is on the graph already.
   if (!x && p.rows.some((r) => r.cells.some((c) => c?.v === l.v) && (alike(r.name, l.name) >= 0.8 || speaksOf(l.name, r.name, p.rows.filter((q) => q !== r).map((q) => q.name)) >= 0.9))) return {};
   const lo = Math.min(...V), hi = Math.max(...V), span = hi - lo || Math.abs(hi) || 1, used = slots.stated.find((s) => s.value === l.v && words.includes(`{${s.id}}`)), below = l.v > 0 && hi <= 0 && CHANGE.test(p.measure), v = below ? -l.v : l.v, first = l.name.split(" ")[0]!.toLowerCase().replace(/[^a-z]/g, ""), far = used || first && new RegExp(`\\b${first}\\b`, "i").test(words) ? 4 : 1.2;
-  if (v < lo - span * far || v > hi + span * far) return { said: `${cap(l.name || "The limit")}, ${limitText(p)}, isn't drawn` }; const text = squash(l.text);
+  if (v < lo - span * far || v > hi + span * far) return { said: `${cap(l.name || "The limit")}, ${limitText(p)}, isn't shown` }; const text = squash(l.text);
   return { guide: { kind: "level", at: used?.id ?? slots.say(text, l.v, text), axis: x ? "x" : "y", ...(below ? { side: "below" as const } : {}), ...(l.name ? { name: l.name } : {}) } };
 }
 const limitText = (p: Copied): string => { const t = squash(p.limit!.text), u = p.limit!.on === "across" ? p.acrossUnit : p.unit; return u && !t.includes(u) && /\d$/.test(t) ? withUnit(t, u) : t; };

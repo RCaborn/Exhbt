@@ -25,8 +25,10 @@ export function recounted(g: Checked): Checked {
   // What was worked out from two of them, or from a whole column, is worked out again.
   const facts = cells.map((f): Fact => {
     const [a, b] = (f.parts ?? []).map((id) => cells.find((q) => q.id === id)), sum = f.kind === "count" && !f.where && !f.parts && f.cols.length === 1 ? col(f.cols[0]) : undefined;
-    const value = a && b ? (f.kind === "diff" ? (col(f.cols[0])?.type === "date" ? between(a.value, b.value, f.step ?? 1) : (b.value - a.value) * (f.step ?? 1)) : f.kind === "percent" ? (100 * (b.value - a.value)) / a.value : f.kind === "ratio" ? Math.max(a.value / b.value, b.value / a.value) : null) : sum?.v ? sum.v.reduce<number>((n, v) => n + (v ?? 0), 0) / 10 ** (sum.dp ?? 0) : null;
+    const line = f.kind === "past" && a && !b ? g.recipe.stated.find((s) => s.id === f.against)?.value : undefined, value = line !== undefined ? a!.value - line : a && b ? (f.kind === "diff" ? (col(f.cols[0])?.type === "date" ? between(a.value, b.value, f.step ?? 1) : (b.value - a.value) * (f.step ?? 1)) : f.kind === "percent" ? (100 * (b.value - a.value)) / a.value : f.kind === "ratio" ? Math.max(a.value / b.value, b.value / a.value) : null) : sum?.v ? sum.v.reduce<number>((n, v) => n + (v ?? 0), 0) / 10 ** (sum.dp ?? 0) : null;
     return value === null || !Number.isFinite(value) || near(value, f.value) ? f : { ...f, value, text: again(f.text, value) };
   });
-  return { ...g, recipe: { ...g.recipe, facts } };
+  // The line on the test is typed out, so its own numbers are changed in it one by one.
+  let tested = g.recipe.tested; for (const [k, f] of facts.entries()) { const was = g.recipe.facts[k]!, from = was.say ?? was.text, to = f.say ?? f.text; if (tested && /^N\d+$/.test(f.id) && from !== to) tested = tested.replace(new RegExp(`(?<![\\w.,])${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w]|[.,]\\d)`), () => to); }
+  return { ...g, recipe: { ...g.recipe, facts, ...(tested ? { tested } : {}) } };
 }

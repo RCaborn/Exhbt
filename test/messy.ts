@@ -111,7 +111,7 @@ export const MESSY: Case[] = [
     lies: ["Each extra layer let the water cool more", "One layer kept the water hotter than three"] },
   { id: "the heading typed again halfway down",
     files: [md("Shaded plots lost less water."), csv("soil.csv", [["Plot", "Water lost (ml)"], ["Shade A", 41], ["Shade B", 38], ["Plot", "Water lost (ml)"], ["Open A", 96], ["Open B", 104]])],
-    a: ans("dots", "Water lost, ml", [["Shade A", "41"], ["Shade B", "38"], ["Open A", "96"], ["Open B", "104"]], { row: "plot/plots", title: "Both open plots lost more than twice as much water as the shaded ones", tested: "Four plots over one dry week" }),
+    a: ans("dots", "Water lost, ml", [["Shade A", "41"], ["Shade B", "38"], ["Open A", "96"], ["Open B", "104"]], { row: "plot/plots", title: "Open plots lost more than twice as much water as shaded ones", tested: "Four plots over one dry week" }),
     lies: ["Both shaded plots lost more water than the open ones", "Shade A lost the most water"] },
   { id: "nought and one for no and yes",
     files: [md("Tutored: 1 = had a tutor, 0 = no tutor. Pupils with a tutor gained 9.5 marks and those without gained 6.0."), csv("gains.csv", [["tutored", "pupils", "gain"], [0, 31, "6.0"], [1, 18, "9.5"]])],

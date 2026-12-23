@@ -69,6 +69,13 @@ export class Slots {
   }
   private add(f: Omit<Fact, "id" | "table" | "from">): string { const id = `F${this.facts.length + 1}`; this.facts.push({ id, table: "T1", from: "all", ...f }); return id; }
   say(text: string, value: number, quote: string): string { const had = this.stated.find((s) => s.text === text && s.quote === quote); if (had) return had.id; const id = `S${this.stated.length + 1}`; this.stated.push({ id, text, value, quote }); return id; }
+  /**
+   * The line on how it was tested, which the drawing prints as it stands, so its numbers are typed out again. One that
+   * is a drawn cell or a whole column added up keeps a fact of its own ("N1"), for the edit that changes it.
+   */
+  apart(text: string): { text: string; bad: Written[] } {
+    const own = new Slots(this.p, this.g); own.source = this.source; const t = own.tie(text, { tested: true }); if (t.bad.length) return t; const mine = own.facts.filter((f) => t.text.includes(`{${f.id}}`) && !f.parts && f.cols.length > 0).slice(0, Math.max(0, PLOT_LIMITS.facts - this.facts.length)); this.facts.push(...mine.map((f, k) => ({ ...f, id: `N${k + 1}` }))); return { text: fill(t.text, own), bad: [] };
+  }
   private unit(j: number): { unit?: string; tail?: string } { const { p } = this; return p.kind === "cloud" ? measured(p.across[Math.max(0, j)]!.name) : p.kind === "shares" ? {} : p; }
 
   /** The words with each number tied to what it is. What the material doesn't hold comes back in `bad`. */
@@ -80,8 +87,9 @@ export class Slots {
       const put = (id: string): boolean => { const t = `${out.slice(0, w.at)}{${id}}${out.slice(end)}`; if (fill(t, this) !== fill(out, this)) return false; out = t; return true; }, of = this.kindOf(w, typed, after);
       // A percentage over a part and a whole is the share itself.
       const share = p.kind === "shares" && /%/.test(typed), hits: Spot[] = share ? p.rows.flatMap((r, i) => { const [a, b] = r.cells; return a && b?.v && Math.abs((100 * a.v) / b.v - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9 ? [{ i, j: -1 }] : []; }) : cells.filter((x) => stands(w, x.c) && of(x) !== false).map(({ i, j }) => ({ i, j })), stated = told(source, w, nextWord(after));
+      const part = p.kind === "shares" && !share ? this.ofWhole(text, w, rows) : null;
       const limit = p.limit && stands(w, { v: p.limit.v, dp: w.dp }) && !(hits.some((h) => h.i === rows[0]) && !LIMIT.test(after.slice(0, 24))), firm = p.strong.map((n) => p.rows.findIndex((r) => r.name === n)), rank = (l: number[], x: number) => (l.includes(x) ? l.indexOf(x) : 99);
-      const pick = o.at && hits.some((h) => h.i === o.at!.i && h.j === o.at!.j) ? o.at : hits.length < 2 ? hits[0] ?? null : hits.filter((h) => (rows.length ? rows.includes(h.i) : firm.includes(h.i)) && (!pts.length || pts.includes(h.j) || h.j < 0)).sort((a, b) => rank(rows, a.i) - rank(rows, b.i) || rank(firm, a.i) - rank(firm, b.i) || rank(pts, a.j) - rank(pts, b.j))[0] ?? null;
+      const pick = part ? part : o.at && hits.some((h) => h.i === o.at!.i && h.j === o.at!.j) ? o.at : hits.length < 2 ? hits[0] ?? null : hits.filter((h) => (rows.length ? rows.includes(h.i) : firm.includes(h.i)) && (!pts.length || pts.includes(h.j) || h.j < 0)).sort((a, b) => rank(rows, a.i) - rank(rows, b.i) || rank(firm, a.i) - rank(firm, b.i) || rank(pts, a.j) - rank(pts, b.j))[0] ?? null;
       if (word) {
         // "Up from three" is a reading. "Six weeks" and "four plots" are what they say, and stay as they were typed.
         const lead = /\b(?:from|to|at|was|were|only)\s+$/i.test(text.slice(0, w.at)) && /^\s*(?:$|[.,;:)])/.test(after); if (lead && pick && !full && put(this.fact(pick, typed))) { this.used.unshift(pick); continue; }
@@ -89,6 +97,7 @@ export class Slots {
         if (!this.total(w, typed, !!o.tested, false)) bad.push(w); continue;
       }
       const q = hits.length || limit || full ? null : this.worked(text, w, typed, after, rows, pts, o.at ?? null); if (q && put(this.gap(q, typed))) continue;
+      const level = q || hits.length || limit || full ? null : this.past(text, w, typed, rows, pts); if (level && put(level)) continue;
       if (limit && put(this.say(squash(p.limit!.text) === squash(typed) ? p.limit!.text : typed, p.limit!.v, stated[0]?.quote ?? p.limit!.text))) continue;
       if (pick && !full && (!o.tested || !stated.length || w.dp > 0 && hits.length === 1) && put(this.fact(pick, typed))) { this.used.unshift(pick); continue; }
       if (stated.length) { if (this.stated.length < PLOT_LIMITS.facts) put(this.say(typed, w.v, stated[0]!.quote)); continue; }
@@ -99,7 +108,7 @@ export class Slots {
   }
   /** Drops the slots made on the way that the words didn't take. */
   private keep(text: string, from: { f: number; s: number }): void {
-    const held = (id: string) => text.includes(`{${id}}`) || this.facts.some((q) => q.parts?.includes(id)); while (this.facts.length > from.f && !held(this.facts.at(-1)!.id)) this.facts.pop(); while (this.stated.length > from.s && !held(this.stated.at(-1)!.id)) this.stated.pop();
+    const held = (id: string) => text.includes(`{${id}}`) || this.facts.some((q) => q.parts?.includes(id) || q.against === id); while (this.facts.length > from.f && !held(this.facts.at(-1)!.id)) this.facts.pop(); while (this.stated.length > from.s && !held(this.stated.at(-1)!.id)) this.stated.pop();
   }
 
   /** Whether a typed number is a reading by its unit: true when it says the graph's, false when it says another ("6 weeks"), null when it says none. */
@@ -127,6 +136,17 @@ export class Slots {
       else if (pct) { if (x.v > 0) fit("percent", (100 * d) / x.v); } else if (times) { if (x.v > 0 && y.v > 0) fit("ratio", Math.max(x.v / y.v, y.v / x.v)); } else fit("diff", d * slow, slow);
     }
     return fits.length && new Set(fits.map((q) => q.b.i)).size === 1 ? fits[0]! : null;
+  }
+  /** "Within 0.02 of the accepted 9.81": how far one reading stands from the line on the graph. */
+  private past(text: string, w: Written, typed: string, rows: number[], pts: number[]): string | null {
+    const { p, g } = this, l = p.limit; if (!l || l.on !== "values" || !["dots", "lines", "pairs"].includes(p.kind) || !/\b(?:within|short of|over|under|above|below|past|off|from|of|beat\w*|missed)\b/i.test(text) || !(LIMIT.test(text) || written(text).some((x) => stands(x, { v: l.v, dp: x.dp })) || wordsOf(l.name).some((x) => !x.small && x.n === undefined && wordsOf(text).some((y) => same(x, y))))) return null;
+    const S = rows.length ? [...new Set(rows)] : p.rows.length === 1 ? [0] : p.strong.map((n) => p.rows.findIndex((r) => r.name === n)).filter((i) => i >= 0), hits = S.flatMap((i) => p.rows[i]!.cells.flatMap((c, j) => (c && (!pts.length || pts.includes(j)) && w.v !== 0 && Number(Math.abs(c.v - l.v).toFixed(w.dp)) === Math.abs(w.v) ? [{ i, j }] : []))); if (new Set(hits.map((h) => h.i)).size !== 1) return null;
+    const s = hits[0]!, part = this.fact(s), against = this.say(squash(l.text), l.v, told(this.source, { v: l.v, dp: 0, text: l.text, at: 0, end: 0 }, "")[0]?.quote ?? l.text); return this.add({ kind: "past", cols: [g.col(s.j), g.by], value: p.rows[s.i]!.cells[s.j]!.v - l.v, text: typed, parts: [part], against });
+  }
+  /** "14 of 20": the row that has both, and which of the two this number is. */
+  private ofWhole(text: string, w: Written, rows: number[]): Spot | null {
+    const l = written(text), k = l.findIndex((x) => x.at === w.at), joined = (a?: Written, b?: Written) => !!a && !!b && /^\s+(?:out\s+)?of\s+(?:the\s+|all\s+|its\s+|their\s+)?$/i.test(text.slice(a.end, b.at)), [a, b, j] = joined(l[k - 1], l[k]) ? [l[k - 1]!, l[k]!, 1] : joined(l[k], l[k + 1]) ? [l[k]!, l[k + 1]!, 0] : [null, null, 0]; if (!a || !b) return null;
+    const S = this.p.rows.flatMap((r, i) => (r.cells[0]?.v === a.v && r.cells[1]?.v === b.v ? [i] : [])), i = S.length === 1 ? S[0]! : S.find((x) => rows.includes(x)); return i === undefined ? null : { i, j };
   }
   private gap(q: Worked, typed: string): string {
     const parts = [this.fact(q.a), this.fact(q.b)]; return this.add({ kind: q.kind, cols: [this.g.col(q.b.j), this.g.by], value: q.value, text: typed, ...(q.step !== 1 || this.p.kind === "dates" ? { step: q.step } : {}), parts });

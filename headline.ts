@@ -30,7 +30,7 @@ export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? 
   const stiff = UNSAID.exec(t)?.[0].trim(); if (stiff) return no(`"${stiff}" is a word nobody would say aloud`, `Don't say "${stiff}" in your title.`);
   // With nobody to compare with, "made" becomes "after".
   if (paper && uncompared(paper.m)) { const c = claimsCause(t); if (c) { const q = softened(t, paper.text); if (!q) return no(`"${c}" claims a cause, and the write-up compares it with nothing`, `The write-up can't say what caused this, and your title says "${c}". Say only what was seen.`); notes.push(`title: "${c}" is said as what came after, since the write-up compares it with nothing`); t = q; } }
-  const gone = named(t, missing(p), [...p.rows.map((r) => r.name), ...p.across.map((a) => a.name), p.measure]); if (gone.length) return no(`it names ${list(gone)}, which isn't on the graph`, `Your title names ${list(gone)}, which isn't in rows.`);
+  const gone = named(t.replace(WITHOUT, " "), missing(p), [...p.rows.map((r) => r.name), ...p.across.map((a) => a.name), p.measure]); if (gone.length) return no(`it names ${list(gone)}, which isn't on the graph`, `Your title names ${list(gone)}, which isn't in rows.`);
   const away = elsewhere(p, t, paper); if (away) return no(away.why, away.ask);
   let fault: Fault | undefined;
   for (let k = 0; k < 2; k++) {
@@ -45,7 +45,9 @@ export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? 
 /** What to ask the model about its title, or null when it can stand as it is. */
 export function titleFault(p: Copied, paper?: Paper): Fault | null { return titled(p, new Slots(p, laid(p), paper), paper).fault ?? null; }
 /** The rows and points that weren't copied, by name. A column nobody asked for ("Pupils") is only mentioned. */
-const missing = (p: Copied): string[] => p.leftOut.filter((l) => !/^Also /.test(l)).flatMap((l) => l.replace(/^[^:]*:\s*/, "").split(/,\s+|\s+and\s+/)).map(squash).filter((n) => n.length > 1);
+const missing = (p: Copied): string[] => p.leftOut.filter((l) => !/^Also /.test(l)).flatMap((l) => (l.includes("\u201c") ? [...l.matchAll(/\u201c([^\u201d]+)\u201d/g)].map((m) => m[1]!) : l.replace(/^[^:]*:\s*/, "").split(/,\s+|\s+and\s+/))).map(squash).filter((n) => n.length > 1);
+/** "Leave out the heatwave and…" names it to say it isn't there. */
+const WITHOUT = /\b(?:leav(?:e|ing) out|left out|without|apart from|except(?: for| in| on)?|excluding|not counting|ignoring|aside from|tak(?:e|ing) out|outside)\s+(?:the\s+|that\s+|our\s+)?[\w'-]+(?:\s+(?!and\b|the\b|but\b)[\w'-]+)?/gi;
 
 /** Which cell a note stands by. */
 export function spotOf(p: Copied): Spot | null {
@@ -63,7 +65,7 @@ export function noted(p: Copied, slots: Slots, others: string[]): Said {
 export function testedLine(p: Copied, slots: Slots): Said {
   if (!p.tested) return {}; let t = squash(p.tested).replace(/\.$/, ""); const no = (why: string): Said => ({ miss: `tested: ${why}` }), fits = (s: string) => wordCount(s) <= PLOT_LIMITS.testedWords; if (LINK.test(t)) return no("it holds a link or markup");
   if (!fits(t)) { const cut = [...t.matchAll(/[,;]\s/g)].map((m) => t.slice(0, m.index)).filter((s) => fits(s) && wordCount(s) > 3).at(-1); if (!cut) return no(`it is ${wordCount(t)} words`); t = cut; }
-  const tied = slots.tie(t, { tested: true }); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
+  const tied = slots.apart(t); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
 }
 
 /** Code's own title says what is on the graph and claims nothing: "Time above 60 °C for each mug". */

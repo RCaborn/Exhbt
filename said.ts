@@ -14,11 +14,11 @@ export type Field = {
   /** Parts and wholes, for shares, whose V is the percentage. */ P?: (number | null)[][];
   unit?: string; sort: Sort | null; /** Whether more of it is better: 1, -1, or 0 when nobody can say. */ good: 1 | -1 | 0; count: boolean;
   /** The measure is itself a gain or a loss, and none is below nothing: "Water lost", "Average gain". */ sense: 1 | -1 | 0; /** Some above nothing and some below: the sign says which way each went. */ signed: boolean;
-  limit?: number; /** The rows are steps of one thing: no layers, 1 layer, 2 layers. */ steps: number[] | null; /** Words of the measure, the rows, the places and what a row is. */ known: Word[]; /** The words that say what was measured, and on what. */ subj: Word[]; /** Words of other things measured in the same material. */ others: Word[];
+  limit?: number; /** The rows are steps of one thing: no layers, 1 layer, 2 layers. */ steps: number[] | null; /** Words of the measure, the rows, the places and what a row is. */ known: Word[]; /** The words that say what was measured, and on what. */ subj: Word[]; /** Words of other things measured in the same material. */ others: Word[]; /** The measure's own word with its ending off: "round" of roundness, "happi" of happiness. */ stems: string[];
 };
 export const mean = (l: (number | null | undefined)[]): number | null => { const v = l.filter((x): x is number => x !== null && x !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 const LOSS = /\b(?:los(?:s|t|ses)|falls?|fell|drop(?:s|ped)?|slowdown|decrease|decline|reduction|shortfall|saving|saved|leaked)\b/i, GAIN = /\b(?:gain(?:s|ed)?|rises?|rose|raised|increase|growth|improvement)\b/i, CHANGE = /\b(?:change|difference|shift|swing)\b/i;
-const GOOD = /\b(?:scores?|marks?|grades?|correct|accura\w*|germinat\w*|surviv\w*|yield|profit|sales|takings|pass(?:ed|es)?|hits|success\w*|complian\w*|attend\w*|shine|fitness|vo2|members?|gains?)\b/i, BAD = /\b(?:errors?|mistakes?|waste|complaints?|missed|late(?:ness)?|faults?|leak\w*|loss\w*|lost|delays?|waits?|costs?|pollut\w*|injur\w*|accidents?|infect\w*|flood\w*|mould)\b/i;
+const GOOD = /\b(?:scores?|marks?|grades?|correct|accura\w*|germinat\w*|surviv\w*|yield|profit|sales|takings|pass(?:ed|es)?|hits|success\w*|complian\w*|attend\w*|shine|fitness|vo2|members?|gains?|meet(?:s|ing)?|met)\b/i, BAD = /\b(?:errors?|mistakes?|waste|complaints?|missed|late(?:ness)?|faults?|leak\w*|loss\w*|lost|delays?|waits?|costs?|pollut\w*|injur\w*|accidents?|infect\w*|flood\w*|mould)\b/i;
 /** What sort of thing was measured, for the words that go with it. */
 export function sortOf(unit: string | undefined, name: string): Sort | null {
   const u = unit === "µs" || unit === "us" ? "ms" : unit; if (/\bmagnitude\b/i.test(name) && !/quake|richter/i.test(name)) return "star"; if (!u && /\b(?:finishing|league)?\s*(?:place|position|rank)\b/i.test(name)) return "place";
@@ -26,14 +26,20 @@ export function sortOf(unit: string | undefined, name: string): Sort | null {
   return kindOf(u && /^(?:%|points|weeks|days)$/.test(u) ? (/(?:weeks|days)/.test(u) ? "h" : "") : u, name) ?? (!u && /\b(?:miles?|km|kilomet\w+|metres?)\b/i.test(name) ? "reach" : /\b(?:days?|weeks?|months?|hours?|minutes?)\b/i.test(name) && !/\b(?:per|a|each|every|in|of|at|after|on)\s+(?:the\s+)?(?:\d+\s+)?(?:days?|weeks?|months?|hours?|minutes?)\b/i.test(name) ? "time" : null);
 }
 /** The number of a step: "3%", "20 s rest", "2 layers", "None", "Under 30 min". */
-function stepOf(name: string): number | null { const w = wordsOf(name).find((x) => x.n !== undefined && !x.code); return w ? w.n! : /^(?:no|none|zero|without|control)\b/i.test(name) ? 0 : null; }
+function stepOf(name: string): number | null {
+  const w = wordsOf(name).find((x) => x.n !== undefined && !x.code); if (!w) return /^(?:no|none|zero|without|control)\b/i.test(name) ? 0 : null; const t = /^\s*(?:(under|less than|up to|below)|(over|more than|above))?\D*?[\d.]+\s*((?!to\b|and\b)[a-z]+)?(?:\s*(?:to|-|\u2013|and)\s*[\d.]+\s*([a-z]+))?/i.exec(name), far = t ? SPAN[spanWord(t[3])] ?? SPAN[spanWord(t[4])] : undefined;
+  return w.n! * (far ?? 1) * (t?.[1] ? 0.999 : t?.[2] || /\d\s*(?:\+|or (?:more|over|older))/.test(name) ? 1.001 : 1);
+}
+/** Seconds in each word for a length of time. */
+export const SPAN: Record<string, number> = { ms: 0.001, millisecond: 0.001, s: 1, sec: 1, second: 1, min: 60, minute: 60, h: 3600, hr: 3600, hour: 3600, day: 86400, week: 604800, fortnight: 1209600 };
+export const spanWord = (w?: string): string => { const l = (w ?? "").toLowerCase(); return l in SPAN ? l : l.replace(/s$/, ""); };
 export function fieldOf(p: Copied, others: string[] = []): Field | null {
   const vals = p.rows.map((r) => r.cells.map((c) => (c ? c.v : null))), all = vals.flat().filter((v): v is number => v !== null); if (!all.length) return null;
   const shares = p.kind === "shares", unit = shares ? "%" : p.unit ?? p.tail, name = p.measure, V = shares ? vals.map(([a, b]) => [a !== null && a !== undefined && b ? (100 * a) / b : null]) : vals, low = all.some((v) => v < 0), n = p.rows.map((r) => stepOf(r.name)), up = n.length > 2 && n.every((x) => x !== null) && (n.every((x, i) => !i || x! > n[i - 1]!) || n.every((x, i) => !i || x! < n[i - 1]!));
   const words = (l: string[]) => l.flatMap(wordsOf).filter((w) => !w.small && w.n === undefined && !/^(?:mean|average|median|total|number|count|rate|share|percentage|figure|change|amount|level)$/.test(w.w)), known = words([name, p.tail ?? "", p.rowIs, p.rowsAre, p.acrossName ?? "", ...p.rows.map((r) => r.name), ...p.across.map((a) => a.name)]), sort = sortOf(p.kind === "shares" ? undefined : unit, headOf(name)); known.push(...wordsOf(sort ? CALLED[sort] ?? "" : "")); const subj = [...words([headOf(name), p.tail ?? "", p.rowIs, p.rowsAre, ...p.rows.map((r) => r.name)]), ...wordsOf(sort ? CALLED[sort] ?? "" : "")];
   return {
     p, shape: p.kind as Shape, rows: p.rows.map((r) => r.name), pts: shares || p.kind === "dots" || p.kind === "dates" ? [] : p.across.map((a) => a.name), V, ...(shares ? { P: vals } : {}), ...(unit ? { unit } : {}), sort, good: sort === "place" ? -1 : GOOD.test(name) ? 1 : BAD.test(name) ? -1 : 0, count: !unit,
-    sense: low || shares ? 0 : LOSS.test(name) ? -1 : GAIN.test(name) ? 1 : 0, signed: low && (CHANGE.test(name) || all.some((v) => v > 0)), ...(p.limit?.on === "values" ? { limit: p.limit.v } : {}), steps: up ? (n as number[]) : null, known, subj, others: words(others).filter((w) => !subj.some((k) => same(k, w))),
+    sense: low || shares ? 0 : LOSS.test(name) ? -1 : GAIN.test(name) ? 1 : 0, signed: low && (CHANGE.test(name) || all.some((v) => v > 0)), ...(p.limit?.on === "values" ? { limit: p.limit.v } : {}), steps: up ? (n as number[]) : null, known, subj, others: words(others).filter((w) => !subj.some((k) => same(k, w)) && !words([name]).some((k) => same(k, w))), stems: wordsOf(name).flatMap((w) => (/.{3}ness$/.test(w.w) ? [w.w.slice(0, -4)] : [])),
   };
 }
 
@@ -59,11 +65,11 @@ type Hit = Ent & { full: number; much: number };
 const asides = (name: string): string[] => { const x = /^(\S.*?)\s(?:for|of|in|on|at|with|per|to)\s(.+)$/i.exec(name.replace(/\(.*\)/, "")); return x && wordsOf(x[1]!).some((w) => !w.small) && !/^(?:after|before|over|under|phone)\b/i.test(name) ? wordsOf(x[2]!).map((w) => w.w) : []; };
 /** Where a sentence names a row or a place across. Words that two rows share name them both: "the shaded plots". */
 export function masked(f: Field, raw: string): Masked {
-  const toks = [...raw.matchAll(/\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th)?|[A-Za-zÀ-ÿµ\u0370-\u03ff]+(?:'[a-z]+)?|[%£]/g)].map((x) => ({ at: x.index, end: x.index + x[0].length, t: x[0], w: wordsOf(x[0].replace(/'s$/, "")) })), found: Hit[] = [], weak = wordsOf([f.p.measure, f.p.rowIs, f.p.rowsAre].join(" ")).filter((w) => !w.small && w.n === undefined), rowWord = wordsOf(`${f.p.rowIs} ${f.p.rowsAre}`).filter((w) => !w.small);
+  const toks = [...raw.matchAll(/\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th)?|[A-Za-zÀ-ÿµ\u0370-\u03ff]+(?:'[a-z]+)?|[%£]/g)].map((x) => ({ at: x.index, end: x.index + x[0].length, t: x[0], w: wordsOf(x[0].replace(/'s$/, "")).map((w) => (w.n !== undefined && /[A-Za-z]/.test(raw[x.index - 1] ?? "") ? { ...w, code: true } : w)) })), found: Hit[] = [], weak = wordsOf([f.p.measure, f.p.rowIs, f.p.rowsAre].join(" ")).filter((w) => !w.small && w.n === undefined), rowWord = wordsOf(`${f.p.rowIs} ${f.p.rowsAre}`).filter((w) => !w.small);
   const look = (names: string[], of: "row" | "pt") => {
     const W = names.map((n) => { const w = wordsOf(n), big = w.filter((x) => !x.small); return big.length ? big : w; }), rare = new Map<string, number>(); for (const w of W) for (const x of new Set(w.map((q) => q.w))) rare.set(x, (rare.get(x) ?? 0) + 1); const weigh = (w: Word) => 1 / (rare.get(w.w) ?? 1);
     names.forEach((name, k) => {
-      const own = W[k]!; if (!own.length) return; const digits = own.every((w) => w.n !== undefined && !w.code), not = NEGATIVE.test(name), nothing = not && own.length === 1, twin = !not && names.some((n, z) => z !== k && NEGATIVE.test(n) && W[z]!.some((w) => own.some((o) => same(o, w)))), months = own.filter((w) => isMonth(w.w));
+      const own = W[k]!; if (!own.length) return; const group = own.filter((w) => w.n === undefined && !w.code && rare.get(w.w)! < names.length), kin = of === "row" && group.length > 0 && group.length < own.length && group.every((w) => rare.get(w.w)! > 1) ? group : null, digits = own.every((w) => w.n !== undefined && !w.code), not = NEGATIVE.test(name), nothing = not && own.length === 1, twin = !not && names.some((n, z) => z !== k && NEGATIVE.test(n) && W[z]!.some((w) => own.some((o) => same(o, w)))), months = own.filter((w) => isMonth(w.w));
       const fits = (q: Word, w: Word) => (w.code ? !!q.code && q.n === w.n : w.nth !== undefined || w.n !== undefined ? sameWord(q, w) >= 0.9 : same(q, w)), hit = toks.map((t) => own.some((w) => t.w.some((q) => fits(q, w)))), side = asides(name), label = /^([A-Za-z]+)\s?\d+/.exec(name)?.[1];
       for (let a = 0; a < toks.length; a++) {
         if (!hit[a]) continue; let b = a; const got = new Set<Word>();
@@ -72,6 +78,12 @@ export function masked(f: Field, raw: string): Masked {
         // "The first eight weeks" isn't "before".
         if (a === b && /^(?:first|last|next)$/i.test(toks[a]!.t) && toks[a + 1]?.w.some((w) => w.n !== undefined)) continue;
         const at = toks[a]!.at, end = toks[b]!.end, all = own.reduce((n, w) => n + weigh(w), 0); let full = [...got].reduce((n, w) => n + weigh(w), 0) / (all || 1);
+        // "The fridge runs" are runs 4, 5 and 6: what they share, and their numbers only tell them apart.
+        if (kin?.every((w) => got.has(w))) full = Math.max(full, 0.5);
+        // "R2" for "R2 Moor Gate": a code at the front of a name stands for it.
+        if (/^[A-Za-z]{1,3}\d{1,3}(?=\s+\S)/.exec(name)?.[0]?.toLowerCase() === raw.slice(at, end).toLowerCase()) full = Math.max(full, 0.9);
+        // "People who did the other room first" are a group of people.
+        if (/^\s+(?:condition\s+)?(?:first|second|last)\b/i.test(raw.slice(end)) && /\b(?:did|had|took|saw|heard|started with)\s+(?:the\s+)?$/i.test(raw.slice(0, at))) continue;
         // "In March" is every reading of that month, when no day is given.
         if (months.length && [...got].some((w) => months.includes(w)) && !toks.slice(Math.max(0, a - 1), b + 2).some((t) => t.w.some((w) => w.n !== undefined && w.n < 32))) full = Math.max(full, 0.6);
         // "Run 3" is run three, and never three runs. "Years 9 and 11" names both.
@@ -83,12 +95,16 @@ export function masked(f: Field, raw: string): Masked {
         // Part of a name has to be what tells it: never the measure's own word, "after" on its own, or the "cannula" of "Reason for cannula" in "cannula standards".
         if (full < 0.45 || full < 0.95 && !own.every((w) => weak.some((x) => same(x, w))) && [...got].every((w) => weak.some((x) => same(x, w)) || /^(?:after|before|over|under|above|below|more|less|later|earlier|all|both|each|every|other|any|day|week|month|year|part|set|group|time)$/.test(w.w) || side.includes(w.w) && toks[b + 1]?.w.some((q) => rowWord.some((x) => same(x, q))))) continue;
         // A bare number is a place only where a place would stand: "at 60 degrees", "in 1885", "week seven".
-        if (digits && !PLACED.test(raw.slice(0, at)) && !/^\s?(?:%|°|[a-z]+\b)/.test(raw.slice(end)) || digits && /[£$€]\s?$|\b(?:to|than|of|by)\s+(?:about |just |only |nearly )?$/i.test(raw.slice(0, at)) && !unitAfter(f, name, raw.slice(end))) continue;
+        if (full < 0.95 && !digits && /\d\s$/.test(raw.slice(0, at)) && !own.some((w) => w.n !== undefined)) continue;
+        if (digits && own.length > 1 && got.size < own.length) continue;
+        // "The 40 N/mm² limit" isn't 40% glass.
+        if (digits && f.unit && f.unit !== f.p.acrossUnit && !squash(name).includes(f.unit) && raw.slice(end).trimStart().startsWith(f.unit)) continue;
+        if ((digits || own.some((w) => w.n !== undefined) && own.every((w) => w.n !== undefined && !w.code || w.w in SPAN) && [...got].every((w) => w.n !== undefined)) && !PLACED.test(raw.slice(0, at)) && !(/[a-z]{3}/i.test(name) ? wordsOf(raw.slice(end).split(/\s+/).slice(0, 3).join(" ")).some((q) => wordsOf(name).some((w) => w.n === undefined && !/^(?:to|and|or|under|over)$/.test(w.w) && w.w === q.w)) : /^\s?(?:%|°|[a-z]+\b)/.test(raw.slice(end))) || digits && /[£$€]\s?$|\b(?:to|than|of|by)\s+(?:about |just |only |nearly )?$/i.test(raw.slice(0, at)) && !unitAfter(f, name, raw.slice(end))) continue;
         found.push({ of, ks: [k], at, end, full, much: got.size });
       }
     });
   };
-  look(f.rows, "row"); if (f.pts.length) look(f.pts, "pt"); if (f.shape === "lines" || f.shape === "pairs") for (const [re, k] of [[/\b(?:at first|at the (?:start|beginning|outset)|to begin with|(?:the )?(?:first|opening|earliest) (?:day|race|week|month|year|term|reading|round|visit|lap|set|session|point|time|test)s?)\b/gi, 0], [/\b(?:(?:at|by|in) the end|(?:the )?(?:last|final|latest) (?:day|race|week|month|year|term|reading|round|visit|lap|set|session|point|time|test)s?)\b/gi, f.pts.length - 1]] as const) for (const x of raw.matchAll(re)) found.push({ of: "pt", ks: [k], at: x.index, end: x.index + x[0].length, full: 0.5, much: 1 });
+  look(f.rows, "row"); if (f.pts.length) look(f.pts, "pt"); if (f.shape === "lines" || f.shape === "pairs") for (const [re, k] of [[/\b(?:at first|at the (?:start|beginning|outset)|to begin with|(?:the )?(?:first|opening|earliest) (?:day|race|week|month|year|term|reading|round|visit|lap|set|session|point|time|test)s?)\b/gi, 0], [/\b(?:(?:at|by|in) the end|(?:the )?(?:last|final|latest) (?:day|race|week|month|year|term|reading|round|visit|lap|set|session|point|time|test)s?)\b/gi, f.pts.length - 1], ...(f.shape === "lines" && f.pts.length > 4 ? [[/\b(?:(?:in|near|around|at|by)\s+the\s+middle\b(?!\s+(?:class|stump|aged?|school|ear|row|third|group))|half-?\s?way(?:\s+(?:through|along))?\b|midway\b)/gi, -1] as const] : [])] as const) for (const x of raw.matchAll(re)) found.push({ of: "pt", ks: k < 0 ? f.pts.map((_, j) => j).filter((j) => j >= Math.floor(f.pts.length / 3) && j < Math.ceil((2 * f.pts.length) / 3)) : [k], at: x.index, end: x.index + x[0].length, full: 0.5, much: 1 });
   found.sort((a, b) => Math.round((b.full - a.full) * 20) || b.much - a.much || a.end - a.at - (b.end - b.at)); const kept: Hit[] = [];
   for (const h of found) { const over = kept.filter((k) => h.at < k.end && k.at < h.end), twin = over.find((k) => k.of === h.of && Math.abs(k.full - h.full) < 0.05 && k.at === h.at && k.end === h.end); if (twin) twin.ks.push(...h.ks); else if (!over.length) kept.push({ ...h, ks: [...h.ks] }); }
   kept.sort((a, b) => a.at - b.at); let s = "", last = 0; const ents: Ent[] = [];
@@ -120,12 +136,14 @@ for (const [sort, [less, more]] of Object.entries(ENDS) as [Sort, [string, strin
 FORMS.set("farther", { base: "far", est: false }); FORMS.set("farthest", { base: "far", est: true });
 const MORE = /^(?:more|most|higher|highest|bigger|biggest|larger|largest|greater|greatest|top|maximum|busier|busiest|commoner|commonest|likelier|likeliest|fuller|fullest|favourite|main|richer|richest)$/, FEWER = /^(?:less|least|fewer|fewest|lower|lowest|smaller|smallest|minimum|rarer|rarest|emptier|emptiest|poorer|poorest)$/;
 /** One word: 1 for more of what was measured, -1 for less, 0 for one end or the other, null when it is about something else. */
-export function wayOf(f: { sort: Sort | null; good: 1 | -1 | 0; count: boolean }, word: string): 1 | -1 | 0 | null {
-  const w = word.toLowerCase(), g = FORMS.get(w), own = g ? BASES.get(g.base)!.find(([s]) => s === f.sort) : undefined; if (own) return own[1]; if (/^(?:best|better|winner)$/.test(w)) return f.good; if (/^(?:worst|worse)$/.test(w)) return -f.good as 1 | -1 | 0;
+export function wayOf(f: { sort: Sort | null; good: 1 | -1 | 0; count: boolean; stems?: string[] }, word: string): 1 | -1 | 0 | null {
+  const w = word.toLowerCase(), g = FORMS.get(w), own = g ? BASES.get(g.base)!.find(([s]) => s === f.sort) : undefined; if (own) return own[1]; if (ofStem(f, w)) return 1; if (/^(?:best|better|winner)$/.test(w)) return f.good; if (/^(?:worst|worse)$/.test(w)) return -f.good as 1 | -1 | 0;
   if (MORE.test(w)) return f.sort === "place" || f.sort === "star" ? (/^(?:top|main|favourite)$/.test(w) ? -1 : 0) : 1; if (FEWER.test(w)) return f.sort === "place" || f.sort === "star" ? 0 : -1; if (/^quiet(?:er|est)$/.test(w) && f.count && !f.sort) return -1;
   return g ? null : 0;
 }
-export type Dir = { way: 1 | -1; at: number; end: number; word: string; verb: boolean };
+/** "Rounder" where roundness was measured, "happiest" where happiness was. */
+const ofStem = (f: { stems?: string[] }, w: string): boolean => { const e = /^(.{3,}?)(?:er|est)$/.exec(w)?.[1]; return !!e && !!f.stems?.some((s) => s === e || s === e.slice(0, -1) && e.at(-1) === e.at(-2)); };
+export type Dir = { way: 1 | -1; at: number; end: number; word: string; verb: boolean; /** "Got quieter": it changed, and it can still be quieter than another. */ got?: boolean };
 const UP = /\b(?:rose|risen|ris(?:es?|ing)|increas(?:ed?|es|ing)|grew|grows?|grown|growing|gain(?:ed|s|ing)?|climb(?:ed|s|ing)?|jumped|jumps|rais(?:ed?|es|ing)|boost(?:ed|s|ing)?|lift(?:ed|s|ing)|soar(?:ed|s)|recover(?:ed|s)|rallied|bounced back|swelled|doubl(?:ed|es)|trebl(?:ed|es)|tripl(?:ed|es)|quadrupled)\b/gi;
 const DOWN = /\b(?:fell|fall(?:s|en|ing)?|decreas(?:ed?|es|ing)|dropp(?:ed|ing)|drops?|cut(?:s|ting)?|lower(?:ed|s|ing)|reduc(?:ed?|es|ing)|shr[aiu]nks?|shrinking|declin(?:ed?|es|ing)|lost|los(?:es?|ing)|slipp(?:ed|ing)|slips?|sank|sunk|dipp(?:ed|ing)|dips|slid|tumbled|plunged|crashed|collapsed|halv(?:ed|es)|dwindled|eased)\b/gi;
 const TURN: Partial<Record<Sort, [RegExp | null, RegExp | null]>> = {
@@ -136,6 +154,8 @@ const known = (f: Field, s: string) => { const w = wordsOf(s).filter((x) => !x.s
 /** What follows says it isn't about the numbers: "fell asleep", "dropped out", "cut from each batch", "swatches were lost". */
 function idle(f: Field, s: string, at: number, end: number): boolean {
   const w = s.slice(at, end).toLowerCase(), after = s.slice(end), before = s.slice(0, at); if (/^\s+(?:asleep|apart|off|over|out|into|between|ill|behind|short|for|in love|open|away)\b/i.test(after)) return true;
+  if (/^(?:jumps|drops|falls|rises|gains|slips|dips|cuts|increases|decreases|declines)$/.test(w) && !before.trim() && /^\s*(?:$|,|and\b|are\b|were\b|of\b)/i.test(after)) return true;
+  if (/^improved$/.test(w) && /\b(?:the|a|an|our|my|this|new)\s+$/i.test(before)) return true;
   if (/\b(?:stop(?:s|ped)?|ceased|kept from|keeps from|stopped it)\s+$/i.test(before)) return true;
   if (/^(?:rise|fall|drop|gain|increase|decrease|cut|jump|climb|decline|loss|slip|dip|grow)$/.test(w) && /(?:\b(?:the|a|an|its|each|every|own|this|that|their|our|no|biggest|largest|smallest|sharpest|steepest|small|big|sharp|steep)|'s|s')\s+(?:(?!to\b|will\b|did\b|made\b|let\b)[a-z\d-]+\s+){0,3}$/i.test(before)) return true;
   if (/^lost$/.test(w) && /\b(?:was|were|is|are|be|been|get|got)\s+(?:[a-z]+\s+)?$/i.test(before)) return true; if (/^cut/.test(w)) return !/^\s+(?:by|to|the|their|its)\b/i.test(after) && !known(f, after) || /\bthe\s+$/i.test(before);
@@ -143,12 +163,14 @@ function idle(f: Field, s: string, at: number, end: number): boolean {
   // The noun of a thing, and not what it did: "the jumps", "drops of dye", "a rise of 2".
   if (/^(?:jumps|drops?|falls?|rises?|gains?|slips?|dips|cuts?|increases?|decreases?|declines?)$/.test(w) && /\b(?:the|a|an|of|each|every|any|this|that|big|small|sharp|steep|largest|biggest|\d+)\s+$/i.test(before)) return !/^\s+(?:in|of|after|from)\b/i.test(after); return false;
 }
+/** "Got quieter", "became much rounder": it changed, and the word says which way. */
+const GOT = /\b(?:get(?:s|ting)?|got|becomes?|became|becoming|grew|grows?|growing|went|goes|turned|turns)\s+(?:(?:even|much|slightly|steadily|gradually|a (?:little|bit|lot)|far|still)\s+)*$/i;
 /** The words of direction in a stretch of words, read for what was measured. */
 export function dirs(f: Field, s: string): Dir[] {
   const out: Dir[] = [], add = (re: RegExp | null | undefined, way: 1 | -1, verb = true) => { if (re) for (const x of s.matchAll(re)) out.push({ way, at: x.index, end: x.index + x[0].length, word: x[0], verb }); }, turn = f.sort ? TURN[f.sort] : undefined;
-  add(turn?.[0], -1); add(turn?.[1], 1); if (f.sort !== "star") { const flip = f.sort === "place" ? -1 : 1; add(UP, flip as 1 | -1); add(DOWN, -flip as 1 | -1); for (const x of s.matchAll(/(?:\b(?:went|goes|go|going|gone|crept|edged|moved|shot|drifted|was|were|is|are|still)\s+(?:back |straight |slowly |well |still )?|\d\S*\s+(?:[a-z%]+\s+)?|^\s*,?\s*|\b(?:only|just)\s+)(up|down)\b(?!\s+(?:to\b(?!\s+\d)|at|on|north|south|and running|for|in the))/gi)) { if (/^up$/i.test(x[1]!) && /^\s+to\b/i.test(s.slice(x.index + x[0].length))) continue; const at = x.index + x[0].length - x[1]!.length; out.push({ way: (/^up$/i.test(x[1]!) ? flip : -flip) as 1 | -1, at, end: at + x[1]!.length, word: x[1]!, verb: true }); } }
+  add(turn?.[0], -1); add(turn?.[1], 1); if (f.good) { add(/\bimprov(?:ed|es|ing)\b/gi, f.good); add(/\b(?:worsen(?:ed|s|ing)|deteriorated)\b/gi, -f.good as 1 | -1); } if (f.sort !== "star") { const flip = f.sort === "place" ? -1 : 1; add(UP, flip as 1 | -1); add(DOWN, -flip as 1 | -1); for (const x of s.matchAll(/(?:\b(?:went|goes|go|going|gone|crept|edged|moved|shot|drifted|was|were|is|are|still)\s+(?:back |straight |slowly |well |still )?|\d\S*\s+(?:[a-z%]+\s+)?|^\s*,?\s*|\b(?:only|just)\s+)(up|down)\b(?!\s+(?:to\b(?!\s+\d)|at|on|north|south|and running|for|in the))/gi)) { if (/^up$/i.test(x[1]!) && /^\s+to\b/i.test(s.slice(x.index + x[0].length))) continue; const at = x.index + x[0].length - x[1]!.length; out.push({ way: (/^up$/i.test(x[1]!) ? flip : -flip) as 1 | -1, at, end: at + x[1]!.length, word: x[1]!, verb: true }); } }
   for (const x of s.matchAll(/\b(?:(more|less) (expensive|costly|quickly|slowly|often|likely|popular|common|frequent(?:ly)?)|([a-z]+))\b/gi)) {
-    let way: 1 | -1 | 0 | null = null; const w = x[0].toLowerCase(); if (x[1]) { const k = /^more/i.test(x[1]) ? 1 : -1, slow = /slowly/i.test(x[2]!), quick = /quickly/i.test(x[2]!); if (/expensive|costly/i.test(x[2]!) && f.sort !== "cost") continue; way = (slow || quick ? (f.sort === "time" ? 1 : f.sort === "speed" ? -1 : 0) * (slow ? 1 : -1) * k : k) as 1 | -1 | 0; } else if (/^(?:more|less|fewer|higher|lower|bigger|smaller|greater|larger|better|worse|busier|likelier|commoner|quieter|fuller|rarer)$/.test(w) || FORMS.has(w) && !FORMS.get(w)!.est) way = wayOf(f, w); if (way) out.push({ way, at: x.index, end: x.index + x[0].length, word: x[0], verb: false });
+    let way: 1 | -1 | 0 | null = null; const w = x[0].toLowerCase(); if (x[1]) { const k = /^more/i.test(x[1]) ? 1 : -1, slow = /slowly/i.test(x[2]!), quick = /quickly/i.test(x[2]!); if (/expensive|costly/i.test(x[2]!) && f.sort !== "cost") continue; way = (slow || quick ? (f.sort === "time" ? 1 : f.sort === "speed" ? -1 : 0) * (slow ? 1 : -1) * k : k) as 1 | -1 | 0; } else if (/^(?:more|less|fewer|higher|lower|bigger|smaller|greater|larger|better|worse|busier|likelier|commoner|quieter|fuller|rarer)$/.test(w) || FORMS.has(w) && !FORMS.get(w)!.est || /er$/.test(w) && ofStem(f, w)) way = wayOf(f, w); const by = s.slice(0, x.index); if (way && !/\b(?:no|any)\s+$/i.test(by)) { const end = x.index + x[0].length, got = GOT.test(by) && (!/^(?:more|less|fewer)$/i.test(w) || /^\s+(?!many|very|any)[a-z]+(?:ed|ful|ous|ive|able|ible|ant|ent|ly|y|al|ic)\b/i.test(s.slice(end)) || (f.stems ?? []).some((o) => s.slice(end).trimStart().toLowerCase().startsWith(o)) || HELD.test(s.slice(end, end + 2))); out.push({ way, at: x.index, end, word: x[0], verb: got, ...(got ? { got } : {}) }); }
   }
   const l = out.filter((d) => !(d.verb && idle(f, s, d.at, d.end))).sort((a, b) => a.at - b.at || b.end - a.end).filter((d, i, a) => !a.slice(0, i).some((e) => d.at < e.end));
   // The losing is what was measured: "lost more water" is the "more".

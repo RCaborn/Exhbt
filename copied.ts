@@ -1,4 +1,6 @@
 import { Names, speaksOf } from "./alike";
+import { titleFault } from "./headline";
+import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
 import { dayText, isGap, normaliseUnit, parseDay, squash, unitFactor, type Grain } from "./num";
@@ -32,15 +34,21 @@ export type Ask = {
   shape?: "empty" | "one" | "across" | "units" | "column";
   /** The heading the measure names, when the numbers came from under another. */
   column?: string;
+  /** What is wrong with the title, when the rows deny it or are about something else. In words for the model. */
+  words?: string;
 };
 export type Read = { plan: Copied | null; misses: Miss[]; ask?: Ask };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const listed = (l: string[], most = 6): string => { const a = l.slice(0, l.length > most + 1 ? most : l.length), more = l.length - a.length; return more ? `${a.join(", ")} and ${more} more` : a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : a[0] ?? ""; };
+const listed = (names: string[], most = 6): string => { const l = marked(names), a = l.slice(0, l.length > most + 1 ? most : l.length), more = l.length - a.length; return more ? `${a.join(", ")} and ${more} more` : a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : a[0] ?? ""; };
 
 export function copied(raw: unknown, paper: Paper): Read {
   const misses: Miss[] = [], miss = (id: Miss["id"], what: string) => { if (!misses.some((m) => m.id === id && m.what === what)) misses.push({ id, what }); }, ask: Ask = { numbers: [], names: [], title: [], left: [] };
-  const done = (plan: Copied | null): Read => ({ plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape ? { ask } : {}) });
+  const done = (plan: Copied | null): Read => {
+    // The title is held against the rows as they now stand. With most of them missing, it can't be.
+    const fault = plan && !ask.title.length && !ask.left.length && !ask.shape ? titleFault(plan, paper) : null; if (fault) { ask.words = fault.ask; miss("title", `The title doesn't fit the graph: ${fault.why}.`); }
+    return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words ? { ask } : {}) };
+  };
   const a = mend(raw); if (!a) { miss("shape", "The answer can't be read."); ask.shape = "empty"; return done(null); }
   a.bent.forEach((b) => miss("bent", b));
   if (a.kind === "none") { miss("none", "The answer says no number proves the finding."); return done(null); }

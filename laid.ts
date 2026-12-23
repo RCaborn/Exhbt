@@ -22,6 +22,8 @@ export type Laid = {
 };
 export const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 export const low = (t: string): string => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+/** Names that hold a comma or an "and" of their own go in quotation marks, so a list of them can be told apart. */
+export const marked = (l: string[]): string[] => (l.some((n) => /,\s|\sand\s/.test(n)) ? l.map((n) => `\u201c${n}\u201d`) : l);
 export const list = (l: string[]): string => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0] ?? "");
 
 /* ---------------- how a number prints ---------------- */

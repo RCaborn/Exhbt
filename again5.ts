@@ -26,6 +26,7 @@ export function again5(read: Read): string | null {
   if (gone.length === 1) say(`${at(gone[0]!)} isn't in the source.`); else if (gone.length) list("These aren't in the source: ", gone.map(at));
   if (a.names.length === 1) say(`${quoted(a.names[0]!.name)} isn't the name beside its numbers in the source. ${quoted(a.names[0]!.there)} is.`); else if (a.names.length) list("These aren't the names beside their numbers: ", a.names.map((n) => `${quoted(n.name)} (the source has ${quoted(n.there)})`));
   if (a.title.length) list("Your title names something that isn't in rows: ", a.title.map(quoted), "Add it, or change the title.");
+  if (a.words) say(a.words);
   if (a.left.length) list("You copied fewer than half of what was compared. Left out: ", a.left.map((n) => short(n)));
   return [...out, END].join(" ");
 }
