@@ -206,10 +206,35 @@ test("the looks are eight radios, moved through with the arrow keys, each with i
     // The marks are a look's own: a dot, or a shape drawn in place of it.
     const shape = await radios.nth(i).getAttribute("data-many");
     await expect(page.locator('.front-look-tiles g[data-mark="many"] path')).toHaveCount(shape ? 2 : 0);
-    await page.keyboard.press("ArrowRight");
+    // Past the last one Chrome goes round to the first and Safari stays put.
+    if (i < 7) await page.keyboard.press("ArrowRight");
   }
   expect(seen.size).toBe(8);
-  await expect(radios.first()).toBeChecked();
+  await expect(radios.last()).toBeChecked();
+  await page.keyboard.press("ArrowLeft");
+  await expect(radios.nth(6)).toBeChecked();
+});
+
+test("a look pressed before the page's script has loaded stays pressed", async ({ page }) => {
+  let go = () => {};
+  const held = new Promise<void>((done) => (go = done));
+  await page.route(/\.js(\?|$)/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(PARTS, { waitUntil: "commit" });
+  const night = looks(page).getByRole("radio", { name: /^Night/ });
+  await night.check();
+  await expect(page.locator(".front-wear")).not.toHaveAttribute("data-over-dark");
+  go();
+  // The script has the page once this is set, and it reads the radio that is on.
+  await expect(async () => {
+    await name(page).fill("");
+    await name(page).fill("Priya Shah");
+    await expect(url(page)).toHaveText("priya-shah.exhbt.co.uk", { timeout: 500 });
+  }).toPass();
+  await expect(night).toBeChecked();
+  await expect(page.locator(".front-wear")).toHaveAttribute("data-over-dark");
 });
 
 test("a look's words can be read on it: axe passes a picture by, so they are measured here", async ({ page }) => {

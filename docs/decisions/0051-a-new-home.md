@@ -1,6 +1,6 @@
 Status: being built, switched off.
 Date: 23 Dec 2026
-Amends: 0054 (a second part with a pass of its own).
+Amends: 0054 (a second part with a pass of its own), 0036 (the picture put together by scrolling, on the new Home).
 
 # The new Home and public pages, behind a switch
 
@@ -15,6 +15,17 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 **A page tells its header where it is** (`Frame at="/pricing"`). The browser and the server can disagree about the address of a page the middleware swapped, so nothing on these pages asks for it.
 
 **The example's graphs** are drawn on the server from the made-up rows in `lib/front/example-data.ts` while graphs are on (0046), and are today's bars while they are off. No drawing code is sent to the browser.
+
+**Home's first screen feeds two files through a strip of glass** (`components/front/feed/`). Above the glass is Alex's page, below it the spreadsheet the page was made from. This changes 0036:
+
+- The one picture a page that is put together by scrolling is, on the new Home, this first screen and its planets project. The picture on What is an exhbt stays there. `scripts/check-motion.mjs` holds a list of the pictures (`PICTURES`): the stylesheet each lives in, the one file that may draw its frame and the pages it may be on. `feed.css` is the second stylesheet that may tie anything to the scroll.
+- **The scroll needs no script.** The page lies whole over its file. A window on it moves with the glass, and the page inside moves the other way by as much, so it stays still and nothing is painted twice. The stylesheet ties both to the scroll, and the glass itself is `position: sticky`. The heading, the page and the button are in what the server sends, so the largest paint waits for no script.
+- **A hand can pull the glass**: a mouse from anywhere on it, a finger on its short bar, the arrow keys, or a press on the file. A finger on the rest of the glass scrolls the page. The script (`hand.ts`) acts only while the glass is away from where the scroll would have it, and the next scroll puts it back. In a browser that can't tie a picture to the scroll, the same script follows the scroll.
+- **With less motion asked for** both pages are whole and the glass only carries the button. A hand can still pull it, with no glide. **With scripts off** the scroll still feeds the page, and the short bar isn't shown. **On paper** the pages are whole and there is no file and no glass.
+- **"Essays too."** is the same strip with an essay in it, and only a hand moves that one. Without a script its page is whole. While graphs are off it isn't there, because today's bars have no graph for dates.
+- The files are pictures of files. Their words are drawn by the stylesheet, so a search engine, a screen reader and find-on-page pass over them.
+
+`/dev/front/top` draws both strips with the graphs on, or off at `?graphs=off`, for the tests.
 
 **Home under its first screen** is `components/front/home/`: a line of a CV that runs into the project it stands for, Alex's page in eight looks, and a name typed and seen as an address. `/dev/front/home` draws these parts with the graphs on, for the tests. Three things there differ from the rest of the site, each on purpose:
 

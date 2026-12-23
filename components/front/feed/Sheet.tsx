@@ -40,7 +40,7 @@ const para = (s: string, cls = "") => `<p${cls && ` class="${cls}"`}>${words(s)}
 /** The essay, which is made up, as its place and its people are. Its dates are the ones in lib/front/example-data.ts. */
 export const essayDoc = [
   para("Why did the Carrow Schools Act pass in 1884, and not before?", "t"),
-  para("The Schools Act of 1884 made the island of Carrow pay for a school in every parish and made parents send their children to it. People had been asking for something like it for a generation. So the question is one of timing. Older writers saw the Act as the natural end of a slow climb. More recent work gives more weight to the accident of the mill fire."),
+  para("The Schools Act of 1884 made the island of Carrow pay for a school in every parish and made parents send their children to it. People had been asking for something like it for a generation. The vote was widened in 1867, and the census of 1871 counted the children who were at work. So the question is one of timing. Older writers saw the Act as the natural end of a slow climb. More recent work gives more weight to the accident of the mill fire."),
   para("Money and the parishes", "h"),
   para("Things got worse in 1876, when the government cut its grant to the church schools. Then on *14 November 1879* the High Bench ruled that a parish had no power to spend its rates on a school at all. Yet no bill came in 1880 or 1881."),
   para("The fire and the press", "h"),

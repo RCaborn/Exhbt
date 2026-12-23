@@ -35,7 +35,7 @@ test.describe("The files and the graphs agree", () => {
 });
 
 test.describe("The one picture a page that scrolling puts together", () => {
-  /** The check over a small site of our own, with this feed in it. */
+  /** The check over a small site of our own, with this feed in it: what it says of the scroll. (Its list of movements is the whole site's, so it goes on to miss the rest.) */
   const check = (change: Record<string, string>) => {
     const at = mkdtempSync(path.join(tmpdir(), "motion-"));
     try {
@@ -44,12 +44,15 @@ test.describe("The one picture a page that scrolling puts together", () => {
         mkdirSync(path.dirname(path.join(at, f)), { recursive: true });
         writeFileSync(path.join(at, f), body);
       }
+      for (const f of ["lib", "themes"]) mkdirSync(path.join(at, f), { recursive: true });
       writeFileSync(path.join(at, "package.json"), "{}");
       try {
-        execFileSync(process.execPath, ["scripts/check-motion.mjs", "app", "components"], { cwd: at, encoding: "utf8", stdio: "pipe" });
+        execFileSync(process.execPath, ["scripts/check-motion.mjs"], { cwd: at, encoding: "utf8", stdio: "pipe" });
         return "";
       } catch (e) {
-        return String((e as { stderr?: string }).stderr);
+        const said = String((e as { stderr?: string }).stderr);
+        expect(said, "the check itself ran").toContain("Motion check failed");
+        return said.includes("tied to the scroll") ? said : "";
       }
     } finally {
       rmSync(at, { recursive: true, force: true });
