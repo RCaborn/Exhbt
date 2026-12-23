@@ -413,6 +413,26 @@ test.describe("with a finger", () => {
     await expect(tools(page)).toBeVisible();
   });
 
+  for (const [width, height, least] of [[320, 640, 36], [360, 640, 41], [667, 375, 43.5], [844, 390, 43.5], [820, 1180, 43.5]] as const)
+    test(`every tool is on the tray and none is cut at ${width} by ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const w = await openWall(page, `tray${width}`);
+      await w.choose("galaxies");
+      const tray = await box(bench(page));
+      const all = [...(await tools(page).getByRole("button").all()), ...(await tools(page).getByRole("radio").all()), ...(await bench(page).getByRole("button").all())];
+      expect(all).toHaveLength(11);
+      const boxes = [];
+      for (const it of all) {
+        const r = await box(it), name = await it.getAttribute("aria-label");
+        expect(r.x, `${name} is on the tray`).toBeGreaterThanOrEqual(tray.x - 0.5);
+        expect(r.x + r.width, `${name} is on the tray`).toBeLessThanOrEqual(tray.x + tray.width + 0.5);
+        expect(Math.min(r.width, r.height), `${name} is wide enough`).toBeGreaterThanOrEqual(least);
+        expect(await it.evaluate((e) => [e, ...e.querySelectorAll<HTMLElement>("*")].every((x) => x.clientWidth === 0 || getComputedStyle(x).overflowX === "visible" || x.scrollWidth <= x.clientWidth + 1)), `${name} is whole`).toBe(true);
+        boxes.push({ ...r, name });
+      }
+      for (const a of boxes) for (const b of boxes) if (a !== b) expect(a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1, `${a.name} and ${b.name} stand apart`).toBe(true);
+    });
+
   test("the handle carries the tile, and the corner sizes it", async ({ page }) => {
     const w = await openWall(page, "thumb");
     await w.choose("rota");
