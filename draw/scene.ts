@@ -2,7 +2,7 @@ import type { PlotData, Recipe, Shape } from "../recipe";
 import { PLOT_LIMITS } from "../recipe";
 import type { Look } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
-import { Room, type Box } from "./place";
+import { EACH, Room, type Box } from "./place";
 import { date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, unit, wrap, type Measure, type Weight } from "./text";
 import { conditions, match } from "./slice";
 
@@ -283,7 +283,8 @@ export class Scene {
     if (!this.words) return null;
     const sizes = variants.map((v) => this.size(v)), clean = this.room.place(sizes, to, within, { line: true, ...o, clean: true });
     // Clear of every mark if it can be. A finding asks for more headroom before it covers one, and never covers more than a few faint ones: then it goes under the graph.
-    const spot = clean ?? (o.only || (o.must && !o.loose && !this.last) ? null : this.room.place(sizes, to, within, { line: true, ...o, ...(layer === "finding" ? { most: 5 } : {}) }));
+    // Among few marks each one is somebody's, and the finding's words never lie over any.
+    const spot = clean ?? (o.only || (o.must && !o.loose && !this.last) || (layer === "finding" && this.room.marks <= EACH) ? null : this.room.place(sizes, to, within, { line: true, ...o, ...(layer === "finding" ? { most: 5 } : {}) }));
     if (!spot) {
       if (o.must) { if (this.last) this.below.push(o.say ?? variants[0].map((l) => l.text).join(" ")); else { this.want = STEP; this.asks++; } }
       return null;

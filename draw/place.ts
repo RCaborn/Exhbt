@@ -32,17 +32,25 @@ export function meet(a: readonly [number, number, number, number], b: readonly [
 /** How far a point is from a line between two ends. */
 const off = (x: number, y: number, [x1, y1, x2, y2]: readonly [number, number, number, number]) => { const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - x1 - t * dx, y - y1 - t * dy); };
 
+/** Up to this many marks can be told apart, so no joining line should run over one that isn't its own. */
+export const EACH = 120;
+
 export class Room {
   held: Held[] = [];
   private grid = new Map<number, number>();
-  /** How many marks have been set down. */
-  marks = 0;
+  /** How many marks have been set down, and where each of them stands while they are few enough to be told apart. */
+  marks = 0; private each: [number, number][] = [];
   constructor(readonly w: number, readonly h: number) {}
   hold(b: Box, kind: Kind, guide = false) { this.held.push({ ...b, kind, ...(guide ? { guide } : {}) }); }
   /** A line, from one end to the other. Words keep off it, and no line that joins words to a mark may cross it. */
   line(a: readonly [number, number], b: readonly [number, number], half = 2, guide = false) { this.held.push({ x: Math.min(a[0], b[0]) - half, y: Math.min(a[1], b[1]) - half, w: Math.abs(a[0] - b[0]) + 2 * half, h: Math.abs(a[1] - b[1]) + 2 * half, kind: "line", ends: [a[0], a[1], b[0], b[1]], half, ...(guide ? { guide } : {}) }); }
   /** A mark that isn't picked out: words may sit over it if they must, at a cost. */
-  dot(x: number, y: number, weight = 1) { if (weight >= 1) this.marks++; const k = Math.floor(y / 8) * 1000 + Math.floor(x / 8); this.grid.set(k, (this.grid.get(k) ?? 0) + weight); }
+  dot(x: number, y: number, weight = 1) { if (weight >= 1) this.marks++; if (this.each.length <= EACH) this.each.push([x, y]); const k = Math.floor(y / 8) * 1000 + Math.floor(x / 8); this.grid.set(k, (this.grid.get(k) ?? 0) + weight); }
+  /** The marks a line would run over, on its way from its words to its own mark. None are counted among a great many: there it can't be helped. */
+  met(x1: number, y1: number, x2: number, y2: number): number {
+    if (this.each.length > EACH) return 0; const dx = x2 - x1, dy = y2 - y1, n = dx * dx + dy * dy || 1;
+    return this.each.filter(([x, y]) => { const k = ((x - x1) * dx + (y - y1) * dy) / n; return k > 0 && k < 1 && Math.hypot(x - x1 - k * dx, y - y1 - k * dy) < 3; }).length;
+  }
   under(b: Box): number {
     let n = 0;
     for (let j = Math.floor(b.y / 8); j <= Math.floor((b.y + b.h) / 8); j++) for (let i = Math.floor(b.x / 8); i <= Math.floor((b.x + b.w) / 8); i++) n += this.grid.get(j * 1000 + i) ?? 0;
@@ -69,7 +77,10 @@ export class Room {
         const over = this.under({ x: x - 3, y: y - 2, w: s.w + 6, h: s.h + 4 });
         if (over > (o.clean ? 0 : o.most ?? Infinity)) continue;
         const from: [number, number] = [Math.max(x - 4, Math.min(x + s.w + 4, to.x)), Math.max(y - 1, Math.min(y + s.h + 1, to.y))];
-        if (to.y > y && to.y < y + s.h) from[0] = to.x < x ? x - 5 : x + s.w + 5; else from[0] = Math.max(x + 6, Math.min(x + s.w - 6, to.x));
+        if (to.y > y && to.y < y + s.h) from[0] = to.x < x ? x - 5 : x + s.w + 5;
+        // A line that would run all but flat along the foot of the words, like something ruled under them, goes to their near side.
+        else if ((to.x < x - 4 || to.x > x + s.w + 4) && Math.abs(to.y - from[1]) < 0.35 * Math.abs(to.x - from[0])) { from[0] = to.x < x ? x - 5 : x + s.w + 5; from[1] = to.y < y ? y + 8 : y + s.h - 8; }
+        else from[0] = Math.max(x + 6, Math.min(x + s.w - 6, to.x));
         const dx = to.x - from[0], dy = to.y - from[1], long = Math.hypot(dx, dy), end: [number, number] = [to.x - (dx / (long || 1)) * to.r, to.y - (dy / (long || 1)) * to.r];
         const drawn = long - to.r; let c = own + over * 9; if (c >= cost) continue;
         // With no line to say whose they are, words belong to the mark they stand nearest to.
@@ -79,9 +90,10 @@ export class Room {
           const run = [from[0], from[1], end[0], end[1]] as const, crossed = lines.filter((h) => (h.ends ? meet(run, h.ends) : cuts(...run, h))); if (crossed.some((h) => !h.guide || o.strict === true)) continue;
           // A joining line that runs along another line, a hair's breadth from it, reads as part of it.
           const back = Math.min(0.6, 16 / drawn), nx = end[0] + (from[0] - end[0]) * back, ny = end[1] + (from[1] - end[1]) * back; if (lines.some((h) => h.ends && off(nx, ny, h.ends) < 5)) { if (o.strict) continue; c += 60; }
+          const others = this.met(from[0], from[1], end[0], end[1]); if (others && o.strict === true) continue;
           // Each mark its line would run over counts against a place too, so a long one is only drawn where it can be followed.
           let met = 0; for (let k = 8; k < drawn - 4; k += 8) met += Math.min(2, this.grid.get(Math.floor((from[1] + ((end[1] - from[1]) * k) / drawn) / 8) * 1000 + Math.floor((from[0] + ((end[0] - from[0]) * k) / drawn) / 8)) ?? 0);
-          c += Math.min(3, crossed.length) * 34 + met * 3;
+          c += Math.min(3, crossed.length) * 34 + met * 3 + Math.min(3, others) * 30;
         }
         // Words with a line between them and their own mark are read as that line's.
         else if (drawn > 2 && lines.some((h) => !h.guide && h.ends && meet([from[0], from[1], end[0], end[1]], h.ends))) { if (o.clean) continue; c += 80; }

@@ -183,7 +183,8 @@ export function strips(s: Scene, g: Graph) {
   }
   else if (s.words && dated && g.label(rows[0])) {
     const o = [...rows].sort((a, b) => V[a]! - V[b]!), ends = [o[0], o[o.length - 1]], want = [...(H.length <= 10 ? H : []), ...ends.filter((i) => !H.includes(i))];
-    for (const i of want) { const [a, b] = at(i), t = g.label(i); s.callout(H.includes(i) ? "finding" : "marks", [[{ text: t, size: 14 }], wrap(t, 120, 14, "r", s.m).map((text) => ({ text, size: 14 }))], { x: a, y: b, r: bold + 1 }, all, { far: 200, near: 6, prefer: [0, -1] }); }
+    // The picked-out ones are always named. The other two only where that covers nothing: a press names every one.
+    for (const i of want) { const [a, b] = at(i), t = g.label(i), main = H.includes(i); s.callout(main ? "finding" : "marks", [[t], wrap(t, 120, s.tag, main ? "b" : "r", s.m)].map((l) => l.map((text) => ({ text, weight: main ? "b" as const : "r" as const }))), { x: a, y: b, r: bold + 1 }, all, { far: 200, near: 6, prefer: [0, -1], others: rows.filter((o) => o !== i).map(at), ...(main ? { must: true, say: `${t}: ${cell(vc, i)}` } : { only: true }) }); }
   }
   // The limit is drawn last, opened wherever words lie across it.
   if (r.guide?.kind === "level") for (const px of aims) upright(s, "guides", px, head + 2, foot, "gx-guide");

@@ -40,7 +40,7 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
       for (let i = 1; i < e.length; i++) { const over = e[i - 1].y + e[i - 1].h + 6 - e[i].y; if (over > 0) { e[i - 1].y -= over * 0.6; e[i].y += over * 0.4; } }
       for (const q of e) s.write("guides", q.lines, margin, q.y); return;
     }
-    const n = main >= 0 ? g.note() : null, words = n ? [n.text, n.chance].filter(Boolean).join(". ") : "";
+    const roomy = all.w > 10 * s.room.marks, n = main >= 0 ? g.note() : null, words = n ? [n.text, n.chance].filter(Boolean).join(". ") : "";
     for (const q of [...done].sort((a, b) => Number(b.main) - Number(a.main))) {
       const big = q.main ? BIG(s) : s.phone ? 16 : 18, num: Line = { text: q.main && n?.big ? n.big : q.text, size: big, weight: "f" }, said1 = q.main ? lighter(words, q.text) : "", more = (max: number): Line[] => (said1 ? wrap(said1, max, s.tag, "r", s.m).map((text) => ({ text })) : []), named = (max: number): Line[] => (q.own ? wrap(q.own, max, s.tag, q.main ? "b" : "r", s.m).map((text) => ({ text, ...(q.main ? { weight: "b" as const } : {}) })) : []), base = (max: number): Line[] => [num, ...(q.name ? [{ text: q.name, weight: "b" as const }] : []), ...named(max)];
       const wide1 = said1 ? [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 96 : 130] : q.own ? [s.phone ? 150 : 260, s.phone ? 104 : 150, 84] : [0], forms = wide1.map((m) => [...base(m), ...more(m)]), least = base(wide1[0]!), layer = q.main ? "finding" as const : "guides" as const, mid = q.pts[Math.floor(q.pts.length / 2)];
@@ -49,10 +49,10 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
       const put = q.boxes.slice(0, -1).some((box) => {
         const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1);
         if (forms.some((lines) => s.along(layer, lines, own, box, { gap: 5, clean: true }))) return true;
-        const spots = own.filter((_, i) => i % 2 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: 200, line: true, clean: true, strict: "guides" }) })).filter((k) => k.b);
+        const spots = own.filter((_, i) => roomy || i % 2 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: 200, line: true, clean: true, strict: "guides" }) })).filter((k) => k.b);
         if (!spots.length) return false;
-        // The hairline is short, and upright where it can be.
-        const far = (k: (typeof spots)[number]) => k.b!.long + 1.5 * Math.abs(k.b!.from[0] - k.p[0]), best = spots.reduce((a, b) => (far(b) < far(a) ? b : a)).p;
+        // The hairline is short, upright where it can be, and passes between the marks where it can.
+        const far = (k: (typeof spots)[number]) => k.b!.long + 1.5 * Math.abs(k.b!.from[0] - k.p[0]) + 24 * s.room.met(...k.b!.from, ...k.b!.end), best = spots.reduce((a, b) => (far(b) < far(a) ? b : a)).p;
         return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: 200, strict: "guides" });
       });
       if (!put && !s.last) { s.want = 20; s.asks++; continue; }

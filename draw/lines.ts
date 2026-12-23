@@ -140,7 +140,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     if (laid.length) for (const q of laid.sort((a, b) => a.q.p[0] - b.q.p[0])) { const [at, anchor] = s.hang(q.box, q.q.p[0]); s.write(spot.has(q.q.i) ? "finding" : "marks", q.lines, at, q.box.y, anchor, { halo: true }); }
 
     const ended = (q: (typeof pts)[number]) => endName && !!tags.find((t) => t.k === q.k)?.n && lastOf(lines.find((l) => l.k === q.k)!).i === q.i, plainNote = !withNote && !!words && !twice, loose: string[] = [], near = { near: 4, far: s.phone ? 60 : 76, pad: 4 }, wrapN = (m: number, t = words) => wrap(t, m, s.tag, "r", s.m).map((w) => ({ text: w })), away = (q: (typeof pts)[number]): [number, number] => (col0 && q.x === steps[0] ? [-1, 0] : [0, peak(pts, q) * (r.flip ? -1 : 1) >= 0 ? -1 : 1]);
-    let said = withNote || !words || twice, writeNames = () => {}, low = 0;
+    // With room made over the plot, a note may stand a little further up, over the tops of its neighbours.
+    const reach = s.head >= 60 ? 40 : 0; let said = withNote || !words || twice, writeNames = () => {}, low = 0;
     /** Beside its point, with a short line that crosses nothing, or crosses only a limit where there is no other way. */
     const rivals = (q: { p: Pt }) => pts.filter((o) => o.p !== q.p && Math.abs(o.p[0] - q.p[0]) < 90).map((o) => o.p);
     const beside = (v: Line[][], q: { p: Pt }, o: Parameters<Scene["callout"]>[4]) => s.callout("finding", v, { x: q.p[0], y: q.p[1], r: ring }, box, { ...o, strict: true }) ?? s.callout("finding", v, { x: q.p[0], y: q.p[1], r: ring }, box, { ...o, strict: "guides" });
@@ -155,14 +156,14 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     // The numbers picked out, each at its own point.
     if (!printed) for (const q of H.filter((h) => !ended(h)).sort((a, b) => Number(b.i === noteAt?.i) - Number(a.i === noteAt?.i)).slice(0, 5)) {
       const t = text(q, q.k), num: Line = { text: t, size: big, weight: "f" }, mine = plainNote && q.i === noteAt?.i, light = mine ? lighter(words, t) : words, has = mine && light === words && saysNumber(words, q.v, t);
-      if (mine) { const v = [s.phone ? 130 : 190, s.phone ? 180 : 270, s.phone ? 100 : 130].map((m) => [...(has ? [] : [num]), ...wrapN(m, light)]); if (beside(v, q, { ...near, far: s.phone ? 70 : 110, prefer: away(q) })) { said = true; continue; } if (!s.last) { s.want = 20; s.asks++; } }
+      if (mine) { const v = [s.phone ? 130 : 190, s.phone ? 180 : 270, s.phone ? 100 : 130].map((m) => [...(has ? [] : [num]), ...wrapN(m, light)]); if (beside(v, q, { ...near, far: (s.phone ? 70 : 110) + reach, prefer: away(q) })) { said = true; continue; } if (!s.last) { s.want = 20; s.asks++; } }
       const alone1 = beside([[num]], q, { ...near, prefer: away(q), others: rivals(q) }) ?? (s.last ? s.callout("finding", [[num]], { x: q.p[0], y: q.p[1], r: ring }, box, { near: 4, far: 120, only: !!behind, prefer: away(q) }) : null);
       if (alone1 && mine && s.last && flank(s, alone1, big, light, left + 3, right)) said = true;
       if (!alone1) { if (!s.last) { s.want = 20; s.asks++; } else if (!(mine && has)) { const own = mine && !saidTwice(g); loose.push(`${lineOf(q.i).name ? `${lineOf(q.i).name}, ` : ""}${lab.say(q.x)}: ${text(q, q.k, true)}${own ? `. ${cap(light)}` : ""}`); if (own) said = true; } }
     }
     for (const q of meanAt) if (!(endName && steps[q.j] === last)) s.callout("finding", [[{ text: q.t, size: big, weight: "f" }]], { x: mids[q.j]![0], y: mids[q.j]![1], r: ring }, box, { near: 5, far: 120, must: true, prefer: col0 && !q.j ? [-1, 0] : [0, -1] });
     // The note, where its point has its number at the line's end or printed already.
-    const printed1 = noteAt ? lighter(words, text(noteAt, lineOf(noteAt.i).k)) : words; if (!said) { const q = noteAt ? at1(noteAt.i) : undefined, to = q ?? (overall ? { p: mids.at(-1)! } : undefined), v = [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 100 : 130].map((m) => wrapN(m, printed1)); if (to && beside(v, to, { ...near, near: 6, far: s.phone ? 70 : 120, prefer: q ? away(q) : [0, -1] })) said = true; else if (to && !s.last) { s.want = 20; s.asks++; } }
+    const printed1 = noteAt ? lighter(words, text(noteAt, lineOf(noteAt.i).k)) : words; if (!said) { const q = noteAt ? at1(noteAt.i) : undefined, to = q ?? (overall ? { p: mids.at(-1)! } : undefined), v = [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 100 : 130].map((m) => wrapN(m, printed1)); if (to && beside(v, to, { ...near, near: 6, far: (s.phone ? 70 : 120) + reach, prefer: q ? away(q) : [0, -1] })) said = true; else if (to && !s.last) { s.want = 20; s.asks++; } }
     writeNames(); s.h = Math.max(s.h, low + 4);
     // The other averages of the line the finding is about, as long as every one of them finds a clear place.
     if (behind) {

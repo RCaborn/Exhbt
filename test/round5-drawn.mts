@@ -9,7 +9,7 @@ import { figure } from "../draw/figure";
 import { GRAPH_CSS } from "../draw/css";
 import { layout, type Checked, type Laid } from "../draw";
 import { fill, guess } from "../draw/text";
-import { covered, faults, linesOf, wordsOf, type Word } from "./clear";
+import { covered, faults, linesOf, smudged, wordsOf, type Word } from "./clear";
 import { LOOKS } from "./looks";
 import { made, SMALL } from "./made";
 import { fromRows, type Ans } from "./made-rows";
@@ -29,6 +29,8 @@ const spoken = (t: string) => flat(t).split(" ").map((w) => w.replace(/^[^\p{L}\
     for (const w of WIDTHS) {
       const L = at(g, w, k), tag = `${id} at ${w} in ${LOOKS[k % LOOKS.length]!.name}`, wide = LOOKS[k % LOOKS.length]!.look.wide; n++;
       for (const t of [...faults(L, wide), ...covered(L, wide)]) wrong.push(`${tag}: ${t}`);
+      // Among few marks no words lie over any. A line that joins words to an average may pass its own readings; one in a cloud passes none.
+      for (const t of smudged(L, wide)) if (t.includes("lies over") || /cloud|field|points/.test(id)) wrong.push(`${tag}: ${t}`);
       const far = [...L.hits.x].findIndex((x, i) => !(x >= 1 && x <= L.width - 1 && L.hits.y[i]! >= 0 && L.hits.y[i]! <= L.height)); if (far >= 0) wrong.push(`${tag}: a mark at ${Math.round(L.hits.x[far]!)},${Math.round(L.hits.y[far]!)} is off the picture`);
       const all = heard(L, g), r = g.recipe, says = r.note ? spoken(fill(r.note, r)) : [];
       for (const t of says) if (!all.includes(t)) { lost.push(`${tag}: the note's word "${t}"`); break; }
@@ -41,7 +43,7 @@ const spoken = (t: string) => flat(t).split(" ").map((w) => w.replace(/^[^\p{L}\
   Object.entries(made()).forEach(([id, g], i) => one(id, g, i));
   const recipes = Object.values(drawnOf).reduce((a, b) => a + b, 0);
   is(`hundreds of made-up graphs were drawn (${recipes}, ${n} drawings)`, recipes >= (MANY >= 14 ? 300 : 1), JSON.stringify(drawnOf));
-  is("no words overlap, pass an edge, lie under a line or over a picked-out mark, and no joining line crosses a line of the picture", !wrong.length, `${wrong.length}: ${wrong.slice(0, 6).join("\n     ")}`);
+  is("no words overlap, pass an edge, lie under a line or over a mark, and no joining line crosses a line of the picture", !wrong.length, `${wrong.length}: ${wrong.slice(0, 6).join("\n     ")}`);
   is("the note and every name picked out are on the page, under it or one press away", !lost.length, `${lost.length}: ${lost.slice(0, 6).join("\n     ")}`);
   is("no line under a graph names a colour", !colour.length, colour.slice(0, 4).join("\n     "));
 }
@@ -239,6 +241,23 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
   is(`every line of averages says its last one by its name (${ends}), and a scale of magnitudes says which way up it is`, ends > 100 && !bad.length, bad.slice(0, 6).join("\n     ")); is(`a number stands by its own average (${near})`, near > 100 && !stray.length, `${stray.length}: ${stray.slice(0, 6).join("\n     ")}`);
   const nameless: string[] = []; for (let s = 1; s <= 24; s++) for (const w of [340, 720]) { const g = roll("deep stretches", s)!, r = g.recipe, L = at(g, w), T = words(L), all = flat([...T.map((t) => t.t), ...L.said].join(" ")); for (const id of r.steps ?? []) { const f = r.facts.find((q) => q.id === id)!; if (!all.includes(flat(f.text)) || (r.names[id] && !all.includes(flat(r.names[id]!)))) nameless.push(`stretches ${s} at ${w}: ${r.names[id] ?? id}, ${f.text}`); } }
   is("every level line has its number and the name of its stretch", !nameless.length, `${nameless.length}: ${nameless.slice(0, 6).join("\n     ")}`);
+}
+
+/* Long files: a scale turned over in every form, dates that say their year, a window that hides nothing, and marks that stay fine. */
+{
+  const flipped: string[] = [], undated: string[] = [], under: string[] = [], thick: string[] = []; let turned = 0, dated = 0, moments = 0, windows = 0;
+  for (const kind of ["deep curve", "deep field", "deep time", "deep hours", "deep calendar", "deep dated", "deep dates"]) for (let s = 1; s <= (kind === "deep curve" ? 30 : 12); s++) for (const w of [340, 720]) {
+    const g = roll(kind, s)!, r = g.recipe, L = at(g, w), T = words(L), tag = `${kind} ${s} at ${w}`, xc = g.data!.cols.find((c) => c.name === r.x), z = L.zoom, row = T.filter((q) => /gx-tk/.test(q.cls)), ticks = row.filter((q) => q.x + q.w < 56 && row.filter((k) => Math.abs(k.y - q.y) < 3).length < 2 && /^[\u2212\d.,]+$/.test(q.t) && (!z || q.y > z.strip.y + z.strip.h)).sort((a, b) => a.y - b.y).map((q) => Number(q.t.replace("\u2212", "-").replace(/,/g, "")));
+    if (r.flip) { turned++; if (!/brightest at the top/.test(flat(T.filter((q) => !/gx-tk/.test(q.cls)).map((q) => q.t).join(" ")))) flipped.push(`${tag}: it doesn't say which way up it is`); if (ticks.length > 1 && !ticks.every((v, i) => !i || v > ticks[i - 1]!)) flipped.push(`${tag}: ${ticks.join(", ")} down the page`); }
+    if (xc?.type !== "date") continue; const v = xc.v!.filter((q): q is number => q !== null), days = v.reduce((a, b) => Math.max(a, b)) - v.reduce((a, b) => Math.min(a, b)); dated++;
+    if (!T.some((q) => /\b(?:1[5-9]|20)\d\d\b/.test(q.t))) undated.push(`${tag}: no year anywhere on the page`);
+    if (days > 1 && v.some((q) => q % 1)) { moments++; const q = L.hits.read(L.hits.x.length >> 1), all = [q.title, ...q.rows.map((k) => k.text)].join(" "); if (!/\d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d/.test(all)) undated.push(`${tag}: a press says "${all}"`); }
+    if (z) { windows++; const px = (q: number) => z.strip.x + ((q - z.lo) / (z.hi - z.lo)) * z.strip.w, mid = (px(z.window[0]) + px(z.window[1])) / 2, grip = { x: mid - 29, y: z.strip.y + z.strip.h - 15, w: 58, h: 34 }; for (const q of T) if (q.x < grip.x + grip.w && q.x + q.w > grip.x && q.y < grip.y + grip.h && q.y + q.h > grip.y) under.push(`${tag}: "${q.t}" lies under the handle`); }
+  }
+  is(`a scale where less is more is turned over in long runs and clouds too (${turned})`, turned > 20 && !flipped.length, flipped.slice(0, 5).join("\n     ")); is(`a date scale says its year, and a press on a timed reading says its day (${dated}, ${moments} timed)`, dated > 60 && moments > 5 && !undated.length, undated.slice(0, 5).join("\n     "));
+  is(`no date lies under the handle of an opened window (${windows})`, windows > 5 && !under.length, under.slice(0, 5).join("\n     "));
+  for (let s = 1; s <= 16; s++) for (const w of [320, 340, 640, 720]) { const L = at(roll("small shares", s)!, w); for (const q of L.svg.matchAll(/<circle class="gx-open"[^>]* r="([\d.]+)"/g)) if (Number(q[1]) > 9) thick.push(`shares ${s} at ${w}: a dot ${2 * Number(q[1])} wide`); }
+  is("a person's dot in a share is never a blob", !thick.length, [...new Set(thick)].slice(0, 5).join("\n     "));
 }
 
 /* ---------------- what the themes showed ---------------- */

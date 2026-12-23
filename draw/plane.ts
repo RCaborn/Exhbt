@@ -5,7 +5,7 @@ import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./ki
 import { match } from "./slice";
 import { fill, cell, dateShow, forEach, lineIs, number, unit, wrap } from "./text";
 import { levels as flat, mainStep } from "./levels";
-import type { Box } from "./place";
+import { EACH, type Box } from "./place";
 
 export const tickSize = (s: Scene) => (s.phone ? 13 : 14);
 
@@ -72,6 +72,9 @@ export function plane(s: Scene, g: Graph) {
   const strong = (i: number) => (slice ? picked![i]! : L ? (L.length ? L.includes(by!.v![i]!) : !!picked?.[i] && group === null) : by && group !== null ? inGroup(i) : by && !picked ? by.v![i] === (by.levels!.length - 1) : !!picked?.[i]);
   const shade = (i: number): Exclude<Shade, "ink"> => (strong(i) ? "strong" : slice && !inGroup(i) ? "quiet" : "soft");
 
+  /** The shade a group's name wears: that of most of its marks. */
+  const most = (own: number[]) => shade(own.filter(strong).length * 2 > own.length ? own.find(strong)! : own.find((i) => !strong(i))!);
+
   // Scales
   const levels = g.lines().at(-1);
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -92,7 +95,7 @@ export function plane(s: Scene, g: Graph) {
   const called = columns && !none && s.words && by?.levels && by.levels.length > 1 ? by.levels.map((n) => g.called(n)) : null, widest = Math.max(0, ...(called ?? []).flatMap((n) => n.split(/\s+/)).map((t) => s.m(t, s.tag, "b"))), names = called?.map((n) => fitRows(s, n, Math.min(s.w * 0.42 - 14, Math.max(widest + 1, s.phone ? 88 : 140)), "b", 4)), right = s.w - (columns ? 2 : 6) - (names ? Math.max(...names.flat().map((t) => s.m(t, s.tag, "b"))) + 14 : 0);
   const wide = right - left, over = nameRows(s, title).length * z * LEAD;
   // Groups that lie among each other have no place of their own to be named at, so a key over the plot names them.
-  const key = by?.levels && by.levels.length > 1 && !columns && !none && s.words && (s.keys || mixed(rows.map((i) => [((lx ? Math.log(X[i]!) - Math.log(x0) : X[i]! - x0) / ((lx ? Math.log(x1) - Math.log(x0) : x1 - x0) || 1)), ((ly ? Math.log(Y[i]!) - Math.log(y0) : Y[i]! - y0) / ((ly ? Math.log(y1) - Math.log(y0) : y1 - y0) || 1)) * 0.7]), rows.map((i) => by.v![i]!))) ? keyed(s, by.levels.flatMap((n, k): [Shade, string][] => { const own = rows.filter((i) => by.v![i] === k); return own.length ? [[own.some(strong) ? "strong" : shade(own[0]!), g.called(n)]] : []; }), undefined, over ? over + 6 : 0, 4.5) : 0;
+  const key = by?.levels && by.levels.length > 1 && !columns && !none && s.words && (s.keys || mixed(rows.map((i) => [((lx ? Math.log(X[i]!) - Math.log(x0) : X[i]! - x0) / ((lx ? Math.log(x1) - Math.log(x0) : x1 - x0) || 1)), ((ly ? Math.log(Y[i]!) - Math.log(y0) : Y[i]! - y0) / ((ly ? Math.log(y1) - Math.log(y0) : y1 - y0) || 1)) * 0.7]), rows.map((i) => by.v![i]!))) ? keyed(s, by.levels.flatMap((n, k): [Shade, string][] => { const own = rows.filter((i) => by.v![i] === k); return own.length ? [[most(own), g.called(n)]] : []; }), undefined, over ? over + 6 : 0, 4.5) : 0;
   const top = (key ? key + 14 : nameRoom(s, title)) + s.head, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : same ? Math.min(wide, s.phone ? wide : wide * 0.74) : s.phone ? wide * 0.98 : Math.min(430, wide * (rows.length < 40 ? 0.6 : 0.64));
   const foot = top + high;
   const x = scale(x0, x1, left, right, lx), y = flip ? scale(y0, y1, top, foot, ly) : scale(y0, y1, foot, top, ly);
@@ -116,10 +119,11 @@ export function plane(s: Scene, g: Graph) {
   }
   const at = (i: number): [number, number] => [px.get(i) ?? x(X[i]!), y(Y[i]!)];
   const hot = rows.filter(strong), rest = rows.filter((i) => !strong(i)), bold = rad * 1.25;
-  const few = hot.length <= 40;
+  // The average of the picked-out rows is drawn straight across them. Halos would cut that line into dashes.
+  const few = hot.length <= 40, across = !!picked && (mark?.kind === "mean" || mark?.kind === "median") && mark.cols[0] === yn && rows.filter((i) => picked[i]).length > 3;
   for (const i of rows) { const [a, b] = at(i); s.room.dot(a, b, strong(i) ? 6 : 1); if (few && strong(i)) s.room.hold({ x: a - bold, y: b - bold, w: 2 * bold, h: 2 * bold }, "mark"); }
   for (const sh of ["quiet", "soft"] as const) s.marks("marks", sh, rest.filter((i) => shade(i) === sh).map(at), rad);
-  s.marks(by && !slice ? "groups" : "finding", "strong", hot.map(at), bold, { halo: (!!by && !slice) || few });
+  s.marks(by && !slice ? "groups" : "finding", "strong", hot.map(at), bold, { halo: (!!by && !slice) || (few && !across) });
 
   const named = Math.max(key, Math.max(1, nameRows(s, title).length) * z * LEAD) + 4, all: Box = { x: left + 2, y: s.words ? named : 0, w: right - left - 2, h: foot - named - 4 };
   const plot: Box = { x: left + 2, y: top - s.head + 2, w: right - left - 2, h: high + s.head - 6 };
@@ -190,7 +194,7 @@ export function plane(s: Scene, g: Graph) {
   if (col) { const p = rings.map(at), ax = p.map((q) => q[0]), ay = p.map((q) => q[1]), m = bold + 5; s.capsule("finding", { x: Math.min(...ax) - m, y: Math.min(...ay) - m, w: Math.max(...ax) - Math.min(...ax) + 2 * m, h: Math.max(...ay) - Math.min(...ay) + 2 * m }); }
   else for (const i of rings) { const [a, b] = at(i); s.ring("finding", a, b, bold + 3.2); s.room.hold({ x: a - bold - 4, y: b - bold - 4, w: 2 * bold + 8, h: 2 * bold + 8 }, "mark"); }
   // The average of the picked rows, where they lie among others, is a level line across them with its number on it.
-  const mid1 = !none && !col && picked && mark && (mark.kind === "mean" || mark.kind === "median") && mark.cols[0] === yn && rows.filter((i) => picked[i]).length > 3 ? mark : null, own1 = mid1 ? mainStep(g, [mid1]) : -1;
+  const mid1 = across && !none && !col ? mark! : null, own1 = mid1 ? mainStep(g, [mid1]) : -1;
   if (mid1) { const is = rows.filter((i) => picked![i]).map((i) => at(i)[0]); flat(s, g, [mid1], x, y, [x0, x1], plot, undefined, own1, () => [[Math.min(...is) - rad, Math.max(...is) + rad]])(); }
   const note = own1 >= 0 ? null : g.note(), target = by1 ?? (rings.length ? rings : hot);
   if (note && target.length) {
@@ -208,12 +212,14 @@ export function plane(s: Scene, g: Graph) {
   if (s.words) {
     // Group names stand by their own marks.
     writeNames?.();
-    if (!writeNames && by?.levels && by.levels.length > 1 && !none && !key) by.levels.forEach((name, k) => {
-      const e = ends.find((q) => q.name === name), own = rows.filter((i) => by.v![i] === k), pts = e ? e.pts : own.map(at), dot = own.some(strong) ? "strong" as const : own.length ? shade(own[0]!) : "soft" as const;
+    const ask = !s.last && s.head < 60; if (!writeNames && by?.levels && by.levels.length > 1 && !none && !key) by.levels.forEach((name, k) => {
+      const e = ends.find((q) => q.name === name), own = rows.filter((i) => by.v![i] === k), pts = e ? e.pts : own.map(at), dot = own.length ? most(own) : "soft" as const;
       const v: Line[] = [{ text: g.called(name), weight: "b", dot }];
-      if (e) s.along("groups", v, dense(e.pts), all, { end: "end" }) ?? s.along("groups", v, dense(e.pts), all, { gap: 14 }) ?? s.callout("groups", [v], { x: e.pts[e.pts.length - 1][0], y: e.pts[e.pts.length - 1][1], r: 3 }, all, { must: true, loose: true });
-      // A name with no clear place even with more headroom sends them all to a key over the plot.
-      else if (pts.length) { const c = heart(pts); if (!s.callout("groups", s.named(g.called(name), dot), { x: c[0], y: c[1], r: 2 }, all, { far: 260, must: !s.last, loose: true }) && s.last) s.wantKey = true; }
+      const only = s.room.marks <= EACH, near = { far: 260, must: ask, loose: true, only }; let put: Box | null | undefined;
+      if (e) put = s.along("groups", v, dense(e.pts), all, { end: "end", clean: only }) ?? s.along("groups", v, dense(e.pts), all, { gap: 14, clean: only }) ?? s.callout("groups", [v], { x: e.pts[e.pts.length - 1][0], y: e.pts[e.pts.length - 1][1], r: 3 }, all, near);
+      // A name with no clear place even with a little more headroom sends them all to a key over the plot. Among few marks, a clear place covers none.
+      else if (pts.length) { const c = heart(pts); put = s.callout("groups", s.named(g.called(name), shade(own[pts.indexOf(c)] ?? own[0]!)), { x: c[0], y: c[1], r: 2 }, all, near); }
+      if (put === null && !ask) s.wantKey = true;
     });
     if (r.guide && guideLine.length) {
       const f = g.value(r.guide.at), step = (f as { step?: number } | undefined)?.step ?? 1, num = f && note?.big?.startsWith(f.text) ? "" : f ? f.text : "", rising = !!f && f.value > 0 && !yc.unit && g.name(yn).split(" ").length < 4;
@@ -227,7 +233,7 @@ export function plane(s: Scene, g: Graph) {
       }
     }
     // Row names, where the person has switched them on and there are few enough to read.
-    if (rows.length <= 14 && g.label(rows[0])) for (const i of rows) { const [a, b] = at(i); if (!target.includes(i)) s.callout("marks", [[{ text: g.label(i), size: 13, tone: "muted" }]], { x: a, y: b, r: rad }, all, { line: false, near: 2, far: 9, prefer: [0.9, -0.4] }); }
+    if (rows.length <= 14 && g.label(rows[0])) for (const i of rows) { const [a, b] = at(i); if (!target.includes(i)) s.callout("marks", [[{ text: g.label(i), size: 13, tone: "muted" }]], { x: a, y: b, r: rad }, all, { line: false, near: 2, far: 9, prefer: [0.9, -0.4], only: true, others: rows.filter((o) => o !== i).map(at) }); }
   }
 
   // Two readings of the same thing: how far each row sits from the line of no difference, on its own scale.

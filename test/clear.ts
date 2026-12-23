@@ -49,3 +49,13 @@ export function faults(L: Laid, wide = 1): string[] {
 export function covered(L: Laid, wide = 1): string[] {
   const T = wordsOf(L.svg, guess(wide)), h = L.hits; return h.x.flatMap((x, i) => (h.shade[i] === "strong" ? T.filter((t) => x > t.x - 1 && x < t.x + t.w + 1 && h.y[i]! > t.y && h.y[i]! < t.y + t.h).map((t) => `"${t.t}" over a mark at ${Math.round(x)},${Math.round(h.y[i]!)}`) : []));
 }
+/** Where there are few marks, each can be told from its neighbours: no words lie over one, and no line that joins words to a mark runs over another. One that touches its own mark can't be helped. */
+export function smudged(L: Laid, wide = 1, few = 60): string[] {
+  const h = L.hits, r = Math.round, out: string[] = []; if (h.x.length > few) return out;
+  const T = wordsOf(L.svg, guess(wide)), leads = linesOf(L.svg).filter((p) => /gx-lead\b/.test(p.cls)).flatMap((p) => p.at);
+  h.x.forEach((x, i) => {
+    const y = h.y[i]!; for (const t of T) if (x > t.x - 1.5 && x < t.x + t.w + 1.5 && y > t.y && y < t.y + t.h) out.push(`"${t.t}" lies over the mark at ${r(x)},${r(y)}`);
+    for (const [a, b, c, d] of leads) { const dx = c - a, dy = d - b, n = dx * dx + dy * dy || 1, k = ((x - a) * dx + (y - b) * dy) / n; if (k > 0 && k < 1 && Math.hypot(x - a - k * dx, y - b - k * dy) < 2 && Math.min(Math.hypot(x - c, y - d), Math.hypot(x - a, y - b)) > 9) out.push(`a joining line runs over the mark at ${r(x)},${r(y)}`); }
+  });
+  return [...new Set(out)];
+}
