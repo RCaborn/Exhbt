@@ -9,11 +9,11 @@ import { ENTITLEMENTS } from "@/lib/entitlements";
 import { curly } from "@/lib/start/build-words";
 import { countsLine, shortName } from "@/lib/start/files";
 import { usable, type StartFile } from "@/lib/start/state";
+import { Saving } from "./Asides";
 import { deskOf, SAMPLE, useDesk, type Desk } from "./files";
 import { Full } from "./Full";
 import { Panel } from "./Panel";
 import type { ScreenProps, Stage } from "./stage";
-import "./work.css";
 
 const inWords = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 /** What Free has, from its own table. A paid plan has enough that nobody has to choose. */
@@ -28,10 +28,12 @@ const ROWS = 3;
 
 /** Question four: their work. `screen` is "full" when they can't have another draft, and `s.who.draft` says why. */
 export function Work(props: ScreenProps) {
-  return props.screen === "full" ? <Full {...props} /> : <Add {...props} />;
+  if (props.screen === "full") return <Full {...props} />;
+  return props.screen === "saving" && props.s.trouble ? <Saving {...props} /> : <Add {...props} />;
 }
 
 function Add({ screen, s, look, stage }: ScreenProps) {
+  const saving = screen === "saving";
   const desk = useDesk(stage);
   const file = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
@@ -83,6 +85,7 @@ function Add({ screen, s, look, stage }: ScreenProps) {
       <Panel
         q="Add one piece of work"
         go="Choose a file"
+        busy={saving}
         onNext={pick}
         side={folders ? { label: "Choose a folder", onClick: () => folder.current?.click() } : undefined}
         under={s.who.plan === "Free" ? freeLine() : null}
@@ -106,7 +109,7 @@ function Add({ screen, s, look, stage }: ScreenProps) {
   const rows = [...s.files].sort((a, b) => +(b.status === "scan") - +(a.status === "scan"));
   const shown = all || rows.length <= ROWS + 1 ? rows : rows.slice(0, ROWS);
   return (
-    <Panel q="Add one piece of work" go="Continue" busy={screen === "saving"} onNext={() => stage.next()} problem={say} ways={[{ label: "Add another file", onClick: pick }]}>
+    <Panel q="Add one piece of work" go="Continue" busy={saving} onNext={() => stage.next()} problem={say} ways={[{ label: "Add another file", onClick: pick }]}>
       <ul className="start-files">
         {shown.map((f) => (
           <FileRow key={f.id} f={f} desk={desk} signedIn={s.who.signedIn} />
@@ -119,6 +122,7 @@ function Add({ screen, s, look, stage }: ScreenProps) {
           </li>
         )}
       </ul>
+      {!look.holds && <p className="start-hint start-after">Keep this tab open. This browser won’t hold your file while you’re away.</p>}
       {usable(s).length > 1 && <p className="start-hint start-after">Several files become one project.</p>}
       {s.left && <p className="start-small start-after">{curly(s.left)}</p>}
       {inputs}
@@ -192,6 +196,6 @@ function FileRow({ f, desk, signedIn }: { f: StartFile; desk: Desk; signedIn: bo
 /** Files dragged onto the window, on any screen where their work can still be added. */
 export function takesDrops(stage: Stage): boolean {
   const s = stage.get();
-  return !s.aside && (s.step === "work" || (!s.build.begun && (s.step === "heading" || s.step === "studying"))) && s.who.draft.ok;
+  return !s.aside && !s.whose && (s.step === "work" || (!s.build.begun && (s.step === "heading" || s.step === "studying"))) && s.who.draft.ok;
 }
 export const dropFiles = (stage: Stage, files: File[]) => void deskOf(stage).add(files);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { backToBuild } from "../lib/start-types";
 import { answers, answersWith, axe, chips, connection, field, fits, go, heading, kept, LAPTOP, open, openOn, PHONE, problem, put, ready, said, SIZES, switchOn, uniqueLink, wall } from "./start";
 
 /**
@@ -234,7 +235,7 @@ test.describe("asking the server", () => {
     await open(page, "/build?step=name");
     await page.locator("#start-name").fill("Priya Shah");
     for (let i = 0; i < 2; i++) await go(page).click();
-    await page.getByRole("button", { name: "I'm not studying" }).click();
+    await page.getByRole("button", { name: "I’m not studying" }).click();
     await page.getByRole("button", { name: "I’ll add work later" }).click();
     await expect(field(page)).toHaveValue("priyashah");
     await field(page).fill("shah-data");
@@ -247,11 +248,12 @@ test.describe("asking the server", () => {
 
   test("a link that went to somebody else before it could be kept is asked for again, and is not on their page", async ({ page, request }) => {
     const [mine, email] = [uniqueLink("alex"), `${uniqueLink("raced")}@example.com`];
-    await openOn(page, answersWith(mine));
+    const state = answersWith(mine);
+    await openOn(page, state);
     await expect(wall(page).locator(".start-address-pill")).toHaveText(`${mine}.exhbt.co.uk`);
     await takenBy(page, mine);
     void request;
-    await page.goto(`/auth/dev?email=${email}&next=${encodeURIComponent("/build?step=make")}`);
+    await page.goto(`/auth/dev?email=${email}&next=${encodeURIComponent(backToBuild(state.build.id))}`);
     await expect(page.locator(".start[data-ready]")).toBeAttached({ timeout: 60_000 });
     await expect.poll(async () => (await kept(page))?.state.build.link).toBe("taken");
     await expect(wall(page).locator(".start-address-pill")).toHaveCount(0);

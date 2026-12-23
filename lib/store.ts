@@ -251,6 +251,10 @@ export type EventName =
   // Regulations 2013). props: plan, price (as Billing showed it) and terms (the terms' date, lib/legal.ts).
   | "start_now_requested"
   | "username_claimed"
+  /** A name somebody on Free was told they can't have (decision 0045). Counted by person, with no name in it. */
+  | "username_refused"
+  /** The start kept a file as an empty project: its id, and the build that asked. */
+  | "build_saved_for_later"
   | "exhbt_drafted"
   | "file_uploaded"
   | "file_read_ai"
