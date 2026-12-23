@@ -2,6 +2,7 @@
  * The mends asked for by the last sheets, each on a project of its own: marks as a printer sets them, names in full,
  * what is counted, what stands beside a share, the average's tick, and a title that promises what the rows don't hold.
  */
+import { byCode } from "../check";
 import { askAgain, graphOf, planOf } from "../graph5";
 import { layout, type Checked } from "../draw";
 import { GRAPH_CSS } from "../draw/css";
@@ -64,4 +65,12 @@ const BASE = { finding: "", kind: "pairs", measure: "Snails counted, number", ac
   const b = await planOf([T("report.md", text("At 160 \u00b0C the thermometer was faulty, so I would not trust the 44%."))]); is("the write-up says why it stops there", !/Your title stops/.test(askAgain(ask, b.paper) ?? ""), askAgain(ask, b.paper) ?? "");
   is("a title that says where it stops, or goes to the end, is left", ["Egg stuck more up to 140 \u00b0C, from 12% to 58%", "Egg stuck went from 12% to 44%"].every((title) => !/Your title stops/.test(askAgain({ ...ask, title }, a.paper) ?? "")), ["Egg stuck more up to 140 \u00b0C, from 12% to 58%", "Egg stuck went from 12% to 44%"].map((title) => askAgain({ ...ask, title }, a.paper)).join(" | "));
 }
+/* ---------------- code on its own never pairs two numbers out of the sentences ---------------- */
+{
+  for (const s of ["# Quieter rooms\n\nCurtains cut the noise in the hall from 44 dB to 39 dB.\n", "# Bread\n\nAfter three days, loss of softness fell from 42.9% to 28.6% with psyllium.\n"]) {
+    const { paper } = await planOf([{ name: "report.md", bytes: new TextEncoder().encode(s) }]), d = graphOf(paper.m, paper, "not an answer", "nor this"), own = byCode(paper.m).graph;
+    is("Two numbers from the sentences and no model: nothing is drawn, and one question is asked", own?.recipe.form === "few" && d.show === "none" && d.questions.length === 1 && !d.plain && !d.every, JSON.stringify([own?.recipe.form, d.show, d.questions]));
+  }
+}
+
 end();

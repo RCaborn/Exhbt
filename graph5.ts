@@ -100,7 +100,9 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   /** Code's own choice, when a number the write-up says it found comes back from a table. */
   const own = (): Drawn => {
     const o = safe(misses, "code's own choice", () => byCode(paper.m), null), g = o && !o.unsure ? stands(o.graph, misses, "code's own graph") : undefined; if (!o || !g) return none();
-    misses.push({ id: "code", what: "The graph is code's own choice." }); return { ...(g.recipe.small || g.recipe.form === "few" ? { plain: g, show: "plain" as const } : { every: g, show: "every" as const }), questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
+    // Two numbers lifted out of the sentences, and nobody to say they belong together: "Hours 80, turmeric 32.7".
+    if (g.recipe.form === "few") { misses.push({ id: "code", what: "Code had only a few numbers from the sentences to go on, so nothing is drawn." }); return none(); }
+    misses.push({ id: "code", what: "The graph is code's own choice." }); return { ...(g.recipe.small ? { plain: g, show: "plain" as const } : { every: g, show: "every" as const }), questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
   };
   const reads = [second, answer].flatMap((a, k) => { if (a === undefined) return []; const r = safe<Read | null>(misses, "the answer", () => copied(a, paper), null); return r ? [{ a, r, first: k === 1 }] : []; }), best = reads.reduce<(typeof reads)[number] | null>((b, q) => (!b || faults(q.r) < faults(b.r) ? q : b), null);
   if (!best) return own(); const { r, a } = best; misses.push(...r.misses); if (reads.length > 1 && best.first) misses.push({ id: "again", what: "The first answer was the better of the two." });
