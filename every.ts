@@ -252,6 +252,8 @@ export function deep(copied: Copied, behind: Behind, material: Material, rows?: 
   const s = apart(behind, copied, material); if (!s) return no("the rows can't be told apart again");
   const own = s.cells.find((q) => q.y)?.y, a: Ask = { c: copied, b: behind, s, m: material, rows: copied.rows.length, names: copied.kind === "shares" ? 1 : Math.max(1, copied.across.length), full: book({}), Y: "", G: cap(copied.rowIs || "Group"), scale: behind.scale ?? 1, unit: copied.unit ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined), ...rowsSaid(s, material) };
   const each = meanSaid(s.t, behind.y); a.Y = called(a, each ? `${each} ${low(reading(copied.measure))}` : reading(copied.measure), [...copied.rows.map((r) => r.name), ...copied.across.map((q) => q.name)]);
+  // How a group is made up, band by band, is clearer as the write-up's own rows: no drawing of every reading prints a band's share yet.
+  if (behind.bands) return no("no picture of every reading prints how much of a group falls in a band");
   const misses: Miss[] = []; let why = "no picture of every reading suits these numbers";
   for (const make of [spread, twice, cases, weeks, columns, along, groups]) {
     const q = make(a); if (!q) continue; if (q.t.n < FORM_RULES[q.v.form].rows[0]) { why = "too few readings for the picture"; continue; }

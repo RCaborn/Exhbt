@@ -281,13 +281,15 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
     if (cols) { const n = cols.map((q) => p.f.nums.find((x) => x.c === q)?.w ?? 0), y = cols.map((q) => p.f.yes.find((x) => x.z.col === q)?.w ?? 0); return (n.every((v) => v > 0) ? sNum * Math.max(...n) : 0) + (y.every((v) => v > 0) ? sYes * Math.max(...y) : 0); }
     const own = [p.r.g?.col, p.r.col, p.c.g?.col, p.c.col], nums = sum(p.f.nums.filter((q) => !own.includes(q.c)));
     if (p.r.kind === "stats" || p.c.kind === "stats") return nums;
-    return (partOf(p.r) ? partsWeight("rows") : 0) + (partOf(p.c) ? partsWeight("across") : 0) + sNum * nums + sYes * sum(p.f.yes.filter((q) => !own.includes(q.z.col))) + sPair * sum(p.f.pairs.filter((q) => !own.includes(q.a.c) && !own.includes(q.b.c))) + sCount;
+    return (partOf(p.r) ? partsWeight("rows") : 0) + (partOf(p.c) ? partsWeight("across") : 0) + dull(p) * (sNum * nums + sYes * sum(p.f.yes.filter((q) => !own.includes(q.z.col))) + sPair * sum(p.f.pairs.filter((q) => !own.includes(q.a.c) && !own.includes(q.b.c))) + sCount);
   };
   // Shares that add up to 100% down each group, or along it, are nearly always how a group is made up.
   const sums = (side: "rows" | "across") => { const a = side === "rows" ? C : R, b = side === "rows" ? R : C; if (b < 2) return false; for (let x = 0; x < a; x++) { let s = 0, tol = 0; for (let y = 0; y < b; y++) { const w = side === "rows" ? W[y]![x] : W[x]![y]; if (!w || w.bound) return false; s += w.v; tol += w.tol; } if (![1, 100].some((n) => Math.abs(s - n) <= tol + 1e-9 && s > 0)) return false; } return true; }, added = { rows: sums("rows"), across: sums("across") };
   const addsUp = (side: "rows" | "across") => added[side], partsWeight = (side: "rows" | "across") => (shares || !h.share ? 0 : stat("share") * (added[side] ? 1.5 : 0.1));
   /** The column a side's names are bands or answers of, where they are its own names and none of them is left to the numbers. */
   const partOf = (a: Axis): Col | null => (a.kind === "ranges" ? a.col! : a.kind === "levels" && !a.free && a.named >= 0.5 && !a.g!.col.odds ? a.g!.col : null);
+  /** Where the names cut a column up and every group adds up to 100%, an average or a total would hardly come to that, least of all by stretches of a number. */
+  const dull = (p: Plan): number => { if (shares || !h.share) return 1; const a = added.rows && partOf(p.r) ? p.r : added.across && partOf(p.c) ? p.c : null; return !a ? 1 : a.kind === "ranges" ? 0.02 : 0.2; };
   let Z = 0;
   for (const f of F) {
     const rs = axesOf(f, copied.rows.map((r) => r.name), `${copied.rowIs} ${copied.rowsAre} ${copied.title}`, undefined, h), cs = shares || C < 2 ? [NONE] : axesOf(f, copied.across.map((a) => a.name), `${copied.acrossName ?? ""} ${copied.title}`, copied.acrossUnit, h);
@@ -323,7 +325,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
     for (let i = 0; i < t.n; i++) { if (!cut.all && !t.keep[i] || skip?.has(i)) continue; const x = r.code ? r.code[i]! : 0, y = c.code ? c.code[i]! : 0; if (x < 0 || y < 0) continue; const s = cut.lv ? cut.lv[i]! : 0, j = x * Lc + y; at[i] = j; lvl[i] = s < 0 ? cut.L : s; idx[m] = i; pos[m++] = j * S + lvl[i]!; }
     if (m < 4 || m * (r.cols ?? c.cols ?? [0]).length < (r.stats || c.stats ? 4 : of)) return;
     const own = [r.g?.col, r.col, c.g?.col, c.col, cut.own ? undefined : cut.col], cols = r.kind === "columns" ? r.cols! : c.kind === "columns" ? c.cols! : null, stats = r.kind === "stats" ? r.stats! : c.kind === "stats" ? c.stats! : null, down = r.kind === "columns" || r.kind === "stats";
-    const Mr = r.kind === "none" ? 1 : r.k, Mc = shares ? 2 : c.kind === "none" ? 1 : c.k, cost0 = -log(p.w), lm = log(mass(p)), freed = (ft: Fit) => (r.free ? chosen(R, Lr, ft.r) : 0) + (c.free ? chosen(C, Lc, ft.c) : 0);
+    const Mr = r.kind === "none" ? 1 : r.k, Mc = shares ? 2 : c.kind === "none" ? 1 : c.k, cost0 = -log(p.w), lm = log(mass(p)), d0 = -log(dull(p)), freed = (ft: Fit) => (r.free ? chosen(R, Lr, ft.r) : 0) + (c.free ? chosen(C, Lc, ft.c) : 0);
     /** One way's own count or sum in each bucket, from the counts by bucket and answer. */
     const take = (a: ArrayLike<number>, way: Way, Q = K) => { const out = new Float64Array(Q); for (let j = 0; j < Q; j++) { if (!way.but) { out[j] = a[j * S + way.k]!; continue; } let q = cut.gaps ? a[j * S + cut.L]! : 0; for (let l = 0; l < cut.L; l++) if (l !== way.k) q += a[j * S + l]!; out[j] = q; } return out; };
     const tally = (x: Float64Array, hole?: Uint8Array) => { done.work += m; const n = new Int32Array(KS), s = new Float64Array(KS); for (let q = 0; q < m; q++) { const i = idx[q]!, v = x[i]!; if (v !== v || hole && hole[i]) continue; const j = pos[q]!; n[j]!++; s[j]! += v; } return { n, s }; };
@@ -337,9 +339,9 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
       done.tried++; done.work += 400; const { cost, scales, value, key, alone, ...rest } = x; let G: Float64Array | null = null, least = -1;
       if (r.free || c.free) for (let q = 0; q < N.length; q++) if (N[q]! > 0 && (least < 0 || N[q]! < N[least]!)) least = q;
       for (const [k, kc] of scales) {
-        if (cost + kc > top - need) continue;
+        if (cost + kc > top - need || got && 10 ** -(cost + kc) < got / 30) continue;
         // On a long table: whether these numbers could be worth it at all, before anything is added up.
-        if (m > 600) { let can = 0; for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) { const w = W[i]![j]; if (w) can += least < 0 ? value(i, j, k, w) : value(Math.floor(least / Mc), shares ? j : least % Mc, k, w); } if (can - cost - kc < need - 1) continue; }
+        if (m > 600) { const goal = cost + kc + need - 1; let can = 0; for (let i = 0; i < R && can < goal; i++) for (let j = 0; j < C && can < goal; j++) { const w = W[i]![j]; if (w) can += least < 0 ? value(i, j, k, w) : value(Math.floor(least / Mc), shares ? j : least % Mc, k, w); } if (can < goal) continue; }
         G ??= make(); if (!r.free && !c.free && !slack && W[0]![0] && !hit(G[0]! * k, W[0]![0]!)) continue; const ft = fit(W, G, k, Mr, Mc, !!r.free, !!c.free, slack); if (!ft) continue;
         let gain = 0, hits = 0, readings = 0, first = 0; const seen = new Set<string>(), per = new Map<string, number>(), v0 = new Set<number>();
         for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) { const w = W[i]![j]; if (!w || w.bound) continue; const l = ft.r[i]!, q = ft.c[j]!; if (!hit(G[l * Mc + q]! * k, w)) continue; hits++; const id = key ? key(l, q) : `${l}|${q}`; per.set(stats ? `${down ? q : l}` : id, N[l * Mc + q]!); if (seen.has(id)) continue; seen.add(id); const g = value(l, q, k, w) * (v0.has(w.v) ? 0.5 : 1); gain += g; if (!j) first += g; v0.add(w.v); }
@@ -355,7 +357,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
       const sets: { cols: Col[]; m?: Num; w: number; both?: boolean }[] = cols ? (cols.every((q) => q.num) ? [{ cols, m: f.nums.find((x) => x.c === cols[0]), w: Math.max(...cols.map((q) => f.nums.find((x) => x.c === q)?.w ?? 0)) / 2 }] : []) : f.nums.filter((x) => !own.includes(x.c)).map((x) => ({ cols: [x.c], m: x, w: x.w }));
       if (cols && sets.length && cols.some((q) => { for (let i = 0; i < m; i++) if (Number.isNaN(q.num![idx[i]!]!)) return true; return false; })) sets.push({ ...sets[0]!, both: true });
       for (const s of sets) {
-        const c1 = -log(s.w || 1e-9), light = c1 - log(stats ? 1 : Math.max(stat("mean"), stat("median"), stat("total"))); const on = ways.filter((q) => q.c0 + light < top - need); if (!on.length) continue;
+        const c1 = d0 - log(s.w || 1e-9), light = c1 - log(stats ? 1 : Math.max(stat("mean"), stat("median"), stat("total"))); const on = ways.filter((q) => q.c0 + light < top - need); if (!on.length) continue;
         const { mid, adds } = scalesOf(f, s.m!, cols ? s.cols : undefined), b0 = s.cols.map((q) => base(f, q)); if (!mid.length && (stats || !adds.length)) continue;
         const hole = s.both ? Uint8Array.from({ length: t.n }, (_, i) => (s.cols.some((q) => Number.isNaN(q.num![i]!)) ? 1 : 0)) : undefined, T = s.cols.map((q) => tally(q.num!, hole)), words = s.m && (s.m.words >= 0.4 || s.m.unit) ? 0.5 : 0, y = s.cols.map((q) => q.name), extra = s.both ? { both: true as const } : {};
         for (const { way, c0 } of on) {
@@ -370,13 +372,13 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
         }
       }
       /* How many rows each group has. */
-      if (!cols && !stats && W.every((q) => q.every((w) => !w || w.w === 1 && w.v >= 0))) { const n = new Int32Array(KS); for (let q = 0; q < m; q++) n[pos[q]!]!++; for (const { way, c0 } of ways) { const cost = c0 - log(sCount || 1e-9); if (cost > top - need) continue; const g = take(n, way), total = g.reduce((a, v) => a + v, 0); test(() => g, g, way, { stat: "count", y: [], words: 0, cost, scales: [[1, 0]], value: (l, q, _k, w) => worth("count", w.v, w.v, ones(total), 1, w, Math.max(0.02, Math.min(0.98, w.v / Math.max(1, total)))) }); } }
+      if (!cols && !stats && W.every((q) => q.every((w) => !w || w.w === 1 && w.v >= 0))) { const n = new Int32Array(KS); for (let q = 0; q < m; q++) n[pos[q]!]!++; for (const { way, c0 } of ways) { const cost = c0 + d0 - log(sCount || 1e-9); if (cost > top - need) continue; const g = take(n, way), total = g.reduce((a, v) => a + v, 0); test(() => g, g, way, { stat: "count", y: [], words: 0, cost, scales: [[1, 0]], value: (l, q, _k, w) => worth("count", w.v, w.v, ones(total), 1, w, Math.max(0.02, Math.min(0.98, w.v / Math.max(1, total)))) }); } }
     }
     /* How much of each group falls in each band, or gives each answer: rows there over all of the group's that have a reading. The last band of a group that adds up to 100% is what the others leave. */
     if (!shares && h.share && !cols && !stats) for (const side of ["rows", "across"] as const) {
-      const part = side === "rows" ? r : c, other = side === "rows" ? c : r, q = partOf(part); if (!q) continue; const w0 = partsWeight(side); if (!w0) continue;
+      const part = side === "rows" ? r : c, other = side === "rows" ? c : r, q = partOf(part); if (!q) continue; const w0 = partsWeight(side); if (!w0 || ways.every((x) => x.c0 - log(w0) > top - need)) continue; const gone = q.num ? gapsOf(q) : null, lv = q.num ? null : q.lv!;
       const G = side === "rows" ? Lc : Lr, inGroup = (j: number) => (side === "rows" ? j % Lc : Math.floor(j / Lc)), inPart = (j: number) => (side === "rows" ? Math.floor(j / Lc) : j % Lc), num = new Int32Array(KS), den = new Int32Array(G * S); done.work += t.n;
-      for (let i = 0; i < m; i++) num[pos[i]!]!++; for (let i = 0; i < t.n; i++) { if (!cut.all && !t.keep[i] || skip?.has(i) || !has(q, i)) continue; const o = other.code ? other.code[i]! : 0; if (o < 0) continue; const s = cut.lv ? cut.lv[i]! : 0; den[o * S + (s < 0 ? cut.L : s)]!++; }
+      for (let i = 0; i < m; i++) num[pos[i]!]!++; for (let i = 0; i < t.n; i++) { if (!cut.all && !t.keep[i] || skip?.has(i) || gone && gone[i] || lv && lv[i]! < 0) continue; const o = other.code ? other.code[i]! : 0; if (o < 0) continue; const s = cut.lv ? cut.lv[i]! : 0; den[o * S + (s < 0 ? cut.L : s)]!++; }
       for (const { way, c0 } of ways) {
         const cost = c0 - log(w0); if (cost > top - need) continue; const a = take(num, way), d = take(den, way, G), total = d.reduce((x, v) => x + v, 0); if (total < 8 || d.some((v) => !v)) continue;
         const pooled = new Float64Array(part.k); for (let j = 0; j < K; j++) pooled[inPart(j)]! += a[j]! / total; const last = addsUp(side) ? part.k - 1 : -1;
@@ -393,7 +395,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
         for (const { way, c0 } of ways) {
           const wholes = many.map((_, q) => whole(q, way)), N0 = wholes.reduce((a, n) => a + n.reduce((x, v) => x + v, 0), 0); if (N0 < 8) continue;
           for (const y of cols ? [g[0]!] : g) {
-            const cost = c0 - log(sYes * (cols ? Math.max(...g.map((q) => q.w)) : y.w)); if (cost > top - need) continue; const parts = many.map((_, q) => { const n = new Float64Array(K); for (const l of cols ? g[q]!.at : y.at) { const v = level(q, l, way); for (let j = 0; j < K; j++) n[j]! += v[j]!; } return n; }), Y = parts.reduce((a, n) => a + n.reduce((x, v) => x + v, 0), 0), rate = Y / N0; if (!Y) continue;
+            const cost = c0 + d0 - log(sYes * (cols ? Math.max(...g.map((q) => q.w)) : y.w)); if (cost > top - need) continue; const parts = many.map((_, q) => { const n = new Float64Array(K); for (const l of cols ? g[q]!.at : y.at) { const v = level(q, l, way); for (let j = 0; j < K; j++) n[j]! += v[j]!; } return n; }), Y = parts.reduce((a, n) => a + n.reduce((x, v) => x + v, 0), 0), rate = Y / N0; if (!Y) continue;
             const names = cols ? cols.map((q) => q.name) : [y.z.col.name], yes = y.at.map((l) => y.z.levels[l]!), words = y.said >= 0.5 ? 0.5 : 0;
             if (shares) {
               const a = cols ? weave1(parts, wholes) : grid2(parts[0]!, wholes[0]!), n2 = Float64Array.from(a, (_, i) => a[i | 1]!), val = (l: number, q: number, _k: number, w: Want) => (q ? worth("count", w.v, w.v, ones(N0), 1, w, Math.min(0.9, a[l * 2 + 1]! / N0)) : worth("count", w.v, w.v, ones(a[l * 2 + 1]!), 1, w, Math.max(0.02, Math.min(0.98, rate))));
@@ -410,7 +412,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
     if (sPair && f.pairs.length && !cols && !stats) {
       const T = new Map<string, ReturnType<typeof tally>>(), of1 = (q: Col, other: Col) => { const g = gapsOf(other), key = `${q.name}|${g ? other.name : ""}`; return T.get(key) ?? T.set(key, tally(q.num!, g ?? undefined)).get(key)!; };
       for (const g of f.pairs) {
-        if (own.includes(g.a.c) || own.includes(g.b.c)) continue; const c1 = -log(sPair * g.w); if (ways.every((q) => q.c0 + c1 > top - need) || !could(f, g)) continue; const A = of1(g.a.c, g.b.c), B = of1(g.b.c, g.a.c);
+        if (own.includes(g.a.c) || own.includes(g.b.c)) continue; const c1 = d0 - log(sPair * g.w); if (ways.every((q) => q.c0 + c1 > top - need) || !could(f, g)) continue; const A = of1(g.a.c, g.b.c), B = of1(g.b.c, g.a.c);
         for (const { way, c0 } of ways) {
           if (c0 + c1 > top - need) continue; const a = take(A.s, way), b = take(B.s, way), n = take(A.n, way), ba = base(f, g.a.c), bb = base(f, g.b.c), words = g.said >= 0.4 ? 0.5 : 0, y = [g.a.c.name, g.b.c.name];
           if (shares) test(() => grid2(a, b), grid2(n, n), way, { stat: "share", y, words, cost: c0 + c1, alone: c1 + lm, scales: [[1, 0]], value: (l, q, _k, w) => worth("total", w.v, n[l]!, q ? bb : ba, 1, w), key: (l, q) => `${l}|${q}` });
