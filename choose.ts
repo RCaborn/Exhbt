@@ -66,7 +66,7 @@ function about(v: View, f: F, t: Table): boolean {
   if (v.form !== "spreads" && v.form !== "tail" && v.form !== "marks" && ofKind(f, "p95")) return false;
   if (v.form === "shares") return f.kind !== "diff" ? v.y.includes(f.cols[0]!) || (!!colOf(t, v.y[0])?.tests && colOf(t, v.y[0])!.tests!.on === f.cols[0]) : ofKind(f, "share");
   if (v.form === "cloud" || (v.form === "nothing" && v.x)) { if (f.kind === "slope" || f.kind === "link" || f.kind === "fit" || f.kind === "change") return f.cols[0] === v.y[0] && f.cols[1] === v.x; }
-  if (v.form === "dated") return f.cols[0] === v.x && f.conds.length > 1 || f.conds.every((c) => c.col === v.by);
+  if (v.form === "dated") return f.cols[0] === v.x && (f.conds.length > 1 || f.kind === "count" && f.conds[0]?.col === v.x) || f.conds.every((c) => c.col === v.by);
   return v.form === "time" || v.y.length === 0 || f.cols[0] === v.y[0];
 }
 

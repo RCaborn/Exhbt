@@ -13,7 +13,8 @@ import { guess, wrap } from "./draw/text";
 import { found } from "./found";
 export { found };
 import { causes, claim, moves, stems, unmoved } from "./claims";
-import { countsItself } from "./placed";
+import { countsItself, sinceThat } from "./placed";
+import { many } from "./reader";
 import { along, counted, typedCells } from "./beside";
 import { has, type Col, type Table } from "./table";
 import { canBeRow, single } from "./reader";
@@ -201,6 +202,16 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     const next = refit(table, { ...v, form: small }); if (!next) return byCode2();
     v = { ...next, only: v.only }; n = rowsIn(table, v).length;
   }
+  // Dates and nothing else: "most came after it" is counted here, and what is counted is the part picked out.
+  if (v.form === "dated" && v.x) {
+    const s = sinceThat(m, table, v.x, pick.title.replace(/\{(S\d+)\}/g, (_, id: string) => m.sid(id)?.text ?? ""));
+    if (s && "bad" in s) { if (!afterRow(table, v.x, pick.title)) { miss("claim", `title: ${s.bad}`); pick.title = ""; } }
+    else if (s && !afterRow(table, v.x, pick.title) && s.value > 0) {
+      const txt = (d: number) => new Date(d * 864e5).toISOString().slice(0, 10), f: F = { id: `F${m.facts.length + 1}`, kind: "count", table: table.id, cols: [v.x], conds: [s.back ? { col: v.x, op: "<=", value: txt(s.to) } : { col: v.x, op: ">=", value: txt(s.from) }], value: s.value, text: String(s.value), of: s.of, from: "all", n: s.of, meets: [], pull: 0.5, words: `${many(table.rowName)} ${s.said}` }; f.where = f.conds.map((c) => `${c.col} ${c.op} ${c.value}`).join(" and ");
+      m.facts.push(f); mark = { f, only: v.only }; statedMark = undefined; if (s.title !== pick.title && !/\{/.test(pick.title)) { miss("claim", "title: one of them came on the day itself, so it says from that day on"); pick.title = s.title; }
+    }
+    if (!mark && !statedMark && !markOf(m, v)) { const all = m.facts.find((f) => f.table === table.id && f.kind === "rows"); if (all) { miss("mark", "nothing was marked"); mark = { f: all, only: v.only }; } }
+  }
   if (!mark && !statedMark) { const f = markOf(m, v); miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked"); if (!f) { const c = byCode2(), q = c.graph ? undefined : plainest(m, v); if (!q) return c; mark = { f: q, only: v.only }; } else mark = { f, only: v.only }; }
   let fact = mark?.f;
 
@@ -214,6 +225,8 @@ export function choose(m: Settled, raw?: unknown): Outcome {
 
   return finish(m, pick, v, fact, statedMark, also, misses, asked.map((q, i) => (q ? got[i]?.name ?? null : "")).filter((q) => q !== ""));
 }
+/** The title speaks of an event that is one of the rows, which is counted from its own row. */
+function afterRow(t: Table, x: string, title: string): boolean { const label = t.cols.find((c) => c.type === "label" || (c.type === "group" && c.name !== x)), want = stems(/\b(?:after|since|once|following|before)\b\s+(.*)$/i.exec(title)?.[1] ?? ""); return !!label && label.raw.some((r, i) => t.keep[i] && [...stems(r)].filter((w) => want.has(w)).length >= 2); }
 /** Nothing the write-up says meets these columns, and they can be drawn all the same: the biggest of the shares is the one picked out, as it would be by eye. */
 function plainest(m: Settled, v: View): F | undefined {
   if (v.form !== "shares") return undefined; const y = colOf(tableOf(m, v.table)!, v.y[0]), yes = y?.levels?.find((l) => /^yes$/i.test(l)) ?? y?.levels?.at(-1);
@@ -234,9 +247,10 @@ function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark
   const names: Record<string, string> = {};
   pick.names.slice(0, named.length + 1).forEach((q, i) => { const ok = goodName(q, m), col = named[i]; if (i >= named.length && (table.rowSaid || table.summary || table.few || ok && !canBeRow(table, ok, m.sentences))) return; if (ok && col && table.cols.some((c) => c.name !== col && flat(c.name) === flat(ok))) return; if (ok && col !== null && !loses(ok, col)) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase(); });
   const first = linesOf(m)[0], line = pick.line ? goodLine(pick.line, m) : ""; if (line === null) misses.push({ id: "words", what: "line: not the write-up's own words" });
+  const plainDates = v.form === "dated" && fact?.kind === "rows"; if (plainDates) fact = undefined;
   // The model's words made it a graph of the model's as much as of the code's.
   const kept = origin === "ai" || !!(w.title || w.note || w.tested), by = kept ? "ai" as const : "code" as const;
-  const g = compose(m, v, { mark: fact, statedMark: fact ? undefined : statedMark, ...(w.title && !fact && !statedMark ? { bare: true } : {}), ...(pick2.strong !== undefined ? { strong: pick2.strong } : {}), also, origin: by, ids: m.ids, line: line && first ? { key: first.key, name: line } : undefined, words: { title: w.title ?? "", note: w.note, tested: w.tested, names } });
+  const g = compose(m, v, { mark: fact, statedMark: fact ? undefined : statedMark, ...((w.title || plainDates) && !fact && !statedMark ? { bare: true } : {}), ...(pick2.strong !== undefined ? { strong: pick2.strong } : {}), also, origin: by, ids: m.ids, line: line && first ? { key: first.key, name: line } : undefined, words: { title: w.title ?? "", note: w.note, tested: w.tested, names } });
   g.recipe.origin = by === "code" ? "code" : misses.length || origin === "code" ? "ai-repaired" : "ai";
   const itself = w.title ? countsItself(m, w.title, { v, f: (fact ?? claimed)! }, fact ?? claimed) : null; if (itself) g.recipe.notes = [itself, ...(g.recipe.notes ?? [])];
   const o = done(m, g, misses, [...(w.title ? [] : [TITLE_ASK]), ...disagree(m, v, w.used), ...questions].slice(0, PLOT_LIMITS.questions), unsure, fact);
@@ -379,7 +393,7 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
     const ids = slotsOf(s), vals = ids.map((id) => m.facts.find((f) => f.id === id) ?? m.sid(id));
     if (vals.some((q) => !q) || /[{}]/.test(s.replace(/\{[FS]\d+\}/g, ""))) return fail("slots", `${ids.filter((_, i) => !vals[i]).join(", ") || "a brace"} isn't in the card`);
     // A count taken off the rows, and one row's own two readings, are in the material though nobody wrote them down.
-    const sums = counted(m, s, at), cells = typedCells(m, s, at) ?? along(m, s, at), judged = !at && stated.length ? fewClaims(m, s, stated, shareNames(m, stated, pick.names)?.each ?? []) : null, bad = madeUp(m, s, stated).filter((q) => !(judged && !judged.bad && new RegExp(`\\b${q}\\b`, "i").test(judged.text)) && !(sums?.ok && new RegExp(`\\b${q}\\b`, "i").test(sums.text)) && !(cells?.ok && cells.nums.includes(q)));
+    const sums = counted(m, s, at), cells = typedCells(m, s, at) ?? along(m, s, at), judged = !at && stated.length ? fewClaims(m, s, stated, shareNames(m, stated, pick.names)?.each ?? []) : null, own2 = at?.v.form === "dated" && at.f.kind === "count" ? new Set([at.f.value, at.f.of].map((n) => String(n))) : null, bad = madeUp(m, s, stated).filter((q) => !own2?.has(String(NUMBER_WORDS[q] ?? q)) && !(judged && !judged.bad && new RegExp(`\\b${q}\\b`, "i").test(judged.text)) && !(sums?.ok && new RegExp(`\\b${q}\\b`, "i").test(sums.text)) && !(cells?.ok && cells.nums.includes(q)));
     if (bad.length) return fail("digits", `${bad.join(", ")} isn't in the material`);
     const facts = vals.filter((q): q is F => !!q && "kind" in q), saids = vals.filter((q): q is Said => !!q && !("kind" in q));
     // A number in the words must be one the graph is about: any other tells a different story from the picture.

@@ -56,7 +56,7 @@ export class Graph {
     else if (f && !`${r.note ?? ""}`.includes(`{${f.id}}`) && !r.stated.some((s) => (r.note ?? "").includes(`{${s.id}}`) && (f.agrees === s.id || s.text === f.text)) && ((r.form === "time" && !r.small && r.title.includes(`{${f.id}}`) && (f.kind === "min" || f.kind === "max")) || (r.form === "cloud" && (f.kind === "min" || f.kind === "max" || f.kind === "change")) || r.form === "dated" || r.form === "calendar" || r.form === "tail")) {
       const n = this.name(f.cols[0]).replace(/,(?!\d).*$/, ""), noun = r.form === "cloud" && !this.col(f.cols[0])?.unit && n.split(" ").length < 4 ? ` ${/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n}` : "";
       big = fill(`{${f.id}}`, r) + noun;
-      if (!text && r.form === "dated") { const d = [...(f.where ?? "").matchAll(/(\d{4}-\d\d-\d\d)/g)].map((q) => Date.parse(q[1]) / 864e5), show = dateShow(this.col(r.x)?.v ?? []) === "year" ? "year" : "month"; if (d.length === 2) text = `${date(d[0], show)} to ${date(d[1], show)}`; }
+      if (!text && r.form === "dated") { const d = [...(f.where ?? "").matchAll(/(\d{4}-\d\d-\d\d)/g)].map((q) => Date.parse(q[1]) / 864e5), show = dateShow(this.col(r.x)?.v ?? []) === "year" ? "year" : "month"; if (d.length === 2) text = `${date(d[0], show)} to ${date(d[1], show)}`; else if (d.length === 1) text = />=/.test(f.where!) ? `from ${date(d[0], show)} on` : `up to ${date(d[0], show)}`; }
     }
     const chance = r.unclear && !/chance|\bluck|scatter|\bnot? (?:a |an )?(?:real |clear|significant|distinguish)|can['’]t (?:tell|be told)|too (?:small|close)|zero/i.test(this.words(all)) ? "A gap this size could be chance" : undefined;
     return big || text || chance ? { ...(big ? { big } : {}), text, ...(chance ? { chance } : {}) } : null;
