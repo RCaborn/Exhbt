@@ -191,7 +191,7 @@ test("a part everyone has says so, and has no button", async ({ page }) => {
   expect((await page.request.get("/dev/themes?set=on", { maxRedirects: 0 })).status()).toBe(307);
   expect(await healthSays(page.request)).toBe("on");
   await page.goto("/admin/try");
-  const row = page.locator("#try-themes");
+  const row = page.getByRole("region", { name: "Themes", exact: true });
   await expect(row.getByText("On for everyone", { exact: true })).toBeVisible();
   await expect(row.getByRole("button")).toHaveCount(0);
   await expect(row.getByText("after you turn this off")).toHaveCount(0);

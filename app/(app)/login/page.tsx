@@ -18,7 +18,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * Where a failed log-in comes back to, and what Log in says about it. `link`: a link from one of our emails that no
- * longer works (app/auth/confirm/route.ts). `google`: a Google log-in that didn't start (app/auth/google/route.ts) or
+ * longer works (app/auth/confirm/route.ts), with `confirm=1` when it was a new account's, whose new link has to be
+ * another of those to keep the password they chose. `google`: a Google log-in that didn't start (app/auth/google/route.ts) or
  * didn't finish (app/auth/callback/route.ts).
  * Both are true for someone with no password, and both offer a new link, coming back to the same `next`.
  * `busy`: a link from our emails that Supabase was too busy to check (app/auth/confirm/route.ts, lib/auth-errors.ts).
@@ -40,8 +41,8 @@ const FAILED = {
  * Log in. Someone already logged in never sees the form: they go straight on to `next`. The header's "Log in" on the
  * marketing host leads here though the person may be logged in (sign-in cookies are host-only, lib/hosts.ts).
  */
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
-  const { next: rawNext, error } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; confirm?: string }> }) {
+  const { next: rawNext, error, confirm } = await searchParams;
   const next = safeNext(rawNext, landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
   if (await getCurrentUser()) redirect(next);
   const create = `/login/new?next=${encodeURIComponent(next)}`;
@@ -52,7 +53,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <Notice
           status="error"
           title={FAILED[failed]}
-          action={failed === "busy" ? undefined : <Link href={emailLinkHref(next)} className="link font-semibold">Email me a link</Link>}
+          action={failed === "busy" ? undefined : <Link href={emailLinkHref(next, null, confirm === "1")} className="link font-semibold">Email me a link</Link>}
         />
       )}
       <GoogleOrEmail next={next} />
@@ -61,7 +62,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <p className="hint">
         <Link href="/login/reset" className="link">Forgot your password?</Link>
         {" · "}
-        <Link href={`/login/link?next=${encodeURIComponent(next)}`} className="link">Email me a link</Link>
+        <Link href={emailLinkHref(next, null, confirm === "1")} className="link">Email me a link</Link>
       </p>
       <p className="hint">
         New here?{" "}

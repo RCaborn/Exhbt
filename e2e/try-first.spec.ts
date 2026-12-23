@@ -182,7 +182,7 @@ test("once everyone has it the page says so, and has no button", async ({ page }
   await page.request.get("/dev/start?switch=quiet", { maxRedirects: 0 });
   expect(await healthSays(page.request)).toBe("quiet");
   await page.goto("/admin/try");
-  const row = page.locator("#try-start");
+  const row = page.getByRole("region", { name: "The new start", exact: true });
   await expect(row.getByText("On for everyone", { exact: true })).toBeVisible();
   await expect(row.getByRole("button")).toHaveCount(0);
   await expect(row.getByRole("link", { name: "Open the start" })).toBeVisible();

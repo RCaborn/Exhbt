@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { uniqueEmail } from "./helpers";
-import { connection, field, go, heading, open, PHONE, ready, SIZES, switchOn, uniqueLink, wall } from "./start";
+import { connection, field, go, heading, kept, open, PHONE, ready, SIZES, switchOn, uniqueLink, wall } from "./start";
 
 /**
  * The whole start as a new person meets it (decision 0045): from an empty /build, signed out, to their own exhbt, with
@@ -20,8 +20,8 @@ function listen(page: Page) {
   return heard;
 }
 
-/** From an empty page to their exhbt being built, by the emailed link. */
-async function walk(page: Page, link: string) {
+/** From an empty page to the link in the email. */
+async function emailed(page: Page, link: string) {
   await open(page);
   await page.locator("#start-name").fill("Alex McNeil");
   await go(page).click();
@@ -45,8 +45,10 @@ async function walk(page: Page, link: string) {
   await go(page).click();
   const there = page.locator('a[href*="/auth/dev"]');
   await expect(there).toBeVisible({ timeout: 30_000 });
-  await page.goto((await there.getAttribute("href"))!);
+  return (await there.getAttribute("href"))!;
 }
+/** From an empty page to their exhbt being built, by the emailed link. */
+const walk = async (page: Page, link: string) => page.goto(await emailed(page, link));
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(420_000);
@@ -81,6 +83,37 @@ for (const [on, viewport] of SIZES)
     });
   }
 
+test("the link opens a new tab, and the one they left says so until the end, then leads to their exhbt", async ({ page, context }) => {
+  await page.setViewportSize(PHONE);
+  const href = await emailed(page, uniqueLink("left"));
+  const tab = await context.newPage();
+  await tab.setViewportSize(PHONE);
+  await tab.goto(href);
+  await expect(heading(page, "You’ve carried on in another tab")).toBeVisible({ timeout: 30_000 });
+  await expect(done(tab)).toBeVisible({ timeout: 90_000 });
+  await go(tab).click();
+  await expect(tab.getByText("Only you can see it for now.")).toBeVisible();
+  await go(tab).click();
+  await expect(tab).toHaveURL(/\/portfolio/, { timeout: 60_000 });
+  // The start's own address leads to their exhbt from now on. The page there is slow to come, so that anything the start
+  // would write on the way out is written: nothing is.
+  await context.route("**/portfolio", async (route) => {
+    await new Promise((r) => setTimeout(r, 1_000));
+    await route.continue();
+  });
+  for (const path of ["/build", "/build?step=name"]) {
+    await tab.goto(path);
+    await expect(tab).toHaveURL(/\/portfolio/, { timeout: 60_000 });
+    expect(await kept(tab)).toBeNull();
+  }
+  // The answers have gone from the browser, and from the tab they left, which asks nobody their name again.
+  await expect(wall(page)).not.toContainText("Alex McNeil");
+  await expect(heading(page, "You’ve carried on in another tab")).toBeVisible();
+  await go(page).click();
+  await expect(page).toHaveURL(/\/portfolio/, { timeout: 60_000 });
+  await expect(page.getByText("Alex McNeil").first()).toBeAttached({ timeout: 60_000 });
+});
+
 test("cut off in the middle of the build, it says so, carries on, and nothing else goes wrong", async ({ page, context }) => {
   await page.setViewportSize(PHONE);
   const heard = listen(page);
@@ -98,6 +131,6 @@ test("cut off in the middle of the build, it says so, carries on, and nothing el
   await expect(page.getByText("You’re offline. We’ll carry on when you’re back.").first()).toBeVisible({ timeout: 20_000 });
   await context.setOffline(false);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
-  // The browser writes a line of its own for each request that couldn't leave.
-  expect(heard.filter((line) => !line.startsWith("Failed to load resource: net::ERR_INTERNET_DISCONNECTED"))).toEqual([]);
+  // The browser writes a line of its own for each request that couldn't leave. Safari's, cut off, counts its own memory (blob:) too.
+  expect(heard.filter((line) => !/^Failed to load resource: (?:net::ERR_INTERNET_DISCONNECTED|WebKit encountered an internal error blob:)/.test(line))).toEqual([]);
 });

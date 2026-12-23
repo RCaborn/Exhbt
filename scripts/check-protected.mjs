@@ -109,6 +109,26 @@ const NEW_NAMES_GOLDENS = [
   "sparse-exhbt.html", "sparse-notebook.html", "sparse-studio.html",
 ];
 
+/**
+ * The eight new themes (decision 0047), switched off: each file draws a page, a link's picture or a tab icon in a new
+ * theme only for somebody who has chosen one, and the plans' rule turns down a theme they aren't offered. No golden
+ * changes. The copies signed off are those in 460ebdb1.
+ * @type {Allowance}
+ */
+const NEW_THEMES = {
+  why: "the eight new themes, switched off (decision 0047); signed off by the founder on 23 Dec 2026, from a page that names each of the seven files and what it does: 'go for it!'",
+  at: "460ebdb13f4b0911a3be0bda844c943ba6e6e871",
+};
+const NEW_THEMES_FILES = [
+  "app/(portfolio)/p/[username]/page.tsx",
+  "app/(portfolio)/p/[username]/preview.png/route.tsx",
+  "app/(portfolio)/p/[username]/initials.svg/route.ts",
+  "app/(portfolio)/p/[username]/[slug]/page.tsx",
+  "app/(portfolio)/p/[username]/[slug]/preview.png/route.tsx",
+  "lib/plan-rules.ts",
+  "lib/portfolio.ts",
+];
+
 /** @type {Map<string, Allowance>} */
 const ALLOWED = new Map([
   ["app/(portfolio)/p/[username]/page.tsx", FOOT_LINKS],
@@ -135,6 +155,8 @@ const ALLOWED = new Map([
   ["app/(portfolio)/p/[username]/page.tsx", NEW_NAMES],
   ["lib/plan-rules.ts", NEW_NAMES],
   ...NEW_NAMES_GOLDENS.map((name) => /** @type {[string, Allowance]} */ ([`e2e/golden/portfolio/${name}`, NEW_NAMES])),
+  // After every other list, for the same reason.
+  ...NEW_THEMES_FILES.map((path) => /** @type {[string, Allowance]} */ ([path, NEW_THEMES])),
 ]);
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();

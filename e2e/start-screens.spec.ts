@@ -122,8 +122,11 @@ for (const [on, viewport] of [["a phone", PHONE], ["a laptop", LAPTOP]] as const
     test("nothing is wider than the screen, every target can be pressed, and the page's words keep clear of the sheet", async ({ page }) => {
       const look = async (what: string) => {
         await page.waitForTimeout(600);
-        const r = await page.evaluate(() => {
-          const sheet = document.querySelector(".start-sheet")!.getBoundingClientRect();
+        const r = await page.evaluate(async () => {
+          // Measured at rest: where a frame takes half a second to draw, the sheet is still on its way to its new size.
+          const box = document.querySelector(".start-sheet")!;
+          for (let moves = box.getAnimations(); moves.length; moves = box.getAnimations()) await Promise.allSettled(moves.map((m) => m.finished));
+          const sheet = box.getBoundingClientRect();
           const seen = (e: Element) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
           const small = [...document.querySelectorAll(".start-sheet :is(button, .start-chip, .start-field, .start-option)")].filter(seen).map((e) => ({ e: (e.textContent || e.getAttribute("aria-label") || "").slice(0, 30), r: e.getBoundingClientRect() })).filter(({ r }) => r.height < 43.5 || r.width < 43.5).map(({ e }) => e);
           const words = [...document.querySelectorAll(".start-wall :is(h1, h1 + p, .start-tag, .start-frame > p > span)")].filter(seen).flatMap((e) => {
@@ -173,10 +176,11 @@ test.describe("moving about", () => {
     // After a refresh the entries before this one are still ours.
     await page.getByRole("button", { name: "Back" }).click();
     await expect(heading(page, "Where are you heading?")).toBeVisible();
-    // A step that can't be stood on yet is not drawn, whatever the address says.
-    await page.goto("/build?step=link");
-    await expect(heading(page, "Where are you heading?")).toBeVisible();
+    // A step that can't be stood on yet is not drawn, whatever the address says. It is put right while the page still loads,
+    // which Safari's `goto` takes for another page, so this waits for the page itself.
+    await Promise.all([page.waitForEvent("load"), page.evaluate(() => location.assign("/build?step=link"))]);
     await expect(page).toHaveURL(/step=heading$/);
+    await expect(heading(page, "Where are you heading?")).toBeVisible();
   });
 
   test("Back on a page opened on a later question goes to the question before it, not off the site", async ({ page }) => {
@@ -370,8 +374,8 @@ test.describe("other ways of using it", () => {
     expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && (a.effect as KeyframeEffect | null)?.target?.closest(".start")).length)).toBe(0);
   });
 
-  test("inside another app's browser the first screen says to open Safari or Chrome", async ({ browser, baseURL }) => {
-    const context = await browser.newContext({ baseURL, viewport: PHONE, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 340.0.0.0", permissions: ["clipboard-read", "clipboard-write"] });
+  test("inside another app's browser the first screen says to open Safari or Chrome", async ({ browser, browserName, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: PHONE, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 340.0.0.0", permissions: browserName === "webkit" ? ["clipboard-read"] : ["clipboard-read", "clipboard-write"] });
     await context.request.get("/dev/start?switch=on", { maxRedirects: 0 });
     const page = await context.newPage();
     await open(page);

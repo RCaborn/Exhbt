@@ -129,22 +129,27 @@ test.describe("The bar", () => {
     await expect.poll(() => bar(page).evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
   });
 
-  test("on a phone the chip keeps a word, never the dot alone, and the row fits", async ({ page }) => {
-    await newPerson(page, "chip-phone", "premium");
-    for (const width of [390, 360]) {
-      await page.setViewportSize({ width, height: 800 });
+  test("on a phone the chip keeps a word on one line, never the dot alone, and every word in the row is whole", async ({ page }) => {
+    for (const [plan, word] of [["premium", "Not live"], ["free", "Preview"]] as const) {
+      await newPerson(page, `chip-phone-${plan}`, plan);
       const chip = bar(page).locator("[data-chip]");
-      await expect(chip).toHaveAttribute("data-chip", "offline");
-      await expect(chip.locator(".pe-status-short")).toBeVisible();
-      await expect(chip.locator(".pe-status-short")).toHaveText("Not live");
-      await expect(bar(page).getByRole("heading", { level: 2, name: "Your exhbt", exact: true })).toBeAttached();
       const primary = toolbar(page).getByRole("button", { name: "Claim your address" });
-      await expect(primary).toBeInViewport({ ratio: 1 });
-      // Nothing in the row is cut off or pushed past the window's edge.
-      expect(await bar(page).evaluate((el) => [...el.querySelectorAll("button, [data-chip], [data-save]")].every((n) => { const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; })), `at ${width}`).toBe(true);
-      const chipBox = (await chip.boundingBox())!;
-      const primaryBox = (await primary.boundingBox())!;
-      expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(primaryBox.x);
+      for (const width of [320, 344, 360, 375, 390, 430, 480, 543]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(chip.locator(".pe-status-short")).toBeVisible();
+        await expect(chip.locator(".pe-status-short")).toHaveText(word);
+        await expect(bar(page).getByRole("heading", { level: 2, name: "Your exhbt", exact: true })).toBeAttached();
+        await expect(primary).toBeInViewport({ ratio: 1 });
+        await expect.poll(() => misfits(page), { message: `${plan} at ${width}` }).toEqual([]);
+        // "Saved" gives way on the narrowest phones, to a screen reader only: it is always in the page.
+        await expect(saveState(page)).toContainText("Saved");
+      }
+      // From here the chip has room for all of its words, still on one line.
+      for (const width of [544, 600, 767]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(chip.locator(".pe-status-short")).toBeHidden();
+        await expect.poll(() => misfits(page), { message: `${plan} at ${width}` }).toEqual([]);
+      }
     }
   });
 
@@ -173,10 +178,14 @@ test.describe("The bar", () => {
       let edge = 0;
       for (const part of el.querySelectorAll<HTMLElement>(".pe-bar-heading, [data-chip], .pe-save-words, .pe-bar-end button:not([popover] *)")) {
         const box = part.getBoundingClientRect();
+        // For a screen reader only at this width, or not there at all.
+        if (box.width <= 1) continue;
         const name = part.getAttribute("aria-label") ?? part.innerText;
         if (box.left < edge - 1) out.push(`${name} is over the part before it`);
         if (box.right > window.innerWidth) out.push(`${name} is past the edge`);
-        if (box.height > 36) out.push(`${name} is ${box.height} tall`);
+        // On a phone a button is a finger tall. Words are one line at every width.
+        if (box.height > (part.matches("button") && window.innerWidth < 768 ? 44 : 36)) out.push(`${name} is ${box.height} tall`);
+        if (part.matches("[data-chip]") && [...part.children].some((w) => w.getBoundingClientRect().height > 24)) out.push(`${name} is on two lines`);
         // The label's own box gives its moving arrow 4px (decision 0043).
         for (const n of part.matches("button") ? part.querySelectorAll("*") : []) if (n.scrollWidth > n.clientWidth + 4 && getComputedStyle(n).overflowX !== "visible" && !n.matches(".pe-undo-for")) out.push(`${name} is cut short`);
         edge = Math.max(edge, box.right);
@@ -222,11 +231,84 @@ test.describe("The bar", () => {
     await openEditor(page, fresh(FULL, "bar-failed"), { query: "?save=fail" });
     await typeIn(page, "profile.headline", "Words the server refused");
     await expect(saveState(page)).toContainText("Not saved.");
-    for (const width of [768, 1024, 1072]) {
+    // On a phone, what went wrong and Retry take the green button's place until the change is saved.
+    for (const width of [320, 390, 543, 768, 1024, 1072]) {
       await page.setViewportSize({ width, height: 1000 });
       await expect(saveState(page).getByRole("button", { name: "Retry" })).toBeInViewport({ ratio: 1 });
       await expect.poll(() => misfits(page), { message: `at ${width}` }).toEqual([]);
+      const primary = toolbar(page).getByRole("button", { name: "Share", exact: true });
+      if (width < 544) await expect(primary).toBeHidden();
+      else await expect(primary).toBeInViewport({ ratio: 1 });
     }
+  });
+
+  /** Every save waits until `fail` is called, then finds no network. */
+  async function holdSaves(page: Page) {
+    let fail!: () => void;
+    const failed = new Promise<void>((done) => (fail = done));
+    const hold = async (route: Route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await failed;
+      await route.abort();
+    };
+    await page.route(/\/portfolio(\?|$)/, hold);
+    return { fail, again: () => page.unroute(/\/portfolio(\?|$)/, hold) };
+  }
+
+  test("on a phone, while a change isn't saved, what the green button does is in the menu, and the keyboard still reaches the bar", async ({ page }) => {
+    // Free, full, with payments closed: the green button is See as a visitor, and then the only way back from it.
+    await closePayments(page);
+    await openEditor(page, fresh(fullFixture("pp-unsaved", null, "free"), "bar-unsaved"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const t = toolbar(page);
+    const [green, retry, more] = [t.getByRole("button", { name: /^(See as a visitor|Back to editing)$/ }), t.getByRole("button", { name: "Retry" }), t.getByRole("button", { name: "More", exact: true })];
+    const menu = page.getByRole("menu");
+    const saves = await holdSaves(page);
+    await typeIn(page, "profile.headline", "Words that found no network");
+    await green.click();
+    await expect(green).toHaveText("Back to editing");
+    await green.focus();
+    saves.fail();
+    await expect(saveState(page)).toContainText("Not saved.");
+    await expect(green).toBeHidden();
+    // The focus went from it to what can be done. The arrow keys go round what is there, and one Tab stop is left.
+    await expect(retry).toBeFocused();
+    for (const [key, to] of [["ArrowRight", more], ["ArrowRight", retry], ["End", more], ["Home", retry]] as const) {
+      await page.keyboard.press(key);
+      await expect(to, key).toBeFocused();
+    }
+    await expect(t.locator("button[tabindex='0']").filter({ visible: true })).toHaveCount(1);
+
+    await more.click();
+    await expect(menu.getByRole("menuitem", { name: "Share", exact: true })).toHaveCount(1);
+    await menu.getByRole("menuitem", { name: "Back to editing", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.__portfolioEditor!.ui().visitor)).toBe(false);
+
+    // Saved, it is back in the row, and out of the menu.
+    await saves.again();
+    await retry.click();
+    await waitSaved(page);
+    await expect(green).toHaveText("See as a visitor");
+    await expect.poll(() => misfits(page)).toEqual([]);
+    await more.click();
+    await expect(menu.getByRole("menuitem", { name: "Team projects" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /See as a visitor|Back to editing/ })).toHaveCount(0);
+  });
+
+  test("on a phone, a sheet the green button opened gives the focus to the bar when that button has made way", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "bar-sheet-back"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const share = toolbar(page).getByRole("button", { name: "Share", exact: true });
+    const saves = await holdSaves(page);
+    await typeIn(page, "profile.headline", "Words that found no network");
+    await share.click();
+    await expect(page.locator('[data-sheet="address"]')).toBeVisible();
+    saves.fail();
+    await expect(bar(page).locator("[data-save]")).toHaveAttribute("data-save", "error");
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-sheet="address"]')).toBeHidden();
+    await expect(share).toBeHidden();
+    await expect(page.locator("#pe-heading")).toBeFocused();
   });
 
   test("See as a visitor turns the visitor's view on and off", async ({ page }) => {

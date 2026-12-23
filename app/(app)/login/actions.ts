@@ -7,7 +7,7 @@ import { safeNext, sendMagicLink } from "@/lib/auth";
 import { checkEmailHref, emailLinkHref } from "@/lib/auth-links";
 import { addressToFill, logInRefusal, signUpRefusal } from "@/lib/login-limits";
 import { emailLimits, limited, LIMITS } from "@/lib/login-limits-server";
-import { createAccount, EXISTS, saveNewPassword, sendPasswordReset, signInWithIdentifier } from "@/lib/password-auth";
+import { createAccount, EXISTS, saveNewPassword, sendConfirmAgain, sendPasswordReset, signInWithIdentifier } from "@/lib/password-auth";
 import { loginIdentifierProblem, passwordProblem } from "@/lib/passwords";
 import { keepRoadmapFor } from "@/lib/roadmap-keep";
 import { landingAfterSignIn } from "@/lib/landing";
@@ -24,7 +24,8 @@ function devLoginUrl(email: string, next: string) {
 
 /**
  * `emailLink`: "Email me a link" for the address typed, coming back to the same next. With Create account's "already
- * exists", and with the answer on Log in or Create account when one account has had too many tries from this connection.
+ * exists", with Log in's "Confirm your email address first", and with the answer on Log in or Create account when one
+ * account has had too many tries from this connection.
  */
 export type FormState = { error?: string; continueTo?: string; emailLink?: string } | undefined;
 
@@ -48,7 +49,9 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   let devLogin: string | undefined;
   try {
     const result = await signInWithIdentifier(identifier, password);
-    if (!result.ok) return { error: result.error };
+    if (!result.ok) {
+      return { error: result.error, emailLink: result.confirming ? emailLinkHref(next, addressToFill(identifier), true) : undefined };
+    }
     devLogin = result.devLogin;
   } catch (e) {
     console.error("sign in failed", (e as Error).message);
@@ -149,7 +152,8 @@ export async function savePassword(_prev: FormState, form: FormData): Promise<Fo
  * The fallback: a one-time sign-in link by email. Same reply whether or not the address has an account (the link makes
  * one if not), and the same limits: every request is counted before anything looks the address up. It works on any
  * device, so a roadmap `next` goes back to, made signed out here, goes with the address once the email is sent
- * (keepRoadmapFor).
+ * (keepRoadmapFor). `confirm`: asked for by somebody whose new account is waiting to be confirmed, who gets the email
+ * that does it again (emailLinkHref, lib/auth-links.ts).
  */
 export async function requestLink(_prev: FormState, form: FormData): Promise<FormState> {
   const email = z.email().safeParse(String(form.get("email") ?? "").trim().toLowerCase());
@@ -157,13 +161,14 @@ export async function requestLink(_prev: FormState, form: FormData): Promise<For
   const refused = await emailLimits(email.data);
   if (refused) return { error: refused.error };
   const next = safeNext(String(form.get("next") ?? ""), landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
+  const confirming = form.get("confirm") === "1";
   let devLink: string | undefined;
   try {
-    ({ devLink } = await sendMagicLink(email.data, next));
+    ({ devLink } = await (confirming ? sendConfirmAgain : sendMagicLink)(email.data, next));
   } catch (e) {
     console.error("sign-in email failed", (e as Error).message);
     return { error: "We could not send the email just now. Please try again in a minute." };
   }
   await keepRoadmapFor(email.data, next);
-  redirect(checkEmailHref(email.data, "link", next, devLink));
+  redirect(checkEmailHref(email.data, confirming ? "again" : "link", next, devLink));
 }
