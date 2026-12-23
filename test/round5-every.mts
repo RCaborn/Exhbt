@@ -22,10 +22,16 @@ function drawnAt(g: Checked, stat: string, level?: string, at?: number): number 
   return stat === "median" ? (v[Math.floor(h)]! + v[Math.ceil(h)]!) / 2 : mean(v);
 }
 
+/** Where the tall tick in one named row stands, on the scale as it is printed: a rate is no average of the marks, so its tick is read off the picture. */
+function tickIn(svg: string, name: string): number {
+  const at = [...svg.matchAll(/gx-tk" x="([\d.]+)"[^>]*>([\d.,]+)</g)].map((q) => [Number(q[1]), Number(q[2]!.replace(/,/g, ""))]), a = at[0]!, b = at.at(-1)!, rows = [...svg.matchAll(/class="gx-t gx-b" x="0" [^>]*>([^<]+)</g)].map((q) => q[1]!), ticks = [...svg.matchAll(/class="gx-l gx-mean" d="M([\d.]+) /g)].map((q) => Number(q[1]));
+  return rows.length === ticks.length && rows.includes(name) ? a[1]! + ((ticks[rows.indexOf(name)]! - a[0]!) * (b[1]! - a[1]!)) / (b[0]! - a[0]!) : NaN;
+}
+
 /* Each way of splitting a file: the picture it should get, drawn at both widths, with every copied number in it. */
 const FORM: Record<string, string | null> = {
   "groups in other words": "marks", "stretches of a number": "time", "each name a column": "marks", "each row a statistic": "spreads", "groups by columns": "marks", "one part of the file": "marks", "a part for each row": "marks", "a row left out": "marks", "a file for each class": "time", "the class is the file": "marks", "seconds told in minutes": "marks", "yes or no as a share": "shares",
-  "part and whole counted": "shares", "a share of all the yeses": null, "the upper bands": "shares", "after less before": "marks", "first to last in each run": "marks", "two rows a person": "marks", "codes with no key": "marks", "months of a date": null, "weekdays and weekends": "marks", "everything else together": "marks", "so many for every thousand": null, "lettered samples": "marks", "medians by group and size": "cloud",
+  "part and whole counted": "shares", "a share of all the yeses": null, "the upper bands": "shares", "after less before": "marks", "first to last in each run": "marks", "two rows a person": "marks", "codes with no key": "marks", "months of a date": null, "weekdays and weekends": "marks", "everything else together": "marks", "so many for every thousand": "marks", "lettered samples": "marks", "medians by group and size": "cloud",
   "a column for each date": CAN.days ? "cloud" : "marks", "months of a daily reading": "marks", "years of a survey": CAN.days ? "cloud" : null,
 };
 is("every way has its picture written down", Object.keys(WAYS).every((n) => n in FORM), Object.keys(WAYS).filter((n) => !(n in FORM)).join(", "));
@@ -35,7 +41,7 @@ for (const [name, make] of Object.entries(WAYS)) {
   const rows = o.b!.each ? w.copied.rows.slice(-1) : w.copied.rows, cells = rows.flatMap((q) => q.cells.filter(Boolean).map((c, j) => ({ row: q.name, over: w.copied.across[j], c: c! }))), html = plain(text(g)).replace(/,/g, "");
   if (r.form !== "shares" && name !== "each row a statistic") is(`${name}: every copied number is marked`, cells.every(({ c }) => r.facts.some((f) => f.value === c.v && f.text.replace(/,/g, "").includes(c.text))), r.facts.map((f) => f.text).join(" | "));
   if (r.form === "marks" || r.form === "time") is(`${name}: and printed`, cells.every(({ c }) => html.includes(c.text)), cells.map(({ c }) => c.text).filter((t) => !html.includes(t)).join(", "));
-  if (r.form === "marks") { const levels = g.data!.cols.find((c) => c.name === r.by)!.levels!; is(`${name}: under the write-up's names, and right`, cells.every(({ row, over, c }) => levels.some((l) => (l.toLowerCase().includes(row.toLowerCase()) || !!over && l.toLowerCase().includes(over.name.toLowerCase())) && Math.abs(drawnAt(g, o.b!.stat, l) - c.v) <= 0.5 * 10 ** -c.dp + 0.006)), levels.join(" | ")); }
+  if (r.form === "marks") { const levels = g.data!.cols.find((c) => c.name === r.by)!.levels!; is(`${name}: under the write-up's names, and right`, cells.every(({ row, over, c }) => levels.some((l) => (l.toLowerCase().includes(row.toLowerCase()) || !!over && l.toLowerCase().includes(over.name.toLowerCase())) && Math.abs((o.b!.stat === "rate" ? tickIn(layout(g, 720).svg, l) : drawnAt(g, o.b!.stat, l)) - c.v) <= 0.5 * 10 ** -c.dp + 0.006)), levels.join(" | ")); }
 }
 
 /* Lines along a scale: each reading at its place, each line under its own name, the scale going up as the sizes do. */
