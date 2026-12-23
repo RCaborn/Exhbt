@@ -5,7 +5,7 @@ import type { F } from "./facts";
 import { colOf, firstOf, inReach, rowsIn, stageOf, strength, tableOf, visible, type View } from "./choose";
 import { cap } from "./simple";
 import { MONTH, dayText, plainName, withUnit } from "./num";
-import { aimName, isAimOf, isLeast, tame, type Said, type Sentence } from "./text";
+import { aimName, isAimOf, isLeast, namedAim, tame, type Said, type Sentence } from "./text";
 import type { Col, Table } from "./table";
 
 /**
@@ -20,7 +20,7 @@ export function levelOf(m: Material, v: View, mark?: F): Level | null {
   let low = Infinity, top = -Infinity; if (y?.num && y.type === "number") for (const i of rows) { low = Math.min(low, y.num[i]!); top = Math.max(top, y.num[i]!); }
   // Changes run both ways from nothing, so a limit on them has a size and the rows give its side.
   const changes = !!y?.num && y.type === "number" && (low < 0 || (m.pairs.get(t.id) ?? []).some((p) => p.diff === y.name) || / change$/.test(y.name));
-  const aim = m.said.filter((s) => y && y.type === "number" && isAimOf(s, y.unit ? "" : plainName(y.name), y.unit) && s.weight > 0.8 && (!isLeast(s) || changes)).sort((a, b) => strength(b) - strength(a))[0], side = aim && changes && aim.value > 0 && isLeast(aim) ? (top <= 0 ? "below" as const : low < 0 ? "both" as const : undefined) : undefined;
+  const aim = m.said.filter((s) => y && y.type === "number" && isAimOf(s, y.unit ? "" : plainName(y.name), y.unit) && (s.weight > 0.8 || namedAim(s)) && (!isLeast(s) || changes)).sort((a, b) => strength(b) - strength(a))[0], side = aim && changes && aim.value > 0 && isLeast(aim) ? (top <= 0 ? "below" as const : low < 0 ? "both" as const : undefined) : undefined;
   if (aim && y?.num && ["marks", "cloud", "time"].includes(v.form) && (inReach(rows, y, aim.value) || (side && inReach(rows, y, -aim.value)))) {
     const n = `${!aim.unit && y?.name ? `${plainName(y.name)} ` : ""}${!v.small && /^[a-z]/i.test(aim.unit ?? "") ? aim.text : withUnit(aim.text.replace(/^[£$€]/, ""), aim.unit)}${side === "both" ? " either way" : ""}`;
     return { ...(side ? { side } : {}), kind: "aim", axis: strips ? "x" : "y", value: aim.value, key: `aim|${aim.value}`, text: n, place: n, name: `${aimName(aim)} ${n}`, said: aim, from: aim.where.find((w) => /design|target|limit|accept|goal|pass|standard/i.test(w.text)) ?? aim.where[0] };

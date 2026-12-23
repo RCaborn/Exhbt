@@ -23,6 +23,8 @@ export function kindOf(unit?: string, name = ""): Kind | null {
   const u = (unit ?? "").trim(), n = name.replace(/_/g, " ");
   // A depth of rain is wet before it is a length.
   if (/^(?:mm|cm)$/i.test(u) && /\brain/i.test(n)) return "wet";
+  // Thickness, width and weight are how big a thing is, whatever they are measured in.
+  if (/\b(?:thickness|width|girth|diameter)\b/i.test(n)) return "size";
   return UNIT.find(([, re]) => re.test(u))?.[0] ?? (u && u !== "points" && u !== "%" ? null : NAME.find(([, re]) => re.test(n))?.[0] ?? null);
 }
 export type Way = { way: 1 | -1; at: number; word: string };

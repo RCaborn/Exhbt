@@ -28,7 +28,7 @@ export function across(m: Settled, s: string, at: At): string | true | null {
   return Math.sign(r) * X[0]!.way === Y[0]!.way ? true : `"${Y[0]!.word}" where it is ${X[0]!.word}, and the rows go the other way`;
 }
 
-const OVER = /\b(?:over|above|past|exceed\w*|beyond|broke|breaks?|breaking|more than)\b/i, UNDER = /\b(?:under|below|within|inside|less than|short of|miss(?:es|ed|ing)?)\b/i, LINE = /\b(?:limit|target|threshold|goal|standard|pass mark|benchmark|minimum|maximum|guideline|line)s?\b/i, MEETS = /\b(?:pass(?:es|ed)?|me[e]?ts?|fail(?:s|ed)?|miss(?:es|ed)?|safe|healthy|clear(?:s|ed)?|reach(?:es|ed)?|hit)\b/i;
+const OVER = /\b(?:over|above|past|exceed\w*|beyond|broke|breaks?|breaking|(?:more|longer|higher|louder|heavier|hotter|dearer|greater|larger) than)\b/i, UNDER = /\b(?:under|below|within|inside|(?:less|shorter|lower|quieter|lighter|cooler|cheaper|smaller) than|short of|miss(?:es|ed|ing)?)\b/i, LINE = /\b(?:limit|target|threshold|goal|standard|pass mark|benchmark|minimum|maximum|guideline|line)s?\b/i, MEETS = /\b(?:pass(?:es|ed)?|me[e]?ts?|fail(?:s|ed)?|miss(?:es|ed)?|safe|healthy|clear(?:s|ed)?|reach(?:es|ed)?|hit)\b/i;
 type Tally = { n: number; counts: number[]; names: string[] };
 /** How many of the things drawn do what the sentence says, one row a thing: went up or down from first to last, or stand over or under the line. */
 export function tally(m: Settled, s: string, at: At): Tally | null {
@@ -60,7 +60,7 @@ export function counted(m: Settled, raw: string, at: At): { ok: boolean; text: s
   const s = raw.replace(/\{([FS]\d+)\}(?: of \d+(?= of\b))?/g, (all, id: string) => { const f = m.facts.find((q) => q.id === id), q = f ? undefined : m.sid(id); return f?.kind === "count" ? String(f.value) : q && q.of !== undefined ? String(q.value) : all; });
   const t = tableOf(m, at.v.table)!, nouns = [...stems(`${t.rowName} ${plainName(t.turned?.thing ?? at.v.by ?? "")}`)], W = "(no|none|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|\\d+)", N = nouns.length ? `(?:${nouns.map((w) => w.slice(0, 5)).join("|")})\\w*` : "\u0000";
   // The rest of a sentence after a second statement, "; the workshop still misses it", is counted by itself.
-  for (const part of s.split(/;|,? \b(?:but|while|whereas)\b/i)) {
+  for (const part of s.split(/;|,? \b(?:but(?! (?:one|two|three|for)\b)|while|whereas)\b/i)) {
     const of = new RegExp(`\\b${W} (?:out )?of (?:the |my |our |all )?${W}\\b`, "i").exec(part), all = new RegExp(`\\b(?:all|every one of)(?: of)?(?: the| my| our)? ${W}\\b|\\b(?:every|each) ${N}(?! (?:but|except))|\\ball (?:the |my |our )?${N}`, "i").exec(part), but = new RegExp(`\\b(?:every ${N}|all) (?:but|except(?: for)?) ${W}\\b`, "i").exec(part), none = new RegExp(`\\b(?:none of(?: the| my)?(?: ${W})?|no ${N})\\b`, "i").exec(part), some = new RegExp(`(?<!\\b(?:of|the last|the first|the|than) (?:the |my |our |all )?)\\b(?:only |just )?${W} (?:\\w+ )?${N}`, "i").exec(part), hit = of ?? but ?? none ?? all ?? some; if (!hit) continue;
     const q = tally(m, part, at); if (!q) continue;
     const b = of ? num(of[2]) : all && hit === all ? num(all[1]) : none && hit === none ? num(none[1]) : undefined; if (b !== undefined && b !== q.n) continue;
@@ -69,6 +69,11 @@ export function counted(m: Settled, raw: string, at: At): { ok: boolean; text: s
     if (hit === some && !/^(?:only|just)/i.test(hit[0]) && a < 2) continue;
     if (!q.counts.includes(a)) return { ok: false, text: hit[0] };
     return { ok: true, text: hit[0] };
+  }
+  // "Only the tandem takes longer" with no line on the graph: whichever is named has at least to be the longest.
+  if (/\bonly\b/i.test(s) && at.v.small === "names" && !new RegExp(`\\bonly ${W}\\b`, "i").test(s) && !tally(m, s, at)?.names.length) {
+    const y = colOf(t, at.v.y[0]), g = grouped(t, colOf(t, at.v.by!)!.name), by = colOf(g, at.v.by)!, up = /\b(?:over|above|past|beyond|exceed\w*|breaks?|broke|(?:more|longer|higher|greater|larger|louder|hotter|dearer|heavier) than)\b/i.test(s), down = /\b(?:under|below|within|inside|(?:less|shorter|lower|fewer|smaller|quieter|cooler|cheaper|lighter) than)\b/i.test(s), who = marksOf(g, by.name).filter((q) => q.re?.test(s)).map((q) => q.level);
+    if (y?.num && who.length === 1 && up !== down) { const is = rowsOf(t, y), mine = is.find((i) => (by.lv ? by.levels?.[by.lv[i]!] : by.raw[i]) === who[0]); if (mine !== undefined && is.some((i) => (up ? y.num![i]! > y.num![mine]! : y.num![i]! < y.num![mine]!))) return { ok: false, text: `only ${who[0]}` }; }
   }
   // "Only the pond by the farm is over the limit": one, and the one that is named.
   const only = /\bonly\b/i.test(s) && at.v.by && !new RegExp(`\\bonly ${W}\\b`, "i").test(s) ? tally(m, s, at) : null;
@@ -112,7 +117,7 @@ export function otherColumn(m: Settled, s: string, at: At, text: string, want: n
   if (about1) return seen;
   // Or the write-up says it of the same thing in nearly the same words.
   const ours = [...mine].filter((w) => !/^(?:nearl|almos|about|aroun|exact|twice|doubl|tripl|trebl|times|three|four|five|than)/.test(w)), low = part.toLowerCase(), order = (t: string) => ours.map((w) => t.indexOf(w)).map((i, k, l) => !k || i > l[k - 1]!).join();
-  if (ours.length && near.some((k) => ours.every((w) => stems(k.text).has(w)) && order(k.low) === order(low) && TIMES.some(([re, w]) => { const h = re.exec(k.text); return !!h && w === want && !/\b(?:not|never|no|n['\u2019]t)\b[^,;]*$/i.test(k.text.slice(Math.max(0, h.index - 40), h.index)); }))) return true;
+  if (ours.length && near.some((k) => ours.every((w) => stems(k.text).has(w)) && order(k.low) === order(low) && clauses(k.text).some((c) => (ours.some((w) => stems(c).has(w))) && TIMES.some(([re, w]) => { const h = re.exec(c); return !!h && w === want && !/\b(?:not|never|no|n['\u2019]t)\b[^,;]*$/i.test(c.slice(Math.max(0, h.index - 40), h.index)); })))) return true;
   return seen;
 }
 

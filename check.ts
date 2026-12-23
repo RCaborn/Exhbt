@@ -300,7 +300,7 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
     if (wordCount(s) > limit && !(field === "title" && wordCount(s) <= PLOT_LIMITS.titleMost && twoLines(printed(m, s)))) return fail("words", `is ${wordCount(s)} words, over ${limit}`);
     if (field === "title" && (/\?/.test(s) || wordCount(s) < 3)) return fail("words", "is a question or a label");
     const stiff = field === "title" && UNSAID.exec(s); if (stiff) return fail("words", `says "${stiff[0].trim()}", which nobody would say aloud`);
-    if (field === "title") { const said = stems(`${m.text} ${m.tables.map((t) => t.cols.map((c) => c.name).join(" ")).join(" ")}`); if (![...stems(s.replace(/\{[FS]\d+\}/g, " "))].some((w) => said.has(w)) && !numbersIn(s.replace(/\{[FS]\d+\}/g, " ")).size) return fail("words", "shares no word with the write-up"); }
+    if (field === "title") { const said = stems(`${m.text} ${m.tables.map((t) => t.cols.map((c) => c.name).join(" ")).join(" ")}`); if (![...stems(s.replace(/\{[FS]\d+\}/g, " "))].some((w) => said.has(w) || [...said].some((q) => q.startsWith(w) || w.startsWith(q))) && !numbersIn(s.replace(/\{[FS]\d+\}/g, " ")).size) return fail("words", "shares no word with the write-up"); }
     const ids = slotsOf(s), vals = ids.map((id) => m.facts.find((f) => f.id === id) ?? m.sid(id));
     if (vals.some((q) => !q) || /[{}]/.test(s.replace(/\{[FS]\d+\}/g, ""))) return fail("slots", `${ids.filter((_, i) => !vals[i]).join(", ") || "a brace"} isn't in the card`);
     const bad = madeUp(m, s);

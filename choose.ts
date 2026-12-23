@@ -282,11 +282,13 @@ export function labelOf(m: Material, v: View, names: Record<string, string> = {}
   else if (x) s = `${Y} ${x.type === "date" && !x.levels ? `by ${x.grain === "year" ? "year" : x.grain === "month" ? "month" : "date"}` : split(x)}`;
   else if (by) s = by.type === "label" || v.small ? `${Y} for each ${row}` : `${Y} ${split(by)}`;
   else s = `${Y} for each ${row}`;
+  // One year on its own: "Visits at each site, 2024".
+  if (!v.small || v.small === "names") if (raw && dated2([raw]) && row) s = `${whatOf(m, t, v.y, names) ?? "The count"} ${atEach(row)}, ${plainName(raw)}`;
   // A heading that is only a number names nothing, so the write-up's word for what was counted stands in for it.
   if (Y && !/[a-z]{2}/i.test(Y.replace(/[£$€%°]/g, "")) && !dated2([raw])) s = `${whatOf(m, t, v.y, names) ?? "The count"} ${row ? atEach(row) : ""}`;
   const whole = cap(squash(`${s}${only ? ` ${only}` : ""}`)), shorter = s.replace(/ for each [\w -]+$/, "");
   // Read aloud before it is printed: nine words at most, no colon, no "about", one "of" at most.
-  return [whole, cap(squash(s)), cap(squash(shorter)), cap(squash(Y))].find((q) => q && aloud(q)) ?? cap(squash((Y || "What was measured").replace(/[:(].*$/, "")).split(" ").slice(0, LABEL).join(" ").replace(/ (?:of|for|and|in|at|by|the|a|to|with|from|on)$/i, ""));
+  return [whole, cap(squash(s)), cap(squash(shorter)), cap(squash(Y))].find((q) => q && aloud(q)) ?? cap(squash((Y || "What was measured").replace(/[:(].*$/, "")).replace(/^(.*?\bof\b.*?) of .*$/i, "$1").split(" ").slice(0, LABEL).join(" ").replace(/ (?:of|for|and|in|at|by|the|a|to|with|from|on)$/i, ""));
 }
 
 /* ---------------- a view into what is stored and drawn ---------------- */

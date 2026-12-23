@@ -309,6 +309,7 @@ const pole = (s: string) => { const p = PASSED.test(s), f = FAILED.test(s); retu
 /** "None of six passed", "every cube beat it", "all but one": the count settles it, or the write-up says the same of the same count. */
 function every(q: Said2): string | null {
   const { m, at, facts } = q, s = q.s.replace(/\b(?:at|after|above|in) all\b|\ball (?:along|day|over|year|round|the way|right|together|in all|summer|winter|week)\b|\bno (?:clear|real|big|significant)\b/gi, " ");
+  const bar = /\b(?:every \w+|all) (?:but|except)\b/i.test(q.s) ? counted(m, q.s, at) : null; if (bar) return bar.ok ? null : `"${bar.text}" isn't what the rows count`;
   const hit = NONE.exec(s) ?? ALL.exec(s); if (!hit) return null;
   // "Not everyone" is true of any count short of the whole.
   if (!NONE.test(hit[0]) && /\bnot\s+$/i.test(s.slice(0, hit.index))) { const over = [at?.f, ...facts].filter((x): x is F => !!x && x.of !== undefined && x.kind === "count"); return over.some((x) => x.value === x.of) ? `"not ${hit[0]}" isn't what the count says` : null; }
@@ -467,7 +468,7 @@ function times(q: Said2, vals: Map<string, F | Said>): string | null {
   const r = [...runs(s, vals).map((x) => x.to / x.from), ...(at ? [...comparisons(m, at), ...facts.flatMap((f) => (f.parts ? [f] : [])), ...visible(m, at.v).filter((x) => x.parts && (x.parts.includes(at.f) || x === at.f))].map((f) => f.parts![1].value / f.parts![0].value) : []), ...[at?.f, ...facts].filter((f): f is F => f?.kind === "ratio").map((f) => f.value)].filter((x) => Number.isFinite(x) && x > 0);
   const big = (x: number) => Math.max(x, 1 / x), text = (word ? word[0].exec(s)![0] : n![0]).trim(), k = s.indexOf(text), after = s.slice(k + text.length);
   // "Weekend calls half as often as weekday ones": the two named groups are held against each other, the one named first over the other.
-  const over = at && (at.v.by ?? at.v.x), t = at && tableOf(m, at.v.table)!, then = /\bas\s+(?!often|many|much|long|likely|high|big|far|fast)|\bthan\s+/i.exec(after); let first: number | undefined;
+  const over = at && (at.v.by ?? at.v.x), t = at && (over ? grouped(tableOf(m, at.v.table)!, over) : tableOf(m, at.v.table)!), then = /\bas\s+(?!often|many|much|long|likely|high|big|far|fast)|\bthan\s+|^\s*what\s+/i.exec(after); let first: number | undefined;
   if (at && t && over && then && colOf(t, over)?.levels) {
     const a = about(t, over, s.slice(0, k)), b = about(t, over, after.slice(then.index)), of = at.f.parts?.[0] ?? at.f, kind = of.kind === "count" ? "share" : of.kind, rest = (x: { conds: F["conds"] }) => x.conds.filter((c) => c.col !== over).map((c) => `${c.col}${c.op}${c.value}`).join();
     const mid = (l: string | null) => (l === null ? undefined : m.facts.find((x) => x.table === t.id && x.kind === kind && !x.parts && x.cols[0] === of.cols[0] && levelOf(x, over) === l && rest(x) === rest(of))?.value), p = mid(a), o = mid(b); if (a !== b && p && o) first = p / o;
@@ -592,5 +593,7 @@ function still(m: Settled, v: View, f: F, s: string): string | null {
     ways = one >= 0 ? [way(one)] : [way(-1), ...g.levels.map((_, k) => way(k))];
   } else ways = m.facts.filter((x) => x.table === t.id && x.cols[0] === y.name && (x.kind === "diff" && timed(colOf(t, x.over)) || x.kind === "slope" && ["date", "order"].includes(colOf(t, x.cols[1])?.type ?? "")) && x.unclear === false).map((x) => Math.sign(x.value));
   ways = ways.filter(Boolean); if (!ways.length) return null;
+  // "No clear fall" only rules out a fall. Where everything went up, or nothing clearly moved, it is true.
+  const one = /\bno (?:clear |real |obvious |lasting |sign of (?:a |any )?)*(?:(falls?|drops?|declines?|decreases?|loss(?:es)?)|(rises?|increases?|gains?|growth))\b/i.exec(s); if (one && ways.every((w) => w === (one[1] ? 1 : -1))) return null;
   return `says it didn't change, and it ${ways.every((w) => w > 0) ? "went up" : ways.every((w) => w < 0) ? "went down" : "moved"}: only the gap between the groups is unclear`;
 }
