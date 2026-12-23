@@ -54,6 +54,7 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   const inside = [...n.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)];
   for (const m of inside) {
     const first = (m[1] ?? m[2] ?? "").split(/[,;]/)[0]!.trim();
+    if (/^(?:%|per ?cent)\s+(?:of|who|that|with|in)\b/i.test(first)) return { unit: "%", short: squash(n.replace(m[0], " ")) || n };
     if (first && isUnit(first)) return { unit: normaliseUnit(first), short: squash(n.replace(m[0], " ")).replace(/\s+,/g, ",") || n };
   }
   const whole = /^(.*\S)\s+([^\s/]+\/[^\s/]+)$/.exec(n);

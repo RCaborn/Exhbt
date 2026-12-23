@@ -1,7 +1,9 @@
-import { dayText, normaliseUnit, plainName, round, unitFactor } from "./num";
+import { captionUnit, sentenceUnit } from "./units";
+import { dayText, plainName, round, unitFactor } from "./num";
 import { has, numeric, sayCol, type Col, type Table } from "./table";
 import type { Said, Sentence } from "./text";
 import { whenOf, type When } from "./when";
+import { inWords, many } from "./reader";
 export { whenOf };
 
 /**
@@ -99,20 +101,22 @@ export function turned(t: Table, id: string, said: Said[], all: Sentence[] = [])
   }
   if (!thing && t.n > 1) return null;
   // Terms stand one step apart whatever the calendar between them.
-  const col = set.slice().sort((a, b) => a.w.at - b.w.at).map((q, k) => (q.w.kind === "Term" ? { ...q, w: { ...q.w, at: k } } : q)), few = t.n <= SMALL.lines, rows: { i: number; k: number }[] = [];
+  const col = set.slice().sort((a, b) => a.w.at - b.w.at).map((q, k) => (q.w.kind === "Term" || set!.some((z) => z.w.loose) ? { ...q, w: { ...q.w, at: k } } : q)), few = t.n <= SMALL.lines, rows: { i: number; k: number }[] = [];
   for (const i of kept(t)) col.forEach((q, k) => { if (has(q.c, i)) rows.push({ i, k }); });
   if (rows.length < 4) return null;
-  const gap = col[1]!.w.at - col[0]!.w.at, even = col.every((q, k) => !k || q.w.at - col[k - 1]!.w.at === gap), first = col[0]!, dp = Math.max(...col.map((q) => q.c.dp));
-  const cellsAre = (s: Said) => rows.some((r) => col[r.k]!.c.num![r.i] === s.value), units = new Map<string, number>(); let unit = first.c.unit;
+  const first = col[0]!, dp = Math.max(...col.map((q) => q.c.dp));
+  let unit = first.c.unit;
   // The file gives no unit, and the write-up does wherever it quotes a cell.
-  if (!unit) { for (const s of said) if (s.unit && s.figs > 1 && cellsAre(s) && s.unit !== "x" && s.unit !== "points") units.set(s.unit, (units.get(s.unit) ?? 0) + 1); const top = [...units].sort((a, b) => b[1] - a[1])[0]; if (top) unit = normaliseUnit(top[0]); }
-  const what = first.w.rest || measured(all, unit, t.from.file) || (t.caption && t.caption.split(" ").length <= 4 ? t.caption : ""), names = new Set([thing?.name.toLowerCase()]), free = (n: string) => { let s = n; for (let k = 2; names.has(s.toLowerCase()); k++) s = `${n} ${k}`; names.add(s.toLowerCase()); return s; };
+  if (!unit) unit = sentenceUnit(said, rows.map((r) => ({ v: col[r.k]!.c.num![r.i]!, of: thing && kept(t).length > 1 ? [keyOf(thing, r.i)] : [] })));
+  const over = captionUnit(t.caption).name, what = first.w.rest || measured(all, unit, t.from.file) || (over && over.split(" ").length <= 4 ? over : ""), names = new Set([thing?.name.toLowerCase()]), free = (n: string) => { let s = n; for (let k = 2; names.has(s.toLowerCase()); k++) s = `${n} ${k}`; names.add(s.toLowerCase()); return s; };
   const T: Col = thing ? { ...thing, name: free(`${thing.name}`), type: "group", raw: rows.map((r) => thing.raw[r.i] ?? keyOf(thing, r.i)), levels: kept(t).map((i) => keyOf(thing, i)), lv: Int16Array.from(rows, (r) => kept(t).indexOf(r.i)), num: undefined, ordered: false, gaps: 0 } : { name: free("Row"), short: "Row", type: "group", dp: 0, raw: rows.map(() => "All"), levels: ["All"], lv: new Int16Array(rows.length), gaps: 0 };
   if (thing) { T.name = thing.name; }
-  const W: Col = { name: free(first.w.kind), short: first.w.kind, type: few ? "order" : "group", dp: 0, raw: rows.map((r) => col[r.k]!.w.said), num: Float64Array.from(rows, (r) => col[r.k]!.w.at), gaps: 0, ...(even || !few ? { levels: col.map((q) => q.w.said), lv: Int16Array.from(rows, (r) => r.k), ordered: true } : {}) };
+  const W: Col = { name: free(first.w.kind), short: first.w.kind, type: few ? "order" : "group", dp: 0, raw: rows.map((r) => col[r.k]!.w.said), num: Float64Array.from(rows, (r) => col[r.k]!.w.at), gaps: 0, levels: col.map((q) => q.w.said), lv: Int16Array.from(rows, (r) => r.k), ordered: true };
   if (!few) W.num = undefined;
   const V: Col = { name: free(what ? plainName(what) : "Value"), short: what || "Value", type: "number", unit, dp, raw: rows.map((r) => col[r.k]!.c.raw[r.i] ?? ""), num: Float64Array.from(rows, (r) => round(col[r.k]!.c.num![r.i]!, dp)), gaps: 0 };
   t.turnedInto = id;
-  return { id, from: t.from, ...(t.caption ? { caption: t.caption } : {}), n: rows.length, cols: [T, W, V], left: [], keep: new Uint8Array(rows.length).fill(1), notes: [...t.notes, `The table is turned round: one row for each ${t.rowName} and ${first.w.kind.toLowerCase()}.`], rowName: few ? t.rowName : "reading", made: true, ...(few ? { turned: { thing: T.name, when: W.name, value: V.name } } : {}) };
+  // A cell with nothing in it leaves a hole in its line. The reader is told which.
+  const holes = few ? col.flatMap((q) => { const gone = kept(t).filter((i) => !has(q.c, i)); return gone.length ? [`${q.w.said} is missing for ${gone.length === 1 ? `one ${t.rowName}` : `${inWords(gone.length)} ${many(t.rowName)}`}.`] : []; }) : [], notes = t.notes.filter((n) => !holes.length || !/ has no number where the file says /.test(n));
+  return { id, from: t.from, ...(t.caption ? { caption: t.caption } : {}), n: rows.length, cols: [T, W, V], left: [], keep: new Uint8Array(rows.length).fill(1), notes: [...notes, ...holes, `The table is turned round: one row for each ${t.rowName} and ${first.w.kind.toLowerCase()}.`], rowName: few ? t.rowName : "reading", made: true, ...(few ? { turned: { thing: T.name, when: W.name, value: V.name } } : {}) };
 }
 export { sayCol, unitFactor };

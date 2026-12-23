@@ -435,6 +435,8 @@ export const PlotColumnSchema = z.object({
   unit: z.string().optional(),
   dp: z.number().int().optional(),
   levels: z.array(z.string()).optional(),
+  /** Where each level stands along the axis, from the first, when the steps between them aren't even: baseline, 6 weeks, 6 months. */
+  at: z.array(z.number()).optional(),
   /**
    * Row labels, for a label column. Left out unless the person switches row names on in the
    * editor: a published graph's rows can be read by anyone, and a label may be someone's name.

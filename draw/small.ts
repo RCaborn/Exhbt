@@ -167,7 +167,7 @@ function tidy(a: string, b: string): [string, string] {
 /* ---------------- an ordered column ---------------- */
 
 function run(s: Scene, g: Graph) {
-  const r = g.r, xc = g.col(r.x)!, X = g.val(r.x!), by = g.col(r.by), f = g.fact(r.mark), lines: { name: string; at: { i: number; x: number; v: number }[]; k: number }[] = [];
+  const r = g.r, xc = g.col(r.x)!, X = g.val(r.x!).map((v) => (v === null || !xc.at ? v : xc.at[v] ?? v)), by = g.col(r.by), f = g.fact(r.mark), lines: { name: string; at: { i: number; x: number; v: number }[]; k: number }[] = [];
   const y0 = g.col(r.y[0])!;
   if (by?.levels) by.levels.forEach((l, k) => { const V = g.val(r.y[0]!), at = Array.from({ length: g.n }, (_, i) => i).filter((i) => by.v![i] === k && X[i] !== null && V[i] !== null).map((i) => ({ i, x: X[i]!, v: V[i]! })).sort((a, b) => a.x - b.x); if (at.length) lines.push({ name: by.levels!.length === 1 ? "" : g.called(l, by.name), at, k }); });
   else r.y.slice(0, 2).forEach((n, k) => { const V = g.val(n), at = Array.from({ length: g.n }, (_, i) => i).filter((i) => X[i] !== null && V[i] !== null).map((i) => ({ i, x: X[i]!, v: V[i]! })).sort((a, b) => a.x - b.x); lines.push({ name: r.y.length > 1 ? short(g.name(n)) : "", at, k }); });
@@ -187,7 +187,7 @@ function run(s: Scene, g: Graph) {
   else { leftAxis(s, y, yt, left, right, measure, 0, { grid: true }); frame(s, left, top, right, foot); }
   if (cut) s.said.push(`${measure && !/^value$/i.test(short(g.name(r.y[0]!))) ? cap(short(g.name(r.y[0]!))) : "The scale"} starts at ${unit(number(lo, lo % 1 ? 1 : 0), y0.unit)}`);
   // Each point's own place is ticked while there is room for all of them.
-  const said = xs.map((v) => ({ v, text: show ? date(v, show) : xc.levels ? xc.levels[v]! : asYears(xc, xs) ? String(v) : number(v, xc.dp ?? 0) })), plainEnd = said.every((t) => /^\S+ \d+$/.test(t.text) && t.text.split(" ")[0] === said[0]!.text.split(" ")[0]), tag = plainEnd ? said.map((t) => ({ ...t, text: t.text.split(" ")[1]! })) : said;
+  const said = xs.map((v) => ({ v, text: show ? date(v, show) : xc.levels ? xc.levels[xc.at ? xc.at.indexOf(v) : v]! : asYears(xc, xs) ? String(v) : number(v, xc.dp ?? 0) })), plainEnd = said.every((t) => /^\S+ \d+$/.test(t.text) && t.text.split(" ")[0] === said[0]!.text.split(" ")[0]), tag = plainEnd ? said.map((t) => ({ ...t, text: t.text.split(" ")[1]! })) : said;
   const fits = (t: { v: number; text: string }[]) => t.every((q, i) => !i || x(q.v) - x(t[i - 1]!.v) > (s.m(q.text, z, "r") + s.m(t[i - 1]!.text, z, "r")) / 2 + 8), every = [1, 2, 3, 4, 6].map((n) => tag.filter((_, i) => (tag.length - 1 - i) % n === 0)).find(fits), xt = every && (xs.length <= 13) ? every : show ? dateTicks(xs[0]!, xs.at(-1)!, s.phone ? 4 : 8, show) : ticks(xs[0]!, xs.at(-1)!, s.phone ? 4 : 8, xc.type === "order").map((t) => (asYears(xc, xs) ? { ...t, text: String(t.v) } : t));
   const end = footAxis(s, x, xt, foot, left, right, plainEnd ? said[0]!.text.split(" ")[0]! : show || (xs.every((v) => v > 1400 && v < 2100) && /^year$/i.test(short(g.name(r.x!)))) || (xc.levels && !/^\d/.test(said[0]!.text)) ? "" : g.title(r.x!), { gap: 4 });
   const box = { x: left + 2, y: titled.length * z * 1.24 + 4, w: right - left - 2, h: foot - titled.length * z * 1.24 - 8 }, rad = R(s) * (many ? (lines.length > 4 ? 0.62 : 0.74) : 0.96), pts = lines.flatMap((l) => l.at.map((q) => ({ ...q, k: l.k, p: [x(q.x), y(q.v)] as Pt }))), of = (k: number) => pts.filter((q) => q.k === k);

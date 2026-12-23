@@ -22,6 +22,10 @@ export type RawTable = {
   caption?: string;
   /** Lines of the table that couldn't be read, each in one sentence for "How the data was read". */
   notes?: string[];
+  /** The unit the words over the table give all its numbers. */
+  unit?: string;
+  /** A number standing in brackets is a loss here. */
+  loss?: boolean;
   /** Cells in this file use a decimal comma. */
   comma?: boolean;
   /** Read back out of a graph, so the person must be asked "Is this your graph?" */

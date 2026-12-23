@@ -1,4 +1,4 @@
-import { squash, cellNumber, figures, isUnit, normaliseUnit, parseDay, dayNumber, monthOf, MONTH, type Grain } from "./num";
+import { squash, cellNumber, inBrackets, figures, isUnit, normaliseUnit, parseDay, dayNumber, monthOf, MONTH, type Grain } from "./num";
 import type { RawTable } from "./read";
 import { isNumberish } from "./text-tables";
 
@@ -119,12 +119,12 @@ export function statedNumbers(all: Sentence[], tables: RawTable[]): Said[] {
     const rowName = isNumberish(r[0] ?? "") && t.head[0] ? `${t.head[0]} ${r[0]}` : (r[0] ?? "");
     r.forEach((c, i) => {
       if (i === 0 || !isNumberish(c)) return;
-      const n = cellNumber(c); if (!n) return;
-      const head = t.head[i] ?? "", unit = n.unit ?? (/%/.test(c) ? "%" : unitIn(head)), nm = tame([rowName, /^Column \d+$/.test(head) ? "" : head].filter(Boolean).join(", ")).slice(0, 60);
+      const n = cellNumber(c, false, t.loss); if (!n) return;
+      const head = t.head[i] ?? "", unit = n.unit ?? (/%/.test(c) ? "%" : unitIn(head) ?? t.unit), nm = tame([rowName, /^Column \d+$/.test(head) ? "" : head].filter(Boolean).join(", ")).slice(0, 60);
       const s: Sentence = { text: `${nm}: ${c}`, low: `${nm}: ${c} ${t.caption ?? ""}`.toLowerCase(), at: 0.5, under: "table", wary: false };
       const whole = head === "Count" && t.head[i + 1] === "Out of" ? Number(r[i + 1]) : undefined;
       if (head === "Out of" || (/^(1[4-9]|20)\d\d$/.test(c.trim()) && /year|date/i.test(head))) return;
-      add({ text: c.replace(/\s*\(.*\)$/, "").replace(/\s*[A-Za-zµ°²³/]+$/, "").trim(), value: n.v, dp: n.dp, unit, role: "value", name: nm, cell: [ti, ri, i], ...(whole ? { of: whole } : {}) }, s, s.text);
+      add({ text: (inBrackets(c) ? `\u2212${c.replace(/[()\s]/g, "")}` : c).replace(/\s*\(.*\)$/, "").replace(/\s*[A-Za-zµ°²³/]+$/, "").trim(), value: n.v, dp: n.dp, unit, role: "value", name: nm, cell: [ti, ri, i], ...(whole ? { of: whole } : {}) }, s, s.text);
     });
   }); });
   for (const s of out.values()) s.weight = leaning(s, all);

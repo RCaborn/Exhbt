@@ -4,6 +4,7 @@ import { cellNumber, headingUnit, inBrackets, isGap, normaliseUnit, parseDay, pl
 import { cellSaysOut, leftOut, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
 import { namesColumn } from "./reader";
+import { readKeys } from "./key";
 
 /** A table with its columns typed, its gaps found and the odd cells put right, each with a note saying so. */
 export type Col = {
@@ -61,7 +62,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   const n = rows.length;
   if (n < 2) return null;
 
-  const taken = new Set<string>(), cols: Col[] = [], loss = losses(raw, rows, said);
+  const taken = new Set<string>(), cols: Col[] = [], loss = raw.loss ?? losses(raw, rows, said);
   for (let c = 0; c < width; c++) {
     const cells = rows.map((r) => (r[c] ?? "").trim());
     if (cells.every((x) => isGap(x))) { if (raw.head[c]?.trim()) notes.push(`${shortHead(tame(raw.head[c]!))} is missing: its column has no values.`); continue; }
@@ -77,6 +78,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   const last = (c: Col) => c.name.split(" / ").pop()!;
   for (const c of cols) if (c.name.includes(" / ") && last(c).length >= 4 && cols.filter((q) => last(q).toLowerCase() === last(c).toLowerCase()).length === 1) c.say = plainName(last(c));
   if (!cols.some((c) => c.num || c.type === "date" || c.type === "group")) return null;
+  readKeys(t, [raw.caption ?? "", ...alone.map((r) => r.find((c) => c.trim()) ?? "")], said);
   fillFromPartner(t);
   orphanUnits(t);
   leaveOut(t, said);
@@ -86,7 +88,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
 }
 
 /** Whether a number standing in brackets is a loss here: the table is of money, or the write-up speaks of losing. A column of nothing but brackets is of spreads. */
-function losses(raw: RawTable, rows: string[][], said: Sentence[]): boolean {
+export function losses(raw: RawTable, rows: string[][], said: Sentence[]): boolean {
   if (!rows.some((r) => r.some((c) => inBrackets(c ?? "")))) return false;
   const words = `${raw.caption ?? ""} ${raw.head.join(" ")}`;
   return /[£$€]|\b(?:profits?|loss(?:es)?|surplus|deficits?|net|cash|income|takings|revenue|balance|budget|earnings|margin|GBP|pounds?)\b/i.test(words) || rows.some((r) => r.some((c) => /[£$€]/.test(c ?? ""))) || said.some((s) => /\b(?:loss(?:es)?|lost|losing|deficits?|overdrawn|in the red|below zero|negative|shortfall|overspen[dt])\b/i.test(s.text));
