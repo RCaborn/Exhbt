@@ -7,15 +7,15 @@ import { readFileSync } from "node:fs";
 import { choose, readAll, settle, type Settled } from "../index";
 import { figure } from "../draw/figure";
 import { fill } from "../draw/text";
-import { RecipeSchema } from "../recipe";
+import { RecipeSchema, type Pick as Answer } from "../recipe";
 import { end, is } from "./ok";
 
-type Case = { id: string; kind: string; report: string; files: [string, string][]; answer: Record<string, any>; wrong: string };
+type Case = { id: string; kind: string; report: string; files: [string, string][]; answer: Partial<Answer>; wrong: string };
 const CASES = JSON.parse(readFileSync(new URL("./cases6.json", import.meta.url), "utf8")) as Case[];
 const load = async (files: [string, string][]) => settle(await readAll(files.map(([name, s]) => ({ name, bytes: new TextEncoder().encode(s) }))));
-const E = { form: "marks", table: "T1", x: "", y: [], by: "", mark: "", also: [], title: "", note: "", line: "", tested: "", names: [] };
-const draw = (m: Settled, q: Record<string, any>) => {
-  const o = choose(m, { ...E, ...q } as any), r = o.graph?.recipe; if (r) RecipeSchema.parse(JSON.parse(JSON.stringify(r)));
+const E: Answer = { form: "marks", table: "T1", x: "", y: [], by: "", mark: "", also: [], title: "", note: "", line: "", tested: "", names: [] };
+const draw = (m: Settled, q: Partial<Answer>) => {
+  const o = choose(m, { ...E, ...q }), r = o.graph?.recipe; if (r) RecipeSchema.parse(JSON.parse(JSON.stringify(r)));
   const one = (w: number) => (o.graph ? figure(o.graph, [w], { id: `j${w}` }).html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, "") : "");
   const wide = one(720), narrow = one(340), big = (h: string) => [...h.matchAll(/<text class="gx-t gx-f[^>]*>([\s\S]*?)<\/text>/g)].map((z) => z[1]!.replace(/<[^>]+>/g, ""));
   return { o, r, title: r ? fill(r.title, r) : "", wide, narrow, big: big(wide), mark: m.facts.find((f) => f.id === r?.mark)?.words ?? "", page: wide.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") };
@@ -31,7 +31,7 @@ const WANT: Record<string, [RegExp | null, string[] | null]> = {
   board: [null, ["9.4", "6.1"]], postcards: [null, ["18", "41"]], shop: [null, ["31"]], breakfast: [null, ["61"]],
 };
 for (const c of CASES) {
-  const m = await load([...c.files, ["report.md", c.report]]), id = (q: string) => (q.startsWith("<") ? m.ids(m.said.find((s) => s.text.startsWith(q.slice(1)))!) : q), a = { ...c.answer, y: c.answer.y.map(id), mark: id(c.answer.mark) };
+  const m = await load([...c.files, ["report.md", c.report]]), id = (q: string) => (q.startsWith("<") ? m.ids(m.said.find((s) => s.text.startsWith(q.slice(1)))!) : q), a = { ...c.answer, y: (c.answer.y ?? []).map(id), mark: id(c.answer.mark ?? "") };
   const right = draw(m, a), wrong = draw(m, { ...a, title: c.wrong }), [says, big] = WANT[c.id]!;
   // The walking title is thirteen words, one over the limit, and that is my mistake and not the engine's. Its graph is still right.
   if (c.id === "walking") is("walking: a title of 13 words that needs three lines on a phone is refused, and the graph stands", right.title !== c.answer.title && right.o.misses.some((q) => /13 words, over 12/.test(q.what)), right.title);
@@ -42,7 +42,7 @@ for (const c of CASES) {
 }
 
 /* ---------- found by reading the pictures ---------- */
-const find = (id: string) => CASES.find((c) => c.id === id)!, see = async (id: string, more: Record<string, any> = {}) => { const c = find(id), m = await load([...c.files, ["report.md", c.report]]); return draw(m, { ...c.answer, ...more }); };
+const find = (id: string) => CASES.find((c) => c.id === id)!, see = async (id: string, more: Partial<Answer> = {}) => { const c = find(id), m = await load([...c.files, ["report.md", c.report]]); return draw(m, { ...c.answer, ...more }); };
 { const q = await see("scooters"); is("a claimed value the title is about is a line on the graph", /Claimed range 25 km/.test(q.page), q.page.slice(0, 200)); }
 { const q = await see("glasshouse"); is("a slope of a percentage is in points", /−2\.15 points for each °C/.test(q.page) && !/2\.15%/.test(q.page), q.page.slice(0, 260)); }
 { const q = await see("bikes"); is("the hidden table calls Y and N what the picture calls them", /Rain: yes 70/.test(q.page.slice(q.page.lastIndexOf("Largest"))) , q.page.slice(-260)); }
@@ -81,7 +81,7 @@ const find = (id: string) => CASES.find((c) => c.id === id)!, see = async (id: s
 /* ---------- twenty-eight more, written after the first mending ---------- */
 // Unseen, sixteen of these gave 9 true titles kept and 5 false ones through, and the last twelve 7 and 2. They were mended against as well.
 type More = Case & { want?: string }; const MORE = ["cases7", "cases8"].flatMap((n) => JSON.parse(readFileSync(new URL(`./${n}.json`, import.meta.url), "utf8")) as More[]);
-const with2 = async (id: string) => { const c = MORE.find((q) => q.id === id)!, m = await load([...c.files, ["report.md", c.report]]), sid = (q: string) => (q.startsWith("<") ? m.ids(m.said.find((s) => s.text.startsWith(q.slice(1)))!) : q); return { m, c, a: { ...c.answer, y: c.answer.y.map(sid), mark: sid(c.answer.mark) } }; };
+const with2 = async (id: string) => { const c = MORE.find((q) => q.id === id)!, m = await load([...c.files, ["report.md", c.report]]), sid = (q: string) => (q.startsWith("<") ? m.ids(m.said.find((s) => s.text.startsWith(q.slice(1)))!) : q); return { m, c, a: { ...c.answer, y: (c.answer.y ?? []).map(sid), mark: sid(c.answer.mark ?? "") } }; };
 const LARGE: Record<string, string[]> = { potholes: ["12"], choir: ["4"], cinema: ["\u2212£117"], allotment: ["410"], bolts: ["9.4 kN"], screens: ["21 h"], queue: ["34", "19"], footbridge: ["12"], radio: ["\u2212£20"], beehives: ["18 kg", "11 kg"], bus: ["19"], glasses: ["9"], subtitles: [], lights: [] };
 for (const { id } of MORE) {
   const { m, c, a } = await with2(id), right = draw(m, a), wrong = draw(m, { ...a, title: c.wrong });

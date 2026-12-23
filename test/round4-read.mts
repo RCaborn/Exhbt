@@ -3,15 +3,15 @@ import { again, choose, readAll, settle, type Settled } from "../index";
 import { figure } from "../draw/figure";
 import { cellNumber } from "../num";
 import { keyIn } from "../key";
-import { RecipeSchema } from "../recipe";
+import { RecipeSchema, type Pick as Answer } from "../recipe";
 import { captionUnit, unitWords } from "../units";
 import { timesIn } from "../when";
 import { end, is } from "./ok";
 
-type Pick = Record<string, any>;
-const P = (q: Pick): Pick => ({ form: "marks", table: "T1", x: "", y: [], by: "", mark: "", also: [], title: "", note: "", line: "", tested: "", names: [], ...q });
+type Pick = Partial<Answer>;
+const P = (q: Pick): Answer => ({ form: "marks", table: "T1", x: "", y: [], by: "", mark: "", also: [], title: "", note: "", line: "", tested: "", names: [], ...q });
 const load = async (files: Record<string, string>) => settle(await readAll(Object.entries(files).map(([name, s]) => ({ name, bytes: new TextEncoder().encode(s) }))));
-const draw = (m: Settled, q: Pick) => { const o = choose(m, P(q)), g = o.graph; again(m, P(q), o); if (g) RecipeSchema.parse(JSON.parse(JSON.stringify(g.recipe))); if (!g) return { o, r: undefined as any, page: "", wide: "", narrow: "", d: undefined as any }; const one = (w: number) => figure(g, [w], { id: `t${w}` }).html; const wide = one(720), narrow = one(340); return { o, r: g.recipe, d: g.data, wide, narrow, page: wide.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") }; };
+const draw = (m: Settled, q: Pick) => { const o = choose(m, P(q)), g = o.graph; again(m, P(q), o); if (g) RecipeSchema.parse(JSON.parse(JSON.stringify(g.recipe))); if (!g) return { o, r: undefined, page: "", wide: "", narrow: "", d: undefined }; const one = (w: number) => figure(g, [w], { id: `t${w}` }).html; const wide = one(720), narrow = one(340); return { o, r: g.recipe, d: g.data, wide, narrow, page: wide.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") }; };
 const words = (html: string) => [...html.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)].map((q) => q[1]!.replace(/<[^>]+>/g, ""));
 const each = (page: string) => /(\d[\d,]* [^.]*?(?:each)\.)/.exec(page)?.[1] ?? "";
 const T = (m: Settled, i = 0) => m.tables[i]!;
@@ -174,7 +174,7 @@ for (const [a, b] of [["Before", "After"], ["2023", "2024"], ["First design", "F
 }
 {
   const rows = Array.from({ length: 36 }, (_, i) => `${i + 1},${["Day", "Night"][i % 2]},${["Solved", "Passed on", "Dropped"][i % 3]}`), m = await load({ "calls.csv": `Call,Desk,Result\n${rows.join("\n")}\n`, "r.md": "# A helpdesk\n\nOf 36 calls, 12 were solved.\n" }), q = draw(m, { form: "shares", x: "Result", y: ["Result"], title: "Only 12 calls were solved" });
-  is("a count is drawn from nought", !/starts/.test(q.page) && /gx-axis/.test(q.wide), q.page); is("and the answer the title names is the one marked", q.r?.facts.find((f: any) => f.id === q.r.mark)?.where?.includes("Solved"), JSON.stringify(q.r?.facts.map((f: any) => [f.id, f.where])));
+  is("a count is drawn from nought", !/starts/.test(q.page) && /gx-axis/.test(q.wide), q.page); is("and the answer the title names is the one marked", q.r?.facts.find((f) => f.id === q.r!.mark)?.where?.includes("Solved") ?? false, JSON.stringify(q.r?.facts.map((f) => [f.id, f.where])));
   const made = T(m).cols.find((c) => c.tests?.on === "Result"); if (made) { const z = draw(m, { form: "shares", x: "Result", y: [made.name], title: "Only 12 calls were solved" }); is("so is a yes or no made from the same column", z.r?.form === "marks" && /Solved 12/.test(z.page), `${z.r?.form} ${z.page}`); }
   else is("so is a yes or no made from the same column", false, "no such column");
 }
