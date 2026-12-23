@@ -28,6 +28,12 @@ export type Deep = {
 };
 export function every(copied: Copied, behind: Behind, material: Material): Checked | null { return deep(copied, behind, material).every; }
 
+/**
+ * What the drawing of readings in columns can do. Today's can't turn a scale over, and cuts the last column off when the
+ * scale is of days or years. Set either to true once it can: test/round5-every.mts says when.
+ */
+export const CAN = { turn: false, days: false };
+
 /** The most groups with their averages printed, lines side by side, stretches with a level line, points along a scale, and cases drawn one by one; and the fewest pairs a cloud of them is worth. */
 export const MOST = { groups: 8, lines: 5, stretches: 4, points: 24, cases: 200, pairs: 20 } as const;
 
@@ -44,6 +50,10 @@ type Built = {
   /** Rows picked out by code, and the words that say what they are. */
   aside?: { conds: Cond[]; text: string; n: number };
   notes?: string[]; names?: Record<string, string>;
+  /** The scale along the bottom goes up by multiplying. */
+  times?: true;
+  /** The slice that is drawn, where it isn't the whole match: one copied row of several. */
+  part?: string;
 };
 type Ask = {
   c: Copied; b: Behind; s: Apart; m: Material; rows: number; names: number;
@@ -81,8 +91,21 @@ function run(split: Split | undefined, t: Table): { x: Col; at: [number, number]
   const at = split.levels.map((l): [number, number] => { const k = g.levels!.indexOf(l); let lo = Infinity, hi = -Infinity; for (let i = 0; i < t.n; i++) if (g.lv![i] === k && has(x, i)) { lo = Math.min(lo, x.num![i]!); hi = Math.max(hi, x.num![i]!); } return [lo, hi]; });
   return at.every(([lo, hi]) => lo <= hi) ? { x, at } : null;
 }
+const dayAs = (n: number) => new Date(Math.floor(n) * 864e5).toISOString().slice(0, 10);
+const YEAR = /^(?:1[4-9]|20)\d\d$/, DATED = new RegExp("\\b(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\\b|\\d[/.-]\\d{1,2}[/.-]\\d", "i");
+type Scale = { at: number[]; grain?: "year" | "day"; /** Each reading stands at the middle of a stretch. */ middle?: true };
+/** Where names stand along a scale whose own numbers a reader will see: the number in the name, the middle of a stretch, a year or a day. A name with no number in it stands nowhere. */
+function standing(side: { name: string; at?: number }[], on: { x: Col; at: [number, number][] } | null): Scale | null {
+  const names = side.map((x) => x.name.trim()), given = side.every((x) => x.at !== undefined) ? side.map((x) => x.at!) : null; if (names.every((n) => YEAR.test(n))) return { at: names.map((n) => Date.UTC(Number(n), 0, 1) / 864e5), grain: "year" };
+  if (given && names.every((n) => DATED.test(n))) return given.every((v) => v > 0 && v < 50000 && v > 3000) ? { at: given.map(Math.floor), grain: "day" } : null;
+  const plain = names.map((n) => /^[£$€]?(\d[\d,]*(?:\.\d+)?)\s*([^\d\s,.-][^\d]{0,11})?$/.exec(n)); if (plain.every(Boolean) && new Set(plain.map((q) => q![2] ?? "")).size === 1) return { at: plain.map((q) => Number(q![1]!.replace(/,/g, ""))) };
+  // "Week 4" stands at 4, and a control at 0. A month or a weekday has a place in the order and no number of its own.
+  if (given) return given.filter((v, i) => names[i]!.replace(/(?<=\d),(?=\d)/g, "").match(/\d+(?:\.\d+)?/g)?.some((t) => Number(t) === v)).length >= given.length - (given.includes(0) ? 1 : 0) ? { at: given } : null;
+  const sp = stretches(names); if (sp?.at.every((q) => Number.isFinite(q.lo + q.hi))) return { at: sp.at.map((q) => (q.lo + q.hi) / 2), middle: true };
+  return on && on.x.type !== "date" ? { at: on.at.map(([lo, hi]) => (lo + hi) / 2), middle: true } : null;
+}
 /** A stretch as the rows between its first reading and its last, in the grammar of a slice. */
-const between = (X: string, x: Col, rows: number[]): string => { const v = rows.map((i) => x.num![i]!), say = (n: number) => (x.type === "date" ? new Date(Math.floor(n) * 864e5).toISOString().slice(0, 10) : String(n)); return `${X} >= ${say(Math.min(...v))} and ${X} <= ${say(Math.max(...v))}`; };
+const between = (X: string, x: Col, rows: number[]): string => { const v = rows.map((i) => x.num![i]!), say = (n: number) => (x.type === "date" ? dayAs(n) : String(n)); return `${X} >= ${say(Math.min(...v))} and ${X} <= ${say(Math.max(...v))}`; };
 
 /* ---------------- the pictures ---------------- */
 
@@ -124,25 +147,30 @@ function weeks(a: Ask): Built | null {
     v: view("shares", [P, W], { x: X, stage: T }), parts: [{ part: P, whole: W }], steps: names.map((_, k) => k), facts: names.map((name, i) => ({ i, j: 0, kind: "share", cols: [P, W, T], conds: [{ col: T, op: "=", value: name }], n: of[i]!.rows.length })) };
 }
 
+/** Steps that each multiply the last, over fifty times or more: 100, 1,000, 10,000. */
+function multiplies(at: number[]): boolean { const v = [...at].sort((a, b) => a - b), k = v.slice(1).map((x, i) => x / v[i]!); return v[0]! > 0 && v.at(-1)! / v[0]! >= 50 && k.every((x) => x >= 1.8) && Math.max(...k) / Math.min(...k) <= 2.6; }
+
 /** Readings in columns along a measured scale, with their averages joined: a line for each thing compared. */
 function columns(a: Ask): Built | null {
   const kind = KIND[a.b.stat]; if (a.rows > MOST.lines && a.names > 1 || kind !== "mean" && kind !== "median") return null;
   // Rows that are stretches of a scale run along it as well as names across do.
-  const flat = a.names === 1, side: { name: string; at?: number }[] = flat ? a.c.rows.map((r) => ({ name: r.name })) : a.c.across, sp = side.every((x) => x.at !== undefined) ? null : stretches(side.map((x) => x.name)), on = run(flat ? a.b.rows : a.b.across, a.s.t);
-  if (side.length < 3 || side.length > MOST.points || (sp || on) && side.length <= MOST.stretches && (flat || a.rows === 1)) return null;
-  const at = side.map((x, k) => x.at ?? (sp && Number.isFinite(sp.at[k]!.lo + sp.at[k]!.hi) ? (sp.at[k]!.lo + sp.at[k]!.hi) / 2 : on ? (on.at[k]![0] + on.at[k]![1]) / 2 : NaN)); if (at.some(Number.isNaN) || new Set(at).size < at.length) return null;
+  const flat = a.names === 1, side: { name: string; at?: number }[] = flat ? a.c.rows.map((r) => ({ name: r.name })) : a.c.across, on = run(flat ? a.b.rows : a.b.across, a.s.t), st = side.length < 3 || side.length > MOST.points ? null : standing(side, on);
+  if (!st || st.grain && !CAN.days || flat && !st.middle && a.c.kind !== "lines" || (st.middle || on) && side.length <= MOST.stretches && (flat || a.rows === 1)) return null; const { at, grain } = st; if (new Set(at).size < at.length) return null;
   const cells = a.s.cells.filter((x) => x.y?.num && x.rows.length), n = cells.reduce((s, x) => s + x.rows.length, 0), lines = flat ? 1 : a.rows, spot = (x: Apart["cells"][number]) => at[flat ? x.i : x.j]!; if (n < side.length * 2.5) return null;
   const v = cells.flatMap((x) => x.rows.map((r) => x.y!.num![r]! * a.scale)), names = a.c.rows.map((r) => r.name), X = called(a, a.c.acrossName ?? (on ? heading(a.s.t, on.x) : a.G), [a.Y, ...names]), G = called(a, a.G, [a.Y, X, ...names]);
-  const t = tableOf(a.s.t, n, [numbers(X, cells.flatMap((x) => x.rows.map(() => spot(x))), a.c.acrossUnit ?? (flat ? on?.x.unit : undefined), places(at, 2)), numbers(a.Y, v, a.unit, places(v, dpOf(a.c))), ...(lines > 1 ? [groupsOf(G, names, cells.flatMap((q) => q.rows.map(() => q.i)))] : [])], a.row);
-  return { t, v: view("cloud", [a.Y], { x: X, ...(lines > 1 ? { by: G } : {}) }), ...(sp || on ? { notes: ["Each reading stands at the middle of its stretch."] } : {}),
-    facts: cells.filter((q) => a.c.rows[q.i]!.cells[q.j]).map((q) => ({ i: q.i, j: q.j, kind, cols: [a.Y, ...(lines > 1 ? [G] : []), X], conds: [...(lines > 1 ? [{ col: G, op: "=" as const, value: names[q.i]! }] : []), { col: X, op: "=" as const, value: String(spot(q)) }], n: q.rows.length })) };
+  const scale = numbers(X, cells.flatMap((x) => x.rows.map(() => spot(x))), a.c.acrossUnit ?? (flat ? on?.x.unit : undefined), places(at, 2)), t = tableOf(a.s.t, n, [grain ? { ...scale, type: "date" as const, grain } : scale, numbers(a.Y, v, a.unit, places(v, dpOf(a.c))), ...(lines > 1 ? [groupsOf(G, names, cells.flatMap((q) => q.rows.map(() => q.i)))] : [])], a.row);
+  return { t, v: view("cloud", [a.Y], { x: X, ...(lines > 1 ? { by: G } : {}) }), ...(!grain && multiplies(at) ? { times: true as const } : {}), ...(st.middle ? { notes: ["Each reading stands at the middle of its stretch."] } : {}),
+    facts: cells.filter((q) => a.c.rows[q.i]!.cells[q.j]).map((q) => ({ i: q.i, j: q.j, kind, cols: [a.Y, ...(lines > 1 ? [G] : []), X], conds: [...(lines > 1 ? [{ col: G, op: "=" as const, value: names[q.i]! }] : []), { col: X, op: "=" as const, value: grain ? dayAs(spot(q)) : String(spot(q)) }], n: q.rows.length })) };
 }
+
+/** The copied row the finding is about, where each row is a part of the file: the one picked out, or the last. */
+const leading = (a: Ask) => { const k = a.c.rows.findIndex((r) => r.name === a.c.strong[0]); return k < 0 ? a.rows - 1 : k; };
 
 /** Every reading along the column the stretches are cut from, with each stretch's average as a level line over it. */
 function along(a: Ask): Built | null {
   const rate = a.b.stat === "rate", kind = rate ? "mean" : KIND[a.b.stat]; if (kind !== "mean" && kind !== "median") return null;
   // Where the rows are parts of the file, the one the finding is about gives the lines.
-  const lead = a.b.each ? Math.max(0, a.c.strong.length ? a.c.rows.findIndex((r) => r.name === a.c.strong[0]) : a.rows - 1) : 0, down = !a.b.each && a.names === 1, names = down ? a.c.rows.map((r) => r.name) : a.c.across.map((q) => q.name), S = a.s.t, r = run(down ? a.b.rows : a.b.across, S);
+  const lead = a.b.each ? leading(a) : 0, down = !a.b.each && a.names === 1, names = down ? a.c.rows.map((r) => r.name) : a.c.across.map((q) => q.name), S = a.s.t, r = run(down ? a.b.rows : a.b.across, S);
   if (!r || names.length < 2 || names.length > MOST.stretches || !down && !a.b.each && a.rows > 1) return null;
   const mine = a.s.cells.filter((q) => down || q.i === lead).sort((p, q) => (down ? p.i - q.i : p.j - q.j)); if (mine.length !== names.length || mine.some((q) => !q.y?.num && !rate)) return null;
   const [p, w] = rate ? a.b.y.map((n) => S.cols.find((c) => c.name === n)!) : [], y0 = mine[0]!.y, val = (i: number) => (rate ? (a.scale * p!.num![i]!) / w!.num![i]! : y0!.num![i]! * a.scale), of = new Map<number, number>(); mine.forEach((q, k) => q.rows.forEach((i) => of.set(i, k)));
@@ -156,10 +184,12 @@ function along(a: Ask): Built | null {
 
 /** Every reading by group, each group's average a tick with its number. */
 function groups(a: Ask): Built | null {
-  const cells = a.s.cells.filter((x) => a.c.rows[x.i]!.cells[x.j] && x.y?.num), kind = KIND[a.b.stat]; if (cells.length < 2 || cells.length > MOST.groups || kind !== "mean" && kind !== "median" || cells.some((x) => x.stat !== a.b.stat) || a.b.each) return null;
-  const names = cells.map((x) => (a.names === 1 ? a.c.rows[x.i]!.name : a.rows === 1 ? a.c.across[x.j]!.name : `${a.c.rows[x.i]!.name}, ${low(a.c.across[x.j]!.name)}`)); if (new Set(names.map((n) => n.toLowerCase())).size < names.length) return null;
+  // Where the rows are parts of the file, the one the finding is about is drawn: the same reading twice would be two readings.
+  const lead = a.b.each ? leading(a) : -1, cells = a.s.cells.filter((x) => a.c.rows[x.i]!.cells[x.j] && x.y?.num && (lead < 0 || x.i === lead)), kind = KIND[a.b.stat]; if (cells.length < 2 || cells.length > MOST.groups || kind !== "mean" && kind !== "median" || cells.some((x) => x.stat !== a.b.stat)) return null;
+  const mine = new Set(cells.flatMap((x) => x.rows)), rest = lead < 0 ? 0 : new Set(a.s.cells.flatMap((x) => x.rows).filter((i) => !mine.has(i))).size, whose = a.c.rows.filter((_, i) => i !== lead).map((r) => r.name);
+  const names = cells.map((x) => (lead >= 0 ? a.c.across[x.j]!.name : a.names === 1 ? a.c.rows[x.i]!.name : a.rows === 1 ? a.c.across[x.j]!.name : `${a.c.rows[x.i]!.name}, ${low(a.c.across[x.j]!.name)}`)); if (new Set(names.map((n) => n.toLowerCase())).size < names.length) return null;
   const v = cells.flatMap((x) => x.rows.map((r) => x.y!.num![r]! * a.scale)), G = called(a, a.G, [a.Y, ...names]);
-  return { t: tableOf(a.s.t, v.length, [groupsOf(G, names, cells.flatMap((x, g) => x.rows.map(() => g)), { ordered: !!stretches(names) }), numbers(a.Y, v, a.unit, places(v, dpOf(a.c)))], a.row), v: view("marks", [a.Y], { by: G }),
+  return { t: tableOf(a.s.t, v.length, [groupsOf(G, names, cells.flatMap((x, g) => x.rows.map(() => g)), { ordered: !!stretches(names) }), numbers(a.Y, v, a.unit, places(v, dpOf(a.c)))], a.row), v: view("marks", [a.Y], { by: G }), ...(rest ? { notes: [`${plainNumber(rest, 0)} more ${rest === 1 ? `${a.row} is` : `${many(a.row)} are`} in ${listed(whose.map((n) => `"${n}"`))} only.`] } : {}), ...(lead >= 0 ? { part: a.b.each![lead]! } : {}),
     facts: cells.map((x, g) => ({ i: x.i, j: x.j, kind, cols: [a.Y, G], conds: [{ col: G, op: "=", value: names[g]! }], n: x.rows.length })) };
 }
 
@@ -178,6 +208,12 @@ export function deep(copied: Copied, behind: Behind, material: Material): Deep {
     return { every: g, ...first(a, q), misses };
   }
   return no(why, misses);
+}
+
+/** Less is more on this scale: a star's magnitude, a finishing place. Its axis runs the other way up. */
+export function turned(c: Copied): boolean {
+  const n = c.measure.toLowerCase(), all = `${c.title} ${c.note?.text ?? ""} ${c.tested ?? ""} ${n}`.toLowerCase();
+  return /\bmag(?:nitude)?s?\b/.test(n) && /\b(?:bright|faint|dim|star|variable)/.test(all) || !c.unit && /\b(?:place|placing|position|rank|ranking)\b/.test(n) && /\b(?:race|league|finish|podium|won|win|first|last|chart)/.test(all);
 }
 
 /** Words about each reading, which the readings can deny where the averages couldn't. */
@@ -205,7 +241,7 @@ function drawn(a: Ask, q: Built, misses: Miss[]): Checked | string {
   const r = g.recipe; if (r.form !== q.v.form || r.small || r.x !== q.v.x || r.by !== q.v.by || r.y.join("|") !== q.v.y.join("|")) return `asked for ${q.v.form} and got ${r.small ?? r.form}`;
 
   // The words were held to the copied numbers when they were read. Here only the readings may still deny them: "every cube passed".
-  const lost = misses.slice(from).some((x) => /^title:/.test(x.what)), denied = lost && EACH.test(c.title) && !nullWords(c.title); if (lost && !denied) { r.title = pick.title; r.origin = "ai-repaired"; }
+  const lost = (what: RegExp, words: string) => misses.slice(from).some((x) => what.test(x.what)) && !(EACH.test(words) && !nullWords(words)); if (lost(/^title:/, c.title)) { r.title = pick.title; r.origin = "ai-repaired"; } if (c.note && lost(/^note:/, c.note.text)) r.note = pick.note;
   // The copied numbers are the ones marked, so what the checks picked out for themselves gives way to them.
   const use = (f: F): string => { if (!r.facts.some((x) => x.id === f.id)) r.facts.push({ id: f.id, kind: f.kind, table: f.table, cols: f.cols, ...(f.conds.length ? { where: sliced(f.conds, q.t, r) } : f.where ? { where: f.where } : {}), value: f.value, text: f.text, ...(f.of !== undefined ? { of: f.of } : {}), from: "all" }); return f.id; };
   const mark = aside ?? end ?? gap ?? noted ?? main; if (mark) r.mark = use(mark); else delete r.mark; delete r.strong; delete r.strongs;
@@ -218,11 +254,17 @@ function drawn(a: Ask, q: Built, misses: Miss[]): Checked | string {
   for (const [, x] of `${r.title} ${r.note ?? ""}`.matchAll(/\{(F\d+)\}/g)) { const f = fs.find((z) => z.id === x); if (f) use(f); }
   if (q.steps) r.steps = q.steps.map((k) => use(mine[k]!)); else delete r.steps;
   if (!["shares", "spreads"].includes(q.v.form) && (a.b.stat === "median" || a.b.stat === "mean" || a.b.stat === "rate")) r.centre = a.b.stat === "median" ? "median" : "mean";
+  if (turned(c)) r.flip = true; else delete r.flip; if (q.times && !r.log?.includes("x")) r.log = ["x", ...(r.log ?? [])];
   delete r.guide; if (q.guide) r.guide = q.guide; else if (c.limit && !["shares", "spreads"].includes(q.v.form)) limited(r, c, q.v.form === "marks");
   const names: Record<string, string> = { row: q.t.rowName }; for (const x of q.t.cols) names[x.name] = a.full[x.name] ?? x.name; if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${c.tail}`; r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names };
-  r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(a.b, a.s.t), notes = [...(q.notes ?? []), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, 6); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
+  r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t), notes = [...(q.notes ?? []), ...hidden(a, q), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, 6); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
   const back = given(a, q, mine, g.data, r); if (back) return back;
   const ok = RecipeSchema.safeParse(JSON.parse(JSON.stringify(r))); return ok.success ? { recipe: ok.data, ...(g.data ? { data: g.data } : {}) } : `the recipe doesn't parse: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}`;
+}
+/** Dots that stand exactly on another, where the picture doesn't set them side by side: 51 pupils with whole marks stand on 45 spots. */
+function hidden(a: Ask, q: Built): string[] {
+  if (q.v.form !== "time" && q.guide?.kind !== "same") return []; const [x, y] = [q.v.x, q.v.y[0]].map((n) => q.t.cols.find((c) => c.name === n)?.num); if (!x || !y) return [];
+  const spots = new Set(Array.from(x, (v, i) => `${v}|${y[i]}`)).size, n = q.t.n - spots; return n ? [`${plainNumber(n, 0)} ${n === 1 ? `${a.row} stands` : `${many(a.row)} stand`} on another's dot.`] : [];
 }
 /** The average of each one's own difference, first less second. */
 function apartBy(a: Ask, q: Built, mine: F[], fs: F[]): F { const [y, x] = [q.v.y[0]!, q.v.x!], dp = dpOf(a.c), v = q.t.cols[0]!.num!.map((n, i) => n - q.t.cols[1]!.num![i]!).reduce((p, n) => p + n, 0) / q.t.n, f: F = { id: "", kind: "diff", table: q.t.id, cols: [y, x], conds: [], value: round(v, dp + 1), text: withUnit(plainNumber(Math.abs(round(v, dp + 1)), dp + 1), a.unit), ...(a.unit ? { unit: a.unit } : {}), parts: [mine[0]!, mine[1]!], from: "all", n: q.t.n, meets: [], pull: 0.5, words: "the average difference" }; fs.push(f); return f; }
@@ -264,7 +306,11 @@ function given(a: Ask, q: Built, mine: F[], data: Checked["data"], r: Recipe): s
 
 /** A gap too small to see in the cloud it stands in is shown plain first, unless the finding is that there is no gap. */
 function first(a: Ask, q: Built): { show: "every" | "plain"; why: string } {
+  // A finding about the slowest one in ten can't stand on a picture that marks only the middle.
+  const bare = q.v.form !== "spreads" ? undefined : a.s.cells.find((x) => { const r = a.c.rows[x.i]!, t = r.cells[x.j]?.text; return !KIND[x.stat] && !!t && (a.c.strong.includes(r.name) || a.c.strong.includes(a.c.across[x.j]?.name ?? "") || new RegExp(`(?<![\\d.,])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d]|[.,]\\d)`).test(a.c.title)); });
+  if (bare) return { show: "plain", why: `the finding is about ${bare.stat}, which this picture doesn't mark` };
   const y = q.t.cols.find((c) => c.name === q.v.y[0]); if (q.v.form === "shares" || q.v.form === "spreads" || q.guide?.kind === "same" || !y?.num) return { show: "every", why: "each one is drawn" };
+  if (turned(a.c) && (q.v.form === "time" || q.v.form === "cloud" && !CAN.turn)) return { show: "plain", why: "less is more on this scale, and this picture can't be drawn the other way up" };
   const by = q.t.cols.find((c) => c.name === (q.v.by ?? q.v.stage)), v = q.facts.map((f) => a.c.rows[f.i]!.cells[f.j]!.v), gap = Math.max(...v) - Math.min(...v), sets = new Map<number, number[]>(); for (let i = 0; i < q.t.n; i++) { const k = by?.lv?.[i] ?? 0; (sets.get(k) ?? sets.set(k, []).get(k)!).push(y.num[i]!); }
   let ss = 0, n = 0; for (const s of sets.values()) { const m = s.reduce((p, x) => p + x, 0) / s.length; for (const x of s) ss += (x - m) ** 2; n += s.length; } const sd = Math.sqrt(ss / Math.max(1, n)), size = sd ? gap / sd : Infinity;
   if (size < 0.3 && q.t.n > 400 && !nullWords(a.c.title)) return { show: "plain", why: `the gap is ${size.toFixed(2)} of the readings' own spread, among ${q.t.n} of them` };

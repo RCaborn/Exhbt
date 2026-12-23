@@ -3,7 +3,7 @@ import { conditions, type Condition } from "./draw/slice";
 import { dayText, plainNumber, withUnit } from "./num";
 import type { Behind, Copied, Split } from "./plan";
 import type { Material } from "./read-all";
-import { countedAs, many } from "./reader";
+import { countedAs, many, single } from "./reader";
 import { has, sayCol, type Col, type Table } from "./table";
 
 /**
@@ -18,20 +18,27 @@ export const listed = (l: string[], most = 5) => { const a = l.length > most + 1
 export const heading = (t: Table, c: Col) => cap(spaced(/\/\s*\d+/.test(c.name) ? c.name : sayCol(t, c.name)).replace(/\s*\/\s*(\d+)\b/, ", out of $1"));
 
 /** A line of a file isn't a thing, and nor is the word over its numbers. */
-const LINE = /^(?:row|line|entry|record|value|time|datum|data|cell|number|item|case|name|reading|date|index|id)$/i;
+const LINE = /^(?:row|line|entry|record|value|time|datum|data|cell|number|item|case|name|reading|date|index|id|who|whom|code|label|key|ref|initial|unit)s?$/i;
 export type Rows = { /** What one mark is. */ row: string; /** The things measured, where each gave more than one mark: "24 areas". */ holds?: string; /** One of those things. */ thing: string };
 export function rowsSaid(s: Apart, m: Material): Rows {
-  const all = readings(s), used = new Set(s.cells.flatMap((c) => c.rows)).size, kept = s.t.keep.reduce((a, k) => a + k, 0), said = [all > used ? used : all, ...(all >= used ? [kept, s.t.n] : [])].map((n) => countedAs(n, m.sentences)).find((w) => w && !LINE.test(w)), word = said ?? (LINE.test(s.t.rowName) ? "" : s.t.rowName);
+  const all = readings(s), rows = new Set(s.cells.flatMap((c) => c.rows)), used = rows.size, kept = s.t.keep.reduce((a, k) => a + k, 0), said = [all > used ? used : all, ...(all >= used ? [kept, s.t.n] : [])].map((n) => countedAs(n, m.sentences)).find((w) => w && !LINE.test(w)), word = said ?? ((LINE.test(s.t.rowName) ? "" : s.t.rowName) || own(s.t, rows));
   // Measured more than once each, the marks are readings: 24 areas, before and after, are 48 of them.
   return all > used && word ? { row: "reading", holds: `${plainNumber(used, 0)} ${used === 1 ? word : many(word)}`, thing: word } : { row: word && all === used ? word : "reading", thing: word || "reading" };
 }
 
+/** The heading over the names of the rows, where each has one of its own: under "Swatch", M1 to C3 are swatches. */
+function own(t: Table, rows: Set<number>): string {
+  const c = t.cols.find((q) => q.type === "label"), w = c?.name.trim().toLowerCase() ?? ""; if (!c || !/^[a-z]{3,14}$/.test(w) || LINE.test(w) || TIMED.test(w)) return "";
+  const names = [...rows].map((i) => c.raw[i]?.trim().toLowerCase()); return names.every(Boolean) && new Set(names).size === names.length ? single(w) || w : "";
+}
 const TIMED = /\b(?:time|day|week|month|year|hour|minute|second|date)s?\b/i;
 /** The part of the file these numbers are about, in words that follow what a row is: "93 readings from 2,400 s on". */
 export function onlySaid(b: Behind, t: Table): string | undefined {
   const cs = b.only ? conditions(b.only, t.cols.map((c) => c.name)) : null; if (!cs?.length) return undefined;
   const out = cs.map((c) => {
     const g = t.cols.find((q) => q.name === c.col); if (!g) return ""; const n = low(heading(t, g)), num = g.type === "date" ? dayText(Date.parse(c.value) / 864e5, g.grain ?? "day") : bare(c.value) ? withUnit(plainNumber(Number(c.value), (c.value.split(".")[1] ?? "").length), g.unit) : spaced(c.value), named = g.type !== "date" && bare(c.value) ? `${n} ${num}` : num, timed = g.type === "date" || g.type === "order" || TIMED.test(g.name);
+    // "interpreter = no" is the visits without one.
+    const yes = /^(?:y|yes|true)$/i.test(c.value), no = /^(?:n|no|false)$/i.test(c.value); if (yes || no) return `${yes === (c.op === "=") ? "with" : "without"} ${n}`;
     if (c.op === "!=") return `without ${named}`; if (c.op === "=") return bare(c.value) || g.type === "date" ? `at ${named}` : `for ${num}`;
     return timed && c.op === ">=" ? `from ${num} on` : timed && c.op === "<=" ? `up to ${num}` : `with ${n} ${({ "<": "under", "<=": "up to", ">": "over", ">=": "from" } as const)[c.op]} ${num}`;
   }).filter(Boolean);
@@ -48,23 +55,28 @@ const SUM = /^(?:the )?(?:means?|averages?|avg|totals?|sums?|sub ?totals?|median
 /** Rows and readings of the file that aren't in the picture, one short line each. */
 export function lostRows(b: Behind, s: Apart, c: Copied, thing: string, measure: string): string[] {
   const t = s.t, splits = [b.rows, b.across].filter((q): q is Split => !!q), own = splits.flatMap((q) => (q.kind === "columns" ? q.cols : q.kind === "stats" ? [] : [q.col])), cols = [...new Set([...b.y, ...own])].flatMap((n) => t.cols.find((q) => q.name === n) ?? []), used = new Set(s.cells.flatMap((q) => q.rows)), cs = b.only ? conditions(b.only, t.cols.map((q) => q.name)) ?? [] : [], label = t.cols.find((q) => q.type === "label"), heads = t.cols.map((q) => q.name.toLowerCase().replace(/(?: \d+)+$/, ""));
-  const count = new Map<string, number>(), add = (k: string) => count.set(k, (count.get(k) ?? 0) + 1), off = new Map<string, Set<string>>(); let sums = 0;
+  // A remark no drawn row has says why there is nothing to draw: "cloud", "ward closed, no audit". One with somebody's name in it stays in the file.
+  const besides = t.cols.filter((q) => (q.type === "group" || q.type === "other") && !q.made && !cols.includes(q)), saying = (q: Col, i: number) => (q.levels && q.lv ? q.levels[q.lv[i]!] ?? "" : q.raw[i] ?? "").trim().toLowerCase(), seen = besides.map((q) => new Set([...used].map((i) => saying(q, i)))), beside = (i: number) => besides.flatMap((q, k) => { const w = spaced(q.raw[i] ?? ""); return !/[a-z]{3}/i.test(w) || w.length > 40 || seen[k]!.has(saying(q, i)) || /[A-Z][a-z]/.test(w) && q.raw.filter((x) => x?.trim() === w).length < 2 ? [] : [w]; }).at(-1);
+  const y0 = b.ofYes && b.yes ? t.cols.find((q) => q.name === b.y[0]) : undefined, count = new Map<string, number>(), add = (k: string) => count.set(k, (count.get(k) ?? 0) + 1), off = new Map<string, Set<string>>(), sums = new Map<string, number>(), sum = (w: string, n: number) => sums.set(w, (sums.get(w) ?? 0) + n);
   for (let i = 0; i < t.n; i++) {
-    if (!t.keep[i] || used.has(i) || !cs.every((q) => within(t, q, i))) continue; const first = t.cols.map((q) => (q.made ? "" : q.raw[i]?.trim() ?? "")).find((w) => /[a-z]/i.test(w)) ?? "", gaps = cols.filter((q) => !has(q, i) && !q.spans), gap = gaps[0];
-    if (gap && SUM.test(first)) { sums++; continue; }
+    if (!t.keep[i] || used.has(i) || !cs.every((q) => within(t, q, i)) || y0?.levels && has(y0, i) && !b.yes!.includes(y0.levels[y0.lv![i]!]!)) continue; const first = t.cols.map((q) => (q.made ? "" : q.raw[i]?.trim() ?? "")).find((w) => /[a-z]/i.test(w)) ?? "", gaps = cols.filter((q) => !has(q, i) && !q.spans), gap = gaps[0];
+    if (gap && SUM.test(first)) { sum(spaced(first).slice(0, 40), 1); continue; }
     if (gap) {
       // The word the file has in place of the number, in the column itself or in one beside it: a pupil marked "abs" in spring has no gain.
       const word = [...gaps, ...t.cols.filter((q) => q.type === "number" && !q.made && !has(q, i))].map((q) => spaced(q.raw[i] ?? "")).find((w) => /[a-z]/i.test(w));
-      if (label && !label.raw[i]?.trim() || t.cols.some((q, k) => !!q.raw[i] && q.raw[i]!.trim().toLowerCase() === heads[k]) || !word && cols.every((q) => !has(q, i))) continue;
-      const head = low(heading(t, gap)), long = head.split(" ").length > 4, split = b.rows && "col" in b.rows && b.rows.col === gap.name ? c.rowIs : ""; add(word ? `marked "${word.slice(0, 24)}"` : `with no ${split || (b.stat === "mean" || b.stat === "median") && b.y.includes(gap.name) && b.y.length === 1 ? split || measure : long ? "answer" : head}`); continue;
+      if (t.cols.some((q, k) => !!q.raw[i] && q.raw[i]!.trim().toLowerCase() === heads[k])) continue; const why = word ?? beside(i); if (why) { add(`marked "${why.slice(0, 40)}"`); continue; } if (label && !label.raw[i]?.trim() || cols.every((q) => !has(q, i))) continue;
+      const head = low(heading(t, gap)), long = head.split(" ").length > 4, split = b.rows && "col" in b.rows && b.rows.col === gap.name ? c.rowIs : ""; add(`with no ${split || (b.stat === "mean" || b.stat === "median") && b.y.includes(gap.name) && b.y.length === 1 ? split || measure : long ? "answer" : head}`); continue;
     }
     for (const q of splits) {
       if (q.kind !== "levels" && q.kind !== "ranges") continue; const g = t.cols.find((z) => z.name === q.col)!; if (q.kind === "levels" && has(g, i) && q.levels.includes(g.levels![g.lv![i]!]!)) continue;
       const x = g.spans ? t.cols.find((z) => z.name === g.spans!.on) ?? g : g, v = spaced(x.levels && x.lv ? x.levels[x.lv[i]!]! : x.type === "date" ? dayText(x.num![i]!, x.grain ?? "day") : x.num ? withUnit(plainNumber(x.num[i]!, x.dp), x.unit) : x.raw[i] ?? ""); if (!v) continue;
+      // One left out from a numbered list goes by its name, where it has one.
+      const name = x !== g && x.type !== "date" && label ? spaced(label.raw[i] ?? "").replace(/[*\u2020]+$/, "") : ""; if (name && name.length <= 40) { (off.get("") ?? off.set("", new Set()).get("")!).add(name); break; }
       const k = x === g && q.kind === "levels" && v.length > 2 && !bare(v) ? "" : low(heading(t, x)); (off.get(k) ?? off.set(k, new Set()).get(k)!).add(v); break;
     }
   }
-  const drawn = (n: number, w: string) => `${plainNumber(n, 0)} ${n === 1 ? thing : many(thing)} ${w} ${n === 1 ? "isn't" : "aren't"} drawn.`, sum = t.notes.filter((n) => /^(?:The|\d+) ".*" rows? (?:is|are) left out/.test(n));
+  const drawn = (n: number, w: string) => `${plainNumber(n, 0)} ${n === 1 ? thing : many(thing)} ${w} ${n === 1 ? "isn't" : "aren't"} drawn.`;
+  for (const n of t.notes) { const w = /^(?:The|(\d+)) "(.*)" rows? (?:is|are) left out/.exec(n); if (w) sum(w[2]!, Number(w[1] ?? 1)); } const sumRows = [...sums.values()].reduce((a, n) => a + n, 0);
   return [...t.notes.filter((n) => /left out, as the|marked as not used/.test(n)), ...[...off].map(([k, v]) => (k && v.size > 4 ? drawn(v.size, `outside these ${c.rowsAre || "stretches"}`) : `Not shown: ${k ? `${k.replace(/^no\.?$/i, "no.")} ` : ""}${listed([...v])}.`)), ...[...count].map(([w, n]) => drawn(n, w)),
-    ...(sums || sum.length ? [`The file's own ${sum.some((n) => /"(?:grand |sub ?)?(?:total|sum|all)/i.test(n)) ? "totals" : "averages"} aren't drawn.`] : []), ...t.notes.filter((n) => /shown in|worked out from/.test(n) && cols.some((q) => n.includes(`"${q.name}"`)))];
+    ...(sumRows ? [`The file's own ${listed([...sums.keys()].map((w) => `"${w}"`), 3)} ${sumRows > 1 ? "rows aren't" : "row isn't"} drawn.`] : []), ...t.notes.filter((n) => /shown in|worked out from/.test(n) && cols.some((q) => n.includes(`"${q.name}"`)))];
 }
