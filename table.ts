@@ -117,7 +117,8 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   if (full) {
     const shown = cells.filter((c) => !isGap(c)).slice(0, 400), dashed = shown.filter((c) => /[/.-]/.test(c));
     const mdy = dashed.some((c) => /^\d{1,2}[/.-](1[3-9]|2\d|3[01])[/.-]\d/.test(c)) && !dashed.some((c) => /^(1[3-9]|2\d|3[01])[/.-]\d{1,2}[/.-]\d/.test(c));
-    const years = shown.every((c) => /^(c\.?\s?)?(1[4-9]|20)\d\d$/.test(c)), days = shown.map((c) => parseDay(c, mdy));
+    // Four bare digits are a year only under a heading that says so. Pay from 1,400 to 2,100 has nearly all of its cells in the range of years.
+    const years = shown.every((c) => /^(c\.?\s?)?(1[4-9]|20)\d\d$|^\d{1,5}(?:\.\d+)?$/.test(c)), days = shown.map((c) => parseDay(c, mdy));
     const dated = days.filter(Boolean).length, one = shown.length - dated === 1 && dated >= 3 && shown.every((c, i) => days[i] || !/^\d+(?:\.\d+)?$/.test(c));
     if ((dated >= shown.length * 0.8 || one) && (!years || /year|date|when|yr/i.test(name))) {
       const num = new Float64Array(n), order: Grain[] = ["time", "day", "month", "quarter", "year"];

@@ -4,7 +4,7 @@ import type { F } from "./facts";
 import { has, type Table } from "./table";
 import { aside } from "./beside";
 import { count } from "./claims";
-import { plainName } from "./num";
+import { plainName, plainNumber } from "./num";
 import { many } from "./reader";
 
 /**
@@ -49,7 +49,7 @@ function elsewhere(m: Settled, v: View, title: string): string | null {
     for (const c of t.cols) {
       if (!c.num || c === run || c.type !== "number" || c.made || v.y.includes(c.name)) continue; const is = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && has(c, i) && has(run, i)).sort((a, b) => run.num![a]! - run.num![b]!); if (is.length < 2) continue;
       const from = c.raw[is[0]!]!.trim(), to = c.raw[is.at(-1)!]!.trim(), noun = who.toLowerCase().split(" ").at(-1)!, name = plainName(c.name).toLowerCase(); if (from === to) continue;
-      if (m.sentences.some((s) => s.low.includes(noun) && new RegExp(`(?<![\\d.,])${from.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d).*(?<![\\d.,])${to.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d)`).test(s.text))) return `${who.charAt(0).toUpperCase()}${who.slice(1)} went from ${from} to ${to}${c.unit ? "" : ` ${name}`}`;
+      if (m.sentences.some((s) => s.low.includes(noun) && new RegExp(`(?<![\\d.,])${from.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d).*(?<![\\d.,])${to.replace(/\W/g, "\\$&")}(?![\\d.]\\d|\\d)`).test(s.text))) return `${who.charAt(0).toUpperCase()}${who.slice(1)} went from ${plainNumber(c.num[is[0]!]!, c.dp)} to ${plainNumber(c.num[is.at(-1)!]!, c.dp)}${c.unit ? "" : ` ${name}`}`;
     }
   }
   return null;

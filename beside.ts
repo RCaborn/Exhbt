@@ -3,7 +3,7 @@ import { grouped, marksOf, moves, stems, type At } from "./claims";
 import { colOf, tableOf } from "./choose";
 import { levelOf } from "./lines";
 import { has, numeric, type Col, type Table } from "./table";
-import { plainName } from "./num";
+import { plainName, plainNumber } from "./num";
 import { kindOf, waysOf } from "./ways";
 
 /**
@@ -178,7 +178,7 @@ export function aside(m: Settled, s: string, at: Pick<NonNullable<At>, "v"> | nu
     if (!times && ways.size !== 1) continue;
     if (ways.size === 1 && Math.sign(b - a) !== [...ways][0]) return { bad: `"${p.trim()}", and ${plainName(c.name).toLowerCase()} went the other way` };
     if (times && (!(a > 0 && b > 0) || b > a !== times.w > 1 || !timesFit(p, times.at, times.w, b / a))) return { bad: `"${times.text}" doesn't match ${plainName(c.name).toLowerCase()}` };
-    const rest = parts[1 - k]!.replace(/^(?:while|whereas|but|though|although)\s+/i, "").trim(); return rest.split(/\s+/).length >= 2 ? { rest, other: { col: c, from: c.raw[is[0]!]!.trim(), to: c.raw[is.at(-1)!]!.trim() } } : null;
+    const rest = parts[1 - k]!.replace(/^(?:while|whereas|but|though|although)\s+/i, "").trim(); return rest.split(/\s+/).length >= 2 ? { rest, other: { col: c, from: plainNumber(a, c.dp), to: plainNumber(b, c.dp) } } : null;
   }
   return null;
 }
