@@ -19,7 +19,7 @@ export function ConfirmAction({
   question: string;
   confirmLabel: string;
   action: () => void | Promise<void>;
-  variant?: "secondary" | "danger";
+  variant?: "secondary" | "danger" | "ghost";
   /** When the visible label needs more context for a screen reader, e.g. which exhbt. */
   accessibleLabel?: string;
 }) {

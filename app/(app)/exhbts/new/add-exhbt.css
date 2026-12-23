@@ -14,7 +14,8 @@
   /* One control per card, pressed anywhere on it. Astryx's ClickableCard follows its link in script, so it
      can't be pressed with scripts off; here the control is a real link or submit button (an Astryx Button),
      and its ::after, which Astryx leaves to the caller, is its press area, grown past the button and cut off
-     at the card's own edge. */
+     at the card's own edge. The site's light under the pointer is drawn on ::after too, so it leaves these
+     buttons out (globals.css, "Buttons that answer"). */
   .add-way,
   .add-layout {
     overflow: clip;

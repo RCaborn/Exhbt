@@ -333,6 +333,30 @@ export const atRest = (page: Page) =>
       }),
   );
 
+/**
+ * A press on `l` where it is, as a hand's. Playwright's own click first brings a control clear of the room the page keeps
+ * for a stuck bar (scroll-padding), and on WebKit that scrolls the page for a control in the bar itself; no browser does
+ * it for a press. So a test of whether a press leaves the page where it is presses with this.
+ */
+export async function pressInPlace(page: Page, l: Locator) {
+  const box = (await l.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/** The one blur glass has (decision 0043). */
+export const BLUR = "blur(9px) saturate(1.7)";
+/**
+ * The glass on `l` as drawn: its blur ("none" when it is solid), its ground, how much of the ground there is, and its
+ * words' colour. A bar that holds menus keeps its glass on `::before`.
+ */
+export const glassOf = (l: Locator, pseudo: "::before" | null = null) =>
+  l.first().evaluate((el, pseudo) => {
+    const s = getComputedStyle(el, pseudo);
+    const ground = s.backgroundColor;
+    const share = ground.startsWith("color(") ? (ground.match(/\/\s*([\d.]+)/)?.[1] ?? "1") : (ground.match(/^rgba\(.*,\s*([\d.]+)\)$/)?.[1] ?? "1");
+    return { blur: s.getPropertyValue("backdrop-filter") || s.getPropertyValue("-webkit-backdrop-filter") || "none", ground, share: Number(share), words: s.color };
+  }, pseudo);
+
 /** Fonts in, every picture loaded, laid out. */
 export async function settle(page: Page) {
   await page.evaluate(async () => {

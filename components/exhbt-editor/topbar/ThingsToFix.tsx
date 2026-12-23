@@ -60,7 +60,7 @@ export function ThingsToFix(): ReactNode {
       panelClassName="xe-fix-panel"
       region={onlySuggestions ? "Suggestions" : review ? "Things to fix" : "Things to fix before publishing"}
       trigger={({ id, open, toggle, panelId }) => (
-        <Button id={id} size="sm" className={onlySuggestions ? "xe-tb xe-suggest-button" : "xe-tb xe-fix-button"} aria-expanded={open} aria-controls={open ? panelId : undefined} label={words} onClick={toggle}>
+        <Button id={id} variant={onlySuggestions ? "ghost" : "secondary"} size="sm" className={onlySuggestions ? "xe-tb xe-suggest-button" : "xe-tb xe-fix-button"} aria-expanded={open} aria-controls={open ? panelId : undefined} label={words} onClick={toggle}>
           {onlySuggestions ? <Lightbulb aria-hidden size={16} strokeWidth={2.25} className="shrink-0" /> : <TriangleAlert aria-hidden size={16} strokeWidth={2.25} className="shrink-0" />}
           <span className="xe-fix-count" aria-hidden>
             {n}

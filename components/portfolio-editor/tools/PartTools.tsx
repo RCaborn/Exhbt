@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link2, Sparkles } from "lucide-react";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Popover } from "@astryxdesign/core/Popover";
@@ -214,7 +214,9 @@ function SuggestIntro(): ReactNode {
     api.say("The line is in your intro. Undo takes it back.");
   }
 
-  const press = { size, "aria-expanded": p.open, ...p.press };
+  // Under a finger the button shows only while the words are being edited (css/bar.css). Safari takes the focus out of
+  // them as a button goes down, which hid this one before it came up, so they keep the focus until the click.
+  const press = { size, "aria-expanded": p.open, onMouseDown: (e: MouseEvent) => e.preventDefault(), ...p.press };
   return (
     <span
       ref={span}
