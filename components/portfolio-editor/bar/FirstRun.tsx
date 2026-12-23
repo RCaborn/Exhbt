@@ -71,8 +71,12 @@ export function FirstRun(): ReactNode {
   }, []);
 
   const facts = factsOf(data, { name, headline, themeId }, aim, lookSeen || themeId !== firstLook);
+  // Finished, the strip goes and the page moves up. Opening Look can be the last tick, so the strip then waits for the menu to close: nothing moves behind it.
+  const done = allDone(facts);
+  const [finished, setFinished] = useState(done);
+  if (finished !== done && !(done && lookOpen)) setFinished(done);
   // A visitor's page has no strip over it. Hidden, or finished, stays hidden until Show the guide.
-  if (visitor || ((hidden || allDone(facts)) && !forced)) return null;
+  if (visitor || ((hidden || finished) && !forced)) return null;
 
   // On one line, Next leaves a job sheet that was closed behind, so the step moves on without it too.
   const current = viewing ?? stepShown({ ...facts, aim: facts.aim || (narrow && aimPassed) }, skipped);

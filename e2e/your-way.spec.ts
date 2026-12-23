@@ -272,7 +272,7 @@ test.describe("Bold and italic at the words selected", () => {
     const rest = { pullquote: await lines("pullquote"), quote: await lines("quote") };
     expect(rest.pullquote.length, "the pull quote runs to more than one line").toBeGreaterThan(1);
     expect(rest.quote.length, "the quote runs to more than one line").toBeGreaterThan(1);
-    release();
+    await release();
     await waitLive(page);
     expect({ pullquote: await lines("pullquote"), quote: await lines("quote") }, "once the editors are live").toEqual(rest);
     await seeAsVisitor(page, true);

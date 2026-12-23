@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { FULL, fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
-import { expectHighShadow } from "./helpers";
+import { expectHighShadow, holdBack } from "./helpers";
 import { finger } from "./page-editor";
 import { W } from "../components/portfolio-editor/sections/words";
 import { HOME, READY, expect, focusedPath, fresh, lowContrast, openEditor, stateNow, test, textbox, typeIn, undoLabel, valueAt, waitReady, waitSaved } from "./portfolio-editor";
@@ -423,16 +423,11 @@ test.describe("Exhbt tiles", () => {
     await expect(withSource).toHaveText("Source attached, checked when published");
 
     // The loading view draws the same words before the editor is up, so nothing changes as it arrives.
-    let release!: () => void;
-    const held = new Promise<void>((r) => (release = r));
-    await page.route(/PortfolioEditor/, async (route) => {
-      await held;
-      await route.continue();
-    });
+    const release = await holdBack(page, /PortfolioEditor/);
     await page.goto("/portfolio");
     const loading = page.locator('[data-editor="portfolio"][data-loading]');
     await expect(loading.locator('[data-section="featured"] [data-checks="when-published"]')).toHaveText("Source attached, checked when published");
-    release();
+    await release();
     await waitReady(page);
     await page.unroute(/PortfolioEditor/);
     await expect(withSource).toHaveText("Source attached, checked when published");

@@ -24,6 +24,15 @@ export async function waitForBuilder(page: Page) {
 }
 
 /**
+ * Something picked up with the keyboard, and ready for an arrow. The drag library measures what it can be dropped on a
+ * frame after it says "Picked up", and an arrow pressed before that is lost. No hand is that quick; a test is.
+ */
+export async function pickedUp(page: Page, words: string) {
+  await expect(page.locator("[id^=DndLiveRegion]:not(:empty)")).toContainText(words);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
+/**
  * Waits until the portfolio's step builder (/portfolio at "steps", app/(app)/portfolio/Builder.tsx) has hydrated. Its root
  * sets data-ready and has no attribute of its own, so the wait takes a direct child of the layout's #main
  * (app/(app)/layout.tsx) that has the marker and holds the builder's heading. On this page that is the root alone:
@@ -156,6 +165,27 @@ async function answer(request: APIRequestContext, path: string) {
  */
 export async function buildAhead(request: APIRequestContext, paths: string[]) {
   await warm(request, [`/auth/dev?email=${encodeURIComponent(uniqueEmail("ahead"))}&next=%2Faccount`, ...paths]);
+}
+
+/**
+ * Holds back the browser file whose name holds `name` (the code one of the editors loads on its own), as a slow connection does,
+ * until the function it gives back is called. The files are named after what is in them on the development server and in the tests'
+ * build (next.config.ts). Letting go waits for the file to have been asked for, and fails if it never is: a test that held nothing
+ * back has seen nothing.
+ */
+export async function holdBack(page: Page, name: RegExp): Promise<() => Promise<void>> {
+  let asked = 0;
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(name, async (route) => {
+    asked++;
+    await held;
+    await route.continue();
+  });
+  return async () => {
+    await expect.poll(() => asked, `a file named ${name} is asked for`).toBeGreaterThan(0);
+    release();
+  };
 }
 
 /** An id nobody has, to ask for a page that takes one. */

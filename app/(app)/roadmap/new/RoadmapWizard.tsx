@@ -380,8 +380,13 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
   );
 }
 
+/** On a phone the row folds up once its script runs, and is eight pixels shorter. It keeps the height it was first drawn at, so the question under it stays put. */
 function Progress({ step }: { step: number }) {
-  return <Steps label="Roadmap steps" steps={STEP_NAMES.map((label) => ({ label }))} active={step - 1} compact />;
+  return (
+    <div className="min-h-[2.375rem]">
+      <Steps label="Roadmap steps" steps={STEP_NAMES.map((label) => ({ label }))} active={step - 1} compact />
+    </div>
+  );
 }
 
 function Submit() {

@@ -9,6 +9,7 @@ import { createFiles } from "../components/exhbt-editor/files";
 import { createStore } from "../components/exhbt-editor/store-core";
 import { undoneWords } from "../components/exhbt-editor/undo";
 import { ORDER_FIXTURES } from "./fixtures/order-docs";
+import { holdBack } from "./helpers";
 import { EDIT_ONLY_IN_FLOW } from "./page-editor";
 import {
   allowEditOnly,
@@ -798,17 +799,12 @@ test.describe("box for box", () => {
       const res = await page.request.post("/dev/parity", { data: { username, slug: "standin", doc } });
       const { id } = (await res.json()) as { id: string };
       // Hold the editor's chunk back, so the loading view stays up to be measured.
-      let release!: () => void;
-      const held = new Promise<void>((r) => (release = r));
-      await page.route(/EditorShell/, async (route) => {
-        await held;
-        await route.continue();
-      });
+      const release = await holdBack(page, /EditorShell/);
       await page.goto(`/auth/dev?email=${username}@example.com&next=${encodeURIComponent(`/exhbts/${id}/edit`)}`);
       await expect(page.locator('[data-editor="page"][data-loading]')).toBeAttached();
       await settle(page);
       const loading = await boxes(page);
-      release();
+      await release();
       await waitReady(page);
       await waitLive(page);
       await settle(page);

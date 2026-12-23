@@ -127,7 +127,8 @@ test.describe("Address and profile", () => {
 
     await page.goto(`/p/${name}`);
     await expect(page.getByRole("heading", { level: 1, name: "Sam Taylor" })).toBeVisible();
-    await expect(page.getByText("Junior analyst who likes tidy data")).toBeVisible();
+    // Word for word, since the tab's title holds it too, and Next can send the title a moment after the page.
+    await expect(page.getByText("Junior analyst who likes tidy data", { exact: true })).toBeVisible();
     await expect(page.getByText("Maths graduate. I build small tools that save teams time.")).toBeVisible();
     await expect(page.getByRole("link", { name: /linkedin\.com\/in\/sam-taylor/ })).toHaveAttribute("href", "https://www.linkedin.com/in/sam-taylor");
   });
