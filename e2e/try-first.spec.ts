@@ -22,11 +22,13 @@ const healthSays = async (request: APIRequestContext) => ((await (await request.
 const home = (page: Page) => page.locator(`${READY} [data-portfolio-home]`);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
-/** Opens the editor afresh and its Look menu, and says which the menu offers: the new themes with the earlier looks under them, or the earlier looks alone. */
+/**
+ * Opens the editor afresh with its looks open (a menu, or a sheet on a phone), and says which are offered: the new themes
+ * with the earlier looks under them, or the earlier looks alone.
+ */
 async function looksOffered(page: Page): Promise<"new" | "earlier"> {
-  await page.goto("/portfolio");
+  await page.goto("/portfolio?open=look");
   await waitReady(page);
-  await page.getByRole("toolbar", { name: "Your exhbt" }).getByRole("button", { name: "Look" }).click();
   const [themed, plain] = [page.locator("[data-themes-menu]"), page.locator("[data-look-menu]")];
   await expect(themed.or(plain).first()).toBeVisible();
   if (await themed.count()) {
