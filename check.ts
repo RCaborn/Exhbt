@@ -20,6 +20,7 @@ import { canBeRow, single } from "./reader";
 import { whenOf } from "./when";
 import { fewClaims } from "./ends";
 import { countsFor } from "./asked";
+import { giver, notItsName, testsAnother, withoutIt } from "./whose";
 import { bothSides, outOfSight, sidesOf } from "./sides";
 
 /**
@@ -120,7 +121,9 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     const sid = (q: string) => m.sid(q.replace(/[{}]/g, "").toUpperCase()), given = pick.y.map(sid).filter((s): s is Said => !!s), over2 = sidesOf(pick.title), swap = over2 && outOfSight(pick.title, pick.names) ? bothSides(m, over2, given) : null;
     // The title sets two things against each other and one of them wasn't asked for: the write-up's own number for each is drawn.
     if (swap) { misses.push({ id: "also", what: "the numbers for both sides of the title were drawn" }); const gap = given.length === 2 && !given.includes(swap[0]) && Math.abs(Math.abs(given[0]!.value - given[1]!.value) - Math.abs(swap[0].value)) < 1e-6, scale = pick.names[given.length]; pick.names = [over2!.a, over2!.b, ...(scale ? [gap ? `Difference in ${scale.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}` : scale] : [])]; pick.mark = m.ids(swap[0]); pick.y = swap.map(m.ids); }
-    const asked = swap ?? given, bare = bareSet(m, asked, sid(pick.mark)), behind = rowsBehind(m, bare.set, bare.mark);
+    // "No breakdowns" beside a number that says nothing of them: the write-up's own number for that case takes its place.
+    const moved = new Set<string>(), right = swap ?? given.map((s, i) => { const q = pick.names[i] ? withoutIt(m, s, pick.names[i]!, given) : null; if (q) { misses.push({ id: "words", what: `"${tame(pick.names[i]!)}" is said of ${q.text} and not of ${s.text}` }); moved.add(m.ids(q)); if (sid(pick.mark) === s) pick.mark = m.ids(q); } return q ?? s; }).filter((s, i, l) => l.indexOf(s) === i);
+    const asked = right, bare = bareSet(m, asked, sid(pick.mark)), behind = rowsBehind(m, bare.set, bare.mark);
     // Two big numbers are for a report with no rows. Where a table holds the rows, they are drawn, with the numbers marked on them.
     if (behind) { const over = shareNames(m, bare.set, pick.names)?.scale, y = behind.v.y.length === 1 && over ? [over] : []; misses.push({ id: "also", what: "the rows behind these numbers were drawn" }); return finish(m, { ...pick, names: y }, behind.v, behind.f, undefined, [], misses, y.length ? [behind.v.y[0]!] : []); }
     const g = few(m, bare.set, bare.mark ? m.ids(bare.mark) : pick.mark);
@@ -129,8 +132,10 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     g.recipe.origin = misses.length ? "ai-repaired" : "ai";
     if (w.title) g.recipe.title = w.title; if (w.note) g.recipe.note = w.note; if (w.tested) g.recipe.tested = w.tested;
     // One name for each number, in order, and one more for what is measured.
-    const drawn = g.recipe.y.map((id) => m.sid(id)!), called = shareNames(m, drawn, pick.names), each = called?.each.map((n) => goodName(n, m)); if (each?.every(Boolean) && new Set(each).size === each.length) g.recipe.y.forEach((id, i) => { g.recipe.names[id] = each[i]!; });
+    const drawn = g.recipe.y.map((id) => m.sid(id)!), called = shareNames(m, drawn, pick.names); if (called && drawn.length === 2 && !swap && !moved.size && called.each.every((n, i) => notItsName(m, drawn[i]!, n)) && called.each.every((n, i) => !notItsName(m, drawn[1 - i]!, n))) called.each.reverse();
+    const each = called?.each.map((n, i) => { if (!swap && !moved.has(m.ids(drawn[i]!)) && notItsName(m, drawn[i]!, n)) { misses.push({ id: "words", what: `"${tame(n)}" isn't what ${drawn[i]!.text} is` }); g.recipe.origin = "ai-repaired"; return giver(drawn[i]!) ?? g.recipe.names[g.recipe.y[i]!]!; } return goodName(n, m); }); if (each?.every(Boolean) && new Set(each).size === each.length) g.recipe.y.forEach((id, i) => { g.recipe.names[id] = each[i]!; });
     const over = called?.scale && (swap && /^Difference in /.test(called.scale) ? (goodName(called.scale.slice(14), m) && called.scale.length <= PLOT_LIMITS.nameChars ? called.scale : "Difference") : goodName(called.scale, m)); if (over) g.recipe.names.scale = over;
+    if (g.recipe.tested && testsAnother(m, g.recipe.tested, drawn)) { misses.push({ id: "words", what: "tested: about a number that isn't drawn" }); delete g.recipe.tested; }
     if (w.title && drawn.length > 1) { const two = sidesOf(w.title), k = Math.max(aboutWhich(m, drawn, g.recipe.y.map((id) => g.recipe.names[id]!), w.title), two ? aboutWhich(m, drawn, g.recipe.y.map((id) => g.recipe.names[id]!), two.a) : -1); if (k >= 0) g.recipe.mark = g.recipe.y[k]!; else { delete g.recipe.mark; g.recipe.strong = ""; } }
     { const gone = w.title && outOfSight(w.title, [...Object.values(g.recipe.names), g.recipe.note ?? ""]); if (gone) { const c = few(m, bare.set, bare.mark ? m.ids(bare.mark) : pick.mark)!; misses.push({ id: "words", what: `title: "${gone}" isn't drawn` }); g.recipe.title = c.recipe.title; g.recipe.origin = "ai-repaired"; } }
     if (g.recipe.note && (leans(g.recipe.note, []) || unseen(g.recipe.note, Object.values(g.recipe.names), false, false) || echoes(g.recipe.note, Object.values(g.recipe.names), true))) { misses.push({ id: "words", what: "note: says what can't be seen, or what is there already" }); delete g.recipe.note; }
