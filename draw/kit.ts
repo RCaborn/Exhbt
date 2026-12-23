@@ -1,7 +1,6 @@
 import type { Fact } from "../recipe";
 import { r1 } from "./marks";
 import type { Box } from "./place";
-import { seg } from "./plane";
 import { LEAD, type Graph, type Layer, type Line, type Scene } from "./scene";
 import { match } from "./slice";
 import { wrap, type Weight } from "./text";
@@ -18,7 +17,7 @@ export const GAP = 8;
 export const EDGE = 4;
 export const path = (p: readonly Pt[]) => p.map(([a, b], i) => `${i ? "L" : "M"}${r1(a)} ${r1(b)}`).join("");
 /** Keeps words off a line. */
-export const held = (s: Scene, a: Pt, b: Pt, guide = false) => { for (const [x, y] of seg(a, b, Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5)))) s.room.hold({ x: x - 2, y: y - 2, w: 4, h: 4 }, "line", guide); };
+export const held = (s: Scene, a: Pt, b: Pt, guide = false) => s.room.line(a, b, 2, guide);
 
 /** The rows a fact names. For a difference, the second row of the two is the one it is about, so it comes last. */
 export function rowsOf(g: Graph, f?: Fact): number[][] {

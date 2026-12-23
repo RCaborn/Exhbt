@@ -2,7 +2,7 @@ import { BIG, EDGE, fitRows, level, lighter, noteWords, R, short, under, upright
 import { levels, mainStep } from "./levels";
 import { r1, radius } from "./marks";
 import { inOrder } from "./order";
-import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, order, seg, tickSize } from "./plane";
+import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, tickSize } from "./plane";
 import { keyed, sheet, stand, walk, type Row } from "./rows";
 import { dateTicks, scale, ticks } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
@@ -136,12 +136,12 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
   at.forEach(([a, b], i) => { s.room.dot(a, b, 3); if (cells.length < 80) s.room.hold({ x: a - rad, y: b - rad, w: 2 * rad, h: 2 * rad }, "mark"); void i; });
   s.marks("marks", "soft", at.filter((_, i) => !dark(cells[i]!)), rad);
   s.marks("groups", "strong", at.filter((_, i) => dark(cells[i]!)), rad * 1.1, { halo: true });
-  const all = { x: left + 2, y: s.words ? z * 1.24 + 4 : 0, w: right - left - 2, h: foot - z * 1.24 - 8 };
-  if (r.guide?.kind === "level" && r.guide.axis === "x") moment(s, x(g.value(r.guide.at)!.value), top - s.head, foot, r.guide.name ?? g.value(r.guide.at)!.text, all);
+  const head = Math.max(1, nameRows(s, title).length) * z * LEAD, all = { x: left + 2, y: s.words ? head + 4 : 0, w: right - left - 2, h: foot - head - 8 };
+  const upon = r.guide?.kind !== "level" || r.guide.axis !== "x" ? undefined : moment(s, x(g.value(r.guide.at)!.value), top - s.head, foot, r.guide.name ?? g.value(r.guide.at)!.text, all);
   const label = levels(s, g, steps, x, y, [lo - pad * 0.7, hi + pad * 0.7], all, undefined, main);
   const noted = g.noted()?.rows ?? [], hot = cells.map((_, i) => i).filter((i) => (noted.length ? noted.includes(cells[i].i) : picked?.[cells[i].i])), note = main >= 0 ? null : g.note();
-  if (note) { const c = heart((hot.length ? hot : cells.map((_, i) => i)).map((i) => at[i])); const max = s.phone ? 130 : 190; s.callout("finding", [s.noteLines(note, max), s.noteLines(note, max * 1.5)], { x: c[0], y: c[1], r: rad + 2 }, all, { must: true, far: 330 }); }
-  label();
+  if (note) { const c = heart((hot.length ? hot : cells.map((_, i) => i)).map((i) => at[i])); s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 130 : 190, { x: c[0], y: c[1], r: rad + 2 }, all, { near: 6, pad: 5 }); }
+  upon?.(); label();
   // Each series is named by its own marks, or by one mark of its own under the graph where the plot has no room for its name.
   const unnamed: [Shade, string][] = [];
   if (s.words && names.length > 1) names.forEach((n, k) => { const pts = at.filter((_, i) => cells[i].k === k), v = s.named(n), spot = pts.map((p) => ({ p, b: s.room.place([s.size(v[0])], { x: p[0], y: p[1], r: rad }, all, { near: 6, far: 200, line: true, clean: true }) })).filter((q) => q.b).sort((a, b) => a.b!.long - b.b!.long)[0]?.p ?? pts[0]; if (spot && !s.callout("groups", v, { x: spot[0], y: spot[1], r: rad }, all, { far: 200, near: 6, must: !s.last, loose: true }) && s.last) unnamed.push([dark({ k, i: -1 }) ? "strong" : "soft", n]); });
@@ -151,9 +151,9 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
 }
 const kindsOf = (v: number[]) => Math.max(1, new Set(v).size - 1);
 
-/** A moment marked across the whole plot, named at its head. */
-export function moment(s: Scene, px: number, top: number, foot: number, text: string, all: { x: number; y: number; w: number; h: number }) {
+/** A moment marked across the whole plot. The function it returns names it at its head, once the finding's own words are in place. */
+export function moment(s: Scene, px: number, top: number, foot: number, text: string, all: { x: number; y: number; w: number; h: number }): () => void {
   s.line("guides", `M${r1(px)} ${r1(top)}V${r1(foot)}`, "gx-guide");
-  for (const [a, b] of seg([px, top], [px, foot], 60)) s.room.hold({ x: a - 1, y: b - 2, w: 2, h: 5 }, "line");
-  s.callout("guides", [[{ text }], wrap(text, 96, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: px, y: top + 10, r: 2 }, { ...all, y: Math.min(all.y, top) }, { line: false, near: 4, far: 80, prefer: [-1, 0], must: true, say: `The upright line is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });
+  s.room.line([px, top], [px, foot], 1, true);
+  return () => void s.callout("guides", [[{ text }], wrap(text, 96, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: px, y: top + 10, r: 2 }, { ...all, y: Math.min(all.y, top) }, { line: false, near: 4, far: 80, prefer: [-1, 0], must: true, say: `The upright line is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });
 }

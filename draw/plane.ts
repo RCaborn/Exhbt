@@ -128,7 +128,7 @@ export function plane(s: Scene, g: Graph) {
       // Two groups take their own shades and a plain line; one group gets ink, with a bar at each average.
       if (fit === null || q.name !== by!.levels![fit]) s.line("guides", d, `gx-run ${q.shade === "ink" ? "gx-ink" : q.shade === "strong" ? "gx-s-strong" : "gx-s-deep"}`);
       if (q.shade === "ink") s.line("guides", pts.map(([a, b]) => `M${r1(a - Math.min(gap, 10))} ${r1(b)}h${r1(2 * Math.min(gap, 10))}`).join(""), "gx-mid");
-      pts.forEach((p, k) => { if (!k || (cut !== undefined && vs[k - 1] < cut && vs[k] >= cut)) return; for (const [a, b] of seg(pts[k - 1], p, 14)) s.room.hold({ x: a - 2, y: b - 2, w: 4, h: 4 }, "line"); });
+      pts.forEach((p, k) => { if (!k || (cut !== undefined && vs[k - 1] < cut && vs[k] >= cut)) return; s.room.line(pts[k - 1]!, p, 2); });
       ends.push({ shade: q.shade, name: q.name, pts });
       // "From 65 mm to 34 mm": an average the title gives is marked and printed where it stands on the line.
       if (!by && s.words && mid === mean) { const mids = vs.map((v) => mean(q.is.filter((i) => X[i] === v).map((i) => Y[i]!))); for (const id of [...new Set([...r.title.matchAll(/\{([FS]\d+)\}/g)].map((h) => h[1]!))]) { const f = g.value(id); if (!f || !("text" in f) || (f as { unit?: string }).unit !== yc.unit) continue; const dp = /\.(\d+)/.exec(f.text)?.[1]?.length ?? 0, k = mids.findIndex((t) => Math.abs(t - f.value) <= 0.5 * 10 ** -dp + 1e-9); if (k >= 0) told.push({ p: pts[k]!, t: f.text.includes(yc.unit ?? "") ? f.text : unit(f.text, yc.unit) }); } if (told.length > 3) told.length = 0; }
@@ -148,14 +148,14 @@ export function plane(s: Scene, g: Graph) {
       const a = Math.min(...use.map((i) => X[i]!)), b = Math.max(...use.map((i) => X[i]!));
       guideLine = seg([x(a), y(line(a))], [x(b), y(line(b))]);
       // How far one picked-out row sits from the line the others make.
-      if (keep && hot.length === 1) { const [hx, hy] = at(hot[0]), gy = y(line(X[hot[0]]!)); s.line("finding", `M${r1(hx)} ${r1(hy + (gy > hy ? 1 : -1) * (bold + 6))}V${r1(gy)}`, "gx-gap"); for (let k = 0; k < 20; k++) s.room.hold({ x: hx - 1, y: hy + ((gy - hy) * k) / 20, w: 2, h: 4 }, "line"); }
+      if (keep && hot.length === 1) { const [hx, hy] = at(hot[0]), gy = y(line(X[hot[0]]!)); s.line("finding", `M${r1(hx)} ${r1(hy + (gy > hy ? 1 : -1) * (bold + 6))}V${r1(gy)}`, "gx-gap"); s.room.line([hx, hy], [hx, gy], 1); }
       if (keep && use.length < rows.length) { const k = by ? g.group(r.guide.where) : null; s.said.push(k !== null && use.every((i) => by!.v![i] === k) ? `The straight line is fitted to ${low(g.called(by!.levels![k]))}` : use.every((i) => !strong(i)) && use.length + hot.length === rows.length ? `The line is fitted to the other ${use.length}` : `The line is fitted to ${use.length} of them`); }
     }
     if (joins) { s.said.push(joins); joins = ""; }
     if (g.lines().length > 1 && r.guide.axis !== "x") s.line("guides", `M${r1(left)} ${r1(y(g.lines()[0]))}H${r1(right)}`, "gx-guide");
     const d = `M${guideLine.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}`;
     s.line("guides", d, "gx-guide");
-    for (const [a, b] of guideLine) s.room.hold({ x: a - 1, y: b - 1, w: 2, h: 2 }, "line");
+    s.room.line(guideLine[0]!, guideLine.at(-1)!, 1, r.guide.kind === "level");
   }
 
   if (joins) s.said.push(joins);
@@ -188,8 +188,8 @@ export function plane(s: Scene, g: Graph) {
     const gone = mark?.kind === "slope" && mark.where && /^(?:without|leaving out|apart from|except|not counting)\b|, left out of the line$/i.test((note.text ?? "").trim()) ? X.map((_, i) => i).filter((i) => X[i] !== null && Y[i] !== null && !hot.includes(i)) : [];
     const c = gone.length === 1 ? at(gone[0]!) : step ? target.filter((i) => X[i] === two[1]).map(at).reduce((p, q) => (q[1] < p[1] ? q : p)) : jump?.every(Boolean) ? [(jump[0][0] + jump[1][0]) / 2, (jump[0][1] + jump[1][1]) / 2] : col ? [target.map(at).reduce((p, q) => p + q[0], 0) / target.length, Math.min(...target.map((i) => at(i)[1]))] : heart(target.map(at));
     // One row picked out is named, where rows have names.
-    const max = s.phone ? 132 : 190, who = target.length === 1 ? g.label(target[0]!) : "", said1 = (m: number): Line[] => { const l = s.noteLines(note, m), n: Line[] = who && !g.words(r.note).toLowerCase().includes(who.toLowerCase()) ? wrap(who, m, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const })) : []; return n.length ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))] : l; };
-    s.callout("finding", [said1(max), said1(max * 0.72), said1(max * 1.5)], { x: c[0], y: c[1], r: rings.length ? bold + 4.5 : bold + 1 }, plot, { must: true, far: 330, near: 8, pad: 8 });
+    const max = s.phone ? 132 : 190, who = target.length === 1 ? g.label(target[0]!) : "", said1 = (m: number, small = false): Line[] => { const l = s.noteLines(note, m, small), n: Line[] = who && !g.words(r.note).toLowerCase().includes(who.toLowerCase()) ? wrap(who, m, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const })) : []; return n.length ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))] : l; };
+    s.tell(said1, max, { x: c[0], y: c[1], r: rings.length ? bold + 4.5 : bold + 1 }, plot);
   }
   if (s.words) {
     // Group names stand by their own marks.

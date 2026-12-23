@@ -128,6 +128,10 @@ export function unit(text: string, u?: string): string {
   return `${text} ${u}`;
 }
 
+/** Whether a unit is said once, on the scale's name, and not again at every number: letters are ("ms", "°C"), and a sign (%, £, an angle's °) stays with each number. */
+export const lettered = (u?: string): u is string => !!u && !/^[%£$€°]$|^£/.test(u);
+/** "31 weeks" as "31", beside a scale that has said weeks. */
+export const bared = (t: string, u?: string) => (u && t.length > u.length && t.endsWith(u) ? t.slice(0, -u.length).trimEnd() : t);
 /** The name of a scale without what the picture has made needless: a minus stands where the source had brackets, and "number" or "count" at its end is no unit. */
 export const scaleName = (t: string) => t.replace(/\s*\((?:(?:numbers|figures|values) in )?(?:brackets|parentheses) (?:mean|show|are|is|for|indicate)[^)]*\)/i, "").replace(/(?<=\w)\s*(?:,\s*(?:number|count|counts|no\.)|\((?:number|count|counts|no\.)\))$/i, "").trim();
 /** A number as its source writes it, with a unit it doesn't have yet. A sign stands before the pound: "<£0.10". */

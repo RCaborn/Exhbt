@@ -22,11 +22,11 @@ const draw = (m: Settled, q: Partial<Pick>) => {
 };
 
 /* ---------- the twenty-four ---------- */
-/** What each page says it counts, and what is written large on it. */
+/** What each page says it counts, and what is written large on it. Round 5: a unit in letters is said once, on the scale's name. */
 const WANT: Record<string, [RegExp | null, string[] | null]> = {
   ferries: [/^5 routes, one line each/, ["26"]], venues: [/^6 venues, one mark each/, []], podcast: [/^6 months, one mark each/, ["590"]], parks: [/^4 projects, one line each/, ["£8.6k"]],
-  walking: [/^2 groups, one line each/, ["148 mmHg", "136 mmHg"]], consent: [/^4 languages, one line each/, ["59%"]], zines: [/^5 print runs, one mark each/, ["£4.10", "£0.84"]], hearings: [/^4 courts, one line each/, ["31 weeks", "66 weeks"]],
-  stammer: [/^8 speakers, one line each/, []], scooters: [/^6 scooters, one mark each/, ["26.3 km"]], bats: [/^32 readings, one mark each/, null], letters: [/^6 letters, one line each/, []], fabric: [/^5 fabrics, one mark each/, ["9.6%"]], roast: [/^27 cups, one mark each/, null],
+  walking: [/^2 groups, one line each/, ["148", "136"]], consent: [/^4 languages, one line each/, ["59%"]], zines: [/^5 print runs, one mark each/, ["£4.10", "£0.84"]], hearings: [/^4 courts, one line each/, ["31", "66"]],
+  stammer: [/^8 speakers, one line each/, []], scooters: [/^6 scooters, one mark each/, ["26.3"]], bats: [/^32 readings, one mark each/, null], letters: [/^6 letters, one line each/, []], fabric: [/^5 fabrics, one mark each/, ["9.6%"]], roast: [/^27 cups, one mark each/, null],
   helpline: [/^210 calls, one mark each/, null], glasshouse: [/^240 readings, one mark each/, null], bikes: [/^180 rides, one mark each/, null], workshop: [/^60 stoppages in 4 groups, one mark for each group/, ["33"]], ward: [/^192 readings/, null], parcels: [null, null],
   board: [null, ["9.4", "6.1"]], postcards: [null, ["18", "41"]], shop: [null, ["31"]], breakfast: [null, ["61"]],
 };
@@ -83,7 +83,7 @@ const find = (id: string) => CASES.find((c) => c.id === id)!, see = async (id: s
 // Unseen, sixteen of these gave 9 true titles kept and 5 false ones through, and the last twelve 7 and 2. They were mended against as well.
 type More = Case & { want?: string }; const MORE = ["cases7", "cases8"].flatMap((n) => JSON.parse(readFileSync(new URL(`./${n}.json`, import.meta.url), "utf8")) as More[]);
 const with2 = async (id: string) => { const c = MORE.find((q) => q.id === id)!, m = await load([...c.files, ["report.md", c.report]]), sid = (q: string) => (q.startsWith("<") ? m.ids(m.said.find((s) => s.text.startsWith(q.slice(1)))!) : q); return { m, c, a: { ...c.answer, y: (c.answer.y ?? []).map(sid), mark: sid(c.answer.mark ?? "") } }; };
-const LARGE: Record<string, string[]> = { potholes: ["12"], choir: ["4"], cinema: ["\u2212£117"], allotment: ["410"], bolts: ["9.4 kN"], screens: ["21 h"], queue: ["34", "19"], footbridge: ["12"], radio: ["\u2212£20"], beehives: ["18 kg", "11 kg"], bus: ["19"], glasses: ["9"], subtitles: [], lights: [] };
+const LARGE: Record<string, string[]> = { potholes: ["12"], choir: ["4"], cinema: ["\u2212£117"], allotment: ["410"], bolts: ["9.4"], screens: ["21 h"], queue: ["34", "19"], footbridge: ["12"], radio: ["\u2212£20"], beehives: ["18", "11"], bus: ["19"], glasses: ["9"], subtitles: [], lights: [] };
 for (const { id } of MORE) {
   const { m, c, a } = await with2(id), right = draw(m, a), wrong = draw(m, { ...a, title: c.wrong });
   is(`${id}: the true title is kept`, right.title === c.answer.title, `${right.title} | ${right.o.misses.map((q) => q.what).join(" / ")}`); is(`${id}: the false title is refused`, wrong.title !== c.wrong, wrong.title);

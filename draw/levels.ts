@@ -28,7 +28,7 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
     const ends = over?.(f) ?? runs.map(([p, q]): [number, number] => [x(Math.max(span[0], p - half)), x(Math.min(span[1], q + half))]), d = ends.map(([p, q]) => `M${r1(p)} ${r1(y(f.value))}H${r1(q)}`).join("");
     s.line("guides", d, "gx-level-back"); s.line("guides", d, "gx-level");
     const pts = ends.flatMap(([p, q]) => seg([p, y(f.value)], [q, y(f.value)], Math.max(4, Math.round((q - p) / 9))));
-    for (const [p, w] of pts) s.room.hold({ x: p - 4, y: w - 1.5, w: 8, h: 3 }, "line");
+    for (const [p, q] of ends) s.room.line([p, y(f.value)], [q, y(f.value)], 1.5);
     // Its words stay over its own stretch, so nobody reads them against the wrong part.
     const boxes = [...ends].sort((a, b) => b[1] - b[0] - (a[1] - a[0])).filter(([p, q]) => q - p > 50).map(([p, q]) => ({ ...all, x: Math.max(all.x, p), w: Math.min(all.x + all.w, q) - Math.max(all.x, p) }));
     done.push({ text: f.text, name: several && f.cols ? short(g.name(f.cols[0])) : "", main: j === main, pts, boxes: [...(boxes.length ? boxes : [all]), all] });

@@ -5,7 +5,7 @@ import { inOrder } from "./order";
 import { tickSize } from "./plane";
 import { mean, scale, type Scale } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade } from "./scene";
-import { unit, wrap, type Weight } from "./text";
+import { bared, lettered, unit, wrap, type Weight } from "./text";
 
 /**
  * Tables where each row is a thing with a name: one number a row ("names"), or two joined by a line ("pair").
@@ -87,8 +87,6 @@ export function keyed(s: Scene, key: [Shade, string][], tail: string | undefined
   if (tail) { const w = s.m(tail, s.tag, "r") + 1; if (x && x + w > s.w - EDGE) { x = 0; line += h + 2; } s.write("groups", [{ text: tail, tone: "muted" }], x, line); }
   return line + h;
 }
-/** A unit in letters is on the axis already, so only the number picked out repeats it. A sign (%, £) stays with every number. */
-const lettered = (u?: string) => !!u && !/^[%£$€°]$|^£/.test(u);
 /** A title that says there was next to nothing in it is drawn on the whole scale, so the picture says the same. */
 const LEVEL = /\b(?:slightly|barely|hardly|no (?:clear |real |sign\b|difference|change|effect|link|evidence)|about the same|much the same|did ?n[o'\u2019]t (?:clearly |really )?(?:change|differ|matter|fall|rise)|(?:made|makes) (?:little|no)|little (?:difference|change)|similar|unchanged)\b/i;
 const cutSaid = (s: Scene, F: Sheet) => { if (F.cut && s.words) s.said.push(F.x.hi < 0 ? "The scale stops below zero" : "The scale starts above zero"); };
@@ -116,7 +114,7 @@ export function names(s: Scene, g: Graph) {
   const line = limits.length ? g.limit() : mids[0] ? `${mids[0].kind === "mean" ? "Average" : "Middle one"} ${mids[0].text}` : "", words = noteWords(g), on = r.noteOn ? g.noted()?.rows.find((i) => V[i] !== null) ?? -1 : main;
   const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), F = sheet(s, rows.map((i, at): Row => {
     if (V[i] === null) return { name: shown[at]!, strong: hot.has(i), dots: [], blank: `No ${missing(c.unit, axis)}` };
-    const big = large.has(i); return { name: shown[at]!, strong: hot.has(i), dots: [{ v: V[i]!, side: V[i]! < 0 ? -1 : 1, label: { text: g.print(yn, i, bare && !big), size: big ? BIG(s) : s.tag, weight: big ? "f" : hot.has(i) ? "b" : "r" } }], ...(i === on && words ? { note: { text: lighter(words, g.print(yn, i, true)), v: V[i]! } } : {}) };
+    const big = large.has(i); return { name: shown[at]!, strong: hot.has(i), dots: [{ v: V[i]!, side: V[i]! < 0 ? -1 : 1, label: { text: g.print(yn, i, bare), size: big ? BIG(s) : s.tag, weight: big ? "f" : hot.has(i) ? "b" : "r" } }], ...(i === on && words ? { note: { text: lighter(words, g.print(yn, i, true)), v: V[i]! } } : {}) };
   }), { axis, limits: limits.length ? limits : mids.map((q) => q.value * sign), limit: line, loose: /^(?:number|share|total|count)\b/i.test(yn) || LEVEL.test(g.words(r.title)) ? 1 : 0.75 });
 
   const { x, mid } = F, rad = R(s), zero = F.cut ? undefined : x(0), seen = rows.flatMap((i, k) => (V[i] === null ? [] : [{ i, k }])), pts = seen.map((q): Pt => [x(V[q.i]!), mid[q.k]!]), of = (i?: number) => pts[seen.findIndex((q) => q.i === i)]; cutSaid(s, F);
@@ -160,7 +158,7 @@ export function pair(s: Scene, g: Graph) {
   const u = ca.unit ?? "", axis = r.names.scale && u === (cb.unit ?? "") ? g.headed(r.names.scale, u) : r.names.scale ?? "", once = !axis && ((rows.length > 5 && /^[a-z]{2,}$/i.test(u)) || /^[a-z]{3,}$/i.test(u)) && u === cb.unit, bare = once || (!!axis && lettered(u) && axis.includes(u));
   const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))), words = noteWords(g), spot = r.noteOn ? g.noted() : null, on = r.noteOn ? spot?.rows.find((i) => A[i] !== null || B[i] !== null) : [...hot][0], noteAt = on === undefined ? null : spot?.col === an && A[on] !== null ? A[on]! : B[on] ?? A[on]!;
   const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), F = sheet(s, list.map((i, at): Row => {
-    const a = av(i), b = bv(i), name = i < 0 ? "Average" : shown[at]!, strong = hot.has(i) || i === AVG, label = (col: string, big: boolean): Label => ({ text: i < 0 ? as(avg![col === an ? 0 : 1]) : g.print(col, i, bare && (once || !big)), size: big ? BIG(s) : s.tag, weight: big ? "f" : "r", ...(back(i) ? { quiet: true } : {}) });
+    const a = av(i), b = bv(i), name = i < 0 ? "Average" : shown[at]!, strong = hot.has(i) || i === AVG, label = (col: string, big: boolean): Label => ({ text: i < 0 ? (bare ? bared(as(avg![col === an ? 0 : 1]), u) : as(avg![col === an ? 0 : 1])) : g.print(col, i, bare), size: big ? BIG(s) : s.tag, weight: big ? "f" : "r", ...(back(i) ? { quiet: true } : {}) });
     const la = () => label(an, cells.has(`${i}|${an}`)), lb = () => label(bn, i === AVG || hot.has(i) && !cells.size || cells.has(`${i}|${bn}`)); if (a === null && b === null) return { name, strong, dots: [], blank: `No ${missing(u, axis)}s` };
     const dots: Dot[] = a === null ? [{ v: b, side: 1, label: lb() }] : b === null ? [{ v: a, side: 1, label: la() }] : [{ v: a, side: b >= a ? -1 : 1, label: la() }, { v: b, side: b >= a ? 1 : -1, label: lb() }];
     return { name, strong, dots, ...(i === on && noteAt !== null && words ? { note: { text: lighter(words, g.print(noteAt === A[i] && spot?.col === an ? an : B[i] === null ? an : bn, i, true)), v: noteAt } } : {}) };

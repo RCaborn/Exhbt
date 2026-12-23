@@ -124,13 +124,14 @@ export class Graph {
     const t = c.say?.[i]?.trim() || number(v / 10 ** (c.dp ?? 0), c.dp ?? 0);
     return said(this.drops && this.r.y.includes(name) ? t.replace(/^([<>~\u2264\u2265]?\s?)[\u2212-]/, "$1") : t, bare ? undefined : c.unit);
   }
-  /** The limit in words: its name, with its number unless the name gives it: "Design strength 40", "Formula angle 45, nearest setting". */
+  /** The limit in words: its name, with its number unless the name gives it: "Design strength 40", "Formula angle 45, nearest setting", "Accepted value of g, 9.81". */
   limit(): string {
     const d = this.r.guide, v = d?.kind === "level" ? this.value(d.at) : undefined; if (!d || !v) return d?.name ?? "";
     // A unit in letters is on the scale already. A sign (%, £, °C) goes with every number.
     const u = this.col(d.axis === "x" ? this.r.x : this.r.y[0])?.unit, t = u && /^[%£$€°]/.test(u) ? said(v.text, u) : v.text;
     if (!d.name) return t; if (saysNumber(d.name, v.value, v.text)) return d.name;
-    const cut = /^[^,(]{3,}?(?=\s*[,(])/.exec(d.name)?.[0]; return cut ? `${cut} ${t}${d.name.slice(cut.length)}` : `${d.name} ${t}`;
+    // "Formula angle 45", but "Expected gain without scheme, 3": after "without", "of" or "for" the number would belong to the wrong word.
+    const cut = /^[^,(]{3,}?(?=\s*[,(])/.exec(d.name)?.[0]; return cut ? `${cut} ${t}${d.name.slice(cut.length)}` : `${d.name}${/\S (?:of|for|in|with|without|by|at|on|from|to|per|before|after|between|under|over|across|during)\s+\S/i.test(d.name) ? "," : ""} ${t}`;
   }
   /** A group's name as words a reader can use alone: "1" is "Day 1", "yes" says what of, "no_cache" loses its underscore. */
   called(level: string, col = this.r.by): string {
@@ -231,22 +232,32 @@ export class Scene {
     return b;
   }
 
-  /** The note joined to the finding: its number is printed large, the words under it. */
-  noteLines(n: Note, max: number): Line[] {
-    const size = this.phone ? 25 : 30, reg = (t: string): Line[] => wrap(t, max, this.tag, "r", this.m).map((text) => ({ text }));
+  /** The note joined to the finding: its number is printed large, the words under it. `small` takes the number down a step. */
+  noteLines(n: Note, max: number, small = false): Line[] {
+    const size = this.phone ? (small ? 21 : 25) : small ? 24 : 30, reg = (t: string): Line[] => wrap(t, max, this.tag, "r", this.m).map((text) => ({ text }));
     return [...(n.big ? [{ text: n.big, size, weight: "f" as Weight }, ...(n.text ? reg(n.text) : [])] : n.text ? wrap(n.text, max, this.tag, "b", this.m).map((text) => ({ text, weight: "b" as Weight, ...(n.apart ? { apart: true } : {}) })) : []), ...(n.chance ? reg(n.chance) : [])];
   }
 
   /** A name on one line, or on two where the line is long. */
   named(name: string): Line[][] { const cut = wrap(name, Math.max(56, this.m(name, this.tag, "b") * 0.62), this.tag, "b", this.m); return (cut.length === 2 ? [[name], cut] : [[name]]).map((v) => v.map((text) => ({ text, weight: "b" as Weight }))); }
 
+  /**
+   * The finding's words. They are set before any others, beside their point: on one more line, on the other side of it or a size down
+   * before they go any further off, and only then with a longer line, which crosses no other.
+   */
+  tell(make: (max: number, small: boolean) => Line[], max: number, to: { x: number; y: number; r: number }, within: Box, o: { near?: number; far?: number; pad?: number; line?: boolean } = {}): Box | null {
+    const near = o.near ?? 8, pad = o.pad ?? 8, forms = (small: boolean) => { const seen = new Set<string>(); return [1, 0.72, 1.5, 0.55].map((k) => make(max * k, small)).filter((v) => { const t = v.map((l) => l.text).join("|"); return !seen.has(t) && !!seen.add(t); }); };
+    for (const [far, small] of [[32, false], [32, true], [80, false], [80, true]] as const) { const b = this.callout("finding", forms(small), to, within, { ...o, near, pad, far, only: true, strict: true }); if (b) return b; }
+    return this.callout("finding", forms(false), to, within, { ...o, near, pad, far: o.far ?? 330, must: true });
+  }
+
   /** Puts words near a point with a hairline to it, or asks for more room, or leaves them for the line under the graph. */
-  callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; pad?: number; say?: string; strict?: boolean | "guides" } = {}): Box | null {
+  callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; /** Clear of every mark, or not at all. */ only?: boolean; pad?: number; say?: string; strict?: boolean | "guides" } = {}): Box | null {
     if (variants[0]?.some((l) => l.apart)) o = { ...o, line: false };
     if (!this.words) return null;
     const sizes = variants.map((v) => this.size(v)), clean = this.room.place(sizes, to, within, { line: true, ...o, clean: true });
     // Clear of every mark if it can be; a finding asks for more headroom before it covers one.
-    const spot = clean ?? (o.must && !o.loose && !this.last ? null : this.room.place(sizes, to, within, { line: true, ...o }));
+    const spot = clean ?? (o.only || (o.must && !o.loose && !this.last) ? null : this.room.place(sizes, to, within, { line: true, ...o }));
     if (!spot) {
       if (o.must) { if (this.last) this.below.push(o.say ?? variants[0].map((l) => l.text).join(" ")); else { this.want = STEP; this.asks++; } }
       return null;
@@ -255,8 +266,7 @@ export class Scene {
     if (o.line !== false && spot.long > 9) {
       this.line(layer, `M${r1(spot.from[0])} ${r1(spot.from[1])}L${r1(spot.end[0])} ${r1(spot.end[1])}`, "gx-lead");
       // The line itself is held too, so a later label can't be written across it.
-      const [x1, y1, x2, y2] = [...spot.from, ...spot.end], n = Math.ceil(spot.long / 8);
-      for (let i = 0; i <= n; i++) this.room.hold({ x: x1 + ((x2 - x1) * i) / n - 1, y: y1 + ((y2 - y1) * i) / n - 1, w: 2, h: 2 }, "line");
+      this.room.line(spot.from, spot.end, 1);
     }
     if (o.line === false) return this.write(layer, lines, spot.x, spot.y, "start", { halo: true });
     return this.write(layer, lines, right && spot.from[0] > spot.x + spot.w ? spot.x + spot.w : spot.x, spot.y, right && spot.from[0] > spot.x + spot.w ? "end" : "start", { halo: true });

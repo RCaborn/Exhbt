@@ -3,7 +3,7 @@ import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, 
 import { levels, mainStep } from "./levels";
 import { moment } from "./parts";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, startsAt } from "./scale";
-import type { Graph, Note, Scene, Shade } from "./scene";
+import { LEAD, type Graph, type Note, type Scene, type Shade } from "./scene";
 import { cell, date, dateShow, day, month, number, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
@@ -32,7 +32,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   if (log) s.said.push("The upright scale is logarithmic");
   const xt = (a: number, b: number) => (show ? dateTicks(a, b, s.phone ? 5 : 8, show) : ticks(a, b, s.phone ? 5 : 8, xc.type === "order"));
   let end = footAxis(s, x, xt(range[0], range[1]), foot, left, right, show || windowed ? "" : g.title(r.x!));
-  const box = { x: left + 2, y: s.words ? z * 1.24 + 4 : 0, w: right - left - 2, h: foot - z * 1.24 - 8 };
+  const named = Math.max(1, nameRows(s, title).length) * z * LEAD, box = { x: left + 2, y: s.words ? named + 4 : 0, w: right - left - 2, h: foot - named - 8 };
 
   const rad = radius(rows.length * ys.length, s.look.dot, s.phone), jitter = by && rows.length > new Set(xs).size * 2 ? Math.min(5, Math.abs(x(xs[0] + gap) - x(xs[0])) * 0.2) : 0;
   const strong = (i: number, k: number) => (ys.length > 1 ? k === 1 : by ? by.v![i] === group : !!picked?.[i]);
@@ -57,13 +57,14 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     const centre = (r.centre ?? (r.facts.some((f) => f.kind === "mean" || f.kind === "diff") ? "mean" : "median")) === "mean" ? mean : median, vs = [...new Set(xs)];
     by.levels.slice(0, 2).forEach((name, k) => mids.push({ name: g.called(name), strong: k === group, pts: vs.flatMap((v): [number, number][] => { const q = rows.filter((i) => X[i] === v && by.v![i] === k).map((i) => Y[0][i]!); return q.length ? [[x(v), y(centre(q))]] : []; }) }));
     s.line("groups", mids[0].pts.map(([a, b], j) => (mids[1].pts[j] ? `M${r1(a)} ${r1(b)}V${r1(mids[1].pts[j][1])}` : "")).join(""), "gx-hair gx-s-ink");
-    for (const m of mids) { s.line("groups", path(m.pts), `gx-run ${m.strong ? "gx-s-strong" : "gx-s-deep"}`); for (const [a, b] of m.pts.flatMap((q, j) => (j ? seg(m.pts[j - 1], q, 8) : [q]))) s.room.hold({ x: a - 2, y: b - 2, w: 4, h: 4 }, "line"); }
+    for (const m of mids) { s.line("groups", path(m.pts), `gx-run ${m.strong ? "gx-s-strong" : "gx-s-deep"}`); m.pts.forEach((q, j) => { if (j) s.room.line(m.pts[j - 1]!, q, 2); }); }
     s.said.push(`Lines join the ${centre === mean ? "averages" : "medians"}`);
   }
+  let nameLine: (() => void) | undefined;
   if (r.guide?.kind === "level") {
     const f = g.value(r.guide.at);
-    if (f && r.guide.axis === "x") moment(s, x(f.value), top - s.head, foot, r.guide.name ?? f.text, box);
-    else if (f) { const ls = g.lines().filter((v) => v >= lo && v <= hi), at = ls.at(-1); if (ls.length > 1) s.line("guides", path(seg([left, y(ls[0])], [right, y(ls[0])])), "gx-guide"); const d = at === undefined ? [] : seg([left, y(at)], [right, y(at)]); if (d.length) s.line("guides", path(d), "gx-guide"); if (d.length) s.lineName(r.guide.name ?? f.text, d, box); }
+    if (f && r.guide.axis === "x") nameLine = moment(s, x(f.value), top - s.head, foot, r.guide.name ?? f.text, box);
+    else if (f) { const ls = g.lines().filter((v) => v >= lo && v <= hi), at = ls.at(-1); if (ls.length > 1) s.line("guides", path(seg([left, y(ls[0])], [right, y(ls[0])])), "gx-guide"); const d = at === undefined ? [] : seg([left, y(at)], [right, y(at)]); if (d.length) s.line("guides", path(d), "gx-guide"); if (d.length) { s.room.line(d[0]!, d.at(-1)!, 1, true); nameLine = () => s.lineName(r.guide!.name ?? f.text, d, box); } }
   }
 
   // Where the finding is one of the level lines, its own number is the large one and the note stands with it.
@@ -76,9 +77,9 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     const gapped = mids.length === 2 && g.fact(r.mark)?.kind === "diff", since = r.guide?.axis === "x" ? g.value(r.guide.at)?.value ?? xs[0] : xs[0];
     const c = gapped ? middle(mids[0].pts, mids[1].pts, mids[0].pts.findIndex(([a]) => a > x(since)) + 1) : tip(g, pts, Y, picked) || H.length ? tip(g, pts, Y, picked) ?? heart(H.map((q) => q.p)) : heart(hot.length ? hot.map((q) => q.p) : pts.map((q) => q.p)), max = s.phone ? 140 : 200;
     if (H.length && H.length <= 3 && !gapped) for (const q of H) s.ring("finding", q.p[0], q.p[1], rad * 1.2 + 3.2);
-    s.callout("finding", [s.noteLines(note, max), s.noteLines(note, max * 1.5), s.noteLines(note, max * 0.7)], { x: c[0], y: c[1], r: 3 }, { ...box, y: top - s.head + 2, h: foot - top + s.head - 6 }, { must: true, far: 330, near: 8, pad: 8 });
+    s.tell((m, small) => s.noteLines(note, m, small), max, { x: c[0], y: c[1], r: 3 }, { ...box, y: top - s.head + 2, h: foot - top + s.head - 6 });
   }
-  label?.();
+  nameLine?.(); label?.();
   if (s.words && !windowed) {
     if (mids.length) {
       // Each line is named where it ends, in the margin kept for it.
@@ -118,7 +119,7 @@ function opened(s: Scene, g: Graph, c: Ctx): number {
   for (const q of pts) { s.room.dot(q.p[0], q.p[1]); if (c.strong(q.i, q.k) && hot.length <= 60) s.room.hold({ x: q.p[0] - bold, y: q.p[1] - bold, w: 2 * bold, h: 2 * bold }, "mark"); }
   s.marks("marks", "soft", pts.filter((q) => !c.strong(q.i, q.k)).map((q) => q.p), rad);
   s.marks("finding", "strong", hot.map((q) => q.p), bold, { halo: true });
-  if (c.note && hot.length) { const h = tip(g, pts, c.Y, c.picked) ?? heart(hot.map((q) => q.p)), max = s.phone ? 140 : 210; s.callout("finding", [s.noteLines(c.note, max), s.noteLines(c.note, max * 1.5), s.noteLines(c.note, max * 0.7)], { x: h[0], y: h[1], r: bold + 1 }, { x: left + 2, y: t0 - s.head + 2, w: right - left - 4, h: high + s.head - 4 }, { must: true, far: 260, near: 8 }); }
+  if (c.note && hot.length) { const h = tip(g, pts, c.Y, c.picked) ?? heart(hot.map((q) => q.p)), note = c.note; s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 140 : 210, { x: h[0], y: h[1], r: bold + 1 }, { x: left + 2, y: t0 - s.head + 2, w: right - left - 4, h: high + s.head - 4 }, { far: 260, pad: 5 }); }
   const lo = c.xs[0], hi = c.xs[c.xs.length - 1], show = c.show;
   s.zoom = { strip: { x: x(lo), y: c.top - 5, w: x(hi) - x(lo), h: c.foot - c.top + 10 }, plot: { x: left, y: t0, w: right - left, h: high }, lo, hi, window: open, min: (hi - lo) / 40, jumps: jumps(g, c), say: (w) => (show ? `${date(w[0], show === "time" ? "time" : show)} to ${date(w[1], show)}` : `${number(w[0])} to ${number(w[1])}`) };
   s.hits = { x: pts.map((q) => q.p[0]), y: pts.map((q) => q.p[1]), shade: pts.map((q) => (c.strong(q.i, q.k) ? "strong" : "soft")), steps: order(pts.map((_, i) => i), (hot.length ? hot : pts).map((q) => pts.indexOf(q)), pts.map((q) => q.p[0]), pts.map((q) => -q.p[1])), read: (j) => said(g, pts[j].i, g.r.y.slice(0, 2), c.strong) };
@@ -170,14 +171,14 @@ export function calendar(s: Scene, g: Graph) {
   const B = boxes[0], all = { x: left + 2, y: Math.max(1, name.length) * z * 1.24 + 4, w: right - left - 2, h: B.foot - Math.max(1, name.length) * z * 1.24 - 10 };
   if (D && s.words) { const t = wrap(`${short(g.name(r.y[1]))}, up to ${cell(dc!, rows.reduce((p, q) => ((D[q] ?? 0) > (D[p] ?? 0) ? q : p)))}`, right, z, "r", s.m); s.write("ground", t.map((text) => ({ text, size: z, tone: "muted" as const })), right, end + 2, "end"); end += t.length * z * 1.24 + 4; }
   if (mark?.kind === "top" && mark.of) { const big = [...rows].sort((a, b) => Y[b]! - Y[a]!).slice(0, mark.of); for (const i of big) { const [a, b] = at.get(i)!; s.ring("finding", a, b, bold + 2.8); s.room.hold({ x: a - bold - 3, y: b - bold - 3, w: 2 * bold + 6, h: 2 * bold + 6 }, "mark"); } }
-  if (r.guide?.kind === "level" && r.guide.axis === "x") { const f = g.value(r.guide.at); if (f) moment(s, B.x(f.value - 0.5), B.top - s.head, B.foot, r.guide.name ?? f.text, all); }
+  const line = r.guide?.kind === "level" && r.guide.axis === "x" ? g.value(r.guide.at) : undefined, nameLine = line ? moment(s, B.x(line.value - 0.5), B.top - s.head, B.foot, r.guide!.name ?? line.text, all) : undefined;
   const label = steps.length ? levels(s, g, steps, B.x, B.y, [lo, hi], all, undefined, main) : null;
   const note = main >= 0 ? null : g.note(), noted = g.noted()?.rows.filter((i) => at.has(i)) ?? [], aim = noted.length && noted.length < rows.length ? noted : hot;
   if (note && aim.length) {
-    const c = aim.map((i) => at.get(i)!).reduce((a, b) => (b[1] < a[1] ? b : a)), max = s.phone ? 140 : 210;
-    s.callout("finding", [s.noteLines(note, max), s.noteLines(note, max * 1.5), s.noteLines(note, max * 0.7)], { x: c[0], y: c[1], r: bold + 2 }, { ...all, y: B.top - s.head + 2, h: B.foot - B.top + s.head - 6 }, { must: true, far: 330, near: 8 });
+    const c = aim.map((i) => at.get(i)!).reduce((a, b) => (b[1] < a[1] ? b : a));
+    s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 140 : 210, { x: c[0], y: c[1], r: bold + 2 }, { ...all, y: B.top - s.head + 2, h: B.foot - B.top + s.head - 6 }, { pad: 5 });
   }
-  label?.();
+  nameLine?.(); label?.();
   s.h = Math.max(s.h, end + 2);
   s.hits = { x: pts.map((p) => p[0]), y: pts.map((p) => p[1]), shade: rows.map((i) => (strong(i) ? "strong" : "soft")), steps: rows.map((_, k) => k),
     read: (k) => { const i = rows[k]; return { title: cell(yc, i), rows: [{ text: cell(xc, i) }, ...(D ? [{ shade: "quiet" as Shade, text: `${short(g.name(r.y[1]))} ${cell(dc!, i)}` }] : []), ...(by ? [{ shade: (strong(i) ? "strong" : "soft") as Shade, text: cell(by, i) }] : [])] }; } };

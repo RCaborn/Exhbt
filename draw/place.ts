@@ -8,7 +8,7 @@
  */
 export type Box = { x: number; y: number; w: number; h: number };
 export type Kind = "label" | "mark" | "line";
-export type Held = Box & { kind: Kind; /** A limit's line, which a short line to a mark may cross when there is no other way to it. */ guide?: boolean };
+export type Held = Box & { kind: Kind; /** A limit's line, which a short line to a mark may cross when there is no other way to it. */ guide?: boolean; /** A line's own two ends and half its thickness. Its box is only the frame round them. */ ends?: readonly [number, number, number, number]; half?: number };
 
 export const hit = (a: Box, b: Box, pad = 0) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
 
@@ -23,11 +23,19 @@ export function cuts(x1: number, y1: number, x2: number, y2: number, b: Box): bo
   return true;
 }
 
+/** Whether two lines cross. Two that only share an end, or run along each other, don't. */
+export function meet(a: readonly [number, number, number, number], b: readonly [number, number, number, number]): boolean {
+  const side = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px)), [x1, y1, x2, y2] = a, [x3, y3, x4, y4] = b;
+  return side(x1, y1, x2, y2, x3, y3) * side(x1, y1, x2, y2, x4, y4) < 0 && side(x3, y3, x4, y4, x1, y1) * side(x3, y3, x4, y4, x2, y2) < 0;
+}
+
 export class Room {
   held: Held[] = [];
   private grid = new Map<number, number>();
   constructor(readonly w: number, readonly h: number) {}
   hold(b: Box, kind: Kind, guide = false) { this.held.push({ ...b, kind, ...(guide ? { guide } : {}) }); }
+  /** A line, from one end to the other. Words keep off it, and no line that joins words to a mark may cross it. */
+  line(a: readonly [number, number], b: readonly [number, number], half = 2, guide = false) { this.held.push({ x: Math.min(a[0], b[0]) - half, y: Math.min(a[1], b[1]) - half, w: Math.abs(a[0] - b[0]) + 2 * half, h: Math.abs(a[1] - b[1]) + 2 * half, kind: "line", ends: [a[0], a[1], b[0], b[1]], half, ...(guide ? { guide } : {}) }); }
   /** A mark that isn't picked out: words may sit over it if they must, at a cost. */
   dot(x: number, y: number, weight = 1) { const k = Math.floor(y / 8) * 1000 + Math.floor(x / 8); this.grid.set(k, (this.grid.get(k) ?? 0) + weight); }
   under(b: Box): number {
@@ -35,15 +43,18 @@ export class Room {
     for (let j = Math.floor(b.y / 8); j <= Math.floor((b.y + b.h) / 8); j++) for (let i = Math.floor(b.x / 8); i <= Math.floor((b.x + b.w) / 8); i++) n += this.grid.get(j * 1000 + i) ?? 0;
     return n;
   }
-  free(b: Box, pad = 4, line = 1) { return !this.held.some((h) => hit(b, h, h.kind === "line" ? line : pad)); }
+  free(b: Box, pad = 4, line = 1) { return !this.held.some((h) => { if (h.kind !== "line") return hit(b, h, pad); if (!hit(b, h, line)) return false; const e = h.ends, k = line + (h.half ?? 0); return !e || cuts(e[0], e[1], e[2], e[3], { x: b.x - k, y: b.y - k, w: b.w + 2 * k, h: b.h + 2 * k }); }); }
 
-  /** The best clear spot for a box of `w` by `h` near `to`, with the point its line should end on. */
-  place(sizes: { w: number; h: number }[], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; clean?: boolean; pad?: number; /** Its line may not cross another, and its words keep clear of every line. With "guides" it may cross a limit. */ strict?: boolean | "guides" } = {}): (Box & { size: number; from: [number, number]; end: [number, number]; long: number }) | null {
+  /**
+   * The best clear spot for a box of `w` by `h` near `to`, with the point its line should end on. The line that joins them crosses
+   * no other line but a limit's, and not that either with `strict`: a place that would need it to is no place.
+   */
+  place(sizes: { w: number; h: number }[], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; clean?: boolean; pad?: number; /** Its line crosses nothing at all, and its words keep well clear of every line. With "guides" the line may cross a limit. */ strict?: boolean | "guides" } = {}): (Box & { size: number; from: [number, number]; end: [number, number]; long: number }) | null {
     let best: (Box & { size: number; from: [number, number]; end: [number, number]; long: number }) | null = null, cost = Infinity;
-    const gaps = [0, 6, 14, 24, 36, 52, 72, 96, 124, 156, 192, 232, 280, 330].map((g) => g + (o.near ?? 6)).filter((g) => g <= (o.far ?? 240));
+    const gaps = [0, 6, 14, 24, 36, 52, 72, 96, 124, 156, 192, 232, 280, 330].map((g) => g + (o.near ?? 6)).filter((g) => g <= (o.far ?? 240)), lines = this.held.filter((h) => h.kind === "line"), solid = this.held.filter((h) => h.kind !== "line" && !(to.x >= h.x - 1 && to.x <= h.x + h.w + 1 && to.y >= h.y - 1 && to.y <= h.y + h.h + 1));
     sizes.forEach((s, size) => {
       for (const g of gaps) for (let a = 0; a < 24; a++) {
-        const th = (a / 24) * 2 * Math.PI, cx = Math.cos(th), cy = Math.sin(th), reach = to.r + g;
+        const th = (a / 24) * 2 * Math.PI, cx = Math.cos(th), cy = Math.sin(th), reach = to.r + g, own = g * 0.55 + (o.prefer ? 1 - (cx * o.prefer[0] + cy * o.prefer[1]) : 0) * 14 + size * 9; if (own >= cost) continue;
         // The box touches the ring of radius `reach` with its nearest side or corner.
         const x0 = to.x + cx * reach + (Math.abs(cx) < 0.13 ? -s.w / 2 : cx > 0 ? 0 : -s.w), x = Math.abs(cy) > 0.27 ? Math.max(within.x, Math.min(within.x + within.w - s.w, x0)) : x0, y = to.y + cy * reach + (Math.abs(cy) < 0.27 ? -s.h / 2 : cy > 0 ? 0 : -s.h);
         const b = { x, y, w: s.w, h: s.h };
@@ -55,12 +66,14 @@ export class Room {
         const from: [number, number] = [Math.max(x - 4, Math.min(x + s.w + 4, to.x)), Math.max(y - 1, Math.min(y + s.h + 1, to.y))];
         if (to.y > y && to.y < y + s.h) from[0] = to.x < x ? x - 5 : x + s.w + 5; else from[0] = Math.max(x + 6, Math.min(x + s.w - 6, to.x));
         const dx = to.x - from[0], dy = to.y - from[1], long = Math.hypot(dx, dy), end: [number, number] = [to.x - (dx / (long || 1)) * to.r, to.y - (dy / (long || 1)) * to.r];
-        const drawn = long - to.r;
-        if (o.line && drawn > 9 && this.held.some((h) => h.kind !== "line" && !(to.x >= h.x - 1 && to.x <= h.x + h.w + 1 && to.y >= h.y - 1 && to.y <= h.y + h.h + 1) && cuts(from[0], from[1], end[0], end[1], { x: h.x - 2, y: h.y - 2, w: h.w + 4, h: h.h + 4 }))) continue;
-        const p = o.prefer ? 1 - (cx * o.prefer[0] + cy * o.prefer[1]) : 0;
-        const crossed = o.line && drawn > 9 ? this.held.filter((h) => h.kind === "line" && !(Math.abs(to.x - h.x) < to.r + 5 && Math.abs(to.y - h.y) < to.r + 5) && cuts(from[0], from[1], end[0], end[1], h)).length : 0;
-        if (o.strict && crossed && !(o.strict === "guides" && this.held.every((h) => h.kind !== "line" || h.guide || (Math.abs(to.x - h.x) < to.r + 5 && Math.abs(to.y - h.y) < to.r + 5) || !cuts(from[0], from[1], end[0], end[1], h)))) continue;
-        const c = over * 9 + Math.min(3, crossed) * 34 + g * 0.55 + p * 14 + size * 9;
+        const drawn = long - to.r; let c = own + over * 9; if (c >= cost) continue;
+        if (o.line && drawn > 9) {
+          if (solid.some((h) => cuts(from[0], from[1], end[0], end[1], { x: h.x - 2, y: h.y - 2, w: h.w + 4, h: h.h + 4 }))) continue;
+          const run = [from[0], from[1], end[0], end[1]] as const, crossed = lines.filter((h) => (h.ends ? meet(run, h.ends) : cuts(...run, h))); if (crossed.some((h) => !h.guide || o.strict === true)) continue;
+          // Each mark its line would run over counts against a place too, so a long one is only drawn where it can be followed.
+          let met = 0; for (let k = 8; k < drawn - 4; k += 8) met += Math.min(2, this.grid.get(Math.floor((from[1] + ((end[1] - from[1]) * k) / drawn) / 8) * 1000 + Math.floor((from[0] + ((end[0] - from[0]) * k) / drawn) / 8)) ?? 0);
+          c += Math.min(3, crossed.length) * 34 + met * 3;
+        }
         if (c < cost) { cost = c; best = { ...b, size, from, end, long: drawn }; }
       }
     });

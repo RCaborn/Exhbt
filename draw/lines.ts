@@ -7,7 +7,7 @@ import { frame, leftAxis, leftRoom, seg, tickSize } from "./plane";
 import { decades, decadeTicks, mean, nice, scale, startsAt, ticks, dateTicks, times, wide, type Tick } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { match, valueOn } from "./slice";
-import { asYears, date, dateShow, forEach, number, saysNumber, unit, wrap, type Measure } from "./text";
+import { asYears, bared, date, dateShow, forEach, lettered, number, saysNumber, unit, wrap, type Measure } from "./text";
 
 /**
  * Tables with something along the bottom: a line for each row ("run"), or two numbers against each other ("points").
@@ -54,13 +54,16 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
 
   // One line with few points prints each number at its point and needs no scale, as long as every number finds a clear place.
   const title = !by && r.y.length > 1 ? (r.names.scale ? (g.col(r.y[1]!)?.unit === y0.unit ? g.headed(r.names.scale, y0.unit) : r.names.scale) : g.col(r.y[1]!)?.unit === y0.unit ? y0.unit ?? "" : "") : g.title(r.y[0]!), measure0 = /^value$/i.test(title.replace(/,(?!\d).*$/, "")) ? y0.unit ?? "" : title, way = r.flip && s.words ? whichWay(g, measure0) : "", measure = way ? `${measure0}, ${way}` : measure0;
-  const bareUnit = !!measure && !!y0.unit && !/^[%£$€°]$|^£/.test(y0.unit), text = (q: Spot, k: number, plain = false) => g.print(col(k), q.i, plain && bareUnit), lineOf = (i: number) => every.find((l) => l.at.some((q) => q.i === i))!;
+  const bareUnit = !!measure && lettered(y0.unit) && (!!by || r.y.length < 2 || g.col(r.y[1]!)?.unit === y0.unit), text = (q: Spot, k: number, spoken = false) => g.print(col(k), q.i, bareUnit && !spoken), lineOf = (i: number) => every.find((l) => l.at.some((q) => q.i === i))!;
   const words = noteWords(g), noteAt = overall ? undefined : full.find((q) => q.i === noteRow) ?? (r.noteOn ? undefined : full.filter((q) => spot.has(q.i)).at(-1));
 
-  /** Draws it, or says it can't be drawn this way. `up` and `down` are extra room over and under the line for the note, and `noted1` asks for the note to stand with its number. */
-  const draw = (printed: boolean, up = 0, down = 0, noted1 = false, col1 = 0): boolean => {
+  /**
+   * Draws it, or says it can't be drawn this way. `up` and `down` are extra room over and under the line for the note, and `noted1` asks
+   * for the note to stand with its number. `col1` is a wider column for the names, `col0` one at the left for a number at the first step.
+   */
+  const draw = (printed: boolean, up = 0, down = 0, noted1 = false, col1 = 0, col0 = 0): boolean => {
     const yt = geo.ticks, left = printed ? 8 : leftRoom(s, yt), endName = many && s.words, axis = s.words && measure ? wrap(measure, s.w - EDGE, z, "r", s.m) : [];
-    const last = steps.at(-1)!, lastOf = (l: Ln) => l.at.filter((q): q is Spot => q.v !== null).at(-1)!, meanAt = overall && f ? (ends(f) ? f.parts!.map((id) => g.fact(id)!) : [f]).map((q) => ({ q, j: steps.findIndex((v) => match(g.data, q.where)?.some((m, i) => m && X[i] === v)), t: q.text.includes(y0.unit ?? "\u0000") || !y0.unit ? q.text : unit(q.text, y0.unit) })).filter((q) => q.j >= 0) : [];
+    const last = steps.at(-1)!, lastOf = (l: Ln) => l.at.filter((q): q is Spot => q.v !== null).at(-1)!, meanAt = overall && f ? (ends(f) ? f.parts!.map((id) => g.fact(id)!) : [f]).map((q) => ({ q, j: steps.findIndex((v) => match(g.data, q.where)?.some((m, i) => m && X[i] === v)), t: bareUnit ? bared(q.text, y0.unit) : q.text.includes(y0.unit ?? "\u0000") || !y0.unit ? q.text : unit(q.text, y0.unit) })).filter((q) => q.j >= 0) : [];
     // A strong line's last number stands with its name. So does a marked number at a line's end.
     const endNumber = (l: Ln): string | undefined => { const q = lastOf(l); return told?.includes(l.k) || (spot.has(q.i) && q.x === last && (by || leads.includes(l.k))) ? text(q, l.k) : undefined; };
     const widest = s.phone ? Math.min(104, s.w * 0.3) : 170, bold = (k: number) => shade(k) !== "quiet";
@@ -72,7 +75,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
       if (levels.length && g.limit()) limitName = fitRows(s, g.limit(), widest, "r", 3);
       nameW = Math.max(...tags.flatMap((t) => [...t.name.map((q) => s.m(q, s.tag, "b")), t.n ? s.m(t.n, big, "f") : 0]), ...limitName.map((t) => s.m(t, s.tag, "r")), col1 - 12) + 12;
     }
-    const right = s.w - Math.max(nameW + (endName ? EDGE : 0), printed ? 12 : 8), sidePad = s.phone ? 12 : 22, x = steps.length > 1 ? scale(steps[0]!, steps.at(-1)!, left + sidePad, right - sidePad, logX) : scale(steps[0]! - 1, steps[0]! + 1, left, right);
+    const right = s.w - Math.max(nameW + (endName ? EDGE : 0), printed ? 12 : 8), sidePad = s.phone ? 12 : 22, x = steps.length > 1 ? scale(steps[0]!, steps.at(-1)!, left + Math.max(sidePad, col0), right - sidePad, logX) : scale(steps[0]! - 1, steps[0]! + 1, left, right);
     const px = across === null ? null : x(across), sign1 = px !== null && s.words && g.limit() ? flag(s, g.limit(), px) : null, axisH = axis.length * z * LEAD, stripY = axisH + (axis.length ? 8 : 0), strip = sign1 ? sign1.h + 6 : 0, top = stripY + strip + (axis.length || strip ? 6 : z * 0.7) + s.head + up + (printed ? big * 1.1 : 0);
     const tagsH = tags.reduce((a, t) => a + t.name.length * s.tag * LEAD + (t.n ? big * 1.1 : 0) + 2, 0) + (limitName.length ? limitName.length * s.tag * LEAD + 2 : 0), high = s.tall ? s.tall - top - (s.words ? 52 : 6) : Math.max(behind ? (s.phone ? 290 : 370) : many ? (s.phone ? 260 : 320) : s.phone ? 210 : 250, Math.min(tagsH - 16, s.phone ? 470 : 440)), foot = top + high + down * 0.6, y = r.flip ? scale(geo.lo, geo.hi, top, foot - down, L.y) : scale(geo.lo, geo.hi, foot - down, top, L.y);
     const rad = R(s) * (many ? (lines.length > 4 || steps.length > 14 ? 0.62 : 0.74) : steps.length > 16 ? 0.7 : 0.96), pts = lines.flatMap((l) => l.at.flatMap((q) => (q.v === null ? [] : [{ i: q.i, x: q.x, v: q.v, k: l.k, p: [x(q.x), y(q.v)] as Pt }]))), at1 = (i: number) => pts.find((q) => q.i === i)!;
@@ -83,7 +86,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
 
     let laid: { q: (typeof pts)[number]; box: Box; lines: Line[]; end: boolean }[] = [], withNote = false;
     if (printed) {
-      const block = (q: (typeof pts)[number], note: number): Line[] => { const m = spot.has(q.i) || told?.includes(q.k) && q === pts.at(-1); return [{ text: text(q, q.k, !m), size: m ? big : s.tag, weight: m ? "f" : "r" }, ...(note && words && q.i === noteAt?.i ? wrap(lighter(words, text(q, q.k)), note, s.tag, "r", s.m).map((t) => ({ text: t })) : [])]; };
+      const block = (q: (typeof pts)[number], note: number): Line[] => { const m = spot.has(q.i) || told?.includes(q.k) && q === pts.at(-1); return [{ text: text(q, q.k), size: m ? big : s.tag, weight: m ? "f" : "r" }, ...(note && words && q.i === noteAt?.i ? wrap(lighter(words, text(q, q.k)), note, s.tag, "r", s.m).map((t) => ({ text: t })) : [])]; };
       const area = { x: 0, y: stripY + strip, w: s.w - EDGE, h: foot - 2 - stripY - strip }, go = (note: number) => printedAt(s, pts.map((q) => ({ q, lines: block(q, note), first: q.i === noteAt?.i ? 2 : spot.has(q.i) ? 1 : 0 })), joins, [...flats.map((v): [Pt, Pt] => [[left, v], [right, v]]), ...(px === null ? [] : [[[px, top], [px, foot]] as [Pt, Pt]])], rad, area);
       const got = noted1 ? go(s.phone ? 130 : 200) ?? go(s.phone ? 200 : 300) ?? go(s.phone ? 96 : 130) : go(0); if (!got) return false; laid = got; withNote = noted1;
     }
@@ -96,7 +99,12 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     // A note about a line's last point stands beside it, or under the line's own name where the plot has no room for it. The names then take a wider column.
     const lastNote = !printed && !!words && many && s.words && !!noteAt && !s.phone && tags.some((t) => t.n && t.k === lineOf(noteAt.i).k) && lastOf(lineOf(noteAt.i)).i === noteAt.i, before = s.room.held.length; let under1 = false, twice = false;
     // One that only says again what the page has already waits for the press.
-    if (lastNote) { hold(); const full1 = !room4(s, words, at1(noteAt!.i).p, ring, box); s.room.held.length = before; twice = full1 && saidTwice(g); if (twice) s.asides.push(words); else if (full1 && !col1) return draw(false, up, down, noted1, 140); else under1 = full1; }
+    if (lastNote) { hold(); const full1 = !room4(s, words, at1(noteAt!.i).p, ring, box); s.room.held.length = before; twice = full1 && saidTwice(g); if (twice) s.asides.push(words); else if (full1 && !col1) return draw(false, up, down, noted1, 140, col0); else under1 = full1; }
+    // A number at the first step that has no clear place among the lines gets a column of its own at the left, as the last ones have at the right.
+    if (many && s.words && !printed && !col0 && steps.length > 1) {
+      const first = [...pts.filter((q) => q.x === steps[0] && spot.has(q.i) && q.i !== noteAt?.i).map((q) => ({ t: text(q, q.k), p: q.p })), ...meanAt.filter((q) => !q.j).map((q) => ({ t: q.t, p: [x(steps[0]!), y(mean(full.filter((v) => v.x === steps[0]).map((v) => v.v)))] as Pt }))].map((q) => ({ ...q, b: s.size([{ text: q.t, size: big, weight: "f" }]) }));
+      if (first.length) { hold(); const full0 = first.some((q) => !s.room.place([q.b], { x: q.p[0], y: q.p[1], r: ring }, box, { near: 4, far: 76, pad: 4, line: true, strict: true })); s.room.held.length = before; if (full0) return draw(false, up, down, noted1, col1, Math.max(...first.map((q) => q.b.w)) + ring + 10); }
+    }
 
     if (axis.length) s.write("ground", axis.map((t) => ({ text: t, size: z, tone: "muted" as const })), 0, 0);
     if (printed) s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis"); else { leftAxis(s, y, yt, left, right, "", 0, { grid: true }); frame(s, left, top, right, foot); }
@@ -124,13 +132,13 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     const H = pts.filter((q) => spot.has(q.i));
     if (f?.kind === "past" && H[0]) { const v = g.value(f.against)?.value; if (v !== undefined) s.line("finding", `M${r1(H[0].p[0])} ${r1(y(v * (sign < 0 ? Math.sign(v) || 1 : 1)))}V${r1(H[0].p[1])}`, "gx-run gx-s-strong gx-span"); }
     if (!alone) s.marks("finding", "strong", H.map((q) => q.p), rad * 1.3, { halo: true });
-    const hits = () => { const lead1 = leads[0] ?? (many ? -1 : lines[0]?.k ?? -1), first = pts.map((_, j) => j).sort((a, b) => Number(spot.has(pts[b]!.i)) - Number(spot.has(pts[a]!.i)) || Number(pts[b]!.k === lead1) - Number(pts[a]!.k === lead1) || pts[a]!.k - pts[b]!.k || pts[a]!.x - pts[b]!.x); s.hits = { x: [...pts.map((q) => q.p[0]), ...dots.map((d) => d.p[0])], y: [...pts.map((q) => q.p[1]), ...dots.map((d) => d.p[1])], shade: [...pts.map((q) => (spot.has(q.i) ? "strong" as const : shade(q.k))), ...dots.map((d) => (dark(d.q) ? "strong" as const : many ? shade(d.q.k) : "soft" as const))], steps: first, read: (j) => { const d = dots[j - pts.length]; if (d) return behind!.read(d.q.i, dark(d.q) ? "strong" : many ? shade(d.q.k) : "soft"); const q = pts[j]!, l = lines.find((v) => v.k === q.k)!, when = lab.all[steps.indexOf(q.x)]!; return { title: text(q, q.k), rows: [{ ...(many ? { shade: shade(q.k) as Shade } : {}), text: [behind ? cap(behind.word.replace(/s$/, "")) : "", l.name, xc.type === "date" || (xc.levels && !/^[\d.,]+$/.test(when)) ? when : `${short(g.name(r.x!))} ${unit(when, xc.unit && !short(g.name(r.x!)).toLowerCase().includes(xc.unit.toLowerCase()) && !lab.years ? xc.unit : undefined)}`].filter(Boolean).join(", ") }] }; } }; };
+    const hits = () => { const lead1 = leads[0] ?? (many ? -1 : lines[0]?.k ?? -1), first = pts.map((_, j) => j).sort((a, b) => Number(spot.has(pts[b]!.i)) - Number(spot.has(pts[a]!.i)) || Number(pts[b]!.k === lead1) - Number(pts[a]!.k === lead1) || pts[a]!.k - pts[b]!.k || pts[a]!.x - pts[b]!.x); s.hits = { x: [...pts.map((q) => q.p[0]), ...dots.map((d) => d.p[0])], y: [...pts.map((q) => q.p[1]), ...dots.map((d) => d.p[1])], shade: [...pts.map((q) => (spot.has(q.i) ? "strong" as const : shade(q.k))), ...dots.map((d) => (dark(d.q) ? "strong" as const : many ? shade(d.q.k) : "soft" as const))], steps: first, read: (j) => { const d = dots[j - pts.length]; if (d) return behind!.read(d.q.i, dark(d.q) ? "strong" : many ? shade(d.q.k) : "soft"); const q = pts[j]!, l = lines.find((v) => v.k === q.k)!, when = lab.all[steps.indexOf(q.x)]!; return { title: text(q, q.k, true), rows: [{ ...(many ? { shade: shade(q.k) as Shade } : {}), text: [behind ? cap(behind.word.replace(/s$/, "")) : "", l.name, xc.type === "date" || (xc.levels && !/^[\d.,]+$/.test(when)) ? when : `${short(g.name(r.x!))} ${unit(when, xc.unit && !short(g.name(r.x!)).toLowerCase().includes(xc.unit.toLowerCase()) && !lab.years ? xc.unit : undefined)}`].filter(Boolean).join(", ") }] }; } }; };
     if (!s.words) { if (px !== null) s.line("guides", `M${r1(px)} ${r1(top)}V${r1(foot)}`, "gx-guide"); s.h = Math.max(s.h, end + 2); hits(); return true; }
 
     if (sign1) s.write("guides", sign1.lines, sign1.x, stripY, sign1.anchor);
     if (laid.length) for (const q of laid.sort((a, b) => a.q.p[0] - b.q.p[0])) s.write(spot.has(q.q.i) ? "finding" : "marks", q.lines, q.end ? q.box.x + q.box.w : q.box.x, q.box.y, q.end ? "end" : "start", { halo: true });
 
-    const ended = (q: (typeof pts)[number]) => endName && !!tags.find((t) => t.k === q.k)?.n && lastOf(lines.find((l) => l.k === q.k)!).i === q.i, plainNote = !withNote && !!words && !twice, loose: string[] = [], near = { near: 4, far: s.phone ? 60 : 76, pad: 4 }, wrapN = (m: number, t = words) => wrap(t, m, s.tag, "r", s.m).map((w) => ({ text: w })), away = (q: (typeof pts)[number]): [number, number] => [0, peak(pts, q) * (r.flip ? -1 : 1) >= 0 ? -1 : 1];
+    const ended = (q: (typeof pts)[number]) => endName && !!tags.find((t) => t.k === q.k)?.n && lastOf(lines.find((l) => l.k === q.k)!).i === q.i, plainNote = !withNote && !!words && !twice, loose: string[] = [], near = { near: 4, far: s.phone ? 60 : 76, pad: 4 }, wrapN = (m: number, t = words) => wrap(t, m, s.tag, "r", s.m).map((w) => ({ text: w })), away = (q: (typeof pts)[number]): [number, number] => (col0 && q.x === steps[0] ? [-1, 0] : [0, peak(pts, q) * (r.flip ? -1 : 1) >= 0 ? -1 : 1]);
     let said = withNote || !words || twice, writeNames = () => {}, low = 0;
     /** Beside its point, with a short line that crosses nothing, or crosses only a limit where there is no other way. */
     const beside = (v: Line[][], q: { p: Pt }, o: Parameters<Scene["callout"]>[4]) => s.callout("finding", v, { x: q.p[0], y: q.p[1], r: ring }, box, { ...o, strict: true }) ?? s.callout("finding", v, { x: q.p[0], y: q.p[1], r: ring }, box, { ...o, strict: "guides" });
@@ -145,15 +153,15 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     if (!printed) for (const q of H.filter((h) => !ended(h)).sort((a, b) => Number(b.i === noteAt?.i) - Number(a.i === noteAt?.i)).slice(0, 5)) {
       const t = text(q, q.k), num: Line = { text: t, size: big, weight: "f" }, mine = plainNote && q.i === noteAt?.i, light = mine ? lighter(words, t) : words, has = mine && light === words && saysNumber(words, q.v, t);
       if (mine) { const v = [s.phone ? 130 : 190, s.phone ? 180 : 270, s.phone ? 100 : 130].map((m) => [...(has ? [] : [num]), ...wrapN(m, light)]); if (beside(v, q, { ...near, far: s.phone ? 70 : 110, prefer: away(q) })) { said = true; continue; } if (!s.last) { s.want = 20; s.asks++; } }
-      if (!beside([[num]], q, { ...near, prefer: away(q) }) && !(s.last && s.callout("finding", [[num]], { x: q.p[0], y: q.p[1], r: ring }, box, { near: 4, far: 120, prefer: away(q) }))) { if (!s.last) { s.want = 20; s.asks++; } else if (!(mine && has)) loose.push(`${lineOf(q.i).name ? `${lineOf(q.i).name}, ` : ""}${lab.say(q.x)}: ${t}`); }
+      if (!beside([[num]], q, { ...near, prefer: away(q) }) && !(s.last && s.callout("finding", [[num]], { x: q.p[0], y: q.p[1], r: ring }, box, { near: 4, far: 120, prefer: away(q) }))) { if (!s.last) { s.want = 20; s.asks++; } else if (!(mine && has)) loose.push(`${lineOf(q.i).name ? `${lineOf(q.i).name}, ` : ""}${lab.say(q.x)}: ${text(q, q.k, true)}`); }
     }
-    for (const q of meanAt) if (!(endName && steps[q.j] === last)) s.callout("finding", [[{ text: q.t, size: big, weight: "f" }]], { x: mids[q.j]![0], y: mids[q.j]![1], r: ring }, box, { near: 5, far: 120, must: true, prefer: [0, -1] });
+    for (const q of meanAt) if (!(endName && steps[q.j] === last)) s.callout("finding", [[{ text: q.t, size: big, weight: "f" }]], { x: mids[q.j]![0], y: mids[q.j]![1], r: ring }, box, { near: 5, far: 120, must: true, prefer: col0 && !q.j ? [-1, 0] : [0, -1] });
     // The note, where its point has its number at the line's end or printed already.
     const printed1 = noteAt ? lighter(words, text(noteAt, lineOf(noteAt.i).k)) : words; if (!said) { const q = noteAt ? at1(noteAt.i) : undefined, to = q ?? (overall ? { p: mids.at(-1)! } : undefined), v = [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 100 : 130].map((m) => wrapN(m, printed1)); if (to && beside(v, to, { ...near, near: 6, far: s.phone ? 70 : 120, prefer: q ? away(q) : [0, -1] })) said = true; else if (to && !s.last) { s.want = 20; s.asks++; } }
     writeNames(); s.h = Math.max(s.h, low + 4);
     // The other averages of the line the finding is about, as long as every one of them finds a clear place.
     if (behind) {
-      const rest = pts.filter((q) => (!many || leads.includes(q.k) || (!leads.length && lines.length < 3)) && !spot.has(q.i) && !ended(q)), was = s.room.held.length, put = rest.length <= (s.phone ? 6 : 10) ? rest.map((q) => { const l: Line[] = [{ text: text(q, q.k, true), size: s.phone ? 13 : 14, weight: "b" }], b = s.room.place([s.size(l)], { x: q.p[0], y: q.p[1], r: alone ? 5 : rad }, { ...box, x: left + 1, w: s.w - EDGE - left - 1 }, { near: 3, far: 30, pad: 3, clean: true, strict: true, prefer: away(q) }); if (b) s.room.hold(b, "label"); return b && { l, b }; }) : [];
+      const rest = pts.filter((q) => (!many || leads.includes(q.k) || (!leads.length && lines.length < 3)) && !spot.has(q.i) && !ended(q)), was = s.room.held.length, put = rest.length <= (s.phone ? 6 : 10) ? rest.map((q) => { const l: Line[] = [{ text: text(q, q.k), size: s.phone ? 13 : 14, weight: "b" }], b = s.room.place([s.size(l)], { x: q.p[0], y: q.p[1], r: alone ? 5 : rad }, { ...box, x: left + 1, w: s.w - EDGE - left - 1 }, { near: 3, far: 30, pad: 3, clean: true, strict: true, prefer: away(q) }); if (b) s.room.hold(b, "label"); return b && { l, b }; }) : [];
       s.room.held.length = was; if (put.length && put.every((q) => !!q)) for (const q of put) s.write("guides", q!.l, q!.b.x, q!.b.y, "start", { halo: true });
     }
     if (levels.length && !endName && g.limit()) s.lineName(g.limit(), seg([left, flats.at(-1)!], [right, flats.at(-1)!]), box);
@@ -306,9 +314,9 @@ export function points(s: Scene, g: Graph) {
     // The points picked out are named first with their number, and the note under the one it is about. The rest take what room is left; a press names any of them.
     const ord = rows.map((i, k) => ({ i, k })).sort((a, b) => Number(b.i === noteAt) - Number(a.i === noteAt) || Number(hot.has(b.i)) - Number(hot.has(a.i))), big = BIG(s), toward = (k: number): [number, number] => [P[k]![0] > (left + right) / 2 ? -0.8 : 0.8, -0.2];
     for (const { i, k } of ord.filter((q) => hot.has(q.i)).slice(0, 5)) {
-      const t = g.print(yn, i), head: Line[] = [{ text: t, size: big, weight: "f" }, ...(name(i) ? [{ text: name(i), weight: "b" as const }] : [])], to = { x: P[k]![0], y: P[k]![1], r: rad * 1.15 }, mine = i === noteAt && !said, near = { near: 4, far: s.phone ? 80 : 110, pad: 4, strict: true, prefer: toward(k) };
+      const t = g.print(yn, i, lettered(yc.unit)), head: Line[] = [{ text: t, size: big, weight: "f" }, ...(name(i) ? [{ text: name(i), weight: "b" as const }] : [])], to = { x: P[k]![0], y: P[k]![1], r: rad * 1.15 }, mine = i === noteAt && !said, near = { near: 4, far: s.phone ? 80 : 110, pad: 4, strict: true, prefer: toward(k) };
       if (mine && s.callout("finding", [s.phone ? 140 : 210, s.phone ? 190 : 300, s.phone ? 105 : 140].map((m) => [...(saysNumber(words, Y[i]!, t) ? head.slice(1) : head), ...wrap(words, m, s.tag, "r", s.m).map((w) => ({ text: w }))]), to, box, near)) { said = true; continue; }
-      if (mine && !s.last) { s.want = 20; s.asks++; } if (!s.callout("finding", [head], to, box, near) && !s.callout("finding", [head], to, box, { near: 4, far: 200, must: true, prefer: toward(k), say: `${name(i) ? `${name(i)}: ` : ""}${t}` })) continue;
+      if (mine && !s.last) { s.want = 20; s.asks++; } if (!s.callout("finding", [head], to, box, near) && !s.callout("finding", [head], to, box, { near: 4, far: 200, must: true, prefer: toward(k), say: `${name(i) ? `${name(i)}: ` : ""}${g.print(yn, i)}` })) continue;
     }
     if (!said) { const k = rows.indexOf(noteAt); if (k >= 0 && !hot.has(noteAt) && s.callout("finding", [s.phone ? 140 : 210, s.phone ? 190 : 300].map((m) => wrap(words, m, s.tag, "r", s.m).map((w) => ({ text: w }))), { x: P[k]![0], y: P[k]![1], r: rad }, box, { near: 5, far: 110, pad: 4, strict: true, prefer: toward(k) })) said = true; else if (k < 0 && !s.phone && hot.size) said = !!s.callout("finding", [wrap(words, 210, s.tag, "r", s.m).map((w) => ({ text: w }))], { x: P[rows.findIndex((i) => hot.has(i))]![0], y: P[rows.findIndex((i) => hot.has(i))]![1], r: rad }, box, { near: 8, far: 110, strict: true }); }
     if (levels.length && g.limit()) s.lineName(g.limit(), seg([left, y(levels.at(-1)!)], [right, y(levels.at(-1)!)]), box);

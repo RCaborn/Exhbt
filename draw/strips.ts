@@ -138,7 +138,7 @@ export function strips(s: Scene, g: Graph) {
     const v = middles[k]; if (v === undefined || (q.is.length === 1 && !printed[k])) return;
     const text = large.has(k) && same(k) ? note!.big! : printed[k]!, px = x(v), h = text ? reach[k]! + 5 : reach[k]! * 0.6 + 3, size = large.has(k) ? big : s.tag, weight = large.has(k) ? "f" as const : "b" as const;
     s.line("guides", `M${r1(px)} ${r1(base[k]! - h)}V${r1(base[k]! + h - 3)}`, `gx-mean${text ? "" : " gx-faded"}`);
-    for (let j = 0; j < 8; j++) s.room.hold({ x: px - 1, y: base[k]! - h + (j * 2 * h) / 8, w: 2, h: (2 * h) / 8 }, "line");
+    s.room.line([px, base[k]! - h], [px, base[k]! + h - 3], 1);
     if (!text) return;
     const w = s.m(text, size, weight) + 1;
     // A printed middle steps aside for the guide, so no line runs through a number.
@@ -166,7 +166,7 @@ export function strips(s: Scene, g: Graph) {
       const pts = target.map(at), h = heart(pts), face = lane >= 0 && s.head ? 1 : -1, open = pts.filter((p) => !pts.some((q) => q !== p && Math.abs(q[0] - p[0]) < 2.6 * bold && (q[1] - p[1]) * face > 0.5));
       const c = tail ? far.map(at).reduce((p, q) => (q[1] < p[1] - 0.5 ? q : p)) : target.length > 3 && open.length ? open.reduce((p, q) => (Math.abs(q[0] - h[0]) < Math.abs(p[0] - h[0]) ? q : p)) : h;
       if (target.length <= 3 && !named) for (const i of target) { const [a, b] = at(i); s.ring("finding", a, b, bold + 3.2); s.room.hold({ x: a - bold - 4, y: b - bold - 4, w: 2 * bold + 8, h: 2 * bold + 8 }, "mark"); }
-      if (named) after = noteWords1(note); else s.callout("finding", [s.noteLines(note, max), s.noteLines(note, max * 0.7), s.noteLines(note, max * 1.6)], { x: c[0], y: c[1], r: target.length <= 3 ? bold + 4.5 : bold + 1 }, plot, { must: true, far: 330, near: 8, pad: 8 });
+      if (named) after = noteWords1(note); else s.tell((m, small) => s.noteLines(note, m, small), max, { x: c[0], y: c[1], r: target.length <= 3 ? bold + 4.5 : bold + 1 }, plot);
     }
   }
   // Names for the picked-out rows of a time line, then its first and last.

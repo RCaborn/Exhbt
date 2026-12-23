@@ -32,7 +32,8 @@ export function spreads(s: Scene, g: Graph) {
     const p = mids(k), on = on1[k] ? "groups" : "marks", c = `gx-s-${on1[k] ? "strong" : "deep"}`;
     s.line(on, p.filter((q) => q[1] < foot - 0.4).map(([a, b]) => `M${r1(a)} ${r1(foot)}V${r1(b)}`).join(""), `gx-hair gx-s-${on1[k] ? "strong" : "soft"} gx-faded`);
     s.line(on, `M${p.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}`, `gx-run ${c}${k === 1 && last === 2 ? " gx-dots" : ""}`);
-    for (const [a, b] of p.flatMap((q, j) => (j ? seg(p[j - 1], q, 5) : [q]))) { if (b < foot - 3) s.room.hold({ x: a - 1.5, y: b - 1.5, w: 3, h: 3 }, "line"); for (let q = b; q < foot; q += 8) s.room.dot(a, q, 1.5); }
+    p.forEach((q, j) => { if (j && Math.min(q[1], p[j - 1]![1]) < foot - 3) s.room.line(p[j - 1]!, q, 1.5); });
+    for (const [a, b] of p.flatMap((q, j) => (j ? seg(p[j - 1], q, 5) : [q]))) for (let q = b; q < foot; q += 8) s.room.dot(a, q, 1.5);
   });
   // Every row, one fine dot each, scattered across its set's band so none hides another.
   const band = s.phone ? 28 : 34; let ry = foot + 10;
@@ -64,20 +65,20 @@ export function spreads(s: Scene, g: Graph) {
     const k95 = mark!.kind === "p95" || pair[0]!.kind === "p95", avg = pair[0]!.kind === "mean"; if (k95 || avg) s.said.push(k95 ? `Each tall line has 95% of its ${g.many()} to the left` : "The tall lines are averages");
     const a = x(ends[0]!), b = x(ends[last]!), yy = top + high * 0.3, dir = Math.sign(b - a) || 1;
     s.line("finding", [...new Set(ends.map((v) => x(v!)))].map((v) => `M${r1(v)} ${r1(foot)}V${r1(yy)}`).join(""), "gx-mean");
-    for (const v of ends.map((q) => x(q!))) for (const [p, q] of seg([v, yy], [v, foot], 30)) s.room.hold({ x: p - 1, y: q - 3, w: 2, h: 6 }, "line");
+    for (const v of ends.map((q) => x(q!))) s.room.line([v, yy], [v, foot], 1);
     s.line("finding", `M${r1(a)} ${r1(yy)}H${r1(b)}M${r1(b - dir * 8)} ${r1(yy - 5)}L${r1(b)} ${r1(yy)}L${r1(b - dir * 8)} ${r1(yy + 5)}`, "gx-arrow");
     const size = BIG(s), wa = s.m(pair[0]!.text, size, "f"), wb = s.m(pair[last]!.text, size, "f"), ly = yy - size * 1.24 - 5;
     // A number is moved along until no median's line runs through it, as long as it still stands over its own.
     const off = (own: number, w: number, at: number) => { for (const v of meds.map(x)) if (Math.abs(v - own) > 6 && Math.abs(v - at) < w / 2 + 5) { const to = v < own ? v + w / 2 + 6 : v - w / 2 - 6; if (Math.abs(to - own) <= w / 2 && to - w / 2 >= 0 && to + w / 2 <= s.w && !(near && Math.sign(to - at) === Math.sign((own === a ? b : a) - own))) return to; } return at; };
     const near = Math.abs(a - b) < (wa + wb) / 2 + 12, ax = off(a, wa, Math.min(s.w - wa / 2, Math.max(wa / 2, a + (near ? -dir * ((wa + wb) / 2 + 12 - Math.abs(a - b)) / 2 : 0)))), bx = off(b, wb, Math.min(s.w - wb / 2, Math.max(wb / 2, b + (near ? dir * ((wa + wb) / 2 + 12 - Math.abs(a - b)) / 2 : 0))));
     s.write("finding", [{ text: pair[0]!.text, size, weight: "f" }], ax, ly, "middle", { halo: true }); s.write("finding", [{ text: pair[last]!.text, size, weight: "f" }], bx, ly, "middle", { halo: true });
-    s.room.hold({ x: Math.min(a, b), y: yy - 2, w: Math.abs(a - b), h: 4 }, "line");
+    s.room.line([a, yy], [b, yy], 2);
     // The one between them has its number too, under the arrow and beside its own line.
     for (let k = 1; k < last; k++) { const v = x(ends[k]!), text = pair[k]!.text, w = s.m(text, s.tag, "b") + 1; s.write("finding", [{ text, weight: "b" }], v + 7 + w > s.w - EDGE ? v - 7 : v + 7, yy + 8, v + 7 + w > s.w - EDGE ? "end" : "start", { halo: true }); }
     const said = g.note(), note = said ? [said.big && !pair.some((f) => f!.text === said.big) ? said.big : "", said.text, said.chance].filter(Boolean).join(said.chance ? ". " : " ") : "", mx = (a + b) / 2;
     if (note) { const max = s.phone ? 150 : 230, L = [wrap(note, max, s.tag, "r", s.m).map((text) => ({ text })), wrap(note, max * 0.7, s.tag, "r", s.m).map((text) => ({ text }))]; s.callout("finding", L, { x: mx, y: ly + size * 0.6, r: size * 0.6 }, { ...all, y: 0 }, { must: true, line: false, near: 2, far: 90, prefer: [0, -1] }); }
   }
-  meds.forEach((v, k) => { s.line("guides", `M${r1(x(v))} ${r1(foot)}V${r1(rise[k]!)}`, "gx-guide gx-dots"); for (const [p, q] of seg([x(v), foot], [x(v), rise[k]!], 30)) s.room.hold({ x: p - 1, y: q - 4, w: 2, h: 8 }, "line"); });
+  meds.forEach((v, k) => { s.line("guides", `M${r1(x(v))} ${r1(foot)}V${r1(rise[k]!)}`, "gx-guide gx-dots"); s.room.line([x(v), foot], [x(v), rise[k]!], 1); });
   if (s.words) {
     if (close) s.callout("guides", [[{ text: `Median ${txt(0)}`, weight: "b" }, { text: `then ${txt(last)}` }]], { x: x(meds[0]), y: y(most) - 2, r: 3 }, all, { line: false, near: 5, far: 120, prefer: [-1, 0], must: true, loose: true });
     sets.forEach((q, k) => {
