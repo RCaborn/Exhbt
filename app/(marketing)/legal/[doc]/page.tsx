@@ -419,6 +419,10 @@ const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
             your account&rsquo;s id and lasts a year.
           </li>
           <li>
+            <strong>New names (exhbt_names_told).</strong> Set only if you close the note in the exhbt editor about our
+            new names, so it doesn&rsquo;t come back. It holds your account&rsquo;s id and lasts 90 days.
+          </li>
+          <li>
             <strong>Editor choice, team only (exhbt-editor-own and exhbt-portfolio-own).</strong> Set only for a
             member of the Exhbt team who is logged in, never for anyone else, to remember which editor they chose.
             Each lasts a year.

@@ -21,6 +21,7 @@ import { FirstRun } from "./bar/FirstRun";
 import { Canvas } from "./Canvas";
 import { forgetUnsaved, forgetUnsavedJobs, keepUnsaved, keepUnsavedJobs, type KeptWhy } from "./keep";
 import { watchLeaving } from "./leaving";
+import { NamesNote } from "./NamesNote";
 import { Notices } from "./Notices";
 import { behind, FRESH_MS, hasPending, marginLeft, noteEditor, noteSaved, noteSavedAt, noteSending, registerSender, settledSaves } from "./pending";
 import { jobDraftsOf, jobsProblemOf, sameAsStored } from "./jobs/drafts";
@@ -676,6 +677,7 @@ const Shell = memo(function Shell({
           <UndoKeys />
           <LiveRegion />
           {ready && <Address />}
+          {ready && <NamesNote />}
           {devParam("crash") === "change" && <CrashOnChange />}
         </div>
       </GrowContext>

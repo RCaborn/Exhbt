@@ -34,6 +34,8 @@ test("before the account only the link and the visit are sent, and nothing they 
     // What a page is made of is fetched and tells nobody anything: the document, its scripts, styles, fonts and pictures.
     if (own && r.method() === "GET" && ["document", "script", "stylesheet", "font", "image", "manifest"].includes(r.resourceType())) return;
     bodies.push(`${u.pathname}${u.search} ${r.postData() ?? ""}`);
+    // Next asks for the page itself again when the address changes while an action is on its way: the step they are on, and nothing else.
+    if (own && r.method() === "GET" && u.pathname === "/build" && r.headers().rsc && [...u.searchParams.keys()].every((k) => k === "step" || k === "_rsc")) return;
     if (own && ALLOWED.has(u.pathname) && r.method() === "POST") return;
     if (own && u.pathname === "/build" && r.method() === "POST" && r.headers()["next-action"]) return void emailed++;
     sent.push(`${r.method()} ${r.url()} (${r.resourceType()})`);

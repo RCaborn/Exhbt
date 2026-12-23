@@ -73,8 +73,9 @@ test.describe("What can reach what", () => {
   const filesIn = (dir: string) => (readdirSync(path.join(ROOT, dir), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(dir, f));
 
   test("no public page reads the pass: it would have to be made again for every visitor", () => {
-    const pages = [...filesIn("app/(marketing)"), ...filesIn("app/(portfolio)"), "app/layout.tsx", "app/api/health/route.ts"];
-    expect(pages.length).toBeGreaterThan(20);
+    // Everything but the signed-in pages, the start itself, the routes that serve them and the tests' own pages.
+    const pages = [...filesIn("app").filter((f) => !/^app\/(\(app\)|\(start\)|api|auth|dev)\//.test(f)), "app/api/health/route.ts"];
+    for (const p of ["app/(marketing)/page.tsx", "app/(portfolio)/p/[username]/page.tsx", "app/start/page.tsx", "app/not-found.tsx", "app/layout.tsx", "app/sitemap.ts"]) expect(pages).toContain(p);
     const ways = pages.map((p) => [p, reached(p, "server")] as const).filter(([, from]) => from.has(READS_THE_PASS));
     expect(ways.map(([, from]) => wayTo(from, READS_THE_PASS))).toEqual([]);
   });
