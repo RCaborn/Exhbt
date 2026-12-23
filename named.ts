@@ -6,7 +6,7 @@ import { levelOf } from "./lines";
 import { kindOf, waysOf } from "./ways";
 import type { Said } from "./text";
 import type { Table } from "./table";
-import { squash } from "./num";
+import { plainName, squash } from "./num";
 
 /**
  * What the picture picks out: whatever the title is about, whichever number was sent as the mark. A thing,
@@ -47,6 +47,13 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
     return { f, ...(l.length === 1 ? {} : { strong: who.length > 1 && f?.parts && l.length === 2 && /\bthan\b/i.test(title) ? who[0]! : f?.parts && /\{|\d/.test(title) && l.length === 2 ? l[1]! : "" }) };
   };
 
+  /* Two columns as two lines: the one the title names is the strong one, and neither is when it names both or none. */
+  if (v.form === "time" && !v.by && v.y.length === 2) {
+    const w = v.y.map((n) => [...stems(plainName(n))]), its = v.y.filter((_, k) => w[k]!.some((q) => !w[1 - k]!.includes(q) && stems(title).has(q)));
+    if (its.length === 1) { const own1 = slotsOf(title).map((id) => m.facts.find((q) => q.id === id)).find((q) => q && here.includes(q) && q.cols[0] === its[0]); return { f: mark?.cols[0] === its[0] ? mark : own1 ?? here.filter((f) => f.cols[0] === its[0] && f.kind === "diff").sort((a, b) => creditOf(b) - creditOf(a) || b.pull - a.pull)[0] ?? here.find((f) => f.cols[0] === its[0] && f.kind === "value") }; }
+    if (!slotsOf(title).length) return { strong: "" };
+  }
+
   /* A number in the title, by its slot or typed out. */
   const said = [...slotsOf(title).map((id) => m.facts.find((q) => q.id === id) ?? m.sid(id)), ...typedIn(m, title)].filter((q): q is F | Said => !!q), own: F[] = [];
   for (const q of said) {
@@ -62,7 +69,7 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
     if (mark && !v.small && (colOf(t, mark.over)?.spans && own.every((f) => f.conds.some((c) => c.col === mark.over)) || own.length > 1 && ["slope", "link", "fit"].includes(mark.kind) && !own.some((f) => ["slope", "link", "fit"].includes(f.kind)))) return strongOf(mark);
     // Two readings of one line, or two groups, are the gap between them.
     if (mark && !v.small && own.includes(mark)) return strongOf(mark);
-    const gap = own.length > 1 && !own.some((f) => f.parts) ? here.find((f) => f.kind === "diff" && f.parts?.every((p) => own.includes(p))) : undefined; if (gap) return v.small ? { f: gap } : strongOf(gap);
+    const gap = own.length > 1 && !own.some((f) => f.parts) ? here.find((f) => f.kind === "diff" && f.parts?.every((p) => own.includes(p))) ?? (own.length === 2 && own[0]!.cols[0] === own[1]!.cols[0] ? here.find((f) => f.kind === "diff" && f.cols[0] === own[0]!.cols[0] && f.parts?.length === 2 && f.parts.every((p) => p.kind === "value") && own.every((o) => f.parts!.some((p) => p.value === o.value))) : undefined) : undefined; if (gap) return v.small ? { f: gap } : strongOf(gap);
     const keep = mark && own.some((f) => related(f, mark)) ? mark : own[0]!;
     return v.small ? { f: keep } : strongOf(keep);
   }
@@ -78,13 +85,15 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
   }
 
   /* "Four of five went up": those four. */
-  const n = v.small === "pair" ? here.find((f) => f.kind === "count" && f.conds.length === 1 && f.cols[0] === gapCol(t, v) && moves(title, colOf(t, v.y[0])?.unit).some((w) => (f.conds[0]!.op.startsWith(">") ? 1 : -1) === w.way) && f.value < (f.of ?? 0)) : undefined; if (n && SOME.test(title)) return { f: n };
+  const n = v.small === "pair" ? here.find((f) => f.kind === "count" && f.conds.length === 1 && f.cols[0] === gapCol(t, v) && moves(title, colOf(t, v.y[0])?.unit).some((w) => !(w.at === 0 && /^\w+ing\b/i.test(title)) && (f.conds[0]!.op.startsWith(">") ? 1 : -1) * (gapCol(t, v)!.startsWith(plainName(v.y[0]!)) ? -1 : 1) === w.way) && f.value < (f.of ?? 0)) : undefined; if (n && SOME.test(title)) return { f: n };
 
   /* No name and no number. What the whole picture shows still stands; one row or one group picked out doesn't. */
   if (!mark) return { strong: thing ? "" : undefined };
   const noted = slotsOf(note).map((id) => m.facts.find((q) => q.id === id)).find((q) => q && (here.includes(q) || q === mark));
   const unit = colOf(t, v.y[0])?.unit, ways = [...moves(title, unit), ...waysOf(title, kindOf(unit, v.y[0]))].length > 0, single = ["value", "min", "max", "past"].includes(mark.kind);
   if (single) {
+    // "Two of five are louder than the limit", "the tower and the desk fan": the line on the graph parts them, and no single one is the finding.
+    if (who.length > 1 || (SOME.test(title) && !/\b(?:one|only)\b/i.test(title))) return {};
     if (ENDS.test(title) || BUT.test(title) || onLine(m, v, mark, title)) return { f: mark };
     // The note names a number: its own mark is the reason one is picked out.
     const f = noted; return f ? { f: related(f, mark) ? mark : f } : { strong: thing ? "" : undefined };

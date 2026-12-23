@@ -22,7 +22,7 @@ export function levelOf(m: Material, v: View, mark?: F): Level | null {
   const changes = !!y?.num && y.type === "number" && (low < 0 || (m.pairs.get(t.id) ?? []).some((p) => p.diff === y.name) || / change$/.test(y.name));
   const aim = m.said.filter((s) => y && y.type === "number" && isAimOf(s, y.unit ? "" : plainName(y.name), y.unit) && (s.weight > 0.8 || namedAim(s)) && (!isLeast(s) || changes)).sort((a, b) => strength(b) - strength(a))[0], side = aim && changes && aim.value > 0 && isLeast(aim) ? (top <= 0 ? "below" as const : low < 0 ? "both" as const : undefined) : undefined;
   if (aim && y?.num && ["marks", "cloud", "time"].includes(v.form) && (inReach(rows, y, aim.value) || (side && inReach(rows, y, -aim.value)))) {
-    const n = `${!aim.unit && y?.name ? `${plainName(y.name)} ` : ""}${!v.small && /^[a-z]/i.test(aim.unit ?? "") ? aim.text : withUnit(aim.text.replace(/^[£$€]/, ""), aim.unit)}${side === "both" ? " either way" : ""}`;
+    const n = `${!aim.unit && y?.name ? `${plainName(y.name)} ` : ""}${!v.small && /^[a-z]/i.test(aim.unit ?? "") ? aim.text : withUnit(aim.text.replace(/^[£$€]|%$/g, ""), aim.unit)}${side === "both" ? " either way" : ""}`;
     return { ...(side ? { side } : {}), kind: "aim", axis: strips ? "x" : "y", value: aim.value, key: `aim|${aim.value}`, text: n, place: n, name: `${aimName(aim)} ${n}`, said: aim, from: aim.where.find((w) => /design|target|limit|accept|goal|pass|standard/i.test(w.text)) ?? aim.where[0] };
   }
   const stage = v.stage ? colOf(t, v.stage) : x && x.type !== "group" ? stageOf(t, x, visible(m, v), mark) : undefined;

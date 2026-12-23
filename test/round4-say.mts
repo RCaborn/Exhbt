@@ -86,7 +86,7 @@ is("a comparison with a place on the axis can be seen", !unseen("than the shady 
 }
 {
   const m = await read("# Buses on time\n\nThe council sets a target of 90% on time.\n\n## Result\n\nOnly route 4 met the target.\n", "Route,On time (%)\nRoute 1,71\nRoute 2,84\nRoute 3,66\nRoute 4,93\nRoute 5,79\nRoute 6,88\n"), a = ask(m, { y: ["On time (%)"], by: "Route", title: "Only route 4 met the target", names: ["On time, %", "Route", "route"] });
-  is("a target that is a percentage is drawn", a.r?.guide?.kind === "level" && a.html[0]!.includes("90%"), JSON.stringify(a.r?.guide)); is("and the title that rests on it is kept", a.kept, a.why);
+  is("a target that is a percentage is drawn", a.r?.guide?.kind === "level" && a.html[0]!.includes("90%") && !a.html[0]!.includes("%%"), JSON.stringify(a.r?.guide)); is("and the title that rests on it is kept", a.kept, a.why);
 }
 
 /* ---------------- true titles kept, false ones refused ---------------- */
@@ -115,6 +115,15 @@ for (const [id, report, csv, base, yes, no] of TITLES4) {
   const m = await read(report, csv);
   for (const t of yes) { const q = ask(m, { ...base, title: t }); is(`${id}, kept: ${t}`, q.kept, q.why); }
   for (const t of no) { const q = ask(m, { ...base, title: t }); is(`${id}, refused: ${t}`, !q.kept, q.why); }
+}
+
+/* What those same titles pick out, whatever wasn't marked. */
+{
+  const PICKS: [string, string, RegExp | null, string?][] = [
+    ["libraries", "Dropping fines brought more books back at five of six libraries", /With fines below Without fines/], ["libraries", "Eddy library improved the most", /Eddy/], ["noise", "Tower and desk fans break the limit", null], ["noise", "The clip fan is the quietest", /Clip/],
+    ["rent", "Rent rose from £420 to £870", /2023 against 2003/], ["trains", "Delays on the coast line halved in six months", /Coast/], ["trains", "The coast line overtook the valley line for punctuality", null, ""], ["glue", "Wood glue held firmer than superglue", /Wood glue/, "Wood glue"],
+  ];
+  for (const [id, title, mark, strong] of PICKS) { const [, report, csv, base] = TITLES4.find((q) => q[0] === id)!, q = ask(await read(report, csv), { ...base, title }); is(`${id}: "${title}" picks out ${mark ?? "nothing"}`, mark ? mark.test(q.mark) : !q.r?.mark, q.why); if (strong !== undefined) is(`${id}: and the strong one is "${strong}"`, q.r?.strong === strong, String(q.r?.strong)); }
 }
 
 /* ---------------- labels ---------------- */

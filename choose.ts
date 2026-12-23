@@ -375,7 +375,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   const recipe: Recipe = {
     v: 1, form: v.form, ...(v.small ? { small: v.small } : {}), table: v.table, ...(v.x ? { x: x!.name } : {}), y: ys.map((c) => c.name), ...(by ? { by: by.name } : {}), names, title,
     ...(note ? { note } : {}), ...(o.words?.tested ? { tested: o.words.tested } : {}),
-    ...(mark ? { mark: mark.id } : o.statedMark ? { mark: o.ids(o.statedMark) } : {}), ...(o.strong !== undefined && (v.by || v.form === "shares") ? { strong: o.strong } : {}), ...(steps ? { steps } : {}), ...(centre ? { centre } : {}), ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}),
+    ...(mark ? { mark: mark.id } : o.statedMark ? { mark: o.ids(o.statedMark) } : {}), ...(o.strong !== undefined && (v.by || v.form === "shares" || v.y.length > 1) ? { strong: o.strong } : {}), ...(steps ? { steps } : {}), ...(centre ? { centre } : {}), ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}),
     ...(only ? { only } : {}), minis, facts, stated: [...statedUsed].slice(0, PLOT_LIMITS.facts).map(([id, s]) => statedOf(id, s)), ...(guide ? { guide } : {}), ...(log.length ? { log } : {}), ...(window ? { window } : {}), from: t.from,
     ...(rows.length < of ? { thin: { shown: rows.length, of, how: "even" as const } } : {}),
     data: rows.length <= PLOT_LIMITS.inlineRows ? { in: data } : { file: "", rows: rows.length }, origin: o.origin, misses: o.misses ?? [],
