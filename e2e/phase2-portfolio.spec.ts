@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
 import { chartsOf, findingsOf, LIMITS, safeHref, suggestionsFor, text, validateForPublish, wordCount, type ExhbtDoc, type RichText } from "../lib/exhbt/blocks";
 import { sampleDocs } from "../lib/exhbt/sample";
-import { APP_HOST, MARKETING_HOST, appRootRedirectUrl, canonicalRedirectUrl, parseHost, requestOrigin, toolRedirectUrl, usernameClaimProblem, usernameProblem } from "../lib/hosts";
+import { APP_HOST, MARKETING_HOST, appRootRedirectUrl, canonicalRedirectUrl, otherHostUrl, parseHost, requestOrigin, toolRedirectUrl, usernameClaimProblem, usernameProblem } from "../lib/hosts";
 import { canCreateExhbt, canMakeJobLinks, canPublish, visibleOnPortfolio } from "../lib/plan-rules";
 import type { ExhbtRecord } from "../lib/store";
 
@@ -157,6 +157,35 @@ test.describe("Hosts", () => {
 
     const home = await request.get("/", { headers: { host: "app.exhbt.co.uk" }, maxRedirects: 0 });
     expect(home.status()).toBe(200);
+  });
+
+  test("a link pressed in the browser goes where those two would send it, and Next opens every other", () => {
+    const www = `https://${MARKETING_HOST}`;
+    const app = `https://${APP_HOST}`;
+    const press = (page: string, href: string) => otherHostUrl(new URL(page), href);
+    expect(press(`${www}/`, "/login")).toBe(`${app}/login`);
+    expect(press(`${www}/pricing`, "/roadmap/new?role=analyst#cv")).toBe(`${app}/roadmap/new?role=analyst#cv`);
+    expect(press(`${www}/pricing`, `${www}/account/billing`)).toBe(`${app}/account/billing`);
+    expect(press(`${app}/login`, "/")).toBe(`${www}/`);
+    // A page this host has, another site, and the hosts that serve everything.
+    for (const [page, href] of [
+      [`${www}/`, "/pricing"],
+      [`${www}/`, "/"],
+      [`${www}/pricing`, "#max"],
+      [`${app}/exhbts`, "/portfolio"],
+      [`${app}/login`, "/legal/privacy"],
+      [`${app}/login`, "#main"],
+      [`${www}/`, "https://www.linkedin.com/login"],
+      [`${www}/`, `${app}/login`],
+      [`${www}/`, "mailto:hello@exhbt.co.uk"],
+      [`${www}/`, "http://["],
+      ["https://amara.exhbt.co.uk/", "/login"],
+      ["http://localhost:3200/", "/login"],
+      ["https://something.workers.dev/", "/login"],
+      ["https://something.workers.dev/login", "/"],
+    ] as const) {
+      expect(press(page, href), `${href} on ${page}`).toBeNull();
+    }
   });
 
   test("the move to the app host is off by default, so www keeps its sign-in", async ({ request }) => {

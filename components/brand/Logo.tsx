@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink } from "@/components/site/SiteLink";
 
 /**
  * The exhbt mark (brand kit v1, the Frame route): viewfinder brackets put one piece of work
@@ -57,9 +57,9 @@ export function Logo({
   );
   const cls = `inline-flex items-center ${s.gap} ${s.text} font-[family-name:var(--font-brand)] leading-none font-semibold tracking-[-0.04em] ${className}`;
   return href ? (
-    <Link href={href} className={cls} aria-label="Exhbt home">
+    <SiteLink href={href} className={cls} aria-label="Exhbt home">
       {body}
-    </Link>
+    </SiteLink>
   ) : (
     <span className={cls}>{body}</span>
   );

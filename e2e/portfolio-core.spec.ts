@@ -319,6 +319,32 @@ test.describe("The crash fallback", () => {
     expect(await valueAt(page, "profile.name")).toBe("Zadie Example");
   });
 
+  // One of the kit's late parts, cut off as the person leaves, fails the editor the same way (exhbt-editor/leaving.ts).
+  test("a throw as the person leaves takes them nowhere else: the page they asked for comes, however late", async ({ page }) => {
+    const f = fresh(FULL, "crashl");
+    await openEditor(page, f, { query: "?crash=change" });
+    const navigated: string[] = [];
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) navigated.push(new URL(frame.url()).pathname + new URL(frame.url()).search);
+    });
+    // The page they asked for is six seconds on its way, longer than the fallback waits for the newest words to be sent.
+    await page.route(/\/pricing$/, async (route) => {
+      if (route.request().resourceType() !== "document") return route.continue();
+      await new Promise((done) => setTimeout(done, 6000));
+      await route.continue();
+    });
+    const failed = page.waitForEvent("console", (m) => m.text().includes("The portfolio editor failed"));
+    await textbox(page, "profile.name").click();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.evaluate(() => {
+      setTimeout(() => document.execCommand("insertText", false, "Zadie Example"), 500);
+      window.location.assign("/pricing");
+    });
+    await failed;
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Pricing");
+    expect(navigated).toEqual(["/pricing"]);
+  });
+
   test("a throw while the editor draws opens the step builder", async ({ page }) => {
     const f = fresh(SPARSE, "crashr");
     await openEditor(page, f, { query: "?crash=render&step=look", wait: false });
