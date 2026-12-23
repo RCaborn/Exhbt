@@ -54,7 +54,7 @@ export class Room {
    * The best clear spot for a box of `w` by `h` near `to`, with the point its line should end on. The line that joins them crosses
    * no other line but a limit's, and not that either with `strict`: a place that would need it to is no place.
    */
-  place(sizes: { w: number; h: number }[], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; clean?: boolean; /** The most marks the words may lie over: a picked-out one counts as six. */ most?: number; pad?: number; /** Its line crosses nothing at all, and its words keep well clear of every line. With "guides" the line may cross a limit. */ strict?: boolean | "guides" } = {}): (Box & { size: number; from: [number, number]; end: [number, number]; long: number }) | null {
+  place(sizes: { w: number; h: number }[], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; clean?: boolean; /** The most marks the words may lie over: a picked-out one counts as six. */ most?: number; pad?: number; /** Its line crosses nothing at all, and its words keep well clear of every line. With "guides" the line may cross a limit. */ strict?: boolean | "guides"; /** Other marks these words could be read as: a place nearer to one of them than to its own is no place. */ others?: readonly (readonly [number, number])[] } = {}): (Box & { size: number; from: [number, number]; end: [number, number]; long: number }) | null {
     let best: (Box & { size: number; from: [number, number]; end: [number, number]; long: number }) | null = null, cost = Infinity;
     const gaps = [0, 6, 14, 24, 36, 52, 72, 96, 124, 156, 192, 232, 280, 330].map((g) => g + (o.near ?? 6)).filter((g) => g <= (o.far ?? 240)), lines = this.held.filter((h) => h.kind === "line"), solid = this.held.filter((h) => h.kind !== "line" && !(to.x >= h.x - 1 && to.x <= h.x + h.w + 1 && to.y >= h.y - 1 && to.y <= h.y + h.h + 1));
     sizes.forEach((s, size) => {
@@ -72,6 +72,8 @@ export class Room {
         if (to.y > y && to.y < y + s.h) from[0] = to.x < x ? x - 5 : x + s.w + 5; else from[0] = Math.max(x + 6, Math.min(x + s.w - 6, to.x));
         const dx = to.x - from[0], dy = to.y - from[1], long = Math.hypot(dx, dy), end: [number, number] = [to.x - (dx / (long || 1)) * to.r, to.y - (dy / (long || 1)) * to.r];
         const drawn = long - to.r; let c = own + over * 9; if (c >= cost) continue;
+        // With no line to say whose they are, words belong to the mark they stand nearest to.
+        if (o.others?.length && !(o.line && drawn > 9)) { const away = (px: number, py: number) => Math.hypot(Math.max(x - px, 0, px - x - s.w), Math.max(y - py, 0, py - y - s.h)), mine = away(to.x, to.y); if (o.others.some(([px, py]) => away(px, py) < mine + 5)) continue; }
         if (o.line && drawn > 9) {
           if (solid.some((h) => cuts(from[0], from[1], end[0], end[1], { x: h.x - 2, y: h.y - 2, w: h.w + 4, h: h.h + 4 }))) continue;
           const run = [from[0], from[1], end[0], end[1]] as const, crossed = lines.filter((h) => (h.ends ? meet(run, h.ends) : cuts(...run, h))); if (crossed.some((h) => !h.guide || o.strict === true)) continue;

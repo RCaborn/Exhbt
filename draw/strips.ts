@@ -5,7 +5,7 @@ import type { Box } from "./place";
 import { footAxis, heart, order, tickSize } from "./plane";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, startsAt } from "./scale";
 import { LEAD, type Graph, type Line, type Note, type Scene, type Shade } from "./scene";
-import { cell, dateShow, lineIs, number, reads, twoTimes, unit, wrap } from "./text";
+import { cell, dateShow, lettered, lineIs, number, reads, twoTimes, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const places2 = (t: string) => /\.(\d+)/.exec(t)?.[1].length ?? 0;
@@ -55,7 +55,7 @@ export function strips(s: Scene, g: Graph) {
   else if (r.form === "nothing" && pct) { [lo] = nice(lo < 35 ? 0 : lo, hi, nx); hi = Math.max(hi, 100); }
   else { for (const v of g.lines()) { lo = Math.min(lo, v); hi = Math.max(hi, v); } // A graph of changes shows where no change is, unless that is far off.
     if (/ minus /.test(vn)) { if (hi < 0 && -hi < hi - lo) hi = 0; if (lo > 0 && lo < hi - lo) lo = 0; } [lo, hi] = nice(lo > 0 && lo < hi * 0.35 ? 0 : lo, hi, nx); }
-  if (!show && !log && lo > 0) s.said.push(startsAt(short(g.name(vn)), lo, ticks(lo, hi, nx), (t) => unit(t, /^[a-z]/i.test(vc.unit ?? "") ? undefined : vc.unit)));
+  if (!show && !log && lo > 0) s.said.push(startsAt(short(g.name(vn)), lo, ticks(lo, hi, nx), (t) => unit(t, lettered(vc.unit) ? undefined : vc.unit)));
   if (log) s.said.push("The scale is logarithmic");
   const edge = s.phone ? 8 : 12, left = side ? nameW : edge, right = s.w - edge, x = scale(lo, hi, left, right, log);
 
@@ -79,7 +79,7 @@ export function strips(s: Scene, g: Graph) {
   const kind = slow ? "p95" : useMean ? "mean" : "median", known = sets.map((q, k) => ends?.[k] ?? r.facts.find((q2) => q2.kind === kind && q2.cols[0] === vn && (by ? g.group(q2.where) === q.k : !q2.where)));
   const middles = sets.map((_, k) => (slow || ends?.[k] ? known[k]?.value : centre(own[k]!))), have = middles.filter((v): v is number => v !== undefined), told = known.map((f) => f?.text), whole = Math.max(...have.map(Math.abs)) >= 100 ? 0 : Math.max(0, ...told.map((t) => (t ? places2(t) : 0)), told.some(Boolean) ? 0 : reads(have, vc.dp ?? 0));
   // Beside two rows or more the scale names the unit once.
-  const bare = sets.length > 1 && /^[a-z]/i.test(vc.unit ?? "") ? new RegExp(`\\s?${vc.unit!.replace(/[^\w]/g, "\\$&")}$`) : /$^/;
+  const bare = sets.length > 1 && lettered(vc.unit) ? new RegExp(`\\s?${vc.unit!.replace(/[^\w]/g, "\\$&")}$`) : /$^/;
   const printed = middles.map((v, k) => (v === undefined || (ends && !ends[k]) ? "" : (told[k] && places2(told[k]!) === whole ? told[k]! : unit(number(v, whole), vc.unit)).replace(bare, "")));
 
   // Which row the finding's words stand by. A labelled time line has no count to print: the names are the finding.

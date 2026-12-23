@@ -29,6 +29,7 @@ const spoken = (t: string) => flat(t).split(" ").map((w) => w.replace(/^[^\p{L}\
     for (const w of WIDTHS) {
       const L = at(g, w, k), tag = `${id} at ${w} in ${LOOKS[k % LOOKS.length]!.name}`, wide = LOOKS[k % LOOKS.length]!.look.wide; n++;
       for (const t of [...faults(L, wide), ...covered(L, wide)]) wrong.push(`${tag}: ${t}`);
+      const far = [...L.hits.x].findIndex((x, i) => !(x >= 1 && x <= L.width - 1 && L.hits.y[i]! >= 0 && L.hits.y[i]! <= L.height)); if (far >= 0) wrong.push(`${tag}: a mark at ${Math.round(L.hits.x[far]!)},${Math.round(L.hits.y[far]!)} is off the picture`);
       const all = heard(L, g), r = g.recipe, says = r.note ? spoken(fill(r.note, r)) : [];
       for (const t of says) if (!all.includes(t)) { lost.push(`${tag}: the note's word "${t}"`); break; }
       for (const s of names(g)) for (const t of spoken(s)) if (!all.includes(t)) { lost.push(`${tag}: "${s}", which is picked out`); break; }
@@ -221,6 +222,23 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
     const bold = Math.max(...T.filter((t) => /gx-f|gx-b/.test(t.cls) && /\d/.test(t.t)).map((t) => t.size)); if (bold < 20) bad.push(`${id} at ${w}: no average is large`);
   }
   is("14. every reading is drawn small with its group's average clear, numbered and named once", !bad.length, bad.slice(0, 6).join("\n     "));
+}
+
+/* What Part B hands over: averages of columns on years and days, stretches with names of their own, and columns on a scale where less is more. */
+{
+  const bad: string[] = [], stray: string[] = []; let ends = 0, near = 0;
+  for (const kind of ["deep dates", "deep columns", "deep stars"]) for (let s = 1; s <= 24; s++) for (const w of [340, 720]) {
+    const g = roll(kind, s)!, r = g.recipe, L = at(g, w), T = words(L), tag = `${kind} ${s} at ${w}`, A = [...L.hits.x].flatMap((x, i) => { const q = L.hits.read(i); return /^(?:Average|Median), /.test(q.rows[0]?.text ?? "") ? [{ x, y: L.hits.y[i]!, v: digits(q.title), who: q.rows[0]!.text.split(", ")[1]! }] : []; }); if (!A.length) continue;
+    const by = g.data!.cols.find((c) => c.name === r.by), right = Math.max(...A.map((a) => a.x)), joined = linesOf(L.svg).filter((q) => /gx-lead/.test(q.cls)).flatMap((q) => q.at);
+    // Every line says its last average, by its name.
+    if (by?.levels) for (const n of by.levels) { const own = A.filter((a) => a.who === n || r.names[n] === a.who).sort((a, b) => b.x - a.x)[0]; if (!own || own.x < right - 1) continue; ends++; if (!T.some((t) => digits(t.t) === own.v && t.x > right)) bad.push(`${tag}: ${n} ends at ${own.v}, which isn't printed`); }
+    // A number in the plot stands nearer to its own average than to any other, or has a line to it.
+    for (const t of T) { if (!/gx-b|gx-f/.test(t.cls) || t.x > right || !/^[\u2212\d.,]+$/.test(t.t)) continue; const all = A.map((a) => ({ ...a, d: off(t, a.x, a.y) })).sort((a, b) => a.d - b.d), own = all.find((a) => a.v === digits(t.t)); if (!own) continue; near++; if (own.d > all[0]!.d + 0.5 && !joined.some((q) => Math.min(Math.hypot(q[0] - own.x, q[1] - own.y), Math.hypot(q[2] - own.x, q[3] - own.y)) < 14)) stray.push(`${tag}: ${t.t} stands by ${all[0]!.v}, ${Math.round(all[0]!.d)} off, and its own mark is ${Math.round(own.d)} off`); }
+    if (kind === "deep stars" && !/brightest at the top/.test(flat(T.slice(0, 4).map((t) => t.t).join(" ")))) bad.push(`${tag}: the scale doesn't say which way up it is`);
+  }
+  is(`every line of averages says its last one by its name (${ends}), and a scale of magnitudes says which way up it is`, ends > 100 && !bad.length, bad.slice(0, 6).join("\n     ")); is(`a number stands by its own average (${near})`, near > 100 && !stray.length, `${stray.length}: ${stray.slice(0, 6).join("\n     ")}`);
+  const nameless: string[] = []; for (let s = 1; s <= 24; s++) for (const w of [340, 720]) { const g = roll("deep stretches", s)!, r = g.recipe, L = at(g, w), T = words(L), all = flat([...T.map((t) => t.t), ...L.said].join(" ")); for (const id of r.steps ?? []) { const f = r.facts.find((q) => q.id === id)!; if (!all.includes(flat(f.text)) || (r.names[id] && !all.includes(flat(r.names[id]!)))) nameless.push(`stretches ${s} at ${w}: ${r.names[id] ?? id}, ${f.text}`); } }
+  is("every level line has its number and the name of its stretch", !nameless.length, `${nameless.length}: ${nameless.slice(0, 6).join("\n     ")}`);
 }
 
 /* ---------------- what the themes showed ---------------- */

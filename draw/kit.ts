@@ -73,9 +73,11 @@ export function flag(s: Scene, text: string, px: number, left = 0): { lines: Lin
   const l = wrap(text, s.w - left - EDGE, z, "r", s.m), wide = Math.max(...l.map((t) => s.m(t, z, "r"))) + 1; return { lines: lay(l), x: Math.max(left, Math.min(s.w - EDGE - wide, px - wide / 2)), anchor: "start", h: l.length * z * LEAD, over: true };
 }
 /** Each line is named where it ends. Names too close together are spread in the order of their lines, so no two leaders cross. Their places are held at once; what is returned writes them, after the numbers along the lines. */
-export type Tag = { name: string[]; n?: string; y: number; from: Pt; sh: Shade; k: number; /** Words about the line's last point, under its name. */ note?: string[]; /** Told where a limit's level line has to stop, so that it can bend to its name beside the others' lines and cross none of them. */ stop?: (x: number) => void };
+export type Tag = { name: string[]; n?: string; /** Its value in the size of its name, where no line is picked out. */ v?: string; y: number; from: Pt; sh: Shade; k: number; /** Words about the line's last point, under its name. */ note?: string[]; /** Told where a limit's level line has to stop, so that it can bend to its name beside the others' lines and cross none of them. */ stop?: (x: number) => void };
 export function endNames(s: Scene, list: Tag[], o: { top: number; foot: number; right: number; rad: number; big: number; bold: (k: number) => boolean }, reach: (y: number) => void): () => void {
-  let tags = list.map((q) => ({ ...q, h: (q.name.length + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0) })).sort((a, b) => a.from[1] - b.from[1] || (a.k === -2 ? 1 : 0) - (b.k === -2 ? 1 : 0)); // Words under a name may go below the foot, unless the last step's own name reaches into their margin.
+  // The values give way before a name does.
+  const tall = (q: Tag) => (q.name.length + (q.v ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0); if (list.some((q) => q.v) && list.reduce((a, q) => a + tall(q), 0) > o.foot + 10 - o.top) list = list.map((q) => ({ ...q, v: undefined }));
+  let tags = list.map((q) => ({ ...q, h: (q.name.length + (q.v ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0) })).sort((a, b) => a.from[1] - b.from[1] || (a.k === -2 ? 1 : 0) - (b.k === -2 ? 1 : 0)); // Words under a name may go below the foot, unless the last step's own name reaches into their margin.
   const wide = s.room.held.some((b) => b.kind === "label" && b.x + b.w > o.right + 5 && b.y > o.foot - 2 && b.y < o.foot + 40), last = o.foot + (list.some((q) => q.note) && !wide ? 48 : 10), room = last - o.top;
   // Where they still don't fit, the quiet line whose name stands closest to another's is left for the press and the table, and that is said.
   let gone = 0; while (tags.reduce((a, q) => a + q.h, 0) > room) { const quiet = tags.map((q, j) => ({ j, sh: q.sh, k: q.k, near: Math.min(j ? q.y - tags[j - 1]!.y : 1e9, j < tags.length - 1 ? tags[j + 1]!.y - q.y : 1e9) })).filter((q) => q.sh === "quiet" || (q.sh === "soft" && !tags.some((t) => t.sh === "quiet"))); if (quiet.length < 2) break; const cut = quiet.sort((a, b) => a.near - b.near)[0]!.j; tags = tags.filter((_, j) => j !== cut); gone++; }
@@ -88,7 +90,8 @@ export function endNames(s: Scene, list: Tag[], o: { top: number; foot: number; 
   return () => { for (const q of tags) {
     const limit = q.k === -2, end = o.right + (limit ? 1 : 5); if (far(q)) s.line("groups", `M${r1(limit ? (q.stop ? bend : o.right) : q.from[0] + o.rad + 3)} ${r1(q.from[1])}L${r1(limit ? o.right + 6 : end)} ${r1(q.y)}`, limit ? "gx-guide" : "gx-lead gx-faded");
     if (q.n) s.write("finding", [{ text: q.n, size: o.big, weight: "f" }], o.right + 9, q.y - q.h / 2 - 2, "start", { halo: true });
-    s.write(limit ? "guides" : "groups", q.name.map((text) => ({ text, weight: limit || !o.bold(q.k) ? "r" as const : "b" as const, ...(q.sh === "quiet" ? { tone: "muted" as const } : {}) })), o.right + 9, q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0), "start", { halo: true });
+    if (q.v) s.write("groups", [{ text: q.v, weight: "b" as const, ...(q.sh === "quiet" ? { tone: "muted" as const } : {}) }], o.right + 9, q.y - q.h / 2, "start", { halo: true });
+    s.write(limit ? "guides" : "groups", q.name.map((text) => ({ text, weight: limit || !o.bold(q.k) ? "r" as const : "b" as const, ...(q.sh === "quiet" ? { tone: "muted" as const } : {}) })), o.right + 9, q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0) + (q.v ? s.tag * LEAD : 0), "start", { halo: true });
     if (q.note) s.write("finding", q.note.map((text) => ({ text })), o.right + 9, q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0) + q.name.length * s.tag * LEAD, "start", { halo: true });
   } };
 }

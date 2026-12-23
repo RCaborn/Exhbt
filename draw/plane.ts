@@ -81,8 +81,10 @@ export function plane(s: Scene, g: Graph) {
   const ny = s.phone ? 5 : 6, nx = s.phone ? 5 : 8;
   if (!ly) [y0, y1] = nice(zero(y0, y1), y1, ny); else { y0 *= 0.9; y1 *= 1.1; }
   if (same) { x0 = y0; x1 = y1; }
-  else if (xc.type !== "date" && !lx) { if (columns) { const gap = (x1 - x0) / Math.max(1, kinds - 1); x0 -= gap * 0.55; x1 += gap * 0.55; } else [x0, x1] = nice(zero(x0, x1), x1, nx * 2); }
+  // Readings that stand in columns step sideways, so the first and the last column have half a column's room beside them.
+  else if (columns) { const f = lx ? Math.log : (v: number) => v, back = lx ? Math.exp : (v: number) => v, at1 = [...new Set(xs)].sort((a, b) => a - b).map(f), gap = Math.min(...at1.slice(1).map((v, i) => v - at1[i]!), (at1.at(-1)! - at1[0]!) || 1); x0 = back(f(x0) - gap * 0.55); x1 = back(f(x1) + gap * 0.55); }
   else if (lx) { x0 *= 0.92; x1 *= 1.08; }
+  else if (xc.type !== "date") [x0, x1] = nice(zero(x0, x1), x1, nx * 2);
 
   const yt = ly ? logTicks(y0, y1, ny) : ticks(y0, y1, ny);
   const left = leftRoom(s, yt), z = tickSize(s);

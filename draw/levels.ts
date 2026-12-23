@@ -1,5 +1,5 @@
 import type { Fact } from "../recipe";
-import { BIG, lighter, short } from "./kit";
+import { BIG, cap, fronted, lighter, short } from "./kit";
 import { r1 } from "./marks";
 import { seg } from "./plane";
 import type { Graph, Line, Scene } from "./scene";
@@ -20,7 +20,7 @@ export function mainStep(g: Graph, facts: readonly Fact[]): number {
  */
 export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => number, y: (v: number) => number, span: [number, number], all: { x: number; y: number; w: number; h: number }, margin?: number, main = -1, /** Where a line runs, when its rows stand among others at the same steps. */ over?: (f: Fact) => [number, number][]): () => void {
   const X = g.val(g.r.x!), every = [...new Set(X.filter((v): v is number => v !== null))].sort((a, b) => a - b), half = every.length > 1 ? 0.42 * Math.min(...every.slice(1).map((v, i) => v - every[i])) : 0;
-  const done: { text: string; name: string; /** The one at the left, at the right, or between them. */ place: string; main: boolean; pts: [number, number][]; boxes: (typeof all)[] }[] = [], several = g.r.y.length > 1 && new Set(facts.map((f) => f.cols?.[0])).size > 1;
+  const done: { text: string; name: string; /** What the write-up calls this stretch, where its scale doesn't say it. */ own: string; /** Which it is, in words: "at the left", "second from the left". */ place: string; main: boolean; pts: [number, number][]; boxes: (typeof all)[] }[] = [], several = g.r.y.length > 1 && new Set(facts.map((f) => f.cols?.[0])).size > 1;
   for (const [j, f] of facts.entries()) {
     const m = f.where ? match(g.data, f.where) : null, on = new Set(X.filter((v, i) => v !== null && (!m || m[i]))), runs: [number, number][] = [];
     every.forEach((v, i) => { if (!on.has(v)) return; if (i && on.has(every[i - 1])) runs[runs.length - 1][1] = v; else runs.push([v, v]); });
@@ -31,7 +31,7 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
     for (const [p, q] of ends) s.room.line([p, y(f.value)], [q, y(f.value)], 1.5);
     // Its words stay over its own stretch, so nobody reads them against the wrong part.
     const boxes = [...ends].sort((a, b) => b[1] - b[0] - (a[1] - a[0])).filter(([p, q]) => q - p > 50).map(([p, q]) => ({ ...all, x: Math.max(all.x, p), w: Math.min(all.x + all.w, q) - Math.max(all.x, p) }));
-    done.push({ text: f.text, place: facts.length < 2 ? "" : !j ? " at the left" : j === facts.length - 1 ? " at the right" : facts.length === 3 ? " in the middle" : `, number ${j + 1} from the left,`, name: several && f.cols ? short(g.name(f.cols[0])) : "", main: j === main, pts, boxes: [...(boxes.length ? boxes : [all]), all] });
+    done.push({ text: f.text, place: facts.length < 2 ? "" : !j ? "at the left" : j === facts.length - 1 ? "at the right" : facts.length === 3 ? "in the middle" : `${["", "second", "third", "fourth"][j] ?? `number ${j + 1}`} from the left`, name: several && f.cols ? short(g.name(f.cols[0])) : "", own: g.r.names[f.id] ?? "", main: j === main, pts, boxes: [...(boxes.length ? boxes : [all]), all] });
   }
   const label = () => {
     if (margin && s.words) {
@@ -42,23 +42,24 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
     }
     const n = main >= 0 ? g.note() : null, words = n ? [n.text, n.chance].filter(Boolean).join(". ") : "";
     for (const q of [...done].sort((a, b) => Number(b.main) - Number(a.main))) {
-      const big = q.main ? BIG(s) : s.phone ? 16 : 18, num: Line = { text: q.main && n?.big ? n.big : q.text, size: big, weight: "f" }, said1 = q.main ? lighter(words, q.text) : "", more = (max: number): Line[] => (said1 ? wrap(said1, max, s.tag, "r", s.m).map((text) => ({ text })) : []), base: Line[] = [num, ...(q.name ? [{ text: q.name, weight: "b" as const }] : [])];
-      const forms = said1 ? [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 96 : 130].map((m) => [...base, ...more(m)]) : [base], layer = q.main ? "finding" as const : "guides" as const, mid = q.pts[Math.floor(q.pts.length / 2)];
+      const big = q.main ? BIG(s) : s.phone ? 16 : 18, num: Line = { text: q.main && n?.big ? n.big : q.text, size: big, weight: "f" }, said1 = q.main ? lighter(words, q.text) : "", more = (max: number): Line[] => (said1 ? wrap(said1, max, s.tag, "r", s.m).map((text) => ({ text })) : []), named = (max: number): Line[] => (q.own ? wrap(q.own, max, s.tag, q.main ? "b" : "r", s.m).map((text) => ({ text, ...(q.main ? { weight: "b" as const } : {}) })) : []), base = (max: number): Line[] => [num, ...(q.name ? [{ text: q.name, weight: "b" as const }] : []), ...named(max)];
+      const wide1 = said1 ? [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 96 : 130] : q.own ? [s.phone ? 150 : 260, s.phone ? 104 : 150, 84] : [0], forms = wide1.map((m) => [...base(m), ...more(m)]), least = base(wide1[0]!), layer = q.main ? "finding" as const : "guides" as const, mid = q.pts[Math.floor(q.pts.length / 2)];
       if (!s.words) continue;
       // On the line where it is clear of every mark, or off the marks with a hairline to it.
       const put = q.boxes.slice(0, -1).some((box) => {
         const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1);
         if (forms.some((lines) => s.along(layer, lines, own, box, { gap: 5, clean: true }))) return true;
-        const spots = own.filter((_, i) => i % 2 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: 200, line: true, clean: true }) })).filter((k) => k.b);
+        const spots = own.filter((_, i) => i % 2 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: 200, line: true, clean: true, strict: "guides" }) })).filter((k) => k.b);
         if (!spots.length) return false;
         // The hairline is short, and upright where it can be.
         const far = (k: (typeof spots)[number]) => k.b!.long + 1.5 * Math.abs(k.b!.from[0] - k.p[0]), best = spots.reduce((a, b) => (far(b) < far(a) ? b : a)).p;
-        return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: 200 });
+        return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: 200, strict: "guides" });
       });
       if (!put && !s.last) { s.want = 20; s.asks++; continue; }
       if (put) continue;
-      // With no clear place even then, the number keeps its line and the words go under the graph.
-      if (!forms.some((lines) => s.along(layer, lines, q.pts, q.boxes[0])) && !s.callout(layer, forms, { x: mid[0], y: mid[1], r: 2 }, all, { near: 8, far: 200 })) { if (!s.along(layer, base, q.pts, q.boxes[0])) s.callout(layer, [base], { x: mid[0], y: mid[1], r: 2 }, all, { near: 8, far: 200, must: true, say: `The thick line${q.place} is ${num.text}` }); if (said1) s.below.push(said1); }
+      // With no clear place even then, the words go under the graph, and the number with them if it has none either.
+      const to = { x: mid[0], y: mid[1], r: 2 }, line1 = !q.place ? "The thick line" : q.place.startsWith("a") || q.place.startsWith("i") ? `The thick line ${q.place}` : `The ${q.place.replace(" from", " thick line from")}`, say = q.own ? `${q.own}${q.place ? ` (${q.place})` : ""}: ${num.text}` : `${line1} is ${num.text}`, note1 = said1 && fronted(q.own, said1);
+      if (said1 && (least.length < forms[0]!.length)) { if (s.along(layer, least, q.pts, q.boxes[0], { clean: true }) ?? s.callout(layer, [least], to, all, { near: 8, far: 200, only: true, strict: "guides" })) s.below.push(note1); else s.below.push(`${say}. ${cap(said1)}`); } else s.callout(layer, forms, to, all, { near: 8, far: 200, must: true, only: true, strict: "guides", say });
     }
   };
   const kinds = new Set(facts.map((f) => f.kind));
