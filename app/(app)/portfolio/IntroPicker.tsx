@@ -7,7 +7,8 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Button } from "@/components/ui/Button";
 import { AIM_LABEL, AimSchema, aimNow, aimProblem, type AimLoaded } from "@/lib/aim";
 import type { ProfileDraft } from "@/lib/portfolio-profile";
-import { suggestIntroAction, type IntroSuggestion } from "./actions";
+import { suggestIntroAction } from "./actions";
+import type { IntroSuggestion } from "./suggest-intro";
 
 /*
  * Suggest an intro (decision 0042): up to three short lines to pick from, framed for the job or industry the person
