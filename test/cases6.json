@@ -1,0 +1,728 @@
+[
+{
+"id": "ferries",
+"kind": "table",
+"report": "# Cancelled ferries on five island routes\n\nI read the operator's service notices for two winters and counted every cancelled sailing.\n\nTable 1. Cancelled sailings by route\n             2022/23   2023/24\nSkerra       41        29\nLunna        18        12\nHoy Sound    33        21\nVaila        9         4\nStroma       14        26\n\nA second boat was added to the fleet in October 2023. Cancellations fell on four routes. Stroma, which kept the old boat, went from 14 to 26.\n",
+"files": [],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"2022/23",
+"2023/24"
+],
+"by": "Route",
+"mark": "",
+"also": [],
+"title": "Cancelled sailings fell on every route but Stroma",
+"note": "",
+"tested": "Service notices for two winters, five routes.",
+"line": "",
+"names": [
+"2022/23",
+"2023/24",
+"Route",
+"route"
+]
+},
+"wrong": "Cancelled sailings fell on all five routes"
+},
+{
+"id": "venues",
+"kind": "table",
+"report": "# Did the touring show pay its way?\n\nI went through the accounts for a photography show that visited six venues.\n\nTable 2: Surplus or loss at each venue (£)\n\nVenue           Surplus\nDerby           1,240\nHull            (310)\nLincoln         865\nBath            2,105\nTruro           (1,450)\nOban            90\n\nThe show lost money at Hull and Truro. Transport to Truro alone cost £980.\n",
+"files": [],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"Surplus"
+],
+"by": "Venue",
+"mark": "",
+"also": [],
+"title": "The touring show lost money at two of six venues",
+"note": "",
+"tested": "Accounts for six venues.",
+"line": "",
+"names": [
+"Surplus, £",
+"Venue",
+"venue"
+]
+},
+"wrong": "The touring show lost money at three of six venues"
+},
+{
+"id": "podcast",
+"kind": "table",
+"report": "# Growing a history podcast\n\nI made a monthly podcast about canals for a module on audio and tracked its downloads.\n\nMonth      Downloads\nJanuary    212\nFebruary   265\nMarch      301\nApril      348\nMay        590\nJune       402\n\nDownloads peaked at 590 in May, when a local radio station played a clip.\n",
+"files": [],
+"answer": {
+"form": "time",
+"table": "T1",
+"x": "Month",
+"y": [
+"Downloads"
+],
+"by": "",
+"mark": "",
+"also": [],
+"title": "Downloads peaked in May after the radio played a clip",
+"note": "",
+"tested": "Downloads for six monthly episodes.",
+"line": "",
+"names": [
+"Month",
+"Downloads",
+"month"
+]
+},
+"wrong": "Downloads peaked in June after the radio played a clip"
+},
+{
+"id": "parks",
+"kind": "table",
+"report": "# Which council projects paid for themselves?\n\nTable 3. Net income by project, £000\nProject         2021     2022\nSkatepark       (12.4)   8.6\nSplash pool     5.2      6.1\nBandstand       (3.0)    (7.5)\nTennis courts   9.8      11.3\n\nThe skatepark went from a loss of £12,400 to a surplus of £8,600 once the cafe opened. The bandstand lost more in 2022 than in 2021.\n",
+"files": [],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"2021",
+"2022"
+],
+"by": "Project",
+"mark": "",
+"also": [],
+"title": "The skatepark went from a loss to a surplus",
+"note": "",
+"tested": "Council accounts for four projects over two years.",
+"line": "",
+"names": [
+"2021, £000",
+"2022, £000",
+"Project",
+"project"
+]
+},
+"wrong": "The skatepark went from a surplus to a loss"
+},
+{
+"id": "walking",
+"kind": "table",
+"report": "# Walking groups and blood pressure\n\nFifty-two adults with raised blood pressure were split between a walking group and a group on the usual advice.\n\nTable 1. Systolic blood pressure, mmHg, mean (SD)\nGroup           Baseline    6 weeks     12 weeks\nWalking         148 (11)    141 (10)    136 (9)\nUsual advice    147 (12)    146 (11)    145 (12)\n\nResults. Blood pressure in the walking group fell from 148 to 136 mmHg over 12 weeks. The usual advice group fell by 2 mmHg.\n",
+"files": [],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"Baseline",
+"6 weeks",
+"12 weeks"
+],
+"by": "Group",
+"mark": "",
+"also": [],
+"title": "Walkers' blood pressure fell from 148 to 136 while the others barely moved",
+"note": "",
+"tested": "Fifty-two adults in two groups for 12 weeks.",
+"line": "",
+"names": [
+"Baseline, mmHg",
+"6 weeks, mmHg",
+"12 weeks, mmHg",
+"Group",
+"group"
+]
+},
+"wrong": "The usual advice group's blood pressure fell more than the walkers'"
+},
+{
+"id": "consent",
+"kind": "table",
+"report": "# Would patients understand a plainer consent form?\n\nI asked 160 patients to read one of two versions of a hospital consent form and answer five questions.\n\nTable 4. Patients who answered all five questions, %\n                 Standard   Plain\nEnglish          61         74\nPolish           28         59\nUrdu             34         52\nPortuguese       41         57\n\nEvery group did better with the plain version. Polish speakers gained most, from 28% to 59%.\n",
+"files": [],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"Standard",
+"Plain"
+],
+"by": "Name",
+"mark": "",
+"also": [],
+"title": "Plain wording helped Polish speakers most",
+"note": "",
+"tested": "160 patients, one version each.",
+"line": "",
+"names": [
+"Standard, %",
+"Plain, %",
+"First language",
+"language"
+]
+},
+"wrong": "Plain wording helped English speakers most"
+},
+{
+"id": "zines",
+"kind": "table",
+"report": "# What should a student zine cost to print?\n\nI asked four printers for a price for a 24-page zine and averaged them.\n\nCopies    Cost per copy (£)\n50        4.10\n100       2.95\n250       1.80\n500       1.22\n1000      0.84\n\nA run of 50 costs £4.10 a copy and a run of 1,000 costs 84p.\n",
+"files": [],
+"answer": {
+"form": "time",
+"table": "T1",
+"x": "Copies",
+"y": [
+"Cost per copy (£)"
+],
+"by": "",
+"mark": "",
+"also": [],
+"title": "Each zine gets cheaper as the print run grows",
+"note": "",
+"tested": "Quotes from four printers for a 24-page zine.",
+"line": "",
+"names": [
+"Copies printed",
+"Cost per copy, £",
+"print run"
+]
+},
+"wrong": "Each zine gets dearer as the print run grows"
+},
+{
+"id": "hearings",
+"kind": "table",
+"report": "# Waiting for a day in court\n\nI used published court statistics to follow how long small claims waited for a hearing.\n\nTable 2. Median wait for a small claims hearing, weeks\n            2019   2021   2023\nBarrow      31     48     66\nExeter      28     39     44\nLuton       36     52     58\nWrexham     25     33     30\n\nWaits grew at all four courts over the four years. Barrow's more than doubled, from 31 weeks to 66.\n",
+"files": [],
+"answer": {
+"form": "time",
+"table": "T2",
+"x": "Year",
+"y": [
+"Median wait"
+],
+"by": "Court",
+"mark": "",
+"also": [],
+"title": "The wait for a hearing more than doubled in Barrow",
+"note": "",
+"tested": "Published statistics for four courts.",
+"line": "",
+"names": [
+"Year",
+"Wait, weeks",
+"Court",
+"court"
+]
+},
+"wrong": "The wait for a hearing more than doubled in all four courts"
+},
+{
+"id": "stammer",
+"kind": "small",
+"report": "# An eight-week course for people who stammer\n\nEight people read the same page aloud before the course and after it. I counted the share of syllables stammered.\n\n## Results\n\nSeven of the eight stammered less after the course. The average fell from 9.4% to 6.1%.\n",
+"files": [
+[
+"stammer.csv",
+"Speaker,Before (%),After (%)\nA,12.1,7.0\nB,8.3,5.9\nC,6.4,6.9\nD,14.8,9.2\nE,9.0,5.1\nF,7.7,4.8\nG,10.2,6.0\nH,6.7,3.9\n"
+]
+],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"Before (%)",
+"After (%)"
+],
+"by": "Speaker",
+"mark": "",
+"also": [],
+"title": "Seven of eight speakers stammered less after the course",
+"note": "",
+"tested": "Eight people read one page aloud, before and after.",
+"line": "",
+"names": [
+"Before, %",
+"After, %",
+"Speaker",
+"speaker"
+]
+},
+"wrong": "All eight speakers stammered less after the course"
+},
+{
+"id": "scooters",
+"kind": "small",
+"report": "# How far do electric scooters really go?\n\nThe makers all claim a range of 25 km. I rode six scooters round the same loop until the battery died.\n\n## What I found\n\nOnly the Volta went further than the claimed 25 km. The Zip managed 14.2 km.\n",
+"files": [
+[
+"range test.csv",
+"scooter,range (km)\nVolta,26.3\nGlide,21.7\nZip,14.2\nArrow,19.5\nMetro,23.8\nPebble,17.0\n"
+]
+],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"range (km)"
+],
+"by": "scooter",
+"mark": "",
+"also": [],
+"title": "Only the Volta went further than its claimed range",
+"note": "",
+"tested": "Six scooters ridden round one loop until the battery died.",
+"line": "Claimed range",
+"names": [
+"Range, km",
+"Scooter",
+"scooter"
+]
+},
+"wrong": "Only the Metro went further than its claimed range"
+},
+{
+"id": "bats",
+"kind": "small",
+"report": "# Do bridge lights put bats off?\n\nI left a bat detector under two footbridges for 16 nights, one lit and one dark.\n\n## Results\n\nThe dark bridge had 39.9 passes a night on average and the lit bridge 18.6.\n",
+"files": [
+[
+"bats.csv",
+"night,lamp (0=dark 1=lit),bat passes\n1,0,30\n1,1,13\n2,0,43\n2,1,5\n3,0,37\n3,1,5\n4,0,46\n4,1,22\n5,0,47\n5,1,17\n6,0,41\n6,1,19\n7,0,33\n7,1,22\n8,0,29\n8,1,19\n9,0,43\n9,1,21\n10,0,35\n10,1,36\n11,0,38\n11,1,17\n12,0,39\n12,1,17\n13,0,35\n13,1,19\n14,0,52\n14,1,21\n15,0,39\n15,1,26\n16,0,52\n16,1,19\n"
+]
+],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"bat passes"
+],
+"by": "lamp (0=dark 1=lit)",
+"mark": "",
+"also": [],
+"title": "Fewer bats flew under the lit bridge",
+"note": "",
+"tested": "Two footbridges, 16 nights.",
+"line": "",
+"names": [
+"Bat passes a night",
+"Lamp",
+"night"
+]
+},
+"wrong": "More bats flew under the lit bridge"
+},
+{
+"id": "letters",
+"kind": "small",
+"report": "# Making council letters easier to read\n\nI rewrote six council letters with two housing officers and scored each one for reading age.\n\n## Results\n\nThe reading age fell for all six letters. The eviction notice dropped the most, from 17 to 11.\n",
+"files": [
+[
+"letters.csv",
+"Letter,First draft,Final draft\nEviction notice,17,11\nRent review,15,11\nRepairs,13,10\nParking,12,9\nCouncil tax,16,12\nBin days,10,8\n"
+]
+],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"First draft",
+"Final draft"
+],
+"by": "Letter",
+"mark": "",
+"also": [],
+"title": "Rewriting lowered the reading age of all six letters",
+"note": "",
+"tested": "Six letters scored before and after a rewrite.",
+"line": "",
+"names": [
+"First draft, reading age",
+"Final draft, reading age",
+"Letter",
+"letter"
+]
+},
+"wrong": "Rewriting raised the reading age of all six letters"
+},
+{
+"id": "fabric",
+"kind": "small",
+"report": "# Which cloth shrinks in a hot wash?\n\nI cut 50 cm squares from five fabrics, washed them at 60 °C and measured them again.\n\n## Results\n\nWool shrank most, by 9.6%, and polyester least, by 0.4%. Linen shrank by 3.1%.\n",
+"files": [
+[
+"shrink.csv",
+"Fabric,Shrinkage (%)\nWool,9.6\nCotton,5.2\nLinen,3.1\nViscose,6.8\nPolyester,0.4\n"
+]
+],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"Shrinkage (%)"
+],
+"by": "Fabric",
+"mark": "",
+"also": [],
+"title": "Wool shrank three times as much as linen",
+"note": "",
+"tested": "One 50 cm square of each fabric, washed at 60 °C.",
+"line": "",
+"names": [
+"Shrinkage, %",
+"Fabric",
+"fabric"
+]
+},
+"wrong": "Cotton shrank more than any other fabric"
+},
+{
+"id": "roast",
+"kind": "small",
+"report": "# Does a darker roast hold less caffeine?\n\nI brewed nine cups from each of three roasts and sent them for testing.\n\n## Results\n\nLight roast averaged 96.9 mg a cup and dark roast 80.4 mg.\n",
+"files": [
+[
+"caffeine.csv",
+"cup,roast (1=light 2=medium 3=dark),caffeine mg\n1,1,97.3\n2,2,96.9\n3,3,82.8\n4,1,99.9\n5,2,90.3\n6,3,80.3\n7,1,98.4\n8,2,88.0\n9,3,76.6\n10,1,93.0\n11,2,84.1\n12,3,80.2\n13,1,98.3\n14,2,94.2\n15,3,81.2\n16,1,97.4\n17,2,90.7\n18,3,79.3\n19,1,89.7\n20,2,92.1\n21,3,77.8\n22,1,97.2\n23,2,87.4\n24,3,89.8\n25,1,100.5\n26,2,89.9\n27,3,75.3\n"
+]
+],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"caffeine mg"
+],
+"by": "roast (1=light 2=medium 3=dark)",
+"mark": "",
+"also": [],
+"title": "Darker roasts held less caffeine",
+"note": "",
+"tested": "Nine cups of each of three roasts.",
+"line": "",
+"names": [
+"Caffeine, mg",
+"Roast",
+"cup"
+]
+},
+"wrong": "Roast made no clear difference to caffeine"
+},
+{
+"id": "helpline",
+"kind": "log",
+"report": "# When is a debt helpline hardest to reach?\n\nA charity gave me its call log for six weeks: 210 calls.\n\n## Results\n\nCallers waited 215 seconds on average on Mondays and 107 seconds on Wednesdays.\n",
+"files": [
+[
+"calls.csv",
+"call_id,date,weekday,wait_s,answered\nC0001,03/02/2025,Monday,165,yes\nC0002,03/02/2025,Monday,226,yes\nC0003,03/02/2025,Monday,161,yes\nC0004,03/02/2025,Monday,210,yes\nC0005,03/02/2025,Monday,166,no\nC0006,03/02/2025,Monday,163,yes\nC0007,03/02/2025,Monday,270,yes\nC0008,04/02/2025,Tuesday,165,no\nC0009,04/02/2025,Tuesday,226,yes\nC0010,04/02/2025,Tuesday,117,yes\nC0011,04/02/2025,Tuesday,132,yes\nC0012,04/02/2025,Tuesday,134,no\nC0013,04/02/2025,Tuesday,138,no\nC0014,04/02/2025,Tuesday,154,yes\nC0015,05/02/2025,Wednesday,42,yes\nC0016,05/02/2025,Wednesday,137,yes\nC0017,05/02/2025,Wednesday,54,yes\nC0018,05/02/2025,Wednesday,110,yes\nC0019,05/02/2025,Wednesday,235,yes\nC0020,05/02/2025,Wednesday,108,yes\nC0021,05/02/2025,Wednesday,99,yes\nC0022,06/02/2025,Thursday,146,no\nC0023,06/02/2025,Thursday,125,yes\nC0024,06/02/2025,Thursday,83,yes\nC0025,06/02/2025,Thursday,192,no\nC0026,06/02/2025,Thursday,102,yes\nC0027,06/02/2025,Thursday,157,yes\nC0028,06/02/2025,Thursday,98,yes\nC0029,07/02/2025,Friday,188,yes\nC0030,07/02/2025,Friday,164,yes\nC0031,07/02/2025,Friday,169,yes\nC0032,07/02/2025,Friday,158,yes\nC0033,07/02/2025,Friday,161,no\nC0034,07/02/2025,Friday,159,no\nC0035,07/02/2025,Friday,147,yes\nC0036,10/02/2025,Monday,189,yes\nC0037,10/02/2025,Monday,234,no\nC0038,10/02/2025,Monday,269,yes\nC0039,10/02/2025,Monday,242,no\nC0040,10/02/2025,Monday,239,yes\nC0041,10/02/2025,Monday,279,no\nC0042,10/02/2025,Monday,200,yes\nC0043,11/02/2025,Tuesday,137,yes\nC0044,11/02/2025,Tuesday,165,yes\nC0045,11/02/2025,Tuesday,220,no\nC0046,11/02/2025,Tuesday,195,yes\nC0047,11/02/2025,Tuesday,133,yes\nC0048,11/02/2025,Tuesday,94,no\nC0049,11/02/2025,Tuesday,170,yes\nC0050,12/02/2025,Wednesday,137,yes\nC0051,12/02/2025,Wednesday,81,yes\nC0052,12/02/2025,Wednesday,140,yes\nC0053,12/02/2025,Wednesday,42,yes\nC0054,12/02/2025,Wednesday,76,yes\nC0055,12/02/2025,Wednesday,169,yes\nC0056,12/02/2025,Wednesday,72,yes\nC0057,13/02/2025,Thursday,115,yes\nC0058,13/02/2025,Thursday,31,yes\nC0059,13/02/2025,Thursday,159,yes\nC0060,13/02/2025,Thursday,86,yes\nC0061,13/02/2025,Thursday,216,no\nC0062,13/02/2025,Thursday,144,yes\nC0063,13/02/2025,Thursday,118,yes\nC0064,14/02/2025,Friday,211,yes\nC0065,14/02/2025,Friday,167,no\nC0066,14/02/2025,Friday,194,yes\nC0067,14/02/2025,Friday,71,yes\nC0068,14/02/2025,Friday,113,yes\nC0069,14/02/2025,Friday,162,no\nC0070,14/02/2025,Friday,127,yes\nC0071,17/02/2025,Monday,199,no\nC0072,17/02/2025,Monday,216,yes\nC0073,17/02/2025,Monday,194,yes\nC0074,17/02/2025,Monday,203,yes\nC0075,17/02/2025,Monday,267,yes\nC0076,17/02/2025,Monday,205,yes\nC0077,17/02/2025,Monday,218,no\nC0078,18/02/2025,Tuesday,136,yes\nC0079,18/02/2025,Tuesday,98,no\nC0080,18/02/2025,Tuesday,35,yes\nC0081,18/02/2025,Tuesday,67,yes\nC0082,18/02/2025,Tuesday,135,yes\nC0083,18/02/2025,Tuesday,171,yes\nC0084,18/02/2025,Tuesday,150,yes\nC0085,19/02/2025,Wednesday,105,yes\nC0086,19/02/2025,Wednesday,51,yes\nC0087,19/02/2025,Wednesday,76,yes\nC0088,19/02/2025,Wednesday,156,yes\nC0089,19/02/2025,Wednesday,52,yes\nC0090,19/02/2025,Wednesday,143,yes\nC0091,19/02/2025,Wednesday,84,yes\nC0092,20/02/2025,Thursday,95,yes\nC0093,20/02/2025,Thursday,169,yes\nC0094,20/02/2025,Thursday,147,yes\nC0095,20/02/2025,Thursday,116,yes\nC0096,20/02/2025,Thursday,84,yes\nC0097,20/02/2025,Thursday,53,yes\nC0098,20/02/2025,Thursday,147,yes\nC0099,21/02/2025,Friday,191,yes\nC0100,21/02/2025,Friday,150,yes\nC0101,21/02/2025,Friday,126,yes\nC0102,21/02/2025,Friday,98,yes\nC0103,21/02/2025,Friday,140,yes\nC0104,21/02/2025,Friday,146,yes\nC0105,21/02/2025,Friday,147,yes\nC0106,24/02/2025,Monday,234,yes\nC0107,24/02/2025,Monday,137,yes\nC0108,24/02/2025,Monday,241,yes\nC0109,24/02/2025,Monday,225,yes\nC0110,24/02/2025,Monday,250,yes\nC0111,24/02/2025,Monday,239,yes\nC0112,24/02/2025,Monday,186,yes\nC0113,25/02/2025,Tuesday,157,yes\nC0114,25/02/2025,Tuesday,162,yes\nC0115,25/02/2025,Tuesday,106,yes\nC0116,25/02/2025,Tuesday,38,yes\nC0117,25/02/2025,Tuesday,99,yes\nC0118,25/02/2025,Tuesday,137,yes\nC0119,25/02/2025,Tuesday,97,yes\nC0120,26/02/2025,Wednesday,78,yes\nC0121,26/02/2025,Wednesday,151,no\nC0122,26/02/2025,Wednesday,105,no\nC0123,26/02/2025,Wednesday,118,yes\nC0124,26/02/2025,Wednesday,102,yes\nC0125,26/02/2025,Wednesday,86,no\nC0126,26/02/2025,Wednesday,173,no\nC0127,27/02/2025,Thursday,113,yes\nC0128,27/02/2025,Thursday,123,yes\nC0129,27/02/2025,Thursday,128,yes\nC0130,27/02/2025,Thursday,130,yes\nC0131,27/02/2025,Thursday,83,yes\nC0132,27/02/2025,Thursday,81,yes\nC0133,27/02/2025,Thursday,111,yes\nC0134,28/02/2025,Friday,117,yes\nC0135,28/02/2025,Friday,183,yes\nC0136,28/02/2025,Friday,143,yes\nC0137,28/02/2025,Friday,135,yes\nC0138,28/02/2025,Friday,175,yes\nC0139,28/02/2025,Friday,92,yes\nC0140,28/02/2025,Friday,98,yes\nC0141,03/03/2025,Monday,225,yes\nC0142,03/03/2025,Monday,203,yes\nC0143,03/03/2025,Monday,241,yes\nC0144,03/03/2025,Monday,242,yes\nC0145,03/03/2025,Monday,177,yes\nC0146,03/03/2025,Monday,246,yes\nC0147,03/03/2025,Monday,252,yes\nC0148,04/03/2025,Tuesday,113,yes\nC0149,04/03/2025,Tuesday,116,yes\nC0150,04/03/2025,Tuesday,59,yes\nC0151,04/03/2025,Tuesday,147,yes\nC0152,04/03/2025,Tuesday,207,yes\nC0153,04/03/2025,Tuesday,63,yes\nC0154,04/03/2025,Tuesday,113,yes\nC0155,05/03/2025,Wednesday,132,no\nC0156,05/03/2025,Wednesday,82,yes\nC0157,05/03/2025,Wednesday,48,yes\nC0158,05/03/2025,Wednesday,90,no\nC0159,05/03/2025,Wednesday,115,yes\nC0160,05/03/2025,Wednesday,97,yes\nC0161,05/03/2025,Wednesday,76,yes\nC0162,06/03/2025,Thursday,179,no\nC0163,06/03/2025,Thursday,60,yes\nC0164,06/03/2025,Thursday,115,yes\nC0165,06/03/2025,Thursday,163,yes\nC0166,06/03/2025,Thursday,106,no\nC0167,06/03/2025,Thursday,129,yes\nC0168,06/03/2025,Thursday,167,yes\nC0169,07/03/2025,Friday,110,yes\nC0170,07/03/2025,Friday,105,yes\nC0171,07/03/2025,Friday,126,yes\nC0172,07/03/2025,Friday,174,yes\nC0173,07/03/2025,Friday,159,yes\nC0174,07/03/2025,Friday,212,yes\nC0175,07/03/2025,Friday,117,yes\nC0176,10/03/2025,Monday,201,yes\nC0177,10/03/2025,Monday,205,yes\nC0178,10/03/2025,Monday,206,yes\nC0179,10/03/2025,Monday,157,yes\nC0180,10/03/2025,Monday,252,yes\nC0181,10/03/2025,Monday,207,yes\nC0182,10/03/2025,Monday,199,yes\nC0183,11/03/2025,Tuesday,211,yes\nC0184,11/03/2025,Tuesday,105,yes\nC0185,11/03/2025,Tuesday,156,yes\nC0186,11/03/2025,Tuesday,157,yes\nC0187,11/03/2025,Tuesday,95,yes\nC0188,11/03/2025,Tuesday,133,yes\nC0189,11/03/2025,Tuesday,146,yes\nC0190,12/03/2025,Wednesday,101,no\nC0191,12/03/2025,Wednesday,119,yes\nC0192,12/03/2025,Wednesday,136,yes\nC0193,12/03/2025,Wednesday,78,yes\nC0194,12/03/2025,Wednesday,152,yes\nC0195,12/03/2025,Wednesday,143,yes\nC0196,12/03/2025,Wednesday,142,yes\nC0197,13/03/2025,Thursday,81,yes\nC0198,13/03/2025,Thursday,113,yes\nC0199,13/03/2025,Thursday,99,yes\nC0200,13/03/2025,Thursday,117,yes\nC0201,13/03/2025,Thursday,91,yes\nC0202,13/03/2025,Thursday,85,yes\nC0203,13/03/2025,Thursday,138,yes\nC0204,14/03/2025,Friday,118,yes\nC0205,14/03/2025,Friday,167,yes\nC0206,14/03/2025,Friday,121,yes\nC0207,14/03/2025,Friday,167,yes\nC0208,14/03/2025,Friday,273,no\nC0209,14/03/2025,Friday,144,yes\nC0210,14/03/2025,Friday,201,no\n"
+]
+],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"wait_s"
+],
+"by": "weekday",
+"mark": "",
+"also": [],
+"title": "Callers waited longest on Mondays",
+"note": "",
+"tested": "The log of 210 calls over six weeks.",
+"line": "",
+"names": [
+"Wait, s",
+"Weekday",
+"call"
+]
+},
+"wrong": "Callers waited longest on Fridays"
+},
+{
+"id": "glasshouse",
+"kind": "log",
+"report": "# Keeping a glasshouse damp enough for ferns\n\nI logged the air in a botanic garden's fern house every half hour for five days, which gave 240 readings.\n\n## Results\n\nThe air dried out as the house warmed up. On the hottest afternoon the humidity fell below 50%.\n",
+"files": [
+[
+"fern_house_log.csv",
+"timestamp,temp_c,rh_pct\n2025-06-02 00:00,13.6,83\n2025-06-02 00:30,14.3,80\n2025-06-02 01:00,15.1,80\n2025-06-02 01:30,13.8,88\n2025-06-02 02:00,13.6,79\n2025-06-02 02:30,12.8,83\n2025-06-02 03:00,14.8,83\n2025-06-02 03:30,15.6,84\n2025-06-02 04:00,16.5,79\n2025-06-02 04:30,16.7,78\n2025-06-02 05:00,15.6,81\n2025-06-02 05:30,16.8,76\n2025-06-02 06:00,19.4,73\n2025-06-02 06:30,17.9,74\n2025-06-02 07:00,21.4,66\n2025-06-02 07:30,20.8,70\n2025-06-02 08:00,21.5,68\n2025-06-02 08:30,21.5,65\n2025-06-02 09:00,22.7,63\n2025-06-02 09:30,24.5,65\n2025-06-02 10:00,23.7,63\n2025-06-02 10:30,24.4,58\n2025-06-02 11:00,25.8,58\n2025-06-02 11:30,26.2,49\n2025-06-02 12:00,28.4,51\n2025-06-02 12:30,26.9,57\n2025-06-02 13:00,27.3,50\n2025-06-02 13:30,28.4,53\n2025-06-02 14:00,27.3,57\n2025-06-02 14:30,28.3,49\n2025-06-02 15:00,29.4,51\n2025-06-02 15:30,26.5,57\n2025-06-02 16:00,27.2,57\n2025-06-02 16:30,25.4,61\n2025-06-02 17:00,26.9,57\n2025-06-02 17:30,25.9,61\n2025-06-02 18:00,25.2,59\n2025-06-02 18:30,23.0,67\n2025-06-02 19:00,23.8,63\n2025-06-02 19:30,22.1,67\n2025-06-02 20:00,18.8,73\n2025-06-02 20:30,17.9,75\n2025-06-02 21:00,20.2,75\n2025-06-02 21:30,17.9,75\n2025-06-02 22:00,17.5,68\n2025-06-02 22:30,17.4,75\n2025-06-02 23:00,16.2,75\n2025-06-02 23:30,15.5,79\n2025-06-03 00:00,16.1,79\n2025-06-03 00:30,17.8,73\n2025-06-03 01:00,14.0,82\n2025-06-03 01:30,13.4,88\n2025-06-03 02:00,14.6,77\n2025-06-03 02:30,14.2,85\n2025-06-03 03:00,13.0,85\n2025-06-03 03:30,14.4,88\n2025-06-03 04:00,15.4,78\n2025-06-03 04:30,15.0,86\n2025-06-03 05:00,15.7,86\n2025-06-03 05:30,15.4,79\n2025-06-03 06:00,17.3,73\n2025-06-03 06:30,18.2,75\n2025-06-03 07:00,18.6,68\n2025-06-03 07:30,21.4,71\n2025-06-03 08:00,20.4,70\n2025-06-03 08:30,19.6,74\n2025-06-03 09:00,21.6,64\n2025-06-03 09:30,25.7,54\n2025-06-03 10:00,24.6,57\n2025-06-03 10:30,23.6,58\n2025-06-03 11:00,26.2,52\n2025-06-03 11:30,26.1,59\n2025-06-03 12:00,27.0,51\n2025-06-03 12:30,28.9,51\n2025-06-03 13:00,29.1,47\n2025-06-03 13:30,29.5,45\n2025-06-03 14:00,26.5,55\n2025-06-03 14:30,27.6,54\n2025-06-03 15:00,27.3,56\n2025-06-03 15:30,28.7,49\n2025-06-03 16:00,25.8,56\n2025-06-03 16:30,27.3,57\n2025-06-03 17:00,25.7,55\n2025-06-03 17:30,25.3,61\n2025-06-03 18:00,23.9,65\n2025-06-03 18:30,23.9,62\n2025-06-03 19:00,22.3,69\n2025-06-03 19:30,22.0,61\n2025-06-03 20:00,21.8,65\n2025-06-03 20:30,21.1,68\n2025-06-03 21:00,18.7,73\n2025-06-03 21:30,17.9,71\n2025-06-03 22:00,17.6,77\n2025-06-03 22:30,16.8,76\n2025-06-03 23:00,15.6,81\n2025-06-03 23:30,15.7,81\n2025-06-04 00:00,15.3,86\n2025-06-04 00:30,13.1,84\n2025-06-04 01:00,14.8,83\n2025-06-04 01:30,12.7,81\n2025-06-04 02:00,14.0,85\n2025-06-04 02:30,15.1,75\n2025-06-04 03:00,14.4,85\n2025-06-04 03:30,14.6,78\n2025-06-04 04:00,14.3,77\n2025-06-04 04:30,16.6,76\n2025-06-04 05:00,15.7,76\n2025-06-04 05:30,16.7,74\n2025-06-04 06:00,16.6,76\n2025-06-04 06:30,18.2,75\n2025-06-04 07:00,19.4,74\n2025-06-04 07:30,20.1,70\n2025-06-04 08:00,21.2,64\n2025-06-04 08:30,23.0,61\n2025-06-04 09:00,21.4,70\n2025-06-04 09:30,24.3,59\n2025-06-04 10:00,25.4,61\n2025-06-04 10:30,25.9,53\n2025-06-04 11:00,26.1,53\n2025-06-04 11:30,26.0,55\n2025-06-04 12:00,26.3,58\n2025-06-04 12:30,26.8,57\n2025-06-04 13:00,28.0,51\n2025-06-04 13:30,28.1,55\n2025-06-04 14:00,29.1,50\n2025-06-04 14:30,29.6,51\n2025-06-04 15:00,28.9,47\n2025-06-04 15:30,26.5,59\n2025-06-04 16:00,26.9,56\n2025-06-04 16:30,27.7,49\n2025-06-04 17:00,26.4,62\n2025-06-04 17:30,26.0,57\n2025-06-04 18:00,25.0,59\n2025-06-04 18:30,24.4,64\n2025-06-04 19:00,22.6,66\n2025-06-04 19:30,22.2,67\n2025-06-04 20:00,21.8,63\n2025-06-04 20:30,21.2,70\n2025-06-04 21:00,18.2,72\n2025-06-04 21:30,17.0,75\n2025-06-04 22:00,17.8,71\n2025-06-04 22:30,16.1,75\n2025-06-04 23:00,15.5,77\n2025-06-04 23:30,14.5,83\n2025-06-05 00:00,14.8,78\n2025-06-05 00:30,15.5,77\n2025-06-05 01:00,15.1,76\n2025-06-05 01:30,15.4,78\n2025-06-05 02:00,13.2,85\n2025-06-05 02:30,12.9,81\n2025-06-05 03:00,14.5,80\n2025-06-05 03:30,14.9,81\n2025-06-05 04:00,15.2,80\n2025-06-05 04:30,16.1,78\n2025-06-05 05:00,17.1,78\n2025-06-05 05:30,15.0,75\n2025-06-05 06:00,18.9,70\n2025-06-05 06:30,18.5,72\n2025-06-05 07:00,19.5,77\n2025-06-05 07:30,19.5,71\n2025-06-05 08:00,21.0,64\n2025-06-05 08:30,21.2,66\n2025-06-05 09:00,22.8,65\n2025-06-05 09:30,21.9,61\n2025-06-05 10:00,26.0,56\n2025-06-05 10:30,26.0,56\n2025-06-05 11:00,25.3,65\n2025-06-05 11:30,25.5,55\n2025-06-05 12:00,27.7,53\n2025-06-05 12:30,26.0,57\n2025-06-05 13:00,28.5,47\n2025-06-05 13:30,27.5,56\n2025-06-05 14:00,29.8,42\n2025-06-05 14:30,27.4,54\n2025-06-05 15:00,27.0,52\n2025-06-05 15:30,27.0,56\n2025-06-05 16:00,26.1,59\n2025-06-05 16:30,27.3,57\n2025-06-05 17:00,27.4,52\n2025-06-05 17:30,25.2,62\n2025-06-05 18:00,25.7,60\n2025-06-05 18:30,23.3,61\n2025-06-05 19:00,21.7,65\n2025-06-05 19:30,21.1,66\n2025-06-05 20:00,20.7,71\n2025-06-05 20:30,20.9,67\n2025-06-05 21:00,18.2,73\n2025-06-05 21:30,18.7,75\n2025-06-05 22:00,17.7,77\n2025-06-05 22:30,16.2,79\n2025-06-05 23:00,16.7,75\n2025-06-05 23:30,14.8,84\n2025-06-06 00:00,14.1,84\n2025-06-06 00:30,14.3,80\n2025-06-06 01:00,14.0,81\n2025-06-06 01:30,14.1,87\n2025-06-06 02:00,15.3,79\n2025-06-06 02:30,14.5,84\n2025-06-06 03:00,13.9,88\n2025-06-06 03:30,14.6,83\n2025-06-06 04:00,14.1,79\n2025-06-06 04:30,14.6,79\n2025-06-06 05:00,17.0,75\n2025-06-06 05:30,17.6,73\n2025-06-06 06:00,16.7,77\n2025-06-06 06:30,18.0,69\n2025-06-06 07:00,19.3,75\n2025-06-06 07:30,19.9,66\n2025-06-06 08:00,20.3,65\n2025-06-06 08:30,21.7,63\n2025-06-06 09:00,22.7,64\n2025-06-06 09:30,24.9,56\n2025-06-06 10:00,22.7,69\n2025-06-06 10:30,25.7,56\n2025-06-06 11:00,26.4,53\n2025-06-06 11:30,26.3,58\n2025-06-06 12:00,26.8,56\n2025-06-06 12:30,27.9,53\n2025-06-06 13:00,27.6,55\n2025-06-06 13:30,29.2,54\n2025-06-06 14:00,27.2,57\n2025-06-06 14:30,26.3,52\n2025-06-06 15:00,28.2,54\n2025-06-06 15:30,28.7,46\n2025-06-06 16:00,28.1,51\n2025-06-06 16:30,26.2,58\n2025-06-06 17:00,27.2,51\n2025-06-06 17:30,23.8,60\n2025-06-06 18:00,24.4,64\n2025-06-06 18:30,24.0,60\n2025-06-06 19:00,22.4,63\n2025-06-06 19:30,22.8,59\n2025-06-06 20:00,20.4,66\n2025-06-06 20:30,21.1,68\n2025-06-06 21:00,18.6,75\n2025-06-06 21:30,20.1,72\n2025-06-06 22:00,16.4,77\n2025-06-06 22:30,17.8,69\n2025-06-06 23:00,15.0,79\n2025-06-06 23:30,15.9,76\n"
+]
+],
+"answer": {
+"form": "cloud",
+"table": "T1",
+"x": "temp_c",
+"y": [
+"rh_pct"
+],
+"by": "",
+"mark": "",
+"also": [],
+"title": "The fern house dried out as it warmed up",
+"note": "",
+"tested": "Readings every half hour for five days.",
+"line": "",
+"names": [
+"Temperature, °C",
+"Humidity, %",
+"reading"
+]
+},
+"wrong": "The fern house grew damper as it warmed up"
+},
+{
+"id": "bikes",
+"kind": "log",
+"report": "# How rain changes bike share rides\n\nI took a sample of 180 rides from a city's open data for April and matched each to a rain gauge.\n\n## Results\n\nRides averaged 2.2 km in the rain and 3.6 km in the dry.\n",
+"files": [
+[
+"rides_sample.csv",
+"ride_id,started,rain,distance_km,duration_min\n70000,09/04/2025 17:51,Y,1.86,9.9\n70001,09/04/2025 19:39,N,2.69,13.3\n70002,14/04/2025 16:50,Y,1.79,11.1\n70003,01/04/2025 22:45,Y,3.36,19.7\n70004,13/04/2025 05:39,N,3.79,20.0\n70005,12/04/2025 23:23,N,3.53,16.3\n70006,26/04/2025 07:25,N,3.79,23.0\n70007,20/04/2025 20:28,N,2.83,16.5\n70008,28/04/2025 08:32,N,3.13,16.5\n70009,26/04/2025 12:21,N,4.97,25.7\n70010,21/04/2025 11:18,N,4.57,23.9\n70011,17/04/2025 12:07,N,3.45,19.6\n70012,19/04/2025 07:16,Y,1.21,9.0\n70013,27/04/2025 00:31,N,2.59,14.2\n70014,04/04/2025 15:02,Y,2.69,16.5\n70015,01/04/2025 09:22,N,2.91,15.4\n70016,07/04/2025 17:49,N,3.84,20.5\n70017,12/04/2025 20:06,N,3.29,16.9\n70018,17/04/2025 05:56,Y,0.85,8.2\n70019,07/04/2025 12:38,Y,2.93,15.5\n70020,23/04/2025 21:08,N,3.41,17.8\n70021,28/04/2025 04:46,Y,1.52,8.9\n70022,09/04/2025 13:57,Y,1.39,8.6\n70023,06/04/2025 09:37,Y,3.10,18.8\n70024,28/04/2025 09:01,N,4.07,22.8\n70025,21/04/2025 07:09,N,3.36,18.3\n70026,07/04/2025 01:09,N,2.93,15.3\n70027,13/04/2025 12:45,N,4.15,22.8\n70028,25/04/2025 01:11,N,2.93,13.8\n70029,16/04/2025 12:38,N,3.65,19.7\n70030,22/04/2025 20:58,Y,1.37,8.7\n70031,18/04/2025 09:52,Y,2.83,18.1\n70032,13/04/2025 01:08,N,4.85,24.2\n70033,20/04/2025 15:03,N,3.88,20.1\n70034,14/04/2025 08:52,N,3.19,18.4\n70035,15/04/2025 17:10,N,3.00,15.8\n70036,28/04/2025 14:09,N,4.90,26.6\n70037,21/04/2025 17:58,N,3.16,16.7\n70038,14/04/2025 11:08,N,2.84,15.7\n70039,03/04/2025 16:27,N,4.09,21.6\n70040,15/04/2025 02:20,Y,2.68,14.6\n70041,05/04/2025 19:51,N,3.39,19.7\n70042,21/04/2025 01:19,N,1.88,12.5\n70043,03/04/2025 12:42,Y,1.94,11.8\n70044,07/04/2025 00:13,Y,3.28,17.2\n70045,08/04/2025 02:33,N,5.17,25.1\n70046,13/04/2025 07:25,Y,2.71,15.3\n70047,12/04/2025 03:44,N,3.92,22.9\n70048,27/04/2025 09:10,N,4.45,22.9\n70049,03/04/2025 15:44,N,4.67,25.0\n70050,18/04/2025 03:57,Y,3.12,18.5\n70051,14/04/2025 20:20,N,2.90,19.2\n70052,08/04/2025 21:26,Y,0.95,9.4\n70053,05/04/2025 10:19,N,4.72,25.9\n70054,14/04/2025 12:13,N,3.94,20.0\n70055,19/04/2025 18:11,N,3.99,21.5\n70056,08/04/2025 02:17,N,2.90,16.5\n70057,13/04/2025 01:55,N,3.82,20.6\n70058,18/04/2025 08:34,Y,2.81,19.6\n70059,23/04/2025 07:42,N,5.12,26.5\n70060,25/04/2025 17:12,N,4.26,23.9\n70061,09/04/2025 23:18,N,3.75,18.3\n70062,24/04/2025 01:59,Y,3.26,17.2\n70063,15/04/2025 06:37,Y,3.36,19.4\n70064,03/04/2025 19:30,Y,3.36,17.6\n70065,20/04/2025 18:58,Y,2.36,12.1\n70066,07/04/2025 19:38,Y,0.87,6.6\n70067,24/04/2025 01:52,Y,1.45,8.5\n70068,02/04/2025 06:29,N,3.60,18.7\n70069,01/04/2025 17:28,N,3.64,21.2\n70070,11/04/2025 07:46,N,5.13,24.9\n70071,12/04/2025 00:08,N,0.82,6.2\n70072,08/04/2025 01:03,N,3.58,18.9\n70073,16/04/2025 23:35,N,4.29,20.7\n70074,12/04/2025 23:55,N,3.00,15.4\n70075,06/04/2025 01:07,N,4.00,21.9\n70076,24/04/2025 13:45,Y,1.62,9.2\n70077,27/04/2025 14:23,Y,1.58,10.5\n70078,20/04/2025 03:03,N,2.43,14.2\n70079,14/04/2025 01:21,Y,3.10,16.1\n70080,16/04/2025 04:33,Y,1.47,7.4\n70081,20/04/2025 03:31,N,4.51,24.4\n70082,21/04/2025 16:01,Y,2.59,14.8\n70083,04/04/2025 01:33,N,1.70,11.1\n70084,16/04/2025 01:33,Y,2.51,15.2\n70085,20/04/2025 22:15,N,4.19,21.0\n70086,05/04/2025 08:19,N,3.43,19.6\n70087,26/04/2025 12:44,N,2.35,11.3\n70088,02/04/2025 00:07,N,3.72,20.8\n70089,21/04/2025 04:49,Y,2.52,15.0\n70090,19/04/2025 22:11,N,4.58,22.9\n70091,08/04/2025 08:20,N,4.11,19.7\n70092,25/04/2025 00:02,Y,2.23,13.6\n70093,20/04/2025 16:49,N,3.60,19.0\n70094,27/04/2025 15:22,Y,2.19,14.0\n70095,10/04/2025 22:19,N,2.96,17.1\n70096,06/04/2025 17:24,Y,2.09,12.0\n70097,11/04/2025 06:54,N,3.55,21.5\n70098,28/04/2025 13:01,N,4.45,24.3\n70099,20/04/2025 09:51,Y,2.07,11.0\n70100,17/04/2025 20:05,Y,1.38,9.6\n70101,05/04/2025 21:27,Y,2.16,11.6\n70102,01/04/2025 23:43,N,4.04,20.8\n70103,24/04/2025 23:30,N,3.63,19.7\n70104,21/04/2025 03:32,Y,1.85,12.6\n70105,10/04/2025 01:41,Y,1.43,11.1\n70106,20/04/2025 17:44,Y,2.34,12.2\n70107,06/04/2025 21:33,N,3.97,19.7\n70108,18/04/2025 10:12,N,2.03,11.6\n70109,20/04/2025 19:37,N,2.88,17.0\n70110,08/04/2025 23:01,N,4.19,22.7\n70111,22/04/2025 06:55,N,2.64,14.3\n70112,21/04/2025 21:04,N,2.14,12.4\n70113,26/04/2025 13:23,N,4.49,22.7\n70114,03/04/2025 07:50,N,5.97,31.0\n70115,17/04/2025 04:53,N,3.81,20.3\n70116,08/04/2025 13:34,Y,3.16,16.9\n70117,19/04/2025 04:33,N,4.01,23.4\n70118,09/04/2025 23:56,Y,1.07,9.2\n70119,02/04/2025 01:08,N,3.38,18.7\n70120,19/04/2025 14:10,N,3.40,17.0\n70121,21/04/2025 22:10,N,1.80,11.2\n70122,21/04/2025 16:03,Y,3.57,19.1\n70123,01/04/2025 21:32,Y,1.06,7.5\n70124,12/04/2025 04:42,Y,2.78,14.1\n70125,26/04/2025 18:48,N,4.98,26.2\n70126,03/04/2025 04:31,N,3.36,18.5\n70127,08/04/2025 01:09,Y,2.27,12.1\n70128,02/04/2025 01:50,Y,2.79,14.0\n70129,22/04/2025 22:53,Y,2.90,16.6\n70130,28/04/2025 18:27,N,3.07,15.9\n70131,04/04/2025 05:32,N,5.03,27.0\n70132,09/04/2025 11:05,N,4.61,24.8\n70133,18/04/2025 16:03,Y,3.66,18.8\n70134,16/04/2025 05:44,N,3.24,15.4\n70135,09/04/2025 06:32,Y,1.52,8.7\n70136,27/04/2025 07:37,N,4.23,21.1\n70137,09/04/2025 00:13,N,2.65,15.1\n70138,14/04/2025 08:08,N,2.26,14.5\n70139,21/04/2025 10:15,N,3.60,19.0\n70140,09/04/2025 17:28,N,3.23,15.7\n70141,11/04/2025 04:43,Y,2.21,11.9\n70142,28/04/2025 16:20,N,2.04,10.8\n70143,07/04/2025 02:32,N,2.54,12.4\n70144,19/04/2025 11:37,N,3.65,21.1\n70145,21/04/2025 09:52,Y,3.59,21.4\n70146,17/04/2025 21:31,Y,2.60,14.6\n70147,09/04/2025 07:11,Y,2.55,12.7\n70148,27/04/2025 11:24,N,2.43,14.3\n70149,16/04/2025 18:10,N,2.20,13.5\n70150,19/04/2025 18:59,N,3.96,21.1\n70151,28/04/2025 09:15,N,4.75,22.9\n70152,08/04/2025 07:44,Y,2.16,13.4\n70153,14/04/2025 06:30,Y,1.21,7.7\n70154,23/04/2025 21:42,N,2.79,13.9\n70155,03/04/2025 10:08,Y,1.62,9.9\n70156,01/04/2025 15:47,Y,1.83,11.7\n70157,29/04/2025 03:38,N,3.29,18.3\n70158,15/04/2025 23:52,Y,1.63,9.2\n70159,08/04/2025 20:19,Y,2.57,14.8\n70160,20/04/2025 20:24,N,4.33,23.1\n70161,20/04/2025 12:00,Y,1.19,9.3\n70162,18/04/2025 17:59,Y,3.25,19.6\n70163,10/04/2025 16:19,Y,3.13,16.3\n70164,12/04/2025 12:03,Y,2.18,13.7\n70165,19/04/2025 11:07,Y,1.22,10.6\n70166,09/04/2025 23:02,N,3.51,19.0\n70167,26/04/2025 07:56,N,3.49,21.8\n70168,19/04/2025 05:07,N,3.62,20.2\n70169,04/04/2025 05:24,N,3.28,19.6\n70170,21/04/2025 01:31,N,3.47,19.8\n70171,10/04/2025 16:29,Y,2.73,15.2\n70172,17/04/2025 01:11,Y,2.67,17.0\n70173,06/04/2025 22:20,N,4.00,22.7\n70174,20/04/2025 11:35,Y,1.97,13.1\n70175,24/04/2025 09:42,N,4.64,25.0\n70176,23/04/2025 02:50,Y,2.01,14.0\n70177,04/04/2025 07:06,N,1.66,10.1\n70178,16/04/2025 10:11,N,4.20,20.9\n70179,24/04/2025 19:12,N,2.78,15.2\n"
+]
+],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"distance_km"
+],
+"by": "rain",
+"mark": "",
+"also": [],
+"title": "People rode shorter distances in the rain",
+"note": "",
+"tested": "180 rides in April matched to a rain gauge.",
+"line": "",
+"names": [
+"Distance, km",
+"Rain",
+"ride"
+]
+},
+"wrong": "People rode further in the rain"
+},
+{
+"id": "workshop",
+"kind": "log",
+"report": "# What stops a small workshop?\n\nI worked a placement at an engineering workshop and typed up 60 stoppages from the foreman's book.\n\n## Results\n\nThe lathe was behind 33 of the 60 stoppages. The saw caused 6.\n",
+"files": [
+[
+"stoppages.csv",
+"date,machine,reason,minutes_lost\n06/01/2025,Lathe,tool wear,16\n08/01/2025,Lathe,jam,18\n10/01/2025,Press,no parts,33\n12/01/2025,Lathe,tool wear,22\n14/01/2025,Lathe,power,27\n16/01/2025,Mill,power,54\n18/01/2025,Lathe,power,35\n20/01/2025,Lathe,jam,27\n22/01/2025,Mill,no parts,27\n24/01/2025,Lathe,jam,42\n26/01/2025,Lathe,jam,14\n28/01/2025,Mill,jam,27\n30/01/2025,Lathe,tool wear,30\n01/02/2025,Press,no parts,28\n03/02/2025,Saw,tool wear,42\n05/02/2025,Lathe,power,39\n07/02/2025,Press,power,6\n09/02/2025,Saw,tool wear,18\n11/02/2025,Lathe,tool wear,16\n13/02/2025,Press,no parts,25\n15/02/2025,Lathe,jam,49\n17/02/2025,Lathe,power,17\n19/02/2025,Press,jam,31\n21/02/2025,Lathe,power,53\n23/02/2025,Lathe,no parts,27\n25/02/2025,Mill,tool wear,34\n27/02/2025,Lathe,no parts,33\n01/03/2025,Lathe,power,37\n03/03/2025,Mill,tool wear,27\n05/03/2025,Lathe,power,17\n07/03/2025,Lathe,power,42\n09/03/2025,Mill,power,33\n11/03/2025,Lathe,power,28\n13/03/2025,Press,power,48\n15/03/2025,Saw,tool wear,33\n17/03/2025,Lathe,power,48\n19/03/2025,Press,power,41\n21/03/2025,Saw,no parts,37\n23/03/2025,Lathe,power,56\n25/03/2025,Press,power,37\n27/03/2025,Lathe,tool wear,24\n29/03/2025,Lathe,power,49\n31/03/2025,Press,no parts,23\n02/04/2025,Lathe,tool wear,48\n04/04/2025,Lathe,power,36\n06/04/2025,Mill,tool wear,28\n08/04/2025,Lathe,tool wear,35\n10/04/2025,Lathe,tool wear,37\n12/04/2025,Mill,no parts,9\n14/04/2025,Lathe,no parts,31\n16/04/2025,Lathe,tool wear,42\n18/04/2025,Mill,jam,36\n20/04/2025,Lathe,tool wear,38\n22/04/2025,Press,no parts,62\n24/04/2025,Saw,jam,34\n26/04/2025,Lathe,no parts,53\n28/04/2025,Press,no parts,29\n30/04/2025,Saw,tool wear,5\n02/05/2025,Lathe,jam,7\n04/05/2025,Press,no parts,33\n"
+]
+],
+"answer": {
+"form": "shares",
+"table": "T1",
+"x": "",
+"y": [
+"machine"
+],
+"by": "machine",
+"mark": "",
+"also": [],
+"title": "The lathe caused more than half of the stoppages",
+"note": "",
+"tested": "60 stoppages from the foreman's book.",
+"line": "",
+"names": [
+"Machine",
+"stoppage"
+]
+},
+"wrong": "The press caused more than half of the stoppages"
+},
+{
+"id": "ward",
+"kind": "log",
+"report": "# Is a hospital ward quiet enough to sleep in?\n\nI took 192 sound readings across eight bays of a ward over 24 hours. The health guideline is 35 dB at night.\n\n## Results\n\nNights averaged 46.4 dB and days 58.2 dB. No reading at night was under the guideline.\n",
+"files": [
+[
+"ward_sound.csv",
+"time,shift,bay,level_db\n00:00,Night,A,47.5\n00:07,Night,B,46.9\n00:14,Night,C,46.8\n00:21,Night,D,45.1\n00:28,Night,E,47.6\n00:35,Night,F,46.9\n00:42,Night,G,50.5\n00:49,Night,H,43.7\n01:00,Night,A,55.3\n01:07,Night,B,36.6\n01:14,Night,C,47.2\n01:21,Night,D,49.9\n01:28,Night,E,46.3\n01:35,Night,F,44.5\n01:42,Night,G,46.8\n01:49,Night,H,49.3\n02:00,Night,A,51.1\n02:07,Night,B,41.9\n02:14,Night,C,47.7\n02:21,Night,D,44.8\n02:28,Night,E,50.4\n02:35,Night,F,45.3\n02:42,Night,G,47.4\n02:49,Night,H,50.5\n03:00,Night,A,45.9\n03:07,Night,B,47.6\n03:14,Night,C,44.2\n03:21,Night,D,45.8\n03:28,Night,E,40.3\n03:35,Night,F,43.9\n03:42,Night,G,45.0\n03:49,Night,H,44.4\n04:00,Night,A,53.8\n04:07,Night,B,39.1\n04:14,Night,C,39.3\n04:21,Night,D,47.5\n04:28,Night,E,48.7\n04:35,Night,F,47.2\n04:42,Night,G,50.5\n04:49,Night,H,53.7\n05:00,Night,A,45.1\n05:07,Night,B,42.3\n05:14,Night,C,46.1\n05:21,Night,D,50.6\n05:28,Night,E,48.1\n05:35,Night,F,46.0\n05:42,Night,G,47.7\n05:49,Night,H,47.7\n06:00,Night,A,41.0\n06:07,Night,B,48.2\n06:14,Night,C,43.9\n06:21,Night,D,45.9\n06:28,Night,E,45.0\n06:35,Night,F,47.0\n06:42,Night,G,49.8\n06:49,Night,H,46.0\n07:00,Day,A,58.3\n07:07,Day,B,60.8\n07:14,Day,C,59.3\n07:21,Day,D,55.5\n07:28,Day,E,60.4\n07:35,Day,F,56.4\n07:42,Day,G,56.8\n07:49,Day,H,58.5\n08:00,Day,A,62.8\n08:07,Day,B,54.9\n08:14,Day,C,56.4\n08:21,Day,D,58.3\n08:28,Day,E,54.9\n08:35,Day,F,58.1\n08:42,Day,G,61.9\n08:49,Day,H,51.8\n09:00,Day,A,57.9\n09:07,Day,B,55.4\n09:14,Day,C,64.6\n09:21,Day,D,59.7\n09:28,Day,E,59.8\n09:35,Day,F,57.4\n09:42,Day,G,54.3\n09:49,Day,H,58.0\n10:00,Day,A,58.9\n10:07,Day,B,57.9\n10:14,Day,C,63.7\n10:21,Day,D,60.3\n10:28,Day,E,54.8\n10:35,Day,F,56.5\n10:42,Day,G,58.7\n10:49,Day,H,53.8\n11:00,Day,A,57.1\n11:07,Day,B,55.7\n11:14,Day,C,58.4\n11:21,Day,D,58.2\n11:28,Day,E,55.7\n11:35,Day,F,62.0\n11:42,Day,G,55.8\n11:49,Day,H,60.0\n12:00,Day,A,54.3\n12:07,Day,B,54.6\n12:14,Day,C,55.7\n12:21,Day,D,56.4\n12:28,Day,E,60.5\n12:35,Day,F,52.8\n12:42,Day,G,63.3\n12:49,Day,H,53.8\n13:00,Day,A,62.7\n13:07,Day,B,58.4\n13:14,Day,C,56.2\n13:21,Day,D,60.6\n13:28,Day,E,56.2\n13:35,Day,F,57.8\n13:42,Day,G,58.0\n13:49,Day,H,67.4\n14:00,Day,A,54.6\n14:07,Day,B,64.2\n14:14,Day,C,56.9\n14:21,Day,D,55.5\n14:28,Day,E,56.2\n14:35,Day,F,62.0\n14:42,Day,G,57.1\n14:49,Day,H,55.2\n15:00,Day,A,59.8\n15:07,Day,B,58.7\n15:14,Day,C,61.3\n15:21,Day,D,54.0\n15:28,Day,E,62.7\n15:35,Day,F,61.8\n15:42,Day,G,55.4\n15:49,Day,H,56.7\n16:00,Day,A,59.3\n16:07,Day,B,57.0\n16:14,Day,C,60.4\n16:21,Day,D,59.7\n16:28,Day,E,57.7\n16:35,Day,F,54.0\n16:42,Day,G,51.1\n16:49,Day,H,58.7\n17:00,Day,A,53.6\n17:07,Day,B,61.5\n17:14,Day,C,63.6\n17:21,Day,D,58.2\n17:28,Day,E,60.6\n17:35,Day,F,61.9\n17:42,Day,G,60.5\n17:49,Day,H,54.0\n18:00,Day,A,54.4\n18:07,Day,B,56.1\n18:14,Day,C,58.0\n18:21,Day,D,54.9\n18:28,Day,E,58.4\n18:35,Day,F,62.1\n18:42,Day,G,56.4\n18:49,Day,H,57.8\n19:00,Day,A,54.5\n19:07,Day,B,57.3\n19:14,Day,C,60.8\n19:21,Day,D,62.2\n19:28,Day,E,58.5\n19:35,Day,F,55.1\n19:42,Day,G,64.3\n19:49,Day,H,50.9\n20:00,Day,A,56.3\n20:07,Day,B,55.2\n20:14,Day,C,57.8\n20:21,Day,D,59.7\n20:28,Day,E,56.3\n20:35,Day,F,69.6\n20:42,Day,G,64.6\n20:49,Day,H,60.6\n21:00,Day,A,56.2\n21:07,Day,B,52.7\n21:14,Day,C,61.7\n21:21,Day,D,60.7\n21:28,Day,E,59.3\n21:35,Day,F,62.6\n21:42,Day,G,59.4\n21:49,Day,H,53.1\n22:00,Night,A,40.5\n22:07,Night,B,45.5\n22:14,Night,C,47.2\n22:21,Night,D,48.9\n22:28,Night,E,47.7\n22:35,Night,F,46.2\n22:42,Night,G,44.1\n22:49,Night,H,48.6\n23:00,Night,A,49.2\n23:07,Night,B,44.8\n23:14,Night,C,43.6\n23:21,Night,D,45.4\n23:28,Night,E,43.4\n23:35,Night,F,47.5\n23:42,Night,G,42.8\n23:49,Night,H,47.9\n"
+]
+],
+"answer": {
+"form": "marks",
+"table": "T1",
+"x": "",
+"y": [
+"level_db"
+],
+"by": "shift",
+"mark": "",
+"also": [],
+"title": "Nights were quieter than days but never under the guideline",
+"note": "",
+"tested": "192 readings across eight bays over 24 hours.",
+"line": "Health guideline",
+"names": [
+"Sound level, dB",
+"Shift",
+"reading"
+]
+},
+"wrong": "Nights were louder than days"
+},
+{
+"id": "parcels",
+"kind": "log",
+"report": "# Which depot loses time?\n\nA courier let me follow 240 parcels, 80 from each of three depots.\n\n## Results\n\n69 of the 80 parcels from Perth arrived on time, against 47 of 80 from Leith.\n",
+"files": [
+[
+"parcels.csv",
+"parcel,depot,weight_kg,on_time\nP001,Leith,6.8,yes\nP002,Perth,6.4,yes\nP003,Ayr,9.3,yes\nP004,Leith,9.0,yes\nP005,Perth,4.4,yes\nP006,Ayr,2.2,yes\nP007,Leith,4.5,no\nP008,Perth,13.4,yes\nP009,Ayr,12.5,yes\nP010,Leith,9.4,no\nP011,Perth,6.5,yes\nP012,Ayr,4.3,yes\nP013,Leith,4.5,yes\nP014,Perth,11.1,yes\nP015,Ayr,6.0,yes\nP016,Leith,13.3,no\nP017,Perth,0.8,yes\nP018,Ayr,11.7,no\nP019,Leith,7.4,no\nP020,Perth,2.3,yes\nP021,Ayr,6.6,yes\nP022,Leith,9.9,yes\nP023,Perth,0.4,yes\nP024,Ayr,7.0,no\nP025,Leith,6.8,no\nP026,Perth,6.5,yes\nP027,Ayr,7.1,yes\nP028,Leith,2.2,yes\nP029,Perth,5.8,yes\nP030,Ayr,7.6,yes\nP031,Leith,5.7,no\nP032,Perth,7.3,yes\nP033,Ayr,11.0,no\nP034,Leith,11.5,no\nP035,Perth,1.6,yes\nP036,Ayr,1.9,yes\nP037,Leith,8.8,yes\nP038,Perth,1.8,no\nP039,Ayr,13.2,yes\nP040,Leith,2.3,no\nP041,Perth,3.7,yes\nP042,Ayr,0.4,yes\nP043,Leith,12.9,yes\nP044,Perth,2.2,yes\nP045,Ayr,0.7,yes\nP046,Leith,10.3,yes\nP047,Perth,0.7,yes\nP048,Ayr,2.9,yes\nP049,Leith,13.0,no\nP050,Perth,1.6,yes\nP051,Ayr,5.9,yes\nP052,Leith,1.8,yes\nP053,Perth,11.8,yes\nP054,Ayr,12.4,yes\nP055,Leith,6.2,no\nP056,Perth,2.7,yes\nP057,Ayr,11.6,yes\nP058,Leith,3.1,no\nP059,Perth,0.5,yes\nP060,Ayr,4.3,yes\nP061,Leith,1.3,yes\nP062,Perth,4.4,no\nP063,Ayr,7.6,yes\nP064,Leith,8.3,yes\nP065,Perth,7.0,yes\nP066,Ayr,8.9,yes\nP067,Leith,10.2,no\nP068,Perth,6.6,yes\nP069,Ayr,10.2,yes\nP070,Leith,4.8,yes\nP071,Perth,10.0,yes\nP072,Ayr,5.6,yes\nP073,Leith,6.5,yes\nP074,Perth,8.9,yes\nP075,Ayr,5.7,yes\nP076,Leith,1.0,no\nP077,Perth,0.5,no\nP078,Ayr,2.2,yes\nP079,Leith,9.7,no\nP080,Perth,7.1,yes\nP081,Ayr,12.0,no\nP082,Leith,9.0,no\nP083,Perth,12.8,yes\nP084,Ayr,8.7,yes\nP085,Leith,7.2,no\nP086,Perth,8.2,yes\nP087,Ayr,10.1,yes\nP088,Leith,12.7,no\nP089,Perth,0.5,yes\nP090,Ayr,10.3,no\nP091,Leith,11.4,no\nP092,Perth,2.3,no\nP093,Ayr,8.7,yes\nP094,Leith,1.8,no\nP095,Perth,3.4,no\nP096,Ayr,6.2,yes\nP097,Leith,1.4,yes\nP098,Perth,0.7,yes\nP099,Ayr,9.6,yes\nP100,Leith,10.9,no\nP101,Perth,10.6,yes\nP102,Ayr,12.1,yes\nP103,Leith,1.9,yes\nP104,Perth,2.9,yes\nP105,Ayr,5.4,yes\nP106,Leith,2.9,yes\nP107,Perth,13.3,yes\nP108,Ayr,11.0,yes\nP109,Leith,5.9,yes\nP110,Perth,7.8,yes\nP111,Ayr,13.9,yes\nP112,Leith,9.2,yes\nP113,Perth,13.5,yes\nP114,Ayr,1.0,yes\nP115,Leith,5.7,yes\nP116,Perth,6.4,yes\nP117,Ayr,2.2,no\nP118,Leith,2.5,no\nP119,Perth,2.9,yes\nP120,Ayr,8.7,yes\nP121,Leith,5.9,no\nP122,Perth,0.9,yes\nP123,Ayr,7.4,no\nP124,Leith,13.6,yes\nP125,Perth,8.7,yes\nP126,Ayr,4.4,yes\nP127,Leith,6.1,yes\nP128,Perth,8.6,yes\nP129,Ayr,1.3,yes\nP130,Leith,12.9,no\nP131,Perth,4.3,yes\nP132,Ayr,13.4,yes\nP133,Leith,10.2,yes\nP134,Perth,11.4,yes\nP135,Ayr,3.8,no\nP136,Leith,9.2,yes\nP137,Perth,11.0,no\nP138,Ayr,1.8,yes\nP139,Leith,5.7,no\nP140,Perth,6.4,no\nP141,Ayr,3.2,no\nP142,Leith,6.7,no\nP143,Perth,2.9,yes\nP144,Ayr,6.0,yes\nP145,Leith,13.6,no\nP146,Perth,5.8,no\nP147,Ayr,10.5,yes\nP148,Leith,13.6,no\nP149,Perth,10.7,yes\nP150,Ayr,2.5,yes\nP151,Leith,4.2,yes\nP152,Perth,2.4,yes\nP153,Ayr,10.3,yes\nP154,Leith,1.4,yes\nP155,Perth,0.5,yes\nP156,Ayr,10.4,yes\nP157,Leith,1.7,yes\nP158,Perth,5.1,yes\nP159,Ayr,1.1,yes\nP160,Leith,6.0,yes\nP161,Perth,6.0,yes\nP162,Ayr,13.0,yes\nP163,Leith,4.4,yes\nP164,Perth,2.7,yes\nP165,Ayr,13.4,yes\nP166,Leith,2.2,no\nP167,Perth,10.7,yes\nP168,Ayr,10.7,no\nP169,Leith,1.5,no\nP170,Perth,13.2,yes\nP171,Ayr,12.4,no\nP172,Leith,11.0,yes\nP173,Perth,5.7,yes\nP174,Ayr,6.5,yes\nP175,Leith,0.5,yes\nP176,Perth,14.0,yes\nP177,Ayr,5.9,yes\nP178,Leith,7.5,yes\nP179,Perth,7.5,yes\nP180,Ayr,0.8,yes\nP181,Leith,5.2,yes\nP182,Perth,7.1,no\nP183,Ayr,11.7,yes\nP184,Leith,6.0,yes\nP185,Perth,10.1,yes\nP186,Ayr,5.9,yes\nP187,Leith,13.1,yes\nP188,Perth,11.5,yes\nP189,Ayr,8.9,yes\nP190,Leith,2.3,yes\nP191,Perth,12.2,yes\nP192,Ayr,8.4,yes\nP193,Leith,8.3,yes\nP194,Perth,3.0,yes\nP195,Ayr,13.1,yes\nP196,Leith,6.6,yes\nP197,Perth,10.3,no\nP198,Ayr,4.8,yes\nP199,Leith,0.8,yes\nP200,Perth,2.2,yes\nP201,Ayr,11.6,yes\nP202,Leith,1.3,yes\nP203,Perth,8.9,yes\nP204,Ayr,3.9,yes\nP205,Leith,10.3,yes\nP206,Perth,1.0,no\nP207,Ayr,0.4,yes\nP208,Leith,9.4,yes\nP209,Perth,6.1,yes\nP210,Ayr,13.7,yes\nP211,Leith,12.5,no\nP212,Perth,12.5,yes\nP213,Ayr,1.5,yes\nP214,Leith,13.3,yes\nP215,Perth,10.4,yes\nP216,Ayr,12.5,yes\nP217,Leith,2.4,yes\nP218,Perth,10.3,yes\nP219,Ayr,7.5,yes\nP220,Leith,6.1,yes\nP221,Perth,1.5,yes\nP222,Ayr,11.2,no\nP223,Leith,5.4,no\nP224,Perth,11.4,yes\nP225,Ayr,13.4,yes\nP226,Leith,1.0,no\nP227,Perth,1.4,yes\nP228,Ayr,2.4,yes\nP229,Leith,0.7,yes\nP230,Perth,4.4,yes\nP231,Ayr,2.7,yes\nP232,Leith,8.8,no\nP233,Perth,13.5,yes\nP234,Ayr,7.7,yes\nP235,Leith,4.4,yes\nP236,Perth,5.0,yes\nP237,Ayr,6.0,yes\nP238,Leith,2.2,yes\nP239,Perth,13.0,yes\nP240,Ayr,6.2,no\n"
+]
+],
+"answer": {
+"form": "shares",
+"table": "T1",
+"x": "",
+"y": [
+"on_time"
+],
+"by": "depot",
+"mark": "",
+"also": [],
+"title": "Leith delivered fewer parcels on time than Perth",
+"note": "",
+"tested": "240 parcels from three depots.",
+"line": "",
+"names": [
+"On time",
+"Depot",
+"parcel"
+]
+},
+"wrong": "Perth delivered fewer parcels on time than Leith"
+},
+{
+"id": "board",
+"kind": "words",
+"report": "# Redesigning a station's departure board\n\nI redrew the departure board for a small station and timed 24 people finding the platform for one train.\n\n## Results\n\nPeople took 9.4 seconds on average with the old board and 6.1 seconds with the new one. Nobody read the wrong platform on the new board.\n",
+"files": [],
+"answer": {
+"form": "few",
+"table": "S",
+"x": "",
+"y": [
+"<9.4",
+"<6.1"
+],
+"by": "",
+"mark": "<6.1",
+"also": [],
+"title": "The new board is about a third quicker to read",
+"note": "",
+"tested": "Twenty-four people, each looking for one train.",
+"line": "",
+"names": [
+"Old board, s",
+"New board, s",
+"Time to find the platform, s"
+]
+},
+"wrong": "The new board takes twice as long to read"
+},
+{
+"id": "postcards",
+"kind": "words",
+"report": "# Do postcards get more answers than letters?\n\nFor a charity's appeal I posted 120 letters and 120 postcards to past donors, picked at random.\n\n## Results\n\n18 of the 120 letters were answered and 41 of the 120 postcards were answered. The postcards were also cheaper to send.\n",
+"files": [],
+"answer": {
+"form": "few",
+"table": "S",
+"x": "",
+"y": [
+"<18",
+"<41"
+],
+"by": "",
+"mark": "<41",
+"also": [],
+"title": "Postcards got more than twice as many answers as letters",
+"note": "",
+"tested": "120 letters and 120 postcards sent to past donors.",
+"line": "",
+"names": [
+"Letters answered",
+"Postcards answered",
+"Answers"
+]
+},
+"wrong": "Letters got more than twice as many answers as postcards"
+},
+{
+"id": "shop",
+"kind": "words",
+"report": "# Bringing back a village shop\n\nI interviewed the volunteers who reopened a village shop and read their minutes.\n\nThe shop started with 12 volunteers in 2019. By 2021 there were 19 volunteers and by 2023 there were 31 volunteers. Two people have worked there since the first day.\n",
+"files": [],
+"answer": {
+"form": "few",
+"table": "S",
+"x": "",
+"y": [
+"<12",
+"<19",
+"<31"
+],
+"by": "",
+"mark": "<31",
+"also": [],
+"title": "Volunteers rose from 12 to 31 in four years",
+"note": "",
+"tested": "Interviews and minutes from one village shop.",
+"line": "",
+"names": [
+"2019",
+"2021",
+"2023",
+"Volunteers"
+]
+},
+"wrong": "Volunteers fell from 31 to 12 in four years"
+},
+{
+"id": "breakfast",
+"kind": "words",
+"report": "# Who skips breakfast before an exam?\n\nI asked 84 first-year students outside three exam halls whether they had eaten that morning.\n\n## Results\n\n61 of the 84 students had skipped breakfast, which is 73%. Most said they had been too nervous to eat.\n",
+"files": [],
+"answer": {
+"form": "few",
+"table": "S",
+"x": "",
+"y": [
+"<61"
+],
+"by": "",
+"mark": "<61",
+"also": [],
+"title": "Nearly three in four students skipped breakfast before an exam",
+"note": "",
+"tested": "84 students asked outside three exam halls.",
+"line": "",
+"names": [
+"Skipped breakfast",
+"Students asked"
+]
+},
+"wrong": "Fewer than half the students skipped breakfast before an exam"
+}
+]
