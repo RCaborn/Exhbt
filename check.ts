@@ -317,8 +317,10 @@ const yearsOut = (s: string, stated: Said[]) => { const y = stated.flatMap((q) =
 /** Whether it names something the rows do: "gym" and "Q3" are as good as a longer word. */
 const cellsOf = (t: Table) => t.cols.flatMap((c) => [c.name, ...(c.levels ?? (c.type === "label" || c.type === "order" ? [...new Set(c.raw.slice(0, 60))] : []))]);
 const namesOne = (m: Settled, s: string) => m.tables.some((t) => cellsOf(t).some((n) => /[a-z]{2}/i.test(n) && new RegExp(`(?<![\\w])${n.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i").test(s)));
+/** "Route 27 was the emptiest": a name with a number in it, written out in full, is a name. */
+const namedOut = (m: Settled, s: string) => { let q = s; for (const t of m.tables) for (const c of t.cols) if (c.type === "label" || c.levels && !c.num) for (const n of c.levels ?? c.raw.slice(0, 60)) if (/[a-z]{2}/i.test(n) && /\d/.test(n)) q = q.replace(new RegExp(`(?<![\\w])${n.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "gi"), " "); return q; };
 /** "Peaked in Q3": a letter and a number together are a name when a cell or a heading is that name. */
-const codesOut = (m: Settled, s: string) => s.replace(/\b[a-z]{1,3}\d{1,3}\b/gi, (w) => (m.tables.some((t) => cellsOf(t).some((n) => n.trim().toLowerCase() === w.toLowerCase())) ? " " : w));
+const codesOut = (m: Settled, given: string) => namedOut(m, given).replace(/\b[a-z]{1,3}\d{1,3}\b/gi, (w) => (m.tables.some((t) => cellsOf(t).some((n) => n.trim().toLowerCase() === w.toLowerCase())) ? " " : w));
 export function madeUp(m: Settled, given: string, stated: Said[] = []): string[] {
   const s = inDigits(given), t = yearsOut(sizesOut(m, spanOut(m, codesOut(m, s).replace(/\{[FS]\d+\}/g, " ").replace(/\bone in (?:every )?[a-z]+\b/gi, " "))), stated), ok = material(m), bad = [...numbersIn(t)].filter((n) => !ok.has(n));
   // "41 ms" isn't in the material because somebody was P41: a number with a unit has to have been written with it.

@@ -149,7 +149,7 @@ const middles = (m: Settled, t: Table, v: View, c: Col) => c.levels!.map((l) => 
 /** The unit the measurements are in, whatever the marked number itself is counted in: "four times quicker" is about milliseconds. */
 const scale = (m: Settled, at: At) => { if (!at) return undefined; const u = ["ratio", "percent", "count", "tail"].includes(at.f.kind) ? colOf(tableOf(m, at.f.table)!, at.v.y[0])?.unit : at.f.unit; return u === "points" ? "%" : u ?? plainly(kindOf(undefined, at.v.y[0] && !["ratio", "percent", "count", "tail", "share"].includes(at.f.kind) ? plainName(at.v.y[0]) : "")); };
 /** A column with no unit whose name says what it holds, "Noise" or "Price", is read with that quantity's own words. */
-const plainly = (k: Kind | null) => (k ? ({ sound: "dB", cost: "£", heat: "°C", force: "N" } as Partial<Record<Kind, string>>)[k] : undefined);
+const plainly = (k: Kind | null) => (k ? ({ sound: "dB", cost: "£", heat: "°C", force: "N", time: "min" } as Partial<Record<Kind, string>>)[k] : undefined);
 /** Which side of the straight line through the other rows this one stands on. */
 function offLine(t: Table, v: View, f: F): number {
   const x = colOf(t, v.x)?.num, y = colOf(t, v.y[0])?.num, c = f.conds[0], on = c && colOf(t, c.col); if (!x || !y || !c || !on) return 0;
@@ -478,6 +478,8 @@ function remainder(q: Said2): boolean {
 const TIMES: [RegExp, number][] = [[/\bhalv(?:ed|es|ing)\b|\bby half\b|\bhalf as\b/i, 0.5], [/\bdoubl(?:ed|es|ing)\b|\bdouble\b(?![- ](?:blind|check|glaz|act))|\btwice\b|\btwo times\b/i, 2], [/\btrebl\w+|\btripl\w+|\bthree times\b/i, 3], [/\bfour times\b|\bquadrupl\w+/i, 4], [/\bfive times\b/i, 5], [/\bsix times\b/i, 6], [/\bten times\b/i, 10]];
 function times(q: Said2, vals: Map<string, F | Said>): string | null {
   const { s, at, m, facts } = q, n = /\b(\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|fifty|hundred) times (?:as |the |more|less|\w+er\b|over\b)/i.exec(s), word = TIMES.find(([re]) => re.test(s)), want = word && /\bby half\b/i.test(s) && moves(s).length > 0 && moves(s).every((x) => x.way > 0) ? 1.5 : word?.[1] ?? count(n?.[1]) ?? (n ? Number(n[1]) : undefined);
+  // "Dough doubled sooner", over a column called "hours to double": the doubling is what was timed.
+  if (word && at && at.v.y.some((n) => new RegExp(`\\b${word[0].exec(s)![0].toLowerCase().replace(/(?:ed|es)$/, "").replace(/halv$/, "hal")}`, "i").test(plainName(n)))) return null;
   if (want === undefined || /\b(tested|asked|measured|repeated|visited|walked) \w* ?(?:twice|(?:two|three|four|five|six|ten) times)|\btwice (?:over|each)\b/i.test(s)) return null;
   const r = [...runs(s, vals).map((x) => x.to / x.from), ...(at ? [...comparisons(m, at), ...facts.flatMap((f) => (f.parts ? [f] : [])), ...visible(m, at.v).filter((x) => x.parts && (x.parts.includes(at.f) || x === at.f))].map((f) => f.parts![1].value / f.parts![0].value) : []), ...[at?.f, ...facts].filter((f): f is F => f?.kind === "ratio").map((f) => f.value)].filter((x) => Number.isFinite(x) && x > 0);
   const big = (x: number) => Math.max(x, 1 / x), text = (word ? word[0].exec(s)![0] : n![0]).trim(), k = s.indexOf(text), after = s.slice(k + text.length);

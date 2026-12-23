@@ -84,8 +84,9 @@ function setOf(m: Settled, by: Col, phrase: string): string[] | null {
  * streets", "more than half of the tenors left". Each thing the words are about has to have done it.
  */
 export function pairSays(m: Settled, s: string, at: At): string | true | null {
-  if (!at || at.v.small !== "pair" || at.v.y.length !== 2 || /\{|\d|\b(?:not|never|nor|without|than half the)\b|n['\u2019]t\b/i.test(s)) return null;
-  const t = tableOf(m, at.v.table)!, [a, b] = at.v.y.map((n) => colOf(t, n)), thing = colOf(t, at.v.by) ?? t.cols.find((c) => c.type === "label"); if (!a?.num || !b?.num || !thing) return null;
+  if (!at || at.v.small !== "pair" || at.v.y.length !== 2 || /\{|\b(?:not|never|nor|without|than half the)\b|n['\u2019]t\b/i.test(s)) return null;
+  const t = tableOf(m, at.v.table)!; if (/\d/.test(at.v.y.reduce((q, n) => q.toLowerCase().replace(plainName(n).toLowerCase(), " "), s))) return null;
+  const [a, b] = at.v.y.map((n) => colOf(t, n)), thing = colOf(t, at.v.by) ?? t.cols.find((c) => c.type === "label"); if (!a?.num || !b?.num || !thing) return null;
   const by = colOf(grouped(t, thing.name), thing.name)!, is = rowsOf(t, at, a, b), it = about(grouped(t, thing.name), thing.name, s), lone = !/[,;]|\b(?:and|but|while|though|although|whereas)\b/i.test(s);
   // "More than half of the tenors left": out of the number they began with.
   const went = /\b(?:(more than|over|just over|less than|under|nearly|almost|just under|about) )?(half|a third|a quarter|two thirds|three quarters) (?:of )?(?:the |its |their |our )?[a-z ]*?\b(left|quit|went|gone|lost|leav\w+|dropped out|gave up|stopped coming)\b|\blost (?:(more than|over|just over|less than|under|nearly|almost|just under|about) )?(half|a third|a quarter|two thirds|three quarters)\b/i.exec(s);
@@ -93,6 +94,18 @@ export function pairSays(m: Settled, s: string, at: At): string | true | null {
     const i = is.find((q) => nameAt(by, q) === it); if (i === undefined || !(a.num[i]! > 0)) return null;
     const p = 100 * (1 - b.num[i]! / a.num[i]!), want = { half: 50, "a third": 33.3, "a quarter": 25, "two thirds": 66.7, "three quarters": 75 }[(went[2] ?? went[5]!).toLowerCase()]!, l = (went[1] ?? went[4] ?? "").toLowerCase();
     const ok = /^(?:more than|over|just over)$/.test(l) ? p > want && p < want + 20 : /^(?:less than|under|nearly|almost|just under)$/.test(l) ? p < want && p > want - 12 : Math.abs(p - want) <= 5; return ok ? lone || null : `"${went[0]}", and ${it} went from ${a.num[i]} to ${b.num[i]}`;
+  }
+  // "Still losing money in term 2": below nothing in the column named, counted, and no other than the one named.
+  const red = /\b(?:los(?:ing|t|es?) money|in the red|(?:made|making|ran|running) (?:a|at a) loss|(?:made|making) losses)\b/i.test(s), col = red ? at.v.y.map((n) => colOf(t, n)!).filter((c) => { const w = plainName(c.name).toLowerCase(); return new RegExp(`\\b${w.replace(/[^\w ]/g, ".")}(?![\\w])`).test(s.toLowerCase()); }) : [];
+  if (red && lone && (col.length === 1 || /\bstill\b/i.test(s) && !col.length)) {
+    const c = col[0] ?? b, down = is.filter((i) => c.num![i]! < 0).map((i) => nameAt(by, i)), n = /\b(no|one|two|three|four|five|six|seven|eight|nine|ten|all|every|each)\b/i.exec(s)?.[1]?.toLowerCase(), k = n === undefined ? undefined : /^(?:all|every|each)$/.test(n) ? is.length : n === "no" ? 0 : MANY[n], bad = it ? !down.includes(it) || /\bonly\b/i.test(s) && down.length !== 1 : k !== undefined && k !== down.length;
+    if (it || k !== undefined) return bad ? `losing money, and in ${plainName(c.name)} it was ${down.length ? down.join(" and ") : "none of them"}` : true;
+  }
+  // "The underpass emptied most": a word for the change that isn't on any list still means the biggest change there is, in size or as a share.
+  const far = /\b([a-z]{2,}ed) (?:the )?most\b(?!\s+of\b)(?!\s+[a-z]+s\b)/i.exec(s);
+  if (far && it && lone && !moves(far[1]!, a.unit).length) {
+    const d = is.map((i) => ({ n: nameAt(by, i), by: Math.abs(b.num![i]! - a.num![i]!), of: a.num![i]! ? Math.abs(b.num![i]! / a.num![i]! - 1) : 0 })), me = d.find((q) => q.n === it);
+    if (me && me.by < Math.max(...d.map((q) => q.by)) && me.of < Math.max(...d.map((q) => q.of))) return `"${far[0]}", and it changed less than another`;
   }
   // "More than halved on all three streets": every one of them, or the ones the write-up says it is about.
   const h = TIMES.flatMap(([re, w]) => { const q = re.exec(s); return q && /^(?:halv|doubl|trebl|tripl|quadrupl)/i.test(q[0]) ? [{ w, q }] : []; })[0], each = /\b(?:all|every|each|both)\b/i.test(s);
@@ -129,6 +142,9 @@ export function fewClaims(m: Settled, s: string, drawn: Said[], names: string[])
     if (side(a) === 1 && side(b) === 0) return { text: run[0], rest: s, bad: `"${run[0]}", and it ran the other way` };
     if (p !== undefined && q !== undefined && p > q) return { text: run[0], rest: s, bad: `"${run[0]}", and it ran the other way` };
   }
+  // "Weighs less than half the wooden one": the one named first out of the other.
+  const halfOf = /\bhalf (?:of )?(?:the|as|what|that)\b/i.exec(s);
+  if (halfOf && names.length === drawn.length && drawn.length > 1) { const p = aboutWhich(m, drawn, names, s.slice(0, halfOf.index)), q = aboutWhich(m, drawn, names, s.slice(halfOf.index + 4)), l = lean(s.slice(0, halfOf.index)); if (p >= 0 && q >= 0 && p !== q && drawn[p]!.unit === drawn[q]!.unit && drawn[q]!.value > 0) { const r = drawn[p]!.value / drawn[q]!.value; return out(halfOf[0], /\b(?:under|less than)\s*$/i.test(s.slice(0, halfOf.index)) ? r < 0.5 && r > 0.2 : l < 0 ? r < 0.505 && r > 0.4 : l > 0 ? r > 0.495 && r < 0.65 : Math.abs(r - 0.5) < 0.04); } }
   // "The bowline held most": the one named against all the others drawn, where they are in one unit.
   const est = /\b(?:(most|highest|largest|biggest|greatest|longest|strongest|heaviest|loudest)|(least|lowest|fewest|smallest|shortest|weakest|lightest|quietest))\b(?!\s+of\b)/i.exec(s);
   if (est && names.length === drawn.length && drawn.length > 1 && new Set(drawn.map((q) => q.unit)).size === 1 && new Set(names.map((n) => n.toLowerCase())).size === names.length) { const k = aboutWhich(m, drawn, names, s), all = drawn.map((q) => q.value); if (k >= 0) return out(est[0], all[k] === (est[1] ? Math.max(...all) : Math.min(...all))); }

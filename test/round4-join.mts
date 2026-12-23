@@ -77,4 +77,36 @@ const find = (id: string) => CASES.find((c) => c.id === id)!, see = async (id: s
   const s = draw(await read("short-heading"), A["short-heading"]); is("a column that isn't drawn isn't explained", !/minus/.test(s.page), s.page.slice(-300));
   const l = draw(await read("loss-in-brackets"), A["loss-in-brackets"]); is("no line in the hidden table calls the nought line the smallest", !/Smallest[^|]{0,30} 0 /.test(l.page));
 }
+
+/* ---------- twenty-eight more, written after the first mending ---------- */
+// Unseen, sixteen of these gave 9 true titles kept and 5 false ones through, and the last twelve 7 and 2. They were mended against as well.
+type More = Case & { want?: string }; const MORE = ["cases7", "cases8"].flatMap((n) => JSON.parse(readFileSync(new URL(`./${n}.json`, import.meta.url), "utf8")) as More[]);
+const with2 = async (id: string) => { const c = MORE.find((q) => q.id === id)!, m = await load([...c.files, ["report.md", c.report]]), sid = (q: string) => (q.startsWith("<") ? m.ids(m.said.find((s) => s.text.startsWith(q.slice(1)))!) : q); return { m, c, a: { ...c.answer, y: c.answer.y.map(sid), mark: sid(c.answer.mark) } }; };
+const LARGE: Record<string, string[]> = { potholes: ["12"], choir: ["4"], cinema: ["\u2212£117"], allotment: ["410"], bolts: ["9.4 kN"], screens: ["21 h"], queue: ["34", "19"], footbridge: ["12"], radio: ["\u2212£20"], beehives: ["18 kg", "11 kg"], bus: ["19"], glasses: ["9"], subtitles: [], lights: [] };
+for (const { id } of MORE) {
+  const { m, c, a } = await with2(id), right = draw(m, a), wrong = draw(m, { ...a, title: c.wrong });
+  is(`${id}: the true title is kept`, right.title === c.answer.title, `${right.title} | ${right.o.misses.map((q) => q.what).join(" / ")}`); is(`${id}: the false title is refused`, wrong.title !== c.wrong, wrong.title);
+  if (LARGE[id]) is(`${id}: what is written large`, JSON.stringify(right.big.slice().sort()) === JSON.stringify(LARGE[id]!.slice().sort()), right.big.join());
+}
+/** One project, titles that are true of it and titles that aren't. */
+const TRUE: Record<string, [string[], string[]]> = {
+  allotment: [["The waiting list was longest in 2022"], ["The waiting list was longest in 2020", "The waiting list kept growing after 2022"]],
+  cinema: [["Night Bus made the smallest loss", "Old Harbour made the biggest surplus", "Two films lost money"], ["Winter Light made the smallest loss", "The Orchard made the biggest surplus", "Three films lost money"]],
+  choir: [["The tenors lost more than half their singers", "Every part lost singers"], ["The choir lost a third of its altos", "Under half of the tenors left", "The sopranos lost the most singers"]],
+  potholes: [["Mill Road had the most potholes reported"], ["Canal Street had the most potholes reported", "Park Lane had the most potholes mended"]],
+  lights: [["Elm Way more than halved its energy use", "Energy use fell on every street"], ["Oak Rise more than halved its energy use", "Every street more than halved its energy use", "Energy use rose on every street"]],
+  taps: [["Push taps used less water", "Twist taps used twice as much water"], ["Twist taps used less water", "Twist taps used half as much water"]],
+  knots: [["The granny knot held least", "The bowline held five times the granny knot"], ["The reef knot held least", "The bowline held three times the granny knot"]],
+  survey: [["About two in three students would use a repair cafe"], ["Half of students would use a repair cafe", "Nearly nine in ten students would use a repair cafe"]],
+  queue: [["Waits nearly halved after the change"], ["Waits nearly doubled after the change", "The new layout made waits longer"]],
+  screens: [["Lena cut her screen time the least", "Everyone cut their screen time"], ["Jo cut his screen time the least", "Two people cut their screen time"]],
+  subtitles: [["Only one person scored lower with subtitles"], ["Everyone scored higher with subtitles", "Two people scored lower with subtitles"]],
+  bolts: [["Three of four bolts beat the brief"], ["Two of four bolts beat the brief"]],
+};
+for (const [id, [yes, no]] of Object.entries(TRUE)) { const { m, a } = await with2(id); for (const t of yes) { const q = draw(m, { ...a, title: t }); is(`${id}, true: ${t}`, q.title === t, q.o.misses.map((z) => z.what).join(" / ")); } for (const t of no) is(`${id}, false: ${t}`, draw(m, { ...a, title: t }).title !== t); }
+{ const { m, a } = await with2("radio"), q = draw(m, a); is("Term 1 and Term 2 keep their word", / Term 2 /.test(q.page), q.page.slice(0, 200)); }
+{ const { m, a } = await with2("lights"), q = draw(m, a); is("a long unit is said once", (q.page.slice(0, q.page.indexOf("How the data")).match(/MWh/g) ?? []).length === 1, q.page.slice(0, 200)); }
+{ const { m, a } = await with2("appeals"), q = draw(m, a); is("a lone count says what it is out of", /out of 80/.test(q.page)); }
+{ const { m, a } = await with2("subtitles"), q = draw(m, a); is("numbered people are a row each, and no line joins them", q.r?.small === "pair" && /10 people, one line each/.test(q.page)); }
+{ const { m, a } = await with2("cranes"), q = draw(m, a); is("shares with the groups named as the split are drawn over them", q.r?.form === "shares" && q.r?.x === "firm"); }
 end();

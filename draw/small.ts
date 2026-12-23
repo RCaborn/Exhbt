@@ -174,7 +174,7 @@ function tidy(a: string, b: string): [string, string] {
   const p = a.split(" "), q = b.split(" "); let i = 0, j = 0; while (i < p.length - 1 && i < q.length - 1 && p[i]!.toLowerCase() === q[i]!.toLowerCase()) i++;
   while (j < p.length - i - 1 && j < q.length - i - 1 && p[p.length - 1 - j]!.toLowerCase() === q[q.length - 1 - j]!.toLowerCase()) j++;
   const cut = (v: string[]) => cap(v.slice(i, v.length - j).join(" ")), A = cut(p), B = cut(q);
-  return i && /^(before|after|first|last|start|end|now|then|\d)/i.test(A) ? [`${p.slice(0, i).join(" ")} ${A.toLowerCase()}`, B] : [a, b];
+  return i && /^(before|after|first|last|start|end|now|then|\d)/i.test(A) && !(/^\d{1,2}$/.test(B) && /^\d{1,2}$/.test(A)) ? [`${p.slice(0, i).join(" ")} ${A.toLowerCase()}`, B] : [a, b];
 }
 
 /* ---------------- an ordered column ---------------- */
