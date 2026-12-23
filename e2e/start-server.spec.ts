@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, request as playwrightRequest, test, type APIRequestContext } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
-import { canClaimUsername, FREE_KEEPS_ONE } from "../lib/plan-rules";
+import { canClaimLink, FREE_KEEPS_ONE } from "../lib/link-rules";
+import { canClaimUsername } from "../lib/plan-rules";
 import { StartEventSchema } from "../lib/start-events";
 import type { LinkChecked, StartDraft, StartState } from "../lib/start-types";
 import { buildAhead } from "./helpers";
@@ -98,11 +99,11 @@ test.describe("checking links", () => {
 
 test.describe("one link on Free", () => {
   test("the rule: while the start is open, a first name and no second; otherwise as it is today", () => {
-    expect(canClaimUsername("free", null, true)).toEqual({ ok: true });
-    expect(canClaimUsername("free", "priya", true)).toEqual({ ok: false, reason: FREE_KEEPS_ONE, upgradeTo: "premium" });
-    expect(canClaimUsername("free", null, false)).toEqual(canClaimUsername("free"));
-    expect(canClaimUsername("free", "priya", false)).toEqual(canClaimUsername("free"));
-    for (const plan of ["premium", "max"] as const) expect(canClaimUsername(plan, "priya", true)).toEqual({ ok: true });
+    expect(canClaimLink("free", null, true)).toEqual({ ok: true });
+    expect(canClaimLink("free", "priya", true)).toEqual({ ok: false, reason: FREE_KEEPS_ONE, upgradeTo: "premium" });
+    expect(canClaimLink("free", null, false)).toEqual(canClaimUsername("free"));
+    expect(canClaimLink("free", "priya", false)).toEqual(canClaimUsername("free"));
+    for (const plan of ["premium", "max"] as const) expect(canClaimLink(plan, "priya", true)).toEqual({ ok: true });
   });
 
   test("off: Free is refused in all the places that ask, as today", async ({ baseURL }) => {

@@ -5,7 +5,8 @@ import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { countFromConnection, giveBack } from "@/lib/connection-limit";
 import { ENTITLEMENTS, type Plan } from "@/lib/entitlements";
 import { usernameClaimProblem } from "@/lib/hosts";
-import { canClaimUsername, FREE_KEEPS_ONE, getPlan } from "@/lib/plan";
+import { canClaimLink, FREE_KEEPS_ONE } from "@/lib/link-rules";
+import { getPlan } from "@/lib/plan";
 import { isPhase2Enabled } from "@/lib/site";
 import { startOpen } from "@/lib/start-switch-server";
 import { getStore } from "@/lib/store";
@@ -26,7 +27,7 @@ export type UsernameState = { name?: string; error?: string; saved?: boolean; up
 
 /**
  * Claims or changes the username, on a paid plan, and on Free a first one while the start is open
- * (canClaimUsername). The old one redirects for 30 days (the store keeps it). A username someone already
+ * (canClaimLink, lib/link-rules.ts). The old one redirects for 30 days (the store keeps it). A username someone already
  * has stays theirs on any plan.
  */
 export async function claimUsername(form: FormData): Promise<UsernameState> {
@@ -41,7 +42,7 @@ export async function claimUsername(form: FormData): Promise<UsernameState> {
 
   const [plan, start] = [await getPlan(user.id), await startOpen()];
   const why = (w: NonNullable<UsernameState>["why"]) => (start ? { why: w } : {});
-  const verdict = canClaimUsername(plan, current, start);
+  const verdict = canClaimLink(plan, current, start);
   if (!verdict.ok) return { name, error: verdict.reason, upgradeTo: verdict.upgradeTo, ...why("has-one") };
 
   const problem = usernameClaimProblem(name);

@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe starttry off-again"
+run-name: "probe starttry fourth"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 1)"
+    name: "probe (${{ matrix.shard }} of 2)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1]
+        shard: [1,2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/new-names.spec.ts e2e/try-first.spec.ts e2e/portfolio-first-run.spec.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/start-server.spec.ts e2e/phase2-account.spec.ts e2e/legal-pages.spec.ts e2e/seo.spec.ts e2e/try-first.spec.ts e2e/start-switch.spec.ts e2e/new-names.spec.ts e2e/marketing.spec.ts --shard=${{ matrix.shard }}/2 --retries=0 --reporter=list --global-timeout=4800000

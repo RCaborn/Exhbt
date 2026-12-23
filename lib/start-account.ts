@@ -2,7 +2,8 @@ import "server-only";
 import type { SessionUser } from "./auth";
 import { connectionFull } from "./connection-limit";
 import { DRAFT_WINDOW_HOURS, draftVerdict } from "./drafting";
-import { canClaimUsername, getPlan, limitsFor, roomToStart } from "./plan";
+import { canClaimLink } from "./link-rules";
+import { getPlan, limitsFor, roomToStart } from "./plan";
 import type { DraftRoom, StartAccount } from "./start-types";
 import { getStore } from "./store";
 
@@ -18,7 +19,7 @@ export async function startAccount(user: SessionUser): Promise<StartAccount> {
     store.storageBytesUsed(user.id),
   ]);
   const room = await roomToStart(plan, projects);
-  const link = canClaimUsername(plan, profile.username, true);
+  const link = canClaimLink(plan, profile.username, true);
   const newest = projects.reduce<(typeof projects)[number] | null>((a, b) => (a && a.updatedAt >= b.updatedAt ? a : b), null);
   const limits = limitsFor(plan);
   const MB = 1024 * 1024;

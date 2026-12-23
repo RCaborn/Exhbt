@@ -3,8 +3,8 @@ import { aimOf, type AimFrom } from "@/lib/aim";
 import { joinRequestsFor } from "@/lib/duplicates";
 import { ENTITLEMENTS, PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { signedFileUrl } from "@/lib/files";
+import { canClaimLink } from "@/lib/link-rules";
 import {
-  canClaimUsername,
   canMakeJobLinks,
   canPublish as publishVerdict,
   canUseExtraTiles,
@@ -286,7 +286,7 @@ export async function loadPortfolioData(
   }
   const storedTheme = themeById(profile.themeId);
   const start = await startOpen();
-  const address = canClaimUsername(plan, profile.username, start);
+  const address = canClaimLink(plan, profile.username, start);
   const viewHref = profile.username
     ? portfolioHref(profile.username, host)
     : null;

@@ -4,7 +4,7 @@
  * theirs was last changed, or published, before the day the new ones went live. After NOTE_ENDS nobody is shown it: take
  * it out then, with the cookie's line in the cookie policy.
  */
-export const NAMES_LIVE = Date.UTC(2026, 11, 23, 15);
+export const NAMES_LIVE = Date.UTC(2026, 11, 23, 14, 28);
 export const NOTE_ENDS = Date.UTC(2027, 2, 1);
 
 export function knewOldNames(projects: readonly { updatedAt: string; publishedAt: string | null }[], now = Date.now()): boolean {
