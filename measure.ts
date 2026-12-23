@@ -18,6 +18,8 @@ const pretty = (u: string) => u.replace(/([A-Za-z])2$/, "$1²").replace(/([A-Za-
 /** One piece of a measure that is a unit and nothing else, or a unit with a few words of what it is of. */
 export function unitIn(piece: string): { unit?: string; tail?: string } | null {
   const p = squash(piece).replace(/^(?:in|as)\s+/i, ""); if (!p) return null; const low = p.toLowerCase();
+  // "£000s" and "£ million": thousands and millions of pounds, printed "£214k" and "£3.1m".
+  const big = /^£\s?('?000s?|k|thousands?|m|millions?|bn|billions?)$/i.exec(p); if (big) return { unit: normaliseUnit(`£${big[1]}`) };
   const mark = SHORT[low] ?? (isUnit(p) || MORE.test(p) ? pretty(/^(?:gbp|pounds?|pct|percent)$/i.test(p) ? normaliseUnit(p) : p) : undefined); if (mark) return mark.length <= 5 ? { unit: mark } : { tail: mark };
   if (AXIS.test(p)) return { tail: p }; if (LONG.test(p)) return { tail: low }; if (POWERS.test(p) && /[⁻\d²³]/.test(p)) return { tail: p };
   // "% of revenue", "£ a day", "mg/l as N", "ms per request", "£ (brackets mean a loss)"

@@ -1,0 +1,152 @@
+import { fill, number } from "./draw/text";
+import { cap, printed, type Laid, type Spot } from "./laid";
+import { measured, unitIn } from "./measure";
+import { normaliseUnit, squash } from "./num";
+import type { Paper } from "./paper";
+import type { Copied } from "./plan";
+import { PLOT_LIMITS, type Fact, type Stated } from "./recipe";
+import { dirs, fieldOf, masked, same, type Field, type Masked } from "./said";
+import { isSum } from "./stands";
+import { wordsOf } from "./alike";
+import { written, type Written } from "./written";
+
+/**
+ * The numbers in the words. Each one is tied to the cell, the limit or the sentence it came from, so an edit to the
+ * rows changes the words too. One that two cells give when code works it out is code's own. One that nothing in the
+ * material gives comes back as made up, whether it is typed in digits or said in words.
+ */
+type Told = { v: number; dp: number; quote: string; /** The word after it: "12 players" isn't said by "twelve weeks". */ next: string };
+type Source = { said: Map<string, Told[]>; /** What the small tables count: their lines, the different names in a column, and whole columns added up. */ counts: Set<number> };
+const nextWord = (t: string): string => /^[\s-]*([a-z\u00b0%]+)/i.exec(t)?.[1]?.toLowerCase().replace(/s$/, "") ?? "", key = (v: number) => String(Math.round(Math.abs(v) * 1e6) / 1e6), made = new WeakMap<Paper, Source>();
+
+/** Every number the person's material gives, with the sentence or the cell it stands in. */
+export function material(paper: Paper): Source {
+  const had = made.get(paper); if (had) return had; const said: Source["said"] = new Map(), counts = new Set<number>(), all = [...paper.grids, ...paper.long];
+  const add = (w: Pick<Written, "v" | "dp">, quote: string, next = "") => { const k = key(w.v), l = said.get(k) ?? []; if (l.length < 12) said.set(k, [...l, { v: Math.abs(w.v), dp: w.dp, quote, next }]); };
+  for (const w of written(paper.text)) add(w, around(paper.text, w.at, w.end), nextWord(paper.text.slice(w.end, w.end + 30)));
+  for (const g of all) for (const r of g.cells) for (const c of r) if (/\d/.test(c) && c.length < 200) for (const w of written(c, g.comma)) add(w, c);
+  for (const f of paper.facts) add({ v: f.value, dp: 0 }, f.text);
+  // "Year 9", "7-hour", "2.5D": digits that aren't measurements still stand in the text.
+  for (const t of [paper.text, ...all.flatMap((g) => [g.name, ...g.cells.flat()])]) for (const m of t.matchAll(/\d[\d,]*(?:\.\d+)?/g)) { const v = Number(m[0].replace(/,/g, "")), end = m.index + m[0].length; if (!said.has(key(v))) add({ v, dp: m[0].split(".")[1]?.length ?? 0 }, around(t, m.index, end), nextWord(t.slice(end, end + 30))); }
+  for (const g of paper.grids) {
+    const lines = g.cells.filter((r) => r.some(Boolean) && !isSum(r.slice(0, 1))), wide = Math.max(0, ...g.cells.map((r) => r.length)); counts.add(lines.length - 1);
+    for (let j = 0; j < wide; j++) {
+      const l = lines.map((r) => squash(r[j] ?? "")), n = l.flatMap((c) => (/^\d[\d,]*$/.test(c) ? [Number(c.replace(/,/g, ""))] : [])), names = new Set(l.slice(1).filter((c) => c && !/^[\d.,\s-]+$/.test(c)));
+      if (n.length > 1) counts.add(n.reduce((a, b) => a + b, 0)); if (names.size > 1) counts.add(names.size);
+    }
+  }
+  const out = { said, counts }; made.set(paper, out); return out;
+}
+/** The sentence round a number, cut to the length that is kept. */
+function around(text: string, at: number, end: number): string {
+  const before = text.slice(Math.max(0, at - 400), at), after = text.slice(end, end + 400), from = Math.max(before.lastIndexOf("\n"), ...[...before.matchAll(/[.!?]\s+(?=[A-Z"'(\d])/g)].map((m) => m.index + m[0].length - 1), -1) + 1, to = /[.!?](?=\s|$)|\n/.exec(after)?.index ?? after.length, whole = squash(`${before.slice(from)}${text.slice(at, end)}${after.slice(0, to + 1)}`);
+  if (whole.length <= PLOT_LIMITS.quoteChars) return whole; const k = Math.max(0, squash(before.slice(from)).length - PLOT_LIMITS.quoteChars / 2); return whole.slice(k, k + PLOT_LIMITS.quoteChars).trim();
+}
+/** A typed number stands for another when it is that number, or that number with fewer decimals. */
+const stands = (w: { v: number; dp: number }, x: { v: number; dp: number }): boolean => { const a = Math.abs(w.v), b = Math.abs(x.v); return Math.abs(a - b) <= 1e-9 * Math.max(1, b) || w.dp < x.dp && a >= 10 && Math.abs(a - Number(b.toFixed(w.dp))) < 1e-9 * Math.max(1, b); };
+/** Where the material gives a typed number, the place that says it of the same thing first. */
+function told(source: Source | null, w: Written, next: string): Told[] { if (!source) return []; const l = source.said.get(key(w.v)) ?? [...source.said.values()].flat().filter((x) => stands(w, x)); return [...l].sort((a, b) => Number(b.next === next) - Number(a.next === next)); }
+
+const inWords = (w: Written): boolean => !/\d/.test(w.text), dist = (e: { at: number; end: number }, w: { at: number; end: number }) => (e.end <= w.at ? (w.at - e.end) * 1.2 : e.at - w.end);
+/** Where a typed number ends with the sign that belongs to it: "75%", "45°". */
+const endOf = (text: string, w: Written): number => { const x = /^\s?(?:%|°(?![CF]))/.exec(text.slice(w.end)); return /[%°]$/.test(text.slice(w.at, w.end)) || !x ? w.end : w.end + x[0].length; };
+const LIMIT = /\b(?:limit|target|threshold|goal|standard|guideline|aim|design|level)\b/i, GAP = /\b(?:by|gap|difference|apart|between|than|times|up|down|more|less|fewer|extra|[a-z]{2,}er)\b/i;
+/** Days in each, for the time between two dates. */
+const STEP: Record<string, number> = { year: 365.25, month: 30.44, week: 7, day: 1 }, year = (d: number) => new Date(d * 864e5).getUTCFullYear();
+/** From one date to another, in years as people count them, or in whole months, weeks or days. */
+export const between = (a: number, b: number, step: number): number => (step > 300 ? year(b) - year(a) : Math.round((b - a) / step));
+
+type Worked = { a: Spot; b: Spot; kind: "diff" | "percent" | "ratio"; value: number; step: number };
+export class Slots {
+  facts: Fact[] = []; stated: Stated[] = []; /** The cells the words speak of, in order. */ used: Spot[] = []; private f: Field | null; private source: Source | null;
+  constructor(private p: Copied, private g: Laid, paper?: Paper) { this.f = fieldOf(p); this.source = paper ? material(paper) : null; }
+
+  /** The fact for one cell, made once. */
+  fact(s: Spot, say?: string): string {
+    const { p, g } = this, where = g.where(s), col = g.col(s.j), share = s.j < 0, had = this.facts.find((f) => f.where === where && f.cols[0] === col && (f.kind === "share") === share && (!say || (f.say ?? f.text) === say)); if (had) return had.id;
+    const c = p.rows[s.i]!.cells[Math.max(0, s.j)]!, cols = [col, ...(g.recipe.small === "run" ? [g.recipe.x!] : []), g.by].slice(0, 3), whole = p.rows[s.i]!.cells[1]?.v ?? 0, value = share ? (100 * c.v) / whole : c.v, text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : printed(c, this.unit(s.j).unit);
+    return this.add({ kind: share ? "share" : "value", cols, where, value, text, ...(say && say !== text ? { say } : {}), ...(share ? { of: whole } : {}) });
+  }
+  private add(f: Omit<Fact, "id" | "table" | "from">): string { const id = `F${this.facts.length + 1}`; this.facts.push({ id, table: "T1", from: "all", ...f }); return id; }
+  say(text: string, value: number, quote: string): string { const had = this.stated.find((s) => s.text === text && s.quote === quote); if (had) return had.id; const id = `S${this.stated.length + 1}`; this.stated.push({ id, text, value, quote }); return id; }
+  private unit(j: number): { unit?: string; tail?: string } { const { p } = this; return p.kind === "cloud" ? measured(p.across[Math.max(0, j)]!.name) : p.kind === "shares" ? {} : p; }
+
+  /** The words with each number tied to what it is. What the material doesn't hold comes back in `bad`. */
+  tie(text: string, o: { at?: Spot | null; /** The line on how it was tested: its numbers are counts of people and weeks before they are readings. */ tested?: boolean } = {}): { text: string; bad: Written[] } {
+    const { p, source } = this, m: Masked = this.f ? masked(this.f, text) : { raw: text, s: text, ents: [] }, bad: Written[] = [], cells = p.kind === "dates" ? [] : p.rows.flatMap((r, i) => r.cells.flatMap((c, j) => (c ? [{ i, j, c }] : []))), before = { f: this.facts.length, s: this.stated.length, u: this.used.length }; let out = text;
+    for (const w of [...written(text)].reverse()) {
+      const word = inWords(w); if (word && w.v < 2 || m.ents.some((e) => e.at <= w.at && e.end > w.at) || !word && /[A-Za-z]$/.test(text.slice(0, w.at)) && !/[£$€]/.test(w.text)) continue;
+      const end = endOf(text, w), typed = text.slice(w.at, end), after = text.slice(end), full = this.facts.length >= PLOT_LIMITS.facts, near = (of: "row" | "pt") => m.ents.filter((e) => e.of === of).sort((a, b) => dist(a, w) - dist(b, w)).flatMap((e) => e.ks), rows = near("row"), pts = near("pt");
+      const put = (id: string): boolean => { const t = `${out.slice(0, w.at)}{${id}}${out.slice(end)}`; if (fill(t, this) !== fill(out, this)) return false; out = t; return true; }, of = this.kindOf(w, typed, after);
+      // A percentage over a part and a whole is the share itself.
+      const share = p.kind === "shares" && /%/.test(typed), hits: Spot[] = share ? p.rows.flatMap((r, i) => { const [a, b] = r.cells; return a && b?.v && Math.abs((100 * a.v) / b.v - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9 ? [{ i, j: -1 }] : []; }) : cells.filter((x) => stands(w, x.c) && of(x) !== false).map(({ i, j }) => ({ i, j })), stated = told(source, w, nextWord(after));
+      const limit = p.limit && stands(w, { v: p.limit.v, dp: w.dp }) && !(hits.some((h) => h.i === rows[0]) && !LIMIT.test(after.slice(0, 24))), firm = p.strong.map((n) => p.rows.findIndex((r) => r.name === n)), rank = (l: number[], x: number) => (l.includes(x) ? l.indexOf(x) : 99);
+      const pick = o.at && hits.some((h) => h.i === o.at!.i && h.j === o.at!.j) ? o.at : hits.length < 2 ? hits[0] ?? null : hits.filter((h) => (rows.length ? rows.includes(h.i) : firm.includes(h.i)) && (!pts.length || pts.includes(h.j) || h.j < 0)).sort((a, b) => rank(rows, a.i) - rank(rows, b.i) || rank(firm, a.i) - rank(firm, b.i) || rank(pts, a.j) - rank(pts, b.j))[0] ?? null;
+      if (word) {
+        // "Up from three" is a reading. "Six weeks" and "four plots" are what they say, and stay as they were typed.
+        const lead = /\b(?:from|to|at|was|were|only)\s+$/i.test(text.slice(0, w.at)) && /^\s*(?:$|[.,;:)])/.test(after); if (lead && pick && !full && put(this.fact(pick, typed))) { this.used.unshift(pick); continue; }
+        if (stated.length || this.counted(w, text, !o.tested) || this.ratio(w, text, rows) || !o.tested && /^\s*times\b/i.test(after)) continue; const q = full ? null : this.worked(text, w, typed, after, rows, pts, o.at ?? null); if (q) { if (w.at > 0) put(this.gap(q, typed)); continue; }
+        if (!this.total(w, typed, !!o.tested, false)) bad.push(w); continue;
+      }
+      const q = hits.length || limit || full ? null : this.worked(text, w, typed, after, rows, pts, o.at ?? null); if (q && put(this.gap(q, typed))) continue;
+      if (limit && put(this.say(squash(p.limit!.text) === squash(typed) ? p.limit!.text : typed, p.limit!.v, stated[0]?.quote ?? p.limit!.text))) continue;
+      if (pick && !full && (!o.tested || !stated.length || w.dp > 0 && hits.length === 1) && put(this.fact(pick, typed))) { this.used.unshift(pick); continue; }
+      if (stated.length) { if (this.stated.length < PLOT_LIMITS.facts) put(this.say(typed, w.v, stated[0]!.quote)); continue; }
+      if (hits.length || this.counted(w, text, !o.tested) || this.ratio(w, text, rows)) continue; const all = this.total(w, typed, !!o.tested, true); if (all && put(all)) continue; bad.push(w);
+    }
+    // Only what the words use is kept.
+    if (bad.length) { this.facts.length = before.f; this.stated.length = before.s; this.used.length = before.u; } else this.keep(out, before); return { text: out, bad: bad.reverse() };
+  }
+  /** Drops the slots made on the way that the words didn't take. */
+  private keep(text: string, from: { f: number; s: number }): void {
+    const held = (id: string) => text.includes(`{${id}}`) || this.facts.some((q) => q.parts?.includes(id)); while (this.facts.length > from.f && !held(this.facts.at(-1)!.id)) this.facts.pop(); while (this.stated.length > from.s && !held(this.stated.at(-1)!.id)) this.stated.pop();
+  }
+
+  /** Whether a typed number is a reading by its unit: true when it says the graph's, false when it says another ("6 weeks"), null when it says none. */
+  private kindOf(w: Written, typed: string, after: string): (s: Spot) => boolean | null {
+    const sign = /[%£$€°]/.exec(typed)?.[0] ?? w.unit, next = /^\s*-?([A-Za-z]{3,}|[A-Za-z]{1,3}\/[A-Za-z]+)\b/.exec(after)?.[1], said = sign ? measured(`x, ${sign}`) : next ? unitIn(next) ?? {} : {}, word = said.unit ?? said.tail;
+    return (s) => { const own = this.unit(s.j), mine = [own.unit, own.tail].filter((x): x is string => !!x); if (!word) return null; if (!mine.length) return sign && /[%£$€°]/.test(sign) && this.p.kind !== "shares" ? false : null; return mine.some((x) => x === word || x === sign || normaliseUnit(x) === normaliseUnit(word) || x.split(/\s+/).includes(word) || x === "%" && word === "points" || x === "°C" && word === "°"); };
+  }
+  /**
+   * A number the words may have worked out, worked out again from two cells of the rows: the gap between them, that gap
+   * as a percentage, or how many times the one is the other. Then it is code's own, and an edit to either changes it.
+   */
+  private worked(text: string, w: Written, typed: string, after: string, rows: number[], pts: number[], at: Spot | null): Worked | null {
+    const { p, f } = this; if (!f || p.kind === "cloud" || p.kind === "shares" || !(dirs(f, text).length || GAP.test(text) || p.kind === "dates" && /^\s*(?:years?|months?|weeks?|days?)\b/i.test(after))) return null;
+    const pct = /%/.test(typed) && p.unit !== "%", times = /^\s*times\b/i.test(after), whose = rows.length ? [...new Set(rows)] : at ? [at.i] : p.strong.map((n) => p.rows.findIndex((r) => r.name === n)).filter((i) => i >= 0), n = p.rows.length, wide = p.rows[0]!.cells.length, one = p.kind === "dots" || p.kind === "dates";
+    const next = wordsOf(after.slice(0, 40)).slice(0, 2), tail = p.unit ?? p.tail, own = `${/[A-Za-z]+$/.exec(typed)?.[0] ?? ""} ${after}`.trimStart(), slow = /^s(?:ec|\b)/i.test(own) && (tail === "minutes" || tail === "min") || /^min/i.test(own) && (tail === "hours" || tail === "h") ? 60 : 1, of = this.kindOf(w, typed, after);
+    // "10 days" is never the gap between two scores. The number says the unit, or what follows says which way it goes.
+    if (!pct && !times && slow === 1 && p.kind !== "dates" && of({ i: 0, j: 0 }) !== true && (of({ i: 0, j: 0 }) === false || /^\s*[a-z]/i.test(after) && !/^\s*(?:more|less|fewer|higher|lower|up|down|apart|points?|marks?|degrees?|extra|[a-z]{2,}er)\b/i.test(after) && !next.some((x) => f.subj.some((k) => same(k, x))))) return null;
+    // The one it starts from comes first: the row after "than", or the first point named.
+    const told2 = one && whose.length > 1 ? [...new Set(masked(f, text).ents.filter((e) => e.of === "row").flatMap((e) => e.ks))] : whose, l = [...new Set(pts)].sort((a, b) => a - b), a0 = l.length > 1 ? l[0]! : 0, b0 = l.length ? l.at(-1)! : wide - 1;
+    const pairs: [Spot, Spot][] = !one ? (whose.length ? whose : p.rows.map((_, i) => i)).map((i) => [{ i, j: a0 === b0 ? 0 : a0 }, { i, j: b0 }]) : told2.length > 1 ? [[{ i: told2[1]!, j: 0 }, { i: told2[0]!, j: 0 }]] : told2.length ? p.rows.flatMap((_, i): [Spot, Spot][] => (i === told2[0] ? [] : [[{ i, j: 0 }, { i: told2[0]!, j: 0 }]])) : n === 2 ? [[{ i: 0, j: 0 }, { i: 1, j: 0 }]] : [];
+    const is = (v: number) => w.v !== 0 && Number(Math.abs(v).toFixed(w.dp)) === Math.abs(w.v), fits: Worked[] = [];
+    for (const [a, b] of pairs) {
+      const x = p.rows[a.i]!.cells[a.j], y = p.rows[b.i]!.cells[b.j]; if (!x || !y || a.i === b.i && a.j === b.j) continue; const d = y.v - x.v, fit = (kind: Worked["kind"], value: number, step = 1) => { if (is(value)) fits.push({ a, b, kind, value, step }); };
+      if (p.kind === "dates") { const step = STEP[/^\s*(year|month|week|day)s?\b/i.exec(after)?.[1]?.toLowerCase() ?? ""]; if (step) fit("diff", between(x.v, y.v, step), step); }
+      else if (pct) { if (x.v > 0) fit("percent", (100 * d) / x.v); } else if (times) { if (x.v > 0 && y.v > 0) fit("ratio", Math.max(x.v / y.v, y.v / x.v)); } else fit("diff", d * slow, slow);
+    }
+    return fits.length && new Set(fits.map((q) => q.b.i)).size === 1 ? fits[0]! : null;
+  }
+  private gap(q: Worked, typed: string): string {
+    const parts = [this.fact(q.a), this.fact(q.b)]; return this.add({ kind: q.kind, cols: [this.g.col(q.b.j), this.g.by], value: q.value, text: typed, ...(q.step !== 1 || this.p.kind === "dates" ? { step: q.step } : {}), parts });
+  }
+  /** A count of what is drawn: "five rooms" over five rows, "the other three". In a title that the rows have borne out, any count of them: "two stalls". */
+  private counted(w: Written, text: string, held: boolean): boolean {
+    const { p } = this, n = p.rows.length, before = text.slice(0, w.at), after = text.slice(w.end); if (w.dp || w.unit || w.v < 0) return false;
+    if (w.v === n || w.v === p.across.length || w.v === p.rows.filter((r) => r.cells.every(Boolean)).length) return true; if (w.v === n - 1 && (/\b(?:others?|rest|remaining)\s+$/i.test(before) || /^\s+others?\b/i.test(after))) return true;
+    const names = wordsOf([p.rowIs, p.rowsAre, ...(p.kind === "lines" ? [] : p.rows.map((r) => r.name))].join(" ")).filter((x) => !x.small && x.n === undefined); return held && w.v < n && (/^\s+(?:out )?of\b/i.test(after) || wordsOf(after.slice(0, 40)).filter((x) => !x.small).slice(0, 3).some((x) => names.some((y) => same(x, y))));
+  }
+  /** "Two in three", over a share of 66%. */
+  private ratio(w: Written, text: string, rows: number[]): boolean {
+    const { p } = this, l = written(text), k = l.findIndex((x) => x.at === w.at), pair = (a?: Written, b?: Written) => (a && b && a.v < b.v && b.v <= 20 && /^\s+(?:in|of|out of)(?: every)?\s+$/i.test(text.slice(a.end, b.at)) ? (100 * a.v) / b.v : null), q = pair(l[k], l[k + 1]) ?? pair(l[k - 1], l[k]);
+    return q !== null && p.kind === "shares" && p.rows.some((r, i) => (!rows.length || rows.includes(i)) && r.cells[0] && r.cells[1]?.v && Math.abs((100 * r.cells[0].v) / r.cells[1].v - q) <= 5);
+  }
+  /** Everybody counted: "104 animals taken in" over a column of animals, or "84 people asked" over a line of answers. In the line on the test, a table that isn't drawn will do. */
+  private total(w: Written, typed: string, tested: boolean, keep: boolean): string | null {
+    const { p, g } = this; if (w.dp || w.unit || this.facts.length >= PLOT_LIMITS.facts || p.kind === "dates") return null; const add = (cols: string[]) => (keep ? this.add({ kind: "count", cols, value: w.v, text: typed }) : "yes"), sum = (l: (typeof p.rows)[number]["cells"]) => l.reduce((n, c) => n + (c?.v ?? 0), 0), wide = p.rows[0]!.cells.length;
+    const counts = !p.unit && p.kind !== "cloud" && p.rows.every((r) => r.cells.every((c) => !c || !c.dp && c.v >= 0)), j = !counts || p.kind === "lines" ? undefined : (p.kind === "shares" ? [1, 0] : p.rows[0]!.cells.map((_, k) => k)).find((k) => sum(p.rows.map((r) => r.cells[k] ?? null)) === w.v);
+    if (j !== undefined) return add([g.col(j)]); if (counts && wide > 2 && p.rows.every((r) => sum(r.cells) === w.v)) return add([g.col(0), g.by]); return tested && this.source?.counts.has(w.v) ? add([]) : null;
+  }
+}
+export const typedBad = (l: Written[]): string => { const t = l.map((w) => w.text); return `${cap(t.length > 1 ? `${t.slice(0, -1).join(", ")} and ${t.at(-1)}` : t[0]!)} ${t.length > 1 ? "aren't" : "isn't"} in the material`; };
