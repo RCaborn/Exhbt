@@ -183,6 +183,12 @@ function weeks(a: Ask): Built | null {
 /** Steps that each multiply the last, over fifty times or more: 100, 1,000, 10,000. */
 function multiplies(at: number[]): boolean { const v = [...at].sort((a, b) => a - b), k = v.slice(1).map((x, i) => x / v[i]!); return v[0]! > 0 && v.at(-1)! / v[0]! >= 50 && k.every((x) => x >= 1.8) && Math.max(...k) / Math.min(...k) <= 2.6; }
 
+/** What runs along the bottom when the answer didn't name it: the word before every number, "Week" of "Week 1" to "Week 5", or the heading the steps stand under. */
+function alongName(side: { name: string }[], split: Split | undefined, t: Table): string {
+  const words = side.map((q) => /^([A-Za-z][A-Za-z ]*?)\s*\d/.exec(q.name.trim())?.[1]?.toLowerCase()); if (words[0] && words.every((w) => w === words[0])) return cap(words[0]);
+  const g = split && (split.kind === "levels" || split.kind === "ranges") ? t.cols.find((c) => c.name === split.col) : undefined; return g ? heading(t, g) : "";
+}
+
 /** Readings in columns along a measured scale, with their averages joined: a line for each thing compared. */
 function columns(a: Ask): Built | null {
   const kind = KIND[a.b.stat]; if (a.rows > MOST.lines && a.names > 1 || kind !== "mean" && kind !== "median") return null;
@@ -190,7 +196,7 @@ function columns(a: Ask): Built | null {
   const flat = a.names === 1, side: { name: string; at?: number }[] = flat ? a.c.rows.map((r) => ({ name: r.name })) : a.c.across, on = run(flat ? a.b.rows : a.b.across, a.s.t), st = side.length < 3 || side.length > MOST.points ? null : standing(side, on);
   if (!st || st.grain && !CAN.days || flat && !st.middle && a.c.kind !== "lines" || (st.middle || on) && side.length <= MOST.stretches && (flat || a.rows === 1)) return null; const { at, grain } = st; if (new Set(at).size < at.length) return null;
   const cells = a.s.cells.filter((x) => x.y?.num && x.rows.length), n = cells.reduce((s, x) => s + x.rows.length, 0), lines = flat ? 1 : a.rows, spot = (x: Apart["cells"][number]) => at[flat ? x.i : x.j]!; if (n < side.length * 2.5) return null;
-  const v = cells.flatMap((x) => x.rows.map((r) => x.y!.num![r]! * a.scale)), names = a.c.rows.map((r) => r.name), X = called(a, a.c.acrossName ?? (on ? heading(a.s.t, on.x) : a.G), [a.Y, ...names]), G = called(a, a.G, [a.Y, X, ...names]);
+  const v = cells.flatMap((x) => x.rows.map((r) => x.y!.num![r]! * a.scale)), names = a.c.rows.map((r) => r.name), X = called(a, a.c.acrossName ?? (on ? heading(a.s.t, on.x) : flat && a.c.rowIs ? a.G : alongName(side, flat ? a.b.rows : a.b.across, a.s.t) || a.G), [a.Y, ...names]), G = called(a, a.G, [a.Y, X, ...names]);
   const scale = numbers(X, cells.flatMap((x) => x.rows.map(() => spot(x))), a.c.acrossUnit ?? (flat ? on?.x.unit : undefined), places(at, 2)), t = tableOf(a.s.t, n, [grain ? { ...scale, type: "date" as const, grain } : scale, numbers(a.Y, v, a.unit, places(v, dpOf(a.c))), ...(lines > 1 ? [groupsOf(G, names, cells.flatMap((q) => q.rows.map(() => q.i)))] : [])], a.row);
   return { t, v: view("cloud", [a.Y], { x: X, ...(lines > 1 ? { by: G } : {}) }), ...(!grain && multiplies(at) ? { times: true as const } : {}), ...(st.middle ? { notes: ["Each reading stands at the middle of its stretch."] } : {}),
     facts: cells.filter((q) => a.c.rows[q.i]!.cells[q.j]).map((q) => ({ i: q.i, j: q.j, kind, cols: [a.Y, ...(lines > 1 ? [G] : []), X], conds: [...(lines > 1 ? [{ col: G, op: "=" as const, value: names[q.i]! }] : []), { col: X, op: "=" as const, value: grain ? dayAs(spot(q)) : String(spot(q)) }], n: q.rows.length })) };

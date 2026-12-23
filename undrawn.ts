@@ -3,7 +3,7 @@ import { conditions, type Condition } from "./draw/slice";
 import { dayText, plainNumber, withUnit } from "./num";
 import type { Behind, Copied, Split } from "./plan";
 import type { Material } from "./read-all";
-import { countedAs, many, single } from "./reader";
+import { countedAs, many, nightOf, single } from "./reader";
 import { has, sayCol, type Col, type Table } from "./table";
 
 /**
@@ -24,7 +24,9 @@ export type Rows = { /** What one mark is. */ row: string; /** The things measur
 const averaged = (t: Table, y: Col | null) => !!y && (/^the average "/.test(y.made ?? "") || !y.made && t.notes.some((n) => FOLDED.test(n)));
 const FOLDED = /^One line for each (.+), the average of its (.+)\.$/;
 export function rowsSaid(s: Apart, m: Material): Rows {
-  const all = readings(s), rows = new Set(s.cells.flatMap((c) => c.rows)), used = rows.size, kept = s.t.keep.reduce((a, k) => a + k, 0), said = [all > used ? used : all, ...(all >= used ? [kept, s.t.n] : [])].map((n) => countedAs(n, m.sentences)).find((w) => w && !LINE.test(w)), word = said ?? ((LINE.test(s.t.rowName) ? "" : s.t.rowName) || own(s.t, rows));
+  // A table of one tank after another, day by day, names its lines: three tanks read for a week are 21 readings, not 21 tanks.
+  const fits = (w: string) => !!w && !LINE.test(w), lines = !!s.t.turned && s.t.cols.some((c) => c.name === s.t.turned!.thing && (c.levels?.length ?? s.t.n) < s.t.n), named = lines ? "" : s.t.rowName;
+  const all = readings(s), rows = new Set(s.cells.flatMap((c) => c.rows)), used = rows.size, kept = s.t.keep.reduce((a, k) => a + k, 0), said = [all > used ? used : all, ...(all >= used ? [kept, s.t.n] : [])].map((n) => countedAs(n, m.sentences)).find(fits), word = said ?? ((fits(named) ? named : "") || nightOf(s.t) || own(s.t, rows));
   // Measured more than once each, the marks are readings: 24 areas, before and after, are 48 of them.
   return all > used && word ? { row: s.cells.every((x) => averaged(s.t, x.y)) ? "average" : "reading", holds: `${plainNumber(used, 0)} ${used === 1 ? word : many(word)}`, thing: word } : { row: word && all === used ? word : "reading", thing: word || "reading" };
 }
