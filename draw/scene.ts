@@ -3,7 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import type { Look } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { Room, type Box } from "./place";
-import { date, dateShow, esc, fill, forEach, unit, wrap, type Measure, type Weight } from "./text";
+import { date, dateShow, esc, fill, forEach, number, said, saysNumber, unit, wrap, type Measure, type Weight } from "./text";
 import { conditions, match } from "./slice";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
@@ -44,7 +44,9 @@ export class Graph {
   name(col?: string) { return col ? this.r.names[col] ?? col : ""; }
   /** The unit is in the name already in "Rain, mm"; otherwise it follows a comma. A new name for "10 swings" still says 10 swings. */
   title(col: string) { const n = this.name(col), c = this.col(col), many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined; return `${this.heading(col)}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`; }
-  private heading(col: string) { const n = this.name(col), u = this.col(col)?.unit; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`; }
+  private heading(col: string) { return this.headed(this.name(col), this.col(col)?.unit); }
+  /** Words over a scale, with its unit unless they give it. */
+  headed(n: string, u?: string): string { if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`; }
   words(t?: string) { return t ? fill(t, this.r) : ""; }
   /** The note as it stands beside the mark. A marked number that no title, note or label prints is printed here. */
   note(): Note | null {
@@ -85,6 +87,43 @@ export class Graph {
   lead(k: number | null, col = this.r.by): number | null {
     const w = this.r.strong; if (w === undefined) return k; if (!w) return null;
     const i = this.col(col)?.levels?.findIndex((l) => l.toLowerCase() === w.toLowerCase()) ?? -1; return i < 0 ? null : i;
+  }
+  /** The one or two rows, lines or shares the recipe itself draws strong, by name. None when it says nobody is, null when it leaves it to the mark. */
+  leads(col = this.r.by): number[] | null {
+    const L = this.col(col)?.levels, at = (w: string) => L!.findIndex((l) => l.toLowerCase() === w.toLowerCase()); if (!L) return null;
+    if (this.r.strongs?.length) return [...new Set(this.r.strongs.map(at))].filter((i) => i >= 0);
+    return this.r.strong === undefined ? null : this.r.strong ? [at(this.r.strong)].filter((i) => i >= 0) : [];
+  }
+  /**
+   * The rows the note stands by, and which of a row's two numbers when it names one of the measures. A slice that holds a value
+   * since edited still finds its row by its names. Null when the recipe doesn't say, or names nothing that is here.
+   */
+  noted(): { rows: number[]; col?: string } | null {
+    const w = this.r.noteOn?.trim(); if (!w) return null;
+    const cs = conditions(w, this.data.cols.map((k) => k.name)), hold = (qs: NonNullable<typeof cs>) => { const ms = qs.map((q) => match(this.data, `${q.col} ${q.op} ${q.value}`)); return ms.length && ms.every((m) => m) ? Array.from({ length: this.n }, (_, i) => i).filter((i) => ms.every((m) => m![i])) : []; };
+    if (cs?.length) { const all = hold(cs), rows = all.length ? all : hold(cs.filter((q) => this.col(q.col)?.levels || q.col === this.r.x)), col = cs.find((q) => this.r.y.includes(q.col))?.col; if (rows.length) return { rows, ...(col ? { col } : {}) }; }
+    // A name on its own is a row's.
+    const c = this.col(this.r.by), k = c?.levels?.findIndex((l) => l.toLowerCase() === w.toLowerCase()) ?? -1, rows = k < 0 ? [] : c!.v!.flatMap((v, i) => (v === k ? [i] : [])); return rows.length ? { rows } : null;
+  }
+  /** True when every number drawn is a fall or a loss already and below nothing: "a loss of \u22124" says it twice, so they are drawn and printed without the minus. */
+  get drops(): boolean { return (this.dropped ??= !!this.r.small && this.r.form !== "cloud" && this.r.y.length > 0 && this.r.y.every((n) => this.falls(n))); }
+  private dropped?: boolean;
+  private falls(name: string): boolean {
+    const v = this.col(name)?.v, t = `${this.name(name)} ${name} ${this.r.names.scale ?? ""}`;
+    return !!v && !this.col(name)!.levels && v.some((q) => q !== null && q < 0) && v.every((q) => q === null || q <= 0) && /\b(?:fall|fell|drop|dropped|loss|losses|lost|decrease|decline|reduction|shortfall|slowdown|saving|saved)s?\b/i.test(t) && !/\b(?:gain|gains|profit|profits|rise|rises|growth|change|changes)\b/i.test(t);
+  }
+  /** One value as it prints: the way the source writes it where the recipe kept that ("600+", "<0.1"), and with its unit unless the axis has said it. */
+  print(name: string, i: number, bare = false): string {
+    const c = this.col(name), v = c?.v?.[i]; if (!c || v === null || v === undefined) return "";
+    if (c.levels) return this.called(c.levels[v]!, name); if (c.type === "date") return date(v, dateShow(c.v!));
+    const t = c.say?.[i]?.trim() || number(v / 10 ** (c.dp ?? 0), c.dp ?? 0);
+    return said(this.drops && this.r.y.includes(name) ? t.replace(/^([<>~\u2264\u2265]?\s?)[\u2212-]/, "$1") : t, bare ? undefined : c.unit);
+  }
+  /** The limit in words: its name, with its number unless the name gives it: "Design strength 40", "Formula angle 45, nearest setting". */
+  limit(): string {
+    const d = this.r.guide, v = d?.kind === "level" ? this.value(d.at) : undefined; if (!d || !v) return d?.name ?? "";
+    if (!d.name) return v.text; if (saysNumber(d.name, v.value, v.text)) return d.name;
+    const cut = /^[^,(]{3,}?(?=\s*[,(])/.exec(d.name)?.[0]; return cut ? `${cut} ${v.text}${d.name.slice(cut.length)}` : `${d.name} ${v.text}`;
   }
   /** A group's name as words a reader can use alone: "1" is "Day 1", "yes" says what of, "no_cache" loses its underscore. */
   called(level: string, col = this.r.by): string {
@@ -189,7 +228,7 @@ export class Scene {
   named(name: string): Line[][] { const cut = wrap(name, Math.max(56, this.m(name, this.tag, "b") * 0.62), this.tag, "b", this.m); return (cut.length === 2 ? [[name], cut] : [[name]]).map((v) => v.map((text) => ({ text, weight: "b" as Weight }))); }
 
   /** Puts words near a point with a hairline to it, or asks for more room, or leaves them for the line under the graph. */
-  callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; pad?: number; say?: string } = {}): Box | null {
+  callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; pad?: number; say?: string; strict?: boolean | "guides" } = {}): Box | null {
     if (variants[0]?.some((l) => l.apart)) o = { ...o, line: false };
     if (!this.words) return null;
     const sizes = variants.map((v) => this.size(v)), clean = this.room.place(sizes, to, within, { line: true, ...o, clean: true });

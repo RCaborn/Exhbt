@@ -37,7 +37,8 @@ for (const c of CASES) {
   if (c.id === "walking") is("walking: a title of 13 words that needs three lines on a phone is refused, and the graph stands", right.title !== c.answer.title && right.o.misses.some((q) => /13 words, over 12/.test(q.what)), right.title);
   else is(`${c.id}: the true title is kept`, right.title === c.answer.title, `${right.title} | ${right.o.misses.map((q) => q.what).join(" / ")}`);
   is(`${c.id}: the false title is refused`, wrong.title !== c.wrong, wrong.title);
-  if (says) { const sub = right.page.replace(/\s+/g, " ").slice(right.page.indexOf(right.title) + right.title.length).trim(); is(`${c.id}: what one mark is`, says.test(sub), sub.slice(0, 90)); }
+  // Round 5: a count the page already makes plain isn't printed, so this is read from what a screen reader hears.
+  if (says) { const sub = (/aria-label="([^"]*)"/.exec(right.wide)?.[1] ?? "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").slice(right.title.length + 2).trim(); is(`${c.id}: what one mark is`, says.test(sub), sub.slice(0, 90)); }
   if (big) is(`${c.id}: what is written large`, JSON.stringify(right.big) === JSON.stringify(big), right.big.join());
 }
 
@@ -69,7 +70,7 @@ const find = (id: string) => CASES.find((c) => c.id === id)!, see = async (id: s
 }
 {
   const m = await load([["milk.md", "# Milk poured away\n\nTable 1. Milk poured away, % of milk delivered\nMonth      Nursery   Juniors\nJanuary    8.4       4.0\nFebruary   6.9       4.2\nMarch      5.0       3.9\nApril      3.1       3.8\n\nThe nursery fell from 8.4% to 3.1%.\n"]]), q = draw(m, { form: "time", x: "Month", y: ["Nursery", "Juniors"], title: "The nursery poured away less milk" });
-  is("or take it from the caption", /Milk poured away, %/.test(q.page.slice(q.title.length + 40)), q.page.slice(0, 160));
+  is("or take it from the caption", /Milk poured away, %/.test(q.page.slice(q.page.indexOf(q.title) + q.title.length)), q.page.slice(0, 160));
 }
 {
   const read = async (id: string) => { const h = new URL(`./ten/${id}/`, import.meta.url), { readdirSync } = await import("node:fs"); return load(readdirSync(h).map((n) => [n, readFileSync(new URL(n, h), "utf8")])); }, A = JSON.parse(readFileSync(new URL("./ten/answers.json", import.meta.url), "utf8"));
@@ -107,6 +108,6 @@ for (const [id, [yes, no]] of Object.entries(TRUE)) { const { m, a } = await wit
 { const { m, a } = await with2("radio"), q = draw(m, a); is("Term 1 and Term 2 keep their word", / Term 2 /.test(q.page), q.page.slice(0, 200)); }
 { const { m, a } = await with2("lights"), q = draw(m, a); is("a long unit is said once", (q.page.slice(0, q.page.indexOf("How the data")).match(/MWh/g) ?? []).length === 1, q.page.slice(0, 200)); }
 { const { m, a } = await with2("appeals"), q = draw(m, a); is("a lone count says what it is out of", /out of 80/.test(q.page)); }
-{ const { m, a } = await with2("subtitles"), q = draw(m, a); is("numbered people are a row each, and no line joins them", q.r?.small === "pair" && /10 people, one line each/.test(q.page)); }
+{ const { m, a } = await with2("subtitles"), q = draw(m, a); is("numbered people are a row each, and no line joins them", q.r?.small === "pair" && /10 people, one line each/.test(q.wide)); }
 { const { m, a } = await with2("cranes"), q = draw(m, a); is("shares with the groups named as the split are drawn over them", q.r?.form === "shares" && q.r?.x === "firm"); }
 end();

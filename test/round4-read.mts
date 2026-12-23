@@ -14,6 +14,8 @@ const load = async (files: Record<string, string>) => settle(await readAll(Objec
 const draw = (m: Settled, q: Ask) => { const o = choose(m, P(q)), g = o.graph; again(m, P(q), o); if (g) RecipeSchema.parse(JSON.parse(JSON.stringify(g.recipe))); if (!g) return { o, r: undefined, page: "", wide: "", narrow: "", d: undefined }; const one = (w: number) => figure(g, [w], { id: `t${w}` }).html; const wide = one(720), narrow = one(340); return { o, r: g.recipe, d: g.data, wide, narrow, page: wide.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") }; };
 const words = (html: string) => [...html.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)].map((q) => q[1]!.replace(/<[^>]+>/g, ""));
 const each = (page: string) => /(\d[\d,]* [^.]*?(?:each)\.)/.exec(page)?.[1] ?? "";
+/** Round 5: a count the page already makes plain isn't printed, so it is read from what a screen reader hears. */
+const heard = (wide: string) => each(/aria-label="([^"]*)"/.exec(wide)?.[1] ?? "");
 const T = (m: Settled, i = 0) => m.tables[i]!;
 
 /* ---------- a heading one name short ---------- */
@@ -22,7 +24,7 @@ const T = (m: Settled, i = 0) => m.tables[i]!;
   is("a heading one short goes over the numbers", ["May", "June", "July"].every((n) => t.cols.some((c) => c.name === n)) && t.cols[0]!.raw.join() === "Dawn,Lunchtime,After school,Evening", JSON.stringify(t.cols.map((c) => c.name)));
   is("the names column is named from the words over the table", t.cols[0]!.name === "Session", t.cols[0]!.name);
   const q = draw(m, { form: "time", x: "", y: ["May", "June", "July"], title: "The dawn session grew most" });
-  is("its page counts sessions", /^4 sessions, one line each/.test(each(q.page)), each(q.page)); is("and prints the months", ["May", "Jun", "Jul"].every((w) => words(q.wide).some((v) => v.startsWith(w))), words(q.wide).join("|"));
+  is("its page counts sessions", /^4 sessions, one line each/.test(heard(q.wide)), heard(q.wide)); is("and prints the months", ["May", "Jun", "Jul"].every((w) => words(q.wide).some((v) => v.startsWith(w))), words(q.wide).join("|"));
 }
 {
   const m = await load({ "report.md": "# Bus stops\n\nTable 1. Mean wait\n          2022   2023\nA         9      6\nB         7      7\nC         12     8\n\nWaits fell.\n" });
@@ -121,7 +123,7 @@ is("a caption's unit is found", captionUnit("Table 2. Milk poured away, % of mil
 /* ---------- before and after ---------- */
 for (const [a, b] of [["Before", "After"], ["2023", "2024"], ["First design", "Final design"], ["Pre", "Post"]] as const) {
   const m = await load({ "lunch.csv": `Table,${a},${b}\nWindow,14,9\nDoor,18,11\nCorner,12,10\nWall,21,13\nServing hatch,16,12\n`, "r.md": "# Queueing for lunch\n\nI timed five tables. Every table waited less time.\n" }), q = draw(m, { y: [a, b], title: "Every table waited less" });
-  is(`${a} and ${b} are a line for each row`, q.r?.small === "pair" && /^5 tables, one line each/.test(each(q.page)), `${q.r?.form}/${q.r?.small} ${each(q.page)} ${JSON.stringify(q.o.misses)}`);
+  is(`${a} and ${b} are a line for each row`, q.r?.small === "pair" && /^5 tables, one line each/.test(heard(q.wide)), `${q.r?.form}/${q.r?.small} ${heard(q.wide)} ${JSON.stringify(q.o.misses)}`);
 }
 {
   const rows = ["Library", "Canteen", "Gym"].flatMap((r, i) => ["9 am", "1 pm", "4 pm"].map((h, k) => `${r},${h},${16 + i + k},${19 + i * 2 + k}`)), m = await load({ "warm.csv": `Room,Time,Before,After\n${rows.join("\n")}\n`, "r.md": "# Did the new boiler help?\n\nFigures are in °C. I took each room at three times of day.\n\nThe gym warmed from 19 °C to 24 °C on average.\n" }), q = draw(m, { y: ["Before", "After"], title: "The gym warmed most" });
@@ -154,7 +156,7 @@ for (const [a, b] of [["Before", "After"], ["2023", "2024"], ["First design", "F
 /* ---------- found by trying the edges of the rules ---------- */
 {
   const m = await load({ "fair.csv": `Quarter,Stand,Sales (£)\n${["Q1", "Q2", "Q3", "Q4"].flatMap((q, i) => ["Cakes", "Tea", "Books"].map((s, k) => `${q},${s},${[[120, 140, 160, 210], [80, 85, 70, 95], [60, 40, 35, 20]][k]![i]}`)).join("\n")}\n`, "r.md": "# The church fair stands\n\nCakes rose from £120 to £210. Books fell to £20.\n" }), q = draw(m, { form: "time", x: "Quarter", y: ["Sales (£)"], by: "Stand", title: "Cakes sold most" });
-  is("a list with a row for each stand and quarter is a line for each stand", q.r?.small === "run" && /^3 stands, one line each/.test(each(q.page)), `${q.r?.form} ${each(q.page)}`);
+  is("a list with a row for each stand and quarter is a line for each stand", q.r?.small === "run" && /^3 stands, one line each/.test(heard(q.wide)), `${q.r?.form} ${heard(q.wide)}`);
 }
 {
   const m = await load({ "read.md": "# Reading at home\n\nTable 1. Minutes read each night\nClass    Autumn   Spring   Summer\n3A       12       15       19\n3B       -        11       14\n3C       9        -        13\n3D       -        -        -\n3E       14       16       22\n\n3E read most, 22 minutes a night by summer.\n" }), q = draw(m, { form: "time", y: ["Autumn", "Spring", "Summer"], title: "3E read most by summer" });

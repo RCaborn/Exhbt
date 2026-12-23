@@ -41,6 +41,14 @@ export function logTicks(lo: number, hi: number, n: number): Tick[] {
   if (vs.length < 2) return ticks(lo, hi, n);
   return vs.map((v) => ({ v, text: number(v, v < 1 ? places(v) : 0) }));
 }
+/** Powers of ten, from the one under the smallest value to the one over the largest, so each step up is ten times more. */
+export const decades = (lo: number, hi: number): [number, number] => { const a = Math.floor(Math.log10(lo) + 1e-9), b = Math.ceil(Math.log10(hi) - 1e-9); return [10 ** a, 10 ** Math.max(b, a + 1)]; };
+export function decadeTicks(lo: number, hi: number): Tick[] { const out: Tick[] = []; for (let p = Math.round(Math.log10(lo)); p <= Math.round(Math.log10(hi)); p++) out.push({ v: 10 ** p, text: number(10 ** p, p < 0 ? -p : 0) }); return out; }
+/** How many times more each step is than the last, when the steps multiply (16, 64, 256): 4 here, and 0 when they don't. */
+export function times(steps: readonly number[]): number { if (steps.length < 3 || steps[0]! <= 0) return 0; const k = steps[1]! / steps[0]!; return k >= 1.5 && steps.every((v, i) => !i || Math.abs(v / steps[i - 1]! / k - 1) < 0.02) ? k : 0; }
+/** Whether numbers are drawn by how many times more they are: every one above nothing, and the largest over 100 times the smallest. */
+export const wide = (v: readonly number[]) => v.length > 1 && Math.min(...v) > 0 && Math.max(...v) > 100 * Math.min(...v);
+
 /** Ends that land on a tick, so no mark sits past the last number. */
 export function nice(lo: number, hi: number, n: number): [number, number] {
   if (lo === hi) { lo -= Math.abs(lo) * 0.1 || 1; hi += Math.abs(hi) * 0.1 || 1; }

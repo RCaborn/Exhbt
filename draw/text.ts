@@ -19,10 +19,17 @@ export const guess = (wide: number): Measure => (text, size, weight) => {
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Fewest lines that fit `max`, with the lines kept near the same length. */
-/** The shorter ways to say how it was tested, longest first: whole clauses from the front that still say what was done to what. "Randomly drawn plots" alone says neither. */
+/** The shorter ways to say how it was tested, longest first: whole phrases from the front that still say what was done to what. "Randomly drawn plots" alone says neither. A list is never cut in two, and nor is a test from what it was compared with. */
 export function clauses(s: string): string[] {
   const cuts = [...s.matchAll(/[;.,](?=\s)/g)].map((q) => q.index).reverse();
-  return cuts.map((k) => s.slice(0, k)).filter((t, i) => { const rest = s.slice(cuts[i]!).replace(/^[;.,\s]+/, ""); return says(t) && !/^(?:but|except|not|only|without|all but|unless|although|though|and|or)\b/i.test(rest) && !(/\b(?:both|either|between|from)\b[^,;]*$/i.test(t) && !/\b(?:both|either|between)\b[^,;]*\b(?:and|or)\b|\bfrom\b[^,;]*\bto\b/i.test(t)); });
+  return cuts.map((k) => s.slice(0, k)).filter((t, i) => { const rest = s.slice(cuts[i]!).replace(/^[;.,\s]+/, ""); return says(t) && !(s[cuts[i]!] === "," && (listed(t, rest) || /^(?:against|versus|vs|compared|relative|set)\b/i.test(rest))) && !/^(?:but|except|not|only|without|all but|unless|although|though|and|or)\b/i.test(rest) && !(/\b(?:both|either|between|from)\b[^,;]*$/i.test(t) && !/\b(?:both|either|between)\b[^,;]*\b(?:and|or)\b|\bfrom\b[^,;]*\bto\b/i.test(t)); });
+}
+/** Its whole sentences only: what a page may show of a line that is too long for it. */
+export const sentences = (s: string): string[] => clauses(s).filter((t) => /[;.]/.test(s[t.length]!));
+/** Whether a comma stands inside a list: number after number ("20, 40 and 60 s"), or short names up to an "and" ("inns, beer retailers and hotels"). */
+function listed(before: string, rest: string): boolean {
+  const parts = rest.split(/,\s+/), last = before.split(/[,;]\s+/).at(-1)!; if (/\d\S*(?:\s?[a-z%\u00b0]{1,3})?$/i.test(last) && /^[-\u2212\u00a3]?\d/.test(rest) && !/^\d[\d,.]*\s+[a-z]{4,}/i.test(rest)) return true;
+  for (const p of parts.slice(0, 5)) { const n = p.split(/\s+/), k = n.findIndex((w) => /^(?:and|or)$/i.test(w)); if (k >= 0 && k <= 4) return true; if (n.length > 4) return false; } return false;
 }
 const says = (t: string) => t.split(/\s+/).length > 3 && /\b(?:compar\w*|against|versus|vs|between|with|without|before|after|both|each|every|either|twice|times|per|in|at|on|for|from|by|over|under|than|and|or|to|until|as|[a-z]{2,}ed|read|taken|given|kept|sent|run|held|grown|drawn|put|cut|shown|made|met|seen|set)\b/i.test(t);
 export function wrap(text: string, max: number, size: number, weight: Weight, m: Measure): string[] {
@@ -60,7 +67,7 @@ export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string 
     if (!v) return "";
     let t = v.say ?? v.text; const u = s ? s.unit : undefined, tail = s?.tail;
     // The unit the write-up gives, as it writes it, unless the next words already say it.
-    if (tail && !t.includes(tail)) return said(rest, tail) ? t : `${t} ${tail}`;
+    if (tail && !t.includes(tail)) return tailed(rest, tail) ? t : `${t} ${tail}`;
     if (u && !t.includes(u)) t = unit(t, prettyUnit(u));
     const mine = u ?? (/^[^\d]*[\d,.]+\s?(\D+)$/.exec(t)?.[1]?.trim() || undefined);
     // Written out after the number, the unit is the writer's.
@@ -73,7 +80,7 @@ export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string 
   }).replace(/\s{2,}/g, " ").trim());
 }
 /** "per 10,000 words" is said by any words that open the same way: "per 10,000", "for every 10,000 words". */
-const said = (rest: string, tail: string) => { const low = rest.toLowerCase().replace(/^[\s\u00a0-]+/, ""), t = tail.toLowerCase(), per = /^per (\S+)/.exec(t); return low.startsWith(t) || (!!per && (/^(?:per|for every|in every|out of every|for each)\b/.test(low) || low.slice(0, 40).includes(per[1]!))) || follows(rest, tail); };
+const tailed = (rest: string, tail: string) => { const low = rest.toLowerCase().replace(/^[\s\u00a0-]+/, ""), t = tail.toLowerCase(), per = /^per (\S+)/.exec(t); return low.startsWith(t) || (!!per && (/^(?:per|for every|in every|out of every|for each)\b/.test(low) || low.slice(0, 40).includes(per[1]!))) || follows(rest, tail); };
 const prettyUnit = (u: string) => u.replace(/([a-z])2$/i, "$1²").replace(/([a-z])3$/i, "$1³").replace(/^s2\//, "s²/");
 
 const minus = (s: string) => s.replace(/-/g, "\u2212");
@@ -103,7 +110,7 @@ export function forEach(step = 1, u?: string, spoken = false, name = ""): string
 /** What the ticks and the black lines are: said under the graph where there is room, and one press away where there isn't. */
 export const TICKS = /^(?:(?:The tall|Tall) ticks? |95% are under the black line|95 in every 100 are (?:faster than|under) the black line|The black lines? (?:are|is) |(?:The thick line|Thick lines) |Lines join )/;
 /** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
-export const DROPS: readonly RegExp[] = [/chosen evenly$/, / starts (?:at|above) /, TICKS];
+export const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) => s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
 
@@ -114,6 +121,15 @@ export function unit(text: string, u?: string): string {
   // "60%" and an angle's "45°" are written close up. A temperature takes its space, as every other unit does: "60 °C".
   if (/^(?:%|°$)/.test(u)) return text + u;
   return `${text} ${u}`;
+}
+
+/** A number as its source writes it, with a unit it doesn't have yet. A sign stands before the pound: "<£0.10". */
+export function said(t: string, u?: string): string { const m = /^([<>~\u2264\u2265]\s?)(.+)$/.exec(t); return !u || t.includes(u) ? t : m && /^[£$€]/.test(u) ? m[1]! + unit(m[2]!, u) : unit(t, u); }
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+/** Whether a few words give a number already, in figures or written out: "Eight week target" gives 8. */
+export function saysNumber(words: string, v: number, text = ""): boolean {
+  const bare = text.replace(/[^\d.,]/g, "").replace(/^[.,]+|[.,]+$/g, ""), near = (n: number) => Math.abs(n - Math.abs(v)) < 1e-9 * Math.max(1, Math.abs(v));
+  return !!bare && new RegExp(`(?<![\\d.,])${bare.replace(/\./g, "\\.")}(?![\\d]|[.,]\\d)`).test(words) || [...words.matchAll(/\d[\d,]*(?:\.\d+)?/g)].some((q) => near(Number(q[0].replace(/,/g, "")))) || words.toLowerCase().split(/[^a-z]+/).some((w) => WORDS.includes(w) && near(WORDS.indexOf(w)));
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec"];

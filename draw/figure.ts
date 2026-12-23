@@ -1,6 +1,6 @@
-import { counts, drawn, layout, miniOf, rowsOf, table, type Checked, type Laid, type Options } from "./index";
+import { counts, drawn, layout, miniOf, plural, rowsOf, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../recipe";
-import { DROPS, clauses, esc, fill, number } from "./text";
+import { DROPS, esc, fill, number, sentences } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
@@ -9,9 +9,9 @@ import { DROPS, clauses, esc, fill, number } from "./text";
  * feel.ts then redraws it at the exact width, with the page's own letter widths.
  */
 export function figure(g: Checked, widths: readonly number[], o: Options = {}): { html: string; drawings: Laid[] } {
-  const r = g.recipe, seen = drawn(g), blank = rowsOf(g).rows - seen, n = r.thin?.of ?? seen, drawings: Laid[] = [], id = o.id ?? "g";
+  const r = g.recipe, seen = drawn(g), blank = r.small ? 0 : rowsOf(g).rows - seen, n = r.thin?.of ?? seen, drawings: Laid[] = [], id = o.id ?? "g";
   const at = (c: Checked, w: number, key: string, extra: Options = {}, size = w < 480 ? "phone" : w < 640 ? "mid" : "wide") => { const l = layout(c, w, { ...o, ...extra, id: `${id}${key}${w}` }); drawings.push(l); return `<div data-size="${size}">${l.svg}</div>`; };
-  const plots = widths.map((w) => at(g, w, "a")).join(""), said = [...(blank && r.form !== "few" ? [`${number(blank)} blank ${blank === 1 ? "row is" : "rows are"} left out`] : []), ...(drawings.length ? drawings[drawings.length - 1].said : [])];
+  const plots = widths.map((w) => at(g, w, "a")).join(""), said = [...(blank && r.form !== "few" ? [blanks(g, blank)] : []), ...(drawings.length ? drawings[drawings.length - 1].said : [])];
   // A small strip prints its ticks' numbers, so where there is room its title says what they are.
   const midOf = (k: number) => { const f = r.facts.find((q) => q.id === r.minis[k]?.fact), w = r.facts.find((q) => q.id === f?.parts?.[0])?.kind ?? f?.kind; return ["marks", "nothing"].includes(r.minis[k]!.form) && (w === "mean" || w === "median") ? `<span data-mid> (${w === "mean" ? "average" : "median"})</span>` : ""; };
   let minis = r.minis.map((m, k) => { const c = miniOf(g, k); return c ? `<div class="gx-mini"><h4>${esc(fill(m.title, r))}${midOf(k)}</h4><div class="gx-plot" data-mini="${k}" tabindex="0">${widths.map((w) => at(c, w < 480 ? w : (w - 30) / (r.minis.length > 1 ? 2 : 1), `m${k}`, {}, w < 480 ? "phone" : w < 640 ? "mid" : "wide")).join("")}</div></div>` : ""; }).join("");
@@ -23,7 +23,7 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   const more = [from, ...(wide?.more ?? []), ...notes.filter((t) => !seen1.includes(t)).map((t) => (SUMS.test(t) ? (/^\d/.test(t) ? "The file's own rows of totals aren't drawn." : "The file's own row of totals isn't drawn.") : t))]; const inView = [...new Set(seen1.map(brief).map(stop))]; let lines = spelt.join(" "); const footed = () => [blank && r.form !== "few" ? `${said[0]}.` : "", lines, ...inView].filter(Boolean).join(" ");
   // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and then DROPS.
   const title = glue(fill(r.title, r)), last = (k: number) => k % widths.length === widths.length - 1, total = () => countWords(`${title} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings.filter((_, k) => last(k)).map((d) => d.svg).join(" ")} How the data was read`);
-  const test = (r.tested ?? "").replace(/^(?:We|I) tested /, ""), tests = [...new Set([r.tested ?? "", ...clauses(test)])].filter(Boolean), whats = [each(g, n), each(g, n, true)];
+  const test = (r.tested ?? "").replace(/^(?:We|I) tested /, ""), tests = [...new Set([r.tested ?? "", ...sentences(test)])].filter(Boolean), whats = [each(g, n), each(g, n, true)];
   let rest = total(); const told = (minis.match(/data-mid/g) ?? []).length; if (told && rest + told + countWords(whats[1]!) <= PLOT_LIMITS.seenWords) rest += told;
   else if (told) { const mids = [...minis.matchAll(/<span data-mid> \((\w+)\)<\/span>/g)].map((q) => q[1]); if (mids.length) { minis = minis.replace(/<span data-mid>.*?<\/span>/g, ""); more.splice(1, 0, `Ticks in the small graph${mids.length > 1 ? "s" : ""} are ${mids[0] === "average" ? "averages" : "medians"}.`); rest = total(); } }
   // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.
@@ -32,16 +32,23 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: "", w }))).find((q) => rest + countWords(`${q.w} ${q.t} ${q.t ? "Tested" : ""}`) <= PLOT_LIMITS.seenWords) ?? { t: "", w: whats[1]! }, what = fit.w, seenTest = fit.t;
   if (r.tested && seenTest !== r.tested) more.unshift(`Tested: ${low(r.tested)}`);
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}">
-<h3 class="gx-title" data-layer="finding">${esc(title)}</h3>${what}
+<h3 class="gx-title" data-layer="finding">${kept(title)}</h3>${what}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
-<figcaption class="gx-foot">${seenTest ? `<p><b>Tested:</b> ${esc(stop(low(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p>${blank && r.form !== "few" ? esc(`${said[0]}.`) : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? ` ${esc(inView.join(" "))}` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
+<figcaption class="gx-foot">${seenTest ? `<p><b>Tested:</b> ${esc(stop(low(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
 <div class="gx-sr">${table(g)}</div></figure></div>`;
   return { html, drawings };
 }
 /** Words in view: anything with a letter in it, the numbers on a scale left out. */
 export const countWords = (html: string) => html.replace(/<text class="[^"]*gx-tk[^"]*"[^>]*>[^<]*<\/text>/g, " ").replace(/<[^>]+>/g, " ").split(/\s+/).filter((w) => /[a-z]/i.test(w)).length;
-/** Keeps a number with its unit or month when a title wraps. */
-const glue = (t: string) => t.replace(/(\d) (?=(?:ms|s|m|mm|cm|km|kg|g|N|kN|MPa|h|min|Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec|°[CF])\b)/g, "$1\u00a0");
+/** Keeps a number with what it counts, "5 of 6" and "60 degrees", when a title wraps, and leaves no short word alone on the last line. */
+export const glue = (t: string) => t.replace(/(\d[\d,.]*%?) (of) (?=\d)/g, "$1\u00a0$2\u00a0").replace(/(?<=^|[\s(\u00a0])([£$€\u2212<>~]*\d[\d,.]*%?) (?=([^\s]{1,9})(?:\s|[,.;:)]|$))/g, (all, n: string, w: string) => (/^(?:to|and|or|in|on|at|by|for|from|with|than|against|but|after|before|as|the|a|an|is|was|were|are|when|while|over|under|above|below)$/i.test(w) ? all : `${n}\u00a0`)).replace(/ (\S{1,8})$/, "\u00a0$1");
+/** A hyphened word stays whole: never "28-" at the end of a line and "day" on the next. */
+const kept = (t: string) => t.split(/([ \u00a0])/).map((w) => (/[^\s]-[^\s]/.test(w) && w.length <= 20 ? `<span class="gx-keep">${esc(w)}</span>` : esc(w))).join("");
+/** Rows with a blank in a column the graph needs, in the write-up's words: "4 swimmers have no number under 50 m time". */
+function blanks(g: Checked, n: number): string {
+  const r = g.recipe, need = [...new Set([r.x, ...(r.form === "calendar" ? r.y.slice(0, 1) : r.y)])].flatMap((c) => rowsOf(g).cols.filter((q) => q.name === c && q.v?.some((v) => v === null))), name = need.map((c) => (r.names[c.name] || c.name).replace(/,(?!\d).*$/, "").trim());
+  return `${number(n)} ${r.names.row ? (n > 1 && r.names.rows) || plural(r.names.row, n) : n === 1 ? "row" : "rows"} ${n === 1 ? "has" : "have"} no ${need.length && need.every((c) => c.type === "date") ? "date" : need.length && need.every((c) => c.levels) ? "answer" : "number"} under ${[...new Set(name)].join(" or ")}`;
+}
 /** What is told where it can be seen: any row a reader could look for and not find, and what a mark stands for. */
 const SEEN = /(?:is|are|was|were)? left out|\bonly$|drawn at|^The \d+ include |\b(?:is|are) missing\b|^(?:The lines either side|The write-up doesn't say what the \u00b1)/i;
 /** The file's own row of totals. Nobody looks for it among the marks, so it waits with how the data was read. */

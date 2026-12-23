@@ -12,7 +12,7 @@ const v = (name: string) => { const t = THEME_VARS.find((q) => q.name === name);
  */
 export const GRAPH_CSS = `
 .gx-figure{position:relative;margin:0;color:${v("--g-ink")};font-family:${v("--g-font")}}
-.gx-title{margin:0;font-family:${v("--g-font-figures")};font-weight:600;font-size:clamp(24px,4.6cqi,34px);line-height:1.08;letter-spacing:-.03em;text-wrap:balance}
+.gx-title{margin:0;font-family:${v("--g-font-figures")};font-weight:600;font-size:clamp(24px,4.6cqi,34px);line-height:1.08;letter-spacing:-.03em;text-wrap:balance}.gx-keep{white-space:nowrap}
 .gx-each{margin:8px 0 0;font-size:16px;line-height:1.38;color:${v("--g-muted")};text-wrap:pretty}
 .gx-plot{position:relative;margin-top:20px;border-radius:${v("--g-radius")};outline-offset:6px;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
 .gx-plot:focus-visible{outline:2px solid ${v("--g-focus")}}
@@ -22,7 +22,7 @@ export const GRAPH_CSS = `
 .gx-mini .gx-plot{margin-top:12px}
 .gx-foot{margin-top:22px;padding-top:13px;border-top:1px solid ${v("--g-grid")};font-size:15px;line-height:1.42;color:${v("--g-muted")}}
 .gx-foot b{font-weight:600;color:${v("--g-ink")}}
-.gx-foot p{margin:0;text-wrap:pretty}.gx-foot p+p{margin-top:5px;font-size:14px}
+.gx-foot p{margin:0;text-wrap:pretty}.gx-foot p+p{margin-top:5px;font-size:14px}.gx-foot .gx-told:not(:has(span:not(:empty))){display:none}
 .gx-more{margin-top:4px;font-size:14px}.gx-more summary{display:inline-block;padding:7px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}.gx-more summary:focus-visible{outline:2px solid ${v("--g-focus")};outline-offset:3px}.gx-more ul{margin:2px 0 0;padding-left:18px}.gx-more li+li{margin-top:3px}
 .gx-box{container-type:inline-size}
 @container (max-width:519px){.gx-minis{grid-template-columns:1fr;gap:26px}.gx-each,.gx-foot{font-size:15px}}
