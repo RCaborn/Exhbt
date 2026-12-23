@@ -157,11 +157,12 @@ export const STORY_CSS = `
 .st .st-f{font-size:calc(var(--f)*var(--dk));padding-top:5px;line-height:1.15}.st .st-land,.st .st-land[data-long]{--mid:calc(5px + var(--f)*var(--dk)*.575)}.st .st-land[data-long] .st-f{font-size:calc(17px*var(--dk));line-height:22px}.st .st-land[data-long]{--mid:calc(5px + 11px)}
 .st .st-come>b:nth-child(3),.st .st-end>b:nth-child(3),.st .st-next>b,.st .st-also::before{left:calc(var(--x) - 1.5px)!important;width:0!important;background:none!important;border-left:3px dotted var(--line)}
 .st .st-come>b:nth-child(3){left:-1.5px!important}.st .st-also::before{left:calc(var(--x) - var(--gut) - 1.5px)!important}
-.st .graph[data-line] .gx-plot{margin-top:9px;max-width:var(--st-paper,520px)}
+.st .graph[data-line] .gx-plot{margin-top:9px;max-width:400px}
 .st .st-also .st-d{padding:4px 0 0}.st .st-also ul:not(.gx-more ul){columns:2;column-gap:20px}.st .st-also ul:has(>li:only-child){columns:1!important}.st .st-also ul:not(.gx-more ul)>li{border:0;padding:2px 0;break-inside:avoid}
 .st .graph[data-line] :is(.gx-foot,.gx-each,.gx-says,.gx-more){font-size:12px;line-height:16px;margin-top:2px;padding-top:0;border:0}
-.st .graph[data-line] .gx-more ul{columns:2;column-gap:20px}
-.st .graph[data-line] .gx-minis{margin-top:8px;max-width:var(--st-paper,520px)}
+.st .st-also .graph .gx-box{columns:2;column-gap:20px}
+.st-why .st-d{padding-top:0!important}
+.st .graph[data-line] .gx-minis{margin-top:8px;max-width:400px}
 .st .st-skills{margin-top:8px;font-size:12.5px}
 }
 `.trim();

@@ -193,6 +193,38 @@ test("a project says at most 66 words before a press, 16 of them on its steps, a
   await page.context().close();
 });
 
+test("a story says less before a press than the same project says today", async ({ browser, request, baseURL }) => {
+  const docs = await all, some = ["card", "poster", "act", "signs", "power"], page = await still(browser, baseURL!);
+  // The words a reader sees, without the graph's own and without the person and the facts, which are the same on both.
+  const shown = () =>
+    page.evaluate(() => {
+      const a = document.querySelector("article[data-exhbt-page]")!, w = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+      let n = 0;
+      for (let t; (t = w.nextNode()); ) {
+        const e = t.parentElement!;
+        if (e.closest("style,svg,aside,.xp-aside,.sr-only,.gx-sr") || !e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })) continue;
+        const r = document.createRange();
+        r.selectNodeContents(t);
+        if ([...r.getClientRects()].some((c) => c.width > 2 && c.height > 2)) n += t.textContent!.split(/\s+/).filter((q) => /[\p{L}\d]/u.test(q)).length;
+      }
+      return n;
+    });
+  const counts: Record<string, number[]> = Object.fromEntries(some.map((k) => [k, []]));
+  for (const told of [false, true]) {
+    await seed(request, "exhbt2", Object.fromEntries(some.map((k) => [k, (told ? docs[k]! : { ...docs[k]!, story: undefined }) as ExhbtDoc])));
+    for (const k of some) {
+      expect((await page.goto(at("exhbt2", k)))!.status()).toBe(200);
+      expect(await page.locator(".st").count()).toBe(told ? 1 : 0);
+      counts[k]!.push(await shown());
+    }
+  }
+  for (const [k, [before, after]] of Object.entries(counts)) {
+    console.log(`${k}: ${before} words at rest today, ${after} as a story.`);
+    is(k, after! < before!, `${before} then ${after}`);
+  }
+  await page.context().close();
+});
+
 test("every layout tells it, and nothing the person wrote is lost", async ({ browser, request, baseURL }) => {
   test.setTimeout(180_000);
   const docs = await all, formats = ["case-study", "gallery", "research", "build", "essay", "before-after", "event"];
@@ -314,7 +346,9 @@ for (const look of LOOKS)
       await page.goto(at(look, slug));
       await fonts(page);
       await page.emulateMedia({ media: "print" });
-      is(`${slug}: one sheet`, (await sheets(page)) === 1, `${await sheets(page)} sheets`);
+      const n = await sheets(page), full = Math.round((await page.evaluate(() => document.documentElement.scrollHeight)) / 10.39);
+      console.log(`${look} ${slug}: ${n} sheet, ${full}% full.`);
+      is(`${slug}: one sheet`, n === 1, `${n} sheets, ${full}% of one`);
       const m = await page.evaluate(measure);
       sound(`${slug} on paper`, { ...m, level: [], rings: [] }, !["power", "bare"].includes(slug));
       const shut = await page.evaluate(() => [...document.querySelectorAll("[data-story] details")].flatMap((d) => [...d.children].filter((c) => c.tagName !== "SUMMARY" && c.getBoundingClientRect().height < 4).map((c) => c.textContent!.slice(0, 40))));
