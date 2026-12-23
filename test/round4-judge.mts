@@ -92,7 +92,7 @@ for (const [id, t] of Object.entries(TITLES)) {
 }
 
 /** The same faults in other projects. */
-const OTHER: { name: string; files: [string, string][]; answer: Case9["answer"]; has?: RegExp[]; not?: RegExp[] }[] = [
+export const OTHER: { name: string; files: [string, string][]; answer: Case9["answer"]; has?: RegExp[]; not?: RegExp[] }[] = [
   { name: "a remark says ignore", files: [["d.csv", csv("Bird,Weight (g),Remark", "A1,20,", "A2,22,", "A3,21,", "A4,45,ignore: two birds on the perch", "A5,23,", "A6,19,")], ["report.md", "# Garden birds\n\nThe birds weighed 21 g on average.\n"]], answer: { y: ["Weight (g)"], by: "Bird", title: "Most birds weighed about 21 g", names: ["Weight, g", "Bird", "bird"] }, has: [/5 birds/, /left out/], not: [/6 birds/] },
   { name: "a dagger under the table", files: [["report.md", "# Bean heights\n\n| Pot | Height (cm) |\n|---|---|\n| P1 | 12 |\n| P2 | 14 |\n| P3 | 40\u2020 |\n| P4 | 13 |\n| P5 | 15 |\n\n\u2020 Knocked over and tied up, left out of the average.\n\nThe beans averaged 13.5 cm.\n"]], answer: { y: ["Height (cm)"], by: "Pot", title: "Pot P5 grew tallest", names: ["Height, cm", "Pot", "pot"] }, has: [/Pot P5 grew tallest/, /4 pots/, /left out/] },
   { name: "a column that says used or not", files: [["t.csv", csv("Group,Time (s),Used?", "A,10,yes", "A,11,yes", "A,12,yes", "A,40,no", "A,11,yes", "B,20,yes", "B,21,yes", "B,22,yes", "B,23,yes", "B,3,no")], ["report.md", "# Times\n\nGroup A took 11 s on average and group B 21.5 s.\n"]], answer: { y: ["Time (s)"], by: "Group", title: "Group B took longer than group A", names: ["Time, s", "Group", "run"] }, has: [/8 runs/, /11\.0/, /21\.5/], not: [/10 runs/] },
@@ -114,6 +114,8 @@ for (const c of OTHER) {
 }
 
 // The words by themselves.
+// The other side of a title is about no mark, so no line joins it to one.
+for (const c of OTHER.filter((q) => /while/.test(String(q.answer.title)))) { const q = draw9(await load9({ id: "o", rule: "", files: c.files, answer: c.answer }), c.answer); is(`${c.name}: no line joins the other side's numbers to a mark`, !/class="[^"]*gx-lead/.test(q.wide + q.narrow)); }
 // The total of a group of people comes from a column that goes with the rows, or the server has nothing to add up.
 { const c = the("wrong-noun"), q = draw9(await load9(c), c.answer), d = q.o.graph?.data; is("wrong-noun: the column its total comes from goes with the rows", q.r?.holds === "54 members" && !!d?.cols.some((k) => k.v?.reduce<number>((a, v) => a + (v ?? 0), 0) === 54), JSON.stringify(d)); }
 is("a cause is softened to what came after", softened("The course made our gardeners grow more") === "Our gardeners grew more after the course", String(softened("The course made our gardeners grow more")));

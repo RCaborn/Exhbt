@@ -15,9 +15,9 @@ export type Hits = { x: number[]; y: number[]; shade: Shade[]; read: (i: number)
 /** A graph with a window over a longer run: where the strip is and how to turn pixels into its values. */
 export type Zoom = { strip: Box; plot: Box; lo: number; hi: number; window: [number, number]; min: number; jumps: { name: string; at: number }[]; say: (w: [number, number]) => string };
 
-export type Line = { text: string; size?: number; weight?: Weight; tone?: "ink" | "muted"; /** A number on a scale. */ tick?: boolean };
+export type Line = { text: string; size?: number; weight?: Weight; tone?: "ink" | "muted"; /** A number on a scale. */ tick?: boolean; /** Words about no mark. */ apart?: boolean };
 /** The words joined to the finding: its number large, a few words, and the caution a gap inside the scatter carries. */
-export type Note = { big?: string; text: string; chance?: string };
+export type Note = { big?: string; text: string; chance?: string; /** "Pay went from £1,400 to £2,100" beside a line of rent is about no mark, so no line joins it to one. */ apart?: boolean };
 export const LEAD = 1.24;
 /** Headroom is added a little at a time, so a graph is never taller than its words need. */
 const STEP = 20;
@@ -61,7 +61,8 @@ export class Graph {
     // With no number over it the note is a sentence of its own, and starts like one.
     if (!big && /^[a-z][a-z]+ /.test(text)) text = text.charAt(0).toUpperCase() + text.slice(1);
     const chance = r.unclear && !/chance|\bluck|scatter|\bnot? (?:a |an )?(?:real |clear|significant|distinguish)|can['’]t (?:tell|be told)|too (?:small|close)|zero/i.test(this.words(all)) ? "A gap this size could be chance" : undefined;
-    return big || text || chance ? { ...(big ? { big } : {}), text, ...(chance ? { chance } : {}) } : null;
+    const apart = !big && !!r.note && !r.note.includes("{") && / went from \S+ to /.test(r.note);
+    return big || text || chance ? { ...(big ? { big } : {}), ...(apart ? { apart } : {}), text, ...(chance ? { chance } : {}) } : null;
   }
   fact(id?: string) { return this.r.facts.find((f) => f.id === id); }
   stated(id?: string) { return this.r.stated.find((s) => s.id === id); }
@@ -181,7 +182,7 @@ export class Scene {
   /** The note joined to the finding: its number is printed large, the words under it. */
   noteLines(n: Note, max: number): Line[] {
     const size = this.phone ? 25 : 30, reg = (t: string): Line[] => wrap(t, max, this.tag, "r", this.m).map((text) => ({ text }));
-    return [...(n.big ? [{ text: n.big, size, weight: "f" as Weight }, ...(n.text ? reg(n.text) : [])] : n.text ? wrap(n.text, max, this.tag, "b", this.m).map((text) => ({ text, weight: "b" as Weight })) : []), ...(n.chance ? reg(n.chance) : [])];
+    return [...(n.big ? [{ text: n.big, size, weight: "f" as Weight }, ...(n.text ? reg(n.text) : [])] : n.text ? wrap(n.text, max, this.tag, "b", this.m).map((text) => ({ text, weight: "b" as Weight, ...(n.apart ? { apart: true } : {}) })) : []), ...(n.chance ? reg(n.chance) : [])];
   }
 
   /** A name on one line, or on two where the line is long. */
@@ -189,6 +190,7 @@ export class Scene {
 
   /** Puts words near a point with a hairline to it, or asks for more room, or leaves them for the line under the graph. */
   callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; pad?: number; say?: string } = {}): Box | null {
+    if (variants[0]?.some((l) => l.apart)) o = { ...o, line: false };
     if (!this.words) return null;
     const sizes = variants.map((v) => this.size(v)), clean = this.room.place(sizes, to, within, { line: true, ...o, clean: true });
     // Clear of every mark if it can be; a finding asks for more headroom before it covers one.
