@@ -102,6 +102,11 @@ test("the link opens a new tab, and the one they left says so until the end, the
   await go(page).click();
   await expect(page).toHaveURL(/\/portfolio/, { timeout: 60_000 });
   await expect(page.getByText("Alex McNeil").first()).toBeAttached({ timeout: 60_000 });
+  // So does the start's own address from now on, with its code in the browser already.
+  for (const path of ["/build", "/build?step=name"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/portfolio/, { timeout: 60_000 });
+  }
 });
 
 test("cut off in the middle of the build, it says so, carries on, and nothing else goes wrong", async ({ page, context }) => {
