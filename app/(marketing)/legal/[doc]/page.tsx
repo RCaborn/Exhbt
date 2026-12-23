@@ -56,10 +56,10 @@ const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
           </li>
           <li>Your roadmaps, and the project ideas you save from them. A saved idea is a copy that stays on your list.</li>
           <li>
-            Your exhbt (the page at your address with your projects on it), if you set one up: a username, headline, short bio, profile photo, where you&rsquo;re based,
+            Your exhbt (the page that shows your projects), if you set one up: a username, headline, short bio, profile photo, where you&rsquo;re based,
             what you&rsquo;re looking for, links to your GitHub and website, a contact email if you add one, what you
             write about your education, tools and experience, a quote and the name and role of the person who said it,
-            the look and layout you choose, the projects you write up on it, and the job or industry you want, if you tell us,
+            the look and layout you choose, the projects you write up, and the job or industry you want, if you tell us,
             which only you see on Exhbt and no visitor is shown.
           </li>
           {start && (
@@ -114,12 +114,12 @@ const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
           unpublished edits are never shown. Free accounts don&rsquo;t have a public page.
         </p>
         <p>
-          Your look and layout (colours, fonts, the order of tiles, any extra tiles you add) are saved with your
+          Your look and layout (colours, fonts, the order of sections, any extra sections you add) are saved with your
           profile and shown to visitors as you set them. If you change your username, the old address redirects to the
           new one for 30 days, then stops working.
         </p>
         <p>
-          Search engines can list your exhbt unless you turn on the setting that hides it from search; we then
+          Search engines can list your exhbt unless you turn on &ldquo;Hide from search&rdquo;, under Share; we then
           ask them not to index it. That can&rsquo;t pull back copies others have already
           made.
         </p>
@@ -295,7 +295,7 @@ const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
     body: (
       <>
         <p>
-          These terms cover your use of Exhbt. In them, your exhbt is the page at your address with your projects on it, and a project is one piece of work you write up. How we handle your personal data is in the{" "}
+          These terms cover your use of Exhbt. In them, your exhbt is the page that shows your projects, and a project is one piece of work you write up. How we handle your personal data is in the{" "}
           <Link href="/legal/privacy" className="link">privacy policy</Link>.
         </p>
 
@@ -414,7 +414,7 @@ const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
             to 90 days.
           </li>
           <li>
-            <strong>Exhbt editor steps (exhbt_strip_hidden).</strong> Set only if you hide the steps at the top of the
+            <strong>Hidden steps (exhbt_strip_hidden).</strong> Set only if you hide the steps at the top of the
             exhbt editor, so they stay hidden. Show the guide, in that editor&rsquo;s More menu, clears it. It holds
             your account&rsquo;s id and lasts a year.
           </li>
@@ -474,7 +474,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ doc: string }> }): Promise<Metadata> {
   const { doc } = await params;
-  if (!isDoc(doc)) return { title: "Not found" };
+  if (!isDoc(doc)) return { title: "Page not found" };
   return marketingMetadata(`legal-${doc}` as "legal-privacy" | "legal-terms" | "legal-cookies");
 }
 

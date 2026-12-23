@@ -243,7 +243,7 @@ test.describe("the in-memory store fills an empty profile from the gate, as Supa
     await buildRoadmap(page, { withCv: true });
     await waitForResult(page);
     await unlockProjects(page, { email, name, linkedin });
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
   }
 
   const nameField = (page: Page) => page.getByLabel("Name", { exact: true });

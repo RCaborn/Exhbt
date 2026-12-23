@@ -93,9 +93,9 @@ export const STRIP = {
       // The id stays "exhbt": addresses and tests already key the step on it. The label is the new name (0035).
       id: "exhbt",
       label: "Your first project",
-      description: "A project, written up",
-      lead: "A project is one piece of work on your exhbt: what you did, how, and the result. It has a link of its own to send.",
-      leadOnlyYou: "A project is one piece of work on your exhbt: what you did, how, and the result. It sits on your exhbt as a draft that only you can see.",
+      description: "Your work, written up",
+      lead: "A project is one piece of work on your exhbt: what you did, how, and the result. When it's live, it has a link to send.",
+      leadOnlyYou: "A project is one piece of work on your exhbt: what you did, how, and the result. It stays a draft that only you can see.",
       items: [],
       done: (f) => f.exhbt,
       action: { label: "Show me where it goes", go: () => toFirstProject() },

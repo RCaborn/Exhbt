@@ -198,7 +198,7 @@ export function DraftForm({ maxFileMb, into, preload = [] }: { maxFileMb: number
                   )}
                   {it.error && <p className="mt-0.5 text-sm text-error">{it.error}</p>}
                 </div>
-                <Button size="sm" label={`Remove ${it.file.name}`} onClick={() => void remove(it)}>
+                <Button size="sm" label={`Remove ${it.file.name}`} className="shrink-0" onClick={() => void remove(it)}>
                   Remove
                 </Button>
               </div>

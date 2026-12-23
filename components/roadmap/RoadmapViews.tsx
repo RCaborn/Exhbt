@@ -29,7 +29,7 @@ export const VIEWS = [
   { key: "overview", label: "Overview" },
   { key: "gaps", label: "Gaps" },
   { key: "strengths", label: "Already strong" },
-  { key: "projects", label: "Projects" },
+  { key: "projects", label: "Ideas" },
   { key: "next", label: "What next" },
 ] as const;
 export type ViewKey = (typeof VIEWS)[number]["key"];
@@ -182,7 +182,7 @@ function Gaps({ roadmap, role, planIdeas }: { roadmap: Roadmap; role: string; pl
         </div>
       )}
       {roadmap.gaps.length === 0 ? (
-        <Empty>Your CV already covers what this role usually asks for. Look at the projects anyway.</Empty>
+        <Empty>Your CV already covers what this role usually asks for. Look at the ideas anyway.</Empty>
       ) : (
         <ul aria-label="Gaps to close" className="mt-8 divide-y divide-line border-y border-line">
           {gaps.map((g) => (
@@ -236,7 +236,7 @@ function Projects({
     return (
       <>
         <Context role={role} />
-        <h1 className="mt-2">Projects to close your gaps</h1>
+        <h1 className="mt-2">Ideas to close your gaps</h1>
         <IdeasPending id={id} initial={ideasStatus} region={IDEAS_SAID} />
       </>
     );
@@ -244,7 +244,7 @@ function Projects({
   return (
     <>
       <Context role={role} />
-      <h1 className="mt-2">{done ? "Your plan" : "Projects to close your gaps"}</h1>
+      <h1 className="mt-2">{done ? "Your plan" : "Ideas to close your gaps"}</h1>
       {!done && <p className="mt-3 text-graphite">Swap any that don&rsquo;t fit, then keep your plan.</p>}
       {done ? (
         <ol aria-label="Your plan" className="mt-8 space-y-4">
@@ -294,7 +294,7 @@ function Strengths({ roadmap, role }: { roadmap: Roadmap; role: string }) {
       <Context role={role} />
       <h1 className="mt-2">Already in your CV</h1>
       {roadmap.strengths.length === 0 ? (
-        <Empty>We couldn&rsquo;t match anything in your CV to this role yet. The projects are the place to start.</Empty>
+        <Empty>We couldn&rsquo;t match anything in your CV to this role yet. Start with the project ideas.</Empty>
       ) : (
         <ul className="mt-8 space-y-4">
           {roadmap.strengths.map((s) => (

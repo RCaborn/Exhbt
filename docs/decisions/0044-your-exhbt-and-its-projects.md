@@ -10,12 +10,12 @@ Alex's decision 0035 already said this for the on-page builder. The rest of the 
 
 ## The words
 
-- **your exhbt**: a person's whole page, the site at their address. Lower case, in labels as well as sentences.
+- **your exhbt**: a person's whole page, the one that shows their projects. Paid plans give it an address. Lower case, in labels as well as sentences.
 - **a project**: one piece of work on it. "Add a project", "Team projects". A plan's limit is a number of projects.
 - **Exhbt**, with a capital: the company and its site, and nothing else. "Checked by exhbt" and "Made with exhbt" are the wordmark and stay lower case.
 - **the write-up**: a project's text, the part the AI drafts. "Draft my write-up".
 - **portfolio**: a describing word, used about once on a public page or in a search description to say what an exhbt is.
-- **project ideas** on the roadmap keep their name.
+- **project ideas** on the roadmap keep their name, "ideas" for short. A project is now work someone has done, so the roadmap's Projects view became "Ideas", with the heading "Ideas to close your gaps" and the button "Show my ideas".
 - **the project editor** edits one project, and **the exhbt editor** edits the page.
 
 0035 wrote "Your Exhbt" with a capital. With both in use, a person saw "Your Exhbt" and "Your exhbt" on one screen. Lower case won, because the brand writes itself that way and a capital means the company.
@@ -35,7 +35,7 @@ In code, then, `portfolio` means an exhbt and `exhbt` means a project. `docs/MAP
 ## What kept its meaning
 
 - **Plans.** The numbers and prices are untouched.
-- **Legal.** The terms gained one sentence that says what "your exhbt" and "a project" mean in them. The privacy notice no longer quotes the hide-from-search tick's label, and account deletion lists "your exhbt and its projects". Nothing a person agrees to has changed.
+- **Legal.** The terms gained one sentence that says what "your exhbt" and "a project" mean in them. The privacy notice names the hide-from-search switch by its label in the exhbt editor, and account deletion lists "your exhbt, your projects and every file you uploaded". Nothing a person agrees to has changed.
 - **The wording about Alex McNeil** (0038). What is real and what is made up is said as before. One name in each line changed, so "Example portfolio." is "Example exhbt."
 - **"A CV says it. An exhbt shows it."** is unchanged, and still true.
 
@@ -45,7 +45,8 @@ In code, then, `portfolio` means an exhbt and `exhbt` means a project. `docs/MAP
 
 ## Before it is live
 
-- Rory reads the legal page. The three dates in `lib/legal.ts` change on the day it goes live.
-- Rory signs off the visitors' pages: "Made with exhbt", "Alex's exhbt", a count of projects, and "Page not found" in the tab.
+- Rory reads the legal page. The three dates in `lib/legal.ts` change on the day it goes live. Rory also decides one line in the terms. The licence still says "show published projects to anyone with the link", and an exhbt shows a name, a photo and a quote as well. "Show your public pages to anyone with the link" would cover them.
+- Rory signs off the visitors' pages: "Made with exhbt", "Page not found" in the tab, the menu's spoken name, "On this page", and the share picture's spoken description, as in "Maya Clarke's exhbt". The same yes covers two things only an owner sees: the note at their address before anything is live, and the four refusals in `lib/plan-rules.ts`.
+- People who already have an account are told once: "An exhbt is now your whole page. What we called an exhbt is now a project."
 - Alex sees the lines about them.
 - The draft, the rewrite, the job match and the intro have new words in their prompts. No model has read them yet, and the evals cost money, so they need Rory's yes.

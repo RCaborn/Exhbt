@@ -52,8 +52,8 @@ function wordsFor(state: StateId): FinishWords {
       description: [exhbtSummary(exhbt.doc), exhbt.doc.context.trim()].filter(Boolean).join(" "),
       host,
     },
-    next: { label: "Add your next exhbt", href: "/exhbts/new" },
-    portfolio: { href: `https://${host}`, listed: !hidden },
+    next: { label: "Add your next project", href: "/exhbts/new" },
+    portfolio: { href: `https://${host}` },
   };
 }
 

@@ -29,7 +29,7 @@ export function canCreateExhbt(plan: Plan, existing: ExhbtRecord[]): Verdict {
 export function canPublish(plan: Plan, existing: ExhbtRecord[], exhbtId: string): Verdict {
   const e = ENTITLEMENTS[plan];
   if (!e.publicPortfolio) {
-    return { ok: false, reason: `Publishing to your own link comes with ${PLAN_NAMES.premium}.`, upgradeTo: "premium" };
+    return { ok: false, reason: `Publishing to your address comes with ${PLAN_NAMES.premium}.`, upgradeTo: "premium" };
   }
   const live = existing.filter((x) => x.status === "published" && x.id !== exhbtId).length;
   if (live < e.exhbts) return { ok: true };
@@ -89,7 +89,7 @@ export function customisableExhbts(plan: Plan, exhbts: ExhbtRecord[]): ExhbtReco
 /** Extra tiles (About me, Education, and the rest) come with the paid plans. */
 export function canUseExtraTiles(plan: Plan): Verdict {
   if (ENTITLEMENTS[plan].extraTiles) return { ok: true };
-  return { ok: false, reason: `Extra tiles for your exhbt come with ${PLAN_NAMES.premium}.`, upgradeTo: "premium" };
+  return { ok: false, reason: `Extra sections for your exhbt come with ${PLAN_NAMES.premium}.`, upgradeTo: "premium" };
 }
 
 /** Can they start another roadmap? `recent` is how many they made in the last 30 days. */

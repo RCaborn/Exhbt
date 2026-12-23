@@ -113,7 +113,7 @@ test("the public pages' foot keeps its links on the screen, at the project's vie
 // their whole label, at 390 and 360, on every view. Neither shrinks to clip its words; the next one drops under the way
 // back when the two don't fit side by side, and neither runs past the window.
 test("the roadmap's bottom bar keeps both labels whole at 390 and 360", async ({ page }) => {
-  const VIEWS = ["Overview", "Gaps", "Already strong", "Projects", "What next"];
+  const VIEWS = ["Overview", "Gaps", "Already strong", "Ideas", "What next"];
   const KEYS = ["overview", "gaps", "strengths", "projects", "next"];
   await buildRoadmap(page);
   await waitForResult(page);

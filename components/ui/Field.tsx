@@ -152,6 +152,8 @@ export function CheckboxField(props: {
           props.onChange?.(next);
         }}
         isRequired={props.required}
+        // The marker after the label ("· Required") stays on one line beside a long label.
+        className="[&_label>span]:whitespace-nowrap"
       />
       {own_ && checked && <input type="hidden" name={props.name} value={props.value} />}
     </>

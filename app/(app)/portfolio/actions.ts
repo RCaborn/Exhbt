@@ -294,7 +294,7 @@ export async function suggestIntroAction(draft: unknown, aim?: string): Promise<
     projects: introProjects(exhbts),
   };
   if (!hasIntroFacts(facts)) {
-    return { ok: false, stop: true, error: "There isn't enough to go on yet. Add a headline, build a roadmap with your CV, or write up a project, then try again." };
+    return { ok: false, stop: true, error: "There isn't enough to go on yet. Add a line about you, build a roadmap with your CV, or write up a project, then try again." };
   }
   const goal = aimOf({ told: nextAim(profile.aim, typed.data), targetRole: input?.targetRole, lookingFor: now.lookingFor ?? profile.lookingFor });
   if (!goal) return { ok: false, needAim: true, error: "Tell us the job or industry you want, then try again." };

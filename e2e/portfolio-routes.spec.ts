@@ -164,7 +164,7 @@ test.describe("what follows a publish", () => {
     await sheet(page).getByRole("button", { name: "Publish changes", exact: true }).click();
     await expect(sheet(page).getByText("Your changes are live on your exhbt.")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/exhbts/${id}/edit$`));
-    await expect(sheet(page).getByRole("link", { name: "Back to your exhbt" })).toHaveAttribute("href", `/portfolio?at=${id}`);
+    await expect(sheet(page).getByRole("link", { name: "Edit your exhbt" })).toHaveAttribute("href", `/portfolio?at=${id}`);
     await expect(sheet(page).getByRole("link", { name: "Back to your projects" })).toHaveCount(0);
   });
 
@@ -193,7 +193,7 @@ test.describe("what follows a publish", () => {
 test.describe("redirects and back links", () => {
   for (const k of KINDS) {
     test(`${k}: the old addresses, the team page, the account and billing pages`, async ({ page }) => {
-      test.slow(); // eight pages, each compiled on its first visit in the dev server
+      test.slow(); // many pages, each compiled on its first visit in the dev server
       await kind(page, k);
       const user = unique(`rd${k[0]}`);
       await signInAs(page, user, "premium", "/account");
@@ -228,6 +228,24 @@ test.describe("redirects and back links", () => {
         await expect(page.getByRole("link", { name: "Back to the project" })).toHaveAttribute("href", `/exhbts/${id}/edit`);
       } else {
         await expect(page.getByRole("main").getByRole("link", { name: "Your projects" })).toHaveAttribute("href", "/exhbts");
+      }
+
+      // The classic editor's way back, and that of the page shown when the editor's own page fails on the server.
+      for (const q of ["editor=classic", "crash=server"]) {
+        await page.goto(`/exhbts/${id}/edit?${q}`);
+        const back = page.locator("#main").getByRole("link", { name: at ? "Your exhbt" : "Your projects", exact: true });
+        await expect(back, q).toHaveAttribute("href", at ? "/portfolio" : "/exhbts");
+        await expect(page.locator("#main").getByRole("link", { name: at ? "Your projects" : "Your exhbt", exact: true }), q).toHaveCount(0);
+      }
+
+      // A person's own address before anything is live: one button at page, where both would open the same editor.
+      const early = unique(`ea${k[0]}`);
+      await signInAs(page, early, "premium", "/account");
+      await page.goto(`/p/${early}`);
+      const note = page.getByTestId("owner-preview");
+      await expect(note.getByRole("link")).toHaveText(at ? ["Edit your exhbt"] : ["Go to your projects", "Build your exhbt"]);
+      for (const link of await note.getByRole("link").all()) {
+        await expect(link).toHaveAttribute("href", (await link.innerText()) === "Go to your projects" ? "/exhbts" : "/portfolio");
       }
     });
   }
@@ -300,7 +318,7 @@ test.describe("roadmap ideas", () => {
     await waitForResult(page);
     const roadmap = new URL(page.url()).pathname;
     await unlockProjects(page, { email });
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(`${roadmap}?view=projects`)}`);
     await expect(page.getByRole("button", { name: /^Add as a project/ }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: /^Add as a project to your exhbt/ })).toHaveCount(0);
@@ -311,7 +329,8 @@ test.describe("roadmap ideas", () => {
     await page.goto(`${roadmap}?view=projects`);
     const add = page.getByRole("button", { name: /^Add as a project to your exhbt/ });
     await expect(add.first()).toHaveText("Add as a project");
-    await expect(page.getByRole("button", { name: /^Add as a project/ })).toHaveCount(0);
+    // The steps' name for it, "Add as a project: <the idea>", is on none of them.
+    await expect(page.getByRole("button", { name: /^Add as a project:/ })).toHaveCount(0);
     await add.first().click();
     await page.waitForURL(/\/portfolio\?at=[0-9a-f-]{36}$/, { waitUntil: "commit" });
 

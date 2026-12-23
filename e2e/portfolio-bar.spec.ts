@@ -933,7 +933,7 @@ test.describe("The green button while payments aren't open", () => {
     const sheet = page.locator('[data-sheet="address"]');
     await expect(sheet.locator('[data-address="blocked"]')).toBeVisible();
     await expect(sheet).toContainText("a preview only you can see");
-    await expect(sheet).toContainText(`${PLAN_NAMES.premium} gives you your address, like ${portfolioHost("yourname")}`);
+    await expect(sheet).toContainText(`${PLAN_NAMES.premium} gives you your address, like ${portfolioHost("name")}`);
     const prompt = sheet.getByTestId("upgrade-prompt");
     await expect(prompt.getByText(PAYMENTS_NOT_OPEN, { exact: true })).toBeVisible();
     await expect(prompt.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");

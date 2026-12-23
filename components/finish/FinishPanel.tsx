@@ -138,7 +138,7 @@ function LivePanel({ words, onClose }: { words: LiveFinish; onClose?: () => void
               </Text>
             </div>
             <Text as="p" display="block" data-finish-portfolio color="secondary">
-              {words.portfolio.listed ? "It's on your exhbt: " : "Your exhbt: "}
+              Your exhbt:{" "}
               <a href={words.portfolio.href} className="font-semibold text-white underline decoration-on-ink decoration-2 underline-offset-4 hover:decoration-mint">
                 {portfolioAddress(words.portfolio.href)}
               </a>
@@ -212,7 +212,7 @@ function FreePanel({ words, onClose, save }: { words: FreeFinish; onClose?: () =
           Only you can see it.
         </Text>
         <Text as="p" display="block" type="large" color="secondary">
-          It&rsquo;s on your exhbt as a draft. {words.plan} puts it online at your address, like {words.exampleHost}, so anyone you send its link to can open it.
+          {words.plan} puts it online at your address, like {words.exampleHost}, so anyone you send its link to can open it.
         </Text>
         {/* Payments aren't open (words.upgrade is null): no price, the fact instead, and the way back is the one button. */}
         {!words.upgrade && (

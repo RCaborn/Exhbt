@@ -33,7 +33,6 @@ const RETIRED = [
 
 /** file, phrase (lower case, must be in the hit's line), reason, the job that removes it. */
 const ALLOW = [
-  { file: "lib/plan-rules.ts", phrase: "your own link", why: "protected (check:protected): the refusal shown when a publish is refused. Use \"Publishing to your address comes with ...\"", job: "main session" },
   { file: "lib/team.ts", phrase: "your own address", why: "means an email address, not a label", job: "none" },
 ];
 

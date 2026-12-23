@@ -110,7 +110,7 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByRole("heading", { level: 2, name: "Public exhbts" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Project files" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "AI", exact: true })).toBeVisible();
-    await expect(page.getByText(/the setting that hides it from search/)).toBeVisible();
+    await expect(page.getByText(/unless you turn on “Hide from search”, under Share/)).toBeVisible();
     await expect(page.getByText(/card details go straight to\s+Stripe/)).toBeVisible();
   });
 

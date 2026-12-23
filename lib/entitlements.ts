@@ -209,11 +209,11 @@ function exhbtCount(n: number, hosted: boolean): string {
 }
 
 function looksLine(n: number | "all"): string {
-  return n === "all" ? "Every look for your exhbt, in every colour" : `${n} looks for your exhbt to choose from`;
+  return n === "all" ? "Every look for your exhbt, in every colour" : `A choice of ${n} looks for your exhbt`;
 }
 
 const SAVED_IDEAS_LINE = "A saved list of project ideas from every roadmap";
-const TILES_LINE = "Extra tiles on your exhbt: about you, education, experience, a quote, your links";
+const TILES_LINE = "Extra sections on your exhbt: about you, education, experience, a quote, your links";
 
 function jobLinksLine(): string {
   const line = `A custom link for every job, and we pick your ${EXHBTS_PER_JOB_LINK} best fits`;
