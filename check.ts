@@ -21,7 +21,7 @@ import { canBeRow, single } from "./reader";
 import { whenOf } from "./when";
 import { fewClaims } from "./ends";
 import { countsFor } from "./asked";
-import { giver, notItsName, testsAnother, withoutIt } from "./whose";
+import { giver, notItsName, testsAnother, withoutIt, undrawn } from "./whose";
 import { bothSides, outOfSight, sidesOf } from "./sides";
 
 /**
@@ -265,6 +265,7 @@ function badNote(m: Settled, v: View, note: string, p: Picked, pick: Pick, title
   const t = tableOf(m, v.table)!, col = thingOf(t, v), c = colOf(t, col), levels = c ? c.levels ?? [...new Set(c.raw)] : [], line = levelOf(m, v, p.f), axes = [...v.y, v.x, v.by].filter((n): n is string => !!n).flatMap((n) => [n, plainName(n)]).concat(pick.names.map((n) => tame(n)));
   if (leans(note, [...axes, t.rowName])) return "leans on a number it doesn't give";
   if (unseen(note, [...levels, ...axes, ...(m.tables.length && colOf(t, v.x)?.spans ? colOf(t, v.x)!.levels ?? [] : [])], !!line, !v.small && ["marks", "nothing", "cloud", "time"].includes(v.form))) return "compares with something the graph doesn't pick out";
+  if (v.form !== "few" && slotsOf(note).some((id) => { const s = m.sid(id); return !!s && undrawn(m, v, s, line?.said); })) return "a number none of these marks has";
   if (echoes(note, [...levels, ...axes, ...(line ? [line.name, pick.line] : [])], !!v.small)) return "repeats a label";
   return elsewhere(m, v, note, p, title) ? "is about another mark" : null;
 }
