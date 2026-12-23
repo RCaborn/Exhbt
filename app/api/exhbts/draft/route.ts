@@ -12,7 +12,7 @@ import { formatOf } from "@/lib/exhbt/formats";
 import { misquoted, normaliseNumber, unverifiedNumbers } from "@/lib/exhbt/verify";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
-import { startPageOnNew } from "@/lib/themes-switch-server";
+import { startPageOnNew } from "@/lib/themes-here-server";
 import { FAILURE_EVENT, recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
 import { canDraftInto } from "@/lib/team";
 

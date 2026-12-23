@@ -4,7 +4,7 @@ import { isNewAccount, type ThemesNow } from "./themes-switch";
 /*
  * A new account's page starts on the new Exhbt (decision 0047). The rule and the write, with the switch and the store
  * passed in, so the tests run them exactly as they ship (e2e/themes-new.spec.ts). The request's side is
- * lib/themes-switch-server.ts.
+ * lib/themes-here-server.ts.
  */
 
 /** Whether a page starts on the new Exhbt: the switch on, a new account, no look stored and nothing made yet. */
