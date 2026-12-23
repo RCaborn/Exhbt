@@ -524,8 +524,8 @@ function backed(q: Found, s: Apart, c: Copied, m: Material): number {
   let gain = 0, sizes = 0; const heard = new Set<string>();
   const hear = (i: number, j: number, kind: Beside, text: string) => {
     const x = at.get(`${i}|${j}`), w = clock && kind !== "n" ? timed(text) : num(text), key = `${i}|${j}|${kind}`; if (!x || !w || heard.has(key) || kind === q.stat) return; heard.add(key); const n = x.rows.length;
-    if (kind === "n") { if (w.dp) return; if (n === w.v) sizes += Math.min(w.cap, log(Math.max(1, 3.54 * Math.sqrt(q.n * 0.25)))) - 0.1; else sizes -= 0.7; return; }
-    if (q.yes || !x.y?.num || n < 3) return; const v = x.rows.map((r) => x.y!.num![r]! * k).sort((a, b) => a - b), mean = v.reduce((a, b) => a + b, 0) / n, ss = v.reduce((a, b) => a + (b - mean) ** 2, 0), sd = Math.sqrt(ss / (n - 1)), near = (z: number) => Math.abs(z - w.v) <= w.tol;
+    if (kind === "n") { if (w.dp) return; if (n === w.v) sizes += Math.min(w.cap, log(Math.max(1, 3.54 * Math.sqrt(q.n * 0.25)))) - 0.1; else if (!q.bands) sizes -= 0.7; return; }
+    if (q.yes || q.bands || !x.y?.num || n < 3) return; const v = x.rows.map((r) => x.y!.num![r]! * k).sort((a, b) => a - b), mean = v.reduce((a, b) => a + b, 0) / n, ss = v.reduce((a, b) => a + (b - mean) ** 2, 0), sd = Math.sqrt(ss / (n - 1)), near = (z: number) => Math.abs(z - w.v) <= w.tol;
     const mid = (v[(n - 1) >> 1]! + v[n >> 1]!) / 2, ways = kind === "sd" ? [sd, Math.sqrt(ss / n)] : kind === "median" ? [mid] : kind === "mean" ? [mean] : kind === "low" ? [v[0]!] : kind === "high" ? [v[n - 1]!] : [v[0]!, v[n - 1]!], wide = kind === "sd" ? sd / Math.sqrt(2 * n) : kind === "mean" || kind === "median" ? (1.25 * sd) / Math.sqrt(n) : sd;
     if (ways.some(near)) gain += Math.max(0, Math.min(w.cap, log(Math.max(1, (3.54 * wide) / w.w))) - 0.15 - (ways.length > 1 ? 0.15 : 0)); else gain -= 1;
   };
