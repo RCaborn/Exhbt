@@ -115,15 +115,15 @@ export function under(s: Scene, text: string): void {
 }
 
 /** A few words beside a number, their last line level with its foot: to its right if they fit there, or to its left, in as few rows as that takes. Null when neither side has room. */
-export function flank(s: Scene, num: Box, size: number, text: string, left: number, right: number, most = 3): Box | null {
+export function flank(s: Scene, num: Box, size: number, text: string, left: number, right: number, most = 3, quiet = false, /** The number alone, where a word already stands beside it. */ own = num): Box | null {
   if (!s.words || !text) return null; const foot = num.y + size * 0.97, gap = 8;
   for (const [n, side] of [[1, 1], [2, 1], [1, -1], [2, -1], [3, 1], [3, -1]] as const) {
     const room = Math.min(n === 1 ? 460 : 300, side > 0 ? right - num.x - num.w - gap : num.x - gap - left); if (n > most || room < 56) continue;
     const l = wrap(text, room, s.tag, "r", s.m); if (l.length > n || l.some((t) => s.m(t, s.tag, "r") > room)) continue;
-    const lines = l.map((t) => ({ text: t })), z = s.size(lines), b = { x: side > 0 ? num.x + num.w + gap : num.x - gap - z.w, y: foot - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD, w: z.w, h: z.h };
+    const lines: Line[] = l.map((t) => ({ text: t, ...(quiet ? { tone: "muted" as const } : {}) })), z = s.size(lines), b = { x: side > 0 ? num.x + num.w + gap : num.x - gap - z.w, y: foot - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD, w: z.w, h: z.h };
     // Among few marks the clear place is known to the pixel. Among many it is judged by how full each small square is.
-    if (b.y < 0 || !s.room.free(b, 4, 2, num) || (s.room.marks > EACH && s.room.under({ x: b.x, y: b.y + 2, w: b.w, h: b.h - 6 })) || s.room.over({ x: b.x, y: b.y - 1, w: b.w, h: b.h + 3 })) continue;
-    return s.write("finding", lines, side > 0 ? b.x : num.x - gap, b.y, side > 0 ? "start" : "end", { halo: true });
+    if (b.y < 0 || !s.room.free(b, 4, 2, own) || (s.room.marks > EACH && s.room.under({ x: b.x, y: b.y + 2, w: b.w, h: b.h - 6 })) || s.room.over({ x: b.x, y: b.y - 1, w: b.w, h: b.h + 3 })) continue;
+    return s.write(quiet ? "guides" : "finding", lines, side > 0 ? b.x : num.x - gap, b.y, side > 0 ? "start" : "end", { halo: true });
   }
   return null;
 }

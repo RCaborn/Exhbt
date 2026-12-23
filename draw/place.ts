@@ -38,6 +38,8 @@ export const EACH = 120;
 const KNOWN = 1200;
 /** What a place close to a mark costs over one with air all round it: it is only taken when there is no such place. */
 export const CLOSE = 45;
+/** Within this much of the end of a level line, words at its height look like its name. */
+const BESIDE = 30;
 /** How far apart two pieces of text stand on one row. */
 const SIDE = 12;
 
@@ -61,6 +63,12 @@ export class Room {
   clear(b: Box): boolean { return this.each.length < KNOWN ? !this.each.some(([x, y, n]) => { const own = n > 1 ? 2 : 0; return x > b.x - 8 - own && x < b.x + b.w + 8 + own && y > b.y - 5 - own && y < b.y + b.h + 5 + own; }) : !this.under({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 }); }
   /** Whether words in a box would lie over a mark, to the pixel, while there are few enough marks to tell apart. */
   over(b: Box): boolean { return this.each.length <= EACH && this.each.some(([x, y]) => x > b.x - 2 && x < b.x + b.w + 2 && y > b.y && y < b.y + b.h); }
+  /** How far words run on towards a level line that starts or ends beside them at their own height, where they would read as that line's name. Nought for none. */
+  beside(b: Box, flat: readonly Held[] = this.held): number {
+    let n = 0;
+    for (const { ends: e } of flat) { if (!e || Math.abs(e[1] - e[3]) > 1 || Math.abs(e[0] - e[2]) < 20 || e[1] < b.y - 2 || e[1] > b.y + b.h + 2) continue; const gap = Math.max(Math.min(e[0], e[2]) - b.x - b.w, b.x - Math.max(e[0], e[2])); if (gap >= 0 && gap < BESIDE) n = Math.max(n, BESIDE - gap); }
+    return n;
+  }
   under(b: Box): number {
     let n = 0;
     for (let j = Math.floor(b.y / 8); j <= Math.floor((b.y + b.h) / 8); j++) for (let i = Math.floor(b.x / 8); i <= Math.floor((b.x + b.w) / 8); i++) n += this.grid.get(j * 1000 + i) ?? 0;
@@ -75,7 +83,7 @@ export class Room {
    */
   place(sizes: { w: number; h: number }[], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; /** Clear of every mark, with air to spare. "close" is enough for one short name or number: it may stand as near to a mark as it can without touching. */ clean?: boolean | "close"; /** The most marks the words may lie over: a picked-out one counts as six. */ most?: number; pad?: number; /** Its line crosses nothing at all, and its words keep well clear of every line. With "guides" the line may cross a limit. */ strict?: boolean | "guides"; /** Other marks these words could be read as: a place nearer to one of them than to its own is no place. */ others?: readonly (readonly [number, number])[] } = {}): (Box & { size: number; from: [number, number]; end: [number, number]; long: number }) | null {
     let best: (Box & { size: number; from: [number, number]; end: [number, number]; long: number }) | null = null, cost = Infinity;
-    const gaps = [0, 6, 14, 24, 36, 52, 72, 96, 124, 156, 192, 232, 280, 330].map((g) => g + (o.near ?? 6)).filter((g) => g <= (o.far ?? 240)), lines = this.held.filter((h) => h.kind === "line"), solid = this.held.filter((h) => h.kind !== "line" && !(to.x >= h.x - 1 && to.x <= h.x + h.w + 1 && to.y >= h.y - 1 && to.y <= h.y + h.h + 1));
+    const gaps = [0, 6, 14, 24, 36, 52, 72, 96, 124, 156, 192, 232, 280, 330].map((g) => g + (o.near ?? 6)).filter((g) => g <= (o.far ?? 240)), lines = this.held.filter((h) => h.kind === "line"), flat = lines.filter(({ ends: e }) => e && Math.abs(e[1] - e[3]) <= 1), solid = this.held.filter((h) => h.kind !== "line" && !(to.x >= h.x - 1 && to.x <= h.x + h.w + 1 && to.y >= h.y - 1 && to.y <= h.y + h.h + 1));
     sizes.forEach((s, size) => {
       for (const g of gaps) for (let a = 0; a < 24; a++) {
         const th = (a / 24) * 2 * Math.PI, cx = Math.cos(th), cy = Math.sin(th), reach = to.r + g, own = g * 0.55 + (o.prefer ? 1 - (cx * o.prefer[0] + cy * o.prefer[1]) : 0) * 14 + size * 9; if (own >= cost) continue;
@@ -93,7 +101,7 @@ export class Room {
         else if ((to.x < x - 4 || to.x > x + s.w + 4) && Math.abs(to.y - from[1]) < 0.35 * Math.abs(to.x - from[0])) { from[0] = to.x < x ? x - 5 : x + s.w + 5; from[1] = to.y < y ? y + 8 : y + s.h - 8; }
         else from[0] = Math.max(x + 6, Math.min(x + s.w - 6, to.x));
         const dx = to.x - from[0], dy = to.y - from[1], long = Math.hypot(dx, dy), end: [number, number] = [to.x - (dx / (long || 1)) * to.r, to.y - (dy / (long || 1)) * to.r];
-        const drawn = long - to.r; let c = own + over * 9 + (over && o.clean ? CLOSE : 0); if (c >= cost) continue;
+        const drawn = long - to.r; let c = own + over * 9 + (over && o.clean ? CLOSE : 0) + (flat.length ? this.beside(b, flat) * 1.5 : 0); if (c >= cost) continue;
         // With no line to say whose they are, words belong to the mark they stand nearest to.
         if (o.others?.length && !(o.line && drawn > 9)) { const away = (px: number, py: number) => Math.hypot(Math.max(x - px, 0, px - x - s.w), Math.max(y - py, 0, py - y - s.h)), mine = away(to.x, to.y); if (o.others.some(([px, py]) => away(px, py) < mine + 5)) continue; }
         if (o.line && drawn > 9) {

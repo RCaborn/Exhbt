@@ -134,7 +134,7 @@ export function plural(w: string, n: number): string {
   return oddPlural(w) ? oddPlural(w)! : /(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /person$/.test(w) ? w.replace(/person$/, "people") : `${w}s`;
 }
 /** What the ticks and the tall lines are, each by what it marks and never by its colour, which is the theme's to choose: said under the graph where there is room, and one press away where there isn't. */
-export const TICKS = /^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) |(?:Small dots|Dots) are )/;
+export const TICKS = /^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:Ticks are|The tick is) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) |(?:Small dots|Dots) are )/;
 /** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
 const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
 /** How many steps the lines under a graph can be cut by. */
@@ -189,7 +189,7 @@ export function dateShow(v: readonly (number | null)[]): DateShow {
   }
   return show;
 }
-export const day = (d: number) => new Date(Math.round(d * 864e5));
+export const day = (d: number) => new Date(Math.round(d * 86400) * 1e3);
 export function date(d: number, show: DateShow): string {
   const t = day(d), y = t.getUTCFullYear(), m = t.getUTCMonth();
   if (show === "year") return String(y);

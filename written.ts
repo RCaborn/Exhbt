@@ -84,16 +84,18 @@ export function written(raw: string, comma = false): Written[] {
 }
 
 const CLOCK = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(\.\d+)?$/, SPOKEN = /^(\d{1,3})\s?(h|m)(?:(?:ou)?rs?|ins?|inutes?)?\s?(\d{1,2})\s?(m|s)(?:ins?|inutes?|ecs?|econds?)?$/i;
+/** "7 h 42" says its minutes without a word for them. */
+const whole = (s: string) => (/^\d{1,3}\s?h(?:(?:ou)?rs?)?\s?[0-5]\d$/i.test(s) ? `${s} m` : s);
 /** "7:42" and "1h 20m" count minutes or hours, when the numbers copied are written that way. Nothing else in the file is read so: "14:05" is a time of day anywhere else. */
 export type Clock = "min" | "h";
 /** Which of the two a list of values is in, or nothing when they are plain numbers. */
 export function clockOf(values: string[], measure: string): Clock | undefined {
-  const v = values.map(squash).filter(Boolean); if (!v.length || v.filter((s) => CLOCK.test(s) || SPOKEN.test(s)).length < v.length * 0.6) return undefined;
+  const v = values.map(squash).filter(Boolean); if (!v.length || v.filter((s) => CLOCK.test(s) || SPOKEN.test(whole(s))).length < v.length * 0.6) return undefined;
   if (/\bhours?\b|\bhrs?\b|\bh:mm|\bo'?clock\b|\btime of (?:day|night)|\b(?:sun|moon)(?:rise|set)\b|\b(?:bed|wak\w*|arriv\w*|start|finish) ?time/i.test(measure)) return "h"; if (/\bmin/i.test(measure)) return "min";
   return v.some((s) => /:\d\d:/.test(s) || /^\d+\s?h/i.test(s)) ? "h" : "min";
 }
 export function clocked(raw: string, as: Clock): Written | null {
-  const s = squash(raw), m = CLOCK.exec(s), q = m ? null : SPOKEN.exec(s); if (!m && !q) return null; const long = m ? !!m[3] || as === "h" : q![2]!.toLowerCase() === "h";
+  const s = squash(raw), m = CLOCK.exec(s), q = m ? null : SPOKEN.exec(whole(s)); if (!m && !q) return null; const long = m ? !!m[3] || as === "h" : q![2]!.toLowerCase() === "h";
   const mins = m ? (long ? Number(m[1]) * 60 + Number(m[2]) + Number(m[3] ?? 0) / 60 : Number(m[1]) + (Number(m[2]) + Number(m[4] ?? 0)) / 60) : long ? Number(q![1]) * 60 + Number(q![3]) : Number(q![1]) + Number(q![3]) / 60;
   return { v: Math.round((as === "h" ? mins / 60 : mins) * 1e4) / 1e4, dp: 2, text: s, at: 0, end: s.length };
 }

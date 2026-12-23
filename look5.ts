@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cellKey, type Doubt } from "./copied";
+import { tailSaid } from "./laid";
 import { plainly } from "./mend";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
@@ -76,13 +77,13 @@ const cells = (p: Copied, i: number): string[] => p.rows[i]!.cells.map((c) => c?
 
 /** The graph as a reader without pictures would have it: what the numbers are, then the rows. */
 export function graphText(p: Copied): string {
-  const what = unit(p.measure, p.unit ?? p.tail), head = p.across.length ? [["", ...p.across.map((a) => a.name)].join(" | ")] : [];
+  const what = unit(p.measure, p.unit ?? tailSaid(p)), head = p.across.length ? [["", ...p.across.map((a) => a.name)].join(" | ")] : [];
   return [`Measure: ${what}`, ...(p.acrossName ? [`Along the bottom: ${unit(p.acrossName, p.acrossUnit)}`] : []), ...head, ...p.rows.map((r, i) => [r.name, ...cells(p, i)].join(" | ")), ...(p.limit ? [`Line across the graph: ${p.limit.name}, ${p.limit.text}`] : [])].join("\n");
 }
 
 /** The lines the look is asked about. The first is always the title. A name code couldn't find in the files comes last, with what the files have there. */
 export function linesOf(p: Copied, doubt?: Doubt): Line[] {
-  const what = unit(p.measure, p.unit ?? p.tail), names = p.across.map((a) => a.name), some = names.length > 4 ? `${names.slice(0, 3).join(", ")} to ${names[names.length - 1]}` : names.join(", ");
+  const what = unit(p.measure, p.unit ?? tailSaid(p)), names = p.across.map((a) => a.name), some = names.length > 4 ? `${names.slice(0, 3).join(", ")} to ${names[names.length - 1]}` : names.join(", ");
   return [
     { part: "title", text: p.title },
     ...(p.note ? [{ part: "note" as const, text: `Of ${p.note.on}${p.note.at ? `, ${p.note.at}` : ""}: ${p.note.text}` }] : []),

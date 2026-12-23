@@ -10,9 +10,10 @@ import { losses, toTable, type Table } from "./table";
 import { derive, type Work } from "./derive";
 import { factsOf, type F } from "./facts";
 import { events, references, sentences, statedNumbers, withoutSources, type Said, type Sentence } from "./text";
+import { holdsTimes } from "./times";
 
 /** Everything the choice is made from: the tables, the words, and every number worked out or stated. */
-export type Material = Work & { facts: F[]; said: Said[]; sentences: Sentence[]; /** The words as they came, for checking numbers against. */ text: string; problems: string[]; /** The cells of every file as the person sees them, for paper.ts and copied.ts. */ grids?: Grid[]; /** The write-up alone. A notebook's own notes stand in when there is no other. */ wrote?: string };
+export type Material = Work & { facts: F[]; said: Said[]; sentences: Sentence[]; /** The words as they came, for checking numbers against. */ text: string; problems: string[]; /** The cells of every file as the person sees them, for paper.ts and copied.ts. */ grids?: Grid[]; /** The write-up alone. A notebook's own notes stand in when there is no other. */ wrote?: string; /** Tables of nothing but names and times, which have no number to draw. behind.ts looks in them when the copied numbers are times. */ unread?: RawTable[] };
 
 export async function readAll(files: InFile[]): Promise<Material> {
   const read = [];
@@ -21,11 +22,12 @@ export async function readAll(files: InFile[]): Promise<Material> {
   const raw = read.flatMap((r) => r.tables).map(gather).sort((a, b) => Number(a.from.kind === "doc-table") - Number(b.from.kind === "doc-table")), said = statedNumbers(all, raw.map((r) => mark(r, all))), tables: Table[] = [], from = new Map<Table, RawTable>();
   for (const r of raw) { if (tables.length >= READ_LIMITS.tables - 2) break; const t = toTable(r, `T${tables.length + 1}`, all); if (t) { tables.push(t); from.set(t, r); } }
   for (const t of tables) { giveUnits(t, from.get(t)!, said, all, (c, i) => keySaid(t, c, i)); finished(t, all); }
+  const kept = new Set(from.values()), unread = raw.filter((r) => !kept.has(r) && holdsTimes(r)).slice(0, 6);
   const refs = read.flatMap((r) => references(r.text)), data = tables.some((t) => t.from.kind !== "doc-table" || t.n >= 10);
   // Dates in the prose make a graph when there is nothing measured to draw.
   const w = derive(tables, all, said, data ? [] : refs, data ? [] : events(all));
   const wrote = read.filter((r) => r.wrote === undefined).map((r) => r.text).filter((t) => t.trim()).join("\n\n") || read.map((r) => r.wrote ?? "").filter((t) => t.trim()).join("\n\n");
-  return { ...w, facts: factsOf(w, said), said, sentences: all, text, problems: read.flatMap((r) => r.problems), grids: read.flatMap((r) => r.grids ?? []), wrote };
+  return { ...w, facts: factsOf(w, said), said, sentences: all, text, problems: read.flatMap((r) => r.problems), grids: read.flatMap((r) => r.grids ?? []), wrote, ...(unread.length ? { unread } : {}) };
 }
 
 /** What one row of a table is called, and what holds for all of them. */

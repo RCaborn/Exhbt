@@ -100,5 +100,7 @@ export function workedOut(b: Behind, t: Table, c: Copied, measure: string, thing
   // Several answers under one name, or one answer under another name.
   const y = ys[0], name = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); if (b.yes && y && !y.made && (b.yes.length > 1 || !/^(?:y|yes|true|1)$/i.test(b.yes[0]!) && name(b.yes[0]!) !== name(part))) out.push(`${part} counts ${listed(b.yes.map((l) => `"${l}"`))}${b.yes.length > 1 ? "" : ` under "${spaced(y.name).slice(0, 60)}"`}.`);
   for (const q of [b.rows, b.across]) if (q?.kind === "ranges") { const x = at(q.col); if (x?.made && !b.y.includes(q.col)) out.push(`${cap(c.acrossName && q === b.across ? c.acrossName : heading(t, x))} is ${made(x)}.`); }
+  // A time that names the end of its stretch, or the nearest reading's place, says so: 07:00 is mostly the hour that starts then.
+  for (const q of [b.rows, b.across]) if (q?.kind === "levels" && at(q.col)?.odds !== undefined) { if (/, (?:up to|before) each time$/.test(q.col)) out.push("Each time covers the readings up to it."); else if (/, to the nearest$/.test(q.col)) out.push("Each reading is counted at the nearest time."); }
   return [...new Set(out)].slice(0, 3);
 }
