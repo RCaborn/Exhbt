@@ -36,9 +36,8 @@ jobs:
       # The build just made: every save runs where it is sent (scripts/check-actions.mjs).
       - run: npm run check:actions
 
-  # The portfolio editor's Back tests on a production build, which this job makes for itself (playwright.prod.config.ts).
-  # The end-to-end suite below runs on the development server, and that holds every server action on every page: it stayed
-  # green on 22 and 23 Dec 2026 while the live site lost changes made just before leaving the editor.
+  # The portfolio editor's Back tests on a production build with none of the tests' own settings, which this job makes for
+  # itself (playwright.prod.config.ts): the nearest thing here to the live site.
   production:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -52,24 +51,26 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test -c playwright.prod.config.ts
 
-  # The end-to-end suite, split across twelve runners, each with its own dev server. Playwright splits by count of tests and
-  # keeps each spec file whole, so a shard's time depends on which files land in it. A 45-minute limit until shard 2's tests
-  # took 34.9 minutes (26 Nov 2026), then 60. Ten shards until 27 Nov 2026, when shard 7 of ten spent 48.0 of its 60 minutes
-  # on the portfolio editor's specs and twelve split them. They sit together again in shard 8 of twelve (phase2-referrals to
-  # portfolio-joblinks). In the 24 CI runs from 17 to 21 Dec 2026, shard 8's job took 43 to 60 minutes whenever it finished,
-  # against 2 to 56 for the other shards, and was cut off at 60 minutes six times; on 21 Dec, allowed longer, it took 62.
-  # Shard 2 runs long too (37 to 56 minutes) and was cut off once, on 21 Dec, when its tests ran about 1.5 times slower than
-  # usual from start to end. Fourteen shards would still keep most of those files together at today's counts, so since
-  # 21 Dec 2026 the limit is 90 minutes, about one and a half times shard 8's longest finished job, and Playwright stops
-  # itself after 80 (--global-timeout below, with room for a slow setup): a long shard then fails with its report uploaded
-  # and the tests it did not run listed, instead of being cancelled with nothing. The main session watches the shard times.
+  # The end-to-end suite against a finished build of the site (E2E_BUILT, playwright.config.ts), split across six runners.
+  # Each builds the site for itself, in about a minute and a half. Playwright splits by count of tests and keeps each spec
+  # file whole, so the editors' longest specs fall in one group: 22 minutes of tests in shard 4 on 23 Dec 2026, against 9 to
+  # 21 in the others.
+  #
+  # Until that day the suite ran on twelve development servers, and took 40 to 60 minutes. A development server builds a page
+  # the first time a test asks for it, and restarts when its heap passes 80% of its limit, which empties the in-memory store
+  # in the middle of a test. That was behind most of main's red runs. It also holds every server action on every page, so on 22 and
+  # 23 Dec the tests stayed green while the live site lost changes made just before leaving the portfolio editor.
+  #
+  # Playwright stops itself ten minutes before the job's limit, so a slow group still uploads its report.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      E2E_BUILT: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -78,25 +79,31 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # The dev server's heap, sized to this runner, and what the runner has, in the log. next dev gives its server half the
-      # machine's memory unless NODE_OPTIONS sets it (next/dist/cli/next-dev.js), and restarts it once its heap passes 80% of
-      # that (next/dist/server/lib/start-server.js), which empties the in-memory store mid-run. In each of the eight CI runs
-      # read from 27 and 28 Nov 2026, three of them on main, four to six shards' servers restarted so (1, 6, 7, 8, 9 and 10 of
-      # twelve; 1, 5, 6, 7 and 8 of ten), and the test under way failed and passed on its retry. In run 46109184070 shard 7's
-      # server died of "heap out of memory" instead, and its last six tests found no server. The heap grows as routes are
-      # first built, not with what the tests store. At the heap this sets on a 16 GB machine (9943 MB), shard 7 ran to its end
-      # with no restart and a peak of 9.7 GB resident, beside about 1.4 GB for Chromium and Playwright, so the heap gets what
-      # is left after 6 GB, and never less than next dev's half. A large server builds a route slowly, though: late in that
-      # run /job-links/new took 21 s to build, and the test that waited 20 s for it failed once and passed on its retry.
-      - run: |
-          total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
-          heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
-          free -m
-          echo "This runner has ${total} MB of memory and $(nproc) CPUs; the dev server's heap may grow to ${heap} MB."
-          NODE_OPTIONS="--max-old-space-size=${heap}" npm run test:e2e -- --shard=${{ matrix.shard }}/12 --global-timeout=4800000
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6 --global-timeout=3000000
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report-${{ matrix.shard }}
+          path: playwright-report/
+          retention-days: 7
+
+  # The development server is what everyone works on, so a few specs still run there: the public pages and a roadmap, the
+  # header and bar, and the portfolio editor. React mounts everything twice in development, which a finished build does not.
+  e2e-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- e2e/phase1.spec.ts e2e/shell.spec.ts e2e/portfolio-core.spec.ts --global-timeout=1200000
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-dev
           path: playwright-report/
           retention-days: 7

@@ -3,6 +3,15 @@ import { defineConfig, devices } from "@playwright/test";
 // E2E_PORT lets several suites run side by side (parallel agents, worktrees).
 const PORT = Number(process.env.E2E_PORT) || 3200;
 
+/**
+ * E2E_BUILT=1 (`npm run test:e2e:built`, and CI) tests a finished build of the site: `next build` with the tests' own settings
+ * (next.config.ts), then `next start`. The development server is quicker to start for one spec, and stays the default. For the
+ * whole suite the build is quicker, since no page is compiled while a test waits, and it is closer to the live site: on 22 Dec 2026 a
+ * fault that lost people's last change went live with every test green, because a development server hides that kind.
+ * npm names the script it is running, so the script needs no setting of its own (Windows would write one differently).
+ */
+const BUILT = process.env.E2E_BUILT === "1" || process.env.npm_lifecycle_event === "test:e2e:built";
+
 /*
  * Safari's engine (WebKit), for the edit-on-page editor's own specs and nothing else. The three projects are
  * listed only when E2E_WEBKIT is set, so a plain `playwright test`, and CI's twelve e2e groups, are the four
@@ -61,8 +70,8 @@ const webkitProjects = [
 ];
 
 /**
- * End-to-end tests run against the dev server with no external services:
- * in-memory store, placeholder AI roadmap, and the dev email outbox.
+ * End-to-end tests run against the development server, or a finished build (E2E_BUILT, above), with no external
+ * services: in-memory store, placeholder AI roadmap, and the dev email outbox.
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -88,13 +97,13 @@ export default defineConfig({
     ...(WEBKIT ? webkitProjects : []),
   ],
   webServer: {
-    command: `npx next dev -p ${PORT}`,
+    command: BUILT ? `npx next build --no-mangling && npx next start -p ${PORT}` : `npx next dev -p ${PORT}`,
     url: `http://localhost:${PORT}`,
-    timeout: 180_000,
+    timeout: BUILT ? 900_000 : 180_000,
     // A fresh server per run: the in-memory store (and its rate limits) starts empty.
     reuseExistingServer: false,
     // The suite builds many roadmaps from one address, more than the production per-connection cap.
-    env: { NEXT_TELEMETRY_DISABLED: "1", NEXT_DIST_DIR: ".next-e2e", EXHBT_PER_IP_PER_DAY: "100", EXHBT_PV_PER_MINUTE: "100000", EXHBT_LOGINS_PER_HOUR: "100",
+    env: { ...(BUILT ? { EXHBT_TEST_BUILD: "1" } : {}), NEXT_TELEMETRY_DISABLED: "1", NEXT_DIST_DIR: ".next-e2e", EXHBT_PER_IP_PER_DAY: "100", EXHBT_PV_PER_MINUTE: "100000", EXHBT_LOGINS_PER_HOUR: "100",
       STRIPE_SECRET_KEY: "sk_test_dummy", STRIPE_WEBHOOK_SECRET: "whsec_test", STRIPE_PRICE_PREMIUM: "price_test_premium", STRIPE_PRICE_MAX: "price_test_max",
       // The suite tests the edit-on-page editor, which is the live site's default (DEFAULT_EDITOR in lib/editor-kind.ts),
       // and keeps it whatever the default says. e2e/editor-admin-switch.spec.ts tests the classic editor for everyone, per browser.
