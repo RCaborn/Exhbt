@@ -33,6 +33,7 @@ import type { ExhbtDoc } from "@/lib/exhbt/blocks";
 import { thingsLeft, type Left } from "@/lib/exhbt/numbers";
 import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
 import { tileOf } from "@/lib/tiles/tile";
+import { rowsFileOf } from "@/lib/graph-recipe";
 import type { BuilderProps } from "./Builder";
 import type { BuilderProject, ThemeLock } from "./steps";
 
@@ -138,6 +139,8 @@ export type PortfolioData = {
   ownerOnly: OwnerOnlyExhbt[];
   addRoom: AddRoom;
   visitor: VisitorSource;
+  /** Where the browser fetches the rows a tile's graph is drawn from, by their file, when they are too many to send with the page (tiles/rows.ts). Links that work for an hour. */
+  graphRows?: Record<string, string>;
   /** How many people are waiting for an answer to join one of the person's exhbts (joinRequestsFor). */
   teamRequests: number;
   /** canMakeJobLinks(plan).ok, for the bar's Job links menu. */
@@ -235,13 +238,23 @@ export async function loadPortfolioData(
 
   // The exhbts the portfolio lists (any exhbt on Free, which can't publish, so there is something to arrange).
   const candidates = customisableExhbts(plan, exhbts);
+  // What a wall draws of each project (decision 0050), for the editor: where tiles are offered, and wherever a page of them is already stored.
+  const tiled = editor && (tilesOn() || Boolean(profile.layout.hang) || links.some((l) => l.matched));
+  const tiles = new Map<ExhbtDoc, Omit<TileProject, "project">>();
+  // The page and what a visitor sees are often one copy: it is sent once.
+  const tileFor = (home: HomeProject, doc: ExhbtDoc) => {
+    if (!tiled) return {};
+    if (!tiles.has(doc)) {
+      const tile: Partial<TileProject> = tileOf(home, doc);
+      delete tile.project;
+      tiles.set(doc, tile as Omit<TileProject, "project">);
+    }
+    return { tile: tiles.get(doc)! };
+  };
   const projects: BuilderProject[] = await Promise.all(
     candidates.map(async (e) => {
-      const home = await homeOf(
-        e,
-        isPublic && e.published ? e.published : e.doc,
-        "#",
-      );
+      const doc = isPublic && e.published ? e.published : e.doc;
+      const home = await homeOf(e, doc, "#");
       const live = e.status === "published";
       // The one-page editor marks a draft "Draft" (components/portfolio-editor/tiles/order.ts, arrangedOf's `live`: published,
       // on a public plan), and our checks run at a publish: on the same fact, its band says they will, not that they have
@@ -253,6 +266,7 @@ export async function loadPortfolioData(
         home,
         live,
         left: leftOf(e),
+        ...tileFor(home, doc),
       };
     }),
   );
@@ -368,11 +382,12 @@ export async function loadPortfolioData(
     : await Promise.all(
         visibleOnPortfolio(plan, exhbts).map(async (e) => {
           const home = await homeOf(e, e.published!, viewHref ? `${viewHref}/${e.slug}` : "#");
-          if (!tilesOn() && !links.some((l) => l.matched)) return { id: e.id, home };
-          const { project: _home, ...tile } = tileOf(home, e.published!);
-          return { id: e.id, home, tile };
+          return { id: e.id, home, ...tileFor(home, e.published!) };
         }),
       );
+
+  const files = [...new Set([...tiles.values()].flatMap((t) => rowsFileOf(t.graph?.recipe) ?? []))];
+  const graphRows = Object.fromEntries((await Promise.all(files.map(async (f) => [f, await signedFileUrl(f, userId)] as const))).flatMap(([f, url]) => (url ? [[f, url]] : [])));
 
   // The job links, with nothing of the advert they were made from (listingText): the editor needs only what their pages draw.
   const activeLinks = links.filter((l) => l.status === "live").length;
@@ -430,6 +445,7 @@ export async function loadPortfolioData(
     ownerOnly,
     addRoom,
     visitor: { publicPlan: isPublic, published, newestDraft },
+    ...(files.length ? { graphRows } : {}),
     teamRequests,
     // Whether the plan has job links at all (the menu shows the links, or the upgrade line).
     jobLinks: canMakeJobLinks(plan, 0).ok,

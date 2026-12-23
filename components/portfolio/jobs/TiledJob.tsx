@@ -148,7 +148,8 @@ export function TiledJob({ data, startHref = "/start", pageUrl, embedded = false
 }
 
 const wide = (css: string) => `@container (min-width:${WIDE}){${css}}`;
-const slim = (css: string) => `@container (max-width:859.9px){${css}}`;
+/** A phone, and never paper: a sheet is as narrow, and has a laptop's wall on it (wall-css.ts). */
+const slim = (css: string) => `@media screen{@container (max-width:859.9px){${css}}}`;
 const t = (id: string) => `[data-theme=${id}]`;
 /** The themes whose name leaves the right of the page free on a laptop, where the job goes. */
 const BESIDE = `:is(${["exhbt2", "field", "drawing", "night2", "ledger2"].map(t).join(",")})`;
@@ -173,13 +174,13 @@ const CSS = `
 .tj-open{padding-block:2px 24px}
 .tj-want{font:var(--pf-title-weight) var(--want) var(--font-display);${HEAD};letter-spacing:-.018em}
 .tj-want a{-webkit-tap-highlight-color:transparent;text-decoration:none}
-.tj-want mark{padding:.12em .4em .15em;border-radius:var(--ask-r,6px);background:var(--pf-highlight);color:var(--pf-highlight-ink);font-weight:var(--ask-w,600);-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:box-shadow .2s}
+.tj-want mark{padding:.12em .4em .15em;border-radius:var(--ask-r,6px);background:var(--pf-highlight);color:var(--pf-highlight-ink);font-weight:var(--ask-w,600);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 @media (hover:hover){.tj-want a:hover mark{box-shadow:0 0 0 2px var(--pf-focus)}}
 .tj [data-lit]>*{outline:3px solid var(--pf-focus);outline-offset:3px}
 .tj-bio{position:relative;font:400 18.5px/1.42 var(--pf-font-body);color:var(--pf-soft);text-wrap:pretty;overflow-wrap:break-word}.tj-bio p{font:inherit;color:inherit}
 .tj-auto{font:400 15px/1.4 var(--pf-font-body);color:var(--pf-soft)}.tj-bio+.tj-auto{margin-top:8px}
-${slim(`.tj-work{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.tj-wall,.tj-wall>ol{display:contents}.tj-wall>ol:is(:before,:after){content:none}.tj-wall>ol>li{order:3}.tj-wall>ol>li:first-child{order:1}.tj-words{order:2;grid-column:1/-1;padding:calc(20px - var(--gs,0)*1px) 2px}.tj-want a{padding-block:.2em}.tj-under{padding-top:14px}.tj-under>[data-section]{padding-block:20px!important}`)}
-.tj-under>[data-section]{padding-inline:0!important;row-gap:14px}.tj-under dl>div{flex-wrap:wrap;row-gap:0}.tj-under dd{margin-left:auto}
+${slim(`.tj-work{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.tj-wall,.tj-wall>ol{display:contents}.tj .tj-wall>ol::before,.tj .tj-wall>ol::after{content:none}.tj-wall>ol>li{order:3}.tj-wall>ol>li:first-child{order:1}.tj-words{order:2;grid-column:1/-1;padding:calc(20px - var(--gs,0)*1px) 2px}.tj-want a{padding-block:.2em}.tj-under{padding-top:14px}.tj-under>[data-section]{padding-block:20px!important}`)}
+.tj-under>[data-section]{padding-inline:0!important;row-gap:0}.tj-under>[data-section] dl{margin-top:14px!important}.tj-under [data-section=contact] dl>div{display:block}.tj-under [data-section=contact] dd{text-align:left;word-break:normal;overflow-wrap:anywhere}
 ${wide(`.tj-want{text-wrap:balance}.tj-want mark{display:inline-block;max-width:100%;margin-block:.07em}.tj-ph{white-space:nowrap}.tj-ph a{display:inline-block;max-width:100%;white-space:normal;line-height:1.2}
 .tj-open{padding-block:0 14px}.tj-words{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 40px;align-items:last baseline;padding-bottom:34px}.tj-bio{max-width:31em;font-size:19.5px}.tj-bio+.tj-auto{margin-top:0}.tj-auto:only-child{grid-column:1/-1}
 .tj-for{font-size:26px;padding-bottom:26px}.tj .nh-hero{padding-block:12px 34px}
@@ -193,6 +194,6 @@ ${t("night2")} .tj{--ask-r:4px}${t("night2")} .tj-want mark{padding-inline:.32em
 ${t("ledger2")} .tj{--ask-r:2px}${t("ledger2")} .tj .nh-top::after{position:absolute;inset:auto var(--side) 0}${t("drawing")} .tj,${t("logbook")} .tj{--ask-r:0}${t("logbook")} .tj-for{padding-top:14px;font-size:18.5px;letter-spacing:-.05em}${t("logbook")} .tj-want{letter-spacing:-.05em}
 ${t("gallery")} .tj{--ask-r:0;--ask-w:700}${t("gallery")} .tj-want{font-weight:800}${t("gallery")} .tj-want mark{background:var(--pf-ink);color:#fff}${t("gallery")} .tj-for{font-weight:800;font-size:27px;line-height:1.05}
 ${wide(`${t("night2")} .tj-for{font-size:36px}${t("logbook")} .tj-for{font-size:21px}${t("gallery")} .tj-for{font-size:42px}${t("plate")} .tj-bio{font-size:21px}`)}
-@media (prefers-reduced-motion:reduce){.tj-want mark{transition:none}}
-@media print{.tj .nh-top .nh-btn,.tj .nh-end{display:none}.tj-open,.tj-words,.tj-under>*{break-inside:avoid}}
+
+@media print{.nh.tj{--side:0px}.tj .tj-wall>ol::before{content:none}.tj .nh-top .nh-btn,.tj .nh-end{display:none}.tj-open,.tj-words,.tj-under>*{break-inside:avoid}.tj-words{padding-bottom:22px}.tj-under{padding-top:10px}.tj-under:not([data-count="1"]){display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:26px}.tj-under>[data-section]{display:block!important;padding-block:8px!important}}
 `;

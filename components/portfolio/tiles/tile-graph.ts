@@ -2,7 +2,7 @@ import { layout, readLook, speak, thin, type Checked, type Laid, type Look } fro
 import type { Box } from "@/components/graphs/draw/place";
 import { sketchSvg } from "@/components/graphs/draw/sketch";
 import { checked, Recent } from "@/components/graphs/drawn";
-import { markedIn, meetsIn, type Meets } from "@/components/graphs/meets";
+import { cleared, markedIn, meetsIn, type Meets } from "@/components/graphs/meets";
 import { graphVars } from "@/lib/graph-vars";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { roomOf, type Room } from "@/lib/tiles/room";
@@ -78,7 +78,10 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   }
 
   const g = at === "s" || at === "m" ? fewer(all, SLIM_MARKS) : all;
-  const ends = (l: Laid) => ({ at, svg: sized(quiet(l.svg, g), l.width, high), w: l.width, h: high, meets: meetOf(l, g, high) });
+  const ends = (l: Laid) => {
+    const meets = meetOf(l, g, high);
+    return { at, svg: sized(cleared(quiet(l.svg, g), meets), l.width, high), w: l.width, h: high, meets };
+  };
   let high = h;
   let l = layout(g, w, { look, height: h, id });
   // A graph with a part that never gets shorter, such as a strip of dots under its curves, runs past the height it was given: it is given less.
@@ -103,7 +106,9 @@ const sized = (svg: string, w: number, h: number) => svg.replace(/viewBox="[^"]*
  * A drawing without words, let out to the edges of its tile by a few hundredths. One that isn't the tile's shape, or whose
  * few marks would stand small in a corner of it, keeps its own shape in the middle, brought up to its marks.
  */
-function closer({ svg, hits, width, height }: Laid, w: number, h: number): string {
+function closer({ svg, hits }: Laid, w: number, h: number): string {
+  // A drawing that is as tall as its rows whatever it was given says so in its own markup, and its marks may not be stretched to fit.
+  const [width, height] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)!.slice(1).map(Number) as [number, number];
   const [x0, x1, y0, y1] = [Math.min(...hits.x), Math.max(...hits.x), Math.min(...hits.y), Math.max(...hits.y)];
   const small = y1 - y0 < h * 0.45 && x1 - x0 < w * 0.8;
   if (!hits.x.length || (!small && Math.abs((width * h) / (height * w) - 1) < 0.12)) return bare(svg, "none");
@@ -136,6 +141,8 @@ const bare = (svg: string, fit = "xMinYMax meet") => svg.replace(/ role="img" ar
  * the names of the groups, and the name of the line that is drawn across it.
  */
 export function quiet(svg: string, g: Checked): string {
+  // Dates have no scale to read but the years, so what the finding says of them stays.
+  if (g.recipe.form === "dated") return bare(svg);
   const line = (g.recipe.guide?.name ?? "").trim().toLowerCase();
   const names = (t: string) => {
     const w = t.trim().toLowerCase().replace(/[\s\d.,%]+$/, "");
@@ -151,25 +158,42 @@ export function quiet(svg: string, g: Checked): string {
 }
 
 /**
- * Where the line of the project's steps comes into the drawing, in its own pixels. On the graph's own marked line, as on
- * the project's page (components/graphs/meets.ts), where the way there is clear. Else at the start of the curve or line
- * the graph draws, or at the left edge of the plot, in the lowest gap between two words. It never crosses a word.
+ * Where the line of the project's steps comes into the drawing, in its own pixels, never through a word:
+ *
+ *   1. the graph's own marked line, as on the project's page (components/graphs/meets.ts)
+ *   2. the start of a curve or line the graph draws
+ *      (a number of its scale in the way of either steps aside, as it does on the project's page)
+ *   3. the start of its scale, where that is a line
+ *   4. the left edge of the plot, in the lowest gap between two words
+ *
+ * Only the first two are a thing the graph says, so only there does the line end on a dot.
  */
 export function meetOf(l: Laid, g: Pick<Checked, "recipe">, h = Math.round(l.height)): Meets {
   const words = l.scene.room.held.filter((b) => b.kind === "label");
-  const clear = (x: number, y: number) => !words.some((b: Box) => b.x < x + 5 && y > b.y - 3 && y < b.y + b.h + 3);
+  // A word's box has room over and under its letters, and the line wants none of that.
+  const ticks = [...l.svg.matchAll(/<text class="[^"]*\bgx-tk\b[^"]*" x="(-?[\d.]+)" y="(-?[\d.]+)"[^>]*text-anchor="end"/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+  const moves = (b: Box) => ticks.some(([x, y]) => Math.abs(b.x + b.w - x) < 3 && y > b.y && y < b.y + b.h + 3);
+  const through = (x: number, y: number) => words.filter((b: Box) => b.x < x + 5 && y > b.y + b.h * 0.16 - 3 && y < b.y + b.h * 0.84 + 3);
+  const clear = (x: number, y: number) => through(x, y).length === 0;
+  const nearly = (x: number, y: number) => through(x, y).every(moves);
   const at = (x: number, y: number): Meets => ({ x, y, w: l.width, h });
+  const edge = (x: number, y: number): Meets => ({ ...at(x, y), through: "people" });
   const marked = meetsIn(l.svg, markedIn(g.recipe));
-  if (marked && clear(marked.x, marked.y)) return { ...marked, w: l.width, h };
+  if (marked && nearly(marked.x, marked.y)) return { ...marked, w: l.width, h };
 
-  const d = [...l.svg.matchAll(/<path class="gx-l gx-(?:run|level|guide|mid|mean)\b[^"]*" d="([^"]*)"/g)].map((m) => m[1]!);
-  const starts = d.flatMap((s) => [...s.matchAll(/M(-?[\d.]+) (-?[\d.]+)(?=[LHh])/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) })));
-  const own = starts.filter((p) => p.x < l.width * 0.45 && clear(p.x, p.y)).sort((a, b) => a.x - b.x)[0];
+  const starts = (kind: string) =>
+    [...l.svg.matchAll(new RegExp(`<path class="gx-l gx-(?:${kind})\\b[^"]*" d="([^"]*)"`, "g"))]
+      .flatMap((m) => [...m[1]!.matchAll(/M(-?[\d.]+) (-?[\d.]+)(?=[LHh])/g)].map((q) => ({ x: Number(q[1]), y: Number(q[2]) })))
+      .filter((p) => p.x < l.width * 0.45 && nearly(p.x, p.y))
+      .sort((a, b) => Number(clear(b.x, b.y)) - Number(clear(a.x, a.y)) || a.x - b.x);
+  const own = starts("run|level|guide|mid|mean")[0];
   if (own) return at(own.x, own.y);
+  const scale = starts("axis")[0];
+  if (scale && clear(scale.x, scale.y)) return edge(scale.x, scale.y);
 
   const frame = /<path class="gx-l gx-frame" d="M(-?[\d.]+) (-?[\d.]+)V(-?[\d.]+)/.exec(l.svg);
   const x = frame ? Number(frame[1]) : 0;
   const foot = frame ? Number(frame[3]) : reachOf(l);
-  for (let y = foot - 6; y > 0; y -= 0.5) if (clear(x, y)) return at(x, y);
-  return at(0, foot);
+  for (let y = foot - 6; y > 0; y -= 0.5) if (clear(x, y)) return edge(x, y);
+  return edge(0, foot);
 }

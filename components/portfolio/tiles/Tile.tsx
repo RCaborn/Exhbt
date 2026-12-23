@@ -86,7 +86,7 @@ export function Tile({ tile, size, wide, phone, shows, pair, theme, heading: Hea
       data-slim={slimOf(size, phone)}
       data-run={run ? "" : undefined}
       inert={inert || undefined}
-      style={varsOf(type)}
+      style={varsOf({ ...type, steps: line.length || undefined })}
     >
       {line.length > 0 ? (
         <>
