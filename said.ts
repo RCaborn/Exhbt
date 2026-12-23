@@ -1,5 +1,5 @@
 import { isMonth, sameWord, wordsOf, type Word } from "./alike";
-import { squash } from "./num";
+import { book, squash } from "./num";
 import type { Copied } from "./plan";
 import { kindOf, type Kind } from "./ways";
 
@@ -31,7 +31,7 @@ function stepOf(name: string): number | null {
   return w.n! * (far ?? 1) * (t?.[1] ? 0.999 : t?.[2] || /\d\s*(?:\+|or (?:more|over|older))/.test(name) ? 1.001 : 1);
 }
 /** Seconds in each word for a length of time. */
-export const SPAN: Record<string, number> = { ms: 0.001, millisecond: 0.001, s: 1, sec: 1, second: 1, min: 60, minute: 60, h: 3600, hr: 3600, hour: 3600, day: 86400, week: 604800, fortnight: 1209600 };
+export const SPAN: Record<string, number> = book({ ms: 0.001, millisecond: 0.001, s: 1, sec: 1, second: 1, min: 60, minute: 60, h: 3600, hr: 3600, hour: 3600, day: 86400, week: 604800, fortnight: 1209600 });
 export const spanWord = (w?: string): string => { const l = (w ?? "").toLowerCase(); return l in SPAN ? l : l.replace(/s$/, ""); };
 export function fieldOf(p: Copied, others: string[] = []): Field | null {
   const vals = p.rows.map((r) => r.cells.map((c) => (c ? c.v : null))), all = vals.flat().filter((v): v is number => v !== null); if (!all.length) return null;

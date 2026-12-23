@@ -1,4 +1,4 @@
-import { isUnit, normaliseUnit, squash } from "./num";
+import { book, isUnit, normaliseUnit, squash } from "./num";
 
 /**
  * The unit of a measure as the model writes it: "Time above 60 °C, minutes" is a time, in minutes. A short unit is
@@ -6,7 +6,7 @@ import { isUnit, normaliseUnit, squash } from "./num";
  */
 export type Measured = { name: string; /** Printed after a number: "%", "s", "MPa". */ unit?: string; /** For the axis alone: "£ a day", "weeks". */ tail?: string };
 
-const SHORT: Record<string, string> = { minute: "min", minutes: "min", mins: "min", second: "s", seconds: "s", secs: "s", sec: "s", hour: "h", hours: "h", hrs: "h", hr: "h", millisecond: "ms", milliseconds: "ms", microseconds: "µs", metres: "m", meters: "m", centimetres: "cm", millimetres: "mm", kilometres: "km", grams: "g", kilograms: "kg", kilos: "kg", newtons: "N", watts: "W", volts: "V", amps: "A", joules: "J", percent: "%", "per cent": "%", percentage: "%", pounds: "£", gbp: "£", pence: "p", degrees: "°", decibels: "dB" };
+const SHORT: Record<string, string> = book({ minute: "min", minutes: "min", mins: "min", second: "s", seconds: "s", secs: "s", sec: "s", hour: "h", hours: "h", hrs: "h", hr: "h", millisecond: "ms", milliseconds: "ms", microseconds: "µs", metres: "m", meters: "m", centimetres: "cm", millimetres: "mm", kilometres: "km", grams: "g", kilograms: "kg", kilos: "kg", newtons: "N", watts: "W", volts: "V", amps: "A", joules: "J", percent: "%", "per cent": "%", percentage: "%", pounds: "£", gbp: "£", pence: "p", degrees: "°", decibels: "dB" });
 /** Units with a name of their own that nobody writes as a mark. */
 const LONG = /^(?:days?|weeks?|months?|years?|marks?|points?|pages?|words?|people|pupils|students|visits?|items?|steps|reps|litres?|miles?|stars?|percentage points)$/i;
 const MORE = /^(?:µs|μs|us|kJ|k?J\/mol|kJ\s?mol[⁻-]¹|kPa|mol\/dm³|cfu|dBA|dB\(A\)|km²|mg\/dl|ng\/ml|pts)$/, AXIS = /^(?:ΔE|dE|pH|a\.?u\.?|arbitrary units)$/;

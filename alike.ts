@@ -1,4 +1,4 @@
-import { monthOf, squash } from "./num";
+import { book, monthOf, squash } from "./num";
 
 /**
  * Whether two names mean the same thing. The model is asked to make names plainer ("Random forest" for
@@ -17,7 +17,7 @@ const OPPOSITE: [string, string][] = [["before", "after"], ["pre", "post"], ["ma
 const STOP = new Set(["the", "a", "an", "of", "in", "on", "at", "to", "for", "from", "by", "and", "or", "per", "out", "each", "its", "their", "is", "was", "were", "are", "who", "that", "this", "as", "than", "it", "into", "only", "very", "my", "our", "them", "they", "he", "she", "him", "his", "her", "you", "these", "those", "there", "be", "been", "being", "has", "have", "had", "do", "did", "does", "so"]);
 const UNITS = new Set(["ms", "sec", "secs", "second", "minute", "mins", "hr", "hrs", "mm", "cm", "km", "kg", "mg", "kn", "mpa", "ml", "hz", "khz", "kwh", "mph", "bpm", "gbp", "n", "%", "£", "deg", "degree", "percent", "pct", "unit"]);
 
-const NTH: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 }, COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const NTH: Record<string, number> = book({ first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 }), COUNT: Record<string, number> = book({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 });
 const stem = (w: string): string => (w.length > 4 && /ies$/.test(w) ? `${w.slice(0, -3)}y` : w.length > 4 && /(?:ss|sh|ch|x)es$/.test(w) ? w.slice(0, -2) : w.length > 3 && /[^su]s$/.test(w) ? w.slice(0, -1) : w);
 const root = (w: string): string => (w.length > 6 ? w.replace(/(?:ing|ed|er|ly|ment|ness|al)$/, "") : w.length > 5 ? w.replace(/(?:ing|ed)$/, "") : w);
 const words = new Map<string, Word[]>();

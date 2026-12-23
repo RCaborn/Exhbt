@@ -1,4 +1,6 @@
 import type { PlotData, Recipe } from "../recipe";
+/** A small dictionary that answers to its own words and no others: a racing team is a "constructor", and so is every plain object. */
+export const book = <T>(o: Record<string, T>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, o);
 
 export type Weight = "r" | "b" | "f"; // regular, bold, the figures face
 export type Measure = (text: string, size: number, weight: Weight) => number;
@@ -58,7 +60,7 @@ export function wrap(text: string, max: number, size: number, weight: Weight, m:
 const UNIT = /^(?:%|\u00b0[CF]?|[kmcn\u00b5]?(?:g|m|l|s|A|V|W|J|N|Pa|Hz|mol|cal)|min|mins|h|hrs?|secs?|[kM]Wh|[MG]Pa|dB|mph|ppm|ppb|rpm|[A-Za-z\u00b5]{1,4}\/[A-Za-z\d\u00b2\u00b3]{1,6})[,;:.)]*$/;
 
 /** How a unit is written in a sentence, so a number never prints it twice. */
-export const SPOKEN: Record<string, string> = { ms: "ms|milliseconds?", s: "s|secs?|seconds?", min: "mins?|minutes?", h: "h|hrs?|hours?", hr: "h|hrs?|hours?", mm: "mm|millimetres?", cm: "cm|centimetres?", m: "m|metres?", km: "km|kilomet(?:re|er)s?", g: "g|grams?", kg: "kg|kilos?|kilograms?", "%": "%|per ?cent|percent(?:age)?", points: "(?:percentage )?points?", "£": "pounds?", "°C": "°C|degrees?", "°": "°|degrees?", "m/s²": "m/s[2²]|metres? per second", "m/s2": "m/s[2²]|metres? per second", "m/s": "m/s|metres? (?:per|a|each) second", "km/h": "km/h|kilometres? (?:per|an) hour", "mg/l": "mg/l|milligrams? (?:per|a) litre", J: "J|joules?", kJ: "kJ|kilojoules?", N: "N|newtons?", W: "W|watts?", V: "V|volts?", ml: "ml|millilitres?", l: "l|litres?" };
+export const SPOKEN: Record<string, string> = book({ ms: "ms|milliseconds?", s: "s|secs?|seconds?", min: "mins?|minutes?", h: "h|hrs?|hours?", hr: "h|hrs?|hours?", mm: "mm|millimetres?", cm: "cm|centimetres?", m: "m|metres?", km: "km|kilomet(?:re|er)s?", g: "g|grams?", kg: "kg|kilos?|kilograms?", "%": "%|per ?cent|percent(?:age)?", points: "(?:percentage )?points?", "£": "pounds?", "°C": "°C|degrees?", "°": "°|degrees?", "m/s²": "m/s[2²]|metres? per second", "m/s2": "m/s[2²]|metres? per second", "m/s": "m/s|metres? (?:per|a|each) second", "km/h": "km/h|kilometres? (?:per|an) hour", "mg/l": "mg/l|milligrams? (?:per|a) litre", J: "J|joules?", kJ: "kJ|kilojoules?", N: "N|newtons?", W: "W|watts?", V: "V|volts?", ml: "ml|millilitres?", l: "l|litres?" });
 const follows = (rest: string, u: string) => new RegExp(`^[\\s\u00a0-]*(?:${SPOKEN[u] ?? u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&").replace("2", "[2²]").replace("3", "[3³]")})(?![\\w²³/])`, "i").test(rest);
 /**
  * "{F4} busiest" to "20 busiest". A number carries its unit unless the next word is that unit, and a
@@ -105,7 +107,7 @@ export function reads(vs: number[], own: number): number {
 export const places = (step: number) => Math.max(0, Math.min(6, -Math.floor(Math.log10(Math.abs(step)) + 1e-9)));
 
 /** What a gradient is for, in words: " a metre", " for each 100 m", " for each 10 of what runs across". */
-const EACH: Record<string, string> = { m: "a metre", cm: "a centimetre", mm: "a millimetre", km: "a kilometre", kg: "a kilo", g: "a gram", s: "a second", h: "an hour", min: "a minute", "°C": "a degree" };
+const EACH: Record<string, string> = book({ m: "a metre", cm: "a centimetre", mm: "a millimetre", km: "a kilometre", kg: "a kilo", g: "a gram", s: "a second", h: "an hour", min: "a minute", "°C": "a degree" });
 /** One of what runs across, where its heading is a plain plural with no unit: "Sheets" gives "sheet". */
 export const oneOf = (name = "") => { const n = name.trim().toLowerCase(); return /^(?:number of )?[a-z]{3,}s(?: of [a-z]+)?$/.test(n) && !/(?:ss|us|is)$/.test(n) ? n.replace(/^number of /, "").replace(/ of [a-z]+$/, "").replace(/ies$/, "y").replace(/(ch|sh|x|ss)es$/, "$1").replace(/s$/, "") : ""; };
 export function forEach(step = 1, u?: string, spoken = false, name = ""): string { return step === 1 ? (u ? (spoken && EACH[u]) || `for each ${unit("1", u).replace(/^1\s(?=\D)/, "")}` : oneOf(name) ? `for each ${oneOf(name)}` : "for each 1 more") : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}`; }
@@ -193,7 +195,7 @@ export function cell(col: PlotData["cols"][number], i: number, name?: string): s
 }
 export { minus };
 
-const ODD: Record<string, string> = { leaf: "leaves", loaf: "loaves", shelf: "shelves", half: "halves", knife: "knives", life: "lives", wife: "wives", calf: "calves", wolf: "wolves", man: "men", woman: "women", child: "children", person: "people", foot: "feet", tooth: "teeth", goose: "geese", mouse: "mice", sheep: "sheep", fish: "fish", species: "species", series: "series" };
+const ODD: Record<string, string> = book({ leaf: "leaves", loaf: "loaves", shelf: "shelves", half: "halves", knife: "knives", life: "lives", wife: "wives", calf: "calves", wolf: "wolves", man: "men", woman: "women", child: "children", person: "people", foot: "feet", tooth: "teeth", goose: "geese", mouse: "mice", sheep: "sheep", fish: "fish", species: "species", series: "series" });
 /** The plural of a word that doesn't just take an s, or nothing: "leaves", "women", "sheep". */
 export const oddPlural = (w: string): string | undefined => { const last = /[a-z]+$/i.exec(w)?.[0] ?? "", o = ODD[last.toLowerCase()]; return o ? w.slice(0, w.length - last.length) + o : undefined; };
 /** The same thing at two times, so an arrow from one to the other means something. */

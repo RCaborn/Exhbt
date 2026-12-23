@@ -29,11 +29,11 @@ export type Deep = {
 export function every(copied: Copied, behind: Behind, material: Material): Checked | null { return deep(copied, behind, material).every; }
 
 /**
- * What the drawing can do with readings. Today's can't turn a scale over in columns, cuts the last column off when the
- * scale is of days or years, and prints a level line's number without the name of its stretch, which the recipe holds in
- * `names` under the number's id. Set each to true once it can: test/round5-every.mts says when.
+ * What the drawing can do with readings: turn a scale over, leave room beside the last day or year, and print the name of
+ * a stretch beside its level line (the recipe holds it in `names`, under the number's id). test/round5-every.mts holds
+ * each of these to the drawing itself.
  */
-export const CAN = { turn: false, days: false, names: false };
+export const CAN = { turn: true, days: true, names: true };
 
 /** The most groups with their averages printed, lines side by side, stretches with a level line, points along a scale, and cases drawn one by one; and the fewest pairs a cloud of them is worth. */
 export const MOST = { groups: 8, lines: 5, stretches: 4, points: 24, cases: 200, pairs: 20 } as const;
@@ -369,7 +369,7 @@ function first(a: Ask, q: Built): { show: "every" | "plain"; why: string } {
   const bare = q.v.form !== "spreads" ? undefined : a.s.cells.find((x) => { const r = a.c.rows[x.i]!, t = r.cells[x.j]?.text; return !KIND[x.stat] && !!t && (a.c.strong.includes(r.name) || a.c.strong.includes(a.c.across[x.j]?.name ?? "") || new RegExp(`(?<![\\d.,])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d]|[.,]\\d)`).test(a.c.title)); });
   if (bare) return { show: "plain", why: `the finding is about ${bare.stat}, which this picture doesn't mark` };
   const y = q.t.cols.find((c) => c.name === q.v.y[0]); if (q.v.form === "shares" || q.v.form === "spreads" || q.guide?.kind === "same" || !y?.num) return { show: "every", why: "each one is drawn" };
-  if (turned(a.c) && (q.v.form === "time" || q.v.form === "cloud" && !CAN.turn)) return { show: "plain", why: "less is more on this scale, and this picture can't be drawn the other way up" };
+  if (turned(a.c) && !CAN.turn && ["time", "cloud"].includes(q.v.form)) return { show: "plain", why: "less is more on this scale, and this picture can't be drawn the other way up" };
   const by = q.t.cols.find((c) => c.name === (q.v.by ?? q.v.stage)), v = q.facts.map((f) => a.c.rows[f.i]!.cells[f.j]!.v), gap = Math.max(...v) - Math.min(...v), sets = new Map<number, number[]>(); for (let i = 0; i < q.t.n; i++) { const k = by?.lv?.[i] ?? 0; (sets.get(k) ?? sets.set(k, []).get(k)!).push(y.num[i]!); }
   let ss = 0, n = 0; for (const s of sets.values()) { const m = s.reduce((p, x) => p + x, 0) / s.length; for (const x of s) ss += (x - m) ** 2; n += s.length; } const sd = Math.sqrt(ss / Math.max(1, n)), size = sd ? gap / sd : Infinity;
   if (size < 0.3 && q.t.n > 400 && !nullWords(a.c.title)) return { show: "plain", why: `the gap is ${size.toFixed(2)} of the readings' own spread, among ${q.t.n} of them` };

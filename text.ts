@@ -1,4 +1,4 @@
-import { squash, cellNumber, inBrackets, figures, isUnit, normaliseUnit, parseDay, dayNumber, monthOf, MONTH, type Grain } from "./num";
+import { book, squash, cellNumber, inBrackets, figures, isUnit, normaliseUnit, parseDay, dayNumber, monthOf, MONTH, type Grain } from "./num";
 import type { RawTable } from "./read";
 import { isNumberish } from "./text-tables";
 
@@ -63,7 +63,7 @@ export function sentences(text: string): Sentence[] {
 
 const NUM = /(?<![\w.,/^–-]|\d[-–])([-+−–]\s?(?=[£$€.\d]))?([£$€])?(\d{1,3}(?:,\d{3})+(?!\d)|\d+)?(\.\d+)?(?=(\s?%|\s?per ?cent\b|\s(?:percentage )?points?\b|\s?(?:[A-Za-zµ°²³£][A-Za-zµ°²³/£]{0,8}))?)(?!\d)/g;
 const NOT_A_FINDING = /\b(fig(?:ure|\.)?|photo|table|tab\.|section|chapter|part|listing|experiment|appendix|eq(?:uation|\.)?|page|pp?\.|step|level|year|question)\s*$/i;
-const SPELT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const SPELT: Record<string, number> = book({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 });
 
 /** The sentence before each one, so "Its wettest month was December" can be read as being about whoever came just before. */
 const FORMER = new WeakMap<Sentence, Sentence>();
@@ -223,7 +223,7 @@ export const aimName = (s: Said) => { for (const w of s.where) { const by = aske
 
 export type Cut = { from: number; to?: number; kind: "count" | "date" | "size"; word: string; unit?: string; /** The sentence says something began or changed here. */ began: boolean; said: number };
 const BEGAN = /\b(launch|went up|put up|introduc|start|began|begin|raised|rise|change|switched|installed|opened|came in|new |policy|intervention|baseline|before|after|marks|since)\w*/i;
-const NOUN: Record<string, string> = { wk: "week", wks: "week", weeks: "week", days: "day", runs: "run", trials: "trial", sessions: "session", visits: "visit", months: "month", rounds: "round", number: "no", "no.": "no", no: "no", steps: "step", generation: "generation", epochs: "epoch" };
+const NOUN: Record<string, string> = book({ wk: "week", wks: "week", weeks: "week", days: "day", runs: "run", trials: "trial", sessions: "session", visits: "visit", months: "month", rounds: "round", number: "no", "no.": "no", no: "no", steps: "step", generation: "generation", epochs: "epoch" });
 
 export function cutsIn(all: Sentence[], span: { from: number; to: number } | null): Cut[] {
   const out = new Map<string, Cut>();

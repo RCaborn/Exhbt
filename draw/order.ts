@@ -1,3 +1,4 @@
+import { book } from "./text";
 /**
  * The order rows stand in. Names that are steps of one scale keep it: 0%, 1%, 2%; 20 s, 40 s, 60 s; p50 to p99;
  * Monday, Tuesday; low, medium, high. A name that only holds a number ("Room 12", "P07", "36 Villages") is a
@@ -22,7 +23,7 @@ const RANKS: readonly RegExp[] = [
 const RUNS = /^(?:day|week|month|year|yr|y|quarter|q|term|semester|half|hour|minute|second|run|trial|visit|session|round|stage|phase|step|wave|attempt|go|lap|sprint|rep|set|test|fold|block|cycle|generation|draft|version|v|lesson|chapters?|ch|weeks|days|years|months|ages?|aged|grade|level|ph|size|dose|depth|height|distance|floor|layer|band|quintile|quartile|decile|percentile|fy|temp|temperature)$/i;
 /** Units and small words between numbers, which say nothing about which thing it is. */
 const JOIN = /\b(?:or more|or less|or over|or under|or fewer|and over|and under|and above|and below|up to|at least|at most|less than|more than|fewer than|per cent|percent|under|over|below|above|between|through|about|around|plus|than|from|only|and|to|or)\b/gi;
-const TIME: Record<string, number> = { second: 1 / 60, sec: 1 / 60, s: 1 / 60, min: 1, minute: 1, hour: 60, hr: 60, h: 60, day: 1440, week: 10080, month: 43800, year: 525600 };
+const TIME: Record<string, number> = book({ second: 1 / 60, sec: 1 / 60, s: 1 / 60, min: 1, minute: 1, hour: 60, hr: 60, h: 60, day: 1440, week: 10080, month: 43800, year: 525600 });
 const PERCENTILES = new Set([1, 5, 10, 20, 25, 50, 75, 80, 90, 95, 97.5, 99, 99.9]);
 
 /** Where each name stands on the scale they share, or null when they are things and not steps. */

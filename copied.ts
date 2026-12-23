@@ -24,7 +24,7 @@ export type Miss = { id: "bent" | "none" | "file" | "shape" | "swap" | "number" 
 /** What to ask the model to put right, once. again5.ts puts it in words. */
 export type Ask = {
   /** Numbers that stand beside another name in the source, or that aren't in it. */
-  numbers: { row: string; at?: string; text: string; /** It is in the source, and belongs to another name. */ moved?: boolean; under?: string }[];
+  numbers: { row: string; at?: string; text: string; /** It is in the source, and belongs to another name. */ moved?: boolean; under?: string; /** Its cell in the plan: which row, and which name across. */ i?: number; j?: number }[];
   /** Names that aren't the ones beside their numbers. */
   names: { name: string; there: string }[];
   /** Named in the title and not on the graph. */
@@ -38,7 +38,14 @@ export type Ask = {
   /** What is wrong with the title, when the rows deny it or are about something else. In words for the model. */
   words?: string;
 };
-export type Read = { plan: Copied | null; misses: Miss[]; ask?: Ask };
+/** What nobody can tell from the files. The person is asked, once the model has had its say. */
+export type Doubt = {
+  /** The write-up has one number for this and the table beside it another. */
+  differs: { row: string; at?: string; wrote: string; there: string }[];
+  /** The source has a bare number or a code where the graph has a name. */
+  names: { name: string; there: string }[];
+};
+export type Read = { plan: Copied | null; misses: Miss[]; ask?: Ask; doubt?: Doubt };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** A heading as a name: "21 Oct, thin cloud (W)" is 21 Oct, thin cloud. */
@@ -46,11 +53,11 @@ const bare = (s: string): string => (headingUnit(s).unit ? squash(s.replace(/\s*
 const listed = (names: string[], most = 6): string => { const l = marked(names), a = l.slice(0, l.length > most + 1 ? most : l.length), more = l.length - a.length; return more ? `${a.join(", ")} and ${more} more` : a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : a[0] ?? ""; };
 
 export function copied(raw: unknown, paper: Paper): Read {
-  const misses: Miss[] = [], miss = (id: Miss["id"], what: string) => { if (!misses.some((m) => m.id === id && m.what === what)) misses.push({ id, what }); }, ask: Ask = { numbers: [], names: [], title: [], left: [] };
+  const misses: Miss[] = [], miss = (id: Miss["id"], what: string) => { if (!misses.some((m) => m.id === id && m.what === what)) misses.push({ id, what }); }, ask: Ask = { numbers: [], names: [], title: [], left: [] }, unsettled: Doubt = { differs: [], names: [] };
   const done = (plan: Copied | null): Read => {
     // The title is held against the rows as they now stand. With most of them missing, it can't be.
     const fault = plan && !ask.title.length && !ask.left.length && !ask.shape ? titleFault(plan, paper) : null; if (fault) { ask.words = fault.ask; miss("title", `The title doesn't fit the graph: ${fault.why}.`); }
-    return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words ? { ask } : {}) };
+    return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words ? { ask } : {}), ...(unsettled.differs.length || unsettled.names.length ? { doubt: unsettled } : {}) };
   };
   const a = mend(raw); if (!a) { miss("shape", "The answer can't be read."); ask.shape = "empty"; return done(null); }
   a.bent.forEach((b) => miss("bent", b));
@@ -71,8 +78,9 @@ export function copied(raw: unknown, paper: Paper): Read {
     if (!v) return null; const t = tr[i]![j]!, at = across[j], its = t.own;
     if (t.is === "swap" || t.is === "nowhere") {
       miss(t.is === "swap" ? "swap" : "number", `${called(name, at)}: ${v.text} ${t.is === "swap" ? (t.under ? `stands beside ${t.under}` : "belongs to another name") : "isn't in the source"}${its ? `, and ${its.w[0]!.text} is there` : ""}.`);
-      ask.numbers.push({ row: name, ...(at ? { at } : {}), text: v.text, ...(t.is === "swap" ? { moved: true, ...(t.under ? { under: t.under } : {}) } : {}) }); return its ? cellIn(its.w[0]!, its, placeOf(T, its)) : null;
+      ask.numbers.push({ row: name, ...(at ? { at } : {}), text: v.text, ...(t.is === "swap" ? { moved: true, ...(t.under ? { under: t.under } : {}) } : {}), i, j }); return its ? cellIn(its.w[0]!, its, placeOf(T, its)) : null;
     }
+    if (t.is === "unsure" && t.there) unsettled.differs.push({ row: name, ...(at ? { at } : {}), wrote: v.text, there: t.there.text });
     if (t.is === "unsure") miss("unsure", t.there ? `${called(name, at)}: the write-up says ${v.text}, and the table has ${t.there.text}.` : `${called(name, at)}: ${v.text} is in the source, and nothing there says it is its own.`);
     const h = t.hit!; return cellIn(h.loose || !h.w.text ? { ...h.w, text: v.text, dp: v.dp } : h.w, h.spot, { ...h.place, ...(h.place.file ? {} : { file: written1(paper) }) }, v);
   }));
@@ -88,7 +96,7 @@ export function copied(raw: unknown, paper: Paper): Read {
   for (const w of off) {
     const n = rows[w.i]!, own = bare(w.there), odd = w.from === "doubt" ? strange(n, w.there, paper) : null; if (w.from === "doubt" && way > 0) continue;
     if (odd && way >= 0) { miss("name", `${odd === n ? n : `${odd} in ${n}`} isn't in the source: the table calls it ${w.there}.`); called1.set(w.i, own); continue; }
-    if (w.from === "doubt" && !way) { miss("unsure", `${n} isn't a name the source gives to ${w.there}, where its numbers stand.`); called1.set(w.i, n); continue; }
+    if (w.from === "doubt" && !way) { miss("unsure", `${n} isn't a name the source gives to ${w.there}, where its numbers stand.`); unsettled.names.push({ name: n, there: w.there }); called1.set(w.i, n); continue; }
     miss("name", w.from === "nowhere" ? `${n} isn't in the source: the table calls it ${w.there}.` : `${n} isn't the name beside its numbers: ${w.there} is.`); if (w.from !== "nowhere") ask.names.push({ name: n, there: w.there }); called1.set(w.i, own);
   }
   // Names that nothing beside their numbers vouches for, down the side and then across.

@@ -37,7 +37,7 @@ export type Miss = { id: CheckId; what: string };
 export type Outcome = { graph: Graph | null; origin: Recipe["origin"] | "none"; misses: Miss[]; /** At most three, in plain words, for the person. */ questions: string[]; /** Nothing in the write-up agrees with what the graph shows, so the person must look before it is published. */ unsure?: boolean; /** At most three small graphs to pick from, when nothing in the write-up points at one. */ options?: Graph[]; /** The person's own sentence about what is drawn, when the title was lost: something to start the title's box with. */ suggest?: string };
 
 /** Quote marks and brackets a small model wraps round a whole value, taken off: `""` is empty and `"Site"` is Site. */
-const PAIRS: Record<string, string> = { '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019", "`": "`", "[": "]", "(": ")" };
+const PAIRS: Record<string, string> = book({ '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019", "`": "`", "[": "]", "(": ")" });
 export function bare(s: string): string {
   let t = s.trim();
   for (let k = 0; k < 4 && t.length > 1; k++) { const end = PAIRS[t[0]!]; if (!end || t[t.length - 1] !== end || t.slice(1, -1).includes(t[0]!) || t.slice(1, -1).includes(end)) break; t = t.slice(1, -1).trim(); }

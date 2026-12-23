@@ -4,7 +4,7 @@ import type { Sentence } from "./text";
 import { oddPlural } from "./draw/text";
 import { book, esc, plainName } from "./num";
 
-const SHORT: Record<string, string> = { wk: "week", wks: "weeks", dur: "duration", temp: "temperature", temps: "temperatures", avg: "average", max: "highest", min: "lowest", qty: "quantity", amt: "amount", resp: "response", emp: "employment", conc: "concentration", opps: "opportunities", vol: "volume", yr: "year", yrs: "years", hrs: "hours", mins: "minutes" };
+const SHORT: Record<string, string> = book({ wk: "week", wks: "weeks", dur: "duration", temp: "temperature", temps: "temperatures", avg: "average", max: "highest", min: "lowest", qty: "quantity", amt: "amount", resp: "response", emp: "employment", conc: "concentration", opps: "opportunities", vol: "volume", yr: "year", yrs: "years", hrs: "hours", mins: "minutes" });
 const PEOPLE = /^(ppts?|pp|pps|participants?|subjects?|subj|respondents?|persons?)$/i;
 const same = (word: string, was: string) => (/^[A-Z]/.test(was) ? word.charAt(0).toUpperCase() + word.slice(1) : word);
 

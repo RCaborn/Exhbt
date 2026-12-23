@@ -1,5 +1,5 @@
 import { has, type Col, type Table } from "./table";
-import { monthOf, plainName } from "./num";
+import { book, monthOf, plainName } from "./num";
 import type { Sentence } from "./text";
 import { named, stretch, stretches } from "./likeness";
 
@@ -144,7 +144,7 @@ export function agreed(t: Table): Col[] {
 
 /* ---------------- where in a cycle ---------------- */
 
-const EVERY: Record<string, number> = { day: 1, hour: 1 / 24, minute: 1 / 1440, second: 1 / 86400, week: 7, year: 365.25 };
+const EVERY: Record<string, number> = book({ day: 1, hour: 1 / 24, minute: 1 / 1440, second: 1 / 86400, week: 7, year: 365.25 });
 /** Readings laid over one another as if they came from a single cycle: "0.0 to 0.1" of a 5.37-day cycle. */
 export function cycled(t: Table, names: string[], said: string, all: Sentence[]): Col[] {
   const s = stretches(names); if (!s) return []; const lo = Math.min(...s.at.map((q) => q.lo)), hi = Math.max(...s.at.map((q) => q.hi)), whole = lo === 0 && (hi === 1 || hi === 100 || hi === 360) ? hi : 0; if (!whole) return [];
@@ -153,7 +153,7 @@ export function cycled(t: Table, names: string[], said: string, all: Sentence[])
   const out: Col[] = [];
   for (const x of t.cols) {
     if (!x.num || x.made || !(x.type === "number" || x.type === "date" || x.type === "order")) continue;
-    const u = x.unit && ({ s: "second", min: "minute", h: "hour", hr: "hour" } as Record<string, string>)[x.unit], p = x.type === "date" ? c.p * EVERY[c.u]! : u ? (c.p * EVERY[c.u]!) / EVERY[u]! : c.p; let a = Infinity, b = -Infinity, up = 0, n = 0, last = NaN;
+    const u = x.unit && book<string>({ s: "second", min: "minute", h: "hour", hr: "hour" })[x.unit], p = x.type === "date" ? c.p * EVERY[c.u]! : u ? (c.p * EVERY[c.u]!) / EVERY[u]! : c.p; let a = Infinity, b = -Infinity, up = 0, n = 0, last = NaN;
     for (const v of x.num) { if (Number.isNaN(v)) continue; if (v < a) a = v; if (v > b) b = v; if (!(v < last)) up++; n++; last = v; } if (n < 20 || b - a < p * 2 || up < n * 0.9) continue;
     // Counted from a time the write-up gives, or from nothing.
     const starts = new Set<number>(); for (const q of all) for (const m of q.text.matchAll(/(?<![\d.])\d{2,}(?:\.\d+)?/g)) { const v = Number(m[0]); if (v >= a - p && v <= b + p && starts.size < 6) starts.add(v); } starts.add(0);

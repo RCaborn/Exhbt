@@ -3,7 +3,7 @@ import type { Behind, Cell, Copied, Split, Stat } from "./plan";
 import type { Material } from "./read-all";
 import { has, type Col, type Table } from "./table";
 import { cutsIn, saysOut, type Sentence } from "./text";
-import { squash } from "./num";
+import { book, squash } from "./num";
 import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, uncounted, unnumbered, wordsOf, type Stretch } from "./likeness";
 import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
 
@@ -62,7 +62,7 @@ const hit = (v: number, w: Want) => (w.bound === "+" || w.bound === ">" ? v >= w
 type Hints = { measure: string; unit?: string; words: string; part: string; whole: string; stat: Map<Stat, number>; said: Stat | null; share: boolean; rate: number; change: boolean };
 const PRIOR: [Stat, number][] = [["mean", 0.5], ["total", 0.14], ["median", 0.14], ["count", 0.07], ["share", 0.05], ["highest", 0.03], ["lowest", 0.03], ["rate", 0.01], ["p95", 0.01], ["p90", 0.005], ["p75", 0.005], ["p99", 0.005]];
 const PLACE: Partial<Record<Stat, number>> = { median: 0.5, p75: 0.75, p90: 0.9, p95: 0.95, p99: 0.99 };
-const HUNDRED: Record<string, number> = { hundred: 100, thousand: 1000, million: 1e6 };
+const HUNDRED: Record<string, number> = book({ hundred: 100, thousand: 1000, million: 1e6 });
 function hintsOf(c: Copied, m: Material): Hints {
   const measure = [c.measure, c.unit, c.tail].filter(Boolean).join(", "), words = [measure, c.title, c.note?.text, c.tested, c.rowIs, c.acrossName, ...c.rows.map((r) => r.name), ...c.across.map((a) => a.name)].filter(Boolean).join(" ; ");
   let said = statSaid(c.measure);

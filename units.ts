@@ -1,4 +1,4 @@
-import { cellNumber, headingUnit, isUnit, normaliseUnit, squash } from "./num";
+import { book, cellNumber, headingUnit, isUnit, normaliseUnit, squash } from "./num";
 import type { RawTable } from "./read";
 import type { Said, Sentence } from "./text";
 import type { Col, Table } from "./table";
@@ -15,7 +15,7 @@ export function unitWords(s: string): string | undefined {
   const t = squash(s).replace(/^(?:all |figures |values |given |shown |measured )*(?:are )?in\s+/i, "").replace(/[.;:]$/, "").trim(); if (!t || t.length > 60) return undefined;
   if (/^(?:%|per ?cent(?:age)?|percentages?)(?:\s+(?:of|who|that|with|in|for)\b.*)?$/i.test(t)) return "%";
   const big = /^(?:£\s?|pounds? )(?:in )?(m(?:illions?)?|bn|billions?|k|thousands?|'?000s?)$/i.exec(t) ?? /^(thousands|millions|billions) of pounds$/i.exec(t); if (big) return normaliseUnit(`£${big[1]!.toLowerCase()}`);
-  const word = ({ millimetres: "mm", centimetres: "cm", metres: "m", kilometres: "km", grams: "g", kilograms: "kg", kilos: "kg", seconds: "s", minutes: "min", hours: "h", milliseconds: "ms", decibels: "dB", pounds: "£", litres: "l", millilitres: "ml", weeks: "weeks", days: "days", months: "months", years: "years", newtons: "N", volts: "V", pence: "p" } as Record<string, string>)[t.toLowerCase()]; if (word) return word;
+  const word = book<string>({ millimetres: "mm", centimetres: "cm", metres: "m", kilometres: "km", grams: "g", kilograms: "kg", kilos: "kg", seconds: "s", minutes: "min", hours: "h", milliseconds: "ms", decibels: "dB", pounds: "£", litres: "l", millilitres: "ml", weeks: "weeks", days: "days", months: "months", years: "years", newtons: "N", volts: "V", pence: "p" })[t.toLowerCase()]; if (word) return word;
   return !/\s/.test(t) && isUnit(t) && (t.length > 1 || /[%£$€°]/.test(t) || /^in\s/i.test(s.trim())) ? normaliseUnit(t) : undefined;
 }
 /** The unit a caption ends with or holds in brackets, and the caption without it, its number, or what it is by. */

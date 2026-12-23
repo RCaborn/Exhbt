@@ -3,7 +3,7 @@ import { r1 } from "./marks";
 import { EACH, type Box } from "./place";
 import { LEAD, type Graph, type Layer, type Line, type Note, type Scene, type Shade } from "./scene";
 import { match } from "./slice";
-import { wrap, type Weight } from "./text";
+import { book, wrap, type Weight } from "./text";
 
 /** What the small tables' drawings share: sizes, upright lines that break for words, a name at the head of a line, and words under the graph. */
 export type Pt = [number, number];
@@ -165,7 +165,7 @@ export function fronted(name: string, note: string): string {
 /** What a blank cell is missing: a reading where something was measured, a figure where it was counted or worked out. The unit is the column's own, or the one its name ends with ("Nitrate, mg/l as N"). */
 const MEASURED = /^(?:°[CF]?|[µumcdkMG]?(?:m|g|l|s|A|V|W|N|J|Pa|Hz|T|F|H|Wh|eV)|min|h|hrs?|hours?|secs?|seconds?|minutes?|mins|mmHg|dB|ohms?|Ω|lux|pH|ppm|ppb|knots?|mph|rpm|bpm|kcal|N\/mm²|mol)(?=$|[\s\/²³·⁻])/;
 export const missing = (u?: string, name = "") => (MEASURED.test((u ?? "").trim()) || MEASURED.test((/(?:,\s*|\()([^,()]+)\)?$/.exec(name)?.[1] ?? "").trim()) ? "reading" : "figure");
-const FULL: Record<string, string> = { jan: "January", feb: "February", mar: "March", apr: "April", may: "May", jun: "June", june: "June", jul: "July", july: "July", aug: "August", sep: "September", sept: "September", oct: "October", nov: "November", dec: "December", mon: "Monday", tue: "Tuesday", tues: "Tuesday", wed: "Wednesday", thu: "Thursday", thur: "Thursday", thurs: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+const FULL: Record<string, string> = book({ jan: "January", feb: "February", mar: "March", apr: "April", may: "May", jun: "June", june: "June", jul: "July", july: "July", aug: "August", sep: "September", sept: "September", oct: "October", nov: "November", dec: "December", mon: "Monday", tue: "Tuesday", tues: "Tuesday", wed: "Wednesday", thu: "Thursday", thur: "Thursday", thurs: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" });
 /** A step along the bottom as a sentence says it: "in February", "on Monday", "in week 5", "at 40 °C". */
 export function whenSaid(step: string, name: string, u?: string): string {
   const t = step.trim(), full = FULL[t.toLowerCase()] ?? t, unit = u && !t.includes(u) ? `${t}${/^[%°]/.test(u) && u !== "°C" ? "" : " "}${u}` : t;

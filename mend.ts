@@ -1,4 +1,4 @@
-import { isGap, parseDay, squash } from "./num";
+import { book, isGap, parseDay, squash } from "./num";
 import { KINDS, type Kind } from "./plan";
 import { cellNumbers, written } from "./written";
 
@@ -16,7 +16,7 @@ export type Answer = {
   bent: string[];
 };
 
-const MARKS: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", pound: "£", euro: "€", deg: "°", micro: "µ", ndash: "\u2013", mdash: "\u2014", minus: "\u2212", times: "×", plusmn: "±", sup2: "²", sup3: "³", frac12: "½", hellip: "…", lsquo: "\u2018", rsquo: "\u2019", ldquo: "\u201c", rdquo: "\u201d", middot: "·", le: "≤", ge: "≥" };
+const MARKS: Record<string, string> = book({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", pound: "£", euro: "€", deg: "°", micro: "µ", ndash: "\u2013", mdash: "\u2014", minus: "\u2212", times: "×", plusmn: "±", sup2: "²", sup3: "³", frac12: "½", hellip: "…", lsquo: "\u2018", rsquo: "\u2019", ldquo: "\u201c", rdquo: "\u201d", middot: "·", le: "≤", ge: "≥" });
 const ENTITY = /&(?:#(\d{1,6})|#x([\da-f]{1,5})|([a-z]{2,6}\d?\d?));/gi;
 const decoded = (s: string) => s.replace(ENTITY, (all, d?: string, h?: string, n?: string) => { const k = d ? Number(d) : h ? parseInt(h, 16) : 0; return k > 31 && k < 0x110000 ? String.fromCodePoint(k) : (n && MARKS[n.toLowerCase()]) || all; });
 /** Any value as the words it holds. */
@@ -33,7 +33,7 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === null || v 
 const isMap = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const nameIn = (v: unknown): string => (isMap(v) ? said(v.name ?? v.label ?? v.row ?? v.title ?? "") : said(v));
 
-const KIND: Record<string, Kind> = { dot: "dots", "dot plot": "dots", bar: "dots", bars: "dots", point: "dots", points: "dots", number: "dots", numbers: "dots", pair: "pairs", paired: "pairs", "before and after": "pairs", line: "lines", time: "lines", run: "lines", trend: "lines", share: "shares", part: "shares", parts: "shares", proportion: "shares", proportions: "shares", percentages: "shares", scatter: "cloud", "scatter plot": "cloud", clouds: "cloud", date: "dates", timeline: "dates", "time line": "dates", events: "dates", nothing: "none", "": "none", null: "none" };
+const KIND: Record<string, Kind> = book({ dot: "dots", "dot plot": "dots", bar: "dots", bars: "dots", point: "dots", points: "dots", number: "dots", numbers: "dots", pair: "pairs", paired: "pairs", "before and after": "pairs", line: "lines", time: "lines", run: "lines", trend: "lines", share: "shares", part: "shares", parts: "shares", proportion: "shares", proportions: "shares", percentages: "shares", scatter: "cloud", "scatter plot": "cloud", clouds: "cloud", date: "dates", timeline: "dates", "time line": "dates", events: "dates", nothing: "none", "": "none", null: "none" });
 const kindIn = (v: unknown): Kind | null => { const k = said(v).toLowerCase(); return (KINDS as readonly string[]).includes(k) ? (k as Kind) : KIND[k] ?? null; };
 
 /** One row, however it was given: { name, values }, ["Mug A", "5", "6"], or its values under the names across. */

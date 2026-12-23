@@ -1,0 +1,124 @@
+import { again5 } from "./again5";
+import { above, asks, behind } from "./behind";
+import { byCode } from "./check";
+import { copied, type Ask, type Read } from "./copied";
+import { layout, type Checked } from "./draw";
+import { fill } from "./draw/text";
+import { deep, fromFile } from "./every";
+import { mend } from "./mend";
+import { paperOf, planOf as sent, type Paper } from "./paper";
+import { plain } from "./plain";
+import type { Copied, Drawn } from "./plan";
+import type { InFile } from "./read";
+import { readAll, type Material } from "./read-all";
+import { PLOT_LIMITS, RecipeSchema } from "./recipe";
+
+/**
+ * Round five from end to end.
+ *
+ *   const { system, user, paper } = await planOf(files);     // what the model is sent, and what code checks it against
+ *   const more = askAgain(answer, paper);                      // the one follow-up, or null when the answer can stand
+ *   const drawn = graphOf(paper.m, paper, answer, second);     // the graph, both ways, and what to ask the person
+ *
+ * The model reads and code checks. An answer that can't be used after the follow-up gives way to the graph code
+ * chooses for itself, when a number the write-up says it found comes back from a table (`byCode`), and otherwise to
+ * no graph and one question. Nothing handed to these three makes them throw.
+ */
+type Message = { system: string; user: string; paper: Paper };
+
+/** What the model is sent. A file that breaks the reading is left out, and `paper.cut` and `paper.m.problems` say so. */
+export async function planOf(files: InFile[]): Promise<Message> {
+  try { return await sent(files); } catch { /* one of them, or two together: found below */ }
+  const good: InFile[] = [], bad: string[] = [];
+  for (const f of Array.isArray(files) ? files : []) { try { await sent([...good, f]); good.push(f); } catch { bad.push(String((f as { name?: unknown } | null)?.name ?? "A file")); } }
+  const out = good.length ? await sent(good) : paperOf(await readAll([])); for (const n of bad) { const s = `${n} can't be read.`; out.paper.cut.push(s); out.paper.m.problems.push(s); } return out;
+}
+
+/** The one follow-up message, or null when the answer can stand. Only the first answer is ever sent back. */
+export function askAgain(answer: unknown, paper: Paper): string | null { try { return again5(copied(answer, paper)); } catch { return null; } }
+
+type Misses = Drawn["misses"];
+const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e)).slice(0, 200);
+/** The step's own value, or `other` when it throws: the next way is then taken, and the log says where it broke. */
+function safe<T>(misses: Misses, where: string, step: () => T, other: T): T { try { return step(); } catch (e) { misses.push({ id: "broke", what: `${where}: ${reason(e)}` }); return other; } }
+
+/* ---------------- which of two answers ---------------- */
+
+/** How far an answer is from one that can be drawn as it stands. A number that isn't the source's weighs most. */
+export function faults(r: Read): number {
+  if (!r.plan) return r.misses.some((m) => m.id === "file") ? 1 : r.misses.some((m) => m.id === "none") ? 50 : 100;
+  const a = r.ask; return a ? 2 + a.numbers.length * 3 + a.names.length * 2 + a.title.length + (a.left.length ? 1 : 0) + (a.shape ? 4 : 0) + (a.words ? 1 : 0) : 0;
+}
+
+/* ---------------- numbers that never came right ---------------- */
+
+/** Of the numbers given, how many may be wrong before the whole answer is given up. */
+const BAD = 0.25;
+/** A number that isn't the source's is left as a gap after the follow-up, and the person is asked for it. The number code thinks belongs there isn't drawn: it is another one now and then. */
+function gapped(p: Copied, wrong: Ask["numbers"]): Copied | null {
+  const at = wrong.filter((w) => w.i !== undefined && w.j !== undefined), given = p.rows.flatMap((r) => r.cells).filter(Boolean).length + at.filter((w) => !p.rows[w.i!]?.cells[w.j!]).length;
+  if (!at.length) return p; if (at.length > Math.max(1, given * BAD)) return null;
+  const rows = p.rows.map((r, i) => ({ ...r, cells: r.cells.map((c, j) => (at.some((w) => w.i === i && w.j === j) ? null : c)) })), left = rows.flatMap((r) => r.cells).filter(Boolean).length; return left < 2 || p.kind === "shares" && rows.filter((r) => r.cells.every(Boolean)).length < 2 ? null : { ...p, rows };
+}
+
+/* ---------------- what the person is asked ---------------- */
+
+const short = (s: string, most = 40): string => (s.length <= most ? s : `${s.slice(0, most - 1).replace(/[\s,;]+\S*$/, "")}\u2026`), where = (row: string, at?: string): string => `${short(row)}${at ? `, ${short(at, 24)}` : ""}`;
+const wrongAsked = (w: Ask["numbers"][number]): string => `Which number is right for ${where(w.row, w.at)}? We read ${short(w.text, 20)}, ${w.moved ? (w.under ? `which your files give for ${short(w.under)}` : "which your files give for something else") : "which isn't in your files"}.`;
+/** The one question when nothing can be drawn. */
+export const FOUND_ASK = "What did you find, in one sentence with its number?";
+
+/* ---------------- a graph the page can draw ---------------- */
+
+const WIDTHS = [340, 720];
+/** The graph as it will be stored and drawn, or null when it can't be. */
+function stands(g: Checked | null | undefined, misses: Misses, what: string): Checked | undefined {
+  if (!g) return undefined;
+  return safe(misses, what, () => {
+    const ok = RecipeSchema.safeParse(g.recipe); if (!ok.success) { misses.push({ id: "shape", what: `${what}: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}` }); return undefined; }
+    for (const w of WIDTHS) if (layout(g, w).said.some((t) => /^There are no rows to draw/.test(t))) { misses.push({ id: "shape", what: `${what}: there is nothing to draw` }); return undefined; }
+    return g;
+  }, undefined);
+}
+/** The same plan with the words that got through the checks: every reading is drawn under the very title the rows were given. */
+function worded(p: Copied, g: Checked): Copied {
+  const r = g.recipe, { note, tested, ...rest } = p, said = (s?: string) => (s ? fill(s, r).trim() : "");
+  return { ...rest, title: said(r.title), ...(note && r.note ? { note: { ...note, text: said(r.note) } } : {}), ...(tested && r.tested ? { tested: said(r.tested) } : {}) };
+}
+
+/* ---------------- the whole of it ---------------- */
+
+/** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one. */
+export function graphOf(material: Material, paper: Paper, answer: unknown, second?: unknown): Drawn {
+  const misses: Misses = [], none = (questions: string[] = [FOUND_ASK]): Drawn => ({ show: "none", questions, misses });
+  /** Code's own choice, when a number the write-up says it found comes back from a table. */
+  const own = (): Drawn => {
+    const o = safe(misses, "code's own choice", () => byCode(paper.m), null), g = o && !o.unsure ? stands(o.graph, misses, "code's own graph") : undefined; if (!o || !g) return none();
+    misses.push({ id: "code", what: "The graph is code's own choice." }); return { ...(g.recipe.small || g.recipe.form === "few" ? { plain: g, show: "plain" as const } : { every: g, show: "every" as const }), questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
+  };
+  const reads = [second, answer].flatMap((a, k) => { if (a === undefined) return []; const r = safe<Read | null>(misses, "the answer", () => copied(a, paper), null); return r ? [{ a, r, first: k === 1 }] : []; }), best = reads.reduce<(typeof reads)[number] | null>((b, q) => (!b || faults(q.r) < faults(b.r) ? q : b), null);
+  if (!best) return own(); const { r, a } = best; misses.push(...r.misses); if (reads.length > 1 && best.first) misses.push({ id: "again", what: "The first answer was the better of the two." });
+
+  if (!r.plan) {
+    if (r.misses.some((m) => m.id === "none")) return none([]);
+    const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null; if (!f?.file) return own();
+    const o = safe(misses, "the file's view", () => fromFile(f.file!, { title: f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), g = o && stands(o.every, misses, "the file's view"); if (!o || !g) return own();
+    misses.push(...o.misses); return { every: g, show: "every", questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
+  }
+  // The scale would be named for numbers that aren't on it.
+  if (r.ask?.shape === "column") return own();
+  let p = gapped(r.plan, r.ask?.numbers ?? []); if (!p) { misses.push({ id: "shape", what: "Too many of the numbers aren't the source's." }); return own(); }
+
+  const b = safe(misses, "the search", () => behind(p!, material), null); if (b?.above) p = above(p);
+  const rows = safe(misses, "the rows", () => plain(p!, paper), null), flat = stands(rows, misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
+  const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material), null) : null, every = d ? stands(d.every, misses, "every reading") : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
+  if (!flat && !every) return own();
+
+  const seen = new Set<string>(), questions = [
+    ...(r.ask?.numbers ?? []).map((w) => ({ at: where(w.row, w.at), q: wrongAsked(w) })),
+    ...(b?.miss ? [{ at: where(p.rows[b.miss.row]!.name, p.across.length > 1 ? p.across[b.miss.col]?.name : undefined), q: safe(misses, "the question", () => asks(b, p!, material), null) }] : []),
+    ...(r.doubt?.differs ?? []).map((x) => ({ at: where(x.row, x.at), q: `Your write-up gives ${short(x.wrote, 20)} for ${where(x.row, x.at)}, and your table has ${short(x.there, 20)}. Which is right?` })),
+    ...(r.doubt?.names ?? []).slice(0, 1).map((x) => ({ at: x.name, q: `Is \u201c${short(x.name)}\u201d the right name for ${/^[\d\s.,-]+$/.test(x.there) ? "the row your file calls " : ""}\u201c${short(x.there)}\u201d?` })),
+  ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
+  return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, misses };
+}

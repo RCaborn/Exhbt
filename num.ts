@@ -10,7 +10,7 @@ export const MINUS = "\u2212";
 /* ---------------- units ---------------- */
 
 /** Units with a size, by what they measure, so 1.24 s in a column of ms and 580 cm beside 5.8 m are understood. */
-const SIZED: Record<string, [string, number]> = {
+const SIZED: Record<string, [string, number]> = book({
   ms: ["time", 0.001], s: ["time", 1], sec: ["time", 1], secs: ["time", 1], seconds: ["time", 1], second: ["time", 1], min: ["time", 60], mins: ["time", 60], minutes: ["time", 60], h: ["time", 3600], hr: ["time", 3600], hrs: ["time", 3600], hours: ["time", 3600],
   nm: ["length", 1e-9], "µm": ["length", 1e-6], um: ["length", 1e-6], mm: ["length", 0.001], cm: ["length", 0.01], m: ["length", 1], km: ["length", 1000],
   ng: ["mass", 1e-9], "µg": ["mass", 1e-6], ug: ["mass", 1e-6], mg: ["mass", 0.001], g: ["mass", 1], kg: ["mass", 1000],
@@ -19,7 +19,7 @@ const SIZED: Record<string, [string, number]> = {
   N: ["force", 1], kN: ["force", 1000],
   ml: ["volume", 0.001], mL: ["volume", 0.001], l: ["volume", 1], L: ["volume", 1],
   mA: ["current", 0.001], A: ["current", 1], mV: ["volts", 0.001], V: ["volts", 1],
-};
+});
 const PLAIN = ["%", "°C", "°", "deg", "degC", "K", "ppm", "ppb", "Hz", "kHz", "MHz", "J", "kJ", "W", "kW", "Pa", "m/s", "m/s2", "km/h", "mph", "kg/m3", "g/cm3", "mol", "mM", "bpm", "dB", "$", "€", "£/hr", "GBP/hr", "Wh", "kWh", "MWh", "MW", "kcal", "ml/kg/min", "mg/l", "mg/L", "g/l", "g/L", "lux", "wpm", "mmHg", "hPa", "°F", "rpm", "Nm", "s2/m", "s2", "m2", "m3", "mm2", "cm2", "cm3", "km2"];
 const KNOWN = new Set([...Object.keys(SIZED), ...PLAIN]);
 /** One letter is a unit only where a unit is written: in brackets, after a slash, or right after a number. */
@@ -68,7 +68,7 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   const under = /^(.*[^_])_([A-Za-zµ%£]+[23]?)$/.exec(n);
   if (under && isUnit(under[2]!)) return { unit: normaliseUnit(under[2]!), short: under[1]! };
   // "level_db", "temp_c": the unit in small letters, as a logger writes it.
-  const low = under && ({ db: "dB", hz: "Hz", khz: "kHz", mmhg: "mmHg", kwh: "kWh", kw: "kW", mpa: "MPa", ...(/temp/i.test(under[1]!) ? { c: "°C", degc: "°C", f: "°F" } : {}) } as Record<string, string>)[under[2]!.toLowerCase()];
+  const low = under && book<string>({ db: "dB", hz: "Hz", khz: "kHz", mmhg: "mmHg", kwh: "kWh", kw: "kW", mpa: "MPa", ...(/temp/i.test(under[1]!) ? { c: "°C", degc: "°C", f: "°F" } : {}) })[under[2]!.toLowerCase()];
   if (low) return { unit: low, short: under![1]! };
   const bare = n.replace(/\([^)]*\)/g, " ");
   const words = squash(bare).split(" ");

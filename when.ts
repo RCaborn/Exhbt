@@ -1,6 +1,7 @@
+import { book } from "./num";
 /** Times and stages as people write them at the top of a column or down the side of a table. Pure, with nothing to import, so the readers and the drawings share it. */
-const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
-const SPAN: Record<string, number> = { mi: 1 / 1440, h: 1 / 24, d: 1, w: 7, mo: 30.4375, mt: 30.4375, y: 365.25 };
+const COUNT: Record<string, number> = book({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 });
+const SPAN: Record<string, number> = book({ mi: 1 / 1440, h: 1 / 24, d: 1, w: 7, mo: 30.4375, mt: 30.4375, y: 365.25 });
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const STAGE = /^(.*?)\b(week|wk|day|visit|month|year|yr|session|round|stage|term|wave|phase|hour|lap|test|point|check|site|draft|version|iteration|season)[ _.-]*(\d+)\b(.*)$/i;
 export type When = { kind: string; at: number; said: string; rest: string; round?: boolean; /** Its place is only an order: no one knows how long lay between. */ loose?: boolean };

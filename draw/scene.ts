@@ -3,7 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import type { Look } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, Room, type Box } from "./place";
-import { date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, unit, wrap, type Measure, type Weight } from "./text";
+import { book, date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, unit, wrap, type Measure, type Weight } from "./text";
 import { conditions, match } from "./slice";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
@@ -170,7 +170,7 @@ const inHead = (col?: string) => { const u = /\(([^()]{1,12})\)\s*$/.exec(col ??
 const things = (name: string) => /(?:^|\s)(?:people|children|men|women|staff|fish|sheep|[a-z]+(?<![siu])s)$/i.test(name.split(/\s+(?:in|of|at|per|on|for|from|after|before|by|with|over|an?|each|every)\s+/i)[0]!);
 const takes = (name: string, u: string) => { const w = name.toLowerCase().split(/\s+/).pop()!, long = LONG_UNIT[u]; return !!long && w.replace(/s$/, "") === long.replace(/s$/, "") || u.toLowerCase().replace(/s$/, "") === w.replace(/s$/, ""); };
 /** Units as people write them out: "Wait, minutes" doesn't need "min" after it. */
-export const LONG_UNIT: Record<string, string> = { min: "minutes", s: "seconds", h: "hours", ms: "milliseconds", mm: "millimetres", cm: "centimetres", m: "metres", km: "kilometres", g: "grams", kg: "kilograms", l: "litres", ml: "millilitres", dB: "decibels", "\u00b0C": "degrees", "%": "per cent", "\u00a3": "pounds", N: "newtons", V: "volts", p: "pence", W: "watts" };
+export const LONG_UNIT: Record<string, string> = book({ min: "minutes", s: "seconds", h: "hours", ms: "milliseconds", mm: "millimetres", cm: "centimetres", m: "metres", km: "kilometres", g: "grams", kg: "kilograms", l: "litres", ml: "millilitres", dB: "decibels", "\u00b0C": "degrees", "%": "per cent", "\u00a3": "pounds", N: "newtons", V: "volts", p: "pence", W: "watts" });
 
 export class Scene {
   readonly room: Room;

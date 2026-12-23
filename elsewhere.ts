@@ -1,6 +1,6 @@
 import { wordsOf, type Word } from "./alike";
 import { scaleOf } from "./measure";
-import { isGap, normaliseUnit, squash } from "./num";
+import { book, isGap, normaliseUnit, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
 import { dirs, fieldOf, masked, mean, same, type Field } from "./said";
@@ -57,7 +57,7 @@ const along = (p: Copied, w: Written, after: string): boolean => { const u = p.a
 /* ---------------- a rate over what isn't one ---------------- */
 
 const PEOPLE = "person|people|head|heads|capita|population|inhabitants?|residents?";
-const OTHER: Record<string, string> = { person: PEOPLE, head: PEOPLE, capita: PEOPLE, hour: "hours?|hourly|hrs?|h|mph|kph", day: "days?|daily|d", week: "weeks?|weekly|wk", month: "months?|monthly", year: "years?|yearly|annual(?:ly)?|annum|pa|yr", second: "seconds?|secs?|s", minute: "minutes?|mins?|min", metre: "metres?|m", kilogram: "kg|kilograms?" };
+const OTHER: Record<string, string> = book({ person: PEOPLE, head: PEOPLE, capita: PEOPLE, hour: "hours?|hourly|hrs?|h|mph|kph", day: "days?|daily|d", week: "weeks?|weekly|wk", month: "months?|monthly", year: "years?|yearly|annual(?:ly)?|annum|pa|yr", second: "seconds?|secs?|s", minute: "minutes?|mins?|min", metre: "metres?|m", kilogram: "kg|kilograms?" });
 /** "per person" in the title, when nothing on the graph and nothing over the numbers in their table says so. */
 function perOf(text: string, held: string, p: Copied, paper?: Paper): string | null {
   const m = /\bper\s+(?!cent\b|se\b|annum\b)([a-z]{3,})\b|\ba head\b/i.exec(text); if (!m) return null; const n = (m[1] ?? "head").toLowerCase().replace(/s$/, ""), is = new RegExp(`(?:^|[^a-z])(?:${OTHER[n] ?? `${n}[a-z]*`})(?![a-z])`, "i"); if (is.test(held)) return null;

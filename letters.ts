@@ -1,3 +1,4 @@
+import { book } from "./num";
 import type { Grid } from "./read";
 
 /**
@@ -7,7 +8,7 @@ import type { Grid } from "./read";
  */
 const YEAR = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const isMonth = (s: string, k: number) => s === YEAR[k]![0]!.toLowerCase(), isDay = (s: string, k: number) => { const d = WEEK[k]!.toLowerCase(); return s === d[0] || s === d.slice(0, 2); };
-const COMPASS: Record<string, string> = { n: "North", ne: "North-east", e: "East", se: "South-east", s: "South", sw: "South-west", w: "West", nw: "North-west" };
+const COMPASS: Record<string, string> = book({ n: "North", ne: "North-east", e: "East", se: "South-east", s: "South", sw: "South-west", w: "West", nw: "North-west" });
 
 /** The names a run of short cells stands for, or nothing when it could be two things. */
 function run(cells: string[]): string[] | null {

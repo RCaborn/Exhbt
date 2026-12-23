@@ -4,7 +4,7 @@ import { colOf, holds, tableOf } from "./choose";
 import { about, marksOf, runs, stems, type At } from "./claims";
 import { levelOf } from "./lines";
 import type { Said } from "./text";
-import { dayText } from "./num";
+import { book, dayText } from "./num";
 import { has, type Table } from "./table";
 import { many } from "./reader";
 
@@ -87,7 +87,7 @@ const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct
 const WHEN = /\b(?:(\d{1,2})(?:st|nd|rd|th)?(?: of)? )?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*,? ((?:1[0-9]|20)\d\d)\b|\b((?:1[0-9]|20)\d\d)\b/gi;
 type Spell = { a: number; b: number; said: string };
 const spells = (s: string): Spell[] => [...s.matchAll(WHEN)].map((q) => { if (q[4]) return { a: day(+q[4], 0, 1), b: day(+q[4] + 1, 0, 1) - 1, said: q[4] }; const mo = MON.indexOf(q[2]!.slice(0, 3).toLowerCase()), y = +q[3]!; return q[1] ? { a: day(y, mo, +q[1]), b: day(y, mo, +q[1]), said: dayText(day(y, mo, +q[1]), "day") } : { a: day(y, mo, 1), b: day(y, mo + 1, 1) - 1, said: `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][mo]} ${y}` }; });
-const COUNTS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20 };
+const COUNTS: Record<string, number> = book({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20 });
 /** The row a title's event is, when the table gives it a date of its own. */
 export function eventRow(t: Table, xName: string, title: string): number {
   const label = t.cols.find((c) => c.type === "label" || (c.type === "group" && c.name !== xName)), want = stems(/\b(?:after|since|once|following|before|from)\b\s+(.*)$/i.exec(title)?.[1] ?? ""); if (!label) return -1;
