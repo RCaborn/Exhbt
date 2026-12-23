@@ -1,0 +1,58 @@
+import type { Shape } from "../recipe";
+
+export const r1 = (v: number) => { const s = (Math.round(v * 10) / 10).toString(); return s === "-0" ? "0" : s; };
+
+/** One path for a whole shade. `r` is the mark's radius in pixels; lines are centred on the point. */
+export function shapePath(shape: Shape, pts: readonly (readonly [number, number])[], r: number): string {
+  const out: string[] = [], k = r * 0.78, t = r * 1.15;
+  for (const [x, y] of pts) {
+    if (shape === "disc" || shape === "ring" || shape === "square") out.push(`M${r1(x)} ${r1(y)}h.01`);
+    else if (shape === "cross") out.push(`M${r1(x - t)} ${r1(y)}h${r1(2 * t)}M${r1(x)} ${r1(y - t)}v${r1(2 * t)}`);
+    else if (shape === "saltire") out.push(`M${r1(x - k)} ${r1(y - k)}l${r1(2 * k)} ${r1(2 * k)}M${r1(x + k)} ${r1(y - k)}l${r1(-2 * k)} ${r1(2 * k)}`);
+    else if (shape === "stroke") out.push(`M${r1(x)} ${r1(y - t)}v${r1(2 * t)}`);
+    else if (shape === "slash") out.push(`M${r1(x - k * 0.7)} ${r1(y + t)}l${r1(1.4 * k)} ${r1(-2 * t)}`);
+    else if (shape === "diamond") out.push(`M${r1(x)} ${r1(y - t)}l${r1(t)} ${r1(t)} ${r1(-t)} ${r1(t)} ${r1(-t)} ${r1(-t)}z`);
+    else { const s = shape === "tri" ? 1 : -1; out.push(`M${r1(x)} ${r1(y - s * t)}l${r1(t)} ${r1(s * 1.8 * t)}h${r1(-2 * t)}z`); }
+  }
+  return out.join("");
+}
+/** How a shape is painted: a stroke as wide as the mark, a thin stroke, or a fill. */
+export const paintOf = (s: Shape): "dot" | "ring" | "block" | "line" | "fill" =>
+  s === "disc" ? "dot" : s === "ring" ? "ring" : s === "square" ? "block" : s === "diamond" || s === "tri" || s === "tridown" ? "fill" : "line";
+
+/**
+ * Piles marks that would sit on top of each other. A mark never moves along its own scale: only
+ * across it, by the least that clears its neighbours. Past `room` the pile is squeezed, never cut.
+ * `up` piles one way from a base line; otherwise it grows evenly both ways.
+ */
+export function pile(at: readonly number[], d: number, room: number, up = false): number[] {
+  const order = at.map((_, i) => i).sort((a, b) => at[a] - at[b]), off = new Array<number>(at.length).fill(0);
+  if (at.length <= 900) {
+    const live: number[] = [];
+    let most = 0;
+    for (const i of order) {
+      while (live.length && at[i] - at[live[0]] >= d - 0.01) live.shift();
+      const near = live.map((j) => ({ o: off[j], h: Math.sqrt(Math.max(0, d * d - (at[i] - at[j]) ** 2)) }));
+      const spots = [0, ...near.flatMap((q) => [q.o + q.h, q.o - q.h])].filter((o) => !up || o >= -0.01).sort((a, b) => Math.abs(a) - Math.abs(b));
+      off[i] = spots.find((o) => near.every((q) => Math.abs(o - q.o) >= q.h - 0.02)) ?? 0;
+      most = Math.max(most, Math.abs(off[i]));
+      live.push(i);
+    }
+    if (most > room) for (const i of order) off[i] *= room / most;
+    return off;
+  }
+  // Thousands of rows: columns one mark wide, each piled to its own count.
+  const bins = new Map<number, number[]>();
+  for (const i of order) { const b = Math.floor(at[i] / d); (bins.get(b) ?? bins.set(b, []).get(b)!).push(i); }
+  let most = 1;
+  for (const b of bins.values()) most = Math.max(most, b.length);
+  const s = Math.min(d, ((up ? 1 : 2) * room) / most);
+  for (const b of bins.values()) b.forEach((i, k) => { off[i] = up ? k * s : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * s; });
+  return off;
+}
+
+/** Radius by how many marks there are: a few rows are easy to see and touch, thousands stay fine. */
+export function radius(n: number, dot: number, phone: boolean): number {
+  const k = n <= 14 ? 3.6 : n <= 40 ? 3 : n <= 110 ? 2.5 : n <= 240 ? 2.1 : n <= 700 ? 1.6 : n <= 2200 ? 1.2 : 1;
+  return (dot / 2) * k * (phone && n > 110 ? 0.85 : 1);
+}

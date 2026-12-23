@@ -1,0 +1,259 @@
+import { READ_LIMITS, type Source } from "./recipe";
+import { attr, elements, openZip, TooBig, xmlText } from "./zip";
+import { squash } from "./num";
+import { textTables } from "./text-tables";
+
+/**
+ * Files to tables and text. Nothing is worked out here: cells stay the strings the file holds
+ * (table.ts types them). Runs in the person's browser, so a file never leaves their machine to be
+ * read. A file that can't be read gives a `problem` in words and no table; it never throws.
+ *
+ * A formula gives its last saved value, and a formula is never run. A formula with no saved value
+ * is a gap.
+ */
+export type RawTable = {
+  from: Source;
+  /** One row for a plain heading, two when a sheet has merged headings over its columns. */
+  head: string[];
+  rows: string[][];
+  /** How many rows the file holds, when it holds more than were read. */
+  more?: number;
+  /** The words over the table in the document, or the graph's caption. */
+  caption?: string;
+  /** Cells in this file use a decimal comma. */
+  comma?: boolean;
+  /** Read back out of a graph, so the person must be asked "Is this your graph?" */
+  confirm?: boolean;
+};
+export type ReadFile = { name: string; tables: RawTable[]; /** The words as they came, for checking numbers against. */ text: string; /** The same without the lines that were tables. */ prose: string; problems: string[] };
+export type InFile = { name: string; bytes: Uint8Array };
+
+const ext = (n: string) => n.toLowerCase().split(".").pop() ?? "";
+
+export async function readFile(f: InFile): Promise<ReadFile> {
+  const out: ReadFile = { name: f.name, tables: [], text: "", prose: "", problems: [] };
+  try {
+    const e = ext(f.name);
+    if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "docx" && e !== "pdf") throw new TooBig(f.name);
+    if (e === "csv" || e === "tsv") out.tables.push(...readCsv(decode(f.bytes), f.name));
+    else if (e === "xlsx" || e === "xlsm") await readSheets(f, out);
+    else if (e === "ipynb") readNotebook(decode(f.bytes), f.name, out);
+    else if (e === "json") readJson(decode(f.bytes), f.name, out);
+    else if (e === "pdf") await readPdf(f, out);
+    else if (e === "docx") await readDocx(f, out);
+    else if (e === "xls") out.problems.push(`${f.name} is an old Excel file. Save it as .xlsx or .csv and add it again.`);
+    else out.text = decode(f.bytes);
+  } catch (err) {
+    out.tables = [];
+    out.problems.push(err instanceof TooBig ? `${f.name} is too big to read here. Save the sheet you need as a CSV and add that.` : `We couldn't read ${f.name}.`);
+  }
+  if (out.text) { const t = textTables(out.text, f.name); out.tables.push(...t.tables); out.prose = t.prose; }
+  return out;
+}
+
+export function decode(b: Uint8Array): string {
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(b.subarray(2));
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(b.subarray(2));
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(b).replace(/^\ufeff/, ""); } catch { return new TextDecoder("windows-1252").decode(b); }
+}
+
+/* ---------------- CSV ---------------- */
+
+export function readCsv(text: string, file: string): RawTable[] {
+  const start = text.slice(0, 20_000).split(/\r?\n/).slice(0, 10);
+  const score = (c: string) => { const n = start.filter(Boolean).map((l) => l.split(c).length - 1); return Math.min(...n.slice(0, 5)) * 100 + (n[0] ?? 0); };
+  const delim = [",", ";", "\t", "|"].sort((a, b) => score(b) - score(a))[0]!;
+  const rows: string[][] = [];
+  let row: string[] = [], from = 0, cells = 0, more = 0;
+  const n = text.length, d = delim.charCodeAt(0);
+  const endRow = () => {
+    if (row.some((c) => c.trim())) { if (rows.length <= READ_LIMITS.rows && cells < READ_LIMITS.cells) { rows.push(row); cells += row.length; } else more++; }
+    row = [];
+  };
+  let i = 0;
+  while (i < n) {
+    if (text.charCodeAt(i) === 34) { // a quoted cell
+      let cell = "", j = i + 1;
+      for (;;) { const q = text.indexOf('"', j); if (q < 0) { cell += text.slice(j); j = n; break; } cell += text.slice(j, q); if (text[q + 1] === '"') { cell += '"'; j = q + 2; } else { j = q + 1; break; } }
+      from = j;
+      while (from < n && text.charCodeAt(from) !== d && text[from] !== "\n" && text[from] !== "\r") from++;
+      cell += text.slice(j, from).trim();
+      if (row.length < READ_LIMITS.columns) row.push(cell);
+      i = from;
+    } else {
+      from = i;
+      while (i < n) { const c = text.charCodeAt(i); if (c === d || c === 10 || c === 13) break; i++; }
+      if (row.length < READ_LIMITS.columns) row.push(text.slice(from, i));
+    }
+    if (i >= n) break;
+    const c = text.charCodeAt(i++);
+    if (c === d) { if (i >= n) row.push(""); continue; }
+    if (c === 13 && text.charCodeAt(i) === 10) i++;
+    endRow();
+  }
+  if (row.length) endRow();
+  return headed(rows, { kind: "csv", file }, { comma: delim === ";", more });
+}
+
+/** Finds the heading in a grid: titles over it are skipped, and two rows of merged headings become one ("Bed / Width (m)"). */
+export function headed(grid: string[][], from: Source, o: { comma?: boolean; more?: number; merged?: (r: number, c: number) => string | undefined } = {}): RawTable[] {
+  const filled = (r: string[]) => r.filter((c) => c.trim()).length, width = Math.max(0, ...grid.slice(0, 200).map(filled));
+  if (width < 1 || grid.length < 2) return [];
+  let h = 0;
+  while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1) h++;
+  const numeric = (r: string[]) => r.filter((c) => /^[~£$€]?\s*[-+−]?[\d.,]+\s*%?$/.test(c.trim())).length;
+  // A file with no headings at all: the first row is already numbers like the rest.
+  const first = grid[h]!, second = grid[h + 1];
+  const yearsAcross = first.slice(1).every((c) => !c.trim() || /^(19|20)\d{2}$/.test(c.trim()));
+  const bare = second && numeric(first) >= Math.max(1, filled(first) * 0.5) && !yearsAcross && numeric(second) >= numeric(first) * 0.8;
+  if (bare) return [{ from, head: first.map((_, i) => `Column ${i + 1}`), rows: grid.slice(h), comma: o.comma, ...(o.more ? { more: grid.length - h + o.more } : {}) }];
+  const cells: string[][] = [spread(first, h)];
+  let body = h + 1;
+  // A second heading row: only where the first one has merged cells over it.
+  function spread(r: string[], at: number) { return r.map((c, i) => (c.trim() ? c : (o.merged?.(at, i) ?? ""))); }
+  if (o.merged && first.some((_, i) => o.merged!(h, i) !== undefined) && grid[h + 1] && numeric(grid[h + 1]!) === 0) { cells.push(grid[h + 1]!); body = h + 2; }
+  const cols = Math.min(READ_LIMITS.columns, Math.max(...grid.slice(h, h + 200).map((r) => r.length)));
+  const head = Array.from({ length: cols }, (_, i) => { const parts = [...new Set(cells.map((r) => squash(r[i] ?? "")).filter(Boolean))]; return parts.join(" / "); });
+  return [{ from, head, rows: grid.slice(body), comma: o.comma, ...(o.more ? { more: grid.length - body + o.more } : {}) }];
+}
+
+/* ---------------- Excel ---------------- */
+
+const colOf = (ref: string) => { let n = 0; for (const c of ref) { const k = c.charCodeAt(0) - 64; if (k < 1 || k > 26) break; n = n * 26 + k; } return n - 1; };
+const DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]);
+
+async function readSheets(f: InFile, out: ReadFile) {
+  const zip = await openZip(f.bytes);
+  const shared: string[] = [];
+  for (const si of elements(await zip.text("xl/sharedStrings.xml"), "si")) { let s = ""; for (const t of elements(si.body, "t")) s += xmlText(t.body); shared.push(s); }
+  const styles = await zip.text("xl/styles.xml", 4_000_000), custom = new Set<number>();
+  for (const m of elements(styles, "numFmt")) { const code = (attr(m.attrs, "formatCode") ?? "").replace(/"[^"]*"|\[[^\]]*\]|\\./g, ""); if (/[dy]/i.test(code) || /m{3}|h/i.test(code)) custom.add(Number(attr(m.attrs, "numFmtId"))); }
+  const isDate: boolean[] = [];
+  for (const x of elements(styles, "cellXfs")) for (const xf of elements(x.body, "xf")) { const id = Number(attr(xf.attrs, "numFmtId") ?? 0); isDate.push(DATE_FORMATS.has(id) || custom.has(id)); }
+  const book = await zip.text("xl/workbook.xml", 4_000_000), from1904 = /<workbookPr[^>]*date1904="(1|true)"/.test(book);
+  const rels = new Map<string, string>();
+  for (const r of elements(await zip.text("xl/_rels/workbook.xml.rels", 4_000_000), "Relationship")) rels.set(attr(r.attrs, "Id") ?? "", attr(r.attrs, "Target") ?? "");
+  const sheets = [...elements(book, "sheet")].map((s) => ({ name: attr(s.attrs, "name") ?? "", hidden: attr(s.attrs, "state") !== undefined && attr(s.attrs, "state") !== "visible", target: rels.get(attr(s.attrs, "r:id") ?? "") }));
+  const open = sheets.filter((s) => !s.hidden);
+  if (open.length > READ_LIMITS.sheets) out.problems.push(`${f.name} has ${open.length} sheets. The first ${READ_LIMITS.sheets} were read.`);
+  for (const s of open.slice(0, READ_LIMITS.sheets)) {
+    const path = s.target ? (s.target.startsWith("/") ? s.target.slice(1) : `xl/${s.target}`) : "";
+    let xml = "";
+    try { xml = await zip.text(path); } catch (e) { if (!(e instanceof TooBig)) throw e; out.problems.push(`The sheet "${s.name.slice(0, 40)}" in ${f.name} is too big to read here. Save it as a CSV and add that.`); continue; }
+    if (!xml) continue;
+    const grid: string[][] = [], at: number[] = [];
+    let cells = 0, more = 0;
+    for (const row of elements(xml, "row")) {
+      if (grid.length > READ_LIMITS.rows || cells > READ_LIMITS.cells) { more++; continue; }
+      const r: string[] = [];
+      for (const c of elements(row.body, "c")) {
+        const ref = attr(c.attrs, "r"), i = ref ? colOf(ref) : r.length;
+        if (i < 0 || i >= READ_LIMITS.columns) continue;
+        r[i] = cellText(c, shared, isDate, from1904); cells++;
+      }
+      grid.push(Array.from(r, (v) => v ?? "")); at.push(Number(attr(row.attrs, "r") ?? grid.length));
+    }
+    const merges = [...elements(xml, "mergeCell")].slice(0, 2000).map((m) => /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(attr(m.attrs, "ref") ?? "")).filter((m): m is RegExpExecArray => !!m).map((m) => ({ c0: colOf(m[1]!), r0: Number(m[2]), c1: colOf(m[3]!), r1: Number(m[4]) }));
+    const kept = grid.map((r, i) => ({ r, i })).filter((x) => x.r.some((c) => c.trim()));
+    const merged = (k: number, c: number) => { const line = at[kept[k]!.i]!; const m = merges.find((q) => q.c1 > q.c0 && line === q.r0 && c >= q.c0 && c <= q.c1); return m ? squash(kept[k]!.r[m.c0] ?? "") : undefined; };
+    out.tables.push(...headed(kept.map((x) => x.r), { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, { merged, more }));
+  }
+}
+
+function cellText(c: { attrs: string; body: string }, shared: string[], isDate: boolean[], from1904: boolean): string {
+  const t = attr(c.attrs, "t"), i = c.body.indexOf("<v>"), v = i < 0 ? undefined : c.body.slice(i + 3, c.body.indexOf("</v>", i));
+  if (t === "inlineStr") { let s = ""; for (const x of elements(c.body, "t")) s += xmlText(x.body); return s; }
+  if (v === undefined) return "";
+  if (t === "s") return shared[Number(v)] ?? "";
+  if (t === "b") return v === "1" ? "yes" : "no";
+  if (t === "e") return "";
+  if (t === "str" || t === "d") return xmlText(v);
+  const n = Number(v);
+  if (!Number.isFinite(n)) return xmlText(v);
+  if (isDate[Number(attr(c.attrs, "s") ?? -1)] && n > 0 && n < 2_958_466) return new Date(Math.round((n + (from1904 ? 1462 : 0) - 25569) * 86_400_000)).toISOString().replace("T00:00:00.000Z", "").replace(/\.\d+Z$/, "");
+  // 0.30000000000000004 is how Excel saves 0.3
+  return String(Number(n.toPrecision(12)));
+}
+
+/* ---------------- notebooks, JSON, Word ---------------- */
+
+const joined = (v: unknown): string => (Array.isArray(v) ? v.map((x) => String(x)).join("") : typeof v === "string" ? v : "");
+
+/** A notebook's words and what its cells printed, in order. Code is left out: it is neither data nor a finding. */
+function readNotebook(json: string, file: string, out: ReadFile) {
+  const nb = JSON.parse(json) as { cells?: { cell_type?: string; source?: unknown; outputs?: { text?: unknown; data?: Record<string, unknown> }[] }[] };
+  const words: string[] = [];
+  for (const c of (nb.cells ?? []).slice(0, 2000)) {
+    if (c.cell_type === "markdown") words.push(joined(c.source));
+    for (const o of c.outputs ?? []) {
+      const html = joined(o.data?.["text/html"]), plain = joined(o.text) || joined(o.data?.["text/plain"]);
+      if (html && html.length < 2_000_000) for (const t of htmlTables(html)) out.tables.push(...headed(t, { kind: "notebook", file }));
+      else if (plain) words.push(plain.slice(0, 200_000));
+    }
+  }
+  out.text = words.join("\n\n");
+}
+
+/** Rows of a JSON list of flat records. */
+function readJson(json: string, file: string, out: ReadFile) {
+  const v = JSON.parse(json) as unknown;
+  const list = Array.isArray(v) ? v : v && typeof v === "object" ? Object.values(v).find((x) => Array.isArray(x) && x.length > 2 && typeof x[0] === "object") : undefined;
+  if (!Array.isArray(list)) return;
+  const recs = list.slice(0, READ_LIMITS.rows).filter((r): r is Record<string, unknown> => !!r && typeof r === "object" && !Array.isArray(r));
+  const head = [...new Set(recs.slice(0, 200).flatMap((r) => Object.keys(r)))].slice(0, READ_LIMITS.columns);
+  if (head.length && recs.length > 1) out.tables.push({ from: { kind: "csv", file }, head, rows: recs.map((r) => head.map((k) => { const c = r[k]; return c === null || c === undefined || typeof c === "object" ? "" : typeof c === "boolean" ? (c ? "yes" : "no") : String(c); })) });
+}
+
+export function htmlTables(html: string): string[][][] {
+  const out: string[][][] = [];
+  for (const t of elements(html, "table")) {
+    const grid: string[][] = [];
+    for (const r of elements(t.body, "tr")) grid.push([...r.body.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => squash(xmlText(m[1]!.replace(/<[^>]{0,2000}>/g, " ")))));
+    if (grid.length > 1) out.push(grid);
+  }
+  return out.slice(0, 20);
+}
+
+async function readDocx(f: InFile, out: ReadFile) {
+  await openZip(f.bytes); // the caps on a zip, before anything opens it whole
+  const mammoth = await import("mammoth");
+  const buf = f.bytes.buffer.slice(f.bytes.byteOffset, f.bytes.byteOffset + f.bytes.byteLength) as ArrayBuffer;
+  // The browser build takes arrayBuffer, the Node build takes buffer; each ignores the other.
+  const input = { arrayBuffer: buf, ...(typeof Buffer === "undefined" ? {} : { buffer: Buffer.from(buf) }) } as { arrayBuffer: ArrayBuffer };
+  out.text = (await mammoth.extractRawText(input)).value;
+  const html = (await mammoth.convertToHtml(input)).value;
+  htmlTables(html).forEach((t, i) => out.tables.push(...headed(t, { kind: "doc-table", file: f.name, part: `table ${i + 1}` })));
+}
+
+/* ---------------- PDF ---------------- */
+
+type Series = { name: string | null; kind: string; points?: [number, number][]; bars?: [string | number, number][] };
+type Figure = { page: number; status: string; confidence: number; xLabel?: string; yLabel?: string; caption?: string; title?: string; x?: { scale?: string }; y?: { scale?: string }; series: Series[] };
+
+/** Text with unpdf, and the points of each vector graph with the reader in pdf/extract.mjs (in the app: lib/graphs/pdf-graphs.mjs). */
+async function readPdf(f: InFile, out: ReadFile) {
+  const { extractText, getDocumentProxy, getResolvedPDFJS } = await import("unpdf");
+  const pdf = await getDocumentProxy(f.bytes.slice());
+  const pages = (await extractText(pdf, { mergePages: false })).text;
+  out.text = pages.join("\n\n");
+  if (out.text.replace(/\s/g, "").length < 40) out.problems.push(`${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`);
+  const { extractGraphs } = (await import("../pdf/extract.mjs" as string)) as { extractGraphs: (pdf: unknown, ops: unknown) => Promise<{ graphs: Figure[] }> };
+  const { OPS } = await getResolvedPDFJS();
+  const found = await extractGraphs(pdf, OPS);
+  found.graphs.filter((g) => g.status === "read").forEach((g) => { const t = figureTable(g, f.name); if (t) out.tables.push(t); });
+  const unsure = found.graphs.filter((g) => g.status !== "read").length;
+  if (unsure) out.problems.push(`${unsure} ${unsure === 1 ? "graph" : "graphs"} in ${f.name} couldn't be read back with confidence, so ${unsure === 1 ? "it isn't" : "they aren't"} used.`);
+}
+
+export function figureTable(g: Figure, file: string): RawTable | null {
+  // A straight line of two points is a trend or a limit the person drew. It isn't a reading.
+  const sets = g.series.filter((s) => s.kind !== "straight line" && (s.points ?? s.bars)?.length);
+  if (!sets.length) return null;
+  const many = sets.length > 1, bars = sets.every((s) => s.bars), clean = (s: string | undefined, or: string) => squash(s ?? "").slice(0, 40) || or;
+  // Axes scaled as dates give ISO days or day counts; both read as text here and are typed later.
+  const cell = (v: string | number) => String(typeof v === "number" ? Number(v.toPrecision(10)) : v);
+  const x = clean(g.xLabel, bars ? "Name" : "Across"), y0 = clean(g.yLabel, "Value"), y = y0 === x ? `${y0} (up)` : y0;
+  const rows = sets.flatMap((s, i) => (s.points ?? s.bars ?? []).map((p) => [cell(p[0]), cell(p[1]), ...(many ? [s.name ?? `set ${i + 1}`] : [])]));
+  const no = /fig(?:ure|\.)?\s*(\d+(?:\.\d+)?)/i.exec(g.caption ?? "")?.[1];
+  return { from: { kind: "pdf-figure", file, part: no ? `figure ${no} on page ${g.page}` : `page ${g.page}` }, head: [x, y, ...(many ? ["Set"] : [])], rows, caption: g.caption, confirm: true };
+}

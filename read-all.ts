@@ -1,0 +1,38 @@
+import { plainName } from "./num";
+import { isSmall, nameCol, runCol } from "./small";
+import { rowOf } from "./reader";
+import { READ_LIMITS } from "./recipe";
+import { readFile, type InFile, type RawTable } from "./read";
+import { isNumberish } from "./text-tables";
+import { isGap } from "./num";
+import { toTable, type Table } from "./table";
+import { derive, type Work } from "./derive";
+import { factsOf, type F } from "./facts";
+import { events, references, sentences, statedNumbers, withoutSources, type Said, type Sentence } from "./text";
+
+/** Everything the choice is made from: the tables, the words, and every number worked out or stated. */
+export type Material = Work & { facts: F[]; said: Said[]; sentences: Sentence[]; /** The words as they came, for checking numbers against. */ text: string; problems: string[] };
+
+export async function readAll(files: InFile[]): Promise<Material> {
+  const read = [];
+  for (const f of files) read.push(await readFile(f));
+  const text = read.map((r) => r.text).filter(Boolean).join("\n\n"), prose = read.map((r) => withoutSources(r.prose)).filter(Boolean).join("\n\n"), all = sentences(prose);
+  const raw = read.flatMap((r) => r.tables).map(gather).sort((a, b) => Number(a.from.kind === "doc-table") - Number(b.from.kind === "doc-table")), said = statedNumbers(all, raw), tables: Table[] = [];
+  for (const r of raw) { if (tables.length >= READ_LIMITS.tables - 2) break; const t = toTable(r, `T${tables.length + 1}`, all); if (t) tables.push(t); }
+  for (const t of tables) { t.rowName = rowOf(t, all); const k = isSmall(t) && !nameCol(t) ? runCol(t) : undefined; if (k) t.rowName = k.type === "date" ? (k.grain === "time" || !k.grain ? "day" : k.grain) : k.type === "order" ? plainName(k.name).toLowerCase().split(" ")[0]! : "reading"; else if (isSmall(t) && !nameCol(t) && t.rowName === "row") t.rowName = "reading"; }
+  const refs = read.flatMap((r) => references(r.text)), data = tables.some((t) => t.from.kind !== "doc-table" || t.n >= 10);
+  // Dates in the prose make a graph when there is nothing measured to draw.
+  const w = derive(tables, all, said, data ? [] : refs, data ? [] : events(all));
+  return { ...w, facts: factsOf(w, said), said, sentences: all, text, problems: read.flatMap((r) => r.problems) };
+}
+
+const REPEAT = /^(trial|run|rep|repeat|replicate|reading|attempt|test|sample|measurement|take|go|time|t)$/i;
+/** "Temp, Trial 1, Trial 2, Trial 3" becomes one reading to a row, so the repeats show as the spread they are. */
+export function gather(t: RawTable): RawTable {
+  const at = t.head.map((h) => /^(.*?[A-Za-z])[\s_#.-]*(\d{1,2})\b(.*)$/.exec(h.trim())), stem = at.map((m) => (m && REPEAT.test(m[1]!.trim()) ? `${m[1]!.trim().toLowerCase()}|${m[3]!.trim()}` : ""));
+  const key = stem.find((s) => s && stem.filter((q) => q === s).length >= 3); if (!key) return t;
+  const reps = stem.flatMap((s, i) => (s === key ? [i] : [])), rest = t.head.flatMap((h, i) => (reps.includes(i) || /\b(mean|average|avg|sd|std|median|range|uncertainty|error)\b/i.test(h) ? [] : [i]));
+  if (!rest.length || rest.length > 6 || t.rows.length * reps.length > 200_000 || t.rows.some((r) => reps.some((i) => r[i] && !isNumberish(r[i]!) && !isGap(r[i]!)))) return t;
+  const tail = key.split("|")[1]!, unit = tail.replace(/[()/\s]/g, ""), name = /^(s|sec|secs|seconds|min|mins|ms)$/i.test(unit) || /^(time|t)\|/.test(key) ? "Time" : "Reading", word = at[reps[0]!]![1]!.trim();
+  return { ...t, head: [...rest.map((i) => t.head[i]!), word.charAt(0).toUpperCase() + word.slice(1), `${name}${unit ? ` (${unit})` : ""}`], rows: t.rows.flatMap((r) => reps.map((i) => [...rest.map((k) => r[k] ?? ""), at[i]![2]!, r[i] ?? ""])) };
+}

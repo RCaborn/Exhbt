@@ -1,0 +1,47 @@
+import { PLOT_LIMITS, type Recipe } from "../recipe";
+import { layout, rowsOf, thin, type Checked } from "./index";
+import { shapePath } from "./marks";
+import { Graph } from "./scene";
+import { esc } from "./text";
+
+export type Sketch = NonNullable<Recipe["sketch"]>;
+const BOX = 100;
+
+/**
+ * The tile's drawing, kept inside the project: where the marks and lines fall in a box 100 across
+ * and 100 down, one path a shade. It is worked out by the same code as the full graph. Marks are thinned until the
+ * whole thing fits PLOT_LIMITS.sketchBytes.
+ */
+export function sketch(g: Checked): Sketch {
+  let out: Sketch = { soft: "", strong: "", quiet: "", guide: "", value: "" };
+  for (const cap of [PLOT_LIMITS.sketchMarks, 300, 220, 160, 110, 70]) {
+    const spread = g.recipe.form === "spreads", l = layout(spread ? g : thin(g, cap), 150, { words: false, height: 150 }), s = l.scene, k = BOX / Math.max(s.w, s.h), dx = (BOX - s.w * k) / 2, dy = (BOX - s.h * k) / 2;
+    const at = (shade: string) => l.hits.x.flatMap((x, i): [number, number][] => (l.hits.shade[i] === shade ? [[x * k + dx, l.hits.y[i] * k + dy]] : []));
+    const lines = [...s.parts.groups, ...s.parts.marks, ...s.parts.guides, ...s.parts.finding].flatMap((p) => [...p.matchAll(/<path class="gx-l ([^"]*)" d="([^"]*)"/g)]).filter((m) => /gx-(run|guide|level|mean|mid|gap)\b/.test(m[1]) && !/back/.test(m[1]));
+    const draw = (want: RegExp | null) => lines.filter((m) => (want ? want.test(m[1]) : !/gx-s-(strong|deep)/.test(m[1]))).map((m) => shift(m[2], k, dx, dy)).join("");
+    const dots = (shade: string) => (spread ? "" : shapePath("disc", at(shade), 1));
+    out = { soft: dots("soft") + draw(/gx-s-deep/), strong: dots("strong") + draw(/gx-s-strong/), quiet: dots("quiet"), guide: draw(null), value: new Graph(g.recipe, rowsOf(g)).fact(g.recipe.mark)?.text ?? "" };
+    if (out.soft.length + out.strong.length + out.quiet.length + out.guide.length <= PLOT_LIMITS.sketchBytes) break;
+  }
+  return out;
+}
+
+/** The tile from its stored paths. No rows and no layout. A few marks are drawn large, hundreds stay fine. */
+export function sketchSvg(s: Sketch, label = ""): string {
+  const DOT = /M[-\d.]+ [-\d.]+h\.01/g, all = (s.soft + s.strong + s.quiet).match(DOT)?.length ?? 0, w = all <= 14 ? 6.4 : all <= 40 ? 4.2 : all <= 110 ? 3 : 2;
+  const shade = (n: "soft" | "strong" | "quiet") => {
+    const dots = s[n].match(DOT) ?? [], line = s[n].replace(DOT, ""), wide = n === "strong" && dots.length && dots.length <= 3 ? Math.max(6.4, w * 1.4) : n === "strong" ? w * 1.15 : w;
+    return (line ? `<path class="gx-m gx-dot gx-${n}" style="--w:1.3px" d="${line}"/>` : "") + (dots.length ? `<path class="gx-m gx-dot gx-${n}" style="--w:${Math.round(wide * 10) / 10}px" d="${dots.join("")}"/>` : "");
+  };
+  return `<svg class="gx" viewBox="0 0 ${BOX} ${BOX}" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>${shade("quiet")}${shade("soft")}${s.guide ? `<path class="gx-l" d="${s.guide}"/>` : ""}${shade("strong")}</svg>`;
+}
+
+/** Moves and shrinks a path made of M, L, H, V and their small letters. */
+function shift(d: string, k: number, dx: number, dy: number): string {
+  let out = "";
+  for (const [, c, rest] of d.matchAll(/([MLHVhvlz])([^MLHVhvlz]*)/g)) {
+    const n = (rest.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+    out += c + n.map((v, i) => { const x = c === "H" || ((c === "M" || c === "L") && i % 2 === 0), y = c === "V" || ((c === "M" || c === "L") && i % 2 === 1); return Math.round((v * k + (x ? dx : y ? dy : 0)) * 10) / 10; }).join(" ");
+  }
+  return out;
+}
