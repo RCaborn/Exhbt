@@ -121,7 +121,7 @@
   /* On a phone "Add a title" and the section's grip are at the right of that edge and the "+" is at its left: the one chip
      goes between them. On the narrowest, "Add a title" says "Title", so all four keep a thumb's room. */
   @media (max-width: 47.99rem) and (pointer: coarse) {
-    [data-editor="page"] .xe-frame > .xe-story-switch {
+    [data-editor="page"] .xe-frame[data-kind="flow"] > .xe-story-switch {
       right: auto;
       left: 4.75rem;
     }
