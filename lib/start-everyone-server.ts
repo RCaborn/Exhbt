@@ -19,8 +19,9 @@ export async function startFacts(): Promise<StartFacts> {
 }
 
 /**
- * Where the switch stands for everyone. Public pages ask this: on the live site it reads nothing of the request, so Home
- * is still made once and kept. Whether /build works in this browser is startOpen, in lib/start-switch-server.ts.
+ * Where the switch stands for everyone. Public pages ask this: on the live site it reads nothing of the request, so a page
+ * made once and kept, as the legal pages are, stays so. Whether /build works in this browser is startOpen, in
+ * lib/start-switch-server.ts.
  */
 export async function startForEveryone(): Promise<StartSwitch> {
   return startSwitchFor(await startFacts());
