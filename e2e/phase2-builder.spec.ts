@@ -65,6 +65,9 @@ test.describe("The profile rules, no browser", () => {
     expect(countWords(long)).toBeLessThanOrEqual(PROFILE_LIMITS.headlineWords);
     expect(bad("headline", long)).toBe(true);
     expect(bad("headline", long.slice(0, PROFILE_LIMITS.headlineChars))).toBe(false);
+    // Counted as the database counts: a bold letter pasted from LinkedIn is one character, though JavaScript calls it two.
+    expect(bad("headline", "𝗮".repeat(PROFILE_LIMITS.headlineChars))).toBe(false);
+    expect(bad("headline", "𝗮".repeat(PROFILE_LIMITS.headlineChars + 1))).toBe(true);
     const address = `amara.dev/${"a".repeat(PROFILE_LIMITS.linkChars - "https://amara.dev/".length)}`;
     expect(bad("website", address)).toBe(false);
     expect(bad("website", `${address}a`)).toBe(true);
