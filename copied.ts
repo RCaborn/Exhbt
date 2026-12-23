@@ -47,7 +47,7 @@ export function copied(raw: unknown, paper: Paper): Read {
 
   const q = shaped(a, miss); if (typeof q === "string") { miss("shape", q === "units" ? "The numbers for each thing are in two units." : "There are no names over the numbers."); ask.shape = q; return done(null); }
   const { kind, across, rows, values } = q, m = measured(a.measure), given = values.flat().filter(Boolean).length;
-  const words = [a.measure, a.title, a.finding].join(" "), T = new Tracer({ rows: rows.map((name, i) => ({ name, values: values[i]! })), across, measure: a.measure, shares: kind === "shares" }, paper.grids, paper.text, paper.facts, meanings(paper.grids, paper.text)), tr = T.all();
+  const words = [a.measure, a.title, a.finding].join(" "), T = new Tracer({ rows: rows.map((name, i) => ({ name, values: values[i]! })), across, measure: a.measure, shares: kind === "shares", mixed: kind === "cloud" }, paper.grids, paper.text, paper.facts, meanings(paper.grids, paper.text)), tr = T.all();
 
   // Each number as the source writes it.
   const lossy = (p?: Spot) => LOSSY.test(`${words} ${p ? [...p.heads, ...p.titles, ...T.sheets[p.g]!.place, p.block ?? ""].join(" ") : ""}`) || BRACKETS.test(paper.text);

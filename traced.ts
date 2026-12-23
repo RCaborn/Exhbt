@@ -1,6 +1,7 @@
 import { Names, speaksOf, wordsOf } from "./alike";
 import type { F } from "./facts";
 import { keyIn } from "./key";
+import { measured } from "./measure";
 import { figures, headingUnit, normaliseUnit, squash } from "./num";
 import type { Place } from "./plan";
 import type { Grid } from "./read";
@@ -15,7 +16,7 @@ import { cellNumbers, written, type Written } from "./written";
  * names round it. Its names are the row's and the one across, in either direction, so a table may be turned
  * round, and a table that knows neither can still say which line the other numbers stand on.
  */
-export type Asked = { rows: { name: string; values: (Written | null)[] }[]; across: string[]; measure: string; shares?: boolean };
+export type Asked = { rows: { name: string; values: (Written | null)[] }[]; across: string[]; measure: string; shares?: boolean; /** The names across are measures of their own, each with its unit. */ mixed?: boolean };
 /** How far the names round a number are the two names it was copied under, each from -1 to 1. Below nothing means another's. */
 type Fit = { row: number; across: number; all: number };
 export type Hit = {
@@ -42,6 +43,9 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Mat
 export const equal = (a: Written, b: Written): boolean => near(Math.abs(a.v), Math.abs(b.v)) || a.bare !== undefined && near(a.bare, b.v) || b.bare !== undefined && near(b.bare, a.v) || a.bare !== undefined && b.bare !== undefined && near(a.bare, b.bare);
 /** Two numbers of one kind: takings and takings, not takings and a count of days. */
 const comparable = (a: Written, b: Written): boolean => (a.unit ?? "") === (b.unit ?? "") && Math.abs(a.dp - b.dp) < 2;
+/** What sort of thing a unit measures. Money is never a time, and a share is never either. */
+const FAMILY: [string, RegExp][] = [["money", /^(?:[£$€](?:m|k|bn)?|p|pence)$/], ["share", /^%$/], ["time", /^(?:µs|ms|s|secs?|min|mins|h|hr|hrs|hours?|minutes?|seconds?|days?|weeks?|months?|years?)$/], ["heat", /^°\s?[CF]$/], ["length", /^(?:µm|mm|cm|m|km|miles?|ft)$/], ["mass", /^(?:mg|g|kg)$/], ["force", /^(?:N|kN)$/], ["stress", /^(?:Pa|kPa|MPa|GPa|N\/mm2|N\/mm²)$/], ["sound", /^dB/], ["volume", /^(?:ml|l|cl)$/]];
+const family = (u?: string): string | null => { if (!u) return null; const n = normaliseUnit(u); return FAMILY.find(([, re]) => re.test(n))?.[0] ?? null; };
 /** A longer number that rounds to the copied one, or the fraction a percentage was made from. */
 function looseEqual(a: Written, b: Written): boolean {
   const v = Math.abs(a.v), w = Math.abs(b.v), half = 0.5 * 10 ** -a.dp; if (b.dp > a.dp && figures(a.text) >= 2 && Math.abs(v - w) <= half * (1 + 1e-6)) return true;
@@ -76,16 +80,22 @@ export class Tracer {
   private readonly rowDim: boolean; private readonly acrossDim: boolean; private readonly dims: number;
   /** The names across are two times, the earlier first. */
   private readonly inTime: boolean;
+  /** What sort of unit the measure has, when it has one. */
+  private readonly sort: string | null;
   constructor(readonly q: Asked, grids: Grid[], text: string, private readonly facts: F[], also = meanings(grids, text)) {
     this.rowNames = q.rows.map((r) => r.name); this.sheets = grids.map((g, i) => new Sheet(g, i, [this.rowNames, q.across]));
     // "p75" is 0.75 in a notebook's own print.
     if ([...this.rowNames, ...q.across].some((n) => /^p\s?\d{1,2}\b|percentile/i.test(n))) { also = new Map(also); for (const g of grids) for (const r of g.cells) for (const c of r) if (/^0?\.\d{1,3}$/.test(c.trim())) { const p = String(Math.round(Number(c) * 1000) / 10); also.set(squash(c).toLowerCase(), [`p${p}`, `${p}th percentile`]); } }
     // The rows of a table are read as a table.
-    this.told = sentences(text).filter((s) => !/\S\s*\|\s*\S.*\|/.test(s.text)).map((s, i, all) => ({ s, w: written(s.text), round: [...[1, 2, 3].flatMap((k) => (all[i - k] && all[i - k]!.under === s.under ? [all[i - k]!.text] : [])), s.under] }));
-    const lines = text.split(/\r?\n/).map(squash).filter(Boolean); lines.forEach((l, i) => { if (l.length > 24) return; const w = cellNumbers(l); if (w.length) this.lone.push({ w: w[0]!, text: l, above: lines.slice(Math.max(0, i - 14), i).reverse().filter((x) => x.length < 60) }); });
+    this.told = sentences(text).filter((s) => !/\S\s*\|\s*\S.*\|/.test(s.text) && !flat(s.text)).map((s, i, all) => ({ s, w: written(s.text), round: [...[1, 2, 3].flatMap((k) => (all[i - k] && all[i - k]!.under === s.under ? [all[i - k]!.text] : [])), s.under] }));
+    const lines = text.split(/\r?\n/).map(squash).filter(Boolean), held = grids.filter((g) => g.inText).map((g) => new Set(g.cells.flatMap((r) => r.map((c) => squash(c).toLowerCase()))));
+    // The reader made a table of these lines already, and its headings say more.
+    const read = (l: string, i: number) => held.some((h) => h.has(l.toLowerCase()) && [1, 2, 3].filter((k) => lines[i - k] && h.has(lines[i - k]!.toLowerCase())).length >= 2);
+    lines.forEach((l, i) => { if (l.length > 24) return; const w = cellNumbers(l); if (w.length && !read(l, i)) this.lone.push({ w: w[0]!, text: l, above: lines.slice(Math.max(0, i - 14), i).reverse().filter((x) => x.length < 60) }); });
     // "n" at the head of a column of wholes.
-    if (q.shares && q.across[1]) { also = new Map(also); for (const k of ["n", "total", "out of", "all", "base", "sample", "count"]) also.set(k, [...(also.get(k) ?? []), q.across[1]]); }
+    if (q.shares && q.across[1]) { also = new Map(also); for (const k of ["n", "total", "out of", "all", "base", "sample"]) also.set(k, [...(also.get(k) ?? []), q.across[1]]); }
     const wholes = q.shares ? q.rows.map((r) => r.values[1]) : []; this.oneWhole = wholes.length > 1 && wholes.every((w) => !!w && !!wholes[0] && near(w.v, wholes[0].v)); this.addsUp = this.oneWhole && near(q.rows.reduce((a, r) => a + (r.values[0]?.v ?? NaN), 0), wholes[0]!.v);
+    const m = measured(q.measure); this.sort = q.shares || q.mixed ? null : family(m.unit ?? m.tail?.split(" ")[0]);
     this.rowDim = q.rows.length > 1; this.acrossDim = q.across.length > 1; this.dims = (this.rowDim ? 1 : 0) + (this.acrossDim ? 1 : 0) || 1;
     const [a, b] = q.across.map((x) => whenOf(x)); this.inTime = q.across.length === 2 && (!!a && !!b && a.at < b.at || /\b(?:before|pre|first|old|start|baseline|original|without)\b/i.test(q.across[0]!) && /\b(?:after|post|final|last|new|end|follow.?up|with)\b/i.test(q.across[1]!));
     const above = [...new Set(this.lone.flatMap((l) => l.above))]; this.loneRow = new Names(this.rowNames, above, also); this.loneAcross = new Names(q.across, above, also);
@@ -126,11 +136,13 @@ export class Tracer {
   about(p: Spot): number { const n = this.byMeasure[p.g]!; return Math.max(n.of(p.heads)[0]!, p.side.length ? n.of(p.side.slice(0, 1))[0]! * 0.8 : 0, p.titles.length ? n.of(p.titles)[0]! * 0.6 : 0); }
   private placeOf(p: Spot): Place { const g = this.sheets[p.g]!.g; return { file: g.from.file, ...(g.from.part ? { part: g.from.part } : {}), row: g.at[p.r]!, col: p.c + 1 }; }
 
+  /** A number in a unit of another sort than the measure's: 94% isn't a time. */
+  private foreign(w: Written, p?: Spot): boolean { if (!this.sort) return false; const f = family(w.unit) ?? (p?.heads[0] && !/\d/.test(p.heads[0]) ? family(/[([]([^()[\]]{1,8})[)\]]\s*$/.exec(p.heads[0])?.[1]) : null); return !!f && f !== this.sort; }
   /** Every place in the tables that holds the number. */
   inTables(v: Written, i: number, j: number, loose = false): Hit[] {
     const out: Hit[] = [];
     for (const s of this.sheets) for (const p of s.spots) {
-      const w = p.w.find((q) => (loose ? looseEqual(v, q) : equal(v, q))); if (!w) continue;
+      const w = p.w.find((q) => (loose ? looseEqual(v, q) : equal(v, q))); if (!w || this.foreign(w, p)) continue;
       const fit = this.fit(p, i, j); let not: Spot | undefined, top = fit.all + 0.25;
       for (const l of [s.row(p), s.col(p)]) for (const q of l) { if (q === p || q.index || !comparable(q.w[0]!, w)) continue; const f = this.fit(q, i, j).all; if (f > top && !q.w.some((x) => equal(v, x))) { top = f; not = q; } }
       out.push({ fit, w, spot: p, place: this.placeOf(p), ...(not ? { not } : {}), ...(loose ? { loose } : {}) });
@@ -154,8 +166,10 @@ export class Tracer {
     if (there.length === 1) return there[0]!.x === i ? 0.8 : -0.4;
     // As many names as numbers of its kind: the first number is the first name's, and so on. An aside in brackets isn't one of them.
     const role = (q: number) => (this.q.shares ? partOf(low, t.w, q) : null), mine = role(k), inside = (q: Written) => (low.slice(0, q.at).match(/\(/g) ?? []).length > (low.slice(0, q.at).match(/\)/g) ?? []).length;
-    const like = t.w.filter((q, y) => (mine ? role(y) === mine : sameKind(q, w)) && (inside(w) || !inside(q)) && !names.some((n) => wordsOf(n).some((z) => z.n === q.v && !z.small)));
-    if (like.length === there.length && new Set(there.map((q) => q.at)).size === there.length) return there[like.indexOf(w)]?.x === i ? 1 : -1;
+    // Both ends of a change, "from 60% to 69%", are one name's.
+    const ends = names === this.rowNames && this.acrossDim && !this.q.shares, first = ends && fromTo(low, t.w, k) === 2 ? t.w[k - 1]! : w;
+    const like = t.w.filter((q, y) => (mine ? role(y) === mine : sameKind(q, w)) && (inside(w) || !inside(q)) && !(ends && fromTo(low, t.w, y) === 2) && !names.some((n) => wordsOf(n).some((z) => z.n === q.v && !z.small)));
+    if (like.length === there.length && new Set(there.map((q) => q.at)).size === there.length) return there[like.indexOf(first)]?.x === i ? 1 : -1;
     // The nearest name in its own part of the sentence.
     const cut = (a: number, b: number) => /[;,.]|\b(?:and|but|while|against|compared|versus|than|whereas)\b/.test(low.slice(Math.min(a, b), Math.max(a, b))), close = there.filter((q) => !cut(q.at, w.at)); if (close.length === 1) return close[0]!.x === i ? 0.9 : -0.6;
     return there.some((q) => q.x === i) ? 0.45 : -0.2;
@@ -178,11 +192,12 @@ export class Tracer {
   /** The number must be written there at least as finely as it was copied: "three" isn't 3.0. */
   private readonly inIt = (v: Written, w: Written, t: Told) => equal(v, w) && w.dp >= v.dp && !NOT_A_NUMBER.test(t.s.text.slice(0, w.at));
   inWords(v: Written, i: number, j: number): Hit[] {
-    const out: Hit[] = [];
-    for (const t of this.told) t.w.forEach((w, k) => { if (this.inIt(v, w, t)) out.push({ fit: this.inSentence(t, k, i, j, v), w, place: { file: "", quote: t.s.text.length > 160 ? `${t.s.text.slice(0, 159)}…` : t.s.text } }); });
+    // "Gaps of 2, 4 and 8 mm" names the 2 mm row and gives it no number.
+    const out: Hit[] = [], named = [this.q.rows[i]!.name, ...(this.acrossDim ? [this.q.across[j]!] : [])].flatMap((n) => wordsOf(n)).flatMap((x) => (x.n !== undefined && !x.code ? [x.n] : [])), itself = named.some((n) => near(n, Math.abs(v.v)));
+    for (const t of this.told) t.w.forEach((w, k) => { if (this.inIt(v, w, t) && !this.foreign(w) && !(itself && t.w.filter((q) => equal(q, w)).length < 2)) out.push({ fit: this.inSentence(t, k, i, j, v), w, place: { file: "", quote: t.s.text.length > 160 ? `${t.s.text.slice(0, 159)}…` : t.s.text } }); });
     // A table typed one cell to a line, that the reader made no table of.
     for (const l of this.lone) {
-      if (!equal(v, l.w)) continue; const one = (n: Names, k: number) => { for (const a of l.above) { const m = n.of([a]), top = Math.max(...m); if (top >= 0.75) return m[k]! >= top - 0.05 ? 0.7 : -0.5; } return 0; };
+      if (!equal(v, l.w) || this.foreign(l.w)) continue; const one = (n: Names, k: number) => { for (const a of l.above) { const m = n.of([a]), top = Math.max(...m); if (top >= 0.75) return m[k]! >= top - 0.05 ? 0.7 : -0.5; } return 0; };
       const row = this.rowDim ? one(this.loneRow, i) : 0, across = this.acrossDim ? one(this.loneAcross, j) : 0; out.push({ fit: { row, across, all: (row + across) / this.dims }, w: l.w, place: { file: "", quote: l.text } });
     }
     return out;
@@ -222,37 +237,65 @@ export class Tracer {
       for (const c of cells) setLines(c, best.get(c)!.map((h) => (h ? [h] : [])));
     }
     rows.forEach((r, i) => { this.found[i] = r.values.map((_, j) => { const c = cells.find((q) => q.i === i && q.j === j); return c ? best.get(c)! : []; }); });
-    const traits = (p: Spot): string[] => [`c${p.c}`, `r${p.r}`, `h${p.heads[0] ?? ""}`, `s${p.side[0] ?? ""}`, `t${p.block ?? p.titles[0] ?? ""}`];
+    /** A column that counts the rows holds a copied number only when the answer is about that column: places in a race. */
+    const counts = (h: Hit, j: number): boolean => { const l = cells.filter((o) => o.j === j); return l.filter((o) => o.hits.some((x) => x.spot!.g === h.spot!.g && x.spot!.c === h.spot!.c && mine(x))).length > l.length / 2; };
+    const traits = (p: Spot): string[] => [`c${p.c}`, `r${p.r}`, `h${p.heads[0] ?? ""}`, `s${p.side[0] ?? ""}`, `t${p.block ?? p.titles[0] ?? ""}`, `k${p.sum ? "sum" : "one"}`];
     /** What the rest of a row, or of a column, has in common in a table. */
-    const common = (l: C[], g: number): string[] => { const n = new Map<string, number>(); for (const o of l) { const b = best.get(o)![g]; if (b && !b.not) for (const t of traits(b.spot!)) n.set(t, (n.get(t) ?? 0) + 1); } const need = Math.max(1, Math.ceil(l.length * 0.6)); return [...n].filter(([t, k]) => k >= need && t.length > 1).map(([t]) => t); };
+    const common = (l: C[], g: number, part = 0.6): string[] => { const n = new Map<string, number>(); for (const o of l) { const b = best.get(o)![g]; if (b && !b.not && b.fit.all >= 0) for (const t of traits(b.spot!)) n.set(t, (n.get(t) ?? 0) + 1); } const need = Math.max(1, Math.ceil(l.length * part)); return [...n].filter(([t, k]) => k >= need && t.length > 1).map(([t]) => t); };
     const out: Trace[][] = rows.map((r) => r.values.map(() => ({ is: "unsure" as const }))), most = (l: Hit[]) => l.reduce<Hit | undefined>((a, b) => (!a || b.fit.all > a.fit.all ? b : a), undefined), mine = (h: Hit) => h.fit.row >= 0 && h.fit.across >= 0;
+    /** Whether a cell with these traits stands on the line that others share: their column or their row, or their heading in another block. */
+    const onLine = (common: string[], t: string[]): boolean => { const l = common.filter((x) => /^[cr]\d/.test(x)), k = common.find((x) => x[0] === "k"); return common.length > 0 && (l.length ? l.some((x) => t.includes(x)) && (!k || t.includes(k)) : common.every((x) => t.includes(x))); };
+    /** Whether a cell is the place of another number of the same row already. */
+    const taken = (p: Spot, c: C, g: number): boolean => cells.some((o) => { const b = o !== c && o.i === c.i ? best.get(o)![g] : undefined; return b?.spot === p && b.fit.all >= 0.4; });
+    /** Two numbers from two columns, and nothing says which column is meant. */
+    const torn = new Set<C>();
     for (const c of cells) {
       const mates = matesOf.get(c)!, kin = kinOf.get(c)!, T = (t: Trace) => { out[c.i]![c.j] = t; };
-      let own: Hit | undefined, score = -1, line: Hit | undefined, minus = 0, there: Spot | undefined, wrong: Hit | undefined;
-      const accuse = (p: Spot, f: number, h?: Hit) => { if (f > minus) { minus = f; there = p; wrong = h; } };
+      let own: Hit | undefined, score = -1, line: Hit | undefined, minus = 0, there: Spot | undefined, wrong: Hit | undefined, astray = false, backed = 0;
+      const accuse = (p: Spot, f: number, h?: Hit, n = 0) => { if (f > minus + 0.005 || f > minus - 0.005 && n > backed) { minus = f; there = p; wrong = h; backed = n; } };
       for (const [g, s] of this.sheets.entries()) {
         // It knows this column only if the rest of the column is in it.
         const peers = mates.length ? mates : kin; if (!trusted[g] || peers.filter((o) => inG.get(o)![g]!.length).length < peers.length * 0.5) continue; const here = inG.get(c)![g]!, down = common(mates, g), along = common(kin, g);
         // One whole for every part is the total of their line.
         if (this.q.shares && c.j === 1 && this.oneWhole) { const parts = cells.flatMap((o) => (o.j === 0 && best.get(o)![g] ? [best.get(o)![g]!.spot!] : [])), t = here.find((h) => (this.addsUp || h.spot!.sum) && parts.length > 0 && (parts.every((p) => p.c === h.spot!.c) || parts.every((p) => p.r === h.spot!.r))); if (t) { own = { ...t, fit: { row: 1, across: 1, all: 1 } }; score = 2; continue; } }
         // Where the rest of its row and the rest of its column cross.
-        const both = [...down, ...along], cross = kin.length > 1 && mates.length > 1 && down.length && along.length ? s.spots.filter((p) => { const t = traits(p); return both.every((x) => t.includes(x)); }) : [], home = here.find((h) => cross.includes(h.spot!));
+        const lineOf = (l: string[], k: string) => { const x = l.find((q) => q[0] === k && /^[cr]\d/.test(q)); return x ? Number(x.slice(1)) : -1; };
+        let cross = kin.length > 0 && mates.length > 0 && kin.length + mates.length > 2 ? [s.spot(lineOf(along, "r"), lineOf(down, "c")), s.spot(lineOf(down, "r"), lineOf(along, "c"))].filter((p, k, l): p is Spot => !!p && l.indexOf(p) === k) : [];
+        if (cross.length > 1) { const f = cross.map((p) => this.fit(p, c.i, c.j).all), top = Math.max(...f); cross = f.filter((x) => x > top - 0.2).length === 1 ? [cross[f.indexOf(top)]!] : []; }
+        const home = here.find((h) => cross.includes(h.spot!));
         for (const h of here) {
-          const t = traits(h.spot!), on = down.length > 0 && down.every((x) => t.includes(x)) || along.length > 0 && along.every((x) => t.includes(x)), f = h.fit.all + (h === home ? 0.6 : on ? 0.1 : 0);
+          const t = traits(h.spot!), /* the rest of its column says which column, and the rest of its row which row */ on = down.length + along.length > 0 && (!down.length || onLine(down, t)) && (!along.length || onLine(along, t)), f = h.fit.all + (h === home ? 0.6 : on ? 0.1 : 0);
           if (h.not && h !== home) { const e = this.fit(h.not, c.i, c.j).all; accuse(h.not, e, h); continue; }
-          if (f > score) { score = f; own = h; } if (h === home || on && mine(h)) line ??= h;
+          if (f > score) { score = f; own = h; astray = h !== home && (!on || cross.length === 1); } if (h === home || on && mine(h)) line ??= h;
         }
         if (home) continue;
-        if (cross.length === 1) accuse(cross[0]!, Math.max(0.7, this.fit(cross[0]!, c.i, c.j).all), here[0]);
+        if (cross.length === 1 && !taken(cross[0]!, c, g)) accuse(cross[0]!, Math.max(kin.length > 1 && mates.length > 1 || kin.length > 2 ? 0.7 : 0.55, this.fit(cross[0]!, c.i, c.j).all), here[0], kin.length + mates.length);
         // The rest of its column says which line, its own name says where on it, and another number is there.
-        for (const x of (mates.length ? down : along).filter((q) => /^[cr]/.test(q))) { const l = x[0] === "c" ? s.spots.filter((p) => p.c === Number(x.slice(1))) : s.spots.filter((p) => p.r === Number(x.slice(1))), f = l.map((p) => this.fit(p, c.i, c.j).all), top = Math.max(0, ...f), at = l.filter((_, k) => f[k]! >= top - 0.02); if (top >= 0.6 && at.length === 1 && !at[0]!.w.some((w) => equal(c.v, w)) && comparable(at[0]!.w[0]!, { ...c.v, unit: at[0]!.w[0]!.unit })) accuse(at[0]!, top, here[0]); }
+        const rest = [...mates, ...kin, ...cells.filter((o) => o.i !== c.i && o.j !== c.j)], whole = mates.length && kin.length && rest.length > 2 ? common(rest, g) : [];
+        const which = mates.length ? down : along;
+        for (const x of new Set([...which, ...whole].filter((q) => /^[cr]/.test(q)))) {
+          // The averages in a sheet, or the readings they were made from, whichever the others are.
+          const on = (p: Spot) => (x[0] === "c" ? p.c : p.r) === Number(x.slice(1)), sort = (which.includes(x) ? which : whole).find((q) => q[0] === "k"), l = s.spots.filter((p) => on(p) && (!sort || traits(p).includes(sort))), f = l.map((p) => this.fit(p, c.i, c.j).all), top = Math.max(0, ...f), at = l.filter((_, k) => f[k]! >= top - 0.02);
+          if (top >= 0.6 && at.length === 1 && !at[0]!.w.some((w) => equal(c.v, w)) && !taken(at[0]!, c, g)) accuse(at[0]!, top, here[0], rest.filter((o) => { const b = best.get(o)![g]; return !!b && on(b.spot!); }).length);
+        }
+        // Two numbers in all, under two headings of one table: the measure says which heading is meant.
+        if (rest.length === 1 && own?.spot?.g === g) {
+          const p = own.spot, o = best.get(rest[0]!)![g]?.spot, at = o && o.c !== p.c && o.r !== p.r ? [s.spot(p.r, o.c), s.spot(o.r, p.c)].filter((q): q is Spot => !!q && !q.w.some((w) => equal(c.v, w)) && this.fit(q, c.i, c.j).all >= own!.fit.all - 0.05) : [];
+          if (at.length === 1) { const d = this.about(at[0]!) - this.about(p); if (d >= 0.25) accuse(at[0]!, own.fit.all + 0.2, own, 2); else if (d > -0.25) torn.add(c); }
+        }
       }
-      const said = most(c.words), fact = most(c.facts), other = most(c.hits.filter((h) => !h.not && h !== own));
-      if (own && own.fit.all >= 0.4 && score >= minus - 0.1 || own && line === own && score >= 0.4 && !there) { const { not: _, ...h } = own; T({ is: "placed", hit: h }); continue; }
+      // Its own name twice over: once on the line all the others stand on, where there is another number, and once off it.
+      const near2 = mates.length ? mates : kin, held = (g: number) => near2.filter((o) => inG.get(o)![g]!.length).length / near2.length;
+      const strict = !!there && !!own?.spot && (astray && backed > 1 || held(own.spot.g) < held(there.g) - 0.2);
+      const said = most(c.words), fact = most(c.facts), other = most(c.hits.filter((h) => !h.not && h !== own && (!h.spot!.index || counts(h, c.j))));
+      if (own && own.fit.all >= 0.4 && score >= minus + (strict ? 0.15 : -0.1) || own && line === own && score >= 0.4 && !there) {
+        // Its names say little and only its line speaks for it, so a sentence that gives this row another number outranks it.
+        const { not: _, ...h } = own, weak = own.fit.all < 0.4, theirs = weak ? this.ownInWords(c.v, c.i, c.j) : undefined; T(theirs ? { is: "swap", hit: h, there: theirs } : { is: torn.has(c) ? "unsure" : weak ? "line" : "placed", hit: h }); continue;
+      }
       if (there && minus >= 0.5) {
         // The write-up may give a number the table doesn't: only when it says so in as many words.
-        if (said && said.fit.all >= 0.9 && (c.v.unit || c.v.dp > 0 || Math.abs(c.v.v) >= 100)) { T({ is: "placed", hit: said, there: there.w[0]! }); continue; }
-        T({ is: wrong || c.hits.length || said ? "swap" : "nowhere", ...(wrong ? { hit: wrong } : {}), ...(wrong?.spot ? { under: differs(wrong.spot, there) } : {}), there: there.w[0]!, ...(minus >= 0.7 ? { own: there } : {}) }); continue;
+        if (said && said.fit.all >= 0.9 && (c.v.unit || c.v.dp > 0 || Math.abs(c.v.v) >= 100) && !c.hits.some((h) => h.fit.row >= 0.5 || h.fit.across >= 0.5)) { T({ is: "placed", hit: said, there: there.w[0]! }); continue; }
+        T({ is: wrong || c.hits.length || said ? "swap" : "nowhere", ...(wrong ? { hit: wrong } : {}), ...(wrong?.spot ? { under: differs(wrong.spot, there) } : {}), there: there.w[0]!, ...(minus >= 0.7 && !(this.q.shares && best.get(cells.find((o) => o.i === c.i && o.j !== c.j)!)?.[there.g]?.spot === there) ? { own: there } : {}) }); continue;
       }
       const top = most([own, said, fact, other].filter((h): h is Hit => !!h)), fine = most([own, said, fact, other].filter((h): h is Hit => !!h && mine(h))); if (fine && fine.fit.all >= (!fine.spot && this.chance(c.v) ? 0.6 : 0.4)) { T({ is: "placed", hit: fine }); continue; }
       // Found only beside another's name, while its own has a number of its own.
@@ -263,13 +306,25 @@ export class Tracer {
     }
     // A part is never more than its whole.
     if (this.q.shares) for (const [i, r] of rows.entries()) { const [p, w] = r.values; if (p && w && p.v > w.v + 1e-9) { out[i]![0] = { is: "swap", ...(out[i]![0]!.hit ? { hit: out[i]![0]!.hit! } : {}), there: w }; out[i]![1] = { is: "swap", ...(out[i]![1]!.hit ? { hit: out[i]![1]!.hit! } : {}), there: p }; } }
+    // A whole stands on the line of its part.
+    if (this.q.shares) for (const [i] of rows.entries()) { const p = out[i]![0]!.hit?.spot, t = out[i]![1], w = t?.hit?.spot; if (t && t.is !== "swap" && p && w && p.g === w.g && p.r !== w.r && p.c !== w.c && out[i]![0]!.is === "placed") out[i]![1] = { is: "swap", hit: t.hit!, under: differs(w, p) }; }
+    // One cell is the row's whose name it is, not a second row's with a word of it.
+    for (const c of cells) { const t = out[c.i]![c.j]!, h = t.hit; if (t.is === "placed" && h?.spot && cells.some((o) => { const q = o.i !== c.i && o.j === c.j ? out[o.i]![o.j]! : null; return q?.is === "placed" && q.hit?.spot === h.spot && q.hit!.fit.row >= h.fit.row + 0.2; })) out[c.i]![c.j] = { is: "swap", hit: h, under: h.spot.side.find((x) => x) ?? h.spot.heads[0] ?? "" }; }
     // The very same place can't be two rows' own.
     for (const c of cells) { const t = out[c.i]![c.j]!, h = t.hit; if (t.is !== "unsure" || !h || h.fit.row >= 0) continue; if (cells.some((o) => { const q = o !== c && o.j === c.j && equal(o.v, c.v) ? out[o.i]![o.j]! : null; return !!q?.hit && q.is === "placed" && (h.spot ? q.hit.spot === h.spot : q.hit.place.quote === h.place.quote && q.hit.w.at === h.w.at); })) t.is = "swap"; }
+    // All the others are written with £ and this one isn't, or the write-up gives these names another number: the person looks.
+    for (const c of cells) {
+      const t = out[c.i]![c.j]!, h = t.hit; if (t.is !== "placed" || !h || h.loose) continue; const l = cells.flatMap((o) => { const q = o !== c ? out[o.i]![o.j]! : null; return q?.is === "placed" && q.hit && (!h.spot || q.hit.spot?.g === h.spot.g) ? [q.hit.w] : []; });
+      const bare = !this.q.shares && !this.q.mixed && l.length > 1 && !h.w.unit && !!l[0]!.unit && l.every((w) => w.unit === l[0]!.unit) && (!!h.spot || l.every((w) => w.dp !== h.w.dp));
+      if (bare || h.spot && !trusted[h.spot.g] && this.ownInWords(c.v, c.i, c.j)) t.is = "unsure";
+    }
     // Every other number is where it belongs, so one that is only found in the text can be nobody else's.
     const loose = cells.filter((c) => out[c.i]![c.j]!.is === "unsure"); if (loose.length === 1 && cells.length > 1) { const [c] = loose, t = out[c!.i]![c!.j]!, u = headingUnit(this.q.measure).unit ?? this.q.measure.split(/[,(]/).slice(-1)[0]!.trim(); if (t.hit?.place.quote && mine(t.hit) && ((t.hit.w.unit ?? "") !== "" && normaliseUnit(t.hit.w.unit!) === normaliseUnit(u) || speaksOf(t.hit.place.quote, this.q.measure) >= 0.4)) t.is = "line"; }
     return out;
   }
 }
+/** A table that ran together into one line: as many numbers as words. */
+function flat(s: string): boolean { const w = s.split(/\s+/), n = w.filter((x) => /^[(£$€+\u2212-]*\d[\d,.]*%?\)?$/.test(x)).length; return n >= 8 && n >= w.length * 0.4; }
 /** The label that tells one cell from another on the same line. */
 function differs(a: Spot, b: Spot): string { const l = (p: Spot) => [...p.side, ...p.heads, ...(p.block ? [p.block] : []), ...p.titles], B = new Set(l(b)); return l(a).find((x) => !B.has(x)) ?? l(a)[0] ?? ""; }
 /** "Figure 3", "Table 2", "section 4", "page 6". */
