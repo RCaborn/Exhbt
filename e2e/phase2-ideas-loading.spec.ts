@@ -37,7 +37,7 @@ const listen = (page: Page) =>
   page.evaluate(() => {
     const heard: string[] = ((window as unknown as { __heard: string[] }).__heard = []);
     const which = '.sr-only[aria-live="polite"]:not([role])';
-    const now = () => document.querySelector(`main ${which}`)?.textContent;
+    const now = () => document.querySelector(`#main ${which}`)?.textContent;
     const hear = (words: string | null | undefined) => words != null && words !== heard.at(-1) && heard.push(words);
     hear(now());
     new MutationObserver((changes) => {

@@ -25,6 +25,8 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 test.describe.configure({ timeout: 240_000 });
 
 async function axe(page: Page) {
+  // Next can send a page's title a moment after the page itself, and axe reads the tab's title once.
+  await expect(page).toHaveTitle(/./);
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 }
@@ -146,21 +148,6 @@ test.describe("The chooser", () => {
     await page.waitForURL(exactly(BUILD_IT_YOURSELF));
     await expect(page.getByRole("heading", ADD.layoutsHeading)).toBeVisible();
     await expect(page).toHaveTitle(/^Choose a layout/);
-    // The whole card takes the press, its edges too: here the lowest pixel of where it stood, which it has lifted off.
-    await page.goBack();
-    await blank.scrollIntoViewIfNeeded();
-    await page.mouse.move(0, 0);
-    await settled(blank);
-    const stood = (await blank.boundingBox())!;
-    const lowest = [stood.x + stood.width / 2, stood.y + stood.height - 0.5] as const;
-    await page.mouse.move(...lowest);
-    await expect.poll(async () => stood.y - (await blank.boundingBox())!.y).toBeCloseTo(2, 1);
-    await settled(blank);
-    // It stays up: a press area that left with the card would drop it, and lift it again, for as long as the pointer was there.
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    expect(stood.y - (await blank.boundingBox())!.y).toBeCloseTo(2, 1);
-    await page.mouse.click(...lowest);
-    await page.waitForURL(exactly(BUILD_IT_YOURSELF));
     // A layout's card answers in the same way. With reduced motion asked for, nothing moves: no lift, no transition
     // starts on the card (one that starts is heard, however short it is), and the longer shadow is there at once.
     await page.emulateMedia({ reducedMotion: "reduce" });

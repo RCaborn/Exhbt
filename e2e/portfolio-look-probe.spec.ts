@@ -12,13 +12,14 @@ for (const how of ["press", "again at 700", "from code", "job links first", "no 
       const w = window as never as { seen: string[] };
       const seen: string[] = (w.seen = []);
       const what = (el: Element | null) => (el ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}.${String((el as HTMLElement).className ?? "").split(" ").slice(0, 2).join(".")}` : "none");
+      const said = (a: unknown[]) => a.map((x) => (x && typeof x === "object" ? Object.entries(x).map(([k, v]) => `${k}:${v instanceof Element ? what(v) : String(v)}`).join(",") : String(x))).join("|");
       const doc = () => `y ${window.scrollY} tall ${document.documentElement.scrollHeight} home ${Math.round(document.querySelector(home)!.getBoundingClientRect().top)}`;
       const wrap = (o: object, k: string) => {
         const was = (o as Record<string, (...a: unknown[]) => unknown>)[k]!;
         (o as Record<string, unknown>)[k] = function (this: unknown, ...a: unknown[]) {
           const b = doc();
           const r = was.apply(this, a);
-          seen.push(`${k} on ${this instanceof Element ? what(this) : "window"} ${JSON.stringify(a)} ${b} -> ${doc()} ${new Error().stack!.split("\n").slice(2, 6).map((l) => l.trim().replace(/webpack-internal:\/\/\/\(app-pages-browser\)\//, "").slice(0, 110)).join(" < ")}`);
+          seen.push(`${k} on ${this instanceof Element ? what(this) : "window"} ${said(a)} ${b} -> ${doc()} ${new Error().stack!.split("\n").slice(2, 6).map((l) => l.trim().replace(/webpack-internal:\/\/\/\(app-pages-browser\)\//, "").slice(0, 110)).join(" < ")}`);
           return r;
         };
       };
@@ -33,6 +34,13 @@ for (const how of ["press", "again at 700", "from code", "job links first", "no 
         for (const e of l.getEntries() as (PerformanceEntry & { value: number; sources: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[] })[])
           seen.push(`SHIFT ${e.value.toFixed(3)} ${e.sources.slice(0, 4).map((s) => `${s.node instanceof Element ? what(s.node) : s.node?.nodeName} ${Math.round(s.previousRect.top)}->${Math.round(s.currentRect.top)}`).join("; ")}`);
       }).observe({ type: "layout-shift" });
+      document.addEventListener("focusin", (e) => {
+        const el = e.target as HTMLElement;
+        const r = el.getBoundingClientRect();
+        const up: string[] = [];
+        for (let n: HTMLElement | null = el; n && up.length < 7; n = n.parentElement) { const s = getComputedStyle(n); const b = n.getBoundingClientRect(); up.push(`${what(n)} ${s.position} ${Math.round(b.top)}+${Math.round(b.height)}`); }
+        seen.push(`focusin ${what(el)} top ${Math.round(r.top)} high ${Math.round(r.height)} ${doc()} inside: ${up.join(" < ")}`);
+      });
       let last = "";
       const look = () => {
         const now = doc();
