@@ -276,7 +276,7 @@ function YourLinks(): ReactNode {
     const b = button.getBoundingClientRect();
     if (b.width === 0) return;
     const bar = size === "md" ? 44 : 36;
-    const next = placeLinks(section, tool, { w: b.width, h: b.height }, bar) ?? { x: section.getBoundingClientRect().width - b.width, y: bar + 16 };
+    const next = placeLinks(section, tool, { w: b.width, h: b.height }, bar);
     setAt((now) => (now && Math.abs(now.x - next.x) < 0.5 && Math.abs(now.y - next.y) < 0.5 ? now : next));
   }, [size]);
   useReplace(span, place, [themeId], [profile]);

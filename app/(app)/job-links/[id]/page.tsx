@@ -189,7 +189,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
                               </option>
                             ))}
                           </select>
-                          <Button type="submit" size="sm" label={`Swap ${t}`}>
+                          <Button type="submit" size="sm" label={`Swap ${t}`} className="shrink-0">
                             Swap
                           </Button>
                         </form>
@@ -211,7 +211,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
                     </option>
                   ))}
                 </select>
-                <Button type="submit" size="sm">
+                <Button type="submit" size="sm" className="shrink-0">
                   Add
                 </Button>
               </form>

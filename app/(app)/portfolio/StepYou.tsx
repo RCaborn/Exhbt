@@ -59,7 +59,7 @@ export function StepYou({
       readOnly={!ready}
       aria-invalid={problems[key] ? true : undefined}
       aria-describedby={more ? `${more} you-${key}-error` : `you-${key}-error`}
-      className="field"
+      className="field text-ellipsis"
       {...extra}
     />
   );
