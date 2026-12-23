@@ -105,6 +105,10 @@ export function losses(raw: RawTable, rows: string[][], said: Sentence[]): boole
 /** How many cells may be odd before a column is words and not numbers: one in five, or one bad cell among a few. The first column is held to the first of these, since "1, 2, Control" are names. */
 const mostly = (ok: number, full: number, c0: boolean) => ok >= full * 0.8 || (!c0 && ((full - ok === 1 && ok >= 2) || (ok >= 6 && ok >= full * 0.7)));
 
+/** "<2" in a column of numbers: a reading that is only known to be under something. It has no place of its own on a scale. */
+export function bound(c: string): { way: "less" | "more"; than: string } | null {
+  const q = /^\s*(?:([<\u2264]|less than|under|below|fewer than)|([>\u2265]|more than|over|above))\s*([\u2212-]?\d[\d,]*(?:\.\d+)?)\s*\S{0,6}\s*$/i.exec(c); return q ? { way: q[1] ? "less" : "more", than: q[3]! } : null;
+}
 function typed(name: string, heading: string, cells: string[], comma: boolean, notes: string[], c0 = false, loss = false): Col {
   const n = cells.length, h = headingUnit(squash(heading)), base = { name, short: h.short, unit: h.unit, raw: cells, dp: 0, gaps: 0 };
   const full = cells.filter((c) => !isGap(c)).length;
@@ -128,14 +132,15 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   const tails = new Map<string, number>();
   for (const p of parsed) if (p?.tail && /^[a-z]/i.test(p.tail)) tails.set(p.tail.toLowerCase(), (tails.get(p.tail.toLowerCase()) ?? 0) + 1);
   const wordy = [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5; // "7 d", "28 days": names of sets
-  if (full && mostly(ok, full, c0) && !wordy) {
+  const only = parsed.filter((p, i) => !p && bound(cells[i]!)).length;
+  if (full && (mostly(ok, full, c0) || ok >= 3 && ok >= full * 0.5 && mostly(ok + only, full, c0)) && !wordy) {
     let unit = h.unit;
     if (!unit) { const u = new Map<string, number>(); for (const p of parsed) if (p?.unit) u.set(p.unit, (u.get(p.unit) ?? 0) + 1); const top = [...u].sort((a, b) => b[1] - a[1])[0]; if (top && top[1] > ok * 0.6) unit = normaliseUnit(top[0]); }
     const num = new Float64Array(n), dps: number[] = [];
     let gaps = 0, turned = 0;
     const odd = new Set<string>(), turnedFrom = new Set<string>();
     parsed.forEach((p, i) => {
-      if (!p) { num[i] = NaN; gaps++; if (!isGap(cells[i]!)) odd.add(cells[i]!); return; }
+      if (!p) { num[i] = NaN; gaps++; if (!isGap(cells[i]!) && !bound(cells[i]!)) odd.add(cells[i]!); return; }
       const k = p.unit && unit && normaliseUnit(p.unit) !== unit ? unitFactor(p.unit, unit) : 1;
       if (k !== null && k !== 1) { turned++; turnedFrom.add(p.unit!); num[i] = Number((p.v * k).toPrecision(12)); } else { num[i] = p.v; dps.push(p.dp); }
     });

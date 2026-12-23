@@ -1,9 +1,10 @@
 import { captionUnit, sentenceUnit } from "./units";
-import { dayText, plainName, round, unitFactor } from "./num";
-import { has, numeric, sayCol, type Col, type Table } from "./table";
+import { dayText, plainName, round, unitFactor, withUnit } from "./num";
+import { bound, has, numeric, sayCol, type Col, type Table } from "./table";
 import type { Said, Sentence } from "./text";
 import { timesIn, whenOf, type When } from "./when";
 import { inWords, many, nounOf } from "./reader";
+import { cap } from "./simple";
 export { whenOf };
 
 /**
@@ -121,7 +122,10 @@ export function turned(t: Table, id: string, said: Said[], all: Sentence[] = [])
   const V: Col = { name: free(what ? plainName(what) : "Value"), short: what || "Value", type: "number", unit, dp, raw: rows.map((r) => col[r.k]!.c.raw[r.i] ?? ""), num: Float64Array.from(rows, (r) => round(col[r.k]!.c.num![r.i]!, dp)), gaps: 0 };
   t.turnedInto = id;
   // A cell with nothing in it leaves a hole in its line. The reader is told which.
-  const holes = few ? col.flatMap((q) => { const gone = live.filter((i) => !has(q.c, i)); return gone.length ? [`${q.w.said} is missing for ${gone.length === 1 ? `one ${t.rowName}` : `${inWords(gone.length)} ${many(t.rowName)}`}.`] : []; }) : [], notes = t.notes.filter((n) => !holes.length || !/ has no number where the file says /.test(n));
+  const lost = few ? col.flatMap((q) => live.filter((i) => !has(q.c, i)).map((i) => ({ i, k: q, low: bound(q.c.raw[i] ?? "") }))) : [], gaps2 = new Set(lost.map((q) => q.k)).size, who = [...new Set(lost.map((q) => q.i))], low = lost[0]?.low;
+  // Six months with a hole in each are one thing to say, and "<0.1" was read, though it can't be placed.
+  const summed = gaps2 < 3 ? null : low && lost.every((q) => q.low?.way === low.way && q.low.than === low.than) ? `${who.length === 1 && thing ? keyOf(thing, who[0]!) : `${cap(inWords(lost.length))} readings`} read ${low.way} than ${withUnit(low.than, unit)}${who.length === 1 && thing ? ` in ${inWords(gaps2)} ${many(first.w.kind.toLowerCase())}` : ""} and ${who.length === 1 && thing ? "isn't" : "aren't"} drawn there.` : who.length === 1 && thing ? `${keyOf(thing, who[0]!)} has no number for ${inWords(gaps2)} ${many(first.w.kind.toLowerCase())}.` : `${cap(inWords(lost.length))} readings are missing.`;
+  const holes = summed ? [summed] : few ? col.flatMap((q) => { const gone = live.filter((i) => !has(q.c, i)); return gone.length ? [`${q.w.said} is missing for ${gone.length === 1 ? `one ${t.rowName}` : `${inWords(gone.length)} ${many(t.rowName)}`}.`] : []; }) : [], notes = t.notes.filter((n) => !holes.length || !/ has no number where the file says /.test(n));
   return { id, from: t.from, ...(t.caption ? { caption: t.caption } : {}), n: rows.length, cols: [T, W, V], left: [], keep: new Uint8Array(rows.length).fill(1), notes: [...notes, ...(thing ? empty.slice(0, 3).map((i) => `${keyOf(thing, i)} is missing: its row has no values.`) : []), ...holes, `The table is turned round: one row for each ${t.rowName} and ${first.w.kind.toLowerCase()}.`], rowName: few ? t.rowName : "reading", made: true, ...(few ? { turned: { thing: T.name, when: W.name, value: V.name } } : {}) };
 }
 export { sayCol, unitFactor };

@@ -2,9 +2,11 @@ import { inWords, many, rowNoun, spell } from "./reader";
 import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, type PlotData, type Recipe } from "./recipe";
 import type { Material } from "./read-all";
 import { creditOf, whereOf, type Cond, type F } from "./facts";
-import { has, numeric, sayCol, type Col, type Table } from "./table";
+import { bound, has, numeric, sayCol, type Col, type Table } from "./table";
 import { prettyUnit, plainName, plainNumber, squash, withUnit } from "./num";
 import { captionUnit } from "./units";
+import { farRow, lineWithout } from "./apart";
+import { fuller, plusMinus, withRange } from "./called";
 import { nullWords, saysNothing, type Said } from "./text";
 import { levelOf } from "./lines";
 import { SMALL, isSmall, keySaid, nameCol, runCol, smallView, type Small } from "./small";
@@ -344,7 +346,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   /* The one guide line. */
   let guide: Guide | undefined;
   const statedUsed = new Map<string, Said>(), state = (s: Said) => { const id = o.ids(s); statedUsed.set(id, s); return id; };
-  const line = v.form === "cloud" ? [...(mark?.kind === "slope" ? [mark] : []), ...vis.filter((f) => f.kind === "slope" && f.meets.length && (!v.by || f.conds.some((c) => c.col === v.by) || !f.conds.length)).sort((a, b) => creditOf(b) - creditOf(a)), ...vis.filter((f) => f.kind === "slope" && !f.unclear && !f.conds.length && !repeats(t, x!))][0] : undefined;
+  const line = v.form === "cloud" ? [...[lineWithout(m, v), mark?.kind === "slope" ? mark : undefined, mark && farRow(m, v, mark)?.line].filter((f): f is F => !!f), ...vis.filter((f) => f.kind === "slope" && f.meets.length && (!v.by || f.conds.some((c) => c.col === v.by) || !f.conds.length)).sort((a, b) => creditOf(b) - creditOf(a)), ...vis.filter((f) => f.kind === "slope" && !f.unclear && !f.conds.length && !repeats(t, x!))][0] : undefined;
   const level = levelOf(m, v, mark), named = level && o.line && o.line.key === level.key ? `${cap(o.line.name.replace(/^the /i, ""))}${level.kind === "aim" ? ` ${level.text}` : ""}` : level?.name;
   if (level?.said) guide = { kind: "level", at: state(level.said), axis: level.axis, ...(level.side ? { side: level.side } : {}), name: named };
   else if (level?.kind === "cut" || level?.kind === "zero") {
@@ -376,10 +378,11 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   // Lines from columns of their own have no one heading, so what they measure is said by the words in every bracket or by the table's caption.
   if (v.small === "run" && v.y.length > 1 && !v.by && !colOf(t, "scale")) { const tail = new Set(ys.map((c) => /\(([^()]{2,24})\)\s*$/.exec(c.name)?.[1]?.trim() ?? "")), one = [...tail][0], over = captionUnit(t.caption).name; if (tail.size === 1 && one && /[a-z]{3}/i.test(one) && !ys[0]!.unit) names.scale = cap(one); else if (over && over.split(" ").length <= 5 && ys.every((c) => c.unit === ys[0]!.unit)) names.scale = `${cap(over)}${ys[0]!.unit ? `, ${ys[0]!.unit}` : ""}`; }
   Object.assign(names, o.words?.names ?? {});
+  for (const c of [x, ...ys]) if (c?.num && !(c === x && c.type === "date")) names[c.name] = withRange(fuller(names[c.name]!, t, m.sentences, PLOT_LIMITS.nameChars, c), c, t, m.sentences, PLOT_LIMITS.nameChars);
   const each = v.small && names.row ? rowNoun(t, names.row, v.y, m.sentences) : null; if (each) names.row = each.row;
   const wide = (c: Col) => { let lo = Infinity, hi = -Infinity; for (const i of rows) if (has(c, i)) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return lo > 0 && hi / lo > 100; };
   const log: ("x" | "y")[] = v.form === "shares" || v.form === "dated" ? [] : [...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []), ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : [])];
-  const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(c.from && c.from === v.x) && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : [])];
+  const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(c.from && c.from === v.x) && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : guide?.where && lineWithout(m, v) ? [`${cap(rowSaid(t, farRow(m, v)!.row))} is left out of the line.`] : [])];
   notes.push(...missing(t, v, notes));
   // "51 pupils in 3 groups": the drawn counts add up to it, or the sentence that says so goes with the graph.
   const inside = each ? each.holds : t.holds, everyone = v.small && inside && inside.n > t.n ? inside : undefined, adds = !!everyone && ys.some((c) => !!c.num && rows.reduce((a, i) => a + (c.num![i] || 0), 0) === everyone.n);
@@ -411,11 +414,20 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
 function missing(t: Table, v: View, told: string[]): string[] {
   if (t.turned || t.summary || v.form === "few" || t.n > 20_000) return [];
   const all = rowsIn(t, { ...v, y: [] }), by = colOf(t, v.small === "run" ? v.x : v.by ?? v.x);
-  return v.y.flatMap((n) => {
-    const c = colOf(t, n); if (!c || c.type !== "number" || c.made && !t.few || told.some((q) => q.includes(`"${n}"`))) return [];
-    const gone = all.filter((i) => !has(c, i)), what = cap(plainName(sayCol(t, n))); if (!gone.length || gone.length === all.length) return [];
-    return [gone.length <= 2 && v.small && by ? `${what} is missing for ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.` : `${what} is missing for ${gone.length < 100 ? inWords(gone.length) : plainNumber(gone.length, 0)} ${gone.length === 1 ? (t.rowName === "row" ? "reading" : t.rowName) : many(t.rowName === "row" ? "reading" : t.rowName)}.`];
-  });
+  // Two columns with the same rows missing are said together.
+  const out2: string[] = [], lost = new Map<string, { gone: number[]; what: string[] }>();
+  for (const n of v.y) {
+    const c = colOf(t, n); if (!c || c.type !== "number" || c.made && !t.few) continue;
+    // A reading given as "<2" is told with its sign, since it was taken and the graph can't place it.
+    const under = all.filter((i) => !has(c, i) && bound(c.raw[i]!)); if (under.length) {
+      const qs = under.map((i) => bound(c.raw[i]!)!), same2 = qs.every((q) => q.way === qs[0]!.way && q.than === qs[0]!.than), what = same2 ? `${qs[0]!.way} than ${withUnit(qs[0]!.than, c.unit)}` : `only as ${qs.every((q) => q.way === "less") ? "less" : "more or less"} than a number`, row = t.rowName === "row" ? "reading" : t.rowName;
+      out2.push(under.length <= 3 && v.small && by && same2 ? `${cap(under.map((i) => keySaid(t, by, i)).join(", ").replace(/, ([^,]*)$/, " and $1"))} read ${what} and ${under.length > 1 ? "are" : "is"} left out.` : `${cap(under.length < 100 ? inWords(under.length) : plainNumber(under.length, 0))} ${under.length === 1 ? row : many(row)} that read ${what} ${under.length > 1 ? "are" : "is"} left out.`);
+    }
+    if (told.some((q) => q.includes(`"${n}"`))) continue;
+    const gone = all.filter((i) => !has(c, i) && !under.includes(i)); if (!gone.length || gone.length === all.length) continue;
+    const k = gone.join(), had = lost.get(k), what = plainName(sayCol(t, n)); if (had) had.what.push(what); else lost.set(k, { gone, what: [what] });
+  }
+  return [...out2, ...[...lost.values()].map(({ gone, what }) => { const w = `${cap(what.join(" and "))} ${what.length > 1 ? "are" : "is"} missing for`, row = t.rowName === "row" ? "reading" : t.rowName; return gone.length <= 2 && v.small && by ? `${w} ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.` : `${w} ${gone.length < 100 ? inWords(gone.length) : plainNumber(gone.length, 0)} ${gone.length === 1 ? row : many(row)}.`; })];
 }
 /** The before-and-after column that stands for this across column: the one the finding is about, or the first. */
 export const stageOf = (t: Table, x: Col, vis: F[], mark?: F) => t.cols.find((c) => c.spans?.on === x.name && vis.some((f) => f.conds.some((q) => q.col === c.name) && (mark?.conds.some((q) => q.col === c.name) || mark?.over === c.name))) ?? t.cols.find((c) => c.spans?.on === x.name);
