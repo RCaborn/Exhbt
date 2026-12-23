@@ -4,7 +4,7 @@ import { KNOWN_FILE } from "../lib/ai/story-stand-in";
 import { publicDoc, SCHEMA_VERSION, text, type ExhbtDoc } from "../lib/exhbt/blocks";
 import * as classic from "./editor-classic-helpers";
 import { holdBack } from "./helpers";
-import { boxes, coveredControls, differences, docNow, field, finger, focusedPath, freshName, openDoc, plusClashes, READY, readStored, settle, smallPresses, toolbarClashes, typeIn, undoLabel, waitLive, waitReady, waitSaved } from "./page-editor";
+import { boxes, coveredControls, differences, docNow, field, finger, focusedPath, freshName, openDoc, plusClashes, READY, readStored, sampleDoc, settle, smallPresses, toolbarClashes, typeIn, undoLabel, waitLive, waitReady, waitSaved } from "./page-editor";
 
 /*
  * Writing a project as a story (decision 0053) and its tile's two lines (0050), by hand, in both editors
@@ -53,6 +53,14 @@ const said = (page: Page) => page.locator(`${READY} [data-said]`);
 const pick = (page: Page, name: "Boxes" | "Story") => page.locator(`${READY} .xe-story-switch`).getByRole("button", { name }).click();
 /** The turn's words by step. */
 const turns = async (page: Page) => (await docNow(page)).flow.map((s) => s.turn ?? "");
+/** What the switch lies over: any word or button near it that isn't its own. */
+const underSwitch = (page: Page): Promise<string[]> =>
+  page.evaluate((ready) => {
+    const frame = document.querySelector(`${ready} .xe-story-switch`)!.closest("[data-section-id]")!;
+    const over = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    const others = [...document.querySelectorAll(`${ready} article :is(textarea, h1, h2, h3, h4, button, p, [data-path][data-field])`)].filter((e) => !e.closest(".xe-story-switch") && !e.matches(":has(textarea, button)") && e.getClientRects().length > 0 && Number(getComputedStyle(e.closest(".xe-tools") ?? e).opacity) > 0);
+    return [...frame.querySelectorAll(".xe-story-switch button")].flatMap((b) => others.filter((o) => over(b.getBoundingClientRect(), o.getBoundingClientRect())).map((o) => `${b.textContent} is over ${o.getAttribute("aria-label") ?? o.textContent}`));
+  }, READY);
 const scan = async (page: Page, root: string) => (await new AxeBuilder({ page }).include(root).withTags(WCAG).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", ")}`);
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -193,9 +201,32 @@ test.describe("In the editor on the page", () => {
       await list(page).hover();
       await settle(page);
       expect(await toolbarClashes(page), name).toEqual([]);
+      expect(await underSwitch(page), name).toEqual([]);
+      const tools = (await page.locator(`${READY} [data-kind="flow"] > .xe-tools`).boundingBox())!;
+      expect((await opener(page, 1).boundingBox())!.y, "the first arrow is under the toolbar, not behind it").toBeGreaterThanOrEqual(tools.y + tools.height);
       expect(await scan(page, `${READY} .xe-flow`), name).toEqual([]);
     }
   });
+
+  // A gallery draws a title over its flowchart, where the switch goes.
+  for (const [device, use] of [["a laptop", {}], ["a phone", { ...PIXEL_7, viewport: { width: 320, height: 844 } }]] as const) {
+    test.describe(`with a title over the steps, on ${device}`, () => {
+      test.use(use);
+      for (const flowTitle of [undefined, "How I went about the poster, the stories and the counting"]) {
+        test(`the switch keeps clear of ${flowTitle ? "a long title" : "the layout's title"}`, async ({ page }) => {
+          await open(page, "sttitle", { ...sampleDoc("gallery"), ...(flowTitle ? { flowTitle } : {}), story: true });
+          for (const name of ["a story", "boxes"]) {
+            if (name === "boxes") await page.locator(`${READY} .xe-story-switch button`).first().click();
+            await page.locator(`${READY} [data-kind="flow"]`).hover();
+            await settle(page);
+            expect(await underSwitch(page), name).toEqual([]);
+            expect(await toolbarClashes(page), name).toEqual([]);
+            expect(await plusClashes(page), name).toEqual([]);
+          }
+        });
+      }
+    });
+  }
 
   test("the tile's two lines are typed beside the summary, and go when emptied", async ({ page }) => {
     const id = await open(page, "sttile", STORY);
@@ -224,6 +255,7 @@ test.describe("On a phone", () => {
         expect(await smallPresses(page, `${READY} .xe-flow button, ${READY} .xe-frame[data-kind="flow"] .xe-title-add button, ${READY} .xe-insert .xe-plus`), name).toEqual([]);
         expect(await toolbarClashes(page), name).toEqual([]);
         expect(await plusClashes(page), name).toEqual([]);
+        expect(await underSwitch(page), name).toEqual([]);
       }
       // The step just touched closes at a second tap.
       await opener(page, 4).tap();
@@ -238,6 +270,11 @@ test.describe("On a phone", () => {
       expect(await smallPresses(page, `${READY} .xe-story-switch button, ${READY} .xe-frame[data-kind="flow"] .xe-title-add button`), "boxes").toEqual([]);
       expect(await toolbarClashes(page), "boxes").toEqual([]);
       expect(await plusClashes(page), "boxes").toEqual([]);
+      expect(await underSwitch(page), "boxes").toEqual([]);
+      // The "+" over the flowchart is still on the screen.
+      expect(await smallPresses(page, `${READY} .xe-insert .xe-plus`), "boxes").toEqual([]);
+      const plus = await page.locator(`${READY} .xe-insert .xe-plus`).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+      expect(Math.max(...plus)).toBeLessThanOrEqual(width);
       await chip.tap();
       expect(await docNow(page)).toEqual(STORY);
     });
@@ -270,6 +307,7 @@ test.describe("On a tablet", () => {
       expect(await smallPresses(page, `${READY} .xe-flow button`), name).toEqual([]);
       expect(await toolbarClashes(page), name).toEqual([]);
       expect(await plusClashes(page), name).toEqual([]);
+      expect(await underSwitch(page), name).toEqual([]);
     }
   });
 });

@@ -86,11 +86,20 @@
   .xe-flow[data-story] .xp-flow-arrow svg:not(.xe-flow-chip svg) {
     display: none !important;
   }
+  /* A look that hides the arrows (project-sheet.ts) hides the "+" drawn over them too. */
+  .xe-flow[data-story] .xp-flow-arrow .xe-flow-chip svg {
+    visibility: visible !important;
+  }
   .xe-flow[data-story] .xe-flow-add {
     left: 0.4375rem !important;
   }
   .xe-flow[data-story] .xe-flow-add[data-end] {
     top: calc(100% - 0.75rem) !important;
+  }
+
+  /* The section's toolbar hangs 18px over the top edge, where the first step's arrow is. */
+  .xe-flow[data-story] {
+    padding-top: 1.5rem;
   }
 
   /* ---------- Boxes or Story ---------- */
@@ -109,11 +118,42 @@
     }
   }
 
-  /* On a phone "Add a title" and the section's grip are at the right of that edge and the "+" is at its left: the one chip sits beside the "+". */
+  /* On a phone "Add a title" and the section's grip are at the right of that edge and the "+" is at its left: the one chip
+     goes between them. On the narrowest, "Add a title" says "Title", so all four keep a thumb's room. */
   @media (max-width: 47.99rem) and (pointer: coarse) {
     [data-editor="page"] .xe-frame .xe-flow > .xe-story-switch {
       right: auto;
-      left: 2.75rem;
+      left: 4.75rem;
+    }
+  }
+  @media (max-width: 22.5rem) and (pointer: coarse) {
+    [data-editor="page"] .xe-frame:has(.xe-story-switch) .xe-title-add {
+      right: 5.25rem;
+    }
+    .xe-frame:has(.xe-story-switch) .xe-title-add > .xe-chip {
+      gap: 0;
+      font-size: 0;
+    }
+    .xe-frame:has(.xe-story-switch) .xe-title-add > .xe-chip::after {
+      content: "Title";
+      margin-left: 0.25rem;
+      font-size: 0.8125rem;
+    }
+  }
+  /* Under a title of the part's own, the switch goes to the right end of the title's line, and the title wraps before it. */
+  [data-editor="page"] .xe-frame:has([data-title]) .xe-flow > .xe-story-switch {
+    right: 0;
+    left: auto;
+  }
+  .xe-frame:has(.xe-story-switch) [data-title] {
+    padding-right: 8.5rem;
+  }
+  @media (max-width: 47.99rem) and (pointer: coarse) {
+    [data-editor="page"] .xe-frame:has([data-title]) .xe-flow > .xe-story-switch {
+      right: 5.25rem;
+    }
+    .xe-frame:has(.xe-story-switch) [data-title] {
+      padding-right: 9rem;
     }
   }
 
