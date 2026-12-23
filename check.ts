@@ -12,7 +12,7 @@ import { nullWords, tame, type Said } from "./text";
 import { guess, wrap } from "./draw/text";
 import { found } from "./found";
 export { found };
-import { causes, claim, moves, stems, unmoved } from "./claims";
+import { borneOut, causes, claim, moves, stems, unmoved } from "./claims";
 import { countsItself, eventRow, sinceThat } from "./placed";
 import { many } from "./reader";
 import { along, counted, typedCells } from "./beside";
@@ -21,7 +21,8 @@ import { canBeRow, single } from "./reader";
 import { whenOf } from "./when";
 import { fewClaims } from "./ends";
 import { countsFor } from "./asked";
-import { claimsCause, softened, uncompared } from "./soft";
+import { claimsCause, softened, uncompared, withoutNumber } from "./soft";
+import { race } from "./race";
 import { giver, notItsName, testsAnother, withoutIt, undrawn } from "./whose";
 import { bothSides, outOfSight, sidesOf } from "./sides";
 
@@ -240,7 +241,7 @@ function plainest(m: Settled, v: View): F | undefined {
 /** The words held against the view, then the view with the words that passed. Whatever the drawing had to become, each keeps its place as long as it is still true of it. */
 function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark: Said | undefined, also: F[], misses: Miss[], named: (string | null)[], origin: "ai" | "code" = "ai", questions: string[] = [], unsure = false): Outcome {
   const table = tableOf(m, v.table)!, run = colOf(table, v.x);
-  const w = words(m, pick, fact ? { v, f: fact } : null, statedMark ? [statedMark] : [], misses);
+  const w = words(m, pick, fact ? { v, f: fact } : null, statedMark ? [statedMark] : [], misses, v);
   if (fact && (v.form === "time" || v.form === "shares" && run?.num) && !v.small && run) { const q = restage(m, table, v, run, fact, w); if (q) { v = { ...v, stage: q.stage }; fact = q.fact; w.note = q.note; } }
   if (w.title) { const t = table, seen = [v.x, v.by, ...v.y, v.stage].filter((n): n is string => !!n).flatMap((n) => { const c = colOf(t, n); return [n, ...(c?.levels ?? (c && !c.num ? c.raw : []))]; }), line = levelOf(m, v, fact), gone = outOfSight(w.title, [...seen, ...pick.names.map((n) => tame(n)), t.rowName, line?.name ?? "", ...v.only.map((c) => c.value), ...(fact?.conds.map((c) => c.value) ?? [])]); if (gone) { misses.push({ id: "words", what: `title: "${gone}" isn't drawn` }); w.title = undefined; } }
   // The picture picks out what the title is about, whichever number was sent as the mark.
@@ -387,10 +388,10 @@ const slotsOf = (s: string) => [...s.matchAll(/\{([^{}]*)\}/g)].map((q) => q[1]!
 /** Words of the method, not of the finding. A title is said aloud to somebody who wasn't there. */
 export const UNSAID = /\b(?:correlat\w*|r[\s-]?squared|percentiles?|medians?|(?:in)?significan(?:t|tly|ce)|coefficients?|AUC|ROC)\b|\bR[²2](?![\w])|\b[pr]\s*[=<>≤]\s*(?=[\d.{−-])/i;
 type Checked = { title?: string; note?: string; tested?: string; used: Said[] };
-function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Said[], misses: Miss[]): Checked {
+function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Said[], misses: Miss[], drawn?: View): Checked {
   const out: Checked = { used: [...stated] };
-  const test = (field: "title" | "note" | "tested", limit: number): string | undefined => {
-    let s = tame2(pick[field]);
+  const test = (field: "title" | "note" | "tested", limit: number, given?: string): string | undefined => {
+    let s = given ?? tame2(pick[field]);
     if (field === "tested" && wordCount(s) > limit) s = shorter(s, limit);
     if (!s) { if (field === "title") misses.push({ id: "words", what: "no title" }); return undefined; }
     const fail = (id: CheckId, what: string) => { misses.push({ id, what: `${field}: ${what}` }); return undefined; };
@@ -409,19 +410,28 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
     const facts = vals.filter((q): q is F => !!q && "kind" in q), saids = vals.filter((q): q is Said => !!q && !("kind" in q));
     // A number in the words must be one the graph is about: any other tells a different story from the picture.
     if (field !== "tested" && at && facts.some((f) => f.table !== at.v.table)) return fail("slots", "a number from another table");
+    if (field !== "tested" && at && saids.some((q) => foreign(m, at.v, q))) return fail("slots", "a number from another table");
     const off = at && facts.map((f) => standsFor(m, tableOf(m, f.table)!, at.v, f)).find(Boolean);
     if (off) return fail("centre", off.why);
-    const over = field === "tested" ? causes(s) && "claims a cause or a proof" : judged?.bad ?? claim(m, judged && !judged.bad ? judged.rest : s, at, facts, saids);
+    // Lines side by side: who overtook whom, who rose most and which way each went are read off the lines.
+    const run = field !== "tested" && drawn ? race(m, tableOf(m, drawn.table)!, drawn, s.replace(/\{([FS]\d+)\}/g, (_, id: string) => (m.facts.find((f) => f.id === id) ?? m.sid(id))?.text ?? "")) : null;
+    if (typeof run === "string") return fail("claim", run);
+    const over = run === true ? null : field === "tested" ? causes(s) && "claims a cause or a proof" : judged?.bad ?? claim(m, judged && !judged.bad ? judged.rest : s, at, facts, saids);
     if (over) return fail("claim", over);
     out.used.push(...saids);
     // "Fell by −54%" says it twice: beside a word for a fall, the size prints without its sign.
     const ways = new Set(moves(s).map((q) => q.way));
     return ways.has(-1) && !ways.has(1) ? facts.filter((f) => f.value < 0 && (f.parts || f.kind === "slope" || f.kind === "change" || f.kind === "value" && (/ minus | change$/.test(f.cols[0] ?? "") || new RegExp(`\\b(?:lost|loses?|losing|loss of|down|fell by|dropped by)\\b(?:(?!\\bto\\b)[^{])*\\{${f.id}\\}`, "i").test(s)))).reduce((t, f) => t.replaceAll(`{${f.id}}`, `{${size(m, f).id}}`), s) : s;
   };
-  out.title = test("title", PLOT_LIMITS.titleWords); if (out.title) out.title = cap(out.title.replace(/\.$/, ""));
+  out.title = test("title", PLOT_LIMITS.titleWords);
+  // A true title with one wrong number in it keeps its words. The number goes, and what is left is held against the rows again.
+  if (!out.title) { const last = misses.at(-1), was = tame2(pick.title), bare = last && /^title: /.test(last.what) && ["slots", "digits", "claim", "centre"].includes(last.id) ? withoutNumber(was) : null; if (bare) { const n = misses.length, kept = test("title", PLOT_LIMITS.titleWords, bare); if (kept && ((drawn && race(m, tableOf(m, drawn.table)!, drawn, kept) === true) || borneOut(m, kept, at))) { out.title = kept; last!.what = last!.what.replace(/^title: /, "number left out of the title: "); } else misses.splice(n); } }
+   if (out.title) out.title = cap(out.title.replace(/\.$/, ""));
   out.note = test("note", PLOT_LIMITS.noteWords); out.tested = test("tested", PLOT_LIMITS.testedWords);
   return out;
 }
+/** A cell of another table: "388 pots" over a graph of rates. */
+const foreign = (m: Settled, v: View, s: Said) => { if (!s.cell) return false; const own = m.tables.findIndex((t) => t.id === v.table); return !s.where.some((w) => w.under !== "table") && undrawn(m, v, s, undefined, true) && own >= 0; };
 /** The words with their numbers in, near enough to measure. */
 const printed = (m: Settled, s: string) => s.replace(/\{([FS]\d+)\}/g, (_, id: string) => { const f = m.facts.find((q) => q.id === id), q = f ? undefined : m.sid(id); return f?.text ?? (q ? withUnit(q.text.replace(/%$/, ""), q.unit) : ""); });
 /** Whether a title stands on two lines of a 340px screen, in the size and the face it is set in there. */

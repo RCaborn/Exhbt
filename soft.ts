@@ -36,3 +36,15 @@ export function softened(title: string, text = ""): string | null {
 }
 /** What still says that one thing did it, once the verbs that can be turned have been. */
 export const claimsCause = (title: string) => /\b(?:cuts?|reduce[ds]|lower(?:ed|s)|lift(?:ed|s)|raise[ds]|boost(?:ed|s)|increase[ds]|improve[ds]|slow(?:ed|s)|help(?:ed|s)|drove|drives|made|makes)\s+(?:(?:the|our|my|their|its|his|her|all|most|every|us|them|people)\b|[a-z]{3,}s\b)/i.exec(title)?.[0] ?? null;
+
+const NUM = "(?:\\{[FS]\\d+\\}|[£$€]?\\d[\\d,]*(?:\\.\\d+)?%?)", PART = `,? ?(?:\\b(?:and|but)\\b )?(?:\\b(?:reaching|hitting|passing|topping|ending|peaking|averaging|scoring|finishing|landing|getting|with|to|at|by|from|of|for|on|in|over|under|above|below|past)\\b )+(?:(?:about|around|almost|nearly|just|only|over|under|up|down|to|a|an|the|its|average|total|mean|peak|high|low|top|record|all|some|more|less|than)\\b ?)*${NUM}(?: ?(?:%|°C|°F|[a-zA-Zµ²³/]{1,3}|percent|per cent|points?|minutes?|hours?|seconds?|days?|weeks?|years?|metres?|marks?|grams?|people)\\b)?(?: (?:a|an|per|each) [a-z]+)?`;
+/**
+ * A title whose only fault is a number, without it: "Kiln B overtook Kiln A, reaching 388" is still true as
+ * "Kiln B overtook Kiln A". Nothing comes back when the number is what the title is about.
+ */
+export function withoutNumber(title: string): string | null {
+  const end = "(?=$|[,;:]| (?:after|when|once|while|in|on|with|by|to|and|but|for|than|as|at|from|during|since|until|over)\\b)", one = new RegExp(PART + end, "i"), num = new RegExp(NUM);
+  let s = title.replace(new RegExp(` \\((?:[^()]*?)${NUM}[^()]*\\)`, "g"), ""); for (let k = 0; k < 4 && num.test(s); k++) { const q = s.replace(one, ""); if (q === s) return null; s = q; }
+  s = s.replace(/\s+/g, " ").replace(/\s+([,;:.])/g, "$1").replace(/[\s,;:]+$/, "").trim();
+  return num.test(s) || s === title || s.split(" ").length < 3 || /\b(?:to|at|by|from|of|for|and|but|with|than|the|a|an|was|were|is|are|had|has|gave|took|made|got|cost|measured|weighed|averaged|reached|scored|only|about|nearly|just|out)$/.test(s) ? null : s;
+}
