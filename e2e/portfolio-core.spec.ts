@@ -368,21 +368,21 @@ test.describe("The crash fallback", () => {
     const loading = page.locator('[data-editor="portfolio"][data-loading]');
     await expect(loading.locator(HOME)).toBeVisible();
     await settle(page);
+    // All in one look: React puts its own copy of the loading view in place of the server's, and a second look can land between the two.
     const measure = () =>
       page.evaluate((home) => {
         const root = document.querySelector(home)!.getBoundingClientRect();
-        return [...document.querySelectorAll(`${home} :is(h1, h2, p, dl, [data-intro], [data-section], [data-avatar], footer)`)].map((el) => {
+        const parts = [...document.querySelectorAll(`${home} :is(h1, h2, p, dl, [data-intro], [data-section], [data-avatar], footer)`)].map((el) => {
           const r = el.getBoundingClientRect();
           return [el.tagName, Math.round((r.x - root.x) * 2) / 2, Math.round((r.y - root.y) * 2) / 2, Math.round(r.width * 2) / 2, Math.round(r.height * 2) / 2].join(" ");
         });
+        return { top: root.y + window.scrollY, parts };
       }, HOME);
     const before = await measure();
-    const top = await page.locator(HOME).evaluate((el) => el.getBoundingClientRect().y + window.scrollY);
     release();
     await waitReady(page);
     await settle(page);
     expect(await measure()).toEqual(before);
-    expect(await page.locator(HOME).evaluate((el) => el.getBoundingClientRect().y + window.scrollY)).toBe(top);
   });
 });
 
