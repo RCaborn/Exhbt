@@ -1,6 +1,7 @@
 import { r1, radius } from "./marks";
 import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, seg, tickSize } from "./plane";
-import { levels, mainStep, moment } from "./parts";
+import { levels, mainStep } from "./levels";
+import { moment } from "./parts";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, startsAt } from "./scale";
 import type { Graph, Note, Scene, Shade } from "./scene";
 import { cell, date, dateShow, day, month, number, unit, wrap } from "./text";

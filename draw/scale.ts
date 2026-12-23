@@ -14,7 +14,8 @@ export function scale(lo: number, hi: number, a: number, b: number, log = false)
 export type Tick = { v: number; text: string };
 const step = (span: number, n: number) => {
   const raw = span / Math.max(1, n), p = 10 ** Math.floor(Math.log10(raw)), k = raw / p;
-  return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 2.5 ? 2.5 : k <= 5 ? 5 : 10) * p;
+  // 2.5, 5, 7.5 is harder to read than 5, 10, 15 or 2, 4, 6, so it is kept for 25, 50, 75 and up.
+  return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 2.5 ? (p > 1 ? 2.5 : p < 1 || n < 5 ? 2 : 5) : k <= 5 ? 5 : 10) * p;
 };
 export function ticks(lo: number, hi: number, n: number, whole = false): Tick[] {
   let s = step(hi - lo, n);

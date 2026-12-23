@@ -48,7 +48,7 @@ export class Graph {
   title(col: string) { const n = this.name(col), c = this.col(col), many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined; return `${this.heading(col)}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`; }
   private heading(col: string) { return this.headed(this.name(col), this.col(col)?.unit); }
   /** Words over a scale, with its unit unless they give it. */
-  headed(n0: string, u0?: string): string { const n = scaleName(n0), u = u0 && /^(?:number|count|no\.?|n|#)$/i.test(u0) ? undefined : u0; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`; }
+  headed(n0: string, u0?: string): string { const n = scaleName(n0), u = u0 && /^(?:number|count|no\.?|n|#)$/i.test(u0) ? undefined : u0; if (!n) return u === "°" ? "" : u ?? ""; if (/^£(?:k|m|bn)$/.test(u ?? "")) { const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, ""); if (s && s !== n) return `${s}, ${u}`; } return !u || LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$|^${LONG_UNIT[u]}\\b`, "i").test(n) || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`; }
   words(t?: string) { return t ? fill(t, this.r) : ""; }
   /** The note as it stands beside the mark. A marked number that no title, note or label prints is printed here. */
   note(): Note | null {
@@ -57,7 +57,7 @@ export class Graph {
     let big: string | undefined, text = this.words(r.note);
     if (lead && v) { big = slope(v as { kind?: string }, fill(`{${lead[1]}}${lead[2] ? ` ${lead[2].split(" ")[0]}` : ""}`, r).replace(lead[2] ? ` ${fill(lead[2].split(" ")[0], r)}` : /$^/, ""), lead[2]); text = fill(lead[2], r); }
     // A number in the title is still printed at its marks, so the title can be seen in the picture.
-    else if (f && !`${r.note ?? ""}`.includes(`{${f.id}}`) && !r.stated.some((s) => (r.note ?? "").includes(`{${s.id}}`) && (f.agrees === s.id || s.text === f.text)) && ((r.form === "time" && !r.small && r.title.includes(`{${f.id}}`) && (f.kind === "min" || f.kind === "max")) || (r.form === "cloud" && (f.kind === "min" || f.kind === "max" || f.kind === "change")) || r.form === "dated" || r.form === "calendar" || r.form === "tail")) {
+    else if (f && this.beside() && !`${r.note ?? ""}`.includes(`{${f.id}}`) && !r.stated.some((s) => (r.note ?? "").includes(`{${s.id}}`) && (f.agrees === s.id || s.text === f.text)) && ((r.form === "time" && !r.small && r.title.includes(`{${f.id}}`) && (f.kind === "min" || f.kind === "max")) || (r.form === "cloud" && (f.kind === "min" || f.kind === "max" || f.kind === "change" || (!r.small && !!this.picked() && ["mean", "median", "value"].includes(f.kind)))) || r.form === "dated" || r.form === "calendar" || r.form === "tail")) {
       const n = this.name(f.cols[0]).replace(/,(?!\d).*$/, ""), noun = r.form === "cloud" && !this.col(f.cols[0])?.unit && n.split(" ").length < 4 ? ` ${/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n}` : "";
       big = fill(`{${f.id}}`, r) + noun;
       if (!text && r.form === "dated") { const d = [...(f.where ?? "").matchAll(/(\d{4}-\d\d-\d\d)/g)].map((q) => Date.parse(q[1]) / 864e5), show = dateShow(this.col(r.x)?.v ?? []) === "year" ? "year" : "month"; if (d.length === 2) text = `${date(d[0], show)} to ${date(d[1], show)}`; else if (d.length === 1) text = />=/.test(f.where!) ? `from ${date(d[0], show)} on` : `up to ${date(d[0], show)}`; }
@@ -68,6 +68,8 @@ export class Graph {
     const apart = !big && !!r.note && !r.note.includes("{") && / went from \S+ to /.test(r.note);
     return big || text || chance ? { ...(big ? { big } : {}), ...(apart ? { apart } : {}), text, ...(chance ? { chance } : {}) } : null;
   }
+  /** Whether the note stands by the marked rows themselves: its number is only printed over words that are about it. */
+  private beside(): boolean { const at = this.noted()?.rows, p = this.picked(); return !at || !p || at.some((i) => p[i]); }
   fact(id?: string) { return this.r.facts.find((f) => f.id === id); }
   stated(id?: string) { return this.r.stated.find((s) => s.id === id); }
   /** Where the level line stands: one place, or both sides of nothing. */

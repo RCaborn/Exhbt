@@ -4,6 +4,7 @@ import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
 import { EDGE } from "./kit";
 import { match } from "./slice";
 import { fill, cell, dateShow, forEach, number, unit, wrap } from "./text";
+import { levels as flat, mainStep } from "./levels";
 import type { Box } from "./place";
 
 export const tickSize = (s: Scene) => (s.phone ? 13 : 14);
@@ -59,8 +60,11 @@ export function plane(s: Scene, g: Graph) {
   // Which rows are picked out. A slice that names a group and something more rings the rows and keeps the whole group strong.
   const mark = g.fact(r.mark), picked = g.picked(), group = by ? g.group(mark?.where) : null;
   const inGroup = (i: number) => (by && group !== null ? by.v![i] === group : false);
-  const ringed = picked && by && group !== null && rows.some((i) => inGroup(i) && !picked[i]) ? rows.filter((i) => picked[i]) : null;
-  const strong = (i: number) => (by && r.strong !== undefined ? (g.lead(null) !== null ? by.v![i] === g.lead(null) : !!picked?.[i] && group === null) : by && group !== null ? inGroup(i) : by && !picked ? by.v![i] === (by.levels!.length - 1) : !!picked?.[i]);
+  const ringed = picked && by && group !== null && rows.some((i) => inGroup(i) && !picked[i]) ? rows.filter((i) => picked[i]) : null, L = g.leads();
+  // More than a dozen are too many to ring: then only they are dark, the rest of their group keeps the usual shade, and the other groups step back.
+  const slice = !!ringed && ringed.length > 12;
+  const strong = (i: number) => (slice ? picked![i]! : L ? (L.length ? L.includes(by!.v![i]!) : !!picked?.[i] && group === null) : by && group !== null ? inGroup(i) : by && !picked ? by.v![i] === (by.levels!.length - 1) : !!picked?.[i]);
+  const shade = (i: number): Exclude<Shade, "ink"> => (strong(i) ? "strong" : slice && !inGroup(i) ? "quiet" : "soft");
 
   // Scales
   const levels = g.lines().at(-1);
@@ -81,7 +85,9 @@ export function plane(s: Scene, g: Graph) {
   const foot = top + high;
   const x = scale(x0, x1, left, right, lx), y = scale(y0, y1, foot, top, ly);
   const show = xc.type === "date" ? dateShow(xc.v!) : null;
-  const xt = show ? dateTicks(x0, x1, nx, show) : lx ? logTicks(x0, x1, nx) : same ? yt : ticks(x0, x1, nx).filter((t) => t.v >= Math.min(...xs) - 1e-9 || !columns);
+  // Where readings stand at a few steps, the steps are the numbers along the bottom.
+  const at0 = columns && !show && !lx && kinds <= 12 ? [...new Set(xs)].sort((a, b) => a - b).map((v) => ({ v, text: number(v, xc.dp ?? 0) })) : null, clear = !!at0?.every((t, k) => !k || x(t.v) - x(at0[k - 1]!.v) > (s.m(t.text, z, "r") + s.m(at0[k - 1]!.text, z, "r")) / 2 + 9);
+  const xt = show ? dateTicks(x0, x1, nx, show) : lx ? logTicks(x0, x1, nx) : clear ? at0! : same ? yt : ticks(x0, x1, nx).filter((t) => t.v >= Math.min(...xs) - 1e-9 || !columns);
   leftAxis(s, y, yt, left, right, g.title(yn), 0, { grid: rows.length < 400 && !same });
   let end = footAxis(s, x, xt, foot, left, right, g.title(xn));
   frame(s, left, top, right, foot);
@@ -100,10 +106,10 @@ export function plane(s: Scene, g: Graph) {
   const hot = rows.filter(strong), rest = rows.filter((i) => !strong(i)), bold = rad * 1.25;
   const few = hot.length <= 40;
   for (const i of rows) { const [a, b] = at(i); s.room.dot(a, b, strong(i) ? 6 : 1); if (few && strong(i)) s.room.hold({ x: a - bold, y: b - bold, w: 2 * bold, h: 2 * bold }, "mark"); }
-  s.marks("marks", "soft", rest.map(at), rad);
-  s.marks(by ? "groups" : "finding", "strong", hot.map(at), bold, { halo: true });
+  for (const sh of ["quiet", "soft"] as const) s.marks("marks", sh, rest.filter((i) => shade(i) === sh).map(at), rad);
+  s.marks(by && !slice ? "groups" : "finding", "strong", hot.map(at), bold, { halo: true });
 
-  const all: Box = { x: left + 2, y: s.words ? z * 1.24 + 4 : 0, w: right - left - 2, h: foot - (z * 1.24 + 4) - 4 };
+  const named = Math.max(1, nameRows(s, g.title(yn)).length) * z * LEAD + 4, all: Box = { x: left + 2, y: s.words ? named : 0, w: right - left - 2, h: foot - named - 4 };
   const plot: Box = { x: left + 2, y: top - s.head + 2, w: right - left - 2, h: high + s.head - 6 };
 
   // The middle of each column, joined, one run per group.
@@ -164,12 +170,15 @@ export function plane(s: Scene, g: Graph) {
   }
 
   // Rings on a small picked-out set; for a big one, the note's line finds its heart.
-  const rings = ringed ?? (hot.length <= 3 ? hot : []);
+  const noted = (g.noted()?.rows ?? []).filter((i) => rows.includes(i)), by1 = noted.length && noted.length < rows.length ? noted : null, rings = by1 && by1.length <= 3 ? by1 : slice ? [] : ringed ?? (hot.length <= 3 ? hot : []);
   // A picked-out column gets one outline; its marks sit too close for one each.
   const col = columns && rings.length > 2 && new Set(rings.map((i) => X[i])).size === 1;
   if (col) { const p = rings.map(at), ax = p.map((q) => q[0]), ay = p.map((q) => q[1]), m = bold + 5; s.capsule("finding", { x: Math.min(...ax) - m, y: Math.min(...ay) - m, w: Math.max(...ax) - Math.min(...ax) + 2 * m, h: Math.max(...ay) - Math.min(...ay) + 2 * m }); }
   else for (const i of rings) { const [a, b] = at(i); s.ring("finding", a, b, bold + 3.2); s.room.hold({ x: a - bold - 4, y: b - bold - 4, w: 2 * bold + 8, h: 2 * bold + 8 }, "mark"); }
-  const note = g.note(), target = rings.length ? rings : hot;
+  // The average of the picked rows, where they lie among others, is a level line across them with its number on it.
+  const mid1 = !none && !col && picked && mark && (mark.kind === "mean" || mark.kind === "median") && mark.cols[0] === yn && rows.filter((i) => picked[i]).length > 3 ? mark : null, own1 = mid1 ? mainStep(g, [mid1]) : -1;
+  if (mid1) { const is = rows.filter((i) => picked![i]).map((i) => at(i)[0]); flat(s, g, [mid1], x, y, [x0, x1], plot, undefined, own1, () => [[Math.min(...is) - rad, Math.max(...is) + rad]])(); }
+  const note = own1 >= 0 ? null : g.note(), target = by1 ?? (rings.length ? rings : hot);
   if (note && target.length) {
     // The jump between two picked-out columns is drawn, from one average to the next.
     const two = columns && ((mark?.kind === "diff" && ends.length === 1) || (mark?.kind === "change" && !by)) ? [...new Set(target.map((i) => X[i]!))].sort((a, b) => a - b) : [], jump = two.length === 2 ? two.map((v) => ends.flatMap((e) => e.pts).find((p) => Math.abs(p[0] - x(v)) < 0.01)!) : null, step = jump?.every(Boolean) && mark?.kind === "change";
@@ -178,8 +187,9 @@ export function plane(s: Scene, g: Graph) {
     // "Without the newest one" is about the one the line leaves out, so that is the one it points at.
     const gone = mark?.kind === "slope" && mark.where && /^(?:without|leaving out|apart from|except|not counting)\b|, left out of the line$/i.test((note.text ?? "").trim()) ? X.map((_, i) => i).filter((i) => X[i] !== null && Y[i] !== null && !hot.includes(i)) : [];
     const c = gone.length === 1 ? at(gone[0]!) : step ? target.filter((i) => X[i] === two[1]).map(at).reduce((p, q) => (q[1] < p[1] ? q : p)) : jump?.every(Boolean) ? [(jump[0][0] + jump[1][0]) / 2, (jump[0][1] + jump[1][1]) / 2] : col ? [target.map(at).reduce((p, q) => p + q[0], 0) / target.length, Math.min(...target.map((i) => at(i)[1]))] : heart(target.map(at));
-    const max = s.phone ? 132 : 190;
-    s.callout("finding", [s.noteLines(note, max), s.noteLines(note, max * 0.72), s.noteLines(note, max * 1.5)], { x: c[0], y: c[1], r: rings.length ? bold + 4.5 : bold + 1 }, plot, { must: true, far: 330, near: 8, pad: 8 });
+    // One row picked out is named, where rows have names.
+    const max = s.phone ? 132 : 190, who = target.length === 1 ? g.label(target[0]!) : "", said1 = (m: number): Line[] => { const l = s.noteLines(note, m), n: Line[] = who && !g.words(r.note).toLowerCase().includes(who.toLowerCase()) ? wrap(who, m, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const })) : []; return n.length ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))] : l; };
+    s.callout("finding", [said1(max), said1(max * 0.72), said1(max * 1.5)], { x: c[0], y: c[1], r: rings.length ? bold + 4.5 : bold + 1 }, plot, { must: true, far: 330, near: 8, pad: 8 });
   }
   if (s.words) {
     // Group names stand by their own marks.
@@ -209,8 +219,8 @@ export function plane(s: Scene, g: Graph) {
 
   s.h = Math.max(s.h, end + 2);
   const lab = (i: number) => g.label(i);
-  s.hits = { x: rows.map((i) => at(i)[0]), y: rows.map((i) => at(i)[1]), shade: rows.map((i) => (strong(i) ? "strong" : "soft")),
-    read: (k) => { const i = rows[k]; return { title: lab(i) || cell(yc, i), rows: [...(lab(i) ? [{ text: `${g.name(yn).replace(/,(?!\d).*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,(?!\d).*$/, "") }]), { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,(?!\d).*$/, "")} ${cell(xc, i)}` }, ...(by ? [{ shade: (strong(i) ? "strong" : "soft") as Shade, text: cell(by, i) }] : [])] }; },
+  s.hits = { x: rows.map((i) => at(i)[0]), y: rows.map((i) => at(i)[1]), shade: rows.map(shade),
+    read: (k) => { const i = rows[k]; return { title: lab(i) || cell(yc, i), rows: [...(lab(i) ? [{ text: `${g.name(yn).replace(/,(?!\d).*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,(?!\d).*$/, "") }]), { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,(?!\d).*$/, "")} ${cell(xc, i)}` }, ...(by ? [{ shade: shade(i), text: cell(by, i) }] : [])] }; },
     steps: order(rows, target.length ? target : rows, xs, ys) };
 }
 
