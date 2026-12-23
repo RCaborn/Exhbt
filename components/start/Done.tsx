@@ -11,7 +11,7 @@ import { count } from "./build-run";
 import { JadeTick } from "./Choices";
 import { Panel } from "./Panel";
 import type { ScreenProps } from "./stage";
-import "./work.css";
+import { Whole } from "./Whole";
 
 const PRIVATE = "Only you can see it for now.";
 
@@ -100,8 +100,8 @@ export function Done({ s, look, stage }: ScreenProps) {
         <ul className="start-nexts" data-one>
           <Next
             plain
-            title="Nothing to add yet?"
-            small="Get project ideas for the job you want."
+            title="Get project ideas"
+            small="For the job you want."
             onClick={() => {
               count({ name: "build_next", to: "ideas" });
               stage.leave("/roadmap/new");
@@ -120,7 +120,7 @@ export function Done({ s, look, stage }: ScreenProps) {
       return (
         <Panel level={2} shape="end" glass="solid" q="Your exhbt is private on Free" go="OK" onNext={() => fold(true)}>
           <p className="start-hint">
-            Only you can see your exhbt for now. {host ? `Premium will put it online at ${host} once payments open. We’ll keep the link for you.` : "Premium will put it online once payments open. You’ll pick a link first."}
+            <Whole>{`Only you can see your exhbt for now. ${host ? `Premium will put it online at ${host} once payments open. We’ll keep the link for you.` : "Premium will put it online once payments open. You’ll pick a link first."}`}</Whole>
           </p>
         </Panel>
       );
@@ -128,7 +128,7 @@ export function Done({ s, look, stage }: ScreenProps) {
     return (
       <Panel level={2} shape="end" glass="solid" q="Your exhbt is private on Free" go="Put it online" onNext={() => stage.leave("/account/billing")} ways={[{ label: "Not now", onClick: () => fold(true) }]}>
         <p className="start-hint">
-          Only you can see your exhbt for now. Premium puts it online{host ? ` at ${host}` : ""}, for {price}.
+          <Whole>{`Only you can see your exhbt for now. Premium puts it online${host ? ` at ${host}` : ""}, for ${price}.`}</Whole>
         </p>
       </Panel>
     );

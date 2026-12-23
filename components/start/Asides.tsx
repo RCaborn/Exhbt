@@ -4,13 +4,23 @@ import { useState } from "react";
 import { firstName } from "@/lib/start/state";
 import { Panel } from "./Panel";
 import type { ScreenProps } from "./stage";
+import { outOf } from "./trouble";
 
 /** The screens over the one they were on. Each is a sentence and a choice, so the sheet is solid. */
 
 export function Welcome({ s, stage }: ScreenProps) {
   const first = firstName(s);
+  const again = { label: "Start again", onClick: () => stage.dispatch({ do: "aside", aside: "clear" }) };
+  // On a shared computer they can be somebody else's, so they are asked before anything goes on an account.
+  if (s.whose) {
+    return (
+      <Panel glass="solid" q="Are these your answers?" go="Carry on" onNext={() => stage.dispatch({ do: "mine" })} ways={[again]}>
+        <p className="start-hint">{s.name.trim() ? `${s.name.trim()} gave them` : "They were given"} in this browser before you signed in. Carry on and they go on your account.</p>
+      </Panel>
+    );
+  }
   return (
-    <Panel glass="solid" q={first ? `Welcome back, ${first}` : "Welcome back"} go="Carry on" onNext={() => stage.dispatch({ do: "aside", aside: null })} ways={[{ label: "Start again", onClick: () => stage.dispatch({ do: "aside", aside: "clear" }) }]}>
+    <Panel glass="solid" q={first ? `Welcome back, ${first}` : "Welcome back"} go="Carry on" onNext={() => stage.dispatch({ do: "aside", aside: null })} ways={[again]}>
       <p className="start-hint">Your answers are where you left them.</p>
     </Panel>
   );
@@ -34,13 +44,13 @@ export function Pause({ stage }: ScreenProps) {
   );
 }
 
-export function Clear({ stage }: ScreenProps) {
-  return <Panel glass="solid" q="Clear your answers and files from this browser?" go="Keep them" onNext={stage.back} ways={[{ label: "Clear them", onClick: stage.clear }]} />;
+export function Clear({ s, stage }: ScreenProps) {
+  return <Panel glass="solid" q={`Clear ${s.whose ? "these" : "your"} answers and files from this browser?`} go="Keep them" onNext={stage.back} ways={[{ label: "Clear them", onClick: stage.clear }]} />;
 }
 
 export function Moved({ stage }: ScreenProps) {
   return (
-    <Panel glass="solid" q="You've carried on in another tab" go="Use this tab" onNext={stage.takeOver}>
+    <Panel glass="solid" q="You’ve carried on in another tab" go="Use this tab" onNext={stage.takeOver}>
       <p className="start-hint">Your answers are the same in both.</p>
     </Panel>
   );
@@ -67,8 +77,14 @@ export function InApp({ stage }: ScreenProps) {
     stage.say("Link copied.");
   };
   return (
-    <Panel glass="solid" q="Open this in Safari or Chrome" go={copied ? "Copied" : "Copy link"} onNext={() => void copy()} problem={failed ? `This app won't let us copy it. Type ${location.host}/build into Safari or Chrome.` : null}>
+    <Panel glass="solid" q="Open this in Safari or Chrome" go={copied ? "Copied" : "Copy link"} onNext={() => void copy()} problem={failed ? `This app won’t let us copy it. Type ${location.host}/build into Safari or Chrome.` : null}>
       <p className="start-hint">This app&rsquo;s browser can&rsquo;t keep your file.</p>
     </Panel>
   );
+}
+
+/** The answers are being stored, and there is nothing of theirs to show meanwhile. */
+export function Saving({ s, stage }: ScreenProps) {
+  const trouble = outOf(s, stage, navigator.onLine);
+  return <Panel q="Saving your answers" {...(trouble ?? { go: "Saving", busy: true })} />;
 }

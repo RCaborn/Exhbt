@@ -3,12 +3,15 @@ import type { LayoutReason } from "./exhbt/drafted";
 import type { HomeProject } from "./portfolio-home";
 
 /**
- * What the server and the start at /build say to each other (decision 0045). Types and one figure, so the browser can
- * import it. Its server side is lib/start-account.ts, lib/start-draft.ts, app/api/build/* and app/(start)/build/actions.ts.
+ * What the server and the start at /build say to each other (decision 0045). Types, one figure and one address, so the browser
+ * can import it. Its server side is lib/start-account.ts, lib/start-draft.ts, app/api/build/* and app/(start)/build/server.ts.
  */
 
 /** The most names one link check may hold. */
 export const LINK_NAMES_MAX = 4;
+
+/** Where signing in comes back to: the start, ready to build. `for` says which answers it was asked for, so nobody else's are taken for theirs. */
+export const backToBuild = (buildId: string) => `/build?step=make&for=${buildId}`;
 
 /**
  * One name's answer. "yours": the signed-in person has it, or had it and it still leads to them. "not-free" is all that

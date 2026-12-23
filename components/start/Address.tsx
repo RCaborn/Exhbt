@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useSay } from "@/components/ui/toast";
 import { APEX } from "@/lib/hosts";
 import type { StartState } from "@/lib/start/state";
 import { JadeTick } from "./Choices";
 import { takeLifted } from "./lift";
 import type { Stage } from "./stage";
-import "./link.css";
 
 export type AddressProps = {
   /** The link they chose, or the one their account has. */
@@ -27,7 +25,6 @@ const toldOfTheirs = new WeakSet<Stage>();
  */
 export function Address({ link, mine, s, stage }: AddressProps) {
   const pill = useRef<HTMLParagraphElement>(null);
-  const toast = useSay();
 
   useLayoutEffect(() => {
     const el = pill.current!;
@@ -58,8 +55,8 @@ export function Address({ link, mine, s, stage }: AddressProps) {
   useEffect(() => {
     if (!theirs || toldOfTheirs.has(stage)) return;
     toldOfTheirs.add(stage);
-    toast.say(`This account already has ${theirs}.${APEX}. We\u2019ve kept it.`);
-  }, [theirs, stage, toast]);
+    stage.toast(`This account already has ${theirs}.${APEX}. We\u2019ve kept it.`);
+  }, [theirs, stage]);
 
   return (
     <p ref={pill} className="start-pill start-address-pill glass-fine" data-mine={mine ? "" : undefined}>

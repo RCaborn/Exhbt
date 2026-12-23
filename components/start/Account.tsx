@@ -5,15 +5,15 @@ import NextLink from "next/link";
 import { emailStartLinkAction } from "@/app/(start)/build/actions";
 import { Button } from "@/components/ui/Button";
 import { APEX } from "@/lib/hosts";
+import { backToBuild, type StartAccount } from "@/lib/start-types";
 import { inAppBrowser } from "@/lib/start/in-app";
-import { hasWork, type StartState } from "@/lib/start/state";
+import { hasWork, whoOf, type StartState } from "@/lib/start/state";
 import { leftForGoogle } from "./account-done";
+import { inTime } from "./in-time";
 import { Panel } from "./Panel";
-import type { ScreenProps, Stage } from "./stage";
+import { OFFLINE, type ScreenProps, type Stage } from "./stage";
 import { TextBox } from "./TextBox";
-import "./link.css";
 
-const OFFLINE = "You\u2019re offline. We\u2019ll carry on when you\u2019re back.";
 const SIGNED_OUT = "You\u2019ve been signed out. Sign in again and we\u2019ll carry on.";
 const NOT_SENT = "We couldn\u2019t send the email just now. Your answers are safe in this browser. Try again in a minute.";
 /** The longest address there is room for in the heading. */
@@ -79,7 +79,7 @@ const TRIP_FOR = 10_000;
 /** Sends the email. What went wrong, or null once it has gone. */
 async function send(stage: Stage, email: string): Promise<string | null> {
   try {
-    const sent = await emailStartLinkAction(email);
+    const sent = await inTime(emailStartLinkAction(email, stage.get().build.id), 20_000);
     if (!sent.ok) return sent.error;
     mails.set(stage, { email, devLink: sent.devLink });
     return null;
@@ -173,6 +173,7 @@ function useGoogle(s: StartState, stage: Stage) {
   const [going, setGoing] = useState(false);
   const held = () => {
     const now = stage.get();
+    if (!stage.store.shown().look.holds) return Promise.resolve(false);
     return stage.keep.write(now) === "kept" ? stage.keep.holds(now.files.filter((f) => !f.fileId && f.status !== "bad").map((f) => f.id)) : Promise.resolve(false);
   };
   const files = s.files;
@@ -194,7 +195,7 @@ function useGoogle(s: StartState, stage: Stage) {
     leftForGoogle();
     // The sheet is a form already, so this one stands by itself. It posts to where every Google log-in starts (app/auth/google/route.ts).
     const form = Object.assign(document.createElement("form"), { method: "post", action: "/auth/google", hidden: true });
-    form.append(Object.assign(document.createElement("input"), { name: "next", value: "/build?step=make" }));
+    form.append(Object.assign(document.createElement("input"), { name: "next", value: backToBuild(stage.get().build.id) }));
     document.body.append(form);
     form.submit();
     form.remove();
@@ -208,6 +209,18 @@ function Sent({ s, look, stage }: ScreenProps) {
   const [again, setAgain] = useState(false);
   const { devLink } = mailOf(stage);
   const given = !hasWork(s) ? "are" : s.files.length > 1 ? "and files are" : "and file are";
+  const { holds } = look;
+  // This tab is the only one with their answers, so it asks whether they have signed in each time they come back to it.
+  useEffect(() => {
+    if (holds) return;
+    const back = async () => {
+      if (document.visibilityState !== "visible") return;
+      const res = await fetch("/api/build/state", { cache: "no-store", signal: AbortSignal.timeout(15_000) }).catch(() => null);
+      if (res?.ok) stage.dispatch({ do: "signed-in", who: whoOf((await res.json()) as StartAccount) });
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [holds, stage]);
   const { run } = useOnline(stage, "sent");
   useEffect(() => {
     if (!again) return;
@@ -233,7 +246,9 @@ function Sent({ s, look, stage }: ScreenProps) {
         { label: "Use a different email", onClick: stage.back },
       ]}
     >
-      <p className="start-hint">Open it on this device, in this browser. Your answers {given} kept here, and nowhere else.</p>
+      <p className="start-hint">
+        {holds ? `Open it on this device, in this browser. Your answers ${given} kept here, and nowhere else.` : `This browser won’t keep your answers. Leave this tab open, open the link in another, then come back to this one.`}
+      </p>
       {devLink && (
         <p className="start-small start-after">
           Development only: <a href={devLink} className="link">open the link</a>
@@ -246,7 +261,7 @@ function Sent({ s, look, stage }: ScreenProps) {
 function Elsewhere({ stage }: ScreenProps) {
   return (
     <Panel glass="solid" q={"You\u2019re signed in"} go="Start here" onNext={() => stage.dispatch({ do: "aside", aside: null })}>
-      <p className="start-hint">Your answers and file stayed in the browser you started in. Go back to it, or start here.</p>
+      <p className="start-hint">Your answers and file are in the tab you started in. Go back to it, or start here.</p>
     </Panel>
   );
 }

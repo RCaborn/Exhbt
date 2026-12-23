@@ -1,143 +1,18 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { z } from "zod/v4";
-import { getCurrentUser, sendMagicLink } from "@/lib/auth";
-import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
-import { emptyDoc, LIMITS } from "@/lib/exhbt/blocks";
-import { emailLimits } from "@/lib/login-limits-server";
-import { canCreateExhbt, getPlan } from "@/lib/plan";
-import { ProfileDraftSchema } from "@/lib/portfolio-profile";
-import { startLayout, StartAnswersSchema, type StartWrote } from "@/lib/start-save";
-import { startOpen } from "@/lib/start-switch-server";
-import { getStore } from "@/lib/store";
+import { emailStartLink, saveForLater, saveIntro, saveStart, type StartEmailed, type StartSaved } from "./server";
 
-const OFF = "This isn't available yet.";
-const NOT_SAVED = "We couldn't save your answers just now. They're still in this browser. Try again in a moment.";
+/** What the start asks of the server. What each does is in ./server.ts. */
 
-export type StartSaved = { ok: true; wrote: StartWrote } | { ok: false; error: string };
-
-/**
- * Puts the start's answers on the account: { name?, aim?, studyLine? }. Each goes in only where the account has none, so
- * somebody who signs in to an account they already have keeps what is on it. The answer says what was written. The job
- * or industry is private (lib/aim.ts), and never goes in "Looking for", which visitors read.
- */
 export async function saveStartAction(raw: unknown): Promise<StartSaved> {
-  if (!(await startOpen())) return { ok: false, error: OFF };
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: LOGGED_OUT_SAVE };
-  const answers = StartAnswersSchema.safeParse(raw);
-  if (!answers.success) return { ok: false, error: answers.error.issues[0]?.message ?? "We couldn't read that." };
-
-  const store = getStore();
-  try {
-    const [profile, exhbts] = await Promise.all([store.getOwnPortfolioProfile(user.id), store.listExhbts(user.id)]);
-    const name = Boolean(answers.data.name) && !profile.name;
-    const { layout, wrote } = startLayout(profile.layout, profile.aim, answers.data);
-    if (name) await store.updatePortfolioProfile(user.id, { name: answers.data.name });
-    if (wrote.aim || wrote.studies) {
-      await store.savePortfolioLayout(user.id, {
-        layout,
-        featuredExhbtId: profile.featuredExhbtId,
-        hiddenIds: exhbts.filter((e) => e.hiddenOnPortfolio).map((e) => e.id),
-        order: [...exhbts].sort((a, b) => a.position - b.position).map((e) => e.id),
-      });
-    }
-    // Both writes are plain updates, which change nothing and say nothing when the account has no profile row yet. So
-    // read it back, and say "saved" only of what is there.
-    if (name || wrote.aim || wrote.studies) {
-      const now = await store.getOwnPortfolioProfile(user.id);
-      const kept = (!name || now.name === answers.data.name) && (!wrote.aim || now.aim === answers.data.aim) && (!wrote.studies || now.layout.tiles.education?.lines[0] === answers.data.studyLine);
-      if (!kept) return { ok: false, error: NOT_SAVED };
-      revalidatePath("/portfolio");
-    }
-    return { ok: true, wrote: { name, ...wrote } };
-  } catch (e) {
-    console.error("saving the start's answers failed", (e as Error).message);
-    return { ok: false, error: NOT_SAVED };
-  }
+  return saveStart(raw);
 }
-
-/**
- * Puts one of the suggested intros on their exhbt, because they pressed it (decision 0042). Only where there is no intro:
- * one they wrote themselves is never replaced from here. `ok` means the line is there now.
- */
-export async function saveIntroAction(raw: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!(await startOpen())) return { ok: false, error: OFF };
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: LOGGED_OUT_SAVE };
-  const line = ProfileDraftSchema.shape.bio.safeParse(raw);
-  if (!line.success || !line.data) return { ok: false, error: line.error?.issues[0]?.message ?? "We couldn't read that." };
-  const store = getStore();
-  const no = { ok: false as const, error: "We couldn't save that line just now. Try again in a moment." };
-  try {
-    const had = (await store.getOwnPortfolioProfile(user.id)).bio;
-    if (had === line.data) return { ok: true };
-    if (had) return { ok: false, error: "Your exhbt already has an intro. Change it on your exhbt." };
-    await store.updatePortfolioProfile(user.id, { bio: line.data });
-    // The write says nothing when there was no row to change, so it is read back.
-    if ((await store.getOwnPortfolioProfile(user.id)).bio !== line.data) return no;
-    revalidatePath("/portfolio");
-    return { ok: true };
-  } catch (e) {
-    console.error("saving the start's intro failed", (e as Error).message);
-    return no;
-  }
+export async function saveIntroAction(raw: unknown): ReturnType<typeof saveIntro> {
+  return saveIntro(raw);
 }
-
-/**
- * Keeps their files as an empty project for them to write up, when they have no draft left: a project with the file's name
- * for its title and the files attached. The plan's room is checked, and again once it is made, as an empty project is
- * everywhere else (createFromScratch, app/(app)/exhbts/[id]/actions.ts).
- */
-export async function saveForLaterAction(raw: unknown): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  if (!(await startOpen())) return { ok: false, error: OFF };
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: LOGGED_OUT_SAVE };
-  const said = z.object({ title: z.string().trim().min(1).transform((t) => t.slice(0, LIMITS.titleChars)), fileIds: z.array(z.uuid()).min(1).max(20) }).safeParse(raw);
-  if (!said.success) return { ok: false, error: "We couldn't read that." };
-  const store = getStore();
-  try {
-    const plan = await getPlan(user.id);
-    const room = canCreateExhbt(plan, await store.listExhbts(user.id));
-    if (!room.ok) return { ok: false, error: room.reason };
-    const id = await store.createExhbt(user.id, { ...emptyDoc(), title: said.data.title });
-    const after = canCreateExhbt(plan, (await store.listExhbts(user.id)).filter((e) => e.id !== id));
-    if (!after.ok) {
-      await store.deleteExhbt(id, user.id);
-      return { ok: false, error: after.reason };
-    }
-    // Only their own files that are in no project yet: the store looks.
-    await store.attachFiles(user.id, id, said.data.fileIds);
-    revalidatePath("/portfolio");
-    return { ok: true, id };
-  } catch (e) {
-    console.error("keeping the start's file failed", (e as Error).message);
-    return { ok: false, error: "We couldn't save your file just now. It's still in this browser. Try again in a moment." };
-  }
+export async function saveForLaterAction(raw: unknown): ReturnType<typeof saveForLater> {
+  return saveForLater(raw);
 }
-
-/** Where the emailed link comes back to: the start, ready to build. */
-const BACK_TO_START = "/build?step=make";
-
-/** `devLink`: in development only, where no email is sent, the link itself. */
-export type StartEmailed = { ok: true; devLink?: string } | { ok: false; error: string };
-
-/**
- * Emails a link to log in with that comes back to the start. The same email and the same limits as "Email me a link"
- * (requestLink, app/(app)/login/actions.ts), and the same answer whether or not the address has an account; but it
- * answers where it was asked instead of going to "Check your email", because the person's file is in this page.
- */
-export async function emailStartLinkAction(address: string): Promise<StartEmailed> {
-  if (!(await startOpen())) return { ok: false, error: OFF };
-  const email = z.email().safeParse(String(address ?? "").trim().toLowerCase());
-  if (!email.success) return { ok: false, error: "Type an email address, like alex@example.com." };
-  const refused = await emailLimits(email.data);
-  if (refused) return { ok: false, error: refused.error };
-  try {
-    return { ok: true, ...(await sendMagicLink(email.data, BACK_TO_START)) };
-  } catch (e) {
-    console.error("the start's sign-in email failed", (e as Error).message);
-    return { ok: false, error: "We couldn't send the email just now. Your answers are safe in this browser. Try again in a minute." };
-  }
+export async function emailStartLinkAction(address: string, buildId: string): Promise<StartEmailed> {
+  return emailStartLink(address, buildId);
 }

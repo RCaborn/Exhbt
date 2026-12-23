@@ -32,15 +32,20 @@ export function answers(name = "Alex McNeil", then: StartAction[] = []): KeptSta
 export const answersWith = (link: string, name?: string) =>
   answers(name, [{ do: "link", link, typed: true }, { do: "link-said", link, said: "free" }, { do: "next", now: now() }]);
 
-/** Puts a copy in the browser as the start would have, from a tab that has been here before unless it says not. */
+/**
+ * Puts a copy in the browser as the start would have, from a tab that has been here before unless it says not. It is in
+ * the name of whoever is signed in; `owner: null` is a copy written before anybody was.
+ */
 export async function put(page: Page, state: KeptStart, opts: { owner?: string | null; here?: boolean } = {}) {
+  const signedIn = opts.owner === undefined ? await page.request.get("/api/build/state") : null;
+  const owner = opts.owner ?? (signedIn?.ok() ? ((await signedIn.json()) as { id: string }).id : null);
   await page.goto("/icon.svg");
   await page.evaluate(
     ([key, state, owner, here]) => {
       localStorage.setItem(key, JSON.stringify({ v: 1, at: Date.now() - 1_000, tab: "before", owner, state }));
       if (here) sessionStorage.setItem("exhbt-build-here", "1");
     },
-    [KEY, state, opts.owner ?? null, opts.here ?? true] as const,
+    [KEY, state, owner, opts.here ?? true] as const,
   );
 }
 export async function open(page: Page, path = "/build") {

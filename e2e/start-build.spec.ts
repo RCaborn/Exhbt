@@ -141,7 +141,7 @@ for (const [on, viewport] of SIZES) {
       expect(seen.some((u) => u.includes("step=build")), "the build is never a screen of its own").toBe(false);
       await expect(wall(page).locator(".start-frame").filter({ visible: true })).toHaveCount(1);
       await expect(wall(page).getByText("Your first project goes here")).toBeVisible();
-      await expect(page.getByRole("button", { name: /Nothing to add yet\?/ })).toContainText("Get project ideas for the job you want.");
+      await expect(page.getByRole("button", { name: /Get project ideas/ })).toContainText("For the job you want.");
       await fits(page, "nothing added");
       await axe(page, "nothing added");
       expect((await state(page)).projects).toBe(0);

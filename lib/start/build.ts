@@ -35,9 +35,9 @@ export type Job =
 /** How often the server is asked about a draft that somebody else is waiting for, or whose answer was lost. */
 export const LOOK_EVERY_MS = 5_000;
 
-/** The next thing to do, or null: they aren't building, something is wrong, or this page is waiting for the draft. */
+/** The next thing to do, or null: they aren't building, something is wrong, they haven't said the answers are theirs, or this page is waiting for the draft. */
 export function nextJob(s: StartState): Job | null {
-  if (s.trouble) return null;
+  if (s.trouble || s.whose) return null;
   const { build } = s;
   // The finished page after a refresh: the project's tile has to be asked for again.
   if (s.step === "done") return build.project && s.homeWanted ? { job: "home" } : null;

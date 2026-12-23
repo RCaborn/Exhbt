@@ -4,7 +4,7 @@ import { MB, MIN_WORDS } from "@/lib/draft-limits";
 import { ENTITLEMENTS, PLAN_NAMES } from "@/lib/entitlements";
 import { FORMATS } from "@/lib/exhbt/formats";
 import { usernameClaimProblem } from "@/lib/hosts";
-import { LINK_MAX, linkShape, tidyLink, tidyName } from "@/lib/link-suggest";
+import { isSeen, LINK_MAX, linkShape, tidyLink, tidyName } from "@/lib/link-suggest";
 import type { HomeProject } from "@/lib/portfolio-home";
 import { PROFILE_LIMITS } from "@/lib/portfolio-profile";
 import type { BuildFound, DraftRoom, LinkAnswer, StartAccount } from "@/lib/start-types";
@@ -123,6 +123,8 @@ export type StartState = KeptStart & {
   who: Who;
   /** A screen over the one they were on. */
   aside: "welcome" | "pause" | "clear" | "moved" | "elsewhere" | "in-app" | null;
+  /** The answers were here before this person signed in, so they are asked whose they are. Until they say, nothing is written or built. */
+  whose: boolean;
   /** The emailed link has gone, so the account screen says to open it. */
   sent: boolean;
   /** What the server last said of a link, and which link that was. `unsure`: it couldn't be asked. */
@@ -146,7 +148,7 @@ export function newStart(who: Who, buildId: string, roadmapJob = ""): StartState
     step: "name", name: "", heading: null, job, fromRoadmap: !!job, studying: true, study: NO_STUDY, files: [], left: null, later: false,
     link: "", linkTyped: false, noLink: false,
     build: { id: buildId, begun: false, finished: false, link: "todo", saved: false, sentAt: null, project: null, figure: "todo", figurePage: null, intros: null },
-    who, aside: null, sent: false, linkSaid: null, asked: false, sentHere: false, made: false, home: null, homeWanted: false, trouble: null, failures: 0,
+    who, aside: null, whose: false, sent: false, linkSaid: null, asked: false, sentHere: false, made: false, home: null, homeWanted: false, trouble: null, failures: 0,
   };
 }
 
@@ -172,7 +174,7 @@ const mbOf = (bytes: number) => Math.ceil(bytes / MB).toLocaleString("en-GB");
 
 /** Where an answer falls short, and which field to say it about. Null when Continue can go on. `now` judges the years. */
 export function whyNot(s: StartState, now: Date, step: Step = s.step): { field: "name" | "job" | "subject" | "place" | "year" | "files" | "link"; say: string } | null {
-  if (step === "name") return s.name.trim() ? null : { field: "name", say: "Type your name to carry on." };
+  if (step === "name") return isSeen(s.name) ? null : { field: "name", say: "Type your name to carry on." };
   if (step === "heading") return s.heading || s.job.trim() ? null : { field: "job", say: "Pick one, or choose Not sure yet." };
   if (step === "studying") return s.studying ? studyProblem(s.study, now) : null;
   if (step === "work") {
@@ -183,7 +185,7 @@ export function whyNot(s: StartState, now: Date, step: Step = s.step): { field: 
     if (s.files.some((f) => f.status === "reading")) return no("Still reading. One moment.");
     const scan = s.files.find((f) => f.status === "scan");
     if (scan) return no(`Choose whether we read ${scan.name}, or remove it.`);
-    if (!use.length) return no(s.files.length === 1 ? "We can't use that file. Remove it and add another, or add work later." : "We can't use those files. Remove them and add another, or add work later.");
+    if (!use.length) return no(s.files.length === 1 ? "We can’t use that file. Remove it and add another, or add work later." : "We can’t use those files. Remove them and add another, or add work later.");
     if (use.length > FILES_MAX) return no(`One project takes ${FILES_MAX} files. Remove ${use.length - FILES_MAX} to carry on.`);
     const bytes = use.reduce((n, f) => n + (f.fileId ? 0 : f.bytes), 0);
     if (bytes > s.who.leftBytes) {
@@ -206,7 +208,7 @@ export function whyNot(s: StartState, now: Date, step: Step = s.step): { field: 
     if (shape) return no(shape);
     const said = s.linkSaid?.link === s.link ? s.linkSaid.said : null;
     // Reserved, protected and held names all get the one answer, so it says nothing about who has an account.
-    if (usernameClaimProblem(s.link) || said === "not-free") return no(`${s.link} isn't free. Add a surname or a word you like.`);
+    if (usernameClaimProblem(s.link) || said === "not-free") return no(`${s.link} isn’t free. Add a surname or a word you like.`);
     return said ? null : no("Still checking. One moment.");
   }
   return null;
@@ -236,7 +238,7 @@ const isLate = (s: StartState) => s.build.begun && (s.step === "work" || s.step 
 // ---- moving ----
 
 const go = (s: StartState, step: Step): StartState => ({ ...s, step, aside: null, sent: false });
-const enter = (s: StartState): StartState => (s.who.signedIn ? { ...go(s, "build"), build: { ...s.build, begun: true } } : go(s, "account"));
+const enter = (s: StartState): StartState => (s.who.signedIn && !s.whose ? { ...go(s, "build"), build: { ...s.build, begun: true } } : go(s, "account"));
 
 function forward(s: StartState): StartState {
   if (isLate(s)) return enter(s);
@@ -266,6 +268,7 @@ export type Screen = Question | "account" | "sent" | "build" | "done" | "leave" 
  */
 export function screenOf(s: StartState): Screen {
   if (s.aside) return s.aside;
+  if (s.whose) return "welcome";
   if (s.step === "work" && noDraft(s)) return "full";
   if (s.step === "account" && s.sent) return "sent";
   if (s.step === "build" && !s.build.project && s.build.sentAt === null && !hasWork(s)) return "saving";
@@ -290,8 +293,10 @@ export const stepParam = (step: Step): string => (step === "account" || step ===
 /**
  * What a load of /build starts from. `saved` is the browser's copy, `buildId` a new UUID for when there is none.
  * `param` is `?step=`, which is only a hint: the answers decide which screen can be drawn.
+ * `mine`: the copy is this person's for certain. Their account is on it, or they came by the link it asked for. Anybody
+ * else signed in, on a shared computer say, is asked before one answer reaches their account.
  */
-export function openStart(a: { saved: KeptStart | null; who: Who; buildId: string; now: Date; param?: string | null; sameVisit: boolean; inApp: boolean; roadmapJob?: string }): StartState {
+export function openStart(a: { saved: KeptStart | null; who: Who; mine: boolean; buildId: string; now: Date; param?: string | null; sameVisit: boolean; inApp: boolean; roadmapJob?: string }): StartState {
   const { saved, who, now, param } = a;
   const fresh = newStart(who, a.buildId, a.roadmapJob);
   if (!saved) {
@@ -301,7 +306,7 @@ export function openStart(a: { saved: KeptStart | null; who: Who; buildId: strin
     if (who.signedIn && param === "make") return { ...s, aside: "elsewhere" };
     return a.inApp && !who.signedIn ? { ...s, aside: "in-app" } : s;
   }
-  const s: StartState = { ...fresh, ...saved };
+  const s: StartState = { ...fresh, ...saved, whose: who.signedIn && !a.mine && hasSaid(saved) };
   if (s.build.begun) {
     if (!who.signedIn) return go(s, "account");
     if (s.step === "done" && !a.sameVisit) return { ...s, build: { ...s.build, project: null }, who: { ...who, projects: Math.max(1, who.projects) } };
@@ -313,7 +318,7 @@ export function openStart(a: { saved: KeptStart | null; who: Who; buildId: strin
   const wanted = QUESTIONS.find((q) => q === param);
   const to = [wanted, s.step].find((x) => x && canStandOn(s, x, now)) ?? left;
   const at = to ? go(s, to) : enter(s);
-  return a.sameVisit || !hasSaid(s) ? at : { ...at, aside: "welcome" };
+  return a.sameVisit || s.whose || !hasSaid(s) ? at : { ...at, aside: "welcome" };
 }
 
 // ---- the reducer ----
@@ -341,13 +346,15 @@ export type StartAction =
   | { do: "back" }
   | { do: "go"; step: string | null; now: Date }
   | { do: "sent" }
+  | { do: "mine" }
+  | { do: "signed-in"; who: Who }
   | { do: "aside"; aside: "pause" | "clear" | "moved" | null }
   // the build (./build.ts says which of these to do next)
   | { do: "who"; who: Who; found: BuildFound | null; at: number }
   | { do: "claimed"; link: "yours" | "taken" | "refused" }
   | { do: "saved" }
   | { do: "stored"; id: string; fileId: string }
-  | { do: "store-refused"; id: string }
+  | { do: "store-refused"; id: string; why?: string }
   | { do: "scan-read"; id: string; words: number }
   | { do: "scan-unread"; id: string; why: string }
   | { do: "drafting"; at: number }
@@ -420,14 +427,14 @@ export function startReducer(s: StartState, a: StartAction): StartState {
       return s.step === "link" ? forward({ ...s, noLink: true }) : s;
 
     case "next":
-      return s.aside || whyNot(s, a.now) ? s : forward(s);
+      return s.aside || s.whose || whyNot(s, a.now) ? s : forward(s);
     case "back": {
       const to = backFrom(s);
       return to ? go(s, to) : s;
     }
     case "go": {
       // The browser's Back and Forward. The build and the account keep their place; nothing is lost by pressing either.
-      if (s.step === "build") return s;
+      if (s.step === "build" || s.whose) return s;
       if (a.step === "make") return s.step === "account" || canStandOn(s, "account", a.now) ? go(s, "account") : s;
       const step = STEPS.find((x) => x === a.step);
       return step && canStandOn(s, step, a.now) ? go(s, step) : { ...s, sent: false };
@@ -436,6 +443,12 @@ export function startReducer(s: StartState, a: StartAction): StartState {
       return s.step === "account" ? { ...s, sent: true } : s;
     case "aside":
       return { ...s, aside: a.aside };
+    // "Carry on": they are theirs. Everything was answered when they stood at the account.
+    case "mine":
+      return s.step === "account" ? enter({ ...s, whose: false }) : { ...s, whose: false };
+    // They opened the emailed link in another tab and came back to this one, which has their file.
+    case "signed-in":
+      return s.step === "account" ? enter({ ...s, who: a.who }) : s;
 
     case "who": {
       const { who, found } = a;
@@ -462,7 +475,10 @@ export function startReducer(s: StartState, a: StartAction): StartState {
       return file(a.id, { fileId: a.fileId });
     case "store-refused": {
       const next = file(a.id, { refused: true });
-      return hasWork(next) ? next : { ...next, trouble: { kind: "store" } };
+      if (hasWork(next)) return next;
+      // `why`: the server won't take what they gave, whenever it is asked. They are told on the file's own row, where they can add another.
+      if (a.why) return go({ ...s, files: next.files.map((f) => (f.refused ? { ...f, refused: false, status: "bad", why: a.why! } : f)) }, "work");
+      return { ...s, trouble: { kind: "store" } };
     }
     case "scan-read":
       return file(a.id, { status: "ready", counts: { ...(s.files.find((f) => f.id === a.id)?.counts ?? NO_COUNTS), words: a.words } });

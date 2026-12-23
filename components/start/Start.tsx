@@ -1,34 +1,25 @@
 "use client";
 
-import { useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { ToastViewport } from "@astryxdesign/core/Toast";
-import { useSay } from "@/components/ui/toast";
 import { inAppBrowser } from "@/lib/start/in-app";
 import { openKeep, seenThisVisit } from "@/lib/start/keep";
+import { holdsFiles } from "@/lib/start/keep-files";
 import { backFrom, cleanStart, hasSaid, openStart, questionsFor, screenOf, stepParam, whyNot, type Question, type Screen, type StartAction, type StartState } from "@/lib/start/state";
 import type { StartKnown } from "@/lib/start-types";
-import { Account } from "./Account";
 import { countAccount } from "./account-done";
-import { Clear, InApp, Moved, Pause, Welcome } from "./Asides";
-import { Building } from "./Building";
-import { Done } from "./Done";
-import { Heading } from "./Heading";
-import { Link } from "./Link";
+import { loadRest, useRest } from "./late";
 import { Name } from "./Name";
 import { isBuilt, StartPage, type PageHandle } from "./Page";
+import type { Toast } from "./rest";
 import { Sheet } from "./Sheet";
-import type { ScreenProps, Stage } from "./stage";
+import type { Stage } from "./stage";
 import { createStartStore } from "./store";
-import { Studying } from "./Studying";
-import { Work } from "./Work";
+// Every screen's style, in this order: the last has the final word.
+import "./link.css";
+import "./work.css";
 import "./start.css";
 
-const SCREENS: Record<Exclude<Screen, "saving" | "leave">, ComponentType<ScreenProps>> = {
-  name: Name, heading: Heading, studying: Studying, work: Work, full: Work, link: Link,
-  account: Account, sent: Account, elsewhere: Account, build: Building, done: Done,
-  welcome: Welcome, pause: Pause, clear: Clear, moved: Moved, "in-app": InApp,
-};
 const LINE_FOR = 4_000;
 /** The id of the style that hides the start while a browser's copy waits to be read (WAIT, app/(start)/build/page.tsx). */
 const WAIT_STYLE = "start-waits";
@@ -54,15 +45,15 @@ const cameFrom = (): string | null => (history.state as { startFrom?: string } |
  *
  * `waits`: the server already knows the first screen isn't the name, so nothing shows until the browser has decided.
  */
-function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) {
+export function Start({ known, waits = false }: { known: StartKnown; waits?: boolean }) {
   const router = useRouter();
-  const toast = useSay();
   const root = useRef<HTMLElement>(null);
   const live = useRef<HTMLDivElement>(null);
   const page = useRef<PageHandle>(null);
-  const tools = useRef({ router, toast });
+  const toast = useRef<Toast | null>(null);
+  const goTo = useRef(router);
   useEffect(() => {
-    tools.current = { router, toast };
+    goTo.current = router;
   });
 
   // Made once. Everything in it reads the newest state, so it never goes out of date.
@@ -70,26 +61,36 @@ function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) 
     const store = createStartStore(known);
     const keep = openKeep(cleanStart, known.account?.id ?? null);
     const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-    /** Whether a change may be seen to move: not before the first screen has been drawn, nor as a keyboard comes and goes. */
-    const sees = { up: false, held: false };
+    /** Whether a change may be seen to move: not before the first screen has been drawn, nor as a keyboard comes and goes. `name`: it opened on the first question. */
+    const sees = { up: false, held: false, name: false };
     let arrived = new URLSearchParams();
     let saving = 0;
     let [said, gone] = [0, 0];
+    let dropped = false;
 
     /** A copy of the answers, unless there is nothing in them to keep. */
     const write = () => {
       clearTimeout(saving);
       saving = 0;
       const s = store.get();
-      if (!store.shown().look.ready || s.aside === "moved" || (!hasSaid(s) && s.step === questionsFor(s)[0])) return;
+      const { ready, holds } = store.shown().look;
+      // Nothing is put in anybody's name until they have said the answers are theirs.
+      if (!ready || s.whose || s.aside === "moved" || (!hasSaid(s) && s.step === questionsFor(s)[0])) return;
+      if (!holds) {
+        // Answers without their file would open in another tab as if they were whole. So it is all of it or none.
+        if (!dropped) keep.clear();
+        dropped = true;
+        return;
+      }
       const did = keep.write(s);
+      if (did === "failed") store.look({ holds: false });
       if (did === "moved") store.dispatch({ do: "aside", aside: "moved" });
       if (did === "cleared") again();
     };
     const again = () => {
       const s = store.get();
       // Reading begins again: a tab that was told its copy had gone writes nothing until it does.
-      store.replace(openStart({ saved: keep.read(), who: s.who, buildId: crypto.randomUUID(), now: new Date(), sameVisit: true, inApp: false }));
+      store.replace(openStart({ saved: keep.read(), who: s.who, mine: keep.ours(), buildId: crypto.randomUUID(), now: new Date(), sameVisit: true, inApp: false }));
       show(s, true);
     };
     store.subscribe(() => {
@@ -162,6 +163,7 @@ function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) 
         show(s, true);
       },
       say,
+      toast: (line) => toast.current?.(line),
       later: store.later,
       flush: store.flush,
       burst: (from) => page.current?.from(from),
@@ -192,7 +194,7 @@ function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) 
       takeOver() {
         const s = store.get();
         const saved = keep.takeOver();
-        store.replace(openStart({ saved, who: s.who, buildId: crypto.randomUUID(), now: new Date(), sameVisit: true, inApp: false }));
+        store.replace(openStart({ saved, who: s.who, mine: keep.ours(), buildId: crypto.randomUUID(), now: new Date(), sameVisit: true, inApp: false }));
         show(s, true);
       },
       leave(href, kept = true) {
@@ -200,6 +202,10 @@ function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) 
         else keep.clear();
         store.look({ ready: false });
         location.assign(href);
+      },
+      restart() {
+        store.look({ ready: false });
+        location.replace(location.pathname);
       },
     };
 
@@ -210,20 +216,34 @@ function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) 
       const early = document.querySelector<HTMLInputElement>("#start-name")?.value ?? "";
       const now = new Date();
       const saved = keep.read();
-      let s = openStart({ saved, who: store.get().who, buildId: crypto.randomUUID(), now, param: arrived.get("step"), sameVisit: seenThisVisit(), inApp: !!inAppBrowser(navigator.userAgent), roadmapJob: known.roadmapJob ?? undefined });
+      // Theirs for certain: their account is on the copy, or they came by the link it asked for.
+      const mine = keep.ours() || (!!saved && arrived.get("for") === saved.build.id);
+      let s = openStart({ saved, who: store.get().who, mine, buildId: crypto.randomUUID(), now, param: arrived.get("step"), sameVisit: seenThisVisit(), inApp: !!inAppBrowser(navigator.userAgent), roadmapJob: known.roadmapJob ?? undefined });
       store.replace(s);
       if (early.trim() && !s.name && s.step === "name") s = store.dispatch({ do: "name", name: early }, false);
       const to = stepParam(s.step);
       if (arrived.get("step") !== to || arrived.size > 1) rename(to);
+      sees.name = screenOf(s) === "name";
+      if (!sees.name) void loadRest();
       countAccount(store, saved, s.aside === "elsewhere");
       store.look({ ready: true });
+      setTimeout(() => {
+        void loadRest();
+        void holdsFiles().then((yes) => yes || store.look({ holds: false }));
+      }, 1_000);
     };
     return { stage, sees, open, write, again };
   });
 
   const { s, look } = useSyncExternalStore(stage.store.subscribe, stage.store.shown, stage.store.shown);
-  const screen = screenOf(s);
+  const rest = useRest();
+  const asked = screenOf(s);
+  // Until the rest is here the first question stays up, its button waiting; a browser that opens on another screen shows nothing yet.
+  const screen = rest ? asked : "name";
+  const ready = look.ready && (!!rest || sees.name);
   const built = isBuilt(s.step);
+  /** A screen over the question they were on. */
+  const over = !!s.aside || s.whose;
   const [moves] = useState(() => () => sees.up && !sees.held && !stage.still());
 
   // ---- arriving ----
@@ -245,8 +265,8 @@ function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) 
 
   // There is nothing for them here: they have a project already, and nothing half done.
   useEffect(() => {
-    if (look.ready && screen === "leave") tools.current.router.replace("/portfolio");
-  }, [screen, look.ready]);
+    if (ready && screen === "leave") goTo.current.replace("/portfolio");
+  }, [screen, ready]);
 
   // ---- the browser ----
 
@@ -258,12 +278,12 @@ function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) 
       if (new URLSearchParams(location.search).get("step") !== to) rename(to);
     };
     const hidden = () => document.visibilityState === "hidden" && write();
-    const stop = stage.keep.watch({ moved: () => stage.store.dispatch({ do: "aside", aside: "moved" }), cleared: again });
+    const stop = stage.keep.watch({ moved: () => stage.store.dispatch({ do: "aside", aside: "moved" }), cleared: again, out: stage.restart });
     let told = false;
     const offline = () => {
       if (told) return;
       told = true;
-      tools.current.toast.say("You're offline. Carry on, your answers are kept in this browser.");
+      stage.toast(stage.store.shown().look.holds ? "You’re offline. Carry on, your answers are kept in this browser." : "You’re offline. Carry on, and keep this tab open.");
     };
     if (!navigator.onLine) offline();
     addEventListener("popstate", pop);
@@ -344,7 +364,7 @@ function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) 
 
   const drawn = useRef<Screen | null>(null);
   useLayoutEffect(() => {
-    if (!look.ready || drawn.current === screen) return;
+    if (!ready || drawn.current === screen) return;
     const first = drawn.current === null;
     drawn.current = screen;
     const el = root.current!;
@@ -355,7 +375,7 @@ function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) 
     const type = field && (screen === "name" || (screen === "link" && matchMedia("(pointer: fine)").matches));
     const to = type ? field : screen === "clear" ? el.querySelector<HTMLElement>(".start-go") : el.querySelector<HTMLElement>("#start-q");
     if (!first || type || screen === "welcome") to?.focus({ preventScroll: true });
-  }, [screen, look.ready]);
+  }, [screen, ready]);
 
   // ---- a press ----
 
@@ -370,7 +390,7 @@ function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) 
       chip.style.setProperty("--light-y", `${e.clientY - r.top}px`);
     };
     const press = (e: PointerEvent) => {
-      const at = (e.target as Element).closest<HTMLElement>(".start-chip, .start-pill, .start-option");
+      const at = (e.target as Element).closest<HTMLElement>(".start-chip, .start-pill, .start-option, .start-link");
       if (!at) return;
       at.dataset.down = "";
       setTimeout(() => delete at.dataset.down, 110);
@@ -392,24 +412,17 @@ function Road({ known, waits = false }: { known: StartKnown; waits?: boolean }) 
   /** While nothing is being built the last question stays up, its button waiting, and "leave" draws nothing new. */
   const [lastAsked, setLastAsked] = useState<Question>("link");
   if ((screen === "link" || screen === "work") && lastAsked !== screen) setLastAsked(screen);
-  const At = SCREENS[screen === "saving" ? lastAsked : screen === "leave" ? "done" : screen];
+  const at = screen === "saving" ? lastAsked : screen === "leave" ? "done" : screen;
+  const At = at === "name" || !rest ? Name : rest.SCREENS[at];
   const onSize = useMemo(() => (sheet: HTMLElement) => page.current?.sized(sheet), []);
   return (
-    <main ref={root} id="main" tabIndex={-1} className="start" data-start={known.account ? "signed-in" : "signed-out"} data-hidden={(waits && !look.ready) || (look.ready && screen === "leave") ? "" : undefined} data-ready={look.ready ? "" : undefined}>
-      <Sheet s={s} stage={stage} top={!s.aside && !built} back={!s.aside && backFrom(s) !== null} moves={moves} onSize={onSize}>
-        <At key={screen === "saving" ? lastAsked : screen} screen={screen} s={s} look={look} stage={stage} />
+    <main ref={root} id="main" tabIndex={-1} className="start" data-start={known.account ? "signed-in" : "signed-out"} data-hidden={(waits || look.ready ? !ready : false) || (ready && screen === "leave") ? "" : undefined} data-ready={ready ? "" : undefined}>
+      <Sheet s={s} stage={stage} top={!over && !built} back={!over && backFrom(s) !== null} moves={moves} onSize={onSize}>
+        <At key={at} screen={asked} s={s} look={look} stage={stage} />
       </Sheet>
       <StartPage stage={stage} handle={page} moves={moves} />
       <div ref={live} aria-live="polite" className="sr-only" />
+      {rest && <rest.Toasts hold={toast} />}
     </main>
-  );
-}
-
-/** At the foot a toast would lie on the sheet's button, so here they come in at the top, over the page. */
-export function Start(props: Parameters<typeof Road>[0]) {
-  return (
-    <ToastViewport position="topStart">
-      <Road {...props} />
-    </ToastViewport>
   );
 }

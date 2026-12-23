@@ -56,8 +56,8 @@ for (const [on, viewport] of [["a phone", PHONE], ["a laptop", LAPTOP]] as const
 
     test("three questions, each answer on the page behind, and nothing axe objects to on the way", async ({ page }) => {
       await open(page);
-      await expect(heading(page, "What's your name?")).toBeVisible();
-      await expect(page).toHaveTitle("What's your name? · Exhbt");
+      await expect(heading(page, "What’s your name?")).toBeVisible();
+      await expect(page).toHaveTitle("What’s your name? · Exhbt");
       await expect(page.locator("#start-name")).toBeFocused();
       await expect(page.getByRole("progressbar", { name: "Question 1 of 5" })).toHaveAttribute("aria-valuenow", "0");
       await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
@@ -99,7 +99,7 @@ for (const [on, viewport] of [["a phone", PHONE], ["a laptop", LAPTOP]] as const
       await expect(heading(page, "What are you studying?")).toBeVisible();
       await expect(page.locator("#start-place")).toHaveCount(0);
       await go(page).click();
-      await expect(page.getByText("Type your subject, or choose I'm not studying.")).toBeVisible();
+      await expect(page.getByText("Type your subject, or choose I’m not studying.")).toBeVisible();
       await page.locator("[data-choice=level-masters]").click();
       await page.locator("#start-subject").click();
       await page.keyboard.type("phys");
@@ -111,12 +111,12 @@ for (const [on, viewport] of [["a phone", PHONE], ["a laptop", LAPTOP]] as const
       await page.keyboard.press("Escape");
       await page.locator("[data-choice^=year-]").nth(1).click();
       const year = String(new Date().getFullYear() + 1);
-      await expect(wall(page).locator("header h1 + p")).toHaveText(`Master's in Physics, University of Leeds, ${year}`);
+      await expect(wall(page).locator("header h1 + p")).toHaveText(`Master’s in Physics, University of Leeds, ${year}`);
       await expect(wall(page)).toHaveAttribute("aria-label", "Your page so far: your name and your studies");
       await axe(page, "what you study");
       await go(page).click();
       await expect(page).toHaveURL(/step=work$/);
-      await expect(page.locator("[aria-live=polite]").filter({ hasText: `Studies added: Master's in Physics, University of Leeds, ${year}.` })).toHaveCount(1);
+      await expect(page.locator("[aria-live=polite]").filter({ hasText: `Studies added: Master’s in Physics, University of Leeds, ${year}.` })).toHaveCount(1);
     });
 
     test("nothing is wider than the screen, every target can be pressed, and the page's words keep clear of the sheet", async ({ page }) => {
@@ -188,7 +188,7 @@ test.describe("moving about", () => {
     await go(late).click();
     await expect(heading(late, "Where are you heading?")).toBeVisible();
     await late.getByRole("button", { name: "Back" }).click();
-    await expect(heading(late, "What's your name?")).toBeVisible();
+    await expect(heading(late, "What’s your name?")).toBeVisible();
     await expect(late).toHaveURL(/step=name$/);
   });
 
@@ -249,14 +249,14 @@ test.describe("moving about", () => {
     await open(other);
     await go(other).click();
     await other.locator("[data-choice=heading-law]").click();
-    await expect(heading(page, "You've carried on in another tab")).toBeVisible();
+    await expect(heading(page, "You’ve carried on in another tab")).toBeVisible();
     await axe(page, "another tab");
     await go(page).click();
     await expect(page.getByRole("radio", { name: "Law", exact: true })).toBeChecked();
-    await expect(heading(other, "You've carried on in another tab")).toBeVisible();
+    await expect(heading(other, "You’ve carried on in another tab")).toBeVisible();
     // Cleared in one, the other begins again, and can be typed in and kept.
     await page.evaluate((k) => localStorage.removeItem(k), KEY);
-    await expect(heading(other, "What's your name?")).toBeVisible();
+    await expect(heading(other, "What’s your name?")).toBeVisible();
     await other.locator("#start-name").fill("Priya");
     await expect.poll(async () => (await kept(other))?.state.name).toBe("Priya");
     await expect(other.locator("#start-name")).toHaveValue("Priya");
@@ -344,7 +344,7 @@ test.describe("other ways of using it", () => {
     await page.setViewportSize(PHONE);
     await toStudying(page);
     await page.locator("#start-subject").fill("Phys");
-    await page.getByRole("button", { name: "I'm not studying" }).click();
+    await page.getByRole("button", { name: "I’m not studying" }).click();
     await expect(page).toHaveURL(/step=work$/);
     await expect(wall(page).locator("header h1 + p")).toHaveCount(0);
   });
@@ -404,9 +404,9 @@ test.describe("other ways of using it", () => {
     await page.setViewportSize(PHONE);
     await toHeading(page);
     await context.setOffline(true);
-    await expect(page.getByText("You're offline. Carry on, your answers are kept in this browser.").first()).toBeVisible();
+    await expect(page.getByText("You’re offline. Carry on, your answers are kept in this browser.").first()).toBeVisible();
     // Over the page, and never over the sheet's own button.
-    const [toast, sheet] = await Promise.all([page.getByRole("region", { name: "Notifications" }).getByText("You're offline.").boundingBox(), page.locator(".start-sheet").boundingBox()]);
+    const [toast, sheet] = await Promise.all([page.getByRole("region", { name: "Notifications" }).getByText("You’re offline.").boundingBox(), page.locator(".start-sheet").boundingBox()]);
     expect(toast!.y + toast!.height).toBeLessThan(sheet!.y);
     await page.locator("[data-choice=heading-data]").click();
     await go(page).click();

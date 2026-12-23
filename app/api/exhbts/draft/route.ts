@@ -16,7 +16,7 @@ import { misquoted, normaliseNumber, unverifiedNumbers } from "@/lib/exhbt/verif
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { getPlan } from "@/lib/plan";
-import { DRAFTS_FROM_CONNECTION } from "@/lib/start-account";
+import { countsOnConnection, DRAFTS_FROM_CONNECTION } from "@/lib/start-account";
 import { holdBuild, isBuildId, projectOf, releaseBuild, START_CALL, startDraft } from "@/lib/start-draft";
 import { startOpen } from "@/lib/start-switch-server";
 import type { DraftRefusal } from "@/lib/start-types";
@@ -104,7 +104,7 @@ async function draft(body: z.infer<typeof Body>, user: SessionUser, buildId?: st
 
   if (await tooManyFailures("exhbt_draft", { userId: user.id })) return fail(TOO_MANY_FAILURES, 429, why("failures"));
   // Accounts are cheap to make, so on Free the start's drafts are counted by connection as well as by person.
-  const begun = buildId && (await getPlan(user.id)) === "free" ? await countFromConnection("draft_started") : undefined;
+  const begun = buildId && (await countsOnConnection(user.id, (await getPlan(user.id)) === "free")) ? await countFromConnection("draft_started") : undefined;
   if (begun === null) {
     return fail(`${DRAFTS_FROM_CONNECTION}${fileIds.length ? " Your file is saved." : ""} Try again tomorrow.`, 429, why("connection"));
   }

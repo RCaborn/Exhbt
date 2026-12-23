@@ -17,6 +17,9 @@ export function tidyName(typed: string, max: number): string {
   return typed.replace(/\s+/g, " ").trimStart().slice(0, max);
 }
 
+/** Whether there is anything to see in it. Some characters have no width, and a name made of those would be an empty page's. */
+export const isSeen = (typed: string): boolean => /[^\p{C}\p{Z}]/u.test(typed);
+
 /** Latin letters that don't come apart into a letter and an accent, spelt as English usually writes them. */
 const SPELL: Record<string, string> = { "ł": "l", "ø": "o", "đ": "d", "ð": "d", "ß": "ss", "æ": "ae", "œ": "oe", "þ": "th", "ı": "i" };
 
@@ -78,7 +81,7 @@ export const tidyLink = (typed: string): string =>
 /** What is wrong with a tidied link's shape, for the line under the field, or null. */
 export function linkShape(link: string): string | null {
   if (link.length < 3) return "A link needs at least 3 characters.";
-  if (link.endsWith("-")) return "A link can't end with a hyphen.";
+  if (link.endsWith("-")) return "A link can’t end with a hyphen.";
   return null;
 }
 

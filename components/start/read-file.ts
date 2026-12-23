@@ -13,7 +13,7 @@ type Face = { picture: Blob; ratio: number };
 export type FileWords =
   | { status: "ready"; text: string; pages: number; numbers: NumberPage[]; face: Face | null }
   | { status: "consent"; needs: "scan" | "image" }
-  | { status: "error"; error: string; /** The reader itself never loaded, which says nothing about the file. */ unloaded?: true };
+  | { status: "error"; error: string; /** The reader itself never loaded, which says nothing about the file. */ unloaded?: true; /** Reading it never ended. */ stuck?: true };
 
 /** The reader's sentence for a file with hardly any words in it. */
 const FEW = /much text/i;
@@ -29,13 +29,13 @@ export async function readWords(file: File, tell: (pages: number, at: number) =>
       // Without its reader every PDF would be taken for a scan, so that is loaded first and tried again.
       await pdfReader();
     } catch {
-      return { status: "error", error: "The reader didn't load.", unloaded: true };
+      return { status: "error", error: "The reader didn’t load.", unloaded: true };
     }
     try {
       [pages, numbers, face] = await numbersIn(file, tell);
     } catch (e) {
       // One that won't open at all is broken, or isn't the PDF its name says. The reader below has the words for a locked one.
-      if (e instanceof WontOpen) return { status: "error", error: "We couldn't open that file." };
+      if (e instanceof WontOpen) return { status: "error", error: "We couldn’t open that file." };
     }
   }
   try {
@@ -47,7 +47,7 @@ export async function readWords(file: File, tell: (pages: number, at: number) =>
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (detectKind(bytes, file.name, file.type) === "text") return { status: "ready", text: decodeText(bytes).trim(), pages, numbers, face };
     }
-    return { status: "error", error: e instanceof DocError ? e.message : "We couldn't read that file." };
+    return { status: "error", error: e instanceof DocError ? e.message : "We couldn’t read that file." };
   }
 }
 

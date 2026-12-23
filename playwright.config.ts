@@ -99,7 +99,9 @@ export default defineConfig({
     ...(WEBKIT ? webkitProjects : []),
   ],
   webServer: {
-    command: BUILT ? `npx next build && npx next start -p ${PORT}` : `npx next dev -p ${PORT}`,
+    // A connection a test has left idle stays open: by default the server closes it after five seconds, and a request that
+    // sets off in that instant fails with ECONNRESET.
+    command: BUILT ? `npx next build --no-mangling && npx next start -p ${PORT} --keepAliveTimeout 120000` : `npx next dev -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     timeout: BUILT ? 900_000 : 180_000,
     // A fresh server per run: the in-memory store (and its rate limits) starts empty.

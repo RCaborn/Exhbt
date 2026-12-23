@@ -7,6 +7,8 @@ export type Look = {
   problem: { field: string; say: string } | null;
   /** On the finished screen: what to do next is open over the page. */
   open: boolean;
+  /** This browser holds their file while they are away. When it won't, the tab they are in is the only one that has it. */
+  holds: boolean;
   /** Their photo, as an address the page can draw. */
   photo: string | null;
   /** The first state has been worked out from the browser's copy, and can be shown. */
@@ -24,7 +26,7 @@ const QUIET: ReadonlySet<StartAction["do"]> = new Set(["next", "link-said", "fil
  * requests, and a press needs to know which screen it led to. Screens read it through React (./Start.tsx).
  */
 export function createStartStore(known: StartKnown) {
-  let now: Shown = { s: newStart(whoOf(known.account), ""), look: { problem: null, open: false, photo: null, ready: false } };
+  let now: Shown = { s: newStart(whoOf(known.account), ""), look: { problem: null, open: false, holds: true, photo: null, ready: false } };
   const heard = new Set<(typed: boolean) => void>();
   const tell = (next: Shown, typed = false) => {
     if (next.s === now.s && next.look === now.look) return;
