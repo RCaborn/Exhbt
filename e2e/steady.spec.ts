@@ -31,7 +31,14 @@ async function hold(page: Page, files: RegExp) {
   return { come, asked: () => asked };
 }
 
-const typefacesDrawn = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
+/** Two frames on, whatever has come has been drawn. */
+const drawn = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+
+/** Safari's engine doesn't call its typefaces ready until the whole page has loaded, so never ask this with the scripts held back. */
+const typefacesDrawn = async (page: Page) => {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await drawn(page);
+};
 
 for (const [size, width, height, deviceScaleFactor] of [["laptop", 1440, 900, 1], ["phone", 390, 844, 3]] as const)
   test.describe(`on a ${size}`, () => {
@@ -42,6 +49,8 @@ for (const [size, width, height, deviceScaleFactor] of [["laptop", 1440, 900, 1]
         await page.goto(path, { waitUntil: "domcontentloaded" });
         await expect(page.locator("h1").first()).toBeVisible();
         await expect.poll(typefaces.asked, "the page asks for its typefaces").toBeGreaterThan(1);
+        // Chromium on Linux rounds each letter's width to a whole dot of the screen; phones and people's laptops don't. In a long line it adds up to a pixel.
+        await page.evaluate(() => void (document.body.style.textRendering = "geometricPrecision"));
         const before = (await words(page)).filter((w) => w.y < height);
         typefaces.come();
         await typefacesDrawn(page);
@@ -91,15 +100,19 @@ test("once the typefaces are here, every word is drawn in them", { tag: "@safari
 
 test("the roadmap's first question stays where it was drawn as its scripts run, on a phone", { tag: "@safari" }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // Its typefaces never come, so the scripts are all that could move anything.
+  await page.route(/\.woff2?(\?|$)/, (route) => route.abort());
   const scripts = await hold(page, /\/_next\/static\/.*\.js(\?|$)/);
-  await page.goto("/roadmap/new", { waitUntil: "commit" });
+  await page.goto("/roadmap/new", { waitUntil: "domcontentloaded" });
   const question = page.locator("#step-1");
+  const top = async () => (await question.boundingBox())!.y;
   await expect(question).toBeVisible();
   await expect.poll(scripts.asked, "the page asks for its scripts").toBeGreaterThan(1);
-  await typefacesDrawn(page);
-  const drawn = (await question.boundingBox())!.y;
+  await drawn(page);
+  const before = await top();
+  await expect(page.locator("form[data-ready]"), "nothing has run yet").toHaveCount(0);
   scripts.come();
   await expect(page.locator("form[data-ready]")).toBeVisible();
-  await typefacesDrawn(page);
-  expect(Math.abs((await question.boundingBox())!.y - drawn), "how far the question moved").toBeLessThan(1);
+  await drawn(page);
+  expect(Math.abs((await top()) - before), "how far the question moved").toBeLessThan(1);
 });
