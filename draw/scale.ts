@@ -1,4 +1,4 @@
-import { day, month, number, places, type DateShow } from "./text";
+import { date, day, month, number, places, type DateShow } from "./text";
 
 export type Scale = { (v: number): number; back: (px: number) => number; lo: number; hi: number; log: boolean };
 
@@ -14,7 +14,8 @@ export function scale(lo: number, hi: number, a: number, b: number, log = false)
 export type Tick = { v: number; text: string };
 const step = (span: number, n: number) => {
   const raw = span / Math.max(1, n), p = 10 ** Math.floor(Math.log10(raw)), k = raw / p;
-  return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 2.5 ? 2.5 : k <= 5 ? 5 : 10) * p;
+  // 2.5, 5, 7.5 is harder to read than 5, 10, 15 or 2, 4, 6, so it is kept for 25, 50, 75 and up.
+  return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 2.5 ? (p > 1 ? 2.5 : p < 1 || n < 5 ? 2 : 5) : k <= 5 ? 5 : 10) * p;
 };
 export function ticks(lo: number, hi: number, n: number, whole = false): Tick[] {
   let s = step(hi - lo, n);
@@ -41,6 +42,14 @@ export function logTicks(lo: number, hi: number, n: number): Tick[] {
   if (vs.length < 2) return ticks(lo, hi, n);
   return vs.map((v) => ({ v, text: number(v, v < 1 ? places(v) : 0) }));
 }
+/** Powers of ten, from the one under the smallest value to the one over the largest, so each step up is ten times more. */
+export const decades = (lo: number, hi: number): [number, number] => { const a = Math.floor(Math.log10(lo) + 1e-9), b = Math.ceil(Math.log10(hi) - 1e-9); return [10 ** a, 10 ** Math.max(b, a + 1)]; };
+export function decadeTicks(lo: number, hi: number): Tick[] { const out: Tick[] = []; for (let p = Math.round(Math.log10(lo)); p <= Math.round(Math.log10(hi)); p++) out.push({ v: 10 ** p, text: number(10 ** p, p < 0 ? -p : 0) }); return out; }
+/** How many times more each step is than the last, when the steps multiply (16, 64, 256): 4 here, and 0 when they don't. */
+export function times(steps: readonly number[]): number { if (steps.length < 3 || steps[0]! <= 0) return 0; const k = steps[1]! / steps[0]!; return k >= 1.5 && steps.every((v, i) => !i || Math.abs(v / steps[i - 1]! / k - 1) < 0.02) ? k : 0; }
+/** Whether numbers are drawn by how many times more they are: every one above nothing, and the largest over 100 times the smallest. */
+export const wide = (v: readonly number[]) => v.length > 1 && Math.min(...v) > 0 && Math.max(...v) > 100 * Math.min(...v);
+
 /** Ends that land on a tick, so no mark sits past the last number. */
 export function nice(lo: number, hi: number, n: number): [number, number] {
   if (lo === hi) { lo -= Math.abs(lo) * 0.1 || 1; hi += Math.abs(hi) * 0.1 || 1; }
@@ -52,7 +61,7 @@ export function nice(lo: number, hi: number, n: number): [number, number] {
 export function dateTicks(lo: number, hi: number, n: number, show: DateShow): Tick[] {
   const span = hi - lo, out: Tick[] = [], utc = (y: number, m: number, d = 1) => Date.UTC(y, m, d) / 864e5;
   const push = (v: number, text: string) => { if (v >= lo - 1e-9 && v <= hi + 1e-9) out.push({ v, text }); };
-  if (show === "time" && span < 2) {
+  if ((show === "time" || show === "moment") && span < 2) {
     const mins = span * 1440, s = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360].find((k) => mins / k <= n) ?? 720;
     if (mins / s < 1.5) { for (const k of [0.25, 0.5]) if (mins / k <= n * 1.5) { for (let i = Math.ceil((lo * 1440) / k); i * k <= hi * 1440; i++) push((i * k) / 1440, clock((i * k) / 1440, true)); return out; } }
     for (let i = Math.ceil((lo * 1440) / s - 1e-6); i * s <= hi * 1440 + 1e-6; i++) push((i * s) / 1440, clock((i * s) / 1440, false));
@@ -68,6 +77,13 @@ export function dateTicks(lo: number, hi: number, n: number, show: DateShow): Ti
   for (let y = Math.ceil(y0 / s) * s; y <= y1 + 1; y += s) push(utc(y, 0), String(y));
   return out;
 }
+/** What a scale of dates leaves out of its own numbers: the year its days and months are in, or the day its hours are. */
+export function undated(lo: number, hi: number, ts: readonly Tick[], show: DateShow | null): string {
+  if (!show || show === "year" || !ts.length) return ""; const hours = ts.every((t) => /^\d\d:\d\d/.test(t.text)); if (!hours && ts.some((t) => /\b\d{4}$/.test(t.text))) return "";
+  const [a, b] = [lo, hi].map((d) => (hours ? date(d, "day") : String(day(d).getUTCFullYear()))); return a === b ? a! : `${a} to ${b}`;
+}
+/** A scale of dates by its name, where that says more than that they are dates, and by the year where its numbers don't. */
+export const datesOf = (name: string, year: string): string => [/^(?:dates?|days?|weeks?|months?|years?|quarters?|time|when)\b(?:\s*\([^)]*\))?$/i.test(name.trim()) ? "" : name, year].filter(Boolean).join(", ");
 const clock = (d: number, secs: boolean) => { const s = Math.round((d - Math.floor(d)) * 86400), p = (k: number) => String(k).padStart(2, "0"); return `${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}${secs ? `:${p(s % 60)}` : ""}`; };
 
 export const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), k = s.length >> 1; return s.length ? (s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2) : NaN; };

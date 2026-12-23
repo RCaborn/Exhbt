@@ -1,8 +1,12 @@
 import type { Fact, PlotData, Recipe } from "../recipe";
 import { PLOT_LIMITS } from "../recipe";
+import { fronted, noteWords, saidTwice } from "./kit";
+import { stepsOf } from "./order";
 import { readLook, type Look } from "./look";
 import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
-import { asYears, date, dateShow, esc, guess, number, oddPlural, unit, type Measure } from "./text";
+import { asYears, date, dateShow, esc, guess, number, plural, saysNumber, unit, type Measure } from "./text";
+import { averaged } from "./columns";
+import { run } from "./lines";
 import { plane } from "./plane";
 import { few, strips } from "./strips";
 import { small } from "./small";
@@ -14,6 +18,7 @@ import { mean, median } from "./scale";
 
 export { LAYERS, type Layer, type Hits, type Readout, type Zoom } from "./scene";
 export { readLook, type Look } from "./look";
+export { plural } from "./text";
 
 /** A graph that has been through every check: the stored recipe, and its rows if they live in a file of their own. */
 export type Checked = { recipe: Recipe; data?: PlotData };
@@ -32,6 +37,10 @@ export type Options = {
   head?: number;
   /** Keeps ids apart when two graphs share a page. */
   id?: string;
+  /** Leaves to the press what the page has no words left for: the counts beside a column of percentages, and a note that says only what the page has already. */
+  brief?: boolean;
+  /** The page will run `feel` on this figure. Until then its drawing keeps its own size, so the page hardly moves when it is redrawn to fit. */
+  live?: boolean;
 };
 export type Laid = { svg: string; width: number; height: number; hits: Hits; zoom?: Zoom; /** Lines the reader must see: cut axes, thinning, words that had no room. */ said: string[]; /** How it was drawn, for behind the press. */ more: string[]; scene: Scene };
 
@@ -60,13 +69,14 @@ const COUNTS = ["spreads", "shares"];
 export function layout(g: Checked, width: number, o: Options = {}): Laid {
   const phone = width < 480, cut = COUNTS.includes(g.recipe.form) ? g : thin(g, o.words === false ? PLOT_LIMITS.sketchMarks : phone ? PLOT_LIMITS.rowsPhone : PLOT_LIMITS.rows);
   const r = cut.recipe, look = o.look ?? readLook(), m = o.measure ?? guess(look.wide), data = rowsOf(cut);
+  let keys = false;
   const at = (head: number, last: boolean, wide = width, tall = o.height) => {
-    const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g));
+    const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; s.keys = keys;
     // Nothing to draw. The checks stop this before it gets here; a page still shouldn't break on it.
     if (r.form !== "few" && !drawable(r, data)) { s.h = 1; s.said.push("There are no rows to draw"); return s; }
     if (r.small && r.form !== "few") small(s, G);
     else if (r.form === "few") few(s, G);
-    else if (r.form === "cloud" || (r.form === "nothing" && r.x)) plane(s, G);
+    else if (r.form === "cloud" || (r.form === "nothing" && r.x)) { const a = averaged(G); if (a) run(s, a.graph, a.behind); else plane(s, G); }
     else if (r.form === "time") time(s, G, o.window);
     else if (r.form === "calendar") calendar(s, G);
     else if (r.form === "shares") shares(s, G);
@@ -80,20 +90,23 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
     for (let go = 0; go < 6 && s.h > o.height * k * 1.02; go++) { k *= Math.min(1.5, Math.sqrt(s.h / (o.height * k)) * 1.04); s = at(0, true, width * k, o.height * k); }
     return { svg: s.svg(o.upTo ?? "finding", speak(cut), { w: width, h: o.height }), width, height: o.height, hits: s.hits, said: s.said, more: [], scene: s };
   }
-  let s = at(o.head ?? 0, o.head !== undefined || !!o.height);
   // A label with no clear place asks for headroom. If more of it doesn't help, the least that did is kept and the words go under the graph.
-  let best = { head: 0, asks: s.asks };
-  for (let go = 1; s.want && go <= 7; go++) { const head = s.head + s.want; s = at(head, false); if (s.asks < best.asks) best = { head, asks: s.asks }; }
-  if (s.want) s = at(best.head, true);
+  const settle = (): Scene => {
+    let s = at(o.head ?? 0, o.head !== undefined || !!o.height), best = { head: 0, asks: s.asks };
+    for (let go = 1; s.want && go <= 7; go++) { const head = s.head + s.want; s = at(head, false); if (s.asks < best.asks) best = { head, asks: s.asks }; }
+    return s.want ? at(best.head, true) : s;
+  };
+  let s = settle(); if (s.wantKey) { keys = true; s = settle(); }
   if (o.height) s.h = o.height;
   // What changes how the picture is read stays in view. How the lines were made waits behind one press.
-  const must = /starts at|in every 100|^95% are|^The black lines are|^The line across |^(?:The thick line|Thick lines) |^Lines join |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall) tick/, said = s.said.filter((t) => must.test(t)), more = s.said.filter((t) => !must.test(t));
+  const must = /starts at|^The line across |^The (?:upright|dotted) line |^(?:Lines join|The line joins) |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall|Each tall) (?:tick|line)|^(?:The thick line|Thick lines) |^No |^The scale |^Each step |^Press |have a (?:reading|figure) missing$/, said = s.said.filter((t) => must.test(t)), more = s.said.filter((t) => !must.test(t));
   // "Swimmers starts at 100" isn't English: a name that may be a plural leaves the scale to start.
   said.forEach((t, i) => { const n = /^(.+) (starts (?:at .+|above zero))$/.exec(t); if (n && n[1]!.split(" ").some((w, j, l) => (j === 0 || j === l.length - 1) && w.length > 3 && /[^su]s$/i.test(w))) said[i] = `The scale ${n[2]}`; });
   if (r.thin && r.thin.shown < r.thin.of) said.push(`Showing ${number(r.thin.shown)} of ${number(r.thin.of)}, chosen evenly`);
   for (const c of r.clamp ?? []) said.push(`${number(c.n)} past ${number(c.at)} sit on the edge`);
+  if (o.brief) { const G = new Graph(r, data); if (saidTwice(G)) { const at = G.noted()?.rows[0], by = G.col(r.by); more.push(fronted(at !== undefined && by?.levels && by.v![at] !== null ? G.called(by.levels[by.v![at]!]!, r.by) : "", noteWords(G))); } }
   said.push(...s.below.filter((t) => /[a-z]{3}/i.test(t)).map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
-  return { svg: s.svg(o.upTo ?? "finding", speak(cut)), width, height: s.h, hits: s.hits, zoom: s.zoom, said, more, scene: s };
+  return { svg: s.svg(o.upTo ?? "finding", speak(cut)), width, height: s.h, hits: s.hits, zoom: s.zoom, said, more: [...more, ...s.asides], scene: s };
 }
 
 /** True when at least one row has a value in every column the drawing needs. */
@@ -108,10 +121,10 @@ export const draw = (g: Checked, width: number, o: Options = {}): string => layo
 
 /** What a screen reader hears first. */
 export function speak(g: Checked): string {
-  const r = g.recipe, G = new Graph(r, rowsOf(g)), n = r.thin?.of ?? drawn(g), said = counts(g, n);
+  const r = g.recipe, G = new Graph(r, rowsOf(g)), n = r.thin?.of ?? drawn(g), said = counts(g, n, false, true);
   const cells = r.form === "shares" && drawable(r, rowsOf(g)) ? shareCells(G) : [], groups = new Set(cells.map((c) => c.x)).size, xc = G.col(r.x);
   // Shares are read out as they are printed: "Old window 1 of 6, New signs 5 of 6".
-  const what = cells.length && cells.length <= 4 && xc?.levels ? cells.map((c) => `${G.called(xc.levels![c.x]!, r.x!)}${r.by && G.col(r.by)?.levels ? `, ${G.called(G.col(r.by)!.levels![c.k]!, r.by)}` : ""} ${number(c.a)} of ${number(c.b)}`).join(", ") : cells.length && r.y[1] ? `${number(cells.length)} shares${r.x && !xc?.levels ? `, by ${G.name(r.x).toLowerCase().replace(/,.*$/, "")}` : ` in ${number(groups)} groups`}` : r.form === "few" ? r.y.map((id) => `${r.names[id] ?? ""} ${G.value(id)?.text ?? ""}`.trim()).join(", ") : `${number(n)} ${r.names.row ? plural(r.names.row, n) : "rows"}`;
+  const what = cells.length && cells.length <= 4 && xc?.levels ? cells.map((c) => `${G.called(xc.levels![c.x]!, r.x!)}${r.by && G.col(r.by)?.levels ? `, ${G.called(G.col(r.by)!.levels![c.k]!, r.by)}` : ""} ${number(c.a)} of ${number(c.b)}`).join(", ") : cells.length && r.y[1] ? `${number(cells.length)} shares${r.x && !xc?.levels ? `, by ${G.name(r.x).toLowerCase().replace(/,.*$/, "")}` : ` in ${number(groups)} groups`}` : r.form === "few" ? r.y.map((id) => `${r.names[id] ?? ""} ${G.value(id)?.text ?? ""}`.trim()).join(", ") : `${number(n)} ${r.names.row ? (n > 1 && r.names.rows) || plural(r.names.row, n) : "rows"}`;
   return `${G.words(r.title)}. ${said || `${what}.`}`;
 }
 /** Rows with a value on every scale the graph has. */
@@ -122,17 +135,27 @@ export function drawn(g: Checked): number {
   return n;
 }
 /** What is counted and what a mark is: "54 swimmers in 3 age bands, one mark for each age band." The page prints it and a screen reader hears the same. */
-export function counts(g: Checked, n: number, short = false): string {
+export function counts(g: Checked, n: number, short = false, always = false): string {
   const r = g.recipe;
   if (r.form === "few" || r.form === "shares" || !r.names.row) return "";
-  const many = `${r.holds ? `${r.holds} in ` : ""}${number(n)} ${plural(r.names.row, n)}${r.only ? ` ${r.only}` : ""}`;
+  const rows = (k: number) => (k === 1 ? r.names.row! : r.names.rows ?? plural(r.names.row!, k)), many = `${r.holds ? `${r.holds} in ` : ""}${number(n)} ${rows(n)}${r.only ? ` ${r.only}` : ""}`;
   // In a table of a few rows a row is a name or a point, and in a wide one each thing is a line.
-  if (r.small) { const lines = r.small === "run" && r.by ? rowsOf(g).cols.find((c) => c.name === r.by)?.levels?.length ?? 0 : 0; if (r.small === "run" && r.by && lines < 2) return ""; const one1 = r.holds ? ` for each ${r.names.row}` : " each", by = (r.names[r.by ?? ""] ?? "").toLowerCase(), own = by.split(/\s+/).pop() === r.names.row.toLowerCase().split(/\s+/).pop() || !/^[a-z][a-z ]+$/.test(by) || /s$/.test(by);
+  if (r.small) { const lines = r.small === "run" && r.by ? rowsOf(g).cols.find((c) => c.name === r.by)?.levels?.length ?? 0 : 0; if (!always && r.small === "run" && r.by && lines < 2) return "";
+    // The line is left out where it adds nothing. Where rows were left out it says how many are drawn. Otherwise it goes for a few rows, or up to a dozen when the page already says what they are, and the points of one line, whose steps are named under it.
+    // It goes too when the title gives the number itself, "13 of 16 dogs", and when the rows are steps of one scale: nobody counts percentiles.
+    const things = lines || n, steps = (r.small === "names" || r.small === "pair") && !!stepsOf(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []); if (!always && spare(g) && (things < 4 || steps || (r.small !== "points" && saysNumber(new Graph(r, rowsOf(g)).words(r.title), things) && named(g)) || (r.small === "run" && !r.by && n <= 12) || (r.small !== "points" && things <= 12 && named(g)))) return "";
+    const one1 = r.holds ? ` for each ${r.names.row}` : " each", by = (r.names[r.by ?? ""] ?? "").toLowerCase(), own = by.split(/\s+/).pop() === r.names.row.toLowerCase().split(/\s+/).pop() || !/^[a-z][a-z ]+$/.test(by) || /s$/.test(by);
     // The rows of a graph of lines are its points, so what they are is said with the lines they make up.
-    const t = lines && !own ? `${many}${by === "kind" ? "" : ","} ${by === "kind" ? `in ${number(lines)} lines` : `one line for each ${by}`}.` : lines ? `${number(lines)} ${plural(r.names.row, lines)}, one line each.` : r.small === "pair" ? `${many}, one line${one1}.` : r.small === "run" && r.y.length > 1 ? `${many}, two marks${one1}.` : `${many}, one mark${one1}.`; return t; }
+    const t = lines && !own ? `${many}${by === "kind" ? "" : ","} ${by === "kind" ? `in ${number(lines)} lines` : `one line for each ${by}`}.` : lines ? `${number(lines)} ${rows(lines)}, one line each.` : r.small === "pair" ? `${many}, one line${one1}.` : r.small === "run" && r.y.length > 1 ? `${many}, two marks${one1}.` : `${many}, one mark${one1}.`; return t; }
   return short ? `${many}.` : r.form === "spreads" ? `${many}, all of them counted.` : r.form === "calendar" ? `${many}, one line each.` : n > 2000 ? `${many}.` : `${many}, ${r.form === "time" && !r.by && r.y.length > 1 ? "two marks" : "one mark"} each.`;
 }
-export const plural = (w: string, n: number) => (n === 1 ? w : oddPlural(w) ? oddPlural(w)! : /(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /person$/.test(w) ? w.replace(/person$/, "people") : `${w}s`);
+/** Whether the count line of a small table says only what can be seen. Where rows were left out it is needed: it says how many are drawn. */
+export const spare = (g: Checked): boolean => { const r = g.recipe; return !!r.small && !r.holds && !r.only && !r.notes?.some((t) => /left out|\bmissing\b|\b(?:is|are)n't drawn|\bonly$/.test(t)); };
+/** Whether the title, a scale's name or the rows' own names already say what a row is: "ferries" in the title, "Room 12" for a room. */
+function named(g: Checked): boolean {
+  const r = g.recipe, w = r.names.row!.toLowerCase().split(/\s+/).pop()!.replace(/ies$|y$/, "").replace(/(ss|sh|ch|x)es$/, "$1").replace(/s$/, "").replace(/[^a-z]/g, ""), G = new Graph(r, rowsOf(g)), page = [G.words(r.title), ...r.y.map((n) => G.name(n)), r.names.scale ?? "", r.x ? G.name(r.x) : "", ...(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []).map((l) => G.called(l, r.by))].join(" ").toLowerCase();
+  return w.length > 1 && new RegExp(`(?<![a-z])${w}(?:s|es|y|ies)?(?![a-z])`).test(page);
+}
 
 /** The numbers behind the picture, for a screen reader: each group's count, middle and ends, then the picked-out rows. */
 export function table(g: Checked): string {
@@ -167,7 +190,7 @@ function shareTable(G: Graph, cap: string, data: PlotData): string {
 }
 function smallTable(G: Graph, cap: string): string {
   const r = G.r, by = G.col(r.by), x = r.x ? G.val(r.x) : [], line = (q: string[]) => `<tr><th scope="row">${esc(q[0]!)}</th>${q.slice(1).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`, page = (heads: string[], rows: string[][]) => `<table>${cap}<thead><tr>${heads.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(line).join("")}</tbody></table>`;
-  const cell = (n: string, i: number) => { const c = G.col(n)!, v = G.val(n)[i]; return v === null || v === undefined ? "" : c.levels ? G.called(c.levels[c.v![i]!]!, n) : c.type === "date" ? date(v, dateShow(c.v!)) : asYears(c, c.v!) ? String(v) : unit(number(v, c.dp ?? 0), c.unit); };
+  const cell = (n: string, i: number) => { const c = G.col(n)!; return asYears(c, c.v ?? []) && c.v?.[i] != null ? String(c.v[i]) : G.print(n, i); };
   if (r.small === "run" && by?.levels) {
     const at = [...new Set(x.filter((v) => v !== null))].sort((a, b) => a! - b!);
     return page([G.name(r.by!), ...at.map((v) => cell(r.x!, x.indexOf(v)))], by.levels.map((l, k) => [G.called(l, r.by), ...at.map((v) => { const i = x.findIndex((q, j) => q === v && by.v![j] === k); return i < 0 ? "" : cell(r.y[0]!, i); })]));

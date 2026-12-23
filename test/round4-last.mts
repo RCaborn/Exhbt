@@ -45,7 +45,8 @@ const PONDS_SAID = "# Phosphorus in nine ponds\n\nI sampled nine ponds once a mo
   is("the limit the write-up names is drawn", a.html.every((h) => /0\.5 mg\/l/.test(h)), a.why);
   const [laptop, phone] = a.html.map(words);
   is("wide enough, every pond has its name whole", ["P4 Quarry Lane bottom", "P9 Gravel pit far end", "P2 Church green east"].every((q) => laptop!.join(" ").includes(q)), laptop!.join(" / "));
-  is("too narrow for nine names, each quiet line has its code", ["P2", "P4", "P6", "P9"].every((c) => phone!.includes(c)), phone!.join(" / "));
+  // Round 5: a code stands for a name only when no full name fits. On a phone all nine fit on two rows each.
+  is("on a phone every pond still has its name whole", ["P4 Quarry Lane bottom", "P9 Gravel pit far end", "P2 Church green east"].every((q) => phone!.join(" ").includes(q)), phone!.join(" / "));
 }
 {
   const m = await read("# Shirts\n\nI asked which size people wore.\n", "Name,Sex,Size,Age\nJo,m,s,14\nSam,f,m,15\nAli,m,l,15\nBea,f,s,16\nCal,m,m,14\n");

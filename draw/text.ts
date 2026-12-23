@@ -19,14 +19,22 @@ export const guess = (wide: number): Measure => (text, size, weight) => {
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Fewest lines that fit `max`, with the lines kept near the same length. */
-/** The shorter ways to say how it was tested, longest first: whole clauses from the front that still say what was done to what. "Randomly drawn plots" alone says neither. */
+/** The shorter ways to say how it was tested, longest first: whole phrases from the front that still say what was done to what. "Randomly drawn plots" alone says neither. A list is never cut in two, and nor is a test from what it was compared with. */
 export function clauses(s: string): string[] {
   const cuts = [...s.matchAll(/[;.,](?=\s)/g)].map((q) => q.index).reverse();
-  return cuts.map((k) => s.slice(0, k)).filter((t, i) => { const rest = s.slice(cuts[i]!).replace(/^[;.,\s]+/, ""); return says(t) && !/^(?:but|except|not|only|without|all but|unless|although|though|and|or)\b/i.test(rest) && !(/\b(?:both|either|between|from)\b[^,;]*$/i.test(t) && !/\b(?:both|either|between)\b[^,;]*\b(?:and|or)\b|\bfrom\b[^,;]*\bto\b/i.test(t)); });
+  return cuts.map((k) => s.slice(0, k)).filter((t, i) => { const rest = s.slice(cuts[i]!).replace(/^[;.,\s]+/, ""); return says(t) && !(s[cuts[i]!] === "," && (listed(t, rest) || /^(?:against|versus|vs|compared|relative|set)\b/i.test(rest))) && !/^(?:but|except|not|only|without|all but|unless|although|though|and|or)\b/i.test(rest) && !(/\b(?:both|either|between|from)\b[^,;]*$/i.test(t) && !/\b(?:both|either|between)\b[^,;]*\b(?:and|or)\b|\bfrom\b[^,;]*\bto\b/i.test(t)); });
+}
+/** Its whole sentences only: what a page may show of a line that is too long for it. */
+export const sentences = (s: string): string[] => clauses(s).filter((t) => /[;.]/.test(s[t.length]!));
+/** Whether a comma stands inside a list: number after number ("20, 40 and 60 s"), or short names up to an "and" ("inns, beer retailers and hotels"). */
+function listed(before: string, rest: string): boolean {
+  const parts = rest.split(/,\s+/), last = before.split(/[,;]\s+/).at(-1)!; if (/\d\S*(?:\s?[a-z%\u00b0]{1,3})?$/i.test(last) && /^[-\u2212\u00a3]?\d/.test(rest) && !/^\d[\d,.]*\s+[a-z]{4,}/i.test(rest)) return true;
+  for (const p of parts.slice(0, 5)) { const n = p.split(/\s+/), k = n.findIndex((w) => /^(?:and|or)$/i.test(w)); if (k >= 0 && k <= 4) return true; if (n.length > 4) return false; } return false;
 }
 const says = (t: string) => t.split(/\s+/).length > 3 && /\b(?:compar\w*|against|versus|vs|between|with|without|before|after|both|each|every|either|twice|times|per|in|at|on|for|from|by|over|under|than|and|or|to|until|as|[a-z]{2,}ed|read|taken|given|kept|sent|run|held|grown|drawn|put|cut|shown|made|met|seen|set)\b/i.test(t);
 export function wrap(text: string, max: number, size: number, weight: Weight, m: Measure): string[] {
-  const words = text.trim().split(/\s+/);
+  // "40 h" and "46 MPa" are one word: no line ends between a number and its unit.
+  const words = text.trim().split(/\s+/).reduce<string[]>((out, w) => { const p = out.at(-1); if (p !== undefined && /\d[\d,.]*$/.test(p) && UNIT.test(w)) out[out.length - 1] = `${p} ${w}`; else out.push(w); return out; }, []);
   const fill = (limit: number) => {
     const out: string[] = [];
     for (const w of words) {
@@ -47,6 +55,8 @@ export function wrap(text: string, max: number, size: number, weight: Weight, m:
   return fill(hi);
 }
 
+const UNIT = /^(?:%|\u00b0[CF]?|[kmcn\u00b5]?(?:g|m|l|s|A|V|W|J|N|Pa|Hz|mol|cal)|min|mins|h|hrs?|secs?|[kM]Wh|[MG]Pa|dB|mph|ppm|ppb|rpm|[A-Za-z\u00b5]{1,4}\/[A-Za-z\d\u00b2\u00b3]{1,6})[,;:.)]*$/;
+
 /** How a unit is written in a sentence, so a number never prints it twice. */
 export const SPOKEN: Record<string, string> = { ms: "ms|milliseconds?", s: "s|secs?|seconds?", min: "mins?|minutes?", h: "h|hrs?|hours?", hr: "h|hrs?|hours?", mm: "mm|millimetres?", cm: "cm|centimetres?", m: "m|metres?", km: "km|kilomet(?:re|er)s?", g: "g|grams?", kg: "kg|kilos?|kilograms?", "%": "%|per ?cent|percent(?:age)?", points: "(?:percentage )?points?", "£": "pounds?", "°C": "°C|degrees?", "°": "°|degrees?", "m/s²": "m/s[2²]|metres? per second", "m/s2": "m/s[2²]|metres? per second", "m/s": "m/s|metres? (?:per|a|each) second", "km/h": "km/h|kilometres? (?:per|an) hour", "mg/l": "mg/l|milligrams? (?:per|a) litre", J: "J|joules?", kJ: "kJ|kilojoules?", N: "N|newtons?", W: "W|watts?", V: "V|volts?", ml: "ml|millilitres?", l: "l|litres?" };
 const follows = (rest: string, u: string) => new RegExp(`^[\\s\u00a0-]*(?:${SPOKEN[u] ?? u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&").replace("2", "[2²]").replace("3", "[3³]")})(?![\\w²³/])`, "i").test(rest);
@@ -60,7 +70,7 @@ export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string 
     if (!v) return "";
     let t = v.say ?? v.text; const u = s ? s.unit : undefined, tail = s?.tail;
     // The unit the write-up gives, as it writes it, unless the next words already say it.
-    if (tail && !t.includes(tail)) return said(rest, tail) ? t : `${t} ${tail}`;
+    if (tail && !t.includes(tail)) return tailed(rest, tail) ? t : `${t} ${tail}`;
     if (u && !t.includes(u)) t = unit(t, prettyUnit(u));
     const mine = u ?? (/^[^\d]*[\d,.]+\s?(\D+)$/.exec(t)?.[1]?.trim() || undefined);
     // Written out after the number, the unit is the writer's.
@@ -73,7 +83,7 @@ export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string 
   }).replace(/\s{2,}/g, " ").trim());
 }
 /** "per 10,000 words" is said by any words that open the same way: "per 10,000", "for every 10,000 words". */
-const said = (rest: string, tail: string) => { const low = rest.toLowerCase().replace(/^[\s\u00a0-]+/, ""), t = tail.toLowerCase(), per = /^per (\S+)/.exec(t); return low.startsWith(t) || (!!per && (/^(?:per|for every|in every|out of every|for each)\b/.test(low) || low.slice(0, 40).includes(per[1]!))) || follows(rest, tail); };
+const tailed = (rest: string, tail: string) => { const low = rest.toLowerCase().replace(/^[\s\u00a0-]+/, ""), t = tail.toLowerCase(), per = /^per (\S+)/.exec(t); return low.startsWith(t) || (!!per && (/^(?:per|for every|in every|out of every|for each)\b/.test(low) || low.slice(0, 40).includes(per[1]!))) || follows(rest, tail); };
 const prettyUnit = (u: string) => u.replace(/([a-z])2$/i, "$1²").replace(/([a-z])3$/i, "$1³").replace(/^s2\//, "s²/");
 
 const minus = (s: string) => s.replace(/-/g, "\u2212");
@@ -100,10 +110,19 @@ const EACH: Record<string, string> = { m: "a metre", cm: "a centimetre", mm: "a 
 export const oneOf = (name = "") => { const n = name.trim().toLowerCase(); return /^(?:number of )?[a-z]{3,}s(?: of [a-z]+)?$/.test(n) && !/(?:ss|us|is)$/.test(n) ? n.replace(/^number of /, "").replace(/ of [a-z]+$/, "").replace(/ies$/, "y").replace(/(ch|sh|x|ss)es$/, "$1").replace(/s$/, "") : ""; };
 export function forEach(step = 1, u?: string, spoken = false, name = ""): string { return step === 1 ? (u ? (spoken && EACH[u]) || `for each ${unit("1", u).replace(/^1\s(?=\D)/, "")}` : oneOf(name) ? `for each ${oneOf(name)}` : "for each 1 more") : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}`; }
 
-/** What the ticks and the black lines are: said under the graph where there is room, and one press away where there isn't. */
-export const TICKS = /^(?:(?:The tall|Tall) ticks? |95% are under the black line|95 in every 100 are (?:faster than|under) the black line|The black lines? (?:are|is) |(?:The thick line|Thick lines) |Lines join )/;
+/** One word or a few for several things: "part of the house" is "parts of the house". */
+export function plural(w: string, n: number): string {
+  if (n === 1) return w; const of = /^(\S.*?)( (?:of|in|on|at|for|from|with|per) .+)$/.exec(w); if (of) return plural(of[1]!, n) + of[2]!;
+  return oddPlural(w) ? oddPlural(w)! : /(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /person$/.test(w) ? w.replace(/person$/, "people") : `${w}s`;
+}
+/** What the ticks and the tall lines are, each by what it marks and never by its colour, which is the theme's to choose: said under the graph where there is room, and one press away where there isn't. */
+export const TICKS = /^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) )/;
 /** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
-export const DROPS: readonly RegExp[] = [/chosen evenly$/, / starts (?:at|above) /, TICKS];
+const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
+/** How many steps the lines under a graph can be cut by. */
+export const CUTS = DROPS.length + 1;
+/** The lines under a graph with `few` steps taken out: first what a tall line marks, and that a scale is logarithmic, are said shortly, then DROPS go, a kind at a time. The page and the script that redraws it both ask here. */
+export const fewer = (lines: readonly string[], few: number): string[] => lines.map((t) => (few > 0 ? t.replace(/^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/, (_, w: string, n: string) => `95% are left of ${w.toLowerCase()} ${n}`).replace(/^The scale is logarithmic(?=\.?$)/, "Log scale") : t)).filter((t) => !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, ""))));
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) => s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
 
@@ -116,14 +135,33 @@ export function unit(text: string, u?: string): string {
   return `${text} ${u}`;
 }
 
+/** Under the graph, for a line whose name found no room beside it: "Safe limit 50 (the upright line)". */
+export const lineIs = (name: string, line: "upright line" | "line across") => `${name.charAt(0).toUpperCase()}${name.slice(1)} (the ${line})`;
+/** Whether a unit is said once, on the scale's name, and not again at every number: letters are ("ms", "°C"), and a sign (%, £, an angle's °) stays with each number. */
+export const lettered = (u?: string): u is string => !!u && !/^[%£$€°]$|^£/.test(u);
+/** "31 weeks" as "31", beside a scale that has said weeks. */
+export const bared = (t: string, u?: string) => (u && t.length > u.length && t.endsWith(u) ? t.slice(0, -u.length).trimEnd() : t);
+/** A scale's name without the sign that every number beside it has already: "Daylight factor, %" over 1.3% is "Daylight factor". "% of images correct" is a name and stays. */
+export const unsigned = (t: string, u?: string) => (u && !lettered(u) ? t.replace(/\s*(?:,\s*(?:in\s+)?|\((?:in\s+)?)?(?:%|£(?:k|m|bn)?|\$|€|°)\)?$/, (all, at: number) => (at && /^[\s]*[,(]/.test(all) ? "" : at ? all : "")) : t);
+/** The name of a scale without what the picture has made needless: a minus stands where the source had brackets, and "number" or "count" at its end is no unit. */
+export const scaleName = (t: string) => t.replace(/\s*\((?:(?:numbers|figures|values) in )?(?:brackets|parentheses) (?:mean|show|are|is|for|indicate)[^)]*\)/i, "").replace(/(?<=\w)\s*(?:,\s*(?:number|count|counts|no\.)|\((?:number|count|counts|no\.)\))$/i, "").trim();
+/** A number as its source writes it, with a unit it doesn't have yet. A sign stands before the pound: "<£0.10". */
+export function said(t: string, u?: string): string { const m = /^([<>~\u2264\u2265]\s?)(.+)$/.exec(t); return !u || t.includes(u) ? t : m && /^[£$€]/.test(u) ? m[1]! + unit(m[2]!, u) : unit(t, u); }
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+/** Whether a few words give a number already, in figures or written out: "Eight week target" gives 8. */
+export function saysNumber(words: string, v: number, text = ""): boolean {
+  const bare = text.replace(/[^\d.,]/g, "").replace(/^[.,]+|[.,]+$/g, ""), near = (n: number) => Math.abs(n - Math.abs(v)) < 1e-9 * Math.max(1, Math.abs(v));
+  return !!bare && new RegExp(`(?<![\\d.,])${bare.replace(/\./g, "\\.")}(?![\\d]|[.,]\\d)`).test(words) || [...words.matchAll(/\d[\d,]*(?:\.\d+)?/g)].some((q) => near(Number(q[0].replace(/,/g, "")))) || words.toLowerCase().split(/[^a-z]+/).some((w) => WORDS.includes(w) && near(WORDS.indexOf(w)));
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec"];
-export type DateShow = "year" | "quarter" | "month" | "day" | "time";
-/** How fine a date column is, read from its values, so a column of years never prints a day. */
+export type DateShow = "year" | "quarter" | "month" | "day" | "moment" | "time";
+/** How fine a date column is, read from its values, so a column of years never prints a day. Readings taken within one day show their time, and readings over several show the day with it. */
 export function dateShow(v: readonly (number | null)[]): DateShow {
   let show: DateShow = "year";
   for (const d of v) {
     if (d === null) continue;
-    if (Math.abs(d - Math.round(d)) > 1e-7) return "time";
+    if (Math.abs(d - Math.round(d)) > 1e-7) { let lo = d, hi = d; for (const t of v) if (t !== null) { if (t < lo) lo = t; if (t > hi) hi = t; } return Math.floor(lo + 1e-7) === Math.floor(hi + 1e-7) ? "time" : "moment"; }
     const t = new Date(Math.round(d) * 864e5);
     if (t.getUTCDate() !== 1) show = "day";
     else if (show !== "day" && t.getUTCMonth() % 3) show = "month";
@@ -138,7 +176,7 @@ export function date(d: number, show: DateShow): string {
   if (show === "quarter") return `${y} Q${Math.floor(m / 3) + 1}`;
   if (show === "month") return `${MONTHS[m]} ${y}`;
   if (show === "day") return `${t.getUTCDate()} ${MONTHS[m]} ${y}`;
-  return `${String(t.getUTCHours()).padStart(2, "0")}:${String(t.getUTCMinutes()).padStart(2, "0")}:${String(t.getUTCSeconds()).padStart(2, "0")}`;
+  const two = (k: number) => String(k).padStart(2, "0"), clock = `${two(t.getUTCHours())}:${two(t.getUTCMinutes())}${t.getUTCSeconds() ? `:${two(t.getUTCSeconds())}` : ""}`; return show === "time" ? clock : `${date(d, "day")}, ${clock}`;
 }
 export const month = (m: number) => MONTHS[m];
 
