@@ -1,11 +1,12 @@
 import { plainName } from "./num";
-import { isSmall, nameCol, runCol } from "./small";
-import { rowOf } from "./reader";
+import { isSmall, keySaid, nameCol, runCol } from "./small";
+import { giveUnits, overAll } from "./units";
+import { holdsOf, rowOf } from "./reader";
 import { READ_LIMITS } from "./recipe";
 import { readFile, type InFile, type RawTable } from "./read";
 import { isNumberish } from "./text-tables";
 import { isGap } from "./num";
-import { toTable, type Table } from "./table";
+import { losses, toTable, type Table } from "./table";
 import { derive, type Work } from "./derive";
 import { factsOf, type F } from "./facts";
 import { events, references, sentences, statedNumbers, withoutSources, type Said, type Sentence } from "./text";
@@ -35,16 +36,24 @@ export async function readAll(files: InFile[]): Promise<Material> {
       .flatMap((r) => r.tables)
       .map(gather)
       .sort((a, b) => Number(a.from.kind === "doc-table") - Number(b.from.kind === "doc-table")),
-    said = statedNumbers(all, raw),
-    tables: Table[] = [];
+    said = statedNumbers(
+      all,
+      raw.map((r) => mark(r, all)),
+    ),
+    tables: Table[] = [],
+    from = new Map<Table, RawTable>();
   for (const r of raw) {
     if (tables.length >= READ_LIMITS.tables - 2) break;
     const t = toTable(r, `T${tables.length + 1}`, all);
-    if (t) tables.push(t);
+    if (t) {
+      tables.push(t);
+      from.set(t, r);
+    }
   }
   for (const t of tables) {
+    giveUnits(t, from.get(t)!, said, all, (c, i) => keySaid(t, c, i));
     t.rowName = rowOf(t, all);
-    const k = isSmall(t) && !nameCol(t) ? runCol(t) : undefined;
+    const k = isSmall(t) && !nameCol(t) && !t.rowSaid ? runCol(t) : undefined;
     if (k)
       t.rowName =
         k.type === "date"
@@ -55,6 +64,7 @@ export async function readAll(files: InFile[]): Promise<Material> {
             ? plainName(k.name).toLowerCase().split(" ")[0]!
             : "reading";
     else if (isSmall(t) && !nameCol(t) && t.rowName === "row") t.rowName = "reading";
+    t.holds = holdsOf(t, all);
   }
   const refs = read.flatMap((r) => references(r.text)),
     data = tables.some((t) => t.from.kind !== "doc-table" || t.n >= 10);
@@ -63,6 +73,12 @@ export async function readAll(files: InFile[]): Promise<Material> {
   return { ...w, facts: factsOf(w, said), said, sentences: all, text, problems: read.flatMap((r) => r.problems) };
 }
 
+/** What holds for the whole of a table: the unit over it, and whether a number in brackets is a loss. */
+function mark(r: RawTable, all: Sentence[]): RawTable {
+  r.unit = overAll(r);
+  r.loss = losses(r, r.rows, all);
+  return r;
+}
 const REPEAT = /^(trial|run|rep|repeat|replicate|reading|attempt|test|sample|measurement|take|go|time|t)$/i;
 /** "Temp, Trial 1, Trial 2, Trial 3" becomes one reading to a row, so the repeats show as the spread they are. */
 export function gather(t: RawTable): RawTable {

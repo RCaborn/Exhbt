@@ -49,7 +49,7 @@ export function recheck(recipe: unknown, rows?: unknown): Rechecked {
   for (const q of r.stated) if (q.quote && !quoted(q)) return no(`${q.id} says ${q.text}, and its sentence doesn't.`);
 
   if (r.form === "few") {
-    if (r.y.length < 2 || r.y.some((id) => !has.has(id))) return no("A number the graph draws isn't there.");
+    if (!r.y.length || r.y.some((id) => !has.has(id))) return no("A number the graph draws isn't there.");
     return { ok: true, graph: { recipe: r }, unread: r.facts.map((f) => f.id) };
   }
   if (!data) return no("The graph's rows aren't there.");
@@ -112,6 +112,7 @@ function misfit(r: Recipe, d: PlotData): string | null {
   for (const c of d.cols) {
     if ((c.v ?? c.text)?.length !== d.rows || (c.text && c.text.length !== d.rows)) return `${c.name} doesn't have a value for each row.`;
     if (c.levels && c.v?.some((v) => v !== null && !c.levels![v])) return `${c.name} has a group with no name.`;
+    if (c.at && (c.at.length !== c.levels?.length || c.at[0] !== 0 || c.at.some((v, i) => i > 0 && !(v > c.at![i - 1]!)))) return `${c.name} doesn't say where each step stands.`;
   }
   const rule = FORM_RULES[r.form],
     col = (n: string) => d.cols.find((c) => c.name === n);
@@ -123,7 +124,17 @@ function misfit(r: Recipe, d: PlotData): string | null {
   if (r.y.length < rule.y.min || r.y.length > Math.max(rule.y.max, 2) || r.y.some((n) => !suits(n, [...rule.y.types, "group"])))
     return "A measured column doesn't suit the graph.";
   if (r.by !== undefined && !col(r.by)?.levels) return "The groups aren't there.";
+  // "" is none darker than another.
+  const lead = r.strong && (col(r.by ?? "") ?? (r.form === "shares" ? col(r.x ?? "") : undefined))?.levels;
+  if (lead && !lead.some((l) => l.toLowerCase() === r.strong!.toLowerCase())) return `Nothing in the graph is called ${r.strong}.`;
+  if (r.holds !== undefined && !holdsUp(r, d)) return `The graph says it is of ${r.holds}, and nothing with it gives that number.`;
   return null;
+}
+
+/** "51 pupils" in "51 pupils in 3 groups": the drawn counts add up to it, or the write-up gives it. */
+function holdsUp(r: Recipe, d: PlotData): boolean {
+  const n = Number(/^(\d[\d,]*) \S/.exec(r.holds!)?.[1]!.replace(/,/g, ""));
+  return n > d.rows && (r.stated.some((q) => q.value === n) || d.cols.some((c) => !c.levels && c.v?.reduce<number>((a, v) => a + (v ?? 0), 0) === n));
 }
 
 /** One to twelve, as the reader of the write-up takes them out of a sentence. */
@@ -200,8 +211,11 @@ function wholes(g: Graph, f: Fact): number[] {
     rows = match(g.data, f.where),
     pair = rows && parts(g, f, rows);
   if (pair) return [pair[1]];
+  // One cell of a table of counts is out of everything counted.
+  const all = f.kind === "value" && isNumber(g, f.cols[0]) ? [g.val(f.cols[0]).reduce<number>((a, v) => a + (v ?? 0), 0)] : [];
   return [
     g.n,
+    ...all,
     ...cs.map((c) => {
       const has = g.val(c.col);
       return size(match(g.data, text(cs.filter((q) => q !== c)))!.map((v, i) => v && has[i] !== null));

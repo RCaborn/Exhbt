@@ -1,7 +1,9 @@
 import { has, isNum, numeric, type Col, type Table } from "./table";
 import { dayText, fitLine, plainName, stats, type Grain } from "./num";
 import { crossed, inTheirOrder, summed, type Cut as Joined } from "./cuts";
-import { turned, whenOf } from "./small";
+import { alreadyTurned, turned, whenOf } from "./small";
+import { folded, timed } from "./fold";
+import { nounOf } from "./reader";
 import { cutsIn, namesAfter, TYPES, type Cut, type Event, type Reference, type Said, type Sentence } from "./text";
 
 /**
@@ -32,6 +34,7 @@ const distinct = (c: Col) => new Set(Array.from(c.num!).filter((v) => !Number.is
 
 export function derive(tables: Table[], all: Sentence[], said: Said[], refs: Reference[], events: Event[]): Work {
   const w: Work = { tables: [...tables], parts: new Map(), pairs: new Map(), cuts: new Map() };
+  for (const t of tables) alreadyTurned(t);
   for (const t of tables) {
     inTheirOrder(t);
     stages(t, all);
@@ -41,6 +44,20 @@ export function derive(tables: Table[], all: Sentence[], said: Said[], refs: Ref
     }
     squares(t, said);
     outcomes(t, said);
+  }
+  for (const t of tables) {
+    if (w.tables.length > 38) break;
+    const q = folded(t, `T${w.tables.length + 1}`, said);
+    if (!q) continue;
+    if (timed(q).length === 2) pairs(q, w);
+    w.tables.push(q);
+    if (timed(q).length > 2) {
+      const r = turned(q, `T${w.tables.length + 1}`, said, all);
+      if (r) {
+        r.only = q.only;
+        w.tables.push(r);
+      }
+    }
   }
   for (const t of tables) {
     const p = panel(t, `T${w.tables.length + 1}`);
@@ -278,7 +295,8 @@ function pairs(t: Table, w: Work) {
         .replace(/\([^)]*\)/g, " ")
         .split(/[\s_/]+/)
         .filter(Boolean),
-    out: { diff: string; a: string; b: string }[] = [];
+    out: { diff: string; a: string; b: string }[] = [],
+    twice = timed(t);
   const kin = (a: Col, b: Col) => {
     const x = words(a),
       y = words(b),
@@ -291,7 +309,8 @@ function pairs(t: Table, w: Work) {
         b = m[j]!,
         both = words(a).join(" ") + "|" + words(b).join(" "),
         named = /before|after|pre|post|baseline|old|new|control/.test(both);
-      if (!(kin(a, b) || (named && a.unit === b.unit)) || m.filter((c) => c !== a && kin(a, c)).length > 1) continue;
+      const two = twice.length === 2 && twice.includes(a) && twice.includes(b);
+      if (!(two || kin(a, b) || (named && a.unit === b.unit)) || (!two && m.filter((c) => c !== a && kin(a, c)).length > 1)) continue;
       const idx = [...Array(t.n).keys()].filter((k) => has(a, k) && has(b, k));
       if (idx.length < 3) continue;
       const x = idx.map((k) => a.num![k]!),
@@ -299,10 +318,9 @@ function pairs(t: Table, w: Work) {
         sx = stats(x)!,
         sy = stats(y)!;
       if (
-        !(sx.median > 0 && sy.median > 0) ||
-        sx.median / sy.median > 5 ||
-        sy.median / sx.median > 5 ||
-        (x.every((v, k) => v <= y[k]!) && x.every((v) => Number.isInteger(v)) && /total|all|seen|out of|sales/i.test(b.name))
+        (!two && !(sx.median > 0 && sy.median > 0)) ||
+        (!two && (sx.median / sy.median > 5 || sy.median / sx.median > 5)) ||
+        (!two && x.every((v, k) => v <= y[k]!) && x.every((v) => Number.isInteger(v)) && /total|all|seen|out of|sales/i.test(b.name))
       )
         continue;
       // Later minus earlier where the names say which is which; otherwise the first column minus the second.
@@ -517,7 +535,8 @@ function outcomes(t: Table, said: Said[]) {
 
 function panel(t: Table, id: string): Table | null {
   const label = t.cols.find((c) => c.type === "label"),
-    stage = t.cols.find((c) => c.spans && c.levels!.length === 2);
+    stage = t.cols.find((c) => c.spans && c.levels!.length === 2),
+    one = label ? nounOf(plainName(label.name).toLowerCase()) : "row";
   if (!label || !stage || t.n > 50_000) return null;
   const units = new Map<string, number[]>();
   label.raw.forEach((l, i) => {
@@ -551,7 +570,7 @@ function panel(t: Table, id: string): Table | null {
     any = true;
     const unit = m.unit === "%" ? "points" : m.unit,
       short = (m.say ?? plainName(m.name)).slice(0, 26),
-      made = (what: string) => `${what} "${m.name}" for each ${t.rowName}, ${stage.levels!.join(" and ")}`;
+      made = (what: string) => `${what} "${m.name}" for each ${one}, ${stage.levels!.join(" and ")}`;
     const put = (name: string, v: number[], u: string | undefined, why: string) =>
       cols.push({
         name,
@@ -581,8 +600,8 @@ function panel(t: Table, id: string): Table | null {
         cols,
         left: [],
         keep: new Uint8Array(ids.length).fill(1),
-        notes: [...t.notes, `One row for each ${t.rowName}: its average ${stage.levels![0]} and its average ${stage.levels![1]}.`],
-        rowName: t.rowName,
+        notes: [...t.notes, `One row for each ${one}: its average ${stage.levels![0]} and its average ${stage.levels![1]}.`],
+        rowName: one,
         made: true,
       }
     : null;

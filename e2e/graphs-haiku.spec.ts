@@ -29,13 +29,13 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
 
   type Want = { origin: Outcome["origin"]; form: string; title: string; note?: RegExp; mark: RegExp; line?: string; sees?: RegExp[] };
   const WANT: Record<string, Want> = {
+    // Round four: the title is about the first day, so the first day is the dark one. The note gave the second day's number, and its arrow would now point at the other line, so it goes.
     "01": {
-      origin: "ai",
+      origin: "ai-repaired",
       form: "cloud",
       title: "Big release angles, not reaction time, made the first day low",
-      note: /^4\.033 s² the day with small swings$/,
-      mark: /Day 2$/,
-      sees: [/4\.033 s²\/cm/, /Release angle/, /Swing time squared, s²/],
+      mark: /Day 1$/,
+      sees: [/Release angle/, /Swing time squared, s²/],
     },
     "02": {
       origin: "ai",
@@ -226,7 +226,7 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
     "12": {
       origin: "ai-repaired",
       form: "cloud",
-      title: "Long axis against distance from west end",
+      title: "Long axis and distance from west end",
       sees: [/for each 100 m/, /Long axis, mm/],
       never: [/correlation/i, /for each m\b/],
       lost: /correlation/,
@@ -274,7 +274,7 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
   const RIGHT: Case[] = [
     ["01", { title: "The day with big release angles gave the steeper line" }],
     ["01", { title: "Small swings gave g as {S1}, in line with the accepted {S2}" }],
-    ["01", { title: "Letting go from too big an angle made day 1 too low" }],
+    ["01", { title: "Letting go from too big an angle made day 1 too low", note: "" }], // The first answer's note is about day 2, and this title darkens day 1.
     ["02", { title: "People were {S1} slower with their phone on the desk", note: "{F5} were slower with it there" }],
     ["02", { title: "Phone on the desk: {F1} slower on average", note: "" }],
     ["02", { title: "Most people were slower with their phone on the desk", note: "{F5} of them" }],

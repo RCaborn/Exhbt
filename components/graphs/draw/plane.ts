@@ -95,7 +95,16 @@ export function plane(s: Scene, g: Graph) {
     group = by ? g.group(mark?.where) : null;
   const inGroup = (i: number) => (by && group !== null ? by.v![i] === group : false);
   const ringed = picked && by && group !== null && rows.some((i) => inGroup(i) && !picked[i]) ? rows.filter((i) => picked[i]) : null;
-  const strong = (i: number) => (by && group !== null ? inGroup(i) : by && !picked ? by.v![i] === by.levels!.length - 1 : !!picked?.[i]);
+  const strong = (i: number) =>
+    by && r.strong !== undefined
+      ? g.lead(null) !== null
+        ? by.v![i] === g.lead(null)
+        : !!picked?.[i] && group === null
+      : by && group !== null
+        ? inGroup(i)
+        : by && !picked
+          ? by.v![i] === by.levels!.length - 1
+          : !!picked?.[i];
 
   // Scales
   const levels = g.lines().at(-1);
@@ -329,16 +338,24 @@ export function plane(s: Scene, g: Graph) {
       step = jump?.every(Boolean) && mark?.kind === "change";
     if (jump?.every(Boolean)) s.line("finding", `M${r1(jump[0][0])} ${r1(jump[0][1])}L${r1(jump[1][0])} ${r1(jump[1][1])}`, "gx-run gx-ink gx-dots");
     // A step is named from the top of the column it steps to, clear of the line it crosses.
-    const c = step
-      ? target
-          .filter((i) => X[i] === two[1])
-          .map(at)
-          .reduce((p, q) => (q[1] < p[1] ? q : p))
-      : jump?.every(Boolean)
-        ? [(jump[0][0] + jump[1][0]) / 2, (jump[0][1] + jump[1][1]) / 2]
-        : col
-          ? [target.map(at).reduce((p, q) => p + q[0], 0) / target.length, Math.min(...target.map((i) => at(i)[1]))]
-          : heart(target.map(at));
+    // "Without the newest one" is about the one the line leaves out, so that is the one it points at.
+    const gone =
+      mark?.kind === "slope" && mark.where && /^(?:without|leaving out|apart from|except|not counting)\b/i.test((note.text ?? "").trim())
+        ? X.map((_, i) => i).filter((i) => X[i] !== null && Y[i] !== null && !hot.includes(i))
+        : [];
+    const c =
+      gone.length === 1
+        ? at(gone[0]!)
+        : step
+          ? target
+              .filter((i) => X[i] === two[1])
+              .map(at)
+              .reduce((p, q) => (q[1] < p[1] ? q : p))
+          : jump?.every(Boolean)
+            ? [(jump[0][0] + jump[1][0]) / 2, (jump[0][1] + jump[1][1]) / 2]
+            : col
+              ? [target.map(at).reduce((p, q) => p + q[0], 0) / target.length, Math.min(...target.map((i) => at(i)[1]))]
+              : heart(target.map(at));
     const max = s.phone ? 132 : 190;
     s.callout(
       "finding",

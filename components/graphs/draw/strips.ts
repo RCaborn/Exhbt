@@ -1,3 +1,4 @@
+import { twoTimes } from "./text";
 import { pile, r1, radius } from "./marks";
 import { footAxis, heart, order, seg, tickSize } from "./plane";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks } from "./scale";
@@ -32,18 +33,24 @@ export function strips(s: Scene, g: Graph) {
     last = pair.length === 2 && pair[1] !== null && pair[0] !== null ? pair[1] : (by?.levels?.length ?? 1) - 1;
   // Two alike among others: both of them are the finding.
   const alike = r.form === "nothing" && !!by?.levels && by.levels.length > 2 && pair.length === 2 && !pair.includes(null);
+  const set = r.strong !== undefined && !!by && !dated && !tail && !(picked && r.form !== "nothing" && group === null),
+    lead = g.lead(null);
   const strong = (i: number) =>
-    alike
-      ? pair.includes(by!.v![i]!)
-      : picked
-        ? picked[i]
-        : by && !dated && !tail
-          ? group !== null
-            ? by.v![i] === group
-            : diff || r.form === "nothing"
-              ? by.v![i] === last
-              : false
-          : false;
+    set
+      ? picked && group !== null && r.form !== "nothing"
+        ? picked[i]! && (lead === null || by!.v![i] === lead)
+        : by!.v![i] === lead
+      : alike
+        ? pair.includes(by!.v![i]!)
+        : picked
+          ? picked[i]
+          : by && !dated && !tail
+            ? group !== null
+              ? by.v![i] === group
+              : diff || r.form === "nothing"
+                ? by.v![i] === last
+                : false
+            : false;
   const cut95 = tail && !picked ? [...vs].sort((a, b) => a - b)[Math.floor(vs.length * 0.95)] : Infinity;
   const hot = (i: number) => strong(i) || V[i]! > cut95;
 
@@ -458,9 +465,17 @@ export function few(s: Scene, g: Graph) {
   const u = (vals[0].v as { unit?: string }).unit,
     aim = r.guide?.kind === "level" ? g.value(r.guide.at) : undefined;
   const dp = Math.max(0, ...vals.map((q) => q.v.text.match(/\.(\d+)/)?.[1].length ?? 0));
-  if (vals.length === 1) return one(s, g, vals[0].v.text, vals[0].name);
+  // "About two in three said yes" over a lone 40 can't be weighed up, so what the 40 is out of is said under it.
+  const outOf = vals.length === 1 && vals[0].name ? (vals[0].v as { of?: number }).of : undefined;
+  if (vals.length === 1)
+    return one(
+      s,
+      g,
+      vals[0].v.text,
+      outOf && !vals[0].v.text.includes(String(outOf)) && !vals[0].name.includes(String(outOf)) ? `${vals[0].name}, out of ${number(outOf)}` : vals[0].name,
+    );
   const marked = vals.findIndex((q) => q.id === r.mark),
-    hot = marked < 0 ? vals.length - 1 : marked;
+    hot = marked < 0 ? (r.strong === "" ? -1 : vals.length - 1) : marked;
   const ends = vals.flatMap((q) => [q.v.value - (q.v.pm ?? 0), q.v.value + (q.v.pm ?? 0)]);
   if (aim) ends.push(aim.value);
   // Counts out of the same whole are drawn against that whole.
@@ -473,7 +488,24 @@ export function few(s: Scene, g: Graph) {
   // Values close together are shown close up, and the graph says where its scale starts.
   const pad = (hi0 - lo0) * 0.12,
     [lo, hi] = tight ? nice(lo0 - pad, hi0 + pad, nx * 1.5) : nice(Math.min(0, lo0), hi0, nx);
-  const two = vals.length === 2 && !vals.some((q) => q.v.pm),
+  // Two names that can't both stand over their dots would leave a number over the wrong one, so each gets a line of its own.
+  const near = () => {
+    const X = scale(lo, hi, 10, s.w - 14),
+      t = vals
+        .map((q) => {
+          const big = s.phone ? 25 : 30,
+            w = Math.max(s.m(q.v.text, big, "f"), s.m(q.name, s.tag, "r")),
+            a = X(q.v.value);
+          return { a, w, n: s.m(q.v.text, big, "f") / 2 + 6, c: Math.max(w / 2, Math.min(s.w - w / 2, a)) };
+        })
+        .sort((p, q) => p.a - q.a),
+      close = t[0]!.c + t[0]!.w / 2 + 12 - (t[1]!.c - t[1]!.w / 2);
+    if (close <= 0) return t.every((q) => Math.abs(q.c - q.a) <= q.n + 14);
+    const l = Math.min(close / 2 + Math.max(0, close / 2 - (s.w - t[1]!.w / 2 - t[1]!.c)), t[0]!.c - t[0]!.w / 2),
+      r2 = Math.min(close / 2 + Math.max(0, close / 2 - (t[0]!.c - t[0]!.w / 2)), s.w - t[1]!.w / 2 - t[1]!.c);
+    return Math.abs(t[0]!.c - l - t[0]!.a) <= t[0]!.n + 14 && Math.abs(t[1]!.c + r2 - t[1]!.a) <= t[1]!.n + 14;
+  };
+  const two = vals.length === 2 && !vals.some((q) => q.v.pm) && (!s.words || near()),
     side = !s.phone && !two,
     big = s.phone ? 25 : 30;
   const nameW = side ? Math.min(230, Math.max(...vals.map((q) => s.m(q.name, s.tag, "b")))) + 22 : 0;
@@ -530,7 +562,8 @@ export function few(s: Scene, g: Graph) {
     const [a, b] = at,
       dir = Math.sign(b[0] - a[0]) || 1,
       tip = b[0] - dir * (R + 5);
-    if (Math.abs(b[0] - a[0]) > 4 * R)
+    // An arrow says one became the other, so it joins only the same thing at two times.
+    if (Math.abs(b[0] - a[0]) > 4 * R && twoTimes(vals[0]!.name, vals[1]!.name))
       s.line(
         "guides",
         `M${r1(a[0] + dir * (R + 4))} ${r1(a[1])}H${r1(tip)}M${r1(tip - dir * 7)} ${r1(a[1] - 5)}L${r1(tip)} ${r1(a[1])}L${r1(tip - dir * 7)} ${r1(a[1] + 5)}`,
@@ -543,7 +576,7 @@ export function few(s: Scene, g: Graph) {
     at.filter((_, k) => k !== hot),
     R,
   );
-  s.marks("finding", "strong", [at[hot]], R * 1.2, { halo: true });
+  if (hot >= 0) s.marks("finding", "strong", [at[hot]!], R * 1.2, { halo: true });
   const pair = two
     ? vals.map((q, k) => {
         const w = Math.max(s.m(q.v.text, big, "f"), s.m(q.name, s.tag, "r"));

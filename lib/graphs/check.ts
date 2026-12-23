@@ -1,3 +1,4 @@
+import { echoes, elsewhere, leans, picksOut, thingOf, unseen, type Picked } from "./named";
 import { FORM_RULES, FORMS, PLOT_LIMITS, RecipeSchema, isForm, type CheckId, type Form, type Pick, type Recipe } from "./recipe";
 import type { Settled } from "./card";
 import { creditOf, type Cond, type F } from "./facts";
@@ -22,8 +23,9 @@ import {
   type Words,
 } from "./choose";
 import { cap, few, ownWords } from "./simple";
-import { linesOf } from "./lines";
+import { levelOf, linesOf } from "./lines";
 import { readable } from "./say";
+import { aboutWhich, bareSet, rowsBehind, shareNames } from "./halves";
 import { plainName, plainNumber, squash, withUnit } from "./num";
 import { nullWords, tame, type Said } from "./text";
 import { guess, wrap } from "@/components/graphs/draw/text";
@@ -31,7 +33,13 @@ import { found } from "./found";
 export { found };
 import { causes, claim, moves, stems, unmoved } from "./claims";
 import { countsItself } from "./placed";
+import { along, counted, typedCells } from "./beside";
 import { has, type Col, type Table } from "./table";
+import { canBeRow, single } from "./reader";
+import { whenOf } from "./when";
+import { fewClaims } from "./ends";
+import { countsFor } from "./asked";
+import { bothSides, outOfSight, sidesOf } from "./sides";
 
 /**
  * The model's answer, checked in the order recipe.ts lists. Each check passes, repairs, or hands
@@ -123,6 +131,61 @@ function findCol(t: Table, name: string): { name: string; bent: boolean } | null
   if (loose.length === 1) return { name: loose[0]!.name, bent: true };
   const close = t.cols.filter((c) => near(flat(c.name), flat(name)));
   return close.length === 1 ? { name: close[0]!.name, bent: true } : null;
+}
+
+/** "14" and "22" given for columns are two cells of the row called North, so the columns are the two they stand in. A number the card calls by an id is read the same way. */
+function fromCells(m: Settled, t: Table, pick: Pick): boolean {
+  const val = (q: string) => {
+      const id = q.replace(/[{}]/g, "").toUpperCase(),
+        s = m.sid(id),
+        f = s ? undefined : m.facts.find((k) => k.id === id);
+      return s ? s.text : (f?.text ?? q);
+    },
+    digits = (q: string) =>
+      /^[^\d]{0,3}[-+\u2212]?\d[\d,]*(?:\.\d+)?\s*\S{0,8}$/.test(q.trim())
+        ? Number(/[-\u2212]?\d[\d,]*(?:\.\d+)?/.exec(q)![0].replace(/,/g, "").replace("\u2212", "-"))
+        : NaN;
+  if (!pick.y.length || pick.y.some((q) => findCol(t, q))) return false;
+  const want = pick.y.map((q) => digits(val(q)));
+  if (want.some((q) => !Number.isFinite(q))) return false;
+  const nums = t.cols.filter((c) => c.num && !c.made && c.type !== "date" && c.type !== "order"),
+    names = t.cols.filter((c) => !c.num && !c.made && (c.type === "label" || c.levels)),
+    said = [pick.by, pick.x].filter((q) => q && !findCol(t, q)),
+    got: { i: number; cols: Col[] }[] = [];
+  for (let i = 0; i < Math.min(t.n, 5000); i++) {
+    const cols: Col[] = [];
+    for (const w of want) {
+      const c = nums.find((q) => !cols.includes(q) && has(q, i) && q.num![i] === w);
+      if (c) cols.push(c);
+    }
+    if (cols.length === want.length) got.push({ i, cols });
+  }
+  const by = got.filter((g) => said.some((q) => names.some((c) => flat(c.raw[g.i] ?? "") === flat(q)))),
+    title = got.filter((g) => names.some((c) => (c.raw[g.i] ?? "").length > 1 && pick.title.toLowerCase().includes(c.raw[g.i]!.toLowerCase()))),
+    pool = by.length ? by : title.length ? title : got,
+    sets = new Set(
+      pool.map((g) =>
+        g.cols
+          .map((c) => c.name)
+          .sort()
+          .join("|"),
+      ),
+    );
+  if (sets.size !== 1) return false;
+  const cols = pool[0]!.cols,
+    thing = names.find((c) => said.some((q) => c.raw.some((r) => flat(r) === flat(q)))) ?? names[0];
+  // In the file's own order, so the earlier of a before and an after stays the first.
+  const order = cols.map((c) => c.name).sort((a, b) => t.cols.findIndex((c) => c.name === a) - t.cols.findIndex((c) => c.name === b));
+  if (pick.names.length) {
+    const old = [pick.x, ...pick.y, pick.by].filter(Boolean),
+      at = (n: string) => pick.names[old.indexOf(n)] ?? "",
+      back = order.map((n) => at(pick.y[cols.findIndex((c) => c.name === n)]!));
+    pick.names = [...back, ...pick.names.slice(pick.x && !findCol(t, pick.x) ? pick.y.length + 1 : pick.y.length)];
+  }
+  pick.y = order;
+  if (pick.x && !findCol(t, pick.x)) pick.x = "";
+  if (thing && (!pick.by || !findCol(t, pick.by))) pick.by = thing.name;
+  return true;
 }
 
 /** What a column named wrongly must have been: the one the engine's own views put in that place beside the other columns. */
@@ -217,11 +280,30 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   }
 
   if (pick.form === "few") {
-    const g = few(
-      m,
-      pick.y.map((q) => m.sid(q.replace(/[{}]/g, "").toUpperCase())).filter((s): s is Said => !!s),
-      pick.mark,
-    );
+    const sid = (q: string) => m.sid(q.replace(/[{}]/g, "").toUpperCase()),
+      given = pick.y.map(sid).filter((s): s is Said => !!s),
+      over2 = sidesOf(pick.title),
+      swap = over2 && outOfSight(pick.title, pick.names) ? bothSides(m, over2, given) : null;
+    // The title sets two things against each other and one of them wasn't asked for: the write-up's own number for each is drawn.
+    if (swap) {
+      misses.push({ id: "also", what: "the numbers for both sides of the title were drawn" });
+      const gap = given.length === 2 && !given.includes(swap[0]) && Math.abs(Math.abs(given[0]!.value - given[1]!.value) - Math.abs(swap[0].value)) < 1e-6,
+        scale = pick.names[given.length];
+      pick.names = [over2!.a, over2!.b, ...(scale ? [gap ? `Difference in ${scale.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}` : scale] : [])];
+      pick.mark = m.ids(swap[0]);
+      pick.y = swap.map(m.ids);
+    }
+    const asked = swap ?? given,
+      bare = bareSet(m, asked, sid(pick.mark)),
+      behind = rowsBehind(m, bare.set, bare.mark);
+    // Two big numbers are for a report with no rows. Where a table holds the rows, they are drawn, with the numbers marked on them.
+    if (behind) {
+      const over = shareNames(m, bare.set, pick.names)?.scale,
+        y = behind.v.y.length === 1 && over ? [over] : [];
+      misses.push({ id: "also", what: "the rows behind these numbers were drawn" });
+      return finish(m, { ...pick, names: y }, behind.v, behind.f, undefined, [], misses, y.length ? [behind.v.y[0]!] : []);
+    }
+    const g = few(m, bare.set, bare.mark ? m.ids(bare.mark) : pick.mark);
     if (!g) {
       miss("column", "the stated numbers named aren't in the card");
       return byCode2();
@@ -237,11 +319,64 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     if (w.title) g.recipe.title = w.title;
     if (w.note) g.recipe.note = w.note;
     if (w.tested) g.recipe.tested = w.tested;
-    if (pick.names.length === g.recipe.y.length)
+    // One name for each number, in order, and one more for what is measured.
+    const drawn = g.recipe.y.map((id) => m.sid(id)!),
+      called = shareNames(m, drawn, pick.names),
+      each = called?.each.map((n) => goodName(n, m));
+    if (each?.every(Boolean) && new Set(each).size === each.length)
       g.recipe.y.forEach((id, i) => {
-        const n = goodName(pick.names[i]!, m);
-        if (n) g.recipe.names[id] = n;
+        g.recipe.names[id] = each[i]!;
       });
+    const over =
+      called?.scale &&
+      (swap && /^Difference in /.test(called.scale)
+        ? goodName(called.scale.slice(14), m) && called.scale.length <= PLOT_LIMITS.nameChars
+          ? called.scale
+          : "Difference"
+        : goodName(called.scale, m));
+    if (over) g.recipe.names.scale = over;
+    if (w.title && drawn.length > 1) {
+      const two = sidesOf(w.title),
+        k = Math.max(
+          aboutWhich(
+            m,
+            drawn,
+            g.recipe.y.map((id) => g.recipe.names[id]!),
+            w.title,
+          ),
+          two
+            ? aboutWhich(
+                m,
+                drawn,
+                g.recipe.y.map((id) => g.recipe.names[id]!),
+                two.a,
+              )
+            : -1,
+        );
+      if (k >= 0) g.recipe.mark = g.recipe.y[k]!;
+      else {
+        delete g.recipe.mark;
+        g.recipe.strong = "";
+      }
+    }
+    {
+      const gone = w.title && outOfSight(w.title, [...Object.values(g.recipe.names), g.recipe.note ?? ""]);
+      if (gone) {
+        const c = few(m, bare.set, bare.mark ? m.ids(bare.mark) : pick.mark)!;
+        misses.push({ id: "words", what: `title: "${gone}" isn't drawn` });
+        g.recipe.title = c.recipe.title;
+        g.recipe.origin = "ai-repaired";
+      }
+    }
+    if (
+      g.recipe.note &&
+      (leans(g.recipe.note, []) ||
+        unseen(g.recipe.note, Object.values(g.recipe.names), false, false) ||
+        echoes(g.recipe.note, Object.values(g.recipe.names), true))
+    ) {
+      misses.push({ id: "words", what: "note: says what can't be seen, or what is there already" });
+      delete g.recipe.note;
+    }
     return done(m, g, misses, []);
   }
 
@@ -256,7 +391,42 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   }
   // A wide table is drawn turned round, so its columns are the thing, when, and the value.
   if (t.turnedInto) t = tableOf(m, t.turnedInto) ?? t;
+  // A before and an after for several rows a place: the table with one row a place is the one drawn.
+  if (t.foldedInto) {
+    const q = tableOf(m, t.foldedInto),
+      ys = pick.y.map((n) => findCol(t!, n)?.name);
+    if (q && ys.length && ys.every((n) => n && q.cols.some((c) => c.name === n))) {
+      t = q.turnedInto ? (tableOf(m, q.turnedInto) ?? q) : q;
+      if (t === q) {
+        const by = findCol(q, pick.by);
+        pick.by = by?.name ?? q.cols[0]!.name;
+        pick.x = "";
+      }
+    }
+  }
+  // A column split by itself says nothing. How many rows gave each answer does.
+  {
+    const y = pick.y.length === 1 ? findCol(t, pick.y[0]!)?.name : undefined,
+      c = colOf(t, y),
+      on = colOf(t, c?.tests?.on ?? y),
+      split = [pick.x, pick.by].map((n) => findCol(t!, n)?.name).filter(Boolean);
+    if (c && !c.num && c.levels && on && !on.num && on.levels && split.length && split.every((n) => n === y || n === on.name)) {
+      const q = countsFor(m, t, on.name);
+      if (q) {
+        miss("fit", `"${tame(on.name).slice(0, 40)}" was split by itself, so its answers are counted`);
+        t = q;
+        // The answer the title speaks of is the one marked.
+        const said = ` ${pick.title.toLowerCase()} `,
+          lead = [...q.cols[0]!.levels!]
+            .sort((a, b) => b.length - a.length)
+            .find((l) => new RegExp(`\\b${l.toLowerCase().replace(/[^\w\s]/g, "\\$&")}\\b`).test(said)),
+          f = lead ? m.facts.find((k) => k.table === q.id && k.kind === "value" && k.conds.length === 1 && k.conds[0]!.value === lead) : undefined;
+        Object.assign(pick, { form: "marks", x: "", y: [q.cols[1]!.name], by: q.cols[0]!.name, names: [], ...(f ? { mark: f.id } : {}) });
+      }
+    }
+  }
   const table = t;
+  if (!t.turned && fromCells(m, t, pick)) miss("column", "cells of one row were given for columns, so their columns are drawn");
   if (t.turned) {
     const { thing, when, value } = t.turned;
     pick.x = when;
@@ -302,7 +472,28 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   }
   let v: View = { form: pick.form, table: table.id, ...(x ? { x } : {}), y: ys, ...(by ? { by } : {}), only: [], score: 0 };
 
+  // Shares are drawn over the groups, so groups named as the split and nothing across are the groups to draw them over.
+  if (v.form === "shares" && !v.x && v.by) {
+    const q = { ...v, x: v.by, by: undefined };
+    if (!fits(table, q)) v = q;
+  }
   v = asSmall(m, table, v);
+  // Two columns of one measure asked for as one row of dots: each row's own change shows both, where half the pair would show neither.
+  if (!v.small && v.y.length === 2 && ["marks", "nothing", "tail"].includes(v.form)) {
+    const d = gapCol(table, v);
+    if (d && !fits(table, { ...v, form: "marks", y: [d], x: undefined })) {
+      miss("fit", "two columns, drawn as each one's own change");
+      v = { ...v, form: "marks", y: [d], x: undefined };
+      // The words give the two averages, so the change is marked at its average too.
+      const saids = [pick.mark, ...slotsOf(pick.title)].map((id) => m.sid(id.toUpperCase())),
+        avg = m.facts.find((f) => f.table === table.id && f.kind === "mean" && f.cols[0] === d && !f.conds.length);
+      if (
+        avg &&
+        m.facts.some((f) => f.table === table.id && f.kind === "mean" && !f.conds.length && f.cols[0] !== d && f.meets.some((h) => saids.includes(h.s)))
+      )
+        pick.mark = avg.id;
+    }
+  }
   const wrong = fits(table, v);
   if (wrong) {
     miss("fit", wrong);
@@ -364,8 +555,12 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   if (!mark && !statedMark) {
     const f = markOf(m, v);
     miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked");
-    if (!f) return byCode2();
-    mark = { f, only: v.only };
+    if (!f) {
+      const c = byCode2(),
+        q = c.graph ? undefined : plainest(m, v);
+      if (!q) return c;
+      mark = { f: q, only: v.only };
+    } else mark = { f, only: v.only };
   }
   let fact = mark?.f;
 
@@ -413,6 +608,15 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     asked.map((q, i) => (q ? (got[i]?.name ?? null) : "")).filter((q) => q !== ""),
   );
 }
+/** Nothing the write-up says meets these columns, and they can be drawn all the same: the biggest of the shares is the one picked out, as it would be by eye. */
+function plainest(m: Settled, v: View): F | undefined {
+  if (v.form !== "shares") return undefined;
+  const y = colOf(tableOf(m, v.table)!, v.y[0]),
+    yes = y?.levels?.find((l) => /^yes$/i.test(l)) ?? y?.levels?.at(-1);
+  return visible(m, v)
+    .filter((f) => f.kind === "share" && f.conds.some((c) => c.col === v.x) && f.conds.some((c) => c.col === v.y[0] && c.value === yes))
+    .sort((a, b) => b.value - a.value)[0];
+}
 /** The words held against the view, then the view with the words that passed. Whatever the drawing had to become, each keeps its place as long as it is still true of it. */
 function finish(
   m: Settled,
@@ -438,8 +642,45 @@ function finish(
       w.note = q.note;
     }
   }
-  if (w.title && fact && v.small) fact = titled(m, v, fact, w.title);
-  if (w.note && repeats(m, v, w.note, fact)) w.note = undefined;
+  if (w.title) {
+    const t = table,
+      seen = [v.x, v.by, ...v.y, v.stage]
+        .filter((n): n is string => !!n)
+        .flatMap((n) => {
+          const c = colOf(t, n);
+          return [n, ...(c?.levels ?? (c && !c.num ? c.raw : []))];
+        }),
+      line = levelOf(m, v, fact),
+      gone = outOfSight(w.title, [
+        ...seen,
+        ...pick.names.map((n) => tame(n)),
+        t.rowName,
+        line?.name ?? "",
+        ...v.only.map((c) => c.value),
+        ...(fact?.conds.map((c) => c.value) ?? []),
+      ]);
+    if (gone) {
+      misses.push({ id: "words", what: `title: "${gone}" isn't drawn` });
+      w.title = undefined;
+    }
+  }
+  // The picture picks out what the title is about, whichever number was sent as the mark.
+  const claimed = fact,
+    pick2: Picked =
+      !w.title && !w.note && origin === "ai" && v.small === "names" && !pick.mark && misses.some((q) => q.what === "nothing was marked")
+        ? {}
+        : w.title
+          ? picksOut(m, v, fact, w.title, w.note)
+          : { f: fact, ...(v.form === "nothing" && v.by && !w.note ? { strong: "" } : {}) };
+  fact = pick2.f;
+  if (w.note && fact && repeats(m, v, w.note, fact)) w.note = undefined;
+  if (w.note) {
+    const why = badNote(m, v, w.note, pick2, pick, w.title ?? "");
+    if (why) {
+      misses.push({ id: "words", what: `note: ${why}` });
+      w.note = undefined;
+    }
+  }
   if (w.title && !w.note && fact && !v.small && (v.form === "marks" || v.form === "cloud") && !v.by) {
     const q = ownNote(m, v, fact, w.title);
     if (q) {
@@ -452,9 +693,11 @@ function finish(
   pick.names.slice(0, named.length + 1).forEach((q, i) => {
     const ok = goodName(q, m),
       col = named[i];
+    if (i >= named.length && (table.rowSaid || table.summary || table.few || (ok && !canBeRow(table, ok, m.sentences)))) return;
+    if (ok && col && table.cols.some((c) => c.name !== col && flat(c.name) === flat(ok))) return;
     if (ok && col !== null && !loses(ok, col)) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase();
   });
-  const lost = nameless([v.x, ...v.y, v.by]).filter((c) => !names[c]);
+  const lost = nameless(table, [v.x, ...v.y, v.by]).filter((c) => !names[c]);
   if (lost.length && origin === "ai") {
     misses.push({ id: "column", what: `"${lost[0]}" has no heading, and the answer didn't say what it is` });
     return byCode(m, misses);
@@ -467,7 +710,9 @@ function finish(
     by = kept ? ("ai" as const) : ("code" as const);
   const g = compose(m, v, {
     mark: fact,
-    statedMark,
+    statedMark: fact ? undefined : statedMark,
+    ...(w.title && !fact && !statedMark ? { bare: true } : {}),
+    ...(pick2.strong !== undefined ? { strong: pick2.strong } : {}),
     also,
     origin: by,
     ids: m.ids,
@@ -475,47 +720,34 @@ function finish(
     words: { title: w.title ?? "", note: w.note, tested: w.tested, names },
   });
   g.recipe.origin = by === "code" ? "code" : misses.length || origin === "code" ? "ai-repaired" : "ai";
-  const itself = w.title ? countsItself(m, w.title, { v, f: fact! }, fact) : null;
+  const itself = w.title ? countsItself(m, w.title, { v, f: (fact ?? claimed)! }, fact ?? claimed) : null;
   if (itself) g.recipe.notes = [itself, ...(g.recipe.notes ?? [])];
   const o = done(m, g, misses, [...(w.title ? [] : [TITLE_ASK]), ...disagree(m, v, w.used), ...questions].slice(0, PLOT_LIMITS.questions), unsure, fact);
   return w.title ? o : withOwn(m, v, fact, o);
 }
-/** In a table of a few rows the picture picks out what the title is about: "Cal swam the steadiest race, 32.8 s then 32.7 s" marks Cal's line, whichever number was sent as the mark. */
-function titled(m: Settled, v: View, mark: F, title: string): F {
-  const here = visible(m, v),
-    ids = slotsOf(title),
-    own = ids
-      .map((id) => {
-        const f = m.facts.find((q) => q.id === id),
-          s = f ? undefined : m.sid(id);
-        return (
-          f?.sizeOf ??
-          f ??
-          (s && [mark, ...(mark.parts ?? [])].some((q) => q.meets.some((h) => h.s === s))
-            ? [mark, ...(mark.parts ?? [])].find((q) => q.meets.some((h) => h.s === s))
-            : here.find((q) => q.kind === "value" && q.meets.some((h) => h.s === s && h.q >= 0.3)))
-        );
-      })
-      .filter((f): f is F => !!f && here.includes(f));
-  // "Eggs went up most, by 80p" is the eggs' rise, whoever else has an 80 in the table.
-  const by = v.by && tableOf(m, v.table)!.cols.find((c) => c.name === v.by),
-    saidOf = (f: F) => f.conds.find((c) => c.col === v.by)?.value,
-    low = title.toLowerCase();
-  if (by)
-    for (const id of ids) {
-      const s = m.sid(id),
-        near =
-          s &&
-          here
-            .filter((f) => f.kind === "value" && saidOf(f) && f.meets.some((h) => h.s === s) && low.includes(saidOf(f)!.toLowerCase()))
-            .sort((a, b) => low.indexOf(saidOf(a)!.toLowerCase()) - low.indexOf(saidOf(b)!.toLowerCase()) || a.cols[0]!.length - b.cols[0]!.length);
-      if (near && near.length > 1 && low.indexOf(saidOf(near[0]!)!.toLowerCase()) < title.indexOf(`{${id}}`)) return near[0]!;
-    }
-  if (!own.length) return mark;
-  // Two readings of one line are the gap between them.
-  const gap = own.length > 1 ? here.find((f) => f.kind === "diff" && f.parts?.every((p) => own.includes(p))) : undefined;
-  if (gap && !own.some((f) => f.parts)) return gap;
-  return own.includes(mark) || own.some((f) => mark.parts?.includes(f) || f.parts?.includes(mark)) ? mark : own[0]!;
+/** Why a note can't stand on this graph: it may say only what can be seen, at the place it points to. */
+function badNote(m: Settled, v: View, note: string, p: Picked, pick: Pick, title: string): string | null {
+  const t = tableOf(m, v.table)!,
+    col = thingOf(t, v),
+    c = colOf(t, col),
+    levels = c ? (c.levels ?? [...new Set(c.raw)]) : [],
+    line = levelOf(m, v, p.f),
+    axes = [...v.y, v.x, v.by]
+      .filter((n): n is string => !!n)
+      .flatMap((n) => [n, plainName(n)])
+      .concat(pick.names.map((n) => tame(n)));
+  if (leans(note, [...axes, t.rowName])) return "leans on a number it doesn't give";
+  if (
+    unseen(
+      note,
+      [...levels, ...axes, ...(m.tables.length && colOf(t, v.x)?.spans ? (colOf(t, v.x)!.levels ?? []) : [])],
+      !!line,
+      !v.small && ["marks", "nothing", "cloud", "time"].includes(v.form),
+    )
+  )
+    return "compares with something the graph doesn't pick out";
+  if (echoes(note, [...levels, ...axes, ...(line ? [line.name, pick.line] : [])], !!v.small)) return "repeats a label";
+  return elsewhere(m, v, note, p, title) ? "is about another mark" : null;
 }
 /** What a person is asked when a graph has only a label over it. */
 export const TITLE_ASK = "What does this show? One line, in your own words.";
@@ -714,12 +946,20 @@ export function numbersIn(s: string): Set<string> {
   for (const m of s.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+/g)) out.add(String(Number(m[0].replace(/,/g, ""))));
   return out;
 }
+/** "Twenty-four" and 24 are one number. */
+const inDigits = (s: string) =>
+  s.replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[- ](one|two|three|four|five|six|seven|eight|nine)\b/gi, (_, a: string, b: string) =>
+    String(
+      { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }[a.toLowerCase()]! + (NUMBER_WORDS[b.toLowerCase()] ?? 1),
+    ),
+  );
 const cache = new WeakMap<object, Set<string>>();
 const material = (m: Settled) => {
   let s = cache.get(m);
   if (!s) {
     s = numbersIn(m.text);
     for (const w of m.text.toLowerCase().matchAll(/\b[a-z]+\b/g)) if (NUMBER_WORDS[w[0]]) s.add(String(NUMBER_WORDS[w[0]]));
+    for (const n of numbersIn(inDigits(m.text))) s.add(n);
     cache.set(m, s);
   }
   return s;
@@ -749,9 +989,80 @@ function spanOut(m: Settled, s: string): string {
     },
   );
 }
+/** "Eight weeks", "five clubs over three years": how many rows, groups or dated columns a table has is there to be counted. */
+function sizesOut(m: Settled, s: string): string {
+  return s.replace(
+    /(?<![\w.])(\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)((?:\s+(?!over|in|at|on|for|of|and|from)[a-z]+)?\s+([a-z]{3,}))\b/gi,
+    (all, n: string, tail: string, noun: string) => {
+      const k = NUMBER_WORDS[n.toLowerCase()] ?? Number(n),
+        last = noun.toLowerCase(),
+        base = single(last),
+        first = tail.trim().split(/\s+/)[0]!.toLowerCase();
+      if (!Number.isFinite(k) || k < 2) return all;
+      const one = ({ monthly: "month", weekly: "week", yearly: "year", daily: "day" } as Record<string, string>)[first] ?? (base || single(first));
+      if (!one) return all;
+      const has2 = m.tables.some(
+        (t) =>
+          !t.made &&
+          ((t.keep.reduce((a, q) => a + q, 0) === k &&
+            (t.rowName.toLowerCase().split(" ").pop() === one ||
+              t.cols.some((c) => !c.num && c.type === "label" && plainName(c.name).toLowerCase() === one) ||
+              t.cols.some(
+                (c) => (c.type === "order" || c.type === "date") && ((c.grain === "time" ? "" : c.grain) === one || plainName(c.name).toLowerCase() === one),
+              ))) ||
+            t.cols.some((c) => c.levels?.length === k && plainName(c.name).toLowerCase() === one) ||
+            t.cols.filter((c) => c.num && !c.made && whenOf(c.name)?.kind.toLowerCase() === one).length === k),
+      );
+      return has2 ? tail : all;
+    },
+  );
+}
+/** "In four years", where the sentences the drawn numbers stand in run from 2019 to 2023. */
+const yearsOut = (s: string, stated: Said[]) => {
+  const y = stated.flatMap((q) => q.where.flatMap((w) => [...w.text.matchAll(/\b(?:19|20)\d\d\b/g)].map((k) => Number(k[0])))),
+    gap = y.length ? Math.max(...y) - Math.min(...y) : 0;
+  return s.replace(/\b(in|over|within|after) (\d+|[a-z]+) years\b/gi, (all, a: string, n: string) =>
+    gap > 0 && (NUMBER_WORDS[n.toLowerCase()] ?? Number(n)) === gap ? `${a} years` : all,
+  );
+};
 /** Numbers typed in digits or as words that the material doesn't hold. */
-export function madeUp(m: Settled, s: string): string[] {
-  const t = spanOut(m, s.replace(/\{[FS]\d+\}/g, " ").replace(/\bone in (?:every )?[a-z]+\b/gi, " ")),
+/** Whether it names something the rows do: "den" and "Q3" are as good as a longer word. */
+const cellsOf = (t: Table) =>
+  t.cols.flatMap((c) => [c.name, ...(c.levels ?? (c.type === "label" || c.type === "order" ? [...new Set(c.raw.slice(0, 60))] : []))]);
+const namesOne = (m: Settled, s: string) =>
+  m.tables.some((t) =>
+    cellsOf(t).some((n) => /[a-z]{2}/i.test(n) && new RegExp(`(?<![\\w])${n.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i").test(s)),
+  );
+/** "Ward 12 was the calmest": a name with a number in it, written out in full, is a name. */
+const namedOut = (m: Settled, s: string) => {
+  let q = s;
+  for (const t of m.tables)
+    for (const c of t.cols)
+      if (c.type === "label" || (c.levels && !c.num))
+        for (const n of c.levels ?? c.raw.slice(0, 60))
+          if (/[a-z]{2}/i.test(n) && /\d/.test(n))
+            q = q.replace(new RegExp(`(?<![\\w])${n.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "gi"), " ");
+  return q;
+};
+/** "Peaked in Q3": a letter and a number together are a name when a cell or a heading is that name. */
+const codesOut = (m: Settled, given: string) =>
+  namedOut(m, given).replace(/\b[a-z]{1,3}\d{1,3}\b/gi, (w) =>
+    m.tables.some((t) => cellsOf(t).some((n) => n.trim().toLowerCase() === w.toLowerCase())) ? " " : w,
+  );
+export function madeUp(m: Settled, given: string, stated: Said[] = []): string[] {
+  const s = inDigits(given),
+    t = yearsOut(
+      sizesOut(
+        m,
+        spanOut(
+          m,
+          codesOut(m, s)
+            .replace(/\{[FS]\d+\}/g, " ")
+            .replace(/\bone in (?:every )?[a-z]+\b/gi, " "),
+        ),
+      ),
+      stated,
+    ),
     ok = material(m),
     bad = [...numbersIn(t)].filter((n) => !ok.has(n));
   // "41 ms" isn't in the material because somebody was P41: a number with a unit has to have been written with it.
@@ -766,7 +1077,11 @@ export function madeUp(m: Settled, s: string): string[] {
       );
     if (ok.has(n) && !near.test(m.text) && !m.said.some((x) => x.text === n || x.text.replace(/\s/g, "") === `${n}${u}`)) bad.push(w[0].trim());
   }
-  for (const w of t.toLowerCase().matchAll(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand)\b/g))
+  for (const w of t
+    .toLowerCase()
+    .matchAll(
+      /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand)\b(?! times (?:as|the|more|less|longer|higher)\b)/g,
+    ))
     if (!ok.has(String(NUMBER_WORDS[w[1]!]))) bad.push(w[1]!);
   return bad;
 }
@@ -796,15 +1111,30 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
     const stiff = field === "title" && UNSAID.exec(s);
     if (stiff) return fail("words", `says "${stiff[0].trim()}", which nobody would say aloud`);
     if (field === "title") {
-      const said = stems(`${m.text} ${m.tables.map((t) => t.cols.map((c) => c.name).join(" ")).join(" ")}`);
-      if (![...stems(s.replace(/\{[FS]\d+\}/g, " "))].some((w) => said.has(w)) && !numbersIn(s.replace(/\{[FS]\d+\}/g, " ")).size)
+      const said = stems(
+        `${m.text} ${m.tables.map((t) => t.cols.map((c) => `${c.name} ${c.type === "label" || c.levels ? c.raw.slice(0, 60).join(" ") : ""}`).join(" ")).join(" ")}`,
+      );
+      if (
+        ![...stems(s.replace(/\{[FS]\d+\}/g, " "))].some((w) => said.has(w) || [...said].some((q) => q.startsWith(w) || w.startsWith(q))) &&
+        !numbersIn(s.replace(/\{[FS]\d+\}/g, " ")).size &&
+        !namesOne(m, s)
+      )
         return fail("words", "shares no word with the write-up");
     }
     const ids = slotsOf(s),
       vals = ids.map((id) => m.facts.find((f) => f.id === id) ?? m.sid(id));
     if (vals.some((q) => !q) || /[{}]/.test(s.replace(/\{[FS]\d+\}/g, "")))
       return fail("slots", `${ids.filter((_, i) => !vals[i]).join(", ") || "a brace"} isn't in the card`);
-    const bad = madeUp(m, s);
+    // A count taken off the rows, and one row's own two readings, are in the material though nobody wrote them down.
+    const sums = counted(m, s, at),
+      cells = typedCells(m, s, at) ?? along(m, s, at),
+      judged = !at && stated.length ? fewClaims(m, s, stated, shareNames(m, stated, pick.names)?.each ?? []) : null,
+      bad = madeUp(m, s, stated).filter(
+        (q) =>
+          !(judged && !judged.bad && new RegExp(`\\b${q}\\b`, "i").test(judged.text)) &&
+          !(sums?.ok && new RegExp(`\\b${q}\\b`, "i").test(sums.text)) &&
+          !(cells?.ok && cells.nums.includes(q)),
+      );
     if (bad.length) return fail("digits", `${bad.join(", ")} isn't in the material`);
     const facts = vals.filter((q): q is F => !!q && "kind" in q),
       saids = vals.filter((q): q is Said => !!q && !("kind" in q));
@@ -812,7 +1142,8 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
     if (field !== "tested" && at && facts.some((f) => f.table !== at.v.table)) return fail("slots", "a number from another table");
     const off = at && facts.map((f) => standsFor(m, tableOf(m, f.table)!, at.v, f)).find(Boolean);
     if (off) return fail("centre", off.why);
-    const over = field === "tested" ? causes(s) && "claims a cause or a proof" : claim(m, s, at, facts, saids);
+    const over =
+      field === "tested" ? causes(s) && "claims a cause or a proof" : (judged?.bad ?? claim(m, judged && !judged.bad ? judged.rest : s, at, facts, saids));
     if (over) return fail("claim", over);
     out.used.push(...saids);
     // "Fell by −54%" says it twice: beside a word for a fall, the size prints without its sign.

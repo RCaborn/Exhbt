@@ -4,6 +4,7 @@ import type { F } from "./facts";
 import { statedOf, wordCount, type Graph, type Titled } from "./choose";
 import { squash, withUnit } from "./num";
 import { type Said } from "./text";
+import { sentenceWords } from "./halves";
 
 /** The simple version, from numbers the write-up states, and titles in the person's own words. */
 /** "pH" keeps its small p. */
@@ -146,7 +147,7 @@ export function few(m: Settled, given?: Said[], markId?: string): Graph | null {
   if (!set.length || (!given && set.length < 2)) return null;
   // In the order the write-up gives them, or before first.
   const seq = m.said.length && !given ? [...set].sort((a, b) => place(m, a) - place(m, b)) : set,
-    called = namesOf(m, seq) ?? after(seq) ?? ahead(m, seq) ?? seq.map((s, i) => nameFor(s) ?? `Figure ${i + 1}`);
+    called = namesOf(m, seq) ?? after(seq) ?? ahead(m, seq) ?? seq.map((s) => nameFor(s) ?? sentenceWords(s));
   if (called[0] === "After" && called[1] === "Before") {
     seq.reverse();
     called.reverse();

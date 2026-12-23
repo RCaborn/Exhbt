@@ -150,6 +150,7 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   const inside = [...n.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)];
   for (const m of inside) {
     const first = (m[1] ?? m[2] ?? "").split(/[,;]/)[0]!.trim();
+    if (/^(?:%|per ?cent)\s+(?:of|who|that|with|in)\b/i.test(first)) return { unit: "%", short: squash(n.replace(m[0], " ")) || n };
     if (first && isUnit(first)) return { unit: normaliseUnit(first), short: squash(n.replace(m[0], " ")).replace(/\s+,/g, ",") || n };
   }
   const whole = /^(.*\S)\s+([^\s/]+\/[^\s/]+)$/.exec(n);
@@ -158,6 +159,22 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   if (slash && isUnit(slash[2]!)) return { unit: normaliseUnit(slash[2]!), short: slash[1]! };
   const under = /^(.*[^_])_([A-Za-zµ%£]+[23]?)$/.exec(n);
   if (under && isUnit(under[2]!)) return { unit: normaliseUnit(under[2]!), short: under[1]! };
+  // "level_db", "temp_c": the unit in small letters, as a logger writes it.
+  const low =
+    under &&
+    (
+      {
+        db: "dB",
+        hz: "Hz",
+        khz: "kHz",
+        mmhg: "mmHg",
+        kwh: "kWh",
+        kw: "kW",
+        mpa: "MPa",
+        ...(/temp/i.test(under[1]!) ? { c: "°C", degc: "°C", f: "°F" } : {}),
+      } as Record<string, string>
+    )[under[2]!.toLowerCase()];
+  if (low) return { unit: low, short: under![1]! };
   const bare = n.replace(/\([^)]*\)/g, " ");
   const words = squash(bare).split(" ");
   for (let i = words.length - 1; i >= 1; i--) {
@@ -177,7 +194,7 @@ export function plainName(name: string): string {
     headingUnit(name)
       .short.replace(/_/g, " ")
       .replace(/\((?!\s*(?:in )?(?:hundreds|thousands?|millions?|billions?|'?000s?|k|bn)\s*\))[^)]*\)/gi, " ")
-      .replace(/\s*\/\s*/g, " "),
+      .replace(/(?<!\d)\s*\/\s*|\s*\/\s*(?!\d)/g, " "),
   );
   return s || squash(name);
 }
@@ -214,10 +231,19 @@ const CELL =
   /^([~≈])?\s*([-+−–])?\s*([£$€])?\s*([-+−–])?\s*(\d{1,3}(?:,\d{3})+|\d+|(?=\.\d))(\.\d+)?(?:[eE]([-+]?\d+))?\s*([^\d\s(][^\d(]{0,11}?[23²³]?)?\s*(\([^)]*\))?$/;
 export type Cell = { v: number; dp: number; unit?: string; /** Words stuck to the number that aren't a unit: "approx", "p" for provisional. */ tail?: string };
 
-/** A cell as a number, or null. `comma` reads "1,25" as one and a quarter, for files that separate cells with semicolons. */
-export function cellNumber(raw: string, comma = false): Cell | null {
+/** An accountant's loss, the whole cell in brackets: "(1.3)", "(£1.3m)", "£(1.3)". "12.4 (1.3)" isn't one: that is a value and its spread. */
+const LOSS = /^([£$€])?\s*\(\s*([£$€])?\s*(\d{1,3}(?:,\d{3})+|\d+|(?=\.\d))(\.\d+)?\s*(%|k|m|bn)?\s*\)\s*(%|k|m|bn)?$/i;
+export const inBrackets = (s: string) => LOSS.test(s.trim());
+
+/** A cell as a number, or null. `comma` reads "1,25" as one and a quarter, for files that separate cells with semicolons. `loss` reads a number that stands in brackets as below zero. */
+export function cellNumber(raw: string, comma = false, loss = false): Cell | null {
   let s = raw.trim();
   if (!s || s.length > 40 || !/\d/.test(s)) return null;
+  const debt = LOSS.exec(s);
+  if (debt) {
+    if (!loss) return null;
+    s = `-${debt[1] ?? debt[2] ?? ""}${debt[3] ?? ""}${debt[4] ?? ""}${debt[5] ?? debt[6] ?? ""}`;
+  }
   if (comma && /^[-+−]?\d+,\d+$/.test(s)) s = s.replace(",", ".");
   const m = CELL.exec(s);
   if (!m) return null;
@@ -227,7 +253,14 @@ export function cellNumber(raw: string, comma = false): Cell | null {
   if (m[7]) v *= 10 ** Number(m[7]);
   if (/[-−–]/.test(m[2] ?? "") || /[-−–]/.test(m[4] ?? "")) v = -v;
   const word = (m[8] ?? "").trim();
-  const unit = m[3] ? m[3] : word && isUnit(word) ? normaliseUnit(word) : undefined;
+  // "£1.3m" is in millions of pounds. It isn't pounds, nor metres.
+  const unit = m[3]
+    ? /^(?:k|m|bn|million|billion)$/i.test(word)
+      ? normaliseUnit(`${m[3]}${word}`)
+      : m[3]
+    : word && isUnit(word)
+      ? normaliseUnit(word)
+      : undefined;
   // "7 d" and "28 days" are names of sets, not readings in a unit we know; the column decides.
   return { v, dp: Math.max(0, (m[6]?.length ?? 1) - 1 - Number(m[7] ?? 0)), unit, tail: word && !unit ? word : m[9] ? m[9] : undefined };
 }

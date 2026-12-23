@@ -499,8 +499,9 @@ function ticked(c: Col, idx: number[]): { levels: string[]; hits: number[] } | n
   const l = [...n].sort((a, b) => b[1] - a[1]);
   return { levels: l.map((q) => q[0]), hits: l.map((q) => q[1]) };
 }
-export function summed(t: Table, id: () => string, said: Said[]): Table[] {
-  if (t.n < 12 || t.made || t.turnedInto) return [];
+/** `only` counts one column because it was asked for, whether or not the write-up gives the counts. */
+export function summed(t: Table, id: () => string, said: Said[], only?: string): Table[] {
+  if ((t.n < 12 && !only) || t.made || t.turnedInto) return [];
   const out: Table[] = [],
     idx = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i]);
   const asks = t.cols.flatMap((c): { g: Col; hits?: number[]; full?: number[] }[] => {
@@ -526,7 +527,7 @@ export function summed(t: Table, id: () => string, said: Said[]): Table[] {
         ? [{ g: c }]
         : [];
   });
-  for (const { g, hits, full } of asks) {
+  for (const { g, hits, full } of only ? asks.filter((q) => q.g.name === only) : asks) {
     const on = full ?? idx.filter((i) => g.lv![i]! >= 0),
       n = hits ?? g.levels!.map((_, k) => on.reduce((a, i) => a + (g.lv![i] === k ? 1 : 0), 0)),
       here = (l: string, s: Said) =>
@@ -557,8 +558,8 @@ export function summed(t: Table, id: () => string, said: Said[]): Table[] {
       ct = told(n, (s) => !s.unit && (!s.of || s.of === on.length));
     type Q = { got: { n: number; w: number }; v: number[]; name: string; unit?: string; dp: number; how: string };
     const qs: Q[] = [];
-    if (ct.n > 1) qs.push({ got: ct, v: n, name: `Number of ${many(t.rowName)}`, dp: 0, how: "counted" });
-    if (pc.n > 1)
+    if (ct.n > 1 || only) qs.push({ got: ct, v: n, name: `Number of ${many(t.rowName)}`, dp: 0, how: "counted" });
+    if (pc.n > 1 && !only)
       qs.push({
         got: pc,
         v: n.map((x) => (100 * x) / on.length),
@@ -573,7 +574,7 @@ export function summed(t: Table, id: () => string, said: Said[]): Table[] {
         ),
         how: "counted",
       });
-    if (!hits)
+    if (!hits && !only)
       for (const m of t.cols.filter((c) => c.type === "number" && !c.made && c.num).slice(0, 12)) {
         const v = g.levels!.map((_, k) => on.reduce((a, i) => a + (g.lv![i] === k && has(m, i) ? m.num![i]! : 0), 0)),
           got = told(
@@ -612,7 +613,8 @@ export function summed(t: Table, id: () => string, said: Said[]): Table[] {
       ],
       rowName: hits ? "answer" : "group",
       made: true,
-      summary: { of: on.length, rows: many(t.rowName) },
+      summary: { of: on.length, rows: many(t.rowName), on: g.name, from: t.id },
+      ...(hits ? {} : { holds: { n: on.length, what: t.rowName === "row" ? "reading" : t.rowName } }),
     });
   }
   return out;

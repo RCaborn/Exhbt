@@ -77,6 +77,10 @@ export class Graph {
     const n = this.name(col),
       u = this.col(col)?.unit;
     if (!n) return u === "°" ? "" : (u ?? "");
+    if (/^£(?:k|m|bn)$/.test(u ?? "")) {
+      const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, "");
+      if (s && s !== n) return `${s}, ${u}`;
+    }
     return !u || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`;
   }
   words(t?: string) {
@@ -171,6 +175,14 @@ export class Graph {
     )?.find((k) => k.col === c.name && k.op === "=");
     return q ? c.levels.findIndex((l) => l.toLowerCase() === q.value.toLowerCase()) : null;
   }
+  /** The group drawn strong: the one the title is about when the recipe says so, none when it says "", and otherwise the one the mark is in. */
+  lead(k: number | null, col = this.r.by): number | null {
+    const w = this.r.strong;
+    if (w === undefined) return k;
+    if (!w) return null;
+    const i = this.col(col)?.levels?.findIndex((l) => l.toLowerCase() === w.toLowerCase()) ?? -1;
+    return i < 0 ? null : i;
+  }
   /** A group's name as words a reader can use alone: "1" is "Day 1", "yes" says what of, "no_cache" loses its underscore. */
   called(level: string, col = this.r.by): string {
     const t = level.replace(/_+/g, " ").trim(),
@@ -178,6 +190,7 @@ export class Graph {
         .replace(/,(?!\d).*$/, "")
         .trim(),
       of = n.charAt(0).toUpperCase() + n.slice(1);
+    if (/^year$/i.test(n) && /^\d{4}$/.test(t)) return t;
     if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) return `${of} ${t}`;
     if (n && /^(yes|no|y|n|true|false)$/i.test(t)) return `${of}: ${/^(y|yes|true)$/i.test(t) ? "yes" : "no"}`;
     return /^[a-z][a-z]+( |$)/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;

@@ -43,13 +43,23 @@ const DAY = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 export const dayOf = (s: string) => Date.parse(s.length === 4 ? `${s}-01-01` : s.length === 7 ? `${s}-01` : s) / 864e5;
 
 /** What a condition's value is on its column's own scale: a real number, a day, or a group's index. */
+/** Which level a condition means: the one called that, or the only one that says that number or day: "person 1", "40 \u00b0C", "3 May 2024". */
+function levelIn(levels: string[], value: string): number | null {
+  const k = levels.findIndex((l) => l.toLowerCase() === value.toLowerCase());
+  if (k >= 0) return k;
+  const day = DAY.test(value) ? dayOf(value) : null,
+    n = Number(value),
+    fits = levels.flatMap((l, i) => {
+      if (day !== null) return Date.parse(`${l} UTC`) / 864e5 === day ? [i] : [];
+      const q = /^(?:[a-z]+ )?([-\u2212]?\d[\d.]*)(?!\d)/i.exec(l);
+      return value.trim() && q && Number(q[1]!.replace("\u2212", "-")) === n ? [i] : [];
+    });
+  return fits.length === 1 ? fits[0]! : null;
+}
 export function valueOn(data: PlotData, c: Condition): number | null {
   const col = data.cols.find((k) => k.name === c.col) ?? (c.col ? undefined : data.cols.find((k) => k.type === "date"));
   if (!col) return null;
-  if (col.levels) {
-    const k = col.levels.findIndex((l) => l.toLowerCase() === c.value.toLowerCase());
-    return k < 0 ? null : k;
-  }
+  if (col.levels) return levelIn(col.levels, c.value);
   if (col.type === "date") return DAY.test(c.value) ? dayOf(c.value) : null;
   const n = Number(c.value.replace(/[,£%\s]/g, "").replace("\u2212", "-"));
   return Number.isFinite(n) ? n : null;

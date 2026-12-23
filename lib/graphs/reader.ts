@@ -1,5 +1,5 @@
 /** Names a reader knows for what a spreadsheet calls "RT desk", "Wk no." and "ppt". Only the write-up's own words and everyday short forms are used. */
-import { has, type Table } from "./table";
+import { has, type Col, type Table } from "./table";
 import type { Sentence } from "./text";
 import { oddPlural } from "@/components/graphs/draw/text";
 import { plainName } from "./num";
@@ -86,14 +86,160 @@ export const many = (row: string) =>
           ? `${row}es`
           : `${row}s`);
 
+/* ---------------- how many, in the write-up's own words ---------------- */
+
+const WORDS = [
+    "",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+  ],
+  TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+/** A count under a hundred in words: "forty-eight". */
+export const inWords = (n: number): string =>
+  !Number.isInteger(n) || n < 1 || n > 99 ? String(n) : n < 20 ? WORDS[n]! : `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${WORDS[n % 10]}` : ""}`;
+const spelt = (n: number) => `(?:${n.toLocaleString("en-GB").replace(/,/g, ",?")}${n > 0 && n < 100 ? `|${inWords(n).replace("-", "[- ]?")}` : ""})`;
+/** One of a plural, or nothing when the word isn't one. */
+export const single = (w: string): string =>
+  (
+    ({
+      people: "person",
+      children: "child",
+      men: "man",
+      women: "woman",
+      mice: "mouse",
+      leaves: "leaf",
+      loaves: "loaf",
+      knives: "knife",
+      shelves: "shelf",
+      sheep: "sheep",
+      fish: "fish",
+      species: "species",
+    }) as Record<string, string>
+  )[w] ?? one(w);
+/** Words that are never what a row is: units, parts of a sum, and the words a sentence turns on. */
+const NOT_ROWS =
+  /^(?:times?|percent|percents|points?|marks?|degrees?|seconds?|minutes?|hours?|metres?|centimetres?|millimetres?|kilometres?|grams?|kilos?|kilograms?|litres?|millilitres?|pounds?|pence|newtons?|volts?|amps?|watts?|joules?|decibels?|miles?|calories|words?|figures?|numbers?|results?|others?|ways?|things?|parts?|kinds?|types?|sorts?|halves|thirds|quarters|occasions?|stages?|steps?|levels?|sizes?|bands?|columns?|rows?|tables?|graphs?|cases?|lots?|sets?|was|has|is|this|as|its|less|across|plus|versus|various|always)$/;
+const TIMES = /^(?:years?|months?|weeks?|days?|terms?|nights?|evenings?|mornings?|afternoons?|seasons?|quarters?)$/;
+/** The noun straight after a count: "48 people", "seven trade directories", "20 dried samples". */
+const nounAfter = (rest: string): string => {
+  const w =
+    rest
+      .toLowerCase()
+      .match(/^(?:[ -]+[a-z][a-z'-]*){1,4}/)?.[0]
+      .trim()
+      .split(/\s+/) ?? [];
+  for (const [i, q] of w.entries()) {
+    if (i > 2 || /^(?:of|in|on|at|to|for|from|by|with|and|or|per|the|a|an|out|more|fewer|less|were|was|had|have|did|are|is|which|that|who|times)$/.test(q))
+      return "";
+    const s = single(q);
+    if (s && s.length > 2 && !NOT_ROWS.test(q)) return s;
+  }
+  return "";
+};
+/** What the write-up counts this many of. "Five runs at each of four temperatures" is twenty runs. */
+export function countedAs(n: number, said: Sentence[], groups: number[] = []): string {
+  const got = new Map<string, number>(),
+    put = (w: string, k: number) => {
+      if (w) got.set(w, (got.get(w) ?? 0) + k);
+    };
+  if (n < 2) return "";
+  const re = new RegExp(`(?<![\\w.,£$€-])${spelt(n)}(?=[ -]+[a-z])`, "gi");
+  for (const s of said) {
+    if (s.under === "table") continue;
+    for (const m of s.text.matchAll(re)) put(nounAfter(s.text.slice(m.index + m[0].length)), 1);
+    for (const g of new Set(groups))
+      if (g > 1 && g < n && n % g === 0) {
+        const a = new RegExp(`(?<![\\w.,-])${spelt(n / g)}(?=[ -]+[a-z])`, "gi");
+        for (const m of s.text.matchAll(a)) {
+          const rest = s.text.slice(m.index + m[0].length),
+            w = nounAfter(rest);
+          if (w && (/^(?:\W+[a-z'-]+){1,5}?\W+(?:each|every)\b/i.test(rest) || /\b(?:each|every|per)\b[^.;]{0,30}$/i.test(s.text.slice(0, m.index)))) put(w, 1);
+        }
+      }
+  }
+  return [...got].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+}
+/** A heading for a column of names that has none: what the caption says the table is by, what the write-up counts this many of, or plain "Name". Empty when the cells aren't names. */
+export function namesColumn(cells: string[], caption: string | undefined, said: Sentence[]): string {
+  const full = cells.filter((c) => c.trim());
+  if (!full.length || full.filter((c) => /^[A-Za-z]/.test(c.trim())).length < full.length * 0.7 || new Set(full.map((c) => c.toLowerCase())).size < full.length)
+    return "";
+  const up = (w: string) => w.charAt(0).toUpperCase() + w.slice(1),
+    by = /\b(?:by|for each|at each|in each|from each|per)\s+([a-z]{3,}(?:\s[a-z]{3,})?)\s*(?:[,.;(]|$|\bin\b|\bat\b)/i.exec(caption ?? "")?.[1];
+  if (by && !TIMES.test(by.toLowerCase().split(" ").pop()!) && !NOT_ROWS.test(by.toLowerCase())) return up(by.toLowerCase());
+  const w = countedAs(full.length, said);
+  return w && !TIMES.test(w) ? up(w) : "Name";
+}
+/** Words that number the goes themselves, so a row is one of them however often the numbers start again. */
+const GOES = /^(?:run|trial|rep|repeat|replicate|reading|attempt|test|sample|measurement|go|visit|session)$/;
+const repeats = (t: Table, c: Col) => {
+  const v = [...Array(t.n).keys()].filter((i) => t.keep[i] && has(c, i)).map((i) => (c.raw.length ? c.raw[i]!.toLowerCase() : c.num ? c.num[i]! : c.lv![i]!));
+  return new Set(v).size < v.length;
+};
+/** Whether a word can be what one row is: not when it names a column whose values come round again, which is a group or a measurement. */
+export function canBeRow(t: Table, word: string, said: Sentence[]): boolean {
+  const w = word.toLowerCase().trim().split(/\s+/).pop() ?? "",
+    base = single(w) || w;
+  if (!base) return false;
+  if (GOES.test(base)) return true;
+  return !t.cols.some(
+    (c) =>
+      !c.made &&
+      repeats(t, c) &&
+      spell(plainName(c.name), said, c.unit)
+        .toLowerCase()
+        .split(/[^a-z]+/)
+        .some((q) => q && (single(q) || q) === base),
+  );
+}
+
+/** A heading as what one row is: "Participant id" is a person. */
+export const nounOf = (name: string) => {
+  const bare = name.replace(/\s+(id|no\.?|number|code|ref|name)$/i, "");
+  return PEOPLE.test(bare) ? "person" : bare;
+};
 /** What one row is: the label's own name, a column that numbers the rows, a file named for them, or a day. */
 export function rowOf(t: Table, said: Sentence[]): string {
   const words = said.map((s) => s.text.toLowerCase()).join(" "),
     used = (w: string) => new RegExp(`\\b${w}s?\\b`).test(words);
-  if (t.rowName !== "row") {
-    const bare = t.rowName.replace(/\s+(id|no\.?|number|code|ref|name)$/i, "");
-    return PEOPLE.test(bare) ? "person" : bare;
+  t.rowSaid = undefined;
+  // A list whose names come round again isn't a list of those: thirty rows of six sites are not thirty sites.
+  const label = t.cols.find((c) => c.type === "label");
+  if (label && repeats(t, label)) t.rowName = "row";
+  const numbering = /^(?:id|no\.?|number|code|ref|name|#|column \d+)$/i;
+  if (t.rowName === "row" || numbering.test(t.rowName)) {
+    const n = t.keep.reduce((a, k) => a + k, 0),
+      sets = t.cols.filter((c) => c.type === "group" && !c.made).map((c) => c.levels!.length),
+      all = [...sets, ...sets.flatMap((a, i) => sets.slice(i + 1).map((b) => a * b))];
+    const w = countedAs(n, said, all) || (n !== t.n ? countedAs(t.n, said, all) : ""),
+      when = t.cols.some((c) => c.type === "date" || TIMES.test(plainName(c.name).toLowerCase()));
+    if (
+      w &&
+      (when || !TIMES.test(w)) &&
+      (GOES.test(w) || !t.cols.some((c) => c.num && c.type === "number" && new RegExp(`\\b${many(w)}\\b`, "i").test(c.name)))
+    ) {
+      t.rowSaid = true;
+      return w;
+    }
   }
+  if (t.rowName !== "row") return nounOf(t.rowName);
   const first = t.cols[0];
   if (!first) return "row";
   const vs = [...Array(t.n).keys()].filter((i) => has(first, i)).map((i) => first.raw[i]!),
@@ -108,7 +254,7 @@ export function rowOf(t: Table, said: Sentence[]): string {
   const taken = (w: string) =>
     t.cols.some((c) =>
       c.num
-        ? new RegExp(`\\b${many(w)}\\b`, "i").test(c.name)
+        ? new RegExp(`\\b${many(w)}\\b${c.unit ? "" : `|\\b${w} [a-z]+s\\b`}`, "i").test(c.name)
         : c.type === "group" && plainName(c.name).toLowerCase() === w && new Set(c.raw.filter((r, i) => t.keep[i] && r)).size < t.n,
     );
   for (const w of t.from.file
@@ -119,4 +265,28 @@ export function rowOf(t: Table, said: Sentence[]): string {
     if (s.length > 2 && !/^(result|value|measure|reading|taking|sale|score|rating|answer)$/.test(s) && used(s) && !taken(s)) return s;
   }
   return "row";
+}
+/** What the groups of a small table are made of, where the write-up counts them: a column of pupils that adds up to the 54 it speaks of, or "54 pupils in three clubs". */
+export function holdsOf(t: Table, said: Sentence[]): { n: number; what: string } | undefined {
+  if (t.n < 2 || t.n > 12 || t.made) return undefined;
+  for (const c of t.cols) {
+    if (!c.num || c.type !== "number" || c.unit || c.dp || c.num.some((v) => !(v >= 1) || v % 1)) continue;
+    const n = c.num.reduce((a, v) => a + v, 0),
+      head = plainName(c.name).toLowerCase(),
+      what = countedAs(n, said);
+    if (!what || what === t.rowName) continue;
+    if (head === what || head === many(what) || /^(?:n|no\.?|number|count|total|size|people|participants?|sample)\b|^number of\b/.test(head))
+      return { n, what };
+  }
+  const re = new RegExp(
+    `(\\d[\\d,]*) ([a-z]{3,})(?: were| was)? (?:in|across|split into|split between|divided into|from) (?:the |these )?${spelt(t.n)} (?:${many(t.rowName)}|groups)\\b`,
+    "i",
+  );
+  for (const s of said) {
+    const m = re.exec(s.text),
+      n = m ? Number(m[1]!.replace(/,/g, "")) : 0,
+      what = m ? single(m[2]!.toLowerCase()) : "";
+    if (n > t.n && what && !NOT_ROWS.test(m![2]!.toLowerCase())) return { n, what };
+  }
+  return undefined;
 }

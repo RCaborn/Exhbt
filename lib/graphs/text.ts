@@ -1,4 +1,4 @@
-import { squash, cellNumber, figures, isUnit, normaliseUnit, parseDay, dayNumber, monthOf, MONTH, type Grain } from "./num";
+import { squash, cellNumber, inBrackets, figures, isUnit, normaliseUnit, parseDay, dayNumber, monthOf, MONTH, type Grain } from "./num";
 import type { RawTable } from "./read";
 import { isNumberish } from "./text-tables";
 
@@ -226,17 +226,17 @@ export function statedNumbers(all: Sentence[], tables: RawTable[]): Said[] {
         const rowName = isNumberish(r[0] ?? "") && t.head[0] ? `${t.head[0]} ${r[0]}` : (r[0] ?? "");
         r.forEach((c, i) => {
           if (i === 0 || !isNumberish(c)) return;
-          const n = cellNumber(c);
+          const n = cellNumber(c, false, t.loss);
           if (!n) return;
           const head = t.head[i] ?? "",
-            unit = n.unit ?? (/%/.test(c) ? "%" : unitIn(head)),
+            unit = n.unit ?? (/%/.test(c) ? "%" : (unitIn(head) ?? t.unit)),
             nm = tame([rowName, /^Column \d+$/.test(head) ? "" : head].filter(Boolean).join(", ")).slice(0, 60);
           const s: Sentence = { text: `${nm}: ${c}`, low: `${nm}: ${c} ${t.caption ?? ""}`.toLowerCase(), at: 0.5, under: "table", wary: false };
           const whole = head === "Count" && t.head[i + 1] === "Out of" ? Number(r[i + 1]) : undefined;
           if (head === "Out of" || (/^(1[4-9]|20)\d\d$/.test(c.trim()) && /year|date/i.test(head))) return;
           add(
             {
-              text: c
+              text: (inBrackets(c) ? `\u2212${c.replace(/[()\s]/g, "")}` : c)
                 .replace(/\s*\(.*\)$/, "")
                 .replace(/\s*[A-Za-zµ°²³/]+$/, "")
                 .trim(),
@@ -354,25 +354,66 @@ export const nullWords = (t: string) =>
 /* ---------------- aims ---------------- */
 
 const LEAST = "(?:smallest|least|minimum) (?:\\w+ )?(?:change|difference|gap|effect|improvement|gain|shift)|tolerance";
+const RULE =
+  "rule(?= (?:is|was|says|sets|allows|gives|states|of [\\d\\u00a3$\\u20ac]))|legal (?:limit|maximum|minimum)|safe level|cut-?off|ceiling|cap(?= (?:is|was|of))";
 const AIM = new RegExp(
-  `\\b(${LEAST}|design strength|target|limit|threshold|goal|pass mark|accepted|standard of|benchmark|minimum of|maximum of|at least|recommended)\\b`,
+  `\\b(${LEAST}|${RULE}|design strength|target|limit|threshold|goal|pass mark|accepted|standard of|benchmark|guidelines?|minimum of|maximum of|at least|recommended|claimed|advertised)\\b`,
   "i",
 );
 /** A limit on how much a thing changes. It has a size and no side, and it only belongs on a graph of changes. */
+const MOVE = "change|difference|gap|shift|move|drop|fall|reduction|cut|decrease|rise|gain|increase|improvement|effect";
+const TRUST =
+  /\b(?:trust|believe|count(?:s|ed)?|matters?|real|meaningful|worth|noise|chance|luck|treat(?:ed)?|call(?:ed)?|accept(?:ed)?|clear|reliabl[ey]|big enough|take (?:it )?seriously|notice(?:able|d)?)\b/i;
+/** "I trust a change of 4 or more", "a drop under 3 could be chance": how far a thing has to move before it counts, and which way when the word says. */
+export const trusted = (s: Said, w: Sentence): { way: 1 | -1 | 0 } | null => {
+  if (!TRUST.test(w.text)) return null;
+  const n = s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    m = new RegExp(
+      `\\b(${MOVE})s?\\s(?:of |by )?(?:(?:at least|under|below|less than|smaller than|more than|over|above|bigger than|within)\\s)?${n}(?![\\d]|\\.\\d)([^.;,]{0,24})`,
+      "i",
+    ).exec(w.text);
+  if (!m) return null;
+  if (
+    !/\b(?:at least|under|below|less than|smaller than|more than|over|above|bigger than|within)\s\S+$/i.test(m[0].slice(0, m[0].length - m[2]!.length)) &&
+    !/\bor (?:more|less|over|under|bigger|smaller|above|below|higher|lower)\b/i.test(m[2]!)
+  )
+    return null;
+  return { way: /^(?:drop|fall|reduction|cut|decrease)$/i.test(m[1]!) ? -1 : /^(?:rise|gain|increase)$/i.test(m[1]!) ? 1 : 0 };
+};
 export const isLeast = (s: Said) =>
-  s.where.some((w) => new RegExp(`\\b(?:${LEAST})\\b[^.;]{0,40}?${s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(w.text));
+  s.where.some(
+    (w) => trusted(s, w) || new RegExp(`\\b(?:${LEAST})\\b[^.;]{0,40}?${s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(w.text),
+  );
 /** A number the work is measured against: "a 28 day cube strength of 40 N/mm²", "the accepted 9.81". */
 export const isAim = (s: Said) => !!s.unit && s.unit !== "points" && s.unit !== "%" && aimed(s);
+/** The write-up says outright that this is the limit: "a target of 95%", "the 5% limit", "the limit is 6 m". A percentage, or a figure as small as 6, needs that said of it. */
+export const namedAim = (s: Said) => {
+  const n = s.text
+      .replace(/^[£$€]/, "")
+      .replace(/%$/, "")
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    w = "(?:target|limit|threshold|goal|pass mark|benchmark|guideline|standard|maximum|minimum|ceiling|cut-?off|cap|rule)";
+  return s.where.some((q) =>
+    new RegExp(
+      `(?<!\\b(?:over|above|below|under|than|past|missed|met|beat|reached) (?:the |its |our |their )?)\\b${w}\\b(?: (?!at |with |by |in |on )\\w+){0,5} [£$€]?(?<![\\d.])${n}(?!\\d|[.,]\\d)|(?<![\\d.])${n} ?(?:%|per ?cent|[^\\s\\d,.;]{1,6}) (?:\\w+ )?${w}\\b`,
+      "i",
+    ).test(q.text),
+  );
+};
 /** The same for a scale with no unit, "the safe limit of pH 4.6": only when the column's own name stands before the number. */
 export const isAimOf = (s: Said, col: string, unit?: string) =>
-  unit
-    ? s.unit === unit && isAim(s)
-    : !s.unit &&
-      s.figs > 0 &&
-      s.where.some((w) =>
-        new RegExp(`\\b${col.replace(/[^\w ]/g, ".")}\\s+(?:of\\s+)?${s.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d.]*\\d)`, "i").test(w.text),
-      ) &&
-      aimed(s);
+  isLeast(s) && !s.unit && unit && s.where.some((w) => trusted(s, w))
+    ? true
+    : unit === "%"
+      ? s.unit === "%" && s.of === undefined && namedAim(s) && aimed(s)
+      : unit
+        ? s.unit === unit && isAim(s)
+        : !s.unit &&
+          s.figs > 0 &&
+          s.where.some((w) =>
+            new RegExp(`\\b${col.replace(/[^\w ]/g, ".")}\\s+(?:of\\s+)?${s.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d.]*\\d)`, "i").test(w.text),
+          ) &&
+          aimed(s);
 /** "28 kN the design asks for", "the standard allows 40 dB": a level set by something that isn't called a target. */
 const SETTER = "design|standard|code|brief|guidance|guideline|manual|specification|spec|rule|law|council|supplier|maker|recipe";
 const asked = (s: Said, w: Sentence): string | null => {
@@ -391,14 +432,14 @@ const asked = (s: Said, w: Sentence): string | null => {
 const aimed = (s: Said) =>
   s.role === "value" &&
   s.where.some((w) => {
-    if (asked(s, w)) return true;
+    if (asked(s, w) || trusted(s, w)) return true;
     const n = s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
       at = new RegExp(`(?<![\\d.])${n}(?![\\d]|\\.\\d)`);
     for (const m of w.text.matchAll(new RegExp(AIM.source, "gi"))) {
       // "5.2 over the design strength" measures against the aim. It isn't the aim.
       if (/\b(over|above|below|under|than|past|from)\s+(the\s+|my\s+|its\s+)?$/i.test(w.text.slice(0, m.index))) {
         const next = w.text.slice(m.index + m[0].length, m.index + m[0].length + 14);
-        if (!at.test(next)) continue;
+        if (!at.test(next) || /^\s(?:at|with|by|on|in|when|because)\b/i.test(next)) continue;
       }
       const after = /change|difference|gap|effect|improve|gain|shift|tolerance/i.test(m[0])
         ? w.text.slice(m.index + m[0].length, m.index + m[0].length + 40)
@@ -411,10 +452,18 @@ export const aimName = (s: Said) => {
   for (const w of s.where) {
     const by = asked(s, w);
     if (by) return by;
+    if (trusted(s, w)) return "Smallest trusted change";
     const m = AIM.exec(w.text);
     if (m) {
+      const why =
+        new RegExp(`^${LEAST}$`, "i").test(m[0]) && !/^tolerance$/i.test(m[0])
+          ? /^ (?:that |which |I |we )(?:(?:can|could|would) )?(?:counts?|matters?|trust(?:ed)?|be trusted|is worth \w+|means anything|is real)\b/i.exec(
+              w.text.slice(m.index + m[0].length),
+            )?.[0]
+          : undefined;
+      if (why) return `Smallest change ${/trust/i.test(why) ? "trusted" : "that matters"}`;
       const name = m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase();
-      return /^(Accepted|Expected|Required|True|Published|Target)$/.test(name) && name !== "Target" ? `${name} value` : name;
+      return /^(Accepted|Expected|Required|True|Published|Target|Claimed|Advertised|Recommended)$/.test(name) && name !== "Target" ? `${name} value` : name;
     }
   }
   return "Aim";
@@ -530,7 +579,11 @@ export function namesAfter(all: Sentence[]): Map<string, number> {
 /* ---------------- rows left out ---------------- */
 
 const LEFT =
-  /\b(left (?:it|them|him|her|this|these|both|that one|all \d+|\S+(?: \S+)? itself)?\s?out|leave (?:it )?out|excluded?|removed|dropped (?:it|them)|threw (?:it|them) out|not included|ignore)\b/i;
+  /\b(left (?:it|them|him|her|this|these|both|that one|all \d+|\S+(?: \S+)? itself)?\s?out|leave (?:it |them )?out|excluded?|removed|dropped (?:it|them)|threw (?:it|them) out|thrown out|struck (?:it |them )?(?:out|off)|disqualified|discarded|omitted|disregarded|not (?:been )?(?:included|used|counted)|ignored?)\b/i;
+/** "Nobody was left out", "it was not removed": the words are there and nothing is gone. */
+const STAYS =
+  /\b(?:not|never|nobody|nothing|none|no one|weren['\u2019]t|wasn['\u2019]t|isn['\u2019]t|didn['\u2019]t)\b(?: \w+){0,2} (?:left (?:\w+ )?out|leave (?:\w+ )?out|excluded?|removed|dropped|struck|disqualified|discarded|omitted|disregarded|ignored?)\b/i;
+export const saysOut = (s: string) => LEFT.test(s) && !STAYS.test(s);
 /** Whether the write-up says a row it names was left out, in the same sentence or the one after. */
 export function leftOut(label: string, all: Sentence[]): string | null {
   const re = new RegExp(`(?<![\\w])${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i");
@@ -538,11 +591,14 @@ export function leftOut(label: string, all: Sentence[]): string | null {
     if (re.test(all[i]!.text)) {
       const s = all[i]!.text;
       const same = LEFT.exec(s);
-      if (same && !/\b(kept|with(?:out)? it|included)\b/i.test(s) && Math.abs(same.index - s.search(re)) < 130) return tame(s);
+      if (same && !STAYS.test(s) && !/\b(kept|with(?:out)? it|(?<!not )(?<!not been )included)\b/i.test(s) && Math.abs(same.index - s.search(re)) < 130)
+        return tame(s);
     }
   return null;
 }
-export const cellSaysOut = (c: string) => /\b(leave (?:it )?out|ignore|exclude[ds]?|do not use|don't use|not valid|invalid|discard(?:ed)?)\b/i.test(c);
+export const cellSaysOut = (c: string) =>
+  saysOut(c) ||
+  /\b(?:do not use|don['\u2019]t use|does(?: not|n['\u2019]t) count|not valid|invalid|void|reject(?:ed)?|unusable|discard|omit|disregard)\b/i.test(c);
 
 /* ---------------- sources and dated events ---------------- */
 

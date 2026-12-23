@@ -179,7 +179,7 @@ test("the glass, clear places for words, a title that says nothing changed, and 
         view: "",
         form: "marks" as const,
         table: id.id,
-        x: "Name",
+        x: id.cols[0]!.name,
         y: ["Column 4"],
         by: "",
         mark: "",

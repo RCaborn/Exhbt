@@ -372,7 +372,7 @@ export const PICK_RULES = `- graph: the one graph that proves the main finding, 
   - note: at most ${PLOT_LIMITS.noteWords} words joined to the marked value, such as "{F7} small planets only the tuned filter found". "" if the title already says it.
   - tested: at most ${PLOT_LIMITS.testedWords} words on how it was tested, only from the material: how many were measured, compared with what.
   - line: at most ${PLOT_LIMITS.nameWords} words, no digits, naming the card's G1, such as "New rota starts".
-  - names: plain names for the x column, each y column, the by column (each only if used), then what one row is, in that order. At most ${PLOT_LIMITS.nameWords} words each, with the unit, such as ["Rain, mm", "People", "session"]. For "few", one for each number in y.
+  - names: plain names, in order, for the x column, each y column, the by column (each if used), then what one row is. At most ${PLOT_LIMITS.nameWords} words each, with the unit, such as ["Rain, mm", "People", "session"]. For "few": the numbers in y's order, then what is measured, then what one row is.
   - Do no sums. If a number has no id, choose another or leave the note empty.`;
 
 /* ------------------------------------------------------------------------------------------ */
@@ -396,6 +396,8 @@ export const PlotColumnSchema = z.object({
   unit: z.string().optional(),
   dp: z.number().int().optional(),
   levels: z.array(z.string()).optional(),
+  /** Where each level stands along the axis, from the first, when the steps between them aren't even: baseline, 6 weeks, 6 months. */
+  at: z.array(z.number()).optional(),
   /**
    * Row labels, for a label column. Left out unless the person switches row names on in the
    * editor: a published graph's rows can be read by anyone, and a label may be someone's name.
@@ -486,6 +488,11 @@ export const RecipeSchema = z.object({
   /** The fact or stated number picked out, and for a group or a set, which rows it means. */
   mark: z.string().optional(),
   /**
+   * The one group, line or share drawn strong, when the title settles it: a level of `by` (of `x` for "shares"),
+   * or "" when the title names none and no group is darker than another. Left out, the mark says which it is.
+   */
+  strong: z.string().optional(),
+  /**
    * Up to four facts (medians, means or shares) drawn as level lines over the stretch their slice
    * covers, with their values printed: before, after, after without the strike. Code's choice:
    * the facts of one kind about the same column whose slices split the across column.
@@ -499,6 +506,8 @@ export const RecipeSchema = z.object({
   notes: z.array(z.string()).optional(),
   /** Which part of the rows is drawn, when it isn't all of them, as the quiet line under the title says it: "at 14 days" in "18 plants at 14 days". */
   only: z.string().optional(),
+  /** What a table of groups is made of, where the write-up says: "51 pupils". It goes before the count of rows. */
+  holds: z.string().optional(),
   minis: z.array(MiniSchema).max(PLOT_LIMITS.also),
   /** Only the facts and stated numbers the words, the mark and the minis use. */
   facts: z.array(FactSchema).max(PLOT_LIMITS.facts),

@@ -472,7 +472,7 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
       conds,
       v,
       stated ? stated.dp : Math.max(sensibleDp(v, y.dp + 1), Math.min(y.dp, 2)),
-      y.unit,
+      y.unit === "%" ? "points" : y.unit,
       idx.length,
       `${ny} for each ${step === 1 ? "" : `${step} `}${x.unit ? `${x.unit} of ${nx}` : step === 1 && oneOf(x.name) ? oneOf(x.name) : `${step === 1 ? "1 " : ""}more ${nx}`}${say(conds)}`,
       { step, pull, unclear },

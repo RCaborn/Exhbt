@@ -1,0 +1,207 @@
+{
+ "short-heading": {
+  "form": "marks",
+  "table": "T1",
+  "x": "",
+  "y": [
+   "2023",
+   "2024"
+  ],
+  "by": "",
+  "mark": "S1",
+  "also": [],
+  "title": "Evening hours lifted loans at four of five branches",
+  "note": "",
+  "line": "",
+  "tested": "Loans in October at five branches, before and after two late evenings a week.",
+  "names": [
+   "2023, loans",
+   "2024, loans",
+   "branch"
+  ]
+ },
+ "loss-in-brackets": {
+  "form": "time",
+  "table": "T1",
+  "x": "Quarter",
+  "y": [
+   "Profit"
+  ],
+  "by": "Stall",
+  "mark": "",
+  "also": [],
+  "title": "The north gate stall lost money when the road was dug up",
+  "note": "",
+  "line": "",
+  "tested": "The books of four stalls, January to December.",
+  "names": [
+   "Quarter",
+   "Profit, \u00a3000",
+   "Stall",
+   "stall"
+  ]
+ },
+ "unit-in-a-sentence": {
+  "form": "time",
+  "table": "T1",
+  "x": "Month",
+  "y": [
+   "Main kitchen",
+   "Breakfast club"
+  ],
+  "by": "",
+  "mark": "",
+  "also": [],
+  "title": "Kitchen waste fell from 9.6% to 4.2%",
+  "note": "",
+  "line": "",
+  "tested": "Food bought and food thrown away, weighed each day for six months.",
+  "names": [
+   "Month",
+   "Main kitchen, %",
+   "Breakfast club, %",
+   "month"
+  ]
+ },
+ "three-names-for-two-numbers": {
+  "form": "few",
+  "table": "S",
+  "x": "",
+  "y": [
+   "S1",
+   "S2"
+  ],
+  "by": "",
+  "mark": "S3",
+  "also": [],
+  "title": "Wax takes 40% off the pull on a wooden drawer",
+  "note": "",
+  "line": "",
+  "tested": "The same drawer opened 20 times, ten with wax and ten without.",
+  "names": [
+   "Bare runners, N",
+   "Waxed runners, N",
+   "Pull, N"
+  ]
+ },
+ "key-in-the-heading": {
+  "form": "nothing",
+  "table": "T1",
+  "x": "",
+  "y": [
+   "words recalled"
+  ],
+  "by": "read on (1=paper 2=screen)",
+  "mark": "",
+  "also": [],
+  "title": "Reading on paper or on a screen made no clear difference to recall",
+  "note": "words apart, not a clear difference",
+  "line": "",
+  "tested": "Forty-eight people, half on paper and half on a screen.",
+  "names": [
+   "Words recalled",
+   "Read on",
+   "person"
+  ]
+ },
+ "what-is-counted": {
+  "form": "cloud",
+  "table": "T1",
+  "x": "Air temp (C)",
+  "y": [
+   "Drying time (min)"
+  ],
+  "by": "",
+  "mark": "",
+  "also": [],
+  "title": "Paint dries faster in warmer air",
+  "note": "",
+  "line": "",
+  "tested": "Five runs at each of four air temperatures.",
+  "names": [
+   "Air temperature, \u00b0C",
+   "Drying time, min",
+   "temperature"
+  ]
+ },
+ "before-and-after": {
+  "form": "marks",
+  "table": "T1",
+  "x": "",
+  "y": [
+   "Before",
+   "After"
+  ],
+  "by": "",
+  "mark": "S6",
+  "also": [],
+  "title": "Panels quietened all four rooms; the workshop still misses the limit",
+  "note": "",
+  "line": "The school's limit",
+  "tested": "Measured in four rooms before and after, in three bands.",
+  "names": [
+   "Before, dB",
+   "After, dB",
+   "reading"
+  ]
+ },
+ "one-row-a-place": {
+  "form": "marks",
+  "table": "T1",
+  "x": "",
+  "y": [
+   "Phosphate (mg/l)"
+  ],
+  "by": "Pond",
+  "mark": "",
+  "also": [],
+  "title": "Only the pond beside the farm is over the limit",
+  "note": "",
+  "line": "Healthy limit",
+  "tested": "Seven ponds, one sample each in June.",
+  "names": [
+   "Phosphate, mg/l",
+   "Pond",
+   "pond"
+  ]
+ },
+ "said-of-something-else": {
+  "form": "time",
+  "table": "T1",
+  "x": "Year",
+  "y": [
+   "Bakeries"
+  ],
+  "by": "",
+  "mark": "",
+  "also": [],
+  "title": "Bakeries rose only from 11 to 14 while the town nearly tripled",
+  "note": "",
+  "line": "",
+  "tested": "Seven trade directories, 1861 to 1921.",
+  "names": [
+   "Year",
+   "Bakeries",
+   "directory"
+  ]
+ },
+ "split-by-itself": {
+  "form": "shares",
+  "table": "T1",
+  "x": "",
+  "y": [
+   "Outcome"
+  ],
+  "by": "Outcome",
+  "mark": "",
+  "also": [],
+  "title": "The fund refused 31 of 44 applications",
+  "note": "",
+  "line": "",
+  "tested": "All 44 applications to one fund, read one by one.",
+  "names": [
+   "Outcome",
+   "application"
+  ]
+ }
+}

@@ -27,7 +27,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     windowed = !!(open ?? r.window) && rows.length >= 400 && s.words;
   const facts = (r.steps ?? []).map((id) => g.fact(id)).filter((f) => !!f),
     picked = g.picked(),
-    group = by ? (g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1) : null;
+    group = by ? g.lead(g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1) : null;
   const all = rows.flatMap((i) => Y.map((v) => v[i]!));
   let lo = Math.min(...all),
     hi = Math.max(...all);
@@ -377,7 +377,7 @@ export function calendar(s: Scene, g: Graph) {
   const lo = X[rows[0]]!,
     hi = X[rows[rows.length - 1]]!,
     picked = g.picked(),
-    group = by ? (g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1) : null;
+    group = by ? g.lead(g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1) : null;
   const strong = (i: number) => (picked ? picked[i] : by ? by.v![i] === group : false),
     mark = g.fact(r.mark);
   // Years line up under each other, from the month the first one starts in.

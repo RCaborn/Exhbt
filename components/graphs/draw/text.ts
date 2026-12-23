@@ -298,3 +298,9 @@ export const oddPlural = (w: string): string | undefined => {
     o = ODD[last.toLowerCase()];
   return o ? w.slice(0, w.length - last.length) + o : undefined;
 };
+/** The same thing at two times, so an arrow from one to the other means something. */
+export const twoTimes = (a: string, b: string) => {
+  const T =
+    /\b(?:before|after|first|last|start|end|then|now|earlier|later|old|new|pre|post|week|day|month|year|term|(?:19|20)\d\d|jan\w*|feb\w*|march|april|may|june|july|aug\w*|sept?\w*|oct\w*|nov\w*|dec\w*|spring|summer|autumn|winter)\b/i;
+  return T.test(a) && T.test(b);
+};

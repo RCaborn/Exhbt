@@ -50,7 +50,7 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
     wide = drawings[widths.length - 1];
   const brief = (t: string) =>
     t
-      .replace(/, as the write-up says/, "")
+      .replace(/, as the (?:write-up|file) says/, "")
       .replace(/^The "(?:TOTAL|ALL)[^"]*" row is/i, "Total")
       .replace(/^(\d+) "(?:TOTAL|ALL)[^"]*" rows are/i, "$1 totals")
       .replace(/^The (".*?" row) is/, "$1")
@@ -128,18 +128,19 @@ const low = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice
 function each(g: Checked, n: number, short = false): string {
   const r = g.recipe;
   if (r.form === "few" || r.form === "shares" || !r.names.row) return "";
-  const many = `${number(n)} ${plural(r.names.row, n)}${r.only ? ` ${r.only}` : ""}`;
+  const many = `${r.holds ? `${r.holds} in ` : ""}${number(n)} ${plural(r.names.row, n)}${r.only ? ` ${r.only}` : ""}`;
   // In a table of a few rows a row is a name or a point, and in a wide one each thing is a line.
   if (r.small) {
     const lines = r.small === "run" && r.by ? (rowsOf(g).cols.find((c) => c.name === r.by)?.levels?.length ?? 0) : 0;
     if (r.small === "run" && r.by && lines < 2) return "";
-    const t = lines
-      ? `${number(lines)} ${plural(r.names.row, lines)}, one line each.`
-      : r.small === "pair"
-        ? `${many}, one line each.`
-        : r.small === "run" && r.y.length > 1
-          ? `${many}, two marks each.`
-          : `${many}, one mark each.`;
+    const one1 = r.holds ? ` for each ${r.names.row}` : " each",
+      t = lines
+        ? `${number(lines)} ${plural(r.names.row, lines)}, one line each.`
+        : r.small === "pair"
+          ? `${many}, one line${one1}.`
+          : r.small === "run" && r.y.length > 1
+            ? `${many}, two marks${one1}.`
+            : `${many}, one mark${one1}.`;
     return `<p class="gx-each">${esc(t)}</p>`;
   }
   return `<p class="gx-each">${esc(short ? `${many}.` : r.form === "spreads" ? `${many}, all of them counted.` : r.form === "calendar" ? `${many}, one line each.` : n > 2000 ? `${many}.` : `${many}, ${r.form === "time" && !r.by && r.y.length > 1 ? "two marks" : "one mark"} each.`)}</p>`;

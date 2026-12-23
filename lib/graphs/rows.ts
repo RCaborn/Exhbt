@@ -14,9 +14,9 @@ import { has, type Col, type Table } from "./table";
  * they can't say.
  */
 const UP =
-  "biggest|largest|highest|greatest|most|top|tallest|longest|loudest|strongest|heaviest|hottest|warmest|wettest|busiest|dearest|oldest|deepest|widest|brightest|richest|steepest|furthest|farthest";
+  "biggest|largest|highest|greatest|most|top|tallest|longest|loudest|strongest|heaviest|hottest|warmest|wettest|busiest|fullest|dearest|oldest|deepest|widest|brightest|richest|steepest|furthest|farthest";
 const DOWN =
-  "smallest|lowest|fewest|least|shortest|quietest|weakest|lightest|coldest|coolest|driest|cheapest|youngest|shallowest|narrowest|dimmest|poorest|nearest|closest";
+  "smallest|lowest|fewest|least|shortest|quietest|emptiest|weakest|lightest|coldest|coolest|driest|cheapest|youngest|shallowest|narrowest|dimmest|poorest|nearest|closest";
 const BEST = new RegExp(
   `\\b(?:(${UP})|(${DOWN})|(slowest)|(fastest|quickest))\\b(?!\\s+(?:of (?:them|these|the time)|people|likely|recent))(?:\\s+(\\w+))?(?:\\s+(?:by|for|on)\\s+(\\w+))?`,
   "gi",
@@ -42,7 +42,14 @@ function read(t: Table, y: Col, thing?: Col, when?: Col): Rows {
 /** The point along the run that a clause names: "week 5", "2021", "40 °C", "December". */
 export function whenIn(r: Rows, x: Col | undefined, s: string): number[] {
   if (!x) return [];
-  const low = s.toLowerCase(),
+  // "The third quarter" is Q3, and "the second week" is week 2.
+  const NTH: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 },
+    low = s
+      .toLowerCase()
+      .replace(
+        /\b(first|second|third|fourth|fifth|sixth) (quarter|week|term|day|session|visit|round|year|season|lap|test|trial|month)\b/g,
+        (_, n: string, w: string) => (w === "quarter" ? `q${NTH[n]}` : `${w} ${NTH[n]}`),
+      ),
     word =
       (x.say ?? x.name)
         .toLowerCase()
@@ -54,6 +61,7 @@ export function whenIn(r: Rows, x: Col | undefined, s: string): number[] {
       const l = w.label.toLowerCase();
       if (/[a-z]/.test(l))
         return new RegExp(`\\b${l.slice(0, 3)}[a-z]*\\b`).test(low) && (!/\d/.test(l) || new RegExp(`\\b${l.replace(/[^\w ]/g, ".")}\\b`).test(low));
+      if (/^(?:1[5-9]|20)\d\d$/.test(l)) return new RegExp(`(?<!\\d)${l}(?!\\d)`).test(low);
       const n = String(w.v).replace(".", "\\.");
       return /^(1[5-9]|20)\d\d$/.test(String(w.v)) && !x.unit
         ? new RegExp(`\\b${n}\\b`).test(low)
@@ -112,6 +120,11 @@ export function rowClaims(m: Settled, s: string, at: At, facts: F[]): string | t
       b = all.filter((n) => n !== a),
       from = named.length ? Math.min(...named) : -Infinity,
       after = /\bafter\b/i.test(s);
+    // "The north sold less every year": less than the year before, when nobody else is named.
+    if (a && !b.length && each && !named.length && /^(?:more|higher|bigger|less|fewer|lower)$/i.test(lead[0]) && !/\bthan\b/i.test(s)) {
+      const own = R.whens.flatMap((w) => R.cells.find((c) => c.name === a && c.at === w.v)?.v ?? []);
+      return own.every((v, i) => !i || (down ? v < own[i - 1]! : v > own[i - 1]!)) ? true : `"${lead[0]} ${each[0]}", and it wasn't`;
+    }
     if (a) {
       const from2 = R.whens.filter((w) => (after ? w.v > from : w.v >= from)),
         v = (n: string, w: number) => R.cells.find((c) => c.name === n && c.at === w)?.v;
@@ -130,6 +143,19 @@ export function rowClaims(m: Settled, s: string, at: At, facts: F[]): string | t
   // The one that stands at an end.
   const tops = [...s.matchAll(BEST)];
   let sure = false;
+  // "Ward 12 was the calmest": a word for an end that isn't on the list still means one end or the other.
+  const odd =
+      !tops.length && at.v.small === "names" && thing && !/\{|\b(?:one of the|among the|second|third|not|never)\b/i.test(s)
+        ? /\bthe (?!(?:latest|earliest|newest|forest|interest|contest|harvest|request|honest|modest|nearest|closest)\b)(?:[a-z]{2,}iest|[a-z]{2,}est|best|worst)\b/i.exec(
+            s,
+          )
+        : null,
+    oddOne = odd ? who(s) : null;
+  if (odd && oddOne) {
+    const v = R.cells.find((c) => c.name === oddOne)?.v,
+      all = R.cells.map((c) => c.v);
+    if (v !== undefined && v !== Math.max(...all) && v !== Math.min(...all)) return `"${odd[0]}", and it is at neither end`;
+  }
   // "Saturday was busiest for every stall except fish": the point along the run is what stands out, thing by thing.
   if (tops.length === 1 && when && t.turned && named.length === 1 && R.names.length > 1 && !who(s.slice(0, tops[0]!.index))) {
     const h = tops[0]!,
@@ -152,8 +178,12 @@ export function rowClaims(m: Settled, s: string, at: At, facts: F[]): string | t
   if (tops.length === 1) {
     const h = tops[0]!,
       timed = TIMED.test(ys[0]!.unit ?? ""),
-      up = h[1] ? true : h[2] ? false : h[3] ? timed : !timed,
-      noun = `${h[5] ?? ""} ${h[6] ?? ""}`.toLowerCase(),
+      owes =
+        /^\s+(?:\w+ )?(?:loss|deficit|shortfall)\b/i.test(s.slice(h.index + h[0].split(/\s/)[0]!.length)) && ys[0]!.num!.some((v, i) => t.keep[i] && v < 0),
+      up = owes ? !h[1] : h[1] ? true : h[2] ? false : h[3] ? timed : !timed,
+      after =
+        /^(?:\s+(?!(?:by|for|on|in|at|than|when|while|and|but|of|with|from|to)\b)[a-z]+){1,3}/i.exec(s.slice(h.index + h[0].split(/\s/)[0]!.length))?.[0] ?? "",
+      noun = `${h[5] ?? ""} ${h[6] ?? ""} ${after}`.toLowerCase(),
       last = R.whens.at(-1)?.v;
     const cols = ys.length > 1 || at.v.small === "points" ? [...ys, ...(x?.num && at.v.small === "points" ? [x] : [])] : ys,
       hit = cols.filter((c) =>
@@ -172,12 +202,18 @@ export function rowClaims(m: Settled, s: string, at: At, facts: F[]): string | t
         return v === undefined ? null : v === (up ? Math.max(...all) : Math.min(...all));
       };
     const verdict: (boolean | null)[] = [];
+    // "The biggest loss" is the one furthest below nothing, and "the smallest loss" the nearest to it.
+    if (owes && it !== null && !when && at.v.small === "names") {
+      const me = R.cells.find((c) => c.name === it)?.v,
+        all = R.cells.map((c) => c.v).filter((v) => v < 0);
+      if (me !== undefined) return me === (up ? Math.max(...all) : Math.min(...all)) ? true : `"${h[0].split(/\s/)[0]}", and it isn't`;
+    }
     // "Grew most" is about the change from first to last, "started fastest" about the first of them.
     const stem = s.slice(0, h.index),
       grew =
         /\b(?:(rose|grew|gained|climbed|jumped|increased|improved|(?:went|goes|gone|crept) up|warmed|up)|(fell|dropped|lost|declined|shrank|decreased|(?:went|goes|gone) down|cooled|sank|down)|(slowed)(?: down)?|(sped up|quickened))\s+(?:the\s+|by\s+the\s+)?$/i.exec(
           stem,
-        ),
+        ) ?? /\b(?:(raised|lifted|improved|increased)|(cut|reduced|lowered|dropped|lost))(?:\s+[a-z]+){1,4}\s+(?:by\s+)?(?:the\s+)?$/i.exec(stem),
       first = /\b(?:start(?:s|ed)?|began|begins|opened|set off)\s+(?:out\s+|off\s+)?(?:the\s+|as the\s+)?$/i.test(stem),
       end2 = /\b(?:finish(?:es|ed)?|end(?:s|ed)?|closed)\s+(?:up\s+)?(?:the\s+|as the\s+)?$/i.test(stem);
     if (
@@ -248,7 +284,7 @@ export function rowClaims(m: Settled, s: string, at: At, facts: F[]): string | t
           ),
         );
       }
-      if (at.v.small === "pair" && ys.length === 2) {
+      if (at.v.small === "pair" && ys.length === 2 && hit.length !== 1) {
         const a = read(t, ys[0]!, thing).cells,
           b = read(t, ys[1]!, thing).cells,
           d = a.flatMap((p) => {
@@ -299,8 +335,11 @@ export function rowClaims(m: Settled, s: string, at: At, facts: F[]): string | t
       s,
     );
   if (grew && thing && (at.v.small === "pair" || (t.turned && when))) {
-    const a = who(s.slice(0, grew.index + grew[0].length - 4)),
-      b = who(s.slice(grew.index + grew[0].length)),
+    const a1 = who(s.slice(0, grew.index + grew[0].length - 4)),
+      b1 = who(s.slice(grew.index + grew[0].length)),
+      rest = (n: string | null) => (n !== null && R.names.length === 2 ? (R.names.find((q) => q !== n) ?? null) : null),
+      a = a1 ?? rest(b1),
+      b = b1 ?? rest(a1),
       last = at.v.small === "pair" ? read(t, ys[1] ?? ys[0]!, thing).cells : [];
     const by = (n: string) => {
       const l = R.cells.filter((c) => c.name === n).sort((p, q) => (p.at ?? 0) - (q.at ?? 0)),

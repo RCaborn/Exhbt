@@ -226,7 +226,7 @@ export function table(g: Checked): string {
       const q = v.filter((x, i): x is number => x !== null && (!by || by.v![i] === k));
       if (q.length)
         rows.push(
-          `<tr><th scope="row">${esc(vn.length > 1 ? `${G.name(n)}, ${name}` : name)}</th><td>${number(q.length)}</td><td>${esc(f(median(q)))}</td><td>${esc(f(mean(q), 1))}</td><td>${esc(f(Math.min(...q)))}</td><td>${esc(f(Math.max(...q)))}</td></tr>`,
+          `<tr><th scope="row">${esc(vn.length > 1 ? `${G.name(n)}, ${by ? G.called(name, r.by) : name}` : by ? G.called(name, r.by) : name)}</th><td>${number(q.length)}</td><td>${esc(f(median(q)))}</td><td>${esc(f(mean(q), 1))}</td><td>${esc(f(Math.min(...q)))}</td><td>${esc(f(Math.max(...q)))}</td></tr>`,
         );
     });
   }
@@ -261,6 +261,12 @@ const KINDS: Record<string, string> = {
 };
 const OPS: Record<string, string> = { "=": "", "!=": "not ", "<": "under ", "<=": "up to ", ">": "over ", ">=": "" };
 function factSaid(G: Graph, f: Fact, data: PlotData): string {
+  if (f.id === G.r.guide?.at && f.kind === "min")
+    return `The line on the graph${G.r.guide!.name ? `, ${G.r.guide!.name.charAt(0).toLowerCase()}${G.r.guide!.name.slice(1)}` : ""}`;
+  // "Day" before "Day 2" says it twice, and a slope is so much for each so many.
+  const head = (n: string, v: string) => (/^[ :]/.test(v.slice(n.length)) && v.toLowerCase().startsWith(n.toLowerCase()) ? "" : `${n} `),
+    xu = f.kind === "slope" ? G.col(f.cols[1])?.unit : undefined,
+    step = f.kind === "slope" && xu ? `for each ${f.step && f.step !== 1 ? `${number(f.step)}${/^[%°]$/.test(xu) ? "" : " "}` : ""}${xu}` : "";
   const day = (v: string) => (/^\d{4}-\d\d-\d\d$/.test(v) ? date(Date.parse(v) / 864e5, "day") : v),
     cs = conditions(
       f.where,
@@ -271,10 +277,11 @@ function factSaid(G: Graph, f: Fact, data: PlotData): string {
       .map((c) =>
         G.col(c.col)?.type === "date"
           ? `${{ ">=": "from ", ">": "after ", "<": "before ", "<=": "up to ", "=": "", "!=": "not " }[c.op]}${day(c.value)}`
-          : `${G.name(c.col)} ${OPS[c.op]}${G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value}${c.op === ">=" ? " or more" : ""}`,
+          : `${c.op === "=" ? head(G.name(c.col), G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value) : `${G.name(c.col)} `}${OPS[c.op]}${G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value}${c.op === ">=" ? " or more" : ""}`,
       );
   return [
     `${KINDS[f.kind] ?? "Value"}${f.cols[0] && !["rows", "count", "tail", "top", "link", "fit"].includes(f.kind) && !cs?.some((c) => c.col === f.cols[0]) ? `, ${G.name(f.cols[0])}` : ""}`,
+    ...(step ? [step] : []),
     ...(only ?? []),
   ].join(", ");
 }

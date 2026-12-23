@@ -50,7 +50,9 @@ export function shares(s: Scene, g: Graph) {
 
   const mark = g.fact(r.mark),
     hotX = mark?.where ? stretch(g.data, mark.where, r.x!) : null,
-    hot = (c: Cell) => (hotX ? c.x >= hotX[0] && c.x <= hotX[1] : c.x === kinds[kinds.length - 1]);
+    at0 = r.strong ? g.lead(null, r.x!) : null,
+    hot = (c: Cell) =>
+      r.strong === "" ? false : at0 !== null && xc.levels ? c.x === at0 : hotX ? c.x >= hotX[0] && c.x <= hotX[1] : c.x === kinds[kinds.length - 1];
   const name = (v: number) => (xc.levels ? g.called(xc.levels[v], r.x!) : xc.type === "date" ? String(v) : `${short(g.name(r.x))} ${number(v)}`);
   const single = Math.max(...cells.map((c) => c.b)) <= 40,
     side = !s.phone,

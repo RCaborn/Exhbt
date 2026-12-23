@@ -5,7 +5,7 @@ import type { F } from "./facts";
 import { colOf, firstOf, inReach, rowsIn, stageOf, strength, tableOf, visible, type View } from "./choose";
 import { cap } from "./simple";
 import { MONTH, dayText, plainName, withUnit } from "./num";
-import { aimName, isAimOf, isLeast, tame, type Said, type Sentence } from "./text";
+import { aimName, isAimOf, isLeast, namedAim, tame, trusted, type Said, type Sentence } from "./text";
 import type { Col, Table } from "./table";
 
 /**
@@ -42,11 +42,21 @@ export function levelOf(m: Material, v: View, mark?: F): Level | null {
   // Changes run both ways from nothing, so a limit on them has a size and the rows give its side.
   const changes = !!y?.num && y.type === "number" && (low < 0 || (m.pairs.get(t.id) ?? []).some((p) => p.diff === y.name) || / change$/.test(y.name));
   const aim = m.said
-      .filter((s) => y && y.type === "number" && isAimOf(s, y.unit ? "" : plainName(y.name), y.unit) && s.weight > 0.8 && (!isLeast(s) || changes))
+      .filter(
+        (s) => y && y.type === "number" && isAimOf(s, y.unit ? "" : plainName(y.name), y.unit) && (s.weight > 0.8 || namedAim(s)) && (!isLeast(s) || changes),
+      )
       .sort((a, b) => strength(b) - strength(a))[0],
-    side = aim && changes && aim.value > 0 && isLeast(aim) ? (top <= 0 ? ("below" as const) : low < 0 ? ("both" as const) : undefined) : undefined;
+    good = aim && changes && isLeast(aim) ? goodWay(m, aim, y!) : 0,
+    side =
+      aim && changes && aim.value > 0 && isLeast(aim)
+        ? top <= 0 || (good < 0 && low < 0)
+          ? ("below" as const)
+          : low < 0 && !(good > 0 && top > 0)
+            ? ("both" as const)
+            : undefined
+        : undefined;
   if (aim && y?.num && ["marks", "cloud", "time"].includes(v.form) && (inReach(rows, y, aim.value) || (side && inReach(rows, y, -aim.value)))) {
-    const n = `${!aim.unit && y?.name ? `${plainName(y.name)} ` : ""}${!v.small && /^[a-z]/i.test(aim.unit ?? "") ? aim.text : withUnit(aim.text.replace(/^[£$€]/, ""), aim.unit)}${side === "both" ? " either way" : ""}`;
+    const n = `${!aim.unit && y?.name && !(isLeast(aim) && y.unit) ? `${plainName(y.name)} ` : ""}${!side && !v.small && /^[a-z]/i.test(aim.unit ?? "") ? aim.text : withUnit(`${side === "below" ? "\u2212" : ""}${aim.text.replace(/^[£$€]|%$/g, "")}`, aim.unit ?? (isLeast(aim) ? y.unit : undefined))}${side === "both" ? " either way" : ""}`;
     return {
       ...(side ? { side } : {}),
       kind: "aim",
@@ -88,6 +98,43 @@ export function levelOf(m: Material, v: View, mark?: F): Level | null {
   }
   return null;
 }
+
+const DOWN = "lower|less|fewer|smaller|shorter|lighter|cheaper|quieter",
+  UP = "higher|more|bigger|larger|longer|greater|louder|heavier";
+/** Which way the write-up calls better on this scale: 1 when a rise is good, \u22121 when a fall is, 0 when it doesn't say. */
+export function goodWay(m: Material, aim: Said, y: Col): 1 | -1 | 0 {
+  for (const w of aim.where) {
+    const q = trusted(aim, w)?.way;
+    if (q) return turn(y, q);
+  }
+  const mine = plainName(y.name)
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((w) => w.length > 3 && !/^(?:change|difference|after|before|minus|week|rate|less)$/.test(w))
+    .map((w) => w.slice(0, 5));
+  for (const s of m.sentences) {
+    const q =
+      new RegExp(
+        `\\b(?:an? |the )?(?:(${DOWN})|(${UP}))((?: [a-z]+){0,3}?) (?:is|are|was|were|means|the) (?:the )?(better|good|best|healthier|safer|wanted|worse|bad|worst)\\b`,
+        "i",
+      ).exec(s.text) ??
+      new RegExp(
+        `\\b(?:hoped|wanted|aimed|aim|meant|supposed|tr(?:y|ied|ying))\\b[^.;,]{0,16}?\\b(?:(lower|reduce|cut|bring down|shorten)|(raise|lift|increase|lengthen|improve))((?: [a-z]+){1,4})()`,
+        "i",
+      ).exec(s.text);
+    if (!q) continue;
+    const words = q[3]!
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((x) => x.length > 3)
+      .map((x) => x.slice(0, 5));
+    if (words.length && !words.some((x) => mine.includes(x))) continue;
+    return turn(y, ((q[1] ? -1 : 1) * (/wors|bad/i.test(q[4] ?? "") ? -1 : 1)) as 1 | -1);
+  }
+  return 0;
+}
+/** On a scale of falls, where 5 means five lower, a fall is a plus. */
+const turn = (y: Col, k: 1 | -1): 1 | -1 => (/\b(?:drop|fall|reduction|loss|decrease|saving)\b/i.test(y.name) ? (-k as 1 | -1) : k);
 
 function cutOf(m: Material, t: Table, c: Col, x: Col): Level | null {
   const at = ["date", "order", "number"].includes(x.type) ? firstOf(t, c, x) : null;

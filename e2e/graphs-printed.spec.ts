@@ -273,7 +273,7 @@ test("every number a graph prints is worked out again from its rows", async () =
           ? "%"
           : ["count", "rows", "tail", "top", "ratio", "link", "fit"].includes(f.kind)
             ? undefined
-            : u === "%" && ["diff", "change", "past"].includes(f.kind)
+            : u === "%" && ["diff", "change", "past", "slope"].includes(f.kind)
               ? "points"
               : u;
       };
