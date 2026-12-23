@@ -1,4 +1,4 @@
-import { counts, drawn, layout, miniOf, plural, rowsOf, table, type Checked, type Laid, type Options } from "./index";
+import { counts, drawn, layout, miniOf, rowsOf, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../recipe";
 import { DROPS, clauses, esc, fill, number } from "./text";
 

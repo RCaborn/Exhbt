@@ -39,6 +39,7 @@ const PONDS_SAID = "# Phosphorus in nine ponds\n\nI sampled nine ponds once a mo
   const gaps = long.notes.filter((n) => /missing|no number|read less/.test(n));
   is("four months with a hole in each are said once", gaps.length === 1 && /P1 Mill at the ford read less than 0\.02 mg\/l in four months/.test(gaps[0]!), gaps.join(" "));
   const a = ask(m, { form: "marks", table: "T1", y: ["Jun-24"], by: "Pond", title: "", names: ["Phosphorus, mg/l", "Pond", "sample"] });
+  is("and the page says so under the graph", a.html.every((h) => /P1 Mill at the ford read less than 0\.02 mg\/l in four months and isn(?:'|\u2019|&#x27;|&#39;)t drawn there/.test(h)), a.html[0]?.replace(/<[^>]+>/g, " ").slice(-400));
   is("a name given to one month's column is the measure's when the table is turned", a.r?.names[long.turned!.value] === "Phosphorus, mg/l" && a.r?.names[long.turned!.thing] !== "Phosphorus, mg/l", JSON.stringify(a.r?.names));
   is("the plain label says what was measured, and never another thing's word", /^Phosphorus at each pond|^Phosphorus (?:for|in) each pond/.test(a.title) && !/cumecs/i.test(a.title), a.title);
   is("the limit the write-up names is drawn", a.html.every((h) => /0\.5 mg\/l/.test(h)), a.why);

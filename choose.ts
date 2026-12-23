@@ -6,7 +6,7 @@ import { bound, has, numeric, sayCol, type Col, type Table } from "./table";
 import { prettyUnit, plainName, plainNumber, squash, withUnit } from "./num";
 import { captionUnit } from "./units";
 import { farRow, lineWithout } from "./apart";
-import { fuller, plusMinus, withRange } from "./called";
+import { fuller, withRange } from "./called";
 import { nullWords, saysNothing, type Said } from "./text";
 import { levelOf } from "./lines";
 import { SMALL, isSmall, keySaid, nameCol, runCol, smallView, type Small } from "./small";
@@ -382,7 +382,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   const each = v.small && names.row ? rowNoun(t, names.row, v.y, m.sentences) : null; if (each) names.row = each.row;
   const wide = (c: Col) => { let lo = Infinity, hi = -Infinity; for (const i of rows) if (has(c, i)) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return lo > 0 && hi / lo > 100; };
   const log: ("x" | "y")[] = v.form === "shares" || v.form === "dated" ? [] : [...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []), ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : [])];
-  const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(c.from && c.from === v.x) && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : guide?.where && lineWithout(m, v) ? [`${cap(rowSaid(t, farRow(m, v)!.row))} is left out of the line.`] : [])];
+  const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|drawn there|has no (?:number|date) (?:where|for)/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(c.from && c.from === v.x) && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : guide?.where && lineWithout(m, v) ? [`${cap(rowSaid(t, farRow(m, v)!.row))} is left out of the line.`] : [])];
   notes.push(...missing(t, v, notes));
   // "51 pupils in 3 groups": the drawn counts add up to it, the column it comes from goes with the rows undrawn, or the sentence that says so goes with the graph.
   const size = each?.holds?.col, sum = (c: Col) => rows.reduce((a, i) => a + (c.num?.[i] || 0), 0), inside = each ? size && { n: sum(size), what: each.holds!.what } : t.holds, everyone = v.small && inside && inside.n > t.n ? inside : undefined, adds = !!everyone && (!!size || ys.some((c) => !!c.num && sum(c) === everyone.n));
