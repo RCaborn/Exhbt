@@ -1,40 +1,54 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Button } from "@/components/ui/Button";
 import { Page, PageSection } from "@/components/ui/Page";
 import { requireAdmin } from "@/lib/admin";
+import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
-import { TRY_PARTS, type TryPart } from "@/lib/try-first";
+import { startPassGood, TRY_PARTS, TRY_START_COOKIE, type TryPart } from "@/lib/try-first";
 import { tryingOut } from "@/lib/try-first-server";
 
+export const metadata: Metadata = { title: "Try what’s next", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-/** Each part's row: its name, what it is, what stays after it is turned off, where it shows, and whether everyone has it already. */
-const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: string; link: string; everyone: () => Promise<boolean> }> = {
+/** Each part's row: its name, what it is, how long it lasts and what stays, where it opens, whether everyone has it already, and whether this browser does. */
+const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: string; link: string; everyone: () => Promise<boolean>; here: () => Promise<boolean> }> = {
+  start: {
+    name: "The new start",
+    line: "A few questions, one file, then a finished page.",
+    stays: "It stays open here for a day. Log out first to see it as a new student does. What you make there is saved for real.",
+    href: "/build",
+    link: "Open the start",
+    everyone: async () => (await startForEveryone()) !== "off",
+    here: async () => startPassGood((await cookies()).get(TRY_START_COOKIE)?.value),
+  },
   themes: {
     name: "Themes",
     line: "Eight new looks for your exhbt. You can save the ones your plan includes.",
-    stays: "A look you save stays on your page, for your visitors too, after you turn this off.",
+    stays: "They show while you’re logged in. A look you save stays on your page, for your visitors too, after you turn this off.",
     // With the looks open: on a phone they are two taps away, behind a button with no word on it.
     href: "/portfolio?open=look",
     link: "Open your exhbt",
     everyone: async () => (await themesSwitch()).on,
+    here: () => tryingOut("themes"),
   },
 };
 
 /**
- * Where an admin turns on a part nobody else has yet, in this browser (decision 0054). It reads nothing but who is
- * asking, and each switch is a plain form, so it opens at once on a phone and works before any script has loaded.
+ * Where an admin opens a part nobody else has yet, in this browser (decision 0054). It reads nothing but who is asking,
+ * and each switch is a plain form, so it opens at once on a phone and works before any script has loaded.
  */
 export default async function AdminTryPage() {
   await requireAdmin();
   const parts = await Promise.all(
     TRY_PARTS.map(async (part) => {
       const everyone = await ROWS[part].everyone();
-      return { part, ...ROWS[part], everyone, on: everyone || (await tryingOut(part)) };
+      return { part, ...ROWS[part], everyone, on: everyone || (await ROWS[part].here()) };
     }),
   );
   return (
-    <Page title="Try what’s next" lead={parts.every((p) => p.everyone) ? undefined : "Only you see these, in this browser, while you’re logged in."}>
+    <Page title="Try what’s next" lead={parts.every((p) => p.everyone) ? undefined : "Only you see these, in this browser."}>
       {parts.map(({ part, name, line, stays, href, link, everyone, on }) => (
         <PageSection key={part} id={`try-${part}`} title={name} lead={everyone ? line : `${line} ${stays}`}>
           {on && <p className="mb-3 font-semibold">{everyone ? "On for everyone" : "On in this browser"}</p>}
@@ -43,7 +57,7 @@ export default async function AdminTryPage() {
               <form method="post" action="/api/admin/try">
                 <input type="hidden" name="part" value={part} />
                 <input type="hidden" name="on" value={on ? "0" : "1"} />
-                <Button type="submit" label={`${on ? "Turn off" : "Turn on"} ${name}`}>
+                <Button type="submit" label={`${on ? "Turn off" : "Turn on"} ${name.charAt(0).toLowerCase()}${name.slice(1)}`}>
                   {on ? "Turn off" : "Turn on"}
                 </Button>
               </form>

@@ -12,19 +12,24 @@ export function signUpHref(next: string, email?: string | null): string {
   return `/login/new?${q}`;
 }
 
-/** "Email me a link", coming back to `next`, with `email` filled in when there is one. */
-export function emailLinkHref(next: string, email?: string | null): string {
+/**
+ * "Email me a link", coming back to `next`, with `email` filled in when there is one. `confirming`: for somebody whose
+ * account is waiting for its address to be confirmed, so the link sent is the one that keeps the password they chose
+ * (sendConfirmAgain, lib/password-auth.ts).
+ */
+export function emailLinkHref(next: string, email?: string | null, confirming = false): string {
   const q = new URLSearchParams({ next });
   if (email) q.set("email", email);
+  if (confirming) q.set("confirm", "1");
   return `/login/link?${q}`;
 }
 
 /**
- * "Check your email", after Create account (`confirm`) or "Email me a link" (`link`). It carries the address it was
+ * "Check your email", after Create account (`confirm`), a new link for the same (`again`) or "Email me a link" (`link`). It carries the address it was
  * sent to and the `next` the email's link goes on to, so its own links back to the form keep both. `dev` is the
  * development server's stand-in for the email's link.
  */
-export function checkEmailHref(email: string, kind: "confirm" | "link", next: string, dev?: string): string {
+export function checkEmailHref(email: string, kind: "confirm" | "again" | "link", next: string, dev?: string): string {
   const q = new URLSearchParams({ email, kind, next });
   if (dev) q.set("dev", dev);
   return `/check-email?${q}`;

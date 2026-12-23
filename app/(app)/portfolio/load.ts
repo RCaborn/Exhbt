@@ -3,8 +3,8 @@ import { aimOf, type AimFrom } from "@/lib/aim";
 import { joinRequestsFor } from "@/lib/duplicates";
 import { ENTITLEMENTS, PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { signedFileUrl } from "@/lib/files";
+import { canClaimLink } from "@/lib/link-rules";
 import {
-  canClaimUsername,
   canMakeJobLinks,
   canPublish as publishVerdict,
   canUseExtraTiles,
@@ -23,6 +23,7 @@ import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
 import { draftFromProfile } from "@/lib/portfolio-profile";
 import { NEW_DEFAULT_THEME, NEW_THEMES, themeById, themeFor, THEMES_IN } from "@/lib/every-theme";
+import { startOpen } from "@/lib/start-switch-server";
 import { startsOnNew, themesOffered } from "@/lib/themes-here-server";
 import { getStore, type ExhbtRecord, type JobLinkPick } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
@@ -289,7 +290,8 @@ export async function loadPortfolioData(
   // The new themes this page may draw, all of them where they are offered: browser code has none of its own (lib/every-theme.ts).
   const newThemes = lookSets.includes("new") ? NEW_THEMES : shown.parts ? [shown] : [];
   const storedTheme = themeById(profile.themeId);
-  const address = canClaimUsername(plan);
+  const start = await startOpen();
+  const address = canClaimLink(plan, profile.username, start);
   const viewHref = profile.username
     ? portfolioHref(profile.username, host)
     : null;
@@ -390,7 +392,8 @@ export async function loadPortfolioData(
       addressBlocked: address.ok
         ? null
         : {
-            reason: profile.username
+            // While Free keeps one link, the plan rule has its own words for someone who has one.
+            reason: profile.username && !start
               ? `Changing your address comes with ${PLAN_NAMES.premium}.`
               : address.reason,
             upgradeTo: address.upgradeTo,

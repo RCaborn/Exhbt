@@ -77,7 +77,7 @@ const chars = (max: number, what: string) =>
  */
 export const lineWords = (line: string) => countWords(splitYear(line).label);
 
-const LineSchema = z
+export const LineSchema = z
   .string()
   .transform(oneLine)
   .refine((s) => lineWords(s) <= TILE_LIMITS.lineWords, `Keep each line to ${TILE_LIMITS.lineWords} words or fewer, not counting the year.`)

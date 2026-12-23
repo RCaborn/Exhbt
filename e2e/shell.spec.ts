@@ -128,6 +128,21 @@ test.describe("the frame", () => {
       }
     });
 
+  test("on the narrowest phones, and zoomed to 400%, the whole logo shows beside Menu and Account", async ({ page }) => {
+    await page.goto(`/auth/dev?email=narrow-${Math.random().toString(36).slice(2, 8)}@example.com&next=/account`);
+    for (const path of ["/account", "/pricing"])
+      for (const width of [320, 344, 360]) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto(path);
+        const right = (part: Element) => part.getBoundingClientRect().right;
+        const logo = await page.getByRole("banner").getByRole("link", { name: /exhbt/i }).first().evaluate(right);
+        const menu = (await page.getByRole("banner").getByRole("button", { name: "Menu" }).boundingBox())!;
+        expect(menu.x, `${path} at ${width}`).toBeGreaterThanOrEqual(logo);
+        const ends = await page.getByRole("banner").locator(".site-nav-end").evaluate(right);
+        expect(ends, `${path} at ${width}`).toBeLessThanOrEqual(width);
+      }
+  });
+
   test("the glass that runs on past the bar and the dock never makes a page scroll sideways", async ({ page }) => {
     for (const path of ["/", "/pricing"]) {
       await page.goto(path);

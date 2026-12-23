@@ -11,9 +11,13 @@ import { otherHostUrl } from "@/lib/hosts";
  * press of "Log in" (measured 23 Dec 2026), and a request that failed for every such link in view. So the browser goes
  * straight to the other address, and nothing is asked for ahead. On one host (development, previews) it is Next's link.
  * The address stays as written, so the page can be made once for every host and a link opened in a new tab still works.
+ *
+ * An address under /api/ is a file the server makes, such as Account's data download. It goes the same way: Next would
+ * ask for it as a page as soon as its button came into view, and the server would make all of it, once more at the press.
  */
 export function SiteLink({ prefetch, onNavigate, ...rest }: ComponentProps<typeof NextLink>) {
-  const away = typeof window !== "undefined" && typeof rest.href === "string" ? otherHostUrl(window.location, rest.href) : null;
+  const to = typeof window !== "undefined" && typeof rest.href === "string" ? rest.href : null;
+  const away = to && (to.startsWith("/api/") ? to : otherHostUrl(window.location, to));
   if (!away) return <NextLink prefetch={prefetch} onNavigate={onNavigate} {...rest} />;
   return (
     <NextLink

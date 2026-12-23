@@ -3,9 +3,11 @@ import { LastSaves } from "@/components/site/LastSaves";
 import { PaymentsOpen } from "@/components/site/PaymentsOpen";
 import { SiteTopNav } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
+import { ForgetStart } from "@/components/start/ForgetStart";
 import { getCurrentUser } from "@/lib/auth";
 import { portfolioServed } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
+import { startOpen } from "@/lib/start-switch-server";
 import { paymentsOpen } from "@/lib/stripe";
 
 /**
@@ -37,6 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </AppShell>
       <SiteFooter />
       <LastSaves />
+      {(await startOpen()) && <ForgetStart />}
     </>
   );
 }

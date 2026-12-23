@@ -4,6 +4,7 @@ import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/mode
 import { editorForEveryone } from "@/lib/editor-kind-server";
 import { googleLoginAnswer } from "@/lib/google-login-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
+import { startForEveryone } from "@/lib/start-everyone-server";
 import { priceAgreement, type PriceAgreement } from "@/lib/payments";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/store";
 import { isStripeConfigured, priceForPlan, stripe, PAID_PLANS, type PaidPlan } from "@/lib/stripe";
@@ -141,6 +142,9 @@ export async function GET(req: Request) {
   // (decision 0054). ?only=themes answers at once too.
   const themes = (await themesSwitch()).on ? "on" : "off";
   if (only === "themes") return NextResponse.json({ themes }, { headers: { "Cache-Control": "no-store" } });
+  // Where the start at /build stands for everyone (lib/start-switch.ts): "off", "quiet" or "on". ?only=start answers at once.
+  const start = await startForEveryone();
+  if (only === "start") return NextResponse.json({ start }, { headers: { "Cache-Control": "no-store" } });
   const settings: Record<string, boolean> = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
   // Read under either name (lib/ai/model.ts).
   settings[ANTHROPIC_API_KEYS_ENV] = Boolean(anthropicApiKey());
@@ -165,7 +169,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, themes, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, themes, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

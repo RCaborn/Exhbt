@@ -17,6 +17,7 @@ import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout 
 import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
 import { claimOnce } from "./claim-once";
+import { storableFetch } from "./storable";
 
 export type RoadmapRecord = {
   id: string;
@@ -262,6 +263,10 @@ export type EventName =
   // Regulations 2013). props: plan, price (as Billing showed it) and terms (the terms' date, lib/legal.ts).
   | "start_now_requested"
   | "username_claimed"
+  /** A name somebody on Free was told they can't have (decision 0045). Counted by person, with no name in it. */
+  | "username_refused"
+  /** The start kept a file as an empty project: its id, and the build that asked. */
+  | "build_saved_for_later"
   | "exhbt_drafted"
   | "file_uploaded"
   | "file_read_ai"
@@ -280,6 +285,18 @@ export type EventName =
   // A publish: n (how many of the person's exhbts have been published, this one included, counted as N1 and N2 count them:
   // published_at set, so one taken down still counts), republish, and nothing from the exhbt (lib/publish-follow-up.ts).
   | "exhbt_published"
+  // The start at /build (decision 0045). Two counts by connection, logged with no user so deleting an account doesn't
+  // reset them: the link names checked, and the drafts begun. props.ipHash only, never a name.
+  | "build_link_checked"
+  | "draft_started"
+  // One draft at a time for each buildId (lib/start-draft.ts): claimed before the AI is asked, given back at the end.
+  | "build_draft_held"
+  // What a signed-in person did there, from /api/build/event: fixed words and counts only (lib/start-events.ts).
+  | "build_account_done"
+  | "build_started"
+  | "build_done"
+  | "build_failed"
+  | "build_next"
   // Claimed once per person, before the first-publish email is built (claimEventOnce).
   | "first_publish_emailed"
   // Claimed once per subscription, just before the email confirming a new plan is sent, and given back when the send
@@ -456,6 +473,12 @@ export interface Store {
   loginEmailForUsername(username: string): Promise<string | null>;
   /** Sets or changes the username; the old one redirects for 30 days. "taken" if someone else has it. */
   claimUsername(userId: string, username: string): Promise<"ok" | "taken">;
+  /**
+   * Gives someone with no username their first one, for a plan that can't change it (canClaimLink, lib/link-rules.ts). The check and
+   * the write are one step, so two tabs that ask for two names end with one: "has-one" when they already have a name,
+   * "taken" when someone else has this one or it still redirects to them. Asking again for the name they have is "ok".
+   */
+  claimFirstUsername(userId: string, username: string): Promise<"ok" | "taken" | "has-one">;
   updatePortfolioProfile(
     userId: string,
     fields: Partial<Pick<PortfolioProfile, PortfolioProfileField>>,
@@ -517,9 +540,14 @@ export interface Store {
    * Takes back the one event of this user's that was logged with `claim` in its props. For a limit
    * that is counted before the work is done (a figure pick) and given back when the work never
    * happened. It names its own event by the claim, never "the latest", which with requests that
-   * overlap is another request's. A failure is reported and leaves the event counted.
+   * overlap is another request's. A failure is reported and leaves the event counted. Null for an event logged with no
+   * user (a count by connection, lib/connection-limit.ts).
    */
-  returnEvent(name: EventName, userId: string, claim: string): Promise<void>;
+  returnEvent(name: EventName, userId: string | null, claim: string): Promise<void>;
+  /** When each of this user's events with this name was logged in the last `hours`, oldest first. */
+  recentEventTimes(name: EventName, userId: string, hours: number): Promise<string[]>;
+  /** This user's newest event with this name and this value of one of its props, or null. */
+  latestEventWith(name: EventName, userId: string, prop: string, value: string): Promise<{ props: Record<string, unknown>; at: string } | null>;
   /**
    * Logs an event only if this user has none with this name yet, and returns its claim token (also in the event's
    * props as `claim`) to the caller that logged it, null to every other. For a thing that must happen once per
@@ -686,6 +714,7 @@ export function getStore(): Store {
 export function supabaseAdmin(): SupabaseClient {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false },
+    global: { fetch: storableFetch },
   });
 }
 
@@ -806,11 +835,11 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
 
 /**
  * The keys in an event's props that point back to a person or to something of theirs (audit Z4): an IP hash (or the
- * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap and a Stripe subscription (the plan
- * confirmation's events: plan_confirmation_emailed and plan_confirmation_failed). Deleting an account takes them out of
- * its events, which stay for the counts with no user.
+ * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap, a Stripe subscription (the plan
+ * confirmation's events: plan_confirmation_emailed and plan_confirmation_failed) and a start's buildId, which the
+ * person's browser keeps too. Deleting an account takes them out of its events, which stay for the counts with no user.
  */
-const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription"] as const;
+const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "buildId"] as const;
 
 type EventRow = { id: number; name: string; props: Record<string, unknown> | null; created_at: string };
 
@@ -1320,6 +1349,23 @@ function supabaseStore(): Store {
       }
       return "ok";
     },
+    async claimFirstUsername(userId, username) {
+      const red = check(
+        await db.from("username_redirects").select("user_id").eq("old_username", username).gt("expires_at", new Date().toISOString()).maybeSingle(),
+      ) as { user_id: string } | null;
+      if (red && red.user_id !== userId) return "taken";
+      // `username is null` is in the update itself, so of two claims at once by one person the second changes no row; and
+      // the column is unique, so of two people at once the second is refused (23505).
+      const res = await db.from("profiles").update({ username }).eq("id", userId).is("username", null).select("id");
+      if (res.error) {
+        if (res.error.code === "23505") return "taken";
+        throw new Error(res.error.message);
+      }
+      if (res.data.length) return "ok";
+      const now = check(await db.from("profiles").select("username").eq("id", userId).maybeSingle()) as { username: string | null } | null;
+      if (!now?.username) throw new Error("no profile to give a username to");
+      return now.username === username ? "ok" : "has-one";
+    },
     async updatePortfolioProfile(userId, f) {
       const row: Record<string, unknown> = {};
       if (f.name !== undefined) row.name = f.name;
@@ -1529,8 +1575,29 @@ function supabaseStore(): Store {
     },
     async returnEvent(name, userId, claim) {
       // As logEvent: it must never break a user flow.
-      const { error } = await db.from("events").delete().eq("name", name).eq("user_id", userId).eq("props->>claim", claim);
+      const named = db.from("events").delete().eq("name", name).eq("props->>claim", claim);
+      const { error } = await (userId === null ? named.is("user_id", null) : named.eq("user_id", userId));
       if (error) console.error("event return failed", error.message);
+    },
+    async recentEventTimes(name, userId, hours) {
+      const rows = check(
+        await db.from("events").select("created_at").eq("name", name).eq("user_id", userId).gte("created_at", since(hours)).order("created_at"),
+      ) as { created_at: string }[];
+      return rows.map((r) => r.created_at);
+    },
+    async latestEventWith(name, userId, prop, value) {
+      const row = check(
+        await db
+          .from("events")
+          .select("props, created_at")
+          .eq("name", name)
+          .eq("user_id", userId)
+          .eq(`props->>${prop}`, value)
+          .order("id", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ) as { props: Record<string, unknown> | null; created_at: string } | null;
+      return row ? { props: row.props ?? {}, at: row.created_at } : null;
     },
     async claimEventOnce(name, userId, props = {}, per) {
       // "Only row wins", and a caller that backs off looks again (lib/claim-once.ts). Each try writes a row with the same
@@ -1670,7 +1737,7 @@ function supabaseStore(): Store {
       ) as JobLinkRow | null;
       if (!cur) return false;
       // The row's reasons come along (JobLinkChanges has none), so a pick these changes take out keeps its reason in `ranking`.
-      const next = { ...fromJobLinkRow(cur), ...changes };
+      const next = { ...fromJobLinkRow(cur), ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)) };
       const rows = check(
         await db.from("curated_links").update(jobLinkColumns(next)).eq("id", id).eq("user_id", userId).select("id"),
       ) as { id: string }[];
@@ -2754,6 +2821,16 @@ function memoryStore(): Store {
       m.profiles.set(userId, { ...mine, username });
       return "ok";
     },
+    async claimFirstUsername(userId, username) {
+      // No await between the checks and the write: one JavaScript thread, so claims at the same moment take turns.
+      const mine = profile(userId);
+      if (mine.username) return mine.username === username ? "ok" : "has-one";
+      for (const p of m.profiles.values()) if (p.username === username) return "taken";
+      const red = m.usernameRedirects.get(username);
+      if (red && red.expiresAt > Date.now() && red.userId !== userId) return "taken";
+      m.profiles.set(userId, { ...mine, username });
+      return "ok";
+    },
     async updatePortfolioProfile(userId, f) {
       const next = { ...profile(userId) };
       for (const [k, v] of Object.entries(f)) if (v !== undefined) (next as Record<string, unknown>)[k] = v;
@@ -2874,6 +2951,14 @@ function memoryStore(): Store {
     async returnEvent(name, userId, claim) {
       const at = m.events.findIndex((e) => e.name === name && e.userId === userId && e.props.claim === claim);
       if (at >= 0) m.events.splice(at, 1);
+    },
+    async recentEventTimes(name, userId, hours) {
+      const after = Date.now() - hours * 3_600_000;
+      return m.events.filter((e) => e.name === name && e.userId === userId && Date.parse(e.at) >= after).map((e) => e.at).sort();
+    },
+    async latestEventWith(name, userId, prop, value) {
+      const e = m.events.findLast((x) => x.name === name && x.userId === userId && String(x.props[prop]) === value);
+      return e ? { props: { ...e.props }, at: e.at } : null;
     },
     async claimEventOnce(name, userId, props = {}, per) {
       // No await between the check and the push: one JavaScript thread, so two callers cannot both pass the check.

@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
 import { isPhase2Enabled } from "@/lib/site";
+import { startOpen } from "@/lib/start-switch-server";
 import { getStore } from "@/lib/store";
 
 /*
@@ -45,12 +46,14 @@ export async function suggestIntro(draft: unknown, aim?: string): Promise<IntroS
   const now = p.success ? p.data : {};
   const [profile, roadmap, exhbts] = await Promise.all([store.getOwnPortfolioProfile(user.id), store.latestRoadmapFor(user.id), store.listExhbts(user.id)]);
   const input = roadmap?.input;
+  // Someone from the start may have no roadmap, so while it is open their studies are read from their page too.
+  const onPage = (await startOpen()) ? (profile.layout.tiles.education?.lines ?? []) : [];
   const facts: IntroFacts = {
     name: now.name || profile.name || "",
     headline: now.headline || profile.headline || "",
     location: now.location || profile.location || "",
     situation: (input && SITUATIONS[input.situation]) || "",
-    education: input?.education ?? "",
+    education: [...new Set([input?.education ?? "", ...onPage])].filter(Boolean).join("\n"),
     skills: input?.skills ?? "",
     cv: input?.cvText ?? "",
     projects: introProjects(exhbts),
