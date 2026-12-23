@@ -1036,9 +1036,10 @@
       /* Over what a hand left on them. */
       transform: none !important;
     }
-    .front-cut,
-    .front-top:not([data-graphs]) .front-cut:first-child > .front-face > div {
+    .front-cut {
       break-inside: avoid;
+    }
+    .front-top:not([data-graphs]) .front-cut:first-child > .front-face > div {
       padding-bottom: 1rem;
     }
     .front-essay {

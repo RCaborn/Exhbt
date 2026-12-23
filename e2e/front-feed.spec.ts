@@ -17,6 +17,9 @@ const slider = (page: Page, of: "scroll" | "hand" = "scroll") => page.locator(`[
 const bar = (page: Page, of: "scroll" | "hand" = "scroll") => page.locator(`[data-feed="${of}"] .front-pane-hold`);
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
+/** The line that says a preview isn't public yet isn't on the live site, and takes room from a first screen. */
+const asLive = (page: Page) => page.evaluate(() => [...document.querySelectorAll("p, div")].filter((e) => e.textContent!.trim().startsWith("Private preview.") && e.textContent!.length < 120)[0]?.remove());
+
 /** Where everything in a feed is, in pixels from its own top. */
 const read = (page: Page, of: "scroll" | "hand" = "scroll") =>
   page.evaluate((of) => {
@@ -62,6 +65,7 @@ for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE], ["a sh
       await page.setViewportSize(viewport);
       await page.goto(`${TOP}?graphs=${graphs}`);
       await ready(page);
+      await asLive(page);
       const at = await read(page);
       right(at, "at rest");
       expect(at.paneFoot, "all of the glass is in the first screen").toBeLessThanOrEqual(viewport.height + 22);
@@ -170,10 +174,11 @@ test.describe("under a finger", () => {
     const rest = await read(page), hold = (await bar(page).boundingBox())!;
     expect([hold.width, hold.height]).toEqual([84, 44]);
     await swipe(hold.x + 42, hold.y + 22, -160);
+    // A finger's moves reach the page once a frame, the first of them after it has gone far enough not to be a tap.
+    await expect.poll(async () => Math.abs((await read(page)).glass - (rest.glass - 160))).toBeLessThanOrEqual(2);
     const at = await read(page);
     await lift();
     expect(at.y).toBe(0);
-    expect(Math.abs(at.glass - (rest.glass - 160))).toBeLessThanOrEqual(2);
     right(at, "in the hand");
     await page.reload();
     await ready(page);
@@ -198,7 +203,7 @@ test.describe("under a finger", () => {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: hold.x + 42, y: hold.y + 22 + by }] });
       right(await read(page, "hand"), `${by} from rest`);
     }
-    expect(whole(await read(page, "hand"))).toBe(true);
+    await expect.poll(async () => whole(await read(page, "hand"))).toBe(true);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     expect((await read(page)).y).toBe(before.y);
   });

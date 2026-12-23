@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { EssayFeed } from "@/components/front/feed/EssayFeed";
 import { HomeTop } from "@/components/front/feed/HomeTop";
 import { Frame } from "@/components/front/Frame";
+import "@/components/front/front.css";
 
 export const metadata: Metadata = { title: "Home’s first screen", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
