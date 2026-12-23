@@ -13,6 +13,8 @@ export type LegalKey = keyof typeof LEGAL_UPDATED;
 /**
  * The day the start's own lines joined two of the pages. They show only while /build is open to everyone (decision 0045),
  * and the page then prints the later of its two dates. On the day EXHBT_START is first turned on, set these to that day.
+ * The folder import's lines (decision 0048) are on the privacy page alone: on the day EXHBT_FOLDER is first set to quiet or
+ * on, set `privacy` to that day, here and above.
  */
 const START_LINES: Partial<Record<LegalKey, string>> = { privacy: "2026-12-23", cookies: "2026-12-23" };
 

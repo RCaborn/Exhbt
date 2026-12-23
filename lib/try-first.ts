@@ -13,7 +13,7 @@ import { sign, verify } from "./signed";
  */
 
 /** The parts an admin tries while logged in. */
-export const OWN_PARTS = ["themes"] as const;
+export const OWN_PARTS = ["themes", "folder"] as const;
 export type OwnPart = (typeof OWN_PARTS)[number];
 
 /** Every part that can be tried, in the page's order. The start is for people with no account, so it has a way of its own (below). */

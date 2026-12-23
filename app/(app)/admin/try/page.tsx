@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { Button } from "@/components/ui/Button";
 import { Page, PageSection } from "@/components/ui/Page";
 import { requireAdmin } from "@/lib/admin";
+import { folderSwitch } from "@/lib/folder-switch";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
 import { startPassGood, TRY_PARTS, TRY_START_COOKIE, type TryPart } from "@/lib/try-first";
@@ -32,6 +33,15 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     link: "Open your exhbt",
     everyone: async () => (await themesSwitch()).on,
     here: () => tryingOut("themes"),
+  },
+  folder: {
+    name: "A folder of projects",
+    line: "Choose a folder. We sort it into projects, and you pick which to draft.",
+    stays: "It shows while you’re logged in. Drafts are saved for real, and each uses one from your plan.",
+    href: "/exhbts/new?start=folder",
+    link: "Start from a folder",
+    everyone: async () => (await folderSwitch()) !== "off",
+    here: () => tryingOut("folder"),
   },
 };
 

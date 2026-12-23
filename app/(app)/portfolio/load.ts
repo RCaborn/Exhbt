@@ -18,6 +18,7 @@ import {
 import { knewOldNames } from "@/lib/new-names";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import type { CustomiseState } from "@/lib/portfolio-customise";
+import { folderHere } from "@/lib/folder-here-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
@@ -28,6 +29,7 @@ import { startsOnNew, themesOffered } from "@/lib/themes-here-server";
 import { getStore, type ExhbtRecord, type JobLinkPick } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import { thingsLeft, type Left } from "@/lib/exhbt/numbers";
 import type { BuilderProps } from "./Builder";
 import type { BuilderProject, ThemeLock } from "./steps";
 
@@ -45,6 +47,8 @@ export type OwnerOnlyExhbt = {
   title: string;
   home: HomeProject;
   why: "draft" | "over-limit";
+  /** What an AI draft still has to have checked, as BuilderProject's `left`. */
+  left: Left | null;
 };
 
 /**
@@ -145,7 +149,12 @@ export type PortfolioData = {
    * (components/portfolio-editor/bar/EditorBar.tsx, usePrimary). Unset is taken as closed: nothing offers what cannot be bought.
    */
   paymentsOpen?: boolean;
+  /** Whether an empty exhbt also offers to start from a folder: the folder import's switch is "on" (decision 0048). */
+  folder: boolean;
 };
+
+/** What is left to check on a draft the AI wrote under decision 0048; null for any other project, and for one that is live. */
+const leftOf = (e: ExhbtRecord): Left | null => (e.status !== "published" && e.doc.checks ? thingsLeft(e.doc) : null);
 
 /** An exhbt as the home page draws it, from `doc`, with its picture's address signed when its key figure is one. */
 async function homeOf(
@@ -234,6 +243,7 @@ export async function loadPortfolioData(
         title: home.title,
         home,
         live,
+        left: leftOf(e),
       };
     }),
   );
@@ -314,13 +324,14 @@ export async function loadPortfolioData(
                   e.status === "published"
                     ? ("over-limit" as const)
                     : ("draft" as const),
+                left: leftOf(e),
               };
             }),
         )
       : [];
 
   const limit = limitsFor(plan).exhbts;
-  const [room, open] = await Promise.all([roomToStart(plan, exhbts), paymentsOpen()]);
+  const [room, open, folder] = await Promise.all([roomToStart(plan, exhbts), paymentsOpen(), folderHere()]);
   const count = { used: exhbts.length, limit, planName: PLAN_NAMES[plan] };
   const addRoom: AddRoom = room.ok
     ? { ok: true, ...count }
@@ -415,5 +426,6 @@ export async function loadPortfolioData(
     jobLinks: canMakeJobLinks(plan, 0).ok,
     jobPages,
     admin,
+    folder: folder === "on",
   };
 }

@@ -1,9 +1,12 @@
 import "server-only";
 import { z } from "zod/v4";
 import type { CallLimits } from "./ai/call";
+import { DRAFT_RUNS_SECONDS } from "./draft-wire";
+import { DRAFT_CALL } from "./drafting";
 import { filledFlow, findingsOf, plain, sectionsOf, type ExhbtDoc } from "./exhbt/blocks";
 import { isLayoutReason } from "./exhbt/drafted";
 import { flowShown, formatOf } from "./exhbt/formats";
+import { thingsLeft } from "./exhbt/numbers";
 import { normaliseNumber, numbersInDoc } from "./exhbt/verify";
 import { homeProject } from "./portfolio-home";
 import type { BuildFound, StartDraft } from "./start-types";
@@ -17,10 +20,14 @@ import { getStore } from "./store";
 export const isBuildId = (v: unknown): v is string => z.uuid().safeParse(v).success;
 
 /** The start's draft call: someone is watching it, and Try again is theirs to press. */
-export const START_CALL: CallLimits = { timeout: 120_000, maxRetries: 0 };
+export const START_CALL: CallLimits = { ...DRAFT_CALL, maxRetries: 0 };
 
-/** A hold older than this was left by a request that died: the AI's two minutes, and one for the saving. */
-export const HOLD_MS = 180_000;
+/**
+ * A hold older than this was left by a request that died: the AI's two minutes, and one for the saving. A second longer
+ * than the person's place to draft (takeDraftPlace), which the same request takes just after, so a try that finds the
+ * hold gone never meets the place it left.
+ */
+export const HOLD_MS = (DRAFT_RUNS_SECONDS + 1) * 1000;
 
 const HOLD = "build_draft_held";
 
@@ -61,9 +68,8 @@ export async function buildFound(userId: string, buildId: string): Promise<Build
   return made ? { state: "done", id: made.id } : { state: "none" };
 }
 
-/** The draft route's answer to the start: the project as the page draws it, and its numbers counted by code. */
-export function startDraft(id: string, doc: ExhbtDoc, formatReason: unknown): StartDraft {
-  const unverified = doc.unverified ?? [];
+/** The draft route's answer to the start: the project as the page draws it, and its numbers counted by code. `unverified`: the ones we couldn't find that still wait. */
+export function startDraft(id: string, doc: ExhbtDoc, unverified: string[], formatReason: unknown): StartDraft {
   const different = new Set([...numbersInDoc(doc), ...unverified].map((n) => normaliseNumber(n) ?? n));
   return {
     id,
@@ -77,6 +83,6 @@ export function startDraft(id: string, doc: ExhbtDoc, formatReason: unknown): St
       findings: findingsOf(doc).map((f) => plain(f).trim()).filter(Boolean),
       next: sectionsOf(doc, "reflection").map((s) => plain(s.text).trim()).join(" ").trim(),
     },
-    numbers: { found: different.size, flagged: unverified.length },
+    numbers: { found: different.size, flagged: unverified.length, toCheck: thingsLeft(doc).numbers },
   };
 }

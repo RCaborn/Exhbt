@@ -209,6 +209,76 @@
     background: var(--color-background-card);
   }
 
+  /* Start from a folder: one row under the two ways, its picture beside the words where there is room. */
+  .add-cell-row {
+    grid-column: 1 / -1;
+  }
+  .add-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-5);
+  }
+  .add-art-folder {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-4);
+    inline-size: 100%;
+    block-size: calc(var(--spacing-12) * 2.5);
+  }
+  @container (min-width: 44rem) {
+    .add-row {
+      flex-direction: row;
+      align-items: center;
+      gap: var(--spacing-6);
+    }
+    .add-art-folder {
+      inline-size: calc(var(--spacing-12) * 6);
+    }
+  }
+  .add-pile {
+    position: relative;
+    inline-size: var(--spacing-8);
+    aspect-ratio: 5 / 7;
+  }
+  .add-pile > span {
+    position: absolute;
+    inset: 0;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: calc(var(--radius-inner) / 2);
+    background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--color-text-secondary) 35%, transparent) 0 1px, transparent 1px 5px) 0 0.625rem / 100% 1.5rem no-repeat content-box, var(--color-background-card);
+    padding-inline: 0.375rem;
+  }
+  .add-pile > span:nth-last-child(2) {
+    transform: rotate(-5deg);
+  }
+  .add-pile > span:nth-last-child(3) {
+    transform: rotate(6deg);
+  }
+  .add-pile-loose > span:nth-last-child(1) {
+    transform: rotate(-8deg);
+  }
+  .add-pile-loose > span:nth-last-child(2) {
+    transform: translate(-18%, 8%) rotate(-22deg);
+  }
+  .add-pile-loose > span:nth-last-child(3) {
+    transform: translate(22%, -6%) rotate(17deg);
+  }
+  /* Few phones can pick a folder, so where a finger is the pointer the row says files. */
+  .add-by-files {
+    display: none;
+  }
+  @media (pointer: coarse) {
+    .add-by-folder {
+      display: none;
+    }
+    .add-by-files {
+      display: inline;
+    }
+  }
+
   /* A layout's sketch on its stage. On a phone the stage is a small square beside the layout's words. */
   .add-layout-art {
     padding: var(--spacing-6);

@@ -188,7 +188,7 @@ test("once everyone has it the page says so, and has no button", async ({ page }
   await expect(row.getByRole("link", { name: "Open the start" })).toBeVisible();
   // The other parts are still only theirs, until everyone has every one.
   await expect(page.getByText("Only you see these")).toBeVisible();
-  await page.request.get("/dev/themes?set=on", { maxRedirects: 0 });
+  for (const part of ["themes", "folder"]) await page.request.get(`/dev/${part}?set=on`, { maxRedirects: 0 });
   await page.goto("/admin/try");
   await expect(page.getByText("On for everyone", { exact: true })).toHaveCount(TRY_PARTS.length);
   await expect(page.getByText("Only you see these")).toHaveCount(0);

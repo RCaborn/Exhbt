@@ -5,6 +5,7 @@ import { CONTACT_EMAIL } from "@/lib/business";
 import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } from "@/lib/legal";
 import { marketingMetadata } from "@/lib/seo";
 import { KEEP_MS } from "@/lib/start/keep";
+import { folderSwitch, type FolderSwitch } from "@/lib/folder-switch";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
 
@@ -30,8 +31,12 @@ const KEPT_DAYS = KEEP_MS / 86_400_000;
 const hashedWhen = (start: boolean) =>
   `A record of what the service does, linked to your account: events such as \u201croadmap completed\u201d, and for each AI request the step, model, tokens used and cost, but not the text. When you log in, create an account, set a password, ask for a sign-in or reset email, make a roadmap${start ? ", check or claim a link, draft a project" : ""} or send a file for the AI to read, we also keep a one-way hash of your IP address, to limit abuse. For log-ins, new accounts and those emails we also keep a one-way hash of it combined with the email address or username typed. We clear these hashes after about 48 hours. We do not use advertising or tracking cookies.`;
 
-/** `start`: the start at /build is open (lib/start-switch.ts), so the pages also say what it collects and keeps (decision 0045). */
-const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
+/**
+ * `start`: the start at /build is open (lib/start-switch.ts), so the pages also say what it collects and keeps (decision 0045).
+ * `folder`: the folder import's switch (lib/folder/switch.ts, decision 0048). Not off, the privacy page says what it reads, sends
+ * and keeps; "on", when every AI draft follows the new rules, it also says that every number waits to be checked.
+ */
+const docsFor = (start: boolean, folder: FolderSwitch): Record<LegalKey, Doc> => ({
   privacy: {
     title: "Privacy policy",
     updated: legalUpdatedLabel("privacy", start),
@@ -147,6 +152,30 @@ const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
           profile photo uses
           the same file. When you delete your account we delete every file you have stored.
         </p>
+        {folder !== "off" && (
+          <>
+            <p>
+              If you start from a folder, your browser sorts its files on your device. To do that it reads their names,
+              dates and authors and the start of most of them. None of that is sent to us. Files whose names look
+              private aren&rsquo;t opened.
+            </p>
+            <p>
+              When you press Draft, the projects you ticked are sent one at a time. For each one we get the names and
+              words of the newest version of its files: reports, essays, slides, notes, code, and notebooks with their
+              short printed results. From a data file we get its column headings and how many rows it has, never the
+              rows. Your browser takes out email addresses, UK mobile numbers, student numbers and lines that look like
+              passwords or keys. It can miss some, and people&rsquo;s names stay in. The words go to Anthropic, with
+              small images from the newest report: its pages that have pictures, or the pictures inside a Word or
+              PowerPoint file.
+            </p>
+            <p>
+              We keep those words, and a copy of each newest report, essay or set of slides, with the project until you
+              delete it. Copies are compared with other people&rsquo;s files as described under &ldquo;Teammates and
+              shared files&rdquo;. If a draft fails we keep a record that it failed and nothing from your files. Only
+              add work you&rsquo;re allowed to share.
+            </p>
+          </>
+        )}
 
         <h2>Teammates and shared files</h2>
         <p>
@@ -195,9 +224,19 @@ const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
           </li>
         </ul>
         <p>
-          The model is told to use only facts you supplied. We then check every number in a draft against your material
-          and flag any we can&rsquo;t find, so you can check or remove it before you publish. A draft is a suggestion;
-          you decide what is published. Anthropic receives only what a request needs, and its API terms say it
+          The model is told to use only facts you supplied.{" "}
+          {folder === "on" ? (
+            <>
+              We then look in your material for every number it writes in digits. We show you where each one came from,
+              or say we couldn&rsquo;t find it, and you check every one before you publish.
+            </>
+          ) : (
+            <>
+              We then check every number in a draft against your material and flag any we can&rsquo;t find, so you can
+              check or remove it before you publish.
+            </>
+          )}{" "}
+          A draft is a suggestion; you decide what is published. Anthropic receives only what a request needs, and its API terms say it
           doesn&rsquo;t use API inputs to train its models.
         </p>
 
@@ -483,7 +522,8 @@ const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
 
 const isDoc = (doc: string): doc is LegalKey => Object.hasOwn(LEGAL_UPDATED, doc);
 
-// Made with the build and again at most once a minute, because the start's switch is read at runtime (lib/start-everyone-server.ts).
+// Made with the build and again at most once a minute, because the start's switch and the folder import's are read at runtime
+// (lib/start-everyone-server.ts, lib/folder-switch.ts). On the live site neither reads the request.
 export const revalidate = 60;
 
 export function generateStaticParams() {
@@ -499,7 +539,8 @@ export async function generateMetadata({ params }: { params: Promise<{ doc: stri
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isDoc(doc)) notFound();
-  const d = docsFor((await startForEveryone()) !== "off")[doc];
+  const [start, folder] = await Promise.all([startForEveryone(), folderSwitch()]);
+  const d = docsFor(start !== "off", folder)[doc];
   return (
     <>
       {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}

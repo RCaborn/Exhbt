@@ -7,6 +7,7 @@ import { rewriteBlockAction } from "@/app/(app)/exhbts/[id]/draft-tools-actions"
 import { Button } from "@/components/ui/Button";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
 import { FORMAT_COPY, formatOf, type Format } from "@/lib/exhbt/formats";
+import { withSources } from "@/lib/exhbt/numbers";
 import { BLOCK_NAMES, blockValue, replaceBlock, sameBlock, type AiVersion, type BlockValue, type DraftBlock } from "@/lib/exhbt/draft-blocks";
 
 /**
@@ -46,7 +47,7 @@ export function useDraftTools(id: string, init: DraftToolsInit, doc: ExhbtDoc, s
         return false;
       }
       setDoc((d) => replaceBlock(d, block, r.value as never, r.flags));
-      setAi((a) => ({ blocks: { ...a.blocks, [block]: r.value }, unverified: { ...a.unverified, [block]: r.flags } }));
+      setAi((a) => ({ ...a, blocks: { ...a.blocks, [block]: r.value }, unverified: { ...a.unverified, [block]: r.flags }, numbers: withSources(a.numbers, r.sources, r.flags) }));
       setLeft(r.left);
       setMessage({
         block,

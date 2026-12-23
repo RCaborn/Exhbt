@@ -26,8 +26,11 @@ export type AIFeature =
  * API refusing it or failing, with the HTTP status when there was one), or it couldn't be sent
  * because no key is set. Nothing came back and the person didn't cause it. This is the one name
  * for that: see neverAnswered below.
+ *
+ * timed_out: the call went over the time we gave it (CallLimits in ./call.ts) and we stopped waiting. The AI may have
+ * been working, and paid for, so unlike "service" it counts.
  */
-export type AIFailureReason = "cut_off" | "refused" | "wrong_shape" | "service" | "empty";
+export type AIFailureReason = "cut_off" | "refused" | "wrong_shape" | "service" | "empty" | "timed_out";
 
 export const FAILURE_WORDS: Record<AIFailureReason, string> = {
   cut_off: "ran out of room",
@@ -35,6 +38,7 @@ export const FAILURE_WORDS: Record<AIFailureReason, string> = {
   wrong_shape: "wrong shape",
   service: "service error",
   empty: "empty answer",
+  timed_out: "took too long",
 };
 
 export class AIFailure extends Error {

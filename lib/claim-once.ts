@@ -19,6 +19,19 @@ export type ClaimRows = {
   pause(): Promise<void>;
 };
 
+/**
+ * Whether something is on the record, for a write that says nothing when it fails (Store.logEvent). Written again once, and
+ * only when it isn't there, so it is never there twice. A read that fails is no proof, so the answer is then no.
+ */
+export async function onRecord(write: () => Promise<unknown>, there: () => Promise<boolean>): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await write();
+    const found = await there().catch(() => null);
+    if (found !== false) return found === true;
+  }
+  return false;
+}
+
 /** Tries in all. Two callers back off together again only if their random pauses end within one round trip. */
 export const CLAIM_TRIES = 3;
 

@@ -6,6 +6,7 @@ import { sweepIpHashes, updatesWithout, withoutKeys, type KeyedEvent } from "./e
 import { normaliseDoc, publicDoc, validateForPublish, type ExhbtDoc } from "./exhbt/blocks";
 import { isProtected } from "./exhbt/charts";
 import { fileIdsIn, looksLikeFileId, rowsFilesIn, withoutFiles } from "./exhbt/doc-files";
+import { thingsLeft } from "./exhbt/numbers";
 import { devBlobs } from "./files";
 import { checkGraphs, protectGraphs } from "./graph-check";
 import { withoutRecipe } from "./graph-recipe";
@@ -291,6 +292,9 @@ export type EventName =
   | "draft_started"
   // One draft at a time for each buildId (lib/start-draft.ts): claimed before the AI is asked, given back at the end.
   | "build_draft_held"
+  // One draft at a time for each person (takeDraftPlace, lib/drafting.ts): logged before the AI is asked, given back at
+  // the end. One left behind belongs to a request that was cut off. props: claim.
+  | "exhbt_draft_running"
   // What a signed-in person did there, from /api/build/event: fixed words and counts only (lib/start-events.ts).
   | "build_account_done"
   | "build_started"
@@ -499,7 +503,7 @@ export interface Store {
   /**
    * Copies the working copy to the live one and marks it published with this slug.
    * The plan check happens before this is called (lib/plan.ts). The doc that is copied is checked here
-   * (validateForPublish, and no flagged numbers left), whatever was checked before, so a save that lands
+   * (validateForPublish, and nothing left to check: thingsLeft, lib/exhbt/numbers.ts), whatever was checked before, so a save that lands
    * between the caller's check and this cannot slip past it: false, and nothing is published.
    * `unchecked` is for the development seeding routes (app/dev/*) only, which publish fixtures as they are.
    */
@@ -2308,10 +2312,11 @@ const emptyProfile = (userId: string): StoredProfile => ({
   createdAt: null,
 });
 
-/** Whether a stored doc may be copied to the live page: it passes validateForPublish and has no flagged numbers left. */
+/** Whether a stored doc may be copied to the live page: it passes validateForPublish and has nothing left to check (thingsLeft, lib/exhbt/numbers.ts). */
 const publishable = (stored: ExhbtDoc): boolean => {
   const doc = normaliseDoc(stored);
-  return validateForPublish(doc).length === 0 && ((doc as { unverified?: string[] }).unverified ?? []).length === 0;
+  const left = thingsLeft(doc);
+  return validateForPublish(doc).length === 0 && !left.numbers && !left.read && !left.we;
 };
 
 /* ---------------- Graph rows (decision 0046) ---------------- */

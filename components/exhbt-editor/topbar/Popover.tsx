@@ -38,6 +38,7 @@ export function Popover({
   panelClassName = "",
   inline = false,
   region,
+  openAt,
 }: {
   trigger: (p: { id: string; open: boolean; toggle(): void; panelId: string }) => ReactNode;
   children: (api: PopoverApi) => ReactNode;
@@ -48,6 +49,8 @@ export function Popover({
   inline?: boolean;
   /** Makes the panel a landmark region with this name. */
   region?: string;
+  /** Opened on arrival at an address that ends with this, which is then taken off it. */
+  openAt?: string;
 }): ReactNode {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -62,6 +65,12 @@ export function Popover({
     },
     [id],
   );
+
+  useEffect(() => {
+    if (!openAt || window.location.hash !== openAt) return;
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    setOpen(true);
+  }, [openAt]);
 
   useEffect(() => {
     if (!open) return;

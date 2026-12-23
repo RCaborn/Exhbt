@@ -81,13 +81,14 @@ export const claimAnswer = (a: { saved?: boolean; why?: string } | undefined): S
 export function draftAnswer(status: number, body: unknown): StartAction {
   const b = (body ?? {}) as Partial<StartDraft> & { error?: unknown; why?: unknown };
   if (status === 200 && b.id && b.home && b.numbers && isFormat(b.format)) {
-    return { do: "drafted", project: { id: b.id, title: b.home.title, format: b.format, found: b.numbers.found, flagged: b.numbers.flagged }, home: b.home };
+    return { do: "drafted", project: { id: b.id, title: b.home.title, format: b.format, found: b.numbers.found, flagged: b.numbers.flagged, toCheck: b.numbers.toCheck }, home: b.home };
   }
   if (status === 401) return { do: "signed-out" };
   if (b.why === "writing") return { do: "writing" };
   // An answer cut short: the project may have been made.
   if (status === 200) return { do: "lost" };
   const say = typeof b.error === "string" ? b.error : undefined;
-  const canRetry = status >= 500 || b.why === "crossed";
+  // Another draft of theirs is being written: it ends within minutes, so this one can be tried again.
+  const canRetry = status >= 500 || b.why === "crossed" || b.why === "running";
   return { do: "not-drafted", trouble: { kind: canRetry ? "draft" : "refused", say } };
 }
