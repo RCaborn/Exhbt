@@ -3,6 +3,8 @@ import { settle, type Settled } from "./card";
 import { choose, finish, type Miss } from "./check";
 import type { View } from "./choose";
 import type { Checked } from "./draw";
+import { fill } from "./draw/text";
+import { laid } from "./laid";
 import { partSaid } from "./draw/parts";
 import { match } from "./draw/slice";
 import { factsOf, whereOf, type Cond, type F } from "./facts";
@@ -13,7 +15,7 @@ import type { Material } from "./read-all";
 import { many } from "./reader";
 import { FORM_RULES, PLOT_LIMITS, RecipeSchema, type FactKind, type Pick, type Recipe } from "./recipe";
 import { has, type Col, type Table } from "./table";
-import { nullWords } from "./text";
+import { LASTS, nullWords } from "./text";
 import { heading, listed, lostRows, meanSaid, onlySaid, rowsSaid, workedOut, type Rows } from "./undrawn";
 
 /**
@@ -227,7 +229,9 @@ function groups(a: Ask): Built | null {
 
 /* ---------------- the recipe ---------------- */
 
-export function deep(copied: Copied, behind: Behind, material: Material): Deep {
+/** `rows` is the recipe the copied rows were given: its words are said again here, each number tied to the cell it was tied to there. */
+export function deep(copied: Copied, behind: Behind, material: Material, rows?: Recipe): Deep {
+  const given0 = copied;
   const no = (why: string, misses: Miss[] = []): Deep => ({ every: null, show: "plain", why, misses });
   if (behind.miss) return no("one of the copied numbers doesn't come back"); copied = squared(behind.above ? above(copied) : copied);
   const s = apart(behind, copied, material); if (!s) return no("the rows can't be told apart again");
@@ -236,7 +240,7 @@ export function deep(copied: Copied, behind: Behind, material: Material): Deep {
   const misses: Miss[] = []; let why = "no picture of every reading suits these numbers";
   for (const make of [spread, twice, cases, weeks, columns, along, groups]) {
     const q = make(a); if (!q) continue; if (q.t.n < FORM_RULES[q.v.form].rows[0]) { why = "too few readings for the picture"; continue; }
-    const g = drawn(a, q, misses); if (typeof g === "string") { why = g; continue; }
+    const g = drawn(a, q, misses, rows ? { p: given0, rows, say: new Map() } : undefined); if (typeof g === "string") { why = g; continue; }
     return { every: g, ...(copied.limit && Number.isFinite(copied.limit.v) && g.recipe.guide?.kind !== "level" ? { show: "plain" as const, why: "the limit the write-up works to has no place on this picture" } : first(a, q)), misses };
   }
   return no(why, misses);
@@ -251,7 +255,7 @@ export function turned(c: Copied): boolean {
 /** Words about each reading, which the readings can deny where the averages couldn't. */
 const EACH = /\b(?:every(?:body|one|thing)?|each|all|none|nobody|no one|nothing|never|always|any|(?:most|half)(?= (?:of|the|[a-z]+s)\b))\b/i;
 
-function drawn(a: Ask, q: Built, misses: Miss[]): Checked | string {
+function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string {
   const { c, m } = a, id = q.t.id, work = { tables: [q.t], parts: new Map([[id, q.parts ?? []]]), pairs: new Map([[id, q.pairs ?? []]]), cuts: new Map() }, fs = factsOf(work, m.said), key = (l: Cond[]) => l.map((x) => `${x.col}|${x.op}|${x.value}`).sort().join("&").toLowerCase();
   // The copied numbers, as the write-up prints them, in place of the same ones worked out here.
   const mine = q.facts.map((f): F => {
@@ -277,7 +281,9 @@ function drawn(a: Ask, q: Built, misses: Miss[]): Checked | string {
   const r = g.recipe; if (r.form !== q.v.form || r.small || r.x !== q.v.x || r.by !== q.v.by || r.y.join("|") !== q.v.y.join("|")) return `asked for ${q.v.form} and got ${r.small ?? r.form}`;
 
   // The words were held to the copied numbers when they were read. Here only the readings may still deny them: "every cube passed".
-  const lost = (what: RegExp, words: string) => misses.slice(from).some((x) => what.test(x.what)) && !(EACH.test(words) && !nullWords(words)); if (lost(/^title:/, c.title)) { r.title = pick.title; r.origin = "ai-repaired"; } if (c.note && lost(/^note:/, c.note.text)) r.note = pick.note;
+  const missed = (what: RegExp) => misses.slice(from).some((x) => what.test(x.what)), each1 = (words: string) => EACH.test(words.replace(LASTS, " ")) && !nullWords(words), denied = missed(/^title:/) && each1(c.title), denied1 = !!c.note && missed(/^note:/) && each1(c.note.text);
+  if (missed(/^title:/) && !denied) { r.title = pick.title; r.origin = "ai-repaired"; } if (c.note && missed(/^note:/) && !denied1) r.note = pick.note;
+  if (told) { const over = (t: string, was: string) => { if (sameWords(fill(t, r), fill(was, told.rows))) return t; const had = r.stated.length, next = retold(was, told, q, c, mine, r); if (r.stated.length <= PLOT_LIMITS.facts) return next; r.stated.length = had; return t; }; if (!denied) r.title = over(r.title, told.rows.title); if (!denied1 && r.note && told.rows.note) r.note = over(r.note, told.rows.note); }
   // The copied numbers are the ones marked, so what the checks picked out for themselves gives way to them.
   const use = (f: F): string => { if (!r.facts.some((x) => x.id === f.id)) r.facts.push({ id: f.id, kind: f.kind, table: f.table, cols: f.cols, ...(f.conds.length ? { where: sliced(f.conds, q.t, r) } : f.where ? { where: f.where } : {}), value: f.value, text: f.text, ...(f.of !== undefined ? { of: f.of } : {}), from: "all" }); return f.id; };
   // Percentages are printed where the number picked out is one.
@@ -296,6 +302,7 @@ function drawn(a: Ask, q: Built, misses: Miss[]): Checked | string {
   for (const f of [...new Set(mine)]) if (r.facts.length < PLOT_LIMITS.facts - (q.steps?.length ?? 0)) use(f);
   // They print as the write-up has them, £447.83 and not £448, unless the title rounds one: "from 1,207 ms to 296 ms".
   const plainly = mine.filter((f) => f.kind !== "count" && !(f.kind === "share" && c.kind === "shares")); for (const f of plainly) { const x = r.facts.find((z) => z.id === f.id); if (!x) continue; x.text = f.text; const t = shorter(f, plainly, c.title); if (t) x.say = t; else delete x.say; }
+  for (const [id, t] of told?.say ?? []) { const x = r.facts.find((z) => z.id === id); if (x && x.text !== t) x.say = t; }
   // The note stands by its own number, whichever row is drawn strong.
   if (r.note && noted && mark === noted) r.noteOn = r.facts.find((x) => x.id === noted.id)?.where; if (!r.noteOn) delete r.noteOn;
   // Each stretch is named where its line stands, when its name says more than the scale does.
@@ -331,6 +338,25 @@ function limited(r: Recipe, c: Copied): string {
   const l = c.limit!, across = l.on === "across", strips = r.form === "marks", sign = /^\s*([£$€])/.exec(l.text)?.[1] ?? /(%)\s*$/.exec(l.text)?.[1], unit = (across ? c.acrossUnit : c.unit) ?? sign, bare = l.text.replace(/[^\d.,]+$/, "").replace(/^[£$€]/, ""), name = cap(l.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/,.*$/, "").trim() || "Limit"); if (!Number.isFinite(l.v) || !/\d/.test(bare)) return "";
   const axis = across || strips ? "x" : "y", tens = strips ? !!r.log?.length : !!r.log?.includes(axis), not = `Not drawn: the line for "${name}", ${withUnit(bare, unit)}.`; if (r.guide || r.form === "shares" || r.form === "spreads" || across && strips) return not; if (tens && l.v <= 0) return `${not} The scale goes up in tens, so it has nothing at 0 or below.`;
   const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`; r.stated.push({ id, text: bare, value: l.v, ...(unit ? { unit } : {}), quote: "" }); r.guide = { kind: "level", at: id, axis, name: `${name} ${withUnit(bare, unit && /^[a-z]/i.test(unit) ? undefined : unit)}`.trim() }; return "";
+}
+/** The plan the rows were laid out from, and the recipe they were given. */
+type Told = { p: Copied; rows: Recipe; /** How the words write a number, where the graph writes it another way: "17 MPa" for 17.0. */ say: Map<string, string> };
+const sameWords = (a: string, b: string): boolean => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
+/**
+ * Words that were held to the rows, said again over the readings. A number that is one cell of the rows is tied to that
+ * cell here, and any other stays as it was said there: "under 7 hours" isn't the 7 people of another row. A count has
+ * its whole said after it on this picture, so "up from 2" is kept as it was typed.
+ */
+function retold(from: string, told: Told, q: Built, c: Copied, mine: F[], r: Recipe): string {
+  const g = laid(told.p), cells = told.p.rows.flatMap((row, i) => row.cells.flatMap((x, j) => (x ? [{ i, j, x, row: row.name, over: told.p.across[j]?.name }] : [])));
+  const say = (s: Omit<Recipe["stated"][number], "id">): string => { const had = r.stated.find((x) => x.text === s.text && x.value === s.value && x.unit === s.unit && x.tail === s.tail && x.of === s.of); if (had) return `{${had.id}}`; const id = `S${1 + Math.max(0, ...r.stated.map((x) => Number(x.id.slice(1)) || 0))}`; r.stated.push({ ...s, id }); return `{${id}}`; };
+  const out = from.replace(/\{([FS]\d+)\}/g, (all: string, id: string, at: number) => {
+    const s = told.rows.stated.find((x) => x.id === id), f = told.rows.facts.find((x) => x.id === id); if (s) { const { id: _, name: __, ...rest } = s; return say(rest); } if (!f) return all;
+    const z = f.kind === "value" ? cells.find((k) => g.where({ i: k.i, j: k.j }) === f.where && g.col(k.j) === f.cols[0]) : undefined, k = z ? q.facts.findIndex((o) => { const n = c.rows[o.i], x = n?.cells[o.j]; return !!x && x.text === z.x.text && x.v === z.x.v && [n!.name, c.across[o.j]?.name].includes(z.row) && (!z.over || [n!.name, c.across[o.j]?.name].includes(z.over)); }) : -1, m = k < 0 ? undefined : mine[k], typed = f.say ?? f.text;
+    if (m?.id && (m.kind !== "count" || /^\s*(?:out )?of\b/i.test(from.slice(at + all.length)))) { if (typed !== m.text) told.say.set(m.id, typed); return `{${m.id}}`; }
+    return say({ text: typed, value: f.value, quote: "" });
+  });
+  return out;
 }
 /** Numbers in the words that are the copied ones become slots, so they are marked where they stand and change with the data. */
 function slotted(text: string, mine: F[], unit?: string): string {

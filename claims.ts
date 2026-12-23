@@ -2,7 +2,7 @@ import type { F } from "./facts";
 import type { Settled } from "./card";
 import { colOf, tableOf, visible, type View } from "./choose";
 import { SPOKEN } from "./draw/text";
-import { nullWords, type Said, type Sentence } from "./text";
+import { LASTS, nullWords, type Said, type Sentence } from "./text";
 import { book, isPace, plainName } from "./num";
 import { has, type Col, type Table } from "./table";
 import { rowClaims } from "./rows";
@@ -318,7 +318,7 @@ const PASSED = /\b(pass\w*|reach\w*|beat\w*|above|over|met|meets?|made it|clear\
 const pole = (s: string) => { const p = PASSED.test(s), f = FAILED.test(s); return p === f ? 0 : p ? 1 : -1; };
 /** "None of six passed", "every cube beat it", "all but one": the count settles it, or the write-up says the same of the same count. */
 function every(q: Said2): string | null {
-  const { m, at, facts } = q, s = q.s.replace(/\b(?:at|after|above|in) all\b|\ball (?:along|day|over|year|round|the way|right|together|in all|summer|winter|week)\b|\bno (?:clear|real|big|significant)\b|\bevery (?:single )?(?:second|minute|hour|day|night|morning|evening|week|month|term|year|time)\b/gi, " ");
+  const { m, at, facts } = q, s = q.s.replace(LASTS, " ").replace(/\b(?:at|after|above|in) all\b|\ball (?:along|day|over|year|round|the way|right|together|in all|summer|winter|week)\b|\bno (?:clear|real|big|significant)\b|\bevery (?:single )?(?:second|minute|hour|day|night|morning|evening|week|month|term|year|time)\b/gi, " ");
   const bar = /\b(?:every \w+|all) (?:but|except)\b/i.test(q.s) ? counted(m, q.s, at) : null; if (bar) return bar.ok ? null : `"${bar.text}" isn't what the rows count`;
   const hit = NONE.exec(s) ?? ALL.exec(s); if (!hit) return null;
   // "Not everyone" is true of any count short of the whole.

@@ -5,7 +5,7 @@ import { squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
 import { clausesOf, dirs, fieldOf, HELD, masked, mean, PT, ROW, same, sortOf as fieldSort, SPAN, spanWord, wayOf, type Clause, type Dir, type Ent, type Field, type Masked } from "./said";
-import { wordsOf } from "./alike";
+import { wordsOf, type Word } from "./alike";
 import { cellNumbers, written, type Written } from "./written";
 
 /**
@@ -35,7 +35,7 @@ export function denied(p: Copied, text: string, on: On = {}): string | null {
     away = mine ? false : theirs ? true : own && !away ? false : away; if (away && !(own && !theirs)) continue;
     // "It was the fastest": on a graph of several, nobody has said what it is.
     if (!met && !own && f.rows.length > 1 && /^\s*,?\s*(?:(?:and|but|while|whereas|as|then|although|though|by|in|at|on|after|before)\s+(?:[^\s]+\s+){0,4}?)?(?:it|they|this|that|these|those|he|she|we|i|you)\b/i.test(c.s) && !/\bthose (?:with|in|on|who|from|without|aged)\b/i.test(c.s)) continue;
-    const q: Asked = { f, m, c, k, on, rows, own, met: met && !soft, lone: lead.length > 0 && !mine && !c.ents.some((e) => e.end <= first), pts: c.pts, d }, why = belongs(q) ?? nearer(q) ?? even(q) ?? apart(q) ?? unlike(q, before) ?? ends(q) ?? than(q) ?? sooner(q) ?? howMany(q) ?? nobody(q) ?? sideOf(q) ?? times(q) ?? passed(q) ?? peak(q) ?? treated(q) ?? moved(q) ?? bare(q) ?? level(q); if (why) return why; before.push(q); if (own && !near && d.length) soft = true;
+    const q: Asked = { f, m, c, k, on, rows, own, met: met && !soft, lone: lead.length > 0 && !mine && !c.ents.some((e) => e.end <= first), pts: c.pts, d }, why = belongs(q) ?? nearer(q) ?? even(q) ?? apart(q) ?? unlike(q, before) ?? ends(q) ?? throughout(q) ?? than(q) ?? sooner(q) ?? howMany(q) ?? nobody(q) ?? sideOf(q) ?? times(q) ?? passed(q) ?? peak(q) ?? treated(q) ?? moved(q) ?? bare(q) ?? level(q); if (why) return why; before.push(q); if (own && !near && d.length) soft = true;
   }
   return f.shape === "cloud" ? tops(f, m) ?? together(f, m) : twoEnds(f, m) ?? stepwise(f, m);
 }
@@ -220,8 +220,8 @@ function doing({ f, c, pts, d }: Asked): Did[] {
   const l = f.limit, s = c.s, about1 = ofLine(f, s);
   if (about1) {
     const cap = /\b(?:limit|guideline|maximum|threshold|budget|timetable|cut-?off)\b/i.test(`${s} ${f.p.limit!.name}`) || f.good < 0 ? 1 : f.good > 0 || f.sort !== "time" && f.sort !== "cost" ? -1 : 0, least = /\bat least\b|\bno (?:less|fewer|lower|shorter) than\b/i.test(s), atMost = /\bat most\b|\bno (?:more|higher|longer) than\b/i.test(s), over = !least && !atMost && /\b(?:over|above|past|exceed\w*|beyond|more than|higher than|longer than|passed|broke(?!\s+(?:below|above|under|over|at|before|down)))\b/i.test(s), under = !least && !atMost && /\b(?:under|below|within|less than|lower than|shorter than|short of)\b/i.test(s), missed = /\b(?:miss(?:ed|es)?|fail(?:ed|s)?|broke(?!\s+(?:below|above|under|over|at|before|down)))\b/i.test(s), met = least || atMost || /\b(?:me(?:t|ets?)|hits?|ke(?:pt|eps?) to|reach(?:ed|es)?|clear(?:ed|s)?|beats?)\b/i.test(s), way = least ? 1 : atMost ? -1 : over && !under ? 1 : under && !over ? -1 : missed ? cap : met ? -cap : 0; if (!way) return [];
-    const at = (v: number | null | undefined) => (v === null || v === undefined ? null : way > 0 ? v > l! || met && close(v, l!) : v < l! || met && close(v, l!)), cols = pts.length ? pts : f.V[0]!.map((_, j) => j), stay = /\b(?:stay\w*|kept|remain\w*|always|every|never)\b/i.test(s), seen = (i: number) => cols.map((j) => at(f.V[i]![j])).filter((x): x is boolean => x !== null);
-    return [{ say: `${way > 0 ? "over" : "under"} ${l}`, is: (i) => { const v = seen(i); return v.length ? (stay ? v.every(Boolean) : v.at(-1)!) : null; }, loose: (i) => { const v = seen(i); return v.length ? v.some(Boolean) : null; }, at: (i, j) => at(f.V[i]![j]) }];
+    const at = (v: number | null | undefined) => (v === null || v === undefined ? null : way > 0 ? v > l! || met && close(v, l!) : v < l! || met && close(v, l!)), till = pts.length === 1 && pts[0]! > 0 && new RegExp(`\\b(?:until|till|up to|before)\\s+(?:the\\s+)?${PT}`, "i").test(s), cols = till ? f.pts.map((_, j) => j).slice(0, pts[0]) : pts.length ? pts : f.V[0]!.map((_, j) => j), stay = /\b(?:stay\w*|kept|remain\w*|always|every|never)\b/i.test(s), seen = (i: number) => cols.map((j) => at(f.V[i]![j])).filter((x): x is boolean => x !== null);
+    return [{ say: `${way > 0 ? "over" : "under"} ${l}`, is: (i) => { const v = seen(i); return v.length ? (stay || till ? v.every(Boolean) : v.at(-1)!) : null; }, loose: (i) => { const v = seen(i); return v.length ? (till ? v.every(Boolean) : v.some(Boolean)) : null; }, at: (i, j) => at(f.V[i]![j]) }];
   }
   const low = f.V.flat().some((v) => v !== null && v < 0), sign = (w: 1 | -1, say: string): Did => ({ say, is: (i) => { const v = mean(f.V[i]!); return v === null ? null : Math.sign(v) === w; } });
   if (low && /\b(?:made a loss|lost money|in the red|ran at a loss|below zero|below nothing)\b/i.test(s)) return [sign(-1, "made a loss")]; if (low && /\b(?:made (?:a profit|money)|in profit|in the black)\b/i.test(s)) return [sign(1, "made a profit")];
@@ -232,6 +232,37 @@ function doing({ f, c, pts, d }: Asked): Did[] {
   const x = verb ?? adj; if (x) out.push({ say: `went ${x.way > 0 ? "up" : "down"}`, is: (i) => { const z = change(f, i); return z === null ? null : Math.sign(z) === x.way; }, loose: (i) => { const z = change(f, i); return z === null ? null : Math.sign(z) !== -x.way; } }); return out;
 }
 const FOLK = /\b(?:person|people|pupils?|students?|players?|runners?|patients?|participants?|child(?:ren)?|members?|volunteers?|teachers?|swimmers?|drivers?|adults?|m[ae]n|wom[ae]n|friends?|riders?|cyclists?|athletes?|readers?|listeners?|subjects?|workers?|parents?)\b/i;
+/** What the places along the bottom are called: "Day" of Day 1 to Day 4, "month" of January to June. */
+function placesOf(f: Field): Word[] {
+  const W = f.pts.map((n) => wordsOf(n)), all = (t: RegExp) => f.pts.every((n) => t.test(n)), kind = all(/^(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?$/i) ? "day" : all(/^(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*$/i) ? "month" : all(/^(?:1[5-9]|20)\d\d$/) ? "year" : "";
+  return [...wordsOf(`${f.p.acrossName ?? ""} ${kind}`), ...(W[0] ?? []).filter((w) => W.every((l) => l.some((o) => o.w === w.w)))].filter((w) => !w.small && w.n === undefined);
+}
+/** "Every day but one", "until day 3", "nearly always": not a claim about the whole of it. */
+const PARTLY = /\b(?:but|except\w*|apart from|other than|bar|until|till|up to|since|from|before|after|once|by|at first|for (?:the )?(?:first|last|most|a|\d+|two|three|four|five|six)|most|mostly|usually|often|in the end|at the end|overall|on average)\b/i;
+const BAR = new RegExp(`^\\s*,?\\s*(?:but|except|bar|save|apart from)\\s+(?:for\\s+|on\\s+)?(?:the\\s+)?(?:one|two|three|first|last|${PT})`, "i");
+/** "Every day", "on all four days", "always", "never", "week after week": one place that says otherwise is enough. */
+function throughout(q: Asked): string | null {
+  const { f, c, d } = q, n = wide(f); if (f.shape !== "lines" || n < 3 || c.pts.length) return null;
+  const s = c.s, names = placesOf(f), here = (w?: string) => !!w && wordsOf(w).some((x) => names.some((o) => same(o, x))), last = f.p.across.at(-1)?.at;
+  const each = /\b(?:every|each)\s+(?:single\s+)?([a-z]+)\b/i.exec(s), all = new RegExp(`\\ball\\s+(?:of\\s+)?(?:the\\s+)?(${SOME})\\s+([a-z]+)\\b`, "i").exec(s), run = /\b([a-z]+)\s+(?:after|by)\s+\1\b/i.exec(s), never = /\b(?:never|at no (?:point|time))\b/i.exec(s), always = /\b(?:always|throughout|the whole time|all the way (?:along|through)|stay(?:s|ed)?|remain(?:s|ed)?|kept)\b/i.exec(s), count1 = num(all?.[1]);
+  const hit = here(each?.[1]) ? each : all && count1 !== undefined && (count1 === n || count1 === last) && here(all[2]) ? all : here(run?.[1]) ? run : never ?? always; if (!hit) return null;
+  const rest = `${s.slice(0, hit.index)} ${s.slice(hit.index + hit[0].length)}`; if (PARTLY.test(rest.replace(/\b(?:for|on|over|in|at)\s+all\b/i, " ")) || NOT.test(rest.replace(/\bnever\b/gi, " ")) || MIGHT.test(rest) || BAR.test(q.m.s.slice(c.at + s.length))) return null;
+  const S = c.rows.length ? c.rows : q.rows.length ? q.rows : f.rows.length === 1 ? [0] : [], where = (j: number) => `at ${f.pts[j]!}`, seen = (is: (i: number, j: number) => boolean | null): [number, number] | null => { for (const i of S) for (let j = 0; j < n; j++) if (is(i, j) === false) return [i, j]; return null; };
+  // On one side of the line all the way along.
+  const side = f.limit !== undefined && ofLine(f, s) ? doing(q).filter((x) => x.at) : []; if (side.length === 1) { if (never && !/\b(?:over|above|past|exceed\w*|beyond|below|under|(?:more|less|higher|lower) than)\b/i.test(s)) return null; const x = side[0]!, bad = seen((i, j) => { const v = x.at!(i, j); return v === null ? null : never ? !v : v; }); return bad ? `${f.rows[bad[0]]!} ${never ? "is" : "isn't"} ${x.say} ${where(bad[1])}` : null; }
+  if (never) return null;
+  // Ahead of another all the way along: by where it stands, or by what each step added.
+  const t = /\b(?:than|outsold|outnumbered|outweighed|outscored|beats?|beating)\b/i.exec(s);
+  if (t) {
+    const than1 = /^than$/i.test(t[0]), cmp = than1 ? d.filter((x) => (!x.verb || x.got) && x.end <= t.index).at(-1) : undefined, way = than1 ? cmp?.way : /^beat/i.test(t[0]) ? f.good || (f.sort === "time" ? -1 : 1) : 1, after = s.slice(t.index + t[0].length); if (!way) return null;
+    const A = c.ents.filter((e) => e.of === "row" && e.end <= t.index).at(-1)?.ks ?? (q.rows.length < f.rows.length ? q.rows : []), B = REST.test(after) ? every(f).filter((i) => !A.includes(i)) : c.ents.find((e) => e.of === "row" && e.at >= t.index)?.ks ?? []; if (!A.length || !B.length || A.some((i) => B.includes(i)) || /\b(?:together|combined|put together|added)\b/i.test(after)) return null;
+    const verb = d.filter((x) => x.verb && x.end <= t.index).at(-1), wins = (get: (i: number, j: number) => number | null, w: number, from: number): number => { for (let j = from; j < n; j++) { const a = mean(A.map((i) => get(i, j))), l = REST.test(after) ? B.map((i) => get(i, j)) : [mean(B.map((i) => get(i, j)))]; if (a !== null && l.some((b) => b !== null && (Math.sign(a - b) !== w || close(a, b)))) return j; } return -1; };
+    const at = wins((i, j) => f.V[i]![j] ?? null, way, 0); if (at < 0) return null; if (verb && wins((i, j) => { const a = f.V[i]![j - 1], b = f.V[i]![j]; return a === null || b === null || a === undefined || b === undefined ? null : (b - a) * verb.way; }, cmp && /^(?:less)$/i.test(cmp.word) ? -1 : 1, 1) < 0) return null;
+    return `${named(f, A)} ${isnt(A)} ${cmp?.word ?? "ahead"} ${than1 ? "than" : "of"} ${REST.test(after) ? "the rest" : named(f, B)} ${where(at)}`;
+  }
+  // "Grew week after week": no step the other way.
+  const v = run && hit === run ? d.filter((x) => x.verb).at(-1) : undefined; if (!v || f.sense || !S.length) return null; for (const i of S) for (let j = 1; j < n; j++) { const a = f.V[i]![j - 1], b = f.V[i]![j]; if (a !== null && b !== null && a !== undefined && b !== undefined && Math.sign(b - a) === -v.way) return `${f.rows[i]!} went the other way ${where(j)}`; } return null;
+}
 /** "Nobody disagreed": the number under that answer has to be nothing. */
 function nobody({ f, c, rows, own }: Asked): string | null {
   const t = f.shape === "lines" || f.shape === "pairs" ? new RegExp(`\\b(?:nobody|no one|no-one|none|no (?:people|pupils|students|players|visitors|patients))\\s+(?=${PT})`, "i").exec(c.s) : null, e = t ? c.ents.find((x) => x.of === "pt" && x.at === t.index + t[0].length) : undefined; if (!e || !f.count && f.unit !== "%") return null;

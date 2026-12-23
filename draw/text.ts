@@ -21,12 +21,12 @@ export const guess = (wide: number): Measure => (text, size, weight) => {
 /** What may follow a range of numbers without a space: "5-10mm", "9-5pm". Anything else in letters makes it a code. */
 const RANGE = /(?<![\w.,:/\u2013\u2212-])(\d[\d,]*(?:\.\d+)?)-(\d[\d,]*(?:\.\d+)?)(?![\d/:\u2013\u2212-]|[.,]\d|\.[a-z]|(?!(?:[mck]?m|[mk]?g|m?s|m?l|h|mins?|hrs?|[ap]m|th|k)\b)[A-Za-z_])/g;
 /**
- * Typed marks as a printer sets them, only where they are drawn: \u2019 and \u201c \u201d for straight ones, and \u2013 between two numbers that make a range.
+ * Typed marks as a printer sets them, only where they are drawn: \u2019 and \u201c \u201d for straight ones, \u2212 before a number below nothing, and \u2013 between two numbers that make a range.
  * A date, a code, a phone number, a file's name, and feet and inches stay as they were typed.
  */
 export function typeset(s: string): string {
   if (!/['"-]/.test(s)) return s;
-  return s.replace(/(^|[\s([\u2013\u2014])"(\S(?:[^"]*\S)?)"/g, "$1\u201c$2\u201d").replace(/(^|[\s([\u2013\u2014])"(?=\S)/g, "$1\u201c").replace(/(?<=[\p{L}.,!?%)])"/gu, "\u201d")
+  return s.replace(/(^|[\s(\u00a3$\u20ac])-(?=[\d.,]*\d(?!(?:\d|[.,]\d))(?!(?!(?:[mck]?m|[mk]?g|m?s|m?l|h|k|C|F)\b)[A-Za-z_]))/g, "$1\u2212").replace(/(^|[\s([\u2013\u2014])"(\S(?:[^"]*\S)?)"/g, "$1\u201c$2\u201d").replace(/(^|[\s([\u2013\u2014])"(?=\S)/g, "$1\u201c").replace(/(?<=[\p{L}.,!?%)])"/gu, "\u201d")
     .replace(/(?<=\p{L})'(?=\p{L})|(?<=\d)'(?=s\b)/gu, "\u2019").replace(/(^|[\s([\u201c])'(\S(?:[^']*\S)?)'(?![\p{L}\d])/gu, "$1\u2018$2\u2019").replace(/(?<=[\p{L}.,!?])'/gu, "\u2019").replace(/(^|[\s(])'(?=\d\ds?\b)/g, "$1\u2019")
     .replace(RANGE, (all, a: string, b: string) => {
       const [x, y] = [a, b].map((t) => Number(t.replace(/,/g, ""))) as [number, number], digits = (t: string) => t.replace(/\D/g, "").length, year = /^(?:1[5-9]|20)\d\d$/.test(a) && /^\d\d$/.test(b);

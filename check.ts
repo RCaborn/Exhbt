@@ -244,6 +244,8 @@ export function choose(m: Settled, raw?: unknown): Outcome {
 }
 /** Nothing the write-up says meets these columns, and they can be drawn all the same: the biggest of the shares is the one picked out, as it would be by eye. */
 function plainest(m: Settled, v: View): F | undefined {
+  // Two groups whose averages come out the same: that they do is what there is to see.
+  if (v.form === "marks" && v.by && !v.small) { const l = visible(m, v); return l.find((f) => f.kind === "diff" && f.over === v.by && f.unclear) ?? l.find((f) => f.kind === "mean" && f.conds.some((c) => c.col === v.by)); }
   if (v.form !== "shares") return undefined; const y = colOf(tableOf(m, v.table)!, v.y[0]), yes = y?.levels?.find((l) => /^yes$/i.test(l)) ?? y?.levels?.at(-1);
   return visible(m, v).filter((f) => f.kind === "share" && f.conds.some((c) => c.col === v.x) && f.conds.some((c) => c.col === v.y[0] && c.value === yes)).sort((a, b) => b.value - a.value)[0];
 }

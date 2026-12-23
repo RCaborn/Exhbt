@@ -108,8 +108,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   if (!r.plan) {
     if (r.misses.some((m) => m.id === "none")) return none([]);
     const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null; if (!f?.file) return own();
-    const o = safe(misses, "the file's view", () => fromFile(f.file!, { title: f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), g = o && stands(o.every, misses, "the file's view"); if (!o || !g) return own();
-    misses.push(...o.misses); return { every: g, show: "every", questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
+    const o = safe(misses, "the file's view", () => fromFile(f.file!, { title: f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}) }, material), null), g = o && stands(o.every, misses, "the file's view"); if (o) misses.push(...o.misses); if (!o || !g) return own();
+    return { every: g, show: "every", questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
   }
   // The scale would be named for numbers that aren't on it.
   if (r.ask?.shape === "column") return own();
@@ -117,9 +117,11 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
 
   const b = safe(misses, "the search", () => behind(p!, material), null); if (b?.above) p = above(p);
   const rows = safe(misses, "the rows", () => plain(p!, paper), null), flat = stands(rows, misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
-  const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material), null) : null, every = d ? stands(d.every, misses, "every reading") : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
+  const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every, misses, "every reading") : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
   if (!flat && !every) return own();
 
+  // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
+  const untold = !!flat && !!every && rows!.recipe.origin !== "code" && fill(every.recipe.title, every.recipe) !== fill(flat.recipe.title, flat.recipe); if (untold) misses.push({ id: "show", what: "the title is true of the rows and not of every reading" });
   const seen = new Set<string>(), questions = [
     ...(r.ask?.numbers ?? []).map((w) => ({ at: where(w.row, w.at), q: wrongAsked(w) })),
     ...(b?.miss ? [{ at: where(p.rows[b.miss.row]!.name, p.across.length > 1 ? p.across[b.miss.col]?.name : undefined), q: safe(misses, "the question", () => asks(b, p!, material), null) }] : []),
@@ -128,5 +130,5 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     // The rows are right and the title is code's own, so nobody has said yet what they show.
     ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
   ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
-  return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, misses };
+  return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, misses };
 }

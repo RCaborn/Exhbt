@@ -167,12 +167,19 @@ export function table(g: Checked): string {
   if (r.form === "few") return `<table>${cap}<tbody>${r.y.map((id) => { const v = r.stated.find((q) => q.id === id) ?? G.value(id); return v ? `<tr><th scope="row">${esc(r.names[id] ?? id)}</th><td>${esc(v.text)}${v.pm ? ` ± ${v.pm}` : ""}</td></tr>` : ""; }).join("")}</tbody></table>`;
   if (r.small) return smallTable(G, cap);
   if (r.form === "shares") return shareTable(G, cap, data);
-  const vn = r.form === "dated" ? [r.x!] : r.y, by = data.cols.find((c) => c.name === r.by), groups = by?.levels ?? ["All"], rows: string[] = [];
+  if (r.form === "dated") return dateTable(G, cap, data);
+  const vn = r.y, by = data.cols.find((c) => c.name === r.by), groups = by?.levels ?? ["All"], rows: string[] = [];
   for (const n of vn) { const c = G.col(n); if (!c?.v || c.type === "date" || c.levels) continue; const v = G.val(n), f = (x: number, d = 0) => unit(number(x, (c.dp ?? 0) + d), c.unit); groups.forEach((name, k) => { const q = v.filter((x, i): x is number => x !== null && (!by || by.v![i] === k)); if (q.length) rows.push(`<tr><th scope="row">${esc(vn.length > 1 ? `${G.name(n)}, ${by ? G.called(name, r.by) : name}` : by ? G.called(name, r.by) : name)}</th><td>${number(q.length)}</td><td>${esc(f(median(q)))}</td><td>${esc(f(mean(q), 1))}</td><td>${esc(f(Math.min(...q)))}</td><td>${esc(f(Math.max(...q)))}</td></tr>`); }); }
   const facts = r.facts.map((f) => `<tr><th scope="row">${esc(factSaid(G, f, data))}</th><td colspan="5">${esc(f.text)}${f.of ? ` of ${number(f.of)}` : ""}</td></tr>`);
   return `<table>${cap}<thead><tr><th scope="col">Group</th><th scope="col">Rows</th><th scope="col">Median</th><th scope="col">Average</th><th scope="col">Smallest</th><th scope="col">Largest</th></tr></thead><tbody>${rows.join("")}${facts.join("")}</tbody></table>`;
 }
 
+/** A timeline is its dates: each event with its own, first to last. A long one says how many there are, and its ends. */
+function dateTable(G: Graph, cap: string, data: PlotData): string {
+  const r = G.r, c = G.col(r.x), v = c?.v ?? [], by = data.cols.find((q) => q.name === r.by), is = v.flatMap((d, i) => (d === null ? [] : [i])).sort((a, b) => v[a]! - v[b]! || a - b), show = dateShow(is.map((i) => v[i]!)), on = (i: number) => c?.say?.[i] || date(v[i]!, show), kind = (i: number) => { const k = by?.v?.[i]; return typeof k === "number" ? G.called(by!.levels?.[k] ?? "", r.by) : ""; };
+  const one = r.names.row ? r.names.row.charAt(0).toUpperCase() + r.names.row.slice(1) : "Row", row = (name: string, text: string) => `<tr><th scope="row">${esc(name)}</th><td>${esc(text)}</td></tr>`, lines = is.length <= 60 ? is.map((i, k) => row(G.label(i) || [kind(i), number(k + 1)].filter(Boolean).join(" "), on(i))) : [row(r.names.rows ?? "Rows", number(is.length)), row("First", on(is[0]!)), row("Last", on(is.at(-1)!))];
+  return `<table>${cap}<thead><tr><th scope="col">${esc(one)}</th><th scope="col">${esc(G.name(r.x) || "Date")}</th></tr></thead><tbody>${lines.join("")}${r.facts.map((f) => row(factSaid(G, f, data), `${f.text}${f.of ? ` of ${number(f.of)}` : ""}`)).join("")}</tbody></table>`;
+}
 /** A few rows are the numbers: each is printed, and a wide table keeps its own shape. */
 /** A finding's row in the hidden table, in words: what was worked out, of what, in which rows. */
 const KINDS: Record<string, string> = { rows: "Rows", count: "Rows", share: "Share", mean: "Average", median: "Median", p95: "95 in every 100 are under", min: "Smallest", max: "Largest", value: "Value", diff: "Difference", change: "Change", percent: "Change", ratio: "Times as many", link: "How closely the two move together, from \u22121 to 1", slope: "Slope", fit: "How well the straight line fits, from 0 to 1", past: "How far from the line", tail: "Rows past the line", top: "Rows among the largest" };

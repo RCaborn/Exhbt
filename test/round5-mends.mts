@@ -18,9 +18,9 @@ const small = (a: Partial<Ans> & Pick<Ans, "kind" | "measure" | "rows" | "title"
 /* ---------------- marks ---------------- */
 for (const [from, to] of [
   ["The baker's oven", "The baker\u2019s oven"], ['"Slow" loaves', "\u201cSlow\u201d loaves"], ["the bakers' loaves", "the bakers\u2019 loaves"], ["he said 'no' twice", "he said \u2018no\u2019 twice"], ["the '90s", "the \u201990s"], ["5-10 minutes", "5\u201310 minutes"], ["5-10mm", "5\u201310mm"],
-  ["2.5-3.5 kg", "2.5\u20133.5 kg"], ["2023-24", "2023\u201324"], ["1,200-1,500 a day", "1,200\u20131,500 a day"],
+  ["2.5-3.5 kg", "2.5\u20133.5 kg"], ["2023-24", "2023\u201324"], ["1,200-1,500 a day", "1,200\u20131,500 a day"], ["Safe limit -18 \u00b0C", "Safe limit \u221218 \u00b0C"], ["-5 to -3", "\u22125 to \u22123"], ["(-0.4)", "(\u22120.4)"],
 ] as const) is(`typeset: ${from}`, typeset(from) === to, typeset(from));
-for (const s of ["2023-10-04", "2023-10", "Batch 14-B", "01632 960-133", "07700-900-123", "run-3-4.csv", "plan 5-10.xlsx", "6'2\"", "12-4", "8-8", "-5 to -3", "A1-2-3", "", "well-known", "10-5pm and 3:10-4", "0-0", "constructor"]) is(`typeset leaves alone: ${s}`, typeset(s) === s || s === "10-5pm and 3:10-4", typeset(s));
+for (const s of ["2023-10-04", "2023-10", "Batch 14-B", "01632 960-133", "07700-900-123", "run-3-4.csv", "plan 5-10.xlsx", "6'2\"", "12-4", "8-8", "A1-2-3", "Site B -3b", "- 5", "x-5", "", "well-known", "10-5pm and 3:10-4", "0-0", "constructor"]) is(`typeset leaves alone: ${s}`, typeset(s) === s || s === "10-5pm and 3:10-4", typeset(s));
 is("typeset twice is the same as once", ["The baker's \"slow\" 5-10 loaves", "'90s", "it's 2023-24"].every((s) => typeset(typeset(s)) === typeset(s))); is("and it can't let a tag through", ['<b>"5-6"</b>', '<img src=x onerror="a()">', "'><script>", '&quot;"'].every((t) => !/[<>"]/.test(esc(t))), esc('<b>"5-6"</b>'));
 for (const s of ["'".repeat(4000), '"'.repeat(4000), "1-".repeat(4000), `${"a".repeat(3000)}'`, "' ".repeat(3000), '" '.repeat(3000)]) { const t = performance.now(); typeset(s); is(`typeset keeps its pace: ${s.slice(0, 4)}`, performance.now() - t < 250, `${Math.round(performance.now() - t)} ms`); }
 
