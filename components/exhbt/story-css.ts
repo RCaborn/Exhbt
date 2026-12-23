@@ -161,7 +161,6 @@ export const STORY_CSS = `
 .st .graph[data-line] .gx-plot{margin-top:9px;max-width:var(--st-paper,400px)}
 .st .st-also .st-d{padding:4px 0 0}.st .st-also ul:not(.gx-more ul){columns:2;column-gap:20px}.st .st-also ul:has(>li:only-child){columns:1!important}.st .st-also ul:not(.gx-more ul)>li{border:0;padding:2px 0;break-inside:avoid}
 .st .graph[data-line] :is(.gx-foot,.gx-each,.gx-says,.gx-more){font-size:12px;line-height:16px;margin-top:2px;padding-top:0;border:0}
-.st .st-also .graph .gx-box{columns:2;column-gap:20px}
 .st-why .st-d{padding-top:0}
 .st .graph[data-line] .gx-minis{margin-top:8px;max-width:var(--st-paper,400px)}
 .st .st-skills{margin-top:5px;font-size:12.5px}

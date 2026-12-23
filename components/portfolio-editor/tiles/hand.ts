@@ -257,6 +257,9 @@ function createHand(rt: Runtime) {
     // A copy of a canvas is blank until it is drawn on.
     const drawn = art.querySelectorAll("canvas");
     copy.querySelectorAll("canvas").forEach((c, i) => c.getContext("2d")?.drawImage(drawn[i]!, 0, 0));
+    // Its graph is drawn for four widths of wall and shows one: the other three would only slow the copy down.
+    const views = art.querySelectorAll<HTMLElement>(".hg-view");
+    copy.querySelectorAll(".hg-view").forEach((v, i) => views[i]!.offsetWidth || v.remove());
     for (const e of [copy, ...copy.querySelectorAll("[id]")]) e.removeAttribute("id");
     ghost.appendChild(copy);
     Object.assign(ghost.style, { width: `${r.width}px`, height: `${r.height}px`, transformOrigin: `${p.x - r.left}px ${p.y - r.top}px` });

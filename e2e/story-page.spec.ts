@@ -15,8 +15,9 @@ import { is } from "./graphs";
  * numbers in e2e/story-draw.spec.ts; here it is measured on the page. The page is drawn from what is stored, so the
  * switch for writing stories (EXHBT_STORY) can be on or off.
  *
- * GOLDEN=write writes the golden copies of the markup (GOLDEN=print prints them, packed, where a file can't be fetched back), with the graph engine's own drawing left out of them: it has golden
- * copies of its own, and its next round changes every one.
+ * GOLDEN=write writes the golden copies of the markup, and GOLDEN=print prints them, packed, where a file can't be
+ * fetched back. The graph engine's own drawing is left out of them: it has golden copies of its own, and its next round
+ * changes every one.
  */
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
