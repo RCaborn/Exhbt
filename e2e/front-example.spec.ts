@@ -139,7 +139,7 @@ test("with scripts off every look is a link that opens", async ({ browser, page,
     await still.goto("/demo");
     await looks(still).getByRole("link", { name: /^Night, / }).click();
     await expect(still).toHaveURL(/\?look=/);
-    await expect(alex(still)).toHaveAttribute("data-look", "night");
+    await expect(alex(still)).toHaveAttribute("data-theme", NEW_THEMES.find((t) => t.name === "Night")!.id);
   } finally {
     await context.close();
   }
