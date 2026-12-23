@@ -61,7 +61,7 @@ export default function HowToRead() {
       <div className="[background-image:var(--exhbt-finish-ground)]">
         <div className="mx-auto max-w-[76rem] px-4 pt-14 sm:px-8 lg:pt-20">
           <div className="max-w-2xl">
-            <h1 className="display">How to read an exhbt</h1>
+            <h1 className="display sm:whitespace-nowrap">How to read an exhbt</h1>
             <p className="mt-4 text-lg text-graphite">
               For hiring managers and careers staff. An exhbt is a graduate&rsquo;s online portfolio, a page of their
               projects at their own address. Projects come in a few layouts built from the same kinds of parts, and

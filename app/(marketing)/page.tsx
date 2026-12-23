@@ -141,7 +141,7 @@ export default async function Home() {
             {/* From lg the title runs the width in two lines at the larger opening size, with the paragraph and the
                 button in one row under it, so one line is plainly the loudest (decision 0033). Below lg nothing changes. */}
             <div className="grid gap-y-5 lg:gap-y-8">
-              <h1 id="hero" className="display display-hero max-w-[14ch] lg:max-w-none">
+              <h1 id="hero" className="display display-hero max-w-[8.8em] lg:max-w-none">
                 <span className="block">A website of your own</span>
                 <span className="mt-1 block sm:mt-3 lg:mt-0">built from your projects.</span>
               </h1>
@@ -336,7 +336,7 @@ export default async function Home() {
       {/* Closing band: the one mint band on the page, and the hero's action again (ink, where mint would vanish). */}
       <section aria-labelledby="close" className="bg-mint">
         <div className={`${WRAP} flex flex-col items-start gap-8 py-20 lg:flex-row lg:items-center lg:justify-between lg:py-24`}>
-          <Heading level={2} type="display-2" id="close" className="max-w-[16ch]">
+          <Heading level={2} type="display-2" id="close" className="max-w-[10.2em]">
             A website of your own.
           </Heading>
           <Button href={start.href} size="xl" variant="ink">

@@ -67,6 +67,8 @@ type Props = {
 
 /** The id of the hidden region in the roadmap's card that the ideas' wait speaks through (IdeasPending.tsx). */
 const IDEAS_SAID = "ideas-said";
+/** The id of the Projects view's heading, which keeps the focus from Try again until the ideas come (IdeasPending.tsx). */
+const IDEAS_HEADING = "ideas-heading";
 
 /** The roadmap as five short click-through screens. Each view is its own URL (?view=). */
 export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects, build, save, planIdeas = [], chosen, paymentsOpen = false }: Props) {
@@ -117,8 +119,7 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
 
           {/* The ideas' wait speaks through this hidden region, which it fills (IdeasPending.tsx). It's in the card on every
               view, so coming from the details gate, where the wait's box arrives already filled, it's in the page and empty
-              before the wait begins. Back or Forward from another page draws the card afresh with the box, and the region
-              then arrives holding the words. It comes last, so a reader going down the card meets it after the buttons. */}
+              before the wait begins. It comes last, so a reader going down the card meets it after the buttons. */}
           <p id={IDEAS_SAID} className="sr-only" aria-live="polite" aria-atomic="true" />
         </div>
       </div>
@@ -234,15 +235,15 @@ function Projects({
     return (
       <>
         <Context role={role} />
-        <h1 className="mt-2">Ideas to close your gaps</h1>
-        <IdeasPending id={id} initial={ideasStatus} region={IDEAS_SAID} />
+        <h1 id={IDEAS_HEADING} tabIndex={-1} className="mt-2">Ideas to close your gaps</h1>
+        <IdeasPending id={id} initial={ideasStatus} region={IDEAS_SAID} heading={IDEAS_HEADING} />
       </>
     );
   }
   return (
     <>
       <Context role={role} />
-      <h1 className="mt-2">{done ? "Your plan" : "Ideas to close your gaps"}</h1>
+      <h1 id={IDEAS_HEADING} tabIndex={-1} className="mt-2">{done ? "Your plan" : "Ideas to close your gaps"}</h1>
       {!done && <p className="mt-3 text-graphite">Swap any that don&rsquo;t fit, then keep your plan.</p>}
       {done ? (
         <ol aria-label="Your plan" className="mt-8 space-y-4">

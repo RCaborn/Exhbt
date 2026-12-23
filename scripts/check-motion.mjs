@@ -220,17 +220,17 @@ function parse(src, css) {
 /** A value that moves nothing: none, an empty string, null or undefined. */
 const STILL = /^\s*(?:(["'`])\s*\1|(?:["'`]\s*)?none\b|null\b|undefined\b)/;
 
-/** In a stylesheet, and in stylesheet text a script carries in a string. */
+/** In a stylesheet, and in stylesheet text a script carries in a string. CSS reads its own names in any case, so these do too. */
 const STYLE = [
-  { re: /(?<=[\s{;]|^)((?:transition|animation|scroll-timeline|view-timeline|timeline-scope)(?:-[a-z]+)*)\s*:/g, kind: (m) => m[1], still: true },
-  { re: /@keyframes\s+([\w-]+)/g, kind: (m) => `@keyframes ${m[1]}` },
-  { re: /(?<=[\s{;]|^)(view-transition-(?:name|class))\s*:/g, kind: (m) => m[1], still: true },
-  { re: /::view-transition(?:-[a-z-]+)?/g, kind: (m) => m[0] },
+  { re: /(?<=[\s{;]|^)((?:transition|animation|scroll-timeline|view-timeline|timeline-scope)(?:-[a-z]+)*)\s*:/gi, kind: (m) => m[1].toLowerCase(), still: true },
+  { re: /@keyframes\s+([\w-]+)/gi, kind: (m) => `@keyframes ${m[1]}` },
+  { re: /(?<=[\s{;]|^)(view-transition-(?:name|class))\s*:/gi, kind: (m) => m[1].toLowerCase(), still: true },
+  { re: /::view-transition(?:-[a-z-]+)?/gi, kind: (m) => m[0].toLowerCase() },
   // A view transition between pages (`@view-transition { navigation: auto }`).
-  { re: /@view-transition\b/g, kind: () => "@view-transition" },
-  // An entrance's start style: where a transition starts from as an element appears. CSS ignores an at-rule name's case.
+  { re: /@view-transition\b/gi, kind: () => "@view-transition" },
+  // An entrance's start style: where a transition starts from as an element appears.
   { re: /@starting-style\b/gi, kind: () => "@starting-style" },
-  { re: /(?<=[\s{;]|^)scroll-behavior\s*:\s*smooth\b/g, kind: () => "scroll-behavior: smooth" },
+  { re: /(?<=[\s{;]|^)scroll-behavior\s*:\s*smooth\b/gi, kind: () => "scroll-behavior: smooth" },
 ];
 
 /** In script. `text: true` reads the strings as well (the match itself must start outside one). */

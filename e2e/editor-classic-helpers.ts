@@ -96,7 +96,22 @@ export type Plan = "free" | "premium" | "max";
 export async function keepClassic(page: Page) {
   const res = await page.request.get("/dev/editor?kind=classic");
   expect(await res.json()).toEqual({ editor: "classic" });
+  await noteSaving(page);
 }
+
+type Noting = Window & { __saidSaving?: boolean };
+
+/**
+ * From the next page on, notes in the page itself when the status says "Saving…" (waitForSave reads the note and clears it). A save
+ * can take a few milliseconds on a finished build, less than the gap between two of a test's own looks at the page.
+ */
+export const noteSaving = (page: Page) =>
+  page.context().addInitScript((word) => {
+    const says = (n: Node) => n.textContent === word;
+    new MutationObserver((changes) => {
+      if (changes.some((c) => (c.type === "characterData" ? says(c.target) : [...c.addedNodes].some(says)))) (window as Noting).__saidSaving = true;
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  }, SEL.saving);
 
 /** Makes a dev user with a username on a plan and no exhbts, signs in as them and waits for the "Your exhbts" list. */
 export async function signInAs(page: Page, username: string, plan: Plan = "premium") {
@@ -196,10 +211,11 @@ export async function fillValid(page: Page, title: string) {
   await fillFindings(page, ["Waits fell from 11 to 4 minutes.", "Sales held steady."]);
 }
 
-/** Waits for the autosave after the last change: "Saving…" must appear, then "Saved". Pass `mustSeeSaving: false` to wait for "Saved" only. */
+/** Waits for the autosave after the last change: the status must have said "Saving…" since the last save waited for (noteSaving), and say "Saved". Pass `mustSeeSaving: false` to wait for "Saved" only. */
 export async function waitForSave(page: Page, opts: { mustSeeSaving?: boolean } = {}) {
-  if (opts.mustSeeSaving !== false) await expect(page.getByText(SEL.saving)).toBeVisible();
+  if (opts.mustSeeSaving !== false) await expect.poll(() => page.evaluate(() => (window as Noting).__saidSaving === true), "the status has said Saving…").toBe(true);
   await expect(page.getByText(SEL.saved, { exact: true })).toBeVisible();
+  await page.evaluate(() => void ((window as Noting).__saidSaving = false));
 }
 
 /** Waits for "Saved" without requiring "Saving…" to have shown (the save may already have landed). */
