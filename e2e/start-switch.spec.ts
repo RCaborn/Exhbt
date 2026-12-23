@@ -143,7 +143,8 @@ test.describe("what each place changes", () => {
     const back = async (next: string) => new URL((await page.request.get(`/auth/callback?${new URLSearchParams({ next })}`, { maxRedirects: 0 })).headers().location!, "http://localhost");
     await say(page, "quiet");
     const failed = await back(from);
-    expect(failed.pathname + failed.search).toBe(`${from}&error=google`);
+    // Nobody has signed in, so whose the answers are doesn't come into it.
+    expect(failed.pathname + failed.search).toBe("/build?step=make&error=google");
     expect((await back("/portfolio")).pathname).toBe("/login");
     expect((await back("/buildings")).pathname).toBe("/login");
     await say(page, "off");

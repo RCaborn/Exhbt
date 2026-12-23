@@ -110,7 +110,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
         const res = await fetch(`/api/build/state?build=${encodeURIComponent(build.id)}`, { cache: "no-store", signal: AbortSignal.timeout(PATIENCE.quick) });
         const said = (await res.json().catch(() => null)) as { id?: string } | null;
         // Somebody else has signed in to this browser since this page was opened. Nothing of theirs goes on that account.
-        if (said?.id && stage.known.account && said.id !== stage.known.account.id) return stage.restart();
+        if (said?.id && stage.known.account && said.id !== stage.known.account.id) return void stage.restart();
         stage.dispatch(askAnswer(res.status, said, Date.now()));
       } catch {
         offline();
@@ -217,7 +217,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
         stage.dispatch(a);
       } catch {
         // It may have been written and only the answer lost, so the server is asked before anything is said.
-        stage.dispatch({ do: "lost" });
+        stage.dispatch({ do: "lost", offline: !navigator.onLine });
         if (!navigator.onLine) offline();
       }
       const { trouble } = get();

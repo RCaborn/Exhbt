@@ -457,6 +457,9 @@ test.describe("The build, no browser", () => {
     expect(nextJob(s)).toEqual({ job: "draft" });
     s = run(s, { do: "drafting", at: AT }, { do: "lost" }, asks(IN));
     expect(s.trouble?.kind).toBe("again");
+    // Cut off while it was out: nobody failed, so once they are back it is asked for again without a word.
+    for (let i = 0; i < 3; i++) s = run({ ...drafting(), trouble: null }, { do: "lost", offline: true }, { do: "trouble", trouble: { kind: "offline" } }, asks(IN));
+    expect([s.trouble, nextJob(s)]).toEqual([null, { job: "draft" }]);
   });
 
   test("the AI fails: Try again asks first and sends the same id. After a second failure the files are taken back and stored again next time", () => {

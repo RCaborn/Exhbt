@@ -24,7 +24,7 @@ async function walk(page: Page, link: string) {
   await open(page);
   await page.locator("#start-name").fill("Alex McNeil");
   await go(page).click();
-  await expect(heading(page, /heading/)).toBeVisible();
+  await expect(heading(page, "Where are you heading?")).toBeVisible();
   await page.locator("[data-choice=heading-data]").click();
   await go(page).click();
   await expect(heading(page, "What are you studying?")).toBeVisible();
@@ -63,6 +63,8 @@ for (const [on, viewport] of SIZES)
       await page.setViewportSize(viewport);
       await page.emulateMedia({ reducedMotion });
       const heard = listen(page);
+      // Slow enough to see the numbers in their file marked while it is written.
+      await page.route("**/api/exhbts/draft", (route) => route.continue({ postData: JSON.stringify({ ...(route.request().postDataJSON() as object), notes: "stand-in: slow" }) }));
       const link = uniqueLink("walk");
       await walk(page, link);
       // The numbers are marked as the build opens, on both.

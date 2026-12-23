@@ -292,7 +292,7 @@ test.describe("coming back", () => {
   test("answers that were here before somebody signed in are asked about, and nothing is put on their account until they say", async ({ page }) => {
     const link = uniqueLink("al");
     const wrote: string[] = [];
-    page.on("request", (r) => r.method() !== "GET" && wrote.push(new URL(r.url()).pathname));
+    page.on("request", (r) => r.method() !== "GET" && !r.url().endsWith("/api/pv") && wrote.push(new URL(r.url()).pathname));
     // Signed in the ordinary way, and in with somebody else's link. Neither says whose the answers are.
     for (const to of ["/build", "/build?step=make", `/build?step=make&for=${crypto.randomUUID()}`]) {
       await put(page, answersWith(link), { owner: null });

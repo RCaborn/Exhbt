@@ -258,10 +258,10 @@ function Sent({ s, look, stage }: ScreenProps) {
   );
 }
 
-function Elsewhere({ stage }: ScreenProps) {
+function Elsewhere({ look, stage }: ScreenProps) {
   return (
     <Panel glass="solid" q={"You\u2019re signed in"} go="Start here" onNext={() => stage.dispatch({ do: "aside", aside: null })}>
-      <p className="start-hint">Your answers and file are in the tab you started in. Go back to it, or start here.</p>
+      <p className="start-hint">Your answers and file {look.holds ? "stayed in the browser" : "are in the tab"} you started in. Go back to it, or start here.</p>
     </Panel>
   );
 }

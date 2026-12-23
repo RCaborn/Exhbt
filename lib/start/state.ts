@@ -360,7 +360,7 @@ export type StartAction =
   | { do: "drafting"; at: number }
   | { do: "drafted"; project: StartProject; home: HomeProject }
   | { do: "not-drafted"; trouble: Trouble }
-  | { do: "lost" }
+  | { do: "lost"; offline?: boolean }
   | { do: "writing" }
   | { do: "home"; home: HomeProject | null }
   | { do: "figured"; placed: boolean; page?: number }
@@ -491,9 +491,10 @@ export function startReducer(s: StartState, a: StartAction): StartState {
       const failures = s.failures + 1;
       return build({ sentAt: null }, { sentHere: false, failures, trouble: { ...a.trouble, kind: failures > 1 ? "again" : "draft" } });
     }
-    // The answer never came, so the server is asked what became of it. `sentAt` stays: a project may have been made.
+    // The answer never came, so the server is asked what became of it. `sentAt` stays: a project may have been made. A
+    // connection that dropped is no failure of ours or theirs: it says "We'll carry on when you're back", and does.
     case "lost":
-      return { ...s, sentHere: false, failures: s.failures + 1 };
+      return { ...s, sentHere: false, failures: s.failures + (a.offline ? 0 : 1) };
     case "writing":
       return { ...s, sentHere: false };
     case "home":

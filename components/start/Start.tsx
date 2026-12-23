@@ -51,6 +51,8 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
   const live = useRef<HTMLDivElement>(null);
   const page = useRef<PageHandle>(null);
   const toast = useRef<Toast | null>(null);
+  /** Said before the toasts were here. */
+  const unsaid = useRef<string[]>([]);
   const goTo = useRef(router);
   useEffect(() => {
     goTo.current = router;
@@ -163,7 +165,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
         show(s, true);
       },
       say,
-      toast: (line) => toast.current?.(line),
+      toast: (line) => (toast.current ? toast.current(line) : void unsaid.current.push(line)),
       later: store.later,
       flush: store.flush,
       burst: (from) => page.current?.from(from),
@@ -203,8 +205,14 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
         store.look({ ready: false });
         location.assign(href);
       },
-      restart() {
+      async restart(leaving) {
         store.look({ ready: false });
+        // The tab that logs out clears the browser first and tells the server after, so the server is asked until it knows.
+        for (let i = 0; leaving && i < 15; i++) {
+          await new Promise((r) => setTimeout(r, 400));
+          const said = await fetch("/api/build/state", { cache: "no-store" }).catch(() => null);
+          if (said?.status === 401 || (said?.ok && ((await said.json().catch(() => null)) as { id?: string } | null)?.id !== known.account?.id)) break;
+        }
         location.replace(location.pathname);
       },
     };
@@ -278,7 +286,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       if (new URLSearchParams(location.search).get("step") !== to) rename(to);
     };
     const hidden = () => document.visibilityState === "hidden" && write();
-    const stop = stage.keep.watch({ moved: () => stage.store.dispatch({ do: "aside", aside: "moved" }), cleared: again, out: stage.restart });
+    const stop = stage.keep.watch({ moved: () => stage.store.dispatch({ do: "aside", aside: "moved" }), cleared: again, out: () => void stage.restart(true) });
     let told = false;
     const offline = () => {
       if (told) return;
@@ -422,7 +430,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       </Sheet>
       <StartPage stage={stage} handle={page} moves={moves} />
       <div ref={live} aria-live="polite" className="sr-only" />
-      {rest && <rest.Toasts hold={toast} />}
+      {rest && <rest.Toasts hold={toast} unsaid={unsaid} />}
     </main>
   );
 }

@@ -50,7 +50,7 @@ export type Stage = {
   /** Goes to another page. The answers are written first, or with `kept` false they are cleared. */
   leave: (href: string, kept?: boolean) => void;
   /** Somebody else is signed in now, or nobody is: the page is asked for again, and this tab writes nothing more. */
-  restart: () => void;
+  restart: (leaving?: boolean) => void;
 };
 
 /** Said wherever a press needs the network and there is none. */

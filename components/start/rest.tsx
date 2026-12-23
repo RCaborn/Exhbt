@@ -26,18 +26,20 @@ export const SCREENS: Record<Exclude<Screen, "name" | "saving" | "leave">, Compo
 };
 
 export type Toast = (line: string) => void;
-/** At the foot a toast would lie on the sheet's button, so here they come in at the top, over the page. `hold` is given how to say one. */
-export function Toasts({ hold }: { hold: RefObject<Toast | null> }) {
+type Holds = { hold: RefObject<Toast | null>; unsaid: RefObject<string[]> };
+/** At the foot a toast would lie on the sheet's button, so here they come in at the top, over the page. `hold` is given how to say one, and what was said before then is said first. */
+export function Toasts(props: Holds) {
   return (
     <ToastViewport position="topStart">
-      <Say hold={hold} />
+      <Say {...props} />
     </ToastViewport>
   );
 }
-function Say({ hold }: { hold: RefObject<Toast | null> }) {
+function Say({ hold, unsaid }: Holds) {
   const show = useToast();
   useEffect(() => {
     hold.current = (line) => void show({ body: <Whole>{line}</Whole> });
+    for (const line of unsaid.current.splice(0)) hold.current(line);
   });
   return null;
 }
