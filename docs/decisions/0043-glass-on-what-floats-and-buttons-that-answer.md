@@ -45,7 +45,7 @@ Three choices the brief left open:
 ## The public pages
 
 - **The top bar stays in view.** Drawn both ways over Home's hero, the pill looked better than the full-width bar: the page passes on every side of it, so it reads as floating. The full-width bar read as a white band across the headline. Under 64rem the bar runs edge to edge.
-- **A press on a stuck bar doesn't move the page.** The page keeps room clear under a bar for what the keyboard reaches. The bar's own controls are left out of that, or the browser scrolls up as soon as one has the focus. Safari ignores a scroll margin there, so the room itself goes while the focus is in the bar.
+- **A press on a stuck bar doesn't move the page.** The page keeps room clear under a bar for what the keyboard reaches. The bar's own controls are left out of that, or the browser scrolls up as soon as one has the focus. Their scroll margin is a pair, -7rem and 7rem, which moves the box and keeps its size. With the first alone the box had less than no height, and Safari scrolled the page to find it.
 - **The looks float over Home's picture.** The dock never rises above the example person's headline, so it doesn't cover their name. With the private preview line on, a phone shows only its top edge until the first scroll.
 - **The same dock points to a part** where the picture and its list are stacked.
 - **The chip on a person's picture** is glass by its own class name, `xp-zoom-chip`. The golden copies hold its markup, so it takes no new class. About 35 pixels at its corners differ from the solid chip, from the blur's own layer. They can't be seen.
