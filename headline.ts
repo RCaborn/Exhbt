@@ -1,6 +1,7 @@
 import { twoLines, UNSAID } from "./check";
 import { wordCount } from "./choose";
 import { denied, othersOf } from "./denies";
+import { elsewhere } from "./elsewhere";
 import { cap, laid, list, low, type Spot } from "./laid";
 import { named } from "./leftout";
 import { measured } from "./measure";
@@ -30,6 +31,7 @@ export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? 
   // With nobody to compare with, "made" becomes "after".
   if (paper && uncompared(paper.m)) { const c = claimsCause(t); if (c) { const q = softened(t, paper.text); if (!q) return no(`"${c}" claims a cause, and the write-up compares it with nothing`, `The write-up can't say what caused this, and your title says "${c}". Say only what was seen.`); notes.push(`title: "${c}" is said as what came after, since the write-up compares it with nothing`); t = q; } }
   const gone = named(t, missing(p), [...p.rows.map((r) => r.name), ...p.across.map((a) => a.name), p.measure]); if (gone.length) return no(`it names ${list(gone)}, which isn't on the graph`, `Your title names ${list(gone)}, which isn't in rows.`);
+  const away = elsewhere(p, t, paper); if (away) return no(away.why, away.ask);
   let fault: Fault | undefined;
   for (let k = 0; k < 2; k++) {
     const tied = slots.tie(t), bad = tied.bad.length ? typedBad(tied.bad) : null, why = bad ?? denied(p, t, { others }), size = wordCount(t), long = size > PLOT_LIMITS.titleWords && !(size <= PLOT_LIMITS.titleMost && twoLines(t));
