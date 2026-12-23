@@ -63,6 +63,8 @@ for (const t of NEW_THEMES) {
         return [".xp-title", "[data-result]", "[data-part=graph]", ".xp-aside"].map(top);
       });
     await expect(page.locator("[data-result] .xp-result-number")).toHaveText(/\d/);
+    // The summary doesn't say this number, so the page says what it counts, in the graph's words.
+    await expect(page.locator("[data-result] .xp-result-counts")).toHaveText("Simulated markets ending in cooperation: No access fee");
     const [graph, column] = await page.evaluate(() => ["[data-found] [data-part=graph]", ".xp-aside + div"].map((s) => document.querySelector(s)!.getBoundingClientRect().width));
     expect(graph).toBeCloseTo(column!, 0);
     await page.setViewportSize({ width: 390, height: 844 });
