@@ -7,6 +7,7 @@ import { getCurrentUser, type SessionUser } from "@/lib/auth";
 import { countFromConnection, giveBack } from "@/lib/connection-limit";
 import { editorKind } from "@/lib/editor-kind-server";
 import { saveAiVersion, saveDraftSource } from "@/lib/draft-tools";
+import { signedFileUrl } from "@/lib/files";
 import { draftVerdict } from "@/lib/drafting";
 import { aiVersionOf } from "@/lib/exhbt/draft-blocks";
 import { safeHref } from "@/lib/exhbt/blocks";
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
       const said = startDraft(made.id, made.doc, made.formatReason);
       // By now the picture picked from their file may be its figure, and the page that asks again has to draw it.
       const { figure } = said.home;
-      return NextResponse.json(figure.kind === "image" ? { ...said, home: { ...said.home, imageUrl: await signedFileUrl(figure.fileId, userId) } } : said);
+      return NextResponse.json(figure.kind === "image" ? { ...said, home: { ...said.home, imageUrl: await signedFileUrl(figure.fileId, user.id) } } : said);
     }
     return await draft(parsed.data, user, buildId);
   } finally {

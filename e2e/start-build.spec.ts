@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { cleanStart, newStart, startReducer, whoOf, type KeptStart, type StartAction } from "../lib/start/state";
 import type { StartState } from "../lib/start-types";
+import { priceEach } from "../lib/entitlements";
 import { makePdf } from "./doc-fixtures";
 import { uniqueEmail } from "./helpers";
 import { axe, connection, fits, go, heading, kept, open, openOn, PHONE, problem, ready, SIZES, switchOn, uniqueLink, wall } from "./start";
@@ -73,6 +74,9 @@ for (const [on, viewport] of SIZES) {
     test("from a file to a finished page, saying only what happened", async ({ page }) => {
       const asked = await standIn(page, () => "stand-in: slow");
       const link = uniqueLink("whole");
+      // Payments are open on one and closed, as on the site today, on the other.
+      const closed = viewport !== PHONE;
+      if (closed) await page.request.get("/dev/payments?state=closed", { maxRedirects: 0 });
       await begin(page, { link });
       const building = page.getByRole("heading", { name: "Building your exhbt" });
       await expect(building).toBeVisible();
@@ -104,9 +108,10 @@ for (const [on, viewport] of SIZES) {
       await axe(page, "what's next");
       await page.getByRole("button", { name: /Put it online/ }).click();
       await expect(page.getByRole("heading", { name: "Your exhbt is private on Free" })).toBeVisible();
-      await expect(page.getByText(`${link}.exhbt.co.uk once payments open. We’ll keep the link for you.`)).toBeVisible();
+      await expect(page.locator(".start-sheet")).toContainText(closed ? `${link}.exhbt.co.uk once payments open. We’ll keep the link for you.` : `Premium puts it online at ${link}.exhbt.co.uk, for ${priceEach("premium")}.`);
       await axe(page, "put it online");
-      await go(page).click();
+      if (closed) await go(page).click();
+      else await page.getByRole("button", { name: "Not now" }).click();
       await expect(page.getByText("Only you can see it for now.")).toBeVisible();
       // Escape folds it away, and the page can be used again.
       await page.keyboard.press("Escape");
@@ -118,7 +123,7 @@ for (const [on, viewport] of SIZES) {
       const title = await wall(page).locator(".start-below h2").first().textContent();
       await go(page).click();
       await go(page).click();
-      if (viewport !== PHONE) {
+      if (closed) {
         await expect.poll(() => kept(page).catch(() => "going"), { timeout: 60_000 }).toBeNull();
         return;
       }
@@ -284,7 +289,7 @@ test("a photo goes on their page from the finished screen", async ({ page }) => 
   await openOn(page, said("Alex McNeil", true));
   await chooseLink(page, uniqueLink("photo"));
   await expect(page.getByRole("button", { name: "Add a photo" })).toBeVisible({ timeout: 30_000 });
-  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC", "base64");
+  const png = await page.screenshot({ clip: { x: 0, y: 0, width: 80, height: 80 } });
   await page.locator("input[data-pick=photo]").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
   await expect(page.getByRole("button", { name: "Change your photo" })).toBeVisible({ timeout: 30_000 });
   await expect(wall(page).locator("[data-avatar] img, img[data-avatar]").first()).toBeVisible();

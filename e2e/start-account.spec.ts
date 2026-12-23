@@ -35,7 +35,7 @@ async function send(page: Page, to: string) {
 async function withGoogle(page: Page, back: (route: Route) => Promise<void>) {
   await page.route(/\/build(\?|$)/, async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    const res = await route.fetch();
+    const res = await route.fetch({ maxRetries: 3 });
     const body = (await res.text()).replaceAll('\\"google\\":false', '\\"google\\":true');
     await route.fulfill({ response: res, body });
   });

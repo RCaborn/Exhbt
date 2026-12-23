@@ -23,8 +23,9 @@ export async function readWords(file: File, tell: (pages: number, at: number) =>
   if (isPdf(file)) {
     try {
       [pages, numbers] = await numbersIn(file, tell);
-    } catch {
-      // A file that is locked, or not the PDF its name says: the reader below has the words for it.
+    } catch (e) {
+      // One that won't open at all is broken, or isn't the PDF its name says. The reader below has the words for a locked one.
+      if (e instanceof WontOpen) return { status: "error", error: "We couldn't open that file." };
     }
   }
   try {
@@ -40,12 +41,15 @@ export async function readWords(file: File, tell: (pages: number, at: number) =>
   }
 }
 
+class WontOpen extends Error {}
 type Item = { str: string; width: number; transform: number[] };
 
 /** The numbers on a PDF's first pages. */
 async function numbersIn(file: File, tell: (pages: number, at: number) => void): Promise<[number, NumberPage[]]> {
   const { getDocumentProxy } = await import("unpdf");
-  const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
+  const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer())).catch((e: Error) => {
+    throw /password/i.test(`${e.name} ${e.message}`) ? e : new WontOpen();
+  });
   try {
     const out: NumberPage[] = [];
     for (let i = 1; i <= Math.min(pdf.numPages, PAGES_MAX); i++) {

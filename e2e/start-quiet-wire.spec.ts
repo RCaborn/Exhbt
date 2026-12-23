@@ -81,7 +81,8 @@ test("before the account only the link and the visit are sent, and nothing they 
   expect(sent).toEqual([]);
 
   // What did go: names for a link, and the address they asked us to write to, once. Nothing else they said.
-  const all = decodeURIComponent(bodies.join("\n"));
+  // The made-up address has the time in it, so it is taken out before the numbers are looked for.
+  const all = decodeURIComponent(bodies.join("\n")).replaceAll(to, "their address");
   expect(all).toContain('"names":["');
   for (const theirs of ["Marmalade", "Leeds", "2024", SECRET, "212", "Zebedee Quillfeather"]) expect(all, theirs).not.toContain(theirs);
   expect(bodies.filter((b) => b.includes(to))).toHaveLength(1);

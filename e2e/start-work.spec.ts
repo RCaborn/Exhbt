@@ -154,7 +154,7 @@ test("a file that is no use says why, in its own row, and the good one goes on",
   await pick(page, text("Empty.txt", "   "));
   await expect(row(page, "Empty.txt")).toContainText("There are no words in this file.");
   await pick(page, { name: "Broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a pdf at all") });
-  await expect(row(page, "Broken.pdf")).toHaveAttribute("data-status", "bad");
+  await expect(row(page, "Broken.pdf")).toContainText("We couldn’t open this PDF. Export it again and add the new copy.");
   await pick(page, { name: "Essay.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: await makeDocx([WORDS, WORDS]) });
   await expect.poll(async () => (await kept(page))?.state.files.at(-1)?.status).toBe("ready");
   await expect(piece(page)).toHaveCount(1);
