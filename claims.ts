@@ -573,6 +573,8 @@ export function claim(m: Settled, said: string, at: At, facts: F[], saids: Said[
   const flat = nullWords(s), held = at && f ? still(m, at.v, f, s) : null; if (held) return held;
   if (at && flat && !(f && unmoved(m, at.v, f)) && !stood(m, at, s)) return "says nothing changed, and the rows differ";
   if (/\b(no (?:effect|impact|influence|bearing)|makes? no difference|made no difference)\b/i.test(s) && !/\bclear\b/i.test(s)) return "no effect found isn't proof of no effect";
+  // That most of them did it is settled by counting, so "most" isn't read again as the top of a scale.
+  if (!flat && /\bmost\b/i.test(s)) { const n = counted(m, s, at); if (n && /^most\b/i.test(n.text)) return n.ok ? claim(m, s.replace(n.text, n.text.replace(/^most (?:of )?/i, "")), at, facts, saids) : `"${n.text}" isn't what the rows count`; }
   const place = misplaced(m, s, at, facts, saids) ?? afterThat(m, s, at, facts); if (place) return place;
   const end = flat ? null : ended(m, s, at); if (end) return end; const often = flat ? null : oftenest(m, s, at); if (often) return often; const pairs = flat ? null : pairSays(m, s, at); if (pairs) return pairs === true ? null : pairs; const many = flat ? null : moreOf(m, s, at); if (many) return many === true ? null : many;
   const typed = typedRun(s); if (typed) return typed;

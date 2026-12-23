@@ -180,15 +180,24 @@ export const nullWords = (t: string) => NULL.test(t) || /\b(no|little|hardly any
 /* ---------------- aims ---------------- */
 
 const LEAST = "(?:smallest|least|minimum) (?:\\w+ )?(?:change|difference|gap|effect|improvement|gain|shift)|tolerance";
-const AIM = new RegExp(`\\b(${LEAST}|design strength|target|limit|threshold|goal|pass mark|accepted|standard of|benchmark|guidelines?|minimum of|maximum of|at least|recommended|claimed|advertised)\\b`, "i");
+const RULE = "rule(?= (?:is|was|says|sets|allows|gives|states|of [\\d\\u00a3$\\u20ac]))|legal (?:limit|maximum|minimum)|safe level|cut-?off|ceiling|cap(?= (?:is|was|of))";
+const AIM = new RegExp(`\\b(${LEAST}|${RULE}|design strength|target|limit|threshold|goal|pass mark|accepted|standard of|benchmark|guidelines?|minimum of|maximum of|at least|recommended|claimed|advertised)\\b`, "i");
 /** A limit on how much a thing changes. It has a size and no side, and it only belongs on a graph of changes. */
-export const isLeast = (s: Said) => s.where.some((w) => new RegExp(`\\b(?:${LEAST})\\b[^.;]{0,40}?${s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(w.text));
+const MOVE = "change|difference|gap|shift|move|drop|fall|reduction|cut|decrease|rise|gain|increase|improvement|effect";
+const TRUST = /\b(?:trust|believe|count(?:s|ed)?|matters?|real|meaningful|worth|noise|chance|luck|treat(?:ed)?|call(?:ed)?|accept(?:ed)?|clear|reliabl[ey]|big enough|take (?:it )?seriously|notice(?:able|d)?)\b/i;
+/** "I trust a change of 4 or more", "a drop under 3 could be chance": how far a thing has to move before it counts, and which way when the word says. */
+export const trusted = (s: Said, w: Sentence): { way: 1 | -1 | 0 } | null => {
+  if (!TRUST.test(w.text)) return null; const n = s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), m = new RegExp(`\\b(${MOVE})s?\\s(?:of |by )?(?:(?:at least|under|below|less than|smaller than|more than|over|above|bigger than|within)\\s)?${n}(?![\\d]|\\.\\d)([^.;,]{0,24})`, "i").exec(w.text); if (!m) return null;
+  if (!/\b(?:at least|under|below|less than|smaller than|more than|over|above|bigger than|within)\s\S+$/i.test(m[0].slice(0, m[0].length - m[2]!.length)) && !/\bor (?:more|less|over|under|bigger|smaller|above|below|higher|lower)\b/i.test(m[2]!)) return null;
+  return { way: /^(?:drop|fall|reduction|cut|decrease)$/i.test(m[1]!) ? -1 : /^(?:rise|gain|increase)$/i.test(m[1]!) ? 1 : 0 };
+};
+export const isLeast = (s: Said) => s.where.some((w) => trusted(s, w) || new RegExp(`\\b(?:${LEAST})\\b[^.;]{0,40}?${s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(w.text));
 /** A number the work is measured against: "a 28 day cube strength of 40 N/mm²", "the accepted 9.81". */
 export const isAim = (s: Said) => !!s.unit && s.unit !== "points" && s.unit !== "%" && aimed(s);
 /** The write-up says outright that this is the limit: "a target of 95%", "the 5% limit", "the limit is 6 m". A percentage, or a figure as small as 6, needs that said of it. */
-export const namedAim = (s: Said) => { const n = s.text.replace(/^[£$€]/, "").replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), w = "(?:target|limit|threshold|goal|pass mark|benchmark|guideline|standard|maximum|minimum)"; return s.where.some((q) => new RegExp(`\\b${w}\\b(?: \\w+){0,3} [£$€]?(?<![\\d.])${n}(?!\\d|[.,]\\d)|(?<![\\d.])${n} ?(?:%|per ?cent|[^\\s\\d,.;]{1,6}) (?:\\w+ )?${w}\\b`, "i").test(q.text)); };
+export const namedAim = (s: Said) => { const n = s.text.replace(/^[£$€]/, "").replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), w = "(?:target|limit|threshold|goal|pass mark|benchmark|guideline|standard|maximum|minimum|ceiling|cut-?off|cap|rule)"; return s.where.some((q) => new RegExp(`(?<!\\b(?:over|above|below|under|than|past|missed|met|beat|reached) (?:the |its |our |their )?)\\b${w}\\b(?: (?!at |with |by |in |on )\\w+){0,5} [£$€]?(?<![\\d.])${n}(?!\\d|[.,]\\d)|(?<![\\d.])${n} ?(?:%|per ?cent|[^\\s\\d,.;]{1,6}) (?:\\w+ )?${w}\\b`, "i").test(q.text)); };
 /** The same for a scale with no unit, "the safe limit of pH 4.6": only when the column's own name stands before the number. */
-export const isAimOf = (s: Said, col: string, unit?: string) => (unit === "%" ? s.unit === "%" && s.of === undefined && namedAim(s) && aimed(s) : unit ? s.unit === unit && isAim(s) : !s.unit && s.figs > 0 && s.where.some((w) => new RegExp(`\\b${col.replace(/[^\w ]/g, ".")}\\s+(?:of\\s+)?${s.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d.]*\\d)`, "i").test(w.text)) && aimed(s));
+export const isAimOf = (s: Said, col: string, unit?: string) => (isLeast(s) && !s.unit && unit && s.where.some((w) => trusted(s, w)) ? true : unit === "%" ? s.unit === "%" && s.of === undefined && namedAim(s) && aimed(s) : unit ? s.unit === unit && isAim(s) : !s.unit && s.figs > 0 && s.where.some((w) => new RegExp(`\\b${col.replace(/[^\w ]/g, ".")}\\s+(?:of\\s+)?${s.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d.]*\\d)`, "i").test(w.text)) && aimed(s));
 /** "28 kN the design asks for", "the standard allows 40 dB": a level set by something that isn't called a target. */
 const SETTER = "design|standard|code|brief|guidance|guideline|manual|specification|spec|rule|law|council|supplier|maker|recipe";
 const asked = (s: Said, w: Sentence): string | null => {
@@ -196,17 +205,17 @@ const asked = (s: Said, w: Sentence): string | null => {
   return m ? `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1).toLowerCase()} ${m[2]!.toLowerCase()}` : null;
 };
 const aimed = (s: Said) => s.role === "value" && s.where.some((w) => {
-  if (asked(s, w)) return true;
+  if (asked(s, w) || trusted(s, w)) return true;
   const n = s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), at = new RegExp(`(?<![\\d.])${n}(?![\\d]|\\.\\d)`);
   for (const m of w.text.matchAll(new RegExp(AIM.source, "gi"))) {
     // "5.2 over the design strength" measures against the aim. It isn't the aim.
-    if (/\b(over|above|below|under|than|past|from)\s+(the\s+|my\s+|its\s+)?$/i.test(w.text.slice(0, m.index))) { const next = w.text.slice(m.index + m[0].length, m.index + m[0].length + 14); if (!at.test(next)) continue; }
+    if (/\b(over|above|below|under|than|past|from)\s+(the\s+|my\s+|its\s+)?$/i.test(w.text.slice(0, m.index))) { const next = w.text.slice(m.index + m[0].length, m.index + m[0].length + 14); if (!at.test(next) || /^\s(?:at|with|by|on|in|when|because)\b/i.test(next)) continue; }
     const after = /change|difference|gap|effect|improve|gain|shift|tolerance/i.test(m[0]) ? w.text.slice(m.index + m[0].length, m.index + m[0].length + 40) : w.text.slice(m.index + m[0].length, m.index + m[0].length + 60).split(",")[0]!;
     if (at.test(after) || new RegExp(`(?<![\\d.])${n}\\s?\\S{0,8}\\s$`).test(w.text.slice(0, m.index))) return true;
   }
   return false;
 });
-export const aimName = (s: Said) => { for (const w of s.where) { const by = asked(s, w); if (by) return by; const m = AIM.exec(w.text); if (m) { const name = m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase(); return /^(Accepted|Expected|Required|True|Published|Target|Claimed|Advertised|Recommended)$/.test(name) && name !== "Target" ? `${name} value` : name; } } return "Aim"; };
+export const aimName = (s: Said) => { for (const w of s.where) { const by = asked(s, w); if (by) return by; if (trusted(s, w)) return "Smallest trusted change"; const m = AIM.exec(w.text); if (m) { const why = new RegExp(`^${LEAST}$`, "i").test(m[0]) && !/^tolerance$/i.test(m[0]) ? /^ (?:that |which |I |we )(?:(?:can|could|would) )?(?:counts?|matters?|trust(?:ed)?|be trusted|is worth \w+|means anything|is real)\b/i.exec(w.text.slice(m.index + m[0].length))?.[0] : undefined; if (why) return `Smallest change ${/trust/i.test(why) ? "trusted" : "that matters"}`; const name = m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase(); return /^(Accepted|Expected|Required|True|Published|Target|Claimed|Advertised|Recommended)$/.test(name) && name !== "Target" ? `${name} value` : name; } } return "Aim"; };
 
 /* ---------------- where the write-up cuts time ---------------- */
 
