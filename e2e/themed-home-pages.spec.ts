@@ -3,7 +3,7 @@ import type { APIRequestContext } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import { LONG_NAME, PORTFOLIO_PAGES, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { buildAhead } from "./helpers";
-import { expect, field, fresh, openEditor, seed, test, textbox, typeIn, waitSavedOnPage } from "./portfolio-editor";
+import { expect, field, fresh, openEditor, seed, settle, test, textbox, typeIn, waitSavedOnPage } from "./portfolio-editor";
 
 /*
  * A person's home page in each new theme, in a browser (decision 0047): the round picture, a name of any length in any
@@ -100,6 +100,8 @@ test.describe("A home page in a new theme", () => {
         await page.setViewportSize({ width: 1280, height: 844 });
         await page.goto(`/p/${person.username}`);
         const home = page.locator("[data-portfolio-home]");
+        // The name is fitted to the theme's own face, so it is measured in that face and not in the one drawn until it comes.
+        await settle(page);
         // The words are written once, with their spaces, however many lines they take.
         await expect(home.getByRole("heading", { level: 1 })).toHaveText(name);
         for (const width of [1280, 390, 320]) {
@@ -109,17 +111,16 @@ test.describe("A home page in a new theme", () => {
       }
     });
 
-  test("on paper the name and the opening project share a sheet, and eight projects take three, or four in Gallery", async ({ page }) => {
-    await ahead(page.request);
-    for (const t of NEW_THEMES) {
+  for (const t of NEW_THEMES)
+    test(`${t.id}: eight projects print on three sheets, or four in Gallery`, async ({ page }) => {
+      await ahead(page.request);
       const username = `thp${t.id.slice(0, 5)}${Math.random().toString(36).slice(2, 7)}`;
       expect((await page.request.get(`/dev/portfolio?username=${username}&plan=max&look=${t.id}&rich=1&count=8&photo=1`, { maxRedirects: 0 })).status()).toBe(307);
       await page.goto(`/p/${username}`);
       await page.evaluate(() => document.fonts.ready);
       const pdf = await page.pdf({ format: "A4", printBackground: true });
       expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length, t.id).toBeLessThanOrEqual(t.id === "gallery" ? 4 : 3);
-    }
-  });
+    });
 
   test("the button goes to the work, and a tile opens its project from anywhere on it", async ({ page }) => {
     await ahead(page.request);

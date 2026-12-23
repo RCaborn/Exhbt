@@ -76,7 +76,7 @@ The page keeps its parts and their order. A new theme adds a stylesheet (`compon
 
 Three things differ from decision 0022, in the new themes only, because the drawings Rory chose have them:
 
-- The project's number leads, in the theme's own dress, with the person's summary beside it. 0022 took the headline figure off the page. This one is found the way the home page finds it, and a project without one opens as before.
+- The project's number leads, in the theme's own dress, with the person's summary beside it. 0022 took the headline figure off the page. This one is found the way the home page finds it, and a project without one opens as before. Paper leaves it out, so that a full project keeps to one sheet.
 - What was found and its graph sit one above the other, so the graph has the whole column.
 - On a phone the page opens with the project. The person, the source and the skills come after the work.
 
