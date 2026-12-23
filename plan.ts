@@ -113,7 +113,7 @@ export type Copied = {
   rowIs: string;
   rowsAre: string;
   strong: string[];
-  limit?: { v: number; text: string; name: string; on: "values" | "across" };
+  limit?: { v: number; text: string; name: string; on: "values" | "across"; /** The number is in the source, and nothing there names it as a limit in words code knows: it is drawn only where the second look bears it out. */ loose?: true };
   title: string;
   note?: { text: string; on: string; at?: string };
   tested?: string;
@@ -190,6 +190,8 @@ export type Drawn = {
   questions: string[];
   /** The one of them the first publish waits for: the title says something that neither the rows nor the write-up bears out. */
   first?: string;
+  /** Words on the graph that nobody could bear out, or that were put right on the way: the page marks them when it asks whether the graph is right. */
+  marked?: string[];
   /** What failed on the way, in order. For the log and the eval; never on the page. */
   misses: { id: string; what: string }[];
 };

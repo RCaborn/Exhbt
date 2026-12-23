@@ -9,6 +9,7 @@ import { named } from "./leftout";
 import { measured } from "./measure";
 import { squash } from "./num";
 import { wordsOf } from "./alike";
+import type { Seen } from "./look5";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
 import { PLOT_LIMITS } from "./recipe";
@@ -27,7 +28,8 @@ type Titled = { title: string | null; /** What was done to it to make it true. *
 const LINK = /https?:|www\.|\]\(|<[a-z/]|[{}]/i;
 
 /** The title with its numbers tied. Null when code has to write its own, and `fault` whenever the model should be asked. */
-export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? othersOf(p, paper) : []): Titled {
+export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? othersOf(p, paper) : [], seen?: Seen): Titled {
+  if (seen) return titleSeen(p, slots, seen);
   const notes: string[] = [], no = (why: string, ask: string): Titled => ({ title: null, notes, fault: { why, ask } }); let t = squash(p.title).replace(/\.$/, "");
   if (!t) return no("there is none", "Give a title that says the finding."); if (LINK.test(t)) return no("it holds a link or markup", "Take the link out of your title.");
   if (/\?/.test(t) || wordCount(t) < 3) return no("it is a question or a label", "Your title is a question or a label. Say the finding in a sentence.");
@@ -56,6 +58,27 @@ export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? 
     const bare = k ? null : withoutNumber(t); if (!bare) return { title: null, notes, fault }; notes.push(`number left out of the title: ${why}`); t = bare;
   }
   return { title: null, notes, ...(fault ? { fault } : {}) };
+}
+/** A title the second look calls true may run this long: three lines on a phone, which beats code's own label for the graph. */
+const KEPT = 16;
+/** What a title has to be whatever it says: a sentence, short enough, with no link in it. `most` words are taken as they come; without it, a title over the usual length has to stand on two lines of a phone. */
+function shapeOf(t: string, most = 0): Fault | null {
+  if (!t) return { why: "there is none", ask: "Give a title that says the finding." }; if (LINK.test(t)) return { why: "it holds a link or markup", ask: "Take the link out of your title." };
+  if (/\?/.test(t) || wordCount(t) < 3) return { why: "it is a question or a label", ask: "Your title is a question or a label. Say the finding in a sentence." };
+  const size = wordCount(t); if (size > PLOT_LIMITS.titleWords && size > most && !(size <= PLOT_LIMITS.titleMost && twoLines(t)) || t.length > 130) return { why: `it is ${size} words`, ask: `Your title is ${size} words. Use at most ${PLOT_LIMITS.titleWords}.` }; return null;
+}
+/** What to ask the model about its title before the second look reads it: its shape, and words a reader wouldn't know. */
+export function shapeFault(p: Copied): Fault | null { const t = squash(p.title).replace(/\.$/, ""), stiff = UNSAID.exec(t)?.[0].trim(); return shapeOf(t) ?? (stiff ? { why: `"${stiff}" is a word nobody would say aloud`, ask: `Don't say "${stiff}" in your title.` } : null); }
+/**
+ * A title the second look has read. A true one stands. A false one gives way to the look's own mending of it, when that has
+ * the shape of a title and every number in it can be traced. Where the look couldn't tell, or code can't trace a number
+ * ("19 of the 24 areas", which is two rows added up), the title stands and the person is asked.
+ */
+function titleSeen(p: Copied, slots: Slots, seen: Seen): Titled {
+  const notes: string[] = [], was = squash(p.title).replace(/\.$/, ""), t = seen.answer === "false" ? squash(seen.better).replace(/\.$/, "") : was, bent = shapeOf(t, KEPT);
+  if (bent) return { title: null, notes, fault: seen.answer === "false" ? { why: seen.wrong || "the second look says it isn't true", ask: "" } : bent };
+  const tied = slots.tie(t); if (seen.answer === "false") { if (tied.bad.length) return { title: null, notes, fault: { why: `${seen.wrong || "the second look says it isn't true"}, and ${typedBad(tied.bad)} in what it says instead`, ask: "" } }; notes.push(`title put right: ${seen.wrong || was}`); }
+  const loose = tied.bad.map((b) => b.text); return { title: cap(tied.text), notes, ...(seen.answer === "unsure" || loose.length ? { asks: `Is this right: \u201c${cap(t)}\u201d?` } : {}) };
 }
 /** "Two of them, Rex and Nell, are deaf. I tested them anyway, but I left them out of the results": a row the write-up says it left out. */
 function setAside(name: string, paper?: Paper): boolean {
@@ -87,19 +110,19 @@ export function spotOf(p: Copied): Spot | null {
 }
 type Said = { text?: string; miss?: string };
 /** The note with its numbers tied, when it is true of its point. */
-export function noted(p: Copied, slots: Slots, others: string[], paper?: Paper): Said {
-  if (!p.note?.text) return {}; const t = squash(p.note.text).replace(/\.$/, ""), no = (why: string): Said => ({ miss: `note: ${why}` }), size = wordCount(t); if (LINK.test(t)) return no("it holds a link or markup"); if (size > PLOT_LIMITS.noteWords) return no(`it is ${size} words`); if (UNSAID.test(t)) return no("it says a word nobody would say aloud");
+export function noted(p: Copied, slots: Slots, others: string[], paper?: Paper, seen?: Seen): Said {
+  if (!p.note?.text) return {}; const t = squash(p.note.text).replace(/\.$/, ""), no = (why: string): Said => ({ miss: `note: ${why}` }), size = wordCount(t); if (LINK.test(t)) return no("it holds a link or markup"); if (size > PLOT_LIMITS.noteWords) return no(`it is ${size} words`); if (seen && seen.answer !== "true") return no(seen.wrong || "the second look couldn't bear it out"); if (UNSAID.test(t)) return no("it says a word nobody would say aloud");
   // "Rose from 1.4% to 3.2%", between a 1.4% and a 3.2%: it says again what the picture says.
   const row = p.rows.find((r) => r.name === p.note!.on) ?? (p.rows.length === 1 ? p.rows[0] : undefined), here = [...t.matchAll(/[\d,]*\.?\d+/g)].map((m) => Number(m[0].replace(/,/g, "")));
   if (p.kind === "pairs" && row && here.length > 1 && here.every((n) => row.cells.some((c) => c && Math.abs(Math.abs(c.v) - n) < 1e-9)) && !t.replace(/[\d,.]+/g, " ").replace(/\b(?:rose|fell|grew|went|dropped|climbed|increased|decreased|risen|fallen|up|down|from|to|by|at|the|and|then|it)\b/gi, " ").replace(p.unit ?? "%", " ").replace(/[^A-Za-z]/g, "").replace(/^(?:s|m|g|p|kg|cm|mm|ms|min|hours|minutes|seconds|percent)+$/i, "")) return no("it only says again the two numbers beside it");
-  const at = spotOf(p); if (!at) return no("it isn't about a point on the graph"); const on = { i: at.i, ...(p.across.length && p.note.at !== undefined ? { j: at.j } : {}), others }, why = denied(p, t, on); if (why) return no(why); const un = paper ? noteUnproved(p, t, paper, on) : null; if (un) return no(`nothing bears out "${un}"`);
+  const at = spotOf(p); if (!at) return no("it isn't about a point on the graph"); if (seen) { const tied = slots.tie(t, { at }); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) }; } const on = { i: at.i, ...(p.across.length && p.note.at !== undefined ? { j: at.j } : {}), others }, why = denied(p, t, on); if (why) return no(why); const un = paper ? noteUnproved(p, t, paper, on) : null; if (un) return no(`nothing bears out "${un}"`);
   const tied = slots.tie(t, { at }); if (!tied.bad.length) return { text: cap(tied.text) }; const bad = typedBad(tied.bad), bare = withoutNumber(t), again = bare && !denied(p, bare, on) ? slots.tie(bare, { at }) : null; return again && !again.bad.length ? { text: cap(again.text), miss: `number left out of the note: ${bad}` } : no(bad);
 }
 /** The line on how it was tested, cut at a comma when it is too long. */
-export function testedLine(p: Copied, slots: Slots, paper?: Paper): Said {
-  if (!p.tested) return {}; let t = squash(p.tested).replace(/\.$/, ""); const no = (why: string): Said => ({ miss: `tested: ${why}` }), fits = (s: string) => wordCount(s) <= PLOT_LIMITS.testedWords; if (LINK.test(t)) return no("it holds a link or markup");
+export function testedLine(p: Copied, slots: Slots, paper?: Paper, seen?: Seen): Said {
+  if (!p.tested) return {}; let t = squash(seen?.answer === "false" ? seen.better : p.tested).replace(/\.$/, ""); if (seen && (seen.answer === "unsure" || !t)) return { miss: `tested: ${seen.wrong || "the second look couldn't bear it out"}` }; const no = (why: string): Said => ({ miss: `tested: ${why}` }), fits = (s: string) => wordCount(s) <= PLOT_LIMITS.testedWords; if (LINK.test(t)) return no("it holds a link or markup");
   if (!fits(t)) { const cut = [...t.matchAll(/[,;]\s/g)].map((m) => t.slice(0, m.index)).filter((s) => fits(s) && wordCount(s) > 3).at(-1); if (!cut) return no(`it is ${wordCount(t)} words`); t = cut; }
-  const un = paper ? testUnproved(p, t, paper) : null; if (un) return no(`the write-up doesn't say "${un}"`);
+  const un = paper && !seen ? testUnproved(p, t, paper) : null; if (un) return no(`the write-up doesn't say "${un}"`);
   const tied = slots.apart(t); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
 }
 

@@ -1,6 +1,6 @@
 import { Names, speaksOf } from "./alike";
-import { titleFault } from "./headline";
-import { headingAlong, headingOf, limitThere, otherUnit, telling, unitThere, unknownName } from "./held";
+import { shapeFault, titleFault } from "./headline";
+import { headingAlong, headingOf, limitThere, otherUnit, telling, UNCALLED, unitThere, unknownName } from "./held";
 import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
@@ -64,7 +64,7 @@ export function copied(raw: unknown, paper: Paper): Read {
   const misses: Miss[] = [], miss = (id: Miss["id"], what: string) => { if (!misses.some((m) => m.id === id && m.what === what)) misses.push({ id, what }); }, ask: Ask = { numbers: [], names: [], title: [], left: [] }, unsettled: Doubt = { differs: [], names: [], unheard: [] };
   const done = (plan: Copied | null): Read => {
     // The title is held against the rows as they now stand. With most of them missing, it can't be.
-    const fault = plan && !ask.title.length && !ask.left.length && !ask.shape ? titleFault(plan, paper) ?? promised(plan, paper) : null; if (fault) { ask.words = fault.ask; miss("title", `The title doesn't fit the graph: ${fault.why}.`); }
+    const fault = plan && !ask.title.length && !ask.left.length && !ask.shape ? (paper.looks ? shapeFault(plan) : titleFault(plan, paper) ?? promised(plan, paper)) : null; if (fault) { ask.words = fault.ask; miss("title", `The title doesn't fit the graph: ${fault.why}.`); }
     return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words || ask.measure ? { ask } : {}), ...(unsettled.differs.length || unsettled.names.length || unsettled.unheard.length || unsettled.ours ? { doubt: unsettled } : {}) };
   };
   const a = mend(raw); if (!a) { miss("shape", "The answer can't be read."); ask.shape = "empty"; return done(null); }
@@ -256,8 +256,8 @@ function limitIn(a: Answer, paper: Paper, m: { unit?: string; tail?: string }, a
   const fits = (u?: string) => !w.unit || !u ? null : unitFactor(w.unit, u) !== null || normaliseUnit(w.unit) === normaliseUnit(u), l = cells.flat().filter((c): c is Cell => !!c).map((c) => c.v), lo = Math.min(...l), hi = Math.max(...l), span = hi - lo || Math.abs(hi) || 1;
   let on = a.limit.on || "values"; if (kind !== "lines" && kind !== "cloud") on = "values"; else if (!a.limit.on) on = fits(along?.unit) && !fits(m.unit) || w.v < lo - span * 1.2 || w.v > hi + span * 1.2 ? "across" : "values";
   const unit = on === "across" ? along?.unit : m.unit; if (fits(unit) === false) { miss("limit", `The limit ${w.text} ${w.unit} isn't in the unit of the ${on === "across" ? "scale along the bottom" : "numbers"}.`); return undefined; }
-  const bad = limitThere(w, a.limit.name, on === "across" ? a.acrossName : a.measure, unit ?? (on === "across" ? along?.tail : m.tail), paper); if (bad) { miss("limit", `The limit ${w.text} isn't drawn: ${bad}.`); return undefined; }
-  const k = w.unit && unit ? unitFactor(w.unit, unit) ?? 1 : 1, name = squash(a.limit.name); return { v: k === 1 ? w.v : Math.round(w.v * k * 1e6) / 1e6, text: k === 1 ? w.text : `${w.text} ${w.unit}`, name: name.length <= 40 ? name : name.slice(0, 41).replace(/[\s,]+\S*$/, ""), on };
+  const bad = limitThere(w, a.limit.name, on === "across" ? a.acrossName : a.measure, unit ?? (on === "across" ? along?.tail : m.tail), paper); const loose = bad === UNCALLED && !!paper.looks && !!a.limit.name; if (bad && !loose) { miss("limit", `The limit ${w.text} isn't drawn: ${bad}.`); return undefined; }
+  const k = w.unit && unit ? unitFactor(w.unit, unit) ?? 1 : 1, name = squash(a.limit.name); return { v: k === 1 ? w.v : Math.round(w.v * k * 1e6) / 1e6, text: k === 1 ? w.text : `${w.text} ${w.unit}`, name: name.length <= 40 ? name : name.slice(0, 41).replace(/[\s,]+\S*$/, ""), on, ...(loose ? { loose } : {}) };
 }
 /** Where most of the numbers came from. */
 function sourceOf(tr: Trace[][], paper: Paper): Source {

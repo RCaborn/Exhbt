@@ -6,6 +6,7 @@ import { coded, footnotes } from "./foot";
 import { noted, ownTitle, spotOf, testedLine, titled } from "./headline";
 import { cap, inside, laid, list } from "./laid";
 import { squash } from "./num";
+import type { Looked } from "./look5";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
 import type { Recipe } from "./recipe";
@@ -21,9 +22,9 @@ export { recounted } from "./recount";
  *
  * Without the paper, a number in the words that isn't drawn can't be looked up, and is taken as made up.
  */
-export function plain(p: Copied, paper?: Paper): Checked {
-  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others), own = head.title === null, tried = noted(p, slots, others, paper), note = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss } : tried, tested = testedLine(p, slots, paper), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
-  const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], strong = own ? [] : strongOf(p, head.title!);
+export function plain(p: Copied, paper?: Paper, look?: Looked | null): Checked {
+  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others, look?.title), own = head.title === null, tried = noted(p, slots, others, paper, look?.note), note = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss } : tried, tested = testedLine(p, slots, paper, look?.tested), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
+  const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], /* Which rows the finding is about is known, whatever became of the title. */ strong = strongOf(p, head.title ?? "");
   recipe.title = head.title ?? ownTitle(p, paper); if (note.text) recipe.note = note.text; if (tested.text) recipe.tested = tested.text;
   const at = note.text ? spotOf(p) : null; if (at) recipe.noteOn = g.where(at, true);
   if (strong.length > 1) recipe.strongs = strong; else if (strong.length) recipe.strong = strong[0]!; else if (p.rows.length > 1) recipe.strong = "";
