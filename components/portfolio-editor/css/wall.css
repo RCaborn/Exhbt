@@ -142,8 +142,10 @@
   .pe-wall-word {
     font-size: 1rem;
   }
-  .pe-wall-see svg {
-    vertical-align: middle;
+  /* The sign keeps to the middle of its line with no word beside it to hold it there. */
+  .pe-wall-see span:has(> svg) {
+    height: 1.5rem;
+    vertical-align: top;
   }
   /* Where the row is full its sign says it alone: a word that is cut short says less. */
   @media (max-width: 511.98px), (max-width: 1179.98px) and (max-height: 479.98px) {

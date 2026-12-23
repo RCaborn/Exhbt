@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe pages c-off"
+run-name: "probe pages story-off11"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 3)"
+    name: "probe (${{ matrix.shard }} of 4)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3]
+        shard: [1,2,3,4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/tiles-page.spec.ts e2e/portfolio-parity.spec.ts e2e/layout-parity.spec.ts e2e/home-slots.spec.ts --shard=${{ matrix.shard }}/3 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --project=touch --project=tablet e2e/editor-story.spec.ts e2e/editor-phone.spec.ts e2e/editor-tablet.spec.ts e2e/editor-inplace.spec.ts e2e/editor-smooth.spec.ts e2e/edit-slots.spec.ts e2e/your-way.spec.ts e2e/editor-flow.spec.ts e2e/editor-drag.spec.ts e2e/pages-editors.spec.ts e2e/editor-classic-keeps.spec.ts e2e/story-draft.spec.ts e2e/story.spec.ts e2e/pages-switches.spec.ts e2e/pages-fields.spec.ts e2e/phase2-draft.spec.ts e2e/phase2-draft-tools.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
