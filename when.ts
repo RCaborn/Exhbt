@@ -21,6 +21,9 @@ export function whenOf(head: string): When | null {
   q = new RegExp(`^(?:after |at |\\+\\s?)?(\\d+(?:\\.\\d+)?|${Object.keys(COUNT).join("|")})[ -]?(minutes?|mins?|hours?|hrs?|h|days?|weeks?|wks?|months?|mths?|years?|yrs?)(?: (?:later|on|after|in|follow[ -]?up))?$`, "i").exec(h);
   if (q) return { kind: "Time", at: (COUNT[q[1]!.toLowerCase()] ?? Number(q[1])) * SPAN[q[2]!.toLowerCase().replace(/^(mi|h|d|w|mo|mt|y).*$/, "$1")]!, said: h, rest: "" };
   q = /^(.*?)\s*\b(before|pre|during|mid|after|post|follow[ -]?up)$/i.exec(h); if (q) return { kind: "Stage", at: { before: 0, pre: 0, during: 1, mid: 1, after: 2, post: 2 }[q[2]!.toLowerCase()] ?? 3, said: h.slice(q[1]!.length).trim(), rest: q[1]!.trim(), loose: true };
+  // "Start" and "End", "Old" and "New", "Then" and "Now"
+  q = /^(?:at )?(?:the )?(?:end|finish)$/i.exec(h); if (q) return { kind: "Time", at: 1e6, said: h, rest: "", loose: true };
+  q = /^(old|original|then|new|now)$/i.exec(h); if (q) return { kind: "Version", at: /^n/i.test(q[1]!) ? 1 : 0, said: h, rest: "", loose: true };
   // "First design, second design, final design"
   q = /^(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|final|last|original|new|old|current|previous) ([a-z]{3,})$/i.exec(h);
   if (q) return { kind: q[2]!.charAt(0).toUpperCase() + q[2]!.slice(1).toLowerCase(), at: { old: 0, original: 0, previous: 0, first: 1, "1st": 1, second: 2, "2nd": 2, third: 3, "3rd": 3, fourth: 4, "4th": 4, fifth: 5, "5th": 5, new: 8, current: 8, final: 9, last: 9 }[q[1]!.toLowerCase()]!, said: h, rest: "", loose: true };

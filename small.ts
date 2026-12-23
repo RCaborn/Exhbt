@@ -2,8 +2,8 @@ import { captionUnit, sentenceUnit } from "./units";
 import { dayText, plainName, round, unitFactor } from "./num";
 import { has, numeric, sayCol, type Col, type Table } from "./table";
 import type { Said, Sentence } from "./text";
-import { whenOf, type When } from "./when";
-import { inWords, many } from "./reader";
+import { timesIn, whenOf, type When } from "./when";
+import { inWords, many, nounOf } from "./reader";
 export { whenOf };
 
 /**
@@ -102,21 +102,31 @@ export function turned(t: Table, id: string, said: Said[], all: Sentence[] = [])
   if (!thing && t.n > 1) return null;
   // Terms stand one step apart whatever the calendar between them.
   const col = set.slice().sort((a, b) => a.w.at - b.w.at).map((q, k) => (q.w.kind === "Term" || set!.some((z) => z.w.loose) ? { ...q, w: { ...q.w, at: k } } : q)), few = t.n <= SMALL.lines, rows: { i: number; k: number }[] = [];
-  for (const i of kept(t)) col.forEach((q, k) => { if (has(q.c, i)) rows.push({ i, k }); });
+  const live = kept(t).filter((i) => col.some((q) => has(q.c, i))), empty = kept(t).filter((i) => !live.includes(i)); for (const i of live) col.forEach((q, k) => { if (has(q.c, i)) rows.push({ i, k }); });
   if (rows.length < 4) return null;
   const first = col[0]!, dp = Math.max(...col.map((q) => q.c.dp));
   let unit = first.c.unit;
   // The file gives no unit, and the write-up does wherever it quotes a cell.
   if (!unit) unit = sentenceUnit(said, rows.map((r) => ({ v: col[r.k]!.c.num![r.i]!, of: thing && kept(t).length > 1 ? [keyOf(thing, r.i)] : [] })));
   const over = captionUnit(t.caption).name, what = first.w.rest || measured(all, unit, t.from.file) || (over && over.split(" ").length <= 4 ? over : ""), names = new Set([thing?.name.toLowerCase()]), free = (n: string) => { let s = n; for (let k = 2; names.has(s.toLowerCase()); k++) s = `${n} ${k}`; names.add(s.toLowerCase()); return s; };
-  const T: Col = thing ? { ...thing, name: free(`${thing.name}`), type: "group", raw: rows.map((r) => thing.raw[r.i] ?? keyOf(thing, r.i)), levels: kept(t).map((i) => keyOf(thing, i)), lv: Int16Array.from(rows, (r) => kept(t).indexOf(r.i)), num: undefined, ordered: false, gaps: 0 } : { name: free("Row"), short: "Row", type: "group", dp: 0, raw: rows.map(() => "All"), levels: ["All"], lv: new Int16Array(rows.length), gaps: 0 };
+  const T: Col = thing ? { ...thing, name: free(`${thing.name}`), type: "group", raw: rows.map((r) => thing.raw[r.i] ?? keyOf(thing, r.i)), levels: live.map((i) => keyOf(thing, i)), lv: Int16Array.from(rows, (r) => live.indexOf(r.i)), num: undefined, ordered: false, gaps: 0 } : { name: free("Row"), short: "Row", type: "group", dp: 0, raw: rows.map(() => "All"), levels: ["All"], lv: new Int16Array(rows.length), gaps: 0 };
   if (thing) { T.name = thing.name; }
   const W: Col = { name: free(first.w.kind), short: first.w.kind, type: few ? "order" : "group", dp: 0, raw: rows.map((r) => col[r.k]!.w.said), num: Float64Array.from(rows, (r) => col[r.k]!.w.at), gaps: 0, levels: col.map((q) => q.w.said), lv: Int16Array.from(rows, (r) => r.k), ordered: true };
   if (!few) W.num = undefined;
   const V: Col = { name: free(what ? plainName(what) : "Value"), short: what || "Value", type: "number", unit, dp, raw: rows.map((r) => col[r.k]!.c.raw[r.i] ?? ""), num: Float64Array.from(rows, (r) => round(col[r.k]!.c.num![r.i]!, dp)), gaps: 0 };
   t.turnedInto = id;
   // A cell with nothing in it leaves a hole in its line. The reader is told which.
-  const holes = few ? col.flatMap((q) => { const gone = kept(t).filter((i) => !has(q.c, i)); return gone.length ? [`${q.w.said} is missing for ${gone.length === 1 ? `one ${t.rowName}` : `${inWords(gone.length)} ${many(t.rowName)}`}.`] : []; }) : [], notes = t.notes.filter((n) => !holes.length || !/ has no number where the file says /.test(n));
-  return { id, from: t.from, ...(t.caption ? { caption: t.caption } : {}), n: rows.length, cols: [T, W, V], left: [], keep: new Uint8Array(rows.length).fill(1), notes: [...notes, ...holes, `The table is turned round: one row for each ${t.rowName} and ${first.w.kind.toLowerCase()}.`], rowName: few ? t.rowName : "reading", made: true, ...(few ? { turned: { thing: T.name, when: W.name, value: V.name } } : {}) };
+  const holes = few ? col.flatMap((q) => { const gone = live.filter((i) => !has(q.c, i)); return gone.length ? [`${q.w.said} is missing for ${gone.length === 1 ? `one ${t.rowName}` : `${inWords(gone.length)} ${many(t.rowName)}`}.`] : []; }) : [], notes = t.notes.filter((n) => !holes.length || !/ has no number where the file says /.test(n));
+  return { id, from: t.from, ...(t.caption ? { caption: t.caption } : {}), n: rows.length, cols: [T, W, V], left: [], keep: new Uint8Array(rows.length).fill(1), notes: [...notes, ...(thing ? empty.slice(0, 3).map((i) => `${keyOf(thing, i)} is missing: its row has no values.`) : []), ...holes, `The table is turned round: one row for each ${t.rowName} and ${first.w.kind.toLowerCase()}.`], rowName: few ? t.rowName : "reading", made: true, ...(few ? { turned: { thing: T.name, when: W.name, value: V.name } } : {}) };
 }
 export { sayCol, unitFactor };
+/** A list with a row for each thing at each time, "Q1, Cakes, 120", is the same run already turned round: a line for each thing. */
+export function alreadyTurned(t: Table): void {
+  if (t.made || t.turned || t.turnedInto || t.n < 6 || t.n > 200) return;
+  const own = t.cols.filter((c) => !c.made && !(c.type === "label" && once(t, c))), V = own.filter((c) => c.type === "number"), T = own.filter((c) => c.type === "group" && c.levels && !c.ordered), W = own.filter((c) => c.type === "group" && c.levels && c.ordered && !!timesIn(c.raw, (q) => !q.trim()));
+  if (own.length !== 3 || V.length !== 1 || T.length !== 1 || W.length !== 1 || T[0]!.levels!.length < 2 || T[0]!.levels!.length > SMALL.lines || W[0]!.levels!.length > 13) return;
+  const seen = new Set<string>(); for (const i of kept(t)) { if (!has(T[0]!, i) || !has(W[0]!, i)) return; const k = `${T[0]!.lv![i]}|${W[0]!.lv![i]}`; if (seen.has(k)) return; seen.add(k); }
+  if (seen.size < T[0]!.levels!.length * 2) return;
+  const at = timesIn(W[0]!.raw, (q) => !q.trim())!; if (at.levels.length !== W[0]!.levels!.length) return;
+  Object.assign(W[0]!, { type: "order", levels: at.levels, lv: at.lv, num: Float64Array.from(at.lv, (k) => at.at[k]!) }); t.turned = { thing: T[0]!.name, when: W[0]!.name, value: V[0]!.name }; t.rowName = nounOf(plainName(T[0]!.name).toLowerCase());
+}

@@ -79,7 +79,7 @@ function names(s: Scene, g: Graph) {
   // Room at the right for each number after its own dot, no more than the longest needs.
   const axis = s.words ? wrap(g.title(yn), s.w, tickSize(s), "r", s.m) : [];
   const line = levels.length ? r.guide!.name ?? g.value(r.guide!.at)!.text : mids[0] ? `${mids[0].kind === "mean" ? "Average" : "Middle one"} ${mids[0].text}` : "";
-  const F = rowsFrame(s, g, rows, all, s.words ? rows.map((i) => ({ v: V[i]!, w: wid(i) + 1, left: neg && V[i]! < 0 })) : [], 0.75, (y) => { if (axis.length) s.write("ground", axis.map((t) => ({ text: t, size: tickSize(s), tone: "muted" as const })), 0, 0); return y + axis.length * tickSize(s) * 1.24 + (axis.length ? 8 : 4) + (line && s.words ? s.tag * 1.24 + 6 : 0); });
+  const F = rowsFrame(s, g, rows, all, s.words ? rows.map((i) => ({ v: V[i]!, w: wid(i) + 1, left: neg && V[i]! < 0 })) : [], /^(?:number|share|total|count)\b/i.test(yn) ? 1 : 0.75, (y) => { if (axis.length) s.write("ground", axis.map((t) => ({ text: t, size: tickSize(s), tone: "muted" as const })), 0, 0); return y + axis.length * tickSize(s) * 1.24 + (axis.length ? 8 : 4) + (line && s.words ? s.tag * 1.24 + 6 : 0); });
   const { x, at } = F, zero = F.lo > 0 ? undefined : x(0), rad = R(s), pts = rows.map((i, k): Pt => [x(V[i]!), at[k]!]), idx = (i: number) => rows.indexOf(i);
   if (zero !== undefined) s.line("ground", `M${r1(zero)} ${r1(F.top)}V${r1(F.foot)}`, "gx-axis");
   // A thin stem from nothing says how much; where the scale is cut there is no nothing to start from, so a rule shows the row instead.

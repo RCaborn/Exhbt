@@ -1,4 +1,4 @@
-import { many, spell } from "./reader";
+import { inWords, many, spell } from "./reader";
 import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, type PlotData, type Recipe } from "./recipe";
 import type { Material } from "./read-all";
 import { creditOf, whereOf, type Cond, type F } from "./facts";
@@ -350,6 +350,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   const wide = (c: Col) => { let lo = Infinity, hi = -Infinity; for (const i of rows) if (has(c, i)) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return lo > 0 && hi / lo > 100; };
   const log: ("x" | "y")[] = v.form === "shares" || v.form === "dated" ? [] : [...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []), ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : [])];
   const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : [])];
+  notes.push(...missing(t, v, notes));
   const holds = v.small && t.holds && t.holds.n > t.n ? `${plainNumber(t.holds.n, 0)} ${many(t.holds.what)}` : undefined;
   // A small graph that would draw the same picture again adds nothing.
   const pic = (form: string, xs: (string | undefined)[], g?: string) => `${form}|${xs.filter(Boolean).join()}|${g ?? ""}`, seen = new Set([pic(v.form === "nothing" && !v.x ? "marks" : v.form, [v.x, ...v.y], v.by)]);
@@ -369,6 +370,16 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
     data: rows.length <= PLOT_LIMITS.inlineRows ? { in: data } : { file: "", rows: rows.length }, origin: o.origin, misses: o.misses ?? [],
   };
   return { recipe, data };
+}
+/** Rows with a place on the graph and no value to put there, said in a line: "Hires is missing for March." */
+function missing(t: Table, v: View, told: string[]): string[] {
+  if (t.turned || t.summary || v.form === "none" || v.form === "few" || t.n > 20_000) return [];
+  const all = rowsIn(t, { ...v, y: [] }), by = colOf(t, v.small === "run" ? v.x : v.by ?? v.x);
+  return v.y.flatMap((n) => {
+    const c = colOf(t, n); if (!c || c.type !== "number" || c.made && !t.few || told.some((q) => q.includes(`"${n}"`))) return [];
+    const gone = all.filter((i) => !has(c, i)), what = cap(plainName(sayCol(t, n))); if (!gone.length || gone.length === all.length) return [];
+    return [gone.length <= 2 && v.small && by ? `${what} is missing for ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.` : `${what} is missing for ${gone.length < 100 ? inWords(gone.length) : plainNumber(gone.length, 0)} ${gone.length === 1 ? (t.rowName === "row" ? "reading" : t.rowName) : many(t.rowName === "row" ? "reading" : t.rowName)}.`];
+  });
 }
 /** The before-and-after column that stands for this across column: the one the finding is about, or the first. */
 export const stageOf = (t: Table, x: Col, vis: F[], mark?: F) => t.cols.find((c) => c.spans?.on === x.name && vis.some((f) => f.conds.some((q) => q.col === c.name) && (mark?.conds.some((q) => q.col === c.name) || mark?.over === c.name))) ?? t.cols.find((c) => c.spans?.on === x.name);

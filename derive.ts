@@ -1,7 +1,7 @@
 import { has, isNum, numeric, type Col, type Table } from "./table";
 import { dayText, fitLine, plainName, stats, type Grain } from "./num";
 import { crossed, inTheirOrder, summed, type Cut as Joined } from "./cuts";
-import { turned, whenOf } from "./small";
+import { alreadyTurned, turned, whenOf } from "./small";
 import { folded, timed } from "./fold";
 import { nounOf } from "./reader";
 import { cutsIn, namesAfter, TYPES, type Cut, type Event, type Reference, type Said, type Sentence } from "./text";
@@ -18,6 +18,7 @@ const distinct = (c: Col) => new Set(Array.from(c.num!).filter((v) => !Number.is
 
 export function derive(tables: Table[], all: Sentence[], said: Said[], refs: Reference[], events: Event[]): Work {
   const w: Work = { tables: [...tables], parts: new Map(), pairs: new Map(), cuts: new Map() };
+  for (const t of tables) alreadyTurned(t);
   for (const t of tables) { inTheirOrder(t); stages(t, all); if (t.n <= 20_000) { pairs(t, w); parts(t, w, said); } squares(t, said); outcomes(t, said); }
   for (const t of tables) { if (w.tables.length > 38) break; const q = folded(t, `T${w.tables.length + 1}`, said); if (!q) continue; if (timed(q).length === 2) pairs(q, w); w.tables.push(q); if (timed(q).length > 2) { const r = turned(q, `T${w.tables.length + 1}`, said, all); if (r) { r.only = q.only; w.tables.push(r); } } }
   for (const t of tables) { const p = panel(t, `T${w.tables.length + 1}`); if (p) w.tables.push(p); }
