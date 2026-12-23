@@ -14,7 +14,7 @@ import { plainName, squash } from "./num";
  */
 const slotsOf = (s: string) => [...s.matchAll(/\{([FS]\d+)\}/g)].map((q) => q[1]!);
 const ENDS = /\b(?:peak\w*|highest|largest|biggest|most|top|busiest|longest|tallest|loudest|strongest|warmest|hottest|slowest|lowest|smallest|fewest|least|shortest|quietest|weakest|coldest|cheapest|dearest|fastest|quickest|best|worst|record)\b/i;
-/** "Except the flailed one": the row that stands apart is what the words are about. */
+/** "Except the last one": the row that stands apart is what the words are about. */
 const BUT = /\b(?:except|apart from|bar|but (?:for|one|not|the)|other than|save for|only one|one)\b/i;
 const SOME = /\b(?:most|half|third|quarter|(?:one|two|three|four|five|six|seven|eight|nine|ten) (?:out )?(?:of|in)|few|hardly any|all|every|none|nobody|everyone|no one)\b/i;
 const levelOfF = (f: F, col?: string) => f.conds.find((c) => c.col === col && c.op === "=")?.value;
@@ -28,7 +28,7 @@ export function namedIn(t: Table, col: string, s: string): string[] {
   // "Before" and "yes" are read by what they stand for. A bare "no" or "other" names nothing by itself.
   return marksOf(g, col).map((q) => ({ l: q.level, i: whole(q.level) >= 0 && q.level.length > 2 ? whole(q.level) : q.re && !/^(?:no|n|false|other)$/i.test(q.level) ? s.search(q.re) : -1 })).filter((q) => q.i >= 0).sort((a, b) => a.i - b.i).map((q) => q.l);
 }
-/** Numbers typed in the words themselves, "from 9.6% to 4.2%", "31 of 44", as the write-up states them. */
+/** Numbers typed in the words themselves, "from 8.1% to 3.3%", "12 of 50", as the write-up states them. */
 function typedIn(m: Settled, s: string): Said[] {
   const out: Said[] = [], t = s.replace(/\{[^}]*\}/g, " ");
   for (const q of t.matchAll(/(?<![\w.,])[£$€]?(\d[\d,]*(?:\.\d+)?)(?: (?:out )?of (?:the |my |our )?(\d[\d,]*))?/g)) { const v = Number(q[1]!.replace(/,/g, "")), of = q[2] ? Number(q[2].replace(/,/g, "")) : undefined; const x = m.said.filter((k) => k.role === "value" && Math.abs(k.value) === v && (of === undefined || k.of === of)).sort((a, b) => b.weight - a.weight)[0]; if (x) out.push(x); }
@@ -58,11 +58,11 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
   const said = [...slotsOf(title).map((id) => m.facts.find((q) => q.id === id) ?? m.sid(id)), ...typedIn(m, title)].filter((q): q is F | Said => !!q), own: F[] = [];
   for (const q of said) {
     const fs = "kind" in q ? [q.sizeOf ?? q] : [...kin.filter((f) => f.meets.some((h) => h.s === q)), ...here.filter((f) => f.meets.some((h) => h.s === q && (h.q >= 0.3 || f.kind === "value"))).sort((a, b) => Number(!!one && levelsOf(b, col).includes(one)) - Number(!!one && levelsOf(a, col).includes(one)) || Number(b.kind === "value") - Number(a.kind === "value") || creditOf(b) - creditOf(a))];
-    // "From 9.6% to 4.2%" beside columns whose heading leaves the unit out: the same figures are the same readings.
+    // "From 8.1% to 3.3%" beside columns whose heading leaves the unit out: the same figures are the same readings.
     if (!fs.length && !("kind" in q)) fs.push(...here.filter((f) => ["value", "mean", "median"].includes(f.kind) && !colOf(t, f.cols[0])?.unit && Math.abs(f.value) === Math.abs(q.value)));
     const f = fs.find((k) => kin.includes(k) || here.includes(k)); if (f) own.push(f);
   }
-  // "Eggs went up most, by 80p" is the eggs' rise, whoever else has an 80 in the table.
+  // "Rent went up most, by £90" is the rent's rise, whoever else has a 90 in the table.
   if (v.small && v.by) for (const q of said) { if ("kind" in q) continue; const near = here.filter((f) => f.kind === "value" && levelOfF(f, v.by) && f.meets.some((h) => h.s === q) && low.includes(levelOfF(f, v.by)!.toLowerCase())).sort((a, b) => low.indexOf(levelOfF(a, v.by)!.toLowerCase()) - low.indexOf(levelOfF(b, v.by)!.toLowerCase()) || a.cols[0]!.length - b.cols[0]!.length), at = title.indexOf(`{${m.ids(q)}}`); if (near.length > 1 && at >= 0 && low.indexOf(levelOfF(near[0]!, v.by)!.toLowerCase()) < at) return { f: near[0]! }; }
   if (own.length) {
     // On a run every stretch prints its own number, so the step between two of them stays the thing picked out. So does a line through the whole cloud beside the numbers at its two ends.
@@ -78,7 +78,7 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
   if (one && col) {
     if (mark && levelsOf(mark, col).includes(one)) return v.small ? { f: mark } : { f: mark, strong: one };
     const mine = here.filter((f) => levelsOf(f, col).includes(one) && f.kind !== "rows" && (f.parts || !f.conds.some((c) => c.col !== col && !v.small && c.op !== "=")));
-    // "Lost money", "missed it", "peaked": the reading the word is about.
+    // "Lost ground", "missed it", "peaked": the reading the word is about.
     const vals = mine.filter((f) => f.kind === "value" && (!v.small || v.y.includes(f.cols[0]!))), down = /\b(?:los[ts]|loses|losing|loss|lowest|smallest|fewest|least|dropped|dipped|slumped)\b/i.test(title) && vals.some((f) => f.value < 0), top = /\b(?:peak\w*|highest|most|busiest|record|best)\b/i.test(title);
     const f = down ? vals.sort((a, b) => a.value - b.value)[0] : top && vals.length ? vals.sort((a, b) => b.value - a.value)[0] : mine.filter((q) => !mark || v.small || q.kind === mark.kind || q.kind === mark.parts?.[0].kind).sort((a, b) => creditOf(b) - creditOf(a) || b.pull - a.pull)[0] ?? mine.sort((a, b) => creditOf(b) - creditOf(a))[0];
     if (f) return v.small ? { f } : { f: mark?.parts && !levelsOf(mark, col).length ? mark : f, strong: one };
@@ -98,7 +98,7 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
     // The note names a number: its own mark is the reason one is picked out.
     const f = noted; return f ? { f: related(f, mark) ? mark : f } : { strong: thing ? "" : undefined };
   }
-  // "Dries faster in warmer air" is about the whole cloud, so no one stop on the way is picked out.
+  // "Rises sooner in a warmer room" is about the whole cloud, so no one stop on the way is picked out.
   if (v.form === "cloud" && !v.small && !mark.parts && mark.conds.length === 1 && mark.conds[0]!.col === v.x && mark.conds[0]!.op === "=" && !ENDS.test(title)) return {};
   if (thing && v.small && v.by) { const l = levelsOf(mark, col); if (l.length) return { strong: "" }; }
   // One group's average beside others that weren't named says nothing about the title.
@@ -118,13 +118,13 @@ export function leans(note: string, names: string[]): boolean {
   if (/^(?:\{|[\u2212-]?[£$€]?\d)/.test(s)) return false;
   if (/^(?:of|per|by|to|from|and|or|out of|for each|each|times|per cent|percent|percentage)\b/i.test(s) && !/\d|\{/.test(s.slice(0, 14)) && !/^(?:from|to|by) (?:the|a|an|[A-Z])/.test(s)) return true;
   if (/^(?:[a-z%£°/]+ ){0,2}(?:apart|fewer|further apart)\b/i.test(s)) return true;
-  // A unit with no number before it: "minutes faster", "points lower than Leeds".
+  // A unit with no number before it: "minutes faster", "points lower than the north".
   const first = /^([a-z%°]+)\s+(?:more|less|fewer|higher|lower|faster|slower|longer|shorter|sooner|later|quieter|louder|cheaper|warmer|cooler|further|above|below|over|under|off|better|worse)\b/i.exec(s); if (!first) return false;
   const u = first[1]!.toLowerCase(); return /^(?:minutes?|mins?|seconds?|secs?|hours?|days?|weeks?|months?|years?|points?|percent|metres?|miles?|degrees?|pounds?|pence|grams?|litres?|decibels?|words?|marks?|ms|cm|mm|kg|km|db|m|s|g)$/.test(u) || names.some((n) => squash(n).toLowerCase().split(/[ ,]/).some((w) => w === u && /s$/.test(w)));
 }
 /** The stretch a stated number belongs to. */
 const here = (m: Settled, v: View, id: string, step: string) => { const s = m.sid(id); return s ? visible(m, v).find((f) => !f.parts && levelsOf(f, step).length > 0 && f.meets.some((h) => h.s === s && h.q >= 0.3)) : undefined; };
-/** "Than pupils who started highest": set against something the picture neither names nor numbers. */
+/** "Than those who started highest": set against something the picture neither names nor numbers. */
 export function unseen(note: string, seen: string[], hasLine: boolean, hasMean: boolean): boolean {
   const q = /\b(?:than|compared (?:with|to)|against|versus|vs\.?|unlike)\s+(.+)$/i.exec(note); if (!q) return false; const rest = q[1]!;
   if (/\{|\d/.test(rest) || /^(?:the )?(?:rest|others?|any(?: other)?|all(?: the)? (?:others?|rest)|before|after|either|each other|every other|it|half|chance|once|the other \w+)\b/i.test(rest)) return false;
@@ -141,12 +141,12 @@ export function echoes(note: string, seen: string[], printsAll: boolean): boolea
 /** The number a note opens with belongs to one mark and the picture picks out another. */
 export function elsewhere(m: Settled, v: View, note: string, p: Picked, titled: string): boolean {
   const t = tableOf(m, v.table)!, title = slotsOf(titled), col = thingOf(t, v), ids = slotsOf(note); if (!ids.length) return false;
-  // On a run, "then slipped to 74.2%" is the last stretch's own number, already printed there. An arrow at the step before would point at the wrong place.
+  // On a run, "then slipped to 66%" is the last stretch's own number, already printed there. An arrow at the step before would point at the wrong place.
   const step = p.f && t.cols.find((c) => c.spans && levelsOf(p.f!, c.name).length > 0)?.name; if (step) { const on = levelsOf(p.f!, step), at = ids.map((id) => m.facts.find((q) => q.id === id) ?? here(m, v, id, step)); if (at.every((f) => f && levelsOf(f, step).length > 0 && !levelsOf(f, step).some((q) => on.includes(q)))) return true; }
   if (!col) return false; const mine = p.f ? levelsOf(p.f, col) : p.strong ? [p.strong] : [];
   const fs = ids.map((id) => m.facts.find((q) => q.id === id)).filter((f): f is F => !!f).map((f) => f.sizeOf ?? f); if (!fs.length) return false;
   const all = [...fs, ...title.map((id) => m.facts.find((q) => q.id === id)).filter((f): f is F => !!f).map((f) => f.sizeOf ?? f)];
-  // "Cut to 296 ms", and beside it "down from 1,207 ms": the two halves of one comparison.
+  // "Cut to 40 s", and beside it "down from 90 s": the two halves of one comparison.
   if (m.facts.some((d) => d.parts?.length === 2 && d.parts.every((q) => all.includes(q)) && fs.some((f) => d.parts!.includes(f)))) return false;
   if (p.f && fs.some((f) => f === p.f || f.parts?.includes(p.f!) || p.f!.parts?.includes(f))) return false;
   const l = fs.flatMap((f) => levelsOf(f, col)); return l.length > 0 && mine.length > 0 && !l.some((q) => mine.includes(q));

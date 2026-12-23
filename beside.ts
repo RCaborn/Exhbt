@@ -16,7 +16,7 @@ const NUM: Record<string, number> = { no: 0, none: 0, one: 1, two: 2, three: 3, 
 const num = (w?: string) => (w === undefined ? undefined : NUM[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined));
 const rowsOf = (t: Table, ...cs: (Col | undefined)[]) => Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] === 1 && cs.every((c) => !c || has(c, i)));
 
-/** "Paint dries faster in warmer air": one word belongs to the bottom scale and one to the side, and the rows say whether the two go together that way. */
+/** "Dough rises sooner in a warmer room": one word belongs to the bottom scale and one to the side, and the rows say whether the two go together that way. */
 export function across(m: Settled, s: string, at: At): string | true | null {
   if (!at) return null;
   const t = tableOf(m, at.v.table)!, x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]); if (!x || !y || !numeric(x) || !numeric(y) || !x.num || !y.num || x.type === "date" || x.type === "order") return null;
@@ -55,28 +55,28 @@ export function tally(m: Settled, s: string, at: At): Tally | null {
   if (/\b(?:change|difference|gain|growth|rise)\b/i.test(y.name.replace(/_/g, " ")) || got.some((q) => q.last < 0)) return put((q) => Math.sign(q.last) === way);
   return null;
 }
-/** "Four of five branches", "all four rooms", "only two ponds": the count the rows give, or null when they can't say. */
+/** "Four of five museums", "all four shops", "only two fans": the count the rows give, or null when they can't say. */
 export function counted(m: Settled, raw: string, at: At): { ok: boolean; text: string } | null {
   if (!at) return null;
   const s = raw.replace(/\{([FS]\d+)\}(?: of \d+(?= of\b))?/g, (all, id: string) => { const f = m.facts.find((q) => q.id === id), q = f ? undefined : m.sid(id); return f?.kind === "count" ? String(f.value) : q && q.of !== undefined ? String(q.value) : all; });
   const t = tableOf(m, at.v.table)!, nouns = [...stems(`${t.rowName} ${plainName(t.turned?.thing ?? at.v.by ?? "")}`)], W = "(no|none|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|\\d+)", N = nouns.length ? `(?:${nouns.map((w) => w.slice(0, 5)).join("|")})\\w*` : "\u0000";
-  // The rest of a sentence after a second statement, "; the workshop still misses it", is counted by itself.
+  // The rest of a sentence after a second statement, "; the last one still misses it", is counted by itself.
   for (const part of s.split(/;|,? \b(?:but(?! (?:one|two|three|for)\b)|while|whereas)\b/i)) {
     const of = new RegExp(`\\b${W} (?:out )?of (?:the |my |our |all )?${W}\\b`, "i").exec(part), all = new RegExp(`\\b(?:all|every one of)(?: of)?(?: the| my| our)? ${W}\\b|\\b(?:every|each) ${N}(?! (?:but|except))|\\ball (?:the |my |our )?${N}`, "i").exec(part), but = new RegExp(`\\b(?:every ${N}|all) (?:but|except(?: for)?) ${W}\\b`, "i").exec(part), none = new RegExp(`\\b(?:none of(?: the| my)?(?: ${W})?|no ${N})\\b`, "i").exec(part), some = new RegExp(`(?<!\\b(?:of|the last|the first|the|than) (?:the |my |our |all )?)\\b(?:only |just )?${W} (?:\\w+ )?${N}`, "i").exec(part), hit = of ?? but ?? none ?? all ?? some; if (!hit) continue;
     const q = tally(m, part, at); if (!q) continue;
     const b = of ? num(of[2]) : all && hit === all ? num(all[1]) : none && hit === none ? num(none[1]) : undefined; if (b !== undefined && b !== q.n) continue;
     const a = of ? num(of[1]) : hit === but ? q.n - (num(but![1]) ?? 1) : hit === none ? 0 : hit === all ? q.n : num(some![1]); if (a === undefined || a > q.n) continue;
-    // "Two weeks later", "one branch": a small number beside the noun is a count only when it can be one.
+    // "Two weeks later", "one museum": a small number beside the noun is a count only when it can be one.
     if (hit === some && !/^(?:only|just)/i.test(hit[0]) && a < 2) continue;
     if (!q.counts.includes(a)) return { ok: false, text: hit[0] };
     return { ok: true, text: hit[0] };
   }
-  // "Only the tandem takes longer" with no line on the graph: whichever is named has at least to be the longest.
+  // "Only the last one takes longer" with no line on the graph: whichever is named has at least to be the longest.
   if (/\bonly\b/i.test(s) && at.v.small === "names" && !new RegExp(`\\bonly ${W}\\b`, "i").test(s) && !tally(m, s, at)?.names.length) {
     const y = colOf(t, at.v.y[0]), g = grouped(t, colOf(t, at.v.by!)!.name), by = colOf(g, at.v.by)!, up = /\b(?:over|above|past|beyond|exceed\w*|breaks?|broke|(?:more|longer|higher|greater|larger|louder|hotter|dearer|heavier) than)\b/i.test(s), down = /\b(?:under|below|within|inside|(?:less|shorter|lower|fewer|smaller|quieter|cooler|cheaper|lighter) than)\b/i.test(s), who = marksOf(g, by.name).filter((q) => q.re?.test(s)).map((q) => q.level);
     if (y?.num && who.length === 1 && up !== down) { const is = rowsOf(t, y), mine = is.find((i) => (by.lv ? by.levels?.[by.lv[i]!] : by.raw[i]) === who[0]); if (mine !== undefined && is.some((i) => (up ? y.num![i]! > y.num![mine]! : y.num![i]! < y.num![mine]!))) return { ok: false, text: `only ${who[0]}` }; }
   }
-  // "Only the pond by the farm is over the limit": one, and the one that is named.
+  // "Only the fan by the door is over the limit": one, and the one that is named.
   const only = /\bonly\b/i.test(s) && at.v.by && !new RegExp(`\\bonly ${W}\\b`, "i").test(s) ? tally(m, s, at) : null;
   if (only?.names.length || only?.counts.length === 1) { const who = marksOf(grouped(t, colOf(t, at.v.by!)!.name), at.v.by!).filter((q) => q.re?.test(s)).map((q) => q.level); if (who.length === 1) return { ok: only!.names.length === 1 && only!.names[0] === who[0], text: `only ${who[0]}` }; }
   return null;
@@ -95,7 +95,7 @@ export function timesFit(s: string, at: number, want: number, got: number): bool
   return Math.abs(x - W) <= W * 0.12;
 }
 /**
- * "…while the town nearly tripled": the word sits in a clause about another column of the same table. The
+ * "…while pay nearly tripled": the word sits in a clause about another column of the same table. The
  * column is the one the clause names, or the one whose numbers the write-up gives beside the clause's own words.
  */
 export function otherColumn(m: Settled, s: string, at: At, text: string, want: number): boolean | null {
@@ -122,7 +122,7 @@ export function otherColumn(m: Settled, s: string, at: At, text: string, want: n
   return seen;
 }
 
-/** "Rose from 14 to 11": two typed numbers with "from" and "to" have to run the way the word says. */
+/** "Rose from 9 to 7": two typed numbers with "from" and "to" have to run the way the word says. */
 export function typedRun(s: string): string | null {
   for (const q of s.matchAll(/\b(rose|risen|grew|grown|climbed|jumped|up|increased|fell|fallen|dropped|down|shrank|cut|sank|slipped)\b[^\d{}]{0,24}\bfrom (?:about |around |just )?[£$€]?(\d[\d,]*(?:\.\d+)?)\S{0,6}(?: \w+)? to (?:about |around |just )?[£$€]?(\d[\d,]*(?:\.\d+)?)/gi)) { const a = Number(q[2]!.replace(/,/g, "")), b = Number(q[3]!.replace(/,/g, "")), up = /^(?:r|g|cl|j|up|i)/i.test(q[1]!); if (a !== b && b > a !== up) return `"${q[1]}", and the numbers go ${b > a ? "up" : "down"}`; }
   return null;

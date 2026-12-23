@@ -13,7 +13,7 @@ import type { Said, Sentence } from "./text";
 const told = (s: Said): Sentence[] => s.where.filter((w) => !w.wary && w.under !== "table");
 const seat = (s: Said, w: Sentence) => { const q = new RegExp(`(?<![\\d.,])${s.text.replace(/^\u2212/, "").replace(/[.*+?^${}()|\\]/g, "\\$&")}(?!\\d|[.,]\\d)`).exec(w.text); return q ? q.index : -1; };
 const alike = (a: Said, b: Said) => (a.unit ?? "") === (b.unit ?? "") && !a.of === !b.of;
-/** The two numbers this one is the difference between: "14.2 N … 8.5 N, which is 40% less". */
+/** The two numbers this one is the difference between: "20 N … 15 N, which is 25% less". */
 function halvesOf(m: Settled, s: Said): [Said, Said] | null {
   if (s.of !== undefined) return null;
   const v = Math.abs(s.value);

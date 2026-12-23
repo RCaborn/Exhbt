@@ -139,7 +139,7 @@ function pair(s: Scene, g: Graph) {
   const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))).map((n, k) => (once && k ? `${n}, ${u}` : n)) as [string, string], all = [...rows.flatMap((i) => [av(i), bv(i)]), ...g.lines()];
   const head = !s.words ? 0 : (s.tag * 1.24 + 10) + (line ? s.tag * 1.24 + 6 : 0), wide = (t: string, h: number, w: "r" | "f") => s.m(t, h, w) + rad + 9;
   const called = (i: number) => (i < 0 ? "Average" : g.called(by.levels![by.v![i]!]!, by.name));
-  // "From 9.6 to 4.2": two readings of one column, each printed large where it stands.
+  // "From 8.1 to 3.3": two readings of one column, each printed large where it stands.
   const cells = new Set(ends(f) && f!.parts!.every((p) => g.fact(p)?.kind === "value") ? f!.parts!.flatMap((p) => { const q = g.fact(p)!; return (rowsOf(g, q)[0] ?? []).slice(0, 1).map((i) => `${i}|${q.cols[0]}`); }) : []);
   const F = rowsFrame(s, g, rows, all, s.words ? rows.flatMap((i) => { const right = bv(i) >= av(i); return [{ v: av(i), w: cells.has(`${i}|${an}`) ? wide(ta(i), big, "f") : wide(ta(i), s.tag, "r"), left: right }, { v: bv(i), w: i === one || cells.has(`${i}|${bn}`) ? wide(tb(i), big, "f") : wide(tb(i), s.tag, "r"), left: !right }]; }) : [], 0.3, (y) => y + head), { x, at } = F;
   if (F.lo <= 0) s.line("ground", `M${r1(x(0))} ${r1(F.top)}V${r1(F.foot)}`, "gx-axis");

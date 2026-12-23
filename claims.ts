@@ -482,7 +482,7 @@ function times(q: Said2, vals: Map<string, F | Said>): string | null {
   const by = s.slice(0, k), more = /\b(?:over|more than|above)\s*$/i.test(by), less = /\b(?:under|less than)\s*$/i.test(by), short2 = /\b(?:nearly|almost|not quite)\s*$/i.test(by), W = big(want), fits = (x: number) => (short2 ? big(x) < W * 1.005 && big(x) >= W * 0.8 : more || less ? (more === want > 1 ? big(x) > W * 0.995 && big(x) <= W * 1.7 : big(x) < W * 1.005 && big(x) >= W * 0.75) : Math.abs(big(x) - W) <= W * 0.12);
   // "About twice" is read more loosely than "twice", and "exactly twice" to the letter.
   if (/\b(?:exactly|about|around|roughly|approximately|close to|just under|at least)\s*$/i.test(by) ? r.some((x) => timesFit(s, k, want, x)) : r.some(fits)) return null;
-  // The word may be about another column of the table, "while the town nearly tripled".
+  // The word may be about another column of the table, "while pay nearly tripled".
   return otherColumn(m, s, at, text, want) ? null : `"${text}" doesn't match the numbers`;
 }
 
@@ -555,7 +555,7 @@ export function claim(m: Settled, s: string, at: At, facts: F[], saids: Said[]):
   const group = among(m, s, at); if (group) return group === true ? null : group;
   const far = farEnds(m, s, at); if (far) return far === true ? null : far;
   const row = flat ? null : rowClaims(m, s, at, facts); if (typeof row === "string") return row;
-  // "Only the farm pond is over", "four of five went up", "three rooms got quieter": counted off the rows.
+  // "Only the desk fan is over", "four of five went up", "three shops got quieter": counted off the rows.
   const sum = flat ? null : counted(m, s, at); if (sum && !sum.ok) return `"${sum.text}" isn't what the rows count`;
   const both = flat ? null : across(m, s, at); if (typeof both === "string") return both;
   const over = per(q, vals) ?? (row ? null : every(q)) ?? portion(q, row === true) ?? times(q, vals) ?? sides(q, vals) ?? paired(q, vals) ?? lonely(q) ?? typical(q) ?? widest(q) ?? peak(q) ?? ruledOut(q) ?? thronged(q) ?? backwards(q, vals) ?? (row ? null : extreme(q)); if (over) return over;
