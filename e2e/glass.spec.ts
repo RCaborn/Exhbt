@@ -53,11 +53,11 @@ const pill = (page: Page, selector: string) =>
 test("a pill's glass runs on past its edge all the way round and is cut back to it, so words are soft right up to the edge", async ({ page }) => {
   await open(page);
   const p = await pill(page, "#bar .glass-pill");
-  // A blur sees only its own box: 27px more on every side is three times the blur.
-  expect(p.glass.width).toBeCloseTo(p.bar.width + 54, 1);
-  expect(p.glass.height).toBeCloseTo(p.bar.height + 54, 1);
-  expect(p.glass.border).toBe("27px");
-  expect(p.glass.cut).toMatch(/^inset\(27px round /);
+  // A blur sees only its own box, so there is 14px more on every side. More than that would reach past the side of the window.
+  expect(p.glass.width).toBeCloseTo(p.bar.width + 28, 1);
+  expect(p.glass.height).toBeCloseTo(p.bar.height + 28, 1);
+  expect(p.glass.border).toBe("14px");
+  expect(p.glass.cut).toMatch(/^inset\(14px round /);
   // The line round it and its shadow are not in the part that is cut, or they would go with it.
   expect(p.edge.width).toBeCloseTo(p.bar.width, 1);
   expect(p.edge.height).toBeCloseTo(p.bar.height, 1);

@@ -260,6 +260,10 @@ export async function lowContrast(page: Page, sel: string): Promise<string[]> {
   });
 }
 
+/** What axe found, in words: each rule, the elements it is about, and what axe measured (for contrast, the two colours). */
+export const inWords = (violations: { id: string; nodes: { target: unknown; any: { message: string }[] }[] }[]) =>
+  violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target}${n.any[0] ? ` (${n.any[0].message})` : ""}`).join(", ")}`);
+
 /** What Undo would undo ("removed Experience"), or null. */
 export const undoLabel = (page: Page): Promise<string | null> => page.evaluate(() => window.__portfolioEditor!.undoLabel());
 

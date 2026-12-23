@@ -4,8 +4,9 @@ import { PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { FULL, fullFixture } from "./fixtures/portfolio-pages";
+import { atRest } from "./page-editor";
 import { closePayments, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
-import { HOME, READY, call, countActions, expect, focusedPath, fresh, openEditor, setKind, settle, stateNow, test, valueAt, waitReady, waitSaved } from "./portfolio-editor";
+import { HOME, READY, call, countActions, expect, focusedPath, fresh, inWords, openEditor, setKind, settle, stateNow, test, valueAt, waitReady, waitSaved } from "./portfolio-editor";
 
 // The portfolio editor's bar and everything it opens (brief G of docs/briefs/portfolio-first; decision
 // 0031, "The bar" and "What is edited where"): the chip, Look, See as a visitor, Job links, the menu and
@@ -1053,6 +1054,15 @@ test.describe("Glass on what floats (decision 0043)", () => {
     }
   });
 
+  test("the glass that runs on past a section's tools never makes the page scroll sideways", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "glass-wide"));
+    for (const width of [1024, 1152, 1280, 1366, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await settle(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `at ${width}`).toBe(0);
+    }
+  });
+
   test("a keyboard going back up the page never lands behind the bar, and the bar's menus open clear of it", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 600 });
     await openEditor(page, fresh(FULL, "glass-walk"));
@@ -1060,6 +1070,8 @@ test.describe("Glass on what floats (decision 0043)", () => {
     let reached = 0;
     for (let i = 0; i < 40; i++) {
       await page.keyboard.press("Shift+Tab");
+      // Safari scrolls to what has the focus a moment after it moves.
+      await settle(page);
       const at = await page.evaluate((bar) => {
         const el = document.activeElement!;
         const top = document.querySelector(bar)!;
@@ -1075,7 +1087,7 @@ test.describe("Glass on what floats (decision 0043)", () => {
     for (const [name, sel] of [["look", "[data-look-menu]"], ["job-links", "[data-job-links-menu]"]] as const) {
       await call(page, "open", name);
       await expect(page.locator(sel)).toBeVisible();
-      await settle(page);
+      await atRest(page);
       expect(await page.locator(sel).evaluate((el) => (el.closest("[popover]") ?? el).getBoundingClientRect().top), name).toBeGreaterThanOrEqual(foot);
       await call(page, "close");
       await expect(page.locator(sel)).toBeHidden();
@@ -1086,6 +1098,7 @@ test.describe("Glass on what floats (decision 0043)", () => {
     await expect(page.locator("[data-job-links-menu]")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-job-links-menu]")).toBeHidden();
+    await settle(page);
     expect(await page.evaluate(() => window.scrollY)).toBe(700);
   });
 
@@ -1120,17 +1133,20 @@ test.describe("Glass on what floats (decision 0043)", () => {
     const sheet = '[data-sheet="address"]';
     const head = page.locator(`${sheet} .pe-sheet-head`);
     await expect(head).toBeVisible();
-    await settle(page);
+    // Where it stands is read once it has slid in.
+    await atRest(page);
     expect((await glassOf(page, `${sheet} .pe-sheet-head`, "::before")).blur).toContain("blur(");
     expect((await glassOf(page, `${sheet} .pe-sheet-form`)).blur, "the form lies on solid ground").toBe("none");
     const at = (await head.boundingBox())!;
     await page.locator(`${sheet} .pe-sheet-scroll`).evaluate((el) => el.scrollTo(0, el.scrollHeight));
     expect(await head.boundingBox()).toEqual(at);
     expect((await page.locator(`${sheet} .pe-sheet-form`).boundingBox())!.y, "the form is under the head").toBeLessThan(at.y);
-    const hidden = await page.locator(`${sheet} .pe-sheet-form`).evaluate((form, foot) => {
+    const hidden = await page.locator(`${sheet} .pe-sheet-form`).evaluate(async (form, foot) => {
       const out: string[] = [];
       for (const el of [...form.querySelectorAll<HTMLElement>("a[href], button, input")].reverse()) {
         el.focus();
+        // Safari scrolls to what has the focus a moment after it moves.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
         if (document.activeElement === el && el.getBoundingClientRect().top < foot) out.push(el.getAttribute("aria-label") ?? el.textContent ?? el.tagName);
       }
       return out;
@@ -1144,12 +1160,15 @@ test.describe("Accessibility", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await newPerson(page, "axe", "premium");
     const check = async (where: string, topLayer?: string) => {
+      // Once it has come to rest: axe reads a sheet's words and the ground under them at different moments, so in one still
+      // sliding in it measures the words against the page behind it.
+      await atRest(page);
       const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
       // axe (4.14) does not know the top layer: it stacks a popover by its place in the markup, so a popover
       // drawn over the site's dark footer (Your links, under Get in touch) is measured against the footer.
       // There the contrast is measured here instead, against the popover's own surface, to the same 4.5:1.
       const { violations } = await (topLayer ? axe.disableRules(["color-contrast"]) : axe).analyze();
-      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), where).toEqual([]);
+      expect(inWords(violations), where).toEqual([]);
       if (topLayer) expect(await lowContrast(page, topLayer), `${where}: contrast on its own surface`).toEqual([]);
     };
     await expect(page.locator('[data-first-run="wide"]')).toBeVisible();
