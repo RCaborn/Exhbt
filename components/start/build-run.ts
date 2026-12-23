@@ -150,7 +150,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
           continue;
         }
         try {
-          stage.dispatch({ do: "stored", id, fileId: await storeFile(file, uploadTime(file.size)) });
+          stage.dispatch({ do: "stored", id, fileId: await storeFile(file, { signal: uploadTime(file.size) }) });
         } catch (e) {
           if (!navigator.onLine) return offline();
           const { status, message } = e as { status?: number; message: string };

@@ -1,5 +1,6 @@
 import type { BuilderProject, BuilderState } from "@/app/(app)/portfolio/steps";
 import { shownProjects } from "../home-props";
+import type { Left } from "@/lib/exhbt/numbers";
 import { fullOrder } from "../sections/arrange";
 
 /*
@@ -22,6 +23,8 @@ export type Arranged = {
   title(id: string): string;
   /** Whether it is live: on Free none is, as Free cannot publish. */
   live(id: string): boolean;
+  /** What an AI draft still has to have checked, or null (BuilderProject's `left`). */
+  left(id: string): Left | null;
 };
 
 export function arrangedOf(a: Pick<BuilderState["arrangement"], "order" | "hidden" | "featured" | "sections">, projects: readonly BuilderProject[], isPublic: boolean): Arranged {
@@ -38,5 +41,6 @@ export function arrangedOf(a: Pick<BuilderState["arrangement"], "order" | "hidde
     hidden: known.filter((id) => a.hidden.includes(id)),
     title: (id) => byId.get(id)?.title.trim() || "Untitled project",
     live: (id) => isPublic && Boolean(byId.get(id)?.live),
+    left: (id) => byId.get(id)?.left ?? null,
   };
 }

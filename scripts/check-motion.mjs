@@ -114,6 +114,12 @@ const BASELINE = {
   // where it is when pressed, by mouse or by finger (one transition); a part of the drafting picture fills as it is
   // drafted.
   "app/(app)/exhbts/new/add-exhbt.css": { transition: 2 },
+  // The folder page (decision 0048). A pile of paper opens under the pointer or the focus, and so do the sheets over the
+  // box where a folder is dropped (the transition). The piles settle into their fan once when the folder a person chose is
+  // sorted, and a sheet settles on the pile they put it on (pile-settle). While they wait for a draft, its sheet fills in
+  // as the draft is really made (the same transition, two of its lines a beat later), and its row has the app's spinner.
+  "app/(app)/exhbts/new/folder/folder.css": { "@keyframes pile-settle": 1, animation: 1, transition: 1, "transition-delay": 2 },
+  "app/(app)/exhbts/new/folder/Drafting.tsx": { "motion-safe:animate-spin": 1 },
   // A person's page: a project's tile lifts under the pointer; the previous and next cards change colour.
   "components/portfolio/PortfolioHome.tsx": { "transition-[transform,border-color]": 1 },
   "components/portfolio/ProjectNav.tsx": { "transition-colors": 1 },

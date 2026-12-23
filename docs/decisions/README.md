@@ -63,4 +63,5 @@ Newest last. Add a line here when you add a decision.
 - [0043](0043-glass-on-what-floats-and-buttons-that-answer.md): Glass on what floats, and buttons that answer
 - [0044](0044-your-exhbt-and-its-projects.md): The page is your exhbt, and each piece on it is a project
 - [0045](0045-build-your-exhbt-first.md): The start: build your exhbt, then make an account
+- [0048](0048-folder-in-exhbt-out.md): A folder of projects becomes drafts you check
 - [0054](0054-founders-try-it-first.md): An admin tries a new part first, in their own browser

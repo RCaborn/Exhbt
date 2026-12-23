@@ -1256,6 +1256,21 @@
   .xp-flow-box[data-last] .xp-flow-detail {
     color: var(--xp-flow-end-soft);
   }
+  /* Group work: a step the person did (decision 0048), the last one too. "Mine" sits at the box's foot (components/exhbt/MineMark.tsx). */
+  .xp-flow-box[data-mine] {
+    display: flex;
+    flex-direction: column;
+    background: var(--xp-highlight);
+    border-color: color-mix(in srgb, var(--xp-highlight) 80%, var(--xp-highlight-ink, var(--xp-ink)));
+    color: var(--xp-highlight-ink, var(--xp-ink));
+  }
+  .xp-flow-box[data-mine] .xp-flow-detail {
+    color: inherit;
+  }
+  .xp-mine {
+    margin-top: auto;
+    padding-top: 0.5rem;
+  }
   .xp-flow-arrow {
     color: var(--xp-arrow);
   }

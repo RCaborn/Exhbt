@@ -248,7 +248,7 @@ export function draftRequest(input: DraftInput) {
 /** How long the stand-in takes over a draft whose notes say "stand-in: slow". */
 const MOCK_SLOW_MS = 2000;
 
-/** `limits`: how long the call may take and how often it is tried again, for the start at /build. */
+/** `limits`: how long the call may take in all and how often it is tried again (DRAFT_CALL, lib/drafting.ts; START_CALL, lib/start-draft.ts). */
 export async function draftExhbt(input: DraftInput, limits?: CallLimits): Promise<DraftResult> {
   const apiKey = anthropicApiKey();
   if (!apiKey) {
@@ -340,6 +340,8 @@ function mockDraft(input: DraftInput): DraftResult {
   // "stand-in: fail" in the notes: the failure a real draft has when it runs out of room, so the
   // failure path (the event, the admin panel, the message) can be seen without an API key.
   if (/stand-in: fail/i.test(input.notes ?? "")) throw new AIFailure("exhbt_draft", "cut_off", { inputTokens: 5000, outputTokens: 16000 });
+  // "stand-in: too long": the draft that went over its time, which counts towards the day's limit and uses no draft.
+  if (/stand-in: too long/i.test(input.notes ?? "")) throw new AIFailure("exhbt_draft", "timed_out");
   // "stand-in: unanswered": the failure of a call the service never answered, as the API refuses a key
   // that is out of credit (a 400). It spends nothing and isn't counted towards the day's limit.
   if (/stand-in: unanswered/i.test(input.notes ?? "")) throw new AIFailure("exhbt_draft", "service", { status: 400 });

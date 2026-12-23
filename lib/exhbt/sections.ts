@@ -17,6 +17,7 @@ import {
 } from "./blocks";
 import { newChart } from "./charts";
 import { FORMAT_COPY, FORMAT_RULES, formatOf, hiddenSections, withFormat, type Format, type FromWork, type Need } from "./formats";
+import { readIfEmptied } from "./numbers";
 import { normaliseNumber, numbersInDoc } from "./verify";
 
 /**
@@ -298,7 +299,8 @@ export function withWorkVisual(doc: ExhbtDoc, visual: WorkVisual, opts: { wants?
   // A number can't be normalised only if something else wrote the list; leave what can't be judged.
   const onPage = new Set(numbersInDoc(next).map(normaliseNumber));
   const unverified = next.unverified.filter((n) => normaliseNumber(n) === null || onPage.has(normaliseNumber(n)));
-  return { doc: { ...next, unverified }, placed: true, removed };
+  // The figure took the last numbers with the graph: nobody has looked at the draft yet, so it waits to be read.
+  return { doc: readIfEmptied(doc, { ...next, unverified }), placed: true, removed };
 }
 
 /**

@@ -364,6 +364,15 @@
       display: inline-flex;
     }
   }
+  /* On an AI draft with checks this is the first thing to do, so its words come sooner (decision 0048). */
+  @media (width >= 78rem) {
+    .xe-fix-button[data-words] .xe-fix-words {
+      display: inline;
+    }
+    .xe-fix-button[data-words] .xe-fix-count {
+      display: none;
+    }
+  }
   @media (width >= 88rem) {
     .xe-topbar .xe-visitor .xe-tb-text {
       display: inline;
