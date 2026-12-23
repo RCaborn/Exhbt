@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe pages off-goldens"
+run-name: "probe pages off-again"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 4)"
+    name: "probe (${{ matrix.shard }} of 2)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3,4]
+        shard: [1,2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/pages-visitor.spec.ts e2e/layout-parity.spec.ts e2e/portfolio-parity.spec.ts e2e/example-snippets.spec.ts e2e/home-slots.spec.ts e2e/bios.spec.ts e2e/key-order.spec.ts e2e/layout-model.spec.ts e2e/layouts-new.spec.ts e2e/your-way-model.spec.ts e2e/themes-frozen.spec.ts e2e/phase2-portfolio.spec.ts e2e/phase2-sections.spec.ts e2e/phase2-joblinks.spec.ts e2e/portfolio-joblinks.spec.ts e2e/phase2-customiser.spec.ts e2e/portfolio-core.spec.ts e2e/portfolio-editor.spec.ts e2e/portfolio-bar.spec.ts e2e/portfolio-visitor.spec.ts e2e/portfolio-safety.spec.ts e2e/portfolio-leaving.spec.ts e2e/portfolio-arrange.spec.ts e2e/publish-safety.spec.ts e2e/publish-words.spec.ts e2e/word-limit.spec.ts e2e/data-safety.spec.ts e2e/file-ownership.spec.ts e2e/account-delete.spec.ts e2e/phase2-teammates.spec.ts e2e/phase2-draft.spec.ts e2e/phase2-draft-tools.spec.ts e2e/phase2-editor.spec.ts e2e/phase2-formats.spec.ts e2e/editor-classic-keeps.spec.ts e2e/editor-inplace.spec.ts e2e/exhbt-page.spec.ts e2e/ai-answers.spec.ts e2e/preview.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --repeat-each=3 e2e/pages-visitor.spec.ts e2e/editor-classic-keeps.spec.ts:159 e2e/publish-safety.spec.ts:47 e2e/publish-words.spec.ts:27 e2e/phase2-sections.spec.ts:365 e2e/phase2-sections.spec.ts:446 e2e/phase2-draft-tools.spec.ts:464 --shard=${{ matrix.shard }}/2 --retries=0 --reporter=list --global-timeout=4800000

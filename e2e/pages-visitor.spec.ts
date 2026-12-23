@@ -1,10 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { publicDoc, type ExhbtDoc } from "../lib/exhbt/blocks";
 
 // What a visitor's job page is sent once a link holds matches (decision 0049): the public page's own markup and data, read
 // whole. In development React writes a server component's props into the page, so a field handed over and never drawn shows here.
 // What a page draws is held elsewhere (portfolio-parity); no switch is needed, because nothing draws these fields yet.
 
-const doc = (title: string, more: object = {}) => ({
+/** A project, stored as publishing stores it: the whole of it in the working copy, and what publicDoc leaves live. */
+const project = (key: string, title: string, more: object = {}) => {
+  const working = words(title, more);
+  return { key, slug: key, doc: publicDoc(working as unknown as ExhbtDoc), working };
+};
+const words = (title: string, more: object) => ({
   schemaVersion: 2,
   title,
   context: "",
@@ -22,7 +28,7 @@ test("a visitor is never sent what is missing, a match nobody ticked, or a story
       username,
       person: { name: "Alex McNeil" },
       layout: { v: 1, slots: [], tiles: {}, header: { skills: true, linkedin: true }, hang: { size: { "00000000-0000-4000-8000-00000000dead": 4 }, shows: {} } },
-      exhbts: [{ key: "a", slug: "a", doc: doc("First") }, { key: "b", slug: "b", doc: doc("Second") }, { key: "c", slug: "c", doc: doc("Third", { story: true }) }],
+      exhbts: [project("a", "First"), project("b", "Second"), project("c", "Third", { story: true })],
       featured: null,
       jobLinks: [
         {
