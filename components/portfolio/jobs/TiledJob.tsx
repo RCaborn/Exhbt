@@ -195,5 +195,5 @@ ${t("ledger2")} .tj{--ask-r:2px}${t("ledger2")} .tj .nh-top::after{position:abso
 ${t("gallery")} .tj{--ask-r:0;--ask-w:700}${t("gallery")} .tj-want{font-weight:800}${t("gallery")} .tj-want mark{background:var(--pf-ink);color:#fff}${t("gallery")} .tj-for{font-weight:800;font-size:27px;line-height:1.05}
 ${wide(`${t("night2")} .tj-for{font-size:36px}${t("logbook")} .tj-for{font-size:21px}${t("gallery")} .tj-for{font-size:42px}${t("plate")} .tj-bio{font-size:21px}`)}
 
-@media print{.nh.tj{--side:0px}.tj .nh-top .nh-btn,.tj .nh-end{display:none}.tj-open,.tj-words,.tj-under>*{break-inside:avoid}.tj-words{padding-bottom:22px}.tj-under{padding-top:10px}.tj-under:not([data-count="1"]){display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:26px}.tj-under>[data-section]{display:block!important;padding-block:8px!important}}
+@media print{.nh.tj{--side:0px}.tj .tj-wall>ol::before{content:none}.tj .nh-top .nh-btn,.tj .nh-end{display:none}.tj-open,.tj-words,.tj-under>*{break-inside:avoid}.tj-words{padding-bottom:22px}.tj-under{padding-top:10px}.tj-under:not([data-count="1"]){display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:26px}.tj-under>[data-section]{display:block!important;padding-block:8px!important}}
 `;
