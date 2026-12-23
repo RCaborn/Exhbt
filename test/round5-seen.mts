@@ -64,4 +64,14 @@ const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
   is("the scale counts in minutes", texts(two.g).some((x) => /^Time to soak in, minutes$/.test(x.says)), texts(two.g).map((x) => x.says)); is("the numbers are said as lengths", texts(two.g).some((x) => x.says === "10 min 52 s"), texts(two.g).map((x) => x.says));
 }
 
+/* ---------------- a plain list, a row for each month, week or lesson, cut into the write-up's own stretches ---------------- */
+{
+  const v = [14.8, 9.4, 6.0, 7.1, 9.5, 8.4, 8.3, 4.9, 2.6, 6.1, 9.0, 2.3], M = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"], a = mean(v.slice(0, 6)).toFixed(2), b = mean(v.slice(6)).toFixed(2);
+  const list = async (head: string, steps: string[], names: [string, string], first = a, second = b) => (await every([file("spills.csv", `${head},Spills for every 100 trips\n${steps.map((m, i) => `${m},${v[i]}`).join("\n")}\n`), file("report.md", `The canteen counted spills. Spills averaged ${first} for every 100 trips at first (${names[0]}). Later (${names[1]}) they averaged ${second}. Trays with a lip cut spills.`)], { ...base, finding: "Trays with a lip cut spills.", kind: "dots", measure: "Spills for every 100 trips", rows: [{ name: names[0], values: [first] }, { name: names[1], values: [second] }], rowIs: "part", rowsAre: "parts", strong: [names[1]], title: "Trays with a lip cut spills in the canteen" })).g;
+  const ways: [string, string[], [string, string]][] = [["Month", M, ["April to September", "October to March"]], ["Month", M.map((m, i) => `${m} ${i < 9 ? 24 : 25}`), ["April to September", "October to March"]], ["Week", v.map((_, i) => String(i + 1)), ["Weeks 1 to 6", "Weeks 7 to 12"]], ["Week", v.map((_, i) => `Week ${i + 1}`), ["Before week 7", "From week 7"]], ["Lesson", v.map((_, i) => `Lesson ${i + 1}`), ["Lessons 1 to 6", "Lessons 7 to 12"]], ["Session", v.map((_, i) => `Session ${i + 1}`), ["First six sessions", "Last six sessions"]]];
+  for (const [head, steps, names] of ways) { const g = await list(head, steps, names); is(`${names[0]}, of ${steps[0]} on: all twelve are drawn`, g?.data?.rows === 12, g?.data?.rows ?? null); }
+  is("another year's two numbers are not found in this one", !(await list("Month", M, ["April to September", "October to March"], "9.61", "5.02")));
+  is("the two stretches the wrong way round are not found", !(await list("Month", M, ["April to September", "October to March"], b, a)));
+}
+
 console.log(`round5-seen: ${ok} passed, ${bad} failed`); if (bad) process.exitCode = 1;

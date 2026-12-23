@@ -6,7 +6,7 @@ import { cutsIn, saysOut, type Sentence } from "./text";
 import { book, squash } from "./num";
 import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, uncounted, unnumbered, wordsOf, type Stretch } from "./likeness";
 import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
-import { ownMeans, several, shapes } from "./shapes";
+import { inStretches, ownMeans, several, shapes } from "./shapes";
 import { clockIn, clockSaid, clockTables, clockWant, stretchedTimes, timeIn } from "./times";
 import type { Clock } from "./written";
 
@@ -109,7 +109,7 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
   // Lengths of time typed as "13:08" are numbers here, and each of several timings side by side a row of its own.
   const times = h.clock ? clockTables(m, h.clock, c, stacked) : null, plain = m.tables.filter((t) => t.n >= 4 && !t.summary && t.id !== m.events && t.id !== m.refs), usable = times ? [...plain.filter((t) => !times.wide.some((q) => q.id === t.id)), ...times.wide.filter((t) => t.n >= 4)] : plain, out: { t: Table; own: boolean; w: number; strict?: boolean }[] = [], names = [c.rows.map((r) => r.name), c.across.map((a) => a.name)], shares = c.kind === "shares";
   const more = (t: Table, w: number, own: boolean, strict?: true) => {
-    const extra: Col[] = []; for (const q of [...lettered(t), ...banded(t), ...names.flatMap((n) => gathered(t, n)), ...(h.share ? agreed(t) : []), ...names.flatMap((n) => cycled(t, n, `${c.acrossName ?? ""} ${c.measure} ${c.title}`, m.sentences)), ...(h.change ? sideChanges(t, m.pairs.get(t.id.split("+")[0]!) ?? []) : []), ...names.flatMap((n) => stretchedTimes(t, n, `${c.acrossName ?? ""} ${c.rowIs ?? ""} ${c.measure} ${c.title}`, m.sentences))]) if (![...t.cols, ...extra].some((o) => o.name.toLowerCase() === q.name.toLowerCase())) extra.push(q);
+    const extra: Col[] = []; for (const q of [...lettered(t), ...banded(t), ...names.flatMap((n) => gathered(t, n)), ...(h.share ? agreed(t) : []), ...names.flatMap((n) => cycled(t, n, `${c.acrossName ?? ""} ${c.measure} ${c.title}`, m.sentences)), ...(h.change ? sideChanges(t, m.pairs.get(t.id.split("+")[0]!) ?? []) : []), ...names.flatMap((n) => inStretches(t, n)), ...names.flatMap((n) => stretchedTimes(t, n, `${c.acrossName ?? ""} ${c.rowIs ?? ""} ${c.measure} ${c.title}`, m.sentences))]) if (![...t.cols, ...extra].some((o) => o.name.toLowerCase() === q.name.toLowerCase())) extra.push(q);
     out.push({ t: extra.length ? { ...t, cols: [...t.cols, ...extra] } : t, own: own && !extra.length && !times?.wide.includes(t), w, ...(strict ? { strict } : {}) });
   };
   // A table the reader made of two on one sheet gives way to each of them read alone.

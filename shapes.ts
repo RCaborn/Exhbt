@@ -275,8 +275,8 @@ function stretchOf(names: string[], said: string[]): number[][] | null {
   const n = said.length, NUMS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"], stem = /^([A-Za-z]+)\s*\d+$/.exec(said[0] ?? "")?.[1] ?? "", spot = (w: string) => { const q = placed(w.trim(), said); return q >= 0 ? q : /^\d+$/.test(w.trim()) && stem ? placed(`${stem} ${w.trim()}`, said) : -1; }, run = (a: number, b: number) => (a >= 0 && b >= a ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : null);
   const out = names.map((name) => {
     const s = squash(name.replace(/\([^)]*\)/g, " ")), inner = /\(([^)]*)\)/.exec(name)?.[1], one = (t: string): number[] | null => {
-      let m = /^(?:from )?(.+?)\s*(?:\bto\b|\buntil\b|[-\u2013\u2014])\s*(.+)$/i.exec(t); if (m) { const bare = (w: string) => w.replace(/^weeks?\s+/i, "Week ").replace(/\s+(?:19|20)\d\d$/, ""), q = run(spot(bare(m[1]!)), spot(bare(m[2]!))) ?? run(spot(m[1]!), spot(m[2]!)); if (q) return q; }
-      m = /^(first|last|second) (half|\w+ (?:months?|weeks?|days?|years?|quarters?|terms?))\b/i.exec(t); if (m) { const w = m[2]!.toLowerCase(), k = w === "half" ? (n % 2 ? 0 : n / 2) : Number(w.split(" ")[0]) || NUMS.indexOf(w.split(" ")[0]!); if (k > 0 && k < n) return /^first/i.test(m[1]!) ? run(0, k - 1) : /^second/i.test(m[1]!) && k * 2 !== n ? null : run(n - k, n - 1); }
+      let m = /^(?:from )?(.+?)\s*(?:\bto\b|\buntil\b|[-\u2013\u2014])\s*(.+)$/i.exec(t); if (m) { const bare = (w: string) => w.replace(/^weeks?\s+/i, "Week ").replace(new RegExp(`^${stem || "week"}s\\s+`, "i"), `${stem || "Week"} `).replace(/\s+(?:19|20)\d\d$/, ""), q = run(spot(bare(m[1]!)), spot(bare(m[2]!))) ?? run(spot(m[1]!), spot(m[2]!)); if (q) return q; }
+      m = new RegExp(`^(first|last|second) (half|\\w+ (?:months?|weeks?|days?|years?|quarters?|terms?${/^[A-Za-z]{3,}$/.test(stem) ? `|${stem}s?` : ""}))\\b`, "i").exec(t); if (m) { const w = m[2]!.toLowerCase(), k = w === "half" ? (n % 2 ? 0 : n / 2) : Number(w.split(" ")[0]) || NUMS.indexOf(w.split(" ")[0]!); if (k > 0 && k < n) return /^first/i.test(m[1]!) ? run(0, k - 1) : /^second/i.test(m[1]!) && k * 2 !== n ? null : run(n - k, n - 1); }
       m = /^(before|until|up to|after|from|since)\s+(.+?)(?: on(?:wards)?)?$/i.exec(t); if (m) { const k = spot(m[2]!); if (k >= 0) return /^before|^until/i.test(m[1]!) ? run(0, k - 1) : /^up to/i.test(m[1]!) ? run(0, k) : run(/^after/i.test(m[1]!) ? k + 1 : k, n - 1); }
       return null;
     };
@@ -289,6 +289,17 @@ function inParts(q: Turned, c: Copied): Table {
   const { t, when } = q; if (!when?.num || !when.raw.length) return t; const said = when.levels ?? when.raw;
   for (const names of [c.across.map((a) => a.name), c.rows.map((r) => r.name)]) { if (names.length < 2) continue; const at = stretchOf(names, said); if (!at) continue; const lv = Array.from({ length: t.n }, (_, i) => at.findIndex((k) => k.includes(when.lv ? when.lv[i]! : i % said.length))); if (names.every((n) => t.cols.some((x) => x.levels?.some((l) => lower(l) === lower(n))))) continue; return { ...t, cols: [...t.cols, group("Stretch", names, lv, { made: `the write-up's own stretches`, spans: { on: when.name, where: at.map((k) => `${when.name} >= ${said[k[0]!]} and ${when.name} <= ${said[k.at(-1)!]}`) } })] }; }
   return t;
+}
+
+/** A plain list with a row for each month, week or lesson: the write-up's own stretches of it, "April to September", as a column, where nothing in the file names them. */
+export function inStretches(t: Table, names: string[]): Col[] {
+  if (names.length < 2 || names.length > 8 || t.n > MOST || t.turned) return [];
+  return t.cols.flatMap((x) => {
+    if (x.made || x.type !== "order" && x.type !== "label" && x.type !== "date") return []; const own = x.levels ?? [...new Set(x.raw.filter(Boolean))]; if (own.length < 4 || own.length > 200) return [];
+    const H = x.levels ? null : headsAre(own, x.name); if (!x.levels && (!H?.num || H.type === "label")) return []; const at = stretchOf(names, own); if (!at) return [];
+    const lv = Array.from({ length: t.n }, (_, i) => { const k = x.levels ? x.lv![i]! : own.indexOf(x.raw[i]!); return k < 0 ? -1 : at.findIndex((q) => q.includes(k)); }), gaps = lv.filter((k) => k < 0).length;
+    return [group("Stretch", names, lv, { gaps, made: "the write-up's own stretches", spans: { on: x.name, where: at.map((k) => `${x.name} >= ${own[k[0]!]} and ${x.name} <= ${own[k.at(-1)!]}`) } })];
+  });
 }
 
 /** What the search wants to know about the copied numbers before any table is made for them. */
