@@ -321,6 +321,23 @@ test("a photo goes on their page from the finished screen", async ({ page }) => 
   await expect(problem(page)).toHaveText("We couldn’t open that picture. Try a JPG or a PNG.");
 });
 
+test("an address in a sentence is never broken at its hyphen, on any phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const link = uniqueLink("priya-shah-");
+  await standIn(page, () => "");
+  await begin(page, { name: "Priya Shah", link });
+  await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  await go(page).click();
+  await page.getByRole("button", { name: /Put it online/ }).click();
+  await expect(page.getByRole("heading", { name: "Your exhbt is private on Free" })).toBeVisible();
+  const address = page.locator(".start-sheet .start-whole", { hasText: link }).last();
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 640 });
+    const lines = await address.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+    expect(lines, `at ${width}`).toBe(1);
+  }
+});
+
 test("with less motion asked for, everything is simply there", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await standIn(page, () => "stand-in: slow");
