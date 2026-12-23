@@ -209,6 +209,8 @@ function axesOf(f: Frame, names: string[], what: string, unit: string | undefine
   const yesNo = h.share ? f.sorters.filter((s) => s.levels.length === 2 && s.levels.some((l) => /^yes$/i.test(l))).map((s) => s.col) : [], cols = [...f.nums.map((x) => x.c), ...yesNo].filter((q, i, a) => a.indexOf(q) === i), kinds = new Map<string, { at: (Col | null)[]; s: number[] }>(), heads = new Map(cols.map((q) => [q, unnumbered(q.name)])), T = likeness(names, cols.map((q) => heads.get(q)!));
   cols.forEach((q, l) => names.forEach((_, i) => { const s = T[i]![l]!; if (s < 0.3) return; const N = wordsOf(names[i]!), rest = [...new Set(wordsOf(heads.get(q)!).words.filter((w) => !N.words.some((z) => z === w || z.length > 3 && w.length > 2 && (w.startsWith(z) || z.startsWith(w)))))].sort().join(" "), key = `${q.unit ?? ""}|${yesNo.includes(q) ? "yes" : ""}|${rest}`, e = kinds.get(key) ?? kinds.set(key, { at: names.map(() => null), s: names.map(() => 0) }).get(key)!; if (s > e.s[i]!) { e.at[i] = q; e.s[i] = s; } }));
   for (const e of kinds.values()) if (e.at.every((q) => !!q) && new Set(e.at).size === k) { const s = e.s.reduce((a, b) => a + b, 0) / k; if (s >= 0.4) out.push({ kind: "columns", w: 100 ** s, named: s, k, cols: e.at as Col[] }); }
+  // "Resting pulse" and "After stairs": each name its own column in one unit, though the rest of the headings differ.
+  if (!out.some((q) => q.kind === "columns")) for (const u of new Set(cols.map((q) => q.unit ?? ""))) { if (!u) continue; const mine = cols.map((_, l) => l).filter((l) => (cols[l]!.unit ?? "") === u && !yesNo.includes(cols[l]!)), best = names.map((_, i) => mine.filter((l) => T[i]![l]! >= 0.5).sort((a, b) => T[i]![b]! - T[i]![a]!)[0]); if (best.some((l) => l === undefined) || new Set(best).size < k) continue; const s = best.reduce<number>((a, l, i) => a + T[i]![l!]!, 0) / k; out.push({ kind: "columns", w: 0.3 * 100 ** s, named: s, k, cols: best.map((l) => cols[l!]!) }); }
   // The names stand in the first row, under one heading over them all.
   const want = names.map((n) => { const v = wordsOf(n).nums; return v.length === 1 ? v[0]! : NaN; });
   if (want.every((v) => !Number.isNaN(v))) for (let i = 0; i < Math.min(3, t.n); i++) { const at = want.map((v) => t.cols.find((q) => q.num && !q.made && q.num[i] === v) ?? null); if (at.some((q) => !q) || new Set(at).size < k) continue; const skip = new Set<number>(); for (let r = 0; r < t.n; r++) if (at.every((q, j) => q!.num![r] === want[j])) skip.add(r); out.push({ kind: "columns", w: 80, named: 0.8, k, cols: at as Col[], skip }); break; }
@@ -422,7 +424,9 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
   // Every one that could be right is worked out again the plain way, and heard beside the other numbers the write-up prints.
   const ok = (q: Found) => q.sure >= SURE && (of > 3 || q.named >= 0.45), checked: { q: Found; by: number }[] = [];
   for (const q of done.all.slice(0, 12)) { if (checked.length && rank(q) < rank(checked[0]!.q) - 2) break; const s = apart(q, copied, material); if (!s || !stands(q, s, W)) { q.sure = -9; continue; } const more = q.hit === of ? backed(q, s, copied, material) : 0; q.sure += more; checked.push({ q, by: rank(q) + more + kinship(q) }); }
-  done.best = checked.filter((x) => ok(x.q)).sort((a, b) => b.by - a.by)[0]?.q ?? null; return end();
+  // Where a likelier way gives every number back too, but not surely enough, the less likely one is no surer: it is that one's rows with some left out.
+  const likeliest = Math.max(...checked.filter((x) => x.q.hit === of).map((x) => x.by));
+  done.best = checked.filter((x) => ok(x.q) && (x.q.hit < of || x.by >= likeliest - 0.5)).sort((a, b) => b.by - a.by)[0]?.q ?? null; return end();
 
   /** Each row a part of the file of its own: "all days", "normal weather". */
   function each() {
@@ -530,6 +534,8 @@ function backed(q: Found, s: Apart, c: Copied, m: Material): number {
     const told = Y > 0 && Y < N && m.sentences.some((x) => { const z = wordsOf(x.text); return z.nums.includes(N) && (z.nums.includes(Y) || z.nums.includes(N - Y)) && (!part.length || part.some((p) => z.words.includes(p))); });
     if (told) gain += Math.max(0, log(Math.max(1, 3.54 * Math.sqrt((Y * (N - Y)) / N))) - 0.3);
   }
+  // "46 falls in 5,015 bed days": the part and the whole of a rate, said together.
+  if (q.stat === "rate" && q.y.length === 2) { const [a, b] = q.y.map((n) => s.t.cols.find((x) => x.name === n)?.num); if (a && b) for (const x of s.cells) { const add = (v: Float64Array) => x.rows.reduce((t, i) => t + v[i]!, 0), p = add(a), w = add(b); if (p % 1 || w % 1 || p < 5 || w < 5 || p === w) continue; if (m.sentences.some((z) => { const n = wordsOf(z.text).nums; return n.includes(p) && n.includes(w); })) gain += 0.8; } }
   // Copied from a tally's own row of means: no two numbers had to agree by luck.
   if (q.made && ownMeans(q.made, q.stat, s.cells.flatMap((x) => { const cell = c.rows[x.i]!.cells[x.j]; return cell ? [{ rows: x.rows, place: cell.place }] : []; }))) gain += 2;
   return Math.max(0, gain) + (gain >= 0 ? Math.max(0, Math.min(sizes, q.cost * 0.5)) : 0);

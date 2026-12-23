@@ -32,7 +32,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   leftAxis(s, y, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, left, right, title, 0, { grid: true }); frame(s, left, top, right, foot);
   if (!log && lo > 0 && !r.flip) s.said.push(startsAt(lo, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, (t) => unit(t, yc.unit)));
   if (log) s.said.push("The upright scale is logarithmic");
-  const xt = (a: number, b: number) => (show ? dateTicks(a, b, s.phone ? 5 : 8, show) : ticks(a, b, s.phone ? 5 : 8, xc.type === "order"));
+  const xt = (a: number, b: number) => (show ? dateTicks(a, b, s.phone ? 5 : 8, show) : ticks(a, b, s.phone ? 5 : 8, xc.type === "order" || !!xc.levels).flatMap((t) => (!xc.levels ? [t] : xc.levels[t.v] ? [{ ...t, text: xc.levels[t.v]! }] : [])));
   // The strip's own dates give way to the window's lines and its handle, and the window's scale says the year for them.
   const along = xt(range[0], range[1]), w0 = windowed ? (open ?? r.window!) : null, a0 = w0 ? x(w0[0]) - 5 : 0, b0 = w0 ? Math.max(x(w0[1]), x(w0[0]) + 6) + 5 : 0, hid = w0 ? [[a0, a0], [b0, b0], [(a0 + b0) / 2 - 31, (a0 + b0) / 2 + 31]] : [];
   let end = footAxis(s, x, along.map((t) => { const c = x(t.v), w = s.m(t.text, z, "r") / 2 + 4; return hid.some(([a, b]) => c + w > a! && c - w < b!) ? { ...t, text: "" } : t; }), foot, left, right, windowed ? "" : show ? undated(range[0], range[1], along, show) : g.title(r.x!));
@@ -120,7 +120,7 @@ function opened(s: Scene, g: Graph, c: Ctx): number {
   const a = x(open[0]) - 5, b = Math.max(x(open[1]), x(open[0]) + 6) + 5, y = g.r.flip ? scale(c.y.lo, c.y.hi, t0, foot, c.log) : scale(c.y.lo, c.y.hi, foot, t0, c.log);
   s.add("guides", `<g data-part="window"><path class="gx-veil" d="M${r1(left)} ${r1(c.top - 4)}H${r1(a)}V${r1(c.foot + 4)}H${r1(left)}zM${r1(b)} ${r1(c.top - 4)}H${r1(right)}V${r1(c.foot + 4)}H${r1(b)}z"/><rect class="gx-window" x="${r1(a)}" y="${r1(c.top - 5)}" width="${r1(b - a)}" height="${r1(c.foot - c.top + 10)}"/><path class="gx-l gx-lead" d="M${r1(a)} ${r1(c.foot + 5)}V${r1(c.end + 4)}L${r1(left)} ${r1(t0 - s.head - 6)}M${r1(b)} ${r1(c.foot + 5)}V${r1(c.end + 4)}L${r1(right)} ${r1(t0 - s.head - 6)}"/></g>`);
   for (const t of c.yt) { s.line("ground", `M${r1(left)} ${r1(y(t.v))}H${r1(right)}`, "gx-grid"); s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], left - 8, y(t.v) - z * 0.62, "end"); }
-  const ts = c.show ? dateTicks(open[0], open[1], s.phone ? 4 : 8, c.show) : ticks(open[0], open[1], s.phone ? 4 : 8, xc.type === "order");
+  const ts = c.show ? dateTicks(open[0], open[1], s.phone ? 4 : 8, c.show) : ticks(open[0], open[1], s.phone ? 4 : 8, xc.type === "order" || !!xc.levels).flatMap((t) => (!xc.levels ? [t] : xc.levels[t.v] ? [{ ...t, text: xc.levels[t.v]! }] : []));
   const end = footAxis(s, nx, ts, foot, left, right, undated(open[0], open[1], ts, c.show), { grid: t0 });
   const pts: { i: number; k: number; p: [number, number] }[] = [];
   for (const i of all) Y.forEach((v, k) => pts.push({ i, k, p: [nx(X[i]!), y(v[i]!)] }));

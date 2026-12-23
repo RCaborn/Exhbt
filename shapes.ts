@@ -1,5 +1,5 @@
 import { SCALES } from "./cuts";
-import { cellNumber, headingUnit, isGap, isUnit, plainName, squash } from "./num";
+import { cellNumber, headingUnit, isGap, isUnit, parseDay, plainName, squash, type Grain } from "./num";
 import type { Copied } from "./plan";
 import type { Grid } from "./read";
 import type { Material } from "./read-all";
@@ -36,7 +36,9 @@ function heading(g: Grid, cols: number[], r: number, next: number[], first: bool
   const rest = cols.slice(1).filter((c) => at(g, r, c)); if (!rest.length || !next.length) return false;
   const num = rest.filter((c) => digits(g, at(g, r, c))), below = rest.filter((c) => next.slice(0, 4).some((q) => digits(g, at(g, q, c)))).length;
   if (!num.length) return below >= Math.max(1, rest.length * 0.5); if (num.length < 3 || digits(g, at(g, r, cols[0]!))) return false;
-  const v = num.map((c) => digits(g, at(g, r, c))!.v), gap = v[1]! - v[0]!; return steps(v) && num.length + 4 >= rest.length && (first || v.every((x, i) => !i || Math.abs(x - v[i - 1]! - gap) < 1e-9));
+  const v = num.map((c) => digits(g, at(g, r, c))!.v), gap = v[1]! - v[0]!, turn = v.indexOf(v[0]!, 1);
+  // Goes counted afresh under each heading over them: 1, 2, 3, 1, 2, 3.
+  if (turn > 1 && v[0] === 1 && v.length % turn === 0 && v.every((x, i) => x === (i % turn) + 1) && num.length === rest.length) return true; return steps(v) && num.length + 4 >= rest.length && (first || v.every((x, i) => !i || Math.abs(x - v[i - 1]! - gap) < 1e-9));
 }
 /** Tables that stand beside each other: columns with nothing in them between, or the first heading said again. */
 function beside(g: Grid, rows: number[]): number[][] {
@@ -49,8 +51,10 @@ function beside(g: Grid, rows: number[]): number[][] {
 export function blocksOf(g: Grid): Block[] {
   if (g.n > g.cells.length || g.cells.length < 2) return []; const out: Block[] = [], parts: number[][] = [];
   g.cells.forEach((_, r) => { if (r && g.at[r]! - g.at[r - 1]! <= 1) parts.at(-1)!.push(r); else parts.push([r]); });
-  for (const rows of parts) for (const cols of beside(g, rows)) {
-    let words: string[] = [], under = "", cur: Block | null = null; const above = [...out].reverse().find((b) => b.cols[0] === cols[0] || cols.every((c) => b.cols.includes(c))) ?? null;
+  // A title may have a blank row under it. A sentence is a note on the table above.
+  let carry: string[] = [];
+  for (const rows of parts) { const lone = rows.every((r) => g.cells[r]!.filter((c) => c.trim()).length === 1); if (lone) { const q = rows.map((r) => squash(g.cells[r]!.find((c) => c.trim())!)); carry = q.filter((x) => x.length <= 70 && !/[.!]$|^(?:\*|notes?\b|source\b)/i.test(x) && !digits(g, x) && !answerOf(x, g.comma)); if (carry.length === q.length || !out.length) continue; } const before = carry; carry = []; for (const cols of beside(g, rows)) {
+    let words: string[] = [...before], under = "", cur: Block | null = null; const above = [...out].reverse().find((b) => b.cols[0] === cols[0] || cols.every((c) => b.cols.includes(c))) ?? null;
     rows.forEach((r, i) => {
       const full = cols.filter((c) => at(g, r, c)); if (!full.length) return; const only = full.length === 1 ? at(g, r, full[0]!) : "";
       if (only && !(full[0] === cols[0] && (cur ?? above) && answerOf(only, g.comma))) { if (!digits(g, only)) words.push(only); return; }
@@ -60,7 +64,7 @@ export function blocksOf(g: Grid): Block[] {
       }
       cur ??= above; if (!cur) { words = []; return; } if (words.length) { under = words.at(-1)!; words = []; } cur.rows.push({ r, under });
     });
-  }
+  } }
   return out.filter((b) => b.rows.length);
 }
 /** What stands over a column: its own heading, and the ones that stand over several columns, widest first. A row of units goes with the headings above it. */
@@ -199,6 +203,80 @@ function joined(all: Tally[]): Tally[] {
   return out;
 }
 
+/* ---------------- tables on their side: months, trials or people across the top ---------------- */
+
+/** Columns that sum up the others, or say something about them. */
+const ACROSS_ALL = /^(?:(?:grand |sub ?)?totals?|(?:full |whole )?year|annual|year (?:total|to date)|ytd|all(?: year)?|overall|mean|average|avg\.?|median|s\.? ?d\.?|st(?:andar)?d?\.? ?dev(?:iation)?\.?|min(?:imum)?|max(?:imum)?|sum|change|difference|diff\.?|% ?change|range|target|trend|notes?|comments?|rank|units?)\b/i;
+type Heads = { name: string; row: string; /** Each heading's place, in order. */ num: number[] | null; said: string[]; type: "order" | "date" | "label"; grain?: Grain };
+/** What the headings across the top are: times in their order, goes that are numbered, or names. */
+function headsAre(own: string[], corner: string): Heads | null {
+  if (new Set(own.map(lower)).size < own.length) return null; const day = own.map((s) => parseDay(s)); if (day.every((d) => d && d.grain === day[0]!.grain)) { const n = day.map((d) => d!.d), g = day[0]!.grain; return steps(n) ? { name: g === "time" ? "Time" : cap(g), row: g === "time" ? "reading" : g, num: n, said: own, type: "date", grain: g } : null; }
+  const w = own.map(whenOf); if (w.every((q) => q && q.kind === w[0]!.kind && q.rest === w[0]!.rest)) {
+    let n = w.map((q, i) => (q!.round || q!.loose ? i : q!.at)); if (w[0]!.kind === "Month" && n.every((v) => v < 12)) { const down = n.flatMap((v, i) => (i && v < n[i - 1]! ? [i] : [])); if (down.length === 1 && n.at(-1)! < n[0]!) n = n.map((v, i) => (i >= down[0]! ? v + 12 : v)); }
+    if (steps(n)) return { name: w[0]!.kind === "Time" ? "Time" : w[0]!.kind, row: { Time: "reading", Stage: "stage", Version: "version" }[w[0]!.kind] ?? w[0]!.kind.toLowerCase(), num: n, said: w.map((q, i) => (q!.kind === "Month" ? q!.said : own[i]!)), type: "order" };
+  }
+  const m = own.map((s) => /^(\D*?)[\s#.]*(\d+)$/.exec(s)); if (m.every((q) => q && lower(q[1]!) === lower(m[0]![1]!)) && steps(m.map((q) => Number(q![2])))) { const stem = m[0]![1]!.trim(), noun = /^(?:p|pp|ppt|s|subj?|participant|person|student|volunteer)$/i.test(stem) ? "person" : single(lower(stem)) || lower(stem) || single(lower(corner)) || "reading", people = noun === "person"; return { name: people ? "Person" : cap(stem) || "Reading", row: /^[a-z]{2,20}$/.test(noun) ? noun : "reading", num: people ? null : m.map((q) => Number(q![2])), said: own, type: people ? "label" : "order" }; }
+  return { name: "Name", row: "reading", num: null, said: own, type: "label" };
+}
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+type Turned = { t: Table; w: number; when?: Col };
+/** The table turned round: a row for each heading across, a column for each row down the side. */
+function turnedOf(b: Block, id: string): Turned | null {
+  const { g } = b, H = headsOf(b), c0 = b.cols[0]!, body = b.rows, num = (r: number, c: number) => digits(g, at(g, r, c)), wordy = (c: number) => { const v = body.map((q) => at(g, q.r, c)).filter(Boolean); return v.length > 0 && v.filter((s) => !digits(g, s)).length >= v.length * 0.6; };
+  if (!wordy(c0) && !(body.length === 1 && at(g, body[0]!.r, c0))) return null; const second = b.cols[1]!, side = b.cols.length > 5 && wordy(second) && !H.over.some((o) => o.get(second) && o.get(second) === o.get(b.cols[2]!)) ? 2 : 1, units = side === 2 && body.every((q) => { const s = at(g, q.r, second); return !s || isUnit(s) || /^(?:%|no\.?|count|score|rate|none|n\/a|-)$/i.test(s) || /\//.test(s); });
+  let cols = b.cols.slice(side).filter((c) => { const h = H.own.get(c) ?? ""; return h && !ACROSS_ALL.test(h); }); if (cols.length < 4) return null;
+  // The last column adds the others up, whatever it is called.
+  const last = cols.at(-1)!, others = cols.slice(0, -1), full = body.filter((q) => cols.every((c) => num(q.r, c))), adds = full.filter((q) => { const v = others.map((c) => num(q.r, c)!.v), z = num(q.r, last)!, s = v.reduce((x, y) => x + y, 0); return Math.abs(s - z.v) < 1e-6 * Math.max(1, Math.abs(s)) || z.dp > 0 && Math.abs(s / v.length - z.v) <= 0.5 * 10 ** -z.dp; }).length; if (full.length > 1 && adds >= full.length * 0.6 || full.length === 1 && adds === 1 && others.length > 3) cols = others;
+  const heads = headsAre(cols.map((c) => H.own.get(c)!), at(g, b.heads.at(-1)!, c0)); if (!heads) { const by = H.over.find((o) => new Set(cols.map((c) => o.get(c))).size > 1); if (!by) return null; }
+  // Each row down the side, under the part of the table it stands in.
+  let group = ""; const lines = body.flatMap((q) => { const a = at(g, q.r, c0), z = side === 2 ? at(g, q.r, second) : ""; if (side === 2 && !units) { if (a) group = a; return z ? [{ r: q.r, name: z, part: group }] : []; } return a ? [{ r: q.r, name: units && z && isUnit(z) ? `${a} (${z})` : a, part: q.under }] : []; }).filter((q) => { const n = cols.filter((c) => at(g, q.r, c)).length; return n >= cols.length * 0.5; });
+  const names = [...new Set(lines.map((q) => lower(q.name)))], parts = [...new Set(lines.map((q) => q.part))], again = names.length < lines.length && lines.every((q, i) => lines.findIndex((z) => z.part === q.part && lower(z.name) === lower(q.name)) === i); if (names.length < lines.length && !again || names.length > 40 || !lines.length) return null;
+  const P = again ? parts : [""], rows = P.flatMap((part) => cols.map((c, k) => ({ part, c, k }))), n = rows.length, taken = new Set<string>(), free = (s: string) => { const w = squash(s).slice(0, 80).trim() || "Value"; let q = w; for (let k = 2; taken.has(q.toLowerCase()); k++) q = `${w} ${k}`; taken.add(q.toLowerCase()); return q; }, out: Col[] = [];
+  const h = heads ?? headsAre(cols.map((_, i) => String(i + 1)), "")!, name = free(h.name), raw = rows.map((q) => h.said[q.k]!), when: Col = h.type === "label" ? { name, short: name, type: "label", dp: 0, raw, gaps: 0 } : { name, short: name, type: h.type, dp: 0, raw, num: Float64Array.from(rows, (q) => h.num![q.k]!), gaps: 0, ...(h.type === "order" ? { levels: h.said, lv: Int16Array.from(rows, (q) => q.k), ordered: true } : { grain: h.grain! }) }; out.push(when);
+  H.over.forEach((o, i) => { const of = cols.map((c) => o.get(c) ?? ""), levels = [...new Set(of.filter(Boolean))]; if (levels.length < 2) return; const lv = rows.map((q) => levels.indexOf(of[q.k]!)), runs = of.filter((s, k) => !k || s !== of[k - 1]).length; out.push(group1(free(H.name[i] || "Group"), levels, lv, runs === levels.length && when.num ? { spans: { on: name, where: levels.map((l) => `${name} >= ${h.said[of.indexOf(l)]} and ${name} <= ${h.said[of.lastIndexOf(l)]}`) } } : {})); });
+  if (again) out.push(group1(free("Part"), parts.map((s) => s || "First part"), rows.map((q) => parts.indexOf(q.part))));
+  for (const l of [...new Map(lines.map((q) => [lower(q.name), q.name])).values()]) {
+    const cell = (q: (typeof rows)[number]) => { const r = lines.find((z) => lower(z.name) === lower(l) && (!again || z.part === q.part)); return r ? at(g, r.r, q.c) : ""; }, s = rows.map(cell), v = s.map((x) => (isGap(x) ? null : digits(g, x))), got = v.filter(Boolean).length, u = headingUnit(l);
+    if (got >= s.filter((x) => !isGap(x)).length * 0.6 && got > 1) { const own = [...new Set(v.flatMap((x) => (x?.unit ? [x.unit] : [])))]; out.push({ name: free(l), short: u.short, type: "number", ...(u.unit ?? (own.length === 1 ? own[0] : undefined) ? { unit: u.unit ?? own[0] } : {}), dp: Math.max(0, ...v.map((x) => x?.dp ?? 0)), raw: s, num: Float64Array.from(v, (x) => x?.v ?? NaN), gaps: n - got }); continue; }
+    const levels = [...new Set(s.filter((x) => x && !isGap(x)))]; if (levels.length > 1 && levels.length <= 8) out.push(group1(free(l), levels, s.map((x) => levels.indexOf(x))));
+  }
+  if (!out.some((c) => c.type === "number")) return null;
+  const t: Table = { id, from: g.from, ...(b.titles[0] ? { caption: b.titles[0].slice(0, 120) } : {}), n, cols: out, left: [], keep: new Uint8Array(n).fill(1), notes: [`The file sets out ${h.type === "label" ? "its readings across the page" : `${h.name === "Reading" ? "its readings" : `each ${h.row}`} in a column of its own`}. Each is one mark here.`], rowName: h.row, made: true };
+  return { t, w: h.type === "label" ? 0.5 : 1, when };
+}
+const group1 = group;
+/** Every number of the table a row of its own: whose row it stands in, what stands over it, and which go it is. For goes under two headings, where the average is over everybody. */
+function longOf(b: Block, id: string): Table | null {
+  const { g } = b, H = headsOf(b), c0 = b.cols[0]!, body = b.rows.filter((q) => at(g, q.r, c0) && !ACROSS_ALL.test(at(g, q.r, c0))), cols = b.cols.slice(1).filter((c) => { const h = H.own.get(c) ?? ""; return !ACROSS_ALL.test(h) && (h || H.over.some((o) => o.get(c))); }), over = H.over.filter((o) => new Set(cols.map((c) => o.get(c) ?? "")).size > 1 && cols.every((c) => o.get(c)));
+  if (!over.length || body.length < 2 || cols.length < 4 || new Set(body.map((q) => headingUnit(at(g, q.r, c0)).unit ?? "")).size > 1) return null; const cells = body.flatMap((q, i) => cols.map((c, k) => ({ i, k, raw: at(g, q.r, c), v: digits(g, at(g, q.r, c)) }))), use = cells.filter((q) => q.v); if (use.length < cells.length * 0.7 || use.length > MOST) return null;
+  const taken = new Set<string>(), free = (s: string) => { const w = squash(s).slice(0, 80).trim() || "Value"; let q = w; for (let k = 2; taken.has(q.toLowerCase()); k++) q = `${w} ${k}`; taken.add(q.toLowerCase()); return q; }, side = at(g, b.heads.at(-1)!, c0), names = body.map((q) => at(g, q.r, c0)), own = cols.map((c) => H.own.get(c) || ""), units = [...new Set(use.flatMap((q) => (q.v!.unit ? [q.v!.unit] : [])))], what = headingUnit(b.titles.at(-1) ?? "");
+  const group2 = (name: string, all: string[], of: number[]) => { const levels = [...new Set(all)]; return group(free(name), levels, of.map((k) => levels.indexOf(all[k]!))); }, out = [group2(side || "Row", names, use.map((q) => q.i)), ...over.map((o) => group2(H.name[H.over.indexOf(o)] || "Group", cols.map((c) => o.get(c)!), use.map((q) => q.k))), ...(new Set(own).size > 1 ? [group2("Go", own, use.map((q) => q.k))] : [])];
+  out.push({ name: free("Value"), short: "Value", type: "number", ...(what.unit ?? (units.length === 1 ? units[0] : undefined) ? { unit: what.unit ?? units[0] } : {}), dp: Math.max(0, ...use.map((q) => q.v!.dp)), raw: use.map((q) => q.raw), num: Float64Array.from(use, (q) => q.v!.v), gaps: 0 });
+  return { id, from: g.from, ...(b.titles[0] ? { caption: b.titles[0].slice(0, 120) } : {}), n: use.length, cols: out, left: [], keep: new Uint8Array(use.length).fill(1), notes: ["The file sets out its readings across the page. Each is one mark here."], rowName: "reading", made: true };
+}
+/** Where a word stands along the months, weeks or years across the top: "October", "Week 6", "2020". */
+function placed(word: string, said: string[]): number { const w = lower(word), full = whenOf(word); return said.findIndex((s) => { const q = whenOf(s); return lower(s) === w || !!q && !!full && q.kind === full.kind && (q.at === full.at || q.kind === "Month" && (q.at % 12) === (full.at % 12) && (q.at < 12 || full.at < 12)); }); }
+/** The stretches the copied names mean along what stands across the top: "April to September", "Weeks 1 to 5", "Before October", "First six months". Null unless every name is one. */
+function stretchOf(names: string[], said: string[]): number[][] | null {
+  const n = said.length, NUMS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"], stem = /^([A-Za-z]+)\s*\d+$/.exec(said[0] ?? "")?.[1] ?? "", spot = (w: string) => { const q = placed(w.trim(), said); return q >= 0 ? q : /^\d+$/.test(w.trim()) && stem ? placed(`${stem} ${w.trim()}`, said) : -1; }, run = (a: number, b: number) => (a >= 0 && b >= a ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : null);
+  const out = names.map((name) => {
+    const s = squash(name.replace(/\([^)]*\)/g, " ")), inner = /\(([^)]*)\)/.exec(name)?.[1], one = (t: string): number[] | null => {
+      let m = /^(?:from )?(.+?)\s*(?:\bto\b|\buntil\b|[-\u2013\u2014])\s*(.+)$/i.exec(t); if (m) { const bare = (w: string) => w.replace(/^weeks?\s+/i, "Week ").replace(/\s+(?:19|20)\d\d$/, ""), q = run(spot(bare(m[1]!)), spot(bare(m[2]!))) ?? run(spot(m[1]!), spot(m[2]!)); if (q) return q; }
+      m = /^(first|last|second) (half|\w+ (?:months?|weeks?|days?|years?|quarters?|terms?))\b/i.exec(t); if (m) { const w = m[2]!.toLowerCase(), k = w === "half" ? (n % 2 ? 0 : n / 2) : Number(w.split(" ")[0]) || NUMS.indexOf(w.split(" ")[0]!); if (k > 0 && k < n) return /^first/i.test(m[1]!) ? run(0, k - 1) : /^second/i.test(m[1]!) && k * 2 !== n ? null : run(n - k, n - 1); }
+      m = /^(before|until|up to|after|from|since)\s+(.+?)(?: on(?:wards)?)?$/i.exec(t); if (m) { const k = spot(m[2]!); if (k >= 0) return /^before|^until/i.test(m[1]!) ? run(0, k - 1) : /^up to/i.test(m[1]!) ? run(0, k) : run(/^after/i.test(m[1]!) ? k + 1 : k, n - 1); }
+      return null;
+    };
+    return one(s) ?? (inner ? one(squash(inner)) : null);
+  });
+  const all = out.flatMap((q) => q ?? []); return out.every((q) => q && q.length > 1) && new Set(all).size === all.length ? (out as number[][]) : null;
+}
+/** The turned table with one more column, the write-up's own stretches of it, where nothing in the file names them. */
+function inParts(q: Turned, c: Copied): Table {
+  const { t, when } = q; if (!when?.num || !when.raw.length) return t; const said = when.levels ?? when.raw;
+  for (const names of [c.across.map((a) => a.name), c.rows.map((r) => r.name)]) { if (names.length < 2) continue; const at = stretchOf(names, said); if (!at) continue; const lv = Array.from({ length: t.n }, (_, i) => at.findIndex((k) => k.includes(when.lv ? when.lv[i]! : i % said.length))); if (names.every((n) => t.cols.some((x) => x.levels?.some((l) => lower(l) === lower(n))))) continue; return { ...t, cols: [...t.cols, group("Stretch", names, lv, { made: `the write-up's own stretches`, spans: { on: when.name, where: at.map((k) => `${when.name} >= ${said[k[0]!]} and ${when.name} <= ${said[k.at(-1)!]}`) } })] }; }
+  return t;
+}
+
 /** What the search wants to know about the copied numbers before any table is made for them. */
 export type Ask = { share: boolean; rate: number };
 export function shapes(m: Material, c: Copied, h: Ask): Shape[] {
@@ -211,5 +289,8 @@ export function shapes(m: Material, c: Copied, h: Ask): Shape[] {
     // Nobody wrote down which end of the scale is 1, unless a mean in the file has said so.
     if (words && inside && !q.mean.some((x) => x !== null)) out.push({ t: unfold(q, `tally ${i + 1} from the other end`, true), w: w * 0.15 });
   });
+  blocks.forEach((b, i) => { const q = turnedOf(b, `turned ${i + 1}`); if (q) out.push({ t: inParts(q, c), w: q.w }); const l = longOf(b, `long ${i + 1}`);
+    // Its one column of numbers stands for a column of the turned table for every row, so it is worth as much as they are together.
+    if (l) out.push({ t: l, w: 0.7 * Math.min(l.cols[0]!.levels!.length, 12) }); });
   return out;
 }
