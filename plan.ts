@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Checked } from "./draw";
 import type { Source } from "./recipe";
+import type { Table } from "./table";
 
 /**
  * Round five: the model reads, code checks.
@@ -129,6 +130,18 @@ export type Behind = {
   of: number;
   /** How unlikely the match is by chance, in powers of ten, after counting every combination tried. */
   sure: number;
+  /** Only rows with a reading in every one of the columns were used. */
+  both?: true;
+  /** For `share`: a share of all the yeses (8 of the 41 expert parts), so every whole is the same number. */
+  ofYes?: true;
+  /** Rows the write-up seems to leave out are in these numbers all the same. */
+  whole?: true;
+  /** The one number that doesn't come back: which copied row and name across, and what the file gives. The student is asked which is right, and nothing is called a match. */
+  miss?: { row: number; col: number; v: number };
+  /** Each copied row is a part of the file of its own ("all days", "normal weather"), in the grammar of Fact.where. `rows` is then left out. */
+  each?: string[];
+  /** The table itself, when it isn't one of the person's as it was read: two sheets read as one, or a column worked out for each row. `table` is then only its name. */
+  made?: Table;
 };
 
 /* 4. What comes out ------------------------------------------------------------------------------ */
