@@ -5,7 +5,7 @@ import { inOrder } from "./order";
 import { footAxis, tickSize } from "./plane";
 import { endTicks, mean, ownEnds, scale, type Scale } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade } from "./scene";
-import { bared, lettered, unit, unsigned, wrap, type Weight } from "./text";
+import { bared, brief, lettered, saysNumber, unit, unsigned, wrap, type Weight } from "./text";
 
 /**
  * Tables where each row is a thing with a name: one number a row ("names"), or two joined by a line ("pair").
@@ -89,6 +89,8 @@ export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: numb
 function whole(s: Scene, F: Sheet, span: [number, number], ys: number[]) { for (const y of ys) level(s, "ground", y, F.x(span[0]), F.x(span[1]), "gx-grid"); return footAxis(s, F.x, endTicks(span), F.foot + 2, F.left, F.right, "", { gap: 0 }) + 4; }
 /** A title that says there was next to nothing in it is drawn on the whole scale, so the picture says the same. */
 const LEVEL = /\b(?:slightly|barely|hardly|no (?:clear |real |sign\b|difference|change|effect|link|evidence)|about the same|much the same|did ?n[o'\u2019]t (?:clearly |really )?(?:change|differ|matter|fall|rise)|(?:made|makes) (?:little|no)|little (?:difference|change)|similar|unchanged|did ?n(?:[o'\u2019]t| not)|did not|was ?n(?:[o'\u2019]t| not)|was not|were ?n(?:[o'\u2019]t| not)|were not|does ?n(?:[o'\u2019]t| not)|does not|neither|no (?:better|worse|more|less|faster|slower|higher|lower|gain|loss|harm)|the same|as (?:well|good|fast|high|low|much|many|long|often) as)\b/i;
+/** A title that says two things came out alike: neither is picked out over the other. */
+const SAME = /\bno (?:clear |real |significant |big |measurable )?(?:difference|change|effect)\b|\b(?:about|much|nearly|almost) the same\b|\b(?:alike|similar)\b|\bn(?:ot|['\u2019]t) (?:\S+ ){0,6}(?:more|less|better|worse|higher|lower|faster|slower|longer|shorter|bigger|smaller|differ\w*|change|matter|affect|help|improve)\b|\bmade (?:little|no)\b/i;
 const cutSaid = (s: Scene, F: Sheet) => { if (F.cut && s.words) s.said.push(F.x.hi < 0 ? "The scale stops below zero" : "The scale starts above zero"); };
 /** The picked-out marks first, then every row from the top, so the arrow keys land on the finding and then read the rest. */
 export const walk = (n: number, hot: (j: number) => boolean) => { const all = Array.from({ length: n }, (_, j) => j); return [...all.filter(hot), ...all.filter((j) => !hot(j))]; };
@@ -110,11 +112,15 @@ export function names(s: Scene, g: Graph) {
   // Whom the recipe draws strong, or else whom the marked number is about.
   const told = g.leads(), one = topRow(g, f, raw), two = !told && ends(f) ? rowsOf(g, f).map((q) => q[0]).filter((i): i is number => i !== undefined) : [], picked = !told && f && !["mean", "median"].includes(f.kind) ? g.picked() : null;
   const hot = new Set(told ? rows.filter((i) => told.includes(by.v![i]!)) : two.length === 2 ? two : one >= 0 ? [one] : picked ? rows.filter((i) => picked[i]) : []), main = told ? (hot.has(one) ? one : hot.size === 1 ? [...hot][0]! : -1) : two.length === 2 ? two[1]! : one, large = new Set(told ? hot : main >= 0 ? [main] : []); for (const i of [...hot]) if (V[i] !== null && !g.names(called(i), rows.map(called))) for (const k of rows) if (!hot.has(k) && V[k] === V[i]) { hot.add(k); if (large.has(i)) large.add(k); }
+  // "Falls fell from 9.2 to 5.5" and nobody is picked out: the rows whose numbers the title gives are the ones to find.
+  if (!hot.size) { const t = g.words(r.title), given = rows.filter((i) => V[i] !== null && /\d.*\d/.test(g.print(yn, i, true)) && saysNumber(t, raw[i]!, g.print(yn, i, true))); if (given.length && given.length < 4 && (given.length < rows.length || rows.length < 3)) for (const i of given) { hot.add(i); large.add(i); } }
+  // "The heavier clipboard did not make the issue seem more important": 5.09 no larger than 4.97.
+  if (rows.length === 2 && rows.every((i) => V[i] !== null) && SAME.test(g.words(r.title))) for (const i of rows) { hot.add(i); large.add(i); }
   const mids = r.facts.filter((q) => ["mean", "median"].includes(q.kind) && !q.where && q.cols[0] === yn && q.id === r.mark), limits = g.lines().map((v) => (sign < 0 ? Math.abs(v) : v)), axis = unsigned(g.title(yn), c.unit), bare = lettered(c.unit) && !!axis;
   const line = limits.length ? g.limit() : mids[0] ? `${mids[0].kind === "mean" ? "Average" : "Middle one"} ${mids[0].text}` : "", words = noteWords(g), on = r.noteOn ? g.noted()?.rows.find((i) => V[i] !== null) ?? -1 : main;
   const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), own = sign > 0 ? ownEnds(axis, [...V.filter((v): v is number => v !== null), ...limits, ...mids.map((q) => q.value)]) : null, F = sheet(s, rows.map((i, at): Row => {
     if (V[i] === null) return { name: shown[at]!, strong: hot.has(i), dots: [], blank: `No ${missing(c.unit, axis)}` };
-    const big = large.has(i); return { name: shown[at]!, strong: hot.has(i), dots: [{ v: V[i]!, side: V[i]! < 0 ? -1 : 1, label: { text: g.print(yn, i, bare), size: big ? BIG(s) : s.tag, weight: big ? "f" : hot.has(i) ? "b" : "r" } }], ...(i === on && words ? { note: { text: lighter(words, g.print(yn, i, true)), v: V[i]! } } : {}) };
+    const big = large.has(i); return { name: shown[at]!, strong: hot.has(i), dots: [{ v: V[i]!, side: V[i]! < 0 ? -1 : 1, label: { text: g.print(yn, i, bare && !(big && !s.mute && brief(c.unit))), size: big ? BIG(s) : s.tag, weight: big ? "f" : hot.has(i) ? "b" : "r" } }], ...(i === on && words ? { note: { text: lighter(words, g.print(yn, i, true)), v: V[i]! } } : {}) };
   }), { axis, limits: limits.length ? limits : mids.map((q) => q.value * sign), limit: line, loose: /^(?:number|share|total|count)\b/i.test(yn) || LEVEL.test(g.words(r.title)) ? 1 : 0.75, ...(own ? { span: own, reach: 4 } : {}) });
 
   const { x, mid } = F, rad = R(s), zero = F.cut || own?.[0] ? undefined : x(0), seen = rows.flatMap((i, k) => (V[i] === null ? [] : [{ i, k }])), pts = seen.map((q): Pt => [x(V[q.i]!), mid[q.k]!]), of = (i?: number) => pts[seen.findIndex((q) => q.i === i)]; cutSaid(s, F);
@@ -158,7 +164,7 @@ export function pair(s: Scene, g: Graph) {
   const u = ca.unit ?? "", axis = r.names.scale && u === (cb.unit ?? "") ? unsigned(g.headed(r.names.scale, u), u) : r.names.scale ?? "", once = !axis && ((rows.length > 5 && /^[a-z]{2,}$/i.test(u)) || /^[a-z]{3,}$/i.test(u)) && u === cb.unit, bare = once || (!!axis && lettered(u) && axis.includes(u));
   const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))), words = noteWords(g), spot = r.noteOn ? g.noted() : null, on = r.noteOn ? spot?.rows.find((i) => A[i] !== null || B[i] !== null) : [...hot][0], noteAt = on === undefined ? null : spot?.col === an && A[on] !== null ? A[on]! : B[on] ?? A[on]!;
   const own = sign > 0 ? ownEnds(axis, [...list.flatMap((i) => [av(i), bv(i)]).filter((v): v is number => v !== null), ...limits]) : null, shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), F = sheet(s, list.map((i, at): Row => {
-    const a = av(i), b = bv(i), name = i < 0 ? "Average" : shown[at]!, strong = hot.has(i) || i === AVG, label = (col: string, big: boolean): Label => ({ text: i < 0 ? (bare ? bared(as(avg![col === an ? 0 : 1]), u) : as(avg![col === an ? 0 : 1])) : g.print(col, i, bare), size: big ? BIG(s) : s.tag, weight: big ? "f" : "r", ...(back(i) ? { quiet: true } : {}) });
+    const a = av(i), b = bv(i), name = i < 0 ? "Average" : shown[at]!, strong = hot.has(i) || i === AVG, label = (col: string, big: boolean): Label => ({ text: i < 0 ? (bare && !(big && !s.mute && brief(u)) ? bared(as(avg![col === an ? 0 : 1]), u) : as(avg![col === an ? 0 : 1])) : g.print(col, i, bare && !(big && !s.mute && brief(u))), size: big ? BIG(s) : s.tag, weight: big ? "f" : "r", ...(back(i) ? { quiet: true } : {}) });
     const la = () => label(an, cells.has(`${i}|${an}`)), lb = () => label(bn, i === AVG || hot.has(i) && !cells.size || cells.has(`${i}|${bn}`)); if (a === null && b === null) return { name, strong, dots: [], blank: `No ${missing(u, axis)}s` };
     const dots: Dot[] = a === null ? [{ v: b, side: 1, label: lb() }] : b === null ? [{ v: a, side: 1, label: la() }] : [{ v: a, side: b >= a ? -1 : 1, label: la() }, { v: b, side: b >= a ? 1 : -1, label: lb() }];
     // The same number twice is printed once, and both dots are there to be seen.

@@ -3,8 +3,8 @@ import { settle, type Settled } from "./card";
 import { choose, finish, type Miss } from "./check";
 import type { View } from "./choose";
 import type { Checked } from "./draw";
-import { fill } from "./draw/text";
-import { laid } from "./laid";
+import { brief, fill } from "./draw/text";
+import { laid, moreBelow, tailSaid } from "./laid";
 import { partSaid } from "./draw/parts";
 import { match } from "./draw/slice";
 import { factsOf, whereOf, type Cond, type F } from "./facts";
@@ -315,9 +315,9 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   const stage = q.t.cols.find((x) => x.name === q.v.stage), stages: Record<string, string> = {};
   if (q.steps) r.steps = q.steps.map((k) => { const f = mine[k]!, id = use(f), name = beyond(f.conds.find((x) => x.col === stage?.name)?.value ?? "", q.v.x ?? ""); if (!name) return id; stages[id] = name; if (CAN.names) return id; r.facts.push({ ...r.facts.find((x) => x.id === id)!, id: `${id}a`, text: `${name} ${f.text}` }); return `${id}a`; }); else delete r.steps;
   if (!["shares", "spreads"].includes(q.v.form) && (a.b.stat === "median" || a.b.stat === "mean" || a.b.stat === "rate")) r.centre = a.b.stat === "median" ? "median" : "mean";
-  if (turned(c)) r.flip = true; else delete r.flip; if (q.times && !r.log?.includes("x")) r.log = ["x", ...(r.log ?? [])];
+  if (turned(c) || moreBelow(c) && ["cloud", "time"].includes(q.v.form)) r.flip = true; else delete r.flip; if (q.times && !r.log?.includes("x")) r.log = ["x", ...(r.log ?? [])];
   delete r.guide; if (q.guide) r.guide = q.guide; const off = c.limit ? limited(r, c) : "";
-  const names: Record<string, string> = { row: q.t.rowName }; for (const x of q.t.cols) names[x.name] = a.full[x.name] ?? x.name; if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${c.tail}`; r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names, ...stages };
+  const names: Record<string, string> = { row: q.t.rowName }; for (const x of q.t.cols) names[x.name] = a.full[x.name] ?? x.name; if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${tailSaid(c)}`; r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names, ...stages };
   r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t), notes = [...workedOut(a.b, a.s.t, c, a.full[a.Y] ?? a.Y, a.thing), ...(q.notes ?? []), ...hidden(a, q), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, off ? 6 : 7); if (off) notes.unshift(off); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
   const back = given(a, q, mine, g.data, r); if (back) return back;
   const ok = RecipeSchema.safeParse(JSON.parse(JSON.stringify(r))); return ok.success ? { recipe: ok.data, ...(g.data ? { data: g.data } : {}) } : `the recipe doesn't parse: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}`;
@@ -343,7 +343,7 @@ const sliced = (conds: Cond[], t: Table, r: Recipe): string => conds.map((x) => 
 function limited(r: Recipe, c: Copied): string {
   const l = c.limit!, across = l.on === "across", strips = r.form === "marks", sign = /^\s*([£$€])/.exec(l.text)?.[1] ?? /(%)\s*$/.exec(l.text)?.[1], unit = (across ? c.acrossUnit : c.unit) ?? sign, bare = l.text.replace(/[^\d.,]+$/, "").replace(/^[£$€]/, ""), name = cap(l.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/,.*$/, "").trim() || "Limit"); if (!Number.isFinite(l.v) || !/\d/.test(bare)) return "";
   const axis = across || strips ? "x" : "y", tens = strips ? !!r.log?.length : !!r.log?.includes(axis), not = `Not drawn: the line for "${name}", ${withUnit(bare, unit)}.`; if (r.guide || r.form === "shares" || r.form === "spreads" || across && strips) return not; if (tens && l.v <= 0) return `${not} The scale goes up in tens, so it has nothing at 0 or below.`;
-  const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`; r.stated.push({ id, text: bare, value: l.v, ...(unit ? { unit } : {}), quote: "" }); r.guide = { kind: "level", at: id, axis, name: `${name} ${withUnit(bare, unit && /^[a-z]/i.test(unit) ? undefined : unit)}`.trim() }; return "";
+  const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`; r.stated.push({ id, text: bare, value: l.v, ...(unit ? { unit } : {}), quote: "" }); r.guide = { kind: "level", at: id, axis, name: `${name} ${withUnit(bare, unit && /^[a-z]/i.test(unit) && !brief(unit) ? undefined : unit)}`.trim() }; return "";
 }
 /** The plan the rows were laid out from, and the recipe they were given. */
 type Told = { p: Copied; rows: Recipe; /** How the words write a number, where the graph writes it another way: "17 MPa" for 17.0. */ say: Map<string, string> };

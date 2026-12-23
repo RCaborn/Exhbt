@@ -74,8 +74,25 @@ function counted(p: Copied): string {
   const M = squash(p.measure), cut = /^(.+?),?\s+out of\s+(.+)$/i.exec(M), first = (cut?.[1] ?? M).replace(/,\s*(?:count|number|total|per ?cent(?:age)?|%|share|by\b.*|in each\b.*)$/i, "").replace(/,\s*(?:count|number|total|per ?cent(?:age)?|%|share|by\b.*)$/i, "").trim(), stems = (t: string) => wordsOf(t).filter((w) => !w.small && w.n === undefined && w.w.length > 3).map((w) => w.w.replace(/(?<!s)s$/, "")), mine = stems(first), [a, b] = p.across.map((x) => x.name.toLowerCase());
   return mine.length > 1 && first.length <= 70 && !(b ?? "").includes(a ?? "") && [...stems(cut?.[2] ?? ""), ...stems(b ?? "")].some((w) => mine.includes(w)) ? cap(first) : "";
 }
+const LENGTH = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/, OCLOCK = /\bo'?clock\b|\btime of (?:day|night)|\b(?:sun|moon)(?:rise|set)\b|\b(?:bed|wak\w*|arriv\w*|start|finish) ?time/i;
+/** What the scale counts in, as a reader says it: 13:08 is minutes and seconds, 7:42 with an hour in it hours and minutes, and 22:41 a time of day. */
+export function tailSaid(p: Copied): string | undefined {
+  const c = p.rows.flatMap((r) => r.cells.flatMap((q) => (q ? [q.text.trim()] : []))); if (!p.tail || !c.length || !c.every((t) => LENGTH.test(t))) return p.tail;
+  return OCLOCK.test(p.measure) ? "24-hour clock" : c.some((t) => LENGTH.exec(t)![3]) ? "hours, minutes and seconds" : p.tail === "hours" ? "hours and minutes" : "minutes and seconds";
+}
+/** "13:08" in a sentence could be a time of day, so a length is said out there: "13 min 8 s". Empty for anything else. */
+export function lengthSaid(p: Copied, text: string): string {
+  const m = LENGTH.exec(text.trim()), unit = tailSaid(p); if (!m || !unit || unit === p.tail || unit === "24-hour clock") return ""; const long = unit.startsWith("hours"), part = [m[1], m[2], m[3]].map((q) => Number(q ?? 0)), u = long ? ["h", "min", "s"] : ["min", "s"];
+  return u.flatMap((w, k) => (part[k] ? [`${part[k]} ${w}`] : [])).join(" ") || `0 ${u.at(-1)}`;
+}
+const MORE = /\b(?:more|most|greater|greatest|higher|highest|larger|largest|bigger|biggest|stronger|strongest|further|hotter|hottest)\b|\b(?:gave|giving|gives|given) (?:out|off)\b|\breleased?\b/i, LESS = /\b(?:less|least|lower|lowest|smaller|smallest|fewer|fewest|weaker|fell|fall|falls|falling|drop\w*|shrank|cold\w*|cool\w*|froze|frozen|nearer|closer)\b/i;
+/** Every number is below nothing, and the title says there was more of it further down: \u22121,511 kJ/mol is more heat given out than \u2212399. Its scale has the biggest minus at the top, so that more goes up as the title says. */
+export function moreBelow(p: Copied): boolean {
+  if (p.kind !== "lines" || p.across.length < 3 || !MORE.test(p.title) || LESS.test(p.title) || !p.rows.every((r) => r.cells.every((c) => !c || c.v < 0))) return false;
+  const led = p.rows.filter((r) => p.strong.includes(r.name)); return (led.length ? led : p.rows).every((r) => { const v = r.cells.flatMap((c) => (c ? [c.v] : [])); return v.length > 1 && v.at(-1)! < v[0]!; });
+}
 export function laid(p: Copied): Laid {
-  const names = p.rows.map((r) => r.name), across = p.across.map((a) => a.name), cells = p.rows.map((r) => r.cells), at = (j: number) => cells.map((r) => r[j] ?? null), M = p.measure || "Value", axis = p.tail ? `${M}, ${p.tail}` : M, who = cap(p.rowIs || "Name"), count = p.rowIs ? { row: p.rowIs, ...(p.rowsAre ? { rows: p.rowsAre } : {}) } : {}, flip = /^(?:star|place)$/.test(sortOf(p.unit ?? p.tail, M) ?? "") ? { flip: true } : {};
+  const names = p.rows.map((r) => r.name), across = p.across.map((a) => a.name), cells = p.rows.map((r) => r.cells), at = (j: number) => cells.map((r) => r[j] ?? null), M = p.measure || "Value", tail = tailSaid(p), axis = tail ? `${M}, ${tail}` : M, who = cap(p.rowIs || "Name"), count = p.rowIs ? { row: p.rowIs, ...(p.rowsAre ? { rows: p.rowsAre } : {}) } : {}, flip = /^(?:star|place)$/.test(sortOf(p.unit ?? p.tail, M) ?? "") || moreBelow(p) ? { flip: true } : {};
   const group = (name: string, levels = names): Column => ({ name, type: "group", levels, v: levels.map((_, i) => i) });
   const base = (r: Partial<Recipe> & Pick<Recipe, "form" | "y">): Recipe => ({ v: 1, table: "T1", title: "", minis: [], facts: [], stated: [], from: p.from, origin: "ai", misses: [], ...r, names: { ...count, ...(r.names ?? {}) } });
   // "£1.40" beside "39p": each number says its own unit, and the scale says the one it is in.

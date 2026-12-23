@@ -1,4 +1,4 @@
-import { pile, r1, radius } from "./marks";
+import { clump, pile, r1, radius } from "./marks";
 import { datesOf, dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, type Tick, startsAt } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
 import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./kit";
@@ -106,7 +106,7 @@ export function plane(s: Scene, g: Graph) {
   leftAxis(s, y, yt, left, right, title, 0, { grid: rows.length < 400 && !same });
   let end = footAxis(s, x, xt, foot, left, right, show ? datesOf(g.title(xn), undated(Math.min(...xs), Math.max(...xs), xt, show)) : g.title(xn));
   frame(s, left, top, right, foot);
-  if (!ly && y0 > 0 && !flip) s.said.push(startsAt(g.name(yn).replace(/,(?!\d).*$/, ""), y0, yt, (t) => unit(t, yc.unit)));
+  if (!ly && y0 > 0 && !flip) s.said.push(startsAt(y0, yt, (t) => unit(t, yc.unit), "The upright scale"));
   if (lx || ly) s.said.push(lx && ly ? "Both scales are logarithmic" : `The ${ly ? "upright" : "across"} scale is logarithmic`);
 
   // Marks. In columns, marks at the same reading step sideways so every one shows.
@@ -115,7 +115,7 @@ export function plane(s: Scene, g: Graph) {
     const slots = new Map<number, number[]>();
     for (const i of rows) (slots.get(X[i]!) ?? slots.set(X[i]!, []).get(X[i]!)!).push(i);
     const half = Math.min(...[...slots.keys()].sort((a, b) => a - b).map((v, k, a) => (k ? x(v) - x(a[k - 1]) : Infinity))) * 0.42;
-    for (const [v, is] of slots) pile(is.map((i) => y(Y[i]!)), 2 * rad + 1, half).forEach((o, k) => px.set(is[k], x(v) + o));
+    for (const [v, is] of slots) clump(is.map((i) => y(Y[i]!)), 2 * rad + 1, half).forEach((o, k) => px.set(is[k], x(v) + o));
   }
   const at = (i: number): [number, number] => [px.get(i) ?? x(X[i]!), y(Y[i]!)];
   const hot = rows.filter(strong), rest = rows.filter((i) => !strong(i)), bold = rad * 1.25;

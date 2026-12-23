@@ -3,7 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import type { Look } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, Room, type Box } from "./place";
-import { book, date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, unit, wrap, type Measure, type Weight } from "./text";
+import { book, brief, date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, unit, wrap, type Measure, type Weight } from "./text";
 import { conditions, match } from "./slice";
 import { wordsOf } from "../alike";
 
@@ -162,8 +162,8 @@ export class Graph {
   /** The limit in words: its name, with its number unless the name gives it: "Design strength 40", "Formula angle 45, nearest setting", "Accepted value of g, 9.81", "Design strength (28 day) 40". */
   limit(): string {
     const d = this.r.guide, v = d?.kind === "level" ? this.value(d.at) : undefined; if (!d || !v) return d?.name ?? "";
-    // A unit in letters is on the scale already. A sign (%, £, °C) goes with every number.
-    const u = this.col(d.axis === "x" ? this.r.x : this.r.y[0])?.unit, t = u && /^[%£$€°]/.test(u) ? said(v.text, u) : v.text;
+    // A sign (%, £, °C) goes with every number, and a short unit with this one: "Login time limit 250 ms".
+    const u = this.col(d.axis === "x" ? this.r.x : this.r.y[0])?.unit, t = u && (/^[%£$€°]/.test(u) || brief(u)) ? said(v.text, u) : v.text;
     if (!d.name) return t; if (saysNumber(d.name, v.value, v.text)) return d.name;
     // Halfway between race 3 and race 4 there is no race 3.5 to name.
     if (d.axis === "x" && v.value % 1 === 0.5 && this.val(this.r.x!).every((q) => q === null || q % 1 === 0)) return d.name;
