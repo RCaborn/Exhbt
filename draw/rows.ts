@@ -67,7 +67,7 @@ export function sheet(s: Scene, rows: Row[], o: Plan): Sheet {
   return { x, cut, side, left, right, mid, top: head, foot: y, limits: o.limits.map((v) => x(v)) };
 }
 /** The note beneath its own dot, joined to it by a short upright line, and on the dot's own side of a limit where that fits. Returns where it ends. */
-export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: number }, big: number, rad: number, limits: number[], low = at[1], joined = true): number {
+export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: number }, big: number, rad: number, limits: number[], low = at[1]): number {
   const top = low + Math.max(rad + 15, big / 2 + 3), end = room.x + room.w, lay = (max: number, from: number, to: number) => {
     const lines = wrap(text, Math.min(max, to - from), s.tag, "r", s.m), w = Math.max(...lines.map((t) => s.m(t, s.tag, "r"))) + 1; if (w > to - from + 0.5) return null;
     // Its words start at the line where they fit to the right of it, end at it where they fit to the left, and otherwise go as near as the edges let them.
@@ -75,7 +75,7 @@ export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: numb
   };
   const max = s.phone ? 230 : 270, lo = Math.max(room.x, ...limits.filter((q) => q < at[0] - 1).map((q) => q + 6)), hi = Math.min(end, ...limits.filter((q) => q > at[0] + 1).map((q) => q - 6)), whole = lay(max, room.x, end)!, own = lo > room.x || hi < end ? lay(max, lo, hi) : null, put = own && own.lines.length <= whole.lines.length + 1 ? own : whole;
   s.write("finding", put.lines.map((t) => ({ text: t })), put.x, top, put.back ? "end" : "start");
-  if (joined) s.line("finding", `M${r1(at[0])} ${r1(at[1] + rad + 3)}V${r1(top + 1)}`, "gx-lead"); return top + put.lines.length * s.tag * LEAD;
+  s.line("finding", `M${r1(at[0])} ${r1(at[1] + rad + 3)}V${r1(top + 1)}`, "gx-lead"); return top + put.lines.length * s.tag * LEAD;
 }
 /** A title that says there was next to nothing in it is drawn on the whole scale, so the picture says the same. */
 const LEVEL = /\b(?:slightly|barely|hardly|no (?:clear |real |sign\b|difference|change|effect|link|evidence)|about the same|much the same|did ?n[o'\u2019]t (?:clearly |really )?(?:change|differ|matter|fall|rise)|(?:made|makes) (?:little|no)|little (?:difference|change)|similar|unchanged)\b/i;

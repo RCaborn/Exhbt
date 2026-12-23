@@ -60,7 +60,7 @@ export class Graph {
     if (lead && v) { big = slope(v as { kind?: string }, fill(`{${lead[1]}}${lead[2] ? ` ${lead[2].split(" ")[0]}` : ""}`, r).replace(lead[2] ? ` ${fill(lead[2].split(" ")[0], r)}` : /$^/, ""), lead[2]); text = fill(lead[2], r); }
     // A number in the title is still printed at its marks, so the title can be seen in the picture.
     else if (f && this.beside() && !`${r.note ?? ""}`.includes(`{${f.id}}`) && !r.stated.some((s) => (r.note ?? "").includes(`{${s.id}}`) && (f.agrees === s.id || s.text === f.text)) && ((r.form === "time" && !r.small && r.title.includes(`{${f.id}}`) && (f.kind === "min" || f.kind === "max")) || (r.form === "cloud" && (f.kind === "min" || f.kind === "max" || f.kind === "change" || (!r.small && !!this.picked() && ["mean", "median", "value"].includes(f.kind)))) || r.form === "dated" || r.form === "calendar" || r.form === "tail")) {
-      const n = this.name(f.cols[0]).replace(/,(?!\d).*$/, ""); noun = r.form === "cloud" && !this.col(f.cols[0])?.unit && n.split(" ").length < 4 ? ` ${/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n}` : "";
+      const n = this.name(f.cols[0]).replace(/,(?!\d).*$/, ""); noun = r.form === "cloud" && !this.col(f.cols[0])?.unit && n.split(" ").length < 4 && things(n) ? ` ${/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n}` : "";
       big = fill(`{${f.id}}`, r) + noun;
       if (!text && r.form === "dated") { const d = [...(f.where ?? "").matchAll(/(\d{4}-\d\d-\d\d)/g)].map((q) => Date.parse(q[1]) / 864e5), show = dateShow(this.col(r.x)?.v ?? []) === "year" ? "year" : "month"; if (d.length === 2) text = `${date(d[0], show)} to ${date(d[1], show)}`; else if (d.length === 1) text = />=/.test(f.where!) ? `from ${date(d[0], show)} on` : `up to ${date(d[0], show)}`; }
     }
@@ -166,6 +166,8 @@ export class Graph {
 /** The unit in a heading's brackets: "Oven setting (\u00b0C)". */
 const inHead = (col?: string) => { const u = /\(([^()]{1,12})\)\s*$/.exec(col ?? "")?.[1]?.trim(); return u && (u in LONG_UNIT || /^(?:\u00b0[CF]|K|m\/s|mph|km\/h|g\/l|mol\/l|lux|pH)$/.test(u)) ? u : undefined; };
 /** "Week 3" and "Day 3" say their unit already. */
+/** A measure whose name counts things ("Orchids in a plot"), so a number can be read straight on into it. "Score" and "Magnitude" can't. */
+const things = (name: string) => /(?:^|\s)(?:people|children|men|women|staff|fish|sheep|[a-z]+(?<![siu])s)$/i.test(name.split(/\s+(?:in|of|at|per|on|for|from|after|before|by|with|over|an?|each|every)\s+/i)[0]!);
 const takes = (name: string, u: string) => { const w = name.toLowerCase().split(/\s+/).pop()!, long = LONG_UNIT[u]; return !!long && w.replace(/s$/, "") === long.replace(/s$/, "") || u.toLowerCase().replace(/s$/, "") === w.replace(/s$/, ""); };
 /** Units as people write them out: "Wait, minutes" doesn't need "min" after it. */
 export const LONG_UNIT: Record<string, string> = { min: "minutes", s: "seconds", h: "hours", ms: "milliseconds", mm: "millimetres", cm: "centimetres", m: "metres", km: "kilometres", g: "grams", kg: "kilograms", l: "litres", ml: "millilitres", dB: "decibels", "\u00b0C": "degrees", "%": "per cent", "\u00a3": "pounds", N: "newtons", V: "volts", p: "pence", W: "watts" };

@@ -114,6 +114,16 @@ const DEEP: Record<string, (d: Dice) => Checked> = {
     const X = [0.1, 0.3, 0.5, 0.7, 0.9].slice(0, d.pick([3, 5])), cells = X.map((x) => ({ x, v: readings(d, d.pick([4, 12, 40]), 11 + 0.5 * Math.sin(2 * Math.PI * x), 0.06) })), D = rows(num("Mag", cells.flatMap((c) => c.v), 2), num("Phase", cells.flatMap((c) => c.v.map(() => c.x)), 1)), F = X.map((x, i) => fact(D, `F${i + 1}`, "mean", "Mag", `Phase = ${x}`, { dp: 2, extra: ["Phase"] })), on = d.int(0, X.length - 1), text = d.pick(NOTES);
     return { recipe: recipe({ form: "cloud", x: "Phase", y: ["Mag"], flip: true, centre: "mean", title: "The star was brightest late in its cycle", ...(d.some(0.7) ? { mark: F[on]!.id, ...(text ? { note: text, noteOn: `Phase = ${X[on]}` } : {}) } : {}), names: { Mag: "Magnitude", Phase: "Part of the cycle", row: "night" }, facts: F }), data: D };
   },
+  // A star's brightness night after night, bright at the top, and the same with a window to open.
+  curve: (d) => {
+    const n = d.pick([24, 90, 300, 1500]), dated = d.some(0.5), period = d.pick([4.3, 11, 40]), v = each(n, (i) => 9.4 + 0.6 * Math.sin((2 * Math.PI * i) / period) + d.bell() * 0.07), date1 = (i: number) => day("2021-09-01", i), D = rows(num("Mag", v, 2), dated ? dates("Night", each(n, date1)) : order("Night", each(n, (i) => i + 1))), f = fact(D, "F1", "min", "Mag", "", { dp: 2 }), a = Math.floor(n / 3), at = (i: number) => (dated ? Date.parse(date1(i)) / 864e5 : i + 1);
+    return { recipe: recipe({ form: "time", x: "Night", y: ["Mag"], flip: true, title: d.pick(["The star brightens and fades every eleven nights", "It was brightest in the first month"]), mark: "F1", ...(d.some(0.7) ? { note: d.pick(["{F1} at its brightest", "Brightest: {F1}"]) } : {}), ...(n >= 400 ? { window: [at(a), at(a + 120)] as [number, number] } : {}), names: { Mag: d.pick(["Magnitude", "Brightness of the star, magnitude"]), Night: "Night", row: "night" }, facts: [f] }), data: D };
+  },
+  // Stars by colour and magnitude, as every textbook draws them.
+  field: (d) => {
+    const n = d.pick([20, 140, 700]), k = d.pick([0, 2]), G = ["Main sequence", "Giants"], of = each(n, () => (k && d.some(0.25) ? 1 : 0)), x = of.map((g) => (g ? 0.9 + d.next() * 0.7 : -0.1 + d.next() * 1.7)), y = x.map((t, i) => (of[i] ? 0.5 + d.bell() * 0.8 : 1 + 5.4 * t + d.bell() * 0.6)), D = rows(num("Mag", y, 2), num("Colour", x, 2), ...(k ? [group("Kind", of.map((g) => G[g]!), G)] : [])), f = fact(D, "F1", "min", "Mag", "", { dp: 2, extra: ["Colour"] });
+    return { recipe: recipe({ form: "cloud", x: "Colour", y: ["Mag"], flip: true, ...(k ? { by: "Kind", strong: "Giants" } : {}), title: "The brightest stars were the bluest, apart from the giants", mark: "F1", ...(d.some(0.7) ? { note: "{F1}, the brightest of them" } : {}), ...(d.some(0.4) ? { guide: { kind: "fit", ...(k ? { where: "Kind = Main sequence" } : {}) } } : {}), names: { Mag: "Absolute magnitude", Colour: "Colour, blue minus visual", Kind: "Kind", row: "star" }, facts: [f] }), data: D };
+  },
 };
 export const KINDS = [...Object.keys(SMALL).map((k) => `small ${k}`), ...Object.keys(DEEP).map((k) => `deep ${k}`)];
 

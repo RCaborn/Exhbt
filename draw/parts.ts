@@ -4,7 +4,7 @@ import { r1, radius } from "./marks";
 import { inOrder } from "./order";
 import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, tickSize } from "./plane";
 import { sheet, stand, walk, type Row } from "./rows";
-import { dateTicks, scale, ticks } from "./scale";
+import { datesOf, dateTicks, scale, ticks, undated } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { conditions, match, stretch } from "./slice";
 import { cell, dateShow, lineIs, number, places, wrap, type Weight } from "./text";
@@ -96,8 +96,13 @@ function singly(s: Scene, g: Graph, o: Parts) {
   const rows = kinds.flatMap((x) => cells.filter((c) => c.x === x).sort((p, q) => p.k - q.k)), loud = (c: Cell) => rows.length < 4 || hot(c.x), size = (c: Cell) => (loud(c) ? big : tag), face = (c: Cell): Weight => (loud(c) ? "f" : "b"), bold = (c: Cell): Weight => (hot(c.x) ? "b" : "r");
   const numW = s.words ? Math.max(...rows.map((c) => s.m(large(c), size(c), face(c)))) : 0, endW = s.words ? numW + Math.max(...rows.map((c) => s.m(rest(c), tag, "r"))) + 6 + 14 + EDGE : 2, most = Math.max(...cells.map((c) => c.b));
   // Names stand beside their dots where that leaves the dots room enough to be counted, and over them where it doesn't.
-  const room = s.w * (phone ? 0.32 : 0.36), widest = s.words ? Math.max(...rows.map((c) => s.m(whom(c), tag, bold(c)))) : 0, nameW = Math.min(widest, room) + (phone ? 14 : 24), perOf = (w: number) => (most <= 10 || most <= w / (phone ? 17 : 12.5) ? most : [10, 15, 20, 25, 30, 40, 50].filter((k) => k <= Math.max(10, w / (phone ? 11.5 : 12.5))).find((k) => Math.ceil(most / k) <= (most <= 30 ? (phone ? 2 : 1) : 4)) ?? Math.max(10, Math.min(50, Math.floor(w / (phone ? 11.5 : 12.5) / 5) * 5)));
-  const side = !s.words || !phone || (widest <= room && (s.w - nameW - endW) / Math.min(most, perOf(s.w - nameW - endW)) >= 17), left = side ? (s.words ? nameW : 0) : 0, avail = s.w - left - endW, per = Math.min(most, perOf(avail)), step = Math.min(phone ? 32 : 48, avail / per), dot = Math.min(step * 0.33, 15), numX = left + per * step + 14 + numW;
+  const room = s.w * (phone ? 0.32 : 0.36), widest = s.words ? Math.max(...rows.map((c) => s.m(whom(c), tag, bold(c)))) : 0, nameW = Math.min(widest, room) + (phone ? 14 : 24), perOf = (w: number) => {
+    if (most <= 10 || most <= w / (phone ? 17 : 12.5)) return most;
+    // Of the lengths that keep a row of dots to a few lines, the first that leaves no dot or two on a line of their own.
+    const lone = (k: number) => rows.filter((c) => c.b > k && c.b % k > 0 && c.b % k < 3).length, fit = [10, 15, 20, 25, 30, 40, 50].filter((k) => k <= Math.max(10, w / (phone ? 11.5 : 12.5)) && Math.ceil(most / k) <= (most <= 30 ? (phone ? 2 : 1) : 4)), least = Math.min(...fit.map(lone));
+    return fit.find((k) => lone(k) === least) ?? Math.max(10, Math.min(50, Math.floor(w / (phone ? 11.5 : 12.5) / 5) * 5));
+  };
+  const side = !s.words || !phone || (widest <= room && (s.w - nameW - endW) / Math.min(most, perOf(s.w - nameW - endW)) >= 17), left = side ? (s.words ? nameW : 0) : 0, avail = s.w - left - endW, per = Math.min(most, perOf(avail)), step = Math.min(phone ? 28 : 30, avail / per), dot = Math.min(step * 0.32, 9), numX = left + per * step + 14 + numW;
   let y = s.head; const lines = s.words && o.axis ? wrap(o.axis, s.w - EDGE, tickSize(s), "r", s.m) : []; if (lines.length) { s.write("ground", lines.map((text) => ({ text, size: tickSize(s), tone: "muted" as const })), 0, y); y += lines.length * tickSize(s) * LEAD + (phone ? 10 : 14); }
   const hits = { x: [] as number[], y: [] as number[], shade: [] as Shade[], cell: [] as Cell[], full: [] as boolean[] };
   for (const c of rows) {
@@ -110,7 +115,8 @@ function singly(s: Scene, g: Graph, o: Parts) {
     s.marks(hot(c.x) ? "finding" : "marks", hot(c.x) ? "strong" : "soft", at.slice(0, c.a), dot);
     const h = size(c), base = mid - h * 0.62; s.write(hot(c.x) ? "finding" : "marks", [{ text: large(c), size: h, weight: face(c) }], numX, base, "end"); s.write("marks", [{ text: rest(c), tone: "muted" }], numX + 6, base + h * 0.97 - tag * 0.97);
     y += high + (phone ? 12 : 14);
-    if (o.stands === c && o.note && s.words) { const from = Math.max(0, c.a - 1); y = stand(s, o.note, at[from]!, { x: left, w: s.w - EDGE - left }, 0, dot, [], mid + dots / 2 - step / 2, Math.floor(from / per) === n - 1) + (phone ? 14 : 16); }
+    // Under the last dot that counts, or, where that has a line of dots below it, under the first dot of the last line.
+    if (o.stands === c && o.note && s.words) { const from = Math.max((n - 1) * per, c.a - 1); y = stand(s, o.note, at[Math.min(from, c.b - 1)]!, { x: left, w: s.w - EDGE - left }, 0, dot, [], mid + dots / 2 - step / 2) + (phone ? 14 : 16); }
   }
   s.h = y - (phone ? 6 : 6);
   s.hits = { x: hits.x, y: hits.y, shade: hits.shade, steps: rows.map((c) => hits.cell.findIndex((q, k) => q === c && hits.full[k] === c.a > 0)).filter((k) => k >= 0),
@@ -128,7 +134,7 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
   const top = nameRoom(s, title) + s.head, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : s.phone ? 250 : 310, foot = top + high;
   const pad = (hi - lo) / kindsOf(xs) * 0.6, x = scale(lo - pad, hi + pad, left, right), y = scale(from, 100, foot, top);
   leftAxis(s, y, yt, left, right, title, 0, { grid: true }); frame(s, left, top, right, foot);
-  const end = footAxis(s, x, show ? dateTicks(lo, hi, s.phone ? 5 : 8, show) : ticks(lo, hi, s.phone ? 5 : 8, true).filter((t) => t.v >= lo), foot, left, right, g.title(r.x!));
+  const along = show ? dateTicks(lo, hi, s.phone ? 5 : 8, show) : ticks(lo, hi, s.phone ? 5 : 8, true).filter((t) => t.v >= lo), end = footAxis(s, x, along, foot, left, right, show ? datesOf(g.title(r.x!), undated(lo, hi, along, show)) : g.title(r.x!));
   // Of two series one is dark. One series is dark where the finding is: all of it, or the stretch or the step that is marked.
   const picked = g.picked(), L = g.leads(), dark = (c: { k: number; i: number }) => (names.length > 1 ? (L ? L.includes(c.k) : c.k === names.length - 1) : picked ? !!picked[c.i] : !steps.length && r.strong !== ""), main = mainStep(g, steps);
   const rad = radius(cells.length, s.look.dot, s.phone) * 1.1, at = cells.map((c): [number, number] => [x(c.x), y(share(c))]);

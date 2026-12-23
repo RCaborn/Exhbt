@@ -19,6 +19,16 @@ export const path = (p: readonly Pt[]) => p.map(([a, b], i) => `${i ? "L" : "M"}
 /** Keeps words off a line. */
 export const held = (s: Scene, a: Pt, b: Pt, guide = false) => s.room.line(a, b, 2, guide);
 
+export const PLACES = /\b(?:place|placing|position|rank|ranking|finish)\b/i;
+/** A scale that runs the other way up says so, in the words the write-up uses for its two ends. */
+function whichWay(g: Graph, name: string): string {
+  const all = `${g.words(g.r.title)} ${g.words(g.r.note)} ${g.r.tested ?? ""}`.toLowerCase(), n = name.toLowerCase(); if (/\bat the top\b|\bsmallest first\b|\bup is\b/.test(n)) return "";
+  if (/magnitude/.test(n) && /bright|faint|star|\bdim/.test(`${all} ${n}`)) return "brightest at the top"; if (PLACES.test(n)) return "first at the top"; if (/\b(?:time|seconds|minutes)\b/.test(n) && /fast|quick/.test(all)) return "fastest at the top";
+  return "smallest at the top";
+}
+/** A scale's name, and which way up it is where less is more. */
+export const turned = (g: Graph, name: string): string => { const way = g.r.flip ? whichWay(g, name) : ""; return [name, way].filter(Boolean).join(", "); };
+
 /** The rows a fact names. For a difference, the second row of the two is the one it is about, so it comes last. */
 export function rowsOf(g: Graph, f?: Fact): number[][] {
   if (!f) return [];

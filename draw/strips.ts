@@ -3,7 +3,7 @@ import { pile, r1, radius } from "./marks";
 import { stepsOf } from "./order";
 import type { Box } from "./place";
 import { footAxis, heart, order, tickSize } from "./plane";
-import { dateTicks, logTicks, mean, median, nice, scale, ticks, startsAt } from "./scale";
+import { dateTicks, logTicks, mean, median, nice, scale, ticks, undated, startsAt } from "./scale";
 import { LEAD, type Graph, type Line, type Note, type Scene, type Shade } from "./scene";
 import { cell, dateShow, lettered, lineIs, number, reads, twoTimes, unit, wrap } from "./text";
 
@@ -39,7 +39,7 @@ export function strips(s: Scene, g: Graph) {
   // Things stand in the order of what the finding compares, unless the source has them so already. Steps of one scale keep their own order, and so do two groups: the usual one, then the other.
   if (sets.length > 2 && !dated && !tail && !stepsOf(sets.map((q) => q.name))) {
     const at = new Map(sets.map((q) => [q.k, centre(g.every(vn, q.k))])), v = sets.map((q) => at.get(q.k)!);
-    if (!v.every((a, i) => !i || a >= v[i - 1]!)) sets.sort((p, q) => at.get(q.k)! - at.get(p.k)! || p.k - q.k);
+    if (!v.every((a, i) => !i || a >= v[i - 1]!)) sets.sort((p, q) => (g.r.flip ? -1 : 1) * (at.get(q.k)! - at.get(p.k)!) || p.k - q.k);
   }
   const rowOf = (k: number | null | undefined) => (k === null || k === undefined ? -1 : sets.findIndex((q) => q.k === k));
   // A count is worth its ink only when the marks are too many to count at a glance.
@@ -118,7 +118,7 @@ export function strips(s: Scene, g: Graph) {
   s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
   if (!show && !log && lo < 0 && hi > 0) s.line("ground", `M${r1(x(0))} ${r1(head + 2)}V${r1(foot)}`, "gx-axis");
   if (up && sets.length > 1) sets.forEach((_, k) => s.line("ground", `M${r1(left)} ${r1(base[k]! + rad + 1.5)}H${r1(right)}`, "gx-grid"));
-  const end = footAxis(s, x, ts, foot, left, right, dated ? "" : g.title(vn), { gap: 0 });
+  const end = footAxis(s, x, ts, foot, left, right, dated ? undated(lo, hi, ts, show) : g.title(vn), { gap: 0 });
 
   const at = (i: number) => names.get(i)!, H = rows.filter(hot), few = H.length <= 60;
   for (const i of rows) { const [a, b] = at(i); s.room.dot(a, b, hot(i) ? 6 : 1); if (few && hot(i)) s.room.hold({ x: a - bold, y: b - bold, w: 2 * bold, h: 2 * bold }, "mark"); }
@@ -196,15 +196,15 @@ export function strips(s: Scene, g: Graph) {
 /** A short list of named moments on a phone: time runs down the page, so every name has a line to itself. */
 function listed(s: Scene, g: Graph, rows: number[], V: (number | null)[]) {
   const o = [...rows].sort((a, b) => V[a]! - V[b]!), z = tickSize(s), picked = g.picked(), chosen = g.chosen(), hot = (i: number) => (chosen ? chosen.has(i) : !!picked?.[i]), show = dateShow(g.col(g.r.x)!.v!), line = s.tag * LEAD;
-  const lo = V[o[0]]!, hi = V[o[o.length - 1]]!, ts = dateTicks(lo, hi, 6, show), left = Math.max(...ts.map((t) => s.m(t.text, z, "r"))) + 16, name = left + 46, R = 5;
+  const lo = V[o[0]]!, hi = V[o[o.length - 1]]!, ts = dateTicks(lo, hi, 6, show), left = Math.max(...ts.map((t) => s.m(t.text, z, "r"))) + 16, name = left + 46, R = 5, year = undated(lo, hi, ts, show), head = year ? z * LEAD + 6 : 0;
   // A long name takes a second line, and so more of the page.
-  const text = o.map((i) => fitRows(s, g.label(i), s.w - EDGE - name, hot(i) ? "b" : "r")), tall = text.map((t) => t.length * line + 6), top = 12, high = Math.max(230, tall.reduce((a, b) => a + b, 0) * 1.12), y = scale(lo, hi, top, top + high);
-  s.line("ground", `M${r1(left)} ${r1(top - 6)}V${r1(top + high + 6)}`, "gx-axis");
+  const text = o.map((i) => fitRows(s, g.label(i), s.w - EDGE - name, hot(i) ? "b" : "r")), tall = text.map((t) => t.length * line + 6), top = 12 + head, high = Math.max(230, tall.reduce((a, b) => a + b, 0) * 1.12), y = scale(lo, hi, top, top + high);
+  s.line("ground", `M${r1(left)} ${r1(top - 6)}V${r1(top + high + 6)}`, "gx-axis"); if (year) s.write("ground", [{ text: year, size: z, tone: "muted" }], 0, 0);
   for (const t of ts) { s.line("ground", `M${r1(left - 5)} ${r1(y(t.v))}h5`, "gx-tick"); s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], left - 9, y(t.v) - z * 0.62, "end"); }
   // Names keep their order and at least a line apart, as near their marks as that allows.
   const at = o.map((i) => y(V[i]!)), ny = [...at];
   for (let k = 0; k < 60; k++) for (let i = 1; i < ny.length; i++) { const over = (tall[i]! + tall[i - 1]!) / 2 - (ny[i] - ny[i - 1]); if (over > 0) { ny[i - 1] -= over / 2; ny[i] += over / 2; } }
-  const low = Math.min(0, ny[0] - tall[0]! / 2); for (let i = 0; i < ny.length; i++) ny[i] -= low;
+  const low = Math.min(0, ny[0] - tall[0]! / 2 - head); for (let i = 0; i < ny.length; i++) ny[i] -= low;
   for (let i = 1; i < ny.length; i++) ny[i] = Math.max(ny[i], ny[i - 1] + (tall[i]! + tall[i - 1]!) / 2);
   o.forEach((i, k) => { const on = hot(i) ? "finding" : "marks"; s.line(on, `M${r1(left + 14 + R + 3)} ${r1(at[k])}L${r1(name - 7)} ${r1(ny[k])}`, "gx-lead"); s.write(on, text[k]!.map((t) => ({ text: t, weight: hot(i) ? "b" as const : "r" as const })), name, ny[k] - (text[k]!.length * line) / 2); });
   const pt = (i: number): [number, number] => [left + 14, y(V[i]!)];

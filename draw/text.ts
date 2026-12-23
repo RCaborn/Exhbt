@@ -155,13 +155,13 @@ export function saysNumber(words: string, v: number, text = ""): boolean {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec"];
-export type DateShow = "year" | "quarter" | "month" | "day" | "time";
-/** How fine a date column is, read from its values, so a column of years never prints a day. */
+export type DateShow = "year" | "quarter" | "month" | "day" | "moment" | "time";
+/** How fine a date column is, read from its values, so a column of years never prints a day. Readings taken within one day show their time, and readings over several show the day with it. */
 export function dateShow(v: readonly (number | null)[]): DateShow {
   let show: DateShow = "year";
   for (const d of v) {
     if (d === null) continue;
-    if (Math.abs(d - Math.round(d)) > 1e-7) return "time";
+    if (Math.abs(d - Math.round(d)) > 1e-7) { let lo = d, hi = d; for (const t of v) if (t !== null) { if (t < lo) lo = t; if (t > hi) hi = t; } return Math.floor(lo + 1e-7) === Math.floor(hi + 1e-7) ? "time" : "moment"; }
     const t = new Date(Math.round(d) * 864e5);
     if (t.getUTCDate() !== 1) show = "day";
     else if (show !== "day" && t.getUTCMonth() % 3) show = "month";
@@ -176,7 +176,7 @@ export function date(d: number, show: DateShow): string {
   if (show === "quarter") return `${y} Q${Math.floor(m / 3) + 1}`;
   if (show === "month") return `${MONTHS[m]} ${y}`;
   if (show === "day") return `${t.getUTCDate()} ${MONTHS[m]} ${y}`;
-  return `${String(t.getUTCHours()).padStart(2, "0")}:${String(t.getUTCMinutes()).padStart(2, "0")}:${String(t.getUTCSeconds()).padStart(2, "0")}`;
+  const two = (k: number) => String(k).padStart(2, "0"), clock = `${two(t.getUTCHours())}:${two(t.getUTCMinutes())}${t.getUTCSeconds() ? `:${two(t.getUTCSeconds())}` : ""}`; return show === "time" ? clock : `${date(d, "day")}, ${clock}`;
 }
 export const month = (m: number) => MONTHS[m];
 

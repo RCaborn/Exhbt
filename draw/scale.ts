@@ -1,4 +1,4 @@
-import { day, month, number, places, type DateShow } from "./text";
+import { date, day, month, number, places, type DateShow } from "./text";
 
 export type Scale = { (v: number): number; back: (px: number) => number; lo: number; hi: number; log: boolean };
 
@@ -61,7 +61,7 @@ export function nice(lo: number, hi: number, n: number): [number, number] {
 export function dateTicks(lo: number, hi: number, n: number, show: DateShow): Tick[] {
   const span = hi - lo, out: Tick[] = [], utc = (y: number, m: number, d = 1) => Date.UTC(y, m, d) / 864e5;
   const push = (v: number, text: string) => { if (v >= lo - 1e-9 && v <= hi + 1e-9) out.push({ v, text }); };
-  if (show === "time" && span < 2) {
+  if ((show === "time" || show === "moment") && span < 2) {
     const mins = span * 1440, s = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360].find((k) => mins / k <= n) ?? 720;
     if (mins / s < 1.5) { for (const k of [0.25, 0.5]) if (mins / k <= n * 1.5) { for (let i = Math.ceil((lo * 1440) / k); i * k <= hi * 1440; i++) push((i * k) / 1440, clock((i * k) / 1440, true)); return out; } }
     for (let i = Math.ceil((lo * 1440) / s - 1e-6); i * s <= hi * 1440 + 1e-6; i++) push((i * s) / 1440, clock((i * s) / 1440, false));
@@ -77,6 +77,13 @@ export function dateTicks(lo: number, hi: number, n: number, show: DateShow): Ti
   for (let y = Math.ceil(y0 / s) * s; y <= y1 + 1; y += s) push(utc(y, 0), String(y));
   return out;
 }
+/** What a scale of dates leaves out of its own numbers: the year its days and months are in, or the day its hours are. */
+export function undated(lo: number, hi: number, ts: readonly Tick[], show: DateShow | null): string {
+  if (!show || show === "year" || !ts.length) return ""; const hours = ts.every((t) => /^\d\d:\d\d/.test(t.text)); if (!hours && ts.some((t) => /\b\d{4}$/.test(t.text))) return "";
+  const [a, b] = [lo, hi].map((d) => (hours ? date(d, "day") : String(day(d).getUTCFullYear()))); return a === b ? a! : `${a} to ${b}`;
+}
+/** A scale of dates by its name, where that says more than that they are dates, and by the year where its numbers don't. */
+export const datesOf = (name: string, year: string): string => [/^(?:dates?|days?|weeks?|months?|years?|quarters?|time|when)\b(?:\s*\([^)]*\))?$/i.test(name.trim()) ? "" : name, year].filter(Boolean).join(", ");
 const clock = (d: number, secs: boolean) => { const s = Math.round((d - Math.floor(d)) * 86400), p = (k: number) => String(k).padStart(2, "0"); return `${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}${secs ? `:${p(s % 60)}` : ""}`; };
 
 export const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), k = s.length >> 1; return s.length ? (s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2) : NaN; };

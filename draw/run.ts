@@ -1,9 +1,9 @@
 import { r1, radius } from "./marks";
 import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, seg, tickSize } from "./plane";
-import { keyed, noteLine } from "./kit";
+import { keyed, noteLine, turned } from "./kit";
 import { levels, mainStep } from "./levels";
 import { moment } from "./parts";
-import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, startsAt } from "./scale";
+import { dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, startsAt } from "./scale";
 import { LEAD, type Graph, type Note, type Scene, type Shade } from "./scene";
 import { cell, date, dateShow, day, month, number, unit, wrap } from "./text";
 
@@ -21,19 +21,21 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   const all = rows.flatMap((i) => Y.map((v) => v[i]!));
   let lo = Math.min(...all), hi = Math.max(...all);
   if (!log && r.guide?.axis !== "x") for (const v of g.lines()) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  if (log) { lo *= 0.88; hi *= 1.14; } else [lo, hi] = nice(lo > 0 && lo < hi * 0.35 ? 0 : Math.min(lo, lo), hi, 5);
+  if (log) { lo *= 0.88; hi *= 1.14; } else [lo, hi] = nice(lo > 0 && lo < hi * 0.35 && !r.flip ? 0 : lo, hi, 5);
   const yt = log ? logTicks(lo, hi, 5) : ticks(lo, hi, 5), left = leftRoom(s, yt), own = !by && ys.length > 1 && facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])) && s.words, ownW = own ? Math.max(...facts.flatMap((f) => [s.m(f.text, s.phone ? 17 : 22, "f"), ...wrap(short(g.name(f.cols[0])), s.phone ? 74 : 110, s.tag, "b", s.m).map((t) => s.m(t, s.tag, "b"))])) + 12 : 0, tags = by && s.words ? by.levels!.slice(0, 2).map((n) => wrap(g.called(n), s.phone ? 92 : 140, s.tag, "b", s.m)) : [], tagW = own ? ownW : tags.length ? Math.max(...tags.flat().map((n) => s.m(n, s.tag, "b"))) + 12 : 0, margin = tagW > 0 && tagW < (own ? (s.phone ? 84 : 150) : s.phone ? 106 : 154) && tags.every((t) => t.length < 4), right = s.w - 4 - (margin ? tagW : 0);
   // Two lines whose names are too wide for the margin are named over the plot instead, each beside a mark of its own shade.
-  const title = r.names.measure ?? g.title(ys[0]), over = nameRows(s, title).length * z * LEAD, key = tags.length > 0 && (windowed || !margin) ? keyed(s, by!.levels!.slice(0, 2).map((n, k) => [k === group ? "strong" : "soft", g.called(n)]), undefined, over ? over + 6 : 0, 4.5) : 0, top = (key ? key + 14 : nameRoom(s, title)) + (windowed ? 0 : s.head);
+  const title = turned(g, r.names.measure ?? g.title(ys[0])), over = nameRows(s, title).length * z * LEAD, key = tags.length > 0 && (windowed || !margin) ? keyed(s, by!.levels!.slice(0, 2).map((n, k) => [k === group ? "strong" : "soft", g.called(n)]), undefined, over ? over + 6 : 0, 4.5) : 0, top = (key ? key + 14 : nameRoom(s, title)) + (windowed ? 0 : s.head);
   const high = s.tall ? s.tall - top - (s.words ? 52 : 6) : windowed ? (s.phone ? 120 : 130) : s.phone ? 270 : 340, foot = top + high;
   const gap = xs.length > 1 ? (xs[xs.length - 1] - xs[0]) / Math.max(1, new Set(xs).size - 1) : 1, pad = windowed ? ((xs[xs.length - 1] - xs[0]) * 10) / (s.w - 80) : gap * 0.6;
-  const x = scale(xs[0] - pad, xs[xs.length - 1] + pad, left + 2, right - 2), y = scale(lo, hi, foot, top, log);
+  const x = scale(xs[0] - pad, xs[xs.length - 1] + pad, left + 2, right - 2), y = r.flip ? scale(lo, hi, top, foot, log) : scale(lo, hi, foot, top, log);
   const range: [number, number] = [xs[0], xs[xs.length - 1]];
   leftAxis(s, y, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, left, right, title, 0, { grid: true }); frame(s, left, top, right, foot);
-  if (!log && lo > 0) s.said.push(startsAt(short(title), lo, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, (t) => unit(t, yc.unit)));
+  if (!log && lo > 0 && !r.flip) s.said.push(startsAt(short(title), lo, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, (t) => unit(t, yc.unit)));
   if (log) s.said.push("The upright scale is logarithmic");
   const xt = (a: number, b: number) => (show ? dateTicks(a, b, s.phone ? 5 : 8, show) : ticks(a, b, s.phone ? 5 : 8, xc.type === "order"));
-  let end = footAxis(s, x, xt(range[0], range[1]), foot, left, right, show || windowed ? "" : g.title(r.x!));
+  // The strip's own dates give way to the window's lines and its handle, and the window's scale says the year for them.
+  const along = xt(range[0], range[1]), w0 = windowed ? (open ?? r.window!) : null, a0 = w0 ? x(w0[0]) - 5 : 0, b0 = w0 ? Math.max(x(w0[1]), x(w0[0]) + 6) + 5 : 0, hid = w0 ? [[a0, a0], [b0, b0], [(a0 + b0) / 2 - 31, (a0 + b0) / 2 + 31]] : [];
+  let end = footAxis(s, x, along.map((t) => { const c = x(t.v), w = s.m(t.text, z, "r") / 2 + 4; return hid.some(([a, b]) => c + w > a! && c - w < b!) ? { ...t, text: "" } : t; }), foot, left, right, windowed ? "" : show ? undated(range[0], range[1], along, show) : g.title(r.x!));
   const named = Math.max(key, Math.max(1, nameRows(s, title).length) * z * LEAD), box = { x: left + 2, y: s.words ? named + 4 : 0, w: right - left - 2, h: foot - named - 8 };
 
   const rad = radius(rows.length * ys.length, s.look.dot, s.phone), jitter = by && rows.length > new Set(xs).size * 2 ? Math.min(5, Math.abs(x(xs[0] + gap) - x(xs[0])) * 0.2) : 0;
@@ -52,7 +54,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   for (const q of pts) s.room.dot(q.p[0], q.p[1], strong(q.i, q.k) ? 6 : 1);
   const hot = pts.filter((q) => strong(q.i, q.k)), many = ys.length > 1 || !!by;
   s.marks("marks", "soft", pts.filter((q) => !strong(q.i, q.k)).map((q) => q.p), by ? rad * 0.8 : rad);
-  s.marks(many ? "groups" : "finding", "strong", hot.map((q) => q.p), by ? rad * 0.8 : rad * (windowed ? 1.7 : 1.2), { halo: !by });
+  s.marks(many ? "groups" : "finding", "strong", hot.map((q) => q.p), by ? rad * 0.8 : rad * (windowed ? 1.7 : 1.2), { halo: !by && hot.length <= 40 }); // Hundreds of halos would cut a level line into dashes.
 
   const mids: { name: string; pts: [number, number][]; strong: boolean }[] = [];
   if (by?.levels) {
@@ -113,26 +115,28 @@ type Ctx = { rows: number[]; X: (number | null)[]; Y: (number | null)[][]; xs: n
 function opened(s: Scene, g: Graph, c: Ctx): number {
   const { rows, X, Y, left, right, x, open } = c, xc = g.col(g.r.x)!, z = tickSize(s), t0 = c.end + 34 + s.head, high = s.phone ? 230 : 250, foot = t0 + high;
   const nx = scale(open[0], open[1], left + 6, right - 6), all = rows.filter((i) => X[i]! >= open[0] && X[i]! <= open[1]);
-  const a = x(open[0]) - 5, b = Math.max(x(open[1]), x(open[0]) + 6) + 5, y = scale(c.y.lo, c.y.hi, foot, t0, c.log);
+  const a = x(open[0]) - 5, b = Math.max(x(open[1]), x(open[0]) + 6) + 5, y = g.r.flip ? scale(c.y.lo, c.y.hi, t0, foot, c.log) : scale(c.y.lo, c.y.hi, foot, t0, c.log);
   s.add("guides", `<g data-part="window"><path class="gx-veil" d="M${r1(left)} ${r1(c.top - 4)}H${r1(a)}V${r1(c.foot + 4)}H${r1(left)}zM${r1(b)} ${r1(c.top - 4)}H${r1(right)}V${r1(c.foot + 4)}H${r1(b)}z"/><rect class="gx-window" x="${r1(a)}" y="${r1(c.top - 5)}" width="${r1(b - a)}" height="${r1(c.foot - c.top + 10)}"/><path class="gx-l gx-lead" d="M${r1(a)} ${r1(c.foot + 5)}V${r1(c.end + 4)}L${r1(left)} ${r1(t0 - s.head - 6)}M${r1(b)} ${r1(c.foot + 5)}V${r1(c.end + 4)}L${r1(right)} ${r1(t0 - s.head - 6)}"/></g>`);
   for (const t of c.yt) { s.line("ground", `M${r1(left)} ${r1(y(t.v))}H${r1(right)}`, "gx-grid"); s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], left - 8, y(t.v) - z * 0.62, "end"); }
   const ts = c.show ? dateTicks(open[0], open[1], s.phone ? 4 : 8, c.show) : ticks(open[0], open[1], s.phone ? 4 : 8, xc.type === "order");
-  const end = footAxis(s, nx, ts, foot, left, right, "", { grid: t0 });
+  const end = footAxis(s, nx, ts, foot, left, right, undated(open[0], open[1], ts, c.show), { grid: t0 });
   const pts: { i: number; k: number; p: [number, number] }[] = [];
   for (const i of all) Y.forEach((v, k) => pts.push({ i, k, p: [nx(X[i]!), y(v[i]!)] }));
   const rad = radius(pts.length, s.look.dot, s.phone), hot = pts.filter((q) => c.strong(q.i, q.k)), bold = rad * 1.3;
   for (const q of pts) { s.room.dot(q.p[0], q.p[1]); if (c.strong(q.i, q.k) && hot.length <= 60) s.room.hold({ x: q.p[0] - bold, y: q.p[1] - bold, w: 2 * bold, h: 2 * bold }, "mark"); }
   s.marks("marks", "soft", pts.filter((q) => !c.strong(q.i, q.k)).map((q) => q.p), rad);
   s.marks("finding", "strong", hot.map((q) => q.p), bold, { halo: true });
-  if (c.note && hot.length) { const h = tip(g, pts, c.Y, c.picked) ?? heart(hot.map((q) => q.p)), note = c.note; s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 140 : 210, { x: h[0], y: h[1], r: bold + 1 }, { x: left + 2, y: t0 - s.head + 2, w: right - left - 4, h: high + s.head - 4 }, { far: 260, pad: 5, say: noteLine(g, note) }); }
+  // What the note is about may lie outside the window: then it is said under the graph, wherever the window goes.
+  const spot = tip(g, pts, c.Y, c.picked) ?? (hot.length ? heart(hot.map((q) => q.p)) : null); if (c.note && !spot) s.below.push(noteLine(g, c.note));
+  if (c.note && spot) { const h = spot, note = c.note; s.tell((m, small) => s.noteLines(note, m, small), s.phone ? 140 : 210, { x: h[0], y: h[1], r: bold + 1 }, { x: left + 2, y: t0 - s.head + 2, w: right - left - 4, h: high + s.head - 4 }, { far: 260, pad: 5, say: noteLine(g, note) }); }
   const lo = c.xs[0], hi = c.xs[c.xs.length - 1], show = c.show;
-  s.zoom = { strip: { x: x(lo), y: c.top - 5, w: x(hi) - x(lo), h: c.foot - c.top + 10 }, plot: { x: left, y: t0, w: right - left, h: high }, lo, hi, window: open, min: (hi - lo) / 40, jumps: jumps(g, c), say: (w) => (show ? `${date(w[0], show === "time" ? "time" : show)} to ${date(w[1], show)}` : `${number(w[0])} to ${number(w[1])}`) };
+  s.zoom = { strip: { x: x(lo), y: c.top - 5, w: x(hi) - x(lo), h: c.foot - c.top + 10 }, plot: { x: left, y: t0, w: right - left, h: high }, lo, hi, window: open, min: (hi - lo) / 40, jumps: jumps(g, c), say: (w) => (show ? `${date(w[0], show)} to ${date(w[1], show)}` : `${number(w[0])} to ${number(w[1])}`) };
   s.hits = { x: pts.map((q) => q.p[0]), y: pts.map((q) => q.p[1]), shade: pts.map((q) => (c.strong(q.i, q.k) ? "strong" : "soft")), steps: order(pts.map((_, i) => i), (hot.length ? hot : pts).map((q) => pts.indexOf(q)), pts.map((q) => q.p[0]), pts.map((q) => -q.p[1])), read: (j) => said(g, pts[j].i, g.r.y.slice(0, 2), c.strong) };
   return end;
 }
 function jumps(g: Graph, c: Ctx) {
   const v = c.Y[0], top = c.rows.reduce((a, b) => (v[b]! > v[a]! ? b : a)), low = c.rows.reduce((a, b) => (v[b]! < v[a]! ? b : a)), hot = c.rows.filter((i) => c.picked?.[i]), w = (c.open[1] - c.open[0]) / 2;
-  const out = [{ name: "Highest", at: c.X[top]! - w }, { name: "Lowest", at: c.X[low]! - w }];
+  const out = [{ name: g.r.flip ? "Largest" : "Highest", at: c.X[top]! - w }, { name: g.r.flip ? "Smallest" : "Lowest", at: c.X[low]! - w }];
   if (hot.length) out.unshift({ name: "The finding", at: g.r.window ? g.r.window[0] : c.X[hot[0]]! - w });
   return out;
 }
@@ -153,7 +157,8 @@ export function calendar(s: Scene, g: Graph) {
   const name = nameRows(s, g.title(r.y[0])), steps = (r.steps ?? []).map((id) => g.fact(id)).filter((f) => !!f), main = mainStep(g, steps);
   let y = nameRoom(s, g.title(r.y[0])) + s.head, end = y;
   if (name.length) s.write("ground", name.map((text) => ({ text, size: z, tone: "muted" as const })), 0, 0);
-  const at = new Map<number, [number, number]>(), rad = radius(rows.length, s.look.dot, s.phone), gap = (right - left) / Math.max(1, span), stem = Math.min(1.7, Math.max(0.9, gap * 0.26));
+  // Stems a pixel or two apart are hairlines, or two hundred of them would run together into a block of colour.
+  const at = new Map<number, [number, number]>(), rad = radius(rows.length, s.look.dot, s.phone), gap = (right - left) / Math.max(1, span), stem = Math.min(1.7, Math.max(0.2, gap * 0.26));
   const boxes: { x: Scale; y: Scale; top: number; foot: number; from: number; rows: number[] }[] = [];
   for (let k = 0; k < years; k++) {
     const f = from(k), next = from(k + 1), is = rows.filter((i) => years === 1 || (X[i]! >= f && X[i]! < next)), foot = y + high, x = scale(f, f + span, left + 5, right - 5), v = scale(0, max, foot, y);
@@ -167,7 +172,7 @@ export function calendar(s: Scene, g: Graph) {
     if (down) s.add("marks", `<path class="gx-stem gx-quiet" ${style} d="${down}"/>`);
     boxes.push({ x, y: v, top: y, foot, from: f, rows: is });
     y = foot + drop + (k < years - 1 ? 34 : 6);
-    if (k === years - 1) end = footAxis(s, x, years === 1 ? dateTicks(lo, hi, s.phone ? 5 : 8, "day") : dateTicks(f, f + span, s.phone ? 4 : 8, "month").map((t) => ({ v: t.v, text: /^\d/.test(t.text) ? month(0) : t.text })), foot + drop + 2, left, right, "", { gap: 2 });
+    if (k === years - 1) { const ts = years === 1 ? dateTicks(lo, hi, s.phone ? 5 : 8, "day") : dateTicks(f, f + span, s.phone ? 4 : 8, "month").map((t) => ({ v: t.v, text: /^\d/.test(t.text) ? month(0) : t.text })); end = footAxis(s, x, ts, foot + drop + 2, left, right, years === 1 ? undated(lo, hi, ts, "day") : "", { gap: 2 }); }
   }
   const pts = rows.map((i) => at.get(i)!), hot = rows.filter(strong), bold = rad * 1.25;
   // A joining line goes round a few picked-out marks. Through a hundred of them, one beside the next, it may pass, and words still keep off them all.

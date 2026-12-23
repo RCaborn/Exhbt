@@ -1,5 +1,5 @@
 import type { Fact } from "../recipe";
-import { BIG, cap, EDGE, endNames, ends, fitRows, flag, flank, fronted, held, lighter, listed, missing, noteWords, path, R, rowsOf, saidTwice, short, topRow, under, upright, whenSaid, type Pt, type Tag } from "./kit";
+import { BIG, cap, EDGE, endNames, ends, fitRows, flag, flank, fronted, held, lighter, listed, missing, noteWords, path, R, rowsOf, saidTwice, short, topRow, turned, under, upright, whenSaid, PLACES, type Pt, type Tag } from "./kit";
 import type { Behind, Reading } from "./columns";
 import { pile, r1, radius } from "./marks";
 import { cuts, hit, type Box } from "./place";
@@ -24,13 +24,6 @@ export function logs(g: Graph, ys: number[], steps: number[]): { x: boolean; y: 
 const grows = (g: Graph, steps: number[]) => { const k = times(steps), of = `${g.name(g.r.x!)} ${g.col(g.r.x)?.unit ?? ""}`; return k > 1 && steps.at(-1)! / steps[0]! >= (/\b(?:years?|months?|weeks?|days?|hours?|h|minutes?|mins?|seconds?|s|age|time)\b/i.test(of) ? 30 : 8) ? k : 0; };
 /** "Each step up is 10 times more", once. */
 const timesSaid = (s: Scene, up: boolean, along: number) => { if (s.words && (up || along)) s.said.push(up ? "Each step up is 10 times more" : along === 2 ? "Each step along doubles" : `Each step along is ${number(along, along % 1 ? 1 : 0)} times more`); };
-const PLACES = /\b(?:place|placing|position|rank|ranking|finish)\b/i;
-/** A scale that runs the other way up says so, in the words the write-up uses for its two ends. */
-function whichWay(g: Graph, name: string): string {
-  const all = `${g.words(g.r.title)} ${g.words(g.r.note)} ${g.r.tested ?? ""}`.toLowerCase(), n = name.toLowerCase(); if (/\bat the top\b|\bsmallest first\b|\bup is\b/.test(n)) return "";
-  if (/magnitude/.test(n) && /bright|faint|star|\bdim/.test(`${all} ${n}`)) return "brightest at the top"; if (PLACES.test(n)) return "first at the top"; if (/\b(?:time|seconds|minutes)\b/.test(n) && /fast|quick/.test(all)) return "fastest at the top";
-  return "smallest at the top";
-}
 const legible = (t: string, all: readonly string[]) => (/^\d{5,}$/.test(t) || (/^\d{4}$/.test(t) && !all.every((q) => /^(?:1[4-9]|20)\d\d$/.test(q)) && all.some((q) => /^\d{5,}$/.test(q))) ? number(Number(t)) : t);
 
 /** `behind`: every reading the points are averages of, drawn small and light in its own column. */
@@ -57,7 +50,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const geo = shape(vals, L.y, s, !!r.flip, !!r.flip && PLACES.test(g.name(r.y[0]!))), lab = labels(xc, steps, g);
 
   // One line with few points prints each number at its point and needs no scale, as long as every number finds a clear place.
-  const title = !by && r.y.length > 1 ? (r.names.scale ? (g.col(r.y[1]!)?.unit === y0.unit ? g.headed(r.names.scale, y0.unit) : r.names.scale) : g.col(r.y[1]!)?.unit === y0.unit ? y0.unit ?? "" : "") : g.title(r.y[0]!), measure0 = /^value$/i.test(title.replace(/,(?!\d).*$/, "")) ? y0.unit ?? "" : title, way = r.flip && s.words ? whichWay(g, measure0) : "", measure = way ? `${measure0}, ${way}` : measure0;
+  const title = !by && r.y.length > 1 ? (r.names.scale ? (g.col(r.y[1]!)?.unit === y0.unit ? g.headed(r.names.scale, y0.unit) : r.names.scale) : g.col(r.y[1]!)?.unit === y0.unit ? y0.unit ?? "" : "") : g.title(r.y[0]!), measure0 = /^value$/i.test(title.replace(/,(?!\d).*$/, "")) ? y0.unit ?? "" : title, measure = s.words ? turned(g, measure0) : measure0;
   const bareUnit = !!measure && lettered(y0.unit) && (!!by || r.y.length < 2 || g.col(r.y[1]!)?.unit === y0.unit), text = (q: Spot, k: number, spoken = false) => g.print(col(k), q.i, bareUnit && !spoken), lineOf = (i: number) => every.find((l) => l.at.some((q) => q.i === i))!;
   const words = noteWords(g), noteAt = overall ? undefined : full.find((q) => q.i === noteRow) ?? (r.noteOn ? undefined : full.filter((q) => spot.has(q.i)).at(-1));
 
@@ -290,7 +283,7 @@ export function points(s: Scene, g: Graph) {
   const told = by ? g.leads() : null, noted = g.noted(), noteRow = noted?.rows.find((i) => rows.includes(i)), hot = new Set(told ? rows.filter((i) => told.includes(by!.v![i]!)) : [...rowsOf(g, f).flat(), topRow(g, f, f?.cols[0] === xn ? X : Y)].filter((i) => i >= 0 && f?.kind !== "slope" && f?.kind !== "link" && f?.kind !== "fit")); if (noteRow !== undefined && !told) hot.add(noteRow);
   const onX = r.guide?.axis === "x", levels = onX ? [] : g.lines(), stand = onX ? g.lines() : [], fit = r.guide?.kind === "fit" ? g.fact(r.guide.at) : undefined, xv = [...rows.map((i) => X[i]!), ...stand], yv = [...rows.map((i) => Y[i]!), ...levels], L = logs(g, yv, xv), lx = L.x && !fit, ly = L.y && !fit;
   const span = (v: number[], n: number, log: boolean, flip = false): [number, number] => { let lo = Math.min(...v), hi = Math.max(...v); if (log) return decades(lo, hi); if (lo === hi) [lo, hi] = lo > 0 ? [0, lo] : lo < 0 ? [lo, 0] : [0, 1]; const cut = flip || (lo > 0 && lo > hi * 0.4); return nice(cut ? lo - (hi - lo) * 0.08 : Math.min(0, lo), hi, n); };
-  const [xl, xh] = span(xv, s.phone ? 4 : 7, lx), [yl, yh] = span(yv, 5, ly, r.flip), yt = ly ? decadeTicks(yl, yh) : ticks(yl, yh, 5), left = leftRoom(s, yt), right = s.w - 10, way = r.flip && s.words ? whichWay(g, g.title(yn)) : "", titled = s.words ? wrap([g.title(yn), way].filter(Boolean).join(", "), s.w - EDGE, z, "r", s.m) : [];
+  const [xl, xh] = span(xv, s.phone ? 4 : 7, lx), [yl, yh] = span(yv, 5, ly, r.flip), yt = ly ? decadeTicks(yl, yh) : ticks(yl, yh, 5), left = leftRoom(s, yt), right = s.w - 10, titled = s.words ? wrap(turned(g, g.title(yn)), s.w - EDGE, z, "r", s.m) : [];
   const xt = lx ? decadeTicks(xl, xh) : ticks(xl, xh, s.phone ? 4 : 7), x = scale(xl, xh, left + (xl === 0 && !lx ? 0 : 12), right - 8, lx), sign1 = stand.length && s.words && g.limit() ? flag(s, g.limit(), x(stand.at(-1)!), left) : null, strip = sign1 ? sign1.h + 6 : 0, stripY = titled.length * z * LEAD + (titled.length ? 8 : 0), top = stripY + strip + 8 + s.head, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : s.phone ? 270 : 340, foot = top + high;
   const y = r.flip ? scale(yl, yh, top, foot, ly) : scale(yl, yh, foot, top, ly); leftAxis(s, y, yt, left, right, "", 0, { grid: true }); if (titled.length) s.write("ground", titled.map((text) => ({ text, size: z, tone: "muted" as const })), 0, 0); frame(s, left, top, right, foot);
   if (yl > 0 && !ly && !r.flip) s.said.push(startsAt(cap(short(g.name(yn))), yl, yt, (t) => unit(t, yc.unit))); timesSaid(s, ly, !ly && lx ? 10 : 0);

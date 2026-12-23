@@ -1,7 +1,7 @@
 import { pile, r1, radius } from "./marks";
-import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick, startsAt } from "./scale";
+import { datesOf, dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, type Tick, startsAt } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
-import { EDGE, endNames, fitRows, keyed, noteLine, type Tag } from "./kit";
+import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./kit";
 import { match } from "./slice";
 import { fill, cell, dateShow, forEach, lineIs, number, unit, wrap } from "./text";
 import { levels as flat, mainStep } from "./levels";
@@ -30,7 +30,7 @@ export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: num
     const at = x(t.v), w = s.m(t.text, z, "r"), cx = Math.max(w / 2, Math.min(s.w - w / 2, at));
     if (o.grid !== undefined) s.line("ground", `M${r1(at)} ${r1(o.grid)}V${r1(foot)}`, "gx-grid");
     s.line("ground", `M${r1(at)} ${r1(foot + gap)}v5`, "gx-tick");
-    if (s.words && cx - w / 2 > reach + 9) { s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], cx, foot + gap + 7, "middle"); reach = cx + w / 2; }
+    if (s.words && t.text && cx - w / 2 > reach + 9) { s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], cx, foot + gap + 7, "middle"); reach = cx + w / 2; }
   }
   if (s.words && name) { const n = wrap(name, right, z, "r", s.m); s.write("ground", n.map((text) => ({ text, size: z, tone: "muted" as const })), right, foot + gap + 7 + z * 1.4, "end"); return foot + gap + 7 + z * 1.4 + n.length * z * 1.24; }
   return foot + gap + 7 + z * 1.3;
@@ -58,7 +58,7 @@ export function plane(s: Scene, g: Graph) {
   const r = g.r, xn = r.x!, yn = r.y[0], X = g.val(xn), Y = g.val(yn), xc = g.col(xn)!, yc = g.col(yn)!;
   const rows: number[] = [];
   for (let i = 0; i < g.n; i++) if (X[i] !== null && Y[i] !== null) rows.push(i);
-  const by = g.col(r.by), same = r.guide?.kind === "same", none = r.form === "nothing";
+  const by = g.col(r.by), same = r.guide?.kind === "same", none = r.form === "nothing", flip = !!r.flip && !same, title = flip ? turned(g, g.title(yn)) : g.title(yn);
   const lx = !!r.log?.includes("x"), ly = !!r.log?.includes("y");
   const xs = rows.map((i) => X[i]!), ys = rows.map((i) => Y[i]!);
   const kinds = new Set(xs).size, columns = kinds <= 24 && rows.length >= kinds * 2.5;
@@ -77,9 +77,9 @@ export function plane(s: Scene, g: Graph) {
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   for (const v of g.lines()) { if (r.guide!.axis === "x") { x0 = Math.min(x0, v); x1 = Math.max(x1, v); } else { y0 = Math.min(y0, v); y1 = Math.max(y1, v); } }
   if (same) { x0 = y0 = Math.min(x0, y0); x1 = y1 = Math.max(x1, y1); }
-  const zero = (lo: number, hi: number) => (lo > 0 && lo < hi * 0.35 ? 0 : lo);
+  const zero = (lo: number, hi: number, own = false) => (lo > 0 && lo < hi * 0.35 && !own ? 0 : lo);
   const ny = s.phone ? 5 : 6, nx = s.phone ? 5 : 8;
-  if (!ly) [y0, y1] = nice(zero(y0, y1), y1, ny); else { y0 *= 0.9; y1 *= 1.1; }
+  if (!ly) [y0, y1] = nice(zero(y0, y1, flip), y1, ny); else { y0 *= 0.9; y1 *= 1.1; }
   if (same) { x0 = y0; x1 = y1; }
   // Readings that stand in columns step sideways, so the first and the last column have half a column's room beside them.
   else if (columns) { const f = lx ? Math.log : (v: number) => v, back = lx ? Math.exp : (v: number) => v, at1 = [...new Set(xs)].sort((a, b) => a - b).map(f), gap = Math.min(...at1.slice(1).map((v, i) => v - at1[i]!), (at1.at(-1)! - at1[0]!) || 1); x0 = back(f(x0) - gap * 0.55); x1 = back(f(x1) + gap * 0.55); }
@@ -90,20 +90,20 @@ export function plane(s: Scene, g: Graph) {
   const left = leftRoom(s, yt), z = tickSize(s);
   // Lines of averages are named where they end, in a margin kept for the names.
   const called = columns && !none && s.words && by?.levels && by.levels.length > 1 ? by.levels.map((n) => g.called(n)) : null, widest = Math.max(0, ...(called ?? []).flatMap((n) => n.split(/\s+/)).map((t) => s.m(t, s.tag, "b"))), names = called?.map((n) => fitRows(s, n, Math.min(s.w * 0.42 - 14, Math.max(widest + 1, s.phone ? 88 : 140)), "b", 4)), right = s.w - (columns ? 2 : 6) - (names ? Math.max(...names.flat().map((t) => s.m(t, s.tag, "b"))) + 14 : 0);
-  const wide = right - left, over = nameRows(s, g.title(yn)).length * z * LEAD;
+  const wide = right - left, over = nameRows(s, title).length * z * LEAD;
   // Groups that lie among each other have no place of their own to be named at, so a key over the plot names them.
   const key = by?.levels && by.levels.length > 1 && !columns && !none && s.words && (s.keys || mixed(rows.map((i) => [((lx ? Math.log(X[i]!) - Math.log(x0) : X[i]! - x0) / ((lx ? Math.log(x1) - Math.log(x0) : x1 - x0) || 1)), ((ly ? Math.log(Y[i]!) - Math.log(y0) : Y[i]! - y0) / ((ly ? Math.log(y1) - Math.log(y0) : y1 - y0) || 1)) * 0.7]), rows.map((i) => by.v![i]!))) ? keyed(s, by.levels.flatMap((n, k): [Shade, string][] => { const own = rows.filter((i) => by.v![i] === k); return own.length ? [[own.some(strong) ? "strong" : shade(own[0]!), g.called(n)]] : []; }), undefined, over ? over + 6 : 0, 4.5) : 0;
-  const top = (key ? key + 14 : nameRoom(s, g.title(yn))) + s.head, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : same ? Math.min(wide, s.phone ? wide : wide * 0.74) : s.phone ? wide * 0.98 : Math.min(430, wide * (rows.length < 40 ? 0.6 : 0.64));
+  const top = (key ? key + 14 : nameRoom(s, title)) + s.head, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : same ? Math.min(wide, s.phone ? wide : wide * 0.74) : s.phone ? wide * 0.98 : Math.min(430, wide * (rows.length < 40 ? 0.6 : 0.64));
   const foot = top + high;
-  const x = scale(x0, x1, left, right, lx), y = scale(y0, y1, foot, top, ly);
+  const x = scale(x0, x1, left, right, lx), y = flip ? scale(y0, y1, top, foot, ly) : scale(y0, y1, foot, top, ly);
   const show = xc.type === "date" ? dateShow(xc.v!) : null;
   // Where readings stand at a few steps, the steps are the numbers along the bottom.
   const at0 = columns && !show && !lx && kinds <= 12 ? [...new Set(xs)].sort((a, b) => a - b).map((v) => ({ v, text: number(v, xc.dp ?? 0) })) : null, clear = !!at0?.every((t, k) => !k || x(t.v) - x(at0[k - 1]!.v) > (s.m(t.text, z, "r") + s.m(at0[k - 1]!.text, z, "r")) / 2 + 9);
   const xt = show ? dateTicks(x0, x1, nx, show) : lx ? logTicks(x0, x1, nx) : clear ? at0! : same ? yt : ticks(x0, x1, nx).filter((t) => t.v >= Math.min(...xs) - 1e-9 || !columns);
-  leftAxis(s, y, yt, left, right, g.title(yn), 0, { grid: rows.length < 400 && !same });
-  let end = footAxis(s, x, xt, foot, left, right, g.title(xn));
+  leftAxis(s, y, yt, left, right, title, 0, { grid: rows.length < 400 && !same });
+  let end = footAxis(s, x, xt, foot, left, right, show ? datesOf(g.title(xn), undated(Math.min(...xs), Math.max(...xs), xt, show)) : g.title(xn));
   frame(s, left, top, right, foot);
-  if (!ly && y0 > 0) s.said.push(startsAt(g.name(yn).replace(/,(?!\d).*$/, ""), y0, yt, (t) => unit(t, yc.unit)));
+  if (!ly && y0 > 0 && !flip) s.said.push(startsAt(g.name(yn).replace(/,(?!\d).*$/, ""), y0, yt, (t) => unit(t, yc.unit)));
   if (lx || ly) s.said.push(lx && ly ? "Both scales are logarithmic" : `The ${ly ? "upright" : "across"} scale is logarithmic`);
 
   // Marks. In columns, marks at the same reading step sideways so every one shows.
@@ -119,9 +119,9 @@ export function plane(s: Scene, g: Graph) {
   const few = hot.length <= 40;
   for (const i of rows) { const [a, b] = at(i); s.room.dot(a, b, strong(i) ? 6 : 1); if (few && strong(i)) s.room.hold({ x: a - bold, y: b - bold, w: 2 * bold, h: 2 * bold }, "mark"); }
   for (const sh of ["quiet", "soft"] as const) s.marks("marks", sh, rest.filter((i) => shade(i) === sh).map(at), rad);
-  s.marks(by && !slice ? "groups" : "finding", "strong", hot.map(at), bold, { halo: true });
+  s.marks(by && !slice ? "groups" : "finding", "strong", hot.map(at), bold, { halo: (!!by && !slice) || few });
 
-  const named = Math.max(key, Math.max(1, nameRows(s, g.title(yn)).length) * z * LEAD) + 4, all: Box = { x: left + 2, y: s.words ? named : 0, w: right - left - 2, h: foot - named - 4 };
+  const named = Math.max(key, Math.max(1, nameRows(s, title).length) * z * LEAD) + 4, all: Box = { x: left + 2, y: s.words ? named : 0, w: right - left - 2, h: foot - named - 4 };
   const plot: Box = { x: left + 2, y: top - s.head + 2, w: right - left - 2, h: high + s.head - 6 };
 
   // The middle of each column, joined, one run per group.
