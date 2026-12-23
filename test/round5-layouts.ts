@@ -36,7 +36,8 @@ export const TALLIES: Record<string, (r: Rng) => Case> = {
 
 /* ---------------- months, trials or people across the top ---------------- */
 
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], FROM_APR = [...MON.slice(3), ...MON.slice(0, 3)], g1 = (r: Rng) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], FROM_APR = [...MON.slice(3), ...MON.slice(0, 3)];
+export const g1 = (r: Rng) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 const rate = (a: number[], b: number[], k: number) => (k * sum(a)) / sum(b);
 export const SIDE: Record<string, (r: Rng) => Case> = {
   "months under two headings, totals across and down, a second row of headings": (r) => { const loans = MON.map(() => int(r, 700, 1400)), late = loans.map((v, i) => Math.round(v * (i < 6 ? 0.061 : 0.038) + 7 * g1(r))), half = (v: number[], k: number) => v.slice(k * 6, k * 6 + 6); return { files: [text("library.csv", [["Library loans 2025"], ["", "Desk only", "", "", "", "", "", "Self-service", "", "", "", "", "", ""], ["", ...MON, "Year"], ["Loans", ...loans, sum(loans)], ["Late returns", ...late.map((v, i) => (i === 2 ? `${v}*` : v)), sum(late)], ["Late per 100 loans", ...late.map((v, i) => f1((100 * v) / loans[i]!)), f1(rate(late, loans, 100))], [], ["* one book went missing"]])], copied: copy({ kind: "pairs", measure: "Late returns per 100 loans", rows: [["Late returns", [rate(half(late, 0), half(loans, 0), 100), rate(half(late, 1), half(loans, 1), 100)]]], across: ["Desk only", "Self-service"], dp: 2 }), n: 12, say: "The self-service desk opened in July." }; },
@@ -53,9 +54,9 @@ export const SIDE: Record<string, (r: Rng) => Case> = {
 
 /* ---------------- several tables on one sheet ---------------- */
 
-const some = (r: Rng, n: number, mid: number, wide: number, dp = 0) => Array.from({ length: n }, () => Number((mid + wide * g1(r)).toFixed(dp))), blank: Put[] = [null];
+export const some = (r: Rng, n: number, mid: number, wide: number, dp = 0) => Array.from({ length: n }, () => Number((mid + wide * g1(r)).toFixed(dp))), blank: Put[] = [null];
 /** Rows of one table beside another's, the shorter one ending in empty cells. */
-const besides = (a: Put[][], b: Put[][], gap = 1): Put[][] => { const w = Math.max(...a.map((q) => q.length)), v = Math.max(...b.map((q) => q.length)); return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [...Array.from({ length: w }, (_, c) => a[i]?.[c] ?? null), ...new Array<Put>(gap).fill(null), ...Array.from({ length: v }, (_, c) => b[i]?.[c] ?? null)]); };
+export const besides = (a: Put[][], b: Put[][], gap = 1): Put[][] => { const w = Math.max(...a.map((q) => q.length)), v = Math.max(...b.map((q) => q.length)); return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [...Array.from({ length: w }, (_, c) => a[i]?.[c] ?? null), ...new Array<Put>(gap).fill(null), ...Array.from({ length: v }, (_, c) => b[i]?.[c] ?? null)]); };
 export const BLOCKS: Record<string, (r: Rng) => Case> = {
   "two tables beside each other, a title over each": (r) => { const a = some(r, 14, 21, 3), b = some(r, 14, 27, 3), t = (name: string, v: number[]): Put[][] => [[name], ["Sheet no.", "Drops held"], ...v.map((q, i): Put[] => [i + 1, q])]; return { files: book("kitchen roll.xlsx", [{ name: "Results", rows: besides(t("Own brand", a), t("Big brand", b)) }]).then((q) => [q]), copied: copy({ kind: "dots", measure: "Mean drops held", rows: [["Own brand", [mean(a)]], ["Big brand", [mean(b)]]], rowIs: "brand", dp: 2 }), n: 28, say: "Drops were added one at a time until the sheet dripped." }; },
   "one under the other with a blank row between": (r) => { const a = some(r, 12, 14, 2.4, 1), b = some(r, 15, 19, 2.4, 1), t = (name: string, v: number[]): Put[][] => [[name], ["Plant", "Height (cm)"], ...v.map((q, i): Put[] => [`${name[0]}${i + 1}`, q])]; return { files: [text("beans.csv", [...t("Shaded bed", a), [], ...t("Sunny bed", b)])], copied: copy({ kind: "dots", measure: "Mean height", unit: "cm", rows: [["Shaded bed", [mean(a)]], ["Sunny bed", [mean(b)]]], rowIs: "bed", dp: 2 }), n: 27, say: "All the beans were sown on the same day." }; },

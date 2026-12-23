@@ -43,6 +43,8 @@ export type Grid = {
   at: number[];
   /** Filled rows the file holds. */
   n: number;
+  /** The filled rows after the first GRID_ROWS, where the file isn't long: several tables on one sheet can run past them. */
+  rest?: { cells: string[][]; at: number[] };
   /** Cells joined into one, by place in `cells`: rows and columns from 0, both ends counted. */
   merged?: Merge[];
   /** What a notebook printed, line by line as it was printed; `cells` holds each line's words under one another. */
@@ -56,6 +58,8 @@ export type Grid = {
 };
 export type Merge = { r0: number; c0: number; r1: number; c1: number };
 export const GRID_ROWS = 200;
+/** A sheet longer than this is one table of data. */
+const LAID_ROWS = 5000;
 export type ReadFile = { name: string; tables: RawTable[]; /** The words as they came, for checking numbers against. */ text: string; /** The same without the lines that were tables. */ prose: string; problems: string[]; /** The file's cells untouched. */ grids?: Grid[]; /** A notebook's own notes, without what its code printed. */ wrote?: string };
 export type InFile = { name: string; bytes: Uint8Array };
 
@@ -102,7 +106,7 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
   const n = text.length, d = delim.charCodeAt(0);
   const endRow = () => {
     line++;
-    if (row.some((c) => c.trim())) { if (rows.length <= READ_LIMITS.rows && cells < READ_LIMITS.cells) { rows.push(row); cells += row.length; if (at.length < GRID_ROWS) at.push(line); } else more++; }
+    if (row.some((c) => c.trim())) { if (rows.length <= READ_LIMITS.rows && cells < READ_LIMITS.cells) { rows.push(row); cells += row.length; if (at.length <= LAID_ROWS) at.push(line); } else more++; }
     row = [];
   };
   let i = 0;
@@ -127,7 +131,7 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
     endRow();
   }
   if (row.length) endRow();
-  if (rows.length) grids?.push({ name: file, from: { kind: "csv", file }, cells: rows.slice(0, GRID_ROWS).map((r) => r.map((c) => squash(c))), at, n: rows.length + more, ...(delim === ";" ? { comma: true } : {}) });
+  if (rows.length) grids?.push({ name: file, from: { kind: "csv", file }, cells: rows.slice(0, GRID_ROWS).map((r) => r.map((c) => squash(c))), at: at.slice(0, GRID_ROWS), n: rows.length + more, ...(rows.length > GRID_ROWS && rows.length <= LAID_ROWS ? { rest: { cells: rows.slice(GRID_ROWS), at: at.slice(GRID_ROWS) } } : {}), ...(delim === ";" ? { comma: true } : {}) });
   return headed(rows, { kind: "csv", file }, { comma: delim === ";", more });
 }
 
@@ -201,7 +205,7 @@ async function readSheets(f: InFile, out: ReadFile) {
     const merged = (k: number, c: number) => { const line = at[kept[k]!.i]!; const m = merges.find((q) => q.c1 > q.c0 && line === q.r0 && c >= q.c0 && c <= q.c1); return m ? squash(kept[k]!.r[m.c0] ?? "") : undefined; };
     out.tables.push(...headed(kept.map((x) => x.r), { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, { merged, more }));
     const line = new Map(kept.slice(0, GRID_ROWS).map((x, k) => [at[x.i]!, k])), ends = (a: number, b: number) => { const k = [...line].filter(([n]) => n >= a && n <= b).map(([, i]) => i); return k.length ? [Math.min(...k), Math.max(...k)] as const : null; };
-    if (kept.length) out.grids!.push({ name: open.length > 1 ? `${f.name}, sheet "${s.name}"` : f.name, from: { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, cells: seen, at: kept.slice(0, GRID_ROWS).map((x) => at[x.i]!), n: kept.length + more,
+    if (kept.length) out.grids!.push({ name: open.length > 1 ? `${f.name}, sheet "${s.name}"` : f.name, from: { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, cells: seen, at: kept.slice(0, GRID_ROWS).map((x) => at[x.i]!), n: kept.length + more, ...(kept.length > GRID_ROWS && kept.length <= LAID_ROWS ? { rest: { cells: kept.slice(GRID_ROWS).map((x) => x.r), at: kept.slice(GRID_ROWS).map((x) => at[x.i]!) } } : {}),
       merged: merges.slice(0, 200).flatMap((q) => { const r = ends(q.r0, q.r1); return r ? [{ r0: r[0], r1: r[1], c0: q.c0, c1: q.c1 }] : []; }) });
   }
 }

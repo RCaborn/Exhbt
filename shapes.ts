@@ -50,7 +50,9 @@ function beside(g: Grid, rows: number[]): number[][] {
   const out: number[][] = []; for (const run of runs) if (!out.length || own(run, out.at(-1)![0]!)) out.push(run); else out.at(-1)!.push(...run);
   return out.flatMap((run) => { const r = use.find((q) => at(g, q, run[0]!)), h = r === undefined ? "" : at(g, r, run[0]!).toLowerCase(), cut = h && !digits(g, h) ? run.findIndex((c, i) => i > 1 && i < run.length - 1 && at(g, r!, c).toLowerCase() === h) : -1; return cut < 0 ? [run] : [run.slice(0, cut), run.slice(cut)]; });
 }
-export function blocksOf(g: Grid): Block[] {
+const BLOCKS = new WeakMap<Grid, Block[]>();
+export function blocksOf(g: Grid): Block[] { const had = BLOCKS.get(g); if (had) return had; const out = read(g.rest ? { ...g, cells: [...g.cells, ...g.rest.cells], at: [...g.at, ...g.rest.at] } : g); BLOCKS.set(g, out); return out; }
+function read(g: Grid): Block[] {
   if (g.n > g.cells.length || g.cells.length < 2) return []; const out: Block[] = [], parts: number[][] = [];
   g.cells.forEach((_, r) => { if (r && g.at[r]! - g.at[r - 1]! <= 1) parts.at(-1)!.push(r); else parts.push([r]); });
   // A title may have a blank row under it. A sentence is a note on the table above.
@@ -124,6 +126,7 @@ const said = (g: Grid, s: string) => { const q = digits(g, s); return q ? { v: q
 
 /** The counts of a block, with its answers down the side or across the top. */
 function talliesOf(b: Block): Tally[] {
+  if (b.rows.length > 600) return [];
   const { g } = b, H = headsOf(b), out: Tally[] = [], c0 = b.cols[0]!, title = [...b.titles].reverse().find((s) => s.length > 2) ?? "";
   const put = (asked: string, q: Side, by: string[], noun: string, notes: string[]) => {
     const total = q.sets.reduce((s, x) => s + x.n.reduce((a, v) => a + v, 0), 0); if (!q.sets.length || total < 8 || total > MOST || !q.sets.some((x) => x.n.some((v) => v > 1)) || NOT_ASKED.test(plainName(asked)) && q.a.every((x) => x.v !== null && /^[\d.]+$/.test(x.say))) return;
@@ -227,6 +230,8 @@ type Turned = { t: Table; w: number; when?: Col };
 /** The totals and averages at the end of the rows, which are nobody's reading. */
 const goneSaid = (names: string[]) => (names.length ? ` Its ${names.slice(0, 3).map((n) => `"${n}"`).join(", ").replace(/, ([^,]*)$/, " and $1")} ${names.length === 1 ? "column isn't" : "columns aren't"} drawn.` : "");
 function turnedOf(b: Block, id: string): Turned | null {
+  // A table on its side has a row for each thing measured, so never hundreds of them.
+  if (b.rows.length > 300) return null;
   const { g } = b, H = headsOf(b), c0 = b.cols[0]!, body = b.rows, num = (r: number, c: number) => digits(g, at(g, r, c)), wordy = (c: number) => { const v = body.map((q) => at(g, q.r, c)).filter(Boolean); return v.length > 0 && v.filter((s) => !digits(g, s)).length >= v.length * 0.6; };
   if (!wordy(c0) && !(body.length === 1 && at(g, body[0]!.r, c0))) return null; const second = b.cols[1]!, side = b.cols.length > 5 && wordy(second) && !H.over.some((o) => o.get(second) && o.get(second) === o.get(b.cols[2]!)) ? 2 : 1, units = side === 2 && body.every((q) => { const s = at(g, q.r, second); return !s || isUnit(s) || /^(?:%|no\.?|count|score|rate|none|n\/a|-)$/i.test(s) || /\//.test(s); });
   let cols = b.cols.slice(side).filter((c) => { const h = H.own.get(c) ?? ""; return h && !ACROSS_ALL.test(h); }); if (cols.length < 4) return null;
@@ -253,6 +258,7 @@ function turnedOf(b: Block, id: string): Turned | null {
 const group1 = group;
 /** Every number of the table a row of its own: whose row it stands in, what stands over it, and which go it is. For goes under two headings, where the average is over everybody. */
 function longOf(b: Block, id: string): Table | null {
+  if (b.rows.length > 1000) return null;
   const { g } = b, H = headsOf(b), c0 = b.cols[0]!, body = b.rows.filter((q) => at(g, q.r, c0) && !ACROSS_ALL.test(at(g, q.r, c0))), cols = b.cols.slice(1).filter((c) => { const h = H.own.get(c) ?? ""; return !ACROSS_ALL.test(h) && (h || H.over.some((o) => o.get(c))); }), over = H.over.filter((o) => new Set(cols.map((c) => o.get(c) ?? "")).size > 1 && cols.every((c) => o.get(c)));
   if (!over.length || body.length < 2 || cols.length < 4 || new Set(body.map((q) => headingUnit(at(g, q.r, c0)).unit ?? "")).size > 1) return null; const cells = body.flatMap((q, i) => cols.map((c, k) => ({ i, k, raw: at(g, q.r, c), v: digits(g, at(g, q.r, c)) }))), use = cells.filter((q) => q.v); if (use.length < cells.length * 0.7 || use.length > MOST) return null;
   const taken = new Set<string>(), free = (s: string) => { const w = squash(s).slice(0, 80).trim() || "Value"; let q = w; for (let k = 2; taken.has(q.toLowerCase()); k++) q = `${w} ${k}`; taken.add(q.toLowerCase()); return q; }, side = at(g, b.heads.at(-1)!, c0), names = body.map((q) => at(g, q.r, c0)), own = cols.map((c) => H.own.get(c) || ""), units = [...new Set(use.flatMap((q) => (q.v!.unit ? [q.v!.unit] : [])))], what = headingUnit(b.titles.at(-1) ?? "");
@@ -308,11 +314,11 @@ function rawOf(b: Block): RawTable {
   const { g } = b, H = headsOf(b), parts = [...new Set(b.rows.map((q) => q.under))], parted = parts.length > 1 && parts.every((p) => b.rows.filter((q) => q.under === p).length > 1), head = b.cols.map((c, i) => [...H.over.map((o) => o.get(c)), H.own.get(c)].filter(Boolean).join(" / ") || `Column ${i + 1}`), rows = b.rows.map((q) => b.cols.map((c) => at(g, q.r, c)));
   return { from: g.from, head: parted ? ["Part", ...head] : head, rows: parted ? rows.map((r, i) => [b.rows[i]!.under || b.titles.at(-1) || "First part", ...r]) : rows, ...(b.titles.length ? { caption: b.titles.at(-1)!.slice(0, 120) } : {}), ...(g.comma ? { comma: true } : {}) };
 }
-type Laid = { tables: Table[]; /** Tables the reader made of more than one of them: a kit list and the results under it. */ mixed: Set<string> };
+type Laid = { tables: Table[]; /** Each table of a sheet by itself, by the place the joined ones know it by. */ alone: string[]; /** Tables the reader made of more than one of them: a kit list and the results under it. */ mixed: Set<string> };
 const LAIDOUT = new WeakMap<Material, Laid>();
 /** Where a sheet holds several tables, each one read alone, and those with the same headings read as one, told apart by their titles or sheets. */
 export function several(m: Material): Laid {
-  const had = LAIDOUT.get(m); if (had) return had; const out: Laid = { tables: [], mixed: new Set() }, all: { t: Table; title: string; part: string; file: string; own: boolean }[] = []; LAIDOUT.set(m, out); let k = 0;
+  const had = LAIDOUT.get(m); if (had) return had; const out: Laid = { tables: [], alone: [], mixed: new Set() }, all: { t: Table; title: string; part: string; file: string; own: boolean }[] = []; LAIDOUT.set(m, out); let k = 0;
   for (const g of (m.grids ?? []).filter((q) => !q.inText && q.from.kind !== "notebook" && q.from.kind !== "pdf-figure").slice(0, 40)) {
     const blocks = blocksOf(g), of = m.tables.filter((t) => !t.made && t.from.file === g.from.file && t.from.part === g.from.part), alone = blocks.length < 2 && !(blocks[0] && new Set(blocks[0].rows.map((q) => q.under)).size > 1), here: Table[] = [];
     if (alone) { const b = blocks[0], t = of.length === 1 ? of[0] : undefined; if (b && t) all.push({ t, title: b.titles.at(-1) ?? "", part: g.from.part ?? "", file: g.from.file, own: true }); continue; }
@@ -326,7 +332,7 @@ export function several(m: Material): Laid {
   }
   out.tables.push(...all.filter((q) => !q.own).map((q) => q.t));
   // The same headings over each: one table, with a column for what tells them apart.
-  const use = all.filter((q) => q.t.n >= 3).slice(0, 48); if (use.some((q) => !q.own) || use.some((q) => q.title)) for (const s of stacked(use.map((q, i) => ({ ...q.t, id: String(i), from: { ...q.t.from, part: `#${i}` } })))) {
+  const use = all.filter((q) => q.t.n >= 3).slice(0, 48); out.alone = use.map((q) => q.t.id); if (use.some((q) => !q.own) || use.some((q) => q.title)) for (const s of stacked(use.map((q, i) => ({ ...q.t, id: String(i), from: { ...q.t.from, part: `#${i}` } })))) {
     const of = s.id.split("+").map((i) => use[Number(i)]!), mark = s.cols.find((c) => c.made?.startsWith("which "))!, tells = ([["Group", "title"], ["Sheet", "part"], ["File", "file"]] as const).filter(([, f]) => of.every((q) => q[f]) && new Set(of.map((q) => q[f])).size > 1);
     if (!tells.length || new Set(of.map((q) => tells.map(([, f]) => q[f]).join("|"))).size < of.length || !tells.some(([, f]) => f === "title") && of.every((q) => q.own)) continue; const names = new Set(s.cols.filter((c) => c !== mark).map((c) => c.name.toLowerCase())), from = of[0]!.t.from, list = (v: string[]) => { const w = [...new Set(v.filter(Boolean))]; return w.length > 1 && w.length < 5 ? `${w.slice(0, -1).join(", ")} and ${w.at(-1)}` : w[0]; }, part = list(of.map((q) => q.part));
     const more = tells.map(([name, f]) => { let free = name as string; for (let i = 2; names.has(free.toLowerCase()); i++) free = `${name} ${i}`; names.add(free.toLowerCase()); const levels = [...new Set(of.map((q) => q[f]))]; return group(free, levels, Array.from(mark.lv!, (i) => levels.indexOf(of[i]![f])), { made: `which table each row came from` }); });

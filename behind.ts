@@ -109,8 +109,9 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
     out.push({ t: extra.length ? { ...t, cols: [...t.cols, ...extra] } : t, own: own && !extra.length, w, ...(strict ? { strict } : {}) });
   };
   // A table the reader made of two on one sheet gives way to each of them read alone.
-  const laid = several(m); for (const t of laid.tables) if (t.n >= 4) more(t, 1, false, true);
-  const stacks = stacked(usable); for (const t of usable) more(t, (t.made && !t.turned ? 0.3 : t.from.kind === "doc-table" ? 0.3 : 1) * (laid.mixed.has(t.id) ? 0.03 : 1), true); for (const t of stacks) more(t, 1, false);
+  // On a long sheet only the one table of them all is searched: each of the others is a part of it.
+  const laid = several(m), long = laid.tables.reduce((n, t) => n + t.n, 0) > 1500, whole = new Set(long ? laid.tables.flatMap((t) => (t.id.startsWith("blocks ") ? t.id.slice(7).split("+").map((i) => laid.alone[Number(i)]) : [])) : []); for (const t of laid.tables) if (t.n >= 4 && !whole.has(t.id)) more(t, 1, false, true);
+  const stacks = stacked(usable); for (const t of usable) if (!long || !laid.mixed.has(t.id)) more(t, (t.made && !t.turned ? 0.3 : t.from.kind === "doc-table" ? 0.3 : 1) * (laid.mixed.has(t.id) ? 0.03 : 1), true); for (const t of stacks) more(t, 1, false);
   if (h.change) for (const t of [...usable, ...stacks]) for (const q of changes(t)) more(q, 1, false);
   for (const { t, w } of shapes(m, c, h)) out.push({ t, own: false, w, strict: true });
   return out.map(({ t, own, w, strict }): Frame => {
