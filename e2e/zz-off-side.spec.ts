@@ -31,7 +31,8 @@ const FIX = join(root, "evals/figure-pick/fixtures"), F = join(root, "e2e/fixtur
 const buf = (name: string, mimeType: string, text: string | Buffer) => ({ name, mimeType, buffer: Buffer.isBuffer(text) ? text : Buffer.from(text) });
 const essay = (n: number, seed = "winter") => Array.from({ length: n }, (_, i) => `${seed}${i % 7 === 0 ? "." : ""} demand rose ${i}% when it froze`).join(" ");
 const settle = async (p: Page, ms = 900) => { for (let i = 0; i < 60; i++) { const t = await p.locator("#main").innerText().catch(() => ""); if (!/Reading…|Reading\.\.\.|Uploading|Transcribing/i.test(t)) break; await p.waitForTimeout(250); } await p.waitForTimeout(ms); };
-const files = (p: Page, f: Parameters<ReturnType<Page["locator"]>["setInputFiles"]>[0]) => p.locator("#files").setInputFiles(f);
+const TYPES: Record<string, string> = { pdf: "application/pdf", png: "image/png", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" };
+const files = (p: Page, f: (string | ReturnType<typeof buf>)[]) => p.locator("#files").setInputFiles(f.map((x) => (typeof x === "string" ? buf(x.split("/").pop()!, TYPES[x.split(".").pop()!] ?? "", readFileSync(x)) : x)));
 const draft = (p: Page) => p.getByRole("button", { name: "Draft my write-up" });
 const inEditor = async (p: Page, note: (l: string) => Promise<void>, r: Rec) => { await p.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit/, { timeout: 40_000 }).catch(() => undefined); r.out.push(`address ${clean(p.url())}`); void note; const doc = await p.request.get("/api/account/export").then((x) => x.json()).then((j: { exhbts: { doc: unknown; status?: string }[] }) => JSON.stringify(j.exhbts.map((e) => e.doc))).catch((e: Error) => `no export ${e.message}`); r.out.push(`stored ${clean(doc)}`); };
 
@@ -116,7 +117,7 @@ test("side by side", async () => {
   for (const w of BOTH) { let up = false; for (let i = 0; i < 60 && !up; i++) { up = await fetch(`http://localhost:${PORTS[w]}/icon.svg`).then((r) => r.ok, () => false); if (!up) await new Promise((r) => setTimeout(r, 500)); } say(`${w} up: ${up}`); }
 
   // Addresses a log-in may be sent on to, by plain requests.
-  const NEXTS = ["", "/portfolio", "/exhbts/new?way=draft", "/build", "/build?step=make", "/build/", "/buildx", "//evil.example", "/\\evil.example", "https://evil.example", "/%2F%2Fevil.example", "/build//evil.example", "/build?next=//evil.example", "/build?pass=x.y", "/roadmap/new", "/account?a=1#b", "javascript:alert(1)", "/ build", "/BUILD", "/api/build/state", "/admin/try"];
+  const NEXTS = ["", "/portfolio", "/exhbts/new?start=draft", "/build", "/build?step=make", "/build/", "/buildx", "//evil.example", "/\\evil.example", "https://evil.example", "/%2F%2Fevil.example", "/build//evil.example", "/build?next=//evil.example", "/build?pass=x.y", "/roadmap/new", "/account?a=1#b", "javascript:alert(1)", "/ build", "/BUILD", "/api/build/state", "/admin/try"];
   let same = 0; const odd: string[] = [];
   for (const path of ["/login", "/login/new", "/login/link", "/login/reset", "/login/password", "/check-email", "/auth/callback", "/auth/callback?code=x", "/auth/confirm", "/auth/confirm?token_hash=x&type=email", "/auth/google", "/account", "/admin", "/roadmap", "/start"]) for (const n of NEXTS) {
     const got = await Promise.all(BOTH.map(async (w) => { const r = await fetch(`http://localhost:${PORTS[w]}${path}${n ? `${path.includes("?") ? "&" : "?"}next=${encodeURIComponent(n)}` : ""}`, { redirect: "manual" }); const t = await r.text(); return clean([r.status, r.headers.get("location"), r.headers.get("set-cookie"), r.headers.get("cache-control"), ...[...t.matchAll(/<input[^>]*type="hidden"[^>]*>/g)].map((m) => m[0]).filter((x) => !/ACTION/.test(x)), ...[...t.matchAll(/href="([^"]*)"/g)].map((m) => m[1]).filter((h) => !h!.includes("/_next/")), t.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, "|").replace(/\|+/g, "|")].join("\n")); }));
@@ -148,7 +149,7 @@ test("side by side", async () => {
       p.on("response", async (q) => { const u = new URL(q.url()); if (!u.pathname.startsWith("/api") || u.pathname === "/api/pv") return; const s = await q.text().catch(() => "?"); r.wire.push(clean(`= ${q.status()} ${u.pathname} ${s.slice(0, 1500)}`)); });
       const note = async (label: string) => { r.out.push(`## ${label}`, clean(await snap(p))); };
       try {
-        await p.goto(`/auth/dev?email=${encodeURIComponent(`zz-${name.replace(/[^a-z]/g, "").slice(0, 14)}@example.com`)}&next=${encodeURIComponent("/exhbts/new?way=draft")}`); await p.locator("form[data-ready=true]").waitFor({ state: "attached", timeout: 15_000 }).catch(() => undefined);
+        await p.goto(`/auth/dev?email=${encodeURIComponent(`zz-${name.replace(/[^a-z]/g, "").slice(0, 14)}@example.com`)}&next=${encodeURIComponent("/exhbts/new?start=draft")}`); await p.locator("form[data-ready=true]").waitFor({ state: "attached", timeout: 15_000 }).catch(() => undefined);
         if (!(await p.locator("#files").count())) { const l = p.locator('a[href^="/exhbts/new"]').first(); r.out.push(`no form at ${clean(p.url())}`); if (await l.count()) await l.click(); await p.locator("form[data-ready=true]").waitFor({ state: "attached", timeout: 15_000 }); }
         await note("arrived"); await step(p, r, note);
       } catch (e) { r.out.push(`STOPPED ${clean(String(e)).slice(0, 400)}`); }
