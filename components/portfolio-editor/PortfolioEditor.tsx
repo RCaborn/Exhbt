@@ -23,7 +23,7 @@ import { forgetUnsaved, forgetUnsavedJobs, keepUnsaved, keepUnsavedJobs, type Ke
 import { watchLeaving } from "./leaving";
 import { Notices } from "./Notices";
 import { behind, FRESH_MS, hasPending, marginLeft, noteEditor, noteSaved, noteSavedAt, noteSending, registerSender, settledSaves } from "./pending";
-import { jobDraftsOf, jobsProblemOf, sameAsStored } from "./jobs/drafts";
+import { jobDraftsOf, jobsProblemOf, picksToSend, sameAsStored } from "./jobs/drafts";
 import { Workspace } from "./jobs/Workspace";
 import { JobCanvas } from "./jobs/JobCanvas";
 import {
@@ -376,7 +376,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
       try {
         if (devParam("save") === "stale")
           throw Object.assign(new Error('Server Action "dev" was not found on the server. (?save=stale, development only)'), { name: "UnrecognizedActionError" });
-        r = await saveJobLinkPage(id, { picks: d.picks, intro: d.intro });
+        r = await saveJobLinkPage(id, { picks: picksToSend(d, jobsConfirmed[id]), intro: d.intro });
       } catch (e) {
         if (!isStale(e)) throw e;
         console.error("The server has no such action: this page is older than the site.", e);

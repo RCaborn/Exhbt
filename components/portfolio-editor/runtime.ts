@@ -1,12 +1,13 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import type { SaveStatus } from "@/app/(app)/portfolio/useBuilder";
 import { useAtom, type Atom } from "@/components/exhbt-editor/atom";
 import type { HomePath } from "@/components/portfolio/home-ctx";
 import type { JobLinkPick } from "@/lib/store";
+import { triedDraft, tryingOf } from "./tiles/trying";
 
 /*
  * What every part of the one-page portfolio editor reads and calls (decision 0031): the edited state
@@ -59,6 +60,8 @@ export type PortfolioEditorApi = {
   seeAsVisitor(on: boolean): void;
   /** Which page the canvas draws: a job link's page, by its id, or null for the portfolio itself (the rail and its picker call it). */
   showJob(id: string | null): void;
+  /** The server turned this job link on, at its time `at`. */
+  jobOn(id: string, at: string): void;
   /**
    * Applies a change to one job link's page at once and saves it shortly after, as `change` does the portfolio's.
    * `undo` names a change to its picks for Undo ("took out Library seats"); the intro's typing passes none.
@@ -86,6 +89,8 @@ export type PortfolioUi = {
   job: string | null;
   /** Job links whose save the server answered "gone" (deleted since the page was loaded): their pages say so, and are not sent again. */
   gone: string[];
+  /** Job links turned on here (jobs/JobCanvas.tsx), each with the server's time of it: Live from then, whatever older data says. */
+  on: Record<string, string>;
 };
 
 /** The save's state as the status line reads it. */
@@ -188,5 +193,9 @@ export function usePortfolioUndo(): { label: string | null; undo(): void } {
 
 /** One job link's page as it is being edited: re-renders only when that page changes. Undefined for a link the visit does not hold. */
 export function usePortfolioJob(id: string): JobDraft | undefined {
-  return useAtom(useRuntime().jobs, (j) => j[id]);
+  const rt = useRuntime();
+  const draft = useAtom(rt.jobs, (j) => j[id]);
+  // A tile being tried in another place is drawn there, and nothing is saved until the hand lets go (tiles/hand.ts).
+  const trying = useAtom(tryingOf(rt), (t) => (t?.page === id ? t.order : null));
+  return useMemo(() => (draft && trying ? triedDraft(draft, trying) : draft), [draft, trying]);
 }

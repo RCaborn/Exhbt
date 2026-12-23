@@ -5,6 +5,7 @@ import type { HomeProps } from "@/components/portfolio/PortfolioHome";
 import { checkTiles } from "@/lib/portfolio-customise";
 import type { HomeProject } from "@/lib/portfolio-home";
 import { tileKindsShownBy } from "@/lib/portfolio-layout";
+import type { Hang } from "@/lib/tiles/hang";
 import { DEFAULT_THEME, themeAmong, type PortfolioTheme } from "@/lib/portfolio-themes";
 
 /*
@@ -35,6 +36,9 @@ export function shownProjects(order: readonly string[], hidden: readonly string[
     .map((id) => byId.get(id)!);
 }
 
+/** The person with how their projects are hung (decision 0050), as the public page is given it. None: the page is drawn as it was before tiles. */
+export const hungPerson = <T extends Home["person"]>(person: T, hang: Hang | null | undefined): T => (hang ? { ...person, hang } : person);
+
 /** The look the page is drawn in: one being previewed, else the saved one. `given` is the new themes this page was sent. */
 export const lookOf = (given: readonly PortfolioTheme[], themeId: string, previewing: string | null): PortfolioTheme => themeAmong(given, previewing) ?? themeAmong(given, themeId) ?? DEFAULT_THEME;
 
@@ -43,7 +47,7 @@ export function editingHome(state: BuilderState, data: PortfolioData, previewing
   const a = state.arrangement;
   const b = data.builder;
   return {
-    person: editingPerson(state.profile, b.username, b.photoUrl, a.header.linkedin),
+    person: hungPerson(editingPerson(state.profile, b.username, b.photoUrl, a.header.linkedin), a.hang),
     theme: lookOf(b.newThemes, a.themeId, previewing),
     projects: shownProjects(a.order, a.hidden, b.projects),
     featuredId: a.featured,
@@ -65,7 +69,7 @@ export function visitorHome(state: BuilderState, data: PortfolioData): Home {
   const off = new Set(a.hidden);
   const { clean } = checkTiles(a.tiles, tileKindsShownBy(a.sections));
   return {
-    person: personOf(state.profile, b.username, b.photoUrl, a.header.linkedin),
+    person: hungPerson(personOf(state.profile, b.username, b.photoUrl, a.header.linkedin), a.hang),
     theme: lookOf(b.newThemes, a.themeId, null),
     projects: inOrder(a.order, data.visitor.published.map((p) => p.id))
       .filter((id) => !off.has(id))

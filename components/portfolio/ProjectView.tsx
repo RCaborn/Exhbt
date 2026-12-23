@@ -2,14 +2,19 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { CHECKS_GUIDE } from "@/components/brand/Seal";
 import { RichText } from "@/components/exhbt/RichText";
+import { Story } from "@/components/exhbt/Story";
+import { STORY_PAGE_CSS } from "@/components/exhbt/story-css";
+import { storyVars } from "@/components/exhbt/story-look";
+import { StoryContext } from "@/components/exhbt/StoryLine";
 import { Avatar } from "@/components/portfolio/Avatar";
 import { FlowPart, firstSentence, SectionBlock, type ImageUrls, type Sub } from "@/components/portfolio/exhbt-parts";
 import { LayoutMain } from "@/components/portfolio/LayoutMain";
 import type { EditAdapter, PageCtx, ProjectDress } from "@/components/portfolio/page-ctx";
 import { PrintButton } from "@/components/portfolio/PrintButton";
 import { Button } from "@/components/ui/Button";
-import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import { filledFlow, tellsStory, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { FORMAT_COPY, FORMAT_RULES, formatOf } from "@/lib/exhbt/formats";
+import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 
 /** The editor's arrange preview imports this from here. */
 export { SectionBlock };
@@ -102,10 +107,12 @@ export function ProjectView({
   back?: { href: string; label: string };
   /** The editor's slots (components/portfolio/page-ctx.ts). Only the edit-on-page editor passes it. */
   edit?: EditAdapter;
-  /** What a new theme brings (decision 0047): its stylesheet, its own graphs, and the result in its number. An earlier look has none, and its page is what it was. */
+  /** What the look brings (decision 0047): a new theme's stylesheet, its own graphs, and the result in its number, and for a project that tells its story (decision 0053), the graph its steps run into. */
   dress?: ProjectDress;
 }) {
   const H = headingLevel;
+  // Drawn as its story (decision 0053). The editing page draws the same project with its boxes, which are its fields.
+  const story = !edit && !sectionsSlot && tellsStory(doc) && filledFlow(doc.flow).length > 0;
   const format = formatOf(doc);
   const copy = FORMAT_COPY[format];
   const Sub: Sub = headingLevel === "h1" ? "h2" : "h3";
@@ -144,6 +151,165 @@ export function ProjectView({
     },
   ];
 
+  /** The person, a way to all their work under it where the page is narrow, and what there is to know about this one. */
+  const card = (
+    <div className="xp-card flex items-center gap-4 p-4 @3xl/xp:flex-col @3xl/xp:items-stretch @3xl/xp:gap-0 @3xl/xp:p-5 print:flex-row print:items-center print:gap-3 print:p-3">
+      {/* One photo, sized by .xp-avatar in globals.css: 64px beside the name, 88px over it in the sidebar. */}
+      <div className="xp-avatar shrink-0 @3xl/xp:mx-auto print:mx-0">
+        {named || owner.photoUrl ? (
+          <Avatar name={owner.name} photoUrl={owner.photoUrl} size={88} shape={owner.shape} />
+        ) : (
+          // No name yet (in the editor only, as below): an empty circle in the hint's colour where the initials go,
+          // rather than Avatar's "?". Sized as the photo is (.xp-avatar in globals.css).
+          <span
+            aria-hidden
+            data-avatar="empty"
+            style={{ width: 88, height: 88 }}
+            className={`inline-flex shrink-0 border border-[color:var(--xp-card-muted)] ${owner.shape === "square" ? "rounded-[var(--pf-radius,22%)]" : "rounded-full"}`}
+          />
+        )}
+      </div>
+      <div className="min-w-0 @3xl/xp:mt-4 print:mt-0">
+        {named ? (
+          <p className="xp-name xp-display text-[1.5rem] leading-tight @3xl/xp:text-[1.625rem] print:text-[1.3rem]">{owner.name}</p>
+        ) : (
+          // Editing only: where the name goes, in the hint's colour, as the empty fields show theirs. Not a field.
+          edit && (
+            <p data-name-hint="" className="xp-name xp-display xp-muted text-[1.5rem] leading-tight @3xl/xp:text-[1.625rem] print:text-[1.3rem]">
+              Your name
+            </p>
+          )
+        )}
+        {owner.bio?.trim() && <p className="xp-muted mt-1.5 text-[0.875rem] leading-snug">{owner.bio.trim()}</p>}
+        {owner.homeHref && (
+          <Link href={owner.homeHref} inert={edit ? true : undefined} className="xp-outline-button mt-4 hidden h-11 w-full items-center justify-center px-3 text-center text-[0.875rem] leading-tight font-semibold @3xl/xp:flex print:hidden">
+            {namedLabels ? <>All of {first}&apos;s work</> : "All the work"}
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+  const allTheWork = owner.homeHref && (
+    <Link href={owner.homeHref} inert={edit ? true : undefined} className="xp-outline-button mt-3 flex h-11 w-full items-center justify-center px-3 text-center text-[0.875rem] leading-tight font-semibold @3xl/xp:hidden print:hidden">
+      {namedLabels ? <>All of {first}&apos;s work</> : "All the work"}
+    </Link>
+  );
+  const facts = (
+    <>
+      {/* Stacked above the work, the facts sit side by side and the ticks in a row, so the question isn't pushed far down. */}
+      <dl className="mt-4 grid grid-cols-1 gap-x-6 px-1 @md/xp:grid-cols-2 @3xl/xp:mt-6 @3xl/xp:block @3xl/xp:px-5 print:row-span-2 print:mt-0 print:grid print:grid-cols-3 print:gap-x-5 print:px-0">
+        {edit ? (
+          <>
+            <Fact term="What it is">{edit.text({ path: "context", value: doc.context, label: "What it is", placeholder: "e.g. MSc Finance dissertation", id: "context" })}</Fact>
+            <Fact term="Where and when">{edit.text({ path: "whereWhen", value: doc.whereWhen ?? "", label: "Where and when", placeholder: "e.g. University of Leeds, May 2026", id: "whereWhen" })}</Fact>
+            <Fact term="My role">{edit.text({ path: "myRole", value: doc.myRole ?? "", label: "My role", placeholder: "e.g. Stage manager", id: "myRole" })}</Fact>
+          </>
+        ) : (
+          <>
+            {kind && <Fact term="What it is">{kind}</Fact>}
+            {whereWhen && <Fact term="Where and when">{whereWhen}</Fact>}
+            {myRole && <Fact term="My role">{myRole}</Fact>}
+          </>
+        )}
+        <Fact term="Can you trust it?" wide>
+          {/* Outside the list, so the ticks stay its only items; in the same Fact, so it is part of the checks wherever they show. */}
+          {note && (
+            <p data-checks-note className="xp-muted mb-2 font-medium">
+              {note}
+            </p>
+          )}
+          <ul aria-label="Can you trust it?" className="mt-1 flex flex-wrap gap-x-5 gap-y-1.5 @3xl/xp:block @3xl/xp:space-y-1.5 print:block print:space-y-1" data-checks>
+            {checks.map((c) => (
+              <li key={c.key} className="flex items-start gap-2" data-done={c.done || undefined}>
+                {c.done ? (
+                  <span aria-hidden className="xp-tick mt-[0.2em] inline-flex size-[1.05rem] shrink-0 items-center justify-center rounded-full">
+                    <Check size={11} strokeWidth={3.25} />
+                  </span>
+                ) : (
+                  <span aria-hidden className="mt-[0.2em] inline-flex size-[1.05rem] shrink-0 xp-tick-open rounded-full" />
+                )}
+                <span className={c.done ? "" : "xp-muted font-medium"}>{c.label}</span>
+              </li>
+            ))}
+          </ul>
+        </Fact>
+      </dl>
+
+      {edit ? (
+        <div className="mt-6 print:mt-3">{edit.work()}</div>
+      ) : hasWork && (
+        <div className="mt-6 print:mt-3">
+          <Button href={evidenceUrl!} variant="primary" size="md" target="_blank" rel="nofollow ugc noopener" className="xp-work-button w-full" label={`See the work: ${doc.evidence!.label}`}>
+            <span className="min-w-0">See the work: {doc.evidence!.label}</span>
+          </Button>
+        </div>
+      )}
+      {saveAsPdf && (
+        // While editing it is drawn the same but does nothing: nothing on the editing page acts (decision 0026).
+        <div inert={edit ? true : undefined} className="mt-4 flex justify-center print:hidden">
+          <PrintButton />
+        </div>
+      )}
+    </>
+  );
+  const main = (
+    <div className="@container/main min-w-0">
+      {edit ? (
+        <div className="relative">
+          {edit.skills()}
+          {edit.tools({ block: "skills" })}
+        </div>
+      ) : skills.length > 0 && !story && (
+        <ul aria-label={copy.skills} className="flex flex-wrap gap-1 @2xl/main:justify-end">
+          {skills.map((s) => (
+            <li key={s} className="xp-pill px-2 py-[0.2rem] text-[0.78rem] font-medium">
+              {s}
+            </li>
+          ))}
+        </ul>
+      )}
+      {edit && team ? (
+        <div inert className="contents">
+          {team}
+        </div>
+      ) : (
+        team
+      )}
+
+      <H className={`xp-title xp-display ${leads ? "mt-3 @2xl/main:mt-5" : "mt-5"} text-[clamp(2rem,7cqi,3.4rem)] leading-[1.02] text-balance print:mt-2 print:text-[2rem]${edit ? " relative" : ""}`}>
+        {edit ? edit.text({ path: "title", value: doc.title, label: copy.title, placeholder: copy.emptyTitle, id: "title" }) : doc.title}
+        {edit?.tools({ block: "header" })}
+      </H>
+      {edit ? (
+        <div className="relative">
+          {edit.rich({ path: "gap", value: doc.gap, label: copy.gap, placeholder: firstSentence(copy.gapHint), className: contextClass(leads), highlight: true })}
+          {edit.tools({ block: "gap" })}
+        </div>
+      ) : doc.gap.length > 0 && story ? (
+        <StoryContext line={doc.gap} className={contextClass(leads)} />
+      ) : doc.gap.length > 0 && (
+        <p className={contextClass(leads)}>
+          <RichText value={doc.gap} highlight />
+        </p>
+      )}
+      {/* A story comes to its result at the end of its own line. */}
+      {!story && dress?.result?.(doc)}
+
+      {story ? (
+        <Story doc={doc} ctx={ctx} dress={dress} />
+      ) : format === "case-study" && sectionsSlot ? (
+        // The classic editor's "Arrange sections": the flowchart, then its own list of the sections.
+        <>
+          <FlowPart steps={doc.flow} title={doc.flowTitle} as="plain" rowClass="mt-8 print:mt-3" ctx={ctx} />
+          {sectionsSlot}
+        </>
+      ) : (
+        <LayoutMain doc={doc} ctx={ctx} />
+      )}
+    </div>
+  );
+  const label = namedLabels ? `About ${first} and this work` : "About this work";
+
   return (
     <article data-exhbt-page data-format={format} className="xp @container/xp">
       {dress?.sheet}
@@ -155,155 +321,30 @@ export function ProjectView({
           </Link>
         </p>
       )}
-      <div className="grid gap-8 @3xl/xp:grid-cols-[13.5rem_minmax(0,1fr)] @3xl/xp:gap-9 print:block">
-        <aside aria-label={namedLabels ? `About ${first} and this work` : "About this work"} className="xp-aside min-w-0 print:mb-3 print:grid print:grid-cols-[52mm_minmax(0,1fr)] print:gap-x-6 print:border-b print:pb-3">
-          <div className="xp-card flex items-center gap-4 p-4 @3xl/xp:flex-col @3xl/xp:items-stretch @3xl/xp:gap-0 @3xl/xp:p-5 print:flex-row print:items-center print:gap-3 print:p-3">
-            {/* One photo, sized by .xp-avatar in globals.css: 64px beside the name, 88px over it in the sidebar. */}
-            <div className="xp-avatar shrink-0 @3xl/xp:mx-auto print:mx-0">
-              {named || owner.photoUrl ? (
-                <Avatar name={owner.name} photoUrl={owner.photoUrl} size={88} shape={owner.shape} />
-              ) : (
-                // No name yet (in the editor only, as below): an empty circle in the hint's colour where the initials go,
-                // rather than Avatar's "?". Sized as the photo is (.xp-avatar in globals.css).
-                <span
-                  aria-hidden
-                  data-avatar="empty"
-                  style={{ width: 88, height: 88 }}
-                  className={`inline-flex shrink-0 border border-[color:var(--xp-card-muted)] ${owner.shape === "square" ? "rounded-[var(--pf-radius,22%)]" : "rounded-full"}`}
-                />
-              )}
-            </div>
-            <div className="min-w-0 @3xl/xp:mt-4 print:mt-0">
-              {named ? (
-                <p className="xp-name xp-display text-[1.5rem] leading-tight @3xl/xp:text-[1.625rem] print:text-[1.3rem]">{owner.name}</p>
-              ) : (
-                // Editing only: where the name goes, in the hint's colour, as the empty fields show theirs. Not a field.
-                edit && (
-                  <p data-name-hint="" className="xp-name xp-display xp-muted text-[1.5rem] leading-tight @3xl/xp:text-[1.625rem] print:text-[1.3rem]">
-                    Your name
-                  </p>
-                )
-              )}
-              {owner.bio?.trim() && <p className="xp-muted mt-1.5 text-[0.875rem] leading-snug">{owner.bio.trim()}</p>}
-              {owner.homeHref && (
-                <Link href={owner.homeHref} inert={edit ? true : undefined} className="xp-outline-button mt-4 hidden h-11 w-full items-center justify-center px-3 text-center text-[0.875rem] leading-tight font-semibold @3xl/xp:flex print:hidden">
-                  {namedLabels ? <>All of {first}&apos;s work</> : "All the work"}
-                </Link>
-              )}
-            </div>
-          </div>
-          {owner.homeHref && (
-            <Link href={owner.homeHref} inert={edit ? true : undefined} className="xp-outline-button mt-3 flex h-11 w-full items-center justify-center px-3 text-center text-[0.875rem] leading-tight font-semibold @3xl/xp:hidden print:hidden">
-              {namedLabels ? <>All of {first}&apos;s work</> : "All the work"}
-            </Link>
-          )}
-
-          {/* Stacked above the work, the facts sit side by side and the ticks in a row, so the question isn't pushed far down. */}
-          <dl className="mt-4 grid grid-cols-1 gap-x-6 px-1 @md/xp:grid-cols-2 @3xl/xp:mt-6 @3xl/xp:block @3xl/xp:px-5 print:row-span-2 print:mt-0 print:grid print:grid-cols-3 print:gap-x-5 print:px-0">
-            {edit ? (
-              <>
-                <Fact term="What it is">{edit.text({ path: "context", value: doc.context, label: "What it is", placeholder: "e.g. MSc Finance dissertation", id: "context" })}</Fact>
-                <Fact term="Where and when">{edit.text({ path: "whereWhen", value: doc.whereWhen ?? "", label: "Where and when", placeholder: "e.g. University of Leeds, May 2026", id: "whereWhen" })}</Fact>
-                <Fact term="My role">{edit.text({ path: "myRole", value: doc.myRole ?? "", label: "My role", placeholder: "e.g. Stage manager", id: "myRole" })}</Fact>
-              </>
-            ) : (
-              <>
-                {kind && <Fact term="What it is">{kind}</Fact>}
-                {whereWhen && <Fact term="Where and when">{whereWhen}</Fact>}
-                {myRole && <Fact term="My role">{myRole}</Fact>}
-              </>
-            )}
-            <Fact term="Can you trust it?" wide>
-              {/* Outside the list, so the ticks stay its only items; in the same Fact, so it is part of the checks wherever they show. */}
-              {note && (
-                <p data-checks-note className="xp-muted mb-2 font-medium">
-                  {note}
-                </p>
-              )}
-              <ul aria-label="Can you trust it?" className="mt-1 flex flex-wrap gap-x-5 gap-y-1.5 @3xl/xp:block @3xl/xp:space-y-1.5 print:block print:space-y-1" data-checks>
-                {checks.map((c) => (
-                  <li key={c.key} className="flex items-start gap-2" data-done={c.done || undefined}>
-                    {c.done ? (
-                      <span aria-hidden className="xp-tick mt-[0.2em] inline-flex size-[1.05rem] shrink-0 items-center justify-center rounded-full">
-                        <Check size={11} strokeWidth={3.25} />
-                      </span>
-                    ) : (
-                      <span aria-hidden className="mt-[0.2em] inline-flex size-[1.05rem] shrink-0 xp-tick-open rounded-full" />
-                    )}
-                    <span className={c.done ? "" : "xp-muted font-medium"}>{c.label}</span>
-                  </li>
-                ))}
-              </ul>
-            </Fact>
-          </dl>
-
-          {edit ? (
-            <div className="mt-6 print:mt-3">{edit.work()}</div>
-          ) : hasWork && (
-            <div className="mt-6 print:mt-3">
-              <Button href={evidenceUrl!} variant="primary" size="md" target="_blank" rel="nofollow ugc noopener" className="xp-work-button w-full" label={`See the work: ${doc.evidence!.label}`}>
-                <span className="min-w-0">See the work: {doc.evidence!.label}</span>
-              </Button>
-            </div>
-          )}
-          {saveAsPdf && (
-            // While editing it is drawn the same but does nothing: nothing on the editing page acts (decision 0026).
-            <div inert={edit ? true : undefined} className="mt-4 flex justify-center print:hidden">
-              <PrintButton />
-            </div>
-          )}
-        </aside>
-
-        <div className="@container/main min-w-0">
-          {edit ? (
-            <div className="relative">
-              {edit.skills()}
-              {edit.tools({ block: "skills" })}
-            </div>
-          ) : skills.length > 0 && (
-            <ul aria-label={copy.skills} className="flex flex-wrap gap-1 @2xl/main:justify-end">
-              {skills.map((s) => (
-                <li key={s} className="xp-pill px-2 py-[0.2rem] text-[0.78rem] font-medium">
-                  {s}
-                </li>
-              ))}
-            </ul>
-          )}
-          {edit && team ? (
-            <div inert className="contents">
-              {team}
-            </div>
-          ) : (
-            team
-          )}
-
-          <H className={`xp-title xp-display ${leads ? "mt-3 @2xl/main:mt-5" : "mt-5"} text-[clamp(2rem,7cqi,3.4rem)] leading-[1.02] text-balance print:mt-2 print:text-[2rem]${edit ? " relative" : ""}`}>
-            {edit ? edit.text({ path: "title", value: doc.title, label: copy.title, placeholder: copy.emptyTitle, id: "title" }) : doc.title}
-            {edit?.tools({ block: "header" })}
-          </H>
-          {edit ? (
-            <div className="relative">
-              {edit.rich({ path: "gap", value: doc.gap, label: copy.gap, placeholder: firstSentence(copy.gapHint), className: contextClass(leads), highlight: true })}
-              {edit.tools({ block: "gap" })}
-            </div>
-          ) : doc.gap.length > 0 && (
-            <p className={contextClass(leads)}>
-              <RichText value={doc.gap} highlight />
-            </p>
-          )}
-          {dress?.result(doc)}
-
-          {format === "case-study" && sectionsSlot ? (
-            // The classic editor's "Arrange sections": the flowchart, then its own list of the sections.
-            <>
-              <FlowPart steps={doc.flow} title={doc.flowTitle} as="plain" rowClass="mt-8 print:mt-3" ctx={ctx} />
-              {sectionsSlot}
-            </>
-          ) : (
-            <LayoutMain doc={doc} ctx={ctx} />
-          )}
+      {story ? (
+        // On a phone the story comes before the facts, so it does in the markup, and a keyboard meets them in that order.
+        <div className="st-page" style={storyVars(dress?.theme ?? DEFAULT_THEME)}>
+          <style href="exhbt-story-page" precedence="medium">
+            {STORY_PAGE_CSS}
+          </style>
+          <div className="st-who xp-aside min-w-0">{card}</div>
+          {main}
+          <aside aria-label={label} className="st-facts xp-aside min-w-0">
+            {facts}
+            {allTheWork}
+          </aside>
         </div>
-      </div>
+      ) : (
+        <div className="grid gap-8 @3xl/xp:grid-cols-[13.5rem_minmax(0,1fr)] @3xl/xp:gap-9 print:block">
+          <aside aria-label={label} className="xp-aside min-w-0 print:mb-3 print:grid print:grid-cols-[52mm_minmax(0,1fr)] print:gap-x-6 print:border-b print:pb-3">
+            {card}
+            {allTheWork}
+            {facts}
+          </aside>
+
+          {main}
+        </div>
+      )}
     </article>
   );
 }

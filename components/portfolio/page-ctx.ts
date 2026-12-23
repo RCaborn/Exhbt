@@ -5,10 +5,11 @@
 // edit-on-page editor passes `edit`, an object of functions that return the editing version of
 // each thing, and a part asks one question: `ctx.edit ? ctx.edit.text({ … }) : value`.
 import type { ReactNode } from "react";
-import type { ExhbtDoc, RichText, SectionKind } from "@/lib/exhbt/blocks";
+import type { ExhbtDoc, RichText, SectionKind, SectionOf } from "@/lib/exhbt/blocks";
 import type { Chart } from "@/lib/exhbt/charts";
 import type { Format, PageKind } from "@/lib/exhbt/formats";
 import type { ItemAs } from "@/lib/exhbt/layouts";
+import type { PortfolioTheme } from "@/lib/portfolio-themes";
 
 export type Sub = "h2" | "h3";
 export type ImageUrls = Record<string, string | null>;
@@ -123,8 +124,21 @@ export type EditAdapter = {
   tools(o: ShellTools): ReactNode;
 };
 
-/** What a new theme brings to the page (decision 0047): its stylesheet, and its own drawing of a graph. Made by components/exhbt/project-dress.tsx. */
-export type ProjectDress = { sheet: ReactNode; chart: (data: Chart) => ReactNode; result: (doc: ExhbtDoc) => ReactNode };
+/** The graph a project's line of steps runs into, and the words along its edges, which a step then needn't say (decision 0053). */
+export type StoryGraph = { node: ReactNode; edges: readonly string[] };
+/**
+ * What the look brings to the page. A new theme (decision 0047) has its stylesheet, its own drawing of a graph and the
+ * result in its number; an earlier look has none of the three, and its page is what it was. Every look has `theme` and
+ * `line`, which only a project that tells its story reads (decision 0053). Made by components/exhbt/project-dress.tsx.
+ */
+export type ProjectDress = {
+  theme: PortfolioTheme;
+  /** The graph drawn from its rows, or null when there is no such graph to draw. `after` is given what else there is to read about it, and `plain` stands in where it can't be drawn after all. */
+  line: (s: SectionOf<"graph">, o: { after: (foot: ReactNode) => ReactNode; plain: ReactNode }) => StoryGraph | null;
+  sheet?: ReactNode;
+  chart?: (data: Chart) => ReactNode;
+  result?: (doc: ExhbtDoc) => ReactNode;
+};
 
 /** What every page part is given. `edit` is absent on every public page, and `chart` on every look but a new theme. */
 export type PageCtx = { Sub: Sub; imageUrls: ImageUrls; format: Format; edit?: EditAdapter; chart?: ProjectDress["chart"] };

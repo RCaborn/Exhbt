@@ -29,7 +29,7 @@ export function GraphFeel({ graph, children }: { graph: Checked; children: React
       const [{ feel }] = await Promise.all([import("./draw/feel"), document.fonts.ready]);
       busy = false;
       if (gone) return;
-      const html = sent.innerHTML, was = plots().map((p) => p.offsetHeight), pin = !moving && !below();
+      const said = el.querySelector("[data-said]"), words = said?.innerHTML ?? "", html = sent.innerHTML, was = plots().map((p) => p.offsetHeight), pin = !moving && !below();
       if (pin) for (const p of plots()) {
         const shown = [...p.children].find((c) => (c as HTMLElement).offsetWidth)?.querySelector("svg");
         if (shown) p.style.width = `${Math.min(shown.viewBox.baseVal.width, p.clientWidth)}px`;
@@ -42,6 +42,8 @@ export function GraphFeel({ graph, children }: { graph: Checked; children: React
       stop();
       stop = undefined;
       sent.innerHTML = html;
+      // The small print can stand apart from the drawing (LineGraph), and the script had changed it.
+      if (said?.isConnected) said.innerHTML = words;
     };
     const quietly = (moving = false) => start(moving).catch(() => (busy = false));
     /** Out of sight, or moving anyway: the exact width, and the script if it had to wait. */

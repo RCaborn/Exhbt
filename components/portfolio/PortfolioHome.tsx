@@ -12,6 +12,7 @@ import { SECTION_HINTS, SECTION_NAMES, splitYear, TILE_LIMITS, type SectionKey, 
 import { initialsOf } from "@/lib/portfolio-profile";
 import { DEFAULT_THEME, type FontKey, type PortfolioTheme } from "@/lib/portfolio-themes";
 import type { HomeEdit, HomeTextSlot } from "./home-ctx";
+import type { DrawTile, TileProject } from "./tiles/tile-ctx";
 import { lookAttrs, printStyle, themeStyle } from "./themeFonts";
 
 /**
@@ -68,6 +69,12 @@ export type HomeProps = {
    * its editing version.
    */
   edit?: HomeEdit;
+  /**
+   * What a wall of tiles draws besides `projects` (decision 0050), by project id. Read only in a new theme, for a person
+   * who has hung their projects (`person.hang`); a project it doesn't name is a tile of its title and its figure. The
+   * server passes `draw` too, so the graphs are in the page as it arrives.
+   */
+  wall?: { tiles: Record<string, Omit<TileProject, "project">>; draw?: DrawTile };
 };
 
 export const WRAP = "mx-auto w-full max-w-[68rem] px-5 @3xl:px-10";
