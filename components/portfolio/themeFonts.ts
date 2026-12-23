@@ -40,14 +40,15 @@ const nightFigures = localFont({
   ],
 });
 // It has no Vietnamese or Yoruba letters either (ễ, ọ), and its names came out in two hands. These are Newsreader's, at weight
-// 410 and narrowed to 72%, which gives them Instrument's own stems and widths: 7 KB, fetched only for a name that needs them.
+// 410 and narrowed to 72%, which gives them Instrument's own stems and widths, with the tone marks that sit on ọ and ẹ:
+// 10 KB, fetched only for a name that needs them.
 const nightLetters = localFont({
   src: "./fonts/night-letters.woff2",
   weight: "400",
   display: "swap",
   preload: false,
   adjustFontFallback: false,
-  declarations: [{ prop: "unicode-range", value: "U+100-24F, U+259, U+2BC, U+1E00-1EFF" }],
+  declarations: [{ prop: "unicode-range", value: "U+100-24F, U+259, U+2BC, U+300-302, U+304, U+30C, U+1E00-1EFF" }],
 });
 
 const SANS = '"Inter", system-ui, sans-serif';

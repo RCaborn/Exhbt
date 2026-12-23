@@ -7,7 +7,7 @@ import { FootLinks } from "@/components/brand/FootLinks";
 import { Logo } from "@/components/brand/Logo";
 import { byFigures, resultOf } from "@/lib/figures";
 import { portfolioHost } from "@/lib/hosts";
-import { hatted, hyphenated, isLatin, nameRun, runs, wallName, type WallName } from "@/lib/name-fit";
+import { crowded, hatted, hyphenated, isLatin, nameRun, runs, wallName, type WallName } from "@/lib/name-fit";
 import type { HomeProject } from "@/lib/portfolio-home";
 import type { SectionKey } from "@/lib/portfolio-layout";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
@@ -139,7 +139,8 @@ function Hero({ person, theme, edit, projects, work }: Props & { work: string | 
   const tracking = parseFloat(theme.type.tracking) || 0;
   const wall = theme.treatment.hero === "block" ? { phone: wallName(look, person.name, tracking, "phone"), wide: wallName(look, person.name, tracking, "wide") } : null;
   const said = hyphenated(look, person.name, tracking);
-  const run = nameRun(look, theme.parts?.vars["--pf-name-case"] === "uppercase" ? said.toUpperCase() : said, tracking);
+  const drawn = theme.parts?.vars["--pf-name-case"] === "uppercase" ? said.toUpperCase() : said;
+  const run = nameRun(look, drawn, tracking);
   const fit = wall
     ? { ...wallVars("p", wall.phone), ...wallVars("w", wall.wide) }
     : { "--one": run.all.toFixed(2), "--two": run.two.toFixed(2) };
@@ -155,6 +156,7 @@ function Hero({ person, theme, edit, projects, work }: Props & { work: string | 
       // On a phone a name this long has a line to itself, under the picture.
       data-stack={!wall && run.two > 7 ? "" : undefined}
       data-script={isLatin(person.name) ? undefined : "other"}
+      data-crowded={!wall && crowded(drawn) ? "" : undefined}
       data-fit-phone={wall ? (wall.phone.beside ? "beside" : "above") : undefined}
       data-fit-wide={wall ? (wall.wide.beside ? "beside" : "above") : undefined}
     >

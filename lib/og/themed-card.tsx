@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import type { ReactNode } from "react";
-import { nameRun } from "@/lib/name-fit";
+import { isLatin, leadingOf, nameRun } from "@/lib/name-fit";
 import { ringOf } from "@/lib/photo-ring";
 import { initialsOf } from "@/lib/portfolio-profile";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
@@ -173,6 +173,9 @@ function fit(l: Look, words: string, room: number, most: number, lines: number) 
   return Math.floor(Math.min(most, room / run.longest, lines === 1 ? room / run.all : (room * lines * 0.76) / run.all));
 }
 
+/** How close the lines of some words may sit: `least`, or further where a tail or an accent would meet the next line, wherever it breaks. */
+const lead = (words: string, least: number) => Math.max(least, leadingOf(words.split(" "), isLatin(words)));
+
 /** A line under some words with a stop at each end: Drawing's dimension line. */
 const Dimension = ({ colour, children }: { colour: string; children: ReactNode }) => (
   <div style={{ display: "flex", flexDirection: "column", alignSelf: "flex-start" }}>
@@ -196,7 +199,7 @@ export function themedPortfolioCard(theme: PortfolioTheme, { name, headline, pho
   // On one line a name may stand taller than on two.
   const [one, two] = { gallery: [270, 168], night2: [190, 150], plate: [116, 80], logbook: [84, 76] }[look as string] ?? [120, 104];
   const size = Math.max(fit(l, shown, room, one!, 1), fit(l, shown, room, two!, 2));
-  const title = <div style={{ ...l.size(size), lineHeight: look === "gallery" ? 0.84 : 1, ...(centred ? { textAlign: "center" } : {}) }}>{words}</div>;
+  const title = <div style={{ ...l.size(size), lineHeight: lead(words, look === "gallery" ? 0.84 : 1), ...(centred ? { textAlign: "center" } : {}) }}>{words}</div>;
   const text = (
     <div style={{ display: "flex", flexDirection: "column", ...(centred ? { alignItems: "center" } : { flex: 1 }) }}>
       {look === "field" && <div style={{ ...l.size(46), marginBottom: 6 }}>Hi, I’m</div>}
@@ -234,7 +237,7 @@ export function themedProjectCard(theme: PortfolioTheme, { name, photo, host, ti
         <Face l={l} name={name} photo={photo} size={64} scale={1.3} />
         <span style={{ fontSize: 30, color: p.ink, marginLeft: look === "drawing" ? 8 : 0 }}>{clip(name, 50)}</span>
       </div>
-      <div style={{ ...l.size(size), marginTop: 28, lineHeight: look === "gallery" ? 0.96 : 1.06 }}>{shown}</div>
+      <div style={{ ...l.size(size), marginTop: 28, lineHeight: lead(shown, look === "gallery" ? 0.96 : 1.06) }}>{shown}</div>
       {headline && (
         <div style={{ marginTop: look === "gallery" || look === "night2" ? 36 : 26, display: "flex", alignItems: "center", gap: 26 }}>
           <Figure l={l} value={clip(headline.value, 14)} />

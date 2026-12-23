@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { byFigures, countedBy, figureIn, resultOf } from "../lib/figures";
-import { hyphenated, isLatin, nameRun, runs, wallName } from "../lib/name-fit";
+import { crowded, hatted, hyphenated, isLatin, leadingOf, nameRun, runs, wallName } from "../lib/name-fit";
 import { LETTERS, LETTER_WIDTHS } from "../lib/name-widths";
 import { initialsOf } from "../lib/portfolio-profile";
 import { NEW_THEMES } from "../lib/every-theme";
@@ -146,6 +146,25 @@ test.describe("A name fitted to the page", () => {
     // The g of "cummings" hangs where the picture would sit, beside "jr".
     expect(wallName("gallery", "e e cummings jr", -0.03, "phone")).toMatchObject({ lines: ["e e", "cummings", "jr"], beside: false });
     expect(wallName("gallery", "Mary J. Clarke", -0.03, "wide").lines).not.toContain("J.");
+  });
+
+  test("lines open up where a tail or a dot would meet an accent on the next, and nowhere else", () => {
+    const lead = (...lines: string[]) => leadingOf(lines, true);
+    // Alex McNeil, Alex Élan, Rory Neil, Rory Élan.
+    const [close, hat, tail, both] = [lead("Alex", "McNeil"), lead("Alex", "\u00c9lan"), lead("Rory", "Neil"), lead("Rory", "\u00c9lan")];
+    expect(close).toBeLessThan(tail);
+    expect(tail).toBeLessThan(hat);
+    expect(hat).toBeLessThan(both);
+    // A dot below hangs as far as a tail does; it is not an accent above. Two accents on one letter, or a ring, stand as tall as \u00c9.
+    expect(lead("Oluwa\u1e63eun", "\u1eb8k\u1ecd\u0301")).toBe(tail);
+    expect(lead("Th\u1ecb", "\u00c1nh")).toBe(both);
+    expect(lead("Anh", "Nguy\u1ec5n")).toBe(hat);
+    expect(lead("Alex", "H\u00e5land")).toBe(hat);
+    expect(lead("Alex", "Ren\u00e9e")).toBe(close);
+    expect([hatted("\u00c9lan"), hatted("\u1eccl\u00e1"), hatted("\u1eccl\u00e1".toUpperCase())]).toEqual([true, false, true]);
+    // The other seven break a name where they like, so any tail before any accent counts, in the capitals Drawing sets it in too.
+    expect(["\u015eeyma \u0130nan", "Rory \u00c9lan", "\u00c9lan Rory", "Alex McNeil", "Rory"].map(crowded)).toEqual([true, true, false, false, false]);
+    expect(crowded("Rory \u00c9lan".toUpperCase())).toBe(false);
   });
 
   test("initials keep whole letters in any script", () => {
