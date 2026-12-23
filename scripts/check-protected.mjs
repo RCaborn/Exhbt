@@ -84,6 +84,31 @@ const EXAMPLE_SIDEBAR = {
   at: "87a3d0fc64a14777bf2365da1aa5e248b9e27613",
 };
 
+/**
+ * The new names (decision 0044): the whole page is "your exhbt", and each piece of work in it is a project. The words change
+ * in the visitors' page and the plans' refusals and in the goldens that hold them. The copies signed off are those in 29c73d6f.
+ * @type {Allowance}
+ */
+const NEW_NAMES = {
+  why: "the new names (decision 0044); signed off by the founder on 23 Dec 2026, from a page that lists every changed line: 'Full approval'",
+  at: "29c73d6f83437b705f9874e61179aa6868185a04",
+};
+/** The portfolio goldens recorded again for NEW_NAMES, each file by its name. */
+const NEW_NAMES_GOLDENS = [
+  "builder-look-cards.html", "demo.html", "exhbt-frame.boxes.json", "exhbt-frame.html", "featured-hidden.html",
+  "featured-image.html", "featured-set.html", "held-extras.html", "home-look-bloom.html", "home-look-classic.html",
+  "home-look-exhbt.html", "home-look-ledger.html", "home-look-mono.html", "home-look-night.html",
+  "home-look-notebook.html", "home-look-studio.html", "legacy-layout.html", "long-name-exhbt.html",
+  "long-name-notebook.html", "long-name-studio.html", "look-bloom-blue.html", "look-bloom-lavender.html",
+  "look-bloom-mint.html", "look-bloom.html", "look-classic-black.html", "look-classic-burgundy.html",
+  "look-classic-ochre.html", "look-classic.html", "look-exhbt.html", "look-ledger.html", "look-mono.html",
+  "look-night.html", "look-notebook.html", "look-studio-black.html", "look-studio-green.html",
+  "look-studio-mint.html", "look-studio-pink.html", "look-studio.html", "no-photo-exhbt.html",
+  "no-photo-notebook.html", "no-photo-studio.html", "owner-preview.boxes.json", "owner-preview.html",
+  "sections-about-only.html", "sections-all-six-reversed.html", "sections-contact-only.html", "sections-default.html",
+  "sparse-exhbt.html", "sparse-notebook.html", "sparse-studio.html",
+];
+
 /** @type {Map<string, Allowance>} */
 const ALLOWED = new Map([
   ["app/(portfolio)/p/[username]/page.tsx", FOOT_LINKS],
@@ -106,6 +131,10 @@ const ALLOWED = new Map([
       (path) => /** @type {[string, Allowance]} */ ([path, EXAMPLE_SIDEBAR]),
     ),
   ),
+  // Last on purpose: most of these are listed above too, and a later entry takes the place of an earlier one.
+  ["app/(portfolio)/p/[username]/page.tsx", NEW_NAMES],
+  ["lib/plan-rules.ts", NEW_NAMES],
+  ...NEW_NAMES_GOLDENS.map((name) => /** @type {[string, Allowance]} */ ([`e2e/golden/portfolio/${name}`, NEW_NAMES])),
 ]);
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
