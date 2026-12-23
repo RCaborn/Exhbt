@@ -3,6 +3,7 @@ import type { TileProject, WallTheme } from "../components/portfolio/tiles/tile-
 import { drawTile } from "../components/portfolio/tiles/tile-graph";
 import { wallCss, WALL_CSS } from "../components/portfolio/tiles/wall-css";
 import { NEW_THEMES } from "../lib/every-theme";
+import { emptyDoc } from "../lib/exhbt/blocks";
 import { byCode, readAll, settle } from "../lib/graphs";
 import { homeProject } from "../lib/portfolio-home";
 import type { NewThemeId } from "../lib/portfolio-themes-new-types";
@@ -42,7 +43,7 @@ const PLACES = (() => {
 })();
 
 const words = { number: "2.6%", label: "error, down from 4.1%", result: "Heat loss sharpened the forecast", title: "Does heat loss help?", line: "Next-day power demand, forecast for a whole winter.", steps: ["Cleaned five winters", "Added heat loss", "Tested on an unseen winter"] };
-const tileWith = (g: { recipe: unknown; data?: unknown }): TileProject => ({ project: homeProject("p", { title: words.title, sections: [] } as never, "#"), work: words, has: ["graph", "number", "words"], graph: { recipe: g.recipe, rows: g.data } });
+const tileWith = (g: { recipe: unknown; data?: unknown }): TileProject => ({ project: homeProject("p", { ...emptyDoc(), title: words.title }, "#"), work: words, has: ["graph", "number", "words"], graph: { recipe: g.recipe, rows: g.data } });
 const drawAt = (tile: TileProject, theme: WallTheme, { size, wide, slim }: (typeof PLACES)[number]) => drawTile({ tile, size, wide, theme, type: setting(tile.work, { size, wide, phone: slim, shows: "graph" }, theme.id) });
 
 /** The words printed in a drawing, each with the band its letters stand in: as tall as a capital, and a tail where one has it. */
@@ -72,7 +73,7 @@ test("the line comes into every graph at a point inside it, through no word, and
           else {
             landed.dot++;
             const starts = [...v.svg.matchAll(/M(-?[\d.]+) (-?[\d.]+)(?=[LHhV])/g)].some((q) => Math.abs(Number(q[1]) - m.x) < 0.2 && Math.abs(Number(q[2]) - m.y) < 0.2);
-            is(`${at}, ${v.at}: the dot is on a line the graph draws`, starts || m.through === "end", `${m.x},${m.y}`);
+            is(`${at}, ${v.at}: the dot is on a line the graph draws, or beside the name of the row that was found`, starts || m.through === "end" || m.x < 0, `${m.x},${m.y}`);
           }
         }
       }
@@ -89,10 +90,15 @@ test("Large and Full print their scales and leave the finding to the heading; Me
       for (const v of drawn.views) {
         const text = printed(v.svg).map((t) => t.text);
         is(`${at}, ${v.at}: one name for a screen reader, the tile's own`, !v.svg.includes("aria-label") && v.svg.includes('aria-hidden="true"'));
-        if (place.size === 2) is(`${at}, ${v.at}: no words`, text.length === 0, text.join(" | "));
+        if (place.size === 2) {
+          is(`${at}, ${v.at}: no words`, text.length === 0, text.join(" | "));
+          const [w, h] = /viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(v.svg)!.slice(1).map(Number) as [number, number];
+          is(`${at}, ${v.at}: a round mark stays round`, !v.svg.includes('"none"') || Math.abs(w / h / (v.w / v.h) - 1) < 0.13, `${w}x${h} in ${v.w}x${v.h}`);
+        }
         else {
           is(`${at}, ${v.at}: a scale is printed`, text.some((t) => /\d/.test(t)) || text.length > 1, text.join(" | "));
-          if (said && g.recipe.form !== "dated") is(`${at}, ${v.at}: "${said}" isn't said twice`, !text.includes(said), text.join(" | "));
+          // Dates and rows of people have no other scale than what they say.
+          if (said && !["dated", "shares"].includes(g.recipe.form)) is(`${at}, ${v.at}: "${said}" isn't said twice`, !text.includes(said), text.join(" | "));
         }
       }
       if (place.size > 2) is(`${at}: said to a screen reader`, drawn.said.length > 20);
@@ -137,7 +143,7 @@ test("each theme's part of the stylesheet speaks of that theme alone, and no blu
 });
 
 test("nothing that draws a graph is sent to a browser until a hand is on one", () => {
-  const engine = /^(components\/graphs\/draw\/|components\/portfolio\/tiles\/(tile-graph|feel)\.tsx?$)/;
+  const engine = /^(components\/graphs\/draw\/(?!css\.ts)|components\/portfolio\/tiles\/(tile-graph|feel)\.tsx?$)/;
   for (const entry of ["components/portfolio/tiles/ReadGraph.tsx", "components/portfolio/tiles/Soon.tsx", "components/portfolio-editor/PortfolioEditor.tsx"]) {
     const from = reached(entry);
     expect([...from.keys()].filter((f) => engine.test(f)).map((f) => wayTo(from, f)), entry).toEqual([]);

@@ -34,9 +34,9 @@ async function seed(request: APIRequestContext, look: string, docs?: Record<stri
   });
   expect(res.status(), await res.text()).toBe(200);
 }
-/** A page with no script, which is how each one arrives: every size is there from the server, so a new width needs no new visit. */
+/** A page with no script, which is how each one arrives: every size is there from the server, so a new width needs no new visit. Nothing slides, so what is measured is the page at rest. */
 async function still(browser: Browser, baseURL: string, more = {}) {
-  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 390, height: 844 }, ...more });
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, reducedMotion: "reduce", viewport: { width: 390, height: 844 }, ...more });
   return context.newPage();
 }
 const fonts = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => undefined));

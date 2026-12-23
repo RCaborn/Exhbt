@@ -106,7 +106,9 @@ const sized = (svg: string, w: number, h: number) => svg.replace(/viewBox="[^"]*
  * A drawing without words, let out to the edges of its tile by a few hundredths. One that isn't the tile's shape, or whose
  * few marks would stand small in a corner of it, keeps its own shape in the middle, brought up to its marks.
  */
-function closer({ svg, hits, width, height }: Laid, w: number, h: number): string {
+function closer({ svg, hits }: Laid, w: number, h: number): string {
+  // A drawing that is as tall as its rows whatever it was given says so in its own markup, and its marks may not be stretched to fit.
+  const [width, height] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)!.slice(1).map(Number) as [number, number];
   const [x0, x1, y0, y1] = [Math.min(...hits.x), Math.max(...hits.x), Math.min(...hits.y), Math.max(...hits.y)];
   const small = y1 - y0 < h * 0.45 && x1 - x0 < w * 0.8;
   if (!hits.x.length || (!small && Math.abs((width * h) / (height * w) - 1) < 0.12)) return bare(svg, "none");

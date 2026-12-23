@@ -106,7 +106,7 @@ export async function stories(): Promise<Record<string, ExhbtDoc>> {
       title: "Can a heat-loss model sharpen next-day forecasts of electricity demand?",
       gap: POWER_WHY,
       flow: [
-        { step: "Matched half-hourly demand to weather records", detail: "five winters, 43,824 half-hours", said: "Two stations had gaps, which I filled from the nearest one that had a reading for that hour." },
+        { step: "Matched half-hourly demand to weather records", detail: "five winters, 43,824 half-hours", said: "Two stations had gaps, which I filled from the nearest one with a reading." },
         { step: "Built calendar-only baselines to beat", detail: "holidays and weekday flags", said: "Everything I tried later had to do better than these." },
         { step: "Fitted a heat-loss term to the buildings", detail: "34-hour thermal lag", said: "The lag was longer than I expected, so I checked it on two regions." },
         { step: "Back-tested on a winter it hadn't seen", detail: "October to March", turn: "A clock-change bug", turnSaid: "Most early error came from two days a year that have 46 or 50 half-hours." },

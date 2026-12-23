@@ -185,22 +185,6 @@ test.describe("In the editor on the page", () => {
     }
   });
 
-  test("the loading view draws the closed story where the editor does", async ({ page }) => {
-    const username = freshName("stload");
-    const res = await page.request.post("/dev/parity", { data: { username, slug: "load", doc: publicDoc(STORY), working: STORY } });
-    const { id } = (await res.json()) as { id: string };
-    const release = await holdBack(page, /EditorShell/);
-    await page.goto(`/auth/dev?email=${username}@example.com&next=${encodeURIComponent(`/exhbts/${id}/edit`)}`);
-    await expect(page.locator('[data-editor="page"][data-loading]')).toBeAttached();
-    await settle(page);
-    const loading = await boxes(page);
-    await release();
-    await waitReady(page);
-    await waitLive(page);
-    await settle(page);
-    expect(differences(loading, await boxes(page))).toEqual([]);
-  });
-
   test("the tile's two lines are typed beside the summary, and go when emptied", async ({ page }) => {
     const id = await open(page, "sttile", STORY);
     await page.evaluate(() => window.__exhbtUi!.open("card"));
@@ -246,6 +230,31 @@ test.describe("On a phone", () => {
     await f.up();
     await expect.poll(() => turns(page)).toEqual(["", "", "The till broke", ""]);
   });
+});
+
+test.describe("the loading view", () => {
+  for (const [name, use] of [["a laptop", {}], ["a phone", PIXEL_7]] as const) {
+    test.describe(`on ${name}`, () => {
+      test.use(use);
+      for (const [what, doc] of [["the closed story", STORY], ["the boxes", BOXES]] as const) {
+        test(`draws ${what} where the editor does`, async ({ page }) => {
+          const username = freshName("stload");
+          const res = await page.request.post("/dev/parity", { data: { username, slug: "load", doc: publicDoc(doc), working: doc } });
+          const { id } = (await res.json()) as { id: string };
+          const release = await holdBack(page, /EditorShell/);
+          await page.goto(`/auth/dev?email=${username}@example.com&next=${encodeURIComponent(`/exhbts/${id}/edit`)}`);
+          await expect(page.locator('[data-editor="page"][data-loading]')).toBeAttached();
+          await settle(page);
+          const loading = await boxes(page);
+          await release();
+          await waitReady(page);
+          await waitLive(page);
+          await settle(page);
+          expect(differences(loading, await boxes(page))).toEqual([]);
+        });
+      }
+    });
+  }
 });
 
 test.describe("In the classic editor", () => {

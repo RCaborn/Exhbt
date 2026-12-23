@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { again } from "@/components/exhbt-editor/again";
 import { Tile } from "./Tile";
 import type { DrawTile, TileProps } from "./tile-ctx";
+import { waits } from "./waits";
 
 /** What draws a tile's graph, once its code has come. Every tile shares it, and one drawn after that has its graph at once. */
 let drawer: DrawTile | undefined;
@@ -34,3 +35,5 @@ export function Soon(props: TileProps) {
   }, [needs, draw]);
   return <Tile {...props} draw={draw} />;
 }
+
+waits.Tile = Soon;

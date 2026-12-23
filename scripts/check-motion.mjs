@@ -144,6 +144,8 @@ const BASELINE = {
   // A graph's zoom handle gives a little under the finger, never under reduced motion (decision 0046). One transition,
   // and the guard that takes it off.
   "components/graphs/draw/css.ts": { transition: 1 },
+  // A project's story: a step, the turn or the findings slide open when a person presses them, and their arrow turns over. Still with less motion.
+  "components/exhbt/story-css.ts": { transition: 2 },
   // The trust ticks' delays, with .tick-in above.
   "components/exhbt/TrustBadge.tsx": { "animationDelay:": 1 },
   // The example exhbt on Home and on What is an exhbt (decision 0036): its parts arrive whole and its marks draw as it

@@ -256,6 +256,10 @@
     .xe-story-open {
       right: 2.375rem;
     }
+    /* The chevron's press reaches into the gap below it, where only the "+" takes one. */
+    .xe-flow[data-story] .xp-flow-arrow {
+      pointer-events: none;
+    }
     .xe-story-said,
     .xe-turn {
       margin-right: -2.25rem;

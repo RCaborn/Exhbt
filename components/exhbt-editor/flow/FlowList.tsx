@@ -78,7 +78,7 @@ type Plan = {
 };
 
 /** What a turn's drag knows: the step it is on, the one it would go to, and where the turn would sit after each step it can go to. */
-type TurnPlan = { from: number; target: number; spots: Span[]; steps: number[]; keys: string[]; wide: Span };
+type TurnPlan = { left?: true; from: number; target: number; spots: Span[]; steps: number[]; keys: string[]; wide: Span };
 
 /** What is drawn while a box is carried. */
 type View = {
@@ -226,6 +226,9 @@ export function FlowList({ children }: { children: ReactNode }) {
     if (!t) return false;
     const spot = t.spots[t.steps.indexOf(t.target)]!;
     setTurnLine(t.target === t.from ? null : { x: t.wide.start - origin.current.x, y: spot.start - LINE / 2 - origin.current.y, w: t.wide.end - t.wide.start, h: LINE });
+    // Over its own place at the start, "Picked up the turn" is still being said (a box does the same).
+    if (!t.left && t.target === t.from) return true;
+    t.left = true;
     uiApi.say(`The turn would go after box ${t.target + 1}.`);
     return true;
   }

@@ -26,7 +26,8 @@ const landed = (facts: readonly Fact[], id: string, steps: readonly string[]) =>
 
 test("the line stops at the height and place the rows give, at every width and in every look", async () => {
   test.setTimeout(240_000);
-  const met: string[] = [];
+  // The same five graphs have a line to meet in every look, whatever shape a look's marks are.
+  const MEET = ["07-nursing-handwashing", "08-marketing-loyalty-card", "09-history-schools-act", "10-design-charity-shop-signs", "11-law-late-claims"];
   for (const { d, g } of await graphs) {
     const r = g.recipe;
     for (const theme of LOOKS) {
@@ -34,11 +35,11 @@ test("the line stops at the height and place the rows give, at every width and i
       expect(line, `${d} in ${theme.id}`).not.toBeNull();
       const drawings = [...line!.plot.matchAll(/<div data-size="(\w+)">(?:<i class="st-come"[^>]*style="--mx:([-\d.]+);--my:([\d.]+);--mw:([\d.]+);--mh:([\d.]+)">[\s\S]*?<\/i>)?(<svg[\s\S]*?<\/svg>)<\/div>/g)];
       is(`${d} in ${theme.id}: four drawings`, drawings.map((m) => m[1]).join() === "small,phone,mid,wide");
+      is(`${d} in ${theme.id}: ${MEET.includes(d) ? "a line to meet" : "none"}`, line!.meets === MEET.includes(d));
       if (!line!.meets) {
         is(`${d} in ${theme.id}: no line where there is nothing to meet`, !line!.plot.includes("st-come"));
         continue;
       }
-      if (theme === LOOKS[0]) met.push(d);
       for (const m of drawings) {
         const [x, y, w, h] = m.slice(2, 6).map(Number) as [number, number, number, number];
         const svg = m[6]!, at = `${d} in ${theme.id}, ${m[1]}`;
@@ -54,11 +55,10 @@ test("the line stops at the height and place the rows give, at every width and i
           is(`${at}: at the height of ${fact.text}`, Math.abs(reads - Number(fact.value)) < Math.abs((hi.v - lo.v) / (hi.y - lo.y)) * 0.6 + 0.05, `reads ${reads.toFixed(2)}`);
           is(`${at}: where the graph's own line starts`, svg.includes(`class="gx-l gx-level" d="M${x} ${y}H`));
         } else if (r.form === "dated") is(`${at}: at the end of the line of time`, new RegExp(`gx-axis" d="M[\\d.]+ ${y}H${x}"`).test(svg) || /gx-axis" d="M[\d.]+ [\d.]+V/.test(svg));
-        else is(`${at}: on the row that was found`, new RegExp(`<path id="\\w+" d="[^"]*M[\\d.]+ ${y}h`).test(svg));
+        else is(`${at}: on the row that was found`, new RegExp(`<path id="\\w+" d="[^"]*M[\\d.]+ ${y}h|gx-open" cx="[\\d.]+" cy="${y}"`).test(svg));
       }
     }
   }
-  expect(met.sort()).toEqual(["07-nursing-handwashing", "08-marketing-loyalty-card", "09-history-schools-act", "10-design-charity-shop-signs", "11-law-late-claims"]);
 });
 
 test("a drawing that doesn't show the marked line gets none, rather than one at the wrong height", async () => {

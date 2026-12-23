@@ -44,7 +44,7 @@ export const STORY_CSS = `
 
 .st-turn::before{top:calc(var(--turn) - 1px)}
 [data-story] .st-t{display:flex;align-items:center}
-.st-t{position:relative;min-height:var(--turn);padding:9px 0 9px var(--say);${HEAD};font-size:calc(1.375rem*var(--dk));line-height:1.18;letter-spacing:calc(${TRACK}*.7)}
+.st-t{position:relative;min-height:var(--turn);padding:0 0 0 var(--say);${HEAD};font-size:calc(1.375rem*var(--dk));line-height:1.18;letter-spacing:calc(${TRACK}*.7)}
 .st-bend{position:absolute;left:var(--x);top:0;height:var(--turn);width:auto;overflow:visible}
 .st-bend path{fill:none;stroke:var(--line);stroke-width:var(--lw);vector-effect:non-scaling-stroke}
 .st-turn .st-d{padding:0 0 14px var(--say)}
@@ -66,7 +66,7 @@ export const STORY_CSS = `
 .st-steps[data-stops]>li:last-child>:last-child::before{bottom:auto;height:calc(var(--row)/2)}
 .st-steps[data-stops]>li:only-child>.st-part::before{display:none}
 
-.st-come{position:absolute;z-index:-1;top:calc(var(--my)/var(--mh)*100%);bottom:0;left:calc(var(--x) - var(--gut) - var(--pad,0px));width:calc(var(--gut) + var(--pad,0px) - var(--x) + min(var(--mx)*1px,var(--mx)/var(--mw)*100%));pointer-events:none}
+.st-come{position:absolute;z-index:-1;top:calc(var(--my)/var(--mh)*100%);bottom:0;left:calc(var(--x) - var(--gut) - var(--pad,0px));width:calc(var(--gut) + var(--pad,0px) - var(--x) + var(--mx)*min(1px,100%/var(--mw)));pointer-events:none}
 .st-in .st-come{display:none}
 .st-come>b{position:absolute;box-sizing:border-box}
 @supports selector(:has(a)) and (overflow:clip){
@@ -116,7 +116,7 @@ export const STORY_CSS = `
 .st-skills{list-style:none;margin:20px 0 0;padding:0 0 0 var(--gut);font-size:.9375rem;line-height:1.5;color:var(--pf-soft,var(--color-graphite));text-wrap:pretty}
 .st-skills li{display:inline}.st-skills li:not(:last-child)::after{content:", "}
 
-@container story (min-width:560px){
+@media screen{@container story (min-width:560px){
 .st:not([data-story=tile]) .st-in{--x:10.5px;--lw:7px;--gut:46px;--bead:21px;--row:48px;--turn:72px;--say:66px;--lh:1.55;--ring:23px;--f:2.1875rem;font-size:1.125rem}
 .st:not([data-story=tile]) .st-s{font-size:1.1875rem}
 .st:not([data-story=tile]) .st-t{font-size:calc(1.6875rem*var(--dk))}
@@ -124,7 +124,7 @@ export const STORY_CSS = `
 .st:not([data-story=tile]) .st-land[data-long]{--mid:calc(10px + 1rem*var(--dk))}
 .st:not([data-story=tile]) .st-land[data-long] .st-f{font-size:calc(1.625rem*var(--dk));line-height:1.23}
 .st:not([data-story=tile]) .st-skills{font-size:1rem}
-}
+}}
 
 .st[data-story=tile] .st-in{--x:6.5px;--lw:3px;--gut:27px;--bead:13px;--row:34px;--r:16px;--turn:34px}
 .st[data-story=tile] .st-s{font-weight:400}
@@ -134,7 +134,7 @@ export const STORY_CSS = `
 .st[data-story=tile] .st-in:has(.st-come) .st-words{display:flex;flex-direction:column}
 .st[data-story=tile] .st-in:has(.st-come) .st-fall{display:block;flex:1;min-height:20px;margin:0 calc(var(--r) - var(--gap)/2) 0 calc(var(--x) - var(--lw)/2);border:solid var(--line);border-width:0 0 var(--lw) var(--lw);border-bottom-left-radius:var(--r)}
 .st[data-story=tile] .st-in:has(.st-come) .st-land{padding-left:0;overflow:visible;align-self:end}
-.st[data-story=tile] .st-in:has(.st-come) .st-come{left:calc(var(--gap)/-2);width:calc(var(--gap)/2 + min(var(--mx)*1px,var(--mx)/var(--mw)*100%))}
+.st[data-story=tile] .st-in:has(.st-come) .st-come{left:calc(var(--gap)/-2);width:calc(var(--gap)/2 + var(--mx)*min(1px,100%/var(--mw)))}
 .st[data-story=tile] .st-in:has(.st-come) .st-come>b:first-child{left:calc(var(--lw)/-2);top:calc(var(--lw)/-2);bottom:auto;height:calc(50% + var(--lw)/2 + .5px);border-width:var(--lw) 0 0 var(--lw);border-radius:var(--r) 0 0 0}
 .st[data-story=tile] .st-in:has(.st-come) .st-come>b:nth-child(3){display:block;left:auto;right:calc(100% - var(--lw)/2);top:50%;bottom:0;width:calc(var(--r) + 1px);border:solid var(--line);border-width:0 var(--lw) var(--lw) 0;border-bottom-right-radius:var(--r);background:none}
 }
