@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import type { BuilderState } from "../app/(app)/portfolio/steps";
 import { noteSending, settledSaves } from "../components/portfolio-editor/pending";
 import { BUILDER_LOOK_CARDS, FULL, PORTFOLIO_PAGES, type PortfolioFixture } from "./fixtures/portfolio-pages";
+import { buildAhead } from "./helpers";
 import { HOME, READY, call, changeWith, countActions, expect, fresh, openEditor, saveState, setKind, signIn, settle, stateNow, test, textbox, typeIn, valueAt, waitReady, waitSaved } from "./portfolio-editor";
 
 // What the one-page portfolio editor must never do to what a person has stored (decision 0031; brief J of
@@ -24,6 +25,11 @@ async function visitorsMarkup(page: Page, username: string): Promise<string> {
 const builderStatus = (page: Page) => page.getByTestId("save-status");
 
 test.describe("Opening the editor changes nothing stored", () => {
+  test.beforeAll(async ({ request }) => {
+    test.setTimeout(600_000);
+    await buildAhead(request, ["/dev/portfolio-parity", "/dev/portfolio-kind?kind=page", "/portfolio", "/p/nobody-here", "/api/pv"]);
+  });
+
   // The legacy shapes the loader reads and a save would rewrite: decision 0014's layout ("p" markers, a links
   // tile), held extras on Free, a stored look the plan does not have, an exhbt over the plan's limit.
   const CASES: { name: string; fixture: PortfolioFixture; publicPage: boolean }[] = [

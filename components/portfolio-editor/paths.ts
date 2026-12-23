@@ -65,3 +65,6 @@ export function setAtPath(state: BuilderState, path: HomePath, value: unknown): 
 
 /** The profile's links and the LinkedIn switch: fields of the "Your links" popover (`tools("contact")`), not of the page. */
 export const LINK_PATHS: readonly HomePath[] = ["profile.linkedin", "profile.github", "profile.website", "profile.contactEmail", "arrangement.header.linkedin"];
+
+/** The job or industry the person wants (decision 0042): private, so no field of the page. A sheet asks for it. */
+export const AIM_PATH: HomePath = "arrangement.aim";

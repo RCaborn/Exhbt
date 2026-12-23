@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import type { AimLoaded } from "@/lib/aim";
 import type { Plan } from "@/lib/entitlements";
 import { SECTION_NAMES } from "@/lib/portfolio-layout";
 import { profileProblems, type ProfileDraft } from "@/lib/portfolio-profile";
@@ -22,6 +23,9 @@ import { Tick } from "@/components/ui/Tick";
 /** The step builder's Undo, which takes the focus when the thing that had it is removed (parkFocus). */
 const UNDO_ID = "builder-undo";
 
+/** What Undo puts back, but for the job or industry they want: it is typed, so it is not a change to undo. */
+const keepAim = (back: BuilderState, now: BuilderState): BuilderState => ({ ...back, arrangement: { ...back.arrangement, aim: now.arrangement.aim } });
+
 /**
  * Build your portfolio (decision 0016): one guided flow, You, Your look, Your projects and Publish,
  * with a progress rail, a live preview of the whole page (beside the steps on a wide screen, under
@@ -36,7 +40,7 @@ const TITLES: Record<Step, string> = {
   publish: "Publish and share",
 };
 const INTROS: Record<Step, string> = {
-  you: "Your name, a photo and a few lines in your own words. This is what an employer reads first.",
+  you: "Your name, a photo and a line in your own words. This is what an employer reads first.",
   look: "",
   projects: "",
   publish: "",
@@ -57,11 +61,13 @@ export type BuilderProps = {
   savedButLocked: string | null;
   viewHref: string | null;
 };
+/** What the loader knew of the job or industry they want (load.ts), for the You step. */
+type Known = { aim: AimLoaded };
 
-export function Builder(props: BuilderProps) {
+export function Builder(props: BuilderProps & Known) {
   const { initial, projects, drafts, photoUrl, username, plan, addressBlocked, locks, savedButLocked, viewHref } = props;
   const ready = useHydrated();
-  const { state, status, change, undo, undoable, retry } = useBuilder<BuilderState>(initial, saveBuilderAction, problemOf);
+  const { state, status, change, undo, undoable, retry } = useBuilder<BuilderState>(initial, saveBuilderAction, problemOf, keepAim);
   const [step, setStep] = useState<Step>(props.step);
   const [visited, setVisited] = useState<Set<Step>>(() => new Set([props.step]));
   const [lockedPick, setLockedPick] = useState<string | null>(null);
@@ -227,6 +233,7 @@ export function Builder(props: BuilderProps) {
                     showLinkedin={a.header.linkedin}
                     setShowLinkedin={(on) => changeArrangement((x) => ({ ...x, header: { ...x.header, linkedin: on } }), `Turned LinkedIn ${on ? "on" : "off"}`)}
                     photo={{ url: photoUrl, maxMb: plan.uploadMb }}
+                    aim={{ ...props.aim, told: a.aim ?? "", set: (aim) => changeArrangement((x) => ({ ...x, aim })) }}
                     ready={ready}
                   />
                 )}

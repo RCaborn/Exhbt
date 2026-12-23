@@ -245,11 +245,16 @@ export function draftRequest(input: DraftInput) {
   };
 }
 
+/** How long the stand-in takes over a draft whose notes say "stand-in: slow". */
+const MOCK_SLOW_MS = 2000;
+
 export async function draftExhbt(input: DraftInput): Promise<DraftResult> {
   const apiKey = anthropicApiKey();
   if (!apiKey) {
     // Never hand real people a placeholder draft.
     if (process.env.NODE_ENV === "production") throw new Error(`${ANTHROPIC_API_KEYS_ENV} is not set.`);
+    // "stand-in: slow" in the notes: long enough for a test to have two drafts being written at once.
+    if (/stand-in: slow/i.test(input.notes ?? "")) await new Promise((done) => setTimeout(done, MOCK_SLOW_MS));
     return mockDraft(input);
   }
 

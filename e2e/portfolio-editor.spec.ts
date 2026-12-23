@@ -4,6 +4,7 @@ import { BASE_LOOKS, fullFixture, sparseFixture } from "./fixtures/portfolio-pag
 import { canUseTheme } from "../lib/plan-rules";
 import { themeById } from "../lib/portfolio-themes";
 import { fillTitle } from "./editor";
+import { buildAhead, NO_ONES_ID } from "./helpers";
 import { HOME, HOME_BOXES, HOME_EDIT_ONLY_IN_FLOW, READY, boxes, call, differences, expect, focusedPath, fresh, lowContrast, openEditor, setKind, settle, test, waitReady } from "./portfolio-editor";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -168,48 +169,60 @@ for (const look of BASE_LOOKS) {
   });
 }
 
-test("a new person's first journey: the strip, then the vision's Add an exhbt, a blank exhbt with a title, and back by Your portfolio to its Draft tile", async ({ page }) => {
-  test.slow();
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await setKind(page, "page");
-  const email = `pe-journey-${Math.random().toString(36).slice(2, 8)}@example.com`;
-  // Premium, where a draft is the owner's own tile, marked Draft; signed in with no next of their own.
-  await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(`/dev/plan?plan=premium&next=${encodeURIComponent("/portfolio")}`)}`);
-  await waitReady(page);
+test.describe("Someone new", () => {
+  test.beforeAll(async ({ request }) => {
+    test.setTimeout(600_000);
+    await buildAhead(request, ["/dev/portfolio-kind?kind=page", "/dev/plan?plan=premium&next=%2Fportfolio", "/portfolio", "/exhbts/new", "/exhbts/new?start=blank", `/exhbts/${NO_ONES_ID}/edit`]);
+  });
 
-  // The strip, on its first step, with the cursor in the name.
-  const strip = page.locator('[data-first-run="wide"]');
-  await expect(strip).toHaveAttribute("data-step", "page");
-  await strip.getByRole("button", { name: /^Your name/ }).click();
-  await expect.poll(() => focusedPath(page)).toBe("profile.name");
-  await page.keyboard.type("Sam Taylor");
-  await strip.getByRole("button", { name: /^One line about you/ }).click();
-  await expect.poll(() => focusedPath(page)).toBe("profile.headline");
-  await page.keyboard.type("Data analyst in training");
-  await strip.getByRole("button", { name: /^Pick a look/ }).click();
-  // Looking through the looks and keeping the one shown is the choice (as G's spec has it).
-  await expect(page.locator("[data-look-menu]")).toBeVisible();
-  await page.keyboard.press("Escape");
-  // The photo is optional and skipped: with the name, the headline and the look done, the strip moves to its
-  // second step by itself.
-  await expect(strip).toHaveAttribute("data-step", "exhbt");
+  test("a new person's first journey: the strip, then the vision's Add an exhbt, a blank exhbt with a title, and back by Your portfolio to its Draft tile", async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setKind(page, "page");
+    const email = `pe-journey-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    // Premium, where a draft is the owner's own tile, marked Draft; signed in with no next of their own.
+    await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(`/dev/plan?plan=premium&next=${encodeURIComponent("/portfolio")}`)}`);
+    await waitReady(page);
 
-  // The vision band's own button, the chooser, a blank page in the first layout.
-  await page.locator(`${READY} [data-owner="vision"]`).click();
-  await expect(page).toHaveURL(/\/exhbts\/new$/);
-  await page.getByRole("link", { name: "Choose a layout" }).click();
-  await page.getByRole("button", { name: /^Use the .* layout$/ }).first().click();
-  await expect(page).toHaveURL(/\/exhbts\/[^/]+\/edit/);
-  await fillTitle(page, "Timing the lunch queue");
-  // Back at once, by the editor's own link: the title is saved before the page leaves.
-  await page.locator("header[data-topbar]").getByRole("link", { name: "Your portfolio" }).click();
-  await waitReady(page);
-  const tile = page.locator(`${READY} [data-owner="owner-only"][data-why="draft"]`);
-  await expect(tile).toHaveCount(1);
-  await expect(tile).toContainText("Timing the lunch queue");
-  await expect(tile).toContainText("Draft");
-  // What was typed in the strip's first step is the page's.
-  await expect(page.locator(`${READY} ${HOME} h1`).getByRole("textbox", { name: "Your name" })).toHaveValue("Sam Taylor");
+    // The strip, on its first step.
+    const strip = page.locator('[data-first-run="wide"]');
+    await expect(strip).toHaveAttribute("data-step", "page");
+    // Nothing says yet what job they want, so that is asked first.
+    await strip.getByRole("button", { name: "The job or industry you want" }).click();
+    await page.getByRole("textbox", { name: "The job or industry you want" }).fill("Data analyst");
+    await page.keyboard.press("Enter");
+    await expect(strip.locator('[data-todo="aim"]')).toHaveAttribute("data-done", "true");
+    await strip.getByRole("button", { name: /^Your name/ }).click();
+    await expect.poll(() => focusedPath(page)).toBe("profile.name");
+    await page.keyboard.type("Sam Taylor");
+    await strip.getByRole("button", { name: /^One line about you/ }).click();
+    await expect.poll(() => focusedPath(page)).toBe("profile.headline");
+    await page.keyboard.type("Data analyst in training");
+    await strip.getByRole("button", { name: /^Pick a look/ }).click();
+    // Looking through the looks and keeping the one shown is the choice (as G's spec has it).
+    await expect(page.locator("[data-look-menu]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    // The photo is optional and skipped: with the job, the name, the headline and the look done, the strip moves to its
+    // second step by itself.
+    await expect(strip).toHaveAttribute("data-step", "exhbt");
+
+    // The vision band's own button, the chooser, a blank page in the first layout.
+    await page.locator(`${READY} [data-owner="vision"]`).click();
+    await expect(page).toHaveURL(/\/exhbts\/new$/);
+    await page.getByRole("link", { name: "Choose a layout" }).click();
+    await page.getByRole("button", { name: /^Use the .* layout$/ }).first().click();
+    await expect(page).toHaveURL(/\/exhbts\/[^/]+\/edit/);
+    await fillTitle(page, "Timing the lunch queue");
+    // Back at once, by the editor's own link: the title is saved before the page leaves.
+    await page.locator("header[data-topbar]").getByRole("link", { name: "Your portfolio" }).click();
+    await waitReady(page);
+    const tile = page.locator(`${READY} [data-owner="owner-only"][data-why="draft"]`);
+    await expect(tile).toHaveCount(1);
+    await expect(tile).toContainText("Timing the lunch queue");
+    await expect(tile).toContainText("Draft");
+    // What was typed in the strip's first step is the page's.
+    await expect(page.locator(`${READY} ${HOME} h1`).getByRole("textbox", { name: "Your name" })).toHaveValue("Sam Taylor");
+  });
 });
 
 // I's phone parts (brief I), on a phone: Playwright's Pixel 7 (a touch screen, 412 wide, a coarse pointer). I's

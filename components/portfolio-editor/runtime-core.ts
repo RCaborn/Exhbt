@@ -6,7 +6,7 @@ import { jobIntroProblem } from "@/lib/job-link-edit";
 import { themeById } from "@/lib/portfolio-themes";
 import type { JobLinkPick } from "@/lib/store";
 import { J } from "./jobs/words";
-import { LINK_PATHS, setAtPath } from "./paths";
+import { AIM_PATH, LINK_PATHS, setAtPath } from "./paths";
 import { notePending } from "./pending";
 import type { Going, JobDraft, JobDrafts, LineDraft, PortfolioEditorApi, PortfolioSheet, PortfolioUi, Runtime, SaveView, UndoView } from "./runtime";
 import { pointAt } from "./bar/point";
@@ -280,6 +280,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     const job = /^job\.([^.]+)\./.exec(path)?.[1] ?? null;
     if (ui.get().job !== job) ui.set((u) => ({ ...u, job }));
     if (LINK_PATHS.includes(path)) open("links");
+    if (path === AIM_PATH) open("aim");
     let tries = 0;
     const go = () => {
       const page = root();

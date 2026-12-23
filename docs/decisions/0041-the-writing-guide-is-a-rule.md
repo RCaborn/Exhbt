@@ -23,7 +23,7 @@ It can't judge contrasts, colon reveals, empty adverbs, puffery or rhythm. It do
 
 ## The AI's prompts
 
-`HOUSE_STYLE` in `lib/ai/house-style.ts` is the guide's short form. Prompts that write sentences carry it: the draft, the rewrite, the project ideas and the roadmap. The portfolio's intro and the job match get it in the bio rule's branch, and the check allows for those two until then.
+`HOUSE_STYLE` in `lib/ai/house-style.ts` is the guide's short form. Prompts that write sentences carry it: the draft, the rewrite, the project ideas, the roadmap, the portfolio's intro and the job match (the last two since decision 0042).
 
 Two prompts don't carry it. Transcription copies a file word for word. The figure pick writes a caption and one or two sentences of alt text, which people using a screen reader hear, and it was left out on purpose. The caption may use only words and figures printed on the page, and the alt text only describes the picture. The prompt already asks for plain British English and no hype. The house style also tells the AI to cut a sentence that would fit another person, and a pick with no alt text is dropped, so the exhbt could lose its figure.
 

@@ -1,5 +1,5 @@
 import { EXHBTS_PER_JOB_LINK } from "./entitlements";
-import { INTRO_MAX_CHARS, INTRO_WORDS } from "./jobs/rank";
+import { INTRO_MAX_CHARS, INTRO_SAVE_WORDS } from "./jobs/limits";
 import type { JobLinkPick } from "./store";
 
 /*
@@ -124,5 +124,5 @@ export function cleanJobIntro(raw: string): string {
 
 /** Why an intro cannot be saved, or null. The words are the link's own page's ("Keep the intro to about 40 words"). */
 export function jobIntroProblem(raw: string): string | null {
-  return cleanJobIntro(raw).length > INTRO_MAX_CHARS ? `Keep the intro to about ${INTRO_WORDS} words.` : null;
+  return cleanJobIntro(raw).length > INTRO_MAX_CHARS ? `Keep the intro to about ${INTRO_SAVE_WORDS} words.` : null;
 }

@@ -46,10 +46,7 @@ const COPIES = {
 };
 
 /** file, rule, text, reason, the job that removes it. */
-const ALLOW = [
-  { file: "lib/ai/portfolio-intro.ts", rule: "prompt", text: "house_style", why: "done in the bio rule's branch", job: "the bio rule's branch" },
-  { file: "lib/ai/job-match.ts", rule: "prompt", text: "house_style", why: "done in the bio rule's branch", job: "the bio rule's branch" },
-];
+const ALLOW = [];
 
 /** Uses of a banned word that are a different word, or a term of a subject people study. */
 const OTHER_MEANINGS = [
@@ -323,4 +320,5 @@ if (problems.length) {
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log(`word check ok (${count} pieces of text${custom ? "" : `, ${WRITES.length} prompts that write, ${ALLOW.length} allowed on purpose: ${[...new Set(ALLOW.map((a) => a.job))].join(", ")}`})`);
+const allowed = ALLOW.length ? `${ALLOW.length} allowed on purpose: ${[...new Set(ALLOW.map((a) => a.job))].join(", ")}` : "none allowed on purpose";
+console.log(`word check ok (${count} pieces of text${custom ? "" : `, ${WRITES.length} prompts that write, ${allowed}`})`);

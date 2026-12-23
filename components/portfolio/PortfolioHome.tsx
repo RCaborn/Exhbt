@@ -117,9 +117,9 @@ type Field = Pick<HomeTextSlot, "path" | "label" | "placeholder">;
 const FIELD = {
   name: { path: "profile.name", label: "Your name", placeholder: "Your name" },
   headline: { path: "profile.headline", label: "One line about you", placeholder: "One line about you" },
-  bio: { path: "profile.bio", label: "Your intro", placeholder: "A few lines about you, in your own words" },
+  bio: { path: "profile.bio", label: "Your intro", placeholder: "One line on the work you're proudest of" },
   location: { path: "profile.location", label: "Where you're based", placeholder: "e.g. Leeds" },
-  // Any course's example: the editor knows nothing yet of the job the person wants (its loader reads no roadmap).
+  // Any course's example. The job the person wants is private (lib/aim.ts), so it is no hint on their page.
   lookingFor: { path: "profile.lookingFor", label: "What you're looking for", placeholder: "e.g. graduate roles from next September" },
   about: { path: "arrangement.tiles.about.text", label: "About you", placeholder: "A few sentences about you" },
   tools: { path: "arrangement.tiles.education.tools", label: "Tools you use", placeholder: "e.g. Python, SQL, Power BI" },

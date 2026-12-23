@@ -4,13 +4,17 @@ import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { countWords, PROFILE_LIMITS, type ProfileDraft, type ProfileField } from "@/lib/portfolio-profile";
-import { suggestIntroAction } from "./actions";
+import type { AimLoaded } from "@/lib/aim";
+import { INTRO, IntroPicker, useIntroPicker } from "./IntroPicker";
 import { PhotoField } from "./PhotoField";
+
+/** The button that opens the lines, which takes the focus back once one is picked. */
+const SUGGEST_ID = "you-suggest-intro";
 
 /**
  * Step 1, You: who they are, in their words. Everything applies to the preview as it is typed and
- * saves itself (the builder's autosave). The intro can start from "Suggest an intro", which drafts
- * one from what they've already told us; it fills the field and they edit it.
+ * saves itself (the builder's autosave). The intro can start from "Suggest an intro", which offers up to
+ * three lines framed for the job or industry they want (IntroPicker.tsx); the one they press fills the field.
  */
 export function StepYou({
   profile,
@@ -19,6 +23,7 @@ export function StepYou({
   showLinkedin,
   setShowLinkedin,
   photo,
+  aim,
   ready,
 }: {
   profile: ProfileDraft;
@@ -27,20 +32,23 @@ export function StepYou({
   showLinkedin: boolean;
   setShowLinkedin: (on: boolean) => void;
   photo: { url: string | null; maxMb: number };
+  /** The job or industry they want: as told here, and as the loader knew it. Only they see it. */
+  aim: AimLoaded & { told: string; set(aim: string): void };
   ready: boolean;
 }) {
-  const [suggesting, setSuggesting] = useState(false);
-  const [suggestNote, setSuggestNote] = useState<{ text: string; error: boolean } | null>(null);
+  const [picking, setPicking] = useState(false);
+  const picker = useIntroPicker({ profile, told: aim.told, loaded: aim, save: aim.set });
   const introWords = countWords(profile.bio);
 
-  async function suggest() {
-    setSuggesting(true);
-    setSuggestNote(null);
-    const r = await suggestIntroAction(profile).catch(() => ({ ok: false as const, error: "We couldn't reach the server. Check your connection and try again." }));
-    setSuggesting(false);
-    if (!r.ok) return setSuggestNote({ text: r.error, error: true });
-    set("bio", r.intro, "Suggested an intro");
-    setSuggestNote({ text: "Written only from what you’ve told us. Change anything that isn’t how you’d say it.", error: false });
+  function suggest() {
+    if (!picking) picker.start();
+    setPicking(!picking);
+  }
+  function pick(line: string) {
+    // Before the lines go, so the focus is not lost with them.
+    document.getElementById(SUGGEST_ID)?.focus();
+    if (line !== profile.bio) set("bio", line, "Suggested an intro");
+    setPicking(false);
   }
 
   const input = (key: Exclude<ProfileField, "bio">, { "aria-describedby": more, ...extra }: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -85,7 +93,7 @@ export function StepYou({
           id="you-bio"
           label="Your intro"
           optional
-          hint="The first thing visitors read. A few lines in your own words."
+          hint="The first thing visitors read. One line is enough."
           error={problems.bio}
           count={`${introWords} of ${PROFILE_LIMITS.introWords} words`}
           over={introWords > PROFILE_LIMITS.introWords}
@@ -101,14 +109,16 @@ export function StepYou({
             aria-describedby="you-bio-hint you-bio-count you-bio-error"
             className="field"
           />
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button size="sm" onClick={suggest} loading={suggesting} disabled={!ready || suggesting} label="Suggest an intro">
-              <Sparkles aria-hidden size={15} strokeWidth={2} /> Suggest an intro
+          <div className="mt-3">
+            <Button id={SUGGEST_ID} size="sm" onClick={suggest} disabled={!ready} label={INTRO.button} aria-expanded={picking}>
+              <Sparkles aria-hidden size={15} strokeWidth={2} /> {INTRO.button}
             </Button>
-            <p role="status" className={`text-sm ${suggestNote?.error ? "text-error" : "text-graphite"}`}>
-              {suggestNote?.text}
-            </p>
           </div>
+          {picking && (
+            <div className="mt-3 rounded-[14px] border border-line p-4">
+              <IntroPicker picker={picker} canClear={aim.told !== ""} onPick={pick} />
+            </div>
+          )}
         </Field>
       </div>
 

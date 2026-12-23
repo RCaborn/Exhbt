@@ -1,4 +1,5 @@
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
+import { aimProblem } from "@/lib/aim";
 import { normaliseLinkedin } from "@/lib/cv-contact";
 import { checkTiles } from "@/lib/portfolio-customise";
 import { normaliseGithub, normaliseWebsite, TILE_KINDS, TilesSchema, tileKindsShownBy } from "@/lib/portfolio-layout";
@@ -14,7 +15,7 @@ import type { BuilderState } from "./steps";
 
 /** The first thing stopping a save, or null. */
 export function problemOf(s: BuilderState): string | null {
-  return Object.values(profileProblems(s.profile))[0] ?? Object.values(checkTiles(s.arrangement.tiles, tileKindsShownBy(s.arrangement.sections)).problems)[0] ?? null;
+  return Object.values(profileProblems(s.profile))[0] ?? Object.values(checkTiles(s.arrangement.tiles, tileKindsShownBy(s.arrangement.sections)).problems)[0] ?? aimProblem(s.arrangement.aim);
 }
 
 /** The person as the preview draws them: what's typed, with links only once they're real https addresses. */
@@ -52,9 +53,9 @@ export function editingPerson(p: ProfileDraft, username: string | null, photoUrl
  * Every problem stopping a save, each at the path of the field it is about (decision 0031, "Fields, and
  * the path each one has"): `profileProblems` key `k` at `profile.k`; a tile's at the whole of its path in
  * the tiles, so a line that is too long is at its own line (`arrangement.tiles.education.lines.1`) and
- * only a list's own problem (too many lines) at the list's path. The same schema and the same order as
- * `problemOf` (the profile, then the tiles in `TILE_KINDS` order), so the first entry is the problem the
- * status line names.
+ * only a list's own problem (too many lines) at the list's path; the aim's at `arrangement.aim`. The same schema and
+ * the same order as `problemOf` (the profile, the tiles in `TILE_KINDS` order, then the aim), so the first entry is
+ * the problem the status line names.
  */
 export function issuesOf(s: BuilderState): Record<string, string> {
   const out: Record<string, string> = {};
@@ -66,5 +67,7 @@ export function issuesOf(s: BuilderState): Record<string, string> {
     if (one.success) continue;
     for (const issue of one.error.issues) out[`arrangement.tiles.${issue.path.map(String).join(".")}`] ??= issue.message;
   }
+  const aim = aimProblem(s.arrangement.aim);
+  if (aim) out["arrangement.aim"] = aim;
   return out;
 }
