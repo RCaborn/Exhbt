@@ -7,8 +7,8 @@ import { buildAhead } from "./helpers";
 
 /**
  * The server's side of what the folder import's parts share (decision 0048): requests only, no browser. First that with
- * the switch off a draft is what it was but for the four mends made for everyone (one draft at a time, two minutes for
- * the AI, the build id, a reason on every refusal), then the mends, then what the switch adds.
+ * the switch off a draft is what it was but for the three mends made for everyone (one draft at a time, two minutes for
+ * the AI, a reason on every refusal), then the mends, then what the switch adds.
  */
 
 // Written out here on purpose: a change to lib/ai-failures.ts has to be made twice.

@@ -24,7 +24,7 @@ Most students keep a folder for each module, with six versions of the same repor
 
 `EXHBT_FOLDER` is a runtime variable on the Worker, never in `wrangler.jsonc`, whose variables every deploy resets. The rule is `lib/folder/switch.ts`.
 
-- **Not set, or anything but the two words below.** Nothing anyone sees changes. Four mends to the draft route are live for everyone: one draft at a time for each person, a limit of two minutes for the AI, a repeated request finding its first draft, and a reason on every refusal. A number written without its nought (.62) is now read as 0.62 in every draft, where it was read as 62.
+- **Not set, or anything but the two words below.** Nothing anyone sees changes. Three mends to the draft route are live for everyone: one draft at a time for each person, a limit of two minutes for the AI, and a reason on every refusal. A repeated request finds its first draft only where the start or the folder is open. A number written without its nought (.62) is now read as 0.62 in every draft, where it was read as 62.
 - **`quiet`.** `/exhbts/new?start=folder` works for anyone who has the address, and nothing links to it. Its drafts follow the new rules, and the privacy page says what the page reads, sends and keeps.
 - **`on`.** The chooser and an empty exhbt lead there, every AI draft follows the new rules, and a project's flowchart offers "Mark your steps".
 
