@@ -433,8 +433,10 @@ test.describe("the top bar", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const row = bar(page).locator(".xe-topbar-row");
     await expect(row).toBeVisible();
-    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // Asked for up to two seconds, as above: React folds the row's buttons a moment after the window changes.
+    const inTime = { timeout: 2_000 };
+    await expect.poll(() => row.evaluate((el) => el.scrollWidth <= el.clientWidth), inTime).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), inTime).toBe(true);
     // What stays: back, the word count, the things to fix, the save status, the menu and Review and publish.
     for (const name of ["Your projects", "1 number to check", "Menu", "Review and publish"]) await expect(bar(page).getByRole("button", { name }).or(bar(page).getByRole("link", { name })).first()).toBeVisible();
     await expect(bar(page).locator("[data-word-bar]")).toBeVisible();
