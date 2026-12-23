@@ -108,7 +108,9 @@ export function masked(f: Field, raw: string): Masked {
   found.sort((a, b) => Math.round((b.full - a.full) * 20) || b.much - a.much || a.end - a.at - (b.end - b.at)); const kept: Hit[] = [];
   for (const h of found) { const over = kept.filter((k) => h.at < k.end && k.at < h.end), twin = over.find((k) => k.of === h.of && Math.abs(k.full - h.full) < 0.05 && k.at === h.at && k.end === h.end); if (twin) twin.ks.push(...h.ks); else if (!over.length) kept.push({ ...h, ks: [...h.ks] }); }
   kept.sort((a, b) => a.at - b.at); let s = "", last = 0; const ents: Ent[] = [];
-  for (const k of kept) { s += raw.slice(last, k.at) + (k.of === "row" ? ROW : PT).repeat(k.end - k.at); ents.push({ of: k.of, ks: [...new Set(k.ks)].sort((a, b) => a - b), at: k.at, end: k.end }); last = k.end; }
+  // "Early March" is the first of its readings, and "late March" the last.
+  const some = (k: Hit): number[] => { const l = [...new Set(k.ks)].sort((a, b) => a - b), part = l.length > 1 && k.of === "pt" ? /\b(early|late|mid)(?:\s+in)?[\s-]+$/i.exec(raw.slice(0, k.at))?.[1]?.toLowerCase() : undefined; return part === "early" ? l.slice(0, 1) : part === "late" ? l.slice(-1) : part ? l.slice(Math.floor((l.length - 1) / 2), Math.ceil((l.length + 1) / 2)) : l; };
+  for (const k of kept) { s += raw.slice(last, k.at) + (k.of === "row" ? ROW : PT).repeat(k.end - k.at); ents.push({ of: k.of, ks: some(k), at: k.at, end: k.end }); last = k.end; }
   return { raw, s: s + raw.slice(last), ents };
 }
 /** "60" is the name, and "60°" or "60 degrees" is how it is said. */
@@ -118,7 +120,9 @@ export type Clause = { s: string; at: number; rows: number[]; pts: number[]; /**
 const NEXT = /[;:!?.](?=\s)|,(?=\s)|\s(?=(?:but|while|whereas|and|then|yet|although|though|even though|because|since(?=\s+(?:the|it|they|we|there|he|she)\b)|so that|which|where)\s)/g;
 /** The parts of a sentence that each say one thing. Names joined by "and" stay together. */
 export function clausesOf(m: Masked): Clause[] {
-  const cuts = [...m.s.matchAll(NEXT)].map((x) => x.index).filter((at) => { const a = m.ents.filter((e) => e.end <= at).at(-1), b = m.ents.find((e) => e.at >= at); return !(a && b && a.of === b.of && /^[\s,]*(?:and|or|&)?[\s,]*(?:the\s+|in\s+|at\s+|on\s+)?$/i.test(m.s.slice(a.end, b.at).replace(/^'s/, ""))) && !(/^\sand\s/i.test(m.s.slice(at, at + 5)) && /\bbetween\s+[^,;]*$/i.test(m.s.slice(0, at))); }), from = [0, ...cuts];
+  const cuts = [...m.s.matchAll(NEXT)].map((x) => x.index).filter((at) => { const a = m.ents.filter((e) => e.end <= at).at(-1), b = m.ents.find((e) => e.at >= at); return !(a && b && a.of === b.of && /^[\s,]*(?:and|or|&)?[\s,]*(?:the\s+|in\s+|at\s+|on\s+)?$/i.test(m.s.slice(a.end, b.at).replace(/^'s/, ""))) && !(/^\sand\s/i.test(m.s.slice(at, at + 5)) && /\bbetween\s+[^,;]*$/i.test(m.s.slice(0, at))); });
+  // "Five minutes on, pulses had dropped": where or when it was, and what follows is what happened there.
+  const lead = cuts.length && m.s[cuts[0]!] === "," ? m.s.slice(0, cuts[0]) : ""; if (lead && m.ents.some((e) => e.of === "pt" && e.end <= cuts[0]!) && !m.ents.some((e) => e.of === "row" && e.at < cuts[0]!) && lead.replace(/\u2461+/g, "x").split(/\s+/).length < 5) cuts.shift(); const from = [0, ...cuts];
   return from.map((a, i): Clause => { const b = from[i + 1] ?? m.s.length, ents = m.ents.filter((e) => e.at >= a && e.end <= b).map((e) => ({ ...e, at: e.at - a, end: e.end - a })), pick = (of: "row" | "pt") => [...new Set(ents.filter((e) => e.of === of).flatMap((e) => e.ks))], s = m.s.slice(a, b); return { s, at: a, ents, rows: pick("row"), pts: pick("pt"), why: /^\s*(?:because|since|so that|which|where)\b/i.test(s) }; }).filter((c) => /[A-Za-z\d]/.test(c.s) || c.ents.length);
 }
 
@@ -153,7 +157,9 @@ const TURN: Partial<Record<Sort, [RegExp | null, RegExp | null]>> = {
 const known = (f: Field, s: string) => { const w = wordsOf(s).filter((x) => !x.small && x.n === undefined)[0]; return !!w && f.known.some((k) => same(k, w)); };
 /** What follows says it isn't about the numbers: "fell asleep", "dropped out", "cut from each batch", "swatches were lost". */
 function idle(f: Field, s: string, at: number, end: number): boolean {
-  const w = s.slice(at, end).toLowerCase(), after = s.slice(end), before = s.slice(0, at); if (/^\s+(?:asleep|apart|off|over|out|into|between|ill|behind|short|for|in love|open|away)\b/i.test(after)) return true;
+  const w = s.slice(at, end).toLowerCase(), after = s.slice(end), before = s.slice(0, at); if (/^\s+(?:asleep|apart|off|out|into|ill|behind|short|in love|open|away)\b/i.test(after)) return true;
+  // "Fell over" and "fell for it". "Fell over ten years" and "fell between 2022 and 2024" are about the numbers.
+  if (/^\s+(?:over|between|for)\s*(?:$|[.,;:]|(?:and|but|while|when|as|it|him|her|them|the (?:two|gap|cracks))\b)/i.test(after)) return true;
   if (/^(?:jumps|drops|falls|rises|gains|slips|dips|cuts|increases|decreases|declines)$/.test(w) && !before.trim() && /^\s*(?:$|,|and\b|are\b|were\b|of\b)/i.test(after)) return true;
   if (/^improved$/.test(w) && /\b(?:the|a|an|our|my|this|new)\s+$/i.test(before)) return true;
   if (/\b(?:stop(?:s|ped)?|ceased|kept from|keeps from|stopped it)\s+$/i.test(before)) return true;
@@ -174,5 +180,6 @@ export function dirs(f: Field, s: string): Dir[] {
   }
   const l = out.filter((d) => !(d.verb && idle(f, s, d.at, d.end))).sort((a, b) => a.at - b.at || b.end - a.end).filter((d, i, a) => !a.slice(0, i).some((e) => d.at < e.end));
   // The losing is what was measured: "lost more water" is the "more".
-  return l.filter((d) => !(d.verb && f.sense && (f.shape === "dots" || d.way === f.sense)));
+  // "Lost 18 ms" is slower, and "lost 18 seconds" off a mile is quicker.
+  return l.filter((d) => !(d.verb && f.sense && (f.shape === "dots" || d.way === f.sense)) && !(d.verb && f.sort === "time" && /^(?:lost|los|gain)/i.test(d.word)));
 }

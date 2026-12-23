@@ -7,7 +7,7 @@ import type { Copied } from "./plan";
 import { PLOT_LIMITS, type Fact, type Stated } from "./recipe";
 import { dirs, fieldOf, masked, same, type Field, type Masked } from "./said";
 import { isSum } from "./stands";
-import { wordsOf } from "./alike";
+import { isMonth, wordsOf } from "./alike";
 import { written, type Written } from "./written";
 
 /**
@@ -50,7 +50,7 @@ function told(source: Source | null, w: Written, next: string): Told[] { if (!so
 const inWords = (w: Written): boolean => !/\d/.test(w.text), dist = (e: { at: number; end: number }, w: { at: number; end: number }) => (e.end <= w.at ? (w.at - e.end) * 1.2 : e.at - w.end);
 /** Where a typed number ends with the sign that belongs to it: "75%", "45°". */
 const endOf = (text: string, w: Written): number => { const x = /^\s?(?:%|°(?![CF]))/.exec(text.slice(w.end)); return /[%°]$/.test(text.slice(w.at, w.end)) || !x ? w.end : w.end + x[0].length; };
-const LIMIT = /\b(?:limit|target|threshold|goal|standard|guideline|aim|design|level)\b/i, GAP = /\b(?:by|gap|difference|apart|between|than|times|up|down|more|less|fewer|extra|[a-z]{2,}er)\b/i;
+const LIMIT = /\b(?:limit|target|threshold|goal|standard|guideline|aim|design|level)\b/i, GAP = /\b(?:by|gap|difference|apart|between|than|times|up|down|more|less|fewer|extra|sav(?:ed|es|ing|ings)|add(?:ed|s|ing)|took|takes|shaved|knocked|lost|gained|ahead|behind|margin|lead|[a-z]{2,}er)\b/i, JOIN = /^\s*(?:in|from|over|between|by|to|at|since|during|after|as|when|on|and|but|while|off|before|for|or|across|within|if|with|than|until|through|throughout)\b/i;
 /** Days in each, for the time between two dates. */
 const STEP: Record<string, number> = { year: 365.25, month: 30.44, week: 7, day: 1 }, year = (d: number) => new Date(d * 864e5).getUTCFullYear();
 /** From one date to another, in years as people count them, or in whole months, weeks or days. */
@@ -86,22 +86,23 @@ export class Slots {
       const end = endOf(text, w), typed = text.slice(w.at, end), after = text.slice(end), full = this.facts.length >= PLOT_LIMITS.facts, near = (of: "row" | "pt") => m.ents.filter((e) => e.of === of).sort((a, b) => dist(a, w) - dist(b, w)).flatMap((e) => e.ks), rows = near("row"), pts = near("pt");
       const put = (id: string): boolean => { const t = `${out.slice(0, w.at)}{${id}}${out.slice(end)}`; if (fill(t, this) !== fill(out, this)) return false; out = t; return true; }, of = this.kindOf(w, typed, after);
       // A percentage over a part and a whole is the share itself.
-      const share = p.kind === "shares" && /%/.test(typed), hits: Spot[] = share ? p.rows.flatMap((r, i) => { const [a, b] = r.cells; return a && b?.v && Math.abs((100 * a.v) / b.v - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9 ? [{ i, j: -1 }] : []; }) : cells.filter((x) => stands(w, x.c) && of(x) !== false).map(({ i, j }) => ({ i, j })), stated = told(source, w, nextWord(after));
+      const share = p.kind === "shares" && /%/.test(typed), hits: Spot[] = share ? p.rows.flatMap((r, i) => { const [a, b] = r.cells; return a && b?.v && Math.abs((100 * a.v) / b.v - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9 ? [{ i, j: -1 }] : []; }) : cells.filter((x) => { const k = this.times1(w, x.j); return k === 1 ? stands(w, x.c) && of(x) !== false : stands(w, { v: x.c.v * k, dp: x.c.dp + 9 }); }).map(({ i, j }) => ({ i, j })), stated = told(source, w, nextWord(after));
       const part = p.kind === "shares" && !share ? this.ofWhole(text, w, rows) : null;
       const limit = p.limit && stands(w, { v: p.limit.v, dp: w.dp }) && !(hits.some((h) => h.i === rows[0]) && !LIMIT.test(after.slice(0, 24))), firm = p.strong.map((n) => p.rows.findIndex((r) => r.name === n)), rank = (l: number[], x: number) => (l.includes(x) ? l.indexOf(x) : 99);
       const pick = part ? part : o.at && hits.some((h) => h.i === o.at!.i && h.j === o.at!.j) ? o.at : hits.length < 2 ? hits[0] ?? null : hits.filter((h) => (rows.length ? rows.includes(h.i) : firm.includes(h.i)) && (!pts.length || pts.includes(h.j) || h.j < 0)).sort((a, b) => rank(rows, a.i) - rank(rows, b.i) || rank(firm, a.i) - rank(firm, b.i) || rank(pts, a.j) - rank(pts, b.j))[0] ?? null;
       if (word) {
         // "Up from three" is a reading. "Six weeks" and "four plots" are what they say, and stay as they were typed.
         const lead = /\b(?:from|to|at|was|were|only)\s+$/i.test(text.slice(0, w.at)) && /^\s*(?:$|[.,;:)])/.test(after); if (lead && pick && !full && put(this.fact(pick, typed))) { this.used.unshift(pick); continue; }
-        if (stated.length || this.counted(w, text, !o.tested) || this.ratio(w, text, rows) || !o.tested && /^\s*times\b/i.test(after)) continue; const q = full ? null : this.worked(text, w, typed, after, rows, pts, o.at ?? null); if (q) { if (w.at > 0) put(this.gap(q, typed)); continue; }
+        if (stated.length || this.counted(w, text, !o.tested) || this.spans(w, after, pts) || this.ratio(w, text, rows) || !o.tested && /^\s*times\b/i.test(after)) continue; const q = full ? null : this.worked(text, w, typed, after, rows, pts, o.at ?? null); if (q) { if (w.at > 0) put(this.gap(q, typed)); continue; }
+        const from = full ? null : this.past(text, w, typed, rows, pts); if (from) { put(from); continue; }
         if (!this.total(w, typed, !!o.tested, false)) bad.push(w); continue;
       }
       const q = hits.length || limit || full ? null : this.worked(text, w, typed, after, rows, pts, o.at ?? null); if (q && put(this.gap(q, typed))) continue;
-      const level = q || hits.length || limit || full ? null : this.past(text, w, typed, rows, pts); if (level && put(level)) continue;
+      const level = q || hits.length || limit || full ? null : this.past(text, w, typed, rows, pts) ?? this.sumOf(text, w, typed, rows, pts); if (level && put(level)) continue;
       if (limit && put(this.say(squash(p.limit!.text) === squash(typed) ? p.limit!.text : typed, p.limit!.v, stated[0]?.quote ?? p.limit!.text))) continue;
       if (pick && !full && (!o.tested || !stated.length || w.dp > 0 && hits.length === 1) && put(this.fact(pick, typed))) { this.used.unshift(pick); continue; }
       if (stated.length) { if (this.stated.length < PLOT_LIMITS.facts) put(this.say(typed, w.v, stated[0]!.quote)); continue; }
-      if (hits.length || this.counted(w, text, !o.tested) || this.ratio(w, text, rows)) continue; const all = this.total(w, typed, !!o.tested, true); if (all && put(all)) continue; bad.push(w);
+      if (hits.length || this.counted(w, text, !o.tested) || this.spans(w, after, pts) || this.ratio(w, text, rows)) continue; const all = this.total(w, typed, !!o.tested, true); if (all && put(all)) continue; bad.push(w);
     }
     // Only what the words use is kept.
     if (bad.length) { this.facts.length = before.f; this.stated.length = before.s; this.used.length = before.u; } else this.keep(out, before); return { text: out, bad: bad.reverse() };
@@ -111,9 +112,11 @@ export class Slots {
     const held = (id: string) => text.includes(`{${id}}`) || this.facts.some((q) => q.parts?.includes(id) || q.against === id); while (this.facts.length > from.f && !held(this.facts.at(-1)!.id)) this.facts.pop(); while (this.stated.length > from.s && !held(this.stated.at(-1)!.id)) this.stated.pop();
   }
 
+  /** "£42k" over a column in £k is itself, and "£42,000" is 1,000 times what stands there. */
+  private times1(w: Written, j: number): number { const a = /^([£$€])(k|m|bn)?$/.exec(w.unit ?? ""), b = /^([£$€])(k|m|bn)?$/.exec(this.unit(j).unit ?? ""), S: Record<string, number> = { k: 1e3, m: 1e6, bn: 1e9 }; return a && b && a[1] === b[1] ? (S[b[2] ?? ""] ?? 1) / (S[a[2] ?? ""] ?? 1) : 1; }
   /** Whether a typed number is a reading by its unit: true when it says the graph's, false when it says another ("6 weeks"), null when it says none. */
   private kindOf(w: Written, typed: string, after: string): (s: Spot) => boolean | null {
-    const sign = /[%£$€°]/.exec(typed)?.[0] ?? w.unit, next = /^\s*-?([A-Za-z]{3,}|[A-Za-z]{1,3}\/[A-Za-z]+)\b/.exec(after)?.[1], said = sign ? measured(`x, ${sign}`) : next ? unitIn(next) ?? {} : {}, word = said.unit ?? said.tail;
+    const sign = /^[£$€]/.test(w.unit ?? "") ? w.unit : /[%£$€°]/.exec(typed)?.[0] ?? w.unit, next = /^\s*-?([A-Za-z]{3,}|[A-Za-z]{1,3}\/[A-Za-z]+)\b/.exec(after)?.[1], said = sign ? measured(`x, ${sign}`) : next ? unitIn(next) ?? {} : {}, word = said.unit ?? said.tail;
     return (s) => { const own = this.unit(s.j), mine = [own.unit, own.tail].filter((x): x is string => !!x); if (!word) return null; if (!mine.length) return sign && /[%£$€°]/.test(sign) && this.p.kind !== "shares" ? false : null; return mine.some((x) => x === word || x === sign || normaliseUnit(x) === normaliseUnit(word) || x.split(/\s+/).includes(word) || x === "%" && word === "points" || x === "°C" && word === "°"); };
   }
   /**
@@ -123,19 +126,33 @@ export class Slots {
   private worked(text: string, w: Written, typed: string, after: string, rows: number[], pts: number[], at: Spot | null): Worked | null {
     const { p, f } = this; if (!f || p.kind === "cloud" || p.kind === "shares" || !(dirs(f, text).length || GAP.test(text) || p.kind === "dates" && /^\s*(?:years?|months?|weeks?|days?)\b/i.test(after))) return null;
     const pct = /%/.test(typed) && p.unit !== "%", times = /^\s*times\b/i.test(after), whose = rows.length ? [...new Set(rows)] : at ? [at.i] : p.strong.map((n) => p.rows.findIndex((r) => r.name === n)).filter((i) => i >= 0), n = p.rows.length, wide = p.rows[0]!.cells.length, one = p.kind === "dots" || p.kind === "dates";
-    const next = wordsOf(after.slice(0, 40)).slice(0, 2), tail = p.unit ?? p.tail, own = `${/[A-Za-z]+$/.exec(typed)?.[0] ?? ""} ${after}`.trimStart(), slow = /^s(?:ec|\b)/i.test(own) && (tail === "minutes" || tail === "min") || /^min/i.test(own) && (tail === "hours" || tail === "h") ? 60 : 1, of = this.kindOf(w, typed, after);
+    const next = wordsOf(after.slice(0, 40)).slice(0, 2), tail = p.unit ?? p.tail, own = `${/[A-Za-z]+$/.exec(typed)?.[0] ?? ""} ${after}`.trimStart(), slow = /^s(?:ec|\b)/i.test(own) && (tail === "minutes" || tail === "min") || /^min/i.test(own) && (tail === "hours" || tail === "h") ? 60 : this.times1(w, 0), of = this.kindOf(w, typed, after);
     // "10 days" is never the gap between two scores. The number says the unit, or what follows says which way it goes.
-    if (!pct && !times && slow === 1 && p.kind !== "dates" && of({ i: 0, j: 0 }) !== true && (of({ i: 0, j: 0 }) === false || /^\s*[a-z]/i.test(after) && !/^\s*(?:more|less|fewer|higher|lower|up|down|apart|points?|marks?|degrees?|extra|[a-z]{2,}er)\b/i.test(after) && !next.some((x) => f.subj.some((k) => same(k, x))))) return null;
+    if (!pct && !times && slow === 1 && p.kind !== "dates" && of({ i: 0, j: 0 }) !== true && (of({ i: 0, j: 0 }) === false || /^\s*[a-z]/i.test(after) && !JOIN.test(after) && !/^\s*(?:more|less|fewer|higher|lower|up|down|apart|points?|marks?|degrees?|extra|[a-z]{2,}er)\b/i.test(after) && !next.some((x) => f.subj.some((k) => same(k, x))))) return null;
     // The one it starts from comes first: the row after "than", or the first point named.
-    const told2 = one && whose.length > 1 ? [...new Set(masked(f, text).ents.filter((e) => e.of === "row").flatMap((e) => e.ks))] : whose, l = [...new Set(pts)].sort((a, b) => a - b), a0 = l.length > 1 ? l[0]! : 0, b0 = l.length ? l.at(-1)! : wide - 1;
-    const pairs: [Spot, Spot][] = !one ? (whose.length ? whose : p.rows.map((_, i) => i)).map((i) => [{ i, j: a0 === b0 ? 0 : a0 }, { i, j: b0 }]) : told2.length > 1 ? [[{ i: told2[1]!, j: 0 }, { i: told2[0]!, j: 0 }]] : told2.length ? p.rows.flatMap((_, i): [Spot, Spot][] => (i === told2[0] ? [] : [[{ i, j: 0 }, { i: told2[0]!, j: 0 }]])) : n === 2 ? [[{ i: 0, j: 0 }, { i: 1, j: 0 }]] : [];
+    const told2 = one && whose.length > 1 ? [...new Set(masked(f, text).ents.filter((e) => e.of === "row").flatMap((e) => e.ks))] : whose, l = [...new Set(pts)].sort((a, b) => a - b), a0 = l.length > 1 ? l[0]! : 0, b0 = l.length ? l.at(-1)! : wide - 1, any = p.kind === "dates" && !told2.length;
+    // With one place named, it may be since the first, since the one before, or since the highest or the lowest before it.
+    const since = (i: number): number[] => { if (l.length !== 1 || wide < 3 || b0 < 1) return [a0 === b0 ? 0 : a0]; const r = p.rows[i]!.cells.slice(0, b0).map((c) => c?.v), v = r.filter((x): x is number => x !== undefined); return v.length ? [...new Set([0, b0 - 1, r.indexOf(Math.max(...v)), r.indexOf(Math.min(...v))])] : []; };
+    const pairs: [Spot, Spot][] = !one ? (whose.length ? whose : p.rows.map((_, i) => i)).flatMap((i) => since(i).map((a): [Spot, Spot] => [{ i, j: a }, { i, j: b0 }])) : told2.length > 1 ? [[{ i: told2[1]!, j: 0 }, { i: told2[0]!, j: 0 }]] : told2.length ? p.rows.flatMap((_, i): [Spot, Spot][] => (i === told2[0] ? [] : [[{ i, j: 0 }, { i: told2[0]!, j: 0 }]])) : n === 2 ? [[{ i: 0, j: 0 }, { i: 1, j: 0 }]] : any ? p.rows.flatMap((_, i) => p.rows.slice(i + 1).map((_1, k): [Spot, Spot] => [{ i, j: 0 }, { i: i + 1 + k, j: 0 }])) : [];
     const is = (v: number) => w.v !== 0 && Number(Math.abs(v).toFixed(w.dp)) === Math.abs(w.v), fits: Worked[] = [];
     for (const [a, b] of pairs) {
       const x = p.rows[a.i]!.cells[a.j], y = p.rows[b.i]!.cells[b.j]; if (!x || !y || a.i === b.i && a.j === b.j) continue; const d = y.v - x.v, fit = (kind: Worked["kind"], value: number, step = 1) => { if (is(value)) fits.push({ a, b, kind, value, step }); };
       if (p.kind === "dates") { const step = STEP[/^\s*(year|month|week|day)s?\b/i.exec(after)?.[1]?.toLowerCase() ?? ""]; if (step) fit("diff", between(x.v, y.v, step), step); }
       else if (pct) { if (x.v > 0) fit("percent", (100 * d) / x.v); } else if (times) { if (x.v > 0 && y.v > 0) fit("ratio", Math.max(x.v / y.v, y.v / x.v)); } else fit("diff", d * slow, slow);
     }
-    return fits.length && new Set(fits.map((q) => q.b.i)).size === 1 ? fits[0]! : null;
+    return fits.length && new Set(fits.map((q) => q.b.i)).size === 1 && !(any && fits.length > 1) ? fits[0]! : null;
+  }
+  /** "In five years", "over eight weeks": how far apart the first and last places are, or the two that are named. */
+  private spans(w: Written, after: string, pts: number[]): boolean {
+    const { p } = this, step = /^\s*-?(year|month|week|day|hour|minute|second|term|race|round|visit|session|season)s?\b/i.exec(after)?.[1]?.toLowerCase(), n = p.across.length; if (!step || w.dp || n < 2 || p.kind !== "lines" && p.kind !== "pairs") return false;
+    const l = [...new Set(pts)].sort((a, b) => a - b), a = l.length > 1 ? l[0]! : 0, b = l.length > 1 ? l.at(-1)! : n - 1, names = p.across.map((x) => x.name), Y = names.map((x) => Number(/(?<!\d)((?:1[4-9]|20)\d\d)(?!\d)/.exec(x)?.[1] ?? NaN)), A = p.across[a]!.at, B = p.across[b]!.at; if (step === "year" && Y.every(Number.isFinite)) return Math.abs(Y[b]! - Y[a]!) === w.v;
+    if (A !== undefined && B !== undefined && Math.abs(A) > 3000 && STEP[step] && names.some((x) => /[A-Za-z]{3}|[/.-]\d/.test(x))) return Math.abs(between(A, B, STEP[step]!)) === w.v; if (names.every((x) => wordsOf(x).some((q) => isMonth(q.w)))) return step === "month" && b - a === w.v;
+    const num = (k: number) => p.across[k]!.at ?? Number(/-?\d+(?:\.\d+)?/.exec(names[k]!)?.[0] ?? NaN); return new RegExp(`\\b${step}`, "i").test([p.acrossName, p.acrossUnit, ...names].join(" ")) && Math.abs(num(b) - num(a)) === w.v;
+  }
+  /** "Food and the venue together cost £1,075". */
+  private sumOf(text: string, w: Written, typed: string, rows: number[], pts: number[]): string | null {
+    const { p, g } = this, S = [...new Set(rows)], j = pts.length ? pts[0]! : 0; if (S.length !== 2 || !/\b(?:together|combined|between them|in all|in total|added up)\b/i.test(text) || p.kind !== "dots" && !(p.kind === "pairs" && new Set(pts).size === 1)) return null;
+    const [a, b] = S.sort((x, y) => x - y).map((i) => p.rows[i]!.cells[j]); if (!a || !b || Math.abs(Number(((a.v + b.v) * this.times1(w, j)).toFixed(w.dp)) - w.v) > 1e-9 * Math.max(1, w.v)) return null; const parts = S.map((i) => this.fact({ i, j })); return this.add({ kind: "count", cols: [g.col(j), g.by], value: a.v + b.v, text: typed, parts });
   }
   /** "Within 0.02 of the accepted 9.81": how far one reading stands from the line on the graph. */
   private past(text: string, w: Written, typed: string, rows: number[], pts: number[]): string | null {

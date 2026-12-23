@@ -1,5 +1,5 @@
 /** More titles written by hand, for the made-up tables: `yes` is true and shown, `no` is false, `away` is about numbers that aren't drawn. Keys are places in MESSY and MESSY2, counted from 1. */
-export const TITLES72: Record<number, { yes: string[]; no: string[]; away?: string[] }> = {
+export const TITLES72: Record<number, { yes: string[]; no: string[]; away?: string[]; /** True, and refused all the same: the number is a rounding nobody in the material made. */ rule?: string[] }> = {
   1: { yes: ["Dry sand stunted sunflowers most, at 31 cm", "Watered loam grew the tallest plants"], no: ["Dry loam grew shorter plants than dry sand", "Watering made no difference in sand"] },
   2: { yes: ["Rye rose the least of the four flours", "Wholemeal rose 21 mm less than plain white"], no: ["Rye rose higher than wholemeal", "Plain white made the tallest loaf"] },
   3: { yes: ["The group that saw a worked example scored 14.2 out of 20", "Going straight to questions gave lower quiz scores"], no: ["Going straight to questions gave higher scores", "Both groups scored the same on the quiz"] },
@@ -19,7 +19,7 @@ export const TITLES72: Record<number, { yes: string[]; no: string[]; away?: stri
   17: { yes: ["The 0.5% dose raised heart rate by 69 beats a minute", "Without caffeine the heart beat 182 times a minute"], no: ["Caffeine slowed the heart at every dose", "The 0.1% dose gave the fastest heart rate"] },
   18: { yes: ["Friday was the best day in both years", "Tuesday was the only day that took less in 2024"], no: ["Takings fell on Fridays in 2024", "Takings rose on every day of the week"] },
   19: { yes: ["Three layers kept the water 19 °C hotter than none", "The first layer made the biggest difference"], no: ["The third layer made the biggest difference", "Extra layers cooled the water faster"] },
-  20: { yes: ["Open B lost the most water, 104 ml", "Both shaded plots lost about 40 ml"], no: ["Shaded plots lost more water than open ones", "Shade A lost the least water"] },
+  20: { yes: ["Open B lost the most water, 104 ml"], rule: ["Both shaded plots lost about 40 ml"], no: ["Shaded plots lost more water than open ones", "Shade A lost the least water"] },
   21: { yes: ["Tutored pupils gained 9.5 marks on average", "Pupils without a tutor gained less"], no: ["Pupils without a tutor gained more", "Tutoring doubled the gain in marks"] },
   22: { yes: ["The online appeal raised the least, £410", "The raffle raised more than twice as much as the online appeal"], no: ["The raffle raised the most", "The online appeal beat the raffle"] },
   23: { yes: ["Hillside sent in fewer than five flood reports", "Marsh Lane had more flood reports than Priory"], no: ["Priory had the most flood reports", "Hillside had more reports than Priory"] },
@@ -36,13 +36,13 @@ export const TITLES72: Record<number, { yes: string[]; no: string[]; away?: stri
   35: { yes: ["Own-brand beans cost about a quarter of the big brand's price", "Tea showed the biggest saving, £1.85"], no: ["Big brand bread was cheaper than own brand", "Own-brand rice cost more than the big brand"] },
   36: { yes: ["Defenders were slowest to react, at 247 ms", "Forwards reacted 14 ms slower than goalkeepers"], no: ["Forwards reacted quickest", "Midfielders reacted faster than forwards"] },
   37: { yes: ["Bradford had the coldest January night at −0.3 °C", "The two towns on the coast were the mildest"], no: ["Whitby was the coldest town", "Towns nearer the sea had colder nights"] },
-  38: { yes: ["The revolt came more than 30 years after the Black Death", "Tyler was killed a month after the revolt broke out"], no: ["The Statute of Labourers came after the revolt", "The third poll tax came before the Black Death"] },
+  38: { yes: ["Tyler was killed a month after the revolt broke out"], rule: ["The revolt came more than 30 years after the Black Death"], no: ["The Statute of Labourers came after the revolt", "The third poll tax came before the Black Death"] },
   39: { yes: ["The right hand still hit more targets after practice", "The left hand gained 13 hits"], no: ["Practice helped the right hand more", "The left hand did better than the right after practice"] },
   40: { yes: ["Cai added 23 seconds to a plank in four weeks", "Only Dee held on for less time at week 4"], no: ["Everyone held a plank longer after four weeks", "Ben held the shortest plank"] },
   41: { yes: ["Compost held three times as much water as the sand mix", "The sand mix held less than 10% water"], no: ["Plain soil held the most water", "The sand mix held more water than plain soil"] },
   42: { yes: ["Over a quarter of Monday appointments were missed", "Thursday had the fewest missed appointments"], no: ["Friday had the highest share of missed appointments", "Half of Monday appointments were missed"] },
   43: { yes: ["Roots were shorter at 10 mg/l and gone at 100", "Low doses of copper barely changed root length"], no: ["Roots grew longer with more copper", "Roots stopped growing at 1 mg/l of copper"] },
-  44: { yes: ["Tea, Cake & Co sold fewer than half as many coffees as Café Nérò", "Bread & Butter came second with 268 coffees"], no: ["Bread & Butter sold the most coffees", "Tea, Cake & Co sold more than Bread & Butter"] },
+  44: { yes: ["Tea, Cake & Co sold less than half as many as Café Nérò", "Bread & Butter came second with 268 coffees"], no: ["Bread & Butter sold the most coffees", "Tea, Cake & Co sold more than Bread & Butter"] },
   45: { yes: ["An awning kept the pavement at 35.6 °C", "Tree shade was slightly cooler than an awning"], no: ["The awning was the coolest spot", "Full sun was cooler than tree shade"], away: ["The air was 28 °C in the sun and 26 °C under the tree"] },
   46: { yes: ["Portobello sold the least of the three shops", "Morningside sold £6,120"], no: ["Portobello sold more than Morningside", "Morningside had the highest sales"] },
   48: { yes: ["Riverside was the only ward where turnout fell", "Abbey's turnout rose by 7.7 points"], no: ["Turnout rose in all three wards", "Central's turnout rose most"] },
