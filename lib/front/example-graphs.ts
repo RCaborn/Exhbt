@@ -1,0 +1,111 @@
+import { demoExhbts } from "@/lib/exhbt";
+import type { PlotData, Recipe } from "@/lib/graphs/recipe";
+import { ESSAY_DATES, GALAXIES, PLANETS, SESSIONS, WINTER_DAYS } from "./example-data";
+
+/**
+ * The example's graphs, as the graph engine takes them: a recipe and its rows (decision 0046). The titles and the numbers
+ * in them are Alex's approved words, read from lib/exhbt.ts. The rows are lib/front/example-data.ts, all made up.
+ * components/front/ExampleGraph.tsx draws them.
+ */
+export type ExampleKey = "small-planets" | "power-demand" | "galaxy-distances" | "volunteer-rota";
+export type GraphKey = ExampleKey | "essay";
+
+/** The four projects, in the order the drawing shows them. */
+export const EXAMPLES: readonly ExampleKey[] = ["small-planets", "power-demand", "galaxy-distances", "volunteer-rota"];
+
+const docOf = (key: ExampleKey) => demoExhbts.find((e) => e.slug === key)!.doc;
+/** What a project found, in the words Alex approved: the last step of its flow. Its title on every public page. */
+export const foundTitle = (key: ExampleKey): string => docOf(key).flow.at(-1)!.step;
+/** The graph the site draws today, or none. The rota has none. */
+export const chartOf = (key: ExampleKey) => docOf(key).sections.find((s) => s.kind === "graph")?.chart;
+
+const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
+const recipe = (r: Partial<Recipe> & Pick<Recipe, "form" | "y" | "names" | "title">): Recipe => ({
+  v: 1, table: "T1", minis: [], facts: [], stated: [], from: { kind: "csv", file: "" }, origin: "person", misses: [], ...r,
+});
+
+type Drawn = { recipe: Recipe; rows: PlotData };
+const MAKE: Record<GraphKey, () => Drawn> = {
+  "small-planets": () => ({
+    recipe: recipe({
+      form: "cloud", x: "Noise", y: ["Size"], by: "Found", log: ["x", "y"], mark: "F1", strong: "Per-star filter only",
+      names: { Noise: "Star’s noise, parts per million", Size: "Size, Earths", Found: "Found by", row: "test planet" },
+      title: foundTitle("small-planets"),
+      facts: [{ id: "F1", kind: "count", table: "T1", cols: ["Found"], where: "Found = Per-star filter only", value: 720, text: "720", from: "all" }],
+      thin: { shown: PLANETS.size.length, of: PLANETS.of, how: "even" },
+    }),
+    rows: {
+      rows: PLANETS.size.length,
+      cols: [
+        { name: "Noise", type: "number", dp: 1, v: PLANETS.noise },
+        { name: "Size", type: "number", dp: 3, v: PLANETS.size },
+        { name: "Found", type: "group", levels: ["Both filters", "Per-star filter only", "Neither"], v: PLANETS.found },
+      ],
+    },
+  }),
+  "power-demand": () => ({
+    recipe: recipe({
+      form: "calendar", x: "Day", y: ["Error"], by: "Forecast", strong: "With heat-loss term",
+      names: { Day: "Day", Error: "Forecast error", Forecast: "Forecast", row: "forecast" },
+      title: foundTitle("power-demand"),
+    }),
+    rows: {
+      rows: WINTER_DAYS.heat.length * 2,
+      cols: [
+        { name: "Day", type: "date", v: [...WINTER_DAYS.calendar, ...WINTER_DAYS.heat].map((_, i) => day(WINTER_DAYS.from) + (i % WINTER_DAYS.heat.length)) },
+        { name: "Error", type: "number", unit: "%", dp: 2, v: [...WINTER_DAYS.calendar, ...WINTER_DAYS.heat] },
+        { name: "Forecast", type: "group", levels: ["Calendar-only model", "With heat-loss term"], v: [...WINTER_DAYS.calendar.map(() => 0), ...WINTER_DAYS.heat.map(() => 1)] },
+      ],
+    },
+  }),
+  "galaxy-distances": () => ({
+    recipe: recipe({
+      form: "cloud", x: "Redshift", y: ["Error"], by: "Method", strong: "Gradient boosting",
+      names: { Redshift: "Redshift", Error: "Error in redshift", Method: "Method", row: "estimate" },
+      title: foundTitle("galaxy-distances"),
+    }),
+    rows: {
+      rows: GALAXIES.redshift.length * 2,
+      cols: [
+        { name: "Redshift", type: "number", dp: 4, v: [...GALAXIES.redshift, ...GALAXIES.redshift] },
+        { name: "Error", type: "number", dp: 4, v: [...GALAXIES.template, ...GALAXIES.boosted] },
+        { name: "Method", type: "group", levels: ["Template fitting", "Gradient boosting"], v: [...GALAXIES.template.map(() => 0), ...GALAXIES.boosted.map(() => 1)] },
+      ],
+    },
+  }),
+  "volunteer-rota": () => ({
+    recipe: recipe({
+      form: "calendar", x: "Day", y: ["People"], by: "When", strong: "School holidays",
+      names: { Day: "Day", People: "People", When: "When", row: "session" },
+      title: foundTitle("volunteer-rota"),
+    }),
+    rows: {
+      rows: SESSIONS.people.length,
+      cols: [
+        { name: "Day", type: "date", v: SESSIONS.people.map((_, i) => day(SESSIONS.from) + Math.floor(i / 2) * 7 + (i % 2) * 3) },
+        { name: "People", type: "number", dp: 0, v: SESSIONS.people },
+        { name: "When", type: "group", levels: ["Term time", "School holidays"], v: SESSIONS.holiday },
+      ],
+    },
+  }),
+  essay: () => ({
+    recipe: recipe({ form: "dated", x: "Date", y: [], names: { Date: "Date", row: "date" }, title: "The fire, the commission and the election" }),
+    rows: {
+      rows: ESSAY_DATES.length,
+      cols: [
+        { name: "Date", type: "date", v: ESSAY_DATES.map((d) => day(d.day)) },
+        { name: "Event", type: "label", text: ESSAY_DATES.map((d) => d.what) },
+      ],
+    },
+  }),
+};
+
+const made = new Map<GraphKey, Drawn>();
+/** The recipe and rows of one graph, made once. */
+export function graphOf(key: GraphKey): Drawn {
+  const had = made.get(key);
+  if (had) return had;
+  const now = MAKE[key]();
+  made.set(key, now);
+  return now;
+}
