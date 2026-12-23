@@ -4,8 +4,9 @@ import { PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { FULL, fullFixture } from "./fixtures/portfolio-pages";
+import { atRest, pressInPlace } from "./page-editor";
 import { closePayments, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
-import { HOME, READY, call, countActions, expect, focusedPath, fresh, openEditor, setKind, settle, stateNow, test, valueAt, waitReady, waitSaved } from "./portfolio-editor";
+import { HOME, READY, call, countActions, expect, focusedPath, fresh, inWords, openEditor, saveState, setKind, settle, stateNow, test, typeIn, valueAt, waitReady, waitSaved } from "./portfolio-editor";
 
 // The portfolio editor's bar and everything it opens (brief G of docs/briefs/portfolio-first; decision
 // 0031, "The bar" and "What is edited where"): the chip, Look, See as a visitor, Job links, the menu and
@@ -162,6 +163,69 @@ test.describe("The bar", () => {
     await expect(sheet.getByRole("radio", { name: /Night/ })).toBeVisible();
     await sheet.getByRole("radio", { name: /Night/ }).check();
     await expect.poll(() => valueAt(page, "arrangement.themeId")).toBe("night");
+  });
+
+  /** What doesn't fit: a page that scrolls sideways, and a part of the bar cut short, over the one before it or past the window's edge. */
+  const misfits = (page: Page) =>
+    bar(page).evaluate((el) => {
+      const out = document.documentElement.scrollWidth > window.innerWidth ? [`the page is ${document.documentElement.scrollWidth} wide`] : [];
+      let edge = 0;
+      for (const part of el.querySelectorAll<HTMLElement>(".pe-bar-heading, [data-chip], .pe-save-words, .pe-bar-end button:not([popover] *)")) {
+        const box = part.getBoundingClientRect();
+        const name = part.getAttribute("aria-label") ?? part.innerText;
+        if (box.left < edge - 1) out.push(`${name} is over the part before it`);
+        if (box.right > window.innerWidth) out.push(`${name} is past the edge`);
+        if (box.height > 36) out.push(`${name} is ${box.height} tall`);
+        // The label's own box gives its moving arrow 4px (decision 0043).
+        for (const n of part.matches("button") ? part.querySelectorAll("*") : []) if (n.scrollWidth > n.clientWidth + 4 && getComputedStyle(n).overflowX !== "visible" && !n.matches(".pe-undo-for")) out.push(`${name} is cut short`);
+        edge = Math.max(edge, box.right);
+      }
+      return out;
+    });
+
+  test("from an iPad held upright to a laptop nothing in the row is cut short, with an address or without one, and once there is something to undo", async ({ page }) => {
+    const fits = async (who: string) => {
+      for (const width of [768, 820, 1024, 1071, 1072, 1133, 1279, 1280]) {
+        await page.setViewportSize({ width, height: 1000 });
+        // From 67rem these four are words. Under it each is its icon, with the same name.
+        const words = width >= 1072;
+        for (const name of ["Look", "See as a visitor", "Job links"]) await expect(toolbar(page).getByRole("button", { name, exact: true })).toHaveText(words ? new RegExp(name) : "");
+        await expect(toolbar(page).getByRole("button", { name: /^Undo/ })).toHaveText(words ? /Undo/ : "");
+        await expect.poll(() => misfits(page), { message: `${who} at ${width}` }).toEqual([]);
+      }
+    };
+    await newPerson(page, "bar-fits", "premium");
+    await fits("no address");
+    await openEditor(page, fresh(FULL, "bar-fits"));
+    await fits("an address");
+    await toolbar(page).getByRole("button", { name: "Look", exact: true }).click();
+    await page.getByRole("radio", { name: /Night/ }).check();
+    await page.keyboard.press("Escape");
+    await expect(toolbar(page).getByRole("button", { name: /^Undo: / })).toBeVisible();
+    await fits("something to undo");
+  });
+
+  test("on an iPad held upright an icon's tooltip names it, and what it opens closes back to it", async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await openEditor(page, fresh(FULL, "bar-icons"));
+    const look = toolbar(page).getByRole("button", { name: "Look", exact: true });
+    await look.hover();
+    await expect(page.getByRole("tooltip").filter({ hasText: "Look" })).toBeVisible();
+    await look.click();
+    await expect(page.getByRole("dialog", { name: "Your look" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(look).toBeFocused();
+  });
+
+  test("a save that fails keeps every button whole: only its words are cut short, and Retry is there", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "bar-failed"), { query: "?save=fail" });
+    await typeIn(page, "profile.headline", "Words the server refused");
+    await expect(saveState(page)).toContainText("Not saved.");
+    for (const width of [768, 1024, 1072]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect(saveState(page).getByRole("button", { name: "Retry" })).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => misfits(page), { message: `at ${width}` }).toEqual([]);
+    }
   });
 
   test("See as a visitor turns the visitor's view on and off", async ({ page }) => {
@@ -1022,17 +1086,152 @@ test.describe("Job links and Team", () => {
   });
 });
 
+/** The glass on the first match of `sel` as drawn: its blur ("none" when it is flat), its ground and its words' colour. */
+const glassOf = (page: Page, sel: string, pseudo: "::before" | null = null) =>
+  page.locator(sel).first().evaluate((el, pseudo) => {
+    const s = getComputedStyle(el, pseudo);
+    return { blur: s.getPropertyValue("backdrop-filter") || s.getPropertyValue("-webkit-backdrop-filter"), ground: s.backgroundColor, words: s.color };
+  }, pseudo);
+
+test.describe("Glass on what floats (decision 0043)", () => {
+  test("the bar is glass with the page under it, and the photo's button and a toolbar go flat as they reach it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openEditor(page, fresh(FULL, "glass"));
+    expect((await glassOf(page, BAR, "::before")).blur).toContain("blur(");
+    expect((await glassOf(page, BAR)).blur, "the bar itself, round its menus").toBe("none");
+    // The main button inside the glass is a tint, never glass on glass.
+    expect((await glassOf(page, `${BAR} .glass-mint`)).blur).toBe("none");
+    const photo = ".pe-photo-button .astryx-button";
+    const tools = `${READY} [data-section-frame="work"] > [data-pe-tools]`;
+    // The toolbar is a pill, so its glass is behind it while it is glass; flat, its ground is its own.
+    for (const [sel, pseudo] of [[photo, null], [tools, "::before"]] as const) {
+      expect((await glassOf(page, sel, pseudo)).blur, `${sel} on the page`).toContain("blur(");
+      // Half under the bar, then wholly behind it: one jump of the page each time.
+      for (const top of [40, 2]) {
+        await page.locator(sel).first().evaluate((el, top) => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: "instant" }), top);
+        await expect.poll(async () => (await glassOf(page, sel, pseudo)).blur, `${sel} at ${top}px`).toBe("none");
+        expect((await glassOf(page, sel)).ground, `${sel} at ${top}px is solid`).toMatch(/^rgb\(/);
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+        await expect.poll(async () => (await glassOf(page, sel, pseudo)).blur, `${sel} back on the page`).toContain("blur(");
+      }
+    }
+  });
+
+  test("the glass that runs on past a section's tools never makes the page scroll sideways", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "glass-wide"));
+    for (const width of [1024, 1152, 1280, 1366, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await settle(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `at ${width}`).toBe(0);
+    }
+  });
+
+  test("a keyboard going back up the page never lands behind the bar, and the bar's menus open clear of it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 600 });
+    await openEditor(page, fresh(FULL, "glass-walk"));
+    await page.locator(`${READY} [data-section-frame] button`).last().focus();
+    let reached = 0;
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press("Shift+Tab");
+      // Safari scrolls to what has the focus a moment after it moves.
+      await settle(page);
+      const at = await page.evaluate((bar) => {
+        const el = document.activeElement!;
+        const top = document.querySelector(bar)!;
+        if (el === document.body || top.contains(el) || el.closest(".site-nav")) return null;
+        const r = el.getBoundingClientRect();
+        return { what: el.getAttribute("aria-label") ?? el.textContent, under: r.width > 1 && r.bottom > 0 && r.top < top.getBoundingClientRect().bottom };
+      }, BAR);
+      if (at) reached++;
+      expect(at?.under ?? false, `Shift+Tab ${i + 1}: ${at?.what}`).toBe(false);
+    }
+    expect(reached).toBeGreaterThan(20);
+    const foot = await page.locator(BAR).evaluate((el) => el.getBoundingClientRect().bottom);
+    for (const [name, sel] of [["look", "[data-look-menu]"], ["job-links", "[data-job-links-menu]"]] as const) {
+      await call(page, "open", name);
+      await expect(page.locator(sel)).toBeVisible();
+      await atRest(page);
+      expect(await page.locator(sel).evaluate((el) => (el.closest("[popover]") ?? el).getBoundingClientRect().top), name).toBeGreaterThanOrEqual(foot);
+      await call(page, "close");
+      await expect(page.locator(sel)).toBeHidden();
+    }
+    // The bar's own controls are always in view, so a press on one leaves the page where it is, there and back.
+    await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
+    await pressInPlace(page, page.locator(BAR).getByRole("button", { name: "Job links" }));
+    await expect(page.locator("[data-job-links-menu]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-job-links-menu]")).toBeHidden();
+    await settle(page);
+    expect(await page.evaluate(() => window.scrollY)).toBe(700);
+  });
+
+  test("on Night the tools and a tile's menu are the look's dark glass with white words, and a tooltip stays ink", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openEditor(page, fresh(FULL, "glass-night"));
+    await call(page, "setAt", "arrangement.themeId", "night");
+    // The app's own white bar is nearly solid over it, or it would come out grey.
+    await expect.poll(async () => (await glassOf(page, BAR, "::before")).ground).toBe("rgba(255, 255, 255, 0.96)");
+    const section = page.locator(`${READY} [data-section-frame="work"]`);
+    const tools = section.locator(":scope > [data-pe-tools]");
+    await expect.poll(async () => (await glassOf(page, `${READY} [data-section-frame="work"] > [data-pe-tools]`)).words).toBe("rgb(255, 255, 255)");
+    await section.scrollIntoViewIfNeeded();
+    await section.hover({ position: { x: 40, y: 60 } });
+    await tools.locator('[data-act="down"]').hover();
+    const tip = tools.locator(".astryx-tooltip:popover-open");
+    await expect(tip).toHaveCSS("background-color", "rgb(14, 15, 18)");
+    await expect(tip).toHaveCSS("color", "rgb(255, 255, 255)");
+    const tile = section.locator("[data-tile-frame]").first();
+    await tile.scrollIntoViewIfNeeded();
+    await tile.hover();
+    await tile.locator('[data-act="more"]').click();
+    const menu = page.locator(".astryx-dropdown-menu").filter({ visible: true });
+    await expect(menu).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(menu).toHaveCSS("backdrop-filter", /blur\(/);
+  });
+
+  test("a sheet's head is glass and stays while its form goes under it, and a control with the focus is never behind it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 380 });
+    await openEditor(page, fresh(FULL, "glass-sheet"));
+    await call(page, "open", "address");
+    const sheet = '[data-sheet="address"]';
+    const head = page.locator(`${sheet} .pe-sheet-head`);
+    await expect(head).toBeVisible();
+    // Where it stands is read once it has slid in.
+    await atRest(page);
+    expect((await glassOf(page, `${sheet} .pe-sheet-head`, "::before")).blur).toContain("blur(");
+    expect((await glassOf(page, `${sheet} .pe-sheet-form`)).blur, "the form lies on solid ground").toBe("none");
+    const at = (await head.boundingBox())!;
+    await page.locator(`${sheet} .pe-sheet-scroll`).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    expect(await head.boundingBox()).toEqual(at);
+    expect((await page.locator(`${sheet} .pe-sheet-form`).boundingBox())!.y, "the form is under the head").toBeLessThan(at.y);
+    const hidden = await page.locator(`${sheet} .pe-sheet-form`).evaluate(async (form, foot) => {
+      const out: string[] = [];
+      for (const el of [...form.querySelectorAll<HTMLElement>("a[href], button, input")].reverse()) {
+        el.focus();
+        // Safari scrolls to what has the focus a moment after it moves.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        if (document.activeElement === el && el.getBoundingClientRect().top < foot) out.push(el.getAttribute("aria-label") ?? el.textContent ?? el.tagName);
+      }
+      return out;
+    }, at.y + at.height);
+    expect(hidden).toEqual([]);
+  });
+});
+
 test.describe("Accessibility", () => {
   test("axe finds nothing with the strip, and with each menu and sheet open", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await newPerson(page, "axe", "premium");
     const check = async (where: string, topLayer?: string) => {
+      // Once it has come to rest: axe reads a sheet's words and the ground under them at different moments, so in one still
+      // sliding in it measures the words against the page behind it.
+      await atRest(page);
       const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
       // axe (4.14) does not know the top layer: it stacks a popover by its place in the markup, so a popover
       // drawn over the site's dark footer (Your links, under Get in touch) is measured against the footer.
       // There the contrast is measured here instead, against the popover's own surface, to the same 4.5:1.
       const { violations } = await (topLayer ? axe.disableRules(["color-contrast"]) : axe).analyze();
-      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), where).toEqual([]);
+      expect(inWords(violations), where).toEqual([]);
       if (topLayer) expect(await lowContrast(page, topLayer), `${where}: contrast on its own surface`).toEqual([]);
     };
     await expect(page.locator('[data-first-run="wide"]')).toBeVisible();

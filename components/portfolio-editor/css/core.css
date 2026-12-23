@@ -15,7 +15,8 @@
 
   /* ---------- App chrome ---------- */
   /* The bar's frame: stuck to the top of the window while the page scrolls under it. The Toolbar inside
-     it is Astryx's; this only places it. */
+     it is Astryx's; this only places it. Its ground is glass (EditorBar.tsx; decision 0043), on ::before,
+     because its menus are its children. */
   .pe-bar {
     position: sticky;
     top: 0;
@@ -26,14 +27,25 @@
     height: var(--xe-topbar-h);
     /* The whole width of the window, as the exhbt editor's bar is, a gutter in from each edge. */
     padding-inline: var(--spacing-4);
-    border-bottom: 1px solid var(--color-border);
-    background: var(--color-background-surface);
-    color: var(--color-text-primary);
   }
   @media (width < 48rem) {
     .pe-bar {
       padding-inline: var(--spacing-2);
     }
+  }
+  /* What the keyboard reaches never comes to rest under the bar: its height and a little more. */
+  :root:has(.pe-bar) {
+    scroll-padding-top: calc(3.5rem + var(--spacing-2));
+  }
+  /* What its buttons open starts clear of the bar's foot, so glass never lies on glass, and a long one scrolls inside
+     itself: the room is the window's, less the bar and what is over it at the top of the page. */
+  .pe-bar [data-astryx-layer-root]:has(> .astryx-popover) {
+    margin-block-start: var(--spacing-4);
+  }
+  .pe-bar .astryx-popover:has(.pe-look, [data-job-links-menu]) {
+    max-height: max(18rem, calc(100dvh - 14rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .pe-bar > * {
     flex: 1 1 auto;
@@ -57,9 +69,11 @@
   .pe-save-words {
     overflow: hidden;
     text-overflow: ellipsis;
+    /* Said here too: the kit's Text sets its own. */
+    white-space: nowrap;
     max-width: 22rem;
   }
-  /* What Undo would undo, after its word: cut short before it crowds the bar, whole in the button's name. */
+  /* What Undo would undo, after its word from 80rem: cut short before it crowds the bar, whole in the button's name. */
   .pe-undo-for {
     display: inline-block;
     max-width: 11rem;
@@ -67,6 +81,11 @@
     text-overflow: ellipsis;
     vertical-align: bottom;
     white-space: nowrap;
+  }
+  @media (width < 80rem) {
+    .pe-undo-for {
+      display: none;
+    }
   }
   [data-editor="portfolio"] [aria-disabled="true"].pe-undo {
     opacity: 0.55;

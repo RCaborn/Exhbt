@@ -233,7 +233,15 @@ export function IntroPicker({ picker, canClear, onPick }: { picker: IntroPickerS
             )}
           </Text>
           <span data-aim-change>
-            <Button size="sm" label={INTRO.changeName} onClick={picker.change}>
+            {/* Safari gives a pressed button no focus, so it takes it: once it has gone, the field is given it (above). */}
+            <Button
+              size="sm"
+              label={INTRO.changeName}
+              onClick={(e) => {
+                (e.currentTarget as HTMLElement).focus({ preventScroll: true });
+                picker.change();
+              }}
+            >
               {INTRO.change}
             </Button>
           </span>

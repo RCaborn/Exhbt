@@ -6,12 +6,14 @@ import { Button as AstryxButton } from "@astryxdesign/core/Button";
  * - secondary: white with an ink edge.
  * - ink: for mint and wash bands, where mint would disappear.
  * - danger: destructive actions.
+ * - ghost: a bare label on glass: an editor's bar and its menus, and a choice in a dock beside the chosen one in ink
+ *   (components/home/Dock.tsx).
  * With `href` it renders a link (a Next.js link, through the LinkProvider in app/providers.tsx).
  *
  * `children` is what shows (text, with an icon if wanted). `label` is the accessible name and
  * is only needed when it should differ from the visible text, or when children isn't plain text.
  */
-type Variant = "primary" | "secondary" | "ink" | "danger";
+type Variant = "primary" | "secondary" | "ink" | "danger" | "ghost";
 type Size = "sm" | "md" | "lg" | "xl";
 
 const SIZE: Record<Size, { size: "sm" | "md" | "lg"; className: string }> = {

@@ -9,6 +9,7 @@ import type { ItemAs } from "@/lib/exhbt/layouts";
 import { useBoard } from "./drag";
 import { mainColumn } from "./drag/engine";
 import { MoreActions } from "./draft-tools";
+import { useFlatUnderBar } from "./under";
 import { focusNowhere } from "./focus";
 import { useFrame } from "./Frame";
 import { labelOf } from "./labels";
@@ -691,6 +692,7 @@ export function Toolbar() {
     openNow.current = open;
   }, [open]);
   usePlace(ref);
+  useFlatUnderBar(ref);
   useRoving(ref);
   useEffect(() => {
     if (!open) return;
@@ -734,7 +736,8 @@ export function Toolbar() {
   return (
     <div
       ref={ref}
-      className="xe-tools"
+      // One pill of glass in the look's colour, with bare buttons on it (decision 0043). The compact form's open card is solid.
+      className={open ? "xe-tools" : "xe-tools glass-clear glass-look glass-many glass-behind glass-pill"}
       data-edit-only
       role="toolbar"
       aria-label={`${label}: tools`}
@@ -779,7 +782,7 @@ export function Toolbar() {
       ))}
       {block && (
         <span className="xe-more" data-tool="more">
-          <MoreActions block={block} />
+          <MoreActions block={block} look bare />
         </span>
       )}
       {/* Every section can be taken off in every layout, the flowchart too (decision 0032): the "+" and the tray offer it back. */}

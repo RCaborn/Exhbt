@@ -20,7 +20,7 @@ export function CopyLink({ href, label = "Copy link", size = "md" }: { href: str
   return (
     <span className="inline-flex items-center gap-2">
       <Button size={size} onClick={copy} label={label}>
-        {done ? <Check aria-hidden size={15} strokeWidth={2.25} /> : <Copy aria-hidden size={15} strokeWidth={2.25} />}
+        {done ? <Check aria-hidden size={15} strokeWidth={2.25} className="tick-drawn" /> : <Copy aria-hidden size={15} strokeWidth={2.25} />}
         {label}
       </Button>
       <span role="status" className="sr-only">

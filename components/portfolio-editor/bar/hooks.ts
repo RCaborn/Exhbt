@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useSyncExternalStore, type MouseEvent } from "react";
+import { useRef, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { useNarrow } from "@/components/exhbt-editor/topbar/Popover";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi, type PortfolioSheet } from "../runtime";
 import { takeFocus } from "../runtime-core";
@@ -8,21 +8,28 @@ import { useLive } from "../ui/SaveStatus";
 
 export { useNarrow };
 
-const COARSE = "(pointer: coarse)";
-const subscribeCoarse = (fn: () => void) => {
-  const m = window.matchMedia(COARSE);
-  m.addEventListener("change", fn);
-  return () => m.removeEventListener("change", fn);
-};
+/** Whether a media query matches, followed as the window changes. False on the server. */
+function media(query: string): () => boolean {
+  const subscribe = (fn: () => void) => {
+    const m = window.matchMedia(query);
+    m.addEventListener("change", fn);
+    return () => m.removeEventListener("change", fn);
+  };
+  const now = () => window.matchMedia(query).matches;
+  return () => useSyncExternalStore(subscribe, now, () => false);
+}
 
 /** A finger is the pointer: every control of the bar is then 44px (Astryx's md), not 36px. */
-export function useCoarse(): boolean {
-  return useSyncExternalStore(
-    subscribeCoarse,
-    () => window.matchMedia(COARSE).matches,
-    () => false,
-  );
-}
+export const useCoarse = media("(pointer: coarse)");
+
+/**
+ * From 48rem to 67rem, as an iPad held upright is: the row has room for its buttons' icons but not for their words as
+ * well, so Look, Undo, See as a visitor and Job links are icons there, named by their tooltips (`iconAlone`).
+ */
+export const useSnug = media("(min-width: 48rem) and (max-width: 66.99rem)");
+
+/** What makes a button of the bar its icon alone. Its `label` is still its name; the tooltip shows it to a mouse and to the keyboard. */
+export const iconAlone = (icon: ReactNode, label: string): object => ({ isIconOnly: true, icon, tooltip: label });
 
 /** The size the bar's controls take: Astryx's sm under a mouse, md (44px) under a finger. */
 export function useBarSize(): "sm" | "md" {

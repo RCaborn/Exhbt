@@ -26,6 +26,9 @@ const KEEP_MS = 400;
  * `footer` for a sheet's own actions, pinned while its contents scroll. `when` for a name that several
  * parts on the page share: every section and tile draws a sheet named "item", and only the one whose
  * More was pressed is to open. App chrome, in the app's own style: nothing here is hand-built.
+ *
+ * The sheet itself is solid. Its head and its foot are glass (decision 0043) and stay put at the ends of the one part
+ * that scrolls, so the form passes under them (css/bar.css, .pe-sheet-scroll).
  */
 export function Sheet({
   name,
@@ -73,9 +76,13 @@ export function Sheet({
   return (
     <Drawer ref={dialog} isOpen={open} onOpenChange={onOpenChange} label={title} purpose={purpose} width={width} experimental={{ isFullWidthOnMobile: true }} data-sheet={name}>
       <Layout
-        header={<DrawerHeader title={title} subtitle={subtitle} onOpenChange={onOpenChange} />}
-        content={<LayoutContent>{drawn && children}</LayoutContent>}
-        footer={drawn && footer ? <LayoutFooter>{footer}</LayoutFooter> : undefined}
+        content={
+          <LayoutContent padding={0} className="pe-sheet-scroll">
+            <DrawerHeader className="pe-sheet-head glass-bar glass-behind glass-top" title={title} subtitle={subtitle} onOpenChange={onOpenChange} />
+            <div className="pe-sheet-form">{drawn && children}</div>
+            {drawn && footer ? <LayoutFooter className="pe-sheet-foot glass-bar glass-behind glass-foot">{footer}</LayoutFooter> : null}
+          </LayoutContent>
+        }
       />
     </Drawer>
   );

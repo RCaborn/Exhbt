@@ -9,6 +9,7 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { EyeOff, GripVertical, MoreHorizontal, Star } from "lucide-react";
 import { usePhone } from "@/components/exhbt-editor/phone/usePhone";
 import type { HomeTileSlot } from "@/components/portfolio/home-ctx";
+import { pageGlass, useUnderBar } from "../bar/under";
 import { useGoTo } from "../leaving";
 import { ItemMore, type ItemAction } from "../phone/ItemMore";
 import { usePortfolioApi } from "../runtime";
@@ -37,9 +38,12 @@ export function TileFrame(props: HomeTileSlot & { children: ReactNode }): ReactN
   return props.where === "band" ? <BandTile {...props} /> : <WorkTile {...props} />;
 }
 
-function DraftChip(): ReactNode {
+/** `band`: in the coloured band the chip is glass; over a card's edge it lies on the page's own ground, and is solid. */
+function DraftChip({ band = false }: { band?: boolean }): ReactNode {
+  const chip = useRef<HTMLSpanElement>(null);
+  const under = useUnderBar(chip);
   return (
-    <span className="pe-chip" data-pe-chip="draft" title={W.draftTip}>
+    <span ref={chip} className={band ? `pe-chip ${pageGlass("glass-bar", under)}` : "pe-chip"} data-pe-chip="draft" title={W.draftTip}>
       {W.draft}
     </span>
   );
@@ -52,7 +56,7 @@ function BandTile({ id, children }: HomeTileSlot & { children: ReactNode }): Rea
     <div className="pe-tile pe-tile-band" data-tile-frame={id}>
       {children}
       <Link href={`/exhbts/${id}/edit`} className="pe-open" aria-label={W.open(title)} data-pe-open />
-      {!arranged.live(id) && <DraftChip />}
+      {!arranged.live(id) && <DraftChip band />}
     </div>
   );
 }
@@ -164,6 +168,7 @@ function WorkTile({ id, where, index, count, children }: HomeTileSlot & { childr
             <IconButton data-act="hide" variant="ghost" label={W.hide(title)} tooltip={W.hideTip} onClick={hide} icon={<EyeOff aria-hidden size={16} strokeWidth={2} />} />
             {grip}
             <DropdownMenu
+              className="glass-look"
               hasChevron={false}
               alignment="end"
               items={[
