@@ -15,12 +15,12 @@ export function unitWords(s: string): string | undefined {
   const t = squash(s).replace(/^(?:all |figures |values |given |shown |measured )*(?:are )?in\s+/i, "").replace(/[.;:]$/, "").trim(); if (!t || t.length > 60) return undefined;
   if (/^(?:%|per ?cent(?:age)?|percentages?)(?:\s+(?:of|who|that|with|in|for)\b.*)?$/i.test(t)) return "%";
   const big = /^(?:£\s?|pounds? )(?:in )?(m(?:illions?)?|bn|billions?|k|thousands?|'?000s?)$/i.exec(t) ?? /^(thousands|millions|billions) of pounds$/i.exec(t); if (big) return normaliseUnit(`£${big[1]!.toLowerCase()}`);
-  const word = ({ millimetres: "mm", centimetres: "cm", metres: "m", kilometres: "km", grams: "g", kilograms: "kg", kilos: "kg", seconds: "s", minutes: "min", hours: "h", milliseconds: "ms", decibels: "dB", pounds: "£", litres: "l", millilitres: "ml", newtons: "N", volts: "V", pence: "p" } as Record<string, string>)[t.toLowerCase()]; if (word) return word;
+  const word = ({ millimetres: "mm", centimetres: "cm", metres: "m", kilometres: "km", grams: "g", kilograms: "kg", kilos: "kg", seconds: "s", minutes: "min", hours: "h", milliseconds: "ms", decibels: "dB", pounds: "£", litres: "l", millilitres: "ml", weeks: "weeks", days: "days", months: "months", years: "years", newtons: "N", volts: "V", pence: "p" } as Record<string, string>)[t.toLowerCase()]; if (word) return word;
   return !/\s/.test(t) && isUnit(t) && (t.length > 1 || /[%£$€°]/.test(t) || /^in\s/i.test(s.trim())) ? normaliseUnit(t) : undefined;
 }
 /** The unit a caption ends with or holds in brackets, and the caption without it, its number, or what it is by. */
 export function captionUnit(caption?: string): { unit?: string; name: string } {
-  let s = squash(caption ?? "").replace(PLACE, "").replace(/\.$/, ""), unit: string | undefined;
+  let s = squash(caption ?? "").replace(PLACE, "").replace(/\.$/, "").replace(/[,;]?\s+(?:mean|average|median)s?(?:\s*(?:\((?:SD|SE|SEM|IQR|range|95% CI)\)|(?:±|\+\/-)\s*(?:SD|SE|SEM)))?$/i, ""), unit: string | undefined;
   for (const m of [...s.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)]) { const u = unitWords(m[1] ?? m[2] ?? ""); if (u) { unit = u; s = squash(s.replace(m[0], " ")); break; } }
   if (!unit) { const at = Math.max(s.lastIndexOf(","), s.lastIndexOf(";"), s.lastIndexOf(":")), u = at > 0 ? unitWords(s.slice(at + 1)) : undefined; if (u) { unit = u; s = s.slice(0, at); } }
   if (!unit) { const m = /^(.*\S)\s+(in\s+\S+(?: of \S+)?)$/i.exec(s), u = m ? unitWords(m[2]!) : undefined; if (u) { unit = u; s = m![1]!; } }

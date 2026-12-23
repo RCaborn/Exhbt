@@ -180,13 +180,13 @@ export const nullWords = (t: string) => NULL.test(t) || /\b(no|little|hardly any
 /* ---------------- aims ---------------- */
 
 const LEAST = "(?:smallest|least|minimum) (?:\\w+ )?(?:change|difference|gap|effect|improvement|gain|shift)|tolerance";
-const AIM = new RegExp(`\\b(${LEAST}|design strength|target|limit|threshold|goal|pass mark|accepted|standard of|benchmark|minimum of|maximum of|at least|recommended)\\b`, "i");
+const AIM = new RegExp(`\\b(${LEAST}|design strength|target|limit|threshold|goal|pass mark|accepted|standard of|benchmark|guidelines?|minimum of|maximum of|at least|recommended)\\b`, "i");
 /** A limit on how much a thing changes. It has a size and no side, and it only belongs on a graph of changes. */
 export const isLeast = (s: Said) => s.where.some((w) => new RegExp(`\\b(?:${LEAST})\\b[^.;]{0,40}?${s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(w.text));
 /** A number the work is measured against: "a 28 day cube strength of 40 N/mm²", "the accepted 9.81". */
 export const isAim = (s: Said) => !!s.unit && s.unit !== "points" && s.unit !== "%" && aimed(s);
 /** The write-up says outright that this is the limit: "a target of 95%", "the 5% limit", "the limit is 6 m". A percentage, or a figure as small as 6, needs that said of it. */
-export const namedAim = (s: Said) => { const n = s.text.replace(/^[£$€]/, "").replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), w = "(?:target|limit|threshold|goal|pass mark|benchmark|standard|maximum|minimum)"; return s.where.some((q) => new RegExp(`\\b${w}\\b(?: \\w+){0,3} [£$€]?(?<![\\d.])${n}(?!\\d|[.,]\\d)|(?<![\\d.])${n} ?(?:%|per ?cent|[^\\s\\d,.;]{1,6}) (?:\\w+ )?${w}\\b`, "i").test(q.text)); };
+export const namedAim = (s: Said) => { const n = s.text.replace(/^[£$€]/, "").replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), w = "(?:target|limit|threshold|goal|pass mark|benchmark|guideline|standard|maximum|minimum)"; return s.where.some((q) => new RegExp(`\\b${w}\\b(?: \\w+){0,3} [£$€]?(?<![\\d.])${n}(?!\\d|[.,]\\d)|(?<![\\d.])${n} ?(?:%|per ?cent|[^\\s\\d,.;]{1,6}) (?:\\w+ )?${w}\\b`, "i").test(q.text)); };
 /** The same for a scale with no unit, "the safe limit of pH 4.6": only when the column's own name stands before the number. */
 export const isAimOf = (s: Said, col: string, unit?: string) => (unit === "%" ? s.unit === "%" && s.of === undefined && namedAim(s) && aimed(s) : unit ? s.unit === unit && isAim(s) : !s.unit && s.figs > 0 && s.where.some((w) => new RegExp(`\\b${col.replace(/[^\w ]/g, ".")}\\s+(?:of\\s+)?${s.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d.]*\\d)`, "i").test(w.text)) && aimed(s));
 /** "28 kN the design asks for", "the standard allows 40 dB": a level set by something that isn't called a target. */

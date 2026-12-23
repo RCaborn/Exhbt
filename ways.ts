@@ -12,12 +12,12 @@ const WORDS: Word[] = [
   ["sound", /\b(?:quieter|quietened|quietens|hushed|softer|less noisy|calmer)\b/gi, -1], ["sound", /\b(?:louder|noisier)\b/gi, 1],
   ["reach", /\b(?:nearer|closer|shorter|shallower|lower)\b/gi, -1], ["reach", /\b(?:further|farther|longer|deeper|higher|taller)\b/gi, 1],
   ["light", /\b(?:dimmer|darker|gloomier)\b/gi, -1], ["light", /\b(?:brighter|lighter)\b/gi, 1],
-  ["wet", /\b(?:drier|dryer)\b/gi, -1], ["wet", /\b(?:wetter|damper|rainier|soggier|more humid)\b/gi, 1],
+  ["wet", /\b(?:drier|dryer|dr(?:ied|ies) (?:out|up|off))\b/gi, -1], ["wet", /\b(?:wetter|damper|rainier|soggier|more humid)\b/gi, 1],
   ["age", /\b(?:younger|newer)\b/gi, -1], ["age", /\bolder\b/gi, 1],
   ["size", /\b(?:smaller|lighter|thinner|narrower|finer)\b/gi, -1], ["size", /\b(?:bigger|larger|heavier|thicker|wider|coarser)\b/gi, 1],
 ];
 const UNIT: [Kind, RegExp][] = [["time", /^(?:ms|s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|weeks?|months?)$/i], ["cost", /^(?:[£$€]|p|pence|gbp|usd|eur|[£$€].*)$/i], ["heat", /^(?:°\s?[cf]|deg c|k)$/i], ["force", /^(?:k?n|k?pa|mpa|n\/mm²|kgf|psi)$/i], ["sound", /^db/i], ["reach", /^(?:mm|cm|m|km|miles?|ft|yards?)$/i], ["light", /^(?:lux|lx|lumens?|lm)$/i], ["size", /^(?:g|kg|t|mg|ml|l)$/i]];
-const NAME: [Kind, RegExp][] = [["heat", /temp|warmth|\bheat\b/i], ["cost", /\b(?:cost|price|fare|rent|fee|bill|spend)/i], ["sound", /noise|loud|sound level|decibel/i], ["time", /\b(?:time|duration|wait|delay|minutes|seconds|hours|days|weeks)\b/i], ["wet", /\brain|humid|moisture|damp/i], ["light", /\bbright|\blight level|\blux\b/i], ["age", /\bage\b|\bold\b/i], ["force", /\b(?:force|firm|hardness|stiff|pull|push|grip|tension|torque)/i], ["reach", /\b(?:distance|depth|height|length|reach|range|throw|jump)\b/i], ["size", /\b(?:weight|mass|size|width|thick)/i]];
+const NAME: [Kind, RegExp][] = [["heat", /temp|warmth|\bheat\b/i], ["cost", /\b(?:cost|price|fare|rent|fee|bill|spend)/i], ["sound", /noise|loud|sound level|decibel/i], ["time", /\b(?:time|duration|wait|delay|minutes|seconds|hours|days|weeks)\b/i], ["wet", /\brain|humid|moisture|damp|\brh\b/i], ["light", /\bbright|\blight level|\blux\b/i], ["age", /\bage\b|\bold\b/i], ["force", /\b(?:force|firm|hardness|stiff|pull|push|grip|tension|torque)/i], ["reach", /\b(?:distance|depth|height|length|reach|range|throw|jump)\b/i], ["size", /\b(?:weight|mass|size|width|thick)/i]];
 /** What a column measures: by its unit first, then by a word in its name. */
 export function kindOf(unit?: string, name = ""): Kind | null {
   const u = (unit ?? "").trim(), n = name.replace(/_/g, " ");

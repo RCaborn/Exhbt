@@ -63,6 +63,9 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   if (slash && isUnit(slash[2]!)) return { unit: normaliseUnit(slash[2]!), short: slash[1]! };
   const under = /^(.*[^_])_([A-Za-zµ%£]+[23]?)$/.exec(n);
   if (under && isUnit(under[2]!)) return { unit: normaliseUnit(under[2]!), short: under[1]! };
+  // "level_db", "temp_c": the unit in small letters, as a logger writes it.
+  const low = under && ({ db: "dB", hz: "Hz", khz: "kHz", mmhg: "mmHg", kwh: "kWh", kw: "kW", mpa: "MPa", ...(/temp/i.test(under[1]!) ? { c: "°C", degc: "°C", f: "°F" } : {}) } as Record<string, string>)[under[2]!.toLowerCase()];
+  if (low) return { unit: low, short: under![1]! };
   const bare = n.replace(/\([^)]*\)/g, " ");
   const words = squash(bare).split(" ");
   for (let i = words.length - 1; i >= 1; i--) {
@@ -78,7 +81,7 @@ export function headingUnit(name: string): { unit?: string; short: string } {
 
 /** A heading as a reader would say it: no unit, no underscores, no brackets, unless they say the numbers are in thousands. */
 export function plainName(name: string): string {
-  const s = squash(headingUnit(name).short.replace(/_/g, " ").replace(/\((?!\s*(?:in )?(?:hundreds|thousands?|millions?|billions?|'?000s?|k|bn)\s*\))[^)]*\)/gi, " ").replace(/\s*\/\s*/g, " "));
+  const s = squash(headingUnit(name).short.replace(/_/g, " ").replace(/\((?!\s*(?:in )?(?:hundreds|thousands?|millions?|billions?|'?000s?|k|bn)\s*\))[^)]*\)/gi, " ").replace(/(?<!\d)\s*\/\s*|\s*\/\s*(?!\d)/g, " "));
   return s || squash(name);
 }
 

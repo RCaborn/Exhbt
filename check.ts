@@ -16,7 +16,9 @@ import { causes, claim, moves, stems, unmoved } from "./claims";
 import { countsItself } from "./placed";
 import { along, counted, typedCells } from "./beside";
 import { has, type Col, type Table } from "./table";
-import { canBeRow } from "./reader";
+import { canBeRow, single } from "./reader";
+import { whenOf } from "./when";
+import { fewClaims } from "./ends";
 import { countsFor } from "./asked";
 
 /**
@@ -281,8 +283,10 @@ function standsFor(m: Settled, t: Table, v: View, f: F): { why: string; f?: F } 
 const LINK = /https?:|www\.|\b[\w.-]+@[\w-]+\.\w|<\/?\w|\]\(|\b[\w-]+\.(com|co|org|net|io|uk|ai)\b/i;
 const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100, thousand: 1000 };
 export function numbersIn(s: string): Set<string> { const out = new Set<string>(); for (const m of s.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+/g)) out.add(String(Number(m[0].replace(/,/g, "")))); return out; }
+/** "Twenty-four" and 24 are one number. */
+const inDigits = (s: string) => s.replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[- ](one|two|three|four|five|six|seven|eight|nine)\b/gi, (_, a: string, b: string) => String({ twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }[a.toLowerCase()]! + (NUMBER_WORDS[b.toLowerCase()] ?? 1)));
 const cache = new WeakMap<object, Set<string>>();
-const material = (m: Settled) => { let s = cache.get(m); if (!s) { s = numbersIn(m.text); for (const w of m.text.toLowerCase().matchAll(/\b[a-z]+\b/g)) if (NUMBER_WORDS[w[0]]) s.add(String(NUMBER_WORDS[w[0]])); cache.set(m, s); } return s; };
+const material = (m: Settled) => { let s = cache.get(m); if (!s) { s = numbersIn(m.text); for (const w of m.text.toLowerCase().matchAll(/\b[a-z]+\b/g)) if (NUMBER_WORDS[w[0]]) s.add(String(NUMBER_WORDS[w[0]])); for (const n of numbersIn(inDigits(m.text))) s.add(n); cache.set(m, s); } return s; };
 
 /** "In five years", where a table runs from 2018 to 2023, is read off its first and last rows. Six, counting both ends, is fair too. */
 function spanOut(m: Settled, s: string): string {
@@ -292,9 +296,19 @@ function spanOut(m: Settled, s: string): string {
     return fits ? `${a}${tail}` : all;
   });
 }
+/** "Six months", "four projects over two years": how many rows, groups or dated columns a table has is there to be counted. */
+function sizesOut(m: Settled, s: string): string {
+  return s.replace(/(?<![\w.])(\d+|[a-z]+)((?:\s+[a-z]+)?\s+([a-z]{3,}))\b/gi, (all, n: string, tail: string, noun: string) => {
+    const k = NUMBER_WORDS[n.toLowerCase()] ?? Number(n), last = noun.toLowerCase(), base = single(last), first = tail.trim().split(/\s+/)[0]!.toLowerCase(); if (!Number.isFinite(k) || k < 2) return all; const one = base || single(first) || ""; if (!one) return all;
+    const has2 = m.tables.some((t) => !t.made && (t.keep.reduce((a, q) => a + q, 0) === k && (t.rowName.toLowerCase().split(" ").pop() === one || t.cols.some((c) => !c.num && c.type === "label" && plainName(c.name).toLowerCase() === one) || t.cols.some((c) => (c.type === "order" || c.type === "date") && ((c.grain === "time" ? "" : c.grain) === one || plainName(c.name).toLowerCase() === one))) || t.cols.some((c) => c.levels?.length === k && plainName(c.name).toLowerCase() === one) || t.cols.filter((c) => c.num && whenOf(c.name)?.kind.toLowerCase() === one).length === k));
+    return has2 ? tail : all;
+  });
+}
+/** "In four years", where the sentences the drawn numbers stand in run from 2019 to 2023. */
+const yearsOut = (s: string, stated: Said[]) => { const y = stated.flatMap((q) => q.where.flatMap((w) => [...w.text.matchAll(/\b(?:19|20)\d\d\b/g)].map((k) => Number(k[0])))), gap = y.length ? Math.max(...y) - Math.min(...y) : 0; return s.replace(/\b(in|over|within|after) (\d+|[a-z]+) years\b/gi, (all, a: string, n: string) => (gap > 0 && (NUMBER_WORDS[n.toLowerCase()] ?? Number(n)) === gap ? `${a} years` : all)); };
 /** Numbers typed in digits or as words that the material doesn't hold. */
-export function madeUp(m: Settled, s: string): string[] {
-  const t = spanOut(m, s.replace(/\{[FS]\d+\}/g, " ").replace(/\bone in (?:every )?[a-z]+\b/gi, " ")), ok = material(m), bad = [...numbersIn(t)].filter((n) => !ok.has(n));
+export function madeUp(m: Settled, given: string, stated: Said[] = []): string[] {
+  const s = inDigits(given), t = yearsOut(sizesOut(m, spanOut(m, s.replace(/\{[FS]\d+\}/g, " ").replace(/\bone in (?:every )?[a-z]+\b/gi, " "))), stated), ok = material(m), bad = [...numbersIn(t)].filter((n) => !ok.has(n));
   // "41 ms" isn't in the material because somebody was P41: a number with a unit has to have been written with it.
   for (const w of t.matchAll(/(?<![\w.])([£$€]?)(\d[\d,]*(?:\.\d+)?)\s?(ms|s|min|mins|h|hours?|minutes?|seconds?|%|per cent|points?|mm|cm|m|km|g|kg|N|MPa|°C|°|p|times|people|students|percentage)(?![\w])/g)) { const n = w[2]!, u = w[3]!.replace(/^per cent$/, "%"), near = new RegExp(`(?<![\\w.])${n.replace(".", "\\.")}\\s?(?:${u === "%" ? "%|per cent" : `${u.replace(/s$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`})`, "i"); if (ok.has(n) && !near.test(m.text) && !m.said.some((x) => x.text === n || x.text.replace(/\s/g, "") === `${n}${u}`)) bad.push(w[0].trim()); }
   for (const w of t.toLowerCase().matchAll(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand)\b(?! times (?:as|the|more|less|longer|higher)\b)/g)) if (!ok.has(String(NUMBER_WORDS[w[1]!]))) bad.push(w[1]!);
@@ -320,14 +334,14 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
     const ids = slotsOf(s), vals = ids.map((id) => m.facts.find((f) => f.id === id) ?? m.sid(id));
     if (vals.some((q) => !q) || /[{}]/.test(s.replace(/\{[FS]\d+\}/g, ""))) return fail("slots", `${ids.filter((_, i) => !vals[i]).join(", ") || "a brace"} isn't in the card`);
     // A count taken off the rows, and one row's own two readings, are in the material though nobody wrote them down.
-    const sums = counted(m, s, at), cells = typedCells(m, s, at) ?? along(m, s, at), bad = madeUp(m, s).filter((q) => !(sums?.ok && new RegExp(`\\b${q}\\b`, "i").test(sums.text)) && !(cells?.ok && cells.nums.includes(q)));
+    const sums = counted(m, s, at), cells = typedCells(m, s, at) ?? along(m, s, at), judged = !at && stated.length ? fewClaims(m, s, stated, shareNames(m, stated, pick.names)?.each ?? []) : null, bad = madeUp(m, s, stated).filter((q) => !(judged && !judged.bad && new RegExp(`\\b${q}\\b`, "i").test(judged.text)) && !(sums?.ok && new RegExp(`\\b${q}\\b`, "i").test(sums.text)) && !(cells?.ok && cells.nums.includes(q)));
     if (bad.length) return fail("digits", `${bad.join(", ")} isn't in the material`);
     const facts = vals.filter((q): q is F => !!q && "kind" in q), saids = vals.filter((q): q is Said => !!q && !("kind" in q));
     // A number in the words must be one the graph is about: any other tells a different story from the picture.
     if (field !== "tested" && at && facts.some((f) => f.table !== at.v.table)) return fail("slots", "a number from another table");
     const off = at && facts.map((f) => standsFor(m, tableOf(m, f.table)!, at.v, f)).find(Boolean);
     if (off) return fail("centre", off.why);
-    const over = field === "tested" ? causes(s) && "claims a cause or a proof" : claim(m, s, at, facts, saids);
+    const over = field === "tested" ? causes(s) && "claims a cause or a proof" : judged?.bad ?? claim(m, judged && !judged.bad ? judged.rest : s, at, facts, saids);
     if (over) return fail("claim", over);
     out.used.push(...saids);
     // "Fell by −54%" says it twice: beside a word for a fall, the size prints without its sign.

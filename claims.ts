@@ -7,8 +7,10 @@ import { isPace, plainName } from "./num";
 import type { Col, Table } from "./table";
 import { rowClaims } from "./rows";
 import { afterThat, misplaced } from "./placed";
-import { across, along, among, aside, oneLine, counted, farEnds, otherColumn, timesFit, typedCells, typedRun } from "./beside";
+import { OVER, UNDER, across, along, among, aside, oneLine, counted, farEnds, otherColumn, timesFit, typedCells, typedRun } from "./beside";
 import { kindOf, waysOf, type Kind } from "./ways";
+import { ended, moreOf } from "./ends";
+import { levelOf as levelLine } from "./lines";
 
 /**
  * What a sentence claims, held against the student's own rows and, where the rows can't say, against
@@ -79,7 +81,8 @@ const THAN = /\b(than|against|compared (?:with|to)|versus|vs\.?|rather than|inst
 export const grouped = (t: Table, name: string): Table => (colOf(t, name)?.levels ? t : ({ ...t, cols: t.cols.map((c) => (c.name === name ? { ...c, levels: [...new Set(c.raw.filter(Boolean))] } : c)) } as Table));
 /** The one level a clause is about: the only one it names, or the one before "than". */
 export function about(t: Table, over: string, clause: string): string | null {
-  const ms = marksOf(t, over), cut = clause.search(THAN), named = (s: string) => ms.filter((q) => q.re?.test(s)).map((q) => q.level);
+  // "More than doubled in Barrow" compares with a number, so it has no second side.
+  const ms = marksOf(t, over), cut = clause.replace(/\b(?:more|less|fewer|other|rather) than(?= (?:half|twice|a (?:third|quarter|fifth)|one|two|three|four|five|six|seven|eight|nine|ten|doubl|trebl|tripl|quadrupl|halv|\{|[£$€]?\d))/gi, (w) => "_".repeat(w.length)).search(THAN), named = (s: string) => ms.filter((q) => q.re?.test(s)).map((q) => q.level);
   const all = named(clause);
   if (all.length === 1) return cut >= 0 && !named(clause.slice(0, cut)).length ? null : all[0]!;
   if (all.length > 1 && cut > 0) { const a = named(clause.slice(0, cut)); return a.length === 1 ? a[0]! : null; }
@@ -100,6 +103,11 @@ const sayUnit = (q: F | Said) => q.unit ?? "";
 type Said2 = { s: string; at: At; facts: F[]; saids: Said[]; m: Settled };
 const CAUSE = /\b(caus(?:e[sd]?|ing)|prov(?:es?|ed|en|ing)|proof|thanks to|because|due to|leads? to|led to|results? in|resulted in|guarantees?|the reason)\b/i;
 export const causes = (s: string) => CAUSE.exec(s)?.[0] ?? null;
+/** "The lathe caused more than half of the stoppages", over a log that says which machine each stoppage was at: a share of the log, and no more than that. */
+const loggedCause = (m: Settled, s: string, at: At): boolean => {
+  const h = at && /\bcaused (?:(?:more than|over|nearly|almost|about|just over|less than) )?(?:most|half|two thirds|three quarters|(?:a|one) (?:third|quarter|fifth|tenth)|\{[FS]\d+\}|\d+|[a-z]+)(?: (?:out )?of)?(?: the| all)? (?:\d+ )?([a-z]+)\b/i.exec(s), t = at && tableOf(m, at.v.table); if (!h || !at || !t) return false;
+  const src = t.summary ? tableOf(m, t.summary.from ?? "") ?? t : t, rows = stems(`${t.rowName} ${src.rowName} ${src.from.file.replace(/\.\w+$/, "")} ${plainName(at.v.y[0] ?? "")}`); return (!!t.summary || at.v.form === "shares") && [...stems(h[1]!)].some((w) => rows.has(w));
+};
 /** Harm and cure are bigger words than any count. They stand only when the write-up uses them. */
 const HARM = /\b(damag|harm|ruin|destroy|impair|cure|transform|prevent|protect|eliminat|wreck|poison|revolution|addict|genius|perfect|guarantee)\w*/i;
 
@@ -318,6 +326,12 @@ function every(q: Said2): string | null {
   const pool = [at?.f, ...facts].filter((x): x is F => !!x && x.of !== undefined);
   if (but) { const k = count(but[1]) ?? 1; return pool.some((x) => x.kind !== "share" && (x.value === x.of! - k || x.value === k)) || backed(m, q.s, /\ball but\b/i, 1) ? null : `"all but" isn't what the count says`; }
   if (pool.some((x) => (none ? x.value === 0 : x.kind === "share" ? x.value === 100 : x.value === x.of))) return null;
+  // "Never under the guideline": every reading of the group the sentence is about, held against the line itself.
+  { const line = at && levelLine(m, at.v, at.f), t = at && tableOf(m, at.v.table)!, y = t && colOf(t, at.v.y[0]), up = OVER.test(rest), low = UNDER.test(rest);
+    if (at && t && y?.num && line?.kind === "aim" && !at.v.small && up !== low && /\b(?:limit|target|threshold|goal|standard|guideline|line|minimum|maximum)\b/i.test(rest)) {
+      const over = at.v.by ?? undefined, g = over ? colOf(t, over) : undefined, who = g?.levels ? about(t, over!, q.s) : null, is = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] === 1 && Number.isFinite(y.num![i]!) && (!who || g!.levels![g!.lv![i]!] === who)), hits = is.filter((i) => (up ? y.num![i]! > line.value : y.num![i]! < line.value)).length;
+      if (is.length && (n === undefined || n === is.length)) return hits === (none ? 0 : is.length) ? null : `"${word}" isn't what the readings say`;
+    } }
   if (at) {
     // Counts against an aim, for the level the words name or the one that is marked.
     const t = tableOf(m, at.f.table)!, over = at.v.by ?? at.v.x, aims = m.facts.filter((x) => x.table === t.id && x.kind === "count" && x.aim && x.conds.length >= 2), named = over ? about(t, over, q.s) : null, lv = named ?? (over ? levelOf(at.f, over) : undefined);
@@ -477,6 +491,8 @@ function times(q: Said2, vals: Map<string, F | Said>): string | null {
   if (at && t && at.v.small === "run" && !t.turned && ["value", "min", "max"].includes(at.f.kind)) { const x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]), on = x?.num && y?.num ? Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && Number.isFinite(y.num![i]!)).sort((a, b) => x.num![a]! - x.num![b]!) : [], i = on.findIndex((q) => Math.abs(y!.num![q]! - at.f.value) < 1e-9); if (i > 0) for (const o of [on[i - 1]!, on[0]!]) if (y!.num![o]! > 0 && at.f.value > 0) r.push(at.f.value / y!.num![o]!); }
   // One line over the years: "doubled" is the last reading over the first.
   if (at && t && at.v.form === "time" && !at.v.by && !t.turned) { const x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]), on = x?.num && y?.num ? Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && Number.isFinite(y.num![i]!) && Number.isFinite(x.num![i]!)).sort((a, b) => x.num![a]! - x.num![b]!) : []; if (on.length > 1 && x!.num![on[0]!] !== x!.num![on[1]!] && y!.num![on[0]!]! > 0 && y!.num![on.at(-1)!]! > 0) r.push(y!.num![on.at(-1)!]! / y!.num![on[0]!]!); }
+  // The one line the title names, last over first: "the wait more than doubled in Barrow", whichever line was marked.
+  if (at && t && at.v.small === "run" && t.turned) { const x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]), g = grouped(t, t.turned.thing), c = colOf(g, t.turned.thing)!, who = about(g, c.name, s), on = who && x?.num && y?.num ? Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && c.levels![c.lv![i]!] === who && Number.isFinite(y.num![i]!)).sort((a, b) => x.num![a]! - x.num![b]!) : []; if (on.length > 1 && y!.num![on[0]!]! > 0 && y!.num![on.at(-1)!]! > 0) r.push(y!.num![on.at(-1)!]! / y!.num![on[0]!]!); }
   if (first !== undefined && first > 0 && !/\b(?:less|fewer|lower|smaller|shorter|slower|faster|quicker)\b/i.test(after)) { if (first > 1 !== want > 1) return `"${text}", and it is the other way round`; r.push(first); }
   // "Less than half as often", "more than twice": past the number on the side it says, and not far past it.
   const by = s.slice(0, k), more = /\b(?:over|more than|above)\s*$/i.test(by), less = /\b(?:under|less than)\s*$/i.test(by), short2 = /\b(?:nearly|almost|not quite)\s*$/i.test(by), W = big(want), fits = (x: number) => (short2 ? big(x) < W * 1.005 && big(x) >= W * 0.8 : more || less ? (more === want > 1 ? big(x) > W * 0.995 && big(x) <= W * 1.7 : big(x) < W * 1.005 && big(x) >= W * 0.75) : Math.abs(big(x) - W) <= W * 0.12);
@@ -536,7 +552,7 @@ function per(q: Said2, vals: Map<string, F | Said>): string | null {
 }
 /** What a sentence claims, against what the marked fact shows. Returns the over-claim, or null. */
 export function claim(m: Settled, s: string, at: At, facts: F[], saids: Said[]): string | null {
-  const cause = causes(s); if (cause && !(/^(because|due to|caus)/i.test(cause) && backed(m, s, /\b(because|due to|caus\w*)\b/i, 3))) return `"${cause}" claims a cause or a proof`;
+  const cause = causes(s); if (cause && !loggedCause(m, s, at) && !(/^(because|due to|caus)/i.test(cause) && backed(m, s, /\b(because|due to|caus\w*)\b/i, 3))) return `"${cause}" claims a cause or a proof`;
   const wide = /\b(?:to|for|in|at|on) any (?!other|of|given|clear|rate|case|time|longer|more)\w+|\beverywhere\b|\balways works?\b/i.exec(s)?.[0]; if (wide && !m.text.toLowerCase().includes(wide.toLowerCase())) return `"${wide}" is wider than what was measured`;
   const ever = /\b(for good(?! reason)|forever|for ever|permanent\w*|once and for all|complete(?:ly)?|entire(?:ly)?|totally|flawless\w*|instant\w*|triumph\w*|collapse\w*|crash\w*|plummet\w*|soar\w*|skyrocket\w*|miracl\w*)\b/i.exec(s)?.[0]; if (ever && !m.text.toLowerCase().includes(ever.toLowerCase())) return `"${ever}" is more than the write-up says`;
   const harm = HARM.exec(s)?.[0]; if (harm && !new RegExp(`\\b${harm.slice(0, 5)}`, "i").test(m.text)) return `"${harm}" isn't in the material`;
@@ -546,6 +562,7 @@ export function claim(m: Settled, s: string, at: At, facts: F[], saids: Said[]):
   if (at && flat && !(f && unmoved(m, at.v, f)) && !stood(m, at, s)) return "says nothing changed, and the rows differ";
   if (/\b(no (?:effect|impact|influence|bearing)|makes? no difference|made no difference)\b/i.test(s) && !/\bclear\b/i.test(s)) return "no effect found isn't proof of no effect";
   const place = misplaced(m, s, at, facts, saids) ?? afterThat(m, s, at, facts); if (place) return place;
+  const end = flat ? null : ended(m, s, at); if (end) return end; const many = flat ? null : moreOf(m, s, at); if (many) return many === true ? null : many;
   const typed = typedRun(s); if (typed) return typed;
   const cells = typedCells(m, s, at); if (cells && !cells.ok) return `${cells.nums.join(" and ")} aren't that row's numbers`;
   // "While pay rose by half" is about a column that isn't drawn: it is held against that column, and the rest is read alone.

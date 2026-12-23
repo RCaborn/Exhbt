@@ -92,7 +92,8 @@ export function turned(t: Table, id: string, said: Said[], all: Sentence[] = [])
   let set = [...by.values()].filter((s) => s.length >= 3 && new Set(s.map((q) => q.w.at)).size === s.length).sort((a, b) => b.length - a.length)[0];
   // A winter runs November to March: months with no year that turn over once keep the file's order.
   if (set?.every((q) => q.w.kind === "Month" && q.w.at < 12)) { const down = set.flatMap((q, k) => (k && q.w.at < set![k - 1]!.w.at ? [k] : [])); if (down.length === 1 && set[set.length - 1]!.w.at < set[0]!.w.at) set = set.map((q, k) => (k >= down[0]! ? { ...q, w: { ...q.w, at: q.w.at + 12 } } : q)); }
-  const thing = t.cols.find((c) => !c.made && c.type === "label" && once(t, c)) ?? t.cols.find((c) => !c.made && c.type === "group" && !c.num && once(t, c));
+  // Two rows are two things as well, as long as they have two names: the group that walked and the one that didn't.
+  const two = (c: Col) => t.n === 2 && !!c.raw[0]?.trim() && !!c.raw[1]?.trim() && c.raw[0]!.toLowerCase() !== c.raw[1]!.toLowerCase(), thing = t.cols.find((c) => !c.made && c.type === "label" && (once(t, c) || two(c))) ?? t.cols.find((c) => !c.made && c.type === "group" && !c.num && (once(t, c) || two(c)));
   if (!set) {
     // No heading says when, but five columns or more share a unit: the stages of one thing.
     const same = new Map<string, Col[]>(); for (const c of nums) if (c.unit && c.type === "number") (same.get(c.unit) ?? same.set(c.unit, []).get(c.unit)!).push(c);

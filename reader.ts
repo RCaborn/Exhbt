@@ -91,7 +91,7 @@ export function rowOf(t: Table, said: Sentence[]): string {
   if (whole && first.type === "date" && first.grain === "day") return "day";
   if (whole && /^[A-Za-z]{3,12}( (id|no\.?|number))?$/i.test(first.name)) { const w = first.name.replace(/ .*$/, "").toLowerCase(); if (PEOPLE.test(w)) return "person"; if (used(w) && w !== "date") return w; }
   // Rows aren't what a column counts, "Words remembered", nor the thing each group is one of: 32 runs in two hulls are not 32 hulls.
-  const taken = (w: string) => t.cols.some((c) => c.num ? new RegExp(`\\b${many(w)}\\b`, "i").test(c.name) : c.type === "group" && plainName(c.name).toLowerCase() === w && new Set(c.raw.filter((r, i) => t.keep[i] && r)).size < t.n);
+  const taken = (w: string) => t.cols.some((c) => c.num ? new RegExp(`\\b${many(w)}\\b${c.unit ? "" : `|\\b${w} [a-z]+s\\b`}`, "i").test(c.name) : c.type === "group" && plainName(c.name).toLowerCase() === w && new Set(c.raw.filter((r, i) => t.keep[i] && r)).size < t.n);
   for (const w of t.from.file.replace(/\.\w+$/, "").toLowerCase().split(/[^a-z]+/)) { const s = one(w); if (s.length > 2 && !/^(result|value|measure|reading|taking|sale|score|rating|answer)$/.test(s) && used(s) && !taken(s)) return s; }
   return "row";
 }

@@ -91,7 +91,7 @@ export function rowClaims(m: Settled, s: string, at: At, facts: F[]): string | t
   // One thing's change against another's: "eggs rose more than bread". It is the two changes that are held up, not the two prices.
   const grew = /\b(?:(rose|risen|grew|grown|gain(?:ed|s)?|climbed|jumped|went up|increased|improved)|(fell|fallen|dropped|lost|shrank|shrunk|sank|went down|decreased|declined)|(changed|moved|shifted))\s+(?:by\s+)?(?:(?:much|far|a lot|a little|slightly|even)\s+)?(?:(more|further)|(less))\b[^{]*?\bthan\b/i.exec(s);
   if (grew && thing && (at.v.small === "pair" || t.turned && when)) {
-    const a = who(s.slice(0, grew.index + grew[0].length - 4)), b = who(s.slice(grew.index + grew[0].length)), last = at.v.small === "pair" ? read(t, ys[1] ?? ys[0]!, thing).cells : [];
+    const a1 = who(s.slice(0, grew.index + grew[0].length - 4)), b1 = who(s.slice(grew.index + grew[0].length)), rest = (n: string | null) => (n !== null && R.names.length === 2 ? R.names.find((q) => q !== n) ?? null : null), a = a1 ?? rest(b1), b = b1 ?? rest(a1), last = at.v.small === "pair" ? read(t, ys[1] ?? ys[0]!, thing).cells : [];
     const by = (n: string) => { const l = R.cells.filter((c) => c.name === n).sort((p, q) => (p.at ?? 0) - (q.at ?? 0)), p = l[0]?.v, q = at.v.small === "pair" ? last.find((c) => c.name === n)?.v : l.at(-1)?.v; return p === undefined || q === undefined ? undefined : grew[1] ? q - p : grew[2] ? p - q : Math.abs(q - p); };
     const p = a && by(a), q = b && by(b); if (a && b && a !== b && typeof p === "number" && typeof q === "number") return (grew[4] ? p > q : p < q) ? true : `"${grew[4] ?? grew[5]}", and it isn't`;
   }

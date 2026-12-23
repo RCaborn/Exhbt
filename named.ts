@@ -108,7 +108,7 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
   return { f: mark, ...(thing && !SOME.test(title) ? { strong: "" } : {}) };
 }
 /** The marked row stands on the far side of a line the title speaks of. */
-const onLine = (m: Settled, v: View, f: F, title: string) => /\b(?:limit|target|threshold|goal|standard|pass mark|over|under|above|below|missed|misses|passed)\b/i.test(title) && !!levelOf(m, v, f);
+const onLine = (m: Settled, v: View, f: F, title: string) => /\b(?:limit|target|threshold|goal|standard|guideline|pass mark|over|under|above|below|missed|misses|passed)\b/i.test(title) && !!levelOf(m, v, f);
 
 /* ---------------- notes ---------------- */
 
@@ -128,7 +128,7 @@ const here = (m: Settled, v: View, id: string, step: string) => { const s = m.si
 export function unseen(note: string, seen: string[], hasLine: boolean, hasMean: boolean): boolean {
   const q = /\b(?:than|compared (?:with|to)|against|versus|vs\.?|unlike)\s+(.+)$/i.exec(note); if (!q) return false; const rest = q[1]!;
   if (/\{|\d/.test(rest) || /^(?:the )?(?:rest|others?|any(?: other)?|all(?: the)? (?:others?|rest)|before|after|either|each other|every other|it|half|chance|once|the other \w+)\b/i.test(rest)) return false;
-  if (hasLine && /\b(?:limit|target|threshold|goal|standard|line|pass mark|allowed|design)\b/i.test(rest)) return false; if (hasMean && /\b(?:average|mean|middle|median|typical)\b/i.test(rest)) return false;
+  if (hasLine && /\b(?:limit|target|threshold|goal|standard|guideline|line|pass mark|allowed|design)\b/i.test(rest)) return false; if (hasMean && /\b(?:average|mean|middle|median|typical)\b/i.test(rest)) return false;
   const w = stems(rest), l = seen.flatMap((n) => [...stems(n)]), short = seen.map((n) => n.toLowerCase()); return ![...w].some((k) => l.includes(k)) && !short.some((n) => n.length > 1 && new RegExp(`(?<!\\w)${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "i").test(rest));
 }
 /** A note made only of words and numbers already printed beside the marks. */
