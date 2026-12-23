@@ -11,7 +11,8 @@ import { fontCalls, lookFonts } from "./fixtures/look-fonts";
  * The earlier looks don't move (decision 0047). e2e/fixtures/themes-frozen.json was written from the code as it was on
  * 22 Dec 2026, before the eight new themes went in: everything each of the 18 stored choices sets, what each of the 14
  * older names, an empty value and an unknown one mean, and what every plan could use. A page that is live keeps its look,
- * so a change here is a change to someone's page. The file is written only when it is missing.
+ * so a change here is a change to someone's page. The file is written only when it is missing. The plans' lines were written
+ * again on 23 Dec with the new names (decision 0044): the words changed, and what each plan holds did not.
  *
  * One thing may be added to a look: variables whose names start with --g-, which the graph engine reads (decision 0046).
  */
