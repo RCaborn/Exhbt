@@ -2,26 +2,28 @@ import { PORTFOLIO_PAGES } from "./fixtures/portfolio-pages";
 import { buildAhead } from "./helpers";
 import { fresh, seed, settle, test } from "./portfolio-editor";
 
-// A scratch look: is Gallery's long name too wide only until its own face has come? Never committed.
+// A scratch look: why is Gallery's long name wider on GitHub's machine than on ours? Never committed.
 const FULL = PORTFOLIO_PAGES.find((p) => p.name === "look-exhbt")!.fixture;
-for (const look of ["gallery", "drawing", "exhbt2"])
-  for (const i of [1, 2])
-    test(`name probe ${look} ${i}`, async ({ page }) => {
-      await buildAhead(page.request, ["/dev/portfolio-parity", "/p/nobody-here-yet"]);
-      const person = { ...fresh(FULL, "nm"), look };
-      await seed(page, { ...person, exhbts: person.exhbts.slice(0, 1), layout: null, featured: null, person: { ...person.person, name: "Wolfeschlegelsteinhausenbergerdorff", photo: false } });
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(`/p/${person.username}`);
-      const measure = () =>
-        page.evaluate(() => {
-          const el = document.querySelector<HTMLElement>(".nh-name > span")!;
-          const cs = getComputedStyle(el);
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          const width = Math.max(...[...range.getClientRects()].map((r) => r.width));
-          return { width: Math.round(width * 10) / 10, size: cs.fontSize, over: document.documentElement.scrollWidth - innerWidth, face: cs.fontFamily.slice(0, 60), here: document.fonts.check(`${cs.fontWeight} 20px ${cs.fontFamily.split(",")[0]}`), status: document.fonts.status, loading: [...document.fonts].filter((f) => f.status !== "unloaded").map((f) => `${f.family}:${f.status}`).join(" ") };
-        });
-      const first = await measure();
-      await settle(page);
-      console.log(`#### ${look} ${i}\nat once ${JSON.stringify(first)}\nsettled ${JSON.stringify(await measure())}\n####`);
-    });
+test("name probe", async ({ page, browser }) => {
+  await buildAhead(page.request, ["/dev/portfolio-parity", "/p/nobody-here-yet"]);
+  const person = { ...fresh(FULL, "nm"), look: "gallery" };
+  await seed(page, { ...person, exhbts: person.exhbts.slice(0, 1), layout: null, featured: null, person: { ...person.person, name: "Wolfeschlegelsteinhausenbergerdorff", photo: false } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/p/${person.username}`);
+  await settle(page);
+  const said = await page.evaluate(async () => {
+    const el = document.querySelector<HTMLElement>(".nh-name > span")!;
+    const cs = getComputedStyle(el);
+    const out: string[] = [`weight ${cs.fontWeight} stretch ${cs.fontStretch} size ${cs.fontSize} spacing ${cs.letterSpacing} family ${cs.fontFamily} variation ${cs.fontVariationSettings} optical ${cs.fontOpticalSizing} synthesis ${cs.fontSynthesis} html ${el.innerHTML.slice(0, 200)}`];
+    for (const sheet of document.styleSheets) for (const r of sheet.cssRules) if (r instanceof CSSFontFaceRule && /Mona/.test(r.cssText)) out.push(r.cssText.replace(/\s+/g, " ").slice(0, 330));
+    const span = document.createElement("span");
+    span.textContent = el.textContent;
+    document.body.append(span);
+    const at = (css: string) => { span.style.cssText = `position:absolute;white-space:nowrap;font-family:${cs.fontFamily};${css}`; const s = parseFloat(getComputedStyle(span).fontSize); return (span.getBoundingClientRect().width / s).toFixed(3); };
+    for (const w of [780, 850, 900]) for (const s of [75, 80, 84, 100]) for (const px of [26.6834, 100]) for (const t of ["0", "-.03em"]) { const css = `font-weight:${w};font-stretch:${s}%;font-size:${px}px;letter-spacing:${t}`; at(css); await document.fonts.ready; out.push(`${css} ${at(css)}`); }
+    span.style.cssText = `position:absolute;white-space:nowrap;font-family:Arial;font-size:100px`;
+    out.push(`Arial ${span.getBoundingClientRect().width / 100}`);
+    return out;
+  });
+  console.log(`#### name ${browser.version()}\n${said.join("\n")}\n####`);
+});
