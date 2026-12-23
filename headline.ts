@@ -14,6 +14,7 @@ import type { Copied } from "./plan";
 import { PLOT_LIMITS } from "./recipe";
 import { Slots, typedBad } from "./slots";
 import { claimsCause, softened, uncompared, withoutNumber } from "./soft";
+import { sentences } from "./text";
 
 /**
  * The words round the graph, held against it: the title, the note beside a point, and the line on how it was tested.
@@ -37,22 +38,40 @@ export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? 
   const away = elsewhere(p, t, paper); if (away) return no(away.why, away.ask);
   let fault: Fault | undefined;
   // "Every dog barked less", and three of the table's dogs that barked more weren't copied.
-  if (p.others?.length && (quantified(t).length || /\b(?:[a-z]{2,}est|most|least|best|worst|only)\b/i.test(t))) { const all = { ...p, rows: [...p.rows, ...p.others], others: undefined }, against = !denied(p, t, { others }) ? denied(all, t, { others }) : null; if (against) { const who = p.others.filter((o) => denied({ ...p, rows: [...p.rows, o], others: undefined }, t, { others }) !== null).map((o) => o.name); return no(`${who.length ? list(who.slice(0, 3)) : "a row"} ${who.length > 1 ? "weren't" : "wasn't"} copied, and ${who.length > 1 ? "go" : "goes"} against it`, `${who.length ? list(who.slice(0, 3)) : "A row you left out"} ${who.length > 1 ? "go" : "goes"} against your title. Add ${who.length > 1 ? "them" : "it"}, or say only what every row shows.`); } }
+  const kept = p.others?.filter((o) => !setAside(o.name, paper));
+  if (kept?.length && (quantified(t).length || /\b(?:[a-z]{2,}est|most|least|best|worst|only)\b/i.test(t))) { const all = { ...p, rows: [...p.rows, ...kept], others: undefined }, against = !denied(p, t, { others }) ? denied(all, t, { others }) : null; if (against) { const who = kept.filter((o) => denied({ ...p, rows: [...p.rows, o], others: undefined }, t, { others }) !== null).map((o) => o.name); return no(`${who.length ? list(who.slice(0, 3)) : "a row"} ${who.length > 1 ? "weren't" : "wasn't"} copied, and ${who.length > 1 ? "go" : "goes"} against it`, `${who.length ? list(who.slice(0, 3)) : "A row you left out"} ${who.length > 1 ? "go" : "goes"} against your title. Add ${who.length > 1 ? "them" : "it"}, or say only what every row shows.`); } }
   // "Rose steadily", and the two weeks it fell were left out.
   if (p.skipped) { const all = { ...p, rows: p.rows.map((r, i) => ({ ...r, cells: r.cells.map((c, j) => c ?? p.skipped![j]?.[i] ?? null) })), skipped: undefined }, off = p.skipped.flatMap((s, j) => (s ? [p.across[j]!.name] : [])), why = !denied(p, t, { others }) ? denied(all, t, { others }) ?? (unproved(p, t, paper, others).length ? null : unproved(all, t, paper, others).find((d) => d.against)?.word ?? null) : null; if (why) return no(`${list(off.slice(0, 3))} ${off.length > 1 ? "weren't" : "wasn't"} copied, and ${off.length > 1 ? "go" : "goes"} against it`, `You left out ${list(off.slice(0, 3))}, and with ${off.length > 1 ? "them" : "it"} your title isn't true. Copy every step, and say only what they all show.`); }
+  const stops = stopsShort(p, t); if (stops) return no(stops.why, stops.ask);
   for (let k = 0; k < 2; k++) {
     const tied = slots.tie(t), bad = tied.bad.length ? typedBad(tied.bad) : null, why = bad ?? denied(p, t, { others }), size = wordCount(t), long = size > PLOT_LIMITS.titleWords && !(size <= PLOT_LIMITS.titleMost && twoLines(t));
     // The title is true, and a reader can't see which of them it means: it stands, and the names are asked for once.
     const code = !why && !long && paper && !fault ? onlyCoded(p, t, paper) : null; if (code) fault = { why: `it speaks of ${code.word}, and the graph only says ${list(code.names)}`, ask: `Nothing on the graph says which of ${list(code.names)} your title means. Give each the name the source gives it, in a few words.` };
-    // Silence from the rows proves nothing. What they or the write-up go against goes back; what nothing bears out goes back once, and then the person is asked.
+    // Silence from the rows proves nothing. What they or the write-up go against goes back. A number or a cause that nothing bears out goes back once. Any other word nobody can bear out is most often true, so the title stands and the person is asked about it.
     const un = !why && !long && paper ? unproved(p, t, paper, others) : [], hard = un.find((d) => d.against); if (hard) return no(hard.kind === "nothing" ? `nothing on the graph is "${hard.word}"` : `it says "${hard.word}", and the rows or the write-up say otherwise`, hard.kind === "nothing" ? `Nothing on the graph shows "${hard.word}". Say what was found, with a name or a measure that is in rows.` : `Your title says "${hard.word}", and the rows or the write-up say otherwise. Say only what they show.`);
-    if (un.length) fault ??= { why: `nothing bears out "${un[0]!.word}"`, ask: `Nothing in rows or the write-up says "${un[0]!.word}". Give the finding in the write-up's own words.` };
+    const loose = un.find((d) => d.kind === "number" || d.kind === "cause"); if (loose) fault ??= { why: `nothing bears out "${loose.word}"`, ask: `Nothing in rows or the write-up says "${loose.word}". Give the finding in the write-up's own words.` };
     if (!why && !long) return { title: cap(tied.text), notes, ...(fault ? { fault } : {}), ...(un.length ? { asks: doubtAsked(cap(t), un[0]!) } : {}) }; if (long && !why) return no(`it is ${size} words`, `Your title is ${size} words. Use at most ${PLOT_LIMITS.titleWords}.`);
     // A true title with one wrong number keeps its words, and is held against the rows again without it.
     fault ??= { why: why!, ask: bad ? `${bad.replace("the material", "the source")}, and your title says it.` : `Your title isn't what the rows show: ${why}.` };
     const bare = k ? null : withoutNumber(t); if (!bare) return { title: null, notes, fault }; notes.push(`number left out of the title: ${why}`); t = bare;
   }
   return { title: null, notes, ...(fault ? { fault } : {}) };
+}
+/** "Two of them, Rex and Nell, are deaf. I tested them anyway, but I left them out of the results": a row the write-up says it left out. */
+function setAside(name: string, paper?: Paper): boolean {
+  if (!paper || !/[A-Za-z]{2}/.test(name)) return false; const l = sentences(paper.text), own = new RegExp(`(?<![A-Za-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i"), out = /\b(?:(?:left|leaves?|leaving|took|taken|taking|take)\s+(?:[\w']+\s+){0,3}out|exclud\w+|omit\w*|not (?:included|counted|used)|(?:wasn't|weren't|isn't|aren't) (?:included|counted|used)|dropped|discarded|removed)\b/i;
+  return l.some((s, i) => own.test(s.text) && (out.test(s.text) || /\b(?:it|them|they|this|that|these|those|both|he|she|him|her)\b/i.test(l[i + 1]?.text ?? "") && out.test(l[i + 1]!.text)));
+}
+/** "Rose with paid work, from 24% to 67%", and the row after goes on to 92%: a change that is told from the first step is told to the last. */
+function stopsShort(p: Copied, t: string): { why: string; ask: string } | null {
+  const m = /\bfrom\s+[\u00a3$\u20ac]?([\d,]*\.?\d+)[^\d]{0,12}?\bto\s+[\u00a3$\u20ac]?([\d,]*\.?\d+)/i.exec(t); if (!m || !/\b(?:with|as|rose|fell|grew|climbed|dropped|went|up|down)\b/i.test(t)) return null; const num = (s: string) => ({ v: Number(s.replace(/,/g, "")), dp: (s.split(".")[1] ?? "").length }), a = num(m[1]!), b = num(m[2]!);
+  const lines = p.kind === "lines" ? p.rows.map((r) => ({ names: p.across.map((x) => x.name), v: r.cells.map((c) => c?.v ?? null) })) : [{ names: p.rows.map((r) => r.name), v: p.rows.map((r) => (p.kind === "shares" ? (r.cells[0] && r.cells[1] && r.cells[1].v ? (r.cells[0].v / r.cells[1].v) * 100 : null) : r.cells.length === 1 ? r.cells[0]?.v ?? null : null)) }], is = (v: number | null, q: { v: number; dp: number }) => v !== null && Math.abs(Number(Math.abs(v).toFixed(q.dp)) - q.v) < 1e-9;
+  for (const l of lines) {
+    const seen = l.v.flatMap((v, i) => (v === null ? [] : [{ v, i }])), last = seen.at(-1); if (seen.length < 4 || !last || !is(seen[0]!.v, a)) continue; const k = seen.findIndex((q) => is(q.v, b)), at = seen[k]; if (k < 1 || !at || at === last || p.kind !== "lines" && !l.names.every((n) => /\d|\b(?:no|none|never|more|over|under|less|first|last)\b/i.test(n))) continue;
+    const way = Math.sign(at.v - seen[0]!.v), whole = at.v - seen[0]!.v; if (!way || !seen.every((q, i) => !i || way * (q.v - seen[i - 1]!.v) >= 0) || way * (last.v - at.v) < Math.abs(whole) * 0.2) continue;
+    const end = `${Number(last.v.toFixed(p.kind === "shares" ? 0 : Math.max(a.dp, b.dp)))}${p.kind === "shares" || p.unit === "%" ? "%" : p.unit ? ` ${p.unit}` : ""}`; return { why: `it stops at ${m[2]}, and ${l.names[last.i]} is ${end}`, ask: `Your title stops at ${m[2]}, and ${l.names[last.i]} is ${end}. Give the change from the first to the last.` };
+  }
+  return null;
 }
 /** What to ask the model about its title, or null when it can stand as it is. */
 export function titleFault(p: Copied, paper?: Paper): Fault | null { return titled(p, new Slots(p, laid(p), paper), paper).fault ?? null; }
@@ -70,6 +89,9 @@ type Said = { text?: string; miss?: string };
 /** The note with its numbers tied, when it is true of its point. */
 export function noted(p: Copied, slots: Slots, others: string[], paper?: Paper): Said {
   if (!p.note?.text) return {}; const t = squash(p.note.text).replace(/\.$/, ""), no = (why: string): Said => ({ miss: `note: ${why}` }), size = wordCount(t); if (LINK.test(t)) return no("it holds a link or markup"); if (size > PLOT_LIMITS.noteWords) return no(`it is ${size} words`); if (UNSAID.test(t)) return no("it says a word nobody would say aloud");
+  // "Rose from 1.4% to 3.2%", between a 1.4% and a 3.2%: it says again what the picture says.
+  const row = p.rows.find((r) => r.name === p.note!.on) ?? (p.rows.length === 1 ? p.rows[0] : undefined), here = [...t.matchAll(/[\d,]*\.?\d+/g)].map((m) => Number(m[0].replace(/,/g, "")));
+  if (p.kind === "pairs" && row && here.length > 1 && here.every((n) => row.cells.some((c) => c && Math.abs(Math.abs(c.v) - n) < 1e-9)) && !t.replace(/[\d,.]+/g, " ").replace(/\b(?:rose|fell|grew|went|dropped|climbed|increased|decreased|risen|fallen|up|down|from|to|by|at|the|and|then|it)\b/gi, " ").replace(p.unit ?? "%", " ").replace(/[^A-Za-z]/g, "").replace(/^(?:s|m|g|p|kg|cm|mm|ms|min|hours|minutes|seconds|percent)+$/i, "")) return no("it only says again the two numbers beside it");
   const at = spotOf(p); if (!at) return no("it isn't about a point on the graph"); const on = { i: at.i, ...(p.across.length && p.note.at !== undefined ? { j: at.j } : {}), others }, why = denied(p, t, on); if (why) return no(why); const un = paper ? noteUnproved(p, t, paper, on) : null; if (un) return no(`nothing bears out "${un}"`);
   const tied = slots.tie(t, { at }); if (!tied.bad.length) return { text: cap(tied.text) }; const bad = typedBad(tied.bad), bare = withoutNumber(t), again = bare && !denied(p, bare, on) ? slots.tie(bare, { at }) : null; return again && !again.bad.length ? { text: cap(again.text), miss: `number left out of the note: ${bad}` } : no(bad);
 }

@@ -71,7 +71,7 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
   const r = cut.recipe, look = o.look ?? readLook(), m = o.measure ?? guess(look.wide), data = rowsOf(cut);
   let keys = false;
   const at = (head: number, last: boolean, wide = width, tall = o.height) => {
-    const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; s.keys = keys;
+    const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g)); G.brief = !!o.brief; s.keys = keys; s.mute = !G.loud();
     // Nothing to draw. The checks stop this before it gets here; a page still shouldn't break on it.
     if (r.form !== "few" && !drawable(r, data)) { s.h = 1; s.said.push("There are no rows to draw"); return s; }
     if (r.small && r.form !== "few") small(s, G);

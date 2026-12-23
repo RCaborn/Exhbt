@@ -34,7 +34,7 @@ const NOTED: Record<string, string[]> = { "11": ["name"], "42": ["bent"], "66": 
  * True numbers, and a title a reader couldn't check against them. 51 counts the inns, and its title says "per person". 44's title is about
  * the brightness training, and the graph only says Model A and Model B. The words are asked about once, never the numbers.
  */
-const WORDS: Record<string, RegExp> = { "51": /per person/, "44": /which of Model A and Model B your title means/ };
+const WORDS: Record<string, RegExp> = { /* It gives the rise to the last row but one, and stops there. */ "23": /stops at 67, and More than 24 hours is 92%/, "51": /per person/, "44": /which of Model A and Model B your title means/ };
 for (const p of all) {
   const r = copied(p.a, p.paper), ids = [...new Set(r.misses.map((m) => m.id))].sort(); base.set(p.id, r);
   if (WORDS[p.id]) is(`${p.id}: only its title is asked about`, WORDS[p.id]!.test(r.ask?.words ?? "") && !r.ask!.numbers.length && !r.ask!.names.length && !r.ask!.left.length && !r.ask!.title.length && !r.ask!.shape && ids.join() === "title", JSON.stringify(r)); else { is(`${p.id}: a true answer isn't asked again`, !r.ask && again5(r) === null, JSON.stringify(r.ask)); is(`${p.id}: nothing in it is doubted`, ids.join() === (NOTED[p.id] ?? []).join(), JSON.stringify(r.misses)); }
@@ -113,8 +113,9 @@ for (const [id, sets] of Object.entries(FALSE48)) for (const [k, n] of sets.entr
 console.log(`${told.true} other sets of true names: ${told.whole} pass, ${told.own} are put back in the source's own words, ${told.noted} are noted for the person to check, ${told.refused.length} asked again: ${told.refused.join(", ")}`);
 console.log(`Two of them exchanged: ${told.asked} of ${told.turned} caught, ${told.seen} noted${told.missed.length ? `, ${told.missed.length} let through: ${told.missed.join(" | ")}` : ""}`);
 console.log(`${told.false} sets of names that aren't true: ${told.wrong} asked again, ${told.off} mended from the source, ${told.look} noted${told.through.length ? `, ${told.through.length} let through: ${told.through.join(" | ")}` : ""}`);
-// 11's "2003 to 2014" is a range nobody gave, and no table has another name for it.
-is("a true name is asked about only where it holds a range nobody gave", told.refused.join() === "11.2", told.refused.join()); is("true names exchanged are always seen", !told.missed.length, told.missed.join(" | ")); is("a name that isn't true is always seen", !told.through.length, told.through.join(" | "));
+// 11's "2003 to 2014" is a range nobody gave, and no table has another name for it. The other three say it in words the source never uses, where its table has
+// names of its own: "Phone nearby" for the desk, "If evenly spaced" for the timetable, "Shortest rest (20 s)" for 20 s. What stands on a graph is the source's own.
+is("a true name is asked about only where it holds a range nobody gave, or words nobody wrote where the table has its own", told.refused.join() === "11.2,42.3,43.1,46.3", told.refused.join()); is("true names exchanged are always seen", !told.missed.length, told.missed.join(" | ")); is("a name that isn't true is always seen", !told.through.length, told.through.join(" | "));
 
 /* 4. Haiku's answers of the round before, to the same 48. --------------------------------------- */
 

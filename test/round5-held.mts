@@ -1,6 +1,10 @@
 /** What the numbers are called, held to the source: the measure, the unit, the limit and the names. Made-up projects of our own. */
 import { askAgain, graphOf, planOf } from "../graph5";
 import { copied } from "../copied";
+import { layout } from "../draw";
+import { guess } from "../draw/text";
+import { wordsOf } from "./clear";
+import { LOOKS } from "./looks";
 let ok = 0, bad = 0; const is = (what: string, v: boolean, saw?: unknown) => { if (v) ok++; else { bad++; console.log(`FAIL ${what}${saw === undefined ? "" : `: ${JSON.stringify(saw)?.slice(0, 300)}`}`); } };
 const file = (name: string, text: string) => ({ name, bytes: new TextEncoder().encode(text) }) as any;
 const none = { table: "", form: "", x: "", y: [], by: "", groups: [], mark: "" };
@@ -102,5 +106,53 @@ The heavier the load, the slower the turn.
   const a = (title: string) => answer({ kind: "lines", measure: "Height at noon, cm", across: ["1", "2", "5", "6", "7"], acrossName: "Day", rows: [{ name: "Starter", values: ["4.1", "5.6", "6.4", "7.8", "8.3"] }], title }), r = copied(a("The starter rose to 8.3 cm by day 7"), paper).plan as any;
   is("the starter: days 3 and 4 keep their place", r.across.map((x: any) => x.name).join() === "1,2,3,4,5,6,7" && r.rows[0].cells[2] === null && r.rows[0].cells[3] === null, r.across); is("the starter: a true title stands", askAgain(a("The starter rose to 8.3 cm by day 7"), paper) === null, askAgain(a("The starter rose to 8.3 cm by day 7"), paper));
   is("the starter: it didn't rise every day", askAgain(a("The starter rose every day"), paper) !== null, askAgain(a("The starter rose every day"), paper));
+}
+/* ---- a title that stops before the end, and a note that says nothing new ---- */
+{
+  const { paper } = await planOf([file("report.md", `# Do later trains run later?\n\nI timed every train from one platform for a week.\n\n| Hour | Late trains | Trains |\n|---|---|---|\n| 6 to 7 | 3 | 30 |\n| 8 to 9 | 6 | 40 |\n| 10 to 11 | 9 | 36 |\n| 12 to 13 | 14 | 35 |\n| 14 to 15 | 24 | 40 |\n\nThe share that ran late rose through the day.\n`)]);
+  const a = (title: string) => answer({ kind: "shares", rowIs: "hour", rowsAre: "hours", measure: "Late trains, of trains", across: ["Late trains", "Trains"], rows: [["6 to 7", "3", "30"], ["8 to 9", "6", "40"], ["10 to 11", "9", "36"], ["12 to 13", "14", "35"], ["14 to 15", "24", "40"]].map(([name, ...values]) => ({ name, values })), title });
+  is("the trains: from 10% to 40% stops an hour early", /60%/.test(askAgain(a("Late trains rose through the day, from 10% to 40%"), paper) ?? ""), askAgain(a("Late trains rose through the day, from 10% to 40%"), paper)); is("the trains: from 10% to 60% is the whole of it", askAgain(a("Late trains rose through the day, from 10% to 60%"), paper) === null, askAgain(a("Late trains rose through the day, from 10% to 60%"), paper));
+}
+{
+  const { paper } = await planOf([file("report.md", `# Queues at two tills\n\nWe changed the layout at three shops and timed the queue. The aim was to be under 5 minutes.\n\n| Shop | Before (min) | After (min) |\n|---|---|---|\n| North | 8.2 | 4.7 |\n| Middle | 7.4 | 7.4 |\n| South | 6.1 | 3.3 |\n\nTwo of the three shops got under 5 minutes.\n`)]);
+  const a = (note: string) => answer({ kind: "pairs", rowIs: "shop", rowsAre: "shops", measure: "Queue, min", across: ["Before", "After"], rows: [["North", "8.2", "4.7"], ["Middle", "7.4", "7.4"], ["South", "6.1", "3.3"]].map(([name, ...values]) => ({ name, values })), title: "Two of three shops got under 5 minutes", limit: { value: "5", name: "Aim", on: "values" }, note: { text: note, on: "North", at: "After" } });
+  const d = graphOf(paper.m, paper, a("Fell from 8.2 to 4.7")), g = d.plain!; is("the tills: a note that says the two numbers again is left off", !g.recipe.note, g.recipe.note);
+  for (const w of [340, 720]) {
+    const L = layout(g, w, { look: LOOKS[0]!.look }), t = wordsOf(L.svg, guess(LOOKS[0]!.look.wide)), at = (x: string) => t.filter((q) => q.t === x), guide = Number(/<(?:path|line)[^>]*gx-guide[^>]*d="M([\d.]+)/.exec(L.svg)?.[1] ?? /d="M([\d.]+)[^"]*"[^>]*gx-guide/.exec(L.svg)?.[1] ?? NaN);
+    is(`the tills at ${w}: 7.4 twice is printed once`, at("7.4").length === 1, at("7.4")); const own = at("4.7")[0]; is(`the tills at ${w}: 4.7 stays on its own side of the aim`, !!own && Number.isFinite(guide) && own.x + own.w <= guide + 1, [own, guide]);
+  }
+}
+/* ---- two rows with the same number are picked out together, and a number the title never speaks of isn't printed large ---- */
+{
+  const { paper } = await planOf([file("report.md", `# Did the ponies lose weight on the summer grass?\n\nWe weighed five ponies in April and in August.\n\n| Pony | Weight lost (kg) |\n|---|---|\n| Biscuit | 11 |\n| Clover | 8 |\n| Dapple | 6 |\n| Ember | 3 |\n| Fern | 3 |\n\nEvery pony lost weight, from 3 kg to 11 kg.\n`)]);
+  const d = graphOf(paper.m, paper, answer({ rowIs: "pony", rowsAre: "ponies", measure: "Weight lost, kg", rows: [["Biscuit", "11"], ["Clover", "8"], ["Dapple", "6"], ["Ember", "3"], ["Fern", "3"]].map(([name, v]) => ({ name, values: [v] })), title: "Ponies lost 3 kg to 11 kg on the summer grass", strong: ["Biscuit", "Ember"] }));
+  const t = wordsOf(layout(d.plain!, 720, { look: LOOKS[0]!.look }).svg, guess(LOOKS[0]!.look.wide)), of = (n: string) => t.filter((q) => q.t.startsWith(n) && /gx-f/.test(q.cls)); is("the ponies: both that lost 3 kg are picked out", of("3").length === 2, t.map((q) => [q.t, q.cls]));
+}
+{
+  const { paper } = await planOf([file("report.md", `# Salt along the estuary\n\nI measured salt at six places going down the estuary.\n\n| Distance (km) | Salt (g/l) |\n|---|---|\n| 0 | 0.4 |\n| 2 | 1.9 |\n| 4 | 6.8 |\n| 6 | 5.1 |\n| 8 | 14.6 |\n| 10 | 27.3 |\n\nThe water got saltier towards the sea. At 6 km a stream comes in and the salt dips.\n`)]);
+  const a = (title: string) => graphOf(paper.m, paper, answer({ kind: "lines", rowIs: "", rowsAre: "", measure: "Salt, g/l", across: ["0", "2", "4", "6", "8", "10"], acrossName: "Distance, km", rows: [{ name: "Salt", values: ["0.4", "1.9", "6.8", "5.1", "14.6", "27.3"] }], title, note: { text: "A stream comes in here", on: "Salt", at: "6" } }));
+  const size = (title: string) => { const t = wordsOf(layout(a(title).plain!, 720, { look: LOOKS[0]!.look }).svg, guess(LOOKS[0]!.look.wide)); return [t.find((q) => q.t === "5.1")?.size ?? 0, Math.max(0, ...t.filter((q) => /^(?:0\.4|1\.9|6\.8|14\.6)$/.test(q.t)).map((q) => q.size))]; };
+  const quiet = size("Water got saltier towards the sea"), loud = size("Salt dips to 5.1 g/l at 6 km, where a stream comes in"); is("the estuary: 5.1 is marked and no larger than the rest when the title is about something else", quiet[0]! > 0 && quiet[0]! <= quiet[1]! + 1, quiet); is("the estuary: and large when the title gives it", loud[0]! > loud[1]! + 4, loud);
+}
+/* ---- a name the source has no word for: it stands, nobody is asked again, and the page is told it is the answer's own ---- */
+{
+  const { paper } = await planOf([file("report.md", "# Getting in\n\nI asked my class how they get to school and how long it takes.\n"), file("ways.csv", "How,Mean\nBus,31\nWalk,14\nBike,11\n")]), a = (o: any = {}) => answer({ rowIs: "way", rowsAre: "ways", measure: "Journey, minutes", rows: [{ name: "Bus", values: ["31"] }, { name: "Walk", values: ["14"] }, { name: "Bike", values: ["11"] }], title: "The bus took longest", ...o }), r = copied(a(), paper);
+  is("the way in: the measure stands", (r.plan as any)?.measure === "Journey", r); is("the way in: nobody is asked again", !r.ask && askAgain(a(), paper) === null, r.ask); is("the way in: the page is told the word isn't the source's", r.doubt?.ours === "Journey", r.doubt);
+}
+/* ---- a formula is its name ---- */
+{
+  const { paper } = await planOf([file("report.md", "# Stuffy rooms\n\nThe hall was the stuffiest.\n"), file("co2.csv", "Room,CO\u2082 (ppm)\nHall,1420\nLibrary,880\nGym,640\n")]), a = (m: string) => answer({ rowIs: "room", rowsAre: "rooms", measure: m, rows: [{ name: "Hall", values: ["1420"] }, { name: "Library", values: ["880"] }, { name: "Gym", values: ["640"] }], title: "The hall had the most" });
+  is("the rooms: carbon dioxide is CO\u2082", !copied(a("Carbon dioxide, ppm"), paper).ask); is("the rooms: and radon isn't", !!copied(a("Radon, ppm"), paper).ask?.measure, copied(a("Radon, ppm"), paper));
+}
+/* ---- a row the write-up says it left out doesn't count against the title, and any other does ---- */
+{
+  const dogs = (said: string) => [file("report.md", `# Does a radio settle the dogs?\n\nI tested six dogs with the radio off and on. ${said} The rest are in the results.\n`), file("dogs.csv", "Dog,Radio off (s),Radio on (s)\nMoss,75,47\nTilly,282,154\nKip,212,284\nOlive,46,30\nRex,173,179\nNell,88,85\n")], a = answer({ kind: "pairs", rowIs: "dog", rowsAre: "dogs", measure: "Time barking, s", across: ["Radio off", "Radio on"], rows: [{ name: "Moss", values: ["75", "47"] }, { name: "Tilly", values: ["282", "154"] }, { name: "Kip", values: ["212", "284"] }, { name: "Olive", values: ["46", "30"] }], title: "Only Kip barked longer with the radio on" });
+  const out = await planOf(dogs("Rex and Nell are deaf, so the radio could not reach them. I left them out.")), all = await planOf(dogs("Rex and Nell are deaf."));
+  is("the dogs: Rex was left out, so Rex isn't held against it", !/Rex/.test(askAgain(a, out.paper) ?? ""), askAgain(a, out.paper)); is("the dogs: nobody said Rex was left out, so Rex is", /Rex/.test(askAgain(a, all.paper) ?? ""), askAgain(a, all.paper));
+}
+/* ---- what goes back to the model and what is the person's to say ---- */
+{
+  const { paper } = await planOf([heaps]), t = (title: string) => askAgain(heap({ title }), paper);
+  is("the heap: a number nobody wrote goes back", /73 isn.t in the source/.test(t("The carpet heap was the hottest and killed 73 weeds") ?? ""), t("The carpet heap was the hottest and killed 73 weeds")); is("the heap: a cause nobody wrote goes back", !!t("The carpet caused the hottest heap"), t("The carpet caused the hottest heap")); is("the heap: a title the rows deny goes back", !!t("The straw heap was the hottest"));
 }
 console.log(`${ok} passed, ${bad} failed`); if (bad) process.exit(1);

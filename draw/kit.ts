@@ -11,7 +11,8 @@ export const short = (t: string) => t.replace(/,(?!\d).*$/, "").replace(/\s*\([^
 export const cap = (t: string) => (/^[a-z][A-Z]/.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1));
 /** A mark's radius, the size of a number picked out, and the clear space between a mark and its number. */
 export const R = (s: Scene) => (s.look.dot / 2) * (s.phone ? 4.4 : 5);
-export const BIG = (s: Scene) => (s.phone ? 21 : 25);
+/** The size of the number the title is about. Where the title doesn't speak of the marked point, its number is no larger than the rest. */
+export const BIG = (s: Scene) => (s.mute ? s.tag + 1 : s.phone ? 21 : 25);
 export const GAP = 8;
 /** Nothing is written closer than this to the right edge. */
 export const EDGE = 4;

@@ -37,6 +37,10 @@ const drawn1 = all.filter((o): o is One & { read: { plan: Copied } } => !!o.read
 
 const worth = (v: number, dp = 0) => v / 10 ** dp, close = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b)), graphs = new Map<string, Checked>(); let ms = 0, slowest = 0;
 /** 51 counts the inns and its title was about inns per person. */
+/** "Rose from 54.0 to 54.8", with 54.0 and 54.8 printed beside it. */
+const SAME = new Set(["05", "29"]);
+/** "Rose with paid work, from 24% to 67%", and the last row is 92%. */
+const STOPS = new Set(["23"]);
 const RETITLED = new Set(["51"]);
 /** m10's answer says "a Year 9 survey", and nothing in its files does. */
 const UNTESTED = new Set(["m10"]);
@@ -59,8 +63,8 @@ for (const o of drawn1) {
   const say = (t?: string) => (t ? fill(t, r) : ""), title = say(r.title), slot = /\{([FS]\d+)\}/g, held = (id: string) => r.facts.some((f) => f.id === id) || r.stated.some((s) => s.id === id);
   is(`${o.id}: every slot in its words is there to be filled`, [...`${r.title} ${r.note ?? ""}`.matchAll(slot)].every((m) => held(m[1]!)) && (!r.guide?.at || held(r.guide.at)) && (!r.mark || held(r.mark)) && r.facts.every((f) => (f.parts ?? []).every(held) && (!f.against || held(f.against))));
   is(`${o.id}: no brace is ever read`, !/[{}]/.test(`${title} ${say(r.note)} ${r.tested ?? ""} ${(r.notes ?? []).join(" ")}`), r.tested ?? "");
-  if (RETITLED.has(o.id)) is(`${o.id}: code's own title stands in for one about something else`, r.origin === "code" && title === ownTitle(p, o.paper), title); else is(`${o.id}: a true title is kept word for word`, title === cap(squash(p.title).replace(/\.$/, "")), `${title} <> ${p.title}  ${r.misses.join(" / ")}`);
-  if (p.note?.text) is(`${o.id}: a true note is kept`, say(r.note) === cap(squash(p.note.text).replace(/\.$/, "")), `${say(r.note)} <> ${p.note.text}  ${r.misses.join(" / ")}`);
+  if (RETITLED.has(o.id)) is(`${o.id}: code's own title stands in for one about something else`, r.origin === "code" && title === ownTitle(p, o.paper), title); else if (STOPS.has(o.id)) is(`${o.id}: a title that stops before the last row isn't used`, r.origin === "code" && r.misses.some((m) => /it stops at 67/.test(m)), r.misses.join(" / ")); else is(`${o.id}: a true title is kept word for word`, title === cap(squash(p.title).replace(/\.$/, "")), `${title} <> ${p.title}  ${r.misses.join(" / ")}`);
+  if (p.note?.text && SAME.has(o.id)) is(`${o.id}: a note that only says the two numbers beside it again is left off`, !say(r.note), say(r.note)); else if (p.note?.text) is(`${o.id}: a true note is kept`, say(r.note) === cap(squash(p.note.text).replace(/\.$/, "")), `${say(r.note)} <> ${p.note.text}  ${r.misses.join(" / ")}`);
   if (p.tested && !UNTESTED.has(o.id)) is(`${o.id}: how it was tested is kept`, !!r.tested && cap(squash(p.tested)).startsWith(r.tested ?? "?"), `${r.tested} <> ${p.tested}  ${r.misses.join(" / ")}`);
   is(`${o.id}: its words are short enough`, count(title) <= PLOT_LIMITS.titleMost && count(say(r.note)) <= PLOT_LIMITS.noteWords && count(r.tested ?? "") <= PLOT_LIMITS.testedWords, title);
   // Every number a reader meets in the words is typed in the material, or is a fact code can work out again.

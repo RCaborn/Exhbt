@@ -5,6 +5,7 @@ import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, Room, type Box } from "./place";
 import { book, date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, unit, wrap, type Measure, type Weight } from "./text";
 import { conditions, match } from "./slice";
+import { wordsOf } from "../alike";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -94,6 +95,28 @@ export class Graph {
     const q = conditions(where, this.data.cols.map((k) => k.name))?.find((k) => k.col === c.name && k.op === "=");
     return q ? c.levels.findIndex((l) => l.toLowerCase() === q.value.toLowerCase()) : null;
   }
+  /**
+   * Whether the title speaks of the marked point: its number, or its row and its step by name, or it says which was the most.
+   * A point that only the note is about is marked and never printed as the largest thing in the picture.
+   */
+  loud(): boolean {
+    const r = this.r, f = this.fact(r.mark), t = this.words(r.title); if (!f || !t || r.strong || r.strongs?.length) return true;
+    if (/\b(?:[a-z]{2,}est|most|least|best|worst|only|peak\w*|top|except|overt\w+|first|last)\b/i.test(t)) return true;
+    const said = [...t.matchAll(/[\d,]*\.?\d+/g)].map((m) => ({ v: Number(m[0].replace(/,/g, "")), dp: (m[0].split(".")[1] ?? "").length, after: t.slice(m.index + m[0].length).trimStart().split(/[\s,;:]/)[0] ?? "" })), told = wordsOf(t), values = [f, ...(f.parts ?? []).flatMap((p) => { const q = this.fact(p); return q ? [q] : []; })].map((q) => Math.abs(q.value));
+    if (values.some((v) => said.some((q) => q.v > 0 && Math.abs(Number(v.toFixed(Math.min(q.dp, 6))) - q.v) < 1e-9))) return true;
+    const p = this.picked(); if (!p) return true; const rows = p.flatMap((x, i) => (x ? [i] : [])); let seen = 0;
+    for (const n of [r.by, r.x]) {
+      const c = this.col(n); if (!c?.v) continue; const at = [...new Set(rows.map((i) => c.v![i]))]; if (at.length !== 1 || at[0] === null || at[0] === undefined) continue;
+      if (c.levels && c.levels.length < 2) continue; seen++;
+      if (c.levels) { if (n === r.by && /\b(?:both|all|each|every)\b/i.test(t)) continue; const all = c.levels.map((l) => wordsOf(this.called(l, c.name)).filter((w) => !w.small)), own = all[at[0]]!.filter((w) => !all.every((l) => l.some((q) => q.w === w.w))); if (own.length && !own.some((w) => told.some((q) => (w.n !== undefined ? q.n === w.n : q.n === undefined && (q.w === w.w || w.w.length > 2 && q.w.length > 2 && (q.w.startsWith(w.w) || w.w.startsWith(q.w))))))) return false; }
+      else { const unit = c.unit ?? ""; if (!said.some((q) => Math.abs(q.v - at[0]!) < 1e-9 && (!unit || !q.after || /^[a-z]{4,}$/.test(q.after) || q.after.startsWith(unit)) ) && !told.some((w) => w.n === at[0] && !said.some((q) => q.v === w.n))) return false; }
+    }
+    return seen > 0 || true;
+  }
+  /** Whether the title calls this row by a word of its own. */
+  names(one: string, all: string[]): boolean {
+    const t = wordsOf(this.words(this.r.title)), rest = all.filter((x) => x !== one).map((x) => wordsOf(x)); return wordsOf(one).some((w) => !w.small && !rest.some((l) => l.some((q) => q.w === w.w)) && t.some((q) => (w.n !== undefined ? q.n === w.n : q.n === undefined && (q.w === w.w || w.w.length > 3 && q.w.length > 3 && (q.w.startsWith(w.w) || w.w.startsWith(q.w))))));
+  }
   /** The group drawn strong: the one the title is about when the recipe says so, none when it says "", and otherwise the one the mark is in. */
   lead(k: number | null, col = this.r.by): number | null {
     const w = this.r.strong; if (w === undefined) return k; if (!w) return null;
@@ -181,6 +204,8 @@ export class Scene {
   readonly defs: string[] = [];
   /** Words that found no clear place, printed under the graph. */
   readonly below: string[] = [];
+  /** The title doesn't speak of the marked point: its number is printed no larger than the rest. */
+  mute = false;
   /** Set where a group's name found no place: the drawing is then made again with a key over the plot (`keys`). */
   wantKey = false; keys = false;
   /** Things the reader must be told: a cut axis, a log scale, marks on the edge. */

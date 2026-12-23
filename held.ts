@@ -15,20 +15,27 @@ import { cellNumbers, written, type Written } from "./written";
  * A number can be right and still be drawn as something it isn't.
  */
 /** Words any measure may be named with, whatever the source calls it. */
-const ANY = /^(?:mean|average|median|total|number|count|counts|rate|share|percentage|percent|proportion|figure|change|amount|level|score|value|size|time|times|difference|people|result|results|measure|measured|each|every|per|out|all|by|from|to|over|before|after|between|first|last|day|week|month|year|part|parts|whole|group|groups|set|sets|name|row|rows|item|items|unit|units|scale|date|dates|when|period|type|kind|sort|pattern|series|sery|together|both|way|order|stage|step|phase|case|class|category|version|option|method|condition|place|other|rest|only|same|came|come|went|go|made|make|own)$/;
+const ANY = /^(?:mean|average|median|total|number|count|counts|rate|share|percentage|percent|proportion|figure|change|amount|level|score|value|size|time|times|difference|people|result|results|measure|measured|each|every|per|out|all|by|from|to|over|before|after|between|first|last|day|week|month|year|part|parts|whole|group|groups|set|sets|name|row|rows|item|items|unit|units|scale|date|dates|when|period|type|kind|sort|pattern|series|sery|together|both|way|order|stage|step|phase|case|class|category|version|option|method|condition|place|other|rest|only|same|came|come|went|go|made|make|own|max|min|maximum|minimum|highest|lowest|peak)$/;
+/** Short forms that are the same thing as their words. */
+const SPELT: Record<string, string> = { co2: "carbon dioxide", h2o: "water", o2: "oxygen", vo2: "oxygen", no2: "nitrogen dioxide", so2: "sulphur sulfur dioxide", ch4: "methane", o3: "ozone", nh3: "ammonia", nacl: "salt sodium chloride", bpm: "beats pulse heart", rpm: "revolutions turns spin", wpm: "words", kwh: "energy electricity power", mph: "speed miles", bmi: "body mass", gdp: "gross domestic product", temp: "temperature", temps: "temperature", hr: "heart hours", rh: "humidity", ph: "acidity" };
+/** "CO\u2082" is "CO2". */
+const flatDigits = (s: string) => s.replace(/[\u2080-\u2089]/g, (c) => String(c.charCodeAt(0) - 0x2080)).replace(/\u00b2/g, "2").replace(/\u00b3/g, "3");
+const spelt = (s: string): string => [...flatDigits(s).matchAll(/[A-Za-z]+\d?/g)].flatMap((m) => SPELT[m[0].toLowerCase()] ?? []).join(" ");
 const stocked = new WeakMap<Paper, Word[]>();
 /** Every word of the material: the write-up, the tables' cells and headings, and the files' names. */
 function stock(paper: Paper): Word[] {
-  let l = stocked.get(paper); if (l) return l; const seen = new Map<string, Word>(), add = (s: string) => { for (const w of wordsOf(s)) if (!seen.has(w.w)) seen.set(w.w, w); };
+  let l = stocked.get(paper); if (l) return l; const seen = new Map<string, Word>(), put = (s: string) => { for (const w of wordsOf(s)) if (!seen.has(w.w)) seen.set(w.w, w); }, add = (s: string) => { put(s); const x = spelt(s); if (x) put(x); };
   add(paper.text); for (const c of paper.cards) add(c); for (const f of paper.facts) add(f.text); for (const g of [...paper.grids, ...paper.long]) { add(g.name); add(g.from.file.replace(/[_.-]+/g, " ")); if (g.from.part) add(g.from.part); const n = new Set<string>(); for (const [k, r] of g.cells.entries()) for (const c of r) if (c && c.length < 200 && (k < 4 || /[A-Za-z]/.test(c)) && !n.has(c) && n.size < 4000) { n.add(c); add(c); } }
   l = [...seen.values()]; stocked.set(paper, l); return l;
 }
+/** "LN" for Lane, "RD" for Road: its first letter and others of it in order, with no vowel among them. */
+const clipped = (s: string, w: string): boolean => /^[b-df-hj-np-tv-z]{2,3}$/.test(s) && s[0] === w[0] && new RegExp(`^${s.split("").join("[a-z]*")}`).test(w);
 const heard = (w: Word, l: Word[]) => l.some((q) => q.n === undefined && (same(q, w) || w.w.length > 3 && q.w.length > 3 && (q.w.startsWith(w.w) || w.w.startsWith(q.w)) || w.w.length > 5 && q.w.length > 5 && q.w.slice(0, 5) === w.w.slice(0, 5)));
-const telling = (s: string): Word[] => wordsOf(s).filter((w) => !w.small && w.n === undefined && w.w.length > 1 && !ANY.test(w.w));
+export const telling = (s: string): Word[] => wordsOf(s).filter((w) => !w.small && w.n === undefined && w.w.length > 1 && !ANY.test(w.w));
 
-/** The word of a measure or a name that the material never uses, when at least half its telling words are like that. A number in figures stands for itself. */
-export function unknownName(name: string, paper: Paper): string | null {
-  const l = telling(name), l0 = stock(paper), odd = l.filter((w) => !heard(w, l0) && !(l0.some((q) => q.w.length > 1 && q.w.length <= 3 && w.w.startsWith(q.w)) && w.w.length > 3 && l.length > 1)); if (!l.length || odd.length * 2 < l.length) return null;
+/** The word of a name that the material never uses, when at least half its telling words are like that; for a measure or a scale (`fuller`), when more than half are: "Water temperature" of a pond is only a fuller name for it. A number in figures stands for itself. */
+export function unknownName(name: string, paper: Paper, fuller = false): string | null {
+  const l = telling(name), l0 = stock(paper), odd = l.filter((w) => !heard(w, l0) && !(l0.some((q) => q.w.length > 1 && q.w.length <= 3 && (w.w.startsWith(q.w) || clipped(q.w, w.w))) && w.w.length > 3 && l.length > 1)); if (!l.length || (fuller ? odd.length * 2 <= l.length : odd.length * 2 < l.length) || wordsOf(spelt(name)).some((w) => heard(w, l0))) return null;
   return name.split(/[^A-Za-z\u00c0-\u024f'-]+/).find((x) => wordsOf(x).some((q) => q.w === odd[0]!.w)) ?? odd[0]!.w;
 }
 
@@ -38,9 +45,9 @@ export function headingOf(tr: Trace[][], dots: boolean): string | null {
   const all = (f: (s: Spot) => string | undefined) => { const v = f(p[0]!); return v && /[A-Za-z]{3}/.test(v) && v.length < 70 && p.every((s) => f(s) === v) ? squash(v) : null; }; return (dots ? all((s) => s.heads[0]) : null) ?? all((s) => s.block) ?? all((s) => s.titles[0]);
 }
 
-/** The heading over the names of the steps, when they run down the side of their table. */
-export function headingAlong(T: Tracer, tables: Table[]): string | null {
-  const t = tables[0]; if (!t || t.points !== "down") return null; const g = T.sheets[t.g]!.g, p = t.used[0]!.p, name = p.side[0], row = g.cells[p.r] ?? [], c = name ? row.findIndex((x) => squash(x) === squash(name)) : -1, head = p.heads[0]; if (c < 0 || !head) return null;
+/** The heading over the names of the steps, or of the rows, when they run down the side of their table. */
+export function headingAlong(T: Tracer, tables: Table[], of: "points" | "things" = "points"): string | null {
+  const t = tables[0]; if (!t || t[of] !== "down") return null; const g = T.sheets[t.g]!.g, p = t.used[0]!.p, name = p.side[0], row = g.cells[p.r] ?? [], c = name ? row.findIndex((x) => squash(x) === squash(name)) : -1, head = p.heads[0]; if (c < 0 || !head) return null;
   for (let r = p.r - 1; r >= 0; r--) if (squash(g.cells[r]?.[p.c] ?? "") === squash(head)) { const h = squash(g.cells[r]![c] ?? ""); return /[A-Za-z]{2}/.test(h) && h.length < 60 ? h : null; } return null;
 }
 /** The unit written with the numbers, or over them, or on the file's own column, or beside the same numbers in the write-up. Null when they don't say, or don't agree. */
