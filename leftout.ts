@@ -32,15 +32,16 @@ export function tablesOf(T: Tracer): Table[] {
 /** A row or a column worked out from the others beside it, or how far they spread. */
 const DERIVED = /\b(?:s\.?d|s\.?e|sem|std|stdev|standard (?:deviation|error)|variance|range|ci|95%|p|t|z|r|df|change|diff(?:erence)?|gap|gain|rank|uncertainty|error|\u00b1|min|max|minimum|maximum|n|no\.? of (?:readings|trials|samples)|sample size|count|%|per ?cent)\b|^[±%]|^[\u0394Δ]/i;
 const WORKED = /^(?:the )?(?:mean |average |net |overall |% |percentage |per cent )?(?:difference|diff|change|gap|ratio|p[ -]?value|t[ -]?(?:test|value)|chi|s\.?d\.?|s\.?e\.?|standard|range|n|sample|base|significance|uncertainty|error|total|rank)\b/i;
+const READING = /^(?:[A-Za-z]{1,12}\.?\s*)?#?\d+$/;
 const besides = (p: Spot): string[] => [...p.side, ...(p.block ? [p.block] : []), ...p.titles].filter(Boolean), atop = (p: Spot): string[] => p.heads.filter(Boolean);
 /** A code as the key spells it, and "mean Flat" as Flat when the averages were copied. */
-function plainly(T: Tracer, t: Table): (l: string) => string {
-  const sums = t.used.filter((u) => u.p.sum).length > t.used.length / 2;
-  return (l) => { const k = squash(l).toLowerCase(); return (/^[a-z]{0,2}\d{0,3}$/.test(k) ? T.meaning(k) : undefined) ?? (sums ? l.replace(/^(?:mean|average|total|sum|median)(?:\s+(?:of|for))?[\s:]+(?=\S)/i, "") : l); };
+function plainly(T: Tracer, t: Table, whole = false): (l: string) => string {
+  const sums = !whole && t.used.filter((u) => u.p.sum).length > t.used.length / 2;
+  return (l) => { const k = squash(l).toLowerCase(); return (/^[a-z]{0,2}\d{0,3}$/.test(k) ? T.meaning(k) : undefined) ?? (sums ? l.replace(/^(?:mean|average|total|sum|median)(?:\s+(?:of|for))?[\s:]+(?=[A-Za-z0-9])/i, "") : l); };
 }
 /** What a row or a column of the table is called: the first of its labels that isn't the same all the way along, or two of them when one is shared ("1, desk" and "2, desk"). */
-function naming(T: Tracer, t: Table, which: "r" | "c"): (p: Spot) => string {
-  const labels = which === "r" ? besides : atop, all = t.used.map((u) => labels(u.p)), same = new Set(all.length > 1 ? (all[0] ?? []).filter((x) => all.every((q) => q.includes(x))) : []), said = plainly(T, t);
+function naming(T: Tracer, t: Table, which: "r" | "c", whole = false): (p: Spot) => string {
+  const labels = which === "r" ? besides : atop, all = t.used.map((u) => labels(u.p)), same = new Set(all.length > 1 ? (all[0] ?? []).filter((x) => all.every((q) => q.includes(x))) : []), said = plainly(T, t, whole);
   const own = (p: Spot) => labels(p).filter((x) => !same.has(x)), first = (p: Spot) => own(p)[0] ?? labels(p)[0] ?? "", dim = (which === "r") === (t.things !== "along") ? "i" : "j", number = (x: string) => /^[\d.]+$/.test(x);
   const twice = t.used.some((u) => t.used.some((v) => u[dim] !== v[dim] && u.p[which] !== v.p[which] && first(u.p) === first(v.p)));
   return (p) => (twice ? own(p).slice(0, 2).sort((a, b) => Number(number(b)) - Number(number(a))).map(said).join(", ") : said(first(p)));
@@ -56,10 +57,12 @@ type Other = { things: string[]; points: string[]; more: string[]; /** Things an
 export function others(T: Tracer, t: Table): Other {
   const s = T.sheets[t.g]!, met = T.found.flat().flatMap((h) => (h[t.g]?.spot ? [h[t.g]!.spot!] : [])), rs = new Set([...t.used.map((u) => u.p), ...met].map((p) => p.r)), cs = new Set([...t.used.map((u) => u.p), ...met].map((p) => p.c)), sums = t.used.filter((u) => u.p.sum).length > t.used.length / 2, out: Other = { things: [], points: [], more: [], had: { things: 0, points: 0 } };
   const units = new Map<string, string>(); for (const u of t.used) { units.set(`c${u.p.c}`, u.p.w[0]!.unit ?? ""); units.set(`r${u.p.r}`, u.p.w[0]!.unit ?? ""); }
-  const heads = new Set(t.used.map((u) => `${u.p.c}|${u.p.heads[0] ?? ""}`)), sides = new Set(t.used.map((u) => `${u.p.r}|${u.p.side[0] ?? ""}`)), fair = (p: Spot) => p.sum === sums && !p.index;
+  // "Mean" stands for the readings beside it. "Mean long axis (mm)" is a measure of its own, and so is the next column.
+  const told = sums && (t.things ?? t.points) === "down" && t.used.every((u) => /^(?:mean|average|median|total)\s+\S*[A-Za-z]{2}/i.test(u.p.heads[0] ?? "") && !isSum(u.p.side.slice(0, 1)));
+  const heads = new Set(t.used.map((u) => `${u.p.c}|${u.p.heads[0] ?? ""}`)), sides = new Set(t.used.map((u) => `${u.p.r}|${u.p.side[0] ?? ""}`)), fair = (p: Spot, column = false) => !p.index && (p.sum === sums || column && told && !!p.heads[0] && !READING.test(p.heads[0]) && !isSum(p.side.slice(0, 1)));
   const lines = (which: "r" | "c") => {
     const mine = which === "r" ? rs : cs, cross = which === "r" ? cs : rs, by = new Map<number, Spot[]>();
-    for (const p of s.spots) { const at = p[which]; if (mine.has(at) || !fair(p) || (which === "r" ? s.nameRows : s.nameCols).includes(at)) continue; const k = which === "r" ? p.c : p.r; if (!cross.has(k) || (units.get(which === "r" ? `c${k}` : `r${k}`) ?? "") !== (p.w[0]!.unit ?? "") || !(which === "r" ? heads.has(`${p.c}|${p.heads[0] ?? ""}`) : sides.has(`${p.r}|${p.side[0] ?? ""}`))) continue; const l = by.get(at); if (l) l.push(p); else by.set(at, [p]); }
+    for (const p of s.spots) { const at = p[which]; if (mine.has(at) || !fair(p, which === "c") || (which === "r" ? s.nameRows : s.nameCols).includes(at)) continue; const k = which === "r" ? p.c : p.r; if (!cross.has(k) || !(which === "c" && told) && (units.get(which === "r" ? `c${k}` : `r${k}`) ?? "") !== (p.w[0]!.unit ?? "") || !(which === "r" ? heads.has(`${p.c}|${p.heads[0] ?? ""}`) : sides.has(`${p.r}|${p.side[0] ?? ""}`))) continue; const l = by.get(at); if (l) l.push(p); else by.set(at, [p]); }
     return [...by.values()];
   };
   const size = t.used.map((u) => Math.abs(u.p.w[0]!.v)).filter((v) => v > 0).sort((a, b) => a - b), mid = size[size.length >> 1] ?? 0, far = (l: Spot[]) => { const v = l.map((p) => Math.abs(p.w[0]!.v)).filter((x) => x > 0).sort((a, b) => a - b), m = v[v.length >> 1] ?? 0; return mid > 0 && m > 0 && size.at(-1)! < mid * 40 && (m > size.at(-1)! * 30 || m < size[0]! / 30); };
@@ -69,11 +72,11 @@ export function others(T: Tracer, t: Table): Other {
     out.things.push(...pick(both.thing, T1, rest.filter((p) => P1.has(squash(both.point(p)).toLowerCase())))); out.points.push(...pick(both.point, P1, rest.filter((p) => T1.has(squash(both.thing(p)).toLowerCase())))); out.had = { things: T1.size, points: P1.size };
   }
   for (const which of both ? (["c"] as const) : (["r", "c"] as const)) {
-    const way = which === "r" ? "down" : "along", name = names(which), copiedNames = new Set(t.used.map((u) => squash(name(u.p)).toLowerCase())), found = lines(which).flatMap((l) => { const n = squash(name(l[0]!)); return n && !copiedNames.has(n.toLowerCase()) && !isSum([n]) && !WORKED.test(n) && (which === "r" || l.length >= rs.size / 2) ? [{ n, far: far(l) }] : []; }), uniq = found.filter((x, k) => found.findIndex((y) => y.n === x.n) === k);
+    const way = which === "r" ? "down" : "along", name = names(which), /* As the table writes it, for a measure of its own. */ whole = naming(T, t, which, true), copiedNames = new Set(t.used.map((u) => squash(name(u.p)).toLowerCase())), found = lines(which).flatMap((l) => { const n = squash(name(l[0]!)); return n && !copiedNames.has(n.toLowerCase()) && !isSum([n]) && !WORKED.test(n) && (which === "r" || l.length >= rs.size / 2) ? [{ n, far: far(l), as: squash(whole(l[0]!)) || n }] : []; }), uniq = found.filter((x, k) => found.findIndex((y) => y.n === x.n) === k);
     const things = t.things === way, points = t.points === way, had = copiedNames.size, mine = things ? T.q.rows.map((r) => r.name) : T.q.across, timed = (s: string) => !!whenOf(s) || /^[^A-Za-z]*\d/.test(s), times = points && [...copiedNames].every(timed);
     // "Gross margin, Hobbin & Rye" is another number for a company that is there, and a row of populations is no kind of shop.
     const other = (x: { n: string; far: boolean }) => x.far || times && !timed(x.n) || things && T.q.rows.length > 1 && mine.some((m, k) => speaksOf(x.n, m, mine.filter((_, z) => z !== k)) >= 0.5);
-    if (things || points) { const same = uniq.filter((x) => !other(x)).map((x) => x.n); if (things) { out.things.push(...same); out.had.things = had; } else { out.points.push(...same); out.had.points = had; } out.more.push(...uniq.filter(other).map((x) => x.n).filter((n) => /[A-Za-z]{2}/.test(n))); } else out.more.push(...uniq.map((x) => x.n).filter((n) => !DERIVED.test(n) && /[A-Za-z]{2}/.test(n) && n.length < 60));
+    if (things || points) { const same = uniq.filter((x) => !other(x)).map((x) => x.n); if (things) { out.things.push(...same); out.had.things = had; } else { out.points.push(...same); out.had.points = had; } out.more.push(...uniq.filter(other).map((x) => x.as).filter((n) => /[A-Za-z]{2}/.test(n))); } else out.more.push(...uniq.filter((x) => !DERIVED.test(x.n)).map((x) => x.as).filter((n) => /[A-Za-z]{2}/.test(n) && n.length < 60));
   }
   return out;
 }
@@ -103,7 +106,7 @@ export function wrongNames(T: Tracer, tables: Table[], rows: string[], paper: Pa
   const placed = T.sheets.flatMap((_, g): Table[] => { const used = tr.flatMap((r, i) => r.flatMap((x, j) => (x.hit?.spot?.g === g && (x.is === "placed" || x.is === "line") ? [{ i, j, p: x.hit.spot }] : []))); return used.length > 1 ? [{ g, used, things: pairsOf(used, (a, b) => a.j === b.j), points: pairsOf(used, (a, b) => a.i === b.i) }] : []; });
   for (const t of [...tables, ...placed]) {
     if (!t.things || rows.length < 2) continue; const name = stacked(t)?.thing ?? naming(T, t, t.things === "down" ? "r" : "c"), labels = t.things === "down" ? besides : atop;
-    const by = rows.map((_, i) => t.used.filter((u) => u.i === i)), fit = by.map((l) => Math.max(-1, ...l.map((u) => T.named(t.g, labels(u.p), u.i)))), label = (l: Used[]) => (l[0] ? name(l[0].p) : ""), known = fit.filter((f) => f >= 0.5).length;
+    const by = rows.map((_, i) => t.used.filter((u) => u.i === i)), near = by.map((l) => Math.max(-1, ...l.map((u) => T.named(t.g, labels(u.p).filter((x) => !u.p.titles.slice(1).includes(x)), u.i)))), beside = near.filter((f) => f >= 0.5).length >= Math.max(2, rows.length / 2), /* A title at the head of the sheet is no name for the first block under it. */ fit = by.map((l, i) => (beside ? near[i]! : Math.max(-1, ...l.map((u) => T.named(t.g, labels(u.p), u.i))))), label = (l: Used[]) => (l[0] ? name(l[0].p) : ""), known = fit.filter((f) => f >= 0.5).length;
     for (const [i, l] of by.entries()) {
       const there = squash(label(l)); if (!l.length || fit[i]! >= 0.25 || !there || out.some((x) => x.i === i) || new Set(l.map((u) => label([u]))).size > 1) continue;
       if (rows.some((r, k) => k !== i && fit[k]! >= 0.25 && squash(label(by[k]!)).toLowerCase() === there.toLowerCase())) continue; // the table's name is another row's already

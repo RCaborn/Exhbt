@@ -59,7 +59,7 @@ export function copied(raw: unknown, paper: Paper): Read {
       miss(t.is === "swap" ? "swap" : "number", `${called(name, at)}: ${v.text} ${t.is === "swap" ? (t.under ? `stands beside ${t.under}` : "belongs to another name") : "isn't in the source"}${own ? `, and ${own.w[0]!.text} is there` : ""}.`);
       ask.numbers.push({ row: name, ...(at ? { at } : {}), text: v.text, ...(t.is === "swap" ? { moved: true, ...(t.under ? { under: t.under } : {}) } : {}) }); return own ? cellIn(own.w[0]!, own, placeOf(T, own)) : null;
     }
-    if (t.is === "unsure") miss("unsure", `${called(name, at)}: ${v.text} is in the source, and nothing there says it is its own.`);
+    if (t.is === "unsure") miss("unsure", t.there ? `${called(name, at)}: the write-up says ${v.text}, and the table has ${t.there.text}.` : `${called(name, at)}: ${v.text} is in the source, and nothing there says it is its own.`);
     const h = t.hit!; return cellIn(h.loose || !h.w.text ? { ...h.w, text: v.text, dp: v.dp } : h.w, h.spot, { ...h.place, ...(h.place.file ? {} : { file: written1(paper) }) }, v);
   }));
   /** Its sign: the source's own, brackets below nothing where the table is about money, a change or a loss. */

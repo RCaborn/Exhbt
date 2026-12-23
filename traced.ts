@@ -313,7 +313,7 @@ export class Tracer {
       }
       if (there && minus >= 0.5) {
         // The write-up may give a number the table doesn't: only when it says so in as many words.
-        if (said && said.fit.all >= 0.9 && (c.v.unit || c.v.dp > 0 || Math.abs(c.v.v) >= 100) && !c.hits.some((h) => h.fit.row >= 0.5 || h.fit.across >= 0.5)) { T({ is: "placed", hit: said, there: there.w[0]! }); continue; }
+        if (said && said.fit.all >= 0.9 && (c.v.unit || c.v.dp > 0 || Math.abs(c.v.v) >= 100) && !c.hits.some((h) => h.fit.row >= 0.5 || h.fit.across >= 0.5)) { T({ is: "unsure", hit: said, there: there.w[0]! }); continue; }
         T({ is: wrong || c.hits.length || said ? "swap" : "nowhere", ...(wrong ? { hit: wrong } : {}), ...(wrong?.spot ? { under: differs(wrong.spot, there) } : {}), there: there.w[0]!, ...(minus >= 0.7 && !(this.q.shares && best.get(cells.find((o) => o.i === c.i && o.j !== c.j)!)?.[there.g]?.spot === there) ? { own: there } : {}) }); continue;
       }
       const top = most([own, said, fact, other].filter((h): h is Hit => !!h)), fine = most([own, said, fact, other].filter((h): h is Hit => !!h && mine(h))); if (fine && fine.fit.all >= (!fine.spot && this.chance(c.v) ? 0.6 : 0.4)) { T({ is: "placed", hit: fine }); continue; }
@@ -348,7 +348,7 @@ export class Tracer {
       if (said.length > 3 && said.filter(Boolean).length === said.length - 1) out[at.indexOf(false)]!.forEach((t) => { if (t.is === "placed" || t.is === "line") t.is = "unsure"; });
     }
     // Every other number is where it belongs, so one that is only found in the text can be nobody else's.
-    const loose = cells.filter((c) => out[c.i]![c.j]!.is === "unsure"); if (loose.length === 1 && cells.length > 1) { const [c] = loose, t = out[c!.i]![c!.j]!, u = headingUnit(this.q.measure).unit ?? this.q.measure.split(/[,(]/).slice(-1)[0]!.trim(); if (t.hit?.place.quote && mine(t.hit) && ((t.hit.w.unit ?? "") !== "" && normaliseUnit(t.hit.w.unit!) === normaliseUnit(u) || speaksOf(t.hit.place.quote, this.q.measure) >= 0.4)) t.is = "line"; }
+    const loose = cells.filter((c) => out[c.i]![c.j]!.is === "unsure"); if (loose.length === 1 && cells.length > 1) { const [c] = loose, t = out[c!.i]![c!.j]!, u = headingUnit(this.q.measure).unit ?? this.q.measure.split(/[,(]/).slice(-1)[0]!.trim(); if (t.hit?.place.quote && !t.there && mine(t.hit) && ((t.hit.w.unit ?? "") !== "" && normaliseUnit(t.hit.w.unit!) === normaliseUnit(u) || !(t.hit.w.unit && headingUnit(this.q.measure).unit) && speaksOf(t.hit.place.quote, this.q.measure) >= 0.4)) t.is = "line"; }
     return out;
   }
 }
@@ -363,9 +363,15 @@ function saidOf(text: string[], codes: string[]): Map<string, string> {
 }
 /** Nothing but "and" stands between one name and the next. */
 const joined = (between: string, name: string): boolean => { const own = new Set(wordsOf(name).map((w) => w.w)); return /^[\s,]*(?:and|or|&|,)\s*$/i.test(between.replace(/[A-Za-z']+/g, (w) => (/^(?:and|or)$/i.test(w) ? w : own.has(wordsOf(w)[0]?.w ?? "") || /^(?:the|a|an|our|my|both|in|for|at|of|with)$/i.test(w) ? "" : w)).replace(/\s+/g, " ")); };
+/** "3.19, 3.20 and 3.19 s": the unit is said once, after the last, and is all of theirs. */
+function unitShared(s: string, l: Written[]): Written[] {
+  const out = l.slice(), year = (v: number) => Number.isInteger(v) && v >= 1500 && v <= 2100;
+  for (let i = out.length - 2; i >= 0; i--) { const a = out[i]!, b = out[i + 1]!; if (!a.unit && b.unit && Math.abs(a.dp - b.dp) < 2 && year(a.v) === year(b.v) && /^\s*(?:,\s*(?:and|or)?|and|or|&)\s*$/.test(s.slice(a.end, b.at)) && !/^[\u00a3$\u20ac]/.test(b.unit)) out[i] = { ...a, unit: b.unit }; }
+  return out;
+}
 /** The numbers of a sentence, with its times where those are what was copied. */
 function numbersIn(s: string, clock?: Clock): Written[] {
-  const all = written(s); if (!clock) return all; const times = [...s.matchAll(/(?<![\d:])\d{1,3}:[0-5]\d(?::[0-5]\d)?(?![\d:])|\b\d{1,3}\s?(?:h|m)[a-z]{0,6}\s?\d{1,2}\s?(?:m|s)[a-z]{0,6}\b/gi)].flatMap((m) => { const w = clocked(m[0], clock); return w ? [{ ...w, at: m.index, end: m.index + m[0].length }] : []; });
+  const all = unitShared(s, written(s)); if (!clock) return all; const times = [...s.matchAll(/(?<![\d:])\d{1,3}:[0-5]\d(?::[0-5]\d)?(?![\d:])|\b\d{1,3}\s?(?:h|m)[a-z]{0,6}\s?\d{1,2}\s?(?:m|s)[a-z]{0,6}\b/gi)].flatMap((m) => { const w = clocked(m[0], clock); return w ? [{ ...w, at: m.index, end: m.index + m[0].length }] : []; });
   return [...all.filter((w) => !times.some((t) => w.at < t.end && t.at < w.end)), ...times].sort((a, b) => a.at - b.at);
 }
 /** A table that ran together into one line: as many numbers as words. */

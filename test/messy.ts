@@ -41,7 +41,7 @@ export const MESSY: Case[] = [
   { id: "codes explained in the write-up",
     files: [md("## Method\nGroup A had the worked example first and Group B went straight to the questions. Both sat the same quiz.\n\n## Results\nGroup A averaged 14.2 out of 20 and Group B 11.6."), csv("quiz.csv", [["Group", "Pupils", "Mean score"], ["A", 24, 14.2], ["B", 25, 11.6]])],
     a: ans("dots", "Mean quiz score, out of 20", [["Worked example first", "14.2"], ["Straight to questions", "11.6"]], { row: "group/groups", title: "Seeing a worked example first raised quiz scores by 2.6 marks", tested: "49 pupils in two groups sat the same quiz" }),
-    lies: ["Going straight to the questions raised quiz scores", "Pupils who saw a worked example first scored 11.6"] },
+    left: ["Pupils"], lies: ["Going straight to the questions raised quiz scores", "Pupils who saw a worked example first scored 11.6"] },
   { id: "months along the top, one closed",
     files: [md("The library lost visitors at Mill Road while Station Road held up. Mill Road was closed in December for repairs."), csv("visits.csv", [["Branch", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb"], ["Mill Road", 2140, 1985, 1760, "closed", 1420, 1310], ["Station Road", 1890, 1905, 1870, 1650, 1880, 1912]])],
     a: ans("lines", "Visits", [["Mill Road", "2140", "1985", "1760", "", "1420", "1310"], ["Station Road", "1890", "1905", "1870", "1650", "1880", "1912"]], { across: ["Sep", "Oct", "Nov", "Dec", "Jan", "Feb"], along: "Month", row: "branch/branches", strong: ["Mill Road"], title: "Mill Road lost visitors every month while Station Road held steady", note: ["Down from 2,140 in September", "Mill Road", "Feb"], tested: "Door counts at two branches, September to February" }),
