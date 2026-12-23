@@ -47,7 +47,7 @@ export const STORY_CSS = `
 .st-t{position:relative;min-height:var(--turn);padding:0 0 0 var(--say);${HEAD};font-size:calc(1.375rem*var(--dk));line-height:1.18;letter-spacing:calc(${TRACK}*.7)}
 .st-bend{position:absolute;left:var(--x);top:0;height:var(--turn);width:auto;overflow:visible}
 .st-bend path{fill:none;stroke:var(--line);stroke-width:var(--lw);vector-effect:non-scaling-stroke}
-.st-turn .st-d{padding:0 0 14px var(--say)}
+.st-turn .st-d{padding:4px 0 14px var(--say)}
 
 .st-land{position:relative;padding-left:var(--gut)}
 .st-f{${HEAD};font-size:calc(var(--f)*var(--dk));line-height:1.15;letter-spacing:${TRACK};padding-top:10px;text-wrap:balance;margin:0}

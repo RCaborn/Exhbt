@@ -92,11 +92,16 @@ function measure() {
   const marks = [...root.querySelectorAll(".st-bead,.st-next>i,.st-bend path,.st-end>b:nth-child(2)")].filter(seen).map(box);
   for (const a of texts) for (const p of a.r) for (const m of marks) if (cut(p, m, 0.5, 3)) hits.add(`${a.t} / the line`);
   // Pressing Tab puts a ring round a line that opens; it cuts through no words but its own.
-  const rings = new Set<string>();
+  // Measured to the letters themselves: a face's own box reaches past its tallest and lowest letters, by a lot in some of them.
+  const rings = new Set<string>(), pen = document.createElement("canvas").getContext("2d")!;
+  const ink = (e: Element, p: DOMRect) => {
+    const f = getComputedStyle(e), h = (pen.font = `${f.fontStyle} ${f.fontWeight} ${f.fontSize} ${f.fontFamily}`, pen.measureText(e.textContent!));
+    return new DOMRect(p.left, p.top + h.fontBoundingBoxAscent - h.actualBoundingBoxAscent, p.width, p.height - (h.fontBoundingBoxAscent - h.actualBoundingBoxAscent) - (h.fontBoundingBoxDescent - h.actualBoundingBoxDescent));
+  };
   for (const s of document.querySelectorAll("[data-story] summary")) {
     if (!seen(s)) continue;
     const b = box(s.querySelector(".st-w")!), r = new DOMRect(b.left - 5.5, b.top - 5.5, b.width + 11, b.height + 11);
-    for (const a of texts) if (!s.contains(a.e)) for (const p of a.r) if (cut(r, p, 0.5, 2)) rings.add(`${s.textContent!.trim().slice(0, 20)} / ${a.t}`);
+    for (const a of texts) if (!s.contains(a.e)) for (const p of a.r) if (cut(r, ink(a.e, p), 0.5, 0.5)) rings.add(`${s.textContent!.trim().slice(0, 20)} / ${a.t}`);
   }
   return { centres, gaps, level, bent, meets, stops, hits: [...hits], wide: [...wide], rings: [...rings], over: document.documentElement.scrollWidth - innerWidth, edges: [n("--x") - n("--lw") / 2, n("--x") - n("--bead") / 2].map((v) => Math.abs(v - Math.round(v))) };
 }
@@ -168,7 +173,7 @@ test("a project says at most 66 words before a press, 16 of them on its steps, a
     const got = await page.evaluate(() => {
       const count = (sel: string, not = "") => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility() && !(not && e.matches(not))).map((e) => { const c = e.cloneNode(true) as Element; c.querySelectorAll(".sr-only,style").forEach((s) => s.remove()); return c.textContent!; }).join(" ").split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
       const skills = document.querySelectorAll(".st-skills li").length ? [...document.querySelectorAll(".st-skills li")].map((l) => l.textContent).join(" ").split(/\s+/).length : 0;
-      const parts = { title: count("article h1"), why: count(".xp-context summary, p.xp-context"), steps: count(".st-s", ".st-mine"), turn: count(".st-t"), found: count(".st-f"), also: count(".st-also>summary"), next: count(".st-next"), skills };
+      const parts = { title: count("article h1"), why: count(".xp-context summary, p.xp-context"), steps: count(".st-s .st-w"), mine: count(".st-mine"), turn: count(".st-t"), found: count(".st-f"), also: count(".st-also>summary"), next: count(".st-next"), skills };
       const top = document.querySelector("article")!.getBoundingClientRect().top;
       return { parts, found: document.querySelector(".st-f")!.getBoundingClientRect().bottom - top };
     });
