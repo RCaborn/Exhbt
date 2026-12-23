@@ -1,0 +1,3087 @@
+{
+ "01": {
+  "finding": "The project set out to measure g with a phone-timed pendulum; the day 2 small-swing runs gave g = 9.79 ± 0.04 m/s², within one standard error of the accepted 9.81.",
+  "kind": "dots",
+  "measure": "Acceleration due to gravity, m/s²",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Day 1, big swings",
+    "values": [
+     "9.31"
+    ]
+   },
+   {
+    "name": "Day 2, small swings",
+    "values": [
+     "9.79"
+    ]
+   },
+   {
+    "name": "Both days together",
+    "values": [
+     "9.54"
+    ]
+   },
+   {
+    "name": "Day 1, angle-corrected",
+    "values": [
+     "9.81"
+    ]
+   }
+  ],
+  "rowIs": "method",
+  "from": "report",
+  "strong": [
+   "Day 2, small swings"
+  ],
+  "limit": {
+   "value": "9.81",
+   "name": "Accepted value for g"
+  },
+  "title": "Small-swing runs gave g of 9.79, close to the accepted 9.81",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "40 counted runs over two days; day 2 small swings compared with accepted g",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "02": {
+  "finding": "Students who had their phone on the desk were slower than with it in another room, a mean of 450 ms against 436 ms, a 14 ms difference (t(63) = 3.06, p = .003), with accuracy unchanged.",
+  "kind": "pairs",
+  "measure": "Reaction time, ms",
+  "across": [
+   "Phone on desk",
+   "Phone in other room"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Average of 64 students",
+    "values": [
+     "450",
+     "436"
+    ]
+   }
+  ],
+  "rowIs": "students",
+  "from": "report",
+  "strong": [
+   "Average of 64 students"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Phone on the desk linked to 14 ms slower reactions",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "64 students measured twice, phone on desk against phone in another room.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "03": {
+  "finding": "The project set out to find how much sand could be replaced with crushed glass before 28-day cube strength fell below the 40 N/mm² design strength; up to 20% kept the mean above it at 45.2 N/mm², 30% was borderline at 41.2, and 40% fell to 34.3.",
+  "kind": "dots",
+  "measure": "Mean cube strength at 28 days, N/mm²",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "0% glass",
+    "values": [
+     "48.8"
+    ]
+   },
+   {
+    "name": "10% glass",
+    "values": [
+     "48.3"
+    ]
+   },
+   {
+    "name": "20% glass",
+    "values": [
+     "45.2"
+    ]
+   },
+   {
+    "name": "30% glass",
+    "values": [
+     "41.2"
+    ]
+   },
+   {
+    "name": "40% glass",
+    "values": [
+     "34.3"
+    ]
+   }
+  ],
+  "rowIs": "mix",
+  "from": "report",
+  "strong": [
+   "20% glass",
+   "40% glass"
+  ],
+  "limit": {
+   "value": "40",
+   "name": "Design strength"
+  },
+  "title": "Up to 20% glass kept 28-day cubes above 40 N/mm²",
+  "note": {
+   "text": "None of the six cubes reached 40",
+   "on": "40% glass",
+   "at": ""
+  },
+  "tested": "Six cubes per mix at 28 days, five mixes from 0 to 40% glass, against the 40 N/mm² design strength.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "04": {
+  "finding": "The project set out to test whether wider hedges have more bird species, and it found that across 11 hedges without the freshly flailed H07, width goes with more species (r = 0.82, p = 0.002, about 2.8 more species per metre), while with H07 included the link is weak and not significant (r = 0.41, p = 0.18).",
+  "kind": "cloud",
+  "measure": "Hedge width (m) against bird species seen",
+  "across": [
+   "Hedge width (m)",
+   "Bird species"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "H01",
+    "values": [
+     "1.2",
+     "5"
+    ]
+   },
+   {
+    "name": "H02",
+    "values": [
+     "1.5",
+     "11"
+    ]
+   },
+   {
+    "name": "H03",
+    "values": [
+     "1.8",
+     "14"
+    ]
+   },
+   {
+    "name": "H04",
+    "values": [
+     "2.1",
+     "13"
+    ]
+   },
+   {
+    "name": "H05",
+    "values": [
+     "2.4",
+     "15"
+    ]
+   },
+   {
+    "name": "H06",
+    "values": [
+     "2.8",
+     "10"
+    ]
+   },
+   {
+    "name": "H07",
+    "values": [
+     "5.2",
+     "4"
+    ]
+   },
+   {
+    "name": "H08",
+    "values": [
+     "3.1",
+     "13"
+    ]
+   },
+   {
+    "name": "H09",
+    "values": [
+     "3.5",
+     "11"
+    ]
+   },
+   {
+    "name": "H10",
+    "values": [
+     "4.0",
+     "15"
+    ]
+   },
+   {
+    "name": "H11",
+    "values": [
+     "4.6",
+     "20"
+    ]
+   },
+   {
+    "name": "H12",
+    "values": [
+     "5.8",
+     "23"
+    ]
+   }
+  ],
+  "rowIs": "hedge site",
+  "from": "report",
+  "strong": [
+   "H07"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Wider hedges had more bird species once flailed H07 was set aside",
+  "note": {
+   "text": "H07 flailed in March, lowest species",
+   "on": "H07",
+   "at": ""
+  },
+  "tested": "Twelve hedges, measured width and species over 8 visits, with and without H07",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "05": {
+  "finding": "The project set out to test whether the 2017 local minimum wage rise cut youth employment; it found a difference in changes of −0.46 points (95% CI −1.53 to 0.61), so no clear effect.",
+  "kind": "pairs",
+  "measure": "Youth employment rate, %",
+  "across": [
+   "Before",
+   "After"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Rise areas (10)",
+    "values": [
+     "54.0",
+     "54.8"
+    ]
+   },
+   {
+    "name": "Other areas (14)",
+    "values": [
+     "55.9",
+     "57.2"
+    ]
+   }
+  ],
+  "rowIs": "area group",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Youth jobs did not clearly fall after the 2017 minimum wage rise",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "24 areas over 16 quarters; 10 rise areas compared with 14 others, difference in changes.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "06": {
+  "finding": "The project set out to test whether a Redis cache made the site faster for people using it, and the slowest 5% of requests fell from 1207.2 ms to 295.8 ms while the typical request stayed at 48.6 ms and 48.7 ms.",
+  "kind": "pairs",
+  "measure": "Response time, ms",
+  "across": [
+   "Without cache",
+   "With cache"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Typical (p50)",
+    "values": [
+     "48.6",
+     "48.7"
+    ]
+   },
+   {
+    "name": "p90",
+    "values": [
+     "815.4",
+     "219.0"
+    ]
+   },
+   {
+    "name": "Slowest 5% (p95)",
+    "values": [
+     "1207.2",
+     "295.8"
+    ]
+   },
+   {
+    "name": "p99",
+    "values": [
+     "1652.8",
+     "372.1"
+    ]
+   }
+  ],
+  "rowIs": "percentile",
+  "from": "report",
+  "strong": [
+   "Slowest 5% (p95)"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Cache cut slowest 5% of requests from 1,207 ms to 296 ms",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "2,500 requests replayed on one machine, cache off then on",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "07": {
+  "finding": "The project set out to test whether a reminder poster makes staff clean their hands more; compliance rose from 58.9% before the poster to 81.3% in the first eight weeks with it, then slipped to 74.2% over the last eight weeks.",
+  "kind": "pairs",
+  "measure": "Compliance, %",
+  "across": [
+   "Before (wk 1-10)",
+   "Weeks 11-18"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Larch",
+    "values": [
+     "55.4",
+     "79.9"
+    ]
+   },
+   {
+    "name": "Rowan",
+    "values": [
+     "62.6",
+     "82.5"
+    ]
+   }
+  ],
+  "rowIs": "ward",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Hand cleaning rose from 58.9% to 81.3% after the poster",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Weekly one-hour counts on two wards over 26 weeks, before versus after the poster",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "08": {
+  "finding": "The project set out to test whether a paper stamp card raised daily cafe takings; takings rose 12.6% after launch, but only 4.6% (£20.81 a day, not a clear difference) once the 14-day heatwave was taken out.",
+  "kind": "pairs",
+  "measure": "Average daily takings, £",
+  "across": [
+   "Before card",
+   "With card"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "All days",
+    "values": [
+     "£447.83",
+     "£504.08"
+    ]
+   },
+   {
+    "name": "Heatwave only",
+    "values": [
+     "£447.83",
+     "£582.56"
+    ]
+   },
+   {
+    "name": "No heatwave",
+    "values": [
+     "£447.83",
+     "£468.64"
+    ]
+   }
+  ],
+  "rowIs": "comparison",
+  "from": "report",
+  "strong": [
+   "No heatwave"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Takings rose 12.6%, but only 4.6% without the heatwave",
+  "note": {
+   "text": "Without heatwave: up 4.6%, not clear",
+   "on": "No heatwave",
+   "at": ""
+  },
+  "tested": "43 days before the card against 45 days with it, with the 14 heatwave days taken out of the after group",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "10": {
+  "finding": "The project set out to find whether new signs help people find the opening hours quickly; with the new signs 5 of 6 people found them within 10 seconds, against 1 of 6 with the old window.",
+  "kind": "shares",
+  "measure": "Found the hours within 10s, people",
+  "across": [
+   "Found the hours",
+   "People asked"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Old window",
+    "values": [
+     "1",
+     "6"
+    ]
+   },
+   {
+    "name": "New signs",
+    "values": [
+     "5",
+     "6"
+    ]
+   }
+  ],
+  "rowIs": "sign set",
+  "from": "report",
+  "strong": [
+   "New signs"
+  ],
+  "limit": {
+   "name": "",
+   "value": ""
+  },
+  "title": "5 of 6 found the hours in 10 seconds with new signs",
+  "note": {
+   "text": "Old window: 1 of 6, read the poster",
+   "on": "Old window",
+   "at": ""
+  },
+  "tested": "Six people per sign, asked across the pavement, timed by phone, on different days",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "11": {
+  "finding": "The project set out to find whether the courts became more willing to accept late section 14 claims after Re Saltmere Wall (2014): 8 of 18 were allowed afterwards, against 2 of 18 before.",
+  "kind": "shares",
+  "measure": "Late claims let in",
+  "across": [
+   "Allowed",
+   "Decisions"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Before Saltmere",
+    "values": [
+     "2",
+     "18"
+    ]
+   },
+   {
+    "name": "After Saltmere",
+    "values": [
+     "8",
+     "18"
+    ]
+   }
+  ],
+  "rowIs": "period",
+  "from": "report",
+  "strong": [
+   "Before Saltmere",
+   "After Saltmere"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Late claims allowed rose from 11 to 44 per cent after Saltmere",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "All 37 section 14 decisions, 2003 to 2023; 18 before and 18 after Saltmere.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "12": {
+  "finding": "The project set out to test whether pebbles get smaller and rounder from west to east along Kettle Strand, and it found they do: mean long axis fell from 65.4 mm at 0 m to 34.2 mm at 900 m, and mean roundness rose from 0.37 at the cliff end to 0.70 at the harbour end.",
+  "kind": "cloud",
+  "measure": "Mean long axis, mm, and mean roundness (0-1)",
+  "across": [
+   "Mean long axis (mm)",
+   "Mean roundness (0-1)"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "0-150 m",
+    "values": [
+     "63.5",
+     "0.38"
+    ]
+   },
+   {
+    "name": "200-550 m",
+    "values": [
+     "45.0",
+     "0.49"
+    ]
+   },
+   {
+    "name": "600-900 m",
+    "values": [
+     "43.9",
+     "0.66"
+    ]
+   }
+  ],
+  "rowIs": "stretch of beach",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Pebbles got smaller and rounder from west to east along the beach",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "190 pebbles at 19 sites, from west to east, scored for size and roundness.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "21": {
+  "finding": "The project set out to find the activation energy of the persulfate and iodide reaction and found Ea = 53.9 ± 0.7 kJ mol⁻¹ from an Arrhenius plot.",
+  "kind": "lines",
+  "measure": "Rate constant k × 10³, M⁻¹ s⁻¹",
+  "across": [
+   "15.2",
+   "25.1",
+   "34.8",
+   "45.0",
+   "54.7"
+  ],
+  "acrossName": "Temperature, °C",
+  "rows": [
+   {
+    "name": "Rate constant",
+    "values": [
+     "1.95",
+     "4.20",
+     "8.37",
+     "15.6",
+     "30.1"
+    ]
+   }
+  ],
+  "rowIs": "reaction",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Rate constant rose about 15 times between 15 and 55 °C",
+  "note": {
+   "text": "Fastest rate, 54.7 °C",
+   "on": "Rate constant",
+   "at": "54.7"
+  },
+  "tested": "Five temperatures from 15.2 to 54.7 °C, three or four runs each.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "22": {
+  "finding": "The project set out to test whether six weeks of jump training made a second team quicker over 20 m; the mean sprint time fell from 3.18 s to 3.14 s (paired difference −0.037 s, 95% CI −0.064 to −0.009 s), and 10 of the 12 players were quicker the second time.",
+  "kind": "pairs",
+  "measure": "20 m sprint time (s)",
+  "across": [
+   "Before",
+   "After"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "P01",
+    "values": [
+     "3.34",
+     "3.33"
+    ]
+   },
+   {
+    "name": "P02",
+    "values": [
+     "3.24",
+     "3.25"
+    ]
+   },
+   {
+    "name": "P03",
+    "values": [
+     "3.21",
+     "3.11"
+    ]
+   },
+   {
+    "name": "P04",
+    "values": [
+     "3.13",
+     "3.16"
+    ]
+   },
+   {
+    "name": "P06",
+    "values": [
+     "3.18",
+     "3.14"
+    ]
+   },
+   {
+    "name": "P07",
+    "values": [
+     "3.14",
+     "3.07"
+    ]
+   },
+   {
+    "name": "P08",
+    "values": [
+     "3.14",
+     "3.12"
+    ]
+   },
+   {
+    "name": "P09",
+    "values": [
+     "3.14",
+     "3.13"
+    ]
+   },
+   {
+    "name": "P10",
+    "values": [
+     "3.18",
+     "3.16"
+    ]
+   },
+   {
+    "name": "P12",
+    "values": [
+     "3.07",
+     "3.02"
+    ]
+   },
+   {
+    "name": "P13",
+    "values": [
+     "3.13",
+     "3.09"
+    ]
+   },
+   {
+    "name": "P14",
+    "values": [
+     "3.25",
+     "3.13"
+    ]
+   }
+  ],
+  "rowIs": "player",
+  "from": "jump_block_results.csv",
+  "strong": [],
+  "limit": {
+   "value": "0.03",
+   "name": "Smallest change trusted"
+  },
+  "title": "After six weeks, 20 m sprint was 0.04 s quicker",
+  "note": {
+   "text": "Biggest gain, 0.12 s quicker",
+   "on": "P14",
+   "at": "After"
+  },
+  "tested": "Twelve players sprinted before and after six weeks; paired t-test, no control group.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "23": {
+  "finding": "The project set out to test whether students who do more paid work are more likely to sleep under 7 hours; 26 of 34 students working 17 hours or more slept that little (76%), against 11 of 45 with no paid work (24%).",
+  "kind": "shares",
+  "measure": "Students sleeping under 7 hours on a normal weeknight",
+  "across": [
+   "Under 7 hours",
+   "Students"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "No paid work",
+    "values": [
+     "11",
+     "45"
+    ]
+   },
+   {
+    "name": "1 to 8 hours",
+    "values": [
+     "7",
+     "22"
+    ]
+   },
+   {
+    "name": "9 to 16 hours",
+    "values": [
+     "12",
+     "31"
+    ]
+   },
+   {
+    "name": "17 to 24 hours",
+    "values": [
+     "14",
+     "21"
+    ]
+   },
+   {
+    "name": "More than 24 hours",
+    "values": [
+     "12",
+     "13"
+    ]
+   }
+  ],
+  "rowIs": "work band",
+  "from": "report",
+  "strong": [
+   "17 to 24 hours",
+   "More than 24 hours"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Students working 17+ hours were likeliest to sleep under 7 hours",
+  "note": {
+   "text": "Only 13 students in this band",
+   "on": "More than 24 hours",
+   "at": ""
+  },
+  "tested": "Online survey, 132 students; share sleeping under 7 hours in each paid-work band.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "24": {
+  "finding": "The project was set up to test whether printing a PLA bar upright, with its layers stacked along the load, weakens it; upright bars averaged 17.0 MPa against 48.8 MPa for flat bars, a 65% loss.",
+  "kind": "dots",
+  "measure": "Tensile strength (UTS), MPa",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Flat",
+    "values": [
+     "48.8"
+    ]
+   },
+   {
+    "name": "On edge",
+    "values": [
+     "43.7"
+    ]
+   },
+   {
+    "name": "Upright",
+    "values": [
+     "17.0"
+    ]
+   }
+  ],
+  "rowIs": "print direction",
+  "from": "report",
+  "strong": [
+   "Upright"
+  ],
+  "limit": {
+   "value": "25",
+   "name": "Bracket's highest working stress"
+  },
+  "title": "Upright-printed bars were 65% weaker than flat ones",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "15 bars measured, five per direction, flat, on edge and upright pulled to break and compared",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "09": {
+  "finding": "The essay argues that the money problem and the 1879 Lowe ruling made a law necessary by the end of 1879, but that the Ellery Mill fire of February 1882 and the election that followed made the Schools Act of 1884 possible.",
+  "kind": "none",
+  "measure": "",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "",
+  "from": "",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "25": {
+  "finding": "Over FY2020 to FY2024 the project set out to see which retailer was the better run business, and on operating margin Tarrowgate Stores went from a 1.6% loss to 5.4% while Hobbin & Rye fell from 7.8% to 2.9%, so Tarrowgate has been ahead since FY2023.",
+  "kind": "lines",
+  "measure": "Operating margin, % of revenue",
+  "across": [
+   "FY2020",
+   "FY2021",
+   "FY2022",
+   "FY2023",
+   "FY2024"
+  ],
+  "acrossName": "Financial year",
+  "rows": [
+   {
+    "name": "Hobbin & Rye",
+    "values": [
+     "7.8",
+     "6.8",
+     "5.2",
+     "3.8",
+     "2.9"
+    ]
+   },
+   {
+    "name": "Tarrowgate Stores",
+    "values": [
+     "(1.6)",
+     "1.7",
+     "3.1",
+     "4.5",
+     "5.4"
+    ]
+   }
+  ],
+  "rowIs": "company",
+  "from": "report",
+  "strong": [
+   "Tarrowgate Stores"
+  ],
+  "limit": {
+   "value": "5",
+   "name": "Tarrowgate's FY2024 target"
+  },
+  "title": "Tarrowgate's operating margin has beaten Hobbin & Rye's since FY2023",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Operating margin each year, FY2020 to FY2024, for two retailers' income statements.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "26": {
+  "finding": "The project set out to find which children gained most from the reading scheme, and the lowest starters gained most: 10.2 marks for those scoring 0 to 15 in October, against 5.4 for those scoring 26 or more.",
+  "kind": "dots",
+  "measure": "Gain in reading test score, marks out of 40",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "0 to 15",
+    "values": [
+     "10.2"
+    ]
+   },
+   {
+    "name": "16 to 25",
+    "values": [
+     "7.6"
+    ]
+   },
+   {
+    "name": "26 or more",
+    "values": [
+     "5.4"
+    ]
+   }
+  ],
+  "rowIs": "starting group",
+  "from": "report",
+  "strong": [
+   "0 to 15"
+  ],
+  "limit": {
+   "value": "3",
+   "name": "Expected gain without scheme"
+  },
+  "title": "Lowest starters gained 10.2 marks, against 5.4 for the top group",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Reading test out of 40, October and March, 51 pupils, by starting group",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "27": {
+  "finding": "The project set out to test whether a roughly even head count hid an uneven share of expert roles, and women had 8 of 41 expert parts (19.5%) although they had 80 of 176 speaking parts (45.5%).",
+  "kind": "shares",
+  "measure": "Women's speaking parts out of all parts, by role",
+  "across": [
+   "Women",
+   "All parts in role"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Expert",
+    "values": [
+     "8",
+     "41"
+    ]
+   },
+   {
+    "name": "User",
+    "values": [
+     "56",
+     "84"
+    ]
+   },
+   {
+    "name": "Narrator",
+    "values": [
+     "10",
+     "34"
+    ]
+   },
+   {
+    "name": "Other",
+    "values": [
+     "6",
+     "17"
+    ]
+   }
+  ],
+  "rowIs": "role",
+  "from": "report",
+  "strong": [
+   "Expert"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Women got 8 of 41 expert parts, though 45.5% of all parts",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "176 speaking parts in 60 adverts, women's share by role against their overall share",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "28": {
+  "finding": "The project set out to test whether the river is fine until the sewage works and whether nitrate goes over the 11.3 mg/l as N drinking limit anywhere: nitrate rose from 3.75 mg/l at R5 above the works to a mean of 9.57 at R6 below it, and R6 was above 11.3 in July (12.7), August (12.6) and September (12.2).",
+  "kind": "lines",
+  "measure": "Nitrate, mg/l as N",
+  "across": [
+   "Oct",
+   "Nov",
+   "Dec",
+   "Jan",
+   "Feb",
+   "Mar",
+   "Apr",
+   "May",
+   "Jun",
+   "Jul",
+   "Aug",
+   "Sep"
+  ],
+  "acrossName": "Month, Oct 2023 to Sep 2024",
+  "rows": [
+   {
+    "name": "R5 Weir (above works)",
+    "values": [
+     "3.8",
+     "4.6",
+     "4.8",
+     "5.2",
+     "",
+     "4.3",
+     "3.8",
+     "3.7",
+     "2.9",
+     "2.8",
+     "2.5",
+     "2.8"
+    ]
+   },
+   {
+    "name": "R6 Footbridge (below works)",
+    "values": [
+     "8.0",
+     "8.2",
+     "7.9",
+     "7.3",
+     "",
+     "8.0",
+     "8.1",
+     "9.7",
+     "10.6",
+     "12.7",
+     "12.6",
+     "12.2"
+    ]
+   }
+  ],
+  "rowIs": "site",
+  "from": "report",
+  "strong": [
+   "R6 Footbridge (below works)"
+  ],
+  "limit": {
+   "value": "11.3",
+   "name": "Drinking water limit"
+  },
+  "title": "Footbridge nitrate went over the limit in July, August and September",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "11 monthly readings at R5 and R6, compared with each other and the 11.3 mg/l limit.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "29": {
+  "finding": "The project set out to get 2% daylight factor into every room, and the final design has four of the five rooms at 2% or more, up from two in the first design.",
+  "kind": "pairs",
+  "measure": "Daylight factor, %",
+  "across": [
+   "First design",
+   "Final design"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Reading room",
+    "values": [
+     "1.4%",
+     "3.2%"
+    ]
+   },
+   {
+    "name": "Children's room",
+    "values": [
+     "2.3%",
+     "3.6%"
+    ]
+   },
+   {
+    "name": "Study room",
+    "values": [
+     "0.9%",
+     "2.1%"
+    ]
+   },
+   {
+    "name": "Entrance and desk",
+    "values": [
+     "4.8%",
+     "2.9%"
+    ]
+   },
+   {
+    "name": "Local history room",
+    "values": [
+     "0.6%",
+     "1.3%"
+    ]
+   }
+  ],
+  "rowIs": "room",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "2%",
+   "name": "Daylight target"
+  },
+  "title": "Final design lifted four of five rooms past the 2% daylight target",
+  "note": {
+   "text": "Only just reaches the target",
+   "on": "Study room",
+   "at": "Final design"
+  },
+  "tested": "Card model of each design under an overcast sky; one reading per room, five rooms compared",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "30": {
+  "finding": "The project set out to test whether a boosted tree model beats logistic regression at ranking bikes by breakdown risk; it did not clearly, with mean ROC AUC 0.804 against 0.793, a gap within the fold spread.",
+  "kind": "pairs",
+  "measure": "ROC AUC, from 0.5 (guessing) to 1 (perfect)",
+  "across": [
+   "Logistic regression",
+   "Boosted"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Fold 1",
+    "values": [
+     "0.775",
+     "0.838"
+    ]
+   },
+   {
+    "name": "Fold 2",
+    "values": [
+     "0.786",
+     "0.808"
+    ]
+   },
+   {
+    "name": "Fold 3",
+    "values": [
+     "0.781",
+     "0.796"
+    ]
+   },
+   {
+    "name": "Fold 4",
+    "values": [
+     "0.796",
+     "0.760"
+    ]
+   },
+   {
+    "name": "Fold 5",
+    "values": [
+     "0.828",
+     "0.819"
+    ]
+   }
+  ],
+  "rowIs": "fold",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "0.5",
+   "name": "Guessing level"
+  },
+  "title": "Plain logistic regression did as well as boosted model",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Five folds, 300 records each, four models; ROC AUC compared with logistic regression.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "31": {
+  "finding": "The project set out to test whether \"harbour\" fades while Annis is inland and comes back densely after she returns; per 10,000 words it runs 10.1 in the town, 1.9 inland and 23.6 after the return.",
+  "kind": "numbers",
+  "measure": "Uses of \"harbour\" per 10,000 words",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "In the town (Ch 1 to 7)",
+    "values": [
+     "10.1"
+    ]
+   },
+   {
+    "name": "Inland (Ch 8 to 17)",
+    "values": [
+     "1.9"
+    ]
+   },
+   {
+    "name": "After the return (Ch 18 to 32)",
+    "values": [
+     "23.6"
+    ]
+   }
+  ],
+  "rowIs": "stretch of the novel",
+  "from": "report",
+  "strong": [
+   "After the return (Ch 18 to 32)"
+  ],
+  "limit": {
+   "value": "10.1",
+   "name": "Rate in the town"
+  },
+  "title": "After Annis returns, \"harbour\" appears over twice as densely",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Counted every use across 32 chapters, rate per 10,000 words, compared across three stretches.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "32": {
+  "finding": "The project set out to test whether LUMP's battery meets its 4 hour target; it did at room temperature (average 307 min) and missed it in the fridge (average 197 min).",
+  "kind": "dots",
+  "measure": "Run time, minutes",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Run 1 (desk)",
+    "values": [
+     "310"
+    ]
+   },
+   {
+    "name": "Run 2 (desk)",
+    "values": [
+     "290"
+    ]
+   },
+   {
+    "name": "Run 3 (desk)",
+    "values": [
+     "320"
+    ]
+   },
+   {
+    "name": "Run 4 (fridge)",
+    "values": [
+     "200"
+    ]
+   },
+   {
+    "name": "Run 5 (fridge)",
+    "values": [
+     "180"
+    ]
+   },
+   {
+    "name": "Run 6 (fridge)",
+    "values": [
+     "210"
+    ]
+   }
+  ],
+  "rowIs": "run",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "240",
+   "name": "4 hour battery target"
+  },
+  "title": "Light passed the 4 hour target warm, missed it cold",
+  "note": {
+   "text": "Run 6, longest cold run",
+   "on": "Run 6 (fridge)",
+   "at": ""
+  },
+  "tested": "Six full charges: three at room temperature against three in a fridge",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "41": {
+  "finding": "The project set out to see how well cannula records on a ward met the seven policy standards and whether one small change helped; overall, records met 181 of 271 checks (67%) in January and 223 of 287 (78%) in March after a yellow sticker and short talks.",
+  "kind": "pairs",
+  "measure": "Percentage of records meeting each standard",
+  "across": [
+   "January",
+   "March"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Date and time of insertion",
+    "values": [
+     "75%",
+     "90%"
+    ]
+   },
+   {
+    "name": "Reason for cannula",
+    "values": [
+     "55%",
+     "52%"
+    ]
+   },
+   {
+    "name": "VIP score every shift",
+    "values": [
+     "35%",
+     "74%"
+    ]
+   },
+   {
+    "name": "Dressing",
+    "values": [
+     "93%",
+     "93%"
+    ]
+   },
+   {
+    "name": "Flush signed for",
+    "values": [
+     "78%",
+     "86%"
+    ]
+   },
+   {
+    "name": "Reviewed or out by 72 hrs",
+    "values": [
+     "65%",
+     "88%"
+    ]
+   },
+   {
+    "name": "Removal documented",
+    "values": [
+     "68%",
+     "57%"
+    ]
+   }
+  ],
+  "rowIs": "standard",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "90%",
+   "name": "Ward policy target"
+  },
+  "title": "Cannula records met 78% of standards after the sticker, up from 67%",
+  "note": {
+   "text": "Removal fell from 68% to 57%",
+   "on": "Removal documented",
+   "at": "March"
+  },
+  "tested": "Cannula records from two one-week audits, 40 and 42 cannulas, against a 90% target",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "42": {
+  "finding": "The project set out to test whether a phone on the desk lowers operation span (working memory) compared with a phone in another room (Hypothesis 1). With 62 students, the desk group averaged 18.5 and the other room group 18.8, so no clear difference was found.",
+  "kind": "file",
+  "measure": "",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "",
+  "from": "ospan_data_FINAL.csv",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "A phone on the desk did not lower letter recall",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "62 students, phone on desk or in another room, operation span compared",
+  "file": {
+   "table": "T1",
+   "form": "marks",
+   "x": "ospan_total",
+   "y": [],
+   "by": "condition (1=desk 2=other room)",
+   "groups": [
+    {
+     "code": "1",
+     "name": "Desk"
+    },
+    {
+     "code": "2",
+     "name": "Other room"
+    }
+   ],
+   "mark": "F1"
+  }
+ },
+ "43": {
+  "finding": "The project set out to test whether the average wait at the bus stop is 5 minutes, as a 10 minute timetable implies, and found that the uneven gaps give an expected wait of 7.26 minutes, against 5.18 if the buses were evenly spaced.",
+  "kind": "numbers",
+  "measure": "Average wait for someone arriving at random, minutes",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Actual gaps",
+    "values": [
+     "7.26"
+    ]
+   },
+   {
+    "name": "Evenly spaced",
+    "values": [
+     "5.18"
+    ]
+   }
+  ],
+  "rowIs": "wait estimate",
+  "from": "report",
+  "strong": [
+   "Actual gaps"
+  ],
+  "limit": {
+   "value": "5",
+   "name": "Timetabled average wait"
+  },
+  "title": "Uneven bus gaps push the average wait to 7.26 minutes",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Wait formula applied to 222 gaps from 232 buses, compared with evenly spaced gaps.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "44": {
+  "finding": "The project set out to test whether brightness and contrast augmentation improves accuracy on dim images, and it raised dim-image accuracy from 60.0% (model A) to 69.0% (model B) on 620 test photos.",
+  "kind": "pairs",
+  "measure": "Accuracy, % of images correct",
+  "across": [
+   "Model A",
+   "Model B"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Bright",
+    "values": [
+     "88.1%",
+     "89.5%"
+    ]
+   },
+   {
+    "name": "Normal",
+    "values": [
+     "89.5%",
+     "89.0%"
+    ]
+   },
+   {
+    "name": "Dim",
+    "values": [
+     "60.0%",
+     "69.0%"
+    ]
+   }
+  ],
+  "rowIs": "lighting condition",
+  "from": "report",
+  "strong": [
+   "Dim"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Brightness augmentation raised dim-image accuracy from 60.0% to 69.0%",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Two models, 620 unseen test photos in bright, normal and dim light; compared with standard augmentation.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "45": {
+  "finding": "Clicks, not reach, are where how-to posts win: they got 3.0% click-through against 1.5% for behind-the-scenes and 1.3% for price posts, and 261 of 583 link clicks in a four-week test of 24 posts.",
+  "kind": "shares",
+  "measure": "Link clicks by post type, out of all link clicks",
+  "across": [
+   "How-to clicks",
+   "All link clicks"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "How-to",
+    "values": [
+     "261",
+     "583"
+    ]
+   }
+  ],
+  "rowIs": "post type",
+  "from": "report",
+  "strong": [
+   "How-to"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "How-to posts won the most link clicks from the smallest reach",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Eight posts of each of three types over four weeks, compared on reach, link clicks and saves.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "46": {
+  "finding": "The project set out to test whether shorter rest gives a larger slowdown over ten sprints, and it found that sprint 1 to sprint 10 slowdown was 11.1% with 20 s rest, 5.7% with 40 s and 3.0% with 60 s.",
+  "kind": "dots",
+  "measure": "Slowdown from sprint 1 to sprint 10, %",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "20 s rest",
+    "values": [
+     "11.1"
+    ]
+   },
+   {
+    "name": "40 s rest",
+    "values": [
+     "5.7"
+    ]
+   },
+   {
+    "name": "60 s rest",
+    "values": [
+     "3.0"
+    ]
+   }
+  ],
+  "rowIs": "rest period",
+  "from": "report",
+  "strong": [
+   "20 s rest",
+   "60 s rest"
+  ],
+  "limit": {
+   "value": "5",
+   "name": "Coaches' stop line, %"
+  },
+  "title": "20 s rest slowed sprints 11.1%, 60 s only 3.0%",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "18 male university players did ten 20 m sprints with 20, 40 or 60 s passive rest, compared across rest periods.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "47": {
+  "finding": "The project set out to test whether longshore drift makes pebbles smaller from west to east (H1), and found mean long axis fell from 59.7 mm at site 1 to 31.5 mm at site 8 (Spearman rs = -0.905).",
+  "kind": "lines",
+  "measure": "Mean long axis (mm)",
+  "across": [
+   "0",
+   "150",
+   "300",
+   "450",
+   "600",
+   "750",
+   "900",
+   "1050"
+  ],
+  "acrossName": "Distance from west end (m)",
+  "rows": [
+   {
+    "name": "Mean long axis",
+    "values": [
+     "59.7",
+     "60.0",
+     "53.4",
+     "47.4",
+     "57.6",
+     "39.7",
+     "36.3",
+     "31.5"
+    ]
+   }
+  ],
+  "rowIs": "pebble size",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Pebbles got smaller from west to east along Saltmere Bay",
+  "note": {
+   "text": "Site 5 at 600 m, by outfall pipe",
+   "on": "Mean long axis",
+   "at": "600"
+  },
+  "tested": "Eight sites, 30 pebbles each, against distance from the west end (Spearman's rank)",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "48": {
+  "finding": "The project set out to find how fin spacing changes the base temperature of a forced-convection heat sink, and the 4 mm gap ran coolest at 60.6 °C, against 74.2 °C for 2 mm and 67.0 °C for 8 mm.",
+  "kind": "dots",
+  "measure": "Base temperature, °C",
+  "across": [],
+  "acrossName": "\"\"",
+  "rows": [
+   {
+    "name": "2 mm gap",
+    "values": [
+     "74.2"
+    ]
+   },
+   {
+    "name": "4 mm gap",
+    "values": [
+     "60.6"
+    ]
+   },
+   {
+    "name": "8 mm gap",
+    "values": [
+     "67.0"
+    ]
+   }
+  ],
+  "rowIs": "fin gap",
+  "from": "report",
+  "strong": [
+   "4 mm gap"
+  ],
+  "limit": {
+   "name": "Lab brief limit",
+   "value": "70"
+  },
+  "title": "4 mm fin gap ran coolest, at 60.6 °C",
+  "note": {
+   "text": "First crossed 70 °C at 1140 s",
+   "on": "2 mm gap",
+   "at": ""
+  },
+  "tested": "Three gaps run side by side at 20 W with the same fan, steady state from 2400 s",
+  "file": {
+   "table": "",
+   "form": "",
+   "groups": [],
+   "x": "",
+   "y": [],
+   "by": "",
+   "mark": ""
+  }
+ },
+ "49": {
+  "finding": "The project set out to find the psyllium level that gives the best rice and tapioca loaf; 3% was best of the five levels, with the largest volume (2.46 ml/g), the highest liking (7.2 of 9) and day 3 firmness of 15.6 N against 27.6 N for the control.",
+  "kind": "pairs",
+  "measure": "Firmness, N",
+  "across": [
+   "Day 0",
+   "Day 3"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "0% (control)",
+    "values": [
+     "10.0",
+     "27.6"
+    ]
+   },
+   {
+    "name": "1%",
+    "values": [
+     "8.4",
+     "23.2"
+    ]
+   },
+   {
+    "name": "2%",
+    "values": [
+     "7.2",
+     "18.8"
+    ]
+   },
+   {
+    "name": "3%",
+    "values": [
+     "7.0",
+     "15.6"
+    ]
+   },
+   {
+    "name": "4%",
+    "values": [
+     "7.2",
+     "15.7"
+    ]
+   }
+  ],
+  "rowIs": "psyllium level",
+  "from": "report",
+  "strong": [
+   "3%"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "3% psyllium made bread 43% softer than control after three days",
+  "note": {
+   "text": "Lowest day 3 firmness, at 3%",
+   "on": "3%",
+   "at": ""
+  },
+  "tested": "Five levels of psyllium against control; firmness on day 0 and day 3, six slices each",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "50": {
+  "finding": "The project was set up to test whether 82 ceiling panels would bring mid-frequency reverberation time (Tmf) in four teaching rooms under the 0.8 s brief; three rooms now meet it (0.54, 0.67 and 0.76 s), but the drama studio is still at 1.01 s.",
+  "kind": "pairs",
+  "measure": "Mid-frequency reverberation time (Tmf), s",
+  "across": [
+   "Before",
+   "After"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Room 12 (maths)",
+    "values": [
+     "0.85",
+     "0.54"
+    ]
+   },
+   {
+    "name": "Room 14 (French)",
+    "values": [
+     "1.20",
+     "0.67"
+    ]
+   },
+   {
+    "name": "Food room",
+    "values": [
+     "1.37",
+     "0.76"
+    ]
+   },
+   {
+    "name": "Drama studio",
+    "values": [
+     "1.62",
+     "1.01"
+    ]
+   }
+  ],
+  "rowIs": "room",
+  "from": "report",
+  "strong": [
+   "Drama studio"
+  ],
+  "limit": {
+   "value": "0.8 s",
+   "name": "Brief limit, Tmf"
+  },
+  "title": "Panels brought three of four rooms under the 0.8 s limit",
+  "note": {
+   "text": "Drama studio still above 0.8 s after",
+   "on": "Drama studio",
+   "at": ""
+  },
+  "tested": "Tmf in four empty rooms, before and after panels, against the 0.8 s brief",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "51": {
+  "finding": "The project set out to test whether the count of drinking places shows the town turning against drink; it found the story only half supported, since inns rose from 59 to 68 while population nearly tripled, so pubs per person fell from one per 156 people to one per 398.",
+  "kind": "lines",
+  "measure": "Entries counted in each directory",
+  "across": [
+   "1855",
+   "1865",
+   "1875",
+   "1885",
+   "1895",
+   "1905"
+  ],
+  "acrossName": "Directory year",
+  "rows": [
+   {
+    "name": "Inns and public houses",
+    "values": [
+     "59",
+     "69",
+     "79",
+     "84",
+     "79",
+     "68"
+    ]
+   },
+   {
+    "name": "Beer retailers",
+    "values": [
+     "22",
+     "41",
+     "36",
+     "28",
+     "19",
+     "15"
+    ]
+   },
+   {
+    "name": "Temperance houses",
+    "values": [
+     "1",
+     "2",
+     "5",
+     "9",
+     "14",
+     "16"
+    ]
+   }
+  ],
+  "rowIs": "place type",
+  "from": "report",
+  "strong": [
+   "Inns and public houses"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Inns grew from 59 to 68 while population nearly tripled",
+  "note": {
+   "text": "68 inns, up from 59 in 1855",
+   "on": "Inns and public houses",
+   "at": "1905"
+  },
+  "tested": "Counts of three drinking-place types in six directories, 1855 to 1905, against printed population.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "52": {
+  "finding": "Changing the tempo moved the happiness ratings nearly twice as much as changing the key: a 3.1 point gap for fast against slow, and 1.6 for major against minor.",
+  "kind": "pairs",
+  "measure": "Mean happiness rating, 1 (very sad) to 10 (very happy)",
+  "across": [
+   "Fast",
+   "Slow"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Major",
+    "values": [
+     "7.6",
+     "4.5"
+    ]
+   },
+   {
+    "name": "Minor",
+    "values": [
+     "6.0",
+     "2.8"
+    ]
+   }
+  ],
+  "rowIs": "key",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Speed changed happiness ratings nearly twice as much as key",
+  "note": {
+   "text": "Minor, slow: the saddest clip at 2.8",
+   "on": "Minor",
+   "at": "Slow"
+  },
+  "tested": "32 students rated four clips on a 1 to 10 scale, in shuffled order; compared averages.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "61": {
+  "finding": "The project set out to find how long star S17 takes to brighten and fade, and found a cycle of 5.37 ± 0.02 days, fading slowly and brightening quickly.",
+  "kind": "lines",
+  "measure": "Mean magnitude",
+  "across": [
+   "0.0 to 0.1",
+   "0.1 to 0.2",
+   "0.2 to 0.3",
+   "0.3 to 0.4",
+   "0.4 to 0.5",
+   "0.5 to 0.6",
+   "0.6 to 0.7",
+   "0.7 to 0.8",
+   "0.8 to 0.9",
+   "0.9 to 1.0"
+  ],
+  "acrossName": "Part of the 5.37-day cycle",
+  "rows": [
+   {
+    "name": "Star S17",
+    "values": [
+     "8.67",
+     "8.74",
+     "8.88",
+     "9.01",
+     "9.15",
+     "9.29",
+     "9.38",
+     "9.31",
+     "8.96",
+     "8.73"
+    ]
+   }
+  ],
+  "rowIs": "star",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Star S17 repeats every 5.37 days, fading slowly and brightening fast",
+  "note": {
+   "text": "Faintest part of the cycle, 9.38",
+   "on": "Star S17",
+   "at": "0.6 to 0.7"
+  },
+  "tested": "301 readings on 43 nights, folded into ten slices of a 5.37-day cycle, against a comparison star",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "62": {
+  "finding": "The project set out to test whether a radio makes shelter dogs bark for less time after a visitor leaves, and with the radio on 13 of 16 hearing dogs barked for less time, with the median falling from 122 s to 74.5 s.",
+  "kind": "pairs",
+  "measure": "Time barking after visitor left, secs",
+  "across": [
+   "No radio",
+   "Radio on"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Biscuit",
+    "values": [
+     "107",
+     "59"
+    ]
+   },
+   {
+    "name": "Moss",
+    "values": [
+     "75",
+     "47"
+    ]
+   },
+   {
+    "name": "Tilly",
+    "values": [
+     "282",
+     "154"
+    ]
+   },
+   {
+    "name": "Pepper",
+    "values": [
+     "267",
+     "289"
+    ]
+   },
+   {
+    "name": "Duke",
+    "values": [
+     "169",
+     "113"
+    ]
+   },
+   {
+    "name": "Olive",
+    "values": [
+     "46",
+     "30"
+    ]
+   },
+   {
+    "name": "Bramble",
+    "values": [
+     "82",
+     "66"
+    ]
+   },
+   {
+    "name": "Scout",
+    "values": [
+     "249",
+     "162"
+    ]
+   },
+   {
+    "name": "Maisie",
+    "values": [
+     "116",
+     "83"
+    ]
+   },
+   {
+    "name": "Kip",
+    "values": [
+     "212",
+     "284"
+    ]
+   },
+   {
+    "name": "Juno",
+    "values": [
+     "49",
+     "24"
+    ]
+   },
+   {
+    "name": "Ferdie",
+    "values": [
+     "96",
+     "44"
+    ]
+   },
+   {
+    "name": "Toffee",
+    "values": [
+     "223",
+     "244"
+    ]
+   },
+   {
+    "name": "Bear",
+    "values": [
+     "600+",
+     "474"
+    ]
+   },
+   {
+    "name": "Wren",
+    "values": [
+     "71",
+     "53"
+    ]
+   },
+   {
+    "name": "Otis",
+    "values": [
+     "128",
+     "61"
+    ]
+   }
+  ],
+  "rowIs": "dog",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Radio cut barking time for 13 of 16 dogs",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "16 hearing dogs, each tested once with a quiet block and once with a radio",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  },
+  "latest": "{}"
+ },
+ "63": {
+  "finding": "The project set out to measure how much bus trips fall for each 10% rise in the fare, and found an average fall of 3.6% across six routes, ranging from 1.8% to 6.2%.",
+  "kind": "dots",
+  "measure": "Trips fall for each 10% on the fare, %",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "4 Hospital",
+    "values": [
+     "(1.8)"
+    ]
+   },
+   {
+    "name": "7 Station",
+    "values": [
+     "(3.0)"
+    ]
+   },
+   {
+    "name": "11 University",
+    "values": [
+     "(6.2)"
+    ]
+   },
+   {
+    "name": "15 Retail park",
+    "values": [
+     "(3.9)"
+    ]
+   },
+   {
+    "name": "22 Seafront",
+    "values": [
+     "(5.1)"
+    ]
+   },
+   {
+    "name": "36 Villages",
+    "values": [
+     "(1.8)"
+    ]
+   }
+  ],
+  "rowIs": "route",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Bus trips fell 3.6% for each 10% on fares",
+  "note": {
+   "text": "Most sensitive route, lost most trips",
+   "on": "11 University",
+   "at": ""
+  },
+  "tested": "Six routes, fare rise against trips, eight weeks before and after",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "64": {
+  "finding": "The project set out to test whether linear search is always the wrong choice for small lists, and found it was the fastest of the four methods up to 64 items and the slowest from 256 items.",
+  "kind": "lines",
+  "measure": "Median time for one search (µs), warm-up left out",
+  "across": [
+   "16",
+   "64",
+   "256",
+   "1024",
+   "4096",
+   "16384",
+   "65536",
+   "262144"
+  ],
+  "acrossName": "List size, items",
+  "rows": [
+   {
+    "name": "Linear",
+    "values": [
+     "0.30",
+     "0.92",
+     "3.36",
+     "13.17",
+     "52.19",
+     "208.80",
+     "844.90",
+     "3346.75"
+    ]
+   },
+   {
+    "name": "Binary",
+    "values": [
+     "0.99",
+     "1.32",
+     "1.67",
+     "2.07",
+     "2.41",
+     "2.74",
+     "3.08",
+     "3.40"
+    ]
+   },
+   {
+    "name": "Jump",
+    "values": [
+     "0.85",
+     "1.15",
+     "1.70",
+     "2.86",
+     "5.20",
+     "9.64",
+     "18.51",
+     "37.44"
+    ]
+   },
+   {
+    "name": "Interpolation",
+    "values": [
+     "1.55",
+     "1.66",
+     "1.74",
+     "1.76",
+     "1.84",
+     "1.87",
+     "1.89",
+     "1.89"
+    ]
+   }
+  ],
+  "rowIs": "method",
+  "from": "report",
+  "strong": [
+   "Linear"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Linear search was fastest up to 64 items, slowest from 256",
+  "note": {
+   "text": "Linear, 256 items, 3.36 µs",
+   "on": "Linear",
+   "at": "256"
+  },
+  "tested": "Four methods timed at eight list sizes, ten runs each, medians compared",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "65": {
+  "finding": "The project set out to test how far five natural dyes on wool fade under lamp light against a colour-change limit of 5 ΔE, and only indigo stayed under it for all 80 hours (3.7 at 80 hours).",
+  "kind": "lines",
+  "measure": "Colour difference, ΔE",
+  "across": [
+   "0",
+   "10",
+   "20",
+   "40",
+   "80"
+  ],
+  "acrossName": "Hours under the lamp",
+  "rows": [
+   {
+    "name": "Madder",
+    "values": [
+     "0",
+     "2.1",
+     "3.6",
+     "5.4",
+     "6.9"
+    ]
+   },
+   {
+    "name": "Weld",
+    "values": [
+     "0",
+     "5.6",
+     "9.5",
+     "13.6",
+     "16.1"
+    ]
+   },
+   {
+    "name": "Indigo",
+    "values": [
+     "0",
+     "0.8",
+     "1.6",
+     "2.7",
+     "3.7"
+    ]
+   },
+   {
+    "name": "Cochineal",
+    "values": [
+     "0",
+     "2.4",
+     "4.1",
+     "6.3",
+     "8.2"
+    ]
+   },
+   {
+    "name": "Turmeric",
+    "values": [
+     "0",
+     "17.5",
+     "25.6",
+     "31.3",
+     "32.7"
+    ]
+   }
+  ],
+  "rowIs": "dye",
+  "from": "report",
+  "strong": [
+   "Indigo"
+  ],
+  "limit": {
+   "value": "5",
+   "name": "Fade limit"
+  },
+  "title": "Only indigo stayed under the fade limit for all 80 hours",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Three swatches per dye, each read at 0 to 80 hours against an unlit half",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "66": {
+  "finding": "The essay argues that forgiveness can be a duty owed by the wronged person without being a debt the wrongdoer can claim as a right; it reports no measured numbers.",
+  "kind": "none",
+  "measure": "",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "",
+  "from": "",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "67": {
+  "finding": "The project set out to find which tilt angle gives the most power and whether the textbook formula (43.7 degrees) matches; 60 degrees gave the most power on both days, 14.2 W on the clear day and 7.7 W on the cloudy day.",
+  "kind": "lines",
+  "measure": "Mean power from the panel, W",
+  "across": [
+   "0",
+   "15",
+   "30",
+   "45",
+   "60",
+   "75",
+   "90"
+  ],
+  "acrossName": "Tilt (deg)",
+  "rows": [
+   {
+    "name": "14 Oct, clear",
+    "values": [
+     "7.2",
+     "10.1",
+     "12.4",
+     "13.5",
+     "14.2",
+     "13.7",
+     "12.3"
+    ]
+   },
+   {
+    "name": "21 Oct, thin cloud",
+    "values": [
+     "4.3",
+     "5.8",
+     "6.8",
+     "7.4",
+     "7.7",
+     "7.4",
+     "6.7"
+    ]
+   }
+  ],
+  "rowIs": "day",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "43.7",
+   "name": "Formula tilt (deg)"
+  },
+  "title": "Panel gave most power at 60 degrees on both days, not 45",
+  "note": {
+   "text": "Best reading, 14.2 W at 60 degrees",
+   "on": "14 Oct, clear",
+   "at": "60"
+  },
+  "tested": "Seven tilt angles, three readings each, on two days a week apart.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "68": {
+  "finding": "The project tested whether speakers talk faster to friends and family than to customer service lines; personal calls averaged 4.90 syllables per second against 4.68 for service calls, a small difference in the predicted direction.",
+  "kind": "dots",
+  "measure": "Speech rate, syllables per second",
+  "across": [],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Friend or family",
+    "values": [
+     "4.90"
+    ]
+   },
+   {
+    "name": "Customer service",
+    "values": [
+     "4.68"
+    ]
+   }
+  ],
+  "rowIs": "call type",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Friend and family calls were faster, by a small margin",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "159 measured calls by 39 volunteers, compared between personal and customer service calls",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "69": {
+  "finding": "The project set out to find how long parties waited for reserved judgments at the Harrowmere Smallholdings Tribunal, and found the median wait rose from 6.1 weeks in 2019 to 13.2 weeks in 2024, outside the eight-week target from 2021.",
+  "kind": "lines",
+  "measure": "Median wait for judgment, weeks",
+  "across": [
+   "2019",
+   "2020",
+   "2021",
+   "2022",
+   "2023",
+   "2024"
+  ],
+  "acrossName": "Year the hearing ended",
+  "rows": [
+   {
+    "name": "Harrowmere Tribunal",
+    "values": [
+     "6.1",
+     "7.4",
+     "8.9",
+     "9.6",
+     "11.3",
+     "13.2"
+    ]
+   }
+  ],
+  "rowIs": "tribunal",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "8",
+   "name": "Eight-week target"
+  },
+  "title": "Typical wait for judgment rose from 6.1 to 13.2 weeks",
+  "note": {
+   "text": "Above the eight-week target from 2021",
+   "on": "Harrowmere Tribunal",
+   "at": "2021"
+  },
+  "tested": "2,068 reserved judgments, 2019 to 2024; wait measured against the eight-week target.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "70": {
+  "finding": "The project set out to test whether the Marlow Fold pavement parking scheme cut cars on the pavement and whether they moved to nearby streets: the seven scheme streets fell from 280 to 119 (58 per cent), but Elm Grove and Foundry Lane rose by 29 between them.",
+  "kind": "pairs",
+  "measure": "Cars on the pavement (three counts added together)",
+  "across": [
+   "Before",
+   "After"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Alder Street",
+    "values": [
+     "44",
+     "15"
+    ]
+   },
+   {
+    "name": "Brook Terrace",
+    "values": [
+     "34",
+     "10"
+    ]
+   },
+   {
+    "name": "Chapel Row",
+    "values": [
+     "30",
+     "20"
+    ]
+   },
+   {
+    "name": "Dunmore Road",
+    "values": [
+     "58",
+     "22"
+    ]
+   },
+   {
+    "name": "Garnet Street",
+    "values": [
+     "38",
+     "14"
+    ]
+   },
+   {
+    "name": "Hollins Avenue",
+    "values": [
+     "26",
+     "20"
+    ]
+   },
+   {
+    "name": "Inkerman Street",
+    "values": [
+     "50",
+     "18"
+    ]
+   },
+   {
+    "name": "Elm Grove",
+    "values": [
+     "17",
+     "31"
+    ]
+   },
+   {
+    "name": "Foundry Lane",
+    "values": [
+     "15",
+     "30"
+    ]
+   }
+  ],
+  "rowIs": "street",
+  "from": "report",
+  "strong": [
+   "Elm Grove",
+   "Foundry Lane"
+  ],
+  "limit": {
+   "value": "",
+   "name": ""
+  },
+  "title": "Pavement parking fell 58 per cent on scheme streets, but rose nearby",
+  "note": {
+   "text": "Foundry Lane doubled from 15 to 30",
+   "on": "Foundry Lane",
+   "at": "After"
+  },
+  "tested": "Nine streets counted one day before and after, three walks each, no comparison area.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "71": {
+  "finding": "The project set out to test whether longer phone use before bed goes with less sleep, and found no meaningful link (rho = 0.02, p = 0.78) among 210 students.",
+  "kind": "shares",
+  "measure": "Sleep of 7 hours or more, by time on phone before bed",
+  "across": [
+   "Slept 7 hours or more",
+   "Students in group"
+  ],
+  "acrossName": "",
+  "rows": [
+   {
+    "name": "Less than 30 minutes",
+    "values": [
+     "12",
+     "23"
+    ]
+   },
+   {
+    "name": "30 minutes to 1 hour",
+    "values": [
+     "17",
+     "38"
+    ]
+   },
+   {
+    "name": "1 to 2 hours",
+    "values": [
+     "33",
+     "73"
+    ]
+   },
+   {
+    "name": "2 to 3 hours",
+    "values": [
+     "20",
+     "46"
+    ]
+   },
+   {
+    "name": "More than 3 hours",
+    "values": [
+     "14",
+     "30"
+    ]
+   }
+  ],
+  "rowIs": "phone-time group",
+  "from": "report",
+  "strong": [],
+  "limit": {
+   "value": "7 hours",
+   "name": "Recommended minimum for adults"
+  },
+  "title": "Phone time before bed showed no link to students' sleep",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "210 students in five phone-time groups; share sleeping 7 hours or more compared across groups.",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ },
+ "72": {
+  "finding": "The project set out to earn back its £2,150 start-up cost by the end of week five; it broke even in week seven, two weeks later than planned, and was £389 ahead by then.",
+  "kind": "lines",
+  "measure": "Running total, £ (brackets mean a loss)",
+  "across": [
+   "Start",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12"
+  ],
+  "acrossName": "Week of trading",
+  "rows": [
+   {
+    "name": "Crumb Club",
+    "values": [
+     "(£2,150)",
+     "(£1,701)",
+     "(£1,133)",
+     "(£1,202)",
+     "(£1,291)",
+     "(£843)",
+     "(£300)",
+     "£389",
+     "£950",
+     "£1,665",
+     "£2,165",
+     "£2,960",
+     "£3,769"
+    ]
+   }
+  ],
+  "rowIs": "stall",
+  "from": "report",
+  "strong": [
+   "Crumb Club"
+  ],
+  "limit": {
+   "value": "£0",
+   "name": "Break-even, week 5 plan"
+  },
+  "title": "Crumb Club broke even in week seven, two weeks late",
+  "note": {
+   "text": "First week in front, £389",
+   "on": "Crumb Club",
+   "at": "7"
+  },
+  "tested": "Running total from weekly takings and costs over 12 weeks, against the week 5 plan",
+  "file": {
+   "table": "",
+   "form": "",
+   "x": "",
+   "y": [],
+   "by": "",
+   "groups": [],
+   "mark": ""
+  }
+ }
+}

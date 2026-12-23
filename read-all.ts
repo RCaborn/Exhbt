@@ -3,7 +3,7 @@ import { isSmall, keySaid, nameCol, runCol } from "./small";
 import { giveUnits, overAll } from "./units";
 import { holdsOf, rowOf } from "./reader";
 import { READ_LIMITS } from "./recipe";
-import { readFile, type InFile, type RawTable } from "./read";
+import { readFile, type Grid, type InFile, type RawTable } from "./read";
 import { isNumberish } from "./text-tables";
 import { isGap } from "./num";
 import { losses, toTable, type Table } from "./table";
@@ -12,7 +12,7 @@ import { factsOf, type F } from "./facts";
 import { events, references, sentences, statedNumbers, withoutSources, type Said, type Sentence } from "./text";
 
 /** Everything the choice is made from: the tables, the words, and every number worked out or stated. */
-export type Material = Work & { facts: F[]; said: Said[]; sentences: Sentence[]; /** The words as they came, for checking numbers against. */ text: string; problems: string[] };
+export type Material = Work & { facts: F[]; said: Said[]; sentences: Sentence[]; /** The words as they came, for checking numbers against. */ text: string; problems: string[]; /** The cells of every file as the person sees them, for paper.ts and copied.ts. */ grids?: Grid[]; /** The write-up alone. A notebook's own notes stand in when there is no other. */ wrote?: string };
 
 export async function readAll(files: InFile[]): Promise<Material> {
   const read = [];
@@ -24,7 +24,8 @@ export async function readAll(files: InFile[]): Promise<Material> {
   const refs = read.flatMap((r) => references(r.text)), data = tables.some((t) => t.from.kind !== "doc-table" || t.n >= 10);
   // Dates in the prose make a graph when there is nothing measured to draw.
   const w = derive(tables, all, said, data ? [] : refs, data ? [] : events(all));
-  return { ...w, facts: factsOf(w, said), said, sentences: all, text, problems: read.flatMap((r) => r.problems) };
+  const wrote = read.filter((r) => r.wrote === undefined).map((r) => r.text).filter((t) => t.trim()).join("\n\n") || read.map((r) => r.wrote ?? "").filter((t) => t.trim()).join("\n\n");
+  return { ...w, facts: factsOf(w, said), said, sentences: all, text, problems: read.flatMap((r) => r.problems), grids: read.flatMap((r) => r.grids ?? []), wrote };
 }
 
 /** What holds for the whole of a table: the unit over it, and whether a number in brackets is a loss. */

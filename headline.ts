@@ -1,0 +1,91 @@
+import { twoLines, UNSAID } from "./check";
+import { wordCount } from "./choose";
+import { denied, othersOf } from "./denies";
+import { elsewhere } from "./elsewhere";
+import { onlyCoded } from "./foot";
+import { cap, inside, laid, list, low, type Spot } from "./laid";
+import { named } from "./leftout";
+import { measured } from "./measure";
+import { squash } from "./num";
+import { wordsOf } from "./alike";
+import type { Paper } from "./paper";
+import type { Copied } from "./plan";
+import { PLOT_LIMITS } from "./recipe";
+import { Slots, typedBad } from "./slots";
+import { claimsCause, softened, uncompared, withoutNumber } from "./soft";
+
+/**
+ * The words round the graph, held against it: the title, the note beside a point, and the line on how it was tested.
+ * A title the rows deny is asked for again once, and then code writes its own, which says what is on the graph and
+ * claims nothing. A note that isn't true of the point it stands by is left off.
+ */
+/** What is wrong with a title: `why` is for us, and `ask` tells the model, once. */
+export type Fault = { why: string; ask: string };
+type Titled = { title: string | null; /** What was done to it to make it true. */ notes: string[]; fault?: Fault };
+const LINK = /https?:|www\.|\]\(|<[a-z/]|[{}]/i;
+
+/** The title with its numbers tied. Null when code has to write its own, and `fault` whenever the model should be asked. */
+export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? othersOf(p, paper) : []): Titled {
+  const notes: string[] = [], no = (why: string, ask: string): Titled => ({ title: null, notes, fault: { why, ask } }); let t = squash(p.title).replace(/\.$/, "");
+  if (!t) return no("there is none", "Give a title that says the finding."); if (LINK.test(t)) return no("it holds a link or markup", "Take the link out of your title.");
+  if (/\?/.test(t) || wordCount(t) < 3) return no("it is a question or a label", "Your title is a question or a label. Say the finding in a sentence.");
+  const stiff = UNSAID.exec(t)?.[0].trim(); if (stiff) return no(`"${stiff}" is a word nobody would say aloud`, `Don't say "${stiff}" in your title.`);
+  // With nobody to compare with, "made" becomes "after".
+  if (paper && uncompared(paper.m)) { const c = claimsCause(t); if (c) { const q = softened(t, paper.text); if (!q) return no(`"${c}" claims a cause, and the write-up compares it with nothing`, `The write-up can't say what caused this, and your title says "${c}". Say only what was seen.`); notes.push(`title: "${c}" is said as what came after, since the write-up compares it with nothing`); t = q; } }
+  const gone = named(t.replace(WITHOUT, " "), missing(p), [...p.rows.map((r) => r.name), ...p.across.map((a) => a.name), p.measure]); if (gone.length) return no(`it names ${list(gone)}, which isn't on the graph`, `Your title names ${list(gone)}, which isn't in rows.`);
+  const away = elsewhere(p, t, paper); if (away) return no(away.why, away.ask);
+  let fault: Fault | undefined;
+  for (let k = 0; k < 2; k++) {
+    const tied = slots.tie(t), bad = tied.bad.length ? typedBad(tied.bad) : null, why = bad ?? denied(p, t, { others }), size = wordCount(t), long = size > PLOT_LIMITS.titleWords && !(size <= PLOT_LIMITS.titleMost && twoLines(t));
+    // The title is true, and a reader can't see which of them it means: it stands, and the names are asked for once.
+    const code = !why && !long && paper && !fault ? onlyCoded(p, t, paper) : null; if (code) fault = { why: `it speaks of ${code.word}, and the graph only says ${list(code.names)}`, ask: `Nothing on the graph says which of ${list(code.names)} your title means. Give each the name the source gives it, in a few words.` };
+    if (!why && !long) return { title: cap(tied.text), notes, ...(fault ? { fault } : {}) }; if (long && !why) return no(`it is ${size} words`, `Your title is ${size} words. Use at most ${PLOT_LIMITS.titleWords}.`);
+    // A true title with one wrong number keeps its words, and is held against the rows again without it.
+    fault ??= { why: why!, ask: bad ? `${bad.replace("the material", "the source")}, and your title says it.` : `Your title isn't what the rows show: ${why}.` };
+    const bare = k ? null : withoutNumber(t); if (!bare) return { title: null, notes, fault }; notes.push(`number left out of the title: ${why}`); t = bare;
+  }
+  return { title: null, notes, ...(fault ? { fault } : {}) };
+}
+/** What to ask the model about its title, or null when it can stand as it is. */
+export function titleFault(p: Copied, paper?: Paper): Fault | null { return titled(p, new Slots(p, laid(p), paper), paper).fault ?? null; }
+/** The rows and points that weren't copied, by name. A column nobody asked for ("Pupils") is only mentioned. */
+const missing = (p: Copied): string[] => p.leftOut.filter((l) => !/^Also /.test(l)).flatMap((l) => (l.includes("\u201c") ? [...l.matchAll(/\u201c([^\u201d]+)\u201d/g)].map((m) => m[1]!) : l.replace(/^[^:]*:\s*/, "").split(/,\s+|\s+and\s+/))).map(squash).filter((n) => n.length > 1);
+/** "Leave out the heatwave and…" names it to say it isn't there. */
+const WITHOUT = /\b(?:leav(?:e|ing) out|left out|without|apart from|except(?: for| in| on)?|excluding|not counting|ignoring|aside from|tak(?:e|ing) out|outside)\s+(?:the\s+|that\s+|our\s+)?[\w'-]+(?:\s+(?!and\b|the\b|but\b)[\w'-]+)?/gi;
+
+/** Which cell a note stands by. */
+export function spotOf(p: Copied): Spot | null {
+  const n = p.note; if (!n) return null; let i = p.rows.findIndex((r) => r.name === n.on); if (i < 0) i = p.rows.length === 1 ? 0 : -1; if (i < 0) return null; const row = p.rows[i]!.cells, j = n.at === undefined ? -1 : p.across.findIndex((a) => a.name === n.at);
+  if (j >= 0) return row[j] ? { i, j } : null; if (p.kind === "dots" || p.kind === "dates") return row[0] ? { i, j: 0 } : null; const end = row.findLastIndex(Boolean); return end < 0 ? null : { i, j: end };
+}
+type Said = { text?: string; miss?: string };
+/** The note with its numbers tied, when it is true of its point. */
+export function noted(p: Copied, slots: Slots, others: string[]): Said {
+  if (!p.note?.text) return {}; const t = squash(p.note.text).replace(/\.$/, ""), no = (why: string): Said => ({ miss: `note: ${why}` }), size = wordCount(t); if (LINK.test(t)) return no("it holds a link or markup"); if (size > PLOT_LIMITS.noteWords) return no(`it is ${size} words`); if (UNSAID.test(t)) return no("it says a word nobody would say aloud");
+  const at = spotOf(p); if (!at) return no("it isn't about a point on the graph"); const on = { i: at.i, ...(p.across.length && p.note.at !== undefined ? { j: at.j } : {}), others }, why = denied(p, t, on); if (why) return no(why);
+  const tied = slots.tie(t, { at }); if (!tied.bad.length) return { text: cap(tied.text) }; const bad = typedBad(tied.bad), bare = withoutNumber(t), again = bare && !denied(p, bare, on) ? slots.tie(bare, { at }) : null; return again && !again.bad.length ? { text: cap(again.text), miss: `number left out of the note: ${bad}` } : no(bad);
+}
+/** The line on how it was tested, cut at a comma when it is too long. */
+export function testedLine(p: Copied, slots: Slots): Said {
+  if (!p.tested) return {}; let t = squash(p.tested).replace(/\.$/, ""); const no = (why: string): Said => ({ miss: `tested: ${why}` }), fits = (s: string) => wordCount(s) <= PLOT_LIMITS.testedWords; if (LINK.test(t)) return no("it holds a link or markup");
+  if (!fits(t)) { const cut = [...t.matchAll(/[,;]\s/g)].map((m) => t.slice(0, m.index)).filter((s) => fits(s) && wordCount(s) > 3).at(-1); if (!cut) return no(`it is ${wordCount(t)} words`); t = cut; }
+  const tied = slots.apart(t); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
+}
+
+/** Code's own title says what is on the graph and claims nothing: "Time above 60 °C for each mug". */
+export function ownTitle(p: Copied, paper?: Paper): string {
+  const one = p.rowIs && !/^(?:row|name|item|value)$/i.test(p.rowIs) ? low(p.rowIs) : "", all = squash(p.measure || "The numbers"), M = cap(squash(all.replace(/,\s.*$/, ""))), [a, b] = p.across.map((x) => x.name), x = p.acrossName ? low(p.acrossName) : "", head = (n: string) => measured(n).name, name = (n: string) => inside(n, paper?.text);
+  // "North side and south side": what is done to one is done to the other.
+  const both = (l: string[]): string => { const q = l.map(name), last = l.map((n) => n.split(" ").slice(1).join(" ").toLowerCase()); return (last[0] && last.every((w) => w === last[0]) && q.some((n, i) => n !== l[i]) ? l.map(low) : q).join(" and "); };
+  // "Records meeting each standard" names its rows already, and "counted in each directory" its years.
+  const says = (t: string) => new RegExp(`\\b(?:each|every|per|by)\\s+(?:[a-z-]+\\s+)?${t.split(" ").at(-1)!.replace(/[^\w]/g, ".")}`, "i"), each = one && !says(one).test(M) ? ` for each ${one}` : "", nouns = (t: string) => wordsOf(t).filter((w) => !w.small && w.n === undefined).map((w) => w.w), twice = /^(?:when|where|which|what|how|who)\b/.test(x) || nouns(x).some((w) => nouns(M).includes(w));
+  const tries: Record<Copied["kind"], () => string[]> = {
+    dates: () => [p.rowsAre ? `${cap(p.rowsAre)} by date` : "", "What happened, by date"],
+    shares: () => [...(wordCount(all) > 1 ? [one && !says(one).test(all) ? `${cap(all)}, by ${one}` : "", cap(all), M] : []), `${cap(a!)} out of ${low(b!)}${each}`, `${cap(a!)} out of ${low(b!)}`],
+    cloud: () => [`${cap(head(a!))} and ${name(head(b!))}${each}`, `${cap(head(a!))} and ${name(head(b!))}`],
+    pairs: () => [`${M}${each}, ${both([a!, b!])}`, `${M}, ${both([a!, b!])}`, `${M}${each}`],
+    lines: () => [x && !twice ? `${M} by ${x}` : "", `${M}, ${name(a!)} to ${name(p.across.at(-1)!.name)}`],
+    dots: () => [p.rows.length === 2 ? `${M}, ${both(p.rows.map((r) => r.name))}` : "", `${M}${each}`],
+  };
+  return [...tries[p.kind](), M].find((t) => t && wordCount(t) <= PLOT_LIMITS.titleWords && !/[?{}]/.test(t)) ?? squash(M).split(" ").slice(0, PLOT_LIMITS.titleWords).join(" ");
+}

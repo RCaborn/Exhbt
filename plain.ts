@@ -1,0 +1,73 @@
+import { alike, speaksOf } from "./alike";
+import { othersOf } from "./denies";
+import type { Checked } from "./draw";
+import { unit as withUnit } from "./draw/text";
+import { coded, footnotes } from "./foot";
+import { noted, ownTitle, spotOf, testedLine, titled } from "./headline";
+import { cap, inside, laid, list } from "./laid";
+import { squash } from "./num";
+import type { Paper } from "./paper";
+import type { Copied } from "./plan";
+import type { Recipe } from "./recipe";
+import { fieldOf, masked } from "./said";
+import { Slots } from "./slots";
+import { wordsOf } from "./alike";
+export { recounted } from "./recount";
+
+/**
+ * The copied rows as a graph of today's forms, and nothing but those rows. Each number prints the way the source
+ * writes it. Every number in the words is tied to the cell, the limit or the sentence it came from, so an edit to
+ * the rows changes the words too. What was left out, and how the numbers were read, is said in `notes`.
+ *
+ * Without the paper, a number in the words that isn't drawn can't be looked up, and is taken as made up.
+ */
+export function plain(p: Copied, paper?: Paper): Checked {
+  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others), own = head.title === null, tried = noted(p, slots, others), note = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss } : tried, tested = testedLine(p, slots), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
+  const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], strong = own ? [] : strongOf(p, head.title!);
+  recipe.title = head.title ?? ownTitle(p, paper); if (note.text) recipe.note = note.text; if (tested.text) recipe.tested = tested.text;
+  const at = note.text ? spotOf(p) : null; if (at) recipe.noteOn = g.where(at, true);
+  if (strong.length > 1) recipe.strongs = strong; else if (strong.length) recipe.strong = strong[0]!; else if (p.rows.length > 1) recipe.strong = "";
+  // The one row the finding is about has its number picked out; on a line, at the point the note or the title speaks of.
+  const row = strong.length === 1 ? p.rows.findIndex((r) => r.name === strong[0]) : p.rows.length === 1 ? 0 : at && !strong.length ? at.i : -1, lead = row < 0 || p.kind === "shares" || p.kind === "dates" ? null : at && at.i === row ? at : slots.used.findLast((s) => s.i === row) ?? { i: row, j: p.rows[row]!.cells.findLastIndex(Boolean) };
+  if (lead && p.rows[lead.i]!.cells[lead.j]) recipe.mark = slots.fact(lead);
+  const line = limitLine(p, `${recipe.title} ${recipe.note ?? ""}`, slots); if (line.guide) recipe.guide = line.guide; if (line.said) said.push(line.said);
+  if (said.length) recipe.notes = [...new Set(said)]; recipe.facts = slots.facts; recipe.stated = slots.stated; recipe.misses = misses; if (misses.length) recipe.origin = own ? "code" : "ai-repaired"; return { recipe, data };
+}
+
+/* ---------------- what is picked out ---------------- */
+
+/** One or two rows: the model's, and always those the title names. Nobody when it is about them all. */
+function strongOf(p: Copied, title: string): string[] {
+  const n = p.rows.length; if (n < 2 || p.strong.length >= n) return []; const said = namedIn(p, title.replace(/\{[FS]\d+\}/g, " ")); if (said.length >= n) return [];
+  if (!said.length || said.length > 2 || said.every((x) => p.strong.includes(x))) return p.strong.slice(0, 2); const all = [...new Set([...p.strong, ...said])]; return all.length > 2 ? said : all;
+}
+/** The rows a title names in the graph's own words: "the footbridge", never "side streets" for Church Street or "brightness" for bright light. */
+function namedIn(p: Copied, text: string): string[] {
+  const f = fieldOf(p); if (!f) return []; const plain1 = (s: string) => wordsOf(s).filter((w) => !w.small).map((w) => (w.n !== undefined ? String(w.n) : w.w.replace(/(?<=[a-z]{3})(?:'?s)$/, ""))), out = new Set<number>();
+  for (const e of masked(f, text).ents) {
+    if (e.of !== "row" || e.ks.length > 2) continue; const t = plain1(text.slice(e.at, e.end)), before = wordsOf(text.slice(0, e.at)).at(-1), loose = !!before && !before.small && /[A-Za-z]\s+$/.test(text.slice(0, e.at));
+    for (const k of e.ks) { const n = plain1(p.rows[k]!.name), both = n.filter((w) => t.includes(w)); if (both.length > 1 || both.length && (both.includes(n[0]!) || n.length === 1 || !loose)) out.add(k); }
+  }
+  return [...out].map((k) => p.rows[k]!.name);
+}
+
+/* ---------------- the limit's line ---------------- */
+
+const CHANGE = /\b(?:chang\w*|differen\w*|gain\w*|loss\w*|los[et]\w*|rise|fall|drop|increase|decrease|shift)\b/i;
+/** A line at the limit when it stands near the numbers, or a word about it when it doesn't. */
+function limitLine(p: Copied, words: string, slots: Slots): { guide?: Recipe["guide"]; said?: string } {
+  const l = p.limit; if (!l || p.kind === "dates") return {}; const x = l.on === "across", cells = p.rows.flatMap((r) => r.cells), shares = p.rows.flatMap(({ cells: [a, b] }) => (a && b?.v ? [(100 * a.v) / b.v] : [])), of = (list: typeof cells) => list.flatMap((c) => (c ? [c.v] : []));
+  const V = p.kind === "shares" ? shares : x && p.kind === "lines" ? p.across.map((a, j) => a.at ?? j) : of(p.kind === "cloud" ? cells.filter((_, k) => k % 2 === (x ? 0 : 1)) : cells); if (!V.length || x && p.kind !== "lines" && p.kind !== "cloud") return {};
+  // One row's own number under its own name is on the graph already.
+  if (!x && p.rows.some((r) => r.cells.some((c) => c?.v === l.v) && (alike(r.name, l.name) >= 0.8 || speaksOf(l.name, r.name, p.rows.filter((q) => q !== r).map((q) => q.name)) >= 0.9))) return {};
+  const lo = Math.min(...V), hi = Math.max(...V), span = hi - lo || Math.abs(hi) || 1, used = slots.stated.find((s) => s.value === l.v && words.includes(`{${s.id}}`)), below = l.v > 0 && hi <= 0 && CHANGE.test(p.measure), v = below ? -l.v : l.v, first = l.name.split(" ")[0]!.toLowerCase().replace(/[^a-z]/g, ""), far = used || first && new RegExp(`\\b${first}\\b`, "i").test(words) ? 4 : 1.2;
+  if (v < lo - span * far || v > hi + span * far) return { said: `${cap(l.name || "The limit")}, ${limitText(p)}, isn't shown` }; const text = squash(l.text);
+  return { guide: { kind: "level", at: used?.id ?? slots.say(text, l.v, text), axis: x ? "x" : "y", ...(below ? { side: "below" as const } : {}), ...(l.name ? { name: l.name } : {}) } };
+}
+const limitText = (p: Copied): string => { const t = squash(p.limit!.text), u = p.limit!.on === "across" ? p.acrossUnit : p.unit; return u && !t.includes(u) && /\d$/.test(t) ? withUnit(t, u) : t; };
+
+/* ---------------- what is said underneath ---------------- */
+
+/** A share with no part or no whole isn't drawn, and the drawing has nowhere to say so. */
+function gaps(p: Copied, text?: string): string[] { if (p.kind !== "shares") return []; return [0, 1].flatMap((j) => { const l = p.rows.filter((r) => !r.cells[j]).map((r) => r.name); return l.length ? [`No ${inside(p.across[j]!.name, text)} for ${list(l)}`] : []; }); }
+function reading(p: Copied): string[] { return p.rows.some((r) => r.cells.some((c) => c && c.v < 0 && /^[£$€]?\s?\(/.test(c.text))) ? ["Numbers in brackets are below zero"] : []; }
