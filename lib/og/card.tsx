@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
-import { BRICOLAGE_600, INTER_400, INTER_600, SIGNS_400, SIGNS_600 } from "./fonts";
+import { BRICOLAGE_600, BRICOLAGE_LETTERS_600, INTER_400, INTER_600, INTER_LETTERS_400, INTER_LETTERS_600, SIGNS_400, SIGNS_600 } from "./fonts";
 
 /**
  * Link-preview images (Open Graph, 1200×630) for a portfolio and each project, drawn with
@@ -16,6 +16,7 @@ const INK = "#0E0F12";
 const MINT = "#4FE9B4";
 const SOFT = "#C9CBCF";
 const EDGE = "rgba(255,255,255,0.25)";
+const DISPLAY = "Bricolage, Bricolage letters";
 
 const buf = (b64: string) => {
   const bin = atob(b64);
@@ -37,7 +38,11 @@ const loadFonts = () =>
     { name: "Signs", data: buf(SIGNS_600), weight: 600, style: "normal" },
     { name: "Inter", data: buf(INTER_400), weight: 400, style: "normal" },
     { name: "Inter", data: buf(INTER_600), weight: 600, style: "normal" },
+    // The accented letters the package's files leave out, such as Ł, ş, ẹ and ễ, so a name keeps one face from end to end.
+    { name: "Inter letters", data: buf(INTER_LETTERS_400), weight: 400, style: "normal" },
+    { name: "Inter letters", data: buf(INTER_LETTERS_600), weight: 600, style: "normal" },
     { name: "Bricolage", data: buf(BRICOLAGE_600), weight: 600, style: "normal" },
+    { name: "Bricolage letters", data: buf(BRICOLAGE_LETTERS_600), weight: 600, style: "normal" },
   ]);
 
 /** The image types the renderer can draw, by their first bytes. WebP and others: null (initials instead). */
@@ -129,8 +134,21 @@ function Face({ name, photo, size }: { name: string; photo: string | null; size:
   );
 }
 
-/** Words out of a PDF or a word processor bring thin spaces, hyphens that don't break and marks nobody sees: none is in any face here. */
-const plain = (s: string) => s.replace(/[\u2007-\u200a\u202f]/g, "\u00a0").replace(/\u2011/g, "-").replace(/[\u00ad\u200b\ufeff]/g, "");
+/** The accents the two "letters" faces hold, moved over the letter before them (scripts/og-fonts.mjs). */
+const ACCENTS = "\u0300\u0301\u0302\u0303\u0304\u0306\u0307\u0308\u0309\u030a\u030c\u031b\u0323\u0326\u0327\u0328";
+/**
+ * Words out of a PDF or a word processor bring thin spaces, hyphens that don't break and marks nobody sees: none is in any
+ * face here. An accent typed on its own joins its letter. Where no joined letter exists (Yoruba's ẹ̀ and ọ́) the renderer can't
+ * place it, so it goes out under the code of the ready-placed one; over a capital there is no room, and it is left off.
+ */
+const plain = (s: string) =>
+  s
+    .normalize("NFC")
+    .replace(/(\p{Lu})[\u0300-\u0315\u031a-\u031c\u0339-\u0344\u0346]+/gu, "$1")
+    .replace(/[\u0300-\u036f]/g, (mark) => (ACCENTS.includes(mark) ? String.fromCharCode(0xe000 + mark.charCodeAt(0)) : ""))
+    .replace(/[\u2007-\u200a\u202f]/g, "\u00a0")
+    .replace(/\u2011/g, "-")
+    .replace(/[\u00ad\u200b\ufeff]/g, "");
 
 const clip = (words: string, n: number) => {
   const s = plain(words);
@@ -145,7 +163,7 @@ function Frame({ host, children }: { host: string; children: React.ReactNode }) 
         <div style={{ display: "flex", border: `2px solid ${EDGE}`, borderRadius: 999, padding: "8px 22px", fontSize: 26, color: "white" }}>{host}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <Mark size={44} />
-          <span style={{ fontFamily: "Bricolage", fontWeight: 600, fontSize: 40, letterSpacing: "-0.04em" }}>exhbt</span>
+          <span style={{ fontFamily: DISPLAY, fontWeight: 600, fontSize: 40, letterSpacing: "-0.04em" }}>exhbt</span>
         </div>
       </div>
     </div>
@@ -160,7 +178,7 @@ export function portfolioCard({ name, headline, photo, host }: { name: string; h
         <div style={{ display: "flex", alignItems: "center", gap: 48, flex: 1, paddingBottom: 24 }}>
           <Face name={name} photo={photo} size={220} />
           <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-            <div style={{ fontFamily: "Bricolage", fontWeight: 600, fontSize: 84, lineHeight: 1.02, letterSpacing: "-0.03em" }}>{clip(name, 40)}</div>
+            <div style={{ fontFamily: DISPLAY, fontWeight: 600, fontSize: 84, lineHeight: 1.02, letterSpacing: "-0.03em" }}>{clip(name, 40)}</div>
             {headline && <div style={{ marginTop: 20, fontSize: 36, lineHeight: 1.3, color: SOFT }}>{clip(headline, 90)}</div>}
             <div style={{ marginTop: 28, fontSize: 26, color: SOFT }}>Portfolio of checked project work</div>
           </div>
@@ -194,12 +212,12 @@ export function projectCard({
           <Face name={name} photo={photo} size={64} />
           <span style={{ fontSize: 30, fontWeight: 600 }}>{clip(name, 50)}</span>
         </div>
-        <div style={{ marginTop: 34, fontFamily: "Bricolage", fontWeight: 600, fontSize: title.length > 50 ? 56 : 66, lineHeight: 1.05, letterSpacing: "-0.03em" }}>
+        <div style={{ marginTop: 34, fontFamily: DISPLAY, fontWeight: 600, fontSize: title.length > 50 ? 56 : 66, lineHeight: 1.05, letterSpacing: "-0.03em" }}>
           {clip(title, 80)}
         </div>
         {headline && (
           <div style={{ marginTop: 28, display: "flex", alignItems: "baseline", gap: 20 }}>
-            <span style={{ fontFamily: "Bricolage", fontWeight: 600, fontSize: 96, lineHeight: 1, color: MINT, letterSpacing: "-0.03em" }}>{clip(headline.value, 14)}</span>
+            <span style={{ fontFamily: DISPLAY, fontWeight: 600, fontSize: 96, lineHeight: 1, color: MINT, letterSpacing: "-0.03em" }}>{clip(headline.value, 14)}</span>
             <span style={{ fontSize: 32, color: SOFT }}>{clip(headline.label, 48)}</span>
           </div>
         )}
@@ -227,7 +245,7 @@ export function marketingCard({ host, headline, sub }: { host: string; headline:
     (
       <Frame host={host}>
         <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center", paddingBottom: 24 }}>
-          <div style={{ fontFamily: "Bricolage", fontWeight: 600, fontSize: headline.length > 28 ? 88 : 108, lineHeight: 1.02, letterSpacing: "-0.035em" }}>{clip(headline, 70)}</div>
+          <div style={{ fontFamily: DISPLAY, fontWeight: 600, fontSize: headline.length > 28 ? 88 : 108, lineHeight: 1.02, letterSpacing: "-0.035em" }}>{clip(headline, 70)}</div>
           <div style={{ marginTop: 32, fontSize: 38, lineHeight: 1.3, color: SOFT }}>{clip(sub, 90)}</div>
         </div>
       </Frame>
