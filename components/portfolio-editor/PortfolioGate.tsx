@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Component, createContext, useContext, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { again } from "@/components/exhbt-editor/again";
+import { useThemedReady } from "@/components/portfolio/themes/pages-lazy";
 import { Button } from "@/components/ui/Button";
 import { behind, flushPending, FRESH_MS, isBehind, lastState, MARGIN_STEP_MS, marginLeft, settledSaves } from "./pending";
 import type { PortfolioEditorProps } from "./PortfolioEditor";
@@ -163,6 +164,11 @@ function useFresh(owner: string, loadedAt: string): { state: "yes" | "wait" | "f
   };
 }
 
+/** The editor, once the code that draws a new theme is here if the person has one or is offered them (decision 0047): the editor's fields are never put on a page still coming. */
+function WithThemes(props: PortfolioEditorProps) {
+  return useThemedReady(props.data.builder.newThemes.length > 0) ? <PortfolioEditor {...props} /> : <Loading />;
+}
+
 /** What `/portfolio` draws for the one-page editor: the boundary, and the editor loaded in the browser only. */
 export function PortfolioGate(props: PortfolioEditorProps) {
   const fresh = useFresh(props.data.owner, props.data.loadedAt);
@@ -170,7 +176,7 @@ export function PortfolioGate(props: PortfolioEditorProps) {
     <GateProps value={props}>
       <CrashFallback>
         {fresh.state === "yes" ? (
-          <PortfolioEditor {...props} />
+          <WithThemes {...props} />
         ) : (
           <>
             {fresh.state === "failed" && (

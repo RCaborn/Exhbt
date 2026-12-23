@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { ALL_THEMES, contrastPairs, contrastRatio, FONTS, PORTFOLIO_THEMES, themeById, type FontKey, type PortfolioTheme } from "../lib/portfolio-themes";
+import { themeById } from "../lib/every-theme";
+import { ALL_THEMES, contrastPairs, contrastRatio, FONTS, PORTFOLIO_THEMES, type FontKey, type PortfolioTheme } from "../lib/portfolio-themes";
 
 // The portfolio looks on the pages themselves (decision 0018): every look's colours checked from its
 // definition, axe on the portfolio home and an exhbt page in every look, only the look's own faces

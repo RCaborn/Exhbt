@@ -5,7 +5,7 @@ import type { HomeProps } from "@/components/portfolio/PortfolioHome";
 import { checkTiles } from "@/lib/portfolio-customise";
 import type { HomeProject } from "@/lib/portfolio-home";
 import { tileKindsShownBy } from "@/lib/portfolio-layout";
-import { DEFAULT_THEME, themeById, type PortfolioTheme } from "@/lib/portfolio-themes";
+import { DEFAULT_THEME, themeAmong, type PortfolioTheme } from "@/lib/portfolio-themes";
 
 /*
  * The page the editor draws, worked out from the edited state and what the loader gave: the props
@@ -35,8 +35,8 @@ export function shownProjects(order: readonly string[], hidden: readonly string[
     .map((id) => byId.get(id)!);
 }
 
-/** The look the page is drawn in: one being previewed, else the saved one. */
-export const lookOf = (themeId: string, previewing: string | null): PortfolioTheme => themeById(previewing ?? themeId) ?? DEFAULT_THEME;
+/** The look the page is drawn in: one being previewed, else the saved one. `given` is the new themes this page was sent. */
+export const lookOf = (given: readonly PortfolioTheme[], themeId: string, previewing: string | null): PortfolioTheme => themeAmong(given, previewing) ?? themeAmong(given, themeId) ?? DEFAULT_THEME;
 
 /** The editing page, from a state: every word as it is typed. */
 export function editingHome(state: BuilderState, data: PortfolioData, previewing: string | null = null): Home {
@@ -44,7 +44,7 @@ export function editingHome(state: BuilderState, data: PortfolioData, previewing
   const b = data.builder;
   return {
     person: editingPerson(state.profile, b.username, b.photoUrl, a.header.linkedin),
-    theme: lookOf(a.themeId, previewing),
+    theme: lookOf(b.newThemes, a.themeId, previewing),
     projects: shownProjects(a.order, a.hidden, b.projects),
     featuredId: a.featured,
     sections: a.sections,
@@ -66,7 +66,7 @@ export function visitorHome(state: BuilderState, data: PortfolioData): Home {
   const { clean } = checkTiles(a.tiles, tileKindsShownBy(a.sections));
   return {
     person: personOf(state.profile, b.username, b.photoUrl, a.header.linkedin),
-    theme: lookOf(a.themeId, null),
+    theme: lookOf(b.newThemes, a.themeId, null),
     projects: inOrder(a.order, data.visitor.published.map((p) => p.id))
       .filter((id) => !off.has(id))
       .map((id) => byId.get(id)!),

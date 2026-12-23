@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { devices, type Page } from "@playwright/test";
 import { BASE_LOOKS, fullFixture, sparseFixture } from "./fixtures/portfolio-pages";
 import { canUseTheme } from "../lib/plan-rules";
-import { themeById } from "../lib/portfolio-themes";
+import { themeById } from "../lib/every-theme";
 import { fillTitle } from "./editor";
 import { buildAhead, NO_ONES_ID } from "./helpers";
 import { HOME, HOME_BOXES, HOME_EDIT_ONLY_IN_FLOW, READY, boxes, call, differences, expect, focusedPath, fresh, lowContrast, openEditor, setKind, settle, test, waitReady } from "./portfolio-editor";

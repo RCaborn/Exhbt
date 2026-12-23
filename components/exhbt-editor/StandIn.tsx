@@ -2,6 +2,7 @@ import { RichText } from "@/components/exhbt/RichText";
 import { ItemView } from "@/components/portfolio/LayoutMain";
 import type { EditAdapter, PageCtx } from "@/components/portfolio/page-ctx";
 import { ProjectView } from "@/components/portfolio/ProjectView";
+import { projectDressLazy } from "@/components/exhbt/project-dress-lazy";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
 import type { ExhbtDoc, RichText as RichTextValue } from "@/lib/exhbt/blocks";
@@ -166,7 +167,8 @@ export function standInAdapter(doc: ExhbtDoc, base: Omit<PageCtx, "edit">): Edit
  */
 export function StandInPage(props: PageEditorProps) {
   const { initialDoc: doc, theme, imageUrls, owner } = props;
-  const edit = standInAdapter(doc, { Sub: "h3", imageUrls, format: formatOf(doc) });
+  const dress = projectDressLazy(theme);
+  const edit = standInAdapter(doc, { Sub: "h3", imageUrls, format: formatOf(doc), chart: dress?.chart });
   const evidenceUrl = doc.evidence?.kind === "link" ? doc.evidence.href : props.fileEvidenceUrl;
   return (
     <>
@@ -184,6 +186,7 @@ export function StandInPage(props: PageEditorProps) {
             headingLevel="h2"
             confirmed={false}
             edit={edit}
+            dress={dress}
             // Save as PDF, the checked-on line and the team byline, as the editing page draws them.
             {...visitorParts(props, props.publishedAt)}
           />

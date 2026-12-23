@@ -3,9 +3,18 @@
 import { useMemo } from "react";
 import { editingPerson } from "@/app/(app)/portfolio/builder-state";
 import { lookOf, shownProjects, type Home } from "./home-props";
+import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { usePortfolioData, usePortfolioState, usePortfolioUi } from "./runtime";
 
 export type { Home } from "./home-props";
+
+/** The look the page is drawn in now: the one being previewed, else the saved one. */
+export function useShownLook(): PortfolioTheme {
+  const { newThemes } = usePortfolioData().builder;
+  const saved = usePortfolioState((s) => s.arrangement.themeId);
+  const previewing = usePortfolioUi((u) => u.previewing);
+  return lookOf(newThemes, saved, previewing);
+}
 
 /**
  * The editing page as the canvas draws it now (home-props.ts, `editingHome`), read from the editor's
@@ -16,10 +25,9 @@ export type { Home } from "./home-props";
 export function useEditingHome(): Home {
   const profile = usePortfolioState((s) => s.profile);
   const a = usePortfolioState((s) => s.arrangement);
-  const previewing = usePortfolioUi((u) => u.previewing);
   const { username, photoUrl, projects: listed } = usePortfolioData().builder;
   const person = useMemo(() => editingPerson(profile, username, photoUrl, a.header.linkedin), [profile, username, photoUrl, a.header.linkedin]);
   const projects = useMemo(() => shownProjects(a.order, a.hidden, listed), [a.order, a.hidden, listed]);
-  const theme = lookOf(a.themeId, previewing);
+  const theme = useShownLook();
   return useMemo(() => ({ person, theme, projects, featuredId: a.featured, sections: a.sections, tiles: a.tiles }), [person, theme, projects, a.featured, a.sections, a.tiles]);
 }

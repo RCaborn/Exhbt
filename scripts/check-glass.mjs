@@ -30,6 +30,7 @@ import { isLab, walk } from "./lib-walk.mjs";
 const root = process.argv[2] ?? ".";
 const RECIPE = "app/globals.css";
 const THEME = "themes/exhbt/exhbtTheme.ts";
+const THEMES = "lib/portfolio-themes-new.ts";
 /** The blur, as signed off. */
 const BLUR = "blur(9px) saturate(1.7)";
 /** The least of its ground each strength may show, in per cent (decision 0043). Raise one with the theme; never lower one. */
@@ -250,8 +251,15 @@ for (const [name, floor] of Object.entries(FLOORS)) {
   if (!recipe.includes(`var(--exhbt-glass-${name})`)) problems.push(`${RECIPE}: the recipe no longer reads --exhbt-glass-${name} from the theme`);
 }
 for (const m of rules.matchAll(/--exhbt-glass-[\w-]+\s*:/g)) say(RECIPE, m.index, css, `sets ${m[0].replace(/\s*:/, "")}, which is the theme's`);
+// A new theme's glass is its own (decision 0047): one flat tint, over the least any strength may show. What the words on it come to is
+// worked out in e2e/themes-new.spec.ts.
+const tints = [...uncomment(readFileSync(join(root, THEMES), "utf8"), false).matchAll(/"--pf-glass-tint"\s*:\s*"([^"]*)"/g)];
+for (const [, tint] of tints) {
+  const share = /^rgb\(\d+ \d+ \d+ \/ (0\.\d+)\)$/.exec(tint)?.[1];
+  if (!share || Number(share) * 100 < FLOORS.clear) problems.push(`${THEMES}: --pf-glass-tint is "${tint}". It is one flat colour with a share of at least ${FLOORS.clear}%`);
+}
 for (const m of recipe.matchAll(/--glass-fill\s*:\s*([^;]+);/g))
-  if (!/^(?:rgb\([\d ]+ \/ var\(--exhbt-glass-(?:clear|bar|panel|over-dark|ink)\)\)|color-mix\(in srgb, var\(--glass-solid\) var\(--glass-share\), transparent\))$/.test(m[1].trim()))
+  if (!/^(?:var\(--pf-glass-tint\)|rgb\([\d ]+ \/ var\(--exhbt-glass-(?:clear|bar|panel|over-dark|ink)\)\)|color-mix\(in srgb, var\(--glass-solid\) var\(--glass-share\), transparent\))$/.test(m[1].trim()))
     say(RECIPE, from + m.index, css, `--glass-fill is ${m[1].trim()}. A strength's share is the theme's, and its fill is flat`);
 
 if (problems.length) {

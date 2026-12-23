@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { joinYear, normaliseLayout, SECTION_KEYS, sectionsOf, splitYear, type SectionKey, type Tiles } from "../lib/portfolio-layout";
-import { themeById } from "../lib/portfolio-themes";
+import { themeById } from "../lib/every-theme";
 import { BASE_LOOKS, fullFixture, sparseFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
 
 /*

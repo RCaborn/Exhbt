@@ -76,7 +76,7 @@ function Overlay({ lift, engine }: { lift: Lift; engine: Engine }) {
   const landing = useRef<HTMLDivElement>(null);
   const doc = store.get();
   // The copy is the page's own drawing with no adapter: nothing in it can be typed in or focused.
-  const ctx = useMemo<PageCtx>(() => ({ Sub: page?.Sub ?? "h3", imageUrls, format: formatOf(doc) }), [page, imageUrls, doc]);
+  const ctx = useMemo<PageCtx>(() => ({ Sub: page?.Sub ?? "h3", imageUrls, format: formatOf(doc), chart: page?.chart }), [page, imageUrls, doc]);
   const item = lift.draft ? null : (pageItems(doc).find((it) => it.id === lift.id) ?? null);
 
   useLayoutEffect(() => {

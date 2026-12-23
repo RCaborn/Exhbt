@@ -11,10 +11,12 @@ import { loadPortfolio } from "@/lib/portfolio";
 export async function GET(_req: Request, { params }: { params: Promise<{ username: string }> }) {
   const p = await loadPortfolio((await params).username);
   if (p.status !== "ok" || p.items.length === 0) return new Response("Not found", { status: 404 });
-  return portfolioCard({
+  const says = {
     name: p.displayName,
     headline: p.profile.headline,
     photo: await photoDataUrl(p.photoUrl),
     host: portfolioHost(p.profile.username),
-  });
+  };
+  // A page in a new theme has its card drawn in it; the faces are only loaded for that.
+  return p.theme.parts ? (await import("@/lib/og/themed-card")).themedPortfolioCard(p.theme, says) : portfolioCard(says);
 }

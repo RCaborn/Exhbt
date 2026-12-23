@@ -3,10 +3,10 @@
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
-import { lookOf } from "../home-props";
+import { useShownLook } from "../home";
 import { closestCenter, DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { rectSortingStrategy, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { usePortfolioApi, usePortfolioState, usePortfolioUi } from "../runtime";
+import { usePortfolioApi } from "../runtime";
 import { moveTile } from "../sections/arrange";
 import { usePhone } from "@/components/exhbt-editor/phone/usePhone";
 import { useOfferUndo } from "../phone/PhoneUndo";
@@ -78,9 +78,7 @@ export function TileBoard({ children }: { children: ReactNode }): ReactNode {
   }
 
   const lifted = active ? nodes.get(active) : undefined;
-  const themeId = usePortfolioState((s) => s.arrangement.themeId);
-  const previewing = usePortfolioUi((u) => u.previewing);
-  const theme = lookOf(themeId, previewing);
+  const theme = useShownLook();
   return (
     <NodesContext value={nodes}>
       <DraggingContext value={dragging}>

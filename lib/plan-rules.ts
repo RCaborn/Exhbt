@@ -107,6 +107,9 @@ export function canSaveIdeas(plan: Plan): Verdict {
 /** Said for an id that isn't a look, and for a look they aren't offered. */
 export const NOT_A_LOOK = "Choose one of the looks in the list.";
 
+/** Said when everything else was saved and the look, which they aren't offered, was not. */
+export const LOOK_NOT_SAVED = `Saved, but not the look. ${NOT_A_LOOK}`;
+
 /**
  * Can they choose this portfolio look? The cheapest plan that has it is the upgrade offer. `sets` is what they are
  * offered (themesOffered in lib/themes-switch-server.ts): the earlier looks alone while the new themes are off.

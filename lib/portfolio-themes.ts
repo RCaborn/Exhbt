@@ -1,5 +1,4 @@
 import type { Plan } from "./entitlements";
-import { NEW_THEME_ENTRIES } from "./portfolio-themes-new";
 import type { NewThemeId, NewThemeParts } from "./portfolio-themes-new-types";
 
 /**
@@ -720,27 +719,15 @@ export const PORTFOLIO_THEMES: readonly PortfolioTheme[] = LOOKS.map((l) => reso
 /** What an empty stored value shows, and has since the start. */
 export const DEFAULT_THEME: PortfolioTheme = PORTFOLIO_THEMES[0]!;
 
-/** The eight new themes (decision 0047), in the order a picker shows them. */
-export const NEW_THEMES: readonly PortfolioTheme[] = NEW_THEME_ENTRIES.map(({ words, vars, paper, contrast, ...t }) => {
-  const p = t.palette;
-  // The theme in brief: its ground, or its band where the ground is white and would say nothing.
-  const sig = p.ground === WHITE ? { bg: p.band, text: p.bandInk, soft: p.bandSoft, accent: p.bandAccent } : { bg: p.ground, text: p.heading, soft: p.soft, accent: p.link };
-  // Every one has a round picture (Rory, 22 Dec 2026).
-  return { ...t, look: t.id, set: "new", photo: "round", ...sig, edge: p.line, initials: { bg: p.avatar, text: p.avatarInk }, face: t.type.display, parts: { words, vars, paper, contrast } };
-});
-
-/** The new theme everyone has: a new account's page starts on it, and it stands in for one a plan no longer has. */
-export const NEW_DEFAULT_THEME: PortfolioTheme = NEW_THEMES.find((t) => t.id === "exhbt2")!;
-
-/** What each set lists. */
-export const THEMES_IN: Readonly<Record<ThemeSet, readonly PortfolioTheme[]>> = { new: NEW_THEMES, earlier: PORTFOLIO_THEMES };
+/** The new theme everyone has, by its id. The theme is NEW_DEFAULT_THEME in lib/every-theme.ts. */
+export const NEW_DEFAULT_ID: NewThemeId = "exhbt2";
 
 /** Whether a look is one a page starts on, so nobody has chosen it. */
-export const isStartingLook = (id: string) => id === DEFAULT_THEME.id || id === NEW_DEFAULT_THEME.id;
+export const isStartingLook = (id: string) => id === DEFAULT_THEME.id || id === NEW_DEFAULT_ID;
 
-/** A look's colourways (one entry for a look with none). */
+/** An earlier look's colourways (one entry for a look with none). A new theme has none. */
 export function variantsOf(look: LookId): PortfolioTheme[] {
-  return [...ALL_THEMES, ...NEW_THEMES].filter((t) => t.look === look);
+  return ALL_THEMES.filter((t) => t.look === look);
 }
 
 /**
@@ -765,11 +752,14 @@ export const LEGACY_IDS: Readonly<Record<string, string>> = {
   chalk: "notebook",
 };
 
-/** The look a stored id means: a current id, an old id through LEGACY_IDS, else nothing. */
-export function themeById(id: string | null | undefined): PortfolioTheme | undefined {
+/**
+ * A stored id as a look, for code that runs in the browser: an earlier look, or one of the new themes the server gave it
+ * (`given`). The new themes' data is large, so a page that needs none is sent none (lib/every-theme.ts).
+ */
+export function themeAmong(given: readonly PortfolioTheme[], id: string | null | undefined): PortfolioTheme | undefined {
   if (!id) return undefined;
   const target = LEGACY_IDS[id] ?? id;
-  return ALL_THEMES.find((t) => t.id === target) ?? NEW_THEMES.find((t) => t.id === target);
+  return ALL_THEMES.find((t) => t.id === target) ?? given.find((t) => t.id === target);
 }
 
 const RANK: Record<Plan, number> = { free: 0, premium: 1, max: 2, institutional: 2 };
@@ -779,26 +769,8 @@ export function themeAllowedOn(plan: Plan, theme: Pick<PortfolioTheme, "plan">):
   return RANK[plan] >= RANK[theme.plan];
 }
 
-/** How many looks of a set a plan has. */
-export function themeAllowance(plan: Plan, set: ThemeSet = "earlier"): number {
-  return THEMES_IN[set].filter((t) => themeAllowedOn(plan, t)).length;
-}
-
 /** The cheapest plan that has this look, for the upgrade offer. */
 export const planForTheme = (theme: Pick<PortfolioTheme, "plan">): ThemePlan => theme.plan;
-
-/**
- * The look a portfolio shows: the one the person chose if their plan has it, else the one everyone has from the same
- * set (new Exhbt for a new theme, today's Exhbt for an earlier look). Nothing chosen is today's Exhbt.
- * The stored choice is never changed here, so a person who upgrades again gets their look back. It doesn't ask the
- * switch: a page with a new theme stored keeps drawing it with the switch off.
- */
-export function themeFor(profile: { themeId?: string | null }, plan: Plan): PortfolioTheme {
-  const chosen = themeById(profile.themeId);
-  if (!chosen) return DEFAULT_THEME;
-  if (themeAllowedOn(plan, chosen)) return chosen;
-  return chosen.set === "new" ? NEW_DEFAULT_THEME : DEFAULT_THEME;
-}
 
 /**
  * A theme as it is somewhere else: its paper, or its firmer colours for a reader who asks for more contrast. The same
