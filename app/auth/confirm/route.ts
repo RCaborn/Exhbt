@@ -33,8 +33,10 @@ export async function GET(req: NextRequest) {
   const user = isSupabaseConfigured() && tokenHash ? await verified(type, tokenHash) : null;
   if (!user || user === "busy") {
     if (await getCurrentUser()) return NextResponse.redirect(new URL(next, url.origin));
-    const error = user === "busy" ? "busy" : "link";
-    return NextResponse.redirect(new URL(`/login?${new URLSearchParams({ error, next })}`, url.origin));
+    const said = new URLSearchParams({ error: user === "busy" ? "busy" : "link", next });
+    // A new account's link: the next one has to be another of those (confirmLinkFor, lib/auth.ts).
+    if (type === "signup") said.set("confirm", "1");
+    return NextResponse.redirect(new URL(`/login?${said}`, url.origin));
   }
 
   const store = getStore();

@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-db.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "database confirm pw2"
+run-name: "database confirm walkpw1"
 on:
   workflow_dispatch:
 concurrency:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   database:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
