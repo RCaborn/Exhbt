@@ -1,0 +1,41 @@
+import { asks, behind, hunt } from "../behind";
+import { readAll } from "../read-all";
+import type { Copied } from "../plan";
+import { end, is } from "./ok";
+import { randomCopied, randomFile, rng, type Null } from "./round5-random";
+import { WAYS } from "./round5-ways";
+/** The hunt for the readings behind a write-up's numbers: it finds the right ones in every way a file may be split, and luck doesn't pass for a match. FILES=200 runs the long version. */
+const text = (s: string) => new TextEncoder().encode(s), files = Number(process.env.FILES ?? 45);
+
+/* Each way of splitting a file, with numbers worked out from it the plain way. */
+for (const [name, make] of Object.entries(WAYS)) for (const seed of [101, 404]) {
+  const w = make(rng(seed)), b = behind(w.copied, await readAll(w.files)); is(`${name} (${seed}): found`, !!b && b.hit === b.of && b.stat === w.stat && b.y.some((y) => y.toLowerCase().includes(w.y.toLowerCase())), JSON.stringify(b && { ...b, made: undefined })?.slice(0, 300) ?? "nothing");
+}
+
+/* One number of six is a slip: found, not called a match, and asked about in plain words. */
+{
+  const w = WAYS["groups by columns"]!(rng(101)), m = await readAll(w.files), right = w.copied.rows[1]!.cells[0]!, slip: Copied = { ...w.copied, rows: w.copied.rows.map((r, i) => (i !== 1 ? r : { ...r, cells: [{ ...right, v: Number((right.v + 9).toFixed(1)), text: (right.v + 9).toFixed(1) }, r.cells[1]!] })) }, b = behind(slip, m);
+  is("a slip: five of six come back", b?.hit === 5 && b.of === 6, JSON.stringify(b)); is("a slip: which one, and what the file gives", b?.miss?.row === 1 && b.miss.col === 0 && Math.abs(b.miss.v - right.v) < 0.051, JSON.stringify(b?.miss)); const q = b && asks(b, slip, m); is("a slip: asked in plain words", q === `Your write-up gives ${(right.v + 9).toFixed(1)} cm for Sand, Week 2, but pots.csv works out at ${right.text} cm. Which is right?`, q ?? "no question");
+  const two: Copied = { ...slip, rows: slip.rows.map((r, i) => (i ? r : { ...r, cells: [{ ...r.cells[0]!, v: 3.3, text: "3.3" }, r.cells[1]!] })) }; is("two slips: nothing is said", !behind(two, m));
+}
+/* The same numbers over again are no readings. */
+{
+  const rows = [["Oak", "31.4"], ["Ash", "28.9"], ["Elm", "35.2"], ["Yew", "22.7"]], c: Copied = { kind: "dots", measure: "Mean girth", unit: "cm", across: [], rows: rows.map(([name, v]) => ({ name: name!, cells: [{ v: Number(v), dp: 1, text: v! }] })), rowIs: "tree", rowsAre: "trees", strong: [], title: "Elm grew widest", from: { kind: "typed", file: "report.md" }, leftOut: [] };
+  is("one row a number is no match", !behind(c, await readAll([{ name: "means.csv", bytes: text(`tree,mean girth (cm)\n${rows.map((q) => q.join(",")).join("\n")}\n`) }])));
+  is("the average written on every row is no match", !behind(c, await readAll([{ name: "all.csv", bytes: text(`tree,leaf,group mean girth (cm)\n${rows.flatMap(([n, v]) => [1, 2, 3, 4, 5].map((i) => `${n},${i},${v}`)).join("\n")}\n`) }])));
+}
+/* Files made up at random against numbers made up at random, in three ways each harder than the last. */
+{
+  const r = rng(2026), n: Record<Null, [number, number]> = { any: [0, 0], range: [0, 0], shuffled: [0, 0] }; let ms = 0;
+  for (let f = 0; f < files; f++) { const m = await randomFile(r); for (const how of ["any", "range", "shuffled"] as Null[]) for (let k = 0; k < 16; k++) { const c = randomCopied(r, m.tables[0]!, how); if (!c) continue; const h = hunt(c, m); ms += h.ms; n[how][0]++; if (h.best) n[how][1]++; } }
+  const say = (q: [number, number]) => `${q[1]} of ${q[0]} (${((1000 * q[1]) / q[0]).toFixed(1)} in 1,000)`;
+  console.log(`   by luck: numbers from nowhere ${say(n.any)}; from the column's own range, under its own names ${say(n.range)}; the right names after the rows were dealt out again ${say(n.shuffled)}; ${(ms / (n.any[0] + n.range[0] + n.shuffled[0])).toFixed(0)} ms each`);
+  is("numbers from nowhere: at most 1 in 1,000", n.any[1] <= Math.max(0, n.any[0] / 1000), say(n.any)); is("numbers from the column's own range: at most 1 in 1,000, or one", n.range[1] <= Math.max(1, n.range[0] / 1000), say(n.range)); is("the rows dealt out again: under 1 in 100", n.shuffled[1] <= n.shuffled[0] / 100, say(n.shuffled));
+}
+/* 5,000 rows and 12 columns, in processor time: other work on the machine doesn't count. */
+{
+  const r = rng(77), m = await randomFile(r, 5000, 12), t = m.tables[0]!, all: number[] = []; for (const how of ["any", "range", "shuffled"] as Null[]) for (let k = 0; k < 5; k++) { const c = randomCopied(r, t, how); if (!c) continue; hunt(c, m); const u = process.cpuUsage(); hunt(c, m); const v = process.cpuUsage(u); all.push((v.user + v.system) / 1000); }
+  all.sort((a, b) => a - b); console.log(`   ${t.n} rows, ${t.cols.length} columns: median ${all[all.length >> 1]!.toFixed(0)} ms, slowest ${all[all.length - 1]!.toFixed(0)} ms`); is("5,000 rows in under 400 ms", all[all.length - 1]! < 400, all.map((q) => q.toFixed(0)).join(", "));
+  const c = randomCopied(r, t, "any")!, h = hunt(c, m, 5); is("it stops when told to", h.ms < 120, `${h.ms}`);
+}
+end();

@@ -5,7 +5,7 @@ import { has, type Col, type Table } from "./table";
 import { cutsIn, saysOut, type Sentence } from "./text";
 import { squash } from "./num";
 import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, wordsOf, type Stretch } from "./alike";
-import { agreed, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
+import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
 
 /**
  * The measurements behind the numbers a write-up gives.
@@ -97,7 +97,7 @@ const quoted = (c: Col, v: number) => (c.type === "date" ? new Date(Math.floor(v
 function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
   const usable = m.tables.filter((t) => t.n >= 4 && !t.summary && t.id !== m.events && t.id !== m.refs), out: { t: Table; own: boolean; w: number }[] = [], names = [c.rows.map((r) => r.name), c.across.map((a) => a.name)], shares = c.kind === "shares";
   const more = (t: Table, w: number, own: boolean) => {
-    const extra: Col[] = []; for (const q of [...lettered(t), ...names.flatMap((n) => gathered(t, n)), ...(h.share ? agreed(t) : []), ...names.flatMap((n) => cycled(t, n, `${c.acrossName ?? ""} ${c.measure} ${c.title}`, m.sentences)), ...(h.change ? sideChanges(t, m.pairs.get(t.id.split("+")[0]!) ?? []) : [])]) if (![...t.cols, ...extra].some((o) => o.name.toLowerCase() === q.name.toLowerCase())) extra.push(q);
+    const extra: Col[] = []; for (const q of [...lettered(t), ...banded(t), ...names.flatMap((n) => gathered(t, n)), ...(h.share ? agreed(t) : []), ...names.flatMap((n) => cycled(t, n, `${c.acrossName ?? ""} ${c.measure} ${c.title}`, m.sentences)), ...(h.change ? sideChanges(t, m.pairs.get(t.id.split("+")[0]!) ?? []) : [])]) if (![...t.cols, ...extra].some((o) => o.name.toLowerCase() === q.name.toLowerCase())) extra.push(q);
     out.push({ t: extra.length ? { ...t, cols: [...t.cols, ...extra] } : t, own: own && !extra.length, w });
   };
   const stacks = stacked(usable); for (const t of usable) more(t, t.made && !t.turned ? 0.3 : t.from.kind === "doc-table" ? 0.3 : 1, true); for (const t of stacks) more(t, 1, false);
@@ -105,7 +105,7 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
   return out.map(({ t, own, w }): Frame => {
     const sorters = t.n > 60_000 ? [] : t.cols.map((q) => (q.type === "date" && q.grain === "time" ? null : sorter(t, q))).filter((q): q is Sorter => !!q);
     const nums = t.cols.filter((q) => q.num && (q.type === "number" || q.type === "group" || q.type === "order" && !q.levels) && !(t.turned && q.name !== t.turned.value)).map((q): Num => {
-      const words = Math.max(about(h.measure, q.name), about(c.rowIs, q.name) * 0.5), u = inUnit(q.unit, h.unit), unit = u === null ? 0 : u === 0 ? (h.share ? -0.2 : -0.7) : 0.35;
+      const turned = CHANGE.test(c.measure) && h.change ? (q.made && /\bchange\b|\bminus\b/.test(q.name) ? 0.3 : CHANGE.test(q.name) ? 0 : -0.15) : 0, words = Math.max(about(h.measure, q.name), about(c.rowIs, q.name) * 0.5) + turned, u = inUnit(q.unit, h.unit), unit = u === null ? 0 : u === 0 ? (h.share ? -0.2 : -0.7) : 0.35;
       return { c: q, w: 10 ** (2 * Math.max(-0.7, Math.min(1.35, words + unit))) * (q.type === "order" ? 0.2 : 1), words, unit: u };
     });
     const yes = h.share ? sorters.filter((s) => s.levels.length <= 12 && s.col.type !== "other").flatMap((z) => yesOf(z, h)) : [], pairs: Pair[] = [], counts = nums.filter((q) => q.c.type === "number" && !q.c.made && (!shares || q.c.dp === 0));
@@ -138,10 +138,11 @@ function cutsOf(f: Frame, h: Hints, all: Sentence[]): Cut[] {
     });
     put(cut);
   }
-  // Rows whose own name the write-up leaves out: "I have left W2 out of the averages".
-  for (const q of t.cols) if (q.type === "label") {
-    const gone = [...new Set(q.raw)].filter((l) => l.trim().length >= 2 && all.some((s) => saysOut(s.text) && new RegExp(`(?<![A-Za-z0-9])${l.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`).test(s.text))); if (!gone.length || gone.length > 4) continue;
-    const set = new Set(gone), w: Way = { w: 12, where: gone.map((l) => where(q, "!=", l.trim())).join(" and "), k: 0 }; sort.push([w, "less"]); put({ col: q, lv: Int8Array.from(q.raw, (r) => (set.has(r) ? 1 : 0)), L: 2, ways: [w] });
+  // Rows whose own name the write-up leaves out: "I have left W2 out of the averages". As likely as the whole table.
+  const outs = all.filter((s) => saysOut(s.text) || /\b(?:left|leave|leaving|take|took|taken|taking)\b[^.;]{1,30}\bout\b/i.test(s.text)); let sentOut = false;
+  if (outs.length) for (const q of t.cols) if (q.type === "label" && !sentOut) {
+    const gone = [...new Set(q.raw)].filter((l) => l.trim().length >= 2 && outs.some((s) => new RegExp(`(?<![A-Za-z0-9])${l.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`).test(s.text))); if (!gone.length || gone.length > 4 || q.raw.every((r, i) => !gone.includes(r) || !t.keep[i])) continue;
+    const set = new Set(gone); sentOut = true; out[0]!.ways[0]!.w = 0.32; put({ col: q, lv: Int8Array.from(q.raw, (r) => (set.has(r) ? 1 : 0)), L: 2, ways: [{ w: 0.3, where: gone.map((l) => where(q, "!=", l.trim())).join(" and "), k: 0 }] });
   }
   // A stretch or a turning point the write-up names, along a column in the same unit.
   for (const q of t.cols) {
@@ -170,20 +171,21 @@ function axesOf(f: Frame, names: string[], what: string, unit: string | undefine
     else if (L <= 12 && !st) out.push({ kind: "levels", w: (1 + 30 * col ** 2) * (L <= 8 ? 1 : 0.4) * (g.col.made && !/set$/.test(g.col.name) ? 0.5 : 1), named: col >= 0.6 ? 0.5 : 0, k: L, code: Int32Array.from(g.lv as ArrayLike<number>), free: true, g });
   }
   // Stretches of a number column: every one of them must hold something.
-  const cut = (q: Col, at: Stretch[], upper: boolean, w: number) => {
+  const cut = (q: Col, at: Stretch[], ends: "said" | "lower" | "upper", w: number) => {
     const code = new Int32Array(t.n).fill(-1), n = new Int32Array(k), lo = new Array<number>(k).fill(Infinity), hi = new Array<number>(k).fill(-Infinity); let full = 0, got = 0;
-    const low = at.map((s) => at.some((x) => x.hi === s.lo)), high = at.map((s) => at.some((x) => x.lo === s.hi));
+    // A reading that stands where two stretches meet goes with the words ("over 10"), or with the upper one, or the lower one.
+    const low = at.map((s) => at.some((x) => x.hi === s.lo)), high = at.map((s) => at.some((x) => x.lo === s.hi)), openLo = (j: number) => (low[j] && ends !== "said" ? ends === "upper" : !!at[j]!.openLo), openHi = (j: number) => (high[j] ? (ends === "said" ? !!at[j]!.openHi || !at.some((x) => x.lo === at[j]!.hi && x.openLo) : ends === "lower") : !!at[j]!.openHi);
     for (let i = 0; i < t.n; i++) {
       const v = q.num![i]!; if (Number.isNaN(v)) continue; full++;
-      for (let j = 0; j < k; j++) { const s = at[j]!, a = v > s.lo || v === s.lo && !s.openLo && !(upper && low[j]), b = v < s.hi || v === s.hi && !s.openHi && !(!upper && high[j]); if (a && b) { code[i] = j; n[j]!++; got++; if (v < lo[j]!) lo[j] = v; if (v > hi[j]!) hi[j] = v; break; } }
+      for (let j = 0; j < k; j++) { const s = at[j]!; if ((v > s.lo || v === s.lo && !openLo(j)) && (v < s.hi || v === s.hi && !openHi(j))) { code[i] = j; n[j]!++; got++; if (v < lo[j]!) lo[j] = v; if (v > hi[j]!) hi[j] = v; break; } }
     }
     if (n.some((v) => !v) || got < full * 0.3) return; const col = Math.max(about(what, q.name), about(names.join(" "), q.name));
     out.push({ kind: "ranges", w: w * (0.1 + col + (got === full ? 0.3 : 0)), named: col >= 0.3 || q.made ? 0.9 : 0.6, k, code, col: q, ranges: lo.map((v, j) => [v, hi[j]!]) });
   };
   for (const q of t.cols) {
     if (!q.num || q.levels && q.type !== "group") continue;
-    if (q.type === "date") { let lo = Infinity, hi = -Infinity; for (const v of q.num) { if (v < lo) lo = v; if (v > hi) hi = v; } const d = hi > lo ? days(names, lo, hi) : null; if (d) cut(q, d, false, 60); continue; }
-    if (st) { const u = inUnit(unit, q.unit); if (u === 0) continue; const s = u && u !== 1 ? st.at.map((x) => ({ ...x, lo: x.lo * u, hi: x.hi * u })) : st.at; cut(q, s, false, 60); if (st.apart) cut(q, s, true, 25); }
+    if (q.type === "date") { let lo = Infinity, hi = -Infinity; for (const v of q.num) { if (v < lo) lo = v; if (v > hi) hi = v; } const d = hi > lo ? days(names, lo, hi) : null; if (d) cut(q, d, "said", 60); continue; }
+    if (st) { const u = inUnit(unit, q.unit); if (u === 0) continue; const s = u && u !== 1 ? st.at.map((x) => ({ ...x, lo: x.lo * u, hi: x.hi * u })) : st.at; cut(q, s, "said", 60); if (s.some((a) => s.some((b) => a.hi === b.lo))) { cut(q, s, "upper", 20); cut(q, s, "lower", 20); } }
   }
   // Each name a column of its own, the rest of the heading the same.
   const yesNo = h.share ? f.sorters.filter((s) => s.levels.length === 2 && s.levels.some((l) => /^yes$/i.test(l))).map((s) => s.col) : [], cols = [...f.nums.map((x) => x.c), ...yesNo].filter((q, i, a) => a.indexOf(q) === i), kinds = new Map<string, { at: (Col | null)[]; s: number[] }>(), T = likeness(names, cols.map((q) => q.name));
@@ -519,6 +521,12 @@ function crossed(q: Found, s: Apart, t: Table, cols: Col[], spots: { i: number; 
 }
 
 /* ---------------- what the rest of the engine sees ---------------- */
+
+/** One number of five or more that doesn't come back is most often a slip of the pen. The student says which is right. */
+export function asks(b: Behind, c: Copied, m: Material): string | null {
+  if (!b.miss) return null; const row = c.rows[b.miss.row]!, cell = row.cells[b.miss.col]!, over = c.across.length > 1 ? c.across[b.miss.col]!.name : "", unit = c.unit && /^[£$€]$/.test(c.unit) ? [c.unit, ""] : ["", !c.unit ? "" : c.unit === "%" ? "%" : ` ${c.unit}`], bare = cell.text.replace(/^[£$€]/, "").replace(/\s*[A-Za-z%\u00b0].*$/, ""), what = [row.name, over].filter(Boolean).join(", "), t = b.made ?? m.tables.find((q) => q.id === b.table);
+  return `Your write-up gives ${unit[0]}${bare}${unit[1]} for ${what}, but ${t?.from.file || "your file"} works out at ${unit[0]}${b.miss.v.toFixed(cell.dp)}${unit[1]}. Which is right?`;
+}
 
 export function behind(copied: Copied, material: Material): Behind | null {
   const q = hunt(copied, material).best; if (!q) return null;

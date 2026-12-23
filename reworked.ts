@@ -30,6 +30,15 @@ export function sorter(t: Table, c: Col, most = 60): Sorter | null {
   return { col: c, levels: to.map((k) => levels[k]!), lv, nums: to.map((k) => v[k]!) };
 }
 
+/** Bands a column writes with numbers in them ("<18", "18+", "18-25"), read as the names they are. */
+export function banded(t: Table): Col[] {
+  return t.cols.filter((c) => c.type === "number" && !c.made && c.raw.length === t.n).flatMap((c): Col[] => {
+    const levels: string[] = [], lv = new Int16Array(t.n).fill(-1); let marks = 0;
+    for (let i = 0; i < t.n; i++) { const r = c.raw[i]!.trim(); if (!r) continue; let k = levels.findIndex((l) => l.toLowerCase() === r.toLowerCase()); if (k < 0) { if (levels.length >= 12) return []; k = levels.length; levels.push(r); if (/[<>+\u2264\u2265]|\d\s*(?:-|\u2013|to)\s*\d/.test(r)) marks++; } lv[i] = k; }
+    return levels.length >= 2 && marks >= levels.length / 2 && t.n >= levels.length * 3 ? [group(`${plainName(c.name)}, as written`, levels, lv, `the bands "${c.name}" is written in`)] : [];
+  });
+}
+
 /* ---------------- two sheets read as one ---------------- */
 
 const stemOf = (f: string) => f.replace(/\.[a-z]{2,5}$/i, "").trim();
