@@ -240,9 +240,9 @@
   }
 
   @media (pointer: coarse) {
-    /* The section's grip hangs 16px over the top edge, where the first step's chevron takes its press. */
+    /* The section's buttons hang over the top edge, 22px of them on a tablet, where the first step's chevron takes its press. */
     .xe-flow[data-story] {
-      padding-top: 1.5rem;
+      padding-top: 2rem;
     }
     .xe-story-switch .xe-chip {
       position: relative;

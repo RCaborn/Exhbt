@@ -7,6 +7,15 @@
     /* The browser must not move the page to make up for a tile that has grown: the hand is on it. */
     overflow-anchor: none;
   }
+  /* On a job's page the student's own parts take half a row each, and on a phone a whole one, as OwnerView.tsx has them at home. */
+  .tj-work .hg > [data-owner] {
+    grid-column: 1 / -1;
+  }
+  @container wall (min-width: 780px) {
+    .tj-work .hg > [data-owner] {
+      grid-column: span 6;
+    }
+  }
   /* The whole tile is its button. Dashed at rest: it can be shaped. */
   .pe-wall-cover {
     position: absolute;
