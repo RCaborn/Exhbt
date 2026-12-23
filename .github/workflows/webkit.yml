@@ -38,7 +38,7 @@ jobs:
   e2e-webkit:
     name: e2e-webkit (${{ matrix.shard }}/4${{ matrix.focus && ', the focus rule' || '' }})
     runs-on: ubuntu-latest
-    timeout-minutes: 52
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -57,7 +57,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: bash scripts/install-browser.sh webkit
-      # It stops itself after 45 minutes, inside the job's 52, so a slow run still writes its report and its summary.
+      # It stops itself after 45 minutes, so a slow run still writes its report and its summary. The job's 75 leave room for a
+      # slow download of the browser as well.
       - run: npx playwright test --project=safari --project=iphone --project=ipad --shard=${{ matrix.shard }}/4 --reporter=list,github,html,json --global-timeout=2700000
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/webkit.json

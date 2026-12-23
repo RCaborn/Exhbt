@@ -1982,32 +1982,44 @@ test.describe("by touch", () => {
     // The grip sits above the section's corner: brought to the middle of the screen, clear of the top bar.
     await grip(page, id).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(300);
-    let g = (await grip(page, id).boundingBox())!;
-    let at = { x: g.x + g.width / 2, y: g.y + g.height / 2 };
+    const g = (await grip(page, id).boundingBox())!;
+    const at = { x: g.x + g.width / 2, y: g.y + g.height / 2 };
     await touch.down(at.x, at.y);
     await touch.slide(at, { x: at.x, y: at.y + 120 }, 5);
     await touch.up();
     await expect(lifting(page)).toHaveCount(0);
     expect(await pageOrder(page)).toEqual(order);
 
-    // A 260ms press picks up; nothing moves as it does; carried over the next tile's far half, it drops after it.
-    g = (await grip(page, id).boundingBox())!;
-    at = { x: g.x + g.width / 2, y: g.y + g.height / 2 };
+    // A 260ms press picks up; nothing moves as it does; carried up over the first half of the tile before it, it drops
+    // before that one. Up, because the grip is at a tile's top: on a phone the tiles are stacked, and down past the next
+    // one is most of a window. The whole way is brought to the middle first. In the window's top and bottom fifths the
+    // page scrolls itself under the finger, and the place read here would be old by the time the finger lifts.
+    const lower = tiles[2]!;
+    const way = async () => {
+      const from = (await grip(page, lower).boundingBox())!;
+      const above = (await frame(page, id).boundingBox())!;
+      return [{ x: from.x + from.width / 2, y: from.y + from.height / 2 }, { x: above.x + above.width * 0.2, y: above.y + above.height * 0.3 }] as const;
+    };
+    const tall = page.viewportSize()!.height;
+    const [a, b] = await way();
+    await page.evaluate((top) => window.scrollBy({ top, behavior: "instant" }), (a.y + b.y - tall) / 2);
+    await page.waitForTimeout(300);
+    const [start, over] = await way();
+    for (const y of [start.y, over.y]) expect(Math.abs(y - tall / 2), "clear of the fifths where the page scrolls itself").toBeLessThan(tall * 0.3);
     const still = await drawn(page);
     const boxes = await layout(page);
-    await touch.down(at.x, at.y);
+    await touch.down(start.x, start.y);
     await page.waitForTimeout(260);
-    await touch.move(at.x, at.y + 2);
+    await touch.move(start.x, start.y + 2);
     await expect(lifting(page)).toHaveAttribute("data-xe-drag", "pointer");
     expect(await drawn(page)).toEqual(still);
-    const next = (await frame(page, tiles[2]!).boundingBox())!;
-    await touch.slide(at, { x: next.x + next.width * 0.8, y: next.y + next.height * 0.7 }, 14);
+    await touch.slide(start, over, 14);
     await page.waitForTimeout(250);
     expect(await layout(page)).toEqual(boxes);
     const shown = (await place(page))!;
-    expect(shown).not.toBe(order.indexOf(id));
+    expect(shown).toBe(order.indexOf(id));
     await touch.up();
-    expect(await pageOrder(page)).toEqual(orderWith(order, id, shown));
+    expect(await pageOrder(page)).toEqual(orderWith(order, lower, shown));
     await settled(page);
     await expect(lifting(page)).toHaveCount(0);
   });
