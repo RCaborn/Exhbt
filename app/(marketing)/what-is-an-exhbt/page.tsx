@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Card } from "@astryxdesign/core/Card";
 import { ExampleChoices, ExampleMark, ExampleParts, ExamplePicture, type ExamplePart } from "@/components/home/ExampleParts";
 import { ProjectView } from "@/components/portfolio/ProjectView";
+import { SiteLink } from "@/components/site/SiteLink";
 import { demoExhbts, demoNotes, demoOwner } from "@/lib/exhbt";
 import { WHAT_AN_EXHBT_IS } from "@/lib/exhbt/what-it-is";
 import { marketingMetadata } from "@/lib/seo";
@@ -160,7 +161,7 @@ export default function WhatIsAnExhbt() {
             ))}
           </ol>
           <p className="mt-10 max-w-[36rem] text-lg text-graphite">
-            If you have no project to hand, <Link href="/roadmap/new" className="link text-ink">build your roadmap</Link>. It&rsquo;s free.
+            If you have no project to hand, <SiteLink href="/roadmap/new" className="link text-ink">build your roadmap</SiteLink>. It&rsquo;s free.
           </p>
         </div>
       </section>

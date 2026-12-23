@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "./editor-test";
 import { FORMAT_RULES } from "../lib/exhbt/formats";
 import { labelOf } from "../components/exhbt-editor/labels";
-import { atRest, coveredControls, docNow, field, finger, flowChipsNearWords, frame, grip, offered, openTiming, pageOrder, plusClashes, READY, smallPresses, textbox, toolbarClashes, typeIn, undoLabel, waitLive } from "./page-editor";
+import { atRest, coveredControls, docNow, field, finger, flowChipsNearWords, frame, grip, offered, openTiming, pageOrder, plusClashes, READY, settle, smallPresses, textbox, toolbarClashes, typeIn, undoLabel, waitLive } from "./page-editor";
 
 /*
  * The editor on a tablet (decision 0026, "The chrome"; docs/briefs/edit-on-page/r3-l-phone.md), on the
@@ -280,6 +280,8 @@ test("research with two reference lines, one under the other: no toolbar covers 
   const n = (await pageOrder(page)).length;
   expect(await page.evaluate((at) => window.__exhbtEditor!.insert("link", at), n)).toBeTruthy();
   await expect.poll(async () => (await pageOrder(page)).length).toBe(n + 1);
+  // The new line is measured once it is laid out.
+  await settle(page);
   expect(await toolbarClashes(page)).toEqual([]);
 });
 

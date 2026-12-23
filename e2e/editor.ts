@@ -353,8 +353,8 @@ export const card = (page: Page, name: string) =>
  * Where a section's toolbar is the compact pair, the grip and "More actions" (decision 0026: a new exhbt's flowchart, a
  * flowchart of three boxes in one row), its other buttons and an AI draft's own More actions are in that menu: opens it.
  */
-export async function openCompactTools(toolbar: Locator) {
-  if ((await toolbar.getAttribute("data-place")) === "compact" && (await toolbar.getAttribute("data-open")) === null) await toolbar.locator('[data-tool="menu"]').click();
+export async function openCompactTools(toolbar: Locator, timeout?: number) {
+  if ((await toolbar.getAttribute("data-place")) === "compact" && (await toolbar.getAttribute("data-open")) === null) await toolbar.locator('[data-tool="menu"]').click({ timeout });
 }
 
 /** Presses one of a section's toolbar buttons ("Remove Image 1", "Move Quote up"): the toolbar shows when the pointer is over the frame. */
@@ -564,15 +564,19 @@ const HOVER_FOR: Record<string, string> = {
 };
 
 /** Puts the pointer on a block, so its tools show, and opens its toolbar's own More actions where that is the compact pair. */
-export async function revealCardMenu(page: Page, block: string) {
-  await page.locator(`${READY} ${HOVER_FOR[block]!}`).first().hover();
-  if (block === "flow" || block === "findings") await openCompactTools(page.locator(`${READY} [data-kind="${block}"] > .xe-tools`).first());
+export async function revealCardMenu(page: Page, block: string, timeout?: number) {
+  await page.locator(`${READY} ${HOVER_FOR[block]!}`).first().hover({ timeout });
+  if (block === "flow" || block === "findings") await openCompactTools(page.locator(`${READY} [data-kind="${block}"] > .xe-tools`).first(), timeout);
 }
 
 /** Opens a block's "More actions" menu (a section's, from its toolbar's own More actions where that is the compact pair). */
 export async function openCardMenu(page: Page, block: string) {
-  await revealCardMenu(page, block);
-  await cardMenuButton(page, block).click();
+  // A toolbar shows only while the pointer or the focus is in its section. If the page scrolls between the two steps the pointer
+  // is over something else and the toolbar hides, so the pointer is brought back before each try, as a person would do.
+  await expect(async () => {
+    await revealCardMenu(page, block, 5_000);
+    await cardMenuButton(page, block).click({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
 }
 
 /** Opens the block's menu and presses "Rewrite this block". */

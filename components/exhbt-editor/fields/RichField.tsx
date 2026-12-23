@@ -186,8 +186,10 @@ export const RichField = memo(function RichField(given: RichSlot) {
       if (hadFocus) {
         const size = editor.state.doc.content.size;
         const clamp = (n: number) => Math.max(1, Math.min(size - 1, n + 1));
-        editor.chain().setTextSelection({ from: clamp(sel?.from ?? Number.MAX_SAFE_INTEGER), to: clamp(sel?.to ?? Number.MAX_SAFE_INTEGER) }).focus(null, { scrollIntoView: false }).run();
-        // Tiptap takes the focus a frame later; taken now too, the focus goes straight from the one field to the other.
+        editor.commands.setTextSelection({ from: clamp(sel?.from ?? Number.MAX_SAFE_INTEGER), to: clamp(sel?.to ?? Number.MAX_SAFE_INTEGER) });
+        // The focus goes straight from the one field to the other, in this same moment. Not with Tiptap's own focus
+        // command, which takes it again a frame later: from a person who has gone on to the next field by then (a Tab
+        // pressed as the field came alive), whose words would go into this one.
         editor.view.focus();
         // The formatting keys pressed while the words were still the resting field's, in the order they were pressed.
         for (const key of keys.current) {
