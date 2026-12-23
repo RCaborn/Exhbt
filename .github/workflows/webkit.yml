@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe links prod1"
+run-name: "probe links back1"
 on:
   workflow_dispatch:
 concurrency:
@@ -24,10 +24,32 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Serve a built copy of the site
+        run: |
+          python3 - <<'P'
+          open("built-loader.cjs", "w").write("""module.exports = (src) => src.replace(/process\\.env\\.NODE_ENV/g, '"test"');\n""")
+          p = "next.config.ts"; s = open(p, encoding="utf8").read(); a = "const nextConfig: NextConfig = {\n"
+          assert s.count(a) == 1
+          s = s.replace(a, a + """  typescript: { ignoreBuildErrors: true },
+            eslint: { ignoreDuringBuilds: true },
+            webpack: (c) => {
+              const here = process.cwd();
+              c.module.rules.unshift({ test: /\\.(ts|tsx)$/, include: (f: string) => f.startsWith(here) && !f.includes("node_modules"), enforce: "pre", use: [{ loader: here + "/built-loader.cjs" }] });
+              return c;
+            },
+          """)
+          open(p, "w", encoding="utf8").write(s)
+          p = "playwright.config.ts"; s = open(p, encoding="utf8").read()
+          for a, b in (("command: `npx next dev -p ${PORT}`", "command: `npx next build && npx next start -p ${PORT}`"), ("timeout: 180_000", "timeout: 1_200_000")):
+              assert s.count(a) == 1, a
+              s = s.replace(a, b)
+          open(p, "w", encoding="utf8").write(s)
+          P
+          git diff --stat; cat built-loader.cjs
       - name: Run
         run: |
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test -c playwright.prod.config.ts --repeat-each=4 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/portfolio-back-probe.spec.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
