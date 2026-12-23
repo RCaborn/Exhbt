@@ -80,6 +80,49 @@ test.describe("Home: the first screen", () => {
     });
   }
 
+  for (const [width, height] of [[1440, 900], [1024, 768], [640, 900], [390, 844]] as const)
+    test(`the looks float over the picture at ${width}px, and leave the person's name and headline to read`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      const dock = page.locator("section[aria-labelledby=hero] .glass-bar");
+      await expect(dock).toHaveCount(1);
+      const measure = () =>
+        dock.evaluate((el) => {
+          const d = el.getBoundingClientRect();
+          const picture = document.querySelector("section[aria-labelledby=hero] [inert]")!.getBoundingClientRect();
+          const lines = document.createTreeWalker(document.querySelector("[data-portfolio-home]")!, NodeFilter.SHOW_TEXT);
+          let headline = 0;
+          for (let t = lines.nextNode(); t && !headline; t = lines.nextNode())
+            if (/^Physics graduate/.test(t.nodeValue ?? "")) {
+              const r = document.createRange();
+              r.selectNodeContents(t);
+              headline = r.getBoundingClientRect().bottom;
+            }
+          return { top: d.top, bottom: d.bottom, headline, foot: picture.bottom, tall: innerHeight, side: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+        });
+      const rest = await measure();
+      expect(rest.headline).toBeGreaterThan(0);
+      expect(rest.top, "at rest").toBeGreaterThanOrEqual(rest.headline);
+      expect(rest.side).toBe(0);
+      // A little way down it is whole in the window, over the picture.
+      await page.evaluate(() => window.scrollTo(0, 100));
+      const floating = await measure();
+      expect(floating.bottom).toBeLessThanOrEqual(floating.tall);
+      expect(floating.bottom).toBeLessThan(floating.foot);
+      expect(floating.top, "scrolled").toBeGreaterThanOrEqual(floating.headline);
+      // At the picture's end it rests half over its bottom edge.
+      await page.evaluate((by) => window.scrollBy(0, by), floating.foot - height + 160);
+      const end = await measure();
+      expect(Math.abs((end.top + end.bottom) / 2 - end.foot)).toBeLessThan(4);
+      // Over a dark look the white glass is nearly solid, or it would come out grey.
+      await expect(async () => {
+        await page.locator("section[aria-labelledby=hero] label", { hasText: "Night" }).click();
+        await expect(dock).toHaveCSS("background-color", "rgba(255, 255, 255, 0.96)", { timeout: 2_000 });
+      }).toPass({ timeout: 60_000 });
+      await page.emulateMedia({ media: "print" });
+      await expect(dock).toBeHidden();
+    });
+
   test("the closing band says what the hero's button says, and the header has no build button", async ({ page }) => {
     await page.goto("/");
     const header = page.getByRole("banner");

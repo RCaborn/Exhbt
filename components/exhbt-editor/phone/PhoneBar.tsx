@@ -77,7 +77,7 @@ function Bar() {
   return (
     <div
       ref={ref}
-      className="xe-phonebar"
+      className="xe-phonebar glass-bar glass-behind glass-foot"
       data-edit-only
       role="toolbar"
       aria-label={rich ? "Formatting" : name ? `${name}: tools` : "Section tools"}
@@ -207,6 +207,7 @@ function UndoOffer({ label, store }: { label: string; store: Store }) {
   return (
     <div className="xe-bar-undo">
       <Button
+        variant="ghost"
         size="sm"
         className="xe-bar-btn"
         label={`Undo: ${label}`}
@@ -226,7 +227,7 @@ function UndoOffer({ label, store }: { label: string; store: Store }) {
 function ReorderButton() {
   const { uiApi } = useRuntime();
   return (
-    <Button size="sm" className="xe-bar-btn" data-tool="reorder" label="Reorder sections" onClick={() => uiApi.open("reorder")}>
+    <Button variant="ghost" size="sm" className="xe-bar-btn" data-tool="reorder" label="Reorder sections" onClick={() => uiApi.open("reorder")}>
       <ArrowUpDown {...ICON} className="shrink-0" />
       Reorder
     </Button>
@@ -241,24 +242,24 @@ function SectionTools({ id, info }: { id: string; info: Info }) {
   return (
     <>
       <span className="xe-bar-name">{label}</span>
-      <Button size="sm" className="xe-bar-btn" data-tool="up" label={`Move ${label} up`} disabled={place <= 0} onClick={() => board.moveBy(id, -1)}>
+      <Button variant="ghost" size="sm" className="xe-bar-btn" data-tool="up" label={`Move ${label} up`} disabled={place <= 0} onClick={() => board.moveBy(id, -1)}>
         <ArrowUp {...ICON} />
       </Button>
-      <Button size="sm" className="xe-bar-btn" data-tool="down" label={`Move ${label} down`} disabled={place >= count - 1} onClick={() => board.moveBy(id, 1)}>
+      <Button variant="ghost" size="sm" className="xe-bar-btn" data-tool="down" label={`Move ${label} down`} disabled={place >= count - 1} onClick={() => board.moveBy(id, 1)}>
         <ArrowDown {...ICON} />
       </Button>
       {/* The layout's own actions, as the section's toolbar has them (Toolbar.tsx); the lead's star at the bar's size. */}
       {actionsFor(store.get(), id, kind, f, store).map((a) => (
-        <Button key={a.name} size="sm" className="xe-bar-btn" data-tool="action" label={a.name} aria-pressed={a.pressed} onClick={a.run}>
+        <Button key={a.name} variant="ghost" size="sm" className="xe-bar-btn" data-tool="action" label={a.name} aria-pressed={a.pressed} onClick={a.run}>
           {a.icon ? <Star {...ICON} /> : a.name}
         </Button>
       ))}
       {block && (
         <span className="xe-bar-more">
-          <MoreActions block={block} />
+          <MoreActions block={block} bare />
         </span>
       )}
-      <Button size="sm" className="xe-bar-btn" data-tool="remove" label={`Remove ${label}`} onClick={() => board.remove(id)}>
+      <Button variant="ghost" size="sm" className="xe-bar-btn" data-tool="remove" label={`Remove ${label}`} onClick={() => board.remove(id)}>
         <Trash2 {...ICON} />
       </Button>
       <ReorderButton />
@@ -275,6 +276,7 @@ function ShellTools({ block, name, skill }: { block: ShellBlock; name: string; s
       <span className="xe-bar-name">{name}</span>
       {skill && (
         <Button
+          variant="ghost"
           size="sm"
           className="xe-bar-btn"
           data-tool="remove"
@@ -288,7 +290,7 @@ function ShellTools({ block, name, skill }: { block: ShellBlock; name: string; s
         </Button>
       )}
       <span className="xe-bar-more">
-        <MoreActions block={block} />
+        <MoreActions block={block} bare />
       </span>
       <ReorderButton />
     </>
@@ -322,7 +324,7 @@ function NothingYet() {
   return (
     <>
       <span className="xe-bar-name xe-bar-hint">Tap a section</span>
-      <Button size="sm" className="xe-bar-btn" label="Add a section at the end" onClick={add}>
+      <Button variant="ghost" size="sm" className="xe-bar-btn" label="Add a section at the end" onClick={add}>
         <Plus {...ICON} className="shrink-0" />
         Add
       </Button>
@@ -367,40 +369,40 @@ function Formatting({ rich, path }: { rich: ActiveRich; path: string | null }) {
   return (
     <>
       {rich.highlight ? (
-        <Button size="sm" className="xe-bar-btn" label="Highlight" aria-pressed={rich.bold} onClick={() => rich.toggleBold()}>
+        <Button variant="ghost" size="sm" className="xe-bar-btn" label="Highlight" aria-pressed={rich.bold} onClick={() => rich.toggleBold()}>
           <Highlighter {...ICON} className="shrink-0" />
           Highlight
         </Button>
       ) : (
         <>
-          <Button size="sm" className="xe-bar-btn" label="Bold" aria-pressed={rich.bold} onClick={() => rich.toggleBold()}>
+          <Button variant="ghost" size="sm" className="xe-bar-btn" label="Bold" aria-pressed={rich.bold} onClick={() => rich.toggleBold()}>
             <Bold {...ICON} />
           </Button>
-          <Button size="sm" className="xe-bar-btn" label="Italic" aria-pressed={rich.italic} onClick={() => rich.toggleItalic()}>
+          <Button variant="ghost" size="sm" className="xe-bar-btn" label="Italic" aria-pressed={rich.italic} onClick={() => rich.toggleItalic()}>
             <Italic {...ICON} />
           </Button>
         </>
       )}
       {rich.links && (
-        <Button size="sm" className="xe-bar-btn" label={rich.link ? "Remove link" : "Link"} onClick={() => rich.toggleLink()}>
+        <Button variant="ghost" size="sm" className="xe-bar-btn" label={rich.link ? "Remove link" : "Link"} onClick={() => rich.toggleLink()}>
           {rich.link ? <Unlink {...ICON} /> : <Link2 {...ICON} />}
         </Button>
       )}
       {finding && (
         <>
-          <Button size="sm" className="xe-bar-btn" label={`Move finding ${k + 1} up`} disabled={k === 0} onClick={() => moveFinding(k - 1)}>
+          <Button variant="ghost" size="sm" className="xe-bar-btn" label={`Move finding ${k + 1} up`} disabled={k === 0} onClick={() => moveFinding(k - 1)}>
             <ArrowUp {...ICON} />
           </Button>
-          <Button size="sm" className="xe-bar-btn" label={`Move finding ${k + 1} down`} disabled={k >= n - 1} onClick={() => moveFinding(k + 1)}>
+          <Button variant="ghost" size="sm" className="xe-bar-btn" label={`Move finding ${k + 1} down`} disabled={k >= n - 1} onClick={() => moveFinding(k + 1)}>
             <ArrowDown {...ICON} />
           </Button>
-          <Button size="sm" className="xe-bar-btn" label={`Remove finding ${k + 1}`} onClick={removeFinding}>
+          <Button variant="ghost" size="sm" className="xe-bar-btn" label={`Remove finding ${k + 1}`} onClick={removeFinding}>
             <X {...ICON} />
           </Button>
         </>
       )}
       <span className="xe-bar-gap" />
-      <Button size="sm" className="xe-bar-btn" onClick={done}>
+      <Button variant="ghost" size="sm" className="xe-bar-btn" onClick={done}>
         Done
       </Button>
     </>

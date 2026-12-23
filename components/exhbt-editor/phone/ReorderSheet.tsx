@@ -174,8 +174,8 @@ function ReorderList() {
           </ul>
         </SortableContext>
       </DndContext>
-      <div className="xe-reorder-foot">
-        <Button variant="primary" size="md" className="xe-bar-btn" onClick={done}>
+      <div className="xe-reorder-foot glass-bar glass-behind glass-foot">
+        <Button variant="primary" size="md" className="xe-bar-btn glass-mint" onClick={done}>
           Done
         </Button>
       </div>

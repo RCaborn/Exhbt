@@ -145,7 +145,7 @@ function LivePanel({ words, onClose }: { words: LiveFinish; onClose?: () => void
             </Text>
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="primary" size="lg" onClick={copy} label={copied ? "Link copied" : "Copy link"}>
-                {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+                {copied ? <Check aria-hidden className="tick-drawn size-4" /> : <Copy aria-hidden className="size-4" />}
                 {copied ? "Link copied" : "Copy link"}
               </Button>
               <Button variant="secondary" size="lg" href={words.viewHref} label="View it">

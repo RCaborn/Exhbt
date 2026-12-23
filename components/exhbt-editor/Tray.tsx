@@ -52,7 +52,7 @@ export function Tray(): ReactNode {
   };
   const hide = (kind?: string) => setWhy((w) => (!w || (kind && w.kind !== kind) ? w : null));
   return (
-    <aside ref={tray} aria-label="Sections to add" data-xe-tray data-edit-only className="xe-tray">
+    <aside ref={tray} aria-label="Sections to add" data-xe-tray data-edit-only className="xe-tray glass-panel glass-look">
       <div className="xe-tray-scroll" onScroll={() => hide()}>
         <p className="xe-tray-title">Add a section</p>
         {full && <p className="xe-tray-note">{full}</p>}

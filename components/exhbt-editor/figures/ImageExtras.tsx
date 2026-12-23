@@ -14,6 +14,7 @@ import { useFiles } from "../files";
 import { useFrame } from "../Frame";
 import { DESCRIPTION_PLACEHOLDER, descriptionClass, descriptionLabel } from "../geometry";
 import { useDoc, useSection, useStore } from "../store";
+import { useFlatUnderBar } from "../under";
 import { useAnchoredPopover } from "./anchor";
 import { opensPanel, Panel } from "./pop";
 
@@ -167,11 +168,12 @@ function PickedLabelOf({ s }: { s: SectionOf<"image"> & { picked: Picked } }) {
   const short = p.page ? here.charAt(0).toUpperCase() + here.slice(1) : "Picture";
   const offers = p.page ? "crop it, choose another page, or say you may share it" : "say you may share it";
   const label = useRef<HTMLSpanElement>(null);
+  useFlatUnderBar(label);
   useNarrowLabel(label, [p.shareOk, where]);
   // The lead image's frame clips what overhangs it (it rounds the picture): there the label sits just inside its top edge.
   const inside = useFrame()?.as === "lead";
   return (
-    <span ref={label} className="xe-fig-picked" data-edit-only data-inside={inside ? "" : undefined} data-ticked={p.shareOk ? "" : undefined} data-invalid={issue ? "" : undefined}>
+    <span ref={label} className={`xe-fig-picked${issue ? "" : " glass-bar glass-look glass-many"}`} data-edit-only data-inside={inside ? "" : undefined} data-ticked={p.shareOk ? "" : undefined} data-invalid={issue ? "" : undefined}>
       <button ref={button} type="button" className="xe-fig-picked-open" {...opensPanel(`${id}-pop`, () => pop.current)} aria-label={`${where}: ${offers}`}>
         <FileText aria-hidden size={13} strokeWidth={2.25} />
         <span className="xe-fig-long">{where}</span>

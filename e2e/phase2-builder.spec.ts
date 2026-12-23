@@ -224,6 +224,15 @@ test.describe("Build your portfolio", () => {
     expect(await sections(page, "main")).toEqual(["about", "featured", "work", "contact"]);
   });
 
+  test("the line with Saved and Undo is glass, and stays while the step scrolls under it", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 480 });
+    await open(page, `blg${stamp()}`);
+    const line = page.locator(".glass-panel").filter({ has: page.getByRole("button", { name: /^Undo/ }) }).first();
+    await expect(line).toHaveCSS("backdrop-filter", /blur\(/);
+    await line.evaluate((el) => window.scrollBy({ top: el.getBoundingClientRect().top + 60, behavior: "instant" }));
+    await expect.poll(async () => Math.round((await line.boundingBox())!.y)).toBe(0);
+  });
+
   test("the old addresses redirect into the builder", async ({ page }) => {
     await open(page, `blr${stamp()}`);
     await page.goto("/portfolio/customise");

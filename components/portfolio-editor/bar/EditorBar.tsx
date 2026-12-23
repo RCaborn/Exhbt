@@ -90,7 +90,7 @@ export function EditorBar({ team, jobLinks }: { team: ReactNode; jobLinks: React
   const visitor = usePortfolioUi((u) => u.visitor);
   return (
     <>
-      <div className="pe-bar" data-bar data-narrow={narrow ? "" : undefined}>
+      <div className="pe-bar glass-bar glass-behind glass-top" data-bar data-narrow={narrow ? "" : undefined}>
         {/* Before the Toolbar, not in it: the toolbar's one Tab stop and its arrow keys are for its controls
             only. An h2: the page's own h1 is the person's name, in visitors' markup. Undo moves the focus
             here when nothing else is left to take it (tabIndex -1: focusable from code, not by Tab). */}
@@ -174,7 +174,7 @@ function LookButton(): ReactNode {
   const size = useBarSize();
   return (
     <Popover isOpen={p.open} onOpenChange={p.onOpenChange} label="Your look" placement="below" alignment="start" width={432} padding={4} content={<LookPanel />}>
-      <Button size={size} label={BAR.look} aria-expanded={p.open} {...p.press}>
+      <Button variant="ghost" size={size} label={BAR.look} aria-expanded={p.open} {...p.press}>
         <Palette aria-hidden size={16} strokeWidth={2.25} />
         {BAR.look}
       </Button>
@@ -187,7 +187,7 @@ function JobLinksButton({ jobLinks }: { jobLinks: ReactNode }): ReactNode {
   const size = useBarSize();
   return (
     <Popover isOpen={p.open} onOpenChange={p.onOpenChange} label={BAR.jobLinks} placement="below" alignment="end" width={432} padding={4} content={<div data-job-links-menu>{jobLinks}</div>}>
-      <Button size={size} label={BAR.jobLinks} aria-expanded={p.open} {...p.press}>
+      <Button variant="ghost" size={size} label={BAR.jobLinks} aria-expanded={p.open} {...p.press}>
         <BriefcaseBusiness aria-hidden size={16} strokeWidth={2.25} />
         {BAR.jobLinks}
       </Button>
@@ -223,7 +223,7 @@ function AddressPrimary(): ReactNode {
   const size = useBarSize();
   const label = username ? BAR.share : BAR.claim;
   return (
-    <Button variant="primary" size={size} label={label} aria-expanded={open} onClick={(e) => api.open("address", e.currentTarget as HTMLElement)}>
+    <Button variant="primary" className="glass-mint" size={size} label={label} aria-expanded={open} onClick={(e) => api.open("address", e.currentTarget as HTMLElement)}>
       {username && <Link2 aria-hidden size={16} strokeWidth={2.25} />}
       {label}
     </Button>
@@ -234,7 +234,7 @@ function AddressPrimary(): ReactNode {
 function AddPrimary(): ReactNode {
   const size = useBarSize();
   return (
-    <Button variant="primary" size={size} href="/exhbts/new" label={W.addExhbt}>
+    <Button variant="primary" className="glass-mint" size={size} href="/exhbts/new" label={W.addExhbt}>
       <Plus aria-hidden size={16} strokeWidth={2.5} />
       {W.addExhbt}
     </Button>
@@ -248,7 +248,7 @@ function VisitorPrimary(): ReactNode {
   const size = useBarSize();
   const label = on ? BAR.backToEditing : BAR.visitor;
   return (
-    <Button variant="primary" size={size} label={label} onClick={() => api.seeAsVisitor(!on)}>
+    <Button variant="primary" className="glass-mint" size={size} label={label} onClick={() => api.seeAsVisitor(!on)}>
       {on ? <Pencil aria-hidden size={16} strokeWidth={2.25} /> : <Eye aria-hidden size={16} strokeWidth={2.25} />}
       {label}
     </Button>

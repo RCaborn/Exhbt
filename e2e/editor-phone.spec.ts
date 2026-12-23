@@ -8,6 +8,7 @@ import { FORMAT_RULES } from "../lib/exhbt/formats";
 import {
   allowEditOnly,
   atRest,
+  BLUR,
   boxes,
   chooseAll,
   differences,
@@ -19,6 +20,7 @@ import {
   frame,
   freshName,
   full,
+  glassOf,
   grip,
   holdRichEditor,
   offered,
@@ -85,6 +87,47 @@ const middle = async (l: Locator) => {
 };
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 const rect = (l: Locator) => l.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
+
+test("the bars and an open menu are glass; the tools on the page have no blur on a finger's screen, so no more than three pieces of glass show at once", async ({ page }) => {
+  await openTiming(page, "gallery", { full: true });
+  await settle(page);
+  const blurs = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("*")].flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || r.bottom <= 0 || r.top >= innerHeight) return [];
+        return [null, "::before"].flatMap((p) => {
+          const s = getComputedStyle(el, p);
+          const b = s.getPropertyValue("backdrop-filter") || s.getPropertyValue("-webkit-backdrop-filter");
+          return b && b !== "none" && (!p || s.content !== "none") ? [`${el.getAttribute("class")}${p ?? ""}`] : [];
+        });
+      }),
+    );
+  // The bar's glass is behind it, so the menu it opens is not inside glass.
+  expect(await glassOf(bar(page), "::before")).toMatchObject({ blur: BLUR, ground: "rgba(255, 255, 255, 0.74)" });
+  expect(await glassOf(bar(page))).toMatchObject({ blur: "none" });
+  const id = (await docNow(page)).sections.find((s) => s.kind === "image")!.id;
+  await choose(page, id);
+  // A section's tools are one box, flat here.
+  expect(await glassOf(frame(page, id).locator("> .xe-tools"), "::before")).toMatchObject({ blur: "none", share: 0.92 });
+  expect((await blurs()).length).toBeLessThanOrEqual(3);
+  await page.locator(`${READY} [data-topbar]`).getByRole("button", { name: "Menu" }).tap();
+  const panel = page.locator(`${READY} [data-topbar] .xe-pop-panel`).filter({ visible: true });
+  expect(await glassOf(panel)).toMatchObject({ blur: BLUR, ground: "rgba(255, 255, 255, 0.92)" });
+  expect((await blurs()).length).toBeLessThanOrEqual(3);
+  await page.keyboard.press("Escape");
+  // Reorder covers the window with a glass head and foot of its own, and the two bars under it go solid.
+  await onBar(page, "Reorder sections").tap();
+  await expect(sheet(page)).toBeVisible();
+  const open = await blurs();
+  expect(open).toHaveLength(2);
+  expect(open.filter((c) => /xe-topbar|xe-phonebar/.test(c))).toEqual([]);
+});
+
+test("over Night the two bars are nearly solid white, never grey", async ({ page }) => {
+  await openTiming(page, "gallery", { full: true, look: "night" });
+  for (const strip of [`${READY} [data-topbar]`, ".xe-phonebar"]) expect(await glassOf(page.locator(strip), "::before"), strip).toMatchObject({ blur: BLUR, ground: "rgba(255, 255, 255, 0.96)" });
+});
 
 /* ------------------------------------------------------------------------------------------------
  * Quieter sections, and the bar following the section in focus
@@ -576,6 +619,9 @@ test.describe("reorder sections", () => {
     await onBar(page, "Reorder sections").tap();
     await expect(sheet(page)).toBeVisible();
     await expect(sheet(page).getByRole("heading", { name: "Reorder sections" })).toBeVisible();
+    // The rows go under the sheet's head and foot, which are glass; the rows are solid.
+    for (const part of [".xe-sheet-head", ".xe-reorder-foot"]) expect((await glassOf(sheet(page).locator(part), "::before")).blur, part).toBe(BLUR);
+    expect((await glassOf(sheet(page).locator("[data-row]"))).blur).toBe("none");
     // One row per page item, in order, the flowchart included, all one height.
     await expect(sheet(page).locator("[data-row]")).toHaveCount(order.length);
     expect(await sheet(page).locator("[data-row]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-row")))).toEqual(order);
@@ -940,6 +986,8 @@ test("three pictures picked at once: the status line sits just above the bar and
   ]);
   const status = page.locator(`${READY} .xe-status [role=status]`);
   await expect(status).toHaveText(/^Uploading [123] of 3$/);
+  // Ink glass with white words while it has something to say (decision 0043).
+  expect(await glassOf(status)).toMatchObject({ blur: BLUR, ground: "rgba(14, 15, 18, 0.9)", words: "rgb(255, 255, 255)" });
   const clear = async () => {
     const s = await rect(status);
     const b = await rect(bar(page));

@@ -88,7 +88,7 @@ export default function WhatIsAnExhbt() {
             to the work is left out.
           </p>
           <ExampleParts page="guide" parts={PARTS} className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-20">
-            <ExamplePicture className="relative min-w-0 rounded-[20px] border border-line bg-surface p-5 shadow-pack sm:p-6 lg:sticky lg:top-8" pillsClassName="mb-4 lg:hidden">
+            <ExamplePicture className="relative min-w-0 rounded-[20px] border border-line bg-surface p-5 shadow-pack sm:p-6 lg:sticky lg:top-22" stackedBelow="lg">
               <ProjectView
                 doc={example.doc}
                 owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline }}
@@ -100,8 +100,8 @@ export default function WhatIsAnExhbt() {
               <ExampleMark />
             </ExamplePicture>
             {/* From lg the list sticks beside the picture, so the list and the part pointed to are on the screen together. */}
-            <div className="min-w-0 max-w-xl lg:sticky lg:top-8 lg:self-start">
-              {/* Beside the picture its rows are the choices; stacked, the list stays and the pills above the picture choose. */}
+            <div className="min-w-0 max-w-xl lg:sticky lg:top-22 lg:self-start">
+              {/* Beside the picture its rows are the choices; stacked, the list stays and the pills in a dock over the picture choose. */}
               <ol className="divide-y divide-line border-y border-line lg:hidden print:block" aria-label="The parts of an exhbt">
                 {PARTS.map((p) => (
                   <li key={p.name} className="py-5">
@@ -111,11 +111,12 @@ export default function WhatIsAnExhbt() {
                 ))}
               </ol>
               <ExampleChoices className="hidden lg:block" />
-              <p className="mt-6 text-graphite">
-                Employers have their own short guide:{" "}
-                <Link href="/how-to-read-an-exhbt" className="link text-ink">how to read an exhbt</Link>.
-              </p>
             </div>
+            {/* On its own row, so what sticks is only the choices, which fit between the bar and the foot of a short laptop. */}
+            <p className="-mt-6 text-graphite">
+              Employers have their own short guide:{" "}
+              <Link href="/how-to-read-an-exhbt" className="link text-ink">how to read an exhbt</Link>.
+            </p>
           </ExampleParts>
         </div>
       </section>
