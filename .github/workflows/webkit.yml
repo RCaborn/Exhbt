@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe headings faces1"
+run-name: "probe headings faces1wk"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 4)"
+    name: "probe (${{ matrix.shard }} of 1)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3,4]
+        shard: [1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,11 +23,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Let Safari's engine run any spec
+        run: |
+          python3 - <<'P'
+          p = "playwright.config.ts"; s = open(p, encoding="utf8").read(); a = "    ...(WEBKIT ? webkitProjects : []),\n"
+          assert s.count(a) == 1
+          s = s.replace(a, a + '    ...(WEBKIT ? [{ name: "any-safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine } }, { name: "any-iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine } }] : []),\n')
+          open(p, "w", encoding="utf8").write(s)
+          P
       - name: Run
         run: |
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
-          
+          export E2E_WEBKIT=1
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --project=mobile e2e/typefaces.spec.ts e2e/portfolio-parity.spec.ts e2e/layout-parity.spec.ts e2e/phase2-looks.spec.ts e2e/motion.spec.ts e2e/shell.spec.ts e2e/home.spec.ts e2e/home-slots.spec.ts e2e/landing.spec.ts e2e/example-parts.spec.ts e2e/employer-guide.spec.ts e2e/universities.spec.ts e2e/a11y.spec.ts e2e/responsive.spec.ts e2e/glass.spec.ts e2e/finish.spec.ts e2e/seo.spec.ts e2e/astryx-kit.spec.ts e2e/page-frame.spec.ts e2e/public-footers.spec.ts e2e/ways-in.spec.ts e2e/edit-slots.spec.ts e2e/portfolio-visitor.spec.ts e2e/radar.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=any-safari --project=any-iphone e2e/typefaces.spec.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
