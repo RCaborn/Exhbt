@@ -48,6 +48,8 @@ function slip(a: string, b: string): boolean {
   let i = 0; while (i < a.length && a[i] === b[i]) i++; let j = 0; while (j < Math.min(a.length, b.length) - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
   const x = a.slice(i, a.length - j), y = b.slice(i, b.length - j); return x.length <= 1 && y.length <= 1 || x.length === 2 && y.length === 2 && x[0] === y[1] && x[1] === y[0];
 }
+/** "Mar" and "March", and never "Marsh" or "Market". */
+export const isMonth = (w: string): boolean => /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/.test(w);
 const pairs = new Map<string, number>();
 /** How far two words are the same: 1, nearly 1 for another word for it, less for a short form. */
 export function sameWord(a: Word, b: Word): number {
@@ -60,7 +62,7 @@ export function sameWord(a: Word, b: Word): number {
 }
 function compare(a: string, b: string): number {
   const x = root(a), y = root(b); if (x.length > 3 && x === y) return 0.95;
-  const p = monthOf(a), q = monthOf(b); if (p >= 0 && p === q && a.length >= 3 && b.length >= 3) return 1;
+  if (isMonth(a) && isMonth(b)) return monthOf(a) === monthOf(b) ? 1 : 0;
   const g = groups.get(a), h = groups.get(b); if (g && h && g.some((k) => h.includes(k))) return 0.9;
   if (a.length > 2 && b.length > 2 && (shortFor(a, b) || shortFor(b, a))) return 0.8;
   if (slip(a, b)) return 0.85;

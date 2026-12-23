@@ -86,4 +86,6 @@ for (const [name, t] of Object.entries(tally)) {
   is(`${name}: none gets through unseen`, t.missed.length === 0, t.missed.join(" | ")); is(`${name}: none is drawn once it is noticed, and each is asked about`, t.drawn.length === 0, t.drawn.slice(0, 5).join(" | "));
 }
 console.log(`The longest second question: ${longest.n} words. ${longest.t}`);
+/* A word that only starts like a month isn't one. */
+is("Marsh Lane isn't Market Lane", alike("Marsh Lane", "Market Lane") < 0.8, String(alike("Marsh Lane", "Market Lane"))); is("Marigold isn't March", alike("Marigold", "March") < 0.5, String(alike("Marigold", "March"))); is("Mar is March", alike("Mar", "March") > 0.9); is("Sept is September", alike("Sept", "September") > 0.9);
 end();
