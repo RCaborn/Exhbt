@@ -14,7 +14,8 @@ const widths = (look: NewThemeId) =>
 
 /** A letter the heading face doesn't hold is drawn in the reader's own font, so its width is a safe guess. */
 function guess(c: string): number {
-  if (/\p{M}|\u200d/u.test(c)) return 0;
+  // \p{Co}: an accent the link's picture has placed by hand (lib/og/card.tsx).
+  if (/[\p{M}\p{Co}\u200d]/u.test(c)) return 0;
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|\p{Extended_Pictographic}/u.test(c)) return 1.02;
   return /\p{Lu}/u.test(c) ? 0.82 : 0.68;
 }
@@ -35,7 +36,7 @@ export function runs(look: NewThemeId, words: string, tracking = 0): number {
 const LOOKALIKE: Record<string, string> = { Ø: "O", ø: "o", Ł: "L", ł: "l", Đ: "D", đ: "d", ð: "o", Þ: "P", þ: "p", ß: "n", Æ: "AE", æ: "ae", Œ: "OE", œ: "oe", ı: "i" };
 
 /** Whether every letter is one the heading faces hold (Latin, with its accents). Other scripts need more line and no tracking. */
-export const isLatin = (name: string) => !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(name);
+export const isLatin = (name: string) => !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}\p{Co}]/u.test(name);
 
 const wordsOf = (name: string) => name.trim().split(/\s+/).filter(Boolean);
 
