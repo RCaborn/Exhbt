@@ -113,7 +113,7 @@ test("the public pages' foot keeps its links on the screen, at the project's vie
 // their whole label, at 390 and 360, on every view. Neither shrinks to clip its words; the next one drops under the way
 // back when the two don't fit side by side, and neither runs past the window.
 test("the roadmap's bottom bar keeps both labels whole at 390 and 360", async ({ page }) => {
-  const VIEWS = ["Overview", "Gaps", "Already strong", "Projects", "What next"];
+  const VIEWS = ["Overview", "Gaps", "Already strong", "Ideas", "What next"];
   const KEYS = ["overview", "gaps", "strengths", "projects", "next"];
   await buildRoadmap(page);
   await waitForResult(page);
@@ -128,11 +128,21 @@ test("the roadmap's bottom bar keeps both labels whole at 390 and 360", async ({
       for (const name of [VIEWS[i - 1], VIEWS[i + 1]].filter((n): n is string => Boolean(n))) {
         const link = page.getByRole("link", { name, exact: true });
         await expect(link, `${key} @${width}: ${name}`).toBeVisible();
-        // A squeezed button cuts its label inside its own box (Astryx clips the label's span), so every box in it is read.
-        const fit = await link.evaluate((el) => ({
-          cut: [el, ...Array.from(el.querySelectorAll("*"))].filter((n) => n instanceof HTMLElement && n.scrollWidth > n.clientWidth + 1).length,
-          right: el.getBoundingClientRect().right,
-        }));
+        // A squeezed button cuts its label inside its own box (Astryx clips the label's span), so every box in it is read:
+        // one that clips must hold all that is in it, and nothing may stand out past the button. A box that doesn't clip
+        // cuts nothing, and the label's own room for a moving arrow is a hair more than the box round it.
+        const fit = await link.evaluate((el) => {
+          const { left, right } = el.getBoundingClientRect();
+          const boxes = [el, ...Array.from(el.querySelectorAll("*"))].filter((n) => n instanceof HTMLElement);
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return {
+            cut: boxes.filter((n) => getComputedStyle(n).overflowX !== "visible" && n.scrollWidth > n.clientWidth + 1).length,
+            out: [...words.getClientRects()].filter((r) => r.left < left - 1 || r.right > right + 1).length,
+            right,
+          };
+        });
+        expect(fit.out, `${key} @${width}: "${name}" stands out past its button`).toBe(0);
         expect(fit.cut, `${key} @${width}: "${name}" is cut off`).toBe(0);
         expect(fit.right, `${key} @${width}: "${name}" runs past the window`).toBeLessThanOrEqual(width);
       }

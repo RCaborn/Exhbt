@@ -69,7 +69,7 @@ export async function unlockProjects(page: Page, opts: { email: string; name?: s
   if (opts.linkedin) await page.getByLabel(/LinkedIn/).fill(opts.linkedin);
   if (opts.optIn) await page.getByLabel("Email me about new features.").check();
   await opts.beforeSubmit?.();
-  await page.getByRole("button", { name: "Show my projects" }).click();
+  await page.getByRole("button", { name: "Show my ideas" }).click();
 }
 
 /** Waits for generation to finish and the overview to show. */
@@ -134,7 +134,19 @@ export async function expectHighShadow(copy: Locator, pseudo?: "::before") {
  */
 export async function warm(by: Page | APIRequestContext, paths: string[]) {
   const request = "request" in by ? by.request : by;
-  for (const p of paths) expect((await request.get(p, { timeout: 150_000 })).status(), `${p} is up`).toBeLessThan(500);
+  for (const p of paths) expect(await answer(request, p), `${p} is up`).toBeLessThan(500);
+}
+
+/** A page's status. A development server short of memory restarts itself, which cuts off what it was answering; it is back in seconds. */
+async function answer(request: APIRequestContext, path: string) {
+  for (let again = 3; ; again--) {
+    try {
+      return (await request.get(path, { timeout: 150_000 })).status();
+    } catch (e) {
+      if (!again || !/ECONNRESET|ECONNREFUSED|socket hang up/.test(String(e))) throw e;
+      await new Promise((done) => setTimeout(done, 5_000));
+    }
+  }
 }
 
 /**

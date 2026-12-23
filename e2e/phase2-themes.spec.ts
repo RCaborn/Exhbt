@@ -69,7 +69,7 @@ test.describe("The eight looks", () => {
   });
 
   test("the pricing lines read the figure, not a typed count", () => {
-    expect(planFeatures("premium")).toContain(`${ENTITLEMENTS.premium.portfolioThemes} looks for your exhbt to choose from`);
+    expect(planFeatures("premium")).toContain(`A choice of ${ENTITLEMENTS.premium.portfolioThemes} looks for your exhbt`);
     expect(planFeatures("max")).toContain("Every look for your exhbt, in every colour");
   });
 });

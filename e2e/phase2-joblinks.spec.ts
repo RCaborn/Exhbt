@@ -302,8 +302,8 @@ test.describe("job link pages", () => {
     expect(gpReason).toMatch(/^Placeholder/);
     await page.getByRole("button", { name: `Remove ${GP}` }).click();
     await expect(picks(page)).toHaveCount(1);
-    await page.getByLabel("Add a project").selectOption({ label: GP });
-    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByLabel("Pick a project").selectOption({ label: GP });
+    await page.getByRole("button", { name: "Pick", exact: true }).click();
     await expect(picks(page)).toHaveCount(2);
     await expect(picks(page).nth(1)).toContainText(GP);
     await expect(picks(page).nth(1).locator("[data-pick-reason]")).toHaveText(gpReason!);

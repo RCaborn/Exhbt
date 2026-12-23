@@ -139,7 +139,7 @@ test.describe("Inviting teammates", () => {
     await page.getByLabel("Confirm password").fill("correct-horse");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Join a team project" })).toBeVisible();
-    await expect(page.getByText(/invited you to Cutting missed GP appointments/)).toBeVisible();
+    await expect(page.getByText(new RegExp(`invited you to “${TITLE}”\\. Your part: Built the model\\.$`))).toBeVisible();
     await axe(page);
     await expect(page.locator("form[data-ready=true]")).toBeAttached();
     // A name is needed: it's what shows on the project.

@@ -12,6 +12,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { personLd, portfolioCanonical } from "@/lib/seo";
 import { MARKETING_HOST, parseHost } from "@/lib/hosts";
 import { loadPortfolio } from "@/lib/portfolio";
+import { portfolioServed } from "@/lib/portfolio-kind-server";
 import { EXTRA_SECTIONS, sectionsOf } from "@/lib/portfolio-layout";
 import { themeFor } from "@/lib/every-theme";
 import { getStore } from "@/lib/store";
@@ -96,6 +97,8 @@ async function OwnerPreview({ userId, allHidden }: { userId: string; base: strin
   const name = profile.name?.trim() || profile.username || "Your name";
   const photoUrl = await signedFileUrl(profile.photoFileId, userId);
   const isPublic = ENTITLEMENTS[plan].publicPortfolio;
+  // Portfolio first (decision 0031), the two buttons would open the same editor, so there is one.
+  const oneEditor = (await portfolioServed()) === "page";
   const message = !isPublic
     ? `This is a preview. An exhbt goes public on ${PLAN_NAMES.premium}, so visitors can’t see this page yet.`
     : allHidden
@@ -108,14 +111,20 @@ async function OwnerPreview({ userId, allHidden }: { userId: string; base: strin
         <p className="max-w-[40rem]">
           <span className="font-semibold">Only you can see this.</span> {message}
         </p>
-        <div className="flex flex-wrap gap-2">
-          <Button href={allHidden ? "/portfolio?step=projects" : "/exhbts"} size="sm">
-            {allHidden ? "Choose what to show" : "Go to your projects"}
+        {oneEditor ? (
+          <Button href="/portfolio" size="sm">
+            Edit your exhbt
           </Button>
-          <Button href="/portfolio" variant="secondary" size="sm">
-            Build your exhbt
-          </Button>
-        </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button href={allHidden ? "/portfolio?step=projects" : "/exhbts"} size="sm">
+              {allHidden ? "Choose what to show" : "Go to your projects"}
+            </Button>
+            <Button href="/portfolio" variant="secondary" size="sm">
+              Build your exhbt
+            </Button>
+          </div>
+        )}
       </div>
       <HomePage
         person={personFrom(profile, name, photoUrl, profile.layout)}

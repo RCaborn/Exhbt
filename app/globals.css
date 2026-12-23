@@ -221,7 +221,8 @@
                      or the words that pass under it come out sharp along that edge.
        glass-foot    the same, stuck to the foot.
        glass-pill    with glass-behind, on a pill that things pass under: a dock, a row of tools. Words stay soft right up to
-                     its edge, all the way round. Where its ends aren't round, --glass-round says what they are.
+                     its edge, all the way round. Where its ends aren't round, --glass-round says what they are. Keep it
+                     14px or more from the window's side, or its glass makes the page scroll sideways.
        glass-many    where more than three could be in view at once (a tool on every tile): on a touch screen it is a
                      flat, thicker fill with no blur.
 
@@ -364,8 +365,12 @@
     --glass-drop: 0 0 #0000;
   }
   .glass-pill {
-    --glass-run: 27px;
-    --glass-cut: inset(27px round var(--glass-round, 99rem));
+    --glass-run: 14px;
+    --glass-cut: inset(var(--glass-run) round var(--glass-round, 99rem));
+  }
+  /* The portfolio editor's tools stand 8px from the window's side where a section is as wide as the window. */
+  .pe-tools.glass-pill {
+    --glass-run: 8px;
   }
   /* The dock of themes (components/portfolio/ThemeDock.tsx) takes the theme's corners, and calmer ones on a phone. */
   .theme-dock {
@@ -444,8 +449,9 @@
   }
   /* A blur can't see past its own box, so at a strip's open edge the browser mirrors what is inside, and words there come
      out sharp. The glass runs 27px on past that edge, three times the blur, and is cut back to the bar; the edge and the
-     shadow are the bar's own, or they would be cut off with it. A pill is open all round. There the 27px is a clear border,
-     which keeps the rim on the pill's own edge, and the edge line and the shadow are on ::after. */
+     shadow are the bar's own, or they would be cut off with it. A pill is open all round, and what runs past its right
+     side counts in the page's width. So it runs 14px, as soft to the eye as 27: a clear border, which keeps the rim on the
+     pill's own edge. The edge line and the shadow are on ::after. */
   .glass-behind::before {
     content: "";
     position: absolute;
@@ -484,12 +490,15 @@
     }
   }
   /* The room a page keeps clear of a stuck strip (scroll-padding) is not for the strip's own controls: without this the
-     browser scrolls the page away as soon as one of them has the focus. Not for what opens from it, which can scroll. */
+     browser scrolls the page away as soon as one of them has the focus. Each counts as lying 7rem further in, clear of
+     that room, and keeps its size: with the 7rem taken off one side alone its box came to less than nothing, which Safari
+     took for something out of sight and brought to the middle of the window. Not for what opens from the strip, which can
+     scroll. */
   .glass-behind:is(.glass-top, .glass-top-below-lg) :is(a, button, input):not(.glass-behind :is(dialog, [popover], .glass-panel) *) {
-    scroll-margin-block-start: -7rem;
+    scroll-margin-block: -7rem 7rem;
   }
   .glass-behind.glass-foot :is(a, button, input):not(.glass-behind :is(dialog, [popover], .glass-panel) *) {
-    scroll-margin-block-end: -7rem;
+    scroll-margin-block: 7rem -7rem;
   }
   .glass-mint {
     background-color: var(--color-mint);
@@ -579,6 +588,10 @@
     backdrop-filter: none;
     background-color: var(--glass-solid);
     box-shadow: var(--glass-edge);
+  }
+  /* Solid at once: the blur goes in one step, and a ground that faded after it would leave the words on nothing. */
+  .glass-look[data-glass-flat] {
+    transition: none;
   }
   .glass-look[data-glass-flat].glass-pill::after {
     box-shadow: var(--glass-edge);
@@ -704,7 +717,8 @@
   @media print {
     :is(.glass-clear, .glass-bar, .glass-panel, .glass-ink):not(.glass-behind),
     .glass-behind:is(.glass-top, .glass-foot, .glass-top-below-lg),
-    .glass-behind:is(::before, ::after) {
+    .glass-behind::before,
+    .glass-behind.glass-pill::after {
       box-shadow: none;
     }
   }
@@ -716,15 +730,16 @@
 
   /* The light: the button's own colour made lighter, where the pointer is. It lies over the button's ground and under
      its words. components/site/ButtonLight.tsx writes where the pointer is; this draws it. Only with a pointer that can
-     hover, only on the mint, white and ink buttons, and never on a person's own page. */
+     hover, only on the mint, white and ink buttons, and never on a person's own page. Not on Add an exhbt's cards either:
+     the light is the button's ::after, and theirs is the card's press area (.add-go, add-exhbt.css). */
   @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
     .astryx-button:where([data-variant="primary"], [data-variant="secondary"], [data-variant="ink"]):where(
-        :not(:disabled, [aria-disabled="true"], :is(.xp, [data-portfolio-home], [data-job-page], [data-astryx-media="dark"]) *)
+        :not(:disabled, [aria-disabled="true"], .add-go, :is(.xp, [data-portfolio-home], [data-job-page], [data-astryx-media="dark"]) *)
       ) {
       isolation: isolate;
     }
     .astryx-button:where([data-variant="primary"], [data-variant="secondary"], [data-variant="ink"]):where(
-        :not(:disabled, [aria-disabled="true"], :is(.xp, [data-portfolio-home], [data-job-page], [data-astryx-media="dark"]) *)
+        :not(:disabled, [aria-disabled="true"], .add-go, :is(.xp, [data-portfolio-home], [data-job-page], [data-astryx-media="dark"]) *)
       )::after {
       content: "";
       position: absolute;
@@ -756,7 +771,7 @@
     }
     /* The white button goes to mist under the light, or white on white would show nothing. */
     .astryx-button[data-variant="secondary"]:hover:where(
-        :not(:disabled, [aria-disabled="true"], :is(.xp, [data-portfolio-home], [data-job-page], [data-astryx-media="dark"]) *)
+        :not(:disabled, [aria-disabled="true"], .add-go, :is(.xp, [data-portfolio-home], [data-job-page], [data-astryx-media="dark"]) *)
       ) {
       background-color: var(--color-mist);
     }

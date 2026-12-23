@@ -15,7 +15,7 @@ import { Notice } from "@/components/ui/Notice";
  * CV where it could be read, and always editable. Controlled fields, so a validation error
  * doesn't wipe what was typed.
  *
- * "Show my projects" is the one way past it. It used to have a small "Create an account" beside it, a link that
+ * "Show my ideas" is the one way past it. It used to have a small "Create an account" beside it, a link that
  * skipped the form, so the name was lost and no roadmap email went (30 Nov review). On the live site, sending the
  * form first can't replace it: the roadmap email's sign-in link makes the address an account with only that link
  * (lib/auth.ts, signInLinkFor; decision 0010), and Create an account then refuses the address as one that already
@@ -73,8 +73,8 @@ export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefi
 function Submit() {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant="primary" size="lg" label="Show my projects" loading={pending}>
-      {pending ? "Opening…" : "Show my projects"} <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
+    <Button type="submit" variant="primary" size="lg" label="Show my ideas" loading={pending}>
+      {pending ? "Opening…" : "Show my ideas"} <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
     </Button>
   );
 }

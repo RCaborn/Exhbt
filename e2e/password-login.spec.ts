@@ -511,7 +511,7 @@ test.describe("signing up from the roadmap gate", () => {
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible();
     await page.goto(`${path}?view=projects`);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
 
     // Another browser, none of this one's cookies: logged in as the new account, the roadmap opens and is listed.
     const other = await browser.newContext();
@@ -568,7 +568,7 @@ test.describe("signing up from the roadmap gate", () => {
     const elsewhere = await other.newPage();
     await elsewhere.goto(link);
     await expect(elsewhere).toHaveURL(new RegExp(`${path}\\?view=projects$`));
-    await expect(elsewhere.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(elsewhere.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await elsewhere.goto("/roadmap");
     await expect(listed(elsewhere, role)).toBeVisible();
     await other.close();
@@ -580,8 +580,8 @@ test.describe("signing up from the roadmap gate", () => {
     await atGate(page, "first");
     await page.getByLabel("Name").fill("Test Person");
     await page.getByLabel("Email", { exact: true }).fill(email);
-    await page.getByRole("button", { name: "Show my projects" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await page.getByRole("button", { name: "Show my ideas" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
 
     // A second one, and from its gate the email link for the same address.
     const { path } = await atGate(page, "second");
@@ -594,7 +594,7 @@ test.describe("signing up from the roadmap gate", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
     await hydrated(page);
     await page.getByLabel("Name").fill("Test Person");
-    await page.getByRole("button", { name: "Show my projects" }).click();
+    await page.getByRole("button", { name: "Show my ideas" }).click();
     const noun = ENTITLEMENTS.free.roadmapsPer30Days === 1 ? "roadmap" : "roadmaps";
     await expect(page.getByText(`You've used this month's ${ENTITLEMENTS.free.roadmapsPer30Days} free ${noun}.`)).toBeVisible();
   });

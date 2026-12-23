@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { settle } from "./page-editor";
 
 /*
  * The frame round every app and marketing page (docs/briefs/appeal/2a-shell.md, step 2): the header drawn by
@@ -99,10 +100,10 @@ test.describe("the frame", () => {
     expect(await bar(page)).toMatchObject({ blur: "none" });
   });
 
-  for (const [name, size, box, radius] of [
-    ["a laptop", { width: 1440, height: 900 }, { x: 96, y: 12, width: 1248, height: 60 }, true],
-    ["a small laptop", { width: 1024, height: 768 }, { x: 16, y: 12, width: 992, height: 60 }, true],
-    ["a phone", PHONE, { x: 0, y: 0, width: 390, height: 60 }, false],
+  for (const [name, size, box, radius, past] of [
+    ["a laptop", { width: 1440, height: 900 }, { x: 96, y: 12, width: 1248, height: 60 }, true, 14],
+    ["a small laptop", { width: 1024, height: 768 }, { x: 16, y: 12, width: 992, height: 60 }, true, 14],
+    ["a phone", PHONE, { x: 0, y: 0, width: 390, height: 60 }, false, 27],
   ] as const)
     test(`on a marketing page the header stays in view as glass, on ${name}`, async ({ page }) => {
       await page.setViewportSize(size);
@@ -114,11 +115,21 @@ test.describe("the frame", () => {
         expect(b.box, path).toEqual(box);
         expect(b.blur, path).toBe("blur(9px) saturate(1.7)");
         expect(b.ground, `${path}: nothing of the bar's own over the glass`).toBe("rgba(0, 0, 0, 0)");
-        expect(b.past, path).toBe(27);
+        expect(b.past, path).toBe(past);
         expect(b.round, path).toBe(radius);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);
       }
     });
+
+  test("the glass that runs on past the bar and the dock never makes a page scroll sideways", async ({ page }) => {
+    for (const path of ["/", "/pricing"]) {
+      await page.goto(path);
+      for (const width of [1024, 1152, 1280, 1366, 1536]) {
+        await page.setViewportSize({ width, height: 800 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${path} at ${width}`).toBe(0);
+      }
+    }
+  });
 
   test("the header that stays covers neither a heading jumped to nor what a keyboard reaches", async ({ page }) => {
     for (const size of [{ width: 1440, height: 900 }, PHONE]) {
@@ -150,6 +161,18 @@ test.describe("the frame", () => {
         });
         expect(under, `Shift+Tab ${i + 1} at ${size.width}`).toBeNull();
       }
+    }
+  });
+
+  test("the focus going from one of the bar's own links to another leaves the page where it is", { tag: "@safari" }, async ({ page }) => {
+    await page.goto("/pricing");
+    await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
+    await page.getByRole("banner").getByRole("link", { name: "Pricing" }).focus();
+    for (const step of ["the first link", "Tab", "Shift+Tab"]) {
+      if (step !== "the first link") await page.keyboard.press(step);
+      // Safari scrolls to what has the focus a moment after it moves.
+      await settle(page);
+      expect(await page.evaluate(() => [document.activeElement!.closest(".site-nav") !== null, window.scrollY]), step).toEqual([true, 700]);
     }
   });
 

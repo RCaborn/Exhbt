@@ -34,7 +34,7 @@ test.describe("Project ideas: loading and failure", () => {
     await roadmapWith(page, "[ideas-delay=9000]");
     await unlockProjects(page, { email: uniqueEmail("slow") });
 
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await expect(pendingBox(page)).toBeVisible();
     await expect(pendingBox(page).getByText("Matching projects to your gaps")).toBeVisible();
     await expect(page.getByText(NOTHING)).toHaveCount(0);

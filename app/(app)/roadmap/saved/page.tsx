@@ -68,7 +68,7 @@ export default async function SavedIdeasPage({
         {all.length === 0 ? (
           canSave.ok && (
             <p className="text-graphite">
-              Nothing saved yet. Open the Projects view of a roadmap and choose &ldquo;Save idea&rdquo; on any idea you want to keep.
+              Nothing saved yet. Open the Ideas view of a roadmap and choose &ldquo;Save idea&rdquo; on any idea you want to keep.
             </p>
           )
         ) : (

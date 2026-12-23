@@ -69,9 +69,11 @@
   .pe-save-words {
     overflow: hidden;
     text-overflow: ellipsis;
+    /* Said here too: the kit's Text sets its own. */
+    white-space: nowrap;
     max-width: 22rem;
   }
-  /* What Undo would undo, after its word: cut short before it crowds the bar, whole in the button's name. */
+  /* What Undo would undo, after its word from 80rem: cut short before it crowds the bar, whole in the button's name. */
   .pe-undo-for {
     display: inline-block;
     max-width: 11rem;
@@ -79,6 +81,11 @@
     text-overflow: ellipsis;
     vertical-align: bottom;
     white-space: nowrap;
+  }
+  @media (width < 80rem) {
+    .pe-undo-for {
+      display: none;
+    }
   }
   [data-editor="portfolio"] [aria-disabled="true"].pe-undo {
     opacity: 0.55;
@@ -102,6 +109,13 @@
      name's field has to take that, or the name sits on one line and the hero loses its height. */
   [data-editor="portfolio"] .xe-text {
     word-spacing: inherit;
+  }
+  /* The name's lines are set closer than its letters are tall, and a field cuts off what reaches past its
+     box: the tail of a "y", an accent. The name's field draws a little past its box, as the page does, so
+     the letters are whole and nothing moves. A browser that doesn't know the margin cuts them as before. */
+  [data-editor="portfolio"] h1 .xe-text {
+    overflow: clip;
+    overflow-clip-margin: 0.2em;
   }
   /* Where a browser has no `field-sizing`, a field grows by a hidden mirror of its words. A textarea
      still asks for the width of twenty letters, which would widen a part that is only as wide as its

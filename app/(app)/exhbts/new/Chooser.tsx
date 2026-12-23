@@ -17,7 +17,7 @@ import { PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { demoExhbts, demoNotes, demoOwner } from "@/lib/exhbt";
 import type { Format } from "@/lib/exhbt/formats";
 import { whereAPublishedExhbtGoes } from "@/lib/exhbt/publish-words";
-import { WHAT_AN_EXHBT_IS } from "@/lib/exhbt/what-it-is";
+import { WHAT_YOUR_EXHBT_IS } from "@/lib/exhbt/what-it-is";
 import { portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import { DraftedArt, LayoutsArt } from "./art";
@@ -117,7 +117,7 @@ export function Chooser({
       <VStack gap={3} hAlign="start">
         <Top portfolioFirst={portfolioFirst} />
         <Text as="p" type="large" weight="normal" color="secondary" className="max-w-2xl">
-          {WHAT_AN_EXHBT_IS}
+          {WHAT_YOUR_EXHBT_IS}
         </Text>
         {/* Before anyone starts: on Free an exhbt is private. (A plan with a public portfolio says where it goes, below.) */}
         {!where.live && (
@@ -203,10 +203,10 @@ function WhereItEndsUp({ where }: { where: Where }) {
         <VStack gap={3} hAlign="start">
           <Heading level={2}>Where it ends up</Heading>
           {where.live ? (
-            <WhereItGoes liveBase={where.liveBase} hidden={false} className="text-graphite" />
+            <WhereItGoes liveBase={where.liveBase} hidden={false} started={false} className="text-graphite" />
           ) : (
             <Text as="p" color="secondary" data-where="later">
-              {whereAPublishedExhbtGoes(portfolioHost("yourname"))} {where.reason}
+              {whereAPublishedExhbtGoes(portfolioHost("name"))} {where.reason}
             </Text>
           )}
           <Text as="p" type="supporting">

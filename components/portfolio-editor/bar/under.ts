@@ -7,34 +7,44 @@ import { useEffect, useState, type RefObject } from "react";
  * glass and the page scrolls under it, with the page's own glass on it: the toolbars, the photo's button, the Draft chip
  * in the band. Each of those is drawn flat (`pe-flat`, css/arrange.css) from the moment its top edge meets the bar.
  * One observer for them all, asked only as one of them crosses that line, so nothing runs on every frame of a scroll.
+ *
+ * It watches the ground above the bar's foot, however far up, and a piece is under the bar while any of it is there.
+ * Watching the page below the bar for a piece that is no longer whole would miss one that never quite is: its own card
+ * can cut a hair off it, and then nothing changes as it goes under.
  */
 
 const heard = new Map<Element, (under: boolean) => void>();
 let watcher: IntersectionObserver | null = null;
 
+/** Starts the watch, and starts it again when the window's height changes. */
+function watch() {
+  watcher?.disconnect();
+  // 56px is the bar's height in both editors' stylesheets, for a piece that is drawn before the bar is.
+  const bar = document.querySelector<HTMLElement>("[data-bar], [data-topbar]")?.offsetHeight || 56;
+  watcher = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) heard.get(e.target)?.(e.isIntersecting);
+    },
+    { rootMargin: `99999px 9999px ${bar - window.innerHeight}px 9999px` },
+  );
+  for (const el of heard.keys()) watcher.observe(el);
+}
+
 /** Says whether `el` has its top edge under the bar, now and each time that changes. The exhbt editor uses it too. */
 export function watchUnderBar(el: Element, say: (under: boolean) => void): () => void {
-  if (!watcher) {
-    const bar = document.querySelector<HTMLElement>("[data-bar], [data-topbar]")?.offsetHeight ?? 56;
-    // From the bar's foot down without end: a piece is wholly in it until its top edge meets the bar, however far one
-    // jump of the page takes it.
-    watcher = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) heard.get(e.target)?.(e.boundingClientRect.top < bar);
-      },
-      { rootMargin: `${-bar}px 9999px 99999px 9999px`, threshold: [0, 1] },
-    );
-  }
-  const io = watcher;
   heard.set(el, say);
-  io.observe(el);
+  if (watcher) watcher.observe(el);
+  else {
+    watch();
+    window.addEventListener("resize", watch);
+  }
   return () => {
     heard.delete(el);
-    io.unobserve(el);
-    if (heard.size === 0) {
-      io.disconnect();
-      watcher = null;
-    }
+    watcher?.unobserve(el);
+    if (heard.size) return;
+    window.removeEventListener("resize", watch);
+    watcher?.disconnect();
+    watcher = null;
   };
 }
 

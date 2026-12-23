@@ -7,7 +7,7 @@ import { EMAILS_TO_ADDRESS, LIMITS as LOG_IN_LIMITS } from "../lib/login-limits"
 import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
 import { chosenNext, chosenParam, ideaAnchor, isChosen } from "../lib/roadmap/chosen";
 import { waitEditor } from "./editor";
-import { buildRoadmap, uniqueEmail, waitForResult, waitForStepBuilder } from "./helpers";
+import { buildRoadmap, NO_ONES_ID, uniqueEmail, waitForResult, waitForStepBuilder, warm } from "./helpers";
 import { READY } from "./page-editor";
 
 /*
@@ -17,7 +17,7 @@ import { READY } from "./page-editor";
  *  - "Build your exhbt", signed out, opens Create an account (app/(app)/exhbts/new/page.tsx);
  *  - after the roadmap's gate, one press on an idea's button emails a link to the gate's address and lands on "Check
  *    your email" (BuildThis, EmailLinkButton); the link logs in to the account with the name given at the gate, whose
- *    one way past is "Show my projects" (ProjectsGate), and comes back to that idea, in view and marked as the one
+ *    one way past is "Show my ideas" (ProjectsGate), and comes back to that idea, in view and marked as the one
  *    chosen (lib/roadmap/chosen.ts), where the next press is its "Add as an exhbt". What next's "Add an exhbt" does the
  *    same, back to Add an exhbt; and the roadmap email's goes through the email's own sign-in link;
  *  - "Check your email" offers a new link with the address and the way back kept;
@@ -104,8 +104,8 @@ async function pastTheGate(page: Page, touch: boolean, email: string, name = "Pr
   await hydrated(page);
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Email", { exact: true }).fill(email);
-  await press(page.getByRole("button", { name: "Show my projects" }), touch);
-  await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+  await press(page.getByRole("button", { name: "Show my ideas" }), touch);
+  await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
   return path;
 }
 
@@ -234,13 +234,13 @@ test.describe("from a roadmap", () => {
     await page.goto(`${path}?view=projects`);
     await expect(page.getByRole("heading", { level: 1, name: "Your project ideas" })).toBeVisible();
     await hydrated(page);
-    // "Show my projects" is the gate's one way past: nothing on it skips the form.
+    // "Show my ideas" is the gate's one way past: nothing on it skips the form.
     await expect(page.locator("#main").getByRole("button", { name: "Create an account" })).toHaveCount(0);
     await expect(page.locator("#main").getByRole("link", { name: "Create an account" })).toHaveCount(0);
     await page.getByLabel("Name").fill("Priya Shah");
     await page.getByLabel("Email", { exact: true }).fill(email);
-    await press(page.getByRole("button", { name: "Show my projects" }), hasTouch);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await press(page.getByRole("button", { name: "Show my ideas" }), hasTouch);
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
 
     // Its name is the whole sentence and the idea. A phone shows the sentence's start, and no words are cut off, here or
     // on a phone 360px wide, the narrowest in common use. (innerText, not normalised: one space between the words.)
@@ -284,7 +284,7 @@ test.describe("from a roadmap", () => {
     // Back on the ideas, logged in, at the idea chosen: the page has moved to it, its card is marked in words and by its
     // edge, and its "Add as an exhbt" is on the screen, the next press.
     await page.waitForURL((url) => url.pathname === path && url.searchParams.get("view") === "projects" && url.hash === `#${ideaAnchor(ideaId)}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toHaveCount(0);
     const chosen = page.getByRole("listitem").filter({ has: page.locator(`#${ideaAnchor(ideaId)}`) });
     await expect(chosen.getByRole("heading", { level: 2 })).toHaveText(title);
@@ -320,6 +320,11 @@ test.describe("from a roadmap", () => {
     await expect(shortChosen.getByText("You chose this idea.", { exact: true })).toBeInViewport();
     await expect(shortChosen.getByRole("button", { name: /^Add as a project/ })).toBeInViewport();
     await short.close();
+
+    // The editor is built before the press. A server still building it can reload the page that was pressed, and the way
+    // there goes with it. Opened afresh after that, the page has nothing left to reload for.
+    await warm(page, [`/exhbts/${NO_ONES_ID}/edit`]);
+    await page.reload();
 
     // "Add as an exhbt" opens the editor on the idea, under the name typed at the gate.
     await press(add, hasTouch);
@@ -359,7 +364,7 @@ test.describe("from a roadmap", () => {
     await expect(refused(ideaItems(page).first())).toHaveCount(0);
     await expect(refused(ideaItems(page).last())).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe(path);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
 
     // The plan kept, each idea's button has its own form, which carries the address: the same refusal, beside it.
     await press(page.getByRole("button", { name: "Keep this plan" }), hasTouch);
@@ -416,7 +421,7 @@ test.describe("from a roadmap", () => {
     await expect(refused(ideaItems(page).last())).toHaveCount(0);
     // Not sent: the page stays on the ideas, with no Check your email and nothing to open.
     expect(new URL(page.url()).pathname).toBe(path);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open the sign-in link" })).toHaveCount(0);
     expect(await outbox()).toBe(before);
@@ -433,7 +438,7 @@ test.describe("from a roadmap", () => {
     await press(page.getByRole("button", { name: "Email me a link" }), hasTouch);
     await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
     await page.goto(`${path}?view=projects`);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await expect(ideaButtons(page)).toHaveCount(0);
     const links = page.getByRole("link", { name: /^Email me a link to add it as a project: / });
     const link = links.first();
@@ -514,7 +519,7 @@ test.describe("from a roadmap", () => {
     await buildRoadmap(page);
     await waitForResult(page);
     await page.goto(`${new URL(page.url()).pathname}?view=projects`);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await hydrated(page);
     for (let i = 1; i <= 3; i++) {
       await press(page.getByRole("button", { name: /^Save idea:/ }).first(), hasTouch);

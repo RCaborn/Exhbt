@@ -104,7 +104,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {plan === "free" && open && (
         <PageSection id="online" title="Put your exhbt online" lead="This is your page at the address you would get. Choose a plan below to publish it.">
           <PortfolioPreview
-            host={portfolioHost(profile?.username || "your-name")}
+            host={portfolioHost(profile?.username || "name")}
             name={profile?.name ?? ""}
             titles={exhbts.map((e) => e.doc.title).filter(Boolean)}
           />

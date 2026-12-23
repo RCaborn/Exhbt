@@ -95,7 +95,7 @@ test.describe("Build your portfolio", () => {
     await axe(page);
 
     // Your projects: keyboard reorder.
-    await page.getByRole("button", { name: "Continue to your exhbt" }).click();
+    await page.getByRole("button", { name: "Continue to your projects" }).click();
     await page.getByRole("button", { name: `Move ${GP}`, exact: true }).focus();
     await page.keyboard.press("Space");
     await expect(page.locator("[id^=DndLiveRegion]:not(:empty)")).toContainText(`Picked up ${GP}`);
@@ -118,7 +118,7 @@ test.describe("Build your portfolio", () => {
 
     // Back and forward in the browser move between steps.
     await page.goBack();
-    await expect(stepHeading(page)).toHaveText("Your exhbt");
+    await expect(stepHeading(page)).toHaveText("Your projects");
 
     // The public page: name first in the tab, the person's own icon, the intro, quiet contact lines.
     const res = await page.goto(`/p/${u}`);
@@ -235,7 +235,7 @@ test.describe("Build your portfolio", () => {
   test("the owner sees a preview of an unpublished page; everyone else gets not found", async ({ page, browser }) => {
     const u = `blo${stamp()}`;
     await open(page, u, "max", 0, "publish");
-    await expect(page.getByTestId("publish-checklist")).toContainText("Publish a project from the editor");
+    await expect(page.getByTestId("publish-checklist")).toContainText("Add a project and publish it");
     const res = await page.goto(`/p/${u}`);
     expect(res?.status()).toBe(200);
     await expect(page.getByTestId("owner-preview")).toContainText("Publish your first project");

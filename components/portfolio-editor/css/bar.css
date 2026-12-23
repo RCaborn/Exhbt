@@ -13,6 +13,12 @@
      space-between would put them at the start). */
   .pe-bar [role="toolbar"] > :has(> .pe-bar-end) {
     margin-inline-start: auto;
+    min-width: 0;
+  }
+  /* Astryx's hint under the bar, "← → to navigate", is not for an open menu: it went with the focus into
+     Look or More, and from there to the top left corner of the window, for a mouse too. */
+  .pe-bar [role="toolbar"]:has([aria-expanded="true"]) > [popover] {
+    display: none;
   }
   .pe-bar-start {
     display: inline-flex;
@@ -25,6 +31,15 @@
     align-items: center;
     gap: var(--spacing-2);
     min-width: 0;
+  }
+  /* Short of room, only the save status gives way, to an ellipsis: a button's word is never cut. */
+  @media (width >= 48rem) {
+    .pe-bar > .pe-bar-start,
+    .pe-bar-end > :not(.pe-save),
+    .pe-bar-end > [data-bar-primary] > *,
+    .pe-save > :not(.pe-save-words) {
+      flex-shrink: 0;
+    }
   }
   /* Where the page stands: a dot in its colour and the word (no Badge for a status, decision 0033).
      Named pe-status, not pe-chip: F's draft chip on a card is .pe-chip (css/arrange.css). */
@@ -217,6 +232,12 @@
   }
 
   /* ---------- Sheets ---------- */
+  /* An open sheet is above everything whatever this says (the browser's top layer). The number is for what works out by
+     z-index what lies behind a word, as axe does: without one it took the form, a stacking place of its own, to be under
+     the sheet, and measured the sheet's words against the page. */
+  .astryx-drawer[data-sheet] {
+    z-index: 1;
+  }
   /* A sheet's one scroller holds its head, its form and its foot (ui/Sheet.tsx). The head and the foot stay at its ends,
      in glass, and a field the focus goes to stops clear of them. */
   .astryx-drawer .astryx-layout-content.pe-sheet-scroll {
@@ -409,6 +430,10 @@
     .pe-first-body {
       grid-template-columns: minmax(24rem, 30rem) minmax(0, 1fr);
     }
+  }
+  /* Each step takes the room its own words need, so the longest label isn't cut short beside a short one. */
+  .pe-first-steps [data-strip-step] {
+    flex: 1 1 auto;
   }
   .pe-first-now {
     display: grid;

@@ -8,7 +8,7 @@ import type { PortfolioTheme } from "@/lib/portfolio-themes";
 export const STEPS = [
   { id: "you", label: "You" },
   { id: "look", label: "Your look" },
-  { id: "projects", label: "Your exhbt" },
+  { id: "projects", label: "Your projects" },
   { id: "publish", label: "Publish" },
 ] as const;
 export type Step = (typeof STEPS)[number]["id"];

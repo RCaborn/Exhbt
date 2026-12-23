@@ -58,7 +58,7 @@ test.describe("Which builder a person gets", () => {
     await expect(page).toHaveTitle(/Build your exhbt/);
     // It wins over what only the editor reads, and the step builder still reads its own step.
     await page.goto("/portfolio?builder=steps&open=look&step=projects");
-    await expect(page.locator("nav[aria-label=Steps] a[aria-current=step]")).toHaveText(/Your exhbt/);
+    await expect(page.locator("nav[aria-label=Steps] a[aria-current=step]")).toHaveText(/Your projects/);
     // Without it, the editor again.
     await page.goto("/portfolio");
     await waitReady(page);
@@ -839,6 +839,9 @@ test.describe("Undo", () => {
     expect((await stateNow(page)).arrangement.sections).toEqual(["featured", "work", "about", "quote", "contact"]);
     await expect(undo).toHaveAccessibleName("Undo: removed Experience");
     await expect(page.locator("[data-said]").last()).toContainText("Undone: moved About me.");
+    // The focus goes to the section that moved, a frame later (runtime-core.ts, undoLast), and the next step waits for it:
+    // where frames come slowly it arrived after the test had put the focus on Undo.
+    await expect(page.locator(`${READY} [data-section="about"] :focus`)).toHaveCount(1);
 
     // Ctrl or Cmd and Z, with the focus outside a text field (on Undo itself).
     await undo.focus();

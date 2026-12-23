@@ -229,7 +229,7 @@ export default async function Home() {
               <Link href={`/demo/${featured!.slug}`} className="link font-semibold">
                 Open this project
               </Link>
-              <Link href="/what-is-an-exhbt" className="link">
+              <Link href="/what-is-an-exhbt#layout" className="link">
                 How a project is put together
               </Link>
             </p>

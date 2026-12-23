@@ -210,12 +210,12 @@ function exhbtCount(n: number, hosted: boolean): string {
 
 /** The new themes come in one colour each, so with them on the line doesn't promise more (decision 0047). */
 function looksLine(n: number | "all", newThemes: boolean): string {
-  if (n !== "all") return `${n} looks for your exhbt to choose from`;
+  if (n !== "all") return `A choice of ${n} looks for your exhbt`;
   return newThemes ? "Every look for your exhbt" : "Every look for your exhbt, in every colour";
 }
 
 const SAVED_IDEAS_LINE = "A saved list of project ideas from every roadmap";
-const TILES_LINE = "Extra tiles on your exhbt: about you, education, experience, a quote, your links";
+const TILES_LINE = "Extra sections on your exhbt: about you, education, experience, a quote, your links";
 
 function jobLinksLine(): string {
   const line = `A custom link for every job, and we pick your ${EXHBTS_PER_JOB_LINK} best fits`;
