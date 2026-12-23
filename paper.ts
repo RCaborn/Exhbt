@@ -13,8 +13,10 @@ import { tame } from "./text";
 export type Paper = {
   /** The write-up, whole. What was sent of it may be shorter (see `cut`). */
   text: string;
-  /** Every table whose cells were sent or stand in the write-up: where a copied number is looked for. */
+  /** Every table small enough to be typed out, and those in the write-up: where a copied number is looked for. */
   grids: Grid[];
+  /** The first rows of each long file, which were sent as a card. */
+  long: Grid[];
   /** The numbers on the cards, worked out by code. */
   facts: F[];
   /** What was sent about the long files, line by line. */
@@ -81,5 +83,5 @@ export function paperOf(from: Material | Settled): { system: string; user: strin
   for (const g of made.bare) { const some = { ...g, cells: g.cells.slice(0, 12), lines: undefined }, s = `${typed(some)}\n[… ${g.n - some.cells.length} more rows]`; if (size(list) + made.text.length + s.length <= PLAN_LIMITS.filesChars) { list.push({ g: some, s }); cut.push(`Only the first 12 rows of ${g.name} were sent.`); } else cut.push(`${g.name} wasn't sent.`); }
 
   const user = [`<write_up>\n${inert(words)}\n</write_up>`, ...(list.length ? [`<small_tables>\n${inert(list.map((q) => q.s).join("\n\n"))}\n</small_tables>`] : []), ...(made.text ? [`<long_files>\n${inert(made.text)}\n</long_files>`] : [])].join("\n\n");
-  return { system: PLAN_RULES, user, paper: { text: m.wrote ?? m.text, grids: all, facts: made.facts, cards: made.text ? made.text.split("\n") : [], m, cut } };
+  return { system: PLAN_RULES, user, paper: { text: m.wrote ?? m.text, grids: all.filter((g) => g.inText || g.lines || g.n <= PLAN_LIMITS.typedRows), long: all.filter((g) => !g.inText && !g.lines && g.n > PLAN_LIMITS.typedRows), facts: made.facts, cards: made.text ? made.text.split("\n") : [], m, cut } };
 }

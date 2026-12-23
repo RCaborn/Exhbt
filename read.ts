@@ -80,7 +80,7 @@ export async function readFile(f: InFile): Promise<ReadFile> {
   }
   if (out.text) {
     const t = textTables(out.text, f.name); out.tables.push(...t.tables); out.prose = t.prose;
-    for (const q of t.tables) out.grids!.push({ name: `${f.name}, ${q.from.part}`, from: q.from, cells: [q.head, ...q.rows.slice(0, GRID_ROWS - 1)], at: Array.from({ length: Math.min(GRID_ROWS, q.rows.length + 1) }, (_, k) => k + 1), n: q.rows.length + 1, inText: true, ...(q.caption ? { caption: q.caption } : {}) });
+    for (const q of t.tables) out.grids!.push({ name: `${f.name}, ${q.from.part}`, from: q.from, cells: [/* a heading the reader made up isn't the person's */ q.head.map((h) => (/^Column \d+$/.test(h) ? "" : h)), ...q.rows.slice(0, GRID_ROWS - 1)], at: Array.from({ length: Math.min(GRID_ROWS, q.rows.length + 1) }, (_, k) => k + 1), n: q.rows.length + 1, inText: true, ...(q.caption ? { caption: q.caption } : {}) });
   }
   return out;
 }

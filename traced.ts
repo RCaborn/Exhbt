@@ -33,6 +33,8 @@ export type Trace = {
   hit?: Hit;
   /** For a swap: the names it stands under, and the number that stands where it was put. */
   under?: string; there?: Written;
+  /** The cell that number stands in, when its table leaves no doubt that this is its place. */
+  own?: Spot;
 };
 
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -202,6 +204,8 @@ export class Tracer {
     return undefined;
   }
 
+  /** The best place each number has in each table, once all() has run: by row, name across and table. */
+  readonly found: (Hit | undefined)[][][] = [];
   /** Every copied number, traced. */
   all(): Trace[][] {
     const { rows } = this.q, cells = rows.flatMap((r, i) => r.values.flatMap((v, j) => (v ? [{ v, i, j, hits: this.inTables(v, i, j), words: this.inWords(v, i, j), facts: this.inFacts(v, i, j) }] : [])));
@@ -217,6 +221,7 @@ export class Tracer {
       for (const c of cells) best.set(c, inG.get(c)!.map((l, g) => { if (!l.length) return undefined; const score = l.map((h) => h.fit.all * 4 + this.about(h.spot!) + shared(c, h, g) * 1.5); return l[score.indexOf(Math.max(...score))]; }));
       for (const c of cells) setLines(c, best.get(c)!.map((h) => (h ? [h] : [])));
     }
+    rows.forEach((r, i) => { this.found[i] = r.values.map((_, j) => { const c = cells.find((q) => q.i === i && q.j === j); return c ? best.get(c)! : []; }); });
     const traits = (p: Spot): string[] => [`c${p.c}`, `r${p.r}`, `h${p.heads[0] ?? ""}`, `s${p.side[0] ?? ""}`, `t${p.block ?? p.titles[0] ?? ""}`];
     /** What the rest of a row, or of a column, has in common in a table. */
     const common = (l: C[], g: number): string[] => { const n = new Map<string, number>(); for (const o of l) { const b = best.get(o)![g]; if (b && !b.not) for (const t of traits(b.spot!)) n.set(t, (n.get(t) ?? 0) + 1); } const need = Math.max(1, Math.ceil(l.length * 0.6)); return [...n].filter(([t, k]) => k >= need && t.length > 1).map(([t]) => t); };
@@ -247,7 +252,7 @@ export class Tracer {
       if (there && minus >= 0.5) {
         // The write-up may give a number the table doesn't: only when it says so in as many words.
         if (said && said.fit.all >= 0.9 && (c.v.unit || c.v.dp > 0 || Math.abs(c.v.v) >= 100)) { T({ is: "placed", hit: said, there: there.w[0]! }); continue; }
-        T({ is: "swap", ...(wrong ? { hit: wrong } : {}), ...(wrong?.spot ? { under: differs(wrong.spot, there) } : {}), there: there.w[0]! }); continue;
+        T({ is: wrong || c.hits.length || said ? "swap" : "nowhere", ...(wrong ? { hit: wrong } : {}), ...(wrong?.spot ? { under: differs(wrong.spot, there) } : {}), there: there.w[0]!, ...(minus >= 0.7 ? { own: there } : {}) }); continue;
       }
       const top = most([own, said, fact, other].filter((h): h is Hit => !!h)), fine = most([own, said, fact, other].filter((h): h is Hit => !!h && mine(h))); if (fine && fine.fit.all >= (!fine.spot && this.chance(c.v) ? 0.6 : 0.4)) { T({ is: "placed", hit: fine }); continue; }
       // Found only beside another's name, while its own has a number of its own.
