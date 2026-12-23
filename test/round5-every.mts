@@ -81,6 +81,16 @@ for (const [name, make] of Object.entries(WAYS)) {
   const z = await picture([file("sleep.csv", csv(rows)), report()], { ...c, rows: c.rows.map((q, i) => (i === 2 ? { ...q, cells: [null] } : q)) }); is("a blank stretch: all its readings, and no level line", z.every?.recipe.form === "time" && z.every.data!.rows === 56 && z.every.recipe.steps?.length === 3, `${z.every?.data?.rows} ${z.every?.recipe.steps} ${say(z)}`);
 }
 
+/* Two lines over their readings: one stands out, so each dot can be seen to be one line's or the other's. Three or more with nobody named stay alike. */
+{
+  const w = WAYS["medians by group and size"]!(rng(911)), [A, B] = w.copied.rows.map((q) => q.name) as [string, string], at = w.copied.across[1]!.name, lead = async (more: Partial<Copied>) => { const r = (await picture(w.files, { ...w.copied, ...more })).every?.recipe; return r ? `${r.strong}|${(r.strongs ?? []).join("+")}` : "none"; };
+  is("nobody named: the last row copied", (await lead({ strong: [] })) === `${B}|`, await lead({ strong: [] })); is("the note's own line", (await lead({ strong: [], note: { text: "The gap opens here", on: A, at } })) === `${A}|`); is("the one the title is about", (await lead({ strong: [A], title: `${A} took longer` })) === `${A}|`);
+  is("both named: the first in the title", (await lead({ strong: [A, B], title: `${B} beat ${A} at every size` })) === `${B}|` && (await lead({ strong: [B, A], title: `${A} fell behind ${B}` })) === `${A}|`, await lead({ strong: [A, B], title: `${B} beat ${A} at every size` }));
+  const r = rng(52), D = [0, 7, 14, 21, 28], S = ["Oats", "Rye", "Maize"], rows: Row[] = S.flatMap((s, k) => D.flatMap((d) => Array.from({ length: 5 }, (_, i): Row => ({ tray: `${s[0]}${d}-${i}`, seed: s, day: d, "height mm": (12 + d * (4 + k) + 4 * normal(r)).toFixed(1) })))), of = (s: string, d: number) => mean(rows.filter((q) => q.seed === s && q.day === d).map((q) => Number(q["height mm"])));
+  const c = copy({ kind: "lines", measure: "Mean height", unit: "mm", rows: S.map((s) => [s, D.map((d) => of(s, d))]), across: D.map((d) => `Day ${d}`), at: D, acrossName: "Day", rowIs: "seed", dp: 1, title: "All three seeds grew every week" }), f = [file("trays.csv", csv(rows)), report()], z = (await picture(f, c)).every?.recipe, y = (await picture(f, { ...c, strong: ["Maize", "Rye"], title: "Maize and rye outgrew oats" })).every?.recipe;
+  is("three lines and nobody named: all alike", z?.form === "cloud" && z.strong === "" && !z.strongs, JSON.stringify([z?.form, z?.strong, z?.strongs])); is("two of three named: both stand out", y?.strongs?.join("+") === "Maize+Rye", JSON.stringify([y?.strong, y?.strongs]));
+}
+
 /* A person's name in a remark stays in the file. */
 {
   const r = rng(5), rows: Row[] = Array.from({ length: 30 }, (_, i): Row => ({ walker: i + 1, shoe: ["Boot", "Trainer"][i % 2]!, "steps": Math.round(6000 + 900 * (i % 2) + 500 * normal(r)), remark: "" })); rows[3]!.steps = ""; rows[3]!.remark = "Priya was off sick"; const of = (s: string) => mean(rows.filter((q) => q.shoe === s && q.steps !== "").map((q) => Number(q.steps)));

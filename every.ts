@@ -281,7 +281,11 @@ function drawn(a: Ask, q: Built, misses: Miss[]): Checked | string {
   const mark = aside ?? end ?? gap ?? noted ?? main ?? (q.v.form === "shares" && c.kind !== "shares" ? about : undefined); if (mark) r.mark = use(mark); else delete r.mark; delete r.strong; delete r.strongs;
   if (!spreads) {
     const levels = q.t.cols.find((x) => x.name === (q.v.by ?? (q.v.form === "shares" && !q.v.stage ? q.v.x : undefined)))?.levels, named = c.strong.flatMap((n) => { const f = row(n) >= 0 ? cell(row(n), last) : undefined, l = f?.conds.find((x) => levels?.includes(x.value))?.value; return l ? [l] : []; });
-    if (levels) { if (named.length === 2) r.strongs = named; r.strong = named.length === 1 ? named[0]! : named.length ? noted?.conds.find((x) => named.includes(x.value))?.value ?? named[0]! : ""; }
+    // Lines over their readings: were they all alike, nobody could tell whose dot is whose. One stands out: the one the title names first, or the note's own, and of two lines always one.
+    if (levels) {
+      const lines = q.v.form === "cloud", two1 = lines && levels.length === 2, own = noted?.conds.find((x) => levels.includes(x.value))?.value, at1 = (n: string) => { const k = c.title.toLowerCase().indexOf(n.toLowerCase()); return k < 0 ? 1e9 : k; }, first1 = two1 ? [...named].sort((x, y) => at1(x) - at1(y))[0] : own && named.includes(own) ? own : named[0];
+      if (named.length === 2 && !two1) r.strongs = named; r.strong = first1 ?? (lines ? own : undefined) ?? (two1 ? levels[1]! : "");
+    }
   }
   if (aside) r.note = `{${aside.id}} ${q.aside!.text}`; else if (gap) r.note = c.note ? pick.note : undefined; else if (c.note && !(noted ?? end)) delete r.note; else if (!c.note) delete r.note; if (r.note === undefined) delete r.note;
   // What the words name comes first, then as many of the copied numbers as a recipe holds.
