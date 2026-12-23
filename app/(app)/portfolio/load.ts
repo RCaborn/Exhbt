@@ -23,7 +23,8 @@ import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
 import { draftFromProfile } from "@/lib/portfolio-profile";
 import { NEW_DEFAULT_THEME, NEW_THEMES, themeById, themeFor, THEMES_IN } from "@/lib/every-theme";
 import { startsOnNew, themesOffered } from "@/lib/themes-switch-server";
-import { getStore, type ExhbtRecord, type JobLinkPick } from "@/lib/store";
+import { tilesOn } from "@/lib/tiles-switch";
+import { getStore, type ExhbtRecord, type JobLink, type JobLinkPick } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
 import type { BuilderProps } from "./Builder";
@@ -91,6 +92,9 @@ export type JobPage = {
    * comes back with, which the server stores whatever the editor sends. The owner's own, like everything here.
    */
   reasons: Record<string, string>;
+  /** The match, answer, size and view kept for each exhbt taken out, and what no project shows (JobLink's `kept` and `missing`). Absent when there is none. */
+  kept?: JobLink["kept"];
+  missing?: string;
 };
 
 /**
@@ -267,6 +271,8 @@ export async function loadPortfolioData(
       TILE_KINDS.filter((k) => stateTiles[k]).map((k) => [k, stateTiles[k]]),
     ) as CustomiseState["tiles"],
     aim: profile.aim,
+    // Null where tiles are offered and there is none yet, so Undo of the first size has something to go back to (nextHang).
+    ...(profile.layout.hang || tilesOn() ? { hang: profile.layout.hang ?? null } : {}),
   };
 
   const lookSets = await themesOffered(profile.createdAt);
@@ -352,7 +358,7 @@ export async function loadPortfolioData(
   const linkRoom = canMakeJobLinks(plan, activeLinks);
   const linkLimit = limitsFor(plan).jobLinksActive;
   const jobPages: JobPages = {
-    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks, reasons: l.reasons })),
+    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.missing ? { missing: l.missing } : {}) })),
     room: linkRoom.ok ? { ok: true } : { ok: false, reason: linkRoom.reason, upgradeTo: linkRoom.upgradeTo },
     left: Math.max(0, linkLimit - activeLinks),
     limit: linkLimit,

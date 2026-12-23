@@ -1,0 +1,162 @@
+import { boxFilled, filledFlow, findingAt, plain, text, type ExhbtDoc, type FlowStep, type RichText } from "./blocks";
+import { flowShown } from "./formats";
+
+/**
+ * A project told as a story (decision 0053): what its line of steps shows, and what opens at a press. Pure, so the
+ * page, the tiles, the job page and the editor share it. Nothing stored is ever cut: a word this doesn't show is
+ * behind a press, or already printed by the graph. Pinned by e2e/story.spec.ts.
+ */
+
+/** The most words the steps show together before a press. */
+export const STEP_WORDS = 16;
+
+/** A turn: what changed the work, in a few words, and the student's own sentence about it, which may be none. */
+export type ShownTurn = { words: string; said: RichText };
+/**
+ * One step. `lead` is always shown, `beside` follows it more quietly ("" for none), and `more` opens under it, with
+ * nothing to press when it is empty. `at` is its place in the stored flow, for the editor.
+ */
+export type ShownStep = { at: number; lead: string; beside: string; more: string[]; turn?: ShownTurn };
+/** What was found, from the last box: the heading the line runs to, and what opens under it. */
+export type ShownFinding = { at: number; lead: string; more: string[] };
+export type Story = { steps: ShownStep[]; finding: ShownFinding | null; next: RichText };
+
+const count = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
+const bare = (w: string) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, "");
+const wordsOf = (s: string) => s.split(/[\s,]+/).map(bare).filter(Boolean);
+
+/** Does the graph's own axis print every word of this? "January to July" under a graph that runs from January to July. */
+function printedBy(axis: readonly string[], detail: string): boolean {
+  const said = wordsOf(detail).filter((w) => w !== "from" && w !== "to" && w !== "and");
+  const there = new Set(axis.flatMap(wordsOf));
+  return said.length > 0 && said.every((w) => there.has(w));
+}
+
+/** The half that leads: the detail when it holds a number and the step doesn't, and the step's name then opens under it. */
+function halves(s: FlowStep): { lead: string; other: string; turned: boolean } {
+  const name = s.step.trim();
+  const detail = (s.detail ?? "").trim();
+  if (!name) return { lead: detail, other: "", turned: false };
+  if (/\d/.test(detail) && !/\d/.test(name)) return { lead: detail, other: name, turned: true };
+  return { lead: name, other: detail, turned: false };
+}
+
+/**
+ * What each step shows, in order, without its turn. A detail that doesn't lead sits beside its step while all of them
+ * together stay within STEP_WORDS, else it opens under it. `axis` is what the graph the line runs into prints along
+ * its edge, and is given only where that graph is drawn.
+ */
+export function shownSteps(steps: readonly FlowStep[], axis: readonly string[] = []): Omit<ShownStep, "at" | "turn">[] {
+  const all = steps.map((s) => {
+    const h = halves(s);
+    return { ...h, soft: !h.turned && h.other && !printedBy(axis, h.other) ? h.other : "", said: (s.said ?? "").trim() };
+  });
+  const fits = all.reduce((n, q) => n + count(q.lead) + count(q.soft), 0) <= STEP_WORDS;
+  return all.map((q) => ({ lead: q.lead, beside: fits ? q.soft : "", more: [q.turned ? q.other : fits ? "" : q.soft, q.said].filter(Boolean) }));
+}
+
+const turnOf = (s: FlowStep | undefined): ShownTurn | null => (s?.turn?.trim() ? { words: s.turn.trim(), said: text((s.turnSaid ?? "").trim()) } : null);
+
+/**
+ * The whole story, from the stored boxes and the reflection. The last filled box is what was found. A turn stored on it
+ * is drawn just before it, after the last step. A turn with no sentence of its own takes the reflection's, and what is
+ * left of the reflection is what comes next.
+ */
+export function storyOf(flow: readonly FlowStep[], { axis = [], reflection = [] }: { axis?: readonly string[]; reflection?: RichText } = {}): Story {
+  const last = findingAt([...flow]);
+  const at = flow.map((_, i) => i).filter((i) => i < last && boxFilled(flow[i]!));
+  const shown = shownSteps(at.map((i) => flow[i]!), axis);
+  const steps: ShownStep[] = shown.map((s, k) => {
+    const turn = turnOf(flow[at[k]!]);
+    return { at: at[k]!, ...s, ...(turn ? { turn } : {}) };
+  });
+  if (last < 0) return { steps, finding: null, next: reflection };
+
+  const box = flow[last]!;
+  const h = halves(box);
+  const finding: ShownFinding = { at: last, lead: h.lead, more: [h.other, (box.said ?? "").trim()].filter(Boolean) };
+  const late = turnOf(box);
+  const end = steps.at(-1);
+  if (late && end && !end.turn) end.turn = late;
+  // Nowhere to draw it, which a published project never comes to: its words still open.
+  else if (late) finding.more.push(late.words, ...(late.said.length ? [plain(late.said)] : []));
+
+  const waiting = steps.find((s) => s.turn && s.turn.said.length === 0)?.turn;
+  if (!waiting) return { steps, finding, next: reflection };
+  const { why, next } = splitReflection(reflection, waiting.words);
+  waiting.said = why;
+  return { steps, finding, next };
+}
+
+/**
+ * A project's steps as a visitor reads them, one short line each: what a tile prints, and what a match with an advert
+ * is checked against (lib/jobs/phrase.ts). None when its flowchart is off the page. The last box, which is what was
+ * found, isn't a step.
+ */
+export const stepLines = (doc: Pick<ExhbtDoc, "flow" | "flowOff" | "sections">): string[] => (flowShown(doc) ? storyOf(filledFlow(doc.flow)).steps.map((s) => s.lead) : []);
+
+/* ---------- the reflection ---------- */
+
+/** Characters a..b of formatted text, each run keeping its own formatting, with no space left at either end. */
+function slice(rt: RichText, a: number, b: number): RichText {
+  const out: RichText = [];
+  let from = 0;
+  for (const run of rt) {
+    const t = run.t.slice(Math.max(0, a - from), Math.max(0, b - from));
+    if (t) out.push({ ...run, t });
+    from += run.t.length;
+  }
+  if (out.length) out[0] = { ...out[0]!, t: out[0]!.t.trimStart() };
+  if (out.length) out[out.length - 1] = { ...out.at(-1)!, t: out.at(-1)!.t.trimEnd() };
+  return out.filter((r) => r.t);
+}
+
+/** The reflection in two parts: the sentence the turn's words are in, and all the rest in order. No match leaves it whole. */
+export function splitReflection(reflection: RichText, turn: string): { why: RichText; next: RichText } {
+  const all = plain(reflection);
+  const want = turn.trim().toLowerCase().replace(/^(an?|the) /, "");
+  if (!want) return { why: [], next: reflection };
+  let a = 0;
+  for (const m of [...all.matchAll(/[.!?]+(?=\s|$)|$/g)]) {
+    const b = m.index + m[0].length;
+    if (all.slice(a, b).toLowerCase().includes(want)) {
+      const before = slice(reflection, 0, a);
+      const after = slice(reflection, b, all.length);
+      return { why: slice(reflection, a, b), next: before.length && after.length ? [...before, { t: " " }, ...after] : [...before, ...after] };
+    }
+    a = b;
+  }
+  return { why: [], next: reflection };
+}
+
+/* ---------- the turn's place ---------- */
+
+const TURN_KEYS = ["turn", "turnSaid"] as const;
+const without = (s: FlowStep): FlowStep => {
+  if (!TURN_KEYS.some((k) => k in s)) return s;
+  const next = { ...s };
+  for (const k of TURN_KEYS) delete next[k];
+  return next;
+};
+/** Where the turn is, or -1. */
+export const turnAt = (flow: readonly FlowStep[]): number => flow.findIndex((s) => Boolean(s.turn?.trim()));
+
+/** The turn and its sentence, taken from one step to another. Every other word stays where it is. */
+export function moveTurn(flow: readonly FlowStep[], from: number, to: number): FlowStep[] {
+  const { turn, turnSaid } = flow[from] ?? {};
+  if (!turn || from === to || !flow[to]) return [...flow];
+  return flow.map((s, i) => (i === from ? without(s) : i === to ? { ...without(s), turn, ...(turnSaid ? { turnSaid } : {}) } : s));
+}
+
+/**
+ * A drafted turn goes after the last step, just before what was found, and nowhere else: the AI is never asked where.
+ * A turn the student has already placed stays put.
+ */
+export function draftTurn(flow: readonly FlowStep[], turn: string, said = ""): FlowStep[] {
+  const words = turn.trim();
+  if (!words || turnAt(flow) >= 0) return [...flow];
+  const last = findingAt([...flow]);
+  const before = flow.findLastIndex((s, i) => i < last && boxFilled(s));
+  const to = before >= 0 ? before : last;
+  return flow.map((s, i) => (i === to ? { ...without(s), turn: words, ...(said.trim() ? { turnSaid: said.trim() } : {}) } : s));
+}

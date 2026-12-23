@@ -7,11 +7,12 @@ import { matchExhbtsToJob } from "@/lib/ai/job-match";
 import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
-import { cleanJobIntro, EDITOR_NOT_SERVED, jobIntroProblem, keptReason, nextJobPicks } from "@/lib/job-link-edit";
+import { cleanJobIntro, EDITOR_NOT_SERVED, jobIntroProblem, nextJobPicks, pickAgain } from "@/lib/job-link-edit";
 import { isJobLinkId, pickableExhbts, toCandidate } from "@/lib/job-links";
 import { fetchListing, urlProblem, type ListingResult } from "@/lib/jobs/fetch-listing";
 import { MAX_LISTING_CHARS, listingTextProblem } from "@/lib/jobs/listing-text";
 import { INTRO_MAX_CHARS } from "@/lib/jobs/limits";
+import type { PickEdit } from "@/lib/jobs/pick";
 import { canMakeJobLinks, getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -151,7 +152,8 @@ export async function removeJobLinkPick(id: string, exhbtId: string) {
 
 /**
  * Puts another live exhbt in a pick's place (from a form: `to`), or adds one when `from` is empty. It comes with the
- * reason this link had for it, if it was picked here before, else none; the pick it replaces keeps its reason too.
+ * reason this link had for it, and its match and its tile, if it was picked here before, else none; the pick it replaces
+ * keeps its own too.
  */
 export async function swapJobLinkPick(id: string, from: string | null, formData: FormData) {
   const { userId, link } = await ownLink(id);
@@ -159,7 +161,7 @@ export async function swapJobLinkPick(id: string, from: string | null, formData:
   const to = String(formData.get("to") ?? "");
   const live = new Set((await pickableExhbts(userId)).map((e) => e.id));
   if (!live.has(to) || link.picks.some((p) => p.exhbtId === to)) done(id);
-  const added: JobLinkPick = { exhbtId: to, reason: keptReason(link.reasons, to) };
+  const added: JobLinkPick = pickAgain(link, to);
   let picks: JobLinkPick[];
   if (from) picks = link.picks.map((p) => (p.exhbtId === from ? added : p));
   else if (link.picks.length < EXHBTS_PER_JOB_LINK) picks = [...link.picks, added];
@@ -210,8 +212,12 @@ export async function deleteJobLink(id: string) {
   redirect("/portfolio#job-links");
 }
 
-/** The editor's draft of a link's page. Each pick comes with its reason, which the save never reads: the link's own is stored (nextJobPicks). */
-export type JobLinkPageEdit = { picks: { exhbtId: string; reason: string }[]; intro: string };
+/**
+ * The editor's draft of a link's page. Each pick comes with its reason, which the save never reads: the link's own is stored
+ * (nextJobPicks). It may also carry the student's answer to its match, its size and what its tile shows; one that isn't sent
+ * keeps what is stored, so an editor that knows nothing of tiles loses none of it, and null takes it away.
+ */
+export type JobLinkPageEdit = { picks: ({ exhbtId: string; reason: string } & PickEdit)[]; intro: string };
 /**
  * `savedAt` is the server's time once the link is stored: the editor's gate will not open on data loaded before it.
  * `gone`: the link is not there to save to (deleted, in another tab or on its own page, or never this person's), so the
@@ -262,12 +268,14 @@ export async function saveJobLinkPage(id: string, edit: JobLinkPageEdit): Promis
     return { ok: false, error: "That change could not be read. Reload the page and try again." };
   }
   const live = new Set((await pickableExhbts(user.id)).map((e) => e.id));
-  // Only each pick's exhbt is read: its reason is the link's own (nextJobPicks), whatever the request sends with it.
+  // Of each pick its exhbt, the answer to its match, its size and its view are read: its reason and its match are the link's
+  // own (nextJobPicks), whatever the request sends with it.
   const next = nextJobPicks(
     link.picks,
     link.reasons,
-    picks.map((p) => ({ exhbtId: String(p?.exhbtId ?? "") })),
+    picks.map((p) => ({ exhbtId: String(p?.exhbtId ?? ""), yes: p?.yes, size: p?.size, shows: p?.shows })),
     live,
+    link.kept,
   );
   if (!next.ok) return next;
   const problem = jobIntroProblem(edit.intro);

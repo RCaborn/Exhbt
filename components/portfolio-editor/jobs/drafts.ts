@@ -1,8 +1,10 @@
+import type { JobLinkPageEdit } from "@/app/(app)/job-links/actions";
 import type { JobPage, PortfolioData } from "@/app/(app)/portfolio/load";
 import type { JobPageData } from "@/components/portfolio/JobLinkView";
 import { EXHBTS_PER_JOB_LINK } from "@/lib/entitlements";
 import { cleanJobIntro, jobIntroProblem } from "@/lib/job-link-edit";
 import type { HomeProject } from "@/lib/portfolio-home";
+import type { JobLinkPick } from "@/lib/store";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import type { JobDraft, JobDrafts } from "../runtime";
 
@@ -20,11 +22,24 @@ export function jobDraftsOf(links: readonly JobPage[]): JobDrafts {
 
 /**
  * Whether two drafts of one job link's page are the same as the server stores them (app/(app)/job-links/actions.ts,
- * saveJobLinkPage): the same exhbts in the same order, and the same intro once tidied (cleanJobIntro). A pick's reason
- * is not compared: the server stores the link's own, never the one it is sent (nextJobPicks).
+ * saveJobLinkPage): the same exhbts in the same order, each with the same answer, size and view, and the same intro once
+ * tidied (cleanJobIntro). A pick's reason and its match are not compared: the server stores the link's own, never the ones
+ * it is sent (nextJobPicks).
  */
 export function sameAsStored(a: JobDraft, b: JobDraft): boolean {
-  return a.picks.length === b.picks.length && a.picks.every((p, i) => p.exhbtId === b.picks[i]!.exhbtId) && cleanJobIntro(a.intro) === cleanJobIntro(b.intro);
+  const same = (p: JobLinkPick, q: JobLinkPick) => p.exhbtId === q.exhbtId && EDITED.every((k) => p[k] === q[k]);
+  return a.picks.length === b.picks.length && a.picks.every((p, i) => same(p, b.picks[i]!)) && cleanJobIntro(a.intro) === cleanJobIntro(b.intro);
+}
+
+/** What the editor may set on a pick, beside its place. */
+const EDITED = ["yes", "size", "shows"] as const;
+/**
+ * A draft's picks as they are sent. Once any pick here, or on the server (`stored`), has an answer, a size or a view, each
+ * pick sends all three, null for one it hasn't got, so taking one away is saved too. Until then they go as they always did.
+ */
+export function picksToSend(d: JobDraft, stored?: JobDraft): JobLinkPageEdit["picks"] {
+  if (![...d.picks, ...(stored?.picks ?? [])].some((p) => EDITED.some((k) => p[k] !== undefined))) return d.picks;
+  return d.picks.map((p) => ({ exhbtId: p.exhbtId, reason: p.reason, yes: p.yes ?? null, size: p.size ?? null, shows: p.shows ?? null }));
 }
 
 /** What stops the job links' pages being saved (an intro too long), or null: as `problemOf` does for the portfolio. */
@@ -55,12 +70,12 @@ export function removePick(d: JobDraft, id: string): JobDraft {
 }
 
 /**
- * The picks with a live exhbt added at the end, unless it is picked already or the page is full. `reason` is the one
- * the link has for it (keptReason), which the server stores, so the page shows it at once.
+ * The picks with a live exhbt added at the end, unless it is picked already or the page is full. `again` is the pick as
+ * the link has it (pickAgain), which the server stores, so the page shows it whole at once.
  */
-export function addPick(d: JobDraft, id: string, reason = ""): JobDraft {
+export function addPick(d: JobDraft, id: string, again: JobLinkPick = { exhbtId: id, reason: "" }): JobDraft {
   if (d.picks.some((p) => p.exhbtId === id) || d.picks.length >= EXHBTS_PER_JOB_LINK) return d;
-  return { ...d, picks: [...d.picks, { exhbtId: id, reason }] };
+  return { ...d, picks: [...d.picks, again] };
 }
 
 /** Where a pick's card links: its page on the portfolio with `?for=<the link's address>`, as the public job page links it. */

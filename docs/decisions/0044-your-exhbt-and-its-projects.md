@@ -1,4 +1,4 @@
-Status: accepted by Rory on 22 Dec 2026. The legal page and visitors' pages wait for Rory to read the new words.
+Status: accepted by Rory on 22 Dec 2026. Approved for the live site on 23 Dec 2026 ("Full approval"), from a page that lists every changed line on the legal page and on visitors' pages.
 Date: 22 Dec 2026
 Amends: 0035 (its capital, in "Your Exhbt" and "the Exhbt builder") and `AGENTS.md` (its line on words). 0031, 0035 and 0038 are not edited.
 
@@ -43,10 +43,13 @@ In code, then, `portfolio` means an exhbt and `exhbt` means a project. `docs/MAP
 
 `npm run check:labels` fails on "Add an exhbt" and "your portfolio" in the product. `npm run check:docs` still looks for a plan count written as "N exhbts", so it would miss one written as "N projects": a first try at that pattern flagged three honest lines.
 
-## Before it is live
+## Going live
 
-- Rory reads the legal page. The three dates in `lib/legal.ts` change on the day it goes live. Rory also decides one line in the terms. The licence still says "show published projects to anyone with the link", and an exhbt shows a name, a photo and a quote as well. "Show your public pages to anyone with the link" would cover them.
-- Rory signs off the visitors' pages: "Made with exhbt", "Page not found" in the tab, the menu's spoken name, "On this page", and the share picture's spoken description, as in "Maya Clarke's exhbt". The same yes covers two things only an owner sees: the note at their address before anything is live, and the four refusals in `lib/plan-rules.ts`.
-- People who already have an account are told once: "An exhbt is now your whole page. What we called an exhbt is now a project."
+Rory's approval on 23 Dec covers the legal page, the visitors' pages ("Made with exhbt", "Page not found" in the tab, the menu's spoken name, "On this page", and the share picture's spoken description, as in "Maya Clarke's exhbt"), the note an owner sees at their address before anything is live, and the four refusals in `lib/plan-rules.ts`. The three dates in `lib/legal.ts` are that day's.
+
+Still open. None of it changes what anyone has agreed to:
+
+- One line in the terms. The licence says "show published projects to anyone with the link", and an exhbt shows a name, a photo and a quote as well. "Show your public pages to anyone with the link" would cover them. It stays as it was until Rory chooses.
+- People who already have an account should be told once: "An exhbt is now your whole page. What we called an exhbt is now a project."
 - Alex sees the lines about them.
-- The draft, the rewrite, the job match and the intro have new words in their prompts. No model has read them yet, and the evals cost money, so they need Rory's yes.
+- The draft, the rewrite, the job match and the intro have new words in their prompts. The paid evals haven't been run with them.

@@ -3,6 +3,7 @@ import type { Plan } from "@/lib/entitlements";
 import { emptyDoc } from "@/lib/exhbt/blocks";
 import { devBlobs } from "@/lib/files";
 import { usernameProblem } from "@/lib/hosts";
+import type { PickExtras } from "@/lib/jobs/pick";
 import { normaliseLayout } from "@/lib/portfolio-layout";
 import { getStore, isSupabaseConfigured, memorySnapshot, setPlanForDevelopment, setStoredCopiesForDevelopment, type PortfolioProfile } from "@/lib/store";
 
@@ -25,7 +26,7 @@ import { getStore, isSupabaseConfigured, memorySnapshot, setPlanForDevelopment, 
  *              `working` the working copy (`doc` when absent), both stored raw, as /dev/parity stores them. A draft
  *              is never published: `doc` is its working copy. `hidden` leaves it off the glance page.
  *   featured   the key of the starred exhbt, or null
- *   jobLinks   [{ slug, company, roleTitle, intro?, picks: [{ exhbt: key, reason }] }], live
+ *   jobLinks   [{ slug, company, roleTitle, intro?, missing?, picks: [{ exhbt: key, reason, asks?, by?, yes?, size?, shows? }] }], live
  *   publishedAt  every exhbt's publish date (default 15 January 2026, noon UTC), so no date on a page moves
  *
  * Every id is fixed: an exhbt's id, the photo's file id and each picture's file id are name-based UUIDs
@@ -56,7 +57,7 @@ const isObject = (v: unknown): v is Obj => typeof v === "object" && v !== null &
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
 
 type ExhbtIn = { key: string; slug: string; doc: Obj; working?: Obj; draft: boolean; hidden: boolean };
-type JobLinkIn = { slug: string; company: string; roleTitle: string; intro: string; picks: { exhbt: string; reason: string }[] };
+type JobLinkIn = { slug: string; company: string; roleTitle: string; intro: string; picks: ({ exhbt: string; reason: string } & PickExtras)[]; missing?: string };
 
 const bad = (why: string) => new NextResponse(why, { status: 400 });
 
@@ -92,7 +93,8 @@ export async function POST(req: NextRequest) {
     if (!str(l.company) || typeof l.roleTitle !== "string") return bad(`${l.slug}: a company and a role title`);
     const picks = Array.isArray(l.picks) ? l.picks : [];
     if (!picks.every((p) => isObject(p) && exhbts.some((e) => e.key === p.exhbt) && typeof p.reason === "string")) return bad(`${l.slug}: each pick is { exhbt: a key, reason }`);
-    jobLinks.push({ slug: l.slug, company: l.company as string, roleTitle: l.roleTitle, intro: typeof l.intro === "string" ? l.intro : "", picks: picks as JobLinkIn["picks"] });
+    const missing = typeof l.missing === "string" ? { missing: l.missing } : {};
+    jobLinks.push({ slug: l.slug, company: l.company as string, roleTitle: l.roleTitle, intro: typeof l.intro === "string" ? l.intro : "", picks: picks as JobLinkIn["picks"], ...missing });
   }
 
   const store = getStore();
@@ -161,7 +163,9 @@ export async function POST(req: NextRequest) {
       slug: l.slug,
       slugStyle: "clean",
       intro: l.intro,
-      picks: l.picks.map((p) => ({ exhbtId: ids[p.exhbt]!, reason: p.reason })),
+      // The store reads what a pick adds, and leaves out what it can't.
+      picks: l.picks.map(({ exhbt, ...p }) => ({ ...p, exhbtId: ids[exhbt]! })),
+      ...(l.missing === undefined ? {} : { missing: l.missing }),
       listingText: null,
       listingUrl: null,
     });

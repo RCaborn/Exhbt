@@ -4,6 +4,8 @@ import { findingsOf, plain, type ExhbtDoc } from "./exhbt/blocks";
 import { looksLikeFileId } from "./exhbt/doc-files";
 import { signedFileUrl } from "./files";
 import { parseHost } from "./hosts";
+import { stepLines } from "./exhbt/story";
+import { publicPicks, type PublicPick } from "./jobs/pick";
 import type { MatchCandidate } from "./jobs/rank";
 import { canMakeJobLinks, visibleOnPortfolio } from "./plan-rules";
 import { homeProject, type HomeProject } from "./portfolio-home";
@@ -17,15 +19,16 @@ import { getStore, type ExhbtRecord, type JobLink } from "./store";
  * without cookies, and shows only published copies of exhbts the person's plan still shows.
  */
 
-/** A picked exhbt as the job page shows it: its live copy and its address on the portfolio. */
-export type JobLinkItem = { id: string; slug: string; doc: ExhbtDoc; reason: string; project: HomeProject };
+/** A picked exhbt as the job page shows it: its live copy, its address on the portfolio, and what its tile adds when the link has it (publicPicks). */
+export type JobLinkItem = { id: string; slug: string; doc: ExhbtDoc; reason: string; project: HomeProject } & PublicPick;
 
 export type LoadedJobLink = {
   /**
-   * The link without `reasons`, the reasons it keeps for exhbts it no longer shows, which are the owner's only. The page
+   * The link without what is the owner's only: `reasons` and `kept`, which it holds for exhbts it no longer shows, `missing`,
+   * and each pick's match and answer (an item carries the match its page prints). The page
    * is handed the whole of this, and in development React writes a server component's props into the page it sends.
    */
-  link: Omit<JobLink, "reasons">;
+  link: Omit<JobLink, "reasons" | "kept" | "missing">;
   username: string;
   displayName: string;
   photoUrl: string | null;
@@ -66,25 +69,27 @@ async function assemble(link: JobLink, username: string): Promise<LoadedJobLink 
   const [plan, base] = await Promise.all([store.planFor(link.userId), basePath(username)]);
   const visible = new Map(visibleOnPortfolio(plan, await store.listExhbts(link.userId)).map((e) => [e.id, e]));
   const forParam = `?for=${encodeURIComponent(link.slug)}`;
+  const on = link.picks.flatMap((p) => {
+    const e = visible.get(p.exhbtId);
+    return e?.published && e.slug ? [{ p, id: e.id, slug: e.slug, doc: e.published }] : [];
+  });
+  // Worked out over the projects on the page, so its first two are the first two a visitor sees.
+  const tiles = publicPicks(on.map(({ p }) => p), Object.fromEntries(on.map(({ id, doc }) => [id, { steps: stepLines(doc), skills: doc.skills }])));
   const items = await Promise.all(
-    link.picks.flatMap((p) => {
-      const e = visible.get(p.exhbtId);
-      if (!e?.published || !e.slug) return [];
-      const { id, slug, published: doc } = e;
-      return [
-        (async (): Promise<JobLinkItem> => {
-          // The same card the portfolio home draws; each opens the project with ?for=<link>, so it can offer the way back.
-          const card = homeProject(id, doc, `${base}/${slug}${forParam}`);
-          const project = card.figure.kind === "image" ? { ...card, imageUrl: await signedFileUrl(card.figure.fileId, link.userId) } : card;
-          return { id, slug, doc, reason: p.reason, project };
-        })(),
-      ];
+    on.map(async ({ p, id, slug, doc }): Promise<JobLinkItem> => {
+      // The same card the portfolio home draws; each opens the project with ?for=<link>, so it can offer the way back.
+      const card = homeProject(id, doc, `${base}/${slug}${forParam}`);
+      const project = card.figure.kind === "image" ? { ...card, imageUrl: await signedFileUrl(card.figure.fileId, link.userId) } : card;
+      return { id, slug, doc, reason: p.reason, project, ...tiles[id] };
     }),
   );
   if (items.length === 0) return null;
   const profile = await store.getPortfolioProfile(link.userId);
-  // Left out, so no reason kept for an exhbt taken off the link reaches a visitor's page (JobLink's `reasons`).
-  const { reasons: _kept, ...shown } = link;
+  // Left out, so nothing kept for an exhbt taken off the link, no unanswered match and not what is missing reaches a visitor's page.
+  const shown: LoadedJobLink["link"] & Partial<JobLink> = { ...link, picks: link.picks.map(({ exhbtId, reason }) => ({ exhbtId, reason })) };
+  delete shown.reasons;
+  delete shown.kept;
+  delete shown.missing;
   return {
     link: shown,
     username,
