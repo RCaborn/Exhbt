@@ -1,6 +1,6 @@
 import { Names, speaksOf } from "./alike";
 import { titleFault } from "./headline";
-import { headingOf, limitThere, otherUnit, unitThere, unknownName } from "./held";
+import { headingAlong, headingOf, limitThere, otherUnit, unitThere, unknownName } from "./held";
 import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
@@ -48,6 +48,8 @@ export type Doubt = {
   differs: { row: string; at?: string; wrote: string; there: string }[];
   /** The source has a bare number or a code where the graph has a name. */
   names: { name: string; there: string }[];
+  /** Names in words the material hasn't got, with nothing beside their numbers to take instead. */
+  unheard: string[];
 };
 export type Read = { plan: Copied | null; misses: Miss[]; ask?: Ask; doubt?: Doubt };
 
@@ -57,11 +59,11 @@ const bare = (s: string): string => (headingUnit(s).unit ? squash(s.replace(/\s*
 const listed = (names: string[], most = 6): string => { const l = marked(names), a = l.slice(0, l.length > most + 1 ? most : l.length), more = l.length - a.length; return more ? `${a.join(", ")} and ${more} more` : a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : a[0] ?? ""; };
 
 export function copied(raw: unknown, paper: Paper): Read {
-  const misses: Miss[] = [], miss = (id: Miss["id"], what: string) => { if (!misses.some((m) => m.id === id && m.what === what)) misses.push({ id, what }); }, ask: Ask = { numbers: [], names: [], title: [], left: [] }, unsettled: Doubt = { differs: [], names: [] };
+  const misses: Miss[] = [], miss = (id: Miss["id"], what: string) => { if (!misses.some((m) => m.id === id && m.what === what)) misses.push({ id, what }); }, ask: Ask = { numbers: [], names: [], title: [], left: [] }, unsettled: Doubt = { differs: [], names: [], unheard: [] };
   const done = (plan: Copied | null): Read => {
     // The title is held against the rows as they now stand. With most of them missing, it can't be.
     const fault = plan && !ask.title.length && !ask.left.length && !ask.shape ? titleFault(plan, paper) ?? promised(plan, paper) : null; if (fault) { ask.words = fault.ask; miss("title", `The title doesn't fit the graph: ${fault.why}.`); }
-    return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words || ask.measure ? { ask } : {}), ...(unsettled.differs.length || unsettled.names.length ? { doubt: unsettled } : {}) };
+    return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words || ask.measure ? { ask } : {}), ...(unsettled.differs.length || unsettled.names.length || unsettled.unheard.length ? { doubt: unsettled } : {}) };
   };
   const a = mend(raw); if (!a) { miss("shape", "The answer can't be read."); ask.shape = "empty"; return done(null); }
   a.bent.forEach((b) => miss("bent", b));
@@ -112,7 +114,7 @@ export function copied(raw: unknown, paper: Paper): Read {
     const v = vouch(T, tables, tr, l, dim, done, paper, told[dim]), out = new Map<number, string>(), foreign = v.wrong.some((w) => w.foreign && !w.cut); if (v.unsure) miss("unsure", v.unsure); if (v.words) miss("unsure", `Nothing in the source says "${v.words.word}": ${listed(v.words.names)}.`);
     for (const w of v.wrong) {
       const n = l[w.i]!; miss("name", w.foreign ? `${w.foreign === n ? n : `${w.foreign} in ${n}`} isn't in the source${w.cut ? ", so it's left off" : w.there ? `: the table calls it ${w.there}` : ""}.` : `${n} isn't the name beside its numbers: ${w.there} is.`);
-      if (!w.there || !w.foreign && !foreign) ask.names.push({ name: n, there: w.there }); if (w.there) out.set(w.i, bare(w.there));
+      if (!w.there || !w.foreign && !foreign) ask.names.push({ name: n, there: w.there }); if (w.there) out.set(w.i, bare(w.there)); else if (w.foreign) unsettled.unheard.push(n);
     }
     return out;
   };
@@ -135,6 +137,8 @@ export function copied(raw: unknown, paper: Paper): Read {
   // The unit beside the numbers, or over them, is theirs, whatever the answer calls it.
   const beside = kind === "cloud" || kind === "shares" || clock ? null : unitThere(tr, own, cells, paper, a.file?.table ? a.file.x : undefined), wrongUnit = !!beside && !!(m.unit ?? m.tail) && otherUnit((m.unit ?? m.tail)!, beside); if (wrongUnit) miss("unit", `The answer is in ${m.unit ?? m.tail}, and the source has ${beside} there.`);
   const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, wrongUnit ? beside! : m.unit ?? sameUnit(values, tr)), tail = wrongUnit ? undefined : m.tail;
+  const foreignAcross = a.acrossName ? unknownName(a.acrossName, paper) : null; if (foreignAcross) { const own = headingAlong(T, tables); miss("name", `Nothing in the source says "${foreignAcross}", which is what the scale along the bottom is called${own ? `: the table has ${own}` : ""}.`); ask.names.push({ name: a.acrossName, there: own ?? "" }); a.acrossName = own ?? ""; }
+  for (const k of ["rowIs", "rowsAre"] as const) { const f = a[k] ? unknownName(a[k], paper) : null; if (f) { miss("name", `Nothing in the source says "${f}", which is what the rows are called.`); a[k] = ""; } }
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null, where = kind === "lines" ? points(across) : {};
   const strong = [...new Set(a.strong.flatMap((s) => { const k = match(s, names, rows); if (k < 0) miss("strong", `${s} isn't one of the rows.`); return k < 0 ? [] : [names[k]!]; }))].slice(0, 2);
   const limit = limitIn(a, paper, { ...m, ...(unit ? { unit } : {}) }, alongside, kind, cells, miss), on = a.note.text ? match(a.note.on, names, rows) : -1, at = a.note.at ? match(a.note.at, across, q.across) : -1, turned = q.turned && a.note.at ? match(a.note.at, names, rows) : -1;

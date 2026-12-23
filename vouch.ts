@@ -1,3 +1,4 @@
+import { unknownName } from "./held";
 import { clash, sameWord, speaksOf, wordsOf, type Word } from "./alike";
 import { linked, naming, placedIn, stacked, type Table } from "./leftout";
 import { MONTH, monthOf, parseDay, squash } from "./num";
@@ -82,7 +83,9 @@ export function vouch(T: Tracer, from: Table[], tr: Trace[][], names: string[], 
   const beside = tables.map((t) => { const way = dim === "row" ? t.things : t.points, both = stacked(t), name = both ? (dim === "row" ? both.thing : both.point) : way ? naming(T, t, way === "down" ? "r" : "c") : null; return names.map((_, x) => { const l = [...new Set(t.used.filter((u) => u[of] === x).map((u) => squash(name?.(u.p) ?? "")))]; return l.length === 1 ? l[0]! : ""; }); }), label = (x: number) => beside.map((l) => l[x]!).find(Boolean) ?? "";
 
   const wrong: Doubted["wrong"] = []; for (const [i, n] of names.entries()) {
-    if (done.has(i) || !cells[i]!.some((t) => t.hit)) continue; const f = strange(n, beside.map((l) => l[i]).join(" "), paper); if (!f) continue;
+    if (done.has(i) || !cells[i]!.some((t) => t.hit)) continue; const code = strange(n, beside.map((l) => l[i]).join(" "), paper), f = code ?? unknownName(n, paper); if (!f) continue;
+    // A name in words of the answer's own, where the table has one: a short code there ("PS") may well be what it spells out, and only the person can say.
+    if (!code) { const own = label(i); if (own && /^[A-Z\d][A-Za-z\d./-]{0,4}$/.test(own) && own.toLowerCase() !== n.toLowerCase()) continue; wrong.push({ i, there: own, foreign: f }); continue; }
     const s = shorn(n, f, paper); wrong.push(s && !names.some((x, k) => k !== i && x.toLowerCase() === s.toLowerCase()) ? { i, there: s, foreign: f, cut: true } : { i, there: label(i), foreign: f });
   }
   // One name along the bottom that isn't there: the table's own do for them all, so that they stay of one kind.

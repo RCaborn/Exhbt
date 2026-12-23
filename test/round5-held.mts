@@ -69,4 +69,14 @@ The heavier the load, the slower the turn.
   const { paper } = await planOf([file("report.md", `# Which knot slips last?\n\nI hung a bucket from each knot and timed it. A knot still holding after five minutes was written as 300+.\n\n| Knot | Time held (s) |\n|---|---|\n| Reef | 42 |\n| Bowline | 300+ |\n| Sheet bend | 118 |\n\nThe bowline held for longest.\n`)]);
   const p = copied(answer({ rowIs: "knot", rowsAre: "knots", measure: "Time held, s", rows: [{ name: "Reef", values: ["42"] }, { name: "Bowline", values: ["300+"] }, { name: "Sheet bend", values: ["118"] }], title: "The bowline held for longest", limit: { value: "300", name: "Five-minute cut-off", on: "values" } }), paper).plan as any; is("the knots: 300+ is where the measuring stopped", p.limit?.v === 300, p.limit);
 }
+/* ---- names nobody wrote ---- */
+{
+  const { paper } = await planOf([heaps]), names = (a: any) => (copied(a, paper).plan as any).rows.map((r: any) => r.name), swap = heap({ rows: [{ name: "Straw", values: ["58.4"] }, { name: "Thrumwick", values: ["61.7"] }, { name: "No cover", values: ["47.2"] }], strong: ["Thrumwick"] });
+  is("the heap: a made-up row takes the table's own name", names(swap).join() === "Straw,Old carpet,No cover", names(swap)); is("the heap: the right names stay as they are", names(heap()).join() === "Straw,Old carpet,No cover", names(heap()));
+  const p = copied(heap({ rowIs: "submarine", rowsAre: "submarines" }), paper).plan as any; is("the heap: nothing is counted as submarines", !/submarine/i.test(JSON.stringify(p)), [p.rowIs, p.rowsAre]);
+}
+{
+  const { paper } = await planOf([file("report.md", `# Does a longer soak make softer chickpeas?\n\nI pressed twenty chickpeas from each batch under a 1 kg weight and measured how flat they went.\n\n| Soak (hours) | Squash (mm) |\n|---|---|\n| 4 | 1.2 |\n| 8 | 2.6 |\n| 12 | 3.9 |\n| 24 | 4.1 |\n\nAfter 12 hours a longer soak made little difference.\n`)]);
+  const p = copied(answer({ kind: "lines", rowIs: "", rowsAre: "", measure: "Squash, mm", across: ["4", "8", "12", "24"], acrossName: "Altitude, m", rows: [{ name: "Chickpeas", values: ["1.2", "2.6", "3.9", "4.1"] }], title: "After 12 hours a longer soak made little difference" }), paper); is("the chickpeas: the scale along the bottom has the table's own heading", (p.plan as any).acrossName === "Soak", [(p.plan as any).acrossName, (p.plan as any).acrossUnit]); is("the chickpeas: and the answer goes back", !!p.ask?.names.some((n) => n.name === "Altitude, m"), p.ask);
+}
 console.log(`${ok} passed, ${bad} failed`); if (bad) process.exit(1);

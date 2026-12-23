@@ -134,6 +134,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     ...(doubted ? [{ at: "", q: doubted }] : []),
     ...(b?.miss ? [{ at: where(p.rows[b.miss.row]!.name, p.across.length > 1 ? p.across[b.miss.col]?.name : undefined), q: safe(misses, "the question", () => asks(b, p!, material), null) }] : []),
     ...(r.doubt?.differs ?? []).map((x) => ({ at: where(x.row, x.at), q: `Your write-up gives ${short(x.wrote, 20)} for ${where(x.row, x.at)}, and your table has ${short(x.there, 20)}. Which is right?` })),
+    ...(r.doubt?.unheard ?? []).slice(0, 1).map((x) => ({ at: x, q: `We couldn\u2019t find \u201c${short(x)}\u201d in your work. What do you call it there?` })),
     ...(r.doubt?.names ?? []).slice(0, 1).map((x) => ({ at: x.name, q: `Is \u201c${short(x.name)}\u201d the right name for ${/^[\d\s.,-]+$/.test(x.there) ? "the row your file calls " : ""}\u201c${short(x.there)}\u201d?` })),
     // The rows are right and the title is code's own, so nobody has said yet what they show.
     ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
