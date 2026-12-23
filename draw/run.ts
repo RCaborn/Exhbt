@@ -81,11 +81,13 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   else if (note) {
     // A difference between two lines is joined to the gap itself, a little after the change.
     // A change along one line, or in one group, is told at that line's end.
-    const D = g.fact(r.mark), whose = D?.kind === "diff" ? (D.parts?.length === 2 ? D.parts.map((id) => g.group(g.fact(id)?.where)) : [g.group(D.where), g.group(D.where)]) : [], along1 = mids.length === 2 && whose.length === 2 && whose[0] !== null && whose[0] === whose[1] ? mids[whose[0]!]?.pts.at(-1) : undefined;
+    const D = g.fact(r.mark), whose = D?.kind === "diff" ? (D.parts?.length === 2 ? D.parts.map((id) => g.group(g.fact(id)?.where)) : D.cols[1] === r.by && !D.cols.includes(r.x!) ? [] : [g.group(D.where), g.group(D.where)]) : [], along1 = mids.length === 2 && whose.length === 2 && whose[0] !== null && whose[0] === whose[1] ? mids[whose[0]!]?.pts.at(-1) : undefined;
     const gapped = mids.length === 2 && D?.kind === "diff" && !along1, since = r.guide?.axis === "x" ? g.value(r.guide.at)?.value ?? xs[0] : xs[0];
-    const c = along1 ?? (gapped ? middle(mids[0].pts, mids[1].pts, mids[0].pts.findIndex(([a]) => a > x(since)) + 1) : tip(g, pts, Y, picked) || H.length ? tip(g, pts, Y, picked) ?? heart(H.map((q) => q.p)) : heart(hot.length ? hot.map((q) => q.p) : pts.map((q) => q.p))), max = s.phone ? 140 : 200;
+    // The gap is joined at either of its ends, so the line to it crosses neither of the two.
+    const from = gapped ? mids[0].pts.findIndex(([a]) => a > x(since)) + 1 : 0, gaps = gapped ? [0, 1, 2, -1].flatMap((k) => { const p = mids[0].pts[from + k], q = p && mids[1].pts.find(([a]) => Math.abs(a - p[0]) < 0.01); return q && p[0] > x(since) ? [p, q].sort((a, b) => a[1] - b[1]) : []; }) : [];
+    const c = along1 ?? (gapped ? middle(mids[0].pts, mids[1].pts, from) : tip(g, pts, Y, picked) || H.length ? tip(g, pts, Y, picked) ?? heart(H.map((q) => q.p)) : heart(hot.length ? hot.map((q) => q.p) : pts.map((q) => q.p))), max = s.phone ? 140 : 200;
     if (H.length && H.length <= 3 && !gapped) for (const q of H) s.ring("finding", q.p[0], q.p[1], rad * 1.2 + 3.2);
-    s.tell((m, small) => s.noteLines(note, m, small), max, { x: c[0], y: c[1], r: 3 }, { ...box, y: top - s.head + 2, h: foot - top + s.head - 6 }, { say: noteLine(g, note) });
+    s.tell((m, small) => s.noteLines(note, m, small), max, gaps.length ? gaps.map((q) => ({ x: q[0], y: q[1], r: 3 })) : { x: c[0], y: c[1], r: 3 }, { ...box, y: top - s.head + 2, h: foot - top + s.head - 6 }, { say: noteLine(g, note) });
   }
   nameLine?.(); label?.();
   if (s.words && !windowed) {
@@ -95,7 +97,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
       const over = e.length > 1 ? e[0]!.y + e[0]!.l.length * h + 2 - e[1]!.y : 0; if (over > 0) { e[0]!.y -= over / 2; e[1]!.y += over / 2; }
       for (const q of e) s.write("groups", q.l.map((text) => ({ text, weight: "b" as const })), right + 8, q.y);
     }
-    else if (!by && ys.length > 1 && !(facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])))) ys.forEach((n, k) => { const p = pts.filter((q) => q.k === k), best = p.reduce((a, b) => (k ? b.p[1] > a.p[1] : b.p[1] < a.p[1]) ? b : a); s.callout("groups", s.named(short(g.name(n)), k ? "strong" : "soft"), { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 }); });
+    else if (!by && ys.length > 1 && !(facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])))) ys.forEach((n, k) => { const p = pts.filter((q) => q.k === k), best = p.reduce((a, b) => (k ? b.p[1] > a.p[1] : b.p[1] < a.p[1]) ? b : a); s.callout("groups", s.named(short(g.name(n))), { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 }); });
   }
   s.h = Math.max(s.h, end + 2);
   if (!windowed) s.hits = { x: pts.map((q) => q.p[0]), y: pts.map((q) => q.p[1]), shade: pts.map((q) => (strong(q.i, q.k) ? "strong" : "soft")), steps: order(pts.map((_, i) => i), (H.length ? H : hot.length ? hot : pts).map((q) => pts.indexOf(q)), pts.map((q) => q.p[0]), pts.map((q) => -q.p[1])), read: (j) => said(g, pts[j].i, ys, strong) };

@@ -258,22 +258,25 @@ export class Scene {
     return [...(big ? [{ text: big, size, weight: "f" as Weight }, ...(text ? reg(text) : [])] : text ? wrap(text, max, this.tag, "b", this.m).map((text) => ({ text, weight: "b" as Weight, ...(n.apart ? { apart: true } : {}) })) : []), ...(n.chance ? reg(n.chance) : [])];
   }
 
-  /** A name on one line, or on two where the line is long. */
-  named(name: string, dot?: Exclude<Shade, "ink">): Line[][] { const cut = wrap(name, Math.max(56, this.m(name, this.tag, "b") * 0.62), this.tag, "b", this.m); return (cut.length === 2 ? [[name], cut] : [[name]]).map((v) => v.map((text, i) => ({ text, weight: "b" as Weight, ...(dot && !i ? { dot } : {}) }))); }
+  /** A name on one line, or on two where the line is long. It stands by a mark of its own, or a line leads it to one: a mark beside the name itself would read as one more reading. */
+  named(name: string): Line[][] { const cut = wrap(name, Math.max(56, this.m(name, this.tag, "b") * 0.62), this.tag, "b", this.m); return (cut.length === 2 ? [[name], cut] : [[name]]).map((v) => v.map((text) => ({ text, weight: "b" as Weight }))); }
 
   /**
    * The finding's words. They are set before any others, beside their point: on one more line, on the other side of it or a size down
    * before they go any further off, over it in room made for them, and only then with a longer line, which crosses no other.
    */
-  tell(make: (max: number, small: number) => Line[], max: number, to: { x: number; y: number; r: number }, within: Box, o: { near?: number; far?: number; pad?: number; line?: boolean; /** What goes under the graph where nothing is clear. */ say?: string } = {}): Box | null {
+  tell(make: (max: number, small: number) => Line[], max: number, at: { x: number; y: number; r: number } | { x: number; y: number; r: number }[], within: Box, o: { near?: number; far?: number; pad?: number; line?: boolean; /** What goes under the graph where nothing is clear. */ say?: string } = {}): Box | null {
+    // A gap or a jump has more than one place to stand by. Each is tried before the words get any smaller.
+    const all = Array.isArray(at) ? at : [at], to = all[0]!;
     const near = o.near ?? 8, pad = o.pad ?? 8, forms = (small: number, narrow = false) => { const seen = new Set<string>(); return [1, 0.72, 1.5, 0.55, ...(narrow ? [0.42] : [])].map((k) => make(max * k, small)).filter((v) => { const t = v.map((l) => l.text).join("|"); return !seen.has(t) && !!seen.add(t); }); };
     // A point near the top gets more room over it before its words go off to one side. Lower down, more room at the top wouldn't help.
-    const over = to.y - within.y - this.head; for (const [far, short] of [[32, 60], [80, 150]] as const) {
-      for (const small of [0, 1, 2]) { const b = this.callout("finding", forms(small), to, within, { ...o, near, pad, far, only: true, strict: true }); if (b) return b; }
+    const over = Math.min(...all.map((q) => q.y)) - within.y - this.head; for (const [far, short] of [[32, 60], [80, 150]] as const) {
+      for (const small of [0, 1, 2]) for (const q of all) { const b = this.callout("finding", forms(small), q, within, { ...o, near, pad, far, only: true, strict: true }); if (b) return b; }
       // In a tight spot they stand closer in, on one line more, before they ask for more room or go further off.
-      for (const small of [0, 1, 2]) { const b = this.callout("finding", forms(small, true), to, within, { ...o, near: Math.min(near, 3), pad: 5, far, only: true, strict: true }); if (b) return b; }
+      for (const small of [0, 1, 2]) for (const q of all) { const b = this.callout("finding", forms(small, true), q, within, { ...o, near: Math.min(near, 3), pad: 5, far, only: true, strict: true }); if (b) return b; }
       if (!this.last && this.words && over < short) { this.want = STEP; this.asks++; return null; }
     }
+    if (all.length > 1) for (const only of [true, false]) for (const small of [0, 1]) for (const q of all) { const b = this.callout("finding", forms(small), q, within, { ...o, near, pad, far: o.far ?? 330, only, strict: true }); if (b) return b; }
     return this.callout("finding", forms(0), to, within, { ...o, near, pad, far: o.far ?? 330, must: true });
   }
 
@@ -291,7 +294,7 @@ export class Scene {
       if (o.must) { if (this.last) this.below.push(o.say ?? variants[0].map((l) => l.text).join(" ")); else { this.want = STEP; this.asks++; } }
       return null;
     }
-    const lines = variants[spot.size];
+    const lines = variants[spot.size]!;
     if (o.line !== false && spot.long > 9) {
       this.line(layer, `M${r1(spot.from[0])} ${r1(spot.from[1])}L${r1(spot.end[0])} ${r1(spot.end[1])}`, "gx-lead");
       // The line itself is held too, so a later label can't be written across it.

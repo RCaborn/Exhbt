@@ -34,6 +34,8 @@ const off = (x: number, y: number, [x1, y1, x2, y2]: readonly [number, number, n
 
 /** Up to this many marks can be told apart, so no joining line should run over one that isn't its own. */
 export const EACH = 120;
+/** How far apart two pieces of text stand on one row. */
+const SIDE = 12;
 
 export class Room {
   held: Held[] = [];
@@ -58,7 +60,8 @@ export class Room {
     for (let j = Math.floor(b.y / 8); j <= Math.floor((b.y + b.h) / 8); j++) for (let i = Math.floor(b.x / 8); i <= Math.floor((b.x + b.w) / 8); i++) n += this.grid.get(j * 1000 + i) ?? 0;
     return n;
   }
-  free(b: Box, pad = 4, line = 1) { return !this.held.some((h) => { if (h.kind !== "line") return hit(b, h, pad); if (!hit(b, h, line)) return false; const e = h.ends, k = line + (h.half ?? 0); return !e || cuts(e[0], e[1], e[2], e[3], { x: b.x - k, y: b.y - k, w: b.w + 2 * k, h: b.h + 2 * k }); }); }
+  /** Words on one row keep further apart sideways than one over the other, or two of them would read as one line. `own` is the number they stand beside and belong to. */
+  free(b: Box, pad = 4, line = 1, own?: Box) { return !this.held.some((h) => { if (own && h.x === own.x && h.y === own.y && h.w === own.w && h.h === own.h) return false; if (h.kind !== "line") return h.kind === "label" && pad < SIDE ? hit({ x: b.x - SIDE + pad, y: b.y, w: b.w + 2 * (SIDE - pad), h: b.h }, h, pad) : hit(b, h, pad); if (!hit(b, h, line)) return false; const e = h.ends, k = line + (h.half ?? 0); return !e || cuts(e[0], e[1], e[2], e[3], { x: b.x - k, y: b.y - k, w: b.w + 2 * k, h: b.h + 2 * k }); }); }
 
   /**
    * The best clear spot for a box of `w` by `h` near `to`, with the point its line should end on. The line that joins them crosses
@@ -98,7 +101,7 @@ export class Room {
           c += Math.min(3, crossed.length) * 34 + met * 3 + Math.min(3, others) * 30;
         }
         // Words with a line between them and their own mark are read as that line's.
-        else if (drawn > 2 && lines.some((h) => !h.guide && h.ends && meet([from[0], from[1], end[0], end[1]], h.ends))) { if (o.clean) continue; c += 80; }
+        else { const px = Math.max(x, Math.min(x + s.w, to.x)), py = Math.max(y, Math.min(y + s.h, to.y)); if (lines.some((h) => h.ends && meet([to.x, to.y, px, py], h.ends))) { if (o.clean) continue; c += 80; } }
         if (c < cost) { cost = c; best = { ...b, size, from, end, long: drawn }; }
       }
     });

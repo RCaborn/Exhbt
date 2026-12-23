@@ -9,7 +9,7 @@ import { fewer, type Measure } from "./text";
  * motion. A drag up or down a phone scrolls the page as usual.
  */
 const NS = "http://www.w3.org/2000/svg";
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches, stop = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 
 export function feel(root: HTMLElement, g: Checked) {
   const stops = [...root.querySelectorAll<HTMLElement>(".gx-plot")].map((el) => {
@@ -36,7 +36,9 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const put = () => {
     laid = layout(g, width, { look, measure, id, brief: root.hasAttribute("data-brief"), window: win, head: win && laid?.width === width ? laid.scene.head : undefined });
     stage.innerHTML = laid.svg;
-    if (main) { const s = root.querySelector("[data-said]"), few = Number(s?.getAttribute("data-few") ?? 0), seen = fewer(laid.said, few); if (s) s.textContent = seen.length ? ` ${seen.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : ""; }
+    if (main) { const s = root.querySelector("[data-said]"), few = Number(s?.getAttribute("data-few") ?? 0), seen = fewer(laid.said, few); if (s) s.textContent = seen.length ? ` ${seen.map(stop).join(" ")}` : "";
+      // Words left to the press at this width, which the server's own widths had room for.
+      const list = root.querySelector(".gx-more ul"); if (list) for (const t of laid.scene.asides.map(stop)) if (![...list.children].some((q) => q.textContent === t)) { const l = document.createElement("li"); l.textContent = t; list.append(l); } }
     const z = laid.zoom;
     if (z) {
       const px = (v: number) => z.strip.x + ((v - z.lo) / (z.hi - z.lo)) * z.strip.w, a = px(z.window[0]), b = px(z.window[1]);

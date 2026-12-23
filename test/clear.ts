@@ -37,7 +37,8 @@ export function faults(L: Laid, wide = 1): string[] {
   T.forEach((a, i) => {
     if (a.x < -0.6 || a.x + a.w > W + 0.6) out.push(`OUT "${a.t}" ${r(a.x)} to ${r(a.x + a.w)} of ${W}`); if (a.y < -1 || a.y + a.h > H + 1) out.push(`OVER "${a.t}" ${r(a.y)} to ${r(a.y + a.h)} of ${r(H)}`);
     for (const b of T.slice(i + 1)) { const x = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), y = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); if (x > 0.5 && y > 0.5) out.push(`CLASH "${a.t}" / "${b.t}" ${r(x)}x${r(y)}`); }
-    const ink = { x: a.x + 1, y: a.y + 1.5, w: a.w - 2, h: a.h - 3 }, met = new Set(P.filter((p) => !QUIET.test(p.cls) && p.at.some((s) => cuts(...s, ink))).map((p) => p.cls.replace("gx-l ", "")));
+    // Side to side a line that only touches the words counts too.
+    const ink = { x: a.x - 0.5, y: a.y + 1.5, w: a.w + 1, h: a.h - 3 }, met = new Set(P.filter((p) => !QUIET.test(p.cls) && p.at.some((s) => cuts(...s, ink))).map((p) => p.cls.replace("gx-l ", "")));
     for (const c of met) out.push(`LINE ${c} through "${a.t}"`);
   });
   // A joining line may cross a grey line, or the level line of a limit. The finding's lines and a fitted or slanting line it may not.

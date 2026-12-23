@@ -1,6 +1,6 @@
 import type { Fact } from "../recipe";
 import { r1 } from "./marks";
-import type { Box } from "./place";
+import { EACH, type Box } from "./place";
 import { LEAD, type Graph, type Layer, type Line, type Note, type Scene, type Shade } from "./scene";
 import { match } from "./slice";
 import { wrap, type Weight } from "./text";
@@ -117,7 +117,8 @@ export function flank(s: Scene, num: Box, size: number, text: string, left: numb
     const room = Math.min(n === 1 ? 460 : 300, side > 0 ? right - num.x - num.w - gap : num.x - gap - left); if (n > most || room < 56) continue;
     const l = wrap(text, room, s.tag, "r", s.m); if (l.length > n || l.some((t) => s.m(t, s.tag, "r") > room)) continue;
     const lines = l.map((t) => ({ text: t })), z = s.size(lines), b = { x: side > 0 ? num.x + num.w + gap : num.x - gap - z.w, y: foot - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD, w: z.w, h: z.h };
-    if (b.y < 0 || !s.room.free(b, 4, 2) || s.room.under({ x: b.x, y: b.y + 2, w: b.w, h: b.h - 6 }) || s.room.over(b)) continue;
+    // Among few marks the clear place is known to the pixel. Among many it is judged by how full each small square is.
+    if (b.y < 0 || !s.room.free(b, 4, 2, num) || (s.room.marks > EACH && s.room.under({ x: b.x, y: b.y + 2, w: b.w, h: b.h - 6 })) || s.room.over({ x: b.x, y: b.y - 1, w: b.w, h: b.h + 3 })) continue;
     return s.write("finding", lines, side > 0 ? b.x : num.x - gap, b.y, side > 0 ? "start" : "end", { halo: true });
   }
   return null;

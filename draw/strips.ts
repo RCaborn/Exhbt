@@ -18,9 +18,9 @@ export function strips(s: Scene, g: Graph) {
   for (let i = 0; i < g.n; i++) if (V[i] !== null && (!by || by.v![i] !== null)) rows.push(i);
   if (dated && s.phone && s.words && !by && rows.length <= 14 && g.label(rows[0])) return listed(s, g, rows, V);
   const vs = rows.map((i) => V[i]!), z = tickSize(s), of1 = (i: number) => by?.v?.[i] ?? -1;
-  const mark = g.fact(r.mark), picked = g.picked(), group = by ? g.group(mark?.where) : null, diff = mark?.parts?.length === 2 && by?.levels && (!picked || r.form === "nothing");
+  const mark = g.fact(r.mark), picked = g.picked(), group = by ? g.group(mark?.where) : null, gap2 = mark?.kind === "diff" && !mark.parts && !mark.where && by?.levels?.length === 2 && mark.cols[1] === by.name, diff = (mark?.parts?.length === 2 || gap2) && by?.levels && (!picked || r.form === "nothing");
   // A difference picks out the two groups it compares, the second of them strong.
-  const pair = diff ? mark!.parts!.map((id) => g.group(g.fact(id)?.where)) : [], last = pair.length === 2 && pair[1] !== null && pair[0] !== null ? pair[1] : (by?.levels?.length ?? 1) - 1;
+  const pair = gap2 ? [0, 1] : diff ? mark!.parts!.map((id) => g.group(g.fact(id)?.where)) : [], last = pair.length === 2 && pair[1] !== null && pair[0] !== null ? pair[1] : (by?.levels?.length ?? 1) - 1;
   // Two alike among others: both of them are the finding.
   const alike = r.form === "nothing" && !!by?.levels && by.levels.length > 2 && pair.length === 2 && !pair.includes(null);
   // Who is dark: the one or two the recipe names, or else whoever the marked number is about. A slice inside one group is dark by itself.
@@ -116,7 +116,6 @@ export function strips(s: Scene, g: Graph) {
   sets.forEach((q, k) => q.is.forEach((i, j) => { names.set(i, [snap(x(V[i]!)), base[k]! - piles[k]![j]!]); }));
   if (rows.length < 700) for (const t of ts) if (t.v >= lo && t.v <= hi && !named) s.line("ground", `M${r1(x(t.v))} ${r1(head + 2)}V${r1(foot)}`, "gx-grid");
   s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
-  if (!show && !log && lo < 0 && hi > 0) s.line("ground", `M${r1(x(0))} ${r1(head + 2)}V${r1(foot)}`, "gx-axis");
   if (up && sets.length > 1) sets.forEach((_, k) => s.line("ground", `M${r1(left)} ${r1(base[k]! + rad + 1.5)}H${r1(right)}`, "gx-grid"));
   const end = footAxis(s, x, ts, foot, left, right, dated ? undated(lo, hi, ts, show) : g.title(vn), { gap: 0 });
 
@@ -186,7 +185,8 @@ export function strips(s: Scene, g: Graph) {
     // The picked-out ones are always named. The other two only where that covers nothing: a press names every one.
     for (const i of want) { const [a, b] = at(i), t = g.label(i), main = H.includes(i); s.callout(main ? "finding" : "marks", [[t], wrap(t, 120, s.tag, main ? "b" : "r", s.m)].map((l) => l.map((text) => ({ text, weight: main ? "b" as const : "r" as const }))), { x: a, y: b, r: bold + 1 }, all, { far: 200, near: 6, prefer: [0, -1], others: rows.filter((o) => o !== i).map(at), ...(main ? { must: true, say: `${t}: ${cell(vc, i)}` } : { only: true }) }); }
   }
-  // The limit is drawn last, opened wherever words lie across it.
+  // The zero line and the limit are drawn last, opened wherever words lie across them.
+  if (!show && !log && lo < 0 && hi > 0) upright(s, "ground", x(0), head + 2, foot, "gx-axis");
   if (r.guide?.kind === "level") for (const px of aims) upright(s, "guides", px, head + 2, foot, "gx-guide");
   s.h = Math.max(s.h, end + 2); under(s, after);
   const nm = short(g.name(vn)), extra = g.data.cols.filter((c) => c !== vc && c !== by && c.type !== "label" && c.v);
@@ -297,7 +297,9 @@ export function few(s: Scene, g: Graph, stacked = false): void {
     else s.write("marks", own, 0, b - R - 8 - s.tag * LEAD * text[k]!.length, "start", { halo: true });
     // A number goes to the right of its mark, or to the left where the edge or the limit's line is in the way.
     const edge = q.v.pm ? Math.abs(x(q.v.value + q.v.pm) - a) + 8 : R + 8, ax = aim ? x(aim.value) : -1, wide = (h: number) => s.m(label, h, hot ? "f" : "r"), ahead = (h: number) => a + edge + wide(h) <= s.w - 2, back = (h: number) => a - edge - wide(h) > left;
-    const h = !hot || !side ? (hot ? big : s.tag) : [big, 24, 20, s.tag].find((h) => ahead(h) || back(h)) ?? s.tag, w = wide(h), over = (!ahead(h) && (back(h) || !side)) || (ax > a + edge - 4 && ax < a + edge + w + 4 && back(h));
+    // The limit's line stays whole where a step smaller lets the number stand clear of it.
+    const right1 = (h: number) => ahead(h) && !(ax > a + edge - 4 && ax < a + edge + wide(h) + 4), left1 = (h: number) => back(h) && !(ax > a - edge - wide(h) - 4 && ax < a - edge + 4), sizes = [big, 24, 20, s.tag];
+    const h = !hot || !side ? (hot ? big : s.tag) : sizes.slice(0, 3).find((h) => right1(h) || left1(h)) ?? sizes.find((h) => ahead(h) || back(h)) ?? s.tag, over = !right1(h) && (left1(h) || !ahead(h)) && (back(h) || !side);
     if (side) s.write(on, [{ text: label, size: h, weight: hot ? "f" : "r" }], over ? a - edge : a + edge, b - h * 0.62, over ? "end" : "start", { halo: true });
     else s.write(on, [{ text: label, size: hot ? 22 : s.tag, weight: hot ? "f" : "r" }], s.w, b - R - 8 - (hot ? 22 : s.tag) * 1.24, "end");
   });
