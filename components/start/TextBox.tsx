@@ -83,12 +83,12 @@ export function SuggestBox({ list, stage, onTake, ...box }: Omit<TextBoxProps, "
     onType(v);
     stage.later(`suggest-${field}`, () => show(suggest(list, v)));
   };
-  const take = (i: number) => {
+  const take = (i: number, key = false) => {
     const input = document.getElementById(`start-${field}`);
     show([]);
     onTake(hits[i]!, input?.closest(".start-field") ?? null);
-    // A phone's keyboard has done its work; with a mouse the field keeps the focus.
-    if (!matchMedia("(pointer: fine)").matches) input?.blur();
+    // By a finger, a phone's keyboard has done its work. By a mouse or a key, the field keeps the focus.
+    if (!key && !matchMedia("(pointer: fine)").matches) input?.blur();
     else input?.focus({ preventScroll: true });
   };
   const keys = (e: React.KeyboardEvent) => {
@@ -101,7 +101,7 @@ export function SuggestBox({ list, stage, onTake, ...box }: Omit<TextBoxProps, "
       setAt(at < 0 ? (step > 0 ? 0 : hits.length - 1) : (at + step + hits.length) % hits.length);
     } else if (e.key === "Enter" && at >= 0) {
       e.preventDefault();
-      take(at);
+      take(at, true);
     } else if (e.key === "Escape") {
       e.preventDefault();
       show([]);
