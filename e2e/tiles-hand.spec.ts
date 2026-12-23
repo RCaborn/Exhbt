@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
+import { byCode, readAll, settle } from "../lib/graphs";
 import { jobPage } from "./fixtures/tiles/job";
 import { tileId, tilePage } from "./fixtures/tiles/pages";
 import { HOME, READY, expect, fresh, inWords, openEditor, seed, setKind, signIn, stateNow, test, undoLabel, waitReady, waitSaved } from "./portfolio-editor";
@@ -330,6 +331,31 @@ test.describe("with a mouse", () => {
     expect(await w.drawn()).toEqual(order);
     await undo(page).click();
     expect(await w.drawn()).not.toEqual(order);
+  });
+
+  test("a graph with more rows than a project holds is drawn from its own file, once the editor is up", async ({ page }) => {
+    const { username } = fresh({ username: "x" } as never, "rows");
+    const fixture = await tilePage(username, "exhbt2", SIZES);
+    const { ids } = await openEditor(page, fixture);
+    // 900 made-up readings: over the 400 that are kept inside a project.
+    const csv = ["Real redshift,Guessed redshift", ...Array.from({ length: 900 }, (_, i) => `${(0.05 + i / 2000).toFixed(4)},${(0.05 + i / 2000 + Math.sin(i * 2.21) * 0.02).toFixed(4)}`)].join("\n");
+    const made = byCode(settle(await readAll([{ name: "many.csv", bytes: new TextEncoder().encode(csv) }])));
+    const g = made.graph ?? made.options![0]!;
+    const res = await page.request.post(`/api/exhbts/${ids.galaxies}/graph`, { data: { sectionId: "graph-1", recipe: g.recipe, rows: g.data } });
+    expect(res.status(), await res.text()).toBe(200);
+    const { section } = (await res.json()) as { section: { kind: string; recipe: { data: { file?: string } } } };
+    const file = section.recipe.data.file!;
+    expect(file).toBeTruthy();
+    for (const e of fixture.exhbts) if (e.key === "galaxies") (e.doc as { sections: { kind: string }[] }).sections = (e.doc as { sections: { kind: string }[] }).sections.map((s) => (s.kind === "graph" ? section : s));
+    await seed(page, fixture);
+
+    const asked = page.waitForResponse((r) => r.url().includes(file));
+    await page.reload();
+    await waitReady(page);
+    expect((await asked).status()).toBe(200);
+    // Drawn by the engine, as the visitor's page draws it: marks for hundreds of readings, not the plain chart.
+    const marks = () => on(page, ids).tile("galaxies").evaluate((li) => li.querySelector("svg.hg-view, .hg-view svg")?.innerHTML.length ?? 0);
+    await expect.poll(marks).toBeGreaterThan(5000);
   });
 
   test("with less motion asked for, nothing slides", async ({ page }) => {

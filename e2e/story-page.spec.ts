@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { plain, wordCount, words, LIMITS, type ExhbtDoc } from "../lib/exhbt/blocks";
@@ -14,7 +15,7 @@ import { is } from "./graphs";
  * numbers in e2e/story-draw.spec.ts; here it is measured on the page. The page is drawn from what is stored, so the
  * switch for writing stories (EXHBT_STORY) can be on or off.
  *
- * GOLDEN=write writes the golden copies of the markup, with the graph engine's own drawing left out of them: it has golden
+ * GOLDEN=write writes the golden copies of the markup (GOLDEN=print prints them, packed, where a file can't be fetched back), with the graph engine's own drawing left out of them: it has golden
  * copies of its own, and its next round changes every one.
  */
 
@@ -400,6 +401,7 @@ for (const slug of ["card", "act", "signs", "power", "bare"])
     if (process.env.GOLDEN === "write") {
       fs.mkdirSync(GOLDEN, { recursive: true });
       fs.writeFileSync(file, `${got}\n`);
-    } else expect(got).toBe(fs.readFileSync(file, "utf8").replace(/\n$/, ""));
+    } else if (process.env.GOLDEN === "print") console.log(`GOLDEN ${slug} ${gzipSync(`${got}\n`).toString("base64")}`);
+    else expect(got).toBe(fs.readFileSync(file, "utf8").replace(/\n$/, ""));
     await page.context().close();
   });
