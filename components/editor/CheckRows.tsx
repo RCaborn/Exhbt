@@ -4,7 +4,7 @@ import "./check-rows.css";
 import { useMemo, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
-import { answerCheck, checkRows, tickNumbers, type CheckRow, type NumberSource } from "@/lib/exhbt/numbers";
+import { answerCheck, checkRows, numbersAsWritten, tickNumbers, type CheckRow, type NumberSource } from "@/lib/exhbt/numbers";
 import { normaliseNumber, numberSpans } from "@/lib/exhbt/verify";
 
 /**
@@ -37,7 +37,10 @@ export function CheckRows({
 }): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => checkRows(doc, sources), [doc, sources]);
+  // A draft with `checks` has each number as the project writes it. Any other has today's list, to the letter.
+  const written = useMemo(() => (doc.checks ? numbersAsWritten(doc) : (n: string) => n), [doc]);
   if (!rows.length) return null;
+  const right = doc.checks ? "That’s right" : "That's right";
 
   const answer = (row: CheckRow, fn: (doc: ExhbtDoc) => ExhbtDoc, label: string, said: string) => {
     const at = rows.indexOf(row);
@@ -52,10 +55,11 @@ export function CheckRows({
   };
 
   const numberRow = (row: CheckRow) => {
-    const shown = row.numbers.join(", ");
+    const each = row.numbers.map(written);
+    const shown = each.join(" · ");
     const path = row.path;
     return (
-      <li key={`${row.kind}|${shown}`} data-check-row={row.kind} className={row.kind === "found" ? "check-row check-row-found" : "check-row"}>
+      <li key={`${row.kind}|${row.numbers.join("|")}`} data-check-row={row.kind} className={row.kind === "found" ? "check-row check-row-found" : "check-row"}>
         <span className="check-words">
           {row.kind === "found" ? (
             <strong className="font-mono">{shown}</strong>
@@ -64,7 +68,7 @@ export function CheckRows({
               Check this number: <strong className="font-mono">{shown}</strong>
             </>
           )}
-          {row.kind === "missing" && <span className="check-more">We couldn&apos;t find it in your files. Fix it in the text, or confirm it.</span>}
+          {row.kind === "missing" && <span className="check-more">We couldn{doc.checks ? "’" : "'"}t find it in your files. Fix it in the text, or confirm it.</span>}
           {row.quotes.map((q) => (
             <q key={q} className="check-more">
               <Quote text={q} numbers={row.numbers} />
@@ -75,13 +79,13 @@ export function CheckRows({
           <Button
             size="sm"
             className={buttonClass}
-            label={`That's right: ${shown}`}
-            onClick={() => answer(row, (d) => tickNumbers(d, row.numbers), `confirm ${row.numbers.length > 3 ? `${row.numbers.length} numbers` : shown}`, `Confirmed ${shown}.`)}
+            label={`${right}: ${each.join(", ")}`}
+            onClick={() => answer(row, (d) => tickNumbers(d, row.numbers), `confirm ${row.numbers.length > 3 ? `${row.numbers.length} numbers` : each.join(", ")}`, `Confirmed ${each.join(", ")}.`)}
           >
-            That&apos;s right
+            {right}
           </Button>
           {showMe && path && (
-            <Button size="sm" className={buttonClass} label={`Show me: ${shown}`} onClick={() => showMe(path)}>
+            <Button size="sm" className={buttonClass} label={`Show me: ${each.join(", ")}`} onClick={() => showMe(path)}>
               Show me
             </Button>
           )}
@@ -114,7 +118,7 @@ export function CheckRows({
             <span className="check-actions">
               {row.kind === "read" ? (
                 <Button size="sm" className={buttonClass} onClick={() => answer(row, (d) => answerCheck(d, "read"), "read it through", "Marked as read.")}>
-                  I&apos;ve read it
+                  I’ve read it
                 </Button>
               ) : (
                 <Button size="sm" className={buttonClass} onClick={() => answer(row, (d) => answerCheck(d, "we"), "check the words", "Done.")}>

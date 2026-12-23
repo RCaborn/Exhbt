@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { z } from "zod/v4";
 import { canView } from "@/lib/access";
 import { BUILD_IT_YOURSELF, LAYOUT_REFUSED } from "@/lib/add-exhbt";
 import { isAdmin } from "@/lib/admin";
@@ -12,7 +11,7 @@ import { runInBackground } from "@/lib/background";
 import { editorKind } from "@/lib/editor-kind-server";
 import { emptyDoc, ExhbtDocSchema, LIMITS, text, validateForPublish, withoutStrayLinks, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { formatOf, isFormat, LAYOUT_NOT_OFFERED, mayCarryFormat, offeredIn } from "@/lib/exhbt/formats";
-import { stepNames, withMarks } from "@/lib/exhbt/marks";
+import { markStepsOn, numbersLeftOn, type MarkResult } from "@/lib/exhbt/mark-steps";
 import { MAX_LISTED_NUMBERS, READ_FIRST, thingsLeft } from "@/lib/exhbt/numbers";
 import { slugify, uniqueSlug } from "@/lib/exhbt/slug";
 import { startingDoc } from "@/lib/exhbt/sections";
@@ -204,37 +203,14 @@ export async function saveDraft(id: string, raw: unknown): Promise<SaveResult> {
   return ok ? { ok: true, savedAt: new Date().toISOString() } : { ok: false, error: "This project isn't yours to edit." };
 }
 
-/** The person's own project, or null: getExhbt returns anyone's, so whose it is is asked here. Signed out is null too. */
-async function ownProject(id: unknown) {
-  const user = isPhase2Enabled() ? await getCurrentUser() : null;
-  const project = user && typeof id === "string" ? await getStore().getExhbt(id) : null;
-  return user && project?.userId === user.id ? { user, project } : null;
-}
-
 /** How many numbers still wait to be checked, for the drafting page (decision 0048). Null unless the project is theirs. */
 export async function numbersLeft(id: string): Promise<number | null> {
-  const mine = await ownProject(id);
-  return mine && thingsLeft(mine.project.doc).numbers;
+  return numbersLeftOn(id);
 }
 
-const Marks = z.object({ steps: z.array(z.string()).max(50), mine: z.array(z.number().int().min(0)).max(50) });
-const MARKS_NOT_SAVED = "We couldn't save that. Try again.";
-
-/**
- * Group work: marks the steps the person did, and unmarks the rest (lib/exhbt/marks.ts, decision 0048). `steps` is the
- * steps as the page showed them, so marks never land on steps that were changed in another tab since.
- */
-export async function markSteps(id: string, steps: string[], mine: number[]): Promise<{ ok: true } | { ok: false; error: string }> {
-  const sent = Marks.safeParse({ steps, mine });
-  const own = await ownProject(id);
-  if (!sent.success || !own) return { ok: false, error: MARKS_NOT_SAVED };
-  const { doc } = own.project;
-  const now = stepNames(doc);
-  if (now.length !== sent.data.steps.length || now.some((s, i) => s !== sent.data.steps[i])) {
-    return { ok: false, error: "These steps have changed. Open the project to mark yours." };
-  }
-  const saved = await getStore().saveExhbtDraft(id, own.user.id, withMarks(doc, sent.data.mine));
-  return saved ? { ok: true } : { ok: false, error: MARKS_NOT_SAVED };
+/** Group work: marks the steps the person did, and unmarks the rest (lib/exhbt/mark-steps.ts). */
+export async function markSteps(id: string, steps: string[], mine: number[]): Promise<MarkResult> {
+  return markStepsOn(id, steps, mine);
 }
 
 export type PublishResult = { ok: true; slug: string; publishedAt: string | null } | { ok: false; reasons: string[] };

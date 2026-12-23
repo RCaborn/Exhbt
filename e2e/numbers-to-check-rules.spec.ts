@@ -4,7 +4,7 @@ import type { Chart } from "../lib/exhbt/charts";
 import { aiVersionOf, readAiVersion, replaceBlock, sameBlock } from "../lib/exhbt/draft-blocks";
 import { figureSentence } from "../lib/exhbt/drafted";
 import { withMarks } from "../lib/exhbt/marks";
-import { aiNumbers, checkRows, leftToCheck, notFoundLeft, QUOTE_CHARS, thingsLeft, tickNumbers, withNewNumbers, withSources } from "../lib/exhbt/numbers";
+import { aiNumbers, checkRows, leftToCheck, notFoundLeft, numbersAsWritten, QUOTE_CHARS, thingsLeft, tickNumbers, withNewNumbers, withSources } from "../lib/exhbt/numbers";
 import { withWorkVisual } from "../lib/exhbt/sections";
 import { diffEntry, applyUndo } from "../components/exhbt-editor/undo";
 
@@ -25,6 +25,11 @@ const listed = (d: ExhbtDoc, source: string, quotes: { value: string; sourceQuot
 };
 
 test.describe("a new draft's numbers", () => {
+  test("a number is shown as the project writes it, else as its graph prints it", () => {
+    const chart = { ...bar(14200, 7.9, 6.5, 1.23456), unit: "%" } as Chart;
+    const shown = numbersAsWritten(fresh({ gap: text("We checked 14,200 records from 2019–2020 in 3 weeks."), sections: [graph(chart), graph({ ...bar(31), unit: "per 100" } as Chart)] }));
+    expect(["14200", "7.9", "6.5", "1.23456", "–2020", "3", "31"].map(shown)).toEqual(["14,200", "7.9%", "6.5%", "1.23456", "2020", "3", "31 per 100"]);
+  });
   test("a number with another meaning is listed with the line it came from", () => {
     const got = listed(fresh({ sections: [findings("Complaints fell 12%.")] }), "We ran it for a term.\nThere were 12 volunteers on the rota.");
     expect(got.toCheck).toEqual(["12%"]);

@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe folder b-final"
+run-name: "probe folder c-final"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 3)"
+    name: "probe (${{ matrix.shard }} of 4)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2,3]
+        shard: [1,2,3,4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,4 +30,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/folder-drafts.spec.ts e2e/folder-words.spec.ts e2e/add-exhbt.spec.ts e2e/phase2-draft.spec.ts e2e/long-files.spec.ts --shard=${{ matrix.shard }}/3 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/numbers-to-check.spec.ts e2e/draft-one-at-a-time.spec.ts e2e/folder-server.spec.ts e2e/phase2-draft.spec.ts e2e/phase2-draft-tools.spec.ts e2e/start-server.spec.ts e2e/publish-safety.spec.ts e2e/editor-topbar.spec.ts e2e/editor-sheets.spec.ts e2e/editor-figures.spec.ts e2e/auto-figure.spec.ts e2e/phase2-formats.spec.ts e2e/phase2-graphs.spec.ts e2e/r2-fixes.spec.ts e2e/key-order.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000

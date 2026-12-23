@@ -1,5 +1,6 @@
 import type { DraftNumber } from "@/lib/ai/exhbt-draft";
 import type { ExhbtDoc } from "./blocks";
+import { asChart, chartValues, fmtValue, valueFormatter, type Chart } from "./charts";
 import { unmarked } from "./emphasis";
 import { misquoted, normaliseNumber, numbersIn, numbersInDoc, numberPaths, numberSpans, unverifiedNumbers } from "./verify";
 
@@ -183,6 +184,30 @@ export function notFoundLeft(doc: ExhbtDoc, sources: NumberSource[] | null): str
   if (!sources) return [];
   const found = new Set(sources.map((s) => key(s.value)));
   return left.filter((n) => !found.has(key(n)));
+}
+
+/** Each value on a graph as the graph prints it: "14,200", "7.9%", "4 min". */
+function printed(raw: Chart): string[] {
+  const c = asChart(raw);
+  if (c.kind === "numbers") return c.tiles.flatMap((t) => [t.value, ...(t.from === undefined ? [] : [t.from])].map((v) => fmtValue(v, t.unit)));
+  if (c.kind === "scatter") return c.points.flatMap((p) => [fmtValue(p.x, c.xUnit), fmtValue(p.y, c.unit)]);
+  return chartValues(c).map(valueFormatter(c));
+}
+
+/**
+ * How the project writes a number, for the person to read: its words' own form ("14,200", "7.9%"), else its graph's. The
+ * list itself may hold a bare "14200", since a graph keeps values. The dash of a range ("3–24") isn't part of the number.
+ */
+export function numbersAsWritten(doc: ExhbtDoc): (n: string) => string {
+  const out = new Map<string, string>();
+  const bare = /^[\d.]+$/;
+  const graphs = doc.sections.flatMap((s) => (s.kind === "graph" ? printed(s.chart) : []));
+  for (const form of [...numbersInDoc(doc).filter((n) => !/^[-−–]/.test(n) && !bare.test(n)), ...graphs]) {
+    // A unit can hold a figure of its own ("per 100"): the value is the first number. One the graph rounds isn't this number.
+    const k = key(numbersIn(form)[0] ?? "");
+    if (k && !out.has(k)) out.set(k, form);
+  }
+  return (n) => out.get(key(n)) ?? n.replace(/^–\s?/, "");
 }
 
 /** The most quotes one row shows. */

@@ -16,7 +16,9 @@ import { atRest, docNow, field, freshName, openDoc, READY, readStored, typeIn, u
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const FOUND = "Found in your files. Check each one.";
-const NOT_FOUND = "We couldn't find it in your files. Fix it in the text, or confirm it.";
+const NOT_FOUND = "We couldn’t find it in your files. Fix it in the text, or confirm it.";
+/** What a draft without the new rules says, as it always has. */
+const NOT_FOUND_BEFORE = NOT_FOUND.replace("’", "'");
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(600_000);
@@ -38,7 +40,7 @@ async function open(page: Page, tag: string, data: object = {}, set = "on"): Pro
 }
 const fixButton = (page: Page) => page.locator(`${READY} .xe-fix-button`);
 const panel = (page: Page) => page.getByRole("region", { name: "Things to fix before publishing" });
-const ticks = (page: Page) => panel(page).getByRole("button", { name: /^That's right/ });
+const ticks = (page: Page) => panel(page).getByRole("button", { name: /^That’s right/ });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Review and publish" });
 const publish = async (page: Page) => {
   await page.getByRole("button", { name: "Review and publish" }).click();
@@ -52,7 +54,7 @@ test("every number waits, with the line it came from, and one press ticks a whol
   const count = before.unverified!.length;
   await expect(fixButton(page)).toHaveAccessibleName(`${count} numbers to check`);
   await fixButton(page).click();
-  // The one the stand-in worked out, alone and first, in the words there have always been.
+  // The one the stand-in worked out, alone and first.
   const missing = panel(page).getByRole("list", { name: "Numbers to check" }).getByRole("listitem");
   await expect(missing).toHaveCount(1);
   await expect(missing).toContainText(NOT_FOUND);
@@ -60,8 +62,8 @@ test("every number waits, with the line it came from, and one press ticks a whol
   // The rest by the part they are in: the whole graph is one row, with its lines, and the numbers in bold in them.
   const found = panel(page).getByRole("list", { name: "Found in your files" }).getByRole("listitem");
   const graph = found.last();
-  const names = await graph.getByRole("button", { name: /^That's right/ }).getAttribute("aria-label");
-  const numbers = names!.replace("That's right: ", "").split(", ");
+  const names = await graph.getByRole("button", { name: /^That’s right/ }).getAttribute("aria-label");
+  const numbers = names!.replace("That’s right: ", "").split(", ");
   expect(numbers.length).toBeGreaterThan(1);
   await expect(graph.locator("q").first()).toBeVisible();
   expect(await graph.locator("q").count()).toBeLessThanOrEqual(3);
@@ -69,7 +71,7 @@ test("every number waits, with the line it came from, and one press ticks a whol
   await atRest(page);
   expect((await new AxeBuilder({ page }).withTags(WCAG).include(".xe-fix-panel").analyze()).violations).toEqual([]);
 
-  await graph.getByRole("button", { name: /^That's right/ }).click();
+  await graph.getByRole("button", { name: /^That’s right/ }).click();
   await expect(fixButton(page)).toHaveAccessibleName(count - numbers.length === 1 ? "1 number to check" : `${count - numbers.length} numbers to check`);
   // The focus stays in the list, on a row that is left.
   await expect(ticks(page).last()).toBeFocused();
@@ -97,7 +99,7 @@ test("publishing waits for the numbers, then for the words of group work, and th
 
   await publish(page);
   await expect(sheet(page).getByText("Check the flagged numbers below.")).toBeVisible();
-  const rows = sheet(page).getByRole("button", { name: /^That's right/ });
+  const rows = sheet(page).getByRole("button", { name: /^That’s right/ });
   for (let left = await rows.count(); left > 0; left--) {
     await rows.first().click();
     await expect(rows).toHaveCount(left - 1);
@@ -135,7 +137,7 @@ test("a draft with no numbers waits to be read", async ({ page }) => {
   await page.keyboard.press("Escape");
   await fixButton(page).click();
   await expect(panel(page).getByText("Read it through.")).toBeVisible();
-  await panel(page).getByRole("button", { name: "I've read it" }).click();
+  await panel(page).getByRole("button", { name: "I’ve read it" }).click();
   await expect(fixButton(page)).toHaveCount(0);
   expect((await docNow(page)).checks).toEqual({});
 });
@@ -179,7 +181,8 @@ test("with the switch off a draft's list has today's words and today's rules, in
   await expect(fixButton(page)).toHaveAccessibleName("1 number to check");
   await fixButton(page).click();
   await expect(panel(page).getByRole("listitem")).toHaveCount(1);
-  await expect(panel(page)).toContainText(NOT_FOUND);
+  await expect(panel(page)).toContainText(NOT_FOUND_BEFORE);
+  await expect(panel(page).getByRole("button", { name: /^That's right: / })).toHaveCount(1);
   await expect(panel(page)).not.toContainText(FOUND);
   await page.goto(`/exhbts/${id}/edit?editor=classic`);
   await expect(page.getByRole("list", { name: "Numbers to check" }).getByRole("listitem")).toHaveCount(1);
@@ -189,7 +192,7 @@ test("with the switch off a draft's list has today's words and today's rules, in
   await page.goto(`/exhbts/${next.id}/edit?editor=classic`);
   await expect(page.locator("[data-editor=classic] [data-ready]")).toBeAttached();
   await expect(page.getByText(FOUND)).toBeVisible();
-  const rows = page.getByRole("button", { name: /^That's right/ });
+  const rows = page.getByRole("button", { name: /^That’s right/ });
   const many = await rows.count();
   await rows.first().click();
   await expect(rows).toHaveCount(many - 1);

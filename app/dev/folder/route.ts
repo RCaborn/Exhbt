@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { markSteps, numbersLeft } from "@/app/(app)/exhbts/[id]/actions";
 import { START_FROM_FOLDER } from "@/lib/add-exhbt";
 import { getCurrentUser } from "@/lib/auth";
+import { markStepsOn, numbersLeftOn } from "@/lib/exhbt/mark-steps";
 import { FOLDER_COOKIE, isFolderSwitch } from "@/lib/folder/switch";
 import { safeNext } from "@/lib/safe-next";
 import { getStore, isSupabaseConfigured } from "@/lib/store";
@@ -31,8 +31,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (notHere()) return new NextResponse("Not found", { status: 404 });
   const body = (await req.json().catch(() => ({}))) as { mark?: { id: string; steps: string[]; mine: number[] }; left?: string; doc?: string };
-  if (body.mark) return NextResponse.json(await markSteps(body.mark.id, body.mark.steps, body.mark.mine));
-  if (body.left !== undefined) return NextResponse.json({ left: await numbersLeft(body.left) });
+  if (body.mark) return NextResponse.json(await markStepsOn(body.mark.id, body.mark.steps, body.mark.mine));
+  if (body.left !== undefined) return NextResponse.json({ left: await numbersLeftOn(body.left) });
   const [user, project] = await Promise.all([getCurrentUser(), getStore().getExhbt(body.doc ?? "")]);
   return NextResponse.json({ doc: project && user?.id === project.userId ? project.doc : null });
 }
