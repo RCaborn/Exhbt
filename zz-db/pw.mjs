@@ -1,0 +1,14 @@
+import { createClient } from "@supabase/supabase-js"; import { execFileSync } from "node:child_process";
+const U = process.env.NEXT_PUBLIC_SUPABASE_URL, A = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, K = process.env.SUPABASE_SERVICE_ROLE_KEY; const opt = { auth: { persistSession: false, autoRefreshToken: false } };
+const say = (...a) => console.log("DB|", ...a); const q = (s) => execFileSync("psql", [process.env.DB_URL, "-qAtc", s]).toString().trim();
+const admin = createClient(U, K, opt).auth.admin; const P = "a-long-throwaway-1";
+const tryIn = async (email, password = P) => { const r = await createClient(U, A, opt).auth.signInWithPassword({ email, password }); return r.error ? `${r.error.status} ${r.error.code}` : "in"; };
+const pw = (email) => q(`select case when encrypted_password is null then 'null' when encrypted_password='' then 'empty' else left(md5(encrypted_password),8) end || ' confirmed ' || (email_confirmed_at is not null) from auth.users where email='${email}'`);
+const make = async (email) => { const c = await admin.createUser({ email, password: P, email_confirm: false }); say(email, "made", c.error?.message ?? "ok", "| password", pw(email), "| log in before the link:", await tryIn(email)); };
+const open = async (email, link, type) => { const g = await admin.generateLink(link); const p = g.data?.properties; say(email, "link", link.type, g.error ? `refused: ${g.error.message}` : `gives type ${p.verification_type}`, "| password", pw(email)); if (g.error) return; const v = await createClient(U, A, opt).auth.verifyOtp({ type: type ?? p.verification_type, token_hash: p.hashed_token }); say(email, "opened as", type ?? p.verification_type, v.error ? `refused: ${v.error.message}` : "ok", "| password", pw(email), "| log in after:", await tryIn(email)); };
+await make("one@example.com"); await open("one@example.com", { type: "magiclink", email: "one@example.com" });
+await make("two@example.com"); await open("two@example.com", { type: "signup", email: "two@example.com", password: P });
+await make("three@example.com"); await open("three@example.com", { type: "magiclink", email: "three@example.com" }, "email");
+await make("four@example.com"); await open("four@example.com", { type: "recovery", email: "four@example.com" });
+{ const e = "five@example.com"; const c = await admin.createUser({ email: e, password: P, email_confirm: true }); say(e, "made confirmed", c.error?.message ?? "ok", "| log in:", await tryIn(e)); await open(e, { type: "magiclink", email: e }); }
+{ const e = "six@example.com"; await make(e); const g = await admin.generateLink({ type: "magiclink", email: e }); const v = await createClient(U, A, opt).auth.verifyOtp({ type: g.data.properties.verification_type, token_hash: g.data.properties.hashed_token }); const back = await admin.updateUserById(v.data.user.id, { password: P }); say(e, "given its password again after the link:", back.error?.message ?? "ok", "| log in:", await tryIn(e)); }
