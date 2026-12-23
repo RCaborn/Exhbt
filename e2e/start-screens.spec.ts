@@ -173,10 +173,11 @@ test.describe("moving about", () => {
     // After a refresh the entries before this one are still ours.
     await page.getByRole("button", { name: "Back" }).click();
     await expect(heading(page, "Where are you heading?")).toBeVisible();
-    // A step that can't be stood on yet is not drawn, whatever the address says.
-    await page.goto("/build?step=link");
-    await expect(heading(page, "Where are you heading?")).toBeVisible();
+    // A step that can't be stood on yet is not drawn, whatever the address says. It is put right while the page still loads,
+    // which Safari's `goto` takes for another page, so this waits for the page itself.
+    await Promise.all([page.waitForEvent("load"), page.evaluate(() => location.assign("/build?step=link"))]);
     await expect(page).toHaveURL(/step=heading$/);
+    await expect(heading(page, "Where are you heading?")).toBeVisible();
   });
 
   test("Back on a page opened on a later question goes to the question before it, not off the site", async ({ page }) => {
@@ -370,8 +371,8 @@ test.describe("other ways of using it", () => {
     expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && (a.effect as KeyframeEffect | null)?.target?.closest(".start")).length)).toBe(0);
   });
 
-  test("inside another app's browser the first screen says to open Safari or Chrome", async ({ browser, baseURL }) => {
-    const context = await browser.newContext({ baseURL, viewport: PHONE, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 340.0.0.0", permissions: ["clipboard-read", "clipboard-write"] });
+  test("inside another app's browser the first screen says to open Safari or Chrome", async ({ browser, browserName, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: PHONE, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 340.0.0.0", permissions: browserName === "webkit" ? ["clipboard-read"] : ["clipboard-read", "clipboard-write"] });
     await context.request.get("/dev/start?switch=on", { maxRedirects: 0 });
     const page = await context.newPage();
     await open(page);
