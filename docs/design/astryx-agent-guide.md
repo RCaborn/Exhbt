@@ -4,6 +4,8 @@ Project-specific guidance for AI coding agents.
 
 In this repo run the CLI as `npm run astryx -- <cmd>` (for example `npm run astryx -- component Button`), not `npx astryx`. Exhbt's own rules come first: `AGENTS.md` and `DESIGN.md`. The public exhbt and portfolio pages are not governed by Astryx (see `DESIGN.md`).
 
+What floats is glass (decision 0043). Astryx's menu, popover, hover card, toast and phone menu already are: use them plain, with no ground or shadow of your own. A bar or a dock takes a glass class from the head of the Glass block in `app/globals.css`. Dialogs, sheets and tooltips stay solid. A button's press, light and moving icon come with the Astryx Button and a Lucide icon: add nothing. `/dev/glass` shows both.
+
 <!-- ASTRYX:START -->
 Astryx v0.7.11 · 174 components
 CLI: run every command as `npx astryx <cmd>` (shown below as `astryx ...`).

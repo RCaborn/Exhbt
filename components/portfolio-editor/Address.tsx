@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import { useToast } from "@astryxdesign/core/Toast";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import { featuredOf } from "@/components/portfolio/PortfolioHome";
@@ -173,6 +174,7 @@ function CopyLink({ href, onCopied }: { href: string; onCopied(): void }): React
   return (
     <Button
       size="sm"
+      label={copied ? "Copied" : "Copy link"}
       onClick={() => {
         void navigator.clipboard
           ?.writeText(href)
@@ -183,6 +185,7 @@ function CopyLink({ href, onCopied }: { href: string; onCopied(): void }): React
           .catch(() => {});
       }}
     >
+      {copied && <Check aria-hidden size={15} strokeWidth={2.25} className="tick-drawn" />}
       {copied ? "Copied" : "Copy link"}
     </Button>
   );

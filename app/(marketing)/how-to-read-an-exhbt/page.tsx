@@ -87,7 +87,7 @@ function Guide() {
     <div className="mx-auto max-w-[76rem] px-4 pb-24 sm:px-8">
       <div className="mt-14 grid gap-14 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-20">
         {/* The example is kept out of search snippets; the note above it is not (decision 0038). */}
-        <div data-nosnippet="" className="min-w-0 rounded-[20px] border border-line bg-surface p-5 sm:p-6 lg:sticky lg:top-8 lg:self-start">
+        <div data-nosnippet="" className="min-w-0 rounded-[20px] border border-line bg-surface p-5 sm:p-6 lg:sticky lg:top-22 lg:self-start">
           <ProjectView
             doc={example.doc}
             owner={{ name: demoOwner.name, photoUrl: null, bio: demoOwner.headline }}
@@ -100,7 +100,7 @@ function Guide() {
         <div className="min-w-0 max-w-xl">
           <dl className="divide-y divide-line border-y border-line">
             {FIELDS.map((f) => (
-              <div key={f.name} id={f.id} className="scroll-mt-8 py-6">
+              <div key={f.name} id={f.id} className="py-6">
                 <dt className="text-[1.3rem] font-bold tracking-[-0.02em]">{f.name}</dt>
                 <dd className="mt-2">{f.body}</dd>
               </div>

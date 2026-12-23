@@ -4,23 +4,33 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import type { PortfolioPerson } from "@/components/portfolio/PortfolioPage";
-import { themeStyle } from "@/components/portfolio/themeFonts";
+import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { portfolioHost } from "@/lib/hosts";
 import type { HomeProject } from "@/lib/portfolio-home";
 import type { SectionKey, Tiles } from "@/lib/portfolio-layout";
 import { DEFAULT_THEME, PORTFOLIO_THEMES } from "@/lib/portfolio-themes";
+import { Dock, DOCKED, OVERHANG } from "./Dock";
 import { Preview } from "./Preview";
 
 /** How many looks to offer: the first ones in the list, which is in plan order (decision 0012). */
 const LOOKS_SHOWN = 8;
+
+/** Brings a look half out of the dock's row whole into it. It scrolls the row alone: scrollIntoView could move the page. */
+function wholeInRow(chip: HTMLElement | null) {
+  const row = chip?.closest("fieldset")?.parentElement;
+  if (!chip || !row) return;
+  const [c, r] = [chip.getBoundingClientRect(), row.getBoundingClientRect()];
+  row.scrollLeft += Math.max(0, c.right - r.right + 6) - Math.max(0, r.left - c.left + 6);
+}
 
 /** The name the page in the frame takes while it melts into the next look; app/globals.css draws the melt. */
 const MELT = "home-look";
 
 /**
  * The home page's portfolio, with the looks to try on it: the real `PortfolioHome` with the example
- * portfolio's page (lib/exhbt.ts), in a browser frame at its address, and a radio group of looks above it
- * that restyles the page (the same `themeStyle` variables a live portfolio uses). The looks are read from
+ * portfolio's page (lib/exhbt.ts), in a browser frame at its address, and a radio group of looks in a glass
+ * dock over it (Dock, decision 0043) that restyles the page (the same `themeStyle` variables a live
+ * portfolio uses). The looks are read from
  * `PORTFOLIO_THEMES` by position and drawn from `themeStyle`, so a change to the list or its shape
  * doesn't need this file to change. `checksNote` is passed on to the page, which draws it above the tick of
  * the best piece of work, and `labelNote` ends the picture's label, which screen readers read: the demo's
@@ -108,50 +118,55 @@ export function LookPreview({
     }
   }
   return (
-    <div>
-      {/* The looks sit above the picture, so they stay put whatever the page under them does (a
-          heading face can wrap the name to two lines). One row: on a phone it scrolls sideways
-          inside itself, so the picture stays in the first screen. */}
-      <fieldset className="min-w-0">
-        <legend className="mb-1 text-[0.875rem] font-semibold text-graphite">Try a look</legend>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-          {looks.map((t) => {
-            const v = themeStyle(t) as Record<string, string>;
-            return (
-              <label key={t.id} className="relative shrink-0 cursor-pointer">
-                <input type="radio" name="home-look" value={t.id} checked={t.id === chosen} onChange={() => choose(t.id)} className="peer sr-only" />
-                <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3.5 pl-1.5 text-[0.875rem] font-medium whitespace-nowrap text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-jade peer-focus-visible:outline-solid hover:border-ink">
-                  <span
-                    aria-hidden
-                    className="inline-flex size-8 items-center justify-center rounded-full border border-line text-[0.7rem] font-semibold"
-                    style={{ background: v["--band-bg"], color: v["--band-text"], fontFamily: v["--font-display"] }}
-                  >
-                    Aa
-                  </span>
-                  {t.name}
-                </span>
-              </label>
-            );
-          })}
+    <div className="relative">
+      {floor}
+      {/* Placed too, and after the floor, so the frame, its shadow and the note are drawn over it. */}
+      <div className="relative">
+        <div className={DOCKED}>
+          {/* The looks float over the picture they change, so its colours pass behind them (Dock). */}
+          {/* The margin is how high the dock may float: below the person's name and headline, so it never covers them. */}
+          {/* From lg to xl the eight fit only without the words "Try a look"; the legend still says them. */}
+          <Dock name="home-dock" overDark={lookAttrs(theme)["data-dark"] !== undefined} label={<span aria-hidden>Try a look</span>} labelClassName="lg:max-xl:hidden" className="mt-70 sm:max-lg:mt-88">
+            <fieldset className="flex shrink-0 gap-1">
+              <legend className="sr-only">Try a look</legend>
+              {looks.map((t) => {
+                const v = themeStyle(t) as Record<string, string>;
+                return (
+                  <label key={t.id} className="relative shrink-0 cursor-pointer">
+                    <input type="radio" name="home-look" value={t.id} checked={t.id === chosen} onChange={(e) => {
+                        wholeInRow(e.currentTarget.parentElement);
+                        choose(t.id);
+                      }} className="peer sr-only" />
+                    <span className="inline-flex min-h-11 items-center gap-2 rounded-full py-1 pr-3.5 pl-1.5 lg:max-xl:pr-2.5 text-[0.875rem] font-medium whitespace-nowrap text-ink peer-checked:bg-ink peer-checked:text-white peer-checked:hover:bg-ink peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-1 peer-focus-visible:outline-jade peer-focus-visible:outline-solid hover:bg-ink/6">
+                      <span
+                        aria-hidden
+                        className="inline-flex size-8 items-center justify-center rounded-full border border-line text-[0.7rem] font-semibold"
+                        style={{ background: v["--band-bg"], color: v["--band-text"], fontFamily: v["--font-display"] }}
+                      >
+                        Aa
+                      </span>
+                      {t.name}
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
+          </Dock>
+          <div className={`min-w-0 ${OVERHANG}`}>
+            <Preview
+              url={portfolioHost(person.username ?? "name")}
+              label={`${person.name}'s home page, in the ${theme.name} look: the name and headline, then the best piece of work. ${labelNote}`}
+              // Smaller on a phone too, so the band, where a look shows most, is in view.
+              className="[zoom:0.62] sm:[zoom:0.75] lg:[zoom:0.7]"
+              shadow="work"
+              windowRef={page}
+              windowStyle={{ height, background: theme.palette.ground }}
+            >
+              <PortfolioHome person={person} theme={theme} projects={projects} featuredId={null} sections={sections} tiles={tiles} checksNote={checksNote} />
+            </Preview>
+          </div>
         </div>
-      </fieldset>
-      <div className="relative mt-4">
-        {floor}
-        {/* Placed too, and after the floor, so the frame, its shadow and the note are drawn over it. */}
-        <div className="relative">
-          <Preview
-            url={portfolioHost(person.username ?? "name")}
-            label={`${person.name}'s home page, in the ${theme.name} look: the name and headline, then the best piece of work. ${labelNote}`}
-            // Smaller on a phone too, so the band, where a look shows most, is in view.
-            className="[zoom:0.62] sm:[zoom:0.75] lg:[zoom:0.7]"
-            shadow="work"
-            windowRef={page}
-            windowStyle={{ height, background: theme.palette.ground }}
-          >
-            <PortfolioHome person={person} theme={theme} projects={projects} featuredId={null} sections={sections} tiles={tiles} checksNote={checksNote} />
-          </Preview>
-          {children}
-        </div>
+        {children}
       </div>
     </div>
   );

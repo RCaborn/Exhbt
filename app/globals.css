@@ -198,6 +198,611 @@
     background-image: none;
     box-shadow: none;
   }
+  /* ── Glass (decision 0043) ─────────────────────────────────────────────────────────────────────────────
+     If content passes under it, it is glass. If it lies in the page and is there to be read, it is solid. Never glass
+     on glass, never a paragraph on glass, and never over plain white unless something will scroll under it.
+
+     This block is the one place that writes backdrop-filter (scripts/check-glass.mjs). The measures are the theme's
+     (themes/exhbt/exhbtTheme.ts, GLASS). Pick a strength by the words it has to carry:
+
+       glass-clear   ink icons and short ink labels, on a picture
+       glass-bar     ink and graphite: bars, docks, menus
+       glass-panel   a pop-up with fields or small print, jade and error words
+       glass-ink     white words on ink: the status line, a toast
+       glass-mint    the one main button. Inside glass it is a tint; alone on a picture it is glass of its own.
+
+     and add what it needs:
+
+       glass-behind  a bar whose own menus are its children. The glass goes on ::before, so the menus can be glass too.
+                     The bar must not already use ::before.
+       glass-look    on a person's page, and the editors' tools that sit in one: tinted from the look's card, with the
+                     look's ink. Night comes out dark.
+       glass-top     a strip across the window, stuck to the top: one edge, along its foot, and no rim. With glass-behind,
+                     or the words that pass under it come out sharp along that edge.
+       glass-foot    the same, stuck to the foot.
+       glass-pill    with glass-behind, on a pill that things pass under: a dock, a row of tools. Words stay soft right up to
+                     its edge, all the way round. Where its ends aren't round, --glass-round says what they are. Keep it
+                     14px or more from the window's side, or its glass makes the page scroll sideways.
+       glass-many    where more than three could be in view at once (a tool on every tile): on a touch screen it is a
+                     flat, thicker fill with no blur.
+
+     The app's white glass goes nearly solid over a dark look, or it would come out mid grey: in the editors by itself
+     (the page's data-dark), and round anything else by data-over-dark (Home's dock).
+
+     Take the old ground and shadow off when you add one (bg-surface, shadow-pack, a background in the part's own
+     stylesheet). Set the corners on the same element. Nothing round it may have opacity under 1, a filter, a mask or a
+     backdrop-filter, or the glass has nothing to see: to fade glass, fade the glass itself. Never animate the blur.
+     The chip on a person's picture that enlarges it is glass-clear glass-look by its own name, xp-zoom-chip, and flat on
+     touch as glass-many is: the stored copies of people's pages hold its markup, so it takes no new class.
+     Astryx's menu, popover, hover card, toast and phone menu are glass already, below. A dialog and a sheet are solid:
+     they are there to be read. */
+  .glass-clear,
+  .glass-bar,
+  .glass-panel,
+  .xp-zoom-chip,
+  .astryx-popover,
+  .astryx-hover-card,
+  .astryx-dropdown-menu:where(:not([data-presentation="bottom-sheet"])),
+  .astryx-context-menu:where(:not([data-presentation="bottom-sheet"])),
+  .astryx-mobile-nav > :where(div:first-child) {
+    --glass-solid: var(--color-surface);
+    --glass-rim: var(--exhbt-glass-rim);
+    --glass-edge: var(--exhbt-glass-edge);
+    --glass-drop: var(--exhbt-glass-drop);
+    --glass-reach: 0;
+    --glass-cut: none;
+    --glass-run: 0px;
+    color: var(--color-ink);
+    /* Slate is for white paper only: on glass, quiet words are graphite. */
+    --color-slate: var(--color-graphite);
+    /* The site's own ring. On a person's page the ring takes the look's ink (.xp), and Night's is white. */
+    --focus-outline-color: var(--color-jade);
+  }
+  .glass-clear {
+    --glass-fill: rgb(255 255 255 / var(--exhbt-glass-clear));
+  }
+  .glass-bar,
+  .astryx-dropdown-menu,
+  .astryx-context-menu {
+    --glass-fill: rgb(255 255 255 / var(--exhbt-glass-bar));
+  }
+  /* A menu with a red choice in it takes the panel's strength: the error red can't be read on less. */
+  .glass-panel,
+  .astryx-popover,
+  .astryx-hover-card,
+  .astryx-mobile-nav > :where(div:first-child),
+  :is(.astryx-dropdown-menu, .astryx-context-menu):has([data-variant="destructive"]) {
+    --glass-fill: rgb(255 255 255 / var(--exhbt-glass-panel));
+  }
+  :is([data-over-dark], [data-editor]:has([data-look][data-dark]))
+    :is(.glass-bar, .glass-panel, .astryx-popover, .astryx-hover-card, .astryx-dropdown-menu, .astryx-context-menu):not(.glass-look) {
+    --glass-fill: rgb(255 255 255 / var(--exhbt-glass-over-dark));
+  }
+  /* Ink glass: white words, and Astryx's parts inside it in their on-ink colours. Astryx measures a toast's ground to
+     choose those itself, so the fill stays a plain rgb(). An error toast is not on this list: it stays solid red. */
+  .glass-ink,
+  .astryx-toast:where([data-type="info"]) {
+    --glass-solid: var(--color-ink);
+    --glass-fill: rgb(14 15 18 / var(--exhbt-glass-ink));
+    --glass-rim: var(--exhbt-glass-rim-dark);
+    --glass-edge: 0 0 #0000;
+    --glass-drop: var(--exhbt-glass-drop);
+    color: var(--color-surface);
+  }
+  .glass-ink {
+    --color-slate: var(--color-on-ink);
+    --color-graphite: var(--color-on-ink);
+    --color-text-primary: var(--color-surface);
+    --color-text-secondary: var(--color-on-ink);
+    --color-icon-primary: var(--color-surface);
+    --color-icon-secondary: var(--color-on-ink);
+    --color-overlay-hover: rgb(255 255 255 / 0.14);
+    --color-overlay-pressed: rgb(255 255 255 / 0.22);
+    --focus-outline-color: var(--color-mint);
+  }
+  /* On a look: its card's colour at a little more strength, and its own ink. */
+  .glass-look,
+  .xp-zoom-chip {
+    --glass-words: var(--pf-ink, var(--xp-card-ink));
+    --glass-soft: var(--pf-soft, var(--xp-card-muted));
+    --glass-solid: var(--pf-card, var(--xp-card));
+    --glass-share: var(--exhbt-glass-look-bar);
+    --glass-fill: color-mix(in srgb, var(--glass-solid) var(--glass-share), transparent);
+    --color-ink: var(--glass-words);
+    --color-graphite: var(--glass-soft);
+    --color-slate: var(--glass-soft);
+    --color-text-primary: var(--glass-words);
+    --color-text-secondary: var(--glass-soft);
+    --color-icon-primary: var(--glass-words);
+    --color-icon-secondary: var(--glass-soft);
+    --color-overlay-hover: color-mix(in srgb, var(--glass-words) 6%, transparent);
+    --color-overlay-pressed: color-mix(in srgb, var(--glass-words) 10%, transparent);
+    --focus-outline-color: var(--glass-words);
+  }
+  /* What the glass's own controls drop in a layer over the page, a tooltip or the arrow keys' hint, keeps the site's
+     colours: a tooltip's ground is the ink token, and on Night the look's ink is white. */
+  :where(.glass-look) :is([data-astryx-layer-root]:where(:not(.glass-look)), [data-tools-panel]) {
+    --color-ink: #0e0f12;
+    --color-graphite: #3e4044;
+    --color-text-primary: var(--color-ink);
+    --color-text-secondary: var(--color-graphite);
+  }
+  /* A form there keeps them too: its field and its buttons are the app's own. */
+  :where(.glass-look) [data-tools-panel] {
+    --color-slate: #6f7278;
+    --color-icon-primary: var(--color-ink);
+    --color-icon-secondary: var(--color-graphite);
+    --color-overlay-hover: rgb(14 15 18 / 0.05);
+    --color-overlay-pressed: rgb(14 15 18 / 0.1);
+    --focus-outline-color: var(--color-jade);
+  }
+  .glass-look.glass-clear,
+  .xp-zoom-chip {
+    --glass-share: var(--exhbt-glass-look-clear);
+  }
+  /* No shadow: on a person's page the chip marks nothing outside its own edge. */
+  .xp-zoom-chip {
+    --glass-drop: 0 0 #0000;
+  }
+  .glass-look.glass-panel {
+    --glass-share: var(--exhbt-glass-look-panel);
+  }
+  [data-look="night"] :is(.glass-look, .xp-zoom-chip) {
+    --glass-rim: var(--exhbt-glass-rim-dark);
+    --glass-edge: 0 0 0 1px rgb(0 0 0 / 0.4);
+  }
+  .glass-pill {
+    --glass-run: 14px;
+    --glass-cut: inset(var(--glass-run) round var(--glass-round, 99rem));
+  }
+  /* The portfolio editor's tools stand 8px from the window's side where a section is as wide as the window. */
+  .pe-tools.glass-pill {
+    --glass-run: 8px;
+  }
+  .glass-top {
+    --glass-rim: 0 0 #0000;
+    --glass-edge: 0 1px 0 rgb(14 15 18 / 0.1);
+    --glass-drop: var(--exhbt-shadow-bar);
+    --glass-reach: 0 0 -27px;
+    --glass-cut: inset(0 0 27px);
+  }
+  /* The marketing pages' bar: a strip until 64rem, then a pill with a rim all round. */
+  @media (width < 64rem) {
+    .glass-top-below-lg {
+      --glass-rim: 0 0 #0000;
+      --glass-edge: 0 1px 0 rgb(14 15 18 / 0.1);
+      --glass-drop: var(--exhbt-shadow-bar);
+      --glass-reach: 0 0 -27px;
+      --glass-cut: inset(0 0 27px);
+      --glass-run: 0px;
+    }
+  }
+  .glass-foot {
+    --glass-rim: 0 0 #0000;
+    --glass-edge: 0 -1px 0 rgb(14 15 18 / 0.1);
+    --glass-drop: 0 -8px 22px -12px rgb(14 15 18 / 0.17);
+    --glass-reach: -27px 0 0;
+    --glass-cut: inset(27px 0 0);
+  }
+
+  /* 1. Solid, for a browser with no glass. */
+  :is(
+      .glass-clear,
+      .glass-bar,
+      .glass-panel,
+      .glass-ink,
+      .xp-zoom-chip,
+      .astryx-popover,
+      .astryx-hover-card,
+      .astryx-dropdown-menu:where(:not([data-presentation="bottom-sheet"])),
+      .astryx-context-menu:where(:not([data-presentation="bottom-sheet"])),
+      .astryx-toast:where([data-type="info"]),
+      .astryx-mobile-nav > :where(div:first-child)
+    ):not(.glass-behind),
+  .glass-behind::before {
+    background-color: var(--glass-solid);
+    background-image: none;
+    box-shadow: var(--glass-edge), var(--glass-drop);
+  }
+  /* Astryx's own hairline, a real border, is kept so nothing moves; it takes the glass's colour. */
+  .astryx-popover,
+  .astryx-hover-card,
+  .astryx-dropdown-menu,
+  .astryx-context-menu {
+    --glass-edge: 0 0 #0000;
+    border-color: rgb(14 15 18 / 0.1);
+  }
+  /* The phone menu runs to three sides of the window, so only its near edge has a rim. */
+  .astryx-mobile-nav > :where(div:first-child) {
+    --glass-rim: 0 0 #0000;
+    --glass-edge: 0 0 #0000;
+    border-color: rgb(14 15 18 / 0.1);
+  }
+  .glass-behind {
+    isolation: isolate;
+  }
+  :where(.glass-behind) {
+    position: relative;
+  }
+  /* A blur can't see past its own box, so at a strip's open edge the browser mirrors what is inside, and words there come
+     out sharp. The glass runs 27px on past that edge, three times the blur, and is cut back to the bar; the edge and the
+     shadow are the bar's own, or they would be cut off with it. A pill is open all round, and what runs past its right
+     side counts in the page's width. So it runs 14px, as soft to the eye as 27: a clear border, which keeps the rim on the
+     pill's own edge. The edge line and the shadow are on ::after. */
+  .glass-behind::before {
+    content: "";
+    position: absolute;
+    inset: var(--glass-reach);
+    clip-path: var(--glass-cut);
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .glass-behind.glass-pill::before {
+    margin: calc(-1 * var(--glass-run));
+    border: var(--glass-run) solid transparent;
+    border-radius: calc(var(--glass-round, 99rem) + var(--glass-run));
+  }
+  .glass-behind.glass-pill::after {
+    content: "";
+    position: absolute;
+    inset: var(--glass-reach);
+    z-index: -1;
+    border-radius: var(--glass-round, 99rem);
+    box-shadow: var(--glass-edge), var(--glass-drop);
+    pointer-events: none;
+  }
+  .glass-behind:is(.glass-top, .glass-foot) {
+    box-shadow: var(--glass-edge), var(--glass-drop);
+  }
+  @media (width < 64rem) {
+    .glass-behind.glass-top-below-lg {
+      box-shadow: var(--glass-edge), var(--glass-drop);
+    }
+    .glass-behind.glass-top-below-lg::before {
+      border-radius: 0;
+    }
+    .glass-behind.glass-top-below-lg::after {
+      content: none;
+    }
+  }
+  /* The room a page keeps clear of a stuck strip (scroll-padding) is not for the strip's own controls: without this the
+     browser scrolls the page away as soon as one of them has the focus. Each counts as lying 7rem further in, clear of
+     that room, and keeps its size: with the 7rem taken off one side alone its box came to less than nothing, which Safari
+     took for something out of sight and brought to the middle of the window. Not for what opens from the strip, which can
+     scroll. */
+  .glass-behind:is(.glass-top, .glass-top-below-lg) :is(a, button, input):not(.glass-behind :is(dialog, [popover], .glass-panel) *) {
+    scroll-margin-block: -7rem 7rem;
+  }
+  .glass-behind.glass-foot :is(a, button, input):not(.glass-behind :is(dialog, [popover], .glass-panel) *) {
+    scroll-margin-block: 7rem -7rem;
+  }
+  .glass-mint {
+    background-color: var(--color-mint);
+    background-image: none;
+    color: var(--color-ink);
+    box-shadow: var(--exhbt-glass-drop);
+  }
+  /* A menu is a layer round a panel round the menu, and Astryx paints both. The menu is the glass; the panel is bare. */
+  .astryx-popover:has(> :is(.astryx-dropdown-menu, .astryx-context-menu)) {
+    border-color: transparent;
+  }
+  .astryx-popover.astryx-popover:has(> :is(.astryx-dropdown-menu, .astryx-context-menu)) {
+    background-color: transparent;
+    box-shadow: none;
+  }
+
+  /* 2. Glass. -webkit- first: the other way round, the build drops the plain one and Chrome loses it. Written out,
+     not a variable. The fill is flat, never a gradient, so a contrast check can read it. */
+  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) and (color: color-mix(in srgb, red 50%, blue)) {
+    :is(
+        .glass-clear,
+        .glass-bar,
+        .glass-panel,
+        .glass-ink,
+        .xp-zoom-chip,
+        .astryx-popover,
+        .astryx-hover-card,
+        .astryx-dropdown-menu:where(:not([data-presentation="bottom-sheet"])),
+        .astryx-context-menu:where(:not([data-presentation="bottom-sheet"])),
+        .astryx-toast:where([data-type="info"]),
+        .astryx-mobile-nav > :where(div:first-child)
+      ):not(.glass-behind),
+    .glass-behind::before {
+      -webkit-backdrop-filter: blur(9px) saturate(1.7);
+      backdrop-filter: blur(9px) saturate(1.7);
+      background-color: var(--glass-fill);
+      box-shadow: var(--glass-rim), var(--glass-edge), var(--glass-drop);
+    }
+    .glass-mint {
+      -webkit-backdrop-filter: blur(9px) saturate(1.7);
+      backdrop-filter: blur(9px) saturate(1.7);
+      background-color: rgb(79 233 180 / var(--exhbt-glass-mint-alone));
+      box-shadow: var(--exhbt-glass-rim), var(--exhbt-glass-drop);
+    }
+    .glass-mint:hover {
+      background-color: rgb(54 221 164 / 0.8);
+    }
+    .glass-mint:active {
+      background-color: rgb(54 221 164 / 0.9);
+    }
+    /* While Home's looks melt, the site's bar (shell.css) and the dock of looks (below) are named and can't see the page:
+       solid for that moment. */
+    :where(:root:active-view-transition :is(.glass-top-below-lg, [data-melt])).glass-behind::before {
+      background-color: var(--glass-solid);
+    }
+    .astryx-popover.astryx-popover:has(> :is(.astryx-dropdown-menu, .astryx-context-menu)) {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background-color: transparent;
+      box-shadow: none;
+    }
+    /* On a touch screen, where many are in view: no blur, and thick enough to do without it. */
+    @media (pointer: coarse) {
+      .xp-zoom-chip:not(.glass-behind),
+      .glass-many:not(.glass-behind),
+      .glass-many.glass-behind::before {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background-color: color-mix(in srgb, var(--glass-solid) var(--exhbt-glass-panel), transparent);
+      }
+    }
+  }
+
+  /* 3. Never glass on glass. The inner one is solid, unless the glass round it is only behind (glass-behind) or the
+     inner one opens in a layer of its own over the page. Mint inside glass is a tint. A piece on the page that has
+     scrolled under a glass bar is solid too (data-glass-flat, components/exhbt-editor/under.ts), and so are the exhbt
+     editor's two bars while Reorder covers the window with two of its own. */
+  .glass-look[data-glass-flat]:not(.glass-behind),
+  .glass-look[data-glass-flat].glass-behind::before,
+  [data-glass-flat] .glass-look,
+  :root:has(dialog[data-sheet="reorder"][open]) :is(.xe-topbar, .xe-phonebar).glass-behind::before,
+  :where(:is(.glass-clear, .glass-bar, .glass-panel, .glass-ink, .astryx-popover, .astryx-hover-card, .astryx-toast):not(.glass-behind))
+    :is(.glass-clear, .glass-bar, .glass-panel, .glass-ink):not(.glass-behind, [popover], [popover] *, dialog, dialog *),
+  :where(:is(.glass-clear, .glass-bar, .glass-panel, .glass-ink, .astryx-popover, .astryx-hover-card, .astryx-toast):not(.glass-behind))
+    .glass-behind:not([popover] *, dialog *)::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: var(--glass-solid);
+    box-shadow: var(--glass-edge);
+  }
+  /* Solid at once: the blur goes in one step, and a ground that faded after it would leave the words on nothing. */
+  .glass-look[data-glass-flat] {
+    transition: none;
+  }
+  .glass-look[data-glass-flat].glass-pill::after {
+    box-shadow: var(--glass-edge);
+  }
+  :is(.glass-clear, .glass-bar, .glass-panel, .glass-ink) .glass-mint {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgb(79 233 180 / var(--exhbt-glass-mint));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 1px 2px rgb(14 15 18 / 0.1);
+  }
+  :is(.glass-clear, .glass-bar, .glass-panel, .glass-ink) .glass-mint:hover {
+    background-color: rgb(79 233 180 / 0.8);
+  }
+  :is(.glass-clear, .glass-bar, .glass-panel, .glass-ink) .glass-mint:active {
+    background-color: rgb(54 221 164 / 0.9);
+  }
+
+  /* 4. The phone menu's veil is lighter than a dialog's: the page is still there, and the glass has it to see. */
+  .astryx-mobile-nav::backdrop {
+    background-color: rgb(14 15 18 / 0.18);
+  }
+
+  /* 5. A layer that holds glass comes in without fading itself, because glass inside something see-through sees
+     nothing until the fade ends. The layer grows; the glass fades. */
+  [data-astryx-layer-root]:has(> :is(.astryx-popover, .astryx-hover-card)) {
+    animation-name: glass-grow;
+  }
+  [data-astryx-layer-root] > :is(.astryx-hover-card, .astryx-popover:not(:has(> .astryx-dropdown-menu))),
+  [data-astryx-layer-root] > .astryx-popover > .astryx-dropdown-menu {
+    animation: glass-fade var(--duration-fast-max) var(--ease-standard) backwards;
+  }
+
+  /* 6. Focus. The glass's shadow would take the place of the halo round the ring, and on the clearest glass the ring
+     needs its halo to be seen over a dark picture. */
+  :is(.glass-clear, .glass-bar, .glass-panel, .glass-ink, .glass-mint):is(button, a, [tabindex]):focus-visible,
+  .glass-clear .astryx-button:focus-visible:not([data-tools-panel] *) {
+    box-shadow: 0 0 0 5px var(--color-surface), 0 0 0 7px #0e0f12;
+  }
+  /* In a look the ring is the look's own ink, so all it needs is a gap in the look's card. */
+  .glass-look:is(button, a, [tabindex]):focus-visible,
+  .glass-look.glass-clear button:focus-visible:not([popover] *, [data-tools-panel] *, [data-tools-menu] *) {
+    box-shadow: 0 0 0 2px var(--glass-solid), var(--glass-edge);
+  }
+
+  /* 7. Solid again: less transparency or more contrast asked for, forced colours, and paper. Ask only for `reduce`:
+     Safari and Firefox don't know the question, and asking for its opposite would take the glass off them. */
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active), print {
+    :is(
+        .glass-clear,
+        .glass-bar,
+        .glass-panel,
+        .glass-ink,
+        .xp-zoom-chip,
+        .astryx-popover,
+        .astryx-hover-card,
+        .astryx-dropdown-menu:where(:not([data-presentation="bottom-sheet"])),
+        .astryx-context-menu:where(:not([data-presentation="bottom-sheet"])),
+        .astryx-toast:where([data-type="info"]),
+        .astryx-mobile-nav > :where(div:first-child)
+      ):not(.glass-behind),
+    .glass-behind::before,
+    .glass-mint,
+    :is(.glass-clear, .glass-bar, .glass-panel, .glass-ink) .glass-mint {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    :is(
+        .glass-clear,
+        .glass-bar,
+        .glass-panel,
+        .glass-ink,
+        .xp-zoom-chip,
+        .astryx-popover,
+        .astryx-hover-card,
+        .astryx-dropdown-menu:where(:not([data-presentation="bottom-sheet"])),
+        .astryx-context-menu:where(:not([data-presentation="bottom-sheet"])),
+        .astryx-toast:where([data-type="info"]),
+        .astryx-mobile-nav > :where(div:first-child)
+      ):not(.glass-behind),
+    .glass-behind::before {
+      background-color: var(--glass-solid);
+      box-shadow: var(--glass-edge), var(--glass-drop);
+    }
+    .glass-mint,
+    :is(.glass-clear, .glass-bar, .glass-panel, .glass-ink) .glass-mint {
+      background-color: var(--color-mint);
+    }
+  }
+  @media (prefers-contrast: more) {
+    .glass-clear,
+    .glass-bar,
+    .glass-panel,
+    .xp-zoom-chip.xp-zoom-chip,
+    .glass-look.glass-look {
+      --glass-edge: 0 0 0 1px currentColor;
+    }
+    :is(.astryx-popover, .astryx-hover-card, .astryx-dropdown-menu, .astryx-context-menu) {
+      border-color: currentColor;
+    }
+  }
+  /* Forced colours drop every shadow, so the edge is an outline drawn inside. */
+  @media (forced-colors: active) {
+    :is(.glass-clear, .glass-bar, .glass-panel, .glass-ink, .xp-zoom-chip):not(.glass-behind),
+    .glass-behind::before {
+      background-color: Canvas;
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+    .glass-behind::before {
+      inset: 0;
+      clip-path: none;
+    }
+    .glass-behind.glass-pill::before {
+      margin: 0;
+      border: 0;
+      border-radius: var(--glass-round, 99rem);
+    }
+    .glass-mint:not(:focus-visible) {
+      outline: 1px solid ButtonText;
+      outline-offset: -1px;
+    }
+  }
+  @media print {
+    :is(.glass-clear, .glass-bar, .glass-panel, .glass-ink):not(.glass-behind),
+    .glass-behind:is(.glass-top, .glass-foot, .glass-top-below-lg),
+    .glass-behind::before,
+    .glass-behind.glass-pill::after {
+      box-shadow: none;
+    }
+  }
+
+  /* ── Buttons that answer (decision 0043) ────────────────────────────────────────────────────────────────
+     The press is the theme's (exhbtTheme.ts, ANSWER). Here: the light under the pointer, icons that move the way they
+     point, and the tick that is drawn. Nothing here changes a button's size or moves what is beside it. Under reduced
+     motion only colours change. */
+
+  /* The light: the button's own colour made lighter, where the pointer is. It lies over the button's ground and under
+     its words. components/site/ButtonLight.tsx writes where the pointer is; this draws it. Only with a pointer that can
+     hover, only on the mint, white and ink buttons, and never on a person's own page. Not on Add an exhbt's cards either:
+     the light is the button's ::after, and theirs is the card's press area (.add-go, add-exhbt.css). */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .astryx-button:where([data-variant="primary"], [data-variant="secondary"], [data-variant="ink"]):where(
+        :not(:disabled, [aria-disabled="true"], .add-go, :is(.xp, [data-portfolio-home], [data-job-page], [data-astryx-media="dark"]) *)
+      ) {
+      isolation: isolate;
+    }
+    .astryx-button:where([data-variant="primary"], [data-variant="secondary"], [data-variant="ink"]):where(
+        :not(:disabled, [aria-disabled="true"], .add-go, :is(.xp, [data-portfolio-home], [data-job-page], [data-astryx-media="dark"]) *)
+      )::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      pointer-events: none;
+      background-image: radial-gradient(
+        circle 6.5rem at var(--light-x, 50%) var(--light-y, 50%),
+        var(--light, transparent),
+        color-mix(in srgb, var(--light, transparent) 45%, transparent) 40%,
+        transparent
+      );
+      opacity: 0;
+      /* Hidden, not only clear, at rest: a contrast check gives up on words over a picture it can find. */
+      visibility: hidden;
+      transition:
+        opacity var(--duration-medium) var(--ease-standard),
+        visibility 0s var(--duration-medium);
+    }
+    .astryx-button[data-variant="primary"] {
+      --light: var(--exhbt-light-mint);
+    }
+    .astryx-button[data-variant="secondary"] {
+      --light: var(--exhbt-light-white);
+    }
+    .astryx-button[data-variant="ink"] {
+      --light: var(--exhbt-light-ink);
+    }
+    /* The white button goes to mist under the light, or white on white would show nothing. */
+    .astryx-button[data-variant="secondary"]:hover:where(
+        :not(:disabled, [aria-disabled="true"], .add-go, :is(.xp, [data-portfolio-home], [data-job-page], [data-astryx-media="dark"]) *)
+      ) {
+      background-color: var(--color-mist);
+    }
+    .astryx-button:hover::after {
+      opacity: 1;
+      visibility: visible;
+      transition-delay: 0s;
+    }
+    .astryx-button:active::after {
+      opacity: 0.45;
+      transition-duration: var(--duration-fast);
+    }
+  }
+
+  /* Icons move the way they point, under the pointer or with keyboard focus. By the icon's own class, so no markup
+     changes. `translate` and `rotate`, so an icon that is already turned stays turned. */
+  @media (prefers-reduced-motion: no-preference) {
+    .astryx-button .lucide {
+      transition:
+        translate var(--duration-medium) var(--ease-entrance),
+        rotate var(--duration-medium) var(--ease-entrance);
+    }
+    .astryx-button:is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"]) {
+      & .lucide-arrow-right {
+        translate: 3px 0;
+      }
+      & .lucide-arrow-left {
+        translate: -3px 0;
+      }
+      & .lucide-arrow-up {
+        translate: 0 -3px;
+      }
+      & :is(.lucide-arrow-down, .lucide-download) {
+        translate: 0 2px;
+      }
+      & :is(.lucide-arrow-up-right, .lucide-external-link, .lucide-square-arrow-out-up-right) {
+        translate: 2px -2px;
+      }
+      & .lucide-plus {
+        rotate: 90deg;
+      }
+    }
+    /* Astryx cuts a long label off at its box, which would cut the moving arrow too. The box is given 4px on every
+       side and takes them back as margin, so nothing else moves. A person's page keeps its boxes exactly as they are. */
+    .astryx-button:not(:is(.xp, [data-portfolio-home], [data-job-page]) *) > span > span:has(> span > .lucide) {
+      padding: 4px;
+      margin: -4px;
+    }
+    /* The tick that is drawn: put tick-drawn on the Check a button shows when it has done what it says. */
+    .tick-drawn path {
+      stroke-dasharray: 23;
+      animation: tick-drawn var(--duration-medium) ease-in-out backwards;
+    }
+  }
   .field {
     width: 100%;
     border: 1.5px solid var(--color-field);
@@ -701,6 +1306,7 @@
   .xp-zoom:hover .xp-tile-img {
     border-color: var(--xp-rule-strong);
   }
+  /* Its glass is with the rest, at the head of this file. */
   .xp-zoom-chip {
     position: absolute;
     right: 0.4rem;
@@ -710,9 +1316,6 @@
     justify-content: center;
     width: 1.75rem;
     height: 1.75rem;
-    background: var(--xp-card);
-    color: var(--xp-card-ink);
-    border: var(--xp-edge-width, 1px) solid var(--xp-card-edge);
     border-radius: min(var(--xp-radius-box), 8px);
   }
   /* The enlarged picture: a native <dialog> inside the page, so it takes the look's variables. Nothing animates. */
@@ -888,6 +1491,24 @@
   }
 }
 
+/* A layer of glass coming in: it grows, and the glass in it fades ("Glass", 5). */
+@keyframes glass-grow {
+  from {
+    transform: scale(0.96);
+  }
+}
+@keyframes glass-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* From the short arm to the long one, as a hand draws it. */
+@keyframes tick-drawn {
+  from {
+    stroke-dashoffset: -23;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -899,12 +1520,18 @@
 
 /* Home's looks melt into each other (decision 0035; components/home/LookPreview.tsx). The browser's View
    Transitions lay the page in the new look in the frame at once and fade a picture of the old look off it.
-   Only the page in the frame is named, and only while it melts, so nothing else on the page is pictured, and a
-   press goes through to the page while it melts. The melt never grows or moves its box: from the first choice
+   The page in the frame is named only while it melts, and a press goes through to the page while it does. The dock of
+   looks and the site's bar float over that page, and the browser draws a melt over everything that isn't in it, so they
+   are named too, for as long as the melt runs (below; components/site/shell.css): they are drawn over the melt as they are
+   and don't fade. The melt never grows or moves its box: from the first choice
    the window keeps one height for every look (LookPreview), and the corners follow the frame's. The rule above
    does not reach these parts, so they carry their own guard. */
 :root {
   view-transition-name: none;
+}
+/* Named only while it runs: a named part can see nothing of the page, so its glass would go plain. */
+:root:active-view-transition [data-melt="home-dock"] {
+  view-transition-name: home-dock;
 }
 ::view-transition {
   pointer-events: none;
@@ -922,6 +1549,24 @@
   ::view-transition-old(home-look) {
     z-index: 1;
     animation: home-look-off var(--duration-medium) var(--ease-standard) both;
+  }
+  ::view-transition-group(home-dock),
+  ::view-transition-group(site-bar) {
+    animation: none;
+    border-radius: var(--radius-full);
+  }
+  ::view-transition-new(home-dock),
+  ::view-transition-new(site-bar) {
+    animation: none;
+  }
+  ::view-transition-old(home-dock),
+  ::view-transition-old(site-bar) {
+    display: none;
+  }
+  @media (width < 64rem) {
+    ::view-transition-group(site-bar) {
+      border-radius: 0;
+    }
   }
 }
 @keyframes home-look-off {

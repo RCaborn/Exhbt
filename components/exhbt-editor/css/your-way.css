@@ -12,6 +12,7 @@
     max-width: calc(100vw - var(--spacing-4));
     user-select: none;
     -webkit-user-select: none;
+    --glass-round: var(--radius-container);
   }
   /* The reason an address was refused, under its field: Astryx's error colour and its supporting text size. */
   .xe-selbar-error {

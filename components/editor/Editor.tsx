@@ -436,7 +436,7 @@ export function Editor(
           <span className="chip">{chip}</span>
         </div>
 
-        <div className="sticky top-0 z-20 -mx-4 mt-4 border-b border-line bg-mist/95 px-4 py-2 backdrop-blur sm:-mx-8 sm:px-8">
+        <div className="glass-panel glass-behind glass-top sticky top-0 z-20 -mx-4 mt-4 px-4 py-2 sm:-mx-8 sm:px-8">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             <div className="flex gap-2 lg:hidden">
               <Button size="sm" variant={view === "edit" ? "ink" : "secondary"} onClick={() => setView("edit")}>

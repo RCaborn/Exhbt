@@ -13,6 +13,7 @@
      space-between would put them at the start). */
   .pe-bar [role="toolbar"] > :has(> .pe-bar-end) {
     margin-inline-start: auto;
+    min-width: 0;
   }
   /* Astryx's hint under the bar, "← → to navigate", is not for an open menu: it went with the focus into
      Look or More, and from there to the top left corner of the window, for a mouse too. */
@@ -30,6 +31,15 @@
     align-items: center;
     gap: var(--spacing-2);
     min-width: 0;
+  }
+  /* Short of room, only the save status gives way, to an ellipsis: a button's word is never cut. */
+  @media (width >= 48rem) {
+    .pe-bar > .pe-bar-start,
+    .pe-bar-end > :not(.pe-save),
+    .pe-bar-end > [data-bar-primary] > *,
+    .pe-save > :not(.pe-save-words) {
+      flex-shrink: 0;
+    }
   }
   /* Where the page stands: a dot in its colour and the word (no Badge for a status, decision 0033).
      Named pe-status, not pe-chip: F's draft chip on a card is .pe-chip (css/arrange.css). */
@@ -222,6 +232,42 @@
   }
 
   /* ---------- Sheets ---------- */
+  /* An open sheet is above everything whatever this says (the browser's top layer). The number is for what works out by
+     z-index what lies behind a word, as axe does: without one it took the form, a stacking place of its own, to be under
+     the sheet, and measured the sheet's words against the page. */
+  .astryx-drawer[data-sheet] {
+    z-index: 1;
+  }
+  /* A sheet's one scroller holds its head, its form and its foot (ui/Sheet.tsx). The head and the foot stay at its ends,
+     in glass, and a field the focus goes to stops clear of them. */
+  .astryx-drawer .astryx-layout-content.pe-sheet-scroll {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 6rem var(--spacing-4);
+  }
+  .astryx-drawer .astryx-layout-content.pe-sheet-scroll:has(> .pe-sheet-foot) {
+    scroll-padding-block-end: 6rem;
+  }
+  .pe-sheet-head,
+  .pe-sheet-foot {
+    position: sticky;
+    z-index: 1;
+    flex: none;
+  }
+  .pe-sheet-head {
+    top: 0;
+  }
+  .pe-sheet-foot {
+    bottom: 0;
+  }
+  /* A place of its own, so nothing raised in the form (a row being dragged) comes over the head or the foot. */
+  .pe-sheet-form {
+    flex: 1 0 auto;
+    isolation: isolate;
+    padding: var(--spacing-4);
+  }
   .pe-sheet-body {
     display: grid;
     gap: var(--spacing-6);
@@ -287,6 +333,10 @@
     position: absolute;
     z-index: 5;
     translate: -50% -50%;
+  }
+  /* The glass has a rim and an edge of its own (sheets/PhotoButton.tsx), so the button's line goes. */
+  .pe-photo-button .astryx-button {
+    border-color: transparent;
   }
   /* The corner tools of the intro and Get in touch. Named pe-part-tools, not pe-tools: F's section and
      tile toolbars are .pe-tools (css/arrange.css), and each set of rules must leave the other alone. */

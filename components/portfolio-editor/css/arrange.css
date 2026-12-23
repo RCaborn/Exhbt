@@ -59,16 +59,20 @@
     padding: 0.125rem 0.625rem;
     border: 1px solid var(--pf-line);
     border-radius: var(--pf-radius-pill);
-    background: var(--pf-card);
     color: var(--pf-soft);
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.4;
     pointer-events: none;
   }
+  [data-editor="portfolio"] .pe-chip:not(.glass-look) {
+    background: var(--pf-card);
+  }
+  /* In the band it is glass (tiles/TileFrame.tsx), whose own edge stands in for the line. */
   [data-editor="portfolio"] .pe-tile-band > .pe-chip {
     top: 0.75rem;
     transform: none;
+    border-color: transparent;
   }
 
   /* The line the lines' controls are for. */
@@ -96,21 +100,31 @@
   }
 
   /* ---------- App chrome: the toolbars ---------- */
+  /* Glass in the look's own colour (sections/ToolRow.tsx; decision 0043). The glass and the fade are on the one element:
+     round the glass, a fade would leave it nothing to see until it ended. */
   [data-editor="portfolio"] .pe-tools {
     position: absolute;
     z-index: 5;
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--duration-fast) var(--ease-standard);
-  }
-  [data-editor="portfolio"] .pe-tools > * {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-element);
-    box-shadow: var(--shadow-high);
-    background: var(--color-background-surface);
-    color: var(--color-text-primary);
+    border-radius: var(--radius-full);
     font-family: var(--font-family-body);
-    padding-inline: var(--spacing-1);
+  }
+  /* The row of buttons, an even 4px in from the pill's edge. */
+  [data-editor="portfolio"] .pe-tools-row > * {
+    padding: var(--spacing-1);
+  }
+  [data-editor="portfolio"] .pe-tools-row [role="toolbar"] > * {
+    margin-inline: 0;
+  }
+  /* A piece of the page's glass that has reached the bar (bar/under.ts): the same piece, flat, so no glass lies on glass.
+     Solid at once, as its blur goes at once. */
+  [data-editor="portfolio"] .pe-flat {
+    background: var(--glass-solid);
+    color: var(--glass-words);
+    box-shadow: var(--exhbt-glass-edge);
+    transition: none;
   }
   /* Shown while the pointer is over its part or the focus is in it, once it has been placed. */
   [data-editor="portfolio"] .pe-frame:is(:hover, :focus-within) > .pe-tools[data-placed],

@@ -9,14 +9,13 @@
    on the compact card's ground, the look's well (--xp-card), in the look's own words: its ink, its secondary text
    and its error colour each pass 4.5:1 on the well in every look (contrastPairs in lib/portfolio-themes.ts). In
    the app's ink they could not be read on Night's dark well, not even in the compact card. The note field and
-   the two buttons keep the app's own colours, on grounds of their own. */
+   the two buttons keep the app's own colours, on grounds of their own. The menu is glass, tinted from the look's card
+   (glass-panel glass-look, BlockTools.tsx; decision 0043); the panel holds a form, so it is solid. */
 [data-editor="page"] :is(.xe-tools .xe-more, .xe-shell-tools) [data-tools-menu] {
-  border-color: var(--xp-outline-edge);
-  background: var(--xp-card);
   color: var(--xp-ink);
 }
 [data-editor="page"] :is(.xe-tools .xe-more, .xe-shell-tools) [data-tools-menu] button:not(:disabled):hover {
-  background: var(--xp-ground);
+  background: var(--xp-card);
 }
 [data-editor="page"] :is(.xe-tools .xe-more, .xe-shell-tools) [data-tools-panel] {
   color: var(--xp-ink);
@@ -33,6 +32,19 @@
 /* The form's own box. */
 [data-editor="page"] :is(.xe-tools .xe-more, .xe-shell-tools) [data-tools-panel] > :not([role="status"]) {
   border-color: var(--xp-outline-edge);
+}
+
+/* Its button: on a section's pill it is bare, as the others are (core.css, .xe-tools .xe-tool); in a shell part's corner it is
+   a piece of glass, with a ring under the pointer. */
+[data-editor="page"] .xe-tools .xe-more [aria-label^="More actions"] {
+  color: var(--xp-ink);
+}
+[data-editor="page"] .xe-tools .xe-more [aria-label^="More actions"]:focus-visible {
+  outline: 2px solid var(--xp-link);
+  outline-offset: 2px;
+}
+[data-editor="page"] .xe-shell-tools button.glass-clear:hover:not(:focus-visible) {
+  box-shadow: inset 0 0 0 1.5px var(--xp-link), var(--glass-edge), var(--glass-drop);
 }
 
 /* Outside the compact card the panel was drawn in the toolbar's row, straight over the page's words: squeezed to

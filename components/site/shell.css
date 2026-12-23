@@ -13,8 +13,9 @@
        (the log-in page grew from 900px to 1120px at 1440 by 900). The footer follows the page, as it did;
      - it and its content region clip what overflows them, which cut the underline of a page's last link where the page
        meets the footer (the log-in page's "Forgot your password?"). The page is drawn as it was, unclipped;
-     - with height="auto" it pins the header to the top of the window. The site header scrolls away and only an
-       editor's bar sticks (decision 0031), so the header region goes back into the flow;
+     - with height="auto" it pins the header to the top of the window. In the app the site header scrolls away and only
+       an editor's bar sticks (decision 0031), so the header region goes back into the flow. On the marketing pages it
+       stays in view, as glass (.site-float, below);
      - it draws its own "Skip to content" link. The root layout (app/layout.tsx) already draws one to #main, on
        visitors' pages too, and each layout puts #main first in the shell's main region, so a keyboard meets
        one skip link, not two. */
@@ -42,6 +43,71 @@
   @media (width >= 40rem) {
     .site-nav {
       --site-gutter: max(var(--spacing-8), (100% - 78rem) / 2 + var(--spacing-8));
+    }
+  }
+
+  /* The marketing pages' bar (decision 0043): glass that floats over the page as it scrolls. From 64rem it is a pill on
+     the 78rem line, 12px from the top, with the page passing on every side and the logo where it was; under that it is a
+     strip across the window. It is sticky, so it keeps its own place at the top of the page and nothing moves when it
+     floats. The region round the pill is empty and lets a press through. Its glass is on its ::before, so the words
+     that pass under a phone's strip are soft right to its edge. A window under 30rem tall (a phone on its side, a page
+     zoomed to 400%) has no room to give away, so there it scrolls off as it does in the app. */
+  .site-float {
+    --site-bar: 3.75rem;
+    position: relative;
+  }
+  .site-float .astryx-app-shell-header {
+    background: transparent;
+    pointer-events: none;
+    z-index: 30;
+  }
+  .site-float .site-nav {
+    background: transparent;
+    border: 0;
+    height: var(--site-bar);
+    padding-block: 0;
+    pointer-events: auto;
+  }
+  /* Named only while Home's looks melt: a named part can see nothing of the page, so its glass would go plain. */
+  :root:active-view-transition .site-float .site-nav {
+    view-transition-name: site-bar;
+  }
+  /* The page's own ground starts under the bar; this carries its first colour (--exhbt-finish-ground) up behind it. */
+  .site-float::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--site-bar);
+    background: color-mix(in srgb, var(--color-mint) 5%, var(--color-surface));
+  }
+  @media screen and (height >= 30rem) {
+    .site-float .astryx-app-shell-header {
+      position: sticky;
+    }
+    /* A jump link, or the keyboard, never brings anything to rest under the bar. */
+    :root:has(.site-float) {
+      scroll-padding-top: 4.75rem;
+    }
+  }
+  @media (width >= 64rem) {
+    .site-float .astryx-app-shell-header {
+      padding-block-start: calc(var(--spacing-3) + env(safe-area-inset-top, 0px));
+      padding-inline: var(--spacing-4);
+    }
+    .site-float .site-nav {
+      --site-gutter: var(--spacing-8);
+      border-radius: var(--radius-full);
+      margin-inline: auto;
+      max-width: 78rem;
+      width: 100%;
+    }
+    .site-float::before {
+      height: calc(var(--spacing-3) + var(--site-bar));
+    }
+  }
+  @media screen and (width >= 64rem) and (height >= 30rem) {
+    :root:has(.site-float) {
+      scroll-padding-top: 5.5rem;
     }
   }
 
