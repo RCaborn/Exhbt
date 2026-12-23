@@ -523,13 +523,15 @@ test.describe("with a finger", () => {
     const c = middle(await box(w.tile("galaxies").locator("[data-wall-corner]")));
     const pulled = await frames("pulling", async () => {
       await h.down(c.x, c.y);
-      await slide(page, h, c, { x: 120, y: Math.max(120, c.y - 260) }, 40);
-      await slide(page, h, { x: 120, y: Math.max(120, c.y - 260) }, { x: 300, y: Math.max(160, c.y - 120) }, 30);
+      await slide(page, h, c, { x: 300, y: Math.max(160, c.y - 120) }, 30);
+      await slide(page, h, { x: 300, y: Math.max(160, c.y - 120) }, { x: 120, y: Math.max(120, c.y - 330) }, 40);
     });
     await frames("a new size", async () => {
       await h.up();
       await page.waitForTimeout(700);
     });
+    // It really took another one.
+    expect((await w.kept()).size!.galaxies).toBeLessThan(SIZES.galaxies);
     await frames("rehanging", async () => {
       await bench(page).getByRole("button", { name: "Rehang" }).click();
       await page.waitForTimeout(800);
