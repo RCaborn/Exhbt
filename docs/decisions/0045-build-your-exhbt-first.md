@@ -28,7 +28,7 @@ Links on Free run out: every one claimed is one nobody else can have. Accounts a
 
 ## Limits by connection
 
-They live in one table, `lib/connection-limit.ts`, and count a hash of the network address, cleared after about 48 hours. The counts carry no user, so a new account doesn't start them again. The draft and claim limits hold Free only. The draft limit is the start's alone: `/exhbts/new` has the plan's own limit, as before.
+They live in one table, `lib/connection-limit.ts`, and count a hash of the network address, cleared after about 48 hours. The counts carry no user, so a new account doesn't start them again. The draft and claim limits hold Free only. The draft limit counts an account once a day, whether its draft is from the start or a folder (decision 0048). `/exhbts/new` with files chosen one by one has the plan's own limit, as before.
 
 A draft that never came gives its place back when the AI didn't answer at all. When it answered and the answer was no use, the place stays taken, and that person's next tries that day don't take another.
 
