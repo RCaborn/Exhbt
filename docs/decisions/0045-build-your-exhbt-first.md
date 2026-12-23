@@ -50,7 +50,7 @@ A request with no `buildId` is answered as before, and none of the limits above 
 
 "Save it", for someone whose free draft is used, goes by the same id: pressed twice, or again after an answer that was lost, it makes one project.
 
-Every request the build makes has a time limit. When one runs out, the build says it couldn't reach us and offers Try again and a way to the page. A file has longer the bigger it is.
+Every request the build makes has a time limit. When one runs out, the build says it couldn't reach us and offers Try again and a way to the page. A connection that drops is no failure: it says so, waits, and carries on by itself. A file has longer the bigger it is.
 
 ## What we didn't do
 
@@ -77,7 +77,7 @@ The browser's copy lasts 7 days from the last change. An old one goes the next t
 
 Somebody can start on a shared computer, leave at the account screen, and the next person signs in on it. So answers written before anybody signed in belong to nobody. They go on an account by themselves in one case: the person comes back from the emailed link or from Google with `for=` and the build's own id in the address, which only the page that asked could have put there. In every other case the start asks "Are these your answers?" before it reads a file, makes a link or writes a word. We keep no email address or hash of one in the browser for this.
 
-Once an account has written the copy, the copy says so. Another account signing in takes it out. Logging out clears it and every open tab of the start begins again, by a mark in local storage (`exhbt-build-in`) that says only that somebody is signed in. The build also checks the account it is told about against the one the page was opened for.
+Once an account has written the copy, the copy says so. Another account signing in takes it out. Logging out clears it and every open tab of the start begins again, by a mark in local storage (`exhbt-build-in`) that says only that somebody is signed in. Those tabs wait until the server knows too, or they would open again on the account that is leaving. The build also checks the account it is told about against the one the page was opened for.
 
 ## A browser that keeps nothing
 

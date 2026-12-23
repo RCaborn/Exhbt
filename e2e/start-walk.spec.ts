@@ -11,11 +11,12 @@ import { connection, field, go, heading, open, PHONE, ready, SIZES, switchOn, un
 const REPORT = join(__dirname, "fixtures", "report-with-chart.pdf");
 const done = (page: Page) => page.getByRole("heading", { name: /^Here’s your exhbt/ });
 
-/** Everything the page complained of. */
+/** Everything the page complained of. Safari also notes, as an error, that it doesn't know a setting an Android phone's keyboard needs. */
 function listen(page: Page) {
   const heard: string[] = [];
   page.on("pageerror", (e) => heard.push(e.stack ?? e.message));
-  page.on("console", (m) => m.type() === "error" && heard.push(`${m.text()} ${m.location().url}`));
+  const SAFARI = 'Viewport argument key "interactive-widget" not recognized and ignored.';
+  page.on("console", (m) => m.type() === "error" && m.text() !== SAFARI && heard.push(`${m.text()} ${m.location().url}`));
   return heard;
 }
 

@@ -307,6 +307,7 @@ test.describe("coming back", () => {
     await axe(page, "whose answers");
     await go(page).click();
     await expect.poll(async () => (await theirs(page)).username, { timeout: 60_000 }).toBe(link);
+    await expect(page.getByRole("heading", { name: /^Your exhbt has a start/ })).toBeVisible({ timeout: 60_000 });
 
     // Not theirs: they go, and the start is empty.
     await put(page, answersWith(uniqueLink("al")), { owner: null });

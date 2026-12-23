@@ -49,7 +49,7 @@ for (const [on, viewport] of SIZES) {
   test.describe(`on ${on}`, () => {
     test.use({ viewport, hasTouch: viewport === PHONE });
 
-    test("a file hangs on their page as soon as it is read, and is there after Back and a refresh", async ({ page }) => {
+    test("a file hangs on their page as soon as it is read, and is there after Back and a refresh", async ({ page, isMobile }) => {
       const sent: string[] = [];
       page.on("request", (r) => r.method() !== "GET" && sent.push(new URL(r.url()).pathname));
       await openOn(page, atWork());
@@ -59,7 +59,7 @@ for (const [on, viewport] of SIZES) {
       await expect(page.getByText("Read on this device. Nothing is sent until you sign up.")).toBeVisible();
       await expect(page.getByText("Free writes up one project every 30 days, so pick your best.")).toBeVisible();
       await expect(page.getByText("Drop a file or a folder here")).toBeVisible({ visible: viewport !== PHONE });
-      await expect(page.getByRole("button", { name: "Choose a folder" })).toHaveCount(viewport === PHONE ? 0 : 1);
+      await expect(page.getByRole("button", { name: "Choose a folder" })).toHaveCount(viewport === PHONE || isMobile ? 0 : 1);
       await fits(page, "adding work");
       await axe(page, "adding work");
       await listen(page);
@@ -248,7 +248,8 @@ test("with less motion asked for, the piece is simply there", async ({ page }) =
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
 });
 
-test("a long file is read without holding the page up, with the processor slowed four times", async ({ page }) => {
+test("a long file is read without holding the page up, with the processor slowed four times", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium can be slowed down");
   await page.setViewportSize({ width: 360, height: 640 });
   await openOn(page, atWork());
   const cdp = await page.context().newCDPSession(page);
