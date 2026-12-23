@@ -256,18 +256,23 @@ test.describe("on the narrowest phone", () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
   const over = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-  test("the chips never meet a tile's own button, the link is a finger's size, and the page is no wider", async ({ page }) => {
+  test("the chips never meet a tool, the link is a finger's size, and the page is no wider", async ({ page }) => {
     await openEditor(page, free(null, "chips"));
     const tiles = page.locator(`${READY} [data-tile-frame]`);
-    // The band's too.
+    // Four tiles with tools of their own, and the band's, whose tools are its section's.
     await expect(tiles).toHaveCount(5);
+    await expect(tiles.locator('[data-act="more"]')).toHaveCount(4);
     for (const tile of await tiles.all()) {
       await tile.scrollIntoViewIfNeeded();
-      const [chip, more] = [tile.locator("[data-pe-chip]").last(), tile.locator('[data-act="more"]')];
-      await expect(more).toBeVisible();
-      await expect.poll(() => more.evaluate((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))).toBe(true);
-      const [c, m] = [(await chip.boundingBox())!, (await more.boundingBox())!];
-      expect(c.x + c.width <= m.x || c.y + c.height <= m.y || c.y >= m.y + m.height, `${JSON.stringify(c)} meets ${JSON.stringify(m)}`).toBe(true);
+      const own = tile.locator('[data-act="more"]');
+      if (await own.count()) await expect.poll(() => own.evaluate((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))).toBe(true);
+      const { chips, met } = await tile.evaluate((el) => {
+        const chips = [...el.querySelectorAll("[data-pe-chip]")].map((c) => c.getBoundingClientRect());
+        const tools = [...document.querySelectorAll("[data-pe-tools] button")].filter((b) => b.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((b) => b.getBoundingClientRect());
+        return { chips: chips.length, met: chips.flatMap((c) => tools.filter((t) => c.left < t.right && t.left < c.right && c.top < t.bottom && t.top < c.bottom)).length };
+      });
+      expect(chips).toBeGreaterThan(0);
+      expect(met).toBe(0);
     }
     expect(await over(page)).toBeLessThanOrEqual(0);
 

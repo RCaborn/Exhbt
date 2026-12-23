@@ -74,7 +74,8 @@
     color: var(--pf-tick-ink);
   }
 
-  /* Free's tiles and the band: what is left, in words, beside "Draft" (.pe-chip, above). */
+  /* Free's tiles and the band: what is left, in words, beside "Draft" (.pe-chip, above). Two chips reach under the tile's
+     tools, which start 8px into the card (sections/place.ts), so they lie 5px higher than one does and end above them. */
   [data-editor="portfolio"] .pe-chips {
     position: absolute;
     top: 0;
@@ -83,7 +84,7 @@
     display: flex;
     align-items: center;
     gap: 0.375rem;
-    transform: translateY(-50%);
+    transform: translateY(calc(-50% - 5px));
     pointer-events: none;
   }
   [data-editor="portfolio"] .pe-tile-band > .pe-chips {
