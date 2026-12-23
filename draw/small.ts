@@ -221,7 +221,7 @@ function run(s: Scene, g: Graph) {
     // Over or under its point, moved to whichever side leaves the line clear.
     let best = { c: Infinity, x: q.p[0] - wd / 2, y: over };
     for (const [y1, side] of [[over, 0], [below, 2.5]] as const) for (const [dx, off] of [[-wd / 2, 0], [-wd * 0.25, 1.2], [-wd * 0.75, 1.2], [rad, 3], [-wd - rad, 3]] as const) {
-      const b = { x: Math.max(0, Math.min(s.w - wd, q.p[0] + dx)), y: y1, w: wd, h: tall }; if (b.y + b.h > foot - 1 || b.y < top - big * 1.5) continue;
+      const b = { x: Math.max(0, Math.min(s.w - wd, q.p[0] + dx)), y: y1, w: wd, h: tall }; if (b.y + b.h > foot - 1 || b.y < Math.min(top - big * 1.5, Math.max(0, top - big * 1.5 - 12))) continue;
       let c = side + off + (levels.some((v) => y(v) > b.y - 2 && y(v) < b.y + b.h + 1) ? 6 : 0); const l = of(q.k); for (let j = 1; j < l.length; j++) for (const [sx, sy] of seg(l[j - 1]!.p, l[j]!.p, 24)) if (sx > b.x - 3 && sx < b.x + b.w + 3 && sy > b.y && sy < b.y + b.h) c += 1.5;
       if (s.room.held.some((o) => o.kind !== "line" && o.x < b.x + b.w + 3 && b.x < o.x + o.w + 3 && o.y < b.y + b.h && b.y < o.y + o.h)) c += 40; if (c < best.c) best = { c, x: b.x, y: b.y };
     }

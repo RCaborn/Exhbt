@@ -181,7 +181,7 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
     const span = Math.max(...some(X)) - Math.min(...some(X)), nice = 10 ** Math.floor(Math.log10(span / 4));
     const steps = [...new Set([1, 10, 100, 1000, nice])].filter((s) => s <= span * 0.7), hit = steps.find((s) => said.some((q) => q.figs >= 2 && Math.abs(Math.abs(l.slope * s) - Math.abs(q.value)) <= 0.5 * 10 ** -q.dp + 1e-9 && q.where.some((w2) => /gradient|slope|\bper\b|every|each|extra|line/.test(w2.low))));
     const step = hit ?? (steps.includes(1) && Math.abs(l.slope) >= 0.1 ? 1 : nice), v = l.slope * step, stated = said.find((q) => q.figs >= 3 && Math.abs(Math.abs(v) - Math.abs(q.value)) <= 0.5 * 10 ** -q.dp + 1e-9);
-    const f = add("slope", cols, conds, v, stated ? stated.dp : Math.max(sensibleDp(v, y.dp + 1), Math.min(y.dp, 2)), y.unit, idx.length, `${ny} for each ${step === 1 ? "" : `${step} `}${x.unit ? `${x.unit} of ${nx}` : step === 1 && oneOf(x.name) ? oneOf(x.name) : `${step === 1 ? "1 " : ""}more ${nx}`}${say(conds)}`, { step, pull, unclear });
+    const f = add("slope", cols, conds, v, stated ? stated.dp : Math.max(sensibleDp(v, y.dp + 1), Math.min(y.dp, 2)), y.unit === "%" ? "points" : y.unit, idx.length, `${ny} for each ${step === 1 ? "" : `${step} `}${x.unit ? `${x.unit} of ${nx}` : step === 1 && oneOf(x.name) ? oneOf(x.name) : `${step === 1 ? "1 " : ""}more ${nx}`}${say(conds)}`, { step, pull, unclear });
     if (stated?.pm) f.pm = stated.pm;
     add("fit", cols, conds, l.r ** 2, 2, undefined, idx.length, `R squared of ${ny} on ${nx}${say(conds)}`, { pull: pull * 0.6 });
   }

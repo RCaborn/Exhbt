@@ -180,7 +180,7 @@ export const nullWords = (t: string) => NULL.test(t) || /\b(no|little|hardly any
 /* ---------------- aims ---------------- */
 
 const LEAST = "(?:smallest|least|minimum) (?:\\w+ )?(?:change|difference|gap|effect|improvement|gain|shift)|tolerance";
-const AIM = new RegExp(`\\b(${LEAST}|design strength|target|limit|threshold|goal|pass mark|accepted|standard of|benchmark|guidelines?|minimum of|maximum of|at least|recommended)\\b`, "i");
+const AIM = new RegExp(`\\b(${LEAST}|design strength|target|limit|threshold|goal|pass mark|accepted|standard of|benchmark|guidelines?|minimum of|maximum of|at least|recommended|claimed|advertised)\\b`, "i");
 /** A limit on how much a thing changes. It has a size and no side, and it only belongs on a graph of changes. */
 export const isLeast = (s: Said) => s.where.some((w) => new RegExp(`\\b(?:${LEAST})\\b[^.;]{0,40}?${s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(w.text));
 /** A number the work is measured against: "a 28 day cube strength of 40 N/mm²", "the accepted 9.81". */
@@ -206,7 +206,7 @@ const aimed = (s: Said) => s.role === "value" && s.where.some((w) => {
   }
   return false;
 });
-export const aimName = (s: Said) => { for (const w of s.where) { const by = asked(s, w); if (by) return by; const m = AIM.exec(w.text); if (m) { const name = m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase(); return /^(Accepted|Expected|Required|True|Published|Target)$/.test(name) && name !== "Target" ? `${name} value` : name; } } return "Aim"; };
+export const aimName = (s: Said) => { for (const w of s.where) { const by = asked(s, w); if (by) return by; const m = AIM.exec(w.text); if (m) { const name = m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase(); return /^(Accepted|Expected|Required|True|Published|Target|Claimed|Advertised|Recommended)$/.test(name) && name !== "Target" ? `${name} value` : name; } } return "Aim"; };
 
 /* ---------------- where the write-up cuts time ---------------- */
 
