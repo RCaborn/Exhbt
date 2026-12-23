@@ -262,6 +262,19 @@ test("a link from our emails that doesn't verify: logged in, it goes on to next;
   await expect(page.getByRole("alert").filter({ hasText: "That link has been used, replaced by a newer one, or run out." })).toBeVisible();
   expect(parts(await page.getByRole("alert").getByRole("link", { name: "Email me a link" }).getAttribute("href"))).toEqual({ path: "/login/link", next: "/exhbts/new", email: null });
 
+  // A new account's own link, a day late: Log in says the same, and the link it offers is the one that keeps their password.
+  const late = stale.replace("type=magiclink", "type=signup").replace("via=roadmap_email", "via=signup");
+  expect(await redirectOf(page, late)).toEqual({ status: 307, to: `/login?${new URLSearchParams({ error: "link", next: "/exhbts/new", confirm: "1" })}` });
+  await page.goto(late);
+  await page.waitForURL(/\/login\?/);
+  await page.getByRole("alert").getByRole("link", { name: "Email me a link" }).click();
+  await page.waitForURL(/\/login\/link\?/);
+  await expect(page.locator('input[name="confirm"]')).toHaveValue("1");
+  // Nobody else's form has the mark.
+  await page.goto("/login/link?next=%2Fexhbts%2Fnew&confirm=yes");
+  await expect(page.getByRole("heading", { level: 1, name: "Email me a link" })).toBeVisible();
+  await expect(page.locator('input[name="confirm"]')).toHaveCount(0);
+
   // Logged in in this browser already (the roadmap email's other button, pressed first): it goes on, as the link would have.
   await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail("stale"))}&next=/account`);
   await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();

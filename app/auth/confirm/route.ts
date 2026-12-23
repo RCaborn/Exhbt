@@ -13,8 +13,8 @@ import { getStore, isSupabaseConfigured } from "@/lib/store";
  * Verifies the hashed token, starts the session, attaches the visitor's roadmaps.
  *
  * A link that doesn't verify has been used (a link works once), replaced by a newer one (an account has one working
- * link at a time, so "Email me a link", a sign-up's confirmation or the roadmap email's buttons each stop the one
- * before), or run out. Someone already logged in in this browser goes on to `next` all the same, as the link would
+ * log-in link at a time, so "Email me a link" or the roadmap email's buttons each stop the one before; a sign-up's
+ * confirmation is a kind of its own, stopped by a newer one like it, and by the use of either kind), or run out. Someone already logged in in this browser goes on to `next` all the same, as the link would
  * have taken them: the roadmap email's second button after its first, say. Anyone else goes to Log in, with `next`
  * kept, where the notice says what happened and offers a new link. Nothing here looks an address up.
  *
@@ -33,8 +33,10 @@ export async function GET(req: NextRequest) {
   const user = isSupabaseConfigured() && tokenHash ? await verified(type, tokenHash) : null;
   if (!user || user === "busy") {
     if (await getCurrentUser()) return NextResponse.redirect(new URL(next, url.origin));
-    const error = user === "busy" ? "busy" : "link";
-    return NextResponse.redirect(new URL(`/login?${new URLSearchParams({ error, next })}`, url.origin));
+    const said = new URLSearchParams({ error: user === "busy" ? "busy" : "link", next });
+    // A new account's link: the next one has to be another of those (confirmLinkFor, lib/auth.ts).
+    if (type === "signup") said.set("confirm", "1");
+    return NextResponse.redirect(new URL(`/login?${said}`, url.origin));
   }
 
   const store = getStore();
