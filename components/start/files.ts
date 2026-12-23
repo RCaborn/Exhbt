@@ -8,6 +8,7 @@ import type { StartWork } from "@/lib/start-types";
 import { usable, type StartFile } from "@/lib/start/state";
 import { countWords } from "@/lib/doc-readers";
 import { MB } from "@/lib/draft-limits";
+import { FILE_NAME_MAX, storedType } from "@/lib/file-types";
 import type { FileWords } from "./read-file";
 import type { Stage } from "./stage";
 
@@ -41,6 +42,16 @@ const OPEN_MAX = 120;
 /** How long a reader may say nothing. The reader itself has to arrive first, over whatever connection there is. */
 const QUIET_MS = 45_000;
 
+/** What a file says of itself when this browser has lost it. */
+export const LOST_FILE = "This browser no longer has this file. Remove it and add it again.";
+
+/** The same file, by a name short enough to be stored. Its kind stays on the end. */
+function named(file: File): File {
+  if (file.name.length <= FILE_NAME_MAX) return file;
+  const kind = /\.[^.]{1,8}$/.exec(file.name)?.[0] ?? "";
+  return new File([file], file.name.slice(0, FILE_NAME_MAX - kind.length) + kind, { type: file.type, lastModified: file.lastModified });
+}
+
 const mb = (bytes: number) => Math.ceil(bytes / MB).toLocaleString("en-GB");
 const idle = () => new Promise<void>((r) => ("requestIdleCallback" in window ? requestIdleCallback(() => r(), { timeout: 2_000 }) : setTimeout(r, 300)));
 const isPdf = (name: string) => /\.pdf$/i.test(name);
@@ -66,14 +77,20 @@ function createDesk(stage: Stage) {
   // ---- reading ----
 
   let worker: Worker | null | undefined;
+  /** The worker has said it started. One that never does is this browser's fault, not a file's. */
+  let started = false;
   let asked = 0;
   let rest = 0;
-  /** Reads a file in the worker, or here when this browser has none to give or it can't start. */
+  /**
+   * Reads a file in the worker, or here when this browser has none to give or it can't start. A file that stops a worker
+   * that had started would stop the page as well, so that one is given up on, and the next file gets a new worker.
+   */
   async function read(file: File, tell: (pages: number, at: number) => void): Promise<FileWords> {
     const here = async () => (await import("./read-file")).readWords(file, tell);
     clearTimeout(rest);
     if (worker === undefined) {
       try {
+        started = false;
         worker = new Worker(new URL("./read.worker.ts", import.meta.url), { type: "module" });
       } catch {
         worker = null;
@@ -83,7 +100,8 @@ function createDesk(stage: Stage) {
     if (!w) return here();
     const id = ++asked;
     const answer = await new Promise<FileWords | null>((resolve) => {
-      const heardIt = ({ data }: MessageEvent<{ id: number; pages?: number; at?: number; read?: FileWords }>) => {
+      const heardIt = ({ data }: MessageEvent<{ id?: number; up?: true; pages?: number; at?: number; read?: FileWords }>) => {
+        if (data.up) started = true;
         if (data.id !== id) return;
         clearTimeout(quiet);
         quiet = setTimeout(broke, QUIET_MS);
@@ -91,7 +109,6 @@ function createDesk(stage: Stage) {
         if (data.read) end(data.read);
       };
       const broke = () => end(null);
-      // One that has gone quiet is given up on, and the page reads the file itself.
       let quiet = setTimeout(broke, QUIET_MS);
       const end = (r: FileWords | null) => {
         clearTimeout(quiet);
@@ -104,9 +121,9 @@ function createDesk(stage: Stage) {
       w.postMessage({ id, file });
     });
     if (!answer) {
-      worker?.terminate();
-      worker = null;
-      return here();
+      w.terminate();
+      worker = started ? undefined : null;
+      return started ? { status: "error", error: "It took too long.", stuck: true } : here();
     }
     // The readers take memory, so they go once nothing has been read for a while.
     rest = window.setTimeout(() => {
@@ -152,7 +169,7 @@ function createDesk(stage: Stage) {
       return;
     }
     if (got.status === "error") {
-      stage.store.dispatch({ do: "file-bad", id, why: got.unloaded ? "Our file reader didn’t load. Check your connection, then remove this file and add it again." : /much text/i.test(got.error) ? "We found hardly any words in this file." : curly(whyUnread(file.name, got.error)) });
+      stage.store.dispatch({ do: "file-bad", id, why: got.stuck ? "We couldn’t read this file. Save a new copy as a PDF and add that." : got.unloaded ? "Our file reader didn’t load. Check your connection, then remove this file and add it again." : /much text/i.test(got.error) ? "We found hardly any words in this file." : curly(whyUnread(file.name, got.error)) });
       return;
     }
     const words = countWords(got.text);
@@ -181,17 +198,20 @@ function createDesk(stage: Stage) {
     }
     stage.look({ problem: null });
     const { perFileBytes, plan } = stage.get().who;
-    const list = take.slice(0, OPEN_MAX).map((file) => ({ id: crypto.randomUUID(), file }));
+    const list = take.slice(0, OPEN_MAX).map((file) => ({ id: crypto.randomUUID(), file: named(file) }));
     const good: typeof list = [];
     for (const { id, file } of list) {
       papers.set(id, blank(file));
-      stage.store.dispatch({ do: "file", id, name: file.name.slice(0, 400), bytes: file.size });
+      stage.store.dispatch({ do: "file", id, name: file.name, bytes: file.size });
       if (file.size > perFileBytes) stage.store.dispatch({ do: "file-bad", id, why: `${mb(file.size)} MB. ${plan} takes files up to ${mb(perFileBytes)} MB. Try a smaller export.` });
+      // Said here, before they have been asked for anything else, and not after they have signed up.
+      else if (!storedType(file.name, file.type)) stage.store.dispatch({ do: "file-bad", id, why: whyUnread(file.name, "") });
       else good.push({ id, file });
     }
     tell();
     // Written before anything is read, so a refresh half way through loses nothing.
-    await Promise.all(good.map(({ id, file }) => putKept("files", id, file)));
+    const kept = await Promise.all(good.map(({ id, file }) => putKept("files", id, file)));
+    if (kept.includes(false)) stage.look({ holds: false });
     for (const { id, file } of good) if (has(id)) await readOne(id, file);
 
     // A few words aren't a piece of work beside others, and one project takes so many files.
@@ -203,12 +223,16 @@ function createDesk(stage: Stage) {
     if (line || files.length > 1) stage.store.dispatch({ do: "left", line });
     await hangLead();
     say(good.map((g) => g.id));
+    if (good.some(({ id, file }) => has(id) && isPdf(file.name))) void idle().then(warm);
     // The other files in view get their first page too, once there is nothing better to do.
     for (const { id } of good.slice(0, 4)) {
       await idle();
       if (has(id) && paper(id)?.text) await drawFace(id);
     }
   }
+
+  /** The page needs the PDF reader as well, to draw what the build marks. It takes a phone half a second to start, so that is done while they look at their file and not while the page moves. */
+  const warm = () => import("unpdf").then((r) => r.getResolvedPDFJS()).catch(() => undefined);
 
   /** What a screen reader is told once they are in. The page's own words stay as they are. */
   function say(ids: string[]) {
@@ -285,7 +309,7 @@ function createDesk(stage: Stage) {
       const file = await getKept("files", f.id);
       if (!has(f.id)) continue;
       if (!file) {
-        stage.store.dispatch({ do: "file-bad", id: f.id, why: "This browser no longer has this file. Remove it and add it again." });
+        stage.store.dispatch({ do: "file-bad", id: f.id, why: LOST_FILE });
         continue;
       }
       papers.set(f.id, blank(file));
@@ -375,6 +399,8 @@ function createDesk(stage: Stage) {
     const page = paper(id)?.numbers[i] ?? null;
     if (!page) return null;
     if (!i && p.face) return { ...p.face, page };
+    // The numbers are gone through as soon as the build opens, which can be before the draft has asked for the pages.
+    if (!held?.pages.has(id)) await intake();
     const drawn = await held?.pages.get(id);
     const t = drawn?.pages[i];
     return t ? { url: t.url, ratio: t.height / t.width, page } : null;

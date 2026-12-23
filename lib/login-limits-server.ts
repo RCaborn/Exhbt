@@ -5,7 +5,7 @@ import { getStore, type EventName } from "./store";
 
 /**
  * The counting side of the log-in and email limits (lib/login-limits.ts), shared by the log-in pages' actions and the
- * start's emailed link (app/(start)/build/actions.ts). Tests raise the per-connection numbers with EXHBT_LOGINS_PER_HOUR;
+ * start's emailed link (app/(start)/build/server.ts). Tests raise the per-connection numbers with EXHBT_LOGINS_PER_HOUR;
  * production ignores that override.
  */
 export const LIMITS = limitsFor({ NODE_ENV: process.env.NODE_ENV, EXHBT_LOGINS_PER_HOUR: process.env.EXHBT_LOGINS_PER_HOUR });

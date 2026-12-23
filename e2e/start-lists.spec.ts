@@ -68,7 +68,7 @@ test.describe("Links from a name, no browser", () => {
 
   test("its shape: three characters, and no hyphen at the end", () => {
     expect(linkShape("ab")).toBe("A link needs at least 3 characters.");
-    expect(linkShape("abc-")).toBe("A link can't end with a hyphen.");
+    expect(linkShape("abc-")).toBe("A link can’t end with a hyphen.");
     expect(linkShape("abc")).toBeNull();
   });
 
@@ -88,10 +88,10 @@ const study = (s: Partial<Study>): Study => ({ ...NO_STUDY, ...s });
 test.describe("The studies line, no browser", () => {
   const LINES: [Partial<Study>, string][] = [
     [{ level: "undergrad", subject: "Physics", place: "University of Edinburgh", year: "2027" }, "Physics, University of Edinburgh, 2027"],
-    [{ level: "masters", subject: "physics", year: "2027" }, "Master's in Physics, 2027"],
+    [{ level: "masters", subject: "physics", year: "2027" }, "Master’s in Physics, 2027"],
     [{ level: "masters", subject: "MSc Finance" }, "MSc Finance"],
-    [{ level: "masters", subject: "Mathematics" }, "Master's in Mathematics"],
-    [{ level: "masters", subject: "Marketing" }, "Master's in Marketing"],
+    [{ level: "masters", subject: "Mathematics" }, "Master’s in Mathematics"],
+    [{ level: "masters", subject: "Marketing" }, "Master’s in Marketing"],
     [{ level: "phd", subject: "Marine Biology", place: "University of Plymouth" }, "PhD in Marine Biology, University of Plymouth"],
     [{ level: "phd", subject: "PhD Chemistry" }, "PhD Chemistry"],
     [{ level: "apprentice", subject: "software engineering" }, "Software engineering apprenticeship"],
@@ -120,7 +120,7 @@ test.describe("The studies line, no browser", () => {
 test.describe("What is suggested, no browser", () => {
   test("the lists are in order, spelt once, and short enough for one line with a level", () => {
     for (const { list, also } of [SUBJECTS, PLACES]) {
-      const plain = (s: string) => s.toLowerCase().replace(/'/g, "");
+      const plain = (s: string) => s.toLowerCase().replace(/['’]/g, "");
       expect([...list].sort((a, b) => (plain(a) < plain(b) ? -1 : 1))).toEqual([...list]);
       expect(new Set(list).size).toBe(list.length);
       for (const known of Object.keys(also)) expect(list).toContain(known);
@@ -138,7 +138,7 @@ test.describe("What is suggested, no browser", () => {
     expect(suggest(SUBJECTS, "maths")).toEqual(["Mathematics"]);
     expect(suggest(SUBJECTS, "ppe")).toEqual(["Philosophy, Politics and Economics"]);
     expect(suggest(PLACES, "ucl")[0]).toBe("University College London");
-    expect(suggest(PLACES, "kings")[0]).toBe("King's College London");
+    expect(suggest(PLACES, "kings")[0]).toBe("King’s College London");
     expect(suggest(PLACES, "edinb")).toEqual(["Edinburgh Napier University", "University of Edinburgh"]);
     expect(suggest(PLACES, "UCLan")).toEqual(["University of Lancashire"]);
     expect(suggest(SUBJECTS, "hysics")).toEqual([]);
@@ -196,7 +196,7 @@ test.describe("Files and folders, no browser", () => {
   test("the lines beside the list", () => {
     expect(leftOutLine({ left: ["fig3.png", "analysis.py"], hidden: 1, over: 0, given: 9 })).toBe("Left out 3: fig3.png, analysis.py and 1 hidden file. We read PDF, Word, PowerPoint and spreadsheets.");
     expect(leftOutLine({ left: ["a.py", "b.py", "c.py", "d.py", "e.py"], hidden: 0, over: 0, given: 9 })).toBe("Left out 5: a.py, b.py, c.py and 2 more. We read PDF, Word, PowerPoint and spreadsheets.");
-    expect(leftOutLine({ left: [], hidden: 0, over: 14, given: 34 })).toContain("That's 34 files. One project takes 20");
+    expect(leftOutLine({ left: [], hidden: 0, over: 14, given: 34 })).toContain("That’s 34 files. One project takes 20");
     expect(leftOutLine({ left: [], hidden: 0, over: 0, given: 3 })).toBeNull();
     expect(countsLine({ words: 6240, pages: 14, visuals: 2 })).toBe("14 pages, 6,240 words");
     expect(countsLine({ words: 1, pages: 0, visuals: 0 })).toBe("1 word");
@@ -207,9 +207,9 @@ test.describe("Files and folders, no browser", () => {
 
   test("a file we can't use says what to do, and never to paste text", () => {
     expect(whyUnread("a.pdf", "This PDF is password protected. Remove it or paste the text.")).toContain("Save a copy without one");
-    expect(whyUnread("a.pdf", "We couldn't read that file.")).toBe("We couldn't open this PDF. Export it again and add the new copy.");
+    expect(whyUnread("a.pdf", "We couldn't read that file.")).toBe("We couldn’t open this PDF. Export it again and add the new copy.");
     expect(whyUnread("a.pages", "x")).toContain("Export To");
-    expect(whyUnread("a.xyz", "x")).toBe("We can't read this kind of file. Try a PDF, Word or PowerPoint.");
+    expect(whyUnread("a.xyz", "x")).toBe("We can’t read this kind of file. Try a PDF, Word or PowerPoint.");
     for (const name of ["a.pdf", "a.docx", "a.pages", "a.heic", "a.xyz"]) expect(whyUnread(name, "or paste the text")).not.toContain("paste");
   });
 });

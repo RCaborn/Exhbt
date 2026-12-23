@@ -1,6 +1,7 @@
 /*
  * The start's files in this browser (decision 0045): each file's bytes, the text read from it and its first page's
- * picture, in IndexedDB, since a file is too big for localStorage. The answers beside them are in ./keep.ts.
+ * picture, in IndexedDB, since a file is too big for localStorage. The answers beside them are in ./keep.ts. A file is
+ * kept as its bytes and its name, and made again when it is read: Safari can refuse to keep a File itself.
  *
  * Storage can be off, full or blocked, and Safari has been known never to answer. So every call here answers within a few
  * seconds and never throws: a write says whether it worked, and a read gives null. Each call opens the database and
@@ -34,6 +35,11 @@ function open(make: boolean): Promise<IDBDatabase | null> {
   });
 }
 
+/** A file or a picture as it lies in the database. */
+type Lying = { bytes: ArrayBuffer; type: string; name?: string; modified?: number };
+const lay = async (b: Blob): Promise<Lying> => ({ bytes: await b.arrayBuffer(), type: b.type, ...(b instanceof File ? { name: b.name, modified: b.lastModified } : {}) });
+const raise = ({ bytes, type, name, modified }: Lying): Blob => (name === undefined ? new Blob([bytes], { type }) : new File([bytes], name, { type, lastModified: modified }));
+
 const done = () => true;
 
 /** Runs `work` in one transaction over every store. Null when there is no database, or on any failure. */
@@ -58,19 +64,33 @@ async function within<T>(mode: IDBTransactionMode, make: boolean, work: (tx: IDB
 
 /** Keeps one thing of a file's. False when it couldn't be kept. */
 export async function putKept<S extends KeptStore>(store: S, id: string, value: KeptValue[S]): Promise<boolean> {
-  const kept = await within("readwrite", true, (tx) => {
-    tx.objectStore(store).put(value, id);
-    return done;
-  });
-  return kept ?? false;
+  try {
+    // Read before the transaction begins, which ends by itself the moment it is kept waiting.
+    const lying = typeof value === "string" ? value : await lay(value);
+    const kept = await within("readwrite", true, (tx) => {
+      tx.objectStore(store).put(lying, id);
+      return done;
+    });
+    return kept ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether this browser will hold a file at all: a few bytes are written, read back and taken out. */
+export async function holdsFiles(): Promise<boolean> {
+  const id = "try";
+  const held = (await putKept("files", id, new File(["1"], "try.txt"))) && (await getKept("files", id))?.size === 1;
+  await dropKept(id);
+  return held;
 }
 
 export async function getKept<S extends KeptStore>(store: S, id: string): Promise<KeptValue[S] | null> {
   const got = await within("readonly", false, (tx) => {
     const req = tx.objectStore(store).get(id);
-    return () => req.result as KeptValue[S] | undefined;
+    return () => req.result as string | Lying | undefined;
   });
-  return got ?? null;
+  return (got === null || got === undefined ? null : typeof got === "string" ? got : raise(got)) as KeptValue[S] | null;
 }
 
 /** Takes out everything kept of one file. */

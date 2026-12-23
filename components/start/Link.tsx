@@ -7,12 +7,13 @@ import { PLAN_NAMES } from "@/lib/entitlements";
 import { APEX, usernameClaimProblem } from "@/lib/hosts";
 import { linkShape, tidyLink } from "@/lib/link-suggest";
 import { firstName, whyNot, type StartState } from "@/lib/start/state";
+import { Saving } from "./Asides";
 import { JadeTick } from "./Choices";
 import { lift, takeLifted } from "./lift";
 import { freeOnes, ideasFor, linkCheck, type LinkCheck } from "./link-check";
 import { Panel } from "./Panel";
 import type { ScreenProps, Stage } from "./stage";
-import "./link.css";
+import { outOf } from "./trouble";
 
 const HOST = `.${APEX}`;
 /** The most the field takes before it is tidied: an address pasted whole. */
@@ -188,7 +189,8 @@ function liftFrom(stage: Stage) {
  *
  * It stays up with `screen` "saving", its button waiting, while there is nothing to build and the answers are stored.
  */
-export function Link({ screen, s, look, stage }: ScreenProps) {
+export function Link(props: ScreenProps) {
+  const { screen, s, look, stage } = props;
   const asking = screen === "link";
   const name = s.name.trim() || stage.known.account?.name.trim() || "";
   const ideas = useMemo(() => ideasFor(s, name), [s, name]);
@@ -272,17 +274,16 @@ export function Link({ screen, s, look, stage }: ScreenProps) {
   const first = firstName({ name });
   const q = first ? `Pick your link, ${first}` : "Pick your link";
   const problem = look.problem?.field === "link" ? look.problem.say : null;
-  const stuck = !asking && s.trouble ? (s.trouble.say ?? (s.trouble.kind === "offline" ? "You\u2019re offline. We\u2019ll carry on when you\u2019re back." : "We couldn\u2019t save your answers just now. They\u2019re still in this browser. Try again in a moment.")) : null;
-  // Nothing of theirs to show here: they are only being stored.
-  if (!asking && (!s.link || s.who.link)) return <Panel q="Saving your answers" go={stuck ? "Try again" : "Saving"} busy={!stuck} onNext={() => stuck && stage.dispatch({ do: "again" })} problem={stuck} />;
+  if (!asking && (!s.link || s.who.link)) return <Saving {...props} />;
   return (
     <Panel
       q={q}
-      go={stuck ? "Try again" : "Make it mine"}
-      busy={wants || (!asking && !stuck)}
-      onNext={() => (asking ? next() : stuck && stage.dispatch({ do: "again" }))}
-      problem={problem ?? stuck}
+      go="Make it mine"
+      busy={wants || !asking}
+      onNext={next}
+      problem={problem}
       ways={asking ? [{ label: "I\u2019ll pick a link later", onClick: () => stage.dispatch({ do: "link-later" }) }] : undefined}
+      {...(asking ? null : outOf(s, stage, navigator.onLine))}
     >
       <AddressField label={q} value={s.link} onType={asking ? type : () => {}} wrong={!!problem} />
       {!problem && asking && (

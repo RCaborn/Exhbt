@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { APP_HOST, toolRedirectUrl } from "../lib/hosts";
 import { legalUpdatedLabel } from "../lib/legal";
 import { startSwitchFor, type StartFacts, type StartSwitch } from "../lib/start-switch";
+import { backToBuild } from "../lib/start-types";
 import { buildAhead, buildRoadmap, NO_ONES_ID, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 
 /**
@@ -145,15 +146,18 @@ test.describe("what each place changes", () => {
   });
 
   test("a Google log-in that fails goes back to the start for someone who left from it, and only while it is open", async ({ page }) => {
+    const from = backToBuild("9b2f6c1e-4d1a-4c1b-8a51-0d2c6f0e7a11");
     const back = async (next: string) => new URL((await page.request.get(`/auth/callback?${new URLSearchParams({ next })}`, { maxRedirects: 0 })).headers().location!, "http://localhost");
     await say(page, "quiet");
-    expect((await back("/build?step=make")).pathname + (await back("/build?step=make")).search).toBe("/build?step=make&error=google");
+    const failed = await back(from);
+    // Nobody has signed in, so whose the answers are doesn't come into it.
+    expect(failed.pathname + failed.search).toBe("/build?step=make&error=google");
     expect((await back("/portfolio")).pathname).toBe("/login");
     expect((await back("/buildings")).pathname).toBe("/login");
     await say(page, "off");
-    const off = await back("/build?step=make");
+    const off = await back(from);
     expect(off.pathname).toBe("/login");
-    expect(off.searchParams.get("next")).toBe("/build?step=make");
+    expect(off.searchParams.get("next")).toBe(from);
   });
 
   test("a roadmap's What next leads to the start until there is a project, and hands it the job", async ({ page, browser }) => {

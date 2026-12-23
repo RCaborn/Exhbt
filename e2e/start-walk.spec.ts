@@ -1,0 +1,103 @@
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { uniqueEmail } from "./helpers";
+import { connection, field, go, heading, open, PHONE, ready, SIZES, switchOn, uniqueLink, wall } from "./start";
+
+/**
+ * The whole start as a new person meets it (decision 0045): from an empty /build, signed out, to their own exhbt, with
+ * nothing put in for them. Whatever goes wrong on the page is written to the console, so one line there fails it.
+ */
+
+const REPORT = join(__dirname, "fixtures", "report-with-chart.pdf");
+const done = (page: Page) => page.getByRole("heading", { name: /^Here’s your exhbt/ });
+
+/** Everything the page complained of. Safari also notes, as an error, that it doesn't know a setting an Android phone's keyboard needs. */
+function listen(page: Page) {
+  const heard: string[] = [];
+  page.on("pageerror", (e) => heard.push(e.stack ?? e.message));
+  const SAFARI = 'Viewport argument key "interactive-widget" not recognized and ignored.';
+  page.on("console", (m) => m.type() === "error" && m.text() !== SAFARI && heard.push(`${m.text()} ${m.location().url}`));
+  return heard;
+}
+
+/** From an empty page to their exhbt being built, by the emailed link. */
+async function walk(page: Page, link: string) {
+  await open(page);
+  await page.locator("#start-name").fill("Alex McNeil");
+  await go(page).click();
+  await expect(heading(page, "Where are you heading?")).toBeVisible();
+  await page.locator("[data-choice=heading-data]").click();
+  await go(page).click();
+  await expect(heading(page, "What are you studying?")).toBeVisible();
+  await page.locator("#start-subject").fill("Physics");
+  await page.keyboard.press("Tab");
+  await page.locator("[data-choice^=year-]").first().click();
+  await go(page).click();
+  await expect(heading(page, "Add one piece of work")).toBeVisible();
+  await page.locator("input[data-pick=file]").setInputFiles(REPORT);
+  await expect(page.locator(".start-file").first()).toHaveAttribute("data-status", "ready", { timeout: 60_000 });
+  await go(page).click();
+  await expect(heading(page, /link/i)).toBeVisible();
+  await field(page).fill(link);
+  await expect(page.locator("#start-link-said")).toContainText("Nobody has it", { timeout: 20_000 });
+  await go(page).click();
+  await page.locator("#start-email").fill(uniqueEmail("walk"));
+  await go(page).click();
+  const there = page.locator('a[href*="/auth/dev"]');
+  await expect(there).toBeVisible({ timeout: 30_000 });
+  await page.goto((await there.getAttribute("href"))!);
+}
+
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(420_000);
+  await ready(request, ["/api/exhbts/draft", "/api/files/upload-url", "/auth/dev", "/portfolio"]);
+});
+test.beforeEach(async ({ context }, info) => {
+  test.setTimeout(240_000);
+  await context.setExtraHTTPHeaders(connection(info));
+  await switchOn(context);
+});
+
+for (const [on, viewport] of SIZES)
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`nothing goes wrong from an empty page to their exhbt, on ${on}${reducedMotion === "reduce" ? ", with less motion" : ""}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion });
+      const heard = listen(page);
+      // Slow enough to see the numbers in their file marked while it is written.
+      await page.route("**/api/exhbts/draft", (route) => route.continue({ postData: JSON.stringify({ ...(route.request().postDataJSON() as object), notes: "stand-in: slow" }) }));
+      const link = uniqueLink("walk");
+      await walk(page, link);
+      // The numbers are marked as the build opens, on both.
+      await expect(page.locator(".start-leaf > i").first()).toBeAttached({ timeout: 30_000 });
+      await expect(done(page)).toBeVisible({ timeout: 90_000 });
+      await expect(wall(page)).toContainText(`${link}.exhbt.co.uk`);
+      await go(page).click();
+      await expect(page.getByText("Only you can see it for now.")).toBeVisible();
+      await go(page).click();
+      await expect(page).toHaveURL(/\/portfolio/, { timeout: 60_000 });
+      await expect(page.getByText("Alex McNeil").first()).toBeAttached({ timeout: 60_000 });
+      expect(heard).toEqual([]);
+    });
+  }
+
+test("cut off in the middle of the build, it says so, carries on, and nothing else goes wrong", async ({ page, context }) => {
+  await page.setViewportSize(PHONE);
+  const heard = listen(page);
+  let held: (() => void) | null = null;
+  await page.route("**/api/exhbts/draft", async (route) => {
+    if (held) return route.continue();
+    // The first try is cut with the connection.
+    await new Promise<void>((r) => (held = r));
+    await route.abort("internetdisconnected");
+  });
+  await walk(page, uniqueLink("cut"));
+  await expect.poll(() => !!held, { timeout: 90_000 }).toBe(true);
+  await context.setOffline(true);
+  held!();
+  await expect(page.getByText("You’re offline. We’ll carry on when you’re back.").first()).toBeVisible({ timeout: 20_000 });
+  await context.setOffline(false);
+  await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  // The browser writes a line of its own for each request that couldn't leave.
+  expect(heard.filter((line) => !line.startsWith("Failed to load resource: net::ERR_INTERNET_DISCONNECTED"))).toEqual([]);
+});

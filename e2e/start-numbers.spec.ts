@@ -85,16 +85,20 @@ test("what is happening now, and how it changes when the draft takes long", () =
   expect(nowOf(at({}, { project, figure: "todo" }), 0)).toBe("Choosing a graph from your file");
   expect(nowOf(at({}, { project, figure: "none", intros: [] }), 0)).toBe("Done");
   expect(shareOf(at({}))).toBe(0);
+  // Their link is the first thing done, so the bar moves in the first second or two.
+  expect(shareOf(at({ link: "alex", noLink: false }))).toBe(0);
+  expect(shareOf(at({ link: "alex", noLink: false }, { link: "yours" }))).toBeCloseTo(1 / 6);
   expect(shareOf(at({ files: [file({ fileId: "f" })] }, { saved: true, project, figure: "none", intros: [] }))).toBe(1);
 });
 
 test("each failure has its words, and offers only what can work", () => {
   const t = (kind: NonNullable<StartState["trouble"]>["kind"], say?: string, online = true) => troubleOf(at({ trouble: { kind, say } }), online)!;
-  expect(t("draft")).toEqual({ say: "We couldn’t write up your project just now. Your file is stored, and this hasn’t used your draft.", again: true, open: false });
+  expect(t("draft")).toEqual({ say: "We couldn’t write up your project just now. Your file is stored, and this hasn’t used your draft.", again: true, open: true });
   expect(t("again")).toEqual({ say: "It still isn’t working. The fault is ours and your file is fine. Try again later from this browser.", again: false, open: true });
   expect(t("store").say).toBe("We couldn’t store your file. Nothing was lost; it’s still in this browser.");
   expect(t("offline", undefined, false)).toEqual({ say: "You’re offline. We’ll carry on when you’re back.", again: false, open: false });
   expect(t("offline").again).toBe(true);
+  for (const kind of ["draft", "again", "store", "offline", "refused", "save"] as const) expect(t(kind).open, `${kind} has a way out`).toBe(true);
   expect(t("refused", "You've used your free draft.")).toEqual({ say: "You’ve used your free draft.", again: false, open: true });
   expect(troubleOf(at({}), true)).toBeNull();
 });

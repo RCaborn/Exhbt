@@ -22,7 +22,9 @@ export function Studying({ s, look, stage }: ScreenProps) {
   const year = useCallback(
     (id: string, from: Element | null) => {
       flushSync(() => set({ finished: id === FINISHED, year: id === FINISHED ? "" : id }, from));
-      if (id === FINISHED) document.getElementById("start-year")?.focus({ preventScroll: true });
+      // On a small phone the group can be half under the edge: all of it comes into view, so they can see what they chose.
+      from?.closest(".start-years")?.scrollIntoView({ block: "nearest" });
+      if (id === FINISHED) document.getElementById("start-year")?.focus();
     },
     [set],
   );
@@ -46,11 +48,11 @@ export function Studying({ s, look, stage }: ScreenProps) {
   };
   const wrong = look.problem?.field;
   return (
-    <Panel q="What are you studying?" go="Continue" onNext={next} problem={look.problem?.say} ways={[{ label: "I'm not studying", onClick: () => stage.dispatch({ do: "not-studying" }) }]}>
+    <Panel q="What are you studying?" go="Continue" onNext={next} problem={look.problem?.say} ways={[{ label: "I’m not studying", onClick: () => stage.dispatch({ do: "not-studying" }) }]}>
       <p className="start-hint">Or what you studied, if you&rsquo;ve finished.</p>
       <div className="start-stack">
         <Choices label="Level" name="level" options={LEVELS} value={study.level ?? ""} onChoose={level} className="start-levels" />
-        <SuggestBox field="subject" label={study.level === "other" ? "What you're doing" : "Subject"} list={SUBJECTS} stage={stage} value={study.subject} onType={subject} onTake={(v, from) => (set({ subject: v }, from), setMore(true))} onBlur={() => study.subject.trim() && !stage.typing() && setMore(true)} wrong={wrong === "subject"} maxLength={STUDY_CHARS} enterKeyHint="next" autoCapitalize="words" />
+        <SuggestBox field="subject" label={study.level === "other" ? "What you’re doing" : "Subject"} list={SUBJECTS} stage={stage} value={study.subject} onType={subject} onTake={(v, from) => (set({ subject: v }, from), setMore(true))} onBlur={() => study.subject.trim() && !stage.typing() && setMore(true)} wrong={wrong === "subject"} maxLength={STUDY_CHARS} enterKeyHint="next" autoCapitalize="words" />
       </div>
       {more && (
         <div className="start-stack start-more">

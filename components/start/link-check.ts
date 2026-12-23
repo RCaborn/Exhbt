@@ -13,6 +13,8 @@ import type { Stage } from "./stage";
 const TOLD_FOR = 5 * 60_000;
 /** Nobody waits longer than this for one. */
 const PATIENCE_MS = 6_000;
+/** When no answer came they can go on at once, and it is asked again after these, so the line puts itself right. */
+const AGAIN_MS = [3_000, 6_000];
 const told = new Map<string, { said: LinkAnswer; at: number }>();
 
 /** What the server said of a name, if it was asked in the last few minutes. */
@@ -30,9 +32,11 @@ const askable = (link: string) => !!link && !linkShape(link) && !usernameClaimPr
 /** The names to offer as chips: free, and not the one in the field. Their first name comes first. */
 export const freeOnes = ({ names, chip }: LinkIdeas, link: string): string[] => [...(chip ? [chip] : []), ...names].filter((n) => n !== link && toldOf(n) === "free").slice(0, 3);
 
-async function ask(names: string[]): Promise<boolean> {
+/** "full": this connection has asked as often as it may this hour, so asking again is no use. */
+async function ask(names: string[]): Promise<boolean | "full"> {
   try {
     const res = await fetch("/api/build/link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ names }), signal: AbortSignal.timeout(PATIENCE_MS) });
+    if (res.status === 429) return "full";
     if (!res.ok) return false;
     for (const { name, answer } of ((await res.json()) as LinkChecked).names) told.set(name, { said: answer, at: Date.now() });
     return true;
@@ -50,6 +54,8 @@ export type LinkCheck = ReturnType<typeof linkCheck>;
 export function linkCheck(stage: Stage, name: string, on: { settled: () => void; heard: () => void }) {
   let late = 0;
   let over = false;
+  /** How often this link has gone without an answer. */
+  let tried = 0;
   /** The link being asked about now, so it isn't asked about twice. */
   let out: string | null = null;
   const here = () => !over && stage.get().step === "link";
@@ -76,6 +82,12 @@ export function linkCheck(stage: Stage, name: string, on: { settled: () => void;
     return [...new Set([...(askable(first) ? [first] : []), ...asked, ...i.names])].filter((n) => !toldOf(n)).slice(0, LINK_NAMES_MAX);
   };
 
+  /** No answer for the link in the field: they can carry on, and it is asked about again in a moment. */
+  const unanswered = (why: boolean | "full") => {
+    if (!tried) settle(askable(stage.get().link));
+    if (why === false && tried < AGAIN_MS.length) late = window.setTimeout(() => void look(), AGAIN_MS[tried++]);
+  };
+
   async function look() {
     const { link } = stage.get();
     if (toldOf(link)) return settle();
@@ -86,13 +98,16 @@ export function linkCheck(stage: Stage, name: string, on: { settled: () => void;
     if (!here()) return;
     on.heard();
     // They have typed on: that link has a check of its own.
-    if (stage.get().link === link) settle(!ok);
+    if (stage.get().link !== link) return;
+    if (ok === true) settle();
+    else unanswered(ok);
   }
 
   return {
     /** The screen has opened. */
     async open() {
       const s = stage.get();
+      tried = 0;
       // The claim said so, since it was last asked.
       if (s.linkSaid?.said === "not-free") told.set(s.linkSaid.link, { said: "not-free", at: Date.now() });
       const names = unknown(s.link);
@@ -101,7 +116,7 @@ export function linkCheck(stage: Stage, name: string, on: { settled: () => void;
       if (out === s.link) out = null;
       if (!here()) return;
       fill();
-      if (ok && !freeOnes(ideas(), "").length && unknown("").length) {
+      if (ok === true && !freeOnes(ideas(), "").length && unknown("").length) {
         await ask(unknown(""));
         if (!here()) return;
         fill();
@@ -109,12 +124,13 @@ export function linkCheck(stage: Stage, name: string, on: { settled: () => void;
       on.heard();
       const { link } = stage.get();
       if (toldOf(link)) settle();
-      else if (!ok) settle(askable(link));
+      else if (ok !== true) unanswered(ok);
       else if (link !== s.link) await look();
     },
     /** The link has changed: ask `ms` after the last key. */
     soon(ms: number) {
       clearTimeout(late);
+      tried = 0;
       if (toldOf(stage.get().link)) return settle();
       late = window.setTimeout(() => void look(), ms);
     },
