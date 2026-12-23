@@ -416,7 +416,7 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
     // Lines side by side: who overtook whom, who rose most and which way each went are read off the lines.
     const run = field !== "tested" && drawn ? race(m, tableOf(m, drawn.table)!, drawn, s.replace(/\{([FS]\d+)\}/g, (_, id: string) => (m.facts.find((f) => f.id === id) ?? m.sid(id))?.text ?? "")) : null;
     if (typeof run === "string") return fail("claim", run);
-    const over = run === true ? null : field === "tested" ? causes(s) && "claims a cause or a proof" : judged?.bad ?? claim(m, judged && !judged.bad ? judged.rest : s, at, facts, saids);
+    const over = run === 1 || run === true && !/\{|\d/.test(s.replace(/\b(?:19|20)\d\d\b/g, "")) ? null : field === "tested" ? causes(s) && "claims a cause or a proof" : judged?.bad ?? claim(m, judged && !judged.bad ? judged.rest : s, at, facts, saids);
     if (over) return fail("claim", over);
     out.used.push(...saids);
     // "Fell by −54%" says it twice: beside a word for a fall, the size prints without its sign.
@@ -425,7 +425,7 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
   };
   out.title = test("title", PLOT_LIMITS.titleWords);
   // A true title with one wrong number in it keeps its words. The number goes, and what is left is held against the rows again.
-  if (!out.title) { const last = misses.at(-1), was = tame2(pick.title), bare = last && /^title: /.test(last.what) && ["slots", "digits", "claim", "centre"].includes(last.id) ? withoutNumber(was) : null; if (bare) { const n = misses.length, kept = test("title", PLOT_LIMITS.titleWords, bare); if (kept && ((drawn && race(m, tableOf(m, drawn.table)!, drawn, kept) === true) || borneOut(m, kept, at))) { out.title = kept; last!.what = last!.what.replace(/^title: /, "number left out of the title: "); } else misses.splice(n); } }
+  if (!out.title) { const last = misses.at(-1), was = tame2(pick.title), bare = last && /^title: /.test(last.what) && ["slots", "digits", "claim", "centre"].includes(last.id) ? withoutNumber(was) : null; if (bare) { const n = misses.length, kept = test("title", PLOT_LIMITS.titleWords, bare); if (kept && ((drawn && race(m, tableOf(m, drawn.table)!, drawn, kept) === true || false) || borneOut(m, kept, at))) { out.title = kept; last!.what = last!.what.replace(/^title: /, "number left out of the title: "); } else misses.splice(n); } }
    if (out.title) out.title = cap(out.title.replace(/\.$/, ""));
   out.note = test("note", PLOT_LIMITS.noteWords); out.tested = test("tested", PLOT_LIMITS.testedWords);
   return out;
