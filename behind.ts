@@ -92,6 +92,8 @@ function baseOf(c: Col, on: Uint8Array): Base {
   const mean = N ? sum / N : 0, unit = 10 ** -c.dp; let step = unit; for (const m of [100, 50, 20, 10, 5, 2]) if (some.length > 5 && some.some((v) => v !== 0) && some.every((v) => { const q = v / (unit * m); return Math.abs(q - Math.round(q)) < 1e-6; })) { step = unit * m; break; }
   return { N, sd: N > 1 ? Math.sqrt(Math.max(0, sq / N - mean * mean) * (N / (N - 1))) : 0, rms: N ? Math.sqrt(sq / N) : 0, step, lo, hi };
 }
+/** 1, 2, 3 and so on down the rows: which patient it is, and never what was measured. */
+function counted(c: Col): boolean { const x = c.num!; if (c.dp || x.length < 8) return false; for (let i = 1; i < x.length; i++) if (x[i]! - x[i - 1]! !== 1) return false; return true; }
 const quoted = (c: Col, v: number) => (c.type === "date" ? new Date(Math.floor(v) * 864e5).toISOString().slice(0, 10) : String(v));
 
 function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
@@ -106,7 +108,7 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
     const sorters = t.n > 60_000 ? [] : t.cols.map((q) => (q.type === "date" && q.grain === "time" ? null : sorter(t, q))).filter((q): q is Sorter => !!q);
     const nums = t.cols.filter((q) => q.num && (q.type === "number" || q.type === "group" || q.type === "order" && !q.levels) && !(t.turned && q.name !== t.turned.value)).map((q): Num => {
       const turned = CHANGE.test(c.measure) && h.change ? (q.made && /\bchange\b|\bminus\b/.test(q.name) ? 0.3 : CHANGE.test(q.name) ? 0 : -0.15) : 0, words = Math.max(about(h.measure, q.name), about(c.rowIs, q.name) * 0.5) + turned, u = inUnit(q.unit, h.unit), unit = u === null ? 0 : u === 0 ? (h.share ? -0.2 : -0.7) : 0.35;
-      return { c: q, w: 10 ** (2 * Math.max(-0.7, Math.min(1.35, words + unit))) * (q.type === "order" ? 0.2 : 1), words, unit: u };
+      return { c: q, w: 10 ** (2 * Math.max(-0.7, Math.min(1.35, words + unit))) * (counted(q) ? 0.02 : q.type === "order" ? 0.2 : 1), words, unit: u };
     });
     const yes = h.share ? sorters.filter((s) => s.levels.length <= 12 && s.col.type !== "other").flatMap((z) => yesOf(z, h)) : [], pairs: Pair[] = [], counts = nums.filter((q) => q.c.type === "number" && !q.c.made && (!shares || q.c.dp === 0));
     if ((shares || h.rate || h.share || h.said === "rate") && counts.length > 1 && counts.length <= 24) for (const a of counts) for (const b of counts) if (a !== b) { const sa = about(shares ? c.across[0]!.name : h.measure, a.c.name), sb = about(shares ? c.across[1]!.name : h.measure, b.c.name); pairs.push({ a, b, w: 10 ** (sa + sb), said: Math.max(sa, sb) }); }

@@ -4,7 +4,7 @@ import { readAll } from "../read-all";
 import type { Copied } from "../plan";
 import { end, is } from "./ok";
 import { randomCopied, randomFile, rng, type Null } from "./round5-random";
-import { WAYS } from "./round5-ways";
+import { WAYS, copy, csv, file, mean, type Row } from "./round5-ways";
 /** The hunt for the readings behind a write-up's numbers: it finds the right ones in every way a file may be split, and luck doesn't pass for a match. FILES=200 runs the long version. */
 const text = (s: string) => new TextEncoder().encode(s), files = Number(process.env.FILES ?? 45);
 
@@ -24,6 +24,12 @@ for (const [name, make] of Object.entries(WAYS)) for (const seed of [101, 404]) 
   const w = WAYS["groups by columns"]!(rng(101)), m = await readAll(w.files), aside: Copied = { ...w.copied, rows: w.copied.rows.map((r, i) => (i !== 1 ? r : { ...r, cells: [{ ...r.cells[0]!, v: -r.cells[0]!.v, text: `(${r.cells[0]!.text})` }, r.cells[1]!] })) }, b = behind(aside, m); is("brackets: an aside is put right", !!b && b.hit === b.of && !b.miss && b.above === true, JSON.stringify(b)); is("brackets: the number without them", !!b && above(aside).rows[1]!.cells[0]!.v === w.copied.rows[1]!.cells[0]!.v && !/\(/.test(above(aside).rows[1]!.cells[0]!.text) && deep(aside, b, m).every !== null);
   const r = rng(6), sites = ["Hove", "Lancing", "Shoreham"], lines = Array.from({ length: 48 }, (_, i) => `${i + 1},${sites[i % 3]},${((i % 3) * 4 - 6 + 2 * (r() - 0.5)).toFixed(2)}`), v = sites.map((s) => { const q = lines.filter((l) => l.includes(s)).map((l) => Number(l.split(",")[2])); return q.reduce((a, x) => a + x, 0) / q.length; }), c: Copied = { kind: "dots", measure: "Mean weekly profit", unit: "\u00a3", across: [], rows: sites.map((name, i) => ({ name, cells: [{ v: Number(v[i]!.toFixed(2)), dp: 2, text: v[i]! < 0 ? `(${(-v[i]!).toFixed(2)})` : v[i]!.toFixed(2) }] })), rowIs: "shop", rowsAre: "shops", strong: [], title: "Only Shoreham made money", from: { kind: "typed", file: "report.md" }, leftOut: [] }, z = behind(c, await readAll([{ name: "weeks.csv", bytes: text(`week,shop,profit (\u00a3)\n${lines.join("\n")}\n`) }]));
   is("brackets: a loss stays a loss", !!z && z.hit === 3 && !z.above, JSON.stringify(z));
+}
+/* A seedling of 0.3 mm on day 0 is that small. A reaction of 0.412 among hundreds of ms was typed in seconds. */
+{
+  const r = rng(52), G = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()), D = [0, 7, 14, 21, 28], S = ["Oats", "Rye", "Maize"], rows: Row[] = S.flatMap((s, k) => D.flatMap((d) => Array.from({ length: 5 }, (_, i): Row => ({ tray: `${s[0]}${d}-${i}`, seed: s, day: d, "height mm": Math.max(0.1, 0.8 + d * (4 + k) + (d ? 4 : 0.4) * G()).toFixed(1) })))), of = (s: string, d: number) => mean(rows.filter((q) => q.seed === s && q.day === d).map((q) => Number(q["height mm"])));
+  const c = copy({ kind: "lines", measure: "Mean height", unit: "mm", rows: S.map((s) => [s, D.map((d) => of(s, d))]), across: D.map((d) => `Day ${d}`), at: D, acrossName: "Day", rowIs: "seed", dp: 1 }), m = await readAll([file("trays.csv", csv(rows))]), b = behind(c, m); is("small first readings stay as they were typed", !!b && !b.miss && b.hit === 15 && !m.tables[0]!.notes.some((n) => /metres/.test(n)), `${JSON.stringify(b?.miss)} ${m.tables[0]!.notes.join(" ")}`);
+  const taps: Row[] = Array.from({ length: 60 }, (_, i): Row => ({ person: `P${i + 1}`, hand: ["Left", "Right"][i % 2]!, "reaction ms": i === 20 || i === 41 ? (0.3 + 0.1 * r()).toFixed(3) : Math.round(370 + (i % 2 ? 0 : 25) + 40 * G()) })), z = await readAll([file("taps.csv", csv(taps))]); is("a time typed in seconds is still read as one", z.tables[0]!.notes.some((n) => /^2 values in "reaction ms" read as seconds/.test(n)), z.tables[0]!.notes.join(" "));
 }
 /* The same numbers over again are no readings. */
 {

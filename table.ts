@@ -236,13 +236,14 @@ function fillFromPartner(t: Table) {
   }
 }
 
-/** A few cells a thousand times smaller than the rest, in a column of ms: they were typed in seconds. */
+/** A few cells a thousand times smaller than the rest, in a column of ms: they were typed in seconds. Nothing stands between those and the others, and they aren't where a scale begins: a seedling of 0.3 mm on day 0 is that small. */
 function orphanUnits(t: Table) {
   for (const c of t.cols) {
     if (c.type !== "number" || !c.unit || !["ms", "mm", "g", "mg", "ml", "N", "mV", "mA"].includes(c.unit)) continue;
     const s = stats(Array.from(c.num!).filter((v) => v > 0));
     if (!s || s.n < 12) continue;
-    let done = 0;
+    let done = 0, most = 0, next = Infinity; for (const v of c.num!) { if (v > 0 && v < s.q1 / 100) most = Math.max(most, v); else if (v > 0) next = Math.min(next, v); }
+    if (!most || next < most * 20 || t.cols.some((x) => { if (x === c || !x.num || x.made) return false; const lo = x.num.reduce((a, v) => (v < a ? v : a), Infinity); return x.num.every((v, i) => !(c.num![i]! > 0 && c.num![i]! < s.q1 / 100) || v === lo); })) continue;
     for (let i = 0; i < t.n; i++) { const v = c.num![i]!; if (v > 0 && v * 1000 >= s.min / 1000 && v < s.q1 / 100 && v * 1000 >= s.q1 * 0.4 && v * 1000 <= s.max * 1.5) { c.num![i] = Number((v * 1000).toPrecision(12)); done++; } }
     if (done && done <= t.n * 0.1) { const big = { ms: "seconds", mm: "metres", g: "kilograms", mg: "grams", ml: "litres", N: "kilonewtons", mV: "volts", mA: "amps" }[c.unit]!; t.notes.push(`${done} ${done === 1 ? "value" : "values"} in "${c.name}" read as ${big} and shown in ${c.unit}.`); const dps = Array.from(c.num!).filter((v) => !Number.isNaN(v)).map((v) => (String(v).split(".")[1] ?? "").length).sort((a, b) => a - b); c.dp = dps[Math.floor(dps.length * 0.95)] ?? 0; }
   }

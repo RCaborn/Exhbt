@@ -1,7 +1,7 @@
 import { asks, behind } from "../behind";
 import { layout, type Checked } from "../draw";
 import { countWords, figure } from "../draw/figure";
-import { CAN, deep, every, fromFile, turned, type Deep } from "../every";
+import { CAN, MOST, beyond, deep, every, fromFile, turned, type Deep } from "../every";
 import type { Copied } from "../plan";
 import type { InFile } from "../read";
 import { readAll } from "../read-all";
@@ -24,7 +24,7 @@ function drawnAt(g: Checked, stat: string, level?: string, at?: number): number 
 
 /* Each way of splitting a file: the picture it should get, drawn at both widths, with every copied number in it. */
 const FORM: Record<string, string | null> = {
-  "groups in other words": "marks", "stretches of a number": "time", "each name a column": "marks", "each row a statistic": "spreads", "groups by columns": "marks", "one part of the file": "marks", "a part for each row": "marks", "a row left out": "marks", "a file for each class": "time", "the class is the file": "marks", "seconds told in minutes": "marks", "yes or no as a share": null,
+  "groups in other words": "marks", "stretches of a number": "time", "each name a column": "marks", "each row a statistic": "spreads", "groups by columns": "marks", "one part of the file": "marks", "a part for each row": "marks", "a row left out": "marks", "a file for each class": "time", "the class is the file": "marks", "seconds told in minutes": "marks", "yes or no as a share": "shares",
   "part and whole counted": "shares", "a share of all the yeses": null, "the upper bands": "shares", "after less before": "marks", "first to last in each run": "marks", "two rows a person": "marks", "codes with no key": "marks", "months of a date": null, "weekdays and weekends": "marks", "everything else together": "marks", "so many for every thousand": null, "lettered samples": "marks", "medians by group and size": "cloud",
   "a column for each date": CAN.days ? "cloud" : "marks", "months of a daily reading": "marks", "years of a survey": CAN.days ? "cloud" : null,
 };
@@ -105,6 +105,37 @@ for (const [name, make] of Object.entries(WAYS)) {
 {
   const rows: Row[] = Array.from({ length: 150 }, (_, i): Row => ({ bus: i + 1, route: ["12", "31", "76"][i % 3]!, late: i % 5 ? "no" : "yes" })), late = rows.filter((q) => q.late === "yes"), R = ["12", "31", "76"], o = await picture([file("buses.csv", csv(rows)), report("Thirty buses were late.")], copy({ kind: "shares", measure: "Late buses", rows: R.map((k) => [`Route ${k}`, [late.filter((q) => q.route === k).length, late.length]]), across: ["Late on this route", "All late buses"], rowIs: "route" })); is("a share of the yeses: a guess from three equal numbers isn't drawn unless it's sure", !o.every || o.every.data!.rows === 90, say(o));
   const w = WAYS["a share of all the yeses"]!(rng(9000 + 41 * 3)); let drawn = 0; for (let k = 0; k < 20; k++) { const q = WAYS["a share of all the yeses"]!(rng(9000 + 41 * k)), p = await picture(q.files, q.copied); if (!p.every) continue; drawn++; const all = q.copied.rows[0]!.cells[1]!.v, d = p.every.data!, x = d.cols.find((c) => c.name === p.every!.recipe.x)!, y = d.cols.find((c) => c.name === p.every!.recipe.y[0])!; is(`a share of the yeses (${k}): each group's own are filled`, d.rows === all * 3 && q.copied.rows.every((row, i) => x.v!.filter((l, z) => l === i && y.levels![y.v![z]!] === "Yes").length === row.cells[0]!.v), say(p)); } is("a share of the yeses: drawn where there are few enough", drawn > 0 && !!w, `${drawn}`);
+}
+
+/* Percentages of a yes-or-no column: each patient a dot, and the copied percentages printed beside their counts. */
+{
+  const r = rng(4), S = ["Email", "Text", "Letter"], visits = (n: number) => Array.from({ length: n }, (_, i): Row => { const s = S[i % 3]!; return { patient: i + 1, reminder: s, attended: r() < (s === "Text" ? 0.86 : 0.62) ? "yes" : "no" }; }), share = (rows: Row[], s: string) => { const q = rows.filter((x) => x.reminder === s); return (100 * q.filter((x) => x.attended === "yes").length) / q.length; };
+  const ask = (rows: Row[], note: string): Copied => ({ ...copy({ kind: "dots", measure: "Patients who came", unit: "%", rows: S.map((s) => [s, [share(rows, s)]]), rowIs: "reminder", dp: 1, title: `A text got ${share(rows, "Text").toFixed(1)}% of patients to come` }), strong: ["Text"], note: { text: note, on: "Text", at: "" } }), few = visits(114), g = await picture([file("appointments.csv", csv(few)), report()], ask(few, "Best of the three")), e = g.every, html = e ? plain(text(e)) : "";
+  is("percentages: each patient a dot", e?.recipe.form === "shares" && e.data!.rows === 114, say(g)); is("percentages: printed as the write-up has them, with their counts", S.every((s) => { const n = few.filter((x) => x.reminder === s); return html.includes(`${share(few, s).toFixed(1)}%`) && html.includes(`${n.filter((x) => x.attended === "yes").length} of ${n.length}`); }), html.slice(0, 400));
+  is("percentages: the note stands by its own group", e?.recipe.note === "Best of the three" && e.recipe.noteOn === "Reminder = Text and Patients who came = Yes", `${e?.recipe.note} | ${e?.recipe.noteOn}`); const z = await picture([file("appointments.csv", csv(few)), report()], ask(few, "Everybody came")); is("percentages: everybody didn't", !!z.every && !z.every.recipe.note && !z.every.recipe.noteOn, `${z.every?.recipe.note}`);
+  const lots = visits(MOST.cases + 40), y = await picture([file("appointments.csv", csv(lots)), report()], ask(lots, "")); is("percentages: over 200, the share alone", y.b?.stat === "share" && !y.every, say(y));
+}
+
+/* A stretch is named where its line stands, when its name says what the scale can't. */
+{
+  for (const [name, x, want] of [["In the town (Chapters 1 to 7)", "Chapter", "In the town"], ["Before (wk 1-10)", "Wk no.", "Before"], ["Weeks 11-18", "Wk no.", ""], ["0-150 m", "Distance along the beach", ""], ["May to July", "Date", ""], ["Weeks 1\u201310: baseline", "Week", "Baseline"], ["Under 30 min", "Journey time", ""], ["Before the card", "Date", "Before the card"], ["26 or more", "Autumn score", ""], ["Term 1 (Sept-Dec)", "Date", "Term 1"]] as const) is(`a stretch called "${name}" along ${x}: ${want || "the scale says it"}`, beyond(name, x) === want, beyond(name, x));
+  const r = rng(21), rows = Array.from({ length: 36 }, (_, i): Row => ({ night: i + 1, "hours slept": (i < 14 ? 6.1 + 0.4 * normal(r) : i < 26 ? 7.2 + 0.4 * normal(r) : 6.8 + 0.4 * normal(r)).toFixed(1) })), of = (a: number, b: number) => mean(rows.filter((q) => Number(q.night) >= a && Number(q.night) <= b).map((q) => Number(q["hours slept"]))), parts: [string, number, number][] = [["Usual routine (nights 1 to 14)", 1, 14], ["Phone in the kitchen (nights 15 to 26)", 15, 26], ["Nights 27 to 36", 27, 36]];
+  const o = await picture([file("sleep.csv", csv(rows)), report()], copy({ kind: "dots", measure: "Mean hours slept", rows: parts.map(([n, a, b]) => [n, [of(a, b)]]), rowIs: "part of the study", dp: 1, title: "Sleep rose with the phone in the kitchen, then slipped a little" })), g = o.every, svg = g ? plain(layout(g, 720).svg) : ""; is("stretches: a line for each", g?.recipe.form === "time" && g.recipe.steps?.length === 3, say(o)); is("stretches: named in the picture", CAN.names ? /Usual routine/.test(svg) && /Phone in the kitchen/.test(svg) : svg.includes(`Usual routine ${of(1, 14).toFixed(1)}`) && svg.includes(`Phone in the kitchen ${of(15, 26).toFixed(1)}`), svg.slice(0, 500)); is("stretches: nothing said twice", !/Nights 27/.test(svg), svg.slice(0, 500));
+  // Whether the drawing prints a name the recipe holds for a level line.
+  if (g) { const id = g.recipe.steps![0]!.replace(/a$/, ""), svg2 = plain(layout({ ...g, recipe: { ...g.recipe, steps: [id], names: { ...g.recipe.names, [id]: "Zebra crossing" } } }, 720).svg), can = /Zebra crossing/.test(svg2); is(`the drawing ${can ? "prints" : "doesn't print"} a level line's own name: CAN.names has to say so`, CAN.names === can, svg2.slice(0, 300)); }
+}
+
+/* Numbers print as the write-up has them, and rounded only where the title rounds them. */
+{
+  const r = rng(14), rows = Array.from({ length: 60 }, (_, i): Row => ({ run: i + 1, engine: ["Old", "New"][i % 2]!, "burn time s": (i % 2 ? 287 + 30 * normal(r) : 402 + 30 * normal(r)).toFixed(1) })), of = (s: string) => mean(rows.filter((q) => q.engine === s).map((q) => Number(q["burn time s"]))), put = (title: string) => copy({ kind: "dots", measure: "Mean burn time", unit: "s", rows: [["Old engine", [of("Old")]], ["New engine", [of("New")]]], rowIs: "engine", dp: 2, title }), files = [file("burns.csv", csv(rows)), report()];
+  const a = await picture(files, put(`The new engine cut the burn from ${of("Old").toFixed(0)} s to ${of("New").toFixed(0)} s`)), b = await picture(files, put("The new engine burned for less time")), told = (o: Deep) => (o.every?.recipe.facts ?? []).filter((f) => f.kind === "mean").map((f) => f.say ?? f.text).sort().join(" | "); is("numbers: as the title rounds them", told(a) === ["Old", "New"].map((s) => `${of(s).toFixed(0)} s`).sort().join(" | "), told(a)); is("numbers: as they were written where it doesn't", told(b) === ["Old", "New"].map((s) => `${of(s).toFixed(2)} s`).sort().join(" | "), told(b));
+  const c = await picture(files, put(`The new engine burned for ${of("New").toFixed(2)} s`)); is("numbers: whole in the title, whole on the picture", told(c) === told(b), told(c));
+}
+
+/* Five lines of eight points are forty numbers, more than a recipe holds: the ones the words name are kept. */
+{
+  const r = rng(52), D = [0, 5, 10, 15, 20, 25, 30, 35], S = ["Oats", "Rye", "Barley", "Maize", "Wheat"], rows: Row[] = S.flatMap((s, k) => D.flatMap((d) => Array.from({ length: 4 }, (_, i): Row => ({ tray: `${s[0]}${d}-${i}`, seed: s, "days": d, "height mm": (2 + d * (3 + k * 0.7) + 2.5 * normal(r)).toFixed(1) })))), of = (s: string, d: number) => mean(rows.filter((q) => q.seed === s && q.days === d).map((q) => Number(q["height mm"]))), last = of("Wheat", 35).toFixed(1);
+  const o = await picture([file("trays.csv", csv(rows)), report()], copy({ kind: "lines", measure: "Mean height", unit: "mm", rows: S.map((s) => [s, D.map((d) => of(s, d))]), across: D.map(String), at: D, acrossName: "Days", rowIs: "seed", dp: 1, title: `Wheat grew tallest, to ${last} mm by day 35` })), g = o.every; is("forty numbers: drawn, with the title's own number kept", g?.recipe.form === "cloud" && g.recipe.facts.length <= 24 && plain(text(g)).includes(`${last} mm`) && g.data!.rows === 160, say(o));
 }
 
 /* The model named a view of a long file in place of rows: round four's checks hold it to the file. */
