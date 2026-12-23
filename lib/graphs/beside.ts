@@ -419,7 +419,11 @@ export function farEnds(m: Settled, s: string, at: At): string | true | null {
 }
 
 /** Every clause about another column is held against that column and taken off, so the rest can be read by itself. */
-export function aside(m: Settled, s: string, at: At): { bad: string } | { rest: string } | null {
+export function aside(
+  m: Settled,
+  s: string,
+  at: Pick<NonNullable<At>, "v"> | null,
+): { bad: string } | { rest: string; other: { col: Col; from: string; to: string } } | null {
   if (!at || at.v.form !== "time") return null;
   const t = tableOf(m, at.v.table)!,
     run = colOf(t, at.v.x),
@@ -455,7 +459,7 @@ export function aside(m: Settled, s: string, at: At): { bad: string } | { rest: 
     if (times && (!(a > 0 && b > 0) || b > a !== times.w > 1 || !timesFit(p, times.at, times.w, b / a)))
       return { bad: `"${times.text}" doesn't match ${plainName(c.name).toLowerCase()}` };
     const rest = parts[1 - k]!.replace(/^(?:while|whereas|but|though|although)\s+/i, "").trim();
-    return rest.split(/\s+/).length >= 2 ? { rest } : null;
+    return rest.split(/\s+/).length >= 2 ? { rest, other: { col: c, from: c.raw[is[0]!]!.trim(), to: c.raw[is.at(-1)!]!.trim() } } : null;
   }
   return null;
 }

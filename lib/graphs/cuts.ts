@@ -110,6 +110,11 @@ const SCALES = [
   ["very unlikely", "unlikely", "neutral", "likely", "very likely"],
   ["not at all", "a little", "slightly", "somewhat", "moderately", "quite", "a lot", "very", "extremely"],
   ["none", "very low", "low", "medium", "moderate", "high", "very high"],
+  ["none", "tiny", "very small", "small", "medium", "middling", "average", "big", "large", "very big", "very large", "extra large", "huge"],
+  ["short", "medium", "long", "very long"],
+  ["mild", "moderate", "severe", "very severe"],
+  ["light", "medium", "heavy", "very heavy"],
+  ["slow", "medium", "fast", "very fast"],
 ];
 /** Puts a question's answers in their own order: ranges from low to high, and shades of agreement from one end to the other. */
 export function inTheirOrder(t: Table) {
@@ -192,6 +197,14 @@ function named(q: Split, s: Set1, low: string): number {
         : 0;
     return number(lo, low) && number(hi, low) ? 1 : 0;
   }
+  // "A large garden or bigger" names the end of an order by the group it starts at.
+  if (q.ordered && s.a !== s.b) {
+    const from = (l: string, way: string) =>
+      new RegExp(`\\b${esc(l.toLowerCase())}\\b(?: [a-z]+){0,3} (?:or|and) (?:${way})\\b|\\bat (?:least|most) (?:an? )?${esc(l.toLowerCase())}\\b`).test(low);
+    if (s.b === L - 1 && from(q.names[s.a]!, "more|over|above|up|bigger|larger|higher|longer|better|worse|later|older|heavier|faster|stronger|beyond"))
+      return 1;
+    if (s.a === 0 && from(q.names[s.b]!, "less|under|below|down|smaller|lower|shorter|worse|earlier|younger|lighter|slower|weaker|fewer")) return 1;
+  }
   let n = 0;
   for (let k = s.a; k <= s.b; k++) n += seen(q.names[k]!, low);
   return n / (s.b - s.a + 1);
@@ -237,6 +250,9 @@ const runs = (n: number, ordered: boolean): Set1[] => {
   return out;
 };
 const LIKERT = /^(strongly |slightly |very |quite |not |never|rarely|sometimes|often|always|neither|neutral|agree|disagree|poor|fair|good|excellent)/i;
+
+/** "Every day" is what a column called "daily" says. */
+const often = (s: string) => s.replace(/\b(?:every|each) (day|week|month|year|night|hour)\b/g, (q, w: string) => `${q} ${w === "day" ? "daily" : `${w}ly`}`);
 
 /** Finds the cuts and adds their columns to the table. */
 export function crossed(t: Table, said: Said[]): Cut[] {
@@ -294,7 +310,7 @@ export function crossed(t: Table, said: Said[]): Cut[] {
     s.where
       .filter((w) => w.under !== "table")
       .slice(0, 4)
-      .map((w) => ({ own: w.low, both: `${former(w)?.low ?? ""} ${w.low}` }));
+      .map((w) => ({ own: w.low, both: often(`${former(w)?.low ?? ""} ${w.low}`) }));
   const keep = (hits: { p: Said; set: Set1; ev: number }[]) => {
     const by = new Map<Said, (typeof hits)[number]>();
     for (const h of hits) {

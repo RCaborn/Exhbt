@@ -14,7 +14,9 @@ import {
   withUnit,
   type Cell,
   type Grain,
+  isUnit,
 } from "./num";
+import { unitWords } from "./units";
 import { cellSaysOut, leftOut, saysOut, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
 import { namesColumn } from "./reader";
@@ -89,7 +91,9 @@ export const sayCol = (t: Table, name: string) => {
   return c?.say ?? plainName(c?.name ?? name);
 };
 export const numeric = (c: Col) => c.type === "number" || (c.type === "group" && !!c.num);
-export const has = (c: Col, i: number) => (c.num ? !Number.isNaN(c.num[i]!) : c.lv ? c.lv[i]! >= 0 : c.raw[i] !== "" && !isGap(c.raw[i]!));
+/** A row that is called "None" has a name: the group that got none. */
+export const has = (c: Col, i: number) =>
+  c.num ? !Number.isNaN(c.num[i]!) : c.lv ? c.lv[i]! >= 0 : c.raw[i] !== "" && (!isGap(c.raw[i]!) || (c.type === "label" && /^(?:none|nil)$/i.test(c.raw[i]!)));
 
 /** A long question cut to fit, at a word and with a mark to say so. Brackets go first, then the words. */
 function shortHead(s: string): string {
@@ -100,10 +104,36 @@ function shortHead(s: string): string {
   const cut = (bare || s).slice(0, max - 1);
   return `${(cut.includes(" ") ? cut.slice(0, cut.lastIndexOf(" ")) : cut).replace(/[\s,;:(/-]+$/, "").replace(/(?:\s+(?:a|an|the|of|to|in|on|at|as|and|or|for|with|is|are|you|your))+$/i, "")}\u2026`;
 }
+/** The row of units many people put under their headings, "", "km", "mg/l N", "mg/l N": it says what the columns are in, and is no reading. */
+function unitRow(row: string[], head: string[], rest: string[][]): (string | undefined)[] | null {
+  const got = head.map((_, i) => {
+    const s = (row[i] ?? "")
+        .trim()
+        .replace(/^[([](.*)[)\]]$/, "$1")
+        .trim(),
+      first = s.split(/\s+/)[0] ?? "";
+    return !s || (/\d/.test(s) && !/\^/.test(s))
+      ? undefined
+      : isUnit(s)
+        ? normaliseUnit(s)
+        : (unitWords(s) ?? (first.includes("/") && isUnit(first) ? normaliseUnit(first) : undefined));
+  });
+  const filled = head.map((_, i) => i).filter((i) => (row[i] ?? "").trim() && !(i === 0 && /^\(?units?\)?$/i.test(row[0]!.trim()))),
+    numbers = (i: number) => rest.filter((r) => /^[<>~]?\s*[-\u2212]?[£$€]?\d/.test((r[i] ?? "").trim())).length;
+  return filled.length > 0 &&
+    rest.length > 2 &&
+    filled.every((i) => got[i]) &&
+    filled.filter((i) => numbers(i) >= Math.min(3, rest.length * 0.5)).length >= filled.length * 0.7
+    ? got
+    : null;
+}
+
 export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | null {
   const notes: string[] = [];
   let rows = raw.rows;
-  const width = raw.head.length;
+  const width = raw.head.length,
+    given = unitRow(rows[0] ?? [], raw.head, rows.slice(1));
+  if (given) rows = rows.slice(1);
   for (const q of raw.notes ?? []) notes.push(tame(q));
   if (!rows.length || !width) return null;
   // A note under the table: one filled cell where the rest have several.
@@ -145,7 +175,9 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     let name = shortHead(tame(raw.head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
     taken.add(name.toLowerCase());
-    cols.push(typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss));
+    const col = typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss);
+    if (given?.[c] && col.type === "number") col.unit ??= given[c];
+    cols.push(col);
   }
   const t: Table = {
     id,
@@ -194,6 +226,11 @@ export function losses(raw: RawTable, rows: string[][], said: Sentence[]): boole
 /** How many cells may be odd before a column is words and not numbers: one in five, or one bad cell among a few. The first column is held to the first of these, since "1, 2, Control" are names. */
 const mostly = (ok: number, full: number, c0: boolean) => ok >= full * 0.8 || (!c0 && ((full - ok === 1 && ok >= 2) || (ok >= 6 && ok >= full * 0.7)));
 
+/** "<2" in a column of numbers: a reading that is only known to be under something. It has no place of its own on a scale. */
+export function bound(c: string): { way: "less" | "more"; than: string } | null {
+  const q = /^\s*(?:([<\u2264]|less than|under|below|fewer than)|([>\u2265]|more than|over|above))\s*([\u2212-]?\d[\d,]*(?:\.\d+)?)\s*\S{0,6}\s*$/i.exec(c);
+  return q ? { way: q[1] ? "less" : "more", than: q[3]! } : null;
+}
 function typed(name: string, heading: string, cells: string[], comma: boolean, notes: string[], c0 = false, loss = false): Col {
   const n = cells.length,
     h = headingUnit(squash(heading)),
@@ -235,7 +272,8 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   const tails = new Map<string, number>();
   for (const p of parsed) if (p?.tail && /^[a-z]/i.test(p.tail)) tails.set(p.tail.toLowerCase(), (tails.get(p.tail.toLowerCase()) ?? 0) + 1);
   const wordy = [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5; // "7 d", "28 days": names of sets
-  if (full && mostly(ok, full, c0) && !wordy) {
+  const only = parsed.filter((p, i) => !p && bound(cells[i]!)).length;
+  if (full && (mostly(ok, full, c0) || (ok >= 3 && ok >= full * 0.5 && mostly(ok + only, full, c0))) && !wordy) {
     let unit = h.unit;
     if (!unit) {
       const u = new Map<string, number>();
@@ -253,7 +291,7 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
       if (!p) {
         num[i] = NaN;
         gaps++;
-        if (!isGap(cells[i]!)) odd.add(cells[i]!);
+        if (!isGap(cells[i]!) && !bound(cells[i]!)) odd.add(cells[i]!);
         return;
       }
       const k = p.unit && unit && normaliseUnit(p.unit) !== unit ? unitFactor(p.unit, unit) : 1;

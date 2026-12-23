@@ -33,6 +33,25 @@ export const guess =
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Fewest lines that fit `max`, with the lines kept near the same length. */
+/** The shorter ways to say how it was tested, longest first: whole clauses from the front that still say what was done to what. "Randomly drawn plots" alone says neither. */
+export function clauses(s: string): string[] {
+  const cuts = [...s.matchAll(/[;.,](?=\s)/g)].map((q) => q.index).reverse();
+  return cuts
+    .map((k) => s.slice(0, k))
+    .filter((t, i) => {
+      const rest = s.slice(cuts[i]!).replace(/^[;.,\s]+/, "");
+      return (
+        says(t) &&
+        !/^(?:but|except|not|only|without|all but|unless|although|though|and|or)\b/i.test(rest) &&
+        !(/\b(?:both|either|between|from)\b[^,;]*$/i.test(t) && !/\b(?:both|either|between)\b[^,;]*\b(?:and|or)\b|\bfrom\b[^,;]*\bto\b/i.test(t))
+      );
+    });
+}
+const says = (t: string) =>
+  t.split(/\s+/).length > 3 &&
+  /\b(?:compar\w*|against|versus|vs|between|with|without|before|after|both|each|every|either|twice|times|per|in|at|on|for|from|by|over|under|than|and|or|to|until|as|[a-z]{2,}ed|read|taken|given|kept|sent|run|held|grown|drawn|put|cut|shown|made|met|seen|set)\b/i.test(
+    t,
+  );
 export function wrap(text: string, max: number, size: number, weight: Weight, m: Measure): string[] {
   const words = text.trim().split(/\s+/);
   const fill = (limit: number) => {
@@ -207,7 +226,10 @@ export function forEach(step = 1, u?: string, spoken = false, name = ""): string
 }
 
 /** What the ticks and the black lines are: said under the graph where there is room, and one press away where there isn't. */
-export const TICKS = /^(?:(?:The tall|Tall) ticks? |95% are under the black line|The black lines are )/;
+export const TICKS =
+  /^(?:(?:The tall|Tall) ticks? |95% are under the black line|95 in every 100 are (?:faster than|under) the black line|The black lines? (?:are|is) |(?:The thick line|Thick lines) |Lines join )/;
+/** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
+export const DROPS: readonly RegExp[] = [/chosen evenly$/, / starts (?:at|above) /, TICKS];
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) =>
   s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));

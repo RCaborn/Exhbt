@@ -380,9 +380,18 @@ export const trusted = (s: Said, w: Sentence): { way: 1 | -1 | 0 } | null => {
     return null;
   return { way: /^(?:drop|fall|reduction|cut|decrease)$/i.test(m[1]!) ? -1 : /^(?:rise|gain|increase)$/i.test(m[1]!) ? 1 : 0 };
 };
+/** "Two goes by the same person can differ by 0.03 s for no reason": how much a thing changes by itself. */
+const CHANCE = (s: Said) =>
+  new RegExp(
+    `\\b(?:can|could|may|might|often|will) (?:differ|vary|change|move|shift|wander) (?:by )?(?:up to |as much as |about )?${s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d|\\.\\d)`,
+    "i",
+  );
 export const isLeast = (s: Said) =>
   s.where.some(
-    (w) => trusted(s, w) || new RegExp(`\\b(?:${LEAST})\\b[^.;]{0,40}?${s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(w.text),
+    (w) =>
+      trusted(s, w) ||
+      CHANCE(s).test(w.text) ||
+      new RegExp(`\\b(?:${LEAST})\\b[^.;]{0,40}?${s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(w.text),
   );
 /** A number the work is measured against: "a 28 day cube strength of 40 N/mm²", "the accepted 9.81". */
 export const isAim = (s: Said) => !!s.unit && s.unit !== "points" && s.unit !== "%" && aimed(s);
@@ -402,7 +411,7 @@ export const namedAim = (s: Said) => {
 };
 /** The same for a scale with no unit, "the safe limit of pH 4.6": only when the column's own name stands before the number. */
 export const isAimOf = (s: Said, col: string, unit?: string) =>
-  isLeast(s) && !s.unit && unit && s.where.some((w) => trusted(s, w))
+  isLeast(s) && unit && (s.unit ? s.unit === unit : s.where.some((w) => trusted(s, w)))
     ? true
     : unit === "%"
       ? s.unit === "%" && s.of === undefined && namedAim(s) && aimed(s)
@@ -454,6 +463,7 @@ export const aimName = (s: Said) => {
     if (by) return by;
     if (trusted(s, w)) return "Smallest trusted change";
     const m = AIM.exec(w.text);
+    if (!m && CHANCE(s).test(w.text)) return "Chance, up to";
     if (m) {
       const why =
         new RegExp(`^${LEAST}$`, "i").test(m[0]) && !/^tolerance$/i.test(m[0])

@@ -2,7 +2,7 @@ import type { Fact } from "@/lib/graphs/recipe";
 import { r1 } from "./marks";
 import type { Box } from "./place";
 import { footAxis, frame, leftAxis, leftRoom, order, seg, tickSize } from "./plane";
-import { mean, nice, scale, ticks, dateTicks, type Scale } from "./scale";
+import { mean, nice, scale, ticks, dateTicks, type Scale, startsAt } from "./scale";
 import type { Graph, Line, Scene, Shade } from "./scene";
 import { asYears, cell, date, dateShow, forEach, number, unit, wrap } from "./text";
 import { match } from "./slice";
@@ -56,7 +56,17 @@ function topRow(g: Graph, f: Fact | undefined, V: (number | null)[]): number {
 
 /* ---------------- one name and one number, or two ---------------- */
 
-type Frame = { side: boolean; left: number; right: number; at: number[]; x: Scale; lo: number; foot: number; top: number };
+type Frame = {
+  /** Names that stand over their rows, which no upright line may cross. */ over: Box[];
+  side: boolean;
+  left: number;
+  right: number;
+  at: number[];
+  x: Scale;
+  lo: number;
+  foot: number;
+  top: number;
+};
 /** The rows' names down the left, or over each row on a phone, and the scale they share. */
 function rowsFrame(
   s: Scene,
@@ -102,15 +112,19 @@ function rowsFrame(
   let y = heads(s.head);
   const top = y,
     pitch = s.tall ? Math.max(16, (s.tall - y - 8) / rows.length) : side ? (s.phone ? 36 : rows.length > 8 ? 36 : 42) : 56,
-    at: number[] = [];
+    at: number[] = [],
+    over: Box[] = [];
   for (const i of rows) {
     const c = y + (side ? pitch / 2 : pitch - 16);
     at.push(c);
-    if (s.words) s.write("marks", [{ text: label(i), weight: "b" }], 0, side ? c - s.tag * 0.62 : c - R(s) - 5 - s.tag * 1.24);
+    if (s.words) {
+      const b = s.write("marks", [{ text: label(i), weight: "b" }], 0, side ? c - s.tag * 0.62 : c - R(s) - 5 - s.tag * 1.24);
+      if (!side) over.push({ x: -4, y: b.y - 2, w: b.x + b.w + 9, h: b.h + 3 });
+    }
     y += pitch;
   }
   void z;
-  return { side, left, right, at, x, lo, foot: y, top };
+  return { over, side, left, right, at, x, lo, foot: y, top };
 }
 const signed = (g: Graph, y: string, v: number) => {
   const c = g.col(y)!;
@@ -196,7 +210,7 @@ function names(s: Scene, g: Graph) {
     rad = R(s),
     pts = rows.map((i, k): Pt => [x(V[i]!), at[k]!]),
     idx = (i: number) => rows.indexOf(i);
-  if (zero !== undefined) s.line("ground", `M${r1(zero)} ${r1(F.top)}V${r1(F.foot)}`, "gx-axis");
+  if (zero !== undefined) s.line("ground", upTo(zero, F.top, F.foot, F.over), "gx-axis");
   // A thin stem from nothing says how much; where the scale is cut there is no nothing to start from, so a rule shows the row instead.
   const stem = (ks: number[], cls: string, layer: "marks" | "groups") =>
     s.line(layer, ks.map((k) => `M${r1(zero ?? F.left)} ${r1(at[k]!)}H${r1(pts[k]![0] - (pts[k]![0] >= (zero ?? 0) ? rad : -rad))}`).join(""), cls);
@@ -217,7 +231,7 @@ function names(s: Scene, g: Graph) {
       })
     : [];
   for (const v of [...levels, ...mids.map((q) => q.value)])
-    s.line("guides", upTo(x(v), F.top - 4, F.foot, levels.length ? [] : taken), mids.length ? "gx-mean" : "gx-guide");
+    s.line("guides", upTo(x(v), F.top - 4, F.foot, [...F.over, ...(levels.length ? [] : taken)]), mids.length ? "gx-mean" : "gx-guide");
   if (line && s.words) {
     const px = x((levels.at(-1) ?? mids[0]?.value)!),
       w = s.m(line, s.tag, "r");
@@ -300,7 +314,7 @@ function upTo(px: number, from: number, to: number, words: Box[]): string {
   let d = "",
     y = from;
   for (const b of words.filter((q) => px > q.x && px < q.x + q.w).sort((a, q) => a.y - q.y)) {
-    if (b.y > y) d += `M${r1(px)} ${r1(y)}V${r1(b.y)}`;
+    if (b.y > y + (y === from ? 20 : 0)) d += `M${r1(px)} ${r1(y)}V${r1(b.y)}`;
     y = Math.max(y, b.y + b.h);
   }
   return y < to ? `${d}M${r1(px)} ${r1(y)}V${r1(to)}` : d;
@@ -370,7 +384,7 @@ function pair(s: Scene, g: Graph) {
       const c = g.col(an)!.unit;
       return c && !q.text.includes(c) ? unit(q.text, c) : q.text;
     };
-  const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))).map((n, k) => (once && k ? `${n}, ${u}` : n)) as [string, string],
+  const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))) as [string, string],
     all = [...rows.flatMap((i) => [av(i), bv(i)]), ...g.lines()];
   // A large number on the top row may have to stand over its dot, where the line has its name.
   const lift = big * 0.75,
@@ -404,9 +418,9 @@ function pair(s: Scene, g: Graph) {
       (y) => y + head,
     ),
     { x, at } = F;
-  if (F.lo <= 0) s.line("ground", `M${r1(x(0))} ${r1(F.top)}V${r1(F.foot)}`, "gx-axis");
+  if (F.lo <= 0) s.line("ground", upTo(x(0), F.top, F.foot, F.over), "gx-axis");
   s.line("ground", at.map((y) => `M${r1(F.left)} ${r1(y)}H${r1(F.right)}`).join(""), "gx-grid");
-  for (const v of g.lines()) s.line("guides", `M${r1(x(v))} ${r1(F.top - 4 - (line && s.words && rows[0] === one ? lift : 0))}V${r1(F.foot)}`, "gx-guide");
+  for (const v of g.lines()) s.line("guides", upTo(x(v), F.top - 4 - (line && s.words && rows[0] === one ? lift : 0), F.foot, F.over), "gx-guide");
   if (line && s.words && g.lines().length) {
     const px = x(g.lines().at(-1)!),
       lw = s.m(line, s.tag, "r");
@@ -459,6 +473,10 @@ function pair(s: Scene, g: Graph) {
       const b = s.write("groups", [{ text: t, weight: "b" }], lx + 2 * rad + 7, ly - s.tag * 0.62);
       lx = b.x + b.w + 20;
     });
+    if (once) {
+      const t = s.m(`Both in ${u}`, s.tag, "r") + lx <= s.w ? `Both in ${u}` : u;
+      s.write("groups", [{ text: t, tone: "muted" }], lx, ly - s.tag * 0.62);
+    }
     P.forEach((p) => {
       const right = p.b[0] >= p.a[0],
         hot = p.i === one,
@@ -590,14 +608,24 @@ function run(s: Scene, g: Graph) {
     hi = Math.max(...all, ...levels);
   const cut = lo > 0 && lo > hi * 0.42;
   [lo, hi] = nice(lo > 0 && !cut ? 0 : lo - (cut ? (hi - lo) * 0.08 : 0), hi, s.phone ? 4 : 5);
+  // Names that won't fit beside the graph give their codes, "R7" for "R7 Mill Lane", where each has one. The lines picked out keep their names whole.
   const yt = ticks(lo, hi, s.phone ? 4 : 5),
     left = printed ? 8 : leftRoom(s, yt),
     endName = many && s.words,
     limit = s.phone ? 92 : 170,
-    cutName = (t: string) => wrap(t, limit, s.tag, "b", s.m).slice(0, 2),
+    short2 = fitNames(
+      lines.map((l) => l.name),
+      limit,
+      s,
+    ),
+    codes =
+      lines.reduce((n, l) => n + (short2.get(l.name)?.length ?? 1), overall ? 1 : 0) * s.tag * 1.24 > (s.tall ? s.tall - 120 : s.phone ? 260 : 320)
+        ? codesOf(lines.map((l) => l.name))
+        : null,
+    cutName = (t: string, k: number) => (k !== lead && k !== second && codes ? [codes.get(t)!] : (short2.get(t) ?? [t])),
     nameW = endName
       ? Math.max(
-          ...lines.map((l) => Math.max(...cutName(l.name).map((t) => s.m(t, s.tag, "b")))),
+          ...lines.map((l) => Math.max(...cutName(l.name, l.k).map((t) => s.m(t, s.tag, "b")))),
           overall ? s.m("Average", s.tag, "b") : 0,
           ...lines.flatMap((l) => l.at.filter((q) => spot.has(q.i) && q.x === xs.at(-1)).map((q) => s.m(signed(g, r.y[0]!, q.v), big, "f"))),
           ...(overall && f
@@ -634,7 +662,7 @@ function run(s: Scene, g: Graph) {
   if (lo < 0 && hi > 0) s.line("ground", `M${r1(left)} ${r1(y(0))}H${r1(right)}`, "gx-axis");
   if (cut)
     s.said.push(
-      `${measure && !both && !/^value$/i.test(short(g.name(r.y[0]!))) ? cap(short(g.name(r.y[0]!))) : "The scale"} starts at ${unit(number(lo, lo % 1 ? 1 : 0), y0.unit)}`,
+      startsAt(`${measure && !both && !/^value$/i.test(short(g.name(r.y[0]!))) ? cap(short(g.name(r.y[0]!))) : "The scale"}`, lo, yt, (t) => unit(t, y0.unit)),
     );
   // Each point's own place is ticked while there is room for all of them.
   const said = xs.map((v) => ({
@@ -723,7 +751,7 @@ function run(s: Scene, g: Graph) {
   if (r.guide?.kind === "level" && levels.length) {
     const v = levels.at(-1)!,
       d = seg([left, y(v)], [right, y(v)]);
-    s.along("guides", [{ text: r.guide.name ?? g.value(r.guide.at)!.text }], d as Pt[], box, { end: "end" });
+    s.lineName(r.guide.name ?? g.value(r.guide.at)!.text, d as Pt[], box);
   }
   // The two ends of a rise are what a reader looks for, so they are written large.
   const text = (q: { v: number }, k = 0) => signed(g, by || r.y.length < 2 ? r.y[0]! : r.y[k]!, q.v),
@@ -807,11 +835,19 @@ function run(s: Scene, g: Graph) {
       return q ? text(q, q.k) : m?.t;
     };
     const tags = [
-      ...lines.map((l) => ({ n: num(l.k), t: cutName(l.name), y: of(l.k).at(-1)!.p[1], from: of(l.k).at(-1)!.p, sh: shade(l.k) })),
+      ...lines.map((l) => ({ n: num(l.k), t: cutName(l.name, l.k), y: of(l.k).at(-1)!.p[1], from: of(l.k).at(-1)!.p, sh: shade(l.k) })),
       ...(overall ? [{ n: num(-1), t: ["Average"], y: mids.at(-1)![1], from: mids.at(-1)!, sh: "strong" as const }] : []),
     ]
       .sort((a, b) => a.y - b.y)
       .map((q) => ({ ...q, h: q.t.length * s.tag * 1.24 + (q.n ? big * 1.1 : 0) }));
+    // Where they still don't fit, the quiet line whose name stands closest to another's is left for the table and the press.
+    for (;;) {
+      const quiet = tags
+        .map((q, j) => ({ j, near: Math.min(j ? q.y - tags[j - 1]!.y : 1e9, j < tags.length - 1 ? tags[j + 1]!.y - q.y : 1e9), sh: q.sh }))
+        .filter((q) => q.sh === "quiet");
+      if (!quiet.length || tags.reduce((a, q) => a + q.h, 0) <= foot - top + 22) break;
+      tags.splice(quiet.sort((a, b) => a.near - b.near)[0]!.j, 1);
+    }
     for (let go = 0; go < 60; go++) {
       let moved = false;
       for (let j = 1; j < tags.length; j++) {
@@ -832,6 +868,17 @@ function run(s: Scene, g: Graph) {
       for (const q of tags) {
         q.y = Math.max(q.y, from + q.h / 2);
         from = q.y + q.h / 2;
+      }
+    }
+    {
+      const low = tags.at(-1)!,
+        past = low.y + low.h / 2 - (foot + 8);
+      if (past > 0) {
+        let to = foot + 8;
+        for (const q of [...tags].reverse()) {
+          q.y = Math.min(q.y, to - q.h / 2);
+          to = q.y - q.h / 2;
+        }
       }
     }
     for (const q of tags) {
@@ -892,6 +939,58 @@ function run(s: Scene, g: Graph) {
     };
   }
 }
+/** Every name's own code, "R1" of "R1 Spring head", when each has one and no two are the same. */
+const codesOf = (names: string[]): Map<string, string> | null => {
+  const got = names.map((n) => /^(?:[A-Za-z]{1,3}[ -]?\d{1,3}[a-z]?|\d{1,3}[a-z]?)(?=[ ,:(-])/.exec(n)?.[0]);
+  return got.every(Boolean) && new Set(got).size === got.length ? new Map(names.map((n, i) => [n, got[i]!])) : null;
+};
+/**
+ * The names of the lines, each in as few rows of words as it takes. Names that share a part drop it when the
+ * whole is too long, as long as they still differ, and what is left is never cut without a mark to say so.
+ */
+export function fitNames(names: string[], limit: number, s: { tag: number; m: Scene["m"] }): Map<string, string[]> {
+  const lay = (t: string, k = limit) => wrap(t, k, s.tag, "b", s.m),
+    out = new Map<string, string[]>(),
+    all = [...new Set(names)],
+    whole = all.map((n) => lay(n));
+  if (whole.every((l) => l.length <= 2)) {
+    all.forEach((n, i) => out.set(n, whole[i]!));
+    return out;
+  }
+  // "Evening visitors, North Hall" and "Morning visitors, North Hall": a word every name has tells nobody anything.
+  const parts = all.map((n) => n.split(/\s+/)),
+    low = (w: string) => w.toLowerCase().replace(/[,;:]$/, ""),
+    shared = (w: string) => all.length > 1 && parts.every((p) => p.some((q) => low(q) === low(w))) && !/^\d/.test(w);
+  const cut = parts.map((p) => {
+    const kept: string[] = [];
+    p.forEach((w) => {
+      if (!shared(w)) {
+        kept.push(w);
+        return;
+      }
+      if (/[,;:]$/.test(w) && kept.length)
+        kept[kept.length - 1] = `${low(kept.at(-1)!) === kept.at(-1)!.toLowerCase() ? kept.at(-1)! : kept.at(-1)!.slice(0, -1)},`;
+    });
+    const t = kept.join(" ").replace(/^[,;:\s]+|[,;:\s]+$/g, "");
+    return t && t.charAt(0).toUpperCase() + t.slice(1);
+  });
+  const good =
+      cut.every((t) => t.length > 1) &&
+      new Set(cut.map((t) => t.toLowerCase())).size === all.length &&
+      !cut.some((t) => /^(?:of|in|on|at|the|a|an|and|for|with|to|by|from)$|\b(?:of|in|on|at|the|a|an|and|for|with|to|by|from)$/i.test(t)),
+    use = good ? cut : all;
+  const fit = use.map((t) => {
+    const l = lay(t);
+    if (l.length <= 3) return l;
+    const q = l.slice(0, 3);
+    q[2] = `${q[2]!.replace(/[,;:]$/, "")}\u2026`;
+    return q;
+  });
+  // Cut to three rows, two names may still end up the same. Then every row of words is kept.
+  const same = new Set(fit.map((l) => l.join(" ").toLowerCase())).size < use.length;
+  all.forEach((n, i) => out.set(n, same ? lay(use[i]!) : fit[i]!));
+  return out;
+}
 /** The points a fact is about: the rows it names, or the one that holds its value. */
 function one(at: { i: number; v: number }[], hot: Set<number>, f: Fact | undefined, g: Graph): number[] {
   const q = f?.kind === "past" ? g.fact(f.parts?.[0]) : f;
@@ -945,7 +1044,7 @@ function points(s: Scene, g: Graph) {
     y = scale(yl, yh, foot, top);
   leftAxis(s, y, yt, left, right, g.title(yn), 0, { grid: true });
   frame(s, left, top, right, foot);
-  if (yl > 0) s.said.push(`${cap(short(g.name(yn)))} starts at ${unit(number(yl, yl % 1 ? 1 : 0), yc.unit)}`);
+  if (yl > 0) s.said.push(startsAt(cap(short(g.name(yn))), yl, yt, (t) => unit(t, yc.unit)));
   const end = footAxis(s, x, ticks(xl, xh, s.phone ? 4 : 7), foot, left, right, g.title(xn)),
     box = { x: left + 3, y: titled.length * z * 1.24 + 4, w: right - left - 3, h: foot - titled.length * z * 1.24 - 8 },
     P = rows.map((i): Pt => [x(X[i]!), y(Y[i]!)]);
@@ -992,9 +1091,7 @@ function points(s: Scene, g: Graph) {
   );
   if (s.words) {
     if (r.guide?.kind === "level" && levels.length)
-      s.along("guides", [{ text: r.guide.name ?? g.value(r.guide.at)!.text }], seg([left, y(levels.at(-1)!)], [right, y(levels.at(-1)!)]) as Pt[], box, {
-        end: "end",
-      });
+      s.lineName(r.guide.name ?? g.value(r.guide.at)!.text, seg([left, y(levels.at(-1)!)], [right, y(levels.at(-1)!)]) as Pt[], box);
     const named = (i: number) => (by?.levels ? g.called(by.levels[by.v![i]!]!, by.name) : ""),
       both = (i: number) => [signed(g, yn, Y[i]!), named(i)].filter(Boolean);
     const ord = rows.map((i, k) => ({ i, k })).sort((a, b) => Number(hot.has(b.i)) - Number(hot.has(a.i)));

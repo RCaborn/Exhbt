@@ -305,6 +305,8 @@ export function leans(note: string, names: string[]): boolean {
   )
     return true;
   if (/^(?:[a-z%£°/]+ ){0,2}(?:apart|fewer|further apart)\b/i.test(s)) return true;
+  // The number stands alone over the note, so "than pupils who started highest" is half a sentence.
+  if (/^than\b/i.test(s)) return true;
   // A unit with no number before it: "minutes faster", "points lower than the north".
   const first =
     /^([a-z%°]+)\s+(?:more|less|fewer|higher|lower|faster|slower|longer|shorter|sooner|later|quieter|louder|cheaper|warmer|cooler|further|above|below|over|under|off|better|worse)\b/i.exec(

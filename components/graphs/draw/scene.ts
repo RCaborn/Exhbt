@@ -4,7 +4,7 @@ import { PLOT_LIMITS } from "@/lib/graphs/limits";
 import type { Look } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { Room, type Box } from "./place";
-import { date, dateShow, esc, fill, forEach, wrap, type Measure, type Weight } from "./text";
+import { date, dateShow, esc, fill, forEach, unit, wrap, type Measure, type Weight } from "./text";
 import { conditions, match } from "./slice";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
@@ -81,7 +81,11 @@ export class Graph {
       const s = n.replace(/[,\s(]*£\s?(?:'?000s?|k|thousands?|m|millions?|bn|billions?)\)?$/i, "");
       if (s && s !== n) return `${s}, ${u}`;
     }
-    return !u || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`;
+    return !u ||
+      (LONG_UNIT[u] && new RegExp(`(?:^|[,(]\\s*|\\bin\\s+)${LONG_UNIT[u]}\\)?$`, "i").test(n)) ||
+      new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase())
+      ? n
+      : `${n}, ${u}`;
   }
   words(t?: string) {
     return t ? fill(t, this.r) : "";
@@ -133,8 +137,11 @@ export class Graph {
         const d = [...(f.where ?? "").matchAll(/(\d{4}-\d\d-\d\d)/g)].map((q) => Date.parse(q[1]) / 864e5),
           show = dateShow(this.col(r.x)?.v ?? []) === "year" ? "year" : "month";
         if (d.length === 2) text = `${date(d[0], show)} to ${date(d[1], show)}`;
+        else if (d.length === 1) text = />=/.test(f.where!) ? `from ${date(d[0], show)} on` : `up to ${date(d[0], show)}`;
       }
     }
+    // With no number over it the note is a sentence of its own, and starts like one.
+    if (!big && /^[a-z][a-z]+ /.test(text)) text = text.charAt(0).toUpperCase() + text.slice(1);
     const chance =
       r.unclear &&
       !/chance|\bluck|scatter|\bnot? (?:a |an )?(?:real |clear|significant|distinguish)|can['’]t (?:tell|be told)|too (?:small|close)|zero/i.test(
@@ -191,8 +198,12 @@ export class Graph {
         .trim(),
       of = n.charAt(0).toUpperCase() + n.slice(1);
     if (/^year$/i.test(n) && /^\d{4}$/.test(t)) return t;
-    if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) return `${of} ${t}`;
-    if (n && /^(yes|no|y|n|true|false)$/i.test(t)) return `${of}: ${/^(y|yes|true)$/i.test(t) ? "yes" : "no"}`;
+    if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) {
+      const u = this.col(col)?.unit ?? inHead(col);
+      return `${of} ${u && !/%$/.test(t) && !takes(of, u) ? unit(t, u) : t}`;
+    }
+    if (n && /^(yes|no|y|n|true|false)$/i.test(t) && !(this.col(col)?.levels ?? []).some((l) => l && !/^(yes|no|y|n|true|false)$/i.test(l.trim())))
+      return `${of}: ${/^(y|yes|true)$/i.test(t) ? "yes" : "no"}`;
     return /^[a-z][a-z]+( |$)/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
   }
   /** One row's label, when the person has switched row names on. */
@@ -200,6 +211,41 @@ export class Graph {
     return this.data.cols.find((c) => c.type === "label" && c.text)?.text?.[i] ?? "";
   }
 }
+
+/** The unit in a heading's brackets: "Oven setting (\u00b0C)". */
+const inHead = (col?: string) => {
+  const u = /\(([^()]{1,12})\)\s*$/.exec(col ?? "")?.[1]?.trim();
+  return u && (u in LONG_UNIT || /^(?:\u00b0[CF]|K|m\/s|mph|km\/h|g\/l|mol\/l|lux|pH)$/.test(u)) ? u : undefined;
+};
+/** "Week 3" and "Day 3" say their unit already. */
+const takes = (name: string, u: string) => {
+  const w = name.toLowerCase().split(/\s+/).pop()!,
+    long = LONG_UNIT[u];
+  return (!!long && w.replace(/s$/, "") === long.replace(/s$/, "")) || u.toLowerCase().replace(/s$/, "") === w.replace(/s$/, "");
+};
+/** Units as people write them out: "Wait, minutes" doesn't need "min" after it. */
+export const LONG_UNIT: Record<string, string> = {
+  min: "minutes",
+  s: "seconds",
+  h: "hours",
+  ms: "milliseconds",
+  mm: "millimetres",
+  cm: "centimetres",
+  m: "metres",
+  km: "kilometres",
+  g: "grams",
+  kg: "kilograms",
+  l: "litres",
+  ml: "millilitres",
+  dB: "decibels",
+  "\u00b0C": "degrees",
+  "%": "per cent",
+  "\u00a3": "pounds",
+  N: "newtons",
+  V: "volts",
+  p: "pence",
+  W: "watts",
+};
 
 export class Scene {
   readonly room: Room;
@@ -372,6 +418,19 @@ export class Scene {
     );
   }
 
+  /** A line across the picture always has its name: along it, or beside it, or under the graph when neither has room. */
+  lineName(text: string, pts: [number, number][], within: Box): void {
+    if (!this.words || !text || !pts.length) return;
+    const mid = pts[pts.length >> 1]!;
+    if (this.along("guides", [{ text }], pts, within, { end: "end" }) ?? this.along("guides", [{ text }], pts, within, { gap: 12 })) return;
+    this.callout("guides", [[{ text }], wrap(text, 120, this.tag, "r", this.m).map((t) => ({ text: t }))], { x: mid[0], y: mid[1], r: 2 }, within, {
+      must: true,
+      near: 10,
+      far: 200,
+      prefer: [0.8, 0.3],
+      say: `The line across is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}`,
+    });
+  }
   /** The best clear place for a few words along a line: over it or under it, wherever there are fewest marks. */
   along(
     layer: Layer,

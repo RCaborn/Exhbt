@@ -637,7 +637,12 @@ function eventTable(e: Event[], id: string): Table {
     cols,
     left: [],
     keep: new Uint8Array(e.length).fill(1),
-    notes: [`${e.length} dates the write-up gives to events.`, ...(years && day ? [`${years} of them have only a year, and are drawn at its start.`] : [])],
+    notes: [
+      `${e.length} dates the write-up gives to events.`,
+      ...(years && day
+        ? [`${years} of the ${e.length} events ${years === 1 ? "has" : "have"} only a year, and ${years === 1 ? "is" : "are"} drawn at the start of that year.`]
+        : []),
+    ],
     rowName: "event",
     made: true,
   };

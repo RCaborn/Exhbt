@@ -43,7 +43,12 @@ export function levelOf(m: Material, v: View, mark?: F): Level | null {
   const changes = !!y?.num && y.type === "number" && (low < 0 || (m.pairs.get(t.id) ?? []).some((p) => p.diff === y.name) || / change$/.test(y.name));
   const aim = m.said
       .filter(
-        (s) => y && y.type === "number" && isAimOf(s, y.unit ? "" : plainName(y.name), y.unit) && (s.weight > 0.8 || namedAim(s)) && (!isLeast(s) || changes),
+        (s) =>
+          y &&
+          y.type === "number" &&
+          isAimOf(s, y.unit ? "" : plainName(y.name), y.unit) &&
+          (s.weight > 0.8 || namedAim(s) || isLeast(s)) &&
+          (!isLeast(s) || changes),
       )
       .sort((a, b) => strength(b) - strength(a))[0],
     good = aim && changes && isLeast(aim) ? goodWay(m, aim, y!) : 0,
@@ -99,8 +104,36 @@ export function levelOf(m: Material, v: View, mark?: F): Level | null {
   return null;
 }
 
+const OWN =
+    /\b(?:goals?|targets?|limits?|aims?|rules?|laws?|pass|fail|max|maximum|min|minimum|safe|safety|standard|design|budget|threshold|expected|needed|allowed|legal|recommended|guidelines?|cap|ceiling|floor|bar|cut-?off|benchmark|required|advised)\b/i,
+  NONE = /\b(?:no|same|zero|break|even|equal|level|nothing|unchanged|flat)\b/i;
+/** Whether a name for the line comes from the words that give its number. "The clubs change places" is another sentence's news. */
+export function namesLine(name: string, l: Level): boolean {
+  if (l.kind === "zero") return NONE.test(name);
+  if (l.kind === "aim" && OWN.test(name)) return true;
+  const words = (s: string) =>
+      (s.toLowerCase().match(/[a-z]{3,}/g) ?? [])
+        .filter((w) => !/^(?:the|and|for|was|were|has|had|its|our|with|this|that|from|than|when|over|under|after|before|line|mark)$/.test(w))
+        .map((w) => w.slice(0, 5)),
+    mine = words(name),
+    from = new Set([...(l.said?.where ?? []), ...(l.from ? [l.from] : [])].flatMap((s) => words(s.text)));
+  return !mine.length || !from.size || mine.some((w) => from.has(w));
+}
 const DOWN = "lower|less|fewer|smaller|shorter|lighter|cheaper|quieter",
   UP = "higher|more|bigger|larger|longer|greater|louder|heavier";
+/** What a unit is called in a sentence: seconds are a time, kilograms a weight. */
+const TIME = ["time", "times"],
+  SPOKEN: Record<string, readonly string[]> = {
+    ms: TIME,
+    s: TIME,
+    min: TIME,
+    h: TIME,
+    kg: ["weigh"],
+    g: ["weigh"],
+    "\u00b0C": ["tempe"],
+    "\u00a3": ["cost", "costs", "price"],
+    dB: ["noise", "loudn"],
+  };
 /** Which way the write-up calls better on this scale: 1 when a rise is good, \u22121 when a fall is, 0 when it doesn't say. */
 export function goodWay(m: Material, aim: Said, y: Col): 1 | -1 | 0 {
   for (const w of aim.where) {
@@ -112,6 +145,7 @@ export function goodWay(m: Material, aim: Said, y: Col): 1 | -1 | 0 {
     .split(/[^a-z]+/)
     .filter((w) => w.length > 3 && !/^(?:change|difference|after|before|minus|week|rate|less)$/.test(w))
     .map((w) => w.slice(0, 5));
+  mine.push(...(SPOKEN[y.unit ?? ""] ?? []));
   for (const s of m.sentences) {
     const q =
       new RegExp(

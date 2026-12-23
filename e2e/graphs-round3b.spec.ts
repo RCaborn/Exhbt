@@ -212,7 +212,7 @@ test("the glass, clear places for words, a title that says nothing changed, and 
         { name: "report.md", bytes: enc("# Who holds their pace?\n\n## Results\n\nBryn slowed from 29.4 s to 34.8 s.\n") },
       ]),
       one = speak(choose(settle(laps)).graph!);
-    is("three swimmers over four laps are three swimmers", one.endsWith(" 3 swimmers."), one);
+    is("three swimmers over four laps are three swimmers", one.endsWith(" 3 swimmers, one line each."), one);
     const forms = [
         "Form,Status",
         ...Array.from({ length: 80 }, (_, i) => `${i % 2 ? "Online" : "Paper"},${(i * 7) % 20 < (i % 2 ? 17 : 11) ? "Complete" : "Left blank"}`),
@@ -231,7 +231,9 @@ test("the glass, clear places for words, a title that says nothing changed, and 
       all = [g.graph, ...(g.options ?? [])].filter((q): q is Checked => !!q && q.recipe.form === "shares" && q.recipe.y.length === 1);
     is(
       "a share of an outcome is called a share, and what splits it stands apart",
-      all.length > 0 && all.every((q) => !/^(?:Status|Outcome): /.test(q.recipe.title)) && all.every((q) => speak(q).endsWith(" 80 rows.")),
+      all.length > 0 &&
+        all.every((q) => !/^(?:Status|Outcome): /.test(q.recipe.title)) &&
+        all.every((q) => speak(q).endsWith(" Paper 24 of 40, Online 32 of 40.")),
       all.map(speak).join(" | "),
     );
   }

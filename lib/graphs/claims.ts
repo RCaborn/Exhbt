@@ -4,7 +4,7 @@ import { colOf, tableOf, visible, type View } from "./choose";
 import { SPOKEN } from "@/components/graphs/draw/text";
 import { nullWords, type Said, type Sentence } from "./text";
 import { isPace, plainName } from "./num";
-import type { Col, Table } from "./table";
+import { has, type Col, type Table } from "./table";
 import { rowClaims } from "./rows";
 import { afterThat, misplaced } from "./placed";
 import { OVER, UNDER, across, along, among, aside, oneLine, counted, farEnds, otherColumn, timesFit, typedCells, typedRun } from "./beside";
@@ -118,7 +118,7 @@ const N: Record<string, number> = {
   fifty: 50,
   hundred: 100,
 };
-const count = (w?: string) => (w === undefined ? undefined : (N[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined)));
+export const count = (w?: string) => (w === undefined ? undefined : (N[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined)));
 
 /* ---------------- which side of a comparison a clause is about ---------------- */
 
@@ -174,7 +174,9 @@ export function marksOf(t: Table, over: string): { level: string; re: RegExp | n
   const nth = ls.every((l) => /^(?:[a-z]+ )?\d$/i.test(l)) ? ls.map((_, i) => (FIRST[i] ? [FIRST[i]!] : [])) : ls.map(() => [] as string[]);
   const all = ls.map((l, i) => [...words(l), ...nth[i]!]);
   return ls.map((level, i) => {
-    const mine = [...new Set(all[i]!)].filter((w) => !all.some((o, k) => k !== i && o.includes(w)) && !/^(to|and|of|the|in|on)$/.test(w));
+    const mine = [...new Set(all[i]!)].filter(
+      (w) => !all.some((o, k) => k !== i && o.includes(w)) && !/^(to|and|of|the|in|on)$/.test(w) && (all[i]!.length === 1 || !/^(?:more|less|than)$/.test(w)),
+    );
     return {
       level,
       re: mine.length
@@ -714,7 +716,7 @@ const pole = (s: string) => {
 function every(q: Said2): string | null {
   const { m, at, facts } = q,
     s = q.s.replace(
-      /\b(?:at|after|above|in) all\b|\ball (?:along|day|over|year|round|the way|right|together|in all|summer|winter|week)\b|\bno (?:clear|real|big|significant)\b/gi,
+      /\b(?:at|after|above|in) all\b|\ball (?:along|day|over|year|round|the way|right|together|in all|summer|winter|week)\b|\bno (?:clear|real|big|significant)\b|\bevery (?:single )?(?:second|minute|hour|day|night|morning|evening|week|month|term|year|time)\b/gi,
       " ",
     );
   const bar = /\b(?:every \w+|all) (?:but|except)\b/i.test(q.s) ? counted(m, q.s, at) : null;
@@ -1461,8 +1463,59 @@ const acid = (m: Settled, s: string, at: At): string => {
     ? s
     : s.replace(/\b(more|less) (acid|acidic|alkaline)\b/gi, (_, w: string, a: string) => (/more/i.test(w) === /alkaline/i.test(a) ? "higher" : "lower"));
 };
+/** "The older the person, the less often they texted", over groups in their own order: every pair of groups has to go that way, or nearly every one. */
+function stepped(m: Settled, s: string, at: At): string | true | null {
+  if (!at || at.v.form !== "shares" || !at.v.x || at.v.by || /\d|\{/.test(s)) return null;
+  const hit = /^the (\w+)\b[^,]*, the ([\w ]+)$/i.exec(s.trim().replace(/[.]$/, ""));
+  if (!hit) return null;
+  const t = m.tables.find((q) => q.id === at.v.table)!,
+    x = colOf(t, at.v.x),
+    part = colOf(t, at.v.y[0]),
+    whole = colOf(t, at.v.y[1]);
+  if (!x || !part || !((x.ordered && x.lv) || x.num)) return null;
+  const sign = (w: string) =>
+      /^(?:more|\w*(?:older|bigger|larger|longer|higher|greater|taller|heavier|later|wider|hotter|warmer|faster|deeper|further|farther|stronger|louder|oftener|likelier|busier|richer))\b/i.test(
+        w,
+      )
+        ? 1
+        : /^(?:less|fewer|rarer|\w*(?:younger|smaller|shorter|lower|lighter|earlier|narrower|cooler|colder|slower|shallower|nearer|weaker|quieter|poorer))\b/i.test(
+              w,
+            )
+          ? -1
+          : 0,
+    a = sign(hit[1]!),
+    b = sign(hit[2]!);
+  if (!a || !b) return null;
+  const n = new Map<number, [number, number]>(),
+    yes = part.levels?.findIndex((l) => /^(?:yes|y|true|1)$/i.test(l)) ?? -1;
+  if (!whole && yes < 0) return null;
+  for (let i = 0; i < t.n; i++) {
+    if (!t.keep[i] || !has(x, i) || !has(part, i)) continue;
+    const k = x.lv ? x.lv[i]! : x.num![i]!,
+      c = n.get(k) ?? [0, 0];
+    c[0] += whole ? part.num![i]! : part.lv![i] === yes ? 1 : 0;
+    c[1] += whole ? (whole.num?.[i] ?? 0) : 1;
+    n.set(k, c);
+  }
+  const v = [...n].sort((p, q) => p[0] - q[0]).map(([, c]) => c[0] / c[1]);
+  if (v.length < 3) return null;
+  let up = 0,
+    all = 0;
+  for (let i = 0; i < v.length; i++)
+    for (let j = i + 1; j < v.length; j++) {
+      all++;
+      if (Math.sign(v[j]! - v[i]!) === a * b) up++;
+    }
+  return up / all >= 0.8 ? true : `"the ${hit[1]}, the ${hit[2]!.split(" ")[0]}" isn't what the groups do`;
+}
 export function claim(m: Settled, said: string, at: At, facts: F[], saids: Said[]): string | null {
-  const s = acid(m, said, at);
+  // "A large garden or bigger" names the groups. It says nothing about which way the numbers go.
+  const s = acid(m, said, at).replace(
+    / or (?:more|over|above|older|younger|bigger|larger|longer|higher|greater|fewer|less|under|below|smaller|shorter|lower)\b(?! than)/gi,
+    "",
+  );
+  const slope = stepped(m, s, at);
+  if (slope !== null) return slope === true ? null : slope;
   const cause = causes(s);
   if (cause && !loggedCause(m, s, at) && !(/^(because|due to|caus)/i.test(cause) && backed(m, s, /\b(because|due to|caus\w*)\b/i, 3)))
     return `"${cause}" claims a cause or a proof`;
@@ -1639,4 +1692,22 @@ function still(m: Settled, v: View, f: F, s: string): string | null {
     );
   if (one && ways.every((w) => w === (one[1] ? 1 : -1))) return null;
   return `says it didn't change, and it ${ways.every((w) => w > 0) ? "went up" : ways.every((w) => w < 0) ? "went down" : "moved"}: only the gap between the groups is unclear`;
+}
+
+/** Whether the rows bear a title out, and don't merely fail to contradict it. */
+export function borneOut(m: Settled, s: string, at: At): boolean {
+  if (!at) return false;
+  const q: Said2 = { s, at, facts: [], saids: [], m };
+  return (
+    stepped(m, s, at) === true ||
+    pairSays(m, s, at) === true ||
+    moreOf(m, s, at) === true ||
+    !!along(m, s, at)?.ok ||
+    oneLine(m, s, at) === true ||
+    among(m, s, at) === true ||
+    rowClaims(m, s, at, []) === true ||
+    !!counted(m, s, at)?.ok ||
+    across(m, s, at) === true ||
+    (direction(q, new Map()) as unknown) === true
+  );
 }

@@ -1,6 +1,7 @@
 import type { RawTable } from "./read";
 import { inBrackets, isGap, squash } from "./num";
 import { whenOf } from "./when";
+import { unitWords } from "./units";
 
 /**
  * Tables that arrive as lines of text, which is how a table in a PDF or a Word file reaches us:
@@ -38,6 +39,11 @@ export function textTables(text: string, file: string): { tables: RawTable[]; pr
   const add = (head: string[], rows: string[][], i: number, caption?: string, notes: string[] = [], kind: RawTable["from"]["kind"] = "doc-table") => {
     let cap = caption;
     for (let k = i; k >= Math.max(0, i - 3) && !cap; k--) if (CAPTION.test(body[k]!)) cap = squash(body[k]!);
+    for (let k = i - 1; k >= Math.max(0, i - 3) && !cap; k--) {
+      if (!body[k]!.trim()) continue;
+      cap = lineOver(body[k]!);
+      break;
+    }
     const no = CAPTION.exec(cap ?? "")?.[0]
       ?.trim()
       .replace(/[:.]$/, "");
@@ -57,6 +63,25 @@ export function textTables(text: string, file: string): { tables: RawTable[]; pr
   bare(body, used, add);
   const prose = lines.filter((l, i) => !used.has(i) && !/^\s*-?\s*\d{1,3}\s*-?\s*$/.test(l)).join("\n");
   return { tables: out.slice(0, 12), prose };
+}
+/** "Temperature in \u00b0C at noon on the first of each month." over a table with no caption says what its numbers are. */
+export function lineOver(line: string): string | undefined {
+  const s = squash(line.replace(/^\s*[*_>]+|[*_]+\s*$/g, "")).replace(/^(?:the|this) table (?:below )?(?:shows?|gives?|lists?|has|is)\s+/i, "");
+  if (/^#/.test(s) || s.length > 140 || /[.!?]\s+[A-Z]/.test(s)) return undefined;
+  const q =
+    /^((?:[A-Za-z][A-Za-z'-]*\s+){0,5}[A-Za-z][A-Za-z'-]*),?\s+(?:measured |given |shown |recorded |all )?(?:in\s+([^\s,.;:()]+(?: of [a-z]+)?)|\(([^()]{1,16})\))(?=$|[\s,.;:])/.exec(
+      s,
+    );
+  if (!q) return undefined;
+  const u = unitWords(`in ${q[2] ?? q[3]!}`);
+  if (
+    !u ||
+    /\b(?:is|are|was|were|be|been|has|had|have|we|i|it|they|he|she|you|took|gave|went|came|fell|rose|grew|made|got|ran|each|the table|this|these|below|above)\b/i.test(
+      q[1]!,
+    )
+  )
+    return undefined;
+  return `${q[1]!.replace(/^(?:the|all|every)\s+/i, "")}, ${u}`.replace(/^./, (c) => c.toUpperCase());
 }
 type Add = (head: string[], rows: string[][], i: number, caption?: string, notes?: string[]) => void;
 const lost = (row: string) => `${row.slice(0, 40)} is missing: its line has a number too few or too many.`;

@@ -1,10 +1,12 @@
-import { inWords, many, spell } from "./reader";
+import { inWords, many, rowNoun, spell } from "./reader";
 import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, type PlotData, type Recipe } from "./recipe";
 import type { Material } from "./read-all";
 import { creditOf, whereOf, type Cond, type F } from "./facts";
-import { has, numeric, sayCol, type Col, type Table } from "./table";
+import { bound, has, numeric, sayCol, type Col, type Table } from "./table";
 import { prettyUnit, plainName, plainNumber, squash, withUnit } from "./num";
 import { captionUnit } from "./units";
+import { farRow, lineWithout } from "./apart";
+import { fuller, withRange } from "./called";
 import { nullWords, saysNothing, type Said } from "./text";
 import { levelOf } from "./lines";
 import { SMALL, isSmall, keySaid, nameCol, runCol, smallView, type Small } from "./small";
@@ -128,7 +130,8 @@ function about(v: View, f: F, t: Table): boolean {
   if (v.form === "cloud" || (v.form === "nothing" && v.x)) {
     if (f.kind === "slope" || f.kind === "link" || f.kind === "fit" || f.kind === "change") return f.cols[0] === v.y[0] && f.cols[1] === v.x;
   }
-  if (v.form === "dated") return (f.cols[0] === v.x && f.conds.length > 1) || f.conds.every((c) => c.col === v.by);
+  if (v.form === "dated")
+    return (f.cols[0] === v.x && (f.conds.length > 1 || (f.kind === "count" && f.conds[0]?.col === v.x))) || f.conds.every((c) => c.col === v.by);
   return v.form === "time" || v.y.length === 0 || f.cols[0] === v.y[0];
 }
 
@@ -559,11 +562,10 @@ const atEach = (row: string) =>
 function whatOf(m: Material, t: Table, ys: string[], names: Record<string, string>): string | null {
   const given = ys.map((y) => /,\s*([a-z][a-z ]{3,24})$/i.exec(names[y] ?? "")?.[1]).filter(Boolean) as string[];
   if (given.length && new Set(given.map((q) => q.toLowerCase())).size === 1) return cap(given[0]!.toLowerCase());
-  const cells = new Set(
-      (ys.length ? ys.map((y) => colOf(t, y)!) : t.cols.filter((c) => c.type === "number"))
-        .flatMap((c) => c.raw.map((q) => q.replace(/[^\d.]/g, "")))
-        .filter(Boolean),
-    ),
+  // Numbers that have a unit are measured and not counted, so a word after the same number somewhere else ("0.5 cumecs") is another thing's.
+  const mine = ys.length ? ys.map((y) => colOf(t, y)!) : t.cols.filter((c) => c.type === "number");
+  if (mine.some((c) => c.unit && c.unit !== "%")) return null;
+  const cells = new Set(mine.flatMap((c) => c.raw.map((q) => q.replace(/[^\d.]/g, ""))).filter(Boolean)),
     votes = new Map<string, number>();
   for (const s of m.sentences)
     if (s.under !== "table")
@@ -586,6 +588,11 @@ export function labelOf(m: Material, v: View, names: Record<string, string> = {}
     by = colOf(t, v.by),
     y = colOf(t, raw),
     test = y?.tests;
+  // A question of twelve words is no heading. The model has given its column a short one.
+  const short = (n: string) => {
+    const q = names[n]?.replace(/,[^,]*$/, "").trim();
+    return q && wordCount(q) <= 6 && !/[?:{]/.test(q) ? q : undefined;
+  };
   const say = (c: Col) => spell(sayCol(t, c.name), m.sentences, c.unit),
     Y = test
       ? test.on === raw
@@ -595,7 +602,7 @@ export function labelOf(m: Material, v: View, names: Record<string, string> = {}
           : /^(?:outcome|status|result|state)$/i.test(plainName(test.on))
             ? `share ${low(test.is)}`
             : wordCount(plainName(test.on)) > 3
-              ? `answers to \u201c${plainName(test.on)}\u201d`
+              ? (short(raw) ?? `answers to \u201c${plainName(test.on)}\u201d`)
               : `${many(t.rowName)} with ${low(plainName(test.on))} ${low(test.is)}`
       : asked
         ? "answers"
@@ -614,6 +621,8 @@ export function labelOf(m: Material, v: View, names: Record<string, string> = {}
     row = t.rowName,
     only = onlyWords(t, v.only);
   const split = (c: Col) => {
+    const own = wordCount(plainName(c.from ?? c.name)) > 3 ? short(c.name) : undefined;
+    if (own && !c.spans) return `by ${low(own)}`;
     const at = /^before (.+)$/.exec(c.levels?.[0] ?? "")?.[1];
     const head = plainName(c.from ?? c.name);
     return !c.spans && /\s(?:by|in|at|on|from|to|with|of)$/i.test(head)
@@ -635,7 +644,7 @@ export function labelOf(m: Material, v: View, names: Record<string, string> = {}
     const w = colOf(t, t.turned.when)!,
       on = Array.from({ length: t.n }, (_, i) => i).sort((p, q) => w.num![p]! - w.num![q]!),
       end = (i: number) => w.raw[i]!;
-    s = `${raw === "Value" ? ((w) => (w ? `${w} ${atEach(row)}` : `Each ${row}`))(whatOf(m, t, [], names)) : `${Y} for each ${row}`}, ${end(on[0]!)} to ${end(on[on.length - 1]!)}`;
+    s = `${raw === "Value" ? ((w) => (w ? `${w} ${atEach(row)}` : `Each ${row}`))(short(raw) ?? whatOf(m, t, [], names)) : /^(?:name|label|item|row|series|line|column|type|kind|what|thing)$/i.test(row) ? Y : `${Y} for each ${row}`}, ${end(on[0]!)} to ${end(on[on.length - 1]!)}`;
   } else if (v.small === "pair") {
     const [a, b] = v.y.map((n) => say(colOf(t, n)!).split(" ")) as [string[], string[]];
     let k = 0;
@@ -654,7 +663,7 @@ export function labelOf(m: Material, v: View, names: Record<string, string> = {}
   // A heading that is only a number names nothing, so the write-up's word for what was counted stands in for it.
   if (Y && !/[a-z]{2}/i.test(Y.replace(/[£$€%°]/g, "")) && !dated2([raw])) s = `${whatOf(m, t, v.y, names) ?? "The count"} ${row ? atEach(row) : ""}`;
   // "Share finished by version" reads as the version's doing.
-  if (Y.startsWith("share ") && x) s = s.replace(`${Y} by `, `${Y}, by `);
+  if ((Y.startsWith("share ") || (test && Y === short(raw))) && x) s = s.replace(`${Y} by `, `${Y}, by `);
   const whole = cap(squash(`${s}${only ? ` ${only}` : ""}`)),
     shorter = s.replace(/ for each [\w -]+$/, "");
   // Read aloud before it is printed: nine words at most, no colon, no "about", one "of" at most.
@@ -787,7 +796,7 @@ export function compose(
   const line =
     v.form === "cloud"
       ? [
-          ...(mark?.kind === "slope" ? [mark] : []),
+          ...[lineWithout(m, v), mark?.kind === "slope" ? mark : undefined, mark && farRow(m, v, mark)?.line].filter((f): f is F => !!f),
           ...vis
             .filter((f) => f.kind === "slope" && f.meets.length && (!v.by || f.conds.some((c) => c.col === v.by) || !f.conds.length))
             .sort((a, b) => creditOf(b) - creditOf(a)),
@@ -939,6 +948,11 @@ export function compose(
       names.scale = `${cap(over)}${ys[0]!.unit ? `, ${ys[0]!.unit}` : ""}`;
   }
   Object.assign(names, o.words?.names ?? {});
+  for (const c of [x, ...ys])
+    if (c?.num && !(c === x && c.type === "date"))
+      names[c.name] = withRange(fuller(names[c.name]!, t, m.sentences, PLOT_LIMITS.nameChars, c), c, t, m.sentences, PLOT_LIMITS.nameChars);
+  const each = v.small && names.row ? rowNoun(t, names.row, v.y, m.sentences) : null;
+  if (each) names.row = each.row;
   const wide = (c: Col) => {
     let lo = Infinity,
       hi = -Infinity;
@@ -960,19 +974,29 @@ export function compose(
     notes = [
       ...t.notes.filter(
         (n) =>
-          /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) &&
+          /left out|shown in|worked out|average|only a year|missing|drawn there|has no (?:number|date) (?:where|for)/.test(n) &&
           (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n)),
       ),
-      ...cols.filter((c) => c.made && !t.made && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)),
-      ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : []),
+      ...cols
+        .filter((c) => c.made && !t.made && !(c.from && c.from === v.x) && !(v.small === "pair" && c.name === gapCol(t, v)))
+        .map((c) => cap(`${plainName(c.name)}: ${c.made}`)),
+      ...(guide?.where && mark?.n === 1
+        ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`]
+        : guide?.where && lineWithout(m, v)
+          ? [`${cap(rowSaid(t, farRow(m, v)!.row))} is left out of the line.`]
+          : []),
     ];
   notes.push(...missing(t, v, notes));
-  // "51 pupils in 3 groups": the drawn counts add up to it, or the sentence that says so goes with the graph.
-  const everyone = v.small && t.holds && t.holds.n > t.n ? t.holds : undefined,
-    adds = !!everyone && ys.some((c) => !!c.num && rows.reduce((a, i) => a + (c.num![i] || 0), 0) === everyone.n);
+  // "51 pupils in 3 groups": the drawn counts add up to it, the column it comes from goes with the rows undrawn, or the sentence that says so goes with the graph.
+  const size = each?.holds?.col,
+    sum = (c: Col) => rows.reduce((a, i) => a + (c.num?.[i] || 0), 0),
+    inside = each ? size && { n: sum(size), what: each.holds!.what } : t.holds,
+    everyone = v.small && inside && inside.n > t.n ? inside : undefined,
+    adds = !!everyone && (!!size || ys.some((c) => !!c.num && sum(c) === everyone.n));
   const says = everyone && !adds ? m.said.find((s) => s.value === everyone.n && s.where.some((q) => q.text.toLowerCase().includes(everyone.what))) : undefined;
   if (says) state(says);
   const holds = everyone && (adds || says) ? `${plainNumber(everyone.n, 0)} ${many(everyone.what)}` : undefined;
+  if (holds && size && !cols.includes(size)) data = plot(rows, [...cols, size], v);
   // A small graph that would draw the same picture again adds nothing.
   const pic = (form: string, xs: (string | undefined)[], g?: string) => `${form}|${xs.filter(Boolean).join()}|${g ?? ""}`,
     seen = new Set([pic(v.form === "nothing" && !v.x ? "marks" : v.form, [v.x, ...v.y], v.by)]);
@@ -1071,18 +1095,51 @@ function missing(t: Table, v: View, told: string[]): string[] {
   if (t.turned || t.summary || v.form === "few" || t.n > 20_000) return [];
   const all = rowsIn(t, { ...v, y: [] }),
     by = colOf(t, v.small === "run" ? v.x : (v.by ?? v.x));
-  return v.y.flatMap((n) => {
+  // Two columns with the same rows missing are said together.
+  const out2: string[] = [],
+    lost = new Map<string, { gone: number[]; what: string[] }>();
+  for (const n of v.y) {
     const c = colOf(t, n);
-    if (!c || c.type !== "number" || (c.made && !t.few) || told.some((q) => q.includes(`"${n}"`))) return [];
-    const gone = all.filter((i) => !has(c, i)),
-      what = cap(plainName(sayCol(t, n)));
-    if (!gone.length || gone.length === all.length) return [];
-    return [
-      gone.length <= 2 && v.small && by
-        ? `${what} is missing for ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.`
-        : `${what} is missing for ${gone.length < 100 ? inWords(gone.length) : plainNumber(gone.length, 0)} ${gone.length === 1 ? (t.rowName === "row" ? "reading" : t.rowName) : many(t.rowName === "row" ? "reading" : t.rowName)}.`,
-    ];
-  });
+    if (!c || c.type !== "number" || (c.made && !t.few)) continue;
+    // A reading given as "<2" is told with its sign, since it was taken and the graph can't place it.
+    const under = all.filter((i) => !has(c, i) && bound(c.raw[i]!));
+    if (under.length) {
+      const qs = under.map((i) => bound(c.raw[i]!)!),
+        same2 = qs.every((q) => q.way === qs[0]!.way && q.than === qs[0]!.than),
+        what = same2
+          ? `${qs[0]!.way} than ${withUnit(qs[0]!.than, c.unit)}`
+          : `only as ${qs.every((q) => q.way === "less") ? "less" : "more or less"} than a number`,
+        row = t.rowName === "row" ? "reading" : t.rowName;
+      out2.push(
+        under.length <= 3 && v.small && by && same2
+          ? `${cap(
+              under
+                .map((i) => keySaid(t, by, i))
+                .join(", ")
+                .replace(/, ([^,]*)$/, " and $1"),
+            )} read ${what} and ${under.length > 1 ? "are" : "is"} left out.`
+          : `${cap(under.length < 100 ? inWords(under.length) : plainNumber(under.length, 0))} ${under.length === 1 ? row : many(row)} that read ${what} ${under.length > 1 ? "are" : "is"} left out.`,
+      );
+    }
+    if (told.some((q) => q.includes(`"${n}"`))) continue;
+    const gone = all.filter((i) => !has(c, i) && !under.includes(i));
+    if (!gone.length || gone.length === all.length) continue;
+    const k = gone.join(),
+      had = lost.get(k),
+      what = plainName(sayCol(t, n));
+    if (had) had.what.push(what);
+    else lost.set(k, { gone, what: [what] });
+  }
+  return [
+    ...out2,
+    ...[...lost.values()].map(({ gone, what }) => {
+      const w = `${cap(what.join(" and "))} ${what.length > 1 ? "are" : "is"} missing for`,
+        row = t.rowName === "row" ? "reading" : t.rowName;
+      return gone.length <= 2 && v.small && by
+        ? `${w} ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.`
+        : `${w} ${gone.length < 100 ? inWords(gone.length) : plainNumber(gone.length, 0)} ${gone.length === 1 ? row : many(row)}.`;
+    }),
+  ];
 }
 /** The before-and-after column that stands for this across column: the one the finding is about, or the first. */
 export const stageOf = (t: Table, x: Col, vis: F[], mark?: F) =>

@@ -797,6 +797,37 @@ const SPELT: Record<string, RegExp> = {
   "£": /^pounds\b/i,
 };
 const headed = (f: F, u: string) => ["value", "mean", "median", "min", "max", "p95", "diff", "change"].includes(f.kind) && !!SPELT[u]?.test(f.cols[0] ?? "");
+/** "The 4 mm sink ran coolest, at 60.6 \u00b0C" gives its number to 4 mm, so a column called "fin gap 8mm" has no claim on it, however well the two agree. */
+function notMine(t: Table | undefined, name: string, text: string, value: string): boolean {
+  const c = t?.cols.find((q) => q.name === name);
+  if (!t || !c?.unit) return false;
+  const bits = (s: string) =>
+      s
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}.%]+/u)
+        .filter((w) => w.length > 2 || /^\d+[a-z]+$/.test(w)),
+    kin = t.cols.filter((q) => q !== c && !q.made && q.num && q.unit === c.unit && bits(q.name).some((b) => bits(name).includes(b)));
+  if (!kin.length) return false;
+  const own = (q: Col, rest: Col[]) => bits(q.name).filter((b) => !rest.some((o) => bits(o.name).includes(b))),
+    all = [c, ...kin];
+  const at = text.indexOf(value),
+    from = Math.max(0, text.slice(0, Math.max(0, at)).search(/[.;!?]\s+(?=[A-Z][^.;!?]*$)/) + 1),
+    end = text.slice(at + value.length).search(/[.;!?]\s+[A-Z]/),
+    here = at < 0 ? text : text.slice(from, end < 0 ? undefined : at + value.length + end);
+  const says = (b: string) => {
+    const z = /^(\d+(?:\.\d+)?)([a-z]+)$/.exec(b);
+    return new RegExp(z ? `(?<![\\d.])${z[1]!.replace(".", "\\.")}\\s?-?${z[2]}\\b` : `\\b${b.replace(/[.%]/g, "\\$&")}`, "i").test(here);
+  };
+  return (
+    !own(c, kin).some(says) &&
+    kin.some((q) =>
+      own(
+        q,
+        all.filter((o) => o !== q),
+      ).some(says),
+    )
+  );
+}
 function match(fs: F[], said: Said[], w: Work) {
   const byId = new Map(w.tables.map((t) => [t.id, t])),
     nameStems = new Map<string, string[]>(),
@@ -881,6 +912,7 @@ function match(fs: F[], said: Said[], w: Work) {
           x *= !z.length || z.some((y) => low.includes(y)) || (c.op !== "=" && c.op !== "!=") || (c.op === "!=" && low.includes("without")) ? 0.97 : 0.6;
         }
         if (f.parts) x *= 0.97;
+        else if (["mean", "median", "min", "max", "tail"].includes(f.kind) && notMine(byId.get(f.table), f.cols[0]!, s.where[n]!.text, s.text)) x *= 0.2;
         // Two rows against each other, in a sentence that names neither or only one of them, agree by luck more often than not.
         if (f.parts?.[0].kind === "value") {
           const seen = f.parts.map((p) => p.conds.some((c) => rowSeen(c.value, low)));

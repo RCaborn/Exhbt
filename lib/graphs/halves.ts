@@ -114,14 +114,21 @@ export function aboutWhich(m: Settled, set: Said[], names: string[], title: stri
       .filter((w) => w.length > 2)
       .map(root),
     all = names.map((n) => words(n).map(root)),
-    hit = all.flatMap((l, i) =>
-      l.some(
-        (w) =>
-          !all.some((o, k) => k !== i && o.includes(w)) && t.some((x) => x === w || (x.length > 2 && w.startsWith(x)) || (w.length > 2 && x.startsWith(w))),
-      )
-        ? [i]
-        : [],
-    );
+    whole = all.flatMap((l, i) =>
+      l.length && l.every((w) => t.some((x) => x === w || (x.length > 2 && w.startsWith(x)) || (w.length > 2 && x.startsWith(w)))) ? [i] : [],
+    ),
+    hit =
+      whole.length === 1
+        ? whole
+        : all.flatMap((l, i) =>
+            l.some(
+              (w) =>
+                !all.some((o, k) => k !== i && o.includes(w)) &&
+                t.some((x) => x === w || (x.length > 2 && w.startsWith(x)) || (w.length > 2 && x.startsWith(w))),
+            )
+              ? [i]
+              : [],
+          );
   return hit.length === 1 ? hit[0]! : -1;
 }
 /** The view whose rows give back every one of these numbers, and the fact that holds them together. */
@@ -153,12 +160,15 @@ export function sentenceWords(s: Said): string {
   const tidy = (t: string) => {
     let q = squash(t)
       .replace(/^(?:and|but|so|then|the|a|an|there (?:was|were|is|are))\s+/i, "")
-      .replace(/^(?:the|a|an)\s+/i, "");
-    for (let k = 0; k < 4; k++)
-      q = q.replace(
-        /\s*\b(?:was|were|is|are|at|of|from|to|about|by|around|just|only|nearly|almost|over|under|on|average|took|take|takes|needed|needs|had|has|have|gave|stood|came|went|fell|rose|reached|scored|an?|the|for|with|in|it|that)$/i,
-        "",
-      );
+      .replace(/^(?:the|a|an)\s+/i, "")
+      .replace(/^(?:at|on) (?:the|my|our|its) /i, "");
+    for (let k = 0; k < 5; k++)
+      q = q
+        .replace(/\s*\bof \d\S*(?: [a-z]+)?$/i, "")
+        .replace(
+          /\s*\b(?:was|were|is|are|at|of|from|to|about|by|around|just|only|nearly|almost|over|under|on|(?<=\bon )average|took|take|takes|needed|needs|had|has|have|gave|stood|came|went|fell|rose|reached|scored|held|gives?|makes?|made|comes|would|be|works? out|worked out|it|an?|the|for|with|in|it|that)$/i,
+          "",
+        );
     return q;
   };
   const cut = (t: string) => {

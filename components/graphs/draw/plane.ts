@@ -1,5 +1,5 @@
 import { pile, r1, radius } from "./marks";
-import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick } from "./scale";
+import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick, startsAt } from "./scale";
 import type { Graph, Scene, Shade, Line } from "./scene";
 import { match } from "./slice";
 import { fill, cell, dateShow, forEach, number, unit, wrap } from "./text";
@@ -174,7 +174,7 @@ export function plane(s: Scene, g: Graph) {
   leftAxis(s, y, yt, left, right, g.title(yn), 0, { grid: rows.length < 400 && !same });
   let end = footAxis(s, x, xt, foot, left, right, g.title(xn));
   frame(s, left, top, right, foot);
-  if (!ly && y0 > 0) s.said.push(`${g.name(yn).replace(/,(?!\d).*$/, "")} starts at ${unit(number(y0, y0 % 1 ? 1 : 0), yc.unit)}`);
+  if (!ly && y0 > 0) s.said.push(startsAt(g.name(yn).replace(/,(?!\d).*$/, ""), y0, yt, (t) => unit(t, yc.unit)));
   if (lx || ly) s.said.push(lx && ly ? "Both scales are logarithmic" : `The ${ly ? "upright" : "across"} scale is logarithmic`);
 
   // Marks. In columns, marks at the same reading step sideways so every one shows.
@@ -209,6 +209,7 @@ export function plane(s: Scene, g: Graph) {
 
   // The middle of each column, joined, one run per group.
   let joins = "";
+  const told: { p: [number, number]; t: string }[] = [];
   const ends: { shade: Shade; name: string; pts: [number, number][] }[] = [];
   if (columns) {
     const mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean") ? "mean" : "median")) === "mean" ? mean : median,
@@ -239,6 +240,18 @@ export function plane(s: Scene, g: Graph) {
         for (const [a, b] of seg(pts[k - 1], p, 14)) s.room.hold({ x: a - 2, y: b - 2, w: 4, h: 4 }, "line");
       });
       ends.push({ shade: q.shade, name: q.name, pts });
+      // "From 65 mm to 34 mm": an average the title gives is marked and printed where it stands on the line.
+      if (!by && s.words && mid === mean) {
+        const mids = vs.map((v) => mean(q.is.filter((i) => X[i] === v).map((i) => Y[i]!)));
+        for (const id of [...new Set([...r.title.matchAll(/\{([FS]\d+)\}/g)].map((h) => h[1]!))]) {
+          const f = g.value(id);
+          if (!f || !("text" in f) || (f as { unit?: string }).unit !== yc.unit) continue;
+          const dp = /\.(\d+)/.exec(f.text)?.[1]?.length ?? 0,
+            k = mids.findIndex((t) => Math.abs(t - f.value) <= 0.5 * 10 ** -dp + 1e-9);
+          if (k >= 0) told.push({ p: pts[k]!, t: f.text.includes(yc.unit ?? "") ? f.text : unit(f.text, yc.unit) });
+        }
+        if (told.length > 3) told.length = 0;
+      }
     }
     joins = `${fit === null ? "Lines join" : "The other line joins"} the ${mid === mean ? "averages" : "medians"}`;
   }
@@ -295,6 +308,22 @@ export function plane(s: Scene, g: Graph) {
   }
 
   if (joins) s.said.push(joins);
+  if (told.length) {
+    s.marks(
+      "finding",
+      "strong",
+      told.map((q) => q.p),
+      bold,
+      { halo: true },
+    );
+    for (const q of told)
+      s.callout("finding", [[{ text: q.t, size: s.phone ? 19 : 22, weight: "f" }]], { x: q.p[0], y: q.p[1], r: bold + 2 }, plot, {
+        must: true,
+        near: 6,
+        far: 200,
+        prefer: [q.p[0] < (left + right) / 2 ? 1 : -1, -1],
+      });
+  }
   // Medians of a result of no difference: both lines and both values.
   if (none && by?.levels) {
     by.levels.slice(0, 2).forEach((name, k) => {
@@ -340,7 +369,9 @@ export function plane(s: Scene, g: Graph) {
     // A step is named from the top of the column it steps to, clear of the line it crosses.
     // "Without the newest one" is about the one the line leaves out, so that is the one it points at.
     const gone =
-      mark?.kind === "slope" && mark.where && /^(?:without|leaving out|apart from|except|not counting)\b/i.test((note.text ?? "").trim())
+      mark?.kind === "slope" &&
+      mark.where &&
+      /^(?:without|leaving out|apart from|except|not counting)\b|, left out of the line$/i.test((note.text ?? "").trim())
         ? X.map((_, i) => i).filter((i) => X[i] !== null && Y[i] !== null && !hot.includes(i))
         : [];
     const c =
@@ -421,7 +452,13 @@ export function plane(s: Scene, g: Graph) {
             [[{ text }]],
             { x: guideLine[0][0], y: top + 10, r: 2 },
             { ...all, y: top - s.head + 2 },
-            { line: false, near: 4, prefer: [1, 0] },
+            {
+              line: false,
+              near: 4,
+              prefer: [1, 0],
+              must: true,
+              say: `The upright line is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}`,
+            },
           );
         else if (gives)
           s.callout(

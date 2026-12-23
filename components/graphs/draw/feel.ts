@@ -1,5 +1,5 @@
 import { layout, miniOf, readLook, type Checked, type Laid } from "./index";
-import { TICKS, type Measure } from "./text";
+import { DROPS, type Measure } from "./text";
 
 /**
  * What makes a graph answer a hand. It redraws the graph at the page's exact width, then:
@@ -76,8 +76,8 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     stage.innerHTML = laid.svg;
     if (main) {
       const s = root.querySelector("[data-said]"),
-        few = !!s?.hasAttribute("data-few"),
-        seen = laid.said.filter((t) => !few || !TICKS.test(t));
+        few = Number(s?.getAttribute("data-few") ?? 0),
+        seen = laid.said.filter((t) => !DROPS.slice(0, few).some((q) => q.test(t)));
       if (s) s.textContent = seen.length ? ` ${seen.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : "";
     }
     const z = laid.zoom;

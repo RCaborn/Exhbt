@@ -1,9 +1,10 @@
 import { captionUnit, sentenceUnit } from "./units";
-import { dayText, plainName, round, unitFactor } from "./num";
-import { has, numeric, sayCol, type Col, type Table } from "./table";
+import { dayText, plainName, round, unitFactor, withUnit } from "./num";
+import { bound, has, numeric, sayCol, type Col, type Table } from "./table";
 import type { Said, Sentence } from "./text";
 import { timesIn, whenOf, type When } from "./when";
 import { inWords, many, nounOf } from "./reader";
+import { cap } from "./simple";
 export { whenOf };
 
 /**
@@ -260,12 +261,27 @@ export function turned(t: Table, id: string, said: Said[], all: Sentence[] = [])
   };
   t.turnedInto = id;
   // A cell with nothing in it leaves a hole in its line. The reader is told which.
-  const holes = few
-      ? col.flatMap((q) => {
-          const gone = live.filter((i) => !has(q.c, i));
-          return gone.length ? [`${q.w.said} is missing for ${gone.length === 1 ? `one ${t.rowName}` : `${inWords(gone.length)} ${many(t.rowName)}`}.`] : [];
-        })
-      : [],
+  const lost = few ? col.flatMap((q) => live.filter((i) => !has(q.c, i)).map((i) => ({ i, k: q, low: bound(q.c.raw[i] ?? "") }))) : [],
+    gaps2 = new Set(lost.map((q) => q.k)).size,
+    who = [...new Set(lost.map((q) => q.i))],
+    low = lost[0]?.low;
+  // Six months with a hole in each are one thing to say, and "<0.1" was read, though it can't be placed.
+  const summed =
+    gaps2 < 3
+      ? null
+      : low && lost.every((q) => q.low?.way === low.way && q.low.than === low.than)
+        ? `${who.length === 1 && thing ? keyOf(thing, who[0]!) : `${cap(inWords(lost.length))} readings`} read ${low.way} than ${withUnit(low.than, unit)}${who.length === 1 && thing ? ` in ${inWords(gaps2)} ${many(first.w.kind.toLowerCase())}` : ""} and ${who.length === 1 && thing ? "isn't" : "aren't"} drawn there.`
+        : who.length === 1 && thing
+          ? `${keyOf(thing, who[0]!)} has no number for ${inWords(gaps2)} ${many(first.w.kind.toLowerCase())}.`
+          : `${cap(inWords(lost.length))} readings are missing.`;
+  const holes = summed
+      ? [summed]
+      : few
+        ? col.flatMap((q) => {
+            const gone = live.filter((i) => !has(q.c, i));
+            return gone.length ? [`${q.w.said} is missing for ${gone.length === 1 ? `one ${t.rowName}` : `${inWords(gone.length)} ${many(t.rowName)}`}.`] : [];
+          })
+        : [],
     notes = t.notes.filter((n) => !holes.length || !/ has no number where the file says /.test(n));
   return {
     id,
@@ -294,6 +310,44 @@ export function alreadyTurned(t: Table): void {
     V = own.filter((c) => c.type === "number"),
     T = own.filter((c) => c.type === "group" && c.levels && !c.ordered),
     W = own.filter((c) => c.type === "group" && c.levels && c.ordered && !!timesIn(c.raw, (q) => !q.trim()));
+  // Years down the side come as dates or whole numbers: two clubs over five years are two lines.
+  const Y = own.find(
+      (c) =>
+        c.num &&
+        !c.unit &&
+        (c.type === "date"
+          ? c.grain === "year" || c.grain === "month"
+          : (c.type === "number" || c.type === "order") &&
+            /^(?:year|month|week|day|term|round|visit|stage|session|wave)s?(?: (?:no\.?|number))?$/i.test(plainName(c.name))),
+    ),
+    n2 = V.filter((c) => c !== Y),
+    g = T[0];
+  if (
+    Y &&
+    own.length === 3 &&
+    n2.length === 1 &&
+    T.length === 1 &&
+    (t.n < 12 || g!.levels!.length > 2) &&
+    g!.levels!.length >= 2 &&
+    g!.levels!.length <= SMALL.lines
+  ) {
+    const rows = kept(t),
+      at2 = [...new Set(rows.map((i) => Y.num![i]!))].sort((a, b) => a - b),
+      key = new Set(rows.map((i) => `${g!.lv![i]}|${Y.num![i]}`));
+    if (at2.length >= 2 && at2.length <= 13 && key.size === rows.length && rows.length >= g!.levels!.length * 2 && rows.every((i) => has(g!, i) && has(Y, i))) {
+      const said = at2.map((v) => (Y.type === "date" ? dayText(v, Y.grain ?? "year") : String(v)));
+      Object.assign(Y, {
+        type: "order",
+        levels: said,
+        lv: Int16Array.from(Y.num!, (v) => at2.indexOf(v)),
+        num: Float64Array.from(Y.num!, (v) => (Y.type === "date" && Y.grain === "year" ? new Date(v * 864e5).getUTCFullYear() : v)),
+        grain: undefined,
+      });
+      t.turned = { thing: g!.name, when: Y.name, value: n2[0]!.name };
+      if (!t.rowSaid || t.rowName === "row") t.rowName = nounOf(plainName(g!.name).toLowerCase());
+      return;
+    }
+  }
   if (
     own.length !== 3 ||
     V.length !== 1 ||

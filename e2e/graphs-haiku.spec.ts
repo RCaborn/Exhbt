@@ -214,7 +214,14 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
       sees: [/>£448</, />£469</, /could be chance/],
       never: [/>£583</],
     },
-    "09": { origin: "ai", form: "dated", title: "5 of 9 school events bunched after the Ellery Mill fire", mark: /where they bunch/, sees: [/9 events/] },
+    // The judge of round four: the five take in the fire itself, and only four came after it. So the title says from the fire on.
+    "09": {
+      origin: "ai-repaired",
+      form: "dated",
+      title: "5 of 9 school events bunched from the Ellery Mill fire on",
+      mark: /where they bunch/,
+      sees: [/9 events/],
+    },
     "10": {
       origin: "ai-repaired",
       form: "shares",
