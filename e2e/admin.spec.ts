@@ -289,6 +289,8 @@ test.describe("Admin panel", () => {
     await page.request.get(`/dev/admin?seed=${stamp()}`);
     const scan = async (label: string) => {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      // Following a link, the new page's title comes a moment after its heading.
+      await expect(page).toHaveTitle(/./);
       const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
     };
