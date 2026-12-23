@@ -26,7 +26,8 @@ for (const look of LOOKS) {
     root.append(span);
     span.textContent = letters;
     const cs = getComputedStyle(span);
-    await document.fonts.load(`${cs.fontWeight} 100px ${cs.fontFamily.split(",")[0]}`, letters);
+    // Every family in the list: Night's 1 comes from a file of its own (components/portfolio/themeFonts.ts).
+    await Promise.all(cs.fontFamily.split(",").map((family) => document.fonts.load(`${cs.fontWeight} 100px ${family}`, letters)));
     await document.fonts.ready;
     const of = (s) => ((span.textContent = s), span.getBoundingClientRect().width);
     // Each letter between two others, so a space keeps its width.

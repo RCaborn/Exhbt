@@ -208,8 +208,11 @@ function say(what: string, facts: Record<string, unknown>) {
   console.log(`[leaving] ${what}: ${JSON.stringify(facts)}`);
 }
 
-/** The links inside the app a person follows out of the editor: the Add tile, a tile's own link, the header's. */
-const LINKS: { name: string; follow(page: Page): Promise<void>; lands: RegExp; path(s: Seeded): string }[] = [
+/**
+ * The links inside the app a person follows out of the editor: the Add tile, a tile's own link, the header's. `then` is where
+ * they come to rest, when the page the link opens sends them on.
+ */
+const LINKS: { name: string; follow(page: Page): Promise<void>; lands: RegExp; then?: RegExp; path(s: Seeded): string }[] = [
   { name: "the Add tile", follow: (page) => page.locator(`${READY} [data-owner] a[href="/exhbts/new"]`).first().click(), lands: /\/exhbts\/new$/, path: () => "/exhbts/new" },
   {
     name: "a tile's own link to its exhbt",
@@ -217,7 +220,7 @@ const LINKS: { name: string; follow(page: Page): Promise<void>; lands: RegExp; p
     lands: /\/exhbts\/[0-9a-f-]{36}\/edit$/,
     path: (s) => `/exhbts/${Object.values(s.ids)[0]}/edit`,
   },
-  { name: "the header's Roadmaps", follow: (page) => page.getByRole("link", { name: "Roadmaps", exact: true }).first().click(), lands: /\/roadmap$/, path: () => "/roadmap" },
+  { name: "the header's Roadmaps", follow: (page) => page.getByRole("link", { name: "Roadmaps", exact: true }).first().click(), lands: /\/roadmap$/, then: /\/roadmap\/new$/, path: () => "/roadmap" }, // no roadmap yet
 ];
 const ADD = LINKS[0]!;
 const ROADMAPS = LINKS[2]!;
@@ -241,6 +244,8 @@ test.describe("Words typed just before a link inside the app is followed", () =>
         facts.serverHasIt = await serverHasIt(page);
         await settled(saves);
         facts.saves = told(saves);
+        // An address asked for while Next is still sending them on can lose to it: in Safari a page Next couldn't fetch is opened by the browser.
+        if (link.then) await page.waitForURL(link.then, { timeout: 60_000 });
         facts.errors = errors;
         facts.stored = await storedHeadline(page);
       } finally {

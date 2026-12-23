@@ -4,6 +4,7 @@ import { filledFlow, isBlank, text, type ExhbtDoc, type Section } from "../lib/e
 import { pageItems } from "../lib/exhbt/layouts";
 import { OFFERED_FORMATS, type Format } from "../lib/exhbt/formats";
 import { startBlank } from "./add-exhbt";
+import { holdBack } from "./helpers";
 import { BEFORE_AFTER_IMAGES, beforeAfterDoc, BUILD_IMAGES, buildDoc, essayDoc, EVENT_IMAGES, eventDoc, fullDoc, GALLERY_IMAGES, galleryDoc, researchDoc } from "../lib/exhbt/sample";
 
 /*
@@ -87,15 +88,7 @@ export const textbox = (page: Page, path: string): Locator =>
  * Holds back the formatted fields' editor chunk (fields/RichEditor.tsx) until the returned function is
  * called, so the resting fields stay as they are: what a slow connection does to the first click.
  */
-export async function holdRichEditor(page: Page): Promise<() => void> {
-  let release!: () => void;
-  const held = new Promise<void>((r) => (release = r));
-  await page.route(/RichEditor/, async (route) => {
-    await held;
-    await route.continue();
-  });
-  return release;
-}
+export const holdRichEditor = (page: Page) => holdBack(page, /RichEditor/);
 
 /**
  * The path of the field that has the cursor: the closest `[data-path]` of the focused element. Check this

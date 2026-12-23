@@ -116,7 +116,9 @@ const family = (k: FontKey) => (k === "bricolage" ? "Bricolage Grotesque Variabl
 /** What a page may download: its look's faces, and the site's own two, which every page has. */
 const facesOf = (t: PortfolioTheme) => {
   const w = t.parts?.words;
-  return new Set(["bricolage" as const, "inter" as const, t.type.display, t.type.body, ...(w ? [w.axis.face, w.note.face, w.area.face, w.second] : [])].map(family));
+  const faces = new Set(["bricolage" as const, "inter" as const, t.type.display, t.type.body, ...(w ? [w.axis.face, w.note.face, w.area.face, w.second] : [])].map(family));
+  // Instrument Serif's figure 1 is a file of its own (themeFonts.ts).
+  return faces.has(family("instrument-serif")) ? faces.add("nightOne") : faces;
 };
 const loaded = (page: Page) =>
   page.evaluate(async () => {
@@ -144,6 +146,25 @@ test.describe("Each new theme's page", () => {
       }
     });
   }
+
+  test("Night's 1 comes from a face of its own, and no other letter does", async ({ page }) => {
+    await page.goto(`/p/${await seed(page, "night2")}`);
+    const root = page.locator("[data-look]").first();
+    await expect(root).toBeVisible();
+    await root.evaluate((el) => el.append(Object.assign(document.createElement("p"), { id: "ones", className: "pf-display", textContent: "11% l" })));
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("DOM.enable");
+    await cdp.send("CSS.enable");
+    // How many of the five letters each downloaded file drew: the two ones, and the rest. Asked again until both have come.
+    await expect
+      .poll(async () => {
+        const { root: doc } = await cdp.send("DOM.getDocument");
+        const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: doc.nodeId, selector: "#ones" });
+        const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+        return fonts.map((f) => (f.isCustomFont ? f.glyphCount : `${f.glyphCount} in ${f.familyName}`)).sort();
+      })
+      .toEqual([2, 3]);
+  });
 
   test("Exhbt's marks are firmer for a reader who asks for more contrast, and an earlier look asks for no new face", async ({ page }) => {
     const username = await seed(page, "exhbt2");

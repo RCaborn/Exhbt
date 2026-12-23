@@ -20,6 +20,8 @@ import { readFileSync, writeFileSync } from "node:fs";
  * punctuation in between) with only the kerning kept:
  *     newsreader wght 500 opsz 72, nunito wght 800, mona-sans wght 640 wdth 84 and wght 850 wdth 75,
  *     instrument-serif 400, ibm-plex-sans 600, jetbrains-mono wght 700
+ * Instrument Serif's own 1 looks like its l. In that file it is Libre Caslon Condensed's, at 95% of its size, as on Night's
+ * pages (components/portfolio/themeFonts.ts; licence in components/portfolio/fonts/).
  *
  * Run from the repo root: node scripts/og-fonts.mjs
  */
