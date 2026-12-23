@@ -26,6 +26,11 @@ import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChange
 export const SURE = 2;
 /** The search gives up after this long, in milliseconds. */
 export const MOST_MS = 800;
+/**
+ * The same in rows looked at, for a server whose clock stands still while code runs. The least is always done, whatever the
+ * clock says, so a busy moment can't lose what a quiet one finds: every match in the tests is made in a quarter of it.
+ */
+export const WORK = { least: 4e6, most: 40e6 };
 
 type Want = { v: number; /** Half a step of its last place. */ tol: number; w: number; /** The most a number with this many figures can be worth. */ cap: number; bound?: string };
 type Base = { N: number; sd: number; rms: number; step: number; lo: number; hi: number };
@@ -42,7 +47,7 @@ type Pair = { a: Num; b: Num; w: number; said: number };
 type Frame = { t: Table; own: boolean; w: number; sorters: Sorter[]; nums: Num[]; yes: Yes[]; pairs: Pair[]; cuts: Cut[]; base: Map<Col, Base>; /** Each column's rows from least to most. */ order: Map<Col, Int32Array> };
 type Plan = { f: Frame; r: Axis; c: Axis; /** Its share of the whole, before the measure. */ w: number };
 export type Found = Behind & { /** How far the words agree, 0 to 1. */ named: number; /** What the way costs and what the numbers are worth, in powers of ten. */ cost: number; worth: number; /** The same for the parts of a whole alone: group sizes bear out the groups, never the answer that was counted. */ parts?: number; readings: number; from: string };
-export type Hunt = { best: Found | null; /** Every way that gave the numbers back, sure or not, best first. */ all: Found[]; tried: number; ms: number; stopped: boolean };
+export type Hunt = { best: Found | null; /** Every way that gave the numbers back, sure or not, best first. */ all: Found[]; tried: number; /** Rows looked at, over and over: how much was done, whatever the machine. */ work: number; ms: number; stopped: boolean };
 
 const log = Math.log10, now = () => (typeof performance === "undefined" ? Date.now() : performance.now());
 function wantOf(c: Cell | null | undefined): Want | null {
@@ -253,8 +258,8 @@ const SCALES: [number, number][] = [[1, 0.05], [10, 2], [0.1, 2], [100, 2], [0.0
 export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
   const given = squared(asked);
   const bare = <T extends { name: string }>(l: T[]) => { const n = l.map((q) => uncounted(q.name)); return new Set(n).size < l.length ? l : l.map((q, i) => ({ ...q, name: n[i]! })); }, copied: Copied = { ...given, rows: bare(given.rows), across: bare(given.across) };
-  const t0 = now(), done: Hunt = { best: null, all: [], tried: 0, ms: 0, stopped: false }, C = Math.max(1, copied.across.length), W = copied.rows.map((r) => Array.from({ length: C }, (_, j) => wantOf(r.cells[j]))), R = W.length, of = W.flat().filter((w) => w && !w.bound).length;
-  const late = () => (done.stopped ||= now() - t0 > most), end = () => { done.ms = now() - t0; return done; };
+  const t0 = now(), done: Hunt = { best: null, all: [], tried: 0, work: 0, ms: 0, stopped: false }, C = Math.max(1, copied.across.length), W = copied.rows.map((r) => Array.from({ length: C }, (_, j) => wantOf(r.cells[j]))), R = W.length, of = W.flat().filter((w) => w && !w.bound).length;
+  const late = () => (done.stopped ||= done.work > WORK.most || done.work > WORK.least && now() - t0 > most), end = () => { done.ms = now() - t0; return done; };
   if (of < 2 || !["dots", "pairs", "lines", "shares"].includes(copied.kind) || copied.kind === "shares" && copied.across.length !== 2 || copied.rows.some((r) => r.cells.length !== C || r.cells.some((q) => q && !(Number.isFinite(q.v) && q.dp >= 0 && q.dp <= 15)))) return end();
   const h = hintsOf(copied, material), slack = of >= 5 ? 1 : 0, shares = copied.kind === "shares" && C === 2, need = of <= 3 ? 0.5 : 1.2, top = W.flat().reduce((s, w) => s + (w && !w.bound ? w.cap : 0), 0);
   // The parts of one whole: every whole the same number, and the parts add up to it.
@@ -299,22 +304,22 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
 
   /** One way of splitting a table and one column that says which rows to use, over everything it could be measuring. */
   const look = (p: Plan, cut: Cut) => {
-    const { f, r, c } = p, t = f.t, S = cut.L + 1, Lr = r.code ? r.k : 1, Lc = c.code ? c.k : 1, K = Lr * Lc, KS = K * S, skip = r.skip ?? c.skip; let m = 0; at.fill(-1, 0, t.n);
+    const { f, r, c } = p, t = f.t, S = cut.L + 1, Lr = r.code ? r.k : 1, Lc = c.code ? c.k : 1, K = Lr * Lc, KS = K * S, skip = r.skip ?? c.skip; let m = 0; at.fill(-1, 0, t.n); done.work += 2 * t.n;
     for (let i = 0; i < t.n; i++) { if (!cut.all && !t.keep[i] || skip?.has(i)) continue; const x = r.code ? r.code[i]! : 0, y = c.code ? c.code[i]! : 0; if (x < 0 || y < 0) continue; const s = cut.lv ? cut.lv[i]! : 0, j = x * Lc + y; at[i] = j; lvl[i] = s < 0 ? cut.L : s; idx[m] = i; pos[m++] = j * S + lvl[i]!; }
     if (m < 4 || m * (r.cols ?? c.cols ?? [0]).length < (r.stats || c.stats ? 4 : of)) return;
     const own = [r.g?.col, r.col, c.g?.col, c.col, cut.col], cols = r.kind === "columns" ? r.cols! : c.kind === "columns" ? c.cols! : null, stats = r.kind === "stats" ? r.stats! : c.kind === "stats" ? c.stats! : null, down = r.kind === "columns" || r.kind === "stats";
     const Mr = r.kind === "none" ? 1 : r.k, Mc = shares ? 2 : c.kind === "none" ? 1 : c.k, cost0 = -log(p.w), lm = log(mass(p)), freed = (ft: Fit) => (r.free ? chosen(R, Lr, ft.r) : 0) + (c.free ? chosen(C, Lc, ft.c) : 0);
     /** One way's own count or sum in each bucket, from the counts by bucket and answer. */
     const take = (a: ArrayLike<number>, way: Way, Q = K) => { const out = new Float64Array(Q); for (let j = 0; j < Q; j++) { if (!way.but) { out[j] = a[j * S + way.k]!; continue; } let q = cut.gaps ? a[j * S + cut.L]! : 0; for (let l = 0; l < cut.L; l++) if (l !== way.k) q += a[j * S + l]!; out[j] = q; } return out; };
-    const tally = (x: Float64Array, hole?: Uint8Array) => { const n = new Int32Array(KS), s = new Float64Array(KS); for (let q = 0; q < m; q++) { const i = idx[q]!, v = x[i]!; if (v !== v || hole && hole[i]) continue; const j = pos[q]!; n[j]!++; s[j]! += v; } return { n, s }; };
+    const tally = (x: Float64Array, hole?: Uint8Array) => { done.work += m; const n = new Int32Array(KS), s = new Float64Array(KS); for (let q = 0; q < m; q++) { const i = idx[q]!, v = x[i]!; if (v !== v || hole && hole[i]) continue; const j = pos[q]!; n[j]!++; s[j]! += v; } return { n, s }; };
     /** The readings of one way in order, bucket by bucket: dealt out from the whole column's own order, so nothing is sorted twice. */
-    const order = (q: Col, n: Float64Array, way: Way, hole?: Uint8Array) => { const x = q.num!, all = f.order.get(q) ?? f.order.set(q, Int32Array.from({ length: t.n }, (_, i) => i).filter((i) => x[i] === x[i]).sort((a, b) => x[a]! - x[b]!)).get(q)!, off = new Int32Array(K + 1); for (let j = 0; j < K; j++) off[j + 1] = off[j]! + n[j]!; const v = new Float64Array(off[K]!), to = off.slice(), k = way.k, L = cut.L, but = !!way.but, gaps = !!cut.gaps; for (let z = 0; z < all.length; z++) { const i = all[z]!, j = at[i]!; if (j < 0 || hole && hole[i]) continue; const s = lvl[i]!; if (but ? s === k || s === L && !gaps : s !== k) continue; v[to[j]!++] = x[i]!; } return { off, v, n }; };
+    const order = (q: Col, n: Float64Array, way: Way, hole?: Uint8Array) => { done.work += 2 * t.n; const x = q.num!, all = f.order.get(q) ?? f.order.set(q, Int32Array.from({ length: t.n }, (_, i) => i).filter((i) => x[i] === x[i]).sort((a, b) => x[a]! - x[b]!)).get(q)!, off = new Int32Array(K + 1); for (let j = 0; j < K; j++) off[j + 1] = off[j]! + n[j]!; const v = new Float64Array(off[K]!), to = off.slice(), k = way.k, L = cut.L, but = !!way.but, gaps = !!cut.gaps; for (let z = 0; z < all.length; z++) { const i = all[z]!, j = at[i]!; if (j < 0 || hole && hole[i]) continue; const s = lvl[i]!; if (but ? s === k || s === L && !gaps : s !== k) continue; v[to[j]!++] = x[i]!; } return { off, v, n }; };
     const place = (o: { off: Int32Array; v: Float64Array; n: Float64Array }, s: Stat) => o.n.map( (n, j) => (!n ? NaN : s in PLACE ? quant(o.v, o.off[j]!, n, PLACE[s]!) : s === "highest" ? o.v[o.off[j]! + n - 1]! : o.v[o.off[j]!]!));
     /** Several buckets' numbers side by side, for columns or statistics as one of the axes. */
     const weave = (parts: Float64Array[]) => { const v = new Float64Array(Mr * Mc); for (let a = 0; a < parts.length; a++) for (let j = 0; j < K; j++) v[down ? a * Mc + j : j * Mc + a] = parts[a]![j]!; return v; };
 
     const test = (make: () => Float64Array, N: Float64Array, way: Way, x: { stat: Stat; y: string[]; words: number; cost: number; scales: [number, number][]; value: (l: number, m: number, k: number, w: Want) => number; key?: (l: number, m: number) => string; /** What the first of each two numbers has to pay for by itself. */ alone?: number } & Partial<Behind>) => {
-      done.tried++; const { cost, scales, value, key, alone, ...rest } = x; let G: Float64Array | null = null, least = -1;
+      done.tried++; done.work += 400; const { cost, scales, value, key, alone, ...rest } = x; let G: Float64Array | null = null, least = -1;
       if (r.free || c.free) for (let q = 0; q < N.length; q++) if (N[q]! > 0 && (least < 0 || N[q]! < N[least]!)) least = q;
       for (const [k, kc] of scales) {
         if (cost + kc > top - need) continue;
@@ -357,7 +362,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
       const zs = cols ? null : new Map<Sorter, Yes[]>(); if (zs) for (const y of f.yes) if (!own.includes(y.z.col)) (zs.get(y.z) ?? zs.set(y.z, []).get(y.z)!).push(y);
       const groups: Yes[][] = cols ? [cols.map((q) => f.yes.find((y) => y.z.col === q && /^(?:yes|y|true|1)$/i.test(y.z.levels[y.at[0]!]!))!)].filter((q) => q.every(Boolean)) : [...zs!.values()];
       for (const g of groups) {
-        const many = cols ? g : [g[0]!], T = many.map(({ z }) => { const Q = z.levels.length, a = new Int32Array(KS * Q); for (let q = 0; q < m; q++) { const l = z.lv[idx[q]!]!; if (l >= 0) a[l * KS + pos[q]!]!++; } return { a, Q }; });
+        const many = cols ? g : [g[0]!], T = many.map(({ z }) => { const Q = z.levels.length, a = new Int32Array(KS * Q); done.work += m; for (let q = 0; q < m; q++) { const l = z.lv[idx[q]!]!; if (l >= 0) a[l * KS + pos[q]!]!++; } return { a, Q }; });
         const level = (q: number, l: number, way: Way) => take(T[q]!.a.subarray(l * KS, (l + 1) * KS), way), whole = (q: number, way: Way) => { const n = new Float64Array(K); for (let l = 0; l < T[q]!.Q; l++) { const v = level(q, l, way); for (let j = 0; j < K; j++) n[j]! += v[j]!; } return n; };
         for (const { way, c0 } of ways) {
           const wholes = many.map((_, q) => whole(q, way)), N0 = wholes.reduce((a, n) => a + n.reduce((x, v) => x + v, 0), 0); if (N0 < 8) continue;
@@ -415,7 +420,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
       if (C > 1 && !c.code || c.free) continue; const spans = c.g?.col.spans?.on, t = f.t, sumW = sum(f.nums), ways = f.cuts.filter((q) => !q.all && !(q.col && (q.col === (c.g?.col ?? c.col) || q.col.name === spans || q.col.spans?.on && q.col.spans.on === c.g?.col.name))).flatMap((cut) => cut.ways.map((way) => ({ cut, way }))), T = likeness(names, ways.map(({ way }) => way.where.replace(/^.*?(?:=|<|>)\s*/, "") || "all"));
       for (const m of f.nums) {
         if (late()) return; if (m.c === (c.g?.col ?? c.col)) continue; const b = baseOf(m.c, t.keep), K = C > 1 ? c.k : 1, sums = new Map<Cut, { n: Int32Array; s: Float64Array }>();
-        const of1 = (cut: Cut) => { const old = sums.get(cut); if (old) return old; const S = cut.L + 1, n = new Int32Array(K * S), s = new Float64Array(K * S), x = m.c.num!; for (let i = 0; i < t.n; i++) { const j = c.code ? c.code[i]! : 0, v = x[i]!; if (!t.keep[i] || j < 0 || v !== v) continue; const l = cut.lv ? cut.lv[i]! : 0, at = j * S + (l < 0 ? cut.L : l); n[at]!++; s[at]! += v; } const q = { n, s }; sums.set(cut, q); return q; };
+        const of1 = (cut: Cut) => { const old = sums.get(cut); if (old) return old; done.work += 2 * t.n; const S = cut.L + 1, n = new Int32Array(K * S), s = new Float64Array(K * S), x = m.c.num!; for (let i = 0; i < t.n; i++) { const j = c.code ? c.code[i]! : 0, v = x[i]!; if (!t.keep[i] || j < 0 || v !== v) continue; const l = cut.lv ? cut.lv[i]! : 0, at = j * S + (l < 0 ? cut.L : l); n[at]!++; s[at]! += v; } const q = { n, s }; sums.set(cut, q); return q; };
         const got = ways.map(({ cut, way }) => { if (cut.col === m.c) return null; const q = of1(cut), S = cut.L + 1, one = (a: ArrayLike<number>) => Array.from({ length: K }, (_, j) => { if (!way.but) return a[j * S + way.k]!; let v = cut.gaps ? a[j * S + cut.L]! : 0; for (let l = 0; l < cut.L; l++) if (l !== way.k) v += a[j * S + l]!; return v; }); return { n: one(q.n), s: one(q.s) }; });
         for (const z of ["mean", "total"] as Stat[]) {
           done.tried++; const val = (g: { n: number[]; s: number[] }, j: number) => (z === "mean" ? g.s[j]! / g.n[j]! : g.s[j]!), price = (i: number, k: number) => -log(ways[k]!.way.w) - 1.5 * T[i]![k]!;

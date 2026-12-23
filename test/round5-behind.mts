@@ -1,4 +1,4 @@
-import { above, apart, asks, behind, hunt } from "../behind";
+import { above, apart, asks, behind, hunt, WORK } from "../behind";
 import { deep } from "../every";
 import { readAll, type Material } from "../read-all";
 import type { Copied } from "../plan";
@@ -89,6 +89,10 @@ for (const [name, make] of Object.entries(WAYS)) for (const seed of [101, 404]) 
 {
   const r = rng(77), m = await randomFile(r, 5000, 12), t = m.tables[0]!, all: number[] = []; for (const how of ["any", "range", "shuffled"] as Null[]) for (let k = 0; k < 5; k++) { const c = randomCopied(r, t, how); if (!c) continue; hunt(c, m); const u = process.cpuUsage(); hunt(c, m); const v = process.cpuUsage(u); all.push((v.user + v.system) / 1000); }
   all.sort((a, b) => a - b); console.log(`   ${t.n} rows, ${t.cols.length} columns: median ${all[all.length >> 1]!.toFixed(0)} ms, slowest ${all[all.length - 1]!.toFixed(0)} ms`); is("5,000 rows in under 400 ms", all[all.length - 1]! < 400, all.map((q) => q.toFixed(0)).join(", "));
-  const c = randomCopied(r, t, "any")!, h = hunt(c, m, 5); is("it stops when told to", h.ms < 120, `${h.ms}`);
+  // A search with much to look at: the clock ends it once the least is done, and the work itself ends it where the clock stands still.
+  let c = randomCopied(r, t, "range"); for (let k = 0; k < 60 && !(c && hunt(c, m, 1e9).work > 1.4 * WORK.least); k++) c = randomCopied(r, t, "range"); const job = 40 * t.n, was = WORK.most, h = hunt(c!, m, 0); is("no time left: it does the least and stops", h.stopped && h.work > WORK.least && h.work < WORK.least + job, `${h.work}`);
+  WORK.most = 5e6; const z = hunt(c!, m, Infinity); WORK.most = was; is("a clock that stands still: it stops at the most", z.stopped && z.work > 5e6 && z.work < 5e6 + job, `${z.work}`);
 }
+/* A busy moment can't lose a match: with no time at all, each way is found just as it is with all the time there is. */
+for (const [name, make] of Object.entries(WAYS)) { const w = make(rng(911)), m = await readAll(w.files), say = (most: number) => { const { best, stopped } = hunt(w.copied, m, most); return JSON.stringify(best && { ...best, made: 0 }) + (stopped ? " stopped" : ""); }; is(`${name}: found with no time left`, say(0) === say(1e9) && say(0).length > 40, say(0).slice(0, 200)); }
 end();
