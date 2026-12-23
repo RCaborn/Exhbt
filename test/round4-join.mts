@@ -7,14 +7,14 @@ import { readFileSync } from "node:fs";
 import { choose, readAll, settle, type Settled } from "../index";
 import { figure } from "../draw/figure";
 import { fill } from "../draw/text";
-import { RecipeSchema, type Pick as Answer } from "../recipe";
+import { RecipeSchema, type Pick } from "../recipe";
 import { end, is } from "./ok";
 
-type Case = { id: string; kind: string; report: string; files: [string, string][]; answer: Partial<Answer>; wrong: string };
+type Case = { id: string; kind: string; report: string; files: [string, string][]; answer: Partial<Pick>; wrong: string };
 const CASES = JSON.parse(readFileSync(new URL("./cases6.json", import.meta.url), "utf8")) as Case[];
 const load = async (files: [string, string][]) => settle(await readAll(files.map(([name, s]) => ({ name, bytes: new TextEncoder().encode(s) }))));
-const E: Answer = { form: "marks", table: "T1", x: "", y: [], by: "", mark: "", also: [], title: "", note: "", line: "", tested: "", names: [] };
-const draw = (m: Settled, q: Partial<Answer>) => {
+const E: Pick = { form: "marks", table: "T1", x: "", y: [], by: "", mark: "", also: [], title: "", note: "", line: "", tested: "", names: [] };
+const draw = (m: Settled, q: Partial<Pick>) => {
   const o = choose(m, { ...E, ...q }), r = o.graph?.recipe; if (r) RecipeSchema.parse(JSON.parse(JSON.stringify(r)));
   const one = (w: number) => (o.graph ? figure(o.graph, [w], { id: `j${w}` }).html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, "") : "");
   const wide = one(720), narrow = one(340), big = (h: string) => [...h.matchAll(/<text class="gx-t gx-f[^>]*>([\s\S]*?)<\/text>/g)].map((z) => z[1]!.replace(/<[^>]+>/g, ""));
@@ -42,7 +42,7 @@ for (const c of CASES) {
 }
 
 /* ---------- found by reading the pictures ---------- */
-const find = (id: string) => CASES.find((c) => c.id === id)!, see = async (id: string, more: Partial<Answer> = {}) => { const c = find(id), m = await load([...c.files, ["report.md", c.report]]); return draw(m, { ...c.answer, ...more }); };
+const find = (id: string) => CASES.find((c) => c.id === id)!, see = async (id: string, more: Partial<Pick> = {}) => { const c = find(id), m = await load([...c.files, ["report.md", c.report]]); return draw(m, { ...c.answer, ...more }); };
 { const q = await see("scooters"); is("a claimed value the title is about is a line on the graph", /Claimed range 25 km/.test(q.page), q.page.slice(0, 200)); }
 { const q = await see("glasshouse"); is("a slope of a percentage is in points", /−2\.15 points for each °C/.test(q.page) && !/2\.15%/.test(q.page), q.page.slice(0, 260)); }
 { const q = await see("bikes"); is("the hidden table calls Y and N what the picture calls them", /Rain: yes 70/.test(q.page.slice(q.page.lastIndexOf("Largest"))) , q.page.slice(-260)); }
