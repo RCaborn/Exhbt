@@ -17,6 +17,10 @@ import { readFileSync, writeFileSync } from "node:fs";
  *   package's Latin files leave out: the maths signs, arrows, small figures above and below the line, fractions and Greek.
  *   Asked of Google Fonts once, by name (css2?family=Inter:wght@600&text=...), then cut down with fontTools' subset to
  *   those signs alone, with no layout features. They must hold no digit and no Latin letter (loadFonts in lib/og/card.tsx).
+ * - The accented letters past Latin-1: lib/og/fonts/inter-letters-400.woff, -600.woff and bricolage-letters-600.woff, asked for
+ *   and cut down the same way (U+100-24F, U+1E00-1EFF, the African letters among U+253-292, and the accents U+300-331). The
+ *   renderer places no accents itself, so each of those is moved left by half an o, to sit over the letter before it, and
+ *   answers to U+E300 and on: the main files hold a few accents of their own, unmoved.
  *
  * Run from the repo root: node scripts/og-fonts.mjs
  */
@@ -29,6 +33,9 @@ export const INTER_600 = "${inter(600)}";
 export const BRICOLAGE_600 = "${b64("lib/og/fonts/bricolage-grotesque-600.woff")}";
 export const SIGNS_400 = "${b64("lib/og/fonts/inter-signs-400.woff")}";
 export const SIGNS_600 = "${b64("lib/og/fonts/inter-signs-600.woff")}";
+export const INTER_LETTERS_400 = "${b64("lib/og/fonts/inter-letters-400.woff")}";
+export const INTER_LETTERS_600 = "${b64("lib/og/fonts/inter-letters-600.woff")}";
+export const BRICOLAGE_LETTERS_600 = "${b64("lib/og/fonts/bricolage-letters-600.woff")}";
 `;
 writeFileSync("lib/og/fonts.ts", out);
 console.log("wrote lib/og/fonts.ts");
