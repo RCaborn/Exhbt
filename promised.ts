@@ -41,10 +41,4 @@ export function short(p: Copied, paper: Paper): Fault | null {
   }
   return null;
 }
-const MOVED = new RegExp(`\\b(lowered|raised|cut|reduced|increased|halved|doubled|shortened|lengthened)\\s+(?:all\\s+|both\\s+|every\\s+|each\\s+)?(?:of\\s+)?(?:the\\s+|our\\s+|my\\s+)?(?:(?:\\d{1,2}|${NUMBERS.slice(2).join("|")})\\s+)?([a-z-]+)(?=\\s*(?:$|[,.;:]|(?:in|at|by|after|over|from|and|but|to)\\b))`, "i");
-/** "Panels lowered all four rooms": the rooms are still as high, and nobody has said what came down. */
-export function unsaid(p: Copied): Fault | null {
-  const m = MOVED.exec(p.title); if (!m) return null; const rows = new Set(stems(`${p.rowIs} ${p.rowsAre}`)), what = stems(p.measure); if (!stems(m[2]!).some((w) => rows.has(w)) || stems(m[2]!).some((w) => what.includes(w)) || stems(p.title.slice(0, m.index)).some((w) => what.includes(w))) return null;
-  return { why: `it says the ${m[2]!.toLowerCase()} were ${m[1]!.toLowerCase()} and not what was`, ask: `Your title says the ${m[2]!.toLowerCase()} were ${m[1]!.toLowerCase()}. Say what was ${m[1]!.toLowerCase()} in them, in words the write-up uses.` };
-}
-export const promised = (p: Copied, paper: Paper): Fault | null => unnamed(p, paper) ?? short(p, paper) ?? unsaid(p);
+export const promised = (p: Copied, paper: Paper): Fault | null => unnamed(p, paper) ?? short(p, paper);
