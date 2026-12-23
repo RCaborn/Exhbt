@@ -28,9 +28,9 @@ export const SURE = 2;
 export const MOST_MS = 800;
 /**
  * The same in rows looked at, for a server whose clock stands still while code runs. The least is always done, whatever the
- * clock says, so a busy moment can't lose what a quiet one finds: every match in the tests is made in a quarter of it.
+ * clock says, so a busy moment can't lose what a quiet one finds: every match in the tests is made in under a third of it.
  */
-export const WORK = { least: 4e6, most: 40e6 };
+export const WORK = { least: 2e6, most: 40e6 };
 
 type Want = { v: number; /** Half a step of its last place. */ tol: number; w: number; /** The most a number with this many figures can be worth. */ cap: number; bound?: string };
 type Base = { N: number; sd: number; rms: number; step: number; lo: number; hi: number };
