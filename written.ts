@@ -72,7 +72,12 @@ export function written(raw: string, comma = false): Written[] {
     if (m[1]) text = `${m[1] === "≈" ? "~" : m[1]}${text}`;
     done = end; out.push({ v, dp, text, ...(bound ? { bound } : {}), ...(unit ? { unit } : {}), ...(shut ? { held: true } : {}), ...(spread ? { pm: Number(spread[1]) } : {}), ...(bare !== undefined ? { bare } : {}), at: from, end });
   }
-  for (const m of s.matchAll(WORDS)) { if (!m[0].trim()) continue; const v = worth(m); if (v !== null) out.push({ v, dp: 0, text: m[0].trim(), at: m.index, end: m.index + m[0].length }); }
+  for (const m of s.matchAll(WORDS)) {
+    if (!m[0].trim()) continue; const v = worth(m), before = s.slice(0, m.index), after = s.slice(m.index + m[0].length);
+    // "The new one", "no one", "one another": a word that stands for a thing.
+    if (v === 1 && (/\b(?:the|this|that)\s(?:[a-z]+\s){0,2}$/i.test(before) && /^\s+(?:is|was|has|had|did|does|with|by|that|which|we|i|he|she|they|it)\b/i.test(after) || /\b(?:the|this|that|no|any|every|each|which|another|other|new|old|good|bad|big|small|first|last|next|right|wrong|[a-z]+er|[a-z]+est)\s$/i.test(before) && !/^\s+(?:of|in|out|person|day)\b/i.test(after) || /^(?:\s*(?:$|[.,;:!?)])|\s+(?:another|or two|day\b(?! of)))/i.test(after) && /[a-z]\s$/i.test(before))) continue;
+    if (v !== null) out.push({ v, dp: 0, text: m[0].trim(), at: m.index, end: m.index + m[0].length });
+  }
   return out.sort((a, b) => a.at - b.at);
 }
 
