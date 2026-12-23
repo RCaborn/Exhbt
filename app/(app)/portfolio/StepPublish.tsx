@@ -37,8 +37,8 @@ export function StepPublish({
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const checks = [
     { done: Boolean(username), text: username ? `Your address is ${portfolioHost(username)}` : "Choose your address" },
-    { done: counts.live > 0, text: counts.live > 0 ? `${plural(counts.live, "project is", "projects are")} on your exhbt` : "Publish a project from the editor" },
-    { done: plan.isPublic, text: plan.isPublic ? `Your exhbt is public on ${plan.name}` : `Your exhbt goes public on a paid plan` },
+    { done: counts.live > 0, text: counts.live > 0 ? `${plural(counts.live, "project is", "projects are")} on your exhbt` : "Add a project and publish it" },
+    { done: plan.isPublic, text: plan.isPublic ? "Your plan puts your exhbt online" : "Your exhbt goes public on a paid plan" },
   ];
 
   return (

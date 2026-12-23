@@ -13,12 +13,15 @@ import { portfolioHost } from "@/lib/hosts";
  * (components/finish) instead, which links to the portfolio under the address and uses the same `liveBase`.
  */
 
-/** Before publishing: where the exhbt goes, at the portfolio's address (`liveBase`); with no username yet, where exhbts go once there is one. */
-export function WhereItGoes({ liveBase, hidden, className }: { liveBase: string | null; hidden: boolean; className?: string }) {
+/**
+ * Before publishing: where the exhbt goes, at the portfolio's address (`liveBase`); with no username yet, where exhbts go
+ * once there is one. `started` is false on "Add a project", where there is none yet for "this" to mean.
+ */
+export function WhereItGoes({ liveBase, hidden, started = true, className }: { liveBase: string | null; hidden: boolean; started?: boolean; className?: string }) {
   if (!liveBase) {
     return (
       <p className={className}>
-        You need a username to publish, because your projects go on your own exhbt at {portfolioHost("yourname")}.{" "}
+        You need a username to publish, because your projects go on your own exhbt at {portfolioHost("name")}.{" "}
         <Link href="/account/portfolio" className="link font-semibold text-ink">
           Choose one
         </Link>
@@ -36,7 +39,7 @@ export function WhereItGoes({ liveBase, hidden, className }: { liveBase: string 
     </p>
   ) : (
     <p className={className} data-testid="where-it-goes">
-      Publishing puts this project on your exhbt at {at}, with its own link to send with applications. Anyone can read it there, and search
+      Publishing puts {started ? "this" : "a"} project on your exhbt at {at}, with its own link to send with applications. Anyone can read it there, and search
       engines can list it unless you hide your exhbt from them.
     </p>
   );

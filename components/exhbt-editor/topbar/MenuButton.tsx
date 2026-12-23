@@ -112,7 +112,7 @@ export function MenuButton({ before }: { before?: (close: (restoreFocus?: boolea
             <ConfirmAction
               label="Unpublish"
               variant="ghost"
-              question="Take it off your exhbt?"
+              question="Take this project offline?"
               confirmLabel="Yes, unpublish"
               action={async () => {
                 // Said first: the action ends by sending the page back to itself.

@@ -42,7 +42,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.locator("#example-portfolio, [data-catalogue]")).toHaveCount(0);
     await expect(page.getByText(/EX·\d/)).toHaveCount(0);
     await expect(example.getByRole("link", { name: "Open this project" })).toHaveAttribute("href", "/demo/small-planets");
-    await expect(example.getByRole("link", { name: "How a project is put together" })).toHaveAttribute("href", "/what-is-an-exhbt");
+    await expect(example.getByRole("link", { name: "How a project is put together" })).toHaveAttribute("href", "/what-is-an-exhbt#layout");
   });
 
   test("home: an example skills chart, labelled as an example, with its data in a table", async ({ page }) => {
@@ -361,7 +361,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.locator("a.next-view")).toHaveCount(0);
 
     await unlockProjects(page, { email, name: "Amara Okafor", optIn: true });
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await page.locator("a.next-view").click();
     await expect(page.getByRole("heading", { level: 1, name: "What next" })).toBeVisible();
     await expect(page.getByText(`We’ve emailed a copy to ${email}`)).toBeVisible();
@@ -410,7 +410,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await otherPage.goto(signIn!);
     await expect(otherPage.getByRole("heading", { level: 1, name: /Your roadmap to/ })).toBeVisible();
     await otherPage.goto(`${resultUrl}?view=projects`);
-    await expect(otherPage.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(otherPage.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await other.close();
   });
 
@@ -419,7 +419,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await buildRoadmap(page);
     await waitForResult(page);
     await unlockProjects(page, { email });
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await page.reload();
     await page.reload();
     await page.goto("/dev/emails");
@@ -433,7 +433,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
       await buildRoadmap(page, { role: `Role ${i}` });
       await waitForResult(page);
       await unlockProjects(page, { email });
-      await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     }
     await buildRoadmap(page, { role: "One more" });
     await waitForResult(page);
@@ -454,7 +454,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
 
     await page.getByLabel("Name").fill("");
     await page.getByLabel(/LinkedIn/).fill("not a profile");
-    await page.getByRole("button", { name: "Show my projects" }).click();
+    await page.getByRole("button", { name: "Show my ideas" }).click();
     await expect(page.locator("#main").getByText("Enter your name.")).toBeVisible();
     await expect(page.locator("#main").getByText(/Use your LinkedIn profile address/)).toBeVisible();
     await expect(page.getByLabel(/LinkedIn/)).toHaveValue("not a profile");
@@ -462,11 +462,11 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await page.getByLabel("Name").fill("Amara Okafor");
     await page.getByLabel("Email", { exact: true }).fill(uniqueEmail("gate"));
     await page.getByLabel(/LinkedIn/).fill("linkedin.com/in/amara-okafor");
-    await page.getByRole("button", { name: "Show my projects" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await page.getByRole("button", { name: "Show my ideas" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
   });
 
-  test("the gate's one way past is Show my projects, and the address it was given is the one an idea's Email me a link sends to", async ({ page }) => {
+  test("the gate's one way past is Show my ideas, and the address it was given is the one an idea's Email me a link sends to", async ({ page }) => {
     // The gate sent uses up its address's roadmap for the month, so the CV carries this test's own address rather than
     // the shared one: a second run against the same server would otherwise be refused.
     const fromCv = uniqueEmail("cvgate");
@@ -502,8 +502,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
 
     // The email read from the CV goes across, and the way back is the ideas.
     await expect(page.getByLabel("Email", { exact: true })).toHaveValue(fromCv);
-    await page.getByRole("button", { name: "Show my projects" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await page.getByRole("button", { name: "Show my ideas" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     const first = await ideaLink();
     expect(first).toEqual({ email: fromCv, next: chosenNext(first.idea, { roadmapId: roadmapPath.split("/").pop()! }), idea: first.idea });
 
@@ -516,8 +516,8 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await hydrated();
     const typed = uniqueEmail("signup");
     await page.getByLabel("Email", { exact: true }).fill(typed);
-    await page.getByRole("button", { name: "Show my projects" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await page.getByRole("button", { name: "Show my ideas" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     const second = await ideaLink();
     expect(second).toEqual({ email: typed, next: chosenNext(second.idea, { roadmapId: secondPath.split("/").pop()! }), idea: second.idea });
   });

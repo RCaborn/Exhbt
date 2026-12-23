@@ -110,7 +110,7 @@ test("Home: a note beside both sets of ticks, in every look, and on every pictur
     await hero.getByRole("radio", { name: theme.name, exact: true }).locator("xpath=ancestor::label").click();
     await expect(hero.locator("[data-portfolio-home]")).toHaveAttribute("data-theme", theme.id);
     await expectTickNotes(page, [EXHBT, HOME]);
-    await expect(hero.locator("figure > figcaption.sr-only")).toHaveText(`The home page of Alex McNeil's exhbt, in the ${theme.name} look: the name and headline, then the best piece of work. ${APPROVED.portfolioLabel}`);
+    await expect(hero.locator("figure > figcaption.sr-only")).toHaveText(`Alex McNeil's home page, in the ${theme.name} look: the name and headline, then the best piece of work. ${APPROVED.portfolioLabel}`);
   }
 });
 

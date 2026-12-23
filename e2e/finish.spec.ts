@@ -95,7 +95,7 @@ test.describe("a publish on a plan with an address", () => {
   test("a quiet link to the portfolio under the address: a link, not a button", async ({ page }) => {
     const { finish } = await show(page, "live");
     const line = finish.locator("[data-finish-portfolio]");
-    await expect(line).toHaveText(`It's on your exhbt: ${portfolioHost("amara")}`);
+    await expect(line).toHaveText(`Your exhbt: ${portfolioHost("amara")}`);
     const link = line.getByRole("link", { name: portfolioHost("amara"), exact: true });
     await expect(link).toHaveAttribute("href", `https://${portfolioHost("amara")}`);
     // Not a second button: Copy link stays the only primary, and the link is not drawn as an Astryx button.
@@ -308,7 +308,7 @@ test.describe("on Free", () => {
     await expect(finish.getByRole("link", { name: /upgrade|pricing|plans/i })).toHaveCount(1);
     const back = finish.getByRole("link", { name: "Back to your exhbt" });
     await expect(back).toHaveAttribute("data-variant", "secondary");
-    await expect(finish.getByText(`${PLAN_NAMES.premium} puts it online at your address, like ${portfolioHost("yourname")}`)).toBeVisible();
+    await expect(finish.getByText(`${PLAN_NAMES.premium} puts it online at your address, like ${portfolioHost("name")}`)).toBeVisible();
   });
 
   test("Escape closes it and focus goes back", async ({ page }) => {
@@ -427,7 +427,7 @@ test.describe("in the exhbt editor", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(href, page.url()).href);
     await expect(finish.getByRole("link", { name: "Add your next project" })).toHaveAttribute("href", "/exhbts/new");
     // The way to the portfolio is the base "See your portfolio" uses: /p/<name> in development, name.exhbt.co.uk live.
-    await expect(finish.locator("[data-finish-portfolio]")).toHaveText(`It's on your exhbt: ${portfolioAddress(`/p/${user}`)}`);
+    await expect(finish.locator("[data-finish-portfolio]")).toHaveText(`Your exhbt: ${portfolioAddress(`/p/${user}`)}`);
     await expect(finish.locator("[data-finish-portfolio]").getByRole("link")).toHaveAttribute("href", `/p/${user}`);
     // The finish sits over the page: the sheet it is drawn in is not shown under it.
     await expect(sheet(page).locator(".xe-sheet-head")).toBeHidden();

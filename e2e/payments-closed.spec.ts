@@ -241,7 +241,7 @@ test.describe("the exhbt editor", () => {
     // full, each idea's line says how to make room, as the list and the chooser do, with no plans to see and no move up.
     const n = ENTITLEMENTS.free.exhbts;
     await page.goto(`${roadmap}?view=projects`);
-    await expect(page.getByRole("heading", { level: 1, name: /^(Projects to close your gaps|Your plan)$/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /^(Ideas to close your gaps|Your plan)$/ })).toBeVisible();
     const main = page.locator("#main");
     const line = main.getByText(`Your plan holds ${n} ${n === 1 ? "project" : "projects"}. Delete ${n === 1 ? "it" : "one"} to start another.`, { exact: true });
     await expect(line.first()).toBeVisible();
@@ -357,8 +357,8 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
     await expect(strip).toContainText(`On ${PLAN_NAMES.free} only you can see it.`);
     await expect(strip).not.toContainText("employers will see");
     await strip.getByRole("button", { name: "Skip to your first project" }).click();
-    await expect(strip).toContainText("It sits on your exhbt as a draft that only you can see.");
-    await expect(strip).not.toContainText("link of its own");
+    await expect(strip).toContainText("It stays a draft that only you can see.");
+    await expect(strip).not.toContainText("link to send");
     // The loading view, drawn on the server, has the same words, so nothing changes as the editor arrives.
     const html = await (await page.request.get("/portfolio")).text();
     expect(html).toContain("only you can see it");

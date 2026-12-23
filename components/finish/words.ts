@@ -42,10 +42,10 @@ export type LiveFinish = {
   /** The one next step. */
   next: { label: string; href: string };
   /**
-   * The person's portfolio, for the quiet link under the address: its home page (`href`, which PublishSheet takes from
-   * `liveBase`, as "See your portfolio" does) and whether this exhbt is listed on it (false for one hidden from the home page).
+   * The person's portfolio, for the quiet link under the address: its home page, which PublishSheet takes from `liveBase`,
+   * as "See your exhbt" does. Whether this one is listed there is in the first line (liveHeadline).
    */
-  portfolio: { href: string; listed: boolean };
+  portfolio: { href: string };
 };
 
 /** On Free an exhbt can't go out: it is saved as a draft only its owner can see. */
@@ -96,7 +96,7 @@ export function freeFinish({
   return {
     kind: "free",
     plan,
-    exampleHost: portfolioHost("yourname"),
+    exampleHost: portfolioHost("name"),
     upgrade: paymentsOpen ? { label: `Upgrade to ${plan}${price ? ` (${price})` : ""}`, href: upgradeHref } : null,
     portfolioHref,
     page,

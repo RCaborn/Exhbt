@@ -203,7 +203,7 @@ test.describe("Billing (Phase 2)", () => {
     await signIn(page, "billing-online@example.com");
     await expect(page.getByRole("heading", { level: 2, name: "Put your exhbt online" })).toBeVisible();
     const preview = page.getByTestId("portfolio-preview");
-    await expect(preview).toContainText("your-name.exhbt.co.uk");
+    await expect(preview.getByText("name.exhbt.co.uk", { exact: true })).toBeVisible();
     // It comes before "Your plan".
     const headings = await page.getByRole("heading", { level: 2 }).allInnerTexts();
     expect(headings[0]).toBe("Put your exhbt online");

@@ -67,9 +67,10 @@ export function teamInviteEmail(o: Common & { ownerName: string; title: string; 
  */
 export function joinRequestEmail(o: Common & { requesterName: string; requesterEmail: string; role: string | null; title: string; reviewUrl: string }): Mail {
   const project = titled(o.title);
+  const yours = o.title.trim() ? `your project ${project}` : "your untitled project";
   const subject = `${o.requesterName} asked to join ${project}`;
   const paragraphs = [
-    `${o.requesterName} (${o.requesterEmail}) uploaded a file that's also on your project ${project}, and says you worked on it together.${o.role ? ` Their part: “${o.role}”.` : ""}`,
+    `${o.requesterName} (${o.requesterEmail}) uploaded a file that's also on ${yours}, and says you worked on it together.${o.role ? ` Their part: “${o.role}”.` : ""}`,
     "If that's right, add them as a teammate. If not, decline. Nothing changes on your project, and they won't find out who you are.",
   ];
   const note = "Files are matched only when they're identical. Group projects often share files, so a match on its own isn't a problem.";

@@ -69,7 +69,7 @@ export async function unlockProjects(page: Page, opts: { email: string; name?: s
   if (opts.linkedin) await page.getByLabel(/LinkedIn/).fill(opts.linkedin);
   if (opts.optIn) await page.getByLabel("Email me about new features.").check();
   await opts.beforeSubmit?.();
-  await page.getByRole("button", { name: "Show my projects" }).click();
+  await page.getByRole("button", { name: "Show my ideas" }).click();
 }
 
 /** Waits for generation to finish and the overview to show. */

@@ -19,7 +19,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     a: "The student. They write and edit their own projects, they choose which ones to publish, and they can unpublish one at any time.",
   },
   {
-    q: "Can a student keep their site out of search results?",
+    q: "Can a student keep their exhbt out of search results?",
     a: "Yes. A setting in their exhbt asks search engines not to list it. Anyone who has the link can still open the page, so students send it to the people they choose.",
   },
   {
@@ -95,7 +95,7 @@ function Sections() {
         <h2 id="exhbts" className="display-2">Projects an employer can check</h2>
         <div className={BODY}>
           <p>
-            Each project is a short write-up: the question, the method, what was found, a key-result chart when the
+            Each project is a short write-up: the question, the method, what was found, a key graph when the
             project has numbers, and the work itself when the student attaches it. It shows that the
             student confirmed it is accurate and their own, and whether the work is attached.
           </p>
@@ -105,7 +105,7 @@ function Sections() {
             on a CV or in an application.
           </p>
           <p>
-            <Link href="/what-is-an-exhbt" className="link">See what an exhbt looks like</Link>
+            <Link href="/demo" className="link">See what an exhbt looks like</Link>
           </p>
         </div>
         <div className="mt-10 max-w-3xl">

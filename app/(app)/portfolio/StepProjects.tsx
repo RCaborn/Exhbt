@@ -76,7 +76,7 @@ function SortableRow({ id, label, reduced, children }: { id: string; label: stri
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id,
     transition: reduced ? null : { duration: MOVE_MS, easing: EASE },
-    attributes: { roleDescription: "draggable tile" },
+    attributes: { roleDescription: "draggable project" },
   });
   const handle = (
     <button
@@ -274,11 +274,11 @@ export function StepProjects({
             onDragCancel={() => setActiveId(null)}
             accessibility={{
               announcements,
-              screenReaderInstructions: { draggable: "To pick up a tile, press Space. Use the arrow keys to move it, then press Space to drop it. Press Escape to cancel." },
+              screenReaderInstructions: { draggable: "To pick up a project, press Space. Use the arrow keys to move it, then press Space to drop it. Press Escape to cancel." },
             }}
           >
             <SortableContext items={listKeys} strategy={verticalListSortingStrategy}>
-              <ul className="mt-4 space-y-2" aria-label="Tiles on your exhbt, in order" data-testid="tile-list">
+              <ul className="mt-4 space-y-2" aria-label="Projects on your exhbt, in order" data-testid="tile-list">
                 {featured && <li data-row={featured}>{row(featured, null)}</li>}
                 {listKeys.map((key) => (
                   <SortableRow key={key} id={key} label={labelOf(key)} reduced={reduced}>

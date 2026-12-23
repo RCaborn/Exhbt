@@ -90,7 +90,7 @@ function CardBody() {
       <div className="xe-card-preview">
         <p className="label">This project’s card</p>
         <div className="xe-card-tile" inert>
-          <ExhbtTile exhbt={tileFromDoc({ ...doc, title: doc.title.trim() || "Untitled project" })} href="#" position={1} headingLevel="h3" />
+          <ExhbtTile exhbt={tileFromDoc({ ...doc, title: doc.title.trim() || "Untitled project" })} href="#" headingLevel="h3" />
         </div>
         {summary && (
           <p data-testid="tile-summary" className="mt-2 text-[0.9375rem] leading-relaxed text-graphite">
