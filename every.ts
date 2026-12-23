@@ -250,6 +250,9 @@ function drawn(a: Ask, q: Built, misses: Miss[]): Checked | string {
     const value = share ? round((100 * cell.v) / whole!, 1) : cell.v, text = share ? `${plainNumber(value, 1)}%` : written(cell, f.kind === "count" ? undefined : a.unit); if (had) return Object.assign(had, { value, text, n: f.n });
     const x: F = { id: "", kind: f.kind, table: id, cols: [...new Set(f.cols)], ...(f.conds.length ? { where: whereOf(f.conds) } : {}), conds: f.conds, value, text, ...(whole !== undefined ? { of: whole } : f.kind === "share" ? { of: f.n } : {}), from: "all", n: f.n, ...(a.unit && !share && f.kind !== "count" ? { unit: a.unit } : {}), meets: [], pull: 1, words: [low(a.Y), ...f.conds.map((z) => z.value)].join(", ") }; fs.push(x); return x;
   });
+  // Where the words speak in percentages of the counts, the picture prints them too, and to the same places.
+  const rate = q.v.form === "shares" && c.kind === "shares" ? rates(c) : null, shares = !rate ? [] : q.facts.map((f, k): F => {
+    const cell = c.rows[f.i]!.cells, v = (100 * cell[0]!.v) / cell[1]!.v, x = mine[k]!.kind === "share" ? mine[k]! : fs.find((z) => z.kind === "share" && z.cols[0] === f.cols[0] && key(z.conds) === key(f.conds)) ?? { ...mine[k]!, id: "", kind: "share" as const, value: round(v, 1), of: cell[1]!.v }; if (!fs.includes(x)) fs.push(x); x.text = `${plainNumber(v, rate.dp)}%`; return x; });
   const aside: F | undefined = q.aside && { id: "", table: id, from: "all", meets: [], pull: 0.2, kind: "count", cols: q.v.stage ? [q.v.stage] : [], conds: q.aside.conds, where: whereOf(q.aside.conds), value: q.aside.n, text: plainNumber(q.aside.n, 0), n: q.aside.n, words: "in one of the rows only" }; if (aside) fs.push(aside);
   // Measured twice, the size of the finding is the average of each one's own difference.
   const gap = q.guide?.kind === "same" ? apartBy(a, q, mine, fs) : undefined;
@@ -258,7 +261,8 @@ function drawn(a: Ask, q: Built, misses: Miss[]): Checked | string {
   // What is picked out: the note's own number, or the one row the finding is about.
   const row = (n: string) => c.rows.findIndex((r) => r.name.toLowerCase() === n.trim().toLowerCase()), over = (n?: string) => (n ? c.across.findIndex((x) => x.name.toLowerCase() === n.trim().toLowerCase()) : -1), last = c.kind === "shares" ? 0 : a.names - 1, spreads = q.v.form === "spreads";
   const on = c.note ? row(c.note.on) : -1, at = over(c.note?.at), noted = on >= 0 ? cell(on, at >= 0 ? at : last) : undefined, one = c.strong.length === 1 ? row(c.strong[0]!) : -1, main = one >= 0 ? cell(one, last) : undefined, two = q.v.form === "marks" && mine.length === 2 ? fs.find((f) => f.kind === "diff" && f.parts?.every((p) => mine.includes(p))) : undefined;
-  const end = spreads ? endOf(mine, c, row) : undefined, about = end ?? gap ?? noted ?? main ?? two ?? mine.at(-1)!, slots = (t: string) => slotted(t, mine, a.unit);
+  const end = spreads ? endOf(mine, c, row) : undefined, about = end ?? gap ?? noted ?? main ?? two ?? mine.at(-1)!;
+  const slots = (t: string) => slotted((rate?.at ?? []).reduce((w, [say, i]) => w.replace(new RegExp(`(?<![\\d.,])${say.replace(".", "\\.")}`), `{${shares[q.facts.findIndex((f) => f.i === i)]!.id}}`), t), mine, a.unit);
   const pick: Pick = { form: q.v.form, table: id, x: q.v.x ?? "", y: q.v.y, by: q.v.by ?? "", mark: "", also: [], title: slots(c.title), note: c.note ? slots(c.note.text) : "", tested: c.tested ?? "", line: "", names: [] }, from = misses.length;
   const o = finish(S, pick, { ...q.v, mark: about }, about, undefined, [], misses, []), g = o.graph; if (!g) return "the checks left nothing to draw";
   const r = g.recipe; if (r.form !== q.v.form || r.small || r.x !== q.v.x || r.by !== q.v.by || r.y.join("|") !== q.v.y.join("|")) return `asked for ${q.v.form} and got ${r.small ?? r.form}`;
@@ -296,6 +300,12 @@ function drawn(a: Ask, q: Built, misses: Miss[]): Checked | string {
 function hidden(a: Ask, q: Built): string[] {
   if (q.v.form !== "time" && q.guide?.kind !== "same") return []; const [x, y] = [q.v.x, q.v.y[0]].map((n) => q.t.cols.find((c) => c.name === n)?.num); if (!x || !y) return [];
   const spots = new Set(Array.from(x, (v, i) => `${v}|${y[i]}`)).size, n = q.t.n - spots; return n ? [`${plainNumber(n, 0)} ${n === 1 ? `${a.row} stands` : `${many(a.row)} stand`} on another's dot.`] : [];
+}
+/** Percentages in the words that are the copied counts' own shares: "from 24% to 67%" over 11 of 45 and 14 of 21. Which rows they are, and the decimals they are given to. */
+function rates(c: Copied): { dp: number; at: [string, number][] } | null {
+  const at: [string, number, number][] = []; for (const [all, t] of `${c.title} ; ${c.note?.text ?? ""}`.matchAll(/(?<![\d.,])(\d{1,3}(?:\.\d+)?)\s?(?:%|per ?cent\b)/gi)) {
+    const d = t!.split(".")[1]?.length ?? 0, own = c.rows.flatMap((r, i) => (r.cells[0] && r.cells[1]?.v && plainNumber((100 * r.cells[0].v) / r.cells[1].v, d) === t ? [i] : [])); if (own.length === 1) at.push([all, own[0]!, d]); }
+  return at.length ? { dp: at[0]![2], at: at.filter((x) => x[2] === at[0]![2]).map(([t, i]) => [t, i]) } : null;
 }
 /** The average of each one's own difference, first less second. */
 function apartBy(a: Ask, q: Built, mine: F[], fs: F[]): F { const [y, x] = [q.v.y[0]!, q.v.x!], dp = dpOf(a.c), v = q.t.cols[0]!.num!.map((n, i) => n - q.t.cols[1]!.num![i]!).reduce((p, n) => p + n, 0) / q.t.n, f: F = { id: "", kind: "diff", table: q.t.id, cols: [y, x], conds: [], value: round(v, dp + 1), text: withUnit(plainNumber(Math.abs(round(v, dp + 1)), dp + 1), a.unit), ...(a.unit ? { unit: a.unit } : {}), parts: [mine[0]!, mine[1]!], from: "all", n: q.t.n, meets: [], pull: 0.5, words: "the average difference" }; fs.push(f); return f; }
