@@ -25,6 +25,8 @@ export type Col = {
   spans?: { on: string; where: string[] };
   /** A made column that joins another's levels: the other's name. */
   from?: string;
+  /** A made column for the search alone, one of several readings of the write-up's names: how likely this one is beside the others. */
+  odds?: number;
   /** A made yes/no column: the column and the value it tests. */
   tests?: { on: string; is: string; not: boolean };
 };

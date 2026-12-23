@@ -187,7 +187,7 @@ export function dateShow(v: readonly (number | null)[]): DateShow {
   }
   return show;
 }
-export const day = (d: number) => new Date(Math.round(d * 864e5));
+export const day = (d: number) => new Date(Math.round(d * 86400) * 1e3);
 export function date(d: number, show: DateShow): string {
   const t = day(d), y = t.getUTCFullYear(), m = t.getUTCMonth();
   if (show === "year") return String(y);

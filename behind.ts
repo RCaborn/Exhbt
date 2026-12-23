@@ -6,7 +6,7 @@ import { cutsIn, saysOut, type Sentence } from "./text";
 import { book, squash } from "./num";
 import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, uncounted, unnumbered, wordsOf, type Stretch } from "./likeness";
 import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
-import { clockIn, clockSaid, clockTables, clockWant, timeIn } from "./times";
+import { clockIn, clockSaid, clockTables, clockWant, stretchedTimes, timeIn } from "./times";
 import type { Clock } from "./written";
 
 /**
@@ -108,7 +108,7 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
   // Lengths of time typed as "13:08" are numbers here, and each of several timings side by side a row of its own.
   const times = h.clock ? clockTables(m, h.clock, c, stacked) : null, plain = m.tables.filter((t) => t.n >= 4 && !t.summary && t.id !== m.events && t.id !== m.refs), usable = times ? [...plain.filter((t) => !times.wide.some((q) => q.id === t.id)), ...times.wide.filter((t) => t.n >= 4)] : plain, out: { t: Table; own: boolean; w: number }[] = [], names = [c.rows.map((r) => r.name), c.across.map((a) => a.name)], shares = c.kind === "shares";
   const more = (t: Table, w: number, own: boolean) => {
-    const extra: Col[] = []; for (const q of [...lettered(t), ...banded(t), ...names.flatMap((n) => gathered(t, n)), ...(h.share ? agreed(t) : []), ...names.flatMap((n) => cycled(t, n, `${c.acrossName ?? ""} ${c.measure} ${c.title}`, m.sentences)), ...(h.change ? sideChanges(t, m.pairs.get(t.id.split("+")[0]!) ?? []) : [])]) if (![...t.cols, ...extra].some((o) => o.name.toLowerCase() === q.name.toLowerCase())) extra.push(q);
+    const extra: Col[] = []; for (const q of [...lettered(t), ...banded(t), ...names.flatMap((n) => gathered(t, n)), ...(h.share ? agreed(t) : []), ...names.flatMap((n) => cycled(t, n, `${c.acrossName ?? ""} ${c.measure} ${c.title}`, m.sentences)), ...(h.change ? sideChanges(t, m.pairs.get(t.id.split("+")[0]!) ?? []) : []), ...names.flatMap((n) => stretchedTimes(t, n, `${c.acrossName ?? ""} ${c.rowIs ?? ""} ${c.measure} ${c.title}`, m.sentences))]) if (![...t.cols, ...extra].some((o) => o.name.toLowerCase() === q.name.toLowerCase())) extra.push(q);
     out.push({ t: extra.length ? { ...t, cols: [...t.cols, ...extra] } : t, own: own && !extra.length && !times?.wide.includes(t), w });
   };
   const stacks = stacked(usable); for (const t of usable) more(t, t.made && !t.turned ? 0.3 : t.from.kind === "doc-table" ? 0.3 : 1, true); for (const t of stacks) more(t, 1, false); for (const t of times?.long ?? []) more(t, t.from.kind === "doc-table" ? 0.3 : 1, false);
@@ -119,7 +119,7 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
       const turned = CHANGE.test(c.measure) && h.change ? (q.made && /\bchange\b|\bminus\b/.test(q.name) ? 0.3 : CHANGE.test(q.name) ? 0 : -0.15) : 0, words = Math.max(about(h.measure, q.name), about(c.rowIs, q.name) * 0.5) + turned, u = inUnit(q.unit ?? (h.clock && timeIn(q.name)), h.unit), unit = u === null ? 0 : u === 0 ? (h.share ? -0.2 : -0.7) : 0.35;
       return { c: q, w: 10 ** (2 * Math.max(-0.7, Math.min(1.35, words + unit))) * (counted(q) ? 0.02 : q.type === "order" ? 0.2 : 1), words, unit: u };
     });
-    const yes = h.share ? sorters.filter((s) => s.levels.length <= 12 && s.col.type !== "other").flatMap((z) => yesOf(z, h)) : [], pairs: Pair[] = [], counts = nums.filter((q) => q.c.type === "number" && !q.c.made && (!shares || q.c.dp === 0));
+    const yes = h.share ? sorters.filter((s) => s.levels.length <= 12 && s.col.type !== "other" && !s.col.odds).flatMap((z) => yesOf(z, h)) : [], pairs: Pair[] = [], counts = nums.filter((q) => q.c.type === "number" && !q.c.made && (!shares || q.c.dp === 0));
     if ((shares || h.rate || h.share || h.said === "rate") && counts.length > 1 && counts.length <= 24) for (const a of counts) for (const b of counts) if (a !== b) { const sa = about(shares ? c.across[0]!.name : h.measure, a.c.name), sb = about(shares ? c.across[1]!.name : h.measure, b.c.name); pairs.push({ a, b, w: 10 ** (sa + sb), said: Math.max(sa, sb) }); }
     const f: Frame = { t, own, w, sorters, nums, yes, pairs, cuts: [], base: new Map(), order: new Map() }; f.cuts = cutsOf(f, h, m.sentences); return f;
   });
@@ -139,7 +139,7 @@ function cutsOf(f: Frame, h: Hints, all: Sentence[]): Cut[] {
   const H = wordsOf(h.words), sort: [Way, "told" | "less" | "cut" | "other"][] = [], where = (c: Col, op: string, v: string | number) => `${c.name} ${op} ${v}`;
   const put = (c: Cut) => { if (c.ways.length) out.push(c); };
   for (const s of f.sorters) {
-    const q = s.col, L = s.levels.length; if (L > 60) continue; const n = new Int32Array(L); for (let i = 0; i < t.n; i++) if (t.keep[i] && s.lv[i]! >= 0) n[s.lv[i]!]!++;
+    const q = s.col, L = s.levels.length; if (L > 60 || q.odds) continue; const n = new Int32Array(L); for (let i = 0; i < t.n; i++) if (t.keep[i] && s.lv[i]! >= 0) n[s.lv[i]!]!++;
     const name = wordsOf(q.name), sayCol = name.words.some((w) => w.length > 2 && H.words.includes(w)), text = q.type === "other" || q.type === "label", cut: Cut = { col: q, lv: s.lv, L, ways: [], gaps: text };
     s.levels.forEach((l, k) => {
       const v = s.nums ? quoted(q, s.nums[k]!) : l, W = wordsOf(l), says = s.nums ? sayCol && H.nums.includes(s.nums[k]!) : W.words.length > 0 && W.words.every((w) => w.length > 1 && H.words.includes(w)) && W.nums.every((x) => H.nums.includes(x));
@@ -176,10 +176,10 @@ function axesOf(f: Frame, names: string[], what: string, unit: string | undefine
   const k = names.length, t = f.t, out: Axis[] = []; if (k < 2) return [NONE];
   const st = stretches(names), stats = statsOf(names); if (stats) return [{ kind: "stats", w: 100, named: 1, k, stats }];
   for (const g of f.sorters) {
-    const L = g.levels.length; if (L < k || g.col.type === "other") continue; const col = about(what, g.col.name), n = named(names, g.levels, g.col.name);
-    if (n && n.score >= 0.5) { const to = new Int32Array(L).fill(-1); n.at.forEach((l, i) => (to[l] = i)); const code = new Int32Array(t.n); for (let i = 0; i < t.n; i++) code[i] = g.lv[i]! < 0 ? -1 : to[g.lv[i]!]!; out.push({ kind: "levels", w: 100 ** n.score * (1 + col), named: n.score, k, code, g, at: n.at }); }
+    const L = g.levels.length; if (L < k || g.col.type === "other") continue; const col = about(what, g.col.name), n = named(names, g.levels, g.col.name), odds = g.col.odds ?? 1;
+    if (n && n.score >= 0.5) { const to = new Int32Array(L).fill(-1); n.at.forEach((l, i) => (to[l] = i)); const code = new Int32Array(t.n); for (let i = 0; i < t.n; i++) code[i] = g.lv[i]! < 0 ? -1 : to[g.lv[i]!]!; out.push({ kind: "levels", w: 100 ** n.score * (1 + col) * odds, named: n.score, k, code, g, at: n.at }); }
     // Codes, or words of the file's own: the numbers will have to say which is which.
-    else if (L <= 12 && !st) out.push({ kind: "levels", w: (1 + 30 * col ** 2) * (L <= 8 ? 1 : 0.4) * (g.col.made && !/set$/.test(g.col.name) ? 0.5 : 1), named: col >= 0.6 ? 0.5 : 0, k: L, code: Int32Array.from(g.lv as ArrayLike<number>), free: true, g });
+    else if (L <= 12 && !st && !g.col.odds) out.push({ kind: "levels", w: (1 + 30 * col ** 2) * (L <= 8 ? 1 : 0.4) * (g.col.made && !/set$/.test(g.col.name) ? 0.5 : 1), named: col >= 0.6 ? 0.5 : 0, k: L, code: Int32Array.from(g.lv as ArrayLike<number>), free: true, g });
   }
   // Stretches of a number column: every one of them must hold something.
   const cut = (q: Col, at: Stretch[], ends: "said" | "lower" | "upper", w: number) => {
