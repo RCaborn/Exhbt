@@ -1,6 +1,6 @@
 import { again5 } from "./again5";
 import { above, asks, behind } from "./behind";
-import { byCode } from "./check";
+import { byCode, TITLE_ASK } from "./check";
 import { copied, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
 import { fill } from "./draw/text";
@@ -125,6 +125,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     ...(b?.miss ? [{ at: where(p.rows[b.miss.row]!.name, p.across.length > 1 ? p.across[b.miss.col]?.name : undefined), q: safe(misses, "the question", () => asks(b, p!, material), null) }] : []),
     ...(r.doubt?.differs ?? []).map((x) => ({ at: where(x.row, x.at), q: `Your write-up gives ${short(x.wrote, 20)} for ${where(x.row, x.at)}, and your table has ${short(x.there, 20)}. Which is right?` })),
     ...(r.doubt?.names ?? []).slice(0, 1).map((x) => ({ at: x.name, q: `Is \u201c${short(x.name)}\u201d the right name for ${/^[\d\s.,-]+$/.test(x.there) ? "the row your file calls " : ""}\u201c${short(x.there)}\u201d?` })),
+    // The rows are right and the title is code's own, so nobody has said yet what they show.
+    ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
   ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
   return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, misses };
 }

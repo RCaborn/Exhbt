@@ -45,7 +45,7 @@ export class Graph {
     const k = 10 ** (c.dp ?? 0);
     return c.levels || c.type === "date" ? c.v : c.v.map((v) => (v === null ? null : v / k));
   }
-  name(col?: string) { return col ? this.r.names[col] ?? col : ""; }
+  name(col?: string) { return col ? headSaid(this.r.names[col] ?? col) : ""; }
   /** The unit is in the name already in "Rain, mm"; otherwise it follows a comma. A new name for "10 swings" still says 10 swings. */
   title(col: string) { const n = this.name(col), c = this.col(col), many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined; return `${this.heading(col)}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`; }
   private heading(col: string) { return this.headed(this.name(col), this.col(col)?.unit); }
@@ -163,6 +163,9 @@ export class Graph {
   label(i: number) { return this.data.cols.find((c) => c.type === "label" && c.text)?.text?.[i] ?? ""; }
 }
 
+/** A spreadsheet's short heading for a run of time, as a word: "Wk no." is "Week". */
+const SPAN: Record<string, string> = book({ wk: "Week", wks: "Weeks", week: "Week", yr: "Year", yrs: "Years", year: "Year", mth: "Month", month: "Month", hrs: "Hours", day: "Day", term: "Term" });
+const headSaid = (t: string): string => { const m = /^(wks?|yrs?|mth|hrs)\.?$|^(wk|yr|mth|week|year|month|day|term)\.?[\s_]*(?:no\b\.?|num(?:ber)?\b\.?|#)$/i.exec(t.trim()); return m ? SPAN[(m[1] ?? m[2])!.toLowerCase()] ?? t : t; };
 /** The unit in a heading's brackets: "Oven setting (\u00b0C)". */
 const inHead = (col?: string) => { const u = /\(([^()]{1,12})\)\s*$/.exec(col ?? "")?.[1]?.trim(); return u && (u in LONG_UNIT || /^(?:\u00b0[CF]|K|m\/s|mph|km\/h|g\/l|mol\/l|lux|pH)$/.test(u)) ? u : undefined; };
 /** "Week 3" and "Day 3" say their unit already. */

@@ -50,7 +50,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const geo = shape(vals, L.y, s, !!r.flip, !!r.flip && PLACES.test(g.name(r.y[0]!))), lab = labels(xc, steps, g);
 
   // One line with few points prints each number at its point and needs no scale, as long as every number finds a clear place.
-  const title = !by && r.y.length > 1 ? (r.names.scale ? (g.col(r.y[1]!)?.unit === y0.unit ? g.headed(r.names.scale, y0.unit) : r.names.scale) : g.col(r.y[1]!)?.unit === y0.unit ? y0.unit ?? "" : "") : g.title(r.y[0]!), measure0 = /^value$/i.test(title.replace(/,(?!\d).*$/, "")) ? y0.unit ?? "" : title, measure = s.words ? turned(g, measure0) : measure0;
+  const title = !by && r.y.length > 1 ? (r.names.scale ? (g.col(r.y[1]!)?.unit === y0.unit ? g.headed(r.names.scale, y0.unit) : r.names.scale) : g.col(r.y[1]!)?.unit === y0.unit ? y0.unit ?? "" : "") : g.title(r.y[0]!), measure0 = /^value$/i.test(title.replace(/,(?!\d).*$/, "")) ? y0.unit ?? "" : /* The page's title opens with these very words. */ title && g.words(r.title).toLowerCase().startsWith(title.toLowerCase()) ? "" : title, measure = s.words ? turned(g, measure0) : measure0;
   const bareUnit = !!measure && lettered(y0.unit) && (!!by || r.y.length < 2 || g.col(r.y[1]!)?.unit === y0.unit), text = (q: Spot, k: number, spoken = false) => g.print(col(k), q.i, bareUnit && !spoken), lineOf = (i: number) => every.find((l) => l.at.some((q) => q.i === i))!;
   const words = noteWords(g), noteAt = overall ? undefined : full.find((q) => q.i === noteRow) ?? (r.noteOn ? undefined : full.filter((q) => spot.has(q.i)).at(-1));
 
@@ -127,7 +127,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     for (const l of [...stretches].sort((a, b) => rank(shade(a.k)) - rank(shade(b.k)))) {
       const sh = shade(l.k), layer = many && sh === "strong" ? "groups" : "marks", d = l.runs.filter((p) => p.length > 1).map(path).join(""); if (d) s.line(alone ? "guides" : layer, d, alone ? "gx-run gx-ink" : `gx-run gx-s-${sh}`);
       // One line among its own readings is ink. Two or more keep their shades and a larger mark.
-      if (alone) { s.line("guides", pts.map((q) => `M${r1(q.p[0] - bar)} ${r1(q.p[1])}h${r1(2 * bar)}`).join(""), "gx-mid"); continue; }
+      // Each average lies over its own readings, so the ones under the strong dots come with them.
+      if (alone) { for (const over of [false, true]) { const d = pts.filter((q) => (!!behind && marked.has(q.x)) === over).map((q) => `M${r1(q.p[0] - bar)} ${r1(q.p[1])}h${r1(2 * bar)}`).join(""); if (d) { s.line(over ? "finding" : "guides", d, "gx-mean-back"); s.line(over ? "finding" : "guides", d, "gx-mid"); } } continue; }
       s.marks(layer, sh, pts.filter((q) => q.k === l.k && !spot.has(q.i)).map((q) => q.p), sh === "quiet" ? rad * 0.8 : rad, { halo: sh === "strong" || !!behind });
     }
     const mids = overall ? steps.map((v): Pt => [x(v), y(mean(full.filter((q) => q.x === v).map((q) => q.v)))]) : []; if (overall) { s.line("groups", path(mids), "gx-run gx-s-strong gx-span"); s.marks("groups", "strong", mids, rad * 1.1, { halo: true }); mids.forEach((b, j) => { if (j) held(s, mids[j - 1]!, b); }); }

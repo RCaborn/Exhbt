@@ -42,13 +42,14 @@ export function shares(s: Scene, g: Graph) {
 
   // Whom the recipe draws strong, or else whom the marked share is about.
   const mark = g.fact(r.mark), both = joint(g), told = g.leads(r.x!), hotX = !both && !told && mark?.where ? stretch(g.data, mark.where, r.x!) : null, hot = (x: number) => (both ? both.at.has(x) : told ? told.includes(x) : hotX ? x >= hotX[0] && x <= hotX[1] : x === found.at(-1));
-  // "Students in group" is students, since every row is a group. "Expert, of expert parts" says it twice.
-  const part = short(g.name(r.y[0])), whole = short(g.name(r.y[1])).replace(/\s+(?:in|per|for|from) (?:(?:each|the|a|that|every) )?(?:group|row|category|total|all)$/i, "").trim(), axis = !whole ? part : whole.toLowerCase().includes(part.toLowerCase()) ? `Share of ${lower(whole)}` : `${part}, of ${lower(whole)}`, plain = /^count$/i.test(short(g.name(r.y[0]))) ? "" : axis, note = noteWords(g), on = r.noteOn ? g.noted()?.rows ?? [] : [], hots = kinds.filter(hot), stands = r.noteOn ? cells.find((c) => on.includes(c.i) || (!!on.length && xc.v![on[0]!] === c.x)) : hots.length === 1 ? cells.filter((c) => c.x === hots[0]).at(-1) : undefined;
+  const axis = !r.y[1] && r.names.scale ? r.names.scale : partSaid(g.name(r.y[0]), g.name(r.y[1])), plain = /^count$/i.test(short(g.name(r.y[0]))) ? "" : axis, note = noteWords(g), on = r.noteOn ? g.noted()?.rows ?? [] : [], hots = kinds.filter(hot), stands = r.noteOn ? cells.find((c) => on.includes(c.i) || (!!on.length && xc.v![on[0]!] === c.x)) : hots.length === 1 ? cells.filter((c) => c.x === hots[0]).at(-1) : undefined;
   const cased = !r.y[1], single = Math.max(...cells.map((c) => c.b)) <= 30 || (cased && cells.reduce((n, c) => n + c.b, 0) <= 200), o = { cells, kinds, name, hot, axis: plain, note, stands };
   if (single) singly(s, g, o); else scaled(s, g, o, by?.levels ? last : -1, share);
   if (note && !stands) under(s, note); if (both) under(s, both.text);
 }
 type Parts = { cells: Cell[]; kinds: number[]; name: (x: number) => string; hot: (x: number) => boolean; axis: string; note: string; /** The share the note is about. */ stands?: Cell };
+/** What a scale of shares is called: "Let in, of decisions". "Students in group" is students, since every row is a group, and "Expert, of expert parts" says it twice. */
+export function partSaid(name: string, of = ""): string { const part = short(name), whole = short(of).replace(/\s+(?:in|per|for|from) (?:(?:each|the|a|that|every) )?(?:group|row|category|total|all)$/i, "").trim(); return !whole ? part : whole.toLowerCase().includes(part.toLowerCase()) ? `Share of ${lower(whole)}` : `${part}, of ${lower(whole)}`; }
 const lower = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 /** "8 of 41" written as the words write it, so the number in the title is the one in the picture. */
 const inWords = (words: string, c: Cell) => new RegExp(`(?<![\\d.,])${number(c.a)} (?:out )?of (?:the |all |all the )?${number(c.b)}(?![\\d]|[.,]\\d)`).test(words);
@@ -64,7 +65,7 @@ function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => 
   const dp = Math.max(given, Math.min(...cells.map((c) => c.b)) >= 100 && (top < 10 || alike) ? 1 : 0), rate = (c: Cell) => `${number(share(c), dp)}%`, count = (c: Cell) => `${number(c.a)} of ${number(c.b)}`;
   // Where the title gives the counts themselves, "8 of 41", they are what is printed large. Under ten cases there is no percentage.
   const counted = !given && (ids(r.title).filter((q) => g.fact(q)?.kind === "count").length > 1 || cells.some((c) => inWords(title, c))), few = (c: Cell) => c.b < PLOT_LIMITS.shareRows, two = last > 0;
-  const say = (c: Cell, big: boolean) => ({ text: counted || few(c) ? count(c) : rate(c), ...(few(c) || (g.brief && !big && c !== o.stands) ? {} : { tail: counted ? rate(c) : count(c) }), size: big ? BIG(s) : s.tag, weight: (big ? "f" : two ? "r" : "b") as Weight });
+  const say = (c: Cell, big: boolean) => ({ text: counted || few(c) ? count(c) : rate(c), ...(few(c) || g.brief ? {} : { tail: counted ? rate(c) : count(c) }), size: big ? BIG(s) : s.tag, weight: (big ? "f" : two ? "r" : "b") as Weight });
   const lined = g.lines().filter((v) => v > 0 && v <= 100), most = Math.max(top, ...lined), [end, step] = most < 25 ? ENDS.find((q) => q[0] >= most * 1.04) ?? [100, 50] : [100, 50], marks = Array.from({ length: Math.round(end / step) + 1 }, (_, i) => i * step), text = (v: number) => `${number(v, v % 1 ? places(step) : 0)}%`;
   const F = sheet(s, kinds.map((x): Row => {
     const cs = cells.filter((c) => c.x === x).sort((p, q) => p.k - q.k), low = cs.length > 1 && share(cs[1]!) < share(cs[0]!) ? 1 : 0;
@@ -116,7 +117,9 @@ function singly(s: Scene, g: Graph, o: Parts) {
     const h = size(c), base = mid - h * 0.62; s.write(hot(c.x) ? "finding" : "marks", [{ text: large(c), size: h, weight: face(c) }], numX, base, "end"); s.write("marks", [{ text: rest(c), tone: "muted" }], numX + 6, base + h * 0.97 - tag * 0.97);
     y += high + (phone ? 12 : 14);
     // Under the last dot that counts, or, where that has a line of dots below it, under the first dot of the last line.
-    if (o.stands === c && o.note && s.words) { const from = Math.max((n - 1) * per, c.a - 1); y = stand(s, o.note, at[Math.min(from, c.b - 1)]!, { x: left, w: s.w - EDGE - left }, 0, dot, [], mid + dots / 2 - step / 2) + (phone ? 14 : 16); }
+    // Where the row runs on to a second line no one dot is what the words are about, so they stand under the row with no line to it.
+    if (o.stands === c && o.note && s.words && n > 1) { const said = s.write("finding", wrap(o.note, s.w - EDGE - left, tag, "r", s.m).map((text) => ({ text })), left, mid + dots / 2 + 3); y = Math.max(y, said.y + said.h + (phone ? 14 : 16)); }
+    else if (o.stands === c && o.note && s.words) { const from = Math.max((n - 1) * per, c.a - 1); y = stand(s, o.note, at[Math.min(from, c.b - 1)]!, { x: left, w: s.w - EDGE - left }, 0, dot, [], mid + dots / 2 - step / 2) + (phone ? 14 : 16); }
   }
   s.h = y - (phone ? 6 : 6);
   s.hits = { x: hits.x, y: hits.y, shade: hits.shade, steps: rows.map((c) => hits.cell.findIndex((q, k) => q === c && hits.full[k] === c.a > 0)).filter((k) => k >= 0),

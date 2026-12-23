@@ -3,6 +3,7 @@ import { settle, type Settled } from "./card";
 import { choose, finish, type Miss } from "./check";
 import type { View } from "./choose";
 import type { Checked } from "./draw";
+import { partSaid } from "./draw/parts";
 import { match } from "./draw/slice";
 import { factsOf, whereOf, type Cond, type F } from "./facts";
 import { kin, stretches, wordsOf } from "./likeness";
@@ -138,6 +139,8 @@ function twice(a: Ask): Built | null {
     facts: [Y, X].map((n, k) => ({ i: [p, q][k]!.i, j: [p, q][k]!.j, kind: "mean" as const, cols: [n], conds: [], n: p.rows.length })) };
 }
 
+/** What a filled dot counts, in the words the rows have over them: "Under 7 hours, of students" says what "Under 7 hours" leaves out. */
+const over = (scale: string) => (scale.length <= 2 * PLOT_LIMITS.nameChars ? { names: { scale } } : {});
 /** Part of a whole: each one a dot, filled or open. */
 function cases(a: Ask): Built | null {
   if (a.b.stat !== "share" || !a.b.yes) return null; if (a.c.kind !== "shares") return rated(a); const S = a.s.t, q = S.cols.find((c) => c.name === a.b.y[0]), of = a.s.cells.filter((x) => x.j === 1), yes = (i: number) => a.b.yes!.includes(q!.levels![q!.lv![i]!]!); if (!q?.levels || !q.lv || of.length !== a.rows || a.rows < 2 || a.rows > MOST.groups) return null;
@@ -145,7 +148,7 @@ function cases(a: Ask): Built | null {
   const part = (i: number) => a.s.cells.find((z) => z.i === i && z.j === 0)!.rows, all = a.b.ofYes ? of.flatMap((x) => part(x.i)) : [], filled = of.map((x) => { if (!a.b.ofYes) return x.rows.map(yes); const own = new Set(part(x.i)); return all.map((i) => own.has(i)); }), n = filled.reduce((s, r) => s + r.length, 0);
   if (n > MOST.cases || of.some((x, k) => filled[k]!.length !== a.c.rows[x.i]!.cells[1]?.v)) return null;
   const names = a.c.rows.map((r) => r.name), P = called(a, a.c.across[0]!.name, names), G = called(a, a.G, [P, ...names]), side = filled.map((r) => [...r].sort((x, y) => Number(y) - Number(x)));
-  return { t: tableOf(S, n, [groupsOf(G, names, side.flatMap((r, g) => r.map(() => g))), groupsOf(P, ["No", "Yes"], side.flatMap((r) => r.map(Number)))], a.row), v: view("shares", [P], { x: G }),
+  return { t: tableOf(S, n, [groupsOf(G, names, side.flatMap((r, g) => r.map(() => g))), groupsOf(P, ["No", "Yes"], side.flatMap((r) => r.map(Number)))], a.row), v: view("shares", [P], { x: G }), ...over(partSaid(a.c.across[0]!.name, a.c.across[1]?.name)),
     facts: names.map((name, i) => ({ i, j: 0, kind: "count", cols: [P, G], conds: [{ col: G, op: "=", value: name }, { col: P, op: "=", value: "Yes" }], n: filled[i]!.length })) };
 }
 
@@ -153,7 +156,7 @@ function cases(a: Ask): Built | null {
 function rated(a: Ask): Built | null {
   const q = a.s.t.cols.find((c) => c.name === a.b.y[0]), cells = a.s.cells.filter((x) => a.c.rows[x.i]!.cells[x.j]), names = cellNames(a, cells), n = cells.reduce((s, x) => s + x.rows.length, 0); if (!q?.levels || !q.lv || a.b.ofYes || a.unit !== "%" || a.scale !== 100 || !names || cells.length < 2 || cells.length > MOST.groups || n > MOST.cases || cells.some((x) => x.rows.length < PLOT_LIMITS.shareRows)) return null;
   const P = called(a, cap(a.c.measure.replace(/^(?:the )?(?:share|percentage|proportion|per ?cent|%)(?: (?:of|that|who))?(?: (?:the|all))? /i, "")), names), G = called(a, a.G, [P, ...names]), side = cells.map((x) => x.rows.map((i) => a.b.yes!.includes(q.levels![q.lv![i]!]!)).sort((x1, y) => Number(y) - Number(x1)));
-  return { t: tableOf(a.s.t, n, [groupsOf(G, names, side.flatMap((r, g) => r.map(() => g))), groupsOf(P, ["No", "Yes"], side.flatMap((r) => r.map(Number)))], a.row), v: view("shares", [P], { x: G }), notes: blanks(a),
+  return { t: tableOf(a.s.t, n, [groupsOf(G, names, side.flatMap((r, g) => r.map(() => g))), groupsOf(P, ["No", "Yes"], side.flatMap((r) => r.map(Number)))], a.row), v: view("shares", [P], { x: G }), notes: blanks(a), ...over(`${a.c.measure}${a.c.tail ? `, ${a.c.tail}` : ""}`),
     facts: cells.map((x, g) => ({ i: x.i, j: x.j, kind: "share", cols: [P, G], conds: [{ col: G, op: "=", value: names[g]! }, { col: P, op: "=", value: "Yes" }], n: x.rows.length })) };
 }
 /** What each number is of, by its row, its place across or both. Null where two would be called the same. */

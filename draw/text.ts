@@ -18,7 +18,23 @@ export const guess = (wide: number): Measure => (text, size, weight) => {
   return (sum / 100) * size * wide * (weight === "f" ? 1.1 : 1.02);
 };
 
-export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** What may follow a range of numbers without a space: "5-10mm", "9-5pm". Anything else in letters makes it a code. */
+const RANGE = /(?<![\w.,:/\u2013\u2212-])(\d[\d,]*(?:\.\d+)?)-(\d[\d,]*(?:\.\d+)?)(?![\d/:\u2013\u2212-]|[.,]\d|\.[a-z]|(?!(?:[mck]?m|[mk]?g|m?s|m?l|h|mins?|hrs?|[ap]m|th|k)\b)[A-Za-z_])/g;
+/**
+ * Typed marks as a printer sets them, only where they are drawn: \u2019 and \u201c \u201d for straight ones, and \u2013 between two numbers that make a range.
+ * A date, a code, a phone number, a file's name, and feet and inches stay as they were typed.
+ */
+export function typeset(s: string): string {
+  if (!/['"-]/.test(s)) return s;
+  return s.replace(/(^|[\s([\u2013\u2014])"(\S(?:[^"]*\S)?)"/g, "$1\u201c$2\u201d").replace(/(^|[\s([\u2013\u2014])"(?=\S)/g, "$1\u201c").replace(/(?<=[\p{L}.,!?%)])"/gu, "\u201d")
+    .replace(/(?<=\p{L})'(?=\p{L})|(?<=\d)'(?=s\b)/gu, "\u2019").replace(/(^|[\s([\u201c])'(\S(?:[^']*\S)?)'(?![\p{L}\d])/gu, "$1\u2018$2\u2019").replace(/(?<=[\p{L}.,!?])'/gu, "\u2019").replace(/(^|[\s(])'(?=\d\ds?\b)/g, "$1\u2019")
+    .replace(RANGE, (all, a: string, b: string) => {
+      const [x, y] = [a, b].map((t) => Number(t.replace(/,/g, ""))) as [number, number], digits = (t: string) => t.replace(/\D/g, "").length, year = /^(?:1[5-9]|20)\d\d$/.test(a) && /^\d\d$/.test(b);
+      // "2023-24" is two years, and "2023-10" may be October.
+      if (year) return y > 12 && y > x % 100 ? `${a}\u2013${b}` : all; if (/^0\d/.test(a) || /^0\d/.test(b) || !(x < y) || Math.max(digits(a), digits(b)) > 4 && !/[,.]/.test(a + b)) return all; return `${a}\u2013${b}`;
+    });
+}
+export const esc = (s: string) => typeset(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Fewest lines that fit `max`, with the lines kept near the same length. */
 /** The shorter ways to say how it was tested, longest first: whole phrases from the front that still say what was done to what. "Randomly drawn plots" alone says neither. A list is never cut in two, and nor is a test from what it was compared with. */

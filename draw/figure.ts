@@ -1,6 +1,6 @@
 import { counts, drawn, layout, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../recipe";
-import { CUTS, esc, fewer, fill, number, sentences } from "./text";
+import { CUTS, esc, fewer, fill, number, sentences, typeset } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
@@ -23,7 +23,7 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   const curt = (t: string) => t.replace(/^.+ (?:is|are) missing for ([a-z]+(?:-[a-z]+)?|\d[\d,]*) (readings?)\.$/, (_, n: string, w: string) => `${n.charAt(0).toUpperCase()}${n.slice(1)} ${w} ${n === "one" ? "is" : "are"} missing.`).replace(/, as the (?:write-up|file) says/, "").replace(/^The (".*?" row) is/, "$1").replace(/ rows are left out/, " rows left out").replace(/^Run (\S+) and Run /, "Runs $1 and ");
   const more = [from, ...new Set([...(wide?.more ?? []), ...drawings.slice(0, widths.length).flatMap((d) => d.scene.asides)]), ...notes.filter((t) => !seen1.includes(t)).map((t) => (SUMS.test(t) ? (/^\d/.test(t) ? "The file's own rows of totals aren't drawn." : "The file's own row of totals isn't drawn.") : t))]; const inView = [...new Set(seen1.map(curt).map(stop))]; let lines = spelt.join(" "); const footed = () => [blank && r.form !== "few" ? `${said[0]}.` : "", lines, ...inView].filter(Boolean).join(" ");
   // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and then what `fewer` takes from the lines under it.
-  const title = glue(fill(r.title, r)), last = (k: number) => k % widths.length === widths.length - 1, total = () => countWords(`${title} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings.filter((_, k) => last(k)).map((d) => d.svg).join(" ")} How the data was read`);
+  const title = typeset(glue(fill(r.title, r))), last = (k: number) => k % widths.length === widths.length - 1, total = () => countWords(`${title} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings.filter((_, k) => last(k)).map((d) => d.svg).join(" ")} How the data was read`);
   const test = (r.tested ?? "").replace(/^(?:We|I) tested /, ""), tests = [...new Set([r.tested ?? "", ...sentences(test)])].filter(Boolean), whats = [...new Set([each(g, n), each(g, n, true), ...(spare(g) ? [""] : [])])], least = whats.at(-1)!;
   let rest = total(); const told = (minis.match(/data-mid/g) ?? []).length; if (told && rest + told + countWords(least) <= PLOT_LIMITS.seenWords) rest += told;
   else if (told) { const mids = [...minis.matchAll(/<span data-mid> \((\w+)\)<\/span>/g)].map((q) => q[1]); if (mids.length) { minis = minis.replace(/<span data-mid>.*?<\/span>/g, ""); more.splice(1, 0, `Ticks in the small graph${mids.length > 1 ? "s" : ""} are ${mids[0] === "average" ? "averages" : "medians"}.`); rest = total(); } }
@@ -64,7 +64,7 @@ function blanks(g: Checked, n: number): string {
   return `${number(n)} ${r.names.row ? (n > 1 && r.names.rows) || plural(r.names.row, n) : n === 1 ? "row" : "rows"} ${n === 1 ? "has" : "have"} no ${need.length && need.every((c) => c.type === "date") ? "date" : need.length && need.every((c) => c.levels) ? "answer" : "number"} under ${[...new Set(name)].join(" or ")}`;
 }
 /** What is told where it can be seen: any row a reader could look for and not find, and what a mark stands for. */
-const SEEN = /(?:is|are|was|were)? left out|\bonly$|drawn at|^The \d+ include |\b(?:is|are) missing\b|^(?:The lines either side|The write-up doesn't say what the \u00b1)/i;
+const SEEN = /(?:is|are|was|were)? left out|\bonly$|drawn at|^The \d+ include |\b(?:is|are) missing\b|^[^:]{2,90}: (?:not|outside|left out|excluded|only)\b|^(?:The lines either side|The write-up doesn't say what the \u00b1)/i;
 /** The file's own row of totals. Nobody looks for it among the marks, so it waits with how the data was read. */
 const SUMS = /^(?:The|\d+) "(?:grand |sub ?)?(?:total|all|sum|overall)[^"]*" rows? /i;
 const stop = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);

@@ -5,6 +5,7 @@ import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./
 import { mend, type Answer } from "./mend";
 import { dayText, headingUnit, isGap, normaliseUnit, parseDay, squash, unitFactor, type Grain } from "./num";
 import type { Paper } from "./paper";
+import { promised } from "./promised";
 import { PLAN_LIMITS, type Cell, type Copied, type Kind, type Place } from "./plan";
 import type { Source } from "./recipe";
 import type { Spot } from "./stands";
@@ -56,7 +57,7 @@ export function copied(raw: unknown, paper: Paper): Read {
   const misses: Miss[] = [], miss = (id: Miss["id"], what: string) => { if (!misses.some((m) => m.id === id && m.what === what)) misses.push({ id, what }); }, ask: Ask = { numbers: [], names: [], title: [], left: [] }, unsettled: Doubt = { differs: [], names: [] };
   const done = (plan: Copied | null): Read => {
     // The title is held against the rows as they now stand. With most of them missing, it can't be.
-    const fault = plan && !ask.title.length && !ask.left.length && !ask.shape ? titleFault(plan, paper) : null; if (fault) { ask.words = fault.ask; miss("title", `The title doesn't fit the graph: ${fault.why}.`); }
+    const fault = plan && !ask.title.length && !ask.left.length && !ask.shape ? titleFault(plan, paper) ?? promised(plan, paper) : null; if (fault) { ask.words = fault.ask; miss("title", `The title doesn't fit the graph: ${fault.why}.`); }
     return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words ? { ask } : {}), ...(unsettled.differs.length || unsettled.names.length ? { doubt: unsettled } : {}) };
   };
   const a = mend(raw); if (!a) { miss("shape", "The answer can't be read."); ask.shape = "empty"; return done(null); }

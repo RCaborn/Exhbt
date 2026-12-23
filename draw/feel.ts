@@ -1,5 +1,5 @@
 import { layout, miniOf, readLook, type Checked, type Laid } from "./index";
-import { fewer, type Measure } from "./text";
+import { fewer, typeset, type Measure } from "./text";
 
 /**
  * What makes a graph answer a hand. It redraws the graph at the page's exact width, then:
@@ -36,9 +36,9 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const put = () => {
     laid = layout(g, width, { look, measure, id, brief: root.hasAttribute("data-brief"), window: win, head: win && laid?.width === width ? laid.scene.head : undefined });
     stage.innerHTML = laid.svg;
-    if (main) { const s = root.querySelector("[data-said]"), few = Number(s?.getAttribute("data-few") ?? 0), seen = fewer(laid.said, few); if (s) s.textContent = seen.length ? ` ${seen.map(stop).join(" ")}` : "";
+    if (main) { const s = root.querySelector("[data-said]"), few = Number(s?.getAttribute("data-few") ?? 0), seen = fewer(laid.said, few); if (s) s.textContent = seen.length ? ` ${typeset(seen.map(stop).join(" "))}` : "";
       // Words left to the press at this width, which the server's own widths had room for.
-      const list = root.querySelector(".gx-more ul"); if (list) for (const t of laid.scene.asides.map(stop)) if (![...list.children].some((q) => q.textContent === t)) { const l = document.createElement("li"); l.textContent = t; list.append(l); } }
+      const list = root.querySelector(".gx-more ul"); if (list) for (const t of laid.scene.asides.map((q) => typeset(stop(q)))) if (![...list.children].some((q) => q.textContent === t)) { const l = document.createElement("li"); l.textContent = t; list.append(l); } }
     const z = laid.zoom;
     if (z) {
       const px = (v: number) => z.strip.x + ((v - z.lo) / (z.hi - z.lo)) * z.strip.w, a = px(z.window[0]), b = px(z.window[1]);
@@ -55,7 +55,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     const h = laid.hits, x = h.x[k], y = h.y[k], r = h.read(k), shade = h.shade[k];
     on = k;
     tip.replaceChildren();
-    const b = document.createElement("b"); b.textContent = r.title; tip.append(b);
+    const b = document.createElement("b"); b.textContent = typeset(r.title); tip.append(b);
     for (const q of r.rows) { const s = document.createElement("span"); if (q.shade) { const i = document.createElement("i"); i.className = `gx-s-${q.shade}`; s.append(i); } s.append(q.text); tip.append(s); }
     // Beside the mark for a mouse; above it for a finger, which would cover anything lower.
     const w = tip.offsetWidth, t = tip.offsetHeight, H = laid.height, gap = touch ? 34 : 22, right = x + gap + w < width, left = x - gap - w > 0, up = y - gap - t > -40;

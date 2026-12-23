@@ -124,11 +124,13 @@ export function strips(s: Scene, g: Graph) {
   s.marks("marks", "soft", rows.filter((i) => !hot(i)).map(at), rad);
   s.marks(by && !picked && !tail ? "groups" : "finding", "strong", H.map(at), bold, { halo: rows.length < 3000 });
 
+  // A limit on the scale's own edge is the edge, and names that stand over their rows start clear of it.
+  const inset = !side && sets.length > 1 && g.lines().some((v) => v >= lo && v <= hi && Math.abs(x(v) - left) < 5) ? left + 9 : 0;
   if (s.words) sets.forEach((q, k) => {
     if (!q.name) return; const w = bolder(q);
     const lines: Line[] = nameOf[k]!.map((text) => ({ text, weight: w }));
     if (side) { const h = s.size(lines).h, ty = up ? base[k]! + rad - h + 5 : base[k]! - h / 2, b = s.write("groups", lines, 0, ty); if (q.count) s.write("groups", [{ text: q.count, size: z, tone: "muted" }], (lines.length > 1 ? s.m(lines[lines.length - 1]!.text, s.tag, w) : b.x + b.w) + 7, ty + 1 + (h * (lines.length - 1)) / lines.length); }
-    else { const b = s.write("groups", lines, 0, tops[k]!, "start", { halo: true }); if (q.count) s.write("groups", [{ text: q.count, size: z, tone: "muted" }], b.x + b.w + 7, tops[k]! + 1); }
+    else { const b = s.write("groups", lines, inset, tops[k]!, "start", { halo: true }); if (q.count) s.write("groups", [{ text: q.count, size: z, tone: "muted" }], b.x + b.w + 7, tops[k]! + 1); }
   });
 
   const aims = g.lines().filter((v) => v >= lo && v <= hi).map(x);
@@ -142,7 +144,8 @@ export function strips(s: Scene, g: Graph) {
   if (mid) sets.forEach((q, k) => {
     const v = middles[k]; if (v === undefined || (q.is.length === 1 && !printed[k])) return;
     const text = large.has(k) && same(k) ? note!.big! : printed[k]!, px = x(v), h = text ? reach[k]! + 5 : reach[k]! * 0.6 + 3, size = large.has(k) ? big : s.tag, weight = large.has(k) ? "f" as const : "b" as const;
-    s.line("guides", `M${r1(px)} ${r1(base[k]! - h)}V${r1(base[k]! + h - 3)}`, `gx-mean${text ? "" : " gx-faded"}`);
+    // It lies over its own readings, whichever step of the drawing they come with, and a thin edge in the ground's colour keeps it apart from them.
+    const tick = `M${r1(px)} ${r1(base[k]! - h)}V${r1(base[k]! + h - 3)}`, layer = !(by && !picked && !tail) && q.is.some(hot) ? "finding" as const : "guides" as const; if (q.is.length > 1) s.line(layer, tick, "gx-mean-back"); s.line(layer, tick, `gx-mean${text ? "" : " gx-faded"}`);
     s.room.line([px, base[k]! - h], [px, base[k]! + h - 3], 1);
     if (!text) return;
     const w = s.m(text, size, weight) + 1;

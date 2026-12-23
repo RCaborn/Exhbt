@@ -182,7 +182,7 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
   const bad: string[] = []; let whole = 0, left = 0;
   const long = ["Weighed five times with 20 g masses, 2019 to 2024, in 14 rooms. Two people read each scale without seeing the other's number, and the scale was set to zero between readings.", "Rows 3, 7 and 12 of the plan, with 6 plants in each, watered at 8 am, 1 pm and 6 pm by whoever was on the rota that week, from March to the end of May.", "Six of each."];
   for (const g of Object.values(G)) for (const tested of long) {
-    const said = /<b>Tested:<\/b> ([\s\S]*?)<\/p>/.exec(figure({ ...g, recipe: { ...g.recipe, tested } }, [720], { id: "u" }).html)?.[1]?.replace(/&#39;/g, "'"); if (!said) { left++; continue; } whole++;
+    const said = /<b>Tested:<\/b> ([\s\S]*?)<\/p>/.exec(figure({ ...g, recipe: { ...g.recipe, tested } }, [720], { id: "u" }).html)?.[1]?.replace(/&#39;|\u2019/g, "'"); if (!said) { left++; continue; } whole++;
     if (![tested, ...tested.split(/(?<=\.) /)].some((t) => flat(t) === flat(said))) bad.push(`"${said}"`);
   }
   is(`11. the test line is one of its own whole sentences (${whole}) or isn't there (${left})`, !bad.length && whole > 40, [...new Set(bad)].slice(0, 5).join("\n     "));

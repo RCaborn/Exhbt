@@ -63,6 +63,6 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
     }
   };
   const kinds = new Set(facts.map((f) => f.kind));
-  if (done.length && kinds.size === 1) { const k = [...kinds][0], w = k === "mean" ? "average" : k === "median" ? "median" : k === "share" ? "share" : ""; if (w) s.said.push(several ? `Thick lines are the ${w}s` : done.length > 1 ? `Thick lines show the ${w} of each part` : `The thick line is the ${w}`); }
+  if (done.length && kinds.size === 1) { const k = [...kinds][0], w = k === "mean" ? "average" : k === "median" ? "median" : k === "share" ? "share" : ""; if (w) s.said.push(several ? `Thick lines are the ${w}s` : done.length > 1 ? `Thick lines are ${w}s` : `The thick line is the ${w}`); }
   return label;
 }

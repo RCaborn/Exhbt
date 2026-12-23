@@ -138,12 +138,14 @@ export function drawn(g: Checked): number {
 export function counts(g: Checked, n: number, short = false, always = false): string {
   const r = g.recipe;
   if (r.form === "few" || r.form === "shares" || !r.names.row) return "";
-  const rows = (k: number) => (k === 1 ? r.names.row! : r.names.rows ?? plural(r.names.row!, k)), many = `${r.holds ? `${r.holds} in ` : ""}${number(n)} ${rows(n)}${r.only ? ` ${r.only}` : ""}`;
+  const rows = (k: number) => (k === 1 ? r.names.row! : r.names.rows ?? plural(r.names.row!, k)), of = Number(/^\d[\d,]*/.exec(r.holds ?? "")?.[0].replace(/,/g, "") ?? NaN);
+  // "54 swimmers in 3 age bands", and "70 readings from 14 swatches" where each thing was measured more than once.
+  const many = `${r.holds && !(of < n) ? `${r.holds} in ` : ""}${number(n)} ${rows(n)}${of < n ? ` from ${r.holds}` : ""}${r.only ? ` ${r.only}` : ""}`;
   // In a table of a few rows a row is a name or a point, and in a wide one each thing is a line.
   if (r.small) { const lines = r.small === "run" && r.by ? rowsOf(g).cols.find((c) => c.name === r.by)?.levels?.length ?? 0 : 0; if (!always && r.small === "run" && r.by && lines < 2) return "";
     // The line is left out where it adds nothing. Where rows were left out it says how many are drawn. Otherwise it goes for a few rows, or up to a dozen when the page already says what they are, and the points of one line, whose steps are named under it.
     // It goes too when the title gives the number itself, "13 of 16 dogs", and when the rows are steps of one scale: nobody counts percentiles.
-    const things = lines || n, steps = (r.small === "names" || r.small === "pair") && !!stepsOf(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []); if (!always && spare(g) && (things < 4 || steps || (r.small !== "points" && saysNumber(new Graph(r, rowsOf(g)).words(r.title), things) && named(g)) || (r.small === "run" && !r.by && n <= 12) || (r.small !== "points" && things <= 12 && named(g)))) return "";
+    const things = lines || n, steps = (r.small === "names" || r.small === "pair") && !!stepsOf(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []); if (!always && spare(g) && (things < 4 || steps || (r.small !== "points" && saysNumber(new Graph(r, rowsOf(g)).words(r.title), things) && named(g)) || (r.small === "run" && !r.by && n <= 12) || (r.small !== "points" && things <= 12 && (named(g) || labelled(g))))) return "";
     const one1 = r.holds ? ` for each ${r.names.row}` : " each", by = (r.names[r.by ?? ""] ?? "").toLowerCase(), own = by.split(/\s+/).pop() === r.names.row.toLowerCase().split(/\s+/).pop() || !/^[a-z][a-z ]+$/.test(by) || /s$/.test(by);
     // The rows of a graph of lines are its points, so what they are is said with the lines they make up.
     const t = lines && !own ? `${many}${by === "kind" ? "" : ","} ${by === "kind" ? `in ${number(lines)} lines` : `one line for each ${by}`}.` : lines ? `${number(lines)} ${rows(lines)}, one line each.` : r.small === "pair" ? `${many}, one line${one1}.` : r.small === "run" && r.y.length > 1 ? `${many}, two marks${one1}.` : `${many}, one mark${one1}.`; return t; }
@@ -151,6 +153,8 @@ export function counts(g: Checked, n: number, short = false, always = false): st
 }
 /** Whether the count line of a small table says only what can be seen. Where rows were left out it is needed: it says how many are drawn. */
 export const spare = (g: Checked): boolean => { const r = g.recipe; return !!r.small && !r.holds && !r.only && !r.notes?.some((t) => /left out|\bmissing\b|\b(?:is|are)n't drawn|\bonly$/.test(t)); };
+/** Whether every row or line stands beside a name in words, so what one is can be read there. "H07" and "3" are codes, and leave the reader asking. */
+function labelled(g: Checked): boolean { const c = rowsOf(g).cols.find((q) => q.name === g.recipe.by), l = c?.levels?.filter((_, k) => c.v?.includes(k)); return !!l?.length && l.every((t) => /\p{L}{3}/u.test(t)); }
 /** Whether the title, a scale's name or the rows' own names already say what a row is: "ferries" in the title, "Room 12" for a room. */
 function named(g: Checked): boolean {
   const r = g.recipe, w = r.names.row!.toLowerCase().split(/\s+/).pop()!.replace(/ies$|y$/, "").replace(/(ss|sh|ch|x)es$/, "$1").replace(/s$/, "").replace(/[^a-z]/g, ""), G = new Graph(r, rowsOf(g)), page = [G.words(r.title), ...r.y.map((n) => G.name(n)), r.names.scale ?? "", r.x ? G.name(r.x) : "", ...(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []).map((l) => G.called(l, r.by))].join(" ").toLowerCase();
