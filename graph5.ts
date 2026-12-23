@@ -13,6 +13,7 @@ import { paperOf, planOf as sent, type Paper } from "./paper";
 import { plain } from "./plain";
 import type { Copied, Drawn } from "./plan";
 import type { InFile } from "./read";
+import { about } from "./likeness";
 import { readAll, type Material } from "./read-all";
 import { PLOT_LIMITS, RecipeSchema } from "./recipe";
 
@@ -110,6 +111,9 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     if (g.recipe.form === "few") { misses.push({ id: "code", what: "Code had only a few numbers from the sentences to go on, so nothing is drawn." }); return none(); }
     // Nobody has said what a column is, so its heading has to: "Value", "4", "F" and "s n" say nothing, and a bus's number isn't a measurement.
     const vague = g.recipe.y.find((y) => nameless(g.recipe.names?.[y] ?? y, g.recipe.form === "shares")); if (vague !== undefined || /^(?:the count|value)\b/i.test(g.recipe.title)) { misses.push({ id: "code", what: `Nothing says what "${vague ?? g.recipe.title}" measures, so code draws nothing by itself.` }); return none(); }
+    // Where the model did say what was found, code's graph has to be of that: how many things were in each order says nothing about free delivery.
+    const told = [answer, second].flatMap((a) => { const q = a === undefined ? null : safe(misses, "the answer", () => mend(a), null); return q ? [q.finding, q.title, q.measure] : []; }).filter(Boolean).join(" ; "), mark = g.recipe.facts.find((q) => q.id === g.recipe.mark)?.text.replace(/[^\d.,]/g, "") ?? "";
+    if (told && !g.recipe.y.some((y) => about(told, g.recipe.names?.[y] ?? y) >= 0.5) && !(mark.replace(/\D/g, "").length > 1 && told.includes(mark))) { misses.push({ id: "code", what: `Code's own graph is of "${g.recipe.y.map((y) => g.recipe.names?.[y] ?? y).join(" and ")}", and the finding isn't, so nothing is drawn.` }); return none(); }
     misses.push({ id: "code", what: "The graph is code's own choice." }); return { ...(g.recipe.small ? { plain: g, show: "plain" as const } : { every: g, show: "every" as const }), questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
   };
   const reads = [second, answer].flatMap((a, k) => { if (a === undefined) return []; const r = safe<Read | null>(misses, "the answer", () => copied(a, paper), null); return r ? [{ a, r, first: k === 1 }] : []; }), best = reads.reduce<(typeof reads)[number] | null>((b, q) => (!b || faults(q.r) < faults(b.r) ? q : b), null);

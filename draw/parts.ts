@@ -42,7 +42,7 @@ export function shares(s: Scene, g: Graph) {
 
   // Whom the recipe draws strong, or else whom the marked share is about.
   const mark = g.fact(r.mark), both = joint(g), told = g.leads(r.x!), hotX = !both && !told && mark?.where ? stretch(g.data, mark.where, r.x!) : null, hot = (x: number) => (both ? both.at.has(x) : told ? told.includes(x) : hotX ? x >= hotX[0] && x <= hotX[1] : x === found.at(-1));
-  const axis = !r.y[1] && r.names.scale ? r.names.scale : partSaid(g.name(r.y[0]), g.name(r.y[1])), plain = /^count$/i.test(short(g.name(r.y[0]))) ? "" : axis, note = noteWords(g), on = r.noteOn ? g.noted()?.rows ?? [] : [], hots = kinds.filter(hot), stands = r.noteOn ? cells.find((c) => on.includes(c.i) || (!!on.length && xc.v![on[0]!] === c.x)) : hots.length === 1 ? cells.filter((c) => c.x === hots[0]).at(-1) : undefined;
+  const axis = r.names.scale ? r.names.scale : partSaid(g.name(r.y[0]), g.name(r.y[1])), plain = /^count$/i.test(short(g.name(r.y[0]))) ? "" : axis, note = noteWords(g), on = r.noteOn ? g.noted()?.rows ?? [] : [], hots = kinds.filter(hot), stands = r.noteOn ? cells.find((c) => on.includes(c.i) || (!!on.length && xc.v![on[0]!] === c.x)) : hots.length === 1 ? cells.filter((c) => c.x === hots[0]).at(-1) : undefined;
   const cased = !r.y[1], single = Math.max(...cells.map((c) => c.b)) <= 30 || (cased && cells.reduce((n, c) => n + c.b, 0) <= 200), o = { cells, kinds, name, hot, axis: plain, note, stands };
   if (single) singly(s, g, o); else scaled(s, g, o, by?.levels ? last : -1, share);
   if (note && !stands) under(s, note); if (both) under(s, both.text);

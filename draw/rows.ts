@@ -2,8 +2,8 @@ import type { Fact } from "../recipe";
 import { BIG, cap, EDGE, ends, fitRows, flag, GAP, keyed, level, lighter, listed, missing, noteWords, R, rowsOf, short, topRow, under, upright, type Pt } from "./kit";
 import { r1 } from "./marks";
 import { inOrder } from "./order";
-import { tickSize } from "./plane";
-import { mean, scale, type Scale } from "./scale";
+import { footAxis, tickSize } from "./plane";
+import { endTicks, mean, ownEnds, scale, type Scale } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade } from "./scene";
 import { bared, lettered, unit, unsigned, wrap, type Weight } from "./text";
 
@@ -85,8 +85,10 @@ export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: numb
   s.write("finding", put.lines.map((t) => ({ text: t })), put.x, top, put.back ? "end" : "start");
   s.line("finding", `M${r1(at[0])} ${r1(at[1] + rad + 3)}V${r1(top + 1)}`, "gx-lead"); return top + put.lines.length * s.tag * LEAD;
 }
+/** The numbers of the measure's own scale along the foot, and a fine line on each row to its end. */
+function whole(s: Scene, F: Sheet, span: [number, number], ys: number[]) { for (const y of ys) level(s, "ground", y, F.x(span[0]), F.x(span[1]), "gx-grid"); return footAxis(s, F.x, endTicks(span), F.foot + 2, F.left, F.right, "", { gap: 0 }) + 4; }
 /** A title that says there was next to nothing in it is drawn on the whole scale, so the picture says the same. */
-const LEVEL = /\b(?:slightly|barely|hardly|no (?:clear |real |sign\b|difference|change|effect|link|evidence)|about the same|much the same|did ?n[o'\u2019]t (?:clearly |really )?(?:change|differ|matter|fall|rise)|(?:made|makes) (?:little|no)|little (?:difference|change)|similar|unchanged)\b/i;
+const LEVEL = /\b(?:slightly|barely|hardly|no (?:clear |real |sign\b|difference|change|effect|link|evidence)|about the same|much the same|did ?n[o'\u2019]t (?:clearly |really )?(?:change|differ|matter|fall|rise)|(?:made|makes) (?:little|no)|little (?:difference|change)|similar|unchanged|did ?n(?:[o'\u2019]t| not)|did not|was ?n(?:[o'\u2019]t| not)|was not|were ?n(?:[o'\u2019]t| not)|were not|does ?n(?:[o'\u2019]t| not)|does not|neither|no (?:better|worse|more|less|faster|slower|higher|lower|gain|loss|harm)|the same|as (?:well|good|fast|high|low|much|many|long|often) as)\b/i;
 const cutSaid = (s: Scene, F: Sheet) => { if (F.cut && s.words) s.said.push(F.x.hi < 0 ? "The scale stops below zero" : "The scale starts above zero"); };
 /** The picked-out marks first, then every row from the top, so the arrow keys land on the finding and then read the rest. */
 export const walk = (n: number, hot: (j: number) => boolean) => { const all = Array.from({ length: n }, (_, j) => j); return [...all.filter(hot), ...all.filter((j) => !hot(j))]; };
@@ -110,15 +112,15 @@ export function names(s: Scene, g: Graph) {
   const hot = new Set(told ? rows.filter((i) => told.includes(by.v![i]!)) : two.length === 2 ? two : one >= 0 ? [one] : picked ? rows.filter((i) => picked[i]) : []), main = told ? (hot.has(one) ? one : hot.size === 1 ? [...hot][0]! : -1) : two.length === 2 ? two[1]! : one, large = new Set(told ? hot : main >= 0 ? [main] : []); for (const i of [...hot]) if (V[i] !== null && !g.names(called(i), rows.map(called))) for (const k of rows) if (!hot.has(k) && V[k] === V[i]) { hot.add(k); if (large.has(i)) large.add(k); }
   const mids = r.facts.filter((q) => ["mean", "median"].includes(q.kind) && !q.where && q.cols[0] === yn && q.id === r.mark), limits = g.lines().map((v) => (sign < 0 ? Math.abs(v) : v)), axis = unsigned(g.title(yn), c.unit), bare = lettered(c.unit) && !!axis;
   const line = limits.length ? g.limit() : mids[0] ? `${mids[0].kind === "mean" ? "Average" : "Middle one"} ${mids[0].text}` : "", words = noteWords(g), on = r.noteOn ? g.noted()?.rows.find((i) => V[i] !== null) ?? -1 : main;
-  const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), F = sheet(s, rows.map((i, at): Row => {
+  const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), own = sign > 0 ? ownEnds(axis, [...V.filter((v): v is number => v !== null), ...limits, ...mids.map((q) => q.value)]) : null, F = sheet(s, rows.map((i, at): Row => {
     if (V[i] === null) return { name: shown[at]!, strong: hot.has(i), dots: [], blank: `No ${missing(c.unit, axis)}` };
     const big = large.has(i); return { name: shown[at]!, strong: hot.has(i), dots: [{ v: V[i]!, side: V[i]! < 0 ? -1 : 1, label: { text: g.print(yn, i, bare), size: big ? BIG(s) : s.tag, weight: big ? "f" : hot.has(i) ? "b" : "r" } }], ...(i === on && words ? { note: { text: lighter(words, g.print(yn, i, true)), v: V[i]! } } : {}) };
-  }), { axis, limits: limits.length ? limits : mids.map((q) => q.value * sign), limit: line, loose: /^(?:number|share|total|count)\b/i.test(yn) || LEVEL.test(g.words(r.title)) ? 1 : 0.75 });
+  }), { axis, limits: limits.length ? limits : mids.map((q) => q.value * sign), limit: line, loose: /^(?:number|share|total|count)\b/i.test(yn) || LEVEL.test(g.words(r.title)) ? 1 : 0.75, ...(own ? { span: own, reach: 4 } : {}) });
 
-  const { x, mid } = F, rad = R(s), zero = F.cut ? undefined : x(0), seen = rows.flatMap((i, k) => (V[i] === null ? [] : [{ i, k }])), pts = seen.map((q): Pt => [x(V[q.i]!), mid[q.k]!]), of = (i?: number) => pts[seen.findIndex((q) => q.i === i)]; cutSaid(s, F);
+  const { x, mid } = F, rad = R(s), zero = F.cut || own?.[0] ? undefined : x(0), seen = rows.flatMap((i, k) => (V[i] === null ? [] : [{ i, k }])), pts = seen.map((q): Pt => [x(V[q.i]!), mid[q.k]!]), of = (i?: number) => pts[seen.findIndex((q) => q.i === i)]; cutSaid(s, F);
   // A hair from nothing says how much. Where the scale starts above nothing there is only a rule, so no length is there to be read.
   const stem = (want: boolean) => seen.map((q, j) => (hot.has(q.i) === want && Math.abs(pts[j]![0] - zero!) > rad ? `M${r1(zero!)} ${r1(pts[j]![1])}H${r1(pts[j]![0] - (pts[j]![0] >= zero! ? rad : -rad))}` : "")).join("");
-  if (zero === undefined) for (const y of mid) level(s, "ground", y, F.left - rad, F.right + rad, "gx-grid"); else { const soft = stem(false), strong = stem(true); if (soft) s.line("marks", soft, "gx-hair gx-s-soft"); if (strong) s.line("finding", strong, "gx-hair gx-s-strong"); }
+  const under1 = own ? whole(s, F, own, mid) : 0; if (zero === undefined && !own) for (const y of mid) level(s, "ground", y, F.left - rad, F.right + rad, "gx-grid"); else if (zero !== undefined) { const soft = stem(false), strong = stem(true); if (soft) s.line("marks", soft, "gx-hair gx-s-soft"); if (strong) s.line("finding", strong, "gx-hair gx-s-strong"); }
   // The two rows a difference is between: down from one to the other's row, then along to it.
   const a = of(two[0]), b = of(two[1]); if (two.length === 2 && a && b) { upright(s, "guides", a[0], Math.min(a[1], b[1]) + (a[1] < b[1] ? rad + 2 : 0), Math.max(a[1], b[1]) - (a[1] < b[1] ? 0 : rad + 2), "gx-gap"); s.line("finding", `M${r1(a[0])} ${r1(b[1])}H${r1(b[0])}`, "gx-run gx-s-strong gx-span"); }
   const p = of(main), past = g.value(f?.against)?.value ?? g.lines().at(-1); if (f?.kind === "past" && p && past !== undefined) s.line("finding", `M${r1(x(sign < 0 ? Math.abs(past) : past))} ${r1(p[1])}H${r1(p[0])}`, "gx-run gx-s-strong gx-span");
@@ -126,7 +128,7 @@ export function names(s: Scene, g: Graph) {
   // Where the names stand over their rows, a line down through them would be in pieces: each row has its own short mark at nothing.
   if (zero !== undefined && F.side) upright(s, "ground", zero, F.top, F.foot, "gx-axis"); else if (zero !== undefined) s.line("ground", pts.map((p) => `M${r1(zero)} ${r1(p[1] - 7)}V${r1(p[1] + 7)}`).join(""), "gx-axis");
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, limits.length ? "gx-guide" : "gx-mean");
-  s.h = Math.max(s.h, F.foot + 4); if (words && !(on >= 0 && rows.includes(on))) under(s, words);
+  s.h = Math.max(s.h, F.foot + 4, under1); if (words && !(on >= 0 && rows.includes(on))) under(s, words);
   s.hits = { x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), shade: seen.map((q) => (hot.has(q.i) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot.has(seen[j]!.i)), read: (j) => ({ title: g.print(yn, seen[j]!.i), rows: [{ text: called(seen[j]!.i) }] }) };
 }
 
@@ -155,18 +157,18 @@ export function pair(s: Scene, g: Graph) {
   // The scale's name carries the unit. With none, a unit in letters is said once beside the names of the two dots, where there are rows enough to print it a dozen times.
   const u = ca.unit ?? "", axis = r.names.scale && u === (cb.unit ?? "") ? unsigned(g.headed(r.names.scale, u), u) : r.names.scale ?? "", once = !axis && ((rows.length > 5 && /^[a-z]{2,}$/i.test(u)) || /^[a-z]{3,}$/i.test(u)) && u === cb.unit, bare = once || (!!axis && lettered(u) && axis.includes(u));
   const [wa, wb] = tidy(short(g.name(an)), short(g.name(bn))), words = noteWords(g), spot = r.noteOn ? g.noted() : null, on = r.noteOn ? spot?.rows.find((i) => A[i] !== null || B[i] !== null) : [...hot][0], noteAt = on === undefined ? null : spot?.col === an && A[on] !== null ? A[on]! : B[on] ?? A[on]!;
-  const shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), F = sheet(s, list.map((i, at): Row => {
+  const own = sign > 0 ? ownEnds(axis, [...list.flatMap((i) => [av(i), bv(i)]).filter((v): v is number => v !== null), ...limits]) : null, shown = titled(g, rows.map((i) => by.levels![by.v![i]!]!), by.name), F = sheet(s, list.map((i, at): Row => {
     const a = av(i), b = bv(i), name = i < 0 ? "Average" : shown[at]!, strong = hot.has(i) || i === AVG, label = (col: string, big: boolean): Label => ({ text: i < 0 ? (bare ? bared(as(avg![col === an ? 0 : 1]), u) : as(avg![col === an ? 0 : 1])) : g.print(col, i, bare), size: big ? BIG(s) : s.tag, weight: big ? "f" : "r", ...(back(i) ? { quiet: true } : {}) });
     const la = () => label(an, cells.has(`${i}|${an}`)), lb = () => label(bn, i === AVG || hot.has(i) && !cells.size || cells.has(`${i}|${bn}`)); if (a === null && b === null) return { name, strong, dots: [], blank: `No ${missing(u, axis)}s` };
     const dots: Dot[] = a === null ? [{ v: b, side: 1, label: lb() }] : b === null ? [{ v: a, side: 1, label: la() }] : [{ v: a, side: b >= a ? -1 : 1, label: la() }, { v: b, side: b >= a ? 1 : -1, label: lb() }];
     // The same number twice is printed once, and both dots are there to be seen.
     if (dots.length === 2 && a === b) { dots[0]!.v = dots[1]!.v; dots[0]!.label = { ...dots[0]!.label, text: "" }; }
     return { name, strong, dots, ...(i === on && noteAt !== null && words ? { note: { text: lighter(words, g.print(noteAt === A[i] && spot?.col === an ? an : B[i] === null ? an : bn, i, true)), v: noteAt } } : {}) };
-  }), { axis, key: [["soft", wa], ["strong", wb]], ...(once ? { tail: s.m(`${wa}${wb}Both in ${u}`, s.tag, "b") + 90 < s.w ? `Both in ${u}` : u } : {}), limits, limit: limits.length ? g.limit() : "", loose: 0.3 });
+  }), { axis, key: [["soft", wa], ["strong", wb]], ...(once ? { tail: s.m(`${wa}${wb}Both in ${u}`, s.tag, "b") + 90 < s.w ? `Both in ${u}` : u } : {}), limits, limit: limits.length ? g.limit() : "", loose: LEVEL.test(g.words(r.title)) ? 1 : 0.3, ...(own ? { span: own, reach: 4 } : {}) });
 
   const { x, mid } = F, rad = R(s) * 0.94, P = list.flatMap((i, k) => { const a = av(i), b = bv(i); return a === null && b === null ? [] : [{ i, a: a === null ? null : ([x(a), mid[k]!] as Pt), b: b === null ? null : ([x(b), mid[k]!] as Pt) }]; }); cutSaid(s, F);
   for (const [col, V, W, name] of [[an, A, B, wa], [bn, B, A, wb]] as const) { const gone = rows.filter((i) => V[i] === null && W[i] !== null); void col; if (gone.length && s.words) s.said.push(`No ${name} ${missing(u, axis)} for ${listed(gone.map(called))}`); }
-  for (const y of mid) level(s, "ground", y, F.left - rad, F.right + rad, "gx-grid");
+  const under1 = own ? whole(s, F, own, mid) : 0; if (!own) for (const y of mid) level(s, "ground", y, F.left - rad, F.right + rad, "gx-grid");
   // From the edge of one dot to the edge of the other, so neither has a line across it.
   const bar = (want: (i: number) => boolean) => P.filter((p) => p.a && p.b && want(p.i) && Math.abs(p.a[0] - p.b[0]) > 2 * rad).map((p) => { const k = p.b![0] > p.a![0] ? rad : -rad; return `M${r1(p.a![0] + k)} ${r1(p.a![1])}H${r1(p.b![0] - k)}`; }).join(""), strong = (i: number) => hot.has(i) || i === AVG;
   for (const [d, cls, layer] of [[bar((i) => !back(i) && !strong(i)), "gx-run gx-s-soft", "marks"], [bar(back), "gx-run gx-s-quiet", "marks"], [bar((i) => strong(i) && !back(i)), "gx-run gx-s-strong gx-span", "finding"]] as const) if (d) s.line(layer, d, cls);
@@ -174,7 +176,7 @@ export function pair(s: Scene, g: Graph) {
   s.marks("marks", "soft", P.flatMap((p) => (p.a ? [p.a] : [])), rad); s.marks("groups", "strong", P.flatMap((p) => (p.b && !back(p.i) ? [p.b] : [])), rad * 1.06, { halo: true }); s.marks("groups", "strong", P.flatMap((p) => (p.b && back(p.i) ? [p.b] : [])), rad, { halo: true });
   if (F.x.lo < 0 && F.x.hi > 0) upright(s, "ground", x(0), F.top, F.foot, "gx-axis");
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, "gx-guide");
-  s.h = Math.max(s.h, F.foot + 4); if (words && (on === undefined || noteAt === null || !rows.includes(on))) under(s, words);
+  s.h = Math.max(s.h, F.foot + 4, under1); if (words && (on === undefined || noteAt === null || !rows.includes(on))) under(s, words);
   const H = P.flatMap((p) => [...(p.a ? [{ i: p.i, p: p.a, t: p.i < 0 ? as(avg![0]) : g.print(an, p.i), w: wa, sh: "soft" as Shade }] : []), ...(p.b ? [{ i: p.i, p: p.b, t: p.i < 0 ? as(avg![1]) : g.print(bn, p.i), w: wb, sh: "strong" as Shade }] : [])]);
   s.hits = { x: H.map((h) => h.p[0]), y: H.map((h) => h.p[1]), shade: H.map((h) => h.sh), steps: walk(H.length, (j) => strong(H[j]!.i)), read: (j) => ({ title: H[j]!.t, rows: [{ shade: H[j]!.sh, text: `${called(H[j]!.i)}, ${H[j]!.w.charAt(0).toLowerCase()}${H[j]!.w.slice(1)}` }] }) };
 }

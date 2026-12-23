@@ -4,6 +4,7 @@ import { squash } from "./num";
 import type { Cell, Copied } from "./plan";
 import type { PlotData, Recipe } from "./recipe";
 import { sortOf } from "./said";
+import { wordsOf } from "./alike";
 
 /**
  * The copied rows laid out as the columns a graph is drawn from, and the recipe without its words. What is drawn is
@@ -68,6 +69,11 @@ function column(name: string, cells: (Cell | null)[], unit?: string): Column {
 function callable(want: string[], values: string[]): string[] {
   const out: string[] = [], held = values.map((v) => v.toLowerCase()); for (const w of want) { const base = squash(w).replace(/[=<>!]+/g, " ") || "Value"; let n = /^(?:row|rows|scale)$/.test(base) ? cap(base) : base; for (let k = 2; out.some((o) => o.toLowerCase() === n.toLowerCase()) || held.some((v) => v === n.toLowerCase() || v.includes(` and ${n.toLowerCase()}`)); k++) n = `${base} (${k})`; out.push(n); } return out;
 }
+/** "Pupils who gave no answer in six lessons": the measure's own words, where they say what is counted and of whom. Nothing where they don't, and the drawing puts the two names side by side. */
+function counted(p: Copied): string {
+  const M = squash(p.measure), cut = /^(.+?),?\s+out of\s+(.+)$/i.exec(M), first = (cut?.[1] ?? M).replace(/,\s*(?:count|number|total|per ?cent(?:age)?|%|share|by\b.*|in each\b.*)$/i, "").replace(/,\s*(?:count|number|total|per ?cent(?:age)?|%|share|by\b.*)$/i, "").trim(), stems = (t: string) => wordsOf(t).filter((w) => !w.small && w.n === undefined && w.w.length > 3).map((w) => w.w.replace(/(?<!s)s$/, "")), mine = stems(first), [a, b] = p.across.map((x) => x.name.toLowerCase());
+  return mine.length > 1 && first.length <= 70 && !(b ?? "").includes(a ?? "") && [...stems(cut?.[2] ?? ""), ...stems(b ?? "")].some((w) => mine.includes(w)) ? cap(first) : "";
+}
 export function laid(p: Copied): Laid {
   const names = p.rows.map((r) => r.name), across = p.across.map((a) => a.name), cells = p.rows.map((r) => r.cells), at = (j: number) => cells.map((r) => r[j] ?? null), M = p.measure || "Value", axis = p.tail ? `${M}, ${p.tail}` : M, who = cap(p.rowIs || "Name"), count = p.rowIs ? { row: p.rowIs, ...(p.rowsAre ? { rows: p.rowsAre } : {}) } : {}, flip = /^(?:star|place)$/.test(sortOf(p.unit ?? p.tail, M) ?? "") ? { flip: true } : {};
   const group = (name: string, levels = names): Column => ({ name, type: "group", levels, v: levels.map((_, i) => i) });
@@ -80,7 +86,7 @@ export function laid(p: Copied): Laid {
   }
   if (p.kind === "shares") {
     const [by, a, b] = callable([who, across[0] ?? "Part", across[1] ?? "Whole"], names) as [string, string, string];
-    return { recipe: base({ form: "shares", x: by, y: [a, b], names: { [by]: who, [a]: across[0]!, [b]: across[1]! } }), data: { rows: names.length, cols: [group(by), column(a, at(0)), column(b, at(1))] }, where: (s) => `${by} = ${names[s.i]}`, col: (j) => (j === 1 ? b : a), by };
+    return { recipe: base({ form: "shares", x: by, y: [a, b], names: { [by]: who, [a]: across[0]!, [b]: across[1]!, ...(counted(p) ? { scale: counted(p) } : {}) } }), data: { rows: names.length, cols: [group(by), column(a, at(0)), column(b, at(1))] }, where: (s) => `${by} = ${names[s.i]}`, col: (j) => (j === 1 ? b : a), by };
   }
   if (p.kind === "cloud") {
     const two = across.map((a) => measured(a)), [by, a, b] = callable([who, two[0]!.name, two[1]!.name], names) as [string, string, string], title = (k: number) => (two[k]!.tail ? `${two[k]!.name}, ${two[k]!.tail}` : two[k]!.name);
