@@ -258,16 +258,15 @@ test.describe("on the narrowest phone", () => {
   test("the chips never meet a tile's own button, the link is a finger's size, and the page is no wider", async ({ page }) => {
     await openEditor(page, free(null, "chips"));
     const tiles = page.locator(`${READY} [data-tile-frame]`);
-    await expect(tiles.locator(".pe-chips").first()).toBeVisible();
-    const seen = await tiles.evaluateAll((els) =>
-      els.map((el) => {
-        const chips = el.querySelector(".pe-chips")?.getBoundingClientRect();
-        const buttons = [...el.querySelectorAll("button")].filter((b) => b.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((b) => b.getBoundingClientRect());
-        return { buttons: buttons.length, met: Boolean(chips) && buttons.some((r) => r.left < chips!.right && r.right > chips!.left && r.top < chips!.bottom && r.bottom > chips!.top) };
-      }),
-    );
-    expect(seen.length).toBeGreaterThan(3);
-    for (const t of seen) expect(t).toEqual({ buttons: 1, met: false });
+    await expect(tiles).toHaveCount(4);
+    for (const tile of await tiles.all()) {
+      await tile.scrollIntoViewIfNeeded();
+      const [chip, more] = [tile.locator("[data-pe-chip]").last(), tile.locator('[data-act="more"]')];
+      await expect(more).toBeVisible();
+      await expect.poll(() => more.evaluate((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))).toBe(true);
+      const [c, m] = [(await chip.boundingBox())!, (await more.boundingBox())!];
+      expect(c.x + c.width <= m.x || c.y + c.height <= m.y || c.y >= m.y + m.height, `${JSON.stringify(c)} meets ${JSON.stringify(m)}`).toBe(true);
+    }
     expect(await over(page)).toBeLessThanOrEqual(0);
 
     const { ids } = await openEditor(page, paid(null, "narrow"));

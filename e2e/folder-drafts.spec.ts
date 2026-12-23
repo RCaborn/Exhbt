@@ -132,7 +132,8 @@ test.describe("the whole road", () => {
     await expect(page.getByText("Then we send these 3 projects to our AI and keep them with your drafts.")).toBeVisible();
 
     // Nothing has left the device: no request but the page's own code, and none that names a file or says how many.
-    const ours = asked.filter((r) => !/\/_next\/|\/__nextjs|\/api\/pv$/.test(new URL(r.url).pathname));
+    // (A blob: address is the browser's own copy of something on the page. Safari's engine lists those too.)
+    const ours = asked.filter((r) => !r.url.startsWith("blob:") && !/\/_next\/|\/__nextjs|\/api\/pv$/.test(new URL(r.url).pathname));
     expect(ours.map((r) => r.url)).toEqual([]);
     for (const { said } of asked) expect(said).not.toMatch(/small-planets|demand-forecast|hourly_demand|Handover|PHYS3071|redshift|Lecture|\b24\b files/i);
     expect(await asksToLeave(page)).toBe(false);
@@ -521,7 +522,8 @@ test.describe("the switch", () => {
     await expect(page).toHaveTitle(/^Start from a folder/);
     await page.context().clearCookies();
     await page.request.get("/dev/folder?set=quiet&next=/account");
-    await page.goto(START_FROM_FOLDER);
+    // Safari's engine calls a page that sends you on to another an interrupted one.
+    await page.goto(START_FROM_FOLDER).catch((e) => expect(String(e)).toContain("interrupted by another navigation"));
     await expect(page).toHaveURL(new RegExp(`/login/new\\?next=${encodeURIComponent(START_FROM_FOLDER)}$`));
   });
 });
