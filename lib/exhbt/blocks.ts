@@ -1,6 +1,8 @@
 import { z } from "zod/v4";
 import { flowShown, FORMAT_LIMITS, FORMAT_RULES, FORMATS, formatOf, isFormat, isShown, shownSections, type Format, type Need } from "./formats";
-import { asChart, CHART_LIMITS, ChartSchema, chartIssues, chartTexts, publicChart, untouchedChart, type Chart } from "./charts";
+import { asChart, CHART_LIMITS, ChartSchema, chartIssues, chartTexts, isProtected, publicChart, untouchedChart, type Chart } from "./charts";
+import { publicRecipe, readRecipe, withoutRecipe } from "../graph-recipe";
+import type { Recipe } from "../graphs/recipe";
 
 /**
  * An exhbt as stored (exhbts.blocks): the layout Rory set on 12 Nov 2026, as data, with the
@@ -169,7 +171,20 @@ const SectionId = z.string().min(1).max(40);
 const SectionTitle = z.string().optional();
 
 export const FindingsSectionSchema = z.object({ id: SectionId, kind: z.literal("findings"), items: z.array(RichTextSchema), title: SectionTitle });
-export const GraphSectionSchema = z.object({ id: SectionId, kind: z.literal("graph"), chart: ChartSchema });
+/**
+ * `chart` is the graph every part of the app reads: the word count, the number check, the classic editor, search
+ * and link pictures. `recipe` (decision 0046) is the same result drawn from the person's own rows, there only on a
+ * graph made that way. `chart` is then its plain twin, built by code from the same numbers (lib/graph-twin.ts), and
+ * `twin` is that chart's mark: a chart that no longer matches it was changed by hand, and wins. A recipe this copy
+ * of the code can't read is dropped and the chart draws.
+ */
+export const GraphSectionSchema = z.object({
+  id: SectionId,
+  kind: z.literal("graph"),
+  chart: ChartSchema,
+  recipe: z.custom<Recipe>((v) => readRecipe(v) !== undefined).optional().catch(undefined),
+  twin: z.string().optional().catch(undefined),
+});
 /** Where a picked figure sits on its page: fractions of the page's width and height, from the top left. */
 export const FigureBoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() });
 export type FigureBox = z.infer<typeof FigureBoxSchema>;
@@ -327,6 +342,8 @@ function withIds(sections: unknown[]): unknown[] {
     seen.add(id);
     const out: Record<string, unknown> = { ...s, id };
     if (out.kind === "graph" && isObject(out.chart)) out.chart = asChart(out.chart as Chart);
+    if (out.kind === "graph" && "recipe" in out && !readRecipe(out.recipe)) delete out.recipe;
+    if (out.kind === "graph" && "twin" in out && !out.recipe) delete out.twin;
     // Formatting kept beside a plain string (decision 0032) is read only while it spells that string, and has some formatting in it.
     const beside = BESIDE[String(out.kind)];
     if (beside && beside[1] in out && !spells(out[beside[1]], out[beside[0]])) delete out[beside[1]];
@@ -836,8 +853,11 @@ export function publicDoc(raw: ExhbtDoc): ExhbtDoc {
     // A kind the layout doesn't draw, and a section with nothing to show, stay in the working copy, not in what employers see.
     if (!isShown(d, s) || isBlank(s)) return [];
     switch (s.kind) {
-      case "graph":
-        return [{ ...s, chart: publicChart(s.chart) }];
+      case "graph": {
+        // A graph whose numbers are protected is today's chart and nothing else: no row, row name or column goes live.
+        const shown = { ...withoutRecipe(s), chart: publicChart(s.chart) };
+        return [s.recipe && !isProtected(s.chart) ? { ...shown, recipe: publicRecipe(s.recipe) } : shown];
+      }
       case "image": {
         if (!s.picked) return [s];
         const rest = { ...s };

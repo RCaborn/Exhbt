@@ -384,6 +384,9 @@ export function chartIssues(raw: Chart, p: string): Issue[] {
 
 /* ---------------- Protecting the real numbers ---------------- */
 
+/** Whether the person asked for this graph's real numbers to stay private. */
+export const isProtected = (c: Chart): boolean => "protect" in c && !!c.protect;
+
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
 /**
