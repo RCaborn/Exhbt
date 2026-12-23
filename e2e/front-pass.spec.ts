@@ -126,6 +126,33 @@ test("pressing a link goes from one new page to the next, and Back comes back", 
   await expect(h1).toHaveText("Turn coursework into a page for employers.");
 });
 
+test("no new page sends more script than today's", async ({ page }) => {
+  test.skip(!process.env.E2E_BUILT, "The development server sends every page the same tools of its own. A finished build tells.");
+  const sizes = new Map<string, number>();
+  const weigh = async (path: string) => {
+    const html = await (await get(page.request, path)).text();
+    let all = 0;
+    for (const src of new Set([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]!.replace(/&amp;/g, "&")))) {
+      if (!sizes.has(src)) sizes.set(src, (await (await page.request.get(src)).body()).length);
+      all += sizes.get(src)!;
+    }
+    return all;
+  };
+  const weights: Record<string, [number, number]> = {};
+  for (const path of [...ADDRESSES, ...SIGN_IN]) {
+    await page.request.get("/dev/home?switch=off", { maxRedirects: 0 });
+    const today = await weigh(path);
+    await page.request.get("/dev/home?switch=on", { maxRedirects: 0 });
+    weights[path] = [today, await weigh(path)];
+  }
+  console.log("script, today's and the new page's, in bytes", JSON.stringify(weights));
+  for (const [path, [today, now]] of Object.entries(weights)) {
+    expect(today, path).toBeGreaterThan(0);
+    // The new frame round Log in and Sign up brings its stylesheet in a piece of its own, which is a few hundred bytes.
+    expect(now, path).toBeLessThanOrEqual(today + (SIGN_IN.includes(path) ? 1_000 : 0));
+  }
+});
+
 test("nobody can type a new page's own address, with the switch on or off", async ({ page, baseURL }) => {
   const missing = await (await get(page.request, "/nothing-here")).text();
   for (const on of [false, true]) {
