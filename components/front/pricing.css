@@ -162,6 +162,13 @@
     outline: 2px solid var(--color-mint);
     outline-offset: -5px;
   }
+  /* Safari alone: an arrow key there leaves the next job focused but not focus-visible. A press on a radio never focuses it there. */
+  @supports (hanging-punctuation: first) {
+    .front-fan input:focus ~ .front-fan-next {
+      outline: 2px solid var(--color-mint);
+      outline-offset: -5px;
+    }
+  }
   .front-fan .front-shot-pill span {
     display: none;
   }
