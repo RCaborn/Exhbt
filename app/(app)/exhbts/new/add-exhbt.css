@@ -19,6 +19,8 @@
   .add-way,
   .add-layout {
     overflow: clip;
+    /* A clip stops inside the border; this takes it to the card's own edge. */
+    overflow-clip-margin: var(--border-width);
   }
   .add-go::after {
     content: "";
@@ -56,6 +58,9 @@
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .add-cell:hover > :has(.add-go) {
       transform: translateY(calc(-1 * var(--spacing-0-5)));
+      /* Lifted, it still takes a press where its lowest edge was. Only while it's lifted: at rest the pointer just below
+         would lift the card off itself, over and over. A browser without this property misses those two pixels. */
+      overflow-clip-margin: calc(var(--border-width) + var(--spacing-0-5));
     }
   }
   /* The press. A mouse, or Space on a layout's button, is :active, as for Astryx's own Button, but not under a
