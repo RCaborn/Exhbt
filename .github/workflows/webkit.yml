@@ -25,7 +25,6 @@ jobs:
         include:
           - { label: safari }
           - { label: safari, focus: safari }
-          - { label: iphone, phone: "yes" }
     env:
       E2E_WEBKIT: "1"
       E2E_FOCUS: ${{ matrix.focus }}
@@ -39,4 +38,4 @@ jobs:
       - run: npx playwright install --with-deps webkit
       - name: The tests that failed, twice each
         continue-on-error: true
-        run: npx playwright test --project=${{ matrix.phone && 'iphone' || 'safari' }} ${{ matrix.phone && 'e2e/portfolio-phone.spec.ts e2e/editor-phone.spec.ts' || 'e2e/portfolio-bar.spec.ts e2e/portfolio-editor.spec.ts e2e/editor-topbar.spec.ts e2e/editor-sheets.spec.ts e2e/shell.spec.ts' }} -g "never lands behind the bar|axe finds nothing with the strip|with each of its menus and sheets open|leaves the page where it is|past the window|sideways|stays clear|never behind|at the foot" --retries=0 --repeat-each=${{ matrix.phone && '1' || '2' }} --reporter=list --global-timeout=1500000
+        run: npx playwright test --project=safari e2e/editor-night-probe.spec.ts e2e/portfolio-editor.spec.ts e2e/portfolio-bar.spec.ts e2e/editor-topbar.spec.ts -g "what lies behind the words|(night|studio): axe finds no WCAG 2.1 AA violation in the bar|a graph's button is glass on the page|Your links" --retries=0 --repeat-each=2 --reporter=list --global-timeout=1200000
