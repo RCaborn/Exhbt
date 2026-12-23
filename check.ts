@@ -23,7 +23,7 @@ import { fewClaims } from "./ends";
 import { countsFor } from "./asked";
 import { claimsCause, softened, uncompared, withoutNumber } from "./soft";
 import { race } from "./race";
-import { given, once, overcounts, shareNote } from "./once";
+import { given, once, otherSide, overcounts, shareNote } from "./once";
 import { plusMinus } from "./called";
 import { allBut, aside, farRow } from "./apart";
 import { giver, notItsName, testsAnother, withoutIt, undrawn } from "./whose";
@@ -256,6 +256,7 @@ function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark
   if (w.note) { const said = once(m, v, w.note); if (said !== w.note) misses.push({ id: "words", what: "note: its number is beside the mark already" }); w.note = said ?? undefined; }
   if (w.note) { const why = badNote(m, v, w.note, pick2, pick, w.title ?? ""); if (why) { misses.push({ id: "words", what: `note: ${why}` }); w.note = undefined; } }
   if (w.title && fact) w.note = given(m, v, w.title, fact) ?? w.note;
+  if (w.title && !w.note) w.note = otherSide(m, v, w.title) ?? undefined;
   if (w.title && !w.note && fact) w.note = shareNote(m, v, w.title, fact) ?? undefined;
   if (w.title && !w.note && fact && !v.small && (v.form === "marks" || v.form === "cloud") && !v.by) { const q = ownNote(m, v, fact, w.title); if (q) { w.note = q.note; fact = q.f; } }
   // Names come in the order the columns were asked for, so each goes to the column asked for in its place.

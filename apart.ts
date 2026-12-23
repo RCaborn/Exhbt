@@ -25,6 +25,8 @@ function nameOf(m: Material, v: View, f: F): string[] {
 export function aside(m: Material, v: View, note: string, f?: F): string | null {
   if (/^(?:than|whereas|although|which|whose|because|unless|nor|but)\b/i.test(note)) return null;
   const q = /^(?:without|excluding|except(?: for)?|leaving out|not counting|apart from|minus|ignoring)\s+(.+)$/i.exec(note); if (!q || !f || f.kind === "count" || f.parts) return note;
+  // The line without that row is marked, and the note hangs beside the row itself.
+  if (v.form === "cloud" && f.kind === "slope" && f.conds.length === 1 && f.conds[0]!.op === "!=") return `${q[1]!.charAt(0).toUpperCase()}${q[1]!.slice(1).replace(/[.,;]$/, "")}, left out of the line`;
   const far = farRow(m, v, f), name = f.conds.length === 1 ? nameOf(m, v, f) : [], own = name.some((w) => q[1]!.toLowerCase().includes(w)); if (!own && !far) return note;
   return far?.line ? `${q[1]!.charAt(0).toUpperCase()}${q[1]!.slice(1).replace(/[.,;]$/, "")}, left out of the line` : null;
 }

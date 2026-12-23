@@ -171,7 +171,7 @@ export function plane(s: Scene, g: Graph) {
     if (jump?.every(Boolean)) s.line("finding", `M${r1(jump[0][0])} ${r1(jump[0][1])}L${r1(jump[1][0])} ${r1(jump[1][1])}`, "gx-run gx-ink gx-dots");
     // A step is named from the top of the column it steps to, clear of the line it crosses.
     // "Without the newest one" is about the one the line leaves out, so that is the one it points at.
-    const gone = mark?.kind === "slope" && mark.where && /^(?:without|leaving out|apart from|except|not counting)\b/i.test((note.text ?? "").trim()) ? X.map((_, i) => i).filter((i) => X[i] !== null && Y[i] !== null && !hot.includes(i)) : [];
+    const gone = mark?.kind === "slope" && mark.where && /^(?:without|leaving out|apart from|except|not counting)\b|, left out of the line$/i.test((note.text ?? "").trim()) ? X.map((_, i) => i).filter((i) => X[i] !== null && Y[i] !== null && !hot.includes(i)) : [];
     const c = gone.length === 1 ? at(gone[0]!) : step ? target.filter((i) => X[i] === two[1]).map(at).reduce((p, q) => (q[1] < p[1] ? q : p)) : jump?.every(Boolean) ? [(jump[0][0] + jump[1][0]) / 2, (jump[0][1] + jump[1][1]) / 2] : col ? [target.map(at).reduce((p, q) => p + q[0], 0) / target.length, Math.min(...target.map((i) => at(i)[1]))] : heart(target.map(at));
     const max = s.phone ? 132 : 190;
     s.callout("finding", [s.noteLines(note, max), s.noteLines(note, max * 0.72), s.noteLines(note, max * 1.5)], { x: c[0], y: c[1], r: rings.length ? bold + 4.5 : bold + 1 }, plot, { must: true, far: 330, near: 8, pad: 8 });
