@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { IntroSuggestion } from "../app/(app)/portfolio/actions";
+import type { IntroSuggestion } from "../app/(app)/portfolio/suggest-intro";
 import type { BuilderState } from "../app/(app)/portfolio/steps";
 import { AIM_MAX_CHARS, aimOf, aimProblem, nextAim } from "../lib/aim";
 import { factsAsText, hasIntroFacts, introProjects, standInLines, type IntroFacts } from "../lib/ai/intro-facts";
