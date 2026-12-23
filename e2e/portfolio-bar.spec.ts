@@ -341,6 +341,26 @@ test.describe("The first minute", () => {
     await expect(page.locator("[data-first-run]")).toHaveCount(0);
   });
 
+  test("with the look the last thing to do, the strip goes as the menu closes, so the page doesn't move behind it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openEditor(page, fresh(FULL, "last-look"));
+    const strip = page.locator('[data-first-run="wide"]');
+    const top = () => page.locator(HOME).evaluate((el) => el.getBoundingClientRect().top);
+    await settle(page);
+    const before = await top();
+    await strip.getByRole("button", { name: /^Pick a look/ }).click();
+    await expect(page.locator("[data-look-menu]")).toBeVisible();
+    await expect(strip.locator('[data-todo="look"]')).toHaveAttribute("data-done", "true");
+    await settle(page);
+    expect(await top()).toBe(before);
+    await page.keyboard.press("Escape");
+    await expect(strip).toHaveCount(0);
+    // Opened again, the menu doesn't bring it back.
+    await toolbar(page).getByRole("button", { name: "Look", exact: true }).click();
+    await expect(page.locator("[data-look-menu]")).toBeVisible();
+    await expect(strip).toHaveCount(0);
+  });
+
   test("the strip asks for the job or industry when nothing says; given, it is ticked, named and kept, and not asked again", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await newPerson(page, "first-aim");
