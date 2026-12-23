@@ -307,7 +307,10 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
 
 /* ---------------- what the themes showed ---------------- */
 {
-  const css = GRAPH_CSS.replace(/\s*([{}:;,>])\s*/g, "$1"); is("a box from 340 to 450 wide is filled by the phone's drawing, and a wider one gets the next", /\[data-size=phone\][^{]*>\.gx\{[^}]*width:min\(100%,400px\)/.test(css) && /@container \(max-width:449px\)\{(?:[^{}]*\{[^{}]*\})*[^{}]*\[data-size=phone\]/.test(css), css.match(/[^}]*data-size[^}]*\}/g)?.join(" "));
+  const css = GRAPH_CSS.replace(/\s*([{}:;,>])\s*/g, "$1"); const fills = (size: string, most: number) => css.includes(`.gx-figure:not([data-live]) .gx-plot>[data-size=${size}]:not(:only-child)>.gx{width:min(100%,${most}px)}`), from = (under: number, size: string) => new RegExp(`@container \\(max-width:${under}px\\)\\{(?:[^{}]*\\{[^{}]*\\})*[^{}]*\\[data-size=${size}\\][^{]*\\{display:block\\}`).test(css), sizes = css.match(/[^}]*data-size[^}]*\}/g)?.join(" ");
+  is("a box up to 449 wide is filled by the phone's drawing, one up to 624 by the next and a wider one by the widest", fills("phone", 425) && fills("mid", 624) && fills("wide", 864) && from(449, "phone") && from(624, "mid"), sizes);
+  const plain = figure(G.s10!, [340, 520, 720]).html, live = figure(G.s10!, [340, 520, 720], { live: true }).html;
+  is("a figure the script will redraw says so, keeps its drawing's own size and shows the phone's up to 479", !plain.includes("data-live") && live.includes('id="g" data-live>') && live.replace(" data-live", "") === plain && /@container \(max-width:479px\)\{\[data-live\][^{}]*\{display:none\}\[data-live\][^{}]*\[data-size=phone\][^{}]*\{display:block\}\}/.test(css) && !/\[data-live\][^{}]*\{[^{}]*width/.test(css.replaceAll(":not([data-live])", "")), sizes);
   const bad: string[] = []; let far = 0;
   for (const id of ["s10", "s21", "d19"]) for (const w of [320, 340, 390, 640]) LOOKS.forEach(({ name }, k) => {
     const g = G[id]!, L = at(g, w, k), T = words(L, k), note = fill(g.recipe.note!, g.recipe), b = phrase(T, note), on = id === "d19" ? "Old Tom" : SMALL[id]!.note.on, i = markOf(L, on); if (!b || i < 0) { bad.push(`${id} at ${w} in ${name}: no note or no mark`); return; }

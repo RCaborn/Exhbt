@@ -4,9 +4,10 @@ import { CUTS, esc, fewer, fill, number, sentences } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
- * graphs, how it was tested, and the hidden table. The server writes it at 320, 520 and 720 px and the
- * stylesheet shows the widest that fits its box, so nothing spills before any script runs. The script in
- * feel.ts then redraws it at the exact width, with the page's own letter widths.
+ * graphs, how it was tested, and the hidden table. The server writes it at 340, 520 and 720 px and the
+ * stylesheet shows the one nearest its box, so nothing spills before any script runs. The script in
+ * feel.ts then redraws it at the exact width, with the page's own letter widths. A page that runs the
+ * script says so with `live`, so what stands under the graph hardly moves when it does.
  */
 export function figure(g: Checked, widths: readonly number[], o: Options = {}): { html: string; drawings: Laid[] } {
   const r = g.recipe, seen = drawn(g), blank = r.small ? 0 : rowsOf(g).rows - seen, n = r.thin?.of ?? seen, drawings: Laid[] = [], id = o.id ?? "g";
@@ -33,7 +34,7 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   const kept1 = fewer(spelt, few); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
   const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: "", w }))).find((q) => rest + countWords(`${q.w} ${q.t} ${q.t ? "Tested" : ""}`) <= PLOT_LIMITS.seenWords) ?? { t: "", w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n));
   if (r.tested && seenTest !== r.tested) more.unshift(`Tested: ${low(r.tested)}`);
-  const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}>
+  const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.live ? " data-live" : ""}>
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${what}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
 <figcaption class="gx-foot">${seenTest ? `<p><b>Tested:</b> ${esc(stop(low(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>

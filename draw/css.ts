@@ -10,8 +10,9 @@ const v = (name: string) => { const t = THEME_VARS.find((q) => q.name === name);
  * the build drops the plain one, only where the browser has it, and solid for less transparency, more contrast and
  * forced colours. On paper they aren't there.
  *
- * Of the widths the server drew, the widest that fits its box is shown. Between a phone and a tablet the phone's fills
- * its box, up to a quarter larger, and from 450 px the 520 one is shown a little smaller, so no box has a gap at its side.
+ * Of the widths the server drew, the one nearest its box is shown, up to a quarter larger or an eighth smaller, so a box
+ * up to 864 px wide has a gap of 24 px at its side at most. A figure that `feel` will redraw (`live`) is shown at its own
+ * size until then: rows keep their height at any width, so the page under them stays where it is.
  */
 export const GRAPH_CSS = `
 .gx-figure{position:relative;margin:0;color:${v("--g-ink")};font-family:${v("--g-font")}}
@@ -31,10 +32,11 @@ export const GRAPH_CSS = `
 @container (min-width:560px){.gx-part{display:inline-block}}
 @container (max-width:519px){.gx-minis{grid-template-columns:1fr;gap:26px}.gx-each,.gx-foot{font-size:15px}}
 .gx-plot>[data-size]:not(:only-child){display:none}.gx-plot>[data-size=wide]:not(:only-child){display:block}
-@container (max-width:719px){.gx-plot:has(>[data-size=mid])>[data-size=wide]{display:none}.gx-plot>[data-size=mid]:not(:only-child){display:block}}
+@container (max-width:624px){.gx-plot:has(>[data-size=mid])>[data-size=wide]{display:none}.gx-plot>[data-size=mid]:not(:only-child){display:block}}
 @container (max-width:449px){.gx-plot>[data-size]:not(:only-child){display:none}.gx-plot>[data-size=phone]:not(:only-child){display:block}}
 @container (max-width:519px){.gx-plot:not(:has(>[data-size=mid]))>[data-size]:not(:only-child){display:none}.gx-plot:not(:has(>[data-size=mid]))>[data-size=phone]:not(:only-child){display:block}}
-.gx-plot>[data-size=phone]:not(:only-child)>.gx{width:min(100%,400px)}
+.gx-figure:not([data-live]) .gx-plot>[data-size=phone]:not(:only-child)>.gx{width:min(100%,425px)}.gx-figure:not([data-live]) .gx-plot>[data-size=mid]:not(:only-child)>.gx{width:min(100%,624px)}.gx-figure:not([data-live]) .gx-plot>[data-size=wide]:not(:only-child)>.gx{width:min(100%,864px)}
+@container (max-width:479px){[data-live] .gx-plot>[data-size]:not(:only-child){display:none}[data-live] .gx-plot>[data-size=phone]:not(:only-child){display:block}}
 .gx{display:block;max-width:100%;height:auto;overflow:visible;font-family:${v("--g-font")};-webkit-user-select:none;user-select:none}
 .gx-t{fill:${v("--g-ink")}}
 .gx-b{font-weight:600}

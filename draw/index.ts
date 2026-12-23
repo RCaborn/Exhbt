@@ -39,6 +39,8 @@ export type Options = {
   id?: string;
   /** Leaves to the press what the page has no words left for: the counts beside a column of percentages, and a note that says only what the page has already. */
   brief?: boolean;
+  /** The page will run `feel` on this figure. Until then its drawing keeps its own size, so the page hardly moves when it is redrawn to fit. */
+  live?: boolean;
 };
 export type Laid = { svg: string; width: number; height: number; hits: Hits; zoom?: Zoom; /** Lines the reader must see: cut axes, thinning, words that had no room. */ said: string[]; /** How it was drawn, for behind the press. */ more: string[]; scene: Scene };
 
