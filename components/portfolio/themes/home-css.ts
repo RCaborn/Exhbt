@@ -37,7 +37,7 @@ ${wide(`.nh{${sizes("-wide")}}`)}
 .nh-face{grid-column:1}
 .nh-hero{--snug:.97}.nh-name{grid-column:2;width:100%;--room:calc(var(--w) - var(--face) - 24px);font:var(--pf-display-weight) var(--name) var(--font-display);${STRETCH};text-transform:var(--pf-name-case);color:var(--pf-heading)}
 .nh-hi>span{${NAME_SIZE}}.nh-name>span{${NAME_SIZE};letter-spacing:var(--pf-tracking);overflow-wrap:anywhere;text-wrap:balance}
-[data-script=other]>.nh-name>span{letter-spacing:0;line-height:1.2}
+[data-script=other]>.nh-name>span{letter-spacing:0;line-height:1.2}[data-crowded]>.nh-name>span{line-height:1.2}
 @container (max-width:859.9px){.nh .nh-hero[data-stack]>.nh-name{grid-area:2/1/3/-1;margin-top:14px;--room:var(--w)}}
 .nh-bio{position:relative;max-width:31em;margin-top:16px;font:400 var(--intro) var(--pf-font-body);color:var(--pf-soft);text-wrap:pretty;overflow-wrap:break-word}
 .nh-bio p{font:inherit}.nh-para+.nh-para{margin-top:.6em}.nh-bio .nh-line{text-wrap:wrap;font-weight:600;color:var(--pf-ink)}.nh-line+.nh-para{margin-top:.25em}

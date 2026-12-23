@@ -100,8 +100,12 @@ const WALL = {
   wide: { width: 1120, cap: 300, tall: 400, gap: 34, picture: 110, largest: 250 },
 } as const;
 const TIGHT = 0.78;
-/** The letters that hang below their line. */
-const TAIL = /[gjpqyçşţąęųįQ,]/;
+/** Hangs below its line: a tail, a comma, or a mark under the letter (ọ, ş, ę). */
+const hangs = (s: string) => /[gjpqyQ,]|[\u0323-\u0331]/.test(s.normalize("NFD"));
+/** Whether a line has an accented capital in it (É), which stands above the line's own box. */
+export const hatted = (line: string) => /\p{Lu}[\u0316-\u0331]*[\u0300-\u0315]/u.test(line.normalize("NFD"));
+/** Stands above a capital's height: that, a ring (å), or two accents on one letter (ễ). */
+const stands = (s: string) => hatted(s) || /\u030a|[\u0300-\u0315]{2}/.test(s.normalize("NFD"));
 
 /** Gallery: every way of breaking the name into one, two or three lines, keeping the one that prints largest and leaves the picture its space. */
 export function wallName(look: NewThemeId, name: string, tracking: number, at: keyof typeof WALL): WallName {
@@ -133,24 +137,24 @@ export function wallName(look: NewThemeId, name: string, tracking: number, at: k
     if (best && score <= top) continue;
     top = score;
     const last = lines.at(-1)!;
-    best = { lines, longest, shortest, short, leading, tail: /[gjpqyç,]/.test(last) ? (leading > TIGHT ? 0.1 : 0.17) : 0, cap: Math.round(cap), beside };
+    best = { lines, longest, shortest, short, leading, tail: hangs(last) ? (leading > TIGHT ? 0.1 : 0.17) : 0, cap: Math.round(cap), beside };
   }
   return best!;
 }
 
 /** Whether a tail on the line above (the g of "cummings") would hang over a picture that starts at `from`. */
 function tailOver(look: NewThemeId, above: string, tracking: number, size: number, from: number): boolean {
-  return [...above].some((c, i) => TAIL.test(c) && runs(look, above.slice(0, i + 1), tracking) * size > from);
+  return [...above].some((c, i) => hangs(c) && runs(look, above.slice(0, i + 1), tracking) * size > from);
 }
 
 /** Lines sit close, and open up where a tail or an accent would meet the line beside it. */
-function leadingOf(lines: string[], latin: boolean): number {
+export function leadingOf(lines: string[], latin: boolean): number {
   if (!latin) return 1.15;
   if (lines.length === 1) return TIGHT;
-  const tails = lines.slice(0, -1).some((l) => TAIL.test(l));
-  const hats = lines.slice(1).some((l) => /\p{Lu}\p{M}/u.test(l.normalize("NFD")));
-  return tails && hats ? 1.12 : hats ? 1 : tails ? 0.93 : TIGHT;
+  const tails = lines.slice(0, -1).some(hangs);
+  const hats = lines.slice(1).some(stands);
+  return tails && hats ? 1.2 : hats ? 1 : tails ? 0.93 : TIGHT;
 }
 
-/** Whether the first line starts with an accent above a capital, which stands above the line's own box. */
-export const hatted = (line: string) => /\p{Lu}\p{M}/u.test(line.normalize("NFD"));
+/** Whether two lines of a name could meet, wherever it breaks: a word that hangs, then one that stands. */
+export const crowded = (name: string) => wordsOf(name).some((word, i, all) => hangs(word) && all.slice(i + 1).some(stands));

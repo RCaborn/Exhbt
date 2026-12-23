@@ -33,7 +33,8 @@ import { readFileSync, writeFileSync } from "node:fs";
  * files is its own + at 92% over its own minus.
  *
  * Each has its accented letters in a second file, as Inter does. Instrument Serif has none for Vietnamese or Yoruba, so its
- * second file borrows Newsreader's at weight 410 and 72% of their width, as Night's pages do.
+ * second file borrows Newsreader's at weight 410 and 72% of their width, as Night's pages do. Where a face has no ṣ or ḥ, the
+ * second file has its own s or h over the dot of its ọ.
  *
  * Run from the repo root: node scripts/og-fonts.mjs
  */
