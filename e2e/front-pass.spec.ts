@@ -1,8 +1,8 @@
 import { createHmac } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { NEW_PAGES } from "../lib/home-switch";
 import { PASS_SECONDS, passFor, TRY_HOME_COOKIE } from "../lib/try-first";
+import { expect, test, type APIRequestContext, type Page } from "./editor-test";
 import { buildAhead, uniqueEmail, warm } from "./helpers";
 
 /*
