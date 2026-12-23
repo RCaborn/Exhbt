@@ -6,7 +6,7 @@ const PORT = Number(process.env.E2E_PORT) || 3200;
 /**
  * E2E_BUILT=1 (`npm run test:e2e:built`, and CI) tests a finished build of the site: `next build` with the tests' own settings
  * (next.config.ts), then `next start`. The development server is quicker to start for one spec, and stays the default. For the
- * whole suite the build is quicker, since no page is compiled while a test waits, and it is closer to the live site: on 22 Dec 2026 a
+ * whole suite the build is quicker, since no page is compiled while a test waits, and it is closer to the live site: on 23 Dec 2026 a
  * fault that lost people's last change went live with every test green, because a development server hides that kind.
  * npm names the script it is running, so the script needs no setting of its own (Windows would write one differently).
  */
@@ -14,7 +14,7 @@ const BUILT = process.env.E2E_BUILT === "1" || process.env.npm_lifecycle_event =
 
 /*
  * Safari's engine (WebKit), for the edit-on-page editor's own specs and nothing else. The three projects are
- * listed only when E2E_WEBKIT is set, so a plain `playwright test`, and CI's twelve e2e groups, are the four
+ * listed only when E2E_WEBKIT is set, so a plain `playwright test`, and CI's e2e jobs, are the four
  * projects below and nothing more. .github/workflows/webkit.yml sets E2E_WEBKIT=1 on a runner that installs
  * WebKit. E2E_WEBKIT=chromium runs the same three projects (their sizes, pixel ratios and user agents) on
  * Chromium, for a machine with no WebKit: a test that fails there too fails on the size, not on the engine.
