@@ -1,12 +1,13 @@
+import { BIG, EDGE, fitRows, level, noteWords, R, short, under, upright, type Pt } from "./kit";
 import { r1, radius } from "./marks";
+import { inOrder } from "./order";
 import { footAxis, frame, heart, leftAxis, leftRoom, order, seg, tickSize } from "./plane";
+import { sheet, stand, walk, type Row } from "./rows";
 import { dateTicks, scale, ticks } from "./scale";
-import type { Graph, Line, Scene, Shade } from "./scene";
+import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { conditions, match, stretch } from "./slice";
-import { cell, dateShow, number, wrap } from "./text";
+import { cell, dateShow, number, places, wrap, type Weight } from "./text";
 import { PLOT_LIMITS } from "../recipe";
-
-const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 
 /** `shares`: a share for each group, always with what it is a share of. Forty or fewer cases are drawn one by one. */
 type Cell = { x: number; k: number; a: number; b: number; i: number };
@@ -32,62 +33,87 @@ function joint(g: Graph): { at: Set<number>; text: string } | null {
   return b ? { at, text: `${c.value.charAt(0).toUpperCase()}${c.value.slice(1)}: ${f.text}, ${number(a)} of ${number(b)}` } : null;
 }
 export function shares(s: Scene, g: Graph) {
-  const r = g.r, xc = g.col(r.x)!, by = g.col(r.by), z = tickSize(s);
-  const cells = shareCells(g);
-  const kinds = [...new Set(cells.map((c) => c.x))].sort((a, b) => a - b);
-  if (kinds.length > 8) return across(s, g, cells);
+  const r = g.r, xc = g.col(r.x)!, by = g.col(r.by), cells = shareCells(g), found = [...new Set(cells.map((c) => c.x))].sort((a, b) => a - b);
+  if (!xc.levels && found.length > 8) return across(s, g, cells);
+  const name = (v: number) => (xc.levels ? g.called(xc.levels[v]!, r.x!) : xc.type === "date" ? String(v) : `${short(g.name(r.x))} ${number(v)}`), share = (c: Cell) => (100 * c.a) / c.b, last = by?.levels ? by.levels.length - 1 : 0;
+  // Two groups stand as the source has them, the one compared with first. More go by their share, unless their names are steps.
+  const kinds = xc.levels && found.length > 2 ? inOrder(found.map((v) => xc.levels![v]!), (k) => share(cells.filter((c) => c.x === found[k]).at(-1)!)).map((k) => found[k]!) : found;
 
-  const mark = g.fact(r.mark), both = joint(g), hotX = both ? null : mark?.where ? stretch(g.data, mark.where, r.x!) : null, at0 = r.strong ? g.lead(null, r.x!) : null, hot = (c: Cell) => (both ? both.at.has(c.x) : r.strong === "" ? false : at0 !== null && xc.levels ? c.x === at0 : hotX ? c.x >= hotX[0] && c.x <= hotX[1] : c.x === kinds[kinds.length - 1]);
-  const name = (v: number) => (xc.levels ? g.called(xc.levels[v], r.x!) : xc.type === "date" ? String(v) : `${short(g.name(r.x))} ${number(v)}`);
-  const single = Math.max(...cells.map((c) => c.b)) <= 40, side = !s.phone, nameW = side ? Math.min(180, Math.max(...kinds.map((v) => s.m(name(v), s.tag + 1, "b")))) + 24 : 0;
-  // The big figure is the one the words use: "70%" where they give a share, with the count it stands for beside it.
-  const words = `${r.title} ${r.note ?? ""}`, rate = r.stated.find((q) => words.includes(`{${q.id}}`) && q.unit === "%" && cells.some((c) => Math.abs((100 * c.a) / c.b - q.value) < 0.51 && number((100 * c.a) / c.b, (q.text.split(".")[1] ?? "").replace(/\D/g, "").length) === q.text.replace(/\s*%$/, "")));
-  const told = [mark, ...(mark?.parts ?? []).map((id) => g.fact(id)), ...r.facts.filter((f) => words.includes(`{${f.id}}`))].find((f) => f?.kind === "share") ?? rate, pc = !!told && cells.every((c) => c.b >= 10), dps = told?.text.split(".")[1]?.match(/^\d+/)?.[0].length ?? 0;
-  const large = (c: Cell) => (pc ? `${number((100 * c.a) / c.b, dps)}%` : String(c.a)), rest = (c: Cell) => (pc ? `${c.a} of ${c.b}` : `of ${c.b}`);
-  // A rate is printed as finely as the words give it: 58.9% in the title isn't 59% in the picture.
-  const used = new Set([r.mark, ...[...`${r.title} ${r.note ?? ""}`.matchAll(/\{(\w+)\}/g)].map((q) => q[1])]), fine = Math.max(0, ...[...r.facts, ...r.stated].filter((q) => used.has(q.id)).map((q) => /^\d+(?:\.(\d+))?%$/.exec(q.text)?.[1]?.length ?? 0));
-  // Where the title gives the counts themselves, "165 against 120", they are what is printed.
-  const counted = !fine && [...r.title.matchAll(/\{(\w+)\}/g)].filter((q) => g.fact(q[1])?.kind === "count").length > 1, plainly = (c: Cell) => (counted || c.b < PLOT_LIMITS.shareRows ? `${number(c.a)} of ${number(c.b)}` : `${number((100 * c.a) / c.b, fine)}%`);
-  const big = s.phone ? 25 : 30, endW = Math.max(...cells.map((c) => (single ? s.m(large(c), big, "f") + s.m(` ${rest(c)}`, s.tag, "r") : s.m(plainly(c), s.tag, "b")))) + 18;
-  const left = nameW, right = s.w - endW, hits = { x: [] as number[], y: [] as number[], shade: [] as Shade[], cell: [] as Cell[], full: [] as boolean[] };
-  let y = s.head + 6;
-  const said = g.note(), label = [said && [said.big, said.text].filter(Boolean).join(" "), said?.chance].filter(Boolean).join(". ") || (/^count$/i.test(short(g.name(r.y[0]))) ? "" : short(g.name(r.y[0])) + (r.y[1] ? `, of ${short(g.name(r.y[1])).toLowerCase()}` : ""));
-  if (single) {
-    // Each case is a mark: filled if it counts, open if not. Rows wrap in tens.
-    const most = Math.max(...cells.map((c) => c.b)), per = Math.min(most, s.phone ? 10 : 20), step = Math.min(s.phone ? 30 : 50, (right - left) / per), R = Math.min(step * 0.33, 15), numX = side ? Math.min(s.w - endW + 14, left + per * step + 14) : Math.min(s.w - endW + 14, left + per * step + 14), numW = Math.max(...cells.map((c) => s.m(large(c), big, "f")));
-    for (const v of kinds) for (const c of cells.filter((q) => q.x === v)) {
-      if (!side) { s.write("marks", [{ text: name(v), weight: "b", size: s.tag + 1 }], 0, y); y += s.tag * 1.24 + 10; }
-      const lines = Math.ceil(c.b / per), tall = Math.max(lines * step, s.words ? big * 1.2 : 0), mid = y + tall / 2, first = mid - (lines * step) / 2;
-      if (side) s.write("marks", wrap(name(v), nameW - 16, s.tag + 1, "b", s.m).map((text) => ({ text, weight: "b", size: s.tag + 1 })), 0, mid - s.tag * 0.65);
-      const at = Array.from({ length: c.b }, (_, i): [number, number] => [left + R + 2 + (i % per) * step, first + step / 2 + Math.floor(i / per) * step]);
-      at.forEach(([a, b], i) => { hits.x.push(a); hits.y.push(b); hits.shade.push(i < c.a ? (hot(c) ? "strong" : "soft") : "quiet"); hits.cell.push(c); hits.full.push(i < c.a); });
-      s.add("marks", at.slice(c.a).map(([a, b]) => `<circle class="gx-open" cx="${r1(a)}" cy="${r1(b)}" r="${r1(R - 0.8)}"/>`).join(""));
-      s.marks(hot(c) ? "finding" : "marks", hot(c) ? "strong" : "soft", at.slice(0, c.a), hot(c) ? R : R);
-      const w = numW;
-      s.write(hot(c) ? "finding" : "marks", [{ text: large(c), size: big, weight: "f" }], numX + w, mid - big * 0.62, "end"); s.write("marks", [{ text: rest(c) }], numX + w + 6, mid - big * 0.62 + big * 0.97 - s.tag * 0.97);
-      y += tall + (s.phone ? 16 : 20);
-    }
-    if (s.words && both) { const t = wrap(both.text, s.w - left, s.tag, "b", s.m); s.write("finding", t.map((text) => ({ text, weight: "b" as const })), left, y); y += t.length * s.tag * 1.24 + 6; }
-    if (s.words && label) { const t = wrap(label, s.w - left, s.tag, "r", s.m); s.write("finding", t.map((text) => ({ text })), left, y); y += t.length * s.tag * 1.24 + 4; }
-    s.h = y;
-  } else {
-    const x = scale(0, 100, left + 6, right - 4), R = radius(12, s.look.dot, s.phone) * 1.3, rows = kinds.length, step = s.phone ? 58 : 46;
-    const foot = y + rows * step;
-    for (const t of [0, 50, 100]) s.line("ground", `M${r1(x(t))} ${r1(y)}V${r1(foot)}`, "gx-grid");
-    kinds.forEach((v, row) => {
-      const cy = y + row * step + (s.phone ? 38 : 24), cs = cells.filter((q) => q.x === v), pts = cs.map((c): [number, number] => [x((100 * c.a) / c.b), cy]);
-      s.write("ground", [{ text: name(v), weight: "b" }], 0, side ? cy - s.tag * 0.62 : cy - 14 - s.tag * 1.24);
-      s.line("ground", `M${r1(x(0))} ${r1(cy)}H${r1(x(100))}`, "gx-axis");
-      if (pts.length > 1) s.line("guides", `M${r1(pts[0][0])} ${r1(cy)}H${r1(pts[1][0])}`, "gx-run gx-ink");
-      cs.forEach((c, k) => { const h = by ? c.k === (by.levels!.length - 1) : hot(c); s.marks(h ? "finding" : "marks", h ? "strong" : "soft", [pts[k]], R * (h ? 1.2 : 1), { halo: true }); hits.x.push(pts[k][0]); hits.y.push(cy); hits.shade.push(h ? "strong" : "soft"); hits.cell.push(c); hits.full.push(true); });
-      const c = cs[cs.length - 1], t = plainly(c);
-      s.write(hot(c) ? "finding" : "marks", [{ text: t, weight: "b" }], s.w, cy - s.tag * 0.62, "end");
-    });
-    s.h = footAxis(s, x, [0, 50, 100].map((v) => ({ v, text: `${v}%` })), foot, left, right, label, { gap: 0 });
-    if (s.words && both) { const t = wrap(both.text, s.w - left, s.tag, "b", s.m); s.write("finding", t.map((text) => ({ text, weight: "b" as const })), left, s.h + 8); s.h += 8 + t.length * s.tag * 1.24 + 4; }
+  // Whom the recipe draws strong, or else whom the marked share is about.
+  const mark = g.fact(r.mark), both = joint(g), told = g.leads(r.x!), hotX = !both && !told && mark?.where ? stretch(g.data, mark.where, r.x!) : null, hot = (x: number) => (both ? both.at.has(x) : told ? told.includes(x) : hotX ? x >= hotX[0] && x <= hotX[1] : x === found.at(-1));
+  // "Students in group" is students, since every row is a group. "Expert, of expert parts" says it twice.
+  const part = short(g.name(r.y[0])), whole = short(g.name(r.y[1])).replace(/\s+(?:in|per|for|from) (?:(?:each|the|a|that|every) )?(?:group|row|category|total|all)$/i, "").trim(), axis = !whole ? part : whole.toLowerCase().includes(part.toLowerCase()) ? `Share of ${lower(whole)}` : `${part}, of ${lower(whole)}`, plain = /^count$/i.test(short(g.name(r.y[0]))) ? "" : axis, note = noteWords(g), on = r.noteOn ? g.noted()?.rows ?? [] : [], hots = kinds.filter(hot), stands = r.noteOn ? cells.find((c) => on.includes(c.i) || (!!on.length && xc.v![on[0]!] === c.x)) : hots.length === 1 ? cells.filter((c) => c.x === hots[0]).at(-1) : undefined;
+  const cased = !r.y[1], single = Math.max(...cells.map((c) => c.b)) <= 30 || (cased && cells.reduce((n, c) => n + c.b, 0) <= 200), o = { cells, kinds, name, hot, axis: plain, note, stands };
+  if (single) singly(s, g, o); else scaled(s, g, o, by?.levels ? last : -1, share);
+  if (note && !stands) under(s, note); if (both) under(s, both.text);
+}
+type Parts = { cells: Cell[]; kinds: number[]; name: (x: number) => string; hot: (x: number) => boolean; axis: string; note: string; /** The share the note is about. */ stands?: Cell };
+const lower = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+/** "8 of 41" written as the words write it, so the number in the title is the one in the picture. */
+const inWords = (words: string, c: Cell) => new RegExp(`(?<![\\d.,])${number(c.a)} (?:out )?of (?:the |all |all the )?${number(c.b)}(?![\\d]|[.,]\\d)`).test(words);
+
+/** Where a scale of small shares ends, and the step between its numbers. */
+const ENDS: readonly (readonly [number, number])[] = [[0.1, 0.05], [0.2, 0.1], [0.4, 0.2], [0.6, 0.2], [1, 0.5], [2, 1], [3, 1], [4, 2], [6, 2], [8, 4], [10, 5], [12, 4], [16, 8], [20, 10], [30, 10]];
+
+/** Each share on one scale: the part drawn out from nothing, and a lighter line on to the whole. The count stands beside the percentage. */
+function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => number) {
+  const r = g.r, { cells, kinds, hot, name } = o, by = g.col(r.by), z = tickSize(s), title = g.words(r.title), ids = (t: string) => [...t.matchAll(/\{(\w+)\}/g)].map((q) => q[1]!);
+  // A rate is printed as finely as the words give it, and finely enough that two that differ don't look alike, where there are enough cases to say so.
+  const used = new Set([r.mark, ...ids(`${r.title} ${r.note ?? ""}`)]), given = Math.max(0, ...[...r.facts, ...r.stated].filter((q) => used.has(q.id)).map((q) => /^\d+(?:\.(\d+))?%$/.exec(q.text)?.[1]?.length ?? 0)), top = Math.max(...cells.map(share)), alike = new Set(cells.map((c) => share(c).toFixed(0))).size < new Set(cells.map((c) => share(c).toFixed(6))).size;
+  const dp = Math.max(given, Math.min(...cells.map((c) => c.b)) >= 100 && (top < 10 || alike) ? 1 : 0), rate = (c: Cell) => `${number(share(c), dp)}%`, count = (c: Cell) => `${number(c.a)} of ${number(c.b)}`;
+  // Where the title gives the counts themselves, "8 of 41", they are what is printed large. Under ten cases there is no percentage.
+  const counted = !given && (ids(r.title).filter((q) => g.fact(q)?.kind === "count").length > 1 || cells.some((c) => inWords(title, c))), few = (c: Cell) => c.b < PLOT_LIMITS.shareRows, two = last > 0;
+  const say = (c: Cell, big: boolean) => ({ text: counted || few(c) ? count(c) : rate(c), ...(few(c) || (s.brief && !big && c !== o.stands) ? {} : { tail: counted ? rate(c) : count(c) }), size: big ? BIG(s) : s.tag, weight: (big ? "f" : two ? "r" : "b") as Weight });
+  const lined = g.lines().filter((v) => v > 0 && v <= 100), most = Math.max(top, ...lined), [end, step] = most < 25 ? ENDS.find((q) => q[0] >= most * 1.04) ?? [100, 50] : [100, 50], marks = Array.from({ length: Math.round(end / step) + 1 }, (_, i) => i * step), text = (v: number) => `${number(v, v % 1 ? places(step) : 0)}%`;
+  const F = sheet(s, kinds.map((x): Row => {
+    const cs = cells.filter((c) => c.x === x).sort((p, q) => p.k - q.k), low = cs.length > 1 && share(cs[1]!) < share(cs[0]!) ? 1 : 0;
+    return { name: name(x), strong: hot(x), dots: cs.map((c, j) => ({ v: share(c), side: cs.length > 1 && j === low ? -1 : 1, label: say(c, hot(x) && (!two || c.k === last)) })), ...(o.stands && cs.includes(o.stands) && o.note ? { note: { text: o.note, v: share(o.stands) } } : {}) };
+  }), { axis: o.axis, ...(two ? { key: [["soft", g.called(by!.levels![0]!, r.by)], ["strong", g.called(by!.levels![last]!, r.by)]] as [Shade, string][] } : {}), limits: lined, limit: lined.length ? g.limit() : "", loose: 1, span: [0, end], reach: s.words ? s.m(text(end), z, "r") / 2 : 0 });
+
+  const { x, mid } = F, rad = R(s), seen = kinds.flatMap((k, row) => cells.filter((c) => c.x === k).sort((p, q) => p.k - q.k).map((c) => ({ c, p: [x(share(c)), mid[row]!] as Pt }))), strong = (c: Cell) => (two ? c.k === last : hot(c.x)), foot = F.foot + 2;
+  // On to the whole, where the scale goes that far.
+  if (end === 100) for (const y of mid) level(s, "ground", y, x(0), x(end), "gx-grid");
+  if (two) { const d = mid.map((_, row) => seen.filter((q) => q.c.x === kinds[row])).filter((q) => q.length > 1 && Math.abs(q[0]!.p[0] - q[1]!.p[0]) > 2 * rad).map((q) => { const [a, b] = q[0]!.p[0] < q[1]!.p[0] ? q : [q[1]!, q[0]!]; return `M${r1(a!.p[0] + rad)} ${r1(a!.p[1])}H${r1(b!.p[0] - rad)}`; }).join(""); if (d) s.line("marks", d, "gx-run gx-s-soft"); }
+  else for (const want of [false, true]) { const d = seen.filter((q) => strong(q.c) === want && q.p[0] - x(0) > rad).map((q) => `M${r1(x(0))} ${r1(q.p[1])}H${r1(q.p[0] - rad)}`).join(""); if (d) s.line(want ? "finding" : "marks", d, `gx-hair gx-s-${want ? "strong" : "soft"}`); }
+  s.marks("marks", "soft", seen.filter((q) => !strong(q.c)).map((q) => q.p), rad); s.marks(two ? "groups" : "finding", "strong", seen.filter((q) => strong(q.c)).map((q) => q.p), rad * 1.12, { halo: true });
+  if (F.side) { upright(s, "ground", x(0), F.top, foot, "gx-axis"); for (const v of marks.slice(1)) upright(s, "ground", x(v), F.top, foot, "gx-grid"); }
+  else s.line("ground", seen.map((q) => `M${r1(x(0))} ${r1(q.p[1] - 7)}V${r1(q.p[1] + 7)}`).join(""), "gx-axis");
+  for (const v of F.limits) upright(s, "guides", v, F.top, foot, "gx-guide");
+  s.h = Math.max(s.h, footAxis(s, x, marks.map((v) => ({ v, text: text(v) })), foot, F.left, F.right, "", { gap: 0 }) + 4); if (end < 100 && s.words) s.said.push(`The scale ends at ${text(end)}`);
+  s.hits = { x: seen.map((q) => q.p[0]), y: seen.map((q) => q.p[1]), shade: seen.map((q) => (strong(q.c) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot(seen[j]!.c.x)),
+    read: (k) => { const c = seen[k]!.c; return { title: few(c) ? count(c) : `${rate(c)}, ${count(c)}`, rows: [{ shade: strong(c) ? "strong" : "soft", text: name(c.x) + (by?.levels ? `, ${by.levels[c.k]}` : "") }] }; } };
+}
+
+/** A small whole drawn one by one: each case is a dot, filled if it counts and open if not. */
+function singly(s: Scene, g: Graph, o: Parts) {
+  const r = g.r, { cells, kinds, hot, name } = o, by = g.col(r.by), tag = s.tag, phone = s.phone, big = phone ? 25 : 30, words = `${r.title} ${r.note ?? ""}`, mark = g.fact(r.mark);
+  // The large figure is the one the words use: "70%" where they give a share, with the count it stands for beside it.
+  const rate = r.stated.find((q) => words.includes(`{${q.id}}`) && q.unit === "%" && cells.some((c) => Math.abs((100 * c.a) / c.b - q.value) < 0.51 && number((100 * c.a) / c.b, (q.text.split(".")[1] ?? "").replace(/\D/g, "").length) === q.text.replace(/\s*%$/, "")));
+  const told = [mark, ...(mark?.parts ?? []).map((id) => g.fact(id)), ...r.facts.filter((f) => words.includes(`{${f.id}}`))].find((f) => f?.kind === "share") ?? rate, pc = !!told && cells.every((c) => c.b >= PLOT_LIMITS.shareRows), dp = told?.text.split(".")[1]?.match(/^\d+/)?.[0].length ?? 0;
+  const large = (c: Cell) => (pc ? `${number((100 * c.a) / c.b, dp)}%` : number(c.a)), rest = (c: Cell) => (pc ? `${number(c.a)} of ${number(c.b)}` : `of ${number(c.b)}`), whom = (c: Cell) => name(c.x) + (by?.levels ? `, ${g.called(by.levels[c.k]!, r.by)}` : "");
+  // Only the rows picked out are printed large, unless there are so few that each is half of the finding.
+  const rows = kinds.flatMap((x) => cells.filter((c) => c.x === x).sort((p, q) => p.k - q.k)), loud = (c: Cell) => rows.length < 4 || hot(c.x), size = (c: Cell) => (loud(c) ? big : tag), face = (c: Cell): Weight => (loud(c) ? "f" : "b"), bold = (c: Cell): Weight => (hot(c.x) ? "b" : "r");
+  const numW = s.words ? Math.max(...rows.map((c) => s.m(large(c), size(c), face(c)))) : 0, endW = s.words ? numW + Math.max(...rows.map((c) => s.m(rest(c), tag, "r"))) + 6 + 14 + EDGE : 2, most = Math.max(...cells.map((c) => c.b));
+  // Names stand beside their dots where that leaves the dots room enough to be counted, and over them where it doesn't.
+  const room = s.w * (phone ? 0.32 : 0.36), widest = s.words ? Math.max(...rows.map((c) => s.m(whom(c), tag, bold(c)))) : 0, nameW = Math.min(widest, room) + (phone ? 14 : 24), perOf = (w: number) => (most <= 10 ? most : [10, 15, 20, 25, 30, 40, 50].filter((k) => k <= Math.max(10, w / (phone ? 11.5 : 12.5))).find((k) => Math.ceil(most / k) <= (most <= 30 ? (phone ? 2 : 1) : 4)) ?? Math.max(10, Math.min(50, Math.floor(w / (phone ? 11.5 : 12.5) / 5) * 5)));
+  const side = !s.words || !phone || (widest <= room && (s.w - nameW - endW) / Math.min(most, perOf(s.w - nameW - endW)) >= 17), left = side ? (s.words ? nameW : 0) : 0, avail = s.w - left - endW, per = Math.min(most, perOf(avail)), step = Math.min(phone ? 32 : 48, avail / per), dot = Math.min(step * 0.33, 15), numX = left + per * step + 14 + numW;
+  let y = s.head; const lines = s.words && o.axis ? wrap(o.axis, s.w - EDGE, tickSize(s), "r", s.m) : []; if (lines.length) { s.write("ground", lines.map((text) => ({ text, size: tickSize(s), tone: "muted" as const })), 0, y); y += lines.length * tickSize(s) * LEAD + (phone ? 10 : 14); }
+  const hits = { x: [] as number[], y: [] as number[], shade: [] as Shade[], cell: [] as Cell[], full: [] as boolean[] };
+  for (const c of rows) {
+    const nm = s.words ? fitRows(s, whom(c), side ? nameW - (phone ? 14 : 24) + 1 : s.w - EDGE, bold(c)) : [], tall = nm.length * tag * LEAD, n = Math.ceil(c.b / per), dots = n * step, high = Math.max(dots, s.words ? size(c) * 1.2 : 0, side ? tall : 0);
+    if (!side) { s.write("marks", nm.map((text) => ({ text, weight: bold(c) })), 0, y); y += tall + 7; }
+    const mid = y + high / 2; if (side) s.write("marks", nm.map((text) => ({ text, weight: bold(c) })), 0, mid - tall / 2);
+    const at = Array.from({ length: c.b }, (_, i): Pt => [left + dot + 1 + (i % per) * step, mid - dots / 2 + step / 2 + Math.floor(i / per) * step]);
+    at.forEach(([a, b], i) => { hits.x.push(a); hits.y.push(b); hits.shade.push(i < c.a ? (hot(c.x) ? "strong" : "soft") : "quiet"); hits.cell.push(c); hits.full.push(i < c.a); s.room.hold({ x: a - dot, y: b - dot, w: 2 * dot, h: 2 * dot }, "mark"); });
+    s.add("marks", at.slice(c.a).map(([a, b]) => `<circle class="gx-open" cx="${r1(a)}" cy="${r1(b)}" r="${r1(dot - 0.8)}"/>`).join(""));
+    s.marks(hot(c.x) ? "finding" : "marks", hot(c.x) ? "strong" : "soft", at.slice(0, c.a), dot);
+    const h = size(c), base = mid - h * 0.62; s.write(hot(c.x) ? "finding" : "marks", [{ text: large(c), size: h, weight: face(c) }], numX, base, "end"); s.write("marks", [{ text: rest(c), tone: "muted" }], numX + 6, base + h * 0.97 - tag * 0.97);
+    y += high + (phone ? 12 : 14);
+    if (o.stands === c && o.note && s.words) { const from = Math.max(0, c.a - 1); y = stand(s, o.note, at[from]!, { x: left, w: s.w - EDGE - left }, 0, dot, [], mid + dots / 2 - step / 2, Math.floor(from / per) === n - 1) + (phone ? 14 : 16); }
   }
-  s.hits = { x: hits.x, y: hits.y, shade: hits.shade, steps: single ? cells.map((c) => hits.cell.findIndex((q, k) => q === c && hits.full[k] === (c.a > 0))).filter((k) => k >= 0) : hits.x.map((_, i) => i),
-    read: (k) => { const c = hits.cell[k]; return { title: `${number(c.a)} of ${number(c.b)}`, rows: [{ text: name(c.x) + (by ? `, ${by.levels![c.k]}` : "") }, ...(single ? [{ shade: hits.shade[k], text: hits.full[k] ? short(g.name(r.y[0])) : "Not this one" }] : [])] }; } };
+  s.h = y - (phone ? 6 : 6);
+  s.hits = { x: hits.x, y: hits.y, shade: hits.shade, steps: rows.map((c) => hits.cell.findIndex((q, k) => q === c && hits.full[k] === c.a > 0)).filter((k) => k >= 0),
+    read: (k) => { const c = hits.cell[k]!; return { title: `${number(c.a)} of ${number(c.b)}`, rows: [{ text: whom(c) }, { shade: hits.shade[k]!, text: hits.full[k] ? short(g.name(r.y[0])) : "Not this one" }] }; } };
 }
 
 /** Many groups in order (weeks, years): the shares run across, two series joined at each step. */
@@ -108,7 +134,7 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
   s.marks("marks", "soft", at.filter((_, i) => names.length > 1 && cells[i].k !== strong), rad);
   s.marks("groups", "strong", at.filter((_, i) => names.length < 2 || cells[i].k === strong), rad * 1.1, { halo: true });
   const all = { x: left + 2, y: s.words ? z * 1.24 + 4 : 0, w: right - left - 2, h: foot - z * 1.24 - 8 };
-  if (r.guide?.kind === "level" && r.guide.axis === "x") upright(s, x(g.value(r.guide.at)!.value), top - s.head, foot, r.guide.name ?? g.value(r.guide.at)!.text, all);
+  if (r.guide?.kind === "level" && r.guide.axis === "x") moment(s, x(g.value(r.guide.at)!.value), top - s.head, foot, r.guide.name ?? g.value(r.guide.at)!.text, all);
   const label = levels(s, g, steps, x, y, [lo - pad * 0.7, hi + pad * 0.7], all);
   const picked = g.picked(), hot = cells.map((_, i) => i).filter((i) => picked?.[cells[i].i]), note = g.note();
   if (note) { const c = heart((hot.length ? hot : cells.map((_, i) => i)).map((i) => at[i])); const max = s.phone ? 130 : 190; s.callout("finding", [s.noteLines(note, max), s.noteLines(note, max * 1.5)], { x: c[0], y: c[1], r: rad + 2 }, all, { must: true, far: 330 }); }
@@ -169,7 +195,7 @@ export function levels(s: Scene, g: Graph, facts: { value: number; text: string;
 }
 
 /** A moment marked across the whole plot, named at its head. */
-export function upright(s: Scene, px: number, top: number, foot: number, text: string, all: { x: number; y: number; w: number; h: number }) {
+export function moment(s: Scene, px: number, top: number, foot: number, text: string, all: { x: number; y: number; w: number; h: number }) {
   s.line("guides", `M${r1(px)} ${r1(top)}V${r1(foot)}`, "gx-guide");
   for (const [a, b] of seg([px, top], [px, foot], 60)) s.room.hold({ x: a - 1, y: b - 2, w: 2, h: 5 }, "line");
   s.callout("guides", [[{ text }], wrap(text, 96, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: px, y: top + 10, r: 2 }, { ...all, y: Math.min(all.y, top) }, { line: false, near: 4, far: 80, prefer: [-1, 0], must: true, say: `The upright line is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });

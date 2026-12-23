@@ -1,6 +1,6 @@
 import { r1, radius } from "./marks";
 import { footAxis, frame, heart, leftAxis, leftRoom, order, seg, tickSize } from "./plane";
-import { levels, upright } from "./parts";
+import { levels, moment } from "./parts";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, startsAt } from "./scale";
 import type { Graph, Note, Scene, Shade } from "./scene";
 import { cell, date, dateShow, day, month, number, unit, wrap } from "./text";
@@ -61,7 +61,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   }
   if (r.guide?.kind === "level") {
     const f = g.value(r.guide.at);
-    if (f && r.guide.axis === "x") upright(s, x(f.value), top - s.head, foot, r.guide.name ?? f.text, box);
+    if (f && r.guide.axis === "x") moment(s, x(f.value), top - s.head, foot, r.guide.name ?? f.text, box);
     else if (f) { const ls = g.lines().filter((v) => v >= lo && v <= hi), at = ls.at(-1); if (ls.length > 1) s.line("guides", path(seg([left, y(ls[0])], [right, y(ls[0])])), "gx-guide"); const d = at === undefined ? [] : seg([left, y(at)], [right, y(at)]); if (d.length) s.line("guides", path(d), "gx-guide"); if (d.length) s.lineName(r.guide.name ?? f.text, d, box); }
   }
 
@@ -167,7 +167,7 @@ export function calendar(s: Scene, g: Graph) {
   const B = boxes[0], all = { x: left + 2, y: z * 1.24 + 4, w: right - left - 2, h: B.foot - z * 1.24 - 10 };
   if (D && s.words) { const t = `${short(g.name(r.y[1]))}, up to ${cell(dc!, rows.reduce((p, q) => ((D[q] ?? 0) > (D[p] ?? 0) ? q : p)))}`; s.write("ground", [{ text: t, size: z, tone: "muted" }], right, end + 2, "end"); end += z * 1.24 + 4; }
   if (mark?.kind === "top" && mark.of) { const big = [...rows].sort((a, b) => Y[b]! - Y[a]!).slice(0, mark.of); for (const i of big) { const [a, b] = at.get(i)!; s.ring("finding", a, b, bold + 2.8); s.room.hold({ x: a - bold - 3, y: b - bold - 3, w: 2 * bold + 6, h: 2 * bold + 6 }, "mark"); } }
-  if (r.guide?.kind === "level" && r.guide.axis === "x") { const f = g.value(r.guide.at); if (f) upright(s, B.x(f.value - 0.5), B.top - s.head, B.foot, r.guide.name ?? f.text, all); }
+  if (r.guide?.kind === "level" && r.guide.axis === "x") { const f = g.value(r.guide.at); if (f) moment(s, B.x(f.value - 0.5), B.top - s.head, B.foot, r.guide.name ?? f.text, all); }
   const label = r.steps?.length ? levels(s, g, r.steps.map((id) => g.fact(id)).filter((f) => !!f), B.x, B.y, [lo, hi], all) : null;
   const note = g.note();
   if (note && hot.length) {

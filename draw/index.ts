@@ -32,6 +32,8 @@ export type Options = {
   head?: number;
   /** Keeps ids apart when two graphs share a page. */
   id?: string;
+  /** Leaves to the press what the page has no words left for: the counts beside a column of percentages. */
+  brief?: boolean;
 };
 export type Laid = { svg: string; width: number; height: number; hits: Hits; zoom?: Zoom; /** Lines the reader must see: cut axes, thinning, words that had no room. */ said: string[]; /** How it was drawn, for behind the press. */ more: string[]; scene: Scene };
 
@@ -61,7 +63,7 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
   const phone = width < 480, cut = COUNTS.includes(g.recipe.form) ? g : thin(g, o.words === false ? PLOT_LIMITS.sketchMarks : phone ? PLOT_LIMITS.rowsPhone : PLOT_LIMITS.rows);
   const r = cut.recipe, look = o.look ?? readLook(), m = o.measure ?? guess(look.wide), data = rowsOf(cut);
   const at = (head: number, last: boolean, wide = width, tall = o.height) => {
-    const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g));
+    const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall), G = new Graph(r, data, rowsOf(g)); s.brief = !!o.brief;
     // Nothing to draw. The checks stop this before it gets here; a page still shouldn't break on it.
     if (r.form !== "few" && !drawable(r, data)) { s.h = 1; s.said.push("There are no rows to draw"); return s; }
     if (r.small && r.form !== "few") small(s, G);

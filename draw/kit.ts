@@ -42,6 +42,12 @@ export function upright(s: Scene, layer: Layer, px: number, from: number, to: nu
   let d = "", y = from; for (const b of words) { if (b.y - 1 > y + 5) d += `M${r1(px)} ${r1(y)}V${r1(b.y - 1)}`; y = Math.max(y, b.y + b.h + 1); }
   if (y < to - (words.length ? 13 : 4)) d += `M${r1(px)} ${r1(y)}V${r1(to)}`; if (d) s.line(layer, d, cls);
 }
+/** A level line behind a row, broken wherever words or a dot lie on it, with no crumbs left between a dot and its number. */
+export function level(s: Scene, layer: Layer, y: number, from: number, to: number, cls: string): void {
+  const on = s.room.held.filter((b) => b.kind !== "line" && y > b.y + 2 && y < b.y + b.h - 2 && b.x < to && b.x + b.w > from).sort((a, b) => a.x - b.x), CRUMB = 13;
+  let d = "", x = from; for (const b of on) { const gap = b.kind === "mark" ? 0 : 5; if (b.x - gap > x + (d || x > from ? CRUMB : 5)) d += `M${r1(x)} ${r1(y)}H${r1(b.x - gap)}`; x = Math.max(x, b.x + b.w + gap); }
+  if (to > x + (x > from ? CRUMB : 4)) d += `M${r1(x)} ${r1(y)}H${r1(to)}`; if (d) s.line(layer, d, cls);
+}
 /** A name in at most `n` rows of words. What doesn't fit ends in "…", and the whole name is one press away. */
 export function fitRows(s: Scene, text: string, max: number, weight: Weight, n = 2): string[] {
   const l = wrap(text, max, s.tag, weight, s.m), wide = (t: string) => s.m(t, s.tag, weight) > max; if (l.length <= n && !l.some(wide)) return l;

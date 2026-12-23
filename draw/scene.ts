@@ -103,7 +103,8 @@ export class Graph {
     const cs = conditions(w, this.data.cols.map((k) => k.name)), hold = (qs: NonNullable<typeof cs>) => { const ms = qs.map((q) => match(this.data, `${q.col} ${q.op} ${q.value}`)); return ms.length && ms.every((m) => m) ? Array.from({ length: this.n }, (_, i) => i).filter((i) => ms.every((m) => m![i])) : []; };
     if (cs?.length) { const all = hold(cs), rows = all.length ? all : hold(cs.filter((q) => this.col(q.col)?.levels || q.col === this.r.x)), col = cs.find((q) => this.r.y.includes(q.col))?.col; if (rows.length) return { rows, ...(col ? { col } : {}) }; }
     // A name on its own is a row's.
-    const c = this.col(this.r.by), k = c?.levels?.findIndex((l) => l.toLowerCase() === w.toLowerCase()) ?? -1, rows = k < 0 ? [] : c!.v!.flatMap((v, i) => (v === k ? [i] : [])); return rows.length ? { rows } : null;
+    for (const n of [this.r.by, this.r.x]) { const c = this.col(n), k = c?.levels?.findIndex((l) => l.toLowerCase() === w.toLowerCase()) ?? -1, rows = k < 0 ? [] : c!.v!.flatMap((v, i) => (v === k ? [i] : [])); if (rows.length) return { rows }; }
+    return null;
   }
   /** True when every number drawn is a fall or a loss already and below nothing: "a loss of \u22124" says it twice, so they are drawn and printed without the minus. */
   get drops(): boolean { return (this.dropped ??= !!this.r.small && this.r.form !== "cloud" && this.r.y.length > 0 && this.r.y.every((n) => this.falls(n))); }
@@ -161,6 +162,8 @@ export class Scene {
   /** How many labels asked. */
   asks = 0;
   h = 0;
+  /** Fewer words: what can wait for a press is left to it. Set where a page would pass its forty words. */
+  brief = false;
   private uses = 0;
   readonly phone: boolean;
   readonly tag: number;

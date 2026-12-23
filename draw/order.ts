@@ -44,7 +44,7 @@ export function stepsOf(names: readonly string[]): number[] | null {
     return { nums, unit, rest };
   });
   // "None" and "No salt" are the bottom of a scale whose other steps have numbers.
-  const bare = (i: number) => !read[i]!.nums.length && /^(?:none|no\b.*|zero|control|without\b.*|baseline|unlit|untreated|nothing)$/i.test(clean[i]!);
+  const bare = (i: number) => !read[i]!.nums.length && /^(?:none|no\b.*|zero|control|without\b.*|before\b.*|baseline|unlit|untreated|nothing)$/i.test(clean[i]!);
   const with1 = read.flatMap((q, i) => (q.nums.length ? [i] : [])); if (with1.length < 2 || !read.every((q, i) => q.nums.length || bare(i))) return null;
   const times = with1.every((i) => TIME[read[i]!.unit] !== undefined), word = (t: string) => t.replace(/#/g, " ").replace(times ? /\b(?:seconds?|secs?|s|min(?:ute)?s?|hours?|hrs?|h|days?|weeks?|months?|years?)\b/g : /$^/, " ").replace(/\s+/g, " ").trim();
   const left = with1.map((i) => word(read[i]!.rest)), same = (a: string, b: string) => a === b || a.replace(/s\b/g, "") === b.replace(/s\b/g, "");
