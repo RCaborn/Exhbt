@@ -61,6 +61,8 @@ type Props = {
   planIdeas?: ProjectIdea[];
   /** The idea a link back here chose, checked by the page against the ideas shown (lib/roadmap/chosen.ts). */
   chosen?: string;
+  /** Where What next's "Add a project" leads: the start at /build for someone with no project while its ways in are open. */
+  addHref?: string;
   /** Whether anyone can pay now (lib/stripe.ts paymentsOpen): What next names a paid plan and the plans only then. */
   paymentsOpen?: boolean;
 };
@@ -69,7 +71,7 @@ type Props = {
 const IDEAS_SAID = "ideas-said";
 
 /** The roadmap as five short click-through screens. Each view is its own URL (?view=). */
-export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects, build, save, planIdeas = [], chosen, paymentsOpen = false }: Props) {
+export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects, build, save, planIdeas = [], chosen, addHref = "/exhbts/new", paymentsOpen = false }: Props) {
   const index = VIEWS.findIndex((v) => v.key === view);
   const href = (k: ViewKey) => `/roadmap/${id}?view=${k}`;
   const prev = VIEWS[index - 1];
@@ -97,7 +99,7 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
           {view === "gaps" && <Gaps roadmap={roadmap} role={role} planIdeas={planIdeas} />}
           {view === "projects" && <Projects id={id} roadmap={roadmap} role={role} state={projects} build={buildFor} save={save} chosen={chosen} />}
           {view === "strengths" && <Strengths roadmap={roadmap} role={role} />}
-          {view === "next" && <Next emailedTo={emailedTo} signedIn={signedIn} id={id} unlocked={projects.unlocked} paymentsOpen={paymentsOpen} />}
+          {view === "next" && <Next emailedTo={emailedTo} signedIn={signedIn} id={id} unlocked={projects.unlocked} addHref={addHref} paymentsOpen={paymentsOpen} />}
 
           {/* Neither button shrinks, so each keeps its whole label; on a narrow phone the next view drops under the way back. */}
           <div className="mt-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-line pt-6">
@@ -316,12 +318,14 @@ function Next({
   signedIn,
   id,
   unlocked,
+  addHref,
   paymentsOpen,
 }: {
   emailedTo: string | null;
   signedIn: boolean;
   id: string;
   unlocked: boolean;
+  addHref: string;
   paymentsOpen: boolean;
 }) {
   return (
@@ -364,13 +368,13 @@ function Next({
                   email's link made it one, lib/auth.ts signInLinkFor), so one press emails it a link to log in with, which
                   comes back to Add a project. A phone shows the sentence's start, which fits the ink box at 360px wide. */}
               {!signedIn && emailedTo ? (
-                <EmailLinkButton email={emailedTo} next="/exhbts/new" variant="primary" size="lg" label="Email me a link to add a project">
+                <EmailLinkButton email={emailedTo} next={addHref} variant="primary" size="lg" label="Email me a link to add a project">
                   <span>
                     Email me a link<span className="max-sm:hidden"> to add a project</span>
                   </span>
                 </EmailLinkButton>
               ) : (
-                <Button href="/exhbts/new" variant="primary" size="lg">
+                <Button href={addHref} variant="primary" size="lg">
                   Add a project
                 </Button>
               )}

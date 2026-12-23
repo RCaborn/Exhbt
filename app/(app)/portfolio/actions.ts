@@ -9,13 +9,15 @@ import { SITUATIONS } from "@/lib/ai/schemas";
 import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { ENTITLEMENTS, type Plan } from "@/lib/entitlements";
+import { countFromConnection, giveBack } from "@/lib/connection-limit";
 import { usernameClaimProblem } from "@/lib/hosts";
-import { canClaimUsername, canUseTheme, customisableExhbts, getPlan } from "@/lib/plan";
+import { canClaimUsername, canUseTheme, customisableExhbts, FREE_KEEPS_ONE, getPlan } from "@/lib/plan";
 import { CustomiseSchema, MAX_REQUEST_CHARS } from "@/lib/portfolio-customise";
 import { EXTRA_SECTIONS, layoutFromSections, sectionsOf, withAim } from "@/lib/portfolio-layout";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
 import { themeById, themeFor } from "@/lib/portfolio-themes";
 import { isPhase2Enabled } from "@/lib/site";
+import { startOpen } from "@/lib/start-switch-server";
 import { getStore } from "@/lib/store";
 import { recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
 import { deleteFile } from "@/lib/uploads";
@@ -42,11 +44,16 @@ function revalidate() {
 
 /* ---------- the address ---------- */
 
-export type UsernameState = { name?: string; error?: string; saved?: boolean; upgradeTo?: Plan } | undefined;
+/**
+ * `why`, for the start at /build, only while its switch isn't off (decision 0045): somebody has the name or it is kept
+ * back ("taken"), too many claims lately ("limit"), or they have a link already and Free can't change it ("has-one").
+ */
+export type UsernameState = { name?: string; error?: string; saved?: boolean; upgradeTo?: Plan; why?: "taken" | "limit" | "has-one" } | undefined;
 
 /**
- * Claims or changes the username, on a paid plan only (canClaimUsername). The old one redirects for
- * 30 days (the store keeps it). A username someone already has stays theirs on any plan.
+ * Claims or changes the username, on a paid plan, and on Free a first one while the start is open
+ * (canClaimUsername). The old one redirects for 30 days (the store keeps it). A username someone already
+ * has stays theirs on any plan.
  */
 export async function claimUsernameAction(_prev: UsernameState, form: FormData): Promise<UsernameState> {
   if (!isPhase2Enabled()) return { error: OFF };
@@ -58,20 +65,38 @@ export async function claimUsernameAction(_prev: UsernameState, form: FormData):
   const current = (await store.getPortfolioProfile(user.id)).username;
   if (current === name) return { name, saved: true };
 
-  const verdict = canClaimUsername(await getPlan(user.id));
-  if (!verdict.ok) return { name, error: verdict.reason, upgradeTo: verdict.upgradeTo };
+  const [plan, start] = [await getPlan(user.id), await startOpen()];
+  const why = (w: NonNullable<UsernameState>["why"]) => (start ? { why: w } : {});
+  const verdict = canClaimUsername(plan, current, start);
+  if (!verdict.ok) return { name, error: verdict.reason, upgradeTo: verdict.upgradeTo, ...why("has-one") };
 
   const problem = usernameClaimProblem(name);
-  if (problem) return { name, error: problem };
+  if (problem) return { name, error: problem, ...why("taken") };
 
   // Rate limit: the user id stands in for the ipHash the event counter matches on.
   if ((await store.countRecentEvents("username_claimed", user.id, 1)) >= USERNAME_CLAIMS_PER_HOUR) {
-    return { name, error: "You've changed your username several times in the last hour. Try again later." };
+    return { name, error: "You've changed your username several times in the last hour. Try again later.", ...why("limit") };
   }
-  if ((await store.claimUsername(user.id, name)) === "taken") return { name, error: "That name is taken. Try another." };
+  const claimed = ENTITLEMENTS[plan].publicPortfolio ? await store.claimUsername(user.id, name) : await claimOnFree(user.id, name);
+  if (claimed === "limit") return { name, error: "That's today's limit for new links from this connection. Try again tomorrow.", ...why("limit") };
+  if (claimed === "has-one") return { name, error: FREE_KEEPS_ONE, upgradeTo: "premium", ...why("has-one") };
+  if (claimed === "taken") return { name, error: "That name is taken. Try another.", ...why("taken") };
   await store.logEvent("username_claimed", user.id, { ipHash: user.id, changed: Boolean(current) });
   revalidate();
   return { name, saved: true };
+}
+
+/**
+ * A first name on Free. Accounts are cheap to make, so the names one connection may take in a day are counted
+ * (lib/connection-limit.ts), before the claim, so that claims sent together can't pass the limit. One that got no name
+ * is given back.
+ */
+async function claimOnFree(userId: string, name: string): Promise<"ok" | "taken" | "has-one" | "limit"> {
+  const counted = await countFromConnection("username_claimed");
+  if (!counted) return "limit";
+  const claimed = await getStore().claimFirstUsername(userId, name);
+  if (claimed !== "ok") await giveBack("username_claimed", counted);
+  return claimed;
 }
 
 /* ---------- the photo ---------- */
@@ -256,12 +281,14 @@ export async function suggestIntroAction(draft: unknown, aim?: string): Promise<
   const now = p.success ? p.data : {};
   const [profile, roadmap, exhbts] = await Promise.all([store.getOwnPortfolioProfile(user.id), store.latestRoadmapFor(user.id), store.listExhbts(user.id)]);
   const input = roadmap?.input;
+  // Someone from the start may have no roadmap, so while it is open their studies are read from their page too.
+  const onPage = (await startOpen()) ? (profile.layout.tiles.education?.lines ?? []) : [];
   const facts: IntroFacts = {
     name: now.name || profile.name || "",
     headline: now.headline || profile.headline || "",
     location: now.location || profile.location || "",
     situation: (input && SITUATIONS[input.situation]) || "",
-    education: input?.education ?? "",
+    education: [...new Set([input?.education ?? "", ...onPage])].filter(Boolean).join("\n"),
     skills: input?.skills ?? "",
     cv: input?.cvText ?? "",
     projects: introProjects(exhbts),

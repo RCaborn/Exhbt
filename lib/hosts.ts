@@ -124,6 +124,9 @@ export function toolHostEnabled(): boolean {
  */
 const TOOL_PATHS = ["/login", "/roadmap", "/auth", "/account", "/exhbts", "/portfolio", "/job-links", "/team"];
 
+/** The start's page, a tool path only while its switch isn't off (lib/start-switch.ts): off, www answers 404 for it as it always has. */
+const START_PATHS = ["/build"];
+
 /**
  * Where www and the apex should send a tool path, or null when the request stays put.
  * Only those two hosts move. Localhost and *.workers.dev are one origin in development
@@ -153,11 +156,13 @@ export function toolRedirectUrl(
   pathname: string,
   search = "",
   enabled = toolHostEnabled(),
+  startOpen = false,
 ): string | null {
   if (!enabled) return null;
   const host = (rawHost ?? "").toLowerCase().replace(/:\d+$/, "");
   if (host !== APEX && host !== MARKETING_HOST) return null;
-  if (!TOOL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
+  const paths = startOpen ? [...TOOL_PATHS, ...START_PATHS] : TOOL_PATHS;
+  if (!paths.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
   return `https://${APP_HOST}${pathname}${search}`;
 }
 
