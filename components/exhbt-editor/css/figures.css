@@ -394,6 +394,10 @@
       height: 2.75rem;
       transform: translate(-50%, -50%);
     }
+    /* Inside the lead image's frame, which clips, it starts low enough for the whole 44px. */
+    .xe-fig-picked[data-inside] {
+      top: 0.6875rem;
+    }
     /* Stacked, the rows are 44px apart (a row is 1.35 x 12px of type), so the presses never overlap. */
     .xe-fig-picked[data-stacked] {
       row-gap: calc(2.75rem - 1.35 * 0.75rem);
