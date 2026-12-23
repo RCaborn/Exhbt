@@ -94,6 +94,8 @@ export function copied(raw: unknown, paper: Paper): Read {
     if (t.is === "unsure") miss("unsure", t.there ? `${called(name, at)}: the write-up says ${v.text}, and the table has ${t.there.text}.` : `${called(name, at)}: ${v.text} is in the source, and nothing there says it is its own.`);
     const h = t.hit!; return cellIn(h.loose || !h.w.text ? { ...h.w, text: v.text, dp: v.dp } : h.w, h.spot, { ...h.place, ...(h.place.file ? {} : { file: written1(paper) }) }, v);
   }));
+  // Two rows that hold each other's numbers: the second is as wrong as the first, whichever of them the source gave away.
+  for (const n of ask.numbers.filter((q) => q.moved && q.i !== undefined && q.j !== undefined)) { const its = tr[n.i!]![n.j!]!.own; if (!its) continue; for (const [k, name] of rows.entries()) { const v = values[k]![n.j!], h = tr[k]![n.j!]!.hit?.spot; if (k === n.i || !v || !h || h.g !== its.g || h.r !== its.r || h.c !== its.c || ask.numbers.some((q) => q.i === k && q.j === n.j)) continue; miss("swap", `${called(name, across[n.j!])}: ${v.text} stands beside ${n.row}.`); ask.numbers.push({ row: name, ...(across[n.j!] ? { at: across[n.j!]! } : {}), text: v.text, moved: true, under: n.row, i: k, j: n.j! }); cells[k]![n.j!] = null; } }
   /** Its sign: the source's own, brackets below nothing where the table is about money, a change or a loss. */
   function cellIn(w: Written, p: Spot | undefined, place: Place, v?: Written): Cell {
     let n = Math.abs(w.v); const alone = !!w.held && (!p || p.w.length === 1), /* In a sentence, brackets are an aside unless the answer has them too or the write-up says what they mean. */ low = w.v < 0 || alone && lossy(p) && (!!p || !!v && (v.v < 0 || !!v.held) || BRACKETS.test(paper.text)), text = /\d/.test(w.text) ? w.text : String(w.v);
@@ -131,6 +133,11 @@ export function copied(raw: unknown, paper: Paper): Read {
   if (kind === "shares" && rows.length < 2) { ask.shape = "one"; miss("shape", "There is one share and nothing to compare it with."); }
   const should = kind === "dots" ? wrongColumn(T, tables, a.measure) : null; if (should) { ask.shape = "column"; ask.column = should; miss("unit", `The numbers don't stand under ${should}, which is what the measure names.`); }
 
+  // A step the table has between two that were copied keeps its place, and the line breaks there. Its numbers wait beside it, for the title to be held to.
+  const skipped = new Map<string, (Cell | null)[]>(); if (kind === "lines" && !q.turned && left.steps.length && left.steps.length <= PLAN_LIMITS.across && tables[0]) {
+    const t = tables[0], dim = t.points === "along" ? "c" : "r", cross = dim === "c" ? "r" : "c", most = (l: number[]) => { const n = new Map<number, number>(); for (const x of l) n.set(x, (n.get(x) ?? 0) + 1); return [...n].sort((x, y) => y[1] - x[1])[0]?.[0]; }, at = across.map((_, j) => most(t.used.filter((u) => u.j === j).map((u) => u.p[dim]))), line = rows.map((_, i) => most(t.used.filter((u) => u.i === i).map((u) => u.p[cross]))), run = at.every((x, j) => x !== undefined && (!j || x > at[j - 1]!)), add = left.steps.map((s) => ({ s, at: s.spots[0]![dim] })).filter((x) => run && x.at > at[0]! && x.at < at.at(-1)!).sort((x, y) => x.at - y.at);
+    if (add.length && line.every((x) => x !== undefined)) { const order = [...across.map((name, j) => ({ name, at: at[j]!, j })), ...add.map((x) => ({ name: x.s.name, at: x.at, j: -1, s: x.s }))].sort((x, y) => x.at - y.at) as { name: string; at: number; j: number; s?: { spots: Spot[] } }[]; if (new Set(order.map((o) => o.name.toLowerCase())).size === order.length) { for (const [i, r] of cells.entries()) r.splice(0, r.length, ...order.map((o) => (o.j < 0 ? null : r[o.j] ?? null))); for (const n of ask.numbers) if (n.j !== undefined) n.j = order.findIndex((o) => o.j === n.j); for (const o of order) if (o.s) skipped.set(o.name, line.map((x) => { const p = o.s!.spots.find((y) => y[cross] === x); return p ? cellIn(p.w[0]!, p, placeOf(T, p)) : null; })); across = order.map((o) => o.name); } }
+  }
   const kept = cells.flat().filter(Boolean).length; if (kept < Math.max(1, given * 0.5) || kept < 2) { miss("shape", "Too few of the numbers are in the source."); return done(null); }
   // What was measured, in a word the source never uses: the heading over the numbers takes its place, and with no heading there is no graph.
   const invented = kind === "cloud" ? null : unknownName(m.name, paper); let called2 = m.name; if (invented) { const there = headingOf(tr, kind === "dots"), h = there ? measured(there) : null; miss("name", `Nothing in the source says "${invented}", which is what the measure is called${h ? `: the table says ${h.name}` : ""}.`); ask.measure = { word: invented, ...(h ? { there: h.name } : {}) }; if (!h) return done(null); called2 = h.name; }
@@ -142,12 +149,14 @@ export function copied(raw: unknown, paper: Paper): Read {
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null, where = kind === "lines" ? points(across) : {};
   const strong = [...new Set(a.strong.flatMap((s) => { const k = match(s, names, rows); if (k < 0) miss("strong", `${s} isn't one of the rows.`); return k < 0 ? [] : [names[k]!]; }))].slice(0, 2);
   const limit = limitIn(a, paper, { ...m, ...(unit ? { unit } : {}) }, alongside, kind, cells, miss), on = a.note.text ? match(a.note.on, names, rows) : -1, at = a.note.at ? match(a.note.at, across, q.across) : -1, turned = q.turned && a.note.at ? match(a.note.at, names, rows) : -1;
+  // The rows of the same table that weren't copied, with their numbers under the same headings.
+  const col = tables[0] ? values[0]!.map((_, j) => { const n = new Map<number, number>(); for (const u of tables[0]!.used) if (u.j === j) n.set(u.p.c, (n.get(u.p.c) ?? 0) + 1); return [...n].sort((x, y) => y[1] - x[1])[0]?.[0]; }) : [], beyond = q.turned ? [] : left.rest.map((o) => ({ name: o.name, cells: col.map((c) => { const p = o.spots.find((x) => x.c === c); return p ? cellIn(p.w[0]!, p, placeOf(T, p)) : null; }) })).filter((o) => o.cells.some(Boolean));
   if (a.note.text && on < 0 && turned < 0 && names.length > 1) miss("note", `The note is about ${a.note.on || "no row"}.`);
   return done({
     kind, measure: called2 || cap(a.rowIs || "Value"), ...(unit ? { unit } : {}), ...(tail && tail !== unit ? { tail } : {}),
     across: across.map((name, j) => ({ name, ...(where.at ? { at: where.at[j]! } : {}) })), ...(alongside?.name ? { acrossName: alongside.name } : {}), ...(alongside?.unit ?? alongside?.tail ?? where.unit ? { acrossUnit: (alongside?.unit ?? alongside?.tail ?? where.unit)! } : {}),
     rows: names.map((name, i) => ({ name, cells: cells[i]! })), rowIs: q.turned ? "" : a.rowIs, rowsAre: q.turned ? "" : a.rowsAre || (a.rowIs ? plural(a.rowIs) : ""), strong, ...(limit ? { limit } : {}), title: cap(a.title),
-    ...(a.note.text ? { note: { text: a.note.text, on: turned >= 0 ? names[turned]! : on >= 0 ? names[on]! : names.length === 1 ? names[0]! : "", ...(at >= 0 && !q.turned ? { at: across[at]! } : {}) } } : {}), ...(a.tested ? { tested: a.tested } : {}), from: sourceOf(tr, paper), leftOut: left.said,
+    ...(a.note.text ? { note: { text: a.note.text, on: turned >= 0 ? names[turned]! : on >= 0 ? names[on]! : names.length === 1 ? names[0]! : "", ...(at >= 0 && !q.turned ? { at: across[at]! } : {}) } } : {}), ...(a.tested ? { tested: a.tested } : {}), from: sourceOf(tr, paper), leftOut: left.said, ...(beyond.length ? { others: beyond } : {}), ...(skipped.size ? { skipped: across.map((n) => skipped.get(n) ?? null) } : {}),
   });
 }
 const called = (row: string, at?: string) => (at ? `${row}, ${at}` : row);
@@ -223,13 +232,13 @@ const plural = (s: string): string => { const q = /^(.*?\S)(\s(?:of|in|at|on|for
 const many = (s: string): string => (/(?:s|x|z|ch|sh)$/i.test(s) && !/(?:ies|ses|[^s]s)$/i.test(s) ? `${s}es` : /[^aeiou]y$/i.test(s) ? `${s.slice(0, -1)}ies` : /\b(?:person)$/i.test(s) ? s.replace(/person$/i, "people") : /\bchild$/i.test(s) ? `${s}ren` : /(?:wo)?man$/i.test(s) ? s.replace(/man$/i, "men") : /s$/i.test(s) ? s : `${s}s`);
 
 /** The rows, points and columns of the same table that weren't copied, as the graph says it, and as the model is asked. */
-function leftOut(T: Tracer, tables: Table[], kind: Shaped["kind"], a: Answer): { rows: string[]; points: string[]; most?: string[]; said: string[] } {
+function leftOut(T: Tracer, tables: Table[], kind: Shaped["kind"], a: Answer): { rows: string[]; points: string[]; most?: string[]; said: string[]; rest: { name: string; spots: Spot[] }[]; steps: { name: string; spots: Spot[] }[] } {
   const all = tables.map((t) => others(T, t)), join = (f: (o: (typeof all)[number]) => string[]) => [...new Set(all.flatMap(f))], rows = join((o) => o.things), points = join((o) => (kind === "lines" ? o.points : [])), more = join((o) => [...o.more, ...(kind === "lines" ? [] : o.points)]).filter((n) => /[A-Za-z]{2}/.test(n)), said: string[] = [];
   const things = a.rowsAre || (a.rowIs && plural(a.rowIs)) || "", word = things && things.split(" ").length < 3 ? cap(things) : "Rows"; if (rows.length) said.push(`${word} not shown: ${listed(rows)}`);
   if (points.length) said.push(`Not shown: ${listed(points)}${points.every((p) => /^[\d.,\s\u2212-]+$/.test(p)) && a.acrossName ? ` (${a.acrossName})` : ""}`); if (more.length) said.push(`Also in the table: ${listed(more)}`);
   // Most of it was left out, and it would have fitted.
   const few = (left: number, had: number, room: number) => left > had && left + had <= room, o = all[0], most = o && few(o.things.length, o.had.things, PLAN_LIMITS.rows) ? o.things : o && kind === "lines" && few(o.points.length, o.had.points, PLAN_LIMITS.across) ? o.points : undefined;
-  return { rows, points, ...(most ? { most } : {}), said };
+  return { rows, points, ...(most ? { most } : {}), said, rest: all[0]?.rest ?? [], steps: all[0]?.steps ?? [] };
 }
 /** Two rows of one name are told apart by what else their lines are called. */
 function distinct(names: string[], T: Tracer): string[] {

@@ -1,7 +1,7 @@
 import { twoLines, UNSAID } from "./check";
 import { wordCount } from "./choose";
 import { denied, othersOf } from "./denies";
-import { doubtAsked, noteUnproved, testUnproved, unproved } from "./prove";
+import { doubtAsked, noteUnproved, quantified, testUnproved, unproved } from "./prove";
 import { elsewhere } from "./elsewhere";
 import { onlyCoded } from "./foot";
 import { cap, inside, laid, list, low, type Spot } from "./laid";
@@ -36,6 +36,10 @@ export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? 
   const gone = named(t.replace(WITHOUT, " "), missing(p), [...p.rows.map((r) => r.name), ...p.across.map((a) => a.name), p.measure]); if (gone.length) return no(`it names ${list(gone)}, which isn't on the graph`, `Your title names ${list(gone)}, which isn't in rows.`);
   const away = elsewhere(p, t, paper); if (away) return no(away.why, away.ask);
   let fault: Fault | undefined;
+  // "Every dog barked less", and three of the table's dogs that barked more weren't copied.
+  if (p.others?.length && (quantified(t).length || /\b(?:[a-z]{2,}est|most|least|best|worst|only)\b/i.test(t))) { const all = { ...p, rows: [...p.rows, ...p.others], others: undefined }, against = !denied(p, t, { others }) ? denied(all, t, { others }) : null; if (against) { const who = p.others.filter((o) => denied({ ...p, rows: [...p.rows, o], others: undefined }, t, { others }) !== null).map((o) => o.name); return no(`${who.length ? list(who.slice(0, 3)) : "a row"} ${who.length > 1 ? "weren't" : "wasn't"} copied, and ${who.length > 1 ? "go" : "goes"} against it`, `${who.length ? list(who.slice(0, 3)) : "A row you left out"} ${who.length > 1 ? "go" : "goes"} against your title. Add ${who.length > 1 ? "them" : "it"}, or say only what every row shows.`); } }
+  // "Rose steadily", and the two weeks it fell were left out.
+  if (p.skipped) { const all = { ...p, rows: p.rows.map((r, i) => ({ ...r, cells: r.cells.map((c, j) => c ?? p.skipped![j]?.[i] ?? null) })), skipped: undefined }, off = p.skipped.flatMap((s, j) => (s ? [p.across[j]!.name] : [])), why = !denied(p, t, { others }) ? denied(all, t, { others }) ?? (unproved(p, t, paper, others).length ? null : unproved(all, t, paper, others).find((d) => d.against)?.word ?? null) : null; if (why) return no(`${list(off.slice(0, 3))} ${off.length > 1 ? "weren't" : "wasn't"} copied, and ${off.length > 1 ? "go" : "goes"} against it`, `You left out ${list(off.slice(0, 3))}, and with ${off.length > 1 ? "them" : "it"} your title isn't true. Copy every step, and say only what they all show.`); }
   for (let k = 0; k < 2; k++) {
     const tied = slots.tie(t), bad = tied.bad.length ? typedBad(tied.bad) : null, why = bad ?? denied(p, t, { others }), size = wordCount(t), long = size > PLOT_LIMITS.titleWords && !(size <= PLOT_LIMITS.titleMost && twoLines(t));
     // The title is true, and a reader can't see which of them it means: it stands, and the names are asked for once.

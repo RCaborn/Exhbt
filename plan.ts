@@ -121,6 +121,10 @@ export type Copied = {
   from: Source;
   /** Rows and columns of that table that weren't copied, by name, totals and averages apart: "Rows not shown: Elm Grove". */
   leftOut: string[];
+  /** Those rows' own numbers, in the columns that were copied: never drawn, and a title that says "every" is held to them too. */
+  others?: { name: string; cells: (Cell | null)[] }[];
+  /** A step the table has and the answer hasn't: its numbers, one for each row, at its place in `across`. Null for a step that was copied. */
+  skipped?: ((Cell | null)[] | null)[];
 };
 
 /* 3. The measurements behind the numbers -------------------------------------------------------- */

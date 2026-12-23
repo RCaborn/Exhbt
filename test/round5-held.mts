@@ -79,4 +79,28 @@ The heavier the load, the slower the turn.
   const { paper } = await planOf([file("report.md", `# Does a longer soak make softer chickpeas?\n\nI pressed twenty chickpeas from each batch under a 1 kg weight and measured how flat they went.\n\n| Soak (hours) | Squash (mm) |\n|---|---|\n| 4 | 1.2 |\n| 8 | 2.6 |\n| 12 | 3.9 |\n| 24 | 4.1 |\n\nAfter 12 hours a longer soak made little difference.\n`)]);
   const p = copied(answer({ kind: "lines", rowIs: "", rowsAre: "", measure: "Squash, mm", across: ["4", "8", "12", "24"], acrossName: "Altitude, m", rows: [{ name: "Chickpeas", values: ["1.2", "2.6", "3.9", "4.1"] }], title: "After 12 hours a longer soak made little difference" }), paper); is("the chickpeas: the scale along the bottom has the table's own heading", (p.plan as any).acrossName === "Soak", [(p.plan as any).acrossName, (p.plan as any).acrossUnit]); is("the chickpeas: and the answer goes back", !!p.ask?.names.some((n) => n.name === "Altitude, m"), p.ask);
 }
+/* ---- two rows with each other's numbers, and a table code can't read by itself ---- */
+{
+  const t = file("report.md", `# Which paint lasts longest on a window box?\n\nFour paints on the same box, one year outside.\n\n| Paint | Peeled (cm²) |\n|---|---|\n| Eggshell | 14.6 |\n| Exterior gloss | 3.2 |\n| Chalk | 41.9 |\n| Milk | 27.5 |\n\nExterior gloss peeled least.\n`), { paper } = await planOf([t]);
+  const a = answer({ rowIs: "paint", rowsAre: "paints", measure: "Peeled, cm²", rows: [{ name: "Eggshell", values: ["14.6"] }, { name: "Exterior gloss", values: ["41.9"] }, { name: "Chalk", values: ["3.2"] }, { name: "Milk", values: ["27.5"] }], title: "Exterior gloss peeled least" });
+  const c = copied(a, paper); is("the paint: both ends of a swap go back", c.ask?.numbers.length === 2, c.ask?.numbers); const d = graphOf(paper.m, paper, a, a), all = JSON.stringify(d.plain?.data ?? d.plain ?? {}); is("the paint: said twice, and neither is drawn", !d.plain || !/41\.9/.test(all) && !/"3\.2"|:3\.2\b/.test(all), all.slice(0, 300));
+}
+{
+  const { paper } = await planOf([file("report.md", `# Which tram is late most?\n\n| | | |\n|---|---|---|\n| 3 | Harbour | (2.1) |\n| 14 | Museum | (4.6) |\n| 27 | Hilltop | (0.9) |\n\nThe Museum tram was late most, by 4.6 minutes on average.\n`)]);
+  const d = graphOf(paper.m, paper, {}, {}); is("the trams: with no answer, code never draws the tram's own number", !/\b14\b/.test(JSON.stringify((d.plain ?? d.every)?.recipe ?? {})) || d.show === "none", (d.plain ?? d.every)?.recipe);
+}
+/* ---- a title that says every, and a row that says otherwise and wasn't copied ---- */
+{
+  const { paper } = await planOf([file("report.md", `# Do shoppers buy more fruit at eye level?\n\nWe moved the fruit to eye level in seven corner shops for a week.\n\n| Shop | Before (kg) | After (kg) |\n|---|---|---|\n| Alma Road | 31 | 44 |\n| Bridge Street | 27 | 35 |\n| Canal Walk | 40 | 52 |\n| Dock Lane | 22 | 30 |\n| Elm Parade | 36 | 29 |\n| Fore Street | 19 | 25 |\n| Garth Hill | 45 | 61 |\n\nSix of the seven shops sold more fruit after the move.\n`)]);
+  const rows = [["Alma Road", "31", "44"], ["Bridge Street", "27", "35"], ["Canal Walk", "40", "52"], ["Dock Lane", "22", "30"], ["Fore Street", "19", "25"], ["Garth Hill", "45", "61"]].map(([name, ...values]) => ({ name, values })), a = (title: string, all = false) => answer({ kind: "pairs", rowIs: "shop", rowsAre: "shops", measure: "Fruit sold, kg", across: ["Before", "After"], rows: all ? [...rows, { name: "Elm Parade", values: ["36", "29"] }] : rows, title });
+  const every = a("Every shop sold more fruit after the move"), back = askAgain(every, paper); is("the shops: every shop, and the one that fell was left out", /Elm Parade/.test(back ?? "") && /against your title/.test(back ?? ""), back); is("the shops: and said twice it isn't the title", !/Every/.test(graphOf(paper.m, paper, every, every).plain?.recipe.title ?? ""), graphOf(paper.m, paper, every, every).plain?.recipe.title);
+  is("the shops: six of seven stands", askAgain(a("Six of the seven shops sold more fruit after the move", true), paper) === null, askAgain(a("Six of the seven shops sold more fruit after the move", true), paper));
+}
+/* ---- two steps left out of a line ---- */
+{
+  const { paper } = await planOf([file("report.md", `# Does the sourdough starter rise every day?\n\nI fed one jar at 8 am and marked its height at noon.\n\n| Day | Height (cm) |\n|---|---|\n| 1 | 4.1 |\n| 2 | 5.6 |\n| 3 | 3.2 |\n| 4 | 2.9 |\n| 5 | 6.4 |\n| 6 | 7.8 |\n| 7 | 8.3 |\n\nIt sank on days 3 and 4 and then rose to 8.3 cm by day 7.\n`)]);
+  const a = (title: string) => answer({ kind: "lines", measure: "Height at noon, cm", across: ["1", "2", "5", "6", "7"], acrossName: "Day", rows: [{ name: "Starter", values: ["4.1", "5.6", "6.4", "7.8", "8.3"] }], title }), r = copied(a("The starter rose to 8.3 cm by day 7"), paper).plan as any;
+  is("the starter: days 3 and 4 keep their place", r.across.map((x: any) => x.name).join() === "1,2,3,4,5,6,7" && r.rows[0].cells[2] === null && r.rows[0].cells[3] === null, r.across); is("the starter: a true title stands", askAgain(a("The starter rose to 8.3 cm by day 7"), paper) === null, askAgain(a("The starter rose to 8.3 cm by day 7"), paper));
+  is("the starter: it didn't rise every day", askAgain(a("The starter rose every day"), paper) !== null, askAgain(a("The starter rose every day"), paper));
+}
 console.log(`${ok} passed, ${bad} failed`); if (bad) process.exit(1);

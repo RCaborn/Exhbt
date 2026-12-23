@@ -95,6 +95,9 @@ function worded(p: Copied, g: Checked): Copied {
   return { ...rest, title: said(r.title), ...(note && r.note ? { note: { ...note, text: said(r.note) } } : {}), ...(tested && r.tested ? { tested: said(r.tested) } : {}) };
 }
 
+/** A heading that names no measure: a number, a letter or two, a word that would do for anything. */
+const nameless = (name: string, shares: boolean): boolean => !/[A-Za-z\u00c0-\u024f]{3}/.test(name) || !shares && /^(?:values?|counts?|numbers?|totals?|figures?|n|col(?:umn)?\s*\d*|unnamed.*)$/i.test(name.trim());
+
 /* ---------------- the whole of it ---------------- */
 
 /** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one. */
@@ -105,6 +108,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     const o = safe(misses, "code's own choice", () => byCode(paper.m), null), g = o && !o.unsure ? stands(o.graph, misses, "code's own graph") : undefined; if (!o || !g) return none();
     // Two numbers lifted out of the sentences, and nobody to say they belong together: "Hours 80, turmeric 32.7".
     if (g.recipe.form === "few") { misses.push({ id: "code", what: "Code had only a few numbers from the sentences to go on, so nothing is drawn." }); return none(); }
+    // Nobody has said what a column is, so its heading has to: "Value", "4", "F" and "s n" say nothing, and a bus's number isn't a measurement.
+    const vague = g.recipe.y.find((y) => nameless(g.recipe.names?.[y] ?? y, g.recipe.form === "shares")); if (vague !== undefined || /^(?:the count|value)\b/i.test(g.recipe.title)) { misses.push({ id: "code", what: `Nothing says what "${vague ?? g.recipe.title}" measures, so code draws nothing by itself.` }); return none(); }
     misses.push({ id: "code", what: "The graph is code's own choice." }); return { ...(g.recipe.small ? { plain: g, show: "plain" as const } : { every: g, show: "every" as const }), questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
   };
   const reads = [second, answer].flatMap((a, k) => { if (a === undefined) return []; const r = safe<Read | null>(misses, "the answer", () => copied(a, paper), null); return r ? [{ a, r, first: k === 1 }] : []; }), best = reads.reduce<(typeof reads)[number] | null>((b, q) => (!b || faults(q.r) < faults(b.r) ? q : b), null);
