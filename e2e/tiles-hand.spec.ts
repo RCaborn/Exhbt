@@ -485,10 +485,13 @@ test.describe("with a finger", () => {
       await page.waitForTimeout(200);
     });
     const before = await w.drawn();
+    const over = middle(await box(w.tile("rota")));
+    over.y = Math.min(over.y, 690);
     const carried = await frames("carrying", async () => {
       await slide(page, h, { x: from.x - 24, y: from.y + 24 }, { x: 110, y: 330 }, 40);
-      await slide(page, h, { x: 110, y: 330 }, { x: 290, y: 600 }, 40);
-      await slide(page, h, { x: 290, y: 600 }, { x: 120, y: 260 }, 40);
+      await slide(page, h, { x: 110, y: 330 }, over, 40);
+      await page.waitForTimeout(400);
+      await slide(page, h, over, { x: over.x + 90, y: over.y - 60 }, 40);
     });
     // The others made room on the way.
     expect(await w.drawn()).not.toEqual(before);

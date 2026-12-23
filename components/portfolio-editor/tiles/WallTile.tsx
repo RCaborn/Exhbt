@@ -135,9 +135,9 @@ export function WallTile({ page, slot, children }: { page: WallPage; slot: WallS
             aria-pressed={chosen}
             onPointerDown={down("cover")}
             onDragStart={(e) => e.preventDefault()}
-            onClick={(e) => hand.pressed() && hand.choose(page, chosen ? null : id, (e.nativeEvent as globalThis.PointerEvent).pointerType)}
+            onClick={() => hand.pressed() && hand.choose(page, chosen ? null : id)}
           />
-          {chosen && <Shaping hand={hand} page={page} slot={slot} has={has ?? ["words"]} li={li} down={down} />}
+          {chosen && <Shaping hand={hand} page={page} slot={slot} has={has ?? ["words"]} down={down} />}
         </div>
         {page === null && !live(id) && (
           <span className="pe-chip" data-pe-chip="draft" title={W.draftTip}>
@@ -149,9 +149,9 @@ export function WallTile({ page, slot, children }: { page: WallPage; slot: WallS
   );
 }
 
-type ShapingProps = { hand: Hand; page: WallPage; slot: WallSlot; has: readonly TileShows[]; li: RefObject<HTMLLIElement | null>; down(part: "corner" | "grip"): (e: PointerEvent) => void };
+type ShapingProps = { hand: Hand; page: WallPage; slot: WallSlot; has: readonly TileShows[]; down(part: "corner" | "grip"): (e: PointerEvent) => void };
 
-function Shaping({ hand, page, slot, has, li, down }: ShapingProps): ReactNode {
+function Shaping({ hand, page, slot, has, down }: ShapingProps): ReactNode {
   const foot = useMedia(AT_FOOT);
   const coarse = useCoarse();
   const tools = useRef<HTMLDivElement>(null);
@@ -179,7 +179,8 @@ function Shaping({ hand, page, slot, has, li, down }: ShapingProps): ReactNode {
   // The tools and the handle stand on the tile's top edge, where they cover no words.
   const spot = JSON.stringify([slot.index, size, wide, phone, slot.shows, foot, coarse]);
   useLayoutEffect(() => {
-    const el = li.current;
+    // By the tools' own place in the page: a tile that is drawn with its tools already up hasn't been handed over by React yet.
+    const el = tools.current?.closest<HTMLElement>("[data-wall-tile]");
     if (!el) return;
     const run = () => {
       const next = { tools: placeOver(el, foot ? null : tools.current), handle: placeOver(el, handle.current) };
@@ -189,7 +190,7 @@ function Shaping({ hand, page, slot, has, li, down }: ShapingProps): ReactNode {
     const watch = new ResizeObserver(run);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [li, spot, foot]);
+  }, [spot, foot]);
 
   return (
     <>

@@ -92,8 +92,15 @@ function createHand(rt: Runtime) {
   let press: Press | null = null;
   let held: Held | null = null;
   let pull: Pull | null = null;
-  /** When a drag last ended, so the click that follows it is not taken for a press. */
+  /** What last pressed a tile. */
+  let pressedBy: Kind | null = null;
+  /** When a drag last ended, until something is pressed again: the click that follows it, late in a browser that is busy, is not a press. */
   let ended = -1e9;
+  const pressing = () => {
+    ended = -1e9;
+    window.removeEventListener("pointerdown", pressing, true);
+    window.removeEventListener("keydown", pressing, true);
+  };
   let quiet: ReturnType<typeof setTimeout> | undefined;
 
   /* ---------- the wall ---------- */
@@ -137,13 +144,13 @@ function createHand(rt: Runtime) {
 
   /* ---------- what a button does ---------- */
 
-  function choose(page: WallPage, id: string | null, by?: string): void {
+  function choose(page: WallPage, id: string | null): void {
     const was = chosen.get();
     if (was?.id === id && was?.page === page) return;
     draw(() => chosen.set(id === null ? null : { page, id }));
     if (id === null) return;
     // Said the first time a tile is chosen, to a hand that can use it.
-    if (!was) say((by ? by !== "mouse" : window.matchMedia("(pointer: coarse)").matches) ? H.howFinger : H.howMouse);
+    if (!was) say((pressedBy ? pressedBy === "finger" : window.matchMedia("(pointer: coarse)").matches) ? H.howFinger : H.howMouse);
     reveal(id);
   }
 
@@ -454,6 +461,7 @@ function createHand(rt: Runtime) {
       letGo(false);
     }
     const kind: Kind = e.pointerType === "mouse" ? "mouse" : "finger";
+    pressedBy = kind;
     if (part === "cover" && kind === "finger") return;
     // Not the start of choosing words.
     if (part !== "cover") e.preventDefault();
@@ -495,7 +503,11 @@ function createHand(rt: Runtime) {
       if (keep) settle(true);
       drop(keep);
     }
-    if (was) ended = performance.now();
+    if (was) {
+      ended = performance.now();
+      window.addEventListener("pointerdown", pressing, true);
+      window.addEventListener("keydown", pressing, true);
+    }
     stop();
   }
   const listen = () => {
@@ -587,7 +599,7 @@ function createHand(rt: Runtime) {
     down,
     onKey,
     /** A press on a tile's cover: the click that ends a drag is not one. */
-    pressed: () => performance.now() - ended > 60,
+    pressed: () => performance.now() - ended > 500,
     undo(): void {
       if (!rt.undo.get().label) return say(H.noUndo);
       draw(() => rt.undoLast());
