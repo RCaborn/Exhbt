@@ -839,6 +839,9 @@ test.describe("Undo", () => {
     expect((await stateNow(page)).arrangement.sections).toEqual(["featured", "work", "about", "quote", "contact"]);
     await expect(undo).toHaveAccessibleName("Undo: removed Experience");
     await expect(page.locator("[data-said]").last()).toContainText("Undone: moved About me.");
+    // The focus goes to the section that moved, a frame later (runtime-core.ts, undoLast), and the next step waits for it:
+    // where frames come slowly it arrived after the test had put the focus on Undo.
+    await expect(page.locator(`${READY} [data-section="about"] :focus`)).toHaveCount(1);
 
     // Ctrl or Cmd and Z, with the focus outside a text field (on Undo itself).
     await undo.focus();

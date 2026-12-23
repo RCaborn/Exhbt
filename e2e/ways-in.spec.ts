@@ -7,7 +7,7 @@ import { EMAILS_TO_ADDRESS, LIMITS as LOG_IN_LIMITS } from "../lib/login-limits"
 import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
 import { chosenNext, chosenParam, ideaAnchor, isChosen } from "../lib/roadmap/chosen";
 import { waitEditor } from "./editor";
-import { buildRoadmap, uniqueEmail, waitForResult, waitForStepBuilder } from "./helpers";
+import { buildRoadmap, NO_ONES_ID, uniqueEmail, waitForResult, waitForStepBuilder, warm } from "./helpers";
 import { READY } from "./page-editor";
 
 /*
@@ -320,6 +320,11 @@ test.describe("from a roadmap", () => {
     await expect(shortChosen.getByText("You chose this idea.", { exact: true })).toBeInViewport();
     await expect(shortChosen.getByRole("button", { name: /^Add as a project/ })).toBeInViewport();
     await short.close();
+
+    // The editor is built before the press. A server still building it can reload the page that was pressed, and the way
+    // there goes with it. Opened afresh after that, the page has nothing left to reload for.
+    await warm(page, [`/exhbts/${NO_ONES_ID}/edit`]);
+    await page.reload();
 
     // "Add as an exhbt" opens the editor on the idea, under the name typed at the gate.
     await press(add, hasTouch);

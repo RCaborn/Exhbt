@@ -4,13 +4,14 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, u
 import { Item } from "@astryxdesign/core/Item";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Button } from "@/components/ui/Button";
+import { Dock } from "./Dock";
 import "./example-parts.css";
 
 /*
  * The example exhbt beside the list of its parts, on Home and on What is an exhbt (decision 0036).
  *
  * The press. Beside the picture the list's own rows are the choices (ExampleChoices). Where the section is stacked,
- * the list stays as it is and a row of pills just above the picture chooses (ExamplePicture). The chosen part wears an
+ * the list stays as it is and a row of pills in a glass dock over the picture chooses (ExamplePicture, Dock). The chosen part wears an
  * ink outline (ExampleMark) round the elements example-parts.css names for it. Until someone points, the first part
  * is marked. Every press of a row or a pill, the chosen one's too, also brings its part into sight at once: Home's
  * cropped window on a phone scrolls to it, and the page moves only as far as it must. The choices are for the screen;
@@ -77,11 +78,17 @@ export function ExampleChoices({ className }: { className: string }) {
   );
 }
 
+/** The dock over the picture, and the room it needs, only below the width where the list sits beside the picture. */
+const STACKED = {
+  lg: { grid: "max-lg:grid max-lg:grid-cols-[minmax(0,1fr)] max-lg:*:[grid-area:1/1]", dock: "lg:hidden", picture: "max-lg:mb-7 print:mb-0" },
+  xl: { grid: "max-xl:grid max-xl:grid-cols-[minmax(0,1fr)] max-xl:*:[grid-area:1/1]", dock: "xl:hidden", picture: "max-xl:mb-7 print:mb-0" },
+} as const;
+
 /**
- * The picture's frame, with the pills just above it where the section is stacked (`pillsClassName` hides them where
- * the list sits beside the picture). The frame carries the state example-parts.css reads.
+ * The picture's frame, with the pills in a dock over it where the section is stacked (`stackedBelow` is the width the
+ * list sits beside the picture from). The frame carries the state example-parts.css reads.
  */
-export function ExamplePicture({ className, pillsClassName, children }: { className: string; pillsClassName: string; children: React.ReactNode }) {
+export function ExamplePicture({ className, stackedBelow, children }: { className: string; stackedBelow: keyof typeof STACKED; children: React.ReactNode }) {
   const { page, parts, chosen, pointed, choose } = useContext(PartsContext);
   const label = useId();
   const frame = useRef<HTMLDivElement>(null);
@@ -98,22 +105,19 @@ export function ExamplePicture({ className, pillsClassName, children }: { classN
   }, []);
   // The example is kept out of search snippets (decision 0038). What is an exhbt draws it with no Preview round it.
   return (
-    <div data-nosnippet="" className="min-w-0">
-      <div className={`${pillsClassName} print:hidden`}>
-        <p id={label} className="text-[0.95rem] font-semibold">
-          Point to a part
-        </p>
-        <div role="group" aria-labelledby={label} className="mt-2 flex flex-wrap gap-2">
+    <div data-nosnippet="" className={`min-w-0 ${STACKED[stackedBelow].grid}`}>
+      <Dock label={<span id={label}>Point to a part</span>} className={STACKED[stackedBelow].dock}>
+        <div role="group" aria-labelledby={label} className="flex shrink-0 gap-1">
           {parts
             .filter((p) => !p.off)
             .map((p) => (
-              <Button key={p.id} variant={p.id === chosen ? "ink" : "secondary"} aria-pressed={p.id === chosen} onClick={() => choose(p.id)}>
+              <Button key={p.id} variant={p.id === chosen ? "ink" : "ghost"} aria-pressed={p.id === chosen} onClick={() => choose(p.id)}>
                 {p.name}
               </Button>
             ))}
         </div>
-      </div>
-      <div ref={frame} data-example-parts={page} data-chosen={chosen} data-pointed={pointed || undefined} data-assemble={assemble || undefined} className={className}>
+      </Dock>
+      <div ref={frame} data-example-parts={page} data-chosen={chosen} data-pointed={pointed || undefined} data-assemble={assemble || undefined} className={`${className} ${STACKED[stackedBelow].picture}`}>
         {children}
       </div>
     </div>

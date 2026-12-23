@@ -222,22 +222,31 @@ export function countActions(page: Page): () => number {
 }
 
 /**
- * Each piece of text inside `sel` whose contrast with the nearest opaque background among its ancestors is
- * under WCAG AA (4.5:1, or 3:1 from 24px, or 18.66px bold). Placeholders are left out, as axe leaves them out.
+ * Each piece of text inside `sel` whose contrast with what lies behind it is under WCAG AA (4.5:1, or 3:1 from
+ * 24px, or 18.66px bold): the nearest opaque background among its ancestors, with the see-through ones on the way
+ * (glass) laid over it. Placeholders are left out, as axe leaves them out.
  * For what is drawn in the top layer, which axe (4.14) measures against whatever is under it in the markup
  * (G's e2e/portfolio-bar.spec.ts, where this was written).
  */
 export async function lowContrast(page: Page, sel: string): Promise<string[]> {
   return page.locator(sel).evaluate((root) => {
-    const rgba = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number) as number[];
+    // "rgba(255, 255, 255, 0.96)" and "color(srgb 1 1 1 / 0.96)", whichever the browser writes, as 0 to 255 and a share.
+    const rgba = (c: string) => (c.match(/[\d.]+(?:e-?\d+)?/g) ?? []).map((n, i) => Number(n) * (i < 3 && c.startsWith("color(") ? 255 : 1));
     const lum = ([r, g, b]: number[]) =>
       [r!, g!, b!].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0);
     const background = (el: Element): number[] => {
+      const glass: number[][] = [];
+      let ground = [255, 255, 255];
       for (let at: Element | null = el; at; at = at.parentElement) {
         const c = rgba(getComputedStyle(at).backgroundColor);
-        if (c.length >= 3 && (c[3] ?? 1) >= 1) return c;
+        if (c.length < 3) continue;
+        if ((c[3] ?? 1) >= 1) {
+          ground = c;
+          break;
+        }
+        glass.push(c);
       }
-      return [255, 255, 255];
+      return glass.reduceRight((under, c) => [0, 1, 2].map((i) => c[i]! * c[3]! + under[i]! * (1 - c[3]!)), ground);
     };
     const out: string[] = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -259,6 +268,10 @@ export async function lowContrast(page: Page, sel: string): Promise<string[]> {
     return out;
   });
 }
+
+/** What axe found, in words: each rule, the elements it is about, and what axe measured (for contrast, the two colours). */
+export const inWords = (violations: { id: string; nodes: { target: unknown; any: { message: string }[] }[] }[]) =>
+  violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target}${n.any[0] ? ` (${n.any[0].message})` : ""}`).join(", ")}`);
 
 /** What Undo would undo ("removed Experience"), or null. */
 export const undoLabel = (page: Page): Promise<string | null> => page.evaluate(() => window.__portfolioEditor!.undoLabel());

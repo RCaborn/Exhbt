@@ -29,6 +29,7 @@ export function UndoButton(): ReactNode {
   return (
     <Button
       id="xe-undo"
+      variant="ghost"
       size="sm"
       className="xe-tb xe-undo-button"
       label={name}
