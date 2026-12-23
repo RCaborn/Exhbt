@@ -49,6 +49,10 @@ export type Grid = {
   lines?: string[];
   /** It stands in the words of the write-up, which are sent as they are. */
   inText?: boolean;
+  /** The words over it in the document. */
+  caption?: string;
+  /** Its cells use a decimal comma. */
+  comma?: boolean;
 };
 export type Merge = { r0: number; c0: number; r1: number; c1: number };
 export const GRID_ROWS = 200;
@@ -76,7 +80,7 @@ export async function readFile(f: InFile): Promise<ReadFile> {
   }
   if (out.text) {
     const t = textTables(out.text, f.name); out.tables.push(...t.tables); out.prose = t.prose;
-    for (const q of t.tables) out.grids!.push({ name: `${f.name}, ${q.from.part}`, from: q.from, cells: [q.head, ...q.rows.slice(0, GRID_ROWS - 1)], at: Array.from({ length: Math.min(GRID_ROWS, q.rows.length + 1) }, (_, k) => k + 1), n: q.rows.length + 1, inText: true });
+    for (const q of t.tables) out.grids!.push({ name: `${f.name}, ${q.from.part}`, from: q.from, cells: [q.head, ...q.rows.slice(0, GRID_ROWS - 1)], at: Array.from({ length: Math.min(GRID_ROWS, q.rows.length + 1) }, (_, k) => k + 1), n: q.rows.length + 1, inText: true, ...(q.caption ? { caption: q.caption } : {}) });
   }
   return out;
 }
@@ -123,7 +127,7 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
     endRow();
   }
   if (row.length) endRow();
-  if (rows.length) grids?.push({ name: file, from: { kind: "csv", file }, cells: rows.slice(0, GRID_ROWS).map((r) => r.map((c) => squash(c))), at, n: rows.length + more });
+  if (rows.length) grids?.push({ name: file, from: { kind: "csv", file }, cells: rows.slice(0, GRID_ROWS).map((r) => r.map((c) => squash(c))), at, n: rows.length + more, ...(delim === ";" ? { comma: true } : {}) });
   return headed(rows, { kind: "csv", file }, { comma: delim === ";", more });
 }
 
@@ -243,7 +247,7 @@ function readNotebook(json: string, file: string, out: ReadFile) {
   }
   out.text = words.join("\n\n"); out.wrote = notes.join("\n\n");
   const lines = printed.flatMap((p) => [...p.split(/\r?\n/), ""]), said = lines.map((l, i) => ({ l: l.replace(/\u00a0/g, " ").trimEnd(), i })).filter((x) => x.l.trim());
-  if (said.length) { const some = said.slice(0, PRINTED_LINES); out.grids!.push({ name: `${file}, printed results`, from: { kind: "notebook", file }, cells: inColumns(some.map((x) => x.l), some.map((x) => x.i)), at: some.map((_, k) => k + 1), n: said.length, lines: some.map((x) => x.l) }); }
+  if (said.length) { const some = said.slice(0, PRINTED_LINES); out.grids!.push({ name: `${file}, printed results`, from: { kind: "notebook", file }, cells: inColumns(some.map((x) => x.l), some.map((x) => x.i)), at: some.map((x) => x.i + 1), n: said.length, lines: some.map((x) => x.l) }); }
 }
 /** How much of what a notebook printed is kept: a table or two, never a page of a loop's progress. */
 export const PRINTED_LINES = 60;
