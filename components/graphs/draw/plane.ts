@@ -1,0 +1,533 @@
+import { pile, r1, radius } from "./marks";
+import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick } from "./scale";
+import type { Graph, Scene, Shade, Line } from "./scene";
+import { match } from "./slice";
+import { cell, dateShow, number, unit, wrap } from "./text";
+import type { Box } from "./place";
+
+export const tickSize = (s: Scene) => (s.phone ? 13 : 14);
+
+/** The left scale: numbers, hairlines and the name above it. Returns where the plot starts. */
+export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: number, name: string, top: number, o: { grid?: boolean } = {}) {
+  const z = tickSize(s);
+  for (const t of ts) {
+    const at = y(t.v);
+    if (o.grid) s.line("ground", `M${r1(left)} ${r1(at)}H${r1(right)}`, "gx-grid");
+    if (s.words) s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], left - 8, at - z * 0.62, "end");
+  }
+  if (s.words && name)
+    s.write(
+      "ground",
+      wrap(name, right - 4, z, "r", s.m).map((text) => ({ text, size: z, tone: "muted" as const })),
+      0,
+      top,
+    );
+}
+export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: number, right: number, name: string, o: { grid?: number; gap?: number } = {}) {
+  const z = tickSize(s),
+    gap = o.gap ?? 6;
+  let reach = -Infinity;
+  for (const t of ts) {
+    const at = x(t.v),
+      w = s.m(t.text, z, "r"),
+      cx = Math.max(w / 2, Math.min(s.w - w / 2, at));
+    if (o.grid !== undefined) s.line("ground", `M${r1(at)} ${r1(o.grid)}V${r1(foot)}`, "gx-grid");
+    s.line("ground", `M${r1(at)} ${r1(foot + gap)}v5`, "gx-tick");
+    if (s.words && cx - w / 2 > reach + 9) {
+      s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], cx, foot + gap + 7, "middle");
+      reach = cx + w / 2;
+    }
+  }
+  if (s.words && name) {
+    const n = wrap(name, right, z, "r", s.m);
+    s.write(
+      "ground",
+      n.map((text) => ({ text, size: z, tone: "muted" as const })),
+      right,
+      foot + gap + 7 + z * 1.4,
+      "end",
+    );
+    return foot + gap + 7 + z * 1.4 + n.length * z * 1.24;
+  }
+  return foot + gap + 7 + z * 1.3;
+}
+export const leftRoom = (s: Scene, ts: Tick[]) => (s.words ? Math.ceil(Math.max(...ts.map((t) => s.m(t.text, tickSize(s), "r")))) + 9 : 1);
+export const frame = (s: Scene, l: number, t: number, r: number, b: number) => s.line("ground", `M${r1(l)} ${r1(t)}V${r1(b)}H${r1(r)}`, "gx-frame");
+
+const EACH: Record<string, string> = {
+  m: "a metre",
+  cm: "a centimetre",
+  mm: "a millimetre",
+  km: "a kilometre",
+  kg: "a kilo",
+  g: "a gram",
+  s: "a second",
+  h: "an hour",
+  min: "a minute",
+  "°C": "a degree",
+  "%": "for each 1%",
+};
+const low = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+
+/** Least squares, on the scales as drawn. */
+function fitted(xs: number[], ys: number[]) {
+  const a = mean(xs),
+    b = mean(ys);
+  let p = 0,
+    q = 0;
+  xs.forEach((x, i) => {
+    p += (x - a) * (ys[i] - b);
+    q += (x - a) ** 2;
+  });
+  return { k: p / q, c: b - (p / q) * a };
+}
+
+export function plane(s: Scene, g: Graph) {
+  const r = g.r,
+    xn = r.x!,
+    yn = r.y[0],
+    X = g.val(xn),
+    Y = g.val(yn),
+    xc = g.col(xn)!,
+    yc = g.col(yn)!;
+  const rows: number[] = [];
+  for (let i = 0; i < g.n; i++) if (X[i] !== null && Y[i] !== null) rows.push(i);
+  const by = g.col(r.by),
+    same = r.guide?.kind === "same",
+    none = r.form === "nothing";
+  const lx = !!r.log?.includes("x"),
+    ly = !!r.log?.includes("y");
+  const xs = rows.map((i) => X[i]!),
+    ys = rows.map((i) => Y[i]!);
+  const kinds = new Set(xs).size,
+    columns = kinds <= 24 && rows.length >= kinds * 2.5;
+
+  // Which rows are picked out. A slice that names a group and something more rings the rows and keeps the whole group strong.
+  const mark = g.fact(r.mark),
+    picked = g.picked(),
+    group = by ? g.group(mark?.where) : null;
+  const inGroup = (i: number) => (by && group !== null ? by.v![i] === group : false);
+  const ringed = picked && by && group !== null && rows.some((i) => inGroup(i) && !picked[i]) ? rows.filter((i) => picked[i]) : null;
+  const strong = (i: number) => (by && group !== null ? inGroup(i) : by && !picked ? by.v![i] === by.levels!.length - 1 : !!picked?.[i]);
+
+  // Scales
+  const levels = r.guide?.kind === "level" ? g.value(r.guide.at)?.value : undefined;
+  let x0 = Math.min(...xs),
+    x1 = Math.max(...xs),
+    y0 = Math.min(...ys),
+    y1 = Math.max(...ys);
+  if (levels !== undefined) {
+    if (r.guide!.axis === "x") {
+      x0 = Math.min(x0, levels);
+      x1 = Math.max(x1, levels);
+    } else {
+      y0 = Math.min(y0, levels);
+      y1 = Math.max(y1, levels);
+    }
+  }
+  if (same) {
+    x0 = y0 = Math.min(x0, y0);
+    x1 = y1 = Math.max(x1, y1);
+  }
+  const zero = (lo: number, hi: number) => (lo > 0 && lo < hi * 0.35 ? 0 : lo);
+  const ny = s.phone ? 5 : 6,
+    nx = s.phone ? 5 : 8;
+  if (!ly) [y0, y1] = nice(zero(y0, y1), y1, ny);
+  else {
+    y0 *= 0.9;
+    y1 *= 1.1;
+  }
+  if (same) {
+    x0 = y0;
+    x1 = y1;
+  } else if (xc.type !== "date" && !lx) {
+    if (columns) {
+      const gap = (x1 - x0) / Math.max(1, kinds - 1);
+      x0 -= gap * 0.55;
+      x1 += gap * 0.55;
+    } else [x0, x1] = nice(zero(x0, x1), x1, nx * 2);
+  } else if (lx) {
+    x0 *= 0.92;
+    x1 *= 1.08;
+  }
+
+  const yt = ly ? logTicks(y0, y1, ny) : ticks(y0, y1, ny);
+  const left = leftRoom(s, yt),
+    right = s.w - (columns ? 2 : 6),
+    z = tickSize(s);
+  const top = (s.words ? Math.ceil(wrap(g.title(yn), right, z, "r", s.m).length * z * 1.24) + 12 : 4) + s.head;
+  const wide = right - left,
+    high = s.tall
+      ? s.tall - top - (s.words ? 52 : 6)
+      : same
+        ? Math.min(wide, s.phone ? wide : wide * 0.74)
+        : s.phone
+          ? wide * 0.98
+          : Math.min(430, wide * (rows.length < 40 ? 0.6 : 0.64));
+  const foot = top + high;
+  const x = scale(x0, x1, left, right, lx),
+    y = scale(y0, y1, foot, top, ly);
+  const show = xc.type === "date" ? dateShow(xc.v!) : null;
+  const xt = show
+    ? dateTicks(x0, x1, nx, show)
+    : lx
+      ? logTicks(x0, x1, nx)
+      : same
+        ? yt
+        : ticks(x0, x1, nx).filter((t) => t.v >= Math.min(...xs) - 1e-9 || !columns);
+  leftAxis(s, y, yt, left, right, g.title(yn), 0, { grid: rows.length < 400 && !same });
+  let end = footAxis(s, x, xt, foot, left, right, g.title(xn));
+  frame(s, left, top, right, foot);
+  if (!ly && y0 > 0) s.said.push(`${g.name(yn).replace(/,.*$/, "")} starts at ${unit(number(y0, y0 % 1 ? 1 : 0), yc.unit)}`);
+  if (lx || ly) s.said.push(lx && ly ? "Both scales are logarithmic" : `The ${ly ? "upright" : "across"} scale is logarithmic`);
+
+  // Marks. In columns, marks at the same reading step sideways so every one shows.
+  const rad = radius(rows.length, s.look.dot, s.phone),
+    px = new Map<number, number>();
+  if (columns) {
+    const slots = new Map<number, number[]>();
+    for (const i of rows) (slots.get(X[i]!) ?? slots.set(X[i]!, []).get(X[i]!)!).push(i);
+    const half = Math.min(...[...slots.keys()].sort((a, b) => a - b).map((v, k, a) => (k ? x(v) - x(a[k - 1]) : Infinity))) * 0.42;
+    for (const [v, is] of slots)
+      pile(
+        is.map((i) => y(Y[i]!)),
+        2 * rad + 1,
+        half,
+      ).forEach((o, k) => px.set(is[k], x(v) + o));
+  }
+  const at = (i: number): [number, number] => [px.get(i) ?? x(X[i]!), y(Y[i]!)];
+  const hot = rows.filter(strong),
+    rest = rows.filter((i) => !strong(i)),
+    bold = rad * 1.25;
+  const few = hot.length <= 40;
+  for (const i of rows) {
+    const [a, b] = at(i);
+    s.room.dot(a, b, strong(i) ? 6 : 1);
+    if (few && strong(i)) s.room.hold({ x: a - bold, y: b - bold, w: 2 * bold, h: 2 * bold }, "mark");
+  }
+  s.marks("marks", "soft", rest.map(at), rad);
+  s.marks(by ? "groups" : "finding", "strong", hot.map(at), bold, { halo: true });
+
+  const all: Box = { x: left + 2, y: s.words ? z * 1.24 + 4 : 0, w: right - left - 2, h: foot - (z * 1.24 + 4) - 4 };
+  const plot: Box = { x: left + 2, y: top - s.head + 2, w: right - left - 2, h: high + s.head - 6 };
+
+  // The middle of each column, joined, one run per group.
+  let joins = "";
+  const ends: { shade: Shade; name: string; pts: [number, number][] }[] = [];
+  if (columns) {
+    const mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean") ? "mean" : "median")) === "mean" ? mean : median,
+      gap = Math.abs(x(xs[0] + (x1 - x0) / kinds) - x(xs[0])) * 0.3;
+    const sets = by?.levels
+      ? by.levels.map((name, k) => ({
+          name,
+          is: rows.filter((i) => by.v![i] === k),
+          shade: (k === group || (group === null && k === by.levels!.length - 1) ? "strong" : "soft") as Shade,
+        }))
+      : [{ name: "", is: rows, shade: "ink" as Shade }];
+    // A group with a line fitted through it already has its line.
+    const fit = r.guide?.kind === "fit" && by ? g.group(r.guide.where) : null;
+    const cut = r.guide?.kind === "means" ? g.value(r.guide.at)?.value : r.guide?.kind === "level" && r.guide.axis === "x" ? levels : undefined;
+    for (const q of sets) {
+      const vs = [...new Set(q.is.map((i) => X[i]!))].sort((a, b) => a - b),
+        pts = vs.map((v): [number, number] => [x(v), y(mid(q.is.filter((i) => X[i] === v).map((i) => Y[i]!)))]);
+      let d = "";
+      pts.forEach(([a, b], k) => {
+        d += k && !(cut !== undefined && vs[k - 1] < cut && vs[k] >= cut) ? `L${r1(a)} ${r1(b)}` : `M${r1(a)} ${r1(b)}`;
+      });
+      // Two groups take their own shades and a plain line; one group gets ink, with a bar at each average.
+      if (fit === null || q.name !== by!.levels![fit])
+        s.line("guides", d, `gx-run ${q.shade === "ink" ? "gx-ink" : q.shade === "strong" ? "gx-s-strong" : "gx-s-deep"}`);
+      if (q.shade === "ink") s.line("guides", pts.map(([a, b]) => `M${r1(a - Math.min(gap, 10))} ${r1(b)}h${r1(2 * Math.min(gap, 10))}`).join(""), "gx-mid");
+      pts.forEach((p, k) => {
+        if (!k || (cut !== undefined && vs[k - 1] < cut && vs[k] >= cut)) return;
+        for (const [a, b] of seg(pts[k - 1], p, 14)) s.room.hold({ x: a - 2, y: b - 2, w: 4, h: 4 }, "line");
+      });
+      ends.push({ shade: q.shade, name: q.name, pts });
+    }
+    joins = `${fit === null ? "Lines join" : "The other line joins"} the ${mid === mean ? "averages" : "medians"}`;
+  }
+
+  // The guide
+  let guideLine: [number, number][] = [];
+  if (r.guide && r.guide.kind !== "means") {
+    if (same) {
+      guideLine = seg([x(x0), y(x0)], [x(x1), y(x1)]);
+    } else if (levels !== undefined)
+      guideLine = r.guide.axis === "x" ? seg([x(levels), foot], [x(levels), top - 4]) : seg([left, y(levels)], [right, y(levels)]);
+    else if (r.guide.kind === "fit") {
+      const keep = r.guide.where ? match(g.data, r.guide.where) : null,
+        use = rows.filter((i) => !keep || keep[i]);
+      const fx = (v: number) => (lx ? Math.log(v) : v),
+        fy = (v: number) => (ly ? Math.log(v) : v),
+        f = fitted(
+          use.map((i) => fx(X[i]!)),
+          use.map((i) => fy(Y[i]!)),
+        );
+      const line = (v: number) => {
+        const o = f.k * fx(v) + f.c;
+        return ly ? Math.exp(o) : o;
+      };
+      const a = Math.min(...use.map((i) => X[i]!)),
+        b = Math.max(...use.map((i) => X[i]!));
+      guideLine = seg([x(a), y(line(a))], [x(b), y(line(b))]);
+      // How far one picked-out row sits from the line the others make.
+      if (keep && hot.length === 1) {
+        const [hx, hy] = at(hot[0]),
+          gy = y(line(X[hot[0]]!));
+        s.line("finding", `M${r1(hx)} ${r1(hy + (gy > hy ? 1 : -1) * (bold + 6))}V${r1(gy)}`, "gx-gap");
+        for (let k = 0; k < 20; k++) s.room.hold({ x: hx - 1, y: hy + ((gy - hy) * k) / 20, w: 2, h: 4 }, "line");
+      }
+      if (keep && use.length < rows.length) {
+        const k = by ? g.group(r.guide.where) : null;
+        s.said.push(
+          k !== null && use.every((i) => by!.v![i] === k)
+            ? `The straight line is fitted to ${low(g.called(by!.levels![k]))}`
+            : use.every((i) => !strong(i)) && use.length + hot.length === rows.length
+              ? `The line is fitted to the other ${use.length}`
+              : `The line is fitted to ${use.length} of them`,
+        );
+      }
+    }
+    if (joins) {
+      s.said.push(joins);
+      joins = "";
+    }
+    const d = `M${guideLine.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}`;
+    s.line("guides", d, "gx-guide");
+    for (const [a, b] of guideLine) s.room.hold({ x: a - 1, y: b - 1, w: 2, h: 2 }, "line");
+  }
+
+  if (joins) s.said.push(joins);
+  // Medians of a result of no difference: both lines and both values.
+  if (none && by?.levels) {
+    by.levels.slice(0, 2).forEach((name, k) => {
+      const v = median(rows.filter((i) => by.v![i] === k).map((i) => Y[i]!)),
+        d = seg([left, y(v)], [right, y(v)]);
+      s.line("guides", `M${r1(left)} ${r1(y(v))}H${r1(right)}`, "gx-guide");
+      s.along("guides", [{ text: `${g.called(name)}: ${number(v, yc.dp ?? 0)}`, weight: "b" }], d, all, { side: k ? "under" : "over", end: "end" });
+    });
+  }
+
+  // Rings on a small picked-out set; for a big one, the note's line finds its heart.
+  const rings = ringed ?? (hot.length <= 3 ? hot : []);
+  // A picked-out column gets one outline; its marks sit too close for one each.
+  const col = columns && rings.length > 2 && new Set(rings.map((i) => X[i])).size === 1;
+  if (col) {
+    const p = rings.map(at),
+      ax = p.map((q) => q[0]),
+      ay = p.map((q) => q[1]),
+      m = bold + 5;
+    s.capsule("finding", {
+      x: Math.min(...ax) - m,
+      y: Math.min(...ay) - m,
+      w: Math.max(...ax) - Math.min(...ax) + 2 * m,
+      h: Math.max(...ay) - Math.min(...ay) + 2 * m,
+    });
+  } else
+    for (const i of rings) {
+      const [a, b] = at(i);
+      s.ring("finding", a, b, bold + 3.2);
+      s.room.hold({ x: a - bold - 4, y: b - bold - 4, w: 2 * bold + 8, h: 2 * bold + 8 }, "mark");
+    }
+  const note = g.note(),
+    target = rings.length ? rings : hot;
+  if (note && target.length) {
+    // The jump between two picked-out columns is drawn, from one average to the next.
+    const two =
+        columns && ((mark?.kind === "diff" && ends.length === 1) || (mark?.kind === "change" && !by))
+          ? [...new Set(target.map((i) => X[i]!))].sort((a, b) => a - b)
+          : [],
+      jump = two.length === 2 ? two.map((v) => ends.flatMap((e) => e.pts).find((p) => Math.abs(p[0] - x(v)) < 0.01)!) : null,
+      step = jump?.every(Boolean) && mark?.kind === "change";
+    if (jump?.every(Boolean)) s.line("finding", `M${r1(jump[0][0])} ${r1(jump[0][1])}L${r1(jump[1][0])} ${r1(jump[1][1])}`, "gx-run gx-ink gx-dots");
+    // A step is named from the top of the column it steps to, clear of the line it crosses.
+    const c = step
+      ? target
+          .filter((i) => X[i] === two[1])
+          .map(at)
+          .reduce((p, q) => (q[1] < p[1] ? q : p))
+      : jump?.every(Boolean)
+        ? [(jump[0][0] + jump[1][0]) / 2, (jump[0][1] + jump[1][1]) / 2]
+        : col
+          ? [target.map(at).reduce((p, q) => p + q[0], 0) / target.length, Math.min(...target.map((i) => at(i)[1]))]
+          : heart(target.map(at));
+    const max = s.phone ? 132 : 190;
+    s.callout(
+      "finding",
+      [s.noteLines(note, max), s.noteLines(note, max * 0.72), s.noteLines(note, max * 1.5)],
+      { x: c[0], y: c[1], r: rings.length ? bold + 4.5 : bold + 1 },
+      plot,
+      { must: true, far: 330, near: 8, pad: 8 },
+    );
+  }
+  if (s.words) {
+    // Group names stand by their own marks.
+    if (by?.levels && by.levels.length > 1 && !none)
+      by.levels.forEach((name, k) => {
+        const e = ends.find((q) => q.name === name),
+          pts = e ? e.pts : rows.filter((i) => by.v![i] === k).map(at);
+        const v: Line[] = [{ text: g.called(name), weight: "b" }];
+        if (e)
+          void (
+            s.along("groups", v, dense(e.pts), all, { end: "end" }) ??
+            s.along("groups", v, dense(e.pts), all, { gap: 14 }) ??
+            s.callout("groups", [v], { x: e.pts[e.pts.length - 1][0], y: e.pts[e.pts.length - 1][1], r: 3 }, all, { must: true, loose: true })
+          );
+        else if (pts.length) {
+          const c = heart(pts);
+          s.callout("groups", s.named(g.called(name)), { x: c[0], y: c[1], r: 2 }, all, { far: 260, must: true, loose: true });
+        }
+      });
+    if (r.guide && guideLine.length) {
+      const f = g.value(r.guide.at),
+        num = f && note?.big?.startsWith(f.text) ? "" : f ? f.text : "",
+        rising = !!f && f.value > 0 && !yc.unit && g.name(yn).split(" ").length < 4 && ((f as { step?: number }).step ?? 1) === 1;
+      const text = r.guide.name
+        ? r.guide.name.includes(num) && num
+          ? r.guide.name
+          : `${r.guide.name}${num && r.guide.axis !== "x" ? ` ${num}` : ""}`
+        : same
+          ? "No difference"
+          : r.guide.kind === "fit"
+            ? num && f && "kind" in f && f.kind === "slope" && xc.unit && !lx && !ly
+              ? rising
+                ? `${num} more ${low(g.name(yn).replace(/,.*$/, ""))} ${EACH[xc.unit] ?? `for each ${xc.unit}`}`
+                : `${num} for each ${xc.unit}`
+              : ""
+            : num;
+      if (text) {
+        if (r.guide.axis === "x")
+          s.callout(
+            "guides",
+            [[{ text }]],
+            { x: guideLine[0][0], y: top + 10, r: 2 },
+            { ...all, y: top - s.head + 2 },
+            { line: false, near: 4, prefer: [1, 0] },
+          );
+        else
+          void (
+            s.along("guides", [{ text }], guideLine, all, { gap: 6, end: "end", clean: true }) ??
+            s.along("guides", [{ text }], guideLine, all, { gap: 6, end: "end" })
+          );
+      }
+    }
+    // Row names, where the person has switched them on and there are few enough to read.
+    if (rows.length <= 14 && g.label(rows[0]))
+      for (const i of rows) {
+        const [a, b] = at(i);
+        if (!target.includes(i))
+          s.callout("marks", [[{ text: g.label(i), size: 13, tone: "muted" }]], { x: a, y: b, r: rad }, all, {
+            line: false,
+            near: 2,
+            far: 9,
+            prefer: [0.9, -0.4],
+          });
+      }
+  }
+
+  // Two readings of the same thing: how far each row sits from the line of no difference, on its own scale.
+  if (same && s.words && rows.length >= 20) end = differences(s, g, rows, X, Y, strong, end, left, right, rad, all);
+
+  s.h = Math.max(s.h, end + 2);
+  const lab = (i: number) => g.label(i);
+  s.hits = {
+    x: rows.map((i) => at(i)[0]),
+    y: rows.map((i) => at(i)[1]),
+    shade: rows.map((i) => (strong(i) ? "strong" : "soft")),
+    read: (k) => {
+      const i = rows[k];
+      return {
+        title: lab(i) || cell(yc, i),
+        rows: [
+          ...(lab(i) ? [{ text: `${g.name(yn).replace(/,.*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,.*$/, "") }]),
+          { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,.*$/, "")} ${cell(xc, i)}` },
+          ...(by ? [{ shade: (strong(i) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []),
+        ],
+      };
+    },
+    steps: order(rows, target.length ? target : rows, xs, ys),
+  };
+}
+
+/** The picked-out set from left to right, then the smallest and the largest. */
+export function order(rows: number[], hot: number[], along: number[], value: number[]): number[] {
+  const at = new Map(rows.map((r, k) => [r, k])),
+    a = hot
+      .map((r) => at.get(r)!)
+      .filter((k) => k !== undefined)
+      .sort((p, q) => along[p] - along[q]);
+  const lo = value.indexOf(Math.min(...value)),
+    hi = value.indexOf(Math.max(...value));
+  return [...a, ...[lo, hi].filter((k) => !a.includes(k))];
+}
+export const seg = (a: [number, number], b: [number, number], n = 60): [number, number][] =>
+  Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
+const dense = (p: [number, number][]) => p.flatMap((q, i) => (i ? seg(p[i - 1], q, 12).slice(1) : [q]));
+/** The mark nearest the middle of a set, so a note's line always ends on a real one. */
+export function heart(p: [number, number][]): [number, number] {
+  const a = median(p.map((q) => q[0])),
+    b = median(p.map((q) => q[1]));
+  return p.reduce((best, q) => (Math.hypot(q[0] - a, q[1] - b) < Math.hypot(best[0] - a, best[1] - b) ? q : best), p[0]);
+}
+
+function differences(
+  s: Scene,
+  g: Graph,
+  rows: number[],
+  X: (number | null)[],
+  Y: (number | null)[],
+  strong: (i: number) => boolean,
+  from: number,
+  left: number,
+  right: number,
+  rad: number,
+  all: Box,
+): number {
+  const d = rows.map((i) => Y[i]! - X[i]!),
+    far = Math.max(...d.map(Math.abs)),
+    z = tickSize(s),
+    yc = g.col(g.r.y[0])!;
+  const ts = ticks(-far, far, s.phone ? 5 : 9),
+    x = scale(-far * 1.04, far * 1.04, s.phone ? 6 : left, right);
+  const head = from + 26,
+    off = pile(d.map(x), 2 * rad + 0.8, s.phone ? 44 : 52, true),
+    high = Math.max(...off) + rad,
+    base = head + (s.words ? z * 1.24 + 34 : 6) + high;
+  s.write("ground", [{ text: `Each ${g.r.names.row ?? "one"}'s difference`, weight: "b" }], 0, head);
+  s.line("ground", `M${r1(x(0))} ${r1(base - high - 10)}V${r1(base + 6)}`, "gx-guide");
+  s.line("ground", `M${r1(x(-far))} ${r1(base + 6)}H${r1(x(far))}`, "gx-axis");
+  s.marks(
+    "marks",
+    "soft",
+    rows.map((_, k): [number, number] => [x(d[k]), base - off[k]]).filter((_, k) => !strong(rows[k])),
+    rad,
+  );
+  s.marks(
+    "finding",
+    "strong",
+    rows.map((_, k): [number, number] => [x(d[k]), base - off[k]]).filter((_, k) => strong(rows[k])),
+    rad * 1.1,
+  );
+  const f = g.r.facts.find((q) => q.kind === "diff" && q.cols.length === 2),
+    m = f?.value ?? mean(d);
+  s.line("finding", `M${r1(x(m))} ${r1(base - high - 14)}V${r1(base + 6)}`, "gx-mean");
+  s.write(
+    "finding",
+    [{ text: `${m > 0 ? "+" : ""}${f?.text ?? number(m, (yc.dp ?? 0) + (far < 10 ? 1 : 0))} on average`, weight: "b" }],
+    x(m) + 6,
+    base - high - 14 - 8,
+    "start",
+    { halo: true },
+  );
+  void all;
+  return footAxis(
+    s,
+    x,
+    ts.map((t) => ({ v: t.v, text: (t.v > 0 ? "+" : "") + t.text })),
+    base + 6,
+    left,
+    right,
+    "",
+    { gap: 0 },
+  );
+}

@@ -1,0 +1,277 @@
+import type { RawTable } from "./read";
+import { squash } from "./num";
+
+/**
+ * Tables that arrive as lines of text, which is how a table in a PDF or a Word file reaches us:
+ *  A  columns kept apart by two or more spaces, tabs or pipes
+ *  B  one cell to a line ("Before", "54.0", "54.8")
+ *  C  a name and then the same count of numbers on each line ("H01 1.2 5 38")
+ *  E  "Volunteer A: 4.5 hours, 312 ms", a name and the same units on each line
+ *  F  "2.0 4.79" under "Load (N) Deflection (mm)", rows of nothing but numbers
+ *  D  "Old window: 1 of 6 found the hours", a count and its whole on each line
+ * Anything that doesn't repeat evenly is left as prose: a wrong table is worse than none.
+ */
+export const isNumberish = (s: string) =>
+  /^[~<>≈]?\s*[-+−–]?\s*[£$€]?\s*[-+−–]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\s*(%|°C?|[a-zA-Zµ/²³]{1,5})?(\s*\([^)]*\))?$/.test(s.trim()) &&
+  /\d/.test(s.replace(/\([^)]*\)/g, ""));
+const isEmpty = (s: string) => /^(-|–|—|n\/a|\.\.)?$/i.test(s.trim());
+const CAPTION = /^\s*(table|tab\.|listing)\s*[\dA-Z]+(?:\.\d+)?\b[:.]?\s*/i;
+const OTHER_CAPTION = /^\s*(fig(ure|\.)?|photo|plate|chart)\s*\d/i;
+
+/** The tables in a text, and the text without the lines they took (page numbers standing alone are dropped too, so a sentence runs on over a page break). */
+export function textTables(text: string, file: string): { tables: RawTable[]; prose: string } {
+  const lines = text
+    .slice(0, 2_000_000)
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\u00a0/g, " ").trimEnd());
+  const stop = lines.findIndex((l) => /^\s*#*\s*(references|bibliography|works cited|reference list)\s*:?\s*$/i.test(l));
+  const body = stop < 0 ? lines : lines.slice(0, stop);
+  const out: RawTable[] = [],
+    used = new Set<number>();
+  const add = (head: string[], rows: string[][], i: number, caption?: string, kind: RawTable["from"]["kind"] = "doc-table") => {
+    let cap = caption;
+    for (let k = i; k >= Math.max(0, i - 3) && !cap; k--) if (CAPTION.test(body[k]!)) cap = squash(body[k]!);
+    const no = CAPTION.exec(cap ?? "")?.[0]
+      ?.trim()
+      .replace(/[:.]$/, "");
+    out.push({
+      from: { kind, file, part: no ? no.toLowerCase() : `line ${i + 1}` },
+      head: head.map(squash),
+      rows: rows.map((r) => r.map(squash)),
+      caption: cap,
+    });
+  };
+  spaced(body, used, add);
+  counts(body, used, add);
+  stacked(body, used, add);
+  named(body, used, add);
+  units(body, used, add);
+  bare(body, used, add);
+  const prose = lines.filter((l, i) => !used.has(i) && !/^\s*-?\s*\d{1,3}\s*-?\s*$/.test(l)).join("\n");
+  return { tables: out.slice(0, 12), prose };
+}
+type Add = (head: string[], rows: string[][], i: number, caption?: string) => void;
+
+function spaced(lines: string[], used: Set<number>, add: Add) {
+  const cut = (l: string) =>
+    (l.includes("|") && l.split("|").length > 2 ? l.replace(/^\s*\||\|\s*$/g, "").split("|") : l.includes("\t") ? l.split("\t") : l.trim().split(/\s{2,}/)).map(
+      (c) => c.trim(),
+    );
+  for (let i = 0; i < lines.length; i++) {
+    const k = cut(lines[i]!).length;
+    if (k < 2 || !lines[i]!.trim()) continue;
+    const rows: string[][] = [],
+      took: number[] = [];
+    let j = i,
+      miss = 0;
+    for (; j < lines.length && miss < 4; j++) {
+      const l = lines[j]!,
+        c = cut(l);
+      if (!l.trim() || /^\s*[-|:=\s]+$/.test(l) || /^\s*\d{1,3}\s*$/.test(l)) {
+        if (!l.trim() || /^\s*\d{1,3}\s*$/.test(l)) miss++;
+        continue;
+      }
+      if (c.length === k) {
+        // The heading again after a page break.
+        if (rows.length > 1 && same(c, rows[0]!)) {
+          miss = 0;
+          continue;
+        }
+        rows.push(c);
+        took.push(j);
+        miss = 0;
+        continue;
+      }
+      // A row that wrapped on to a second line: the two halves add up to one row.
+      const next = lines[j + 1] ? cut(lines[j + 1]!) : [];
+      if (rows.length > 2 && c.length >= 1 && c.length < k && next.length > 1 && c.length + next.length === k + 1) {
+        rows.push([...c.slice(0, -1), `${c[c.length - 1]} ${next[0]}`, ...next.slice(1)]);
+        took.push(j, j + 1);
+        j++;
+        miss = 0;
+        continue;
+      }
+      // pandas prints the row name's own heading on a line of its own
+      if (rows.length === 1 && c.length === 1 && /^\w{1,20}$/.test(c[0]!)) {
+        rows[0]![0] ||= c[0]!;
+        continue;
+      }
+      break;
+    }
+    if (rows.length < 3 || (k === 2 && rows.filter((r) => isNumberish(r[1]!)).length < rows.length - 1)) continue;
+    took.forEach((t) => used.add(t));
+    const [h, ...rest] = rows as [string[], ...string[][]];
+    if (h.some((c) => c && !isNumberish(c)) || rest.length < 3) add(h, rest, i);
+    else
+      add(
+        h.map((_, n) => (n ? `Column ${n + 1}` : "Name")),
+        rows,
+        i,
+      );
+    i = j - 1;
+  }
+}
+const same = (a: string[], b: string[]) => a.filter((c, i) => c.toLowerCase().replace(/\s*\(.*\)$/, "") === (b[i] ?? "").toLowerCase()).length >= a.length - 1;
+
+function counts(lines: string[], used: Set<number>, add: Add) {
+  for (let i = 0; i < lines.length; i++) {
+    const rows: string[][] = [];
+    let j = i;
+    for (; j < lines.length; j++) {
+      const m = /^\s*[-*•]?\s*([^:\d][^:]{1,60}):\s*(\d+)\s+(?:out\s+)?of\s+(?:the\s+)?(\d+)\b\s*(.*)$/.exec(lines[j]!);
+      if (!m) break;
+      rows.push([m[1]!, m[2]!, m[3]!, m[4] ?? ""]);
+    }
+    if (rows.length > 1 && rows.every((r) => Number(r[1]) <= Number(r[2]))) {
+      for (let k = i; k < j; k++) used.add(k);
+      add(
+        ["Group", "Count", "Out of"],
+        rows.map((r) => r.slice(0, 3)),
+        i,
+        squash(rows[0]![3]!) || undefined,
+      );
+      i = j;
+    }
+  }
+}
+
+function stacked(lines: string[], used: Set<number>, add: Add) {
+  let i = 0;
+  while (i < lines.length) {
+    const short = (l: string | undefined, k: number) =>
+      l !== undefined &&
+      !used.has(k) &&
+      l.trim().length > 0 &&
+      l.trim().length <= 45 &&
+      !/[a-z]{2}[.!?]$/.test(l.trim()) &&
+      !CAPTION.test(l) &&
+      !OTHER_CAPTION.test(l) &&
+      !/^#/.test(l.trim());
+    if (!short(lines[i], i)) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < lines.length && short(lines[j], j)) j++;
+    const cells = lines.slice(i, j).map((l) => l.trim());
+    const best = cells.length >= 6 ? fold(cells) : null;
+    if (best) {
+      for (let k = i; k < j; k++) used.add(k);
+      add(best.head, best.rows, i);
+    }
+    i = j;
+  }
+}
+/** The one way to fold a run of cells into even rows: every number column all numbers, the first column names or steps. */
+function fold(cells: string[]): { head: string[]; rows: string[][] } | null {
+  let best: { head: string[]; rows: string[][]; score: number } | null = null;
+  for (let k = 2; k <= 8; k++)
+    for (const off of [k, k - 1, 0]) {
+      const head = off === k ? cells.slice(0, k) : off ? ["", ...cells.slice(0, k - 1)] : Array.from({ length: k }, (_, i) => (i ? `Column ${i + 1}` : ""));
+      if (off && head.some((c) => c && isNumberish(c) && !/[a-z]{3}/i.test(c))) continue;
+      const rest = cells.slice(off),
+        whole = Math.floor(rest.length / k),
+        over = rest.length % k;
+      if (whole < 2 || (over && !(over >= 2 && whole >= 2))) continue;
+      const rows = Array.from({ length: whole }, (_, r) => rest.slice(r * k, r * k + k));
+      if (over && !isNumberish(rest[whole * k]!)) rows.push([...rest.slice(whole * k), ...new Array<string>(k - over).fill("")]);
+      else if (over) continue;
+      const full = rows.slice(0, whole);
+      // Evenly spaced numbers read across are the marks on a graph's axis, not a table.
+      const run = full
+        .flat()
+        .filter((v) => isNumberish(v))
+        .map((v) => Number(v.replace(/[^\d.−-]/g, "").replace("−", "-")));
+      if (run.length > 3 && run.every((v, i) => i < 2 || Math.abs(v - 2 * run[i - 1]! + run[i - 2]!) < 1e-6)) continue;
+      const kinds = Array.from({ length: k }, (_, c) => {
+        const col = full.map((r) => r[c]!);
+        const n = col.filter((v) => isNumberish(v)).length,
+          e = col.filter(isEmpty).length;
+        return n + e === col.length && n > 0 ? "number" : n === 0 ? "text" : "mixed";
+      });
+      if (kinds.includes("mixed") || !kinds.slice(1).includes("number")) continue;
+      const score =
+        kinds.filter((x) => x === "number").length / k +
+        (kinds[0] === "text" ? 0.6 : 0) +
+        (off === k ? 0.5 : off ? 0.35 : 0) +
+        (new Set(full.map((r) => r[0])).size === full.length ? 0.4 : 0) -
+        (over ? 0.3 : 0);
+      if (!best || score > best.score) best = { head, rows, score };
+    }
+  return best && best.score > 1.2 ? best : null;
+}
+
+function named(lines: string[], used: Set<number>, add: Add) {
+  const row = /^(\S(?:.*?\S)??)((?:\s+[-+−]?[£$€]?\d[\d.,]*%?){2,8})$/;
+  for (let i = 0; i < lines.length; i++) {
+    const rows: string[][] = [];
+    let j = i,
+      k = 0;
+    for (; j < lines.length && !used.has(j); j++) {
+      const m = row.exec(lines[j]!.trim());
+      if (!m || lines[j]!.length > 90) break;
+      const v = m[2]!.trim().split(/\s+/);
+      if (k && v.length !== k) break;
+      k = v.length;
+      rows.push([m[1]!, ...v]);
+    }
+    // A sentence that ends in two numbers now and then isn't a table; three in a row with the same shape is.
+    if (rows.length < 3 || rows.some((r) => r[0]!.split(" ").length > 6)) {
+      continue;
+    }
+    const over = lines[i - 1] ?? "",
+      parts = over.includes("/") ? over.split(/\s*\/\s*/) : over.trim().split(/\s+/);
+    const head = parts.length === k + 1 ? parts : ["Name", ...Array.from({ length: k }, (_, c) => `Column ${c + 2}`)];
+    for (let n = i - (parts.length === k + 1 ? 1 : 0); n < j; n++) used.add(n);
+    add(head, rows, i - 1);
+    i = j;
+  }
+}
+
+function units(lines: string[], used: Set<number>, add: Add) {
+  const part = /^[-+−]?[£$€]?\d[\d,]*(?:\.\d+)?\s*([A-Za-z%°µ][\wµ/²³%°]*)?$/;
+  for (let i = 0; i < lines.length; i++) {
+    const rows: string[][] = [];
+    let j = i,
+      shape = "";
+    for (; j < lines.length && !used.has(j); j++) {
+      const m = /^\s*[-*•]?\s*([^:]{1,40}):\s*(.+?)[.;]?\s*$/.exec(lines[j]!),
+        v = m?.[2]!.split(/[,;]\s+/);
+      if (!v || v.length < 2 || v.length > 6 || !v.every((c) => part.test(c))) break;
+      const u = v.map((c) => part.exec(c)![1] ?? "").join("|");
+      if (rows.length && u !== shape) break;
+      shape = u;
+      rows.push([m![1]!, ...v.map((c) => c.replace(/\s*[A-Za-zµ°][\wµ/²³]*$/, ""))]);
+    }
+    if (rows.length < 3) continue;
+    for (let k = i; k < j; k++) used.add(k);
+    const first = rows.map((r) => r[0]!.split(" ")[0]!),
+      who = first.every((w) => w === first[0]) && /^[A-Za-z]{3,}$/.test(first[0]!) ? first[0]! : "Name";
+    add(
+      [who, ...shape.split("|").map((u, c) => (u.length > 3 ? `${u.charAt(0).toUpperCase()}${u.slice(1)}` : u ? `Value (${u})` : `Column ${c + 2}`))],
+      rows,
+      i,
+    );
+    i = j;
+  }
+}
+function bare(lines: string[], used: Set<number>, add: Add) {
+  const num = /^[-+−]?\d[\d,]*(?:\.\d+)?%?$/;
+  for (let i = 0; i < lines.length; i++) {
+    const rows: string[][] = [];
+    let j = i;
+    for (; j < lines.length && !used.has(j); j++) {
+      const v = lines[j]!.trim().split(/\s+/);
+      if (v.length < 2 || v.length > 8 || !v.every((c) => num.test(c)) || (rows.length && v.length !== rows[0]!.length)) break;
+      rows.push(v);
+    }
+    if (rows.length < 4) continue;
+    // The heading must fold into the same count of names, each ending at its unit. Without one the numbers can't be told apart.
+    const over = lines[i - 1] ?? "",
+      head = over.match(/[^()]+\([^)]+\)/g)?.map((h) => h.trim()) ?? over.trim().split(/\s+/);
+    if (head.length !== rows[0]!.length || head.some((h) => num.test(h))) continue;
+    for (let k = i - 1; k < j; k++) used.add(k);
+    add(head, rows, i - 1);
+    i = j;
+  }
+}

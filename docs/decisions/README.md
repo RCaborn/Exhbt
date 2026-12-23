@@ -61,3 +61,4 @@ Newest last. Add a line here when you add a decision.
 - [0041](0041-the-writing-guide-is-a-rule.md): The writing guide is a rule for every word
 - [0042](0042-a-bio-is-framed-to-the-job.md): A bio is framed to the job
 - [0044](0044-your-exhbt-and-its-projects.md): The page is your exhbt, and each piece on it is a project
+- [0046](0046-graphs-from-the-persons-own-data.md): A graph is drawn from the person's own rows

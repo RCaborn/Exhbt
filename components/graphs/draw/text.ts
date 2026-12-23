@@ -1,0 +1,191 @@
+import type { PlotData, Recipe } from "@/lib/graphs/recipe";
+
+export type Weight = "r" | "b" | "f"; // regular, bold, the figures face
+export type Measure = (text: string, size: number, weight: Weight) => number;
+
+/** Advance widths at 100px, from the app's own Inter 400 and 600 and Bricolage 600, for the characters from space to ~. */
+const W: Record<Weight, number[]> = {
+  r: [
+    28, 29, 47, 63, 64, 98, 64, 30, 36, 36, 50, 66, 29, 46, 29, 36, 63, 41, 61, 62, 65, 59, 62, 57, 62, 62, 29, 30, 66, 66, 66, 51, 97, 69, 65, 73, 72, 60, 59,
+    75, 74, 27, 57, 67, 57, 90, 75, 76, 64, 76, 64, 64, 65, 74, 69, 99, 68, 68, 63, 36, 36, 36, 47, 46, 32, 56, 61, 57, 61, 58, 37, 61, 59, 24, 24, 55, 24, 88,
+    59, 60, 61, 61, 38, 53, 33, 59, 56, 82, 55, 56, 55, 43, 33, 43, 66,
+  ],
+  b: [
+    25, 32, 52, 64, 65, 100, 66, 33, 37, 37, 54, 67, 32, 47, 32, 38, 66, 42, 62, 64, 67, 61, 64, 58, 64, 64, 32, 33, 67, 67, 67, 54, 100, 73, 66, 74, 72, 61,
+    59, 75, 75, 28, 58, 70, 57, 92, 76, 77, 65, 77, 65, 65, 66, 74, 73, 102, 72, 71, 65, 37, 38, 37, 48, 47, 35, 57, 62, 58, 62, 59, 39, 63, 61, 26, 26, 57, 26,
+    90, 61, 61, 62, 62, 40, 55, 35, 61, 59, 84, 57, 59, 57, 45, 36, 45, 67,
+  ],
+  f: [
+    21, 24, 30, 59, 57, 92, 68, 16, 28, 28, 41, 49, 16, 30, 20, 34, 59, 28, 54, 56, 58, 56, 59, 48, 60, 59, 20, 20, 49, 49, 49, 40, 90, 63, 59, 63, 62, 53, 51,
+    65, 63, 22, 31, 60, 45, 80, 67, 66, 57, 66, 60, 58, 51, 62, 61, 90, 59, 57, 54, 28, 33, 28, 52, 57, 28, 52, 56, 53, 56, 53, 35, 55, 54, 21, 22, 52, 21, 84,
+    54, 56, 56, 56, 37, 50, 35, 54, 52, 78, 51, 53, 46, 32, 20, 33, 49,
+  ],
+};
+/** A width the server can trust: the real advances, plus a little for a face that hasn't loaded or runs wide. */
+export const guess =
+  (wide: number): Measure =>
+  (text, size, weight) => {
+    let sum = 0;
+    for (const ch of text) sum += W[weight][ch.charCodeAt(0) - 32] ?? 64;
+    return (sum / 100) * size * wide * (weight === "f" ? 1.1 : 1.02);
+  };
+
+export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Fewest lines that fit `max`, with the lines kept near the same length. */
+export function wrap(text: string, max: number, size: number, weight: Weight, m: Measure): string[] {
+  const words = text.trim().split(/\s+/);
+  const fill = (limit: number) => {
+    const out: string[] = [];
+    for (const w of words) {
+      const last = out[out.length - 1];
+      if (last !== undefined && m(`${last} ${w}`, size, weight) <= limit) out[out.length - 1] = `${last} ${w}`;
+      else out.push(w);
+    }
+    return out;
+  };
+  const first = fill(max);
+  if (first.length < 2) return first;
+  let lo = max * 0.45,
+    hi = max;
+  for (let i = 0; i < 7; i++) {
+    const mid = (lo + hi) / 2;
+    if (fill(mid).length <= first.length) hi = mid;
+    else lo = mid;
+  }
+  return fill(hi);
+}
+
+/** How a unit is written in a sentence, so a number never prints it twice. */
+const SPOKEN: Record<string, string> = {
+  ms: "ms|milliseconds?",
+  s: "s|secs?|seconds?",
+  min: "mins?|minutes?",
+  h: "h|hrs?|hours?",
+  hr: "h|hrs?|hours?",
+  mm: "mm|millimetres?",
+  cm: "cm|centimetres?",
+  m: "m|metres?",
+  km: "km|kilomet(?:re|er)s?",
+  g: "g|grams?",
+  kg: "kg|kilos?|kilograms?",
+  "%": "%|per ?cent|percent(?:age)?",
+  points: "(?:percentage )?points?",
+  "£": "pounds?",
+  "°C": "°C|degrees?",
+  "°": "°|degrees?",
+};
+const follows = (rest: string, u: string) =>
+  new RegExp(
+    `^[\\s\u00a0-]*(?:${
+      SPOKEN[u] ??
+      u
+        .replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")
+        .replace("2", "[2²]")
+        .replace("3", "[3³]")
+    })(?![\\w²³/])`,
+    "i",
+  ).test(rest);
+/**
+ * "{F4} busiest" to "20 busiest". A number carries its unit unless the next word is that unit, and a
+ * count carries its whole ("5 of 6") unless the words already give one. A slot with no value stays out.
+ */
+export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string {
+  return text
+    .replace(/\{([FS]\d+)\}/g, (all, id: string, at: number) => {
+      const f = r.facts.find((q) => q.id === id),
+        s = f ? undefined : r.stated.find((q) => q.id === id),
+        v = f ?? s,
+        rest = text.slice(at + all.length),
+        before = text.slice(0, at);
+      if (!v) return "";
+      let t = v.say ?? v.text;
+      const u = s ? s.unit : undefined;
+      if (u && !t.includes(u)) t = unit(t, prettyUnit(u));
+      const mine = u ?? (/^[^\d]*[\d,.]+\s?(\D+)$/.exec(t)?.[1]?.trim() || undefined);
+      // Written out after the number, the unit is the writer's.
+      if (mine && !/^[£$€]$/.test(mine) && follows(rest, mine)) t = t.slice(0, t.lastIndexOf(prettyUnit(mine))).trim();
+      if (v.of !== undefined && !(f && f.kind !== "count" && f.kind !== "tail" && f.kind !== "top") && !/%$/.test(t)) {
+        const whole =
+          /^[\s\u00a0]*(?:[a-z-]+\s){0,3}?(?:out\s)?of\b/i.test(rest) ||
+          /\bof (?:the |all |my )?$/i.test(before) ||
+          (v.value === v.of && /\b(?:all|all of the|every one of the)\s$/i.test(before));
+        if (!whole) t = `${t} of ${number(v.of)}`;
+      }
+      return t;
+    })
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+const prettyUnit = (u: string) =>
+  u
+    .replace(/([a-z])2$/i, "$1²")
+    .replace(/([a-z])3$/i, "$1³")
+    .replace(/^s2\//, "s²/");
+
+const minus = (s: string) => s.replace(/-/g, "\u2212");
+export function number(v: number, dp = 0): string {
+  const s = Math.abs(v).toFixed(dp);
+  const [whole, part] = s.split(".");
+  const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+$)/g, ",") : whole;
+  return (v < 0 && Number(s) !== 0 ? "\u2212" : "") + grouped + (part ? `.${part}` : "");
+}
+/** Decimals that read well for a few averages side by side: none from ten up for a column of whole numbers, and enough that no two that differ look the same. */
+export function reads(vs: number[], own: number): number {
+  const top = Math.max(...vs.map(Math.abs));
+  let dp = top >= 100 ? 0 : top >= 10 ? Math.min(own, 1) : Math.min(own + 1, 2);
+  while (dp <= own && new Set(vs.map((v) => v.toFixed(own + 1))).size !== new Set(vs.map((v) => v.toFixed(dp))).size) dp++;
+  return dp;
+}
+/** The decimals a step needs: 0.05 needs two. */
+export const places = (step: number) => Math.max(0, Math.min(6, -Math.floor(Math.log10(Math.abs(step)) + 1e-9)));
+
+export function unit(text: string, u?: string): string {
+  if (!u) return text;
+  if (/^[£$€]$/.test(u)) return text.startsWith("\u2212") ? `\u2212${u}${text.slice(1)}` : u + text;
+  if (/^(%|°)/.test(u)) return text + u;
+  return `${text} ${u}`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec"];
+export type DateShow = "year" | "quarter" | "month" | "day" | "time";
+/** How fine a date column is, read from its values, so a column of years never prints a day. */
+export function dateShow(v: readonly (number | null)[]): DateShow {
+  let show: DateShow = "year";
+  for (const d of v) {
+    if (d === null) continue;
+    if (Math.abs(d - Math.round(d)) > 1e-7) return "time";
+    const t = new Date(Math.round(d) * 864e5);
+    if (t.getUTCDate() !== 1) show = "day";
+    else if (show !== "day" && t.getUTCMonth() % 3) show = "month";
+    else if (show === "year" && t.getUTCMonth()) show = "quarter";
+  }
+  return show;
+}
+export const day = (d: number) => new Date(Math.round(d * 864e5));
+export function date(d: number, show: DateShow): string {
+  const t = day(d),
+    y = t.getUTCFullYear(),
+    m = t.getUTCMonth();
+  if (show === "year") return String(y);
+  if (show === "quarter") return `${y} Q${Math.floor(m / 3) + 1}`;
+  if (show === "month") return `${MONTHS[m]} ${y}`;
+  if (show === "day") return `${t.getUTCDate()} ${MONTHS[m]} ${y}`;
+  return `${String(t.getUTCHours()).padStart(2, "0")}:${String(t.getUTCMinutes()).padStart(2, "0")}:${String(t.getUTCSeconds()).padStart(2, "0")}`;
+}
+export const month = (m: number) => MONTHS[m];
+
+/** One cell as the file wrote it. */
+export function cell(col: PlotData["cols"][number], i: number, name?: string): string {
+  if (col.levels) {
+    const k = col.v?.[i];
+    return k === null || k === undefined ? "no value" : col.levels[k].replace(/_+/g, " ");
+  }
+  if (col.text) return col.text[i] ?? "";
+  const raw = col.v?.[i];
+  if (raw === null || raw === undefined) return "no value";
+  if (col.type === "date") return date(raw, dateShow(col.v ?? []));
+  const text = unit(number(raw / 10 ** (col.dp ?? 0), col.dp ?? 0), col.unit);
+  return col.type === "order" && name ? `${name} ${text}` : text;
+}
+export { minus };

@@ -1,0 +1,29 @@
+import { DEFAULT_THEME, graphVars } from "@/lib/portfolio-themes";
+import { GRAPH_CSS } from "./draw";
+
+const paper = graphVars(DEFAULT_THEME);
+const onPaper = (["--g-ground", "--g-ink", "--g-muted", "--g-faint", "--g-grid"] as const).map((n) => `${n}:${paper[n]}!important`).join(";");
+
+/**
+ * The kit's stylesheet and what the page adds: the numbers button and its table, the small print each width
+ * needs, a darker pair of shades on paper and for a reader who asks for more contrast, and paper for a dark look.
+ */
+export const CSS = `${GRAPH_CSS}
+.graph{position:relative;min-width:0}
+.graph-see{display:block;min-height:44px;margin:6px 0 -8px;padding:0;border:0;background:none;color:var(--g-muted);font:500 14px/1.4 var(--pf-font-body,Inter,system-ui,sans-serif);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer;visibility:hidden}
+.graph [data-ready] .graph-see{visibility:visible}
+.graph-see:focus-visible{outline:2px solid var(--g-focus);outline-offset:3px}
+@media screen{.graph-see[aria-expanded=true]+.gx-sr{position:static;width:auto;height:auto;margin-top:14px;overflow-x:auto;clip-path:none;white-space:normal}}
+.graph .gx-sr table{border-collapse:collapse;min-width:100%;font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums}
+.graph .gx-sr caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.graph .gx-sr th[scope=row]{min-width:9em}
+.graph .gx-sr :is(th,td){padding:8px 16px 8px 0;border-bottom:1px solid var(--g-grid);text-align:left;vertical-align:top;font-weight:400}
+.graph .gx-sr thead th{color:var(--g-muted)}
+.graph .gx-sr :focus-visible{outline:2px solid var(--g-focus)}
+.gx-jumps[data-held]{visibility:hidden}
+.gx-foot [data-size=phone],.gx-foot [data-size=mid]{display:none}
+@container (max-width:719px){.gx-foot [data-size=wide]{display:none}.gx-foot [data-size=mid]{display:inline}}
+@container (max-width:519px){.gx-foot [data-size=mid]{display:none}.gx-foot [data-size=phone]{display:inline}}
+@media (scripting:none){.graph-see,.gx-jumps[data-held]{display:none}}
+@media (prefers-contrast:more){.graph{--g-strong:var(--g-strong-more)!important;--g-soft:var(--g-soft-more)!important}}
+@media print{.graph{${onPaper};--g-strong:var(--g-strong-paper)!important;--g-soft:var(--g-soft-paper)!important;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}.graph-see,.gx-jumps{display:none}}`;

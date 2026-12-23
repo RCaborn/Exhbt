@@ -1,0 +1,806 @@
+import { FORM_RULES, FORMS, PLOT_LIMITS, RecipeSchema, isForm, type CheckId, type Form, type Pick, type Recipe } from "./recipe";
+import type { Settled } from "./card";
+import { creditOf, type Cond, type F } from "./facts";
+import {
+  colOf,
+  compose,
+  distinctOf,
+  fits,
+  markOf,
+  rowsIn,
+  statedOf,
+  tableOf,
+  visible,
+  wordCount,
+  type Graph,
+  type Titled,
+  type View,
+  type Words,
+} from "./choose";
+import { cap, few, ownWords } from "./simple";
+import { linesOf } from "./lines";
+import { readable } from "./say";
+import { plainName, plainNumber, squash, withUnit } from "./num";
+import { nullWords, tame, type Said } from "./text";
+import { causes, claim, moves, stems, unmoved } from "./claims";
+import { has, type Col, type Table } from "./table";
+
+/**
+ * The model's answer, checked in the order recipe.ts lists. Each check passes, repairs, or hands
+ * over to the engine's own choice. Nothing the model writes reaches the page unless it passed.
+ */
+export type Miss = { id: CheckId; what: string };
+export type Outcome = {
+  graph: Graph | null;
+  origin: Recipe["origin"] | "none";
+  misses: Miss[];
+  /** At most three, in plain words, for the person. */ questions: string[];
+  /** Nothing in the write-up agrees with what the graph shows, so the person must look before it is published. */ unsure?: boolean;
+};
+
+/** Quote marks and brackets a small model wraps round a whole value, taken off: `""` is empty and `"Site"` is Site. */
+const PAIRS: Record<string, string> = { '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019", "`": "`", "[": "]", "(": ")" };
+export function bare(s: string): string {
+  let t = s.trim();
+  for (let k = 0; k < 4 && t.length > 1; k++) {
+    const end = PAIRS[t[0]!];
+    if (!end || t[t.length - 1] !== end || t.slice(1, -1).includes(t[0]!) || t.slice(1, -1).includes(end)) break;
+    t = t.slice(1, -1).trim();
+  }
+  return /^["'\u201c\u201d]+$|^(null|n\/a)$/i.test(t) ? "" : t;
+}
+
+/** Any JSON to the answer's shape. An unknown form, or a field of the wrong kind, reads as nothing chosen there. */
+export function repairPick(raw: unknown): { pick: Pick; bent: boolean } {
+  let v = raw;
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v.replace(/^[^{]*/, "").replace(/[^}]*$/, ""));
+    } catch {
+      v = null;
+    }
+  }
+  if (v && typeof v === "object" && "graph" in v && typeof (v as { graph: unknown }).graph === "object") v = (v as { graph: unknown }).graph;
+  const o = (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Record<string, unknown>,
+    str = (k: string) => (typeof o[k] === "string" ? bare(o[k] as string).slice(0, 400) : ""),
+    list = (k: string, n: number) =>
+      (Array.isArray(o[k]) ? (o[k] as unknown[]) : typeof o[k] === "string" && o[k] ? [o[k]] : [])
+        .filter((q): q is string => typeof q === "string")
+        .map(bare)
+        .filter(Boolean)
+        .slice(0, n)
+        .map((q) => q.slice(0, 80));
+  const f = str("form").toLowerCase(),
+    none = !isForm(f);
+  return {
+    pick: {
+      form: none ? "none" : (f as Form),
+      table: str("table"),
+      x: str("x"),
+      y: list("y", 12),
+      by: str("by"),
+      mark: str("mark").replace(/[{}]/g, ""),
+      also: list("also", 4).map((q) => q.replace(/[{}]/g, "")),
+      title: str("title"),
+      note: str("note"),
+      tested: str("tested"),
+      line: str("line"),
+      names: list("names", 14),
+    },
+    bent: none && f !== "none",
+  };
+}
+
+const flat = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, "");
+function near(a: string, b: string): boolean {
+  // within two letters, for names of five letters or more
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 2) return false;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length]! <= 2;
+}
+function findCol(t: Table, name: string): { name: string; bent: boolean } | null {
+  if (!name) return { name: "", bent: false };
+  const exact = t.cols.find((c) => c.name === name);
+  if (exact) return { name: exact.name, bent: false };
+  const loose = t.cols.filter((c) => flat(c.name) === flat(name));
+  if (loose.length === 1) return { name: loose[0]!.name, bent: true };
+  const close = t.cols.filter((c) => near(flat(c.name), flat(name)));
+  return close.length === 1 ? { name: close[0]!.name, bent: true } : null;
+}
+
+/** What a column named wrongly must have been: the one the engine's own views put in that place beside the other columns. */
+function mend(m: Settled, t: Table, form: Form, slot: "x" | "y", rest: { x?: string; y: string[] }): string | null {
+  const like = m.views.filter(
+    (v) => v.table === t.id && (slot === "x" ? !!v.x && rest.y.length > 0 && v.y[0] === rest.y[0] : v.y.length === 1 && (!rest.x || v.x === rest.x)),
+  );
+  const v = like.find((q) => q.form === form) ?? (slot === "y" ? like[0] : undefined);
+  return (slot === "x" ? v?.x : v?.y[0]) ?? null;
+}
+
+export function choose(m: Settled, raw?: unknown): Outcome {
+  const misses: Miss[] = [],
+    miss = (id: CheckId, what: string) => misses.push({ id, what });
+  if (raw === undefined) return byCode(m, misses);
+  const { pick, bent } = repairPick(raw);
+  if (bent) {
+    miss("shape", "the answer wasn't one of the forms");
+    return byCode(m, misses);
+  }
+  if (pick.form === "none") {
+    miss("none", "the model saw no graph");
+    return bySimple(m, misses);
+  }
+
+  if (pick.form === "few") {
+    const g = few(
+      m,
+      pick.y.map((q) => m.sid(q.replace(/[{}]/g, "").toUpperCase())).filter((s): s is Said => !!s),
+      pick.mark,
+    );
+    if (!g) {
+      miss("column", "the stated numbers named aren't in the card");
+      return byCode(m, misses);
+    }
+    const w = words(
+      m,
+      pick,
+      null,
+      g.recipe.y.map((id) => m.sid(id)!),
+      misses,
+    );
+    g.recipe.origin = misses.length ? "ai-repaired" : "ai";
+    if (w.title) g.recipe.title = w.title;
+    if (w.note) g.recipe.note = w.note;
+    if (w.tested) g.recipe.tested = w.tested;
+    if (pick.names.length === g.recipe.y.length)
+      g.recipe.y.forEach((id, i) => {
+        const n = goodName(pick.names[i]!, m);
+        if (n) g.recipe.names[id] = n;
+      });
+    return done(m, g, misses, []);
+  }
+
+  const only1 = new Set([...m.views.map((v) => v.table), ...m.shown.map((f) => f.table)]);
+  let t = m.tables.find((q) => q.id.toLowerCase() === pick.table.toLowerCase());
+  // A table named wrongly is the one that holds every column named.
+  if (!t) {
+    const holds = m.tables.filter((q) => pick.y.length && [pick.x, ...pick.y].every((n) => findCol(q, n)));
+    t = holds.length === 1 ? holds[0] : only1.size === 1 ? tableOf(m, [...only1][0]!) : undefined;
+    miss("table", `there is no table ${tame(pick.table).slice(0, 20)}`);
+    if (!t) return byCode(m, misses);
+  }
+  const table = t,
+    asked = [pick.x, ...pick.y, pick.by].map((n) => (/^none$/i.test(n) && !findCol(table, n) ? "" : n)),
+    got = asked.map((n) => findCol(table, n)),
+    last = asked.length - 1;
+  if (got.some((g) => g?.bent)) miss("column", "a column's name was put right");
+  // One wrong field is mended and the rest of the answer kept. The split can simply go.
+  let x = got[0]?.name,
+    by = got[last]?.name;
+  const ys = got
+    .slice(1, last)
+    .filter((g) => g?.name)
+    .map((g) => g!.name);
+  if (!got[last]) {
+    miss("column", `no column called "${tame(pick.by).slice(0, 40)}" to split by`);
+    by = "";
+  }
+  if (!got[0]) {
+    const q = mend(m, table, pick.form, "x", { y: ys });
+    miss("column", `no column called "${tame(pick.x).slice(0, 40)}"`);
+    if (q === null && FORM_RULES[pick.form].x.min) return byCode(m, misses);
+    x = q ?? "";
+  }
+  if (got.slice(1, last).some((g) => !g)) {
+    miss(
+      "column",
+      `no column called ${asked
+        .slice(1, last)
+        .filter((_, i) => !got[i + 1])
+        .map((q) => `"${tame(q).slice(0, 40)}"`)
+        .join(", ")}`,
+    );
+    if (!ys.length) {
+      const q = mend(m, table, pick.form, "y", { x, y: [] });
+      if (!q) return byCode(m, misses);
+      ys.push(q);
+    }
+  }
+  let v: View = { form: pick.form, table: table.id, ...(x ? { x } : {}), y: ys, ...(by ? { by } : {}), only: [], score: 0 };
+
+  const wrong = fits(table, v);
+  if (wrong) {
+    miss("fit", wrong);
+    const bare = v.by ? { ...v, by: undefined } : null,
+      r = bare && !fits(table, bare) ? bare : refit(table, v);
+    if (!r) return byCode(m, misses);
+    v = r;
+  }
+  // A before-and-after column beside its own run says nothing the cut line doesn't, so the run is drawn whole and cut there.
+  const split = colOf(table, v.by),
+    run = colOf(table, v.x);
+  if (v.form === "time" && split?.spans && run?.num && inOrder(table, split, run)) {
+    const whole = { ...v, by: undefined, ...(split.spans.on === run.name ? {} : { stage: split.name }) };
+    if (!fits(table, whole)) v = whole;
+  }
+  // Ten readings at every stop are columns of dots with their averages joined, which is what the step is between.
+  if (
+    v.form === "time" &&
+    v.y.length === 1 &&
+    !v.by &&
+    run?.num &&
+    run.type !== "date" &&
+    rowsIn(table, v).length >= 2.5 * distinctOf(run, table) &&
+    !fits(table, { ...v, form: "cloud" })
+  )
+    v = { ...v, form: "cloud" };
+  // The marked fact may be about a slice the columns don't show: then only that slice is drawn.
+  const picked = m.facts.find((f) => f.id === pick.mark.toUpperCase()),
+    said = m.sid(pick.mark.toUpperCase());
+  let mark = picked && slice(m, table, v, picked),
+    statedMark: Said | undefined;
+  if (!mark && said) {
+    mark =
+      [...m.facts]
+        .filter((f) => f.table === table.id && f.meets.some((h) => h.s === said))
+        .sort((a, b) => creditOf(b) - creditOf(a))
+        .map((f) => slice(m, table, v, f))
+        .find((q) => q) ?? null;
+    if (!mark) statedMark = said;
+  }
+  if (mark) v = { ...v, only: mark.only };
+  let n = rowsIn(table, v).length;
+  for (let k = 0; k < 4 && n < FORM_RULES[v.form].rows[0]; k++) {
+    miss("small", `${n} rows are too few for "${v.form}"`);
+    const small = FORM_RULES[v.form].small;
+    // The rows behind a few averages say more than the averages, so the engine's own graph comes before loose numbers.
+    if (!small || small === "few") {
+      const c = byCode(m, misses);
+      if (c.origin === "code" && !c.unsure) return c;
+      const s = simpleFrom(m, v);
+      return s ? done(m, s, misses, []) : c;
+    }
+    const next = refit(table, { ...v, form: small });
+    if (!next) return byCode(m, misses);
+    v = { ...next, only: v.only };
+    n = rowsIn(table, v).length;
+  }
+  if (!mark && !statedMark) {
+    const f = markOf(m, v);
+    miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked");
+    if (!f) return byCode(m, misses);
+    mark = { f, only: v.only };
+  }
+  let fact = mark?.f;
+
+  if (fact) {
+    const stand = standsFor(m, table, v, fact);
+    if (stand) {
+      miss("centre", stand.why);
+      fact = stand.f;
+      if (!fact) return byCode(m, misses);
+    }
+  }
+  const summary = table.from.kind === "doc-table" && !table.made && table.n < 10,
+    behind = m.views.find(
+      (q) =>
+        q.table !== table.id &&
+        q.mark?.meets.some((h) => fact?.meets.some((k) => k.s === h.s)) &&
+        !(tableOf(m, q.table)!.from.kind === "doc-table" && tableOf(m, q.table)!.n < 10),
+    );
+  if (summary && v.form !== "shares" && behind) {
+    miss("centre", "averages were chosen where the rows behind them are in a file");
+    return byCode(m, misses);
+  }
+
+  if (v.form === "nothing" && !(fact && unmoved(m, v, fact))) {
+    miss("claim", "the rows do differ, so the graph can't say nothing changed");
+    v = { ...v, form: v.x ? "cloud" : "marks" };
+    if (fits(table, v)) return byCode(m, misses);
+  }
+  const also: F[] = [];
+  for (const id of pick.also.slice(0, 4)) {
+    const f = m.facts.find((q) => q.id === id.toUpperCase());
+    if (f && f.kind !== "rows" && f !== fact && !also.includes(f) && f.n >= 6 && f.table === table.id && also.length < PLOT_LIMITS.also) {
+      if (!shownIn(m, v, f)) also.push(f);
+    } else if (f ? f !== fact : !m.sid(id.toUpperCase())) miss("also", `${tame(id).slice(0, 12)} left off`);
+  }
+
+  const w = words(m, pick, fact ? { v, f: fact } : null, statedMark ? [statedMark] : [], misses);
+  if (fact && v.form === "time" && run) {
+    const q = restage(m, table, v, run, fact, w);
+    if (q) {
+      v = { ...v, stage: q.stage };
+      fact = q.fact;
+      w.note = q.note;
+    }
+  }
+  if (w.note && repeats(m, v, w.note, fact)) w.note = undefined;
+  if (!w.note && fact && (v.form === "marks" || v.form === "cloud") && !v.by) {
+    const q = ownNote(m, v, fact, w.title ?? "");
+    if (q) {
+      w.note = q.note;
+      fact = q.f;
+    }
+  }
+  // Names come in the order the columns were asked for, so each goes to the column asked for in its place.
+  const named = asked.map((q, i) => (q ? (got[i]?.name ?? null) : "")).filter((q) => q !== ""),
+    names: Record<string, string> = {};
+  pick.names.slice(0, named.length + 1).forEach((q, i) => {
+    const ok = goodName(q, m),
+      col = named[i];
+    if (ok && col !== null) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase();
+  });
+  const first = linesOf(m)[0],
+    line = pick.line ? goodLine(pick.line, m) : "";
+  if (line === null) miss("words", "line: not the write-up's own words");
+  const g = compose(m, v, {
+    mark: fact,
+    statedMark,
+    also,
+    origin: "ai",
+    ids: m.ids,
+    line: line && first ? { key: first.key, name: line } : undefined,
+    words: { title: w.title ?? "", note: w.note, tested: w.tested, names },
+  });
+  if (!w.title) {
+    const auto = compose(m, v, { mark: fact, statedMark, also, origin: "ai", ids: m.ids, own: own(m, v, fact) });
+    g.recipe.title = auto.recipe.title;
+    g.recipe.facts = merge(auto.recipe.facts, g.recipe.facts);
+    g.recipe.stated = merge(auto.recipe.stated, g.recipe.stated);
+    if (!g.recipe.note && auto.recipe.note) g.recipe.note = auto.recipe.note;
+  }
+  g.recipe.origin = misses.length ? "ai-repaired" : "ai";
+  return done(m, g, misses, disagree(m, v, w.used), false, fact);
+}
+/** The run is cut where the title's own numbers are. When the title gives the average of a stretch and the marked jump was cut another way, the jump is the same step between the stretches the title talks about, so every number in the words can be read off the lines. */
+function restage(m: Settled, t: Table, v: View, x: Col, mark: F, w: { title?: string; note?: string }): { stage: string; fact: F; note?: string } | null {
+  const had = v.stage ?? mark.conds.find((c) => colOf(t, c.col)?.spans)?.col ?? mark.over;
+  if (!had) return null;
+  const about = (id: string, c: Col) =>
+    m.facts.some(
+      (f) =>
+        f.table === t.id &&
+        f.conds.length === 1 &&
+        f.conds[0]!.col === c.name &&
+        ["mean", "median", "share"].includes(f.kind) &&
+        (f.id === id || f.meets.some((h) => m.ids(h.s) === id)),
+    );
+  const ids = slotsOf(w.title ?? ""),
+    stage = t.cols.find((c) => c.name !== had && c.spans?.on === x.name && ids.some((id) => about(id, c)));
+  if (!stage || ids.some((id) => about(id, colOf(t, had)!))) return null;
+  const a = stage.levels![0]!,
+    b = stage.levels![1]!,
+    twin = m.facts.find(
+      (f) =>
+        f.table === t.id &&
+        f.kind === mark.kind &&
+        f.cols[0] === mark.cols[0] &&
+        f.parts?.length === 2 &&
+        f.parts.every((p) => p.conds.length === 1 && p.conds[0]!.col === stage.name) &&
+        f.parts.some((p) => p.conds[0]!.value === a) &&
+        f.parts.some((p) => p.conds[0]!.value === b) &&
+        Math.sign(f.value) === Math.sign(mark.value),
+    );
+  const same = mark.parts?.length === 2 && twin && mark.parts.some((p) => twin.parts!.some((q) => q.n === p.n && q.value === p.value));
+  if (!same) return null;
+  return { stage: stage.name, fact: twin, note: w.note?.replaceAll(`{${mark.id}}`, `{${twin.id}}`) };
+}
+/** Every level of a stage column holds one unbroken stretch of the run. */
+function inOrder(t: Table, c: Col, x: Col): boolean {
+  const at = new Map<number, number>(),
+    o = Array.from({ length: t.n }, (_, i) => i)
+      .filter((i) => has(x, i) && (c.lv?.[i] ?? -1) >= 0)
+      .sort((a, b) => x.num![a]! - x.num![b]!);
+  let changes = 0;
+  for (let k = 0; k < o.length; k++) {
+    const v = x.num![o[k]!]!,
+      l = c.lv![o[k]!]!;
+    if (at.has(v) && at.get(v) !== l) return false;
+    at.set(v, l);
+    if (k && c.lv![o[k - 1]!] !== l) changes++;
+  }
+  return o.length > 0 && changes < c.levels!.length;
+}
+/** "42 of 64 were slower": when the title already gives the size and no note stands, the write-up's own count of how many went that way is the thing to pick out. */
+function ownNote(m: Settled, v: View, mark: F, title: string): { f: F; note: string } | null {
+  if (
+    ![...m.said].some(
+      (s) =>
+        title.includes(`{${m.ids(s)}}`) &&
+        (mark.meets.some((h) => h.s === s) || (s.of === undefined && Math.abs(Math.abs(s.value) - Math.abs(mark.value)) <= Math.abs(mark.value) * 0.05)),
+    ) &&
+    !title.includes(`{${mark.id}}`)
+  )
+    return null;
+  for (const f of visible(m, v)
+    .filter((q) => q.kind === "count" && q.of !== undefined && q.conds.length === 1)
+    .sort((a, b) => creditOf(b) - creditOf(a)))
+    for (const h of f.meets)
+      for (const q of h.s.where) {
+        if (q.wary || q.under === "table") continue;
+        const rest = new RegExp(
+          `\\b${h.s.text} of (?:the |my )?${f.of}\\s+((?:people |students )?(?:were|was|had|went|got|did|took|found|rose|fell)\\b[^,.;:()]*)`,
+          "i",
+        )
+          .exec(q.text)?.[1]
+          ?.replace(/\s+(?:and|but|while|whereas)\b.*$/i, "")
+          .trim();
+        const note = rest && `{${f.id}} ${tame(rest)}`;
+        if (note && wordCount(note) <= PLOT_LIMITS.noteWords + 2 && !claim(m, note, { v, f }, [f], [])) return { f, note };
+      }
+  return null;
+}
+/** What the main graph already prints or shows needs no small graph beside it. */
+const shownIn = (m: Settled, v: View, f: F) =>
+  visible(m, { ...v, only: [] }).includes(f) ||
+  visible(m, v).includes(f) ||
+  (["link", "slope", "fit"].includes(f.kind) && v.form === "cloud" && f.cols[0] === v.y[0] && f.cols[1] === v.x);
+/** A note that tells the reader about the drawing, or repeats a count printed beside its own row, adds nothing. */
+function repeats(m: Settled, v: View, note: string, mark?: F): boolean {
+  if (/\b(dots?|markers?|mean marked|median marked|bars?|axis|plotted|graph|chart|each point|one point)\b/i.test(note)) return true;
+  const ids = slotsOf(note);
+  if (v.form !== "shares" || ids.length !== 1) return false;
+  const s = m.sid(ids[0]!),
+    f = m.facts.find((q) => q.id === ids[0]) ?? visible(m, v).find((q) => s && q.of !== undefined && q.value === s.value && q.of === s.of);
+  return !!f && f !== mark && f.kind === "count" && !/[,;]/.test(note);
+}
+const merge = <T extends { id: string }>(a: T[], b: T[]) => {
+  const s = new Map([...a, ...b].map((q) => [q.id, q]));
+  return [...s.values()].slice(0, PLOT_LIMITS.facts);
+};
+
+/** The first form these same columns do suit. A group column sent as x is what `marks` calls by, and the other way about. */
+function refit(t: Table, v: View): View | null {
+  const x = v.x,
+    by = v.by,
+    y = v.y,
+    tries: View[] = [];
+  const add = (form: Form, q: Partial<View>) => tries.push({ form, table: v.table, y, only: [], score: 0, ...q });
+  for (const form of [v.form, "marks", "time", "cloud", "shares", "spreads", "dated"] as Form[]) {
+    add(form, { x, by });
+    add(form, { by: by ?? x });
+    add(form, { x: by, by: x });
+    if (y.length === 1 && !x) add(form, { x: by });
+    if (!y.length && x) add(form, { x, y: [], by });
+    if (y.length > 1) add(form, { y: y.slice(0, 1), by: by ?? x });
+  }
+  return tries.find((q) => !fits(t, q)) ?? null;
+}
+/** Whether a fact can be shown on these columns, and the one slice it needs when it is about part of the rows. */
+function slice(m: Settled, t: Table, v: View, f: F): { f: F; only: Cond[] } | null {
+  if (f.table !== t.id) return null;
+  const here = new Set([v.x, ...v.y, v.by]),
+    alias = (n: string) => {
+      const c = colOf(t, n);
+      return here.has(n) || (c?.spans && c.spans.on === v.x) || t.cols.some((q) => q.tests?.on === n && here.has(q.name));
+    };
+  const only = f.conds.filter((c) => !alias(c.col)),
+    q = { ...v, only };
+  // A step from one place to the next is about these columns whichever way the rows are drawn.
+  const step = f.kind === "change" && !!v.x && f.cols[0] === v.y[0] && f.cols[1] === v.x && ["time", "cloud"].includes(v.form);
+  return visible(m, q).includes(f) || (step && !only.some((c) => c.col !== v.x)) || (f.kind === "rows" && !only.length) ? { f, only: step ? [] : only } : null;
+}
+
+/** A mean that sits outside the middle half of its own rows describes none of them, so it isn't the number to pick out. */
+function standsFor(m: Settled, t: Table, v: View, f: F): { why: string; f?: F } | null {
+  const means = [f, ...(f.parts ?? [])].filter((q) => q.kind === "mean" && !q.cols[0]!.includes(" minus ") && q.n >= 20);
+  const off = means.find((q) => {
+    const rows = rowsIn(t, { y: [q.cols[0]!], only: q.conds })
+        .map((i) => colOf(t, q.cols[0]!)!.num![i]!)
+        .sort((a, b) => a - b),
+      at = (p: number) => rows[Math.floor((rows.length - 1) * p)]!;
+    return rows.length > 19 && (q.value > at(0.75) || q.value < at(0.25));
+  });
+  if (!off) return null;
+  const vis = visible(m, v),
+    pool = vis.length && v.form === "marks" ? visible(m, { ...v, form: "spreads" }).concat(vis) : vis,
+    sib = pool.filter(
+      (q) =>
+        (q.kind === "p95" || q.kind === "median" || q.parts?.some((p) => p.kind === "p95" || p.kind === "median")) &&
+        q.cols[0] === f.cols[0] &&
+        (f.parts ? !!q.parts : !q.parts),
+    ),
+    best =
+      sib.sort((a, b) => creditOf(b) - creditOf(a) || Number(b.parts?.[0].kind === "p95") - Number(a.parts?.[0].kind === "p95"))[0] ??
+      pool.filter((q) => q.kind === "p95" || q.kind === "median").sort((a, b) => creditOf(b) - creditOf(a))[0];
+  return { why: `the mean, ${off.text}, is outside the middle half of its own rows`, f: best };
+}
+
+/* ---------------- the words ---------------- */
+
+const LINK = /https?:|www\.|\b[\w.-]+@[\w-]+\.\w|<\/?\w|\]\(|\b[\w-]+\.(com|co|org|net|io|uk|ai)\b/i;
+const NUMBER_WORDS: Record<string, number> = {
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  hundred: 100,
+  thousand: 1000,
+};
+export function numbersIn(s: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of s.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+/g)) out.add(String(Number(m[0].replace(/,/g, ""))));
+  return out;
+}
+const cache = new WeakMap<object, Set<string>>();
+const material = (m: Settled) => {
+  let s = cache.get(m);
+  if (!s) {
+    s = numbersIn(m.text);
+    for (const w of m.text.toLowerCase().matchAll(/\b[a-z]+\b/g)) if (NUMBER_WORDS[w[0]]) s.add(String(NUMBER_WORDS[w[0]]));
+    cache.set(m, s);
+  }
+  return s;
+};
+
+/** Numbers typed in digits or as words that the material doesn't hold. */
+export function madeUp(m: Settled, s: string): string[] {
+  const t = s.replace(/\{[FS]\d+\}/g, " ").replace(/\bone in (?:every )?[a-z]+\b/gi, " "),
+    ok = material(m),
+    bad = [...numbersIn(t)].filter((n) => !ok.has(n));
+  // "41 ms" isn't in the material because somebody was P41: a number with a unit has to have been written with it.
+  for (const w of t.matchAll(
+    /(?<![\w.])([£$€]?)(\d[\d,]*(?:\.\d+)?)\s?(ms|s|min|mins|h|hours?|minutes?|seconds?|%|per cent|points?|mm|cm|m|km|g|kg|N|MPa|°C|°|p|times|people|students|percentage)(?![\w])/g,
+  )) {
+    const n = w[2]!,
+      u = w[3]!.replace(/^per cent$/, "%"),
+      near = new RegExp(
+        `(?<![\\w.])${n.replace(".", "\\.")}\\s?(?:${u === "%" ? "%|per cent" : `${u.replace(/s$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`})`,
+        "i",
+      );
+    if (ok.has(n) && !near.test(m.text) && !m.said.some((x) => x.text === n || x.text.replace(/\s/g, "") === `${n}${u}`)) bad.push(w[0].trim());
+  }
+  for (const w of t.toLowerCase().matchAll(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand)\b/g))
+    if (!ok.has(String(NUMBER_WORDS[w[1]!]))) bad.push(w[1]!);
+  return bad;
+}
+const slotsOf = (s: string) => [...s.matchAll(/\{([^{}]*)\}/g)].map((q) => q[1]!.trim());
+
+type Checked = { title?: string; note?: string; tested?: string; used: Said[] };
+function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Said[], misses: Miss[]): Checked {
+  const out: Checked = { used: [...stated] };
+  const test = (field: "title" | "note" | "tested", limit: number): string | undefined => {
+    let s = tame2(pick[field]);
+    if (field === "tested" && wordCount(s) > limit) s = shorter(s, limit);
+    if (!s) {
+      if (field === "title") misses.push({ id: "words", what: "no title" });
+      return undefined;
+    }
+    const fail = (id: CheckId, what: string) => {
+      misses.push({ id, what: `${field}: ${what}` });
+      return undefined;
+    };
+    if (LINK.test(pick[field])) return fail("words", "holds a link or markup");
+    if (wordCount(s) > limit) return fail("words", `is ${wordCount(s)} words, over ${limit}`);
+    if (field === "title" && (/\?/.test(s) || wordCount(s) < 3)) return fail("words", "is a question or a label");
+    if (field === "title") {
+      const said = stems(`${m.text} ${m.tables.map((t) => t.cols.map((c) => c.name).join(" ")).join(" ")}`);
+      if (![...stems(s.replace(/\{[FS]\d+\}/g, " "))].some((w) => said.has(w)) && !numbersIn(s.replace(/\{[FS]\d+\}/g, " ")).size)
+        return fail("words", "shares no word with the write-up");
+    }
+    const ids = slotsOf(s),
+      vals = ids.map((id) => m.facts.find((f) => f.id === id) ?? m.sid(id));
+    if (vals.some((q) => !q) || /[{}]/.test(s.replace(/\{[FS]\d+\}/g, "")))
+      return fail("slots", `${ids.filter((_, i) => !vals[i]).join(", ") || "a brace"} isn't in the card`);
+    const bad = madeUp(m, s);
+    if (bad.length) return fail("digits", `${bad.join(", ")} isn't in the material`);
+    const facts = vals.filter((q): q is F => !!q && "kind" in q),
+      saids = vals.filter((q): q is Said => !!q && !("kind" in q));
+    // A number in the words must be one the graph is about: any other tells a different story from the picture.
+    if (field !== "tested" && at && facts.some((f) => f.table !== at.v.table)) return fail("slots", "a number from another table");
+    const off = at && facts.map((f) => standsFor(m, tableOf(m, f.table)!, at.v, f)).find(Boolean);
+    if (off) return fail("centre", off.why);
+    const over = field === "tested" ? causes(s) && "claims a cause or a proof" : claim(m, s, at, facts, saids);
+    if (over) return fail("claim", over);
+    out.used.push(...saids);
+    // "Fell by −54%" says it twice: beside a word for a fall, the size prints without its sign.
+    const ways = new Set(moves(s).map((q) => q.way));
+    return ways.has(-1) && !ways.has(1)
+      ? facts
+          .filter((f) => f.value < 0 && (f.parts || f.kind === "slope" || f.kind === "change"))
+          .reduce((t, f) => t.replaceAll(`{${f.id}}`, `{${size(m, f).id}}`), s)
+      : s;
+  };
+  out.title = test("title", PLOT_LIMITS.titleWords);
+  if (out.title) out.title = cap(out.title.replace(/\.$/, ""));
+  out.note = test("note", PLOT_LIMITS.noteWords);
+  out.tested = test("tested", PLOT_LIMITS.testedWords);
+  return out;
+}
+function size(m: Settled, f: F): F {
+  const words = `size of ${f.id}`,
+    had = m.facts.find((q) => q.words === words);
+  if (had) return had;
+  const g: F = {
+    ...f,
+    id: `F${m.facts.length + 1}`,
+    value: Math.abs(f.value),
+    text: f.text.replace(/^[\u2212-]/, ""),
+    words,
+    meets: [],
+    parts: undefined,
+    pull: 0,
+  };
+  m.facts.push(g);
+  return g;
+}
+/** A test line that runs long keeps its first clauses. What it drops may not turn the sense of what stays. */
+function shorter(s: string, limit: number): string {
+  for (const k of [...s.matchAll(/[;.,](?=\s)/g)].map((q) => q.index).reverse()) {
+    const t = s.slice(0, k),
+      rest = s.slice(k).replace(/^[;.,\s]+/, "");
+    if (
+      wordCount(t) <= limit &&
+      wordCount(t) >= 4 &&
+      !/^(but|except|not|only|without|all but|unless|although|though)\b/i.test(rest) &&
+      !/\b(both|either|between|from)\b[^,;]*$/i.test(t)
+    )
+      return t;
+  }
+  return s;
+}
+const tame2 = (s: string) => squash(s.replace(/[<>`]/g, " ").replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " "));
+
+function goodName(n: string, m: Settled): string | null {
+  const s = tame(n).slice(0, PLOT_LIMITS.nameChars + 1);
+  if (!s || s.length > PLOT_LIMITS.nameChars || LINK.test(n) || causes(s) || s.split(" ").length > PLOT_LIMITS.nameWords + 1) return null;
+  const heads = numbersIn(m.tables.flatMap((t) => t.cols.map((c) => c.name)).join(" ")),
+    ok = material(m);
+  return [...numbersIn(s)].every((q) => ok.has(q) || heads.has(q)) ? s : null;
+}
+/** The model's name for the card's first line: at most four words, no numbers, and at least one longer word that the write-up uses. */
+export function goodLine(n: string, m: Settled): string | null {
+  const s = cap(tame(n).replace(/[.:]$/, "")),
+    said = stems(m.text),
+    mine = [...stems(s)];
+  return !s ||
+    LINK.test(n) ||
+    /\d/.test(s) ||
+    /[{}]/.test(n) ||
+    s.length > PLOT_LIMITS.nameChars ||
+    wordCount(s) > PLOT_LIMITS.nameWords ||
+    causes(s) ||
+    /\b(doubl|trebl|tripl|halv|quadrupl)\w*|\btimes\b/i.test(s) ||
+    !mine.some((w) => said.has(w))
+    ? null
+    : s;
+}
+/** A stated number in the words that the file gives differently: the person is asked which is right. */
+function disagree(m: Settled, v: View, used: Said[]): string[] {
+  const out: string[] = [];
+  for (const s of used) {
+    if (s.figs < 2 || m.facts.some((f) => f.meets.some((h) => h.s === s))) continue;
+    const low = s.where[0]!.low,
+      kind = /\b(average|averaged|mean)\b/.test(low) ? "mean" : /\bmedian\b/.test(low) ? "median" : null;
+    if (!kind) continue;
+    const f = visible(m, v).find(
+      (q) =>
+        q.kind === kind &&
+        q.unit === s.unit &&
+        q.conds.length > 0 &&
+        q.conds.every((c) => low.includes(c.value.toLowerCase().split(",")[0]!)) &&
+        Math.abs(q.value - s.value) > Math.abs(s.value) * 0.02,
+    );
+    if (f) out.push(`The write-up says ${s.text} and the file gives ${f.text} for the same thing. Which is right?`);
+  }
+  return out.slice(0, 1);
+}
+
+/* ---------------- the rungs below ---------------- */
+
+/** The person's own sentence as the title, where it is short, holds the marked figures and stands up to the same checks. */
+function own(m: Settled, v: View, f?: F): Titled | undefined {
+  // With three groups or more, a sentence about one of them alone tells less than the graph does.
+  const many = (colOf(tableOf(m, v.table)!, v.by)?.levels?.length ?? 0) > 2;
+  const q =
+    f &&
+    ownWords(
+      m,
+      visible(m, v),
+      f,
+      (s, facts, saids) => (!many || facts.length > 1) && (v.form !== "nothing" || nullWords(s)) && !claim(m, s, { v, f }, facts, saids),
+    );
+  // "p95" is a word for the write-up. For times it is what the slowest one in twenty wait.
+  if (q && /^(ms|s|min|h)$/.test(colOf(tableOf(m, v.table)!, v.y[0])?.unit ?? "")) {
+    const plain = q.title.replace(/\bthe (p95|95th percentile)\b/gi, (w) => (/^T/.test(w) ? "The slowest one in twenty" : "the slowest one in twenty"));
+    if (wordCount(plain) <= PLOT_LIMITS.titleWords) q.title = plain;
+  }
+  return q;
+}
+export function byCode(m: Settled, misses: Miss[] = []): Outcome {
+  const v = m.views.slice(0, 6).find((q) => q.mark),
+    agreed = v?.mark && (v.form === "nothing" || creditOf(v.mark) > 0.25 || visible(m, v).some((f) => creditOf(f) > 0.4));
+  const made = v && tableOf(m, v.table)!.made && v.form === "dated";
+  if (!v || !v.mark || (!agreed && !made && few(m))) return bySimple(m, misses);
+  const g = compose(m, v, { origin: "code", ids: m.ids, own: own(m, v, v.mark) }),
+    q: string[] = [];
+  if (tableOf(m, v.table)!.confirm) q.push("These points were read back from the picture in your PDF. Do they match your graph?");
+  if (!agreed && !made) q.push("Nothing in your write-up gives this number. Is it the result you want to show?");
+  return done(m, g, misses, q, !agreed && !made);
+}
+export function bySimple(m: Settled, misses: Miss[] = []): Outcome {
+  const g = few(m),
+    questions: string[] = [];
+  if (!m.said.some((s) => s.role === "value" && (s.figs > 1 || s.of))) questions.push("What did you find, in one sentence with its number?");
+  if (!m.tables.some((t) => t.from.kind !== "doc-table" && !t.made)) questions.push("Do you have the file behind this, such as a spreadsheet or a CSV?");
+  const col = g && m.sid(g.recipe.y[0]!)?.cell,
+    other = col && [...new Set(m.said.filter((s) => s.cell?.[0] === col[0]).map((s) => s.name!.split(", ").slice(1).join(", ")))].filter(Boolean);
+  if (other && other.length > 1)
+    questions.unshift(
+      `Which one is your result: ${other
+        .slice(0, 5)
+        .map((q) => plainName(q))
+        .join(", ")}?`,
+    );
+  questions.push("How many did you measure or ask?");
+  // The two numbers are sure. What they count may not be, so the person says.
+  if (g && g.recipe.y.some((id) => !m.sid(id)?.name))
+    questions.unshift(
+      `${g.recipe.y
+        .map((id) => {
+          const s = m.sid(id)!;
+          return withUnit(s.of ? `${s.text} of ${s.of}` : s.text, s.of || (s.unit && s.text.includes(s.unit)) ? undefined : s.unit);
+        })
+        .join(" and ")}: what do these measure?`,
+    );
+  return g
+    ? done(m, g, misses, questions.slice(0, PLOT_LIMITS.questions))
+    : { graph: null, origin: "none", misses, questions: questions.slice(0, PLOT_LIMITS.questions) };
+}
+function simpleFrom(m: Settled, v: View): Graph | null {
+  const s = visible(m, v)
+    .flatMap((f) => f.meets.map((h) => h.s))
+    .filter((q, i, a) => a.indexOf(q) === i && q.unit === a[0]!.unit);
+  return s.length > 1 ? few(m, s.slice(0, 6)) : null;
+}
+/** The words print a gap, or both ends of one, that the scatter could make by itself. */
+function looseGap(m: Settled, words: string, mark?: F): boolean {
+  const used = [...new Set(slotsOf(words))].map((id) => m.facts.find((f) => f.id === id)).filter((f): f is F => !!f),
+    all = mark ? [...used, mark] : used;
+  if (all.some((f) => f.parts && f.unclear)) return true;
+  return m.facts.some(
+    (d) =>
+      d.unclear &&
+      d.parts &&
+      d.kind === "diff" &&
+      d.parts.every((p) => used.some((f) => f === p || (f.table === p.table && f.kind === p.kind && f.cols[0] === p.cols[0] && f.where === p.where))),
+  );
+}
+function done(m: Settled, g: Graph, misses: Miss[], questions: string[], unsure = false, mark?: F): Outcome {
+  g.recipe.misses = misses.map((q) => `${q.id}: ${q.what}`);
+  const ids = new Set([...g.recipe.facts.map((f) => f.id), ...g.recipe.stated.map((s) => s.id)]);
+  // The last look: every slot has its value, every id is there, and the whole parses.
+  for (const s of slotsOf(`${g.recipe.title} ${g.recipe.note ?? ""}`))
+    if (!ids.has(s)) {
+      const q = m.sid(s);
+      if (q) g.recipe.stated.push(statedOf(s, q));
+      else throw new Error(`no value for ${s}`);
+    }
+  const seen = `${g.recipe.title} ${g.recipe.note ?? ""}`;
+  if (g.recipe.form !== "nothing" && looseGap(m, seen, mark ?? m.facts.find((f) => f.id === g.recipe.mark))) g.recipe.unclear = true;
+  readable(
+    g.recipe,
+    m.tables.find((t) => t.id === g.recipe.table),
+  );
+  g.recipe = RecipeSchema.parse(g.recipe);
+  return { graph: g, origin: g.recipe.origin, misses, questions, ...(unsure ? { unsure } : {}) };
+}
+export { claim, FORMS, plainNumber };
+export type { Words };

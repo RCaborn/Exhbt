@@ -1,0 +1,417 @@
+import { PLOT_LIMITS, type ColumnType, type Source } from "./recipe";
+import type { RawTable } from "./read";
+import { cellNumber, headingUnit, isGap, normaliseUnit, parseDay, plainName, squash, stats, unitFactor, type Cell, type Grain } from "./num";
+import { cellSaysOut, leftOut, tame, type Sentence } from "./text";
+
+/** A table with its columns typed, its gaps found and the odd cells put right, each with a note saying so. */
+export type Col = {
+  name: string;
+  short: string;
+  /** The name in a sentence, when it isn't the whole heading: the last part of a merged one. */ say?: string;
+  type: ColumnType;
+  unit?: string;
+  dp: number;
+  /** The cells as written, trimmed. */
+  raw: string[];
+  /** Numbers, or days since 1970; NaN for a gap. For a group whose values are numbers, those numbers. */
+  num?: Float64Array;
+  /** Group columns: each row's level, -1 for a gap, and the levels in the order they should be shown. */
+  lv?: Int16Array;
+  levels?: string[];
+  /** The levels run in an order that means something (0 to 40%, before and after). */
+  ordered?: boolean;
+  grain?: Grain;
+  gaps: number;
+  made?: string;
+  /** How a made stage column maps to its source: conditions on x for each level, in the slice grammar. */
+  spans?: { on: string; where: string[] };
+  /** A made yes/no column: the column and the value it tests. */
+  tests?: { on: string; is: string; not: boolean };
+};
+export type Left = { row: number; why: string; name: string };
+export type Table = {
+  id: string;
+  from: Source;
+  /** The words over it in the document. */ caption?: string;
+  n: number;
+  cols: Col[];
+  /** Rows not used in any sum, by the person's own word. */ left: Left[];
+  keep: Uint8Array;
+  notes: string[];
+  rowName: string;
+  confirm?: boolean;
+  more?: number;
+  made?: boolean;
+};
+
+const TOTAL = /^(grand |sub ?)?(total|totals|sum|overall|average|mean|median)s?\b[^a-z]*(\(.*\))?$/i;
+const ALL_OF = /^ALL\b(\s[A-Z]+)*$|^all (areas|sites|groups|regions|participants)$/i;
+const ORDER_NAME =
+  /^(#|no\.?|number|index|id|week|wk|day|run|trial|visit|session|round|step|epoch|month|hour|minute|sample|order|generation|seq|req)\b|(_id|_no|\bno\.?|\bnumber|week no\.?)$/i;
+const GROUP_MAX = 12;
+
+export const isNum = (c: Col) => !!c.num && (c.type === "number" || c.type === "order" || c.type === "group");
+/** A column's name in a sentence. */
+export const sayCol = (t: Table, name: string) => {
+  const c = t.cols.find((q) => q.name === name);
+  return c?.say ?? plainName(c?.name ?? name);
+};
+export const numeric = (c: Col) => c.type === "number" || (c.type === "group" && !!c.num);
+export const has = (c: Col, i: number) => (c.num ? !Number.isNaN(c.num[i]!) : c.lv ? c.lv[i]! >= 0 : c.raw[i] !== "" && !isGap(c.raw[i]!));
+
+export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | null {
+  const notes: string[] = [];
+  let rows = raw.rows;
+  const width = raw.head.length;
+  if (!rows.length || !width) return null;
+  // A note under the table: one filled cell where the rest have several.
+  if (width > 2) rows = rows.filter((r) => r.filter((c) => c.trim()).length > 1);
+  // A total isn't a measurement. Its row is dropped wherever it sits.
+  const words = (r: string[]) =>
+    r
+      .slice(0, 3)
+      .map((c) => c.trim())
+      .find(Boolean) ?? "";
+  const isTotal = (r: string[]) => TOTAL.test(words(r)) || ALL_OF.test(words(r));
+  const totals = rows.filter(isTotal);
+  if (totals.length && totals.length < rows.length / 3) {
+    rows = rows.filter((r) => !isTotal(r));
+    notes.push(
+      totals.length === 1
+        ? `The "${tame(words(totals[0]!)).slice(0, 24)}" row is left out.`
+        : `${totals.length} "${tame(words(totals[0]!)).slice(0, 24)}" rows are left out.`,
+    );
+  }
+  const n = rows.length;
+  if (n < 2) return null;
+
+  const taken = new Set<string>(),
+    cols: Col[] = [];
+  for (let c = 0; c < width; c++) {
+    const cells = rows.map((r) => (r[c] ?? "").trim());
+    if (cells.every((x) => isGap(x))) continue;
+    let name =
+      tame(raw.head[c] || `Column ${c + 1}`)
+        .slice(0, PLOT_LIMITS.nameChars)
+        .trim() || `Column ${c + 1}`;
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
+    taken.add(name.toLowerCase());
+    cols.push(typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0));
+  }
+  const t: Table = {
+    id,
+    ...(raw.caption ? { caption: tame(raw.caption).slice(0, 120) } : {}),
+    from: { ...raw.from, file: tame(raw.from.file).slice(0, 80) },
+    n,
+    cols,
+    left: [],
+    keep: new Uint8Array(n).fill(1),
+    notes,
+    rowName: "row",
+    confirm: raw.confirm,
+    more: raw.more,
+  };
+  // "All 8 visits / species" is "species" in a sentence, when no other column ends the same way.
+  const last = (c: Col) => c.name.split(" / ").pop()!;
+  for (const c of cols)
+    if (c.name.includes(" / ") && last(c).length >= 4 && cols.filter((q) => last(q).toLowerCase() === last(c).toLowerCase()).length === 1)
+      c.say = plainName(last(c));
+  if (!cols.some((c) => c.num || c.type === "date" || c.type === "group")) return null;
+  fillFromPartner(t);
+  orphanUnits(t);
+  leaveOut(t, said);
+  const label = cols.find((c) => c.type === "label");
+  t.rowName = label ? plainName(label.name).toLowerCase() : "row";
+  return t;
+}
+
+function typed(name: string, heading: string, cells: string[], comma: boolean, notes: string[], c0 = false): Col {
+  const n = cells.length,
+    h = headingUnit(squash(heading)),
+    base = { name, short: h.short, unit: h.unit, raw: cells, dp: 0, gaps: 0 };
+  const full = cells.filter((c) => !isGap(c)).length;
+  // Dates
+  if (full) {
+    const shown = cells.filter((c) => !isGap(c)).slice(0, 400),
+      dashed = shown.filter((c) => /[/.-]/.test(c));
+    const mdy = dashed.some((c) => /^\d{1,2}[/.-](1[3-9]|2\d|3[01])[/.-]\d/.test(c)) && !dashed.some((c) => /^(1[3-9]|2\d|3[01])[/.-]\d{1,2}[/.-]\d/.test(c));
+    const years = shown.every((c) => /^(c\.?\s?)?(1[4-9]|20)\d\d$/.test(c)),
+      days = shown.map((c) => parseDay(c, mdy));
+    if (days.filter(Boolean).length >= shown.length * 0.8 && (!years || /year|date|when|yr/i.test(name))) {
+      const num = new Float64Array(n),
+        order: Grain[] = ["time", "day", "month", "quarter", "year"];
+      let grain: Grain = "year",
+        gaps = 0;
+      cells.forEach((c, i) => {
+        const d = isGap(c) ? null : parseDay(c, mdy);
+        num[i] = d ? d.d : NaN;
+        if (!d) gaps++;
+        else if (order.indexOf(d.grain) < order.indexOf(grain)) grain = d.grain;
+      });
+      return { ...base, type: "date", unit: undefined, num, grain, gaps };
+    }
+  }
+  // Numbers
+  const parsed: (Cell | null)[] = cells.map((c) => (isGap(c) ? null : cellNumber(c, comma))),
+    ok = parsed.filter(Boolean).length;
+  const tails = new Map<string, number>();
+  for (const p of parsed) if (p?.tail && /^[a-z]/i.test(p.tail)) tails.set(p.tail.toLowerCase(), (tails.get(p.tail.toLowerCase()) ?? 0) + 1);
+  const wordy = [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5; // "7 d", "28 days": names of sets
+  if (full && ok >= full * 0.8 && !wordy) {
+    let unit = h.unit;
+    if (!unit) {
+      const u = new Map<string, number>();
+      for (const p of parsed) if (p?.unit) u.set(p.unit, (u.get(p.unit) ?? 0) + 1);
+      const top = [...u].sort((a, b) => b[1] - a[1])[0];
+      if (top && top[1] > ok * 0.6) unit = normaliseUnit(top[0]);
+    }
+    const num = new Float64Array(n),
+      dps: number[] = [];
+    let gaps = 0,
+      turned = 0;
+    const odd = new Set<string>(),
+      turnedFrom = new Set<string>();
+    parsed.forEach((p, i) => {
+      if (!p) {
+        num[i] = NaN;
+        gaps++;
+        if (!isGap(cells[i]!)) odd.add(cells[i]!);
+        return;
+      }
+      const k = p.unit && unit && normaliseUnit(p.unit) !== unit ? unitFactor(p.unit, unit) : 1;
+      if (k !== null && k !== 1) {
+        turned++;
+        turnedFrom.add(p.unit!);
+        num[i] = Number((p.v * k).toPrecision(12));
+      } else {
+        num[i] = p.v;
+        dps.push(p.dp);
+      }
+    });
+    dps.sort((a, b) => a - b);
+    const dp = Math.min(6, dps[Math.floor(dps.length * 0.98)] ?? 0);
+    if (turned)
+      notes.push(
+        `${turned} ${turned === 1 ? "value" : "values"} in "${name}" written in ${[...turnedFrom].join(" and ")} ${turned === 1 ? "is" : "are"} shown in ${unit}.`,
+      );
+    if (odd.size)
+      notes.push(
+        `"${name}" has no number where the file says ${[...odd]
+          .slice(0, 2)
+          .map((o) => `"${tame(o).slice(0, 24)}"`)
+          .join(" or ")}.`,
+      );
+    const col: Col = { ...base, unit, type: "number", num, dp, gaps };
+    const kinds = new Set<number>();
+    let whole = true,
+      up = true,
+      last = -Infinity;
+    for (const v of num) {
+      if (Number.isNaN(v)) continue;
+      if (kinds.size < 5000) kinds.add(v);
+      if (v !== Math.round(v)) whole = false;
+      if (v < last) up = false;
+      last = v;
+    }
+    const vals = [...kinds].sort((a, b) => a - b),
+      steps = vals.length > 1 && vals[vals.length - 1]! - vals[0]! <= vals.length * 1.3;
+    // A run of whole numbers named like one: week 1 to 26, run 1 to 42.
+    if (whole && vals.length > GROUP_MAX && steps && (ORDER_NAME.test(name) || ORDER_NAME.test(h.short))) return { ...col, type: "order", unit: undefined };
+    if (whole && up && ORDER_NAME.test(name) && vals.length >= 5 && steps && vals.length > n * 0.4) return { ...col, type: "order", unit: undefined };
+    // The first column counting 1, 2, 3 down the page is the file's own numbering, whatever it is called.
+    if (whole && up && !unit && c0 && vals.length >= 9 && ok === vals.length && vals[vals.length - 1]! - vals[0]! === vals.length - 1)
+      return { ...col, type: "order", unit: undefined };
+    // A few values said over and over are sets: day 1 and 2, 0 to 40% glass.
+    // Marks out of five are measured, however few they are.
+    const rating = /\brat(?:e|ed|ing)s?\b|\bscore\b|likert|out of \d|\(\s*[01]\s*(?:-|–|to)\s*\d{1,2}\b/i.test(heading) && vals.length >= 3;
+    if (!rating && vals.length >= 2 && vals.length <= 8 && ok >= vals.length * 3 && (whole || vals.length <= 5))
+      return grouped({ ...col, type: "group" }, vals);
+    return col;
+  }
+  // Words
+  // "None" beside "Compost" and "Liquid feed" is the group that got none. It isn't a gap.
+  const none = cells.filter((c) => /^(none|nil)$/i.test(c.trim())).length,
+    named = none >= 3 && cells.some((c) => !isGap(c));
+  const clean = cells.map((c) => (named && /^(none|nil)$/i.test(c.trim()) ? c.trim() : isGap(c) ? "" : tame(c)));
+  let keys = clean;
+  const distinct = () => new Set(keys.filter(Boolean).map((k) => k.toLowerCase()));
+  // "/report?dept=5" is the report page whatever follows the question mark.
+  if (distinct().size > GROUP_MAX && keys.filter((k) => /^\/[^\s]*\?/.test(k)).length > 0) {
+    keys = keys.map((k) => k.replace(/^(\/[^\s?]*)\?.*$/, "$1"));
+  }
+  if (distinct().size > 1 && distinct().size <= GROUP_MAX * 2) keys = merged(keys);
+  const kinds = distinct().size,
+    gaps = keys.filter((k) => !k).length;
+  if (kinds >= 1 && kinds <= GROUP_MAX && full >= kinds * 2 && full > n * 0.3) {
+    const count = new Map<string, number>();
+    for (const k of keys) if (k) count.set(k, (count.get(k) ?? 0) + 1);
+    let levels = [...count.keys()],
+      ordered = false;
+    const asNum = levels.map((l) => cellNumber(l));
+    if (asNum.every(Boolean)) {
+      levels = levels
+        .map((l, i) => [l, asNum[i]!.v] as const)
+        .sort((a, b) => a[1] - b[1])
+        .map((x) => x[0]);
+      ordered = true;
+    } else if (levels.every((l) => /^(yes|no|true|false|y|n)$/i.test(l))) levels.sort();
+    const idx = new Map(levels.map((l, i) => [l, i]));
+    return {
+      ...base,
+      unit: undefined,
+      type: kinds > 1 ? "group" : "other",
+      lv: Int16Array.from(keys, (k) => (k ? idx.get(k)! : -1)),
+      levels,
+      ordered,
+      gaps,
+      raw: cells,
+    };
+  }
+  const long = clean.reduce((a, c) => a + c.length, 0) / Math.max(1, full);
+  return {
+    ...base,
+    unit: undefined,
+    type: kinds > n * 0.5 && long < 48 && full > n * 0.6 ? "label" : kinds > 2 && kinds < n && full > n * 0.6 && long < 48 ? "label" : "other",
+    gaps,
+  };
+}
+
+function grouped(col: Col, vals: number[]): Col {
+  const unit = col.unit,
+    idx = new Map(vals.map((v, i) => [v, i]));
+  return {
+    ...col,
+    lv: Int16Array.from(col.num!, (v) => (Number.isNaN(v) ? -1 : idx.get(v)!)),
+    levels: vals.map((v) => String(Number(v.toPrecision(10))) + (unit === "%" ? "%" : "")),
+    ordered: true,
+  };
+}
+
+/** One spelling for each value: "Desk First" and "desk first", "28 days" and "28 d", "HC" and "High Court", "Refused (no good reason)" and "Refused", a trailing asterisk. */
+function merged(keys: string[]): string[] {
+  const count = new Map<string, number>();
+  for (const k of keys) if (k) count.set(k, (count.get(k) ?? 0) + 1);
+  const all = [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)!),
+    to = new Map<string, string>();
+  const strip = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[*†‡]+$/, "")
+      .replace(/\s*\([^)]*\)$/, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const days = (s: string) => /^(\d+)\s*(d|day|days|wk|week|weeks|h|hr|hrs|hours?|min|mins|minutes?)$/i.exec(s);
+  const initials = (s: string) =>
+    s.includes(" ")
+      ? s
+          .split(/\s+/)
+          .filter((w) => !/^(of|the|and|for)$/i.test(w))
+          .map((w) => w[0]!.toUpperCase())
+          .join("")
+      : "";
+  for (const k of all) {
+    const home = all.find((o) => {
+      if (o === k || to.has(o)) return false;
+      if (count.get(o)! < count.get(k)! || (count.get(o)! === count.get(k)! && all.indexOf(o) > all.indexOf(k) && !initials(o)))
+        return initials(o) === k && k.length > 1;
+      if (strip(o) === strip(k)) return true;
+      const a = days(o),
+        b = days(k);
+      if (a && b && a[1] === b[1] && a[2]![0]!.toLowerCase() === b[2]![0]!.toLowerCase()) return true;
+      return k.length > 1 && initials(o) === k;
+    });
+    if (home) to.set(k, home);
+  }
+  return keys.map((k) => {
+    let r = k;
+    for (let i = 0; i < 3 && to.has(r); i++) r = to.get(r)!;
+    return r;
+  });
+}
+
+/** A gap in one column that another column fixes: strength is load over ten in every other row, so the blank one is too. */
+function fillFromPartner(t: Table) {
+  const nums = t.cols.filter((c) => c.type === "number" && c.num);
+  if (t.n > 20_000) return;
+  for (const b of nums)
+    if (b.gaps > 0 && b.gaps <= Math.max(2, t.n * 0.1))
+      for (const a of nums) {
+        if (a === b || t.n - b.gaps < 8) continue;
+        const ks: number[] = [];
+        for (let i = 0; i < t.n; i++) if (has(a, i) && has(b, i) && a.num![i] !== 0) ks.push(b.num![i]! / a.num![i]!);
+        if (ks.length < 8 || new Set(Array.from(a.num!)).size < 5) continue;
+        const k = Number(stats(ks)!.median.toPrecision(4)),
+          tol = 0.5001 * 10 ** -b.dp;
+        if (!k || !ks.length) continue;
+        let same = true,
+          filled = 0;
+        for (let i = 0; i < t.n && same; i++) if (has(a, i) && has(b, i) && Math.abs(b.num![i]! - k * a.num![i]!) > tol) same = false;
+        if (!same) continue;
+        for (let i = 0; i < t.n; i++)
+          if (!has(b, i) && has(a, i)) {
+            b.num![i] = Number((k * a.num![i]!).toFixed(b.dp));
+            b.gaps--;
+            filled++;
+          }
+        if (filled) {
+          t.notes.push(`${filled} blank ${filled === 1 ? "value" : "values"} in "${b.name}" worked out from "${a.name}", as every other row is.`);
+          break;
+        }
+      }
+}
+
+/** A few cells a thousand times smaller than the rest, in a column of ms: they were typed in seconds. */
+function orphanUnits(t: Table) {
+  for (const c of t.cols) {
+    if (c.type !== "number" || !c.unit || !["ms", "mm", "g", "mg", "ml", "N", "mV", "mA"].includes(c.unit)) continue;
+    const s = stats(Array.from(c.num!).filter((v) => v > 0));
+    if (!s || s.n < 12) continue;
+    let done = 0;
+    for (let i = 0; i < t.n; i++) {
+      const v = c.num![i]!;
+      if (v > 0 && v * 1000 >= s.min / 1000 && v < s.q1 / 100 && v * 1000 >= s.q1 * 0.4 && v * 1000 <= s.max * 1.5) {
+        c.num![i] = Number((v * 1000).toPrecision(12));
+        done++;
+      }
+    }
+    if (done && done <= t.n * 0.1) {
+      const big = { ms: "seconds", mm: "metres", g: "kilograms", mg: "grams", ml: "litres", N: "kilonewtons", mV: "volts", mA: "amps" }[c.unit]!;
+      t.notes.push(`${done} ${done === 1 ? "value" : "values"} in "${c.name}" read as ${big} and shown in ${c.unit}.`);
+      const dps = Array.from(c.num!)
+        .filter((v) => !Number.isNaN(v))
+        .map((v) => (String(v).split(".")[1] ?? "").length)
+        .sort((a, b) => a - b);
+      c.dp = dps[Math.floor(dps.length * 0.95)] ?? 0;
+    }
+  }
+}
+
+/** Rows the person says they left out, in the write-up or beside the row itself. They stay out of every sum, and the graph says so. */
+function leaveOut(t: Table, said: Sentence[]) {
+  const label = t.cols.find((c) => c.type === "label"),
+    order = t.cols.find((c) => c.type === "order" && new Set(c.raw).size === t.n),
+    comments = t.cols.filter((c) => c.type === "other" || c.type === "label");
+  if (t.n > 5000) return;
+  for (let i = 0; i < t.n; i++) {
+    const id = label?.raw[i],
+      no = order?.raw[i];
+    const beside = comments.find((c) => c !== label && cellSaysOut(c.raw[i] ?? ""));
+    const why = beside
+      ? tame(beside.raw[i]!)
+      : id && id.length > 1 && !/^\d+$/.test(id)
+        ? leftOut(tame(id), said)
+        : no
+          ? leftOut(`${plainName(order!.name).toLowerCase().replace(/\.$/, "")} ${no}`, said)
+          : null;
+    if (why) {
+      t.left.push({ row: i, why: why.slice(0, 120), name: tame(id ?? `${plainName(order?.name ?? "row")} ${no ?? i + 1}`).slice(0, 30) });
+      t.keep[i] = 0;
+    }
+  }
+  if (t.left.length > t.n * 0.2) {
+    t.left = [];
+    t.keep.fill(1);
+    return;
+  }
+  if (t.left.length) t.notes.push(`${t.left.map((l) => l.name).join(" and ")} left out, as the ${"write-up"} says.`);
+}

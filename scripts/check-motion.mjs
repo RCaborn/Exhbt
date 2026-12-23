@@ -114,6 +114,9 @@ const BASELINE = {
   // switch at `steps`, its ticks fill and the address settles. At `page` a first publish goes back to the portfolio
   // instead, and the classic editor has no finish.
   "components/finish/finish.css": { "@keyframes finish-fill": 1, "@keyframes finish-settle": 1, animation: 2, "animation-delay": 3 },
+  // A graph's zoom handle gives a little under the finger, never under reduced motion (decision 0046). One transition,
+  // and the guard that takes it off.
+  "components/graphs/draw/css.ts": { transition: 1 },
   // The trust ticks' delays, with .tick-in above.
   "components/exhbt/TrustBadge.tsx": { "animationDelay:": 1 },
   // The example exhbt on Home and on What is an exhbt (decision 0036): its parts arrive whole and its marks draw as it

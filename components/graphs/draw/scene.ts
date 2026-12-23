@@ -1,0 +1,380 @@
+import type { PlotData, Recipe } from "@/lib/graphs/recipe";
+import type { Shape } from "@/lib/graphs/limits";
+import { PLOT_LIMITS } from "@/lib/graphs/limits";
+import type { Look } from "./look";
+import { paintOf, r1, shapePath } from "./marks";
+import { Room, type Box } from "./place";
+import { date, dateShow, esc, fill, wrap, type Measure, type Weight } from "./text";
+import { conditions, match } from "./slice";
+
+export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
+export type Layer = (typeof LAYERS)[number];
+export type Shade = "soft" | "strong" | "quiet" | "ink";
+export type Readout = { title: string; rows: { shade?: Shade; text: string }[] };
+/** What answers a pointer: where each mark is, what it says, and the order the arrow keys take. */
+export type Hits = { x: number[]; y: number[]; shade: Shade[]; read: (i: number) => Readout; steps: number[] };
+/** A graph with a window over a longer run: where the strip is and how to turn pixels into its values. */
+export type Zoom = {
+  strip: Box;
+  plot: Box;
+  lo: number;
+  hi: number;
+  window: [number, number];
+  min: number;
+  jumps: { name: string; at: number }[];
+  say: (w: [number, number]) => string;
+};
+
+export type Line = { text: string; size?: number; weight?: Weight; tone?: "ink" | "muted"; /** A number on a scale. */ tick?: boolean };
+/** The words joined to the finding: its number large, a few words, and the caution a gap inside the scatter carries. */
+export type Note = { big?: string; text: string; chance?: string };
+export const LEAD = 1.24;
+/** Headroom is added a little at a time, so a graph is never taller than its words need. */
+const STEP = 20;
+
+/** The graph's data with the sums every form needs: values as real numbers, and which rows are picked out. */
+export class Graph {
+  readonly n: number;
+  readonly r: Recipe;
+  /** Labels print each number the short way; the table and the press read the recipe's own. */
+  constructor(
+    r: Recipe,
+    readonly data: PlotData,
+  ) {
+    this.n = data.rows;
+    const short = <T extends { text: string; say?: string }>(q: T): T => (q.say ? { ...q, text: q.say } : q);
+    this.r = { ...r, facts: r.facts.map(short), stated: r.stated.map(short) };
+  }
+  col(name?: string) {
+    return name ? this.data.cols.find((c) => c.name === name) : undefined;
+  }
+  /** A column's real values. */
+  val(name: string): (number | null)[] {
+    const c = this.col(name);
+    if (!c?.v) return new Array(this.n).fill(null);
+    const k = 10 ** (c.dp ?? 0);
+    return c.levels || c.type === "date" ? c.v : c.v.map((v) => (v === null ? null : v / k));
+  }
+  name(col?: string) {
+    return col ? (this.r.names[col] ?? col) : "";
+  }
+  /** The unit is in the name already in "Rain, mm"; otherwise it follows a comma. */
+  title(col: string) {
+    const n = this.name(col),
+      u = this.col(col)?.unit;
+    if (!n) return u === "°" ? "" : (u ?? "");
+    return !u || new RegExp(`(^|[^a-z])${u.toLowerCase().replace(/[^a-z0-9]/g, "\\$&")}($|[^a-z])`).test(n.toLowerCase()) ? n : `${n}, ${u}`;
+  }
+  words(t?: string) {
+    return t ? fill(t, this.r) : "";
+  }
+  /** The note as it stands beside the mark. A marked number that no title, note or label prints is printed here. */
+  note(): Note | null {
+    const r = this.r,
+      f = this.fact(r.mark),
+      lead = /^\{([FS]\d+)\}[\s,:;]*(.*)$/.exec(r.note ?? ""),
+      v = lead ? this.value(lead[1]) : undefined,
+      all = `${r.title} ${r.note ?? ""}`;
+    const slope = (q: { kind?: string }, t: string, rest: string) => {
+      const u = q.kind === "slope" && r.x ? this.col(r.x)?.unit : undefined;
+      return u && !/^(?:more |less )?(?:per|for each|a|an|each)\b/.test(rest) ? `${t}/${u}` : t;
+    };
+    let big: string | undefined,
+      text = this.words(r.note);
+    if (lead && v) {
+      big = slope(
+        v as { kind?: string },
+        fill(`{${lead[1]}}${lead[2] ? ` ${lead[2].split(" ")[0]}` : ""}`, r).replace(lead[2] ? ` ${fill(lead[2].split(" ")[0], r)}` : /$^/, ""),
+        lead[2],
+      );
+      text = fill(lead[2], r);
+    } else if (
+      f &&
+      !all.includes(`{${f.id}}`) &&
+      !r.stated.some((s) => all.includes(`{${s.id}}`) && (f.agrees === s.id || s.text === f.text)) &&
+      ((r.form === "cloud" && (f.kind === "min" || f.kind === "max" || f.kind === "change")) ||
+        r.form === "dated" ||
+        r.form === "calendar" ||
+        r.form === "tail")
+    ) {
+      const n = this.name(f.cols[0]).replace(/,.*$/, ""),
+        noun =
+          r.form === "cloud" && !this.col(f.cols[0])?.unit && n.split(" ").length < 4
+            ? ` ${/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n}`
+            : "";
+      big = fill(`{${f.id}}`, r) + noun;
+      if (!text && r.form === "dated") {
+        const d = [...(f.where ?? "").matchAll(/(\d{4}-\d\d-\d\d)/g)].map((q) => Date.parse(q[1]) / 864e5),
+          show = dateShow(this.col(r.x)?.v ?? []) === "year" ? "year" : "month";
+        if (d.length === 2) text = `${date(d[0], show)} to ${date(d[1], show)}`;
+      }
+    }
+    const chance =
+      r.unclear &&
+      !/chance|\bluck|scatter|\bnot? (?:a |an )?(?:real |clear|significant|distinguish)|can['’]t (?:tell|be told)|too (?:small|close)|zero/i.test(
+        this.words(all),
+      )
+        ? "A gap this size could be chance"
+        : undefined;
+    return big || text || chance ? { ...(big ? { big } : {}), text, ...(chance ? { chance } : {}) } : null;
+  }
+  fact(id?: string) {
+    return this.r.facts.find((f) => f.id === id);
+  }
+  stated(id?: string) {
+    return this.r.stated.find((s) => s.id === id);
+  }
+  value(id?: string) {
+    return this.fact(id) ?? this.stated(id);
+  }
+  /** Rows the marked fact means, when its slice names some but not all. */
+  picked(): boolean[] | null {
+    const f = this.fact(this.r.mark),
+      m = f?.where ? match(this.data, f.where) : null;
+    return m && m.some(Boolean) && !m.every(Boolean) ? m : null;
+  }
+  /** The slice's group in the `by` column, when it names one. */
+  group(where?: string): number | null {
+    const c = this.col(this.r.by);
+    if (!c?.levels) return null;
+    const q = conditions(
+      where,
+      this.data.cols.map((k) => k.name),
+    )?.find((k) => k.col === c.name && k.op === "=");
+    return q ? c.levels.findIndex((l) => l.toLowerCase() === q.value.toLowerCase()) : null;
+  }
+  /** A group's name as words a reader can use alone: "1" is "Day 1", "yes" says what of, "no_cache" loses its underscore. */
+  called(level: string, col = this.r.by): string {
+    const t = level.replace(/_+/g, " ").trim(),
+      n = this.name(col).replace(/,.*$/, "").trim(),
+      of = n.charAt(0).toUpperCase() + n.slice(1);
+    if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) return `${of} ${t}`;
+    if (n && /^(yes|no|y|n|true|false)$/i.test(t)) return `${of}: ${/^(y|yes|true)$/i.test(t) ? "yes" : "no"}`;
+    return /^[a-z][a-z]+( |$)/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+  }
+  /** One row's label, when the person has switched row names on. */
+  label(i: number) {
+    return this.data.cols.find((c) => c.type === "label" && c.text)?.text?.[i] ?? "";
+  }
+}
+
+export class Scene {
+  readonly room: Room;
+  readonly parts: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
+  /** Words that found no clear place, printed under the graph. */
+  readonly below: string[] = [];
+  /** Things the reader must be told: a cut axis, a log scale, marks on the edge. */
+  readonly said: string[] = [];
+  hits: Hits = { x: [], y: [], shade: [], read: () => ({ title: "", rows: [] }), steps: [] };
+  zoom?: Zoom;
+  /** More headroom asked for by a label that didn't fit. */
+  want = 0;
+  /** How many labels asked. */
+  asks = 0;
+  h = 0;
+  /** Each path of marks, once, with its id. */ private paths = new Map<string, string>();
+  readonly phone: boolean;
+  readonly tag: number;
+  constructor(
+    readonly w: number,
+    readonly look: Look,
+    readonly m: Measure,
+    readonly words: boolean,
+    readonly id: string,
+    readonly head: number,
+    readonly last: boolean,
+    readonly tall?: number,
+  ) {
+    this.phone = w < 480;
+    this.tag = this.phone ? 14 : 15;
+    this.room = new Room(w, 2000);
+  }
+  add(layer: Layer, s: string) {
+    this.parts[layer].push(s);
+  }
+  line(layer: Layer, d: string, cls: string) {
+    this.add(layer, `<path class="gx-l ${cls}" d="${d}"/>`);
+  }
+
+  /**
+   * One shade of marks. `on` is the layer it belongs to. When that is later than `marks`, a copy in
+   * the soft shade stands in its place until then, so the same dots are on show from the first step.
+   */
+  marks(on: Layer, shade: Exclude<Shade, "ink">, pts: [number, number][], r: number, o: { halo?: boolean; phoneCut?: boolean } = {}) {
+    if (!pts.length) return;
+    const put = (as: Exclude<Shade, "ink">, rad: number, halo: boolean) => {
+      const shape: Shape = this.look[as],
+        paint = paintOf(shape),
+        d = shapePath(shape, pts, rad),
+        id = this.paths.get(d) ?? `${this.id}p${this.paths.size}`;
+      this.paths.set(d, id);
+      const stamp = (cls: string, w: number) => `<use href="#${id}" class="${cls}" style="--w:${r1(w)}px"/>`;
+      const width = paint === "dot" || paint === "block" || paint === "ring" ? 2 * rad : 0;
+      const cap = paint === "block" ? "gx-block" : "gx-dot";
+      let s = "";
+      if (halo) s += stamp(`gx-m ${paint === "fill" ? "gx-fill " : ""}${cap} gx-under`, width ? width + 2.4 : 3.6);
+      if (paint === "fill") s += stamp(`gx-fill gx-${as}`, 0);
+      else if (paint === "line") s += stamp(`gx-m gx-${as}`, Math.max(1, rad * 0.62));
+      else s += stamp(`gx-m ${cap} gx-${as}`, width);
+      if (paint === "ring") s += stamp(`gx-m ${cap} gx-under`, Math.max(0.6, width - 2.1));
+      return s;
+    };
+    if (on !== "marks") this.add("marks", `<g class="gx-till-${on}">${put("soft", shade === "strong" ? r / 1.25 : r, false)}</g>`);
+    this.add(on, put(shade, r, !!o.halo));
+  }
+  ring(layer: Layer, x: number, y: number, r: number) {
+    this.add(
+      layer,
+      `<circle class="gx-ring-back" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}"/><circle class="gx-ring" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}"/>`,
+    );
+  }
+
+  /** One outline round a whole column of picked-out marks. */
+  capsule(layer: Layer, b: Box) {
+    const r = r1(Math.min(b.w, b.h) / 2),
+      at = `x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${r}"`;
+    this.add(layer, `<rect class="gx-ring-back" ${at}/><rect class="gx-ring" ${at}/>`);
+    this.room.hold({ x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4 }, "mark");
+  }
+
+  size(lines: Line[]) {
+    let w = 0,
+      h = 0;
+    for (const l of lines) {
+      const s = l.size ?? this.tag;
+      w = Math.max(w, this.m(l.text, s, l.weight ?? "r"));
+      h += s * LEAD;
+    }
+    return { w: Math.ceil(w) + 1, h: Math.ceil(h) };
+  }
+  /** Writes lines into a box that is already known to be clear, and holds the space. */
+  write(layer: Layer, lines: Line[], x: number, y: number, anchor: "start" | "middle" | "end" = "start", o: { halo?: boolean; hold?: boolean } = {}): Box {
+    const s = this.size(lines),
+      left = anchor === "start" ? x : anchor === "end" ? x - s.w : x - s.w / 2;
+    if (!this.words) return { x: left, y, w: 0, h: 0 };
+    let top = y;
+    for (const l of lines) {
+      const z = l.size ?? this.tag;
+      this.add(
+        layer,
+        `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`,
+      );
+      top += z * LEAD;
+    }
+    const b = { x: left, y, w: s.w, h: s.h };
+    if (o.hold !== false) this.room.hold(b, "label");
+    return b;
+  }
+
+  /** The note joined to the finding: its number is printed large, the words under it. */
+  noteLines(n: Note, max: number): Line[] {
+    const size = this.phone ? 25 : 30,
+      reg = (t: string): Line[] => wrap(t, max, this.tag, "r", this.m).map((text) => ({ text }));
+    return [
+      ...(n.big
+        ? [{ text: n.big, size, weight: "f" as Weight }, ...(n.text ? reg(n.text) : [])]
+        : n.text
+          ? wrap(n.text, max, this.tag, "b", this.m).map((text) => ({ text, weight: "b" as Weight }))
+          : []),
+      ...(n.chance ? reg(n.chance) : []),
+    ];
+  }
+
+  /** A name on one line, or on two where the line is long. */
+  named(name: string): Line[][] {
+    const cut = wrap(name, Math.max(56, this.m(name, this.tag, "b") * 0.62), this.tag, "b", this.m);
+    return (cut.length === 2 ? [[name], cut] : [[name]]).map((v) => v.map((text) => ({ text, weight: "b" as Weight })));
+  }
+
+  /** Puts words near a point with a hairline to it, or asks for more room, or leaves them for the line under the graph. */
+  callout(
+    layer: Layer,
+    variants: Line[][],
+    to: { x: number; y: number; r: number },
+    within: Box,
+    o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; pad?: number; say?: string } = {},
+  ): Box | null {
+    if (!this.words) return null;
+    const sizes = variants.map((v) => this.size(v)),
+      clean = this.room.place(sizes, to, within, { line: true, ...o, clean: true });
+    // Clear of every mark if it can be; a finding asks for more headroom before it covers one.
+    const spot = clean ?? (o.must && !o.loose && !this.last ? null : this.room.place(sizes, to, within, { line: true, ...o }));
+    if (!spot) {
+      if (o.must) {
+        if (this.last) this.below.push(o.say ?? variants[0].map((l) => l.text).join(" "));
+        else {
+          this.want = STEP;
+          this.asks++;
+        }
+      }
+      return null;
+    }
+    const lines = variants[spot.size],
+      right = to.x > spot.x + spot.w;
+    if (o.line !== false && spot.long > 9) {
+      this.line(layer, `M${r1(spot.from[0])} ${r1(spot.from[1])}L${r1(spot.end[0])} ${r1(spot.end[1])}`, "gx-lead");
+      // The line itself is held too, so a later label can't be written across it.
+      const [x1, y1, x2, y2] = [...spot.from, ...spot.end],
+        n = Math.ceil(spot.long / 8);
+      for (let i = 0; i <= n; i++) this.room.hold({ x: x1 + ((x2 - x1) * i) / n - 1, y: y1 + ((y2 - y1) * i) / n - 1, w: 2, h: 2 }, "line");
+    }
+    if (o.line === false) return this.write(layer, lines, spot.x, spot.y, "start", { halo: true });
+    return this.write(
+      layer,
+      lines,
+      right && spot.from[0] > spot.x + spot.w ? spot.x + spot.w : spot.x,
+      spot.y,
+      right && spot.from[0] > spot.x + spot.w ? "end" : "start",
+      { halo: true },
+    );
+  }
+
+  /** The best clear place for a few words along a line: over it or under it, wherever there are fewest marks. */
+  along(
+    layer: Layer,
+    lines: Line[],
+    pts: [number, number][],
+    within: Box,
+    o: { side?: "over" | "under" | "both"; gap?: number; end?: "start" | "end"; clean?: boolean } = {},
+  ): Box | null {
+    if (!this.words) return null;
+    const s = this.size(lines),
+      gap = o.gap ?? 5;
+    let best: Box | null = null,
+      cost = Infinity;
+    pts.forEach(([x, y], i) => {
+      for (const side of o.side === "over" ? [-1] : o.side === "under" ? [1] : [-1, 1])
+        for (const ax of [0, 0.5, 1]) {
+          const b = { x: x - s.w * ax, y: side < 0 ? y - gap - s.h : y + gap, w: s.w, h: s.h };
+          if (b.x < within.x || b.y < within.y || b.x + b.w > within.x + within.w || b.y + b.h > within.y + within.h || !this.room.free(b, 5)) continue;
+          // Clear of the line it names, all the way along the words.
+          if (pts.some(([px, py]) => px > b.x - 2 && px < b.x + b.w + 2 && py > b.y - 2 && py < b.y + b.h + 2)) continue;
+          const over = this.room.under({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 });
+          if (o.clean && over) continue;
+          const c = over * 9 + (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 + (side > 0 ? 1 : 0);
+          if (c < cost) {
+            cost = c;
+            best = b;
+          }
+        }
+    });
+    if (!best) return null;
+    const b = best as Box;
+    return this.write(layer, lines, b.x, b.y, "start", { halo: true });
+  }
+
+  /** `box` fits the drawing, kept in proportion, into a set width and height: the tile and the small preview. */
+  svg(at: Layer, label: string, box?: { w: number; h: number }): string {
+    const last = LAYERS.indexOf(at);
+    const body = LAYERS.slice(0, last + 1)
+      .filter((l) => this.parts[l].length)
+      .map((l) => `<g data-layer="${l}">${this.parts[l].join("")}</g>`)
+      .join("");
+    const defs = [...this.paths]
+      .filter(([, id]) => body.includes(`#${id}"`))
+      .map(([d, id]) => `<path id="${id}" d="${d}"/>`)
+      .join("");
+    return `<svg class="gx" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r1(this.w)} ${r1(this.h)}" width="${r1(box?.w ?? this.w)}" height="${r1(box?.h ?? this.h)}" data-at="${at}" role="img" aria-label="${esc(label)}">${defs ? `<defs>${defs}</defs>` : ""}${body}</svg>`;
+  }
+}
+export const LIMITS = PLOT_LIMITS;
