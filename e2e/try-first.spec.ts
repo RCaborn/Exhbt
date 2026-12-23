@@ -39,14 +39,20 @@ test("an admin turns it on, logs out and meets it as a new student does, then tu
   await logIn(page, email);
   await admin(page);
   expect(await answers(page.request)).toEqual(SHUT);
-  await page.goto("/admin");
+  await page.goto("/account");
+  await page.getByRole("navigation", { name: "Account settings" }).getByRole("link", { name: "Admin" }).click();
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Try what’s next" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Try what’s next" })).toBeVisible();
+  await expect(page.getByText("Only you see these, in this browser.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open the start" })).toHaveCount(0);
 
   await button(page, "Turn on the new start").click();
   await expect(button(page, "Turn off the new start")).toBeVisible();
-  await expect(page).toHaveURL(/\/admin\/try$/);
+  await expect(page.getByText("On in this browser", { exact: true })).toBeVisible();
+  // It comes back to the part, so the next Tab is the button just pressed.
+  await expect(page).toHaveURL(/\/admin\/try#try-start$/);
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Turn off the new start")).toBeFocused();
   expect(await answers(page.request)).toEqual(OPEN);
 
   await page.goto("/account");
@@ -65,6 +71,7 @@ test("an admin turns it on, logs out and meets it as a new student does, then tu
   await page.goto("/admin/try");
   await button(page, "Turn off the new start").click();
   await expect(button(page, "Turn on the new start")).toBeVisible();
+  await expect(page.getByText("On in this browser")).toHaveCount(0);
   expect(await cookie(page)).toBeUndefined();
   expect(await answers(page.request)).toEqual(SHUT);
 });
@@ -125,6 +132,10 @@ test("only an admin is given a pass: anyone else's request is not found and leav
   expect((await page.goto("/admin/try"))?.status()).toBe(404);
 
   await logIn(page);
+  // Their account page has its links, and none to the panel.
+  await page.goto("/account");
+  await expect(page.getByRole("navigation", { name: "Account settings" }).getByRole("link", { name: "Billing" })).toBeVisible();
+  await expect(page.locator('a[href^="/admin"]')).toHaveCount(0);
   expect((await post(page.request, { part: "start", on: "1" })).status()).toBe(404);
   expect(await cookie(page)).toBeUndefined();
   expect((await page.goto("/admin/try"))?.status()).toBe(404);
@@ -171,6 +182,7 @@ test("once everyone has it the page says so, and has no button", async ({ page }
   expect(await healthSays(page.request)).toBe("quiet");
   await page.goto("/admin/try");
   await expect(page.getByText("On for everyone", { exact: true })).toBeVisible();
+  await expect(page.getByText("Only you see these")).toHaveCount(0);
   await expect(page.locator("#main").getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open the start" })).toBeVisible();
 });
@@ -189,6 +201,7 @@ test("the page fits a small phone, its button is 44 px tall, it passes axe, and 
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), next).toEqual([]);
     if (next === "Turn on the new start") await button(page, next).click();
+    else expect((await page.getByRole("link", { name: "Open the start" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
 
   const plain = await browser.newContext({ baseURL, javaScriptEnabled: false });

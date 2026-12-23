@@ -47,9 +47,10 @@ In code, then, `portfolio` means an exhbt and `exhbt` means a project. `docs/MAP
 
 Rory's approval on 23 Dec covers the legal page, the visitors' pages ("Made with exhbt", "Page not found" in the tab, the menu's spoken name, "On this page", and the share picture's spoken description, as in "Maya Clarke's exhbt"), the note an owner sees at their address before anything is live, and the four refusals in `lib/plan-rules.ts`. The three dates in `lib/legal.ts` are that day's.
 
+**Telling people who knew the old names.** Someone with a project made before 14:28 on 23 Dec, when the names went live, sees a note in the exhbt editor until they close it: "Your whole page is now called your exhbt. What we called an exhbt is now a project. Your links still work." It sits where the first-minute strip sits, and the loading view draws it too, so it covers nothing and nothing moves. Closed, it is kept in a cookie the server sends as well as the page (`POST /api/portfolio/put-away`), because Safari drops a cookie a page wrote after seven days. `lib/new-names.ts` says who and until when: 1 March 2027. Take the note out then, with its cookie's line in the cookie policy.
+
 Still open. None of it changes what anyone has agreed to:
 
 - One line in the terms. The licence says "show published projects to anyone with the link", and an exhbt shows a name, a photo and a quote as well. "Show your public pages to anyone with the link" would cover them. It stays as it was until Rory chooses.
-- People who already have an account should be told once: "An exhbt is now your whole page. What we called an exhbt is now a project."
 - Alex sees the lines about them.
 - The draft, the rewrite, the job match and the intro have new words in their prompts. The paid evals haven't been run with them.

@@ -1,12 +1,12 @@
 Status: built, for the start (0045).
 Date: 23 Dec 2026
-Amends: 0021 (the admin panel only reads, apart from this page) and 0045 (a second way `/build` can be open).
+Amends: 0021 (the admin panel only reads, apart from this page, and an admin's own Account page now links to it) and 0045 (a second way `/build` can be open).
 
 # An admin tries a new part first, in their own browser
 
 A new part goes live switched off for everyone. Before it is switched on, Rory and Alex need to use it on the live site, on their own phones, with nobody else seeing it.
 
-An admin opens `/admin/try` ("Try what's next") and turns a part on. Nobody else sees any difference: public pages never ask, and `/api/health` says what everyone gets, whoever asks.
+An admin opens `/admin/try` ("Try what's next": Account, then Admin) and turns a part on. Nobody else sees any difference: public pages never ask, and `/api/health` says what everyone gets, whoever asks.
 
 ## The start gets a pass
 

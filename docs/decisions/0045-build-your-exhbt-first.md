@@ -13,14 +13,14 @@ It is one page, `/build`, for anyone, signed in or not.
 `EXHBT_START` is a runtime variable on the Worker, never in `wrangler.jsonc`, whose variables every deploy resets. The rule is `lib/start-switch.ts`.
 
 - **Not set, or anything but the two words below.** `/build` and `/api/build/*` answer 404. No page, rule or legal line changes. An admin can still open it in their own browser for a day (0054).
-- **`quiet`.** `/build` works for anyone who has the address, and nothing links to it. The privacy and cookie pages say what it keeps. Free keeps one link.
+- **`quiet`.** `/build` works for anyone who has the address, and nothing links to it. The privacy and cookie pages say what it keeps, within a minute of the switch being turned. Free keeps one link.
 - **`on`.** The same, and the ways in lead there: Home's button, the roadmap's two buttons for someone with no project, and a new account with nowhere else to go. They also need the one-page editor to be everyone's (0031), because that is where the start ends.
 
 `/api/health` reports it as `start`; `?only=start` answers at once.
 
 ## Free keeps one link
 
-Decision 0016 made an address a paid feature. In the start a person chooses their link before they know what a plan is, so refusing it there would end the start on a bill. While the switch is `quiet` or `on`, someone on Free with no link can claim one. They can't change it until they are on a paid plan, and no page shows at it until they put their exhbt online, which is still paid.
+Decision 0016 made an address a paid feature. In the start a person chooses their link before they know what a plan is, so refusing it there would end the start on a bill. While the switch is `quiet` or `on`, someone on Free with no link can claim one. They can't change it until they are on a paid plan, and no page shows at it until they put their exhbt online, which is still paid. The rule is `canClaimLink` in `lib/link-rules.ts`, a file of its own, so `lib/plan-rules.ts` (which visitors' pages are built from) doesn't change.
 
 The check and the write are one step in the database (`claimFirstUsername`), so two tabs that ask for two names end with one.
 
