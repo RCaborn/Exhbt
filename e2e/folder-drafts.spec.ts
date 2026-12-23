@@ -357,7 +357,7 @@ test.describe("when a draft doesn't come", () => {
     });
     // The browser only asks somebody who has pressed something on the page.
     await page.getByRole("button", { name: `Your steps in ${order[0]}` }).click();
-    const home = page.locator("header a[href]").filter({ visible: true }).first();
+    const home = page.getByRole("banner").getByRole("link", { name: "Exhbt home" });
     await home.click();
     await expect.poll(() => asked).toEqual(["beforeunload"]);
     await expect(h1(page, "Drafting 3 projects")).toBeVisible();
