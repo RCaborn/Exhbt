@@ -1,0 +1,41 @@
+import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { saveGraph } from "@/lib/graph-store";
+import { graphsOn } from "@/lib/graphs-switch";
+import { isPhase2Enabled } from "@/lib/site";
+import { getStore } from "@/lib/store";
+
+/** A recipe is at most 12,000 characters, and its rows 128 KB. */
+const MOST = 160_000;
+
+/**
+ * Checks a graph the browser made from the person's own files, and keeps its rows if there are too many to go in the
+ * project (decision 0046). Send `{ sectionId, recipe, rows }`; the answer is the whole section to put in the project,
+ * `{ section }`, which the next autosave stores. Nothing sent is believed: every number is worked out again here, and
+ * a graph that doesn't agree with its rows is refused with a reason.
+ *
+ * Only while the switch is on, or for a project that already has one of these graphs.
+ */
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+  if (!isPhase2Enabled()) return fail("Not found", 404);
+  const user = await getCurrentUser();
+  if (!user) return fail("Log in first.", 401);
+  const { id } = await params;
+  const exhbt = await getStore().getExhbt(id).catch(() => null);
+  if (!exhbt || exhbt.userId !== user.id) return fail("Project not found.", 404);
+  if (!graphsOn() && ![exhbt.doc, exhbt.published].some((d) => d?.sections.some((s) => s.kind === "graph" && s.recipe))) return fail("Not found", 404);
+
+  if (Number(req.headers.get("content-length") ?? 0) > MOST * 2) return fail("The graph has too many rows to keep.", 413);
+  const sent = await req.text();
+  if (sent.length > MOST) return fail("The graph has too many rows to keep.", 413);
+  let body: { sectionId?: unknown; recipe?: unknown; rows?: unknown } | null = null;
+  try {
+    body = JSON.parse(sent);
+  } catch {}
+  const sectionId = body?.sectionId;
+  if (!body || typeof body !== "object" || typeof sectionId !== "string" || !/^[\w-]{1,60}$/.test(sectionId) || sectionId === "flow") return fail("Send a graph.", 400);
+
+  const saved = await saveGraph(user.id, id, sectionId, body.recipe, body.rows ?? undefined);
+  return saved.ok ? NextResponse.json({ section: saved.section }) : fail(saved.reason, saved.status);
+}

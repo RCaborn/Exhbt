@@ -1,7 +1,8 @@
 import "server-only";
 import { getPlan, limitsFor } from "./plan";
 import { devBlobs, devStorageEnabled } from "./files";
-import { imagesOf, normaliseDoc, type ExhbtDoc } from "./exhbt/blocks";
+import { normaliseDoc, type ExhbtDoc } from "./exhbt/blocks";
+import { fileIdsIn } from "./exhbt/doc-files";
 import { getStore, isSupabaseConfigured, supabaseAdmin, type StoredFile } from "./store";
 
 /**
@@ -175,13 +176,8 @@ async function removeStoredObjects(files: StoredFile[]): Promise<void> {
   }
 }
 
-/** The file ids an exhbt's working or live copy points at (images and a file as the work). */
-function fileIdsIn(doc: ExhbtDoc | null | undefined): string[] {
-  if (!doc) return [];
-  const ids = imagesOf(normaliseDoc(doc)).map((im) => im.fileId);
-  if (doc.evidence?.kind === "file") ids.push(doc.evidence.fileId);
-  return ids;
-}
+/** The file ids an exhbt's working or live copy points at. */
+const idsIn = (doc: ExhbtDoc | null | undefined): string[] => (doc ? fileIdsIn(normaliseDoc(doc)) : []);
 
 /**
  * Deletes an exhbt and its files: the ones attached to it, and the images or evidence its
@@ -199,11 +195,11 @@ export async function deleteExhbtWithFiles(userId: string, exhbtId: string): Pro
   if (!exhbt || exhbt.userId !== userId) return false;
 
   const usedElsewhere = new Set([
-    ...all.filter((e) => e.id !== exhbtId).flatMap((e) => [...fileIdsIn(e.doc), ...fileIdsIn(e.published)]),
+    ...all.filter((e) => e.id !== exhbtId).flatMap((e) => [...idsIn(e.doc), ...idsIn(e.published)]),
     ...(profile.photoFileId ? [profile.photoFileId] : []),
   ]);
   const files = new Map(attached.map((f) => [f.id, f]));
-  for (const id of new Set([...fileIdsIn(exhbt.doc), ...fileIdsIn(exhbt.published)])) {
+  for (const id of new Set([...idsIn(exhbt.doc), ...idsIn(exhbt.published)])) {
     if (files.has(id) || usedElsewhere.has(id)) continue;
     const f = await store.getFile(id);
     if (f && f.userId === userId) files.set(id, f);

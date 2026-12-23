@@ -62,4 +62,5 @@ Newest last. Add a line here when you add a decision.
 - [0042](0042-a-bio-is-framed-to-the-job.md): A bio is framed to the job
 - [0043](0043-glass-on-what-floats-and-buttons-that-answer.md): Glass on what floats, and buttons that answer
 - [0044](0044-your-exhbt-and-its-projects.md): The page is your exhbt, and each piece on it is a project
+- [0046](0046-graphs-from-the-persons-own-data.md): A graph is drawn from the person's own rows
 - [0047](0047-eight-themes.md): Eight new themes, behind a switch

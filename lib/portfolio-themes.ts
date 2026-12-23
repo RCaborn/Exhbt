@@ -1,4 +1,5 @@
 import type { Plan } from "./entitlements";
+import type { Shape as GraphShape } from "./graphs/limits";
 import type { NewThemeId, NewThemeParts } from "./portfolio-themes-new-types";
 
 /**
@@ -860,3 +861,85 @@ export function contrastPairs(t: PortfolioTheme): { label: string; fg: string; b
 
 /** The tint behind a table graph's highlighted row and a highlighted number tile: the strong shade, faintly, on the graph's card. */
 export const chartWash = (p: Pick<Palette, "figure" | "chartStrong">) => mix(p.figure, p.chartStrong, 0.12);
+
+/* ---------- The graph engine's shades (decision 0046) ---------- */
+
+/** The brand's own pair, as DESIGN.md's ramp has it, and the darker pair for paper and for a reader who asks for more contrast. */
+const BRAND_MARKS: GraphMarks = { strong: JADE, soft: "#3dcc9f", quiet: "#6f7278", more: { strong: INK, soft: "#179274" } };
+/** For the looks with no colour of their own. */
+const INK_MARKS: GraphMarks = { strong: INK, soft: "#5d6066", quiet: "#92959b" };
+
+export type GraphMarks = {
+  /** The finding's marks: 4.5:1 or more on the graph's card, 3:1 or more from `soft`. */
+  strong: string;
+  /** Every other mark. 3:1 or more on the card; only the brand's own pair is lighter, and it carries `more`. */
+  soft: string;
+  /** Rows outside the comparison. */
+  quiet: string;
+  /** The pair for paper and for `prefers-contrast: more`, where the everyday one isn't dark enough. */
+  more?: { strong: string; soft: string };
+  /** Mark shapes, by shade. A round dot where a look says nothing. */
+  shapes?: Partial<Record<"strong" | "soft" | "quiet", GraphShape>>;
+};
+
+/**
+ * One hue in two shades for each choice, by its id. `chartStrong` and `chartSoft` colour bars and lines; a
+ * mark two pixels wide needs its lighter shade darker than a bar does, so these are separate.
+ */
+const GRAPH_MARKS: Readonly<Record<string, GraphMarks>> = {
+  exhbt: BRAND_MARKS,
+  classic: { strong: "#14463a", soft: "#699d8e", quiet: "#6f7278" },
+  "classic-burgundy": { strong: "#7b1f2c", soft: "#dd747a", quiet: "#6f7278" },
+  "classic-black": INK_MARKS,
+  "classic-ochre": { strong: "#5b4301", soft: "#b08f47", quiet: "#6f7278" },
+  notebook: INK_MARKS,
+  mono: INK_MARKS,
+  night: { strong: MINT, soft: "#048360", quiet: "#6f7278" },
+  studio: { strong: "#8d1600", soft: "#f96247", quiet: "#6f7278" },
+  "studio-green": { strong: "#035138", soft: "#3ea57c", quiet: "#6f7278" },
+  "studio-pink": { strong: "#8d0248", soft: "#f45e95", quiet: "#6f7278" },
+  "studio-mint": { strong: "#01503f", soft: "#3fa388", quiet: "#6f7278" },
+  "studio-black": INK_MARKS,
+  ledger: { strong: "#00513b", soft: "#56a186", quiet: "#6f7278" },
+  bloom: { strong: "#8e0049", soft: "#f35e96", quiet: "#6f7278" },
+  "bloom-mint": { strong: "#015138", soft: "#45a47f", quiet: "#6f7278" },
+  "bloom-lavender": { strong: "#4b2aab", soft: "#9282fe", quiet: "#6f7278" },
+  "bloom-blue": { strong: "#014395", soft: "#5193f6", quiet: "#6f7278" },
+};
+export const graphMarks = (t: Pick<PortfolioTheme, "id">): GraphMarks => GRAPH_MARKS[t.id] ?? BRAND_MARKS;
+/** The strong and soft shades for more contrast on screen, and for white paper. A dark look's pair would vanish there, so it prints the brand's darker one. */
+export function graphPairs(t: PortfolioTheme): Record<"more" | "paper", { strong: string; soft: string }> {
+  const m = graphMarks(t), more = m.more ?? m;
+  return { more, paper: contrastRatio(more.strong, "#ffffff") < 4.5 ? BRAND_MARKS.more! : more };
+}
+
+/** How wide each face runs against the site's own two, measured on graph labels and figures, so the server leaves room for words it can't measure. */
+const RUNS: Partial<Record<FontKey, number>> = { "inter-tight": 1.02, newsreader: 1.08, "jetbrains-mono": 1.28, "plex-sans": 1.06, nunito: 1.04 };
+
+/**
+ * The engine's variables for a look (lib/graphs/limits.ts lists them all; the ones left out here keep their
+ * fallback). The two faces come from the page, through `themeStyle`. Read by the drawing, for the shapes and
+ * the width of the face, and set on the graph's own box for the stylesheet.
+ */
+export function graphVars(t: PortfolioTheme): Record<`--g-${string}`, string> {
+  const p = t.palette, m = graphMarks(t), mono = t.look === "mono";
+  return {
+    "--g-ground": p.figure,
+    "--g-ink": p.ink,
+    "--g-muted": p.soft,
+    "--g-faint": p.faint,
+    "--g-grid": p.line,
+    "--g-strong": m.strong,
+    "--g-soft": m.soft,
+    "--g-quiet": m.quiet,
+    "--g-strong-shape": m.shapes?.strong ?? "disc",
+    "--g-soft-shape": m.shapes?.soft ?? "disc",
+    "--g-quiet-shape": m.shapes?.quiet ?? "disc",
+    "--g-wide": String(Math.max(RUNS[t.type.display] ?? 1, RUNS[t.type.body] ?? 1)),
+    "--g-radius": t.shape.radiusBox,
+    "--g-focus": p.ink,
+    ...(mono ? { "--g-guide-dash": "6 4", "--g-cap": "butt" } : {}),
+    // The glass's lit lip is white; on a dark card it would shine.
+    ...(t.look === "night" ? { "--g-tip-shadow": "inset 0 1px 0 rgb(255 255 255 / 0.14), 0 14px 30px -12px rgb(0 0 0 / 0.7)" } : {}),
+  };
+}

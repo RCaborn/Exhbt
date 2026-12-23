@@ -48,7 +48,7 @@ One mark is let off, by name. The many in Exhbt's graphs are the brand's `#3dcc9
 
 `docs/design/new-themes/themes.json` is the approved design. `npx tsx scripts/new-themes.ts` writes `lib/portfolio-themes-new.ts` from it, and a test fails if the two differ. What was settled after the design was drawn is in the script, in `SETTLED`. Gallery's wall is Tomato. Mint, Sky and Concrete are in the script too, and changing it is one word, `GALLERY_PAINT`.
 
-A theme sets more than an earlier look does: its marks, lines, axes, notes, glass, focus ring, tiles and sizes of type. `lib/theme-vars.ts` names each one and says what it is for. `components/portfolio/graph-vars.ts` hands them to the graph engine under the engine's own names.
+A theme sets more than an earlier look does: its marks, lines, axes, notes, glass, focus ring, tiles and sizes of type. `lib/theme-vars.ts` names each one and says what it is for. `lib/graph-vars.ts` hands them to the graph engine under the engine's own names.
 
 ## Choosing one
 
@@ -82,7 +82,7 @@ Three things differ from decision 0022, in the new themes only, because the draw
 
 On paper every theme prints dark on white. A line that a shadow draws on screen is a border on paper, because a PDF drops or clips the shadow. A full project prints on one sheet of A4 in all eight, which `e2e/themes-project-pages.spec.ts` checks. A home page prints its projects two to a row after the first (`components/portfolio/themes/home-paper.ts`), and Ledger keeps one to a row. Eight projects take three sheets, or four in Gallery.
 
-When the graph engine arrives it reads the names in `components/portfolio/graph-vars.ts`, and the drawings in `components/charts/themed/` can go. Until then these graphs are plainer than the ones in the drawings Rory chose, which have thousands of marks. `/lab/design/themes` says so.
+When the graph engine arrives it reads the names in `lib/graph-vars.ts`, and the drawings in `components/charts/themed/` can go. Until then these graphs are plainer than the ones in the drawings Rory chose, which have thousands of marks. `/lab/design/themes` says so.
 
 ## What a page downloads
 

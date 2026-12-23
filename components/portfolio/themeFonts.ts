@@ -1,9 +1,9 @@
 import { IBM_Plex_Sans, Instrument_Serif, Inter_Tight, JetBrains_Mono, Mona_Sans, Newsreader, Nunito } from "next/font/google";
 import localFont from "next/font/local";
 import { chartWash, contrastRatio, DEFAULT_THEME, redressed, type FontKey, type PortfolioTheme } from "@/lib/portfolio-themes";
+import { graphVars } from "@/lib/graph-vars";
 import type { WordFace } from "@/lib/portfolio-themes-new-types";
 import type { AnyThemeVar } from "@/lib/theme-vars";
-import { graphVars } from "./graph-vars";
 
 /*
  * The faces a portfolio look can use besides the site's own Bricolage Grotesque and Inter
@@ -55,7 +55,7 @@ export const headingFamily = (t: Pick<PortfolioTheme, "type">) => FAMILY[t.type.
  *   --band-*    the best-work band
  *   --chart-*   the graphs' two shades and their ramp
  *   --font-display  the heading face (the site's own variable, so every heading inside follows)
- *   --g-*       the graph engine's names (./graph-vars.ts), on a new theme only
+ *   --g-*       the graph engine's names (lib/graph-vars.ts), on a new theme only
  * A new theme sets more --pf-* names besides: marks, lines, axes, notes, glass, the type scale and the tiles
  * (lib/theme-vars.ts says what each is for).
  * The exhbt page's --xp-* names (decision 0022) and the graphs' text colours are read from these
@@ -123,7 +123,7 @@ export function themeStyle(t: PortfolioTheme): React.CSSProperties {
     "--chart-3": p.chartRamp[2],
     "--chart-4": p.chartRamp[3],
     "--chart-wash": chartWash(p),
-    ...(t.parts ? { ...newVars(t.parts), ...graphVars(t, FAMILY) } : {}),
+    ...(t.parts ? { ...newVars(t.parts), ...graphVars(t), "--g-font": FAMILY[t.parts.words.note.face], "--g-font-figures": FAMILY[t.type.display] } : {}),
   } as React.CSSProperties;
 }
 

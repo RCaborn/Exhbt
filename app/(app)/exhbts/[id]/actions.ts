@@ -19,6 +19,7 @@ import { takenSlugs } from "@/lib/slugs";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { afterPublish } from "@/lib/publish-follow-up";
+import { docTooLong } from "@/lib/graph-recipe";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { startPageOnNew } from "@/lib/themes-switch-server";
@@ -38,7 +39,7 @@ async function signedIn() {
 
 /** The doc as sent by the page, checked for shape. Keeps the list of numbers still to check. */
 function readDoc(raw: unknown): ExhbtDoc | null {
-  if (JSON.stringify(raw ?? null).length > 60_000) return null;
+  if (docTooLong(raw)) return null;
   const parsed = ExhbtDocSchema.safeParse(raw);
   if (!parsed.success) return null;
   // A quote, a pull quote and a link's line take no links (decision 0032), whatever the request holds.
