@@ -49,11 +49,11 @@ export function testsAnother(m: Settled, tested: string, set: Said[]): boolean {
  * A stated number no drawn mark has: "18 cm by August" beside the depths in March. Written large among
  * those marks it reads as one of them, so it is left out of the drawing.
  */
-export function undrawn(m: Settled, v: View, s: Said, line?: Said): boolean {
-  const t = m.tables.find((q) => q.id === v.table); if (!t || s === line || s.role !== "value" || s.cell && s.cell.length) return false;
-  const cols = [...v.y, v.x].map((n) => colOf(t, n)).filter((c) => !!c?.num), same2 = (u?: string) => (u ?? "") === (s.unit ?? ""); if (!cols.some((c) => same2(c!.unit)) || !s.unit) return false;
+export function undrawn(m: Settled, v: View, s: Said, line?: Said, any = false): boolean {
+  const t = m.tables.find((q) => q.id === v.table); if (!t || s === line || s.role !== "value" || !any && s.cell) return false;
+  const cols = [...v.y, v.x].map((n) => colOf(t, n)).filter((c) => !!c?.num), same2 = (u?: string) => (u ?? "") === (s.unit ?? ""); if (!any && (!cols.some((c) => same2(c!.unit)) || !s.unit)) return false;
   const near = (x: number) => Math.abs(Math.abs(x) - Math.abs(s.value)) <= 0.5 * 10 ** -s.dp + 1e-9, rows = rowsIn(t, v);
-  if (cols.some((c) => same2(c!.unit) && rows.some((i) => has(c!, i) && near(c!.num![i]!)))) return false;
+  if (cols.some((c) => (any || same2(c!.unit)) && rows.some((i) => has(c!, i) && near(c!.num![i]!)))) return false;
   if (visible(m, { ...v, only: [] }).some((f) => f.meets.some((h) => h.s === s) || near(f.value)) || m.facts.some((f) => f.table === t.id && f.meets.some((h) => h.s === s))) return false;
   // The gap between two of the marks drawn is something the picture shows.
   if (rows.length <= 40) for (const c of cols) if (same2(c!.unit)) for (const i of rows) for (const j of rows) if (i < j && has(c!, i) && has(c!, j) && near(c!.num![i]! - c!.num![j]!)) return false;

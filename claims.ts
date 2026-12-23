@@ -649,3 +649,9 @@ function still(m: Settled, v: View, f: F, s: string): string | null {
   const one = /\bno (?:clear |real |obvious |lasting |sign of (?:a |any )?)*(?:(falls?|drops?|declines?|decreases?|loss(?:es)?)|(rises?|increases?|gains?|growth))\b/i.exec(s); if (one && ways.every((w) => w === (one[1] ? 1 : -1))) return null;
   return `says it didn't change, and it ${ways.every((w) => w > 0) ? "went up" : ways.every((w) => w < 0) ? "went down" : "moved"}: only the gap between the groups is unclear`;
 }
+
+/** Whether the rows bear a title out, and don't merely fail to contradict it. */
+export function borneOut(m: Settled, s: string, at: At): boolean {
+  if (!at) return false; const q: Said2 = { s, at, facts: [], saids: [], m };
+  return stepped(m, s, at) === true || pairSays(m, s, at) === true || moreOf(m, s, at) === true || !!along(m, s, at)?.ok || oneLine(m, s, at) === true || among(m, s, at) === true || rowClaims(m, s, at, []) === true || !!counted(m, s, at)?.ok || across(m, s, at) === true || (direction(q, new Map()) as unknown) === true;
+}
