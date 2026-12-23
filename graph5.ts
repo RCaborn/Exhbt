@@ -3,6 +3,9 @@ import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { copied, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
+import { titled } from "./headline";
+import { laid } from "./laid";
+import { Slots } from "./slots";
 import { fill } from "./draw/text";
 import { deep, fromFile } from "./every";
 import { mend } from "./mend";
@@ -124,13 +127,16 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
 
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
   const untold = !!flat && !!every && rows!.recipe.origin !== "code" && fill(every.recipe.title, every.recipe) !== fill(flat.recipe.title, flat.recipe); if (untold) misses.push({ id: "show", what: "the title is true of the rows and not of every reading" });
+  const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper).asks, undefined) : undefined;
   const seen = new Set<string>(), questions = [
     ...(r.ask?.numbers ?? []).map((w) => ({ at: where(w.row, w.at), q: wrongAsked(w) })),
+    // Nothing bears the title out, so the page waits for the person's word.
+    ...(doubted ? [{ at: "", q: doubted }] : []),
     ...(b?.miss ? [{ at: where(p.rows[b.miss.row]!.name, p.across.length > 1 ? p.across[b.miss.col]?.name : undefined), q: safe(misses, "the question", () => asks(b, p!, material), null) }] : []),
     ...(r.doubt?.differs ?? []).map((x) => ({ at: where(x.row, x.at), q: `Your write-up gives ${short(x.wrote, 20)} for ${where(x.row, x.at)}, and your table has ${short(x.there, 20)}. Which is right?` })),
     ...(r.doubt?.names ?? []).slice(0, 1).map((x) => ({ at: x.name, q: `Is \u201c${short(x.name)}\u201d the right name for ${/^[\d\s.,-]+$/.test(x.there) ? "the row your file calls " : ""}\u201c${short(x.there)}\u201d?` })),
     // The rows are right and the title is code's own, so nobody has said yet what they show.
     ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
   ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
-  return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, misses };
+  return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), misses };
 }

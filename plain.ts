@@ -22,7 +22,7 @@ export { recounted } from "./recount";
  * Without the paper, a number in the words that isn't drawn can't be looked up, and is taken as made up.
  */
 export function plain(p: Copied, paper?: Paper): Checked {
-  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others), own = head.title === null, tried = noted(p, slots, others), note = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss } : tried, tested = testedLine(p, slots), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
+  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others), own = head.title === null, tried = noted(p, slots, others, paper), note = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss } : tried, tested = testedLine(p, slots, paper), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
   const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], strong = own ? [] : strongOf(p, head.title!);
   recipe.title = head.title ?? ownTitle(p, paper); if (note.text) recipe.note = note.text; if (tested.text) recipe.tested = tested.text;
   const at = note.text ? spotOf(p) : null; if (at) recipe.noteOn = g.where(at, true);

@@ -1,6 +1,7 @@
 import { twoLines, UNSAID } from "./check";
 import { wordCount } from "./choose";
 import { denied, othersOf } from "./denies";
+import { doubtAsked, noteUnproved, testUnproved, unproved } from "./prove";
 import { elsewhere } from "./elsewhere";
 import { onlyCoded } from "./foot";
 import { cap, inside, laid, list, low, type Spot } from "./laid";
@@ -21,7 +22,7 @@ import { claimsCause, softened, uncompared, withoutNumber } from "./soft";
  */
 /** What is wrong with a title: `why` is for us, and `ask` tells the model, once. */
 export type Fault = { why: string; ask: string };
-type Titled = { title: string | null; /** What was done to it to make it true. */ notes: string[]; fault?: Fault };
+type Titled = { title: string | null; /** What was done to it to make it true. */ notes: string[]; fault?: Fault; /** The one thing in it that nobody has borne out, as a question for the person. */ asks?: string };
 const LINK = /https?:|www\.|\]\(|<[a-z/]|[{}]/i;
 
 /** The title with its numbers tied. Null when code has to write its own, and `fault` whenever the model should be asked. */
@@ -39,7 +40,10 @@ export function titled(p: Copied, slots: Slots, paper?: Paper, others = paper ? 
     const tied = slots.tie(t), bad = tied.bad.length ? typedBad(tied.bad) : null, why = bad ?? denied(p, t, { others }), size = wordCount(t), long = size > PLOT_LIMITS.titleWords && !(size <= PLOT_LIMITS.titleMost && twoLines(t));
     // The title is true, and a reader can't see which of them it means: it stands, and the names are asked for once.
     const code = !why && !long && paper && !fault ? onlyCoded(p, t, paper) : null; if (code) fault = { why: `it speaks of ${code.word}, and the graph only says ${list(code.names)}`, ask: `Nothing on the graph says which of ${list(code.names)} your title means. Give each the name the source gives it, in a few words.` };
-    if (!why && !long) return { title: cap(tied.text), notes, ...(fault ? { fault } : {}) }; if (long && !why) return no(`it is ${size} words`, `Your title is ${size} words. Use at most ${PLOT_LIMITS.titleWords}.`);
+    // Silence from the rows proves nothing. What they or the write-up go against goes back; what nothing bears out goes back once, and then the person is asked.
+    const un = !why && !long && paper ? unproved(p, t, paper, others) : [], hard = un.find((d) => d.against); if (hard) return no(hard.kind === "nothing" ? `nothing on the graph is "${hard.word}"` : `it says "${hard.word}", and the rows or the write-up say otherwise`, hard.kind === "nothing" ? `Nothing on the graph shows "${hard.word}". Say what was found, with a name or a measure that is in rows.` : `Your title says "${hard.word}", and the rows or the write-up say otherwise. Say only what they show.`);
+    if (un.length) fault ??= { why: `nothing bears out "${un[0]!.word}"`, ask: `Nothing in rows or the write-up says "${un[0]!.word}". Give the finding in the write-up's own words.` };
+    if (!why && !long) return { title: cap(tied.text), notes, ...(fault ? { fault } : {}), ...(un.length ? { asks: doubtAsked(cap(t), un[0]!) } : {}) }; if (long && !why) return no(`it is ${size} words`, `Your title is ${size} words. Use at most ${PLOT_LIMITS.titleWords}.`);
     // A true title with one wrong number keeps its words, and is held against the rows again without it.
     fault ??= { why: why!, ask: bad ? `${bad.replace("the material", "the source")}, and your title says it.` : `Your title isn't what the rows show: ${why}.` };
     const bare = k ? null : withoutNumber(t); if (!bare) return { title: null, notes, fault }; notes.push(`number left out of the title: ${why}`); t = bare;
@@ -60,15 +64,16 @@ export function spotOf(p: Copied): Spot | null {
 }
 type Said = { text?: string; miss?: string };
 /** The note with its numbers tied, when it is true of its point. */
-export function noted(p: Copied, slots: Slots, others: string[]): Said {
+export function noted(p: Copied, slots: Slots, others: string[], paper?: Paper): Said {
   if (!p.note?.text) return {}; const t = squash(p.note.text).replace(/\.$/, ""), no = (why: string): Said => ({ miss: `note: ${why}` }), size = wordCount(t); if (LINK.test(t)) return no("it holds a link or markup"); if (size > PLOT_LIMITS.noteWords) return no(`it is ${size} words`); if (UNSAID.test(t)) return no("it says a word nobody would say aloud");
-  const at = spotOf(p); if (!at) return no("it isn't about a point on the graph"); const on = { i: at.i, ...(p.across.length && p.note.at !== undefined ? { j: at.j } : {}), others }, why = denied(p, t, on); if (why) return no(why);
+  const at = spotOf(p); if (!at) return no("it isn't about a point on the graph"); const on = { i: at.i, ...(p.across.length && p.note.at !== undefined ? { j: at.j } : {}), others }, why = denied(p, t, on); if (why) return no(why); const un = paper ? noteUnproved(p, t, paper, on) : null; if (un) return no(`nothing bears out "${un}"`);
   const tied = slots.tie(t, { at }); if (!tied.bad.length) return { text: cap(tied.text) }; const bad = typedBad(tied.bad), bare = withoutNumber(t), again = bare && !denied(p, bare, on) ? slots.tie(bare, { at }) : null; return again && !again.bad.length ? { text: cap(again.text), miss: `number left out of the note: ${bad}` } : no(bad);
 }
 /** The line on how it was tested, cut at a comma when it is too long. */
-export function testedLine(p: Copied, slots: Slots): Said {
+export function testedLine(p: Copied, slots: Slots, paper?: Paper): Said {
   if (!p.tested) return {}; let t = squash(p.tested).replace(/\.$/, ""); const no = (why: string): Said => ({ miss: `tested: ${why}` }), fits = (s: string) => wordCount(s) <= PLOT_LIMITS.testedWords; if (LINK.test(t)) return no("it holds a link or markup");
   if (!fits(t)) { const cut = [...t.matchAll(/[,;]\s/g)].map((m) => t.slice(0, m.index)).filter((s) => fits(s) && wordCount(s) > 3).at(-1); if (!cut) return no(`it is ${wordCount(t)} words`); t = cut; }
+  const un = paper ? testUnproved(p, t, paper) : null; if (un) return no(`the write-up doesn't say "${un}"`);
   const tied = slots.apart(t); return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };
 }
 

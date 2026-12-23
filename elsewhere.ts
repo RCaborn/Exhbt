@@ -16,7 +16,7 @@ export type Away = { /** For us. */ why: string; /** For the model. */ ask: stri
 
 const list = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0] ?? "");
 /** Every name on the graph, in one line. */
-const onIt = (p: Copied): string => [p.measure, p.unit, p.tail, p.acrossName, p.acrossUnit, p.rowIs, p.rowsAre, p.limit?.name, p.limit?.text, ...p.across.map((a) => a.name), ...p.rows.map((r) => r.name)].filter(Boolean).join(" ; ");
+export const onIt = (p: Copied): string => [p.measure, p.unit, p.tail, p.acrossName, p.acrossUnit, p.rowIs, p.rowsAre, p.limit?.name, p.limit?.text, ...p.across.map((a) => a.name), ...p.rows.map((r) => r.name)].filter(Boolean).join(" ; ");
 
 export function elsewhere(p: Copied, text: string, paper?: Paper): Away | null {
   if (p.kind === "dates") return null; const f = fieldOf(p); if (!f) return null; const held = onIt(p), nums = written(text).filter((w) => !(/^\d+$/.test(w.text) && w.v >= 1400 && w.v <= 2100)).map((w): Written => { const k = scaleOf(w.unit, p.unit); return k === 1 ? w : { ...w, v: w.v / k, dp: k > 1 ? w.dp + 3 : Math.max(0, w.dp - 3), ...(p.unit ? { unit: p.unit } : {}) }; }), R = reckoner(p, held, /\b(?:together|combined|between them|in all|in total|added up)\b/i.test(text));
@@ -44,7 +44,7 @@ const CHANGED = /\b(?:rose|rises?|fell|falls?|grew|grows?|drop(?:ped|s)?|climb(?
 /** The number is part of a name on the graph, or the limit: "from 2019 to 2024", "from 4 mm to 8 mm". */
 const names2 = (p: Copied, w: Written): boolean => p.limit?.v === Math.abs(w.v) || [...p.across.map((a) => a.name), ...p.rows.map((r) => r.name)].some((n) => [...n.matchAll(/\d[\d,]*(?:\.\d+)?/g)].some((m) => Number(m[0].replace(/,/g, "")) === Math.abs(w.v)));
 /** "Six weeks", "20-minute", "3rd": a number that says when or how long, or is part of a name. */
-const SETTING = /^(?:\s*-?\s*(?:years?|months?|weeks?|days?|hours?|hrs?|h|minutes?|mins?|seconds?|secs?|s)\b|-[a-z]|st\b|nd\b|rd\b|th\b)/i;
+export const SETTING = /^(?:\s*-?\s*(?:years?|months?|weeks?|days?|hours?|hrs?|h|minutes?|mins?|seconds?|secs?|s)\b|-[a-z]|st\b|nd\b|rd\b|th\b)/i;
 /** The words before a setting, and before a reading. */
 const AT = /\b(?:at|in|between|over|with|for|under|of|aged?|about|around)\s+(?:about\s+)?$/i, GIVEN = /(?:\b(?:was|were|is|are|reached|hit|averaged|gave|to|by|lost|gained|rose|fell|only|just|about|nearly|near|peaked at|stayed at)\s+|[,;:]\s*)$/i;
 /** The words before a level, and never before a change. */
@@ -52,7 +52,7 @@ const LEVEL = /\b(?:at|was|were|is|are|of|only|just|from|to|reached|hit|averaged
 const KEPT = /\b(?:stay(?:ed|s)?|was|were|is|are|kept|keeps?|remain(?:ed|s)?|reach(?:ed|es)?|went|got|rose|fell|held)\s+(?:just |well )?(?:above|below|over|under|at|around|near|between)\s+$/i, PAID = /\b(?:costs?|earn(?:ed|s)|made|raised|paid|spent|took|sold for|worth|charged)\s+(?:(?:about|only|just|nearly|over|under)\s+)?$/i;
 const TOOK = /\b(?:took|takes|lasted|waited|needed)\s+(?:(?:about|only|just|nearly|over|under|around)\s+)?$/i;
 /** On the scale along the bottom: "each 10 °C" over temperatures. */
-const along = (p: Copied, w: Written, after: string): boolean => { const u = p.acrossUnit, sign = w.unit ?? /^\s?(%|°[CF]?|[A-Za-z/]+)/.exec(after)?.[1]; return !!u && !!sign && normaliseUnit(sign) === normaliseUnit(u); };
+export const along = (p: Copied, w: Written, after: string): boolean => { const u = p.acrossUnit, sign = w.unit ?? /^\s?(%|°[CF]?|[A-Za-z/]+)/.exec(after)?.[1]; return !!u && !!sign && normaliseUnit(sign) === normaliseUnit(u); };
 
 /* ---------------- a rate over what isn't one ---------------- */
 
@@ -69,7 +69,7 @@ function perOf(text: string, held: string, p: Copied, paper?: Paper): string | n
 /* ---------------- numbers the rows give ---------------- */
 
 /** Whether a number in the words is on the graph: drawn or named, or worked out from what is drawn. */
-function reckoner(p: Copied, held: string, sums: boolean): { /** A reading, a share, a total, the limit. */ drawn: (w: Written) => boolean; /** That, or a number in a name. */ level: (w: Written) => boolean; worked: (w: Written, before: string, after: string) => boolean; /** Something on it is that many times something else, more or less. */ times: (n: number) => boolean; /** One row or column holds them both, or one average or total of each column. */ ends: (a: Written, b: Written) => boolean } {
+export function reckoner(p: Copied, held: string, sums: boolean): { /** A reading, a share, a total, the limit. */ drawn: (w: Written) => boolean; /** That, or a number in a name. */ level: (w: Written) => boolean; worked: (w: Written, before: string, after: string) => boolean; /** Something on it is that many times something else, more or less. */ times: (n: number) => boolean; /** One row or column holds them both, or one average or total of each column. */ ends: (a: Written, b: Written) => boolean } {
   const rows = p.rows.map((r) => r.cells.map((c) => (c ? c.v : null))), wide = Math.max(...rows.map((r) => r.length)), cols = Array.from({ length: wide }, (_, j) => rows.map((r) => r[j] ?? null)), names = new Set([...held.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, "")))), mid = (l: number[]) => { const s = [...l].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k]! : (s[k - 1]! + s[k]!) / 2; };
   const real = (l: (number | null)[]) => l.filter((x): x is number => x !== null), all = [...(p.kind === "cloud" ? [] : rows), ...cols].map(real).filter((l) => l.length), level: number[] = [...all.flat()], counts = [p.rows.length, wide], gap: number[] = [], pct: number[] = [], ratio: number[] = []; if (p.limit) level.push(p.limit.v);
   if (p.kind === "shares") for (const [a, b] of rows) if (a !== null && a !== undefined && b) { level.push((100 * a) / b, 100 - (100 * a) / b, b - a); }
@@ -96,7 +96,7 @@ const KINDS = [/^(?:ms|µs|s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|w
 /** A number in a unit that can't be the graph's: 75 mm over strengths in N/mm². */
 function foreign(p: Copied, w: Written): boolean { const mine = p.unit ?? p.tail; if (!w.unit || !mine || p.kind === "shares" || p.kind === "cloud" || w.unit === "%") return false; if (normaliseUnit(w.unit) === normaliseUnit(mine) || squash(mine).toLowerCase().startsWith(w.unit.toLowerCase())) return false; const k = KINDS.find((r) => r.test(w.unit!)); return !(k && k.test(mine)); }
 /** The number says the graph's own unit, or is followed by what the graph counts. */
-function ownUnit(f: Field, w: Written, after: string): boolean {
+export function ownUnit(f: Field, w: Written, after: string): boolean {
   const next = wordsOf(after.slice(0, 30))[0], sign = w.unit ?? /^\s?(%|°[CF]?)/.exec(after)?.[1]; if (sign) return !!f.unit && normaliseUnit(sign) === normaliseUnit(f.unit); if (!next || /^\s*[-,;.:]/.test(after) || !/^\s/.test(after)) return false;
   return f.unit ? normaliseUnit(next.w) === normaliseUnit(f.unit) : /^\s+[a-z]/i.test(after) && !next.small && next.n === undefined && wordsOf(f.p.measure.split(/,|\bper\b|\bin\b|\bby\b/)[0]!).some((x) => !x.small && same(x, next));
 }

@@ -184,6 +184,8 @@ export type Drawn = {
   behind?: Behind;
   /** At most three, in plain words, for the person. */
   questions: string[];
+  /** The one of them the first publish waits for: the title says something that neither the rows nor the write-up bears out. */
+  first?: string;
   /** What failed on the way, in order. For the log and the eval; never on the page. */
   misses: { id: string; what: string }[];
 };
