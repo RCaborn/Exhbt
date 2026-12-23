@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { Component, createContext, useContext, type ErrorInfo, type ReactNode } from "react";
 import { again } from "./again";
 import type { PageEditorProps } from "./context";
+import { notLeaving, watchLeaving } from "./leaving";
 import { flushPending } from "./pending";
 import { StandInPage } from "./StandIn";
 
@@ -56,9 +57,18 @@ function classicAddress(href: string): string {
 class CrashFallback extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   private leaving = false;
+  private unwatch = () => {};
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidMount() {
+    this.unwatch = watchLeaving();
+  }
+
+  componentWillUnmount() {
+    this.unwatch();
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
@@ -71,6 +81,8 @@ class CrashFallback extends Component<{ children: ReactNode }, { failed: boolean
       } catch (e) {
         console.error("Sending the newest changes failed; they are kept in this browser.", e);
       } finally {
+        // Someone already on their way to another page gets that page.
+        await notLeaving();
         window.location.replace(classicAddress(window.location.href));
       }
     })();

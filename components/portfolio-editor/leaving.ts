@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { otherHostUrl } from "@/lib/hosts";
 import { keepUnsaved } from "./keep";
 import { hasPending } from "./pending";
 import { useRuntime, type Going, type Runtime } from "./runtime";
@@ -56,17 +57,18 @@ import { useRuntime, type Going, type Runtime } from "./runtime";
 /**
  * Where a press on this link takes the person in this tab: "away", to another page of this site; "again", to this page,
  * which Next fetches afresh (its path with another query, or the very same address). Null for a change of the hash
- * alone (Next fetches nothing then: its navigate-reducer's onlyHashChange), a new tab or window, a download, or another
- * site, which loads that site (`pagehide` sees to it). Either way a save asked for from now until the navigation is
- * over waits for it, and then goes with the newest words (PortfolioEditor.tsx, startVisit's `underWay`); "again" only
- * while a save is on its way. Nothing is sent at the press (above).
+ * alone (Next fetches nothing then: its navigate-reducer's onlyHashChange), a new tab or window, a download, and
+ * another site or our other host (the logo leads to the front page on www: SiteLink), which is loaded afresh
+ * (`pagehide` sees to it). Either way a save asked for from now until the navigation is over waits for it, and then goes
+ * with the newest words (PortfolioEditor.tsx, startVisit's `underWay`); "again" only while a save is on its way. Nothing
+ * is sent at the press (above).
  */
 function goingTo(a: HTMLAnchorElement, e: MouseEvent): Going | null {
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
   if ((a.target && a.target !== "_self") || a.hasAttribute("download")) return null;
   const here = new URL(window.location.href);
   const to = new URL(a.href, here);
-  if (to.origin !== here.origin) return null;
+  if (to.origin !== here.origin || otherHostUrl(window.location, a.href)) return null;
   if (to.pathname !== here.pathname) return "away";
   return to.hash && to.search === here.search ? null : "again";
 }

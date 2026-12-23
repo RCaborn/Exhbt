@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { buildAhead } from "./helpers";
 import { settle } from "./page-editor";
 
 /*
@@ -73,6 +74,12 @@ async function signedIn(browser: Browser, username: string) {
 const fresh = (tag: string) => `${tag}${Math.random().toString(36).slice(2, 8)}`;
 
 test.describe("the frame", () => {
+  // Built first, so the first test into the app isn't timed on how long a cold server takes to build it.
+  test.beforeAll(async ({ request }) => {
+    test.setTimeout(600_000);
+    await buildAhead(request, ["/what-is-an-exhbt", "/login"]);
+  });
+
   test("the document scrolls, and nothing between the page and the window scrolls on its own", async ({ page }) => {
     await page.goto("/what-is-an-exhbt");
     const before = await page.evaluate(() => window.scrollY);

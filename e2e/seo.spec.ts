@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { demoExhbts } from "../lib/exhbt";
 import { MARKETING_HOST, portfolioHost } from "../lib/hosts";
+import { buildAhead, NO_ONES_ID } from "./helpers";
 import { MARKETING_PAGES, jobTitleFrom, marketingMetadata, marketingSitemapPages, serialiseJsonLd, sitemapXml, type MarketingKey } from "../lib/seo";
 
 /**
@@ -263,6 +264,12 @@ test.describe("portfolio pages", () => {
 });
 
 test.describe("job links", () => {
+  // Built first: the test presses its way through three pages, and a cold server took longer to build them than the test has.
+  test.beforeAll(async ({ request }) => {
+    test.setTimeout(600_000);
+    await buildAhead(request, ["/job-links", "/job-links/new", `/job-links/${NO_ONES_ID}`, "/p/nobody-here/acme"]);
+  });
+
   /** A Max user with a job link on a clean address, made through the app as a person would. */
   async function makeJobLink(page: Page, username: string) {
     await page.goto(`/dev/portfolio?username=${username}&plan=max&count=2`);

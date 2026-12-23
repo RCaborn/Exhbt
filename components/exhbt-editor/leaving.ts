@@ -1,5 +1,6 @@
 /*
- * Whether the person is on their way off this page, for a chunk that fails to load meanwhile (again.ts).
+ * Whether the person is on their way off this page, for a chunk that fails to load meanwhile (again.ts), and for the two
+ * crash fallbacks, which would otherwise take them somewhere else (EditorGate.tsx, PortfolioGate.tsx).
  *
  * Why it is here, as far as it is known. The reading behind it is that Safari stops a page's loads once the person goes
  * somewhere else (Reload, Back, a link out, an address typed) and keeps the old page, still running, until the next one
@@ -28,8 +29,9 @@
  * That change was taken out. The repro is scratchpad/else/tidy-rev2/repro/zz-review-press-while-loading.spec.ts, in
  * the session folder of the 27 Nov 2026 review (not in the repository).
  *
- * It listens for `beforeunload` only while a load is under way (`watchLeaving`), so a page with nothing loading
- * carries no such listener (one can keep a page out of some browsers' back-forward cache).
+ * It listens for `beforeunload` only while something needs to know (`watchLeaving`): a load under way, or an editor on
+ * the page, whose parts load late and can fail at any time. So no other page carries such a listener (one can keep a
+ * page out of some browsers' back-forward cache).
  */
 
 /** The longest a leave counts as one: a page still here a minute after it was left was not left. */
@@ -54,7 +56,16 @@ export function leaving(): boolean {
   return leftAt !== null && performance.now() - leftAt < LEAVE_MS;
 }
 
-/** Listens for the page being left until the function it gives back is called (once a load has settled). */
+/**
+ * Settles at once, or once a leave under way is over. A crash fallback waits for it before it takes the page anywhere.
+ * The kit loads some parts late (a menu's sheet on a phone) and not through again.ts, so one cut off as the person
+ * leaves can fail the editor as its own chunk did (above), and the fallback would then replace the page they asked for.
+ */
+export async function notLeaving(): Promise<void> {
+  while (leaving()) await new Promise((done) => setTimeout(done, 250));
+}
+
+/** Listens for the page being left until the function it gives back is called. */
 export function watchLeaving(): () => void {
   if (typeof window === "undefined") return () => {};
   if (watching++ === 0) window.addEventListener("beforeunload", left);

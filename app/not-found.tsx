@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SiteLink } from "@/components/site/SiteLink";
 import { SiteHeader } from "@/components/site/SiteHeader";
 
 /** The tab's title says where you are (WCAG 2.4.2): with the root template, "Page not found · Exhbt", not the home page's. */
@@ -14,7 +14,7 @@ export default function NotFound() {
         <p className="mt-4 text-graphite">
           The link may be mistyped, or the page may have been removed. If someone sent you this link, ask them for a new one.
         </p>
-        <Link href="/" className="link mt-6 inline-block">Go to the home page</Link>
+        <SiteLink href="/" className="link mt-6 inline-block">Go to the home page</SiteLink>
       </main>
     </>
   );
