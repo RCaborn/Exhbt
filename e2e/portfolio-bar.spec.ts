@@ -4,6 +4,7 @@ import { PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { FULL, fullFixture } from "./fixtures/portfolio-pages";
+import { holdBack } from "./helpers";
 import { atRest, pressInPlace } from "./page-editor";
 import { closePayments, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
 import { HOME, READY, call, countActions, expect, focusedPath, fresh, inWords, openEditor, saveState, setKind, settle, stateNow, test, typeIn, valueAt, waitReady, waitSaved } from "./portfolio-editor";
@@ -410,12 +411,7 @@ test.describe("The first minute", () => {
     expect(cookie?.sameSite).toBe("Lax");
     expect(cookie!.expires - Date.now() / 1000).toBeGreaterThan(360 * 24 * 3600);
     // The next visit, with the editor's chunk held back as a slow connection holds it.
-    let release!: () => void;
-    const held = new Promise<void>((r) => (release = r));
-    await page.route(/PortfolioEditor/, async (route) => {
-      await held;
-      await route.continue();
-    });
+    const release = await holdBack(page, /PortfolioEditor/);
     await page.goto("/portfolio");
     const loading = page.locator('[data-editor="portfolio"][data-loading]');
     await expect(loading.locator(HOME)).toBeVisible();
@@ -423,7 +419,7 @@ test.describe("The first minute", () => {
     await settle(page);
     const top = () => page.locator(HOME).first().evaluate((el) => el.getBoundingClientRect().y + window.scrollY);
     const before = await top();
-    release();
+    await release();
     await waitReady(page);
     await settle(page);
     await expect(page.locator("[data-first-run]")).toHaveCount(0);

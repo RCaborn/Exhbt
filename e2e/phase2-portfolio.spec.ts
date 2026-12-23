@@ -307,7 +307,8 @@ test.describe("Public portfolio", () => {
     await seed(page, "amara-okafor", "premium");
     await page.goto("/p/amara-okafor");
     await expect(page.getByRole("heading", { level: 1, name: "Amara Okafor" })).toBeVisible();
-    await expect(page.getByText("Data analyst, health and public services")).toBeVisible();
+    // Word for word, since the tab's title holds it too, and Next can send the title a moment after the page.
+    await expect(page.getByText("Data analyst, health and public services", { exact: true })).toBeVisible();
     // Rory's layout (decision 0016): the first exhbt in the band, the next as a card, no catalogue numbers.
     await expect(page.locator("[data-section=featured] h2")).toHaveText(GP.title);
     await expect(page.locator("[data-card] h3")).toHaveText([LIBRARY.title]);

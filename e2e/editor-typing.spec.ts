@@ -55,7 +55,7 @@ for (const c of CASES) {
 
     // The editor arrives: the words and the caret are handed over, and nothing moved.
     const at = await box.boundingBox();
-    release();
+    await release();
     await expect(box).toHaveAttribute("data-live", "true");
     await expect(box.locator(".ProseMirror")).toBeFocused();
     expect(await box.boundingBox()).toEqual(at);
@@ -80,7 +80,7 @@ test("typing that has not finished when the editor arrives goes on in the editor
   await page.keyboard.press("ControlOrMeta+End");
   const words = " one two three four five six seven eight nine ten";
   await page.keyboard.type(words.slice(0, 20));
-  release();
+  await release();
   await page.keyboard.type(words.slice(20), { delay: 15 });
   await expect(box).toHaveAttribute("data-live", "true");
   await expect(box.locator(".ProseMirror")).toHaveText(`${before}${words}`);
