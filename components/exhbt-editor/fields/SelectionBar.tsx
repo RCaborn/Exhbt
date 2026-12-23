@@ -176,7 +176,8 @@ export function SelectionBar({ editor, highlight, links, flags, barRef, linking,
   return layer.render(
     <div
       ref={barRef}
-      className="xe-selbar"
+      // Glass over the words (decision 0043); the address field, and why one was refused, take the thicker one.
+      className={`xe-selbar glass-behind glass-pill ${linking ? "glass-panel" : "glass-bar"}`}
       data-edit-only
       data-linking={linking ? "" : undefined}
       // A press on a button never takes the cursor out of the words; the address field takes it as any field does.
@@ -191,7 +192,7 @@ export function SelectionBar({ editor, highlight, links, flags, barRef, linking,
         else toWords();
       }}
     >
-      <Card padding={1} elevation="med">
+      <Card padding={1} variant="transparent">
         {linking ? (
           // A plain row, not a toolbar: a toolbar's arrow keys move along its buttons, and in a text field they move the cursor.
           <div role="group" aria-label="Add a link">

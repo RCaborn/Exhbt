@@ -46,7 +46,7 @@ export function Sheet({ name, title, returnTo, children }: { name: SheetName; ti
         if (!ui.get().sheet && unmoved && back?.isConnected) back.focus();
       }}
     >
-      <div className="xe-sheet-head">
+      <div className="xe-sheet-head glass-bar glass-behind glass-top">
         <h2 id={titleId} className="text-[1.25rem]">
           {title}
         </h2>

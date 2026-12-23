@@ -20,7 +20,7 @@ export const hasPopover = (): boolean => typeof HTMLElement !== "undefined" && "
 
 /** A panel: a popover, or a dialog where there are none. Its class is `xe-fig-pop` (css/figures.css), which the jump to a field looks for (jump.ts). */
 export function Panel({ id, className, panelRef, children }: { id: string; className: string; panelRef: RefObject<HTMLElement | null>; children: ReactNode }) {
-  return hasPopover() ? createElement("div", { ref: panelRef, id, className: `xe-fig-pop ${className}`, popover: "auto" }, children) : createElement("dialog", { ref: panelRef, id, className: `xe-fig-pop ${className}` }, children);
+  return hasPopover() ? createElement("div", { ref: panelRef, id, className: `xe-fig-pop glass-panel ${className}`, popover: "auto" }, children) : createElement("dialog", { ref: panelRef, id, className: `xe-fig-pop glass-panel ${className}` }, children);
 }
 
 /** What its button needs to open it: the popover's own attribute, or a press handled here. */

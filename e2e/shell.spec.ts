@@ -5,7 +5,8 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
  * Astryx's TopNav, its phone menu Astryx's MobileNav. These are the six things Astryx's AppShell could have
  * broken, kept as tests on the frame as built:
  *   1. the document scrolls, and nothing in the frame is a scroll container;
- *   2. the site header scrolls away (decision 0031: only an editor's bar sticks);
+ *   2. on a marketing page the site header stays in view as glass and covers nothing a person is sent to (decision
+ *      0043); in the app it scrolls away (decision 0031: only an editor's bar sticks);
  *   3. on an exhbt's edit page the editor's bar sits at the top of the window after a scroll;
  *   4. one skip link a keyboard can reach, which lands in the one main landmark;
  *   5. a phone gets the logo and the Menu button in the server's HTML, with no laptop row, and the header's box
@@ -14,7 +15,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
  *
  * What the trial of AppShell found (26 Nov 2026), and what components/site/shell.css does about it:
  *   1 held with height="auto". 2 and 3 failed as it came: it pins its header, which then sat over the editor's
- *   bar, so the header is unpinned. 4 failed: it draws a second skip link and its own main region, so its link is
+ *   bar, so the header is unpinned, and marketing pages pin their own (.site-float). 4 failed: it draws a second skip link and its own main region, so its link is
  *   hidden and #main is the first thing in its main. 5 failed with its own phone mode on: it decides phone or
  *   laptop in a script, and a phone gained an "Open navigation" button on hydration, so mobileNav is off and the
  *   header's CSS switches. 6 held: the marketing pages that were static are static.
@@ -42,6 +43,22 @@ async function headerNow(page: Page) {
     };
   });
 }
+
+/** The bar itself: its box, the blur behind it (its glass is on ::before), its own ground, and whether its ends are round. */
+const bar = (page: Page) =>
+  page.locator(".site-nav").evaluate((el) => {
+    const s = getComputedStyle(el);
+    const glass = getComputedStyle(el, "::before");
+    const r = el.getBoundingClientRect();
+    return {
+      box: { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) },
+      blur: glass.content === "none" ? "none" : glass.getPropertyValue("backdrop-filter") || glass.getPropertyValue("-webkit-backdrop-filter") || "none",
+      // How far the glass runs on past the bar's foot, where it is cut off, so words under its edge are soft.
+      past: glass.content === "none" ? 0 : -parseFloat(glass.bottom) - parseFloat(glass.marginBottom),
+      ground: s.backgroundColor,
+      round: parseFloat(s.borderTopLeftRadius) >= r.height / 2,
+    };
+  });
 
 async function signedIn(browser: Browser, username: string) {
   const context = await browser.newContext();
@@ -71,14 +88,77 @@ test.describe("the frame", () => {
     expect(scrollers).toEqual([]);
   });
 
-  test("the site header scrolls away with the page", async ({ page }) => {
-    for (const path of ["/what-is-an-exhbt", "/pricing"]) {
-      await page.goto(path);
-      await page.evaluate(() => window.scrollTo(0, 1500));
-      await expect.poll(() => page.evaluate(() => window.scrollY), path).toBeGreaterThan(200);
-      const bottom = await page.getByRole("banner").evaluate((el) => el.getBoundingClientRect().bottom);
-      expect(bottom, path).toBeLessThanOrEqual(0);
+  test("in the app the site header scrolls away with the page", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await page.goto("/login");
+    // The page is short, so it is given room to scroll.
+    await page.getByRole("main").evaluate((el) => ((el as HTMLElement).style.minHeight = "2000px"));
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+    expect(await page.getByRole("banner").evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
+    expect(await bar(page)).toMatchObject({ blur: "none" });
+  });
+
+  for (const [name, size, box, radius] of [
+    ["a laptop", { width: 1440, height: 900 }, { x: 96, y: 12, width: 1248, height: 60 }, true],
+    ["a small laptop", { width: 1024, height: 768 }, { x: 16, y: 12, width: 992, height: 60 }, true],
+    ["a phone", PHONE, { x: 0, y: 0, width: 390, height: 60 }, false],
+  ] as const)
+    test(`on a marketing page the header stays in view as glass, on ${name}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      for (const path of ["/what-is-an-exhbt", "/pricing"]) {
+        await page.goto(path);
+        await page.evaluate(() => window.scrollTo(0, 700));
+        await expect.poll(() => page.evaluate(() => window.scrollY), path).toBeGreaterThan(200);
+        const b = await bar(page);
+        expect(b.box, path).toEqual(box);
+        expect(b.blur, path).toBe("blur(9px) saturate(1.7)");
+        expect(b.ground, `${path}: nothing of the bar's own over the glass`).toBe("rgba(0, 0, 0, 0)");
+        expect(b.past, path).toBe(27);
+        expect(b.round, path).toBe(radius);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);
+      }
+    });
+
+  test("the header that stays covers neither a heading jumped to nor what a keyboard reaches", async ({ page }) => {
+    for (const size of [{ width: 1440, height: 900 }, PHONE]) {
+      await page.setViewportSize(size);
+      for (const path of ["/#gaps-example", "/universities#contact", "/pricing#premium"]) {
+        await page.goto(path);
+        await expect.poll(() => page.evaluate(() => window.scrollY), path).toBeGreaterThan(200);
+        const foot = (await bar(page)).box;
+        const top = () => page.evaluate(() => document.querySelector(location.hash)!.getBoundingClientRect().top);
+        await expect.poll(top, `${path} at ${size.width}`).toBeGreaterThanOrEqual(foot.y + foot.height);
+        await expect.poll(top, `${path} at ${size.width}`).toBeLessThan(foot.y + foot.height + 60);
+      }
+      // The bar's own controls are always in view, so the focus going to one leaves the page where it is.
+      const before = await page.evaluate(() => window.scrollY);
+      await page.getByRole("banner").getByRole("link", { name: "Log in" }).focus();
+      expect(await page.evaluate(() => window.scrollY), `the bar's own link at ${size.width}`).toBe(before);
+      // Backwards from the foot of the page, where what is reached comes in at the top.
+      await page.goto("/what-is-an-exhbt");
+      await page.getByRole("contentinfo").getByRole("link").last().focus();
+      for (let i = 0; i < 24; i++) {
+        await page.keyboard.press("Shift+Tab");
+        const under = await page.evaluate(() => {
+          const el = document.activeElement!;
+          const nav = document.querySelector(".site-nav")!;
+          // The skip link sits over the bar on purpose.
+          if (el === document.body || nav.contains(el) || el.matches('[href="#main"]')) return null;
+          const r = el.getBoundingClientRect();
+          return r.width > 1 && r.top < nav.getBoundingClientRect().bottom && r.bottom > 0 ? el.textContent : null;
+        });
+        expect(under, `Shift+Tab ${i + 1} at ${size.width}`).toBeNull();
+      }
     }
+  });
+
+  test("in a window too short to give it room, the marketing header scrolls away", async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 420 });
+    await page.goto("/pricing");
+    await page.evaluate(() => window.scrollTo(0, 700));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+    expect(await page.getByRole("banner").evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
   });
 
   test("on an exhbt's edit page the editor's bar sticks to the top and the site header does not", async ({ browser }) => {

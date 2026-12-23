@@ -322,9 +322,9 @@ test.describe("An open rewrite form stays up and takes the press", () => {
 
   /*
    * Outside the compact card, an open form was drawn straight over the page's words, with no ground of its own; and in
-   * the app's ink it could not be read on a dark look's well, in the compact card too. Now the menu and the panel (the
-   * form, "No rewrites left" and the line that says how a rewrite went) are on the compact card's ground, the look's
-   * well, in the look's own words (css/draft-tools.css).
+   * the app's ink it could not be read on a dark look's well, in the compact card too. Now the panel (the form, "No
+   * rewrites left" and the line that says how a rewrite went) is on the compact card's ground, the look's well, and the
+   * menu is glass in the look's card colour (decision 0043), both in the look's own words (css/draft-tools.css).
    */
   test.describe("An open menu or rewrite form has a ground of its own, in every place and every look", () => {
     const PLACES = ["above", "edge", "side", "rcol", "compact"] as const;
@@ -345,10 +345,11 @@ test.describe("An open rewrite form stays up and takes the press", () => {
     }
 
     /**
-     * What is wrong with the ground under the open menu or panel of a block's "More actions", or nothing. Its ground (the first
-     * opaque ground under it) is the compact card's, the look's well; and every word in it, and the note field's placeholder,
-     * lies inside an opaque ground that belongs to its toolbar (its own card, the compact card, or a button or field of its
-     * own), drawn at full strength, at 4.5:1 or more against that ground.
+     * What is wrong with the ground under the open menu or panel of a block's "More actions", or nothing. The panel's ground
+     * (the first ground under it) is the compact card's, the look's well, and solid. The menu's is its own glass: the look's
+     * card at 92% or more over a blur. Every word in either, and the note field's placeholder, lies inside a ground that
+     * belongs to its toolbar (its own card, the compact card, or a button or field of its own), drawn at full strength, at
+     * 4.5:1 or more against that ground; on the menu's glass, whether the page under it is black or white.
      */
     const groundProblems = (page: Page, block: string, part: "menu" | "panel") =>
       page.getByTestId(`tools-${block}`).evaluate((root, part) => {
@@ -384,17 +385,26 @@ test.describe("An open rewrite form stays up and takes the press", () => {
           probe.remove();
           return c;
         })();
+        const over = (c: { r: number; g: number; b: number; a: number }, under: number) => ({ r: c.r * c.a + under * (1 - c.a), g: c.g * c.a + under * (1 - c.a), b: c.b * c.a + under * (1 - c.a) });
         const problems: string[] = [];
         const own = groundOf(scope);
-        if (!own || getComputedStyle(own.e).backgroundColor !== well) problems.push(`its ground is ${own ? `${getComputedStyle(own.e).backgroundColor} (${name(own.e)})` : "nothing"}, not the compact card's ${well}`);
+        if (part === "menu") {
+          const s = getComputedStyle(scope);
+          const blur = s.getPropertyValue("backdrop-filter") || s.getPropertyValue("-webkit-backdrop-filter");
+          const card = parse(getComputedStyle(root.closest("[data-look]")!).getPropertyValue("--pf-card").trim().replace(/^#(..)(..)(..)$/, (_, r, g, b) => `rgb(${parseInt(r, 16)}, ${parseInt(g, 16)}, ${parseInt(b, 16)})`));
+          const c = parse(s.backgroundColor);
+          if (blur !== "blur(9px) saturate(1.7)") problems.push(`it is not glass (${blur})`);
+          if (c.a < 0.92 || (["r", "g", "b"] as const).some((k) => Math.abs(c[k] - card[k]) > 1)) problems.push(`its glass is ${s.backgroundColor}, not the look's card ${JSON.stringify(card)} at 92%`);
+        } else if (!own || getComputedStyle(own.e).backgroundColor !== well) problems.push(`its ground is ${own ? `${getComputedStyle(own.e).backgroundColor} (${name(own.e)})` : "nothing"}, not the compact card's ${well}`);
         const check = (el: Element, what: string, colour: string) => {
           const g = groundOf(el);
           if (!g || !bar.contains(g.e)) return problems.push(`${what} is drawn straight over ${g ? name(g.e) : "nothing"}, not on a ground of its own`);
-          if (g.c.a < 1) return problems.push(`${what} is on a see-through ground (${name(g.e)})`);
+          const glass = part === "menu" && g.e === scope;
+          if (g.c.a < 1 && !glass) return problems.push(`${what} is on a see-through ground (${name(g.e)})`);
           const [r, o] = [el.getBoundingClientRect(), g.e.getBoundingClientRect()];
           if (r.left < o.left - 1 || r.right > o.right + 1 || r.top < o.top - 1 || r.bottom > o.bottom + 1) return problems.push(`${what} runs out of its ground (${name(g.e)})`);
           for (let e: Element | null = el; e; e = e.parentElement) if (getComputedStyle(e).opacity !== "1") return problems.push(`${what} is faded at ${name(e)}`);
-          const c = ratio(colour, g.c);
+          const c = Math.min(...(glass ? [over(g.c, 0), over(g.c, 255)] : [g.c]).map((ground) => ratio(colour, ground)));
           if (c < 4.5) problems.push(`${what} is ${c.toFixed(2)}:1 on ${name(g.e)}`);
         };
         for (const el of scope.querySelectorAll("*")) {

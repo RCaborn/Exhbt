@@ -3,7 +3,7 @@ import { expect, test, type Page } from "./editor-test";
 import { validateForPublish, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { FORMAT_RULES, FORMATS, OFFERED_FORMATS } from "../lib/exhbt/formats";
 import { openBankingDoc } from "../lib/exhbt/sample";
-import { canon, docNow, field, focusedPath, freshName, offered, openDoc, openNew, pageOrder, READY, typeIn, undoLabel, waitReady, waitSaved } from "./page-editor";
+import { BLUR, canon, docNow, field, focusedPath, frame, freshName, glassOf, offered, openDoc, openNew, openTiming, pageOrder, READY, settle, typeIn, undoLabel, waitReady, waitSaved } from "./page-editor";
 import { closePayments } from "./payments-closed";
 
 /*
@@ -466,6 +466,114 @@ test.describe("the top bar", () => {
     await expect(bar(page).getByRole("button", { name: "1 number to check" })).toBeVisible();
     await openMenu(page);
     for (const name of [/^Layout:/, /^Undo/, "See as a visitor", "Card and link details"]) await expect(bar(page).getByRole("button", { name })).toBeVisible();
+  });
+});
+
+test.describe("glass on what floats (decision 0043)", () => {
+  test("the bar is glass with the page under it, its panels are glass of their own over the page, and the red count lies on white", async ({ page }) => {
+    await openTiming(page, "case-study", { full: true });
+    expect(await glassOf(bar(page), "::before")).toMatchObject({ blur: BLUR, ground: "rgba(255, 255, 255, 0.74)" });
+    // The glass is behind the bar, not round its panels: inside it, they could not see the page.
+    expect(await glassOf(bar(page))).toMatchObject({ blur: "none", share: 0 });
+    // Its main button is a tint in the glass, never glass on glass.
+    expect(await glassOf(bar(page).locator(".xe-publish"))).toMatchObject({ blur: "none", ground: "rgba(79, 233, 180, 0.55)" });
+    for (const name of [/^Layout:/, /^Menu$/]) {
+      await bar(page).getByRole("button", { name }).click();
+      const panel = bar(page).locator(".xe-pop-panel").filter({ visible: true });
+      await expect(panel).toHaveCount(1);
+      expect(await glassOf(panel), String(name)).toMatchObject({ blur: BLUR, ground: "rgba(255, 255, 255, 0.92)" });
+      // Clear of the bar, so none of it lies on the bar's glass.
+      expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual((await bar(page).boundingBox())!.y + (await bar(page).boundingBox())!.height);
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+    }
+    await typeIn(page, "gap", words(220));
+    const count = bar(page).locator("[data-word-bar][data-over] .text-error");
+    await expect(count).toBeVisible();
+    expect((await glassOf(count)).ground).toBe("rgb(255, 255, 255)");
+  });
+
+  for (const look of ["exhbt", "night"])
+    test(`in the ${look} look a section's tools, a graph's button and the + menu are glass in the look's card colour; a tool's name shows on ink`, async ({ page }) => {
+      await openTiming(page, "gallery", { full: true, look });
+      await settle(page);
+      const night = look === "night";
+      const words = night ? "rgb(255, 255, 255)" : "rgb(14, 15, 18)";
+      // The look's card as the computed colour's three parts, 0 to 1.
+      const card = (night ? [23, 25, 29] : [255, 255, 255]).map((v) => v / 255);
+      const inTheCard = (ground: string, what: string) => (ground.match(/[\d.]+/g) ?? []).slice(0, 3).forEach((v, i) => expect(Number(v), `${what}: ${ground}`).toBeCloseTo(card[i]!, 1));
+      const id = (await docNow(page)).sections.find((s) => s.kind === "image")!.id;
+      const grip = frame(page, id).locator("[data-grip]");
+      await frame(page, id).evaluate((el) => window.scrollBy({ top: el.getBoundingClientRect().top - 200, behavior: "instant" }));
+      await frame(page, id).hover();
+      // One pill holds them all, and each tool is bare in it.
+      const tool = await glassOf(frame(page, id).locator("> .xe-tools"), "::before");
+      expect(tool).toMatchObject({ blur: BLUR, share: 0.68, words });
+      inTheCard(tool.ground, "the tools");
+      expect(await frame(page, id).locator("> .xe-tools > button").evaluateAll((els) => els.filter((e) => !e.matches(":hover")).map((e) => getComputedStyle(e).backgroundColor).filter((c) => c !== "rgba(0, 0, 0, 0)"))).toEqual([]);
+      // The app's white bar and its menu are nearly solid over a dark look, or they would come out grey.
+      expect((await glassOf(bar(page), "::before")).ground).toBe(night ? "rgba(255, 255, 255, 0.96)" : "rgba(255, 255, 255, 0.74)");
+      await grip.hover();
+      const tip = await grip.evaluate((el) => {
+        const s = getComputedStyle(el, "::after");
+        return [s.content, s.backgroundColor, s.color];
+      });
+      expect(tip).toEqual([JSON.stringify(await grip.getAttribute("data-tip")), "rgb(14, 15, 18)", "rgb(255, 255, 255)"]);
+
+      await page.locator(`${READY} #add-section`).click();
+      const menu = page.locator(`${READY} [data-xe-menu]`);
+      await expect(menu).toBeVisible();
+      const drawn = await glassOf(menu);
+      expect(drawn).toMatchObject({ blur: BLUR, share: 0.92 });
+      inTheCard(drawn.ground, "the + menu");
+    });
+
+  test("a keyboard going back up the page never lands behind the bar", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openTiming(page, "gallery", { full: true });
+    await settle(page);
+    await page.locator(`${READY} #add-section`).focus();
+    let reached = 0;
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const at = await page.evaluate(() => {
+        const el = document.activeElement!;
+        const top = document.querySelector("[data-topbar]")!;
+        if (el === document.body || top.contains(el) || el.closest(".site-nav")) return null;
+        const r = el.getBoundingClientRect();
+        return { what: el.getAttribute("aria-label") ?? el.textContent, under: r.width > 1 && r.bottom > 0 && r.top < top.getBoundingClientRect().bottom };
+      });
+      if (at) reached++;
+      expect(at?.under ?? false, `Shift+Tab ${i + 1}: ${at?.what}`).toBe(false);
+    }
+    expect(reached).toBeGreaterThan(20);
+    // The bar's own controls are always in view, so a press on one leaves the page where it is, there and back.
+    await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
+    await openMenu(page);
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => window.scrollY)).toBe(700);
+  });
+
+  test("a graph's button is glass on the page and solid once it has gone under the bar; a wrong Web address is solid in either place", async ({ page }) => {
+    await openTiming(page, "case-study", { full: true });
+    await settle(page);
+    const doc = await docNow(page);
+    const chip = frame(page, doc.sections.find((s) => s.kind === "graph")!.id).locator(".xe-fig-chip");
+    const topAt = (top: number) => chip.evaluate((el, top) => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: "instant" }), top);
+    await topAt(300);
+    await expect.poll(async () => (await glassOf(chip)).blur).toBe(BLUR);
+    for (const top of [40, 4]) {
+      await topAt(top);
+      await expect.poll(async () => (await glassOf(chip)).blur, `at ${top}px`).toBe("none");
+      expect((await glassOf(chip)).share, `at ${top}px`).toBe(1);
+      await topAt(300);
+      await expect.poll(async () => (await glassOf(chip)).blur, "back on the page").toBe(BLUR);
+    }
+    const n = doc.sections.findIndex((s) => s.kind === "link");
+    await page.evaluate((i) => window.__exhbtEditor!.setAt(`sections.${i}.href`, "http://example.com"), n);
+    const wrong = frame(page, doc.sections[n]!.id).locator(".xe-fig-chip");
+    await expect(wrong).toHaveAttribute("data-missing", "");
+    expect(await glassOf(wrong)).toMatchObject({ blur: "none", share: 1 });
   });
 });
 

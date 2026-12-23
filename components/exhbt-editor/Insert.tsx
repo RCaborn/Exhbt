@@ -123,7 +123,7 @@ export function Insert({ at, end }: InsertSlot) {
         </button>
       </span>
       {open && (
-        <div id={menuId} role="group" aria-label={name} className="xe-plus-menu" data-xe-menu>
+        <div id={menuId} role="group" aria-label={name} className="xe-plus-menu glass-panel glass-look" data-xe-menu>
           {open.full && <p className="xe-plus-full">{open.full}</p>}
           <p className="xe-plus-note" data-testid="words-left" data-over={open.words.over || undefined}>
             {open.words.text}
