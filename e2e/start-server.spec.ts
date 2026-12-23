@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, request as playwrightRequest, test, type APIRequestContext } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
-import { NOT_FREE } from "../lib/hosts";
 import { canClaimUsername, FREE_KEEPS_ONE } from "../lib/plan-rules";
 import { StartEventSchema } from "../lib/start-events";
 import type { LinkChecked, StartDraft, StartState } from "../lib/start-types";
@@ -132,23 +131,6 @@ test.describe("one link on Free", () => {
     expect(await claim(other, "google")).toMatchObject({ why: "taken" });
   });
 
-  test("somebody on Free can't tell a name that is held from one we keep back, and can't ask for ever", async ({ baseURL }) => {
-    const held = unique("held");
-    expect(await claim(await someone(baseURL!, { as: held }), held)).toMatchObject({ saved: true });
-    const me = await someone(baseURL!, { as: unique("nosy") });
-    const words = async (name: string) => [(await claim(me, name)).error, ((await (await me.get(`/api/username/check?name=${name}`)).json()) as { reason?: string }).reason];
-    for (const name of [held, "admin", "google"]) expect(await words(name), name).toEqual([NOT_FREE, NOT_FREE]);
-    // A wrong shape is said plainly: it gives nothing away.
-    expect((await words("a_b"))[0]).toContain("letters");
-    let said: { why?: string } = {};
-    for (let i = 0; i < 12 && said.why !== "limit"; i++) said = await claim(me, held);
-    expect(said.why).toBe("limit");
-    // Another person on the same day isn't held by it, and somebody paying is told which it is, as before.
-    const paid = await someone(baseURL!, { as: unique("paid"), plan: "premium" });
-    expect((await claim(paid, "admin")).error).toContain("reserved");
-    expect((await claim(paid, held)).error).toContain("taken");
-  });
-
   test("two tabs asking for two names end with one", async ({ baseURL }) => {
     const as = unique("tabs");
     const me = await someone(baseURL!, { as });
@@ -242,12 +224,10 @@ test.describe("what the server says about an account", () => {
 
   test("the emailed link comes back to the start, and an address that isn't one is refused", async ({ baseURL }) => {
     const me = await someone(baseURL!);
-    const build = crypto.randomUUID();
-    const ask = async (email: string, id = build) => (await me.post("/dev/start", { data: { email, build: id } })).json();
+    const ask = async (email: string) => (await me.post("/dev/start", { data: { email } })).json();
     const sent = (await ask(`${unique("mail")}@example.com`)) as { ok: boolean; devLink?: string };
     expect(sent.ok).toBe(true);
-    expect(new URL(sent.devLink!, "http://localhost").searchParams.get("next")).toBe(`/build?step=make&for=${build}`);
-    expect(await ask(`${unique("mail")}@example.com`, "no&next=//elsewhere")).toMatchObject({ ok: false });
+    expect(new URL(sent.devLink!, "http://localhost").searchParams.get("next")).toBe("/build?step=make");
     expect(await ask("not an address")).toMatchObject({ ok: false });
   });
 });
@@ -260,7 +240,7 @@ test.describe("a draft with a buildId", () => {
     const first = await draft(me, { buildId });
     expect(first.status()).toBe(200);
     const made = (await first.json()) as StartDraft;
-    expect(Object.keys(made).sort()).toEqual(["format", "formatReason", "home", "id", "numbers", "unverified", "work"]);
+    expect(Object.keys(made).sort()).toEqual(["format", "formatReason", "home", "id", "numbers", "unverified"]);
     expect(made.home).toMatchObject({ id: made.id, checked: false });
     expect(made.numbers.flagged).toBe(made.unverified.length);
     expect(made.numbers.found).toBeGreaterThanOrEqual(made.numbers.flagged);

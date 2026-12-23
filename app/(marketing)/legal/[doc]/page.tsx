@@ -452,8 +452,7 @@ const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
           <p>
             The page where you start your exhbt keeps your answers and the files you chose in this browser for up to{" "}
             {KEPT_DAYS} days, until you finish, clear them or log out. After {KEPT_DAYS} days we remove them the next time
-            this browser opens that page. It also keeps a note that somebody is signed in, with no name in it, until you
-            log out.
+            this browser opens that page.
           </p>
         )}
         <h2>Statistics</h2>

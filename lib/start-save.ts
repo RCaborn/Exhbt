@@ -1,14 +1,13 @@
 import { z } from "zod/v4";
 import { AimSchema, fitAim } from "./aim";
-import { isSeen } from "./link-suggest";
 import { layoutFromSections, LineSchema, sectionsOf, withAim, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
 import { ProfileDraftSchema } from "./portfolio-profile";
 
-/** What the start's answers put on an account. Pure: app/(start)/build/server.ts reads and writes, and e2e/start-save.spec.ts tests this. */
+/** What the start's answers put on an account. Pure: app/(start)/build/actions.ts reads and writes, and e2e/start-save.spec.ts tests this. */
 
 /** The answers as sent. A roadmap's job can be longer than an aim holds, so it is cut between words, never refused. */
 export const StartAnswersSchema = z.object({
-  name: ProfileDraftSchema.shape.name.refine((n) => !n || isSeen(n), "Type your name to carry on.").optional(),
+  name: ProfileDraftSchema.shape.name.optional(),
   aim: z.string().max(1000).transform(fitAim).pipe(AimSchema).optional(),
   /** One line, as it will read under Education: "BSc Physics, Leeds, 2027". */
   studyLine: LineSchema.optional(),

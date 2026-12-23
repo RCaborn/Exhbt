@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe start editor1"
+run-name: "probe start editorbase"
 on:
   workflow_dispatch:
 concurrency:
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --repeat-each=6 e2e/portfolio-editor.spec.ts:183 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --repeat-each=3 e2e/portfolio-editor.spec.ts:183 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000

@@ -79,23 +79,16 @@ export function drawFor(held: Held, key: string, file: File): void {
   if (isOfficeFile(file)) held.office.set(key, readOffice(file));
 }
 
-/**
- * Stores a file under the person's account and returns its id. Throws a DocError to show, with the server's `status` on
- * it when the server refused the file. Signed in only. `signal` gives up on it, and then the record made for it goes.
- */
-export async function storeFile(file: File, signal?: AbortSignal): Promise<string> {
+/** Stores a file under the person's account and returns its id. Throws a DocError to show. Signed in only. */
+export async function storeFile(file: File): Promise<string> {
   const res = await fetch("/api/files/upload-url", {
     method: "POST",
-    signal,
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ name: file.name, mime: file.type, bytes: file.size, kind: isImage(file) ? "image" : "source" }),
   });
   const data = (await res.json().catch(() => ({}))) as { fileId?: string; uploadUrl?: string; headers?: Record<string, string>; error?: string };
-  if (!res.ok || !data.fileId || !data.uploadUrl) throw Object.assign(new DocError(data.error ?? "We couldn't upload that file."), { status: res.status });
-  const put = await fetch(data.uploadUrl, { method: "PUT", headers: data.headers, body: file, signal }).catch((e) => {
-    if (signal) void fetch(`/api/files/${data.fileId}`, { method: "DELETE" }).catch(() => undefined);
-    throw e;
-  });
+  if (!res.ok || !data.fileId || !data.uploadUrl) throw new DocError(data.error ?? "We couldn't upload that file.");
+  const put = await fetch(data.uploadUrl, { method: "PUT", headers: data.headers, body: file });
   if (!put.ok) {
     await fetch(`/api/files/${data.fileId}`, { method: "DELETE" }).catch(() => undefined);
     throw new DocError("The upload didn't finish. Remove the file and try again.");

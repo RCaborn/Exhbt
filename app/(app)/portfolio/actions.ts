@@ -9,7 +9,9 @@ import { SITUATIONS } from "@/lib/ai/schemas";
 import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { ENTITLEMENTS, type Plan } from "@/lib/entitlements";
-import { canUseTheme, customisableExhbts, getPlan } from "@/lib/plan";
+import { countFromConnection, giveBack } from "@/lib/connection-limit";
+import { usernameClaimProblem } from "@/lib/hosts";
+import { canClaimUsername, canUseTheme, customisableExhbts, FREE_KEEPS_ONE, getPlan } from "@/lib/plan";
 import { CustomiseSchema, MAX_REQUEST_CHARS } from "@/lib/portfolio-customise";
 import { EXTRA_SECTIONS, layoutFromSections, sectionsOf, withAim } from "@/lib/portfolio-layout";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
@@ -19,7 +21,6 @@ import { startOpen } from "@/lib/start-switch-server";
 import { getStore } from "@/lib/store";
 import { recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
 import { deleteFile } from "@/lib/uploads";
-import { claimUsername } from "./claim-username";
 
 /**
  * The portfolio builder's server side (decision 0016). The page shows the rules; every one is
@@ -31,6 +32,8 @@ import { claimUsername } from "./claim-username";
 const SIGNED_OUT = LOGGED_OUT_SAVE;
 const OFF = "This isn't available yet.";
 
+/** Username claims (changes included) a person can make in an hour. */
+const USERNAME_CLAIMS_PER_HOUR = 5;
 /** "Suggest an intro" requests a person can make in a day. */
 const INTRO_SUGGESTIONS_PER_DAY = 10;
 
@@ -47,9 +50,53 @@ function revalidate() {
  */
 export type UsernameState = { name?: string; error?: string; saved?: boolean; upgradeTo?: Plan; why?: "taken" | "limit" | "has-one" } | undefined;
 
-/** Claims or changes the username (./claim-username.ts). */
+/**
+ * Claims or changes the username, on a paid plan, and on Free a first one while the start is open
+ * (canClaimUsername). The old one redirects for 30 days (the store keeps it). A username someone already
+ * has stays theirs on any plan.
+ */
 export async function claimUsernameAction(_prev: UsernameState, form: FormData): Promise<UsernameState> {
-  return claimUsername(form.get("username"));
+  if (!isPhase2Enabled()) return { error: OFF };
+  const user = await getCurrentUser();
+  if (!user) return { error: SIGNED_OUT };
+
+  const name = String(form.get("username") ?? "").trim().toLowerCase();
+  const store = getStore();
+  const current = (await store.getPortfolioProfile(user.id)).username;
+  if (current === name) return { name, saved: true };
+
+  const [plan, start] = [await getPlan(user.id), await startOpen()];
+  const why = (w: NonNullable<UsernameState>["why"]) => (start ? { why: w } : {});
+  const verdict = canClaimUsername(plan, current, start);
+  if (!verdict.ok) return { name, error: verdict.reason, upgradeTo: verdict.upgradeTo, ...why("has-one") };
+
+  const problem = usernameClaimProblem(name);
+  if (problem) return { name, error: problem, ...why("taken") };
+
+  // Rate limit: the user id stands in for the ipHash the event counter matches on.
+  if ((await store.countRecentEvents("username_claimed", user.id, 1)) >= USERNAME_CLAIMS_PER_HOUR) {
+    return { name, error: "You've changed your username several times in the last hour. Try again later.", ...why("limit") };
+  }
+  const claimed = ENTITLEMENTS[plan].publicPortfolio ? await store.claimUsername(user.id, name) : await claimOnFree(user.id, name);
+  if (claimed === "limit") return { name, error: "That's today's limit for new links from this connection. Try again tomorrow.", ...why("limit") };
+  if (claimed === "has-one") return { name, error: FREE_KEEPS_ONE, upgradeTo: "premium", ...why("has-one") };
+  if (claimed === "taken") return { name, error: "That name is taken. Try another.", ...why("taken") };
+  await store.logEvent("username_claimed", user.id, { ipHash: user.id, changed: Boolean(current) });
+  revalidate();
+  return { name, saved: true };
+}
+
+/**
+ * A first name on Free. Accounts are cheap to make, so the names one connection may take in a day are counted
+ * (lib/connection-limit.ts), before the claim, so that claims sent together can't pass the limit. One that got no name
+ * is given back.
+ */
+async function claimOnFree(userId: string, name: string): Promise<"ok" | "taken" | "has-one" | "limit"> {
+  const counted = await countFromConnection("username_claimed");
+  if (!counted) return "limit";
+  const claimed = await getStore().claimFirstUsername(userId, name);
+  if (claimed !== "ok") await giveBack("username_claimed", counted);
+  return claimed;
 }
 
 /* ---------- the photo ---------- */

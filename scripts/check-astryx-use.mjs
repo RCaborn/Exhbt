@@ -42,8 +42,6 @@ const BASELINE = {
   "components/editor": 30,
   "components/home": 2,
   "components/roadmap": 1,
-  // The file, folder and photo pickers of the start (decision 0045): never drawn, opened by an Astryx Button.
-  "components/start": 3,
   "components/team": 2,
   "components/waitlist": 2,
 };

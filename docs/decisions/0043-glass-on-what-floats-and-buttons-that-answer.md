@@ -42,12 +42,6 @@ Three choices the brief left open:
 
 `scripts/check-glass.mjs` keeps the blur in one place and the strengths at or over these. `scripts/check-tokens.mjs` works out the contrast, for every look.
 
-## A second recipe, for the start alone
-
-23 Dec 2026. The start's sheet floats over a page made of fine dots (decision 0045). At this recipe's blur they went grey, so the sheet and the chips over that page have their own, `glass-fine`: a 5 pixel blur at twice the colour, white from 68% at the top to 48% at the foot, a rim, a line of light and a line of shade. Where there is a lot to read it is 92% to 86% (`data-glass="thick"`), and on the finished page it is solid. It turns solid where the first recipe does.
-
-The worst case is worked out at its thinnest, 48%, over solid jade: ink 8.4:1, graphite 4.6:1. `check:glass` knows it by name, holds its numbers and refuses it anywhere but `components/start/`. A third blur still fails.
-
 ## The public pages
 
 - **The top bar stays in view.** Drawn both ways over Home's hero, the pill looked better than the full-width bar: the page passes on every side of it, so it reads as floating. The full-width bar read as a white band across the headline. Under 64rem the bar runs edge to edge.

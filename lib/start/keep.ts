@@ -6,8 +6,7 @@ import { getKept, takeOutFiles } from "./keep-files";
  *
  *  - Kept for 7 days from the last change, then taken out the next time /build is opened, or any page that calls
  *    `forgetStaleStart`.
- *  - It records the account once there is one, and someone else signing in takes it out. One written before anybody
- *    signed in is given to nobody by itself: `ours` says so, and the start asks whose it is (openStart, ./state.ts).
+ *  - It records the account once there is one, and someone else signing in takes it out.
  *  - Every write carries a time and a tab. A tab never writes over a newer copy, or brings back one that was cleared:
  *    it is told which, and stops.
  *  - What is written is only what `clean` lets through (cleanStart, ./state.ts), so an email address never is.
@@ -22,8 +21,6 @@ const VERSION = 1;
 const HERE_KEY = "exhbt-build-here";
 const LOCK = "exhbt-build";
 const LEASE_KEY = "exhbt-build-lease";
-/** There while somebody is signed in on a page of the start. Logging out takes it with every "exhbt-" key, and the tabs still open hear it go. */
-const IN_KEY = "exhbt-build-in";
 
 type Copy = { v: typeof VERSION; at: number; tab: string; owner: string | null; state: unknown };
 
@@ -79,22 +76,17 @@ export type Wrote = "kept" | "moved" | "cleared" | "failed";
 export type Keep<S> = {
   /** The answers kept, or null. A copy that is old, damaged, or another account's is taken out. */
   read: () => S | null;
-  /** Whether the copy says it is this account's. False for one written before anybody had signed in. */
-  ours: () => boolean;
   /** After "moved" or "cleared" this tab writes nothing more until `takeOver`, or `read` to begin again. */
   write: (state: S) => Wrote;
   /** "Use this tab": the newest answers, with this tab the one that writes from now on. */
   takeOver: () => S | null;
   /** Start again, or finished: the answers and the files go, here and in every tab. */
   clear: () => void;
-  /** Tells this tab when another one carries on, clears the copy, or logs out. Returns how to stop. */
-  watch: (on: { moved: () => void; cleared: () => void; out: () => void }) => () => void;
+  /** Tells this tab when another one carries on, or clears the copy. Returns how to stop. */
+  watch: (on: { moved: () => void; cleared: () => void }) => () => void;
   /** Whether the answers and every one of these files would survive leaving the page, as a trip to Google needs. */
   holds: (fileIds: string[]) => Promise<boolean>;
 };
-
-/** The same answers are written again after this long, so that a copy still in use doesn't grow old. */
-const FRESH_MS = 3_600_000;
 
 /** `owner`: the signed-in account's id, or null. */
 export function openKeep<S>(clean: (raw: unknown) => S | null, owner: string | null): Keep<S> {
@@ -105,11 +97,11 @@ export function openKeep<S>(clean: (raw: unknown) => S | null, owner: string | n
   let behind = false;
   let stopped: "moved" | "cleared" | null = null;
 
-  const put = (state: S, was: Copy | null, whose = owner ?? was?.owner ?? null): Wrote => {
+  const put = (state: S, was: Copy | null): Wrote => {
     // Always later than the copy before it, whatever the clock does, so "newer" can be trusted.
     const at = Math.max(Date.now(), (was?.at ?? 0) + 1);
     try {
-      window.localStorage.setItem(KEEP_KEY, JSON.stringify({ v: VERSION, at, tab, owner: whose, state: clean(state) } satisfies Copy));
+      window.localStorage.setItem(KEEP_KEY, JSON.stringify({ v: VERSION, at, tab, owner: owner ?? was?.owner ?? null, state: clean(state) } satisfies Copy));
     } catch {
       behind = true;
       return "failed";
@@ -121,11 +113,6 @@ export function openKeep<S>(clean: (raw: unknown) => S | null, owner: string | n
 
   const read = (): S | null => {
     stopped = null;
-    try {
-      if (owner) window.localStorage.setItem(IN_KEY, "1");
-    } catch {
-      // Storage blocked: the build asks the server who is signed in.
-    }
     const c = stored();
     const state = c && !stale(c) && !(c.owner && owner && c.owner !== owner) ? clean(c.state) : null;
     if (c && state) {
@@ -140,7 +127,6 @@ export function openKeep<S>(clean: (raw: unknown) => S | null, owner: string | n
 
   return {
     read,
-    ours: () => owner !== null && stored()?.owner === owner,
     write(state) {
       if (stopped) return stopped;
       const c = stored();
@@ -154,18 +140,11 @@ export function openKeep<S>(clean: (raw: unknown) => S | null, owner: string | n
         }
         return (stopped = "cleared");
       }
-      // The answers it already holds: a tab that was only opened, or is waiting on another one's build, hasn't carried on.
-      if (c && Date.now() - c.at < FRESH_MS && c.owner === (owner ?? c.owner) && JSON.stringify(c.state) === JSON.stringify(clean(state))) {
-        behind = false;
-        mine = c.at;
-        return "kept";
-      }
       return put(state, c);
     },
     takeOver() {
       const state = read();
-      const was = stored();
-      if (state) put(state, was, was?.owner ?? null);
+      if (state) put(state, stored());
       return state;
     },
     clear() {
@@ -173,10 +152,9 @@ export function openKeep<S>(clean: (raw: unknown) => S | null, owner: string | n
       mine = 0;
       clearAll();
     },
-    watch({ moved, cleared, out }) {
+    watch({ moved, cleared }) {
       const heard = (e: StorageEvent) => {
         // `key` is null when the whole of storage is cleared.
-        if (owner && (e.key === IN_KEY ? e.newValue === null : e.key === null)) return out();
         if (e.key !== KEEP_KEY && e.key !== null) return;
         const c = stored();
         if (!c) {

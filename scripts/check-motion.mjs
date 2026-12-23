@@ -170,30 +170,6 @@ const BASELINE = {
 
   // Waiting, and only while the wait lasts: the waiting bar, a spinner on a busy button, the placeholder blocks.
   "app/(app)/exhbts/new/DraftForm.tsx": { "motion-safe:animate-spin": 1 },
-  // The start at /build (decision 0045). Every move answers a press or a key, ends within 600ms, and is asked of
-  // `moves` or `still` first, which say no to someone who wants less motion; the stylesheet stops with the page's guard.
-  // The sheet takes its new height, or travels to its new place, when the screen on it changes (Sheet.tsx). The page
-  // moves down for the address, the file folds up beside the lock and opens again, and the page scrolls to the frame a
-  // question is about (Page.tsx). The dots fade in where they gather in a frame, and out as they fly into the graph
-  // (field.ts); their flights are drawn a frame at a time. In start.css: Back and Close give under a press and Back's
-  // arrow leans, the bar fills, a chip gives under a press and its light follows the pointer, and a chosen chip's tick is drawn.
-  "components/start/Sheet.tsx": { ".animate()": 2 },
-  "components/start/Page.tsx": { ".animate()": 2, "smooth scrolling": 1 },
-  "components/start/field.ts": { ".animate()": 2 },
-  // The address flies from the sheet to the page as "Make it mine" is pressed (Address.tsx), and its tick and the one
-  // beside "Nobody has it yet" are drawn (link.css).
-  "components/start/Address.tsx": { ".animate()": 1 },
-  "components/start/link.css": { animation: 1 },
-  // Their work (work.css, Pieces.tsx). A piece falls onto its wire when a file has been read, a line runs under a file
-  // while it is read, and the file gives up its place to the sheet as the build begins. While they wait for the draft: the
-  // spinner turns, the bar fills, each finished line's tick pops, the numbers in their file are marked on its own page as
-  // the view goes to each, the page folds into the corner of the graph, and the graph comes in and swings once.
-  "components/start/Pieces.tsx": { ".animate()": 1 },
-  "components/start/work.css": {
-    animation: 6, "animation-timing-function": 3, transition: 4,
-    "@keyframes start-read": 1, "@keyframes start-hang": 1, "@keyframes start-settle": 1, "@keyframes start-found": 1, "@keyframes start-spin": 1, "@keyframes start-pop": 1,
-  },
-  "components/start/start.css": { transition: 7, "transition-duration": 2, "transition-timing-function": 2, animation: 1, "@keyframes start-tick": 1 },
   "components/roadmap/Generating.tsx": { "motion-safe:animate-[indeterminate_1.6s_ease-in-out_infinite]": 1 },
   "components/roadmap/IdeasPending.tsx": { "motion-safe:animate-[indeterminate_1.6s_ease-in-out_infinite]": 1, "motion-safe:animate-pulse": 6 },
   "components/roadmap/PlanEditor.tsx": { "motion-safe:animate-spin": 1 },

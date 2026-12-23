@@ -14,10 +14,7 @@
 //     over it, nothing on or round it that blinds it (opacity, a filter, a blend), by class at any width or by style, and
 //     none on a part of the page that is there to be read (an article, a section, a form);
 //  6. in a stylesheet, no rule outside the recipe gives a glass class a ground, a strength, a filter or a shadow of its
-//     own, unless it is made of the recipe's variables;
-//  7. there is a second recipe, `glass-fine`, for the start's sheet and the address on its page (decision 0045). Its
-//     finer blur is written once, on that class, its two grounds are the two below, and only files in components/start/
-//     name it. There is no third.
+//     own, unless it is made of the recipe's variables.
 //
 // What it cannot see: glass in glass across two files (the recipe makes the inner one solid, so it shows as a white
 // box), a class pieced together while the page runs, and a ground set through another of the part's own class names.
@@ -35,14 +32,6 @@ const RECIPE = "app/globals.css";
 const THEME = "themes/exhbt/exhbtTheme.ts";
 /** The blur, as signed off. */
 const BLUR = "blur(9px) saturate(1.7)";
-/** The start's own (decision 0045), on `.glass-fine` and nothing else, and the only grounds it may have: a question's, and the build's. */
-const FINE = "blur(5px) saturate(2)";
-const FINE_RULE = '.glass-fine:not([data-glass="solid"])';
-const FINE_GROUNDS = {
-  [FINE_RULE]: "linear-gradient(rgb(255 255 255 / 0.68), rgb(255 255 255 / 0.48))",
-  '.glass-fine[data-glass="thick"]': "linear-gradient(rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.86))",
-};
-const FINE_FOLDER = "components/start/";
 /** The least of its ground each strength may show, in per cent (decision 0043). Raise one with the theme; never lower one. */
 const FLOORS = { clear: 56, bar: 74, panel: 92, "over-dark": 96, ink: 90, mint: 55, "mint-alone": 68, "look-clear": 68, "look-bar": 84, "look-panel": 92 };
 
@@ -56,7 +45,7 @@ const FILTER = /(?:-webkit-)?backdrop-filter\b|\b(?:Webkit|webkit)?[bB]ackdropFi
 const OWN = /--(?:exhbt-)?glass-[\w-]+["'\]]*\s*:/g;
 
 // ── 1 and 5: every file but the recipe and the theme ─────────────────────────────────────────────
-const GLASS = /(?:^|\s)glass-(?:clear|bar|panel|ink|fine)(?=\s|$)/;
+const GLASS = /(?:^|\s)glass-(?:clear|bar|panel|ink)(?=\s|$)/;
 const BEHIND = /(?:^|\s)glass-behind(?=\s|$)/;
 /** Parts that open in a layer of their own over the page, so what is in them is not on the glass round them. */
 const LAYERS = /^(?:Dialog|AlertDialog|BottomSheet|Drawer|Popover|HoverCard|DropdownMenu|MoreMenu|ContextMenu|Tooltip|MobileNav|dialog)$/;
@@ -158,7 +147,7 @@ function readComponent(file, src) {
 }
 
 /** The glass's own classes, as a stylesheet names them. */
-const NAMED = /\.(?:glass-(?:clear|bar|panel|ink|fine|mint|look|behind|top|foot|many)(?![\w-])|glass-top-below-lg|xp-zoom-chip(?![\w-]))/;
+const NAMED = /\.(?:glass-(?:clear|bar|panel|ink|mint|look|behind|top|foot|many)(?![\w-])|glass-top-below-lg|xp-zoom-chip(?![\w-]))/;
 const PAINTS = /(?:^|[;{\s])(background(?:-color|-image)?|opacity|filter|box-shadow|mix-blend-mode|(?:-webkit-)?mask(?:-image)?)\s*:\s*([^;}]+)/g;
 /** The end of a selector is what it paints; what it asks about on the way (`:not()`, `:has()`) is not. */
 function subjects(selector) {
@@ -214,7 +203,6 @@ for (const path of walk(root, skip, /\.(ts|tsx|js|jsx|mjs|cjs|css|scss|mdx|html)
   const joined = code.replace(/(["'`])\s*\+\s*(["'`])/g, "");
   if (joined !== code && [...joined.matchAll(FILTER)].length > [...code.matchAll(FILTER)].length) problems.push(`${file}: backdrop-filter put together from pieces. Use a glass class instead`);
   if (!file.startsWith("themes/exhbt/")) for (const m of code.matchAll(OWN)) if (!styles || !/^--glass-(?:reach|cut|round)/.test(m[0])) say(file, m.index, src, `sets ${m[0].replace(/["'\]\s:]/g, "")}, which is the recipe's own`);
-  if (!file.startsWith(FINE_FOLDER)) for (const m of code.matchAll(/\bglass-fine\b/g)) say(file, m.index, src, "glass-fine is the start's own (decision 0045), for components/start/ alone. Use one of the site's strengths");
   if (styles) readStyles(file, src, code);
   if (/\.(tsx|jsx)$/.test(file) && /glass-/.test(joined)) readComponent(file, src);
 }
@@ -223,7 +211,6 @@ for (const path of walk(root, skip, /\.(ts|tsx|js|jsx|mjs|cjs|css|scss|mdx|html)
 if (from < 0 || to < from) problems.push(`${RECIPE}: the glass recipe's heading ("── Glass (decision 0043)") or the one after it ("── Buttons that answer") is gone, so the check can't find it`);
 const rules = uncomment(css, true);
 let glassed = 0;
-let fined = 0;
 let webkit;
 for (const m of rules.matchAll(/(-webkit-)?backdrop-filter\s*:\s*([^;{}]+)|(?:-webkit-)?backdrop-filter\b|backdrop-(?:blur|saturate)\S*/g)) {
   if (m.index < from || m.index > to) say(RECIPE, m.index, css, "backdrop-filter outside the recipe");
@@ -234,11 +221,7 @@ for (const m of rules.matchAll(/(-webkit-)?backdrop-filter\s*:\s*([^;{}]+)|(?:-w
     continue;
   }
   const value = m[2].trim();
-  if (value === FINE) {
-    const rule = rules.slice(0, m.index).split(/[{}]/).at(-2)?.trim();
-    if (rule !== FINE_RULE) say(RECIPE, m.index, css, `the start's finer blur on ${rule}. It is ${FINE_RULE}'s alone`);
-    fined++;
-  } else if (value !== BLUR && value !== "none") say(RECIPE, m.index, css, `the blur is ${value}. It is ${BLUR}, or none`);
+  if (value !== BLUR && value !== "none") say(RECIPE, m.index, css, `the blur is ${value}. It is ${BLUR}, or none`);
   if (m[1]) webkit = { value, end: m.index + m[0].length };
   else {
     if (!webkit || webkit.value !== value || !/^\s*;\s*$/.test(rules.slice(webkit.end, m.index))) say(RECIPE, m.index, css, "backdrop-filter without the same -webkit-backdrop-filter just before it");
@@ -246,14 +229,7 @@ for (const m of rules.matchAll(/(-webkit-)?backdrop-filter\s*:\s*([^;{}]+)|(?:-w
     glassed++;
   }
 }
-if (fined !== 2) problems.push(`${RECIPE}: the start's finer blur is written ${fined} times. It is written once with -webkit- and once without`);
 const recipe = rules.slice(Math.max(from, 0), Math.max(to, 0));
-// Every rule that ends in glass-fine: its grounds are the two above, plain white, or a system colour.
-for (const m of recipe.matchAll(/([^{};]*\.glass-fine[^{};]*)\{([^{}]*)\}/g))
-  for (const [, what, value] of m[2].matchAll(/(?<![\w-])(background(?:-color|-image)?|opacity|filter|mask(?:-image)?)\s*:\s*([^;]+);/g))
-    if (!/^(?:none|transparent|Canvas|var\(--color-surface\))$/.test(value.trim()) && FINE_GROUNDS[m[1].trim()] !== value.trim().replace(/\s+/g, " "))
-      say(RECIPE, from + m.index, css, `${what}: ${value.trim()} on ${m[1].trim()}. The start's glass has the two grounds this check names, and is solid otherwise`);
-if (!/@media[^{]*prefers-reduced-transparency:\s*reduce[^{]*forced-colors:\s*active[^{]*\{\s*\.glass-fine:not\(\[data-glass="solid"\]\)\s*\{\s*-webkit-backdrop-filter:\s*none/.test(recipe)) problems.push(`${RECIPE}: the start's glass has lost its solid fallback for less transparency, more contrast, forced colours and paper`);
 for (const [what, re] of [
   ["@supports, so a browser without glass gets a solid ground", /@supports[^{]*backdrop-filter/],
   ["prefers-reduced-transparency: reduce", /@media[^{]*prefers-reduced-transparency:\s*reduce/],
@@ -284,4 +260,4 @@ if (problems.length) {
   console.error("\nThe rule, the classes and what each may carry are at the head of the Glass block in app/globals.css (decision 0043; DESIGN.md, Glass).");
   process.exit(1);
 }
-console.log(`glass check ok (one recipe and the start's, ${glassed} places in it; ${Object.keys(FLOORS).length} strengths at or over their floors)`);
+console.log(`glass check ok (one recipe, ${glassed} places in it; ${Object.keys(FLOORS).length} strengths at or over their floors)`);
