@@ -6,7 +6,7 @@ import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { FULL, fullFixture } from "./fixtures/portfolio-pages";
 import { atRest, pressInPlace } from "./page-editor";
 import { closePayments, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
-import { HOME, READY, call, countActions, expect, focusedPath, fresh, inWords, openEditor, setKind, settle, stateNow, test, valueAt, waitReady, waitSaved } from "./portfolio-editor";
+import { HOME, READY, call, countActions, expect, focusedPath, fresh, inWords, openEditor, saveState, setKind, settle, stateNow, test, typeIn, valueAt, waitReady, waitSaved } from "./portfolio-editor";
 
 // The portfolio editor's bar and everything it opens (brief G of docs/briefs/portfolio-first; decision
 // 0031, "The bar" and "What is edited where"): the chip, Look, See as a visitor, Job links, the menu and
@@ -163,6 +163,69 @@ test.describe("The bar", () => {
     await expect(sheet.getByRole("radio", { name: /Night/ })).toBeVisible();
     await sheet.getByRole("radio", { name: /Night/ }).check();
     await expect.poll(() => valueAt(page, "arrangement.themeId")).toBe("night");
+  });
+
+  /** What doesn't fit: a page that scrolls sideways, and a part of the bar cut short, over the one before it or past the window's edge. */
+  const misfits = (page: Page) =>
+    bar(page).evaluate((el) => {
+      const out = document.documentElement.scrollWidth > window.innerWidth ? [`the page is ${document.documentElement.scrollWidth} wide`] : [];
+      let edge = 0;
+      for (const part of el.querySelectorAll<HTMLElement>(".pe-bar-heading, [data-chip], .pe-save-words, .pe-bar-end button:not([popover] *)")) {
+        const box = part.getBoundingClientRect();
+        const name = part.getAttribute("aria-label") ?? part.innerText;
+        if (box.left < edge - 1) out.push(`${name} is over the part before it`);
+        if (box.right > window.innerWidth) out.push(`${name} is past the edge`);
+        if (box.height > 36) out.push(`${name} is ${box.height} tall`);
+        // The label's own box gives its moving arrow 4px (decision 0043).
+        for (const n of part.matches("button") ? part.querySelectorAll("*") : []) if (n.scrollWidth > n.clientWidth + 4 && getComputedStyle(n).overflowX !== "visible" && !n.matches(".pe-undo-for")) out.push(`${name} is cut short`);
+        edge = Math.max(edge, box.right);
+      }
+      return out;
+    });
+
+  test("from an iPad held upright to a laptop nothing in the row is cut short, with an address or without one, and once there is something to undo", async ({ page }) => {
+    const fits = async (who: string) => {
+      for (const width of [768, 820, 1024, 1071, 1072, 1133, 1279, 1280]) {
+        await page.setViewportSize({ width, height: 1000 });
+        // From 67rem these four are words. Under it each is its icon, with the same name.
+        const words = width >= 1072;
+        for (const name of ["Look", "See as a visitor", "Job links"]) await expect(toolbar(page).getByRole("button", { name, exact: true })).toHaveText(words ? new RegExp(name) : "");
+        await expect(toolbar(page).getByRole("button", { name: /^Undo/ })).toHaveText(words ? /Undo/ : "");
+        await expect.poll(() => misfits(page), { message: `${who} at ${width}` }).toEqual([]);
+      }
+    };
+    await newPerson(page, "bar-fits", "premium");
+    await fits("no address");
+    await openEditor(page, fresh(FULL, "bar-fits"));
+    await fits("an address");
+    await toolbar(page).getByRole("button", { name: "Look", exact: true }).click();
+    await page.getByRole("radio", { name: /Night/ }).check();
+    await page.keyboard.press("Escape");
+    await expect(toolbar(page).getByRole("button", { name: /^Undo: / })).toBeVisible();
+    await fits("something to undo");
+  });
+
+  test("on an iPad held upright an icon's tooltip names it, and what it opens closes back to it", async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await openEditor(page, fresh(FULL, "bar-icons"));
+    const look = toolbar(page).getByRole("button", { name: "Look", exact: true });
+    await look.hover();
+    await expect(page.getByRole("tooltip").filter({ hasText: "Look" })).toBeVisible();
+    await look.click();
+    await expect(page.getByRole("dialog", { name: "Your look" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(look).toBeFocused();
+  });
+
+  test("a save that fails keeps every button whole: only its words are cut short, and Retry is there", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "bar-failed"), { query: "?save=fail" });
+    await typeIn(page, "profile.headline", "Words the server refused");
+    await expect(saveState(page)).toContainText("Not saved.");
+    for (const width of [768, 1024, 1072]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect(saveState(page).getByRole("button", { name: "Retry" })).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => misfits(page), { message: `at ${width}` }).toEqual([]);
+    }
   });
 
   test("See as a visitor turns the visitor's view on and off", async ({ page }) => {

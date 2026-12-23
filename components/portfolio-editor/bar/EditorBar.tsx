@@ -21,7 +21,7 @@ import { SaveStatus } from "../ui/SaveStatus";
 import { Sheet } from "../ui/Sheet";
 import { HEADING_ID, UndoButton } from "../ui/UndoButton";
 import { W } from "../sections/words";
-import { useBarSize, useCoarse, useNarrow, usePopoverOpener, useStanding, type Standing } from "./hooks";
+import { iconAlone, useBarSize, useCoarse, useNarrow, usePopoverOpener, useSnug, useStanding, type Standing } from "./hooks";
 import { LookPanel, PreviewNotice } from "./LookMenu";
 import { LinksPanel } from "../tools/PartTools";
 import { ReorderSheet } from "../phone/ReorderSheet";
@@ -33,9 +33,9 @@ import { ReorderSheet } from "../phone/ReorderSheet";
  * the save status; See as a visitor; Job links; the menu; and the one primary button, something the
  * person can finish (usePrimary): "Claim your address" until there is one, then "Share", where the plan
  * gives an address or one can be paid for; on Free while payments aren't open, the next building step,
- * "Add an exhbt" while the plan has room, then "See as a visitor", with the address in the menu. Under
- * 48rem, Look, See as a visitor, Job links and Team and Undo fold into the menu, keeping the heading, the
- * status and the primary button.
+ * "Add an exhbt" while the plan has room, then "See as a visitor", with the address in the menu. From 48rem
+ * to 67rem Look, Undo, See as a visitor and Job links are their icons alone (useSnug). Under 48rem they and
+ * Team fold into the menu, keeping the heading, the status and the primary button.
  *
  * Every menu, popover and sheet the bar opens is drawn here once and follows the runtime's `ui.sheet`,
  * so `open(name)` from anywhere (the first-run strip, a field's "Show me", the address's `?open=`) opens
@@ -174,10 +174,12 @@ function Chip(): ReactNode {
 function LookButton(): ReactNode {
   const p = usePopoverOpener("look");
   const size = useBarSize();
+  const icon = <Palette aria-hidden size={16} strokeWidth={2.25} />;
+  const alone = useSnug() ? iconAlone(icon, BAR.look) : {};
   return (
     <Popover isOpen={p.open} onOpenChange={p.onOpenChange} label="Your look" placement="below" alignment="start" width={432} padding={4} content={<LookPanel />}>
-      <Button variant="ghost" size={size} label={BAR.look} aria-expanded={p.open} {...p.press}>
-        <Palette aria-hidden size={16} strokeWidth={2.25} />
+      <Button variant="ghost" size={size} label={BAR.look} aria-expanded={p.open} {...p.press} {...alone}>
+        {icon}
         {BAR.look}
       </Button>
     </Popover>
@@ -187,10 +189,12 @@ function LookButton(): ReactNode {
 function JobLinksButton({ jobLinks }: { jobLinks: ReactNode }): ReactNode {
   const p = usePopoverOpener("job-links");
   const size = useBarSize();
+  const icon = <BriefcaseBusiness aria-hidden size={16} strokeWidth={2.25} />;
+  const alone = useSnug() ? iconAlone(icon, BAR.jobLinks) : {};
   return (
     <Popover isOpen={p.open} onOpenChange={p.onOpenChange} label={BAR.jobLinks} placement="below" alignment="end" width={432} padding={4} content={<div data-job-links-menu>{jobLinks}</div>}>
-      <Button variant="ghost" size={size} label={BAR.jobLinks} aria-expanded={p.open} {...p.press}>
-        <BriefcaseBusiness aria-hidden size={16} strokeWidth={2.25} />
+      <Button variant="ghost" size={size} label={BAR.jobLinks} aria-expanded={p.open} {...p.press} {...alone}>
+        {icon}
         {BAR.jobLinks}
       </Button>
     </Popover>
@@ -201,11 +205,9 @@ function VisitorToggle(): ReactNode {
   const api = usePortfolioApi();
   const on = usePortfolioUi((u) => u.visitor);
   const size = useBarSize();
-  return (
-    <ToggleButton size={size} label={BAR.visitor} icon={<Eye aria-hidden size={16} strokeWidth={2.25} />} isPressed={on} onPressedChange={(next) => api.seeAsVisitor(next)} data-testid="see-as-visitor">
-      {BAR.visitor}
-    </ToggleButton>
-  );
+  const icon = <Eye aria-hidden size={16} strokeWidth={2.25} />;
+  const alone = useSnug() ? iconAlone(icon, BAR.visitor) : { children: BAR.visitor };
+  return <ToggleButton size={size} label={BAR.visitor} icon={icon} isPressed={on} onPressedChange={(next) => api.seeAsVisitor(next)} data-testid="see-as-visitor" {...alone} />;
 }
 
 /** The one green button (usePrimary). `data-bar-primary` says which it is; the span draws no box of its own. */
