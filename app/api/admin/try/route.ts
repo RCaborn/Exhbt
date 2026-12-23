@@ -7,10 +7,10 @@ const DAYS_30 = 60 * 60 * 24 * 30;
 
 /**
  * An admin turns a new part on or off for themselves (lib/try-first.ts; decision 0054): a cookie in this browser, as
- * /api/portfolio/editor keeps their choice of editor. Anyone else gets the plain 404 of a route that was never there,
- * and no cookie. The cookie decides nothing by itself: it counts only while the person signed in is an admin.
+ * /api/portfolio/editor keeps their choice of editor. Anyone else gets a 404 and no cookie. The cookie decides nothing by itself: it counts only while the person signed in is an admin.
  *
- * A form post with `part`, one of TRY_PARTS, and `on`, "1" or "0". It answers by sending the browser back to /admin/try.
+ * A form post with `part`, one of TRY_PARTS, and `on`, "1" or "0". It answers by sending the browser back to that part on
+ * /admin/try, so the next Tab is the button just pressed.
  */
 export async function POST(req: NextRequest) {
   if (!(await isAdmin(await getCurrentUser()))) return new NextResponse("Not found", { status: 404 });
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   const part = form?.get("part");
   const on = form?.get("on");
   if (!isTryPart(part) || (on !== "1" && on !== "0")) return new NextResponse("Say which part, and on=1 or on=0", { status: 400 });
-  const res = NextResponse.redirect(new URL("/admin/try", req.url), 303);
+  const res = NextResponse.redirect(new URL(`/admin/try#try-${part}`, req.url), 303);
   const value = withPart(req.cookies.get(TRY_OWN_COOKIE)?.value, part, on === "1");
   // With nothing left to remember, no days left either, which deletes it.
   res.cookies.set(TRY_OWN_COOKIE, value, { path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: value ? DAYS_30 : 0 });

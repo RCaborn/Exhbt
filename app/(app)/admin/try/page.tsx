@@ -8,12 +8,14 @@ import { tryingOut } from "@/lib/try-first-server";
 
 export const dynamic = "force-dynamic";
 
-/** Each part's row: its name, what it is, where it shows, and whether everyone has it already. */
-const ROWS: Record<TryPart, { name: string; line: string; href: string; link: string; everyone: () => Promise<boolean> }> = {
+/** Each part's row: its name, what it is, what stays after it is turned off, where it shows, and whether everyone has it already. */
+const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: string; link: string; everyone: () => Promise<boolean> }> = {
   themes: {
     name: "Themes",
-    line: "Eight new looks for your exhbt. Save one and your visitors see it too.",
-    href: "/portfolio",
+    line: "Eight new looks for your exhbt. You can save the ones your plan includes.",
+    stays: "A look you save stays on your page, for your visitors too, after you turn this off.",
+    // With the looks open: on a phone they are two taps away, behind a button with no word on it.
+    href: "/portfolio?open=look",
     link: "Open your exhbt",
     everyone: async () => (await themesSwitch()).on,
   },
@@ -32,13 +34,12 @@ export default async function AdminTryPage() {
     }),
   );
   return (
-    <Page title="Try what’s next" lead={parts.every((p) => p.everyone) ? undefined : "Only you see these, in this browser, while you’re signed in."}>
-      {parts.map(({ part, name, line, href, link, everyone, on }) => (
-        <PageSection key={part} id={`try-${part}`} title={name} lead={line}>
+    <Page title="Try what’s next" lead={parts.every((p) => p.everyone) ? undefined : "Only you see these, in this browser, while you’re logged in."}>
+      {parts.map(({ part, name, line, stays, href, link, everyone, on }) => (
+        <PageSection key={part} id={`try-${part}`} title={name} lead={everyone ? line : `${line} ${stays}`}>
+          {on && <p className="mb-3 font-semibold">{everyone ? "On for everyone" : "On in this browser"}</p>}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            {everyone ? (
-              <p className="font-semibold">On for everyone</p>
-            ) : (
+            {!everyone && (
               <form method="post" action="/api/admin/try">
                 <input type="hidden" name="part" value={part} />
                 <input type="hidden" name="on" value={on ? "0" : "1"} />
@@ -48,7 +49,7 @@ export default async function AdminTryPage() {
               </form>
             )}
             {on && (
-              <Link href={href} className="link font-semibold">
+              <Link href={href} className="link py-2.5 font-semibold">
                 {link}
               </Link>
             )}

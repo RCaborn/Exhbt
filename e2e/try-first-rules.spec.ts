@@ -53,8 +53,10 @@ test.describe("What can reach it", () => {
   const filesIn = (dir: string) => (readdirSync(path.join(ROOT, dir), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(dir, f));
 
   test("no public page can: a choice made in one browser would have to be read again for every visitor", () => {
-    const pages = [...filesIn("app/(marketing)"), ...filesIn("app/(portfolio)"), "app/layout.tsx", "lib/marketing-features.ts", "app/api/health/route.ts"];
-    expect(pages.length).toBeGreaterThan(20);
+    // Every file under app/, so a new public page is covered the day it is added. The three left out are the signed-in pages,
+    // the route that drafts a project for someone signed in, and the pages only a development server has.
+    const pages = [...filesIn("app").filter((f) => !/^app\/(\(app\)|dev)\//.test(f) && f !== "app/api/exhbts/draft/route.ts"), "middleware.ts", "lib/marketing-features.ts"];
+    for (const p of ["app/(marketing)/page.tsx", "app/(marketing)/pricing/page.tsx", "app/start/page.tsx", "app/not-found.tsx", "app/layout.tsx", "app/api/health/route.ts"]) expect(pages).toContain(p);
     const ways = pages.map((p) => [p, reached(p, "server")] as const).filter(([, from]) => from.has(READS_THE_BROWSER));
     expect(ways.map(([, from]) => wayTo(from, READS_THE_BROWSER))).toEqual([]);
   });

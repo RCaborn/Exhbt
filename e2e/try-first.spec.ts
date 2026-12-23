@@ -22,13 +22,15 @@ const healthSays = async (request: APIRequestContext) => ((await (await request.
 const home = (page: Page) => page.locator(`${READY} [data-portfolio-home]`);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
-/**
- * Opens the editor afresh with its looks open (a menu, or a sheet on a phone), and says which are offered: the new themes
- * with the earlier looks under them, or the earlier looks alone.
- */
+/** Opens the editor afresh with its looks open, and says which are offered. */
 async function looksOffered(page: Page): Promise<"new" | "earlier"> {
   await page.goto("/portfolio?open=look");
   await waitReady(page);
+  return looksShown(page);
+}
+
+/** Which looks are on screen (a menu, or a sheet on a phone): the new themes with the earlier looks under them, or the earlier looks alone. */
+async function looksShown(page: Page): Promise<"new" | "earlier"> {
   const [themed, plain] = [page.locator("[data-themes-menu]"), page.locator("[data-look-menu]")];
   await expect(themed.or(plain).first()).toBeVisible();
   if (await themed.count()) {
@@ -47,21 +49,26 @@ test.describe("Trying the themes first", () => {
     const { url } = await openEditor(page, fresh(FULL, "try-first"));
     expect(await looksOffered(page)).toBe("earlier");
     await admin(page);
-    await page.goto("/admin/accounts");
+    await page.goto("/account");
+    await page.getByRole("navigation", { name: "Account settings" }).getByRole("link", { name: "Admin" }).click();
     await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Try what’s next" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Try what’s next" })).toBeVisible();
-    await expect(page.getByText("Only you see these, in this browser, while you’re signed in.")).toBeVisible();
+    await expect(page.getByText("Only you see these, in this browser, while you’re logged in.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Open your exhbt" })).toHaveCount(0);
 
     await button(page, "Turn on Themes").click();
     await expect(button(page, "Turn off Themes")).toBeVisible();
-    await expect(page).toHaveURL(/\/admin\/try$/);
+    await expect(page.getByText("On in this browser", { exact: true })).toBeVisible();
+    // It comes back to the part, so the next Tab is the button just pressed.
+    await expect(page).toHaveURL(/\/admin\/try#try-themes$/);
+    await page.keyboard.press("Tab");
+    await expect(button(page, "Turn off Themes")).toBeFocused();
     // Everyone else still has them off, and /api/health says so to the admin too.
     expect(await healthSays(page.request)).toBe("off");
 
     await page.getByRole("link", { name: "Open your exhbt" }).click();
     await waitReady(page);
-    expect(await looksOffered(page)).toBe("new");
+    expect(await looksShown(page)).toBe("new");
     await page.locator('[data-themes-menu] .pe-theme[data-look-option="plate"]').click();
     await page.locator("[data-themes-menu]").getByRole("button", { name: "Use Plate" }).click();
     await waitSaved(page);
@@ -69,6 +76,8 @@ test.describe("Trying the themes first", () => {
     await page.goto("/admin/try");
     await button(page, "Turn off Themes").click();
     await expect(button(page, "Turn on Themes")).toBeVisible();
+    await expect(page.getByText("On in this browser")).toHaveCount(0);
+    await expect(page.getByText("A look you save stays on your page, for your visitors too, after you turn this off.")).toBeVisible();
     expect(await cookie(page)).toBeUndefined();
     expect(await looksOffered(page)).toBe("earlier");
     await expect(home(page)).toHaveAttribute("data-theme", "plate");
@@ -128,6 +137,9 @@ test("the choice is stored only for an admin: anyone else's request is not found
   expect((await page.goto("/admin/try"))?.status()).toBe(404);
 
   await signIn(page, `try-stranger-${Date.now().toString(36)}`, "/account");
+  // Their account page has its links, and none to the panel.
+  await expect(page.getByRole("navigation", { name: "Account settings" }).getByRole("link", { name: "Billing" })).toBeVisible();
+  await expect(page.locator('a[href^="/admin"]')).toHaveCount(0);
   expect((await post(page.request, { part: "themes", on: "1" })).status()).toBe(404);
   expect(await cookie(page)).toBeUndefined();
   expect((await page.goto("/admin/try"))?.status()).toBe(404);
@@ -135,7 +147,7 @@ test("the choice is stored only for an admin: anyone else's request is not found
   await admin(page);
   const stored = await post(page.request, { part: "themes", on: "1" });
   expect(stored.status()).toBe(303);
-  expect(new URL(stored.headers()["location"]!, "http://localhost").pathname).toBe("/admin/try");
+  expect(stored.headers()["location"]).toMatch(/\/admin\/try#try-themes$/);
   const kept = await cookie(page);
   expect(kept).toMatchObject({ value: "themes", httpOnly: true, sameSite: "Lax", path: "/" });
   const left = kept!.expires - Date.now() / 1000;
@@ -182,10 +194,11 @@ test("a part everyone has says so, and has no button", async ({ page }) => {
   await expect(page.getByText("On for everyone", { exact: true })).toBeVisible();
   await expect(page.locator("#main").getByRole("button")).toHaveCount(0);
   await expect(page.getByText("Only you see these")).toHaveCount(0);
+  await expect(page.getByText("after you turn this off")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open your exhbt" })).toBeVisible();
 });
 
-test("the page fits a small phone, its buttons are 44 px tall, it passes axe, and it works with no script", async ({ page, browser, baseURL }) => {
+test("the page fits a small phone, its button and link are 44 px tall, it passes axe, and it works with no script", async ({ page, browser, baseURL }) => {
   const name = `try-phone-${Date.now().toString(36)}`;
   await page.setViewportSize({ width: 320, height: 640 });
   await signIn(page, name, "/account");
@@ -199,6 +212,7 @@ test("the page fits a small phone, its buttons are 44 px tall, it passes axe, an
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), next).toEqual([]);
     if (next === "Turn on Themes") await button(page, next).click();
   }
+  expect((await page.getByRole("link", { name: "Open your exhbt" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   const plain = await browser.newContext({ baseURL, javaScriptEnabled: false });
   try {
