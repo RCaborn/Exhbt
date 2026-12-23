@@ -118,11 +118,13 @@
   [data-editor="portfolio"] .pe-tools-row [role="toolbar"] > * {
     margin-inline: 0;
   }
-  /* A piece of the page's glass that has reached the bar (bar/under.ts): the same piece, flat, so no glass lies on glass. */
+  /* A piece of the page's glass that has reached the bar (bar/under.ts): the same piece, flat, so no glass lies on glass.
+     Solid at once, as its blur goes at once. */
   [data-editor="portfolio"] .pe-flat {
     background: var(--glass-solid);
     color: var(--glass-words);
     box-shadow: var(--exhbt-glass-edge);
+    transition: none;
   }
   /* Shown while the pointer is over its part or the focus is in it, once it has been placed. */
   [data-editor="portfolio"] .pe-frame:is(:hover, :focus-within) > .pe-tools[data-placed],

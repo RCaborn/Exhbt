@@ -326,10 +326,12 @@ test("a sheet's head is glass and stays while its form goes under it, and a cont
   expect(await s.evaluate((el) => el.scrollTop)).toBeGreaterThan(at.height);
   expect(await head.boundingBox()).toEqual(at);
   // Back up the form, as Shift and Tab goes: each control stops clear of the head.
-  const hidden = await s.locator(".xe-sheet-body").evaluate((form, foot) => {
+  const hidden = await s.locator(".xe-sheet-body").evaluate(async (form, foot) => {
     const out: string[] = [];
     for (const el of [...form.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea")].reverse()) {
       el.focus();
+      // Safari scrolls to what has the focus a moment after it moves.
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       if (document.activeElement === el && el.getClientRects().length > 0 && el.getBoundingClientRect().top < foot) out.push(el.getAttribute("aria-label") ?? el.textContent ?? el.tagName);
     }
     return out;

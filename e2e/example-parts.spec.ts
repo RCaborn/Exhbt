@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { demoExhbts } from "../lib/exhbt";
 import { chartsOf } from "../lib/exhbt/blocks";
-import { withoutFinish } from "./helpers";
+import { warm, withoutFinish } from "./helpers";
 
 /*
  * The example exhbt beside the list of its parts, on Home and on What is an exhbt (decision 0036). Pointing to a part
@@ -237,6 +237,8 @@ test.describe("stacked, on a phone", () => {
 });
 
 test("scrolled into view, the parts arrive whole and in order and the marks draw; once past, all of it is whole", async ({ page }) => {
+  // Both pages are built first: a development server that builds the second reloads the first.
+  await warm(page, PAGES.map((p) => p.path));
   for (const { path, order } of PAGES) {
     await ready(page, path);
     const frame = page.locator("[data-example-parts]");
@@ -267,6 +269,7 @@ test("scrolled into view, the parts arrive whole and in order and the marks draw
 });
 
 test("the picture is whole in print, under reduced motion, with its end on the screen and once scrolled past", { tag: "@safari" }, async ({ page }) => {
+  await warm(page, PAGES.map((p) => p.path));
   for (const { path, list } of PAGES) {
     await ready(page, path);
     await page.emulateMedia({ media: "print" });

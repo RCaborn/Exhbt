@@ -30,7 +30,7 @@ It is solid until the browser is known to have glass. It is solid again when som
 
 Over a dark look the app's white glass is 96% white. At 74% it came out mid grey over Night. Ink glass is 90% for the same reason: at 78% it was grey over a white page.
 
-A blur can't see past its own box, so words passing under the edge of a strip came out sharp there. A strip's glass runs 27px on past that edge and is cut back to it. A pill (`glass-pill`: the marketing bar, the docks, a section's or a tile's tools, the bar at a selection) does the same all the way round.
+A blur can't see past its own box, so words passing under the edge of a strip came out sharp there. A strip's glass runs 27px on past that edge and is cut back to it. A pill (`glass-pill`: the marketing bar, the docks, a section's or a tile's tools, the bar at a selection) does the same all the way round, but by 14px. What runs past a pill's right side counts in the page's width, and at 27px the page scrolled sideways on phones and on small laptops. At 14px the words are as soft. The portfolio's tools stand 8px from the window's side, so theirs runs 8px.
 
 In the exhbt editor a section's tools are one pill, not a row of round chips. In the editors, a tool or a button on the page turns solid as it scrolls under the top bar, so no glass lies on glass.
 
@@ -45,7 +45,7 @@ Three choices the brief left open:
 ## The public pages
 
 - **The top bar stays in view.** Drawn both ways over Home's hero, the pill looked better than the full-width bar: the page passes on every side of it, so it reads as floating. The full-width bar read as a white band across the headline. Under 64rem the bar runs edge to edge.
-- **A press on a stuck bar doesn't move the page.** The page keeps room clear under a bar for what the keyboard reaches. The bar's own controls are left out of that, or the browser scrolls up as soon as one has the focus.
+- **A press on a stuck bar doesn't move the page.** The page keeps room clear under a bar for what the keyboard reaches. The bar's own controls are left out of that, or the browser scrolls up as soon as one has the focus. Safari ignores a scroll margin there, so the room itself goes while the focus is in the bar.
 - **The looks float over Home's picture.** The dock never rises above the example person's headline, so it doesn't cover their name. With the private preview line on, a phone shows only its top edge until the first scroll.
 - **The same dock points to a part** where the picture and its list are stacked.
 - **The chip on a person's picture** is glass by its own class name, `xp-zoom-chip`. The golden copies hold its markup, so it takes no new class. About 35 pixels at its corners differ from the solid chip, from the blur's own layer. They can't be seen.
@@ -54,7 +54,7 @@ Three choices the brief left open:
 ## The buttons
 
 - **Press.** To 97% in 90ms, then back past its size once, by about 1%, in 320ms, by mouse, space bar or Enter. A finger gets the 97% and comes back plainly, because Astryx draws a touch press itself. A finger that is only scrolling presses nothing.
-- **Light.** It follows the mouse on the mint, white and ink buttons, in the button's own colour made lighter.
+- **Light.** It follows the mouse on the mint, white and ink buttons, in the button's own colour made lighter. The cards on Add an exhbt go without it: it is drawn on the button's `::after`, and theirs is what makes the whole card a press.
 - **Icons.** They move the way they point, by the icon's own class.
 - **Tick.** A button that says it has worked draws it.
 

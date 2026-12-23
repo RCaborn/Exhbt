@@ -5,7 +5,8 @@ import { canUseTheme } from "../lib/plan-rules";
 import { themeById } from "../lib/portfolio-themes";
 import { fillTitle } from "./editor";
 import { buildAhead, NO_ONES_ID } from "./helpers";
-import { HOME, HOME_BOXES, HOME_EDIT_ONLY_IN_FLOW, READY, boxes, call, differences, expect, focusedPath, fresh, lowContrast, openEditor, setKind, settle, test, waitReady } from "./portfolio-editor";
+import { atRest } from "./page-editor";
+import { HOME, HOME_BOXES, HOME_EDIT_ONLY_IN_FLOW, READY, boxes, call, differences, expect, focusedPath, fresh, inWords, lowContrast, openEditor, setKind, settle, test, waitReady } from "./portfolio-editor";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -88,11 +89,15 @@ for (const { look, kind } of CASES) {
   });
 }
 
-/** axe's WCAG 2.1 AA findings on the page as it is now, in words. */
+/**
+ * axe's WCAG 2.1 AA findings on the page as it is now, in words, once it has come to rest: axe reads a sheet's words and
+ * the ground under them at different moments, so in one still sliding in it measures the words against the page behind it.
+ */
 async function axe(page: Page): Promise<string[]> {
   await settle(page);
+  await atRest(page);
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`);
+  return inWords(violations);
 }
 
 // F's parts in every look (brief F; decision 0031, "Sections and tiles"): a section's and a tile's toolbar
@@ -160,7 +165,7 @@ for (const look of BASE_LOOKS) {
         // site's footer, or a dark look's page: Night and Studio for the Look menu), so contrast is measured on
         // its own surface instead, to the same 4.5:1, as G's spec does for Your links.
         const { violations } = await new AxeBuilder({ page }).withTags(WCAG).disableRules(["color-contrast"]).analyze();
-        expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), `${look}: ${name}`).toEqual([]);
+        expect(inWords(violations), `${look}: ${name}`).toEqual([]);
         expect(await lowContrast(page, sel), `${look}: ${name}, contrast on its own surface`).toEqual([]);
       } else expect(await axe(page), `${look}: ${name}`).toEqual([]);
       await call(page, "close");

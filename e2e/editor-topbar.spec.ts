@@ -536,6 +536,8 @@ test.describe("glass on what floats (decision 0043)", () => {
     let reached = 0;
     for (let i = 0; i < 40; i++) {
       await page.keyboard.press("Shift+Tab");
+      // Safari scrolls to what has the focus a moment after it moves.
+      await settle(page);
       const at = await page.evaluate(() => {
         const el = document.activeElement!;
         const top = document.querySelector("[data-topbar]")!;
@@ -551,6 +553,7 @@ test.describe("glass on what floats (decision 0043)", () => {
     await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
     await openMenu(page);
     await page.keyboard.press("Escape");
+    await settle(page);
     expect(await page.evaluate(() => window.scrollY)).toBe(700);
   });
 
