@@ -55,7 +55,7 @@ export function plane(s: Scene, g: Graph) {
   const mark = g.fact(r.mark), picked = g.picked(), group = by ? g.group(mark?.where) : null;
   const inGroup = (i: number) => (by && group !== null ? by.v![i] === group : false);
   const ringed = picked && by && group !== null && rows.some((i) => inGroup(i) && !picked[i]) ? rows.filter((i) => picked[i]) : null;
-  const strong = (i: number) => (by && group !== null ? inGroup(i) : by && !picked ? by.v![i] === (by.levels!.length - 1) : !!picked?.[i]);
+  const strong = (i: number) => (by && r.strong !== undefined ? (g.lead(null) !== null ? by.v![i] === g.lead(null) : !!picked?.[i] && group === null) : by && group !== null ? inGroup(i) : by && !picked ? by.v![i] === (by.levels!.length - 1) : !!picked?.[i]);
 
   // Scales
   const levels = g.lines().at(-1);

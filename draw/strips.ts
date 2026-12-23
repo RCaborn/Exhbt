@@ -20,7 +20,8 @@ export function strips(s: Scene, g: Graph) {
   const pair = diff ? mark!.parts!.map((id) => g.group(g.fact(id)?.where)) : [], last = pair.length === 2 && pair[1] !== null && pair[0] !== null ? pair[1] : (by?.levels?.length ?? 1) - 1;
   // Two alike among others: both of them are the finding.
   const alike = r.form === "nothing" && !!by?.levels && by.levels.length > 2 && pair.length === 2 && !pair.includes(null);
-  const strong = (i: number) => (alike ? pair.includes(by!.v![i]!) : picked ? picked[i] : by && !dated && !tail ? (group !== null ? by.v![i] === group : diff || r.form === "nothing" ? by.v![i] === last : false) : false);
+  const set = r.strong !== undefined && !!by && !dated && !tail && !(picked && r.form !== "nothing" && group === null), lead = g.lead(null);
+  const strong = (i: number) => (set ? (picked && group !== null && r.form !== "nothing" ? picked[i]! && (lead === null || by!.v![i] === lead) : by!.v![i] === lead) : alike ? pair.includes(by!.v![i]!) : picked ? picked[i] : by && !dated && !tail ? (group !== null ? by.v![i] === group : diff || r.form === "nothing" ? by.v![i] === last : false) : false);
   const cut95 = tail && !picked ? [...vs].sort((a, b) => a - b)[Math.floor(vs.length * 0.95)] : Infinity;
   const hot = (i: number) => strong(i) || V[i]! > cut95;
 

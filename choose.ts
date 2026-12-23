@@ -288,8 +288,8 @@ function miniTitle(t: Table, f: F, names: Record<string, string>): string {
   return y;
 }
 
-export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also?: F[]; origin: Recipe["origin"]; misses?: string[]; statedMark?: Said; line?: { key: string; name: string }; ids: (s: Said) => string }): Graph {
-  const t = tableOf(m, v.table)!, x = colOf(t, v.x), ys = v.y.map((n) => colOf(t, n)!), by = colOf(t, v.by), mark = o.mark ?? (o.statedMark ? undefined : v.mark), vis = visible(m, v), auto = labelOf(m, { ...v, mark }), title = o.words?.title ? o.words.title : auto, slots = (s = "") => [...s.matchAll(/\{([FS]\d+)\}/g)].map((q) => q[1]!);
+export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also?: F[]; origin: Recipe["origin"]; misses?: string[]; statedMark?: Said; line?: { key: string; name: string }; ids: (s: Said) => string; /** Nothing is picked out: the title names nothing on the graph. */ bare?: boolean; /** The one group drawn strong, "" for none. */ strong?: string }): Graph {
+  const t = tableOf(m, v.table)!, x = colOf(t, v.x), ys = v.y.map((n) => colOf(t, n)!), by = colOf(t, v.by), mark = o.mark ?? (o.statedMark || o.bare ? undefined : v.mark), vis = visible(m, v), auto = labelOf(m, { ...v, mark }), title = o.words?.title ? o.words.title : auto, slots = (s = "") => [...s.matchAll(/\{([FS]\d+)\}/g)].map((q) => q[1]!);
   let rows = rowsIn(t, v);
 
   /* Facts the drawing needs, beyond those the words use. */
@@ -358,7 +358,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   const recipe: Recipe = {
     v: 1, form: v.form, ...(v.small ? { small: v.small } : {}), table: v.table, ...(v.x ? { x: x!.name } : {}), y: ys.map((c) => c.name), ...(by ? { by: by.name } : {}), names, title,
     ...(note ? { note } : {}), ...(o.words?.tested ? { tested: o.words.tested } : {}),
-    ...(mark ? { mark: mark.id } : o.statedMark ? { mark: o.ids(o.statedMark) } : {}), ...(steps ? { steps } : {}), ...(centre ? { centre } : {}), ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}),
+    ...(mark ? { mark: mark.id } : o.statedMark ? { mark: o.ids(o.statedMark) } : {}), ...(o.strong !== undefined && (v.by || v.form === "shares") ? { strong: o.strong } : {}), ...(steps ? { steps } : {}), ...(centre ? { centre } : {}), ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}),
     ...(only ? { only } : {}), minis, facts, stated: [...statedUsed].slice(0, PLOT_LIMITS.facts).map(([id, s]) => statedOf(id, s)), ...(guide ? { guide } : {}), ...(log.length ? { log } : {}), ...(window ? { window } : {}), from: t.from,
     ...(rows.length < of ? { thin: { shown: rows.length, of, how: "even" as const } } : {}),
     data: rows.length <= PLOT_LIMITS.inlineRows ? { in: data } : { file: "", rows: rows.length }, origin: o.origin, misses: o.misses ?? [],

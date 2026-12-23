@@ -525,6 +525,11 @@ export const RecipeSchema = z.object({
   /** The fact or stated number picked out, and for a group or a set, which rows it means. */
   mark: z.string().optional(),
   /**
+   * The one group, line or share drawn strong, when the title settles it: a level of `by` (of `x` for "shares"),
+   * or "" when the title names none and no group is darker than another. Left out, the mark says which it is.
+   */
+  strong: z.string().optional(),
+  /**
    * Up to four facts (medians, means or shares) drawn as level lines over the stretch their slice
    * covers, with their values printed: before, after, after without the strike. Code's choice:
    * the facts of one kind about the same column whose slices split the across column.
