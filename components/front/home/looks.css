@@ -36,7 +36,8 @@
     color: var(--look-heading);
     --look-graph: 176px;
     --look-gut: 28px;
-    --look-at: calc(var(--look-size, 1) * 1rem);
+    --look-em: 1rem;
+    --look-at: calc(var(--look-size, 1) * var(--look-em));
   }
   .front-look-top {
     display: flex;
@@ -44,6 +45,9 @@
     gap: 18px;
     font: 400 0.8125rem / 1.125rem var(--look-label);
     color: var(--look-faint);
+  }
+  .front-look-top span {
+    white-space: nowrap;
   }
   .front-look-who {
     display: grid;
@@ -55,12 +59,12 @@
   .front-look-round {
     display: grid;
     place-items: center;
-    width: 62px;
-    height: 62px;
+    width: calc(var(--look-em) * 3.875);
+    height: calc(var(--look-em) * 3.875);
     border-radius: var(--look-round);
     background: var(--look-avatar);
     box-shadow: var(--look-ring);
-    font: var(--look-weight) 1.4375rem / 1 var(--look-face);
+    font: var(--look-weight) calc(var(--look-em) * 1.4375) / 1 var(--look-face);
     font-stretch: var(--look-stretch);
     color: var(--look-avatar-ink);
   }
@@ -319,7 +323,7 @@
       box-shadow: 0 0 0 1px var(--look-rule);
     }
     .front-look-name {
-      font-size: 1.6875rem;
+      font-size: calc(var(--look-em) * 1.6875);
     }
     .front-look-line {
       margin: 14px -14px 0;
@@ -350,16 +354,16 @@
     }
     .front-look-round {
       order: 2;
-      width: 84px;
-      height: 84px;
-      font-size: 2rem;
+      width: calc(var(--look-em) * 5.25);
+      height: calc(var(--look-em) * 5.25);
+      font-size: calc(var(--look-em) * 2);
     }
     .front-look-line {
       order: 3;
     }
     .front-look-name {
       margin-left: -4px;
-      font-size: 5.75rem;
+      font-size: calc(var(--look-em) * 5.75);
       line-height: 0.86;
       white-space: normal;
     }
@@ -457,6 +461,10 @@
   }
   /* No room for eight in a row that a finger can hit. */
   @media (width < 24.25rem) {
+    /* Nor for the name beside the round one at full size. */
+    .front-look {
+      --look-em: min(1rem, (100vw - 80px) / 19.4);
+    }
     .front-dock {
       margin-top: -84px;
     }

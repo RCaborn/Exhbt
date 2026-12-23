@@ -95,7 +95,16 @@ for (const [on, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as const
           if (path === "/start") continue;
           for (const radio of await looks(page).getByRole("radio").all()) {
             await radio.check();
-            expect(await sideways(page), `${path} at ${width} in ${await radio.getAttribute("value")}`).toBeLessThanOrEqual(0);
+            const at = `${path} at ${width} in ${await radio.getAttribute("value")}`;
+            expect(await sideways(page), at).toBeLessThanOrEqual(0);
+            // The picture hides what runs off it, so the name is measured: inside its page, and clear of the round beside it.
+            const [out, over] = await page.locator(".front-look").evaluate((look) => {
+              const words = document.createRange();
+              words.selectNodeContents(look.querySelector(".front-look-name")!);
+              const all = [...words.getClientRects()], round = look.querySelector(".front-look-round")!.getBoundingClientRect(), box = look.getBoundingClientRect();
+              return [all.some((r) => r.right > box.right - 12), all.some((r) => r.right > round.left + 1 && r.left < round.right - 1 && r.bottom > round.top + 8 && r.top < round.bottom - 8)];
+            });
+            expect([out, over], `the name ${at}`).toEqual([false, false]);
           }
         }
       }

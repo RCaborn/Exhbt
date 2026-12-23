@@ -230,6 +230,14 @@
     line-height: 0.99;
     letter-spacing: -0.04em;
   }
+  @media (width < 64rem) {
+    .front-own[data-page] .front-h2 {
+      text-wrap: wrap;
+    }
+    .front-own[data-page] .front-h2 span {
+      display: inline;
+    }
+  }
   .front-own[data-page] .front-yours {
     flex: 1 0 auto;
     height: auto;
