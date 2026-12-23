@@ -1,12 +1,17 @@
 import { pile, r1, radius } from "./marks";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick, startsAt } from "./scale";
-import type { Graph, Scene, Shade, Line } from "./scene";
+import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
+import { EDGE } from "./kit";
 import { match } from "./slice";
 import { fill, cell, dateShow, forEach, number, unit, wrap } from "./text";
 import type { Box } from "./place";
 
 export const tickSize = (s: Scene) => (s.phone ? 13 : 14);
 
+/** A scale's name in the rows it takes over the plot. Whoever keeps room for it counts these same rows, so a name that breaks in a wide face never lies on the numbers under it. */
+export const nameRows = (s: Scene, name: string, right = s.w - EDGE): string[] => (s.words && name ? wrap(name, right, tickSize(s), "r", s.m) : []);
+/** The room a scale's name takes, with clear space under it. */
+export const nameRoom = (s: Scene, name: string, right?: number) => { const n = nameRows(s, name, right).length; return n ? n * tickSize(s) * LEAD + 16 : s.words ? 12 : 4; };
 /** The left scale: numbers, hairlines and the name above it. Returns where the plot starts. */
 export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: number, name: string, top: number, o: { grid?: boolean } = {}) {
   const z = tickSize(s);
@@ -15,7 +20,7 @@ export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: nu
     if (o.grid) s.line("ground", `M${r1(left)} ${r1(at)}H${r1(right)}`, "gx-grid");
     if (s.words) s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], left - 8, at - z * 0.62, "end");
   }
-  if (s.words && name) s.write("ground", wrap(name, right - 4, z, "r", s.m).map((text) => ({ text, size: z, tone: "muted" as const })), 0, top);
+  if (s.words && name) s.write("ground", nameRows(s, name).map((text) => ({ text, size: z, tone: "muted" as const })), 0, top);
 }
 export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: number, right: number, name: string, o: { grid?: number; gap?: number } = {}) {
   const z = tickSize(s), gap = o.gap ?? 6;
@@ -71,7 +76,7 @@ export function plane(s: Scene, g: Graph) {
 
   const yt = ly ? logTicks(y0, y1, ny) : ticks(y0, y1, ny);
   const left = leftRoom(s, yt), right = s.w - (columns ? 2 : 6), z = tickSize(s);
-  const top = (s.words ? Math.ceil(wrap(g.title(yn), right, z, "r", s.m).length * z * 1.24) + 12 : 4) + s.head;
+  const top = nameRoom(s, g.title(yn)) + s.head;
   const wide = right - left, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : same ? Math.min(wide, s.phone ? wide : wide * 0.74) : s.phone ? wide * 0.98 : Math.min(430, wide * (rows.length < 40 ? 0.6 : 0.64));
   const foot = top + high;
   const x = scale(x0, x1, left, right, lx), y = scale(y0, y1, foot, top, ly);

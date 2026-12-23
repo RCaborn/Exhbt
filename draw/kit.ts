@@ -68,6 +68,19 @@ export function under(s: Scene, text: string): void {
   if (!s.words || !text) return; const lines = wrap(text, s.w - EDGE, s.tag, "r", s.m); s.write("finding", lines.map((t) => ({ text: t })), 0, s.h + 12); s.h += 14 + lines.length * s.tag * LEAD;
 }
 
+/** A few words beside a number, their last line level with its foot: to its right if they fit there, or to its left, in as few rows as that takes. Null when neither side has room. */
+export function flank(s: Scene, num: Box, size: number, text: string, left: number, right: number, most = 3): Box | null {
+  if (!s.words || !text) return null; const foot = num.y + size * 0.97, gap = 8;
+  for (const [n, side] of [[1, 1], [2, 1], [1, -1], [2, -1], [3, 1], [3, -1]] as const) {
+    const room = Math.min(n === 1 ? 460 : 300, side > 0 ? right - num.x - num.w - gap : num.x - gap - left); if (n > most || room < 56) continue;
+    const l = wrap(text, room, s.tag, "r", s.m); if (l.length > n || l.some((t) => s.m(t, s.tag, "r") > room)) continue;
+    const lines = l.map((t) => ({ text: t })), z = s.size(lines), b = { x: side > 0 ? num.x + num.w + gap : num.x - gap - z.w, y: foot - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD, w: z.w, h: z.h };
+    if (b.y < 0 || !s.room.free(b, 4, 2) || s.room.under({ x: b.x, y: b.y + 2, w: b.w, h: b.h - 6 })) continue;
+    return s.write("finding", lines, side > 0 ? b.x : num.x - gap, b.y, side > 0 ? "start" : "end", { halo: true });
+  }
+  return null;
+}
+
 /**
  * The note without the number that is printed large right beside it: "Roundest stretch, 0.66 at the far end" beside 0.66 is
  * "Roundest stretch at the far end". Only where the number stands between commas or at an end, so what is left reads as it was written.

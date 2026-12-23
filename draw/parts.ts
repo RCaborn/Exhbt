@@ -1,13 +1,13 @@
 import { BIG, EDGE, fitRows, level, lighter, noteWords, R, short, under, upright, type Pt } from "./kit";
 import { r1, radius } from "./marks";
 import { inOrder } from "./order";
-import { footAxis, frame, heart, leftAxis, leftRoom, order, seg, tickSize } from "./plane";
-import { sheet, stand, walk, type Row } from "./rows";
+import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, order, seg, tickSize } from "./plane";
+import { keyed, sheet, stand, walk, type Row } from "./rows";
 import { dateTicks, scale, ticks } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { conditions, match, stretch } from "./slice";
 import { cell, dateShow, number, places, wrap, type Weight } from "./text";
-import { PLOT_LIMITS } from "../recipe";
+import { PLOT_LIMITS, type Fact } from "../recipe";
 
 /** `shares`: a share for each group, always with what it is a share of. Forty or fewer cases are drawn one by one. */
 type Cell = { x: number; k: number; a: number; b: number; i: number };
@@ -124,37 +124,48 @@ function across(s: Scene, g: Graph, cells: { x: number; k: number; a: number; b:
   if (from) s.said.push(`The upright scale starts at ${from}%`);
   const yt = ticks(from, 100, 4).map((t) => ({ v: t.v, text: `${t.text}%` })), left = leftRoom(s, yt), steps = (r.steps ?? []).map((id) => g.fact(id)).filter((f) => !!f);
   const right = s.w - 6, title = r.names.share ?? `${short(g.name(r.y[0]))}, share of ${short(g.name(r.y[1])).toLowerCase()}`;
-  const top = (s.words ? wrap(title, right, z, "r", s.m).length * z * 1.24 + 14 : 4) + s.head, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : s.phone ? 250 : 310, foot = top + high;
+  const top = nameRoom(s, title) + s.head, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : s.phone ? 250 : 310, foot = top + high;
   const pad = (hi - lo) / kindsOf(xs) * 0.6, x = scale(lo - pad, hi + pad, left, right), y = scale(from, 100, foot, top);
   leftAxis(s, y, yt, left, right, title, 0, { grid: true }); frame(s, left, top, right, foot);
   const end = footAxis(s, x, show ? dateTicks(lo, hi, s.phone ? 5 : 8, show) : ticks(lo, hi, s.phone ? 5 : 8, true).filter((t) => t.v >= lo), foot, left, right, g.title(r.x!));
-  const rad = radius(cells.length, s.look.dot, s.phone) * 1.1, strong = names.length - 1, at = cells.map((c): [number, number] => [x(c.x), y(share(c))]);
+  // Of two series one is dark. One series is dark where the finding is: all of it, or the stretch or the step that is marked.
+  const picked = g.picked(), L = g.leads(), dark = (c: { k: number; i: number }) => (names.length > 1 ? (L ? L.includes(c.k) : c.k === names.length - 1) : picked ? !!picked[c.i] : !steps.length && r.strong !== ""), main = mainStep(g, steps);
+  const rad = radius(cells.length, s.look.dot, s.phone) * 1.1, at = cells.map((c): [number, number] => [x(c.x), y(share(c))]);
   if (names.length === 2) { const d: string[] = []; for (const v of new Set(xs)) { const p = cells.filter((c) => c.x === v); if (p.length === 2) { const a = y(share(p[0])), b = y(share(p[1])); for (let q = Math.min(a, b); q < Math.max(a, b); q += 8) s.room.dot(x(v), q); } if (p.length === 2) d.push(`M${r1(x(v))} ${r1(y(share(p[0])))}V${r1(y(share(p[1])))}`); } s.line("groups", d.join(""), "gx-hair gx-s-soft"); }
   at.forEach(([a, b], i) => { s.room.dot(a, b, 3); if (cells.length < 80) s.room.hold({ x: a - rad, y: b - rad, w: 2 * rad, h: 2 * rad }, "mark"); void i; });
-  s.marks("marks", "soft", at.filter((_, i) => names.length > 1 && cells[i].k !== strong), rad);
-  s.marks("groups", "strong", at.filter((_, i) => names.length < 2 || cells[i].k === strong), rad * 1.1, { halo: true });
+  s.marks("marks", "soft", at.filter((_, i) => !dark(cells[i]!)), rad);
+  s.marks("groups", "strong", at.filter((_, i) => dark(cells[i]!)), rad * 1.1, { halo: true });
   const all = { x: left + 2, y: s.words ? z * 1.24 + 4 : 0, w: right - left - 2, h: foot - z * 1.24 - 8 };
   if (r.guide?.kind === "level" && r.guide.axis === "x") moment(s, x(g.value(r.guide.at)!.value), top - s.head, foot, r.guide.name ?? g.value(r.guide.at)!.text, all);
-  const label = levels(s, g, steps, x, y, [lo - pad * 0.7, hi + pad * 0.7], all);
-  const picked = g.picked(), hot = cells.map((_, i) => i).filter((i) => picked?.[cells[i].i]), note = g.note();
+  const label = levels(s, g, steps, x, y, [lo - pad * 0.7, hi + pad * 0.7], all, undefined, main);
+  const noted = g.noted()?.rows ?? [], hot = cells.map((_, i) => i).filter((i) => (noted.length ? noted.includes(cells[i].i) : picked?.[cells[i].i])), note = main >= 0 ? null : g.note();
   if (note) { const c = heart((hot.length ? hot : cells.map((_, i) => i)).map((i) => at[i])); const max = s.phone ? 130 : 190; s.callout("finding", [s.noteLines(note, max), s.noteLines(note, max * 1.5)], { x: c[0], y: c[1], r: rad + 2 }, all, { must: true, far: 330 }); }
   label();
-  if (s.words && names.length > 1) names.forEach((n, k) => { const pts = at.filter((_, i) => cells[i].k === k), say = `The ${k === strong ? "darker" : "lighter"} marks are ${n}`, v = s.named(n), spot = pts.map((p) => ({ p, b: s.room.place([s.size(v[0])], { x: p[0], y: p[1], r: rad }, all, { near: 6, far: 200, line: true, clean: true }) })).filter((q) => q.b).sort((a, b) => a.b!.long - b.b!.long)[0]?.p ?? pts[0]; s.callout("groups", v, { x: spot[0], y: spot[1], r: rad }, all, { far: 200, near: 6, must: true, loose: true, say }); });
-  s.h = end + 2;
-  s.hits = { x: at.map((p) => p[0]), y: at.map((p) => p[1]), shade: cells.map((c) => (c.k === strong || names.length < 2 ? "strong" : "soft")), steps: order(cells.map((_, i) => i), hot.length ? hot : cells.map((_, i) => i), xs, cells.map(share)),
-    read: (k) => { const c = cells[k]; return { title: `${number(share(c), 0)}%`, rows: [{ text: `${number(c.a)} of ${number(c.b)}` }, { text: xc.type === "date" ? cell(xc, c.i) : `${short(g.name(r.x))} ${number(c.x)}` }, ...(by ? [{ shade: (c.k === strong ? "strong" : "soft") as Shade, text: by.levels![c.k] }] : [])] }; } };
+  // Each series is named by its own marks, or by one mark of its own under the graph where the plot has no room for its name.
+  const unnamed: [Shade, string][] = [];
+  if (s.words && names.length > 1) names.forEach((n, k) => { const pts = at.filter((_, i) => cells[i].k === k), v = s.named(n), spot = pts.map((p) => ({ p, b: s.room.place([s.size(v[0])], { x: p[0], y: p[1], r: rad }, all, { near: 6, far: 200, line: true, clean: true }) })).filter((q) => q.b).sort((a, b) => a.b!.long - b.b!.long)[0]?.p ?? pts[0]; if (spot && !s.callout("groups", v, { x: spot[0], y: spot[1], r: rad }, all, { far: 200, near: 6, must: !s.last, loose: true }) && s.last) unnamed.push([dark({ k, i: -1 }) ? "strong" : "soft", n]); });
+  s.h = end + 2; if (unnamed.length) s.h = keyed(s, unnamed, undefined, s.h + 12, 4.5) + 2;
+  s.hits = { x: at.map((p) => p[0]), y: at.map((p) => p[1]), shade: cells.map((c) => (dark(c) ? "strong" : "soft")), steps: order(cells.map((_, i) => i), hot.length ? hot : cells.map((_, i) => i), xs, cells.map(share)),
+    read: (k) => { const c = cells[k]; return { title: `${number(share(c), 0)}%`, rows: [{ text: `${number(c.a)} of ${number(c.b)}` }, { text: xc.type === "date" ? cell(xc, c.i) : `${short(g.name(r.x))} ${number(c.x)}` }, ...(by ? [{ shade: (dark(c) ? "strong" : "soft") as Shade, text: by.levels![c.k] }] : [])] }; } };
 }
 const kindsOf = (v: number[]) => Math.max(1, new Set(v).size - 1);
+
+/** Which of the level lines the finding is: the marked number, or the stretch its note stands by. None when the note brings another number of its own. */
+export function mainStep(g: Graph, facts: readonly Fact[]): number {
+  const note = g.note(), noted = g.noted()?.rows, same = (f: Fact) => { const m = f.where ? match(g.data, f.where) : null; return !!m && m.filter(Boolean).length === noted!.length && noted!.every((i) => m[i]); }, digits = (t: string) => t.replace(/[^\d.,\u2212-]/g, "");
+  const k = noted ? facts.findIndex(same) : facts.findIndex((f) => f.id === g.r.mark); return k >= 0 && (!note?.big || digits(note.big) === digits(facts[k]!.text)) ? k : -1;
+}
 
 /**
  * Level lines: each fact's value drawn over the stretch of rows it describes, and printed on it.
  * The lines are drawn at once; the words come when the returned function is called, after the note.
  * Where rows in between don't belong to it, the line breaks, so it never covers what it leaves out.
+ * The one that is the finding (`main`) has the large number, and the note's words under it.
  */
-export function levels(s: Scene, g: Graph, facts: { value: number; text: string; where?: string; cols?: string[]; kind?: string }[], x: (v: number) => number, y: (v: number) => number, span: [number, number], all: { x: number; y: number; w: number; h: number }, margin?: number): () => void {
+export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => number, y: (v: number) => number, span: [number, number], all: { x: number; y: number; w: number; h: number }, margin?: number, main = -1): () => void {
   const X = g.val(g.r.x!), every = [...new Set(X.filter((v): v is number => v !== null))].sort((a, b) => a - b), half = every.length > 1 ? 0.42 * Math.min(...every.slice(1).map((v, i) => v - every[i])) : 0;
-  const done: { text: string; name: string; pts: [number, number][]; boxes: (typeof all)[] }[] = [], several = g.r.y.length > 1 && new Set(facts.map((f) => f.cols?.[0])).size > 1;
-  for (const f of facts) {
+  const done: { text: string; name: string; main: boolean; pts: [number, number][]; boxes: (typeof all)[] }[] = [], several = g.r.y.length > 1 && new Set(facts.map((f) => f.cols?.[0])).size > 1;
+  for (const [j, f] of facts.entries()) {
     const m = f.where ? match(g.data, f.where) : null, on = new Set(X.filter((v, i) => v !== null && (!m || m[i]))), runs: [number, number][] = [];
     every.forEach((v, i) => { if (!on.has(v)) return; if (i && on.has(every[i - 1])) runs[runs.length - 1][1] = v; else runs.push([v, v]); });
     if (!runs.length) continue;
@@ -164,30 +175,34 @@ export function levels(s: Scene, g: Graph, facts: { value: number; text: string;
     for (const [p, w] of pts) s.room.hold({ x: p - 4, y: w - 1.5, w: 8, h: 3 }, "line");
     // Its words stay over its own stretch, so nobody reads them against the wrong part.
     const boxes = [...ends].sort((a, b) => b[1] - b[0] - (a[1] - a[0])).filter(([p, q]) => q - p > 50).map(([p, q]) => ({ ...all, x: Math.max(all.x, p), w: Math.min(all.x + all.w, q) - Math.max(all.x, p) }));
-    done.push({ text: f.text, name: several && f.cols ? short(g.name(f.cols[0])) : "", pts, boxes: [...(boxes.length ? boxes : [all]), all] });
+    done.push({ text: f.text, name: several && f.cols ? short(g.name(f.cols[0])) : "", main: j === main, pts, boxes: [...(boxes.length ? boxes : [all]), all] });
   }
   const label = () => {
-  if (margin && s.words) {
-    // One line per measure: each is named where it ends, in the margin kept for it, pushed apart if they are close.
-    const e = done.map((q) => { const lines: Line[] = [{ text: q.text, size: s.phone ? 17 : 22, weight: "f" }, ...wrap(q.name, s.phone ? 74 : 110, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const }))]; return { lines, h: s.size(lines).h, y: q.pts[0][1] - (s.phone ? 17 : 22) * 0.62 }; }).sort((a, b) => a.y - b.y);
-    for (let i = 1; i < e.length; i++) { const over = e[i - 1].y + e[i - 1].h + 6 - e[i].y; if (over > 0) { e[i - 1].y -= over * 0.6; e[i].y += over * 0.4; } }
-    for (const q of e) s.write("guides", q.lines, margin, q.y);
-  }
-  else for (const q of done) {
-    const size = s.phone ? 17 : 20, lines: Line[] = [{ text: q.text, size, weight: "f" }, ...(q.name ? [{ text: q.name, weight: "b" as const }] : [])], mid = q.pts[Math.floor(q.pts.length / 2)];
-    if (!s.words) continue;
-    // On the line where it is clear of every mark, or off the marks with a hairline to it.
-    const put = q.boxes.slice(0, -1).some((box) => {
-      const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1);
-      if (s.along("guides", lines, own, box, { gap: 5, clean: true })) return true;
-      const spots = own.filter((_, i) => i % 3 === 0).map((p) => ({ p, b: s.room.place([s.size(lines)], { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: 200, line: true, clean: true }) })).filter((k) => k.b);
-      if (!spots.length) return false;
-      const best = spots.reduce((a, b) => (b.b!.long < a.b!.long ? b : a)).p;
-      return !!s.callout("guides", [lines], { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: 200 });
-    });
-    if (!put && !s.last) { s.want = 20; s.asks++; continue; }
-    if (!put) s.along("guides", lines, q.pts, q.boxes[0]) ?? s.callout("guides", [lines], { x: mid[0], y: mid[1], r: 2 }, all, { near: 8, far: 200, must: true });
-  }
+    if (margin && s.words) {
+      // One line per measure: each is named where it ends, in the margin kept for it, pushed apart if they are close.
+      const e = done.map((q) => { const lines: Line[] = [{ text: q.text, size: s.phone ? 17 : 22, weight: "f" }, ...wrap(q.name, s.phone ? 74 : 110, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const }))]; return { lines, h: s.size(lines).h, y: q.pts[0][1] - (s.phone ? 17 : 22) * 0.62 }; }).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < e.length; i++) { const over = e[i - 1].y + e[i - 1].h + 6 - e[i].y; if (over > 0) { e[i - 1].y -= over * 0.6; e[i].y += over * 0.4; } }
+      for (const q of e) s.write("guides", q.lines, margin, q.y); return;
+    }
+    const n = main >= 0 ? g.note() : null, words = n ? [n.text, n.chance].filter(Boolean).join(". ") : "";
+    for (const q of [...done].sort((a, b) => Number(b.main) - Number(a.main))) {
+      const big = q.main ? BIG(s) : s.phone ? 16 : 18, num: Line = { text: q.main && n?.big ? n.big : q.text, size: big, weight: "f" }, said1 = q.main ? lighter(words, q.text) : "", more = (max: number): Line[] => (said1 ? wrap(said1, max, s.tag, "r", s.m).map((text) => ({ text })) : []), base: Line[] = [num, ...(q.name ? [{ text: q.name, weight: "b" as const }] : [])];
+      const forms = said1 ? [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 96 : 130].map((m) => [...base, ...more(m)]) : [base], layer = q.main ? "finding" as const : "guides" as const, mid = q.pts[Math.floor(q.pts.length / 2)];
+      if (!s.words) continue;
+      // On the line where it is clear of every mark, or off the marks with a hairline to it.
+      const put = q.boxes.slice(0, -1).some((box) => {
+        const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1);
+        if (forms.some((lines) => s.along(layer, lines, own, box, { gap: 5, clean: true }))) return true;
+        const spots = own.filter((_, i) => i % 3 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: 200, line: true, clean: true }) })).filter((k) => k.b);
+        if (!spots.length) return false;
+        const best = spots.reduce((a, b) => (b.b!.long < a.b!.long ? b : a)).p;
+        return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: 200 });
+      });
+      if (!put && !s.last) { s.want = 20; s.asks++; continue; }
+      if (put) continue;
+      // With no clear place even then, the number keeps its line and the words go under the graph.
+      if (!forms.some((lines) => s.along(layer, lines, q.pts, q.boxes[0])) && !s.callout(layer, forms, { x: mid[0], y: mid[1], r: 2 }, all, { near: 8, far: 200 })) { if (!s.along(layer, base, q.pts, q.boxes[0])) s.callout(layer, [base], { x: mid[0], y: mid[1], r: 2 }, all, { near: 8, far: 200, must: true }); if (said1) s.below.push(said1); }
+    }
   };
   const kinds = new Set(facts.map((f) => f.kind));
   if (done.length && kinds.size === 1) { const k = [...kinds][0], w = k === "mean" ? "average" : k === "median" ? "median" : k === "share" ? "share" : ""; if (w) s.said.push(several ? `Thick lines are the ${w}s` : done.length > 1 ? `Thick lines show the ${w} of each part` : `The thick line is the ${w}`); }

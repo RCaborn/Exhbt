@@ -3,7 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import type { Look } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { Room, type Box } from "./place";
-import { date, dateShow, esc, fill, forEach, number, said, saysNumber, scaleName, unit, wrap, type Measure, type Weight } from "./text";
+import { date, dateShow, esc, fill, forEach, number, plural, said, saysNumber, scaleName, unit, wrap, type Measure, type Weight } from "./text";
 import { conditions, match } from "./slice";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
@@ -138,6 +138,10 @@ export class Graph {
     if (n && /^(yes|no|y|n|true|false)$/i.test(t) && !(this.col(col)?.levels ?? []).some((l) => l && !/^(yes|no|y|n|true|false)$/i.test(l.trim()))) return `${of}: ${/^(y|yes|true)$/i.test(t) ? "yes" : "no"}`;
     return /^[a-z][a-z]+( |$)/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
   }
+  /** What one mark is, in the plural, for a sentence under the graph: "waits", "requests". */
+  many(): string { const n = this.r.names; return n.rows ?? (n.row ? plural(n.row, 2) : "readings"); }
+  /** Rows picked out by their own names, where a row is a name and no column groups them. */
+  chosen(): Set<number> | null { const want = (this.r.strongs?.length ? this.r.strongs : this.r.strong ? [this.r.strong] : []).map((w) => w.toLowerCase()), hit = want.length ? Array.from({ length: this.n }, (_, i) => i).filter((i) => want.includes(this.label(i).toLowerCase())) : []; return hit.length ? new Set(hit) : null; }
   /** One row's label, when the person has switched row names on. */
   label(i: number) { return this.data.cols.find((c) => c.type === "label" && c.text)?.text?.[i] ?? ""; }
 }

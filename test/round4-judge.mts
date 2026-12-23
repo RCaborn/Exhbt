@@ -23,7 +23,7 @@ const WANT: Record<string, Want> = {
   "number-elsewhere": { title: "The pond was deepest at the fourth stake in March", has: [/71 cm/], not: [/\b18\b/, /August/] },
   "joined-groups": { title: "The bigger the garden, the fewer dogs were walked daily", has: [/None/, /Small/, /Medium/, /Large/, /Huge/, /26%, 13 of 50/] },
   "mend-the-number": { title: "Kiln B overtook Kiln A", has: [/Kiln A/, /Kiln B/], not: [/388/] },
-  "key-goes-last": { title: "The new desk cut the longest queues", has: [/95% are under the black lines/, /Wait, minutes/], not: [/minutes, min/] },
+  "key-goes-last": { title: "The new desk cut the longest queues", has: [/Each tall line has 95% of its \w+ to the left/, /Wait, minutes/], not: [/minutes, min/] },
   "same-names": { title: "Evening visitors to North Hall rose most", has: [/Evening/, /Morning/, /North/, /South/] },
   "nameless-line": { title: "Chess missed more sessions than Drama from 2022", has: [/Goal 8%/], not: [/change places/] },
   "missing-limit": { title: "Two stalls broke the noise rule", has: [/Rule 85 dB/], not: [/0\.36/] },

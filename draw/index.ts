@@ -4,7 +4,9 @@ import { fronted, noteWords, saidTwice } from "./kit";
 import { stepsOf } from "./order";
 import { readLook, type Look } from "./look";
 import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
-import { asYears, date, dateShow, esc, guess, number, oddPlural, saysNumber, unit, type Measure } from "./text";
+import { asYears, date, dateShow, esc, guess, number, plural, saysNumber, unit, type Measure } from "./text";
+import { averaged } from "./columns";
+import { run } from "./lines";
 import { plane } from "./plane";
 import { few, strips } from "./strips";
 import { small } from "./small";
@@ -16,6 +18,7 @@ import { mean, median } from "./scale";
 
 export { LAYERS, type Layer, type Hits, type Readout, type Zoom } from "./scene";
 export { readLook, type Look } from "./look";
+export { plural } from "./text";
 
 /** A graph that has been through every check: the stored recipe, and its rows if they live in a file of their own. */
 export type Checked = { recipe: Recipe; data?: PlotData };
@@ -70,7 +73,7 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
     if (r.form !== "few" && !drawable(r, data)) { s.h = 1; s.said.push("There are no rows to draw"); return s; }
     if (r.small && r.form !== "few") small(s, G);
     else if (r.form === "few") few(s, G);
-    else if (r.form === "cloud" || (r.form === "nothing" && r.x)) plane(s, G);
+    else if (r.form === "cloud" || (r.form === "nothing" && r.x)) { const a = averaged(G); if (a) run(s, a.graph, a.behind); else plane(s, G); }
     else if (r.form === "time") time(s, G, o.window);
     else if (r.form === "calendar") calendar(s, G);
     else if (r.form === "shares") shares(s, G);
@@ -91,7 +94,7 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
   if (s.want) s = at(best.head, true);
   if (o.height) s.h = o.height;
   // What changes how the picture is read stays in view. How the lines were made waits behind one press.
-  const must = /starts at|in every 100|^95% are|^The black lines are|^The line across |^(?:The thick line|Thick lines) |^Lines join |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall) tick|^No |^The scale |^Each step |^Press |have a (?:reading|figure) missing$/, said = s.said.filter((t) => must.test(t)), more = s.said.filter((t) => !must.test(t));
+  const must = /starts at|^The line across |^The (?:upright|dotted) line |^(?:Lines join|The line joins) |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall|Each tall) (?:tick|line)|^(?:The thick line|Thick lines) |^No |^The scale |^Each step |^Press |have a (?:reading|figure) missing$/, said = s.said.filter((t) => must.test(t)), more = s.said.filter((t) => !must.test(t));
   // "Swimmers starts at 100" isn't English: a name that may be a plural leaves the scale to start.
   said.forEach((t, i) => { const n = /^(.+) (starts (?:at .+|above zero))$/.exec(t); if (n && n[1]!.split(" ").some((w, j, l) => (j === 0 || j === l.length - 1) && w.length > 3 && /[^su]s$/i.test(w))) said[i] = `The scale ${n[2]}`; });
   if (r.thin && r.thin.shown < r.thin.of) said.push(`Showing ${number(r.thin.shown)} of ${number(r.thin.of)}, chosen evenly`);
@@ -148,7 +151,6 @@ function named(g: Checked): boolean {
   const r = g.recipe, w = r.names.row!.toLowerCase().split(/\s+/).pop()!.replace(/ies$|y$/, "").replace(/(ss|sh|ch|x)es$/, "$1").replace(/s$/, "").replace(/[^a-z]/g, ""), G = new Graph(r, rowsOf(g)), page = [G.words(r.title), ...r.y.map((n) => G.name(n)), r.names.scale ?? "", r.x ? G.name(r.x) : "", ...(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []).map((l) => G.called(l, r.by))].join(" ").toLowerCase();
   return w.length > 1 && new RegExp(`(?<![a-z])${w}(?:s|es|y|ies)?(?![a-z])`).test(page);
 }
-export const plural = (w: string, n: number) => (n === 1 ? w : oddPlural(w) ? oddPlural(w)! : /(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /person$/.test(w) ? w.replace(/person$/, "people") : `${w}s`);
 
 /** The numbers behind the picture, for a screen reader: each group's count, middle and ends, then the picked-out rows. */
 export function table(g: Checked): string {

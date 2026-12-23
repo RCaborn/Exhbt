@@ -107,8 +107,13 @@ const EACH: Record<string, string> = { m: "a metre", cm: "a centimetre", mm: "a 
 export const oneOf = (name = "") => { const n = name.trim().toLowerCase(); return /^(?:number of )?[a-z]{3,}s(?: of [a-z]+)?$/.test(n) && !/(?:ss|us|is)$/.test(n) ? n.replace(/^number of /, "").replace(/ of [a-z]+$/, "").replace(/ies$/, "y").replace(/(ch|sh|x|ss)es$/, "$1").replace(/s$/, "") : ""; };
 export function forEach(step = 1, u?: string, spoken = false, name = ""): string { return step === 1 ? (u ? (spoken && EACH[u]) || `for each ${unit("1", u).replace(/^1\s(?=\D)/, "")}` : oneOf(name) ? `for each ${oneOf(name)}` : "for each 1 more") : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}`; }
 
-/** What the ticks and the black lines are: said under the graph where there is room, and one press away where there isn't. */
-export const TICKS = /^(?:(?:The tall|Tall) ticks? |95% are under the black line|95 in every 100 are (?:faster than|under) the black line|The black lines? (?:are|is) |(?:The thick line|Thick lines) |Lines join )/;
+/** One word or a few for several things: "part of the house" is "parts of the house". */
+export function plural(w: string, n: number): string {
+  if (n === 1) return w; const of = /^(\S.*?)( (?:of|in|on|at|for|from|with|per) .+)$/.exec(w); if (of) return plural(of[1]!, n) + of[2]!;
+  return oddPlural(w) ? oddPlural(w)! : /(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /person$/.test(w) ? w.replace(/person$/, "people") : `${w}s`;
+}
+/** What the ticks and the tall lines are, each by what it marks and never by its colour, which is the theme's to choose: said under the graph where there is room, and one press away where there isn't. */
+export const TICKS = /^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) )/;
 /** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
 export const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
