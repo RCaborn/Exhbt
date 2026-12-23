@@ -74,7 +74,7 @@ for (const [on, viewport] of SIZES) {
       await expect.poll(() => told(page)).toContain(`report-with-chart.pdf read: ${counts}. It’s on your page.`);
       await fits(page, "a file added");
       await axe(page, "a file added");
-      expect(await page.getByRole("heading", { level: 1 }).filter({ visible: true }).count(), "one main heading").toBe(1);
+      expect(await page.evaluate(() => [...document.querySelectorAll("h1")].filter((h) => h.checkVisibility() && !h.closest("[inert]")).length), "one main heading").toBe(1);
 
       await go(page).click();
       await expect(heading(page, /link/i)).toBeVisible();
@@ -164,21 +164,29 @@ test("a file that is no use says why, in its own row, and the good one goes on",
 
 test("nothing that can be read is said over the buttons", async ({ page }) => {
   await openOn(page, atWork());
-  await pick(page, [{ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.from("x") }]);
+  await pick(page, ["clip.mp4", "song.mp3"].map((name) => ({ name, mimeType: "video/mp4", buffer: Buffer.from("x") })));
   await expect(problem(page)).toHaveText("We found no files we can read in there. Try a PDF, Word or PowerPoint.");
   await expect(rows(page)).toHaveCount(0);
 });
 
-test("from a folder of 34, the work is taken and what is left out is said", async ({ page }) => {
+test("from a folder, the work is taken and what is left out is said", async ({ page }) => {
+  await openOn(page, atWork());
+  await pick(page, [text("Chapter.txt", WORDS), text("README.md", "Read me first please, thank you."), { name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.from("x") }, pdf("Report.pdf")]);
+  await expect(page.getByText("Left out 2: README.md (6 words) and clip.mp4. We read PDF, Word, PowerPoint and spreadsheets.")).toBeVisible();
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).first()).toContainText("Report.pdf");
+  await fits(page, "a folder");
+});
+
+test("from a folder of 34, twenty are kept and it says so", async ({ page }) => {
   await openOn(page, atWork());
   const many = Array.from({ length: 31 }, (_, i) => text(`chapter-${String(i + 1).padStart(2, "0")}.txt`, `${WORDS} Chapter ${i}.`));
   await pick(page, [...many, text("README.md", "Read me first please, thank you."), { name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.from("x") }, pdf("Report.pdf")]);
-  await expect.poll(async () => (await kept(page))?.state.left ?? "", { timeout: 60_000 }).toContain("README.md (6 words)");
+  await expect.poll(async () => (await kept(page))?.state.left ?? "", { timeout: 60_000 }).toContain("One project takes 20, so we kept 20, PDFs first.");
   const { state } = (await kept(page))!;
   expect(state.files).toHaveLength(20);
   expect(state.files.some((f) => f.name === "Report.pdf")).toBe(true);
-  expect(state.left).toContain("clip.mp4");
-  await expect(page.getByText("clip.mp4")).toBeVisible();
+  await expect(page.getByText(state.left!.replace(/'/g, "’"))).toBeVisible();
   await expect(piece(page)).toHaveCount(1);
   await expect(rows(page)).toHaveCount(3);
   await expect(page.getByRole("button", { name: "17 more" })).toBeVisible();
@@ -234,14 +242,14 @@ test("a long file is read without holding the page up, with the processor slowed
   const file = readFileSync(join(__dirname, "fixtures", "report-long-text.pdf"));
   // The longest time between two frames while the file is read and its page drawn.
   await page.evaluate(() => {
-    const w = window as unknown as { gaps: number[]; stop: boolean };
+    const w = window as unknown as { gaps: number[]; enough: boolean };
     w.gaps = [];
     let last = performance.now();
     const f = () => {
       const t = performance.now();
       w.gaps.push(t - last);
       last = t;
-      if (!w.stop) requestAnimationFrame(f);
+      if (!w.enough) requestAnimationFrame(f);
     };
     requestAnimationFrame(f);
   });
@@ -249,8 +257,8 @@ test("a long file is read without holding the page up, with the processor slowed
   await expect(rows(page)).toHaveAttribute("data-status", "ready", { timeout: 60_000 });
   await page.waitForTimeout(1_200);
   const gaps = await page.evaluate(() => {
-    const w = window as unknown as { gaps: number[]; stop: boolean };
-    w.stop = true;
+    const w = window as unknown as { gaps: number[]; enough: boolean };
+    w.enough = true;
     return w.gaps.sort((a, b) => b - a).slice(0, 5);
   });
   console.log(`longest waits between frames while a file is read (ms): ${gaps.map((g) => g.toFixed(0)).join(", ")}`);

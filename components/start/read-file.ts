@@ -1,4 +1,4 @@
-import { DocError, DocNeedsServer, extractTextInBrowser } from "@/lib/doc-readers";
+import { decodeText, detectKind, DocError, DocNeedsServer, extractTextInBrowser } from "@/lib/doc-readers";
 import { numbersOnPage, PAGES_MAX, type NumberPage, type Run } from "@/lib/start/numbers";
 
 /*
@@ -12,6 +12,8 @@ export type FileWords =
   | { status: "consent"; needs: "scan" | "image" }
   | { status: "error"; error: string };
 
+/** The reader's sentence for a file with hardly any words in it. */
+const FEW = /much text/i;
 const isPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
 
 /** `tell` is told how many pages there are and which is being read. */
@@ -29,6 +31,11 @@ export async function readWords(file: File, tell: (pages: number, at: number) =>
     return { status: "ready", text: await extractTextInBrowser(file, { maxChars: Number.POSITIVE_INFINITY }), pages, numbers };
   } catch (e) {
     if (e instanceof DocNeedsServer) return { status: "consent", needs: e.kind };
+    // The reader turns away a note of a few words. Here it is read, and its words are counted like any other file's.
+    if (e instanceof DocError && FEW.test(e.message)) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (detectKind(bytes, file.name, file.type) === "text") return { status: "ready", text: decodeText(bytes).trim(), pages, numbers };
+    }
     return { status: "error", error: e instanceof DocError ? e.message : "We couldn't read that file." };
   }
 }

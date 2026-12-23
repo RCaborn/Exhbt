@@ -4,7 +4,7 @@ import { cleanStart, newStart, startReducer, whoOf, type KeptStart, type StartAc
 import type { StartState } from "../lib/start-types";
 import { makePdf } from "./doc-fixtures";
 import { uniqueEmail } from "./helpers";
-import { axe, connection, fits, go, heading, kept, openOn, PHONE, problem, ready, SIZES, switchOn, uniqueLink, wall } from "./start";
+import { axe, connection, fits, go, heading, kept, open, openOn, PHONE, problem, ready, SIZES, switchOn, uniqueLink, wall } from "./start";
 
 /**
  * The build and the finished page (decision 0045), with the stand-in for the AI. Each test is somebody new who is signed
@@ -57,7 +57,7 @@ async function begin(page: Page, opts: { name?: string; link?: string; file?: Pa
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(420_000);
-  await ready(request, ["/api/exhbts/draft", "/api/files/upload-url", "/portfolio", "/auth/dev"]);
+  await ready(request, ["/api/exhbts/draft", "/api/files/upload-url", "/auth/dev"]);
 });
 test.beforeEach(async ({ context }, info) => {
   test.setTimeout(180_000);
@@ -181,6 +181,8 @@ test("after a second failure it owns up, keeps the file in this browser and offe
   await expect(problem(page)).toHaveText("It still isn’t working. The fault is ours and your file is fine. Try again later from this browser.", { timeout: 60_000 });
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expect.poll(async () => (await kept(page))?.state.files.map((f) => f.fileId)).toEqual([null]);
+  // Their page has its own tests. Here it only has to be where they are sent.
+  await page.route("**/portfolio*", (route) => route.fulfill({ contentType: "text/html", body: "<title>Their page</title>" }));
   await go(page).click();
   await expect(page).toHaveURL(/\/portfolio/, { timeout: 60_000 });
   expect((await kept(page))?.state.files).toHaveLength(1);
@@ -237,7 +239,7 @@ test("a number that isn't in their file is counted, and the finished page sends 
   await expect(page).toHaveURL(new RegExp(`/exhbts/${p.id}/edit`), { timeout: 60_000 });
 });
 
-test("somebody whose free draft is used is told before anything is sent, and can keep the file as a project", async ({ page }) => {
+test("somebody whose free draft is used is told before anything is sent", async ({ page }) => {
   // The draft goes, and then the project it made.
   const res = await page.request.post("/api/exhbts/draft", { data: { text: WORDS.join(" "), buildId: crypto.randomUUID() } });
   expect(res.ok()).toBe(true);
@@ -247,6 +249,30 @@ test("somebody whose free draft is used is told before anything is sent, and can
   await expect(page.locator(".start-go")).toBeVisible();
   await expect(page.locator("#start-q")).toHaveText(/You already have a project on Free|Your free draft|Add work later/);
   await axe(page, "no draft left");
+});
+
+test("with the free draft used and room left, the file they had added is saved as a project to write up", async ({ page }) => {
+  await openOn(page, said("Alex McNeil"));
+  await page.locator("input[data-pick=file]").setInputFiles(REPORT);
+  await expect(page.locator(".start-file").first()).toHaveAttribute("data-status", "ready");
+  // The account's own answer about drafts, as it is once the draft is used and its project has been deleted.
+  let told = 0;
+  await page.route(/\/build(\?|$)/, async (route) => {
+    if (route.request().resourceType() !== "document") return route.continue();
+    const res = await route.fetch();
+    const html = (await res.text()).replace(/\\"draft\\":\{\\"ok\\":true\}/g, () => (told++, String.raw`\"draft\":{\"ok\":false,\"why\":\"used\",\"reason\":\"Used.\",\"freeAt\":\"2027-01-20T09:00:00.000Z\"}`));
+    await route.fulfill({ response: res, body: html });
+  });
+  await open(page);
+  expect(told, "the page was told").toBeGreaterThan(0);
+  await expect(page.locator("#start-q")).toHaveText("Save it for later");
+  await expect(page.getByText("Your free draft is used until 20 January. We can save your file as a project for you to write up.")).toBeVisible();
+  await axe(page, "save it for later");
+  await page.route(/\/exhbts\/[^/]+\/edit/, (route) => route.fulfill({ contentType: "text/html", body: "<title>The editor</title>" }));
+  await page.getByRole("button", { name: "Save it", exact: true }).click();
+  await expect(page).toHaveURL(/\/exhbts\/[^/]+\/edit/, { timeout: 60_000 });
+  const s = await state(page);
+  expect([s.projects, s.newest?.title, s.draft.ok]).toEqual([1, "report with chart", false]);
 });
 
 test("a photo goes on their page from the finished screen", async ({ page }) => {

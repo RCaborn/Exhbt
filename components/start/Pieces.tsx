@@ -217,17 +217,22 @@ export function MainPiece({ s, stage }: At) {
     const flight = new Promise<void>((done) => stage.gather(landingsOf(piece, page), () => done()));
     // Turned, resized or stalled, the page always ends with its graph.
     const pace = Math.max(1, Number(stage.arrived.get("pace")) || 1);
-    const whole = Promise.race([flight, wait(1_500 * pace)]).then(async () => {
-      if (!on) return;
-      setPhase("settle");
-      await wait(620);
-      if (on) setPhase("rest");
-    });
-    desk.act(whole);
+    desk.act(
+      Promise.race([flight, wait(1_500 * pace)]).then(async () => {
+        if (on) setPhase("settle");
+        await wait(620);
+      }),
+    );
     return () => {
       on = false;
     };
   }, [phase, desk, stage]);
+  // It swings once as the last dots land, and then the two small pieces can hang.
+  useEffect(() => {
+    if (phase !== "settle") return;
+    const id = setTimeout(() => setPhase("rest"), 620);
+    return () => clearTimeout(id);
+  }, [phase]);
 
   const flying = phase === "set" || phase === "fly";
   return (

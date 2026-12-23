@@ -38,6 +38,8 @@ const blank = (file: File | null): Paper => ({ file, text: "", pages: 0, at: 0, 
 export const SAMPLE = { id: "sample", name: "Power-forecast-report.pdf", url: "/start/Power-forecast-report.pdf" };
 /** Dropped or chosen at once, no more than this many are opened. */
 const OPEN_MAX = 120;
+/** How long a reader may say nothing. The reader itself has to arrive first, over whatever connection there is. */
+const QUIET_MS = 45_000;
 
 const mb = (bytes: number) => Math.ceil(bytes / MB).toLocaleString("en-GB");
 const idle = () => new Promise<void>((r) => ("requestIdleCallback" in window ? requestIdleCallback(() => r(), { timeout: 2_000 }) : setTimeout(r, 300)));
@@ -83,11 +85,16 @@ function createDesk(stage: Stage) {
     const answer = await new Promise<FileWords | null>((resolve) => {
       const heardIt = ({ data }: MessageEvent<{ id: number; pages?: number; at?: number; read?: FileWords }>) => {
         if (data.id !== id) return;
+        clearTimeout(quiet);
+        quiet = setTimeout(broke, QUIET_MS);
         if (data.pages) tell(data.pages, data.at ?? 0);
         if (data.read) end(data.read);
       };
       const broke = () => end(null);
+      // One that has gone quiet is given up on, and the page reads the file itself.
+      let quiet = setTimeout(broke, QUIET_MS);
       const end = (r: FileWords | null) => {
+        clearTimeout(quiet);
         w.removeEventListener("message", heardIt);
         w.removeEventListener("error", broke);
         resolve(r);
@@ -145,7 +152,7 @@ function createDesk(stage: Stage) {
       return;
     }
     if (got.status === "error") {
-      stage.store.dispatch({ do: "file-bad", id, why: curly(whyUnread(file.name, got.error)) });
+      stage.store.dispatch({ do: "file-bad", id, why: /much text/i.test(got.error) ? "We found hardly any words in this file." : curly(whyUnread(file.name, got.error)) });
       return;
     }
     const words = countWords(got.text);
