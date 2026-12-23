@@ -76,6 +76,10 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
 
   /* A thing or a group the title names. */
   if (one && col) {
+    // "The workshop still misses the limit" is about where it ended up, and "gained most" about how far it moved.
+    if (v.small === "pair" && v.y.length === 2) {
+      const its = (c?: string) => here.find((f) => f.kind === "value" && f.cols[0] === c && levelOfF(f, col) === one), f = levelOf(m, v, mark)?.kind === "aim" && /\b(?:still|miss(?:es|ed)?|limit|target|threshold|goal|standard|guideline|pass mark)\b/i.test(title) ? its(v.y[1]) : /\b(?:most|least)\b(?!\s+of\b)|\bfrom (?:a |an )?(?:loss|deficit|surplus|profit)\b/i.test(title) ? its(gapCol(t, v)) : undefined; if (f) return { f };
+    }
     if (mark && levelsOf(mark, col).includes(one)) return v.small ? { f: mark } : { f: mark, strong: one };
     const mine = here.filter((f) => levelsOf(f, col).includes(one) && f.kind !== "rows" && (f.parts || !f.conds.some((c) => c.col !== col && !v.small && c.op !== "=")));
     // "Lost ground", "missed it", "peaked": the reading the word is about.

@@ -298,9 +298,9 @@ function spanOut(m: Settled, s: string): string {
 }
 /** "Six months", "four projects over two years": how many rows, groups or dated columns a table has is there to be counted. */
 function sizesOut(m: Settled, s: string): string {
-  return s.replace(/(?<![\w.])(\d+|[a-z]+)((?:\s+[a-z]+)?\s+([a-z]{3,}))\b/gi, (all, n: string, tail: string, noun: string) => {
-    const k = NUMBER_WORDS[n.toLowerCase()] ?? Number(n), last = noun.toLowerCase(), base = single(last), first = tail.trim().split(/\s+/)[0]!.toLowerCase(); if (!Number.isFinite(k) || k < 2) return all; const one = base || single(first) || ""; if (!one) return all;
-    const has2 = m.tables.some((t) => !t.made && (t.keep.reduce((a, q) => a + q, 0) === k && (t.rowName.toLowerCase().split(" ").pop() === one || t.cols.some((c) => !c.num && c.type === "label" && plainName(c.name).toLowerCase() === one) || t.cols.some((c) => (c.type === "order" || c.type === "date") && ((c.grain === "time" ? "" : c.grain) === one || plainName(c.name).toLowerCase() === one))) || t.cols.some((c) => c.levels?.length === k && plainName(c.name).toLowerCase() === one) || t.cols.filter((c) => c.num && whenOf(c.name)?.kind.toLowerCase() === one).length === k));
+  return s.replace(/(?<![\w.])(\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)((?:\s+(?!over|in|at|on|for|of|and|from)[a-z]+)?\s+([a-z]{3,}))\b/gi, (all, n: string, tail: string, noun: string) => {
+    const k = NUMBER_WORDS[n.toLowerCase()] ?? Number(n), last = noun.toLowerCase(), base = single(last), first = tail.trim().split(/\s+/)[0]!.toLowerCase(); if (!Number.isFinite(k) || k < 2) return all; const one = ({ monthly: "month", weekly: "week", yearly: "year", daily: "day" } as Record<string, string>)[first] ?? (base || single(first)); if (!one) return all;
+    const has2 = m.tables.some((t) => !t.made && (t.keep.reduce((a, q) => a + q, 0) === k && (t.rowName.toLowerCase().split(" ").pop() === one || t.cols.some((c) => !c.num && c.type === "label" && plainName(c.name).toLowerCase() === one) || t.cols.some((c) => (c.type === "order" || c.type === "date") && ((c.grain === "time" ? "" : c.grain) === one || plainName(c.name).toLowerCase() === one))) || t.cols.some((c) => c.levels?.length === k && plainName(c.name).toLowerCase() === one) || t.cols.filter((c) => c.num && !c.made && whenOf(c.name)?.kind.toLowerCase() === one).length === k));
     return has2 ? tail : all;
   });
 }

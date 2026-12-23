@@ -214,7 +214,7 @@ export function markOf(m: Material, v: View, vis = visible(m, v)): F | undefined
 
 /** What the write-up's own table calls the same numbers: "Attendance" over 61%, 78% and 70%, where the file says "Att n". */
 function headed(m: Material, v: View, mark?: F): string | undefined {
-  if (v.form !== "shares" && v.form !== "time") return undefined;
+  if (v.form !== "shares" && v.form !== "time" || tableOf(m, v.table)?.turned) return undefined;
   const got = new Map<string, number>();
   for (const f of visible(m, v)) if (mark && (f.kind === mark.kind || mark.parts?.some((p) => p.kind === f.kind)) && f.cols[0] === v.y[0] && f.kind !== "count") for (const h of f.meets) if (h.q >= 0.3 && h.s.cell && h.s.name) { const w = plainName(h.s.name.split(", ").pop()!); if (/^[A-Za-z][a-z]+( [a-z]+){0,2}$/.test(w)) got.set(w, (got.get(w) ?? 0) + 1); }
   const best = [...got].sort((a, b) => b[1] - a[1])[0]; return best && best[1] > 1 ? best[0] : undefined;
@@ -366,7 +366,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   Object.assign(names, o.words?.names ?? {});
   const wide = (c: Col) => { let lo = Infinity, hi = -Infinity; for (const i of rows) if (has(c, i)) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return lo > 0 && hi / lo > 100; };
   const log: ("x" | "y")[] = v.form === "shares" || v.form === "dated" ? [] : [...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []), ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : [])];
-  const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : [])];
+  const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : [])];
   notes.push(...missing(t, v, notes));
   const holds = v.small && t.holds && t.holds.n > t.n ? `${plainNumber(t.holds.n, 0)} ${many(t.holds.what)}` : undefined;
   // A small graph that would draw the same picture again adds nothing.
