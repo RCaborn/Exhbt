@@ -1,7 +1,7 @@
 import { asides, Names, speaksOf, wordsOf } from "./alike";
 import type { F } from "./facts";
 import { keyIn } from "./key";
-import { measured } from "./measure";
+import { measured, unitIn } from "./measure";
 import { figures, headingUnit, normaliseUnit, squash } from "./num";
 import type { Place } from "./plan";
 import { spelled } from "./letters";
@@ -52,6 +52,8 @@ function looseEqual(a: Written, b: Written): boolean {
   const v = Math.abs(a.v), w = Math.abs(b.v), half = 0.5 * 10 ** -a.dp; if (b.dp > a.dp && figures(a.text) >= 2 && Math.abs(v - w) <= half * (1 + 1e-6)) return true;
   return a.unit === "%" && b.unit !== "%" && w <= 1 && b.dp >= 2 && Math.abs(v - w * 100) <= Math.max(half, 0.5 * 10 ** (2 - b.dp)) * (1 + 1e-6) && b.dp + 1 >= a.dp + 2;
 }
+/** "24 minutes" is in min. */
+const inUnit = (u: string | undefined, to: string): boolean => !!u && (normaliseUnit(u) === normaliseUnit(to) || unitIn(u)?.unit === to);
 /** The words that lead up to a name in a sentence, and aren't part of it. */
 const LED = /^(?:(?:and|or|but|then|once|one|two|with|using|used|the|a|an|to|by|for|in|on|we|i|it|they|compared|against|versus|vs|called|is|was|were|are|had|got|tested|tried|made|gave|took|both|either|between|from|of|as|at|my|our|other|group|half|while|where|which|that|this|these|those|each|every|all|have|has)\s+)+/i;
 /** What the codes mean, from every key in the write-up, in a heading, in a title or in a small table of its own. */
@@ -246,7 +248,7 @@ export class Tracer {
   inWords(v: Written, i: number, j: number): Hit[] {
     // "Gaps of 2, 4 and 8 mm" names the 2 mm row and gives it no number.
     const out: Hit[] = [], named = [this.q.rows[i]!.name, ...(this.acrossDim ? [this.q.across[j]!] : [])].flatMap((n) => wordsOf(n)).flatMap((x) => (x.n !== undefined && !x.code ? [x.n] : [])), itself = named.some((n) => near(n, Math.abs(v.v)));
-    for (const t of this.told) t.w.forEach((w, k) => { if (this.inIt(v, w, t) && !this.foreign(w) && !(itself && t.w.filter((q) => equal(q, w)).length < 2)) out.push({ fit: this.inSentence(t, k, i, j, v), w, place: { file: "", quote: t.s.text.length > 160 ? `${t.s.text.slice(0, 159)}…` : t.s.text } }); });
+    for (const t of this.told) t.w.forEach((w, k) => { if (this.inIt(v, w, t) && !this.foreign(w) && !(/* "Two of 18 (11 per cent)" */ this.q.shares && !v.unit && inUnit(w.unit, "%")) && !(itself && t.w.filter((q) => equal(q, w)).length < 2)) out.push({ fit: this.inSentence(t, k, i, j, v), w, place: { file: "", quote: t.s.text.length > 160 ? `${t.s.text.slice(0, 159)}…` : t.s.text } }); });
     // A table typed one cell to a line, that the reader made no table of.
     for (const l of this.lone) {
       if (!equal(v, l.w) || this.foreign(l.w)) continue; const one = (n: Names, k: number) => { for (const a of l.above) { const m = n.of([a]), top = Math.max(...m); if (top >= 0.75) return m[k]! >= top - 0.05 ? 0.7 : -0.5; } return 0; };
@@ -269,7 +271,7 @@ export class Tracer {
   private ownInWords(v: Written, i: number, j: number, sure: boolean | "like" = false): Written | undefined {
     for (const t of this.told) for (const [k, w] of t.w.entries()) {
       if (equal(v, w) || !comparable(v.unit ? v : { ...v, unit: w.unit }, w) || NOT_A_NUMBER.test(t.s.text.slice(0, w.at))) continue; const f = this.inSentence(t, k, i, j, w);
-      if ((!this.rowDim && this.acrossDim || f.row >= 0.5) && (!this.acrossDim || f.across >= 0.5) && (sure !== true || this.plainly(t, k, i, j, v)) && (sure !== "like" || (!this.rowDim || f.row > 0.5) && !(this.unit && w.unit && normaliseUnit(w.unit) !== normaliseUnit(this.unit)) && (this.unit ? !!w.unit : speaksOf([t.s.text, t.round[0] ?? "", t.s.under ?? ""].join(" "), this.q.measure) >= 0.35) && !t.w.some((q) => equal(q, v)) && (/\d/.test(w.text) || Math.abs(v.v) < 20) && Math.abs(w.v) <= Math.abs(v.v) * 5 && Math.abs(w.v) >= Math.abs(v.v) / 5)) return w;
+      if ((!this.rowDim && this.acrossDim || f.row >= 0.5) && (!this.acrossDim || f.across >= 0.5) && (sure !== true || this.plainly(t, k, i, j, v)) && (sure !== "like" || (!this.rowDim || f.row > 0.5) && (this.unit ? inUnit(w.unit, this.unit) : speaksOf([t.s.text, t.round[0] ?? "", t.s.under ?? ""].join(" "), this.q.measure) >= 0.35) && !t.w.some((q) => equal(q, v)) && (/\d/.test(w.text) || Math.abs(v.v) < 20) && Math.abs(w.v) <= Math.abs(v.v) * 5 && Math.abs(w.v) >= Math.abs(v.v) / 5)) return w;
     }
     return undefined;
   }
@@ -277,7 +279,7 @@ export class Tracer {
   private plainly(t: Told, k: number, i: number, j: number, v: Written): boolean {
     const w = t.w[k]!, s = t.s.text, before = s.slice(0, w.at), after = s.slice(w.end), names = [this.q.rows[i]!.name, ...(this.acrossDim ? [this.q.across[j]!] : [])];
     if (t.w.some((q) => equal(q, v)) || !/\d/.test(w.text) && (v.dp > 0 || Math.abs(v.v) >= 20) || names.some((n) => wordsOf(n).some((x) => x.n !== undefined && near(x.n, Math.abs(w.v)))) || [...this.rowNames, ...this.q.across].some((n) => { const l = wordsOf(n).filter((x) => x.n !== undefined && !x.small); return l.length === 1 && near(l[0]!.n!, Math.abs(w.v)); })) return false;
-    if (this.unit && (w.unit || /^(?:%|£|€|\$)$/.test(this.unit)) && normaliseUnit(w.unit ?? "") !== normaliseUnit(this.unit)) return false;
+    if (this.unit && (w.unit || /^(?:%|£|€|\$)$/.test(this.unit)) && !inUnit(w.unit, this.unit)) return false;
     if (/\b(?:by|another|extra|further|only an?|of the|out of)\s*(?:about |around |just |only |over |nearly )?[£$€]?$/i.test(before) && !this.q.shares || /^\s*(?:%|percent|per cent)?\s*(?:[a-z%°/²³]{1,14}\s+){0,4}?(?:more|less|fewer|higher|lower|faster|slower|quicker|longer|shorter|better|worse|above|below|ahead|behind|apart|times|difference|gap|better)\b/i.test(after)) return false;
     const heard = (l: string[], x: number) => this.hears(s, l).much[x]! >= 0.75, like = t.w.filter((q) => sameKind(q, w)).length, many = Math.max(1, this.rowDim ? this.hears(s, this.rowNames).there.length : 1) * Math.max(1, this.acrossDim ? this.hears(s, this.q.across).there.length : 1);
     if (this.rowDim && !heard(this.rowNames, i) || this.acrossDim && !heard(this.q.across, j) && !(this.q.shares && partOf(s, t.w, k)) && !fromTo(s, t.w, k)) return false;
@@ -351,7 +353,8 @@ export class Tracer {
       }
       // Its own name twice over: once on the line all the others stand on, where there is another number, and once off it.
       const near2 = mates.length ? mates : kin, held = (g: number) => near2.filter((o) => inG.get(o)![g]!.length).length / near2.length;
-      const strict = !!there && !!own?.spot && (astray && backed > 1 || held(own.spot.g) < held(there.g) - 0.2);
+      const good = (g: number) => near2.filter((o) => (best.get(o)![g]?.fit.all ?? -1) >= 0.8).length;
+      const strict = !!there && !!own?.spot && (astray && backed > 1 || held(own.spot.g) < held(there.g) - 0.2 || /* The others all stand under these very names in one table, and this one is found under names that are only like them in another. */ there.g !== own.spot.g && own.fit.all < minus - 0.05 && good(there.g) > Math.max(1, good(own.spot.g)));
       const said = most(c.words), fact0 = most(c.facts), /* A chance likeness among the worked-out numbers is nothing beside a sentence that gives it to somebody else. */ fact = said && said.fit.all <= -0.5 && fact0 && fact0.fit.all <= 0.45 ? undefined : fact0, other = most(c.hits.filter((h) => !h.not && h !== own && (!h.spot!.index || counts(h, c.j))));
       if (own && own.fit.all >= 0.4 && score >= minus + (strict ? 0.15 : -0.1) || own && line === own && score >= 0.4 && !there) {
         // Its names say little and only its line speaks for it, so a sentence that gives this row another number outranks it.
@@ -386,7 +389,7 @@ export class Tracer {
     for (const c of cells) {
       const t = out[c.i]![c.j]!, h = t.hit; if (t.is !== "placed" || !h || h.loose) continue; const l = cells.flatMap((o) => { const q = o !== c ? out[o.i]![o.j]! : null; return q?.is === "placed" && q.hit && (!h.spot || q.hit.spot?.g === h.spot.g) ? [q.hit.w] : []; });
       const bare = !this.q.shares && !this.q.mixed && l.length > 1 && !h.w.unit && !!l[0]!.unit && l.every((w) => w.unit === l[0]!.unit) && (!!h.spot || l.every((w) => w.dp !== h.w.dp));
-      if (bare || h.spot && (!trusted[h.spot.g] || this.repeats(h.spot, c.i, c.j)) && this.ownInWords(c.v, c.i, c.j, mine(h) && h.fit.all >= 0.75 ? "like" : false)) t.is = "unsure";
+      if (bare || h.spot && (!trusted[h.spot.g] || this.repeats(h.spot, c.i, c.j)) && this.ownInWords(c.v, c.i, c.j, mine(h) && h.fit.all >= 0.75 && trusted[h.spot.g] ? "like" : false)) t.is = "unsure";
     }
     // Every other thing has its numbers on one line of the table, and this one has them on two.
     if (this.rowDim && this.acrossDim && rows.length > 3) for (const which of ["r", "c"] as const) {
