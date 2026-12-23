@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { suggestIntroAction } from "@/app/(app)/portfolio/actions";
 import { loadPortfolioData } from "@/app/(app)/portfolio/load";
+import { suggestIntro } from "@/app/(app)/portfolio/suggest-intro";
 import { getCurrentUser } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/store";
 
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  * it tells the portfolio's builder of the job or industry the signed-in person wants, for e2e/bios.spec.ts. Both go
  * through the app's own code, so a test needs no button.
  *   GET  /dev/intro                    { aimKnown, aimFrom }, as /portfolio is given them (load.ts)
- *   POST /dev/intro { draft?, aim? }   suggestIntroAction's answer
+ *   POST /dev/intro { draft?, aim? }   "Suggest an intro"'s answer
  */
 const notHere = () => isSupabaseConfigured() || process.env.NODE_ENV === "production";
 
@@ -26,5 +26,5 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   if (notHere()) return new NextResponse("Not found", { status: 404 });
   const body = (await req.json().catch(() => ({}))) as { draft?: unknown; aim?: string };
-  return NextResponse.json(await suggestIntroAction(body.draft, body.aim));
+  return NextResponse.json(await suggestIntro(body.draft, body.aim));
 }

@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe names mended"
+run-name: "probe names biosmerge"
 on:
   workflow_dispatch:
 concurrency:
@@ -30,4 +30,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/phase2-builder.spec.ts e2e/portfolio-core.spec.ts e2e/phase2-teammates.spec.ts e2e/other-host.spec.ts e2e/shell.spec.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test e2e/bios.spec.ts e2e/portfolio-core.spec.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
