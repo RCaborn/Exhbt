@@ -14,6 +14,7 @@ import { found } from "./found";
 export { found };
 import { causes, claim, moves, stems, unmoved } from "./claims";
 import { countsItself } from "./placed";
+import { along, counted, typedCells } from "./beside";
 import { has, type Col, type Table } from "./table";
 
 /**
@@ -281,7 +282,7 @@ export function madeUp(m: Settled, s: string): string[] {
   const t = spanOut(m, s.replace(/\{[FS]\d+\}/g, " ").replace(/\bone in (?:every )?[a-z]+\b/gi, " ")), ok = material(m), bad = [...numbersIn(t)].filter((n) => !ok.has(n));
   // "41 ms" isn't in the material because somebody was P41: a number with a unit has to have been written with it.
   for (const w of t.matchAll(/(?<![\w.])([£$€]?)(\d[\d,]*(?:\.\d+)?)\s?(ms|s|min|mins|h|hours?|minutes?|seconds?|%|per cent|points?|mm|cm|m|km|g|kg|N|MPa|°C|°|p|times|people|students|percentage)(?![\w])/g)) { const n = w[2]!, u = w[3]!.replace(/^per cent$/, "%"), near = new RegExp(`(?<![\\w.])${n.replace(".", "\\.")}\\s?(?:${u === "%" ? "%|per cent" : `${u.replace(/s$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`})`, "i"); if (ok.has(n) && !near.test(m.text) && !m.said.some((x) => x.text === n || x.text.replace(/\s/g, "") === `${n}${u}`)) bad.push(w[0].trim()); }
-  for (const w of t.toLowerCase().matchAll(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand)\b/g)) if (!ok.has(String(NUMBER_WORDS[w[1]!]))) bad.push(w[1]!);
+  for (const w of t.toLowerCase().matchAll(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand)\b(?! times (?:as|the|more|less|longer|higher)\b)/g)) if (!ok.has(String(NUMBER_WORDS[w[1]!]))) bad.push(w[1]!);
   return bad;
 }
 const slotsOf = (s: string) => [...s.matchAll(/\{([^{}]*)\}/g)].map((q) => q[1]!.trim());
@@ -300,10 +301,11 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
     if (wordCount(s) > limit && !(field === "title" && wordCount(s) <= PLOT_LIMITS.titleMost && twoLines(printed(m, s)))) return fail("words", `is ${wordCount(s)} words, over ${limit}`);
     if (field === "title" && (/\?/.test(s) || wordCount(s) < 3)) return fail("words", "is a question or a label");
     const stiff = field === "title" && UNSAID.exec(s); if (stiff) return fail("words", `says "${stiff[0].trim()}", which nobody would say aloud`);
-    if (field === "title") { const said = stems(`${m.text} ${m.tables.map((t) => t.cols.map((c) => c.name).join(" ")).join(" ")}`); if (![...stems(s.replace(/\{[FS]\d+\}/g, " "))].some((w) => said.has(w) || [...said].some((q) => q.startsWith(w) || w.startsWith(q))) && !numbersIn(s.replace(/\{[FS]\d+\}/g, " ")).size) return fail("words", "shares no word with the write-up"); }
+    if (field === "title") { const said = stems(`${m.text} ${m.tables.map((t) => t.cols.map((c) => `${c.name} ${c.type === "label" || c.levels ? c.raw.slice(0, 60).join(" ") : ""}`).join(" ")).join(" ")}`); if (![...stems(s.replace(/\{[FS]\d+\}/g, " "))].some((w) => said.has(w) || [...said].some((q) => q.startsWith(w) || w.startsWith(q))) && !numbersIn(s.replace(/\{[FS]\d+\}/g, " ")).size) return fail("words", "shares no word with the write-up"); }
     const ids = slotsOf(s), vals = ids.map((id) => m.facts.find((f) => f.id === id) ?? m.sid(id));
     if (vals.some((q) => !q) || /[{}]/.test(s.replace(/\{[FS]\d+\}/g, ""))) return fail("slots", `${ids.filter((_, i) => !vals[i]).join(", ") || "a brace"} isn't in the card`);
-    const bad = madeUp(m, s);
+    // A count taken off the rows, and one row's own two readings, are in the material though nobody wrote them down.
+    const sums = counted(m, s, at), cells = typedCells(m, s, at) ?? along(m, s, at), bad = madeUp(m, s).filter((q) => !(sums?.ok && new RegExp(`\\b${q}\\b`, "i").test(sums.text)) && !(cells?.ok && cells.nums.includes(q)));
     if (bad.length) return fail("digits", `${bad.join(", ")} isn't in the material`);
     const facts = vals.filter((q): q is F => !!q && "kind" in q), saids = vals.filter((q): q is Said => !!q && !("kind" in q));
     // A number in the words must be one the graph is about: any other tells a different story from the picture.

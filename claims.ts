@@ -7,7 +7,7 @@ import { isPace, plainName } from "./num";
 import type { Col, Table } from "./table";
 import { rowClaims } from "./rows";
 import { afterThat, misplaced } from "./placed";
-import { across, counted, otherColumn, timesFit, typedRun } from "./beside";
+import { across, along, among, aside, oneLine, counted, farEnds, otherColumn, timesFit, typedCells, typedRun } from "./beside";
 import { kindOf, waysOf, type Kind } from "./ways";
 
 /**
@@ -19,7 +19,7 @@ export type At = { v: View; f: F } | null;
 
 /* ---------------- words ---------------- */
 
-const UP = /\b(rose|rises?|rising|risen|increas\w*|grew|grows?|growing|more|higher|up|raise[sd]?|raising|gain(?:s|ed|ing)?|bigger|larger|longer|greater|climb\w*|jump(?:s|ed|ing)?|improv\w*|above|outperform\w*|wider|heavier|stronger|better|steeper|boost\w*|lift(?:s|ed)?|warmer|taller|older)\b/gi;
+const UP = /\b(rose|rises?|rising|risen|increas\w*|grew|grows?|grown|growing|more|higher|up|raise[sd]?|raising|gain(?:s|ed|ing)?|bigger|larger|longer|greater|climb\w*|jump(?:s|ed|ing)?|improv\w*|above|outperform\w*|wider|heavier|stronger|better|steeper|boost\w*|lift(?:s|ed)?|warmer|taller|older)\b/gi;
 const DOWN = /\b(fell|falls?|falling|fallen|decreas\w*|dropp?(?:s|ed|ing)?|cuts?|cutting|lower(?:s|ed)?|fewer|less|down|reduc\w*|shrank|shrinks?|shrinking|shrunk|smaller|shorter|declin\w*|lost|loses?|below|slip(?:s|ped)?|halv\w*|narrower|lighter|weaker|worse|sank|dipp?(?:s|ed)?|slid|wip(?:es?|ed) out|fad(?:e|es|ed|ing)|thin(?:s|ned)? out|shallower|flatter|cooler|thinner|younger)\b/gi;
 /** In a column of times, slower is a bigger number. */
 const SLOWER = /\b(slow(?:s|ed|er|ing)|(?<!less )slowly|less quickly|slow(?= down| people| them| us| you))\b/gi, FASTER = /\b(faster|quicker|(?<!less )quickly|less slowly|(?:sped|speeds?|speeded) (?:\w+ )?up)\b/gi;
@@ -37,7 +37,7 @@ export function moves(s: string, unit?: string, count = false): Move[] {
   // "When the sign went up" is when it happened, not which way the numbers went.
   const event = /\b(?:when|once|after|since|before|until|as)\b[^,{]*?\b(?:went|goes|go|going|gone|put|came|come|comes|taken|took|was|were|is|are|been)\s+(?=(?:up|down)\b)/gi, when = new Set([...s.matchAll(event)].map((q) => q.index + q[0].length));
   // "Five events fall in 1882", "more than half": where things sit and how many, not a change.
-  const plain = (q: Move) => /^falls?$/i.test(q.word) && /^\s+(?:in|on|between|within|inside|either|after|before)\b/i.test(s.slice(q.at + q.word.length)) || /^(?:more|less|fewer)$/i.test(q.word) && /^\s+than\s+(?:half|a|one|two|three|four|five|six|seven|eight|nine|ten|\{|\d)/i.test(s.slice(q.at + q.word.length));
+  const plain = (q: Move) => /^falls?$/i.test(q.word) && /^\s+(?:in|on|between|within|inside|either|after|before)\b/i.test(s.slice(q.at + q.word.length)) || /^(?:more|less|fewer)$/i.test(q.word) && /^\s+than\s+(?:half|a|one|two|three|four|five|six|seven|eight|nine|ten|doubl\w+|tripl\w+|trebl\w+|quadrupl\w+|twice|halv\w+|\{|\d)/i.test(s.slice(q.at + q.word.length));
   // "More slowly" says slower; the "more" in it says nothing of its own.
   const pace = (q: Move) => /^(?:more|less)$/i.test(q.word) && /^\s+(?:slowly|quickly)\b/i.test(s.slice(q.at + q.word.length));
   // "Delivery came up in half of them": it was mentioned, nothing rose.
@@ -463,7 +463,7 @@ function remainder(q: Said2): boolean {
 }
 const TIMES: [RegExp, number][] = [[/\bhalv(?:ed|es|ing)\b|\bby half\b|\bhalf as\b/i, 0.5], [/\bdoubl(?:ed|es|ing)\b|\bdouble\b(?![- ](?:blind|check|glaz|act))|\btwice\b|\btwo times\b/i, 2], [/\btrebl\w+|\btripl\w+|\bthree times\b/i, 3], [/\bfour times\b|\bquadrupl\w+/i, 4], [/\bfive times\b/i, 5], [/\bsix times\b/i, 6], [/\bten times\b/i, 10]];
 function times(q: Said2, vals: Map<string, F | Said>): string | null {
-  const { s, at, m, facts } = q, n = /\b(\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|fifty|hundred) times (?:as |the |more|less|\w+er\b|over\b)/i.exec(s), word = TIMES.find(([re]) => re.test(s)), want = word?.[1] ?? count(n?.[1]) ?? (n ? Number(n[1]) : undefined);
+  const { s, at, m, facts } = q, n = /\b(\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|fifty|hundred) times (?:as |the |more|less|\w+er\b|over\b)/i.exec(s), word = TIMES.find(([re]) => re.test(s)), want = word && /\bby half\b/i.test(s) && moves(s).length > 0 && moves(s).every((x) => x.way > 0) ? 1.5 : word?.[1] ?? count(n?.[1]) ?? (n ? Number(n[1]) : undefined);
   if (want === undefined || /\b(tested|asked|measured|repeated|visited|walked) \w* ?(?:twice|(?:two|three|four|five|six|ten) times)|\btwice (?:over|each)\b/i.test(s)) return null;
   const r = [...runs(s, vals).map((x) => x.to / x.from), ...(at ? [...comparisons(m, at), ...facts.flatMap((f) => (f.parts ? [f] : [])), ...visible(m, at.v).filter((x) => x.parts && (x.parts.includes(at.f) || x === at.f))].map((f) => f.parts![1].value / f.parts![0].value) : []), ...[at?.f, ...facts].filter((f): f is F => f?.kind === "ratio").map((f) => f.value)].filter((x) => Number.isFinite(x) && x > 0);
   const big = (x: number) => Math.max(x, 1 / x), text = (word ? word[0].exec(s)![0] : n![0]).trim(), k = s.indexOf(text), after = s.slice(k + text.length);
@@ -475,6 +475,8 @@ function times(q: Said2, vals: Map<string, F | Said>): string | null {
   }
   // One line of readings: the marked one against the reading before it, and against the first.
   if (at && t && at.v.small === "run" && !t.turned && ["value", "min", "max"].includes(at.f.kind)) { const x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]), on = x?.num && y?.num ? Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && Number.isFinite(y.num![i]!)).sort((a, b) => x.num![a]! - x.num![b]!) : [], i = on.findIndex((q) => Math.abs(y!.num![q]! - at.f.value) < 1e-9); if (i > 0) for (const o of [on[i - 1]!, on[0]!]) if (y!.num![o]! > 0 && at.f.value > 0) r.push(at.f.value / y!.num![o]!); }
+  // One line over the years: "doubled" is the last reading over the first.
+  if (at && t && at.v.form === "time" && !at.v.by && !t.turned) { const x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]), on = x?.num && y?.num ? Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && Number.isFinite(y.num![i]!) && Number.isFinite(x.num![i]!)).sort((a, b) => x.num![a]! - x.num![b]!) : []; if (on.length > 1 && x!.num![on[0]!] !== x!.num![on[1]!] && y!.num![on[0]!]! > 0 && y!.num![on.at(-1)!]! > 0) r.push(y!.num![on.at(-1)!]! / y!.num![on[0]!]!); }
   if (first !== undefined && first > 0 && !/\b(?:less|fewer|lower|smaller|shorter|slower|faster|quicker)\b/i.test(after)) { if (first > 1 !== want > 1) return `"${text}", and it is the other way round`; r.push(first); }
   // "Less than half as often", "more than twice": past the number on the side it says, and not far past it.
   const by = s.slice(0, k), more = /\b(?:over|more than|above)\s*$/i.test(by), less = /\b(?:under|less than)\s*$/i.test(by), short2 = /\b(?:nearly|almost|not quite)\s*$/i.test(by), W = big(want), fits = (x: number) => (short2 ? big(x) < W * 1.005 && big(x) >= W * 0.8 : more || less ? (more === want > 1 ? big(x) > W * 0.995 && big(x) <= W * 1.7 : big(x) < W * 1.005 && big(x) >= W * 0.75) : Math.abs(big(x) - W) <= W * 0.12);
@@ -545,6 +547,13 @@ export function claim(m: Settled, s: string, at: At, facts: F[], saids: Said[]):
   if (/\b(no (?:effect|impact|influence|bearing)|makes? no difference|made no difference)\b/i.test(s) && !/\bclear\b/i.test(s)) return "no effect found isn't proof of no effect";
   const place = misplaced(m, s, at, facts, saids) ?? afterThat(m, s, at, facts); if (place) return place;
   const typed = typedRun(s); if (typed) return typed;
+  const cells = typedCells(m, s, at); if (cells && !cells.ok) return `${cells.nums.join(" and ")} aren't that row's numbers`;
+  // "While pay rose by half" is about a column that isn't drawn: it is held against that column, and the rest is read alone.
+  const other = aside(m, s, at); if (other) return "bad" in other ? other.bad : claim(m, other.rest, at, facts, saids);
+  const line = along(m, s, at); if (line && !line.ok) return `"${line.what}" isn't what the readings do`; if (line && !/[,;]|\b(?:and|while|whereas|but|though|although|as)\b/.test(s)) return null;
+  const lone = oneLine(m, s, at); if (lone) return lone === true ? null : lone;
+  const group = among(m, s, at); if (group) return group === true ? null : group;
+  const far = farEnds(m, s, at); if (far) return far === true ? null : far;
   const row = flat ? null : rowClaims(m, s, at, facts); if (typeof row === "string") return row;
   // "Only the farm pond is over", "four of five went up", "three rooms got quieter": counted off the rows.
   const sum = flat ? null : counted(m, s, at); if (sum && !sum.ok) return `"${sum.text}" isn't what the rows count`;

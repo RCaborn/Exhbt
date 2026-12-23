@@ -8,7 +8,7 @@ const WORDS: Word[] = [
   ["time", /\b(?:sooner|earlier|briefer|snappier|faster|quicker|(?<!less )quickly|less slowly|(?:sped|speeds?|speeded) up)\b/gi, -1], ["time", /\b(?:slower|(?<!less )slowly|less quickly|longer|later(?= than\b|$))\b/gi, 1],
   ["cost", /\b(?:cheaper|less expensive|thriftier|more affordable)\b/gi, -1], ["cost", /\b(?:dearer|pricier|costlier|more expensive|more costly)\b/gi, 1],
   ["heat", /\b(?:cooler|colder|chillier|cooled|chilled)\b/gi, -1], ["heat", /\b(?:warmer|hotter|warmed|heated up)\b/gi, 1],
-  ["force", /\b(?:softer|easier|looser|gentler|weaker|slacker)\b/gi, -1], ["force", /\b(?:harder|stiffer|tighter|firmer|tougher|stronger)\b/gi, 1],
+  ["force", /\b(?:softer|easier|more easily|looser|gentler|weaker|slacker)\b/gi, -1], ["force", /\b(?:harder|stiffer|tighter|firmer|tougher|stronger)\b/gi, 1],
   ["sound", /\b(?:quieter|quietened|quietens|hushed|softer|less noisy|calmer)\b/gi, -1], ["sound", /\b(?:louder|noisier)\b/gi, 1],
   ["reach", /\b(?:nearer|closer|shorter|shallower|lower)\b/gi, -1], ["reach", /\b(?:further|farther|longer|deeper|higher|taller)\b/gi, 1],
   ["light", /\b(?:dimmer|darker|gloomier)\b/gi, -1], ["light", /\b(?:brighter|lighter)\b/gi, 1],

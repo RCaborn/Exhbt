@@ -7,6 +7,7 @@ import { fill } from "../draw/text";
 import { shareNames, sentenceWords } from "../halves";
 import { leans, unseen } from "../named";
 import { labelOf } from "../choose";
+import { TITLES4 } from "./titles4";
 import { end, is } from "./ok";
 
 const enc = (t: string) => new TextEncoder().encode(t);
@@ -108,6 +109,12 @@ is("a comparison with a place on the axis can be seen", !unseen("than the shady 
   const m = await read("# Lunch queues\n\nI timed the queue at five halls before and after a second till opened.\n\n## Result\n\nThe queue got shorter at four of the five halls.\n", "Hall,Before (min),After (min)\nNorth,12,7\nSouth,9,6\nEast,14,10\nWest,8,9\nPark,11,8\n"), base = { y: ["Before (min)", "After (min)"], by: "Hall", names: ["Before, min", "After, min", "Hall", "hall"] };
   for (const t of ["A second till shortened the queue at four of five halls", "Every hall but one had a shorter queue"]) { const q = ask(m, { ...base, title: t }); is(`kept, a count of things: ${t}`, q.kept, q.why); }
   for (const t of ["The queue got shorter at all five halls", "The queue got longer at four of five halls", "The queue got shorter at three of five halls"]) { const q = ask(m, { ...base, title: t }); is(`refused: ${t}`, !q.kept, q.why); }
+}
+
+for (const [id, report, csv, base, yes, no] of TITLES4) {
+  const m = await read(report, csv);
+  for (const t of yes) { const q = ask(m, { ...base, title: t }); is(`${id}, kept: ${t}`, q.kept, q.why); }
+  for (const t of no) { const q = ask(m, { ...base, title: t }); is(`${id}, refused: ${t}`, !q.kept, q.why); }
 }
 
 /* ---------------- labels ---------------- */
