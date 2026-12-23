@@ -1,24 +1,12 @@
-# The edit-on-page editor's specs on Safari's engine (WebKit), in the three Playwright projects that are
-# listed only when E2E_WEBKIT is set (playwright.config.ts): `safari` (Desktop Safari, the desktop
-# project's editor specs), `iphone` (iPhone 14, the touch project's specs) and `ipad` (iPad, the tablet's).
-# It is a workflow of its own so that CI's check and e2e jobs are not touched and report on their own:
-# a red WebKit run never makes the CI run red.
-# WebKit on Linux is not Safari on an iPhone (no real finger, on-screen keyboard or toolbars). What it can
-# and cannot show is in docs/briefs/edit-on-page/r3-notes-from-earlier-agents.md.
+# The probe branch's WebKit run (phase-2-glass-wk-probe, thrown away after it): the glass branch's tests that failed on
+# Safari's engine, twice each with no retry, after their cures; then a probe that prints what axe says of a sheet as it
+# opens and at rest, and what has the focus round an Undo. The list reporter prints each test's output, so each job's log
+# is the whole result.
 name: WebKit
 
 on:
-  push:
-    # A push that changes only the docs runs nothing here.
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-  # By hand, for a branch whose code has not had a WebKit run (its code pushes carried [skip ci]
-  # and its last push changed only the docs).
   workflow_dispatch:
 
-# One run per branch at a time. A newer push takes the place of a run still waiting;
-# the run already in progress finishes, so its results are not lost.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -27,42 +15,18 @@ permissions:
   contents: read
 
 jobs:
-  # One job, in groups: the desktop specs in six (about 141 tests each), the phone's and the tablet's together in one, and
-  # the same seven again under Safari's rule about the focus. In these projects each test is its own shard unit, so a long
-  # spec is split between groups, by the count of tests and not by their time. Six since the portfolio editor's specs
-  # joined the desktop ones on 27 Nov 2026: in four, the first group (most of e2e/editor-drag.spec.ts) ran out of its 38
-  # minutes under the focus rule with 14 tests not run, and the last took 37; by that run's test times the slowest of six
-  # takes about 28, and the limit below is 45. On 28 Nov 2026 e2e/phase2-draft-tools.spec.ts (29 tests) and
-  # e2e/editor-frame.spec.ts (7) joined the safari project, so the groups grew from about 135; no WebKit run has timed
-  # those 36 yet (draft-tools takes about five and a half minutes in Chromium), and they fall in two groups. Fourteen
-  # groups: CI has thirteen jobs (check and twelve shards) and WebKit fourteen. A push to a branch with an open pull
-  # request starts CI twice (once for the push and once for the pull request) and WebKit once, so it asks for 40 runners
-  # against the 20 there are. The main session cancels the push's CI run, which leaves 27, so seven jobs wait for the
-  # first to finish (CI's check, after about three minutes, then its shortest groups and the phones', after ten to
-  # fifteen).
   e2e-webkit:
-    name: e2e-webkit (${{ matrix.name }} ${{ matrix.shard }}/${{ matrix.of }}${{ matrix.focus && ', the focus rule' || '' }})
+    name: probe (${{ matrix.label }}${{ matrix.focus && ', the focus rule' || '' }})
     runs-on: ubuntu-latest
-    timeout-minutes: 52
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: safari, projects: "--project=safari", shard: 1, of: 6 }
-          - { name: safari, projects: "--project=safari", shard: 2, of: 6 }
-          - { name: safari, projects: "--project=safari", shard: 3, of: 6 }
-          - { name: safari, projects: "--project=safari", shard: 4, of: 6 }
-          - { name: safari, projects: "--project=safari", shard: 5, of: 6 }
-          - { name: safari, projects: "--project=safari", shard: 6, of: 6 }
-          - { name: iphone-ipad, projects: "--project=iphone --project=ipad", shard: 1, of: 1 }
-          # The same again under Safari's rule about the focus, which WebKit on Linux does not have (e2e/editor-test.ts, safariFocus).
-          - { name: safari, projects: "--project=safari", shard: 1, of: 6, focus: safari }
-          - { name: safari, projects: "--project=safari", shard: 2, of: 6, focus: safari }
-          - { name: safari, projects: "--project=safari", shard: 3, of: 6, focus: safari }
-          - { name: safari, projects: "--project=safari", shard: 4, of: 6, focus: safari }
-          - { name: safari, projects: "--project=safari", shard: 5, of: 6, focus: safari }
-          - { name: safari, projects: "--project=safari", shard: 6, of: 6, focus: safari }
-          - { name: iphone-ipad, projects: "--project=iphone --project=ipad", shard: 1, of: 1, focus: safari }
+          - { label: safari }
+          - { label: safari, focus: safari }
+          - { label: iphone, phone: "yes" }
+          - { label: iphone, phone: "yes", focus: safari }
     env:
       E2E_WEBKIT: "1"
       E2E_FOCUS: ${{ matrix.focus }}
@@ -74,21 +38,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps webkit
-      # It stops itself after 45 minutes, inside the job's 52, so a slow run still writes its report and its summary.
-      - run: npx playwright test ${{ matrix.projects }} --shard=${{ matrix.shard }}/${{ matrix.of }} --reporter=list,github,html,json --global-timeout=2700000
-        env:
-          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/webkit.json
-          PLAYWRIGHT_HTML_OPEN: never
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report-webkit-${{ matrix.name }}-${{ matrix.shard }}${{ matrix.focus && '-focus' || '' }}
-          path: playwright-report/
-          retention-days: 7
-      # Last, so that the end of the job's log is what this WebKit says it is (once a run) and the account of the run.
-      - name: What this WebKit says it is
-        if: always() && matrix.name == 'iphone-ipad' && !matrix.focus
-        run: node scripts/webkit-probe.mjs
-      - name: Summary
-        if: always()
-        run: node scripts/e2e-summary.mjs test-results/webkit.json
+      - name: The desktop tests that failed, twice each
+        if: ${{ !matrix.phone }}
+        continue-on-error: true
+        run: >-
+          npx playwright test --project=safari --retries=0 --repeat-each=2 --reporter=list --global-timeout=1500000
+          -g "the bar is glass with the page under it|never makes the page scroll sideways|never lands behind the bar|head is glass and stays|axe finds nothing with the strip|night: axe finds no WCAG 2.1 AA violation in the bar|the row fits without scrolling|why a save failed can be read whole|on a phone the row keeps its short list|solid once it has gone under the bar|one long word breaks inside the page|Undo takes back the newest step|picture is whole in print"
+      - name: The probe
+        if: ${{ !cancelled() && !matrix.phone }}
+        continue-on-error: true
+        run: npx playwright test --project=safari e2e/editor-glass-probe.spec.ts --retries=0 --reporter=list --global-timeout=900000
+      - name: The phone's tests that failed, and the rest of their files
+        if: ${{ matrix.phone }}
+        continue-on-error: true
+        run: npx playwright test --project=iphone --retries=0 --reporter=list --global-timeout=1500000 e2e/portfolio-phone.spec.ts e2e/editor-phone.spec.ts:192 e2e/editor-phone.spec.ts:732 e2e/editor-phone.spec.ts:897
