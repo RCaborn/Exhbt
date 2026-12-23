@@ -148,8 +148,8 @@ test("no new page sends more script than today's", async ({ page }) => {
   console.log("script, today's and the new page's, in bytes", JSON.stringify(weights));
   for (const [path, [today, now]] of Object.entries(weights)) {
     expect(today, path).toBeGreaterThan(0);
-    // The new frame round Log in and Sign up brings its stylesheet in a piece of its own, which is a few hundred bytes.
-    expect(now, path).toBeLessThanOrEqual(today + (SIGN_IN.includes(path) ? 1_000 : 0));
+    // 200 bytes: the build writes a small file for each layout, and the new pages' one is 25 bytes longer than today's.
+    expect(now, path).toBeLessThanOrEqual(today + 200);
   }
 });
 
