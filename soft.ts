@@ -1,4 +1,5 @@
 import type { Settled } from "./card";
+import { book } from "./num";
 
 /**
  * A title may not say one thing made another happen when the write-up itself says nobody was compared,
@@ -14,11 +15,11 @@ export function uncompared(m: Settled): boolean {
   let q = seen.get(m); if (q === undefined) { q = m.sentences.some((s) => s.under !== "table" && !ASIDE.test(s.text) && (ALONE.test(s.text) || TOO.test(s.text))); seen.set(m, q); } return q;
 }
 
-const PAST: Record<string, string> = { grow: "grew", sleep: "slept", run: "ran", eat: "ate", drink: "drank", feel: "felt", get: "got", go: "went", read: "read", write: "wrote", sell: "sold", spend: "spent", do: "did", swim: "swam", make: "made", give: "gave", take: "took", lose: "lost", win: "won", keep: "kept", hold: "held", rise: "rose", fall: "fell", hit: "hit", cut: "cut", put: "put", see: "saw", find: "found", leave: "left", bring: "brought", buy: "bought", think: "thought", teach: "taught", ride: "rode", drive: "drove", fly: "flew", throw: "threw", know: "knew", speak: "spoke", break: "broke", come: "came", sit: "sat", stand: "stood", say: "said", tell: "told", hear: "heard", meet: "met", pay: "paid", send: "sent", bend: "bent", build: "built", burn: "burned", learn: "learned", shrink: "shrank", sink: "sank", sing: "sang", set: "set", let: "let", have: "had", be: "were", stay: "stayed", drop: "dropped", stop: "stopped", step: "stepped", jog: "jogged", plan: "planned", spot: "spotted", skip: "skipped", nap: "napped", chat: "chatted" };
+const PAST = book({ grow: "grew", sleep: "slept", run: "ran", eat: "ate", drink: "drank", feel: "felt", get: "got", go: "went", read: "read", write: "wrote", sell: "sold", spend: "spent", do: "did", swim: "swam", make: "made", give: "gave", take: "took", lose: "lost", win: "won", keep: "kept", hold: "held", rise: "rose", fall: "fell", hit: "hit", cut: "cut", put: "put", see: "saw", find: "found", leave: "left", bring: "brought", buy: "bought", think: "thought", teach: "taught", ride: "rode", drive: "drove", fly: "flew", throw: "threw", know: "knew", speak: "spoke", break: "broke", come: "came", sit: "sat", stand: "stood", say: "said", tell: "told", hear: "heard", meet: "met", pay: "paid", send: "sent", bend: "bent", build: "built", burn: "burned", learn: "learned", shrink: "shrank", sink: "sank", sing: "sang", set: "set", let: "let", have: "had", be: "were", stay: "stayed", drop: "dropped", stop: "stopped", step: "stepped", jog: "jogged", plan: "planned", spot: "spotted", skip: "skipped", nap: "napped", chat: "chatted" });
 const past = (v: string) => PAST[v] ?? (/e$/.test(v) ? `${v}d` : /[^aeiou]y$/.test(v) ? `${v.slice(0, -1)}ied` : `${v}ed`);
 /** A verb done to something, and what the thing itself then did. */
 const ITSELF: Record<string, string> = { cut: "fell", cuts: "fell", reduced: "fell", reduces: "fell", lowered: "fell", lowers: "fell", lifted: "rose", lifts: "rose", raised: "rose", raises: "rose", boosted: "rose", boosts: "rose", increased: "rose", increases: "rose", pushed: "rose", improved: "improved", improves: "improved", slowed: "slowed", slows: "slowed", doubled: "doubled", doubles: "doubled", halved: "halved", halves: "halved", trebled: "trebled", shrank: "shrank" };
-const SUBJECT: Record<string, string> = { us: "we", me: "I", them: "they", him: "he", her: "she" };
+const SUBJECT = book({ us: "we", me: "I", them: "they", him: "he", her: "she" });
 const LEAD = /^(?:The|Our|A|An|My|Their|His|Her|Your|Its|New|Old|One|Two|Three|[A-Z][a-z]+ing)\b/, cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const many = (n: string) => /^(?:we|they|you)$/i.test(n) || /(?:[^su]s|people|children|men|women|mice|leaves)$/i.test(n);
 

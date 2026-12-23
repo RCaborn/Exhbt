@@ -1,5 +1,6 @@
 import type { Settled } from "./card";
 import { colOf, type View } from "./choose";
+import { book } from "./num";
 import { has, type Table } from "./table";
 
 /**
@@ -18,7 +19,7 @@ export function linesIn(t: Table, v: View): { rows: Row[]; times: number[]; said
   for (let i = 0; i < t.n; i++) { if (!t.keep[i] || !has(x, i) || !has(y, i) || by.lv[i]! < 0) continue; const r = rows[by.lv[i]!]!, k = x.num[i]!; if (r.at.has(k)) return null; r.at.set(k, y.num[i]!); said.set(k, (x.levels && x.lv ? x.levels[x.lv[i]!] : x.raw[i]) ?? ""); }
   const live = rows.filter((r) => r.at.size > 1), times = [...said.keys()].sort((a, b) => a - b); return live.length > 1 && times.length > 1 ? { rows: live, times, said } : null;
 }
-const LONG: Record<string, string> = { jan: "january", feb: "february", mar: "march", apr: "april", jun: "june", jul: "july", aug: "august", sep: "september", sept: "september", oct: "october", nov: "november", dec: "december" };
+const LONG = book({ jan: "january", feb: "february", mar: "march", apr: "april", jun: "june", jul: "july", aug: "august", sep: "september", sept: "september", oct: "october", nov: "november", dec: "december" });
 const UP = /\b(?:rose|rises?|risen|rising|grew|grows?|grown|growing|climb(?:s|ed|ing)?|jump(?:s|ed)|increas(?:es|ed|ing)|(?:went|gone|going|goes|crept|edged) up|gain(?:s|ed)|warm(?:s|ed|ing)|heated|soared|doubled|trebled|tripled)\b/i, DOWN = /\b(?:fell|falls?|fallen|falling|dropp?(?:s|ed|ing)|sank|shrank|shrunk|decreas(?:es|ed|ing)|declin(?:es|ed|ing)|(?:went|gone|going|goes|crept|edged) down|cool(?:s|ed|ing)|halved|dipped|slid|slipped|lost)\b/i;
 const PASSED = /\b(?:overtook|overtakes?|overtaken|passed|went past|pulled ahead of|moved ahead of|went ahead of|moved above|rose above|climbed above|pulled past|caught and passed)\b/i, LED = /\b(?:stayed|stays|kept|remained|was always|were always|always|led|leads)\b.{0,12}\b(?:ahead|above|in front|on top|highest|throughout|every|all|from start)\b/i;
 const HIGH = "highest|biggest|largest|longest|furthest|farthest|deepest|tallest|heaviest|warmest|hottest|loudest|strongest|busiest|dearest|oldest|greatest|widest|steepest|brightest|richest|thickest", LOW = "lowest|smallest|shortest|shallowest|lightest|coolest|coldest|quietest|weakest|cheapest|youngest|narrowest|fewest|dimmest|poorest|thinnest";

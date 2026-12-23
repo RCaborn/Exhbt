@@ -7,7 +7,7 @@ import { cap, few, ownWords } from "./simple";
 import { levelOf, linesOf, namesLine } from "./lines";
 import { readable } from "./say";
 import { aboutWhich, bareSet, rowsBehind, shareNames } from "./halves";
-import { plainName, plainNumber, squash, withUnit } from "./num";
+import { book, plainName, plainNumber, squash, withUnit } from "./num";
 import { nullWords, tame, type Said } from "./text";
 import { clauses, guess, wrap } from "./draw/text";
 import { found } from "./found";
@@ -248,7 +248,7 @@ function plainest(m: Settled, v: View): F | undefined {
   return visible(m, v).filter((f) => f.kind === "share" && f.conds.some((c) => c.col === v.x) && f.conds.some((c) => c.col === v.y[0] && c.value === yes)).sort((a, b) => b.value - a.value)[0];
 }
 /** The words held against the view, then the view with the words that passed. Whatever the drawing had to become, each keeps its place as long as it is still true of it. */
-function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark: Said | undefined, also: F[], misses: Miss[], named: (string | null)[], origin: "ai" | "code" = "ai", questions: string[] = [], unsure = false): Outcome {
+export function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark: Said | undefined, also: F[], misses: Miss[], named: (string | null)[], origin: "ai" | "code" = "ai", questions: string[] = [], unsure = false): Outcome {
   const table = tableOf(m, v.table)!, run = colOf(table, v.x);
   // The smallest of a cloud may be the row that stands apart from its line. That row is then left out of the line, and the picture says so.
   if (fact) fact = farRow(m, v, fact)?.row ?? fact;
@@ -361,7 +361,7 @@ function standsFor(m: Settled, t: Table, v: View, f: F): { why: string; f?: F } 
 /* ---------------- the words ---------------- */
 
 const LINK = /https?:|www\.|\b[\w.-]+@[\w-]+\.\w|<\/?\w|\]\(|\b[\w-]+\.(com|co|org|net|io|uk|ai)\b/i;
-const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100, thousand: 1000 };
+const NUMBER_WORDS = book({ two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100, thousand: 1000 });
 export function numbersIn(s: string): Set<string> { const out = new Set<string>(); for (const m of s.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+/g)) out.add(String(Number(m[0].replace(/,/g, "")))); return out; }
 /** "Twenty-four" and 24 are one number. */
 const inDigits = (s: string) => s.replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[- ](one|two|three|four|five|six|seven|eight|nine)\b/gi, (_, a: string, b: string) => String({ twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }[a.toLowerCase()]! + (NUMBER_WORDS[b.toLowerCase()] ?? 1)));

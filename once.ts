@@ -4,7 +4,7 @@ import type { F } from "./facts";
 import { has, type Table } from "./table";
 import { aside } from "./beside";
 import { count } from "./claims";
-import { plainName, plainNumber } from "./num";
+import { esc, plainName, plainNumber } from "./num";
 import { many } from "./reader";
 
 /**
@@ -24,7 +24,7 @@ export function once(m: Settled, v: View, note: string): string | null {
 /** "Ten pupils" over eight marks, with nothing to say where the other two went. */
 export function overcounts(m: Settled, v: View, tested: string): string | null {
   const t: Table | undefined = tableOf(m, v.table); if (!t || t.holds || t.summary || t.turned || t.rowName === "row" || !["marks", "nothing", "cloud", "tail"].includes(v.form)) return null;
-  const row = t.rowName.toLowerCase(), said = new RegExp(`\\b(\\d[\\d,]*|[a-z]+(?:-[a-z]+)?) (?:[a-z]+ )?(?:${row}|${many(row)})\\b`, "i").exec(tested), n = said ? count(said[1]) : undefined; if (n === undefined) return null;
+  const row = t.rowName.toLowerCase(), said = new RegExp(`\\b(\\d[\\d,]*|[a-z]+(?:-[a-z]+)?) (?:[a-z]+ )?(?:${esc(row)}|${esc(many(row))})\\b`, "i").exec(tested), n = said ? count(said[1]) : undefined; if (n === undefined) return null;
   const use = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i]), full = use.filter((i) => [...v.y, v.x].every((c) => { const q = colOf(t, c); return !q || has(q, i); })).length;
   return n > full && n !== t.n && n !== t.n - t.left.length ? `${said![0]}, and the picture has ${full}` : null;
 }

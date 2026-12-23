@@ -76,6 +76,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     const cells = rows.map((r) => (r[c] ?? "").trim());
     if (cells.every((x) => isGap(x))) { if (raw.head[c]?.trim()) notes.push(`${shortHead(tame(raw.head[c]!))} is missing: its column has no values.`); continue; }
     let name = shortHead(tame(raw.head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
+    if (name === "__proto__") name = "proto"; // the one name no object can hold
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
     taken.add(name.toLowerCase());
     const col = typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss); if (given?.[c] && col.type === "number") col.unit ??= given[c]; cols.push(col);
@@ -132,11 +133,13 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   const parsed: (Cell | null)[] = cells.map((c) => (isGap(c) ? null : cellNumber(c, comma, loss && !all))), ok = parsed.filter(Boolean).length;
   const tails = new Map<string, number>();
   for (const p of parsed) if (p?.tail && /^[a-z]/i.test(p.tail)) tails.set(p.tail.toLowerCase(), (tails.get(p.tail.toLowerCase()) ?? 0) + 1);
-  const wordy = [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5; // "7 d", "28 days": names of sets
+  // "7 d" and "28 days" are names of sets. Dozens of different numbers that all end in one word are readings in a unit nobody listed: "34 psi".
+  const tail = [...tails].sort((a, b) => b[1] - a[1])[0], own = !c0 && !!tail && tail[1] >= full * 0.9 && !/^(?:d|days?|wks?|weeks?|months?|yrs?|years?|am|pm|approx|est|ish|ca|or so|st|nd|rd|th)\b/i.test(tail[0]) && new Set(parsed.flatMap((p) => (p ? [p.v] : []))).size > 12 ? parsed.find((p) => p?.tail?.toLowerCase() === tail[0])!.tail : undefined;
+  const wordy = !own && [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5;
   const only = parsed.filter((p, i) => !p && bound(cells[i]!)).length;
   if (full && (mostly(ok, full, c0) || ok >= 3 && ok >= full * 0.5 && mostly(ok + only, full, c0)) && !wordy) {
     let unit = h.unit;
-    if (!unit) { const u = new Map<string, number>(); for (const p of parsed) if (p?.unit) u.set(p.unit, (u.get(p.unit) ?? 0) + 1); const top = [...u].sort((a, b) => b[1] - a[1])[0]; if (top && top[1] > ok * 0.6) unit = normaliseUnit(top[0]); }
+    if (!unit) { const u = new Map<string, number>(); for (const p of parsed) if (p?.unit) u.set(p.unit, (u.get(p.unit) ?? 0) + 1); const top = [...u].sort((a, b) => b[1] - a[1])[0]; if (top && top[1] > ok * 0.6) unit = normaliseUnit(top[0]); else if (own) unit = own; }
     const num = new Float64Array(n), dps: number[] = [];
     let gaps = 0, turned = 0;
     const odd = new Set<string>(), turnedFrom = new Set<string>();
@@ -236,13 +239,14 @@ function fillFromPartner(t: Table) {
   }
 }
 
-/** A few cells a thousand times smaller than the rest, in a column of ms: they were typed in seconds. */
+/** A few cells a thousand times smaller than the rest, in a column of ms: they were typed in seconds. Nothing stands between those and the others, and they aren't where a scale begins: a seedling of 0.3 mm on day 0 is that small. */
 function orphanUnits(t: Table) {
   for (const c of t.cols) {
     if (c.type !== "number" || !c.unit || !["ms", "mm", "g", "mg", "ml", "N", "mV", "mA"].includes(c.unit)) continue;
     const s = stats(Array.from(c.num!).filter((v) => v > 0));
     if (!s || s.n < 12) continue;
-    let done = 0;
+    let done = 0, most = 0, next = Infinity; for (const v of c.num!) { if (v > 0 && v < s.q1 / 100) most = Math.max(most, v); else if (v > 0) next = Math.min(next, v); }
+    if (!most || next < most * 20 || t.cols.some((x) => { if (x === c || !x.num || x.made) return false; const lo = x.num.reduce((a, v) => (v < a ? v : a), Infinity); return x.num.every((v, i) => !(c.num![i]! > 0 && c.num![i]! < s.q1 / 100) || v === lo); })) continue;
     for (let i = 0; i < t.n; i++) { const v = c.num![i]!; if (v > 0 && v * 1000 >= s.min / 1000 && v < s.q1 / 100 && v * 1000 >= s.q1 * 0.4 && v * 1000 <= s.max * 1.5) { c.num![i] = Number((v * 1000).toPrecision(12)); done++; } }
     if (done && done <= t.n * 0.1) { const big = { ms: "seconds", mm: "metres", g: "kilograms", mg: "grams", ml: "litres", N: "kilonewtons", mV: "volts", mA: "amps" }[c.unit]!; t.notes.push(`${done} ${done === 1 ? "value" : "values"} in "${c.name}" read as ${big} and shown in ${c.unit}.`); const dps = Array.from(c.num!).filter((v) => !Number.isNaN(v)).map((v) => (String(v).split(".")[1] ?? "").length).sort((a, b) => a - b); c.dp = dps[Math.floor(dps.length * 0.95)] ?? 0; }
   }
