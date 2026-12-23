@@ -11,6 +11,12 @@ export const LEGAL_UPDATED = {
 export type LegalKey = keyof typeof LEGAL_UPDATED;
 
 /**
+ * The dates the pages print while the start at /build is open (decision 0045), when they carry its lines too. The
+ * three above don't move for it. On the day EXHBT_START is first turned on, set these two to that day.
+ */
+const WITH_START: Record<LegalKey, string> = { ...LEGAL_UPDATED, privacy: "2026-12-22", cookies: "2026-12-22" };
+
+/**
  * Days a buyer has to change their mind about a plan and get back everything they paid: from the first payment for a
  * plan, and from each renewal of a yearly one (the terms' "Cancelling and refunds"; the refund design the founder asked
  * for, 16 Dec 2026, on the Consumer Contracts Regulations 2013). Every page and email that gives the figure reads it here.
@@ -31,5 +37,5 @@ export const START_NOW_NEEDED =
   "We can only start your plan straight away if you ask us to, so tick the box and choose your plan again. Nothing was charged.";
 
 /** "16 December 2026" */
-export const legalUpdatedLabel = (key: LegalKey) =>
-  new Date(`${LEGAL_UPDATED[key]}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+export const legalUpdatedLabel = (key: LegalKey, start = false) =>
+  new Date(`${(start ? WITH_START : LEGAL_UPDATED)[key]}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });

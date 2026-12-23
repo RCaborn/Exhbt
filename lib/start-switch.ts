@@ -1,0 +1,37 @@
+/**
+ * The switch for the start at /build (decision 0045), and the places that ask it. This file is the rule and nothing
+ * else, as lib/portfolio-kind.ts is for the portfolio: lib/start-switch-server.ts reads the request, and the tests run
+ * this as it ships (e2e/start-switch.spec.ts).
+ *
+ *  - "off": /build and /api/build/* answer 404 and nothing else on the site changes. What anything but the two words
+ *    below gives, and no variable at all.
+ *  - "quiet": /build works for anyone who has its address. Nothing links to it. The privacy and cookie pages say what
+ *    it keeps, and Free keeps one link.
+ *  - "on": the same, and the ways in point at it (startWaysIn).
+ */
+export type StartSwitch = "off" | "quiet" | "on";
+
+/**
+ * Development only: stands in for the variable EXHBT_START, for one browser (app/dev/start), so each browser test has
+ * its own setting. Never read in production.
+ */
+export const START_COOKIE = "exhbt-start";
+
+export const isStartSwitch = (v: unknown): v is StartSwitch => v === "off" || v === "quiet" || v === "on";
+
+export type StartFacts = {
+  /** The runtime variable EXHBT_START as it is set, if it is. */
+  variable: string | undefined;
+  /** process.env.NODE_ENV is "production". */
+  production: boolean;
+  /** isPhase2Enabled(). The start makes projects, so without Phase 2 it is off whatever the variable says. */
+  phase2: boolean;
+  /** The development cookie (START_COOKIE), if the browser sent one. */
+  devCookie?: string;
+};
+
+export function startSwitchFor({ variable, production, phase2, devCookie }: StartFacts): StartSwitch {
+  if (!phase2) return "off";
+  const said = !production && isStartSwitch(devCookie) ? devCookie : variable;
+  return isStartSwitch(said) ? said : "off";
+}

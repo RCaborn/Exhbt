@@ -14,6 +14,9 @@ export type StructuredRequest = {
   messages: Anthropic.MessageParam[];
 };
 
+/** How long one call may take and how often it is tried again. Left out, the SDK's own (ten minutes, two more tries). */
+export type CallLimits = { timeout: number; maxRetries: number };
+
 export type StructuredResult<T> = { value: T; model: string; inputTokens: number; outputTokens: number };
 
 /**
@@ -32,13 +35,14 @@ export async function structuredCall<T>(opts: {
   request: StructuredRequest;
   schema: z.ZodType<T>;
   repair?: (raw: unknown) => unknown;
+  limits?: CallLimits;
   /** For scripts/measure-ai-room.ts only: sees the raw response (stop reason, usage) before it is read. */
   onResponse?: (response: Anthropic.Message) => void;
 }): Promise<StructuredResult<T>> {
-  const { feature, client, request, schema, repair, onResponse } = opts;
+  const { feature, client, request, schema, repair, limits, onResponse } = opts;
   let response: Anthropic.Message;
   try {
-    response = await client.messages.create(request as unknown as Anthropic.MessageCreateParamsNonStreaming);
+    response = await client.messages.create(request as unknown as Anthropic.MessageCreateParamsNonStreaming, limits);
   } catch (e) {
     // An APIError is the request itself failing: no connection, a timeout, or the API refusing it or failing. Nothing
     // was answered, which is what reason "service" means (neverAnswered in ./failure.ts).

@@ -5,6 +5,7 @@ import { googleLoginOffered } from "@/lib/google-login-server";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
+import { googleFailedPath } from "@/lib/start-landing";
 import { isSupabaseConfigured } from "@/lib/store";
 
 /**
@@ -19,7 +20,8 @@ import { isSupabaseConfigured } from "@/lib/store";
  *
  * A post from a page on another site goes back to Log in with nothing from it kept. Without Supabase, or with Google
  * not switched on in Supabase (lib/google-login-server.ts), or if Supabase gives no address to send the person to,
- * Log in says Google didn't log them in, with `next` kept (`error=google`).
+ * Log in says Google didn't log them in, with `next` kept (`error=google`). Someone on their way to the start goes back
+ * to it instead, where their answers are (googleFailedPath).
  */
 export async function POST(req: NextRequest) {
   const own = new URL(req.url);
@@ -29,7 +31,7 @@ export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null);
   const raw = form?.get("next");
   const next = safeNext(typeof raw === "string" ? raw : null, landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
-  const failed = () => to(`/login?${new URLSearchParams({ error: "google", next })}`);
+  const failed = async () => to(await googleFailedPath(next));
   if (!isSupabaseConfigured() || !(await googleLoginOffered())) return failed();
 
   try {
