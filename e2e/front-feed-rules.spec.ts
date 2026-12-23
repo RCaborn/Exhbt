@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { essayDoc, planetBook, sessionBook } from "../components/front/feed/Sheet";
-import { ESSAY_DATES, PLANET_ROWS, PLANETS, SESSION_ROWS, SESSIONS } from "../lib/front/example-data";
+import { ESSAY_DATES, PLANET_ROWS, SESSION_ROWS, SESSIONS } from "../lib/front/example-data";
 
 /* What the files under the glass say, and the rule that keeps them the one picture put together by scrolling (decision 0051). It opens no page. */
 
@@ -13,7 +13,8 @@ const css = readFileSync(path.join(ROOT, "components/front/feed/feed.css"), "utf
 
 test.describe("The files and the graphs agree", () => {
   test("the sign-in rows are the graph's own sessions, and the busiest of the year are in school holidays", () => {
-    for (const [row, , people, , off] of SESSION_ROWS) expect([people, !!off], `row ${row}`).toContain(people);
+    // Row 106 of the file is the year's first session: a heading, and the year before it.
+    for (const [row, , people, , off] of SESSION_ROWS) expect([people, off], `row ${row}`).toEqual([SESSIONS.people[row - 106], SESSIONS.holiday[row - 106] === 1]);
     const top = [...SESSIONS.people].map((v, i) => [v, SESSIONS.holiday[i]] as const).sort((a, b) => b[0] - a[0]).slice(0, 5);
     expect(top.every(([, off]) => off === 1), JSON.stringify(top)).toBe(true);
     expect(Math.max(...SESSIONS.people)).toBeLessThanOrEqual(43);
@@ -21,8 +22,8 @@ test.describe("The files and the graphs agree", () => {
   test("a planet's row is marked when only the per-star filter found it", () => {
     const marked = (planetBook.sheet.match(/class="on"/g) ?? []).length;
     expect(marked).toBe(PLANET_ROWS.filter((r) => r[3] === 1).length * 4);
-    expect(PLANETS.found).toHaveLength(PLANETS.of ? PLANETS.found.length : 0);
-    for (const book of [planetBook, sessionBook]) expect(book.sheet).toContain(book.heads.slice(book.heads.indexOf('<i class="hd"')));
+    // The row that stays under the glass is a copy of the file's own first row.
+    for (const book of [planetBook, sessionBook]) expect(book.sheet).toContain(book.heads);
   });
   test("every date on the essay's line with a day of its own is marked in the essay", () => {
     for (const d of ESSAY_DATES.filter((d) => !d.year)) {

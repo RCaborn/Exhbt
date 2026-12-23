@@ -268,28 +268,28 @@ test("on paper both pages and the essay's are whole, whatever a hand did, and ne
 test("Home's largest paint is there before any script, and nothing moves when the scripts arrive", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "only Chrome says what its largest paint was");
   await page.setViewportSize(PHONE);
-  let let_go!: () => void;
-  const wait = new Promise<void>((r) => (let_go = r));
+  let release!: () => void;
+  const wait = new Promise<void>((r) => (release = r));
   await page.route(/\.js(\?|$)/, async (route) => {
     await wait;
     await route.continue();
   });
   await page.addInitScript(() => {
-    const w = window as unknown as { paint: string[]; moved: string[] };
-    w.paint = [];
-    w.moved = [];
-    new PerformanceObserver((l) => l.getEntries().forEach((e) => w.paint.push((e as unknown as { element?: Element }).element?.closest("h1, .front-top, .front-bar")?.tagName ?? "?"))).observe({ type: "largest-contentful-paint", buffered: true });
-    new PerformanceObserver((l) => l.getEntries().forEach((e) => w.moved.push(((e as unknown as { value: number; sources: { node?: Element }[] }).value.toFixed(4) + " " + (e as unknown as { sources: { node?: Element }[] }).sources.map((s) => s.node?.nodeName + "." + (s.node as Element | undefined)?.className).join())))).observe({ type: "layout-shift", buffered: true });
+    const w = Object.assign(window, { paint: [] as string[], moved: [] as string[] });
+    type Paint = PerformanceEntry & { element?: Element };
+    type Shift = PerformanceEntry & { value: number; sources: { node?: Element }[] };
+    new PerformanceObserver((l) => (l.getEntries() as Paint[]).forEach((e) => w.paint.push(e.element?.tagName ?? "?"))).observe({ type: "largest-contentful-paint", buffered: true });
+    new PerformanceObserver((l) => (l.getEntries() as Shift[]).forEach((e) => w.moved.push(`${e.value.toFixed(4)} ${e.sources.map((s) => s.node?.nodeName).join()}`))).observe({ type: "layout-shift", buffered: true });
   });
   await page.goto("/", { waitUntil: "commit" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  const seen = () => page.evaluate(() => window as unknown as { paint: string[]; moved: string[] }).then(() => page.evaluate(() => ({ paint: (window as unknown as { paint: string[] }).paint, moved: (window as unknown as { moved: string[] }).moved })));
+  const seen = () => page.evaluate(() => { const w = window as unknown as { paint: string[]; moved: string[] }; return { paint: w.paint, moved: w.moved }; });
   await expect.poll(async () => (await seen()).paint.length).toBeGreaterThan(0);
   await page.waitForTimeout(500);
   await expect(page.locator('[data-feed="scroll"]')).not.toHaveAttribute("data-ready");
   right(await read(page), "before a script");
   const before = await seen();
-  let_go();
+  release();
   await expect(page.locator('[data-feed="scroll"]')).toHaveAttribute("data-ready", "", { timeout: 60_000 });
   await page.waitForTimeout(500);
   const after = await seen();
