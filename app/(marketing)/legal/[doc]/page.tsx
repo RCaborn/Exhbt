@@ -411,6 +411,11 @@ const DOCS: Record<string, Doc> = {
             member of the Exhbt team who is logged in, never for anyone else, to remember which editor they chose.
             Each lasts a year.
           </li>
+          <li>
+            <strong>New parts, team only (exhbt-try-own).</strong> Set only for a member of the Exhbt team who is
+            logged in, never for anyone else, to remember which new parts of the site they are trying. It lasts 30
+            days.
+          </li>
         </ul>
         <h2>Cloudflare&rsquo;s security cookie</h2>
         <p>

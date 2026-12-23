@@ -14,7 +14,7 @@ import { ProfileDraftSchema } from "@/lib/portfolio-profile";
 import { themeById, themeFor } from "@/lib/every-theme";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
-import { startPageOnNew, themesOffered } from "@/lib/themes-switch-server";
+import { startPageOnNew, themesOffered } from "@/lib/themes-here-server";
 import { deleteFile } from "@/lib/uploads";
 import { suggestIntro, type IntroSuggestion } from "./suggest-intro";
 

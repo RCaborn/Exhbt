@@ -7,6 +7,7 @@ import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { priceAgreement, type PriceAgreement } from "@/lib/payments";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/store";
 import { isStripeConfigured, priceForPlan, stripe, PAID_PLANS, type PaidPlan } from "@/lib/stripe";
+import { themesSwitch } from "@/lib/themes-switch-server";
 
 export const dynamic = "force-dynamic";
 
@@ -136,6 +137,10 @@ export async function GET(req: Request) {
   // ?only=editor does.
   const portfolio = await portfolioKindForEveryone();
   if (only === "portfolio") return NextResponse.json({ portfolio }, { headers: { "Cache-Control": "no-store" } });
+  // The new themes, "on" or "off" for everyone (EXHBT_THEMES, lib/themes-switch.ts); never what an admin is trying
+  // (decision 0054). ?only=themes answers at once too.
+  const themes = (await themesSwitch()).on ? "on" : "off";
+  if (only === "themes") return NextResponse.json({ themes }, { headers: { "Cache-Control": "no-store" } });
   const settings: Record<string, boolean> = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
   // Read under either name (lib/ai/model.ts).
   settings[ANTHROPIC_API_KEYS_ENV] = Boolean(anthropicApiKey());
@@ -160,7 +165,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, themes, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }
