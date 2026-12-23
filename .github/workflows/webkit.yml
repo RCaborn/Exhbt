@@ -1,24 +1,10 @@
-# The edit-on-page editor's specs on Safari's engine (WebKit), in the three Playwright projects that are
-# listed only when E2E_WEBKIT is set (playwright.config.ts): `safari` (Desktop Safari, the desktop
-# project's editor specs), `iphone` (iPhone 14, the touch project's specs) and `ipad` (iPad, the tablet's).
-# It is a workflow of its own so that CI's check and e2e jobs are not touched and report on their own:
-# a red WebKit run never makes the CI run red.
-# WebKit on Linux is not Safari on an iPhone (no real finger, on-screen keyboard or toolbars). What it can
-# and cannot show is in docs/briefs/edit-on-page/r3-notes-from-earlier-agents.md.
+# A probe branch's run (phase-2-probe-cursor, thrown away after it). The list reporter prints every test, so each job's log is the
+# whole result: the cursor test many times over with its fix and without it, and the tests steadied on 23 Dec 2026.
 name: WebKit
 
 on:
-  push:
-    # A push that changes only the docs runs nothing here.
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-  # By hand, for a branch whose code has not had a WebKit run (its code pushes carried [skip ci]
-  # and its last push changed only the docs).
   workflow_dispatch:
 
-# One run per branch at a time. A newer push takes the place of a run still waiting;
-# the run already in progress finishes, so its results are not lost.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -27,45 +13,19 @@ permissions:
   contents: read
 
 jobs:
-  # One job, in groups: the desktop specs in six (about 141 tests each), the phone's and the tablet's together in one, and
-  # the same seven again under Safari's rule about the focus. In these projects each test is its own shard unit, so a long
-  # spec is split between groups, by the count of tests and not by their time. Six since the portfolio editor's specs
-  # joined the desktop ones on 27 Nov 2026: in four, the first group (most of e2e/editor-drag.spec.ts) ran out of its 38
-  # minutes under the focus rule with 14 tests not run, and the last took 37; by that run's test times the slowest of six
-  # takes about 28, and the limit below is 45. On 28 Nov 2026 e2e/phase2-draft-tools.spec.ts (29 tests) and
-  # e2e/editor-frame.spec.ts (7) joined the safari project, so the groups grew from about 135; no WebKit run has timed
-  # those 36 yet (draft-tools takes about five and a half minutes in Chromium), and they fall in two groups. Fourteen
-  # groups: CI has thirteen jobs (check and twelve shards) and WebKit fourteen. A push to a branch with an open pull
-  # request starts CI twice (once for the push and once for the pull request) and WebKit once, so it asks for 40 runners
-  # against the 20 there are. The main session cancels the push's CI run, which leaves 27, so seven jobs wait for the
-  # first to finish (CI's check, after about three minutes, then its shortest groups and the phones', after ten to
-  # fifteen).
-  e2e-webkit:
-    name: e2e-webkit (${{ matrix.name }} ${{ matrix.shard }}/${{ matrix.of }}${{ matrix.focus && ', the focus rule' || '' }})
+  probe:
+    name: probe (${{ matrix.label }})
     runs-on: ubuntu-latest
-    timeout-minutes: 52
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: safari, projects: "--project=safari", shard: 1, of: 6 }
-          - { name: safari, projects: "--project=safari", shard: 2, of: 6 }
-          - { name: safari, projects: "--project=safari", shard: 3, of: 6 }
-          - { name: safari, projects: "--project=safari", shard: 4, of: 6 }
-          - { name: safari, projects: "--project=safari", shard: 5, of: 6 }
-          - { name: safari, projects: "--project=safari", shard: 6, of: 6 }
-          - { name: iphone-ipad, projects: "--project=iphone --project=ipad", shard: 1, of: 1 }
-          # The same again under Safari's rule about the focus, which WebKit on Linux does not have (e2e/editor-test.ts, safariFocus).
-          - { name: safari, projects: "--project=safari", shard: 1, of: 6, focus: safari }
-          - { name: safari, projects: "--project=safari", shard: 2, of: 6, focus: safari }
-          - { name: safari, projects: "--project=safari", shard: 3, of: 6, focus: safari }
-          - { name: safari, projects: "--project=safari", shard: 4, of: 6, focus: safari }
-          - { name: safari, projects: "--project=safari", shard: 5, of: 6, focus: safari }
-          - { name: safari, projects: "--project=safari", shard: 6, of: 6, focus: safari }
-          - { name: iphone-ipad, projects: "--project=iphone --project=ipad", shard: 1, of: 1, focus: safari }
-    env:
-      E2E_WEBKIT: "1"
-      E2E_FOCUS: ${{ matrix.focus }}
+          - { label: cursor with the fix, engine: webkit, wk: "1", args: "--project=safari e2e/editor-inplace.spec.ts -g takes.the.cursor.back --repeat-each=20" }
+          - { label: cursor with the fix and the focus rule, engine: webkit, wk: "1", focus: safari, args: "--project=safari e2e/editor-inplace.spec.ts -g takes.the.cursor.back --repeat-each=20" }
+          - { label: cursor without the fix, engine: webkit, wk: "1", undo: "yes", args: "--project=safari e2e/editor-inplace.spec.ts -g takes.the.cursor.back --repeat-each=6" }
+          - { label: ipad and tablet, engine: webkit chromium, wk: "1", args: "--project=ipad --project=tablet e2e/editor-tablet.spec.ts --repeat-each=2" }
+          - { label: menus and pages first, engine: chromium, args: "--project=desktop e2e/seo.spec.ts e2e/shell.spec.ts e2e/phase2-draft-tools.spec.ts e2e/editor-frame.spec.ts e2e/ai-emphasis.spec.ts e2e/phase2-formats.spec.ts e2e/phase2-polish-2.spec.ts" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -73,28 +33,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps webkit
-      # It stops itself after 45 minutes, inside the job's 52, so a slow run still writes its report and its summary.
-      # The dev server's heap is sized as ci.yml sizes it, for the reasons given there. Until 23 Dec 2026 it had next dev's half
-      # of the machine, and in run 51239241537 the server of a safari group died of "heap out of memory" with 18 tests to go.
-      - run: |
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Take the fix out
+        if: matrix.undo
+        run: |
+          sed -i 's/^        editor\.view\.focus();$/        editor.commands.focus();/' components/exhbt-editor/fields/RichField.tsx
+          git diff --stat
+      - name: Run
+        run: |
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
-          echo "This runner has ${total} MB of memory and $(nproc) CPUs; the dev server's heap may grow to ${heap} MB."
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test ${{ matrix.projects }} --shard=${{ matrix.shard }}/${{ matrix.of }} --reporter=list,github,html,json --global-timeout=2700000
-        env:
-          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/webkit.json
-          PLAYWRIGHT_HTML_OPEN: never
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report-webkit-${{ matrix.name }}-${{ matrix.shard }}${{ matrix.focus && '-focus' || '' }}
-          path: playwright-report/
-          retention-days: 7
-      # Last, so that the end of the job's log is what this WebKit says it is (once a run) and the account of the run.
-      - name: What this WebKit says it is
-        if: always() && matrix.name == 'iphone-ipad' && !matrix.focus
-        run: node scripts/webkit-probe.mjs
-      - name: Summary
-        if: always()
-        run: node scripts/e2e-summary.mjs test-results/webkit.json
+          if [ -n "${{ matrix.wk }}" ]; then export E2E_WEBKIT=1; fi
+          if [ -n "${{ matrix.focus }}" ]; then export E2E_FOCUS=${{ matrix.focus }}; fi
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test ${{ matrix.args }} --retries=0 --reporter=list --global-timeout=3600000
