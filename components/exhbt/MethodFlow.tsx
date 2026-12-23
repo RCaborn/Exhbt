@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowRight } from "lucide-react";
 import type { PageCtx } from "@/components/portfolio/page-ctx";
+import { marksShown, MineMark } from "./MineMark";
 
-type Step = { step: string; detail?: string };
+type Step = { step: string; detail?: string; mine?: true };
 
 /**
  * The methodology as a pipeline: step boxes joined by arrows, the last step (the
@@ -20,6 +21,10 @@ type Step = { step: string; detail?: string };
  * `ctx` (page variant only) is the exhbt page's (components/portfolio/page-ctx.ts). With `ctx.edit`
  * the editor's slots draw the list, each box, its words and the "+" between boxes, in the same
  * markup and classes (decision 0026). With no boxes it draws nothing, unless it is being edited.
+ *
+ * On group work (page variant only, decision 0048) a step the person marked as theirs is drawn on the look's
+ * highlight with "Mine" under its words (MineMark.tsx), in both. With none or all of them marked the markup is
+ * what it was.
  */
 export function MethodFlow({ steps, variant = "card", stack = false, ctx }: { steps: Step[]; variant?: "card" | "page"; stack?: boolean; ctx?: PageCtx }) {
   if (variant === "page") return <PageFlow steps={steps} stack={stack} ctx={ctx} />;
@@ -100,6 +105,7 @@ function PageFlow({ steps, stack = false, ctx }: { steps: Step[]; stack?: boolea
   const edit = ctx?.edit;
   if (steps.length === 0 && !edit) return null;
   const n = steps.length;
+  const marks = marksShown(steps);
   const row = PAGE_ROW[n >= 6 ? "3xl" : n === 5 ? "2xl" : "xl"];
   const olClass = stack ? "xp-flow flex flex-col" : `xp-flow flex flex-col ${row.ol} print:flex-row print:items-stretch`;
   const liClass = stack ? "flex flex-col items-stretch" : `flex flex-col items-stretch ${row.li} print:min-w-0 print:flex-1 print:flex-row print:items-center`;
@@ -123,9 +129,10 @@ function PageFlow({ steps, stack = false, ctx }: { steps: Step[]; stack?: boolea
           const last = i === n - 1;
           return (
             <li key={`${i}-${s.step}`} className={liClass}>
-              <div data-last={last || undefined} className={boxClass}>
+              <div data-last={last || undefined} data-mine={(marks && s.mine) || undefined} className={boxClass}>
                 <span className={stepClass}>{s.step}</span>
                 {s.detail && <span className={detailClass}>{s.detail}</span>}
+                {marks && s.mine && <MineMark />}
               </div>
               {!last && (
                 <span aria-hidden className={arrowClass}>
@@ -151,9 +158,10 @@ function PageFlow({ steps, stack = false, ctx }: { steps: Step[]; stack?: boolea
       className: `${liClass} relative`,
       children: (
         <>
-          <div data-last={last || undefined} className={`${boxClass} relative`}>
+          <div data-last={last || undefined} data-mine={(marks && s.mine) || undefined} className={`${boxClass} relative`}>
             <span className={stepClass}>{edit.text({ path: `flow.${i}.step`, value: s.step, label, placeholder: last ? "The result" : "What you did", id: `flow-box-${i}` })}</span>
             <span className={detailClass}>{edit.text({ path: `flow.${i}.detail`, value: s.detail ?? "", label: `${label} detail`, placeholder: "Detail (optional)" })}</span>
+            {marks && s.mine && <MineMark />}
             {edit.flow.tools({ index: i, count: n })}
           </div>
           {last ? (

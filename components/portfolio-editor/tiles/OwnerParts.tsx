@@ -17,7 +17,7 @@ import { OwnerView } from "./OwnerView";
  */
 export function OwnerParts({ where }: { where: HomeOwnerPlace }): ReactNode {
   const api = usePortfolioApi();
-  const { addRoom, ownerOnly, builder } = usePortfolioData();
+  const { addRoom, folder, ownerOnly, builder } = usePortfolioData();
   const themeId = usePortfolioState((s) => s.arrangement.themeId);
   const noSections = usePortfolioState((s) => s.arrangement.sections.length === 0);
   const previewing = usePortfolioUi((u) => u.previewing);
@@ -38,6 +38,7 @@ export function OwnerParts({ where }: { where: HomeOwnerPlace }): ReactNode {
       cta={look.treatment.cta}
       treatment={look.treatment.work}
       room={addRoom}
+      folder={folder}
       isPublic={builder.plan.isPublic}
       full={full}
       ownerOnly={ownerOnly}

@@ -6,7 +6,7 @@ import { Glyph, type GlyphName } from "./glyphs";
 import { LayoutSketch } from "./layout-parts";
 
 /*
- * The two pictures on "Add an exhbt": what you bring, an arrow, and the page you get. Both end on the same
+ * The pictures on "Add an exhbt": what you bring, an arrow, and the page you get. Both end on the same
  * sheet, the editor's own sketch of a case study: written in for the AI draft, empty with a cursor in its
  * title for writing it yourself. They are pictures only (hidden from screen readers); the words beside
  * them say the same. Astryx lays them out; add-exhbt.css paints them, from Astryx's tokens.
@@ -61,5 +61,26 @@ export function LayoutsArt({ offered }: { offered: readonly Format[] }) {
         </svg>
       </Center>
     </HStack>
+  );
+}
+
+/** Start from a folder: a loose pile of pages, sorted into three. */
+export function FolderArt() {
+  return (
+    <span className="add-art add-art-folder" aria-hidden="true">
+      <span className="add-pile add-pile-loose">
+        <span />
+        <span />
+        <span />
+      </span>
+      <Glyph name="go" size="md" color="primary" className="shrink-0" />
+      {[2, 1, 3].map((sheets, i) => (
+        <span key={i} className="add-pile">
+          {Array.from({ length: sheets }, (_, s) => (
+            <span key={s} />
+          ))}
+        </span>
+      ))}
+    </span>
   );
 }

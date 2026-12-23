@@ -34,6 +34,7 @@ import { chartTexts, chartValues, KIND_NAMES, type Chart } from "@/lib/exhbt/cha
 import { AIFailure } from "@/lib/ai/failure";
 import { FORMAT_RULES, formatOf } from "@/lib/exhbt/formats";
 import { unsupportedParts } from "@/lib/exhbt/references";
+import { withoutFileNames } from "@/lib/exhbt/numbers";
 import { misquoted, normaliseNumber, numbersIn, unverifiedNumbers } from "@/lib/exhbt/verify";
 import { draftIssues, markLayout, needsThePerson, type LayoutExpect, type LayoutMark } from "../evals/exhbt-draft/marks";
 
@@ -323,10 +324,12 @@ function runChecks(result: DraftResult, source: string, f: Facts, banned: Banned
   const draftNumbers = docStrings(d).flatMap(numbersIn);
   const values = new Set(draftNumbers.map(normaliseNumber).filter((v): v is string => v !== null));
 
-  // The same number check as app/api/exhbts/draft/route.ts: numbers missing from the material,
-  // and numbers the model listed with a quote that isn't in the material (misquoted, which looks past emphasis marks).
-  const unverified = unverifiedNumbers(d, source);
-  const badQuotes = misquoted(result.numbers, source);
+  // The number check of app/api/exhbts/draft/route.ts for a draft with `checks` (aiNumbers, lib/exhbt/numbers.ts), split
+  // in its two halves so a report says which found what: numbers missing from the material, and numbers the model listed
+  // with a quote that isn't in the material (misquoted, which looks past emphasis marks).
+  const material = withoutFileNames(source);
+  const unverified = unverifiedNumbers(d, material);
+  const badQuotes = misquoted(result.numbers, material);
 
   const covered = f.keyFacts.filter((k) => k.match.some((m) => matches(m, text, values))).map((k) => k.id);
   const missing = f.keyFacts.map((k) => k.id).filter((id) => !covered.includes(id));

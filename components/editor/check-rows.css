@@ -1,0 +1,52 @@
+/* What is left to check on an AI draft (CheckRows.tsx, decision 0048). App chrome: the app's own tokens. */
+@layer components {
+  .check-rows,
+  .check-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .check-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-error);
+    border-radius: 12px;
+    background: var(--color-surface);
+  }
+  .check-row.check-row-found {
+    border-color: var(--color-line);
+  }
+  .check-words {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .check-more {
+    display: block;
+    font-size: 0.875rem;
+    line-height: 1.4286;
+    color: var(--color-graphite);
+  }
+  q.check-more {
+    margin-top: 0.25rem;
+    quotes: "“" "”";
+  }
+  .check-more strong {
+    color: var(--color-ink);
+  }
+  .check-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  /* The older panels' lists sit this far apart. */
+  .check-rows + .xe-fix-list {
+    margin-top: 0.75rem;
+  }
+}

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/model";
 import { editorForEveryone } from "@/lib/editor-kind-server";
+import { folderSwitch } from "@/lib/folder-switch";
 import { googleLoginAnswer } from "@/lib/google-login-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { priceAgreement, type PriceAgreement } from "@/lib/payments";
@@ -136,6 +137,9 @@ export async function GET(req: Request) {
   // ?only=editor does.
   const portfolio = await portfolioKindForEveryone();
   if (only === "portfolio") return NextResponse.json({ portfolio }, { headers: { "Cache-Control": "no-store" } });
+  // The folder import's switch (lib/folder/switch.ts): EXHBT_FOLDER, else "off". ?only=folder answers at once.
+  const folder = await folderSwitch();
+  if (only === "folder") return NextResponse.json({ folder }, { headers: { "Cache-Control": "no-store" } });
   const settings: Record<string, boolean> = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
   // Read under either name (lib/ai/model.ts).
   settings[ANTHROPIC_API_KEYS_ENV] = Boolean(anthropicApiKey());
@@ -160,7 +164,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, folder, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

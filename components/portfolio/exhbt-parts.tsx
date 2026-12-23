@@ -2,10 +2,11 @@
 import { ArrowUpRight } from "lucide-react";
 import { Chart } from "@/components/charts/Chart";
 import { MethodFlow } from "@/components/exhbt/MethodFlow";
+import { marksShown } from "@/components/exhbt/MineMark";
 import { RichText } from "@/components/exhbt/RichText";
 import { ImageZoom } from "@/components/portfolio/ImageZoom";
 import { attributionOf, hasWords, isFormatted, richOf, safeHref, trimRuns, type FlowStep, type RichText as RichTextValue, type Section, type SectionOf } from "@/lib/exhbt/blocks";
-import { flowHeading, FORMAT_COPY, sectionHeading, titleShown, type Format } from "@/lib/exhbt/formats";
+import { flowHeading, FORMAT_COPY, sectionHeading, sharedFlowHeading, titleShown, type Format } from "@/lib/exhbt/formats";
 import type { ItemAs } from "@/lib/exhbt/layouts";
 import { imageRatio, leadRatio } from "@/lib/exhbt/sections";
 import type { ImageUrls, PageCtx, Sub } from "./page-ctx";
@@ -288,11 +289,13 @@ export function KeyFigure({ s, imageUrls, rowClass, ctx, at }: { s: SectionOf<"g
  *
  * `title` is the person's own (doc.flowTitle, decision 0032): it takes the place of the layout's heading,
  * "" draws none, and in a case study, which has no heading of its own, it is a small label over the boxes.
+ *
+ * On group work, with some of the steps marked as the person's (decision 0048), the layout's "I" is "we".
  */
 export function FlowPart({ steps, title, as, rowClass = "", ctx }: { steps: FlowStep[]; title?: string; as: ItemAs; rowClass?: string; ctx: PageCtx }) {
   const { Sub, format } = ctx;
   const copy = FORMAT_COPY[format];
-  const layout = flowHeading(format);
+  const layout = marksShown(steps) ? sharedFlowHeading(format) : flowHeading(format);
   // Whether a heading sits over the boxes: on the editing page the layout's own always does (cleared, it is the field that brings it back).
   const headed = Boolean(ctx.edit ? layout : titleShown(title, layout));
   if (format === "case-study") {

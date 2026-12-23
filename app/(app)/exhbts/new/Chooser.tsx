@@ -11,7 +11,7 @@ import { Preview } from "@/components/home/Preview";
 import { ProjectView } from "@/components/portfolio/ProjectView";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
-import { BUILD_IT_YOURSELF, DRAFT_WITH_AI } from "@/lib/add-exhbt";
+import { BUILD_IT_YOURSELF, DRAFT_WITH_AI, START_FROM_FOLDER } from "@/lib/add-exhbt";
 import type { DraftVerdict } from "@/lib/drafting";
 import { PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { demoExhbts, demoNotes, demoOwner } from "@/lib/exhbt";
@@ -20,7 +20,8 @@ import { whereAPublishedExhbtGoes } from "@/lib/exhbt/publish-words";
 import { WHAT_YOUR_EXHBT_IS } from "@/lib/exhbt/what-it-is";
 import { portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
-import { DraftedArt, LayoutsArt } from "./art";
+import { DraftedArt, FolderArt, LayoutsArt } from "./art";
+import { ROW } from "./folder/words";
 import { Glyph } from "./glyphs";
 import "./add-exhbt.css";
 
@@ -104,6 +105,7 @@ export function Chooser({
   where,
   portfolioFirst = false,
   paymentsOpen,
+  fromFolder = false,
 }: {
   draft: DraftVerdict;
   offered: readonly Format[];
@@ -111,6 +113,8 @@ export function Chooser({
   portfolioFirst?: boolean;
   /** Whether anyone can pay now (lib/stripe.ts paymentsOpen): the Free line says nothing about paying while they can't. */
   paymentsOpen: boolean;
+  /** The folder switch is on (decision 0048): a third way, under the two. */
+  fromFolder?: boolean;
 }) {
   return (
     <AddFrame>
@@ -183,10 +187,48 @@ export function Chooser({
             </VStack>
           </Card>
         </VStack>
+        {fromFolder && draft.ok && <FolderRow room={Math.min(draft.left, draft.placesLeft)} />}
       </Grid>
 
       <WhereItEndsUp where={where} />
     </AddFrame>
+  );
+}
+
+/**
+ * Several projects at once, from a folder (decision 0048): one row under the two ways, pressed anywhere as they are. A
+ * device with a finger for a pointer chooses files, because few phones can pick a folder; both are in the page and the
+ * stylesheet shows one.
+ */
+function FolderRow({ room }: { room: number }) {
+  const both = (part: (by: "folder" | "files") => React.ReactNode) => (
+    <>
+      <span className="add-by-folder">{part("folder")}</span>
+      <span className="add-by-files">{part("files")}</span>
+    </>
+  );
+  return (
+    <VStack className="add-cell add-cell-row">
+      <Card className="add-way" padding={6} data-way="folder">
+        <div className="add-row">
+          <FolderArt />
+          <VStack gap={1} className="min-w-0 grow">
+            <Heading level={2}>{both((by) => ROW.heading[by])}</Heading>
+            <Text as="p" color="secondary">
+              {ROW.line}
+            </Text>
+            <Text as="p" type="supporting">
+              {ROW.left(room)}
+            </Text>
+          </VStack>
+          {both((by) => (
+            <Button href={START_FROM_FOLDER} label={ROW.button[by]} className="add-go shrink-0">
+              {ROW.button[by]} <Glyph name="go" />
+            </Button>
+          ))}
+        </div>
+      </Card>
+    </VStack>
   );
 }
 

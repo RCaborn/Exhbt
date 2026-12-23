@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadAiVersion, loadDraftSource } from "@/lib/draft-tools";
 import { emptyDoc, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import type { Chart } from "@/lib/exhbt/charts";
+import { checkedAgainst } from "@/lib/exhbt/numbers";
 import { normaliseNumber, numbersInDoc, unverifiedNumbers } from "@/lib/exhbt/verify";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
@@ -35,7 +36,7 @@ export async function draftedGraph(id: string, index: number): Promise<{ ok: tru
   const only: ExhbtDoc = { ...emptyDoc(), flow: [], sections: [{ id: "graph-1", kind: "graph", chart }] };
   const source = await loadDraftSource(user.id, id).catch(() => null);
   // With the source gone (expired, or deleted) nothing can be found in it: every number is flagged to check.
-  const flags = source !== null ? unverifiedNumbers(only, source) : everyNumber(only);
+  const flags = source !== null ? unverifiedNumbers(only, checkedAgainst(record.doc, source)) : everyNumber(only);
   return { ok: true, chart, flags };
 }
 

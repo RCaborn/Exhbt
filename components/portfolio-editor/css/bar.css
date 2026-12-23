@@ -42,7 +42,7 @@
     }
   }
   /* Where the page stands: a dot in its colour and the word (no Badge for a status, decision 0033).
-     Named pe-status, not pe-chip: F's draft chip on a card is .pe-chip (css/arrange.css). */
+     Named pe-status, not pe-chip: F's draft chip on a card is .pe-chip (css/draft-badge.css). */
   .pe-status {
     display: inline-flex;
     align-items: center;

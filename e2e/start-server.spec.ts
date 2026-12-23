@@ -244,6 +244,8 @@ test.describe("a draft with a buildId", () => {
     expect(made.home).toMatchObject({ id: made.id, checked: false });
     expect(made.numbers.flagged).toBe(made.unverified.length);
     expect(made.numbers.found).toBeGreaterThanOrEqual(made.numbers.flagged);
+    // How many wait for the person: today, the ones that weren't found.
+    expect(made.numbers.toCheck).toBe(made.unverified.length);
 
     // With nothing but the id: the answer was lost, and Free's one project and one draft are both used by it.
     const again = await me.post("/api/exhbts/draft", { data: { buildId } });
@@ -262,6 +264,17 @@ test.describe("a draft with a buildId", () => {
     expect(both.map((r) => r.status()).sort()).toEqual([200, 409]);
     expect(await both.find((r) => r.status() === 409)!.json()).toMatchObject({ why: "writing" });
     expect((await state(me, buildId)).projects).toBe(1);
+  });
+
+  test("another draft of theirs is running: told so, and it can be asked again", async ({ baseURL }) => {
+    const me = await someone(baseURL!, { as: unique("other"), plan: "premium" });
+    const [first, second] = [randomUUID(), randomUUID()];
+    const both = await Promise.all([first, second].map((buildId) => draft(me, { buildId, notes: "stand-in: slow" })));
+    expect(both.map((r) => r.status()).sort()).toEqual([200, 409]);
+    const waits = both.findIndex((r) => r.status() === 409);
+    expect(await both[waits]!.json()).toMatchObject({ why: "running" });
+    expect((await draft(me, { buildId: [first, second][waits] })).status()).toBe(200);
+    expect((await state(me)).projects).toBe(2);
   });
 
   test("while it is being written the state says so", async ({ baseURL }) => {
@@ -297,7 +310,7 @@ test.describe("a draft with a buildId", () => {
   test("a buildId that isn't a UUID, signed out, and nothing to write from", async ({ baseURL }) => {
     const me = await someone(baseURL!, { as: unique("shape") });
     for (const buildId of ["x", 7, null, "", { a: 1 }]) expect((await draft(me, { buildId })).status(), JSON.stringify(buildId)).toBe(400);
-    expect(await (await draft(me, { buildId: randomUUID(), text: "too short" })).json()).toMatchObject({ why: "input" });
+    expect(await (await draft(me, { buildId: randomUUID(), text: "too short" })).json()).toMatchObject({ why: "thin" });
     expect((await draft(await someone(baseURL!), { buildId: randomUUID() })).status()).toBe(401);
   });
 
@@ -336,7 +349,8 @@ test.describe("a draft with a buildId", () => {
     expect(ignored.status()).toBe(200);
     expect(Object.keys((await ignored.json()) as object).sort()).toEqual(today);
     const refused = (await (await draft(off, { text: "short" })).json()) as object;
-    expect(Object.keys(refused)).toEqual(["error"]);
+    // Every refusal says why, whatever the switches say (decision 0048).
+    expect(refused).toEqual({ error: expect.any(String), why: "thin" });
   });
 });
 
