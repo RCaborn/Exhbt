@@ -1,0 +1,940 @@
+/* The new Home and public pages (decision 0051): the drawing's sizes, spaces and rules, in the site's own tokens. One
+   sheet for the frame and the parts these pages share. What only one page has stands beside that page. Log in and Sign up
+   wear the same frame, so app/globals.css brings this in. Every class starts with front-. */
+@layer components {
+  /* ---- the frame ---- */
+  .front {
+    --front-wide: 1120px;
+    --front-edge: 20px;
+    --front-bar: 56px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+  }
+  /* The ground starts at the top of the window and runs under the bar. */
+  .front::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: min(900px, 100%);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--color-mint) 7%, var(--color-surface)), var(--color-surface));
+  }
+  .front-main {
+    position: relative;
+    min-width: 0;
+    overflow-wrap: break-word;
+    outline: none;
+  }
+  /* On a short page the foot stays at the foot of the window. */
+  .front > .front-main {
+    flex: 1 0 auto;
+  }
+  .front-wrap {
+    width: 100%;
+    max-width: calc(var(--front-wide) + 2 * var(--front-edge));
+    margin-inline: auto;
+    padding-inline: var(--front-edge);
+  }
+  /* Room under a page's last part. */
+  .front-page {
+    padding-top: 6px;
+    padding-bottom: 76px;
+  }
+  @media (40rem <= width < 64rem) {
+    .front-wrap {
+      max-width: 760px;
+    }
+  }
+  @media (width >= 64rem) {
+    .front {
+      --front-edge: 32px;
+      --front-bar: 94px;
+    }
+    .front-page {
+      padding-bottom: 120px;
+    }
+  }
+  @media (width >= 80rem) {
+    .front {
+      --front-edge: 56px;
+    }
+  }
+
+  /* ---- the header: a strip of glass across a phone, a pill on a laptop, in view as the page goes by ---- */
+  .front-bar {
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    height: 56px;
+    padding-inline: var(--front-edge);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    font-weight: 500;
+  }
+  .front-bar-logo {
+    margin-right: auto;
+    padding-block: 8px;
+  }
+  .front-bar-links {
+    display: none;
+  }
+  .front-bar-in {
+    padding-block: 11px;
+    white-space: nowrap;
+  }
+  .front-bar-menu {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+    touch-action: manipulation;
+  }
+  .front-bar-menu i,
+  .front-bar-menu i::before {
+    display: block;
+    width: 20px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+  }
+  .front-bar-menu i {
+    transform: translateY(-3.5px);
+  }
+  .front-bar-menu i::before {
+    content: "";
+    transform: translateY(7px);
+  }
+  .front-menu {
+    inset: 64px 14px auto auto;
+    width: 230px;
+    max-width: calc(100vw - 28px);
+    margin: 0;
+    padding: 8px;
+    border: 0;
+    border-radius: 22px;
+    color: var(--color-ink);
+  }
+  .front-menu a {
+    display: block;
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 1.0625rem;
+    line-height: 1.5rem;
+    font-weight: 500;
+  }
+  .front-menu a:hover {
+    background: rgb(14 15 18 / 0.05);
+  }
+  /* A short window (a phone on its side, a page zoomed in) gives the bar no room, so it scrolls away. */
+  @media screen and (height > 500px) {
+    .front-bar {
+      position: sticky;
+      top: 0;
+    }
+    :root:has(.front) {
+      scroll-padding-top: 68px;
+    }
+  }
+  @media (width >= 64rem) {
+    .front-bar {
+      width: min(var(--front-wide), 100% - 2 * var(--front-edge));
+      height: 66px;
+      margin: 14px auto 0;
+      padding: 0 30px 0 24px;
+      gap: 32px;
+      border-radius: var(--radius-full);
+    }
+    .front-bar-links {
+      display: flex;
+      gap: 32px;
+    }
+    .front-bar-links a:hover,
+    .front-bar-in:hover {
+      text-decoration: underline;
+      text-decoration-color: var(--color-mint);
+      text-decoration-thickness: 2px;
+      text-underline-offset: 6px;
+    }
+    .front-bar-menu,
+    .front-menu {
+      display: none;
+    }
+  }
+  @media screen and (width >= 64rem) and (height > 500px) {
+    .front-bar {
+      top: 14px;
+    }
+    :root:has(.front) {
+      scroll-padding-top: 106px;
+    }
+  }
+
+  /* ---- the foot ---- */
+  .front-foot {
+    position: relative;
+    padding: 44px 0 56px;
+    background: var(--color-ink);
+    color: var(--color-surface);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+  }
+  .front-foot .front-wrap {
+    display: grid;
+    gap: 24px;
+    justify-items: start;
+  }
+  .front-foot p {
+    max-width: 26em;
+    color: var(--color-on-ink);
+    text-wrap: balance;
+  }
+  .front-foot ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 20px;
+    width: 100%;
+  }
+  .front-foot a {
+    display: inline-block;
+    padding-block: 11px;
+  }
+  .front-foot a:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--color-mint);
+    text-underline-offset: 4px;
+  }
+  .front-foot :focus-visible {
+    outline-color: var(--color-mint);
+    box-shadow: none;
+  }
+  /* The ads page has two links and no foot. */
+  .front-small {
+    position: relative;
+    padding: 14px var(--front-edge);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--color-graphite);
+  }
+  .front-small a {
+    display: inline-block;
+    padding-block: 12px;
+  }
+  @media (width >= 64rem) {
+    .front-foot {
+      padding: 60px 0 72px;
+    }
+    .front-foot .front-wrap {
+      grid-template-columns: 1fr auto;
+      align-items: center;
+    }
+    .front-foot ul {
+      grid-column: 1 / 3;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 36px;
+    }
+  }
+
+  /* ---- type ---- */
+  /* A page's opening line, one span a line. Home's and Pricing's are set to their own words. */
+  .front-h1 {
+    padding: 16px 0 22px;
+    font-size: clamp(2.0625rem, 9.4vw, 2.875rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .front-h1 > span {
+    display: block;
+  }
+  .front-h1[data-size="home"] {
+    padding-bottom: 20px;
+    font-size: clamp(2.3125rem, 11.9vw, 3.375rem);
+    line-height: 0.985;
+    letter-spacing: -0.037em;
+    text-wrap: wrap;
+  }
+  .front-h1[data-size="price"] {
+    padding-bottom: 0;
+    font-size: clamp(1.8125rem, 9.5vw, 3.125rem);
+    line-height: 0.99;
+  }
+  .front-h2 {
+    font-size: clamp(2.25rem, 10.6vw, 3.125rem);
+    line-height: 1;
+    letter-spacing: -0.037em;
+  }
+  .front-lead {
+    max-width: 34em;
+    font-size: 1.125rem;
+    line-height: 1.625rem;
+    color: var(--color-graphite);
+  }
+  /* The small line under a picture. */
+  .front-fact {
+    max-width: 46em;
+    padding-top: 14px;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--color-slate);
+  }
+  /* The part of a title the page points at. */
+  .front mark {
+    margin: 0 -0.06em;
+    padding: 0 0.06em;
+    color: inherit;
+    background: linear-gradient(transparent 54%, color-mix(in srgb, var(--color-mint) 42%, transparent) 54% 92%, transparent 92%);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  @media (width >= 64rem) {
+    .front-h1 {
+      padding: 30px 0 44px;
+      font-size: clamp(3.5rem, 6.3vw, 5.75rem);
+      line-height: 0.95;
+      letter-spacing: -0.045em;
+    }
+    .front-h1[data-size="home"] {
+      padding: clamp(14px, 2.9svh, 30px) 0 clamp(16px, 2.9svh, 30px);
+      font-size: clamp(3.625rem, 6.9vw, 6.25rem);
+      line-height: 0.94;
+      letter-spacing: -0.045em;
+    }
+    .front-h1[data-size="price"] {
+      padding: 20px 0 8px;
+      font-size: clamp(3.625rem, 6.3vw, 5.75rem);
+      line-height: 0.95;
+    }
+    .front-h2 {
+      font-size: clamp(2.875rem, 4.9vw, 4.375rem);
+      letter-spacing: -0.042em;
+    }
+    .front-lead {
+      font-size: 1.375rem;
+      line-height: 2rem;
+    }
+    .front-fact {
+      padding-top: 18px;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+  }
+  @media (width >= 64rem) and (height <= 800px) {
+    .front-h1[data-size="home"] {
+      font-size: clamp(3.25rem, 5.6vw, 4.75rem);
+    }
+  }
+
+  /* ---- rows that are links ---- */
+  .front-rows {
+    margin-top: 72px;
+    border-top: 1px solid var(--color-line);
+  }
+  .front-rows[data-lone] {
+    margin-top: 34px;
+  }
+  .front-rows a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding-block: 19px;
+    border-bottom: 1px solid var(--color-line);
+    font-family: var(--font-display);
+    font-size: 1.4375rem;
+    line-height: 1.6875rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    touch-action: manipulation;
+  }
+  .front-rows a > span {
+    min-width: 0;
+    text-wrap: balance;
+  }
+  .front-rows svg {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    transition: transform 240ms ease;
+  }
+  .front-rows a:active svg {
+    transform: translateX(5px);
+  }
+  @media (hover: hover) {
+    .front-rows a:hover svg {
+      transform: translateX(5px);
+    }
+    .front-rows a:hover > span {
+      text-decoration: underline;
+      text-decoration-color: var(--color-mint);
+      text-decoration-thickness: 3px;
+      text-underline-offset: 6px;
+    }
+  }
+  @media (width >= 64rem) {
+    .front-rows {
+      margin-top: 130px;
+    }
+    .front-rows[data-lone] {
+      margin-top: 56px;
+    }
+    .front-rows a {
+      padding-block: 30px;
+      font-size: 2.125rem;
+      line-height: 2.5rem;
+    }
+    .front-rows svg {
+      width: 40px;
+      height: 40px;
+    }
+  }
+
+  /* ---- questions, closed until pressed ---- */
+  .front-qs {
+    border-bottom: 1px solid var(--color-line);
+  }
+  .front-qs details + details {
+    border-top: 1px solid var(--color-line);
+  }
+  .front-qs summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    min-height: 62px;
+    padding-block: 12px;
+    cursor: pointer;
+    list-style: none;
+    font-size: 1.0625rem;
+    line-height: 1.4375rem;
+    font-weight: 600;
+    touch-action: manipulation;
+  }
+  .front-qs summary::-webkit-details-marker {
+    display: none;
+  }
+  /* A plus that becomes a minus. */
+  .front-qs summary i {
+    position: relative;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-right: 5px;
+  }
+  .front-qs summary i::before,
+  .front-qs summary i::after {
+    content: "";
+    position: absolute;
+    inset: 8px 0 auto;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+  }
+  .front-qs summary i::after {
+    rotate: 90deg;
+    transition: rotate 200ms ease;
+  }
+  .front-qs details[open] summary i::after {
+    rotate: 0deg;
+  }
+  .front-answer {
+    max-width: 44em;
+    padding: 0 30px 20px 0;
+    color: var(--color-graphite);
+    line-height: 1.5;
+  }
+  @media (hover: hover) {
+    .front-qs summary:hover > span {
+      text-decoration: underline;
+      text-decoration-color: var(--color-mint);
+      text-decoration-thickness: 3px;
+      text-underline-offset: 5px;
+    }
+  }
+  @media (width >= 64rem) {
+    .front-qs summary {
+      min-height: 80px;
+      font-size: 1.3125rem;
+      line-height: 1.75rem;
+    }
+    .front-qs summary i {
+      margin-right: 12px;
+    }
+    .front-answer {
+      padding-bottom: 28px;
+      font-size: 1.125rem;
+      line-height: 1.75rem;
+    }
+  }
+
+  /* ---- short lines, each with a rule under it ---- */
+  .front-vows {
+    margin-top: 64px;
+    border-top: 1px solid var(--color-line);
+  }
+  .front-vows li {
+    padding-block: 17px;
+    border-bottom: 1px solid var(--color-line);
+    font-family: var(--font-display);
+    font-size: 1.3125rem;
+    line-height: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.022em;
+  }
+  @media (width >= 64rem) {
+    .front-vows {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 60px;
+      margin-top: 110px;
+    }
+    .front-vows li {
+      padding-block: 30px;
+      font-size: 1.8125rem;
+      line-height: 2.1875rem;
+    }
+    .front-vows li:last-child,
+    .front-vows li:nth-last-child(2):nth-child(odd) {
+      border-bottom: 0;
+    }
+  }
+
+  /* ---- the example: an address, a person, a page of Alex's ---- */
+  .front-address {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    max-width: calc(100% - 20px);
+    height: 48px;
+    margin-inline: auto;
+    padding-inline: 22px;
+    border-radius: var(--radius-full);
+    white-space: nowrap;
+    font-family: var(--font-display);
+    font-size: clamp(1.03125rem, 5.2vw, 1.28125rem);
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--color-slate);
+    pointer-events: none;
+  }
+  /* Graphite on glass: slate is for plain white alone. */
+  .front-address.glass-bar {
+    color: var(--color-graphite);
+  }
+  .front-address b {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .front-address[data-on="white"] {
+    box-shadow: 0 0 0 1px rgb(14 15 18 / 0.1), 0 14px 30px -14px rgb(14 15 18 / 0.35);
+  }
+  .front-alex {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .front-alex-round {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: var(--color-mint);
+    box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 4.5px rgb(14 15 18 / 0.28);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .front-alex-name {
+    font-family: var(--font-display);
+    font-size: 1.4375rem;
+    line-height: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+  .front-alex-line {
+    margin-top: 2px;
+    font-size: 0.84375rem;
+    line-height: 1.125rem;
+    color: var(--color-slate);
+    text-wrap: balance;
+  }
+  .front-sheet {
+    position: relative;
+    padding: 0 20px 26px;
+    border-radius: 22px;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 1px rgb(14 15 18 / 0.07), 0 30px 60px -34px rgb(14 15 18 / 0.4);
+  }
+  .front-sheet > .front-address {
+    position: absolute;
+    top: 12px;
+    left: 0;
+    right: 0;
+    z-index: 1;
+  }
+  .front-sheet > .front-address + .front-alex {
+    min-height: 128px;
+    padding-top: 72px;
+  }
+  /* Alex's projects on it: the first across, the others side by side on a laptop. */
+  .front-tiles {
+    display: grid;
+    gap: 26px;
+    margin-top: 20px;
+  }
+  .front-tiles > * {
+    min-width: 0;
+  }
+  .front-tile-title {
+    font-size: 1.5rem;
+    line-height: 1.6875rem;
+    letter-spacing: -0.034em;
+  }
+  @media (width >= 64rem) {
+    .front-address {
+      height: 60px;
+      padding-inline: 32px;
+      font-size: 1.6875rem;
+    }
+    .front-alex {
+      gap: 20px;
+    }
+    .front-alex-round {
+      width: 76px;
+      height: 76px;
+      font-size: 1.75rem;
+    }
+    .front-alex-name {
+      font-size: 2rem;
+      line-height: 2.1875rem;
+      letter-spacing: -0.03em;
+    }
+    .front-alex-line {
+      font-size: 1rem;
+      line-height: 1.375rem;
+    }
+    .front-sheet {
+      padding: 0 56px 56px;
+      border-radius: 32px;
+    }
+    .front-sheet > .front-address {
+      top: 18px;
+    }
+    .front-sheet > .front-address + .front-alex {
+      min-height: 168px;
+      padding-top: 92px;
+    }
+    .front-tiles {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 44px 40px;
+      margin-top: 34px;
+    }
+    .front-tiles > :first-child {
+      grid-column: 1 / -1;
+    }
+    .front-tile-title {
+      min-height: 3.75rem;
+      font-size: 1.625rem;
+      line-height: 1.875rem;
+    }
+    .front-tiles > :first-child .front-tile-title {
+      min-height: 0;
+      font-size: 2.875rem;
+      line-height: 3rem;
+    }
+  }
+
+  /* ---- a graph of the example ---- */
+  /* With its words, it is as wide as its box. Without them it is a picture, fitted to its box. */
+  .front-graph {
+    min-width: 0;
+  }
+  .front-graph svg {
+    display: block;
+  }
+  .front-graph[data-plain] svg {
+    width: 100%;
+    height: auto;
+  }
+  .front-graph [data-from="laptop"] {
+    display: none;
+  }
+  @media (width >= 64rem) {
+    .front-graph [data-from="laptop"] {
+      display: block;
+    }
+    .front-graph [data-from="laptop"] ~ [data-from="phone"],
+    .front-graph [data-from="phone"]:has(~ [data-from="laptop"]) {
+      display: none;
+    }
+  }
+  .front-graph-lines {
+    padding-top: 6px;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--g-muted, var(--color-graphite));
+  }
+  /* Today's bars, as a picture with no words. */
+  .front-bars {
+    display: grid;
+    align-content: center;
+    gap: 9%;
+    width: 100%;
+  }
+  .front-bars i {
+    display: block;
+    border-radius: 0 0.3em 0.3em 0;
+    background: var(--chart-soft, var(--color-mint));
+  }
+  .front-bars i[data-on] {
+    background: var(--chart-strong, var(--color-jade));
+  }
+
+  /* ---- a project's steps, until its story is here ---- */
+  .front-story {
+    min-width: 0;
+  }
+  .front-story-question {
+    margin-bottom: 18px;
+    font-size: 1.6875rem;
+    line-height: 1.8125rem;
+    letter-spacing: -0.034em;
+  }
+  .front-steps {
+    position: relative;
+    display: grid;
+    gap: 22px;
+    padding: 6px 0 26px 38px;
+  }
+  /* The line runs from the first step on to what was found. */
+  .front-steps::before {
+    content: "";
+    position: absolute;
+    inset: 16px auto 0 9px;
+    width: 4px;
+    border-radius: 2px;
+    background: var(--color-jade);
+  }
+  .front-steps li {
+    position: relative;
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+  .front-steps li::before {
+    content: "";
+    position: absolute;
+    left: -35px;
+    top: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 3px solid var(--color-jade);
+    background: var(--color-surface);
+  }
+  .front-steps li span {
+    display: block;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    font-weight: 400;
+    color: var(--color-graphite);
+  }
+  .front-found {
+    margin-bottom: 14px;
+    font-size: 1.6875rem;
+    line-height: 1.8125rem;
+    letter-spacing: -0.034em;
+  }
+  @media (width >= 64rem) {
+    .front-steps {
+      gap: 28px;
+      padding-left: 46px;
+    }
+    .front-steps li {
+      font-size: 1.3125rem;
+      line-height: 1.75rem;
+    }
+    .front-steps li::before {
+      left: -43px;
+      top: 6px;
+    }
+    .front-steps li span {
+      font-size: 1.0625rem;
+      line-height: 1.5rem;
+    }
+    .front-story-question,
+    .front-found {
+      font-size: 2.375rem;
+      line-height: 2.5rem;
+    }
+  }
+
+  /* ---- Log in and Sign up: a solid card over a glimpse of Alex's page ---- */
+  .front-auth {
+    position: relative;
+    display: flow-root;
+    overflow: clip;
+    padding: 0 var(--front-edge) 64px;
+  }
+  .front-auth-behind {
+    position: absolute;
+    inset: 10px var(--front-edge) auto;
+    height: 420px;
+  }
+  .front-auth-behind > .front-sheet {
+    height: 100%;
+    overflow: clip;
+  }
+  .front-auth-found {
+    display: none;
+  }
+  .front-card {
+    position: relative;
+    z-index: 2;
+    max-width: 440px;
+    margin: 156px auto 0;
+    padding: 26px 22px 24px;
+    border-radius: 26px;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 1px rgb(14 15 18 / 0.08), 0 34px 70px -30px rgb(14 15 18 / 0.55);
+  }
+  .front-card h1 {
+    font-size: 2.125rem;
+    line-height: 2.375rem;
+  }
+  @media (width >= 64rem) {
+    .front-auth {
+      min-height: 860px;
+      padding-bottom: 110px;
+    }
+    .front-auth-behind {
+      inset: 14px 0 auto;
+      width: min(var(--front-wide), 100% - 2 * var(--front-edge));
+      height: 660px;
+      margin-inline: auto;
+    }
+    .front-auth-behind .front-address {
+      margin-inline: 56px auto;
+    }
+    .front-auth-found {
+      display: block;
+      max-width: 560px;
+      padding-top: 18px;
+      font-family: var(--font-display);
+      font-size: 2.625rem;
+      line-height: 2.875rem;
+      font-weight: 600;
+      letter-spacing: -0.034em;
+    }
+    .front-card {
+      width: 460px;
+      max-width: none;
+      margin: 44px max(var(--front-edge), calc((100% - var(--front-wide)) / 2 + 40px)) 0 auto;
+      padding: 36px 34px 32px;
+      border-radius: 32px;
+    }
+    .front-card h1 {
+      font-size: 2.625rem;
+      line-height: 2.875rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .front-rows svg,
+    .front-qs summary i::after {
+      transition: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .front-sheet,
+    .front-card,
+    .front-address {
+      border: 1px solid CanvasText;
+    }
+    .front-bar-menu i,
+    .front-bar-menu i::before,
+    .front-qs summary i::before,
+    .front-qs summary i::after {
+      background: CanvasText;
+    }
+  }
+  @media print {
+    .front {
+      --front-edge: 0px;
+    }
+    .front::before,
+    .front-bar-links,
+    .front-bar-in,
+    .front-bar-menu,
+    .front-foot,
+    .front-small,
+    .front-rows svg,
+    .front-qs summary i,
+    .front-auth-behind {
+      display: none;
+    }
+    .front-bar {
+      padding: 0;
+      margin: 0;
+    }
+    .front-page {
+      padding-block: 0;
+    }
+    .front-h1,
+    .front-h1[data-size] {
+      padding: 8px 0 16px;
+      font-size: 2.75rem;
+      line-height: 2.875rem;
+    }
+    .front-h2 {
+      font-size: 2rem;
+      line-height: 2.25rem;
+    }
+    .front h1,
+    .front h2,
+    .front h3 {
+      break-after: avoid;
+    }
+    .front-rows,
+    .front-vows {
+      margin-top: 28px;
+    }
+    .front-rows a {
+      padding-block: 8px;
+      font-size: 1.25rem;
+      line-height: 1.5rem;
+    }
+    .front-qs details {
+      break-inside: avoid;
+    }
+    /* Every answer is printed, open or not. */
+    .front-qs details::details-content {
+      display: block;
+      content-visibility: visible;
+      height: auto;
+    }
+    .front-qs summary {
+      min-height: 0;
+    }
+    .front-sheet,
+    .front-card {
+      box-shadow: none;
+    }
+    .front-tiles > * {
+      break-inside: avoid;
+    }
+    .front-graph,
+    .front-bars,
+    .front-alex-round {
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+  }
+}
