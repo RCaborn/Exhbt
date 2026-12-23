@@ -1,7 +1,7 @@
 import { r1, radius } from "./marks";
 import { footAxis, frame, heart, leftAxis, leftRoom, order, seg, tickSize } from "./plane";
 import { levels, upright } from "./parts";
-import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale } from "./scale";
+import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, startsAt } from "./scale";
 import type { Graph, Note, Scene, Shade } from "./scene";
 import { cell, date, dateShow, day, month, number, unit, wrap } from "./text";
 
@@ -27,7 +27,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   const x = scale(xs[0] - pad, xs[xs.length - 1] + pad, left + 2, right - 2), y = scale(lo, hi, foot, top, log);
   const range: [number, number] = [xs[0], xs[xs.length - 1]];
   leftAxis(s, y, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, left, right, title, 0, { grid: true }); frame(s, left, top, right, foot);
-  if (!log && lo > 0) s.said.push(`${short(title)} starts at ${unit(number(lo, lo % 1 ? 1 : 0), yc.unit)}`);
+  if (!log && lo > 0) s.said.push(startsAt(short(title), lo, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, (t) => unit(t, yc.unit)));
   if (log) s.said.push("The upright scale is logarithmic");
   const xt = (a: number, b: number) => (show ? dateTicks(a, b, s.phone ? 5 : 8, show) : ticks(a, b, s.phone ? 5 : 8, xc.type === "order"));
   let end = footAxis(s, x, xt(range[0], range[1]), foot, left, right, show || windowed ? "" : g.title(r.x!));
@@ -62,7 +62,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   if (r.guide?.kind === "level") {
     const f = g.value(r.guide.at);
     if (f && r.guide.axis === "x") upright(s, x(f.value), top - s.head, foot, r.guide.name ?? f.text, box);
-    else if (f) { const ls = g.lines().filter((v) => v >= lo && v <= hi), at = ls.at(-1); if (ls.length > 1) s.line("guides", path(seg([left, y(ls[0])], [right, y(ls[0])])), "gx-guide"); const d = at === undefined ? [] : seg([left, y(at)], [right, y(at)]); if (d.length) s.line("guides", path(d), "gx-guide"); if (d.length) s.along("guides", [{ text: r.guide.name ?? f.text }], d, box); }
+    else if (f) { const ls = g.lines().filter((v) => v >= lo && v <= hi), at = ls.at(-1); if (ls.length > 1) s.line("guides", path(seg([left, y(ls[0])], [right, y(ls[0])])), "gx-guide"); const d = at === undefined ? [] : seg([left, y(at)], [right, y(at)]); if (d.length) s.line("guides", path(d), "gx-guide"); if (d.length) s.lineName(r.guide.name ?? f.text, d, box); }
   }
 
   const label = facts.length && !by ? levels(s, g, facts, x, y, [range[0] - pad * 0.7, range[1] + pad * 0.7], box, own ? right + 8 : undefined) : null;

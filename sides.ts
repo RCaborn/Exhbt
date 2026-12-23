@@ -19,10 +19,10 @@ export function sidesOf(title: string): Sides | null {
 }
 const SMALL = /^(?:the|and|with|without|from|more|less|than|for|our|their|its|was|were|did|does|that|this|into|over|under)$/;
 export const roots = (s: string) => s.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2 && !SMALL.test(w)).map((w) => w.replace(/(?<=[a-z]{4})(?:ness|ing|ed|th|es|s|er)$/, "").slice(0, 5)).filter((w) => w.length > 2);
-const told = (s: Said): Sentence[] => s.where.filter((w) => !w.wary && w.under !== "table");
+export const told = (s: Said): Sentence[] => s.where.filter((w) => !w.wary && w.under !== "table");
 /** The clause a number stands in: "Keeping the shed warm added 0.9 g a day". */
 const clause = (s: Said, w: Sentence): string => { const l = w.text.split(/[,;](?:\s|$)|\s(?:but|while|whereas|so|because)\s/); return l.find((c) => new RegExp(`(?<![\\d.,])${s.text.replace(/^\u2212/, "").replace(/[.*+?^${}()|\\]/g, "\\$&")}(?!\\d|[.,]\\d)`).test(c)) ?? ""; };
-const alike = (r: string[], w: string) => r.some((q) => q === w || (q.length > 3 && w.startsWith(q)) || (w.length > 3 && q.startsWith(w)));
+export const alike = (r: string[], w: string) => r.some((q) => q === w || (q.length > 3 && w.startsWith(q)) || (w.length > 3 && q.startsWith(w)));
 /** The second of the two sides when nothing on the picture is called that: no mark, row, line or scale. */
 export function outOfSight(title: string, names: string[]): string | null {
   const s = sidesOf(title); if (!s) return null; const r = names.flatMap(roots), b = roots(s.b), a = roots(s.a), own = b.filter((w) => !a.includes(w)); if (!own.length) return null;

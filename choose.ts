@@ -1,4 +1,4 @@
-import { inWords, many, spell } from "./reader";
+import { inWords, many, rowNoun, spell } from "./reader";
 import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, type PlotData, type Recipe } from "./recipe";
 import type { Material } from "./read-all";
 import { creditOf, whereOf, type Cond, type F } from "./facts";
@@ -66,7 +66,7 @@ function about(v: View, f: F, t: Table): boolean {
   if (v.form !== "spreads" && v.form !== "tail" && v.form !== "marks" && ofKind(f, "p95")) return false;
   if (v.form === "shares") return f.kind !== "diff" ? v.y.includes(f.cols[0]!) || (!!colOf(t, v.y[0])?.tests && colOf(t, v.y[0])!.tests!.on === f.cols[0]) : ofKind(f, "share");
   if (v.form === "cloud" || (v.form === "nothing" && v.x)) { if (f.kind === "slope" || f.kind === "link" || f.kind === "fit" || f.kind === "change") return f.cols[0] === v.y[0] && f.cols[1] === v.x; }
-  if (v.form === "dated") return f.cols[0] === v.x && f.conds.length > 1 || f.conds.every((c) => c.col === v.by);
+  if (v.form === "dated") return f.cols[0] === v.x && (f.conds.length > 1 || f.kind === "count" && f.conds[0]?.col === v.x) || f.conds.every((c) => c.col === v.by);
   return v.form === "time" || v.y.length === 0 || f.cols[0] === v.y[0];
 }
 
@@ -372,12 +372,13 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   // Lines from columns of their own have no one heading, so what they measure is said by the words in every bracket or by the table's caption.
   if (v.small === "run" && v.y.length > 1 && !v.by && !colOf(t, "scale")) { const tail = new Set(ys.map((c) => /\(([^()]{2,24})\)\s*$/.exec(c.name)?.[1]?.trim() ?? "")), one = [...tail][0], over = captionUnit(t.caption).name; if (tail.size === 1 && one && /[a-z]{3}/i.test(one) && !ys[0]!.unit) names.scale = cap(one); else if (over && over.split(" ").length <= 5 && ys.every((c) => c.unit === ys[0]!.unit)) names.scale = `${cap(over)}${ys[0]!.unit ? `, ${ys[0]!.unit}` : ""}`; }
   Object.assign(names, o.words?.names ?? {});
+  const each = v.small && names.row ? rowNoun(t, names.row, v.y, m.sentences) : null; if (each) names.row = each.row;
   const wide = (c: Col) => { let lo = Infinity, hi = -Infinity; for (const i of rows) if (has(c, i)) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return lo > 0 && hi / lo > 100; };
   const log: ("x" | "y")[] = v.form === "shares" || v.form === "dated" ? [] : [...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []), ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : [])];
-  const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : [])];
+  const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(c.from && c.from === v.x) && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : [])];
   notes.push(...missing(t, v, notes));
   // "51 pupils in 3 groups": the drawn counts add up to it, or the sentence that says so goes with the graph.
-  const everyone = v.small && t.holds && t.holds.n > t.n ? t.holds : undefined, adds = !!everyone && ys.some((c) => !!c.num && rows.reduce((a, i) => a + (c.num![i] || 0), 0) === everyone.n);
+  const inside = each ? each.holds : t.holds, everyone = v.small && inside && inside.n > t.n ? inside : undefined, adds = !!everyone && ys.some((c) => !!c.num && rows.reduce((a, i) => a + (c.num![i] || 0), 0) === everyone.n);
   const says = everyone && !adds ? m.said.find((s) => s.value === everyone.n && s.where.some((q) => q.text.toLowerCase().includes(everyone.what))) : undefined; if (says) state(says);
   const holds = everyone && (adds || says) ? `${plainNumber(everyone.n, 0)} ${many(everyone.what)}` : undefined;
   // A small graph that would draw the same picture again adds nothing.

@@ -39,7 +39,8 @@ export const isNum = (c: Col) => !!c.num && (c.type === "number" || c.type === "
 /** A column's name in a sentence. */
 export const sayCol = (t: Table, name: string) => { const c = t.cols.find((q) => q.name === name); return c?.say ?? plainName(c?.name ?? name); };
 export const numeric = (c: Col) => c.type === "number" || (c.type === "group" && !!c.num);
-export const has = (c: Col, i: number) => (c.num ? !Number.isNaN(c.num[i]!) : c.lv ? c.lv[i]! >= 0 : c.raw[i] !== "" && !isGap(c.raw[i]!));
+/** A row that is called "None" has a name: the group that got none. */
+export const has = (c: Col, i: number) => (c.num ? !Number.isNaN(c.num[i]!) : c.lv ? c.lv[i]! >= 0 : c.raw[i] !== "" && (!isGap(c.raw[i]!) || (c.type === "label" && /^(?:none|nil)$/i.test(c.raw[i]!))));
 
 /** A long question cut to fit, at a word and with a mark to say so. Brackets go first, then the words. */
 function shortHead(s: string): string { const max = PLOT_LIMITS.nameChars; if (s.length <= max) return s.trim(); const bare = squash(s.replace(/\([^)]*\)/g, " ")); if (bare && bare.length <= max) return bare; const cut = (bare || s).slice(0, max - 1); return `${(cut.includes(" ") ? cut.slice(0, cut.lastIndexOf(" ")) : cut).replace(/[\s,;:(/-]+$/, "").replace(/(?:\s+(?:a|an|the|of|to|in|on|at|as|and|or|for|with|is|are|you|your))+$/i, "")}\u2026`; }

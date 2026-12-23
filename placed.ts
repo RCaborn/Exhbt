@@ -6,6 +6,7 @@ import { levelOf } from "./lines";
 import type { Said } from "./text";
 import { dayText } from "./num";
 import { has, type Table } from "./table";
+import { many } from "./reader";
 
 /**
  * Whose number it is. A true number beside the wrong name is the easiest false sentence to write: "7D fell
@@ -64,7 +65,7 @@ export function misplaced(m: Settled, s: string, at: At, facts: F[], saids: Said
 export function countsItself(m: Settled, title: string, at: At, f: F | undefined): string | null {
   if (!f || at?.v.form !== "dated" || !/\b(?:after|since|following|once)\b/i.test(title) || !/\{F\d+\}|\d|most|bunch/i.test(title) || afterThat(m, title, at, [f])) return null;
   const from = /(\d{4}-\d\d-\d\d)/.exec(f.where ?? "")?.[1], t = tableOf(m, at.v.table)!, x = colOf(t, at.v.x), label = t.cols.find((c) => c.type === "label" || (c.type === "group" && c !== x)), want = stems(title); if (!from || !x?.num || !label) return null;
-  const d = Date.parse(from) / 864e5, first = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && x.num![i] === d); return first.some((i) => [...stems(label.raw[i]!)].filter((w) => want.has(w)).length >= 1) ? `The ${f.value} include ${dayText(d, x.grain ?? "day")} itself` : null;
+  const d = Date.parse(from) / 864e5, first = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && x.num![i] === d); return first.some((i) => [...stems(label.raw[i]!)].filter((w) => want.has(w)).length >= 1) ? `The ${f.value} ${many(t.rowName)} picked out include ${dayText(d, x.grain ?? "day")} itself` : null;
 }
 /** "5 of 7 came after the vote", held against the dates: strictly after, unless the vote opens the bunch. */
 export function afterThat(m: Settled, s: string, at: At, facts: F[]): string | null {
@@ -81,3 +82,35 @@ export function afterThat(m: Settled, s: string, at: At, facts: F[]): string | n
   }
 }
 
+
+const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], day = (y: number, mo: number, d: number) => Date.UTC(y, mo, d) / 864e5;
+const WHEN = /\b(?:(\d{1,2})(?:st|nd|rd|th)?(?: of)? )?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*,? ((?:1[0-9]|20)\d\d)\b|\b((?:1[0-9]|20)\d\d)\b/gi;
+type Spell = { a: number; b: number; said: string };
+const spells = (s: string): Spell[] => [...s.matchAll(WHEN)].map((q) => { if (q[4]) return { a: day(+q[4], 0, 1), b: day(+q[4] + 1, 0, 1) - 1, said: q[4] }; const mo = MON.indexOf(q[2]!.slice(0, 3).toLowerCase()), y = +q[3]!; return q[1] ? { a: day(y, mo, +q[1]), b: day(y, mo, +q[1]), said: dayText(day(y, mo, +q[1]), "day") } : { a: day(y, mo, 1), b: day(y, mo + 1, 1) - 1, said: `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][mo]} ${y}` }; });
+const COUNTS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20 };
+/** The row a title's event is, when the table gives it a date of its own. */
+export function eventRow(t: Table, xName: string, title: string): number {
+  const label = t.cols.find((c) => c.type === "label" || (c.type === "group" && c.name !== xName)), want = stems(/\b(?:after|since|once|following|before|from)\b\s+(.*)$/i.exec(title)?.[1] ?? ""); if (!label) return -1;
+  const fit = label.raw.map((r, i) => ({ i, q: t.keep[i] ? [...stems(r)].filter((w) => want.has(w)).length : 0 })).filter((k) => k.q > 0).sort((a, b) => b.q - a.q), top = fit.filter((k) => k.q === fit[0]!.q);
+  // Two of its words, or half of them when no other row has any: "the mill fire" is the day the shed at the mill burned.
+  return top.length === 1 && (top[0]!.q >= Math.min(2, want.size) || (fit.length === 1 && top[0]!.q * 2 >= want.size)) ? top[0]!.i : -1;
+}
+/**
+ * "Most letters came after the May 1912 notice", counted against the dates. What stands on the day itself
+ * isn't after it. When only counting it in makes the claim true, the title says "from May 1912 on" instead.
+ */
+export function sinceThat(m: Settled, t: Table, xName: string, title: string, fill: (s: string) => string = (q) => q): { value: number; of: number; from: number; to: number; title: string; said: string; back: boolean } | { bad: string } | null {
+  const x = colOf(t, xName), hit = /\b(after|since|following|from|before)\b\s+(.*)$/i.exec(title); if (!x?.num || !hit) return null; const rest = hit[2]!, want = [...stems(rest.replace(WHEN, " "))];
+  let on = spells(rest)[0]; const near = m.sentences.filter((s) => s.under !== "table" && want.some((w) => stems(s.text).has(w))).flatMap((s) => spells(s.text)).filter((q) => q.a === q.b && (!on || (q.a >= on.a && q.a <= on.b)));
+  if (!on || on.a !== on.b) { const one = new Set(near.map((q) => q.a)); if (one.size === 1) on = { ...near[0]!, said: on?.said ?? near[0]!.said }; }
+  // Or the event is one of the rows: "after the mill fire", where the fire has its own date in the table.
+  const own = eventRow(t, x.name, title); if (own >= 0) on = { a: x.num[own]!, b: x.num[own]!, said: rest.replace(/[.,;].*$/, "") };
+  if (!on || (own >= 0 && /\b(?:in|over|during) the (?:\w+ )?(?:days|weeks|months|years|decades?)\s*$/i.test(title.slice(0, hit.index)))) return null;
+  const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && has(x, i)), span = (i: number): Spell => spells(x.raw[i] ?? "")[0] ?? { a: x.num![i]!, b: x.num![i]!, said: "" }, S = rows.map(span), n = rows.length; if (n < 3) return null;
+  const back = /before/i.test(hit[1]!), from = /from|since/i.test(hit[1]!), past = S.filter((q) => (back ? q.b < on!.a : q.a > on!.b)).length, off = S.filter((q) => (back ? q.b <= on!.b : q.a >= on!.a)).length, unsure = S.filter((q) => (q.a < on!.a && q.b > on!.b) || (q.a === on!.a && q.b > on!.b && on!.a === on!.b)).length;
+  const head0 = title.slice(0, hit.index), head = fill(head0), most = /\b(?:most|the majority|more than half)\b/i.test(head), num = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty)\b/i.exec(head.replace(WHEN, " ")), k = num ? COUNTS[num[1]!.toLowerCase()] ?? Number(num[1]) : undefined, all = /\b(?:all|every)\b/i.test(head), fits = (q: number) => (k !== undefined ? q === k : most ? q * 2 > n : all ? q === n : q > 0);
+  const dates = S.map((q) => q.a).sort((a, b) => a - b), end = back ? on.a : dates.at(-1)!, make = (value: number, a: number, title2: string) => ({ value, of: n, from: back ? dates[0]! : a, to: back ? on!.a - (value === off ? 0 : 1) : end, title: title2, back, said: `${back ? "before" : value === past && !from ? "after" : "from"} ${on!.said}${back || (value === past && !from) ? "" : " on"}` });
+  if (from ? fits(off) : fits(past) && !unsure) return make(from ? off : past, from ? on.a : dates.find((d) => d > on!.b) ?? on.b, title);
+  if (!from && !back && fits(off) && !unsure) { const tidy = head0.replace(/[\s,]+$/, "").replace(/\b(?:(?:were|was|are|is) (?:all )?(?:sent|written|made|dated)|came?|comes?|happened|fell|falls?|took place)$/i, "date"); return make(off, on.a, `${tidy} from ${on.said} on`); }
+  return { bad: `${past} of ${n} ${back ? "came before" : "came after"} it${off !== past ? `, and ${off} with the day itself` : ""}` };
+}

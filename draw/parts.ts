@@ -2,7 +2,7 @@ import { r1, radius } from "./marks";
 import { footAxis, frame, heart, leftAxis, leftRoom, order, seg, tickSize } from "./plane";
 import { dateTicks, scale, ticks } from "./scale";
 import type { Graph, Line, Scene, Shade } from "./scene";
-import { match, stretch } from "./slice";
+import { conditions, match, stretch } from "./slice";
 import { cell, dateShow, number, wrap } from "./text";
 import { PLOT_LIMITS } from "../recipe";
 
@@ -24,13 +24,20 @@ export function shareCells(g: Graph): Cell[] {
   return cells;
 }
 
+/** Groups the marked share joins, "50 or more" over two ages: which they are, and what they come to together. */
+function joint(g: Graph): { at: Set<number>; text: string } | null {
+  const f = g.fact(g.r.mark), cs = f?.kind === "share" ? conditions(f.where, g.data.cols.map((c) => c.name)) ?? [] : [], drawn2 = new Set([g.r.x, ...g.r.y, g.r.by]), c = cs.find((q) => !drawn2.has(q.col) && g.data.cols.some((k) => k.name === q.col && k.levels)); if (!f || !c || !f.of) return null;
+  const rows = match(g.data, `${c.col} = ${c.value}`), X = g.val(g.r.x!), at = new Set<number>(); rows?.forEach((ok, i) => { if (ok && X[i] !== null) at.add(X[i]!); }); if (at.size < 2) return null;
+  const cells = shareCells(g).filter((q) => at.has(q.x)), a = cells.reduce((n, q) => n + q.a, 0), b = cells.reduce((n, q) => n + q.b, 0);
+  return b ? { at, text: `${c.value.charAt(0).toUpperCase()}${c.value.slice(1)}: ${f.text}, ${number(a)} of ${number(b)}` } : null;
+}
 export function shares(s: Scene, g: Graph) {
   const r = g.r, xc = g.col(r.x)!, by = g.col(r.by), z = tickSize(s);
   const cells = shareCells(g);
   const kinds = [...new Set(cells.map((c) => c.x))].sort((a, b) => a - b);
   if (kinds.length > 8) return across(s, g, cells);
 
-  const mark = g.fact(r.mark), hotX = mark?.where ? stretch(g.data, mark.where, r.x!) : null, at0 = r.strong ? g.lead(null, r.x!) : null, hot = (c: Cell) => (r.strong === "" ? false : at0 !== null && xc.levels ? c.x === at0 : hotX ? c.x >= hotX[0] && c.x <= hotX[1] : c.x === kinds[kinds.length - 1]);
+  const mark = g.fact(r.mark), both = joint(g), hotX = both ? null : mark?.where ? stretch(g.data, mark.where, r.x!) : null, at0 = r.strong ? g.lead(null, r.x!) : null, hot = (c: Cell) => (both ? both.at.has(c.x) : r.strong === "" ? false : at0 !== null && xc.levels ? c.x === at0 : hotX ? c.x >= hotX[0] && c.x <= hotX[1] : c.x === kinds[kinds.length - 1]);
   const name = (v: number) => (xc.levels ? g.called(xc.levels[v], r.x!) : xc.type === "date" ? String(v) : `${short(g.name(r.x))} ${number(v)}`);
   const single = Math.max(...cells.map((c) => c.b)) <= 40, side = !s.phone, nameW = side ? Math.min(180, Math.max(...kinds.map((v) => s.m(name(v), s.tag + 1, "b")))) + 24 : 0;
   // The big figure is the one the words use: "70%" where they give a share, with the count it stands for beside it.
@@ -60,6 +67,7 @@ export function shares(s: Scene, g: Graph) {
       s.write(hot(c) ? "finding" : "marks", [{ text: large(c), size: big, weight: "f" }], numX + w, mid - big * 0.62, "end"); s.write("marks", [{ text: rest(c) }], numX + w + 6, mid - big * 0.62 + big * 0.97 - s.tag * 0.97);
       y += tall + (s.phone ? 16 : 20);
     }
+    if (s.words && both) { const t = wrap(both.text, s.w - left, s.tag, "b", s.m); s.write("finding", t.map((text) => ({ text, weight: "b" as const })), left, y); y += t.length * s.tag * 1.24 + 6; }
     if (s.words && label) { const t = wrap(label, s.w - left, s.tag, "r", s.m); s.write("finding", t.map((text) => ({ text })), left, y); y += t.length * s.tag * 1.24 + 4; }
     s.h = y;
   } else {
@@ -76,6 +84,7 @@ export function shares(s: Scene, g: Graph) {
       s.write(hot(c) ? "finding" : "marks", [{ text: t, weight: "b" }], s.w, cy - s.tag * 0.62, "end");
     });
     s.h = footAxis(s, x, [0, 50, 100].map((v) => ({ v, text: `${v}%` })), foot, left, right, label, { gap: 0 });
+    if (s.words && both) { const t = wrap(both.text, s.w - left, s.tag, "b", s.m); s.write("finding", t.map((text) => ({ text, weight: "b" as const })), left, s.h + 8); s.h += 8 + t.length * s.tag * 1.24 + 4; }
   }
   s.hits = { x: hits.x, y: hits.y, shade: hits.shade, steps: single ? cells.map((c) => hits.cell.findIndex((q, k) => q === c && hits.full[k] === (c.a > 0))).filter((k) => k >= 0) : hits.x.map((_, i) => i),
     read: (k) => { const c = hits.cell[k]; return { title: `${number(c.a)} of ${number(c.b)}`, rows: [{ text: name(c.x) + (by ? `, ${by.levels![c.k]}` : "") }, ...(single ? [{ shade: hits.shade[k], text: hits.full[k] ? short(g.name(r.y[0])) : "Not this one" }] : [])] }; } };
@@ -163,5 +172,5 @@ export function levels(s: Scene, g: Graph, facts: { value: number; text: string;
 export function upright(s: Scene, px: number, top: number, foot: number, text: string, all: { x: number; y: number; w: number; h: number }) {
   s.line("guides", `M${r1(px)} ${r1(top)}V${r1(foot)}`, "gx-guide");
   for (const [a, b] of seg([px, top], [px, foot], 60)) s.room.hold({ x: a - 1, y: b - 2, w: 2, h: 5 }, "line");
-  s.callout("guides", [[{ text }], wrap(text, 96, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: px, y: top + 10, r: 2 }, { ...all, y: Math.min(all.y, top) }, { line: false, near: 4, far: 80, prefer: [-1, 0] });
+  s.callout("guides", [[{ text }], wrap(text, 96, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: px, y: top + 10, r: 2 }, { ...all, y: Math.min(all.y, top) }, { line: false, near: 4, far: 80, prefer: [-1, 0], must: true, say: `The upright line is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });
 }

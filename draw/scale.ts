@@ -25,6 +25,10 @@ export function ticks(lo: number, hi: number, n: number, whole = false): Tick[] 
   for (let i = Math.ceil(lo / s - 1e-6); i * s <= hi + s * 1e-6; i++) out.push({ v: i * s, text: number(i * s, dp) });
   return out;
 }
+/** Where a scale that leaves out zero starts, printed as the axis prints it. With no number at its start, only that it is above zero. */
+export function startsAt(name: string, lo: number, ts: readonly Tick[], unit: (t: string) => string): string {
+  const t = ts.find((q) => Math.abs(q.v - lo) <= Math.abs(lo) * 1e-6); return t ? `${name} starts at ${unit(t.text)}` : `${name} starts above zero`;
+}
 export function logTicks(lo: number, hi: number, n: number): Tick[] {
   const all = (ks: number[]) => {
     const out: number[] = [];

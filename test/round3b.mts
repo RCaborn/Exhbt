@@ -71,8 +71,8 @@ import { end, is } from "./ok";
 /* What a screen reader hears first counts the lines, not the readings, and doesn't call the people asked by the file's name. */
 {
   const enc = (t: string) => new TextEncoder().encode(t), laps = await readAll([{ name: "laps.csv", bytes: enc("Swimmer,Lap 1,Lap 2,Lap 3,Lap 4\nAda,31.2,32.0,32.4,32.9\nBryn,29.4,31.1,33.0,34.8\nCal,32.8,33.1,33.0,33.2\n") }, { name: "report.md", bytes: enc("# Who holds their pace?\n\n## Results\n\nBryn slowed from 29.4 s to 34.8 s.\n") }]), one = speak(choose(settle(laps)).graph!);
-  is("three swimmers over four laps are three swimmers", one.endsWith(" 3 swimmers."), one);
+  is("three swimmers over four laps are three swimmers", one.endsWith(" 3 swimmers, one line each."), one);
   const forms = ["Form,Status", ...Array.from({ length: 80 }, (_, i) => `${i % 2 ? "Online" : "Paper"},${(i * 7) % 20 < (i % 2 ? 17 : 11) ? "Complete" : "Left blank"}`)].join("\n"), g = choose(settle(await readAll([{ name: "forms.csv", bytes: enc(forms) }, { name: "report.md", bytes: enc("# Do people finish the form online?\n\n## Results\n\nOf the online forms, 80% were complete, against 60% of the paper ones.\n") }]))), all = [g.graph, ...(g.options ?? [])].filter((q): q is Checked => !!q && q.recipe.form === "shares" && q.recipe.y.length === 1);
-  is("a share of an outcome is called a share, and what splits it stands apart", all.length > 0 && all.every((q) => !/^(?:Status|Outcome): /.test(q.recipe.title)) && all.every((q) => speak(q).endsWith(" 80 rows.")), all.map(speak).join(" | "));
+  is("a share of an outcome is called a share, and what splits it stands apart", all.length > 0 && all.every((q) => !/^(?:Status|Outcome): /.test(q.recipe.title)) && all.every((q) => speak(q).endsWith(" Paper 24 of 40, Online 32 of 40.")), all.map(speak).join(" | "));
 }
 end();

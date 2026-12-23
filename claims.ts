@@ -4,7 +4,7 @@ import { colOf, tableOf, visible, type View } from "./choose";
 import { SPOKEN } from "./draw/text";
 import { nullWords, type Said, type Sentence } from "./text";
 import { isPace, plainName } from "./num";
-import type { Col, Table } from "./table";
+import { has, type Col, type Table } from "./table";
 import { rowClaims } from "./rows";
 import { afterThat, misplaced } from "./placed";
 import { OVER, UNDER, across, along, among, aside, oneLine, counted, farEnds, otherColumn, timesFit, typedCells, typedRun } from "./beside";
@@ -318,7 +318,7 @@ const PASSED = /\b(pass\w*|reach\w*|beat\w*|above|over|met|meets?|made it|clear\
 const pole = (s: string) => { const p = PASSED.test(s), f = FAILED.test(s); return p === f ? 0 : p ? 1 : -1; };
 /** "None of six passed", "every cube beat it", "all but one": the count settles it, or the write-up says the same of the same count. */
 function every(q: Said2): string | null {
-  const { m, at, facts } = q, s = q.s.replace(/\b(?:at|after|above|in) all\b|\ball (?:along|day|over|year|round|the way|right|together|in all|summer|winter|week)\b|\bno (?:clear|real|big|significant)\b/gi, " ");
+  const { m, at, facts } = q, s = q.s.replace(/\b(?:at|after|above|in) all\b|\ball (?:along|day|over|year|round|the way|right|together|in all|summer|winter|week)\b|\bno (?:clear|real|big|significant)\b|\bevery (?:single )?(?:second|minute|hour|day|night|morning|evening|week|month|term|year|time)\b/gi, " ");
   const bar = /\b(?:every \w+|all) (?:but|except)\b/i.test(q.s) ? counted(m, q.s, at) : null; if (bar) return bar.ok ? null : `"${bar.text}" isn't what the rows count`;
   const hit = NONE.exec(s) ?? ALL.exec(s); if (!hit) return null;
   // "Not everyone" is true of any count short of the whole.
@@ -562,8 +562,20 @@ function per(q: Said2, vals: Map<string, F | Said>): string | null {
 /** What a sentence claims, against what the marked fact shows. Returns the over-claim, or null. */
 /** pH runs the other way to its word: a lower number is more acid. Said of a column of pH, the word becomes the direction the numbers go. */
 const acid = (m: Settled, s: string, at: At): string => { if (!at || !/\b(?:acid|acidic|alkaline)\b/i.test(s)) return s; const y = colOf(tableOf(m, at.v.table)!, at.v.y[0]); return y?.unit || /acid/i.test(y?.name ?? "") || !/\bpH\b/.test(`${y?.name ?? ""} ${m.text}`) ? s : s.replace(/\b(more|less) (acid|acidic|alkaline)\b/gi, (_, w: string, a: string) => (/more/i.test(w) === /alkaline/i.test(a) ? "higher" : "lower")); };
+/** "The older the person, the less often they texted", over groups in their own order: every pair of groups has to go that way, or nearly every one. */
+function stepped(m: Settled, s: string, at: At): string | true | null {
+  if (!at || at.v.form !== "shares" || !at.v.x || at.v.by || /\d|\{/.test(s)) return null; const hit = /^the (\w+)\b[^,]*, the ([\w ]+)$/i.exec(s.trim().replace(/[.]$/, "")); if (!hit) return null;
+  const t = m.tables.find((q) => q.id === at.v.table)!, x = colOf(t, at.v.x), part = colOf(t, at.v.y[0]), whole = colOf(t, at.v.y[1]); if (!x || !part || !(x.ordered && x.lv || x.num)) return null;
+  const sign = (w: string) => (/^(?:more|\w*(?:older|bigger|larger|longer|higher|greater|taller|heavier|later|wider|hotter|warmer|faster|deeper|further|farther|stronger|louder|oftener|likelier|busier|richer))\b/i.test(w) ? 1 : /^(?:less|fewer|rarer|\w*(?:younger|smaller|shorter|lower|lighter|earlier|narrower|cooler|colder|slower|shallower|nearer|weaker|quieter|poorer))\b/i.test(w) ? -1 : 0), a = sign(hit[1]!), b = sign(hit[2]!); if (!a || !b) return null;
+  const n = new Map<number, [number, number]>(), yes = part.levels?.findIndex((l) => /^(?:yes|y|true|1)$/i.test(l)) ?? -1; if (!whole && yes < 0) return null;
+  for (let i = 0; i < t.n; i++) { if (!t.keep[i] || !has(x, i) || !has(part, i)) continue; const k = x.lv ? x.lv[i]! : x.num![i]!, c = n.get(k) ?? [0, 0]; c[0] += whole ? part.num![i]! : part.lv![i] === yes ? 1 : 0; c[1] += whole ? whole.num?.[i] ?? 0 : 1; n.set(k, c); }
+  const v = [...n].sort((p, q) => p[0] - q[0]).map(([, c]) => c[0] / c[1]); if (v.length < 3) return null; let up = 0, all = 0; for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) { all++; if (Math.sign(v[j]! - v[i]!) === a * b) up++; }
+  return up / all >= 0.8 ? true : `"the ${hit[1]}, the ${hit[2]!.split(" ")[0]}" isn't what the groups do`;
+}
 export function claim(m: Settled, said: string, at: At, facts: F[], saids: Said[]): string | null {
-  const s = acid(m, said, at);
+  // "A large garden or bigger" names the groups. It says nothing about which way the numbers go.
+  const s = acid(m, said, at).replace(/ or (?:more|over|above|older|younger|bigger|larger|longer|higher|greater|fewer|less|under|below|smaller|shorter|lower)\b(?! than)/gi, "");
+  const slope = stepped(m, s, at); if (slope !== null) return slope === true ? null : slope;
   const cause = causes(s); if (cause && !loggedCause(m, s, at) && !(/^(because|due to|caus)/i.test(cause) && backed(m, s, /\b(because|due to|caus\w*)\b/i, 3))) return `"${cause}" claims a cause or a proof`;
   const wide = /\b(?:to|for|in|at|on) any (?!other|of|given|clear|rate|case|time|longer|more)\w+|\beverywhere\b|\balways works?\b/i.exec(s)?.[0]; if (wide && !m.text.toLowerCase().includes(wide.toLowerCase())) return `"${wide}" is wider than what was measured`;
   const ever = /\b(for good(?! reason)|forever|for ever|permanent\w*|once and for all|complete(?:ly)?|entire(?:ly)?|totally|flawless\w*|instant\w*|triumph\w*|collapse\w*|crash\w*|plummet\w*|soar\w*|skyrocket\w*|miracl\w*)\b/i.exec(s)?.[0]; if (ever && !m.text.toLowerCase().includes(ever.toLowerCase())) return `"${ever}" is more than the write-up says`;

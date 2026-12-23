@@ -129,6 +129,15 @@ export { sayCol, unitFactor };
 export function alreadyTurned(t: Table): void {
   if (t.made || t.turned || t.turnedInto || t.n < 6 || t.n > 200) return;
   const own = t.cols.filter((c) => !c.made && !(c.type === "label" && once(t, c))), V = own.filter((c) => c.type === "number"), T = own.filter((c) => c.type === "group" && c.levels && !c.ordered), W = own.filter((c) => c.type === "group" && c.levels && c.ordered && !!timesIn(c.raw, (q) => !q.trim()));
+  // Years down the side come as dates or whole numbers: two clubs over five years are two lines.
+  const Y = own.find((c) => c.num && !c.unit && (c.type === "date" ? c.grain === "year" || c.grain === "month" : (c.type === "number" || c.type === "order") && /^(?:year|month|week|day|term|round|visit|stage|session|wave)s?(?: (?:no\.?|number))?$/i.test(plainName(c.name)))), n2 = V.filter((c) => c !== Y), g = T[0];
+  if (Y && own.length === 3 && n2.length === 1 && T.length === 1 && (t.n < 12 || g!.levels!.length > 2) && g!.levels!.length >= 2 && g!.levels!.length <= SMALL.lines) {
+    const rows = kept(t), at2 = [...new Set(rows.map((i) => Y.num![i]!))].sort((a, b) => a - b), key = new Set(rows.map((i) => `${g!.lv![i]}|${Y.num![i]}`));
+    if (at2.length >= 2 && at2.length <= 13 && key.size === rows.length && rows.length >= g!.levels!.length * 2 && rows.every((i) => has(g!, i) && has(Y, i))) {
+      const said = at2.map((v) => (Y.type === "date" ? dayText(v, Y.grain ?? "year") : String(v)));
+      Object.assign(Y, { type: "order", levels: said, lv: Int16Array.from(Y.num!, (v) => at2.indexOf(v)), num: Float64Array.from(Y.num!, (v) => (Y.type === "date" && Y.grain === "year" ? new Date(v * 864e5).getUTCFullYear() : v)), grain: undefined }); t.turned = { thing: g!.name, when: Y.name, value: n2[0]!.name }; if (!t.rowSaid || t.rowName === "row") t.rowName = nounOf(plainName(g!.name).toLowerCase()); return;
+    }
+  }
   if (own.length !== 3 || V.length !== 1 || T.length !== 1 || W.length !== 1 || T[0]!.levels!.length < 2 || T[0]!.levels!.length > SMALL.lines || W[0]!.levels!.length > 13) return;
   const seen = new Set<string>(); for (const i of kept(t)) { if (!has(T[0]!, i) || !has(W[0]!, i)) return; const k = `${T[0]!.lv![i]}|${W[0]!.lv![i]}`; if (seen.has(k)) return; seen.add(k); }
   if (seen.size < T[0]!.levels!.length * 2) return;

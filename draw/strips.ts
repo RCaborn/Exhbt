@@ -1,7 +1,7 @@
 import { twoTimes } from "./text";
 import { pile, r1, radius } from "./marks";
 import { footAxis, heart, order, seg, tickSize } from "./plane";
-import { dateTicks, logTicks, mean, median, nice, scale, ticks } from "./scale";
+import { dateTicks, logTicks, mean, median, nice, scale, ticks, startsAt } from "./scale";
 import type { Graph, Line, Scene, Shade } from "./scene";
 import { cell, dateShow, number, reads, unit, wrap } from "./text";
 
@@ -39,7 +39,7 @@ export function strips(s: Scene, g: Graph) {
   else if (r.form === "nothing" && pct) { [lo] = nice(lo < 35 ? 0 : lo, hi, nx); hi = Math.max(hi, 100); }
   else { for (const v of g.lines()) { lo = Math.min(lo, v); hi = Math.max(hi, v); } // A graph of changes shows where no change is, unless that is far off.
     if (/ minus /.test(vn)) { if (hi < 0 && -hi < hi - lo) hi = 0; if (lo > 0 && lo < hi - lo) lo = 0; } [lo, hi] = nice(lo > 0 && lo < hi * 0.35 ? 0 : lo, hi, nx); }
-  if (!show && !log && lo > 0) s.said.push(`${short(g.name(vn))} starts at ${unit(number(lo, lo % 1 ? 1 : 0), /^[a-z]/i.test(vc.unit ?? "") ? undefined : vc.unit)}`);
+  if (!show && !log && lo > 0) s.said.push(startsAt(short(g.name(vn)), lo, ticks(lo, hi, nx), (t) => unit(t, /^[a-z]/i.test(vc.unit ?? "") ? undefined : vc.unit)));
   if (log) s.said.push("The scale is logarithmic");
   const edge = s.phone ? 8 : 12, left = side ? nameW : edge, right = s.w - edge, x = scale(lo, hi, left, right, log);
 
@@ -237,7 +237,7 @@ export function few(s: Scene, g: Graph) {
   const runs = (px: number, from: number) => (side || two ? `M${r1(px)} ${r1(foot)}V${r1(from)}` : at.map(([, b], k) => `M${r1(px)} ${r1(b - R - 5)}V${r1(k < at.length - 1 ? at[k + 1][1] - R - 14 - big * 1.1 : foot)}`).join(""));
   for (const t of ts) s.line("ground", runs(x(t.v), top), "gx-grid");
   s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
-  if (lo > 0) s.said.push(`The scale starts at ${unit(number(lo, lo % 1 ? 1 : 0), u)}`);
+  if (lo > 0) s.said.push(startsAt("The scale", lo, ts, (t) => unit(t, u)));
   const end = footAxis(s, x, ts, foot, left, right, r.names.scale ?? u ?? "", { gap: 0 });
   if (aim) {
     const ax = x(aim.value); s.line("guides", runs(ax, top - 6) + (side || two ? "" : `M${r1(ax)} ${r1(top + 5)}V${r1(top - 6)}`), "gx-guide gx-dots");
@@ -262,7 +262,7 @@ export function few(s: Scene, g: Graph) {
       return;
     }
     if (side) s.write("marks", [{ text: q.name, weight: "b" }], 0, b - s.tag * 0.62);
-    else s.write("marks", [{ text: q.name, weight: "b" }], 0, b - R - 8 - s.tag * 1.24);
+    else s.write("marks", [{ text: q.name, weight: "b" }], 0, b - R - 8 - s.tag * 1.24, "start", { halo: true });
     const h = k === hot ? big : s.tag, edge = q.v.pm ? Math.abs(x(q.v.value + q.v.pm) - a) + 8 : R + 8, w = s.m(label, h, k === hot ? "f" : "r"), over = a + edge + w > s.w - 2;
     if (side) s.write(on, [{ text: label, size: h, weight: k === hot ? "f" : "r" }], over ? a - edge : a + edge, b - h * 0.62, over ? "end" : "start", { halo: true });
     else s.write(on, [{ text: label, size: k === hot ? 22 : s.tag, weight: k === hot ? "f" : "r" }], s.w, b - R - 8 - (k === hot ? 22 : s.tag) * 1.24, "end");

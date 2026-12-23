@@ -1,5 +1,5 @@
 import { pile, r1, radius } from "./marks";
-import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick } from "./scale";
+import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick, startsAt } from "./scale";
 import type { Graph, Scene, Shade, Line } from "./scene";
 import { match } from "./slice";
 import { fill, cell, dateShow, forEach, number, unit, wrap } from "./text";
@@ -80,7 +80,7 @@ export function plane(s: Scene, g: Graph) {
   leftAxis(s, y, yt, left, right, g.title(yn), 0, { grid: rows.length < 400 && !same });
   let end = footAxis(s, x, xt, foot, left, right, g.title(xn));
   frame(s, left, top, right, foot);
-  if (!ly && y0 > 0) s.said.push(`${g.name(yn).replace(/,(?!\d).*$/, "")} starts at ${unit(number(y0, y0 % 1 ? 1 : 0), yc.unit)}`);
+  if (!ly && y0 > 0) s.said.push(startsAt(g.name(yn).replace(/,(?!\d).*$/, ""), y0, yt, (t) => unit(t, yc.unit)));
   if (lx || ly) s.said.push(lx && ly ? "Both scales are logarithmic" : `The ${ly ? "upright" : "across"} scale is logarithmic`);
 
   // Marks. In columns, marks at the same reading step sideways so every one shows.
@@ -187,7 +187,7 @@ export function plane(s: Scene, g: Graph) {
       // A number the write-up works out from the slope in the same breath ("a gradient of 4.0, which gives k = 9.8") stands under it, or a title that gives it has nothing in the picture.
       const from = f && "agrees" in f && f.agrees ? g.stated(f.agrees) : undefined, made = r.guide.kind === "fit" && from ? r.stated.find((q) => r.title.includes(`{${q.id}}`) && q.id !== from.id && !r.facts.some((k) => k.agrees === q.id) && from.quote.includes(q.text.replace(/[^\d.,].*$/, ""))) : undefined, gives = made ? `gives ${fill(`{${made.id}}`, r)}` : "";
       if (text) {
-        if (r.guide.axis === "x") s.callout("guides", [[{ text }]], { x: guideLine[0][0], y: top + 10, r: 2 }, { ...all, y: top - s.head + 2 }, { line: false, near: 4, prefer: [1, 0] });
+        if (r.guide.axis === "x") s.callout("guides", [[{ text }]], { x: guideLine[0][0], y: top + 10, r: 2 }, { ...all, y: top - s.head + 2 }, { line: false, near: 4, prefer: [1, 0], must: true, say: `The upright line is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });
         else if (gives) s.callout("guides", [[{ text }, { text: gives, weight: "b" }]], { x: guideLine[guideLine.length >> 1]![0], y: guideLine[guideLine.length >> 1]![1], r: 3 }, all, { must: true, near: 14, far: 240, prefer: [0.7, 0.7] });
         else s.along("guides", [{ text }], guideLine, all, { gap: 6, end: "end", clean: true }) ?? s.callout("guides", [[{ text }], wrap(text, 130, s.tag, "r", s.m).map((t) => ({ text: t }))], { x: guideLine[guideLine.length >> 1]![0], y: guideLine[guideLine.length >> 1]![1], r: 2 }, all, { must: true, near: 14, far: 330, prefer: [0.3, 0.9] }); // Never over the marks: a halo would hide the very rows the picture is of.
       }
