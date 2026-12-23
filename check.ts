@@ -6,6 +6,7 @@ import { asSmall, colOf, compose, distinctOf, fits, gapCol, leastRows, markOf, r
 import { cap, few, ownWords } from "./simple";
 import { levelOf, linesOf } from "./lines";
 import { readable } from "./say";
+import { aboutWhich, bareSet, rowsBehind, shareNames } from "./halves";
 import { plainName, plainNumber, squash, withUnit } from "./num";
 import { nullWords, tame, type Said } from "./text";
 import { guess, wrap } from "./draw/text";
@@ -95,12 +96,19 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   if (pick.form === "none") { miss("none", "the model saw no graph"); return byCode(m, misses); }
 
   if (pick.form === "few") {
-    const g = few(m, pick.y.map((q) => m.sid(q.replace(/[{}]/g, "").toUpperCase())).filter((s): s is Said => !!s), pick.mark);
+    const sid = (q: string) => m.sid(q.replace(/[{}]/g, "").toUpperCase()), asked = pick.y.map(sid).filter((s): s is Said => !!s), bare = bareSet(m, asked, sid(pick.mark)), behind = rowsBehind(m, bare.set, bare.mark);
+    // Two big numbers are for a report with no rows. Where a table holds the rows, they are drawn, with the numbers marked on them.
+    if (behind) { const over = shareNames(m, bare.set, pick.names)?.scale, y = behind.v.y.length === 1 && over ? [over] : []; misses.push({ id: "also", what: "the rows behind these numbers were drawn" }); return finish(m, { ...pick, names: y }, behind.v, behind.f, undefined, [], misses, y.length ? [behind.v.y[0]!] : []); }
+    const g = few(m, bare.set, bare.mark ? m.ids(bare.mark) : pick.mark);
     if (!g) { miss("column", "the stated numbers named aren't in the card"); return byCode2(); }
     const w = words(m, pick, null, g.recipe.y.map((id) => m.sid(id)!), misses);
     g.recipe.origin = misses.length ? "ai-repaired" : "ai";
     if (w.title) g.recipe.title = w.title; if (w.note) g.recipe.note = w.note; if (w.tested) g.recipe.tested = w.tested;
-    if (pick.names.length === g.recipe.y.length) g.recipe.y.forEach((id, i) => { const n = goodName(pick.names[i]!, m); if (n) g.recipe.names[id] = n; });
+    // One name for each number, in order, and one more for what is measured.
+    const drawn = g.recipe.y.map((id) => m.sid(id)!), called = shareNames(m, drawn, pick.names), each = called?.each.map((n) => goodName(n, m)); if (each?.every(Boolean) && new Set(each).size === each.length) g.recipe.y.forEach((id, i) => { g.recipe.names[id] = each[i]!; });
+    const over = called?.scale && goodName(called.scale, m); if (over) g.recipe.names.scale = over;
+    if (w.title && drawn.length > 1) { const k = aboutWhich(m, drawn, g.recipe.y.map((id) => g.recipe.names[id]!), w.title); if (k >= 0) g.recipe.mark = g.recipe.y[k]!; else { delete g.recipe.mark; g.recipe.strong = ""; } }
+    if (g.recipe.note && (leans(g.recipe.note, []) || unseen(g.recipe.note, Object.values(g.recipe.names), false, false) || echoes(g.recipe.note, Object.values(g.recipe.names), true))) { misses.push({ id: "words", what: "note: says what can't be seen, or what is there already" }); delete g.recipe.note; }
     return done(m, g, misses, []);
   }
 
