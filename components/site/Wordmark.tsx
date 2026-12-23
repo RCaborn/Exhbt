@@ -5,5 +5,5 @@ import { Logo } from "@/components/brand/Logo";
  * does not load the header's Astryx navigation with it.
  */
 export function Wordmark() {
-  return <Logo href="/" />;
+  return <Logo href="/" className="mb-[6.75px]" />;
 }

@@ -16,7 +16,7 @@ export function MadeWith({ startHref = "/start", pageUrl }: { startHref?: string
       aria-label="Made with exhbt"
       className="mt-14 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-[color:var(--pf-line,var(--color-line))] pt-6 text-sm text-[color:var(--pf-soft,var(--color-graphite))] print:hidden"
     >
-      <span className="inline-flex items-baseline gap-2">
+      <span className="inline-flex h-5 items-baseline gap-2">
         Made with <Logo size="sm" className="text-[color:var(--pf-ink,var(--color-ink))]" />
       </span>
       <span aria-hidden className="hidden text-[color:var(--pf-faint,var(--color-field))] sm:inline">·</span>

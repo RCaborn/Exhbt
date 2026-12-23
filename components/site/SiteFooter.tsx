@@ -16,7 +16,7 @@ export function SiteFooter() {
     <footer className="bg-ink text-white">
       <div className="mx-auto grid max-w-[78rem] gap-8 px-4 py-12 text-sm sm:grid-cols-[1fr_auto] sm:px-8">
         <div>
-          <Logo className="text-white" />
+          <Logo className="mb-[5px] text-white" />
           <p className="mt-3 max-w-sm text-[#c9cbcf]">
             Your own website at name.exhbt.co.uk, built from your projects.
           </p>

@@ -22,7 +22,7 @@ The name, the colours, the brackets and the dot stay. The drawing under them was
 
 ## What stayed where it was
 
-- **Nothing else on a page moves.** The logo keeps the room the old one took: 74.5 by 20 in a sign-off and 102.5 by 28 in the header and the footer. The new drawing is 72 by 20 and 108 by 30, so the larger one runs 5.5px past its room on the right and 1px above and below.
+- **Nothing else on a page moves.** The logo keeps the room the old one took: about 75 by 20 in a sign-off and 102 by 28 in the header and the footer. The new drawing is 72 by 20 and 108 by 30, so the larger one runs 6px past its room on the right and 1px above and below.
 - **It is read out as "exhbt"**, from words only a screen reader meets. As a link home it is still "Exhbt home".
 - **Emails keep their word in Arial.** Many email programs drop drawings, so only the mark is a picture there.
 

@@ -176,7 +176,7 @@ export function PortfolioHome(props: HomeProps) {
       {!props.sectionsOnly && !props.thumbnail && (
         <footer inert={props.inertChrome || (edit ? true : undefined)} className={`${WRAP} pt-10 pb-12`}>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-[color:var(--pf-faint)]">
-            <span className="inline-flex items-baseline gap-1.5">
+            <span className="inline-flex h-5 items-baseline gap-1.5">
               Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
             </span>
             <Link href={props.startHref ?? "/start"} className={FOOT_LINK}>
