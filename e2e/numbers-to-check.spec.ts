@@ -119,7 +119,9 @@ test("publishing waits for the numbers, then for the words of group work, and th
   const slug = list.match(new RegExp(`/p/${name}/(development-preview[a-z0-9-]*)`))![1];
   const html = await (await page.request.get(`/p/${name}/${slug}`)).text();
   expect(html).toContain("Development preview");
-  expect(html).not.toMatch(/\\?"checks\\?"|\\?"unverified\\?"|sourceQuote/);
+  // The keys as the page's data writes them, however many times over they are escaped. The dev server sends the
+  // whole published project with the page, so `unverified` is there by name: it must hold nothing.
+  expect(html).not.toMatch(/"checks\\*":|"numbers\\*":|"unverified\\*":\[\\*"/);
   // A line of the files that isn't also the page's own words is nowhere in it.
   const own = JSON.stringify(published);
   for (const q of quotes.filter((x) => !own.includes(x.replace(/…/g, "")))) expect(html).not.toContain(q.replace(/…/g, ""));

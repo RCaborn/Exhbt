@@ -49,9 +49,10 @@ function picture(info: TestInfo): string {
   }
   return dir;
 }
-/** A folder made here, from what is in each file. */
+/** A folder made here, from what is in each file. Each has a place of its own, so a second one never holds the first one's files. */
+let made = 0;
 function folder(info: TestInfo, files: Record<string, string | Buffer>): string {
-  const dir = info.outputPath("made");
+  const dir = info.outputPath(`made-${(made += 1)}`, "Work");
   for (const [name, body] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     writeFileSync(path.join(dir, name), body);
@@ -60,9 +61,9 @@ function folder(info: TestInfo, files: Record<string, string | Buffer>): string 
 }
 const SUBJECTS = ["Bees", "Tides", "Buses", "Bread", "Rivers", "Clocks", "Bridges", "Maps", "Kites", "Lamps", "Gears", "Seeds", "Bells", "Boats"];
 /** One notebook in a folder of its own is one project. */
-const notebooks = (n: number) =>
+const notebooks = (n: number, from = 0) =>
   Object.fromEntries(
-    SUBJECTS.slice(0, n).map((s, i) => [
+    SUBJECTS.slice(from, from + n).map((s, i) => [
       `${s}/${s.toLowerCase()}.ipynb`,
       JSON.stringify({ cells: [{ cell_type: "markdown", source: [`# Counting ${s.toLowerCase()}\n`, `I counted ${s.toLowerCase()} every morning for ${i + 20} days and wrote each count down. The average rose from 12 to 31 after I moved the sensor, and I checked it against the old log.`] }], metadata: {}, nbformat: 4, nbformat_minor: 5 }),
     ]),
@@ -191,7 +192,7 @@ test.describe("the whole road", () => {
     // The same folder again: what is on their exhbt already starts unticked and says so. There is one place left for two.
     await sorted(page, dir);
     for (const name of ["Small planets", "Volunteer rota"]) await expect(pile(page, name).getByRole("checkbox")).toHaveAccessibleDescription(/Already on your exhbt\.$/);
-    await expect(page.getByText("Pick 1 to draft.")).toBeVisible();
+    await expect(page.getByText("Pick 1 to draft.", { exact: true })).toBeVisible();
     for (const box of await page.locator("[data-pile]").getByRole("checkbox").all()) await expect(box).not.toBeChecked();
   });
 });
@@ -255,14 +256,14 @@ test.describe("when a draft doesn't come", () => {
     await expect(page.getByRole("link", { name: "See your draft" })).toBeVisible();
 
     answer = (route) => refuse(route, 429, "failures", "Drafting has failed a few times today. Try again tomorrow.");
-    await sorted(page, folder(info, notebooks(3)));
+    await sorted(page, folder(info, notebooks(3, 4)));
     await press(page, "Draft 3 projects");
     await expect(page.getByRole("alert").filter({ hasText: "Drafting has failed a few times today. Try again tomorrow." })).toBeVisible();
     await expect(page.getByTestId("upgrade-prompt")).toHaveCount(0);
 
     // Signed out half-way: the way back in, and what to do then.
     answer = (route) => refuse(route, 401, "session");
-    await sorted(page, folder(info, notebooks(2)));
+    await sorted(page, folder(info, notebooks(2, 8)));
     await press(page, "Draft 2 projects");
     await expect(page.getByRole("alert").filter({ hasText: "You've been signed out. Sign in, then choose the folder again." })).toBeVisible();
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", `/login?next=${encodeURIComponent(START_FROM_FOLDER)}`);
@@ -336,7 +337,7 @@ test.describe("choosing", () => {
     const room = ENTITLEMENTS.premium.exhbts;
     // More than there is room for: none is ticked for them.
     await sorted(page, folder(info, notebooks(room + 1)));
-    await expect(page.getByText(`Pick up to ${room} to draft.`)).toBeVisible();
+    await expect(page.getByText(`Pick up to ${room} to draft.`, { exact: true })).toBeVisible();
     await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
     await press(page, "Draft");
     await expect(page.getByRole("alert").filter({ hasText: "Pick at least one project." })).toBeVisible();
@@ -361,7 +362,7 @@ test.describe("choosing", () => {
     await page.goto(ADD_EXHBT);
     await expect(page.locator('[data-way="folder"]')).toContainText("You can draft 1 now.");
     await sorted(page, folder(info, notebooks(2)));
-    await expect(page.getByText("Pick 1 to draft.")).toBeVisible();
+    await expect(page.getByText("Pick 1 to draft.", { exact: true })).toBeVisible();
     await pile(page, "Bees").getByRole("checkbox").click();
     await expect(page.getByText("Then we send Bees to our AI and keep it with your draft.")).toBeVisible();
     await press(page, "Draft 1 project");
@@ -593,7 +594,7 @@ test.describe("each screen", () => {
     const p = await context.newPage();
     const small = () =>
       p.locator(".folder").evaluate((el) =>
-        [...el.querySelectorAll<HTMLElement>("button, a[data-astryx-button], label")]
+        [...el.querySelectorAll<HTMLElement>("button, a[data-astryx-button]")]
           .filter((b) => b.offsetWidth > 1 && b.getBoundingClientRect().height < 43.5)
           .map((b) => `${b.tagName} ${b.getAttribute("aria-label") ?? b.textContent} ${b.getBoundingClientRect().height}`),
       );
@@ -613,6 +614,13 @@ test.describe("each screen", () => {
     await axe(p);
     await p.locator("[data-count]").first().click();
     expect([await sideways(p), await small()]).toEqual([0, []]);
+    // A project's tick takes a finger a little above its words too.
+    const [tick, words] = [p.getByRole("checkbox").first(), (await p.locator("[data-pile] label").first().boundingBox())!];
+    const was = await tick.isChecked();
+    await p.touchscreen.tap(words.x + 20, words.y + words.height / 2 - 20);
+    await expect(tick).toBeChecked({ checked: !was });
+    await tick.tap();
+    await expect(tick).toBeChecked({ checked: was });
     // With less motion asked for, a pile is the same pile, still.
     expect(await p.locator(".pile-sheet").evaluateAll((s) => s.map((x) => [getComputedStyle(x).animationName, getComputedStyle(x).transitionDuration]).filter(([a, t]) => a !== "none" || !/^0(\.0+1)?s|^1e-0?\d+s/.test(t!)))).toEqual([]);
     for (const box of (await p.getByRole("checkbox", { checked: true }).all()).slice(1).reverse()) await box.click();
