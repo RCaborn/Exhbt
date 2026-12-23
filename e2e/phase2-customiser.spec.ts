@@ -24,7 +24,7 @@ import {
 } from "../lib/portfolio-layout";
 import { PORTFOLIO_THEMES, themeAllowance } from "../lib/portfolio-themes";
 import type { ExhbtRecord } from "../lib/store";
-import { expectHighShadow, waitForStepBuilder } from "./helpers";
+import { expectHighShadow, pickedUp, waitForStepBuilder } from "./helpers";
 
 // The portfolio customiser (decision 0014), now the Projects and Look steps of the portfolio builder
 // (decision 0016): the layout rules, the steps, and the public at-a-glance page that renders what
@@ -205,7 +205,7 @@ async function keyboardMove(page: Page, title: string, arrows: string[]) {
   const live = page.locator("[id^=DndLiveRegion]:not(:empty)");
   await handle(page, title).focus();
   await page.keyboard.press("Space");
-  await expect(live).toContainText("Picked up");
+  await pickedUp(page, "Picked up");
   for (const key of arrows) {
     await page.keyboard.press(key);
     await expect(live).toContainText(/is over position/);
@@ -231,7 +231,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
 
     await handle(page, GP).focus();
     await page.keyboard.press("Space");
-    await expect(page.locator("[id^=DndLiveRegion]:not(:empty)")).toContainText(`Picked up ${GP}. Position 1 of 4.`);
+    await pickedUp(page, `Picked up ${GP}. Position 1 of 4.`);
     await page.keyboard.press("ArrowDown");
     await expect(page.locator("[id^=DndLiveRegion]:not(:empty)")).toContainText("is over position 2 of 4.");
     await page.keyboard.press("Space");
@@ -247,7 +247,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     await openCustomiser(page, `ckc${stamp()}`, "premium");
     await handle(page, GP).focus();
     await page.keyboard.press("Space");
-    await expect(page.locator("[id^=DndLiveRegion]:not(:empty)")).toContainText("Picked up");
+    await pickedUp(page, "Picked up");
     await page.keyboard.press("ArrowDown");
     await expect(page.locator("[id^=DndLiveRegion]:not(:empty)")).toContainText("is over position");
     await page.keyboard.press("Escape");
@@ -384,7 +384,7 @@ test.describe("Arrange the portfolio (builder, Projects and Look)", () => {
     const live = page.locator("[id^=DndLiveRegion]:not(:empty)");
     await page.getByRole("button", { name: "Move About me", exact: true }).focus();
     await page.keyboard.press("Space");
-    await expect(live).toContainText("Picked up About me. Position 3 of 4.");
+    await pickedUp(page, "Picked up About me. Position 3 of 4.");
     await page.keyboard.press("ArrowUp");
     await expect(live).toContainText("is over position 2 of 4");
     await page.waitForTimeout(120);
