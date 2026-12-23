@@ -333,6 +333,16 @@ export const atRest = (page: Page) =>
       }),
   );
 
+/**
+ * A press on `l` where it is, as a hand's. Playwright's own click first brings a control clear of the room the page keeps
+ * for a stuck bar (scroll-padding), and on WebKit that scrolls the page for a control in the bar itself; no browser does
+ * it for a press. So a test of whether a press leaves the page where it is presses with this.
+ */
+export async function pressInPlace(page: Page, l: Locator) {
+  const box = (await l.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 /** The one blur glass has (decision 0043). */
 export const BLUR = "blur(9px) saturate(1.7)";
 /**

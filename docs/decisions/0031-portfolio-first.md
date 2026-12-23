@@ -116,6 +116,7 @@ One row in app chrome, built from the exhbt editor's `xe-topbar` classes so the 
 - the menu: Team projects; "Reorder sections" on a touch screen; "Use the step builder" while the old builder exists;
 - the primary button: "Claim your address" until there is one, then "Share", which opens the same sheet with the address and Copy link.
 - Amended 30 Nov 2026, after a new person's walk through the release: the one green button must be something the person can finish. On Free while payments aren't open (`paymentsOpen()` in `lib/stripe.ts`, which `/portfolio` reads for the editor) no address can be had, so it is the next building step: "Add an exhbt" while the plan has room for one, then "See as a visitor". "Claim your address" moves into the menu, and its sheet says an address comes with Premium and that payments aren't open yet. Where the plan gives an address, or one can be paid for, it is as above.
+- Amended 23 Dec 2026: on an iPad held upright the row was wider than the window, so "Share" was cut off and the page slid sideways. From 48rem to 67rem Look, Undo, See as a visitor and Job links are now their icons alone, with the same names and a tooltip each. What Undo would undo is written out from 80rem. When the row is still short of room, only the save status is shortened.
 
 ### What is edited where
 

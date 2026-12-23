@@ -69,9 +69,11 @@
   .pe-save-words {
     overflow: hidden;
     text-overflow: ellipsis;
+    /* Said here too: the kit's Text sets its own. */
+    white-space: nowrap;
     max-width: 22rem;
   }
-  /* What Undo would undo, after its word: cut short before it crowds the bar, whole in the button's name. */
+  /* What Undo would undo, after its word from 80rem: cut short before it crowds the bar, whole in the button's name. */
   .pe-undo-for {
     display: inline-block;
     max-width: 11rem;
@@ -79,6 +81,11 @@
     text-overflow: ellipsis;
     vertical-align: bottom;
     white-space: nowrap;
+  }
+  @media (width < 80rem) {
+    .pe-undo-for {
+      display: none;
+    }
   }
   [data-editor="portfolio"] [aria-disabled="true"].pe-undo {
     opacity: 0.55;

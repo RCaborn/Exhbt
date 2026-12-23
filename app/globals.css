@@ -467,20 +467,15 @@
     }
   }
   /* The room a page keeps clear of a stuck strip (scroll-padding) is not for the strip's own controls: without this the
-     browser scrolls the page away as soon as one of them has the focus. Not for what opens from it, which can scroll. */
+     browser scrolls the page away as soon as one of them has the focus. Each counts as lying 7rem further in, clear of
+     that room, and keeps its size: with the 7rem taken off one side alone its box came to less than nothing, which Safari
+     took for something out of sight and brought to the middle of the window. Not for what opens from the strip, which can
+     scroll. */
   .glass-behind:is(.glass-top, .glass-top-below-lg) :is(a, button, input):not(.glass-behind :is(dialog, [popover], .glass-panel) *) {
-    scroll-margin-block-start: -7rem;
+    scroll-margin-block: -7rem 7rem;
   }
   .glass-behind.glass-foot :is(a, button, input):not(.glass-behind :is(dialog, [popover], .glass-panel) *) {
-    scroll-margin-block-end: -7rem;
-  }
-  /* Safari has no use for a scroll margin when the focus moves, so there the room itself goes while the focus is in the
-     strip. */
-  :root:has(.glass-behind:is(.glass-top, .glass-top-below-lg):focus-within) {
-    scroll-padding-block-start: 0;
-  }
-  :root:has(.glass-behind.glass-foot:focus-within) {
-    scroll-padding-block-end: 0;
+    scroll-margin-block: 7rem -7rem;
   }
   .glass-mint {
     background-color: var(--color-mint);

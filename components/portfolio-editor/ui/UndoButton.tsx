@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Undo2 } from "lucide-react";
 import { useAtom } from "@/components/exhbt-editor/atom";
 import { Button } from "@/components/ui/Button";
+import { iconAlone, useSnug } from "../bar/hooks";
 import { useRuntime } from "../runtime";
 
 /** The bar's heading: where the focus goes after an Undo that leaves nothing more to undo. */
@@ -21,9 +22,11 @@ export function UndoButton(): ReactNode {
   const rt = useRuntime();
   const label = useAtom(rt.undo, (u) => u.label);
   const name = label ? `Undo: ${label}` : "Undo";
+  const icon = <Undo2 aria-hidden size={16} strokeWidth={2.25} className="shrink-0" />;
+  const alone = useSnug() ? iconAlone(icon, name) : {};
   return (
-    <Button id={UNDO_ID} variant="ghost" size="sm" className="pe-undo" label={name} {...(label ? {} : ({ "aria-disabled": true } as object))} onClick={() => rt.undoLast()}>
-      <Undo2 aria-hidden size={16} strokeWidth={2.25} className="shrink-0" />
+    <Button id={UNDO_ID} variant="ghost" size="sm" className="pe-undo" label={name} {...(label ? {} : ({ "aria-disabled": true } as object))} onClick={() => rt.undoLast()} {...alone}>
+      {icon}
       <span>
         Undo
         {label && <span className="pe-undo-for">: {label}</span>}

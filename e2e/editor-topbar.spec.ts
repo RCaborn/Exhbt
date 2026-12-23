@@ -3,7 +3,7 @@ import { expect, test, type Page } from "./editor-test";
 import { validateForPublish, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { FORMAT_RULES, FORMATS, OFFERED_FORMATS } from "../lib/exhbt/formats";
 import { openBankingDoc } from "../lib/exhbt/sample";
-import { BLUR, canon, docNow, field, focusedPath, frame, freshName, glassOf, offered, openDoc, openNew, openTiming, pageOrder, READY, settle, typeIn, undoLabel, waitReady, waitSaved } from "./page-editor";
+import { BLUR, canon, docNow, field, focusedPath, frame, freshName, glassOf, offered, openDoc, openNew, openTiming, pageOrder, pressInPlace, READY, settle, typeIn, undoLabel, waitReady, waitSaved } from "./page-editor";
 import { closePayments } from "./payments-closed";
 
 /*
@@ -551,8 +551,10 @@ test.describe("glass on what floats (decision 0043)", () => {
     expect(reached).toBeGreaterThan(20);
     // The bar's own controls are always in view, so a press on one leaves the page where it is, there and back.
     await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
-    await openMenu(page);
+    await pressInPlace(page, bar(page).getByRole("button", { name: "Menu" }));
+    await expect(bar(page).locator(".xe-pop-panel").filter({ visible: true })).toHaveCount(1);
     await page.keyboard.press("Escape");
+    await expect(bar(page).locator(".xe-pop-panel").filter({ visible: true })).toHaveCount(0);
     await settle(page);
     expect(await page.evaluate(() => window.scrollY)).toBe(700);
   });
@@ -562,7 +564,15 @@ test.describe("glass on what floats (decision 0043)", () => {
     await settle(page);
     const doc = await docNow(page);
     const chip = frame(page, doc.sections.find((s) => s.kind === "graph")!.id).locator(".xe-fig-chip");
-    const topAt = (top: number) => chip.evaluate((el, top) => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: "instant" }), top);
+    // The graph is low on this page, which ends before its button can reach the bar on a machine whose lines sit a little closer.
+    await page.evaluate(() => void (document.body.style.paddingBottom = "100vh"));
+    const topAt = async (top: number) => {
+      const at = await chip.evaluate((el, top) => {
+        window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: "instant" });
+        return el.getBoundingClientRect().top;
+      }, top);
+      expect(Math.abs(at - top), `the button is at ${at}px, asked for ${top}px`).toBeLessThan(1);
+    };
     await topAt(300);
     await expect.poll(async () => (await glassOf(chip)).blur).toBe(BLUR);
     for (const top of [40, 4]) {
