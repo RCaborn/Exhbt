@@ -56,7 +56,7 @@ test("someone makes an account, gets a password wrong, logs in and lands where t
   await logIn(page, email, "wrong-password");
   await expect(card(page).getByText("Those details don't match.")).toBeVisible();
   await logIn(page, email, password);
-  await expect(page).toHaveURL(/\/exhbts$/);
+  await page.waitForURL((url) => url.pathname === "/exhbts");
   // Logged in, there is no form to show: it goes straight on.
   await page.waitForLoadState("load");
   await page.goto("/login?next=/account");

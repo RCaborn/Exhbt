@@ -17,7 +17,8 @@
   .front-own .front-h2 span {
     display: block;
   }
-  /* An address as wide as the page, whatever its length: --em is how many of its own letters' heights it is wide. */
+  /* An address as wide as the page, whatever its length: --em is how many of its own letters' heights it is wide. The face
+     draws wider letters at small sizes, which would change that, so it keeps to the ones for large sizes. */
   .front-url {
     margin: 22px 0 20px;
     font-family: var(--font-display);
@@ -25,6 +26,7 @@
     font-size: min((100cqw - 2px) / var(--em), 150px);
     line-height: 1.1;
     font-weight: 600;
+    font-variation-settings: "opsz" 96;
     letter-spacing: -0.037em;
     white-space: nowrap;
     color: var(--front-deep);

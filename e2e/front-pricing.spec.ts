@@ -60,7 +60,7 @@ test("while plans can be bought, each has its button, and Billing asks a strange
   await expect(page.getByText(`By card, through Stripe. Premium is ${priceEach("premium")} and Max is ${priceEach("max")}, and each renews until you cancel.`)).toBeVisible();
 
   await plan(page, "Premium").getByRole("link", { name: "Choose Premium" }).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Faccount%2Fbilling/);
+  await page.waitForURL((url) => url.pathname === "/login" && url.searchParams.get("next") === "/account/billing");
   // The same page for someone logged in: the same buttons, which lead to the plan they have.
   await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail("price"))}&next=/pricing`);
   await expect(page).toHaveURL(/\/pricing$/);
@@ -108,7 +108,12 @@ test("on a phone the names and prices come first and lead to their plans, and on
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/pricing");
   await expect(page.locator(".front-three")).toBeHidden();
-  for (const name of ["Free", "Premium", "Max"]) await expect(plan(page, name).getByRole("link")).toBeInViewport({ ratio: 1 });
+  // The names, the prices and the buttons are on the first screen, but for the height of the preview's own strip.
+  const strip = await top(page.locator(".front"));
+  for (const name of ["Free", "Premium", "Max"]) {
+    const button = (await plan(page, name).getByRole("link").boundingBox())!;
+    expect(button.y + button.height - strip).toBeLessThanOrEqual(900);
+  }
   const tops = await Promise.all(["Free", "Premium", "Max"].map((n) => top(plan(page, n).getByRole("heading"))));
   expect(new Set(tops.map(Math.round)).size).toBe(1);
 });

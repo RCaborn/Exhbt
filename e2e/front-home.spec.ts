@@ -93,6 +93,22 @@ for (const [on, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as const
       }
     });
 
+    test("the address is as wide as the page and no wider, typed or not, with the start on or off", async ({ page }) => {
+      const over = () => url(page).evaluate((p) => p.lastElementChild!.getBoundingClientRect().right - p.getBoundingClientRect().right);
+      for (const start of [false, true]) {
+        await switches(page, { start });
+        await page.goto("/");
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of viewport === PHONE ? [320, 390, 600] : [1024, 1440]) {
+          await page.setViewportSize({ width, height: viewport.height });
+          expect(await over(), `at ${width}`).toBeLessThanOrEqual(0);
+          expect(await over(), `at ${width}`).toBeGreaterThan(-width * 0.06);
+        }
+      }
+      await name(page).fill("Alexandra Featherstonehaugh-Smythe");
+      await expect.poll(over).toBeLessThanOrEqual(0);
+    });
+
     test("it passes axe", async ({ page }) => {
       for (const path of ["/", PARTS, "/start"]) {
         await page.goto(path);

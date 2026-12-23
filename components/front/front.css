@@ -1042,6 +1042,7 @@
       max-width: calc(100% - 470px);
     }
     .front-auth-found .front-chart {
+      max-width: calc(100% - 470px);
       margin-top: 32px;
     }
     /* The drawing keeps room over its marks for words that are left out here. */

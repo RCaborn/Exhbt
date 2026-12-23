@@ -28,9 +28,10 @@ export function FreeCover({ look }: { look: PortfolioTheme }) {
   return (
     <Shot>
       <SmallPage theme={look} />
-      <input type="checkbox" id="front-cover" className="front-cover-in sr-only" defaultChecked />
+      <input type="checkbox" id="front-cover" className="front-cover-in sr-only" aria-label="Only you can see it" defaultChecked />
       <label htmlFor="front-cover" className="front-cover glass-clear">
         <Lock aria-hidden />
+        {/* These words go while the glass is down, so the box has them as its own name too. */}
         <span>Only you can see it</span>
       </label>
     </Shot>

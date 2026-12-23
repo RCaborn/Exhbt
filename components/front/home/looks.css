@@ -93,7 +93,7 @@
   .front-look-title {
     order: 3;
     margin-top: 14px;
-    font: var(--look-title) calc(var(--look-at) * 1.375) / 1.14 var(--look-face);
+    font: var(--look-title, 600) calc(var(--look-at) * 1.375) / 1.14 var(--look-face);
     font-stretch: var(--look-stretch);
     letter-spacing: -0.022em;
     color: var(--look-heading);
@@ -158,7 +158,7 @@
     color: var(--look-ink);
   }
   .front-look-card .front-look-title {
-    margin: 0;
+    margin: 0 0 12px;
     font-weight: var(--look-weight);
     letter-spacing: var(--look-tracking);
     line-height: 1.18;
@@ -554,12 +554,7 @@
       padding-bottom: 10px;
     }
     .front-look[data-plain] {
-      padding: 64px 72px;
-    }
-    .front-look[data-plain] .front-look-round {
-      width: 96px;
-      height: 96px;
-      font-size: 2.125rem;
+      padding: 64px 80px;
     }
     .front-look[data-plain] .front-look-name {
       font-size: calc(var(--look-at) * 4.5);
@@ -569,7 +564,6 @@
       line-height: 1.75rem;
     }
     .front-look-card {
-      max-width: 620px;
       margin-top: 34px;
       padding: 26px;
       font-size: 1rem;
