@@ -1,0 +1,107 @@
+import { number, unit as withUnit } from "./draw/text";
+import { measured } from "./measure";
+import { squash } from "./num";
+import type { Cell, Copied } from "./plan";
+import type { PlotData, Recipe } from "./recipe";
+import { sortOf } from "./said";
+
+/**
+ * The copied rows laid out as the columns a graph is drawn from, and the recipe without its words. What is drawn is
+ * the rows, all of them and nothing else, and each number prints the way the source writes it.
+ */
+export type Column = PlotData["cols"][number];
+/** A cell of the copied rows. For shares, `j` -1 is the share itself. */
+export type Spot = { i: number; j: number };
+export type Laid = {
+  recipe: Recipe; data: PlotData;
+  /** The slice that is one cell, in the grammar of Fact.where. `alone` picks between the two columns of a pair as well. */
+  where: (s: Spot, alone?: boolean) => string;
+  /** The column a cell is in. */
+  col: (j: number) => string;
+  by: string;
+};
+export const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+export const low = (t: string): string => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+const EVERYDAY = /^(?:before|after|with|without|first|second|third|last|final|old|new|start|end|pre|post|control|baseline|yes|none|all|other|boys?|girls?|men|women|males?|females?|mornings?|afternoons?|evenings?|days?|weeks?|months?|years?|terms?|rounds?|runs?|under|over|less|more|both|rested|spring|summer|autumn|winter|school|half|big|small|hot|cold|warm|wet|dry|left|right|top|bottom|standard|average|mean|median|total|number|count|share|people|students|pupils)\b/i, DATED = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)\b/i;
+/** A name in the middle of a line: "before", and "January" and "Kingston" as they are. A word the write-up has in small letters is an everyday one. */
+export function inside(t: string, text = ""): string {
+  const w = /^[A-Z][a-z]+/.exec(t)?.[0]; return !w || DATED.test(t) || !EVERYDAY.test(t) && !new RegExp(`(?<![A-Za-z])${w.toLowerCase()}(?![A-Za-z])`).test(text) ? t : low(t);
+}
+/** Names that hold a comma or an "and" of their own go in quotation marks, so a list of them can be told apart. */
+export const marked = (l: string[]): string[] => (l.some((n) => /,\s|\sand\s/.test(n)) ? l.map((n) => `\u201c${n}\u201d`) : l);
+export const list = (l: string[]): string => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0] ?? "");
+
+/* ---------------- how a number prints ---------------- */
+
+const CLOCK = /\d+:\d\d(?::\d\d)?/, POWER = /^([\d.,]+)\s?(?:[eE]([-+]?)0*(\d+)|[×x*]\s?10\s?\^?\s?([-\u2212\u207b]?)([\d\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+))$/, HIGH = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079";
+/** The number alone: no sign, no brackets, no bound, no word about how sure it is, and not the column's own unit. */
+function bareText(c: Cell, unit?: string): string {
+  let t = squash(c.text).replace(/[()\u2212+<>~\u2264\u2265]/g, "").replace(/^-/, "").trim(); if (unit) t = t.replace(unit, "").trim();
+  return t.replace(/^\u00b1|\s*(?:approx\.?|about|est\.?|\*+)$/i, "").trim();
+}
+/** "7.5E-07" and "7.5 x 10^-7" are 7.5 × 10⁻⁷. */
+function powerOf(t: string): string | null {
+  const m = POWER.exec(t); if (!m) return null; const digits = [...(m[3] ?? m[5]!)].map((d) => (HIGH.includes(d) ? d : HIGH[Number(d)]!)).join(""); return `${m[1]} × 10${m[2] === "-" || m[4] ? "\u207b" : ""}${digits}`;
+}
+/** Units that belong to another size of the same thing: pence beside pounds, thousands beside pounds. */
+const otherSize = (c: Cell, unit?: string): boolean => { if (!unit || CLOCK.test(c.text)) return false; const t = bareText(c, unit); return /[A-Za-z£$€%°]/.test(t) && !powerOf(t); };
+/** How a cell prints where that isn't what its column would print: "600+", "<0.1", "7:42", "39p", "3.0" in a column of hundredths. With no `dp`, how it prints in any case. */
+export function sayOf(c: Cell, dp: number | null, unit?: string, whole = false): string {
+  const clock = CLOCK.exec(c.text)?.[0], other = otherSize(c, unit), power = powerOf(bareText(c, unit)), minus = c.v < 0 ? "\u2212" : "", b = c.bound ?? "";
+  let t = clock ?? power ?? (other ? bareText(c) : number(Math.abs(c.v), c.dp)); if (whole && unit && !other && !clock) t = withUnit(t, unit);
+  // A sign that stands before the number would come after the "<": "<£5".
+  if (b && b !== "+" && unit && /^[£$€]/.test(unit) && !t.includes(unit)) t = withUnit(t, unit);
+  t = b === "+" ? `${minus}${t}+` : `${minus}${b}${t}`; return dp !== null && t === number(c.v, dp) ? "" : t;
+}
+/** A cell in full, as a sentence prints it: "£447.83", "48.8 MPa", "600+". */
+export function printed(c: Cell, unit?: string): string { const t = sayOf(c, null, unit); return unit && !otherSize(c, unit) && !t.includes(unit) ? withUnit(t, unit) : t; }
+/** A stored value is a whole number, except where the decimals drawn can't hold it: 8:49 is 8.8167 minutes. */
+const whole = (x: number): number => { const r = Math.round(x); return Math.abs(r - x) < 1e-6 * Math.max(1, Math.abs(x)) ? r : Number(x.toPrecision(12)); };
+function column(name: string, cells: (Cell | null)[], unit?: string): Column {
+  const mixed = cells.some((c) => c && otherSize(c, unit)), dp = Math.min(6, Math.max(0, ...cells.map((c) => c?.dp ?? 0))), say = cells.map((c) => (c ? sayOf(c, dp, unit, mixed) : ""));
+  return { name, type: "number", dp, ...(unit && !mixed ? { unit } : {}), v: cells.map((c) => (c ? whole(c.v * 10 ** dp) : null)), ...(say.some(Boolean) ? { say } : {}) };
+}
+
+/* ---------------- the columns of each kind ---------------- */
+
+/** Names a slice can be written with: all different, none a word the recipe keeps for itself, none that a value is called too, and none that a value might hold after "and". */
+function callable(want: string[], values: string[]): string[] {
+  const out: string[] = [], held = values.map((v) => v.toLowerCase()); for (const w of want) { const base = squash(w).replace(/[=<>!]+/g, " ") || "Value"; let n = /^(?:row|rows|scale)$/.test(base) ? cap(base) : base; for (let k = 2; out.some((o) => o.toLowerCase() === n.toLowerCase()) || held.some((v) => v === n.toLowerCase() || v.includes(` and ${n.toLowerCase()}`)); k++) n = `${base} (${k})`; out.push(n); } return out;
+}
+export function laid(p: Copied): Laid {
+  const names = p.rows.map((r) => r.name), across = p.across.map((a) => a.name), cells = p.rows.map((r) => r.cells), at = (j: number) => cells.map((r) => r[j] ?? null), M = p.measure || "Value", axis = p.tail ? `${M}, ${p.tail}` : M, who = cap(p.rowIs || "Name"), count = p.rowIs ? { row: p.rowIs, ...(p.rowsAre ? { rows: p.rowsAre } : {}) } : {}, flip = /^(?:star|place)$/.test(sortOf(p.unit ?? p.tail, M) ?? "") ? { flip: true } : {};
+  const group = (name: string, levels = names): Column => ({ name, type: "group", levels, v: levels.map((_, i) => i) });
+  const base = (r: Partial<Recipe> & Pick<Recipe, "form" | "y">): Recipe => ({ v: 1, table: "T1", title: "", minis: [], facts: [], stated: [], from: p.from, origin: "ai", misses: [], ...r, names: { ...count, ...(r.names ?? {}) } });
+  // "£1.40" beside "39p": each number says its own unit, and the scale says the one it is in.
+  const scaled = (c: Column[], name: string) => (p.unit && c.every((q) => !q.unit) && !new RegExp(`(^|[^A-Za-z])${p.unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z])`).test(name) ? `${name}, ${p.unit}` : name);
+  if (p.kind === "dates") {
+    const [by, x] = callable([who, M], names) as [string, string];
+    return { recipe: base({ form: "dated", x, y: [], names: { [x]: M } }), data: { rows: names.length, cols: [{ name: by, type: "label", text: names }, { name: x, type: "date", v: at(0).map((c) => c?.v ?? null), say: at(0).map((c) => c?.text ?? "") }] }, where: (s) => `${by} = ${names[s.i]}`, col: () => x, by };
+  }
+  if (p.kind === "shares") {
+    const [by, a, b] = callable([who, across[0] ?? "Part", across[1] ?? "Whole"], names) as [string, string, string];
+    return { recipe: base({ form: "shares", x: by, y: [a, b], names: { [by]: who, [a]: across[0]!, [b]: across[1]! } }), data: { rows: names.length, cols: [group(by), column(a, at(0)), column(b, at(1))] }, where: (s) => `${by} = ${names[s.i]}`, col: (j) => (j === 1 ? b : a), by };
+  }
+  if (p.kind === "cloud") {
+    const two = across.map((a) => measured(a)), [by, a, b] = callable([who, two[0]!.name, two[1]!.name], names) as [string, string, string], title = (k: number) => (two[k]!.tail ? `${two[k]!.name}, ${two[k]!.tail}` : two[k]!.name);
+    return { recipe: base({ form: "cloud", small: "points", x: a, y: [b], by, names: { [by]: who, [a]: title(0), [b]: title(1) } }), data: { rows: names.length, cols: [group(by), column(a, at(0), two[0]!.unit), column(b, at(1), two[1]!.unit)] }, where: (s) => `${by} = ${names[s.i]}`, col: (j) => (j ? b : a), by };
+  }
+  // Two points and one thing are two numbers. Two points and several things are a pair for each.
+  if (p.kind === "lines" && names.length === 1 && across.length === 2) {
+    const [by, m] = callable([p.acrossName || "When", axis], across) as [string, string], c = column(m, cells[0]!, p.unit);
+    return { recipe: base({ form: "marks", small: "names", y: [m], by, names: { [by]: cap(p.acrossName || "When"), [m]: scaled([c], axis), row: "", rows: "" }, ...flip }), data: { rows: 2, cols: [group(by, across), c] }, where: (s) => `${by} = ${across[s.j]}`, col: () => m, by };
+  }
+  if (p.kind === "pairs" || p.kind === "lines" && across.length === 2) {
+    const [by, a, b] = callable([who, across[0]!, across[1]!], names) as [string, string, string], one = [column(a, at(0), p.unit), column(b, at(1), p.unit)];
+    // One scale, so one way of printing: where either side has pence, both say their own unit.
+    const both = p.unit && one.some((c) => !c.unit) ? one.map(({ unit: _, ...c }, j) => ({ ...c, say: at(j).map((x) => (x ? sayOf(x, null, p.unit, true) : "")) })) : one;
+    return { recipe: base({ form: "marks", small: "pair", y: [a, b], by, names: { [by]: who, [a]: across[0]!, [b]: across[1]!, scale: scaled(both, axis) }, ...flip }), data: { rows: names.length, cols: [group(by), ...both] }, where: (s, alone) => `${by} = ${names[s.i]}${alone && cells[s.i]?.[s.j] ? ` and ${s.j ? b : a} = ${cells[s.i]![s.j]!.v}` : ""}`, col: (j) => (j ? b : a), by };
+  }
+  if (p.kind === "lines" && across.length > 2) {
+    const [by, x, m] = callable([who, p.acrossName || "When", axis], [...names, ...across]) as [string, string, string], rows = names.flatMap((_, i) => across.map((_, j) => ({ i, j }))), stand = p.across.map((a) => a.at), c = column(m, rows.map((r) => cells[r.i]![r.j] ?? null), p.unit);
+    const cx: Column = { name: x, type: "order", levels: across, v: rows.map((r) => r.j), ...(stand.every((v) => v !== undefined) ? { at: stand as number[] } : {}), ...(p.acrossUnit ? { unit: p.acrossUnit } : {}) };
+    return { recipe: base({ form: "time", small: "run", x, y: [m], by, names: { [by]: who, [x]: p.acrossName || "", [m]: scaled([c], axis) }, ...flip }), data: { rows: rows.length, cols: [{ ...group(by), v: rows.map((r) => r.i) }, cx, c] }, where: (s) => `${by} = ${names[s.i]} and ${x} = ${across[s.j]}`, col: () => m, by };
+  }
+  const [by, m] = callable([who, axis], names) as [string, string], c = column(m, at(0), p.unit);
+  return { recipe: base({ form: "marks", small: "names", y: [m], by, names: { [by]: who, [m]: scaled([c], axis) }, ...flip }), data: { rows: names.length, cols: [group(by), c] }, where: (s) => `${by} = ${names[s.i]}`, col: () => m, by };
+}
