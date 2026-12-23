@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import { takeOutFiles } from "@/lib/start/keep-files";
 
 /**
  * Autosave that can't lose work (docs/phase-2.md section 6):
@@ -56,8 +57,9 @@ export function clearBackup(id: string) {
 /**
  * Takes this browser's copies out of its storage (the review's security-2), so a shared computer keeps no one's
  * unsent words: with an id, that exhbt's copy, when the exhbt is deleted; with none, every exhbt's copy and the
- * editor's other keys (everything under "exhbt-"), when the account is deleted or the person logs out
- * (DeleteAccountForm, LogOutForm). Returns how to put back what it took, for a delete that does not go through.
+ * editor's other keys (everything under "exhbt-"), and the files kept by the start at /build (lib/start/keep-files.ts),
+ * when the account is deleted or the person logs out (DeleteAccountForm, LogOutForm). Returns how to put back what it
+ * took, for a delete that does not go through.
  */
 export function forgetBrowserCopies(id?: string): () => void {
   const taken: { store: Storage; k: string; v: string }[] = [];
@@ -72,7 +74,9 @@ export function forgetBrowserCopies(id?: string): () => void {
   } catch {
     // Storage blocked: there is nothing kept to take out.
   }
+  const putFilesBack = id ? null : takeOutFiles();
   return () => {
+    void putFilesBack?.();
     for (const t of taken) {
       try {
         t.store.setItem(t.k, t.v);

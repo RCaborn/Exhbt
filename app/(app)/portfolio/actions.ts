@@ -6,8 +6,7 @@ import { nextAim } from "@/lib/aim";
 import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { ENTITLEMENTS, type Plan } from "@/lib/entitlements";
-import { usernameClaimProblem } from "@/lib/hosts";
-import { canClaimUsername, canUseTheme, customisableExhbts, getPlan } from "@/lib/plan";
+import { canUseTheme, customisableExhbts, getPlan } from "@/lib/plan";
 import { CustomiseSchema, MAX_REQUEST_CHARS } from "@/lib/portfolio-customise";
 import { EXTRA_SECTIONS, layoutFromSections, sectionsOf, withAim } from "@/lib/portfolio-layout";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
@@ -15,6 +14,7 @@ import { themeById, themeFor } from "@/lib/portfolio-themes";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { deleteFile } from "@/lib/uploads";
+import { claimUsername, type UsernameState } from "./claim-username";
 import { suggestIntro, type IntroSuggestion } from "./suggest-intro";
 
 /**
@@ -27,9 +27,6 @@ import { suggestIntro, type IntroSuggestion } from "./suggest-intro";
 const SIGNED_OUT = LOGGED_OUT_SAVE;
 const OFF = "This isn't available yet.";
 
-/** Username claims (changes included) a person can make in an hour. */
-const USERNAME_CLAIMS_PER_HOUR = 5;
-
 function revalidate() {
   revalidatePath("/portfolio");
   revalidatePath("/exhbts");
@@ -37,36 +34,11 @@ function revalidate() {
 
 /* ---------- the address ---------- */
 
-export type UsernameState = { name?: string; error?: string; saved?: boolean; upgradeTo?: Plan } | undefined;
+export type { UsernameState };
 
-/**
- * Claims or changes the username, on a paid plan only (canClaimUsername). The old one redirects for
- * 30 days (the store keeps it). A username someone already has stays theirs on any plan.
- */
+/** Claims or changes the username (claim-username.ts). */
 export async function claimUsernameAction(_prev: UsernameState, form: FormData): Promise<UsernameState> {
-  if (!isPhase2Enabled()) return { error: OFF };
-  const user = await getCurrentUser();
-  if (!user) return { error: SIGNED_OUT };
-
-  const name = String(form.get("username") ?? "").trim().toLowerCase();
-  const store = getStore();
-  const current = (await store.getPortfolioProfile(user.id)).username;
-  if (current === name) return { name, saved: true };
-
-  const verdict = canClaimUsername(await getPlan(user.id));
-  if (!verdict.ok) return { name, error: verdict.reason, upgradeTo: verdict.upgradeTo };
-
-  const problem = usernameClaimProblem(name);
-  if (problem) return { name, error: problem };
-
-  // Rate limit: the user id stands in for the ipHash the event counter matches on.
-  if ((await store.countRecentEvents("username_claimed", user.id, 1)) >= USERNAME_CLAIMS_PER_HOUR) {
-    return { name, error: "You've changed your username several times in the last hour. Try again later." };
-  }
-  if ((await store.claimUsername(user.id, name)) === "taken") return { name, error: "That name is taken. Try another." };
-  await store.logEvent("username_claimed", user.id, { ipHash: user.id, changed: Boolean(current) });
-  revalidate();
-  return { name, saved: true };
+  return claimUsername(form.get("username"));
 }
 
 /* ---------- the photo ---------- */

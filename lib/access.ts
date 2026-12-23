@@ -2,8 +2,11 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { clearOldIpHashesSoon } from "./ip-hashes";
 import { pairInput } from "./login-limits";
+import { hmac, sign, verify } from "./signed";
 import { getStore, type RoadmapRecord } from "./store";
 import type { SessionUser } from "./auth";
+
+export { sign, verify };
 
 /**
  * Who may see a roadmap: its signed-in owner, or the browser that created it.
@@ -13,38 +16,6 @@ import type { SessionUser } from "./auth";
 
 const COOKIE = "exhbt_rm";
 const MAX_IDS = 10;
-
-function secret() {
-  const s = process.env.EXHBT_COOKIE_SECRET;
-  if (!s && process.env.NODE_ENV === "production") throw new Error("Set EXHBT_COOKIE_SECRET in production.");
-  return s ?? "dev-only-secret-change-me";
-}
-
-async function hmac(data: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret()),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
-  return Buffer.from(sig).toString("base64url");
-}
-
-/** Signs any short payload. Also used for unsubscribe tokens. */
-export async function sign(payload: string): Promise<string> {
-  return `${Buffer.from(payload).toString("base64url")}.${await hmac(payload)}`;
-}
-
-/** Returns the payload if the signature is valid, otherwise null. */
-export async function verify(token: string | undefined): Promise<string | null> {
-  if (!token) return null;
-  const [body, sig] = token.split(".");
-  if (!body || !sig) return null;
-  const payload = Buffer.from(body, "base64url").toString();
-  return (await hmac(payload)) === sig ? payload : null;
-}
 
 async function readIds(): Promise<string[]> {
   const payload = await verify((await cookies()).get(COOKIE)?.value);

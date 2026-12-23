@@ -28,6 +28,9 @@ export const useCoarse = media("(pointer: coarse)");
  */
 export const useSnug = media("(min-width: 48rem) and (max-width: 66.99rem)");
 
+/** Under 34rem, as a phone is: the row has room for the save status and one more thing. The same width as css/bar.css's. */
+export const useTight = media("(max-width: 33.99rem)");
+
 /** What makes a button of the bar its icon alone. Its `label` is still its name; the tooltip shows it to a mouse and to the keyboard. */
 export const iconAlone = (icon: ReactNode, label: string): object => ({ isIconOnly: true, icon, tooltip: label });
 
