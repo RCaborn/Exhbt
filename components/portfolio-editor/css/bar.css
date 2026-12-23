@@ -93,9 +93,19 @@
       display: inline;
     }
   }
-  /* Narrower than most phones, "Saved" is for screen readers only. A change that isn't saved is always in sight. */
+  /* With no room for the whole word beside the longest button, "Saving…" and then "Saved" are for screen readers only. A
+     change that isn't saved is always in sight. */
+  @media (width < 23.5rem) {
+    .pe-save:is([data-save="pending"], [data-save="saving"]) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
   @media (width < 22.5rem) {
-    .pe-save:is([data-save="saved"], [data-save="pending"], [data-save="saving"]) {
+    .pe-save[data-save="saved"] {
       position: absolute;
       width: 1px;
       height: 1px;
