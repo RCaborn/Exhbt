@@ -34,7 +34,7 @@ The logo is a fixed size, so it doesn't grow with a browser's text size. The old
 
 ## The stored pages
 
-48 pages in `e2e/golden/portfolio/` draw the logo, so their 96 files were recorded again. Before that was accepted, each was compared with the copy before it with the logo taken out of both, and nothing else differed. `npm run check:protected` refuses them until the founders sign them off and `scripts/check-protected.mjs` names the commit. `what-is-an-exhbt` is not recorded any more (0037), so its copy still holds the old logo.
+48 pages in `e2e/golden/portfolio/` draw the logo, so their 96 files were recorded again. Each was compared with the copy before it, with the logo taken out of both. One class differs, on the line round "Made with" and the logo. The rest of the markup is the same, and no other box moved. `npm run check:protected` refuses them until the founders sign them off and `scripts/check-protected.mjs` names the commit. `what-is-an-exhbt` is not recorded any more (0037), so its copy still holds the old logo.
 
 ## Not done
 

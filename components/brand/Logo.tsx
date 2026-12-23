@@ -31,11 +31,11 @@ export function Mark({
 /**
  * The three heights whose edges land on whole pixels. `room` is the box the logo takes in the page. For sm and md it is
  * the box the logo before this one took, to a sixty-fourth of a pixel (decision 0052), so nothing beside or below it
- * moved; sm sits a little high so that a line of small text keeps its height. `art` sets the drawing in that box, with
+ * moved; sm is pulled up 3px so that in a row the words beside it set the line, and stay where they were. `art` sets the drawing in that box, with
  * the word's foot, a fifth of the way up, on the baseline of any words beside it.
  */
 const SIZES = {
-  sm: { height: 20, room: "-mt-[1.5px] h-5 w-[74.59375px]", art: "align-[-4px]" },
+  sm: { height: 20, room: "-mt-[3px] h-5 w-[74.59375px]", art: "align-[-4px]" },
   md: { height: 30, room: "h-7 w-[102.171875px]", art: "-my-px align-[-5px]" },
   lg: { height: 40, room: "h-10 w-36", art: "align-[-8px]" },
 } as const;
