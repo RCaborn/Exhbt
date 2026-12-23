@@ -524,6 +524,7 @@ test.describe("with a finger", () => {
     const pulled = await frames("pulling", async () => {
       await h.down(c.x, c.y);
       await slide(page, h, c, { x: 300, y: Math.max(160, c.y - 120) }, 30);
+      await expect(page.locator(".pe-outline")).toBeVisible();
       await slide(page, h, { x: 300, y: Math.max(160, c.y - 120) }, { x: 120, y: Math.max(120, c.y - 330) }, 40);
     });
     await frames("a new size", async () => {

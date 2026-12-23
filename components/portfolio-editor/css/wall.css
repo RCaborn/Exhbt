@@ -179,6 +179,8 @@
     opacity: 0.5;
   }
   .pe-wall-note {
+    /* On a phone it can lie over the chosen tile's corner, which a finger must still take hold of. */
+    pointer-events: none;
     padding-inline: var(--spacing-3) var(--spacing-2);
     font-size: 0.9375rem;
     font-weight: 500;
