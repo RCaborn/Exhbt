@@ -1,13 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
-import { isTryPart, passCookie, startPass, TRY_OWN_COOKIE, withPart } from "@/lib/try-first";
+import { isPassPart, isTryPart, passCookie, passFor, TRY_OWN_COOKIE, withPart } from "@/lib/try-first";
 
 const DAYS_30 = 60 * 60 * 24 * 30;
 
 /**
  * An admin turns a new part on or off for themselves, in this browser (lib/try-first.ts; decision 0054). Anyone else gets
- * a 404 and no cookie. The start gets a pass, good for a day. For any other part the cookie decides nothing by itself:
+ * a 404 and no cookie. The start and the new Home get a pass each, good for a day. For any other part the cookie decides nothing by itself:
  * it counts only while the person signed in is an admin, as /api/portfolio/editor keeps their choice of editor.
  *
  * A form post with `part`, one of TRY_PARTS, and `on`, "1" or "0". It answers by sending the browser back to that part on
@@ -21,8 +21,8 @@ export async function POST(req: NextRequest) {
   if (!isTryPart(part) || (on !== "1" && on !== "0")) return new NextResponse("Say which part, and on=1 or on=0", { status: 400 });
   const res = NextResponse.redirect(new URL(`/admin/try#try-${part}`, req.url), 303);
   // With nothing left to remember a cookie has no time left either, which deletes it.
-  if (part === "start") {
-    res.cookies.set(on === "1" ? passCookie(await startPass()) : passCookie("", 0));
+  if (isPassPart(part)) {
+    res.cookies.set(on === "1" ? passCookie(await passFor(part), undefined, part) : passCookie("", 0, part));
     return res;
   }
   const value = withPart(req.cookies.get(TRY_OWN_COOKIE)?.value, part, on === "1");

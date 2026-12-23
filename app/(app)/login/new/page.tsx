@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser, safeNext } from "@/lib/auth";
+import { homeHere } from "@/lib/home-here-server";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -30,6 +31,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   const loginHref = `/login?next=${encodeURIComponent(known)}`;
   return (
     <AuthFrame
+      front={await homeHere()}
       title="Create an account"
       lead={
         isSupabaseConfigured()

@@ -1,4 +1,5 @@
 import { demoExhbts } from "@/lib/exhbt";
+import type { ChartOf } from "@/lib/exhbt/charts";
 import type { PlotData, Recipe } from "@/lib/graphs/recipe";
 import { ESSAY_DATES, GALAXIES, PLANETS, SESSIONS, WINTER_DAYS } from "./example-data";
 
@@ -16,8 +17,19 @@ export const EXAMPLES: readonly ExampleKey[] = ["small-planets", "power-demand",
 const docOf = (key: ExampleKey) => demoExhbts.find((e) => e.slug === key)!.doc;
 /** What a project found, in the words Alex approved: the last step of its flow. Its title on every public page. */
 export const foundTitle = (key: ExampleKey): string => docOf(key).flow.at(-1)!.step;
-/** The graph the site draws today, or none. The rota has none. */
-export const chartOf = (key: ExampleKey) => docOf(key).sections.find((s) => s.kind === "graph")?.chart;
+/**
+ * The graph the site draws today, as components/front/Bars.tsx takes it: the project's own, or for the rota, which has none,
+ * its average sessions, worked out from the made-up rows.
+ */
+export function barsOf(key: ExampleKey): ChartOf<"bar"> | ChartOf<"beforeAfter"> {
+  const own = docOf(key).sections.find((s) => s.kind === "graph")?.chart;
+  if (own && (own.kind === "bar" || own.kind === "beforeAfter")) return own;
+  const average = (holiday: number) => {
+    const people = SESSIONS.people.filter((_, i) => SESSIONS.holiday[i] === holiday);
+    return Math.round(people.reduce((a, b) => a + b, 0) / people.length);
+  };
+  return { kind: "bar", title: "Average number of people at a session", highlight: 1, rows: [{ label: "Term time", value: average(0) }, { label: "School holidays", value: average(1) }] };
+}
 
 const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
 const recipe = (r: Partial<Recipe> & Pick<Recipe, "form" | "y" | "names" | "title">): Recipe => ({
