@@ -133,7 +133,9 @@ ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--p${z})}`).join("")
 @media (prefers-reduced-motion:no-preference){.hg-slot:not(:has(.hg-fig[data-feels]:active)):active>.hg-tile{scale:.988}.hg-tile{transition:scale .18s}}
 
 /* On paper: a laptop's wall on white, a little smaller, and no tile cut in two. */
-@media print{:is(.hg-on,.tj-work){width:878px;max-width:none;margin-inline:0;padding-inline:0!important;zoom:.8}.hg-slot{break-inside:avoid}.hg-tile{scale:none!important;translate:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.hg-fig .gx-tip,.hg-fig .gx-over{display:none}}
+@media print{:is(.hg-on,.tj-work){width:878px;max-width:none;margin-inline:0;padding-inline:0!important;zoom:.8}.hg-slot{break-inside:avoid}.hg-tile{scale:none!important;translate:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.hg-fig .gx-tip,.hg-fig .gx-over{display:none}
+/* The project's page prints this piece of its line dotted (components/exhbt/story-css.ts). Here it is the corner the line turns up by. */
+.hg-slot .hg-tile .st .st-in:has(.st-come) .st-come>b:nth-child(3){left:auto!important;width:calc(var(--r) + 1px)!important;border-left:0}}
 `;
 
 const RULED = (rim: string) => `@media print{T .hg-tile{box-shadow:1px 0 ${rim},-1px 0 ${rim},1px 1px ${rim},-1px 1px ${rim}}T .hg{box-shadow:0 -1px ${rim}}}`;

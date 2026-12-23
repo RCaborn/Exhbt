@@ -70,7 +70,8 @@ function faults(): string[] {
     const scale = svg?.getScreenCTM()?.a ?? 1;
     for (const t of letters) {
       const px = parseFloat(getComputedStyle(t).fontSize) * scale;
-      if (px < 11.9) out.push(`"${t.textContent}" is ${px.toFixed(1)}px on "${name}"`);
+      // Paper is held nearer: a wall is printed at four fifths.
+      if (px < (matchMedia("print").matches ? 9.4 : 11.9)) out.push(`"${t.textContent}" is ${px.toFixed(1)}px on "${name}"`);
       if (box(t).right > T.right + 1 || box(t).left < T.left - 1) out.push(`"${t.textContent}" leaves "${name}"`);
     }
     // The line: its strokes, from the last bead to the graph.
@@ -94,6 +95,12 @@ function faults(): string[] {
       const b = box(e);
       const slack = b.height * (e.tagName === "text" ? 0.2 : 0.12);
       if (strokes.some((k) => k[0] < b.right - 0.5 && k[2] > b.left + 0.5 && k[1] < b.bottom - slack && k[3] > b.top + slack)) out.push(`the line crosses "${e.textContent}" on "${name}"`);
+    }
+    // On a laptop, and on paper, the line turns under the words and up to the graph in one piece.
+    const [fall, corner] = [tile.querySelector(".st-fall")!, come.querySelector("b:nth-child(3)")!];
+    if (box(fall).width && box(corner).height) {
+      const short = box(corner).left - box(fall).right;
+      if (short > 0.5 || Math.abs(box(corner).bottom - box(fall).bottom) > 0.75) out.push(`the line under the words of "${name}" stops ${short.toFixed(1)}px before it turns up`);
     }
     // On a phone the line goes straight down from the last bead, with no step to the side.
     const bead = [...tile.querySelectorAll(".st-bead")].at(-1);
@@ -271,6 +278,9 @@ test.describe("A wall of project tiles", () => {
       const pdf = await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
       expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length).toBeLessThanOrEqual(2);
       await page.emulateMedia({ media: "print" });
+      // As wide as the sheet inside its margins, whichever way they are set.
+      await page.setViewportSize({ width: 794, height: 1123 });
+      expect(await page.evaluate(faults)).toEqual([]);
       const inside = await page.locator(".hg-slot").evaluateAll((els) => els.map((e) => getComputedStyle(e).breakInside));
       expect(new Set(inside)).toEqual(new Set(["avoid"]));
     });

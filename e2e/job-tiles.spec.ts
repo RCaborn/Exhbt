@@ -4,7 +4,7 @@ import { ENTITLEMENTS } from "../lib/entitlements";
 import { opening, OPENING } from "../lib/jobs/phrase";
 import { NEW_THEMES } from "../lib/every-theme";
 import { JOB, jobPage, MISSING, PICKS, REASON, type JobPick } from "./fixtures/tiles/job";
-import { expect, fresh, JOB_CANVAS, seed, setKind, signIn, test, undoLabel, waitReady, waitSaved, type Seeded } from "./portfolio-editor";
+import { choosePage, expect, fresh, JOB_CANVAS, seed, setKind, signIn, test, undoLabel, waitReady, waitSaved, type Seeded } from "./portfolio-editor";
 
 /*
  * A page for a job made of tiles (decision 0049): what an employer sees and is never sent, and how the student checks the
@@ -188,7 +188,8 @@ test.describe("What an employer sees", () => {
     });
   }
 
-  test("on paper it is two A4 sheets at the most", async ({ page }) => {
+  test("on paper it is two A4 sheets at the most", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "only Chromium can write a PDF here");
     const { path } = await store(page, "paper");
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
@@ -233,7 +234,8 @@ test.describe("What the student checks before it goes out", () => {
     const { path, id } = await openJob(page, "undo");
     await box(page, "Python").check();
     expect(await undoLabel(page)).toBe("ticked Python");
-    await page.getByRole("button", { name: /^Undo/ }).first().click();
+    await box(page, "Python").blur();
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(box(page, "Python")).not.toBeChecked();
     await box(page, "machine learning").uncheck();
     await waitSaved(page);
@@ -252,7 +254,7 @@ test.describe("What the student checks before it goes out", () => {
     await setKind(page, "page");
     await signIn(page, s.username);
     await waitReady(page);
-    await page.getByRole("button", { name: /Skerrow Energy/ }).first().click();
+    await choosePage(page, /Skerrow Energy/);
     await expect(list(page)).toBeVisible();
     await copy(page).click();
     await expect(page.locator("[data-job-refused]")).toContainText(/live links/i);
