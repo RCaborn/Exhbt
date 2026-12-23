@@ -24,6 +24,15 @@ export async function waitForBuilder(page: Page) {
 }
 
 /**
+ * Something picked up with the keyboard, and ready for an arrow. The drag library measures what it can be dropped on a
+ * frame after it says "Picked up", and an arrow pressed before that is lost. No hand is that quick; a test is.
+ */
+export async function pickedUp(page: Page, words: string) {
+  await expect(page.locator("[id^=DndLiveRegion]:not(:empty)")).toContainText(words);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
+/**
  * Waits until the portfolio's step builder (/portfolio at "steps", app/(app)/portfolio/Builder.tsx) has hydrated. Its root
  * sets data-ready and has no attribute of its own, so the wait takes a direct child of the layout's #main
  * (app/(app)/layout.tsx) that has the marker and holds the builder's heading. On this page that is the root alone:

@@ -3,7 +3,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 import { CONTACT_EMAIL } from "../lib/business";
 import { sampleDocs } from "../lib/exhbt/sample";
 import { countWords, PROFILE_LIMITS, ProfileDraftSchema } from "../lib/portfolio-profile";
-import { expectHighShadow, waitForStepBuilder } from "./helpers";
+import { expectHighShadow, pickedUp, waitForStepBuilder } from "./helpers";
 
 // The guided portfolio builder at /portfolio (decision 0016): four steps with a live preview and
 // autosave, the "You" fields on the public page, "Suggest an intro" with the stand-in AI, the owner's
@@ -98,7 +98,7 @@ test.describe("Build your portfolio", () => {
     await page.getByRole("button", { name: "Continue to your projects" }).click();
     await page.getByRole("button", { name: `Move ${GP}`, exact: true }).focus();
     await page.keyboard.press("Space");
-    await expect(page.locator("[id^=DndLiveRegion]:not(:empty)")).toContainText(`Picked up ${GP}`);
+    await pickedUp(page, `Picked up ${GP}`);
     await page.keyboard.press("ArrowDown");
     await expect(page.locator("[id^=DndLiveRegion]:not(:empty)")).toContainText("is over position 2");
     await page.keyboard.press("Space");
