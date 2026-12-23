@@ -11,20 +11,16 @@ import { expect, fresh, HOME, openEditor, settle, test, waitReady } from "./port
  * development it shows only where the address asks for it (?names=1), so it isn't in the way of the editor's other tests.
  */
 
-const at = (changed: number, published: number | null = null) => ({
-  updatedAt: new Date(changed).toISOString(),
-  publishedAt: published === null ? null : new Date(published).toISOString(),
-});
+const made = (at: number) => ({ createdAt: new Date(at).toISOString() });
 
 test("only someone with a project from before that day knew the old names, and nobody is told once the note has ended", () => {
-  expect(knewOldNames([at(NAMES_LIVE - 1)], NAMES_LIVE)).toBe(true);
+  expect(knewOldNames([made(NAMES_LIVE - 1)], NAMES_LIVE)).toBe(true);
   // As the database writes a time.
-  expect(knewOldNames([{ updatedAt: "2026-12-10T09:30:00.123456+00:00", publishedAt: null }], NAMES_LIVE)).toBe(true);
-  // Published before, changed since.
-  expect(knewOldNames([at(NAMES_LIVE + 5, NAMES_LIVE - 5)], NAMES_LIVE + 6)).toBe(true);
-  expect(knewOldNames([at(NAMES_LIVE), at(NAMES_LIVE + 1)], NAMES_LIVE + 2)).toBe(false);
+  expect(knewOldNames([{ createdAt: "2026-12-10T09:30:00.123456+00:00" }], NAMES_LIVE)).toBe(true);
+  expect(knewOldNames([made(NAMES_LIVE + 1), made(NAMES_LIVE - 1)], NAMES_LIVE + 2)).toBe(true);
+  expect(knewOldNames([made(NAMES_LIVE), made(NAMES_LIVE + 1)], NAMES_LIVE + 2)).toBe(false);
   expect(knewOldNames([], NAMES_LIVE)).toBe(false);
-  expect(knewOldNames([at(NAMES_LIVE - 1)], NOTE_ENDS)).toBe(false);
+  expect(knewOldNames([made(NAMES_LIVE - 1)], NOTE_ENDS)).toBe(false);
 });
 
 const note = (page: Page) => page.locator("[data-names-note]");
@@ -59,9 +55,13 @@ test("the note is there as the page loads, moves nothing, gives way to the steps
   await expect(page).toHaveTitle(/./);
   expect((await new AxeBuilder({ page }).include("[data-names-note]").analyze()).violations).toEqual([]);
 
+  // Safari keeps a cookie the page wrote for a week, so the server sends the same one for its whole life.
+  const sent = page.waitForResponse("**/api/portfolio/put-away");
   await note(page).getByRole("button", { name: "Close this note" }).click();
   await expect(note(page)).toHaveCount(0);
   await expect(steps(page)).toHaveCount(1);
+  expect((await sent).status()).toBe(204);
+  expect(await (await sent).headerValue("set-cookie")).toMatch(/^exhbt_names_told=(?!someone-else).+Max-Age=7776000.+SameSite=lax/i);
   const cookie = (await context.cookies()).find((c) => c.name === "exhbt_names_told");
   expect(cookie).toMatchObject({ sameSite: "Lax", path: "/" });
   expect(cookie!.value).not.toBe("someone-else");
@@ -69,6 +69,39 @@ test("the note is there as the page loads, moves nothing, gives way to the steps
   await visit(page);
   await expect(note(page)).toHaveCount(0);
   await expect(steps(page)).toHaveCount(1);
+});
+
+test("the browser's Back brings back neither the closed note nor the hidden steps", async ({ page }) => {
+  await openEditor(page, fresh(FULL, "names-back"));
+  await visit(page);
+  // To the account page and back inside the app, which draws the page as it was first loaded.
+  const awayAndBack = async () => {
+    await page.getByRole("banner").getByRole("link", { name: "Account" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
+    await page.goBack();
+    await waitReady(page);
+    await settle(page);
+  };
+  await note(page).getByRole("button", { name: "Close this note" }).click();
+  await expect(steps(page)).toHaveCount(1);
+  await awayAndBack();
+  await expect(note(page)).toHaveCount(0);
+  await steps(page).getByRole("button", { name: "Hide this" }).click();
+  await expect(steps(page)).toHaveCount(0);
+  await awayAndBack();
+  await expect(note(page)).toHaveCount(0);
+  await expect(steps(page)).toHaveCount(0);
+});
+
+test("the server keeps only its two cookies, and only for someone logged in", async ({ page, request }) => {
+  const ask = (by: typeof request, name: string) => by.post("/api/portfolio/put-away", { form: { name } });
+  const stranger = await ask(request, "exhbt_names_told");
+  expect(stranger.status()).toBe(401);
+  expect(stranger.headers()["set-cookie"]).toBeUndefined();
+  await openEditor(page, fresh(FULL, "names-route"));
+  const other = await ask(page.request, "exhbt-portfolio-own");
+  expect(other.status()).toBe(400);
+  expect(other.headers()["set-cookie"]).toBeUndefined();
 });
 
 test("someone whose first project came after the new names has nothing to be told, and a visitor's view never has the note", async ({ page }) => {
