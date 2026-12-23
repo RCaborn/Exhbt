@@ -59,7 +59,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
   });
 
   // Made once. Everything in it reads the newest state, so it never goes out of date.
-  const [{ stage, sees, open, write, again }] = useState(() => {
+  const [{ stage, sees, open, write, cleared }] = useState(() => {
     const store = createStartStore(known);
     const keep = openKeep(cleanStart, known.account?.id ?? null);
     const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -94,6 +94,12 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       // Reading begins again: a tab that was told its copy had gone writes nothing until it does.
       store.replace(openStart({ saved: keep.read(), who: s.who, mine: keep.ours(), buildId: crypto.randomUUID(), now: new Date(), sameVisit: true, inApp: false }));
       show(s, true);
+    };
+    /** The copy went in another tab. Signed in by now, they finished there, so this tab says that still; otherwise it begins again. */
+    const cleared = async () => {
+      const left = store.get().aside === "moved";
+      again();
+      if (left && (await fetch("/api/build/state", { cache: "no-store" }).catch(() => null))?.ok) store.dispatch({ do: "aside", aside: "moved" });
     };
     store.subscribe(() => {
       if (store.shown().look.ready) saving ||= window.setTimeout(write, 200);
@@ -196,6 +202,8 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       takeOver() {
         const s = store.get();
         const saved = keep.takeOver();
+        // The other tab has finished with the answers. The page is asked for afresh, and somebody with a project goes to it.
+        if (!saved) return void stage.restart(false);
         store.replace(openStart({ saved, who: s.who, mine: keep.ours(), buildId: crypto.randomUUID(), now: new Date(), sameVisit: true, inApp: false }));
         show(s, true);
       },
@@ -240,7 +248,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
         void holdsFiles().then((yes) => yes || store.look({ holds: false }));
       }, 1_000);
     };
-    return { stage, sees, open, write, again };
+    return { stage, sees, open, write, cleared };
   });
 
   const { s, look } = useSyncExternalStore(stage.store.subscribe, stage.store.shown, stage.store.shown);
@@ -286,7 +294,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       if (new URLSearchParams(location.search).get("step") !== to) rename(to);
     };
     const hidden = () => document.visibilityState === "hidden" && write();
-    const stop = stage.keep.watch({ moved: () => stage.store.dispatch({ do: "aside", aside: "moved" }), cleared: again, out: () => void stage.restart(true) });
+    const stop = stage.keep.watch({ moved: () => stage.store.dispatch({ do: "aside", aside: "moved" }), cleared: () => void cleared(), out: () => void stage.restart(true) });
     let told = false;
     const offline = () => {
       if (told) return;
@@ -309,7 +317,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       removeEventListener("offline", offline);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [stage, write, again]);
+  }, [stage, write, cleared]);
 
   // ---- a phone's keyboard, and the window ----
 

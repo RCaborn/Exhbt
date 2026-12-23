@@ -11,6 +11,7 @@ import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout 
 import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
 import { claimOnce } from "./claim-once";
+import { storableFetch } from "./storable";
 
 export type RoadmapRecord = {
   id: string;
@@ -692,6 +693,7 @@ export function getStore(): Store {
 export function supabaseAdmin(): SupabaseClient {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false },
+    global: { fetch: storableFetch },
   });
 }
 
@@ -1667,7 +1669,7 @@ function supabaseStore(): Store {
       ) as JobLinkRow | null;
       if (!cur) return false;
       // The row's reasons come along (JobLinkChanges has none), so a pick these changes take out keeps its reason in `ranking`.
-      const next = { ...fromJobLinkRow(cur), ...changes };
+      const next = { ...fromJobLinkRow(cur), ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)) };
       const rows = check(
         await db.from("curated_links").update(jobLinkColumns(next)).eq("id", id).eq("user_id", userId).select("id"),
       ) as { id: string }[];
