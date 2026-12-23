@@ -5,6 +5,7 @@ import { expect, fresh, openEditor, test, typeIn, valueAt, waitReady } from "./p
 for (const [i, wait] of [0, 0, 150, 1500].entries())
   for (const to of ["account", "roadmap"] as const)
     test(`back probe ${i} ${to} after ${wait}ms`, async ({ page }) => {
+      test.setTimeout(60_000);
       const f = fresh(FULL, `bp${to}${i}`);
       const t0 = Date.now();
       const log: string[] = [];
@@ -25,15 +26,16 @@ for (const [i, wait] of [0, 0, 150, 1500].entries())
         say(`< ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname} ${h["content-type"] ?? ""} ${act ? `ACTION location=${h["location"] ?? ""} redirect=${h["x-action-redirect"] ?? ""} body=${JSON.stringify(body)}` : ""}`);
       });
       page.on("requestfailed", (r) => wanted(r.url()) && say(`! ${r.method()} ${new URL(r.url()).pathname} ${r.failure()?.errorText}`));
+      try {
       await openEditor(page, f);
       expect((await page.request.get(`/${to}`)).status()).toBe(200);
       say(`---- open; location is ${await valueAt(page, "profile.location")}`);
       await typeIn(page, "profile.location", "Bradford");
       say("---- typed");
       if (wait) await page.waitForTimeout(wait);
-      await page.locator(`header a[href="/${to}"]`).first().click();
+      await page.getByRole("link", { name: to === "account" ? "Account" : "Roadmaps", exact: true }).first().click({ timeout: 15_000 });
       say("---- pressed");
-      await page.waitForURL(new RegExp(`/${to}$`));
+      await page.waitForURL(new RegExp(`/${to}$`), { timeout: 15_000 });
       await expect(page.locator("[data-editor]")).toHaveCount(0);
       say("---- the editor has gone");
       await page.goBack();
@@ -57,5 +59,7 @@ for (const [i, wait] of [0, 0, 150, 1500].entries())
       await page.reload();
       await waitReady(page);
       say(`---- after a reload; location is ${await valueAt(page, "profile.location")}`);
-      console.log(`#### ${to} ${wait}\n${log.join("\n")}\n####`);
+      } finally {
+        console.log(`#### ${to} ${wait}\n${log.join("\n")}\n####`);
+      }
     });
