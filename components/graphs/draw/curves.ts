@@ -4,7 +4,7 @@ import { logTicks, median, nice, scale, ticks } from "./scale";
 import type { Graph, Scene, Shade } from "./scene";
 import { number, reads, unit, wrap } from "./text";
 
-const short = (s: string) => s.replace(/,.*$/, "");
+const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 
 /**
  * `spreads`: how two or three sets of values are spread, on one scale. Each set's rows are counted
@@ -99,6 +99,9 @@ export function spreads(s: Scene, g: Graph) {
     ends = pair.map((f) => f?.value),
     told = ends.length > 1 && ends.every((v) => v !== undefined) && mark!.kind !== "median";
   if (told) {
+    const k95 = mark!.kind === "p95" || pair[0]!.kind === "p95",
+      avg = pair[0]!.kind === "mean";
+    if (k95 || avg) s.said.push(k95 ? "95% are under the black lines" : "The black lines are averages");
     const a = x(ends[0]!),
       b = x(ends[last]!),
       yy = top + high * 0.3,

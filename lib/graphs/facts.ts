@@ -2,18 +2,25 @@ import { many } from "./reader";
 import type { Fact, FactKind } from "./recipe";
 import type { Work } from "./derive";
 import { has, numeric, sayCol, type Col, type Table } from "./table";
-import { figures, fitLine, plainNumber, quantile, rankLink, round, sensibleDp, stats, unitFactor, withUnit, dayText, type Stats } from "./num";
-import { isAim, type Said, type Sentence } from "./text";
+import { figures, fitLine, plainName, plainNumber, quantile, rankLink, round, sensibleDp, stats, unitFactor, withUnit, dayText, type Stats } from "./num";
+import { isSmall, keyOf, keySaid, rowKey, runCol } from "./small";
+import { oneOf } from "@/components/graphs/draw/text";
+import { heard, isAim, isAimOf, type Said, type Sentence } from "./text";
 
 /** Every number code works out, each tied to its columns and its slice, and to the stated number it agrees with. */
 export type Cond = { col: string; op: "=" | "!=" | "<" | "<=" | ">" | ">="; value: string };
-export type F = Fact & {
+export type F = Omit<Fact, "parts" | "against"> & {
   conds: Cond[];
   unit?: string;
   n: number;
+  /** Runs from the first row to the last, or from the least to the most. */ ends?: boolean;
   /** For a comparison: the two facts it is of, and the group column that tells them apart. */
   parts?: [F, F];
   over?: string;
+  /** For `past`: the fact that is measured, and the stated level it is measured from. */
+  stands?: F;
+  level?: Said;
+  /** A fall said without its minus sign, beside a word for falling: the fact it is the size of. */ sizeOf?: F;
   /** The difference is no bigger than the scatter would give by luck about one time in twenty. */
   unclear?: boolean;
   /** Stated numbers it agrees with, and how sure that is, 0 to 1. */
@@ -29,14 +36,32 @@ export const whereOf = (c: Cond[]) => c.map((x) => `${x.col} ${x.op} ${x.value}`
 const MAX = 4000;
 export function factsOf(w: Work, said: Said[]): F[] {
   const out: F[] = [];
-  for (const t of w.tables) out.push(...tableFacts(t, w, said).slice(0, MAX));
+  for (const t of w.tables) {
+    const fs = tableFacts(t, w, said);
+    if (fs.length <= MAX) {
+      out.push(...fs);
+      continue;
+    }
+    // Too many to keep: first those on the write-up's own cuts, then those about one group, then the rest.
+    const cuts = w.cuts.get(t.id) ?? [],
+      rank = (f: F) => (cuts.some((c) => f.cols[0] === c.y && f.conds.some((q) => q.col === c.x)) ? 0 : 1 + f.conds.length);
+    const kept = new Set(
+      fs
+        .map((f, i) => ({ f, i, r: rank(f) }))
+        .sort((a, b) => a.r - b.r || a.i - b.i)
+        .slice(0, MAX)
+        .map((q) => q.f),
+    );
+    out.push(...fs.filter((f) => kept.has(f)));
+  }
   // Tables printed in the write-up only repeat what the write-up says; the files behind it count for more.
   match(out, said, w);
   return out;
 }
 
 function tableFacts(t: Table, w: Work, said: Said[]): F[] {
-  const out: F[] = [],
+  const aims = said.filter((q) => isAim(q)).sort((a, b) => b.weight - a.weight),
+    out: F[] = [],
     keep = (i: number) => t.keep[i] === 1,
     all: number[] = [];
   for (let i = 0; i < t.n; i++) if (keep(i)) all.push(i);
@@ -77,8 +102,10 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
     c.length
       ? `, ${c.map((x) => (x.op === "=" ? (/^[\d.]+%?$|^(yes|no)$/i.test(x.value) ? `${sayCol(t, x.col)} ${x.value}` : x.value) : x.op === "!=" ? `without ${sayCol(t, x.col)} ${x.value}` : `${sayCol(t, x.col)} ${x.op} ${x.value}`)).join(", ")}`
       : "";
-  add("rows", [], [], all.length, 0, undefined, all.length, `${many(t.rowName)} in the table`);
+  if (!t.turned) add("rows", [], [], all.length, 0, undefined, all.length, `${many(t.rowName)} in the table`);
 
+  if (t.turnedInto) return out;
+  if (t.turned) return turnedFacts();
   const measures = t.cols.filter((c) => c.type === "number" && c.num),
     groups = t.cols.filter((c) => c.type === "group" && c.levels!.length >= 2);
   const slices: { conds: Cond[]; idx: number[]; gs: Col[]; ks: number[] }[] = [{ conds: [], idx: all, gs: [], ks: [] }];
@@ -97,6 +124,9 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
       if (
         g === h ||
         (h.tests && g.tests) ||
+        g.from === h.name ||
+        h.from === g.name ||
+        (g.from && g.from === h.from) ||
         (g.spans && h.spans && g.spans.on === h.spans.on) ||
         g.levels!.length * h.levels!.length > 24 ||
         all.length / (g.levels!.length * h.levels!.length) < 2 ||
@@ -176,6 +206,43 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
           );
     }
 
+  rowFacts();
+
+  /* How far a mean, a smallest or a single value stands from a level the write-up names: "clears the design strength by 5.2". */
+  const bares = new Map<string, Said | undefined>(),
+    bare = (c: string) => {
+      if (!bares.has(c))
+        bares.set(
+          c,
+          said.find((a) => isAimOf(a, plainName(c))),
+        );
+      return bares.get(c);
+    };
+  if (said.length)
+    for (const f of out.slice()) {
+      if (!["mean", "min", "max", "value"].includes(f.kind) || (!f.unit && f.kind !== "value") || f.cols[0]!.includes(" minus ")) continue;
+      const level = f.unit ? aims.find((a) => a.unit && unitFactor(a.unit, f.unit) === 1 && !f.meets.some((h) => h.s === a)) : bare(f.cols[0]!);
+      if (!level) continue;
+      const own = exactly.get(f) ?? f.value,
+        d = own - level.value,
+        dp = Math.max(dpIn(f.text), level.dp),
+        hit = said.find(
+          (q) =>
+            q !== level &&
+            q.unit === f.unit &&
+            q.figs >= 1 &&
+            q.value !== 0 &&
+            Math.abs(round(Math.abs(d), q.dp) - Math.abs(q.value)) < 1e-9 &&
+            q.where.some((w2) => AWAY.test(w2.low)),
+        );
+      if (f.kind !== "mean" && f.kind !== "value" && !hit) continue;
+      add("past", f.cols, f.conds, d, dp, f.unit, f.n, `${f.words} ${d < 0 ? "below" : "above"} ${withUnit(level.text, f.unit)}`, {
+        stands: f,
+        level,
+        pull: 0.1,
+      });
+    }
+
   /* One level against another: the first against each, and each against the one before. */
   const compare = (
     g: Col,
@@ -186,8 +253,9 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
   ) => {
     const n = g.levels!.length,
       two = n === 2;
+    // Up to six groups, every two of them: the write-up may compare any.
     for (let j = 1; j < n; j++)
-      for (const i of new Set([0, j - 1])) {
+      for (const i of n < 7 && !outer.length ? Array.from({ length: j }, (_, k) => k) : new Set([0, j - 1])) {
         const a = get(i),
           b = get(j);
         if (!a || !b) continue;
@@ -249,7 +317,9 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
           sl.conds.length > 1 ||
           sl.gs.some((q) => q.tests && g.tests) ||
           (!!g.tests && g.tests.on === sl.gs[0]?.name) ||
-          sl.gs[0]?.tests?.on === g.name
+          sl.gs[0]?.tests?.on === g.name ||
+          sl.gs[0]?.from === g.name ||
+          (g.from && sl.gs[0]?.name === g.from)
         )
           continue;
         const idx = sl.idx.filter((i) => g.lv![i]! >= 0),
@@ -340,13 +410,33 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
           (s) => s.conds.length <= 1 && !s.gs.includes(x) && s.gs.every((g) => g.levels!.length <= 4 && !g.tests && g.spans?.on !== x.name),
         )) {
           const idx = sl.idx.filter((i) => has(x, i) && has(y, i));
-          if (idx.length < 8 || idx.length > 50_000) continue;
+          if (idx.length > 50_000) continue;
+          // Under eight points a line is worth drawing only where the write-up gives its gradient or its r.
+          if (idx.length < 8 || (idx.length < 10 && isSmall(t))) {
+            if (idx.length < 4 || sl.conds.length || !lineSaid(idx, x, y)) continue;
+            lineFacts(idx, x, y, [], [y.name, x.name], true);
+            continue;
+          }
           lineFacts(idx, x, y, sl.conds, [y.name, x.name, ...sl.gs.map((g) => g.name)]);
           if (!sl.conds.length && idx.length <= 60) apart(idx, x, y);
         }
         steps(x, y);
       }
-  function lineFacts(idx: number[], x: Col, y: Col, conds: Cond[], cols: string[]) {
+  function lineSaid(idx: number[], x: Col, y: Col): boolean {
+    const l = fitLine(
+      idx.map((i) => x.num![i]!),
+      idx.map((i) => y.num![i]!),
+    );
+    if (!l) return false;
+    const like = (v: number, re: RegExp) =>
+      said.some((q) => q.figs >= 1 && Math.abs(Math.abs(v) - Math.abs(q.value)) <= 0.5 * 10 ** -q.dp + 1e-9 && q.where.some((w2) => re.test(w2.low)));
+    return (
+      [1, 10, 100, 1000].some((k) => l.slope * k !== 0 && like(l.slope * k, /gradient|slope|\bper\b|every|for each|each extra|extra/)) ||
+      (Math.abs(l.r) < 0.9995 && like(l.r, /\br\s*=|correlation|pearson/)) ||
+      like(l.r ** 2, /\br\s?[²2]\b|r squared/)
+    );
+  }
+  function lineFacts(idx: number[], x: Col, y: Col, conds: Cond[], cols: string[], told = false) {
     const X = idx.map((i) => x.num![i]!),
       Y = idx.map((i) => y.num![i]!),
       l = fitLine(X, Y);
@@ -361,7 +451,7 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
       pull,
       unclear,
     });
-    if (idx.length < 10) return;
+    if (idx.length < 10 && !told) return;
     const span = Math.max(...some(X)) - Math.min(...some(X)),
       nice = 10 ** Math.floor(Math.log10(span / 4));
     const steps = [...new Set([1, 10, 100, 1000, nice])].filter((s) => s <= span * 0.7),
@@ -384,7 +474,7 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
       stated ? stated.dp : Math.max(sensibleDp(v, y.dp + 1), Math.min(y.dp, 2)),
       y.unit,
       idx.length,
-      `${ny} for each ${step === 1 ? "" : `${step} `}${x.unit ?? "step"}${x.unit ? ` of ${nx}` : ` in ${nx}`}${say(conds)}`,
+      `${ny} for each ${step === 1 ? "" : `${step} `}${x.unit ? `${x.unit} of ${nx}` : step === 1 && oneOf(x.name) ? oneOf(x.name) : `${step === 1 ? "1 " : ""}more ${nx}`}${say(conds)}`,
       { step, pull, unclear },
     );
     if (stated?.pm) f.pm = stated.pm;
@@ -429,6 +519,111 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
       `${sayCol(t, y.name)} at ${label ?? `${sayCol(t, on.name)} ${val}`}, the row far from the line`,
       { pull: 0.5 },
     );
+  }
+  /** What one row of a small table holds, and how two of them differ: the ends of the run or of the order, and any two whose gap the write-up states. */
+  function rowFacts() {
+    const key = rowKey(t);
+    if (!key) return;
+    const run = key === runCol(t);
+    for (const m of t.cols.filter((c) => c !== key && numeric(c) && c.num)) {
+      const is = all.filter((i) => has(m, i)),
+        nm = sayCol(t, m.name),
+        at = (i: number): Cond => ({ col: key.name, op: "=", value: keyOf(key, i) });
+      const f = new Map(
+        is.map((i) => [
+          i,
+          add(
+            "value",
+            [m.name, key.name],
+            [at(i)],
+            m.num![i]!,
+            m.dp,
+            m.unit,
+            1,
+            `${nm}, ${keySaid(t, key, i)}`,
+            t.summary && !m.unit ? { of: t.summary.of } : {},
+          ),
+        ]),
+      );
+      if (is.length < 2) continue;
+      const o = is.slice().sort((a, b) => (run ? key.num![a]! - key.num![b]! : m.num![a]! - m.num![b]!)),
+        ends = new Set([`${o[0]}|${o[o.length - 1]}`, ...(run ? [] : [`${o[o.length - 2]}|${o[o.length - 1]}`])]);
+      for (let j = 1; j < o.length; j++) for (let k = 0; k < j; k++) between(f.get(o[k]!)!, f.get(o[j]!)!, m, key.name, ends.has(`${o[k]}|${o[j]}`));
+    }
+  }
+  /** Two values against each other. Kept when it runs from end to end, or when the write-up gives the number. */
+  function between(a: F, b: F, m: Col, over: string, end: boolean) {
+    // From the values as they are, not as they print: a difference of two rounded averages can be a tenth out.
+    const A = exactly.get(a) ?? a.value,
+      B = exactly.get(b) ?? b.value,
+      d = B - A,
+      hit = (v: number, u?: string, ratio = false) =>
+        said.some(
+          (s) =>
+            s.figs > 0 &&
+            s.value !== 0 &&
+            (ratio ? s.unit === "x" || /\btimes|twice|double|half/.test(s.where[0]!.low) : s.unit === u || (!s.unit && !u)) &&
+            s.where.some((q) => q.under !== "table") &&
+            Math.abs(round(Math.abs(v), s.dp) - Math.abs(s.value)) < 1e-9,
+        );
+    const what = `${b.words} against ${a.words.split(", ").slice(1).join(", ")}`,
+      more: Partial<F> = { parts: [a, b], over, ends: end && (over === t.turned?.when || (!t.turned && over === runCol(t)?.name)), pull: end ? 0.3 : 0 },
+      unit = m.unit === "%" ? "points" : m.unit;
+    if (end || hit(d, unit)) add("diff", [...a.cols], [], d, m.dp, unit, 2, `difference: ${what}`, more);
+    if (A > 0 && B > 0 && !m.name.includes(" minus ")) {
+      const r = Math.max(A / B, B / A),
+        p = (100 * d) / A;
+      if (r >= 1.5 && (end || hit(r, "x", true))) add("ratio", [...a.cols], [], r, 1, undefined, 2, `times ${d > 0 ? "larger" : "smaller"}: ${what}`, more);
+      if (m.unit !== "%" && m.unit !== "points" && hit(p, "%")) add("percent", [...a.cols], [], p, 1, "%", 2, `percentage change: ${what}`, more);
+    }
+  }
+  /** A wide table turned round: every cell, each thing from its first to its last, who is ahead at the end, and the average at each stage. */
+  function turnedFacts(): F[] {
+    const c = (n: string) => t.cols.find((q) => q.name === n)!,
+      T = c(t.turned!.thing),
+      W = c(t.turned!.when),
+      V = c(t.turned!.value),
+      nm = plainName(V.name),
+      eqn = (q: Col, i: number): Cond => ({ col: q.name, op: "=", value: keyOf(q, i) }),
+      cell = new Map<string, F>(),
+      lvs = T.levels!,
+      stops = [...new Set(all.map((i) => W.num![i]!))].sort((a, b) => a - b),
+      idx = (k: number, w2: number) => all.find((i) => T.lv![i] === k && W.num![i] === w2);
+    if (all.length > 400) return out;
+    lvs.forEach((l, k) =>
+      stops.forEach((w2) => {
+        const i = idx(k, w2);
+        if (i !== undefined)
+          cell.set(`${k}|${w2}`, add("value", [V.name, T.name, W.name], [eqn(T, i), eqn(W, i)], V.num![i]!, V.dp, V.unit, 1, `${nm}, ${l}, ${W.raw[i]}`));
+      }),
+    );
+    const last = stops[stops.length - 1]!,
+      ranked = (w2: number) =>
+        lvs
+          .map((_, k) => cell.get(`${k}|${w2}`))
+          .filter((f): f is F => !!f)
+          .sort((a, b) => b.value - a.value);
+    lvs.forEach((_, k) => {
+      const own = stops.map((w2) => cell.get(`${k}|${w2}`)).filter((f): f is F => !!f);
+      for (let j = 1; j < own.length; j++) for (let i = 0; i < j; i++) between(own[i]!, own[j]!, V, W.name, i === 0 && j === own.length - 1);
+    });
+    if (lvs.length <= 12)
+      for (const w2 of stops) {
+        const r = ranked(w2);
+        for (let j = 1; j < r.length; j++) for (let i = 0; i < j; i++) between(r[j]!, r[i]!, V, T.name, w2 === last && i === 0 && j === 1);
+      }
+    if (lvs.length >= 3) {
+      const ms = stops
+        .map((w2) => {
+          const v = lvs.map((_, k) => cell.get(`${k}|${w2}`)?.value).filter((x): x is number => x !== undefined),
+            i = all.find((q) => W.num![q] === w2)!;
+          const m = v.reduce((a, b) => a + b, 0) / v.length;
+          return v.length >= 3 ? add("mean", [V.name, W.name], [eqn(W, i)], m, Math.max(1, V.dp), V.unit, v.length, `mean ${nm}, ${W.raw[i]}`) : null;
+        })
+        .filter((f): f is F => !!f);
+      if (ms.length > 1) between(ms[0]!, ms[ms.length - 1]!, { ...V, dp: Math.max(1, V.dp) }, W.name, true);
+    }
+    return out;
   }
   /** Readings taken several at a time along a line: the mean at each stop and the biggest step between neighbours. */
   function steps(x: Col, y: Col) {
@@ -530,6 +725,9 @@ function tableFacts(t: Table, w: Work, said: Said[]): F[] {
   }
   return out;
 }
+const dpIn = (t: string) => /\.(\d+)/.exec(t)?.[1]!.length ?? 0;
+/** The words that put a number between a value and a level. */
+const AWAY = /\b(clear\w*|over|above|under|below|short|past|beyond|beat\w*|exceed\w*|miss\w*|off|away|out|from|margin|headroom|spare|to spare)\b/;
 const dpOf = (v: number, own: number) => (Number.isInteger(round(v, own)) && own === 0 ? (round(v, 1) !== Math.round(v) ? 1 : 0) : own);
 function* some(v: number[]) {
   for (const x of v) yield x;
@@ -538,6 +736,8 @@ function* some(v: number[]) {
 /* ---------------- facts against the write-up ---------------- */
 
 const KIND: Partial<Record<FactKind, RegExp>> = {
+  past: AWAY,
+  value: /./,
   mean: /\b(mean|means|average|averages|averaged)\b/,
   median: /\b(median|medians|typical|p50)\b/,
   p95: /\b(p95|95th percentile)\b/,
@@ -551,7 +751,7 @@ const KIND: Partial<Record<FactKind, RegExp>> = {
   min: /\b(lowest|smallest|least|narrowest|slowest|from|only|weakest)\b/,
   max: /\b(highest|largest|biggest|most|widest|best|longest|to|up to)\b/,
   count: /\bof\b|\bout of\b|\bnone\b/,
-  share: /%|per cent|share|went from|compliance/,
+  share: /%|per cent|share|went from/,
 };
 const RIVAL: Partial<Record<FactKind, RegExp>> = {
   mean: /\b(median|p95|percentile|p50)\b/,
@@ -566,6 +766,37 @@ const stems = (s: string) =>
     .filter((q) => q.length > 2 && !STOP.has(q))
     .map((q) => (/^\d/.test(q) ? q : q.slice(0, 5)));
 
+/** Whether a sentence names a row: its name's own words, its number, or its year. */
+function rowSeen(v: string, low: string): boolean {
+  if (/^\d{4}-\d\d-\d\d$/.test(v)) {
+    const d = dayText(Date.parse(v) / 864e5, "day").toLowerCase();
+    return low.includes(d) || (/-01-01$/.test(v) && low.includes(v.slice(0, 4))) || (/-01$/.test(v) && low.includes(d.replace(/^\d+ /, "")));
+  }
+  if (/^-?[\d.]+$/.test(v)) return new RegExp(`(?<![\\d.])${v.replace(".", "\\.")}(?![\\d]|\\.\\d)`).test(low);
+  // "In autumn" is said of the term headed "Autumn 2023".
+  const term = /^(spring|summer|autumn|winter)\b.*\d$/i.exec(v);
+  if (term) return low.includes(term[1]!.toLowerCase());
+  const z = stems(v);
+  return z.length ? z.every((q) => low.includes(q)) : low.includes(v.toLowerCase());
+}
+/** "23.1 minutes" against a column headed "Minutes" or "Hours to answer", which carries its unit as its name. */
+const SPELT: Record<string, RegExp> = {
+  minutes: /^min(?:ute)?s?\b/i,
+  hours: /^h(?:ou)?rs?\b/i,
+  seconds: /^sec(?:ond)?s?\b/i,
+  metres: /^metres?\b/i,
+  pounds: /^pounds\b/i,
+  min: /^min(?:ute)?s?\b/i,
+  h: /^h(?:ou)?rs?\b/i,
+  s: /^sec(?:ond)?s?\b/i,
+  day: /^days?\b/i,
+  days: /^days?\b/i,
+  m: /^metres?\b/i,
+  km: /^k(?:ilo)?m(?:etre)?s?\b/i,
+  kg: /^k(?:ilo)?g(?:ram)?s?\b/i,
+  "£": /^pounds\b/i,
+};
+const headed = (f: F, u: string) => ["value", "mean", "median", "min", "max", "p95", "diff", "change"].includes(f.kind) && !!SPELT[u]?.test(f.cols[0] ?? "");
 function match(fs: F[], said: Said[], w: Work) {
   const byId = new Map(w.tables.map((t) => [t.id, t])),
     nameStems = new Map<string, string[]>(),
@@ -581,30 +812,50 @@ function match(fs: F[], said: Said[], w: Work) {
       base = s.of ? 0.9 : figs <= 0 ? 0 : figs === 1 ? 0.1 : figs === 2 ? (s.value < 0 || s.pm !== undefined ? 0.65 : 0.4) : figs === 3 ? 0.8 : 1,
       tol = 0.5 * 10 ** -s.dp + 1e-9;
     if (!base) continue;
-    const texts = s.where.slice(0, 6).map((q) => `${q.low} `);
+    const texts = s.where.slice(0, 6).map(heard);
     for (const f of fs) {
-      if (f.kind === "rows" || (doc.has(f.table) && !(f.kind === "count" || f.kind === "share"))) continue;
+      if (
+        f.kind === "rows" ||
+        (doc.has(f.table) &&
+          !(
+            f.kind === "count" ||
+            f.kind === "share" ||
+            ((f.kind === "value" || f.parts?.[0].kind === "value" || f.stands?.kind === "value") && s.where.some((q) => q.under !== "table"))
+          ))
+      )
+        continue;
       const signed =
         f.kind === "diff" ||
         f.kind === "percent" ||
         f.kind === "slope" ||
         f.kind === "link" ||
         f.kind === "change" ||
+        f.kind === "past" ||
         (!!f.unit && f.value < 0) ||
         / minus | change$/.test(f.cols[0] ?? "");
-      let k = 1;
+      let k = 1,
+        su = s.unit;
+      // A gradient written with both its units, "0.35 s²/cm". The lower one may be another size of the column's
+      // (metres where the sheet has centimetres and ten swings at a time), so three figures that agree are enough.
+      if (f.kind === "slope" && su?.includes("/") && f.unit !== su) {
+        const cut = su.lastIndexOf("/"),
+          xu = byId.get(f.table)?.cols.find((c) => c.name === f.cols[1])?.unit,
+          k2 = xu ? unitFactor(su.slice(cut + 1), xu) : null;
+        if (k2 === null || (s.figs < 3 && Math.abs(k2 / (f.step ?? 1) - 1) > 1e-9)) continue;
+        su = su.slice(0, cut);
+      }
       if (f.kind === "count" || f.kind === "tail") {
         if (s.unit || f.value !== s.value || (s.of !== undefined && s.of !== f.of)) continue;
-      } else if (s.of) continue;
-      else if (f.unit && s.unit && f.unit !== s.unit) {
-        if ((f.unit === "points" && s.unit === "%") || (f.unit === "%" && s.unit === "points" && f.kind !== "percent")) k = 1;
+      } else if (s.of && !(f.kind === "value" && f.of === s.of)) continue;
+      else if (f.unit && su && f.unit !== su) {
+        if ((f.unit === "points" && su === "%") || (f.unit === "%" && su === "points" && f.kind !== "percent")) k = 1;
         else {
-          const u = unitFactor(s.unit, f.unit);
+          const u = unitFactor(su, f.unit);
           if (u === null) continue;
           k = u;
         }
-      } else if (s.unit && !f.unit && s.unit !== "x") continue;
-      else if (f.kind === "percent" && s.unit !== "%") continue;
+      } else if (su && !f.unit && su !== "x" && !headed(f, su)) continue;
+      else if (f.kind === "percent" && su !== "%") continue;
       const v = f.value / k; // in the units the sentence uses
       const own = (exactly.get(f) ?? f.value) / k;
       if (
@@ -612,7 +863,8 @@ function match(fs: F[], said: Said[], w: Work) {
         Math.abs((signed ? Math.abs(v) : v) - (signed ? Math.abs(s.value) : s.value)) > tol
       )
         continue;
-      let q = 0;
+      let q = 0,
+        named = false;
       for (const [n, low] of texts.entries()) {
         const kw = KIND[f.kind]?.test(low),
           rival = RIVAL[f.kind]?.test(low) && !kw;
@@ -621,7 +873,7 @@ function match(fs: F[], said: Said[], w: Work) {
         const nm = col.flatMap(stemsOf);
         x *= nm.some((z) => low.includes(z)) || (f.unit && s.unit && f.unit !== "%" && f.unit !== "points") ? 1 : 0.62;
         for (const c of f.conds) {
-          const z = stemsOf(c.value);
+          const z = /^\d{4}-\d\d-\d\d$/.test(c.value) && c.op === "=" ? [c.value.slice(0, 4)] : stemsOf(c.value);
           if (/^[\d.]+%?$/.test(c.value) && c.op === "=") {
             x *= new RegExp(`(?<![\\d.])${c.value.replace(".", "\\.").replace("%", "")}(?![\\d.]*\\d)`).test(low) ? 0.98 : 0.45;
             continue;
@@ -629,6 +881,20 @@ function match(fs: F[], said: Said[], w: Work) {
           x *= !z.length || z.some((y) => low.includes(y)) || (c.op !== "=" && c.op !== "!=") || (c.op === "!=" && low.includes("without")) ? 0.97 : 0.6;
         }
         if (f.parts) x *= 0.97;
+        // Two rows against each other, in a sentence that names neither or only one of them, agree by luck more often than not.
+        if (f.parts?.[0].kind === "value") {
+          const seen = f.parts.map((p) => p.conds.some((c) => rowSeen(c.value, low)));
+          x *=
+            (w.pairs.get(f.table)?.length && !f.cols[0]!.includes(" minus ") && f.kind === "diff" ? 0.55 : 1) *
+            (seen[0] && seen[1] ? 1 : seen[0] || seen[1] ? 0.72 : 0.4);
+        }
+        if (f.kind === "value") {
+          const by = f.conds.every((c) => rowSeen(c.value, low));
+          named ||= by;
+          if (by) x *= 1 - (0.04 * Math.max(0, low.indexOf(s.text.toLowerCase()))) / low.length - 0.06;
+        }
+        // "23 dB over the 45 dB limit" is about the limit, whatever else happens to be 23 apart.
+        if (f.kind === "past" && f.level && low.includes(f.level.text.toLowerCase())) x *= 1.12;
         // "The difference in differences" is about each place's change; a column called "… before" is about the start.
         if (/ change$/.test(f.cols[0] ?? "")) x *= /change|difference|rose|fell|went|rise|up\b/.test(low) ? 1.1 : 0.8;
         else if (/ (before|after)$/.test(f.cols[0] ?? "")) x *= low.includes(f.cols[0]!.split(" ").pop()!) ? 1 : 0.7;
@@ -639,15 +905,46 @@ function match(fs: F[], said: Said[], w: Work) {
       q *=
         (f.cols[0]?.includes(" minus ") && figs === 2 && s.where.some((w) => /\b(by|difference|more|less|gain\w*|\w+er)\b/.test(w.low))
           ? Math.max(base, 0.7)
-          : base) *
+          : named
+            ? Math.max(base, 0.75)
+            : base) *
         (signed && s.value !== 0 && Math.sign(f.value) !== Math.sign(s.value) && s.value < 0 ? 0.6 : 1) *
         (byId.get(f.table)?.made ? 0.97 : 1);
       if (q >= 0.16) f.meets.push({ s, q });
     }
   }
+  // A cut found from the numbers themselves has already shown that they belong together, and which answers they are about.
+  for (const [id, list] of w.cuts)
+    for (const c of list) {
+      const t = byId.get(id)!,
+        y = t.cols.find((q) => q.name === c.y)!;
+      for (const f of fs)
+        if (
+          f.table === id &&
+          f.cols[0] === c.y &&
+          !f.parts &&
+          (c.share
+            ? (f.kind === "share" || f.kind === "count") &&
+              f.conds.length === 2 &&
+              f.conds.some((q) => q.col === c.y && q.value === (y.tests?.on === c.y ? y.tests.is : "yes"))
+            : f.kind === "mean" && f.conds.length === 1) &&
+          f.conds.some((q) => q.col === c.x && q.op === "=")
+        )
+          for (const s of c.meets) {
+            const own = exactly.get(f) ?? f.value,
+              hit = s.of ? f.kind === "count" && f.of === s.of && f.value === s.value : f.kind !== "count" && Math.abs(round(own, s.dp) - s.value) < 1e-9;
+            if (!hit) continue;
+            const had = f.meets.find((h) => h.s === s);
+            if (had) had.q = Math.max(had.q, 0.85);
+            else f.meets.push({ s, q: 0.85 });
+          }
+    }
   // Only the facts that fit a stated number best keep it: with thousands of facts, some match by luck.
   const best = new Map<Said, number>();
-  for (const f of fs) for (const m of f.meets) best.set(m.s, Math.max(best.get(m.s) ?? 0, m.q));
+  for (const f of fs) if (!doc.has(f.table)) for (const m of f.meets) best.set(m.s, Math.max(best.get(m.s) ?? 0, m.q));
+  // A table in the write-up speaks only for numbers no file gives back.
+  for (const f of fs) if (doc.has(f.table) && ["value", "past", "diff", "ratio", "percent"].includes(f.kind)) f.meets = f.meets.filter((h) => !best.has(h.s));
+  for (const f of fs) if (doc.has(f.table)) for (const m of f.meets) best.set(m.s, Math.max(best.get(m.s) ?? 0, m.q));
   for (const f of fs) {
     f.meets = f.meets.filter((m) => m.q >= best.get(m.s)! * 0.8).sort((a, b) => b.s.weight * b.q - a.s.weight * a.q);
     // It prints as the write-up prints it: 2.8, where the file gives 2.83.
@@ -673,6 +970,8 @@ function match(fs: F[], said: Said[], w: Work) {
 const exactly = new WeakMap<F, number>();
 /** How much of what the write-up says this fact carries. A comparison also carries some of what it compares. */
 export const creditOf = (f: F): number =>
-  f.meets.reduce((a, m, i) => a + m.s.weight * m.q * (i ? 0.3 : 1), 0) + (f.parts ? 0.3 * (creditOf(f.parts[0]) + creditOf(f.parts[1])) : 0);
+  f.meets.reduce((a, m, i) => a + m.s.weight * m.q * (i ? 0.3 : 1), 0) +
+  (f.parts ? (f.ends && f.kind === "diff" && f.parts.every((p) => p.meets.length) ? 0.62 : 0.3) * (creditOf(f.parts[0]) + creditOf(f.parts[1])) : 0) +
+  (f.stands ? 0.3 * creditOf(f.stands) : 0);
 export { figures };
 export type { Sentence };

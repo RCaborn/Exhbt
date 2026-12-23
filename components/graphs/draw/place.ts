@@ -12,7 +12,9 @@ export type Held = Box & { kind: Kind };
 
 export const hit = (a: Box, b: Box, pad = 0) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
 
-function cuts(x1: number, y1: number, x2: number, y2: number, b: Box): boolean {
+/** Whether a line from one point to another passes through a box. The first line settles most of them, and most of a slow drawing's time was spent here. */
+export function cuts(x1: number, y1: number, x2: number, y2: number, b: Box): boolean {
+  if (Math.max(x1, x2) < b.x || Math.min(x1, x2) > b.x + b.w || Math.max(y1, y2) < b.y || Math.min(y1, y2) > b.y + b.h) return false;
   let t0 = 0,
     t1 = 1;
   for (const [p, q] of [

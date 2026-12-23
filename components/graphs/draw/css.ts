@@ -9,6 +9,10 @@ const v = (name: string) => {
 /**
  * Every colour, face, corner, line width and line end the graph has. All of them are the theme's
  * variables, so a look changes a graph by setting them and the drawing never knows.
+ *
+ * The readout and the handle are glass, by the site's one recipe (decision 0043): the same blur, -webkit- first or
+ * the build drops the plain one, only where the browser has it, and solid for less transparency, more contrast and
+ * forced colours. On paper they aren't there.
  */
 export const GRAPH_CSS = `
 .gx-figure{position:relative;margin:0;color:${v("--g-ink")};font-family:${v("--g-font")}}
@@ -49,6 +53,7 @@ export const GRAPH_CSS = `
 .gx-guide-back{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-line")}*2.6)}
 .gx-dots{stroke-dasharray:1 4.5;stroke-linecap:round;stroke-width:${v("--g-line")}}
 .gx-run{stroke:var(--c);stroke-width:calc(${v("--g-line")}*1.15)}
+.gx-span{stroke-width:calc(${v("--g-line")}*2.4);stroke-linecap:butt}
 .gx-level-back{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-line")}*2);opacity:.8}
 .gx-level{stroke-width:calc(${v("--g-line")}*1.25)}
 .gx-mean,.gx-mid{stroke-width:calc(${v("--g-line")}*1.2);stroke-linecap:butt}
@@ -71,7 +76,8 @@ export const GRAPH_CSS = `
 .gx-tip[data-on]{opacity:1;visibility:visible}
 .gx-tip b{display:block;font-family:${v("--g-font-figures")};font-weight:600;font-size:20px;line-height:1.16;letter-spacing:-.02em}
 .gx-tip span{display:flex;align-items:center;gap:7px}.gx-tip i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
-@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.gx-tip,.gx-grip{background:${v("--g-tip")};-webkit-backdrop-filter:blur(10px) saturate(1.7);backdrop-filter:blur(10px) saturate(1.7)}}
+.gx-grip{background:${v("--g-ground")}}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.gx-tip,.gx-grip{background:${v("--g-tip")};-webkit-backdrop-filter:blur(9px) saturate(1.7);backdrop-filter:blur(9px) saturate(1.7)}}
 .gx-grip{position:absolute;display:flex;align-items:center;justify-content:center;gap:8px;width:58px;height:34px;margin:0;padding:0;border:0;border-radius:999px;color:${v("--g-ink")};box-shadow:0 0 0 1px ${v("--g-tip-edge")},${v("--g-tip-shadow")};cursor:grab;touch-action:none;transition:scale .3s cubic-bezier(.3,1.9,.5,1)}
 .gx-grip::before{content:"";position:absolute;inset:-7px -12px}
 .gx-grip svg{width:8px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -80,7 +86,8 @@ export const GRAPH_CSS = `
 .gx-jumps button{height:44px;padding:0 17px;border:0;border-radius:999px;background:none;color:${v("--g-ink")};font:500 15px/1 ${v("--g-font")};box-shadow:inset 0 0 0 1px ${v("--g-faint")};cursor:pointer}
 .gx-jumps button:focus-visible{outline:2px solid ${v("--g-focus")};outline-offset:3px}
 .gx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){.gx-tip,.gx-grip{background:${v("--g-ground")};-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){.gx-tip,.gx-grip{background:${v("--g-ground")};-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (forced-colors:active){.gx-tip,.gx-grip{border:1px solid}}
 @media (prefers-reduced-motion:reduce){.gx-grip{transition:none}}
 @media print{.gx-more::details-content{content-visibility:visible;block-size:auto}.gx-tip,.gx-grip,.gx-jumps,.gx-over{display:none}}
 `.trim();

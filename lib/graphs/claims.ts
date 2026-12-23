@@ -1,8 +1,12 @@
 import type { F } from "./facts";
 import type { Settled } from "./card";
 import { colOf, tableOf, visible, type View } from "./choose";
+import { SPOKEN } from "@/components/graphs/draw/text";
 import { nullWords, type Said, type Sentence } from "./text";
+import { isPace, plainName } from "./num";
 import type { Col, Table } from "./table";
+import { rowClaims } from "./rows";
+import { afterThat, misplaced } from "./placed";
 
 /**
  * What a sentence claims, held against the student's own rows and, where the rows can't say, against
@@ -18,10 +22,9 @@ const UP =
 const DOWN =
   /\b(fell|falls?|falling|fallen|decreas\w*|dropp?(?:s|ed|ing)?|cuts?|cutting|lower(?:s|ed)?|fewer|less|down|reduc\w*|shrank|shrinks?|shrinking|shrunk|smaller|shorter|declin\w*|lost|loses?|below|slip(?:s|ped)?|halv\w*|narrower|lighter|weaker|worse|sank|dipp?(?:s|ed)?|slid|wip(?:es?|ed) out|fad(?:e|es|ed|ing)|thin(?:s|ned)? out|shallower|flatter|cooler|thinner|younger)\b/gi;
 /** In a column of times, slower is a bigger number. */
-const SLOWER = /\b(slow(?:s|ed|er|ing)|slow(?= down| people| them| us| you))\b/gi,
-  FASTER = /\b(faster|quicker|(?:sped|speeds?|speeded) (?:\w+ )?up)\b/gi;
-const TIMED = new Set(["ms", "s", "min", "h", "hr"]),
-  PACE = new Set(["m/s", "km/h", "mph"]);
+const SLOWER = /\b(slow(?:s|ed|er|ing)|(?<!less )slowly|less quickly|slow(?= down| people| them| us| you))\b/gi,
+  FASTER = /\b(faster|quicker|(?<!less )quickly|less slowly|(?:sped|speeds?|speeded) (?:\w+ )?up)\b/gi;
+const TIMED = new Set(["ms", "s", "min", "h", "hr", "hours", "hour", "minutes", "minute", "seconds"]);
 export type Move = { way: 1 | -1; at: number; word: string };
 /** Every word of direction in a sentence, in order. */
 export function moves(s: string, unit?: string, count = false): Move[] {
@@ -36,11 +39,11 @@ export function moves(s: string, unit?: string, count = false): Move[] {
     add(/\beasier\b/gi, 1);
     add(/\bharder\b/gi, -1);
   }
-  if (unit && (TIMED.has(unit) || PACE.has(unit))) {
+  if (unit && (TIMED.has(unit) || isPace(unit))) {
     add(SLOWER, TIMED.has(unit) ? 1 : -1);
     add(FASTER, TIMED.has(unit) ? -1 : 1);
   }
-  // "When the poster went up" is when it happened, not which way the numbers went.
+  // "When the sign went up" is when it happened, not which way the numbers went.
   const event =
       /\b(?:when|once|after|since|before|until|as)\b[^,{]*?\b(?:went|goes|go|going|gone|put|came|come|comes|taken|took|was|were|is|are|been)\s+(?=(?:up|down)\b)/gi,
     when = new Set([...s.matchAll(event)].map((q) => q.index + q[0].length));
@@ -49,9 +52,18 @@ export function moves(s: string, unit?: string, count = false): Move[] {
     (/^falls?$/i.test(q.word) && /^\s+(?:in|on|between|within|inside|either|after|before)\b/i.test(s.slice(q.at + q.word.length))) ||
     (/^(?:more|less|fewer)$/i.test(q.word) &&
       /^\s+than\s+(?:half|a|one|two|three|four|five|six|seven|eight|nine|ten|\{|\d)/i.test(s.slice(q.at + q.word.length)));
+  // "More slowly" says slower; the "more" in it says nothing of its own.
+  const pace = (q: Move) => /^(?:more|less)$/i.test(q.word) && /^\s+(?:slowly|quickly)\b/i.test(s.slice(q.at + q.word.length));
+  // "Delivery came up in half of them": it was mentioned, nothing rose.
+  const idiom = (q: Move) =>
+    /^up$/i.test(q.word) &&
+    /\b(?:c[ao]mes?|turn(?:s|ed)?|show(?:s|ed)?|end(?:s|ed)?|ma[dk]es?|set|sign(?:s|ed)?|brought|pick(?:s|ed)?|wakes?|woke|took|takes?|taken|looks?|looked|soak(?:s|ed)?|suck(?:s|ed)?|mop(?:s|ped)?|us(?:e|es|ed)|add(?:s|ed)?|fill(?:s|ed)?|dr(?:y|ies|ied)|clean(?:s|ed)?|burn(?:s|t|ed)?|eat(?:s|en)?|ate|back(?:s|ed)?|h[eo]ld(?:s)?) $/i.test(
+      s.slice(0, q.at),
+    ) &&
+    !/^\s+(?:from|to|by)\b/i.test(s.slice(q.at + 2));
   const tail = (q: Move) => /^(?:up|down)$/i.test(q.word) && /\b(?:sped|speeds?|speeded|slow(?:s|ed)?)(?: \w+)? $/i.test(s.slice(0, q.at));
   return out
-    .filter((q) => !when.has(q.at) && !plain(q) && !tail(q))
+    .filter((q) => !when.has(q.at) && !plain(q) && !tail(q) && !pace(q) && !idiom(q))
     .filter((q) => !/^(up|down)$/i.test(q.word) || !/^\s*(on|with) the wall|^\s*(close|north|south)/i.test(s.slice(q.at + q.word.length)))
     .sort((a, b) => a.at - b.at);
 }
@@ -99,7 +111,7 @@ const count = (w?: string) => (w === undefined ? undefined : (N[w.toLowerCase()]
 /* ---------------- which side of a comparison a clause is about ---------------- */
 
 /** The words that name one level and none of its neighbours: "new" for New signs beside Old window. */
-function marksOf(t: Table, over: string): { level: string; re: RegExp | null }[] {
+export function marksOf(t: Table, over: string): { level: string; re: RegExp | null }[] {
   const c = colOf(t, over),
     ls = c?.levels ?? [],
     words = (l: string) => {
@@ -116,7 +128,7 @@ function marksOf(t: Table, over: string): { level: string; re: RegExp | null }[]
         .filter((q) => q.length > 1 || /\d/.test(q));
       return [...w, ...(w[0] === "after" || w[0] === "from" ? ["after", "since", "once", "now"] : w[0] === "before" ? ["before", "until"] : [])];
     };
-  // "cache" and "no_cache": the name with a "no" in it needs its "no", and the other mustn't have one.
+  // "lid" and "no_lid": the name with a "no" in it needs its "no", and the other mustn't have one.
   const bare = (l: string) => l.toLowerCase().replace(/^(no|non|without|pre)[\s_-]+/, "");
   if (ls.length === 2 && bare(ls[0]!) === bare(ls[1]!)) {
     const w = bare(ls[0]!)
@@ -132,6 +144,19 @@ function marksOf(t: Table, over: string): { level: string; re: RegExp | null }[]
         "i",
       ),
     }));
+  }
+  // "No hint" and "Hint shown": the same, where one name is the other's thing gone.
+  const off = ls.length === 2 ? ls.findIndex((l) => /^(?:no|non|without)[\s_-]+[a-z]{3,}$/i.test(l)) : -1,
+    gone = off >= 0 ? bare(ls[off]!) : "";
+  if (
+    off >= 0 &&
+    ls[1 - off]!.toLowerCase()
+      .split(/[^a-z\d]+/)
+      .includes(gone)
+  ) {
+    const w = gone.replace(/s$/, ""),
+      no = `(?:no|without(?: a| the| any)?|un)[\\s_-]?`;
+    return ls.map((level, i) => ({ level, re: new RegExp(i === off ? `\\b${no}${w}|\\bwithout (?:it|one|them)\\b` : `(?<!\\b${no})\\b${w}s?\\b`, "i") }));
   }
   // Day 1 is "the first day" too.
   const nth = ls.every((l) => /^(?:[a-z]+ )?\d$/i.test(l)) ? ls.map((_, i) => (FIRST[i] ? [FIRST[i]!] : [])) : ls.map(() => [] as string[]);
@@ -151,10 +176,10 @@ function marksOf(t: Table, over: string): { level: string; re: RegExp | null }[]
 }
 const THAN = /\b(than|against|compared (?:with|to)|versus|vs\.?|rather than|instead of|as (?:many|much) as)\b/i;
 /** The table with this column's own values standing in as groups, for one line a group. */
-const grouped = (t: Table, name: string): Table =>
+export const grouped = (t: Table, name: string): Table =>
   colOf(t, name)?.levels ? t : ({ ...t, cols: t.cols.map((c) => (c.name === name ? { ...c, levels: [...new Set(c.raw.filter(Boolean))] } : c)) } as Table);
 /** The one level a clause is about: the only one it names, or the one before "than". */
-function about(t: Table, over: string, clause: string): string | null {
+export function about(t: Table, over: string, clause: string): string | null {
   const ms = marksOf(t, over),
     cut = clause.search(THAN),
     named = (s: string) => ms.filter((q) => q.re?.test(s)).map((q) => q.level);
@@ -271,11 +296,15 @@ function offLine(t: Table, v: View, f: F): number {
   return Math.sign(y[me]! - (my + b * (x[me]! - mx)));
 }
 /** A word of direction against the numbers. */
+/** Where a bigger number is the worse one. */
+const HURTS =
+  /nervous|anxi|worr|stress|pain|\bache|sore|tired|fatigue|\berrors?\b|mistake|fault|\bfail|defect|delay|late\b|waiting|complain|injur|accident|death|crime|theft|pollut|\bnoise|litter|waste|absen|symptom|debt/i;
 function direction(q: Said2, vals: Map<string, F | Said>): Verdict {
   const { s, at, m } = q,
     f = at?.f,
     unit = scale(m, at),
-    ms = moves(s, unit, f && f.of !== undefined),
+    sore = !!f && HURTS.test(f.cols[0] ?? ""),
+    ms = moves(s, unit, f && f.of !== undefined).map((x) => (sore && /^(?:better|worse|improv\w*)$/i.test(x.word) ? { ...x, way: -x.way as 1 | -1 } : x)),
     ways = new Set(ms.map((x) => x.way));
   if (!ms.length) return null;
   const wrong = (w: Move, way: number): Verdict =>
@@ -389,7 +418,7 @@ function direction(q: Said2, vals: Map<string, F | Said>): Verdict {
       w = run && ms.filter((x) => x.at < run.index + 20).pop();
     if (w) return wrong(w, line.value);
   }
-  // "Wider hedges had more species" and "narrower hedges had fewer" are one claim.
+  // "Wider beds had more seedlings" and "narrower beds had fewer" are one claim.
   if (line2) {
     const cut =
         /\b(ha[ds]|have|got|gets?|means?|meant|go(?:es)? with|went with|saw|sees?|held|holds?|took|takes?|gives?|gave|show(?:s|ed)?|came with|comes? with)\b|,/i.exec(
@@ -398,6 +427,11 @@ function direction(q: Said2, vals: Map<string, F | Said>): Verdict {
       left = cut ? ms.filter((x) => x.at < cut.index) : [],
       right = cut ? ms.filter((x) => x.at > cut.index) : ms;
     if (left.length && right.length) return wrong(right[0]!, f.value * left[left.length - 1]!.way);
+    // "Soil with more clay drained more slowly": a word on the bottom scale's own name says where, and the other says what.
+    const xs = [...stems(plainName(f.cols[1] ?? ""))],
+      onX = ms.filter((x) => xs.some((w) => new RegExp(`^\\s+(?:\\w+\\s+)?${w.slice(0, 4)}`, "i").test(s.slice(x.at + x.word.length)))),
+      rest = ms.filter((x) => !onX.includes(x));
+    if (onX.length === 1 && rest.length === 1) return wrong(rest[0]!, f.value * onX[0]!.way);
     // A lone "longer" in front of the thing on the bottom scale is half a sentence.
     if (ways.size === 1 && ms[0]!.at < 6 && /er$/i.test(ms[0]!.word)) return null;
     return ways.size > 1 ? null : wrong(ms[0]!, f.value);
@@ -427,7 +461,7 @@ function direction(q: Said2, vals: Map<string, F | Said>): Verdict {
       }
     }
   if (f.kind === "change") {
-    // "Two runs of shrinking pebbles" is about each side of the line, not the step across it.
+    // "Two runs of shrinking stones" is about each side of the line, not the step across it.
     const each = /\b(?:runs|stretches|halves|sections) of\b|\b(?:each|either|both) sides?\b/i.test(s),
       parts = each
         ? m.facts.filter(
@@ -449,7 +483,7 @@ function direction(q: Said2, vals: Map<string, F | Said>): Verdict {
   const order = (steps: number[]): Verdict =>
     ms.slice(0, 2).some((x, i) => x.way !== steps[i]) && !(ms.length > 2) ? `"${ms[0]!.word}" then "${ms[1]!.word}", and the numbers go the other way` : true;
   const turns = ways.size > 1 && /\b(then|but|before|and|later|until)\b/i.test(s);
-  // "Rose after the poster, then slipped": the order of the words is the order of the steps.
+  // "Rose after the notice, then slipped": the order of the words is the order of the steps.
   if (turns)
     for (const c of stages) {
       const v = middles(m, t, at.v, c),
@@ -546,8 +580,8 @@ function told(m: Settled, s: string, unit: string | undefined, vals: Map<string,
   return `"${ms[0]?.word ?? pace[0]}" isn't in the numbers or the write-up`;
 }
 
-/** "From the cache's number to the one without it" runs backwards: what came first, or went without, is where a change begins. */
-const BASE = /^(no|not|non|without|before|baseline|control|placebo|old|off|none|pre)([\s_-]|$)/i;
+/** "From the lid's number to the one without it" runs backwards: what came first, or went without, is where a change begins. */
+export const BASE = /^(no|not|non|without|before|baseline|control|placebo|old|off|none|pre)([\s_-]|$)/i;
 function backwards(q: Said2, vals: Map<string, F | Said>): string | null {
   const { s, at, m } = q;
   if (!at) return null;
@@ -619,6 +653,13 @@ function sides(q: Said2, vals: Map<string, F | Said>): string | null {
         about(tt, over, clause.replace(/\b(before|without|until) (the )?(?=new)/gi, "")) ??
         (vals.size === 1 && !THAN.test(s) && !/\b(?:up|down) from\b/i.test(s) ? about(tt, over, s) : null);
     if (!mine || !who || mine === who) continue;
+    // The same figure may be two things in the rows, "80p" the rise in one and the price of the other: it is the one that is named.
+    const as = vals.get(ids[0]!)!;
+    if (
+      !("kind" in as) &&
+      m.facts.some((f) => f.table === t.id && !f.parts && f.kind === "value" && f.meets.some((h) => h.s === as) && levelOf(f, over) === who)
+    )
+      continue;
     if (/^(after|from|weeks?|days?)/i.test(who) && colOf(tt, over)!.levels!.length > 2) continue;
     return `{${ids[0]}} is the number for ${mine}, and the words say ${who}`;
   }
@@ -819,7 +860,7 @@ function typical(q: Said2): string | null {
   if (move === undefined || !w.length || /\b(?:barely|hardly|not|didn['\u2019]t|scarcely)\b/i.test(h[0])) return null;
   return Math.abs(move) < 5 ? `"${w[0]!.word}", and the typical one barely moved` : null;
 }
-/** "The widest hedge held 23": the one row marked has to be the widest. */
+/** "The widest bed held 23": the one row marked has to be the widest. */
 const DIMS: [RegExp, RegExp, RegExp][] = [
   [/wid|breadth/i, /\bwidest\b/i, /\bnarrowest\b/i],
   [/length|long/i, /\blongest\b/i, /\bshortest\b/i],
@@ -845,12 +886,12 @@ function widest(q: Said2): string | null {
     end = up ? Math.max(...is.map((i) => x[i]!)) : Math.min(...is.map((i) => x[i]!));
   return is.some((i) => x[i] === end && y[i] === f.value) ? null : `"${(up ?? down)![0]}", and that number is another row's`;
 }
-/** "Peaked before the poster": the stretch the words name has to be the one with the top average. */
+/** "Peaked before the notice": the stretch the words name has to be the one with the top average. */
 function peak(q: Said2): string | null {
   const { s, at, m } = q,
     h = /\b(peak(?:s|ed)?|best|worst|highest|at (?:its|their) best|bottomed out|lowest)\b/i.exec(s);
   if (!at || !h || !at.v.x) return null;
-  // "The first weeks with the poster were the best": which of three stretches, and which way is best.
+  // "The first weeks with the notice were the best": which of three stretches, and which way is best.
   const three = stagesOf(tableOf(m, at.v.table)!, at.v).find((k) => k.levels!.length === 3),
     good = /\b(best|worst)\b/i.exec(h[0]),
     bad = /error|fault|fail|refus|miss|delay|wait|defect|infect|death|sick|absen|waste|loss|cost|time/i.test(at.v.y[0]!),
@@ -926,11 +967,11 @@ function thronged(q: Said2): string | null {
 }
 const MOST_OF = /\bmost of (?:the|that|this|its?) (?:rise|gain|growth|increase|drop|fall|change|difference|gap|effect|jump)\b/i;
 /** Shares said in words: "most", "half", "a third", "one in twenty". */
-function portion(q: Said2): string | null {
+function portion(q: Said2, top = false): string | null {
   const { s, m, at, facts, saids } = q,
-    share = (x: F | Said) =>
+    share = (x: F | Said, cell = false) =>
       "kind" in x
-        ? x.kind === "share"
+        ? x.kind === "share" || (cell && x.kind === "value" && x.unit === "%" && x.value > 0)
           ? x.value
           : x.of && x.kind !== "rows"
             ? (100 * x.value) / x.of
@@ -944,24 +985,43 @@ function portion(q: Said2): string | null {
             : null;
   const pool = [at?.f, ...facts, ...saids]
       .filter((x): x is F | Said => !!x)
-      .map(share)
+      .map((x) => share(x, true))
       .filter((x): x is number => x !== null),
     wide = [
       ...pool,
       ...(at
         ? visible(m, at.v)
-            .map(share)
+            .map((x) => share(x))
             .filter((x): x is number => x !== null)
         : []),
     ];
-  const most = /(?<!\b(?:the|at|its|their) )\b(most|the majority) (?!likely|recent|of all\b)(?:of )?\w+/i.exec(s);
+  const most = /(?<!\b(?:the|at|its|their) )\b(most|the majority) (?!likely|recent|of all\b|(?:by|in|over|from|between|on|at)\b)(?:of )?\w+/i.exec(s);
   if (most && MOST_OF.test(s)) return backed(m, s, /\bmost of\b|\bmainly\b|\bmostly\b/i, 2) || remainder(q) ? null : `"most of" isn't in the numbers`;
-  if (most && !(pool.length ? pool.some((x) => x > 50) : backed(m, s, /\bmost(ly)?\b|\bmajority\b/i, 1) || !at))
+  // "Most under 25s": said of one group, it is held against that group's own share.
+  const set = most && at && (at.v.by ?? at.v.x),
+    mine = set && colOf(tableOf(m, at!.v.table)!, set)?.levels ? about(tableOf(m, at!.v.table)!, set, s) : null,
+    its = mine
+      ? m.facts.find(
+          (x) =>
+            x.table === at!.v.table &&
+            x.kind === "share" &&
+            x.cols[0] === (at!.f.parts?.[0] ?? at!.f).cols[0] &&
+            levelOf(x, set!) === mine &&
+            x.conds.length === (at!.f.parts?.[0] ?? at!.f).conds.length &&
+            x.conds.every((c) => c.col === set || (at!.f.parts?.[0] ?? at!.f).conds.some((d) => d.col === c.col && d.value === c.value)),
+        )
+      : undefined;
+  if (most && its && its.value <= 50 && !THAN.test(s)) return `"${most[1]}" is more than half, and for ${mine} it is ${its.text}`;
+  if (most && !top && !(pool.length ? pool.some((x) => x > 50) : backed(m, s, /\bmost(ly)?\b|\bmajority\b/i, 1) || !at))
     return `"${most[1]}" is more than half, and the count is less`;
   const few = /\b(?:hardly any(?:one|body)|almost no(?:body| one)|very few|few (?:people|students|of))\b/i.exec(s);
   if (few && at?.f.of && !(m.pairs.get(at.v.table) ?? []).length && (share(at.f) ?? 0) > 34) return `"${few[0]}", and it was more than that`;
   const F: [RegExp, number, RegExp][] = [
-    [/\b(?:a |one )?half (?:of |the |my |our |a )|\bhalf\b(?! as)/i, 50, /\bhal(?:f|ved)\b/i],
+    [
+      /\b(?:a |one )?half (?:of |the |my |our |a (?!day|mile|mil|metre|dozen|term|century|year))|\bhalf\b(?! as| an? |[- ](?:hour|day|mile|term|year|time|dozen))/i,
+      50,
+      /\bhal(?:f|ved)\b/i,
+    ],
     [/\b(?:a|one) third\b/i, 33.3, /\bthird\b/i],
     [/\btwo thirds\b/i, 66.7, /\btwo thirds\b/i],
     [/\b(?:a|one) quarter\b/i, 25, /\bquarter\b/i],
@@ -1013,6 +1073,10 @@ function portion(q: Said2): string | null {
     const a = count(h[1]),
       b = count(h[2]);
     if (a === undefined || b === undefined || a > b) continue;
+    // "Only two rooms were under the limit" says the same of two of the six.
+    const tt = at && tableOf(m, at.v.table),
+      one = tt?.rowName;
+    if (tt && tt.n === b && one && new RegExp(`\\b(?:${h[1]}|${a}) (?:\\w+ )?${one}s?\\b`, "i").test(m.text)) continue;
     if (!m.said.some((x) => x.of === b && x.value === a) && !m.facts.some((x) => x.of === b && x.value === a)) return `"${h[0]}" isn't in the material`;
     const over = at?.v.by ?? at?.v.x;
     if (!over || !at) continue;
@@ -1081,8 +1145,65 @@ function times(q: Said2, vals: Map<string, F | Said>): string | null {
     ...[at?.f, ...facts].filter((f): f is F => f?.kind === "ratio").map((f) => f.value),
   ].filter((x) => Number.isFinite(x) && x > 0);
   const big = (x: number) => Math.max(x, 1 / x),
-    text = (word ? word[0].exec(s)![0] : n![0]).trim();
-  return r.some((x) => Math.abs(big(x) - big(want)) <= big(want) * 0.12) ? null : `"${text}" doesn't match the numbers`;
+    text = (word ? word[0].exec(s)![0] : n![0]).trim(),
+    k = s.indexOf(text),
+    after = s.slice(k + text.length);
+  // "Weekend calls half as often as weekday ones": the two named groups are held against each other, the one named first over the other.
+  const over = at && (at.v.by ?? at.v.x),
+    t = at && tableOf(m, at.v.table)!,
+    then = /\bas\s+(?!often|many|much|long|likely|high|big|far|fast)|\bthan\s+/i.exec(after);
+  let first: number | undefined;
+  if (at && t && over && then && colOf(t, over)?.levels) {
+    const a = about(t, over, s.slice(0, k)),
+      b = about(t, over, after.slice(then.index)),
+      of = at.f.parts?.[0] ?? at.f,
+      kind = of.kind === "count" ? "share" : of.kind,
+      rest = (x: { conds: F["conds"] }) =>
+        x.conds
+          .filter((c) => c.col !== over)
+          .map((c) => `${c.col}${c.op}${c.value}`)
+          .join();
+    const mid = (l: string | null) =>
+        l === null
+          ? undefined
+          : m.facts.find((x) => x.table === t.id && x.kind === kind && !x.parts && x.cols[0] === of.cols[0] && levelOf(x, over) === l && rest(x) === rest(of))
+              ?.value,
+      p = mid(a),
+      o = mid(b);
+    if (a !== b && p && o) first = p / o;
+  }
+  // One line of readings: the marked one against the reading before it, and against the first.
+  if (at && t && at.v.small === "run" && !t.turned && ["value", "min", "max"].includes(at.f.kind)) {
+    const x = colOf(t, at.v.x),
+      y = colOf(t, at.v.y[0]),
+      on =
+        x?.num && y?.num
+          ? Array.from({ length: t.n }, (_, i) => i)
+              .filter((i) => t.keep[i] && Number.isFinite(y.num![i]!))
+              .sort((a, b) => x.num![a]! - x.num![b]!)
+          : [],
+      i = on.findIndex((q) => Math.abs(y!.num![q]! - at.f.value) < 1e-9);
+    if (i > 0) for (const o of [on[i - 1]!, on[0]!]) if (y!.num![o]! > 0 && at.f.value > 0) r.push(at.f.value / y!.num![o]!);
+  }
+  if (first !== undefined && first > 0 && !/\b(?:less|fewer|lower|smaller|shorter|slower|faster|quicker)\b/i.test(after)) {
+    if (first > 1 !== want > 1) return `"${text}", and it is the other way round`;
+    r.push(first);
+  }
+  // "Less than half as often", "more than twice": past the number on the side it says, and not far past it.
+  const by = s.slice(0, k),
+    more = /\b(?:over|more than|above)\s*$/i.test(by),
+    less = /\b(?:under|less than)\s*$/i.test(by),
+    short2 = /\b(?:nearly|almost|not quite)\s*$/i.test(by),
+    W = big(want),
+    fits = (x: number) =>
+      short2
+        ? big(x) < W * 1.005 && big(x) >= W * 0.8
+        : more || less
+          ? more === want > 1
+            ? big(x) > W * 0.995 && big(x) <= W * 1.7
+            : big(x) < W * 1.005 && big(x) >= W * 0.75
+          : Math.abs(big(x) - W) <= W * 0.12;
+  return r.some(fits) ? null : `"${text}" doesn't match the numbers`;
 }
 
 /** "The highest", said of a group or a row that is among the lowest. */
@@ -1097,7 +1218,7 @@ function extreme(q: Said2): string | null {
     across = [...stems([at.v.x, at.v.by].filter(Boolean).join(" "))],
     tops: { word: string; up: boolean }[] = [];
   let end: string | null = null;
-  // "The most glass" names a group. "The strongest" says something of it.
+  // "The most clay" names a group. "The strongest" says something of it.
   for (const h of s.matchAll(
     /\b(?:(highest|largest|biggest|greatest|most|strongest|longest)|(lowest|smallest|fewest|least|weakest|shortest))\b(?!\s+of\b)(?:\s+(\w+))?/gi,
   )) {
@@ -1107,7 +1228,7 @@ function extreme(q: Said2): string | null {
   }
   const any = /\b(more|higher|bigger|larger|longer|stronger)\b|\b(fewer|less|lower|smaller|shorter|weaker)\b/i.exec(s);
   if (any && /\bthan (?:any(?: other)?|all the (?:other|rest)|the rest|every other)\b/i.test(s)) tops.push({ word: any[0], up: !!any[1] });
-  // "Past the groyne they start big again": which side of the step holds the big ones.
+  // "Past the weir they start big again": which side of the step holds the big ones.
   const size =
     at.f.kind === "change" && /\b(?:past|after|beyond|before)\b/i.test(s)
       ? /\b(?:(big|large|huge|enormous|high|heavy|long)|(small|tiny|little|low|light|short))\b/i.exec(s)
@@ -1126,16 +1247,18 @@ function extreme(q: Said2): string | null {
       : -1,
     all = [...y.num].filter((x, i) => t.keep[i] === 1 && Number.isFinite(x)).sort((a, b) => a - b),
     mid = all[Math.floor(all.length / 2)];
-  // "No glass at all" is the 0% group.
+  // "No clay at all" is the 0% group.
   const none = /^0\D*$/.test(oc?.levels?.[0] ?? "") ? /\b(?:no|without(?: any)?|zero) (\w+)/i.exec(s) : null,
     bare = none && across.some((w) => none[1]!.toLowerCase().startsWith(w.slice(0, 4))) ? oc!.levels![0]! : null;
   const who = end ?? bare ?? (over && oc?.levels ? about(t, over, s) : null);
-  // Either side of a step: "smallest just before the groyne".
+  // Either side of a step: "smallest just before the weir".
   const near = at.f.kind === "change" ? /\bjust (before|short of|past|after|beyond)\b/i.exec(s) : null;
   if (near) {
     const first = /before|short/i.test(near[1]!);
     return (up === at.f.value > 0) === !first ? null : `"${hit[1]}", and it isn't there`;
   }
+  // Two columns side by side: the named rows were held against both of them, and against the change, before this.
+  if (row >= 0 && at.v.small === "pair") return null;
   if (row >= 0 && mid !== undefined) {
     const x = y.num[row]!;
     return (up && x < mid) || (down && x > mid) ? `"${hit[1]}", and it isn't` : null;
@@ -1173,6 +1296,22 @@ export function unmoved(m: Settled, v: View, f: F): boolean {
 const DOES =
   /\b(cut|cuts|lifted|lifts|boost(?:ed|s)|raised|raises|reduc(?:ed|es)|increas(?:ed|es)|improv(?:ed|es)|lowered|slowed|hurts?|helped|helps|drove|pushed|hit|kill(?:ed|s)|sav(?:ed|es)|won|brought|works?|worked)\s+(?!by\b|from\b|to\b|in\b|after\b|before\b|with\b|when\b|once\b|since\b|then\b|and\b|but\b|only\b|just\b|slightly\b|a little\b|\{|$)[a-z]/i;
 
+/** "2.8 mm for each metre" of a gradient worked out for each 100 m. */
+function per(q: Said2, vals: Map<string, F | Said>): string | null {
+  for (const v of vals.values()) {
+    const f = "kind" in v ? v : q.m.facts.find((x) => x.kind === "slope" && x.meets.some((h) => h.s === v));
+    if (f?.kind !== "slope") continue;
+    const u = colOf(tableOf(q.m, f.table)!, f.cols[1])?.unit,
+      step = f.step ?? 1;
+    if (!u) continue;
+    const said = new RegExp(
+      `\\b(?:per|each|every|for an?|an?)\\s+(?:extra |more |further |added )?(\\d[\\d,.]*)?\\s?(?:${SPOKEN[u] ?? u.replace(/[^\w%°]/g, "\\$&")})(?!\\w)`,
+      "i",
+    ).exec(q.s);
+    if (said && Number((said[1] ?? "1").replace(/,/g, "")) !== step) return `"${said[0]}", and the number is for each ${step === 1 ? "" : `${step} `}${u}`;
+  }
+  return null;
+}
 /** What a sentence claims, against what the marked fact shows. Returns the over-claim, or null. */
 export function claim(m: Settled, s: string, at: At, facts: F[], saids: Said[]): string | null {
   const cause = causes(s);
@@ -1190,13 +1329,20 @@ export function claim(m: Settled, s: string, at: At, facts: F[], saids: Said[]):
   const f = at?.f,
     vals = new Map<string, F | Said>([...facts.map((x) => [x.id, x] as const), ...saids.map((x) => [m.ids(x), x] as const)]),
     q: Said2 = { s, at, facts, saids, m };
-  const flat = nullWords(s);
+  const flat = nullWords(s),
+    held = at && f ? still(m, at.v, f, s) : null;
+  if (held) return held;
   if (at && flat && !(f && unmoved(m, at.v, f)) && !stood(m, at, s)) return "says nothing changed, and the rows differ";
   if (/\b(no (?:effect|impact|influence|bearing)|makes? no difference|made no difference)\b/i.test(s) && !/\bclear\b/i.test(s))
     return "no effect found isn't proof of no effect";
+  const place = misplaced(m, s, at, facts, saids) ?? afterThat(m, s, at, facts);
+  if (place) return place;
+  const row = flat ? null : rowClaims(m, s, at, facts);
+  if (typeof row === "string") return row;
   const over =
-    every(q) ??
-    portion(q) ??
+    per(q, vals) ??
+    (row ? null : every(q)) ??
+    portion(q, row === true) ??
     times(q, vals) ??
     sides(q, vals) ??
     paired(q, vals) ??
@@ -1207,9 +1353,9 @@ export function claim(m: Settled, s: string, at: At, facts: F[], saids: Said[]):
     ruledOut(q) ??
     thronged(q) ??
     backwards(q, vals) ??
-    extreme(q);
+    (row ? null : extreme(q));
   if (over) return over;
-  if (flat) return null;
+  if (flat || row) return null;
   if (MOST_OF.test(s) && remainder(q)) return null;
   const way = direction(q, vals);
   if (typeof way === "string") return way;
@@ -1233,4 +1379,73 @@ function stood(m: Settled, at: NonNullable<At>, s: string): boolean {
   return m.facts.some(
     (x) => x.table === at.f.table && x.kind === "percent" && x.parts?.[0].kind === "median" && x.cols[0] === at.f.cols[0] && Math.abs(x.value) < 5,
   );
+}
+/** The thing itself is said to have stayed put: "jobs did not clearly change after the rise", "no clear change in jobs". What someone or something did not change, "the rise didn't clearly change jobs", is an effect, and is left alone. */
+const STAYED = new RegExp(
+  [
+    "\\b(?:did not|didn['\u2019]t|has not|hasn['\u2019]t|have not|haven['\u2019]t|had not|hadn['\u2019]t|never|hardly|barely|scarcely) (?:clearly |really |much |even |actually |noticeably )?(?:chang(?:e|ed)|mov(?:e|ed)|shift(?:ed)?|budged?)(?=\\s*(?:$|[.,;:!?{(]|(?:after|since|when|once|as|with|in|over|during|by|from|much|at all|either|before|between|across|and|but|here|overall|clearly|noticeably)\\b))",
+    "\\bunchanged\\b",
+    "\\b(?:stay(?:s|ed)?|remain(?:s|ed)?|held|kept) (?:about |much |almost |exactly |roughly |more or less )?(?:the same|flat|level|steady|still|put|where (?:it|they) (?:was|were))\\b",
+    "(?<!\\b(?:ma[dk]es?|made|brought|brings?|caus(?:es|ed)) )\\b(?:no|little|hardly any|barely any) (?:clear |real |obvious |measurable )?(?:change|shift|movement|rise|fall|growth) in\\b",
+  ].join("|"),
+  "i",
+);
+/** Words that set one group beside the other, so that the gap is what didn't change: "didn't clearly change more where the wage rose". */
+const BESIDE = /\b(more|less|further|faster|slower|differently|than|gaps?|differences?|as much|any better|any worse|apart)\b/i;
+const CHANGED = /\b(?:change[ds]?|difference|gain|loss|improvement)\b/i;
+/**
+ * A gap between two groups that could be chance doesn't say that the thing stayed put. Where each mark is
+ * itself a change, or the rows also run from before to after, the change is there to be read: when it is
+ * bigger than its scatter, "did not clearly change" is false, whatever the gap between the groups does.
+ */
+function still(m: Settled, v: View, f: F, s: string): string | null {
+  if (!STAYED.test(s) || BESIDE.test(s)) return null;
+  const t = tableOf(m, f.table),
+    y = t && colOf(t, f.cols[0]);
+  if (!t || !y?.num) return null;
+  const over = f.over ?? v.by,
+    g = colOf(t, over),
+    timed = (c?: Col) =>
+      !!c?.levels &&
+      ((!!c.spans && ["date", "order"].includes(colOf(t, c.spans.on)?.type ?? "")) ||
+        (c.levels.length === 2 && /^(?:before|pre)\b/i.test(c.levels[0]!) && /^(?:after|from|since|post)\b/i.test(c.levels[1]!)));
+  if (!g?.levels || timed(g)) return null;
+  let ways: number[] = [];
+  if (/^the change in| minus /.test(y.made ?? "") || (!y.made && CHANGED.test(y.name))) {
+    // The group the sentence names, once "after the wage rise" is off its end, or all of them.
+    const bare = s.replace(/\b(?:after|since|when|once|before|following)\b.*$/i, ""),
+      who = marksOf(t, g.name)
+        .filter((q) => q.re?.test(bare))
+        .map((q) => g.levels!.indexOf(q.level)),
+      one = who.length === 1 ? who[0]! : -1;
+    const way = (k: number) => {
+      const x: number[] = [];
+      for (let i = 0; i < t.n; i++)
+        if (
+          t.keep[i] &&
+          g.lv![i]! >= 0 &&
+          (k < 0 || g.lv![i] === k) &&
+          !Number.isNaN(y.num![i]!) &&
+          v.only.every((c) => c.op !== "=" || colOf(t, c.col)?.levels?.[colOf(t, c.col)!.lv![i]!] === c.value)
+        )
+          x.push(y.num![i]!);
+      const n = x.length,
+        a = x.reduce((p, q) => p + q, 0) / n,
+        sd = Math.sqrt(x.reduce((p, q) => p + (q - a) ** 2, 0) / (n - 1));
+      return n > 4 && Math.abs(a) >= (2 * sd) / Math.sqrt(n) && a !== 0 ? Math.sign(a) : 0;
+    };
+    ways = one >= 0 ? [way(one)] : [way(-1), ...g.levels.map((_, k) => way(k))];
+  } else
+    ways = m.facts
+      .filter(
+        (x) =>
+          x.table === t.id &&
+          x.cols[0] === y.name &&
+          ((x.kind === "diff" && timed(colOf(t, x.over))) || (x.kind === "slope" && ["date", "order"].includes(colOf(t, x.cols[1])?.type ?? ""))) &&
+          x.unclear === false,
+      )
+      .map((x) => Math.sign(x.value));
+  ways = ways.filter(Boolean);
+  if (!ways.length) return null;
+  return `says it didn't change, and it ${ways.every((w) => w > 0) ? "went up" : ways.every((w) => w < 0) ? "went down" : "moved"}: only the gap between the groups is unclear`;
 }

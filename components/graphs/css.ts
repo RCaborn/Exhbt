@@ -1,5 +1,5 @@
 import { DEFAULT_THEME, graphVars } from "@/lib/portfolio-themes";
-import { GRAPH_CSS } from "./draw";
+import { GRAPH_CSS } from "./draw/css";
 
 const paper = graphVars(DEFAULT_THEME);
 const onPaper = (["--g-ground", "--g-ink", "--g-muted", "--g-faint", "--g-grid"] as const).map((n) => `${n}:${paper[n]}!important`).join(";");

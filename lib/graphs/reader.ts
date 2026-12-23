@@ -1,6 +1,8 @@
 /** Names a reader knows for what a spreadsheet calls "RT desk", "Wk no." and "ppt". Only the write-up's own words and everyday short forms are used. */
 import { has, type Table } from "./table";
 import type { Sentence } from "./text";
+import { oddPlural } from "@/components/graphs/draw/text";
+import { plainName } from "./num";
 
 const SHORT: Record<string, string> = {
   wk: "week",
@@ -26,7 +28,7 @@ const SHORT: Record<string, string> = {
 const PEOPLE = /^(ppts?|pp|pps|participants?|subjects?|subj|respondents?|persons?)$/i;
 const same = (word: string, was: string) => (/^[A-Z]/.test(was) ? word.charAt(0).toUpperCase() + word.slice(1) : word);
 
-/** Capitals the write-up spells out at least twice: "reaction time" for RT, "hand hygiene" for HH. */
+/** Capitals the write-up spells out at least twice: "heart rate" for HR. */
 function letters(cap: string, said: Sentence[]): string | undefined {
   const n = cap.length,
     seen = new Map<string, number>(),
@@ -73,7 +75,8 @@ export function spell(name: string, said: Sentence[], unit?: string): string {
 const one = (w: string) => (/ies$/.test(w) ? `${w.slice(0, -3)}y` : /(ches|shes|xes|sses)$/.test(w) ? w.slice(0, -2) : /[^su]s$/.test(w) ? w.slice(0, -1) : "");
 /** More than one of them. */
 export const many = (row: string) =>
-  row === "person"
+  oddPlural(row) ??
+  (row === "person"
     ? "people"
     : /(child)$/.test(row)
       ? `${row}ren`
@@ -81,7 +84,7 @@ export const many = (row: string) =>
         ? `${row.slice(0, -1)}ies`
         : /(ch|sh|x|ss)$/.test(row)
           ? `${row}es`
-          : `${row}s`;
+          : `${row}s`);
 
 /** What one row is: the label's own name, a column that numbers the rows, a file named for them, or a day. */
 export function rowOf(t: Table, said: Sentence[]): string {
@@ -101,12 +104,19 @@ export function rowOf(t: Table, said: Sentence[]): string {
     if (PEOPLE.test(w)) return "person";
     if (used(w) && w !== "date") return w;
   }
+  // Rows aren't what a column counts, "Words remembered", nor the thing each group is one of: 32 runs in two hulls are not 32 hulls.
+  const taken = (w: string) =>
+    t.cols.some((c) =>
+      c.num
+        ? new RegExp(`\\b${many(w)}\\b`, "i").test(c.name)
+        : c.type === "group" && plainName(c.name).toLowerCase() === w && new Set(c.raw.filter((r, i) => t.keep[i] && r)).size < t.n,
+    );
   for (const w of t.from.file
     .replace(/\.\w+$/, "")
     .toLowerCase()
     .split(/[^a-z]+/)) {
     const s = one(w);
-    if (s.length > 2 && !/^(result|value|measure|reading|taking|sale|score|rating|answer)$/.test(s) && used(s)) return s;
+    if (s.length > 2 && !/^(result|value|measure|reading|taking|sale|score|rating|answer)$/.test(s) && used(s) && !taken(s)) return s;
   }
   return "row";
 }

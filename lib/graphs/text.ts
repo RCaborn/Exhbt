@@ -24,6 +24,7 @@ export type Said = {
   value: number;
   dp: number;
   unit?: string;
+  /** Its unit as the write-up writes it, where that is longer than `unit`: "kJ mol⁻¹", "per 10,000 words". */ tail?: string;
   of?: number;
   pm?: number;
   name?: string;
@@ -107,6 +108,12 @@ const NOT_A_FINDING =
   /\b(fig(?:ure|\.)?|photo|table|tab\.|section|chapter|part|listing|experiment|appendix|eq(?:uation|\.)?|page|pp?\.|step|level|year|question)\s*$/i;
 const SPELT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 
+/** The sentence before each one, so "Its wettest month was December" can be read as being about whoever came just before. */
+const FORMER = new WeakMap<Sentence, Sentence>();
+export const former = (s: Sentence) => FORMER.get(s);
+/** A sentence's words, with the one before when it opens with "it" or "they". */
+export const heard = (s: Sentence): string =>
+  /^(it|its|they|their|both|this|these)\b/.test(s.low) && FORMER.has(s) ? `${s.low} ${FORMER.get(s)!.low} ` : `${s.low} `;
 export function statedNumbers(all: Sentence[], tables: RawTable[]): Said[] {
   const out = new Map<string, Said>();
   const add = (s: Omit<Said, "where" | "quote" | "weight" | "figs">, from: Sentence, quote: string) => {
@@ -117,6 +124,7 @@ export function statedNumbers(all: Sentence[], tables: RawTable[]): Said[] {
       if (!had.name && s.name) had.name = s.name;
       had.cell ??= s.cell;
       had.pm ??= s.pm;
+      had.tail ??= s.tail;
       if (s.dp > had.dp) {
         had.dp = s.dp;
         had.text = s.text;
@@ -126,6 +134,9 @@ export function statedNumbers(all: Sentence[], tables: RawTable[]): Said[] {
     }
     out.set(key, { ...s, figs: figures(s.text), where: [from], quote, weight: 0 });
   };
+  all.forEach((s, i) => {
+    if (i && all[i - 1]!.under === s.under) FORMER.set(s, all[i - 1]!);
+  });
   for (const s of all) {
     const t = s.text;
     NUM.lastIndex = 0;
@@ -141,7 +152,20 @@ export function statedNumbers(all: Sentence[], tables: RawTable[]): Said[] {
       const digits = (m[3] ?? "").replace(/,/g, "") + (m[4] ?? ""),
         bare = Number(digits);
       const next = (m[5] ?? "").trim();
-      const unit = m[2] ? m[2] : /^(%|per ?cent)$/i.test(next) ? "%" : /points?$/i.test(next) ? "points" : unitAfter(after);
+      const pm = /^\s*(?:±|\+\/-)\s*(\d*\.?\d+)/.exec(after),
+        rest = pm ? after.slice(pm[0].length) : after,
+        long = m[2] ? undefined : tailAfter(rest);
+      const large =
+          m[2] === "£" ? /^\s?(m|k|bn|million|billion)\b/i.exec(rest)?.[1]!.toLowerCase().replace("million", "m").replace("billion", "bn") : undefined,
+        unit = m[2]
+          ? m[2] + (large ?? "")
+          : /^(%|per ?cent)$/i.test(next) || (pm && /^\s?%/.test(rest))
+            ? "%"
+            : /points?$/i.test(next)
+              ? "points"
+              : long
+                ? long.unit
+                : unitAfter(rest);
       if (!m[2] && !m[4] && !m[3]?.includes(",") && !unit && /^(1[4-9]|20)\d\d$/.test(digits)) continue; // a year
       if (new RegExp(`^\\s?(st|nd|rd|th)?\\s(of\\s)?${MONTH}\\b`, "i").test(after) || new RegExp(`${MONTH}\\s$`, "i").test(before)) continue; // a day of the month
       if (/^s\b/.test(after) && digits.length === 4) continue; // the 1870s
@@ -162,8 +186,7 @@ export function statedNumbers(all: Sentence[], tables: RawTable[]): Said[] {
               : "value";
       const of = /^\s*(?:out )?of (?:the |my |these )?(?:first |last )?(\d[\d,]*)\b(?!\s?(?:%|[a-z]{1,2}\b))/i.exec(after)?.[1];
       const whole = of ? undefined : /\bout of (\d+) [a-z]+, (?:\d+ [a-z ]+? and )?$/i.exec(before)?.[1];
-      const pm = /^\s*(?:±|\+\/-)\s*(\d*\.?\d+)/.exec(after)?.[1];
-      const text = `${minus ? "−" : ""}${m[2] ?? ""}${m[3] ?? "0"}${m[4] ?? ""}${unit === "%" ? "%" : ""}`;
+      const text = `${minus ? "−" : ""}${m[2] ?? ""}${m[3] ?? "0"}${m[4] ?? ""}${unit === "%" ? "%" : (large ?? "")}`;
       add(
         {
           text,
@@ -173,7 +196,8 @@ export function statedNumbers(all: Sentence[], tables: RawTable[]): Said[] {
           role,
           ...(of && Number(of.replace(/,/g, "")) >= bare ? { of: Number(of.replace(/,/g, "")) } : {}),
           ...(whole && Number(whole) >= bare ? { of: Number(whole) } : {}),
-          ...(pm ? { pm: Number(pm) } : {}),
+          ...(pm ? { pm: Number(pm[1]) } : {}),
+          ...(long ? { tail: long.tail } : {}),
         },
         s,
         quoteAround(t, m.index, end),
@@ -258,6 +282,34 @@ function unitAfter(after: string): string | undefined {
   const m = /^\s?([A-Za-zµ°£][A-Za-zµ°/£]*[²³23]?(?:\/[A-Za-z]+[²³23]?)?)(?![\w])/.exec(after);
   return m && isUnit(m[1]!) && !(m[1] === "p" || m[1] === "A" || m[1] === "K") ? normaliseUnit(m[1]!) : m?.[1] === "p" && /^p\b/.test(after) ? "p" : undefined;
 }
+const SYMBOL =
+  /^(?:m|cm|mm|km|s|ms|h|g|mg|kg|µg|ng|mol|mmol|µmol|J|kJ|MJ|N|kN|W|kW|V|mV|A|mA|K|Pa|kPa|MPa|Hz|L|l|ml|mL|dm|°C|dB|C|T|eV|S|lx|lm|cd|rad|min|day|yr|ha)[²³23]?$/;
+/** A unit of more than one part, as written: "m/s²", "kJ mol⁻¹", "m s⁻²", "W/m²K", "per 10,000 words", "a week" is left to the words. */
+function tailAfter(after: string): { tail: string; unit?: string } | undefined {
+  const per = /^\s?(per (?:\d[\d,]*|hundred|thousand|million)(?: [a-z]{3,}(?![a-z]*\.\w))?)/i.exec(after);
+  if (per)
+    return {
+      tail: per[1]!.replace(
+        / (?:and|in|at|for|on|from|with|when|than|but|before|after|the|by|to|compared|against|while|over|under|was|were|which|where)$/i,
+        "",
+      ),
+    };
+  const powers = /^\s?((?:[A-Za-zµ°]{1,4}[²³]?)(?:[ ·][A-Za-zµ°]{1,4}(?:⁻[¹²³]|\^?-[123]))+)(?!\w)/.exec(after);
+  if (powers) {
+    const w = powers[1]!.replace(/\^?-1/g, "⁻¹").replace(/\^?-2/g, "⁻²").replace(/\^?-3/g, "⁻³"),
+      us = w.split(/[ ·]/);
+    if (!us.every((q) => SYMBOL.test(q.replace(/⁻[¹²³]/, "")))) return undefined;
+    const plain = `${us[0]}${us
+      .slice(1)
+      .map((q) => `/${q.replace("⁻¹", "").replace("⁻", "")}`)
+      .join("")}`;
+    return { tail: w, unit: normaliseUnit(plain) };
+  }
+  const slash = /^\s?([A-Za-zµ°]{1,4}[²³]?(?:\/(?:\d+ ?)?[A-Za-zµ°]{1,4}[²³]?(?:[A-Z])?)+)(?!\w)/.exec(after);
+  if (slash && slash[1]!.split("/").every((q) => SYMBOL.test(q.replace(/^\d+ ?/, "").replace(/([²³])K$/, "$1"))))
+    return { tail: slash[1]!, unit: normaliseUnit(slash[1]!) };
+  return undefined;
+}
 const quoteAround = (t: string, a: number, b: number, max = 160) => {
   if (t.length <= max) return tame(t);
   const from = Math.max(0, Math.min(a - (max - (b - a)) / 2, t.length - max)),
@@ -284,7 +336,7 @@ function leaning(s: Said, all: Sentence[]): number {
   // How it was set up is not what was found.
   if (body.length && body.every((x) => /method|introduction|background|material|design\b|theory|limit/.test(x.under)) && !/result/.test(body[0]!.under))
     w *= 0.5;
-  if (all.length && s.figs <= 1 && !s.of) w *= 0.6;
+  if (all.length && s.figs <= 1 && !s.of && !(s.unit === "%" && s.value >= 10)) w *= 0.6;
   return w;
 }
 
@@ -295,20 +347,51 @@ export const saysNothing = (s: Said, all: Sentence[]) =>
   s.where.some((w) => NULL.test(w.text) || NULL.test(all[all.indexOf(w) + 1]?.text ?? "") || NULL.test(all[all.indexOf(w) - 1]?.text ?? ""));
 export const nullWords = (t: string) =>
   NULL.test(t) ||
-  /\b(no|little|hardly any|barely any) (?:clear |real )?(?:difference|change|effect|link|sign)\b|\b(?:stayed|stays|remained|was|were|is|are|about|much|almost|exactly) (?:about |much |almost |exactly )?(?:the )?same\b|\bunchanged\b|\b(?:no odds|equally (?:well|good|bad|fast|slow|strong|high|low|big)|(?:as|just as) (?:well|good|fast|strong|high|big) as|level with each other)\b|\bthe same (?:size|height|length|value|result|answer|number|slope|average|score)\b/i.test(
+  /\b(no|little|hardly any|barely any) (?:clear |real )?(?:difference|change|effect|link|sign)\b|\b(?:stayed|stays|remained|was|were|is|are|about|much|almost|exactly) (?:about |much |almost |exactly )?(?:the )?same\b|\bunchanged\b|\b(?:no odds|no (?:better|worse|faster|slower|bigger|taller|stronger|quicker) (?:\w+ )?than|equally (?:well|good|bad|fast|slow|strong|high|low|big)|(?:as|just as) (?:well|good|fast|strong|high|big) as|level with each other)\b|\bthe same (?:size|height|length|value|result|answer|number|slope|average|score)\b/i.test(
     t,
   );
 
 /* ---------------- aims ---------------- */
 
-const AIM = /\b(design strength|target|limit|threshold|goal|pass mark|accepted|standard of|benchmark|minimum of|maximum of|at least|recommended)\b/i;
+const LEAST = "(?:smallest|least|minimum) (?:\\w+ )?(?:change|difference|gap|effect|improvement|gain|shift)|tolerance";
+const AIM = new RegExp(
+  `\\b(${LEAST}|design strength|target|limit|threshold|goal|pass mark|accepted|standard of|benchmark|minimum of|maximum of|at least|recommended)\\b`,
+  "i",
+);
+/** A limit on how much a thing changes. It has a size and no side, and it only belongs on a graph of changes. */
+export const isLeast = (s: Said) =>
+  s.where.some((w) => new RegExp(`\\b(?:${LEAST})\\b[^.;]{0,40}?${s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(w.text));
 /** A number the work is measured against: "a 28 day cube strength of 40 N/mm²", "the accepted 9.81". */
-export const isAim = (s: Said) =>
+export const isAim = (s: Said) => !!s.unit && s.unit !== "points" && s.unit !== "%" && aimed(s);
+/** The same for a scale with no unit, "the safe limit of pH 4.6": only when the column's own name stands before the number. */
+export const isAimOf = (s: Said, col: string, unit?: string) =>
+  unit
+    ? s.unit === unit && isAim(s)
+    : !s.unit &&
+      s.figs > 0 &&
+      s.where.some((w) =>
+        new RegExp(`\\b${col.replace(/[^\w ]/g, ".")}\\s+(?:of\\s+)?${s.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d.]*\\d)`, "i").test(w.text),
+      ) &&
+      aimed(s);
+/** "28 kN the design asks for", "the standard allows 40 dB": a level set by something that isn't called a target. */
+const SETTER = "design|standard|code|brief|guidance|guideline|manual|specification|spec|rule|law|council|supplier|maker|recipe";
+const asked = (s: Said, w: Sentence): string | null => {
+  const n = s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    m =
+      new RegExp(
+        `(?<![\\d.])${n}\\s?[^\\s,.;]{0,8}\\s(?:that |which )?(?:the|our|their|its)\\s(${SETTER})s?\\s(asks? for|calls? for|requires?|needs?|allows?|sets?|recommends?)\\b`,
+        "i",
+      ).exec(w.text) ??
+      new RegExp(
+        `\\b(?:the|our|their|its)\\s(${SETTER})s?\\s(asks? for|calls? for|requires?|needs?|allows?|sets?|recommends?)\\s(?:at least |at most |up to |under |over )?${n}(?![\\d]|\\.\\d)`,
+        "i",
+      ).exec(w.text);
+  return m ? `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1).toLowerCase()} ${m[2]!.toLowerCase()}` : null;
+};
+const aimed = (s: Said) =>
   s.role === "value" &&
-  !!s.unit &&
-  s.unit !== "points" &&
-  s.unit !== "%" &&
   s.where.some((w) => {
+    if (asked(s, w)) return true;
     const n = s.text.replace(/%$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
       at = new RegExp(`(?<![\\d.])${n}(?![\\d]|\\.\\d)`);
     for (const m of w.text.matchAll(new RegExp(AIM.source, "gi"))) {
@@ -317,13 +400,17 @@ export const isAim = (s: Said) =>
         const next = w.text.slice(m.index + m[0].length, m.index + m[0].length + 14);
         if (!at.test(next)) continue;
       }
-      const after = w.text.slice(m.index + m[0].length, m.index + m[0].length + 60).split(",")[0]!;
+      const after = /change|difference|gap|effect|improve|gain|shift|tolerance/i.test(m[0])
+        ? w.text.slice(m.index + m[0].length, m.index + m[0].length + 40)
+        : w.text.slice(m.index + m[0].length, m.index + m[0].length + 60).split(",")[0]!;
       if (at.test(after) || new RegExp(`(?<![\\d.])${n}\\s?\\S{0,8}\\s$`).test(w.text.slice(0, m.index))) return true;
     }
     return false;
   });
 export const aimName = (s: Said) => {
   for (const w of s.where) {
+    const by = asked(s, w);
+    if (by) return by;
     const m = AIM.exec(w.text);
     if (m) {
       const name = m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase();
@@ -345,7 +432,7 @@ export type Cut = {
   said: number;
 };
 const BEGAN =
-  /\b(launch|went up|put up|introduc|start|began|begin|raised|rise|change|switched|installed|opened|came in|new |policy|intervention|baseline|before|after|marks|groyne|since)\w*/i;
+  /\b(launch|went up|put up|introduc|start|began|begin|raised|rise|change|switched|installed|opened|came in|new |policy|intervention|baseline|before|after|marks|since)\w*/i;
 const NOUN: Record<string, string> = {
   wk: "week",
   wks: "week",
@@ -431,7 +518,7 @@ export function datesIn(t: string, span: { from: number; to: number }): { from: 
   return out;
 }
 
-/** "Before Saltmere there were 18 decisions": the words after before, after or since that could name one row. */
+/** "Before the ruling there were 18 cases": the words after before, after or since that could name one row. */
 export function namesAfter(all: Sentence[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const s of all)

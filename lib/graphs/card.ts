@@ -3,13 +3,21 @@ import type { Material } from "./read-all";
 import { creditOf, type F } from "./facts";
 import { rankViews, visible, type View } from "./choose";
 import { statedOf } from "./choose";
+import { found } from "./found";
 import { linesOf } from "./lines";
 import { dayText, plainNumber } from "./num";
 import { tame, type Said } from "./text";
 import { has, type Col, type Table } from "./table";
 
 /** The material with its facts and stated numbers named, best first, and the engine's own ranking of views. */
-export type Settled = Material & { views: View[]; shown: F[]; stated: Said[]; ids: (s: Said) => string; sid: (id: string) => Said | undefined };
+export type Settled = Material & {
+  views: View[];
+  /** The best few views that give back numbers the write-up states where it says what it found: the card's V1, V2 and V3. */ ready: View[];
+  shown: F[];
+  stated: Said[];
+  ids: (s: Said) => string;
+  sid: (id: string) => Said | undefined;
+};
 
 export function settle(m: Material): Settled {
   m.facts.forEach((f, i) => (f.id = `F${i + 1}`));
@@ -43,7 +51,20 @@ export function settle(m: Material): Settled {
     .sort((a, b) => creditOf(b) + b.pull * 0.3 - creditOf(a) - a.pull * 0.3)
     .slice(0, 60)
     .forEach((f) => order.length < PLOT_LIMITS.cardFacts && push(f));
-  const shown = order.slice(0, PLOT_LIMITS.cardFacts),
+  // Shares and counts that meet nothing the write-up says are left off, unless they belong with one that does. So is a wide table that is drawn turned round.
+  const told = new Set(
+      order.filter((f) => f.meets.length).map((f) => `${f.table}|${f.kind === "count" || f.kind === "share" ? "n" : f.kind}|${[...f.cols].sort().join("|")}`),
+    ),
+    lead = new Set(views.slice(0, 3).flatMap((v) => [v.mark, ...(v.mark?.parts ?? [])]));
+  let idle = 0;
+  const kept = order.filter((f) => {
+    if (m.tables.find((t) => t.id === f.table)?.turnedInto) return false;
+    const loose = m.tables.find((t) => t.id === f.table)?.turned && f.kind === "value" && f.meets.every((h) => h.s.where.every((w) => w.under === "table"));
+    if ((f.meets.length && !loose) || lead.has(f) || f.kind === "rows") return true;
+    const part = f.kind === "count" || f.kind === "share";
+    return (!part || told.has(`${f.table}|n|${[...f.cols].sort().join("|")}`)) && ++idle <= 18;
+  });
+  const shown = kept.slice(0, PLOT_LIMITS.cardFacts),
     rest = m.facts.filter((f) => !got.has(f) || !shown.includes(f));
   m.facts = [...shown, ...rest];
   m.facts.forEach((f, i) => (f.id = `F${i + 1}`));
@@ -51,9 +72,35 @@ export function settle(m: Material): Settled {
     rank = [...all, ...m.said.filter((s) => s.role !== "value")],
     id = new Map(rank.map((s, i) => [s, `S${i + 1}`])),
     back = new Map(rank.map((s, i) => [`S${i + 1}`, s]));
-  return Object.assign(m, { views, shown, stated: all.slice(0, PLOT_LIMITS.cardStated), ids: (s: Said) => id.get(s)!, sid: (q: string) => back.get(q) });
+  const out: Settled = Object.assign(m, {
+    views,
+    shown,
+    ready: [] as View[],
+    stated: all
+      .filter((s) => !(s.cell && s.where.every((w) => w.under === "table") && m.facts.some((f) => f.kind === "value" && f.meets.some((h) => h.s === s))))
+      .slice(0, PLOT_LIMITS.cardStated),
+    ids: (s: Said) => id.get(s)!,
+    sid: (q: string) => back.get(q),
+  });
+  out.ready = readyViews(out);
+  return out;
 }
 
+/** The stated numbers a view gives back, where the write-up says what it found. */
+export const givesBack = (m: Settled, v: View): Said[] => [
+  ...new Set(visible(m, v).flatMap((f) => f.meets.filter((h) => h.q >= 0.3 && h.s.figs + (h.s.of ? 2 : 0) > 0 && found(m, h.s)).map((h) => h.s))),
+];
+function readyViews(m: Settled): View[] {
+  const out: View[] = [],
+    seen = new Set<string>();
+  for (const v of m.views.slice(0, 12)) {
+    const k = `${v.table}|${v.y.join()}|${v.x ?? ""}|${v.by ?? ""}`;
+    if (out.length > 2 || !v.mark || seen.has(k) || !givesBack(m, v).length) continue;
+    seen.add(k);
+    out.push(v);
+  }
+  return out;
+}
 function columnCard(t: Table, c: Col): ColumnCard {
   let n = 0,
     lo = Infinity,
@@ -66,7 +113,13 @@ function columnCard(t: Table, c: Col): ColumnCard {
         hi = Math.max(hi, c.num[i]!);
       }
     }
-  const say = (v: number) => (c.type === "date" ? dayText(v, c.grain ?? "day") : plainNumber(v, c.dp).replace("\u2212", "-"));
+  const year = c.dp === 0 && lo >= 1500 && hi <= 2100,
+    lv = (v: number) => {
+      const i = c.type === "order" && c.levels ? c.num!.indexOf(v) : -1,
+        l = i < 0 ? "" : c.levels![c.lv![i]!]!;
+      return l && !l.includes(String(v)) ? l : "";
+    },
+    say = (v: number) => lv(v) || (year ? String(v) : c.type === "date" ? dayText(v, c.grain ?? "day") : plainNumber(v, c.dp).replace("\u2212", "-"));
   const count = c.levels?.map((value, k) => ({ value, n: c.lv!.reduce((a, v) => a + (v === k ? 1 : 0), 0) })).filter((l) => l.n);
   return {
     name: c.name,
@@ -83,7 +136,7 @@ function columnCard(t: Table, c: Col): ColumnCard {
 export function cardOf(m: Settled): Card {
   const lead = new Set([...m.views.slice(0, 12).map((v) => v.table), ...m.shown.map((f) => f.table)]);
   const tables: TableCard[] = m.tables
-    .filter((t) => lead.has(t.id) || m.tables.length <= 3)
+    .filter((t) => !t.turnedInto && (lead.has(t.id) || m.tables.length <= 3))
     .slice(0, 5)
     .map((t) => ({
       id: t.id,
@@ -112,6 +165,19 @@ export function cardOf(m: Settled): Card {
       ...(meets[0] && meets[0].q >= 0.3 ? { agrees: m.ids(meets[0].s) } : {}),
     })),
     stated: m.stated.map((s) => statedOf(m.ids(s), s)),
+    views: m.ready.map((v, i) => {
+      const s = givesBack(m, v);
+      return {
+        id: `V${i + 1}`,
+        form: v.form,
+        table: v.table,
+        ...(v.x ? { x: v.x } : {}),
+        y: v.y,
+        ...(v.by ? { by: v.by } : {}),
+        mark: v.mark!.id,
+        meets: s.map(m.ids),
+      };
+    }),
     lines: linesOf(m).map((l, i) => ({ id: `G${i + 1}`, at: l.place, name: l.name, quote: l.from ? l.from.text.slice(0, 160) : "" })),
   };
 }
@@ -145,12 +211,19 @@ export function cardText(m: Settled, card = cardOf(m)): string {
         out.push(`  first row: ${t.sample[0]!.join(" | ").slice(0, 180)}`);
     }
     const fs = card.facts.filter((f) => ts.some((t) => t.id === f.table)).slice(0, nf);
+    if (card.views?.length) {
+      out.push("Ready views: each gives back numbers the write-up states");
+      for (const v of card.views)
+        out.push(
+          `  ${v.id} "${v.form}" ${v.table}: ${v.y.map((n) => `"${n}"`).join(" and ")}${v.x ? ` ${v.form === "shares" ? "for each" : "against"} "${v.x}"` : ""}${v.by ? ` ${v.x ? "split by" : "for each"} "${v.by}"` : ""}; mark ${v.mark} (${words.get(v.mark)!.text}); gives back ${v.meets.slice(0, 5).join(", ")}${v.meets.length > 5 ? ` and ${v.meets.length - 5} more` : ""}`,
+        );
+    }
     if (fs.length) {
       out.push("Facts, worked out by code");
       for (const f of fs) {
         const g = words.get(f.id)!;
         out.push(
-          `  ${f.id} ${f.text}${f.of !== undefined ? ` of ${plainNumber(f.of, 0)}` : ""}: ${tame(g.words)} [${f.table}: ${[...f.cols, ...g.conds.map((c) => c.col)].filter((c, i, a) => a.indexOf(c) === i).join("; ")}]${f.agrees ? ` = ${f.agrees}` : ""}${g.unclear ? ", not a clear difference" : ""}`,
+          `  ${f.id} ${f.text}${f.of !== undefined ? ` of ${plainNumber(f.of, 0)}` : ""}: ${tame(g.words)} [${f.table}: ${[...f.cols, ...g.conds.map((c) => c.col)].filter((c, i, a) => a.indexOf(c) === i).join("; ")}]${f.agrees && card.stated.some((s) => s.id === f.agrees) ? ` = ${f.agrees}` : ""}${g.unclear ? ", not a clear difference" : ""}`,
         );
       }
     }

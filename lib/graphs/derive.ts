@@ -1,5 +1,7 @@
 import { has, isNum, numeric, type Col, type Table } from "./table";
 import { dayText, fitLine, plainName, stats, type Grain } from "./num";
+import { crossed, inTheirOrder, summed, type Cut as Joined } from "./cuts";
+import { turned, whenOf } from "./small";
 import { cutsIn, namesAfter, TYPES, type Cut, type Event, type Reference, type Said, type Sentence } from "./text";
 
 /**
@@ -11,6 +13,7 @@ export type Work = {
   tables: Table[];
   parts: Map<string, { part: string; whole: string }[]>;
   pairs: Map<string, { diff: string; a: string; b: string }[]>;
+  /** Cuts that give back the write-up's own numbers, best first. */ cuts: Map<string, Joined[]>;
   events?: string;
   refs?: string;
 };
@@ -28,8 +31,9 @@ const nameOf = (t: Table, want: string) => {
 const distinct = (c: Col) => new Set(Array.from(c.num!).filter((v) => !Number.isNaN(v)));
 
 export function derive(tables: Table[], all: Sentence[], said: Said[], refs: Reference[], events: Event[]): Work {
-  const w: Work = { tables: [...tables], parts: new Map(), pairs: new Map() };
+  const w: Work = { tables: [...tables], parts: new Map(), pairs: new Map(), cuts: new Map() };
   for (const t of tables) {
+    inTheirOrder(t);
     stages(t, all);
     if (t.n <= 20_000) {
       pairs(t, w);
@@ -41,6 +45,20 @@ export function derive(tables: Table[], all: Sentence[], said: Said[], refs: Ref
   for (const t of tables) {
     const p = panel(t, `T${w.tables.length + 1}`);
     if (p) w.tables.push(p);
+  }
+  for (const t of tables) {
+    if (w.tables.length > 40) break;
+    const q = turned(t, `T${w.tables.length + 1}`, said, all);
+    if (q) w.tables.push(q);
+  }
+  for (const t of tables) {
+    const c = crossed(t, said);
+    if (c.length) w.cuts.set(t.id, c);
+    if (w.tables.length < 40)
+      for (const q of summed(t, () => `T${w.tables.length + 1}`, said).slice(0, 2)) {
+        q.id = `T${w.tables.length + 1}`;
+        w.tables.push(q);
+      }
   }
   if (events.length >= 3) {
     const t = eventTable(events, `T${w.tables.length + 1}`);
@@ -183,7 +201,7 @@ function stages(t: Table, all: Sentence[]) {
           made: `cut from "${x.name}" at ${mid}, the stretch the write-up names`,
         });
       }
-    // "Before Saltmere there were 18": the row it names is the line, and is in neither side.
+    // "Before the ruling there were 18": the row it names is the line, and is in neither side.
     if (label && x.type === "order" && vals.size === t.n)
       for (const [word] of [...namesAfter(all)].sort((a, b) => b[1] - a[1]).slice(0, 12)) {
         const re = new RegExp(`\\b${word.replace(/[^\w]/g, ".")}\\b`, "i"),
@@ -275,7 +293,7 @@ function pairs(t: Table, w: Work) {
         named = /before|after|pre|post|baseline|old|new|control/.test(both);
       if (!(kin(a, b) || (named && a.unit === b.unit)) || m.filter((c) => c !== a && kin(a, c)).length > 1) continue;
       const idx = [...Array(t.n).keys()].filter((k) => has(a, k) && has(b, k));
-      if (idx.length < 6) continue;
+      if (idx.length < 3) continue;
       const x = idx.map((k) => a.num![k]!),
         y = idx.map((k) => b.num![k]!),
         sx = stats(x)!,
@@ -284,11 +302,12 @@ function pairs(t: Table, w: Work) {
         !(sx.median > 0 && sy.median > 0) ||
         sx.median / sy.median > 5 ||
         sy.median / sx.median > 5 ||
-        (x.every((v, k) => v <= y[k]!) && x.every((v) => Number.isInteger(v)) && /total|all|seen|out of|sales|opps/i.test(b.name))
+        (x.every((v, k) => v <= y[k]!) && x.every((v) => Number.isInteger(v)) && /total|all|seen|out of|sales/i.test(b.name))
       )
         continue;
       // Later minus earlier where the names say which is which; otherwise the first column minus the second.
-      const flip = /before|pre|baseline|old|control/i.test(a.name) && /after|post|new/i.test(b.name),
+      const [wa, wb] = [whenOf(a.name), whenOf(b.name)],
+        flip = (/before|pre|baseline|old|control/i.test(a.name) && /after|post|new/i.test(b.name)) || (!!wa && !!wb && wa.kind === wb.kind && wa.at < wb.at),
         [p, q] = flip ? [b, a] : [a, b];
       const num = new Float64Array(t.n).fill(NaN);
       for (const k of idx) num[k] = Number((p.num![k]! - q.num![k]!).toPrecision(12));
@@ -456,8 +475,28 @@ function outcomes(t: Table, said: Said[]) {
       continue;
     }
     // Two shades of yes ("allowed", "allowed in part") count together, so the test is of the commonest answer.
-    const not = g.levels!.length > 2 || good < 0 || top !== good,
-      is = not ? g.levels![top]! : g.levels![good]!;
+    // The answer the write-up counts in two of its groups ("21 of 30 finished") comes first, so the drawing runs the way the words do.
+    const counted = g.levels!.findIndex((_, a) =>
+      t.cols.some(
+        (h) =>
+          h !== g &&
+          h.type === "group" &&
+          !h.made &&
+          h.levels!.filter((_, k) => {
+            let n = 0,
+              y = 0;
+            h.lv!.forEach((v, i) => {
+              if (v === k && g.lv![i]! >= 0 && t.keep[i]) {
+                n++;
+                if (g.lv![i] === a) y++;
+              }
+            });
+            return y > 0 && said.some((s) => s.of === n && s.value === y);
+          }).length >= 2,
+      ),
+    );
+    const not = counted < 0 && (g.levels!.length > 2 || good < 0 || top !== good),
+      is = counted >= 0 ? g.levels![counted]! : not ? g.levels![top]! : g.levels![good]!;
     t.cols.push({
       name: nameOf(t, `${plainName(g.name)}${not ? " not" : ""} ${is.toLowerCase()}`),
       short: g.name,

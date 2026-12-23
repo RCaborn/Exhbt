@@ -2,11 +2,15 @@ import { FORM_RULES, FORMS, PLOT_LIMITS, RecipeSchema, isForm, type CheckId, typ
 import type { Settled } from "./card";
 import { creditOf, type Cond, type F } from "./facts";
 import {
+  asSmall,
   colOf,
   compose,
   distinctOf,
   fits,
+  gapCol,
+  leastRows,
   markOf,
+  nameless,
   rowsIn,
   statedOf,
   tableOf,
@@ -22,7 +26,11 @@ import { linesOf } from "./lines";
 import { readable } from "./say";
 import { plainName, plainNumber, squash, withUnit } from "./num";
 import { nullWords, tame, type Said } from "./text";
+import { guess, wrap } from "@/components/graphs/draw/text";
+import { found } from "./found";
+export { found };
 import { causes, claim, moves, stems, unmoved } from "./claims";
+import { countsItself } from "./placed";
 import { has, type Col, type Table } from "./table";
 
 /**
@@ -36,6 +44,8 @@ export type Outcome = {
   misses: Miss[];
   /** At most three, in plain words, for the person. */ questions: string[];
   /** Nothing in the write-up agrees with what the graph shows, so the person must look before it is published. */ unsure?: boolean;
+  /** At most three small graphs to pick from, when nothing in the write-up points at one. */ options?: Graph[];
+  /** The person's own sentence about what is drawn, when the title was lost: something to start the title's box with. */ suggest?: string;
 };
 
 /** Quote marks and brackets a small model wraps round a whole value, taken off: `""` is empty and `"Site"` is Site. */
@@ -71,9 +81,11 @@ export function repairPick(raw: unknown): { pick: Pick; bent: boolean } {
         .slice(0, n)
         .map((q) => q.slice(0, 80));
   const f = str("form").toLowerCase(),
-    none = !isForm(f);
+    none = !isForm(f),
+    view = /^\W*(V\d{1,2})\b/i.exec(str("view"))?.[1]?.toUpperCase();
   return {
     pick: {
+      ...(view ? { view } : {}),
       form: none ? "none" : (f as Form),
       table: str("table"),
       x: str("x"),
@@ -87,7 +99,7 @@ export function repairPick(raw: unknown): { pick: Pick; bent: boolean } {
       line: str("line"),
       names: list("names", 14),
     },
-    bent: none && f !== "none",
+    bent: none && f !== "none" && !(view && !f),
   };
 }
 
@@ -122,18 +134,86 @@ function mend(m: Settled, t: Table, form: Form, slot: "x" | "y", rest: { x?: str
   return (slot === "x" ? v?.x : v?.y[0]) ?? null;
 }
 
+/**
+ * A column of rates, one a row, averages to something else than the write-up's rate over all of them: 73.9% against
+ * 74.2%. Where the title gives the write-up's own and the two counts behind the column are in the table, the counts
+ * are drawn, so the lines stand where the title says. Changes `pick` in place, and only when every number has its twin.
+ */
+function pooled(m: Settled, pick: Pick) {
+  const t = m.tables.find((q) => q.id.toLowerCase() === pick.table.toLowerCase()),
+    y = t && pick.y.length === 1 ? findCol(t, pick.y[0]!)?.name : undefined,
+    c = t && y ? colOf(t, y) : undefined;
+  if (!t || !c?.num || c.unit !== "%" || !["time", "shares"].includes(pick.form)) return;
+  const here = m.facts.filter((f) => f.table === t.id),
+    words = `${pick.title} ${pick.note}`,
+    said = slotsOf(pick.title)
+      .map((id) => m.sid(id))
+      .filter((q): q is Said => !!q);
+  const own = here.find((f) => f.kind === "share" && f.conds.length > 0 && f.meets.some((h) => said.includes(h.s)));
+  if (!own || here.some((f) => f.cols[0] === y && f.meets.some((h) => said.includes(h.s)))) return;
+  const [a, b] = [own.cols[0]!, own.cols[1]!],
+    A = colOf(t, a),
+    B = colOf(t, b);
+  if (!A?.num || !B?.num) return;
+  const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && has(A, i) && has(B, i) && has(c, i) && B.num![i]! > 0);
+  if (rows.length < 4 || !rows.every((i) => Math.abs((100 * A.num![i]!) / B.num![i]! - c.num![i]!) <= 0.51)) return;
+  const at = (f: F) => JSON.stringify(f.conds),
+    of2 = (f: F) => f.cols[0] === a && f.cols[1] === b,
+    twin = (f: F) =>
+      here.find(
+        (q) =>
+          of2(q) &&
+          (f.kind === "mean" || f.kind === "median"
+            ? q.kind === "share" && at(q) === at(f)
+            : q.kind === f.kind && !!f.parts && q.parts?.length === f.parts.length && q.parts.every((p, i) => at(p) === at(f.parts![i]!))),
+      );
+  const ids = [...new Set([pick.mark.toUpperCase(), ...slotsOf(words)])].filter((id) => here.some((f) => f.id === id && f.cols[0] === y)),
+    to = new Map(ids.map((id) => [id, twin(here.find((f) => f.id === id)!)?.id]));
+  if ([...to.values()].some((q) => !q)) return;
+  const swap = (q: string) => q.replace(/\{(F\d+)\}/g, (w, id: string) => (to.has(id) ? `{${to.get(id)}}` : w));
+  Object.assign(pick, {
+    form: "shares",
+    y: [a, b],
+    mark: to.get(pick.mark.toUpperCase()) ?? pick.mark,
+    title: swap(pick.title),
+    note: swap(pick.note),
+    also: [],
+    names: pick.names.length > 1 ? [pick.names[0]!, "", "", ...pick.names.slice(2)] : pick.names,
+  });
+}
+
 export function choose(m: Settled, raw?: unknown): Outcome {
   const misses: Miss[] = [],
     miss = (id: CheckId, what: string) => misses.push({ id, what });
   if (raw === undefined) return byCode(m, misses);
-  const { pick, bent } = repairPick(raw);
+  const { pick, bent } = repairPick(raw),
+    byCode2 = () => byCode(m, misses, pick);
+  // A ready view named by its id brings its own columns. A fact that isn't about them goes with the columns the answer names.
+  const ready = m.ready.find((_, i) => pick.view === `V${i + 1}`);
+  if (pick.view && !ready && !pick.y.length) {
+    miss("column", `there is no view ${pick.view}`);
+    return byCode2();
+  }
+  if (ready) {
+    const f = m.facts.find((q) => q.id === pick.mark.toUpperCase()),
+      fits2 =
+        !f ||
+        (f.table === ready.table &&
+          (visible(m, ready).includes(f) ||
+            visible(m, { ...ready, only: f.conds.filter((c) => ![ready.x, ready.by, ...ready.y].includes(c.col)) }).includes(f)));
+    if (fits2 || !pick.y.length || pick.form === "none") {
+      if (!fits2 || !pick.mark) pick.mark = ready.mark?.id ?? "";
+      Object.assign(pick, { form: ready.form, table: ready.table, x: ready.x ?? "", y: ready.y, by: ready.by ?? "" });
+    }
+  }
   if (bent) {
     miss("shape", "the answer wasn't one of the forms");
-    return byCode(m, misses);
+    return byCode2();
   }
+  pooled(m, pick);
   if (pick.form === "none") {
     miss("none", "the model saw no graph");
-    return bySimple(m, misses);
+    return byCode(m, misses);
   }
 
   if (pick.form === "few") {
@@ -144,7 +224,7 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     );
     if (!g) {
       miss("column", "the stated numbers named aren't in the card");
-      return byCode(m, misses);
+      return byCode2();
     }
     const w = words(
       m,
@@ -172,10 +252,19 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     const holds = m.tables.filter((q) => pick.y.length && [pick.x, ...pick.y].every((n) => findCol(q, n)));
     t = holds.length === 1 ? holds[0] : only1.size === 1 ? tableOf(m, [...only1][0]!) : undefined;
     miss("table", `there is no table ${tame(pick.table).slice(0, 20)}`);
-    if (!t) return byCode(m, misses);
+    if (!t) return byCode2();
   }
-  const table = t,
-    asked = [pick.x, ...pick.y, pick.by].map((n) => (/^none$/i.test(n) && !findCol(table, n) ? "" : n)),
+  // A wide table is drawn turned round, so its columns are the thing, when, and the value.
+  if (t.turnedInto) t = tableOf(m, t.turnedInto) ?? t;
+  const table = t;
+  if (t.turned) {
+    const { thing, when, value } = t.turned;
+    pick.x = when;
+    pick.by = thing;
+    pick.y = [value];
+    if (pick.names.length > 3 && pick.names.length !== 4) pick.names = [];
+  }
+  const asked = [pick.x, ...pick.y, pick.by].map((n) => (/^none$/i.test(n) && !findCol(table, n) ? "" : n)),
     got = asked.map((n) => findCol(table, n)),
     last = asked.length - 1;
   if (got.some((g) => g?.bent)) miss("column", "a column's name was put right");
@@ -193,7 +282,7 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   if (!got[0]) {
     const q = mend(m, table, pick.form, "x", { y: ys });
     miss("column", `no column called "${tame(pick.x).slice(0, 40)}"`);
-    if (q === null && FORM_RULES[pick.form].x.min) return byCode(m, misses);
+    if (q === null && FORM_RULES[pick.form].x.min) return byCode2();
     x = q ?? "";
   }
   if (got.slice(1, last).some((g) => !g)) {
@@ -207,29 +296,31 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     );
     if (!ys.length) {
       const q = mend(m, table, pick.form, "y", { x, y: [] });
-      if (!q) return byCode(m, misses);
+      if (!q) return byCode2();
       ys.push(q);
     }
   }
   let v: View = { form: pick.form, table: table.id, ...(x ? { x } : {}), y: ys, ...(by ? { by } : {}), only: [], score: 0 };
 
+  v = asSmall(m, table, v);
   const wrong = fits(table, v);
   if (wrong) {
     miss("fit", wrong);
     const bare = v.by ? { ...v, by: undefined } : null,
       r = bare && !fits(table, bare) ? bare : refit(table, v);
-    if (!r) return byCode(m, misses);
-    v = r;
+    if (!r) return byCode2();
+    v = asSmall(m, table, r);
   }
   // A before-and-after column beside its own run says nothing the cut line doesn't, so the run is drawn whole and cut there.
   const split = colOf(table, v.by),
     run = colOf(table, v.x);
-  if (v.form === "time" && split?.spans && run?.num && inOrder(table, split, run)) {
+  if (!v.small && (v.form === "time" || v.form === "shares") && split?.spans && run?.num && inOrder(table, split, run)) {
     const whole = { ...v, by: undefined, ...(split.spans.on === run.name ? {} : { stage: split.name }) };
     if (!fits(table, whole)) v = whole;
   }
   // Ten readings at every stop are columns of dots with their averages joined, which is what the step is between.
   if (
+    !v.small &&
     v.form === "time" &&
     v.y.length === 1 &&
     !v.by &&
@@ -255,25 +346,25 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   }
   if (mark) v = { ...v, only: mark.only };
   let n = rowsIn(table, v).length;
-  for (let k = 0; k < 4 && n < FORM_RULES[v.form].rows[0]; k++) {
+  for (let k = 0; k < 4 && n < leastRows(v); k++) {
     miss("small", `${n} rows are too few for "${v.form}"`);
     const small = FORM_RULES[v.form].small;
     // The rows behind a few averages say more than the averages, so the engine's own graph comes before loose numbers.
     if (!small || small === "few") {
-      const c = byCode(m, misses);
-      if (c.origin === "code" && !c.unsure) return c;
+      const c = byCode2();
+      if (c.graph && !c.unsure) return c;
       const s = simpleFrom(m, v);
       return s ? done(m, s, misses, []) : c;
     }
     const next = refit(table, { ...v, form: small });
-    if (!next) return byCode(m, misses);
+    if (!next) return byCode2();
     v = { ...next, only: v.only };
     n = rowsIn(table, v).length;
   }
   if (!mark && !statedMark) {
     const f = markOf(m, v);
     miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked");
-    if (!f) return byCode(m, misses);
+    if (!f) return byCode2();
     mark = { f, only: v.only };
   }
   let fact = mark?.f;
@@ -283,7 +374,7 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     if (stand) {
       miss("centre", stand.why);
       fact = stand.f;
-      if (!fact) return byCode(m, misses);
+      if (!fact) return byCode2();
     }
   }
   const summary = table.from.kind === "doc-table" && !table.made && table.n < 10,
@@ -293,26 +384,53 @@ export function choose(m: Settled, raw?: unknown): Outcome {
         q.mark?.meets.some((h) => fact?.meets.some((k) => k.s === h.s)) &&
         !(tableOf(m, q.table)!.from.kind === "doc-table" && tableOf(m, q.table)!.n < 10),
     );
-  if (summary && v.form !== "shares" && behind) {
+  if (summary && !v.small && v.form !== "shares" && behind) {
     miss("centre", "averages were chosen where the rows behind them are in a file");
-    return byCode(m, misses);
+    return byCode2();
   }
 
   if (v.form === "nothing" && !(fact && unmoved(m, v, fact))) {
     miss("claim", "the rows do differ, so the graph can't say nothing changed");
     v = { ...v, form: v.x ? "cloud" : "marks" };
-    if (fits(table, v)) return byCode(m, misses);
+    if (fits(table, v)) return byCode2();
   }
   const also: F[] = [];
   for (const id of pick.also.slice(0, 4)) {
     const f = m.facts.find((q) => q.id === id.toUpperCase());
-    if (f && f.kind !== "rows" && f !== fact && !also.includes(f) && f.n >= 6 && f.table === table.id && also.length < PLOT_LIMITS.also) {
+    if (f && f.kind !== "rows" && f !== fact && !also.includes(f) && f.n >= 6 && !v.small && f.table === table.id && also.length < PLOT_LIMITS.also) {
       if (!shownIn(m, v, f)) also.push(f);
     } else if (f ? f !== fact : !m.sid(id.toUpperCase())) miss("also", `${tame(id).slice(0, 12)} left off`);
   }
 
+  return finish(
+    m,
+    pick,
+    v,
+    fact,
+    statedMark,
+    also,
+    misses,
+    asked.map((q, i) => (q ? (got[i]?.name ?? null) : "")).filter((q) => q !== ""),
+  );
+}
+/** The words held against the view, then the view with the words that passed. Whatever the drawing had to become, each keeps its place as long as it is still true of it. */
+function finish(
+  m: Settled,
+  pick: Pick,
+  v: View,
+  fact: F | undefined,
+  statedMark: Said | undefined,
+  also: F[],
+  misses: Miss[],
+  named: (string | null)[],
+  origin: "ai" | "code" = "ai",
+  questions: string[] = [],
+  unsure = false,
+): Outcome {
+  const table = tableOf(m, v.table)!,
+    run = colOf(table, v.x);
   const w = words(m, pick, fact ? { v, f: fact } : null, statedMark ? [statedMark] : [], misses);
-  if (fact && v.form === "time" && run) {
+  if (fact && (v.form === "time" || (v.form === "shares" && run?.num)) && !v.small && run) {
     const q = restage(m, table, v, run, fact, w);
     if (q) {
       v = { ...v, stage: q.stage };
@@ -320,43 +438,99 @@ export function choose(m: Settled, raw?: unknown): Outcome {
       w.note = q.note;
     }
   }
+  if (w.title && fact && v.small) fact = titled(m, v, fact, w.title);
   if (w.note && repeats(m, v, w.note, fact)) w.note = undefined;
-  if (!w.note && fact && (v.form === "marks" || v.form === "cloud") && !v.by) {
-    const q = ownNote(m, v, fact, w.title ?? "");
+  if (w.title && !w.note && fact && !v.small && (v.form === "marks" || v.form === "cloud") && !v.by) {
+    const q = ownNote(m, v, fact, w.title);
     if (q) {
       w.note = q.note;
       fact = q.f;
     }
   }
   // Names come in the order the columns were asked for, so each goes to the column asked for in its place.
-  const named = asked.map((q, i) => (q ? (got[i]?.name ?? null) : "")).filter((q) => q !== ""),
-    names: Record<string, string> = {};
+  const names: Record<string, string> = {};
   pick.names.slice(0, named.length + 1).forEach((q, i) => {
     const ok = goodName(q, m),
       col = named[i];
-    if (ok && col !== null) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase();
+    if (ok && col !== null && !loses(ok, col)) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase();
   });
+  const lost = nameless([v.x, ...v.y, v.by]).filter((c) => !names[c]);
+  if (lost.length && origin === "ai") {
+    misses.push({ id: "column", what: `"${lost[0]}" has no heading, and the answer didn't say what it is` });
+    return byCode(m, misses);
+  }
   const first = linesOf(m)[0],
     line = pick.line ? goodLine(pick.line, m) : "";
-  if (line === null) miss("words", "line: not the write-up's own words");
+  if (line === null) misses.push({ id: "words", what: "line: not the write-up's own words" });
+  // The model's words made it a graph of the model's as much as of the code's.
+  const kept = origin === "ai" || !!(w.title || w.note || w.tested),
+    by = kept ? ("ai" as const) : ("code" as const);
   const g = compose(m, v, {
     mark: fact,
     statedMark,
     also,
-    origin: "ai",
+    origin: by,
     ids: m.ids,
     line: line && first ? { key: first.key, name: line } : undefined,
     words: { title: w.title ?? "", note: w.note, tested: w.tested, names },
   });
-  if (!w.title) {
-    const auto = compose(m, v, { mark: fact, statedMark, also, origin: "ai", ids: m.ids, own: own(m, v, fact) });
-    g.recipe.title = auto.recipe.title;
-    g.recipe.facts = merge(auto.recipe.facts, g.recipe.facts);
-    g.recipe.stated = merge(auto.recipe.stated, g.recipe.stated);
-    if (!g.recipe.note && auto.recipe.note) g.recipe.note = auto.recipe.note;
-  }
-  g.recipe.origin = misses.length ? "ai-repaired" : "ai";
-  return done(m, g, misses, disagree(m, v, w.used), false, fact);
+  g.recipe.origin = by === "code" ? "code" : misses.length || origin === "code" ? "ai-repaired" : "ai";
+  const itself = w.title ? countsItself(m, w.title, { v, f: fact! }, fact) : null;
+  if (itself) g.recipe.notes = [itself, ...(g.recipe.notes ?? [])];
+  const o = done(m, g, misses, [...(w.title ? [] : [TITLE_ASK]), ...disagree(m, v, w.used), ...questions].slice(0, PLOT_LIMITS.questions), unsure, fact);
+  return w.title ? o : withOwn(m, v, fact, o);
+}
+/** In a table of a few rows the picture picks out what the title is about: "Cal swam the steadiest race, 32.8 s then 32.7 s" marks Cal's line, whichever number was sent as the mark. */
+function titled(m: Settled, v: View, mark: F, title: string): F {
+  const here = visible(m, v),
+    ids = slotsOf(title),
+    own = ids
+      .map((id) => {
+        const f = m.facts.find((q) => q.id === id),
+          s = f ? undefined : m.sid(id);
+        return (
+          f?.sizeOf ??
+          f ??
+          (s && [mark, ...(mark.parts ?? [])].some((q) => q.meets.some((h) => h.s === s))
+            ? [mark, ...(mark.parts ?? [])].find((q) => q.meets.some((h) => h.s === s))
+            : here.find((q) => q.kind === "value" && q.meets.some((h) => h.s === s && h.q >= 0.3)))
+        );
+      })
+      .filter((f): f is F => !!f && here.includes(f));
+  // "Eggs went up most, by 80p" is the eggs' rise, whoever else has an 80 in the table.
+  const by = v.by && tableOf(m, v.table)!.cols.find((c) => c.name === v.by),
+    saidOf = (f: F) => f.conds.find((c) => c.col === v.by)?.value,
+    low = title.toLowerCase();
+  if (by)
+    for (const id of ids) {
+      const s = m.sid(id),
+        near =
+          s &&
+          here
+            .filter((f) => f.kind === "value" && saidOf(f) && f.meets.some((h) => h.s === s) && low.includes(saidOf(f)!.toLowerCase()))
+            .sort((a, b) => low.indexOf(saidOf(a)!.toLowerCase()) - low.indexOf(saidOf(b)!.toLowerCase()) || a.cols[0]!.length - b.cols[0]!.length);
+      if (near && near.length > 1 && low.indexOf(saidOf(near[0]!)!.toLowerCase()) < title.indexOf(`{${id}}`)) return near[0]!;
+    }
+  if (!own.length) return mark;
+  // Two readings of one line are the gap between them.
+  const gap = own.length > 1 ? here.find((f) => f.kind === "diff" && f.parts?.every((p) => own.includes(p))) : undefined;
+  if (gap && !own.some((f) => f.parts)) return gap;
+  return own.includes(mark) || own.some((f) => mark.parts?.includes(f) || f.parts?.includes(mark)) ? mark : own[0]!;
+}
+/** What a person is asked when a graph has only a label over it. */
+export const TITLE_ASK = "What does this show? One line, in your own words.";
+/** The person's own sentence about these rows, where one stands up, to start the title's box with. */
+function withOwn(m: Settled, v: View, f: F | undefined, o: Outcome): Outcome {
+  const q = own(m, v, f);
+  return q && o.graph
+    ? {
+        ...o,
+        suggest: q.title.replace(/\{([FS]\d+)\}/g, (_, id: string) => {
+          const x = m.facts.find((y) => y.id === id) ?? m.sid(id);
+          return x ? ("kind" in x ? x.text : withUnit(x.text, x.unit && !x.text.includes(x.unit) ? x.unit : undefined)) : "";
+        }),
+      }
+    : o;
 }
 /** The run is cut where the title's own numbers are. When the title gives the average of a stretch and the marked jump was cut another way, the jump is the same step between the stretches the title talks about, so every number in the words can be read off the lines. */
 function restage(m: Settled, t: Table, v: View, x: Col, mark: F, w: { title?: string; note?: string }): { stage: string; fact: F; note?: string } | null {
@@ -450,10 +624,6 @@ function repeats(m: Settled, v: View, note: string, mark?: F): boolean {
     f = m.facts.find((q) => q.id === ids[0]) ?? visible(m, v).find((q) => s && q.of !== undefined && q.value === s.value && q.of === s.of);
   return !!f && f !== mark && f.kind === "count" && !/[,;]/.test(note);
 }
-const merge = <T extends { id: string }>(a: T[], b: T[]) => {
-  const s = new Map([...a, ...b].map((q) => [q.id, q]));
-  return [...s.values()].slice(0, PLOT_LIMITS.facts);
-};
 
 /** The first form these same columns do suit. A group column sent as x is what `marks` calls by, and the other way about. */
 function refit(t: Table, v: View): View | null {
@@ -478,7 +648,12 @@ function slice(m: Settled, t: Table, v: View, f: F): { f: F; only: Cond[] } | nu
   const here = new Set([v.x, ...v.y, v.by]),
     alias = (n: string) => {
       const c = colOf(t, n);
-      return here.has(n) || (c?.spans && c.spans.on === v.x) || t.cols.some((q) => q.tests?.on === n && here.has(q.name));
+      return (
+        here.has(n) ||
+        (v.small === "pair" && n === gapCol(t, v)) ||
+        (c?.spans && c.spans.on === v.x) ||
+        t.cols.some((q) => q.tests?.on === n && here.has(q.name))
+      );
     };
   const only = f.conds.filter((c) => !alias(c.col)),
     q = { ...v, only };
@@ -550,9 +725,33 @@ const material = (m: Settled) => {
   return s;
 };
 
+/** "In five years", where a table runs from 2018 to 2023, is read off its first and last rows. Six, counting both ends, is fair too. */
+function spanOut(m: Settled, s: string): string {
+  return s.replace(
+    /\b((?:in|over|across|within|after|through|for)\s+(?:the\s+|these\s+|its\s+|just\s+|only\s+)?)(\d+|[a-z]+)(\s+(years?|months?|terms?|weeks?|days?))\b/gi,
+    (all, a: string, n: string, tail: string, unit: string) => {
+      const k = NUMBER_WORDS[n.toLowerCase()] ?? Number(n),
+        u = unit.toLowerCase().replace(/s$/, "");
+      if (!Number.isFinite(k)) return all;
+      const fits = m.tables.some((t) =>
+        t.cols.some((c) => {
+          if (!c.num) return false;
+          const say = c.type === "date" ? c.grain : (c.say ?? c.name).toLowerCase().replace(/[^a-z].*$/, "");
+          if (say !== u) return false;
+          const v = [...c.num].filter((x, i) => t.keep[i] === 1 && Number.isFinite(x));
+          if (v.length < 2) return false;
+          const gap = Math.max(...v) - Math.min(...v),
+            len = c.type === "date" ? Math.round(gap / (u === "year" ? 365.25 : u === "month" ? 30.44 : u === "week" ? 7 : 1)) : gap;
+          return len === k || len + 1 === k;
+        }),
+      );
+      return fits ? `${a}${tail}` : all;
+    },
+  );
+}
 /** Numbers typed in digits or as words that the material doesn't hold. */
 export function madeUp(m: Settled, s: string): string[] {
-  const t = s.replace(/\{[FS]\d+\}/g, " ").replace(/\bone in (?:every )?[a-z]+\b/gi, " "),
+  const t = spanOut(m, s.replace(/\{[FS]\d+\}/g, " ").replace(/\bone in (?:every )?[a-z]+\b/gi, " ")),
     ok = material(m),
     bad = [...numbersIn(t)].filter((n) => !ok.has(n));
   // "41 ms" isn't in the material because somebody was P41: a number with a unit has to have been written with it.
@@ -573,6 +772,9 @@ export function madeUp(m: Settled, s: string): string[] {
 }
 const slotsOf = (s: string) => [...s.matchAll(/\{([^{}]*)\}/g)].map((q) => q[1]!.trim());
 
+/** Words of the method, not of the finding. A title is said aloud to somebody who wasn't there. */
+export const UNSAID =
+  /\b(?:correlat\w*|r[\s-]?squared|percentiles?|medians?|(?:in)?significan(?:t|tly|ce)|coefficients?|AUC|ROC)\b|\bR[²2](?![\w])|\b[pr]\s*[=<>≤]\s*(?=[\d.{−-])/i;
 type Checked = { title?: string; note?: string; tested?: string; used: Said[] };
 function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Said[], misses: Miss[]): Checked {
   const out: Checked = { used: [...stated] };
@@ -588,8 +790,11 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
       return undefined;
     };
     if (LINK.test(pick[field])) return fail("words", "holds a link or markup");
-    if (wordCount(s) > limit) return fail("words", `is ${wordCount(s)} words, over ${limit}`);
+    if (wordCount(s) > limit && !(field === "title" && wordCount(s) <= PLOT_LIMITS.titleMost && twoLines(printed(m, s))))
+      return fail("words", `is ${wordCount(s)} words, over ${limit}`);
     if (field === "title" && (/\?/.test(s) || wordCount(s) < 3)) return fail("words", "is a question or a label");
+    const stiff = field === "title" && UNSAID.exec(s);
+    if (stiff) return fail("words", `says "${stiff[0].trim()}", which nobody would say aloud`);
     if (field === "title") {
       const said = stems(`${m.text} ${m.tables.map((t) => t.cols.map((c) => c.name).join(" ")).join(" ")}`);
       if (![...stems(s.replace(/\{[FS]\d+\}/g, " "))].some((w) => said.has(w)) && !numbersIn(s.replace(/\{[FS]\d+\}/g, " ")).size)
@@ -614,7 +819,16 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
     const ways = new Set(moves(s).map((q) => q.way));
     return ways.has(-1) && !ways.has(1)
       ? facts
-          .filter((f) => f.value < 0 && (f.parts || f.kind === "slope" || f.kind === "change"))
+          .filter(
+            (f) =>
+              f.value < 0 &&
+              (f.parts ||
+                f.kind === "slope" ||
+                f.kind === "change" ||
+                (f.kind === "value" &&
+                  (/ minus | change$/.test(f.cols[0] ?? "") ||
+                    new RegExp(`\\b(?:lost|loses?|losing|loss of|down|fell by|dropped by)\\b(?:(?!\\bto\\b)[^{])*\\{${f.id}\\}`, "i").test(s)))),
+          )
           .reduce((t, f) => t.replaceAll(`{${f.id}}`, `{${size(m, f).id}}`), s)
       : s;
   };
@@ -624,6 +838,19 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
   out.tested = test("tested", PLOT_LIMITS.testedWords);
   return out;
 }
+/** The words with their numbers in, near enough to measure. */
+const printed = (m: Settled, s: string) =>
+  s.replace(/\{([FS]\d+)\}/g, (_, id: string) => {
+    const f = m.facts.find((q) => q.id === id),
+      q = f ? undefined : m.sid(id);
+    return f?.text ?? (q ? withUnit(q.text.replace(/%$/, ""), q.unit) : "");
+  });
+/** Whether a title stands on two lines of a 340px screen, in the size and the face it is set in there. */
+const PHONE = 340,
+  SIZE = 24,
+  TIGHT = -0.03;
+const face = guess(1);
+export const twoLines = (s: string) => wrap(s, PHONE, SIZE, "f", (t, z, w) => face(t, z, w) / 1.06 + t.length * z * TIGHT).length <= 2;
 function size(m: Settled, f: F): F {
   const words = `size of ${f.id}`,
     had = m.facts.find((q) => q.words === words);
@@ -636,6 +863,7 @@ function size(m: Settled, f: F): F {
     words,
     meets: [],
     parts: undefined,
+    sizeOf: f,
     pull: 0,
   };
   m.facts.push(g);
@@ -658,6 +886,11 @@ function shorter(s: string, limit: number): string {
 }
 const tame2 = (s: string) => squash(s.replace(/[<>`]/g, " ").replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " "));
 
+/** A name may be shorter than the heading, but thousands of loans can't become loans. */
+const loses = (name: string, heading?: string) => {
+  const big = /\((?:in )?(hundreds|thousands|millions|billions|'?000s|k|bn)\)/i.exec(heading ?? "")?.[1];
+  return !!big && !/hundred|thousand|million|billion|000|\bbn\b|\bk\b/i.test(name);
+};
 function goodName(n: string, m: Settled): string | null {
   const s = tame(n).slice(0, PLOT_LIMITS.nameChars + 1);
   if (!s || s.length > PLOT_LIMITS.nameChars || LINK.test(n) || causes(s) || s.split(" ").length > PLOT_LIMITS.nameWords + 1) return null;
@@ -715,7 +948,7 @@ function own(m: Settled, v: View, f?: F): Titled | undefined {
       m,
       visible(m, v),
       f,
-      (s, facts, saids) => (!many || facts.length > 1) && (v.form !== "nothing" || nullWords(s)) && !claim(m, s, { v, f }, facts, saids),
+      (s, facts, saids) => !UNSAID.test(s) && (!many || facts.length > 1) && (v.form !== "nothing" || nullWords(s)) && !claim(m, s, { v, f }, facts, saids),
     );
   // "p95" is a word for the write-up. For times it is what the slowest one in twenty wait.
   if (q && /^(ms|s|min|h)$/.test(colOf(tableOf(m, v.table)!, v.y[0])?.unit ?? "")) {
@@ -724,23 +957,51 @@ function own(m: Settled, v: View, f?: F): Titled | undefined {
   }
   return q;
 }
-export function byCode(m: Settled, misses: Miss[] = []): Outcome {
-  const v = m.views.slice(0, 6).find((q) => q.mark),
-    agreed = v?.mark && (v.form === "nothing" || creditOf(v.mark) > 0.25 || visible(m, v).some((f) => creditOf(f) > 0.4));
-  const made = v && tableOf(m, v.table)!.made && v.form === "dated";
-  if (!v || !v.mark || (!agreed && !made && few(m))) return bySimple(m, misses);
-  const g = compose(m, v, { origin: "code", ids: m.ids, own: own(m, v, v.mark) }),
+/** A write-up whose one table is the only data there is has stated every number in it. */
+const onlyTable = (m: Settled, v: View) => {
+  const t = tableOf(m, v.table)!;
+  return !!v.small && t.from.kind === "doc-table" && m.tables.filter((q) => !q.made).length === 1;
+};
+/**
+ * The engine's own graph: its best view that gives back a number the write-up states where it says
+ * what it found. Nothing less is drawn without being asked for. With the model's answer to hand, the
+ * words that are still true of what is drawn are kept.
+ */
+export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick): Outcome {
+  const gives = (v: View) =>
+    (v.form === "nothing" && !!v.mark?.unclear) ||
+    (tableOf(m, v.table)!.made && v.form === "dated") ||
+    onlyTable(m, v) ||
+    visible(m, v).some((f) => f.meets.some((h) => h.q >= 0.3 && h.s.figs + (h.s.of ? 2 : 0) > 0 && found(m, h.s) && creditOf(f) > 0.25));
+  const v = m.views.slice(0, 6).find((q) => q.mark && gives(q)),
     q: string[] = [];
+  if (!v) return bySimple(m, misses, pick);
   if (tableOf(m, v.table)!.confirm) q.push("These points were read back from the picture in your PDF. Do they match your graph?");
-  if (!agreed && !made) q.push("Nothing in your write-up gives this number. Is it the result you want to show?");
-  return done(m, g, misses, q, !agreed && !made);
+  if (pick) {
+    const f = m.facts.find((x) => x.id === pick.mark.toUpperCase()),
+      mark = f && visible(m, v).includes(f) ? f : v.mark,
+      t = tableOf(m, v.table)!,
+      cols = [pick.x, ...pick.y, pick.by].filter((n) => n && !/^none$/i.test(n)).map((n) => findCol(t, n)?.name ?? null);
+    // A note about something that isn't in the picture has nothing to stand beside.
+    const other = !!pick.y.length && !!v.y.length && !pick.y.some((n) => findCol(t, n));
+    return finish(m, other ? { ...pick, note: "" } : pick, v, mark, undefined, [], misses, cols, "code", q);
+  }
+  return withOwn(m, v, v.mark, done(m, compose(m, v, { origin: "code", ids: m.ids }), misses, [TITLE_ASK, ...q]));
 }
-export function bySimple(m: Settled, misses: Miss[] = []): Outcome {
-  const g = few(m),
+export function bySimple(m: Settled, misses: Miss[] = [], pick?: Pick): Outcome {
+  const all = few(m),
+    g =
+      all &&
+      all.recipe.y.some((id) => {
+        const s = m.sid(id);
+        return !!s && found(m, s);
+      })
+        ? all
+        : null,
     questions: string[] = [];
-  if (!m.said.some((s) => s.role === "value" && (s.figs > 1 || s.of))) questions.push("What did you find, in one sentence with its number?");
+  if (!g) return nothingYet(m, misses);
   if (!m.tables.some((t) => t.from.kind !== "doc-table" && !t.made)) questions.push("Do you have the file behind this, such as a spreadsheet or a CSV?");
-  const col = g && m.sid(g.recipe.y[0]!)?.cell,
+  const col = m.sid(g.recipe.y[0]!)?.cell,
     other = col && [...new Set(m.said.filter((s) => s.cell?.[0] === col[0]).map((s) => s.name!.split(", ").slice(1).join(", ")))].filter(Boolean);
   if (other && other.length > 1)
     questions.unshift(
@@ -751,7 +1012,7 @@ export function bySimple(m: Settled, misses: Miss[] = []): Outcome {
     );
   questions.push("How many did you measure or ask?");
   // The two numbers are sure. What they count may not be, so the person says.
-  if (g && g.recipe.y.some((id) => !m.sid(id)?.name))
+  if (g.recipe.y.some((id) => !m.sid(id)?.name))
     questions.unshift(
       `${g.recipe.y
         .map((id) => {
@@ -760,9 +1021,44 @@ export function bySimple(m: Settled, misses: Miss[] = []): Outcome {
         })
         .join(" and ")}: what do these measure?`,
     );
-  return g
-    ? done(m, g, misses, questions.slice(0, PLOT_LIMITS.questions))
-    : { graph: null, origin: "none", misses, questions: questions.slice(0, PLOT_LIMITS.questions) };
+  const w = pick
+    ? words(
+        m,
+        pick,
+        null,
+        g.recipe.y.map((id) => m.sid(id)!),
+        misses,
+      )
+    : undefined;
+  if (w?.title) {
+    g.recipe.title = w.title;
+    g.recipe.origin = "ai-repaired";
+    if (w.note) g.recipe.note = w.note;
+  } else questions.unshift(TITLE_ASK);
+  return done(m, g, misses, questions.slice(0, PLOT_LIMITS.questions));
+}
+/** Nothing the write-up says it found can be seen in the files, so nothing is drawn. One question, and up to three small graphs of what is there. */
+function nothingYet(m: Settled, misses: Miss[]): Outcome {
+  const seen = new Set<string>(),
+    options: Graph[] = [];
+  for (const v of m.views) {
+    const t = tableOf(m, v.table)!,
+      k = `${v.y[0]}|${v.by ?? v.x ?? ""}`;
+    if (options.length > 2 || !v.mark || (t.from.kind === "doc-table" && !t.made) || seen.has(k)) continue;
+    seen.add(k);
+    const g = compose(m, v, { origin: "code", ids: m.ids });
+    if (g.recipe.form !== "nothing" && looseGap(m, g.recipe.title, v.mark)) g.recipe.unclear = true;
+    readable(g.recipe, t);
+    g.recipe = RecipeSchema.parse(g.recipe);
+    options.push(g);
+  }
+  return {
+    graph: null,
+    origin: "none",
+    misses,
+    questions: [options.length ? "Which of these shows your result?" : "What did you find, in one sentence with its number?"],
+    ...(options.length ? { options } : {}),
+  };
 }
 function simpleFrom(m: Settled, v: View): Graph | null {
   const s = visible(m, v)

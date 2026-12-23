@@ -1,19 +1,19 @@
-import type { PlotData, Recipe } from "@/lib/graphs/recipe";
+import type { Fact, PlotData, Recipe } from "@/lib/graphs/recipe";
 import { PLOT_LIMITS } from "@/lib/graphs/limits";
 import { readLook, type Look } from "./look";
 import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
-import { esc, guess, number, unit, type Measure } from "./text";
+import { asYears, date, dateShow, esc, guess, number, oddPlural, unit, type Measure } from "./text";
 import { plane } from "./plane";
 import { few, strips } from "./strips";
-import { shares } from "./parts";
+import { small } from "./small";
+import { shareCells, shares } from "./parts";
 import { calendar, time } from "./run";
 import { spreads } from "./curves";
-import { match } from "./slice";
+import { conditions, match } from "./slice";
 import { mean, median } from "./scale";
 
 export { LAYERS, type Layer, type Hits, type Readout, type Zoom } from "./scene";
 export { readLook, type Look } from "./look";
-export { GRAPH_CSS } from "./css";
 
 /** A graph that has been through every check: the stored recipe, and its rows if they live in a file of their own. */
 export type Checked = { recipe: Recipe; data?: PlotData };
@@ -57,6 +57,12 @@ export function thin(g: Checked, cap: number): Checked {
     hot = f?.where ? match(data, f.where) : null,
     keep = new Set<number>();
   if (hot && hot.filter(Boolean).length <= cap * 0.3) hot.forEach((v, i) => v && keep.add(i));
+  // The one row a smallest or a largest is stays in, or its number would have nothing to point at.
+  if (f && (f.kind === "min" || f.kind === "max")) {
+    const c = data.cols.find((q) => q.name === f.cols[0]),
+      i = c?.v?.findIndex((v, j) => v !== null && (!hot || hot[j]) && Math.abs(v / 10 ** (c.dp ?? 0) - f.value) < 1e-9) ?? -1;
+    if (i >= 0) keep.add(i);
+  }
   for (const c of data.cols)
     if (c.v && !c.levels) {
       let a = -1,
@@ -102,14 +108,15 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
     data = rowsOf(cut);
   const at = (head: number, last: boolean, wide = width, tall = o.height) => {
     const s = new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tall),
-      G = new Graph(r, data);
+      G = new Graph(r, data, rowsOf(g));
     // Nothing to draw. The checks stop this before it gets here; a page still shouldn't break on it.
     if (r.form !== "few" && !drawable(r, data)) {
       s.h = 1;
       s.said.push("There are no rows to draw");
       return s;
     }
-    if (r.form === "few") few(s, G);
+    if (r.small && r.form !== "few") small(s, G);
+    else if (r.form === "few") few(s, G);
     else if (r.form === "cloud" || (r.form === "nothing" && r.x)) plane(s, G);
     else if (r.form === "time") time(s, G, o.window);
     else if (r.form === "calendar") calendar(s, G);
@@ -139,12 +146,17 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
   if (s.want) s = at(best.head, true);
   if (o.height) s.h = o.height;
   // What changes how the picture is read stays in view. How the lines were made waits behind one press.
-  const must = /starts at|logarithmic|left out|chosen evenly|no rows/,
+  const must = /starts at|in every 100|^95% are|^The black lines are|logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall) tick/,
     said = s.said.filter((t) => must.test(t)),
     more = s.said.filter((t) => !must.test(t));
+  // "Swimmers starts at 100" isn't English: a name that may be a plural leaves the scale to start.
+  said.forEach((t, i) => {
+    const n = /^(.+) (starts at .+)$/.exec(t);
+    if (n && n[1]!.split(" ").some((w, j, l) => (j === 0 || j === l.length - 1) && w.length > 3 && /[^su]s$/i.test(w))) said[i] = `The scale ${n[2]}`;
+  });
   if (r.thin && r.thin.shown < r.thin.of) said.push(`Showing ${number(r.thin.shown)} of ${number(r.thin.of)}, chosen evenly`);
   for (const c of r.clamp ?? []) said.push(`${number(c.n)} past ${number(c.at)} sit on the edge`);
-  said.push(...s.below.map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
+  said.push(...s.below.filter((t) => /[a-z]{3}/i.test(t)).map((t) => t.charAt(0).toUpperCase() + t.slice(1)));
   return { svg: s.svg(o.upTo ?? "finding", speak(cut)), width, height: s.h, hits: s.hits, zoom: s.zoom, said, more, scene: s };
 }
 
@@ -163,23 +175,28 @@ export const draw = (g: Checked, width: number, o: Options = {}): string => layo
 export function speak(g: Checked): string {
   const r = g.recipe,
     G = new Graph(r, rowsOf(g)),
-    n = r.thin?.of ?? G.n;
+    lines = r.small === "run" ? G.col(r.by)?.levels?.length : undefined,
+    n = lines ?? r.thin?.of ?? G.n;
+  // A table of yes and no has one row for each answer, and a file called "lectures" says nothing of who gave them.
+  const noun = r.form === "shares" && r.y.length === 1 ? undefined : r.names.row;
   const what =
     r.form === "few"
       ? r.y.map((id) => `${r.names[id] ?? ""} ${G.value(id)?.text ?? ""}`.trim()).join(", ")
-      : `${number(n)} ${r.names.row ? plural(r.names.row, n) : "rows"}`;
+      : `${number(n)} ${noun ? plural(noun, n) : n === 1 ? "row" : "rows"}`;
   return `${G.words(r.title)}. ${what}.`;
 }
 export const plural = (w: string, n: number) =>
   n === 1
     ? w
-    : /(s|x|ch|sh)$/.test(w)
-      ? `${w}es`
-      : /[^aeiou]y$/.test(w)
-        ? `${w.slice(0, -1)}ies`
-        : /person$/.test(w)
-          ? w.replace(/person$/, "people")
-          : `${w}s`;
+    : oddPlural(w)
+      ? oddPlural(w)!
+      : /(s|x|ch|sh)$/.test(w)
+        ? `${w}es`
+        : /[^aeiou]y$/.test(w)
+          ? `${w.slice(0, -1)}ies`
+          : /person$/.test(w)
+            ? w.replace(/person$/, "people")
+            : `${w}s`;
 
 /** The numbers behind the picture, for a screen reader: each group's count, middle and ends, then the picked-out rows. */
 export function table(g: Checked): string {
@@ -194,6 +211,8 @@ export function table(g: Checked): string {
         return v ? `<tr><th scope="row">${esc(r.names[id] ?? id)}</th><td>${esc(v.text)}${v.pm ? ` ± ${v.pm}` : ""}</td></tr>` : "";
       })
       .join("")}</tbody></table>`;
+  if (r.small) return smallTable(G, cap);
+  if (r.form === "shares") return shareTable(G, cap, data);
   const vn = r.form === "dated" ? [r.x!] : r.y,
     by = data.cols.find((c) => c.name === r.by),
     groups = by?.levels ?? ["All"],
@@ -212,9 +231,124 @@ export function table(g: Checked): string {
     });
   }
   const facts = r.facts.map(
-    (f) => `<tr><th scope="row">${esc(f.where || f.kind)}</th><td colspan="5">${esc(f.text)}${f.of ? ` of ${number(f.of)}` : ""}</td></tr>`,
+    (f) => `<tr><th scope="row">${esc(factSaid(G, f, data))}</th><td colspan="5">${esc(f.text)}${f.of ? ` of ${number(f.of)}` : ""}</td></tr>`,
   );
   return `<table>${cap}<thead><tr><th scope="col">Group</th><th scope="col">Rows</th><th scope="col">Median</th><th scope="col">Average</th><th scope="col">Smallest</th><th scope="col">Largest</th></tr></thead><tbody>${rows.join("")}${facts.join("")}</tbody></table>`;
+}
+
+/** A few rows are the numbers: each is printed, and a wide table keeps its own shape. */
+/** A finding's row in the hidden table, in words: what was worked out, of what, in which rows. */
+const KINDS: Record<string, string> = {
+  rows: "Rows",
+  count: "Rows",
+  share: "Share",
+  mean: "Average",
+  median: "Median",
+  p95: "95 in every 100 are under",
+  min: "Smallest",
+  max: "Largest",
+  value: "Value",
+  diff: "Difference",
+  change: "Change",
+  percent: "Change",
+  ratio: "Times as many",
+  link: "How closely the two move together, from \u22121 to 1",
+  slope: "Slope",
+  fit: "How well the straight line fits, from 0 to 1",
+  past: "How far from the line",
+  tail: "Rows past the line",
+  top: "Rows among the largest",
+};
+const OPS: Record<string, string> = { "=": "", "!=": "not ", "<": "under ", "<=": "up to ", ">": "over ", ">=": "" };
+function factSaid(G: Graph, f: Fact, data: PlotData): string {
+  const day = (v: string) => (/^\d{4}-\d\d-\d\d$/.test(v) ? date(Date.parse(v) / 864e5, "day") : v),
+    cs = conditions(
+      f.where,
+      data.cols.map((c) => c.name),
+    ),
+    only = cs
+      ?.filter((c) => c.col)
+      .map((c) =>
+        G.col(c.col)?.type === "date"
+          ? `${{ ">=": "from ", ">": "after ", "<": "before ", "<=": "up to ", "=": "", "!=": "not " }[c.op]}${day(c.value)}`
+          : `${G.name(c.col)} ${OPS[c.op]}${G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value}${c.op === ">=" ? " or more" : ""}`,
+      );
+  return [
+    `${KINDS[f.kind] ?? "Value"}${f.cols[0] && !["rows", "count", "tail", "top", "link", "fit"].includes(f.kind) && !cs?.some((c) => c.col === f.cols[0]) ? `, ${G.name(f.cols[0])}` : ""}`,
+    ...(only ?? []),
+  ].join(", ");
+}
+function shareTable(G: Graph, cap: string, data: PlotData): string {
+  const r = G.r,
+    xc = G.col(r.x)!,
+    by = G.col(r.by),
+    cells = shareCells(G).sort((a, b) => a.x - b.x || a.k - b.k),
+    few = new Set(cells.map((c) => c.x)).size <= 8;
+  const heads = [G.name(r.x!), ...(by?.levels ? [G.name(r.by!)] : []), r.y[1] ? G.name(r.y[0]!) : "Count", r.y[1] ? G.name(r.y[1]) : "Out of", "Share"];
+  const lines = cells.map((c) => [
+    xc.levels ? G.called(xc.levels[c.x]!, r.x) : xc.type === "date" ? date(c.x, dateShow(xc.v!)) : number(c.x, xc.dp ?? 0),
+    ...(by?.levels ? [G.called(by.levels[c.k]!, r.by)] : []),
+    number(c.a),
+    number(c.b),
+    `${number((100 * c.a) / c.b, 1)}%`,
+  ]);
+  // A share over a run of weeks isn't one of the rows above, so it has its own.
+  const facts = r.facts
+    .filter((f) => !few || !["share", "count", "rows"].includes(f.kind))
+    .map((f) => `<tr><th scope="row">${esc(factSaid(G, f, data))}</th><td colspan="${heads.length - 1}">${esc(f.text)}</td></tr>`);
+  return `<table>${cap}<thead><tr>${heads.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${lines
+    .map(
+      (q) =>
+        `<tr><th scope="row">${esc(q[0]!)}</th>${q
+          .slice(1)
+          .map((v) => `<td>${esc(v)}</td>`)
+          .join("")}</tr>`,
+    )
+    .join("")}${facts.join("")}</tbody></table>`;
+}
+function smallTable(G: Graph, cap: string): string {
+  const r = G.r,
+    by = G.col(r.by),
+    x = r.x ? G.val(r.x) : [],
+    line = (q: string[]) =>
+      `<tr><th scope="row">${esc(q[0]!)}</th>${q
+        .slice(1)
+        .map((v) => `<td>${esc(v)}</td>`)
+        .join("")}</tr>`,
+    page = (heads: string[], rows: string[][]) =>
+      `<table>${cap}<thead><tr>${heads.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(line).join("")}</tbody></table>`;
+  const cell = (n: string, i: number) => {
+    const c = G.col(n)!,
+      v = G.val(n)[i];
+    return v === null || v === undefined
+      ? ""
+      : c.levels
+        ? G.called(c.levels[c.v![i]!]!, n)
+        : c.type === "date"
+          ? date(v, dateShow(c.v!))
+          : asYears(c, c.v!)
+            ? String(v)
+            : unit(number(v, c.dp ?? 0), c.unit);
+  };
+  if (r.small === "run" && by?.levels) {
+    const at = [...new Set(x.filter((v) => v !== null))].sort((a, b) => a! - b!);
+    return page(
+      [G.name(r.by!), ...at.map((v) => cell(r.x!, x.indexOf(v)))],
+      by.levels.map((l, k) => [
+        G.called(l, r.by),
+        ...at.map((v) => {
+          const i = x.findIndex((q, j) => q === v && by.v![j] === k);
+          return i < 0 ? "" : cell(r.y[0]!, i);
+        }),
+      ]),
+    );
+  }
+  const cols = [...new Set([r.by, r.x, ...r.y].filter((n): n is string => !!n))],
+    named = !by && r.small === "points" && !!G.label(0);
+  return page(
+    [...(named ? [r.names.row ?? "Name"] : []), ...cols.map((n) => G.name(n))],
+    Array.from({ length: G.n }, (_, i) => [...(named ? [G.label(i)] : []), ...cols.map((n) => cell(n, i))]),
+  );
 }
 
 /** The recipe for a small graph beside the main one: one fact, on the same rows. */
@@ -240,6 +374,7 @@ export function miniOf(g: Checked, k: number): Checked | null {
     recipe: {
       ...r,
       form: m.form,
+      small: undefined,
       x: two ? nums[1] : m.form === "time" || m.form === "dated" || m.form === "calendar" ? date : undefined,
       y,
       by: group,
@@ -248,12 +383,15 @@ export function miniOf(g: Checked, k: number): Checked | null {
       note: undefined,
       tested: undefined,
       minis: [],
+      centre: ((k) => (k === "mean" || k === "median" ? k : r.centre))(r.facts.find((q) => q.id === f.parts?.[0])?.kind ?? f.kind),
       steps: undefined,
       guide: undefined,
       window: undefined,
       unclear: undefined,
       names:
-        m.title.toLowerCase().startsWith((r.names[y[0] ?? ""] ?? "\u0000").replace(/,.*$/, "").toLowerCase()) && !two ? { ...r.names, [y[0]!]: "" } : r.names,
+        m.title.toLowerCase().startsWith((r.names[y[0] ?? ""] ?? "\u0000").replace(/,(?!\d).*$/, "").toLowerCase()) && !two
+          ? { ...r.names, [y[0]!]: "" }
+          : r.names,
       log,
       clamp: undefined,
     },

@@ -5,7 +5,7 @@ import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale } fro
 import type { Graph, Note, Scene, Shade } from "./scene";
 import { cell, date, dateShow, day, month, number, unit, wrap } from "./text";
 
-const short = (s: string) => s.replace(/,.*$/, "");
+const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const path = (p: [number, number][]) => (p.length ? `M${p.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}` : "");
 
 /** `time`: one or two measures along time, or two groups of rows, with a window to open when the run is long. */
@@ -31,6 +31,11 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   const all = rows.flatMap((i) => Y.map((v) => v[i]!));
   let lo = Math.min(...all),
     hi = Math.max(...all);
+  if (!log && r.guide?.axis !== "x")
+    for (const v of g.lines()) {
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    }
   if (log) {
     lo *= 0.88;
     hi *= 1.14;
@@ -135,9 +140,12 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     const f = g.value(r.guide.at);
     if (f && r.guide.axis === "x") upright(s, x(f.value), top - s.head, foot, r.guide.name ?? f.text, box);
     else if (f) {
-      const d = seg([left, y(f.value)], [right, y(f.value)]);
-      s.line("guides", path(d), "gx-guide");
-      s.along("guides", [{ text: r.guide.name ?? f.text }], d, box);
+      const ls = g.lines().filter((v) => v >= lo && v <= hi),
+        at = ls.at(-1);
+      if (ls.length > 1) s.line("guides", path(seg([left, y(ls[0])], [right, y(ls[0])])), "gx-guide");
+      const d = at === undefined ? [] : seg([left, y(at)], [right, y(at)]);
+      if (d.length) s.line("guides", path(d), "gx-guide");
+      if (d.length) s.along("guides", [{ text: r.guide.name ?? f.text }], d, box);
     }
   }
 
@@ -152,8 +160,8 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
       since = r.guide?.axis === "x" ? (g.value(r.guide.at)?.value ?? xs[0]) : xs[0];
     const c = gapped
         ? middle(mids[0].pts, mids[1].pts, mids[0].pts.findIndex(([a]) => a > x(since)) + 1)
-        : H.length
-          ? heart(H.map((q) => q.p))
+        : tip(g, pts, Y, picked) || H.length
+          ? (tip(g, pts, Y, picked) ?? heart(H.map((q) => q.p)))
           : heart(hot.length ? hot.map((q) => q.p) : pts.map((q) => q.p)),
       max = s.phone ? 140 : 200;
     if (H.length && H.length <= 3 && !gapped) for (const q of H) s.ring("finding", q.p[0], q.p[1], rad * 1.2 + 3.2);
@@ -224,6 +232,15 @@ function said(g: Graph, i: number, ys: string[], strong: (i: number, k: number) 
   };
 }
 
+/** The one mark that is the smallest or the largest the words give: a number points at the reading it is. */
+function tip(g: Graph, pts: { p: [number, number]; i: number; k: number }[], Y: (number | null)[][], picked: boolean[] | null): [number, number] | null {
+  const f = g.fact(g.r.mark),
+    k = f && (f.kind === "min" || f.kind === "max") ? g.r.y.indexOf(f.cols[0]!) : -1;
+  return k < 0
+    ? null
+    : (pts.find((q) => (g.r.y.length < 2 || q.k === k) && Math.abs((Y[g.r.y.length < 2 ? 0 : k]![q.i] ?? NaN) - f!.value) < 1e-9 && (!picked || picked[q.i]))
+        ?.p ?? null);
+}
 type Ctx = {
   rows: number[];
   X: (number | null)[];
@@ -292,7 +309,7 @@ function opened(s: Scene, g: Graph, c: Ctx): number {
     { halo: true },
   );
   if (c.note && hot.length) {
-    const h = heart(hot.map((q) => q.p)),
+    const h = tip(g, pts, c.Y, c.picked) ?? heart(hot.map((q) => q.p)),
       max = s.phone ? 140 : 210;
     s.callout(
       "finding",

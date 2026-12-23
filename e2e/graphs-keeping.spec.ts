@@ -15,6 +15,7 @@ import { sameJson } from "../lib/json";
 import { DEFAULT_THEME } from "../lib/portfolio-themes";
 import { drawGraph } from "../components/graphs/drawn";
 import { fill } from "../components/graphs/draw/text";
+import { asShown } from "./fixtures/graphs/cases/shown";
 import { dirs, filesOf, FIXTURES, is } from "./graphs";
 import { asStored } from "./graphs-stores";
 
@@ -27,8 +28,8 @@ const made = new Map<string, Checked>();
 /** One sample's graph from the model's own answer. */
 async function sample(n: string): Promise<Checked> {
   if (!made.has(n)) {
-    const d = dirs().find((q) => q.startsWith(n))!;
-    made.set(n, choose(settle(await readAll(filesOf(d))), answers[n]).graph!);
+    const m = settle(await readAll(filesOf(dirs().find((q) => q.startsWith(n))!)));
+    made.set(n, choose(m, asShown(n, m, answers[n])).graph!);
   }
   return structuredClone(made.get(n)!);
 }
@@ -144,7 +145,10 @@ test("the server works every number out again, and refuses what doesn't agree", 
   expect(change((q) => (q.data!.cols[0]!.v![27] = 700))).toContain("the rows don't give that");
   expect(change((q) => (q.recipe.mark = "F99"))).toContain("F99");
   // Saying a graph was cut down from a longer file doesn't get its numbers past the check.
-  expect(change((q) => { q.recipe.thin = { shown: 30, of: 3000, how: "even" }; Object.assign(q.recipe.facts[0]!, { value: 40, text: "40.0 N/mm²" }); })).toContain("cut down");
+  const cut = (q: Parameters<Parameters<typeof change>[0]>[0]) => { q.recipe.thin = { shown: 30, of: 3000, how: "even" }; Object.assign(q.recipe.facts[0]!, { value: 40, text: "40.0 N/mm²" }); };
+  expect(change(cut)).toContain("the write-up says 34.3");
+  // Nor does changing the write-up's own number to match.
+  expect(change((q) => { cut(q); Object.assign(q.recipe.stated.find((s) => s.id === q.recipe.facts[0]!.agrees)!, { value: 40, text: "40.0", say: undefined, quote: "It was 40.0 N/mm²." }); })).toContain("cut down");
   // A number the rows can't settle is refused too, unless they really were cut down.
   expect(change((q) => (q.recipe.facts[0]!.where = "Colour = green"))).toContain("can't settle");
 
@@ -178,7 +182,7 @@ test("hostile text and sizes are refused, and markup is only ever text", async (
 
   // Markup in every place a person's words go comes out as words.
   const nasty = '<img src=x onerror=alert(1)>', q = structuredClone(g);
-  Object.assign(q.recipe, { title: `${nasty} in glass`, note: `{F1} ${nasty}`, tested: nasty, notes: [nasty], from: { kind: "csv", file: nasty } });
+  Object.assign(q.recipe, { title: `${nasty} in glass`, note: `{${g.recipe.facts[0]!.id}} ${nasty}`, tested: nasty, notes: [nasty], from: { kind: "csv", file: nasty } });
   Object.assign(q.recipe.names, { row: nasty, "Strength N/mm2": nasty, "Glass % (of sand)": nasty });
   q.data!.cols[0]!.unit = "N/mm²";
   const kept = good(q), html = drawGraph(kept.recipe, kept.rows, DEFAULT_THEME)!.html;

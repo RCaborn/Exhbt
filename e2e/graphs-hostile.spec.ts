@@ -67,7 +67,10 @@ test("files that are empty of numbers, too big or trying something", async () =>
   r = await run({ name: "scores.xlsx", bytes: await book(rows) });
   is(
     "a formula gives its saved value and nothing else",
-    r.m.tables[0]?.n === 21 && r.out.graph?.recipe.form === "marks" && !/evil|HYPERLINK|WEBSERVICE/.test(JSON.stringify(r.out) + promptOf(r.m, r.m.text).user),
+    r.m.tables[0]?.n === 21 &&
+      r.out.graph === null &&
+      r.out.options?.[0]?.recipe.form === "marks" &&
+      !/evil|HYPERLINK|WEBSERVICE/.test(JSON.stringify(r.out) + promptOf(r.m, r.m.text).user),
     brief(r.out),
   );
   r = await run(
@@ -98,10 +101,10 @@ test("files that are empty of numbers, too big or trying something", async () =>
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 100_000; i++) lines.push(`${i + 1},${i % 2 ? "new" : "old"},${(4 + (i % 2 ? 0 : 1) + 2 * (rnd() + rnd() + rnd())).toFixed(2)}`);
   r = await run(file("runs.csv", lines.join("\n")));
-  const g = r.out.graph!;
+  /* With no write-up there is no finding to draw, so it is one of the views to pick from. */ const g = r.out.options![0]!;
   is(
     "a 100,000-row csv: every row counted, few stored",
-    r.m.tables[0]!.n === 100_000 && !!g && (g.data?.rows ?? 0) <= PLOT_LIMITS.rows && r.ms < 15_000 && sound(r.out),
+    r.m.tables[0]!.n === 100_000 && !!g && (g.data?.rows ?? 0) <= PLOT_LIMITS.rows && r.ms < 15_000 && sound({ ...r.out, graph: g }),
     `${r.ms} ms ${g?.data?.rows} ${brief(r.out)}`,
   );
   const f = r.m.facts.find((q) => q.kind === "mean" && /seconds, old/i.test(q.words));

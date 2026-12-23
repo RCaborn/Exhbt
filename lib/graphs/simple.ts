@@ -6,13 +6,66 @@ import { squash, withUnit } from "./num";
 import { type Said } from "./text";
 
 /** The simple version, from numbers the write-up states, and titles in the person's own words. */
-export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** "pH" keeps its small p. */
+export const cap = (s: string) => (/^[a-z][A-Z]/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1));
 
 const POINTS_BACK = /\b(those|these|such|the same|the other|the former|the latter|above|below)\b/i;
 const OPENS =
     /^(it|its|this|that|these|those|they|their|he|she|but|so|and|then|however|also|both|only|looking|here|there|which|even|still|or|if|for|in|on|at|as|with|when)\b/i,
   MINE = /\b(I|we|my|our|me|us)\b/;
 /** One of the write-up's own sentences with its numbers turned into slots, when it can stand as a title. */
+/** "The phone app was out by 3.4 cm on average and the laser by 0.4 cm": the thing each number is given to, when each has its own. */
+function ahead(m: Settled, l: Said[]): string[] | null {
+  const w = l[0]?.where.find((q) => !q.wary && q.under !== "table" && l.every((s) => s.where.includes(q)));
+  if (!w || l.length < 2) return null;
+  const put = l.map((s) => w.text.indexOf(s.text));
+  if (put.some((i) => i < 0)) return null;
+  const said = l.map((s, k) => {
+    const from = Math.max(
+      0,
+      ...m.said
+        .filter((q) => q.where.includes(w))
+        .map((q) => w.text.indexOf(q.text) + q.text.length)
+        .filter((e) => e <= put[k]!),
+    );
+    return [
+      ...w.text.slice(from, put[k]!).matchAll(/\bthe ([a-z]{3,}(?: [a-z]{3,})?) (?:was|were|is|are|by|at|took|gave|had|scored|reached|held|lasted)\b/gi),
+    ].at(-1)?.[1];
+  });
+  return said.every((t) => t && !/^(?:average|mean|median|total|result|figure|number|rest|other|difference|gap)\b/i.test(t)) &&
+    new Set(said).size === said.length
+    ? said.map((t) => cap(t!))
+    : null;
+}
+/** What the sentence says straight after each number, "without copper" and "with it", when every one has its own few words. */
+function after(l: Said[]): string[] | null {
+  const said = l.map((s) => {
+    const w = s.where.find((q) => q.under !== "table")?.text ?? "",
+      i = w.indexOf(s.text);
+    if (i < 0) return "";
+    const next = w.slice(i + s.text.length).trimStart();
+    return squash(
+      (s.unit && next.startsWith(s.unit) ? next.slice(s.unit.length) : w.slice(i + s.text.length))
+        .replace(/^\s*(?:(?:out )?of (?:the |my |our |all )?\d+|%)/, "")
+        .replace(/^\s*\u00b1\s*[\d.]+/, "")
+        .replace(/^\s*[^\sa-z]*[^\s]*[/%\u00b5\u00b0][^\s]*/i, "")
+        .split(/[,;:.](?=\s|$)|\s(?:and|but|while|against)\s/)[0]!,
+    );
+  });
+  return said.every(
+    (t) =>
+      /[a-z]{2}/i.test(t) &&
+      !/^(?:did|do|does|was|were|had|have|is|are|so|too|also)(?: (?:so|too|it))?$/i.test(t) &&
+      !/\d/.test(t) &&
+      wordCount(t) <= 6 &&
+      t.length <= 40,
+  ) &&
+    new Set(said).size === said.length &&
+    said.length > 1
+    ? said.map((t) => t.charAt(0).toUpperCase() + t.slice(1))
+    : null;
+}
+
 export function ownWords(m: Settled, vis: F[], mark: F, ok: (s: string, facts: F[], saids: Said[]) => boolean): Titled | undefined {
   const about = [mark, ...(mark.parts ?? [])],
     want = new Set(about.flatMap((f) => f.meets.map((h) => h.s)));
@@ -93,7 +146,7 @@ export function few(m: Settled, given?: Said[], markId?: string): Graph | null {
   if (!set.length || (!given && set.length < 2)) return null;
   // In the order the write-up gives them, or before first.
   const seq = m.said.length && !given ? [...set].sort((a, b) => place(m, a) - place(m, b)) : set,
-    called = namesOf(m, seq) ?? seq.map((s, i) => nameFor(s) ?? `Figure ${i + 1}`);
+    called = namesOf(m, seq) ?? after(seq) ?? ahead(m, seq) ?? seq.map((s, i) => nameFor(s) ?? `Figure ${i + 1}`);
   if (called[0] === "After" && called[1] === "Before") {
     seq.reverse();
     called.reverse();
@@ -157,7 +210,13 @@ const seat = (s: Said, t: string) => {
 function nameFor(s: Said): string | undefined {
   const fit = (t: string) => {
     const q = cap(squash(t));
-    return q.length <= PLOT_LIMITS.nameChars && q.split(" ").length <= 6 && /[a-z]{2}/i.test(q) && !/[|:]|\d,\d/.test(q) ? q : undefined;
+    return q.length <= PLOT_LIMITS.nameChars &&
+      !/^(?:on average|in (?:all|total|the end|fact)|with that|after that|before that)$/i.test(q) &&
+      q.split(" ").length <= 6 &&
+      /[a-z]{2}/i.test(q) &&
+      !/[|:]|\d,\d/.test(q)
+      ? q
+      : undefined;
   };
   if (s.name) {
     const n = s.name.split(", ")[0]!,
@@ -175,9 +234,14 @@ function nameFor(s: Said): string | undefined {
   if (m) return fit(m[1]!);
   const lead = t
       .slice(0, i)
+      .replace(/,\s*$/, " ")
       .split(/[,.;:(]\s/)
-      .pop()!,
-    b = /^\s*(?:and\s|but\s)?((?:before|after|with|without)\s\S+(?:\s\S+){0,2})\s*$/i.exec(lead);
+      .pop()!
+      .replace(/\s+(?:it|there|they)\s+(?:was|were|is|had)\s*$/i, " "),
+    b =
+      /^\s*(?:and\s|but\s)?((?:(?:an?|one|two|three|four|five|six|\d+)\s(?:hour|day|week|month|year)s?\s)?(?:before|after|with|without)\s\S+(?:\s\S+){0,2})\s*$/i.exec(
+        lead,
+      );
   return b ? fit(b[1]!) : undefined;
 }
 /** Names for all of them, each certain and each different, or nothing. */

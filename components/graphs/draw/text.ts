@@ -57,7 +57,7 @@ export function wrap(text: string, max: number, size: number, weight: Weight, m:
 }
 
 /** How a unit is written in a sentence, so a number never prints it twice. */
-const SPOKEN: Record<string, string> = {
+export const SPOKEN: Record<string, string> = {
   ms: "ms|milliseconds?",
   s: "s|secs?|seconds?",
   min: "mins?|minutes?",
@@ -74,6 +74,18 @@ const SPOKEN: Record<string, string> = {
   "£": "pounds?",
   "°C": "°C|degrees?",
   "°": "°|degrees?",
+  "m/s²": "m/s[2²]|metres? per second",
+  "m/s2": "m/s[2²]|metres? per second",
+  "m/s": "m/s|metres? (?:per|a|each) second",
+  "km/h": "km/h|kilometres? (?:per|an) hour",
+  "mg/l": "mg/l|milligrams? (?:per|a) litre",
+  J: "J|joules?",
+  kJ: "kJ|kilojoules?",
+  N: "N|newtons?",
+  W: "W|watts?",
+  V: "V|volts?",
+  ml: "ml|millilitres?",
+  l: "l|litres?",
 };
 const follows = (rest: string, u: string) =>
   new RegExp(
@@ -91,32 +103,48 @@ const follows = (rest: string, u: string) =>
  * count carries its whole ("5 of 6") unless the words already give one. A slot with no value stays out.
  */
 export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string {
-  return text
-    .replace(/\{([FS]\d+)\}/g, (all, id: string, at: number) => {
-      const f = r.facts.find((q) => q.id === id),
-        s = f ? undefined : r.stated.find((q) => q.id === id),
-        v = f ?? s,
-        rest = text.slice(at + all.length),
-        before = text.slice(0, at);
-      if (!v) return "";
-      let t = v.say ?? v.text;
-      const u = s ? s.unit : undefined;
-      if (u && !t.includes(u)) t = unit(t, prettyUnit(u));
-      const mine = u ?? (/^[^\d]*[\d,.]+\s?(\D+)$/.exec(t)?.[1]?.trim() || undefined);
-      // Written out after the number, the unit is the writer's.
-      if (mine && !/^[£$€]$/.test(mine) && follows(rest, mine)) t = t.slice(0, t.lastIndexOf(prettyUnit(mine))).trim();
-      if (v.of !== undefined && !(f && f.kind !== "count" && f.kind !== "tail" && f.kind !== "top") && !/%$/.test(t)) {
-        const whole =
-          /^[\s\u00a0]*(?:[a-z-]+\s){0,3}?(?:out\s)?of\b/i.test(rest) ||
-          /\bof (?:the |all |my )?$/i.test(before) ||
-          (v.value === v.of && /\b(?:all|all of the|every one of the)\s$/i.test(before));
-        if (!whole) t = `${t} of ${number(v.of)}`;
-      }
-      return t;
-    })
-    .replace(/\s{2,}/g, " ")
-    .trim();
+  return degrees(
+    text
+      .replace(/\{([FS]\d+)\}/g, (all, id: string, at: number) => {
+        const f = r.facts.find((q) => q.id === id),
+          s = f ? undefined : r.stated.find((q) => q.id === id),
+          v = f ?? s,
+          rest = text.slice(at + all.length),
+          before = text.slice(0, at);
+        if (!v) return "";
+        let t = v.say ?? v.text;
+        const u = s ? s.unit : undefined,
+          tail = s?.tail;
+        // The unit the write-up gives, as it writes it, unless the next words already say it.
+        if (tail && !t.includes(tail)) return said(rest, tail) ? t : `${t} ${tail}`;
+        if (u && !t.includes(u)) t = unit(t, prettyUnit(u));
+        const mine = u ?? (/^[^\d]*[\d,.]+\s?(\D+)$/.exec(t)?.[1]?.trim() || undefined);
+        // Written out after the number, the unit is the writer's.
+        if (mine && !/^[£$€]/.test(mine) && follows(rest, mine)) t = t.slice(0, t.lastIndexOf(prettyUnit(mine))).trim();
+        if (v.of !== undefined && !(f && f.kind !== "count" && f.kind !== "tail" && f.kind !== "top") && !/%$/.test(t)) {
+          const whole =
+            /^[\s\u00a0]*(?:[a-z-]+\s){0,3}?(?:out\s)?of\b/i.test(rest) ||
+            /\bof (?:the |all |my )?$/i.test(before) ||
+            (v.value === v.of && /\b(?:all|all of the|every one of the)\s$/i.test(before));
+          if (!whole) t = `${t} of ${number(v.of)}`;
+        }
+        return t;
+      })
+      .replace(/\s{2,}/g, " ")
+      .trim(),
+  );
 }
+/** "per 10,000 words" is said by any words that open the same way: "per 10,000", "for every 10,000 words". */
+const said = (rest: string, tail: string) => {
+  const low = rest.toLowerCase().replace(/^[\s\u00a0-]+/, ""),
+    t = tail.toLowerCase(),
+    per = /^per (\S+)/.exec(t);
+  return (
+    low.startsWith(t) ||
+    (!!per && (/^(?:per|for every|in every|out of every|for each)\b/.test(low) || low.slice(0, 40).includes(per[1]!))) ||
+    follows(rest, tail)
+  );
+};
 const prettyUnit = (u: string) =>
   u
     .replace(/([a-z])2$/i, "$1²")
@@ -130,6 +158,9 @@ export function number(v: number, dp = 0): string {
   const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+$)/g, ",") : whole;
   return (v < 0 && Number(s) !== 0 ? "\u2212" : "") + grouped + (part ? `.${part}` : "");
 }
+/** A run of years is read out, never counted: 2005, where a number would be 2,005. */
+export const asYears = (c: { type: string; unit?: string; dp?: number }, vs: readonly (number | null)[]) =>
+  c.type === "order" && !c.unit && !c.dp && vs.length > 0 && vs.every((v) => v === null || (v % 1 === 0 && v >= 1400 && v <= 2100));
 /** Decimals that read well for a few averages side by side: none from ten up for a column of whole numbers, and enough that no two that differ look the same. */
 export function reads(vs: number[], own: number): number {
   const top = Math.max(...vs.map(Math.abs));
@@ -140,10 +171,57 @@ export function reads(vs: number[], own: number): number {
 /** The decimals a step needs: 0.05 needs two. */
 export const places = (step: number) => Math.max(0, Math.min(6, -Math.floor(Math.log10(Math.abs(step)) + 1e-9)));
 
+/** What a gradient is for, in words: " a metre", " for each 100 m", " for each 10 of what runs across". */
+const EACH: Record<string, string> = {
+  m: "a metre",
+  cm: "a centimetre",
+  mm: "a millimetre",
+  km: "a kilometre",
+  kg: "a kilo",
+  g: "a gram",
+  s: "a second",
+  h: "an hour",
+  min: "a minute",
+  "°C": "a degree",
+};
+/** One of what runs across, where its heading is a plain plural with no unit: "Sheets" gives "sheet". */
+export const oneOf = (name = "") => {
+  const n = name.trim().toLowerCase();
+  return /^(?:number of )?[a-z]{3,}s(?: of [a-z]+)?$/.test(n) && !/(?:ss|us|is)$/.test(n)
+    ? n
+        .replace(/^number of /, "")
+        .replace(/ of [a-z]+$/, "")
+        .replace(/ies$/, "y")
+        .replace(/(ch|sh|x|ss)es$/, "$1")
+        .replace(/s$/, "")
+    : "";
+};
+export function forEach(step = 1, u?: string, spoken = false, name = ""): string {
+  return step === 1
+    ? u
+      ? (spoken && EACH[u]) || `for each ${unit("1", u).replace(/^1\s(?=\D)/, "")}`
+      : oneOf(name)
+        ? `for each ${oneOf(name)}`
+        : "for each 1 more"
+    : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}`;
+}
+
+/** What the ticks and the black lines are: said under the graph where there is room, and one press away where there isn't. */
+export const TICKS = /^(?:(?:The tall|Tall) ticks? |95% are under the black line|The black lines are )/;
+/** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
+export const degrees = (s: string) =>
+  s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
+
 export function unit(text: string, u?: string): string {
   if (!u) return text;
+  if (/^£(?:m|k|bn)$/.test(u))
+    return `${text.startsWith("\u2212") ? "\u2212" : ""}£${text
+      .replace("\u2212", "")
+      .replace("£", "")
+      .replace(/(m|k|bn)$/, "")}${u.slice(1)}`;
   if (/^[£$€]$/.test(u)) return text.startsWith("\u2212") ? `\u2212${u}${text.slice(1)}` : u + text;
-  if (/^(%|°)/.test(u)) return text + u;
+  // "60%" and an angle's "45°" are written close up. A temperature takes its space, as every other unit does: "60 °C".
+  if (/^(?:%|°$)/.test(u)) return text + u;
   return `${text} ${u}`;
 }
 
@@ -185,7 +263,38 @@ export function cell(col: PlotData["cols"][number], i: number, name?: string): s
   const raw = col.v?.[i];
   if (raw === null || raw === undefined) return "no value";
   if (col.type === "date") return date(raw, dateShow(col.v ?? []));
+  if (asYears(col, col.v ?? [])) return String(raw);
   const text = unit(number(raw / 10 ** (col.dp ?? 0), col.dp ?? 0), col.unit);
   return col.type === "order" && name ? `${name} ${text}` : text;
 }
 export { minus };
+
+const ODD: Record<string, string> = {
+  leaf: "leaves",
+  loaf: "loaves",
+  shelf: "shelves",
+  half: "halves",
+  knife: "knives",
+  life: "lives",
+  wife: "wives",
+  calf: "calves",
+  wolf: "wolves",
+  man: "men",
+  woman: "women",
+  child: "children",
+  person: "people",
+  foot: "feet",
+  tooth: "teeth",
+  goose: "geese",
+  mouse: "mice",
+  sheep: "sheep",
+  fish: "fish",
+  species: "species",
+  series: "series",
+};
+/** The plural of a word that doesn't just take an s, or nothing: "leaves", "women", "sheep". */
+export const oddPlural = (w: string): string | undefined => {
+  const last = /[a-z]+$/i.exec(w)?.[0] ?? "",
+    o = ODD[last.toLowerCase()];
+  return o ? w.slice(0, w.length - last.length) + o : undefined;
+};

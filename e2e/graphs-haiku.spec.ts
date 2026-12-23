@@ -1,15 +1,16 @@
 import { test } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { choose, readAll, settle, type Outcome, type Settled } from "../lib/graphs";
+import { again, choose, readAll, settle, type Outcome, type Settled } from "../lib/graphs";
 import { countWords, figure as draw } from "../components/graphs/draw/figure";
 import { type Checked } from "../components/graphs/draw";
 import { fill } from "../components/graphs/draw/text";
 import { PLOT_LIMITS, RecipeSchema, type Pick } from "../lib/graphs/recipe";
 import { FIXTURES, dirs, filesOf, is } from "./graphs";
+import { asShown } from "./fixtures/graphs/cases/shown";
 import { join } from "node:path";
 
 /**
- * The twelve answers a small model really gave, what the page must say for each, then other right
+ * The twelve answers a small model really gave, twice, and what the page must say for each, then other right
  * answers in other words, which must all get through, and wrong or hostile ones, which must not.
  */
 test("the answers Claude Haiku gave to the twelve samples say what they should", async () => {
@@ -80,12 +81,12 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
     },
     "07": {
       origin: "ai",
-      form: "time",
+      form: "shares",
       title: "Compliance rose after the poster, then slipped to 74.2%",
       note: /^22 points jump when the poster went up$/,
       mark: /weeks 11 to 18 against weeks 1 to 10/,
       line: "Poster goes up",
-      sees: [/>59%</, />81%</, />74%</],
+      sees: [/>58.9%</, />81.3%</, />74.2%</],
     },
     "08": {
       origin: "ai",
@@ -93,7 +94,7 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
       title: "Without the heatwave, the card's rise shrinks to 4.6%",
       note: /^not a clear difference, heatwave days out$/,
       mark: /percentage change: mean Takings, from 3 Jul, without/,
-      sees: [/>£448</, />£469</, />£583</],
+      sees: [/>£448</, />£469</],
     },
     "09": {
       origin: "ai",
@@ -123,7 +124,7 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
   };
   for (const [nn, w] of Object.entries(WANT)) {
     const m = await load(nn),
-      o = choose(m, real[nn]),
+      o = choose(m, asShown(nn, m, real[nn])),
       r = o.graph!.recipe,
       html = figure(o.graph!, { id: `g${nn}`, widths: [720] }).html,
       more = show(o);
@@ -132,10 +133,138 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
     is(`${nn} prints the right note`, w.note ? w.note.test(words(o, r.note)) : !r.note, more);
     is(`${nn} marks the finding`, w.mark.test(m.facts.find((f) => f.id === r.mark)?.words ?? ""), `${r.mark} ${m.facts.find((f) => f.id === r.mark)?.words}`);
     is(`${nn} names its line`, (r.guide?.name ?? undefined) === w.line, r.guide?.name);
+    // Round three: a percentage marks the two means it is made of, so the heatwave's own mean is not printed.
+    if (nn === "08") is("08 prints no mean the finding isn't made of", !/>£583</.test(html));
     for (const q of w.sees ?? []) is(`${nn} a reader sees ${q}`, q.test(html.split('<div class="gx-sr">')[0]!));
     const seen = html.split('<div class="gx-sr">')[0]!.replace(/<ul>[\s\S]*?<\/ul>/g, " ");
     is(`${nn} has forty words or fewer in view`, countWords(seen) <= PLOT_LIMITS.seenWords, `${countWords(seen)}`);
     is(`${nn} is a recipe that can be stored`, RecipeSchema.safeParse(r).success);
+  }
+
+  /* ---------------- 1b. the same twelve, asked again ---------------- */
+
+  /** What each page must say with try 2's answer, and what it must no longer say. A title that is only a label means the model's was refused, and `lost` says why. */
+  type Want2 = { origin: Outcome["origin"]; form: string; title: string; note?: string; mark?: RegExp; sees: RegExp[]; never?: RegExp[]; lost?: RegExp };
+  const real2 = JSON.parse(readFileSync(join(FIXTURES, "haiku-answers-2.json"), "utf8")) as Record<string, Pick>;
+  const WANT2: Record<string, Want2> = {
+    "01": {
+      origin: "ai",
+      form: "cloud",
+      title: "Day two's pendulum runs give gravity of 9.79 m/s²",
+      sees: [/4\.033 s² for each cm/],
+      never: [/9\.79(?! m\/s²)/],
+    },
+    "02": {
+      origin: "ai-repaired",
+      form: "marks",
+      title: "A phone on the desk slowed reactions by 14 ms on average",
+      note: "42 of 64 were slower with their phone there",
+      mark: /people with RT desk above/,
+      sees: [/>14 ms</, /No difference/],
+    },
+    "03": {
+      origin: "ai-repaired",
+      form: "marks",
+      title: "Strength by glass at 28 days",
+      note: "all six cubes passed at that mix",
+      mark: /Glass 20%, 28 d above 40/,
+      sees: [/30 cubes at 28 days/, />45\.2</, /Design strength/],
+      never: [/45 cubes/, /7 days/],
+      lost: /13 words, over 12/,
+    },
+    "04": {
+      origin: "ai-repaired",
+      form: "cloud",
+      title: "Without the flailed hedge, each metre of width meant 2.8 more species",
+      mark: /species for each m of Width, without Width 5\.2/,
+      sees: [/2\.8 more bird species a metre/],
+      never: [/for each 10/],
+    },
+    // Until 23 Dec this asked for "Youth employment did not clearly change after the wage rise" to be printed. It is false: the rows, and the
+    // write-up, say it went up in both groups, by 0.8 and 1.3 points. The gap between the two is what isn't clear, and the title has to say that.
+    "05": {
+      origin: "ai-repaired",
+      form: "nothing",
+      title: "Youth employment rate change by rise area",
+      mark: /rise area Yes against/,
+      sees: [/>1\.3</, />0\.8</, /No change/],
+      never: [/did not clearly change/],
+      lost: /says it didn't change, and it went up/,
+    },
+    "06": {
+      origin: "ai",
+      form: "marks",
+      title: "Cache made slowest requests 4.1 times faster",
+      mark: /95th percentile/,
+      sees: [/>1,207</, />296</, />2,493</],
+      never: [/>48\.\d/, />999</],
+    },
+    "07": {
+      origin: "ai",
+      form: "shares",
+      title: "Compliance rose from 58.9% to 81.3% after a reminder poster",
+      mark: /Hands cleaned of Opportunities, Weeks 11-18|HH done of Opps seen, Weeks 11-18/,
+      sees: [/>58.9%</, />81.3%</, />74.2%</],
+    },
+    "08": {
+      origin: "ai",
+      form: "marks",
+      title: "Without the heatwave, the card's 4.6% rise isn't a clear difference",
+      mark: /percentage change: mean Takings, from 3 Jul, without/,
+      sees: [/>£448</, />£469</, /could be chance/],
+      never: [/>£583</],
+    },
+    "09": { origin: "ai", form: "dated", title: "5 of 9 school events bunched after the Ellery Mill fire", mark: /where they bunch/, sees: [/9 events/] },
+    "10": {
+      origin: "ai-repaired",
+      form: "shares",
+      title: "The new panel: 5 of 6 found the hours within ten seconds",
+      mark: /New signs/,
+      sees: [/Old window/, /of 6/],
+    },
+    "11": { origin: "ai", form: "shares", title: "Late claims let in rose to 44% after Saltmere", mark: /after Saltmere/, sees: [/of 18/] },
+    "12": {
+      origin: "ai-repaired",
+      form: "cloud",
+      title: "Long axis against distance from west end",
+      sees: [/for each 100 m/, /Long axis, mm/],
+      never: [/correlation/i, /for each m\b/],
+      lost: /correlation/,
+    },
+  };
+  for (const [nn, w] of Object.entries(WANT2)) {
+    const m = await load(nn),
+      q = asShown(nn, m, real2[nn]),
+      o = choose(m, q),
+      r = o.graph!.recipe,
+      more = show(o);
+    is(`${nn} try 2 keeps its origin and form`, o.origin === w.origin && r.form === w.form, more);
+    is(`${nn} try 2 prints the right title`, words(o, r.title) === w.title, more);
+    is(`${nn} try 2 prints the right note`, words(o, r.note) === (w.note ?? ""), more);
+    if (w.mark)
+      is(
+        `${nn} try 2 marks the finding`,
+        w.mark.test(m.facts.find((f) => f.id === r.mark)?.words ?? ""),
+        `${r.mark} ${m.facts.find((f) => f.id === r.mark)?.words}`,
+      );
+    is(
+      `${nn} try 2 ${w.lost ? "says why the title went, and asks once more" : "has nothing to ask again about its title"}`,
+      w.lost ? o.misses.some((x) => w.lost!.test(x.what)) && !!again(m, q, o) : !o.misses.some((x) => x.what.startsWith("title")),
+      more,
+    );
+    for (const wide of [720, 340]) {
+      const html = figure(o.graph!, { id: `t${nn}`, widths: [wide] }).html.split('<div class="gx-sr">')[0]!,
+        flat = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      for (const s of w.sees) is(`${nn} try 2 at ${wide} a reader sees ${s}`, s.test(html) || s.test(flat), flat.slice(0, 400));
+      for (const s of w.never ?? [])
+        is(`${nn} try 2 at ${wide} never says ${s}`, !s.test(html.replace(/<defs>[\s\S]*?<\/defs>|\sd="[^"]*"/g, "")) || !s.test(flat), flat.slice(0, 400));
+      is(
+        `${nn} try 2 at ${wide} has forty words or fewer in view`,
+        countWords(html.replace(/<ul>[\s\S]*?<\/ul>/g, " ")) <= PLOT_LIMITS.seenWords,
+        `${countWords(html)}`,
+      );
+    }
+    is(`${nn} try 2 is a recipe that can be stored`, RecipeSchema.safeParse(r).success);
   }
 
   /* ---------------- 2. right answers in other words ---------------- */
@@ -161,6 +290,10 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
     ["05", { title: "The minimum wage rise made no clear difference to youth jobs", note: "" }],
     ["05", { title: "Youth jobs didn't clearly change more where the wage rose", note: "{F1}, too small to call" }],
     ["05", { title: "No clear effect of the wage rise on youth jobs", note: "{F1}, and the interval includes zero" }],
+    ["05", { title: "The wage rise didn't clearly change youth jobs", note: "" }],
+    ["05", { title: "The wage rise made no clear change to youth jobs", note: "" }],
+    ["05", { title: "No clear difference between the groups in youth jobs", note: "" }],
+    ["05", { title: "Youth jobs didn't clearly change by more where pay rose", note: "" }],
     ["06", { title: "The slowest requests got about four times faster with a cache" }],
     ["06", { title: "With the cache, the slowest 5% dropped from {S1} to {S2}" }],
     ["06", { title: "Slow requests sped up; typical ones stayed at {S4}" }],
@@ -255,8 +388,10 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
     ["11", { title: "Before Saltmere just {F6} late claims got through", note: "" }],
     ["12", { title: "Past the groyne the pebbles start big again", note: "" }],
   ];
-  for (const [nn, p] of RIGHT) {
-    const o = choose(await load(nn), { ...real[nn]!, ...p }),
+  for (const [nn, was] of RIGHT) {
+    const m = await load(nn),
+      p = asShown(nn, m, was),
+      o = choose(m, { ...asShown(nn, m, real[nn]!), ...p }),
       r = o.graph?.recipe,
       asked = fill(p.title!, r!);
     const ok =
@@ -287,6 +422,14 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
     ["04", { title: "Flailing wiped out {F2} species for each metre", by: "" }],
     ["05", { title: "The minimum wage rise cut youth jobs", note: "" }],
     ["05", { title: "Youth jobs fell {F1} because of the wage rise", note: "" }],
+    // Both groups went up, clearly. Only the gap between them could be chance.
+    ["05", { title: "Youth employment did not clearly change after the wage rise", note: "" }],
+    ["05", { title: "Youth jobs didn't change", note: "" }],
+    ["05", { title: "Youth jobs stayed about the same after the wage rise", note: "" }],
+    ["05", { title: "No clear change in youth jobs after the wage rise", note: "" }],
+    ["05", { title: "Youth employment held steady when pay went up", note: "" }],
+    ["05", { title: "Youth jobs hardly moved in either group", note: "" }],
+    ["05", { title: "Youth employment was unchanged by the wage rise", note: "" }],
     ["06", { title: "The cache made every request four times faster" }],
     ["06", { title: "The slowest requests got ten times faster" }],
     ["06", { title: "The cache slowed the slowest requests from {S2} to {S1}" }],
@@ -380,8 +523,10 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
     ["12", { title: "Past the groyne the pebbles are tiny", note: "" }],
     ["12", { title: "Pebbles are the same size either side of the groyne", note: "" }],
   ];
-  for (const [nn, p] of WRONG) {
-    const o = choose(await load(nn), { ...real[nn]!, note: "", ...p }),
+  for (const [nn, was] of WRONG) {
+    const m = await load(nn),
+      p = asShown(nn, m, was),
+      o = choose(m, { ...asShown(nn, m, real[nn]!), note: "", ...p }),
       r = o.graph!.recipe,
       ok = words(o, r.title) !== words(o, p.title!) && r.title !== p.title;
     is(`wrong ${nn}: ${p.title}`, ok, show(o));
@@ -402,7 +547,8 @@ test("the answers Claude Haiku gave to the twelve samples say what they should",
     ["12", { title: '"Pebbles jump {F1} bigger just past the groyne"' }, (o) => words(o, o.graph!.recipe.title) === WANT["12"]!.title],
   ];
   for (const [nn, p, ok] of SMALL) {
-    const o = choose(await load(nn), { ...real[nn]!, ...p });
+    const m = await load(nn),
+      o = choose(m, asShown(nn, m, { ...real[nn]!, ...p }));
     is(`${nn} ${JSON.stringify(p)}`, ok(o), show(o));
   }
 });

@@ -3,7 +3,7 @@ import { graphVars, type PortfolioTheme } from "@/lib/portfolio-themes";
 import { layout, readLook, type Checked, type Laid, type Layer } from "./draw";
 import { figure } from "./draw/figure";
 import { sketch, type Sketch } from "./draw/sketch";
-import { esc } from "./draw/text";
+import { esc, TICKS } from "./draw/text";
 import { numbers } from "./numbers";
 
 /**
@@ -97,9 +97,11 @@ export const drawSketch = (recipe: unknown, rows?: unknown): Sketch | null => {
 
 /** What the page needs round the kit's figure: each width's own small print, room for the jump buttons, and the button that opens the numbers. */
 function finish(html: string, mains: Laid[], graph: Checked, id: string): string {
-  const said = mains.map((l) => (l.said.length ? ` ${l.said.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : ""));
+  // `data-few` says the kit moved the line on what the ticks are behind the press, to keep to forty words.
+  const few = html.includes("<span data-said data-few>"), lines = mains.map((l) => l.said.filter((t) => !few || !TICKS.test(t)));
+  const said = lines.map((l) => (l.length ? ` ${l.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : ""));
   // The kit prints the widest drawing's lines. A phone's drawing can show fewer marks, and has to say so.
-  if (new Set(said).size > 1) html = html.replace(/<span data-said>[\s\S]*?<\/span>/, () => `<span data-said>${said.map((t, i) => `<span data-size="${SIZES[i]}">${esc(t)}</span>`).join("")}</span>`);
+  if (new Set(said).size > 1) html = html.replace(/<span data-said(?: data-few)?>[\s\S]*?<\/span>/, () => `<span data-said${few ? " data-few" : ""}>${said.map((t, i) => `<span data-size="${SIZES[i]}">${esc(t)}</span>`).join("")}</span>`);
   // The script adds buttons that move a long run's window. Their row is here from the start, so nothing below it moves.
   const jumps = mains[0]?.zoom?.jumps;
   if (jumps) html = html.replace(/<div class="gx-minis"|\n<figcaption/, (m) => `<div class="gx-jumps" data-held>${jumps.map((j) => `<button type="button" tabindex="-1">${esc(j.name)}</button>`).join("")}</div>${m}`);

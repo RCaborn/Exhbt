@@ -25,6 +25,8 @@ export type Col = {
   made?: string;
   /** How a made stage column maps to its source: conditions on x for each level, in the slice grammar. */
   spans?: { on: string; where: string[] };
+  /** A made column that joins another's levels: the other's name. */
+  from?: string;
   /** A made yes/no column: the column and the value it tests. */
   tests?: { on: string; is: string; not: boolean };
 };
@@ -42,6 +44,12 @@ export type Table = {
   confirm?: boolean;
   more?: number;
   made?: boolean;
+  /** A wide table turned round: the columns that hold the thing, when, and the value. */ turned?: { thing: string; when: string; value: string };
+  /** The table that holds this one's columns turned round, which is the one to draw. */ turnedInto?: string;
+  /** One row for each answer, counted or added up from another table: how many rows stand behind it, and what they are. */ summary?: {
+    of: number;
+    rows: string;
+  };
 };
 
 const TOTAL = /^(grand |sub ?)?(total|totals|sum|overall|average|mean|median)s?\b[^a-z]*(\(.*\))?$/i;
@@ -59,6 +67,15 @@ export const sayCol = (t: Table, name: string) => {
 export const numeric = (c: Col) => c.type === "number" || (c.type === "group" && !!c.num);
 export const has = (c: Col, i: number) => (c.num ? !Number.isNaN(c.num[i]!) : c.lv ? c.lv[i]! >= 0 : c.raw[i] !== "" && !isGap(c.raw[i]!));
 
+/** A long question cut to fit, at a word and with a mark to say so. Brackets go first, then the words. */
+function shortHead(s: string): string {
+  const max = PLOT_LIMITS.nameChars;
+  if (s.length <= max) return s.trim();
+  const bare = squash(s.replace(/\([^)]*\)/g, " "));
+  if (bare && bare.length <= max) return bare;
+  const cut = (bare || s).slice(0, max - 1);
+  return `${(cut.includes(" ") ? cut.slice(0, cut.lastIndexOf(" ")) : cut).replace(/[\s,;:(/-]+$/, "").replace(/(?:\s+(?:a|an|the|of|to|in|on|at|as|and|or|for|with|is|are|you|your))+$/i, "")}\u2026`;
+}
 export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | null {
   const notes: string[] = [];
   let rows = raw.rows;
@@ -90,10 +107,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   for (let c = 0; c < width; c++) {
     const cells = rows.map((r) => (r[c] ?? "").trim());
     if (cells.every((x) => isGap(x))) continue;
-    let name =
-      tame(raw.head[c] || `Column ${c + 1}`)
-        .slice(0, PLOT_LIMITS.nameChars)
-        .trim() || `Column ${c + 1}`;
+    let name = shortHead(tame(raw.head[c] || `Column ${c + 1}`)) || `Column ${c + 1}`;
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
     taken.add(name.toLowerCase());
     cols.push(typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0));
@@ -111,6 +125,12 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     confirm: raw.confirm,
     more: raw.more,
   };
+  // "Within 24 hours" over a column of answers is no unit: the whole heading is its name.
+  for (const c of cols)
+    if (c.type === "group" && !c.num) {
+      const full = squash(c.name.replace(/_/g, " ").replace(/\([^)]*\)/g, " "));
+      if (full && full !== plainName(c.name) && !full.includes("/") && /^(?:yes|no)$/i.test(c.levels?.[0] ?? "")) c.say = full;
+    }
   // "All 8 visits / species" is "species" in a sentence, when no other column ends the same way.
   const last = (c: Col) => c.name.split(" / ").pop()!;
   for (const c of cols)
@@ -221,7 +241,7 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
     // The first column counting 1, 2, 3 down the page is the file's own numbering, whatever it is called.
     if (whole && up && !unit && c0 && vals.length >= 9 && ok === vals.length && vals[vals.length - 1]! - vals[0]! === vals.length - 1)
       return { ...col, type: "order", unit: undefined };
-    // A few values said over and over are sets: day 1 and 2, 0 to 40% glass.
+    // A few values said over and over are sets: day 1 and 2, 0 to 40% clay.
     // Marks out of five are measured, however few they are.
     const rating = /\brat(?:e|ed|ing)s?\b|\bscore\b|likert|out of \d|\(\s*[01]\s*(?:-|–|to)\s*\d{1,2}\b/i.test(heading) && vals.length >= 3;
     if (!rating && vals.length >= 2 && vals.length <= 8 && ok >= vals.length * 3 && (whole || vals.length <= 5))

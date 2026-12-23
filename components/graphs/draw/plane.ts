@@ -2,7 +2,7 @@ import { pile, r1, radius } from "./marks";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick } from "./scale";
 import type { Graph, Scene, Shade, Line } from "./scene";
 import { match } from "./slice";
-import { cell, dateShow, number, unit, wrap } from "./text";
+import { fill, cell, dateShow, forEach, number, unit, wrap } from "./text";
 import type { Box } from "./place";
 
 export const tickSize = (s: Scene) => (s.phone ? 13 : 14);
@@ -54,19 +54,6 @@ export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: num
 export const leftRoom = (s: Scene, ts: Tick[]) => (s.words ? Math.ceil(Math.max(...ts.map((t) => s.m(t.text, tickSize(s), "r")))) + 9 : 1);
 export const frame = (s: Scene, l: number, t: number, r: number, b: number) => s.line("ground", `M${r1(l)} ${r1(t)}V${r1(b)}H${r1(r)}`, "gx-frame");
 
-const EACH: Record<string, string> = {
-  m: "a metre",
-  cm: "a centimetre",
-  mm: "a millimetre",
-  km: "a kilometre",
-  kg: "a kilo",
-  g: "a gram",
-  s: "a second",
-  h: "an hour",
-  min: "a minute",
-  "°C": "a degree",
-  "%": "for each 1%",
-};
 const low = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 
 /** Least squares, on the scales as drawn. */
@@ -111,18 +98,18 @@ export function plane(s: Scene, g: Graph) {
   const strong = (i: number) => (by && group !== null ? inGroup(i) : by && !picked ? by.v![i] === by.levels!.length - 1 : !!picked?.[i]);
 
   // Scales
-  const levels = r.guide?.kind === "level" ? g.value(r.guide.at)?.value : undefined;
+  const levels = g.lines().at(-1);
   let x0 = Math.min(...xs),
     x1 = Math.max(...xs),
     y0 = Math.min(...ys),
     y1 = Math.max(...ys);
-  if (levels !== undefined) {
+  for (const v of g.lines()) {
     if (r.guide!.axis === "x") {
-      x0 = Math.min(x0, levels);
-      x1 = Math.max(x1, levels);
+      x0 = Math.min(x0, v);
+      x1 = Math.max(x1, v);
     } else {
-      y0 = Math.min(y0, levels);
-      y1 = Math.max(y1, levels);
+      y0 = Math.min(y0, v);
+      y1 = Math.max(y1, v);
     }
   }
   if (same) {
@@ -178,7 +165,7 @@ export function plane(s: Scene, g: Graph) {
   leftAxis(s, y, yt, left, right, g.title(yn), 0, { grid: rows.length < 400 && !same });
   let end = footAxis(s, x, xt, foot, left, right, g.title(xn));
   frame(s, left, top, right, foot);
-  if (!ly && y0 > 0) s.said.push(`${g.name(yn).replace(/,.*$/, "")} starts at ${unit(number(y0, y0 % 1 ? 1 : 0), yc.unit)}`);
+  if (!ly && y0 > 0) s.said.push(`${g.name(yn).replace(/,(?!\d).*$/, "")} starts at ${unit(number(y0, y0 % 1 ? 1 : 0), yc.unit)}`);
   if (lx || ly) s.said.push(lx && ly ? "Both scales are logarithmic" : `The ${ly ? "upright" : "across"} scale is logarithmic`);
 
   // Marks. In columns, marks at the same reading step sideways so every one shows.
@@ -292,6 +279,7 @@ export function plane(s: Scene, g: Graph) {
       s.said.push(joins);
       joins = "";
     }
+    if (g.lines().length > 1 && r.guide.axis !== "x") s.line("guides", `M${r1(left)} ${r1(y(g.lines()[0]))}H${r1(right)}`, "gx-guide");
     const d = `M${guideLine.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}`;
     s.line("guides", d, "gx-guide");
     for (const [a, b] of guideLine) s.room.hold({ x: a - 1, y: b - 1, w: 2, h: 2 }, "line");
@@ -380,8 +368,9 @@ export function plane(s: Scene, g: Graph) {
       });
     if (r.guide && guideLine.length) {
       const f = g.value(r.guide.at),
+        step = (f as { step?: number } | undefined)?.step ?? 1,
         num = f && note?.big?.startsWith(f.text) ? "" : f ? f.text : "",
-        rising = !!f && f.value > 0 && !yc.unit && g.name(yn).split(" ").length < 4 && ((f as { step?: number }).step ?? 1) === 1;
+        rising = !!f && f.value > 0 && !yc.unit && g.name(yn).split(" ").length < 4;
       const text = r.guide.name
         ? r.guide.name.includes(num) && num
           ? r.guide.name
@@ -389,12 +378,25 @@ export function plane(s: Scene, g: Graph) {
         : same
           ? "No difference"
           : r.guide.kind === "fit"
-            ? num && f && "kind" in f && f.kind === "slope" && xc.unit && !lx && !ly
+            ? num && f && "kind" in f && f.kind === "slope" && (xc.unit || step !== 1) && !lx && !ly
               ? rising
-                ? `${num} more ${low(g.name(yn).replace(/,.*$/, ""))} ${EACH[xc.unit] ?? `for each ${xc.unit}`}`
-                : `${num} for each ${xc.unit}`
+                ? `${num} more ${low(g.name(yn).replace(/,(?!\d).*$/, ""))} ${forEach(step, xc.unit, true, xc.name)}`
+                : `${num} ${forEach(step, xc.unit, false, xc.name)}`
               : ""
             : num;
+      // A number the write-up works out from the slope in the same breath ("a gradient of 4.0, which gives k = 9.8") stands under it, or a title that gives it has nothing in the picture.
+      const from = f && "agrees" in f && f.agrees ? g.stated(f.agrees) : undefined,
+        made =
+          r.guide.kind === "fit" && from
+            ? r.stated.find(
+                (q) =>
+                  r.title.includes(`{${q.id}}`) &&
+                  q.id !== from.id &&
+                  !r.facts.some((k) => k.agrees === q.id) &&
+                  from.quote.includes(q.text.replace(/[^\d.,].*$/, "")),
+              )
+            : undefined,
+        gives = made ? `gives ${fill(`{${made.id}}`, r)}` : "";
       if (text) {
         if (r.guide.axis === "x")
           s.callout(
@@ -404,11 +406,25 @@ export function plane(s: Scene, g: Graph) {
             { ...all, y: top - s.head + 2 },
             { line: false, near: 4, prefer: [1, 0] },
           );
+        else if (gives)
+          s.callout(
+            "guides",
+            [[{ text }, { text: gives, weight: "b" }]],
+            { x: guideLine[guideLine.length >> 1]![0], y: guideLine[guideLine.length >> 1]![1], r: 3 },
+            all,
+            { must: true, near: 14, far: 240, prefer: [0.7, 0.7] },
+          );
         else
           void (
             s.along("guides", [{ text }], guideLine, all, { gap: 6, end: "end", clean: true }) ??
-            s.along("guides", [{ text }], guideLine, all, { gap: 6, end: "end" })
-          );
+            s.callout(
+              "guides",
+              [[{ text }], wrap(text, 130, s.tag, "r", s.m).map((t) => ({ text: t }))],
+              { x: guideLine[guideLine.length >> 1]![0], y: guideLine[guideLine.length >> 1]![1], r: 2 },
+              all,
+              { must: true, near: 14, far: 330, prefer: [0.3, 0.9] },
+            )
+          ); // Never over the marks: a halo would hide the very rows the picture is of.
       }
     }
     // Row names, where the person has switched them on and there are few enough to read.
@@ -439,8 +455,8 @@ export function plane(s: Scene, g: Graph) {
       return {
         title: lab(i) || cell(yc, i),
         rows: [
-          ...(lab(i) ? [{ text: `${g.name(yn).replace(/,.*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,.*$/, "") }]),
-          { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,.*$/, "")} ${cell(xc, i)}` },
+          ...(lab(i) ? [{ text: `${g.name(yn).replace(/,(?!\d).*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,(?!\d).*$/, "") }]),
+          { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,(?!\d).*$/, "")} ${cell(xc, i)}` },
           ...(by ? [{ shade: (strong(i) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []),
         ],
       };

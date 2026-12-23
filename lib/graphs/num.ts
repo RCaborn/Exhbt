@@ -27,11 +27,17 @@ const SIZED: Record<string, [string, number]> = {
   cm: ["length", 0.01],
   m: ["length", 1],
   km: ["length", 1000],
+  ng: ["mass", 1e-9],
+  µg: ["mass", 1e-6],
+  ug: ["mass", 1e-6],
   mg: ["mass", 0.001],
   g: ["mass", 1],
   kg: ["mass", 1000],
   "£": ["pounds", 1],
   GBP: ["pounds", 1],
+  "£m": ["pounds", 1e6],
+  "£k": ["pounds", 1000],
+  "£bn": ["pounds", 1e9],
   p: ["pounds", 0.01],
   pence: ["pounds", 0.01],
   "N/mm2": ["stress", 1],
@@ -89,6 +95,10 @@ const PLAIN = [
   "g/l",
   "g/L",
   "lux",
+  "wpm",
+  "mmHg",
+  "hPa",
+  "°F",
   "rpm",
   "Nm",
   "s2/m",
@@ -96,6 +106,9 @@ const PLAIN = [
   "m2",
   "m3",
   "mm2",
+  "cm2",
+  "cm3",
+  "km2",
 ];
 const KNOWN = new Set([...Object.keys(SIZED), ...PLAIN]);
 /** One letter is a unit only where a unit is written: in brackets, after a slash, or right after a number. */
@@ -108,10 +121,18 @@ export function normaliseUnit(u: string): string {
   if (t === "degC" || t === "℃") return "°C";
   if (t === "hrs") return "hr";
   if (/^(gbp|pounds?)$/i.test(t)) return "£";
+  if (/^£(m|million|millions)$/i.test(t)) return "£m";
+  if (/^£(k|thousands?|000s?|'000s?)$/i.test(t)) return "£k";
+  if (/^£(bn|billions?)$/i.test(t)) return "£bn";
   if (t === "GBP/hr" || t === "£/h") return "£/hr";
   return t;
 }
-export const isUnit = (u: string) => KNOWN.has(u) || KNOWN.has(normaliseUnit(u));
+/** One known measure over another: "µg/l", "mm/h", "µmol/min". */
+const RATE =
+  /^(?:[nµukmc]?(?:g|l|L|m|mol)|[mk]?J|kcal|k?W|k?N|£|\$|€|[mck]?m[23])\/(?:ms|s|sec|min|h|hr|hour|day|d|week|wk|month|year|yr|[nµmk]?g|100g|[mµcd]?[lL]|[mck]?m[23]?|ha|mol|kWh)$/;
+export const isUnit = (u: string) => KNOWN.has(u) || KNOWN.has(normaliseUnit(u)) || RATE.test(normaliseUnit(u));
+/** So much in so much time: more of it is faster. */
+export const isPace = (u?: string) => !!u && (/^(?:mph|wpm)$/.test(u) || /^[a-zA-Zµ]+[23]?\/(?:ms|s|sec|min|h|hr|hour|day|d)$/.test(u));
 /** How many of `to` one of `from` is, or null when they don't measure the same thing. */
 export function unitFactor(from: string | undefined, to: string | undefined): number | null {
   if (!from || !to) return null;
@@ -150,12 +171,12 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   return { short: n };
 }
 
-/** A heading as a reader would say it: no unit, no underscores, no brackets. */
+/** A heading as a reader would say it: no unit, no underscores, no brackets, unless they say the numbers are in thousands. */
 export function plainName(name: string): string {
   const s = squash(
     headingUnit(name)
       .short.replace(/_/g, " ")
-      .replace(/\([^)]*\)/g, " ")
+      .replace(/\((?!\s*(?:in )?(?:hundreds|thousands?|millions?|billions?|'?000s?|k|bn)\s*\))[^)]*\)/gi, " ")
       .replace(/\s*\/\s*/g, " "),
   );
   return s || squash(name);
@@ -225,6 +246,11 @@ export function plainNumber(v: number, dp: number): string {
 export function withUnit(text: string, unit?: string): string {
   if (!unit) return text;
   if (unit === "£" || unit === "$" || unit === "€") return text.startsWith(MINUS) ? MINUS + unit + text.slice(1) : unit + text;
+  if (/^£(?:m|k|bn)$/.test(unit))
+    return `${text.startsWith(MINUS) ? MINUS : ""}£${text
+      .replace(MINUS, "")
+      .replace("£", "")
+      .replace(/(m|k|bn)$/, "")}${unit.slice(1)}`;
   if (unit === "£/hr") return `${text.startsWith(MINUS) ? MINUS + "£" + text.slice(1) : "£" + text} an hour`;
   if (unit === "%" || unit === "°") return text + unit;
   return `${text} ${prettyUnit(unit)}`;

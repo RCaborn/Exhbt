@@ -40,7 +40,18 @@ export function readable(r: Recipe, t?: Table): void {
       f,
       Math.abs(f.value) >= 100 || (counts && Number.isInteger(f.value))
         ? 0
-        : same
+        : same &&
+            !(
+              f.kind === "value" &&
+              r.facts.some(
+                (o) =>
+                  o !== f &&
+                  o.kind === "value" &&
+                  o.cols[0] === f.cols[0] &&
+                  o.value !== f.value &&
+                  round(o.value, dpOf(s.text)) === round(f.value, dpOf(s.text)),
+              )
+            )
           ? dpOf(s.text)
           : Number.isInteger(f.value) || (Math.abs(f.value) >= 10 && (f.kind === "diff" || f.kind === "change"))
             ? 0

@@ -219,8 +219,16 @@ function named(lines: string[], used: Set<number>, add: Add) {
     if (rows.length < 3 || rows.some((r) => r[0]!.split(" ").length > 6)) {
       continue;
     }
+    // "Stretch Pebbles Mean long axis (mm)": where one word each doesn't give every column its name, each capital starts one.
     const over = lines[i - 1] ?? "",
-      parts = over.includes("/") ? over.split(/\s*\/\s*/) : over.trim().split(/\s+/);
+      words = over.trim().split(/\s+/),
+      caps = over.trim().split(/\s+(?=[A-Z])/);
+    const parts =
+      over.includes("/") && over.split(/\s*\/\s*/).length === k + 1
+        ? over.split(/\s*\/\s*/)
+        : words.length !== k + 1 && caps.length === k + 1 && over.length <= 90 && !/[.:;,!?]\s*$/.test(over)
+          ? caps
+          : words;
     const head = parts.length === k + 1 ? parts : ["Name", ...Array.from({ length: k }, (_, c) => `Column ${c + 2}`)];
     for (let n = i - (parts.length === k + 1 ? 1 : 0); n < j; n++) used.add(n);
     add(head, rows, i - 1);

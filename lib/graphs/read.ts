@@ -147,7 +147,7 @@ export function readCsv(text: string, file: string): RawTable[] {
   return headed(rows, { kind: "csv", file }, { comma: delim === ";", more });
 }
 
-/** Finds the heading in a grid: titles over it are skipped, and two rows of merged headings become one ("Hedge / Width (m)"). */
+/** Finds the heading in a grid: titles over it are skipped, and two rows of merged headings become one ("Bed / Width (m)"). */
 export function headed(
   grid: string[][],
   from: Source,

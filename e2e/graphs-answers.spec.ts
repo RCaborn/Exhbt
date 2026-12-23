@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { choose, readAll, settle, type Outcome, type Settled } from "../lib/graphs";
+import { TITLE_ASK, choose, readAll, settle, type Outcome, type Settled } from "../lib/graphs";
 import { RecipeSchema, type Pick } from "../lib/graphs/recipe";
 import { dirs, filesOf, is } from "./graphs";
 
@@ -60,7 +60,12 @@ test("a model's answer: right ones pass as they are, wrong ones are put right or
   o = ask(cache, { ...P6, y: ["latency"], title: "x y z" });
   is(
     "a column that isn't there is mended, and a title of nothing is not kept",
-    o.origin === "ai-repaired" && missed(o, "column") && missed(o, "words") && o.graph!.recipe.y[0] === "dur_ms" && /slowest/.test(said(o)),
+    o.origin === "ai-repaired" &&
+      missed(o, "column") &&
+      missed(o, "words") &&
+      o.graph!.recipe.y[0] === "dur_ms" &&
+      said(o) === "Duration by run" &&
+      o.questions.includes(TITLE_ASK),
     show(o),
   );
   o = ask(cache, { ...P6, y: ["run"], by: "dur_ms", title: "A made shape of words" });

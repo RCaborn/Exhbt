@@ -5,6 +5,7 @@ import { emptyDoc, normaliseDoc, text, validateForPublish, type ExhbtDoc } from 
 import { checkGraph, graphSection } from "../lib/graph-check";
 import { choose, readAll, settle } from "../lib/graphs";
 import { graph, openFigures, publish, waitEditor } from "./editor";
+import { asShown } from "./fixtures/graphs/cases/shown";
 import { dirs, filesOf, FIXTURES } from "./graphs";
 
 // "Protect the real numbers" on a graph drawn from a person's own rows (decision 0046, "How one is kept"): no row,
@@ -12,7 +13,10 @@ import { dirs, filesOf, FIXTURES } from "./graphs";
 // project that already holds one of these graphs goes on working, and one that doesn't is offered nothing.
 
 const answers = JSON.parse(readFileSync(join(FIXTURES, "haiku-answers.json"), "utf8")) as Record<string, unknown>;
-const sample = async (n: string) => choose(settle(await readAll(filesOf(dirs().find((d) => d.startsWith(n))!))), answers[n]).graph!;
+const sample = async (n: string) => {
+  const m = settle(await readAll(filesOf(dirs().find((d) => d.startsWith(n))!)));
+  return choose(m, asShown(n, m, answers[n])).graph!;
+};
 
 test("protected, a graph from someone's rows leaves none of them on the public page", async ({ page }) => {
   test.setTimeout(240_000);

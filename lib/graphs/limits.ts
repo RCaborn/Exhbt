@@ -10,6 +10,10 @@
 export const PLOT_LIMITS = {
   /** Words the model may write. */
   titleWords: 12,
+  /** A title of up to this many words is kept where it still stands on two lines of a 340px screen. The model is only told of titleWords. */
+  titleMost: 14,
+  /** The one follow-up message to the model, when its title or its view was lost. */
+  againWords: 90,
   noteWords: 8,
   testedWords: 16,
   /** Words in view at laptop width before anything is pressed, the numbers on the scales left out. */
@@ -63,46 +67,56 @@ export type Shape = (typeof SHAPES)[number];
  * a theme designer touches it. A look sets them on its [data-look] wrapper.
  */
 export const THEME_VARS = [
-  { name: "--g-ground", is: "What the graph sits on. Also the halo behind words and around picked-out dots.", fallback: "var(--xp-figure, #ffffff)" },
-  {
-    name: "--g-ink",
-    is: "Printed values, titles, the guide line, the ring on the mark. 7:1 or more on the ground.",
-    fallback: "var(--xp-figure-ink, #0e0f12)",
-  },
-  { name: "--g-muted", is: "Axis words and tick numbers. 4.5:1 or more on the ground.", fallback: "var(--xp-figure-muted, #3e4044)" },
-  { name: "--g-faint", is: "Tick marks and the axis line.", fallback: "#6f7278" },
-  { name: "--g-grid", is: "Grid hairlines.", fallback: "var(--xp-figure-edge, #e5e6e8)" },
-  { name: "--g-strong", is: "The strong shade: the picked-out set, the newer series. 4.5:1 or more on the ground.", fallback: "var(--chart-strong, #00755d)" },
-  {
-    name: "--g-soft",
-    is: "The soft shade of the same hue: everything else that is measured. At least 3:1 apart from the strong shade.",
-    fallback: "var(--chart-soft, #4fe9b4)",
-  },
-  { name: "--g-quiet", is: "A grey for rows outside the comparison (missed by both, days it did worse).", fallback: "#a4a8ae" },
-  { name: "--g-font", is: "Labels and notes.", fallback: "var(--pf-font-body, Inter, system-ui, sans-serif)" },
-  { name: "--g-font-figures", is: "The large printed numbers.", fallback: "var(--font-display)" },
-  { name: "--g-dot", is: "A dot's width when the graph is crowded. Fewer rows, and the picked-out set, scale up from it.", fallback: "2.4px" },
-  { name: "--g-soft-shape", is: "The soft marks' shape, one of SHAPES. Read by the drawing, since a path can't be chosen in CSS.", fallback: "disc" },
-  { name: "--g-strong-shape", is: "The strong marks' shape, one of SHAPES.", fallback: "disc" },
-  { name: "--g-quiet-shape", is: "The grey marks' shape, one of SHAPES.", fallback: "disc" },
-  { name: "--g-cap", is: "How a line ends: round, butt or square.", fallback: "round" },
-  { name: "--g-guide-dash", is: "The guide line's dashes, such as 6 4.", fallback: "none" },
-  { name: "--g-frame", is: "The plot's left and bottom line. Transparent where a look draws ticks only.", fallback: "transparent" },
-  { name: "--g-halo", is: "How far the ground shows round words and picked-out marks.", fallback: "5px" },
-  { name: "--g-wide", is: "How wide the label face runs against Inter, so words are placed right before the page can measure them.", fallback: "1" },
-  { name: "--g-hair", is: "A hairline's width.", fallback: "1px" },
-  { name: "--g-line", is: "A series line's and the guide line's width.", fallback: "1.5px" },
-  {
-    name: "--g-tip",
-    is: "The readout's ground. Glass where the browser can; the look sets a solid colour for a reader who asks for less transparency.",
-    fallback: "color-mix(in srgb, var(--g-ground) 74%, transparent)",
-  },
-  { name: "--g-tip-edge", is: "The readout's and the zoom window's edge.", fallback: "color-mix(in srgb, var(--g-ink) 10%, transparent)" },
-  {
-    name: "--g-tip-shadow",
-    is: "The glass's lit lip and the shadow under it: the readout, the window's handle.",
-    fallback: "inset 0 1px 0 rgb(255 255 255 / 0.8), 0 14px 30px -12px rgb(14 15 18 / 0.34)",
-  },
-  { name: "--g-radius", is: "The readout's and the zoom window's corners.", fallback: "var(--xp-radius-box, 12px)" },
-  { name: "--g-focus", is: "The focus ring on a graph.", fallback: "var(--g-ink)" },
+  /** What the graph sits on. Also the halo behind words and around picked-out dots. */
+  { name: "--g-ground", fallback: "var(--xp-figure, #ffffff)" },
+  /** Printed values, titles, the guide line, the ring on the mark. 7:1 or more on the ground. */
+  { name: "--g-ink", fallback: "var(--xp-figure-ink, #0e0f12)" },
+  /** Axis words and tick numbers. 4.5:1 or more on the ground. */
+  { name: "--g-muted", fallback: "var(--xp-figure-muted, #3e4044)" },
+  /** Tick marks and the axis line. */
+  { name: "--g-faint", fallback: "#6f7278" },
+  /** Grid hairlines. */
+  { name: "--g-grid", fallback: "var(--xp-figure-edge, #e5e6e8)" },
+  /** The strong shade: the picked-out set, the newer series. 4.5:1 or more on the ground. */
+  { name: "--g-strong", fallback: "var(--chart-strong, #00755d)" },
+  /** The soft shade of the same hue: everything else that is measured. At least 3:1 apart from the strong shade. */
+  { name: "--g-soft", fallback: "var(--chart-soft, #4fe9b4)" },
+  /** A grey for rows outside the comparison (missed by both, days it did worse). */
+  { name: "--g-quiet", fallback: "#a4a8ae" },
+  /** Labels and notes. */
+  { name: "--g-font", fallback: "var(--pf-font-body, Inter, system-ui, sans-serif)" },
+  /** The large printed numbers. */
+  { name: "--g-font-figures", fallback: "var(--font-display)" },
+  /** A dot's width when the graph is crowded. Fewer rows, and the picked-out set, scale up from it. */
+  { name: "--g-dot", fallback: "2.4px" },
+  /** The soft marks' shape, one of SHAPES. Read by the drawing, since a path can't be chosen in CSS. */
+  { name: "--g-soft-shape", fallback: "disc" },
+  /** The strong marks' shape, one of SHAPES. */
+  { name: "--g-strong-shape", fallback: "disc" },
+  /** The grey marks' shape, one of SHAPES. */
+  { name: "--g-quiet-shape", fallback: "disc" },
+  /** How a line ends: round, butt or square. */
+  { name: "--g-cap", fallback: "round" },
+  /** The guide line's dashes, such as 6 4. */
+  { name: "--g-guide-dash", fallback: "none" },
+  /** The plot's left and bottom line. Transparent where a look draws ticks only. */
+  { name: "--g-frame", fallback: "transparent" },
+  /** How far the ground shows round words and picked-out marks. */
+  { name: "--g-halo", fallback: "5px" },
+  /** How wide the label face runs against Inter, so words are placed right before the page can measure them. */
+  { name: "--g-wide", fallback: "1" },
+  /** A hairline's width. */
+  { name: "--g-hair", fallback: "1px" },
+  /** A series line's and the guide line's width. */
+  { name: "--g-line", fallback: "1.5px" },
+  /** The readout's ground. Glass where the browser can; the look sets a solid colour for a reader who asks for less transparency. */
+  { name: "--g-tip", fallback: "color-mix(in srgb, var(--g-ground) 74%, transparent)" },
+  /** The readout's and the zoom window's edge. */
+  { name: "--g-tip-edge", fallback: "color-mix(in srgb, var(--g-ink) 10%, transparent)" },
+  /** The glass's lit lip and the shadow under it: the readout, the window's handle. */
+  { name: "--g-tip-shadow", fallback: "inset 0 1px 0 rgb(255 255 255 / 0.8), 0 14px 30px -12px rgb(14 15 18 / 0.34)" },
+  /** The readout's and the zoom window's corners. */
+  { name: "--g-radius", fallback: "var(--xp-radius-box, 12px)" },
+  /** The focus ring on a graph. */
+  { name: "--g-focus", fallback: "var(--g-ink)" },
 ] as const;

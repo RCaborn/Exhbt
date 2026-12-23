@@ -7,6 +7,7 @@ import type { Chart } from "../lib/exhbt/charts";
 import { fileIdsIn } from "../lib/exhbt/doc-files";
 import { choose, readAll, settle } from "../lib/graphs";
 import { DEFAULT_THEME } from "../lib/portfolio-themes";
+import { asShown } from "./fixtures/graphs/cases/shown";
 import { dirs, filesOf, FIXTURES } from "./graphs";
 import { asStored, calls, failing, on, STORES, tables, type Server } from "./graphs-stores";
 
@@ -19,7 +20,10 @@ test.describe.configure({ mode: "serial" });
 const answers = JSON.parse(readFileSync(join(FIXTURES, "haiku-answers.json"), "utf8")) as Record<string, unknown>;
 const made = new Map<string, Checked>();
 async function sample(n: string): Promise<Checked> {
-  if (!made.has(n)) made.set(n, choose(settle(await readAll(filesOf(dirs().find((q) => q.startsWith(n))!))), answers[n]).graph!);
+  if (!made.has(n)) {
+    const m = settle(await readAll(filesOf(dirs().find((q) => q.startsWith(n))!)));
+    made.set(n, choose(m, asShown(n, m, answers[n])).graph!);
+  }
   return structuredClone(made.get(n)!);
 }
 type Section = ExhbtDoc["sections"][number];

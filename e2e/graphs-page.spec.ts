@@ -10,6 +10,7 @@ import { SHAPES } from "../lib/graphs/limits";
 import { recheck } from "../lib/graphs/recheck";
 import type { Recipe } from "../lib/graphs/recipe";
 import { ALL_THEMES, contrastRatio, DEFAULT_THEME, graphMarks, graphPairs, graphVars, mix, themeById } from "../lib/portfolio-themes";
+import { asShown } from "./fixtures/graphs/cases/shown";
 import { dirs, filesOf, FIXTURES, is } from "./graphs";
 
 // What the app adds round the graph engine (decision 0046): the server's own check of a stored graph, its
@@ -35,10 +36,12 @@ test("a stored graph is worked out again from its rows, and a changed one is ref
   }
 
   // And so do the graphs a model's own answers make.
-  const answers = JSON.parse(readFileSync(join(FIXTURES, "haiku-answers.json"), "utf8")) as Record<string, unknown>;
-  for (const [n, answer] of Object.entries(answers)) {
-    const g = choose(settle(await readAll(filesOf(starts(n)))), answer).graph!, r = recheck(g.recipe, g.data);
-    is(`${n} as answered stands`, r.ok && !r.unread.length, r.ok ? r.unread.join() : r.why);
+  for (const file of ["haiku-answers.json", "haiku-answers-2.json"]) {
+    const answers = JSON.parse(readFileSync(join(FIXTURES, file), "utf8")) as Record<string, unknown>;
+    for (const [n, answer] of Object.entries(answers)) {
+      const m = settle(await readAll(filesOf(starts(n)))), g = choose(m, asShown(n, m, answer)).graph!, r = recheck(g.recipe, g.data);
+      is(`${file} ${n} as answered stands`, r.ok && (g.recipe.form === "few" || !r.unread.length), r.ok ? r.unread.join() : r.why);
+    }
   }
 
   const g = await sample(starts("08")), change = (f: (r: Recipe) => void) => { const r = copy(g.recipe); f(r); return recheck(r, g.data).ok; };

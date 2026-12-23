@@ -3,9 +3,10 @@ import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, 
 import type { Material } from "./read-all";
 import { creditOf, whereOf, type Cond, type F } from "./facts";
 import { has, numeric, sayCol, type Col, type Table } from "./table";
-import { prettyUnit, dayText, plainName, squash, withUnit, plainNumber } from "./num";
-import { saysNothing, type Said } from "./text";
+import { prettyUnit, plainName, squash, withUnit } from "./num";
+import { nullWords, saysNothing, type Said } from "./text";
 import { levelOf } from "./lines";
+import { SMALL, isSmall, keySaid, nameCol, runCol, smallView, type Small } from "./small";
 
 /**
  * From facts to a graph. A view is a form with its columns; its score is how much of what the
@@ -23,6 +24,7 @@ export type View = {
   score: number;
   mark?: F;
   /** A before-and-after column the run is cut by, when it isn't the one made from `x` itself. */ stage?: string;
+  /** For a table of a few rows, or a wide one turned round: which of the four small drawings. */ small?: Small;
 };
 export type Graph = { recipe: Recipe; data?: PlotData };
 
@@ -35,7 +37,34 @@ function drawn(t: Table, v: View): Set<string> {
   for (const c of t.cols) if (c.spans && v.x === c.spans.on) s.add(c.name);
   if (v.stage) s.add(v.stage);
   for (const c of t.cols) if (c.tests && s.has(c.name)) s.add(c.tests.on);
+  if (v.small === "pair") {
+    const d = gapCol(t, v);
+    if (d) s.add(d);
+  }
+  if (v.small) {
+    const k = nameCol(t) ?? runCol(t);
+    if (k) s.add(k.name);
+  }
   return s;
+}
+/** The column that holds one of a pair's two numbers less the other. */
+export const gapCol = (t: Table, v: { y: string[] }) =>
+  t.cols.find((c) => c.made && / minus /.test(c.name) && v.y.length === 2 && v.y.every((n) => c.made!.includes(`"${n}"`)))?.name;
+/** The same view as its table's few rows are drawn, when it has few. */
+export function asSmall(m: Material, t: Table, v: View): View {
+  const q = smallView(
+    t,
+    v,
+    m.pairs.get(t.id),
+    m.facts.some((f) => f.table === t.id && f.kind === "slope" && v.y.includes(f.cols[0]!)),
+  );
+  if (!q) return v;
+  const rest = { ...v };
+  delete rest.small;
+  delete rest.x;
+  delete rest.by;
+  delete rest.stage;
+  return { ...rest, only: v.only, form: q.form, y: q.y, ...(q.x ? { x: q.x } : {}), ...(q.by ? { by: q.by } : {}), small: q.small };
 }
 const key = (c: Cond[]) =>
   c
@@ -57,10 +86,10 @@ export function visible(m: Material, v: View): F[] {
   );
 }
 const SHOWN: Record<Form, Partial<Record<F["kind"], number>>> = {
-  marks: { mean: 1, median: 1, count: 1, diff: 1, percent: 0.9, min: 0.5, max: 0.5, p95: 0.4, ratio: 0.4, tail: 0.4 },
+  marks: { value: 1, past: 1, mean: 1, median: 1, count: 1, diff: 1, percent: 0.9, min: 0.5, max: 0.5, p95: 0.4, ratio: 0.4, tail: 0.4 },
   nothing: { mean: 1, median: 1, count: 1, diff: 1, percent: 0.9, min: 0.5, max: 0.5, link: 1, slope: 0.8 },
-  time: { mean: 1, median: 1, diff: 1, percent: 1, count: 0.5, min: 0.5, max: 0.6 },
-  cloud: { slope: 1, link: 1, fit: 0.7, change: 1, mean: 0.8, median: 0.4, min: 0.5, max: 0.4 },
+  time: { value: 1, past: 1, mean: 1, median: 1, diff: 1, percent: 1, count: 0.5, min: 0.5, max: 0.6 },
+  cloud: { value: 0.8, past: 0.8, slope: 1, link: 1, fit: 0.7, change: 1, mean: 0.8, median: 0.4, min: 0.5, max: 0.4 },
   shares: { share: 1, count: 1, diff: 1 },
   spreads: { p95: 1, ratio: 1, percent: 1, median: 0.8, mean: 0.2, max: 0.3 },
   tail: { tail: 1, p95: 0.8, max: 0.8 },
@@ -68,9 +97,29 @@ const SHOWN: Record<Form, Partial<Record<F["kind"], number>>> = {
   dated: { count: 1 },
   few: {},
 };
+const FEW_SHOWN: Partial<Record<F["kind"], number>> = {
+  value: 0.95,
+  past: 1.05,
+  mean: 1.1,
+  median: 0.5,
+  min: 0.6,
+  max: 0.6,
+  count: 1,
+  diff: 1,
+  ratio: 1,
+  percent: 1,
+  slope: 1.1,
+  link: 0.9,
+  fit: 0.6,
+};
+const shows = (v: View, k: F["kind"]) => (v.small ? FEW_SHOWN[k] : SHOWN[v.form][k]);
 const ofKind = (f: F, k: F["kind"]) => f.kind === k || !!f.parts?.some((p) => p.kind === k);
 function about(v: View, f: F, t: Table): boolean {
-  if (!SHOWN[v.form][f.kind]) return false;
+  if (!shows(v, f.kind)) return false;
+  if (v.small)
+    return ["slope", "link", "fit"].includes(f.kind)
+      ? v.small === "points" && f.cols[0] === v.y[0] && f.cols[1] === v.x
+      : v.y.includes(f.cols[0]!) || (v.small === "pair" && f.cols[0] === gapCol(t, v)) || (v.small === "points" && f.cols[0] === v.x && f.kind === "value");
   if (v.form === "spreads" && (f.kind === "percent" || f.kind === "ratio") && !ofKind(f, "p95")) return false;
   if (v.form !== "spreads" && v.form !== "tail" && v.form !== "marks" && ofKind(f, "p95")) return false;
   if (v.form === "shares")
@@ -82,6 +131,7 @@ function about(v: View, f: F, t: Table): boolean {
   return v.form === "time" || v.y.length === 0 || f.cols[0] === v.y[0];
 }
 
+const numsOf = (t: Table) => t.cols.filter((c) => c.type === "number" && !c.made);
 /* ---------------- which views are worth looking at ---------------- */
 
 export const distinctOf = (c: Col, t: Table) => {
@@ -96,6 +146,22 @@ function viewsFor(m: Material, f: F): View[] {
     out: View[] = [],
     put = (v: Omit<View, "table" | "score">) => out.push({ ...v, table: t.id, score: 0 });
   if (f.kind === "rows" || !y) return out;
+  if (t.turned || isSmall(t)) {
+    const k = nameCol(t) ?? runCol(t),
+      asks = [
+        { form: "marks" as Form, y: [y], by: k?.name },
+        ...(f.cols[1] && ["slope", "link", "fit"].includes(f.kind) ? [{ form: "cloud" as Form, x: f.cols[1], y: [y] }] : []),
+        ...(nameCol(t) && t.n <= SMALL.points && numsOf(t).length === 2 && numsOf(t)[0]!.unit !== numsOf(t)[1]!.unit
+          ? [{ form: "cloud" as Form, x: numsOf(t)[0]!.name, y: [numsOf(t)[1]!.name] }]
+          : []),
+        ...(m.pairs.get(t.id) ?? []).filter((p) => p.a === y || p.b === y).map((p) => ({ form: "marks" as Form, y: [p.a, p.b], by: k?.name })),
+      ];
+    for (const a of asks) {
+      const q = asSmall(m, t, { ...a, table: t.id, only: [], score: 0 });
+      if (q.small) out.push(q);
+    }
+    if (out.length && !(m.parts.get(t.id) ?? []).length) return out;
+  }
   const col = colOf(t, y)!,
     condCols = [...new Set([...(f.over ? [f.over] : []), ...f.conds.map((c) => c.col)])].map((c) => colOf(t, c)!).filter((c) => c && c.name !== y),
     only = (...show: (string | undefined)[]) => {
@@ -181,6 +247,7 @@ export function fits(t: Table, v: Pick2): string | null {
   const ok = (c: Col, types: readonly string[]) =>
     types.includes(c.type) || (types.includes("number") && numeric(c)) || (types.includes("group") && c.type === "label" && t.n <= 8);
   if (v.form === "few") return "few";
+  if (v.small) return [v.x, ...v.y, v.by].every((n) => !n || colOf(t, n)) ? null : "a column isn't there";
   if ((v.x && !x) || ys.some((c) => !c) || (v.by && !by)) return "a column isn't there";
   if (r.x.min && !x) return "no across column";
   if (r.x.max === 0 && x) return "takes no across column";
@@ -200,7 +267,9 @@ export function fits(t: Table, v: Pick2): string | null {
   if (v.form === "time" && by && by.levels!.length !== 2) return "time takes two groups";
   return null;
 }
-type Pick2 = { form: Form; x?: string; y: string[]; by?: string };
+type Pick2 = { form: Form; x?: string; y: string[]; by?: string; small?: Small };
+/** The fewest rows a view needs. */
+export const leastRows = (v: { form: Form; small?: Small }) => (v.small ? SMALL.min[v.small] : FORM_RULES[v.form].rows[0]);
 
 export function rowsIn(t: Table, v: { x?: string; y: string[]; by?: string; only: Cond[] }): number[] {
   const need = [v.x, ...v.y, v.by].filter((q): q is string => !!q).map((q) => colOf(t, q)!),
@@ -224,6 +293,9 @@ export function holds(c: Col, i: number, q: Cond): boolean {
 /** Tables the write-up prints only repeat it. The rows behind them, when they are there, are what a graph is for. */
 const summary = (t: Table) => t.from.kind === "doc-table" && !t.made && t.n < 10;
 
+/** Columns whose heading was missing or lost, so the reader of the file gave them "Column 2". Nobody can read a graph of one until someone says what it is. */
+export const nameless = (cols: (string | undefined)[]) => cols.filter((c): c is string => !!c && /^Column \d+$/.test(c));
+
 export function rankViews(m: Material): View[] {
   const seen = new Map<string, View>(),
     lead = [...m.facts]
@@ -234,15 +306,15 @@ export function rankViews(m: Material): View[] {
   const rich = m.tables.some((t) => !summary(t));
   for (const f of new Set([...lead, ...loud]))
     for (const v of viewsFor(m, f)) {
-      const id = `${v.form}|${v.table}|${v.x}|${v.y}|${v.by}|${key(v.only)}`;
+      const id = `${v.small ?? v.form}|${v.table}|${v.x}|${v.y}|${v.by}|${key(v.only)}`;
       if (seen.has(id)) continue;
       const t = tableOf(m, v.table)!;
-      if (fits(t, v)) {
+      if (fits(t, v) || nameless([v.x, ...v.y, v.by]).length) {
         seen.set(id, { ...v, score: -1 });
         continue;
       }
       const n = rowsIn(t, v).length;
-      if (n < FORM_RULES[v.form].rows[0]) {
+      if (n < leastRows(v)) {
         seen.set(id, { ...v, score: -1 });
         continue;
       }
@@ -255,7 +327,7 @@ function scored(m: Material, v: View, t: Table, n: number, rich: boolean): View 
     got = new Map<Said, number>();
   for (const f of vis)
     for (const h of f.meets)
-      got.set(h.s, Math.max(got.get(h.s) ?? 0, h.s.weight * h.q * SHOWN[v.form][f.kind]! * (h.s.where.every((q) => q.under === "table") ? 0.6 : 1)));
+      got.set(h.s, Math.max(got.get(h.s) ?? 0, h.s.weight * h.q * shows(v, f.kind)! * (h.s.where.every((q) => q.under === "table") ? 0.6 : 1)));
   // Each one's own difference also carries the two averages it is between.
   const pair = (m.pairs.get(t.id) ?? []).find((p) => p.diff === v.y[0] || p.a === v.y[0] || p.b === v.y[0]);
   if (pair && pair.diff === v.y[0])
@@ -266,7 +338,7 @@ function scored(m: Material, v: View, t: Table, n: number, rich: boolean): View 
   let score = top.reduce((a, q, i) => a + q * (i < 6 ? 0.8 ** i : 0.08), 0) + Math.max(0, ...vis.map((f) => f.pull)) * 0.12;
   const by = colOf(t, v.by);
   score *= v.only.length ? 0.9 ** v.only.length : 1;
-  if (by && by.levels!.length > 5) score *= 0.9;
+  if (by?.levels && by.levels.length > 5 && !v.small) score *= 0.9;
   if (summary(t) && rich) score *= 0.35;
   if (pair && pair.diff !== v.y[0] && v.form !== "nothing") score *= 0.85;
   if (n >= 20) score *= 1.08;
@@ -281,9 +353,9 @@ function scored(m: Material, v: View, t: Table, n: number, rich: boolean): View 
   const w = { ...v, score },
     mark = markOf(m, w, vis);
   // Splitting the rows by something the finding isn't about only adds to read.
-  if (v.by && v.form !== "shares" && mark && mark.over !== v.by && !mark.conds.some((c) => c.col === v.by)) w.score *= 0.82;
+  if (v.by && !v.small && v.form !== "shares" && mark && mark.over !== v.by && !mark.conds.some((c) => c.col === v.by)) w.score *= 0.82;
   // The write-up says nothing clearly changed, and the rows agree: the graph's claim is that.
-  if (v.form === "marks" && by && by.levels!.length === 2 && n >= FORM_RULES.nothing.rows[0]) {
+  if (v.form === "marks" && !v.small && by && by.levels!.length <= FORM_RULES.nothing.byLevels![1] && n >= FORM_RULES.nothing.rows[0]) {
     const d = vis.find(
       (f) =>
         f.kind === "diff" &&
@@ -292,7 +364,14 @@ function scored(m: Material, v: View, t: Table, n: number, rich: boolean): View 
         ofKind(f, "mean") &&
         [f, ...f.parts!].some((q) => q.meets.some((h) => h.q > 0.3 && saysNothing(h.s, m.sentences))),
     );
-    if (d && creditOf(d) > 0.25 * (mark ? creditOf(mark) : 0)) return { ...w, form: "nothing", score: w.score * 1.1, mark: d };
+    if (
+      d &&
+      (by.levels!.length < 3 ||
+        ((d.meets.length || d.parts!.every((q) => q.meets.length)) &&
+          [d, ...d.parts!].some((q) => q.meets.some((h) => h.s.where.some((w) => nullWords(w.text)))))) &&
+      creditOf(d) > 0.25 * (mark ? creditOf(mark) : 0)
+    )
+      return { ...w, form: "nothing", score: w.score * 1.1, mark: d };
   }
   return { ...w, mark };
 }
@@ -313,22 +392,29 @@ export function markOf(m: Material, v: View, vis = visible(m, v)): F | undefined
     link: 0.9,
   };
   const t = tableOf(m, v.table)!;
+  // Of two shares the write-up gives side by side, the first is the one it leads with.
+  const first = (s: Said) => {
+    const w = s.where[0]!,
+      at = w.text.indexOf(s.text);
+    return at < 0 ? 1 : at / w.text.length;
+  };
   const best = (l: F[]) =>
     l.reduce<{ f?: F; s: number }>(
       (a, f) => {
         const s =
           (creditOf(f) + 0.12 * f.pull) *
-          (SHOWN[v.form][f.kind] ?? 0) *
+          (shows(v, f.kind) ?? 0) *
           (lift[f.kind] ?? 1) *
           (v.by && !f.conds.length && !f.parts ? 0.8 : 1) *
           (v.form === "shares" && !f.conds.some((c) => c.col === v.x || colOf(t, c.col)?.spans?.on === v.x) && f.over === undefined ? 0.4 : 1) *
           (v.form === "shares" && colOf(t, v.y[0])?.tests && !f.conds.some((c) => c.col === v.y[0] && c.value === yesOf(colOf(t, v.y[0])!)) ? 0.3 : 1) *
           (f.conds.some((c) => {
             const g = colOf(t, c.col);
-            return g?.ordered && g.levels![0] !== c.value;
+            return g?.ordered && !g.from && (g.spans || g.levels!.length === 2 || g.num) && g.levels![0] !== c.value;
           })
             ? 1.2
-            : 1);
+            : 1) *
+          (v.form === "shares" && f.meets[0] ? 1 + 0.03 * (1 - first(f.meets[0].s)) : 1);
         return s > a.s ? { f, s } : a;
       },
       { s: 0 },
@@ -369,32 +455,7 @@ export function markOf(m: Material, v: View, vis = visible(m, v)): F | undefined
   return top;
 }
 
-const UNIT: Record<string, string> = {
-  m: "metre",
-  cm: "centimetre",
-  mm: "millimetre",
-  km: "kilometre",
-  kg: "kilo",
-  g: "gram",
-  s: "second",
-  h: "hour",
-  min: "minute",
-  "\u00b0C": "degree",
-};
-const LONG: Record<string, string> = {
-  Jan: "January",
-  Feb: "February",
-  Mar: "March",
-  Apr: "April",
-  Jun: "June",
-  Jul: "July",
-  Aug: "August",
-  Sep: "September",
-  Oct: "October",
-  Nov: "November",
-  Dec: "December",
-};
-/** What the write-up's own table calls the same numbers: "Compliance" over 58.9%, 81.3% and 74.2%, where the file says "HH done". */
+/** What the write-up's own table calls the same numbers: "Attendance" over 61%, 78% and 70%, where the file says "Att n". */
 function headed(m: Material, v: View, mark?: F): string | undefined {
   if (v.form !== "shares" && v.form !== "time") return undefined;
   const got = new Map<string, number>();
@@ -416,9 +477,48 @@ export const wordCount = (s: string) =>
   squash(s.replace(/\{[FS]\d+\}\s?(?=[^\s.,;:!?'\u2019)%])/g, "0 ").replace(/\{[FS]\d+\}/g, "0"))
     .split(" ")
     .filter(Boolean).length;
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const slot = (f: F) => `{${f.id}}`;
-const low = (s: string) => (/^[A-Z](?![A-Z\s]|$|\d)/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+import { cap } from "./simple";
+const NAMED =
+  /^(?:jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|january|february|march|april|may|june|july|august|september|october|november|december|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+const low = (s: string) => (/^[A-Z](?![A-Z\s]|$|\d)/.test(s) && !NAMED.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+const WHOLE: Record<string, string> = {
+  d: "day",
+  day: "day",
+  days: "day",
+  h: "hour",
+  hr: "hour",
+  hrs: "hour",
+  hour: "hour",
+  hours: "hour",
+  min: "minute",
+  mins: "minute",
+  s: "second",
+  wk: "week",
+  wks: "week",
+  week: "week",
+  weeks: "week",
+  mo: "month",
+  month: "month",
+  months: "month",
+  yr: "year",
+  yrs: "year",
+  year: "year",
+  years: "year",
+};
+/** Which rows a slice keeps, as words that follow what a row is: "plants at 14 days", "visits for Site B". */
+export const onlyWords = (t: Table, only: Cond[]): string | undefined => {
+  const out = only
+    .map((c) => {
+      const g = colOf(t, c.col);
+      if (!g) return "";
+      if (c.op === "=")
+        return g.levels || g.type === "label" ? placeOf(g, c.value) : `where ${plainName(g.name).toLowerCase()} is ${withUnit(c.value, g.unit)}`;
+      if (c.op === "!=") return `without ${plainName(g.name).toLowerCase()} ${withUnit(c.value, g.unit)}`;
+      return `with ${plainName(g.name).toLowerCase()} ${({ "<": "under", "<=": "up to", ">": "over", ">=": "from" } as const)[c.op]} ${withUnit(c.value, g.unit)}`;
+    })
+    .filter(Boolean);
+  return out.length ? out.join(", ") : undefined;
+};
 function placeOf(c: Col, level: string): string {
   const [l, gone] = level.split(", without ") as [string, string?];
   if (gone) return `${/^before/.test(l) ? l : "after"} without ${gone.replace(/^(\d+) to (\d+)/, "$1\u2013$2")}`;
@@ -428,230 +528,97 @@ function placeOf(c: Col, level: string): string {
   if (/^(week|day|run|trial|session|visit|month|round|step)s?\b/.test(l)) return `in ${l}`;
   if (/^\d{1,2}( \w{3})? to /.test(l)) return `from ${l}`;
   if (/^[\d.]+%$/.test(l)) return `at ${l} ${low(plainName(c.name).split(" ")[0]!)}`;
+  const each = WHOLE[(c.unit ?? /\(([a-z]+)\)\s*$/i.exec(c.name)?.[1] ?? "").toLowerCase()];
+  if (each && /^[\d.]+$/.test(l)) return `at ${l} ${each}${l === "1" ? "" : "s"}`;
   if (/^[\d.]+%?$/.test(l))
     return /^(day|week|run|trial|session|round)$/i.test(plainName(c.name))
       ? `on ${low(plainName(c.name))} ${l}`
       : `at ${low(plainName(c.name).split(" ")[0]!)} ${l}`;
+  const q = /^([\d.,]+)\s?([A-Za-zµ°%][^\s]*)$/.exec(l),
+    u = q && WHOLE[q[2]!.toLowerCase()];
+  if (q && (u || q[2]!.length < 7)) return `at ${q[1]}${u ? ` ${u}${q[1] === "1" ? "" : "s"}` : /^(?:%|°$)/.test(q[2]!) ? q[2] : ` ${q[2]}`}`;
   if (/^(yes|no)$/i.test(l)) return `where ${plainName(c.name).toLowerCase()} is ${l.toLowerCase()}`;
   return `for ${l}`;
 }
-/** The whole a count or share is out of, as a fact of its own so it has a slot too. */
-export function wholeOf(m: Material, f: F): F {
-  const have = m.facts.find((q) => q.kind === "rows" && q.table === f.table && q.where === f.where && q.value === f.of && q.cols.join() === f.cols.join());
-  if (have) return have;
-  const w: F = {
-    ...f,
-    id: `F${m.facts.length + 1}`,
-    kind: "rows",
-    value: f.of!,
-    text: plainNumber(f.of!, 0),
-    unit: undefined,
-    of: undefined,
-    meets: [],
-    parts: undefined,
-    pull: 0,
-    words: `what ${f.id} is out of`,
-  };
-  m.facts.push(w);
-  return w;
-}
-export type Titled = { title: string; uses: F[]; note?: string };
-/** A plain sentence that states the figures and claims nothing more. Tried in order until one is within twelve words. */
-export function codeTitle(m: Material, v: View, mark: F | undefined, own?: Titled): Titled {
+export type Titled = { title: string; uses: F[] };
+/** A small table read out of the write-up's own sentences: "5 of 6 found the opening hours". */
+const counted = (t: Table) => !!t.caption && wordCount(t.caption) <= PLOT_LIMITS.noteWords && t.cols[1]?.name === "Count" && t.cols[2]?.name === "Out of";
+/**
+ * What code calls a graph: a plain label of what is drawn, "Height by feed at 28 days". It never
+ * says what the graph shows. That is a claim, and a claim is the student's or the model's to make.
+ */
+export function labelOf(m: Material, v: View): string {
   const t = tableOf(m, v.table)!,
-    tries: Titled[] = own ? [own] : [],
-    asked = /\?/.test(v.y[0] ?? "") || /^(how|what|which|do|does|did|is|are|would|will|can)\b/i.test(v.y[0] ?? ""),
-    raw = v.y[0] ? sayCol(t, v.y[0]) : "",
-    Y = asked ? "answers" : raw ? (headed(m, v, mark) ?? spell(raw, m.sentences)) : "",
-    vis = visible(m, v),
-    y = colOf(t, v.y[0]);
-  const put = (title: string, uses: F[], note?: string) => tries.push({ title: cap(squash(title)), uses, note });
-  const two = (a: F, b: F, over: string, verb: string) => {
-    const c = colOf(t, over)!,
-      lv = (f: F) => f.conds.find((q) => q.col === over)?.value ?? "";
-    const [p, q] = [placeOf(c, lv(a)), placeOf(c, lv(b))];
-    if (/^at [\d.]+% /.test(p) && c.num) return `${verb} ${slot(a)} ${p}, ${slot(b)} at ${lv(b)}`;
-    if (/^(at|on) \S+ [\d.]+%?$/.test(p) && c.num) return `${verb} ${slot(a)} ${p}, ${slot(b)} ${p.slice(0, 2)} ${lv(b)}`;
-    return `${verb} ${slot(a)} ${p}, ${slot(b)} ${q}`;
+    raw = v.y[0] ?? "",
+    asked = /\?/.test(raw) || /^(how|what|which|do|does|did|is|are|would|will|can)\b/i.test(raw),
+    x = colOf(t, v.x),
+    by = colOf(t, v.by),
+    y = colOf(t, raw),
+    test = y?.tests;
+  const say = (c: Col) => spell(sayCol(t, c.name), m.sentences, c.unit),
+    Y = test
+      ? test.on === raw
+        ? sayCol(t, raw)
+        : test.not
+          ? `not ${test.is.toLowerCase()}`
+          : /^(?:outcome|status|result|state)$/i.test(plainName(test.on))
+            ? `share ${low(test.is)}`
+            : `${plainName(test.on)}: ${low(test.is)}`
+      : asked
+        ? "answers"
+        : raw
+          ? (headed(m, v, v.mark) ??
+            (v.y.length > 1 && v.y.length < 4 && v.form !== "shares" && v.small !== "pair"
+              ? v.y
+                  .map((n, k) => {
+                    const w = say(colOf(t, n)!),
+                      same = w.split(" ").pop() === say(colOf(t, v.y[0])!).split(" ").pop();
+                    return k && !same ? low(w) : w;
+                  })
+                  .join(" and ")
+              : say(y!)))
+          : "",
+    row = t.rowName,
+    only = onlyWords(t, v.only);
+  const split = (c: Col) => {
+    const at = /^before (.+)$/.exec(c.levels?.[0] ?? "")?.[1];
+    const head = plainName(c.from ?? c.name);
+    return !c.spans && /\s(?:by|in|at|on|from|to|with|of)$/i.test(head)
+      ? `for each answer to \u201c${head}\u201d`
+      : c.spans
+        ? at && !at.includes("without")
+          ? `before and after ${at}`
+          : "stretch by stretch"
+        : /\?$/.test(c.from ?? c.name)
+          ? `by “${plainName(c.from ?? c.name)}”`
+          : `by ${low(plainName(c.from ?? c.name))
+              .replace(/\bwk\b/i, "week")
+              .replace(/\s+(?:no\.?|number)$/i, "")}`;
   };
-  if (v.form === "nothing" && mark?.parts && mark.over) {
-    const c = colOf(t, mark.over)!,
-      l = c.levels!;
-    put(
-      /^(yes|no)$/i.test(l[0]!)
-        ? `No clear difference in ${low(Y)} by ${low(plainName(c.name))}`
-        : `No clear difference in ${low(Y)} between ${l[0]} and ${l[1]}`,
-      [],
-    );
-    put(`No clear difference in ${low(Y)}`, []);
-  }
-  if (v.form === "nothing" && v.x) put(`No clear link between ${low(Y)} and ${low(spell(sayCol(t, v.x), m.sentences))}`, []);
-  if (v.form === "dated" && mark?.of) {
-    const d = mark.conds.map((c) => Date.parse(c.value) / 864e5),
-      year = colOf(t, v.x)!.grain === "year",
-      w = wholeOf(m, mark),
-      at = (q: number) => dayText(q, year ? "year" : "month");
-    put(`${slot(mark)} of ${slot(w)} ${many(t.rowName)} ${year ? "date from" : "fall between"} ${at(d[0]!)} ${year ? "to" : "and"} ${at(d[1]!)}`, [mark, w]);
-  }
-  if (mark) {
-    const verb = (f: F) => (f.kind === "median" ? `median ${Y} was` : f.kind === "p95" ? `${Y} at the 95th percentile was` : `${Y} averaged`),
-      pair = mark.parts;
-    if (v.form === "shares") {
-      const test = colOf(t, v.y[0])?.tests,
-        self = !!test && test.on === v.y[0],
-        name = self ? Y : test ? `${test.not ? "not " : ""}${test.is.toLowerCase()}` : Y,
-        over =
-          mark.over ??
-          mark.conds.find((c) => c.col !== v.y[0] && c.col !== test?.on && !v.only.some((o) => o.col === c.col))?.col ??
-          (colOf(t, v.x)?.levels ? v.x : undefined),
-        c = over ? colOf(t, over) : undefined;
-      if (c?.levels || t.n <= 8) {
-        const levels = c?.levels ?? colOf(t, v.x)!.raw,
-          on = c?.name ?? v.x!,
-          small = (f: F) => f.of! < 20,
-          pick = (l: string, k: F["kind"]) =>
-            vis.find(
-              (f) =>
-                f.kind === k &&
-                f.cols[0] === v.y[0] &&
-                (!test || f.conds.some((q) => q.col === v.y[0])) &&
-                f.conds.some((q) => q.col === on && q.value === l) &&
-                f.conds.every(
-                  (q) => q.col === on || (test ? q.col === v.y[0] && q.value === yesOf(colOf(t, v.y[0])!) : false) || v.only.some((o) => o.col === q.col),
-                ),
-            );
-        const counts = levels.map((l) => pick(l, "count")),
-          shares = levels.map((l) => pick(l, "share")),
-          few =
-            counts.some((f) => f && small(f)) ||
-            !shares.some(Boolean) ||
-            Math.max(0, ...counts.map((f) => (f ? creditOf(f) : 0))) > Math.max(0, ...shares.map((f) => (f ? creditOf(f) : 0))),
-          use = (few ? counts : shares).filter((f): f is F => !!f),
-          cc = colOf(t, on)!,
-          lv = (f: F) => f.conds.find((q) => q.col === on)!.value;
-        if (use.length > 1 && few) {
-          const a = use[0]!,
-            b = use[use.length - 1]!,
-            wa = wholeOf(m, a),
-            wb = wholeOf(m, b);
-          if (self) put(`${name} in ${slot(a)} of ${slot(wa)} ${placeOf(cc, lv(a))}, ${slot(b)} of ${slot(wb)} ${placeOf(cc, lv(b))}`, [a, wa, b, wb]);
-          else put(`${slot(a)} of ${slot(wa)} ${test ? `${name} ` : ""}${placeOf(cc, lv(a))}, ${slot(b)} of ${slot(wb)} ${placeOf(cc, lv(b))}`, [a, wa, b, wb]);
-          put(`${slot(a)} of ${slot(wa)} ${placeOf(cc, lv(a))}, ${slot(b)} of ${slot(wb)} ${placeOf(cc, lv(b))}`, [a, wa, b, wb], self ? name : undefined);
-        } else if (use.length > 2) {
-          put(`${name} went from ${use.slice(0, -1).map(slot).join(" to ")}, then ${slot(use[use.length - 1]!)}`, use.slice(0, 4));
-        } else if (use.length > 1) put(two(use[0]!, use[1]!, on, `${name} was`), use);
-      }
-      put(`${name} was ${slot(mark)}`, [mark]);
-    } else if (mark.kind === "min" && v.form === "cloud" && mark.n === 1) {
-      const s = vis.find((f) => f.kind === "slope" && f.conds.some((c) => c.op === "!=")),
-        who = rowSaid(t, mark);
-      if (s) sloped(s, `, ${who.length < 16 && !who.includes(" ") ? who : "one"} left out`);
-    } else if (mark.kind === "slope" && v.form === "cloud") sloped(mark);
-    else if (mark.kind === "link")
-      put(`${Y} and ${sayCol(t, v.x!)} have a ${/^rank/.test(mark.words) ? "rank correlation" : "correlation"} of ${slot(mark)}`, [mark]);
-    else if (mark.kind === "change" && pair) {
-      const [a, b] = pair,
-        u = colOf(t, v.x)?.unit,
-        at = (f: F) => withUnit(f.conds[0]!.value, u);
-      put(`${Y} averaged ${slot(a)} at ${at(a)}, ${slot(b)} at ${at(b)}`, [a, b]);
-    } else if (mark.kind === "count" && mark.of) {
-      const w = wholeOf(m, mark),
-        p = (m.pairs.get(t.id) ?? []).find((q) => q.diff === v.y[0]),
-        up = mark.conds.some((c) => c.op === ">"),
-        rest = mark.conds.find((c) => c.col !== v.y[0]),
-        c = rest && colOf(t, rest.col),
-        tail = c ? ` ${placeOf(c, rest!.value)}` : "";
-      if (p) put(`${slot(mark)} of ${slot(w)} had ${sayCol(t, p.a)} ${up ? "above" : "below"} ${sayCol(t, p.b)}${tail}`, [mark, w]);
-      else if (mark.aim) put(`${slot(mark)} of ${slot(w)} reached ${mark.aim.text}${tail}`, [mark, w]);
-      else put(`${Y} went ${up ? "up" : "down"} in ${slot(mark)} of ${slot(w)}${tail}`, [mark, w]);
-    }
-    if (v.form === "spreads" && (pair ?? vis.filter((f) => f.kind === "p95" && f.conds.length === 1 + v.only.length)).length > 1) {
-      const [a, b] = pair ?? vis.filter((f) => f.kind === "p95" && f.conds.length === 1 + v.only.length);
-      if (/^(ms|s|min|h)$/.test(y?.unit ?? "")) put(`The slowest one in twenty went from ${slot(a!)} to ${slot(b!)}`, [a!, b!]);
-      put(`${Y} at the 95th percentile went from ${slot(a!)} to ${slot(b!)}`, [a!, b!]);
-    }
-    // Two levels side by side: the first, and the one picked out (or the last).
-    const over = mark.over ?? mark.conds.find((c) => colOf(t, c.col)?.levels && !v.only.some((o) => o.col === c.col))?.col,
-      g = over ? colOf(t, over) : undefined;
-    if (g?.levels && v.form === "time" && g.levels.some((l) => l.includes(", without "))) {
-      const at = (l: string) =>
-          vis.find((f) => f.kind === mark.kind && f.conds.length === 1 + v.only.length && f.conds.some((c) => c.col === over && c.value === l)),
-        sides = g.levels.filter((l) => !g.levels!.some((q) => q.endsWith(`, without ${l}`))).map(at),
-        mid = at(g.levels.find((l) => g.levels!.some((q) => q.endsWith(`, without ${l}`)))!);
-      const day = /^before (\d{1,2} )([A-Z][a-z]{2})$/.exec(g.levels[0]!);
-      if (sides[0] && sides[1] && mid)
-        put(
-          day ? `${Y} before and after ${day[1]}${LONG[day[2]!] ?? day[2]}` : two(sides[0], sides[1], over!, verb(mark)),
-          [sides[0], sides[1], mid],
-          `${mid.conds[0]!.value.replace(/[A-Z][a-z]{2}\b/g, (q) => LONG[q] ?? q)} averaged separately`,
-        );
-    }
-    if (g?.levels) {
-      const kind = pair ? pair[0].kind : mark.kind === "median" || mark.kind === "p95" ? mark.kind : "mean",
-        lv = g.levels
-          .map((l) =>
-            vis.find(
-              (f) =>
-                f.kind === kind &&
-                f.conds.some((c) => c.col === over && c.value === l) &&
-                f.conds.every((c) => c.col === over || v.only.some((o) => o.col === c.col)),
-            ),
-          )
-          .filter((f): f is F => !!f),
-        hit = pair ? pair[1] : (lv.find((f) => f.where === mark.where) ?? lv[lv.length - 1]),
-        first = pair ? pair[0] : lv[0] === hit ? lv[lv.length - 1] : lv[0];
-      if (first && hit) {
-        const [a, b] = lv.indexOf(first) > lv.indexOf(hit) ? [hit, first] : [first, hit];
-        if (/^other /.test(g.levels[0]!) && a.conds.some((c) => c.value === g.levels![0]))
-          put(`${verb(b)} ${slot(b)} ${placeOf(g, g.levels[1]!)}, ${slot(a)} otherwise`, [b, a]);
-        put(two(a, b, over!, verb(a)), [a, b]);
-        if (g.spans && !/^other /.test(g.levels[0]!)) put(`${verb(a)} ${slot(a)}, then ${slot(b)}`, [a, b]);
-        put(`${verb(b)} ${slot(b)} ${placeOf(g, b.conds.find((c) => c.col === over)!.value)}`, [b]);
-      }
-    }
-    if (mark.kind === "mean" && !mark.conds.length && mark.value > 0) {
-      const p = (m.pairs.get(t.id) ?? []).find((q) => q.diff === v.y[0]);
-      if (p) {
-        const [a, b] = [spell(sayCol(t, p.a), m.sentences).split(" "), spell(sayCol(t, p.b), m.sentences).split(" ")];
-        let k = 0;
-        while (k < Math.min(a.length, b.length) - 1 && a[k] === b[k]) k++;
-        const [A, B] = [a.slice(k).join(" "), b.slice(k).join(" ")];
-        tries.splice(own ? 1 : 0, 0, {
-          title: cap(k ? `${a.slice(0, k).join(" ")} averaged ${slot(mark)} more for ${A} than ${B}` : `${A} averaged ${slot(mark)} more than ${low(B)}`),
-          uses: [mark],
-        });
-      }
-    }
-    if (["mean", "median", "p95"].includes(mark.kind)) put(`${verb(mark)} ${slot(mark)}`, [mark]);
-    if (mark.kind === "max" || mark.kind === "min") put(`The ${mark.kind === "max" ? "largest" : "smallest"} ${Y} was ${slot(mark)}`, [mark]);
-    if (mark.kind === "tail" && mark.of) {
-      const w = wholeOf(m, mark);
-      put(`${slot(mark)} of ${slot(w)} were over ${withUnit(mark.conds[mark.conds.length - 1]!.value, y?.unit)}`, [mark, w]);
-    }
-  }
-  function sloped(f: F, end = "") {
-    // A worked-out column has no name anyone would say, so the graph is only labelled.
-    if (/^\d|\bminus\b|\//.test(Y)) {
-      const x = colOf(t, f.cols[1])!,
-        X = low(spell(sayCol(t, x.name), m.sentences, x.unit)),
-        by = colOf(t, v.by);
-      return put(`${Y} against ${X}${by ? `, by ${low(plainName(by.name))}` : ""}`, []);
-    }
-    const x = colOf(t, f.cols[1])!,
-      step = `${f.step === 1 ? "" : `${f.step} `}${f.step === 1 && x.unit ? (UNIT[x.unit] ?? x.unit) : (x.unit ?? (f.step === 1 ? "step" : ""))}`.trim(),
-      over = f.conds.find((c) => c.col === v.by),
-      verb = f.value > 0 ? "goes up" : "changes by";
-    for (const e of [`${end}${over ? ` ${placeOf(colOf(t, over.col)!, over.value)}` : ""}`, ""])
-      for (const X of [low(spell(sayCol(t, x.name), m.sentences, x.unit)), ""])
-        if (f.value > 0 && !y?.unit && X) put(`Each ${step} ${x.unit ? "of " : "in "}${X} goes with ${slot(f)} more ${low(Y)}${e}`, [f]);
-        else put(`${Y} ${verb} ${slot(f)} for each ${step}${X ? ` ${x.unit ? "of " : "in "}${X}` : ""}${e}`, [f]);
-  }
-  put(v.by ? `${Y || "Dates"} for each ${plainName(v.by)}` : v.x ? `${Y} against ${sayCol(t, v.x)}` : Y || plainName(v.x ?? "the data"), []);
+  let s: string;
+  // A table read out of the write-up's own sentences is called what those sentences count.
+  if (counted(t)) s = `${t.caption!}, by ${low(plainName(x?.name ?? "group"))}`;
+  else if (t.turned) {
+    const w = colOf(t, t.turned.when)!,
+      on = Array.from({ length: t.n }, (_, i) => i).sort((p, q) => w.num![p]! - w.num![q]!),
+      end = (i: number) => w.raw[i]!;
+    s = `${raw === "Value" ? `Each ${row}` : `${Y} for each ${row}`}, ${end(on[0]!)} to ${end(on[on.length - 1]!)}`;
+  } else if (v.small === "pair") {
+    const [a, b] = v.y.map((n) => say(colOf(t, n)!).split(" ")) as [string[], string[]];
+    let k = 0;
+    while (k < Math.min(a.length, b.length) - 1 && a[k]!.toLowerCase() === b[k]!.toLowerCase()) k++;
+    s = `${a.join(" ")} and ${low(b.slice(k).join(" "))} for each ${row}`;
+  } else if (v.form === "dated") s = `Dates of ${many(row)}`;
+  else if (v.form === "cloud" || (v.form === "nothing" && x)) s = `${Y} against ${low(say(x!))}${by && !v.small ? `, ${split(by)}` : ""}`;
+  else if (x) s = `${Y} ${x.type === "date" && !x.levels ? `by ${x.grain === "year" ? "year" : x.grain === "month" ? "month" : "date"}` : split(x)}`;
+  else if (by) s = by.type === "label" || v.small ? `${Y} for each ${row}` : `${Y} ${split(by)}`;
+  else s = `${Y} for each ${row}`;
+  // "Outcome: finished by version" reads as the version's doing.
+  if (test && test.on !== raw && !test.not && x) s = s.replace(`${Y} by `, `${Y}, by `);
+  const whole = cap(squash(`${s}${only ? ` ${only}` : ""}`));
   return (
-    tries.find((q) => wordCount(q.title) <= PLOT_LIMITS.titleWords && !/undefined/.test(q.title)) ?? {
-      title: cap(Y.split(" ").slice(0, 8).join(" ") || "The data"),
-      uses: [],
-    }
+    [whole, cap(squash(s)), cap(squash(`${Y || "What was measured"}`))].find((q) => wordCount(q) <= PLOT_LIMITS.titleWords) ??
+    cap(Y.split(" ").slice(0, 8).join(" "))
   );
 }
 
@@ -660,7 +627,7 @@ export function codeTitle(m: Material, v: View, mark: F | undefined, own?: Title
 export type Words = { title: string; note?: string; tested?: string; names?: Record<string, string> };
 /** A small graph's title says what is measured and what splits it, in the names a reader sees: "Release angle by day". */
 function miniTitle(t: Table, f: F, names: Record<string, string>): string {
-  const name = (c?: string) => (c ? (names[c] ?? cap(sayCol(t, c))) : "").replace(/,.*$/, ""),
+  const name = (c?: string) => (c ? (names[c] ?? cap(sayCol(t, c))) : "").replace(/,(?!\d).*$/, ""),
     y = name(f.cols[0]),
     low1 = (s: string) => low(s),
     by = colOf(t, f.over ?? f.conds.find((c) => c.op === "=" && c.col !== f.cols[0] && colOf(t, c.col)?.levels)?.col);
@@ -682,7 +649,6 @@ export function compose(
     origin: Recipe["origin"];
     misses?: string[];
     statedMark?: Said;
-    own?: Titled;
     line?: { key: string; name: string };
     ids: (s: Said) => string;
   },
@@ -693,8 +659,8 @@ export function compose(
     by = colOf(t, v.by),
     mark = o.mark ?? (o.statedMark ? undefined : v.mark),
     vis = visible(m, v),
-    auto = codeTitle(m, v, mark, o.own),
-    title = o.words?.title ?? auto.title,
+    auto = labelOf(m, { ...v, mark }),
+    title = o.words?.title ? o.words.title : auto,
     slots = (s = "") => [...s.matchAll(/\{([FS]\d+)\}/g)].map((q) => q[1]!);
   let rows = rowsIn(t, v);
 
@@ -707,22 +673,26 @@ export function compose(
     all = new Map(m.facts.map((f) => [f.id, f]));
   const note = o.words
     ? o.words.note
-    : (auto.note ??
-      (v.form === "shares" && t.caption && wordCount(t.caption) <= PLOT_LIMITS.noteWords && t.cols[1]?.name === "Count" && t.cols[2]?.name === "Out of"
-        ? cap(t.caption)
-        : undefined));
+    : v.form === "shares" && counted(t) && !title.toLowerCase().startsWith(t.caption!.toLowerCase())
+      ? cap(t.caption!)
+      : undefined;
   take(mark);
   mark?.parts?.forEach(take);
+  take(mark?.stands);
   for (const id of [...slots(title), ...slots(note)]) take(all.get(id));
-  if (!o.words || title === auto.title) auto.uses.forEach(take);
-  (o.also ?? []).forEach(take);
+  (o.also ?? []).forEach((f) => {
+    take(f);
+    f.parts?.forEach(take);
+    take(f.stands);
+  });
   // The stretches drawn are the ones the words give numbers for.
   const worded = [...slots(title), ...slots(o.words?.note)],
     told = (c: Col) =>
       worded.filter((id) => vis.some((f) => f.conds.some((q) => q.col === c.name) && (f.id === id || f.meets.some((h) => o.ids(h.s) === id)))).length;
-  const stages = x
-      ? [v.stage ? colOf(t, v.stage) : stageOf(t, x, vis, mark), ...t.cols.filter((c) => c.spans?.on === x.name)].filter((c): c is Col => !!c)
-      : [],
+  const stages =
+      x && !v.small
+        ? [v.stage ? colOf(t, v.stage) : stageOf(t, x, vis, mark), ...t.cols.filter((c) => c.spans?.on === x.name)].filter((c): c is Col => !!c)
+        : [],
     stage = stages.reduce<Col | undefined>((a, c) => (!a || told(c) > told(a) ? c : a), undefined);
   const plain = (f: F, g: Col, kind: F["kind"]) =>
     f.kind === kind &&
@@ -738,8 +708,12 @@ export function compose(
     );
     if (st.length > 1) steps = st.slice(0, 4).map((f) => take(f)!.id);
   }
-  const strips = ["marks", "nothing", "tail"].includes(v.form) && !v.x,
-    centre: "mean" | "median" | undefined = strips || v.form === "cloud" || v.form === "time" ? (saysMean(vis, mark) ? "mean" : "median") : undefined;
+  const strips = ["marks", "nothing", "tail"].includes(v.form) && !v.x && !v.small,
+    centre: "mean" | "median" | undefined =
+      strips || (!v.small && (v.form === "cloud" || v.form === "time")) ? (saysMean(vis, mark) ? "mean" : "median") : undefined;
+  // The average row of a table of pairs, and the average line of a wide one, print facts of their own.
+  if (v.small === "pair" && mark && (mark.kind === "mean" || mark.parts?.[0].kind === "mean"))
+    for (const n of v.y) take(vis.find((f) => f.kind === "mean" && f.cols[0] === n && !f.conds.length));
   if (strips && by)
     vis
       .filter((f) => plain(f, by, centre!))
@@ -771,7 +745,7 @@ export function compose(
       : undefined;
   const level = levelOf(m, v, mark),
     named = level && o.line && o.line.key === level.key ? `${o.line.name}${level.kind === "aim" ? ` ${level.text}` : ""}` : level?.name;
-  if (level?.said) guide = { kind: "level", at: state(level.said), axis: level.axis, name: named };
+  if (level?.said) guide = { kind: "level", at: state(level.said), axis: level.axis, ...(level.side ? { side: level.side } : {}), name: named };
   else if (level?.kind === "cut" || level?.kind === "zero") {
     // The line's place is a value on the scale, so it is kept as a fact of its own.
     const f: F = {
@@ -809,6 +783,15 @@ export function compose(
     for (const n of f.cols) {
       const c = colOf(t, n);
       if (c && !here.has(c.name) && (c.num || c.lv) && cols.length < PLOT_LIMITS.columns) {
+        cols.push(c);
+        here.add(c.name);
+      }
+    }
+  // A change marked in a table of pairs is read off the change column, so its rows go along and the sum can be done again.
+  if (v.small === "pair")
+    for (const f of use.values()) {
+      const c = f.kind === "value" ? colOf(t, f.cols[0]) : undefined;
+      if (c?.num && !here.has(c.name) && cols.length < PLOT_LIMITS.columns) {
         cols.push(c);
         here.add(c.name);
       }
@@ -852,6 +835,8 @@ export function compose(
       text: f.text,
       ...(f.of !== undefined ? { of: f.of } : {}),
       ...(f.step !== undefined ? { step: f.step } : {}),
+      ...(f.parts?.every((p) => use.has(p.id)) ? { parts: f.parts.map((p) => p.id) } : f.stands ? { parts: [take(f.stands)!.id] } : {}),
+      ...(f.level ? { against: state(f.level) } : {}),
       from: f.from,
       ...(f.meets[0] && f.meets[0].q >= 0.3 ? { agrees: state(f.meets[0].s) } : {}),
     }));
@@ -910,21 +895,43 @@ export function compose(
           ...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []),
           ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : []),
         ];
-  const notes = [
-    ...v.only.map((c) => `${plainName(c.col)}: ${c.op === "=" ? "" : `${c.op} `}${c.value} only`),
-    ...t.notes.filter(
-      (n) =>
-        /left out|shown in|worked out|average|only a year/.test(n) &&
-        (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n)),
-    ),
-    ...cols.filter((c) => c.made && !t.made).map((c) => cap(`${plainName(c.name)}: ${c.made}`)),
-    ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : []),
-  ];
-  const minis = (o.also ?? []).slice(0, PLOT_LIMITS.also).map((f) => ({ fact: f.id, form: miniForm(t, f), title: miniTitle(t, f, names) }));
-  const window = v.form === "time" && rows.length >= 400 && x ? windowOf(rows, x, mark, t) : undefined;
+  const only = onlyWords(t, v.only),
+    notes = [
+      ...t.notes.filter(
+        (n) =>
+          /left out|shown in|worked out|average|only a year/.test(n) &&
+          (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n)),
+      ),
+      ...cols.filter((c) => c.made && !t.made).map((c) => cap(`${plainName(c.name)}: ${c.made}`)),
+      ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : []),
+    ];
+  // A small graph that would draw the same picture again adds nothing.
+  const pic = (form: string, xs: (string | undefined)[], g?: string) => `${form}|${xs.filter(Boolean).join()}|${g ?? ""}`,
+    seen = new Set([pic(v.form === "nothing" && !v.x ? "marks" : v.form, [v.x, ...v.y], v.by)]);
+  const fresh = (f: F) => {
+    const form = miniForm(t, f),
+      nums = f.cols.filter((n) => {
+        const c = colOf(t, n);
+        return c?.num && !c.levels && c.type !== "date";
+      }),
+      g = f.cols.find((n) => colOf(t, n)?.levels),
+      k = pic(form, form === "cloud" ? [nums[1], nums[0]] : [nums[0]], g);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  };
+  const minis = (o.also ?? [])
+    .filter(fresh)
+    .slice(0, PLOT_LIMITS.also)
+    .map((f) => ({ fact: f.id, form: miniForm(t, f), title: miniTitle(t, f, names) }));
+  const window =
+    v.form === "time" && rows.length >= 400 && x
+      ? windowOf(rows, x, mark && extreme(rows, mark, t) !== undefined ? { ...mark, conds: [] } : mark, t, mark ? extreme(rows, mark, t) : undefined)
+      : undefined;
   const recipe: Recipe = {
     v: 1,
     form: v.form,
+    ...(v.small ? { small: v.small } : {}),
     table: v.table,
     ...(v.x ? { x: x!.name } : {}),
     y: ys.map((c) => c.name),
@@ -937,6 +944,7 @@ export function compose(
     ...(steps ? { steps } : {}),
     ...(centre ? { centre } : {}),
     ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}),
+    ...(only ? { only } : {}),
     minis,
     facts,
     stated: [...statedUsed].slice(0, PLOT_LIMITS.facts).map(([id, s]) => statedOf(id, s)),
@@ -962,6 +970,7 @@ export const statedOf = (id: string, s: Said) => ({
   text: s.text,
   value: s.value,
   ...(s.unit ? { unit: s.unit } : {}),
+  ...(s.tail ? { tail: s.tail } : {}),
   ...(s.pm !== undefined ? { pm: s.pm } : {}),
   ...(s.of !== undefined ? { of: s.of } : {}),
   ...(s.name ? { name: s.name } : {}),
@@ -1017,13 +1026,27 @@ function miniForm(t: Table, f: F): Form {
   void y;
   return ofKind(f, "p95") && f.conds.length + (f.over ? 1 : 0) > 0 ? "spreads" : "marks";
 }
-function windowOf(rows: number[], x: Col, mark: F | undefined, t: Table): [number, number] {
+/** The row a smallest or a largest is, so the close-up opens on it and the number points at it. */
+function extreme(rows: number[], f: F, t: Table): number | undefined {
+  const c = f.kind === "min" || f.kind === "max" ? colOf(t, f.cols[0]) : undefined;
+  return c?.num
+    ? rows.find(
+        (i) =>
+          c.num![i] === f.value &&
+          f.conds.every((q) => {
+            const g = colOf(t, q.col);
+            return !g || holds(g, i, q);
+          }),
+      )
+    : undefined;
+}
+function windowOf(rows: number[], x: Col, mark: F | undefined, t: Table, one?: number): [number, number] {
   const v = rows.map((i) => x.num![i]!).sort((a, b) => a - b),
     lo = v[0]!,
     hi = v[v.length - 1]!,
     w = (hi - lo) * 0.18,
     hot = mark?.conds.length ? rows.filter((i) => mark.conds.every((c) => holds(colOf(t, c.col)!, i, c))).map((i) => x.num![i]!) : [];
-  const mid = hot.length && hot.length < rows.length / 2 ? hot.reduce((a, b) => a + b, 0) / hot.length : hi - w / 2,
+  const mid = one !== undefined ? x.num![one]! : hot.length && hot.length < rows.length / 2 ? hot.reduce((a, b) => a + b, 0) / hot.length : hi - w / 2,
     a = Math.max(lo, Math.min(hi - w, mid - w / 2));
   return [Number(a.toFixed(4)), Number((a + w).toFixed(4))];
 }
@@ -1031,6 +1054,28 @@ function plot(rows: number[], cols: Col[], v: View): PlotData {
   return {
     rows: rows.length,
     cols: cols.map((c) => {
+      // In a table of a few rows, the column that names each row is a group of one each, whatever it holds.
+      if (v.small && c.name === v.by && !c.levels) {
+        const said = rows.map((i) => keySaid(NONE, c, i)),
+          levels = [...new Set(said)];
+        return { name: c.name, type: "group" as const, levels, v: said.map((q) => levels.indexOf(q)) };
+      }
+      if (v.small && c.levels && c.lv && c.num && c.name === v.x && c.type !== "order")
+        return {
+          name: c.name,
+          type: "number" as const,
+          ...(c.unit ? { unit: prettyUnit(c.unit) } : {}),
+          dp: dpIn(c, rows),
+          v: rows.map((i) => (has(c, i) ? Math.round(c.num![i]! * 10 ** dpIn(c, rows)) : null)),
+        };
+      if (v.small && c.levels && c.num && v.y.includes(c.name))
+        return {
+          name: c.name,
+          type: "number" as const,
+          ...(c.unit ? { unit: prettyUnit(c.unit) } : {}),
+          dp: dpIn(c, rows),
+          v: rows.map((i) => (has(c, i) ? Math.round(c.num![i]! * 10 ** dpIn(c, rows)) : null)),
+        };
       if (c.levels && c.lv)
         return {
           name: c.name,
@@ -1057,6 +1102,7 @@ function plot(rows: number[], cols: Col[], v: View): PlotData {
     }),
   };
 }
+const NONE = {} as Table;
 const dpIn = (c: Col, rows: number[]) => Math.max(0, ...rows.slice(0, 200).map((i) => (String(c.num![i]).split(".")[1] ?? "").length));
 /** The same fraction of every group, spread through the file's order, with each column's ends and every row a small slice names. */
 function even(rows: number[], cap: number, by: Col | undefined, ends: Col[], use: Map<string, F>, t: Table, v: View): number[] {
@@ -1071,6 +1117,10 @@ function even(rows: number[], cap: number, by: Col | undefined, ends: Col[], use
       }
     keep.add(a);
     keep.add(b);
+  }
+  for (const f of use.values()) {
+    const i = extreme(rows, f, t);
+    if (i !== undefined) keep.add(i);
   }
   for (const f of use.values()) {
     const q = f.conds.filter((c) => !v.only.includes(c));

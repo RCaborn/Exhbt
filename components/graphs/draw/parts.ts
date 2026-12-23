@@ -6,16 +6,16 @@ import { match, stretch } from "./slice";
 import { cell, dateShow, number, wrap } from "./text";
 import { PLOT_LIMITS } from "@/lib/graphs/limits";
 
-const short = (s: string) => s.replace(/,.*$/, "");
+const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 
 /** `shares`: a share for each group, always with what it is a share of. Forty or fewer cases are drawn one by one. */
-export function shares(s: Scene, g: Graph) {
+type Cell = { x: number; k: number; a: number; b: number; i: number };
+/** Each group's count and what it is out of. The picture and the hidden table are both made from these. */
+export function shareCells(g: Graph): Cell[] {
   const r = g.r,
-    xc = g.col(r.x)!,
     part = g.col(r.y[0])!,
     whole = g.col(r.y[1]),
     by = g.col(r.by);
-  type Cell = { x: number; k: number; a: number; b: number; i: number };
   const cells: Cell[] = [],
     X = g.val(r.x!);
   if (whole) {
@@ -37,6 +37,14 @@ export function shares(s: Scene, g: Graph) {
     }
     cells.push(...m.values());
   }
+  return cells;
+}
+
+export function shares(s: Scene, g: Graph) {
+  const r = g.r,
+    xc = g.col(r.x)!,
+    by = g.col(r.by);
+  const cells = shareCells(g);
   const kinds = [...new Set(cells.map((c) => c.x))].sort((a, b) => a - b);
   if (kinds.length > 8) return across(s, g, cells);
 
@@ -47,8 +55,32 @@ export function shares(s: Scene, g: Graph) {
   const single = Math.max(...cells.map((c) => c.b)) <= 40,
     side = !s.phone,
     nameW = side ? Math.min(180, Math.max(...kinds.map((v) => s.m(name(v), s.tag + 1, "b")))) + 24 : 0;
+  // The big figure is the one the words use: "70%" where they give a share, with the count it stands for beside it.
+  const words = `${r.title} ${r.note ?? ""}`,
+    rate = r.stated.find(
+      (q) =>
+        words.includes(`{${q.id}}`) &&
+        q.unit === "%" &&
+        cells.some(
+          (c) =>
+            Math.abs((100 * c.a) / c.b - q.value) < 0.51 &&
+            number((100 * c.a) / c.b, (q.text.split(".")[1] ?? "").replace(/\D/g, "").length) === q.text.replace(/\s*%$/, ""),
+        ),
+    );
+  const told =
+      [mark, ...(mark?.parts ?? []).map((id) => g.fact(id)), ...r.facts.filter((f) => words.includes(`{${f.id}}`))].find((f) => f?.kind === "share") ?? rate,
+    pc = !!told && cells.every((c) => c.b >= 10),
+    dps = told?.text.split(".")[1]?.match(/^\d+/)?.[0].length ?? 0;
+  const large = (c: Cell) => (pc ? `${number((100 * c.a) / c.b, dps)}%` : String(c.a)),
+    rest = (c: Cell) => (pc ? `${c.a} of ${c.b}` : `of ${c.b}`);
+  // A rate is printed as finely as the words give it: 58.9% in the title isn't 59% in the picture.
+  const used = new Set([r.mark, ...[...`${r.title} ${r.note ?? ""}`.matchAll(/\{(\w+)\}/g)].map((q) => q[1])]),
+    fine = Math.max(0, ...[...r.facts, ...r.stated].filter((q) => used.has(q.id)).map((q) => /^\d+(?:\.(\d+))?%$/.exec(q.text)?.[1]?.length ?? 0));
+  // Where the title gives the counts themselves, "165 against 120", they are what is printed.
+  const counted = !fine && [...r.title.matchAll(/\{(\w+)\}/g)].filter((q) => g.fact(q[1])?.kind === "count").length > 1,
+    plainly = (c: Cell) => (counted || c.b < PLOT_LIMITS.shareRows ? `${number(c.a)} of ${number(c.b)}` : `${number((100 * c.a) / c.b, fine)}%`);
   const big = s.phone ? 25 : 30,
-    endW = Math.max(...cells.map((c) => s.m(`${c.a}`, big, "f") + s.m(` of ${c.b}`, s.tag, "r"))) + 16;
+    endW = Math.max(...cells.map((c) => (single ? s.m(large(c), big, "f") + s.m(` ${rest(c)}`, s.tag, "r") : s.m(plainly(c), s.tag, "b")))) + 18;
   const left = nameW,
     right = s.w - endW,
     hits = { x: [] as number[], y: [] as number[], shade: [] as Shade[], cell: [] as Cell[], full: [] as boolean[] };
@@ -56,7 +88,7 @@ export function shares(s: Scene, g: Graph) {
   const said = g.note(),
     label =
       [said && [said.big, said.text].filter(Boolean).join(" "), said?.chance].filter(Boolean).join(". ") ||
-      short(g.name(r.y[0])) + (r.y[1] ? `, of ${short(g.name(r.y[1])).toLowerCase()}` : "");
+      (/^count$/i.test(short(g.name(r.y[0]))) ? "" : short(g.name(r.y[0])) + (r.y[1] ? `, of ${short(g.name(r.y[1])).toLowerCase()}` : ""));
   if (single) {
     // Each case is a mark: filled if it counts, open if not. Rows wrap in tens.
     const most = Math.max(...cells.map((c) => c.b)),
@@ -64,7 +96,7 @@ export function shares(s: Scene, g: Graph) {
       step = Math.min(s.phone ? 30 : 50, (right - left) / per),
       R = Math.min(step * 0.33, 15),
       numX = side ? Math.min(s.w - endW + 14, left + per * step + 14) : Math.min(s.w - endW + 14, left + per * step + 14),
-      numW = Math.max(...cells.map((c) => s.m(String(c.a), big, "f")));
+      numW = Math.max(...cells.map((c) => s.m(large(c), big, "f")));
     for (const v of kinds)
       for (const c of cells.filter((q) => q.x === v)) {
         if (!side) {
@@ -99,11 +131,11 @@ export function shares(s: Scene, g: Graph) {
         );
         s.marks(hot(c) ? "finding" : "marks", hot(c) ? "strong" : "soft", at.slice(0, c.a), hot(c) ? R : R);
         const w = numW;
-        s.write(hot(c) ? "finding" : "marks", [{ text: String(c.a), size: big, weight: "f" }], numX + w, mid - big * 0.62, "end");
-        s.write("marks", [{ text: `of ${c.b}` }], numX + w + 6, mid - big * 0.62 + big * 0.97 - s.tag * 0.97);
+        s.write(hot(c) ? "finding" : "marks", [{ text: large(c), size: big, weight: "f" }], numX + w, mid - big * 0.62, "end");
+        s.write("marks", [{ text: rest(c) }], numX + w + 6, mid - big * 0.62 + big * 0.97 - s.tag * 0.97);
         y += tall + (s.phone ? 16 : 20);
       }
-    if (s.words) {
+    if (s.words && label) {
       const t = wrap(label, s.w - left, s.tag, "r", s.m);
       s.write(
         "finding",
@@ -138,7 +170,7 @@ export function shares(s: Scene, g: Graph) {
         hits.full.push(true);
       });
       const c = cs[cs.length - 1],
-        t = c.b < PLOT_LIMITS.shareRows ? `${number(c.a)} of ${number(c.b)}` : `${number((100 * c.a) / c.b)}%`;
+        t = plainly(c);
       s.write(hot(c) ? "finding" : "marks", [{ text: t, weight: "b" }], s.w, cy - s.tag * 0.62, "end");
     });
     s.h = footAxis(

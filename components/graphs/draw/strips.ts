@@ -4,7 +4,7 @@ import { dateTicks, logTicks, mean, median, nice, scale, ticks } from "./scale";
 import type { Graph, Line, Scene, Shade } from "./scene";
 import { cell, dateShow, number, reads, unit, wrap } from "./text";
 
-const short = (s: string) => s.replace(/,.*$/, "");
+const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const places2 = (t: string) => /\.(\d+)/.exec(t)?.[1].length ?? 0;
 type Row = { name: string; is: number[]; count: string };
 
@@ -26,17 +26,24 @@ export function strips(s: Scene, g: Graph) {
   const mark = g.fact(r.mark),
     picked = g.picked(),
     group = by ? g.group(mark?.where) : null,
-    diff = mark?.kind === "diff" && by?.levels && !picked;
+    diff = mark?.parts?.length === 2 && by?.levels && (!picked || r.form === "nothing");
+  // A difference picks out the two groups it compares, the second of them strong.
+  const pair = diff ? mark!.parts!.map((id) => g.group(g.fact(id)?.where)) : [],
+    last = pair.length === 2 && pair[1] !== null && pair[0] !== null ? pair[1] : (by?.levels?.length ?? 1) - 1;
+  // Two alike among others: both of them are the finding.
+  const alike = r.form === "nothing" && !!by?.levels && by.levels.length > 2 && pair.length === 2 && !pair.includes(null);
   const strong = (i: number) =>
-    picked
-      ? picked[i]
-      : by && !dated && !tail
-        ? group !== null
-          ? by.v![i] === group
-          : diff || r.form === "nothing"
-            ? by.v![i] === by.levels!.length - 1
-            : false
-        : false;
+    alike
+      ? pair.includes(by!.v![i]!)
+      : picked
+        ? picked[i]
+        : by && !dated && !tail
+          ? group !== null
+            ? by.v![i] === group
+            : diff || r.form === "nothing"
+              ? by.v![i] === last
+              : false
+          : false;
   const cut95 = tail && !picked ? [...vs].sort((a, b) => a - b)[Math.floor(vs.length * 0.95)] : Infinity;
   const hot = (i: number) => strong(i) || V[i]! > cut95;
 
@@ -44,7 +51,8 @@ export function strips(s: Scene, g: Graph) {
     ? by.levels.map((name, k) => ({ name, is: rows.filter((i) => by.v![i] === k), count: "" })).filter((q) => q.is.length)
     : [{ name: "", is: rows, count: "" }];
   // A count is worth its ink only when the marks are too many to count at a glance.
-  for (const q of sets) q.count = q.is.length > 12 || new Set(sets.map((o) => o.is.length)).size > 1 ? number(q.is.length) : "";
+  const own = sets.map((q) => g.every(vn, by?.levels ? by.levels.indexOf(q.name) : null));
+  for (const [k, q] of sets.entries()) q.count = own[k]!.length > 12 || new Set(own.map((o) => o.length)).size > 1 ? number(own[k]!.length) : "";
   const side = !s.phone && sets.length > 1 && s.words,
     countW = Math.max(...sets.map((q) => s.m(q.count, z, "r"))),
     nameW = side ? Math.min(170, Math.max(...sets.map((q) => s.m(g.called(q.name), s.tag, "b")))) + countW + 26 : 0;
@@ -64,7 +72,17 @@ export function strips(s: Scene, g: Graph) {
   } else if (r.form === "nothing" && pct) {
     [lo] = nice(lo < 35 ? 0 : lo, hi, nx);
     hi = Math.max(hi, 100);
-  } else [lo, hi] = nice(lo > 0 && lo < hi * 0.35 ? 0 : lo, hi, nx);
+  } else {
+    for (const v of g.lines()) {
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    } // A graph of changes shows where no change is, unless that is far off.
+    if (/ minus /.test(vn)) {
+      if (hi < 0 && -hi < hi - lo) hi = 0;
+      if (lo > 0 && lo < hi - lo) lo = 0;
+    }
+    [lo, hi] = nice(lo > 0 && lo < hi * 0.35 ? 0 : lo, hi, nx);
+  }
   if (!show && !log && lo > 0)
     s.said.push(`${short(g.name(vn))} starts at ${unit(number(lo, lo % 1 ? 1 : 0), /^[a-z]/i.test(vc.unit ?? "") ? undefined : vc.unit)}`);
   if (log) s.said.push("The scale is logarithmic");
@@ -121,7 +139,7 @@ export function strips(s: Scene, g: Graph) {
   // Room asked for by the note opens under the row it is about, or above the first.
   const lane = !up && sets.length > 1 && group !== null ? sets.findIndex((q) => q.name === by!.levels![group]) : -1,
     head = lane >= 0 ? 0 : s.head;
-  const guided = up && !side && sets.length > 1 && s.words && r.guide?.kind === "level" ? s.tag * 1.24 + 6 : 0;
+  const guided = ((up && !side && sets.length > 1) || (s.phone && sets.length === 1)) && s.words && r.guide?.kind === "level" ? s.tag * 1.24 + 6 : 0;
   let y = head + guided + (s.words && note && !dated ? 8 : 2) + tall * laneH + (named ? 10 : 0);
   const base: number[] = [],
     tops: number[] = [];
@@ -184,54 +202,70 @@ export function strips(s: Scene, g: Graph) {
       }
     });
 
-  const lv = r.guide?.kind === "level" ? g.value(r.guide.at)?.value : undefined,
-    aim = lv !== undefined && lv >= lo && lv <= hi ? x(lv) : null;
+  const aims = g
+    .lines()
+    .filter((v) => v >= lo && v <= hi)
+    .map(x);
+  // A gap, a ratio or a percentage is made of two values, so those two are marked and printed, and nothing else is.
+  const two = (mark?.parts?.length === 2 ? mark.parts.map((id) => g.fact(id)) : []).filter((f) => !!f),
+    slow = (two[0] ?? mark)?.kind === "p95";
+  const of = (f: { where?: string }) => (by ? sets.findIndex((q) => by.levels!.indexOf(q.name) === g.group(f.where)) : 0);
+  const ends = two.length === 2 && by && two.every((f) => of(f!) >= 0) ? sets.map((_, k) => two.find((f) => of(f!) === k)) : null;
   // The middles read alike: a fact prints as the student wrote it, and the rest take the same decimals.
-  const middles = sets.map((q) => centre(q.is.map((i) => V[i]!))),
+  const kind = slow ? "p95" : useMean ? "mean" : "median",
     known = sets.map(
-      (q) =>
-        r.facts.find(
-          (q2) => q2.kind === (useMean ? "mean" : "median") && q2.cols[0] === vn && (by ? g.group(q2.where) === by.levels!.indexOf(q.name) : !q2.where),
-        )?.text,
-    ),
+      (q, k) => ends?.[k] ?? r.facts.find((q2) => q2.kind === kind && q2.cols[0] === vn && (by ? g.group(q2.where) === by.levels!.indexOf(q.name) : !q2.where)),
+    );
+  const middles = sets.map((q, k) => (slow || ends?.[k] ? known[k]?.value : centre(own[k]!))),
+    have = middles.filter((v): v is number => v !== undefined),
+    told = known.map((f) => f?.text),
     whole =
-      Math.max(...middles.map(Math.abs)) >= 100
-        ? 0
-        : Math.max(0, ...known.map((t) => (t ? places2(t) : 0)), known.some(Boolean) ? 0 : reads(middles, vc.dp ?? 0));
+      Math.max(...have.map(Math.abs)) >= 100 ? 0 : Math.max(0, ...told.map((t) => (t ? places2(t) : 0)), told.some(Boolean) ? 0 : reads(have, vc.dp ?? 0));
   // Beside two rows or more the scale names the unit once.
   const bare = sets.length > 1 && /^[a-z]/i.test(vc.unit ?? "") ? new RegExp(`\\s?${vc.unit!.replace(/[^\w]/g, "\\$&")}$`) : /$^/;
-  const printed = middles.map((v, k) => (known[k] && places2(known[k]!) === whole ? known[k]! : unit(number(v, whole), vc.unit)).replace(bare, ""));
+  const printed = middles.map((v, k) =>
+    v === undefined || (ends && !ends[k]) ? "" : (told[k] && places2(told[k]!) === whole ? told[k]! : unit(number(v, whole), vc.unit)).replace(bare, ""),
+  );
+  if (mid && slow) s.said.push(`95 in every 100 are ${/^(ms|s|min|h)$/.test(vc.unit ?? "") ? "faster than" : "under"} the black line`);
+  // A tick with a number over it has to say what the number is.
+  else if (mid && printed.some((t, k) => t && sets[k]!.is.length > 1))
+    s.said.push(sets.length > 1 ? `Tall ticks are ${useMean ? "averages" : "medians"}` : `The tall tick is the ${useMean ? "average" : "median"}`);
   // Each group's middle: an ink tick that opens round the marks, with its value printed.
   if (mid)
     sets.forEach((q, k) => {
-      const big = note?.big?.replace(bare, "") === printed[k] && k === sets.findIndex((o) => o.is.some(hot));
-      const v = centre(q.is.map((i) => V[i]!)),
-        px = x(v),
-        h = reach[k] + 5;
-      s.line("guides", `M${r1(px)} ${r1(base[k] - h)}V${r1(base[k] + h - 3)}`, "gx-mean");
-      for (let j = 0; j < 8; j++) s.room.hold({ x: px - 1, y: base[k] - h + (j * 2 * h) / 8, w: 2, h: (2 * h) / 8 }, "line");
+      const v = middles[k];
+      if (v === undefined || (q.is.length === 1 && !printed[k])) return;
       const text = printed[k],
-        w = s.m(text, s.tag, "b");
+        big = !!text && note?.big?.replace(bare, "") === text && k === sets.findIndex((o) => o.is.some(hot)),
+        px = x(v),
+        h = text ? reach[k] + 5 : reach[k] * 0.6 + 3;
+      s.line("guides", `M${r1(px)} ${r1(base[k] - h)}V${r1(base[k] + h - 3)}`, `gx-mean${text ? "" : " gx-faded"}`);
+      for (let j = 0; j < 8; j++) s.room.hold({ x: px - 1, y: base[k] - h + (j * 2 * h) / 8, w: 2, h: (2 * h) / 8 }, "line");
+      if (!text) return;
+      const w = s.m(text, s.tag, "b");
       // A printed middle steps aside for the guide, so no line runs through a number.
-      const near = aim !== null && Math.abs(px - aim) < w / 2 + 5 ? (px >= aim ? aim + 6 + w / 2 : aim - 6 - w / 2) : px;
+      const aim = aims.find((q) => Math.abs(px - q) < w / 2 + 5),
+        near = aim !== undefined ? (px >= aim ? aim + 6 + w / 2 : aim - 6 - w / 2) : px;
       if (!big) s.write("guides", [{ text, weight: "b" }], Math.max(w / 2, Math.min(s.w - w / 2, near)), base[k] - h - line - 1, "middle", { halo: true });
     });
 
   // One line across a time line: the ruling, the launch.
   if (r.guide?.kind === "level") {
     const f = g.value(r.guide.at),
-      v = f?.value;
-    if (v !== undefined && v >= lo && v <= hi) {
+      spots = g.lines().filter((v) => v >= lo && v <= hi);
+    for (const v of spots) {
       const d2 = seg([x(v), foot], [x(v), head + 2]);
       // Where a row's name sits over its own dots, the line opens round the words.
       let run = `M${r1(x(v))} ${r1(head + 2)}`;
       for (const q of titled) if (x(v) > q.a && x(v) < q.b) run += `${q.top > head + 4 ? `V${r1(q.top)}` : ""}M${r1(x(v))} ${r1(q.end)}`;
       s.line("guides", `${run}V${r1(foot)}`, "gx-guide");
       for (const [a, b] of d2) s.room.hold({ x: a - 1, y: b - 2, w: 2, h: 5 }, "line");
+      // Two lines for one limit share its words.
+      if (v !== spots[spots.length - 1]) continue;
       const text = r.guide.name ?? f!.text;
       s.callout(
         "guides",
-        [[{ text }], wrap(text, 110, s.tag, "r", s.m).map((t) => ({ text: t }))],
+        [[{ text }], wrap(text, guided && sets.length === 1 ? 220 : 110, s.tag, "r", s.m).map((t) => ({ text: t }))],
         { x: x(v), y: head + 12, r: 2 },
         { ...all, y: 2 },
         { line: false, near: 5, far: 60, prefer: [-1, 0] },
@@ -245,10 +279,12 @@ export function strips(s: Scene, g: Graph) {
       plot = { x: left, y: 2, w: right - left, h: foot - 4 };
     if (!H.length || (diff && !picked)) {
       // A difference between two middles is shown as the gap itself.
-      const k = sets.length - 1,
-        a = x(centre(sets[0].is.map((i) => V[i]!))),
-        b = x(centre(sets[k].is.map((i) => V[i]!))),
-        yy = (base[0] + reach[0] + base[k] - reach[k]) / 2;
+      const at2 = pair.map((q) => sets.findIndex((o) => q !== null && o.name === by!.levels![q!])),
+        j = at2[0] !== undefined && at2[0] >= 0 && at2[1]! >= 0 ? Math.min(...(at2 as number[])) : 0,
+        k = at2[0] !== undefined && at2[0] >= 0 && at2[1]! >= 0 ? Math.max(...(at2 as number[])) : sets.length - 1,
+        a = x(middles[j] ?? centre(own[j]!)),
+        b = x(middles[k] ?? centre(own[k]!)),
+        yy = (base[j] + reach[j] + base[j + 1 < sets.length ? j + 1 : k] - reach[j + 1 < sets.length ? j + 1 : k]) / 2;
       s.callout("finding", [s.noteLines(note, max), s.noteLines(note, max * 1.6)], { x: (a + b) / 2, y: yy, r: 2 }, plot, {
         must: true,
         far: 330,
@@ -427,6 +463,9 @@ export function few(s: Scene, g: Graph) {
     hot = marked < 0 ? vals.length - 1 : marked;
   const ends = vals.flatMap((q) => [q.v.value - (q.v.pm ?? 0), q.v.value + (q.v.pm ?? 0)]);
   if (aim) ends.push(aim.value);
+  // Counts out of the same whole are drawn against that whole.
+  const whole = (vals[0]!.v as { of?: number }).of;
+  if (whole && vals.every((q) => (q.v as { of?: number }).of === whole)) ends.push(whole);
   const lo0 = Math.min(...ends),
     hi0 = Math.max(...ends),
     tight = lo0 > 0 && hi0 - lo0 < hi0 * 0.25,
@@ -457,7 +496,9 @@ export function few(s: Scene, g: Graph) {
       y += side ? 20 : 12;
     });
   const foot = y + 8,
-    ts = ticks(lo, hi, nx);
+    ts = ticks(lo, hi, nx)
+      .filter((t) => !whole || t.v % 1 === 0)
+      .map((t) => (whole ? { ...t, text: number(t.v, 0) } : t));
   // On a phone the words share the plot, so upright lines run only beside the marks.
   const runs = (px: number, from: number) =>
     side || two
@@ -503,14 +544,28 @@ export function few(s: Scene, g: Graph) {
     R,
   );
   s.marks("finding", "strong", [at[hot]], R * 1.2, { halo: true });
+  const pair = two
+    ? vals.map((q, k) => {
+        const w = Math.max(s.m(q.v.text, big, "f"), s.m(q.name, s.tag, "r"));
+        return [Math.max(w / 2, Math.min(s.w - w / 2, at[k]![0])), w] as [number, number];
+      })
+    : [];
   if (s.words)
     vals.forEach((q, k) => {
       const [a, b] = at[k],
         label = q.v.text + (q.v.pm ? ` ± ${number(q.v.pm, dp)}` : ""),
         on = k === hot ? "finding" : "marks";
       if (two) {
-        const w = Math.max(s.m(q.v.text, big, "f"), s.m(q.name, s.tag, "r")),
-          cx = Math.max(w / 2, Math.min(s.w - w / 2, a));
+        const [l, rt] = pair[0]![0] <= pair[1]![0] ? pair : [pair[1]!, pair[0]!],
+          close = l![0] + l![1] / 2 + 12 - (rt![0] - rt![1] / 2);
+        // Two names too wide to stand side by side over their dots are moved apart, each as little as it can be.
+        const push =
+            close <= 0
+              ? 0
+              : pair[k] === l
+                ? -Math.min(close / 2 + Math.max(0, close / 2 - (s.w - rt![1] / 2 - rt![0])), l![0] - l![1] / 2)
+                : Math.min(close / 2 + Math.max(0, close / 2 - (l![0] - l![1] / 2)), s.w - rt![1] / 2 - rt![0]),
+          cx = pair[k]![0] + push;
         s.write(on, [{ text: q.v.text, size: big, weight: "f" }, { text: q.name }], cx, b - R - 10 - big * 1.24 - s.tag * 1.24, "middle", { halo: true });
         return;
       }

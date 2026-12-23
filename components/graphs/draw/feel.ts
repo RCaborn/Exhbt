@@ -1,5 +1,5 @@
 import { layout, miniOf, readLook, type Checked, type Laid } from "./index";
-import type { Measure } from "./text";
+import { TICKS, type Measure } from "./text";
 
 /**
  * What makes a graph answer a hand. It redraws the graph at the page's exact width, then:
@@ -43,7 +43,9 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
       w = pen.measureText(text).width;
       known.set(key, w);
     }
-    return (w * size) / 100 + (weight === "f" ? 0 : (faces[k].t / faces[k].z) * size * text.length);
+    /* The figures face runs wider small than it does at the 100 px it is measured at. */ return (
+      ((w * size) / 100) * (weight === "f" && size < 60 ? 1.07 : 1) + (weight === "f" ? 0 : (faces[k].t / faces[k].z) * size * text.length)
+    );
   };
 
   const id = `f${Math.random().toString(36).slice(2, 8)}`,
@@ -73,8 +75,10 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     laid = layout(g, width, { look, measure, id, window: win, head: win && laid?.width === width ? laid.scene.head : undefined });
     stage.innerHTML = laid.svg;
     if (main) {
-      const s = root.querySelector("[data-said]");
-      if (s) s.textContent = laid.said.length ? ` ${laid.said.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : "";
+      const s = root.querySelector("[data-said]"),
+        few = !!s?.hasAttribute("data-few"),
+        seen = laid.said.filter((t) => !few || !TICKS.test(t));
+      if (s) s.textContent = seen.length ? ` ${seen.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : "";
     }
     const z = laid.zoom;
     if (z) {

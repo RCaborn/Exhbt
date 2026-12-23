@@ -4,7 +4,7 @@ import { PLOT_LIMITS } from "@/lib/graphs/limits";
 import type { Look } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { Room, type Box } from "./place";
-import { date, dateShow, esc, fill, wrap, type Measure, type Weight } from "./text";
+import { date, dateShow, esc, fill, forEach, wrap, type Measure, type Weight } from "./text";
 import { conditions, match } from "./slice";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
@@ -40,6 +40,7 @@ export class Graph {
   constructor(
     r: Recipe,
     readonly data: PlotData,
+    /** Every row there is, when a small screen draws fewer: counts and averages are taken from here. */ readonly whole: PlotData = data,
   ) {
     this.n = data.rows;
     const short = <T extends { text: string; say?: string }>(q: T): T => (q.say ? { ...q, text: q.say } : q);
@@ -47,6 +48,13 @@ export class Graph {
   }
   col(name?: string) {
     return name ? this.data.cols.find((c) => c.name === name) : undefined;
+  }
+  /** Every value of a measure in one group, whether or not a small screen draws them all. */
+  every(name: string, level: number | null): number[] {
+    const c = this.whole.cols.find((q) => q.name === name),
+      by = level === null ? undefined : this.whole.cols.find((q) => q.name === this.r.by),
+      k = 10 ** (c?.dp ?? 0);
+    return (c?.v ?? []).flatMap((v, i) => (v !== null && (!by || by.v![i] === level) ? [v / k] : []));
   }
   /** A column's real values. */
   val(name: string): (number | null)[] {
@@ -58,8 +66,14 @@ export class Graph {
   name(col?: string) {
     return col ? (this.r.names[col] ?? col) : "";
   }
-  /** The unit is in the name already in "Rain, mm"; otherwise it follows a comma. */
+  /** The unit is in the name already in "Rain, mm"; otherwise it follows a comma. A new name for "10 swings" still says 10 swings. */
   title(col: string) {
+    const n = this.name(col),
+      c = this.col(col),
+      many = c?.unit ? /\b\d+ [a-z]{3,}s\b/i.exec(col)?.[0] : undefined;
+    return `${this.heading(col)}${many && !n.includes(many.split(" ")[0]!) ? `, ${many}` : ""}`;
+  }
+  private heading(col: string) {
     const n = this.name(col),
       u = this.col(col)?.unit;
     if (!n) return u === "°" ? "" : (u ?? "");
@@ -75,9 +89,14 @@ export class Graph {
       lead = /^\{([FS]\d+)\}[\s,:;]*(.*)$/.exec(r.note ?? ""),
       v = lead ? this.value(lead[1]) : undefined,
       all = `${r.title} ${r.note ?? ""}`;
-    const slope = (q: { kind?: string }, t: string, rest: string) => {
-      const u = q.kind === "slope" && r.x ? this.col(r.x)?.unit : undefined;
-      return u && !/^(?:more |less )?(?:per|for each|a|an|each)\b/.test(rest) ? `${t}/${u}` : t;
+    const slope = (q: { kind?: string; step?: number }, t: string, rest: string) => {
+      const u = q.kind === "slope" && r.x ? this.col(r.x)?.unit : undefined,
+        k = q.step ?? 1;
+      return q.kind === "slope" && (u || k !== 1) && !/^(?:more |less )?(?:per|for (?:each|every)|a|an|each|every)\b/.test(rest)
+        ? k === 1
+          ? `${t}/${u}`
+          : `${t} ${forEach(k, u).replace("for each", "per")}`
+        : t;
     };
     let big: string | undefined,
       text = this.words(r.note);
@@ -88,16 +107,19 @@ export class Graph {
         lead[2],
       );
       text = fill(lead[2], r);
-    } else if (
+    }
+    // A number in the title is still printed at its marks, so the title can be seen in the picture.
+    else if (
       f &&
-      !all.includes(`{${f.id}}`) &&
-      !r.stated.some((s) => all.includes(`{${s.id}}`) && (f.agrees === s.id || s.text === f.text)) &&
-      ((r.form === "cloud" && (f.kind === "min" || f.kind === "max" || f.kind === "change")) ||
+      !`${r.note ?? ""}`.includes(`{${f.id}}`) &&
+      !r.stated.some((s) => (r.note ?? "").includes(`{${s.id}}`) && (f.agrees === s.id || s.text === f.text)) &&
+      ((r.form === "time" && !r.small && r.title.includes(`{${f.id}}`) && (f.kind === "min" || f.kind === "max")) ||
+        (r.form === "cloud" && (f.kind === "min" || f.kind === "max" || f.kind === "change")) ||
         r.form === "dated" ||
         r.form === "calendar" ||
         r.form === "tail")
     ) {
-      const n = this.name(f.cols[0]).replace(/,.*$/, ""),
+      const n = this.name(f.cols[0]).replace(/,(?!\d).*$/, ""),
         noun =
           r.form === "cloud" && !this.col(f.cols[0])?.unit && n.split(" ").length < 4
             ? ` ${/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n}`
@@ -124,6 +146,12 @@ export class Graph {
   stated(id?: string) {
     return this.r.stated.find((s) => s.id === id);
   }
+  /** Where the level line stands: one place, or both sides of nothing. */
+  lines(): number[] {
+    const d = this.r.guide,
+      v = d?.kind === "level" ? this.value(d.at)?.value : undefined;
+    return v === undefined ? [] : d!.side === "both" ? [-v, v] : d!.side === "below" ? [-v] : [v];
+  }
   value(id?: string) {
     return this.fact(id) ?? this.stated(id);
   }
@@ -146,7 +174,9 @@ export class Graph {
   /** A group's name as words a reader can use alone: "1" is "Day 1", "yes" says what of, "no_cache" loses its underscore. */
   called(level: string, col = this.r.by): string {
     const t = level.replace(/_+/g, " ").trim(),
-      n = this.name(col).replace(/,.*$/, "").trim(),
+      n = this.name(col)
+        .replace(/,(?!\d).*$/, "")
+        .trim(),
       of = n.charAt(0).toUpperCase() + n.slice(1);
     if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) return `${of} ${t}`;
     if (n && /^(yes|no|y|n|true|false)$/i.test(t)) return `${of}: ${/^(y|yes|true)$/i.test(t) ? "yes" : "no"}`;
