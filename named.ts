@@ -113,6 +113,8 @@ export function leans(note: string, names: string[]): boolean {
   const first = /^([a-z%°]+)\s+(?:more|less|fewer|higher|lower|faster|slower|longer|shorter|sooner|later|quieter|louder|cheaper|warmer|cooler|further|above|below|over|under|off|better|worse)\b/i.exec(s); if (!first) return false;
   const u = first[1]!.toLowerCase(); return /^(?:minutes?|mins?|seconds?|secs?|hours?|days?|weeks?|months?|years?|points?|percent|metres?|miles?|degrees?|pounds?|pence|grams?|litres?|decibels?|words?|marks?|ms|cm|mm|kg|km|db|m|s|g)$/.test(u) || names.some((n) => squash(n).toLowerCase().split(/[ ,]/).some((w) => w === u && /s$/.test(w)));
 }
+/** The stretch a stated number belongs to. */
+const here = (m: Settled, v: View, id: string, step: string) => { const s = m.sid(id); return s ? visible(m, v).find((f) => !f.parts && levelsOf(f, step).length > 0 && f.meets.some((h) => h.s === s && h.q >= 0.3)) : undefined; };
 /** "Than pupils who started highest": set against something the picture neither names nor numbers. */
 export function unseen(note: string, seen: string[], hasLine: boolean, hasMean: boolean): boolean {
   const q = /\b(?:than|compared (?:with|to)|against|versus|vs\.?|unlike)\s+(.+)$/i.exec(note); if (!q) return false; const rest = q[1]!;
@@ -129,7 +131,10 @@ export function echoes(note: string, seen: string[], printsAll: boolean): boolea
 }
 /** The number a note opens with belongs to one mark and the picture picks out another. */
 export function elsewhere(m: Settled, v: View, note: string, p: Picked, titled: string): boolean {
-  const title = slotsOf(titled), col = thingOf(tableOf(m, v.table)!, v), ids = slotsOf(note); if (!ids.length || !col) return false; const mine = p.f ? levelsOf(p.f, col) : p.strong ? [p.strong] : [];
+  const t = tableOf(m, v.table)!, title = slotsOf(titled), col = thingOf(t, v), ids = slotsOf(note); if (!ids.length) return false;
+  // On a run, "then slipped to 74.2%" is the last stretch's own number, already printed there. An arrow at the step before would point at the wrong place.
+  const step = p.f && t.cols.find((c) => c.spans && levelsOf(p.f!, c.name).length > 0)?.name; if (step) { const on = levelsOf(p.f!, step), at = ids.map((id) => m.facts.find((q) => q.id === id) ?? here(m, v, id, step)); if (at.every((f) => f && levelsOf(f, step).length > 0 && !levelsOf(f, step).some((q) => on.includes(q)))) return true; }
+  if (!col) return false; const mine = p.f ? levelsOf(p.f, col) : p.strong ? [p.strong] : [];
   const fs = ids.map((id) => m.facts.find((q) => q.id === id)).filter((f): f is F => !!f).map((f) => f.sizeOf ?? f); if (!fs.length) return false;
   const all = [...fs, ...title.map((id) => m.facts.find((q) => q.id === id)).filter((f): f is F => !!f).map((f) => f.sizeOf ?? f)];
   // "Cut to 296 ms", and beside it "down from 1,207 ms": the two halves of one comparison.

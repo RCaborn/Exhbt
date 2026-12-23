@@ -170,7 +170,7 @@ function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark
   const w = words(m, pick, fact ? { v, f: fact } : null, statedMark ? [statedMark] : [], misses);
   if (fact && (v.form === "time" || v.form === "shares" && run?.num) && !v.small && run) { const q = restage(m, table, v, run, fact, w); if (q) { v = { ...v, stage: q.stage }; fact = q.fact; w.note = q.note; } }
   // The picture picks out what the title is about, whichever number was sent as the mark.
-  const claimed = fact, pick2 = w.title ? picksOut(m, v, fact, w.title, w.note) : { f: fact }; fact = pick2.f;
+  const claimed = fact, pick2: Picked = w.title ? picksOut(m, v, fact, w.title, w.note) : { f: fact, ...(v.form === "nothing" && v.by && !w.note ? { strong: "" } : {}) }; fact = pick2.f;
   if (w.note && fact && repeats(m, v, w.note, fact)) w.note = undefined;
   if (w.note) { const why = badNote(m, v, w.note, pick2, pick, w.title ?? ""); if (why) { misses.push({ id: "words", what: `note: ${why}` }); w.note = undefined; } }
   if (w.title && !w.note && fact && !v.small && (v.form === "marks" || v.form === "cloud") && !v.by) { const q = ownNote(m, v, fact, w.title); if (q) { w.note = q.note; fact = q.f; } }
