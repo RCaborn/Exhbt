@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createHmac } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
@@ -103,8 +104,10 @@ test("a pass that isn't ours, or is a day old, opens nothing", async ({ page, ba
 test("the emailed link opens the start in another browser, which keeps the pass and drops it from the address", async ({ page, browser, baseURL }) => {
   const pass = await startPass();
   await byHand(page, baseURL, pass);
-  const sent = (await (await page.request.post("/dev/start", { data: { email: uniqueEmail("try-mail") } })).json()) as { ok: boolean; devLink: string };
-  expect(new URL(sent.devLink, baseURL).searchParams.get("next")).toBe(`/build?step=make&pass=${pass}`);
+  const build = randomUUID();
+  const emailed = async () => (await (await page.request.post("/dev/start", { data: { email: uniqueEmail("try-mail"), build } })).json()) as { devLink: string };
+  const sent = await emailed();
+  expect(new URL(sent.devLink, baseURL).searchParams.get("next")).toBe(`/build?step=make&for=${build}&pass=${pass}`);
 
   const phone = await browser.newContext({ baseURL });
   try {
@@ -121,8 +124,7 @@ test("the emailed link opens the start in another browser, which keeps the pass 
 
   // Once everyone has the start, no link carries a pass.
   await page.request.get("/dev/start?switch=quiet", { maxRedirects: 0 });
-  const later = (await (await page.request.post("/dev/start", { data: { email: uniqueEmail("try-mail") } })).json()) as { devLink: string };
-  expect(new URL(later.devLink, baseURL).searchParams.get("next")).toBe("/build?step=make");
+  expect(new URL((await emailed()).devLink, baseURL).searchParams.get("next")).toBe(`/build?step=make&for=${build}`);
 });
 
 test("only an admin is given a pass: anyone else's request is not found and leaves no cookie", async ({ page, request }) => {
