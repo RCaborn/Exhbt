@@ -147,6 +147,8 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   if (got.slice(1, last).some((g) => !g)) { miss("column", `no column called ${asked.slice(1, last).filter((_, i) => !got[i + 1]).map((q) => `"${tame(q).slice(0, 40)}"`).join(", ")}`); if (!ys.length) { const q = mend(m, table, pick.form, "y", { x, y: [] }); if (!q) return byCode2(); ys.push(q); } }
   let v: View = { form: pick.form, table: table.id, ...(x ? { x } : {}), y: ys, ...(by ? { by } : {}), only: [], score: 0 };
 
+  // Shares are drawn over the groups, so groups named as the split and nothing across are the groups to draw them over.
+  if (v.form === "shares" && !v.x && v.by) { const q = { ...v, x: v.by, by: undefined }; if (!fits(table, q)) v = q; }
   v = asSmall(m, table, v);
   const wrong = fits(table, v);
   if (wrong) { miss("fit", wrong); const bare = v.by ? { ...v, by: undefined } : null, r = bare && !fits(table, bare) ? bare : refit(table, v); if (!r) return byCode2(); v = asSmall(m, table, r); }
@@ -169,7 +171,7 @@ export function choose(m: Settled, raw?: unknown): Outcome {
     const next = refit(table, { ...v, form: small }); if (!next) return byCode2();
     v = { ...next, only: v.only }; n = rowsIn(table, v).length;
   }
-  if (!mark && !statedMark) { const f = markOf(m, v); miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked"); if (!f) return byCode2(); mark = { f, only: v.only }; }
+  if (!mark && !statedMark) { const f = markOf(m, v); miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked"); if (!f) { const c = byCode2(), q = c.graph ? undefined : plainest(m, v); if (!q) return c; mark = { f: q, only: v.only }; } else mark = { f, only: v.only }; }
   let fact = mark?.f;
 
   if (fact) { const stand = standsFor(m, table, v, fact); if (stand) { miss("centre", stand.why); fact = stand.f; if (!fact) return byCode2(); } }
@@ -181,6 +183,11 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   for (const id of pick.also.slice(0, 4)) { const f = m.facts.find((q) => q.id === id.toUpperCase()); if (f && f.kind !== "rows" && f !== fact && !also.includes(f) && f.n >= 6 && !v.small && f.table === table.id && also.length < PLOT_LIMITS.also) { if (!shownIn(m, v, f)) also.push(f); } else if (f ? f !== fact : !m.sid(id.toUpperCase())) miss("also", `${tame(id).slice(0, 12)} left off`); }
 
   return finish(m, pick, v, fact, statedMark, also, misses, asked.map((q, i) => (q ? got[i]?.name ?? null : "")).filter((q) => q !== ""));
+}
+/** Nothing the write-up says meets these columns, and they can be drawn all the same: the biggest of the shares is the one picked out, as it would be by eye. */
+function plainest(m: Settled, v: View): F | undefined {
+  if (v.form !== "shares") return undefined; const y = colOf(tableOf(m, v.table)!, v.y[0]), yes = y?.levels?.find((l) => /^yes$/i.test(l)) ?? y?.levels?.at(-1);
+  return visible(m, v).filter((f) => f.kind === "share" && f.conds.some((c) => c.col === v.x) && f.conds.some((c) => c.col === v.y[0] && c.value === yes)).sort((a, b) => b.value - a.value)[0];
 }
 /** The words held against the view, then the view with the words that passed. Whatever the drawing had to become, each keeps its place as long as it is still true of it. */
 function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark: Said | undefined, also: F[], misses: Miss[], named: (string | null)[], origin: "ai" | "code" = "ai", questions: string[] = [], unsure = false): Outcome {

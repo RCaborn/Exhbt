@@ -4,6 +4,8 @@ import { colOf, gapCol, tableOf, visible, type View } from "./choose";
 import { creditOf, type F } from "./facts";
 import { levelOf } from "./lines";
 import { kindOf, waysOf } from "./ways";
+import { whenIn } from "./rows";
+import { keyOf } from "./small";
 import type { Said } from "./text";
 import type { Table } from "./table";
 import { plainName, squash } from "./num";
@@ -78,7 +80,7 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
   if (one && col) {
     // "The workshop still misses the limit" is about where it ended up, and "gained most" about how far it moved.
     if (v.small === "pair" && v.y.length === 2) {
-      const its = (c?: string) => here.find((f) => f.kind === "value" && f.cols[0] === c && levelOfF(f, col) === one), f = levelOf(m, v, mark)?.kind === "aim" && /\b(?:still|miss(?:es|ed)?|limit|target|threshold|goal|standard|guideline|pass mark)\b/i.test(title) ? its(v.y[1]) : /\b(?:most|least)\b(?!\s+of\b)|\bfrom (?:a |an )?(?:loss|deficit|surplus|profit)\b/i.test(title) ? its(gapCol(t, v)) : undefined; if (f) return { f };
+      const its = (c?: string) => here.find((f) => f.kind === "value" && f.cols[0] === c && levelOfF(f, col) === one), f = levelOf(m, v, mark)?.kind === "aim" && /\b(?:still|miss(?:es|ed)?|limit|target|threshold|goal|standard|guideline|pass mark)\b/i.test(title) ? its(v.y[1]) : /\b(?:most|least)\b(?!\s+of\b)|\blost the fewest\b|\bfrom (?:a |an )?(?:loss|deficit|surplus|profit)\b/i.test(title) ? its(gapCol(t, v)) ?? its(v.y[1]) : /\b(?:half|third|quarters?) (?:of )?(?:the |its |their |our )?[a-z ]*?\b(?:left|quit|went|gone|lost|dropped out|gave up|stopped coming)\b|\blost [a-z ]*?\b(?:half|third|quarters?)\b/i.test(title) ? its(v.y[1]) : mark?.parts && levelsOf(mark, col).length > 1 ? its(gapCol(t, v)) ?? its(v.y[1]) : undefined; if (f) return { f };
     }
     if (mark && levelsOf(mark, col).includes(one)) return v.small ? { f: mark } : { f: mark, strong: one };
     const mine = here.filter((f) => levelsOf(f, col).includes(one) && f.kind !== "rows" && (f.parts || !f.conds.some((c) => c.col !== col && !v.small && c.op !== "=")));
@@ -94,6 +96,11 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
   /* No name and no number. What the whole picture shows still stands; one row or one group picked out doesn't. */
   if (!mark) return { strong: thing ? "" : undefined };
   const noted = slotsOf(note).map((id) => m.facts.find((q) => q.id === id)).find((q) => q && (here.includes(q) || q === mark));
+  // "Has begun to shorten since 2022": the year in the title is one end of what it is about.
+  if (v.small === "run" && !v.by && v.y.length === 1 && mark.kind === "diff") {
+    const x = colOf(t, v.x), is = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && Number.isFinite(x?.num?.[i] ?? NaN)), on = x ? whenIn({ cells: [], names: [], whens: is.map((i) => ({ v: x.num![i]!, label: x.raw[i] ?? String(x.num![i]) })) }, x, title) : [], at = (f: F) => f.conds.find((c) => c.col === v.x && c.op === "=")?.value, me = on.length === 1 && x ? keyOf(x, is.find((i) => x.num![i] === on[0])!) : undefined;
+    if (me !== undefined && !mark.parts?.some((p) => at(p) === me)) { const f = here.find((q) => q.kind === "value" && q.cols[0] === v.y[0] && at(q) === me); if (f) return { f }; }
+  }
   const unit = colOf(t, v.y[0])?.unit, ways = [...moves(title, unit), ...waysOf(title, kindOf(unit, v.y[0]))].length > 0, single = ["value", "min", "max", "past"].includes(mark.kind);
   // "Members nearly doubled in six seasons": the two ends of a single line are where it is read from.
   if (single && v.small === "run" && !v.by && v.y.length === 1 && !ENDS.test(title) && !BUT.test(title) && !onLine(m, v, mark, title) && (ways || /\b(?:doubl|tripl|trebl|halv|quadrupl)\w*/i.test(title))) { const f = here.find((q) => q.kind === "diff" && q.ends && q.cols[0] === v.y[0]); if (f) return { f }; }

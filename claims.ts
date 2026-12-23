@@ -9,7 +9,7 @@ import { rowClaims } from "./rows";
 import { afterThat, misplaced } from "./placed";
 import { OVER, UNDER, across, along, among, aside, oneLine, counted, farEnds, otherColumn, timesFit, typedCells, typedRun } from "./beside";
 import { kindOf, waysOf, type Kind } from "./ways";
-import { ended, moreOf } from "./ends";
+import { ended, moreOf, oftenest, pairSays } from "./ends";
 import { levelOf as levelLine } from "./lines";
 
 /**
@@ -429,7 +429,7 @@ const MOST_OF = /\bmost of (?:the|that|this|its?) (?:rise|gain|growth|increase|d
 function portion(q: Said2, top = false): string | null {
   const { s, m, at, facts, saids } = q, share = (x: F | Said, cell = false) => ("kind" in x ? (x.kind === "share" || (cell && x.kind === "value" && x.unit === "%" && x.value > 0) ? x.value : x.of && x.kind !== "rows" ? (100 * x.value) / x.of : x.kind === "percent" ? Math.abs(x.value) : null) : x.of ? (100 * x.value) / x.of : x.unit === "%" ? Math.abs(x.value) : null);
   const pool = [at?.f, ...facts, ...saids].filter((x): x is F | Said => !!x).map((x) => share(x, true)).filter((x): x is number => x !== null), wide = [...pool, ...(at ? visible(m, at.v).map((x) => share(x)).filter((x): x is number => x !== null) : [])];
-  const most = /(?<!\b(?:the|at|its|their) )\b(most|the majority) (?!likely|recent|of all\b|(?:by|in|over|from|between|on|at)\b)(?:of )?\w+/i.exec(s);
+  const most = /(?<!\b(?:the|at|its|their) )\b(most|the majority) (?!likely|often|frequently|recent|of all\b|(?:by|in|over|from|between|on|at)\b)(?:of )?\w+/i.exec(s);
   if (most && MOST_OF.test(s)) return backed(m, s, /\bmost of\b|\bmainly\b|\bmostly\b/i, 2) || remainder(q) ? null : `"most of" isn't in the numbers`;
   // "Most under 25s": said of one group, it is held against that group's own share.
   const set = most && at && (at.v.by ?? at.v.x), mine = set && colOf(tableOf(m, at!.v.table)!, set)?.levels ? about(tableOf(m, at!.v.table)!, set, s) : null, its = mine ? m.facts.find((x) => x.table === at!.v.table && x.kind === "share" && x.cols[0] === (at!.f.parts?.[0] ?? at!.f).cols[0] && levelOf(x, set!) === mine && x.conds.length === (at!.f.parts?.[0] ?? at!.f).conds.length && x.conds.every((c) => c.col === set || (at!.f.parts?.[0] ?? at!.f).conds.some((d) => d.col === c.col && d.value === c.value))) : undefined;
@@ -486,6 +486,11 @@ function times(q: Said2, vals: Map<string, F | Said>): string | null {
   if (at && t && over && then && colOf(t, over)?.levels) {
     const a = about(t, over, s.slice(0, k)), b = about(t, over, after.slice(then.index)), of = at.f.parts?.[0] ?? at.f, kind = of.kind === "count" ? "share" : of.kind, rest = (x: { conds: F["conds"] }) => x.conds.filter((c) => c.col !== over).map((c) => `${c.col}${c.op}${c.value}`).join();
     const mid = (l: string | null) => (l === null ? undefined : m.facts.find((x) => x.table === t.id && x.kind === kind && !x.parts && x.cols[0] === of.cols[0] && levelOf(x, over) === l && rest(x) === rest(of))?.value), p = mid(a), o = mid(b); if (a !== b && p && o) first = p / o;
+  }
+  // "Push taps used twice as much water": with two groups and one of them named, it is held against the other.
+  if (first === undefined && at && t && over && !then && colOf(t, over)?.levels?.length === 2 && !at.v.small) {
+    const a = about(t, over, s.slice(0, k)), b = colOf(t, over)!.levels!.find((l) => l !== a), of = at.f.parts?.[0] ?? at.f, kind = of.kind === "count" ? "share" : of.kind, rest = (x: { conds: F["conds"] }) => x.conds.filter((c) => c.col !== over).map((c) => `${c.col}${c.op}${c.value}`).join(), mid = (l?: string | null) => m.facts.find((x) => x.table === t.id && x.kind === kind && !x.parts && x.cols[0] === of.cols[0] && levelOf(x, over) === l && rest(x) === rest(of))?.value;
+    if (a !== null && about(t, over, after) === null && /\bas (?:much|many|long|often|big|high|heavy|far|loud|deep)\b/i.test(s)) { const p = mid(a), o = mid(b); if (p && o) first = p / o; }
   }
   // One line of readings: the marked one against the reading before it, and against the first.
   if (at && t && at.v.small === "run" && !t.turned && ["value", "min", "max"].includes(at.f.kind)) { const x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]), on = x?.num && y?.num ? Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && Number.isFinite(y.num![i]!)).sort((a, b) => x.num![a]! - x.num![b]!) : [], i = on.findIndex((q) => Math.abs(y!.num![q]! - at.f.value) < 1e-9); if (i > 0) for (const o of [on[i - 1]!, on[0]!]) if (y!.num![o]! > 0 && at.f.value > 0) r.push(at.f.value / y!.num![o]!); }
@@ -565,7 +570,7 @@ export function claim(m: Settled, said: string, at: At, facts: F[], saids: Said[
   if (at && flat && !(f && unmoved(m, at.v, f)) && !stood(m, at, s)) return "says nothing changed, and the rows differ";
   if (/\b(no (?:effect|impact|influence|bearing)|makes? no difference|made no difference)\b/i.test(s) && !/\bclear\b/i.test(s)) return "no effect found isn't proof of no effect";
   const place = misplaced(m, s, at, facts, saids) ?? afterThat(m, s, at, facts); if (place) return place;
-  const end = flat ? null : ended(m, s, at); if (end) return end; const many = flat ? null : moreOf(m, s, at); if (many) return many === true ? null : many;
+  const end = flat ? null : ended(m, s, at); if (end) return end; const often = flat ? null : oftenest(m, s, at); if (often) return often; const pairs = flat ? null : pairSays(m, s, at); if (pairs) return pairs === true ? null : pairs; const many = flat ? null : moreOf(m, s, at); if (many) return many === true ? null : many;
   const typed = typedRun(s); if (typed) return typed;
   const cells = typedCells(m, s, at); if (cells && !cells.ok) return `${cells.nums.join(" and ")} aren't that row's numbers`;
   // "While pay rose by half" is about a column that isn't drawn: it is held against that column, and the rest is read alone.

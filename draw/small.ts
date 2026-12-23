@@ -128,10 +128,12 @@ function beside(s: Scene, g: Graph, to: Pt | undefined, box: Box) {
 function pair(s: Scene, g: Graph) {
   const r = g.r, [an, bn] = r.y as [string, string], A = g.val(an), B = g.val(bn), by = g.col(r.by)!, f = g.fact(r.mark), rows: number[] = []; for (let i = 0; i < g.n; i++) if (A[i] !== null && B[i] !== null) rows.push(i);
   rows.sort((a, b) => Math.abs(B[b]! - A[b]!) * Math.sign(B[b]! - A[b]!) - Math.abs(B[a]! - A[a]!) * Math.sign(B[a]! - A[a]!)); const down = mean(rows.map((i) => B[i]! - A[i]!)) < 0; if (down) rows.reverse();
-  const top1 = topRow(g, f, f && f.cols[0] === an ? A : f && f.cols[0] === bn ? B : B.map((b, i) => (b === null || A[i] === null ? null : b - A[i]!))), picked = f && ["count", "share"].includes(f.kind) ? g.picked() : null, line = (r.guide?.kind === "level" ? r.guide.name ?? g.value(r.guide.at)?.text : "") ?? "";
+  // The change may be held as either column less the other: "usual minus box" is the same row as "box minus usual".
+  const gapOf = (way: 1 | -1) => B.map((b, i) => (b === null || A[i] === null ? null : way * (b - A[i]!)));
+  const top1 = topRow(g, f, f && f.cols[0] === an ? A : f && f.cols[0] === bn ? B : topRow(g, f, gapOf(1)) >= 0 ? gapOf(1) : gapOf(-1)), picked = f && ["count", "share"].includes(f.kind) ? g.picked() : null, line = (r.guide?.kind === "level" ? r.guide.name ?? g.value(r.guide.at)?.text : "") ?? "";
   const one = f && (f.kind === "mean" || (ends(f) && g.fact(f.parts![0])?.kind === "mean")) ? -1 : top1 < 0 ? -2 : top1;
-  // Six rows or more would print a unit in letters a dozen times over: it is said once, with the two names.
-  const u = g.col(an)!.unit ?? "", once = rows.length > 5 && /^[a-z]{2,}$/i.test(u) && u === g.col(bn)!.unit, signed = (g: Graph, y: string, v: number) => { const c = g.col(y)!; return unit(number(v, c.dp ?? 0), once ? undefined : c.unit); };
+  // Six rows or more would print a unit in letters a dozen times over, and a long one such as MWh runs into the names on a phone: it is said once, with the two names.
+  const u = g.col(an)!.unit ?? "", once = (rows.length > 5 && /^[a-z]{2,}$/i.test(u) || /^[a-z]{3,}$/i.test(u)) && u === g.col(bn)!.unit, signed = (g: Graph, y: string, v: number) => { const c = g.col(y)!; return unit(number(v, c.dp ?? 0), once ? undefined : c.unit); };
   const back = (i: number) => (i < 0 ? false : picked ? !picked[i] : false), big = BIG(s), ta = (i: number): string => (i < 0 ? as(avg![0]!) : signed(g, an, A[i]!)), tb = (i: number): string => (i < 0 ? as(avg![1]!) : signed(g, bn, B[i]!)), rad = R(s) * 0.94;
   // The average, where it is the result, has a row of its own under the rest.
   const isMean = f?.kind === "mean" || (ends(f) && g.fact(f!.parts![0])?.kind === "mean"), ma = r.facts.find((q) => q.kind === "mean" && q.cols[0] === an && !q.where), mb = r.facts.find((q) => q.kind === "mean" && q.cols[0] === bn && !q.where), avg = isMean && ma && mb ? [ma, mb] : null, AVG = -1; if (avg) rows.push(AVG);

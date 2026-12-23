@@ -65,6 +65,44 @@ export function ended(m: Settled, s: string, at: At): string | null {
   return null;
 }
 
+/** "Hale was the firm most often late", over shares: the one named has to stand alone at one end, whichever answer the sentence speaks of. */
+export function oftenest(m: Settled, s: string, at: At): string | null {
+  if (!at || at.v.form !== "shares" || at.v.y.length !== 1 || !/\b(?:most|least) (?:often|likely|frequently)\b/i.test(s) || /\{|\b(?:one of the|among the|not|never)\b/i.test(s)) return null;
+  const t = tableOf(m, at.v.table)!, over = at.v.by ?? at.v.x, y = colOf(t, at.v.y[0]), by = over ? colOf(grouped(t, over), over) : undefined, it = by && over ? about(grouped(t, over), over, s) : null; if (!it || !by?.levels || !y?.levels || y.levels.length !== 2 || !y.lv) return null;
+  const got = new Map<string, [number, number]>(); for (const i of rowsOf(t, at, y, by)) { const q = got.get(nameAt(by, i)) ?? [0, 0]; q[0] += y.lv[i]! === 1 ? 1 : 0; q[1]++; got.set(nameAt(by, i), q); }
+  const of = (n: string) => got.get(n)![0] / got.get(n)![1], me = got.has(it) ? of(it) : undefined, rest = [...got.keys()].filter((n) => n !== it).map(of);
+  return me === undefined || !rest.length || rest.every((v) => v < me) || rest.every((v) => v > me) ? null : `"${/\b(?:most|least) \w+/i.exec(s)![0]}", and ${it} isn't at either end`;
+}
+/** The rows a phrase picks out in the write-up's own words: "the streets with LED lamps", when a sentence says which of them got LED lamps. */
+function setOf(m: Settled, by: Col, phrase: string): string[] | null {
+  const want = phrase.toLowerCase().match(/[a-z]{3,}/g) ?? [], all = by.levels ?? [...new Set(by.raw)]; if (!want.length) return null;
+  for (const w of m.sentences) for (const part of w.text.split(/;/)) { const low = part.toLowerCase(), its = all.filter((l) => l && low.includes(l.toLowerCase())); if (its.length && its.length < all.length && want.every((q) => low.includes(q.slice(0, 5))) && !/\b(?:not|never|without|no)\b|n['\u2019]t\b/i.test(low)) return its; }
+  return null;
+}
+/**
+ * A before and an after for each thing, with how far they moved said in words: "energy use more than halved on all three
+ * streets", "more than half of the tenors left". Each thing the words are about has to have done it.
+ */
+export function pairSays(m: Settled, s: string, at: At): string | true | null {
+  if (!at || at.v.small !== "pair" || at.v.y.length !== 2 || /\{|\d|\b(?:not|never|nor|without|than half the)\b|n['\u2019]t\b/i.test(s)) return null;
+  const t = tableOf(m, at.v.table)!, [a, b] = at.v.y.map((n) => colOf(t, n)), thing = colOf(t, at.v.by) ?? t.cols.find((c) => c.type === "label"); if (!a?.num || !b?.num || !thing) return null;
+  const by = colOf(grouped(t, thing.name), thing.name)!, is = rowsOf(t, at, a, b), it = about(grouped(t, thing.name), thing.name, s), lone = !/[,;]|\b(?:and|but|while|though|although|whereas)\b/i.test(s);
+  // "More than half of the tenors left": out of the number they began with.
+  const went = /\b(?:(more than|over|just over|less than|under|nearly|almost|just under|about) )?(half|a third|a quarter|two thirds|three quarters) (?:of )?(?:the |its |their |our )?[a-z ]*?\b(left|quit|went|gone|lost|leav\w+|dropped out|gave up|stopped coming)\b|\blost (?:(more than|over|just over|less than|under|nearly|almost|just under|about) )?(half|a third|a quarter|two thirds|three quarters)\b/i.exec(s);
+  if (went && it) {
+    const i = is.find((q) => nameAt(by, q) === it); if (i === undefined || !(a.num[i]! > 0)) return null;
+    const p = 100 * (1 - b.num[i]! / a.num[i]!), want = { half: 50, "a third": 33.3, "a quarter": 25, "two thirds": 66.7, "three quarters": 75 }[(went[2] ?? went[5]!).toLowerCase()]!, l = (went[1] ?? went[4] ?? "").toLowerCase();
+    const ok = /^(?:more than|over|just over)$/.test(l) ? p > want && p < want + 20 : /^(?:less than|under|nearly|almost|just under)$/.test(l) ? p < want && p > want - 12 : Math.abs(p - want) <= 5; return ok ? lone || null : `"${went[0]}", and ${it} went from ${a.num[i]} to ${b.num[i]}`;
+  }
+  // "More than halved on all three streets": every one of them, or the ones the write-up says it is about.
+  const h = TIMES.flatMap(([re, w]) => { const q = re.exec(s); return q && /^(?:halv|doubl|trebl|tripl|quadrupl)/i.test(q[0]) ? [{ w, q }] : []; })[0], each = /\b(?:all|every|each|both)\b/i.test(s);
+  // "Every part lost singers", with a name for the rows that no heading gives: it stands when every row went that way.
+  if (!h) { const ways = new Set(moves(s, a.unit).map((q) => q.way)); return !it && lone && /^(?:every(?:one|body)|(?:every|each|all(?: of)?(?: the)?) \w+) \w+(?: \w+){0,3}$/i.test(s.trim()) && ways.size === 1 && is.every((i) => Math.sign(b.num![i]! - a.num![i]!) === [...ways][0]) ? true : null; }
+  const tail = /\b(?:that|which|with|where)\s+(?:had |have |got |were given |were )?(.+)$/i.exec(s.slice(h.q.index))?.[1], its = it ? [it] : each ? is.map((i) => nameAt(by, i)) : tail ? setOf(m, by, tail) : null; if (!its) return null;
+  const fits = (i: number) => a.num![i]! > 0 && (b.num![i]! / a.num![i]! > 1) === h.w > 1 && timesFit(s, h.q.index, h.w, b.num![i]! / a.num![i]!), bad = is.find((i) => its.includes(nameAt(by, i)) && !fits(i));
+  return bad !== undefined ? `"${h.q[0]}", and ${nameAt(by, bad)} went from ${a.num[bad]} to ${b.num[bad]}` : lone || null;
+}
+
 /* ---------------- a few stated numbers, with no rows behind them ---------------- */
 
 const PART: Record<string, number> = { half: 50, third: 100 / 3, quarter: 25, fifth: 20, sixth: 100 / 6, tenth: 10 }, MANY: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
@@ -76,7 +114,11 @@ const lean = (s: string) => (/\b(?:nearly|almost|just under|not quite|close to|u
  * taken out, for the other checks. Null when there is nothing of the kind in the sentence or the numbers can't say.
  */
 export function fewClaims(m: Settled, s: string, drawn: Said[], names: string[]): { bad?: string; text: string; rest: string } | null {
-  const share = (q: Said) => (q.of ? (100 * q.value) / q.of : q.unit === "%" ? q.value : undefined), out = (text: string, ok: boolean, rest = s.replace(text, " ").replace(/\s+/g, " ").trim()) => ({ text, rest, ...(ok ? {} : { bad: `"${text}" doesn't match the numbers` }) });
+  // "96 said yes, which is 64%": where the two stand in one sentence and a third number is what 96 is out of, 64% is what it comes to.
+  const beside = (q: Said) => m.said.find((p) => p !== q && p.unit === "%" && p.where.some((w) => q.where.includes(w)) && m.said.some((n) => !n.unit && n.value > q.value && Math.abs((100 * q.value) / n.value - p.value) < 0.6))?.value;
+  const share = (q: Said) => (q.of ? (100 * q.value) / q.of : q.unit === "%" ? q.value : beside(q)), out = (text: string, ok: boolean, rest = s.replace(text, " ").replace(/\s+/g, " ").trim()) => ({ text, rest, ...(ok ? {} : { bad: `"${text}" doesn't match the numbers` }) });
+  // Which side of the change a number stands on, "34 minutes before we changed it and 19 after".
+  const side = (q?: Said) => { for (const w of q?.where ?? []) { const c = w.text.split(/,|;|\band\b|\bfrom\b|\bto\b/i).find((c) => c.includes(q!.text)), was = !!c && /\b(?:before|beforehand|at first|originally)\b/i.test(c), now = !!c && /\b(?:after|afterwards|since|now)\b/i.test(c); if (was !== now) return was ? 0 : 1; } return undefined; };
   // "Nearly three in four": the share itself.
   const po = /\b(one|two|three|four|five|six|seven|eight|nine)(?: [a-z]+)?(?: out of| in| of)(?: every)? (two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(s), shares = drawn.map(share);
   if (po && shares.every((q) => q !== undefined)) { const p = (100 * MANY[po[1]!.toLowerCase()]!) / MANY[po[2]!.toLowerCase()]!, l = lean(s.slice(0, po.index)), k = drawn.length > 1 ? aboutWhich(m, drawn, names, s) : 0, fit = (v: number) => (l < 0 ? v < p + 0.5 && v > p - 6 : l > 0 ? v > p - 0.5 && v < p + 10 : Math.abs(v - p) <= 4); if (p <= 100) return out(po[0], k >= 0 ? fit(shares[k]!) : shares.some((q) => fit(q!))); }
@@ -84,7 +126,25 @@ export function fewClaims(m: Settled, s: string, drawn: Said[], names: string[])
   const run = /\bfrom [£$€]?(\d[\d,]*(?:\.\d+)?)\S{0,4}(?: \w+)? to [£$€]?(\d[\d,]*(?:\.\d+)?)/i.exec(s);
   if (run) {
     const [a, b] = [run[1]!, run[2]!].map((q) => m.said.find((k) => k.value === Number(q.replace(/,/g, "")) && k.where.some((w) => !w.wary))), year = (q?: Said) => { for (const w of q?.where ?? []) { const i = w.text.indexOf(q!.text), ys = [...w.text.matchAll(/\b(?:19|20)\d\d\b/g)]; if (i < 0 || !ys.length) continue; const part = w.text.lastIndexOf(" and ", i), end = w.text.indexOf(" and ", i), own = ys.filter((y) => y.index > part && (end < 0 || y.index < end)); if ((own.length ? own : ys).length === 1) return Number((own.length ? own : ys)[0]![0]); } return undefined; }, p = year(a), q = year(b);
+    if (side(a) === 1 && side(b) === 0) return { text: run[0], rest: s, bad: `"${run[0]}", and it ran the other way` };
     if (p !== undefined && q !== undefined && p > q) return { text: run[0], rest: s, bad: `"${run[0]}", and it ran the other way` };
+  }
+  // "The bowline held most": the one named against all the others drawn, where they are in one unit.
+  const est = /\b(?:(most|highest|largest|biggest|greatest|longest|strongest|heaviest|loudest)|(least|lowest|fewest|smallest|shortest|weakest|lightest|quietest))\b(?!\s+of\b)/i.exec(s);
+  if (est && names.length === drawn.length && drawn.length > 1 && new Set(drawn.map((q) => q.unit)).size === 1 && new Set(names.map((n) => n.toLowerCase())).size === names.length) { const k = aboutWhich(m, drawn, names, s), all = drawn.map((q) => q.value); if (k >= 0) return out(est[0], all[k] === (est[1] ? Math.max(...all) : Math.min(...all))); }
+  // A before and an after: "waits nearly halved", "the new layout made waits longer".
+  if (drawn.length === 2 && !/\bthan\b|\b(?:not|never|no)\b|n['\u2019]t\b|\b(?:by|from) [\d£$€{]|\b(?:half|third|quarter)\b/i.test(s)) {
+    const when = drawn.map((q) => side(q)), i = when.indexOf(0), j = when.indexOf(1), a = drawn[i]?.value, b = drawn[j]?.value;
+    if (a !== undefined && b !== undefined && a > 0 && b > 0 && drawn[i]!.unit === drawn[j]!.unit) {
+      const hit = TIMES.flatMap(([re, w]) => { const h = re.exec(s); return h && /^(?:halv|doubl|trebl|tripl|quadrupl)/i.test(h[0]) ? [{ w, h }] : []; })[0]; if (hit) return out(hit.h[0], (b / a > 1) === hit.w > 1 && timesFit(s, hit.h.index, hit.w, b / a));
+      const ms = [...moves(s, drawn[i]!.unit), ...waysOf(s, kindOf(drawn[i]!.unit))], ways = new Set(ms.map((q) => q.way)); if (ways.size === 1 && a !== b && [...ways][0] !== Math.sign(b - a)) return { text: ms[0]!.word, rest: s, bad: `"${ms[0]!.word}", and it went from ${a} to ${b}` };
+    }
+  }
+  // Three or four things, two of them named: "the bowline held more than twice the reef knot".
+  if (drawn.length > 2 && names.length === drawn.length) {
+    const hit = TIMES.flatMap(([re, w]) => { const h = re.exec(s); return h ? [{ w, h }] : []; })[0]; if (!hit || /\b(?:doubl|trebl|tripl|halv|quadrupl)/i.test(hit.h[0])) return null;
+    const after = s.slice(hit.h.index + hit.h[0].length), a = aboutWhich(m, drawn, names, s.slice(0, hit.h.index)), b = aboutWhich(m, drawn, names, after); if (a < 0 || b < 0 || a === b || !(drawn[b]!.value > 0) || drawn[a]!.unit !== drawn[b]!.unit) return null;
+    const x = drawn[a]!.value / drawn[b]!.value; return out(hit.h[0], x > 1 === hit.w > 1 && timesFit(s, hit.h.index, hit.w, x));
   }
   if (drawn.length !== 2 || !names.length) return null;
   const v = drawn.map((q) => share(q) ?? q.value), unit = drawn[0]!.unit, on = (q: string) => aboutWhich(m, drawn, names, q); if (!(v[0]! > 0 && v[1]! > 0)) return null;

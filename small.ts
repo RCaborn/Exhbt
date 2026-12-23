@@ -47,6 +47,7 @@ export function runCol(t: Table): Col | undefined {
 /** What each row is called by, for a fact about one row. */
 export const rowKey = (t: Table) => (isSmall(t) ? nameCol(t) ?? runCol(t) : undefined);
 
+const FOLK = /^(?:ppts?|pp|pps|participants?|subjects?|subj|respondents?|persons?|people|students?|pupils?|children|child|patients?|volunteers?|players?|speakers?|users?|adults?|runners?|drivers?|riders?|singers?|swimmers?|testers?|households?|houses?|homes?|plants?|trees?|pots?|dogs?|cats?|birds?)(?: (?:id|no\.?|number|code))?$/i;
 type Asked = { form: string; x?: string; y: string[]; by?: string };
 export type SmallView = { small: Small; form: "marks" | "time" | "cloud"; x?: string; y: string[]; by?: string };
 /** How a small or a turned table is drawn when these columns are asked for, or null when its rows are drawn like any others. */
@@ -60,6 +61,9 @@ export function smallView(t: Table, v: Asked, pairs: { diff: string; a: string; 
   const own = [x, by].find((c) => c && !c.num && once(t, c)), L = own ?? nameCol(t), R = runCol(t), joined = pairs.find((p) => p.diff === v.y[0]);
   const ys = (joined ? [joined.b, joined.a] : v.y).map(col).filter((c): c is Col => !!c && numeric(c) && c !== x), file = (cs: Col[]) => cs.slice().sort((a, b) => t.cols.indexOf(a) - t.cols.indexOf(b)).map((c) => c.name);
   if (!ys.length) return null;
+  // People numbered 1 to 10 are ten people, and a line from one to the next says nothing.
+  const folk = R && R.type === "order" && !R.unit && !L && FOLK.test(plainName(R.name)) && ![x, by].some((c) => c && c !== R) ? R : undefined;
+  if (folk && n >= SMALL.min.pair) return ys.length > 1 && (ys[0]!.unit ?? "") === (ys[1]!.unit ?? "") ? { small: "pair", form: "marks", y: file(ys.slice(0, 2)), by: folk.name } : { small: "names", form: "marks", y: [ys[0]!.name], by: folk.name };
   const across = x?.num ? x : by?.num ? by : undefined, along = across && (across === R || across.type === "date" || across.type === "order") ? across : undefined;
   if (ys.length > 1 && (ys[0]!.unit ?? "") === (ys[1]!.unit ?? "") && !across) {
     if (L && n >= SMALL.min.pair) return { small: "pair", form: "marks", y: file(ys.slice(0, 2)), by: L.name };

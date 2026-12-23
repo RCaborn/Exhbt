@@ -40,11 +40,13 @@ export function across(m: Settled, s: string, at: At): string | true | null {
 }
 
 export const OVER = /\b(?:over|above|past|exceed\w*|beyond|broke|breaks?|breaking|(?:more|longer|higher|louder|heavier|hotter|dearer|greater|larger) than)\b/i;
-export const UNDER = /\b(?:under|below|within|inside|(?:less|shorter|lower|quieter|lighter|cooler|cheaper|smaller) than|short of|miss(?:es|ed|ing)?)\b/i, LINE = /\b(?:limit|target|threshold|goal|standard|pass mark|benchmark|minimum|maximum|guideline|line)s?\b/i, MEETS = /\b(?:pass(?:es|ed)?|me[e]?ts?|fail(?:s|ed)?|miss(?:es|ed)?|safe|healthy|clear(?:s|ed)?|reach(?:es|ed)?|hit)\b/i;
+export const UNDER = /\b(?:under|below|within|inside|(?:less|shorter|lower|quieter|lighter|cooler|cheaper|smaller) than|short of|miss(?:es|ed|ing)?)\b/i, LINE = /\b(?:limit|target|threshold|goal|standard|pass mark|benchmark|minimum|maximum|guideline|line|(?<=the )(?:brief|spec|specification))s?\b/i, MEETS = /\b(?:pass(?:es|ed)?|me[e]?ts?|fail(?:s|ed)?|miss(?:es|ed)?|safe|healthy|clear(?:s|ed)?|reach(?:es|ed)?|hit)\b/i;
 type Tally = { n: number; counts: number[]; names: string[] };
 /** How many of the things drawn do what the sentence says, one row a thing: went up or down from first to last, or stand over or under the line. */
-export function tally(m: Settled, s: string, at: At): Tally | null {
+export function tally(m: Settled, raw: string, at: At): Tally | null {
   if (!at) return null;
+  // "Broke below the brief" is a bolt giving way under the number, and not a limit broken.
+  const s = raw.replace(/\b(?:broke|breaks?|breaking)(?= (?:below|under|short|before|at)\b)/gi, "gave way");
   const { v, f } = at, t = tableOf(m, v.table)!, ys = v.y.map((n) => colOf(t, n)).filter((c): c is Col => !!c?.num); if (!ys.length || (!v.small && !t.turned)) return null;
   const thing = colOf(t, t.turned?.thing ?? v.by) ?? t.cols.find((c) => c.type === "label"), name = (i: number) => (thing?.levels ? thing.levels[thing.lv![i]!] : thing?.raw[i]) ?? "", y = ys[0]!, when = v.small === "run" ? colOf(t, v.x) : undefined;
   const got: { name: string; first?: number; last: number }[] = [];
