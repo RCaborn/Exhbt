@@ -1,12 +1,14 @@
 import { inflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { portfolioCard, projectCard } from "../lib/og/card";
-import { BRICOLAGE_600, INTER_400, INTER_600, SIGNS_400, SIGNS_600 } from "../lib/og/fonts";
+import { BRICOLAGE_600, BRICOLAGE_LETTERS_600, INTER_400, INTER_600, INTER_LETTERS_400, INTER_LETTERS_600, SIGNS_400, SIGNS_600 } from "../lib/og/fonts";
 
 /*
- * The signs in a shared link's picture (lib/og/card.tsx). The renderer looks for a sign none of its faces holds at
- * Google's font service, while it draws. That service refuses the ones people write most, and the picture goes out with an
- * empty box in it. So: no picture of a result may ask anybody for anything. No page is opened here.
+ * The signs and accented letters in a shared link's picture (lib/og/card.tsx). The renderer looks for a character none of
+ * its faces holds at Google's font service, while it draws. That service refuses the signs people write most, and the
+ * picture goes out with an empty box in it; a letter it does send is thin beside the bold ones in the same name, and that
+ * letter of the name has gone to Google. So: no picture of a result, or of a name in Latin letters, may ask anybody for
+ * anything. No page is opened here.
  */
 
 /** What a face holds: the characters in a WOFF file's cmap (formats 4 and 12). */
@@ -34,6 +36,10 @@ function holds(b64: string): Set<number> {
 
 const RESULTS = ["\u224840%", "\u226595%", "\u22645 ms", "\u00b16%", "\u221218%", "2.4\u03c3", "10\u207b\u00b3", "R\u00b2 0.91", "1.2 \u00b5m", "\u00bd day", "3 \u2192 7", "\u03c7\u00b2 11.4", "CO\u2082", "12\u202f000", "\u0394 0.3", "30\u00b0C"];
 
+// Polish, Vietnamese, Turkish, Romanian, Czech typed letter by letter, Welsh, Hausa, Akan, and Yoruba, whose dotted vowels have no
+// joined form with a tone on top.
+const NAMES = ["\u0141ukasz \u017b\u00f3\u0142kiewski", "Nguy\u1ec5n Th\u1ecb \u00c1nh", "\u015eeyma Ya\u011fmur \u0130nan", "\u0218tefan \u021bu\u021bu", "Zoe\u0308 Dvor\u030ca\u0301kova\u0301", "Si\u00e2n \u0174yn", "\u0181ala \u0199ofa", "K\u025b\u0301t\u025b \u0254\u0300d\u0254\u0301", "Ad\u00e9b\u00e1y\u1ecd\u0300 \u1ecc\u0300\u1e63un"];
+
 let asked: string[];
 const real = globalThis.fetch;
 test.beforeEach(() => {
@@ -58,13 +64,21 @@ test("a result with a sign in it is drawn from the site's own faces", async () =
   expect(asked).toEqual([]);
 });
 
+test("a name keeps to the site's own faces, whichever Latin letters it is written in", async () => {
+  for (const name of NAMES) {
+    expect(await size(portfolioCard({ name, headline: `${name}, economics graduate`, photo: null, host: "name.exhbt.co.uk" })), name).toBeGreaterThan(5_000);
+    expect(await size(projectCard({ name, photo: null, host: "name.exhbt.co.uk", title: `${name} on rents`, headline: null, skills: [name] })), name).toBeGreaterThan(5_000);
+    expect(asked, name).toEqual([]);
+  }
+});
+
 test("a letter from another alphabet is still looked for, so a name is never left out", async () => {
   await size(portfolioCard({ name: "\u738b\u4f1f", headline: null, photo: null, host: "wei.exhbt.co.uk" }));
   expect(asked.length).toBeGreaterThan(0);
 });
 
-test("the signs' own file holds no digit and no Latin letter: a word is drawn in the face that holds its first letter", () => {
-  for (const face of [SIGNS_400, SIGNS_600]) {
+test("the files of signs and accented letters hold no digit and no plain letter: a word is drawn in the face that holds its first one", () => {
+  for (const face of [SIGNS_400, SIGNS_600, INTER_LETTERS_400, INTER_LETTERS_600, BRICOLAGE_LETTERS_600]) {
     const has = holds(face);
     expect(has.size).toBeGreaterThan(100);
     expect([...has].filter((c) => c < 0x80)).toEqual([]);
