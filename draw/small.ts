@@ -85,8 +85,9 @@ function names(s: Scene, g: Graph) {
   // A thin stem from nothing says how much; where the scale is cut there is no nothing to start from, so a rule shows the row instead.
   const stem = (ks: number[], cls: string, layer: "marks" | "groups") => s.line(layer, ks.map((k) => `M${r1(zero ?? F.left)} ${r1(at[k]!)}H${r1(pts[k]![0] - (pts[k]![0] >= (zero ?? 0) ? rad : -rad))}`).join(""), cls);
   if (zero !== undefined) stem(rows.map((_, k) => k), "gx-hair gx-s-soft", "marks"); else s.line("ground", at.map((y) => `M${r1(F.left)} ${r1(y)}H${r1(F.right)}`).join(""), "gx-grid");
-  // The line stops for any number written across it.
-  const taken = s.words ? rows.map((i, j) => { const w = wid(i) - R(s) - 9, l = V[i]! < 0 ? pts[j]![0] - rad - 8 - w : pts[j]![0] + rad + 8, h = i === main ? big : s.tag; return { x: l - 4, y: at[j]! - h * 0.62, w: w + 8, h: h * 1.1 }; }) : [];
+  // A number that would lie across the limit is written just past it. The line stops for any that has no room to move.
+  const ups = [...levels, ...mids.map((q) => q.value)].map(x), from = (i: number, j: number) => { const w = wid(i) - R(s) - 9, neg = V[i]! < 0; return clearOf(neg ? pts[j]![0] - rad - 8 : pts[j]![0] + rad + 8, w, neg, ups, F.left, s.w); };
+  const taken = s.words ? rows.map((i, j) => { const w = wid(i) - R(s) - 9, l = V[i]! < 0 ? from(i, j) - w : from(i, j), h = i === main ? big : s.tag; return { x: l - 4, y: at[j]! - h * 0.62, w: w + 8, h: h * 1.1 }; }) : [];
   for (const v of [...levels, ...mids.map((q) => q.value)]) s.line("guides", upTo(x(v), F.top - 4, F.foot, taken), mids.length ? "gx-mean" : "gx-guide");
   if (line && s.words) { const px = x((levels.at(-1) ?? mids[0]?.value)!), w = s.m(line, s.tag, "r"); s.write("guides", [{ text: line }], Math.max(w / 2, Math.min(s.w - w / 2, px)), F.top - 6 - s.tag * 1.24, "middle"); }
   const k = idx(main);
@@ -96,8 +97,7 @@ function names(s: Scene, g: Graph) {
   s.marks("finding", "strong", pts.filter((_, j) => hot.has(rows[j]!)), rad * 1.12, { halo: true });
   if (s.words) rows.forEach((i, j) => {
     const [px, py] = pts[j]!, m = i === main, h = m ? big : s.tag, w: Line = { text: text(i), size: h, weight: m ? "f" : hot.has(i) ? "b" : "r" }, left = V[i]! < 0;
-    // A number that would sit on the line goes on the other side of its dot.
-    s.write(hot.has(i) ? "finding" : "marks", [w], left ? px - rad - 8 : px + rad + 8, py - h * 0.62, left ? "end" : "start", { halo: true });
+    s.write(hot.has(i) ? "finding" : "marks", [w], from(i, j), py - h * 0.62, left ? "end" : "start", { halo: true });
     s.room.hold({ x: Math.min(px, zero ?? px) - rad, y: py - rad, w: Math.abs(px - (zero ?? px)) + 2 * rad, h: 2 * rad }, "mark");
   });
   s.h = Math.max(s.h, F.foot + 4);
@@ -107,6 +107,11 @@ function names(s: Scene, g: Graph) {
 /** An upright line with a break wherever words lie across it. */
 function upTo(px: number, from: number, to: number, words: Box[]): string {
   let d = "", y = from; for (const b of words.filter((q) => px > q.x && px < q.x + q.w).sort((a, q) => a.y - q.y)) { if (b.y > y) d += `M${r1(px)} ${r1(y)}V${r1(b.y)}`; y = Math.max(y, b.y + b.h); } return y < to ? `${d}M${r1(px)} ${r1(y)}V${r1(to)}` : d;
+}
+/** Where a number beside its dot starts, or ends, so that no upright line runs through it: just past the line when it would. */
+function clearOf(at: number, w: number, end: boolean, lines: number[], from: number, to: number): number {
+  let a = at; for (const l of [...lines].sort((p, q) => (end ? q - p : p - q))) { const lo = end ? a - w : a, hi = end ? a : a + w; if (l > lo - 5 && l < hi + 5) a = end ? l - 7 : l + 7; }
+  return end ? (a - w < from ? at : a) : a + w > to ? at : a;
 }
 /** The note, near its row where there is clear space and otherwise under the graph. */
 function beside(s: Scene, g: Graph, to: Pt | undefined, box: Box) {
@@ -144,10 +149,17 @@ function pair(s: Scene, g: Graph) {
  
   s.marks("groups", "strong", P.filter((p) => !back(p.i)).map((p) => p.b), rad * 1.06, { halo: true });
   if (s.words) {
+    const ups = g.lines().map(x);
     // What each shade is, said once over the rows.
     let lx = 0; const ly = s.head + 2 + s.tag * 0.6; ([["soft", wa], ["strong", wb]] as const).forEach(([shade, t]) => { s.marks("groups", shade, [[lx + rad, ly]], rad); const b = s.write("groups", [{ text: t, weight: "b" }], lx + 2 * rad + 7, ly - s.tag * 0.62); lx = b.x + b.w + 20; });
     P.forEach((p) => {
-      const right = p.b[0] >= p.a[0], hot = p.i === one, put = (at2: Pt, t: string, away: boolean, strong: boolean) => s.write(strong && hot ? "finding" : "marks", [{ text: t, size: strong && hot ? big : s.tag, weight: strong && hot ? "f" : "r", ...(back(p.i) ? { tone: "muted" as const } : {}) }], away ? at2[0] + rad + 7 : at2[0] - rad - 7, at2[1] - (strong && hot ? big : s.tag) * 0.62, away ? "start" : "end", { halo: true });
+      const right = p.b[0] >= p.a[0], hot = p.i === one, put = (at2: Pt, t: string, away: boolean, strong: boolean) => {
+        const h0 = strong && hot ? big : s.tag, w0 = strong && hot ? "f" as const : "r" as const, l = away ? at2[0] + rad + 7 : at2[0] - rad - 7, wd = s.m(t, h0, w0), over = ups.find((u) => u > (away ? l : l - wd) - 5 && u < (away ? l + wd : l) + 5), tone = back(p.i) ? { tone: "muted" as const } : {}, layer = strong && hot ? "finding" as const : "marks" as const;
+        if (over === undefined) return void s.write(layer, [{ text: t, size: h0, weight: w0, ...tone }], l, at2[1] - h0 * 0.62, away ? "start" : "end", { halo: true });
+        // Beside its dot the number would lie across the limit, so it stands over the dot, on the dot's own side of the line.
+        const w = strong && hot ? "b" as const : "r" as const, wide = s.m(t, s.tag, w), mid = at2[0] - wide / 2, x0 = at2[0] >= over ? Math.max(mid, over + 6) : Math.min(mid, over - 6 - wide);
+        s.write(layer, [{ text: t, size: s.tag, weight: w, ...tone }], Math.max(0, Math.min(s.w - wide, x0)), at2[1] - rad - 3 - s.tag * 1.16, "start", { halo: true });
+      };
       put(p.a, ta(p.i), !right, false); put(p.b, tb(p.i), right, true); s.room.hold({ x: Math.min(p.a[0], p.b[0]) - rad, y: p.a[1] - rad, w: Math.abs(p.a[0] - p.b[0]) + 2 * rad, h: 2 * rad }, "mark");
     });
   }
@@ -185,11 +197,13 @@ function run(s: Scene, g: Graph) {
   const high = s.tall ? s.tall - top - (s.words ? 52 : 6) : many ? (s.phone ? 260 : 320) : s.phone ? 210 : 250, foot = top + high, x = scale(xs[0]!, xs.at(-1)!, left + (s.phone ? 12 : 22), right - (s.phone ? 12 : 22)), y = scale(lo, hi, foot, top);
   if (printed) { s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis"); if (s.words && titled.length) s.write("ground", titled.map((text) => ({ text, size: z, tone: "muted" as const })), 0, 0); }
   else { leftAxis(s, y, yt, left, right, measure, 0, { grid: true }); frame(s, left, top, right, foot); }
+  // Where a value is below nothing, nothing itself is the line to read from.
+  if (lo < 0 && hi > 0) s.line("ground", `M${r1(left)} ${r1(y(0))}H${r1(right)}`, "gx-axis");
   if (cut) s.said.push(`${measure && !/^value$/i.test(short(g.name(r.y[0]!))) ? cap(short(g.name(r.y[0]!))) : "The scale"} starts at ${unit(number(lo, lo % 1 ? 1 : 0), y0.unit)}`);
   // Each point's own place is ticked while there is room for all of them.
   const said = xs.map((v) => ({ v, text: show ? date(v, show) : xc.levels ? xc.levels[xc.at ? xc.at.indexOf(v) : v]! : asYears(xc, xs) ? String(v) : number(v, xc.dp ?? 0) })), plainEnd = said.every((t) => /^\S+ \d+$/.test(t.text) && t.text.split(" ")[0] === said[0]!.text.split(" ")[0]), tag = plainEnd ? said.map((t) => ({ ...t, text: t.text.split(" ")[1]! })) : said;
   const fits = (t: { v: number; text: string }[]) => t.every((q, i) => !i || x(q.v) - x(t[i - 1]!.v) > (s.m(q.text, z, "r") + s.m(t[i - 1]!.text, z, "r")) / 2 + 8), every = [1, 2, 3, 4, 6].map((n) => tag.filter((_, i) => (tag.length - 1 - i) % n === 0)).find(fits), xt = every && (xs.length <= 13) ? every : show ? dateTicks(xs[0]!, xs.at(-1)!, s.phone ? 4 : 8, show) : ticks(xs[0]!, xs.at(-1)!, s.phone ? 4 : 8, xc.type === "order").map((t) => (asYears(xc, xs) ? { ...t, text: String(t.v) } : t));
-  const end = footAxis(s, x, xt, foot, left, right, plainEnd ? said[0]!.text.split(" ")[0]! : show || (xs.every((v) => v > 1400 && v < 2100) && /^year$/i.test(short(g.name(r.x!)))) || (xc.levels && !/^\d/.test(said[0]!.text)) ? "" : g.title(r.x!), { gap: 4 });
+  const end = footAxis(s, x, xt, foot, left, right, plainEnd ? said[0]!.text.split(" ")[0]! : show || (xs.every((v) => v > 1400 && v < 2100) && /^year$/i.test(short(g.name(r.x!)))) || (xc.levels && !/^[\d.]+$/.test(said[0]!.text)) ? "" : g.title(r.x!), { gap: 4 });
   const box = { x: left + 2, y: titled.length * z * 1.24 + 4, w: right - left - 2, h: foot - titled.length * z * 1.24 - 8 }, rad = R(s) * (many ? (lines.length > 4 ? 0.62 : 0.74) : 0.96), pts = lines.flatMap((l) => l.at.map((q) => ({ ...q, k: l.k, p: [x(q.x), y(q.v)] as Pt }))), of = (k: number) => pts.filter((q) => q.k === k);
   const shade = (k: number): "strong" | "soft" | "quiet" => (!many ? "soft" : k === lead ? "strong" : k === second ? "soft" : overall || lead >= 0 ? "quiet" : "soft");
   for (const v of levels.filter((q) => q >= lo && q <= hi)) { const d = seg([left, y(v)], [right, y(v)]); s.line("guides", path(d as Pt[]), "gx-guide"); }
@@ -233,7 +247,7 @@ function run(s: Scene, g: Graph) {
   s.h = Math.max(s.h, end + 2);
   const n = g.note(); if (n && (n.text || n.chance)) { const to = H.at(-1)?.p ?? (overall ? mids.at(-1) : undefined) ?? pts.at(-1)!.p, max = s.phone ? 150 : 220; s.callout("finding", [s.noteLines(n, max), s.noteLines(n, max * 1.5), s.noteLines(n, max * 0.7)], { x: to[0], y: to[1], r: rad * 1.3 + 2 }, { ...box, y: top - s.head + 2, h: foot - top + s.head - 6 }, { must: true, far: 330, near: 8, pad: 8 }); }
   hits();
-  function hits() { s.hits = { x: pts.map((q) => q.p[0]), y: pts.map((q) => q.p[1]), shade: pts.map((q) => (spot.has(q.i) ? "strong" : shade(q.k))), steps: order(pts.map((_, j) => j), H.map((q) => pts.indexOf(q)), pts.map((q) => q.p[0]), pts.map((q) => -q.p[1])), read: (j) => { const q = pts[j]!, l = lines.find((v) => v.k === q.k)!, when = said.find((t) => t.v === q.x)!.text; return { title: text(q, q.k), rows: [{ ...(many ? { shade: shade(q.k) as Shade } : {}), text: [l.name, xc.type === "date" || (xc.levels && !/^\d/.test(when)) ? when : `${short(g.name(r.x!))} ${cell(xc, q.i)}`].filter(Boolean).join(", ") }] }; } }; }
+  function hits() { s.hits = { x: pts.map((q) => q.p[0]), y: pts.map((q) => q.p[1]), shade: pts.map((q) => (spot.has(q.i) ? "strong" : shade(q.k))), steps: order(pts.map((_, j) => j), H.map((q) => pts.indexOf(q)), pts.map((q) => q.p[0]), pts.map((q) => -q.p[1])), read: (j) => { const q = pts[j]!, l = lines.find((v) => v.k === q.k)!, when = said.find((t) => t.v === q.x)!.text; return { title: text(q, q.k), rows: [{ ...(many ? { shade: shade(q.k) as Shade } : {}), text: [l.name, xc.type === "date" || (xc.levels && !/^[\d.]+$/.test(when)) ? when : `${short(g.name(r.x!))} ${cell(xc, q.i)}`].filter(Boolean).join(", ") }] }; } }; }
 }
 /** The points a fact is about: the rows it names, or the one that holds its value. */
 function one(at: { i: number; v: number }[], hot: Set<number>, f: Fact | undefined, g: Graph): number[] {
