@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { projectDress } from "@/components/exhbt/project-dress";
 import { ProjectView } from "@/components/portfolio/ProjectView";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { formatOf } from "@/lib/exhbt/formats";
-import { DEFAULT_THEME, themeById } from "@/lib/portfolio-themes";
+import { themeById } from "@/lib/every-theme";
+import { DEFAULT_THEME } from "@/lib/portfolio-themes";
 import { isSupabaseConfigured } from "@/lib/store";
 import { full, imageUrlsOf, isSample, SAMPLES, standIn } from "./stand-in";
 
@@ -36,7 +38,8 @@ export default async function EditSlots({ searchParams }: { searchParams: Promis
   const theme = (typeof q.look === "string" && themeById(q.look)) || DEFAULT_THEME;
   const imageUrls = imageUrlsOf(doc);
   const evidenceUrl = doc.evidence?.kind === "link" ? doc.evidence.href : doc.evidence ? "https://example.com/the-work.pdf" : null;
-  const edit = read ? undefined : standIn(doc, { Sub: "h2", imageUrls, format: formatOf(doc) }, evidenceUrl);
+  const dress = projectDress(theme);
+  const edit = read ? undefined : standIn(doc, { Sub: "h2", imageUrls, format: formatOf(doc), chart: dress?.chart }, evidenceUrl);
 
   return (
     <div {...lookAttrs(theme)} style={themeStyle(theme)} data-edit-slots={read ? "read" : "edit"} data-sample={name} className="min-h-svh bg-[var(--pf-ground)] text-[color:var(--pf-ink)]">
@@ -48,6 +51,7 @@ export default async function EditSlots({ searchParams }: { searchParams: Promis
           evidenceUrl={evidenceUrl}
           checkedOn="15 January 2026"
           edit={edit}
+          dress={dress}
         />
       </main>
     </div>

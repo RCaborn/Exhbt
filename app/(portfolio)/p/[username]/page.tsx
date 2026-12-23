@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
+import { HomePage } from "@/components/portfolio/themes/pages";
 import { personFrom } from "@/components/portfolio/PortfolioPage";
 import { Button } from "@/components/ui/Button";
 import { getCurrentUser } from "@/lib/auth";
@@ -13,7 +13,7 @@ import { personLd, portfolioCanonical } from "@/lib/seo";
 import { MARKETING_HOST, parseHost } from "@/lib/hosts";
 import { loadPortfolio } from "@/lib/portfolio";
 import { EXTRA_SECTIONS, sectionsOf } from "@/lib/portfolio-layout";
-import { themeFor } from "@/lib/portfolio-themes";
+import { themeFor } from "@/lib/every-theme";
 import { getStore } from "@/lib/store";
 
 type Params = { params: Promise<{ username: string }> };
@@ -71,7 +71,7 @@ export default async function PortfolioGlance({ params }: Params) {
   return (
     <main id="main">
       <JsonLd data={personLd({ name: p.displayName, username: p.profile.username, headline: p.profile.headline, linkedin: p.profile.linkedin, github: p.profile.github })} />
-      <PortfolioHome
+      <HomePage
         person={personFrom(p.profile, p.displayName, p.photoUrl, p.layout)}
         theme={p.theme}
         projects={p.projects}
@@ -117,7 +117,7 @@ async function OwnerPreview({ userId, allHidden }: { userId: string; base: strin
           </Button>
         </div>
       </div>
-      <PortfolioHome
+      <HomePage
         person={personFrom(profile, name, photoUrl, profile.layout)}
         theme={themeFor(profile, plan)}
         projects={[]}

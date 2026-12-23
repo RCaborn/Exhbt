@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { ENTITLEMENTS, planFeatures, type Plan } from "../lib/entitlements";
 import { canUseTheme, NOT_A_LOOK } from "../lib/plan-rules";
-import { contrastPairs, contrastRatio, DEFAULT_THEME, mix, NEW_THEMES, planForTheme, PORTFOLIO_THEMES, redressed, themeAllowance, themeAllowedOn, themeById, themeFor, THEMES_IN, type PortfolioTheme, type ThemeSet } from "../lib/portfolio-themes";
+import { NEW_THEMES, themeAllowance, themeById, themeFor, THEMES_IN } from "../lib/every-theme";
+import { contrastPairs, contrastRatio, DEFAULT_THEME, mix, planForTheme, PORTFOLIO_THEMES, redressed, themeAllowedOn, type PortfolioTheme, type ThemeSet } from "../lib/portfolio-themes";
+import { putOnNew } from "../lib/start-page";
 import { isNewAccount, setsOffered, THEMES_FROM, themesNow } from "../lib/themes-switch";
 import { themeVarNames } from "../lib/theme-vars";
 import { asCode, newThemes, OUT, PAINTS, read } from "../scripts/new-themes";
@@ -111,6 +113,35 @@ test.describe("The switch", () => {
     expect(setsOffered({ on: true, from: "2027-01-31" }, made)).toEqual(["new"]);
     expect(setsOffered({ on: true, from: "2027-01-31" }, "2026-12-01T00:00:00.000Z")).toEqual(["new", "earlier"]);
     expect(setsOffered({ on: true, from: "" }, made)).toEqual(["new", "earlier"]);
+  });
+
+  test("a new account's page is put on the new Exhbt, and nothing the store does can stop the project being made", async () => {
+    const on = { on: true, from: "2027-01-31" };
+    const profile = (themeId: string | null = null) => async () => ({ createdAt: "2027-02-01T00:00:00.000Z", themeId });
+    const wrote: string[] = [];
+    const store = { getOwnPortfolioProfile: profile(), listExhbts: async () => [] as unknown[], updatePortfolioProfile: async (_: string, p: { themeId: string }) => void wrote.push(p.themeId) };
+    await putOnNew(store, "u", on);
+    expect(wrote).toEqual(["exhbt2"]);
+    // Nothing to start: the switch off, an account from before, a look already picked, a project already made.
+    await putOnNew(store, "u", { ...on, on: false });
+    await putOnNew(store, "u", { on: true, from: "2028-01-01" });
+    await putOnNew({ ...store, getOwnPortfolioProfile: profile("mono") }, "u", on);
+    await putOnNew({ ...store, listExhbts: async () => [{}] }, "u", on);
+    expect(wrote).toEqual(["exhbt2"]);
+    // Each thing it asks of the store failing in turn: it says so in the log and comes back, so the caller goes on.
+    const fails = async () => {
+      throw new Error("the store is down");
+    };
+    const said: unknown[] = [];
+    const log = console.error;
+    console.error = (...a: unknown[]) => void said.push(a.join(" "));
+    try {
+      for (const broken of [{ updatePortfolioProfile: fails }, { getOwnPortfolioProfile: fails }, { listExhbts: fails }]) await putOnNew({ ...store, ...broken }, "u", on);
+    } finally {
+      console.error = log;
+    }
+    expect(said).toHaveLength(3);
+    expect(said[0]).toContain("the store is down");
   });
 
   test("off, no plan can choose a new theme; on, the plan decides, and a new account can't choose an earlier look", () => {

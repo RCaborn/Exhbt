@@ -28,6 +28,10 @@ Each has one colour. Three share a name with an earlier look, so their ids end i
 
 Off, everything is as it was, and the server refuses to save a new theme. A page that has one stored still draws it, so switching off never breaks a page. On, the plan list drops "in every colour", because the new themes come in one each.
 
+With the switch off, someone who already has a new theme can still pick an earlier look. The Look menu says beforehand that they can't come back to theirs, and Undo doesn't offer it, so their next save is never refused.
+
+`/universities` prints that plan list, so it is now drawn on each visit instead of when the site is built. That is a cost of a switch that works without a release, and it goes when the switch does.
+
 In development, `/dev/themes?set=on` turns it on for one browser, and `&from=2020-01-01` makes every account a new one.
 
 ## The rule of 0034 this changes
@@ -46,9 +50,43 @@ One mark is let off, by name. The many in Exhbt's graphs are the brand's `#3dcc9
 
 A theme sets more than an earlier look does: its marks, lines, axes, notes, glass, focus ring, tiles and sizes of type. `lib/theme-vars.ts` names each one and says what it is for. `components/portfolio/graph-vars.ts` hands them to the graph engine under the engine's own names.
 
+## Choosing one
+
+- With the switch on, the editor's Look menu, the step builder and Home's picture offer the eight as small pictures of their own marks (`components/portfolio/ThemeSwatch.tsx`).
+- A press puts a theme on the page for its owner alone. Nothing is saved until they press "Use Plate", and Undo puts the old one back. That goes for an earlier look too, so both groups work one way. With the switch off, a press on a look saves it at once, as before.
+- A theme from a higher plan can be tried. It names its plan and has no "Use".
+- `/lab/design/themes` has the eight on a home page, a project and a job link, along a glass dock. A press moves everything from its old place to its new one in 0.68 seconds, and what is being read stays put. With reduced motion it changes at once.
+
+## The small things that wear a theme
+
+A job link's page is laid out from the home page's tiles (`components/portfolio/themes/ThemedJob.tsx`). The link card is drawn in the theme's colours, face and ring (`lib/og/themed-card.tsx`), and its faces load only for that. The tab icon is the round picture, small (`lib/tab-icon.ts`). An earlier look keeps the page, card and icon it had.
+
+## A person's home page
+
+`PortfolioHome` hands over to `components/portfolio/themes/ThemedHome.tsx` when a theme has `parts`, with the same props and the same editor's slots. The public page, the editor and the step builder all draw it, and the earlier looks keep the code they had. It has no hooks, so on a visitor's page it runs on the server and sends no script. Its stylesheet goes on the page only when the theme is new.
+
+- **The tiles.** `lib/portfolio-tiles.ts` decides where every project goes: columns, rows, which side the words are on and the room for the graph. It reads the theme's own data, and a row the last tiles don't fill is shared between them. When people can shape their own tiles, what they chose goes in as `chosen` and nothing else changes.
+- **The name.** `lib/name-fit.ts` sizes it before the page is sent, from the widths of the heading face's letters (`lib/name-widths.ts`), so it keeps its size and its lines once the face has loaded. A word too long for a line is broken between two syllables, and a very long name takes three lines, so on a phone it is never under 22px. Gallery keeps every word whole, so a single word of 35 letters prints at 18px or more there. Gallery tries every way of breaking a name into one, two or three lines and keeps the one that prints largest. Run `scripts/name-widths.mjs` again if a heading face changes.
+- **The number.** Drawing, Ledger and Logbook print a project's number apart from its title, and Gallery does when the title has none. `lib/figures.ts` finds it in the person's own summary, or takes the change their graph already prints, or the value of the bar they picked out. With none of these, no number shows, and a graph shown as an index gives none. The other four themes pick the number out where the summary says it.
+- **While editing,** the best piece has a row to itself, so it can be picked up. In Exhbt, Drawing and Logbook a visitor sees it share a row.
+
+## A project's own page
+
+The page keeps its parts and their order. A new theme adds a stylesheet (`components/exhbt/project-sheet.ts`) and draws the graphs in its own marks and axis (`components/charts/themed/`). Both reach the page through one optional `dress` on `ProjectView`. An earlier look passes none, so its markup and its graphs are the ones it had.
+
+Three things differ from decision 0022, in the new themes only, because the drawings Rory chose have them:
+
+- The project's number leads, in the theme's own dress, with the person's summary beside it. 0022 took the headline figure off the page. This one is found the way the home page finds it, and a project without one opens as before. Paper leaves it out, so that a full project keeps to one sheet.
+- What was found and its graph sit one above the other, so the graph has the whole column.
+- On a phone the page opens with the project. The person, the source and the skills come after the work.
+
+On paper every theme prints dark on white. A line that a shadow draws on screen is a border on paper, because a PDF drops or clips the shadow. A full project prints on one sheet of A4 in all eight, which `e2e/themes-project-pages.spec.ts` checks. A home page prints its projects two to a row after the first (`components/portfolio/themes/home-paper.ts`), and Ledger keeps one to a row. Eight projects take three sheets, or four in Gallery.
+
+When the graph engine arrives it reads the names in `components/portfolio/graph-vars.ts`, and the drawings in `components/charts/themed/` can go. Until then these graphs are plainer than the ones in the drawings Rory chose, which have thousands of marks. `/lab/design/themes` says so.
+
 ## What a page downloads
 
-Two faces are new to the site, Instrument Serif and Mona Sans, and Plate has a true italic of Newsreader (`components/portfolio/fonts/`, with its licence). A browser fetches a face only when words on the page use it. On 23 Dec 2026 the home page and a project page fetched, in fonts:
+Two faces are new to the site, Instrument Serif and Mona Sans, and Plate has a true italic of Newsreader (`components/portfolio/fonts/`, with its licence). A browser fetches a face only when words on the page use it. On 23 Dec 2026 the home page fetched, in fonts:
 
 | Theme | Fonts, in KB |
 |---|---|
@@ -58,11 +96,15 @@ Two faces are new to the site, Instrument Serif and Mona Sans, and Plate has a t
 | Ledger | 165 |
 | Logbook | 206 |
 | Gallery | 223 |
-| Drawing | 247 |
-| Plate | 257 |
+| Drawing | 288 |
+| Plate | 321 |
 
-That was before the new tops and the graphs' notes were drawn. Plate's italic is another 65 when a page uses it, so measure again when they are. For comparison, the earlier Classic professional fetches 281. The eight earlier looks fetch the same faces as before, and a visitor's page carries none of the new themes' data in its script. Every page's stylesheet names the new faces, which adds under half a kilobyte once compressed.
+Plate's figure has its italic in it, and Drawing's has the code face of its labels. For comparison, the earlier Classic professional fetches 281. The eight earlier looks fetch the same faces as before, and a visitor's page carries none of the new themes' data in its script. A home page in a new theme has its stylesheet written into it, 9 to 13 KB, or about 3 KB compressed. Every page's stylesheet names the new faces, which adds under half a kilobyte once compressed.
+
+The themes' data and their layouts stay out of what everyone downloads. The server hands the browser the themes a person may use (`lib/every-theme.ts` is for the server alone), and the layouts load when a page wears a new theme (`components/portfolio/themes/pages-lazy.tsx`). With the switch off the editor's own code is 3.7 KB larger than before, compressed, the step builder's 3.4 KB and Home's picture 2.3 KB. `e2e/themes-weight.spec.ts` fails if any of the eight gets in.
+
+Two things to know. A name in a script the heading face doesn't have, such as Arabic or Chinese, is in the phone's or computer's own face. And a page moves a little as its faces arrive. Google scores that movement and asks for under 0.1. Ledger, Field and Gallery score about 0.06, and Classic professional 0.017.
 
 ## Not done here
 
-The new tops, the project page's parts, the pickers and the lab page are separate work on this branch. The database's default and the pictures of looks on the public site have not changed.
+The database's default and the pictures of looks on the public site have not changed.

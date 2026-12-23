@@ -40,9 +40,7 @@ export function SaveStatus(): ReactNode {
       : status.kind === "error"
         ? `Not saved. ${status.message}`
         : status.kind === "saved"
-          ? live
-            ? "Saved · live"
-            : "Saved"
+          ? (status.note ?? (live ? "Saved · live" : "Saved"))
           : "Saving…";
 
   const [said, setSaid] = useState({ text: "", n: 0 });

@@ -5,7 +5,7 @@ import { LAB_SCREENS, LEVEL_NOTE, LEVELS } from "@/components/lab/lab";
 import { labGate, readLab } from "@/components/lab/server";
 
 /**
- * The lab's index: what the lab is, in three sentences, and its four screens. The level list is
+ * The lab's index: what the lab is, in three sentences, and its screens. The level list is
  * drawn on the server from the level cookie (readLab), so it marks the one the bar is set to.
  */
 export default async function LabIndex() {

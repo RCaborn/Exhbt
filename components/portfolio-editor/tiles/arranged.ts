@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { lookOf } from "../home-props";
-import { usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
+import { useShownLook } from "../home";
+import { usePortfolioData, usePortfolioState } from "../runtime";
 import { arrangedOf, type Arranged } from "./order";
 
 /*
@@ -25,7 +25,5 @@ export function useArranged(): Arranged {
 
 /** How the look draws the work: "cards", or rows ("list", "index"). */
 export function useWorkTreatment(): "cards" | "list" | "index" {
-  const themeId = usePortfolioState((s) => s.arrangement.themeId);
-  const previewing = usePortfolioUi((u) => u.previewing);
-  return lookOf(themeId, previewing).treatment.work;
+  return useShownLook().treatment.work;
 }

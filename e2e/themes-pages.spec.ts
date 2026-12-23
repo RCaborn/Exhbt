@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { FONTS, NEW_THEMES, themeById, type FontKey, type PortfolioTheme } from "../lib/portfolio-themes";
+import { NEW_THEMES, themeById } from "../lib/every-theme";
+import { FONTS, type FontKey, type PortfolioTheme } from "../lib/portfolio-themes";
 import { NOT_A_LOOK } from "../lib/plan-rules";
 import { startBlank } from "./add-exhbt";
 
@@ -31,7 +32,11 @@ async function askFor(page: Page, theme: string) {
     const body = route.request().postData() ?? "";
     return route.request().headers()["next-action"] && body.includes(`"themeId":"${press}"`) ? route.continue({ postData: body.replace(`"themeId":"${press}"`, `"themeId":"${theme}"`) }) : route.fallback();
   });
+  // With the new themes on, the earlier looks are under their own heading, and a press only tries one: "Use" is what saves.
+  const tries = await page.locator("[data-themes-step]").count();
+  if (tries && !(await page.locator(`[data-theme-option="${press}"]`).isVisible())) await page.getByText("Earlier looks").click();
   await page.locator(`[data-theme-option="${press}"]`).click();
+  if (tries) await page.getByRole("button", { name: new RegExp(`^Use ${themeById(press)!.name}$`) }).click();
 }
 
 test.describe("The switch, in the app", () => {

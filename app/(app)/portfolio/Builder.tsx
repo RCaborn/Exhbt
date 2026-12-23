@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -7,7 +8,7 @@ import type { AimLoaded } from "@/lib/aim";
 import type { Plan } from "@/lib/entitlements";
 import { SECTION_NAMES } from "@/lib/portfolio-layout";
 import { profileProblems, type ProfileDraft } from "@/lib/portfolio-profile";
-import { DEFAULT_THEME, isStartingLook, themeById, type ThemeSet } from "@/lib/portfolio-themes";
+import { DEFAULT_THEME, isStartingLook, themeAmong, type PortfolioTheme, type ThemeSet } from "@/lib/portfolio-themes";
 import { useHydrated } from "@/lib/use-hydrated";
 import { saveBuilderAction } from "./actions";
 import { personOf, problemOf } from "./builder-state";
@@ -20,11 +21,20 @@ import { isStep, STEPS, type BuilderPlan, type BuilderProject, type BuilderState
 import { useBuilder } from "./useBuilder";
 import { Tick } from "@/components/ui/Tick";
 
+/** The step with the new themes comes down only where they are offered (decision 0047). */
+const StepTheme = dynamic(() => import("./StepTheme").then((m) => m.StepTheme));
+
 /** The step builder's Undo, which takes the focus when the thing that had it is removed (parkFocus). */
 const UNDO_ID = "builder-undo";
 
-/** What Undo puts back, but for the job or industry they want: it is typed, so it is not a change to undo. */
-const keepAim = (back: BuilderState, now: BuilderState): BuilderState => ({ ...back, arrangement: { ...back.arrangement, aim: now.arrangement.aim } });
+/**
+ * What Undo puts back, but for the job or industry they want: it is typed, so it is not a change to undo. And a look
+ * they are no longer offered stays as it is now, since the server would not take it back.
+ */
+const putBack = (offered: (themeId: string) => boolean) => (back: BuilderState, now: BuilderState): BuilderState => ({
+  ...back,
+  arrangement: { ...back.arrangement, aim: now.arrangement.aim, themeId: offered(back.arrangement.themeId) ? back.arrangement.themeId : now.arrangement.themeId },
+});
 
 /**
  * Build your portfolio (decision 0016): one guided flow, You, Your look, Your projects and Publish,
@@ -59,6 +69,8 @@ export type BuilderProps = {
   addressBlocked: { reason: string; upgradeTo?: Plan } | null;
   /** The sets of looks to list, in order (THEMES_IN). With two, the second goes under a heading: "Earlier looks". */
   lookSets: readonly ThemeSet[];
+  /** The new themes this page may draw (load.ts): all of them where they are offered, else the one their page is on. */
+  newThemes: readonly PortfolioTheme[];
   /** By look: the ones their plan doesn't have. */
   locks: Record<string, ThemeLock>;
   savedButLocked: string | null;
@@ -68,12 +80,15 @@ export type BuilderProps = {
 type Known = { aim: AimLoaded };
 
 export function Builder(props: BuilderProps & Known) {
-  const { initial, projects, drafts, photoUrl, username, plan, addressBlocked, locks, savedButLocked, viewHref } = props;
+  const { initial, projects, drafts, photoUrl, username, plan, addressBlocked, lookSets, newThemes: given, locks, savedButLocked, viewHref } = props;
   const ready = useHydrated();
-  const { state, status, change, undo, undoable, retry } = useBuilder<BuilderState>(initial, saveBuilderAction, problemOf, keepAim);
+  const offered = (themeId: string) => lookSets.includes(themeAmong(given, themeId)?.set ?? "earlier");
+  const { state, status, change, undo, undoable, retry } = useBuilder<BuilderState>(initial, saveBuilderAction, problemOf, putBack(offered));
   const [step, setStep] = useState<Step>(props.step);
   const [visited, setVisited] = useState<Set<Step>>(() => new Set([props.step]));
-  const [lockedPick, setLockedPick] = useState<string | null>(null);
+  // A look on the preview and not saved: one the plan doesn't have, and with the new themes on, any they are trying.
+  const [trying, setTrying] = useState<string | null>(null);
+  const newThemes = lookSets.includes("new");
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
@@ -103,7 +118,8 @@ export function Builder(props: BuilderProps & Known) {
 
   const index = STEPS.findIndex((s) => s.id === step);
   const a = state.arrangement;
-  const theme = themeById(lockedPick ?? a.themeId) ?? DEFAULT_THEME;
+  // One they were only trying stays on its own step, so the preview on the others is the page as it is saved.
+  const theme = themeAmong(given, (newThemes && step !== "look" ? null : trying) ?? a.themeId) ?? DEFAULT_THEME;
   const person = personOf(state.profile, username, photoUrl, a.header.linkedin);
   const listed = new Set(projects.map((p) => p.id));
   const counts = {
@@ -126,18 +142,19 @@ export function Builder(props: BuilderProps & Known) {
       return next === s.arrangement ? s : { ...s, arrangement: next };
     }, undoLabel);
   const pickLook = (id: string) => {
-    const look = themeById(id);
+    const look = themeAmong(given, id);
     if (!look) return;
     // A look the plan doesn't have previews, but isn't saved (the colourways come with their look).
-    if (locks[look.look]) return setLockedPick(look.id);
-    setLockedPick(null);
-    changeArrangement((x) => ({ ...x, themeId: look.id }), `Changed the look to ${look.variant ? `${look.name}, ${look.variant.name}` : look.name}`);
+    if (locks[look.look]) return setTrying(look.id);
+    setTrying(null);
+    changeArrangement((x) => ({ ...x, themeId: look.id }), offered(a.themeId) ? `Changed the look to ${look.variant ? `${look.name}, ${look.variant.name}` : look.name}` : undefined);
   };
+  const tryLook = (id: string) => setTrying(id === a.themeId ? null : id);
   // Found by its id, as the exhbt editor finds its Undo (components/exhbt-editor/topbar/UndoButton.tsx): Button.tsx passes no ref.
   const parkFocus = () => requestAnimationFrame(() => document.getElementById(UNDO_ID)?.focus({ preventScroll: true }));
 
   const statusLine =
-    status.kind === "invalid" ? `Not saved yet. ${status.message}` : status.kind === "error" ? `Couldn’t save. ${status.message}` : STATUS_TEXT[status.kind];
+    status.kind === "invalid" ? `Not saved yet. ${status.message}` : status.kind === "error" ? `Couldn’t save. ${status.message}` : ((status.kind === "saved" && status.note) || STATUS_TEXT[status.kind]);
 
   return (
     <div className="bg-mist" data-ready={ready ? "true" : undefined}>
@@ -240,9 +257,25 @@ export function Builder(props: BuilderProps & Known) {
                     ready={ready}
                   />
                 )}
-                {step === "look" && (
+                {step === "look" && newThemes && (
+                  <StepTheme
+                    themes={given}
+                    picked={trying ?? a.themeId}
+                    saved={a.themeId}
+                    onPick={tryLook}
+                    onUse={() => trying && pickLook(trying)}
+                    earlier={lookSets.includes("earlier")}
+                    locks={locks}
+                    savedButLocked={savedButLocked}
+                    page={homeFrom(state, person, projects)}
+                    ready={ready}
+                  />
+                )}
+                {step === "look" && !newThemes && (
                   <StepLook
-                    picked={lockedPick ?? a.themeId}
+                    themes={given}
+                    unlisted={!offered(a.themeId)}
+                    picked={trying ?? a.themeId}
                     onPick={pickLook}
                     locks={locks}
                     savedButLocked={savedButLocked}

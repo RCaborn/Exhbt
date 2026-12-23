@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { planFeatures, type Plan } from "../lib/entitlements";
 import { canUseTheme } from "../lib/plan-rules";
-import { ALL_THEMES, contrastPairs, LEGACY_IDS, PORTFOLIO_THEMES, planForTheme, themeAllowance, themeAllowedOn, themeById, themeFor, variantsOf, type PortfolioTheme } from "../lib/portfolio-themes";
+import { themeAllowance, themeById, themeFor } from "../lib/every-theme";
+import { ALL_THEMES, contrastPairs, LEGACY_IDS, PORTFOLIO_THEMES, planForTheme, themeAllowedOn, variantsOf, type PortfolioTheme } from "../lib/portfolio-themes";
 import { fontCalls, lookFonts } from "./fixtures/look-fonts";
 
 /*

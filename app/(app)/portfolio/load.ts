@@ -21,7 +21,7 @@ import { portfolioHref } from "@/lib/portfolio-links";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
 import { draftFromProfile } from "@/lib/portfolio-profile";
-import { NEW_DEFAULT_THEME, themeById, themeFor, THEMES_IN } from "@/lib/portfolio-themes";
+import { NEW_DEFAULT_THEME, NEW_THEMES, themeById, themeFor, THEMES_IN } from "@/lib/every-theme";
 import { startsOnNew, themesOffered } from "@/lib/themes-switch-server";
 import { getStore, type ExhbtRecord, type JobLinkPick } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
@@ -281,6 +281,8 @@ export async function loadPortfolioData(
         planName: PLAN_NAMES[v.upgradeTo ?? "max"],
       };
   }
+  // The new themes this page may draw, all of them where they are offered: browser code has none of its own (lib/every-theme.ts).
+  const newThemes = lookSets.includes("new") ? NEW_THEMES : shown.parts ? [shown] : [];
   const storedTheme = themeById(profile.themeId);
   const address = canClaimUsername(plan);
   const viewHref = profile.username
@@ -388,6 +390,7 @@ export async function loadPortfolioData(
             upgradeTo: address.upgradeTo,
           },
       lookSets,
+      newThemes,
       locks,
       savedButLocked:
         storedTheme && storedTheme.id !== shown.id ? storedTheme.name : null,

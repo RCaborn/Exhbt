@@ -136,7 +136,8 @@ function newVars({ words, vars }: NonNullable<PortfolioTheme["parts"]>): Record<
 /**
  * The attributes that go with themeStyle: which look (and colourway) it is, whether its ground is
  * dark (print resets it to paper), and its layout treatments, which globals.css and the components
- * read. `data-theme` keeps the stored id for tests and for decision 0022's selectors.
+ * read. `data-theme` keeps the stored id for tests and for decision 0022's selectors. `data-theme-set` is on a new theme
+ * only, for the rules every new theme shares.
  */
 export function lookAttrs(t: PortfolioTheme): Record<string, string> {
   return {
@@ -146,6 +147,7 @@ export function lookAttrs(t: PortfolioTheme): Record<string, string> {
     "data-band": t.treatment.band,
     "data-work": t.treatment.work,
     ...(isDark(t) ? { "data-dark": "true" } : {}),
+    ...(t.set === "new" ? { "data-theme-set": "new" } : {}),
   };
 }
 

@@ -5,7 +5,8 @@
 // edit-on-page editor passes `edit`, an object of functions that return the editing version of
 // each thing, and a part asks one question: `ctx.edit ? ctx.edit.text({ … }) : value`.
 import type { ReactNode } from "react";
-import type { RichText, SectionKind } from "@/lib/exhbt/blocks";
+import type { ExhbtDoc, RichText, SectionKind } from "@/lib/exhbt/blocks";
+import type { Chart } from "@/lib/exhbt/charts";
 import type { Format, PageKind } from "@/lib/exhbt/formats";
 import type { ItemAs } from "@/lib/exhbt/layouts";
 
@@ -122,5 +123,8 @@ export type EditAdapter = {
   tools(o: ShellTools): ReactNode;
 };
 
-/** What every page part is given. `edit` is absent on every public page. */
-export type PageCtx = { Sub: Sub; imageUrls: ImageUrls; format: Format; edit?: EditAdapter };
+/** What a new theme brings to the page (decision 0047): its stylesheet, and its own drawing of a graph. Made by components/exhbt/project-dress.tsx. */
+export type ProjectDress = { sheet: ReactNode; chart: (data: Chart) => ReactNode; result: (doc: ExhbtDoc) => ReactNode };
+
+/** What every page part is given. `edit` is absent on every public page, and `chart` on every look but a new theme. */
+export type PageCtx = { Sub: Sub; imageUrls: ImageUrls; format: Format; edit?: EditAdapter; chart?: ProjectDress["chart"] };

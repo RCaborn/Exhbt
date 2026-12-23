@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 /*
  * The slots of a job link's page (JobLinkView.tsx) for the portfolio editor, which edits that page where it
@@ -7,8 +7,8 @@ import type { ReactNode } from "react";
  * employer opens is drawn exactly as before; the parity gate's job-link target holds it to that.
  */
 
-/** One pick as the page draws it: its place in the order, its title, and the classes of its <li>. */
-export type JobPickSlot = { id: string; index: number; count: number; title: string; className: string };
+/** One pick as the page draws it: its place in the order, its title, and the classes of its <li> (and where a new theme puts it). */
+export type JobPickSlot = { id: string; index: number; count: number; title: string; className: string; style?: CSSProperties };
 
 /** The intro, typed in place: paragraphs in the page's own type, each set with `paraClass`. */
 export type JobIntroSlot = { value: string; label: string; placeholder: string; paraClass: string };

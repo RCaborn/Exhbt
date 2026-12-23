@@ -11,7 +11,7 @@ import type { ThemeSet } from "./portfolio-themes";
  *   off   every picker, page and plan line is as it was, and nobody can save a new theme.
  *   on    everyone is offered the new eight, and an account from before THEMES_FROM keeps the earlier looks beside
  *         them. A new account's page starts on the new Exhbt.
- * Neither changes what a stored choice draws (themeFor in lib/portfolio-themes.ts), so switching off breaks no page.
+ * Neither changes what a stored choice draws (themeFor in lib/every-theme.ts), so switching off breaks no page.
  */
 
 /**

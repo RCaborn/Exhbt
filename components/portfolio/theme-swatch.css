@@ -1,0 +1,50 @@
+@layer components {
+  /* A new theme's small picture (ThemeSwatch.tsx). Its colours and corners are the theme's, handed over as variables. */
+  .theme-swatch {
+    display: block;
+    width: 100%;
+    height: 3.25rem;
+    background-color: var(--sw-paper);
+    border-radius: min(var(--sw-radius, 0px), 12px);
+    box-shadow: 0 0 0 1px rgb(14 15 18 / 0.2);
+  }
+  /* Logbook's paper is squared. */
+  .theme-swatch[data-axis="paper"] {
+    background-image:
+      linear-gradient(to right, var(--sw-rule) 1px, transparent 1px), linear-gradient(to bottom, var(--sw-rule) 1px, transparent 1px);
+    background-size: 11px 7px;
+    background-position:
+      5px 0,
+      0 3px;
+  }
+  /* Gallery's hangs on its painted wall. */
+  .theme-swatch[data-axis="wall"] {
+    border: 4px solid var(--sw-ground);
+  }
+  /* A dark one (Night's axis is a scale bar) needs a light edge to be seen on dark glass. */
+  .theme-swatch[data-axis="scalebar"] {
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.34);
+  }
+  /* In a picker (ThemeChoice): the radio button covers its label, unseen, and rings the swatch. */
+  .theme-choice {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .theme-choice:checked + .theme-swatch {
+    box-shadow:
+      0 0 0 2px var(--color-background-surface),
+      0 0 0 4px var(--color-text-primary);
+  }
+  .theme-choice:focus-visible + .theme-swatch {
+    outline: 3px solid var(--color-jade);
+    outline-offset: 5px;
+  }
+  @media (prefers-contrast: more), (forced-colors: active) {
+    .theme-swatch {
+      outline: 1px solid currentColor;
+    }
+  }
+}

@@ -3,7 +3,6 @@ import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { atom } from "@/components/exhbt-editor/atom";
 import type { HomePath } from "@/components/portfolio/home-ctx";
 import { jobIntroProblem } from "@/lib/job-link-edit";
-import { themeById } from "@/lib/portfolio-themes";
 import type { JobLinkPick } from "@/lib/store";
 import { J } from "./jobs/words";
 import { AIM_PATH, LINK_PATHS, setAtPath } from "./paths";
@@ -309,7 +308,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     sheetClosed,
     say,
     jumpTo,
-    previewLook: (themeId) => ui.set((u) => ({ ...u, previewing: themeId && themeById(themeId) ? themeId : null })),
+    previewLook: (themeId) => ui.set((u) => ({ ...u, previewing: themeId })),
     seeAsVisitor: (on) => {
       if (ui.get().visitor === on) return;
       ui.set((u) => ({ ...u, visitor: on }));

@@ -10,13 +10,17 @@ import { HowItWorks } from "@/components/home/HowItWorks";
 import { LookPreview } from "@/components/home/LookPreview";
 import { Preview } from "@/components/home/Preview";
 import { SkillsGapExample } from "@/components/home/SkillsGapExample";
+import type { HomeProps } from "@/components/portfolio/PortfolioHome";
 import { ProjectView } from "@/components/portfolio/ProjectView";
+import { HomePage } from "@/components/portfolio/themes/pages";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
 import { CV_PROJECT_LINE, demoExhbts, demoHomeProjects, demoNotes, demoOwner, demoPortfolio } from "@/lib/exhbt";
 import { JOB_LINKS_LIVE, ORIGINALITY_CHECK_LIVE, PLAN_NAMES, PRICES, billingPeriod, priceEach } from "@/lib/entitlements";
 import { portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { marketingFeatures } from "@/lib/marketing-features";
+import { NEW_THEMES } from "@/lib/every-theme";
+import { themesSwitch } from "@/lib/themes-switch-server";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { marketingMetadata } from "@/lib/seo";
 import type { PortfolioKind } from "@/lib/portfolio-kind";
@@ -128,6 +132,15 @@ export default async function Home() {
     },
   ];
 
+  const newThemes = (await themesSwitch()).on;
+  // The top of the example's page and its best work: the whole page is a click away on /demo.
+  const example: Pick<HomeProps, "person" | "projects" | "tiles" | "sections"> & { checksNote: string } = {
+    person: demoPortfolio.person,
+    projects: demoHomeProjects(),
+    tiles: demoPortfolio.tiles,
+    sections: ["featured"],
+    checksNote: demoNotes.featuredTicks,
+  };
   return (
     <>
       {/* 1. The promise, the one action, and a real portfolio page in the first screen, in a look you can change. */}
@@ -162,12 +175,8 @@ export default async function Home() {
         <div className={`${WRAP} pb-16 lg:pb-24`}>
           <div className="mt-4 sm:mt-6">
             <LookPreview
-              person={demoPortfolio.person}
-              projects={demoHomeProjects()}
-              tiles={demoPortfolio.tiles}
-              // The top of the page and the best work: the whole page is a click away on /demo.
-              sections={["featured"]}
-              checksNote={demoNotes.featuredTicks}
+              {...example}
+              offered={newThemes ? { themes: NEW_THEMES, page: <HomePage {...example} theme={NEW_THEMES[0]!} featuredId={null} /> } : undefined}
               labelNote={demoNotes.portfolioLabel}
               // The floor the frame and its shadow stand on: mist from 96px below the frame's top (64px on a phone) to the
               // hero's foot, edge to edge. It hangs from the frame's row, which moves when the looks wrap. Not printed,

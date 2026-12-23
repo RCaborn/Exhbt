@@ -3,17 +3,8 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import Stripe from "stripe";
 import { ENTITLEMENTS, planFeatures } from "../lib/entitlements";
 import { canUseTheme } from "../lib/plan-rules";
-import {
-  ALL_THEMES,
-  DEFAULT_THEME,
-  LEGACY_IDS,
-  PORTFOLIO_THEMES,
-  themeAllowance,
-  themeAllowedOn,
-  themeById,
-  themeFor,
-  variantsOf,
-} from "../lib/portfolio-themes";
+import { themeAllowance, themeById, themeFor } from "../lib/every-theme";
+import { ALL_THEMES, DEFAULT_THEME, LEGACY_IDS, PORTFOLIO_THEMES, themeAllowedOn, variantsOf } from "../lib/portfolio-themes";
 
 // Portfolio looks (decision 0018, Rory's spec pages 3 and 4): the eight looks, who gets which, the
 // ids saved before them, choosing one (and a colourway) in the builder, and how it shows on the
