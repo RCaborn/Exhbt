@@ -12,7 +12,7 @@
  *   npm run measure:ai -- --only draft,roadmap
  *   npm run measure:ai -- --dry        # no API calls: each request's cap and size
  *
- * Every form but --dry calls the real API and is paid for: 84 calls, about 15 US cents, for the
+ * Every form but --dry calls the real API and is paid for: 90 calls, about 16 US cents, for the
  * whole run. Nothing runs this script automatically: no push, pull request, deploy or schedule. It
  * is run by hand (.github/workflows/ai-shapes.yml, or here), with the owner's say-so, the cost
  * stated first (decision 0029).

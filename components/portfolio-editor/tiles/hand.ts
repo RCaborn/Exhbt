@@ -591,6 +591,8 @@ function createHand(rt: Runtime) {
     undo(): void {
       if (!rt.undo.get().label) return say(H.noUndo);
       draw(() => rt.undoLast());
+      const c = chosen.get();
+      if (c) reveal(c.id);
     },
     /** A tile has gone from the page (hidden, another page, a visitor's view, a look with no wall): it is neither held nor chosen. */
     gone(page: WallPage, id: string): void {

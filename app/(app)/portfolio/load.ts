@@ -245,8 +245,9 @@ export async function loadPortfolioData(
   const tileFor = (home: HomeProject, doc: ExhbtDoc) => {
     if (!tiled) return {};
     if (!tiles.has(doc)) {
-      const { project: _home, ...tile } = tileOf(home, doc);
-      tiles.set(doc, tile);
+      const tile: Partial<TileProject> = tileOf(home, doc);
+      delete tile.project;
+      tiles.set(doc, tile as Omit<TileProject, "project">);
     }
     return { tile: tiles.get(doc)! };
   };

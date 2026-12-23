@@ -37,6 +37,11 @@
     z-index: 4;
   }
 
+  /* While a tile has its tools, its section's own keep out of their way: they stand on the same edge. */
+  [data-section-frame]:has(.pe-wall-cover[aria-pressed="true"]) > [data-pe-tools] {
+    visibility: hidden;
+  }
+
   /* The corner to pull: 44px to take hold of, a bracket to see. */
   .pe-wall-corner {
     position: absolute;
