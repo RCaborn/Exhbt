@@ -121,7 +121,7 @@
   /* On a phone "Add a title" and the section's grip are at the right of that edge and the "+" is at its left: the one chip
      goes between them. On the narrowest, "Add a title" says "Title", so all four keep a thumb's room. */
   @media (max-width: 47.99rem) and (pointer: coarse) {
-    [data-editor="page"] .xe-frame .xe-flow > .xe-story-switch {
+    [data-editor="page"] .xe-frame > .xe-story-switch {
       right: auto;
       left: 4.75rem;
     }
@@ -138,22 +138,6 @@
       content: "Title";
       margin-left: 0.25rem;
       font-size: 0.8125rem;
-    }
-  }
-  /* Under a title of the part's own, the switch goes to the right end of the title's line, and the title wraps before it. */
-  [data-editor="page"] .xe-frame:has([data-title]) .xe-flow > .xe-story-switch {
-    right: 0;
-    left: auto;
-  }
-  .xe-frame:has(.xe-story-switch) [data-title] {
-    padding-right: 8.5rem;
-  }
-  @media (max-width: 47.99rem) and (pointer: coarse) {
-    [data-editor="page"] .xe-frame:has([data-title]) .xe-flow > .xe-story-switch {
-      right: 5.25rem;
-    }
-    .xe-frame:has(.xe-story-switch) [data-title] {
-      padding-right: 9rem;
     }
   }
 

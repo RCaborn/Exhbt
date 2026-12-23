@@ -31,7 +31,7 @@ import { IssueNote, useFieldIssue } from "../fields/issues";
 import { useStoreInternal } from "../store";
 import { EASE, MOVE_MS } from "./FlowBox";
 import { lineAt, placeAt, within, type Span } from "./geometry";
-import { putTurn, StorySwitch, TURN_ID, turnGrip, useStory, useStorySwitch } from "./Story";
+import { putTurn, TURN_ID, turnGrip, useStory } from "./Story";
 import { STORY } from "./story-words";
 
 /*
@@ -113,7 +113,6 @@ export function FlowList({ children }: { children: ReactNode }) {
   const turnPlan = useRef<TurnPlan | null>(null);
   const [turnLine, setTurnLine] = useState<View["line"]>(null);
   const story = useStory();
-  const offersSwitch = useStorySwitch();
   const [axis, setAxis] = useState<Axis>("column");
   const [look, setLook] = useState<Element | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -394,7 +393,6 @@ export function FlowList({ children }: { children: ReactNode }) {
         onDragCancel={onDragCancel}
         accessibility={accessibility}
       >
-        {offersSwitch && <StorySwitch />}
         <SortableContext items={keys as string[]} strategy={strategy}>
           {children}
         </SortableContext>

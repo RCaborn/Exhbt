@@ -51,8 +51,10 @@ function faults(): string[] {
   const W = box(wall);
   const slots = [...wall.querySelectorAll(":scope>li")].map(box);
   // Every row is full: the tiles' own ground is the wall's, less the gaps between them.
-  const gap = parseFloat(getComputedStyle(wall).columnGap) || 0;
-  const rowGap = parseFloat(getComputedStyle(wall).rowGap) || 0;
+  // Paper's wall is scaled, and a gap is told without the scale.
+  const zoom = (wall as Element & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+  const gap = (parseFloat(getComputedStyle(wall).columnGap) || 0) * zoom;
+  const rowGap = (parseFloat(getComputedStyle(wall).rowGap) || 0) * zoom;
   const ground = slots.reduce((sum, b) => sum + (b.width + gap) * (b.height + rowGap), 0);
   const all = (W.width + gap) * (Math.max(...slots.map((b) => b.bottom)) - W.top + rowGap);
   if (Math.abs(ground / all - 1) > 0.005) out.push(`the tiles cover ${((ground / all) * 100).toFixed(1)}% of the wall`);

@@ -45,24 +45,20 @@ const setOpen = (key: string, on: boolean) =>
 const later = (fn: () => void) => requestAnimationFrame(() => requestAnimationFrame(fn));
 export const turnGrip = () => document.querySelector<HTMLElement>('[data-editor="page"] [data-turn-grip]');
 
-/** Whether the switch is there: a story is offered, or the project was one when it was opened, so the way back never goes. */
-export function useStorySwitch(): boolean {
-  const env = useEnv();
-  const story = useStory();
-  const [was] = useState(story);
-  const some = useDoc((d) => d.flow.length > 0);
-  return some && (story || was || env.offers?.story === true);
-}
-
 /**
- * "Boxes" or "Story", over the flowchart's top edge, as an aim's switch sits over the aim. A phone's edge has room for
- * one chip beside the "+", "Add a title" and the section's grip, so there "Story" is on or off.
+ * "Boxes" or "Story", over the section's top edge (Frame.tsx), as an aim's switch sits over the aim: over its title too, where
+ * the layout draws one. It is there where a story is offered, or the project was one when it was opened, so the way back
+ * never goes. A phone's edge has room for one chip beside the "+", "Add a title" and the section's grip, so there "Story"
+ * is on or off.
  */
 export function StorySwitch() {
   const store = useStoreInternal();
   const { uiApi } = useRuntime();
   const story = useStory();
   const phone = usePhone();
+  const env = useEnv();
+  const some = useDoc((d) => d.flow.length > 0);
+  if (!some || !(story || env.initialDoc.story || env.offers?.story)) return null;
   const pick = (on: boolean) => {
     if (on === story) return;
     store.patchDoc((d) => {
