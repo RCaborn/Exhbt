@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe built cls3b"
+run-name: "probe built dragold"
 on:
   workflow_dispatch:
 concurrency:
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/zz-cls.spec.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=touch e2e/editor-drag.spec.ts:1950 --repeat-each=15 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
