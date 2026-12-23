@@ -235,6 +235,34 @@ test.describe("each kind of issue path lands on its target", () => {
   });
   const focused = (page: Page) => page.evaluate(() => ({ id: document.activeElement?.id ?? "", path: document.activeElement?.closest("[data-path]")?.getAttribute("data-path") ?? "", tag: document.activeElement?.tagName ?? "" }));
 
+  test("a field that has just come alive never takes the cursor back from the next one", async ({ page }) => {
+    // No field comes alive in an idle moment here (fields/idle.ts), so this one is still at rest when the jump reaches it.
+    await page.addInitScript(() => (window.requestIdleCallback = () => 0));
+    await openDoc(page, freshName("jumpon"), doc());
+    await expect(page.locator(`${READY} [data-path="gap"]`)).not.toHaveAttribute("data-live");
+    // On to the next field in the moment the formatted one takes over from its resting words, as a quick Tab can be.
+    const at = await page.evaluate(
+      () =>
+        new Promise<string[]>((done) => {
+          const gap = document.querySelector('[data-editor="page"] [data-path="gap"]')!;
+          new MutationObserver((_, seen) => {
+            if (!gap.hasAttribute("data-live")) return;
+            seen.disconnect();
+            const ids = [document.activeElement?.id ?? ""];
+            window.__exhbtUi!.jumpTo("flow.1.step");
+            const look = () => {
+              ids.push(document.activeElement?.id ?? "");
+              if (ids.length < 5) requestAnimationFrame(look);
+              else done(ids);
+            };
+            requestAnimationFrame(() => requestAnimationFrame(look));
+          }).observe(gap, { attributes: true });
+          window.__exhbtUi!.jumpTo("gap");
+        }),
+    );
+    expect(at).toEqual(["gap", "flow-box-1", "flow-box-1", "flow-box-1", "flow-box-1"]);
+  });
+
   test("fields on the page, in a popover and in a sheet, and the anchors for paths with no field", async ({ page }) => {
     await openDoc(page, freshName("jump"), doc());
     await jump(page, "title");

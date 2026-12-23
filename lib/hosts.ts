@@ -178,6 +178,23 @@ export function appRootRedirectUrl(
 }
 
 /**
+ * For a link pressed in the browser: the address on our other host that the redirects above would send it to, or null
+ * when this host has the page and Next can open it in place (components/site/SiteLink.tsx). It asks the redirects
+ * themselves, so the two can't disagree. `here` is window.location.
+ */
+export function otherHostUrl(here: { href: string; origin: string; hostname: string }, href: string): string | null {
+  let to: URL;
+  try {
+    to = new URL(href, here.href);
+  } catch {
+    return null;
+  }
+  if (to.origin !== here.origin) return null;
+  const rest = `${to.search}${to.hash}`;
+  return toolRedirectUrl(here.hostname, to.pathname, rest, true) ?? appRootRedirectUrl(here.hostname, to.pathname, rest, true);
+}
+
+/**
  * Where a request on the bare apex should go, or null when it stays put. Only the exact apex
  * moves: www, app, portfolio subdomains, localhost and workers.dev previews are untouched.
  * Sign-in cookies are host-only, so serving both exhbt.co.uk and www would give two sessions.

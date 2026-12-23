@@ -257,6 +257,31 @@ test.describe("the crash fallback", () => {
     expect(fellBack).toEqual([]);
   });
 
+  test("a throw as the person leaves opens no classic editor: the page they asked for comes", async ({ page }) => {
+    const { edit } = await seed(page, "leaves");
+    await page.goto(`${edit}?crash=change`);
+    await expect(page.locator(NEW_READY)).toBeAttached();
+    const navigated: string[] = [];
+    page.on("framenavigated", (f) => {
+      if (f === page.mainFrame()) navigated.push(new URL(f.url()).pathname + new URL(f.url()).search);
+    });
+    // The list is six seconds on its way, longer than the fallback waits for the newest words to be sent.
+    await page.route(/\/exhbts$/, async (route) => {
+      if (route.request().resourceType() !== "document") return route.continue();
+      await new Promise((done) => setTimeout(done, 6000));
+      await route.continue();
+    });
+    const failed = page.waitForEvent("console", (m) => m.text().includes("The new editor failed"));
+    await page.locator(`${NEW_READY} #title`).focus();
+    await page.evaluate(() => {
+      setTimeout(() => document.execCommand("insertText", false, "Shorter queues at lunch"), 500);
+      window.location.assign("/exhbts");
+    });
+    await failed;
+    await expect(page.getByRole("heading", SEL.listHeading)).toBeVisible();
+    expect(navigated).toEqual(["/exhbts"]);
+  });
+
   test("a page that fails on the server (?crash=server) shows the route's error page, with the way to the classic editor", async ({ page }) => {
     const { edit } = await seed(page, "server");
     await page.goto(`${edit}?crash=server`);

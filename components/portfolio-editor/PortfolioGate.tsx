@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Component, createContext, useContext, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { again } from "@/components/exhbt-editor/again";
+import { notLeaving, watchLeaving } from "@/components/exhbt-editor/leaving";
 import { Button } from "@/components/ui/Button";
 import { behind, flushPending, FRESH_MS, isBehind, lastState, MARGIN_STEP_MS, marginLeft, settledSaves } from "./pending";
 import type { PortfolioEditorProps } from "./PortfolioEditor";
@@ -65,9 +66,18 @@ export function stepsAddress(href: string): string {
 class CrashFallback extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   private leaving = false;
+  private unwatch = () => {};
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidMount() {
+    this.unwatch = watchLeaving();
+  }
+
+  componentWillUnmount() {
+    this.unwatch();
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
@@ -80,6 +90,8 @@ class CrashFallback extends Component<{ children: ReactNode }, { failed: boolean
       } catch (e) {
         console.error("Sending the newest changes failed.", e);
       } finally {
+        // Someone already on their way to another page gets that page.
+        await notLeaving();
         window.location.replace(stepsAddress(window.location.href));
       }
     })();
