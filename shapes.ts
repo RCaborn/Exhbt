@@ -1,10 +1,12 @@
 import { SCALES } from "./cuts";
 import { cellNumber, headingUnit, isGap, isUnit, parseDay, plainName, squash, type Grain } from "./num";
 import type { Copied } from "./plan";
-import type { Grid } from "./read";
-import type { Material } from "./read-all";
+import type { Grid, RawTable } from "./read";
+import { finished, type Material } from "./read-all";
+import type { Source } from "./recipe";
 import { single } from "./reader";
-import type { Col, Table } from "./table";
+import { stacked } from "./reworked";
+import { toTable, type Col, type Table } from "./table";
 import { whenOf } from "./when";
 
 /**
@@ -105,7 +107,7 @@ const NOT_ASKED = /^(?:year|month|week|day|date|term|quarter|session|trial|run|r
 
 type Place = { file: string; part?: string; row: number; col: number };
 /** How many gave each answer, in each group. */
-type Tally = { b: Block; asked: string; answers: Answer[]; /** What tells the groups apart, and each group's place on it. */ by: { name: string; of: string[] }[]; n: number[][]; /** The file's own n, mean and SD come back from the counts. */ proved: number; mean: (number | null)[]; /** Where each of those means stands in its file. */ cells: (Place | null)[]; noun: string; notes: string[] };
+type Tally = { b: Block; /** Several sheets or files read as one. */ from?: Source; asked: string; answers: Answer[]; /** What tells the groups apart, and each group's place on it. */ by: { name: string; of: string[] }[]; n: number[][]; /** The file's own n, mean and SD come back from the counts. */ proved: number; mean: (number | null)[]; /** Where each of those means stands in its file. */ cells: (Place | null)[]; noun: string; notes: string[] };
 type Side = { a: Answer[]; /** Every group: its names, its counts, and what the file works out for it. */ sets: { of: string[]; n: number[]; total: number | null; mean: { v: number; dp: number } | null; sd: { v: number; dp: number } | null; spare: number; /** The cell its own mean stands in. */ cell?: [number, number] }[] };
 
 /** The counts bear out the file's own sums: how many of them, or null where one of them is another number. */
@@ -179,7 +181,7 @@ function unfold(q: Tally, id: string, back: boolean): Table {
   else if (!scale) { const n = name(`${q.asked}, 1 to ${k}`), [lo, hi] = back ? [q.answers.at(-1)!, q.answers[0]!] : [q.answers[0]!, q.answers.at(-1)!]; cols.push({ name: n, short: q.asked, type: "number", dp: 0, raw, num, gaps: 0, made: `each answer counted from 1 for "${lo.say}" to ${k} for "${hi.say}"` }); }
   for (const f of q.by) { const levels = [...new Set(f.of)]; cols.push(group(name(f.name), levels, who.map((g) => levels.indexOf(f.of[g]!)))); }
   const noun = single(q.noun.replace(/^(?:number|no\.?|count) of /i, "").toLowerCase());
-  const t: Table = { id, from: q.b.g.from, ...(q.b.titles[0] ? { caption: q.b.titles[0].slice(0, 120) } : {}), n: who.length, cols, left: [], keep: new Uint8Array(who.length).fill(1), notes: [...q.notes, `The file counts how many ${words || /\?|\b(?:rat(?:e|ing)|answer|repl|response|scale|agree|import|satisf|confiden|how )/i.test(q.asked) ? "gave each answer" : "there were of each"}. Each mark is one of them.`], rowName: /^[a-z]{3,20}$/.test(noun) ? noun : "answer", made: true };
+  const t: Table = { id, from: q.from ?? q.b.g.from, ...(q.b.titles[0] && !q.from ? { caption: q.b.titles[0].slice(0, 120) } : {}), n: who.length, cols, left: [], keep: new Uint8Array(who.length).fill(1), notes: [...q.notes, `The file counts how many ${words || /\?|\b(?:rat(?:e|ing)|answer|repl|response|scale|agree|import|satisf|confiden|how )/i.test(q.asked) ? "gave each answer" : "there were of each"}. Each mark is one of them.`], rowName: /^[a-z]{3,20}$/.test(noun) ? noun : "answer", made: true };
   OWN.set(t, { who, cells: q.cells }); return t;
 }
 /** The file's own mean of each group of a tally, by where it stands. */
@@ -197,7 +199,8 @@ function joined(all: Tally[]): Tally[] {
     if (q.length < 2 || q.length > 12) continue; const seen = new Set<string>();
     for (const of of [(t: Tally) => t.b.titles.at(-1) ?? "", (t: Tally) => t.b.titles[0] ?? "", (t: Tally) => t.asked, (t: Tally) => t.b.g.from.part ?? "", (t: Tally) => t.b.g.from.file.replace(/\.\w+$/, ""), (t: Tally) => (t.by.length ? "" : t.noun)]) {
       const names = q.map(of), key = names.join("|"); if (names.some((s) => !s) || new Set(names).size < names.length || seen.has(key)) continue; seen.add(key);
-      out.push({ ...q[0]!, n: q.flatMap((t) => t.n), mean: q.flatMap((t) => t.mean), cells: q.flatMap((t) => t.cells), proved: q.reduce((s, t) => s + t.proved, 0), notes: [...new Set(q.flatMap((t) => t.notes))], noun: q.every((t) => t.noun === q[0]!.noun) ? q[0]!.noun : "", by: [{ name: "Group", of: q.flatMap((t) => t.n.map(() => of(t))) }, ...q[0]!.by.map((f, i) => ({ name: f.name === "Group" ? "Group 2" : f.name, of: q.flatMap((t) => t.by[i]!.of) }))] });
+      const near = q[0]!.b.g.from, list = (v: (string | undefined)[]) => { const w = [...new Set(v.flatMap((x) => (x ? [x] : [])))]; return w.length > 1 && w.length < 5 ? `${w.slice(0, -1).join(", ")} and ${w.at(-1)}` : w[0]; }, one = q.every((t) => t.b.g.from.file === near.file), part = one ? list(q.map((t) => t.b.g.from.part)) : undefined;
+      out.push({ ...q[0]!, from: { ...near, file: one ? near.file : list(q.map((t) => t.b.g.from.file))!, ...(part ? { part } : {}) }, n: q.flatMap((t) => t.n), mean: q.flatMap((t) => t.mean), cells: q.flatMap((t) => t.cells), proved: q.reduce((s, t) => s + t.proved, 0), notes: [...new Set(q.flatMap((t) => t.notes))], noun: q.every((t) => t.noun === q[0]!.noun) ? q[0]!.noun : "", by: [{ name: "Group", of: q.flatMap((t) => t.n.map(() => of(t))) }, ...q[0]!.by.map((f, i) => ({ name: f.name === "Group" ? "Group 2" : f.name, of: q.flatMap((t) => t.by[i]!.of) }))] });
     }
   }
   return out;
@@ -221,6 +224,8 @@ function headsAre(own: string[], corner: string): Heads | null {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 type Turned = { t: Table; w: number; when?: Col };
 /** The table turned round: a row for each heading across, a column for each row down the side. */
+/** The totals and averages at the end of the rows, which are nobody's reading. */
+const goneSaid = (names: string[]) => (names.length ? ` Its ${names.slice(0, 3).map((n) => `"${n}"`).join(", ").replace(/, ([^,]*)$/, " and $1")} ${names.length === 1 ? "column isn't" : "columns aren't"} drawn.` : "");
 function turnedOf(b: Block, id: string): Turned | null {
   const { g } = b, H = headsOf(b), c0 = b.cols[0]!, body = b.rows, num = (r: number, c: number) => digits(g, at(g, r, c)), wordy = (c: number) => { const v = body.map((q) => at(g, q.r, c)).filter(Boolean); return v.length > 0 && v.filter((s) => !digits(g, s)).length >= v.length * 0.6; };
   if (!wordy(c0) && !(body.length === 1 && at(g, body[0]!.r, c0))) return null; const second = b.cols[1]!, side = b.cols.length > 5 && wordy(second) && !H.over.some((o) => o.get(second) && o.get(second) === o.get(b.cols[2]!)) ? 2 : 1, units = side === 2 && body.every((q) => { const s = at(g, q.r, second); return !s || isUnit(s) || /^(?:%|no\.?|count|score|rate|none|n\/a|-)$/i.test(s) || /\//.test(s); });
@@ -241,7 +246,8 @@ function turnedOf(b: Block, id: string): Turned | null {
     const levels = [...new Set(s.filter((x) => x && !isGap(x)))]; if (levels.length > 1 && levels.length <= 8) out.push(group1(free(l), levels, s.map((x) => levels.indexOf(x))));
   }
   if (!out.some((c) => c.type === "number")) return null;
-  const t: Table = { id, from: g.from, ...(b.titles[0] ? { caption: b.titles[0].slice(0, 120) } : {}), n, cols: out, left: [], keep: new Uint8Array(n).fill(1), notes: [`The file sets out ${h.type === "label" ? "its readings across the page" : `${h.name === "Reading" ? "its readings" : `each ${h.row}`} in a column of its own`}. Each is one mark here.`], rowName: h.row, made: true };
+  const gone = b.cols.slice(side).filter((c) => !cols.includes(c)).map((c) => H.own.get(c) || H.over.map((o) => o.get(c)).find(Boolean) || "").filter(Boolean);
+  const t: Table = { id, from: g.from, ...(b.titles[0] ? { caption: b.titles[0].slice(0, 120) } : {}), n, cols: out, left: [], keep: new Uint8Array(n).fill(1), notes: [`The file sets out ${h.type === "label" ? "its readings across the page" : `${h.name === "Reading" ? "its readings" : `each ${h.row}`} in a column of its own`}.${goneSaid(gone)}`], rowName: n > cols.length ? "reading" : h.row, made: true };
   return { t, w: h.type === "label" ? 0.5 : 1, when };
 }
 const group1 = group;
@@ -252,7 +258,7 @@ function longOf(b: Block, id: string): Table | null {
   const taken = new Set<string>(), free = (s: string) => { const w = squash(s).slice(0, 80).trim() || "Value"; let q = w; for (let k = 2; taken.has(q.toLowerCase()); k++) q = `${w} ${k}`; taken.add(q.toLowerCase()); return q; }, side = at(g, b.heads.at(-1)!, c0), names = body.map((q) => at(g, q.r, c0)), own = cols.map((c) => H.own.get(c) || ""), units = [...new Set(use.flatMap((q) => (q.v!.unit ? [q.v!.unit] : [])))], what = headingUnit(b.titles.at(-1) ?? "");
   const group2 = (name: string, all: string[], of: number[]) => { const levels = [...new Set(all)]; return group(free(name), levels, of.map((k) => levels.indexOf(all[k]!))); }, out = [group2(side || "Row", names, use.map((q) => q.i)), ...over.map((o) => group2(H.name[H.over.indexOf(o)] || "Group", cols.map((c) => o.get(c)!), use.map((q) => q.k))), ...(new Set(own).size > 1 ? [group2("Go", own, use.map((q) => q.k))] : [])];
   out.push({ name: free("Value"), short: "Value", type: "number", ...(what.unit ?? (units.length === 1 ? units[0] : undefined) ? { unit: what.unit ?? units[0] } : {}), dp: Math.max(0, ...use.map((q) => q.v!.dp)), raw: use.map((q) => q.raw), num: Float64Array.from(use, (q) => q.v!.v), gaps: 0 });
-  return { id, from: g.from, ...(b.titles[0] ? { caption: b.titles[0].slice(0, 120) } : {}), n: use.length, cols: out, left: [], keep: new Uint8Array(use.length).fill(1), notes: ["The file sets out its readings across the page. Each is one mark here."], rowName: "reading", made: true };
+  return { id, from: g.from, ...(b.titles[0] ? { caption: b.titles[0].slice(0, 120) } : {}), n: use.length, cols: out, left: [], keep: new Uint8Array(use.length).fill(1), notes: [`The file sets out its readings across the page.${goneSaid(b.cols.slice(1).filter((c) => !cols.includes(c)).map((c) => H.own.get(c) ?? "").filter(Boolean))}`], rowName: "reading", made: true };
 }
 /** Where a word stands along the months, weeks or years across the top: "October", "Week 6", "2020". */
 function placed(word: string, said: string[]): number { const w = lower(word), full = whenOf(word); return said.findIndex((s) => { const q = whenOf(s); return lower(s) === w || !!q && !!full && q.kind === full.kind && (q.at === full.at || q.kind === "Month" && (q.at % 12) === (full.at % 12) && (q.at < 12 || full.at < 12)); }); }
@@ -292,5 +298,39 @@ export function shapes(m: Material, c: Copied, h: Ask): Shape[] {
   blocks.forEach((b, i) => { const q = turnedOf(b, `turned ${i + 1}`); if (q) out.push({ t: inParts(q, c), w: q.w }); const l = longOf(b, `long ${i + 1}`);
     // Its one column of numbers stands for a column of the turned table for every row, so it is worth as much as they are together.
     if (l) out.push({ t: l, w: 0.7 * Math.min(l.cols[0]!.levels!.length, 12) }); });
+  return out;
+}
+
+/* ---------------- every table on a sheet of its own ---------------- */
+
+/** One table of a sheet as the reader would have it, had it been alone there. The parts it names in rows of their own become a column. */
+function rawOf(b: Block): RawTable {
+  const { g } = b, H = headsOf(b), parts = [...new Set(b.rows.map((q) => q.under))], parted = parts.length > 1 && parts.every((p) => b.rows.filter((q) => q.under === p).length > 1), head = b.cols.map((c, i) => [...H.over.map((o) => o.get(c)), H.own.get(c)].filter(Boolean).join(" / ") || `Column ${i + 1}`), rows = b.rows.map((q) => b.cols.map((c) => at(g, q.r, c)));
+  return { from: g.from, head: parted ? ["Part", ...head] : head, rows: parted ? rows.map((r, i) => [b.rows[i]!.under || b.titles.at(-1) || "First part", ...r]) : rows, ...(b.titles.length ? { caption: b.titles.at(-1)!.slice(0, 120) } : {}), ...(g.comma ? { comma: true } : {}) };
+}
+type Laid = { tables: Table[]; /** Tables the reader made of more than one of them: a kit list and the results under it. */ mixed: Set<string> };
+const LAIDOUT = new WeakMap<Material, Laid>();
+/** Where a sheet holds several tables, each one read alone, and those with the same headings read as one, told apart by their titles or sheets. */
+export function several(m: Material): Laid {
+  const had = LAIDOUT.get(m); if (had) return had; const out: Laid = { tables: [], mixed: new Set() }, all: { t: Table; title: string; part: string; file: string; own: boolean }[] = []; LAIDOUT.set(m, out); let k = 0;
+  for (const g of (m.grids ?? []).filter((q) => !q.inText && q.from.kind !== "notebook" && q.from.kind !== "pdf-figure").slice(0, 40)) {
+    const blocks = blocksOf(g), of = m.tables.filter((t) => !t.made && t.from.file === g.from.file && t.from.part === g.from.part), alone = blocks.length < 2 && !(blocks[0] && new Set(blocks[0].rows.map((q) => q.under)).size > 1), here: Table[] = [];
+    if (alone) { const b = blocks[0], t = of.length === 1 ? of[0] : undefined; if (b && t) all.push({ t, title: b.titles.at(-1) ?? "", part: g.from.part ?? "", file: g.from.file, own: true }); continue; }
+    for (const b of blocks.slice(0, 24)) {
+      // Months across the top: its rows are no readings, and the turned table has them.
+      if ((turnedOf(b, "")?.w ?? 0) === 1) continue;
+      const raw = rawOf(b), t = toTable(raw, `block ${++k}`, m.sentences); if (!t) continue; here.push(t); const same = of.find((q) => q.n === t.n && q.cols.filter((c) => !c.made).map((c) => c.name.toLowerCase()).join("|") === t.cols.map((c) => c.name.toLowerCase()).join("|"));
+      if (!same) finished(t, m.sentences); all.push({ t: same ?? t, title: b.titles.at(-1) ?? "", part: g.from.part ?? "", file: g.from.file, own: !!same });
+    }
+    const most = Math.max(0, ...here.map((t) => t.n)); if (here.length) for (const t of of) if (t.n > most && !here.some((q) => q.n * q.cols.length >= t.n * t.cols.length)) out.mixed.add(t.id);
+  }
+  out.tables.push(...all.filter((q) => !q.own).map((q) => q.t));
+  // The same headings over each: one table, with a column for what tells them apart.
+  const use = all.filter((q) => q.t.n >= 3).slice(0, 48); if (use.some((q) => !q.own) || use.some((q) => q.title)) for (const s of stacked(use.map((q, i) => ({ ...q.t, id: String(i), from: { ...q.t.from, part: `#${i}` } })))) {
+    const of = s.id.split("+").map((i) => use[Number(i)]!), mark = s.cols.find((c) => c.made?.startsWith("which "))!, tells = ([["Group", "title"], ["Sheet", "part"], ["File", "file"]] as const).filter(([, f]) => of.every((q) => q[f]) && new Set(of.map((q) => q[f])).size > 1);
+    if (!tells.length || new Set(of.map((q) => tells.map(([, f]) => q[f]).join("|"))).size < of.length || !tells.some(([, f]) => f === "title") && of.every((q) => q.own)) continue; const names = new Set(s.cols.filter((c) => c !== mark).map((c) => c.name.toLowerCase())), from = of[0]!.t.from, list = (v: string[]) => { const w = [...new Set(v.filter(Boolean))]; return w.length > 1 && w.length < 5 ? `${w.slice(0, -1).join(", ")} and ${w.at(-1)}` : w[0]; }, part = list(of.map((q) => q.part));
+    const more = tells.map(([name, f]) => { let free = name as string; for (let i = 2; names.has(free.toLowerCase()); i++) free = `${name} ${i}`; names.add(free.toLowerCase()); const levels = [...new Set(of.map((q) => q[f]))]; return group(free, levels, Array.from(mark.lv!, (i) => levels.indexOf(of[i]![f])), { made: `which table each row came from` }); });
+    out.tables.push(finished({ ...s, id: `blocks ${of.map((_, i) => s.id.split("+")[i]).join("+")}`, from: { ...from, file: list(of.map((q) => q.file))!, ...(part ? { part } : {}) }, cols: [...s.cols.filter((c) => c !== mark), ...more] }, m.sentences));
+  }
   return out;
 }

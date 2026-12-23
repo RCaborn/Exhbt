@@ -6,7 +6,7 @@ import { cutsIn, saysOut, type Sentence } from "./text";
 import { book, squash } from "./num";
 import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, uncounted, unnumbered, wordsOf, type Stretch } from "./likeness";
 import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
-import { ownMeans, shapes } from "./shapes";
+import { ownMeans, several, shapes } from "./shapes";
 
 /**
  * The measurements behind the numbers a write-up gives.
@@ -104,11 +104,13 @@ const quoted = (c: Col, v: number) => (c.type === "date" ? new Date(Math.floor(v
 
 function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
   const usable = m.tables.filter((t) => t.n >= 4 && !t.summary && t.id !== m.events && t.id !== m.refs), out: { t: Table; own: boolean; w: number; strict?: boolean }[] = [], names = [c.rows.map((r) => r.name), c.across.map((a) => a.name)], shares = c.kind === "shares";
-  const more = (t: Table, w: number, own: boolean) => {
+  const more = (t: Table, w: number, own: boolean, strict?: true) => {
     const extra: Col[] = []; for (const q of [...lettered(t), ...banded(t), ...names.flatMap((n) => gathered(t, n)), ...(h.share ? agreed(t) : []), ...names.flatMap((n) => cycled(t, n, `${c.acrossName ?? ""} ${c.measure} ${c.title}`, m.sentences)), ...(h.change ? sideChanges(t, m.pairs.get(t.id.split("+")[0]!) ?? []) : [])]) if (![...t.cols, ...extra].some((o) => o.name.toLowerCase() === q.name.toLowerCase())) extra.push(q);
-    out.push({ t: extra.length ? { ...t, cols: [...t.cols, ...extra] } : t, own: own && !extra.length, w });
+    out.push({ t: extra.length ? { ...t, cols: [...t.cols, ...extra] } : t, own: own && !extra.length, w, ...(strict ? { strict } : {}) });
   };
-  const stacks = stacked(usable); for (const t of usable) more(t, t.made && !t.turned ? 0.3 : t.from.kind === "doc-table" ? 0.3 : 1, true); for (const t of stacks) more(t, 1, false);
+  // A table the reader made of two on one sheet gives way to each of them read alone.
+  const laid = several(m); for (const t of laid.tables) if (t.n >= 4) more(t, 1, false, true);
+  const stacks = stacked(usable); for (const t of usable) more(t, (t.made && !t.turned ? 0.3 : t.from.kind === "doc-table" ? 0.3 : 1) * (laid.mixed.has(t.id) ? 0.03 : 1), true); for (const t of stacks) more(t, 1, false);
   if (h.change) for (const t of [...usable, ...stacks]) for (const q of changes(t)) more(q, 1, false);
   for (const { t, w } of shapes(m, c, h)) out.push({ t, own: false, w, strict: true });
   return out.map(({ t, own, w, strict }): Frame => {
@@ -151,8 +153,8 @@ function cutsOf(f: Frame, h: Hints, all: Sentence[]): Cut[] {
     s.levels.forEach((l, k) => {
       const v = s.nums ? quoted(q, s.nums[k]!) : l, W = wordsOf(l), says = s.nums ? sayCol && H.nums.includes(s.nums[k]!) : W.words.length > 0 && W.words.every((w) => w.length > 1 && H.words.includes(w)) && W.nums.every((x) => H.nums.includes(x));
       if (L <= 40 && n[k]! >= 4 && !(text && L > 12)) { const w = { w: 1, where: where(q, "=", v), k }; cut.ways.push(w); sort.push([w, says ? "told" : "other"]); }
-      // All but one set: a warm-up run, readings taken through cloud.
-      if (n[k]! && n[k]! < t.n * 0.5 && (L <= 12 || q.type !== "number" && n[k]! <= t.n * 0.12) && (L > 2 || text)) { const outside = saysOut(l) || !s.nums && l.length > 3 && all.some((x) => x.low.includes(l.toLowerCase()) && saysOut(x.text)), w = { w: outside ? 6 : k === 0 || k === L - 1 ? 2 : 1, where: where(q, "!=", v), k, but: true }; cut.ways.push(w); sort.push([w, "less"]); }
+      // All but one set: a warm-up run, readings taken through cloud. In a table laid out again for the search, only where the write-up says so.
+      if (n[k]! && n[k]! < t.n * 0.5 && (L <= 12 || q.type !== "number" && n[k]! <= t.n * 0.12) && (L > 2 || text)) { const outside = saysOut(l) || !s.nums && l.length > 3 && all.some((x) => x.low.includes(l.toLowerCase()) && saysOut(x.text)), w = { w: outside ? 6 : k === 0 || k === L - 1 ? 2 : 1, where: where(q, "!=", v), k, but: true }; if (outside || !f.strict) { cut.ways.push(w); sort.push([w, "less"]); } }
     });
     put(cut);
   }
@@ -439,7 +441,7 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
         const got = ways.map(({ cut, way }) => { if (cut.col === m.c) return null; const q = of1(cut), S = cut.L + 1, one = (a: ArrayLike<number>) => Array.from({ length: K }, (_, j) => { if (!way.but) return a[j * S + way.k]!; let v = cut.gaps ? a[j * S + cut.L]! : 0; for (let l = 0; l < cut.L; l++) if (l !== way.k) v += a[j * S + l]!; return v; }); return { n: one(q.n), s: one(q.s) }; });
         for (const z of ["mean", "total"] as Stat[]) {
           done.tried++; const val = (g: { n: number[]; s: number[] }, j: number) => (z === "mean" ? g.s[j]! / g.n[j]! : g.s[j]!), price = (i: number, k: number) => -log(ways[k]!.way.w) - 1.5 * T[i]![k]!;
-          const at = W.map((row, i) => { let best = -1; got.forEach((g, k) => { if (g && row.every((w, j) => !w || g.n[j]! > 1 && hit(val(g, j), w)) && (best < 0 || price(i, k) < price(i, best))) best = k; }); return best; }); if (at.some((k) => k < 0) || new Set(at).size < R) continue;
+          const at = W.map((row, i) => { let best = -1; got.forEach((g, k) => { if (g && row.every((w, j) => !w || g.n[j]! > 1 && hit(val(g, j), w)) && (best < 0 || price(i, k) < price(i, best))) best = k; }); return best; }); if (at.some((k) => k < 0) || new Set(at).size < R || at.some((k, i) => T[i]![k]! < 0.6 && T.some((z, l) => l !== i && z[k]! >= 0.9))) continue;
           let gain = 0, readings = 0, cost = -log((f.w * c.w * m.w * stat(z)) / (F.reduce((a, q) => a + q.w * sum(q.nums), 0) || 1) / Math.max(1, sumW ? c.w : 1)) + (C > 1 ? 0.5 : 0); const seen = new Set<string>();
           W.forEach((row, i) => { const g = got[at[i]!]!; cost += Math.max(0.3, -log(ways[at[i]!]!.way.w)); row.forEach((w, j) => { if (!w) return; const key = `${j}|${g.n[j]}|${g.s[j]}`; if (seen.has(key)) return; seen.add(key); readings += g.n[j]!; gain += worth(z, w.v, g.n[j]!, b, 1, w); }); }); if (readings < of * 2) continue;
           put({ f, r: NONE, c, w: 1 }, { lv: null, L: 1, ways: [] }, { w: 1, where: "", k: 0 }, { stat: z, y: [m.c.name], worth: gain, cost, n: readings, hit: of, readings, words: m.words >= 0.4 || m.unit ? 0.5 : 0, each: at.map((k) => ways[k]!.way.where) }, { r: [], c: [], miss: 0 });

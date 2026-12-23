@@ -75,9 +75,9 @@ export function strips(s: Scene, g: Graph) {
   const two = (mark?.parts?.length === 2 ? mark.parts.map((id) => g.fact(id)) : []).filter((f) => !!f), slow = (two[0] ?? mark)?.kind === "p95";
   const of = (f: { where?: string }) => (by ? rowOf(g.group(f.where)) : 0);
   const ends = two.length === 2 && by && two.every((f) => of(f!) >= 0) ? sets.map((_, k) => two.find((f) => of(f!) === k)) : null;
-  // The middles read alike: a fact prints as the student wrote it, and the rest take the same decimals.
+  // The middles read alike: a fact prints as the student wrote it, and the rest take the same decimals. A tick stands at the number over it, also where that is a rate over everything and not the average of the marks.
   const kind = slow ? "p95" : useMean ? "mean" : "median", known = sets.map((q, k) => ends?.[k] ?? r.facts.find((q2) => q2.kind === kind && q2.cols[0] === vn && (by ? g.group(q2.where) === q.k : !q2.where)));
-  const middles = sets.map((_, k) => (slow || ends?.[k] ? known[k]?.value : centre(own[k]!))), have = middles.filter((v): v is number => v !== undefined), told = known.map((f) => f?.text), whole = Math.max(...have.map(Math.abs)) >= 100 ? 0 : Math.max(0, ...told.map((t) => (t ? places2(t) : 0)), told.some(Boolean) ? 0 : reads(have, vc.dp ?? 0));
+  const pooled = (k: number) => { const f = known[k], v = centre(own[k]!); return !!f && v !== undefined && Math.abs(f.value - v) > 0.6 * 10 ** -places2(f.text); }, middles = sets.map((_, k) => (slow || ends?.[k] || pooled(k) ? known[k]?.value : centre(own[k]!))), have = middles.filter((v): v is number => v !== undefined), told = known.map((f) => f?.text), whole = Math.max(...have.map(Math.abs)) >= 100 ? 0 : Math.max(0, ...told.map((t) => (t ? places2(t) : 0)), told.some(Boolean) ? 0 : reads(have, vc.dp ?? 0));
   // Beside two rows or more the scale names the unit once.
   const bare = sets.length > 1 && lettered(vc.unit) ? new RegExp(`\\s?${vc.unit!.replace(/[^\w]/g, "\\$&")}$`) : /$^/;
   const printed = middles.map((v, k) => (v === undefined || (ends && !ends[k]) ? "" : (told[k] && places2(told[k]!) === whole ? told[k]! : unit(number(v, whole), vc.unit)).replace(bare, "")));

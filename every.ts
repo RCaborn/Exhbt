@@ -206,8 +206,8 @@ function columns(a: Ask): Built | null {
 /** The copied row the finding is about, where each row is a part of the file: the one picked out, or the last. */
 const leading = (a: Ask) => { const k = a.c.rows.findIndex((r) => r.name === a.c.strong[0]); return k < 0 ? a.rows - 1 : k; };
 
-/** A heading in the middle of a sentence: "ALL FALLS" is falls. */
-const bare = (s: string) => (/^[A-Z][A-Z ]{3,}$/.test(s) ? s.toLowerCase() : low(s)).replace(/^(?:all|total) (?=\S)/i, "");
+/** What a rate is worked out from, by the file's own headings. */
+const totals = (S: Table, p: Col, w: Col) => `the total of "${heading(S, p)}" over the total of "${heading(S, w)}"`;
 /** Every reading along the column the stretches are cut from, with each stretch's average as a level line over it. */
 function along(a: Ask): Built | null {
   const rate = a.b.stat === "rate", kind = rate ? "mean" : KIND[a.b.stat]; if (kind !== "mean" && kind !== "median") return null;
@@ -222,7 +222,7 @@ function along(a: Ask): Built | null {
   const where = names.map((_, k) => `${between(X, r.x, at.filter((i) => of.get(i) === k))}${out ? ` and ${T} != ${out}` : ""}`), stage = groupsOf(T, out ? [...names, out] : names, at.map((i) => of.get(i) ?? names.length), { ordered: true, made: "the write-up's own stretches", spans: { on: X, where: out ? [...where, `${T} = ${out}`] : where } });
   return { t: tableOf(S, at.length, [alongOf(X, r.x, at), numbers(a.Y, v, a.unit, places(v, dpOf(a.c) + (rate ? 1 : 0))), stage], a.row), v: view("time", [a.Y], { x: X, stage: T }), steps: told.map((_, k) => k),
     facts: told.map((q) => ({ i: q.i, j: q.j, kind, cols: [a.Y, T], conds: [{ col: T, op: "=", value: names[mine.indexOf(q)]! }], n: q.rows.length, ...(rate ? { own: true as const } : {}) })),
-    ...(rest.size ? { aside: { conds: [{ col: T, op: "=", value: out }], text: `${many(a.row)} left out of "${a.c.rows[lead]!.name}"`, n: rest.size } } : {}), ...(rate ? { notes: [`Each level line is all the ${bare(heading(S, p!))} in that part over all its ${bare(heading(S, w!))}.`] } : {}) };
+    ...(rest.size ? { aside: { conds: [{ col: T, op: "=", value: out }], text: `${many(a.row)} left out of "${a.c.rows[lead]!.name}"`, n: rest.size } } : {}), ...(rate ? { notes: [`Each level line is ${totals(S, p!, w!)} in that part.`] } : {}) };
 }
 
 /** Every reading by group, each group's average a tick with its number. */
@@ -240,7 +240,7 @@ function groups(a: Ask): Built | null {
 function overs(a: Ask): Built | null {
   if (a.b.stat !== "rate" || a.b.y.length !== 2 || a.b.each) return null; const S = a.s.t, [p, w] = a.b.y.map((n) => S.cols.find((c) => c.name === n)), cells = a.s.cells.filter((x) => a.c.rows[x.i]!.cells[x.j]), names = cellNames(a, cells); if (!p?.num || !w?.num || !names || cells.length < 2 || cells.length > MOST.groups) return null;
   const val = (i: number) => (a.scale * p.num![i]!) / w.num![i]!, each = cells.map((x) => x.rows.filter((i) => Number.isFinite(val(i)))); if (each.some((r) => r.length < 2)) return null; const v = each.flatMap((r) => r.map(val)), G = called(a, a.G, [a.Y, ...names]);
-  return { t: tableOf(S, v.length, [groupsOf(G, names, each.flatMap((r, g) => r.map(() => g)), { ordered: !!stretches(names) }), numbers(a.Y, v, a.unit, places(v, dpOf(a.c) + 1))], a.row), v: view("marks", [a.Y], { by: G }), notes: [`Each tall tick is all the ${bare(heading(S, p))} there over all its ${bare(heading(S, w))}.`],
+  return { t: tableOf(S, v.length, [groupsOf(G, names, each.flatMap((r, g) => r.map(() => g)), { ordered: !!stretches(names) }), numbers(a.Y, v, a.unit, places(v, dpOf(a.c) + 1))], a.row), v: view("marks", [a.Y], { by: G }), notes: [`Each tall tick is ${totals(S, p, w)} in that group.`],
     facts: cells.map((x, g) => ({ i: x.i, j: x.j, kind: "mean" as const, cols: [a.Y, G], conds: [{ col: G, op: "=" as const, value: names[g]! }], n: each[g]!.length, own: true as const })) };
 }
 
