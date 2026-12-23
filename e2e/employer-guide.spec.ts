@@ -23,7 +23,7 @@ test("the employer guide draws today's exhbt page and says what the checks mean"
   await expect(checks).toContainText("Exhbt doesn’t check what it contains");
   await expect(checks).toContainText("the day it was last published");
 
-  // And what an exhbt does not tell you.
+  // And what the checks don't tell you.
   await expect(page.getByText("Exhbt does not check who the author is. The name is the one they gave us.")).toBeVisible();
   await expect(page.getByText(/a draft our AI wrote from the author.s files/)).toBeVisible();
   if (JOB_LINKS_LIVE) await expect(page.getByText(/why it fits is written by Exhbt, usually by our AI, not by the candidate/)).toBeVisible();

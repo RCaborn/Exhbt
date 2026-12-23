@@ -35,7 +35,7 @@ const FREE = freeFinish({ portfolioHref: "/portfolio" });
 /** The sheet's title and first line, by where the person stands: the words a stranger reads first. */
 export const ADDRESS_WORDS = {
   title: "Your address",
-  claim: `Your address is the link to your exhbt, like ${portfolioHost("your-name")}. You send it with applications and put it on your CV.`,
+  claim: `Your address is the link to your exhbt, like ${portfolioHost("name")}. You send it with applications and put it on your CV.`,
   share: "The link to your exhbt. Send it with applications and put it on your CV.",
   // Then the plan's reason, and the upgrade, or while payments aren't open that they aren't (UsernameForm's UpgradePrompt).
   blocked: (plan: string) =>
@@ -157,7 +157,7 @@ function Checklist(): ReactNode {
   const checks = [
     { done: Boolean(username), text: username ? `Your address is ${portfolioHost(username)}` : "Choose your address" },
     { done: live > 0, text: live > 0 ? `${plural(live, "project is", "projects are")} on your exhbt` : "Add a project and publish it" },
-    { done: plan.isPublic, text: plan.isPublic ? `Your exhbt is public on ${plan.name}` : "Your exhbt goes public on a paid plan" },
+    { done: plan.isPublic, text: plan.isPublic ? "Your plan puts your exhbt online" : "Your exhbt goes public on a paid plan" },
   ];
   return (
     <section className="pe-sheet-part" aria-labelledby="pe-live-h">

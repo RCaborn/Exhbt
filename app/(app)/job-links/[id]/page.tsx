@@ -142,7 +142,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
               Exhbt. You can&apos;t reword a reason; if one is wrong, remove that pick.
             </p>
             {link.picks.length === 0 ? (
-              <p className="mt-4">No projects picked. Add one below.</p>
+              <p className="mt-4">No projects picked. Pick one below.</p>
             ) : (
               <ol aria-label="Picks, in order" className="mt-4 space-y-3">
                 {link.picks.map((p, i) => {
@@ -189,7 +189,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
                               </option>
                             ))}
                           </select>
-                          <Button type="submit" size="sm" label={`Swap ${t}`}>
+                          <Button type="submit" size="sm" label={`Swap ${t}`} className="shrink-0">
                             Swap
                           </Button>
                         </form>
@@ -202,7 +202,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
             {canEdit && link.picks.length < EXHBTS_PER_JOB_LINK && unpicked.length > 0 && (
               <form action={swapJobLinkPick.bind(null, link.id, null)} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
                 <label htmlFor="add-pick" className="text-sm font-semibold sm:shrink-0">
-                  Add a project
+                  Pick a project
                 </label>
                 <select id="add-pick" name="to" className="field py-1.5 text-sm">
                   {unpicked.map((e) => (
@@ -211,8 +211,8 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
                     </option>
                   ))}
                 </select>
-                <Button type="submit" size="sm">
-                  Add
+                <Button type="submit" size="sm" className="shrink-0">
+                  Pick
                 </Button>
               </form>
             )}

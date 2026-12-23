@@ -31,7 +31,7 @@ export function HowItWorks({ username, fileName, question, slug }: { username: s
       sketch: <ArrangeSketch />,
     },
     {
-      title: "It goes live on your site",
+      title: "Your exhbt goes live",
       body: `At ${portfolioHost("name")}, on ${PLAN_NAMES.premium} and ${PLAN_NAMES.max}. Until you publish, only you can see it.`,
       sketch: <LiveSketch name={username} host={portfolioHost(username)} path={slug} />,
       last: true,

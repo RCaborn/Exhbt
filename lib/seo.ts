@@ -82,7 +82,7 @@ export const MARKETING_PAGES: Record<MarketingKey, MarketingPage> = {
   demo: {
     path: "/demo",
     title: "Example exhbt",
-    description: "An example exhbt, an online portfolio, to show what an employer sees. Alex McNeil and the physics degree are real; everything else is made up.",
+    description: "An example online portfolio, to show what an employer sees. Alex McNeil and the physics degree are real; everything else is made up.",
     card: { headline: "An example exhbt", sub: "What an employer sees. The projects and numbers are made up." },
     noindex: true,
   },
@@ -123,9 +123,9 @@ export const marketingImage = (key: MarketingKey) => ({
 
 /** Pricing's description: prices only while the plans are on sale, otherwise the waitlist wording. */
 export function pricingDescription(sell: boolean, maxExtra: string): string {
-  if (!sell) return `Free includes the roadmap and a project to try. ${PLAN_NAMES.premium} puts your exhbt, your online portfolio, at your address, and ${PLAN_NAMES.max} ${maxExtra}. Employers never pay.`;
+  if (!sell) return `Free includes the roadmap and your first project. ${PLAN_NAMES.premium} puts your exhbt, your online portfolio, at your address, and ${PLAN_NAMES.max} ${maxExtra}. Employers never pay.`;
   const price = (p: "premium" | "max") => priceEach(p);
-  return `Free includes the roadmap and a project to try. ${PLAN_NAMES.premium} is ${price("premium")} and puts your exhbt, your online portfolio, at your address. ${PLAN_NAMES.max} is ${price("max")} and ${maxExtra}. Employers never pay.`;
+  return `Free includes the roadmap and your first project. ${PLAN_NAMES.premium} is ${price("premium")} and puts your exhbt, your online portfolio, at your address. ${PLAN_NAMES.max} is ${price("max")} and ${maxExtra}. Employers never pay.`;
 }
 
 /**

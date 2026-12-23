@@ -76,6 +76,9 @@ export default function WhatIsAnExhbt() {
           <p className="mt-6 max-w-[40rem] text-[1.15rem] text-graphite sm:text-[1.3rem]">
             An exhbt is an online portfolio of your projects, at an address of your own. {WHAT_AN_EXHBT_IS}
           </p>
+          <p className="mt-6">
+            <Link href="/demo" className="link font-semibold">Open the example exhbt</Link>
+          </p>
         </div>
       </section>
 
@@ -83,7 +86,7 @@ export default function WhatIsAnExhbt() {
         <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
           <h2 id="layout" className="display-2 max-w-[18ch]">The same parts, every time</h2>
           <p className="mt-4 max-w-[40rem] text-lg text-graphite">
-            Every project is built from the same kinds of parts, so an employer learns the page once and can then skim
+            Every project has the same kinds of parts, so an employer learns the page once and can then skim
             any of them. This one is an example. Alex McNeil is real, but the project and its numbers are made up, so the link
             to the work is left out.
           </p>

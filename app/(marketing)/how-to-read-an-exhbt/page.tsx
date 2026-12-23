@@ -108,7 +108,7 @@ function Guide() {
           </dl>
 
           <section aria-labelledby="not" className="mt-12">
-            <h2 id="not">What an exhbt does not tell you</h2>
+            <h2 id="not">What the checks don&rsquo;t tell you</h2>
             <p className="mt-3">
               The checks confirm that the author stands behind the project and, where Source attached shows, that they attached
               the work. They do not grade the work or verify results with a third party such as a supervisor. Treat a

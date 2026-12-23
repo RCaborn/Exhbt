@@ -99,14 +99,16 @@ async function DraftPage({ user, intoParam }: { user: SessionUser; intoParam?: s
       if (url) preload.push({ fileId: f.id, name: f.path.split("/").pop() ?? "file", mime: f.mime, url });
     }
   }
-  const [v, plan, open] = await Promise.all([draftVerdict(user.id, undefined, into), getPlan(user.id), paymentsOpen()]);
+  const [v, plan, open, kind] = await Promise.all([draftVerdict(user.id, undefined, into), getPlan(user.id), paymentsOpen(), portfolioKind(await isAdmin(user))]);
+  // Where this person's exhbts are listed, by the portfolio switch.
+  const list = kind === "page" ? <Back href="/portfolio">Your exhbt</Back> : <Back href="/exhbts">Your projects</Back>;
 
   return (
     <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
       <MatchPrompt />
       <div className="mx-auto max-w-[40rem]">
         {/* The way back up: to the chooser it was reached from, or, drafting into a teammate's exhbt, to the list. */}
-        <div className="mb-4">{into ? <Back href="/exhbts">Your projects</Back> : <Back href={ADD_EXHBT}>Add a project</Back>}</div>
+        <div className="mb-4">{into ? list : <Back href={ADD_EXHBT}>Add a project</Back>}</div>
         {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
         <div className="rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">
           <h1 className="text-[2rem] sm:text-[2.6rem]">Draft it from your files</h1>

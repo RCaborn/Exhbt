@@ -36,7 +36,7 @@ const keepAim = (back: BuilderState, now: BuilderState): BuilderState => ({ ...b
 const TITLES: Record<Step, string> = {
   you: "About you",
   look: "Your look",
-  projects: "Your exhbt",
+  projects: "Your projects",
   publish: "Publish and share",
 };
 const INTROS: Record<Step, string> = {
@@ -157,7 +157,8 @@ export function Builder(props: BuilderProps & Known) {
           <p className="mb-2 text-sm text-graphite sm:hidden">
             Step {index + 1} of {STEPS.length}
           </p>
-          <ol className="grid grid-cols-4 gap-2 sm:gap-3">
+          {/* A column is never narrower than its words, so the current step's name stays on one line on a phone. */}
+          <ol className="grid grid-cols-[repeat(4,minmax(min-content,1fr))] gap-2 sm:gap-3">
             {STEPS.map((s, i) => {
               const current = s.id === step;
               return (
@@ -180,7 +181,7 @@ export function Builder(props: BuilderProps & Known) {
                           {i + 1}
                         </span>
                       )}
-                      <span className={current ? "" : "max-sm:sr-only"}>{s.label}</span>
+                      <span className={current ? "whitespace-nowrap" : "max-sm:sr-only"}>{s.label}</span>
                       {done[s.id] && <span className="sr-only"> (done)</span>}
                     </span>
                   </a>

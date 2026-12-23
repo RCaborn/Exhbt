@@ -13,7 +13,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const e = demoExhbts.find((x) => x.slug === slug);
-  if (!e) return { title: "Not found" };
+  if (!e) return { title: "Page not found" };
   // Under the demo's entry (lib/seo.ts), so it is kept out of search as /demo is; the description still says, in search
   // results and link previews, what is real and what is made up.
   return marketingMetadata("demo", {

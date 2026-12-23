@@ -6,7 +6,7 @@ import { emptyDoc, LIMITS, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { CLASSIC_FORMATS, FORMAT_RULES, LAYOUT_NOT_OFFERED, OFFERED_FORMATS } from "../lib/exhbt/formats";
 import { whereAPublishedExhbtGoes } from "../lib/exhbt/publish-words";
 import { startingDoc } from "../lib/exhbt/sections";
-import { WHAT_AN_EXHBT_IS } from "../lib/exhbt/what-it-is";
+import { WHAT_YOUR_EXHBT_IS } from "../lib/exhbt/what-it-is";
 import { portfolioHost } from "../lib/hosts";
 import { ADD, ADD_EXHBT, BUILD_IT_YOURSELF, DRAFT_WITH_AI } from "./add-exhbt";
 import { DRAFT_PROJECT, keepClassic, layoutButton, layoutGroup, openLayoutMenu, SEL, signInAs, waitEditor } from "./editor";
@@ -76,8 +76,8 @@ test.describe("The chooser", () => {
     await expect(page.getByRole("heading", ADD.chooserHeading)).toBeVisible();
     await expect(page).toHaveTitle(/^Add a project/);
 
-    // What it is: the product's own sentence, the one /what-is-an-exhbt opens with.
-    await expect(page.getByText(WHAT_AN_EXHBT_IS)).toBeVisible();
+    // What it is: the product's own words, kept beside the sentence /what-is-an-exhbt has.
+    await expect(page.getByText(WHAT_YOUR_EXHBT_IS)).toBeVisible();
 
     // Two ways, each one card with one control, a link, and neither is the page's primary button.
     const draft = page.locator(ADD.draftWay);
@@ -107,7 +107,7 @@ test.describe("The chooser", () => {
 
     // Where it ends up: the publish step's own sentence, with this person's portfolio address.
     const where = page.getByTestId("where-it-goes");
-    await expect(where).toContainText("Publishing puts this project on your exhbt at");
+    await expect(where).toContainText("Publishing puts a project on your exhbt at");
     await expect(where).toContainText("with its own link to send with applications.");
     await expect(where.getByRole("link")).toHaveAttribute("href", `/p/${username}`);
     // On a plan with a public portfolio nothing says an exhbt stays private.
@@ -456,7 +456,7 @@ test.describe("Addresses that skip the chooser", () => {
     await waitForResult(page);
     const roadmap = new URL(page.url()).pathname;
     await unlockProjects(page, { email });
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(`${roadmap}?view=projects`)}`);
 
     const seen: string[] = [];
@@ -531,7 +531,7 @@ test.describe("The plan's rules", () => {
     // Before anyone starts: on Free an exhbt stays private.
     await expect(page.locator("[data-free-private]")).toHaveText(`On ${PLAN_NAMES.free}, a project stays private: only you can see it until you pay to put it online.`);
     await expect(page.locator('[data-where="later"]')).toHaveText(
-      `${whereAPublishedExhbtGoes(portfolioHost("yourname"))} Publishing to your own link comes with ${PLAN_NAMES.premium}.`,
+      `${whereAPublishedExhbtGoes(portfolioHost("name"))} Publishing to your address comes with ${PLAN_NAMES.premium}.`,
     );
     await axe(page);
     await page.goto(DRAFT_WITH_AI);

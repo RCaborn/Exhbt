@@ -88,7 +88,7 @@ export const W = {
   /* ---------- Add an exhbt ---------- */
   addHeading: "Your next project goes here",
   addExhbt: "Add a project",
-  addWhat: "A project is one piece of your work in a short, checked write-up, with its key result. Each one you add shows here.",
+  addWhat: "Each one you add shows here, as a short, checked write-up with its key result.",
   room: (used: number, limit: number, plan: string) => `${used} of ${limit} on ${plan}`,
   seePlansUpgrade: "See plans",
   freeNote: "On your plan a project stays a draft that only you can see.",

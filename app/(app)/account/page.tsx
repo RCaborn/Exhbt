@@ -127,7 +127,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </Notice>
         )}
         <p>
-          This removes your account, your CV text, your roadmaps, your exhbt and its projects, and every file you uploaded straight away. It cannot be undone.
+          This removes your account, your CV text, your roadmaps, your exhbt, your projects and every file you uploaded straight away. It cannot be undone.
           If you pay for a plan, deleting your account cancels it first, so it won&rsquo;t renew.
         </p>
         <DeleteAccountForm />

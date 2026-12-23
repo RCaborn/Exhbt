@@ -24,13 +24,13 @@ test.describe("What publishing says about the portfolio", () => {
     expect(portfolioAddress("/p/rory")).toBe("/p/rory");
   });
 
-  test("with no username yet, the sheet says exhbts go on a portfolio at yourname.exhbt.co.uk, and links to choosing one", async ({ page }) => {
+  test("with no username yet, the sheet says exhbts go on a portfolio at name.exhbt.co.uk, and links to choosing one", async ({ page }) => {
     await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail("nouser"))}&next=/exhbts`);
     await page.goto("/dev/plan?plan=premium&next=/exhbts");
     await startFromScratch(page);
     await openPublishSheet(page);
     const s = publishSheet(page);
-    await expect(s.getByText("You need a username to publish, because your projects go on your own exhbt at yourname.exhbt.co.uk.")).toBeVisible();
+    await expect(s.getByText("You need a username to publish, because your projects go on your own exhbt at name.exhbt.co.uk.")).toBeVisible();
     await expect(s.getByRole("link", { name: "Choose one" })).toHaveAttribute("href", "/account/portfolio");
   });
 

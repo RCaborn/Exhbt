@@ -127,7 +127,7 @@ test.describe("marketing pages", () => {
     expect(marketingSitemapPages().filter((p) => p.url.includes("/demo"))).toEqual([]);
     // The words Alex approved, in search results and on the link preview's card.
     expect(MARKETING_PAGES.demo.description).toBe(
-      "An example exhbt, an online portfolio, to show what an employer sees. Alex McNeil and the physics degree are real; everything else is made up.",
+      "An example online portfolio, to show what an employer sees. Alex McNeil and the physics degree are real; everything else is made up.",
     );
     expect(MARKETING_PAGES.demo.card.sub).toBe("What an employer sees. The projects and numbers are made up.");
     for (const path of ["/demo", ...demoExhbts.map((e) => `/demo/${e.slug}`)]) {

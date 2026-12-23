@@ -70,7 +70,7 @@ test.describe("Upgrade at the point of need", () => {
     // "Review and publish" says why, in its sheet.
     await openPublishSheet(page);
     const prompt = page.getByTestId("upgrade-prompt");
-    await expect(prompt).toContainText(`Publishing to your own link comes with ${PLAN_NAMES.premium}.`);
+    await expect(prompt).toContainText(`Publishing to your address comes with ${PLAN_NAMES.premium}.`);
     const upgrade = prompt.getByRole("link", { name: `Upgrade to ${PLAN_NAMES.premium} (${priceEach("premium")})` });
     await expect(upgrade).toHaveAttribute("href", "/account/billing");
     await expect(prompt.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");

@@ -79,8 +79,8 @@ test.describe("A roadmap idea, signed out, at page: the one-press way in (lib/ro
     await expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
     await page.getByLabel("Name").fill("Priya Shah");
     await page.getByLabel("Email", { exact: true }).fill(email);
-    await page.getByRole("button", { name: "Show my projects" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await page.getByRole("button", { name: "Show my ideas" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
 
     // One press on an idea: Check your email, and the email's link (the development server's stand-in for it).
     const pressable = page.getByRole("button", { name: /^Email me a link to add it as a project: / });

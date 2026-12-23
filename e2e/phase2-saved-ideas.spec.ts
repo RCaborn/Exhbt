@@ -23,7 +23,7 @@ async function roadmapWithIdeas(page: Page, role: string) {
   await waitForResult(page);
   const roadmapUrl = page.url().split("?")[0];
   await page.goto(`${roadmapUrl}?view=projects`);
-  await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
   return roadmapUrl;
 }
 

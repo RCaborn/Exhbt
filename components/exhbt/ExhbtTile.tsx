@@ -12,8 +12,8 @@ export type TileExhbt = Pick<ExhbtData, "title" | "context" | "methodology" | "s
 /**
  * Compact portfolio tile: what an employer scans before opening an exhbt.
  * One big result number, the methodology as a single strip, skills as boxes, and
- * the exhbt seal. `position` (1-based) gives its catalogue number. The whole tile
- * links to the full exhbt.
+ * the exhbt seal. `position` (1-based) gives its catalogue number, left out where the tile stands alone. The
+ * whole tile links to the full exhbt.
  */
 export function ExhbtTile({
   exhbt: e,
@@ -25,7 +25,7 @@ export function ExhbtTile({
 }: {
   exhbt: TileExhbt;
   href: string;
-  position: number;
+  position?: number;
   maxSkills?: number;
   headingLevel?: "h2" | "h3";
   /** Teammates, as text (TeamLine): the tile is a link, so nothing inside it may be one. */
@@ -39,8 +39,8 @@ export function ExhbtTile({
       className="card-link group flex h-full flex-col rounded-[16px] border border-line bg-surface p-5 shadow-pack sm:p-6"
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="font-mono text-[0.8125rem] font-semibold" data-catalogue>{catalogueNo(position)}</span>
-        <span className="flex items-center gap-2.5">
+        {position !== undefined && <span className="font-mono text-[0.8125rem] font-semibold" data-catalogue>{catalogueNo(position)}</span>}
+        <span className="ml-auto flex items-center gap-2.5">
           <Seal asLink={false} compact />
           <ArrowUpRight aria-hidden size={18} strokeWidth={2} className="text-slate group-hover:text-ink" />
         </span>

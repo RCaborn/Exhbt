@@ -103,7 +103,14 @@ const GUIDE_KEY = "exhbt-guide-hidden";
 /** Whether `now` is the very copy `offered` (the same time and the same doc). */
 const sameCopy = (now: Backup | null, offered: Backup) => Boolean(now && now.at === offered.at && JSON.stringify(now.doc) === JSON.stringify(offered.doc));
 
-export function Editor(props: EditorProps & { /** This editor only: how this person gets to the new editor, if they may use it (LayoutPicker). */ newEditor?: NewEditorWay }) {
+export function Editor(
+  props: EditorProps & {
+    /** This editor only: how this person gets to the new editor, if they may use it (LayoutPicker). */
+    newEditor?: NewEditorWay;
+    /** Portfolio first (decision 0031): the way back is to the person's exhbt, and says so. */
+    portfolioFirst?: boolean;
+  },
+) {
   const { id, status, slug, liveBase, hiddenOnPortfolio, owner, planBlock, canGoLive, maxFileMb } = props;
   const [doc, setDoc] = useState<ExhbtDoc>(props.initialDoc);
   // What the draft page passed on, kept from the first render: it comes off the address below, so a
@@ -421,8 +428,8 @@ export function Editor(props: EditorProps & { /** This editor only: how this per
   return (
     <div className="editor-touch bg-mist" data-ready={ready || undefined} inert={!ready || undefined} onBlur={() => void autosave.flush()}>
       <div className="mx-auto max-w-[78rem] px-4 pt-8 pb-16 sm:px-8 xl:max-w-[90rem]">
-        <Link href="/exhbts" className="inline-flex items-center gap-1.5 text-sm font-semibold hover:text-graphite">
-          <ArrowLeft aria-hidden size={15} strokeWidth={2.25} /> Your projects
+        <Link href={props.portfolioFirst ? "/portfolio" : "/exhbts"} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:text-graphite">
+          <ArrowLeft aria-hidden size={15} strokeWidth={2.25} /> {props.portfolioFirst ? "Your exhbt" : "Your projects"}
         </Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <h1 className="text-[2rem] sm:text-[2.5rem]">Edit project</h1>
@@ -812,7 +819,7 @@ export function Editor(props: EditorProps & { /** This editor only: how this per
                     <Button variant="primary" loading={publishing} disabled={publishing} onClick={publish} label={status === "published" ? "Publish changes" : "Publish"}>
                       {status === "published" ? "Publish changes" : "Publish"}
                     </Button>
-                    {status === "published" && <ConfirmAction label="Unpublish" question="Take it off your exhbt?" confirmLabel="Yes, unpublish" action={() => unpublishExhbt(id)} />}
+                    {status === "published" && <ConfirmAction label="Unpublish" question="Take this project offline?" confirmLabel="Yes, unpublish" action={() => unpublishExhbt(id)} />}
                   </div>
                   <div role="status" className="mt-3">
                     {summaryLines.length > 0 && (

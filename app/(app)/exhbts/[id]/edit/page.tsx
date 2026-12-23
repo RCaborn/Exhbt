@@ -113,6 +113,8 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
   const asked = query.editor === "classic";
   const admin = await isAdmin(user);
   const kind = await editorKind(admin);
+  // Portfolio first (decision 0031): the way back, and a first publish in the new editor, go to the portfolio.
+  const portfolioFirst = (await portfolioKind(admin)) === "page";
 
   return (
     <>
@@ -136,7 +138,7 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
         {/* An admin whose editor is the classic one: the way to the new one, and nobody else is sent it. */}
         {admin && kind === "classic" && <TryNewEditor id={record.id} />}
         {/* The way to the new editor, said beside a layout only it can edit, and only to a person who may use it: one whose editor it is (this visit asked for the classic one), or an admin who can switch it on. */}
-        <Editor {...editorProps} newEditor={kind === "page" ? "visit" : admin ? "switch" : undefined} />
+        <Editor {...editorProps} newEditor={kind === "page" ? "visit" : admin ? "switch" : undefined} portfolioFirst={portfolioFirst} />
       </div>
     ) : (
       <EditorGate
@@ -149,8 +151,7 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
         // What "See as a visitor" draws as the public page does: the team byline and the date beside the checks.
         team={await teamFor(record, onAppHost && profile.username ? portfolioHost(profile.username) : (await headers()).get("host"))}
         publishedAt={record.publishedAt}
-        // Portfolio first (decision 0031): the way back and a first publish go to the portfolio.
-        portfolioFirst={(await portfolioKind(admin)) === "page"}
+        portfolioFirst={portfolioFirst}
       />
     )}
     </>
