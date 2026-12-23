@@ -147,15 +147,15 @@ test.describe("Each new theme's page", () => {
     });
   }
 
-  test("Night's 1 and ± come from a face of its own, and no other letter does", async ({ page }) => {
+  test("Night's 1 and ±, and the Vietnamese letters its face lacks, come from two files of its own, and no other letter does", async ({ page }) => {
     await page.goto(`/p/${await seed(page, "night2")}`);
     const root = page.locator("[data-look]").first();
     await expect(root).toBeVisible();
-    await root.evaluate((el) => el.append(Object.assign(document.createElement("p"), { id: "ones", className: "pf-display", textContent: "±11% l" })));
+    await root.evaluate((el) => el.append(Object.assign(document.createElement("p"), { id: "ones", className: "pf-display", textContent: "±11% l\u1ec5\u1ecb" })));
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("DOM.enable");
     await cdp.send("CSS.enable");
-    // How many of the six letters each downloaded file drew: the ± and the two ones, and the rest. Asked again until both have come.
+    // How many of the eight letters each downloaded file drew: ễ and ị; the ± and the two ones; the rest. Asked again until all have come.
     await expect
       .poll(async () => {
         const { root: doc } = await cdp.send("DOM.getDocument");
@@ -163,7 +163,7 @@ test.describe("Each new theme's page", () => {
         const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
         return fonts.map((f) => (f.isCustomFont ? f.glyphCount : `${f.glyphCount} in ${f.familyName}`)).sort();
       })
-      .toEqual([3, 3]);
+      .toEqual([2, 3, 3]);
   });
 
   test("Exhbt's marks are firmer for a reader who asks for more contrast, and an earlier look asks for no new face", async ({ page }) => {

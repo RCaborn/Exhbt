@@ -29,15 +29,17 @@ const FACE: Record<NewThemeId, { display: string; body: string }> = {
   logbook: { display: "JetBrains", body: "Plex" },
   gallery: { display: "Mona 75", body: "Mona 84" },
 };
-const FILE: Record<string, keyof typeof FACES> = {
-  Newsreader: "NEWSREADER_500",
-  Nunito: "NUNITO_800",
-  "Mona 84": "MONA_SANS_84_640",
-  "Mona 75": "MONA_SANS_75_850",
-  Instrument: "INSTRUMENT_SERIF_400",
-  Plex: "IBM_PLEX_SANS_600",
-  JetBrains: "JETBRAINS_MONO_700",
+const FILE: Record<string, [face: keyof typeof FACES, letters: keyof typeof FACES]> = {
+  Newsreader: ["NEWSREADER_500", "NEWSREADER_LETTERS_500"],
+  Nunito: ["NUNITO_800", "NUNITO_LETTERS_800"],
+  "Mona 84": ["MONA_SANS_84_640", "MONA_SANS_LETTERS_84_640"],
+  "Mona 75": ["MONA_SANS_75_850", "MONA_SANS_LETTERS_75_850"],
+  Instrument: ["INSTRUMENT_SERIF_400", "INSTRUMENT_SERIF_LETTERS_400"],
+  Plex: ["IBM_PLEX_SANS_600", "IBM_PLEX_SANS_LETTERS_600"],
+  JetBrains: ["JETBRAINS_MONO_700", "JETBRAINS_MONO_LETTERS_700"],
 };
+/** A face with its accented letters after it: loadFonts in card.tsx says why they come in two files. */
+const family = (name: string) => `${name}, ${name} letters`;
 
 const lookOf = (theme: PortfolioTheme): Look => {
   const look = theme.look as NewThemeId;
@@ -49,13 +51,14 @@ const lookOf = (theme: PortfolioTheme): Look => {
     vars: theme.parts!.vars,
     tracking,
     upper: theme.parts!.vars["--pf-name-case"] === "uppercase",
-    size: (px) => ({ fontFamily: FACE[look].display, fontSize: px, letterSpacing: `${tracking}em`, color: theme.palette.heading }),
+    size: (px) => ({ fontFamily: family(FACE[look].display), fontSize: px, letterSpacing: `${tracking}em`, color: theme.palette.heading }),
   };
 };
 
 const draw = (l: Look, node: React.ReactElement) => {
   const own = [...new Set(Object.values(FACE[l.look]))].filter((name) => FILE[name]);
-  const fonts = [...loadFonts(), ...own.map((name) => ({ name, data: base64Bytes(FACES[FILE[name]!]), weight: 400 as const, style: "normal" as const }))];
+  const files = own.flatMap((name) => [[name, FILE[name]![0]] as const, [`${name} letters`, FILE[name]![1]] as const]);
+  const fonts = [...loadFonts(), ...files.map(([name, file]) => ({ name, data: base64Bytes(FACES[file]), weight: 400 as const, style: "normal" as const }))];
   return new ImageResponse(node, { ...OG_SIZE, fonts });
 };
 
@@ -86,7 +89,7 @@ function Face({ l, name, photo, size, scale = 2 }: { l: Look; name: string; phot
           justifyContent: "center",
           background: l.p.avatar,
           color: l.p.avatarInk,
-          fontFamily: FACE[l.look].display,
+          fontFamily: family(FACE[l.look].display),
           fontSize: size * (l.look === "gallery" ? 0.46 : 0.38),
           letterSpacing: "-0.02em",
         })}
@@ -151,7 +154,7 @@ function Card({ l, host, children }: { l: Look; host: string; children: ReactNod
         flexDirection: "column",
         background: p.ground,
         color: p.ink,
-        fontFamily: FACE[look].body,
+        fontFamily: family(FACE[look].body),
         padding: boxed ? 36 : `${ROOM.top}px ${ROOM.side}px 46px`,
       }}
     >

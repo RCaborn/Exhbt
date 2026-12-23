@@ -39,6 +39,16 @@ const nightFigures = localFont({
     { prop: "size-adjust", value: "95%" },
   ],
 });
+// It has no Vietnamese or Yoruba letters either (ễ, ọ), and its names came out in two hands. These are Newsreader's, at weight
+// 410 and narrowed to 72%, which gives them Instrument's own stems and widths: 7 KB, fetched only for a name that needs them.
+const nightLetters = localFont({
+  src: "./fonts/night-letters.woff2",
+  weight: "400",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+100-24F, U+259, U+2BC, U+1E00-1EFF" }],
+});
 
 const SANS = '"Inter", system-ui, sans-serif';
 const FAMILY: Record<FontKey, string> = {
@@ -51,7 +61,7 @@ const FAMILY: Record<FontKey, string> = {
   nunito: `${nunito.style.fontFamily}, ${SANS}`,
   "newsreader-italic": `${newsreaderItalic.style.fontFamily}, ${newsreader.style.fontFamily}, Georgia, "Times New Roman", serif`,
   "mona-sans": `${monaSans.style.fontFamily}, ${SANS}`,
-  "instrument-serif": `${nightFigures.style.fontFamily}, ${instrumentSerif.style.fontFamily}, Georgia, "Times New Roman", serif`,
+  "instrument-serif": `${nightFigures.style.fontFamily}, ${instrumentSerif.style.fontFamily}, ${nightLetters.style.fontFamily}, Georgia, "Times New Roman", serif`,
 };
 
 /** The CSS font-family for a face. */
