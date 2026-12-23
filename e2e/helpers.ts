@@ -158,5 +158,26 @@ export async function buildAhead(request: APIRequestContext, paths: string[]) {
   await warm(request, [`/auth/dev?email=${encodeURIComponent(uniqueEmail("ahead"))}&next=%2Faccount`, ...paths]);
 }
 
+/**
+ * Holds back the browser file whose name holds `name` (the code one of the editors loads on its own), as a slow connection does,
+ * until the function it gives back is called. The files are named after what is in them on the development server and in the tests'
+ * build (next.config.ts). Letting go waits for the file to have been asked for, and fails if it never is: a test that held nothing
+ * back has seen nothing.
+ */
+export async function holdBack(page: Page, name: RegExp): Promise<() => Promise<void>> {
+  let asked = 0;
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(name, async (route) => {
+    asked++;
+    await held;
+    await route.continue();
+  });
+  return async () => {
+    await expect.poll(() => asked, `a file named ${name} is asked for`).toBeGreaterThan(0);
+    release();
+  };
+}
+
 /** An id nobody has, to ask for a page that takes one. */
 export const NO_ONES_ID = "00000000-0000-4000-8000-000000000000";

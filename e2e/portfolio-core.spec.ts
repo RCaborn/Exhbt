@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { SKEW_MS, staleness } from "../components/portfolio-editor/pending";
 import { applyUndo, entryFor } from "../components/portfolio-editor/undo";
 import type { BuilderState } from "../app/(app)/portfolio/steps";
+import { holdBack } from "./helpers";
 import { HOME, READY, call, changeWith, expect, field, focusedPath, fresh, openEditor, saveState, seed, setKind, settle, signIn, signUpToEditor, stateNow, test, textbox, typeIn, uiNow, undoLabel, valueAt, waitReady, waitSaved, waitSavedOnPage } from "./portfolio-editor";
 
 // The one-page portfolio editor's core (decision 0031; brief E of docs/briefs/portfolio-first): which
@@ -358,12 +359,7 @@ test.describe("The crash fallback", () => {
   test("nothing moves when the editor arrives: the loading view is the page it draws", async ({ page }) => {
     const f = fresh(sparseFixture("x", null), "standin");
     // The editor's chunk is held back, as a slow connection holds it.
-    let release!: () => void;
-    const held = new Promise<void>((r) => (release = r));
-    await page.route(/PortfolioEditor/, async (route) => {
-      await held;
-      await route.continue();
-    });
+    const release = await holdBack(page, /PortfolioEditor/);
     await openEditor(page, f, { wait: false });
     const loading = page.locator('[data-editor="portfolio"][data-loading]');
     await expect(loading.locator(HOME)).toBeVisible();
@@ -379,7 +375,7 @@ test.describe("The crash fallback", () => {
         return { top: root.y + window.scrollY, parts };
       }, HOME);
     const before = await measure();
-    release();
+    await release();
     await waitReady(page);
     await settle(page);
     expect(await measure()).toEqual(before);

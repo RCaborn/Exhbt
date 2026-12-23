@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe links standin2"
+run-name: "probe links topbar8"
 on:
   workflow_dispatch:
 concurrency:
@@ -23,35 +23,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Serve a built copy of the site
+      # A download here can stall for good: three minutes a try, three tries (23 Dec, 11:50).
+      - run: |
+          for try in 1 2 3; do timeout 180 npx playwright install --with-deps chromium webkit && exit 0; echo "try $try did not finish"; sudo pkill -x apt-get || true; sleep 5; done; exit 1
+      - name: Let Safari's engine run any spec
         run: |
           python3 - <<'P'
-          open("built-loader.cjs", "w").write("""module.exports = (src) => src.replace(/process\\.env\\.NODE_ENV/g, '"test"');\n""")
-          p = "next.config.ts"; s = open(p, encoding="utf8").read(); a = "const nextConfig: NextConfig = {\n"
+          p = "playwright.config.ts"; s = open(p, encoding="utf8").read(); a = "    ...(WEBKIT ? webkitProjects : []),\n"
           assert s.count(a) == 1
-          s = s.replace(a, a + """  typescript: { ignoreBuildErrors: true },
-            eslint: { ignoreDuringBuilds: true },
-            webpack: (c, { isServer }) => {
-              const here = process.cwd();
-              // A held-back file is known by its name (RichEditor, PortfolioEditor), as on the development server.
-              if (!isServer) c.optimization.chunkIds = "named";
-              c.module.rules.unshift({ test: /\\.(ts|tsx)$/, include: (f: string) => f.startsWith(here) && !f.includes("node_modules"), enforce: "pre", use: [{ loader: here + "/built-loader.cjs" }] });
-              return c;
-            },
-          """)
-          open(p, "w", encoding="utf8").write(s)
-          p = "playwright.config.ts"; s = open(p, encoding="utf8").read()
-          for a, b in (("command: `npx next dev -p ${PORT}`", "command: `npx next build && npx next start -p ${PORT}`"), ("timeout: 180_000", "timeout: 1_200_000")):
-              assert s.count(a) == 1, a
-              s = s.replace(a, b)
+          s = s.replace(a, a + '    ...(WEBKIT ? [{ name: "any-safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine } }, { name: "any-iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine } }] : []),\n')
           open(p, "w", encoding="utf8").write(s)
           P
-          git diff --stat; cat built-loader.cjs
       - name: Run
         run: |
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
-          
-          
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/zz-standin-probe.spec.ts e2e/portfolio-core.spec.ts:358 --repeat-each=8 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          export E2E_WEBKIT=1
+          export E2E_BUILT=1
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=safari --project=desktop e2e/editor-topbar.spec.ts:431 e2e/editor-topbar.spec.ts:415 --repeat-each=10 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
