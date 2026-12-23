@@ -46,7 +46,7 @@ function Loading() {
   ) : null;
 }
 
-const PortfolioEditor = dynamic(() => again(() => import("./PortfolioEditor")).then((m) => m.PortfolioEditor), { ssr: false, loading: Loading });
+const PortfolioEditor = dynamic(() => again(() => import(/* webpackChunkName: "PortfolioEditor" */ "./PortfolioEditor")).then((m) => m.PortfolioEditor), { ssr: false, loading: Loading });
 
 /** The longest the fallback waits for the newest state to reach the server before it reloads. */
 const FLUSH_MS = 3000;

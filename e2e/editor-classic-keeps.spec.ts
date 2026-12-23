@@ -4,7 +4,7 @@ import { SCHEMA_VERSION, text, type ContentSection, type ExhbtDoc, type Section 
 import { QUOTE_HINT, type Format } from "../lib/exhbt/formats";
 import { tileFromDoc } from "../lib/exhbt/headline";
 import { ExhbtTile } from "../components/exhbt/ExhbtTile";
-import { SEL, waitForSave } from "./editor-classic-helpers";
+import { noteSaving, SEL, waitForSave } from "./editor-classic-helpers";
 
 // The classic editor keeps what it does not edit (docs/briefs/edit-on-page/r2-e-classic-editor.md): a flowchart
 // that has been moved or removed, a pull quote, a before or after mark, My role, a link with no address and a
@@ -44,6 +44,7 @@ async function open(page: Page, tag: string, doc: ExhbtDoc): Promise<{ id: strin
   const { id } = (await res.json()) as { id: string };
   await page.goto(`/auth/dev?email=${username}@example.com&next=/exhbts`);
   await expect(page.getByRole("heading", SEL.listHeading)).toBeVisible();
+  await noteSaving(page);
   await page.goto(`/exhbts/${id}/edit?editor=classic`);
   await expect(page.getByRole("heading", SEL.editHeading)).toBeVisible();
   await expect(page.locator(SEL.ready)).toBeAttached();

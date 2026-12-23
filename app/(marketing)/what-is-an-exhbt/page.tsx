@@ -71,7 +71,7 @@ export default function WhatIsAnExhbt() {
       {/* The hero lies on the hero ground (decision 0034), read from the theme's token. */}
       <section className="bg-surface [background-image:var(--exhbt-finish-ground)]">
         <div className="mx-auto max-w-[72rem] px-4 pt-14 pb-16 sm:px-8 lg:pt-20 lg:pb-20">
-          <h1 className="display display-hero max-w-[14ch]">
+          <h1 className="display display-hero max-w-[8.8em]">
             What is an <span className="highlight">exhbt?</span>
           </h1>
           <p className="mt-6 max-w-[40rem] text-[1.15rem] text-graphite sm:text-[1.3rem]">
@@ -85,7 +85,7 @@ export default function WhatIsAnExhbt() {
 
       <section aria-labelledby="layout" className="border-t border-line bg-mist">
         <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
-          <h2 id="layout" className="display-2 max-w-[18ch]">The same parts, every time</h2>
+          <h2 id="layout" className="display-2 max-w-[11.5em]">The same parts, every time</h2>
           <p className="mt-4 max-w-[40rem] text-lg text-graphite">
             Every project has the same kinds of parts, so an employer learns the page once and can then skim
             any of them. This one is an example. Alex McNeil is real, but the project and its numbers are made up, so the link
@@ -127,7 +127,7 @@ export default function WhatIsAnExhbt() {
 
       <section aria-labelledby="proof" className="bg-surface">
         <div className="mx-auto grid max-w-[72rem] gap-10 px-4 py-20 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:py-28">
-          <h2 id="proof" className="display-2 max-w-[14ch]">How it proves a skill</h2>
+          <h2 id="proof" className="display-2 max-w-[8.8em]">How it proves a skill</h2>
           <div className="max-w-[36rem] space-y-5 text-lg text-graphite">
             <p>
               A CV says you&rsquo;re good with data. A project on your exhbt shows the question you asked, the steps you took, the
@@ -148,7 +148,7 @@ export default function WhatIsAnExhbt() {
 
       <section aria-labelledby="make" className="border-t border-line bg-mist">
         <div className="mx-auto max-w-[72rem] px-4 py-20 sm:px-8 lg:py-28">
-          <h2 id="make" className="display-2 max-w-[18ch]">How you add a project</h2>
+          <h2 id="make" className="display-2 max-w-[11.5em]">How you add a project</h2>
           <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {MAKE.map((s) => (
               <li key={s.name} className="flex">

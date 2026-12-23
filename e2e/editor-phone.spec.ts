@@ -270,7 +270,7 @@ test("a tap on a finding and typing at once, before its editor has loaded, keep 
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(" Tapped and typed.");
   await expect(box).not.toHaveAttribute("data-live");
-  release();
+  await release();
   await expect(box).toHaveAttribute("data-live", "true");
   await expect(box.locator(".ProseMirror")).toBeFocused();
   await page.keyboard.type(" More.");

@@ -27,6 +27,26 @@ const pendingBox = (page: Page) => page.getByRole("status").filter({ hasText: "W
  */
 const spoken = (page: Page) => page.getByRole("main").locator('.sr-only[aria-live="polite"]:not([role])');
 const SPOKEN = "Writing your project ideas. This usually takes under a minute. You can stay on this page; it updates by itself.";
+/** What the region says as the ideas come onto the page. */
+const ARRIVED = "Your project ideas are ready.";
+/**
+ * Everything the hidden region has said, in order, from when it was drawn: "" first when it came empty. Heard from the
+ * document, so a region drawn afresh on the way Back is heard too.
+ */
+const listen = (page: Page) =>
+  page.evaluate(() => {
+    const heard: string[] = ((window as unknown as { __heard: string[] }).__heard = []);
+    const which = '.sr-only[aria-live="polite"]:not([role])';
+    const now = () => document.querySelector(`#main ${which}`)?.textContent;
+    const hear = (words: string | null | undefined) => words != null && words !== heard.at(-1) && heard.push(words);
+    hear(now());
+    new MutationObserver((changes) => {
+      // A region that came with this change is heard as it came: whatever is in it now, it held on arrival.
+      for (const c of changes) for (const n of c.addedNodes) if (n instanceof Element && (n.matches(which) || n.querySelector(which))) heard.length = 0;
+      hear(now());
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+const heard = (page: Page) => page.evaluate(() => (window as unknown as { __heard: string[] }).__heard);
 const statusOf = async (page: Page, id: string) => (await (await page.request.get(`/api/roadmap/${id}/ideas`)).json()).status;
 
 test.describe("Project ideas: loading and failure", () => {
@@ -42,6 +62,8 @@ test.describe("Project ideas: loading and failure", () => {
 
     // Marks the document so a full reload would be noticed.
     await page.evaluate(() => ((window as unknown as { __kept: boolean }).__kept = true));
+    await expect(spoken(page)).toHaveText(SPOKEN);
+    await listen(page);
     await expect(ideaList(page)).toHaveCount(3, { timeout: 30_000 });
     await expect(ideaList(page).first()).toContainText("Placeholder project 1");
     expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept)).toBe(true);
@@ -49,6 +71,8 @@ test.describe("Project ideas: loading and failure", () => {
     // The hidden region outlives the box: still in the card once the ideas are listed, and empty.
     await expect(spoken(page)).toHaveCount(1);
     await expect(spoken(page)).toHaveText("");
+    // A person who can't see them come is told.
+    expect(await heard(page)).toEqual([SPOKEN, ARRIVED, ""]);
     await expect(page.getByText(NOTHING)).toHaveCount(0);
   });
 
@@ -119,6 +143,14 @@ test.describe("Project ideas: loading and failure", () => {
     // The wait's words come into the region that was there, empty, before the gate was sent.
     await expect(region).toHaveText(SPOKEN);
     expect(await region.evaluate((el) => (el as unknown as { __kept?: boolean }).__kept), "the region from the gate page").toBe(true);
+    // Away to another page and Back: the card, the region and the box are all drawn at once, and the region comes empty.
+    await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
+    await page.waitForURL(/\/legal\/privacy/);
+    await listen(page);
+    await page.goBack();
+    await expect(pendingBox(page)).toBeVisible();
+    await expect(region).toHaveText(SPOKEN);
+    expect(await heard(page)).toEqual(["", SPOKEN]);
   });
 
   test("a failed run says so plainly, and Try again brings the ideas", async ({ page }) => {
@@ -141,7 +173,11 @@ test.describe("Project ideas: loading and failure", () => {
     // Read straight after the press: the stand-in can bring the ideas within a couple of seconds, which empty the region.
     await expect(region).toHaveText(SPOKEN);
     expect(await region.evaluate((el) => (el as unknown as { __kept?: boolean }).__kept)).toBe(true);
+    // The button has gone with its box. The page's heading has the focus, and still has it once the ideas are here.
+    const heading = page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" });
+    await expect(heading).toBeFocused();
     await expect(ideaList(page)).toHaveCount(3);
+    await expect(heading).toBeFocused();
     await expect(alert).toHaveCount(0);
   });
 
