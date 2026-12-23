@@ -11,16 +11,17 @@ import { sentences } from "./text";
  * scale does. Neither makes a title false, so it stands. The model is asked once to put it right.
  */
 const NUMBERS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"], numberOf = (t: string): number => (/^\d+$/.test(t) ? Number(t) : NUMBERS.indexOf(t.toLowerCase()));
-const stems = (s: string): string[] => wordsOf(s).filter((w) => !w.small && w.n === undefined).map((w) => w.w), COUNTED = new RegExp(`\\b(?:(all|both|each of|every one of)\\s+)?(?:(?:the|our|my|its|their)\\s+)?(\\d{1,2}|${NUMBERS.slice(2).join("|")})\\s+((?:(?!of\\b|in\\b|out\\b|to\\b|and\\b|or\\b)[a-z][a-z'\u2019-]*\\s+){0,2}?)([a-z][a-z-]*)`, "gi");
+const stems = (s: string): string[] => wordsOf(s).filter((w) => !w.small && w.n === undefined).map((w) => w.w), COUNTED = new RegExp(`\\b(?:(all|both|each of|every one of)\\s+)?(?:(?:the|our|my|its|their)\\s+)?(\\d{1,2}|${NUMBERS.slice(2).join("|")})\\s+((?:(?!(?:of|in|on|at|out|to|and|or|with|from|by|for|that|who|which)\\b)[a-z][a-z'\u2019-]*(?:\\s+|$|(?=[.,;:!?]))){1,3})`, "gi");
 
 /** "All seven scheme streets" over nine rows, when nothing on the graph says which seven. */
 export function unnamed(p: Copied, paper: Paper): Fault | null {
   const all = p.rows.length, what = new Set(stems(`${p.rowIs} ${p.rowsAre}`)); if (all < 3 || !what.size) return null;
   for (const m of p.title.matchAll(COUNTED)) {
-    const n = numberOf(m[2]!), kind = stems(m[3]!), noun = stems(m[4]!); if (n < 2 || n >= all || !noun.some((w) => what.has(w)) || !m[1] && !kind.length) continue;
+    // "seven scheme streets": what is counted is a row, and the words before it say which ones.
+    const n = numberOf(m[2]!), said = m[3]!.trim().split(/\s+/), at = said.findIndex((w) => stems(w).some((q) => what.has(q))), kind = stems(said.slice(0, at < 0 ? 0 : at).join(" ")), named1 = said.slice(0, at + 1).join(" "); if (n < 2 || n >= all || at < 0 || !kind.length) continue;
     // They are picked out, or their own names say it, or a line under the table does.
-    const has = (s: string) => { const l = stems(s); return kind.length > 0 && kind.some((k) => l.includes(k)); }, named = p.rows.filter((r) => has(r.name)).length; if (p.strong.length === n || named === n || named === all - n || footnotes(p, paper).some(has)) continue;
-    return { why: `it counts ${m[2]} ${m[3]}${m[4]} and there are ${all} rows`, ask: `Your title counts ${m[2]!.toLowerCase()} ${m[3]!}${m[4]!}, there are ${all} rows, and nothing says which are meant. Give only those, or write a title about all ${all}.` };
+    const has = (s: string) => { const l = stems(s); return kind.length > 0 && kind.some((k) => l.includes(k)); }, own = p.rows.filter((r) => has(r.name)).length; if (p.strong.length === n || own === n || own === all - n || footnotes(p, paper).some(has)) continue;
+    return { why: `it counts ${m[2]!.toLowerCase()} ${named1} and there are ${all} rows`, ask: `Your title counts ${m[2]!.toLowerCase()} ${named1}, there are ${all} rows, and nothing says which are meant. Give only those, or write a title about all ${all}.` };
   }
   return null;
 }
