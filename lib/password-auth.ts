@@ -130,6 +130,8 @@ export async function createAccount(
     await getStore().claimPendingRoadmaps(signed.data.user.email, signed.data.user.id);
     return { ok: true, pending: false };
   }
+  // Busy: nothing says whether the password is right, so nothing here says that they have an account and a link would do.
+  if (supabaseBusy(signed.error)) return { ok: false, error: LATER };
   if (isUnconfirmed(signed.error)) {
     const sent = await sendConfirmLink(email, password, next);
     if (!sent.ok) return sent;
