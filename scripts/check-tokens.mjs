@@ -184,6 +184,10 @@ for (const [name, colour, grounds, words, press] of GLASS) {
   if (share === undefined) thin.push(`no "--exhbt-glass-${name}": "..%" in ${themePath}`);
   else for (const w of words) measure(`glass-${name}`, share, value(colour), grounds, value(w), w, press);
 }
+// The start's own glass (decision 0045), at its clearest. Its page holds fine dots and no words, so solid jade, the darkest
+// dot, is the worst that can lie under it.
+measure("glass-fine", 0.48, value("--color-surface"), [rgb(value("--color-jade"))], value("--color-ink"), "--color-ink", PRESS);
+measure("glass-fine", 0.48, value("--color-surface"), [rgb(value("--color-jade"))], value("--color-graphite"), "--color-graphite", null);
 const { ALL_THEMES } = await tsImport("../lib/portfolio-themes.ts", import.meta.url);
 for (const look of ALL_THEMES) {
   const { card, well, ink, soft } = look.palette;

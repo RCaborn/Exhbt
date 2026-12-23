@@ -26,8 +26,8 @@ export async function afterLogIn(next: string, landing: string, user: { id: stri
   return (await getStore().listExhbts(user.id)).length ? next : "/build";
 }
 
-/** Where a Google log-in that didn't work goes: back to the start for someone who left from there, else Log in, whose notice says so. */
+/** Where a Google log-in that didn't work goes: back to the start's account screen for someone who left from there, else Log in, whose notice says so. */
 export async function googleFailedPath(next: string): Promise<string> {
-  if (/^\/build(?:[/?#]|$)/.test(next) && (await startOpen())) return "/build?step=link&error=google";
+  if (/^\/build(?:[/?#]|$)/.test(next) && (await startOpen())) return "/build?step=make&error=google";
   return `/login?${new URLSearchParams({ error: "google", next })}`;
 }

@@ -84,6 +84,9 @@ export type DraftRefusal =
   /** Nothing to write from, a link that isn't https, or a request that wasn't whole. */
   | "input";
 
+/** The rest of the project, in plain words, for the small pieces beside the key figure and the lines under them. Empty parts are left out. */
+export type StartWork = { steps: string[]; findings: string[]; next: string };
+
 /** POST /api/exhbts/draft with a buildId. `home` is the project as PortfolioHome draws it. */
 export type StartDraft = {
   id: string;
@@ -91,6 +94,7 @@ export type StartDraft = {
   format: string;
   formatReason: LayoutReason;
   home: HomeProject;
+  work: StartWork;
   /** Counted by code: the different numbers in the write-up, and how many of those aren't in the person's material. */
   numbers: { found: number; flagged: number };
 };

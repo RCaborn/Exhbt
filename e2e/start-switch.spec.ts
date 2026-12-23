@@ -2,13 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 import { APP_HOST, toolRedirectUrl } from "../lib/hosts";
 import { legalUpdatedLabel } from "../lib/legal";
 import { startSwitchFor, type StartFacts, type StartSwitch } from "../lib/start-switch";
-import { buildAhead, buildRoadmap, NO_ONES_ID, uniqueEmail, waitForResult } from "./helpers";
+import { buildAhead, buildRoadmap, NO_ONES_ID, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 
 /**
  * The switch for the start at /build (decision 0045): the rule as production runs it, then what each of its three
  * places changes, through /dev/start, a development-only cookie that stands in for EXHBT_START for one browser. The
  * test server runs without EXHBT_START, so a test that sets no cookie has the site as it is with the switch off.
  */
+
+/** Everything a page's answer says. Next sends a piece of its data in base64 when the piece ends inside a letter such as a curly quote. */
+const told = (html: string) => html + [...html.matchAll(/\[3,\\?"([A-Za-z0-9+/=]+)\\?"\]/g)].map((m) => Buffer.from(m[1]!, "base64").toString("utf8")).join("\n");
 
 test.describe("the rule, run directly", () => {
   const live: StartFacts = { variable: undefined, production: true, phase2: true };
@@ -137,7 +140,7 @@ test.describe("what each place changes", () => {
   test("a Google log-in that fails goes back to the start for someone who left from it, and only while it is open", async ({ page }) => {
     const back = async (next: string) => new URL((await page.request.get(`/auth/callback?${new URLSearchParams({ next })}`, { maxRedirects: 0 })).headers().location!, "http://localhost");
     await say(page, "quiet");
-    expect((await back("/build?step=make")).pathname + (await back("/build?step=make")).search).toBe("/build?step=link&error=google");
+    expect((await back("/build?step=make")).pathname + (await back("/build?step=make")).search).toBe("/build?step=make&error=google");
     expect((await back("/portfolio")).pathname).toBe("/login");
     expect((await back("/buildings")).pathname).toBe("/login");
     await say(page, "off");
@@ -158,10 +161,10 @@ test.describe("what each place changes", () => {
 
     // The page it leads to is told the job, for the browser that made the roadmap and nobody else.
     const from = `/build?from=roadmap&roadmap=${id}`;
-    expect(await (await page.request.get(from)).text()).toContain("Museum archivist");
+    expect(told(await (await page.request.get(from)).text())).toContain("Museum archivist");
     const stranger = await browser.newContext();
     await stranger.request.get("/dev/start?switch=on", { maxRedirects: 0 });
-    expect(await (await stranger.request.get(from)).text()).not.toContain("Museum archivist");
+    expect(told(await (await stranger.request.get(from)).text())).not.toContain("Museum archivist");
     for (const junk of ["not-an-id", NO_ONES_ID, "' or 1=1"]) expect((await stranger.request.get(`/build?from=roadmap&roadmap=${encodeURIComponent(junk)}`)).status()).toBe(200);
     await stranger.close();
 
@@ -177,5 +180,34 @@ test.describe("what each place changes", () => {
     await page.request.get(`/auth/dev?email=${encodeURIComponent(uniqueEmail("none"))}&next=/account`);
     await page.goto(`${roadmap}?view=next`);
     await expect(add).toHaveAttribute("href", "/exhbts/new");
+  });
+
+  test("logged out after the gate, the roadmap's one press emails a link that opens the start with the job in it", async ({ page }) => {
+    test.setTimeout(150_000);
+    await say(page, "on");
+    await buildRoadmap(page, { role: "Museum archivist" });
+    await waitForResult(page);
+    const roadmap = page.url().split("?")[0]!;
+    await unlockProjects(page, { email: uniqueEmail("start-roadmap") });
+    await expect(page.getByRole("button", { name: "Show my projects" })).toHaveCount(0, { timeout: 60_000 });
+    await page.goto(`${roadmap}?view=next`);
+    await page.locator("#main").getByRole("button", { name: "Email me a link to add a project", exact: true }).click();
+    await page.getByRole("link", { name: "Open the sign-in link" }).click();
+    await expect(page.locator(".start[data-ready]")).toBeAttached({ timeout: 60_000 });
+    await expect(page).toHaveURL(/\/build\?/);
+    await expect(page.locator("main[data-start=signed-in]")).toHaveCount(1);
+    for (let i = 0; i < 2 && !(await page.locator("#start-job").count()); i++) {
+      if (await page.locator("#start-name").count()) await page.locator("#start-name").fill("Alex McNeil");
+      await page.locator(".start-go").click();
+      await page.waitForTimeout(500);
+    }
+    await expect(page.locator("#start-job")).toHaveValue("Museum archivist");
+  });
+
+  test("/api/health says which place it is in", async ({ page }) => {
+    for (const to of ["off", "quiet", "on"] as const) {
+      await say(page, to);
+      expect(await (await page.request.get("/api/health?only=start")).json()).toEqual({ start: to });
+    }
   });
 });

@@ -16,7 +16,7 @@ It is one page, `/build`, for anyone, signed in or not.
 - **`quiet`.** `/build` works for anyone who has the address, and nothing links to it. The privacy and cookie pages say what it keeps. Free keeps one link.
 - **`on`.** The same, and the ways in lead there: Home's button, the roadmap's two buttons for someone with no project, and a new account with nowhere else to go. They also need the one-page editor to be everyone's (0031), because that is where the start ends.
 
-`/api/health` doesn't report it yet.
+`/api/health` reports it as `start`; `?only=start` answers at once.
 
 ## Free keeps one link
 
@@ -53,8 +53,50 @@ A request with no `buildId` is answered as before, and none of the limits above 
 
 Decision 0043 keeps glass off anything a person types into. The start's questions sit on glass over the page being built, so its fields do too. Text on them has to pass the same contrast check as text on paper.
 
+## The page behind the questions is the real page
+
+It is `PortfolioHome`, the component that draws every exhbt, in the Exhbt look. It takes three optional slots for the start: the address, the line under the name, and what hangs in place of the projects. No other page passes one, and a page without them has the markup it had. Everything else the start needs (its smaller sizes, the pale bars where an answer is missing) is in `components/start/start.css`, scoped to the start.
+
+The dots are drawn on two canvases, one under the page's words and one over. They come from the answers alone, so the same answers give the same dots, and none lies on a word. Nothing about them is saved or sent.
+
+## Which answers win
+
+The browser's copy lasts 7 days from the last change. An old one goes the next time that browser opens any page of the app, whichever page it is. In two tabs the newest answers win, and the other tab says so and waits.
+
+## The link and the account
+
+The server is asked about the likeliest links as the screen opens, and again as a person types. When it can't answer, they carry on and the claim decides. "Make it mine" pressed while it is still asking goes on as soon as it knows.
+
+The email address is held in the page's memory and never in the browser's copy, so a refresh asks for it again. Google is offered only while the answers and files are safely in that browser, because it leaves the page.
+
+A link that went to somebody else between the check and the claim comes off their page, and the link question is asked again. An account that already has a link keeps it.
+
+## Their work, and the build
+
+A file is read in a worker, so typing never waits for it. It is read, drawn and kept in the browser before anyone signs up, and nothing of it is sent. While the draft is written, the numbers in the file are found by code and marked on its own page. Years, dates, single digits and the numbers of figures and sections are passed over.
+
+The build runs apart from its screen. It takes the next thing to do from the state, so a refresh or a lost connection carries on at the first thing that isn't done. Every line in its list is worked out from what has happened, and one is never shown before.
+
+The dots go to places read off the graph as it is drawn (`components/start/landings.ts`), whatever kind it is. A new graph engine needs no change here. With no numbers, the picture picked from their file hangs instead, and with no picture, the steps of how they did it.
+
+The sample file is ours. It hangs on the page to show what a file does, and it never goes into the answers, so nobody's free draft is spent on it.
+
+A suggested intro goes on their page only when they press it (decision 0042), and never over one they wrote.
+
+Once there is a project, their files leave this browser. The answers go when they open their page, or after 7 days.
+
+When themes for new accounts arrive, the draft route calls `startPageOnNew(userId)` before `createExhbt`, so a first project lands on the page they chose.
+
 ## How it is held
 
+- `e2e/start-page.spec.ts`: the page with no slots, in every look, and the dots.
+- `e2e/start-screens.spec.ts`: the questions on a phone and a laptop, by touch, mouse and keyboard, with axe on each.
+- `e2e/start-link.spec.ts` and `e2e/start-account.spec.ts`: the link, the account, the emailed link in the same browser and another, Google (played by the development log-in), no network, and signing out half way.
+- `e2e/start-quiet-wire.spec.ts`: the whole start signed out, with a real file. Any request but the link check and the page view fails it.
+- `e2e/start-speed.spec.ts`: from a key to the picture, with the processor slowed four times.
+- `e2e/start-numbers.spec.ts`: which numbers in a file count, and every line the build can say.
+- `e2e/start-work.spec.ts`: files, folders, scans and files that are no use, signed out, and how long the page is held up while a long file is read.
+- `e2e/start-build.spec.ts`: the build with the stand-in for the AI, its failures, a refresh, a second tab, no network, and the finished page.
 - `e2e/start-switch.spec.ts`: the three places, and that off changes nothing.
 - `e2e/start-server.spec.ts`: a script asking for every name, one person with many accounts, two tabs, two people racing for one link, somebody else's `buildId`, and a state answer with no email in it.
 - `e2e/start-save.spec.ts`: a brand-new account reads its studies back, and nothing already on an account is written over.

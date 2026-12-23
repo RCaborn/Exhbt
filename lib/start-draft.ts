@@ -1,9 +1,9 @@
 import "server-only";
 import { z } from "zod/v4";
 import type { CallLimits } from "./ai/call";
-import type { ExhbtDoc } from "./exhbt/blocks";
+import { filledFlow, findingsOf, plain, sectionsOf, type ExhbtDoc } from "./exhbt/blocks";
 import { isLayoutReason } from "./exhbt/drafted";
-import { formatOf } from "./exhbt/formats";
+import { flowShown, formatOf } from "./exhbt/formats";
 import { normaliseNumber, numbersInDoc } from "./exhbt/verify";
 import { homeProject } from "./portfolio-home";
 import type { BuildFound, StartDraft } from "./start-types";
@@ -72,6 +72,11 @@ export function startDraft(id: string, doc: ExhbtDoc, formatReason: unknown): St
     formatReason: isLayoutReason(formatReason) ? formatReason : "default",
     // `checked: false`: our checks run when a project is published, so the page says they will, not that they have.
     home: { ...homeProject(id, doc, null), checked: false },
+    work: {
+      steps: flowShown(doc) ? filledFlow(doc.flow).map((f) => f.step.trim()) : [],
+      findings: findingsOf(doc).map((f) => plain(f).trim()).filter(Boolean),
+      next: sectionsOf(doc, "reflection").map((s) => plain(s.text).trim()).join(" ").trim(),
+    },
     numbers: { found: different.size, flagged: unverified.length },
   };
 }
