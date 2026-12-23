@@ -10,9 +10,10 @@ const v = (name: string) => { const t = THEME_VARS.find((q) => q.name === name);
  * the build drops the plain one, only where the browser has it, and solid for less transparency, more contrast and
  * forced colours. On paper they aren't there.
  *
- * Of the widths the server drew, the one nearest its box is shown, up to a quarter larger or an eighth smaller, so a box
- * up to 864 px wide has a gap of 24 px at its side at most. A figure that `feel` will redraw (`live`) is shown at its own
- * size until then: rows keep their height at any width, so the page under them stays where it is.
+ * Of the widths the server drew, the one nearest its box is shown, up to a quarter larger or a seventh smaller, so a
+ * box up to 864 px wide has a gap of 24 px at its side at most. The sizes are for drawings of 340, 520 and 720 px. A
+ * figure that `feel` will redraw (`live`) is shown at its own size until then: rows keep their height at any width, so
+ * the page under them stays where it is.
  */
 export const GRAPH_CSS = `
 .gx-figure{position:relative;margin:0;color:${v("--g-ink")};font-family:${v("--g-font")}}
