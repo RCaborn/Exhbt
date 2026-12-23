@@ -18,7 +18,7 @@ const slotsOf = (s: string) => [...s.matchAll(/\{([FS]\d+)\}/g)].map((q) => q[1]
 const ENDS = /\b(?:peak\w*|highest|largest|biggest|most|top|busiest|longest|tallest|loudest|strongest|warmest|hottest|slowest|lowest|smallest|fewest|least|shortest|quietest|weakest|coldest|cheapest|dearest|fastest|quickest|best|worst|record)\b/i;
 /** "Except the last one": the row that stands apart is what the words are about. */
 const BUT = /\b(?:except|apart from|bar|but (?:for|one|not|the)|other than|save for|only one|one)\b/i;
-const SOME = /\b(?:most|half|third|quarter|(?:one|two|three|four|five|six|seven|eight|nine|ten) (?:out )?(?:of|in)|few|hardly any|all|every|none|nobody|everyone|no one)\b/i;
+const SOME = /^(?:only |just |the )?(?:two|three|four|five|six|seven|eight|nine|ten) (?:[a-z]+ )?[a-z]+s\b|\b(?:most|half|third|quarter|(?:one|two|three|four|five|six|seven|eight|nine|ten) (?:out )?(?:of|in)|few|hardly any|all|every|none|nobody|everyone|no one)\b/i;
 const levelOfF = (f: F, col?: string) => f.conds.find((c) => c.col === col && c.op === "=")?.value;
 /** Every level a fact is about: its own, or those of the two it is between. */
 const levelsOf = (f: F, col?: string): string[] => (f.parts ?? [f]).map((p) => levelOfF(p, col)).filter((q): q is string => !!q);

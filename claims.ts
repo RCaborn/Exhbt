@@ -45,7 +45,9 @@ export function moves(s: string, unit?: string, count = false): Move[] {
   // "Delivery came up in half of them": it was mentioned, nothing rose.
   const idiom = (q: Move) => /^up$/i.test(q.word) && /\b(?:c[ao]mes?|turn(?:s|ed)?|show(?:s|ed)?|end(?:s|ed)?|ma[dk]es?|set|sign(?:s|ed)?|brought|pick(?:s|ed)?|wakes?|woke|took|takes?|taken|looks?|looked|soak(?:s|ed)?|suck(?:s|ed)?|mop(?:s|ped)?|us(?:e|es|ed)|add(?:s|ed)?|fill(?:s|ed)?|dr(?:y|ies|ied)|clean(?:s|ed)?|burn(?:s|t|ed)?|eat(?:s|en)?|ate|back(?:s|ed)?|h[eo]ld(?:s)?) $/i.test(s.slice(0, q.at)) && !/^\s+(?:from|to|by)\b/i.test(s.slice(q.at + 2));
   const tail = (q: Move) => /^(?:up|down)$/i.test(q.word) && /\b(?:sped|speeds?|speeded|slow(?:s|ed)?)(?: \w+)? $/i.test(s.slice(0, q.at));
-  return out.filter((q) => !when.has(q.at) && !plain(q) && !tail(q) && !pace(q) && !idiom(q)).filter((q) => !/^(up|down)$/i.test(q.word) || !/^\s*(on|with) the wall|^\s*(close|north|south)/i.test(s.slice(q.at + q.word.length))).sort((a, b) => a.at - b.at);
+  // "Grew shortest" and "grew tallest" say which end of them it is, and the word for the end is checked by itself.
+  const least = (q: Move) => /^(?:grew|grows?|grown|growing)$/i.test(q.word) && /^\s+(?:the\s+)?(?:[a-z]{3,}est|least|most|best|worst)\b/i.test(s.slice(q.at + q.word.length));
+  return out.filter((q) => !least(q)).filter((q) => !when.has(q.at) && !plain(q) && !tail(q) && !pace(q) && !idiom(q)).filter((q) => !/^(up|down)$/i.test(q.word) || !/^\s*(on|with) the wall|^\s*(close|north|south)/i.test(s.slice(q.at + q.word.length))).sort((a, b) => a.at - b.at);
 }
 const SMALL = new Set("that this these those with from into than then them they their there were have been when what which while where after before still about over under each every most more less some only just very much many also same other others both between during using used made make makes does doing done because against without within would could should first last next went goes going came come than your ours mine says said being having again once twice ever even else such".split(" "));
 /** The words that carry a sentence's meaning, cut to five letters so "washing" meets "washed". */
@@ -571,6 +573,8 @@ export function claim(m: Settled, said: string, at: At, facts: F[], saids: Said[
   const flat = nullWords(s), held = at && f ? still(m, at.v, f, s) : null; if (held) return held;
   if (at && flat && !(f && unmoved(m, at.v, f)) && !stood(m, at, s)) return "says nothing changed, and the rows differ";
   if (/\b(no (?:effect|impact|influence|bearing)|makes? no difference|made no difference)\b/i.test(s) && !/\bclear\b/i.test(s)) return "no effect found isn't proof of no effect";
+  // That most of them did it is settled by counting, so "most" isn't read again as the top of a scale.
+  if (!flat && /\bmost\b/i.test(s)) { const n = counted(m, s, at); if (n && /^most\b/i.test(n.text)) return n.ok ? claim(m, s.replace(n.text, n.text.replace(/^most (?:of )?/i, "")), at, facts, saids) : `"${n.text}" isn't what the rows count`; }
   const place = misplaced(m, s, at, facts, saids) ?? afterThat(m, s, at, facts); if (place) return place;
   const end = flat ? null : ended(m, s, at); if (end) return end; const often = flat ? null : oftenest(m, s, at); if (often) return often; const pairs = flat ? null : pairSays(m, s, at); if (pairs) return pairs === true ? null : pairs; const many = flat ? null : moreOf(m, s, at); if (many) return many === true ? null : many;
   const typed = typedRun(s); if (typed) return typed;

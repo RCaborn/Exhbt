@@ -376,7 +376,10 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   const log: ("x" | "y")[] = v.form === "shares" || v.form === "dated" ? [] : [...(v.form === "cloud" && x && numeric(x) && wide(x) ? ["x" as const] : []), ...(ys.length && ys.every((c) => c.num) && ys.some(wide) ? ["y" as const] : [])];
   const only = onlyWords(t, v.only) ?? t.only, notes = [...t.notes.filter((n) => /left out|shown in|worked out|average|only a year|missing|has no (?:number|date) where/.test(n) && (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n))), ...cols.filter((c) => c.made && !t.made && !(v.small === "pair" && c.name === gapCol(t, v))).map((c) => cap(`${plainName(c.name)}: ${c.made}`)), ...(guide?.where && mark?.n === 1 ? [`The line leaves out ${rowSaid(t, mark)}, which is shown.`] : [])];
   notes.push(...missing(t, v, notes));
-  const holds = v.small && t.holds && t.holds.n > t.n ? `${plainNumber(t.holds.n, 0)} ${many(t.holds.what)}` : undefined;
+  // "51 pupils in 3 groups": the drawn counts add up to it, or the sentence that says so goes with the graph.
+  const everyone = v.small && t.holds && t.holds.n > t.n ? t.holds : undefined, adds = !!everyone && ys.some((c) => !!c.num && rows.reduce((a, i) => a + (c.num![i] || 0), 0) === everyone.n);
+  const says = everyone && !adds ? m.said.find((s) => s.value === everyone.n && s.where.some((q) => q.text.toLowerCase().includes(everyone.what))) : undefined; if (says) state(says);
+  const holds = everyone && (adds || says) ? `${plainNumber(everyone.n, 0)} ${many(everyone.what)}` : undefined;
   // A small graph that would draw the same picture again adds nothing.
   const pic = (form: string, xs: (string | undefined)[], g?: string) => `${form}|${xs.filter(Boolean).join()}|${g ?? ""}`, seen = new Set([pic(v.form === "nothing" && !v.x ? "marks" : v.form, [v.x, ...v.y], v.by)]);
   const panels = new Set([`${v.form}|${[v.x, ...v.y, v.by].filter((q): q is string => !!q).sort().join()}`]);

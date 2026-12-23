@@ -86,6 +86,7 @@ export class Graph {
   /** A group's name as words a reader can use alone: "1" is "Day 1", "yes" says what of, "no_cache" loses its underscore. */
   called(level: string, col = this.r.by): string {
     const t = level.replace(/_+/g, " ").trim(), n = this.name(col).replace(/,(?!\d).*$/, "").trim(), of = n.charAt(0).toUpperCase() + n.slice(1);
+    if (/^year$/i.test(n) && /^\d{4}$/.test(t)) return t;
     if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) return `${of} ${t}`;
     if (n && /^(yes|no|y|n|true|false)$/i.test(t)) return `${of}: ${/^(y|yes|true)$/i.test(t) ? "yes" : "no"}`;
     return /^[a-z][a-z]+( |$)/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
