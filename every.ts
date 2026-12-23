@@ -16,6 +16,7 @@ import { many } from "./reader";
 import { FORM_RULES, PLOT_LIMITS, RecipeSchema, type FactKind, type Pick, type Recipe } from "./recipe";
 import { has, type Col, type Table } from "./table";
 import { LASTS, nullWords } from "./text";
+import { clockIn, clockSaid, clockWant } from "./times";
 import { heading, listed, lostRows, meanSaid, onlySaid, rowsSaid, workedOut, type Rows } from "./undrawn";
 
 /**
@@ -76,8 +77,10 @@ const cap = (s: string) => (/^[a-z][A-Z]/.test(s) ? s : s.charAt(0).toUpperCase(
 const dpOf = (c: Copied) => Math.max(0, ...c.rows.flatMap((r) => r.cells.map((q) => q?.dp ?? 0)));
 /** Decimals enough to hold these values, and no more than two past what the write-up prints. */
 function places(v: number[], printed: number): number { for (let d = 0; d < printed + 2; d++) { const f = 10 ** d; if (v.every((q) => Number.isNaN(q) || Math.abs(q * f - Math.round(q * f)) < 1e-6 * Math.max(1, Math.abs(q * f)))) return d; } return printed + 2; }
+/** "mm:ss" after a measure: the scale these times are drawn on counts in minutes or hours. */
+const CLOCKED = /[\s,;]*[([]?\b(?:h{1,2}:)?m{1,2}:s{1,2}\b[)\]]?|[\s,;]*[([]?\bh{1,2}:m{1,2}\b[)\]]?/gi;
 /** What one reading measures: each dot is one cube's strength, and only the line through them is a mean. */
-const reading = (measure: string) => cap(measure.replace(/^(?:the )?(?:mean|average|avg\.?|median|typical|total)\s+(?=\S)/i, "").trim() || measure);
+const reading = (measure: string) => cap(measure.replace(CLOCKED, "").replace(/^(?:the )?(?:mean|average|avg\.?|median|typical|total)\s+(?=\S)/i, "").trim() || measure);
 /** A name that can stand in a slice: no signs in it, cut where a word ends, and nothing else called the same. The whole of it goes on the page. */
 function called(a: Ask, want: string, taken: string[]): string {
   const said = want.replace(/\s+/g, " ").trim() || "Value"; let s = said.replace(/[<>=!{}]/g, " ").replace(/\s+/g, " ").trim().replace(/^__proto__$/, "proto");
@@ -262,11 +265,11 @@ export function turned(c: Copied): boolean {
 const EACH = /\b(?:every(?:body|one|thing)?|each|all|none|nobody|no one|nothing|never|always|any|(?:most|half)(?= (?:of|the|[a-z]+s)\b))\b/i;
 
 function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string {
-  const { c, m } = a, id = q.t.id, work = { tables: [q.t], parts: new Map([[id, q.parts ?? []]]), pairs: new Map([[id, q.pairs ?? []]]), cuts: new Map() }, fs = factsOf(work, m.said), key = (l: Cond[]) => l.map((x) => `${x.col}|${x.op}|${x.value}`).sort().join("&").toLowerCase();
+  const { c, m } = a, clock = clockIn(c), id = q.t.id, work = { tables: [q.t], parts: new Map([[id, q.parts ?? []]]), pairs: new Map([[id, q.pairs ?? []]]), cuts: new Map() }, fs = factsOf(work, m.said), key = (l: Cond[]) => l.map((x) => `${x.col}|${x.op}|${x.value}`).sort().join("&").toLowerCase();
   // The copied numbers, as the write-up prints them, in place of the same ones worked out here.
   const mine = q.facts.map((f): F => {
     const cell = c.rows[f.i]!.cells[f.j]!, share = f.kind === "share" && c.kind === "shares", whole = c.kind === "shares" ? c.rows[f.i]!.cells[1]?.v : undefined, had = fs.find((x) => x.kind === f.kind && x.cols[0] === f.cols[0] && key(x.conds) === key(f.conds)); if (had && (share || f.kind === "count")) return had;
-    const value = share ? round((100 * cell.v) / whole!, 1) : cell.v, text = share ? `${plainNumber(value, 1)}%` : written(cell, f.kind === "count" ? undefined : a.unit); if (had) return Object.assign(had, { value, text, n: f.n });
+    const value = share ? round((100 * cell.v) / whole!, 1) : cell.v, text = share ? `${plainNumber(value, 1)}%` : clock ? cell.text : written(cell, f.kind === "count" ? undefined : a.unit); if (had) return Object.assign(had, { value, text, n: f.n });
     const x: F = { id: "", kind: f.kind, table: id, cols: [...new Set(f.cols)], ...(f.conds.length ? { where: whereOf(f.conds) } : {}), conds: f.conds, value, text, ...(whole !== undefined ? { of: whole } : f.kind === "share" ? { of: f.n } : {}), from: "all", n: f.n, ...(a.unit && !share && f.kind !== "count" ? { unit: a.unit } : {}), meets: [], pull: 1, words: [low(a.Y), ...f.conds.map((z) => z.value)].join(", ") }; fs.push(x); return x;
   });
   // Where the words speak in percentages of the counts, the picture prints them too, and to the same places.
@@ -281,7 +284,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   const row = (n: string) => c.rows.findIndex((r) => r.name.toLowerCase() === n.trim().toLowerCase()), over = (n?: string) => (n ? c.across.findIndex((x) => x.name.toLowerCase() === n.trim().toLowerCase()) : -1), last = c.kind === "shares" ? 0 : a.names - 1, spreads = q.v.form === "spreads";
   const on = c.note ? row(c.note.on) : -1, at = over(c.note?.at), noted = on >= 0 ? cell(on, at >= 0 ? at : last) : undefined, one = c.strong.length === 1 ? row(c.strong[0]!) : -1, main = one >= 0 ? cell(one, last) : undefined, two = q.v.form === "marks" && mine.length === 2 ? fs.find((f) => f.kind === "diff" && f.parts?.every((p) => mine.includes(p))) : undefined;
   const end = spreads ? endOf(mine, c, row) : undefined, about = end ?? gap ?? noted ?? main ?? two ?? mine.at(-1)!;
-  const slots = (t: string) => slotted((rate?.at ?? []).reduce((w, [say, i]) => w.replace(new RegExp(`(?<![\\d.,])${say.replace(".", "\\.")}`), `{${shares[q.facts.findIndex((f) => f.i === i)]!.id}}`), t), mine, a.unit);
+  const slots = (t: string) => slotted((rate?.at ?? []).reduce((w, [say, i]) => w.replace(new RegExp(`(?<![\\d.,])${say.replace(".", "\\.")}`), `{${shares[q.facts.findIndex((f) => f.i === i)]!.id}}`), t), mine, a.unit, !!clock);
   const pick: Pick = { form: q.v.form, table: id, x: q.v.x ?? "", y: q.v.y, by: q.v.by ?? "", mark: "", also: [], title: slots(c.title), note: c.note ? slots(c.note.text) : "", tested: c.tested ?? "", line: "", names: [] }, from = misses.length;
   const o = finish(S, pick, { ...q.v, mark: about }, about, undefined, [], misses, []), g = o.graph; if (!g) return "the checks left nothing to draw";
   const r = g.recipe; if (r.form !== q.v.form || r.small || r.x !== q.v.x || r.by !== q.v.by || r.y.join("|") !== q.v.y.join("|")) return `asked for ${q.v.form} and got ${r.small ?? r.form}`;
@@ -319,6 +322,8 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   delete r.guide; if (q.guide) r.guide = q.guide; const off = c.limit ? limited(r, c) : "";
   const names: Record<string, string> = { row: q.t.rowName }; for (const x of q.t.cols) names[x.name] = a.full[x.name] ?? x.name; if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${c.tail}`; r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names, ...stages };
   r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t), notes = [...workedOut(a.b, a.s.t, c, a.full[a.Y] ?? a.Y, a.thing), ...(q.notes ?? []), ...hidden(a, q), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, off ? 6 : 7); if (off) notes.unshift(off); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
+  // Each reading is named the way the write-up writes its times: "17:17", and not 17.28 minutes.
+  const times = clock && g.data && g.data.rows <= PLOT_LIMITS.inlineRows ? g.data.cols.find((x) => x.name === a.Y && !x.levels && x.v) : undefined, like = c.rows.flatMap((x) => x.cells).find((x) => x)?.text ?? ""; if (times && clock) times.say = times.v!.map((v) => (v === null ? "" : clockSaid(v / 10 ** (times.dp ?? 0), clock, like)));
   const back = given(a, q, mine, g.data, r); if (back) return back;
   const ok = RecipeSchema.safeParse(JSON.parse(JSON.stringify(r))); return ok.success ? { recipe: ok.data, ...(g.data ? { data: g.data } : {}) } : `the recipe doesn't parse: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}`;
 }
@@ -365,10 +370,10 @@ function retold(from: string, told: Told, q: Built, c: Copied, mine: F[], r: Rec
   return out;
 }
 /** Numbers in the words that are the copied ones become slots, so they are marked where they stand and change with the data. */
-function slotted(text: string, mine: F[], unit?: string): string {
+function slotted(text: string, mine: F[], unit?: string, clock = false): string {
   let out = text; for (const f of [...new Set(mine)].sort((x, y) => y.text.length - x.text.length)) {
-    if (!f.id || !/\d/.test(f.text) || mine.some((g) => g !== f && g.text === f.text)) continue; const bare = plainNumber(f.value, /\.(\d+)/.exec(f.text)?.[1]?.length ?? 0), forms = [...new Set([f.text, bare, ...(/\.0+$/.test(bare) ? [bare.replace(/\.0+$/, "")] : [])])];
-    for (const t of forms) { const tail = unit && t !== f.text && f.text !== bare ? `(?:\\s?${unit.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")})` : "", re = new RegExp(`(?<![\\d.,£$€{FS-])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${tail}(?![\\d%]|[.,]\\d)`); if (re.test(out)) { out = out.replace(re, `{${f.id}}`); break; } }
+    if (!f.id || !/\d/.test(f.text) || mine.some((g) => g !== f && g.text === f.text)) continue; const bare = plainNumber(f.value, /\.(\d+)/.exec(f.text)?.[1]?.length ?? 0), forms = clock ? [f.text] : [...new Set([f.text, bare, ...(/\.0+$/.test(bare) ? [bare.replace(/\.0+$/, "")] : [])])];
+    for (const t of forms) { const tail = unit && t !== f.text && f.text !== bare ? `(?:\\s?${unit.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")})` : "", re = new RegExp(`(?<![\\d.,£$€{FS-]${clock ? "|:" : ""})${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${tail}(?![\\d%]|[.,${clock ? ":" : ""}]\\d)`); if (re.test(out)) { out = out.replace(re, `{${f.id}}`); break; } }
   }
   return out;
 }
@@ -383,15 +388,15 @@ function shorter(f: F, all: F[], title: string): string | null {
 
 /** Every copied number worked out again from the rows that are drawn, through the recipe's own slices. */
 function given(a: Ask, q: Built, mine: F[], data: Checked["data"], r: Recipe): string | null {
-  if (!data) return "no rows to draw"; if (r.thin) return null;
+  if (!data) return "no rows to draw"; if (r.thin) return null; const clock = clockIn(a.c);
   for (const [k, f] of q.facts.entries()) {
     const stored = r.facts.find((x) => x.id === mine[k]!.id); if (f.own || !stored) continue; const on = match(data, stored.where ?? ""); if (!on) return `the slice "${stored.where}" can't be read`;
-    const cell = a.c.rows[f.i]!.cells[f.j]!, col = data.cols.find((c) => c.name === f.cols[0]), v = (col?.v ?? []).flatMap((x, i) => (x !== null && on[i] ? [x / 10 ** (col!.dp ?? 0)] : [])).sort((x, y) => x - y), half = 0.5 * 10 ** -cell.dp + 10 ** -(col?.dp ?? 0) * 0.51 + 1e-9;
+    const cell = a.c.rows[f.i]!.cells[f.j]!, col = data.cols.find((c) => c.name === f.cols[0]), v = (col?.v ?? []).flatMap((x, i) => (x !== null && on[i] ? [x / 10 ** (col!.dp ?? 0)] : [])).sort((x, y) => x - y), time = clock && clockWant(cell, clock), aim = time ? time.v : cell.v, half = (time ? time.tol : 0.5 * 10 ** -cell.dp) + 10 ** -(col?.dp ?? 0) * 0.51 + 1e-9;
     if (f.kind === "count") { const n = on.filter(Boolean).length; if (n !== cell.v) return `${n} are drawn where the write-up gives ${cell.text}`; continue; }
     if (f.kind === "share" && a.c.kind !== "shares") { const of = match(data, whereOf(q.facts[k]!.conds.slice(0, 1)))?.filter(Boolean).length ?? 0, p = (100 * on.filter(Boolean).length) / of; if (!(Math.abs(p - cell.v) <= 0.5 * 10 ** -cell.dp + 1e-9)) return `${p}% are drawn where the write-up gives ${cell.text}`; continue; }
     if (f.kind === "share") { const sum = (n: string) => data.cols.find((c) => c.name === n)!.v!.reduce<number>((s, x, i) => s + (on[i] ? x ?? 0 : 0), 0); if (sum(r.y[0]!) !== cell.v || sum(r.y[1]!) !== a.c.rows[f.i]!.cells[1]!.v) return "the shares drawn add up to other counts"; continue; }
     const at = (p: number) => { const z = (v.length - 1) * p, l = Math.floor(z); return l + 1 < v.length ? v[l]! + (z - l) * (v[l + 1]! - v[l]!) : v[l]!; }, got = f.kind === "mean" ? v.reduce((p, x) => p + x, 0) / v.length : f.kind === "median" ? at(0.5) : f.kind === "p95" ? at(0.95) : f.kind === "max" ? v.at(-1)! : v[0]!;
-    if (!(Math.abs(got - cell.v) <= half) && !cell.bound) return `the rows drawn give ${got} where the write-up gives ${cell.text}`;
+    if (!(Math.abs(got - aim) <= half) && !cell.bound) return `the rows drawn give ${got} where the write-up gives ${cell.text}`;
   }
   return null;
 }

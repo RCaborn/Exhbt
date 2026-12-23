@@ -167,7 +167,7 @@ async function readSheets(f: InFile, out: ReadFile) {
   const shared: string[] = [];
   for (const si of elements(await zip.text("xl/sharedStrings.xml"), "si")) { let s = ""; for (const t of elements(si.body, "t")) s += xmlText(t.body); shared.push(s); }
   const styles = await zip.text("xl/styles.xml", 4_000_000), custom = new Set<number>();
-  for (const m of elements(styles, "numFmt")) { const code = (attr(m.attrs, "formatCode") ?? "").replace(/"[^"]*"|\[[^\]]*\]|\\./g, ""); if (/[dy]/i.test(code) || /m{3}|h/i.test(code)) custom.add(Number(attr(m.attrs, "numFmtId"))); }
+  for (const m of elements(styles, "numFmt")) { const code = (attr(m.attrs, "formatCode") ?? "").replace(/"[^"]*"|\[(?!(?:h+|m+|s+)\])[^\]]*\]|\\./gi, ""); if (/[dy]/i.test(code) || /m{3}|h|m\]?:s|\[s/i.test(code)) custom.add(Number(attr(m.attrs, "numFmtId"))); }
   const isDate: boolean[] = [], codes = new Map<number, string>(), format: string[] = [];
   for (const m of elements(styles, "numFmt")) codes.set(Number(attr(m.attrs, "numFmtId")), attr(m.attrs, "formatCode") ?? "");
   for (const x of elements(styles, "cellXfs")) for (const xf of elements(x.body, "xf")) { const id = Number(attr(xf.attrs, "numFmtId") ?? 0); isDate.push(DATE_FORMATS.has(id) || custom.has(id)); format.push(formatOf(id, codes)); }

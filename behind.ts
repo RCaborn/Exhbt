@@ -6,6 +6,8 @@ import { cutsIn, saysOut, type Sentence } from "./text";
 import { book, squash } from "./num";
 import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, uncounted, unnumbered, wordsOf, type Stretch } from "./likeness";
 import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
+import { clockIn, clockSaid, clockTables, clockWant, timeIn } from "./times";
+import type { Clock } from "./written";
 
 /**
  * The measurements behind the numbers a write-up gives.
@@ -50,8 +52,8 @@ export type Found = Behind & { /** How far the words agree, 0 to 1. */ named: nu
 export type Hunt = { best: Found | null; /** Every way that gave the numbers back, sure or not, best first. */ all: Found[]; tried: number; /** Rows looked at, over and over: how much was done, whatever the machine. */ work: number; ms: number; stopped: boolean };
 
 const log = Math.log10, now = () => (typeof performance === "undefined" ? Date.now() : performance.now());
-function wantOf(c: Cell | null | undefined): Want | null {
-  if (!c || !Number.isFinite(c.v)) return null; let w = 10 ** -c.dp; const a = Math.abs(c.v);
+function wantOf(c: Cell | null | undefined, clock?: Clock): Want | null {
+  if (!c || !Number.isFinite(c.v)) return null; let w = 10 ** -c.dp; const a = Math.abs(c.v), t = clock && clockWant(c, clock); if (t) return { ...t, cap: t.v >= t.w ? Math.floor(log(t.v / t.w) + 1e-9) + 0.8 : 0, ...(c.bound && c.bound !== "~" ? { bound: c.bound } : {}) };
   if (c.bound === "~" && c.dp === 0 && a) while (a % (w * 10) === 0) w *= 10;
   return { v: c.v, w, tol: 0.5 * w * (1 + 1e-9) + 1e-9 * a, cap: a >= w ? Math.floor(log(a / w) + 1e-9) + 0.8 : 0, ...(c.bound && c.bound !== "~" ? { bound: c.bound } : {}) };
 }
@@ -59,11 +61,12 @@ const hit = (v: number, w: Want) => (w.bound === "+" || w.bound === ">" ? v >= w
 
 /* ---------------- what the words say ---------------- */
 
-type Hints = { measure: string; unit?: string; words: string; part: string; whole: string; stat: Map<Stat, number>; said: Stat | null; share: boolean; rate: number; change: boolean };
+type Hints = { measure: string; /** The copied numbers are lengths of time, "13:08", in minutes or hours. */ clock?: Clock; unit?: string; words: string; part: string; whole: string; stat: Map<Stat, number>; said: Stat | null; share: boolean; rate: number; change: boolean };
 const PRIOR: [Stat, number][] = [["mean", 0.5], ["total", 0.14], ["median", 0.14], ["count", 0.07], ["share", 0.05], ["highest", 0.03], ["lowest", 0.03], ["rate", 0.01], ["p95", 0.01], ["p90", 0.005], ["p75", 0.005], ["p99", 0.005]];
 const PLACE: Partial<Record<Stat, number>> = { median: 0.5, p75: 0.75, p90: 0.9, p95: 0.95, p99: 0.99 };
 const HUNDRED: Record<string, number> = book({ hundred: 100, thousand: 1000, million: 1e6 });
 function hintsOf(c: Copied, m: Material): Hints {
+  const clock = clockIn(c);
   const measure = [c.measure, c.unit, c.tail].filter(Boolean).join(", "), words = [measure, c.title, c.note?.text, c.tested, c.rowIs, c.acrossName, ...c.rows.map((r) => r.name), ...c.across.map((a) => a.name)].filter(Boolean).join(" ; ");
   let said = statSaid(c.measure);
   // "Operation span total" is the name of a score when a column is called ospan_total.
@@ -76,7 +79,7 @@ function hintsOf(c: Copied, m: Material): Hints {
   const sum = [...stat.values()].reduce((a, b) => a + b, 0); for (const [k, v] of stat) stat.set(k, v / sum);
   // Words that name the rows can't also say what is measured: "after Saltmere" in the title is a row.
   const shares = c.kind === "shares" && c.across.length === 2, taken = new Set([...c.rows.map((r) => r.name), ...(shares ? [] : c.across.map((a) => a.name))].flatMap((n) => wordsOf(n).words)), title = c.title.split(/\s+/).filter((w) => !wordsOf(w).words.some((q) => taken.has(q))).join(" ");
-  return { measure, unit: shares ? undefined : c.unit, words, part: shares ? `${c.across[0]!.name} ; ${c.measure} ; ${title}` : `${measure} ; ${title}`, whole: shares ? c.across[1]!.name : "", stat, said, share: share || shares, rate, change: CHANGE.test(`${c.measure} ${c.title}`) };
+  return { measure, ...(clock ? { clock } : {}), unit: shares ? undefined : clock ?? c.unit, words, part: shares ? `${c.across[0]!.name} ; ${c.measure} ; ${title}` : `${measure} ; ${title}`, whole: shares ? c.across[1]!.name : "", stat, said, share: share || shares, rate, change: CHANGE.test(`${c.measure} ${c.title}`) };
 }
 /** How far an answer is what the part is called: "Expert" for "Expert parts", "Under 7 hours". */
 function sayLevel(words: string, level: string): number {
@@ -102,17 +105,18 @@ function counted(c: Col): boolean { const x = c.num!; if (c.dp || x.length < 8) 
 const quoted = (c: Col, v: number) => (c.type === "date" ? new Date(Math.floor(v) * 864e5).toISOString().slice(0, 10) : String(v));
 
 function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
-  const usable = m.tables.filter((t) => t.n >= 4 && !t.summary && t.id !== m.events && t.id !== m.refs), out: { t: Table; own: boolean; w: number }[] = [], names = [c.rows.map((r) => r.name), c.across.map((a) => a.name)], shares = c.kind === "shares";
+  // Lengths of time typed as "13:08" are numbers here, and each of several timings side by side a row of its own.
+  const times = h.clock ? clockTables(m, h.clock, c, stacked) : null, plain = m.tables.filter((t) => t.n >= 4 && !t.summary && t.id !== m.events && t.id !== m.refs), usable = times ? [...plain.filter((t) => !times.wide.some((q) => q.id === t.id)), ...times.wide.filter((t) => t.n >= 4)] : plain, out: { t: Table; own: boolean; w: number }[] = [], names = [c.rows.map((r) => r.name), c.across.map((a) => a.name)], shares = c.kind === "shares";
   const more = (t: Table, w: number, own: boolean) => {
     const extra: Col[] = []; for (const q of [...lettered(t), ...banded(t), ...names.flatMap((n) => gathered(t, n)), ...(h.share ? agreed(t) : []), ...names.flatMap((n) => cycled(t, n, `${c.acrossName ?? ""} ${c.measure} ${c.title}`, m.sentences)), ...(h.change ? sideChanges(t, m.pairs.get(t.id.split("+")[0]!) ?? []) : [])]) if (![...t.cols, ...extra].some((o) => o.name.toLowerCase() === q.name.toLowerCase())) extra.push(q);
-    out.push({ t: extra.length ? { ...t, cols: [...t.cols, ...extra] } : t, own: own && !extra.length, w });
+    out.push({ t: extra.length ? { ...t, cols: [...t.cols, ...extra] } : t, own: own && !extra.length && !times?.wide.includes(t), w });
   };
-  const stacks = stacked(usable); for (const t of usable) more(t, t.made && !t.turned ? 0.3 : t.from.kind === "doc-table" ? 0.3 : 1, true); for (const t of stacks) more(t, 1, false);
+  const stacks = stacked(usable); for (const t of usable) more(t, t.made && !t.turned ? 0.3 : t.from.kind === "doc-table" ? 0.3 : 1, true); for (const t of stacks) more(t, 1, false); for (const t of times?.long ?? []) more(t, t.from.kind === "doc-table" ? 0.3 : 1, false);
   if (h.change) for (const t of [...usable, ...stacks]) for (const q of changes(t)) more(q, 1, false);
   return out.map(({ t, own, w }): Frame => {
     const sorters = t.n > 60_000 ? [] : t.cols.map((q) => (q.type === "date" && q.grain === "time" ? null : sorter(t, q))).filter((q): q is Sorter => !!q);
     const nums = t.cols.filter((q) => q.num && (q.type === "number" || q.type === "group" || q.type === "order" && !q.levels) && !(t.turned && q.name !== t.turned.value)).map((q): Num => {
-      const turned = CHANGE.test(c.measure) && h.change ? (q.made && /\bchange\b|\bminus\b/.test(q.name) ? 0.3 : CHANGE.test(q.name) ? 0 : -0.15) : 0, words = Math.max(about(h.measure, q.name), about(c.rowIs, q.name) * 0.5) + turned, u = inUnit(q.unit, h.unit), unit = u === null ? 0 : u === 0 ? (h.share ? -0.2 : -0.7) : 0.35;
+      const turned = CHANGE.test(c.measure) && h.change ? (q.made && /\bchange\b|\bminus\b/.test(q.name) ? 0.3 : CHANGE.test(q.name) ? 0 : -0.15) : 0, words = Math.max(about(h.measure, q.name), about(c.rowIs, q.name) * 0.5) + turned, u = inUnit(q.unit ?? (h.clock && timeIn(q.name)), h.unit), unit = u === null ? 0 : u === 0 ? (h.share ? -0.2 : -0.7) : 0.35;
       return { c: q, w: 10 ** (2 * Math.max(-0.7, Math.min(1.35, words + unit))) * (counted(q) ? 0.02 : q.type === "order" ? 0.2 : 1), words, unit: u };
     });
     const yes = h.share ? sorters.filter((s) => s.levels.length <= 12 && s.col.type !== "other").flatMap((z) => yesOf(z, h)) : [], pairs: Pair[] = [], counts = nums.filter((q) => q.c.type === "number" && !q.c.made && (!shares || q.c.dp === 0));
@@ -258,7 +262,7 @@ const SCALES: [number, number][] = [[1, 0.05], [10, 2], [0.1, 2], [100, 2], [0.0
 export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
   const given = squared(asked);
   const bare = <T extends { name: string }>(l: T[]) => { const n = l.map((q) => uncounted(q.name)); return new Set(n).size < l.length ? l : l.map((q, i) => ({ ...q, name: n[i]! })); }, copied: Copied = { ...given, rows: bare(given.rows), across: bare(given.across) };
-  const t0 = now(), done: Hunt = { best: null, all: [], tried: 0, work: 0, ms: 0, stopped: false }, C = Math.max(1, copied.across.length), W = copied.rows.map((r) => Array.from({ length: C }, (_, j) => wantOf(r.cells[j]))), R = W.length, of = W.flat().filter((w) => w && !w.bound).length;
+  const t0 = now(), done: Hunt = { best: null, all: [], tried: 0, work: 0, ms: 0, stopped: false }, C = Math.max(1, copied.across.length), clock = clockIn(copied), W = copied.rows.map((r) => Array.from({ length: C }, (_, j) => wantOf(r.cells[j], clock))), R = W.length, of = W.flat().filter((w) => w && !w.bound).length;
   const late = () => (done.stopped ||= done.work > WORK.most || done.work > WORK.least && now() - t0 > most), end = () => { done.ms = now() - t0; return done; };
   if (of < 2 || !["dots", "pairs", "lines", "shares"].includes(copied.kind) || copied.kind === "shares" && copied.across.length !== 2 || copied.rows.some((r) => r.cells.length !== C || r.cells.some((q) => q && !(Number.isFinite(q.v) && q.dp >= 0 && q.dp <= 15)))) return end();
   const h = hintsOf(copied, material), slack = of >= 5 ? 1 : 0, shares = copied.kind === "shares" && C === 2, need = of <= 3 ? 0.5 : 1.2, top = W.flat().reduce((s, w) => s + (w && !w.bound ? w.cap : 0), 0);
@@ -418,13 +422,15 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
     if (R > 8) return; const names = copied.rows.map((r) => r.name);
     for (const f of F) for (const c of C > 1 ? [...new Set(plans.filter((p) => p.f === f).map((p) => p.c))] : [NONE]) {
       if (C > 1 && !c.code || c.free) continue; const spans = c.g?.col.spans?.on, t = f.t, sumW = sum(f.nums), ways = f.cuts.filter((q) => !q.all && !(q.col && (q.col === (c.g?.col ?? c.col) || q.col.name === spans || q.col.spans?.on && q.col.spans.on === c.g?.col.name))).flatMap((cut) => cut.ways.map((way) => ({ cut, way }))), T = likeness(names, ways.map(({ way }) => way.where.replace(/^.*?(?:=|<|>)\s*/, "") || "all"));
+      // A part that goes by another row's own name isn't this one's: right numbers under each other's names are no match.
+      const whose = ways.map(({ way }, k) => (way.but ? -1 : names.findIndex((_, i) => T[i]![k]! >= 0.9)));
       for (const m of f.nums) {
         if (late()) return; if (m.c === (c.g?.col ?? c.col)) continue; const b = baseOf(m.c, t.keep), K = C > 1 ? c.k : 1, sums = new Map<Cut, { n: Int32Array; s: Float64Array }>();
         const of1 = (cut: Cut) => { const old = sums.get(cut); if (old) return old; done.work += 2 * t.n; const S = cut.L + 1, n = new Int32Array(K * S), s = new Float64Array(K * S), x = m.c.num!; for (let i = 0; i < t.n; i++) { const j = c.code ? c.code[i]! : 0, v = x[i]!; if (!t.keep[i] || j < 0 || v !== v) continue; const l = cut.lv ? cut.lv[i]! : 0, at = j * S + (l < 0 ? cut.L : l); n[at]!++; s[at]! += v; } const q = { n, s }; sums.set(cut, q); return q; };
         const got = ways.map(({ cut, way }) => { if (cut.col === m.c) return null; const q = of1(cut), S = cut.L + 1, one = (a: ArrayLike<number>) => Array.from({ length: K }, (_, j) => { if (!way.but) return a[j * S + way.k]!; let v = cut.gaps ? a[j * S + cut.L]! : 0; for (let l = 0; l < cut.L; l++) if (l !== way.k) v += a[j * S + l]!; return v; }); return { n: one(q.n), s: one(q.s) }; });
         for (const z of ["mean", "total"] as Stat[]) {
           done.tried++; const val = (g: { n: number[]; s: number[] }, j: number) => (z === "mean" ? g.s[j]! / g.n[j]! : g.s[j]!), price = (i: number, k: number) => -log(ways[k]!.way.w) - 1.5 * T[i]![k]!;
-          const at = W.map((row, i) => { let best = -1; got.forEach((g, k) => { if (g && row.every((w, j) => !w || g.n[j]! > 1 && hit(val(g, j), w)) && (best < 0 || price(i, k) < price(i, best))) best = k; }); return best; }); if (at.some((k) => k < 0) || new Set(at).size < R) continue;
+          const at = W.map((row, i) => { let best = -1; got.forEach((g, k) => { if (g && (whose[k]! < 0 || T[i]![k]! >= 0.9) && row.every((w, j) => !w || g.n[j]! > 1 && hit(val(g, j), w)) && (best < 0 || price(i, k) < price(i, best))) best = k; }); return best; }); if (at.some((k) => k < 0) || new Set(at).size < R) continue;
           let gain = 0, readings = 0, cost = -log((f.w * c.w * m.w * stat(z)) / (F.reduce((a, q) => a + q.w * sum(q.nums), 0) || 1) / Math.max(1, sumW ? c.w : 1)) + (C > 1 ? 0.5 : 0); const seen = new Set<string>();
           W.forEach((row, i) => { const g = got[at[i]!]!; cost += Math.max(0.3, -log(ways[at[i]!]!.way.w)); row.forEach((w, j) => { if (!w) return; const key = `${j}|${g.n[j]}|${g.s[j]}`; if (seen.has(key)) return; seen.add(key); readings += g.n[j]!; gain += worth(z, w.v, g.n[j]!, b, 1, w); }); }); if (readings < of * 2) continue;
           put({ f, r: NONE, c, w: 1 }, { lv: null, L: 1, ways: [] }, { w: 1, where: "", k: 0 }, { stat: z, y: [m.c.name], worth: gain, cost, n: readings, hit: of, readings, words: m.words >= 0.4 || m.unit ? 0.5 : 0, each: at.map((k) => ways[k]!.way.where) }, { r: [], c: [], miss: 0 });
@@ -489,16 +495,16 @@ const HEADS: [Beside, RegExp][] = [["sd", /\b(?:s\.?d\.?|st(?:andard|\.)? ?dev(?
  * can't be worth more than the split cost.
  */
 function backed(q: Found, s: Apart, c: Copied, m: Material): number {
-  const k = Math.abs(q.scale ?? 1), at = new Map(s.cells.map((x) => [`${x.i}|${x.j}`, x])), num = (x: string) => { const n = /[-\u2212]?\d[\d,]*(?:\.\d+)?/.exec(x)?.[0]?.replace(/,/g, "").replace("\u2212", "-"); if (!n) return null; const v = Number(n), dp = n.split(".")[1]?.length ?? 0, w = wantOf({ v, dp, text: n })!; return { ...w, dp }; };
+  const k = Math.abs(q.scale ?? 1), clock = clockIn(c), at = new Map(s.cells.map((x) => [`${x.i}|${x.j}`, x])), num = (x: string) => { const n = /[-\u2212]?\d[\d,]*(?:\.\d+)?/.exec(x)?.[0]?.replace(/,/g, "").replace("\u2212", "-"); if (!n) return null; const v = Number(n), dp = n.split(".")[1]?.length ?? 0, w = wantOf({ v, dp, text: n })!; return { ...w, dp }; }, timed = (text: string) => { const w = wantOf({ v: 0, dp: 0, text: squash(text) }, clock); return w && w.v ? { ...w, dp: 0 } : null; };
   let gain = 0, sizes = 0; const heard = new Set<string>();
   const hear = (i: number, j: number, kind: Beside, text: string) => {
-    const x = at.get(`${i}|${j}`), w = num(text), key = `${i}|${j}|${kind}`; if (!x || !w || heard.has(key) || kind === q.stat) return; heard.add(key); const n = x.rows.length;
+    const x = at.get(`${i}|${j}`), w = clock && kind !== "n" ? timed(text) : num(text), key = `${i}|${j}|${kind}`; if (!x || !w || heard.has(key) || kind === q.stat) return; heard.add(key); const n = x.rows.length;
     if (kind === "n") { if (w.dp) return; if (n === w.v) sizes += Math.min(w.cap, log(Math.max(1, 3.54 * Math.sqrt(q.n * 0.25)))) - 0.1; else sizes -= 0.7; return; }
     if (q.yes || !x.y?.num || n < 3) return; const v = x.rows.map((r) => x.y!.num![r]! * k).sort((a, b) => a - b), mean = v.reduce((a, b) => a + b, 0) / n, ss = v.reduce((a, b) => a + (b - mean) ** 2, 0), sd = Math.sqrt(ss / (n - 1)), near = (z: number) => Math.abs(z - w.v) <= w.tol;
     const mid = (v[(n - 1) >> 1]! + v[n >> 1]!) / 2, ways = kind === "sd" ? [sd, Math.sqrt(ss / n)] : kind === "median" ? [mid] : kind === "mean" ? [mean] : kind === "low" ? [v[0]!] : kind === "high" ? [v[n - 1]!] : [v[0]!, v[n - 1]!], wide = kind === "sd" ? sd / Math.sqrt(2 * n) : kind === "mean" || kind === "median" ? (1.25 * sd) / Math.sqrt(n) : sd;
     if (ways.some(near)) gain += Math.max(0, Math.min(w.cap, log(Math.max(1, (3.54 * wide) / w.w))) - 0.15 - (ways.length > 1 ? 0.15 : 0)); else gain -= 1;
   };
-  const kindOf = (x: string): Beside | null => HEADS.find(([, re]) => re.test(x.trim()))?.[0] ?? null, holds = (raw: string, cell: Cell) => { const a = num(raw.replace(/\(.*$/, "")); return !!a && Math.abs(a.v - cell.v) < 1e-9 && a.dp === cell.dp; }, after = (raw: string) => /(?:\(|\u00b1|\+\/-)\s*([\d.,]+)/.exec(raw)?.[1];
+  const kindOf = (x: string): Beside | null => HEADS.find(([, re]) => re.test(x.trim()))?.[0] ?? null, holds = (raw: string, cell: Cell) => { if (clock) return squash(raw) === squash(cell.text); const a = num(raw.replace(/\(.*$/, "")); return !!a && Math.abs(a.v - cell.v) < 1e-9 && a.dp === cell.dp; }, after = (raw: string) => /(?:\(|\u00b1|\+\/-)\s*([\d.,]+)/.exec(raw)?.[1];
   // In a table of the write-up: the number's own cell, its row, or the rows under it.
   for (const t of m.tables) {
     if (t.from.kind !== "doc-table") continue; const cols = t.cols.filter((x) => !x.made && x.raw.length), find = (cell: Cell) => cols.flatMap((x, a) => x.raw.flatMap((r, b) => (holds(r, cell) ? [[a, b] as [number, number]] : [])));
@@ -511,7 +517,7 @@ function backed(q: Found, s: Apart, c: Copied, m: Material): number {
     if (q.yes && q.stat === "share") gain += crossed(q, s, t, cols, spots);
   }
   // In a sentence: "450 ms (SD 50, n = 64)".
-  for (const w of m.sentences) c.rows.forEach((r, i) => r.cells.forEach((cell, j) => { if (!cell || cell.text.length < 2) return; const p = w.text.indexOf(cell.text); if (p < 0) return; const near = w.text.slice(p + cell.text.length, p + cell.text.length + 60).split(/[.;](?:\s|$)|\band\b/)[0]!, sd = /\(?\bSD\s*(?:=|of|was)?\s*([\d.]+)/.exec(near)?.[1], n = /\bn\s*=\s*(\d+)/i.exec(near)?.[1]; if (sd) hear(i, j, "sd", sd); if (n) hear(i, j, "n", n); }));
+  for (const w of m.sentences) c.rows.forEach((r, i) => r.cells.forEach((cell, j) => { if (!cell || cell.text.length < 2) return; const p = w.text.indexOf(cell.text); if (p < 0) return; const near = w.text.slice(p + cell.text.length, p + cell.text.length + 60).split(/[.;](?:\s|$)|\band\b/)[0]!, sd = /\(?\bSD\s*(?:=|of|was)?\s*(\d[\d.:]*)/.exec(near)?.[1], n = /\bn\s*=\s*(\d+)/i.exec(near)?.[1]; if (sd) hear(i, j, "sd", sd); if (n) hear(i, j, "n", n); }));
   // "Out of 37 applications 26 were refused and 11 were let in": the same answers, counted over everything.
   if (q.yes && q.stat === "share" && !q.ofYes) {
     const y = s.t.cols.find((x) => x.name === q.y[0]), w = y && sorter(s.t, y), only = sliceOf(s.t, q.only), part = wordsOf(c.kind === "shares" ? c.across[0]!.name : c.measure).words.filter((x) => !small(x)); let N = 0, Y = 0;
@@ -535,8 +541,8 @@ function crossed(q: Found, s: Apart, t: Table, cols: Col[], spots: { i: number; 
 
 /** One number of five or more that doesn't come back is most often a slip of the pen. The student says which is right. */
 export function asks(b: Behind, c: Copied, m: Material): string | null {
-  if (!b.miss) return null; const row = c.rows[b.miss.row]!, cell = row.cells[b.miss.col]!, over = c.across.length > 1 ? c.across[b.miss.col]!.name : "", unit = c.unit && /^[£$€]$/.test(c.unit) ? [c.unit, ""] : ["", !c.unit ? "" : c.unit === "%" ? "%" : ` ${c.unit}`], bare = cell.text.replace(/^[£$€]/, "").replace(/\s*[A-Za-z%\u00b0].*$/, ""), what = [row.name, over].filter(Boolean).join(", "), t = b.made ?? m.tables.find((q) => q.id === b.table);
-  return `Your write-up gives ${unit[0]}${bare}${unit[1]} for ${what}, but ${t?.from.file || "your file"} works out at ${unit[0]}${b.miss.v.toFixed(cell.dp)}${unit[1]}. Which is right?`;
+  if (!b.miss) return null; const row = c.rows[b.miss.row]!, cell = row.cells[b.miss.col]!, clock = clockIn(c), over = c.across.length > 1 ? c.across[b.miss.col]!.name : "", unit = c.unit && /^[£$€]$/.test(c.unit) ? [c.unit, ""] : ["", !c.unit ? "" : c.unit === "%" ? "%" : ` ${c.unit}`], bare = clock ? cell.text : cell.text.replace(/^[£$€]/, "").replace(/\s*[A-Za-z%\u00b0].*$/, ""), what = [row.name, over].filter(Boolean).join(", "), t = b.made ?? m.tables.find((q) => q.id === b.table);
+  return `Your write-up gives ${unit[0]}${bare}${unit[1]} for ${what}, but ${t?.from.file || "your file"} works out at ${unit[0]}${clock ? clockSaid(b.miss.v, clock, cell.text) : b.miss.v.toFixed(cell.dp)}${unit[1]}. Which is right?`;
 }
 
 /** Every reading counts once, however many of the numbers it is in: 88 days, not 88 and then the 74 without the heatwave. */
