@@ -29,7 +29,7 @@ const OPEN = { page: 200, state: 200, link: 200 };
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(300_000);
-  await buildAhead(request, ["/admin", "/admin/try", "/build", "/", "/pricing", "/legal/privacy", "/legal/cookies", "/account", "/login", "/api/build/state", "/api/build/link", "/api/admin/try", "/api/health", "/dev/start"]);
+  await buildAhead(request, ["/admin", "/admin/try", "/build", "/", "/pricing", "/legal/privacy", "/legal/cookies", "/account", "/login", "/api/build/state", "/api/build/link", "/api/admin/try", "/dev/start"]);
 });
 
 test("an admin turns it on, logs out and meets it as a new student does, then turns it off", async ({ page }) => {

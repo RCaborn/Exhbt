@@ -9,19 +9,29 @@
 export const STRIP_COOKIE = "exhbt_strip_hidden";
 const STRIP_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
-/** Whether the cookie's value says this account hid the strip (page.tsx reads the value from cookies()). */
+/** The note about the new names, closed (lib/new-names.ts). Kept the same way, until after the note's own last day. */
+export const NAMES_COOKIE = "exhbt_names_told";
+const NAMES_COOKIE_MAX_AGE = 60 * 60 * 24 * 90;
+
+/** Whether the cookie's value says this account hid the strip, or closed the note (page.tsx reads the values from cookies()). */
 export const stripHiddenFor = (value: string | undefined, owner: string) => value === owner;
 
 const cookieTail = () => `; Path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
 
-/** Keeps "Hide this" for this account in this browser. */
-export function writeStripHidden(owner: string): void {
+/** Keeps what this account chose in this browser. */
+function keep(name: string, owner: string, seconds: number): void {
   try {
-    document.cookie = `${STRIP_COOKIE}=${encodeURIComponent(owner)}${cookieTail()}; Max-Age=${STRIP_COOKIE_MAX_AGE}`;
+    document.cookie = `${name}=${encodeURIComponent(owner)}${cookieTail()}; Max-Age=${seconds}`;
   } catch {
     // Kept for this visit only.
   }
 }
+
+/** Keeps "Hide this" for this account in this browser. */
+export const writeStripHidden = (owner: string): void => keep(STRIP_COOKIE, owner, STRIP_COOKIE_MAX_AGE);
+
+/** Keeps that this account has closed the note about the new names. */
+export const writeNamesTold = (owner: string): void => keep(NAMES_COOKIE, owner, NAMES_COOKIE_MAX_AGE);
 
 /** "Show the guide" clears the cookie, so the next visit draws the strip again. */
 export function clearStripHidden(): void {
