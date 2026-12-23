@@ -3,7 +3,7 @@
  * length of time isn't a claim about each thing, and what every reading denies comes second. A timeline can be read
  * without seeing it. Made-up projects, none of them among the 48.
  */
-import { graphOf, planOf } from "../graph5";
+import { askAgain, graphOf, planOf } from "../graph5";
 import type { Checked } from "../draw";
 import { figure } from "../draw/figure";
 import { fill } from "../draw/text";
@@ -66,6 +66,14 @@ for (const [gap, title, stands] of [[0, "A window seat did not lower recall", tr
   // What the scale isn't in can't be told from here.
   cases.push([true, "The cafe took more than the stall every day", cafe(310, 340, 325, 100), ["2021", "2022", "2023", "2024"], "", "Takings, \u00a3", "place"], [false, "The cafe took more than the stall every year", cafe(310, 340, 325, 80), ["2021", "2022", "2023", "2024"], "", "Takings, \u00a3", "place"]);
   for (const [want, title, rows, across, name, measure, rowIs, limit] of cases) is(`"${title}" ${want ? "stands" : "doesn't"} (${rows[0]!.slice(1).join(", ")})`, (await kept(title, rows, across, name, measure, rowIs, limit)) === want);
+}
+
+/* ---------------- what was lowered ---------------- */
+{
+  const rows = [["Kitchen", 31, 24], ["Hall", 44, 39], ["Porch", 52, 47]], md = `# Quieter rooms\n\nI hung curtains in three rooms and measured the noise at night before and after.\n\n| Room | Before | After |\n|---|---|---|\n${rows.map((l) => `| ${l.join(" | ")} |`).join("\n")}\n`;
+  for (const [title, back] of [["Curtains lowered all three rooms", true], ["Curtains cut all the rooms", true], ["Curtains lowered noise in all three rooms", false], ["Noise at night fell in all three rooms", false], ["Curtains made all three rooms quieter", false], ["Curtains cut the noise most in the kitchen", false]] as const) {
+    const { paper } = await planOf([T("report.md", md)]), raw = { ...BASE, kind: "pairs", measure: "Noise at night, dB", across: ["Before", "After"], acrossName: "Curtains", rows: r(rows), rowIs: "room", rowsAre: "rooms", strong: [], title }, d = graphOf(paper.m, paper, raw), msg = askAgain(raw, paper); is(`"${title}" ${back ? "goes back once, to say what was" : "doesn't go back"}`, back ? /Say what was/.test(msg ?? "") : !msg, String(msg)); if (title.includes("lowered all")) is(`"${title}" stands if nothing better comes`, words(d.plain) === title, words(d.plain));
+  }
 }
 
 /* ---------------- a timeline, read aloud ---------------- */

@@ -142,8 +142,8 @@ for (const [sort, [less, more]] of Object.entries(ENDS) as [Sort, [string, strin
 FORMS.set("farther", { base: "far", est: false }); FORMS.set("farthest", { base: "far", est: true });
 const MORE = /^(?:more|most|higher|highest|bigger|biggest|larger|largest|greater|greatest|top|maximum|busier|busiest|commoner|commonest|likelier|likeliest|fuller|fullest|favourite|main|richer|richest)$/, FEWER = /^(?:less|least|fewer|fewest|lower|lowest|smaller|smallest|minimum|rarer|rarest|emptier|emptiest|poorer|poorest)$/;
 /** One word: 1 for more of what was measured, -1 for less, 0 for one end or the other, null when it is about something else. */
-export function wayOf(f: { sort: Sort | null; good: 1 | -1 | 0; count: boolean; stems?: string[] }, word: string): 1 | -1 | 0 | null {
-  const w = word.toLowerCase(), g = FORMS.get(w), own = g ? BASES.get(g.base)!.find(([s]) => s === f.sort) : undefined; if (own) return own[1]; if (ofStem(f, w)) return 1; if (/^(?:best|better|winner)$/.test(w)) return f.good; if (/^(?:worst|worse)$/.test(w)) return -f.good as 1 | -1 | 0;
+export function wayOf(f: { sort: Sort | null; good: 1 | -1 | 0; count: boolean; stems?: string[]; sense?: 1 | -1 | 0 }, word: string): 1 | -1 | 0 | null {
+  const w = word.toLowerCase(), g = FORMS.get(w), own = g ? BASES.get(g.base)!.find(([s]) => s === f.sort) : undefined; /* "Kept warmest", on a scale of how far each cooled: least of it is warmest. */ if (own) return f.sense && /^(?:warm|hot|cool|cold)/.test(w) ? (own[1] * f.sense as 1 | -1) : own[1]; if (ofStem(f, w)) return 1; if (/^(?:best|better|winner)$/.test(w)) return f.good; if (/^(?:worst|worse)$/.test(w)) return -f.good as 1 | -1 | 0;
   if (MORE.test(w)) return f.sort === "place" || f.sort === "star" ? (/^(?:top|main|favourite)$/.test(w) ? -1 : 0) : 1; if (FEWER.test(w)) return f.sort === "place" || f.sort === "star" ? 0 : -1; if (/^quiet(?:er|est)$/.test(w) && f.count && !f.sort) return -1;
   return g ? null : 0;
 }
