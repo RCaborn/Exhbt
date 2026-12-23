@@ -1,0 +1,20 @@
+// The new start's four database calls, and what they stand on, against a real database.
+import { getStore, isSupabaseConfigured, supabaseAdmin } from "../lib/store";
+const say = (...a: unknown[]) => console.log("DB|", ...a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))));
+const s = getStore(); say("on a real database:", isSupabaseConfigured());
+const admin = supabaseAdmin().auth.admin;
+const person = async (n: string) => { const r = await admin.createUser({ email: `${n}-${Date.now()}@example.com`, email_confirm: true }); if (r.error) throw r.error; return r.data.user.id; };
+const tried = async (name: string, f: () => Promise<unknown>) => { try { say(name, await f() ?? "nothing"); } catch (e) { say("FAILED", name, String((e as Error)?.message ?? e).slice(0, 300), JSON.stringify(e).slice(0, 300)); process.exitCode = 1; } };
+const [a, b] = [await person("a"), await person("b")];
+await tried("profile", async () => { const p = await s.getOwnPortfolioProfile(a); return p && { username: p.username, createdAt: typeof p.createdAt }; });
+await tried("a claims a first name", () => s.claimFirstUsername(a, "zz-first"));
+await tried("a claims it again", () => s.claimFirstUsername(a, "zz-first"));
+await tried("a claims another", () => s.claimFirstUsername(a, "zz-second"));
+await tried("b claims a's", () => s.claimFirstUsername(b, "zz-first"));
+await tried("ten claims of one name at once", async () => { const ids = await Promise.all(Array.from({ length: 10 }, (_, i) => person(`c${i}`))); return (await Promise.all(ids.map((id) => s.claimFirstUsername(id, "zz-race")))).sort().join(" "); });
+await tried("log an event", () => s.logEvent("username_refused" as never, a, { name: "zz", buildId: "b1" }));
+await tried("once", async () => { const x = await s.claimEventOnce("build_saved_for_later" as never, a, { buildId: "b1" }, "buildId"); const y = await s.claimEventOnce("build_saved_for_later" as never, a, { buildId: "b1" }, "buildId"); return [typeof x, y]; });
+await tried("recent times", async () => (await s.recentEventTimes("username_refused" as never, a, 24)).map((t) => t.length));
+await tried("latest with", () => s.latestEventWith("build_saved_for_later" as never, a, "buildId", "b1"));
+await tried("latest with nothing", () => s.latestEventWith("build_saved_for_later" as never, a, "buildId", "b2"));
+await tried("give it back", async () => { const x = await s.latestEventWith("build_saved_for_later" as never, a, "buildId", "b1"); await s.returnEvent("build_saved_for_later" as never, a, String(x?.props.claim)); return await s.latestEventWith("build_saved_for_later" as never, a, "buildId", "b1"); });
