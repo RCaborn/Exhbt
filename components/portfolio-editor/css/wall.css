@@ -7,6 +7,10 @@
     /* The browser must not move the page to make up for a tile that has grown: the hand is on it. */
     overflow-anchor: none;
   }
+  /* What is only the owner's, after the last tile: a row of its own (OwnerView.tsx). */
+  .hg > [data-owner] {
+    grid-column: 1 / -1;
+  }
   /* The whole tile is its button. Dashed at rest: it can be shaped. */
   .pe-wall-cover {
     position: absolute;
@@ -148,6 +152,9 @@
     border-radius: 26px;
     overflow: visible;
     font-family: var(--font-family-body);
+  }
+  .pe-wall-bench > [aria-disabled="true"] {
+    opacity: 0.5;
   }
   .pe-wall-note {
     padding-inline: var(--spacing-3) var(--spacing-2);

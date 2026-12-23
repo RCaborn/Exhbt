@@ -44,6 +44,9 @@ test("the line stops at the height and place the rows give, at every width and i
         const svg = m[6]!, at = `${d} in ${theme.id}, ${m[1]}`;
         is(`${at}: inside the drawing`, x <= w && y > 0 && y < h, `${x},${y} in ${w}x${h}`);
         if (r.steps?.length) {
+          // The line passes over the scale's own numbers on its way in, and through none of them: each is ten pixels tall and stands on its y.
+          const near = [...svg.matchAll(/<text class="[^"]*gx-tk"[^>]*y="([\d.]+)"[^>]*text-anchor="end">([^<]*)</g)].filter((t) => Number(t[1]) > y - 3.9 && Number(t[1]) - 10 < y + 3.9);
+          is(`${at}: through no number on the scale`, !near.length, near.map((t) => t[2]).join());
           // The scale read back from two of the numbers printed beside it, as a reader would.
           const lines = [...svg.matchAll(/<path class="gx-l gx-(?:grid|axis)" d="M(-?[\d.]+) (-?[\d.]+)H[\s\S]*?<text class="[^"]*gx-tk"[^>]*>([^<]*)</g)].map((t) => ({ y: Number(t[2]), v: Number(t[3]!.replace(/[,%£]/g, "")) }));
           const [lo, hi] = [lines[0]!, lines.at(-1)!];

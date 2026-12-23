@@ -137,13 +137,13 @@ function createHand(rt: Runtime) {
 
   /* ---------- what a button does ---------- */
 
-  function choose(page: WallPage, id: string | null): void {
+  function choose(page: WallPage, id: string | null, by?: string): void {
     const was = chosen.get();
     if (was?.id === id && was?.page === page) return;
     draw(() => chosen.set(id === null ? null : { page, id }));
     if (id === null) return;
     // Said the first time a tile is chosen, to a hand that can use it.
-    if (!was) say(window.matchMedia("(pointer: coarse)").matches ? H.howFinger : H.howMouse);
+    if (!was) say((by ? by !== "mouse" : window.matchMedia("(pointer: coarse)").matches) ? H.howFinger : H.howMouse);
     reveal(id);
   }
 

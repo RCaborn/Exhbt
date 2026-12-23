@@ -59,9 +59,9 @@ export async function stories(): Promise<Record<string, ExhbtDoc>> {
       gap: t("I kept seeing hand hygiene missed when the ward got busy."),
       flow: [
         { step: "Watched two wards", detail: "for 26 weeks", said: "One hour on each ward, once a week.", mine: true },
-        { step: "Counted every chance to wash", detail: "2,337 of them", mine: true },
-        { step: "Put a poster over each sink", detail: "in week 11", turn: "The gain slipped" },
-        { step: "Split the weeks after it in two" },
+        { step: "Counted each chance", detail: "2,337 of them", mine: true },
+        { step: "Put up a poster", detail: "in week 11", turn: "The gain slipped" },
+        { step: "Split the later weeks in two" },
         { step: "Up from 58.9% to 74.2%" },
       ],
       sections: [found("The first eight weeks reached 81.3%.", "Larch started lower and gained more."), poster, next("The gain slipped after eight weeks. Next, change the poster every month.")],
@@ -121,7 +121,7 @@ export async function stories(): Promise<Record<string, ExhbtDoc>> {
 
 /** The same story in another layout, with what that layout leads with. */
 export const inLayout = (doc: ExhbtDoc, format: string): ExhbtDoc => {
-  const picture = (id: string, more = {}) => ({ id, kind: "image", fileId: `file-${id}`, alt: "A plain grey picture", w: 1200, h: 800, ...more });
+  const picture = (id: string, more = {}) => ({ id, kind: "image", fileId: `file-${id}`, alt: "A plain grey picture", w: 1200, h: 800, caption: [], ...more });
   const pictures = format === "before-after" ? [picture("one", { stage: "before" }), picture("two", { stage: "after" })] : ["gallery", "build", "event"].includes(format) ? [picture("one"), picture("two")] : [];
   return { ...doc, format, myRole: "I ran the tests", sections: [...pictures, ...doc.sections] } as unknown as ExhbtDoc;
 };

@@ -34,12 +34,20 @@ function printedBy(axis: readonly string[], detail: string): boolean {
   return said.length > 0 && said.every((w) => there.has(w));
 }
 
-/** The half that leads: the detail when it holds a number and the step doesn't, and the step's name then opens under it. */
+const TIES = new Set("a an the of in on at by to for from until till since during with without within before after up down over under about and or per than them it that this week month year day term january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec".split(" "));
+/**
+ * Does a detail say something by itself: a number, and what it counts? "5 winters, half-hourly" does. "up 4.6%", "on 3 July"
+ * and "for 26 weeks" only finish what their step says, so with the step's name shut away they would tell a reader nothing.
+ */
+const standsAlone = (detail: string): boolean =>
+  /\d/.test(detail) && !/^(in|on|at|by|to|for|from|until|till|since|during|with|within|before|after|up|down|of)\b/i.test(detail) && wordsOf(detail).some((w) => /\p{L}{2}/u.test(w) && !TIES.has(w) && !/^\d+(st|nd|rd|th)$/.test(w));
+
+/** The half that leads: the detail when it holds a number and stands alone, and the step doesn't hold one. The step's name then opens under it. */
 function halves(s: FlowStep): { lead: string; other: string; turned: boolean } {
   const name = s.step.trim();
   const detail = (s.detail ?? "").trim();
   if (!name) return { lead: detail, other: "", turned: false };
-  if (/\d/.test(detail) && !/\d/.test(name)) return { lead: detail, other: name, turned: true };
+  if (standsAlone(detail) && !/\d/.test(name)) return { lead: detail, other: name, turned: true };
   return { lead: name, other: detail, turned: false };
 }
 

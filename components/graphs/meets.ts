@@ -69,6 +69,20 @@ export function meetsIn(svg: string, r: Marked): Meets | null {
   return null;
 }
 
+/**
+ * How far a scale's own number has to move to be clear of the line, which passes over it on the way in: "600" stands beside
+ * its grid line, and a line at 583 would run through it. `y` is the foot of the number, in the drawing's own pixels.
+ */
+const TALL = 10, CLEAR = 4;
+export const nudge = (y: number, line: number): number => {
+  const up = line - CLEAR - y, down = line + CLEAR + TALL - y;
+  return up >= 0 || down <= 0 ? 0 : -up < down ? up : down;
+};
+const TICK = /(<text class="[^"]*\bgx-tk\b[^"]*" x="(-?[\d.]+)" y=")(-?[\d.]+)(?="[^>]*text-anchor="end")/g;
+/** The drawing with those numbers moved. */
+export const cleared = (svg: string, m: Meets): string =>
+  svg.replace(TICK, (all, head: string, x: string, y: string) => (Number(x) < m.x && nudge(Number(y), m.y) ? `${head}${+(Number(y) + nudge(Number(y), m.y)).toFixed(1)}` : all));
+
 /** The words along a drawing's edges, so a step doesn't say again what its graph prints. */
 export const edgesIn = (svg: string): string[] => [...svg.matchAll(/<text class="[^"]*\bgx-tk\b[^"]*"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!);
 

@@ -135,7 +135,7 @@ export function WallTile({ page, slot, children }: { page: WallPage; slot: WallS
             aria-pressed={chosen}
             onPointerDown={down("cover")}
             onDragStart={(e) => e.preventDefault()}
-            onClick={() => hand.pressed() && hand.choose(page, chosen ? null : id)}
+            onClick={(e) => hand.pressed() && hand.choose(page, chosen ? null : id, (e.nativeEvent as globalThis.PointerEvent).pointerType)}
           />
           {chosen && <Shaping hand={hand} page={page} slot={slot} has={has ?? ["words"]} li={li} down={down} />}
         </div>
@@ -155,6 +155,7 @@ function Shaping({ hand, page, slot, has, li, down }: ShapingProps): ReactNode {
   const foot = useMedia(AT_FOOT);
   const coarse = useCoarse();
   const tools = useRef<HTMLDivElement>(null);
+  const bench = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState<{ tools: Over | null; handle: Over | null } | null>(null);
   const { size, wide, phone } = slot;
@@ -168,6 +169,12 @@ function Shaping({ hand, page, slot, has, li, down }: ShapingProps): ReactNode {
     document.addEventListener("click", away);
     return () => document.removeEventListener("click", away);
   }, [hand, page]);
+
+  // At the foot both are in the browser's top layer, the tile's tools over the tray. A tile that changes places is put back in the page, which closes them, so they are opened after every draw.
+  useLayoutEffect(() => {
+    onTop(bench.current);
+    onTop(tools.current);
+  });
 
   // The tools and the handle stand on the tile's top edge, where they cover no words.
   const spot = JSON.stringify([slot.index, size, wide, phone, slot.shows, foot, coarse]);
@@ -188,20 +195,16 @@ function Shaping({ hand, page, slot, has, li, down }: ShapingProps): ReactNode {
     <>
       <span aria-hidden data-wall-corner className="pe-wall-corner" onPointerDown={down("corner")} />
       {(coarse || foot) && <span aria-hidden data-wall-handle ref={handle} className="pe-wall-handle" style={at?.handle ? spotStyle(at.handle) : undefined} onPointerDown={down("grip")} />}
-      <Bench hand={hand} page={page} />
       <Tools hand={hand} page={page} slot={slot} has={has} foot={foot} coarse={coarse} at={at?.tools ?? null} of={tools} down={down("grip")} />
+      <Bench hand={hand} page={page} of={bench} />
     </>
   );
 }
 const spotStyle = (o: Over): CSSProperties => ({ left: `${o.x}px`, top: `${o.y}px` });
 
-/** At the foot, in the browser's top layer. A tile that changes places is put back in the page, which closes them, so they are opened after every draw. */
-function useOnTop(ref: RefObject<HTMLElement | null>, on: boolean): void {
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (on && el && typeof el.showPopover === "function" && !el.matches(":popover-open")) el.showPopover();
-  });
-}
+const onTop = (el: HTMLElement | null) => {
+  if (el?.popover && typeof el.showPopover === "function" && !el.matches(":popover-open")) el.showPopover();
+};
 
 const SEE: Record<TileShows, typeof Hash> = { graph: ChartNoAxesColumn, picture: Image, number: Hash, quote: Quote, words: Type };
 /** A size as a part of the wall: what of a square it fills. */
@@ -219,7 +222,6 @@ function Tools({ hand, page, slot, has, foot, coarse, at, of, down }: { hand: Ha
   const under = useUnderBar(of);
   const goTo = useGoTo();
   const api = usePortfolioApi();
-  useOnTop(of, foot);
   const cap = capFor(has);
   const Sees = SEE[slot.shows];
   const off = () => {
@@ -301,18 +303,16 @@ function nextTile(id: string): string | null {
 }
 
 /** What is for the whole wall: other sizes for every project, the advert's own order on a page for a job, Undo and Done. Over it, for a moment, what the last press did. */
-function Bench({ hand, page }: { hand: Hand; page: WallPage }): ReactNode {
-  const ref = useRef<HTMLDivElement>(null);
-  useOnTop(ref, true);
+function Bench({ hand, page, of }: { hand: Hand; page: WallPage; of: RefObject<HTMLDivElement | null> }): ReactNode {
   const { label } = usePortfolioUndo();
   return (
-    <div ref={ref} popover="manual" data-wall-bench role="group" aria-label={H.bench} className="pe-wall-bench glass-bar glass-look">
+    <div ref={of} popover="manual" data-wall-bench role="group" aria-label={H.bench} className="pe-wall-bench glass-bar glass-look">
       <Said hand={hand} />
       <Button variant="ghost" size="sm" onClick={() => hand.rehang(page)}>
         {H.rehang}
       </Button>
       {page !== null && <Advert hand={hand} page={page} />}
-      <Button variant="ghost" size="sm" label={H.undoFor(label)} onClick={hand.undo}>
+      <Button variant="ghost" size="sm" label={H.undoFor(label)} aria-disabled={label ? undefined : true} onClick={hand.undo}>
         <Undo2 aria-hidden size={16} strokeWidth={2.25} />
         {H.undo}
       </Button>

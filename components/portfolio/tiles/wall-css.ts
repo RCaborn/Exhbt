@@ -112,9 +112,10 @@ ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--p${z})}`).join("")
 .hg-slot .hg-tile .st .st-in{--st-words:${u("var(--cw)")};--st-gap:${u(GAP.side3)}}.hg-slot .hg-tile[data-lay=wide] .st .st-in{--st-gap:${u(GAP.wide)};--row:${whole("44*var(--u)")}}.hg-slot .hg-tile .st .st-in:has(.st-come) .st-fall{margin-right:calc(var(--r) - var(--gap)/2 - 1px)}
 .hg-slot .hg-tile[data-lay=wide] .st .st-steps{margin-top:${u(20)}}.hg-slot .hg-tile[data-lay=wide] .st .st-s{font-size:max(16px,${u(18.5)})}.hg-slot .hg-tile[data-run] .st .st-s{font-size:max(16px,${u(17.5)})}
 /* A Full tile's steps use the height there is, up to a step's own room each. */
-.hg-slot .hg-tile[data-lay=wide] .st .st-in:not(:has(.st-come)){display:grid}.hg-slot .hg-tile[data-lay=wide] .st .st-words{display:flex;flex-direction:column}.hg-slot .hg-tile[data-lay=wide] .st .st-steps{flex:1 1 auto;display:flex;flex-direction:column;max-height:calc(var(--steps)*${whole("62*var(--u)")})}.hg-slot .hg-tile[data-lay=wide] .st .st-steps>li{flex:1;display:grid}
+.hg-slot .hg-tile[data-lay=wide] .st .st-in:not(:has(.st-come)){display:grid}.hg-slot .hg-tile[data-lay=wide] .st .st-words{display:flex;flex-direction:column}.hg-slot .hg-tile[data-lay=wide] .st .st-steps{flex:99 1 auto;display:flex;flex-direction:column;max-height:calc(var(--steps)*${whole("62*var(--u)")})}.hg-slot .hg-tile[data-lay=wide] .st .st-steps>li{flex:1;display:grid}
 .hg-slot .hg-tile .st .st-in:has(.st-come) .st-land{align-self:stretch;display:grid;padding-top:0}
 .hg-slot .hg-tile .st .st-in:has(.st-come) .st-come>b:nth-child(3){bottom:calc(-1*var(--low))}
+.hg-slot .hg-tile:not([data-lay=stack]) .st .st-in:has(.st-come) .st-come>b:first-child{height:calc(50% + var(--lw)/2 + 2px)}
 .hg-slot .hg-tile[data-lay=stack] .st{min-height:0}
 .hg-slot .hg-tile[data-lay=stack] .st .st-in:has(.st-come){display:flex;flex-direction:column}
 .hg-slot .hg-tile[data-lay=stack] .st .st-in:has(.st-come) .st-fall{display:none}

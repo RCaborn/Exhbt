@@ -2,7 +2,7 @@ import { layout, readLook, speak, thin, type Checked, type Laid, type Look } fro
 import type { Box } from "@/components/graphs/draw/place";
 import { sketchSvg } from "@/components/graphs/draw/sketch";
 import { checked, Recent } from "@/components/graphs/drawn";
-import { markedIn, meetsIn, type Meets } from "@/components/graphs/meets";
+import { cleared, markedIn, meetsIn, type Meets } from "@/components/graphs/meets";
 import { graphVars } from "@/lib/graph-vars";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { roomOf, type Room } from "@/lib/tiles/room";
@@ -78,7 +78,10 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   }
 
   const g = at === "s" || at === "m" ? fewer(all, SLIM_MARKS) : all;
-  const ends = (l: Laid) => ({ at, svg: sized(quiet(l.svg, g), l.width, high), w: l.width, h: high, meets: meetOf(l, g, high) });
+  const ends = (l: Laid) => {
+    const meets = meetOf(l, g, high);
+    return { at, svg: sized(cleared(quiet(l.svg, g), meets), l.width, high), w: l.width, h: high, meets };
+  };
   let high = h;
   let l = layout(g, w, { look, height: h, id });
   // A graph with a part that never gets shorter, such as a strip of dots under its curves, runs past the height it was given: it is given less.
@@ -157,6 +160,7 @@ export function quiet(svg: string, g: Checked): string {
  *
  *   1. the graph's own marked line, as on the project's page (components/graphs/meets.ts)
  *   2. the start of a curve or line the graph draws
+ *      (a number of its scale in the way of either steps aside, as it does on the project's page)
  *   3. the start of its scale, where that is a line
  *   4. the left edge of the plot, in the lowest gap between two words
  *
@@ -165,21 +169,25 @@ export function quiet(svg: string, g: Checked): string {
 export function meetOf(l: Laid, g: Pick<Checked, "recipe">, h = Math.round(l.height)): Meets {
   const words = l.scene.room.held.filter((b) => b.kind === "label");
   // A word's box has room over and under its letters, and the line wants none of that.
-  const clear = (x: number, y: number) => !words.some((b: Box) => b.x < x + 5 && y > b.y + b.h * 0.16 - 3 && y < b.y + b.h * 0.84 + 3);
+  const ticks = [...l.svg.matchAll(/<text class="[^"]*\bgx-tk\b[^"]*" x="(-?[\d.]+)" y="(-?[\d.]+)"[^>]*text-anchor="end"/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+  const moves = (b: Box) => ticks.some(([x, y]) => Math.abs(b.x + b.w - x) < 3 && y > b.y && y < b.y + b.h + 3);
+  const through = (x: number, y: number) => words.filter((b: Box) => b.x < x + 5 && y > b.y + b.h * 0.16 - 3 && y < b.y + b.h * 0.84 + 3);
+  const clear = (x: number, y: number) => through(x, y).length === 0;
+  const nearly = (x: number, y: number) => through(x, y).every(moves);
   const at = (x: number, y: number): Meets => ({ x, y, w: l.width, h });
   const edge = (x: number, y: number): Meets => ({ ...at(x, y), through: "people" });
   const marked = meetsIn(l.svg, markedIn(g.recipe));
-  if (marked && clear(marked.x, marked.y)) return { ...marked, w: l.width, h };
+  if (marked && nearly(marked.x, marked.y)) return { ...marked, w: l.width, h };
 
   const starts = (kind: string) =>
     [...l.svg.matchAll(new RegExp(`<path class="gx-l gx-(?:${kind})\\b[^"]*" d="([^"]*)"`, "g"))]
       .flatMap((m) => [...m[1]!.matchAll(/M(-?[\d.]+) (-?[\d.]+)(?=[LHh])/g)].map((q) => ({ x: Number(q[1]), y: Number(q[2]) })))
-      .filter((p) => p.x < l.width * 0.45 && clear(p.x, p.y))
-      .sort((a, b) => a.x - b.x);
+      .filter((p) => p.x < l.width * 0.45 && nearly(p.x, p.y))
+      .sort((a, b) => Number(clear(b.x, b.y)) - Number(clear(a.x, a.y)) || a.x - b.x);
   const own = starts("run|level|guide|mid|mean")[0];
   if (own) return at(own.x, own.y);
   const scale = starts("axis")[0];
-  if (scale) return edge(scale.x, scale.y);
+  if (scale && clear(scale.x, scale.y)) return edge(scale.x, scale.y);
 
   const frame = /<path class="gx-l gx-frame" d="M(-?[\d.]+) (-?[\d.]+)V(-?[\d.]+)/.exec(l.svg);
   const x = frame ? Number(frame[1]) : 0;

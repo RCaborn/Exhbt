@@ -60,7 +60,7 @@ function measure() {
   if (land && pieces.length) gaps.push(box(land).top - pieces.at(-1)!.bottom);
   // A bead sits level with the first line of its own words.
   const level = [...root.querySelectorAll(".st-bead")].map((e) => { const w = e.parentElement!.querySelector(".st-w")!, r = document.createRange(); r.selectNodeContents(w); const c = r.getClientRects()[0]!; return box(e).top + box(e).height / 2 - (c.top + c.height / 2); });
-  const bend = q<SVGSVGElement>(".st-bend"), bent = bend && { wide: px(bend.querySelector("path")!, "stroke-width") - n("--lw"), clear: box(q(".st-t .st-w")!).left - box(bend).right, foot: box(bend).bottom - (box(bend.closest(".st-turn")!).top + px(bend.closest(".st-turn")!, "top", "::before") + 1), left: box(bend).left - x };
+  const bend = q<SVGSVGElement>(".st-bend"), bent = bend && { wide: px(bend.querySelector("path")!, "stroke-width") - n("--lw"), clear: box(q(".st-t .st-w")!).left - box(bend).right, words: box(q(".st-t .st-w")!).top + box(q(".st-t .st-w")!).height / 2 - (box(bend).top + box(bend).height / 2), foot: box(bend).bottom - (box(bend.closest(".st-turn")!).top + px(bend.closest(".st-turn")!, "top", "::before") + 1), left: box(bend).left - x };
 
   // Where the line comes into the graph, in the drawing on show.
   const come = [...root.querySelectorAll<HTMLElement>(".st-come")].find((e) => seen(e) && box(e).width > 0);
@@ -107,7 +107,7 @@ function sound(name: string, m: ReturnType<typeof measure>, lands: boolean) {
   is(`${name}: every edge of the line on a whole pixel`, m.edges.every((v) => v < 0.01), m.edges.join(" "));
   is(`${name}: no gap in it`, m.gaps.every((v) => Math.abs(v) <= 0.6), m.gaps.map((v) => v.toFixed(2)).join(" "));
   is(`${name}: each bead level with its words`, m.level.every((v) => Math.abs(v) <= 2.5), m.level.map((v) => v.toFixed(1)).join(" "));
-  if (m.bent) is(`${name}: the turn is as thick as the line, joins it and clears its words`, Math.abs(m.bent.wide) < 0.1 && Math.abs(m.bent.left) <= 0.6 && Math.abs(m.bent.foot) <= 1.1 && m.bent.clear >= 5, JSON.stringify(m.bent));
+  if (m.bent) is(`${name}: the turn is as thick as the line, joins it and clears its words`, Math.abs(m.bent.wide) < 0.1 && Math.abs(m.bent.left) <= 0.6 && Math.abs(m.bent.foot) <= 1.1 && m.bent.clear >= 5 && Math.abs(m.bent.words) <= 2, JSON.stringify(m.bent));
   is(`${name}: it ${lands ? "runs into the graph" : "stops at what was found"}`, Boolean(m.meets) === lands);
   if (m.meets) {
     is(`${name}: it comes in where the graph's own line is`, Math.abs(m.meets.x) <= 1 && Math.abs(m.meets.y) <= 0.75, JSON.stringify(m.meets));
@@ -260,8 +260,8 @@ test("opening a step moves nothing above it, and with less motion nothing slides
     expect(slides).toBe(reducedMotion === "no-preference");
     const tops = () => p.evaluate(() => [...document.querySelectorAll("h1,.st-bead")].map((e) => Math.round(e.getBoundingClientRect().top + scrollY)));
     const before = await tops();
-    await p.locator("summary", { hasText: "up 4.6%" }).click();
-    await expect(p.getByText("Took the hot days out")).toBeVisible();
+    await p.locator("summary", { hasText: "Took the hot days out" }).click();
+    await expect(p.getByText("up 4.6%")).toBeVisible();
     expect(await tops()).toEqual(before);
     await p.context().close();
   }

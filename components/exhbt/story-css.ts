@@ -35,7 +35,7 @@ export const STORY_CSS = `
 [data-story] summary:focus-visible{outline:0}
 [data-story] summary:focus-visible .st-w{outline:2.5px solid var(--pf-focus,var(--pf-accent,var(--color-jade)));outline-offset:3px;border-radius:4px}
 .st-w{display:inline-block;text-wrap:balance}
-.st-d{color:var(--pf-soft,var(--color-graphite));text-wrap:pretty}.st-d>p+p{margin-top:6px}.st-why .st-d{padding-top:6px}
+.st-d{color:var(--pf-soft,var(--color-graphite));text-wrap:pretty}.st-d>p+p{margin-top:6px}.st-why .st-d{padding-top:6px}.st-why .st-w{text-wrap:pretty}
 .st-why :is(i,b){font-style:inherit}
 .st-nb{white-space:nowrap}
 [data-story] .st-chev{display:inline-block;width:8px;height:8px;margin:0 4px 0 9px;vertical-align:.2em;border:solid var(--pf-faint,var(--color-slate));border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
@@ -43,7 +43,8 @@ export const STORY_CSS = `
 .st-hl{color:inherit;background:linear-gradient(transparent 52%,var(--st-pen,transparent) 52% 90%,transparent 90%);padding:0 .07em;margin:0 -.07em;-webkit-box-decoration-break:clone;box-decoration-break:clone;text-decoration:underline max(1.5px,.09em) var(--st-under,transparent);text-underline-offset:.12em}
 
 .st-turn::before{top:calc(var(--turn) - 1px)}
-.st-t{position:relative;display:flex;align-items:center;min-height:var(--turn);padding:9px 0 9px var(--say);${HEAD};font-size:calc(1.375rem*var(--dk));line-height:1.18;letter-spacing:calc(${TRACK}*.7)}
+[data-story] .st-t{display:flex;align-items:center}
+.st-t{position:relative;min-height:var(--turn);padding:9px 0 9px var(--say);${HEAD};font-size:calc(1.375rem*var(--dk));line-height:1.18;letter-spacing:calc(${TRACK}*.7)}
 .st-bend{position:absolute;left:var(--x);top:0;height:var(--turn);width:auto;overflow:visible}
 .st-bend path{fill:none;stroke:var(--line);stroke-width:var(--lw);vector-effect:non-scaling-stroke}
 .st-turn .st-d{padding:0 0 14px var(--say)}
@@ -92,6 +93,9 @@ export const STORY_CSS = `
 @container (min-width:320px){.graph[data-line] .gx-plot[data-main]>[data-size=small]{display:none}.graph[data-line] .gx-plot[data-main]>[data-size=phone]{display:block}}
 @container (min-width:480px){.graph[data-line] .gx-plot[data-main]>[data-size=phone]{display:none}.graph[data-line] .gx-plot[data-main]>[data-size=mid]{display:block}}
 @container (min-width:640px){.graph[data-line] .gx-plot[data-main]>[data-size=mid]{display:none}.graph[data-line] .gx-plot[data-main]>[data-size=wide]{display:block}}
+@container (min-width:296px){.graph[data-plate] .gx-plot[data-main]>[data-size=small]{display:none}.graph[data-plate] .gx-plot[data-main]>[data-size=phone]{display:block}}
+@container (min-width:456px){.graph[data-plate] .gx-plot[data-main]>[data-size=phone]{display:none}.graph[data-plate] .gx-plot[data-main]>[data-size=mid]{display:block}}
+@container (min-width:616px){.graph[data-plate] .gx-plot[data-main]>[data-size=mid]{display:none}.graph[data-plate] .gx-plot[data-main]>[data-size=wide]{display:block}}
 .graph[data-line] .gx-foot{margin-top:14px;padding-top:12px}
 .graph[data-line] .gx-says{font-weight:600;margin:0}
 .graph[data-line] .gx-more p{margin:0}
