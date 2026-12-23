@@ -219,7 +219,7 @@ const large = (T: Word[]) => T.filter((t) => /gx-f/.test(t.cls) && t.size >= 20)
   const bad: string[] = [], size = (svg: string, shade: string) => Math.max(0, ...[...svg.matchAll(/<use [^>]*class="([^"]*)"[^>]*style="--w:([\d.]+)px"/g)].filter((q) => q[1]!.includes(shade)).map((q) => Number(q[2])));
   for (const [id, n] of [["d01", 72], ["d03", 76], ["d04", 50], ["d05", 80], ["d10", 84]] as const) for (const w of [340, 720]) {
     const L = at(G[id]!, w), T = words(L), all = T.map((t) => t.t).join(" | "), r = G[id]!.recipe, own = r.facts.filter((f) => f.kind === "mean"), told = [...L.said, ...L.more].join(". "); if (L.hits.x.length < n) bad.push(`${id} at ${w}: ${L.hits.x.length} of ${n} readings`);
-    const times1 = (told.match(/\baverages?\b/gi) ?? []).length; if (times1 !== 1) bad.push(`${id} at ${w}: averages are named ${times1} times: ${told}`);
+    const times1 = (told.match(/\baverages?\b/gi) ?? []).length + T.filter((t) => t.t === "average").length; if (times1 !== 1) bad.push(`${id} at ${w}: averages are named ${times1} times: ${told}`);
     if (["d01", "d03", "d10"].includes(id)) for (const f of own) { const v = digits(f.text), k = T.filter((t) => digits(t.t) === v && !/gx-tk/.test(t.cls)).length; if (k !== 1) bad.push(`${id} at ${w}: ${f.text} stands ${k} times in ${all}`); }
     if (size(L.svg, "gx-soft") > (w < 480 ? 7.5 : 8.5)) bad.push(`${id} at ${w}: a reading is ${size(L.svg, "gx-soft")} wide`);
     const bold = Math.max(...T.filter((t) => /gx-f|gx-b/.test(t.cls) && /\d/.test(t.t)).map((t) => t.size)); if (bold < 20) bad.push(`${id} at ${w}: no average is large`);

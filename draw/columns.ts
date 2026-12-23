@@ -21,7 +21,7 @@ export function averaged(g: Graph): { graph: Graph; behind: Behind } | null {
   const names = all.cols.map((c) => c.name); let kinds = "";
   for (const f of r.facts) {
     if ((f.kind !== "mean" && f.kind !== "median") || f.cols[0] !== yn) continue; const cs = conditions(f.where, names); if (!cs || cs.some((c) => c.op !== "=" || (c.col !== r.x && c.col !== r.by))) continue;
-    const at = cs.find((c) => c.col === r.x), of = cs.find((c) => c.col === r.by), k = wb ? wb.levels!.findIndex((l) => l.toLowerCase() === of?.value.toLowerCase()) : 0, on = at ? valueOn(all, at) : null, c = on === null ? undefined : cells.get(`${k}|${Math.round(on * kx)}`); if (c) { c.f = f; kinds ||= f.kind; }
+    const at = cs.find((c) => c.col === r.x), of = cs.find((c) => c.col === r.by), k = wb ? wb.levels!.findIndex((l) => l.toLowerCase() === of?.value.toLowerCase()) : 0, on = at ? valueOn(all, at) : null, c = on === null ? undefined : cells.get(`${k}|${wx.type === "date" ? Number(on.toFixed(5)) : Math.round(on * kx)}`); if (c) { c.f = f; kinds ||= f.kind; }
   }
   const list = [...cells.values()].sort((a, b) => a.k - b.k || a.raw - b.raw), steps = new Set(list.map((c) => c.raw)).size, lines = new Set(list.map((c) => c.k)).size, given = list.filter((c) => c.f).length;
   if (!kinds || steps < 3 || steps > 24 || lines > 5 || (given * 2 < list.length && given < 20) || list.reduce((n, c) => n + c.v.length, 0) < list.length * 2) return null;

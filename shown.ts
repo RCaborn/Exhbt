@@ -61,7 +61,7 @@ export function dayShown(iso: string, code: string): string {
     const l = t.toLowerCase();
     if (t[0] === '"') out += t.slice(1, -1); else if (t[0] === "\\") out += t[1] ?? "";
     else if (l === "am/pm" || l === "a/p") out += h < 12 ? "AM" : "PM";
-    else if (/^\[?h/.test(l)) { const hh = half ? h % 12 || 12 : h; out += l.length > 1 ? two(hh) : hh; clock = true; }
+    else if (/^\[?h/.test(l)) { /* "[h]" counts on past a day. */ const hh = l[0] === "[" ? h + 24 * Math.max(0, Math.round((Date.UTC(y, mo - 1, d) - Date.UTC(1899, 11, 30)) / 864e5)) : half ? h % 12 || 12 : h; out += l.length > 1 ? two(hh) : hh; clock = true; }
     else if (l[0] === "s") { out += l.length > 1 ? two(s) : s; clock = false; }
     else if (l[0] === "y") out += l.length > 2 ? y : two(y % 100);
     else if (l[0] === "d") out += l.length > 3 ? DAYS[day] : l.length > 2 ? DAYS[day]!.slice(0, 3) : l.length > 1 ? two(d) : d;

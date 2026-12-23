@@ -164,6 +164,8 @@ export type Behind = {
   both?: true;
   /** For `share`: a share of all the yeses (8 of the 41 expert parts), so every whole is the same number. */
   ofYes?: true;
+  /** For `share`: how much of each group falls in each band or answer, which are the names down ("rows") or across. `y` is the column they are cut from, and every group's readings are its whole. */
+  bands?: "rows" | "across";
   /** Rows the write-up seems to leave out are in these numbers all the same. */
   whole?: true;
   /** The one number that doesn't come back: which copied row and name across, and what the file gives. The student is asked which is right, and nothing is called a match. */

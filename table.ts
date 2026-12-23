@@ -25,6 +25,8 @@ export type Col = {
   spans?: { on: string; where: string[] };
   /** A made column that joins another's levels: the other's name. */
   from?: string;
+  /** A made column for the search alone, one of several readings of the write-up's names: how likely this one is beside the others. */
+  odds?: number;
   /** A made yes/no column: the column and the value it tests. */
   tests?: { on: string; is: string; not: boolean };
 };
@@ -45,11 +47,13 @@ export const has = (c: Col, i: number) => (c.num ? !Number.isNaN(c.num[i]!) : c.
 
 /** A long question cut to fit, at a word and with a mark to say so. Brackets go first, then the words. */
 function shortHead(s: string): string { const max = PLOT_LIMITS.nameChars; if (s.length <= max) return s.trim(); const bare = squash(s.replace(/\([^)]*\)/g, " ")); if (bare && bare.length <= max) return bare; const cut = (bare || s).slice(0, max - 1); return `${(cut.includes(" ") ? cut.slice(0, cut.lastIndexOf(" ")) : cut).replace(/[\s,;:(/-]+$/, "").replace(/(?:\s+(?:a|an|the|of|to|in|on|at|as|and|or|for|with|is|are|you|your))+$/i, "")}\u2026`; }
+/** How a time or a date is typed, where a units row says so: "hh:mm", "mm:ss", "dd/mm/yy". */
+export const TYPED = /^(?:\[?h{1,2}\]?:m{1,2}(?::s{1,2})?(?: ?[ap]m)?|m{1,2}:s{1,2}(?:\.0+)?|d{1,2}[/. -]m{1,3}(?:[/. -]y{2,4})?|y{4}[/. -]m{2}[/. -]d{2})$/i;
 /** The row of units many people put under their headings, "", "km", "mg/l N", "mg/l N": it says what the columns are in, and is no reading. */
 function unitRow(row: string[], head: string[], rest: string[][]): (string | undefined)[] | null {
-  const got = head.map((_, i) => { const s = (row[i] ?? "").trim().replace(/^[([](.*)[)\]]$/, "$1").trim(), first = s.split(/\s+/)[0] ?? ""; return !s || /\d/.test(s) && !/\^/.test(s) ? undefined : isUnit(s) ? normaliseUnit(s) : unitWords(s) ?? (first.includes("/") && isUnit(first) ? normaliseUnit(first) : undefined); });
+  const got = head.map((_, i) => { const s = (row[i] ?? "").trim().replace(/^[([](.*)[)\]]$/, "$1").trim(), first = s.split(/\s+/)[0] ?? ""; return TYPED.test(s) ? "" : !s || /\d/.test(s) && !/\^/.test(s) ? undefined : isUnit(s) ? normaliseUnit(s) : unitWords(s) ?? (first.includes("/") && isUnit(first) ? normaliseUnit(first) : undefined); });
   const filled = head.map((_, i) => i).filter((i) => (row[i] ?? "").trim() && !(i === 0 && /^\(?units?\)?$/i.test(row[0]!.trim()))), numbers = (i: number) => rest.filter((r) => /^[<>~]?\s*[-\u2212]?[£$€]?\d/.test((r[i] ?? "").trim())).length;
-  return filled.length > 0 && rest.length > 2 && filled.every((i) => got[i]) && filled.filter((i) => numbers(i) >= Math.min(3, rest.length * 0.5)).length >= filled.length * 0.7 ? got : null;
+  return filled.length > 0 && rest.length > 2 && filled.every((i) => got[i] !== undefined) && filled.filter((i) => numbers(i) >= Math.min(3, rest.length * 0.5)).length >= filled.length * 0.7 ? got : null;
 }
 
 export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | null {

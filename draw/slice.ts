@@ -36,7 +36,7 @@ export function conditions(where: string | undefined, names: readonly string[]):
   return out;
 }
 
-const DAY = /^\d{4}(-\d{2}(-\d{2})?)?$/;
+const DAY = /^\d{4}(-\d{2}(-\d{2}(T\d\d:\d\dZ)?)?)?$/;
 export const dayOf = (s: string) => Date.parse(s.length === 4 ? `${s}-01-01` : s.length === 7 ? `${s}-01` : s) / 864e5;
 
 /** What a condition's value is on its column's own scale: a real number, a day, or a group's index. */

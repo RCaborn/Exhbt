@@ -336,11 +336,11 @@ export class Scene {
   lineName(text: string, pts: [number, number][], within: Box): void {
     if (!this.words || !text || !pts.length) return; const mid = pts[pts.length >> 1]!;
     const full = this.room.marks > 900; // Among thousands of marks no place is clear of them all, and a name on its line is worth a few faint ones.
-    if (this.along("guides", [{ text }], pts, within, { end: "end", clean: true }) ?? this.along("guides", [{ text }], pts, within, { gap: 12, clean: true }) ?? (full ? this.along("guides", [{ text }], pts, within, { end: "end" }) : null)) return;
+    if (this.along("guides", [{ text }], pts, within, { end: "end", clean: true, apart: true }) ?? this.along("guides", [{ text }], pts, within, { gap: 12, clean: true, apart: true }) ?? (full ? this.along("guides", [{ text }], pts, within, { end: "end" }) : null)) return;
     this.callout("guides", [[{ text }], wrap(text, 120, this.tag, "r", this.m).map((t) => ({ text: t }))], { x: mid[0], y: mid[1], r: 2 }, within, { must: true, only: !full, near: 10, far: 200, prefer: [0.8, 0.3], say: lineIs(text, "line across") });
   }
   /** The best clear place for a few words along a line: over it or under it, wherever there are fewest marks. */
-  along(layer: Layer, lines: Line[], pts: [number, number][], within: Box, o: { side?: "over" | "under" | "both"; gap?: number; end?: "start" | "end"; clean?: boolean } = {}): Box | null {
+  along(layer: Layer, lines: Line[], pts: [number, number][], within: Box, o: { side?: "over" | "under" | "both"; gap?: number; end?: "start" | "end"; clean?: boolean; /** Never where the words would run on into another level line. */ apart?: boolean } = {}): Box | null {
     if (!this.words) return null;
     const s = this.size(lines), gap = o.gap ?? 5;
     let best: Box | null = null, cost = Infinity;
@@ -352,7 +352,8 @@ export class Scene {
         if (pts.some(([px, py]) => px > b.x - 2 && px < b.x + b.w + 2 && py > b.y - 2 && py < b.y + b.h + 2)) continue;
         const over = this.room.under({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 });
         if (o.clean && over && !this.room.clear(b)) continue;
-        const c = over * 9 + (over && o.clean ? CLOSE : 0) + (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 + (side > 0 ? 1 : 0);
+        const near = this.room.beside(b); if (near && o.apart) continue;
+        const c = over * 9 + (over && o.clean ? CLOSE : 0) + (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 + (side > 0 ? 1 : 0) + near * 1.5;
         if (c < cost) { cost = c; best = b; }
       }
     });

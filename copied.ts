@@ -62,6 +62,8 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const bare = (s: string): string => (headingUnit(s).unit ? squash(s.replace(/\s*(?:\([^()]*\)|[%£€$])\s*$/, "")) || s : s);
 const listed = (names: string[], most = 6): string => { const l = marked(names), a = l.slice(0, l.length > most + 1 ? most : l.length), more = l.length - a.length; return more ? `${a.join(", ")} and ${more} more` : a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : a[0] ?? ""; };
 
+/** A measure without the words that say how its times are written: "Time to soak in (mm:ss)", "Finish, hours and minutes". */
+export const unclocked = (name: string): string => name.replace(/[\s,(]+(?:in )?(?:h:mm(?::ss)?|m{1,2}:ss|(?:hours?|mins?|minutes?)(?:(?:,| and|:)\s*(?:mins?|minutes?|secs?|seconds?)){0,2})\)?$/i, "");
 /** Which cell of an answer a number is, as the follow-up names it. */
 export const cellKey = (n: { row: string; at?: string; text: string }): string => `${n.row}|${n.at ?? ""}|${n.text}`;
 /** `twice`: numbers given again after the source was read once more. Each is in the source, and code can't tell whose it is. */
@@ -83,7 +85,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
   if (a.kind === "dates") return dated(a, paper, miss, ask, done);
 
   const clock = clockOf(a.rows.flatMap((r) => r.values), a.measure), q = shaped(a, miss, paper.grids.some((g) => g.comma), clock); if (typeof q === "string") { miss("shape", q === "units" ? "The numbers for each thing are in two units." : "There are no names over the numbers."); ask.shape = q; return done(null); }
-  const { kind, rows, values } = q; let across = q.across; const m0 = measured(a.measure), m = clock ? { name: m0.name.replace(/[\s,(]+(?:in )?(?:h:mm(?::ss)?|m{1,2}:ss|(?:hours?|mins?|minutes?)(?:(?:,| and|:)\s*(?:mins?|minutes?|secs?|seconds?)){0,2})\)?$/i, ""), tail: clock === "h" ? "hours" : "minutes" } : m0, given = values.flat().filter(Boolean).length;
+  const { kind, rows, values } = q; let across = q.across; const m0 = measured(a.measure), m = clock ? { name: unclocked(m0.name), tail: clock === "h" ? "hours" : "minutes" } : m0, given = values.flat().filter(Boolean).length;
   const words = [a.measure, a.title, a.finding].join(" "), T = new Tracer({ rows: rows.map((name, i) => ({ name, values: values[i]! })), across, measure: a.measure, shares: kind === "shares", mixed: kind === "cloud", ...(clock ? { clock } : {}) }, paper.grids, paper.text, paper.facts, meanings(paper.grids, paper.text)), tr = T.all();
 
   const tables = tablesOf(T), told = { row: new Set<number>(), across: new Set<number>() }, right = onlyNames(T, tables, tr);

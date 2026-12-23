@@ -1,10 +1,10 @@
 import { again5 } from "./again5";
 import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
-import { cellKey, copied, type Ask, type Read } from "./copied";
+import { cellKey, copied, unclocked, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
 import { titled } from "./headline";
-import { laid, lengthSaid } from "./laid";
+import { laid, lengthSaid, tailSaid } from "./laid";
 import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./look5";
 import { measured } from "./measure";
 import { Slots } from "./slots";
@@ -129,7 +129,8 @@ function better(paper: Paper, answer: unknown, second: unknown, misses: Misses, 
 /** What the look put right among the names: what the numbers are, what runs along the bottom, what the limit is. Each one is marked for the person, like any it couldn't bear out. */
 function righted(p: Copied, look: Looked, misses: Misses, marked: string[]): Copied {
   let q = p; const wrong = (what: string, s: Seen) => misses.push({ id: "words", what: `${what}: ${s.wrong || "the second look says it isn't true"}` }), fits = (s: string, most: number) => !!s && s.split(" ").length <= most && s.length <= PLOT_LIMITS.nameChars * 2;
-  if (look.measure?.answer === "false") { wrong("measure", look.measure); if (p.kind !== "cloud" && fits(look.measure.better, 14)) { const { name, unit, tail } = measured(look.measure.better); q = { ...q, measure: name, unit: unit ?? undefined, tail: tail ?? undefined }; if (!q.unit) delete q.unit; if (!q.tail) delete q.tail; } marked.push(q.measure); } else if (look.measure?.answer === "unsure") marked.push(p.measure);
+  if (look.measure?.answer === "false") { wrong("measure", look.measure); if (p.kind !== "cloud" && fits(look.measure.better, 14)) { const { name, unit, tail } = measured(look.measure.better), clock = tailSaid(p) !== p.tail; q = clock ? { ...q, measure: unclocked(name) } : { ...q, measure: name, unit: unit ?? undefined, tail: tail ?? undefined }; // 13:08 is minutes and seconds whatever the words say.
+    if (!q.unit) delete q.unit; if (!q.tail) delete q.tail; } marked.push(q.measure); } else if (look.measure?.answer === "unsure") marked.push(p.measure);
   if (p.acrossName && look.across?.answer === "false") { wrong("across", look.across); if (fits(look.across.better, 12)) { const { name, unit } = measured(look.across.better); q = { ...q, acrossName: name, acrossUnit: unit ?? undefined }; if (!unit) delete q.acrossUnit; } marked.push(q.acrossName!); } else if (p.acrossName && look.across?.answer === "unsure") marked.push(p.acrossName);
   if (p.limit && look.limit?.answer === "false") { wrong("limit", look.limit); if (fits(look.limit.better, 5) && !/\d/.test(look.limit.better)) { q = { ...q, limit: { ...p.limit, name: look.limit.better } }; marked.push(look.limit.better); } else { q = { ...q }; delete q.limit; } } else if (p.limit && look.limit?.answer === "unsure") marked.push(p.limit.name);
   return q;
