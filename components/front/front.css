@@ -538,11 +538,11 @@
     align-items: center;
     width: max-content;
     max-width: calc(100% - 20px);
-    height: 48px;
+    min-height: 48px;
     margin-inline: auto;
-    padding-inline: 22px;
-    border-radius: var(--radius-full);
-    white-space: nowrap;
+    padding: 6px 22px;
+    border-radius: 1.5rem;
+    text-align: center;
     font-family: var(--font-display);
     font-size: clamp(1.03125rem, 5.2vw, 1.28125rem);
     line-height: 1;
@@ -556,6 +556,7 @@
     color: var(--color-graphite);
   }
   .front-address b {
+    white-space: nowrap;
     font-weight: 600;
     color: var(--color-ink);
   }
@@ -571,8 +572,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 54px;
-    height: 54px;
+    width: 3.375rem;
+    height: 3.375rem;
     border-radius: 50%;
     background: var(--color-mint);
     box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 4.5px rgb(14 15 18 / 0.28);
@@ -611,8 +612,8 @@
     z-index: 1;
   }
   .front-sheet > .front-address + .front-alex {
-    min-height: 128px;
-    padding-top: 72px;
+    min-height: 8rem;
+    padding-top: 4.5rem;
   }
   /* Alex's projects on it: the first across, the others side by side on a laptop. */
   .front-tiles {
@@ -630,16 +631,17 @@
   }
   @media (width >= 64rem) {
     .front-address {
-      height: 60px;
+      min-height: 60px;
       padding-inline: 32px;
+      border-radius: 1.875rem;
       font-size: 1.6875rem;
     }
     .front-alex {
       gap: 20px;
     }
     .front-alex-round {
-      width: 76px;
-      height: 76px;
+      width: 4.75rem;
+      height: 4.75rem;
       font-size: 1.75rem;
     }
     .front-alex-name {
@@ -659,8 +661,8 @@
       top: 18px;
     }
     .front-sheet > .front-address + .front-alex {
-      min-height: 168px;
-      padding-top: 92px;
+      min-height: 10.5rem;
+      padding-top: 5.75rem;
     }
     .front-tiles {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1032,8 +1034,14 @@
       display: block;
       padding-top: 18px;
     }
+    /* Clear of the card, on a small laptop too. */
+    .front-auth-behind :is(.front-alex, .front-auth-found p) {
+      max-width: calc(100% - 470px);
+    }
+    .front-auth-found .front-chart {
+      margin-top: 32px;
+    }
     .front-auth-found p {
-      max-width: 560px;
       margin-bottom: 14px;
       font-family: var(--font-display);
       font-size: 2.625rem;
