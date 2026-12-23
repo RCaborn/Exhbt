@@ -148,12 +148,12 @@ export const STORY_CSS = `
 @media print{
 [data-story] *,[data-story] *::before,[data-story] *::after,[data-story] details::details-content{transition:none!important}
 [data-story] details::details-content{display:block;content-visibility:visible;height:auto!important;block-size:auto!important}
-.st .st-in{--line:var(--st-line-paper);--x:6px;--lw:4px;--gut:34px;--bead:12px;--row:28px;--turn:46px;--say:46px;--r:20px;--lh:1.36;--nx:10px;--ring:12px;--f:21px;font-size:14px}
+.st .st-in{--line:var(--st-line-paper);--x:6px;--lw:4px;--gut:34px;--bead:12px;--row:25px;--turn:42px;--say:46px;--r:20px;--lh:1.36;--nx:10px;--ring:12px;--f:21px;font-size:14px}
 [data-story] .st-chev,.st .st-also>summary,.st .graph-see{display:none!important}
 .st .st-steps{margin-top:0}
 .st:has(.st-steps>:nth-child(5)){--st-paper:330px}
-.st .st-s{font-size:14.5px;padding:4px 0 2px var(--gut);line-height:20px}
-.st .st-part details{display:flow-root}.st .st-part summary{float:left;padding-right:14px}.st .st-part .st-d{padding:4px 0 2px;overflow:hidden;min-width:13em;line-height:20px}.st .st-d>p+p{margin-top:0}
+.st .st-s{font-size:14.5px;padding:3px 0 2px var(--gut);line-height:20px}
+.st .st-part details{display:flow-root}.st .st-part summary{float:left;padding-right:14px}.st .st-part .st-d{padding:3px 0 2px;overflow:hidden;min-width:13em;line-height:19px}.st .st-d>p+p{margin-top:0}
 .st .st-t{font-size:calc(17px*var(--dk));padding-block:0}.st .st-turn .st-d{margin-top:-7px;padding-bottom:6px}
 .st .st-f{font-size:calc(var(--f)*var(--dk));padding-top:5px;line-height:1.15}.st .st-land,.st .st-land[data-long]{--mid:calc(5px + var(--f)*var(--dk)*.575)}.st .st-land[data-long] .st-f{font-size:calc(17px*var(--dk));line-height:22px}.st .st-land[data-long]{--mid:calc(5px + 11px)}
 .st .st-come>b:nth-child(3),.st .st-end>b:nth-child(3),.st .st-next>b,.st .st-also::before{left:calc(var(--x) - 1.5px)!important;width:0!important;background:none!important;border-left:3px dotted var(--line)}
@@ -164,7 +164,7 @@ export const STORY_CSS = `
 .st .st-also .graph .gx-box{columns:2;column-gap:20px}
 .st-why .st-d{padding-top:0}
 .st .graph[data-line] .gx-minis{margin-top:8px;max-width:var(--st-paper,400px)}
-.st .st-skills{margin-top:8px;font-size:12.5px}
+.st .st-skills{margin-top:5px;font-size:12.5px}
 }
 `.trim();
 

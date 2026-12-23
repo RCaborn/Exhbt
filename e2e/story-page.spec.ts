@@ -346,7 +346,7 @@ for (const look of LOOKS)
       await page.goto(at(look, slug));
       await fonts(page);
       await page.emulateMedia({ media: "print" });
-      const n = await sheets(page), full = Math.round((await page.evaluate(() => document.documentElement.scrollHeight)) / 10.39);
+      const n = await sheets(page), full = Math.round((await page.evaluate(() => Math.max(...[...document.body.querySelectorAll("p,li,a,ul,svg,span")].filter((e) => e.checkVisibility() && !e.closest(".sr-only,.gx-sr")).map((e) => e.getBoundingClientRect().bottom)))) / 10.39);
       console.log(`${look} ${slug}: ${n} sheet, ${full}% full.`);
       is(`${slug}: one sheet`, n === 1, `${n} sheets, ${full}% of one`);
       const m = await page.evaluate(measure);
