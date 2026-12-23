@@ -37,6 +37,33 @@ test("each strength is glass, and a bar that holds menus keeps its glass behind 
   expect(await paint(page, ".glass-behind .glass-mint")).toEqual({ blur: "none", ground: "rgba(79, 233, 180, 0.55)" });
 });
 
+/** A bar's own box, and the boxes its glass and its edge are drawn in, with how the glass is cut back. */
+const pill = (page: Page, selector: string) =>
+  page.locator(selector).first().evaluate((el) => {
+    const glass = getComputedStyle(el, "::before");
+    const edge = getComputedStyle(el, "::after");
+    const bar = el.getBoundingClientRect();
+    return {
+      bar: { width: bar.width, height: bar.height },
+      glass: { width: parseFloat(glass.width), height: parseFloat(glass.height), border: glass.borderTopWidth, cut: glass.clipPath },
+      edge: { width: parseFloat(edge.width), height: parseFloat(edge.height), shadow: edge.boxShadow },
+    };
+  });
+
+test("a pill's glass runs on past its edge all the way round and is cut back to it, so words are soft right up to the edge", async ({ page }) => {
+  await open(page);
+  const p = await pill(page, "#bar .glass-pill");
+  // A blur sees only its own box: 27px more on every side is three times the blur.
+  expect(p.glass.width).toBeCloseTo(p.bar.width + 54, 1);
+  expect(p.glass.height).toBeCloseTo(p.bar.height + 54, 1);
+  expect(p.glass.border).toBe("27px");
+  expect(p.glass.cut).toMatch(/^inset\(27px round /);
+  // The line round it and its shadow are not in the part that is cut, or they would go with it.
+  expect(p.edge.width).toBeCloseTo(p.bar.width, 1);
+  expect(p.edge.height).toBeCloseTo(p.bar.height, 1);
+  expect(p.edge.shadow).not.toBe("none");
+});
+
 test("a menu opened from a glass bar is glass over the page, and one with a red choice is thicker", async ({ page }) => {
   await open(page);
   const bar = page.locator("#bar .glass-bar");

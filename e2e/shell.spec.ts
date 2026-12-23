@@ -53,8 +53,8 @@ const bar = (page: Page) =>
     return {
       box: { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) },
       blur: glass.content === "none" ? "none" : glass.getPropertyValue("backdrop-filter") || glass.getPropertyValue("-webkit-backdrop-filter") || "none",
-      // How far the glass runs on past the bar's foot, where it is cut off: a strip's, so words under its edge are soft.
-      past: glass.content === "none" ? 0 : -parseFloat(glass.bottom),
+      // How far the glass runs on past the bar's foot, where it is cut off, so words under its edge are soft.
+      past: glass.content === "none" ? 0 : -parseFloat(glass.bottom) - parseFloat(glass.marginBottom),
       ground: s.backgroundColor,
       round: parseFloat(s.borderTopLeftRadius) >= r.height / 2,
     };
@@ -114,7 +114,7 @@ test.describe("the frame", () => {
         expect(b.box, path).toEqual(box);
         expect(b.blur, path).toBe("blur(9px) saturate(1.7)");
         expect(b.ground, `${path}: nothing of the bar's own over the glass`).toBe("rgba(0, 0, 0, 0)");
-        expect(b.past, path).toBe(radius ? 0 : 27);
+        expect(b.past, path).toBe(27);
         expect(b.round, path).toBe(radius);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);
       }

@@ -28,7 +28,7 @@ function Menus() {
 
 export function Bar({ strength }: { strength: "glass-bar" | "glass-clear" }) {
   return (
-    <div data-sample={strength} className={`${strength} glass-behind inline-flex items-center gap-1 rounded-full p-2`}>
+    <div data-sample={strength} className={`${strength} glass-behind glass-pill inline-flex items-center gap-1 rounded-full p-2`}>
       <AstryxButton label="Rehang" variant="primary" className="glass-mint" />
       <Menus />
       <AstryxButton label="Add a project" variant="ghost" icon={<Plus {...I} />} className="max-sm:hidden" />

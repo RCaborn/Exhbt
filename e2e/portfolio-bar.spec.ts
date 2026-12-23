@@ -1039,15 +1039,16 @@ test.describe("Glass on what floats (decision 0043)", () => {
     expect((await glassOf(page, `${BAR} .glass-mint`)).blur).toBe("none");
     const photo = ".pe-photo-button .astryx-button";
     const tools = `${READY} [data-section-frame="work"] > [data-pe-tools]`;
-    for (const sel of [photo, tools]) {
-      expect((await glassOf(page, sel)).blur, `${sel} on the page`).toContain("blur(");
+    // The toolbar is a pill, so its glass is behind it while it is glass; flat, its ground is its own.
+    for (const [sel, pseudo] of [[photo, null], [tools, "::before"]] as const) {
+      expect((await glassOf(page, sel, pseudo)).blur, `${sel} on the page`).toContain("blur(");
       // Half under the bar, then wholly behind it: one jump of the page each time.
       for (const top of [40, 2]) {
         await page.locator(sel).first().evaluate((el, top) => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: "instant" }), top);
-        await expect.poll(async () => (await glassOf(page, sel)).blur, `${sel} at ${top}px`).toBe("none");
+        await expect.poll(async () => (await glassOf(page, sel, pseudo)).blur, `${sel} at ${top}px`).toBe("none");
         expect((await glassOf(page, sel)).ground, `${sel} at ${top}px is solid`).toMatch(/^rgb\(/);
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-        await expect.poll(async () => (await glassOf(page, sel)).blur, `${sel} back on the page`).toContain("blur(");
+        await expect.poll(async () => (await glassOf(page, sel, pseudo)).blur, `${sel} back on the page`).toContain("blur(");
       }
     }
   });

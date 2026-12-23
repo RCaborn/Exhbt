@@ -117,7 +117,7 @@ test.describe("Home: the first screen", () => {
       // Over a dark look the white glass is nearly solid, or it would come out grey.
       await expect(async () => {
         await page.locator("section[aria-labelledby=hero] label", { hasText: "Night" }).click();
-        await expect(dock).toHaveCSS("background-color", "rgba(255, 255, 255, 0.96)", { timeout: 2_000 });
+        await expect.poll(() => dock.evaluate((el) => getComputedStyle(el, "::before").backgroundColor), { timeout: 2_000 }).toBe("rgba(255, 255, 255, 0.96)");
       }).toPass({ timeout: 60_000 });
       await page.emulateMedia({ media: "print" });
       await expect(dock).toBeHidden();
