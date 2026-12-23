@@ -16,4 +16,10 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 
 **The example's graphs** are drawn on the server from the made-up rows in `lib/front/example-data.ts` while graphs are on (0046), and are today's bars while they are off. No drawing code is sent to the browser.
 
+**Home under its first screen** is `components/front/home/`: a line of a CV that runs into the project it stands for, Alex's page in eight looks, and a name typed and seen as an address. `/dev/front/home` draws these parts with the graphs on, for the tests. Three things there differ from the rest of the site, each on purpose:
+
+- **The week of the winter** is the one graph on these pages that can be dragged. The page is drawn with its first week. The other weeks' hours (`lib/front/winter-hours.ts`, made up) are asked for as the graph comes near, and the browser draws three lines from them.
+- **The looks are radio buttons and a stylesheet**, so they change with no script. Their two graphs are one set of points for every width and every look (`lib/front/cloud.ts`), which the graph engine can't do: it draws a graph for one width and one look.
+- **A name typed there goes to the start after the `#` of its address** (`lib/start/given.ts`). A browser never sends that part to a server, so the name isn't in a log, and it lasts when www sends the visitor on to the app's host. Until the button is pressed it is sent nowhere and kept nowhere. The start reads it once, takes it off its address and passes over the question. Answers somebody already had in that browser, or on their account, stay as they were.
+
 When everyone has them, move the new pages to the public addresses and take out the old ones, the switch and the pass.

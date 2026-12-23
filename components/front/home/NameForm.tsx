@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { APEX } from "@/lib/hosts";
-import { nameState } from "@/lib/link-suggest";
+import { addressPart, nameState } from "@/lib/link-suggest";
 import { givenHash } from "@/lib/start/given";
 
 const MAX = 40;
@@ -25,7 +25,7 @@ function lettersOf(name: string): string {
 export function NameForm({ to, action, example, note, children }: { to: string; action: string; example: string; note?: ReactNode; children: ReactNode }) {
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
-  const address = useRef<HTMLParagraphElement>(null);
+  const shown = useRef<HTMLParagraphElement>(null);
   const [typed, setTyped] = useState("");
   const [asked, setAsked] = useState(false);
 
@@ -37,13 +37,15 @@ export function NameForm({ to, action, example, note, children }: { to: string; 
     return () => removeEventListener("pageshow", read);
   }, []);
 
-  const { name, address: part, why } = nameState(typed, MAX);
-  const taken = part === example;
+  const { name, address, why } = nameState(typed, MAX);
+  // Alex's own can't be claimed (lib/hosts.ts), so their name is asked about by itself.
+  const taken = addressPart(name) === example;
+  const part = taken ? example : address;
   const line = !name ? (asked ? "Type your name to start." : "") : taken ? "The example has this one. You pick yours next." : (why ?? "We’ll check it’s free when you start.");
 
   // The address fills the width whatever its length, so it is measured: again when a face arrives.
   useEffect(() => {
-    const p = address.current!;
+    const p = shown.current!;
     const measure = () => {
       const wide = [...p.children].reduce((sum, e) => sum + e.getBoundingClientRect().width, 0);
       if (wide) p.style.setProperty("--em", (wide / parseFloat(getComputedStyle(p).fontSize) + 0.03).toFixed(3));
@@ -54,14 +56,14 @@ export function NameForm({ to, action, example, note, children }: { to: string; 
 
   const go = (e: FormEvent) => {
     e.preventDefault();
-    if (name) return location.assign(to + givenHash({ name, link: taken ? null : part }));
+    if (name) return location.assign(to + givenHash({ name, link: address }));
     setAsked(true);
     field.current?.focus();
   };
 
   return (
     <>
-      <p ref={address} className="front-url" data-mine={!!part || undefined} style={{ "--em": WIDE } as React.CSSProperties}>
+      <p ref={shown} className="front-url" data-mine={!!part || undefined} style={{ "--em": WIDE } as React.CSSProperties}>
         <b>{part ?? "your-name"}</b>
         <span>.{APEX}</span>
       </p>

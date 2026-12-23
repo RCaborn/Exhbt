@@ -320,7 +320,7 @@
       --front-plot: 260px;
       --front-side: 126px;
       /* From the top of the sheet to the middle of the project's line. */
-      --front-level: calc(30px + 2.125rem + 18px + 1.3125rem + 7px + 0.6875rem);
+      --front-level: calc(30px + 2.125rem + 18px + 1.3125rem + 8px + 0.6875rem);
       display: grid;
       grid-template: auto 1fr auto / minmax(0, 440px) minmax(0, 1fr);
       column-gap: var(--front-gap);
@@ -361,6 +361,7 @@
       order: -1;
       display: flex;
       width: auto;
+      max-width: none;
       margin-right: calc(-40px - var(--front-gap) - var(--front-line-at));
     }
     .front-cv-head {
@@ -380,10 +381,10 @@
     }
     .front-said .front-story {
       grid-area: 2 / 2;
-      padding-top: calc(30px + var(--front-level) - 0.875rem);
+      padding-top: calc(30px + var(--front-level) - 0.75rem);
     }
     .front-said .front-steps li:first-child::after {
-      top: 0.875rem;
+      top: 0.75rem;
     }
     .front-said-fact {
       grid-area: 3 / 2;

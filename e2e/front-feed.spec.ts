@@ -1,0 +1,331 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { buildAhead } from "./helpers";
+
+/*
+ * The strip of glass on the new Home (components/front/feed, decision 0051): a scroll feeds the two spreadsheets through it,
+ * and a mouse, a finger or the keys drag it. The graphs' switch is the server's, so the first screen is looked at with them on
+ * and off on /dev/front/top, and Home itself as the server has it. The rules with no page open are e2e/front-feed-rules.spec.ts.
+ */
+
+const TOP = "/dev/front/top";
+const LAPTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+const slider = (page: Page, of: "scroll" | "hand" = "scroll") => page.locator(`[data-feed="${of}"]`).getByRole("slider");
+const bar = (page: Page, of: "scroll" | "hand" = "scroll") => page.locator(`[data-feed="${of}"] .front-pane-hold`);
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+/** Where everything in a feed is, in pixels from its own top. */
+const read = (page: Page, of: "scroll" | "hand" = "scroll") =>
+  page.evaluate((of) => {
+    const feed = document.querySelector<HTMLElement>(`[data-feed="${of}"]`)!;
+    const top = feed.getBoundingClientRect().top;
+    const pane = feed.querySelector("[data-pane]")!.getBoundingClientRect();
+    const cuts = [...feed.querySelectorAll("[data-cut]")].map((el) => {
+      const box = el.getBoundingClientRect(), face = el.querySelector(".front-face")!.getBoundingClientRect(), page = el.querySelector(".front-face > div")!.getBoundingClientRect();
+      return { top: box.top - top, tall: box.height, out: face.bottom - box.top, drift: page.top - box.top, heads: (el.querySelector(".front-file-heads")?.getBoundingClientRect().top ?? NaN) - top };
+    });
+    const names = [...feed.querySelectorAll<HTMLElement>(".front-pane-name b")].filter((b) => getComputedStyle(b).visibility === "visible").map((b) => b.textContent);
+    return { glass: pane.top + pane.height / 2 - top, paneTop: pane.top, paneFoot: pane.bottom, paneTall: pane.height, tall: feed.offsetHeight, cuts, names, hand: feed.hasAttribute("data-hand"), y: scrollY };
+  }, of);
+type Seen = Awaited<ReturnType<typeof read>>;
+
+/** Each page is out as far as the middle of the glass and no further, and lies still while its window moves. */
+function right(at: Seen, says: string, off = 1.5) {
+  for (const [i, c] of at.cuts.entries()) {
+    expect(Math.abs(c.out - Math.max(0, Math.min(c.tall, at.glass - c.top))), `${says}: page ${i + 1} ends at the glass (${JSON.stringify(at)})`).toBeLessThanOrEqual(off);
+    expect(Math.abs(c.drift), `${says}: page ${i + 1} lies still`).toBeLessThanOrEqual(off);
+  }
+}
+const whole = (at: Seen) => at.cuts.every((c) => Math.abs(c.out - c.tall) <= 1.5 && Math.abs(c.drift) <= 1.5);
+const ready = (page: Page) => expect(page.locator("[data-feed]").last()).toHaveAttribute("data-ready", "");
+const scrollBy = async (page: Page, y: number) => {
+  await page.evaluate((y) => scrollTo(0, y), y);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+};
+
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(400_000);
+  await request.get("/dev/home?switch=on", { maxRedirects: 0 });
+  await buildAhead(request, ["/", TOP]);
+});
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.request.get("/dev/home?switch=on", { maxRedirects: 0 });
+});
+
+for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE], ["a short phone", { width: 390, height: 664 }], ["the narrowest phone", { width: 320, height: 640 }], ["a small laptop", { width: 1024, height: 768 }]] as const) {
+  for (const graphs of ["on", "off"]) {
+    test(`${name}, graphs ${graphs}: the first screen has the heading, what was found and the button, and nothing scrolls sideways`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(`${TOP}?graphs=${graphs}`);
+      await ready(page);
+      const at = await read(page);
+      right(at, "at rest");
+      expect(at.paneFoot, "all of the glass is in the first screen").toBeLessThanOrEqual(viewport.height + 22);
+      const button = await page.locator("[data-pane] a").first().boundingBox();
+      expect(button!.y + button!.height, "all of the button is in the first screen").toBeLessThanOrEqual(viewport.height);
+      const found = await page.locator(".front-found").first().boundingBox();
+      expect(found!.y + found!.height, "what was found is clear of the glass").toBeLessThanOrEqual(at.paneTop + 1);
+      const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
+      expect(heading!.y).toBeGreaterThan(0);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await expect(page.locator('[data-feed="hand"]')).toHaveCount(graphs === "on" ? 1 : 0);
+    });
+  }
+}
+
+for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as const) {
+  test(`scrolling on ${name} feeds both files through, and back`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto(TOP);
+    await ready(page);
+    const start = await read(page);
+    expect(start.names).toEqual(["Test planets.xlsx"]);
+    expect(start.cuts[1]!.out).toBeLessThanOrEqual(1.5);
+    const end = await page.evaluate(() => {
+      const f = document.querySelector<HTMLElement>('[data-feed="scroll"]')!, p = f.querySelector<HTMLElement>("[data-pane]")!;
+      return f.getBoundingClientRect().top + scrollY + f.offsetHeight - p.offsetHeight / 2 - parseFloat(getComputedStyle(p).top);
+    });
+    for (const part of [0.2, 0.45, 0.6, 0.8, 1, 0.5, 0.1]) {
+      await scrollBy(page, Math.round(end * part));
+      const at = await read(page);
+      right(at, `${part} of the way`);
+      const second = at.glass > at.cuts[1]!.top + 1;
+      expect(at.names, `${part} of the way`).toEqual([second ? "Sign-in counts.xlsx" : "Test planets.xlsx"]);
+      // The file's own headings stay under the glass, as a frozen row does.
+      const c = at.cuts[second ? 1 : 0]!, under = at.glass + at.paneTall / 2;
+      if (under > c.top + 40 && under < c.top + c.tall - 90) expect(Math.abs(c.heads - under), `the headings at ${part}`).toBeLessThanOrEqual(2.5);
+    }
+    await scrollBy(page, Math.ceil(end) + 200);
+    expect(whole(await read(page)), "both pages are out at the end").toBe(true);
+    await scrollBy(page, 0);
+    expect(Math.abs((await read(page)).glass - start.glass)).toBeLessThanOrEqual(1);
+  });
+}
+
+test("the browser alone feeds the page: it is right with scripts off, and no part of it waits for one", async ({ browser, baseURL, browserName }) => {
+  test.skip(browserName !== "chromium", "the browsers that tie a picture to the scroll by themselves");
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: PHONE, baseURL });
+  const page = await context.newPage();
+  await page.goto(TOP);
+  const shot = async () => ({ face: await page.locator('[data-feed="scroll"] .front-face').first().boundingBox(), pane: await page.locator('[data-feed="scroll"] [data-pane]').boundingBox(), cut: await page.locator("[data-cut]").nth(1).boundingBox(), second: await page.locator('[data-feed="scroll"] .front-face').nth(1).boundingBox() });
+  const rest = await shot();
+  expect(Math.abs(rest.face!.y + rest.face!.height - (rest.pane!.y + rest.pane!.height / 2))).toBeLessThanOrEqual(1.5);
+  await page.mouse.move(200, 400);
+  await page.mouse.wheel(0, 460);
+  await expect.poll(async () => (await shot()).cut!.y).toBeLessThan(rest.cut!.y - 400);
+  const on = await shot(), middle = on.pane!.y + on.pane!.height / 2;
+  expect(Math.abs(on.second!.y + on.second!.height - middle)).toBeLessThanOrEqual(2);
+  // What only a hand moves is not offered, and the essay's page is whole, with no glass.
+  await expect(page.getByRole("slider")).toHaveCount(0);
+  await expect(page.locator('[data-feed="hand"] [data-pane]')).toBeHidden();
+  const essay = await page.locator('[data-feed="hand"] .front-face').boundingBox(), file = await page.locator('[data-feed="hand"] [data-cut]').boundingBox();
+  expect(essay!.height).toBeCloseTo(file!.height, 0);
+  await context.close();
+});
+
+test("a mouse drags the glass from anywhere on it, a scroll takes it back, and a press on the file brings it there", async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
+  await page.goto(TOP);
+  await ready(page);
+  await scrollBy(page, 200);
+  const from = await read(page);
+  await page.mouse.move(520, from.paneTop + 40);
+  await page.mouse.down();
+  await page.mouse.move(520, from.paneTop - 110, { steps: 6 });
+  let at = await read(page);
+  expect(Math.abs(at.glass - (from.glass - 150))).toBeLessThanOrEqual(1.5);
+  expect(at.hand).toBe(true);
+  right(at, "in the hand");
+  await page.mouse.up();
+  await page.mouse.wheel(0, 500);
+  await expect.poll(async () => (await read(page)).hand).toBe(false);
+  right(await read(page), "after the scroll");
+  await scrollBy(page, 0);
+  const rest = await read(page);
+  await page.mouse.click(400, rest.paneFoot + 70);
+  await expect.poll(async () => Math.round((await read(page)).glass - rest.glass)).toBeGreaterThan(60);
+  at = await read(page);
+  right(at, "after a press on the file");
+  // The button on the glass is a link still.
+  await expect(page.locator('[data-feed="scroll"]').getByRole("link", { name: "Build your exhbt" })).toBeVisible();
+});
+
+test.describe("under a finger", () => {
+  test.use({ viewport: PHONE, hasTouch: true });
+
+  test("the short bar drags the glass and holds the page still; the rest of the glass leaves the swipe to the page", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "a finger is sent through Chrome's own tools");
+    await page.goto(TOP);
+    await ready(page);
+    const cdp = await page.context().newCDPSession(page);
+    const swipe = async (x: number, y: number, by: number) => {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      for (let i = 1; i <= 12; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + (by * i) / 12 }] });
+    };
+    const lift = () => cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const rest = await read(page), hold = (await bar(page).boundingBox())!;
+    expect([hold.width, hold.height]).toEqual([84, 44]);
+    await swipe(hold.x + 42, hold.y + 22, -160);
+    const at = await read(page);
+    await lift();
+    expect(at.y).toBe(0);
+    expect(Math.abs(at.glass - (rest.glass - 160))).toBeLessThanOrEqual(2);
+    right(at, "in the hand");
+    await page.reload();
+    await ready(page);
+    const name = (await page.locator('[data-feed="scroll"] .front-pane-name').boundingBox())!;
+    await swipe(name.x + 40, name.y + name.height / 2, -300);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
+    await lift();
+    expect((await read(page)).hand).toBe(false);
+  });
+
+  test("the essay's glass goes with the finger from end to end", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "a finger is sent through Chrome's own tools");
+    await page.goto(TOP);
+    await ready(page);
+    await page.locator('[data-feed="hand"]').scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.querySelector('[data-feed="hand"]')!.scrollIntoView({ block: "center" }));
+    const cdp = await page.context().newCDPSession(page);
+    const hold = (await bar(page, "hand").boundingBox())!, before = await read(page, "hand");
+    right(before, "at rest");
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: hold.x + 42, y: hold.y + 22 }] });
+    for (const by of [-60, -140, 40, 400]) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: hold.x + 42, y: hold.y + 22 + by }] });
+      right(await read(page, "hand"), `${by} from rest`);
+    }
+    expect(whole(await read(page, "hand"))).toBe(true);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    expect((await read(page)).y).toBe(before.y);
+  });
+});
+
+test("the arrow keys move each glass, and say how far it has gone", async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
+  await page.goto(TOP);
+  await ready(page);
+  const one = slider(page), two = slider(page, "hand");
+  await expect(one).toHaveAccessibleName("Turn the spreadsheet into the page");
+  await expect(two).toHaveAccessibleName("Turn the essay into the page");
+  await one.focus();
+  const rest = await read(page);
+  await page.keyboard.press("End");
+  await expect.poll(async () => whole(await read(page))).toBe(true);
+  await expect(one).toHaveAttribute("aria-valuetext", "100% has become the page");
+  // The glass the focus is on stays in view.
+  const at = await read(page);
+  expect(at.paneTop).toBeGreaterThan(60);
+  expect(at.paneFoot).toBeLessThanOrEqual(LAPTOP.height);
+  await page.keyboard.press("Home");
+  await expect.poll(async () => Math.abs((await read(page)).glass - rest.glass)).toBeLessThanOrEqual(1);
+  await two.focus();
+  const essay = await read(page, "hand");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  expect(Math.round(essay.glass - (await read(page, "hand")).glass)).toBe(48);
+  await page.keyboard.press("End");
+  expect(whole(await read(page, "hand"))).toBe(true);
+  await expect(two).toHaveAttribute("aria-valuenow", "100");
+});
+
+test("with less motion the pages are whole and the glass only carries the button, until a hand moves it", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize(LAPTOP);
+  await page.goto(TOP);
+  await ready(page);
+  for (const y of [0, 300, 700]) {
+    await scrollBy(page, y);
+    expect(whole(await read(page)), `at ${y}`).toBe(true);
+  }
+  await scrollBy(page, 100);
+  const from = await read(page);
+  await page.mouse.move(520, from.paneTop + 40);
+  await page.mouse.down();
+  await page.mouse.move(520, from.paneTop - 60, { steps: 3 });
+  right(await read(page), "in the hand");
+  await page.mouse.up();
+  await page.mouse.wheel(0, 80);
+  await expect.poll(async () => whole(await read(page))).toBe(true);
+});
+
+test("on paper both pages and the essay's are whole, whatever a hand did, and neither file nor glass is printed", async ({ page }) => {
+  await page.goto(TOP);
+  await ready(page);
+  await slider(page, "hand").focus();
+  await page.keyboard.press("Home");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".front-file, .front-feed-track").filter({ visible: true })).toHaveCount(0);
+  const cut = await page.locator("[data-cut]").evaluateAll((els) => els.map((el) => [el.getBoundingClientRect(), el.querySelector(".front-face")!.getBoundingClientRect(), el.querySelector(".front-face > div")!.getBoundingClientRect()].map((b) => [Math.round(b.top), Math.round(b.height)].join())));
+  for (const [box, face, inside] of cut) expect([face, inside]).toEqual([box, box]);
+  const heading = await page.getByRole("heading", { level: 1 }).evaluate((h) => ({ size: parseFloat(getComputedStyle(h).fontSize), line: parseFloat(getComputedStyle(h).lineHeight) }));
+  expect(heading.line, "the heading's lines are clear of each other").toBeGreaterThanOrEqual(heading.size);
+});
+
+test("Home's largest paint is there before any script, and nothing moves when the scripts arrive", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chrome says what its largest paint was");
+  await page.setViewportSize(PHONE);
+  let let_go!: () => void;
+  const wait = new Promise<void>((r) => (let_go = r));
+  await page.route(/\.js(\?|$)/, async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    const w = window as unknown as { paint: string[]; moved: string[] };
+    w.paint = [];
+    w.moved = [];
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => w.paint.push((e as unknown as { element?: Element }).element?.closest("h1, .front-top, .front-bar")?.tagName ?? "?"))).observe({ type: "largest-contentful-paint", buffered: true });
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => w.moved.push(((e as unknown as { value: number; sources: { node?: Element }[] }).value.toFixed(4) + " " + (e as unknown as { sources: { node?: Element }[] }).sources.map((s) => s.node?.nodeName + "." + (s.node as Element | undefined)?.className).join())))).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const seen = () => page.evaluate(() => window as unknown as { paint: string[]; moved: string[] }).then(() => page.evaluate(() => ({ paint: (window as unknown as { paint: string[] }).paint, moved: (window as unknown as { moved: string[] }).moved })));
+  await expect.poll(async () => (await seen()).paint.length).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  await expect(page.locator('[data-feed="scroll"]')).not.toHaveAttribute("data-ready");
+  right(await read(page), "before a script");
+  const before = await seen();
+  let_go();
+  await expect(page.locator('[data-feed="scroll"]')).toHaveAttribute("data-ready", "", { timeout: 60_000 });
+  await page.waitForTimeout(500);
+  const after = await seen();
+  expect(after.paint, "the largest paint was already there").toEqual(before.paint);
+  const shift = after.moved.reduce((n, m) => n + parseFloat(m), 0);
+  expect(shift, after.moved.join("; ")).toBeLessThan(0.01);
+});
+
+for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as const) {
+  for (const graphs of ["on", "off"]) {
+    test(`axe finds nothing on ${name} with graphs ${graphs}, at rest or half way`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(`${TOP}?graphs=${graphs}`);
+      await ready(page);
+      for (const y of [0, 420]) {
+        await scrollBy(page, y);
+        const { violations } = await new AxeBuilder({ page }).withTags(WCAG).include(".front-top").analyze();
+        expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+      }
+      if (graphs === "off") return;
+      const { violations } = await new AxeBuilder({ page }).withTags(WCAG).include(".front-essay").analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+    });
+  }
+}
+
+test("Home itself has the strip, the button on it leads to the start, and the row under it to the guide", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Turn coursework\s*into a page\s*for employers\./);
+  const feed = page.locator('[data-feed="scroll"]');
+  await expect(feed).toHaveCount(1);
+  await expect(feed.getByRole("heading", { level: 2 })).toHaveText([/^26% more small test planets found$/, "Still in use a term later"]);
+  await expect(feed.getByRole("link", { name: "Build your exhbt" })).toBeVisible();
+  await expect(page.locator(".front-top").getByRole("link", { name: "Employers read it free, with no account." })).toHaveAttribute("href", /\/how-to-read-an-exhbt$/);
+  right(await read(page), "Home at rest");
+  // The files are pictures of files: none of their words are words of the page.
+  expect(await page.locator(".front-file").evaluateAll((els) => els.map((el) => el.textContent!.trim()).join(""))).toBe("");
+});

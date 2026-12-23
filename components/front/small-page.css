@@ -43,7 +43,7 @@
   .front-mini-top i::before {
     font-size: 1.7em;
   }
-  .front-mini b,
+  .front-mini b[data-t],
   .front-mini-top i::before {
     font-family: var(--mini-face);
     font-weight: var(--mini-weight);
@@ -51,7 +51,7 @@
     line-height: 1.05;
     letter-spacing: -0.03em;
   }
-  .front-mini :is(b, span) {
+  .front-mini :is(b, span)[data-t] {
     display: block;
   }
   .front-mini-top b {
@@ -66,7 +66,7 @@
     line-height: 1.35;
     white-space: nowrap;
   }
-  .front-mini-lead b {
+  .front-mini-lead > b {
     margin-top: 0.85em;
     font-size: calc(1.95em * var(--mini-size, 1));
     line-height: 1.08;
@@ -91,7 +91,7 @@
     padding-top: 0.7em;
     border-top: 1px solid var(--mini-line);
   }
-  .front-mini-rest b {
+  .front-mini-rest > div > b {
     height: 4.1em;
     font-size: calc(1.05em * var(--mini-size, 1));
     line-height: 1.15;
@@ -125,7 +125,7 @@
   /* On a phone the picture is too small for its small words. */
   @media (width < 64rem) {
     .front-mini-top span,
-    .front-mini-rest b {
+    .front-mini-rest > div > b {
       display: none;
     }
     .front-mini-rest {

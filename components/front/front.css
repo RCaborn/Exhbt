@@ -802,6 +802,9 @@
   .front-chart[data-plain] .front-chart-pair {
     grid-template-columns: 1fr;
   }
+  .front-chart[data-plain] .front-chart-pair + .front-chart-pair {
+    margin-top: 0;
+  }
   .front-chart-pair > span {
     grid-column: 1 / 3;
     margin-bottom: -0.25em;
@@ -1040,6 +1043,10 @@
     }
     .front-auth-found .front-chart {
       margin-top: 32px;
+    }
+    /* The drawing keeps room over its marks for words that are left out here. */
+    .front-auth-found .front-graph {
+      margin-top: -44px;
     }
     .front-auth-found p {
       margin-bottom: 14px;

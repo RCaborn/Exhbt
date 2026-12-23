@@ -85,7 +85,8 @@ const PICTURES = [
     named: /<Feed\b[^>]*?\bby=(?!["']hand["'])|(?<![\w-]|\[\s*)data-feed=["']scroll/g,
     says: '.front-feed[data-feed="scroll"]',
     tag: /<HomeTop\b/g,
-    pages: ["app/(front)/new/page.tsx"],
+    // The second is the tests' own page, which the live site answers with a 404.
+    pages: ["app/(front)/new/page.tsx", "app/dev/front/top/page.tsx"],
   },
 ];
 

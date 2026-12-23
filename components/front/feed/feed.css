@@ -27,6 +27,8 @@
     /* Where the glass stays in the window, and the highest it may lie on the sheet: just under the first thing found. */
     --hold: min(80svh - var(--pane), 42rem);
     --rest: 14.25rem;
+    /* How much of a graph with no more to come lies over the glass at rest. */
+    --most: 1;
     position: relative;
   }
   .front-top:not([data-graphs]) .front-feed {
@@ -476,6 +478,9 @@
   .front-feed[data-hand] :is(.front-face, .front-face > div, .front-file-heads) {
     will-change: transform;
   }
+  .front-feed[data-hand] .front-pane {
+    will-change: translate;
+  }
 
   /* ---- fed by hand ---- */
   .front-feed[data-feed="hand"] {
@@ -592,7 +597,7 @@
     width: 3px;
     background: var(--color-jade);
   }
-  .front-dates :is(li, .front-dates-year, .front-dates-gap) {
+  .front-dates :where(li, .front-dates-year, .front-dates-gap) {
     position: absolute;
     line-height: 1.125rem;
     translate: 0 -50%;
@@ -637,14 +642,21 @@
     background: var(--color-jade);
   }
 
-  /* A short phone gives the glass a little less, so more of what was found is over it. */
+  /* A short phone has the glass lower down, so more of what was found is over it. Of two dots on a line, it shows one. */
   @media (width < 64rem) and (height <= 700px) {
     .front-feed {
       --hold: calc(86svh - var(--pane));
+      --most: 0.68;
+    }
+    .front-top:not([data-graphs]) .front-feed {
+      --rest: 20rem;
     }
   }
   /* ---- narrow phones ---- */
   @media (width <= 22rem) {
+    .front-top .front-h1[data-size="home"] {
+      font-size: max(11.2vw, 2rem);
+    }
     .front-feed {
       --rest: 13.75rem;
     }
@@ -682,7 +694,7 @@
   }
 
   /* ---- a tablet ---- */
-  @media (40rem <= width < 64rem) {
+  @media screen and (40rem <= width < 64rem) {
     .front-top .front-h1[data-size="home"] {
       font-size: 4.5rem;
     }
@@ -707,6 +719,21 @@
     }
     .front-top .front-h1[data-size="home"] span {
       display: inline;
+    }
+    .front-feed,
+    .front-top:not([data-graphs]) .front-feed {
+      --rest: 11.5rem;
+      --most: 0;
+    }
+    .front-face .front-address {
+      top: 8px;
+    }
+    .front-face .front-alex {
+      min-height: 7.25rem;
+      padding-top: 3.75rem;
+    }
+    .front-face .front-found {
+      padding-top: 8px;
     }
   }
 
@@ -874,6 +901,9 @@
     .front-dates-year:first-child {
       translate: 0 -50%;
     }
+    .front-dates-year[data-last] {
+      translate: -100% -50%;
+    }
     .front-dates-gap {
       top: 1.4375rem;
       left: var(--p);
@@ -882,7 +912,7 @@
     }
     .front-dates li,
     .front-dates li[data-loud] {
-      --drop: calc(1.25rem + var(--low) * 2.625rem);
+      --drop: calc(1.25rem + var(--low) * 2.5625rem);
       top: var(--drop);
       right: calc(100% - var(--p));
       left: auto;
@@ -920,6 +950,16 @@
     .front-dates > i {
       top: 0;
       left: var(--p);
+    }
+  }
+  /* A narrow laptop: the empty years' name keeps to the date it starts from. */
+  @media (64rem <= width < 76rem) {
+    .front-dates li {
+      font-size: 0.9375rem;
+    }
+    .front-dates-gap {
+      left: calc(var(--from) + 14px);
+      translate: 0 -50%;
     }
   }
   /* A short laptop window still has what was found and the button in its first screen. */

@@ -26,11 +26,11 @@ export function Dates() {
   return (
     <div className="front-dates">
       {["1867", "1870", "1875", "1880", "1884"].map((y) => (
-        <span key={y} className="front-dates-year" style={{ "--p": `${y === "1884" ? 100 : place(`${y}-01-01`)}%` } as CSSProperties} aria-hidden>
+        <span key={y} className="front-dates-year" data-last={y === "1884" || undefined} style={{ "--p": `${y === "1884" ? 100 : place(`${y}-01-01`)}%` } as CSSProperties} aria-hidden>
           {y}
         </span>
       ))}
-      <span className="front-dates-gap" style={{ "--p": `${(place(census!.day) + place(cut!.day)) / 2}%` } as CSSProperties} aria-hidden>
+      <span className="front-dates-gap" style={{ "--p": `${(place(census!.day) + place(cut!.day)) / 2}%`, "--from": `${place(census!.day)}%` } as CSSProperties} aria-hidden>
         5-year gap
       </span>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden focusable="false">

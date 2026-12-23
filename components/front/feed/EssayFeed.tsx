@@ -7,8 +7,8 @@ import { essayDoc } from "./Sheet";
  * "Essays too.": an essay goes in under the glass and its dates come out on a line. A hand moves this one, never the scroll.
  * Today's graphs have none for dates, so with graphs off there is nothing here.
  */
-export function EssayFeed() {
-  if (!graphsOn()) return null;
+export function EssayFeed({ graphs = graphsOn() }: { graphs?: boolean }) {
+  if (!graphs) return null;
   return (
     <section className="front-essay" aria-labelledby="front-essay">
       <div className="front-wrap">

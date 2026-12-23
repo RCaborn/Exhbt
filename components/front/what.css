@@ -3,6 +3,8 @@
   /* The two clouds, stretched to their boxes (home/Clouds.tsx), and what each kind of mark in the first is. */
   .front-planets {
     height: 200px;
+    /* The line runs on past the last sizes drawn, and would cross the key. */
+    overflow: clip;
   }
   .front-galaxies {
     aspect-ratio: 320 / 200;
@@ -137,9 +139,14 @@
     /* A figure in somebody's report is printed in greys. */
     .front-report-figure {
       margin-top: 8px;
-      padding: 6px;
+      padding: 0 6px 24px;
       border: 1px solid currentColor;
+      overflow: clip;
       filter: grayscale(1);
+    }
+    /* Its words are left out, so it moves over the room they had, and its foot is below its own frame. */
+    .front-report-figure > div {
+      margin: -8px 0 0 -40px;
     }
 
     /* The line from the sentence to the step it became: along to the middle of the gap, up, and along to the step's mark.

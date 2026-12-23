@@ -26,9 +26,9 @@ function Found() {
 /**
  * The top of Home: the opening line, two spreadsheets that come out as Alex's page as the page is scrolled, the one button
  * on the glass, and the row under it. Home only, once: it is that page's picture put together by scrolling (decision 0051).
+ * `graphs` is the server's own switch unless a test says otherwise.
  */
-export function HomeTop() {
-  const graphs = graphsOn();
+export function HomeTop({ graphs = graphsOn() }: { graphs?: boolean }) {
   return (
     <div className="front-wrap front-top" data-graphs={graphs || undefined}>
       <Title lines={["Turn coursework", ["into a page", "for employers."]]} size="home" />

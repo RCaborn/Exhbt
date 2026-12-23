@@ -25,6 +25,12 @@ export function hand(grip: HTMLElement): () => void {
   const base = () => (scrolls ? within(scrollY + hold - top, rest, tall - ph / 2) : rest);
   const lineAt = () => within(base() + ph / 2 + pull, scrolls ? ph : ph / 2, tall);
 
+  /** A page that isn't under the glass isn't touched, so a drag on a slow phone writes three styles and no more. */
+  const move = (el: HTMLElement, by: number | null) => {
+    const to = by === null ? "" : `translateY(${Math.round(by * 100) / 100}px)`;
+    if (el.style.transform !== to) el.style.transform = to;
+  };
+
   function draw() {
     const line = lineAt();
     pull = line - base() - ph / 2;
@@ -35,9 +41,9 @@ export function hand(grip: HTMLElement): () => void {
     feed.toggleAttribute("data-hand", byHand);
     cuts.forEach((c, i) => {
       const out = within(line - c.top, 0, c.tall);
-      c.face.style.transform = byHand ? `translateY(${out - c.tall}px)` : "";
-      c.page.style.transform = byHand ? `translateY(${c.tall - out}px)` : "";
-      if (c.heads) c.heads.style.transform = byHand ? `translateY(${Math.max(row, line - c.top + ph / 2 - 1)}px)` : "";
+      move(c.face, byHand ? out - c.tall : null);
+      move(c.page, byHand ? c.tall - out : null);
+      if (c.heads) move(c.heads, byHand ? within(line - c.top + ph / 2 - 1, row, c.tall) : null);
       if (i) feed.toggleAttribute("data-second", !(byItself && !byHand) && line > c.top);
     });
     const v = Math.round(((byHand || !less.matches ? line : tall) / tall) * 100);
@@ -63,7 +69,7 @@ export function hand(grip: HTMLElement): () => void {
     row = (cuts[0]!.heads?.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0;
     const found = feed.querySelector<HTMLElement>("[data-rest]")?.getBoundingClientRect();
     // The glass never rests over what was found. The stylesheet has these for each width; here they are exact.
-    if (scrolls && found) feed.style.setProperty("--rest", `${Math.round(found.top - box.top + (feed.querySelector("[data-rest=under]") ? found.height + 10 : 8))}px`);
+    if (scrolls && found) feed.style.setProperty("--rest", `${Math.round(found.top - box.top + (feed.querySelector("[data-rest=under]") ? found.height * +getComputedStyle(feed).getPropertyValue("--most") + 10 : 8))}px`);
     const css = getComputedStyle(pane);
     rest = parseFloat(css.marginTop);
     hold = parseFloat(css.top);

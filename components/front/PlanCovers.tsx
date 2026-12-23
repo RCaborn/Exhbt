@@ -11,8 +11,9 @@ import { SmallPage } from "./SmallPage";
  * loaded and send none. The page needs <SmallGraphs /> before them.
  */
 
-/** The ground behind a page: between that look's own ground and its line. */
-const behind = (look: PortfolioTheme) => ({ "--shot-ground": `color-mix(in srgb, ${look.palette.ground}, ${look.palette.line})` }) as CSSProperties;
+/** The ground behind a page: between that look's own ground and its line, or for a white look a little of its own colour. */
+const behind = ({ palette: p }: PortfolioTheme) =>
+  ({ "--shot-ground": p.ground === "#ffffff" ? `color-mix(in srgb, ${p.ground} 88%, ${p.avatar})` : `color-mix(in srgb, ${p.ground}, ${p.line})` }) as CSSProperties;
 
 function Shot({ look, className = "", dark, children }: { look?: PortfolioTheme; className?: string; dark?: boolean; children: ReactNode }) {
   return (
