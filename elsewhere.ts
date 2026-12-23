@@ -1,4 +1,5 @@
 import { wordsOf, type Word } from "./alike";
+import { scaleOf } from "./measure";
 import { isGap, normaliseUnit, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
@@ -18,7 +19,7 @@ const list = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and 
 const onIt = (p: Copied): string => [p.measure, p.unit, p.tail, p.acrossName, p.acrossUnit, p.rowIs, p.rowsAre, p.limit?.name, p.limit?.text, ...p.across.map((a) => a.name), ...p.rows.map((r) => r.name)].filter(Boolean).join(" ; ");
 
 export function elsewhere(p: Copied, text: string, paper?: Paper): Away | null {
-  if (p.kind === "dates") return null; const f = fieldOf(p); if (!f) return null; const held = onIt(p), nums = written(text).filter((w) => !(/^\d+$/.test(w.text) && w.v >= 1400 && w.v <= 2100)), R = reckoner(p, held, /\b(?:together|combined|between them|in all|in total|added up)\b/i.test(text));
+  if (p.kind === "dates") return null; const f = fieldOf(p); if (!f) return null; const held = onIt(p), nums = written(text).filter((w) => !(/^\d+$/.test(w.text) && w.v >= 1400 && w.v <= 2100)).map((w): Written => { const k = scaleOf(w.unit, p.unit); return k === 1 ? w : { ...w, v: w.v / k, dp: k > 1 ? w.dp + 3 : Math.max(0, w.dp - 3), ...(p.unit ? { unit: p.unit } : {}) }; }), R = reckoner(p, held, /\b(?:together|combined|between them|in all|in total|added up)\b/i.test(text));
   const rate = perOf(text, held, p, paper); if (rate) return { why: `it says "${rate}", and the rows don't`, ask: `Your title says "${rate}", and the numbers in rows aren't. Copy the ones it is about, or change it.` };
   // Two numbers side by side, and the graph holds neither. "At 20 to 22 °C" is one setting.
   const gone = new Set<string>(), bare = text.replace(/\([^()]*\)/g, (t) => " ".repeat(t.length)), after = (w: Written) => text.slice(w.end), before = (w: Written) => text.slice(0, w.at), here = (w: Written) => R.level(w) || R.worked(w, before(w), after(w)), own = (w: Written) => ownUnit(f, w, after(w));
@@ -26,6 +27,8 @@ export function elsewhere(p: Copied, text: string, paper?: Paper): Away | null {
   // One in the graph's own unit that its rows don't give, however they are worked. Or a reading in another unit, or a few numbers, and nothing drawn beside them.
   for (const w of nums) if (own(w) && !(LEVEL.test(before(w)) && w.unit === "%" ? R.level(w) : here(w))) gone.add(w.text);
   const free = nums.filter((w) => /\d/.test(w.text) && !SETTING.test(after(w)) && !along(p, w, after(w))), drawn = nums.some((w) => (/\d/.test(w.text) || own(w)) && (R.drawn(w) || R.worked(w, before(w), after(w)))); if (!drawn) for (const w of free) { const by = before(w), sign = w.unit ?? /^\s?([A-Za-zµ°Ω]{1,4}\/[A-Za-zµ°Ω]{1,4}|bpm|mph|kph|rpm|dB)\b/.exec(after(w))?.[1]; if (free.length > 1 && !nums.some(here) || sign && sign !== "%" && !own(w) && !R.level(w) && (GIVEN.test(by) || KEPT.test(by) || /^£|^[$€]/.test(sign) && PAID.test(by)) || sign === "%" && !own(w) && !here(w) && LEVEL.test(by) && !/^\s*(?:confidence|certain|humidity|significance)/i.test(after(w))) gone.add(w.text); }
+  // "Took 43 minutes", over what isn't a time.
+  for (const w of nums) if (TOOK.test(before(w)) && /^\s?(?:years?|months?|weeks?|days?|hours?|minutes?|mins?|seconds?|secs?|s|min|h)\b/i.test(`${w.unit ?? ""}${after(w)}`) && !own(w) && !R.level(w) && !(f.unit && KINDS[0]!.test(f.unit)) && !/\b(?:time|duration)\b/i.test(held)) gone.add(w.text);
   // "Cut span by three points": so many points, and the rows are nothing like that far apart.
   const pts = !f.unit || f.unit === "%" ? /\b(?:by|gained|lost|dropped|rose|fell|up|down)\s+(?:(?:about|only|just|nearly|over|almost)\s+)?((?:[a-z]+-)?[a-z]+|\d+(?:\.\d+)?)\s+(?:percentage\s+)?(?:points?|marks?)\b/i.exec(text) : null, by = pts ? written(pts[1]!)[0] : undefined; if (by && !R.worked(by, "by ", " points") && !R.drawn(by)) gone.add(`${pts![1]} points`);
   // "Twice as distracted": nothing on the graph is twice anything else on it.
@@ -42,6 +45,7 @@ const AT = /\b(?:at|in|between|over|with|for|under|of|aged?|about|around)\s+(?:a
 /** The words before a level, and never before a change. */
 const LEVEL = /\b(?:at|was|were|is|are|of|only|just|to|reached|hit|averaged|scored)\s+(?:(?:about|only|just|nearly|over|under|around|almost)\s+)*$/i;
 const KEPT = /\b(?:stay(?:ed|s)?|was|were|is|are|kept|keeps?|remain(?:ed|s)?|reach(?:ed|es)?|went|got|rose|fell|held)\s+(?:just |well )?(?:above|below|over|under|at|around|near|between)\s+$/i, PAID = /\b(?:costs?|earn(?:ed|s)|made|raised|paid|spent|took|sold for|worth|charged)\s+(?:(?:about|only|just|nearly|over|under)\s+)?$/i;
+const TOOK = /\b(?:took|takes|lasted|waited|needed)\s+(?:(?:about|only|just|nearly|over|under|around)\s+)?$/i;
 /** On the scale along the bottom: "each 10 °C" over temperatures. */
 const along = (p: Copied, w: Written, after: string): boolean => { const u = p.acrossUnit, sign = w.unit ?? /^\s?(%|°[CF]?|[A-Za-z/]+)/.exec(after)?.[1]; return !!u && !!sign && normaliseUnit(sign) === normaliseUnit(u); };
 
@@ -68,6 +72,8 @@ function reckoner(p: Copied, held: string, sums: boolean): { /** A reading, a sh
   const two = (a: number, b: number) => { gap.push(b - a); if (a) { pct.push((100 * (b - a)) / a, (100 * b) / a); ratio.push(b / a); } if (b) { pct.push((100 * (a - b)) / b, (100 * a) / b); ratio.push(a / b); } };
   for (const l of all) if (l.length <= 40) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) two(l[i]!, l[j]!);
   if (sums && p.kind !== "cloud") for (const l of cols.map(real)) if (l.length <= 40) l.forEach((a, i) => l.slice(i + 1).forEach((b) => level.push(a + b)));
+  // How far each is from the line on the graph.
+  if (p.limit?.on === "values") for (const v of all.flat()) gap.push(v - p.limit.v);
   // What each row changed by, on average, and what they all changed by together.
   const ends = p.kind === "cloud" || wide < 2 ? [] : rows.flatMap((r): [number, number][] => { const l = real(r); return l.length > 1 && r[0] !== null ? [[r[0]!, l.at(-1)!]] : []; });
   if (ends.length > 1) { const d = ends.map(([a, b]) => b - a), q = ends.flatMap(([a, b]) => (a ? [(100 * (b - a)) / a] : [])); gap.push(mean(d)!, mid(d)); if (q.length) pct.push(mean(q)!, mid(q)); two(ends.reduce((n, e) => n + e[0], 0), ends.reduce((n, e) => n + e[1], 0)); two(mid(ends.map((e) => e[0])), mid(ends.map((e) => e[1]))); }

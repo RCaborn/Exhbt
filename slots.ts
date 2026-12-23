@@ -1,6 +1,6 @@
 import { fill, number } from "./draw/text";
 import { cap, printed, type Laid, type Spot } from "./laid";
-import { measured, unitIn } from "./measure";
+import { measured, scaleOf, unitIn } from "./measure";
 import { normaliseUnit, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
@@ -100,7 +100,7 @@ export class Slots {
       const q = hits.length || limit || full ? null : this.worked(text, w, typed, after, rows, pts, o.at ?? null); if (q && put(this.gap(q, typed))) continue;
       const level = q || hits.length || limit || full ? null : this.past(text, w, typed, rows, pts) ?? this.sumOf(text, w, typed, rows, pts); if (level && put(level)) continue;
       if (limit && put(this.say(squash(p.limit!.text) === squash(typed) ? p.limit!.text : typed, p.limit!.v, stated[0]?.quote ?? p.limit!.text))) continue;
-      if (pick && !full && (!o.tested || !stated.length || w.dp > 0 && hits.length === 1) && put(this.fact(pick, typed))) { this.used.unshift(pick); continue; }
+      if (pick && !full && (!o.tested || !stated.length || hits.length === 1 && (w.dp > 0 || !!w.unit && of(pick) === true)) && put(this.fact(pick, typed))) { this.used.unshift(pick); continue; }
       if (stated.length) { if (this.stated.length < PLOT_LIMITS.facts) put(this.say(typed, w.v, stated[0]!.quote)); continue; }
       if (hits.length || this.counted(w, text, !o.tested) || this.spans(w, after, pts) || this.ratio(w, text, rows)) continue; const all = this.total(w, typed, !!o.tested, true); if (all && put(all)) continue; bad.push(w);
     }
@@ -113,7 +113,7 @@ export class Slots {
   }
 
   /** "£42k" over a column in £k is itself, and "£42,000" is 1,000 times what stands there. */
-  private times1(w: Written, j: number): number { const a = /^([£$€])(k|m|bn)?$/.exec(w.unit ?? ""), b = /^([£$€])(k|m|bn)?$/.exec(this.unit(j).unit ?? ""), S: Record<string, number> = { k: 1e3, m: 1e6, bn: 1e9 }; return a && b && a[1] === b[1] ? (S[b[2] ?? ""] ?? 1) / (S[a[2] ?? ""] ?? 1) : 1; }
+  private times1(w: Written, j: number): number { return scaleOf(w.unit, this.unit(j).unit); }
   /** Whether a typed number is a reading by its unit: true when it says the graph's, false when it says another ("6 weeks"), null when it says none. */
   private kindOf(w: Written, typed: string, after: string): (s: Spot) => boolean | null {
     const sign = /^[£$€]/.test(w.unit ?? "") ? w.unit : /[%£$€°]/.exec(typed)?.[0] ?? w.unit, next = /^\s*-?([A-Za-z]{3,}|[A-Za-z]{1,3}\/[A-Za-z]+)\b/.exec(after)?.[1], said = sign ? measured(`x, ${sign}`) : next ? unitIn(next) ?? {} : {}, word = said.unit ?? said.tail;

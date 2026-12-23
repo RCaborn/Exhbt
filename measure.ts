@@ -39,3 +39,7 @@ export function measured(text: string): Measured {
   if (/^(?:percentage|percent|per cent|%)\s+\w/i.test(s)) return { name: s, unit: "%" };
   return { name: s };
 }
+/** How many times the graph's own number a typed one is: "£42,000" over a column in £k is 1,000 times what stands there, and "£42k" is itself. */
+export function scaleOf(typed?: string, graph?: string): number {
+  const a = /^([£$€])(k|m|bn)?$/.exec(typed ?? ""), b = /^([£$€])(k|m|bn)?$/.exec(graph ?? ""), S: Record<string, number> = { k: 1e3, m: 1e6, bn: 1e9 }; return a && b && a[1] === b[1] ? (S[b[2] ?? ""] ?? 1) / (S[a[2] ?? ""] ?? 1) : 1;
+}

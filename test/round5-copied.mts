@@ -28,9 +28,11 @@ for (const c of [...MESSY, ...MESSY2]) all.push({ id: c.id, a: c.a, paper: paper
 /* 1. True answers pass whole. ------------------------------------------------------------------ */
 
 const NOTED: Record<string, string[]> = { "42": ["bent"], "66": ["none"], "names a reader would know, for names in brackets": ["name", "unsure"], "names that hold their own numbers": ["limit"] }, base = new Map<string, Read>(); let whole = 0;
+/** True numbers under a title that isn't about them: 51 counts the inns, and its title says "per person". Its words are asked about, never its numbers. */
+const WORDS: Record<string, RegExp> = { "51": /per person/ };
 for (const p of all) {
   const r = copied(p.a, p.paper), ids = [...new Set(r.misses.map((m) => m.id))].sort(); base.set(p.id, r);
-  is(`${p.id}: a true answer isn't asked again`, !r.ask && again5(r) === null, JSON.stringify(r.ask)); is(`${p.id}: nothing in it is doubted`, ids.join() === (NOTED[p.id] ?? []).join(), JSON.stringify(r.misses));
+  if (WORDS[p.id]) is(`${p.id}: only its title is asked about`, WORDS[p.id]!.test(r.ask?.words ?? "") && !r.ask!.numbers.length && !r.ask!.names.length && !r.ask!.left.length && !r.ask!.title.length && !r.ask!.shape && ids.join() === "title", JSON.stringify(r)); else { is(`${p.id}: a true answer isn't asked again`, !r.ask && again5(r) === null, JSON.stringify(r.ask)); is(`${p.id}: nothing in it is doubted`, ids.join() === (NOTED[p.id] ?? []).join(), JSON.stringify(r.misses)); }
   if (p.a.kind === "none") { is(`${p.id}: no number proves it, and no graph is made`, r.plan === null); continue; } if (r.plan && !r.ask) whole++;
   is(`${p.id}: every number given is on it`, !!r.plan && r.plan.rows.flatMap((q) => q.cells).filter(Boolean).length === p.a.rows.flatMap((q) => q.values).filter((v) => v && !/^(?:n\/a|-|abs|none)$/i.test(v)).length);
   // Each number as the source has it: its place says so.
