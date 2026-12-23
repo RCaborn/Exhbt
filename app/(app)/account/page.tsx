@@ -31,8 +31,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   // Stripe has no record of the plan, so trying again can't help; "plan" for any other failure.
   const stopped = (await searchParams).delete;
   const phase2 = isPhase2Enabled();
-  const [plan, profile, host] = await Promise.all([
+  const [plan, admin, profile, host] = await Promise.all([
     getPlan(user.id),
+    phase2 ? isAdmin(user) : false,
     phase2 ? getStore().getPortfolioProfile(user.id) : null,
     headers().then((h) => h.get("x-forwarded-host") ?? h.get("host")),
   ]);
@@ -73,7 +74,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       {phase2 && (
         <nav aria-label="Account settings">
           <ul className="flex flex-wrap gap-x-6 gap-y-2 font-semibold">
-            {(await portfolioKind(await isAdmin(user))) === "page" ? (
+            {(await portfolioKind(admin)) === "page" ? (
               <li><Link href="/portfolio" className="link">Your exhbt</Link></li>
             ) : (
               <>
@@ -83,6 +84,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               </>
             )}
             <li><Link href="/account/billing" className="link">Billing</Link></li>
+            {/* The panel's only link: on a phone an admin would have to type its address. Nobody else is told it exists (0021). */}
+            {admin && <li><Link href="/admin" className="link">Admin</Link></li>}
           </ul>
         </nav>
       )}

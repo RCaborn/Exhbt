@@ -10,11 +10,12 @@ import { startPassGood, TRY_PARTS, TRY_START_COOKIE, type TryPart } from "@/lib/
 export const metadata: Metadata = { title: "Try what’s next", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-/** Each part's row: its name, what it is, where it opens, whether everyone has it already, and whether this browser does. */
-const ROWS: Record<TryPart, { name: string; line: string; href: string; link: string; everyone: () => Promise<boolean>; here: () => Promise<boolean> }> = {
+/** Each part's row: its name, what it is, how long it lasts and what stays, where it opens, whether everyone has it already, and whether this browser does. */
+const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: string; link: string; everyone: () => Promise<boolean>; here: () => Promise<boolean> }> = {
   start: {
     name: "The new start",
-    line: "A few questions, one file, then a finished page. It works in this browser for a day. Log out first to see it as a new student. What you make there is saved for real.",
+    line: "A few questions, one file, then a finished page.",
+    stays: "It stays open here for a day. Log out first to see it as a new student does. What you make there is saved for real.",
     href: "/build",
     link: "Open the start",
     everyone: async () => (await startForEveryone()) !== "off",
@@ -35,13 +36,12 @@ export default async function AdminTryPage() {
     }),
   );
   return (
-    <Page title="Try what’s next">
-      {parts.map(({ part, name, line, href, link, everyone, on }) => (
-        <PageSection key={part} id={`try-${part}`} title={name} lead={line}>
+    <Page title="Try what’s next" lead={parts.every((p) => p.everyone) ? undefined : "Only you see these, in this browser."}>
+      {parts.map(({ part, name, line, stays, href, link, everyone, on }) => (
+        <PageSection key={part} id={`try-${part}`} title={name} lead={everyone ? line : `${line} ${stays}`}>
+          {on && <p className="mb-3 font-semibold">{everyone ? "On for everyone" : "On in this browser"}</p>}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            {everyone ? (
-              <p className="font-semibold">On for everyone</p>
-            ) : (
+            {!everyone && (
               <form method="post" action="/api/admin/try">
                 <input type="hidden" name="part" value={part} />
                 <input type="hidden" name="on" value={on ? "0" : "1"} />
@@ -51,7 +51,7 @@ export default async function AdminTryPage() {
               </form>
             )}
             {on && (
-              <Link href={href} className="link font-semibold">
+              <Link href={href} className="link py-2.5 font-semibold">
                 {link}
               </Link>
             )}
