@@ -132,7 +132,9 @@ function named(lines: string[], used: Set<number>, add: Add) {
     }
     // A sentence that ends in two numbers now and then isn't a table; three in a row with the same shape is.
     if (rows.length < 3 || rows.some((r) => r[0]!.split(" ").length > 6)) { continue; }
-    const over = lines[i - 1] ?? "", parts = over.includes("/") ? over.split(/\s*\/\s*/) : over.trim().split(/\s+/);
+    // "Stretch Pebbles Mean long axis (mm)": where one word each doesn't give every column its name, each capital starts one.
+    const over = lines[i - 1] ?? "", words = over.trim().split(/\s+/), caps = over.trim().split(/\s+(?=[A-Z])/);
+    const parts = over.includes("/") && over.split(/\s*\/\s*/).length === k + 1 ? over.split(/\s*\/\s*/) : words.length !== k + 1 && caps.length === k + 1 && over.length <= 90 && !/[.:;,!?]\s*$/.test(over) ? caps : words;
     const head = parts.length === k + 1 ? parts : ["Name", ...Array.from({ length: k }, (_, c) => `Column ${c + 2}`)];
     for (let n = i - (parts.length === k + 1 ? 1 : 0); n < j; n++) used.add(n);
     add(head, rows, i - 1);

@@ -14,7 +14,6 @@ import { mean, median } from "./scale";
 
 export { LAYERS, type Layer, type Hits, type Readout, type Zoom } from "./scene";
 export { readLook, type Look } from "./look";
-export { GRAPH_CSS } from "./css";
 
 /** A graph that has been through every check: the stored recipe, and its rows if they live in a file of their own. */
 export type Checked = { recipe: Recipe; data?: PlotData };
@@ -109,8 +108,10 @@ export const draw = (g: Checked, width: number, o: Options = {}): string => layo
 
 /** What a screen reader hears first. */
 export function speak(g: Checked): string {
-  const r = g.recipe, G = new Graph(r, rowsOf(g)), n = r.thin?.of ?? G.n;
-  const what = r.form === "few" ? r.y.map((id) => `${r.names[id] ?? ""} ${G.value(id)?.text ?? ""}`.trim()).join(", ") : `${number(n)} ${r.names.row ? plural(r.names.row, n) : "rows"}`;
+  const r = g.recipe, G = new Graph(r, rowsOf(g)), lines = r.small === "run" ? G.col(r.by)?.levels?.length : undefined, n = lines ?? r.thin?.of ?? G.n;
+  // A table of yes and no has one row for each answer, and a file called "lectures" says nothing of who gave them.
+  const noun = r.form === "shares" && r.y.length === 1 ? undefined : r.names.row;
+  const what = r.form === "few" ? r.y.map((id) => `${r.names[id] ?? ""} ${G.value(id)?.text ?? ""}`.trim()).join(", ") : `${number(n)} ${noun ? plural(noun, n) : n === 1 ? "row" : "rows"}`;
   return `${G.words(r.title)}. ${what}.`;
 }
 export const plural = (w: string, n: number) => (n === 1 ? w : oddPlural(w) ? oddPlural(w)! : /(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /person$/.test(w) ? w.replace(/person$/, "people") : `${w}s`);
