@@ -24,7 +24,8 @@ const show = (o: Outcome) => `${o.origin} "${words(o, o.graph?.recipe.title)}" /
 
 type Want = { origin: Outcome["origin"]; form: string; title: string; note?: RegExp; mark: RegExp; line?: string; sees?: RegExp[] };
 const WANT: Record<string, Want> = {
-  "01": { origin: "ai", form: "cloud", title: "Big release angles, not reaction time, made the first day low", note: /^4\.033 s² the day with small swings$/, mark: /Day 2$/, sees: [/4\.033 s²\/cm/, /Release angle/, /Swing time squared, s²/] },
+  // Round four: the title is about the first day, so the first day is the dark one. The note gave the second day's number, and its arrow would now point at the other line, so it goes.
+  "01": { origin: "ai-repaired", form: "cloud", title: "Big release angles, not reaction time, made the first day low", mark: /Day 1$/, sees: [/Release angle/, /Swing time squared, s²/] },
   "02": { origin: "ai", form: "marks", title: "A phone on the desk went with slower reactions, 14 ms on average", note: /^42 of 64 were slower with their phone there$/, mark: /people with RT desk above/, line: "No difference", sees: [/14 ms/, /64 students/] },
   "03": { origin: "ai", form: "marks", title: "Strength falls fastest past the first tenth of glass", note: /^34\.3 N\/mm² the most glass; none of six passed$/, mark: /Glass 40%, 28 d$/, line: "Design strength 40", sees: [/Glass 20%/, />45\.2</] },
   "04": { origin: "ai-repaired", form: "cloud", title: "Wider hedges mostly had more bird species, except the flailed one", note: /^flailed in March, far below the line$/, mark: /H07/, sees: [/4 bird species/, /2\.8 more bird species a metre/] },
@@ -71,7 +72,7 @@ const WANT2: Record<string, Want2> = {
   "09": { origin: "ai", form: "dated", title: "5 of 9 school events bunched after the Ellery Mill fire", mark: /where they bunch/, sees: [/9 events/] },
   "10": { origin: "ai-repaired", form: "shares", title: "The new panel: 5 of 6 found the hours within ten seconds", mark: /New signs/, sees: [/Old window/, /of 6/] },
   "11": { origin: "ai", form: "shares", title: "Late claims let in rose to 44% after Saltmere", mark: /after Saltmere/, sees: [/of 18/] },
-  "12": { origin: "ai-repaired", form: "cloud", title: "Long axis against distance from west end", sees: [/for each 100 m/, /Long axis, mm/], never: [/correlation/i, /for each m\b/], lost: /correlation/ },
+  "12": { origin: "ai-repaired", form: "cloud", title: "Long axis and distance from west end", sees: [/for each 100 m/, /Long axis, mm/], never: [/correlation/i, /for each m\b/], lost: /correlation/ },
 };
 for (const [nn, w] of Object.entries(WANT2)) {
   const m = await load(nn), q = asShown(nn, m, real2[nn]), o = choose(m, q), r = o.graph!.recipe, more = show(o);
@@ -96,7 +97,7 @@ type Case = [string, Partial<Pick>];
 const RIGHT: Case[] = [
   ["01", { title: "The day with big release angles gave the steeper line" }],
   ["01", { title: "Small swings gave g as {S1}, in line with the accepted {S2}" }],
-  ["01", { title: "Letting go from too big an angle made day 1 too low" }],
+  ["01", { title: "Letting go from too big an angle made day 1 too low", note: "" }], // The first answer's note is about day 2, and this title darkens day 1.
   ["02", { title: "People were {S1} slower with their phone on the desk", note: "{F5} were slower with it there" }],
   ["02", { title: "Phone on the desk: {F1} slower on average", note: "" }],
   ["02", { title: "Most people were slower with their phone on the desk", note: "{F5} of them" }],

@@ -1,3 +1,4 @@
+import { twoTimes } from "./text";
 import { pile, r1, radius } from "./marks";
 import { footAxis, heart, order, seg, tickSize } from "./plane";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks } from "./scale";
@@ -20,7 +21,8 @@ export function strips(s: Scene, g: Graph) {
   const pair = diff ? mark!.parts!.map((id) => g.group(g.fact(id)?.where)) : [], last = pair.length === 2 && pair[1] !== null && pair[0] !== null ? pair[1] : (by?.levels?.length ?? 1) - 1;
   // Two alike among others: both of them are the finding.
   const alike = r.form === "nothing" && !!by?.levels && by.levels.length > 2 && pair.length === 2 && !pair.includes(null);
-  const strong = (i: number) => (alike ? pair.includes(by!.v![i]!) : picked ? picked[i] : by && !dated && !tail ? (group !== null ? by.v![i] === group : diff || r.form === "nothing" ? by.v![i] === last : false) : false);
+  const set = r.strong !== undefined && !!by && !dated && !tail && !(picked && r.form !== "nothing" && group === null), lead = g.lead(null);
+  const strong = (i: number) => (set ? (picked && group !== null && r.form !== "nothing" ? picked[i]! && (lead === null || by!.v![i] === lead) : by!.v![i] === lead) : alike ? pair.includes(by!.v![i]!) : picked ? picked[i] : by && !dated && !tail ? (group !== null ? by.v![i] === group : diff || r.form === "nothing" ? by.v![i] === last : false) : false);
   const cut95 = tail && !picked ? [...vs].sort((a, b) => a - b)[Math.floor(vs.length * 0.95)] : Infinity;
   const hot = (i: number) => strong(i) || V[i]! > cut95;
 
@@ -210,7 +212,7 @@ export function few(s: Scene, g: Graph) {
   const u = (vals[0].v as { unit?: string }).unit, aim = r.guide?.kind === "level" ? g.value(r.guide.at) : undefined;
   const dp = Math.max(0, ...vals.map((q) => (q.v.text.match(/\.(\d+)/)?.[1].length ?? 0)));
   if (vals.length === 1) return one(s, g, vals[0].v.text, vals[0].name);
-  const marked = vals.findIndex((q) => q.id === r.mark), hot = marked < 0 ? vals.length - 1 : marked;
+  const marked = vals.findIndex((q) => q.id === r.mark), hot = marked < 0 ? (r.strong === "" ? -1 : vals.length - 1) : marked;
   const ends = vals.flatMap((q) => [q.v.value - (q.v.pm ?? 0), q.v.value + (q.v.pm ?? 0)]);
   if (aim) ends.push(aim.value);
   // Counts out of the same whole are drawn against that whole.
@@ -240,10 +242,11 @@ export function few(s: Scene, g: Graph) {
   vals.forEach((q, k) => { const [a, b] = at[k]; if (q.v.pm) { const p = Math.abs(x(q.v.value + q.v.pm) - a); s.line("marks", `M${r1(a - p)} ${r1(b)}H${r1(a + p)}M${r1(a - p)} ${r1(b - 5)}v10M${r1(a + p)} ${r1(b - 5)}v10`, k === hot ? "gx-range gx-s-strong" : "gx-range gx-s-soft"); } });
   if (two) {
     const [a, b] = at, dir = Math.sign(b[0] - a[0]) || 1, tip = b[0] - dir * (R + 5);
-    if (Math.abs(b[0] - a[0]) > 4 * R) s.line("guides", `M${r1(a[0] + dir * (R + 4))} ${r1(a[1])}H${r1(tip)}M${r1(tip - dir * 7)} ${r1(a[1] - 5)}L${r1(tip)} ${r1(a[1])}L${r1(tip - dir * 7)} ${r1(a[1] + 5)}`, "gx-arrow");
+    // An arrow says one became the other, so it joins only the same thing at two times.
+    if (Math.abs(b[0] - a[0]) > 4 * R && twoTimes(vals[0]!.name, vals[1]!.name)) s.line("guides", `M${r1(a[0] + dir * (R + 4))} ${r1(a[1])}H${r1(tip)}M${r1(tip - dir * 7)} ${r1(a[1] - 5)}L${r1(tip)} ${r1(a[1])}L${r1(tip - dir * 7)} ${r1(a[1] + 5)}`, "gx-arrow");
   }
   s.marks("marks", "soft", at.filter((_, k) => k !== hot), R);
-  s.marks("finding", "strong", [at[hot]], R * 1.2, { halo: true });
+  if (hot >= 0) s.marks("finding", "strong", [at[hot]!], R * 1.2, { halo: true });
   const pair = two ? vals.map((q, k) => { const w = Math.max(s.m(q.v.text, big, "f"), s.m(q.name, s.tag, "r")); return [Math.max(w / 2, Math.min(s.w - w / 2, at[k]![0])), w] as [number, number]; }) : [];
   if (s.words) vals.forEach((q, k) => {
     const [a, b] = at[k], label = q.v.text + (q.v.pm ? ` ± ${number(q.v.pm, dp)}` : ""), on = k === hot ? "finding" : "marks";

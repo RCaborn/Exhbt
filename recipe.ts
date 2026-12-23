@@ -411,7 +411,7 @@ export const PICK_RULES = `- graph: the one graph that proves the main finding, 
   - note: at most ${PLOT_LIMITS.noteWords} words joined to the marked value, such as "{F7} small planets only the tuned filter found". "" if the title already says it.
   - tested: at most ${PLOT_LIMITS.testedWords} words on how it was tested, only from the material: how many were measured, compared with what.
   - line: at most ${PLOT_LIMITS.nameWords} words, no digits, naming the card's G1, such as "New rota starts".
-  - names: plain names for the x column, each y column, the by column (each only if used), then what one row is, in that order. At most ${PLOT_LIMITS.nameWords} words each, with the unit, such as ["Rain, mm", "People", "session"]. For "few", one for each number in y.
+  - names: plain names, in order, for the x column, each y column, the by column (each if used), then what one row is. At most ${PLOT_LIMITS.nameWords} words each, with the unit, such as ["Rain, mm", "People", "session"]. For "few": the numbers in y's order, then what is measured, then what one row is.
   - Do no sums. If a number has no id, choose another or leave the note empty.`;
 
 /* ------------------------------------------------------------------------------------------ */
@@ -526,6 +526,11 @@ export const RecipeSchema = z.object({
   tested: z.string().optional(),
   /** The fact or stated number picked out, and for a group or a set, which rows it means. */
   mark: z.string().optional(),
+  /**
+   * The one group, line or share drawn strong, when the title settles it: a level of `by` (of `x` for "shares"),
+   * or "" when the title names none and no group is darker than another. Left out, the mark says which it is.
+   */
+  strong: z.string().optional(),
   /**
    * Up to four facts (medians, means or shares) drawn as level lines over the stretch their slice
    * covers, with their values printed: before, after, after without the strike. Code's choice:

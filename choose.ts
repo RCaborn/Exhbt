@@ -252,26 +252,43 @@ function placeOf(c: Col, level: string): string {
 export type Titled = { title: string; uses: F[] };
 /** A small table read out of the write-up's own sentences: "5 of 6 found the opening hours". */
 const counted = (t: Table) => !!t.caption && wordCount(t.caption) <= PLOT_LIMITS.noteWords && t.cols[1]?.name === "Count" && t.cols[2]?.name === "Out of";
+const LABEL = 9;
+const aloud = (s: string) => wordCount(s) <= LABEL && !/:|\babout\b/i.test(s) && (s.match(/\bof\b/gi) ?? []).length < 2;
+/** Columns headed only by when they were taken: 2023 and 2024, May and June. */
+const dated2 = (ys: string[]) => ys.every((y) => /^(?:(?:19|20)\d\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?: (?:19|20)\d\d)?|(?:19|20)\d\d\/\d\d|q[1-4])$/i.test(y.trim()));
+const atEach = (row: string) => `${/\b(?:branch|shop|store|school|site|station|clinic|stall|stop|library|caf\u00e9|cafe|pub|pond|harbour|farm|hospital|surgery|depot|crossing|junction)$/i.test(row) ? "at" : /\b(?:room|town|village|city|county|country|region|area|ward|borough|district|kitchen|class|year|month|week|term|season)$/i.test(row) ? "in" : "for"} each ${row}`;
+/** What the numbers count, where the heading doesn't say: the word given with the columns' names, or the word the write-up puts after the table's own numbers. */
+function whatOf(m: Material, t: Table, ys: string[], names: Record<string, string>): string | null {
+  const given = ys.map((y) => /,\s*([a-z][a-z ]{3,24})$/i.exec(names[y] ?? "")?.[1]).filter(Boolean) as string[]; if (given.length && new Set(given.map((q) => q.toLowerCase())).size === 1) return cap(given[0]!.toLowerCase());
+  const cells = new Set((ys.length ? ys.map((y) => colOf(t, y)!) : t.cols.filter((c) => c.type === "number")).flatMap((c) => c.raw.map((q) => q.replace(/[^\d.]/g, ""))).filter(Boolean)), votes = new Map<string, number>();
+  for (const s of m.sentences) if (s.under !== "table") for (const q of s.text.matchAll(/(?<![\d.,])(\d[\d,]*(?:\.\d+)?) ([a-z]{4,}s)\b/g)) if (cells.has(q[1]!.replace(/,/g, ""))) votes.set(q[2]!, (votes.get(q[2]!) ?? 0) + 1);
+  const best = [...votes].filter(([w]) => w !== many(t.rowName) && !/^(?:times|years|weeks|days|hours|minutes|months|seconds|points|metres|others|percents)$/.test(w)).sort((a, b) => b[1] - a[1])[0]; return best ? cap(best[0]) : null;
+}
 /**
  * What code calls a graph: a plain label of what is drawn, "Height by feed at 28 days". It never
  * says what the graph shows. That is a claim, and a claim is the student's or the model's to make.
  */
-export function labelOf(m: Material, v: View): string {
+export function labelOf(m: Material, v: View, names: Record<string, string> = {}): string {
   const t = tableOf(m, v.table)!, raw = v.y[0] ?? "", asked = /\?/.test(raw) || /^(how|what|which|do|does|did|is|are|would|will|can)\b/i.test(raw), x = colOf(t, v.x), by = colOf(t, v.by), y = colOf(t, raw), test = y?.tests;
-  const say = (c: Col) => spell(sayCol(t, c.name), m.sentences, c.unit), Y = test ? (test.on === raw ? sayCol(t, raw) : test.not ? `not ${test.is.toLowerCase()}` : `${plainName(test.on)}: ${low(test.is)}`) : asked ? "answers" : raw ? headed(m, v, v.mark) ?? (v.y.length > 1 && v.y.length < 4 && v.form !== "shares" && v.small !== "pair" ? v.y.map((n, k) => { const w = say(colOf(t, n)!), same = w.split(" ").pop() === say(colOf(t, v.y[0])!).split(" ").pop(); return k && !same ? low(w) : w; }).join(" and ") : say(y!)) : "", row = t.rowName, only = onlyWords(t, v.only);
+  const say = (c: Col) => spell(sayCol(t, c.name), m.sentences, c.unit), Y = test ? (test.on === raw ? sayCol(t, raw) : test.not ? `not ${test.is.toLowerCase()}` : wordCount(plainName(test.on)) > 3 ? `answers to \u201c${plainName(test.on)}\u201d` : `${many(t.rowName)} with ${low(plainName(test.on))} ${low(test.is)}`) : asked ? "answers" : raw ? headed(m, v, v.mark) ?? (v.y.length > 1 && v.y.length < 4 && v.form !== "shares" && v.small !== "pair" ? v.y.map((n, k) => { const w = say(colOf(t, n)!), same = w.split(" ").pop() === say(colOf(t, v.y[0])!).split(" ").pop(); return k && !same ? low(w) : w; }).join(" and ") : say(y!)) : "", row = t.rowName, only = onlyWords(t, v.only);
   const split = (c: Col) => { const at = /^before (.+)$/.exec(c.levels?.[0] ?? "")?.[1]; const head = plainName(c.from ?? c.name); return !c.spans && /\s(?:by|in|at|on|from|to|with|of)$/i.test(head) ? `for each answer to \u201c${head}\u201d` : c.spans ? (at && !at.includes("without") ? `before and after ${at}` : "stretch by stretch") : /\?$/.test(c.from ?? c.name) ? `by “${plainName(c.from ?? c.name)}”` : `by ${low(plainName(c.from ?? c.name)).replace(/\bwk\b/i, "week").replace(/\s+(?:no\.?|number)$/i, "")}`; };
   let s: string;
   // A table read out of the write-up's own sentences is called what those sentences count.
   if (counted(t)) s = `${t.caption!}, by ${low(plainName(x?.name ?? "group"))}`;
-  else if (t.turned) { const w = colOf(t, t.turned.when)!, on = Array.from({ length: t.n }, (_, i) => i).sort((p, q) => w.num![p]! - w.num![q]!), end = (i: number) => w.raw[i]!; s = `${raw === "Value" ? `Each ${row}` : `${Y} for each ${row}`}, ${end(on[0]!)} to ${end(on[on.length - 1]!)}`; }
-  else if (v.small === "pair") { const [a, b] = v.y.map((n) => say(colOf(t, n)!).split(" ")) as [string[], string[]]; let k = 0; while (k < Math.min(a.length, b.length) - 1 && a[k]!.toLowerCase() === b[k]!.toLowerCase()) k++; s = `${a.join(" ")} and ${low(b.slice(k).join(" "))} for each ${row}`; }
+  else if (t.turned) { const w = colOf(t, t.turned.when)!, on = Array.from({ length: t.n }, (_, i) => i).sort((p, q) => w.num![p]! - w.num![q]!), end = (i: number) => w.raw[i]!; s = `${raw === "Value" ? ((w) => (w ? `${w} ${atEach(row)}` : `Each ${row}`))(whatOf(m, t, [], names)) : `${Y} for each ${row}`}, ${end(on[0]!)} to ${end(on[on.length - 1]!)}`; }
+  else if (v.small === "pair") { const [a, b] = v.y.map((n) => say(colOf(t, n)!).split(" ")) as [string[], string[]]; let k = 0; while (k < Math.min(a.length, b.length) - 1 && a[k]!.toLowerCase() === b[k]!.toLowerCase()) k++; s = `${a.join(" ")} and ${low(b.slice(k).join(" "))} for each ${row}`; const what = dated2(v.y) && whatOf(m, t, v.y, names); if (what) s = `${what} ${atEach(row)}, ${plainName(v.y[0]!)} and ${plainName(v.y[1]!)}`; }
   else if (v.form === "dated") s = `Dates of ${many(row)}`;
-  else if (v.form === "cloud" || (v.form === "nothing" && x)) s = `${Y} against ${low(say(x!))}${by && !v.small ? `, ${split(by)}` : ""}`;
+  else if (v.form === "cloud" || (v.form === "nothing" && x)) s = `${Y} and ${low(say(x!))}${(by && !v.small) || /^(?:row|line|reading|entry)$/.test(row) || low(say(x!)).split(" ").includes(row) ? "" : ` for each ${row}`}${by && !v.small ? `, ${split(by)}` : ""}`;
   else if (x) s = `${Y} ${x.type === "date" && !x.levels ? `by ${x.grain === "year" ? "year" : x.grain === "month" ? "month" : "date"}` : split(x)}`;
   else if (by) s = by.type === "label" || v.small ? `${Y} for each ${row}` : `${Y} ${split(by)}`;
   else s = `${Y} for each ${row}`;
-  const whole = cap(squash(`${s}${only ? ` ${only}` : ""}`));
-  return [whole, cap(squash(s)), cap(squash(`${Y || "What was measured"}`))].find((q) => wordCount(q) <= PLOT_LIMITS.titleWords) ?? cap(Y.split(" ").slice(0, 8).join(" "));
+  // One year on its own: "Visitors at each museum, 2024".
+  if (!v.small || v.small === "names") if (raw && dated2([raw]) && row) s = `${whatOf(m, t, v.y, names) ?? "The count"} ${atEach(row)}, ${plainName(raw)}`;
+  // A heading that is only a number names nothing, so the write-up's word for what was counted stands in for it.
+  if (Y && !/[a-z]{2}/i.test(Y.replace(/[£$€%°]/g, "")) && !dated2([raw])) s = `${whatOf(m, t, v.y, names) ?? "The count"} ${row ? atEach(row) : ""}`;
+  const whole = cap(squash(`${s}${only ? ` ${only}` : ""}`)), shorter = s.replace(/ for each [\w -]+$/, "");
+  // Read aloud before it is printed: nine words at most, no colon, no "about", one "of" at most.
+  return [whole, cap(squash(s)), cap(squash(shorter)), cap(squash(Y))].find((q) => q && aloud(q)) ?? cap(squash((Y || "What was measured").replace(/[:(].*$/, "")).replace(/^(.*?\bof\b.*?) of .*$/i, "$1").split(" ").slice(0, LABEL).join(" ").replace(/ (?:of|for|and|in|at|by|the|a|to|with|from|on)$/i, ""));
 }
 
 /* ---------------- a view into what is stored and drawn ---------------- */
@@ -280,7 +297,7 @@ export type Words = { title: string; note?: string; tested?: string; names?: Rec
 /** A small graph's title says what is measured and what splits it, in the names a reader sees: "Release angle by day". */
 function miniTitle(t: Table, f: F, names: Record<string, string>): string {
   const name = (c?: string) => (c ? names[c] ?? cap(sayCol(t, c)) : "").replace(/,(?!\d).*$/, ""), y = name(f.cols[0]), low1 = (s: string) => low(s), by = colOf(t, f.over ?? f.conds.find((c) => c.op === "=" && c.col !== f.cols[0] && colOf(t, c.col)?.levels)?.col);
-  if (["link", "slope", "fit", "change"].includes(f.kind) && f.cols[1]) return `${y} against ${low1(name(f.cols[1]))}`;
+  if (["link", "slope", "fit", "change"].includes(f.kind) && f.cols[1]) return `${y} and ${low1(name(f.cols[1]))}`;
   if (by?.spans) return `${y}, stretch by stretch`;
   // Rows that already say "Day 1" and "Day 2" need no "by day" over them.
   if (by?.levels?.every((l) => l.toLowerCase().startsWith(name(by.name).toLowerCase()) || /^\d+$/.test(l))) return y;
@@ -288,8 +305,8 @@ function miniTitle(t: Table, f: F, names: Record<string, string>): string {
   return y;
 }
 
-export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also?: F[]; origin: Recipe["origin"]; misses?: string[]; statedMark?: Said; line?: { key: string; name: string }; ids: (s: Said) => string }): Graph {
-  const t = tableOf(m, v.table)!, x = colOf(t, v.x), ys = v.y.map((n) => colOf(t, n)!), by = colOf(t, v.by), mark = o.mark ?? (o.statedMark ? undefined : v.mark), vis = visible(m, v), auto = labelOf(m, { ...v, mark }), title = o.words?.title ? o.words.title : auto, slots = (s = "") => [...s.matchAll(/\{([FS]\d+)\}/g)].map((q) => q[1]!);
+export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also?: F[]; origin: Recipe["origin"]; misses?: string[]; statedMark?: Said; line?: { key: string; name: string }; ids: (s: Said) => string; /** Nothing is picked out: the title names nothing on the graph. */ bare?: boolean; /** The one group drawn strong, "" for none. */ strong?: string }): Graph {
+  const t = tableOf(m, v.table)!, x = colOf(t, v.x), ys = v.y.map((n) => colOf(t, n)!), by = colOf(t, v.by), mark = o.mark ?? (o.statedMark || o.bare ? undefined : v.mark), vis = visible(m, v), auto = labelOf(m, { ...v, mark }, o.words?.names), title = o.words?.title ? o.words.title : auto, slots = (s = "") => [...s.matchAll(/\{([FS]\d+)\}/g)].map((q) => q[1]!);
   let rows = rowsIn(t, v);
 
   /* Facts the drawing needs, beyond those the words use. */
@@ -367,7 +384,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   const recipe: Recipe = {
     v: 1, form: v.form, ...(v.small ? { small: v.small } : {}), table: v.table, ...(v.x ? { x: x!.name } : {}), y: ys.map((c) => c.name), ...(by ? { by: by.name } : {}), names, title,
     ...(note ? { note } : {}), ...(o.words?.tested ? { tested: o.words.tested } : {}),
-    ...(mark ? { mark: mark.id } : o.statedMark ? { mark: o.ids(o.statedMark) } : {}), ...(steps ? { steps } : {}), ...(centre ? { centre } : {}), ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}),
+    ...(mark ? { mark: mark.id } : o.statedMark ? { mark: o.ids(o.statedMark) } : {}), ...(o.strong !== undefined && (v.by || v.form === "shares" || v.y.length > 1) ? { strong: o.strong } : {}), ...(steps ? { steps } : {}), ...(centre ? { centre } : {}), ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}),
     ...(only ? { only } : {}), ...(holds ? { holds } : {}), minis, facts, stated: [...statedUsed].slice(0, PLOT_LIMITS.facts).map(([id, s]) => statedOf(id, s)), ...(guide ? { guide } : {}), ...(log.length ? { log } : {}), ...(window ? { window } : {}), from: t.from,
     ...(rows.length < of ? { thin: { shown: rows.length, of, how: "even" as const } } : {}),
     data: rows.length <= PLOT_LIMITS.inlineRows ? { in: data } : { file: "", rows: rows.length }, origin: o.origin, misses: o.misses ?? [],

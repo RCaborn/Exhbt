@@ -24,10 +24,11 @@ const ask = (c: string, q: Q) => { const m = ms.get(c)!; return choose(m, { form
 /* With no model: the form, the label over it, and what is picked out. No case may print a claim that code wrote. */
 const BARE: Record<string, [string, string | undefined, string, string]> = {
   s1: ["marks", "names", "Noise for each room", "68 dB"], s2: ["marks", "names", "Loaf volume for each flour", "1,920 ml"], s3: ["marks", "pair", "Wait before and after for each clinic", "6"], s4: ["time", "run", "Sightings by year", "15"],
-  s5: ["time", "run", "pH by day", "4.4"], s6: ["cloud", "points", "Stretch against load", "40.0 mm"], s7: ["cloud", "points", "Trips by bus against buses an hour", "12"], s8: ["time", "run", "Gas by temp", "31 ml"],
+  // Round four: a label says what is drawn as a person would say it, so "against" and the colon went from five of these.
+  s5: ["time", "run", "pH by day", "4.4"], s6: ["cloud", "points", "Stretch and load", "40.0 mm"], s7: ["cloud", "points", "Trips by bus and buses an hour", "12"], s8: ["time", "run", "Gas by temp", "31 ml"],
   w1: ["time", "run", "Each station, Jan to Dec", "230 mm"], w2: ["time", "run", "Sales for each company, 2018 to 2023", "£578m"], w3: ["time", "run", "Height for each tray, Week 1 to Week 5", "17.2 cm"], w4: ["time", "run", "Grip for each patient, Visit 1 to Visit 4", "7.3 kg"],
-  v1: ["shares", undefined, "I feel rested in the morning: agree or strongly agree", "24%"], v2: ["shares", undefined, "Joined a club by “Where do you live?”", "70%"], v3: ["shares", undefined, "Theme: delivery by stars", "53%"], g1: ["nothing", undefined, "Tomatoes per plant by feed", "−1.1"],
-  k1: ["cloud", undefined, "Air temperature against height above sea", "−0.63 °C"], k2: ["marks", undefined, "Hum after minus before for each desk", "−2.0 dB"], k3: ["marks", undefined, "Load by mix at 14 days", "32.4 kN"], k4: ["marks", undefined, "Hedging words per 10,000 words by year group", "40.8"],
+  v1: ["shares", undefined, "Answers to “I feel rested in the morning”", "24%"], v2: ["shares", undefined, "Joined a club by “Where do you live?”", "70%"], v3: ["shares", undefined, "Reviews with theme delivery by stars", "53%"], g1: ["nothing", undefined, "Tomatoes per plant by feed", "−1.1"],
+  k1: ["cloud", undefined, "Air temperature and height above sea for each stop", "−0.63 °C"], k2: ["marks", undefined, "Hum after minus before for each desk", "−2.0 dB"], k3: ["marks", undefined, "Load by mix at 14 days", "32.4 kN"], k4: ["marks", undefined, "Hedging words per 10,000 words by year group", "40.8"],
 };
 for (const [c, [form, small, title, mark]] of Object.entries(BARE)) {
   const o = choose(ms.get(c)!), r = o.graph?.recipe, f = r?.facts.find((q) => q.id === r.mark);

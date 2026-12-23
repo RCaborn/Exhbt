@@ -7,6 +7,8 @@ import { isPace, plainName } from "./num";
 import type { Col, Table } from "./table";
 import { rowClaims } from "./rows";
 import { afterThat, misplaced } from "./placed";
+import { across, along, among, aside, oneLine, counted, farEnds, otherColumn, timesFit, typedCells, typedRun } from "./beside";
+import { kindOf, waysOf, type Kind } from "./ways";
 
 /**
  * What a sentence claims, held against the student's own rows and, where the rows can't say, against
@@ -17,7 +19,7 @@ export type At = { v: View; f: F } | null;
 
 /* ---------------- words ---------------- */
 
-const UP = /\b(rose|rises?|rising|risen|increas\w*|grew|grows?|growing|more|higher|up|raise[sd]?|raising|gain(?:s|ed|ing)?|bigger|larger|longer|greater|climb\w*|jump(?:s|ed|ing)?|improv\w*|above|outperform\w*|wider|heavier|stronger|better|steeper|boost\w*|lift(?:s|ed)?|warmer|taller|older)\b/gi;
+const UP = /\b(rose|rises?|rising|risen|increas\w*|grew|grows?|grown|growing|more|higher|up|raise[sd]?|raising|gain(?:s|ed|ing)?|bigger|larger|longer|greater|climb\w*|jump(?:s|ed|ing)?|improv\w*|above|outperform\w*|wider|heavier|stronger|better|steeper|boost\w*|lift(?:s|ed)?|warmer|taller|older)\b/gi;
 const DOWN = /\b(fell|falls?|falling|fallen|decreas\w*|dropp?(?:s|ed|ing)?|cuts?|cutting|lower(?:s|ed)?|fewer|less|down|reduc\w*|shrank|shrinks?|shrinking|shrunk|smaller|shorter|declin\w*|lost|loses?|below|slip(?:s|ped)?|halv\w*|narrower|lighter|weaker|worse|sank|dipp?(?:s|ed)?|slid|wip(?:es?|ed) out|fad(?:e|es|ed|ing)|thin(?:s|ned)? out|shallower|flatter|cooler|thinner|younger)\b/gi;
 /** In a column of times, slower is a bigger number. */
 const SLOWER = /\b(slow(?:s|ed|er|ing)|(?<!less )slowly|less quickly|slow(?= down| people| them| us| you))\b/gi, FASTER = /\b(faster|quicker|(?<!less )quickly|less slowly|(?:sped|speeds?|speeded) (?:\w+ )?up)\b/gi;
@@ -30,10 +32,12 @@ export function moves(s: string, unit?: string, count = false): Move[] {
   // For how many managed a thing, easier is more of them.
   if (count) { add(/\beasier\b/gi, 1); add(/\bharder\b/gi, -1); }
   if (unit && (TIMED.has(unit) || isPace(unit))) { add(SLOWER, TIMED.has(unit) ? 1 : -1); add(FASTER, TIMED.has(unit) ? -1 : 1); }
+  // Everyday words for this quantity: quieter for decibels, cheaper for pounds, sooner for minutes.
+  if (unit) for (const w of waysOf(s, kindOf(unit))) if (!out.some((q) => w.at < q.at + q.word.length && q.at < w.at + w.word.length)) out.push(w);
   // "When the sign went up" is when it happened, not which way the numbers went.
   const event = /\b(?:when|once|after|since|before|until|as)\b[^,{]*?\b(?:went|goes|go|going|gone|put|came|come|comes|taken|took|was|were|is|are|been)\s+(?=(?:up|down)\b)/gi, when = new Set([...s.matchAll(event)].map((q) => q.index + q[0].length));
   // "Five events fall in 1882", "more than half": where things sit and how many, not a change.
-  const plain = (q: Move) => /^falls?$/i.test(q.word) && /^\s+(?:in|on|between|within|inside|either|after|before)\b/i.test(s.slice(q.at + q.word.length)) || /^(?:more|less|fewer)$/i.test(q.word) && /^\s+than\s+(?:half|a|one|two|three|four|five|six|seven|eight|nine|ten|\{|\d)/i.test(s.slice(q.at + q.word.length));
+  const plain = (q: Move) => /^falls?$/i.test(q.word) && /^\s+(?:in|on|between|within|inside|either|after|before)\b/i.test(s.slice(q.at + q.word.length)) || /^(?:more|less|fewer)$/i.test(q.word) && /^\s+than\s+(?:half|a|one|two|three|four|five|six|seven|eight|nine|ten|doubl\w+|tripl\w+|trebl\w+|quadrupl\w+|twice|halv\w+|\{|\d)/i.test(s.slice(q.at + q.word.length));
   // "More slowly" says slower; the "more" in it says nothing of its own.
   const pace = (q: Move) => /^(?:more|less)$/i.test(q.word) && /^\s+(?:slowly|quickly)\b/i.test(s.slice(q.at + q.word.length));
   // "Delivery came up in half of them": it was mentioned, nothing rose.
@@ -135,7 +139,9 @@ function sideOf(p: { a: string; b: string }, clause: string): 1 | -1 | 0 {
 const stagesOf = (t: Table, v: View) => t.cols.filter((c) => c.levels && c.ordered && (c.spans?.on === v.x || c.name === v.x || c.name === v.by)).sort((a, b) => b.levels!.length - a.levels!.length);
 const middles = (m: Settled, t: Table, v: View, c: Col) => c.levels!.map((l) => m.facts.find((x) => x.table === t.id && ["share", "mean", "median"].includes(x.kind) && x.cols[0] === v.y[0] && x.conds.length === 1 && levelOf(x, c.name) === l)?.value);
 /** The unit the measurements are in, whatever the marked number itself is counted in: "four times quicker" is about milliseconds. */
-const scale = (m: Settled, at: At) => { if (!at) return undefined; const u = ["ratio", "percent", "count", "tail"].includes(at.f.kind) ? colOf(tableOf(m, at.f.table)!, at.v.y[0])?.unit : at.f.unit; return u === "points" ? "%" : u; };
+const scale = (m: Settled, at: At) => { if (!at) return undefined; const u = ["ratio", "percent", "count", "tail"].includes(at.f.kind) ? colOf(tableOf(m, at.f.table)!, at.v.y[0])?.unit : at.f.unit; return u === "points" ? "%" : u ?? plainly(kindOf(undefined, at.v.y[0] && !["ratio", "percent", "count", "tail", "share"].includes(at.f.kind) ? plainName(at.v.y[0]) : "")); };
+/** A column with no unit whose name says what it holds, "Noise" or "Price", is read with that quantity's own words. */
+const plainly = (k: Kind | null) => (k ? ({ sound: "dB", cost: "£", heat: "°C", force: "N" } as Partial<Record<Kind, string>>)[k] : undefined);
 /** Which side of the straight line through the other rows this one stands on. */
 function offLine(t: Table, v: View, f: F): number {
   const x = colOf(t, v.x)?.num, y = colOf(t, v.y[0])?.num, c = f.conds[0], on = c && colOf(t, c.col); if (!x || !y || !c || !on) return 0;
@@ -303,6 +309,7 @@ const pole = (s: string) => { const p = PASSED.test(s), f = FAILED.test(s); retu
 /** "None of six passed", "every cube beat it", "all but one": the count settles it, or the write-up says the same of the same count. */
 function every(q: Said2): string | null {
   const { m, at, facts } = q, s = q.s.replace(/\b(?:at|after|above|in) all\b|\ball (?:along|day|over|year|round|the way|right|together|in all|summer|winter|week)\b|\bno (?:clear|real|big|significant)\b/gi, " ");
+  const bar = /\b(?:every \w+|all) (?:but|except)\b/i.test(q.s) ? counted(m, q.s, at) : null; if (bar) return bar.ok ? null : `"${bar.text}" isn't what the rows count`;
   const hit = NONE.exec(s) ?? ALL.exec(s); if (!hit) return null;
   // "Not everyone" is true of any count short of the whole.
   if (!NONE.test(hit[0]) && /\bnot\s+$/i.test(s.slice(0, hit.index))) { const over = [at?.f, ...facts].filter((x): x is F => !!x && x.of !== undefined && x.kind === "count"); return over.some((x) => x.value === x.of) ? `"not ${hit[0]}" isn't what the count says` : null; }
@@ -322,6 +329,7 @@ function every(q: Said2): string | null {
     const ways = m.facts.filter((x) => x.table === t.id && x.kind === "count" && x.cols[0] === at.f.cols[0] && x.conds.some((c) => c.op === ">" || c.op === "<") && x.conds.length === 1 && !x.aim);
     if (!none && ways.length && !ways.some((x) => x.value === x.of)) return `"${word}" isn't what the count says`;
   }
+  const sum = counted(m, q.s, at); if (sum) return sum.ok ? null : `"${sum.text}" isn't what the rows count`;
   const kind = none ? NONE : ALL, own = at ? levelOf(at.f, at.v.by ?? at.v.x ?? "") : undefined;
   const same = (k: Sentence, h: RegExpExecArray) => {
     const r = k.text.slice(h.index), c = count(/^\S+(?: of)?(?: the| my| our| these)? (\w+)/i.exec(r)?.[1]), p = pole(r.split(/[.;]/)[0]!); if (way && p && way !== p) return false;
@@ -436,6 +444,7 @@ function portion(q: Said2, top = false): string | null {
     const a = count(h[1]), b = count(h[2]); if (a === undefined || b === undefined || a > b) continue;
     // "Only two rooms were under the limit" says the same of two of the six.
     const tt = at && tableOf(m, at.v.table), one = tt?.rowName; if (tt && tt.n === b && one && new RegExp(`\\b(?:${h[1]}|${a}) (?:\\w+ )?${one}s?\\b`, "i").test(m.text)) continue;
+    const sum = counted(m, s, at); if (sum) { if (!sum.ok) return `"${sum.text}" isn't what the rows count`; continue; }
     if (!m.said.some((x) => x.of === b && x.value === a) && !m.facts.some((x) => x.of === b && x.value === a)) return `"${h[0]}" isn't in the material`;
     const over = at?.v.by ?? at?.v.x; if (!over || !at) continue;
     const hits = m.facts.filter((x) => x.table === at.v.table && x.kind === "count" && x.of === b && x.value === a && levelOf(x, over)), t = tableOf(m, at.v.table)!, who = colOf(t, over)?.levels ? about(t, over, s) : null;
@@ -454,22 +463,27 @@ function remainder(q: Said2): boolean {
 }
 const TIMES: [RegExp, number][] = [[/\bhalv(?:ed|es|ing)\b|\bby half\b|\bhalf as\b/i, 0.5], [/\bdoubl(?:ed|es|ing)\b|\bdouble\b(?![- ](?:blind|check|glaz|act))|\btwice\b|\btwo times\b/i, 2], [/\btrebl\w+|\btripl\w+|\bthree times\b/i, 3], [/\bfour times\b|\bquadrupl\w+/i, 4], [/\bfive times\b/i, 5], [/\bsix times\b/i, 6], [/\bten times\b/i, 10]];
 function times(q: Said2, vals: Map<string, F | Said>): string | null {
-  const { s, at, m, facts } = q, n = /\b(\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|fifty|hundred) times (?:as |the |more|less|\w+er\b|over\b)/i.exec(s), word = TIMES.find(([re]) => re.test(s)), want = word?.[1] ?? count(n?.[1]) ?? (n ? Number(n[1]) : undefined);
+  const { s, at, m, facts } = q, n = /\b(\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|fifty|hundred) times (?:as |the |more|less|\w+er\b|over\b)/i.exec(s), word = TIMES.find(([re]) => re.test(s)), want = word && /\bby half\b/i.test(s) && moves(s).length > 0 && moves(s).every((x) => x.way > 0) ? 1.5 : word?.[1] ?? count(n?.[1]) ?? (n ? Number(n[1]) : undefined);
   if (want === undefined || /\b(tested|asked|measured|repeated|visited|walked) \w* ?(?:twice|(?:two|three|four|five|six|ten) times)|\btwice (?:over|each)\b/i.test(s)) return null;
   const r = [...runs(s, vals).map((x) => x.to / x.from), ...(at ? [...comparisons(m, at), ...facts.flatMap((f) => (f.parts ? [f] : [])), ...visible(m, at.v).filter((x) => x.parts && (x.parts.includes(at.f) || x === at.f))].map((f) => f.parts![1].value / f.parts![0].value) : []), ...[at?.f, ...facts].filter((f): f is F => f?.kind === "ratio").map((f) => f.value)].filter((x) => Number.isFinite(x) && x > 0);
   const big = (x: number) => Math.max(x, 1 / x), text = (word ? word[0].exec(s)![0] : n![0]).trim(), k = s.indexOf(text), after = s.slice(k + text.length);
   // "Weekend calls half as often as weekday ones": the two named groups are held against each other, the one named first over the other.
-  const over = at && (at.v.by ?? at.v.x), t = at && tableOf(m, at.v.table)!, then = /\bas\s+(?!often|many|much|long|likely|high|big|far|fast)|\bthan\s+/i.exec(after); let first: number | undefined;
+  const over = at && (at.v.by ?? at.v.x), t = at && (over ? grouped(tableOf(m, at.v.table)!, over) : tableOf(m, at.v.table)!), then = /\bas\s+(?!often|many|much|long|likely|high|big|far|fast)|\bthan\s+|^\s*what\s+/i.exec(after); let first: number | undefined;
   if (at && t && over && then && colOf(t, over)?.levels) {
     const a = about(t, over, s.slice(0, k)), b = about(t, over, after.slice(then.index)), of = at.f.parts?.[0] ?? at.f, kind = of.kind === "count" ? "share" : of.kind, rest = (x: { conds: F["conds"] }) => x.conds.filter((c) => c.col !== over).map((c) => `${c.col}${c.op}${c.value}`).join();
     const mid = (l: string | null) => (l === null ? undefined : m.facts.find((x) => x.table === t.id && x.kind === kind && !x.parts && x.cols[0] === of.cols[0] && levelOf(x, over) === l && rest(x) === rest(of))?.value), p = mid(a), o = mid(b); if (a !== b && p && o) first = p / o;
   }
   // One line of readings: the marked one against the reading before it, and against the first.
   if (at && t && at.v.small === "run" && !t.turned && ["value", "min", "max"].includes(at.f.kind)) { const x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]), on = x?.num && y?.num ? Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && Number.isFinite(y.num![i]!)).sort((a, b) => x.num![a]! - x.num![b]!) : [], i = on.findIndex((q) => Math.abs(y!.num![q]! - at.f.value) < 1e-9); if (i > 0) for (const o of [on[i - 1]!, on[0]!]) if (y!.num![o]! > 0 && at.f.value > 0) r.push(at.f.value / y!.num![o]!); }
+  // One line over the years: "doubled" is the last reading over the first.
+  if (at && t && at.v.form === "time" && !at.v.by && !t.turned) { const x = colOf(t, at.v.x), y = colOf(t, at.v.y[0]), on = x?.num && y?.num ? Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && Number.isFinite(y.num![i]!) && Number.isFinite(x.num![i]!)).sort((a, b) => x.num![a]! - x.num![b]!) : []; if (on.length > 1 && x!.num![on[0]!] !== x!.num![on[1]!] && y!.num![on[0]!]! > 0 && y!.num![on.at(-1)!]! > 0) r.push(y!.num![on.at(-1)!]! / y!.num![on[0]!]!); }
   if (first !== undefined && first > 0 && !/\b(?:less|fewer|lower|smaller|shorter|slower|faster|quicker)\b/i.test(after)) { if (first > 1 !== want > 1) return `"${text}", and it is the other way round`; r.push(first); }
   // "Less than half as often", "more than twice": past the number on the side it says, and not far past it.
   const by = s.slice(0, k), more = /\b(?:over|more than|above)\s*$/i.test(by), less = /\b(?:under|less than)\s*$/i.test(by), short2 = /\b(?:nearly|almost|not quite)\s*$/i.test(by), W = big(want), fits = (x: number) => (short2 ? big(x) < W * 1.005 && big(x) >= W * 0.8 : more || less ? (more === want > 1 ? big(x) > W * 0.995 && big(x) <= W * 1.7 : big(x) < W * 1.005 && big(x) >= W * 0.75) : Math.abs(big(x) - W) <= W * 0.12);
-  return r.some(fits) ? null : `"${text}" doesn't match the numbers`;
+  // "About twice" is read more loosely than "twice", and "exactly twice" to the letter.
+  if (/\b(?:exactly|about|around|roughly|approximately|close to|just under|at least)\s*$/i.test(by) ? r.some((x) => timesFit(s, k, want, x)) : r.some(fits)) return null;
+  // The word may be about another column of the table, "while pay nearly tripled".
+  return otherColumn(m, s, at, text, want) ? null : `"${text}" doesn't match the numbers`;
 }
 
 /** "The highest", said of a group or a row that is among the lowest. */
@@ -532,9 +546,20 @@ export function claim(m: Settled, s: string, at: At, facts: F[], saids: Said[]):
   if (at && flat && !(f && unmoved(m, at.v, f)) && !stood(m, at, s)) return "says nothing changed, and the rows differ";
   if (/\b(no (?:effect|impact|influence|bearing)|makes? no difference|made no difference)\b/i.test(s) && !/\bclear\b/i.test(s)) return "no effect found isn't proof of no effect";
   const place = misplaced(m, s, at, facts, saids) ?? afterThat(m, s, at, facts); if (place) return place;
+  const typed = typedRun(s); if (typed) return typed;
+  const cells = typedCells(m, s, at); if (cells && !cells.ok) return `${cells.nums.join(" and ")} aren't that row's numbers`;
+  // "While pay rose by half" is about a column that isn't drawn: it is held against that column, and the rest is read alone.
+  const other = aside(m, s, at); if (other) return "bad" in other ? other.bad : claim(m, other.rest, at, facts, saids);
+  const line = along(m, s, at); if (line && !line.ok) return `"${line.what}" isn't what the readings do`; if (line && !/[,;]|\b(?:and|while|whereas|but|though|although|as)\b/.test(s)) return null;
+  const lone = oneLine(m, s, at); if (lone) return lone === true ? null : lone;
+  const group = among(m, s, at); if (group) return group === true ? null : group;
+  const far = farEnds(m, s, at); if (far) return far === true ? null : far;
   const row = flat ? null : rowClaims(m, s, at, facts); if (typeof row === "string") return row;
+  // "Only the desk fan is over", "four of five went up", "three shops got quieter": counted off the rows.
+  const sum = flat ? null : counted(m, s, at); if (sum && !sum.ok) return `"${sum.text}" isn't what the rows count`;
+  const both = flat ? null : across(m, s, at); if (typeof both === "string") return both;
   const over = per(q, vals) ?? (row ? null : every(q)) ?? portion(q, row === true) ?? times(q, vals) ?? sides(q, vals) ?? paired(q, vals) ?? lonely(q) ?? typical(q) ?? widest(q) ?? peak(q) ?? ruledOut(q) ?? thronged(q) ?? backwards(q, vals) ?? (row ? null : extreme(q)); if (over) return over;
-  if (flat || row) return null;
+  if (flat || row || both || sum) return null;
   if (MOST_OF.test(s) && remainder(q)) return null;
   const way = direction(q, vals); if (typeof way === "string") return way;
   if (way === null && at) { const loose = told(m, s, scale(m, at), vals); if (loose && !portionOf(s)) return loose; }
@@ -577,5 +602,7 @@ function still(m: Settled, v: View, f: F, s: string): string | null {
     ways = one >= 0 ? [way(one)] : [way(-1), ...g.levels.map((_, k) => way(k))];
   } else ways = m.facts.filter((x) => x.table === t.id && x.cols[0] === y.name && (x.kind === "diff" && timed(colOf(t, x.over)) || x.kind === "slope" && ["date", "order"].includes(colOf(t, x.cols[1])?.type ?? "")) && x.unclear === false).map((x) => Math.sign(x.value));
   ways = ways.filter(Boolean); if (!ways.length) return null;
+  // "No clear fall" only rules out a fall. Where everything went up, or nothing clearly moved, it is true.
+  const one = /\bno (?:clear |real |obvious |lasting |sign of (?:a |any )?)*(?:(falls?|drops?|declines?|decreases?|loss(?:es)?)|(rises?|increases?|gains?|growth))\b/i.exec(s); if (one && ways.every((w) => w === (one[1] ? 1 : -1))) return null;
   return `says it didn't change, and it ${ways.every((w) => w > 0) ? "went up" : ways.every((w) => w < 0) ? "went down" : "moved"}: only the gap between the groups is unclear`;
 }

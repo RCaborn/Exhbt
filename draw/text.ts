@@ -150,3 +150,5 @@ export { minus };
 const ODD: Record<string, string> = { leaf: "leaves", loaf: "loaves", shelf: "shelves", half: "halves", knife: "knives", life: "lives", wife: "wives", calf: "calves", wolf: "wolves", man: "men", woman: "women", child: "children", person: "people", foot: "feet", tooth: "teeth", goose: "geese", mouse: "mice", sheep: "sheep", fish: "fish", species: "species", series: "series" };
 /** The plural of a word that doesn't just take an s, or nothing: "leaves", "women", "sheep". */
 export const oddPlural = (w: string): string | undefined => { const last = /[a-z]+$/i.exec(w)?.[0] ?? "", o = ODD[last.toLowerCase()]; return o ? w.slice(0, w.length - last.length) + o : undefined; };
+/** The same thing at two times, so an arrow from one to the other means something. */
+export const twoTimes = (a: string, b: string) => { const T = /\b(?:before|after|first|last|start|end|then|now|earlier|later|old|new|pre|post|week|day|month|year|term|(?:19|20)\d\d|jan\w*|feb\w*|march|april|may|june|july|aug\w*|sept?\w*|oct\w*|nov\w*|dec\w*|spring|summer|autumn|winter)\b/i; return T.test(a) && T.test(b); };

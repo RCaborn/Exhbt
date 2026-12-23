@@ -15,7 +15,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   for (let i = 0; i < g.n; i++) if (X[i] !== null && Y.every((v) => v[i] !== null)) rows.push(i);
   rows.sort((a, b) => X[a]! - X[b]!);
   const xs = rows.map((i) => X[i]!), show = xc.type === "date" ? dateShow(xc.v!) : null, windowed = !!(open ?? r.window) && rows.length >= 400 && s.words;
-  const facts = (r.steps ?? []).map((id) => g.fact(id)).filter((f) => !!f), picked = g.picked(), group = by ? g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1 : null;
+  const facts = (r.steps ?? []).map((id) => g.fact(id)).filter((f) => !!f), picked = g.picked(), group = by ? g.lead(g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1) : null;
   const all = rows.flatMap((i) => Y.map((v) => v[i]!));
   let lo = Math.min(...all), hi = Math.max(...all);
   if (!log && r.guide?.axis !== "x") for (const v of g.lines()) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
@@ -135,7 +135,7 @@ export function calendar(s: Scene, g: Graph) {
   const rows: number[] = [];
   for (let i = 0; i < g.n; i++) if (X[i] !== null && Y[i] !== null) rows.push(i);
   rows.sort((a, b) => X[a]! - X[b]!);
-  const lo = X[rows[0]]!, hi = X[rows[rows.length - 1]]!, picked = g.picked(), group = by ? g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1 : null;
+  const lo = X[rows[0]]!, hi = X[rows[rows.length - 1]]!, picked = g.picked(), group = by ? g.lead(g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1) : null;
   const strong = (i: number) => (picked ? picked[i] : by ? by.v![i] === group : false), mark = g.fact(r.mark);
   // Years line up under each other, from the month the first one starts in.
   const start = day(lo), years = Math.max(1, Math.ceil((hi - lo + 1) / 372)), from = (k: number) => (years === 1 ? lo : Date.UTC(start.getUTCFullYear() + k, start.getUTCMonth(), 1) / 864e5), span = years === 1 ? hi - lo : 366;
