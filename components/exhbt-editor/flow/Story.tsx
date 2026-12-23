@@ -11,6 +11,7 @@ import { useEnv, useRuntime } from "../context";
 import { holdFocus, notePointer } from "../drag/grip";
 import { BlockText, InlineText } from "../fields/InlineText";
 import { IssueNote, issueId, useFieldIssue } from "../fields/issues";
+import { usePhone } from "../phone/usePhone";
 import { useDoc, useStoreInternal } from "../store";
 import { STORY } from "./story-words";
 
@@ -53,11 +54,15 @@ export function useStorySwitch(): boolean {
   return some && (story || was || env.offers?.story === true);
 }
 
-/** "Boxes" or "Story", over the flowchart's top edge, as an aim's switch sits over the aim. */
+/**
+ * "Boxes" or "Story", over the flowchart's top edge, as an aim's switch sits over the aim. A phone's edge has room for
+ * one chip beside the "+", "Add a title" and the section's grip, so there "Story" is on or off.
+ */
 export function StorySwitch() {
   const store = useStoreInternal();
   const { uiApi } = useRuntime();
   const story = useStory();
+  const phone = usePhone();
   const pick = (on: boolean) => {
     if (on === story) return;
     store.patchDoc((d) => {
@@ -73,10 +78,12 @@ export function StorySwitch() {
   };
   return (
     <span className="xe-above xe-story-switch" data-edit-only role="group" aria-label={STORY.how}>
-      <button type="button" className="xe-chip" aria-pressed={!story} onClick={() => pick(false)}>
-        {STORY.boxes}
-      </button>
-      <button type="button" className="xe-chip" aria-pressed={story} onClick={() => pick(true)}>
+      {!phone && (
+        <button type="button" className="xe-chip" aria-pressed={!story} onClick={() => pick(false)}>
+          {STORY.boxes}
+        </button>
+      )}
+      <button type="button" className="xe-chip" aria-pressed={story} onClick={() => pick(phone ? !story : true)}>
         {STORY.story}
       </button>
     </span>

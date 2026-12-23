@@ -378,7 +378,6 @@ export function FlowList({ children }: { children: ReactNode }) {
       tabIndex={-1}
       data-axis={axis}
       data-story={story || undefined}
-      data-switch={offersSwitch || undefined}
       data-turn-drag={turnLine ? "" : undefined}
       data-flow-style={style}
       data-flow-drag={view?.mode}

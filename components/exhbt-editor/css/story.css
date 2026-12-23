@@ -109,18 +109,11 @@
     }
   }
 
-  /* On a phone that corner holds "Add a title", the "+" and the section's grip, so the switch has a row of its own under them. */
+  /* On a phone "Add a title" and the section's grip are at the right of that edge and the "+" is at its left: the one chip sits beside the "+". */
   @media (max-width: 47.99rem) and (pointer: coarse) {
-    .xe-flow[data-switch] {
-      padding-top: 3rem;
-    }
     [data-editor="page"] .xe-frame .xe-flow > .xe-story-switch {
-      top: 0;
       right: auto;
-      bottom: auto;
-      left: 0;
-      gap: 0.75rem;
-      padding: 0.5rem 0;
+      left: 2.75rem;
     }
   }
 

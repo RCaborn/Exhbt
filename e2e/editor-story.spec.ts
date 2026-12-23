@@ -228,6 +228,18 @@ test.describe("On a phone", () => {
       // The step just touched closes at a second tap.
       await opener(page, 4).tap();
       await expect(field(page, "flow.3.said")).toHaveCount(0);
+      // One chip here, on or off, beside the "+".
+      const chip = page.locator(`${READY} .xe-story-switch button`);
+      await expect(chip).toHaveText("Story");
+      await chip.tap();
+      await expect(chip).toHaveAttribute("aria-pressed", "false");
+      expect((await docNow(page)).story).toBeUndefined();
+      await settle(page);
+      expect(await smallPresses(page, `${READY} .xe-story-switch button, ${READY} .xe-frame[data-kind="flow"] .xe-title-add button`), "boxes").toEqual([]);
+      expect(await toolbarClashes(page), "boxes").toEqual([]);
+      expect(await plusClashes(page), "boxes").toEqual([]);
+      await chip.tap();
+      expect(await docNow(page)).toEqual(STORY);
     });
   }
 
@@ -244,6 +256,21 @@ test.describe("On a phone", () => {
     await f.slide(at, { x: at.x, y: to.y + to.height });
     await f.up();
     await expect.poll(() => turns(page)).toEqual(["", "", "The till broke", ""]);
+  });
+});
+
+test.describe("On a tablet", () => {
+  test.use({ ...PIXEL_7, viewport: { width: 810, height: 1080 } });
+  test("the switch, Add a title, the turn's buttons and every + keep clear of one another and of the words", async ({ page }) => {
+    await open(page, "sttablet", STORY);
+    for (const name of ["closed", "open"]) {
+      if (name === "open") for (const n of [1, 2, 3, 4]) await opener(page, n).tap();
+      await settle(page);
+      expect(await smallPresses(page, `${READY} .xe-flow button`), name).toEqual([]);
+      expect(await coveredControls(page), name).toEqual([]);
+      expect(await toolbarClashes(page), name).toEqual([]);
+      expect(await plusClashes(page), name).toEqual([]);
+    }
   });
 });
 

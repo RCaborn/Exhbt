@@ -89,7 +89,7 @@ function StoryAtRest({ turn, said }: { turn?: string; said?: string }) {
  * It takes the doc, unlike the brief's `standInAdapter()`: the item, skills, work and description
  * slots carry ids, not content, so a stand-in with no doc could not draw them.
  */
-export function standInAdapter(doc: ExhbtDoc, base: Omit<PageCtx, "edit">, offersStory = false): EditAdapter {
+export function standInAdapter(doc: ExhbtDoc, base: Omit<PageCtx, "edit">): EditAdapter {
   const items = new Map(pageItems(doc).map((it) => [it.id, it]));
   const sections = new Map(doc.sections.map((s) => [s.id, s]));
   const as = drawnAs(doc);
@@ -141,10 +141,10 @@ export function standInAdapter(doc: ExhbtDoc, base: Omit<PageCtx, "edit">, offer
     },
     list: () => null,
     flow: {
-      // A story's steps run down a line at every width (css/story.css), closed, with the turn where it is. A phone keeps room for the switch over them.
+      // A story's steps run down a line at every width (css/story.css), closed, with the turn where it is.
       list: (o) =>
-        story || (offersStory && o.count > 0) ? (
-          <div className="xe-flow" data-axis={story ? "column" : undefined} data-story={story || undefined} data-switch="true">
+        story ? (
+          <div className="xe-flow" data-axis="column" data-story="true">
             {o.children}
           </div>
         ) : (
@@ -202,7 +202,7 @@ export function standInAdapter(doc: ExhbtDoc, base: Omit<PageCtx, "edit">, offer
 export function StandInPage(props: PageEditorProps) {
   const { initialDoc: doc, theme, imageUrls, owner } = props;
   const dress = projectDressLazy(theme);
-  const edit = standInAdapter(doc, { Sub: "h3", imageUrls, format: formatOf(doc), chart: dress?.chart }, props.offers?.story);
+  const edit = standInAdapter(doc, { Sub: "h3", imageUrls, format: formatOf(doc), chart: dress?.chart });
   const evidenceUrl = doc.evidence?.kind === "link" ? doc.evidence.href : props.fileEvidenceUrl;
   return (
     <>
