@@ -60,9 +60,15 @@ export function stepsOf(names: readonly string[]): number[] | null {
 /** "30 min to 1 hour" starts in minutes. */
 const firstUnit = (t: string) => { const u = /^[^\d]*\d[\d,.]*\s*(seconds?|secs?|s|min(?:ute)?s?|hours?|hrs?|h|days?|weeks?|months?|years?)\b/i.exec(t)?.[1]?.toLowerCase().replace(/s$/, ""); return u ? TIME[u || "s"] : undefined; };
 
-/** The rows in the order they are drawn. Steps of a scale that the source has in order, either way, stay as they are; shuffled, they go from the lowest. */
+const EARLY = /^pre\b|\b(?:before|pre[- ]?test|baseline|at the start)\b/i, LATE = /^post\b|\b(?:after|post[- ]?test|follow[- ]?up|at the end)\b/i;
+/** "Before the offer" is 0 and "After the offer" is 1, when every name says which it is and both are there. */
+export function whenOf(names: readonly string[]): number[] | null {
+  const at = names.map((n) => (EARLY.test(n) === LATE.test(n) ? -1 : LATE.test(n) ? 1 : 0)); return at.includes(-1) || !at.includes(0) || !at.includes(1) ? null : at;
+}
+/** The rows in the order they are drawn. What came before is read before what came after, whichever is larger. Steps of a scale that the source has in order, either way, stay as they are; shuffled, they go from the lowest. */
 export function inOrder(names: readonly string[], rank: (i: number) => number): number[] {
-  const all = names.map((_, i) => i), at = stepsOf(names); if (!at) return all.sort((a, b) => rank(b) - rank(a) || a - b);
+  const all = names.map((_, i) => i), when = whenOf(names); if (when) return names.length === 2 ? [when.indexOf(0), when.indexOf(1)] : all;
+  const at = stepsOf(names); if (!at) return all.sort((a, b) => rank(b) - rank(a) || a - b);
   if (at.every((v, i) => !i || v > at[i - 1]!) || at.every((v, i) => !i || v < at[i - 1]!)) return all;
   return all.sort((a, b) => at[a]! - at[b]!);
 }

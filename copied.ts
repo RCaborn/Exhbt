@@ -50,6 +50,8 @@ export type Doubt = {
   names: { name: string; there: string }[];
   /** Names in words the material hasn't got, with nothing beside their numbers to take instead. */
   unheard: string[];
+  /** Numbers of the source that were given twice, though code finds another name beside them. Only the second look can say whose they are. */
+  twice: { row: string; at?: string; text: string }[];
   /** What the answer calls the numbers or the scale along the bottom, where the source has no name for them. The page points to it when it asks whether the graph is right. */
   ours?: string;
 };
@@ -60,12 +62,15 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const bare = (s: string): string => (headingUnit(s).unit ? squash(s.replace(/\s*(?:\([^()]*\)|[%£€$])\s*$/, "")) || s : s);
 const listed = (names: string[], most = 6): string => { const l = marked(names), a = l.slice(0, l.length > most + 1 ? most : l.length), more = l.length - a.length; return more ? `${a.join(", ")} and ${more} more` : a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : a[0] ?? ""; };
 
-export function copied(raw: unknown, paper: Paper): Read {
-  const misses: Miss[] = [], miss = (id: Miss["id"], what: string) => { if (!misses.some((m) => m.id === id && m.what === what)) misses.push({ id, what }); }, ask: Ask = { numbers: [], names: [], title: [], left: [] }, unsettled: Doubt = { differs: [], names: [], unheard: [] };
+/** Which cell of an answer a number is, as the follow-up names it. */
+export const cellKey = (n: { row: string; at?: string; text: string }): string => `${n.row}|${n.at ?? ""}|${n.text}`;
+/** `twice`: numbers given again after the source was read once more. Each is in the source, and code can't tell whose it is. */
+export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
+  const misses: Miss[] = [], miss = (id: Miss["id"], what: string) => { if (!misses.some((m) => m.id === id && m.what === what)) misses.push({ id, what }); }, ask: Ask = { numbers: [], names: [], title: [], left: [] }, unsettled: Doubt = { differs: [], names: [], unheard: [], twice: [] };
   const done = (plan: Copied | null): Read => {
     // The title is held against the rows as they now stand. With most of them missing, it can't be.
     const fault = plan && !ask.title.length && !ask.left.length && !ask.shape ? (paper.looks ? shapeFault(plan) : titleFault(plan, paper) ?? promised(plan, paper)) : null; if (fault) { ask.words = fault.ask; miss("title", `The title doesn't fit the graph: ${fault.why}.`); }
-    return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words || ask.measure ? { ask } : {}), ...(unsettled.differs.length || unsettled.names.length || unsettled.unheard.length || unsettled.ours ? { doubt: unsettled } : {}) };
+    return { plan, misses, ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words || ask.measure ? { ask } : {}), ...(unsettled.differs.length || unsettled.names.length || unsettled.unheard.length || unsettled.twice.length || unsettled.ours ? { doubt: unsettled } : {}) };
   };
   const a = mend(raw); if (!a) { miss("shape", "The answer can't be read."); ask.shape = "empty"; return done(null); }
   a.bent.forEach((b) => miss("bent", b));
@@ -88,7 +93,8 @@ export function copied(raw: unknown, paper: Paper): Read {
   const own = new Map<Cell, string>(), lossy = (p?: Spot) => LOSSY.test(`${words} ${p ? [...p.heads, ...p.titles, ...T.sheets[p.g]!.place, p.block ?? ""].join(" ") : ""}`) || BRACKETS.test(paper.text);
   const cells = rows.map((name, i) => values[i]!.map((v, j): Cell | null => {
     if (!v) return null; const t = tr[i]![j]!, at = across[j], its = t.own;
-    if (t.is === "swap" || t.is === "nowhere") {
+    const held = t.is === "swap" && !!t.hit && !!twice?.has(cellKey({ row: name, ...(at ? { at } : {}), text: v.text })); if (held) unsettled.twice.push({ row: name, ...(at ? { at } : {}), text: v.text });
+    if ((t.is === "swap" || t.is === "nowhere") && !held) {
       miss(t.is === "swap" ? "swap" : "number", `${called(name, at)}: ${v.text} ${t.is === "swap" ? (t.under ? `stands beside ${t.under}` : "belongs to another name") : "isn't in the source"}${its ? `, and ${its.w[0]!.text} is there` : ""}.`);
       ask.numbers.push({ row: name, ...(at ? { at } : {}), text: v.text, ...(t.is === "swap" ? { moved: true, ...(t.under ? { under: t.under } : {}) } : {}), i, j }); return its ? cellIn(its.w[0]!, its, placeOf(T, its)) : null;
     }
@@ -249,6 +255,8 @@ function distinct(names: string[], T: Tracer): string[] {
   });
 }
 /** The limit, when the source gives it: in the unit of the numbers, on the scale it belongs to. */
+/** "Highest possible score", "full marks": as far as the numbers can go. */
+const TOP_NAME = /\b(?:(?:highest|maximum|max|top|best|most|lowest|minimum) (?:possible|available)|full marks|(?:maximum|max|top|highest) (?:score|marks?|points?|rating)|end of (?:the )?scale)\b/i;
 /** What a level others are judged by is called. */
 const LINE_NAME = /\b(?:limits?|targets?|ceilings?|floors?|thresholds?|cut-?offs?|guidelines?|minimum|maximum|min|max|pass mark|standards?|goals?|aims?|briefs?|specs?|specifications?|budgets?|benchmarks?|requirements?|recommend\w*|required|allowed|averages?|means?|medians?|typical|normal|usual|expected|accepted|rated|declared|label\w*|design|book|published|textbook|national|legal|safe|safety|trigger|baseline|chance|random|guess\w*)\b/i;
 function limitIn(a: Answer, paper: Paper, m: { unit?: string; tail?: string }, along: { unit?: string; tail?: string } | null, kind: Shaped["kind"], cells: (Cell | null)[][], miss: (id: Miss["id"], what: string) => void): Copied["limit"] {
@@ -261,6 +269,7 @@ function limitIn(a: Answer, paper: Paper, m: { unit?: string; tail?: string }, a
   let on = a.limit.on || "values"; if (kind !== "lines" && kind !== "cloud") on = "values"; else if (!a.limit.on) on = fits(along?.unit) && !fits(m.unit) || w.v < lo - span * 1.2 || w.v > hi + span * 1.2 ? "across" : "values";
   const unit = on === "across" ? along?.unit : m.unit; if (fits(unit) === false) { miss("limit", `The limit ${w.text} ${w.unit} isn't in the unit of the ${on === "across" ? "scale along the bottom" : "numbers"}.`); return undefined; }
   const bad = limitThere(w, a.limit.name, on === "across" ? a.acrossName : a.measure, unit ?? (on === "across" ? along?.tail : m.tail), paper); const loose = bad === UNCALLED && !!paper.looks && !!a.limit.name; if (bad && !loose) { miss("limit", `The limit ${w.text} isn't drawn: ${bad}.`); return undefined; }
+  if (on === "values" && (new RegExp(`\\b(?:out of|of|/)\\s*${String(w.v).replace(".", "\\.")}(?![\\d.]*\\d)`, "i").test(`${a.measure} ${m.tail ?? ""}`) || TOP_NAME.test(a.limit.name))) { miss("limit", `The limit ${w.text} isn't drawn: it is the end of the scale.`); return undefined; }
   // One of the numbers drawn is that number, and no line to judge the others by, unless its name says it is one.
   if (on === "values" && l.some((v) => Math.abs(v - w.v) < 1e-9) && !LINE_NAME.test(a.limit.name)) { miss("limit", `The limit ${w.text} isn't drawn: it is one of the numbers on the graph.`); return undefined; }
   const k = w.unit && unit ? unitFactor(w.unit, unit) ?? 1 : 1, name = squash(a.limit.name); return { v: k === 1 ? w.v : Math.round(w.v * k * 1e6) / 1e6, text: k === 1 ? w.text : `${w.text} ${w.unit}`, name: name.length <= 40 ? name : name.slice(0, 41).replace(/[\s,]+\S*$/, ""), on, ...(loose ? { loose } : {}) };

@@ -184,7 +184,9 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     s.h = Math.max(s.h, end + 2);
     for (const t of loose) under(s, t); if (!said) { if (saidTwice(g)) s.asides.push(words); else under(s, fronted(noteAt && many ? lineOf(noteAt.i).name : "", printed1)); }
     if (across === null && r.guide?.axis === "x" && g.limit()) under(s, g.limit());
-    for (const t of gaps(every, steps, lab, y0.unit, title)) s.said.push(t);
+    const lost = gaps(every, steps, lab, y0.unit, title);
+    // One line says what is missing, and the write-up says why.
+    for (const t of lost) s.said.push(r.gap && lost.length === 1 ? `${t}: ${r.gap.charAt(0).toLowerCase()}${r.gap.slice(1)}` : t);
     hits(); return true;
   };
   // The note stands with its point's own number where a little more room over or under the line lets it.

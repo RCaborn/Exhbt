@@ -23,9 +23,9 @@ export { recounted } from "./recount";
  * Without the paper, a number in the words that isn't drawn can't be looked up, and is taken as made up.
  */
 export function plain(p: Copied, paper?: Paper, look?: Looked | null): Checked {
-  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others, look?.title), own = head.title === null, tried = noted(p, slots, others, paper, look?.note), note = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss } : tried, tested = testedLine(p, slots, paper, look?.tested), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
+  const g = laid(p), { recipe, data } = g, others = paper ? othersOf(p, paper) : [], slots = new Slots(p, g, paper), head = titled(p, slots, paper, others, look?.title), own = head.title === null, tried = noted(p, slots, others, paper, look?.note), note: typeof tried = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss, gap: tried.gap } : tried, tested = testedLine(p, slots, paper, look?.tested), said = [...p.leftOut, ...gaps(p, paper?.text), ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []), ...reading(p)];
   const misses = [...head.notes, ...(own && head.fault ? [`title: ${head.fault.why}`] : []), ...[note.miss, tested.miss].filter((m): m is string => !!m)], /* Which rows the finding is about is known, whatever became of the title. */ strong = strongOf(p, head.title ?? "");
-  recipe.title = head.title ?? ownTitle(p, paper); if (note.text) recipe.note = note.text; if (tested.text) recipe.tested = tested.text;
+  recipe.title = head.title ?? ownTitle(p, paper); if (note.text) recipe.note = note.text; if (note.gap) recipe.gap = note.gap; if (tested.text) recipe.tested = tested.text;
   const at = note.text ? spotOf(p) : null; if (at) recipe.noteOn = g.where(at, true);
   if (strong.length > 1) recipe.strongs = strong; else if (strong.length) recipe.strong = strong[0]!; else if (p.rows.length > 1) recipe.strong = "";
   // The one row the finding is about has its number picked out; on a line, at the point the note or the title speaks of.
@@ -46,7 +46,10 @@ function strongOf(p: Copied, title: string): string[] {
 function namedIn(p: Copied, text: string): string[] {
   const f = fieldOf(p); if (!f) return []; const plain1 = (s: string) => wordsOf(s).filter((w) => !w.small).map((w) => (w.n !== undefined ? String(w.n) : w.w.replace(/(?<=[a-z]{3})(?:'?s)$/, ""))), out = new Set<number>();
   for (const e of masked(f, text).ents) {
-    if (e.of !== "row" || e.ks.length > 2) continue; const t = plain1(text.slice(e.at, e.end)), before = wordsOf(text.slice(0, e.at)).at(-1), loose = !!before && !before.small && /[A-Za-z]\s+$/.test(text.slice(0, e.at));
+    if (e.of !== "row" || e.ks.length > 2) continue;
+    // "Answering in six lessons" counts the lessons. It isn't the row called "6 or more answers".
+    const next = /^\s+[A-Za-z]/.test(text.slice(e.end)) ? wordsOf(text.slice(e.end))[0] : undefined, whole = plain1(text.slice(e.at, e.end)), counts = !!next && !next.small && next.n === undefined && /^\d/.test(whole.at(-1) ?? "") && e.ks.every((k) => !wordsOf(p.rows[k]!.name).some((w) => w.w === next.w));
+    const t = counts ? whole.slice(0, -1) : whole, before = wordsOf(text.slice(0, e.at)).at(-1), loose = !!before && !before.small && /[A-Za-z]\s+$/.test(text.slice(0, e.at));
     for (const k of e.ks) { const n = plain1(p.rows[k]!.name), both = n.filter((w) => t.includes(w)); if (both.length > 1 || both.length && (both.includes(n[0]!) || n.length === 1 || !loose)) out.add(k); }
   }
   return [...out].map((k) => p.rows[k]!.name);

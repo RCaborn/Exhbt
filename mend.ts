@@ -61,6 +61,14 @@ function objectIn(raw: unknown): Record<string, unknown> | null {
   const keys = Object.keys(v); if (keys.length === 1 && isMap(v[keys[0]!])) v = v[keys[0]!]; return v as Record<string, unknown>;
 }
 
+/**
+ * "Significant" is the word for a test of chance, and a reader hears "big". On a graph it is "clear": "no clear difference",
+ * "did not clearly change". Significant figures stay what they are.
+ */
+export const plainly = (s: string): string => {
+  const as = (m: string, w: string) => (/^[A-Z]/.test(m) ? w.charAt(0).toUpperCase() + w.slice(1) : w);
+  return s.replace(/\b(?:statistically )?significantly\b/gi, (m) => as(m, "clearly")).replace(/\b(?:statistically )?significant(?= (?:[a-z]+ ){0,2}(?:differences?|changes?|effects?|gaps?|rises?|falls?|increases?|decreases?|drops?|links?|relationships?|improvements?|reductions?|associations?)\b)/gi, (m) => as(m, "clear"));
+};
 export function mend(raw: unknown): Answer | null {
   const o = objectIn(raw); if (!o) return null; const bent: string[] = [], note = (s: string) => { if (!bent.includes(s)) bent.push(s); };
   const across = list(o.across).map(nameIn).filter((s, i, all) => s || all.length === 2), kind0 = kindIn(o.kind), given = o.rows;
@@ -77,8 +85,8 @@ export function mend(raw: unknown): Answer | null {
   if (kind !== "none" && !rows.length && !file) note("rows were empty");
   return {
     kind, finding: some(o.finding), measure: some(o.measure), across, acrossName: some(o.acrossName), rows, rowIs: some(o.rowIs), rowsAre: some(o.rowsAre), strong: list(o.strong).map(nameIn).filter((s) => s && !NOTHING.test(s)),
-    limit: { value: some(lim.value), name: some(lim.name), on: on === "across" || on === "x" ? "across" : on ? "values" : "" }, title: some(o.title).replace(/\s*\.$/, ""),
-    note: { text: some(n.text).replace(/\s*\.$/, ""), on: some(n.on), at: some(n.at) }, tested: some(o.tested).replace(/\s*\.$/, ""), file: rows.length ? null : file, bent,
+    limit: { value: some(lim.value), name: some(lim.name), on: on === "across" || on === "x" ? "across" : on ? "values" : "" }, title: plainly(some(o.title)).replace(/\s*\.$/, ""),
+    note: { text: plainly(some(n.text)).replace(/\s*\.$/, ""), on: some(n.on), at: some(n.at) }, tested: plainly(some(o.tested)).replace(/\s*\.$/, ""), file: rows.length ? null : file, bent,
   };
 }
 /** The picture a list of rows makes, when the answer names none that is known. */

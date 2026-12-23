@@ -219,7 +219,7 @@ function along(a: Ask): Built | null {
   const where = names.map((_, k) => `${between(X, r.x, at.filter((i) => of.get(i) === k))}${out ? ` and ${T} != ${out}` : ""}`), stage = groupsOf(T, out ? [...names, out] : names, at.map((i) => of.get(i) ?? names.length), { ordered: true, made: "the write-up's own stretches", spans: { on: X, where: out ? [...where, `${T} = ${out}`] : where } });
   return { t: tableOf(S, at.length, [alongOf(X, r.x, at), numbers(a.Y, v, a.unit, places(v, dpOf(a.c) + (rate ? 1 : 0))), stage], a.row), v: view("time", [a.Y], { x: X, stage: T }), steps: told.map((_, k) => k),
     facts: told.map((q) => ({ i: q.i, j: q.j, kind, cols: [a.Y, T], conds: [{ col: T, op: "=", value: names[mine.indexOf(q)]! }], n: q.rows.length, ...(rate ? { own: true as const } : {}) })),
-    ...(rest.size ? { aside: { conds: [{ col: T, op: "=", value: out }], text: `${many(a.row)} left out of "${a.c.rows[lead]!.name}"`, n: rest.size } } : {}), ...(rate ? { notes: [`Each level line is all the ${low(heading(S, p!))} in that part over all its ${low(heading(S, w!))}.`] } : {}) };
+    ...(rest.size ? { aside: { conds: [{ col: T, op: "=", value: out }], text: `${many(a.row)} left out${kind === "mean" ? " of the average" : ""}`, n: rest.size } } : {}), ...(rate ? { notes: [`Each level line is all the ${low(heading(S, p!))} in that part over all its ${low(heading(S, w!))}.`] } : {}) };
 }
 
 /** Every reading by group, each group's average a tick with its number. */

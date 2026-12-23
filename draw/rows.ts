@@ -1,7 +1,7 @@
 import type { Fact } from "../recipe";
 import { BIG, cap, EDGE, ends, fitRows, flag, GAP, keyed, level, lighter, listed, missing, noteWords, R, rowsOf, short, topRow, under, upright, type Pt } from "./kit";
 import { r1 } from "./marks";
-import { inOrder } from "./order";
+import { inOrder, whenOf } from "./order";
 import { footAxis, tickSize } from "./plane";
 import { endTicks, mean, ownEnds, scale, type Scale } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade } from "./scene";
@@ -114,6 +114,8 @@ export function names(s: Scene, g: Graph) {
   const hot = new Set(told ? rows.filter((i) => told.includes(by.v![i]!)) : two.length === 2 ? two : one >= 0 ? [one] : picked ? rows.filter((i) => picked[i]) : []), main = told ? (hot.has(one) ? one : hot.size === 1 ? [...hot][0]! : -1) : two.length === 2 ? two[1]! : one, large = new Set(told ? hot : main >= 0 ? [main] : []); for (const i of [...hot]) if (V[i] !== null && !g.names(called(i), rows.map(called))) for (const k of rows) if (!hot.has(k) && V[k] === V[i]) { hot.add(k); if (large.has(i)) large.add(k); }
   // "Falls fell from 9.2 to 5.5" and nobody is picked out: the rows whose numbers the title gives are the ones to find.
   if (!hot.size) { const t = g.words(r.title), given = rows.filter((i) => V[i] !== null && /\d.*\d/.test(g.print(yn, i, true)) && saysNumber(t, raw[i]!, g.print(yn, i, true))); if (given.length && given.length < 4 && (given.length < rows.length || rows.length < 3)) for (const i of given) { hot.add(i); large.add(i); } }
+  // Before and after, and nothing else picked out: what came after is the finding, as it is where the two share a row.
+  if (!hot.size && rows.length === 2 && V[rows[1]!] !== null && whenOf(rows.map(called))) { hot.add(rows[1]!); large.add(rows[1]!); }
   // "The heavier clipboard did not make the issue seem more important": 5.09 no larger than 4.97.
   if (rows.length === 2 && rows.every((i) => V[i] !== null) && SAME.test(g.words(r.title))) for (const i of rows) { hot.add(i); large.add(i); }
   const mids = r.facts.filter((q) => ["mean", "median"].includes(q.kind) && !q.where && q.cols[0] === yn && q.id === r.mark), limits = g.lines().map((v) => (sign < 0 ? Math.abs(v) : v)), axis = unsigned(g.title(yn), c.unit), bare = lettered(c.unit) && !!axis;
@@ -170,7 +172,7 @@ export function pair(s: Scene, g: Graph) {
     // The same number twice is printed once, and both dots are there to be seen.
     if (dots.length === 2 && a === b) { dots[0]!.v = dots[1]!.v; dots[0]!.label = { ...dots[0]!.label, text: "" }; }
     return { name, strong, dots, ...(i === on && noteAt !== null && words ? { note: { text: lighter(words, g.print(noteAt === A[i] && spot?.col === an ? an : B[i] === null ? an : bn, i, true)), v: noteAt } } : {}) };
-  }), { axis, key: [["soft", wa], ["strong", wb]], ...(once ? { tail: s.m(`${wa}${wb}Both in ${u}`, s.tag, "b") + 90 < s.w ? `Both in ${u}` : u } : {}), limits, limit: limits.length ? g.limit() : "", loose: LEVEL.test(g.words(r.title)) ? 1 : 0.3, ...(own ? { span: own, reach: 4 } : {}) });
+  }), { axis, key: [["soft", wa], ["strong", wb]], ...(once ? { tail: s.m(`${wa}${wb}Both in ${u}`, s.tag, "b") + 90 < s.w ? `Both in ${u}` : u } : {}), limits, limit: limits.length ? g.limit() : "", loose: (both.length < 4 ? LEVEL : SAME).test(g.words(r.title)) ? 1 : 0.3, ...(own ? { span: own, reach: 4 } : {}) });
 
   const { x, mid } = F, rad = R(s) * 0.94, P = list.flatMap((i, k) => { const a = av(i), b = bv(i); return a === null && b === null ? [] : [{ i, a: a === null ? null : ([x(a), mid[k]!] as Pt), b: b === null ? null : ([x(b), mid[k]!] as Pt) }]; }); cutSaid(s, F);
   for (const [col, V, W, name] of [[an, A, B, wa], [bn, B, A, wb]] as const) { const gone = rows.filter((i) => V[i] === null && W[i] !== null); void col; if (gone.length && s.words) s.said.push(`No ${name} ${missing(u, axis)} for ${listed(gone.map(called))}`); }

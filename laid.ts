@@ -86,9 +86,11 @@ export function lengthSaid(p: Copied, text: string): string {
   return u.flatMap((w, k) => (part[k] ? [`${part[k]}\u00a0${w}`] : [])).join("\u00a0") || `0\u00a0${u.at(-1)}`;
 }
 const MORE = /\b(?:more|most|greater|greatest|higher|highest|larger|largest|bigger|biggest|stronger|strongest|further|hotter|hottest)\b|\b(?:gave|giving|gives|given) (?:out|off)\b|\breleased?\b|\b(?:rose|risen|ris(?:es?|ing)|gr[eo]w(?:s|n|ing)?|increas\w*|climb\w*|w(?:ent|as) up)\b/i, LESS = /\b(?:less|least|lower|lowest|smaller|smallest|fewer|fewest|weaker|fell|fall|falls|falling|drop\w*|shrank|cold\w*|cool\w*|froze|frozen|nearer|closer)\b/i;
+/** Where below nothing is truly lower, or poorer: degrees, depths and money. */
+const BELOW = /\b(?:temperature|temp|depth|height|elevation|altitude|profit|loss|balance|total|net|money|cash|cost|takings|change|difference|score)\b|\u00b0|[\u00a3$\u20ac]/i, first = (r: RegExp, t: string): number => { const k = t.search(r); return k < 0 ? Infinity : k; };
 /** Every number is below nothing, and the title says there was more of it further down: \u22121,511 kJ/mol is more heat given out than \u2212399. Its scale has the biggest minus at the top, so that more goes up as the title says. */
 export function moreBelow(p: Copied): boolean {
-  if (p.kind !== "lines" || p.across.length < 3 || !MORE.test(p.title) || LESS.test(p.title) || !p.rows.every((r) => r.cells.every((c) => !c || c.v < 0))) return false;
+  if (p.kind !== "lines" || p.across.length < 3 || !(first(MORE, p.title) < first(LESS, p.title)) || BELOW.test(`${p.measure} ${p.unit ?? p.tail ?? ""}`) || !p.rows.every((r) => r.cells.every((c) => !c || c.v < 0))) return false;
   const led = p.rows.filter((r) => p.strong.includes(r.name)); return (led.length ? led : p.rows).every((r) => { const v = r.cells.flatMap((c) => (c ? [c.v] : [])); return v.length > 1 && v.at(-1)! < v[0]!; });
 }
 export function laid(p: Copied): Laid {

@@ -3,6 +3,7 @@ import { graphOf, lookAt, planOf } from "../graph5";
 import { countWords, figure } from "../draw/figure";
 import { clump } from "../draw/marks";
 import { fewer } from "../draw/text";
+import { plainly } from "../mend";
 
 let ok = 0, bad = 0; const is = (what: string, good: boolean, got?: unknown) => { if (good) ok++; else { bad++; console.log(`FAIL ${what}${got === undefined ? "" : `: ${JSON.stringify(got)}`}`); } };
 const file = (name: string, s: string) => ({ name, bytes: new TextEncoder().encode(s) });
@@ -89,5 +90,54 @@ async function dots(measure: string, rows: [string, string[]][], more: Record<st
 /* ---------------- a note that says what stands beside it is said once ---------------- */
 {
   const g = await dots("Mean weight, g", [["Head one", ["605.2"]], ["Head three", ["587.2"]]], { strong: ["Head three"], title: "Head three filled its pots too lightly", note: { text: "Down to 587.2 g by the end", on: "Head three", at: "" } }); is("no second 587.2", (html(g).match(/<text[^>]*>[^<]*587\.2/g) ?? []).length === 1, texts(g).map((q) => q.says));
+}
+/* ---------------- "slightly" over many pairs keeps the scale that shows each change; "no difference" doesn't ---------------- */
+async function pairs(measure: string, across: [string, string], rows: [string, [string, string]][], more: Record<string, unknown> & { title: string }, prose = "") {
+  const { paper } = await planOf([file("r.md", `${table(["Name", ...across], rows.map(([n, v]) => [n, ...v]))}\n\n${prose || more.title}`)]);
+  return looked(paper, { ...base, kind: "pairs", measure, across, rows: rows.map(([name, values]) => ({ name, values })), ...more });
+}
+{
+  const six: [string, [string, string]][] = [["Ann", ["3.25", "3.13"]], ["Bo", ["3.21", "3.11"]], ["Cy", ["3.14", "3.07"]], ["Di", ["3.18", "3.14"]], ["Ed", ["3.13", "3.09"]], ["Flo", ["3.24", "3.25"]]], cut = (g: G | undefined) => /The scale starts above zero/.test(words(g));
+  is("many pairs that changed slightly are drawn close up", cut(await pairs("Sprint time, s", ["Before", "After"], six, { title: "The sprint got slightly quicker after training" }))); is("and those that didn't change are not", !cut(await pairs("Sprint time, s", ["Before", "After"], six, { title: "Training made no difference to the sprint" })));
+  is("nor are two that changed slightly", !cut(await pairs("Sprint time, s", ["Before", "After"], six.slice(0, 2), { title: "The sprint got slightly quicker after training" })));
+}
+/* ---------------- which way is up is what the title says first, and a thermometer is never turned over ---------------- */
+{
+  const across = ["1", "2", "3", "4"], rows: [string, string[]][] = [["Mine", ["\u2212412", "\u2212739", "\u22121,021", "\u22121,279"]], ["Book", ["\u2212726", "\u22121,367", "\u22122,021", "\u22122,676"]]], up = (g: G | undefined) => /biggest minus at the top/.test(words(g));
+  is("more heat, though less than the book, goes up", up(await lines("Carbon atoms", across, rows, { measure: "Heat of burning, kJ/mol", title: "Longer alcohols gave out more heat, though less than the book" })));
+  is("less heat, though more than the book, goes down", !up(await lines("Carbon atoms", across, rows, { measure: "Heat of burning, kJ/mol", title: "Longer alcohols lost less to the can, though more than the book" })));
+  is("colder is down, whatever there is more of", !up(await lines("Hour", across, rows, { measure: "Temperature, \u00b0C", title: "More insulation could not stop the cold" })));
+  is("a bigger loss is down", !up(await lines("Week", across, rows, { measure: "Running loss, \u00a3", title: "The stall lost more each week" })));
+}
+/* ---------------- the top of a mark scheme is the end of the scale and no limit ---------------- */
+{
+  const rows: [string, string[]][] = [["Desk", ["12.5"]], ["Other room", ["26.8"]]], at = async (measure: string, name: string) => says(await dots(measure, rows, { title: "The phone made no difference", limit: { value: "30", name, on: "values" } }, `The phone made no difference. ${name} 30.`)).some((q) => q.toLowerCase().startsWith(name.toLowerCase()));
+  is("the highest possible score is no line", !(await at("Memory score, out of 30", "Highest possible score"))); is("nor by any other name, where the scale ends there", !(await at("Memory score, out of 30", "Score ceiling"))); is("a real limit still is", await at("Speed, mph", "Speed limit"));
+}
+/* ---------------- "significant" is a word for tests; a reader is told "clear" ---------------- */
+{
+  is("a change is clear", plainly("Holding a clipboard did not significantly change ratings") === "Holding a clipboard did not clearly change ratings", plainly("Holding a clipboard did not significantly change ratings"));
+  is("so is a difference", plainly("No statistically significant difference between groups") === "No clear difference between groups"); is("with a word between", plainly("A significant mean difference") === "A clear mean difference"); is("with its capital", plainly("Significant fall in noise") === "Clear fall in noise");
+  is("significant figures stay", plainly("Read to three significant figures") === "Read to three significant figures"); is("and so does a significant building", plainly("The most significant building in town") === "The most significant building in town");
+}
+/* ---------------- why a reading is missing stands beside the words that say it is ---------------- */
+{
+  const g = async (text: string, at: string) => words(await lines("Count", ["Sept", "Oct", "Nov", "Dec"], [["Mothers", ["54", "19", "", "6"]], ["Children", ["231", "221", "158", "112"]]], { measure: "Evacuees billeted", title: "Mothers left first", note: { text, on: "Mothers", at } }, "Mothers left first. In November the page was torn."));
+  is("the reason ends the line", /No figure for Mothers in November: page torn, unreadable\./.test(await g("Page torn, unreadable", "Nov")), await g("Page torn, unreadable", "Nov")); is("a reason with a number of its own is left out", !/page 41/.test(await g("page 41 torn", "Nov"))); is("a note on a reading that is there stands by it", !/: most had gone home/.test(await g("Most had gone home", "Dec")) && /Most had gone home/.test(await g("Most had gone home", "Dec")));
+}
+/* ---------------- before is read before after, and "six lessons" is no row ---------------- */
+{
+  const g = await dots("Mean basket, \u00a3", [["Before the offer", ["29.28"]], ["After the offer", ["31.67"]]], { title: "The offer lifted baskets" }), t = says(g), big = texts(g).find((q) => /31\.67/.test(q.says))?.is, small = texts(g).find((q) => /29\.28/.test(q.says))?.is;
+  is("before stands above after", t.indexOf("Before the offer") >= 0 && t.indexOf("Before the offer") < t.indexOf("After the offer"), t); is("and after is picked out", !!big && big !== small, [big, small]);
+  const o = says(await dots("Eggs, a day", [["Barn one", ["5.5"]], ["Barn two", ["9.2"]], ["Barn three", ["7.1"]]], { title: "Barn two laid most" })); is("other rows still go from the most", o.indexOf("Barn two") < o.indexOf("Barn three") && o.indexOf("Barn three") < o.indexOf("Barn one"), o);
+  const six = await pairs("Pupils", ["Hands up", "Name sticks"], [["No answers", ["11", "1"]], ["1 or 2 answers", ["7", "9"]], ["3 to 5 answers", ["4", "14"]], ["6 or more answers", ["6", "4"]]], { strong: ["No answers"], title: "Name sticks got the quiet pupils answering in six lessons" }), bold = [...new Set([...html(six).matchAll(/<text[^>]*class="[^"]*\bgx-(?:tb|tf|b)\b[^"]*"[^>]*>(.*?)<\/text>/gs)].map((m) => m[1]!.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim()))];
+  is("a count of lessons picks out no row", six?.recipe.strong === "No answers" && !six.recipe.strongs, [six?.recipe.strong, six?.recipe.strongs, bold]);
+}
+/* ---------------- a number given twice stands when the look finds it, and not otherwise ---------------- */
+{
+  // The write-up says both numbers in one sentence, and another sentence has another price beside the word "before".
+  const { paper } = await planOf([file("r.md", ["The number of orders hardly moved, 197 against 206, so I don't think the offer brought in many new people.", "The average basket went from \u00a329.28 to \u00a331.67. That is \u00a32.39 more, or about 8%.", "And 137 orders got free delivery that would have been charged at \u00a33.95 before."].join("\n"))]); paper.looks = true;
+  const a = { ...base, kind: "pairs", measure: "Average basket, \u00a3, excluding delivery", across: ["Before the offer", "After the offer"], rows: [{ name: "Average basket", values: ["29.28", "31.67"] }], title: "Baskets grew once delivery was free" }, ask = lookAt(paper, a, a), say = (word: string) => ({ lines: ask!.lines.map((l, i) => ({ line: i + 1, check: "", answer: l.part === "cell" ? word : "true", wrong: "", better: "" })) });
+  const held = !!ask?.lines.some((l) => l.part === "cell"); if (held) { is("a number the look finds is drawn", /29\.28/.test(words(graphOf(paper.m, paper, a, a, say("true")).plain))); for (const w of ["false", "unsure"]) is(`one it finds ${w} is not`, !/Before the offer/.test(words(graphOf(paper.m, paper, a, a, say(w)).plain))); is("nor one nobody has read", !/Before the offer/.test(words(graphOf(paper.m, paper, a, a).plain))); is("nor one given once", !/Before the offer/.test(words(graphOf(paper.m, paper, a, undefined, say("true")).plain))); } else is("the number was refused to begin with", false, ask?.lines);
 }
 console.log(`round5-judged: ${ok} passed, ${bad} failed`); if (bad) process.exit(1);
