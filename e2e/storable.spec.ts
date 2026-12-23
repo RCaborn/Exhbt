@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { storable, storableFetch } from "../lib/storable";
 
@@ -30,4 +31,12 @@ test("only a body of text is read: a file goes as it is", async () => {
   } finally {
     globalThis.fetch = real;
   }
+});
+
+test("the app's own database client sends every write that way, and a job link's change leaves alone what it doesn't name", () => {
+  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "https://db.invalid", SUPABASE_SERVICE_ROLE_KEY: "not-a-key" };
+  const out = execFileSync("node", ["--conditions=react-server", "--import", "tsx", "e2e/fixtures/store-bodies.mts"], { encoding: "utf8", env, timeout: 60_000 });
+  const [profile, link] = JSON.parse(out) as Record<string, unknown>[];
+  expect(profile).toEqual({ headline: "Clinic data ", about: { lines: ["ab"] } });
+  expect(link).toMatchObject({ status: "off", intro: "The intro they have" });
 });

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Route } from "@playwright/test";
 import { backToBuild } from "../lib/start-types";
+import { startBlank } from "./add-exhbt";
 import { uniqueEmail } from "./helpers";
 import { answers, answersWith, axe, connection, fits, go, heading, kept, LAPTOP, open, openOn, PHONE, problem, put, ready, SIZES, switchOn, uniqueLink, wall } from "./start";
 
@@ -271,6 +272,27 @@ test.describe("coming back", () => {
     await expect.poll(async () => (await kept(page))?.state.build.saved).toBe(true);
     expect((await theirs(page)).username).toBe(had);
     await expect(page.getByText(chose)).toHaveCount(0);
+  });
+
+  test("somebody who has a project already is saved once, and every later visit goes straight to their exhbt", async ({ page }) => {
+    const to = uniqueEmail("start-has");
+    await page.goto(`/auth/dev?email=${encodeURIComponent(to)}&next=/account`);
+    await startBlank(page);
+    await page.waitForURL(/\/exhbts\/[^/]+\/edit/, { timeout: 60_000 });
+    await page.goto("/account");
+    await page.context().clearCookies();
+    await switchOn(page.context());
+    await openOn(page, answersWith(uniqueLink("has")));
+    await send(page, to);
+    await devLink(page).click();
+    await expect(page).toHaveURL(/\/portfolio/, { timeout: 60_000 });
+    // The copy says the build has ended. Left in the middle of it, each visit for a week would save the same answers again.
+    expect((await kept(page))?.state).toMatchObject({ step: "done", build: { saved: true, finished: true } });
+    const sent: string[] = [];
+    page.on("request", (r) => r.method() !== "GET" && /^\/(api\/)?build/.test(new URL(r.url()).pathname) && sent.push(r.url()));
+    await page.goto("/build");
+    await expect(page).toHaveURL(/\/portfolio/, { timeout: 60_000 });
+    expect(sent).toEqual([]);
   });
 
   test("signed out while it builds: the account again, and it carries on where it was", async ({ page }) => {

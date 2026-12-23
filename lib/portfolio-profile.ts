@@ -56,7 +56,8 @@ export const ProfileDraftSchema = z.object({
     .string()
     .transform(oneLine)
     .refine((s) => countWords(s) <= L.headlineWords, `Keep the headline to ${L.headlineWords} words or fewer.`)
-    .refine((s) => s.length <= L.headlineChars, `Keep the headline to ${L.headlineChars} characters or fewer.`),
+    // Counted as the database counts them: a bold letter pasted from LinkedIn, or an emoji, is one.
+    .refine((s) => [...s].length <= L.headlineChars, `Keep the headline to ${L.headlineChars} characters or fewer.`),
   bio: z
     .string()
     .transform(paragraphs)

@@ -62,7 +62,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <p className="hint">
         <Link href="/login/reset" className="link">Forgot your password?</Link>
         {" · "}
-        <Link href={`/login/link?next=${encodeURIComponent(next)}`} className="link">Email me a link</Link>
+        <Link href={emailLinkHref(next, null, confirm === "1")} className="link">Email me a link</Link>
       </p>
       <p className="hint">
         New here?{" "}

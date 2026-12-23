@@ -170,9 +170,11 @@ export function usePortfolioUi<T>(select?: (u: PortfolioUi) => T): T | Portfolio
   return useAtom(useRuntime().ui, select as (u: PortfolioUi) => T | PortfolioUi);
 }
 
-/** The save's state, for the status line. */
-export function usePortfolioSave(): SaveView {
-  return useAtom(useRuntime().save);
+/** The save's state, for the status line. With `select`, one slice of it: re-renders only when the selected value changes. */
+export function usePortfolioSave(): SaveView;
+export function usePortfolioSave<T>(select: (s: SaveView) => T): T;
+export function usePortfolioSave<T>(select?: (s: SaveView) => T): T | SaveView {
+  return useAtom(useRuntime().save, select as (s: SaveView) => T | SaveView);
 }
 
 /**
