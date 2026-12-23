@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { getCurrentUser } from "@/lib/auth";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { FILE_NAME_MAX } from "@/lib/file-types";
 import { UPLOAD_KINDS, createUpload } from "@/lib/uploads";
 
 /**
@@ -11,7 +12,7 @@ import { UPLOAD_KINDS, createUpload } from "@/lib/uploads";
  */
 
 const Body = z.object({
-  name: z.string().min(1).max(200),
+  name: z.string().min(1).max(FILE_NAME_MAX),
   mime: z.string().max(200).default(""),
   bytes: z.number().int().positive(),
   kind: z.enum(UPLOAD_KINDS).default("source"),

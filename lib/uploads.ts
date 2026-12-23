@@ -1,5 +1,6 @@
 import "server-only";
 import { getPlan, limitsFor } from "./plan";
+import { IMAGE_TYPES, storedType, type UploadKind } from "./file-types";
 import { devBlobs, devStorageEnabled } from "./files";
 import { imagesOf, normaliseDoc, type ExhbtDoc } from "./exhbt/blocks";
 import { getStore, isSupabaseConfigured, supabaseAdmin, type StoredFile } from "./store";
@@ -16,40 +17,8 @@ import { getStore, isSupabaseConfigured, supabaseAdmin, type StoredFile } from "
 
 const MB = 1024 * 1024;
 
-export type UploadKind = StoredFile["kind"];
+export { storedType, type UploadKind } from "./file-types";
 export const UPLOAD_KINDS = ["source", "evidence", "image", "photo"] as const satisfies readonly UploadKind[];
-
-/** The file types we store, by extension. Anything that could run in a browser (HTML, SVG) is refused. */
-const TYPES: Record<string, string> = {
-  pdf: "application/pdf",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  doc: "application/msword",
-  odt: "application/vnd.oasis.opendocument.text",
-  rtf: "application/rtf",
-  txt: "text/plain",
-  md: "text/markdown",
-  csv: "text/csv",
-  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-  gif: "image/gif",
-};
-/** Extra types allowed as "the work" on an exhbt (kind evidence), not as project material or pictures. */
-const EVIDENCE_ONLY_TYPES: Record<string, string> = {
-  zip: "application/zip",
-};
-const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
-
-/** The stored content type for a file, from its name (the browser's type is only a hint). Null if we don't store it. */
-export function storedType(name: string, mime: string, kind?: UploadKind): string | null {
-  const ext = name.toLowerCase().split(".").pop() ?? "";
-  const byExt = TYPES[ext] ?? (kind === "evidence" ? EVIDENCE_ONLY_TYPES[ext] : undefined);
-  if (byExt) return byExt;
-  return Object.values(TYPES).includes(mime) ? mime : null;
-}
 
 export type UploadRequest = { name: string; mime: string; bytes: number; kind: UploadKind; exhbtId?: string | null };
 export type UploadTicket = { fileId: string; uploadUrl: string; headers: Record<string, string> };

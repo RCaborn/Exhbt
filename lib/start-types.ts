@@ -3,12 +3,15 @@ import type { LayoutReason } from "./exhbt/drafted";
 import type { HomeProject } from "./portfolio-home";
 
 /**
- * What the server and the start at /build say to each other (decision 0045). Types and one figure, so the browser can
- * import it. Its server side is lib/start-account.ts, lib/start-draft.ts, app/api/build/* and app/(start)/build/actions.ts.
+ * What the server and the start at /build say to each other (decision 0045). Types, one figure and one address, so the browser
+ * can import it. Its server side is lib/start-account.ts, lib/start-draft.ts, app/api/build/* and app/(start)/build/server.ts.
  */
 
 /** The most names one link check may hold. */
 export const LINK_NAMES_MAX = 4;
+
+/** Where signing in comes back to: the start, ready to build. `for` says which answers it was asked for, so nobody else's are taken for theirs. */
+export const backToBuild = (buildId: string) => `/build?step=make&for=${buildId}`;
 
 /**
  * One name's answer. "yours": the signed-in person has it, or had it and it still leads to them. "not-free" is all that
@@ -84,6 +87,9 @@ export type DraftRefusal =
   /** Nothing to write from, a link that isn't https, or a request that wasn't whole. */
   | "input";
 
+/** The rest of the project, in plain words, for the small pieces beside the key figure and the lines under them. Empty parts are left out. */
+export type StartWork = { steps: string[]; findings: string[]; next: string };
+
 /** POST /api/exhbts/draft with a buildId. `home` is the project as PortfolioHome draws it. */
 export type StartDraft = {
   id: string;
@@ -91,6 +97,7 @@ export type StartDraft = {
   format: string;
   formatReason: LayoutReason;
   home: HomeProject;
+  work: StartWork;
   /** Counted by code: the different numbers in the write-up, and how many of those aren't in the person's material. */
   numbers: { found: number; flagged: number };
 };

@@ -1,8 +1,5 @@
-import { DOC_ACCEPT, countWords } from "@/lib/doc-readers";
+import { DOC_ACCEPT } from "@/lib/doc-readers";
 import { MIN_WORDS } from "@/lib/draft-limits";
-import type { OfficeRead } from "@/lib/figures/office";
-import type { PdfPages } from "@/lib/figures/pdf";
-import { mayHoldFigure } from "@/lib/figures/rules";
 
 /** One project is made from at most this many files (the draft route takes no more). */
 export const FILES_MAX = 20;
@@ -57,7 +54,7 @@ const listed = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} an
 
 /** The plain line under the list that says what was left out, or null. Not an error: the folder worked. */
 export function leftOutLine({ left, hidden, over, given }: { left: string[]; hidden: number; over: number; given: number }): string | null {
-  if (over) return `That's ${given} files. One project takes ${FILES_MAX}, so we kept ${FILES_MAX}, PDFs first. Remove any you'd rather leave out.`;
+  if (over) return `That’s ${given} files. One project takes ${FILES_MAX}, so we kept ${FILES_MAX}, PDFs first. Remove any you’d rather leave out.`;
   const n = left.length + hidden;
   if (!n) return null;
   const named = left.slice(0, 3);
@@ -67,11 +64,6 @@ export function leftOutLine({ left, hidden, over, given }: { left: string[]; hid
 
 /** What was counted in a file, for its row and the piece on their page. `visuals`: pages with a graph or a picture, or pictures in a Word or PowerPoint file. */
 export type Counts = { words: number; pages: number; visuals: number };
-export const countsOf = (text: string, pdf: PdfPages | null, office: OfficeRead | null): Counts => ({
-  words: countWords(text),
-  pages: pdf?.pageCount ?? 0,
-  visuals: pdf ? pdf.pages.filter((p) => mayHoldFigure(p.marks)).length : (office?.pictures.length ?? 0),
-});
 
 /** "14 pages, 6,240 words". */
 export const countsLine = ({ pages, words }: Counts): string => [pages ? many(pages, "page") : "", many(words, "word")].filter(Boolean).join(", ");
@@ -85,8 +77,8 @@ const NOUN: Record<string, string> = { pdf: "PDF", docx: "Word file", doc: "Word
 export function whyUnread(name: string, error: string): string {
   if (/password/i.test(error)) return "This PDF is locked with a password. Save a copy without one and add that.";
   if (/\bempty\b/i.test(error)) return "There is nothing in this file.";
-  if (ext(name) === "pages") return "We can't read a Pages file. In Pages, choose File, Export To, PDF, and add that.";
-  if (/\.(heic|heif)$/i.test(name)) return "We can't read this kind of photo. Save it as a PDF and add that.";
+  if (ext(name) === "pages") return "We can’t read a Pages file. In Pages, choose File, Export To, PDF, and add that.";
+  if (/\.(heic|heif)$/i.test(name)) return "We can’t read this kind of photo. Save it as a PDF and add that.";
   const noun = NOUN[ext(name)];
-  return noun ? `We couldn't open this ${noun}. Export it again and add the new copy.` : "We can't read this kind of file. Try a PDF, Word or PowerPoint.";
+  return noun ? `We couldn’t open this ${noun}. Export it again and add the new copy.` : "We can’t read this kind of file. Try a PDF, Word or PowerPoint.";
 }

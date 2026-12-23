@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { countFromConnection } from "@/lib/connection-limit";
-import { usernameClaimProblem } from "@/lib/hosts";
+import { isKeptBack, NOT_FREE, usernameClaimProblem } from "@/lib/hosts";
 import { canClaimUsername, getPlan } from "@/lib/plan";
 import { isPhase2Enabled } from "@/lib/site";
 import { startOpen } from "@/lib/start-switch-server";
@@ -25,20 +25,24 @@ export async function GET(req: NextRequest) {
   if (!user) return reply({ error: "Not signed in" }, 401);
 
   const name = (req.nextUrl.searchParams.get("name") ?? "").trim().toLowerCase();
+  const plan = await getPlan(user.id);
+  /** On Free a name we keep back is looked up, counted and refused in the same words as one somebody holds, so the answer never says which. */
+  const free = plan === "free" && (await startOpen());
   const problem = usernameClaimProblem(name);
-  if (problem) return reply({ ok: false, reason: problem });
+  if (problem && !(free && isKeptBack(name))) return reply({ ok: false, reason: problem });
 
   const store = getStore();
-  const plan = await getPlan(user.id);
   const mine = (await store.getPortfolioProfile(user.id)).username;
   const verdict = canClaimUsername(plan, mine, await startOpen());
   if (!verdict.ok && mine !== name) return reply({ ok: false, reason: verdict.reason });
-  if (verdict.ok && plan === "free" && !(await countFromConnection("build_link_checked"))) {
+  if (verdict.ok && free && !(await countFromConnection("build_link_checked"))) {
     return reply({ ok: false, reason: "That's a lot of names from this connection. Try again in an hour." });
   }
   const found = await store.lookupUsername(name);
+  const taken = { ok: false, reason: free ? NOT_FREE : "That name is taken. Try another." };
+  if (problem) return reply(taken);
   if (!found) return reply({ ok: true });
-  if ("userId" in found) return reply(found.userId === user.id ? { ok: true } : { ok: false, reason: "That name is taken. Try another." });
+  if ("userId" in found) return reply(found.userId === user.id ? { ok: true } : taken);
   // A name in its 30-day redirect: free only to the person it still points to.
-  return reply(found.redirectTo === mine ? { ok: true } : { ok: false, reason: "That name is taken. Try another." });
+  return reply(found.redirectTo === mine ? { ok: true } : taken);
 }
