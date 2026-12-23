@@ -21,6 +21,7 @@ import { canBeRow, single } from "./reader";
 import { whenOf } from "./when";
 import { fewClaims } from "./ends";
 import { countsFor } from "./asked";
+import { claimsCause, softened, uncompared } from "./soft";
 import { giver, notItsName, testsAnother, withoutIt, undrawn } from "./whose";
 import { bothSides, outOfSight, sidesOf } from "./sides";
 
@@ -395,6 +396,8 @@ function words(m: Settled, pick: Pick, at: { v: View; f: F } | null, stated: Sai
     if (LINK.test(pick[field])) return fail("words", "holds a link or markup");
     if (wordCount(s) > limit && !(field === "title" && wordCount(s) <= PLOT_LIMITS.titleMost && twoLines(printed(m, s)))) return fail("words", `is ${wordCount(s)} words, over ${limit}`);
     if (field === "title" && (/\?/.test(s) || wordCount(s) < 3)) return fail("words", "is a question or a label");
+    // With nobody to compare with, or something else changed too, "made" becomes "after".
+    if (field === "title" && uncompared(m)) { const c = claimsCause(s); if (c) { const q = softened(s, m.text); if (!q) return fail("claim", `"${c}" claims a cause, and the write-up says nothing was compared`); misses.push({ id: "claim", what: `cause: "${c}" is said as what came after, since the write-up compares it with nothing` }); s = q; } }
     const stiff = field === "title" && UNSAID.exec(s); if (stiff) return fail("words", `says "${stiff[0].trim()}", which nobody would say aloud`);
     if (field === "title") { const said = stems(`${m.text} ${m.tables.map((t) => t.cols.map((c) => `${c.name} ${c.type === "label" || c.levels ? c.raw.slice(0, 60).join(" ") : ""}`).join(" ")).join(" ")}`); if (![...stems(s.replace(/\{[FS]\d+\}/g, " "))].some((w) => said.has(w) || [...said].some((q) => q.startsWith(w) || w.startsWith(q))) && !numbersIn(s.replace(/\{[FS]\d+\}/g, " ")).size && !namesOne(m, s)) return fail("words", "shares no word with the write-up"); }
     const ids = slotsOf(s), vals = ids.map((id) => m.facts.find((f) => f.id === id) ?? m.sid(id));
