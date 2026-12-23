@@ -8,6 +8,7 @@ import { startForEveryone } from "@/lib/start-everyone-server";
 import { priceAgreement, type PriceAgreement } from "@/lib/payments";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/store";
 import { isStripeConfigured, priceForPlan, stripe, PAID_PLANS, type PaidPlan } from "@/lib/stripe";
+import { themesSwitch } from "@/lib/themes-switch-server";
 
 export const dynamic = "force-dynamic";
 
@@ -137,6 +138,10 @@ export async function GET(req: Request) {
   // ?only=editor does.
   const portfolio = await portfolioKindForEveryone();
   if (only === "portfolio") return NextResponse.json({ portfolio }, { headers: { "Cache-Control": "no-store" } });
+  // The new themes, "on" or "off" for everyone (EXHBT_THEMES, lib/themes-switch.ts); never what an admin is trying
+  // (decision 0054). ?only=themes answers at once too.
+  const themes = (await themesSwitch()).on ? "on" : "off";
+  if (only === "themes") return NextResponse.json({ themes }, { headers: { "Cache-Control": "no-store" } });
   // Where the start at /build stands for everyone (lib/start-switch.ts): "off", "quiet" or "on". ?only=start answers at once.
   const start = await startForEveryone();
   if (only === "start") return NextResponse.json({ start }, { headers: { "Cache-Control": "no-store" } });
@@ -164,7 +169,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, start, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, themes, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

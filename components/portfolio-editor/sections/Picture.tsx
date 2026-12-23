@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import type { HomeEdit } from "@/components/portfolio/home-ctx";
-import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
+import { HomePage } from "@/components/portfolio/themes/pages-lazy";
 import type { SectionKey } from "@/lib/portfolio-layout";
 import type { Home } from "../home";
 
@@ -34,7 +34,7 @@ const PICTURE: HomeEdit = {
 export function SectionPicture({ home, sectionKey }: { home: Home; sectionKey: SectionKey }): ReactNode {
   return (
     <div {...lookAttrs(home.theme)} style={themeStyle(home.theme)} inert aria-hidden data-lifted="section">
-      <PortfolioHome {...home} sections={[sectionKey]} sectionsOnly edit={PICTURE} />
+      <HomePage {...home} sections={[sectionKey]} sectionsOnly edit={PICTURE} />
     </div>
   );
 }

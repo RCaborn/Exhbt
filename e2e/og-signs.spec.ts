@@ -2,6 +2,9 @@ import { inflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { portfolioCard, projectCard } from "../lib/og/card";
 import { BRICOLAGE_600, BRICOLAGE_LETTERS_600, INTER_400, INTER_600, INTER_LETTERS_400, INTER_LETTERS_600, SIGNS_400, SIGNS_600 } from "../lib/og/fonts";
+import * as THEME_FACES from "../lib/og/theme-fonts";
+import { themedPortfolioCard, themedProjectCard } from "../lib/og/themed-card";
+import { NEW_THEMES } from "../lib/every-theme";
 
 /*
  * The signs and accented letters in a shared link's picture (lib/og/card.tsx). The renderer looks for a character none of
@@ -72,6 +75,20 @@ test("a name keeps to the site's own faces, whichever Latin letters it is writte
   }
 });
 
+for (const theme of NEW_THEMES)
+  test(`${theme.id}: a result with a sign in it, and a name in any Latin letters, are drawn from the site's own faces`, async () => {
+    for (const value of RESULTS) {
+      expect(await size(themedProjectCard(theme, { name: "Alex McNeil", photo: null, host: "alex.exhbt.co.uk", title: `Does it hold for \u03b2 \u2265 ${value}?`, headline: { value, label: "error, p \u2264 0.05" }, skills: ["R\u00b2", "A\u2192B testing"] })), value).toBeGreaterThan(5_000);
+      expect(asked, value).toEqual([]);
+    }
+    for (const name of NAMES) {
+      expect(await size(themedPortfolioCard(theme, { name, headline: `${name}, economics graduate`, photo: null, host: "name.exhbt.co.uk" })), name).toBeGreaterThan(5_000);
+      expect(asked, name).toEqual([]);
+    }
+    expect(await size(themedPortfolioCard(theme, { name: "Alex McNeil", headline: "Error under \u00b14%, \u224840 projects", photo: null, host: "alex.exhbt.co.uk" }))).toBeGreaterThan(5_000);
+    expect(asked).toEqual([]);
+  });
+
 test("a letter from another alphabet is still looked for, so a name is never left out", async () => {
   await size(portfolioCard({ name: "\u738b\u4f1f", headline: null, photo: null, host: "wei.exhbt.co.uk" }));
   expect(asked.length).toBeGreaterThan(0);
@@ -83,6 +100,11 @@ test("the files of signs and accented letters hold no digit and no plain letter:
     expect(has.size).toBeGreaterThan(100);
     expect([...has].filter((c) => c < 0x80)).toEqual([]);
   }
+  const letters = Object.entries(THEME_FACES).filter(([name]) => name.includes("_LETTERS_"));
+  expect(letters.length).toBe(7);
+  for (const [name, face] of letters) expect([...holds(face)].filter((c) => c < 0x80), name).toEqual([]);
   // The reader works: it finds the digits where they are.
   for (const face of [INTER_400, INTER_600, BRICOLAGE_600]) expect(holds(face).has(0x31)).toBe(true);
+  // Night's own \u00b1, made of its + and \u2212: from another face it would be wider than the room kept for it.
+  expect(holds(THEME_FACES.INSTRUMENT_SERIF_400).has(0xb1)).toBe(true);
 });

@@ -1,4 +1,6 @@
-import { ENTITLEMENTS, type Plan } from "./entitlements";
+import type { Plan } from "./entitlements";
+import type { Shape as GraphShape } from "./graphs/limits";
+import type { NewThemeId, NewThemeParts } from "./portfolio-themes-new-types";
 
 /**
  * Portfolio looks (docs/decisions/0018-portfolio-looks.md, from Rory's spec,
@@ -11,8 +13,12 @@ import { ENTITLEMENTS, type Plan } from "./entitlements";
  * Plain data, safe in the browser and in tests. Every colour is an opaque #rrggbb so the contrast
  * maths (`contrastPairs`, checked in e2e/phase2-looks.spec.ts) reads exactly what is drawn.
  *
- * Who gets which: the looks are in order, and `portfolioThemes` in lib/entitlements.ts says how
- * many from the start of the list a plan has. The order is the plan split, so don't reorder it.
+ * There are two sets (docs/decisions/0047-eight-themes.md). The eight looks below are the earlier ones,
+ * `set: "earlier"`. The eight new themes are in lib/portfolio-themes-new.ts, `set: "new"`, written there from the
+ * approved design by scripts/new-themes.ts. Which set a person is offered is lib/themes-switch.ts.
+ *
+ * Who gets which: every look says the plan it opens at (`plan`), and that alone decides. The order of a list is the
+ * order a picker shows. How many a plan has is `portfolioThemes` in lib/entitlements.ts, and a test holds the two together.
  */
 
 /* ---------- Colours ---------- */
@@ -56,14 +62,20 @@ function softOn(bg: string, on: string): string {
 
 /* ---------- What a look is ---------- */
 
-export type LookId = "exhbt" | "classic" | "notebook" | "mono" | "night" | "studio" | "ledger" | "bloom";
+export type EarlierLookId = "exhbt" | "classic" | "notebook" | "mono" | "night" | "studio" | "ledger" | "bloom";
+export type LookId = EarlierLookId | NewThemeId;
+
+/** The new eight, or the looks from before them. */
+export type ThemeSet = "new" | "earlier";
+/** The plan a look opens at. Universities have what Max has. */
+export type ThemePlan = Exclude<Plan, "institutional">;
 
 /**
  * Faces a look can use. Bricolage Grotesque and Inter are the site's own (self-hosted); the rest
  * load with next/font in components/portfolio/themeFonts.ts, and a browser downloads one only when
  * text on the page uses it, so a portfolio fetches its own look's faces and nothing else.
  */
-export type FontKey = "bricolage" | "inter" | "inter-tight" | "newsreader" | "jetbrains-mono" | "plex-sans" | "nunito";
+export type FontKey = "bricolage" | "inter" | "inter-tight" | "newsreader" | "newsreader-italic" | "jetbrains-mono" | "plex-sans" | "nunito" | "mona-sans" | "instrument-serif";
 export const FONTS: Record<FontKey, { label: string }> = {
   bricolage: { label: "Bricolage Grotesque" },
   inter: { label: "Inter" },
@@ -72,6 +84,9 @@ export const FONTS: Record<FontKey, { label: string }> = {
   "jetbrains-mono": { label: "JetBrains Mono" },
   "plex-sans": { label: "IBM Plex Sans" },
   nunito: { label: "Nunito" },
+  "newsreader-italic": { label: "Newsreader Italic" },
+  "mona-sans": { label: "Mona Sans" },
+  "instrument-serif": { label: "Instrument Serif" },
 };
 
 export type PhotoShape = "round" | "square";
@@ -198,6 +213,9 @@ export type PortfolioTheme = {
   /** What is stored (`profiles.portfolio_theme`): the look's id, or `<look>-<colourway>`. */
   id: string;
   look: LookId;
+  set: ThemeSet;
+  /** The plan it opens at, and every plan above it. */
+  plan: ThemePlan;
   /** The look's name ("Classic professional"). */
   name: string;
   /** The PDF's one-line description, for the picker. */
@@ -224,11 +242,13 @@ export type PortfolioTheme = {
   initials: { bg: string; text: string };
   /** The display face. */
   face: FontKey;
+  /** What a new theme sets besides, and what changes in it on paper. None on an earlier look. */
+  parts?: NewThemeParts;
 };
 
 /* ---------- The looks ---------- */
 
-type Base = Omit<PortfolioTheme, "id" | "variant" | "bg" | "text" | "soft" | "accent" | "edge" | "initials" | "face">;
+type Base = Omit<PortfolioTheme, "id" | "set" | "variant" | "bg" | "text" | "soft" | "accent" | "edge" | "initials" | "face" | "parts">;
 
 /**
  * A ramp of four steps from the strong shade towards the soft one, for multi-series graphs. The
@@ -296,6 +316,7 @@ function lightPalette(p: Partial<Palette> & { deep: string }): Palette {
 
 const EXHBT: Base = {
   look: "exhbt",
+  plan: "free",
   name: "Exhbt",
   blurb: "White, mint and rounded. Matches the Exhbt site.",
   suits: "Any role",
@@ -349,6 +370,7 @@ const EXHBT: Base = {
 
 const CLASSIC: Base = {
   look: "classic",
+  plan: "premium",
   name: "Classic professional",
   blurb: "Serif name, sharp corners, mostly black and white, one deep accent.",
   suits: "Law, policy, finance and research",
@@ -361,6 +383,7 @@ const CLASSIC: Base = {
 
 const NOTEBOOK: Base = {
   look: "notebook",
+  plan: "premium",
   name: "Notebook",
   blurb: "A plain page, property rows and the work as a list of links, like a personal notes page.",
   suits: "Product, operations and generalist roles",
@@ -395,6 +418,7 @@ const NOTEBOOK: Base = {
 
 const MONO: Base = {
   look: "mono",
+  plan: "premium",
   name: "Mono",
   blurb: "Monospace type, hairline boxes, no colour.",
   suits: "Engineering, data and quant roles",
@@ -438,6 +462,7 @@ const N_RAISED = "#1d2025";
 const N_LINE = "#2c2f35";
 const NIGHT: Base = {
   look: "night",
+  plan: "max",
   name: "Night",
   blurb: "A dark ground and white type.",
   suits: "Design, tech and media roles",
@@ -492,6 +517,7 @@ const NIGHT: Base = {
 
 const STUDIO_BASE = {
   look: "studio",
+  plan: "max",
   name: "Studio",
   blurb: "One loud block of your colour, very heavy type, square corners.",
   suits: "Creative and marketing roles",
@@ -539,6 +565,7 @@ function studio(colour: string, strong = colour): Palette {
 const LEDGER_GREEN = "#0c3b2e";
 const LEDGER: Base = {
   look: "ledger",
+  plan: "max",
   name: "Ledger",
   blurb: "Ruled rows, aligned figures, deep green.",
   suits: "Finance, accounting and consulting roles",
@@ -568,6 +595,7 @@ const LEDGER: Base = {
 
 const BLOOM_BASE = {
   look: "bloom",
+  plan: "max",
   name: "Bloom",
   blurb: "A soft pastel ground in a choice of four, round shapes and a friendly greeting.",
   suits: "Teaching, healthcare and people roles",
@@ -625,7 +653,7 @@ function bloom(ground: string, swatch: string, deep: string): Palette {
 
 type VariantDef = { id: string; name: string; swatch: string; palette: Palette };
 
-/** The looks in plan order (Free: the first; Premium: the first few; Max: all), each with its colourways (the first is the default). */
+/** The earlier looks in the order a picker shows them, each with its colourways (the first is the default). */
 export const LOOKS: readonly { base: Omit<Base, "palette">; variants: readonly VariantDef[] }[] = [
   { base: EXHBT, variants: [{ id: "", name: "", swatch: MINT, palette: EXHBT.palette }] },
   {
@@ -672,6 +700,7 @@ function resolve(base: Omit<Base, "palette">, v: VariantDef, multi: boolean): Po
     : { bg: p.ground, text: p.heading, soft: p.soft, accent: p.link };
   return {
     ...base,
+    set: "earlier",
     id: v.id ? `${base.look}-${v.id}` : base.look,
     ...(multi ? { variant: { id: v.id || "default", name: v.name, swatch: v.swatch } } : {}),
     palette: p,
@@ -682,15 +711,22 @@ function resolve(base: Omit<Base, "palette">, v: VariantDef, multi: boolean): Po
   };
 }
 
-/** Every look in every colourway, by look in plan order. */
+/** Every earlier look in every colourway. */
 export const ALL_THEMES: readonly PortfolioTheme[] = LOOKS.flatMap((l) => l.variants.map((v) => resolve(l.base, v, l.variants.length > 1)));
 
-/** The eight looks, each in its default colourway, in plan order: what a picker lists. */
+/** The eight earlier looks, each in its default colourway. */
 export const PORTFOLIO_THEMES: readonly PortfolioTheme[] = LOOKS.map((l) => resolve(l.base, l.variants[0]!, l.variants.length > 1));
 
+/** What an empty stored value shows, and has since the start. */
 export const DEFAULT_THEME: PortfolioTheme = PORTFOLIO_THEMES[0]!;
 
-/** A look's colourways (one entry for a look with none). */
+/** The new theme everyone has, by its id. The theme is NEW_DEFAULT_THEME in lib/every-theme.ts. */
+export const NEW_DEFAULT_ID: NewThemeId = "exhbt2";
+
+/** Whether a look is one a page starts on, so nobody has chosen it. */
+export const isStartingLook = (id: string) => id === DEFAULT_THEME.id || id === NEW_DEFAULT_ID;
+
+/** An earlier look's colourways (one entry for a look with none). A new theme has none. */
 export function variantsOf(look: LookId): PortfolioTheme[] {
   return ALL_THEMES.filter((t) => t.look === look);
 }
@@ -717,40 +753,34 @@ export const LEGACY_IDS: Readonly<Record<string, string>> = {
   chalk: "notebook",
 };
 
-/** The look a stored id means: a current id, an old id through LEGACY_IDS, else nothing. */
-export function themeById(id: string | null | undefined): PortfolioTheme | undefined {
+/**
+ * A stored id as a look, for code that runs in the browser: an earlier look, or one of the new themes the server gave it
+ * (`given`). The new themes' data is large, so a page that needs none is sent none (lib/every-theme.ts).
+ */
+export function themeAmong(given: readonly PortfolioTheme[], id: string | null | undefined): PortfolioTheme | undefined {
   if (!id) return undefined;
   const target = LEGACY_IDS[id] ?? id;
-  return ALL_THEMES.find((t) => t.id === target);
+  return ALL_THEMES.find((t) => t.id === target) ?? given.find((t) => t.id === target);
 }
 
-/** Where a look sits in the plan order (0 is the default). */
-const lookIndex = (t: Pick<PortfolioTheme, "look">) => LOOKS.findIndex((l) => l.base.look === t.look);
+const RANK: Record<Plan, number> = { free: 0, premium: 1, max: 2, institutional: 2 };
 
-/** How many of the looks a plan may use (`portfolioThemes` in lib/entitlements.ts). */
-export function themeAllowance(plan: Plan): number {
-  const n = ENTITLEMENTS[plan].portfolioThemes;
-  return n === "all" ? LOOKS.length : Math.min(n, LOOKS.length);
-}
-
-/** A look's colourways all come with the look. */
-export function themeAllowedOn(plan: Plan, theme: Pick<PortfolioTheme, "look">): boolean {
-  const i = lookIndex(theme);
-  return i >= 0 && i < themeAllowance(plan);
+/** Whether a plan has a look. Its colourways all come with it. */
+export function themeAllowedOn(plan: Plan, theme: Pick<PortfolioTheme, "plan">): boolean {
+  return RANK[plan] >= RANK[theme.plan];
 }
 
 /** The cheapest plan that has this look, for the upgrade offer. */
-export function planForTheme(theme: Pick<PortfolioTheme, "look">): Exclude<Plan, "institutional"> {
-  return (["free", "premium", "max"] as const).find((p) => themeAllowedOn(p, theme)) ?? "max";
-}
+export const planForTheme = (theme: Pick<PortfolioTheme, "plan">): ThemePlan => theme.plan;
 
 /**
- * The look a portfolio shows: the one the person chose if their plan has it, else the default.
- * The stored choice is never changed here, so a person who upgrades again gets their look back.
+ * A theme as it is somewhere else: its paper, or its firmer colours for a reader who asks for more contrast. The same
+ * theme with some values changed, so everything worked out from a theme works on it. An earlier look has neither here.
  */
-export function themeFor(profile: { themeId?: string | null }, plan: Plan): PortfolioTheme {
-  const chosen = themeById(profile.themeId);
-  return chosen && themeAllowedOn(plan, chosen) ? chosen : DEFAULT_THEME;
+export function redressed(t: PortfolioTheme, where: "paper" | "contrast"): PortfolioTheme {
+  const r = t.parts?.[where];
+  if (!t.parts || !r) return t;
+  return { ...t, palette: { ...t.palette, ...r.palette }, parts: { ...t.parts, vars: { ...t.parts.vars, ...r.vars } } };
 }
 
 /* ---------- WCAG 2.x contrast ---------- */
@@ -831,3 +861,85 @@ export function contrastPairs(t: PortfolioTheme): { label: string; fg: string; b
 
 /** The tint behind a table graph's highlighted row and a highlighted number tile: the strong shade, faintly, on the graph's card. */
 export const chartWash = (p: Pick<Palette, "figure" | "chartStrong">) => mix(p.figure, p.chartStrong, 0.12);
+
+/* ---------- The graph engine's shades (decision 0046) ---------- */
+
+/** The brand's own pair, as DESIGN.md's ramp has it, and the darker pair for paper and for a reader who asks for more contrast. */
+const BRAND_MARKS: GraphMarks = { strong: JADE, soft: "#3dcc9f", quiet: "#6f7278", more: { strong: INK, soft: "#179274" } };
+/** For the looks with no colour of their own. */
+const INK_MARKS: GraphMarks = { strong: INK, soft: "#5d6066", quiet: "#92959b" };
+
+export type GraphMarks = {
+  /** The finding's marks: 4.5:1 or more on the graph's card, 3:1 or more from `soft`. */
+  strong: string;
+  /** Every other mark. 3:1 or more on the card; only the brand's own pair is lighter, and it carries `more`. */
+  soft: string;
+  /** Rows outside the comparison. */
+  quiet: string;
+  /** The pair for paper and for `prefers-contrast: more`, where the everyday one isn't dark enough. */
+  more?: { strong: string; soft: string };
+  /** Mark shapes, by shade. A round dot where a look says nothing. */
+  shapes?: Partial<Record<"strong" | "soft" | "quiet", GraphShape>>;
+};
+
+/**
+ * One hue in two shades for each choice, by its id. `chartStrong` and `chartSoft` colour bars and lines; a
+ * mark two pixels wide needs its lighter shade darker than a bar does, so these are separate.
+ */
+const GRAPH_MARKS: Readonly<Record<string, GraphMarks>> = {
+  exhbt: BRAND_MARKS,
+  classic: { strong: "#14463a", soft: "#699d8e", quiet: "#6f7278" },
+  "classic-burgundy": { strong: "#7b1f2c", soft: "#dd747a", quiet: "#6f7278" },
+  "classic-black": INK_MARKS,
+  "classic-ochre": { strong: "#5b4301", soft: "#b08f47", quiet: "#6f7278" },
+  notebook: INK_MARKS,
+  mono: INK_MARKS,
+  night: { strong: MINT, soft: "#048360", quiet: "#6f7278" },
+  studio: { strong: "#8d1600", soft: "#f96247", quiet: "#6f7278" },
+  "studio-green": { strong: "#035138", soft: "#3ea57c", quiet: "#6f7278" },
+  "studio-pink": { strong: "#8d0248", soft: "#f45e95", quiet: "#6f7278" },
+  "studio-mint": { strong: "#01503f", soft: "#3fa388", quiet: "#6f7278" },
+  "studio-black": INK_MARKS,
+  ledger: { strong: "#00513b", soft: "#56a186", quiet: "#6f7278" },
+  bloom: { strong: "#8e0049", soft: "#f35e96", quiet: "#6f7278" },
+  "bloom-mint": { strong: "#015138", soft: "#45a47f", quiet: "#6f7278" },
+  "bloom-lavender": { strong: "#4b2aab", soft: "#9282fe", quiet: "#6f7278" },
+  "bloom-blue": { strong: "#014395", soft: "#5193f6", quiet: "#6f7278" },
+};
+export const graphMarks = (t: Pick<PortfolioTheme, "id">): GraphMarks => GRAPH_MARKS[t.id] ?? BRAND_MARKS;
+/** The strong and soft shades for more contrast on screen, and for white paper. A dark look's pair would vanish there, so it prints the brand's darker one. */
+export function graphPairs(t: PortfolioTheme): Record<"more" | "paper", { strong: string; soft: string }> {
+  const m = graphMarks(t), more = m.more ?? m;
+  return { more, paper: contrastRatio(more.strong, "#ffffff") < 4.5 ? BRAND_MARKS.more! : more };
+}
+
+/** How wide each face runs against the site's own two, measured on graph labels and figures, so the server leaves room for words it can't measure. */
+const RUNS: Partial<Record<FontKey, number>> = { "inter-tight": 1.02, newsreader: 1.08, "jetbrains-mono": 1.28, "plex-sans": 1.06, nunito: 1.04 };
+
+/**
+ * The engine's variables for a look (lib/graphs/limits.ts lists them all; the ones left out here keep their
+ * fallback). The two faces come from the page, through `themeStyle`. Read by the drawing, for the shapes and
+ * the width of the face, and set on the graph's own box for the stylesheet.
+ */
+export function graphVars(t: PortfolioTheme): Record<`--g-${string}`, string> {
+  const p = t.palette, m = graphMarks(t), mono = t.look === "mono";
+  return {
+    "--g-ground": p.figure,
+    "--g-ink": p.ink,
+    "--g-muted": p.soft,
+    "--g-faint": p.faint,
+    "--g-grid": p.line,
+    "--g-strong": m.strong,
+    "--g-soft": m.soft,
+    "--g-quiet": m.quiet,
+    "--g-strong-shape": m.shapes?.strong ?? "disc",
+    "--g-soft-shape": m.shapes?.soft ?? "disc",
+    "--g-quiet-shape": m.shapes?.quiet ?? "disc",
+    "--g-wide": String(Math.max(RUNS[t.type.display] ?? 1, RUNS[t.type.body] ?? 1)),
+    "--g-radius": t.shape.radiusBox,
+    "--g-focus": p.ink,
+    ...(mono ? { "--g-guide-dash": "6 4", "--g-cap": "butt" } : {}),
+    // The glass's lit lip is white; on a dark card it would shine.
+    ...(t.look === "night" ? { "--g-tip-shadow": "inset 0 1px 0 rgb(255 255 255 / 0.14), 0 14px 30px -12px rgb(0 0 0 / 0.7)" } : {}),
+  };
+}

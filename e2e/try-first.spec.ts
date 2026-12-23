@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { sign } from "../lib/signed";
-import { PASS_SECONDS, startPass, TRY_START_COOKIE } from "../lib/try-first";
+import { PASS_SECONDS, startPass, TRY_PARTS, TRY_START_COOKIE } from "../lib/try-first";
 import { buildAhead, uniqueEmail } from "./helpers";
 
 /*
@@ -182,10 +182,17 @@ test("once everyone has it the page says so, and has no button", async ({ page }
   await page.request.get("/dev/start?switch=quiet", { maxRedirects: 0 });
   expect(await healthSays(page.request)).toBe("quiet");
   await page.goto("/admin/try");
-  await expect(page.getByText("On for everyone", { exact: true })).toBeVisible();
+  const row = page.locator("#try-start");
+  await expect(row.getByText("On for everyone", { exact: true })).toBeVisible();
+  await expect(row.getByRole("button")).toHaveCount(0);
+  await expect(row.getByRole("link", { name: "Open the start" })).toBeVisible();
+  // The other parts are still only theirs, until everyone has every one.
+  await expect(page.getByText("Only you see these")).toBeVisible();
+  await page.request.get("/dev/themes?set=on", { maxRedirects: 0 });
+  await page.goto("/admin/try");
+  await expect(page.getByText("On for everyone", { exact: true })).toHaveCount(TRY_PARTS.length);
   await expect(page.getByText("Only you see these")).toHaveCount(0);
   await expect(page.locator("#main").getByRole("button")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Open the start" })).toBeVisible();
 });
 
 test("the page fits a small phone, its button is 44 px tall, it passes axe, and it works with no script", async ({ page, browser, baseURL }) => {

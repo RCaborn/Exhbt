@@ -3,8 +3,8 @@
 import { useMemo, type ReactNode } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
-import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
+import { HomePage } from "@/components/portfolio/themes/pages-lazy";
 import { Button } from "@/components/ui/Button";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { GROUND } from "./geometry";
@@ -31,7 +31,7 @@ export function VisitorView(): ReactNode {
     <section aria-label="Preview" data-canvas="visitor">
       <NotOnline data={data} home={home} />
       <div {...lookAttrs(home.theme)} style={themeStyle(home.theme)} className={GROUND}>
-        <PortfolioHome {...home} mode="public" />
+        <HomePage {...home} mode="public" />
       </div>
     </section>
   );

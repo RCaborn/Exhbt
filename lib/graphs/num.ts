@@ -1,0 +1,445 @@
+/** Numbers, units and dates as people type them. Pure: the readers, the facts and the checks share it. */
+
+export const squash = (s: string) => s.replace(/[\u00a0\s]+/g, " ").trim();
+export const MINUS = "\u2212";
+
+/* ---------------- units ---------------- */
+
+/** Units with a size, by what they measure, so 1.24 s in a column of ms and 580 cm beside 5.8 m are understood. */
+const SIZED: Record<string, [string, number]> = {
+  ms: ["time", 0.001],
+  s: ["time", 1],
+  sec: ["time", 1],
+  secs: ["time", 1],
+  seconds: ["time", 1],
+  second: ["time", 1],
+  min: ["time", 60],
+  mins: ["time", 60],
+  minutes: ["time", 60],
+  h: ["time", 3600],
+  hr: ["time", 3600],
+  hrs: ["time", 3600],
+  hours: ["time", 3600],
+  nm: ["length", 1e-9],
+  µm: ["length", 1e-6],
+  um: ["length", 1e-6],
+  mm: ["length", 0.001],
+  cm: ["length", 0.01],
+  m: ["length", 1],
+  km: ["length", 1000],
+  ng: ["mass", 1e-9],
+  µg: ["mass", 1e-6],
+  ug: ["mass", 1e-6],
+  mg: ["mass", 0.001],
+  g: ["mass", 1],
+  kg: ["mass", 1000],
+  "£": ["pounds", 1],
+  GBP: ["pounds", 1],
+  "£m": ["pounds", 1e6],
+  "£k": ["pounds", 1000],
+  "£bn": ["pounds", 1e9],
+  p: ["pounds", 0.01],
+  pence: ["pounds", 0.01],
+  "N/mm2": ["stress", 1],
+  MPa: ["stress", 1],
+  kPa: ["stress", 0.001],
+  N: ["force", 1],
+  kN: ["force", 1000],
+  ml: ["volume", 0.001],
+  l: ["volume", 1],
+  L: ["volume", 1],
+  mA: ["current", 0.001],
+  A: ["current", 1],
+  mV: ["volts", 0.001],
+  V: ["volts", 1],
+};
+const PLAIN = [
+  "%",
+  "°C",
+  "°",
+  "deg",
+  "degC",
+  "K",
+  "ppm",
+  "ppb",
+  "Hz",
+  "kHz",
+  "MHz",
+  "J",
+  "kJ",
+  "W",
+  "kW",
+  "Pa",
+  "m/s",
+  "m/s2",
+  "km/h",
+  "mph",
+  "kg/m3",
+  "g/cm3",
+  "mol",
+  "mM",
+  "bpm",
+  "dB",
+  "$",
+  "€",
+  "£/hr",
+  "GBP/hr",
+  "Wh",
+  "kWh",
+  "MWh",
+  "MW",
+  "kcal",
+  "ml/kg/min",
+  "mg/l",
+  "mg/L",
+  "g/l",
+  "g/L",
+  "lux",
+  "wpm",
+  "mmHg",
+  "hPa",
+  "°F",
+  "rpm",
+  "Nm",
+  "s2/m",
+  "s2",
+  "m2",
+  "m3",
+  "mm2",
+  "cm2",
+  "cm3",
+  "km2",
+];
+const KNOWN = new Set([...Object.keys(SIZED), ...PLAIN]);
+/** One letter is a unit only where a unit is written: in brackets, after a slash, or right after a number. */
+const LOOSE = new Set([...KNOWN].filter((u) => u.length > 1 || u === "%" || u === "£" || u === "°" || u === "$" || u === "€"));
+
+export function normaliseUnit(u: string): string {
+  const t = u.replace(/²/g, "2").replace(/³/g, "3").replace(/\^/g, "").replace(/μ/g, "µ").replace(/\s+/g, "").trim();
+  if (/^(percent|percentagepoints?|pct)$/i.test(t)) return "%";
+  if (t === "degrees" || t === "deg" || t === "º") return "°";
+  if (t === "degC" || t === "℃") return "°C";
+  if (t === "hrs") return "hr";
+  if (/^(gbp|pounds?)$/i.test(t)) return "£";
+  if (/^£(m|million|millions)$/i.test(t)) return "£m";
+  if (/^£(k|thousands?|000s?|'000s?)$/i.test(t)) return "£k";
+  if (/^£(bn|billions?)$/i.test(t)) return "£bn";
+  if (t === "GBP/hr" || t === "£/h") return "£/hr";
+  return t;
+}
+/** One known measure over another: "µg/l", "mm/h", "µmol/min". */
+const RATE =
+  /^(?:[nµukmc]?(?:g|l|L|m|mol)|[mk]?J|kcal|k?W|k?N|£|\$|€|[mck]?m[23])\/(?:ms|s|sec|min|h|hr|hour|day|d|week|wk|month|year|yr|[nµmk]?g|100g|[mµcd]?[lL]|[mck]?m[23]?|ha|mol|kWh)$/;
+export const isUnit = (u: string) => KNOWN.has(u) || KNOWN.has(normaliseUnit(u)) || RATE.test(normaliseUnit(u));
+/** So much in so much time: more of it is faster. */
+export const isPace = (u?: string) => !!u && (/^(?:mph|wpm)$/.test(u) || /^[a-zA-Zµ]+[23]?\/(?:ms|s|sec|min|h|hr|hour|day|d)$/.test(u));
+/** How many of `to` one of `from` is, or null when they don't measure the same thing. */
+export function unitFactor(from: string | undefined, to: string | undefined): number | null {
+  if (!from || !to) return null;
+  const a = normaliseUnit(from),
+    b = normaliseUnit(to);
+  if (a === b) return 1;
+  const x = SIZED[a],
+    y = SIZED[b];
+  return x && y && x[0] === y[0] ? x[1] / y[1] : null;
+}
+
+/** The unit in a heading, and the heading without it: "L (cm)", "10 swings /s", "dur_ms", "Max temp °C", "Takings (£)". */
+export function headingUnit(name: string): { unit?: string; short: string } {
+  const n = squash(name);
+  const inside = [...n.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)];
+  for (const m of inside) {
+    const first = (m[1] ?? m[2] ?? "").split(/[,;]/)[0]!.trim();
+    if (/^(?:%|per ?cent)\s+(?:of|who|that|with|in)\b/i.test(first)) return { unit: "%", short: squash(n.replace(m[0], " ")) || n };
+    if (first && isUnit(first)) return { unit: normaliseUnit(first), short: squash(n.replace(m[0], " ")).replace(/\s+,/g, ",") || n };
+  }
+  const whole = /^(.*\S)\s+([^\s/]+\/[^\s/]+)$/.exec(n);
+  if (whole && isUnit(whole[2]!)) return { unit: normaliseUnit(whole[2]!), short: whole[1]! };
+  const slash = /^(.*\S)\s*\/\s*([^\s/]+(?:\/[^\s/]+)?)$/.exec(n);
+  if (slash && isUnit(slash[2]!)) return { unit: normaliseUnit(slash[2]!), short: slash[1]! };
+  const under = /^(.*[^_])_([A-Za-zµ%£]+[23]?)$/.exec(n);
+  if (under && isUnit(under[2]!)) return { unit: normaliseUnit(under[2]!), short: under[1]! };
+  // "level_db", "temp_c": the unit in small letters, as a logger writes it.
+  const low =
+    under &&
+    (
+      {
+        db: "dB",
+        hz: "Hz",
+        khz: "kHz",
+        mmhg: "mmHg",
+        kwh: "kWh",
+        kw: "kW",
+        mpa: "MPa",
+        ...(/temp/i.test(under[1]!) ? { c: "°C", degc: "°C", f: "°F" } : {}),
+      } as Record<string, string>
+    )[under[2]!.toLowerCase()];
+  if (low) return { unit: low, short: under![1]! };
+  const bare = n.replace(/\([^)]*\)/g, " ");
+  const words = squash(bare).split(" ");
+  for (let i = words.length - 1; i >= 1; i--) {
+    const w = words[i]!;
+    if (LOOSE.has(w) || LOOSE.has(normaliseUnit(w)) || (i === words.length - 1 && /^[msg]$/.test(w))) {
+      const rest = words.filter((_, k) => k !== i).join(" ");
+      return { unit: normaliseUnit(w), short: rest || n };
+    }
+  }
+  if (n === "%") return { unit: "%", short: "%" };
+  return { short: n };
+}
+
+/** A heading as a reader would say it: no unit, no underscores, no brackets, unless they say the numbers are in thousands. */
+export function plainName(name: string): string {
+  const s = squash(
+    headingUnit(name)
+      .short.replace(/_/g, " ")
+      .replace(/\((?!\s*(?:in )?(?:hundreds|thousands?|millions?|billions?|'?000s?|k|bn)\s*\))[^)]*\)/gi, " ")
+      .replace(/(?<!\d)\s*\/\s*|\s*\/\s*(?!\d)/g, " "),
+  );
+  return s || squash(name);
+}
+
+/* ---------------- numbers ---------------- */
+
+const GAP = new Set([
+  "",
+  "-",
+  "–",
+  "—",
+  "--",
+  ".",
+  "..",
+  "...",
+  "n/a",
+  "na",
+  "nan",
+  "null",
+  "none",
+  "nil",
+  "missing",
+  "?",
+  "#n/a",
+  "#div/0!",
+  "#value!",
+  "#ref!",
+  "#name?",
+  "#num!",
+]);
+export const isGap = (s: string) => GAP.has(s.trim().toLowerCase());
+
+const CELL =
+  /^([~≈])?\s*([-+−–])?\s*([£$€])?\s*([-+−–])?\s*(\d{1,3}(?:,\d{3})+|\d+|(?=\.\d))(\.\d+)?(?:[eE]([-+]?\d+))?\s*([^\d\s(][^\d(]{0,11}?[23²³]?)?\s*(\([^)]*\))?$/;
+export type Cell = { v: number; dp: number; unit?: string; /** Words stuck to the number that aren't a unit: "approx", "p" for provisional. */ tail?: string };
+
+/** An accountant's loss, the whole cell in brackets: "(1.3)", "(£1.3m)", "£(1.3)". "12.4 (1.3)" isn't one: that is a value and its spread. */
+const LOSS = /^([£$€])?\s*\(\s*([£$€])?\s*(\d{1,3}(?:,\d{3})+|\d+|(?=\.\d))(\.\d+)?\s*(%|k|m|bn)?\s*\)\s*(%|k|m|bn)?$/i;
+export const inBrackets = (s: string) => LOSS.test(s.trim());
+
+/** A cell as a number, or null. `comma` reads "1,25" as one and a quarter, for files that separate cells with semicolons. `loss` reads a number that stands in brackets as below zero. */
+export function cellNumber(raw: string, comma = false, loss = false): Cell | null {
+  let s = raw.trim();
+  if (!s || s.length > 40 || !/\d/.test(s)) return null;
+  const debt = LOSS.exec(s);
+  if (debt) {
+    if (!loss) return null;
+    s = `-${debt[1] ?? debt[2] ?? ""}${debt[3] ?? ""}${debt[4] ?? ""}${debt[5] ?? debt[6] ?? ""}`;
+  }
+  if (comma && /^[-+−]?\d+,\d+$/.test(s)) s = s.replace(",", ".");
+  const m = CELL.exec(s);
+  if (!m) return null;
+  const digits = (m[5] ?? "").replace(/,/g, "") + (m[6] ?? "");
+  let v = Number(digits || "x");
+  if (!Number.isFinite(v)) return null;
+  if (m[7]) v *= 10 ** Number(m[7]);
+  if (/[-−–]/.test(m[2] ?? "") || /[-−–]/.test(m[4] ?? "")) v = -v;
+  const word = (m[8] ?? "").trim();
+  // "£1.3m" is in millions of pounds. It isn't pounds, nor metres.
+  const unit = m[3]
+    ? /^(?:k|m|bn|million|billion)$/i.test(word)
+      ? normaliseUnit(`${m[3]}${word}`)
+      : m[3]
+    : word && isUnit(word)
+      ? normaliseUnit(word)
+      : undefined;
+  // "7 d" and "28 days" are names of sets, not readings in a unit we know; the column decides.
+  return { v, dp: Math.max(0, (m[6]?.length ?? 1) - 1 - Number(m[7] ?? 0)), unit, tail: word && !unit ? word : m[9] ? m[9] : undefined };
+}
+
+export function round(v: number, dp: number): number {
+  const f = 10 ** dp;
+  return Math.round((v + Math.sign(v) * 1e-9) * f) / f;
+}
+/** 1234.5 as "1,234.5", with a true minus sign and no "-0". */
+export function plainNumber(v: number, dp: number): string {
+  const r = round(v, dp);
+  const body = Math.abs(r).toFixed(Math.max(0, dp));
+  const [w, d] = body.split(".");
+  return (r < 0 ? MINUS : "") + w!.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (d ? `.${d}` : "");
+}
+export function withUnit(text: string, unit?: string): string {
+  if (!unit) return text;
+  if (unit === "£" || unit === "$" || unit === "€") return text.startsWith(MINUS) ? MINUS + unit + text.slice(1) : unit + text;
+  if (/^£(?:m|k|bn)$/.test(unit))
+    return `${text.startsWith(MINUS) ? MINUS : ""}£${text
+      .replace(MINUS, "")
+      .replace("£", "")
+      .replace(/(m|k|bn)$/, "")}${unit.slice(1)}`;
+  if (unit === "£/hr") return `${text.startsWith(MINUS) ? MINUS + "£" + text.slice(1) : "£" + text} an hour`;
+  if (unit === "%" || unit === "°") return text + unit;
+  return `${text} ${prettyUnit(unit)}`;
+}
+/** Enough decimals for three figures, never more than the file's own plus one. */
+export function sensibleDp(v: number, own: number): number {
+  const a = Math.abs(v);
+  const want = a === 0 ? own : Math.max(0, 2 - Math.floor(Math.log10(a)));
+  return Math.min(want, own + 1, 6);
+}
+/** Significant figures as written: "48.6" 3, "2,500" 2 (its noughts may be rounding), "0.60" 2, "40" 1. */
+export function figures(text: string): number {
+  const d = text.replace(/[^\d.]/g, "");
+  const t = d.replace(".", "").replace(/^0+/, "");
+  return (d.includes(".") ? t : t.replace(/0+$/, "")).length || 0;
+}
+
+/* ---------------- dates: days since 1970-01-01 ---------------- */
+
+export type Grain = "year" | "quarter" | "month" | "day" | "time";
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+export const MONTH =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+export const monthOf = (w: string) => MONTHS.indexOf(w.slice(0, 3).toLowerCase());
+/** Days since 1970, or null for a day that doesn't exist. Works for years before 100 and before 1970. */
+export function dayNumber(y: number, m: number, d: number): number | null {
+  if (m < 0 || m > 11 || d < 1 || d > 31) return null;
+  const t = new Date(Date.UTC(2000, m, d));
+  t.setUTCFullYear(y, m, d);
+  return t.getUTCMonth() === m && t.getUTCDate() === d ? Math.round(t.getTime() / 86_400_000) : null;
+}
+const longYear = (y: string) => (y.length === 2 ? (Number(y) < 60 ? 2000 : 1900) + Number(y) : Number(y));
+
+export type Day = { d: number; grain: Grain };
+/** One date. `mdy` puts the month first in 03/04/2025; the column decides which it is (datesIn). */
+export function parseDay(raw: string, mdy = false): Day | null {
+  const s = raw.trim();
+  let m: RegExpExecArray | null;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?)?/.exec(s))) {
+    const d = dayNumber(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    if (d === null) return null;
+    const t = (Number(m[4] ?? 0) * 3600 + Number(m[5] ?? 0) * 60 + Number(m[6] ?? 0)) / 86400;
+    return { d: d + t, grain: t > 0 ? "time" : "day" };
+  }
+  if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$/.exec(s))) {
+    const d = mdy ? dayNumber(longYear(m[3]!), Number(m[1]) - 1, Number(m[2])) : dayNumber(longYear(m[3]!), Number(m[2]) - 1, Number(m[1]));
+    return d === null ? null : { d, grain: "day" };
+  }
+  if ((m = new RegExp(`^(\\d{1,2})(?:st|nd|rd|th)?[ -](${MONTH})[ ,-]+(\\d{4}|\\d{2})$`, "i").exec(s))) {
+    const d = dayNumber(longYear(m[3]!), monthOf(m[2]!), Number(m[1]));
+    return d === null ? null : { d, grain: "day" };
+  }
+  if ((m = /^(\d{4})[ -]?Q([1-4])$/i.exec(s)) || (m = /^Q([1-4])[ -]?(\d{4})$/i.exec(s))) {
+    const [y, q] = m[1]!.length === 4 ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
+    return { d: dayNumber(Number(y), (Number(q) - 1) * 3, 1)!, grain: "quarter" };
+  }
+  if ((m = new RegExp(`^(${MONTH})[ '-]+(\\d{4}|\\d{2})$`, "i").exec(s))) return { d: dayNumber(longYear(m[2]!), monthOf(m[1]!), 1)!, grain: "month" };
+  if ((m = /^(\d{4})-(\d{2})$/.exec(s)) && Number(m[2]) <= 12) return { d: dayNumber(Number(m[1]), Number(m[2]) - 1, 1) ?? 0, grain: "month" };
+  if ((m = /^(?:c\.?\s?)?(1[4-9]\d{2}|20\d{2})$/.exec(s))) return { d: dayNumber(Number(m[1]), 0, 1)!, grain: "year" };
+  return null;
+}
+const NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export function dayText(d: number, grain: Grain, short = false): string {
+  const t = new Date(Math.floor(d) * 86_400_000),
+    y = t.getUTCFullYear(),
+    m = t.getUTCMonth();
+  if (grain === "year") return String(y);
+  if (grain === "quarter") return `${y} Q${Math.floor(m / 3) + 1}`;
+  if (grain === "month") return `${NAMES[m]} ${y}`;
+  const day = `${t.getUTCDate()} ${NAMES[m]}${short ? "" : ` ${y}`}`;
+  if (grain === "day") return day;
+  const mins = Math.round((d - Math.floor(d)) * 1440);
+  return `${day}, ${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+}
+export const yearOf = (d: number) => new Date(Math.floor(d) * 86_400_000).getUTCFullYear();
+
+/* ---------------- sums ---------------- */
+
+export type Stats = {
+  n: number;
+  mean: number;
+  median: number;
+  q1: number;
+  q3: number;
+  min: number;
+  max: number;
+  p90: number;
+  p95: number;
+  p99: number;
+  sd: number;
+};
+/** The value `p` of the way through a sorted list, between neighbours in a straight line (as Excel, numpy and R do by default). */
+export function quantile(sorted: ArrayLike<number>, p: number): number {
+  const i = (sorted.length - 1) * p,
+    a = Math.floor(i),
+    b = Math.ceil(i);
+  return sorted[a]! + (sorted[b]! - sorted[a]!) * (i - a);
+}
+export function stats(values: ArrayLike<number>): Stats | null {
+  const s = Float64Array.from(values).sort(),
+    n = s.length;
+  if (!n) return null;
+  let sum = 0;
+  for (const v of s) sum += v;
+  const mean = sum / n;
+  let sq = 0;
+  for (const v of s) sq += (v - mean) ** 2;
+  return {
+    n,
+    mean,
+    median: quantile(s, 0.5),
+    q1: quantile(s, 0.25),
+    q3: quantile(s, 0.75),
+    min: s[0]!,
+    max: s[n - 1]!,
+    p90: quantile(s, 0.9),
+    p95: quantile(s, 0.95),
+    p99: quantile(s, 0.99),
+    sd: n > 1 ? Math.sqrt(sq / (n - 1)) : 0,
+  };
+}
+export type Line = { slope: number; start: number; r: number; n: number };
+export function fitLine(x: number[], y: number[]): Line | null {
+  const n = x.length;
+  if (n < 3) return null;
+  const mx = x.reduce((a, b) => a + b, 0) / n,
+    my = y.reduce((a, b) => a + b, 0) / n;
+  let xx = 0,
+    xy = 0,
+    yy = 0;
+  for (let i = 0; i < n; i++) {
+    const a = x[i]! - mx,
+      b = y[i]! - my;
+    xx += a * a;
+    xy += a * b;
+    yy += b * b;
+  }
+  if (xx <= 0 || yy <= 0) return null;
+  return { slope: xy / xx, start: my - (xy / xx) * mx, r: xy / Math.sqrt(xx * yy), n };
+}
+export function ranks(v: number[]): number[] {
+  const o = v.map((x, i) => [x, i] as const).sort((a, b) => a[0] - b[0]),
+    out = new Array<number>(v.length);
+  for (let i = 0; i < o.length; ) {
+    let j = i;
+    while (j < o.length && o[j]![0] === o[i]![0]) j++;
+    for (let k = i; k < j; k++) out[o[k]![1]] = (i + j - 1) / 2;
+    i = j;
+  }
+  return out;
+}
+export const rankLink = (x: number[], y: number[]) => fitLine(ranks(x), ranks(y))?.r ?? 0;
+
+/** A unit as it is printed: N/mm², kg/m³. */
+export const prettyUnit = (u: string) =>
+  u
+    .replace(/([a-z])2$/i, "$1²")
+    .replace(/([a-z])3$/i, "$1³")
+    .replace(/^s2\//, "s²/");

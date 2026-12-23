@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/Button";
 import { Page, PageSection } from "@/components/ui/Page";
 import { requireAdmin } from "@/lib/admin";
 import { startForEveryone } from "@/lib/start-everyone-server";
+import { themesSwitch } from "@/lib/themes-switch-server";
 import { startPassGood, TRY_PARTS, TRY_START_COOKIE, type TryPart } from "@/lib/try-first";
+import { tryingOut } from "@/lib/try-first-server";
 
 export const metadata: Metadata = { title: "Try what’s next", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -20,6 +22,16 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     link: "Open the start",
     everyone: async () => (await startForEveryone()) !== "off",
     here: async () => startPassGood((await cookies()).get(TRY_START_COOKIE)?.value),
+  },
+  themes: {
+    name: "Themes",
+    line: "Eight new looks for your exhbt. You can save the ones your plan includes.",
+    stays: "They show while you’re logged in. A look you save stays on your page, for your visitors too, after you turn this off.",
+    // With the looks open: on a phone they are two taps away, behind a button with no word on it.
+    href: "/portfolio?open=look",
+    link: "Open your exhbt",
+    everyone: async () => (await themesSwitch()).on,
+    here: () => tryingOut("themes"),
   },
 };
 

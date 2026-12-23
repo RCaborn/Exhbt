@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Lock } from "lucide-react";
-import { PortfolioHome, type HomeProps } from "@/components/portfolio/PortfolioHome";
+import type { HomeProps } from "@/components/portfolio/PortfolioHome";
+import { HomePage } from "@/components/portfolio/themes/pages-lazy";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
-import { FONTS, PORTFOLIO_THEMES, themeById, variantsOf, type LookId, type PortfolioTheme } from "@/lib/portfolio-themes";
-import type { ThemeLock } from "./steps";
+import { FONTS, PORTFOLIO_THEMES, themeAmong, variantsOf, type LookId, type PortfolioTheme } from "@/lib/portfolio-themes";
+import { onUnlisted, type ThemeLock } from "./steps";
 
 /** What the swatches under a look are called, as Rory's spec words them. */
 const SWATCH_LABEL: Partial<Record<LookId, string>> = { classic: "Your accent", studio: "Your colour", bloom: "Your pastel" };
@@ -13,21 +14,9 @@ const SWATCH_LABEL: Partial<Record<LookId, string>> = { classic: "Your accent", 
 /** The width a preview is drawn at before it is scaled down to its card: a laptop's page, so it shows the wide layout. */
 const PAGE_WIDTH = 1120;
 
-/**
- * Step 2, Your look (decisions 0016 and 0018): every look drawn as the top of the person's own
- * page (their name, photo, headline, intro and best piece of work), large, as a radio group. Arrow
- * keys move between looks and the big preview beside the steps follows at once. Classic, Studio and
- * Bloom have swatches for their colourways. A look the plan doesn't have still previews, says which
- * plan it comes with and shows the upgrade offer, and isn't saved; the server checks every save.
- */
-export function StepLook({
-  picked,
-  onPick,
-  locks,
-  savedButLocked,
-  page,
-  ready,
-}: {
+export type LookStep = {
+  /** The new themes the page was sent (load.ts). */
+  themes: readonly PortfolioTheme[];
   picked: string;
   onPick: (id: string) => void;
   /** By look id. */
@@ -36,20 +25,46 @@ export function StepLook({
   /** The person's own page, as the live preview draws it. */
   page: Omit<HomeProps, "theme">;
   ready: boolean;
-}) {
-  const current = themeById(picked) ?? PORTFOLIO_THEMES[0]!;
+};
+
+/**
+ * Step 2, Your look (decisions 0016 and 0018): every look drawn as the top of the person's own
+ * page (their name, photo, headline, intro and best piece of work), large, as a radio group. Arrow
+ * keys move between looks and the big preview beside the steps follows at once. Classic, Studio and
+ * Bloom have swatches for their colourways. A look the plan doesn't have still previews, says which
+ * plan it comes with and shows the upgrade offer, and isn't saved; the server checks every save.
+ */
+export function StepLook({ themes, picked, onPick, unlisted, locks, savedButLocked, page, ready }: LookStep & { /** Their page is on a new theme and the switch is off. */ unlisted: boolean }) {
+  const current = themeAmong(themes, picked) ?? PORTFOLIO_THEMES[0]!;
   const lock = locks[current.look];
   return (
     <div>
       <p className="text-graphite">Colours, type and layout, on your exhbt and on every project. Your words and projects stay the same in every look.</p>
-      {savedButLocked && (
-        <p className="mt-4 text-graphite" data-testid="look-held">
-          Your saved look, {savedButLocked}, comes with a plan you&rsquo;re not on now. Your exhbt shows the default until you&rsquo;re back on it, then it returns.
+      <Held name={savedButLocked} />
+      {unlisted && !lock && (
+        <p className="mt-4 text-graphite" data-testid="look-unlisted">
+          {onUnlisted(current)}
         </p>
       )}
       {lock && <UpgradePrompt className="mt-4" reason={lock.reason} upgradeTo={lock.upgradeTo} primary={false} />}
+      <LookCards current={current} onPick={onPick} locks={locks} page={page} ready={ready} labelledBy="step-heading" className="mt-6" />
+    </div>
+  );
+}
 
-      <div role="radiogroup" aria-labelledby="step-heading" className="mt-6 grid gap-y-8">
+export function Held({ name }: { name: string | null }) {
+  if (!name) return null;
+  return (
+    <p className="mt-4 text-graphite" data-testid="look-held">
+      Your saved look, {name}, comes with a plan you&rsquo;re not on now. Your exhbt shows the default until you&rsquo;re back on it, then it returns.
+    </p>
+  );
+}
+
+/** The earlier looks as cards, each the top of the person's page. */
+export function LookCards({ current, onPick, locks, page, ready, labelledBy, className }: { current: PortfolioTheme; labelledBy: string; className: string } & Pick<LookStep, "onPick" | "locks" | "page" | "ready">) {
+  return (
+      <div role="radiogroup" aria-labelledby={labelledBy} className={`${className} grid gap-y-8`}>
         {PORTFOLIO_THEMES.map((base) => {
           const locked = locks[base.look];
           const on = current.look === base.look;
@@ -116,7 +131,6 @@ export function StepLook({
           );
         })}
       </div>
-    </div>
   );
 }
 
@@ -126,7 +140,7 @@ export function StepLook({
  * readers, nothing in it takes focus. It draws only once it knows its size, so it never flashes the
  * phone layout.
  */
-function PagePicture({ theme, page }: { theme: PortfolioTheme; page: Omit<HomeProps, "theme"> }) {
+export function PagePicture({ theme, page }: { theme: PortfolioTheme; page: Omit<HomeProps, "theme"> }) {
   const box = useRef<HTMLSpanElement>(null);
   const [scale, setScale] = useState(0);
   useEffect(() => {
@@ -142,7 +156,7 @@ function PagePicture({ theme, page }: { theme: PortfolioTheme; page: Omit<HomePr
     <span ref={box} aria-hidden className="relative block aspect-[16/10] overflow-hidden rounded-[14px] border border-line" style={{ background: theme.palette.ground }}>
       {scale > 0 && (
         <span inert className="pointer-events-none absolute top-0 left-0 block origin-top-left" style={{ width: PAGE_WIDTH, transform: `scale(${scale})` }}>
-          <PortfolioHome {...page} theme={theme} mode="public" thumbnail inertChrome />
+          <HomePage {...page} theme={theme} mode="public" thumbnail inertChrome />
         </span>
       )}
     </span>

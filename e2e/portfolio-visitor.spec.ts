@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { canUseTheme } from "../lib/plan-rules";
-import { PORTFOLIO_THEMES, themeById } from "../lib/portfolio-themes";
+import { themeById } from "../lib/every-theme";
+import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { LOOK_IDS, PORTFOLIO_PAGES, fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { HOME, boxes, call, differences, expect, fresh, openEditor, settle, test, uiNow } from "./portfolio-editor";
 

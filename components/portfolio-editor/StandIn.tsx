@@ -1,8 +1,8 @@
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import type { HomeEdit } from "@/components/portfolio/home-ctx";
-import { PortfolioHome } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
+import { HomePage } from "@/components/portfolio/themes/pages-lazy";
 import { BAR_H, GROUND } from "./geometry";
 import { StripStandIn } from "./bar/strip";
 import { editingHome } from "./home-props";
@@ -72,7 +72,7 @@ export function StandInPage({ data, state }: { data: PortfolioData; state?: Buil
       <div aria-hidden className="glass-bar glass-top relative z-10" style={{ height: BAR_H }} />
       <StripStandIn data={data} state={state ?? data.builder.initial} />
       <div {...lookAttrs(home.theme)} style={themeStyle(home.theme)} className={GROUND} data-canvas="stand-in" inert>
-        <PortfolioHome {...home} edit={standInAdapter((where) => <OwnerPartsStill where={where} data={data} state={state} />)} />
+        <HomePage {...home} edit={standInAdapter((where) => <OwnerPartsStill where={where} data={data} state={state} />)} />
       </div>
     </>
   );

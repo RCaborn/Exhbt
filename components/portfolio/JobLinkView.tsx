@@ -22,6 +22,18 @@ export type JobPageData = Pick<LoadedJobLink, "displayName" | "photoUrl" | "base
 /** The intro's type: the page's paragraphs, and the editor's field in their place. */
 const INTRO_TYPE = "max-w-[40rem] text-[1.125rem] leading-relaxed text-[color:var(--pf-soft)] @3xl:text-[1.25rem]";
 
+export type JobPageProps = {
+  data: JobPageData;
+  /** The sign-off's link to our site (absolute on a person's own host). */
+  startHref?: string;
+  /** The page's public address, which "Report this page" puts in its email (FootLinks); none in the owner's preview or the editor. */
+  pageUrl?: string | null;
+  /** Inside the app's own page frame (the owner's preview), which already has the main landmark. */
+  embedded?: boolean;
+  /** The portfolio editor's slots. No public page passes it. */
+  edit?: JobEdit;
+};
+
 /**
  * A per-job page (docs/phase-2.md section 8): the person, "For Lloyds Banking Group · Graduate Data
  * Analyst", their intro, and the exhbts they picked for the job in the order they chose, each under
@@ -36,24 +48,11 @@ const INTRO_TYPE = "max-w-[40rem] text-[1.125rem] leading-relaxed text-[color:va
  * With it, each pick is the adapter's own <li> (the item that is dragged), the intro is always drawn with
  * its field in place, the owner's parts follow the last pick, and the way to the portfolio and the
  * sign-off are a picture of themselves.
+ *
+ * This is the page in an earlier look. A person's own look may be a new theme (decision 0047), so what draws it is
+ * `JobLinkPage` (themes/pages.tsx on the server, themes/pages-lazy.tsx in the browser).
  */
-export function JobLinkView({
-  data,
-  startHref = "/start",
-  pageUrl,
-  embedded = false,
-  edit,
-}: {
-  data: JobPageData;
-  /** The sign-off's link to our site (absolute on a person's own host). */
-  startHref?: string;
-  /** The page's public address, which "Report this page" puts in its email (FootLinks); none in the owner's preview or the editor. */
-  pageUrl?: string | null;
-  /** Inside the app's own page frame (the owner's preview), which already has the main landmark. */
-  embedded?: boolean;
-  /** The portfolio editor's slots. No public page passes it. */
-  edit?: JobEdit;
-}) {
+export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = false, edit }: JobPageProps) {
   const Main = embedded ? "div" : "main";
   const { link, displayName, photoUrl, items, base, theme } = data;
   const heading = [link.company, link.roleTitle].map((s) => s.trim()).filter(Boolean).join(" · "); // non-breaking space keeps the "·" on the company's line
