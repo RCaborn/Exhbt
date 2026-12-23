@@ -3,7 +3,7 @@ import { titleFault } from "./headline";
 import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
-import { dayText, isGap, normaliseUnit, parseDay, squash, unitFactor, type Grain } from "./num";
+import { dayText, headingUnit, isGap, normaliseUnit, parseDay, squash, unitFactor, type Grain } from "./num";
 import type { Paper } from "./paper";
 import { PLAN_LIMITS, type Cell, type Copied, type Kind, type Place } from "./plan";
 import type { Source } from "./recipe";
@@ -12,6 +12,7 @@ import { sentences } from "./text";
 import { meanings, Tracer, type Trace } from "./traced";
 import { measured } from "./measure";
 import { timesIn } from "./when";
+import { deniedWhole, follows, onlyNames, strange, turnedShares, vouch } from "./vouch";
 import { between, cellNumbers, clockOf, wordNumber, written, type Clock, type Written } from "./written";
 
 /**
@@ -40,6 +41,8 @@ export type Ask = {
 export type Read = { plan: Copied | null; misses: Miss[]; ask?: Ask };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** A heading as a name: "21 Oct, thin cloud (W)" is 21 Oct, thin cloud. */
+const bare = (s: string): string => (headingUnit(s).unit ? squash(s.replace(/\s*(?:\([^()]*\)|[%£€$])\s*$/, "")) || s : s);
 const listed = (names: string[], most = 6): string => { const l = marked(names), a = l.slice(0, l.length > most + 1 ? most : l.length), more = l.length - a.length; return more ? `${a.join(", ")} and ${more} more` : a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : a[0] ?? ""; };
 
 export function copied(raw: unknown, paper: Paper): Read {
@@ -56,8 +59,11 @@ export function copied(raw: unknown, paper: Paper): Read {
   if (a.kind === "dates") return dated(a, paper, miss, ask, done);
 
   const clock = clockOf(a.rows.flatMap((r) => r.values), a.measure), q = shaped(a, miss, paper.grids.some((g) => g.comma), clock); if (typeof q === "string") { miss("shape", q === "units" ? "The numbers for each thing are in two units." : "There are no names over the numbers."); ask.shape = q; return done(null); }
-  const { kind, across, rows, values } = q, m0 = measured(a.measure), m = clock ? { name: m0.name.replace(/[\s,(]+(?:in )?(?:h:mm(?::ss)?|m{1,2}:ss|(?:hours?|mins?|minutes?)(?:(?:,| and|:)\s*(?:mins?|minutes?|secs?|seconds?)){0,2})\)?$/i, ""), tail: clock === "h" ? "hours" : "minutes" } : m0, given = values.flat().filter(Boolean).length;
+  const { kind, rows, values } = q; let across = q.across; const m0 = measured(a.measure), m = clock ? { name: m0.name.replace(/[\s,(]+(?:in )?(?:h:mm(?::ss)?|m{1,2}:ss|(?:hours?|mins?|minutes?)(?:(?:,| and|:)\s*(?:mins?|minutes?|secs?|seconds?)){0,2})\)?$/i, ""), tail: clock === "h" ? "hours" : "minutes" } : m0, given = values.flat().filter(Boolean).length;
   const words = [a.measure, a.title, a.finding].join(" "), T = new Tracer({ rows: rows.map((name, i) => ({ name, values: values[i]! })), across, measure: a.measure, shares: kind === "shares", mixed: kind === "cloud", ...(clock ? { clock } : {}) }, paper.grids, paper.text, paper.facts, meanings(paper.grids, paper.text)), tr = T.all();
+
+  const tables = tablesOf(T), told = { row: new Set<number>(), across: new Set<number>() }, right = onlyNames(T, tables, tr);
+  if (right) for (const u of right.used) if (tr[u.i]![u.j]!.is === "swap") { tr[u.i]![u.j] = { is: "line", hit: T.found[u.i]![u.j]![right.g]! }; told.row.add(u.i); told.across.add(u.j); }
 
   // Each number as the source writes it.
   const own = new Map<Cell, string>(), lossy = (p?: Spot) => LOSSY.test(`${words} ${p ? [...p.heads, ...p.titles, ...T.sheets[p.g]!.place, p.block ?? ""].join(" ") : ""}`) || BRACKETS.test(paper.text);
@@ -77,7 +83,28 @@ export function copied(raw: unknown, paper: Paper): Read {
     else if (!p && v && place.quote && /\bchange|\bdifference/i.test(a!.measure) && falls(place.quote, w)) n = -n;
     const cell: Cell = { v: n, dp: w.dp, text: low || !alone ? text : text.replace(/[()]/g, ""), ...(w.bound ? { bound: w.bound } : {}), place }; if (w.unit) own.set(cell, w.unit); return cell;
   }
-  const tables = tablesOf(T), called1 = new Map(wrongNames(T, tables, rows, paper, tr).map((w) => { if (w.from === "doubt") { miss("unsure", `${rows[w.i]} isn't a name the material gives to ${w.there}, where its numbers stand.`); return [w.i, rows[w.i]!]; } miss("name", w.from === "nowhere" ? `${rows[w.i]} isn't in the material: the table calls it ${w.there}.` : `${rows[w.i]} isn't the name beside its numbers: ${w.there} is.`); if (w.from === "elsewhere") ask.names.push({ name: rows[w.i]!, there: w.there }); return [w.i, w.there]; })), names = distinct(rows.map((n, i) => called1.get(i) ?? n), T);
+  // Names that aren't the ones beside their numbers. "Lowest starters" and "Highest starters" over 0 to 15 and 26 or more: the order says which is which.
+  const called1 = new Map<number, string>(), off = wrongNames(T, tables, rows, paper, tr), doubts = off.filter((w) => w.from === "doubt"), way = doubts.length > 1 ? follows(doubts.map((w) => rows[w.i]!), doubts.map((w) => w.there)) : 0;
+  for (const w of off) {
+    const n = rows[w.i]!, own = bare(w.there), odd = w.from === "doubt" ? strange(n, w.there, paper) : null; if (w.from === "doubt" && way > 0) continue;
+    if (odd && way >= 0) { miss("name", `${odd === n ? n : `${odd} in ${n}`} isn't in the source: the table calls it ${w.there}.`); called1.set(w.i, own); continue; }
+    if (w.from === "doubt" && !way) { miss("unsure", `${n} isn't a name the source gives to ${w.there}, where its numbers stand.`); called1.set(w.i, n); continue; }
+    miss("name", w.from === "nowhere" ? `${n} isn't in the source: the table calls it ${w.there}.` : `${n} isn't the name beside its numbers: ${w.there} is.`); if (w.from !== "nowhere") ask.names.push({ name: n, there: w.there }); called1.set(w.i, own);
+  }
+  // Names that nothing beside their numbers vouches for, down the side and then across.
+  const doubt = (l: string[], dim: "row" | "across", done: Set<number>): Map<number, string> => {
+    const v = vouch(T, tables, tr, l, dim, done, paper, told[dim]), out = new Map<number, string>(), foreign = v.wrong.some((w) => w.foreign && !w.cut); if (v.unsure) miss("unsure", v.unsure); if (v.words) miss("unsure", `Nothing in the source says "${v.words.word}": ${listed(v.words.names)}.`);
+    for (const w of v.wrong) {
+      const n = l[w.i]!; miss("name", w.foreign ? `${w.foreign === n ? n : `${w.foreign} in ${n}`} isn't in the source${w.cut ? ", so it's left off" : w.there ? `: the table calls it ${w.there}` : ""}.` : `${n} isn't the name beside its numbers: ${w.there} is.`);
+      if (!w.there || !w.foreign && !foreign) ask.names.push({ name: n, there: w.there }); if (w.there) out.set(w.i, bare(w.there));
+    }
+    return out;
+  };
+  for (const [i, n] of doubt(rows, "row", new Set(called1.keys()))) called1.set(i, n);
+  if (kind === "shares" && turnedShares(across, a.measure)) { miss("name", `${across[0]} is the name of the whole, and it stands over the parts.`); ask.names.push({ name: across[0]!, there: across[1]! }, { name: across[1]!, there: across[0]! }); across = [across[1]!, across[0]!]; }
+  else if (kind === "shares") { const own = deniedWhole(tr, across); if (own) { miss("name", `${across[1]} isn't the name of the whole: the source has ${own} there.`); ask.names.push({ name: across[1]!, there: own }); } }
+  else if (kind !== "dots" && across.length > 1) { const to = doubt(across, "across", new Set()); across = across.map((n, j) => to.get(j) ?? n); }
+  const names = distinct(rows.map((n, i) => called1.get(i) ?? n), T);
 
   // What stands in the same table and wasn't copied.
   const left = leftOut(T, tables, kind, a), spoken = named(a.title, [...left.rows, ...(kind === "lines" ? left.points : [])], [...names, ...across]);
@@ -90,7 +117,7 @@ export function copied(raw: unknown, paper: Paper): Read {
   const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, m.unit ?? sameUnit(values, tr));
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null, where = kind === "lines" ? points(across) : {};
   const strong = [...new Set(a.strong.flatMap((s) => { const k = match(s, names, rows); if (k < 0) miss("strong", `${s} isn't one of the rows.`); return k < 0 ? [] : [names[k]!]; }))].slice(0, 2);
-  const limit = limitIn(a, paper, m, alongside, kind, cells, miss), on = a.note.text ? match(a.note.on, names, rows) : -1, at = a.note.at ? match(a.note.at, across, across) : -1, turned = q.turned && a.note.at ? match(a.note.at, names, rows) : -1;
+  const limit = limitIn(a, paper, m, alongside, kind, cells, miss), on = a.note.text ? match(a.note.on, names, rows) : -1, at = a.note.at ? match(a.note.at, across, q.across) : -1, turned = q.turned && a.note.at ? match(a.note.at, names, rows) : -1;
   if (a.note.text && on < 0 && turned < 0 && names.length > 1) miss("note", `The note is about ${a.note.on || "no row"}.`);
   return done({
     kind, measure: m.name || cap(a.rowIs || "Value"), ...(unit ? { unit } : {}), ...(m.tail && m.tail !== unit ? { tail: m.tail } : {}),

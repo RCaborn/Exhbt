@@ -13,6 +13,7 @@ import { cellNumbers, written } from "../written";
 import { alike } from "../alike";
 import { MESSY, type Ans } from "./messy";
 import { MESSY2 } from "./messy2";
+import { FALSE48, NAMES48, type Named } from "./names48";
 import { is, end } from "./ok";
 
 const here = dirname(fileURLToPath(import.meta.url)), night = join(here, "../../.."), SETS = ["graphs/samples", "fresh/samples", "fresh2/samples", "fresh3/samples"].map((d) => join(night, d));
@@ -27,7 +28,8 @@ for (const c of [...MESSY, ...MESSY2]) all.push({ id: c.id, a: c.a, paper: paper
 
 /* 1. True answers pass whole. ------------------------------------------------------------------ */
 
-const NOTED: Record<string, string[]> = { "42": ["bent"], "66": ["none"], "names a reader would know, for names in brackets": ["name", "unsure"], "names that hold their own numbers": ["limit"] }, base = new Map<string, Read>(); let whole = 0;
+/** 11's "After Saltmere (2015–2023)" is a range Haiku worked out. The source gives none, and one of those decisions came in 2014, so the years are left off. */
+const NOTED: Record<string, string[]> = { "11": ["name"], "42": ["bent"], "66": ["none"], "names a reader would know, for names in brackets": ["name", "unsure"], "names that hold their own numbers": ["limit"] }, base = new Map<string, Read>(); let whole = 0;
 /**
  * True numbers, and a title a reader couldn't check against them. 51 counts the inns, and its title says "per person". 44's title is about
  * the brightness training, and the graph only says Model A and Model B. The words are asked about once, never the numbers.
@@ -44,6 +46,7 @@ for (const p of all) {
   if (r.plan && p.a.kind !== "dates") { const typed = p.a.rows.length === 1 && r.plan.rows.length > 1 ? p.a.rows[0]!.values.map((v) => [v]) : p.a.rows.map((q) => q.values); r.plan.rows.forEach((q, i) => q.cells.forEach((c, j) => { const t = typed[i]?.[j] ?? ""; if (c && !/\d:\d|\dh/.test(t)) is(`${p.id}: ${q.name} has the number that was copied, ${t}`, near(Math.abs(c.v), worth(t, p.paper.grids.some((g) => g.comma), r.plan!.unit)) && c.v < 0 === /^\s*\(|^\s*[£$€]?\s*[-\u2212\u2013]\s?[£$€]?\d/.test(t), `${c.v}`); })); }
   if (p.ours) { const said = r.plan?.leftOut ?? []; is(`${p.id}: what isn't drawn is told, and nothing else`, p.left ? p.left.every((l) => said.some((s) => s.includes(l))) && said.length === 1 : said.length === 0, said.join(" / ")); for (const m of p.mended ?? []) is(`${p.id}: ${m} stands in for a name that is nowhere`, !!r.plan?.rows.some((q) => q.name === m)); }
 }
+is("11: the years nobody gave are left off", base.get("11")!.plan?.rows.map((r) => r.name).join() === "Before Saltmere,After Saltmere", base.get("11")!.plan?.rows.map((r) => r.name).join());
 // "39p" beside "£1.40", and "£1.2k" beside "£950": one scale, each printed as it was typed.
 for (const [id, row, v, text] of [["pence beside pounds", "Beans", 0.39, "39p"], ["pence beside pounds", "Rice", 1.1, "£1.10"], ["money in thousands beside money in pounds", "Concert", 1200, "£1.2k"], ["money in thousands beside money in pounds", "Raffle", 950, "£950"]] as const) { const c = base.get(id)?.plan?.rows.find((r) => r.name === row)?.cells[0]; is(`${id}: ${text} stands on one scale with the rest`, !!c && near(c.v, v) && c.text === text, `${c?.v} ${c?.text}`); }
 const kinds = new Map<string, number>(); for (const p of all) kinds.set(p.a.kind, (kinds.get(p.a.kind) ?? 0) + 1);
@@ -91,6 +94,45 @@ for (const [name, t] of Object.entries(tally)) {
   is(`${name}: none gets through unseen`, t.missed.length === 0, t.missed.join(" | ")); is(`${name}: none is drawn once it is noticed, and each is asked about`, t.drawn.length === 0, t.drawn.slice(0, 5).join(" | "));
 }
 console.log(`The longest second question: ${longest.n} words. ${longest.t}`);
+/* 3. The same numbers under other names. ------------------------------------------------------- */
+
+const HARD = ["swap", "number", "name", "shape", "sign", "left"], named = (a: Ans, n: Named): Ans => { const old = a.rows.map((r) => r.name), names = n.rows ?? old, turn = (x: string) => names[old.indexOf(x)] ?? x; return { ...a, across: n.across ?? a.across, rows: a.rows.map((r, i) => ({ ...r, name: names[i]! })), strong: a.strong.map(turn), note: { ...a.note, on: turn(a.note.on), at: n.across?.[a.across.indexOf(a.note.at)] ?? a.note.at } }; };
+const paperFor = new Map(all.filter((p) => !p.ours).map((p) => [p.id, p.paper])), told = { true: 0, whole: 0, own: 0, noted: 0, refused: [] as string[], turned: 0, asked: 0, seen: 0, missed: [] as string[], false: 0, wrong: 0, off: 0, look: 0, through: [] as string[] };
+for (const [id, sets] of Object.entries(NAMES48)) for (const [k, n] of sets.entries()) {
+  const a = named(HAIKU[id]!, n), paper = paperFor.get(id)!, r = copied(a, paper), ids = r.misses.map((m) => m.id), asked = !!r.ask && (r.ask.numbers.length > 0 || r.ask.names.length > 0 || r.ask.left.length > 0 || !!r.ask.shape); told.true++;
+  if (!r.plan || asked) told.refused.push(`${id}.${k + 1}`); else if (ids.includes("name")) told.own++; else if (ids.includes("unsure")) told.noted++; else told.whole++;
+  // Two of them exchanged: next to each other, where their numbers differ.
+  const turn = (rows: string[], across: string[]) => { const x = copied(named(HAIKU[id]!, { rows, across }), paper), u = x.misses.map((m) => m.id); told.turned++; if (again5(x) && u.some((m) => HARD.includes(m))) told.asked++; else if (u.includes("unsure")) told.seen++; else told.missed.push(`${id}.${k + 1} ${n.rows ? rows : across}`); }, other = <T,>(l: T[], i: number) => l.map((x, y) => (y === i ? l[i + 1]! : y === i + 1 ? l[i]! : x)), rows = a.rows.map((q) => q.name);
+  if (n.rows) for (let i = 0; i + 1 < rows.length; i++) if (JSON.stringify(a.rows[i]!.values) !== JSON.stringify(a.rows[i + 1]!.values)) turn(other(rows, i), a.across);
+  if (n.across) for (let j = 0; j + 1 < a.across.length; j++) if (a.rows.some((q) => q.values[j] !== q.values[j + 1])) turn(rows, other(a.across, j));
+}
+for (const [id, sets] of Object.entries(FALSE48)) for (const [k, n] of sets.entries()) {
+  const r = copied(named(HAIKU[id]!, n), paperFor.get(id)!), was = new Set(base.get(id)!.misses.map((m) => m.what)), ids = r.misses.filter((m) => !was.has(m.what)).map((m) => m.id); told.false++;
+  if (again5(r) && ids.some((m) => HARD.includes(m))) told.wrong++; else if (ids.includes("name")) told.off++; else if (ids.includes("unsure")) told.look++; else told.through.push(`${id}.${k + 1}`);
+}
+console.log(`${told.true} other sets of true names: ${told.whole} pass, ${told.own} are put back in the source's own words, ${told.noted} are noted for the person to check, ${told.refused.length} asked again: ${told.refused.join(", ")}`);
+console.log(`Two of them exchanged: ${told.asked} of ${told.turned} caught, ${told.seen} noted${told.missed.length ? `, ${told.missed.length} let through: ${told.missed.join(" | ")}` : ""}`);
+console.log(`${told.false} sets of names that aren't true: ${told.wrong} asked again, ${told.off} mended from the source, ${told.look} noted${told.through.length ? `, ${told.through.length} let through: ${told.through.join(" | ")}` : ""}`);
+// 11's "2003 to 2014" is a range nobody gave, and no table has another name for it.
+is("a true name is asked about only where it holds a range nobody gave", told.refused.join() === "11.2", told.refused.join()); is("true names exchanged are always seen", !told.missed.length, told.missed.join(" | ")); is("a name that isn't true is always seen", !told.through.length, told.through.join(" | "));
+
+/* 4. Haiku's answers of the round before, to the same 48. --------------------------------------- */
+
+/** Each of these asks for something a reader would miss, and none is refused for a number that is right. */
+const ASKED: Record<string, RegExp> = {
+  "07": /58\.9%|81\.3%/, // the shares of all four wards, over the rows of two
+  "28": /Left out: R1 Spring head/, // two of nine places copied
+  "41": /67%|78%/, // the shares of all the standards, over seven of them
+  "44": /which of Model A and Model B your title means/,
+  "45": /You gave one group/, // one share, and nothing to compare it with
+}, NONE = ["09", "42", "66"]; // no number proves it, or a long file's view was asked for
+const before: Record<string, Ans> = JSON.parse(readFileSync(join(here, "haiku48a.json"), "utf8")); let passed = 0; for (const p of all) {
+  if (p.ours) continue; const r = copied(before[p.id]!, p.paper), msg = again5(r); if (NONE.includes(p.id)) { is(`${p.id}, the round before: no graph, and nothing asked`, !r.plan && !msg, JSON.stringify(r.misses)); continue; }
+  if (ASKED[p.id]) is(`${p.id}, the round before: asked about what is missing`, ASKED[p.id]!.test(msg ?? ""), msg ?? "nothing asked"); else { is(`${p.id}, the round before: isn't asked again`, !!r.plan && !msg, `${msg} ${JSON.stringify(r.misses)}`); passed++; }
+  is(`${p.id}, the round before: no number is called wrong`, !r.misses.some((m) => m.id === "swap" || m.id === "number"), JSON.stringify(r.misses));
+}
+console.log(`Haiku's 48 answers of the round before: ${passed} pass whole, ${Object.keys(ASKED).length} asked again (${Object.keys(ASKED).join(", ")}), ${NONE.length} without a graph (${NONE.join(", ")})`);
+
 /* A word that only starts like a month isn't one. */
 is("Marsh Lane isn't Market Lane", alike("Marsh Lane", "Market Lane") < 0.8, String(alike("Marsh Lane", "Market Lane"))); is("Marigold isn't March", alike("Marigold", "March") < 0.5, String(alike("Marigold", "March"))); is("Mar is March", alike("Mar", "March") > 0.9); is("Sept is September", alike("Sept", "September") > 0.9);
 end();

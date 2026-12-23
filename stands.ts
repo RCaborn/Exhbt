@@ -33,6 +33,8 @@ const TOTAL = /^(?:grand |sub ?)?(?:totals?|sum|overall|averages?|mean|median|al
 export const isSum = (names: string[]) => names.some((n) => TOTAL.test(n.trim()));
 const NOTE = /^[(*†]|^(?:nb|note|source|key)\b|[.!?]$/i;
 
+/** "Table 1. Records meeting each standard": the 1 numbers the table, and names nothing in it. */
+const unnumbered = (s: string): string => s.replace(/^\s*(?:table|tab\.|figure|fig\.?|chart|graph)\s*\d+[a-z]?\s*(?:[.:)\u2013-]\s*)?/i, "");
 /** A table's cells read once: which are numbers, which are words, which rows are headings. */
 export class Sheet {
   readonly R: number; readonly C: number;
@@ -53,7 +55,7 @@ export class Sheet {
     this.num = cells.map((r) => Array.from({ length: this.C }, (_, c) => (r[c] ? cellNumbers(r[c]!, g.comma, clock) : [])));
     this.text = cells.map((r, i) => Array.from({ length: this.C }, (_, c) => !!r[c]?.trim() && !this.num[i]![c]!.length && !isGap(r[c]!)));
     this.from = []; for (let r = 0; r < this.R; r++) this.from.push(r > 0 && g.at[r]! - g.at[r - 1]! <= 1 ? this.from[r - 1]! : r);
-    this.place = [g.caption, g.from.part && g.from.kind === "sheet" ? g.from.part : "", g.name.replace(/\.[a-z]{2,5}\b.*$/i, "").replace(/[_-]+/g, " ")].filter((s): s is string => !!s);
+    this.place = [g.caption && unnumbered(g.caption), g.from.part && g.from.kind === "sheet" ? g.from.part : "", g.name.replace(/\.[a-z]{2,5}\b.*$/i, "").replace(/[_-]+/g, " ")].filter((s): s is string => !!s);
     // Codes such as "H10" are told by a bare number only under a heading that starts the same way: Hedge, 10.
     const wanted = names.map((l) => { const at = l.flatMap((n) => { const w = wordsOf(n).filter((q) => q.n !== undefined); return w.length === 1 ? [{ n: w[0]!.n!, code: w[0]!.code ? n.trim()[0]!.toLowerCase() : "" }] : []; }); return { n: [...new Set(at.map((x) => x.n))], code: at.every((x) => x.code && x.code === at[0]!.code) ? at[0]?.code ?? "" : "" }; }).filter((l) => l.n.length > 1);
     // Most of the list is there, and there is little else. The best of the columns is meant, or both when two hold as much.
@@ -120,7 +122,7 @@ export class Sheet {
       if (heads.length && gap) break; // the headings of the table above
       const o = this.over(h, c); if (o && !heads.includes(o)) { heads.push(o); gap = false; }
     }
-    return { heads, ...(block ? { block } : {}), titles: titles.slice(0, 4) };
+    return { heads, ...(block ? { block } : {}), titles: titles.map(unnumbered).filter(Boolean).slice(0, 4) };
   }
   /** Columns with nothing in them, in this stretch of rows, part two tables side by side. */
   private gutter(r: number): boolean[] {

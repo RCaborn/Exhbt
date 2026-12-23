@@ -40,14 +40,14 @@ function plainly(T: Tracer, t: Table, whole = false): (l: string) => string {
   return (l) => { const k = squash(l).toLowerCase(); return (/^[a-z]{0,2}\d{0,3}$/.test(k) ? T.meaning(k) : undefined) ?? (sums ? l.replace(/^(?:mean|average|total|sum|median)(?:\s+(?:of|for))?[\s:]+(?=[A-Za-z0-9])/i, "") : l); };
 }
 /** What a row or a column of the table is called: the first of its labels that isn't the same all the way along, or two of them when one is shared ("1, desk" and "2, desk"). */
-function naming(T: Tracer, t: Table, which: "r" | "c", whole = false): (p: Spot) => string {
+export function naming(T: Tracer, t: Table, which: "r" | "c", whole = false): (p: Spot) => string {
   const labels = which === "r" ? besides : atop, all = t.used.map((u) => labels(u.p)), same = new Set(all.length > 1 ? (all[0] ?? []).filter((x) => all.every((q) => q.includes(x))) : []), said = plainly(T, t, whole);
   const own = (p: Spot) => labels(p).filter((x) => !same.has(x)), first = (p: Spot) => own(p)[0] ?? labels(p)[0] ?? "", dim = (which === "r") === (t.things !== "along") ? "i" : "j", number = (x: string) => /^[\d.]+$/.test(x);
   const twice = t.used.some((u) => t.used.some((v) => u[dim] !== v[dim] && u.p[which] !== v.p[which] && first(u.p) === first(v.p)));
   return (p) => (twice ? own(p).slice(0, 2).sort((a, b) => Number(number(b)) - Number(number(a))).map(said).join(", ") : said(first(p)));
 }
 /** Things and points both run down the page, "Ash" over a row for each side of it: which of a row's labels is the thing's, and which the point's. */
-function stacked(t: Table): { thing: (p: Spot) => string; point: (p: Spot) => string } | null {
+export function stacked(t: Table): { thing: (p: Spot) => string; point: (p: Spot) => string } | null {
   if (t.things !== "down" || t.points !== "down") return null; const slots: ((p: Spot) => string)[] = [(p) => p.side[0] ?? "", (p) => p.side[1] ?? "", (p) => p.block ?? "", (p) => p.titles[0] ?? "", (p) => p.titles[1] ?? ""];
   const tells = (dim: "i" | "j") => slots.find((f) => { const by = new Map<number, string>(); for (const u of t.used) { const l = f(u.p).toLowerCase(), had = by.get(u[dim]); if (!l || had !== undefined && had !== l) return false; by.set(u[dim], l); } return by.size > 1 && new Set(by.values()).size === by.size; }), thing = tells("i"), point = tells("j");
   return thing && point && thing !== point ? { thing, point } : null;
@@ -90,7 +90,7 @@ export function named(text: string, left: string[], have: string[]): string[] {
 /** The words of everything the person gave, so a name none of it holds can be told. */
 function vocabulary(paper: Paper): Word[] { const seen = new Map<string, Word>(), add = (s: string) => { for (const w of wordsOf(s)) seen.set(w.w, w); }; add(paper.text); for (const g of [...paper.grids, ...paper.long]) { add(g.name); for (const r of g.cells) for (const c of r) if (c) add(c); } for (const f of paper.facts) add(f.words); return [...seen.values()]; }
 /** Some row of a table, or some sentence, that holds both names: a key, or "Elm Grove (S1)". */
-function linked(T: Tracer, t: Table, paper: Paper, a: string, b: string): boolean {
+export function linked(T: Tracer, t: Table, paper: Paper, a: string, b: string): boolean {
   // Two headings side by side are two things.
   const x = new Names([a], [a]), low = squash(b).toLowerCase(), key = (g: Grid, r: number) => { const k = paper.grids.indexOf(g); return !(k >= 0 && (T.sheets[k]!.head[r] || k === t.g && t.things === "along")); };
   for (const g of [...paper.grids, ...paper.long]) for (const [n, r] of g.cells.entries()) { if (!key(g, n)) continue; const cells = r.map((c) => squash(c)).filter(Boolean); if (cells.some((c) => c.toLowerCase() === low) && cells.some((c) => c.toLowerCase() !== low && x.of([c])[0]! >= 0.85)) return true; }
@@ -98,12 +98,13 @@ function linked(T: Tracer, t: Table, paper: Paper, a: string, b: string): boolea
   const JOIN = "(?:(?:is|was|are|means|meaning|called|stands for|i\\.?e\\.?)\\s+)?(?:the\\s+|an?\\s+)?", after = new RegExp(`^[^A-Za-z0-9]*${JOIN}`, "i"), before = new RegExp(`[^A-Za-z0-9]*${JOIN}$`, "i"), n = a.length + 3;
   return paper.text.split(/(?<=[.!?])\s|\n/).some((s) => { const l = s.toLowerCase(), code = /^[a-z]{0,3}\d{0,3}$/.test(low), near = (x: string, at: RegExp) => (code || /[^\s\w]|\b(?:is|was|are|means|called)\b/i.test(at.exec(x)?.[0] ?? "")); for (let k = l.indexOf(low); k >= 0; k = l.indexOf(low, k + 1)) { const x = s.slice(0, k), y = s.slice(k + low.length); if (near(x, before) && speaksOf(x.replace(before, "").slice(-n), a) >= 0.85 || near(y, after) && speaksOf(y.replace(after, "").slice(0, n), a) >= 0.85) return true; } return false; });
 }
+/** Where each number was placed in the end, which may be a second table with the same numbers. */
+export const placedIn = (T: Tracer, tr: Trace[][]): Table[] => T.sheets.flatMap((_, g): Table[] => { const used = tr.flatMap((r, i) => r.flatMap((x, j) => (x.hit?.spot?.g === g && (x.is === "placed" || x.is === "line") ? [{ i, j, p: x.hit.spot }] : []))); return used.length > 1 ? [{ g, used, things: pairsOf(used, (a, b) => a.j === b.j), points: pairsOf(used, (a, b) => a.i === b.i) }] : []; });
 /** Rows whose name isn't the one beside their numbers: a name from another table, or one that is nowhere in the material. The name the table gives, by row. */
 export type WrongName = { i: number; there: string; from: "elsewhere" | "nowhere" | /** The table has only a bare number for it. */ "doubt" };
 export function wrongNames(T: Tracer, tables: Table[], rows: string[], paper: Paper, tr: Trace[][]): WrongName[] {
   const out: WrongName[] = []; let words: Word[] | null = null;
-  // Where each number was placed in the end, which may be a second table with the same numbers.
-  const placed = T.sheets.flatMap((_, g): Table[] => { const used = tr.flatMap((r, i) => r.flatMap((x, j) => (x.hit?.spot?.g === g && (x.is === "placed" || x.is === "line") ? [{ i, j, p: x.hit.spot }] : []))); return used.length > 1 ? [{ g, used, things: pairsOf(used, (a, b) => a.j === b.j), points: pairsOf(used, (a, b) => a.i === b.i) }] : []; });
+  const placed = placedIn(T, tr);
   for (const t of [...tables, ...placed]) {
     if (!t.things || rows.length < 2) continue; const name = stacked(t)?.thing ?? naming(T, t, t.things === "down" ? "r" : "c"), labels = t.things === "down" ? besides : atop;
     const by = rows.map((_, i) => t.used.filter((u) => u.i === i)), near = by.map((l) => Math.max(-1, ...l.map((u) => T.named(t.g, labels(u.p).filter((x) => !u.p.titles.slice(1).includes(x)), u.i)))), beside = near.filter((f) => f >= 0.5).length >= Math.max(2, rows.length / 2), /* A title at the head of the sheet is no name for the first block under it. */ fit = by.map((l, i) => (beside ? near[i]! : Math.max(-1, ...l.map((u) => T.named(t.g, labels(u.p), u.i))))), label = (l: Used[]) => (l[0] ? name(l[0].p) : ""), known = fit.filter((f) => f >= 0.5).length;
