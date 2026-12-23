@@ -71,7 +71,12 @@ export async function POST(req: Request) {
   try {
     // Asked with the hold in hand: a try that was still writing a moment ago has finished, or been given up.
     const made = await projectOf(user.id, buildId);
-    if (made) return NextResponse.json(startDraft(made.id, made.doc, made.formatReason));
+    if (made) {
+      const said = startDraft(made.id, made.doc, made.formatReason);
+      // By now the picture picked from their file may be its figure, and the page that asks again has to draw it.
+      const { figure } = said.home;
+      return NextResponse.json(figure.kind === "image" ? { ...said, home: { ...said.home, imageUrl: await signedFileUrl(figure.fileId, userId) } } : said);
+    }
     return await draft(parsed.data, user, buildId);
   } finally {
     await releaseBuild(user.id, hold);

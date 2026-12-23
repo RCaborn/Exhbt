@@ -205,6 +205,10 @@ test("a refresh half way, and a second page, still make one project from one dra
   expect([...asked, ...more], "one draft").toHaveLength(1);
   expect((await state(page)).projects).toBe(1);
   await expect(main(page).locator("[data-lead]")).toBeVisible();
+  // Refreshed once it is finished, the page still has a graph: by now the picture picked from their file.
+  await page.reload();
+  await expect(done(page)).toBeVisible({ timeout: 60_000 });
+  await expect(main(page).locator("[data-lead=image] img").first()).toBeVisible({ timeout: 30_000 });
 });
 
 test("offline it waits, and carries on by itself", async ({ page, context }) => {
