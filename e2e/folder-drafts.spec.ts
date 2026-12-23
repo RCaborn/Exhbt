@@ -311,9 +311,20 @@ test.describe("when a draft doesn't come", () => {
     await someone(page);
     await sorted(page, folder(info, notebooks(2)));
     await context.setOffline(true);
+    // The test's Safari engine cuts the connection and never tells the page, which a real browser does. So it is told here.
+    await page.evaluate(() => {
+      if (!navigator.onLine) return;
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+      window.dispatchEvent(new Event("offline"));
+    });
     await press(page, "Draft 2 projects");
     await expect(page.getByRole("alert").filter({ hasText: "You're offline. We'll carry on when you're back." })).toBeVisible();
     await context.setOffline(false);
+    await page.evaluate(() => {
+      if (navigator.onLine) return;
+      delete (navigator as { onLine?: boolean }).onLine;
+      window.dispatchEvent(new Event("online"));
+    });
     await expect(h1(page, "2 drafts are on your exhbt")).toBeVisible({ timeout: 60_000 });
   });
 
