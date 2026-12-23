@@ -217,6 +217,12 @@
   }
 
   /* ---------- Sheets ---------- */
+  /* An open sheet is above everything whatever this says (the browser's top layer). The number is for what works out by
+     z-index what lies behind a word, as axe does: without one it took the form, a stacking place of its own, to be under
+     the sheet, and measured the sheet's words against the page. */
+  .astryx-drawer[data-sheet] {
+    z-index: 1;
+  }
   /* A sheet's one scroller holds its head, its form and its foot (ui/Sheet.tsx). The head and the foot stay at its ends,
      in glass, and a field the focus goes to stops clear of them. */
   .astryx-drawer .astryx-layout-content.pe-sheet-scroll {
