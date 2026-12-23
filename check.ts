@@ -13,7 +13,7 @@ import { guess, wrap } from "./draw/text";
 import { found } from "./found";
 export { found };
 import { causes, claim, moves, stems, unmoved } from "./claims";
-import { countsItself, sinceThat } from "./placed";
+import { countsItself, eventRow, sinceThat } from "./placed";
 import { many } from "./reader";
 import { along, counted, typedCells } from "./beside";
 import { has, type Col, type Table } from "./table";
@@ -204,11 +204,12 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   }
   // Dates and nothing else: "most came after it" is counted here, and what is counted is the part picked out.
   if (v.form === "dated" && v.x) {
-    const s = sinceThat(m, table, v.x, pick.title.replace(/\{(S\d+)\}/g, (_, id: string) => m.sid(id)?.text ?? ""));
-    if (s && "bad" in s) { if (!afterRow(table, v.x, pick.title)) { miss("claim", `title: ${s.bad}`); pick.title = ""; } }
-    else if (s && !afterRow(table, v.x, pick.title) && s.value > 0) {
+    const s = sinceThat(m, table, v.x, pick.title, (q) => q.replace(/\{([FS]\d+)\}/g, (_, id: string) => (m.sid(id) ?? m.facts.find((f) => f.id === id))?.text ?? ""));
+    if (s && "bad" in s) { if (eventRow(table, v.x, pick.title) < 0) { miss("claim", `title: ${s.bad}`); pick.title = ""; } }
+    else if (s && s.value > 0) {
       const txt = (d: number) => new Date(d * 864e5).toISOString().slice(0, 10), f: F = { id: `F${m.facts.length + 1}`, kind: "count", table: table.id, cols: [v.x], conds: [s.back ? { col: v.x, op: "<=", value: txt(s.to) } : { col: v.x, op: ">=", value: txt(s.from) }], value: s.value, text: String(s.value), of: s.of, from: "all", n: s.of, meets: [], pull: 0.5, words: `${many(table.rowName)} ${s.said}` }; f.where = f.conds.map((c) => `${c.col} ${c.op} ${c.value}`).join(" and ");
-      m.facts.push(f); mark = { f, only: v.only }; statedMark = undefined; if (s.title !== pick.title && !/\{/.test(pick.title)) { miss("claim", "title: one of them came on the day itself, so it says from that day on"); pick.title = s.title; }
+      // The run of dates already picked out is kept where it is the same ones.
+      if (!mark || mark.f.kind !== "count" || mark.f.value !== s.value) { m.facts.push(f); mark = { f, only: v.only }; } statedMark = undefined; if (s.title !== pick.title) { miss("claim", "one of the dates counted is the day itself, so the title says from that day on"); pick.title = s.title; }
     }
     if (!mark && !statedMark && !markOf(m, v)) { const all = m.facts.find((f) => f.table === table.id && f.kind === "rows"); if (all) { miss("mark", "nothing was marked"); mark = { f: all, only: v.only }; } }
   }
@@ -225,8 +226,6 @@ export function choose(m: Settled, raw?: unknown): Outcome {
 
   return finish(m, pick, v, fact, statedMark, also, misses, asked.map((q, i) => (q ? got[i]?.name ?? null : "")).filter((q) => q !== ""));
 }
-/** The title speaks of an event that is one of the rows, which is counted from its own row. */
-function afterRow(t: Table, x: string, title: string): boolean { const label = t.cols.find((c) => c.type === "label" || (c.type === "group" && c.name !== x)), want = stems(/\b(?:after|since|once|following|before)\b\s+(.*)$/i.exec(title)?.[1] ?? ""); return !!label && label.raw.some((r, i) => t.keep[i] && [...stems(r)].filter((w) => want.has(w)).length >= 2); }
 /** Nothing the write-up says meets these columns, and they can be drawn all the same: the biggest of the shares is the one picked out, as it would be by eye. */
 function plainest(m: Settled, v: View): F | undefined {
   if (v.form !== "shares") return undefined; const y = colOf(tableOf(m, v.table)!, v.y[0]), yes = y?.levels?.find((l) => /^yes$/i.test(l)) ?? y?.levels?.at(-1);

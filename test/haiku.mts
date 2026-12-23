@@ -69,7 +69,8 @@ const WANT2: Record<string, Want2> = {
   "06": { origin: "ai", form: "marks", title: "Cache made slowest requests 4.1 times faster", mark: /95th percentile/, sees: [/>1,207</, />296</, />2,493</], never: [/>48\.\d/, />999</] },
   "07": { origin: "ai", form: "shares", title: "Compliance rose from 58.9% to 81.3% after a reminder poster", mark: /Hands cleaned of Opportunities, Weeks 11-18|HH done of Opps seen, Weeks 11-18/, sees: [/>58.9%</, />81.3%</, />74.2%</] },
   "08": { origin: "ai", form: "marks", title: "Without the heatwave, the card's 4.6% rise isn't a clear difference", mark: /percentage change: mean Takings, from 3 Jul, without/, sees: [/>£448</, />£469</, /could be chance/], never: [/>£583</] },
-  "09": { origin: "ai", form: "dated", title: "5 of 9 school events bunched after the Ellery Mill fire", mark: /where they bunch/, sees: [/9 events/] },
+  // The judge of round four: the five take in the fire itself, and only four came after it. So the title says from the fire on.
+  "09": { origin: "ai-repaired", form: "dated", title: "5 of 9 school events bunched from the Ellery Mill fire on", mark: /where they bunch/, sees: [/9 events/] },
   "10": { origin: "ai-repaired", form: "shares", title: "The new panel: 5 of 6 found the hours within ten seconds", mark: /New signs/, sees: [/Old window/, /of 6/] },
   "11": { origin: "ai", form: "shares", title: "Late claims let in rose to 44% after Saltmere", mark: /after Saltmere/, sees: [/of 18/] },
   "12": { origin: "ai-repaired", form: "cloud", title: "Long axis and distance from west end", sees: [/for each 100 m/, /Long axis, mm/], never: [/correlation/i, /for each m\b/], lost: /correlation/ },

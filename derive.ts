@@ -209,7 +209,7 @@ const dateCol = (name: string, d: number[], grain: Grain): Col => ({ name, short
 function eventTable(e: Event[], id: string): Table {
   const day = e.some((x) => x.grain === "day"), cols: Col[] = [{ name: "Event", short: "Event", type: "label", dp: 0, raw: e.map((x) => x.label), gaps: 0 }, dateCol("Date", e.map((x) => x.d), day ? "day" : "year")];
   const years = e.filter((x) => x.grain === "year").length;
-  return { id, from: { kind: "doc-table", file: "", part: "dates in the write-up" }, n: e.length, cols, left: [], keep: new Uint8Array(e.length).fill(1), notes: [`${e.length} dates the write-up gives to events.`, ...(years && day ? [`${years} of them have only a year, and are drawn at its start.`] : [])], rowName: "event", made: true };
+  return { id, from: { kind: "doc-table", file: "", part: "dates in the write-up" }, n: e.length, cols, left: [], keep: new Uint8Array(e.length).fill(1), notes: [`${e.length} dates the write-up gives to events.`, ...(years && day ? [`${years} of the ${e.length} events ${years === 1 ? "has" : "have"} only a year, and ${years === 1 ? "is" : "are"} drawn at the start of that year.`] : [])], rowName: "event", made: true };
 }
 function refTable(r: Reference[], id: string): Table {
   const levels = TYPES.filter((t) => r.some((x) => x.type === t));
