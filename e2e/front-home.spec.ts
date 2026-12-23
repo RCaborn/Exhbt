@@ -231,6 +231,19 @@ test("the looks are eight radios, moved through with the arrow keys, each with i
   await expect(radios.nth(6)).toBeChecked();
 });
 
+test("pressing a look leaves the page where it was", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto(PARTS);
+  const radios = await looks(page).getByRole("radio").all();
+  await radios[0]!.scrollIntoViewIfNeeded();
+  const at = await page.evaluate(() => scrollY);
+  for (const radio of [...radios.slice(1), radios[0]!]) {
+    await radio.check();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await page.evaluate(() => scrollY), (await radio.getAttribute("value"))!).toBe(at);
+  }
+});
+
 test("a look pressed before the page's script has loaded stays pressed", async ({ page }) => {
   let go = () => {};
   const held = new Promise<void>((done) => (go = done));
