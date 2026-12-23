@@ -3,12 +3,13 @@ import { saveStartAction } from "@/app/(start)/build/actions";
 import type { FigureHunt, IntakeItem } from "@/lib/draft-intake";
 import type { StartEvent } from "@/lib/start-events";
 import type { StartDraft } from "@/lib/start-types";
-import { LATE } from "@/lib/start/build-words";
+import { curly, LATE } from "@/lib/start/build-words";
 import { answersOf, askAnswer, claimAnswer, draftAnswer, nextJob, type Job } from "@/lib/start/build";
 import { holdBuild } from "@/lib/start/keep";
 import { putKept } from "@/lib/start/keep-files";
 import { hasWork, usable } from "@/lib/start/state";
-import { deskOf, type Cut, type Desk } from "./files";
+import { deskOf, LOST_FILE, type Cut, type Desk } from "./files";
+import { inTime } from "./in-time";
 import type { Stage } from "./stage";
 
 /*
@@ -20,6 +21,13 @@ import type { Stage } from "./stage";
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** The server gives the AI two minutes. */
 const LATE_MS = 118_000;
+/**
+ * The longest each part may take before the build says it couldn't reach us, or goes on without it. The draft's and the
+ * scan's are the server's own time and a little for the way there and back.
+ */
+const PATIENCE = { quick: 15_000, home: 20_000, intro: 30_000, figure: 75_000, scan: 125_000, draft: 126_000 };
+/** A file has as long as its size needs on a slow phone's connection, about 40 KB a second. */
+export const uploadTime = (bytes: number) => AbortSignal.timeout(30_000 + bytes / 40);
 
 /** Counts a step for the person signed in. It never holds anything up. */
 export const count = (e: StartEvent) => void fetch("/api/build/event", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(e), keepalive: true }).catch(() => undefined);
@@ -84,7 +92,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
   /** Their files as the draft and the figure pick take them, with one the browser has lost said so. */
   async function items(): Promise<Awaited<ReturnType<Desk["intake"]>>> {
     const got = await desk.intake();
-    for (const id of got.gone) stage.dispatch({ do: "file-bad", id, why: "This browser no longer has this file. Remove it and add it again." });
+    for (const id of got.gone) stage.dispatch({ do: "file-bad", id, why: LOST_FILE });
     return got;
   }
   async function lookForFigure(all: IntakeItem[], held: Awaited<ReturnType<Desk["intake"]>>["held"]) {
@@ -99,8 +107,11 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
       if (waitMs) await wait(waitMs);
       const { build } = get();
       try {
-        const res = await fetch(`/api/build/state?build=${encodeURIComponent(build.id)}`, { cache: "no-store" });
-        stage.dispatch(askAnswer(res.status, await res.json().catch(() => null), Date.now()));
+        const res = await fetch(`/api/build/state?build=${encodeURIComponent(build.id)}`, { cache: "no-store", signal: AbortSignal.timeout(PATIENCE.quick) });
+        const said = (await res.json().catch(() => null)) as { id?: string } | null;
+        // Somebody else has signed in to this browser since this page was opened. Nothing of theirs goes on that account.
+        if (said?.id && stage.known.account && said.id !== stage.known.account.id) return void stage.restart();
+        stage.dispatch(askAnswer(res.status, said, Date.now()));
       } catch {
         offline();
       }
@@ -109,7 +120,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
       const form = new FormData();
       form.set("username", link);
       try {
-        const a = claimAnswer(await claimUsernameAction(undefined, form));
+        const a = claimAnswer(await inTime(claimUsernameAction(undefined, form), PATIENCE.quick));
         stage.dispatch(a);
         if (a.do === "claimed" && a.link !== "yours") count({ name: "build_failed", step: "link" });
       } catch {
@@ -119,7 +130,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
     async save() {
       if (!get().build.sentAt) count({ name: "build_started", files: Math.min(20, usable(get()).length) });
       try {
-        const saved = await saveStartAction(answersOf(get()));
+        const saved = await inTime(saveStartAction(answersOf(get())), PATIENCE.quick);
         if (saved.ok) return void stage.dispatch({ do: "saved" });
         count({ name: "build_failed", step: "save" });
         stage.dispatch({ do: "trouble", trouble: { kind: "save", say: saved.error } });
@@ -135,15 +146,20 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
         await desk.load(f);
         const file = desk.paper(id)?.file;
         if (!file) {
-          stage.dispatch({ do: "file-bad", id, why: "This browser no longer has this file. Remove it and add it again." });
+          stage.dispatch({ do: "file-bad", id, why: LOST_FILE });
           continue;
         }
         try {
-          stage.dispatch({ do: "stored", id, fileId: await storeFile(file) });
-        } catch {
+          stage.dispatch({ do: "stored", id, fileId: await storeFile(file, uploadTime(file.size)) });
+        } catch (e) {
           if (!navigator.onLine) return offline();
+          const { status, message } = e as { status?: number; message: string };
+          if (status === 401) return void stage.dispatch({ do: "signed-out" });
           count({ name: "build_failed", step: "upload" });
-          stage.dispatch({ do: "store-refused", id });
+          // Refused for what it is, so trying again would only be refused again.
+          const theirs = status !== undefined && status >= 400 && status < 500 && status !== 429;
+          stage.dispatch({ do: "store-refused", id, why: theirs ? curly(message) : undefined });
+          if (get().trouble || get().step !== "build") return;
         }
       }
     },
@@ -152,12 +168,12 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
       if (!f) return;
       await desk.load(f);
       const file = desk.paper(id)?.file;
-      if (!file) return void stage.dispatch({ do: "file-bad", id, why: "This browser no longer has this file. Remove it and add it again." });
+      if (!file) return void stage.dispatch({ do: "file-bad", id, why: LOST_FILE });
       const body = new FormData();
       body.set("file", file);
       let res: Response;
       try {
-        res = await fetch("/api/files/transcribe", { method: "POST", body });
+        res = await fetch("/api/files/transcribe", { method: "POST", body, signal: AbortSignal.timeout(PATIENCE.scan) });
       } catch {
         return offline();
       }
@@ -190,7 +206,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
       }
       stage.dispatch({ do: "drafting", at: from });
       try {
-        const res = await fetch("/api/exhbts/draft", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        const res = await fetch("/api/exhbts/draft", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(PATIENCE.draft) });
         const said = (await res.json().catch(() => null)) as Partial<StartDraft> | null;
         const a = draftAnswer(res.status, said);
         if (a.do === "drafted" && said?.work) desk.mark({ work: said.work });
@@ -201,7 +217,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
         stage.dispatch(a);
       } catch {
         // It may have been written and only the answer lost, so the server is asked before anything is said.
-        stage.dispatch({ do: "lost" });
+        stage.dispatch({ do: "lost", offline: !navigator.onLine });
         if (!navigator.onLine) offline();
       }
       const { trouble } = get();
@@ -213,7 +229,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
     },
     async home() {
       try {
-        const res = await fetch("/api/exhbts/draft", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ buildId: get().build.id }) });
+        const res = await fetch("/api/exhbts/draft", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ buildId: get().build.id }), signal: AbortSignal.timeout(PATIENCE.home) });
         const said = (await res.json().catch(() => null)) as Partial<StartDraft> | null;
         if (said?.work) desk.mark({ work: said.work });
         stage.dispatch({ do: "home", home: (res.ok && said?.home) || null });
@@ -227,7 +243,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
         const { items: all, held } = await desk.intake();
         const h = await lookForFigure(all, held);
         hunt = null;
-        const { figure, news } = await h.settle(project!.id, project!.format);
+        const { figure, news } = await inTime(h.settle(project!.id, project!.format), PATIENCE.figure);
         // Drawing it holds a slow phone up, so the dots land first.
         if (figure) await desk.settled();
         const cut = figure && (await cutOf(figure, all, held).catch(() => null));
@@ -241,7 +257,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
     },
     async intro() {
       try {
-        const got = await suggestIntroAction({});
+        const got = await inTime(suggestIntroAction({}), PATIENCE.intro);
         if (!got.ok && !got.needAim && !got.stop) count({ name: "build_failed", step: "intro" });
         stage.dispatch({ do: "introduced", lines: got.ok ? got.intros : [] });
       } catch {
@@ -265,7 +281,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
   /** After the second failure their stored files go, so they don't count against their storage. This browser still has them. */
   async function giveBack() {
     const ids = usable(get()).flatMap((f) => f.fileId ?? []);
-    await Promise.all(ids.map((id) => fetch(`/api/files/${id}`, { method: "DELETE" }).catch(() => undefined)));
+    await Promise.all(ids.map((id) => fetch(`/api/files/${id}`, { method: "DELETE", signal: AbortSignal.timeout(PATIENCE.quick) }).catch(() => undefined)));
     stage.dispatch({ do: "files-deleted" });
   }
 

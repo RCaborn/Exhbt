@@ -26,6 +26,8 @@ export type Stage = {
   back: () => void;
   /** One polite line for a screen reader, after the focus has moved. Gone after 4 seconds. */
   say: (line: string) => void;
+  /** One line at the top of the window, for a few seconds. */
+  toast: (line: string) => void;
   /** Work a key sets off, done after the key has painted. `flush` does it now. */
   later: (name: string, f: () => void) => void;
   flush: () => void;
@@ -47,7 +49,12 @@ export type Stage = {
   takeOver: () => void;
   /** Goes to another page. The answers are written first, or with `kept` false they are cleared. */
   leave: (href: string, kept?: boolean) => void;
+  /** Somebody else is signed in now, or nobody is: the page is asked for again, and this tab writes nothing more. */
+  restart: (leaving?: boolean) => void;
 };
+
+/** Said wherever a press needs the network and there is none. */
+export const OFFLINE = "You’re offline. We’ll carry on when you’re back.";
 
 /** What a screen is given. `screen` is which one, for the files that draw more than one. */
 export type ScreenProps = { screen: Screen; s: StartState; look: Look; stage: Stage };

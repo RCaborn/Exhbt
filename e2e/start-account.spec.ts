@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Route } from "@playwright/test";
+import { backToBuild } from "../lib/start-types";
 import { uniqueEmail } from "./helpers";
 import { answers, answersWith, axe, connection, fits, go, heading, kept, LAPTOP, open, openOn, PHONE, problem, put, ready, SIZES, switchOn, uniqueLink, wall } from "./start";
 
@@ -97,7 +98,7 @@ for (const [on, viewport] of SIZES) {
       const back = await context.newPage();
       await back.goto(href);
       await expect(back).toHaveURL(/\/build\?step=(make|done)$/);
-      await expect(heading(page, "You've carried on in another tab")).toBeVisible();
+      await expect(heading(page, "You’ve carried on in another tab")).toBeVisible();
       await expect.poll(async () => (await theirs(back)).username, { timeout: 30_000 }).toBe(link);
       await expect.poll(async () => (await kept(back))?.state.build.saved).toBe(true);
       expect(await theirs(back)).toMatchObject({ name: "Alex McNeil", aim: "data" });
@@ -129,7 +130,7 @@ for (const [on, viewport] of SIZES) {
       await axe(other, "signed in elsewhere");
       expect(posted).toEqual([]);
       await go(other).click();
-      await expect(heading(other, "What's your name?")).toBeVisible();
+      await expect(heading(other, "What’s your name?")).toBeVisible();
       // The browser they started in has its answers still.
       await page.reload();
       await expect(heading(page, /^Keep /)).toBeVisible();
@@ -148,15 +149,16 @@ test.describe("Google", () => {
     await withGoogle(page, async (route) => {
       posted = route.request().postData() ?? "";
       // A page that sends them on, as Google's does. Safari's engine can't be answered with a redirect here.
-      await route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(`/auth/dev?email=${encodeURIComponent(to)}&next=${encodeURIComponent("/build?step=make")}`)})</script>` });
+      await route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(`/auth/dev?email=${encodeURIComponent(to)}&next=${encodeURIComponent(new URLSearchParams(posted).get("next") ?? "")}`)})</script>` });
     });
-    await openOn(page, answersWith(link));
+    const state = answersWith(link);
+    await openOn(page, state);
     await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
     await fits(page, "the account with Google");
     await axe(page, "the account with Google");
     await page.getByRole("button", { name: "Continue with Google" }).click();
     await expect.poll(async () => (await kept(page).catch(() => null))?.state.build.link, { timeout: 60_000 }).toBe("yours");
-    expect(new URLSearchParams(posted).get("next")).toBe("/build?step=make");
+    expect(new URLSearchParams(posted).get("next")).toBe(backToBuild(state.build.id));
     expect((await theirs(page)).username).toBe(link);
     const me = (await kept(page))!.owner;
     await expect.poll(async () => (await eventsOf(page, "build_account_done")).filter((e) => e.userId === me).map((e) => e.props.how)).toEqual(["google"]);
@@ -285,6 +287,49 @@ test.describe("coming back", () => {
     await devLink(page).click();
     await expect.poll(async () => (await kept(page).catch(() => null))?.state.build.saved, { timeout: 60_000 }).toBe(true);
     expect((await theirs(page)).username).toBe(link);
+  });
+
+  test("answers that were here before somebody signed in are asked about, and nothing is put on their account until they say", async ({ page }) => {
+    const link = uniqueLink("al");
+    const wrote: string[] = [];
+    page.on("request", (r) => r.method() !== "GET" && !r.url().endsWith("/api/pv") && wrote.push(new URL(r.url()).pathname));
+    // Signed in the ordinary way, and in with somebody else's link. Neither says whose the answers are.
+    for (const to of ["/build", "/build?step=make", `/build?step=make&for=${crypto.randomUUID()}`]) {
+      await put(page, answersWith(link), { owner: null });
+      await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail("start-here"))}&next=${encodeURIComponent(to)}`);
+      await expect(heading(page, "Are these your answers?"), to).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator(".start-sheet")).toContainText("Alex McNeil gave them in this browser before you signed in.");
+      await page.waitForTimeout(1_500);
+      expect(await theirs(page), to).toMatchObject({ name: "", username: null, aim: "" });
+    }
+    expect(wrote).toEqual([]);
+    await fits(page, "whose answers");
+    await axe(page, "whose answers");
+    await go(page).click();
+    await expect.poll(async () => (await theirs(page)).username, { timeout: 60_000 }).toBe(link);
+
+    // Not theirs: they go, and the start is empty.
+    await put(page, answersWith(uniqueLink("al")), { owner: null });
+    await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail("start-not"))}&next=${encodeURIComponent("/build")}`);
+    await expect(heading(page, "Are these your answers?")).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Start again" }).click();
+    await page.getByRole("button", { name: "Clear them" }).click();
+    await expect(heading(page, "What’s your name?")).toBeVisible({ timeout: 60_000 });
+    expect(JSON.stringify(await kept(page))).not.toContain("McNeil");
+  });
+
+  test("logged out in another tab, this one lets go of what it was showing", async ({ page, context }) => {
+    await page.request.get(`/auth/dev?email=${encodeURIComponent(uniqueEmail("start-out"))}&next=/account`, { maxRedirects: 0 });
+    await open(page);
+    await page.locator("#start-name").fill("Alex McNeil");
+    await expect.poll(async () => (await kept(page))?.state.name).toBe("Alex McNeil");
+    const other = await context.newPage();
+    await other.goto("/account");
+    await other.getByRole("button", { name: /log out/i }).first().click();
+    await expect(page.locator("#start-name")).toHaveValue("", { timeout: 60_000 });
+    await page.locator("#start-name").fill("Bea Jones");
+    await expect.poll(async () => (await kept(page))?.state.name).toBe("Bea Jones");
+    expect((await kept(page))?.owner, "nobody is signed in, so it is nobody's yet").toBeNull();
   });
 
   test("someone else signing in on this browser doesn't get these answers", async ({ page }) => {

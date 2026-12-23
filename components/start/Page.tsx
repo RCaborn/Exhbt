@@ -9,9 +9,8 @@ import { aimFrom } from "@/lib/start/headings";
 import { hasWork, type StartState, type Step } from "@/lib/start/state";
 import { studyLine } from "@/lib/start/study-line";
 import type { StartAccount } from "@/lib/start-types";
-import { Address } from "./Address";
 import { createField, type Field } from "./field";
-import { Hung } from "./Hung";
+import { useRest } from "./late";
 import { boxOf, drawn, fitName, groundOf, partsOf } from "./measure";
 import type { Stage } from "./stage";
 import type { Shown } from "./store";
@@ -52,9 +51,10 @@ export type PageHandle = {
  */
 export const StartPage = memo(function StartPage({ stage, handle, moves }: { stage: Stage; handle: RefObject<PageHandle | null>; moves: () => boolean }) {
   const [{ s, look }, setShown] = useState<Shown>(stage.store.shown);
+  const rest = useRest();
   const wall = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
-  const rest = useRef<HTMLCanvasElement>(null);
+  const still = useRef<HTMLCanvasElement>(null);
   const air = useRef<HTMLCanvasElement>(null);
   const latest = useRef(s);
 
@@ -122,13 +122,13 @@ export const StartPage = memo(function StartPage({ stage, handle, moves }: { sta
       soon = 0;
       const el = page.current;
       const now = latest.current;
-      if (!el || !rest.current || !air.current) return;
+      if (!el || !still.current || !air.current) return;
       const w = el.clientWidth;
       const h = Math.ceil((innerHeight + 340) / 100) * 100;
       if (!w) return;
       const hasProject = !!now.build.project;
       const first = !field;
-      field ??= createField(rest.current, air.current, stage.still, Math.max(1, Number(stage.arrived.get("pace")) || 1));
+      field ??= createField(still.current, air.current, stage.still, Math.max(1, Number(stage.arrived.get("pace")) || 1));
       if (w !== W || h > H || h < H - 500) [W, H] = [w, h];
       field.size(W, H);
       const name = saidOf(now, stage.known.account).name;
@@ -304,18 +304,18 @@ export const StartPage = memo(function StartPage({ stage, handle, moves }: { sta
       data-waiting-studies={waitsFor.studies ? "" : undefined}
     >
       <div ref={page} className="start-page" inert={!live}>
-        <canvas ref={rest} aria-hidden className="start-dots" />
+        <canvas ref={still} aria-hidden className="start-dots" />
         <PortfolioHome
           person={{ username: null, name: who.name, headline: who.studies || (waitsFor.studies ? "\u00a0" : null), photoUrl: look.photo }}
           projects={s.home ? [s.home] : []}
           featuredId={null}
           sections={["featured"]}
           tiles={{}}
-          chipSlot={<div className="start-address">{address && <Address link={link} mine={s.build.link === "yours" || !!s.who.link} s={s} stage={stage} />}</div>}
+          chipSlot={<div className="start-address">{address && rest && <rest.Address link={link} mine={s.build.link === "yours" || !!s.who.link} s={s} stage={stage} />}</div>}
           introSlot={
             <div className="start-intro" data-none={built && !work ? "" : undefined}>
               {introduced ? (
-                <Hung place="intro" s={s} look={look} stage={stage} />
+                rest && <rest.Hung place="intro" s={s} look={look} stage={stage} />
               ) : (
                 <>
                   {who.aim && (
@@ -327,7 +327,7 @@ export const StartPage = memo(function StartPage({ stage, handle, moves }: { sta
                   <i className="start-pale" />
                 </>
               )}
-              {tucked && work && <Hung place="tile" s={s} look={look} stage={stage} />}
+              {tucked && work && rest && <rest.Hung place="tile" s={s} look={look} stage={stage} />}
             </div>
           }
           bandSlot={
@@ -337,16 +337,16 @@ export const StartPage = memo(function StartPage({ stage, handle, moves }: { sta
                   <p>
                     <span>{built ? "Your first project goes here" : "Your best project goes here"}</span>
                   </p>
-                  <Hung place="main" s={s} look={look} stage={stage} />
+                  {rest && <rest.Hung place="main" s={s} look={look} stage={stage} />}
                 </div>
                 <div className="start-frame" data-frame="left">
-                  <Hung place="left" s={s} look={look} stage={stage} />
+                  {rest && <rest.Hung place="left" s={s} look={look} stage={stage} />}
                 </div>
                 <div className="start-frame" data-frame="right">
-                  <Hung place="right" s={s} look={look} stage={stage} />
+                  {rest && <rest.Hung place="right" s={s} look={look} stage={stage} />}
                 </div>
               </div>
-              <Hung place="below" s={s} look={look} stage={stage} />
+              {rest && <rest.Hung place="below" s={s} look={look} stage={stage} />}
             </>
           }
         />

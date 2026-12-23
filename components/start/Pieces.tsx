@@ -256,7 +256,7 @@ type Found = { leaves: Leaf[]; marks: { leaf: number; x: number; y: number; w: n
 function FileFace({ id, face, lead, s, stage, desk, still }: { id: string; face: Leaf; lead: StartFile | null; s: StartState; stage: Stage; desk: Desk; still: boolean }) {
   const strip = useRef<HTMLDivElement>(null);
   const [found, setFound] = useState<Found | null>(null);
-  const writing = !!lead && lead.status === "ready" && s.step === "build" && s.build.sentAt !== null && !s.build.project && !s.trouble;
+  const writing = !!lead && lead.status === "ready" && s.step === "build" && !s.build.project && !s.trouble;
 
   useEffect(() => {
     if (!writing) return;
@@ -301,7 +301,7 @@ function FileFace({ id, face, lead, s, stage, desk, still }: { id: string; face:
           if (!on) return;
           seen.push(n.t);
           marks.push({ leaf: at, x: n.x * 100, y: (n.y / leaf.ratio) * 100, w: n.w * 100, h: (n.h / leaf.ratio) * 100 });
-          if (!stage.still()) show();
+          show();
           await beat(stage, 230);
         }
       }

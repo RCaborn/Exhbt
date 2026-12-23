@@ -38,7 +38,7 @@ export type { UsernameState };
 
 /** Claims or changes the username (claim-username.ts). */
 export async function claimUsernameAction(_prev: UsernameState, form: FormData): Promise<UsernameState> {
-  return claimUsername(form);
+  return claimUsername(form.get("username"));
 }
 
 /* ---------- the photo ---------- */

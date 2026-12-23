@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
 import { countFromConnection, giveBack } from "@/lib/connection-limit";
 import { ENTITLEMENTS, type Plan } from "@/lib/entitlements";
-import { usernameClaimProblem } from "@/lib/hosts";
+import { isKeptBack, NOT_FREE, usernameClaimProblem } from "@/lib/hosts";
 import { canClaimLink, FREE_KEEPS_ONE } from "@/lib/link-rules";
 import { getPlan } from "@/lib/plan";
 import { isPhase2Enabled } from "@/lib/site";
@@ -18,6 +18,9 @@ import { getStore } from "@/lib/store";
 
 /** Username claims (changes included) a person can make in an hour. */
 const USERNAME_CLAIMS_PER_HOUR = 5;
+/** Names a person on Free can be told they can't have in an hour. */
+const REFUSALS_PER_HOUR = 10;
+const TOO_MANY = "You've changed your username several times in the last hour. Try again later.";
 
 /**
  * `why`, for the start at /build, only while its switch isn't off (decision 0045): somebody has the name or it is kept
@@ -30,12 +33,12 @@ export type UsernameState = { name?: string; error?: string; saved?: boolean; up
  * (canClaimLink, lib/link-rules.ts). The old one redirects for 30 days (the store keeps it). A username someone already
  * has stays theirs on any plan.
  */
-export async function claimUsername(form: FormData): Promise<UsernameState> {
+export async function claimUsername(said: unknown): Promise<UsernameState> {
   if (!isPhase2Enabled()) return { error: "This isn't available yet." };
   const user = await getCurrentUser();
   if (!user) return { error: LOGGED_OUT_SAVE };
 
-  const name = String(form.get("username") ?? "").trim().toLowerCase();
+  const name = String(said ?? "").trim().toLowerCase();
   const store = getStore();
   const current = (await store.getPortfolioProfile(user.id)).username;
   if (current === name) return { name, saved: true };
@@ -46,16 +49,23 @@ export async function claimUsername(form: FormData): Promise<UsernameState> {
   if (!verdict.ok) return { name, error: verdict.reason, upgradeTo: verdict.upgradeTo, ...why("has-one") };
 
   const problem = usernameClaimProblem(name);
-  if (problem) return { name, error: problem, ...why("taken") };
+  const pays = ENTITLEMENTS[plan].publicPortfolio;
+  if (problem && (pays || !isKeptBack(name))) return { name, error: problem, ...why("taken") };
 
   // Rate limit: the user id stands in for the ipHash the event counter matches on.
-  if ((await store.countRecentEvents("username_claimed", user.id, 1)) >= USERNAME_CLAIMS_PER_HOUR) {
-    return { name, error: "You've changed your username several times in the last hour. Try again later.", ...why("limit") };
-  }
-  const claimed = ENTITLEMENTS[plan].publicPortfolio ? await store.claimUsername(user.id, name) : await claimOnFree(user.id, name);
-  if (claimed === "limit") return { name, error: "That's today's limit for new links from this connection. Try again tomorrow.", ...why("limit") };
-  if (claimed === "has-one") return { name, error: FREE_KEEPS_ONE, upgradeTo: "premium", ...why("has-one") };
-  if (claimed === "taken") return { name, error: "That name is taken. Try another.", ...why("taken") };
+  if ((await store.countRecentEvents("username_claimed", user.id, 1)) >= USERNAME_CLAIMS_PER_HOUR) return { name, error: TOO_MANY, ...why("limit") };
+  if (!pays) {
+    // An account costs nothing on Free, so this mustn't be a way to find out who is here: a name somebody holds and one
+    // we keep back get the same words, and each is counted.
+    if ((await store.countRecentEvents("username_refused", user.id, 1)) >= REFUSALS_PER_HOUR) return { name, error: "That’s a lot of names in an hour. Try again later.", ...why("limit") };
+    const claimed = problem ? "taken" : await claimOnFree(user.id, name);
+    if (claimed === "limit") return { name, error: "That's today's limit for new links from this connection. Try again tomorrow.", ...why("limit") };
+    if (claimed === "has-one") return { name, error: FREE_KEEPS_ONE, upgradeTo: "premium", ...why("has-one") };
+    if (claimed === "taken") {
+      await store.logEvent("username_refused", user.id, { ipHash: user.id });
+      return { name, error: NOT_FREE, ...why("taken") };
+    }
+  } else if ((await store.claimUsername(user.id, name)) === "taken") return { name, error: "That name is taken. Try another.", ...why("taken") };
   await store.logEvent("username_claimed", user.id, { ipHash: user.id, changed: Boolean(current) });
   revalidatePath("/portfolio");
   revalidatePath("/exhbts");

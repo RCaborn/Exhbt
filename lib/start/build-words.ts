@@ -73,28 +73,31 @@ export function nowOf(s: StartState, waited: number): string {
 export function shareOf(s: StartState): number {
   const { build } = s;
   const parts = [build.saved, usable(s).every((f) => f.fileId), !!build.project, build.figure !== "todo", build.intros !== null];
+  // A link of their own to keep comes first, and moves the bar in the first second or two.
+  if (s.link && !s.noLink) parts.push(build.link !== "todo" || !!s.who.link);
   return parts.filter(Boolean).length / parts.length;
 }
 
 /** The draft was out for the two minutes the server gives it. */
 export const LATE = "This is taking much longer than it should.";
 
-/** What went wrong, over the buttons. `again`: Try again is offered. `online`: whether the browser says it is. */
+/** What went wrong, over the buttons. `again`: Try again is offered. `open`: so is their page, which is there unless they are offline. `online`: whether the browser says it is. */
 export function troubleOf(s: StartState, online: boolean): { say: string; again: boolean; open: boolean } | null {
   const t = s.trouble;
   if (!t) return null;
+  const say = (line: string, again = true) => ({ say: line, again, open: true });
   switch (t.kind) {
     case "store":
-      return { say: s.files.length === 1 ? "We couldn’t store your file. Nothing was lost; it’s still in this browser." : "We couldn’t store your files. Nothing was lost; they’re still in this browser.", again: true, open: false };
+      return say(s.files.length === 1 ? "We couldn’t store your file. Nothing was lost; it’s still in this browser." : "We couldn’t store your files. Nothing was lost; they’re still in this browser.");
     case "draft":
-      return { say: t.say === LATE ? LATE : `We couldn’t write up your project just now. Your ${usable(s).length > 1 ? "files are" : "file is"} stored, and this hasn’t used your draft.`, again: true, open: t.say === LATE };
+      return say(t.say === LATE ? LATE : `We couldn’t write up your project just now. Your ${usable(s).length > 1 ? "files are" : "file is"} stored, and this hasn’t used your draft.`);
     case "again":
-      return { say: "It still isn’t working. The fault is ours and your file is fine. Try again later from this browser.", again: false, open: true };
+      return say("It still isn’t working. The fault is ours and your file is fine. Try again later from this browser.", false);
     case "offline":
-      return online ? { say: "We couldn’t reach exhbt just now. Try again in a moment.", again: true, open: false } : { say: "You’re offline. We’ll carry on when you’re back.", again: false, open: false };
+      return online ? say("We couldn’t reach exhbt just now. Try again in a moment.") : { say: "You’re offline. We’ll carry on when you’re back.", again: false, open: false };
     case "refused":
-      return { say: curly(t.say ?? "We can’t write this up now."), again: false, open: true };
+      return say(curly(t.say ?? "We can’t write this up now."), false);
     case "save":
-      return { say: curly(t.say ?? "We couldn’t save your answers just now. They’re still in this browser. Try again in a moment."), again: true, open: false };
+      return say(curly(t.say ?? "We couldn’t save your answers just now. They’re still in this browser. Try again in a moment."));
   }
 }

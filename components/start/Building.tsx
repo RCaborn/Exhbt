@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { linesOf, nowOf, shareOf, troubleOf } from "@/lib/start/build-words";
+import { linesOf, nowOf, shareOf } from "@/lib/start/build-words";
 import { JadeTick } from "./Choices";
 import { Panel } from "./Panel";
 import type { ScreenProps } from "./stage";
-import "./work.css";
+import { outOf } from "./trouble";
+import { Whole } from "./Whole";
 
 const wires = (f: () => void) => {
   addEventListener("online", f);
@@ -21,7 +22,7 @@ const STAGES = [20_000, 45_000, 120_000];
 /** The build: a low sheet that says what is happening and what has happened, while the page is made above it. It does nothing itself (./build-run.ts). */
 export function Building({ s, stage }: ScreenProps) {
   const online = useSyncExternalStore(wires, () => navigator.onLine, () => true);
-  const trouble = troubleOf(s, online);
+  const trouble = outOf(s, stage, online);
   const lines = linesOf(s);
   const share = shareOf(s);
 
@@ -50,22 +51,8 @@ export function Building({ s, stage }: ScreenProps) {
   }, [key]);
   const [first] = useState(() => new Set(lines.map((l) => l.id)));
 
-  const again = () => {
-    stage.dispatch({ do: "again" });
-    document.getElementById("start-q")?.focus({ preventScroll: true });
-  };
-  const open = () => stage.leave("/portfolio");
   return (
-    <Panel
-      level={2}
-      shape="dock"
-      glass="thick"
-      q="Building your exhbt"
-      problem={trouble?.say}
-      go={trouble?.again ? "Try again" : trouble?.open ? "Open my exhbt" : undefined}
-      onNext={trouble?.again ? again : trouble?.open ? open : undefined}
-      ways={trouble?.again && trouble.open ? [{ label: "Open my exhbt", onClick: open }] : undefined}
-    >
+    <Panel level={2} shape="dock" glass="thick" q="Building your exhbt" {...trouble}>
       <p className="start-now" data-idle={now ? undefined : ""}>
         {now && now !== "Done" && (
           <svg viewBox="0 0 18 18" aria-hidden className="start-spin">
@@ -74,14 +61,16 @@ export function Building({ s, stage }: ScreenProps) {
         )}
         <span>{now ?? "Waiting"}</span>
       </p>
-      <div className="start-tube" role="progressbar" aria-label="Building your exhbt" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-valuetext={now ?? trouble?.say}>
+      <div className="start-tube" role="progressbar" aria-label="Building your exhbt" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-valuetext={now ?? trouble?.problem ?? undefined}>
         <i style={{ translate: `${(share - 1) * 100}%` }} />
       </div>
       <ul ref={log} className="start-log" tabIndex={0} aria-label="What’s done">
         {lines.map((l) => (
           <li key={l.id} data-line={l.id} data-bad={l.bad ? "" : undefined}>
             {l.bad ? <span aria-hidden className="start-mark" /> : <JadeTick className={first.has(l.id) ? "" : "start-pop"} />}
-            <span>{l.say}</span>
+            <span>
+              <Whole>{l.say}</Whole>
+            </span>
           </li>
         ))}
       </ul>

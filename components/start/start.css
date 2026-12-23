@@ -197,6 +197,12 @@
   cursor: pointer;
   touch-action: manipulation;
 }
+/* An address in a sentence goes to the next line whole, and is broken only when it is wider than a line by itself. */
+.start-whole {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .start-to-copy {
   position: fixed;
   top: 0;
@@ -239,6 +245,8 @@ button.start-pill {
     0 6px 12px -8px rgb(14 15 18 / 0.35);
   cursor: pointer;
   touch-action: manipulation;
+}
+:is(button.start-pill, .start-link) {
   transition: scale 320ms var(--give);
 }
 
@@ -355,7 +363,7 @@ button.start-pill::before {
 .start-years .start-chip {
   min-height: 44px;
 }
-:is(.start-chip, button.start-pill, .start-option):is(:active, [data-down]) {
+:is(.start-chip, button.start-pill, .start-option, .start-link):is(:active, [data-down]) {
   scale: 0.97;
   transition-duration: 90ms;
   transition-timing-function: ease-out;
@@ -1191,8 +1199,11 @@ button.start-pill::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.start-icon, .start-chip, button.start-pill, .start-option):is(:active, [data-down]) {
+  :is(.start-icon, .start-chip, button.start-pill, .start-option, .start-link):is(:active, [data-down]) {
     scale: 1;
+  }
+  .start-link:is(:active, [data-down]) {
+    text-decoration-color: currentColor;
   }
 }
 /* This mode takes every shadow away, so whatever had its edge from one gets a line, and the few marks that carry meaning
