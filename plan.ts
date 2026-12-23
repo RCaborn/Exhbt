@@ -142,6 +142,8 @@ export type Behind = {
   each?: string[];
   /** The table itself, when it isn't one of the person's as it was read: two sheets read as one, or a column worked out for each row. `table` is then only its name. */
   made?: Table;
+  /** Numbers in brackets stand above zero in the file, so they were asides and not losses. `above` in behind.ts puts them right, for the plain picture too. */
+  above?: true;
 };
 
 /* 4. What comes out ------------------------------------------------------------------------------ */

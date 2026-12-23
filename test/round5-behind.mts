@@ -1,4 +1,5 @@
-import { asks, behind, hunt } from "../behind";
+import { above, asks, behind, hunt } from "../behind";
+import { deep } from "../every";
 import { readAll } from "../read-all";
 import type { Copied } from "../plan";
 import { end, is } from "./ok";
@@ -17,6 +18,12 @@ for (const [name, make] of Object.entries(WAYS)) for (const seed of [101, 404]) 
   const w = WAYS["groups by columns"]!(rng(101)), m = await readAll(w.files), right = w.copied.rows[1]!.cells[0]!, slip: Copied = { ...w.copied, rows: w.copied.rows.map((r, i) => (i !== 1 ? r : { ...r, cells: [{ ...right, v: Number((right.v + 9).toFixed(1)), text: (right.v + 9).toFixed(1) }, r.cells[1]!] })) }, b = behind(slip, m);
   is("a slip: five of six come back", b?.hit === 5 && b.of === 6, JSON.stringify(b)); is("a slip: which one, and what the file gives", b?.miss?.row === 1 && b.miss.col === 0 && Math.abs(b.miss.v - right.v) < 0.051, JSON.stringify(b?.miss)); const q = b && asks(b, slip, m); is("a slip: asked in plain words", q === `Your write-up gives ${(right.v + 9).toFixed(1)} cm for Sand, Week 2, but pots.csv works out at ${right.text} cm. Which is right?`, q ?? "no question");
   const two: Copied = { ...slip, rows: slip.rows.map((r, i) => (i ? r : { ...r, cells: [{ ...r.cells[0]!, v: 3.3, text: "3.3" }, r.cells[1]!] })) }; is("two slips: nothing is said", !behind(two, m));
+}
+/* A number in brackets: a loss in a set of accounts, an aside in a sentence. The file says which, and nobody is asked. */
+{
+  const w = WAYS["groups by columns"]!(rng(101)), m = await readAll(w.files), aside: Copied = { ...w.copied, rows: w.copied.rows.map((r, i) => (i !== 1 ? r : { ...r, cells: [{ ...r.cells[0]!, v: -r.cells[0]!.v, text: `(${r.cells[0]!.text})` }, r.cells[1]!] })) }, b = behind(aside, m); is("brackets: an aside is put right", !!b && b.hit === b.of && !b.miss && b.above === true, JSON.stringify(b)); is("brackets: the number without them", !!b && above(aside).rows[1]!.cells[0]!.v === w.copied.rows[1]!.cells[0]!.v && !/\(/.test(above(aside).rows[1]!.cells[0]!.text) && deep(aside, b, m).every !== null);
+  const r = rng(6), sites = ["Hove", "Lancing", "Shoreham"], lines = Array.from({ length: 48 }, (_, i) => `${i + 1},${sites[i % 3]},${((i % 3) * 4 - 6 + 2 * (r() - 0.5)).toFixed(2)}`), v = sites.map((s) => { const q = lines.filter((l) => l.includes(s)).map((l) => Number(l.split(",")[2])); return q.reduce((a, x) => a + x, 0) / q.length; }), c: Copied = { kind: "dots", measure: "Mean weekly profit", unit: "\u00a3", across: [], rows: sites.map((name, i) => ({ name, cells: [{ v: Number(v[i]!.toFixed(2)), dp: 2, text: v[i]! < 0 ? `(${(-v[i]!).toFixed(2)})` : v[i]!.toFixed(2) }] })), rowIs: "shop", rowsAre: "shops", strong: [], title: "Only Shoreham made money", from: { kind: "typed", file: "report.md" }, leftOut: [] }, z = behind(c, await readAll([{ name: "weeks.csv", bytes: text(`week,shop,profit (\u00a3)\n${lines.join("\n")}\n`) }]));
+  is("brackets: a loss stays a loss", !!z && z.hit === 3 && !z.above, JSON.stringify(z));
 }
 /* The same numbers over again are no readings. */
 {

@@ -1,4 +1,4 @@
-import { apart, type Apart } from "./behind";
+import { above, apart, type Apart } from "./behind";
 import { settle, type Settled } from "./card";
 import { choose, finish, type Miss } from "./check";
 import type { View } from "./choose";
@@ -197,7 +197,7 @@ function groups(a: Ask): Built | null {
 
 export function deep(copied: Copied, behind: Behind, material: Material): Deep {
   const no = (why: string, misses: Miss[] = []): Deep => ({ every: null, show: "plain", why, misses });
-  if (behind.miss) return no("one of the copied numbers doesn't come back");
+  if (behind.miss) return no("one of the copied numbers doesn't come back"); if (behind.above) copied = above(copied);
   const s = apart(behind, copied, material); if (!s) return no("the rows can't be told apart again");
   const own = s.cells.find((q) => q.y)?.y, a: Ask = { c: copied, b: behind, s, m: material, rows: copied.rows.length, names: copied.kind === "shares" ? 1 : Math.max(1, copied.across.length), full: {}, Y: "", G: cap(copied.rowIs || "Group"), scale: behind.scale ?? 1, unit: copied.unit ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined), ...rowsSaid(s, material) };
   a.Y = called(a, reading(copied.measure), [...copied.rows.map((r) => r.name), ...copied.across.map((q) => q.name)]);

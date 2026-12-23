@@ -531,8 +531,14 @@ export function asks(b: Behind, c: Copied, m: Material): string | null {
 /** Every reading counts once, however many of the numbers it is in: 88 days, not 88 and then the 74 without the heatwave. */
 export function readings(s: Apart): number { const seen = new Set<string>(); for (const c of s.cells) for (const i of c.rows) seen.add(`${c.y && !c.y.levels ? c.y.name : ""}|${i}`); return seen.size; }
 
+/** A number in brackets is a loss in a set of accounts and an aside in a sentence. This reads it as an aside, above zero. */
+export function above(c: Copied): Copied { return { ...c, rows: c.rows.map((r) => ({ ...r, cells: r.cells.map((q) => (held(q) ? { ...q!, v: -q!.v, text: q!.text.replace(/[()]/g, "").trim() } : q)) })) }; }
+const held = (q: Cell | null): boolean => !!q && q.v < 0 && /^\s*[£$€]?\(/.test(q.text);
+
 export function behind(copied: Copied, material: Material): Behind | null {
-  const q = hunt(copied, material).best; if (!q) return null; const own = apart(q, copied, material); if (own) q.n = readings(own);
+  const h = hunt(copied, material); let q = h.best, up = false;
+  if ((!q || q.miss) && copied.rows.some((r) => r.cells.some(held))) { const z = hunt(above(copied), material, Math.max(50, MOST_MS - h.ms)).best; if (z && !z.miss) { q = z; up = true; } }
+  if (!q) return null; const own = apart(q, up ? above(copied) : copied, material); if (own) q.n = readings(own);
   const { table, y, yes, stat, rows, across, only, scale, n, hit, of, sure, both, ofYes, whole, each, made, miss } = q;
-  return { table, y, ...(yes ? { yes } : {}), stat, ...(rows ? { rows } : {}), ...(across ? { across } : {}), ...(only ? { only } : {}), ...(scale !== undefined ? { scale } : {}), n, hit, of, sure, ...(both ? { both } : {}), ...(ofYes ? { ofYes } : {}), ...(whole ? { whole } : {}), ...(each ? { each } : {}), ...(made ? { made } : {}), ...(miss ? { miss } : {}) };
+  return { table, y, ...(yes ? { yes } : {}), stat, ...(rows ? { rows } : {}), ...(across ? { across } : {}), ...(only ? { only } : {}), ...(scale !== undefined ? { scale } : {}), n, hit, of, sure, ...(both ? { both } : {}), ...(ofYes ? { ofYes } : {}), ...(whole ? { whole } : {}), ...(each ? { each } : {}), ...(made ? { made } : {}), ...(miss ? { miss } : {}), ...(up ? { above: true } : {}) };
 }
