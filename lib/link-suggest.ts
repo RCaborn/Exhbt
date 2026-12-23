@@ -12,9 +12,9 @@ export const LINK_MAX = 30;
 /** A first name and a surname are run together as the first suggestion up to this many characters. */
 const RUN_TOGETHER_MAX = 15;
 
-/** What the person typed, tidied for the page: spaces collapsed, at most `max` characters. */
+/** What the person typed, tidied for the page: spaces collapsed, nothing a keyboard can't type, at most `max` characters. */
 export function tidyName(typed: string, max: number): string {
-  return typed.replace(/\s+/g, " ").trimStart().slice(0, max);
+  return typed.replace(/\s+/g, " ").replace(/\p{Cc}/gu, "").trimStart().slice(0, max);
 }
 
 /** Whether there is anything to see in it. Some characters have no width, and a name made of those would be an empty page's. */
