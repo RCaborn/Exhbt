@@ -211,7 +211,7 @@ test.describe("with the switch open", () => {
     expect(await ask(me, { mark: { id, steps: steps.slice(1), mine: [0] } })).toEqual({ ok: false, error: changed });
     expect(await ask(me, { mark: { id, steps: steps.map((s) => `${s}.`), mine: [0] } })).toEqual({ ok: false, error: changed });
 
-    const lost = { ok: false, error: "We couldn't save that. Try again." };
+    const lost = { ok: false, error: "We couldn’t save that. Try again." };
     for (const who of [await someone(baseURL!, { as: unique("nosy"), set: "on" }), await someone(baseURL!, { set: "on" })]) {
       expect(await ask(who, { left: id })).toEqual({ left: null });
       expect(await ask(who, { mark: { id, steps, mine: [0] } })).toEqual(lost);
