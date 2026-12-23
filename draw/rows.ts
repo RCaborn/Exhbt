@@ -100,7 +100,7 @@ export const walk = (n: number, hot: (j: number) => boolean) => { const all = Ar
  * of what they measure: the title or the scale gives it, or else the first row does. "Site 1" and "Site 2" keep theirs.
  */
 function titled(g: Graph, levels: string[], by: string): string[] {
-  const all = levels.map((l) => g.called(l, by)), what = `${g.name(by).replace(/,(?!\d).*$/, "").trim()} `.toLowerCase(), cut = all.map((t) => (t.toLowerCase().startsWith(what) && /^[-\u2212]?[\d.,]+\s?(?:%|[^\d\s.,]\S*(?: \S+)?)$/.test(t.slice(what.length)) ? t.slice(what.length) : "")); if (cut.filter(Boolean).length < 2) return all;
+  const all = levels.map((l) => g.called(l, by)), what = `${g.name(by).replace(/,(?!\d).*$/, "").trim()} `.toLowerCase(), cut = all.map((t, i) => (t !== levels[i]!.trim() && t.toLowerCase().startsWith(what) && /^[-\u2212]?\d[\d.,]*\s?(?:%|[^\d\s.,]\S*)$/.test(t.slice(what.length)) ? t.slice(what.length) : "")); if (cut.filter(Boolean).length < 2) return all;
   const page = [g.words(g.r.title), ...g.r.y.map((n) => g.name(n)), g.r.names.scale ?? ""].join(" ").toLowerCase(), known = what.split(/[^a-z]+/).some((w) => w.length > 3 && page.includes(w.replace(/s$/, ""))); return all.map((t, i) => (cut[i] && (known || i > 0) ? cut[i]! : t));
 }
 

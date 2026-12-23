@@ -74,8 +74,8 @@ export function under(s: Scene, text: string): void {
  */
 export function lighter(note: string, shown: string): string {
   const n = /\d[\d,]*(?:\.\d+)?/.exec(shown)?.[0]; if (!n) return note;
-  const N = `(?:about |just )?[-\u2212£$€<>~]?${n.replace(/\./g, "\\.")}\\+?(?:\\s?(?:%|°[CF]?|[a-zµΩ][a-zµΩ/²³⁻¹·]{0,7}(?=[\\s,;.]|$)))??`, cut = [
-    [new RegExp(`^(.*\\S), ${N}(?= (?:at|in|on|for|with|after|before|by|from|when|near|over|under)\\b)`), "$1"], [new RegExp(`: ${N}, `), ": "], [new RegExp(`^${N}, `), ""], [new RegExp(`, ${N}, (?=[a-z])`), " "], [new RegExp(`, (?:rated |at |with )?${N}$`), ""],
+  const N = `(?:about |just )?[-\u2212£$€<>~]?${n.replace(/\./g, "\\.")}\\+?(?:\\s?(?:%|°[CF]?|[A-Za-zµΩ][A-Za-zµΩ/²³⁻¹·]{0,7}(?=[\\s,;.]|$)))??`, cut = [
+    [new RegExp(`^(.*\\S), ${N}(?= (?:at|in|on|for|with|after|before|by|from|when|near|over|under)\\b)`), "$1"], [new RegExp(`: ${N}, `), ": "], [new RegExp(`^${N}, `), ""], [new RegExp(`, ${N}, (?=[a-z])`), " "], [new RegExp(`, (?:rated |at |with )?${N}$`), ""], [new RegExp(`: ${N}(?: an? [a-z]+)?$`), ""],
   ] as const;
   for (const [re, to] of cut) { const t = note.replace(re, to).trim(); if (t !== note && t.split(/\s+/).length > 1 && !/[,:;]$/.test(t)) return cap(t); } return note;
 }

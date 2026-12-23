@@ -127,7 +127,7 @@ export function run(s: Scene, g: Graph) {
     if (endName) {
       for (const t of tags) { const p = t.k < 0 ? mids.at(-1)! : pts.filter((q) => q.k === t.k).at(-1)!.p; t.from = p; t.y = p[1]; }
       const lim: Tag | null = limitName.length && flats.length ? { name: limitName, y: flats.at(-1)!, from: [right, flats.at(-1)!] as Pt, sh: "ink" as Shade, k: -2 } : null, all = [...tags, ...(lim ? [lim] : [])];
-      const own = under1 ? all.find((t) => t.k === lineOf(noteAt!.i).k) : undefined; if (own) { const l = wrap(words, nameW - 12, s.tag, "r", s.m); if (l.length <= 5) { own.note = l; own.y += (l.length * s.tag * LEAD) / 2; said = true; } }
+      const own = under1 ? all.find((t) => t.k === lineOf(noteAt!.i).k) : undefined; if (own) { const l = wrap(lighter(words, text(noteAt!, lineOf(noteAt!.i).k)), nameW - 12, s.tag, "r", s.m); if (l.length <= 5) { own.note = l; own.y += (l.length * s.tag * LEAD) / 2; said = true; } }
       writeNames = endNames(s, all, { top: stripY + strip + 2, foot, right, rad, big, bold }, (y1) => { low = Math.max(low, y1); });
     }
     // The numbers picked out, each at its own point.
@@ -138,12 +138,12 @@ export function run(s: Scene, g: Graph) {
     }
     for (const q of meanAt) if (!(endName && steps[q.j] === last)) s.callout("finding", [[{ text: q.t, size: big, weight: "f" }]], { x: mids[q.j]![0], y: mids[q.j]![1], r: ring }, box, { near: 5, far: 120, must: true, prefer: [0, -1] });
     // The note, where its point has its number at the line's end or printed already.
-    if (!said) { const q = noteAt ? at1(noteAt.i) : undefined, to = q ?? (overall ? { p: mids.at(-1)! } : undefined), v = [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 100 : 130].map((m) => wrapN(m)); if (to && beside(v, to, { ...near, near: 6, far: s.phone ? 70 : 120, prefer: q ? away(q) : [0, -1] })) said = true; else if (to && !s.last) { s.want = 20; s.asks++; } }
+    const printed1 = noteAt ? lighter(words, text(noteAt, lineOf(noteAt.i).k)) : words; if (!said) { const q = noteAt ? at1(noteAt.i) : undefined, to = q ?? (overall ? { p: mids.at(-1)! } : undefined), v = [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 100 : 130].map((m) => wrapN(m, printed1)); if (to && beside(v, to, { ...near, near: 6, far: s.phone ? 70 : 120, prefer: q ? away(q) : [0, -1] })) said = true; else if (to && !s.last) { s.want = 20; s.asks++; } }
     writeNames(); s.h = Math.max(s.h, low + 4);
     if (levels.length && !endName && g.limit()) s.lineName(g.limit(), seg([left, flats.at(-1)!], [right, flats.at(-1)!]), box);
     if (px !== null) upright(s, "guides", px, sign1 ? (sign1.over ? stripY + sign1.h + 2 : stripY + 3) : top, foot, "gx-guide");
     s.h = Math.max(s.h, end + 2);
-    for (const t of loose) under(s, t); if (!said) under(s, fronted(noteAt && many ? lineOf(noteAt.i).name : "", words));
+    for (const t of loose) under(s, t); if (!said) { if (saidTwice(g)) s.asides.push(words); else under(s, fronted(noteAt && many ? lineOf(noteAt.i).name : "", printed1)); }
     if (across === null && r.guide?.axis === "x" && g.limit()) under(s, g.limit());
     for (const t of gaps(every, steps, lab, y0.unit, title)) s.said.push(t);
     hits(); return true;
