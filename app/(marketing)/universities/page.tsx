@@ -13,6 +13,9 @@ import { LeadForm } from "./LeadForm";
 
 export const metadata: Metadata = marketingMetadata("universities");
 
+// Per request, as home and pricing are: what Max includes follows a switch read at runtime (marketingFeatures).
+export const dynamic = "force-dynamic";
+
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
     q: "Who owns what students write?",
@@ -73,7 +76,7 @@ export default function UniversitiesPage() {
 }
 
 /** The page under its top: what a licence gives, and the form. */
-function Sections() {
+async function Sections() {
   return (
     <div className="mx-auto max-w-[72rem] px-4 pb-24 sm:px-8">
       <section aria-labelledby="roadmap" className={SECTION}>
@@ -145,7 +148,7 @@ function Sections() {
             Every student at your university gets {PLAN_NAMES.max}. This is what the plan includes:
           </p>
         </div>
-        <FeatureList items={marketingFeatures("max")} className="mt-5" />
+        <FeatureList items={await marketingFeatures("max")} className="mt-5" />
       </section>
 
       <section aria-labelledby="data" className={SECTION}>

@@ -198,7 +198,7 @@ export function Figure({
   if (s.kind === "graph") {
     return (
       <div className={cx("xp-figure min-w-0 break-inside-avoid p-5 print:p-3", rel(ctx))} data-part="graph">
-        <Chart data={s.chart} />
+        {ctx?.chart ? ctx.chart(s.chart) : <Chart data={s.chart} />}
         {edit?.extra({ sectionId: s.id, kind: "graph", where: "over" })}
       </div>
     );

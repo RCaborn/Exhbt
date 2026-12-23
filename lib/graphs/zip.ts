@@ -1,0 +1,68 @@
+import JSZip from "jszip";
+import { readCapped, zipEntryCount } from "@/lib/figures/office";
+import { READ_LIMITS } from "./recipe";
+
+/**
+ * Opens an Office file as the hostile zip it may be: entries counted before anything is opened, and
+ * each entry inflated through a counter that stops at its cap.
+ */
+export class TooBig extends Error {}
+
+export async function openZip(bytes: Uint8Array): Promise<{ names: string[]; text: (name: string, cap?: number) => Promise<string> }> {
+  const n = zipEntryCount(bytes);
+  if (n === null || n > READ_LIMITS.zipEntries) throw new TooBig("This file holds more parts than a real one does.");
+  const zip = await JSZip.loadAsync(bytes);
+  return {
+    names: Object.keys(zip.files),
+    text: async (name, cap = READ_LIMITS.sheetBytes) => {
+      const e = zip.file(name);
+      if (!e) return "";
+      const b = await readCapped(e, cap);
+      if (!b) throw new TooBig(name);
+      return new TextDecoder("utf-8").decode(b);
+    },
+  };
+}
+
+export const xmlText = (s: string) =>
+  s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(Math.min(parseInt(h, 16), 0x10ffff)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff)))
+    .replace(/&amp;/g, "&");
+
+/** Each `<tag …>…</tag>` in order, found by plain search so a file with thousands of open tags and no closing ones can't stall it. */
+export function* elements(xml: string, tag: string): Generator<{ attrs: string; body: string }> {
+  const open = `<${tag}`,
+    close = `</${tag}>`;
+  let at = 0,
+    end = -2;
+  while (at < xml.length) {
+    const i = xml.indexOf(open, at);
+    if (i < 0) return;
+    const c = xml.charCodeAt(i + open.length);
+    if (!(c === 32 || c === 62 || c === 47 || c === 10 || c === 13 || c === 9)) {
+      at = i + open.length;
+      continue;
+    }
+    const gt = xml.indexOf(">", i);
+    if (gt < 0) return;
+    const attrs = xml.slice(i + open.length, xml[gt - 1] === "/" ? gt - 1 : gt);
+    if (xml[gt - 1] === "/") {
+      at = gt + 1;
+      yield { attrs, body: "" };
+      continue;
+    }
+    if (end !== -1) end = xml.indexOf(close, gt);
+    if (end < 0) return;
+    at = end + close.length;
+    yield { attrs, body: xml.slice(gt + 1, end) };
+  }
+}
+export const attr = (attrs: string, name: string) => {
+  const m = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attrs);
+  return m ? xmlText(m[1]!) : undefined;
+};

@@ -10,6 +10,7 @@ import { getPlan } from "@/lib/plan";
 import { isPhase2Enabled } from "@/lib/site";
 import { startOpen } from "@/lib/start-switch-server";
 import { getStore } from "@/lib/store";
+import { startPageOnNew } from "@/lib/themes-here-server";
 
 /*
  * What claiming a username does. Its server action (claimUsernameAction in actions.ts) and the tests' own route
@@ -66,6 +67,7 @@ export async function claimUsername(said: unknown): Promise<UsernameState> {
       return { name, error: NOT_FREE, ...why("taken") };
     }
   } else if ((await store.claimUsername(user.id, name)) === "taken") return { name, error: "That name is taken. Try another.", ...why("taken") };
+  await startPageOnNew(user.id);
   await store.logEvent("username_claimed", user.id, { ipHash: user.id, changed: Boolean(current) });
   revalidatePath("/portfolio");
   revalidatePath("/exhbts");

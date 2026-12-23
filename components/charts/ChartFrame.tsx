@@ -50,37 +50,43 @@ export function ChartFrame({
           ))}
         </div>
       )}
-      {/* The wrapper clips the table: a table ignores sr-only's 1px width and would widen the page. */}
-      <div className="sr-only">
-        <table>
-          <caption>{title}</caption>
-          <thead>
-            <tr>
-              {table.head.map((h, i) => (
-                <th key={i} scope="col">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {table.rows.map((r, j) => (
-              <tr key={j}>
-                {r.map((cell, k) =>
-                  k === 0 ? (
-                    <th key={k} scope="row">
-                      {cell}
-                    </th>
-                  ) : (
-                    <td key={k}>{cell}</td>
-                  ),
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <HiddenTable title={title} table={table} />
     </figure>
+  );
+}
+
+/** Every figure, for a screen reader. The wrapper clips the table: a table ignores sr-only's 1px width and would widen the page. */
+export function HiddenTable({ title, table }: { title: string; table: DataTable }) {
+  return (
+    <div className="sr-only">
+      <table>
+        <caption>{title}</caption>
+        <thead>
+          <tr>
+            {table.head.map((h, i) => (
+              <th key={i} scope="col">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((r, j) => (
+            <tr key={j}>
+              {r.map((cell, k) =>
+                k === 0 ? (
+                  <th key={k} scope="row">
+                    {cell}
+                  </th>
+                ) : (
+                  <td key={k}>{cell}</td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

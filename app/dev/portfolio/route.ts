@@ -78,8 +78,9 @@ export async function GET(req: NextRequest) {
   const rich = q.get("rich") === "1";
   await store.updatePortfolioProfile(userId, {
     name: q.get("name")?.slice(0, 80) || "Amara Okafor",
-    headline: "Data analyst, health and public services",
-    bio: "Final-year Data Science student. I like problems where a small change saves real time or money.",
+    // bio=none: a page before its owner has written anything about themselves.
+    headline: q.get("bio") === "none" ? null : "Data analyst, health and public services",
+    bio: q.get("bio") === "none" ? null : "Final-year Data Science student. I like problems where a small change saves real time or money.",
     linkedin: "https://www.linkedin.com/in/example",
     themeId: q.get("look") || null,
     ...(rich

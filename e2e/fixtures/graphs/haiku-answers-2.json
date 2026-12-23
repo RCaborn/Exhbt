@@ -1,0 +1,266 @@
+{
+ "03": {
+  "form": "marks",
+  "table": "T1",
+  "x": "\"\"",
+  "y": [
+   "Strength N/mm2"
+  ],
+  "by": "Glass % (of sand)",
+  "mark": "S1",
+  "also": [
+   "F2"
+  ],
+  "title": "Glass for a fifth of the sand still clears design strength by {S1}",
+  "note": "all six cubes passed at that mix",
+  "tested": "Five mixes, 0 to 40% glass, six 28-day cubes each, against the 40 N/mm² design strength",
+  "line": "Design strength line",
+  "names": [
+   "Strength, N/mm²",
+   "Glass, % of sand",
+   "cube"
+  ]
+ },
+ "02": {
+  "form": "marks",
+  "table": "T1",
+  "x": "",
+  "y": [
+   "RT desk minus other room"
+  ],
+  "by": "",
+  "mark": "S1",
+  "also": [
+   "F5"
+  ],
+  "title": "A phone on the desk slowed reactions by {S1} on average",
+  "note": "small; not everyone was slower",
+  "tested": "64 students, each tested twice: phone on the desk and phone in another room.",
+  "line": "",
+  "names": [
+   "Slower with phone, ms",
+   "Student"
+  ]
+ },
+ "04": {
+  "form": "cloud",
+  "table": "T1",
+  "x": "Hedge / Width (m)",
+  "y": [
+   "All 8 visits / species"
+  ],
+  "by": "Hedge / management",
+  "mark": "S1",
+  "also": [
+   "F1",
+   "F4"
+  ],
+  "title": "Without the flailed hedge, each metre of width meant {S1} more species",
+  "note": "",
+  "tested": "12 sites, walked 8 times each; r = 0.82 without H07 and 0.41 with it.",
+  "line": "",
+  "names": [
+   "Hedge width, m",
+   "Bird species",
+   "Hedge management",
+   "Hedge site"
+  ]
+ },
+ "01": {
+  "form": "cloud",
+  "table": "T1",
+  "x": "L (cm)",
+  "y": [
+   "10 swings squared"
+  ],
+  "by": "Day",
+  "mark": "S1",
+  "also": [],
+  "title": "Day two's pendulum runs give gravity of {S1}",
+  "note": "",
+  "tested": "40 runs timed at five lengths; day 2 points fitted with a straight line",
+  "line": "",
+  "names": [
+   "Length, cm",
+   "Time squared, s²",
+   "Day",
+   "run"
+  ]
+ },
+ "05": {
+  "form": "nothing",
+  "table": "T4",
+  "x": "",
+  "y": [
+   "Youth emp rate change"
+  ],
+  "by": "rise_area",
+  "mark": "F1",
+  "also": [
+   "F3",
+   "F2"
+  ],
+  "title": "Youth employment did not clearly change after the wage rise",
+  "note": "",
+  "tested": "Difference in changes across 24 areas, 10 with the rise, 14 without",
+  "line": "",
+  "names": [
+   "Youth employment change, points",
+   "Rise area",
+   "area"
+  ]
+ },
+ "06": {
+  "form": "marks",
+  "table": "T1",
+  "x": "",
+  "y": [
+   "dur_ms"
+  ],
+  "by": "run",
+  "mark": "F3",
+  "also": [
+   "F26",
+   "F27"
+  ],
+  "title": "Cache made slowest requests {F3} times faster",
+  "note": "",
+  "tested": "2,500 requests replayed twice, cache off against on; 2,493 timed per run",
+  "line": "",
+  "names": [
+   "Response time, ms",
+   "Test run",
+   "Request"
+  ]
+ },
+ "10": {
+  "form": "shares",
+  "table": "T1",
+  "x": "Group",
+  "y": [
+   "Count",
+   "Out of"
+  ],
+  "by": "",
+  "mark": "S1",
+  "also": [
+   "F2"
+  ],
+  "title": "The new panel: {S1} found the hours within ten seconds",
+  "note": "against {S2} with the old window",
+  "tested": "Six different people per window, timed on a phone, against the old window.",
+  "line": "",
+  "names": [
+   "Window",
+   "Found, people",
+   "Asked, people",
+   "Window"
+  ]
+ },
+ "09": {
+  "form": "dated",
+  "table": "T1",
+  "x": "Date",
+  "y": [],
+  "by": "",
+  "mark": "F1",
+  "also": [],
+  "title": "{F1} school events bunched after the Ellery Mill fire",
+  "note": "",
+  "tested": "9 event dates the essay gives, placed on one time line. 3 have only a year.",
+  "line": "",
+  "names": [
+   "Date",
+   "Event"
+  ]
+ },
+ "07": {
+  "form": "shares",
+  "table": "T2",
+  "x": "Period",
+  "y": [
+   "Hands cleaned",
+   "Opportunities"
+  ],
+  "by": "",
+  "mark": "S3",
+  "also": [],
+  "title": "Compliance rose from {S2} to {S3} after a reminder poster",
+  "note": "",
+  "tested": "Counted on two wards weekly for 26 weeks, before and after the poster.",
+  "line": "",
+  "names": [
+   "Period",
+   "Hands cleaned, count",
+   "Opportunities, count",
+   "Period"
+  ]
+ },
+ "11": {
+  "form": "shares",
+  "table": "T1",
+  "x": "No. side",
+  "y": [
+   "Outcome not refused"
+  ],
+  "by": "",
+  "mark": "F1",
+  "also": [
+   "F6"
+  ],
+  "title": "Late claims let in rose to {S10} after Saltmere",
+  "note": "against {F6} before Saltmere",
+  "tested": "37 decisions; 18 before and 18 after Saltmere, compared by whether late claim was let in",
+  "line": "",
+  "names": [
+   "Side of Saltmere",
+   "Late claims let in",
+   "decision"
+  ]
+ },
+ "12": {
+  "form": "time",
+  "table": "T1",
+  "x": "Distance from west end (m)",
+  "y": [
+   "Long axis (mm)"
+  ],
+  "by": "",
+  "mark": "S14",
+  "also": [
+   "F4",
+   "F5"
+  ],
+  "title": "Pebbles get smaller going east, rank correlation {S14}",
+  "note": "",
+  "tested": "190 pebbles from 19 sites measured for long axis, against distance along the beach.",
+  "line": "Groyne breaks the trend",
+  "names": [
+   "Distance from west, m",
+   "Long axis, mm",
+   "pebble"
+  ]
+ },
+ "08": {
+  "form": "marks",
+  "table": "T1",
+  "x": "",
+  "y": [
+   "Takings (£)"
+  ],
+  "by": "Date stage",
+  "mark": "F26",
+  "also": [
+   "F1"
+  ],
+  "title": "Without the heatwave, the card's {F26} rise isn't a clear difference",
+  "note": "",
+  "tested": "88 days measured, 43 before the card and 45 after; 31 normal-weather days compared.",
+  "line": "Card launches",
+  "names": [
+   "Takings, £",
+   "Date stage",
+   "Day"
+  ]
+ }
+}

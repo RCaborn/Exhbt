@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { CHECKS_GUIDE } from "@/components/brand/Seal";
+import { projectDress } from "@/components/exhbt/project-dress";
 import { ProjectView } from "@/components/portfolio/ProjectView";
 import { PrintAddress, ProjectPager } from "@/components/portfolio/ProjectNav";
 import { TeamByline } from "@/components/portfolio/TeamByline";
-import { JobLinkView } from "@/components/portfolio/JobLinkView";
+import { JobLinkPage } from "@/components/portfolio/themes/pages";
 import { exhbtSummary } from "@/lib/exhbt/blocks";
 import { MARKETING_HOST, parseHost, portfolioHost } from "@/lib/hosts";
 import { jobLinkFor } from "@/lib/job-link-request";
@@ -57,7 +58,7 @@ export default async function PortfolioProject({ params, searchParams }: Params)
   const job = await jobLinkFor(username, slug);
   if (job) {
     const onPortfolioHost = parseHost((await headers()).get("host")).kind === "portfolio";
-    return <JobLinkView data={job} startHref={onPortfolioHost ? `https://${MARKETING_HOST}/start` : "/start"} pageUrl={portfolioCanonical(username, `/${slug}`)} />;
+    return <JobLinkPage data={job} startHref={onPortfolioHost ? `https://${MARKETING_HOST}/start` : "/start"} pageUrl={portfolioCanonical(username, `/${slug}`)} />;
   }
   const p = await loadPortfolio(username, `/${slug}`);
   if (p.status === "redirect") redirect(p.to);
@@ -95,6 +96,7 @@ export default async function PortfolioProject({ params, searchParams }: Params)
         checkedOn={checkedOnLabel(it.publishedAt)}
         team={it.team.length > 0 ? <TeamByline team={it.team} /> : undefined}
         saveAsPdf
+        dress={projectDress(p.theme)}
         back={back ? { href: back.href, label: `Back to ${back.company}` } : undefined}
         // On alex.exhbt.co.uk a relative guide link would stay on the portfolio host.
         checksHref={p.base ? undefined : `https://${MARKETING_HOST}${CHECKS_GUIDE}`}

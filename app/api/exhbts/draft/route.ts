@@ -20,6 +20,7 @@ import { countsOnConnection, DRAFTS_FROM_CONNECTION } from "@/lib/start-account"
 import { holdBuild, isBuildId, projectOf, releaseBuild, START_CALL, startDraft } from "@/lib/start-draft";
 import { startOpen } from "@/lib/start-switch-server";
 import type { DraftRefusal } from "@/lib/start-types";
+import { startPageOnNew } from "@/lib/themes-here-server";
 import { FAILURE_EVENT, recordAIFailure, tooManyFailures, TOO_MANY_FAILURES } from "@/lib/ai-failures";
 import { canDraftInto } from "@/lib/team";
 
@@ -145,6 +146,7 @@ async function draft(body: z.infer<typeof Body>, user: SessionUser, buildId?: st
     ...(link ? { evidence: { kind: "link" as const, href: link, label: "See the work" } } : {}),
     unverified,
   };
+  if (!target) await startPageOnNew(user.id);
   const id = target ? target.id : await store.createExhbt(user.id, doc);
   if (target) await store.saveExhbtDraft(id, user.id, doc);
   // The claim marks this request's own event, so that one, and never another request's, is what a refusal below gives back.

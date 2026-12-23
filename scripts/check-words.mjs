@@ -148,6 +148,8 @@ function place(node) {
     if (ts.isCaseClause(p) && p.expression === child) return "skip";
     if (ts.isBinaryExpression(p) && COMPARES.has(p.operatorToken.kind)) return "skip";
     if (ts.isTaggedTemplateExpression(p)) return "skip";
+    // A search pattern is matched against text and never shown.
+    if ((ts.isNewExpression(p) || ts.isCallExpression(p)) && child !== p.expression && p.expression.getText() === "RegExp") return "skip";
     if (ts.isCallExpression(p) && child !== p.expression) {
       if (p.expression.kind === K.ImportKeyword || /^console\./.test(p.expression.getText())) return "skip";
       if (CLASS_HELPERS.test(p.expression.getText())) return "skip";

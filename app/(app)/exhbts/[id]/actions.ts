@@ -19,8 +19,10 @@ import { takenSlugs } from "@/lib/slugs";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { afterPublish } from "@/lib/publish-follow-up";
+import { docTooLong } from "@/lib/graph-recipe";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
+import { startPageOnNew } from "@/lib/themes-here-server";
 import { deleteExhbtWithFiles } from "@/lib/uploads";
 
 /**
@@ -37,7 +39,7 @@ async function signedIn() {
 
 /** The doc as sent by the page, checked for shape. Keeps the list of numbers still to check. */
 function readDoc(raw: unknown): ExhbtDoc | null {
-  if (JSON.stringify(raw ?? null).length > 60_000) return null;
+  if (docTooLong(raw)) return null;
   const parsed = ExhbtDocSchema.safeParse(raw);
   if (!parsed.success) return null;
   // A quote, a pull quote and a link's line take no links (decision 0032), whatever the request holds.
@@ -85,6 +87,7 @@ export async function createFromScratch(form: FormData) {
   const store = getStore();
   const verdict = canCreateExhbt(await getPlan(user.id), await store.listExhbts(user.id));
   if (!verdict.ok) redirect("/exhbts?full=1");
+  await startPageOnNew(user.id);
   const id = await store.createExhbt(user.id, startingDoc(layout));
   // Two quick clicks can both pass the check above; look again now this one exists (as drafting does).
   const after = canCreateExhbt(await getPlan(user.id), (await store.listExhbts(user.id)).filter((e) => e.id !== id));
@@ -136,6 +139,7 @@ export async function createFromIdea(roadmapId: string, ideaId: string) {
   // Refused: the Projects page shows the reason and a link to billing.
   const before = await store.listExhbts(user.id);
   if (!canCreateExhbt(await getPlan(user.id), before).ok) redirect(back);
+  await startPageOnNew(user.id);
   const id = await store.createExhbt(user.id, docFromIdea(idea));
   revalidatePath("/portfolio");
   redirect(await ideaLanding(user, id, before.length === 0));
@@ -153,6 +157,7 @@ export async function createFromSavedIdea(savedId: string) {
   // Refused: the saved page shows the reason and a link to billing.
   const before = await store.listExhbts(user.id);
   if (!canCreateExhbt(await getPlan(user.id), before).ok) redirect(back);
+  await startPageOnNew(user.id);
   const id = await store.createExhbt(user.id, docFromIdea(idea));
   revalidatePath("/portfolio");
   redirect(await ideaLanding(user, id, before.length === 0));
