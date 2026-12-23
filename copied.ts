@@ -21,7 +21,7 @@ export type Miss = { id: "bent" | "none" | "file" | "shape" | "swap" | "number" 
 /** What to ask the model to put right, once. again5.ts puts it in words. */
 export type Ask = {
   /** Numbers that stand beside another name in the source, or that aren't in it. */
-  numbers: { row: string; at?: string; text: string; under?: string }[];
+  numbers: { row: string; at?: string; text: string; /** It is in the source, and belongs to another name. */ moved?: boolean; under?: string }[];
   /** Names that aren't the ones beside their numbers. */
   names: { name: string; there: string }[];
   /** Named in the title and not on the graph. */
@@ -57,7 +57,7 @@ export function copied(raw: unknown, paper: Paper): Read {
     if (!v) return null; const t = tr[i]![j]!, at = across[j], own = t.own;
     if (t.is === "swap" || t.is === "nowhere") {
       miss(t.is === "swap" ? "swap" : "number", `${called(name, at)}: ${v.text} ${t.is === "swap" ? (t.under ? `stands beside ${t.under}` : "belongs to another name") : "isn't in the source"}${own ? `, and ${own.w[0]!.text} is there` : ""}.`);
-      ask.numbers.push({ row: name, ...(at ? { at } : {}), text: v.text, ...(t.is === "swap" && t.under ? { under: t.under } : {}) }); return own ? cellIn(own.w[0]!, own, placeOf(T, own)) : null;
+      ask.numbers.push({ row: name, ...(at ? { at } : {}), text: v.text, ...(t.is === "swap" ? { moved: true, ...(t.under ? { under: t.under } : {}) } : {}) }); return own ? cellIn(own.w[0]!, own, placeOf(T, own)) : null;
     }
     if (t.is === "unsure") miss("unsure", `${called(name, at)}: ${v.text} is in the source, and nothing there says it is its own.`);
     const h = t.hit!; return cellIn(h.loose || !h.w.text ? { ...h.w, text: v.text, dp: v.dp } : h.w, h.spot, { ...h.place, ...(h.place.file ? {} : { file: written1(paper) }) }, v);
@@ -69,7 +69,7 @@ export function copied(raw: unknown, paper: Paper): Read {
     else if (!p && v && place.quote && /\bchange|\bdifference/i.test(a!.measure) && falls(place.quote, w)) n = -n;
     return { v: n, dp: w.dp, text: low || !alone ? text : text.replace(/[()]/g, ""), ...(w.bound ? { bound: w.bound } : {}), place };
   }
-  const tables = tablesOf(T), called1 = new Map(wrongNames(T, tables, rows, paper).map((w) => { miss("name", w.from === "nowhere" ? `${rows[w.i]} isn't in the material: the table calls it ${w.there}.` : `${rows[w.i]} isn't the name beside its numbers: ${w.there} is.`); if (w.from === "elsewhere") ask.names.push({ name: rows[w.i]!, there: w.there }); return [w.i, w.there]; })), names = distinct(rows.map((n, i) => called1.get(i) ?? n), T);
+  const tables = tablesOf(T), called1 = new Map(wrongNames(T, tables, rows, paper, tr).map((w) => { if (w.from === "doubt") { miss("unsure", `${rows[w.i]} isn't a name the material gives to ${w.there}, where its numbers stand.`); return [w.i, rows[w.i]!]; } miss("name", w.from === "nowhere" ? `${rows[w.i]} isn't in the material: the table calls it ${w.there}.` : `${rows[w.i]} isn't the name beside its numbers: ${w.there} is.`); if (w.from === "elsewhere") ask.names.push({ name: rows[w.i]!, there: w.there }); return [w.i, w.there]; })), names = distinct(rows.map((n, i) => called1.get(i) ?? n), T);
 
   // What stands in the same table and wasn't copied.
   const left = leftOut(T, tables, kind, a), spoken = named(a.title, [...left.rows, ...(kind === "lines" ? left.points : [])], [...names, ...across]);
@@ -207,7 +207,7 @@ function dated(a: Answer, paper: Paper, miss: (id: Miss["id"], what: string) => 
     const here = at.filter((x) => x.days.some((y) => sameDay(d, y) && FINE[d.grain] <= FINE[y.grain])), about = (x: { text: string; round: string }, k: number) => { const o = names.filter((_, q) => q !== k); return Math.max(speaksOf(x.text, names[k]!, o), speaksOf(x.round, names[k]!, o) * 0.7); }, best = Math.max(0, ...here.map((x) => about(x, i)));
     if (!here.length) { miss("number", `${r.name}: ${raw} isn't in the source.`); ask.numbers.push({ row: r.name, text: raw }); return null; }
     const alone = (x: { text: string }, k: number) => speaksOf(x.text, names[k]!, names.filter((_, q) => q !== k)), mine = at.filter((x) => alone(x, i) >= 0.6 && !here.includes(x)), theirs = names.findIndex((_, k) => k !== i && here.some((x) => alone(x, k) >= Math.max(0.6, best + 0.3)));
-    if (best < 0.3 && mine.length && theirs >= 0) { miss("swap", `${r.name}: ${raw} stands beside ${names[theirs]}.`); ask.numbers.push({ row: r.name, text: raw, under: names[theirs]! }); return null; }
+    if (best < 0.3 && mine.length && theirs >= 0) { miss("swap", `${r.name}: ${raw} stands beside ${names[theirs]}.`); ask.numbers.push({ row: r.name, text: raw, moved: true, under: names[theirs]! }); return null; }
     if (best < 0.3) miss("unsure", `${r.name}: ${raw} is in the source, and nothing there says it is its own.`); const say = here.find((x) => about(x, i) === best) ?? here[0]!; return { v: d.d, dp: 0, text: d.text, place: { file: written1(paper), quote: say.text.slice(0, 160) } };
   });
   const kept = got.filter(Boolean).length; if (kept < 3 || kept < a.rows.length * 0.5) { miss("shape", "Too few of the dates are in the source."); return done(null); }

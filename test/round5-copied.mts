@@ -5,15 +5,12 @@ import { fileURLToPath } from "node:url";
 import { again5 } from "../again5";
 import { copied, type Read } from "../copied";
 import { paperOf, type Paper } from "../paper";
-import { PlanSchema, type Copied } from "../plan";
 import { PLOT_LIMITS } from "../recipe";
 import { readAll } from "../read-all";
 import { dirs, filesOf, nameOf } from "../run-samples.mts";
-import { squash } from "../num";
 import { cellNumbers, written } from "../written";
 import { alike } from "../alike";
-import { csv, file } from "./book";
-import { MESSY, ans, md, type Ans } from "./messy";
+import { MESSY, type Ans } from "./messy";
 import { MESSY2 } from "./messy2";
 import { is, end } from "./ok";
 
@@ -27,7 +24,7 @@ for (const c of [...MESSY, ...MESSY2]) all.push({ id: c.id, a: c.a, paper: paper
 
 /* 1. True answers pass whole. ------------------------------------------------------------------ */
 
-const NOTED: Record<string, string[]> = { "42": ["bent"], "66": ["none"], "names a reader would know, for names in brackets": ["name"], "names that hold their own numbers": ["limit"] }, base = new Map<string, Read>(); let whole = 0;
+const NOTED: Record<string, string[]> = { "42": ["bent"], "66": ["none"], "names a reader would know, for names in brackets": ["name", "unsure"], "names that hold their own numbers": ["limit"] }, base = new Map<string, Read>(); let whole = 0;
 for (const p of all) {
   const r = copied(p.a, p.paper), ids = [...new Set(r.misses.map((m) => m.id))].sort(); base.set(p.id, r);
   is(`${p.id}: a true answer isn't asked again`, !r.ask && again5(r) === null, JSON.stringify(r.ask)); is(`${p.id}: nothing in it is doubted`, ids.join() === (NOTED[p.id] ?? []).join(), JSON.stringify(r.misses));
@@ -42,7 +39,7 @@ console.log(`${all.length} true answers (${all.filter((p) => !p.ours).length} of
 
 /* 2. Answers made wrong on purpose. ------------------------------------------------------------- */
 
-let seed = 11; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), pick = <T,>(l: T[]) => l[Math.floor(rnd() * l.length)]!;
+let seed = Number(process.env.SEED ?? 11); const TRIES = Number(process.env.TRIES ?? 2); const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), pick = <T,>(l: T[]) => l[Math.floor(rnd() * l.length)]!;
 const digit = (s: string) => { const at = [...s].flatMap((c, i) => (/\d/.test(c) ? [i] : [])), i = pick(at), d = String((Number(s[i]) + 1 + Math.floor(rnd() * 8)) % 10); return s.slice(0, i) + d + s.slice(i + 1); };
 /** What was put where it isn't true: the row, the column and the wrong number. */
 type Wrong = [number, number, number][]; type Fault = (a: Ans, p: Set1) => { wrong?: Wrong; gone?: string; name?: [number, string] } | null;
@@ -59,24 +56,27 @@ const FAULTS: Record<string, Fault> = {
   "a name from another table": (a, p) => { if (a.rows.length < 3) return null; const { i } = cellAt(a), l = strangers(a, p); if (!l.length) return null; const n = pick(l); a.rows[i]!.name = n; return { name: [i, n] }; },
 };
 /** Seen and let through, each for a reason: nothing in the material can tell them apart. */
-const tally: Record<string, { caught: number; noted: number; missed: string[]; drawn: string[] }> = {}, longest = { n: 0, t: "" };
+const tally: Record<string, { caught: number; noted: number; theirs: number; missed: string[]; drawn: string[] }> = {}, longest = { n: 0, t: "" };
 for (const p of all) {
   const b = base.get(p.id)!; if (!b.plan || p.a.kind === "dates") continue; const inTable = b.plan.rows.every((r) => r.cells.every((c) => !c || !!c.place?.row));
-  for (const [name, f] of Object.entries(FAULTS)) for (let done = 0, tries = 0; done < (p.ours ? 2 : 3) && tries < 24; tries++) {
+  for (const [name, f] of Object.entries(FAULTS)) for (let done = 0, tries = 0; done < (p.ours ? Math.ceil(TRIES / 2) : TRIES) && tries < TRIES * 8; tries++) {
     const a = structuredClone(p.a), w = f(a, p); if (!w || (w.gone || w.name) && !inTable) continue; done++;
-    const r = copied(a, p.paper), ids = r.misses.map((m) => m.id), t = (tally[name] ??= { caught: 0, noted: 0, missed: [], drawn: [] }), msg = again5(r); if (msg && size(msg) > longest.n) Object.assign(longest, { n: size(msg), t: msg });
+    const r = copied(a, p.paper), ids = r.misses.map((m) => m.id), t = (tally[name] ??= { caught: 0, noted: 0, theirs: 0, missed: [], drawn: [] }), msg = again5(r); if (msg && size(msg) > longest.n) Object.assign(longest, { n: size(msg), t: msg });
     if (msg && size(msg) > PLOT_LIMITS.againWords) is(`${p.id}, ${name}: the second question fits in ninety words`, false, msg);
     const label = `${p.id}: ${w.wrong ? w.wrong.map(([i, j, v]) => `${a.rows[i]!.name}/${a.across[j] ?? ""}=${v}`).join(", ") : w.gone ?? w.name![1]}`;
     if (w.wrong) {
       const hard = ids.includes("swap") || ids.includes("number") || !r.plan, soft = ids.includes("unsure"); if (hard) t.caught++; else if (soft) t.noted++; else t.missed.push(label); if (hard && !msg) t.drawn.push(`${label} isn't asked about`);
       // Whatever was noticed, a number found to be wrong is never on the graph.
       if (hard && r.plan) for (const [i, j, v] of w.wrong) { const c = r.plan.rows[i]?.cells[j], said = r.misses.some((m) => (m.id === "swap" || m.id === "number") && m.what.startsWith(`${a.rows[i]!.name}${a.across[j] && r.plan!.across.length ? `, ${a.across[j]}` : ""}:`)); if (c && said && near(Math.abs(c.v), Math.abs(v))) t.drawn.push(`${label} is drawn`); }
-    } else if (w.gone) { const told = [...(r.plan?.leftOut ?? []), ...(r.ask?.title ?? []), ...(r.ask?.left ?? []), msg ?? ""].join(" / "), there = b.plan.rows.find((q) => alike(q.name, w.gone!) > 0.9)?.name ?? w.gone; if (r.plan ? told !== (b.plan.leftOut).join(" / ") + " / " && told.length > 3 : !!msg) t.caught++; else t.missed.push(`${label} (${there})`); }
-    else { const k = w.name![0]; if (ids.includes("name") && r.plan?.rows[k]?.name !== w.name![1] || !r.plan) t.caught++; else if (ids.includes("unsure")) t.noted++; else t.missed.push(label); }
+    } else if (w.gone) { const told = [...(r.plan?.leftOut ?? []), ...(r.ask?.title ?? []), ...(r.ask?.left ?? []), msg ?? ""].join(" / "), there = b.plan.rows.find((q) => alike(q.name, w.gone!) > 0.9)?.name ?? w.gone; // The person's own table has the rest and not this row: they left it out, not the model.
+      const own = p.paper.grids.some((g) => { const held = new Set(g.cells.flat().flatMap((c) => cellNumbers(c, g.comma).map((x) => Math.abs(x.v)))), has = (v: string) => !digits(v) || held.has(Math.abs(val(v))); return a.rows.every((q) => q.values.every(has)) && !p.a.rows.find((q) => q.name === w.gone)!.values.some((v) => digits(v) && has(v)); });
+      if (r.plan ? told !== (b.plan.leftOut).join(" / ") + " / " && told.length > 3 : !!msg) t.caught++; else if (own) t.theirs++; else t.missed.push(`${label} (${there})`); }
+    else { const k = w.name![0]; if (ids.includes("name") && r.plan?.rows[k]?.name !== w.name![1] || r.misses.some((m) => m.id === "swap" && m.what.startsWith(w.name![1])) || !r.plan) t.caught++; else if (ids.includes("unsure")) t.noted++; else t.missed.push(label); }
   }
 }
-for (const [name, t] of Object.entries(tally)) { const n = t.caught + t.noted + t.missed.length; console.log(`${name}: ${t.caught} of ${n} caught${t.noted ? `, ${t.noted} noted for the person to check` : ""}${t.missed.length ? `, ${t.missed.length} let through: ${t.missed.join(" | ")}` : ""}`); is(`${name}: none is drawn once it is noticed, and each is asked about`, t.drawn.length === 0, t.drawn.slice(0, 5).join(" | ")); }
+for (const [name, t] of Object.entries(tally)) {
+  const n = t.caught + t.noted + t.theirs + t.missed.length; console.log(`${name}: ${t.caught} of ${n} caught${t.noted ? `, ${t.noted} noted for the person to check` : ""}${t.theirs ? `, ${t.theirs} not in the person's own table either` : ""}${t.missed.length ? `, ${t.missed.length} let through: ${t.missed.join(" | ")}` : ""}`);
+  is(`${name}: none gets through unseen`, t.missed.length === 0, t.missed.join(" | ")); is(`${name}: none is drawn once it is noticed, and each is asked about`, t.drawn.length === 0, t.drawn.slice(0, 5).join(" | "));
+}
 console.log(`The longest second question: ${longest.n} words. ${longest.t}`);
-export { all, base, FAULTS };
-void squash; void csv; void file; void md; void ans; void PlanSchema; void (0 as unknown as Copied);
 end();

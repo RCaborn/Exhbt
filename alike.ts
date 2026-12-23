@@ -41,7 +41,7 @@ function shortFor(a: string, b: string): boolean {
   if (a.length < 2 || b.length <= a.length || a[0] !== b[0]) return false; if (a.length >= 3 && b.startsWith(a)) return true;
   if (a.length > 5 || (a.match(/[aeiou]/g) ?? []).length > 1 || b.length < 4) return false; let i = 0; for (const c of b) if (c === a[i]) i++; return i === a.length && /[^aeiou]{2}/.test(a);
 }
-const NOTHING = new Set(["none", "no", "zero", "without", "nil", "nought", "nothing"]);
+const NOTHING = new Set(["none", "no", "zero", "without", "nil", "nought", "nothing", "control", "ctrl", "untreated", "start", "baseline"]);
 /** One letter out, or two that changed places, in a word of six letters or more: "lavander", "recieved". */
 function slip(a: string, b: string): boolean {
   if (Math.min(a.length, b.length) < 6 || Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false;

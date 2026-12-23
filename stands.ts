@@ -25,7 +25,7 @@ export type Spot = {
   titles: string[];
   /** A total or an average of the other rows, or of the other columns. */
   sum: boolean;
-  /** It only counts the rows: 1, 2, 3 down the side of a list. */
+  /** It only counts the rows, 1, 2, 3 down the side of a list, or it is a name: week 4, plot 7. */
   index?: boolean;
 };
 
@@ -42,7 +42,7 @@ export class Sheet {
   /** Columns and rows of numbers that are names too: weeks, angles, sites called 1 to 8. */
   readonly nameCols: number[]; readonly nameRows: number[];
   readonly spots: Spot[] = [];
-  /** Its caption, its sheet's name and its file's: true of every number in it. */
+  /** Its caption, its sheet's name, its file's, and a title over the whole of it: true of every number in it. */
   readonly place: string[];
   private readonly from: number[];
   private readonly rows = new Map<string, Spot[]>(); private readonly cols = new Map<number, Spot[]>();
@@ -56,12 +56,23 @@ export class Sheet {
     this.place = [g.caption, g.from.part && g.from.kind === "sheet" ? g.from.part : "", g.name.replace(/\.[a-z]{2,5}\b.*$/i, "").replace(/[_-]+/g, " ")].filter((s): s is string => !!s);
     // Codes such as "H10" are told by a bare number only under a heading that starts the same way: Hedge, 10.
     const wanted = names.map((l) => { const at = l.flatMap((n) => { const w = wordsOf(n).filter((q) => q.n !== undefined); return w.length === 1 ? [{ n: w[0]!.n!, code: w[0]!.code ? n.trim()[0]!.toLowerCase() : "" }] : []; }); return { n: [...new Set(at.map((x) => x.n))], code: at.every((x) => x.code && x.code === at[0]!.code) ? at[0]?.code ?? "" : "" }; }).filter((l) => l.n.length > 1);
-    // Most of the list is there, and there is little else.
-    const holds = (list: Written[][], title: string[]) => wanted.some(({ n: l, code }) => { if (code && !title.some((t) => t.trim().toLowerCase().startsWith(code))) return false; const at = list.flatMap((w) => (w.length ? [Math.abs(w[0]!.v)] : [])), v = new Set(at), n = l.filter((x) => v.has(Math.abs(x))).length; return n >= 2 && n >= l.length * 0.6 && at.filter((x) => l.some((y) => Math.abs(y) === x)).length >= at.length * 0.6; });
-    this.nameCols = Array.from({ length: this.C }, (_, c) => c).filter((c) => holds(this.num.map((r) => r[c]!), cells.slice(0, 6).map((r) => r[c] ?? "")));
-    this.nameRows = Array.from({ length: this.R }, (_, r) => r).filter((r) => holds(this.num[r]!, cells[r]!.slice(0, 2)) && r < this.R - 1);
+    // Most of the list is there, and there is little else. The best of the columns is meant, or both when two hold as much.
+    const holds = (list: Written[][], title: string[], most: number): number => Math.max(0, ...wanted.map(({ n: l, code }) => { if (code && !title.some((t) => t.trim().toLowerCase().startsWith(code))) return 0; const at = list.flatMap((w) => (w.length ? [Math.abs(w[0]!.v)] : [])), v = new Set(at), n = l.filter((x) => v.has(Math.abs(x))).length; return n >= 2 && n >= l.length * 0.6 && at.filter((x) => l.some((y) => Math.abs(y) === x)).length >= at.length * most ? n / l.length : 0; }));
+    const best = (f: number[]): number[] => { const top = Math.max(0, ...f); return f.flatMap((x, k) => (x > 0 && x >= top - 1e-9 ? [k] : [])); };
+    this.nameCols = best(Array.from({ length: this.C }, (_, c) => holds(this.num.map((r) => r[c]!), cells.slice(0, 6).map((r) => r[c] ?? ""), 0.6)));
+    this.nameRows = best(Array.from({ length: this.R }, (_, r) => (r < this.R - 1 ? holds(this.num[r]!, cells[r]!.slice(0, 2), 0.75) : 0)));
     this.head = Array.from({ length: this.R }, () => false); for (let r = 0; r < this.R; r++) this.head[r] = this.isHead(r);
+    // "None" at the side of a row is its name; under a heading it is a gap.
+    for (let c = 0; c < this.C; c++) if (this.text.some((r, k) => r[c] && !this.head[k]) && !this.g.cells.some((r, k) => !this.head[k] && r.slice(0, c).some((x) => x.trim()) && r[c]?.trim())) for (let r = 0; r < this.R; r++) if (!this.num[r]![c]!.length && /^[A-Za-z]{2}/.test(this.cell(r, c))) this.text[r]![c] = true;
+    // "None, 0.1%, 0.5%" and "18-34, 35-64, 65+": a first column with a word among its numbers holds names.
+    for (let c = 0; c < this.C; c++) {
+      if (this.nameCols.includes(c) || c > 0 && this.g.cells.some((r, k) => !this.head[k] && r[c - 1]?.trim() && r[c]?.trim())) continue; let words = 0, all = 0;
+      for (let r = 0; r < this.R; r++) if (!this.head[r] && this.cell(r, c) && this.num[r]!.slice(c + 1).some((w) => w.length)) { if (isSum([this.cell(r, c)])) continue; all++; if (!this.num[r]![c]!.length && /[A-Za-z]{2}/.test(this.cell(r, c)) || /\d\s?[-\u2013]\s?\d|^[<>\u2264\u2265]\s?\d|\d\+$/.test(this.cell(r, c))) words++; }
+      if (words > 0 && words < all && all > 1 || words > 1 && words === all && this.num.some((r, k) => !this.head[k] && r[c]!.length > 0)) this.nameCols.push(c);
+    }
     this.lay();
+    // A title over every number says whose none of them is.
+    const [a, ...rest] = this.spots; for (const t of a ? [...a.titles, ...(a.block ? [a.block] : [])] : []) if (rest.length && rest.every((p) => p.titles.includes(t) || p.block === t)) { this.place.push(t); for (const p of this.spots) { p.titles = p.titles.filter((x) => x !== t); if (p.block === t) delete p.block; } }
   }
   cell(r: number, c: number): string { return squash(this.g.cells[r]?.[c] ?? ""); }
   spot(r: number, c: number): Spot | undefined { return this.by.get(`${r}|${c}`); }
@@ -136,7 +147,7 @@ export class Sheet {
     const index = Array.from({ length: this.C }, (_, c) => this.counted(c));
     for (let r = 0; r < this.R; r++) for (let c = 0; c < this.C; c++) {
       const w = this.num[r]![c]!; if (!w.length) continue;
-      const up = this.above(r, c), side = this.beside(r, c), s: Spot = { g: this.index, r, c, raw: this.cell(r, c), w, side, heads: up.heads, ...(up.block ? { block: up.block } : {}), titles: up.titles, sum: isSum(side.slice(0, 1)) || isSum(up.heads.slice(0, 1)), ...(index[c] ? { index: true } : {}) };
+      const up = this.above(r, c), side = this.beside(r, c), s: Spot = { g: this.index, r, c, raw: this.cell(r, c), w, side, heads: up.heads, ...(up.block ? { block: up.block } : {}), titles: up.titles, sum: isSum(side.slice(0, 1)) || isSum(up.heads.slice(0, 1)), ...(index[c] || this.nameCols.includes(c) || this.nameRows.includes(r) ? { index: true } : {}) };
       this.spots.push(s); this.by.set(`${r}|${c}`, s); const k = `${r}|${this.part(r, c)[0]}`, a = this.rows.get(k), b = this.cols.get(c); if (a) a.push(s); else this.rows.set(k, [s]); if (b) b.push(s); else this.cols.set(c, [s]);
     }
   }

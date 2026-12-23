@@ -1,8 +1,9 @@
 import { Names, sameWord, speaksOf, wordsOf, type Word } from "./alike";
 import { squash } from "./num";
 import type { Paper } from "./paper";
+import type { Grid } from "./read";
 import { isSum, type Spot } from "./stands";
-import type { Tracer } from "./traced";
+import type { Trace, Tracer } from "./traced";
 import { whenOf } from "./when";
 
 /**
@@ -15,9 +16,7 @@ export type Table = { g: number; used: Used[]; things: "down" | "along" | null; 
 const pairsOf = (l: Used[], same: (a: Used, b: Used) => boolean): "down" | "along" | null => { let down = 0, along = 0; for (let x = 0; x < l.length; x++) for (let y = x + 1; y < l.length; y++) { const a = l[x]!, b = l[y]!; if (!same(a, b)) continue; if (a.p.c === b.p.c && a.p.r !== b.p.r) down++; else if (a.p.r === b.p.r && a.p.c !== b.p.c) along++; } return down === 0 && along === 0 ? null : down >= along ? "down" : "along"; };
 
 /** A file of single readings, ten of them called "before", holds an average by chance: the numbers didn't come from there. */
-function readings(T: Tracer, used: Used[]): boolean {
-  const many = used.filter(({ i, j, p }) => { const fits = (l: string) => T.speaks(p.g, l, i, j) >= 0.5, mine = p.side.filter(fits); return mine.length > 0 && T.sheets[p.g]!.col(p).filter((q) => q.r !== p.r && mine.every((l) => q.side.includes(l))).length > 1; }).length; return many > used.length / 2;
-}
+const readings = (T: Tracer, used: Used[]): boolean => used.filter((u) => T.repeats(u.p, u.i, u.j)).length > used.length / 2;
 /** The tables the numbers came from, the one with most of them first. A second is read only for what the first doesn't hold. */
 export function tablesOf(T: Tracer): Table[] {
   const all = T.found.flatMap((r, i) => r.map((_, j) => ({ i, j }))).filter(({ i, j }) => T.found[i]![j]!.length > 0), out: Table[] = []; let rest = all;
@@ -33,23 +32,43 @@ export function tablesOf(T: Tracer): Table[] {
 /** A row or a column worked out from the others beside it, or how far they spread. */
 const DERIVED = /\b(?:s\.?d|s\.?e|sem|std|stdev|standard (?:deviation|error)|variance|range|ci|95%|p|t|z|r|df|change|diff(?:erence)?|gap|gain|rank|uncertainty|error|\u00b1|min|max|minimum|maximum|n|no\.? of (?:readings|trials|samples)|sample size|count|%|per ?cent)\b|^[±%]|^[\u0394Δ]/i;
 const WORKED = /^(?:the )?(?:mean |average |net |overall |% |percentage |per cent )?(?:difference|diff|change|gap|ratio|p[ -]?value|t[ -]?(?:test|value)|chi|s\.?d\.?|s\.?e\.?|standard|range|n|sample|base|significance|uncertainty|error|total|rank)\b/i;
-/** A row's or a column's own name: the first of its labels that isn't the same all the way along. */
-const own = (l: string[], same: Set<string>) => l.find((s) => s && !same.has(s)) ?? l[0] ?? "";
+const besides = (p: Spot): string[] => [...p.side, ...(p.block ? [p.block] : []), ...p.titles].filter(Boolean), atop = (p: Spot): string[] => p.heads.filter(Boolean);
+/** A code as the key spells it, and "mean Flat" as Flat when the averages were copied. */
+function plainly(T: Tracer, t: Table): (l: string) => string {
+  const sums = t.used.filter((u) => u.p.sum).length > t.used.length / 2;
+  return (l) => { const k = squash(l).toLowerCase(); return (/^[a-z]{0,2}\d{0,3}$/.test(k) ? T.meaning(k) : undefined) ?? (sums ? l.replace(/^(?:mean|average|total|sum|median)(?:\s+(?:of|for))?[\s:]+(?=\S)/i, "") : l); };
+}
+/** What a row or a column of the table is called: the first of its labels that isn't the same all the way along, or two of them when one is shared ("1, desk" and "2, desk"). */
+function naming(T: Tracer, t: Table, which: "r" | "c"): (p: Spot) => string {
+  const labels = which === "r" ? besides : atop, all = t.used.map((u) => labels(u.p)), same = new Set(all.length > 1 ? (all[0] ?? []).filter((x) => all.every((q) => q.includes(x))) : []), said = plainly(T, t);
+  const own = (p: Spot) => labels(p).filter((x) => !same.has(x)), first = (p: Spot) => own(p)[0] ?? labels(p)[0] ?? "", dim = (which === "r") === (t.things !== "along") ? "i" : "j", number = (x: string) => /^[\d.]+$/.test(x);
+  const twice = t.used.some((u) => t.used.some((v) => u[dim] !== v[dim] && u.p[which] !== v.p[which] && first(u.p) === first(v.p)));
+  return (p) => (twice ? own(p).slice(0, 2).sort((a, b) => Number(number(b)) - Number(number(a))).map(said).join(", ") : said(first(p)));
+}
+/** Things and points both run down the page, "Ash" over a row for each side of it: which of a row's labels is the thing's, and which the point's. */
+function stacked(t: Table): { thing: (p: Spot) => string; point: (p: Spot) => string } | null {
+  if (t.things !== "down" || t.points !== "down") return null; const slots: ((p: Spot) => string)[] = [(p) => p.side[0] ?? "", (p) => p.side[1] ?? "", (p) => p.block ?? "", (p) => p.titles[0] ?? "", (p) => p.titles[1] ?? ""];
+  const tells = (dim: "i" | "j") => slots.find((f) => { const by = new Map<number, string>(); for (const u of t.used) { const l = f(u.p).toLowerCase(), had = by.get(u[dim]); if (!l || had !== undefined && had !== l) return false; by.set(u[dim], l); } return by.size > 1 && new Set(by.values()).size === by.size; }), thing = tells("i"), point = tells("j");
+  return thing && point && thing !== point ? { thing, point } : null;
+}
 type Other = { things: string[]; points: string[]; more: string[]; /** Things and points of the table that were copied. */ had: { things: number; points: number } };
 /** The rest of a table: the other things, the other points, and what else was measured. */
 export function others(T: Tracer, t: Table): Other {
-  const s = T.sheets[t.g]!, rs = new Set(t.used.map((u) => u.p.r)), cs = new Set(t.used.map((u) => u.p.c)), sums = t.used.filter((u) => u.p.sum).length > t.used.length / 2, out: Other = { things: [], points: [], more: [], had: { things: 0, points: 0 } };
+  const s = T.sheets[t.g]!, met = T.found.flat().flatMap((h) => (h[t.g]?.spot ? [h[t.g]!.spot!] : [])), rs = new Set([...t.used.map((u) => u.p), ...met].map((p) => p.r)), cs = new Set([...t.used.map((u) => u.p), ...met].map((p) => p.c)), sums = t.used.filter((u) => u.p.sum).length > t.used.length / 2, out: Other = { things: [], points: [], more: [], had: { things: 0, points: 0 } };
   const units = new Map<string, string>(); for (const u of t.used) { units.set(`c${u.p.c}`, u.p.w[0]!.unit ?? ""); units.set(`r${u.p.r}`, u.p.w[0]!.unit ?? ""); }
   const heads = new Set(t.used.map((u) => `${u.p.c}|${u.p.heads[0] ?? ""}`)), sides = new Set(t.used.map((u) => `${u.p.r}|${u.p.side[0] ?? ""}`)), fair = (p: Spot) => p.sum === sums && !p.index;
-  const common = (l: string[][]) => { const a = l[0] ?? []; return new Set(l.length > 1 ? a.filter((x) => l.every((q) => q.includes(x))) : []); };
   const lines = (which: "r" | "c") => {
     const mine = which === "r" ? rs : cs, cross = which === "r" ? cs : rs, by = new Map<number, Spot[]>();
     for (const p of s.spots) { const at = p[which]; if (mine.has(at) || !fair(p) || (which === "r" ? s.nameRows : s.nameCols).includes(at)) continue; const k = which === "r" ? p.c : p.r; if (!cross.has(k) || (units.get(which === "r" ? `c${k}` : `r${k}`) ?? "") !== (p.w[0]!.unit ?? "") || !(which === "r" ? heads.has(`${p.c}|${p.heads[0] ?? ""}`) : sides.has(`${p.r}|${p.side[0] ?? ""}`))) continue; const l = by.get(at); if (l) l.push(p); else by.set(at, [p]); }
     return [...by.values()];
   };
   const size = t.used.map((u) => Math.abs(u.p.w[0]!.v)).filter((v) => v > 0).sort((a, b) => a - b), mid = size[size.length >> 1] ?? 0, far = (l: Spot[]) => { const v = l.map((p) => Math.abs(p.w[0]!.v)).filter((x) => x > 0).sort((a, b) => a - b), m = v[v.length >> 1] ?? 0; return mid > 0 && m > 0 && size.at(-1)! < mid * 40 && (m > size.at(-1)! * 30 || m < size[0]! / 30); };
-  const labels = (p: Spot, which: "r" | "c") => (which === "r" ? [...p.side, ...(p.block ? [p.block] : [])] : p.heads), names = (which: "r" | "c") => { const same = common(t.used.map((u) => labels(u.p, which))); return (p: Spot) => own(labels(p, which), same); };
-  for (const which of ["r", "c"] as const) {
+  const names = (which: "r" | "c") => naming(T, t, which);
+  const both = stacked(t); if (both) {
+    const seen = (f: (p: Spot) => string) => new Set(t.used.map((u) => squash(f(u.p)).toLowerCase())), T1 = seen(both.thing), P1 = seen(both.point), rest = s.spots.filter((p) => !rs.has(p.r) && cs.has(p.c) && fair(p) && !s.nameRows.includes(p.r)), pick = (f: (p: Spot) => string, had: Set<string>, l: Spot[]) => [...new Set(l.map((p) => squash(f(p))).filter((n) => n && !had.has(n.toLowerCase()) && !isSum([n]) && !WORKED.test(n)))];
+    out.things.push(...pick(both.thing, T1, rest.filter((p) => P1.has(squash(both.point(p)).toLowerCase())))); out.points.push(...pick(both.point, P1, rest.filter((p) => T1.has(squash(both.thing(p)).toLowerCase())))); out.had = { things: T1.size, points: P1.size };
+  }
+  for (const which of both ? (["c"] as const) : (["r", "c"] as const)) {
     const way = which === "r" ? "down" : "along", name = names(which), copiedNames = new Set(t.used.map((u) => squash(name(u.p)).toLowerCase())), found = lines(which).flatMap((l) => { const n = squash(name(l[0]!)); return n && !copiedNames.has(n.toLowerCase()) && !isSum([n]) && !WORKED.test(n) && (which === "r" || l.length >= rs.size / 2) ? [{ n, far: far(l) }] : []; }), uniq = found.filter((x, k) => found.findIndex((y) => y.n === x.n) === k);
     const things = t.things === way, points = t.points === way, had = copiedNames.size, mine = things ? T.q.rows.map((r) => r.name) : T.q.across, timed = (s: string) => !!whenOf(s) || /^[^A-Za-z]*\d/.test(s), times = points && [...copiedNames].every(timed);
     // "Gross margin, Hobbin & Rye" is another number for a company that is there, and a row of populations is no kind of shop.
@@ -68,21 +87,29 @@ export function named(text: string, left: string[], have: string[]): string[] {
 /** The words of everything the person gave, so a name none of it holds can be told. */
 function vocabulary(paper: Paper): Word[] { const seen = new Map<string, Word>(), add = (s: string) => { for (const w of wordsOf(s)) seen.set(w.w, w); }; add(paper.text); for (const g of [...paper.grids, ...paper.long]) { add(g.name); for (const r of g.cells) for (const c of r) if (c) add(c); } for (const f of paper.facts) add(f.words); return [...seen.values()]; }
 /** Some row of a table, or some sentence, that holds both names: a key, or "Elm Grove (S1)". */
-function linked(paper: Paper, a: string, b: string): boolean {
-  const x = new Names([a], [a]), low = squash(b).toLowerCase(); for (const g of [...paper.grids, ...paper.long]) for (const r of g.cells) { const cells = r.map((c) => squash(c)).filter(Boolean); if (cells.some((c) => c.toLowerCase() === low) && cells.some((c) => c.toLowerCase() !== low && x.of([c])[0]! >= 0.85)) return true; }
-  return paper.text.split(/(?<=[.!?])\s|\n/).some((s) => s.toLowerCase().includes(low) && speaksOf(s, a) >= 0.85);
+function linked(T: Tracer, t: Table, paper: Paper, a: string, b: string): boolean {
+  // Two headings side by side are two things.
+  const x = new Names([a], [a]), low = squash(b).toLowerCase(), key = (g: Grid, r: number) => { const k = paper.grids.indexOf(g); return !(k >= 0 && (T.sheets[k]!.head[r] || k === t.g && t.things === "along")); };
+  for (const g of [...paper.grids, ...paper.long]) for (const [n, r] of g.cells.entries()) { if (!key(g, n)) continue; const cells = r.map((c) => squash(c)).filter(Boolean); if (cells.some((c) => c.toLowerCase() === low) && cells.some((c) => c.toLowerCase() !== low && x.of([c])[0]! >= 0.85)) return true; }
+  // "Elm Grove (S1)", "S1 is Elm Grove": side by side in a sentence, with nothing between them but a mark or "is".
+  const JOIN = "(?:(?:is|was|are|means|meaning|called|stands for|i\\.?e\\.?)\\s+)?(?:the\\s+|an?\\s+)?", after = new RegExp(`^[^A-Za-z0-9]*${JOIN}`, "i"), before = new RegExp(`[^A-Za-z0-9]*${JOIN}$`, "i"), n = a.length + 3;
+  return paper.text.split(/(?<=[.!?])\s|\n/).some((s) => { const l = s.toLowerCase(), code = /^[a-z]{0,3}\d{0,3}$/.test(low), near = (x: string, at: RegExp) => (code || /[^\s\w]|\b(?:is|was|are|means|called)\b/i.test(at.exec(x)?.[0] ?? "")); for (let k = l.indexOf(low); k >= 0; k = l.indexOf(low, k + 1)) { const x = s.slice(0, k), y = s.slice(k + low.length); if (near(x, before) && speaksOf(x.replace(before, "").slice(-n), a) >= 0.85 || near(y, after) && speaksOf(y.replace(after, "").slice(0, n), a) >= 0.85) return true; } return false; });
 }
 /** Rows whose name isn't the one beside their numbers: a name from another table, or one that is nowhere in the material. The name the table gives, by row. */
-export function wrongNames(T: Tracer, tables: Table[], rows: string[], paper: Paper): { i: number; there: string; from: "elsewhere" | "nowhere" }[] {
-  const out: { i: number; there: string; from: "elsewhere" | "nowhere" }[] = []; let words: Word[] | null = null;
-  for (const t of tables) {
-    if (!t.things || rows.length < 2) continue; const same = (() => { const l = t.used.map((u) => (t.things === "down" ? u.p.side : u.p.heads)); return new Set((l[0] ?? []).filter((x) => l.every((q) => q.includes(x)))); })();
-    const by = rows.map((_, i) => t.used.filter((u) => u.i === i)), fit = by.map((l) => Math.max(-1, ...l.map((u) => T.fit(u.p, u.i, u.j).row))), label = (l: Used[]) => { const p = l[0]?.p; return p ? own([...(t.things === "down" ? p.side : p.heads), ...(p.block ? [p.block] : [])], same) : ""; }, known = fit.filter((f) => f >= 0.5).length;
+export type WrongName = { i: number; there: string; from: "elsewhere" | "nowhere" | /** The table has only a bare number for it. */ "doubt" };
+export function wrongNames(T: Tracer, tables: Table[], rows: string[], paper: Paper, tr: Trace[][]): WrongName[] {
+  const out: WrongName[] = []; let words: Word[] | null = null;
+  // Where each number was placed in the end, which may be a second table with the same numbers.
+  const placed = T.sheets.flatMap((_, g): Table[] => { const used = tr.flatMap((r, i) => r.flatMap((x, j) => (x.hit?.spot?.g === g && (x.is === "placed" || x.is === "line") ? [{ i, j, p: x.hit.spot }] : []))); return used.length > 1 ? [{ g, used, things: pairsOf(used, (a, b) => a.j === b.j), points: pairsOf(used, (a, b) => a.i === b.i) }] : []; });
+  for (const t of [...tables, ...placed]) {
+    if (!t.things || rows.length < 2) continue; const name = stacked(t)?.thing ?? naming(T, t, t.things === "down" ? "r" : "c"), labels = t.things === "down" ? besides : atop;
+    const by = rows.map((_, i) => t.used.filter((u) => u.i === i)), fit = by.map((l) => Math.max(-1, ...l.map((u) => T.named(t.g, labels(u.p), u.i)))), label = (l: Used[]) => (l[0] ? name(l[0].p) : ""), known = fit.filter((f) => f >= 0.5).length;
     for (const [i, l] of by.entries()) {
-      const there = squash(label(l)); if (!l.length || fit[i]! >= 0.25 || !/[A-Za-z]{2}|[A-Za-z]\d/.test(there) || out.some((x) => x.i === i) || new Set(l.map((u) => label([u]))).size > 1) continue;
+      const there = squash(label(l)); if (!l.length || fit[i]! >= 0.25 || !there || out.some((x) => x.i === i) || new Set(l.map((u) => label([u]))).size > 1) continue;
       if (rows.some((r, k) => k !== i && fit[k]! >= 0.25 && squash(label(by[k]!)).toLowerCase() === there.toLowerCase())) continue; // the table's name is another row's already
       words ??= vocabulary(paper); const mine = wordsOf(rows[i]!).filter((w) => !w.small), missing = mine.filter((w) => !words!.some((q) => sameWord(w, q) >= 0.6)).length, none = mine.length > 0 && missing > mine.length / 2;
-      if (none) out.push({ i, there, from: "nowhere" }); else if (known >= 2 && known >= rows.length / 2 && !linked(paper, rows[i]!, there)) out.push({ i, there, from: "elsewhere" });
+      const bare = !/[A-Za-z]{2}|[A-Za-z]\d|\d\s?[-\u2013]\s?\d|^[<>]|\d\+$/.test(there);
+      if (none) out.push({ i, there, from: bare ? "doubt" : "nowhere" }); else if (!linked(T, t, paper, rows[i]!, there)) out.push({ i, there, from: !bare && known >= 2 && known >= rows.length / 2 ? "elsewhere" : "doubt" });
     }
   }
   return out;

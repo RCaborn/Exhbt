@@ -4,6 +4,7 @@ import { keyIn } from "./key";
 import { measured } from "./measure";
 import { figures, headingUnit, normaliseUnit, squash } from "./num";
 import type { Place } from "./plan";
+import { spelled } from "./letters";
 import type { Grid } from "./read";
 import { Sheet, type Spot } from "./stands";
 import { sentences, type Sentence } from "./text";
@@ -82,10 +83,14 @@ export class Tracer {
   private readonly inTime: boolean;
   /** What sort of unit the measure has, when it has one. */
   private readonly sort: string | null;
+  /** What a key in the material says a code stands for. */
+  meaning(code: string): string | undefined { return this.keys.get(code)?.[0]; }
+  private readonly keys: Map<string, string[]>;
   constructor(readonly q: Asked, grids: Grid[], text: string, private readonly facts: F[], also = meanings(grids, text)) {
+    this.keys = also;
     // "0 = no tutor, 1 = had a tutor": a column of noughts and ones is then a column of names.
     const digits = [...also].filter(([k]) => /^\d{1,3}$/.test(k)), coded = (l: string[]) => { if (l.length < 2 || digits.length < 2) return [l]; const c = digits.filter(([, to]) => new Names(l, to).of(to).some((f) => f >= 0.5)).map(([k]) => k); return c.length > 1 ? [l, c] : [l]; };
-    this.rowNames = q.rows.map((r) => r.name); const lists = [...coded(this.rowNames), ...coded(q.across)]; this.sheets = grids.map((g, i) => new Sheet(g, i, lists, q.clock));
+    this.rowNames = q.rows.map((r) => r.name); const lists = [...coded(this.rowNames), ...coded(q.across)]; this.sheets = grids.map((g, i) => new Sheet(spelled(g), i, lists, q.clock));
     // "p75" is 0.75 in a notebook's own print.
     if ([...this.rowNames, ...q.across].some((n) => /^p\s?\d{1,2}\b|percentile/i.test(n))) { also = new Map(also); for (const g of grids) for (const r of g.cells) for (const c of r) if (/^0?\.\d{1,3}$/.test(c.trim())) { const p = String(Math.round(Number(c) * 1000) / 10); also.set(squash(c).toLowerCase(), [`p${p}`, `${p}th percentile`]); } }
     // The rows of a table are read as a table.
@@ -129,11 +134,18 @@ export class Tracer {
         top = Math.max(mine, rest); if (top < 0.35) continue; any = true; const next = mine >= rest ? rest : Math.max(mine, second), d = (top - next) * top; if (d > clear[i]! + 1e-6) { clear[i] = d; best[i] = mine >= top - 0.05 ? mine : mine - rest; }
       }
     };
-    for (let k = 0; k < KINDS; k++) look(this.labels(n, p, k), k); if (!any) look(this.sheets[p.g]!.place, -1); kept.set(p, best); return best;
+    for (let k = 0; k < KINDS; k++) look(this.labels(n, p, k), k); /* The sheet's own name is a row's when the sheet holds no other rows by name. */ if (!any && n.names.filter((_, i) => most.some((k) => k[i]! >= 0.6)).length < 2) look(this.sheets[p.g]!.place, -1); kept.set(p, best); return best;
   }
   fit(p: Spot, i: number, j: number): Fit {
     const row = this.rowDim || !this.acrossDim ? this.whose(this.byRow[p.g]!, p)[i]! : 0, across = this.acrossDim ? this.whose(this.byAcross[p.g]!, p)[j]! : 0; return { row, across, all: (row + across) / this.dims };
   }
+  /** One of several readings under the same names: ten rows called "before". */
+  repeats(p: Spot, i: number, j: number): boolean {
+    if (p.sum) return false; const round = (q: Spot) => [...q.side, ...(q.block ? [q.block] : []), ...q.titles], mine = round(p).filter((l) => this.speaks(p.g, l, i, j) >= 0.5); if (!mine.length) return false;
+    return this.sheets[p.g]!.col(p).filter((q) => { if (q.r === p.r) return false; const o = round(q); return mine.every((l) => o.includes(l)); }).length > 1;
+  }
+  /** How far the words at one side of a number are a row's name. */
+  named(g: number, labels: string[], i: number): number { return this.byRow[g]!.of(labels)[i] ?? 0; }
   /** How far one label of a table is a row's name, or a name across. */
   speaks(g: number, label: string, i: number, j: number): number { return Math.max(this.byRow[g]!.of([label])[i] ?? 0, this.acrossDim ? this.byAcross[g]!.of([label])[j] ?? 0 : 0); }
   /** How far the headings over it are the measure's. It breaks ties and settles nothing. */
@@ -315,6 +327,11 @@ export class Tracer {
     if (this.q.shares) for (const [i, r] of rows.entries()) { const [p, w] = r.values; if (p && w && p.v > w.v + 1e-9) { out[i]![0] = { is: "swap", ...(out[i]![0]!.hit ? { hit: out[i]![0]!.hit! } : {}), there: w }; out[i]![1] = { is: "swap", ...(out[i]![1]!.hit ? { hit: out[i]![1]!.hit! } : {}), there: p }; } }
     // A whole stands on the line of its part.
     if (this.q.shares) for (const [i] of rows.entries()) { const p = out[i]![0]!.hit?.spot, t = out[i]![1], w = t?.hit?.spot; if (t && t.is !== "swap" && p && w && p.g === w.g && p.r !== w.r && p.c !== w.c && out[i]![0]!.is === "placed") out[i]![1] = { is: "swap", hit: t.hit!, under: differs(w, p) }; }
+    // "Group A had the worked example first": the write-up says who A is, and these two rows have it the other way round.
+    if (this.rowDim) {
+      const at = rows.map((_, i) => { const p = out[i]!.find((t) => (t.is === "placed" || t.is === "line") && t.hit?.spot)?.hit!.spot; return p ? [...p.side, ...p.heads].find((l) => /^(?:[A-Z][a-z]+ )?[A-Z]{1,2}\d{0,2}$/.test(l) && this.byRow[p.g]!.of([l])[i]! < 0.5) ?? "" : ""; }), says = saidOf(this.told.map((t) => t.s.text), [...new Set(at.filter(Boolean))]), much = (i: number, k: number) => speaksOf(says.get(at[k]!) ?? "", this.rowNames[i]!, this.rowNames.filter((_, z) => z !== i));
+      if (says.size > 1) for (let i = 0; i < rows.length; i++) for (let k = i + 1; k < rows.length; k++) if (at[i] && at[k] && at[i] !== at[k] && says.has(at[i]!) && says.has(at[k]!) && much(i, k) >= 0.5 && much(k, i) >= 0.5 && much(i, k) > much(i, i) + 0.3 && much(k, k) + 0.3 < much(k, i)) for (const [x, y] of [[i, k], [k, i]] as const) out[x]!.forEach((t, j) => { if (rows[x]!.values[j] && t.hit) out[x]![j] = { is: "swap", hit: t.hit, under: at[x]!, ...(out[y]![j]!.hit ? { there: out[y]![j]!.hit!.w } : {}) }; });
+    }
     // One cell is the row's whose name it is, not a second row's with a word of it.
     for (const c of cells) { const t = out[c.i]![c.j]!, h = t.hit; if (t.is === "placed" && h?.spot && cells.some((o) => { const q = o.i !== c.i && o.j === c.j ? out[o.i]![o.j]! : null; return q?.is === "placed" && q.hit?.spot === h.spot && q.hit!.fit.row >= h.fit.row + 0.2; })) out[c.i]![c.j] = { is: "swap", hit: h, under: h.spot.side.find((x) => x) ?? h.spot.heads[0] ?? "" }; }
     // The very same place can't be two rows' own.
@@ -323,12 +340,26 @@ export class Tracer {
     for (const c of cells) {
       const t = out[c.i]![c.j]!, h = t.hit; if (t.is !== "placed" || !h || h.loose) continue; const l = cells.flatMap((o) => { const q = o !== c ? out[o.i]![o.j]! : null; return q?.is === "placed" && q.hit && (!h.spot || q.hit.spot?.g === h.spot.g) ? [q.hit.w] : []; });
       const bare = !this.q.shares && !this.q.mixed && l.length > 1 && !h.w.unit && !!l[0]!.unit && l.every((w) => w.unit === l[0]!.unit) && (!!h.spot || l.every((w) => w.dp !== h.w.dp));
-      if (bare || h.spot && !trusted[h.spot.g] && this.ownInWords(c.v, c.i, c.j)) t.is = "unsure";
+      if (bare || h.spot && (!trusted[h.spot.g] || this.repeats(h.spot, c.i, c.j)) && this.ownInWords(c.v, c.i, c.j)) t.is = "unsure";
+    }
+    // Every other thing has its numbers on one line of the table, and this one has them on two.
+    if (this.rowDim && this.acrossDim && rows.length > 3) for (const which of ["r", "c"] as const) {
+      const at = rows.map((_, i) => { const l = out[i]!.flatMap((t) => ((t.is === "placed" || t.is === "line") && t.hit?.spot ? [t.hit.spot] : [])); return l.length > 1 && new Set(l.map((p) => p.g)).size === 1 ? new Set(l.map((p) => p[which])).size === 1 : null; }), said = at.filter((x) => x !== null);
+      if (said.length > 3 && said.filter(Boolean).length === said.length - 1) out[at.indexOf(false)]!.forEach((t) => { if (t.is === "placed" || t.is === "line") t.is = "unsure"; });
     }
     // Every other number is where it belongs, so one that is only found in the text can be nobody else's.
     const loose = cells.filter((c) => out[c.i]![c.j]!.is === "unsure"); if (loose.length === 1 && cells.length > 1) { const [c] = loose, t = out[c!.i]![c!.j]!, u = headingUnit(this.q.measure).unit ?? this.q.measure.split(/[,(]/).slice(-1)[0]!.trim(); if (t.hit?.place.quote && mine(t.hit) && ((t.hit.w.unit ?? "") !== "" && normaliseUnit(t.hit.w.unit!) === normaliseUnit(u) || speaksOf(t.hit.place.quote, this.q.measure) >= 0.4)) t.is = "line"; }
     return out;
   }
+}
+/** What the write-up says of each code where it is what the sentence is about: "Group A had the worked example first and Group B went straight to the questions." */
+function saidOf(text: string[], codes: string[]): Map<string, string> {
+  const out = new Map<string, string>(), KIND = "(?:group|class|site|treatment|plot|set|team|condition|version|design|sample|type|batch|method|model|school|zone|tank|pot|bed|form|room|line|route|plan|cohort)", bare = codes.map((c) => ({ c, k: c.replace(/^[A-Z][a-z]+ /, "") }));
+  for (const s of text) {
+    const at = bare.flatMap(({ c, k }) => [...s.matchAll(new RegExp(`(^|[,;:]\\s*|\\b(?:and|while|whereas|but)\\s+)(?:the\\s+)?(${KIND}\\s+)?${k}\\b(?=\\s+[a-z(]|,\\s)`, "gi"))].filter((m) => m[0].endsWith(k) && (!!m[2] || k.length > 1)).map((m) => ({ c, from: m.index, to: m.index + m[0].length }))).sort((a, b) => a.from - b.from);
+    at.forEach((x, i) => out.set(x.c, squash(`${out.get(x.c) ?? ""} ${s.slice(x.to, at[i + 1]?.from ?? s.length)}`)));
+  }
+  return out;
 }
 /** Nothing but "and" stands between one name and the next. */
 const joined = (between: string, name: string): boolean => { const own = new Set(wordsOf(name).map((w) => w.w)); return /^[\s,]*(?:and|or|&|,)\s*$/i.test(between.replace(/[A-Za-z']+/g, (w) => (/^(?:and|or)$/i.test(w) ? w : own.has(wordsOf(w)[0]?.w ?? "") || /^(?:the|a|an|our|my|both|in|for|at|of|with)$/i.test(w) ? "" : w)).replace(/\s+/g, " ")); };
