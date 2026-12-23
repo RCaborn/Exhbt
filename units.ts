@@ -50,7 +50,9 @@ export function sentenceUnit(said: Said[], cells: { v: number; of: string[] }[])
 }
 /** Whether a sentence speaks of this thing: its whole name, or a word of it that means something by itself. */
 function names(w: Sentence, name: string, not: string): boolean {
-  const low = name.toLowerCase().replace(/\([^)]*\)/g, " ").trim(); if (!low) return true; if (w.low.includes(low)) return true;
+  const low = name.toLowerCase().replace(/\([^)]*\)/g, " ").trim(); if (!low) return true; if (low.length > 2 && w.low.includes(low)) return true;
+  // "A" is a word as well as a name, so a lone letter needs the word for the thing before it: "Jar A".
+  if (low.length < 3) { const n = name.trim().replace(/[^\w]/g, "\\$&"); return !/^\d+$/.test(low) && new RegExp(/\d/.test(low) ? `\\b${n}\\b` : `[a-z]['\u2019s]* ${n}(?![\\w'\u2019])`).test(w.text); }
   return low.split(/[^\p{L}\p{N}]+/u).some((q) => q.length > 3 && q !== not && new RegExp(`\\b${q}`, "i").test(w.text));
 }
 /** Units for the columns that have none, set in place. */

@@ -344,7 +344,7 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   let data = plot(rows, cols, v);
   while (rows.length > PLOT_LIMITS.inlineRows && JSON.stringify(data).length > PLOT_LIMITS.fileBytes) { cap2 = Math.floor(rows.length * 0.85); rows = even(rowsIn(t, v), cap2, by, cols.filter((c) => c.num && !c.lv), use, t, v); data = plot(rows, cols, v); }
 
-  const names: Record<string, string> = { row: t.rowName };
+  const names: Record<string, string> = { row: t.rowName === "row" && t.cols.some((c) => c.type === "number" && c.num && !c.made) ? "reading" : t.rowName };
   for (const c of cols) names[c.name] = cap(spell(sayCol(t, c.name), m.sentences, c.unit)).slice(0, PLOT_LIMITS.nameChars);
   Object.assign(names, o.words?.names ?? {});
   const wide = (c: Col) => { let lo = Infinity, hi = -Infinity; for (const i of rows) if (has(c, i)) { lo = Math.min(lo, c.num![i]!); hi = Math.max(hi, c.num![i]!); } return lo > 0 && hi / lo > 100; };
@@ -353,7 +353,11 @@ export function compose(m: Material, v: View, o: { words?: Words; mark?: F; also
   const holds = v.small && t.holds && t.holds.n > t.n ? `${plainNumber(t.holds.n, 0)} ${many(t.holds.what)}` : undefined;
   // A small graph that would draw the same picture again adds nothing.
   const pic = (form: string, xs: (string | undefined)[], g?: string) => `${form}|${xs.filter(Boolean).join()}|${g ?? ""}`, seen = new Set([pic(v.form === "nothing" && !v.x ? "marks" : v.form, [v.x, ...v.y], v.by)]);
-  const fresh = (f: F) => { const form = miniForm(t, f), nums = f.cols.filter((n) => { const c = colOf(t, n); return c?.num && !c.levels && c.type !== "date"; }), g = f.cols.find((n) => colOf(t, n)?.levels), k = pic(form, form === "cloud" ? [nums[1], nums[0]] : [nums[0]], g); if (seen.has(k)) return false; seen.add(k); return true; };
+  const panels = new Set([`${v.form}|${[v.x, ...v.y, v.by].filter((q): q is string => !!q).sort().join()}`]);
+  const fresh = (f: F) => { const form = miniForm(t, f), nums = f.cols.filter((n) => { const c = colOf(t, n); return c?.num && !c.levels && c.type !== "date"; }), g = f.cols.find((n) => colOf(t, n)?.levels), k = pic(form, form === "cloud" ? [nums[1], nums[0]] : [nums[0]], g);
+    // Nor do two panels of the same rows under two headings, or of the same two numbers.
+    const all = `${form}|${[...new Set(f.cols)].sort().join()}`, two = f.parts?.length === 2 ? `=${f.parts.map((p) => p.text).sort().join()}` : "";
+    if (seen.has(k) || panels.has(all) || two && panels.has(two)) return false; seen.add(k); panels.add(all); if (two) panels.add(two); return true; };
   const minis = (o.also ?? []).filter(fresh).slice(0, PLOT_LIMITS.also).map((f) => ({ fact: f.id, form: miniForm(t, f), title: miniTitle(t, f, names) }));
   const window = v.form === "time" && rows.length >= 400 && x ? windowOf(rows, x, mark && extreme(rows, mark, t) !== undefined ? { ...mark, conds: [] } : mark, t, mark ? extreme(rows, mark, t) : undefined) : undefined;
   const recipe: Recipe = {

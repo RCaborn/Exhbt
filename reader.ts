@@ -95,3 +95,15 @@ export function rowOf(t: Table, said: Sentence[]): string {
   for (const w of t.from.file.replace(/\.\w+$/, "").toLowerCase().split(/[^a-z]+/)) { const s = one(w); if (s.length > 2 && !/^(result|value|measure|reading|taking|sale|score|rating|answer)$/.test(s) && used(s) && !taken(s)) return s; }
   return "row";
 }
+/** What the groups of a small table are made of, where the write-up counts them: a column of pupils that adds up to the 54 it speaks of, or "54 pupils in three clubs". */
+export function holdsOf(t: Table, said: Sentence[]): { n: number; what: string } | undefined {
+  if (t.n < 2 || t.n > 12 || t.made) return undefined;
+  for (const c of t.cols) {
+    if (!c.num || c.type !== "number" || c.unit || c.dp || c.num.some((v) => !(v >= 1) || v % 1)) continue;
+    const n = c.num.reduce((a, v) => a + v, 0), head = plainName(c.name).toLowerCase(), what = countedAs(n, said); if (!what || what === t.rowName) continue;
+    if (head === what || head === many(what) || /^(?:n|no\.?|number|count|total|size|people|participants?|sample)\b|^number of\b/.test(head)) return { n, what };
+  }
+  const re = new RegExp(`(\\d[\\d,]*) ([a-z]{3,})(?: were| was)? (?:in|across|split into|split between|divided into|from) (?:the |these )?${spelt(t.n)} (?:${many(t.rowName)}|groups)\\b`, "i");
+  for (const s of said) { const m = re.exec(s.text), n = m ? Number(m[1]!.replace(/,/g, "")) : 0, what = m ? single(m[2]!.toLowerCase()) : ""; if (n > t.n && what && !NOT_ROWS.test(m![2]!.toLowerCase())) return { n, what }; }
+  return undefined;
+}
