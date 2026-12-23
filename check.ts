@@ -60,6 +60,21 @@ function findCol(t: Table, name: string): { name: string; bent: boolean } | null
   const close = t.cols.filter((c) => near(flat(c.name), flat(name))); return close.length === 1 ? { name: close[0]!.name, bent: true } : null;
 }
 
+/** "14" and "22" given for columns are two cells of the row called North, so the columns are the two they stand in. A number the card calls by an id is read the same way. */
+function fromCells(m: Settled, t: Table, pick: Pick): boolean {
+  const val = (q: string) => { const id = q.replace(/[{}]/g, "").toUpperCase(), s = m.sid(id), f = s ? undefined : m.facts.find((k) => k.id === id); return s ? s.text : f?.text ?? q; }, digits = (q: string) => /^[^\d]{0,3}[-+\u2212]?\d[\d,]*(?:\.\d+)?\s*\S{0,8}$/.test(q.trim()) ? Number(/[-\u2212]?\d[\d,]*(?:\.\d+)?/.exec(q)![0].replace(/,/g, "").replace("\u2212", "-")) : NaN;
+  if (!pick.y.length || pick.y.some((q) => findCol(t, q))) return false;
+  const want = pick.y.map((q) => digits(val(q))); if (want.some((q) => !Number.isFinite(q))) return false;
+  const nums = t.cols.filter((c) => c.num && !c.made && c.type !== "date" && c.type !== "order"), names = t.cols.filter((c) => !c.num && !c.made && (c.type === "label" || c.levels)), said = [pick.by, pick.x].filter((q) => q && !findCol(t, q)), got: { i: number; cols: Col[] }[] = [];
+  for (let i = 0; i < Math.min(t.n, 5000); i++) { const cols: Col[] = []; for (const w of want) { const c = nums.find((q) => !cols.includes(q) && has(q, i) && q.num![i] === w); if (c) cols.push(c); } if (cols.length === want.length) got.push({ i, cols }); }
+  const by = got.filter((g) => said.some((q) => names.some((c) => flat(c.raw[g.i] ?? "") === flat(q)))), title = got.filter((g) => names.some((c) => (c.raw[g.i] ?? "").length > 1 && pick.title.toLowerCase().includes(c.raw[g.i]!.toLowerCase()))), pool = by.length ? by : title.length ? title : got, sets = new Set(pool.map((g) => g.cols.map((c) => c.name).sort().join("|"))); if (sets.size !== 1) return false;
+  const cols = pool[0]!.cols, thing = names.find((c) => said.some((q) => c.raw.some((r) => flat(r) === flat(q)))) ?? names[0];
+  // In the file's own order, so the earlier of a before and an after stays the first.
+  const order = cols.map((c) => c.name).sort((a, b) => t.cols.findIndex((c) => c.name === a) - t.cols.findIndex((c) => c.name === b));
+  if (pick.names.length) { const old = [pick.x, ...pick.y, pick.by].filter(Boolean), at = (n: string) => pick.names[old.indexOf(n)] ?? "", back = order.map((n) => at(pick.y[cols.findIndex((c) => c.name === n)]!)); pick.names = [...back, ...pick.names.slice(pick.x && !findCol(t, pick.x) ? pick.y.length + 1 : pick.y.length)]; }
+  pick.y = order; if (pick.x && !findCol(t, pick.x)) pick.x = ""; if (thing && (!pick.by || !findCol(t, pick.by))) pick.by = thing.name; return true;
+}
+
 /** What a column named wrongly must have been: the one the engine's own views put in that place beside the other columns. */
 function mend(m: Settled, t: Table, form: Form, slot: "x" | "y", rest: { x?: string; y: string[] }): string | null {
   const like = m.views.filter((v) => v.table === t.id && (slot === "x" ? !!v.x && rest.y.length > 0 && v.y[0] === rest.y[0] : v.y.length === 1 && (!rest.x || v.x === rest.x)));
@@ -137,6 +152,7 @@ export function choose(m: Settled, raw?: unknown): Outcome {
       }
     } }
   const table = t;
+  if (!t.turned && fromCells(m, t, pick)) miss("column", "cells of one row were given for columns, so their columns are drawn");
   if (t.turned) { const { thing, when, value } = t.turned; pick.x = when; pick.by = thing; pick.y = [value]; if (pick.names.length > 3 && pick.names.length !== 4) pick.names = []; }
   const asked = [pick.x, ...pick.y, pick.by].map((n) => (/^none$/i.test(n) && !findCol(table, n) ? "" : n)), got = asked.map((n) => findCol(table, n)), last = asked.length - 1;
   if (got.some((g) => g?.bent)) miss("column", "a column's name was put right");
@@ -150,6 +166,10 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   // Shares are drawn over the groups, so groups named as the split and nothing across are the groups to draw them over.
   if (v.form === "shares" && !v.x && v.by) { const q = { ...v, x: v.by, by: undefined }; if (!fits(table, q)) v = q; }
   v = asSmall(m, table, v);
+  // Two columns of one measure asked for as one row of dots: each row's own change shows both, where half the pair would show neither.
+  if (!v.small && v.y.length === 2 && ["marks", "nothing", "tail"].includes(v.form)) { const d = gapCol(table, v); if (d && !fits(table, { ...v, form: "marks", y: [d], x: undefined })) { miss("fit", "two columns, drawn as each one's own change"); v = { ...v, form: "marks", y: [d], x: undefined };
+    // The words give the two averages, so the change is marked at its average too.
+    const saids = [pick.mark, ...slotsOf(pick.title)].map((id) => m.sid(id.toUpperCase())), avg = m.facts.find((f) => f.table === table.id && f.kind === "mean" && f.cols[0] === d && !f.conds.length); if (avg && m.facts.some((f) => f.table === table.id && f.kind === "mean" && !f.conds.length && f.cols[0] !== d && f.meets.some((h) => saids.includes(h.s)))) pick.mark = avg.id; } }
   const wrong = fits(table, v);
   if (wrong) { miss("fit", wrong); const bare = v.by ? { ...v, by: undefined } : null, r = bare && !fits(table, bare) ? bare : refit(table, v); if (!r) return byCode2(); v = asSmall(m, table, r); }
   // A before-and-after column beside its own run says nothing the cut line doesn't, so the run is drawn whole and cut there.
@@ -201,7 +221,7 @@ function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark
   if (w.title && !w.note && fact && !v.small && (v.form === "marks" || v.form === "cloud") && !v.by) { const q = ownNote(m, v, fact, w.title); if (q) { w.note = q.note; fact = q.f; } }
   // Names come in the order the columns were asked for, so each goes to the column asked for in its place.
   const names: Record<string, string> = {};
-  pick.names.slice(0, named.length + 1).forEach((q, i) => { const ok = goodName(q, m), col = named[i]; if (i >= named.length && (table.rowSaid || table.summary || table.few || ok && !canBeRow(table, ok, m.sentences))) return; if (ok && col !== null && !loses(ok, col)) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase(); });
+  pick.names.slice(0, named.length + 1).forEach((q, i) => { const ok = goodName(q, m), col = named[i]; if (i >= named.length && (table.rowSaid || table.summary || table.few || ok && !canBeRow(table, ok, m.sentences))) return; if (ok && col && table.cols.some((c) => c.name !== col && flat(c.name) === flat(ok))) return; if (ok && col !== null && !loses(ok, col)) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase(); });
   const first = linesOf(m)[0], line = pick.line ? goodLine(pick.line, m) : ""; if (line === null) misses.push({ id: "words", what: "line: not the write-up's own words" });
   // The model's words made it a graph of the model's as much as of the code's.
   const kept = origin === "ai" || !!(w.title || w.note || w.tested), by = kept ? "ai" as const : "code" as const;
