@@ -196,7 +196,7 @@ export function plane(s: Scene, g: Graph) {
   // The average of the picked rows, where they lie among others, is a level line across them with its number on it.
   const mid1 = across && !none && !col ? mark! : null, own1 = mid1 ? mainStep(g, [mid1]) : -1;
   if (mid1) { const is = rows.filter((i) => picked![i]).map((i) => at(i)[0]); flat(s, g, [mid1], x, y, [x0, x1], plot, undefined, own1, () => [[Math.min(...is) - rad, Math.max(...is) + rad]])(); }
-  const note = own1 >= 0 ? null : g.note(), target = by1 ?? (rings.length ? rings : hot);
+  const note = own1 >= 0 ? null : g.note(), target = by1 ?? (rings.length ? rings : hot); let noteAt: Box | null = null;
   if (note && target.length) {
     // The jump between two picked-out columns is drawn, from one average to the next.
     const two = columns && ((mark?.kind === "diff" && ends.length === 1) || (mark?.kind === "change" && !by)) ? [...new Set(target.map((i) => X[i]!))].sort((a, b) => a - b) : [], jump = two.length === 2 ? two.map((v) => ends.flatMap((e) => e.pts).find((p) => Math.abs(p[0] - x(v)) < 0.01)!) : null, step = jump?.every(Boolean) && mark?.kind === "change";
@@ -209,7 +209,7 @@ export function plane(s: Scene, g: Graph) {
     const bar = !step && jump?.every(Boolean) && guideLine.length && r.guide?.axis === "x" ? guideLine[0]![0] : NaN, wide = jump?.every(Boolean) ? jump[1][0] - jump[0][0] : 1, on2 = (px: number): [number, number] => [px, jump![0][1] + ((jump![1][1] - jump![0][1]) * (px - jump![0][0])) / wide], to = (Math.abs(bar - c[0]) < 8 && wide > 16 ? [on2(bar + 3.5), on2(bar - 3.5)] : [c]).map((q) => ({ x: q[0], y: q[1], r: rings.length ? bold + 4.5 : bold + 1 }));
     // One row picked out is named, where rows have names.
     const max = s.phone ? 132 : 190, who = target.length === 1 ? g.label(target[0]!) : "", said1 = (m: number, small = 0): Line[] => { const l = s.noteLines(note, m, small), n: Line[] = who && !g.words(r.note).toLowerCase().includes(who.toLowerCase()) ? wrap(who, m, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const })) : []; return n.length ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))] : l; };
-    s.tell(said1, max, to, plot, { say: noteLine(g, note) });
+    noteAt = s.tell(said1, max, to, plot, { say: noteLine(g, note) });
   }
   if (s.words) {
     // Group names stand by their own marks.
@@ -235,7 +235,9 @@ export function plane(s: Scene, g: Graph) {
       }
     }
     // Row names, where the person has switched them on and there are few enough to read.
-    if (rows.length <= 14 && g.label(rows[0])) for (const i of rows) { const [a, b] = at(i); if (!target.includes(i)) s.callout("marks", [[{ text: g.label(i), size: 13, tone: "muted" }]], { x: a, y: b, r: rad }, all, { line: false, near: 2, far: 9, prefer: [0.9, -0.4], only: true, others: rows.filter((o) => o !== i).map(at) }); }
+    // They keep a line's height from the note, or one of them would read as its next line.
+    if (noteAt) s.room.hold({ x: noteAt.x, y: noteAt.y - 6, w: noteAt.w, h: noteAt.h + 12 }, "label");
+    if (rows.length <= 14 && g.label(rows[0])) for (const i of rows) { const [a, b] = at(i); if (!target.includes(i)) s.callout("marks", [[{ text: g.label(i), size: 13, tone: "muted" }]], { x: a, y: b, r: rad }, all, { line: false, near: 2, far: 9, prefer: [0.9, -0.4], only: true, close: true, others: rows.filter((o) => o !== i).map(at) }); }
   }
 
   // Two readings of the same thing: how far each row sits from the line of no difference, on its own scale.

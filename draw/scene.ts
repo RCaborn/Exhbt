@@ -2,7 +2,7 @@ import type { PlotData, Recipe, Shape } from "../recipe";
 import { PLOT_LIMITS } from "../recipe";
 import type { Look } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
-import { EACH, Room, type Box } from "./place";
+import { CLOSE, EACH, Room, type Box } from "./place";
 import { date, dateShow, esc, fill, forEach, lineIs, number, plural, said, saysNumber, scaleName, unit, wrap, type Measure, type Weight } from "./text";
 import { conditions, match } from "./slice";
 
@@ -283,10 +283,10 @@ export class Scene {
   /** Words to the left of their point end at it. Words over or under it hang from it: from their middle, or from the end that is nearer. */
   hang(b: Box, x: number): [number, "start" | "middle" | "end"] { const at = (x - b.x) / b.w; return at > 0.72 ? [b.x + b.w, "end"] : at > 0.28 ? [b.x + b.w / 2, "middle"] : [b.x, "start"]; }
   /** Puts words near a point with a hairline to it, or asks for more room, or leaves them for the line under the graph. */
-  callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; /** Clear of every mark, or not at all. */ only?: boolean; pad?: number; say?: string; strict?: boolean | "guides"; others?: readonly (readonly [number, number])[] } = {}): Box | null {
+  callout(layer: Layer, variants: Line[][], to: { x: number; y: number; r: number }, within: Box, o: { far?: number; near?: number; prefer?: [number, number]; line?: boolean; must?: boolean; loose?: boolean; /** Clear of every mark, or not at all. */ only?: boolean; /** One short name: it may stand as near to other marks as it can without touching. */ close?: boolean; pad?: number; say?: string; strict?: boolean | "guides"; others?: readonly (readonly [number, number])[] } = {}): Box | null {
     if (variants[0]?.some((l) => l.apart)) o = { ...o, line: false };
     if (!this.words) return null;
-    const sizes = variants.map((v) => this.size(v)), clean = this.room.place(sizes, to, within, { line: true, ...o, clean: true });
+    const sizes = variants.map((v) => this.size(v)), clean = this.room.place(sizes, to, within, { line: true, ...o, clean: o.close ? "close" : true });
     // Clear of every mark if it can be. A finding asks for more headroom before it covers one, and never covers more than a few faint ones: then it goes under the graph.
     // Among few marks each one is somebody's, and the finding's words never lie over any.
     const spot = clean ?? (o.only || (o.must && !o.loose && !this.last) || (layer === "finding" && this.room.marks <= EACH) ? null : this.room.place(sizes, to, within, { line: true, ...o, ...(layer === "finding" ? { most: 5 } : {}) }));
@@ -323,8 +323,8 @@ export class Scene {
         // Clear of the line it names, all the way along the words.
         if (pts.some(([px, py]) => px > b.x - 2 && px < b.x + b.w + 2 && py > b.y - 2 && py < b.y + b.h + 2)) continue;
         const over = this.room.under({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 });
-        if (o.clean && over) continue;
-        const c = over * 9 + (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 + (side > 0 ? 1 : 0);
+        if (o.clean && over && !this.room.clear(b)) continue;
+        const c = over * 9 + (over && o.clean ? CLOSE : 0) + (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 + (side > 0 ? 1 : 0);
         if (c < cost) { cost = c; best = b; }
       }
     });
