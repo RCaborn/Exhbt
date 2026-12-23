@@ -36,6 +36,13 @@ export function levelOf(m: Material, v: View, mark?: F): Level | null {
   return null;
 }
 
+const OWN = /\b(?:goals?|targets?|limits?|aims?|rules?|laws?|pass|fail|max|maximum|min|minimum|safe|safety|standard|design|budget|threshold|expected|needed|allowed|legal|recommended|guidelines?|cap|ceiling|floor|bar|cut-?off|benchmark|required|advised)\b/i, NONE = /\b(?:no|same|zero|break|even|equal|level|nothing|unchanged|flat)\b/i;
+/** Whether a name for the line comes from the words that give its number. "The clubs change places" is another sentence's news. */
+export function namesLine(name: string, l: Level): boolean {
+  if (l.kind === "zero") return NONE.test(name); if (l.kind === "aim" && OWN.test(name)) return true;
+  const words = (s: string) => (s.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !/^(?:the|and|for|was|were|has|had|its|our|with|this|that|from|than|when|over|under|after|before|line|mark)$/.test(w)).map((w) => w.slice(0, 5)), mine = words(name), from = new Set([...(l.said?.where ?? []), ...(l.from ? [l.from] : [])].flatMap((s) => words(s.text)));
+  return !mine.length || !from.size || mine.some((w) => from.has(w));
+}
 const DOWN = "lower|less|fewer|smaller|shorter|lighter|cheaper|quieter", UP = "higher|more|bigger|larger|longer|greater|louder|heavier";
 /** Which way the write-up calls better on this scale: 1 when a rise is good, \u22121 when a fall is, 0 when it doesn't say. */
 export function goodWay(m: Material, aim: Said, y: Col): 1 | -1 | 0 {

@@ -198,6 +198,12 @@ export class Scene {
     return this.write(layer, lines, right && spot.from[0] > spot.x + spot.w ? spot.x + spot.w : spot.x, spot.y, right && spot.from[0] > spot.x + spot.w ? "end" : "start", { halo: true });
   }
 
+  /** A line across the picture always has its name: along it, or beside it, or under the graph when neither has room. */
+  lineName(text: string, pts: [number, number][], within: Box): void {
+    if (!this.words || !text || !pts.length) return; const mid = pts[pts.length >> 1]!;
+    if (this.along("guides", [{ text }], pts, within, { end: "end" }) ?? this.along("guides", [{ text }], pts, within, { gap: 12 })) return;
+    this.callout("guides", [[{ text }], wrap(text, 120, this.tag, "r", this.m).map((t) => ({ text: t }))], { x: mid[0], y: mid[1], r: 2 }, within, { must: true, near: 10, far: 200, prefer: [0.8, 0.3], say: `The line across is ${/^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text}` });
+  }
   /** The best clear place for a few words along a line: over it or under it, wherever there are fewest marks. */
   along(layer: Layer, lines: Line[], pts: [number, number][], within: Box, o: { side?: "over" | "under" | "both"; gap?: number; end?: "start" | "end"; clean?: boolean } = {}): Box | null {
     if (!this.words) return null;

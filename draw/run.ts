@@ -62,7 +62,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   if (r.guide?.kind === "level") {
     const f = g.value(r.guide.at);
     if (f && r.guide.axis === "x") upright(s, x(f.value), top - s.head, foot, r.guide.name ?? f.text, box);
-    else if (f) { const ls = g.lines().filter((v) => v >= lo && v <= hi), at = ls.at(-1); if (ls.length > 1) s.line("guides", path(seg([left, y(ls[0])], [right, y(ls[0])])), "gx-guide"); const d = at === undefined ? [] : seg([left, y(at)], [right, y(at)]); if (d.length) s.line("guides", path(d), "gx-guide"); if (d.length) s.along("guides", [{ text: r.guide.name ?? f.text }], d, box); }
+    else if (f) { const ls = g.lines().filter((v) => v >= lo && v <= hi), at = ls.at(-1); if (ls.length > 1) s.line("guides", path(seg([left, y(ls[0])], [right, y(ls[0])])), "gx-guide"); const d = at === undefined ? [] : seg([left, y(at)], [right, y(at)]); if (d.length) s.line("guides", path(d), "gx-guide"); if (d.length) s.lineName(r.guide.name ?? f.text, d, box); }
   }
 
   const label = facts.length && !by ? levels(s, g, facts, x, y, [range[0] - pad * 0.7, range[1] + pad * 0.7], box, own ? right + 8 : undefined) : null;

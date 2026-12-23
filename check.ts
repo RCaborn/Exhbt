@@ -4,7 +4,7 @@ import type { Settled } from "./card";
 import { creditOf, type Cond, type F } from "./facts";
 import { asSmall, colOf, compose, distinctOf, fits, gapCol, leastRows, markOf, rowsIn, statedOf, tableOf, visible, wordCount, type Graph, type Titled, type View, type Words } from "./choose";
 import { cap, few, ownWords } from "./simple";
-import { levelOf, linesOf } from "./lines";
+import { levelOf, linesOf, namesLine } from "./lines";
 import { readable } from "./say";
 import { aboutWhich, bareSet, rowsBehind, shareNames } from "./halves";
 import { plainName, plainNumber, squash, withUnit } from "./num";
@@ -252,10 +252,11 @@ function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark
   const names: Record<string, string> = {};
   pick.names.slice(0, named.length + 1).forEach((q, i) => { const ok = goodName(q, m), col = named[i]; if (i >= named.length && (table.rowSaid || table.summary || table.few || ok && !canBeRow(table, ok, m.sentences))) return; if (ok && col && table.cols.some((c) => c.name !== col && flat(c.name) === flat(ok))) return; if (ok && col !== null && !loses(ok, col)) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase(); });
   const first = linesOf(m)[0], line = pick.line ? goodLine(pick.line, m) : ""; if (line === null) misses.push({ id: "words", what: "line: not the write-up's own words" });
+  const itsName = line && first ? namesLine(line, first) : true; if (line && !itsName) misses.push({ id: "words", what: "line: a name for something else" });
   const plainDates = v.form === "dated" && fact?.kind === "rows"; if (plainDates) fact = undefined;
   // The model's words made it a graph of the model's as much as of the code's.
   const kept = origin === "ai" || !!(w.title || w.note || w.tested), by = kept ? "ai" as const : "code" as const;
-  const g = compose(m, v, { mark: fact, statedMark: fact ? undefined : statedMark, ...((w.title || plainDates) && !fact && !statedMark ? { bare: true } : {}), ...(pick2.strong !== undefined ? { strong: pick2.strong } : {}), also, origin: by, ids: m.ids, line: line && first ? { key: first.key, name: line } : undefined, words: { title: w.title ?? "", note: w.note, tested: w.tested, names } });
+  const g = compose(m, v, { mark: fact, statedMark: fact ? undefined : statedMark, ...((w.title || plainDates) && !fact && !statedMark ? { bare: true } : {}), ...(pick2.strong !== undefined ? { strong: pick2.strong } : {}), also, origin: by, ids: m.ids, line: line && first && itsName ? { key: first.key, name: line } : undefined, words: { title: w.title ?? "", note: w.note, tested: w.tested, names } });
   g.recipe.origin = by === "code" ? "code" : misses.length || origin === "code" ? "ai-repaired" : "ai";
   const itself = w.title ? countsItself(m, w.title, { v, f: (fact ?? claimed)! }, fact ?? claimed) : null; if (itself) g.recipe.notes = [itself, ...(g.recipe.notes ?? [])];
   const o = done(m, g, misses, [...(w.title ? [] : [TITLE_ASK]), ...disagree(m, v, w.used), ...questions].slice(0, PLOT_LIMITS.questions), unsure, fact);

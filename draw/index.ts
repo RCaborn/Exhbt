@@ -88,7 +88,7 @@ export function layout(g: Checked, width: number, o: Options = {}): Laid {
   if (s.want) s = at(best.head, true);
   if (o.height) s.h = o.height;
   // What changes how the picture is read stays in view. How the lines were made waits behind one press.
-  const must = /starts at|in every 100|^95% are|^The black lines are|^(?:The thick line|Thick lines) |^Lines join |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall) tick/, said = s.said.filter((t) => must.test(t)), more = s.said.filter((t) => !must.test(t));
+  const must = /starts at|in every 100|^95% are|^The black lines are|^The line across |^(?:The thick line|Thick lines) |^Lines join |logarithmic|left out|chosen evenly|no rows|starts above zero|^(?:The tall|Tall) tick/, said = s.said.filter((t) => must.test(t)), more = s.said.filter((t) => !must.test(t));
   // "Swimmers starts at 100" isn't English: a name that may be a plural leaves the scale to start.
   said.forEach((t, i) => { const n = /^(.+) (starts (?:at .+|above zero))$/.exec(t); if (n && n[1]!.split(" ").some((w, j, l) => (j === 0 || j === l.length - 1) && w.length > 3 && /[^su]s$/i.test(w))) said[i] = `The scale ${n[2]}`; });
   if (r.thin && r.thin.shown < r.thin.of) said.push(`Showing ${number(r.thin.shown)} of ${number(r.thin.of)}, chosen evenly`);

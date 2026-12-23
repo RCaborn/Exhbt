@@ -217,7 +217,7 @@ function run(s: Scene, g: Graph) {
   if (f?.kind === "past" && H[0]) { const v = g.value(f.against)?.value; if (v !== undefined) s.line("finding", `M${r1(H[0].p[0])} ${r1(y(v))}V${r1(H[0].p[1])}`, "gx-run gx-s-strong gx-span"); }
   s.marks("finding", "strong", H.map((q) => q.p), rad * 1.3, { halo: true });
   if (!s.words) { s.h = Math.max(s.h, end + 2); hits(); return; }
-  if (r.guide?.kind === "level" && levels.length) { const v = levels.at(-1)!, d = seg([left, y(v)], [right, y(v)]); s.along("guides", [{ text: r.guide.name ?? g.value(r.guide.at)!.text }], d as Pt[], box, { end: "end" }); }
+  if (r.guide?.kind === "level" && levels.length) { const v = levels.at(-1)!, d = seg([left, y(v)], [right, y(v)]); s.lineName(r.guide.name ?? g.value(r.guide.at)!.text, d as Pt[], box); }
   // The two ends of a rise are what a reader looks for, so they are written large.
   const text = (q: { v: number }, k = 0) => signed(g, by || r.y.length < 2 ? r.y[0]! : r.y[k]!, q.v), write = (q: (typeof pts)[number], h: number, w: Line["weight"], layer: "marks" | "finding") => {
     const t = text(q, q.k), wd = s.m(t, h, w ?? "r"), tall = h * 1.24, over = q.p[1] - rad * 1.3 - 4 - tall, below = q.p[1] + rad * 1.3 + 3;
@@ -275,7 +275,7 @@ function points(s: Scene, g: Graph) {
   }
   s.marks("marks", "soft", P.filter((_, k) => !hot.has(rows[k]!)), rad); s.marks("finding", "strong", P.filter((_, k) => hot.has(rows[k]!)), rad * 1.15, { halo: true });
   if (s.words) {
-    if (r.guide?.kind === "level" && levels.length) s.along("guides", [{ text: r.guide.name ?? g.value(r.guide.at)!.text }], seg([left, y(levels.at(-1)!)], [right, y(levels.at(-1)!)]) as Pt[], box, { end: "end" });
+    if (r.guide?.kind === "level" && levels.length) s.lineName(r.guide.name ?? g.value(r.guide.at)!.text, seg([left, y(levels.at(-1)!)], [right, y(levels.at(-1)!)]) as Pt[], box);
     const named = (i: number) => (by?.levels ? g.called(by.levels[by.v![i]!]!, by.name) : ""), both = (i: number) => [signed(g, yn, Y[i]!), named(i)].filter(Boolean);
     const ord = rows.map((i, k) => ({ i, k })).sort((a, b) => Number(hot.has(b.i)) - Number(hot.has(a.i)));
     for (const { i, k } of ord) { const h = hot.has(i), t = both(i); if (!h && !named(i)) continue; const v: Line[][] = h ? [[{ text: t[0]!, size: BIG(s), weight: "f" }, ...t.slice(1).map((text) => ({ text, weight: "b" as const }))]] : [[{ text: named(i) }], ...(named(i).includes(" ") ? [named(i).split(" ").reduce<string[]>((a, w, j, q) => { const m = Math.ceil(q.length / 2); if (j < m) a[0] = `${a[0] ?? ""} ${w}`.trim(); else a[1] = `${a[1] ?? ""} ${w}`.trim(); return a; }, []).map((text) => ({ text }))] : [])]; s.callout(h ? "finding" : "marks", v, { x: P[k]![0], y: P[k]![1], r: rad }, box, { near: 4, far: 60, must: h, pad: 3, prefer: [P[k]![0] > (left + right) / 2 ? -0.8 : 0.8, -0.2] }); }
