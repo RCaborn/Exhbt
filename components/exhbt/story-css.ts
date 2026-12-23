@@ -151,6 +151,7 @@ export const STORY_CSS = `
 .st .st-in{--line:var(--st-line-paper);--x:6px;--lw:4px;--gut:34px;--bead:12px;--row:25px;--turn:42px;--say:46px;--r:20px;--lh:1.36;--nx:10px;--ring:12px;--f:21px;font-size:14px}
 [data-story] .st-chev,.st .st-also>summary,.st .graph-see{display:none!important}
 .st .st-steps{margin-top:0}
+.st .st-in,.st .graph{--st-plate:none!important;--pad:0px!important}
 .st:has(.st-steps>:nth-child(5)){--st-paper:330px}
 .st .st-s{font-size:14.5px;padding:3px 0 2px var(--gut);line-height:20px}
 .st .st-part details{display:flow-root}.st .st-part summary{float:left;padding-right:14px}.st .st-part .st-d{padding:3px 0 2px;overflow:hidden;min-width:13em;line-height:19px}.st .st-d>p+p{margin-top:0}

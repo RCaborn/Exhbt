@@ -353,6 +353,23 @@ for (const look of LOOKS)
       is(`${slug}: one sheet`, n === 1, `${n} sheets, ${full}% of one`);
       const m = await page.evaluate(measure);
       sound(`${slug} on paper`, { ...m, level: [], rings: [] }, !["power", "bare"].includes(slug));
+      // A look whose graph has a ground of its own leaves it off paper, where the graph's words are dark.
+      const faint = await page.evaluate(() => {
+        const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        const light = (colours: string[]) => {
+          pen.fillStyle = "#fff", pen.fillRect(0, 0, 1, 1);
+          for (const c of colours) pen.fillStyle = c, pen.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        return [...document.querySelectorAll(".st text")].filter((e) => e.getBoundingClientRect().width > 0 && !e.matches(".gx-halo")).flatMap((e) => {
+          const under: string[] = [];
+          for (let p: Element | null = e.parentElement; p; p = p.parentElement) under.unshift(getComputedStyle(p).backgroundColor);
+          const [a, b] = [light([...under, getComputedStyle(e).fill]), light(under)], ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+          return ratio < 4.5 ? [`${e.textContent} ${ratio.toFixed(1)}`] : [];
+        });
+      });
+      is(`${slug}: the graph's words read on paper`, !faint.length, faint.join("; "));
       const shut = await page.evaluate(() => [...document.querySelectorAll("[data-story] details")].flatMap((d) => [...d.children].filter((c) => c.tagName !== "SUMMARY" && c.getBoundingClientRect().height < 4).map((c) => c.textContent!.slice(0, 40))));
       is(`${slug}: every word open`, !shut.length, shut.join("; "));
       await page.emulateMedia({ media: null });
