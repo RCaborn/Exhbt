@@ -32,7 +32,7 @@ export default async function AdminTryPage() {
     }),
   );
   return (
-    <Page title="Try what’s next" lead="Only you see these, in this browser, while you’re signed in.">
+    <Page title="Try what’s next" lead={parts.every((p) => p.everyone) ? undefined : "Only you see these, in this browser, while you’re signed in."}>
       {parts.map(({ part, name, line, href, link, everyone, on }) => (
         <PageSection key={part} id={`try-${part}`} title={name} lead={line}>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">

@@ -179,6 +179,7 @@ test("a part everyone has says so, and has no button", async ({ page }) => {
   await page.goto("/admin/try");
   await expect(page.getByText("On for everyone", { exact: true })).toBeVisible();
   await expect(page.locator("#main").getByRole("button")).toHaveCount(0);
+  await expect(page.getByText("Only you see these")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open your exhbt" })).toBeVisible();
 });
 
