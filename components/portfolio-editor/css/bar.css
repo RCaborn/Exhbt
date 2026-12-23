@@ -13,6 +13,7 @@
      space-between would put them at the start). */
   .pe-bar [role="toolbar"] > :has(> .pe-bar-end) {
     margin-inline-start: auto;
+    min-width: 0;
   }
   .pe-bar-start {
     display: inline-flex;
@@ -25,6 +26,15 @@
     align-items: center;
     gap: var(--spacing-2);
     min-width: 0;
+  }
+  /* Short of room, only the save status gives way, to an ellipsis: a button's word is never cut. */
+  @media (width >= 48rem) {
+    .pe-bar > .pe-bar-start,
+    .pe-bar-end > :not(.pe-save),
+    .pe-bar-end > [data-bar-primary] > *,
+    .pe-save > :not(.pe-save-words) {
+      flex-shrink: 0;
+    }
   }
   /* Where the page stands: a dot in its colour and the word (no Badge for a status, decision 0033).
      Named pe-status, not pe-chip: F's draft chip on a card is .pe-chip (css/arrange.css). */
