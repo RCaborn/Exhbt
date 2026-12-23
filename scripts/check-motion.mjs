@@ -191,6 +191,9 @@ const BASELINE = {
   // page brings a tile that was chosen, moved or sized to where it can be seen.
   "components/portfolio-editor/tiles/glide.ts": { ".animate()": 3 },
   "components/portfolio-editor/tiles/hand.ts": { ".animate()": 1, "smooth scrolling": 2 },
+  // The same wall on a person's page: a tile gives a little when it is pressed, and lifts under a mouse in the looks whose tiles stand off
+  // the page. Both are written only where motion is welcome.
+  "components/portfolio/tiles/wall-css.ts": { transition: 2 },
 
   // Waiting, and only while the wait lasts: the waiting bar, a spinner on a busy button, the placeholder blocks.
   "app/(app)/exhbts/new/DraftForm.tsx": { "motion-safe:animate-spin": 1 },

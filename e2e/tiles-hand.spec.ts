@@ -38,9 +38,12 @@ function on(page: Page, ids: Record<string, string>) {
       const a = (await stateNow(page)).arrangement;
       return { order: a.order.map(keyOf), size: a.hang ? Object.fromEntries(Object.entries(a.hang.size).map(([id, z]) => [keyOf(id), z])) : null };
     },
+    /** Scrolls a tile's top edge to a little under the editor's bar. */
+    bring: (key: Key) => tile(key).evaluate((e) => window.scrollBy({ top: e.getBoundingClientRect().top - 120, behavior: "instant" })),
     choose: async (key: Key) => {
       await cover(key).scrollIntoViewIfNeeded();
-      await cover(key).click();
+      if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) await cover(key).tap();
+      else await cover(key).click();
       await expect(cover(key)).toHaveAttribute("aria-pressed", "true");
       await still(tile(key));
     },
@@ -135,7 +138,7 @@ test.describe("with a mouse", () => {
 
   test("a tile is carried under the pointer, the others make room, and letting go is one change", async ({ page }) => {
     const w = await openWall(page, "carry");
-    await w.tile("signs").scrollIntoViewIfNeeded();
+    await w.bring("galaxies");
     const li = await box(w.tile("galaxies"));
     const h = await hand(page, "mouse");
     const from = { x: li.x + 60, y: li.y + 40 };
@@ -181,7 +184,7 @@ test.describe("with a mouse", () => {
 
   test("Escape, or letting go off the wall, puts a carried tile back", async ({ page }) => {
     const w = await openWall(page, "back");
-    await w.tile("signs").scrollIntoViewIfNeeded();
+    await w.bring("galaxies");
     const h = await hand(page, "mouse");
     for (const end of ["escape", "off"] as const) {
       const li = await box(w.tile("galaxies"));
@@ -274,7 +277,8 @@ test.describe("with a mouse", () => {
     const w = await openWall(page, "first", { hung: false });
     expect((await w.kept()).size).toBeNull();
     await expect(page.locator("[data-wall-tile]")).toHaveCount(0);
-    const first = page.locator(`${READY} [data-tile-frame="${w.ids.power}"]`);
+    // The best piece fills its own area, whose tools are its tools.
+    const first = page.locator(`${READY} [data-section-frame="featured"]`);
     await first.scrollIntoViewIfNeeded();
     await first.hover();
     await first.getByRole("button", { name: "Change size" }).click();
@@ -312,9 +316,9 @@ test.describe("with a mouse", () => {
     const order = await w.drawn();
     const [, second, third] = order as [Key, Key, Key];
     await w.choose(second);
-    await page.locator(`[data-wall-tile="${seeded.ids[third]}"]`).scrollIntoViewIfNeeded();
+    await w.bring(second);
     const li = await box(w.tile(second));
-    const from = { x: li.x + 60, y: li.y + Math.max(30, 90 - li.y) };
+    const from = { x: li.x + 60, y: li.y + 40 };
     const h = await hand(page, "mouse");
     await h.down(from.x, from.y);
     await slide(page, h, from, middle(await box(w.tile(third))));

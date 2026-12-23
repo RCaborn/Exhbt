@@ -38,7 +38,8 @@ async function still(browser: Browser, baseURL: string, more = {}) {
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false, reducedMotion: "reduce", viewport: { width: 390, height: 844 }, ...more });
   return context.newPage();
 }
-const settle = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
+// No frame is waited for: a page with its scripts off never calls one back. Measuring lays the page out.
+const settle = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => undefined));
 
 /** What is wrong with the wall as it stands, in words. Nothing, if it is right. Runs in the browser. */
 function faults(): string[] {
@@ -152,7 +153,7 @@ test.describe("A wall of project tiles", () => {
   test.slow();
 
   for (const look of LOOKS)
-    test(`${look}: the four sizes at every width, no row with a hole, no word cut or crossed, and no fault axe can find`, async ({ browser, baseURL, request }) => {
+    test(`${look}: the four sizes at every width, no row with a hole and no word cut or crossed`, async ({ browser, baseURL, request }) => {
       const page = await still(browser, baseURL!);
       for (const [name, sizes] of [["four", FOUR], ["fulls", FULLS], ["ten", TEN]] as const) {
         const url = await put(request, name, look, sizes);
@@ -161,7 +162,8 @@ test.describe("A wall of project tiles", () => {
         for (const width of WIDTHS) {
           await page.setViewportSize({ width, height: 844 });
           await settle(page);
-          is(`${name} at ${width}`, (await page.evaluate(faults)).length === 0, (await page.evaluate(faults)).join("\n"));
+          const wrong = await page.evaluate(faults);
+          is(`${name} at ${width}`, wrong.length === 0, wrong.join("\n"));
         }
         if (name === "four" || look === "exhbt2") await golden(page, `${name}-${look}`);
       }
