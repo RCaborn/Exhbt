@@ -1,6 +1,11 @@
 /* The looks to press on Home (Looks.tsx): one page of Alex's, dressed by the variables of the look that is chosen. Those are
    written by the page from each look's own data; what is here is the page, and what a theme does beyond its colours. */
 @layer components {
+  /* The site gives every paragraph its own face and colour. These take the picture's. */
+  :where(.front-look p) {
+    font: inherit;
+    color: inherit;
+  }
   .front-looks {
     padding-top: 84px;
   }
@@ -301,6 +306,9 @@
     }
   }
   .front-wear:has([value="logbook"]:checked) {
+    .front-look {
+      --look-gut: 34px;
+    }
     .front-look-who {
       gap: 0 12px;
       margin-top: 14px;
@@ -596,6 +604,9 @@
       padding: 18px 0;
     }
     .front-wear:has([value="logbook"]:checked) {
+      .front-look {
+        --look-gut: 44px;
+      }
       .front-look-name {
         font-size: 3.375rem;
       }

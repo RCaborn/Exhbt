@@ -199,7 +199,8 @@ const BASELINE = {
     "animation-range": 3,
     "animation-timeline": 3,
     "timeline-scope": 1,
-    "view-timeline": 2,
+    "view-timeline": 1,
+    "view-timeline-name": 1,
     "view-timeline-inset": 1,
   },
 

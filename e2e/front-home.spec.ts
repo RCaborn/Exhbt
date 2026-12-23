@@ -212,6 +212,33 @@ test("the looks are eight radios, moved through with the arrow keys, each with i
   await expect(radios.first()).toBeChecked();
 });
 
+test("a look's words can be read on it: axe passes a picture by, so they are measured here", async ({ page }) => {
+  for (const themes of [true, false]) {
+    await switches(page, { themes });
+    await page.goto(PARTS);
+    for (const radio of await looks(page).getByRole("radio").all()) {
+      await radio.check();
+      const words = await page.locator(".front-look").evaluate((look) => {
+        const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        const light = (colour: string) => {
+          c.clearRect(0, 0, 1, 1);
+          c.fillStyle = colour;
+          c.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        };
+        const under = (e: Element): string => (/(?:, 0\)|^transparent)$/.test(getComputedStyle(e).backgroundColor) ? under(e.parentElement!) : getComputedStyle(e).backgroundColor);
+        return [...look.querySelectorAll(".front-look-top, .front-look-name, .front-look-line, .front-look-round, .front-look-title, .front-look-axis, .front-look-graph span")].map((e) => {
+          const [a, b] = [light(getComputedStyle(e).color), light(under(e))].sort((x, y) => y - x);
+          return { of: e.className || e.textContent, ratio: (a! + 0.05) / (b! + 0.05) };
+        });
+      });
+      expect(words.length).toBeGreaterThan(3);
+      expect(words.filter((w) => w.ratio < 4.5), (await radio.getAttribute("aria-label"))!).toEqual([]);
+    }
+  }
+});
+
 test("with the themes off there are today's eight looks", async ({ page }) => {
   await switches(page, { themes: false });
   await page.goto("/");

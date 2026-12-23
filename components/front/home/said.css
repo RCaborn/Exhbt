@@ -1,6 +1,11 @@
 /* Home: one line of a CV, and the project it stands for (Said.tsx). The line leaves the CV at the project and becomes the
    line of the story (.front-story, front.css): down past the heading on a phone, straight across on a laptop. */
 @layer components {
+  /* The site gives every paragraph its own face and colour. These take the picture's. */
+  :where(.front-cv p) {
+    font: inherit;
+    color: inherit;
+  }
   .front-said {
     --front-gut: 38px;
     --front-line-at: 11px;
@@ -83,6 +88,10 @@
   /* ---- the winter: how far off each forecast was, day by day ---- */
   .front-land:has(.front-winter)::before {
     bottom: calc(1.875rem + var(--front-plot) * 0.26 - 2px);
+  }
+  /* Room over the week's round handle. */
+  .front-land:has(.front-winter) .front-found {
+    margin-bottom: 26px;
   }
   .front-winter {
     position: relative;
