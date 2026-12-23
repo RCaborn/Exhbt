@@ -6,6 +6,7 @@ import { cutsIn, saysOut, type Sentence } from "./text";
 import { book, squash } from "./num";
 import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, uncounted, unnumbered, wordsOf, type Stretch } from "./likeness";
 import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
+import { ownMeans, shapes } from "./shapes";
 
 /**
  * The measurements behind the numbers a write-up gives.
@@ -44,7 +45,7 @@ type Num = { c: Col; w: number; words: number; unit: number | null };
 type Yes = { z: Sorter; at: number[]; w: number; said: number };
 /** So many of one thing for so many of another. */
 type Pair = { a: Num; b: Num; w: number; said: number };
-type Frame = { t: Table; own: boolean; w: number; sorters: Sorter[]; nums: Num[]; yes: Yes[]; pairs: Pair[]; cuts: Cut[]; base: Map<Col, Base>; /** Each column's rows from least to most. */ order: Map<Col, Int32Array> };
+type Frame = { t: Table; own: boolean; w: number; /** A table laid out again for the search: only names that agree will do. */ strict?: boolean; sorters: Sorter[]; nums: Num[]; yes: Yes[]; pairs: Pair[]; cuts: Cut[]; base: Map<Col, Base>; /** Each column's rows from least to most. */ order: Map<Col, Int32Array> };
 type Plan = { f: Frame; r: Axis; c: Axis; /** Its share of the whole, before the measure. */ w: number };
 export type Found = Behind & { /** How far the words agree, 0 to 1. */ named: number; /** What the way costs and what the numbers are worth, in powers of ten. */ cost: number; worth: number; /** The same for the parts of a whole alone: group sizes bear out the groups, never the answer that was counted. */ parts?: number; readings: number; from: string };
 export type Hunt = { best: Found | null; /** Every way that gave the numbers back, sure or not, best first. */ all: Found[]; tried: number; /** Rows looked at, over and over: how much was done, whatever the machine. */ work: number; ms: number; stopped: boolean };
@@ -102,14 +103,15 @@ function counted(c: Col): boolean { const x = c.num!; if (c.dp || x.length < 8) 
 const quoted = (c: Col, v: number) => (c.type === "date" ? new Date(Math.floor(v) * 864e5).toISOString().slice(0, 10) : String(v));
 
 function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
-  const usable = m.tables.filter((t) => t.n >= 4 && !t.summary && t.id !== m.events && t.id !== m.refs), out: { t: Table; own: boolean; w: number }[] = [], names = [c.rows.map((r) => r.name), c.across.map((a) => a.name)], shares = c.kind === "shares";
+  const usable = m.tables.filter((t) => t.n >= 4 && !t.summary && t.id !== m.events && t.id !== m.refs), out: { t: Table; own: boolean; w: number; strict?: boolean }[] = [], names = [c.rows.map((r) => r.name), c.across.map((a) => a.name)], shares = c.kind === "shares";
   const more = (t: Table, w: number, own: boolean) => {
     const extra: Col[] = []; for (const q of [...lettered(t), ...banded(t), ...names.flatMap((n) => gathered(t, n)), ...(h.share ? agreed(t) : []), ...names.flatMap((n) => cycled(t, n, `${c.acrossName ?? ""} ${c.measure} ${c.title}`, m.sentences)), ...(h.change ? sideChanges(t, m.pairs.get(t.id.split("+")[0]!) ?? []) : [])]) if (![...t.cols, ...extra].some((o) => o.name.toLowerCase() === q.name.toLowerCase())) extra.push(q);
     out.push({ t: extra.length ? { ...t, cols: [...t.cols, ...extra] } : t, own: own && !extra.length, w });
   };
   const stacks = stacked(usable); for (const t of usable) more(t, t.made && !t.turned ? 0.3 : t.from.kind === "doc-table" ? 0.3 : 1, true); for (const t of stacks) more(t, 1, false);
   if (h.change) for (const t of [...usable, ...stacks]) for (const q of changes(t)) more(q, 1, false);
-  return out.map(({ t, own, w }): Frame => {
+  for (const { t, w } of shapes(m, c, h)) out.push({ t, own: false, w, strict: true });
+  return out.map(({ t, own, w, strict }): Frame => {
     const sorters = t.n > 60_000 ? [] : t.cols.map((q) => (q.type === "date" && q.grain === "time" ? null : sorter(t, q))).filter((q): q is Sorter => !!q);
     const nums = t.cols.filter((q) => q.num && (q.type === "number" || q.type === "group" || q.type === "order" && !q.levels) && !(t.turned && q.name !== t.turned.value)).map((q): Num => {
       const turned = CHANGE.test(c.measure) && h.change ? (q.made && /\bchange\b|\bminus\b/.test(q.name) ? 0.3 : CHANGE.test(q.name) ? 0 : -0.15) : 0, words = Math.max(about(h.measure, q.name), about(c.rowIs, q.name) * 0.5) + turned, u = inUnit(q.unit, h.unit), unit = u === null ? 0 : u === 0 ? (h.share ? -0.2 : -0.7) : 0.35;
@@ -117,15 +119,24 @@ function framesOf(c: Copied, m: Material, h: Hints): Frame[] {
     });
     const yes = h.share ? sorters.filter((s) => s.levels.length <= 12 && s.col.type !== "other").flatMap((z) => yesOf(z, h)) : [], pairs: Pair[] = [], counts = nums.filter((q) => q.c.type === "number" && !q.c.made && (!shares || q.c.dp === 0));
     if ((shares || h.rate || h.share || h.said === "rate") && counts.length > 1 && counts.length <= 24) for (const a of counts) for (const b of counts) if (a !== b) { const sa = about(shares ? c.across[0]!.name : h.measure, a.c.name), sb = about(shares ? c.across[1]!.name : h.measure, b.c.name); pairs.push({ a, b, w: 10 ** (sa + sb), said: Math.max(sa, sb) }); }
-    const f: Frame = { t, own, w, sorters, nums, yes, pairs, cuts: [], base: new Map(), order: new Map() }; f.cuts = cutsOf(f, h, m.sentences); return f;
+    const f: Frame = { t, own, w, ...(strict ? { strict } : {}), sorters, nums, yes, pairs, cuts: [], base: new Map(), order: new Map() }; f.cuts = cutsOf(f, h, m.sentences); return f;
   });
+}
+/** "Agree or strongly agree", "rated 4 or 5": the words name every answer of a band and none of the others. "Agreed" may mean both of the first, and names neither. */
+function bandSaid(words: string, levels: string[], at: number[]): number {
+  const low = levels.map((l) => l.toLowerCase().trim()), nums = low.map((l) => (/^-?\d+(?:\.\d+)?$/.test(l) ? Number(l) : NaN)); if (nums.every((n) => !Number.isNaN(n))) return words.split(" ; ").some((q) => { const n = [...new Set(wordsOf(q).nums)].sort((a, b) => a - b), mine = at.map((k) => nums[k]!).sort((a, b) => a - b); return n.length > 1 && (n.join() === mine.join() || n.length === 2 && mine.length > 2 && n[0] === mine[0] && n[1] === mine.at(-1) && /\d\s*(?:to|-|\u2013)\s*\d/.test(q)); }) ? 1 : 0;
+  return Math.max(...words.toLowerCase().split(" ; ").map((q) => {
+    let left = q; const said = new Set<number>(); for (const k of low.map((_, i) => i).sort((a, b) => low[b]!.length - low[a]!.length)) { const re = new RegExp(`(?<![a-z])${low[k]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z])`, "g"); if (re.test(left)) { said.add(k); left = left.replace(re, " "); } }
+    if (said.size === at.length && at.every((k) => said.has(k))) return 1; if (said.size > 1) return 0;
+    const all = (l: string) => l.split(/[^a-z']+/).filter((w) => w.length > 3), both = all(low[at[0]!]!).filter((w) => at.every((k) => all(low[k]!).includes(w)) && low.every((l, k) => at.includes(k) || !all(l).includes(w))); return both.some((w) => new RegExp(`(?<![a-z])${w}(?:s|d|ed)?(?![a-z])`).test(q)) ? 0.7 : 0;
+  }));
 }
 /** The answers of a column that may count as yes: each on its own, all but one, and those above or below a line on a scale. */
 function yesOf(z: Sorter, h: Hints): Yes[] {
   const L = z.levels.length, all = z.levels.map((_, i) => i), out: Yes[] = [], head = about(h.part, z.col.name), add = (at: number[], said: number) => out.push({ z, at, said, w: 10 ** (2 * Math.min(1, said)) }), yes = z.levels.findIndex((l) => /^(?:yes|y|true|1)$/i.test(l));
   if (L === 2 && yes >= 0 && /^(?:no|n|false|0)$/i.test(z.levels[1 - yes]!)) { add([yes], Math.max(head, z.col.tests ? 0.45 : 0.2)); add([1 - yes], /\b(?:not|no|without|never|failed|missed)\b/i.test(h.part) ? head * 0.8 : 0); return out; }
   for (const l of all) { const s = Math.max(sayLevel(h.part, z.levels[l]!), 0.9 * sayLevel(h.whole, z.levels[l]!)); add([l], s); if (L > 2) add(all.filter((q) => q !== l), /\b(?:not|other|except)\b/i.test(h.part) ? s * 0.8 : 0); }
-  if (L > 3 && (z.col.ordered || z.nums)) for (let k = 1; k < L - 1; k++) { if (k < L - 2 || L > 3) add(all.slice(k), band(h.part, z.levels[k]!, true)); if (k > 0) add(all.slice(0, k + 1), band(h.part, z.levels[k]!, false)); }
+  if (L > 3 && (z.col.ordered || z.nums)) for (let k = 1; k < L - 1; k++) { if (k < L - 2 || L > 3) add(all.slice(k), Math.max(band(h.part, z.levels[k]!, true), bandSaid(h.part, z.levels, all.slice(k)))); if (k > 0) add(all.slice(0, k + 1), Math.max(band(h.part, z.levels[k]!, false), bandSaid(h.part, z.levels, all.slice(0, k + 1)))); }
   const seen = new Set<string>(); return out.filter((y) => { const k = y.at.join(); if (seen.has(k) || y.at.length === L) return false; seen.add(k); return true; });
 }
 
@@ -286,8 +297,8 @@ export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
 
   const put = (p: Plan, cut: Cut, way: Way, x: { stat: Stat; y: string[]; worth: number; cost: number; hit: number; readings: number; n: number; words: number } & Partial<Behind> & { parts?: number }, ft: Fit) => {
     const f = p.f, split = (a: Axis, at: number[]): Split | undefined => (a.kind === "levels" ? { kind: "levels", col: a.g!.col.name, levels: (a.free ? at : a.at!).map((l) => a.g!.levels[l]!) } : a.kind === "ranges" ? { kind: "ranges", col: a.col!.name, ranges: a.ranges! } : a.kind === "columns" ? { kind: "columns", cols: a.cols!.map((q) => q.name) } : a.kind === "stats" ? { kind: "stats", stats: a.stats! } : undefined);
-    const rows = split(p.r, ft.r), across = split(p.c, ft.c), { words, ...rest } = x;
-    done.all.push({ table: f.t.id, ...(rows ? { rows } : {}), ...(across ? { across } : {}), ...(way.where ? { only: way.where } : {}), ...(cut.all ? { whole: true as const } : {}), of, sure: Math.min(x.worth - x.cost, x.parts ?? Infinity) - (x.hit < of ? log(of) : 0), named: Math.max(p.r.named, p.c.named, words), ...(f.own ? {} : { made: f.t }), from: f.t.from.kind, ...rest });
+    const rows = split(p.r, ft.r), across = split(p.c, ft.c), { words, ...rest } = x, named = Math.max(p.r.named, p.c.named, words); if (f.strict && Math.max(p.r.named, p.c.named) < 0.45) return;
+    done.all.push({ table: f.t.id, ...(rows ? { rows } : {}), ...(across ? { across } : {}), ...(way.where ? { only: way.where } : {}), ...(cut.all ? { whole: true as const } : {}), of, sure: Math.min(x.worth - x.cost, x.parts ?? Infinity) - (x.hit < of ? log(of) : 0), named, ...(f.own ? {} : { made: f.t }), from: f.t.from.kind, ...rest });
   };
 
   // An average can't stand outside its own readings, nor a total be more than all of them: which scales are left for each column.
@@ -519,6 +530,8 @@ function backed(q: Found, s: Apart, c: Copied, m: Material): number {
     const told = Y > 0 && Y < N && m.sentences.some((x) => { const z = wordsOf(x.text); return z.nums.includes(N) && (z.nums.includes(Y) || z.nums.includes(N - Y)) && (!part.length || part.some((p) => z.words.includes(p))); });
     if (told) gain += Math.max(0, log(Math.max(1, 3.54 * Math.sqrt((Y * (N - Y)) / N))) - 0.3);
   }
+  // Copied from a tally's own row of means: no two numbers had to agree by luck.
+  if (q.made && ownMeans(q.made, q.stat, s.cells.flatMap((x) => { const cell = c.rows[x.i]!.cells[x.j]; return cell ? [{ rows: x.rows, place: cell.place }] : []; }))) gain += 2;
   return Math.max(0, gain) + (gain >= 0 ? Math.max(0, Math.min(sizes, q.cost * 0.5)) : 0);
 }
 /** The same count for the column's other answers, where the write-up's table prints them: every role by gender, not only the experts. */

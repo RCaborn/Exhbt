@@ -29,7 +29,7 @@ function reach(l: string): [number, number] | null {
   if (/under|less|below|up to|fewer|or younger|</i.test(l)) return [-Infinity, d[0]!]; if (/over|more|above|\+|at least|or older|>/i.test(l)) return [d[0]!, Infinity]; return [d[0]!, d[0]!];
 }
 /** Scales people answer on, from one end to the other. */
-const SCALES = [
+export const SCALES = [
   ["foundation year", "first year", "first years", "second year", "second years", "third year", "third years", "fourth year", "fourth years", "final year", "final years", "masters", "master's", "postgraduate", "postgraduates", "phd"],
   ["strongly disagree", "disagree", "somewhat disagree", "slightly disagree", "neither", "neither agree nor disagree", "neutral", "unsure", "not sure", "don't know", "slightly agree", "somewhat agree", "agree", "strongly agree"],
   ["never", "rarely", "hardly ever", "seldom", "sometimes", "occasionally", "often", "usually", "very often", "always"],
