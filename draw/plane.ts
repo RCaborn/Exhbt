@@ -1,5 +1,5 @@
 import { pile, r1, radius } from "./marks";
-import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick } from "./scale";
+import { dateTicks, logTicks, mean, median, nice, scale, ticks, type Scale, type Tick, startsAt } from "./scale";
 import type { Graph, Scene, Shade, Line } from "./scene";
 import { match } from "./slice";
 import { fill, cell, dateShow, forEach, number, unit, wrap } from "./text";
@@ -80,7 +80,7 @@ export function plane(s: Scene, g: Graph) {
   leftAxis(s, y, yt, left, right, g.title(yn), 0, { grid: rows.length < 400 && !same });
   let end = footAxis(s, x, xt, foot, left, right, g.title(xn));
   frame(s, left, top, right, foot);
-  if (!ly && y0 > 0) s.said.push(`${g.name(yn).replace(/,(?!\d).*$/, "")} starts at ${unit(number(y0, y0 % 1 ? 1 : 0), yc.unit)}`);
+  if (!ly && y0 > 0) s.said.push(startsAt(g.name(yn).replace(/,(?!\d).*$/, ""), y0, yt, (t) => unit(t, yc.unit)));
   if (lx || ly) s.said.push(lx && ly ? "Both scales are logarithmic" : `The ${ly ? "upright" : "across"} scale is logarithmic`);
 
   // Marks. In columns, marks at the same reading step sideways so every one shows.

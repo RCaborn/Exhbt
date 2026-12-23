@@ -95,7 +95,9 @@ export const oneOf = (name = "") => { const n = name.trim().toLowerCase(); retur
 export function forEach(step = 1, u?: string, spoken = false, name = ""): string { return step === 1 ? (u ? (spoken && EACH[u]) || `for each ${unit("1", u).replace(/^1\s(?=\D)/, "")}` : oneOf(name) ? `for each ${oneOf(name)}` : "for each 1 more") : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}`; }
 
 /** What the ticks and the black lines are: said under the graph where there is room, and one press away where there isn't. */
-export const TICKS = /^(?:(?:The tall|Tall) ticks? |95% are under the black line|The black lines are )/;
+export const TICKS = /^(?:(?:The tall|Tall) ticks? |95% are under the black line|95 in every 100 are (?:faster than|under) the black line|The black lines? (?:are|is) |(?:The thick line|Thick lines) |Lines join )/;
+/** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
+export const DROPS: readonly RegExp[] = [/chosen evenly$/, / starts (?:at|above) /, TICKS];
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) => s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
 

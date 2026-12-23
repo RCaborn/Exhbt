@@ -2,7 +2,7 @@ import type { Fact } from "../recipe";
 import { r1 } from "./marks";
 import type { Box } from "./place";
 import { footAxis, frame, leftAxis, leftRoom, order, seg, tickSize } from "./plane";
-import { mean, nice, scale, ticks, dateTicks, type Scale } from "./scale";
+import { mean, nice, scale, ticks, dateTicks, type Scale, startsAt } from "./scale";
 import type { Graph, Line, Scene, Shade } from "./scene";
 import { asYears, cell, date, dateShow, forEach, number, unit, wrap } from "./text";
 import { match } from "./slice";
@@ -200,7 +200,7 @@ function run(s: Scene, g: Graph) {
   else { leftAxis(s, y, yt, left, right, measure, 0, { grid: true }); frame(s, left, top, right, foot); }
   // Where a value is below nothing, nothing itself is the line to read from.
   if (lo < 0 && hi > 0) s.line("ground", `M${r1(left)} ${r1(y(0))}H${r1(right)}`, "gx-axis");
-  if (cut) s.said.push(`${measure && !both && !/^value$/i.test(short(g.name(r.y[0]!))) ? cap(short(g.name(r.y[0]!))) : "The scale"} starts at ${unit(number(lo, lo % 1 ? 1 : 0), y0.unit)}`);
+  if (cut) s.said.push(startsAt(`${measure && !both && !/^value$/i.test(short(g.name(r.y[0]!))) ? cap(short(g.name(r.y[0]!))) : "The scale"}`, lo, yt, (t) => unit(t, y0.unit)));
   // Each point's own place is ticked while there is room for all of them.
   const said = xs.map((v) => ({ v, text: show ? date(v, show) : xc.levels ? xc.levels[xc.at ? xc.at.indexOf(v) : v]! : asYears(xc, xs) ? String(v) : number(v, xc.dp ?? 0) })), plainEnd = said.every((t) => /^\S+ \d+$/.test(t.text) && t.text.split(" ")[0] === said[0]!.text.split(" ")[0]), tag = plainEnd ? said.map((t) => ({ ...t, text: t.text.split(" ")[1]! })) : said;
   const fits = (t: { v: number; text: string }[]) => t.every((q, i) => !i || x(q.v) - x(t[i - 1]!.v) > (s.m(q.text, z, "r") + s.m(t[i - 1]!.text, z, "r")) / 2 + 8), every = [1, 2, 3, 4, 6].map((n) => tag.filter((_, i) => (tag.length - 1 - i) % n === 0)).find(fits), xt = every && (xs.length <= 13) ? every : show ? dateTicks(xs[0]!, xs.at(-1)!, s.phone ? 4 : 8, show) : ticks(xs[0]!, xs.at(-1)!, s.phone ? 4 : 8, xc.type === "order").map((t) => (asYears(xc, xs) ? { ...t, text: String(t.v) } : t));
@@ -264,7 +264,7 @@ function points(s: Scene, g: Graph) {
   const span = (v: number[], n: number): [number, number] => { const lo = Math.min(...v), hi = Math.max(...v), cut = lo > 0 && lo > hi * 0.4; return nice(cut ? lo - (hi - lo) * 0.08 : Math.min(0, lo), hi, n); };
   const [xl, xh] = span(rows.map((i) => X[i]!), s.phone ? 4 : 7), [yl, yh] = span([...rows.map((i) => Y[i]!), ...levels], 5), yt = ticks(yl, yh, 5), left = leftRoom(s, yt), right = s.w - 10, titled = s.words ? wrap(g.title(yn), right, z, "r", s.m) : [], top = titled.length * z * 1.24 + 14 + s.head, high = s.tall ? s.tall - top - (s.words ? 52 : 6) : s.phone ? 270 : 340, foot = top + high;
   const x = scale(xl, xh, left + (xl === 0 ? 0 : 12), right - 8), y = scale(yl, yh, foot, top); leftAxis(s, y, yt, left, right, g.title(yn), 0, { grid: true }); frame(s, left, top, right, foot);
-  if (yl > 0) s.said.push(`${cap(short(g.name(yn)))} starts at ${unit(number(yl, yl % 1 ? 1 : 0), yc.unit)}`);
+  if (yl > 0) s.said.push(startsAt(cap(short(g.name(yn))), yl, yt, (t) => unit(t, yc.unit)));
   const end = footAxis(s, x, ticks(xl, xh, s.phone ? 4 : 7), foot, left, right, g.title(xn)), box = { x: left + 3, y: titled.length * z * 1.24 + 4, w: right - left - 3, h: foot - titled.length * z * 1.24 - 8 }, P = rows.map((i): Pt => [x(X[i]!), y(Y[i]!)]);
   for (const p of P) s.room.hold({ x: p[0] - rad, y: p[1] - rad, w: 2 * rad, h: 2 * rad }, "mark");
   for (const v of levels) { const d = seg([left, y(v)], [right, y(v)]) as Pt[]; s.line("guides", path(d), "gx-guide"); }

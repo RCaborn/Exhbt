@@ -1,6 +1,6 @@
 import { layout, miniOf, plural, rowsOf, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../recipe";
-import { esc, fill, number, TICKS } from "./text";
+import { DROPS, esc, fill, number } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
@@ -16,23 +16,25 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   const midOf = (k: number) => { const f = r.facts.find((q) => q.id === r.minis[k]?.fact), w = r.facts.find((q) => q.id === f?.parts?.[0])?.kind ?? f?.kind; return ["marks", "nothing"].includes(r.minis[k]!.form) && (w === "mean" || w === "median") ? `<span data-mid> (${w === "mean" ? "average" : "median"})</span>` : ""; };
   let minis = r.minis.map((m, k) => { const c = miniOf(g, k); return c ? `<div class="gx-mini"><h4>${esc(fill(m.title, r))}${midOf(k)}</h4><div class="gx-plot" data-mini="${k}" tabindex="0">${widths.map((w) => at(c, w < 480 ? w : (w - 30) / (r.minis.length > 1 ? 2 : 1), `m${k}`, {}, w < 480 ? "phone" : w < 640 ? "mid" : "wide")).join("")}</div></div>` : ""; }).join("");
   const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${r.from.part ? `, ${r.from.part}` : ""}` : r.from.part ? `the ${r.from.part}` : "the write-up"}.`;
-  const tick = TICKS, spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
+  const gone = (k: number) => (t: string) => DROPS.slice(0, k).some((q) => q.test(t.replace(/\.$/, ""))), spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
   // Rows left out are said where they can be seen. Where the rows came from and how a column was worked out wait behind one press.
   const notes = (r.notes ?? []).filter((t) => !/^The line leaves out/.test(t)), seen1 = notes.filter((t) => /(?:is|are|was|were)? left out|\bonly$|drawn at|^The \d+ include /i.test(t) && !/worked out/.test(t)), wide = drawings[widths.length - 1];
   const brief = (t: string) => t.replace(/, as the (?:write-up|file) says/, "").replace(/^The "(?:TOTAL|ALL)[^"]*" row is/i, "Total").replace(/^(\d+) "(?:TOTAL|ALL)[^"]*" rows are/i, "$1 totals").replace(/^The (".*?" row) is/, "$1").replace(/ rows are left out/, " rows left out").replace(/^Run (\S+) and Run /, "Runs $1 and ");
   const more = [from, ...(wide?.more ?? []), ...notes.filter((t) => !seen1.includes(t))]; let lines = spelt.join(" "); const footed = () => [blank && r.form !== "few" ? `${said[0]}.` : "", lines, ...seen1.map(brief).map(stop)].filter(Boolean).join(" ");
-  // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and what the ticks are.
+  // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and then DROPS.
   const title = glue(fill(r.title, r)), last = (k: number) => k % widths.length === widths.length - 1, total = () => countWords(`${title} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings.filter((_, k) => last(k)).map((d) => d.svg).join(" ")} How the data was read`);
   const first = (r.tested ?? "").replace(/^(?:We|I) tested /, "").split(/[;.,](?=\s)/)[0]!, tests = [...new Set([r.tested ?? "", ...(first.split(" ").length > 2 ? [first] : [])])].filter(Boolean), whats = [each(g, n), each(g, n, true)];
   let rest = total(); const told = (minis.match(/data-mid/g) ?? []).length; if (told && rest + told + countWords(whats[1]!) <= PLOT_LIMITS.seenWords) rest += told;
   else if (told) { const mids = [...minis.matchAll(/<span data-mid> \((\w+)\)<\/span>/g)].map((q) => q[1]); if (mids.length) { minis = minis.replace(/<span data-mid>.*?<\/span>/g, ""); more.splice(1, 0, `Ticks in the small graph${mids.length > 1 ? "s" : ""} are ${mids[0] === "average" ? "averages" : "medians"}.`); rest = total(); } }
-  if (spelt.some((t) => tick.test(t)) && rest + countWords(whats[1]!) > PLOT_LIMITS.seenWords) { lines = spelt.filter((t) => !tick.test(t)).join(" "); more.splice(1, 0, ...spelt.filter((t) => tick.test(t))); rest = total(); }
+  // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.
+  let few = 0; while (few < DROPS.length && rest + countWords(whats[1]!) > PLOT_LIMITS.seenWords) { few++; lines = spelt.filter((t) => !gone(few)(t)).join(" "); rest = total(); }
+  if (!spelt.some(gone(few))) few = 0; else more.splice(1, 0, ...spelt.filter(gone(few)));
   const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: "", w }))).find((q) => rest + countWords(`${q.w} ${q.t} ${q.t ? "Tested" : ""}`) <= PLOT_LIMITS.seenWords) ?? { t: "", w: whats[1]! }, what = fit.w, seenTest = fit.t;
   if (r.tested && seenTest !== r.tested) more.unshift(`Tested: ${low(r.tested)}`);
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}">
 <h3 class="gx-title" data-layer="finding">${esc(title)}</h3>${what}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
-<figcaption class="gx-foot">${seenTest ? `<p><b>Tested:</b> ${esc(stop(low(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p>${blank && r.form !== "few" ? esc(`${said[0]}.`) : ""}<span data-said${spelt.some((t) => tick.test(t)) && !lines.split(/(?<=\.) /).some((t) => tick.test(t)) ? " data-few" : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? ` ${esc(seen1.map(brief).map(stop).join(" "))}` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
+<figcaption class="gx-foot">${seenTest ? `<p><b>Tested:</b> ${esc(stop(low(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p>${blank && r.form !== "few" ? esc(`${said[0]}.`) : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? ` ${esc(seen1.map(brief).map(stop).join(" "))}` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
 <div class="gx-sr">${table(g)}</div></figure></div>`;
   return { html, drawings };
 }
