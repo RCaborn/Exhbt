@@ -53,12 +53,18 @@ export function pile(at: readonly number[], d: number, room: number, up = false)
 
 /**
  * Readings beside each other in a column of their own. Thirty of them within a few pixels would be piled into a wide arch, and it was
- * read as a shape the numbers have. There they lie in a short clump instead, each still at its own height, spread by a fixed rule that
- * draws no shape: the golden ratio's, which never sets two neighbours side by side.
+ * read as a shape the numbers have. There they lie in a short clump instead, no wider than it is tall or six marks, each still at its own
+ * height, spread by a fixed rule that draws no shape: the golden ratio's, which never sets two neighbours side by side. Readings with
+ * clear space between them are apart: another line's, or one slow run far above the rest.
  */
 export function clump(at: readonly number[], d: number, room: number): number[] {
-  const off = pile(at, d, room), tall = at.length ? Math.max(...at) - Math.min(...at) : 0, half = Math.max(2.6 * d, 0.8 * tall); if (Math.max(0, ...off.map(Math.abs)) <= half) return off;
-  at.map((_, i) => i).sort((a, b) => at[a]! - at[b]!).forEach((i, k) => { off[i] = (((k + 0.5) * 0.6180339887) % 1 * 2 - 1) * half; }); return off;
+  const off = pile(at, d, room), by = at.map((_, i) => i).sort((a, b) => at[a]! - at[b]!); let from = 0;
+  for (let k = 1; k <= by.length; k++) {
+    if (k < by.length && at[by[k]!]! - at[by[k - 1]!]! <= 1.6 * d) continue; const run = by.slice(from, k), half = Math.max(3 * d, 0.8 * (at[run.at(-1)!]! - at[run[0]!]!)), most = Math.max(...run.map((i) => Math.abs(off[i]!))); from = k;
+    // Wider than that, or pressed against the room there is, where a pile would be the same arch, only smaller.
+    if (most > half || run.length > 6 && most > room * 0.9) run.forEach((i, j) => { off[i] = (((j + 0.5) * 0.6180339887) % 1 * 2 - 1) * Math.min(half, room); });
+  }
+  return off;
 }
 
 /** Radius by how many marks there are: a few rows are easy to see and touch, thousands stay fine. */

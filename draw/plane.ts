@@ -1,4 +1,4 @@
-import { pile, r1, radius } from "./marks";
+import { clump, pile, r1, radius } from "./marks";
 import { datesOf, dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, type Tick, startsAt } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
 import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./kit";
@@ -115,7 +115,7 @@ export function plane(s: Scene, g: Graph) {
     const slots = new Map<number, number[]>();
     for (const i of rows) (slots.get(X[i]!) ?? slots.set(X[i]!, []).get(X[i]!)!).push(i);
     const half = Math.min(...[...slots.keys()].sort((a, b) => a - b).map((v, k, a) => (k ? x(v) - x(a[k - 1]) : Infinity))) * 0.42;
-    for (const [v, is] of slots) pile(is.map((i) => y(Y[i]!)), 2 * rad + 1, half).forEach((o, k) => px.set(is[k], x(v) + o));
+    for (const [v, is] of slots) clump(is.map((i) => y(Y[i]!)), 2 * rad + 1, half).forEach((o, k) => px.set(is[k], x(v) + o));
   }
   const at = (i: number): [number, number] => [px.get(i) ?? x(X[i]!), y(Y[i]!)];
   const hot = rows.filter(strong), rest = rows.filter((i) => !strong(i)), bold = rad * 1.25;

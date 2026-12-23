@@ -5,7 +5,7 @@ import { inOrder } from "./order";
 import { footAxis, tickSize } from "./plane";
 import { endTicks, mean, ownEnds, scale, type Scale } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade } from "./scene";
-import { bared, brief, lettered, unit, unsigned, wrap, type Weight } from "./text";
+import { bared, brief, lettered, saysNumber, unit, unsigned, wrap, type Weight } from "./text";
 
 /**
  * Tables where each row is a thing with a name: one number a row ("names"), or two joined by a line ("pair").
@@ -112,6 +112,8 @@ export function names(s: Scene, g: Graph) {
   // Whom the recipe draws strong, or else whom the marked number is about.
   const told = g.leads(), one = topRow(g, f, raw), two = !told && ends(f) ? rowsOf(g, f).map((q) => q[0]).filter((i): i is number => i !== undefined) : [], picked = !told && f && !["mean", "median"].includes(f.kind) ? g.picked() : null;
   const hot = new Set(told ? rows.filter((i) => told.includes(by.v![i]!)) : two.length === 2 ? two : one >= 0 ? [one] : picked ? rows.filter((i) => picked[i]) : []), main = told ? (hot.has(one) ? one : hot.size === 1 ? [...hot][0]! : -1) : two.length === 2 ? two[1]! : one, large = new Set(told ? hot : main >= 0 ? [main] : []); for (const i of [...hot]) if (V[i] !== null && !g.names(called(i), rows.map(called))) for (const k of rows) if (!hot.has(k) && V[k] === V[i]) { hot.add(k); if (large.has(i)) large.add(k); }
+  // "Falls fell from 9.2 to 5.5" and nobody is picked out: the rows whose numbers the title gives are the ones to find.
+  if (!hot.size) { const t = g.words(r.title), given = rows.filter((i) => V[i] !== null && /\d.*\d/.test(g.print(yn, i, true)) && saysNumber(t, raw[i]!, g.print(yn, i, true))); if (given.length && given.length < 4 && (given.length < rows.length || rows.length < 3)) for (const i of given) { hot.add(i); large.add(i); } }
   // "The heavier clipboard did not make the issue seem more important": 5.09 no larger than 4.97.
   if (rows.length === 2 && rows.every((i) => V[i] !== null) && SAME.test(g.words(r.title))) for (const i of rows) { hot.add(i); large.add(i); }
   const mids = r.facts.filter((q) => ["mean", "median"].includes(q.kind) && !q.where && q.cols[0] === yn && q.id === r.mark), limits = g.lines().map((v) => (sign < 0 ? Math.abs(v) : v)), axis = unsigned(g.title(yn), c.unit), bare = lettered(c.unit) && !!axis;

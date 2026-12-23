@@ -4,7 +4,7 @@ import { byCode, TITLE_ASK } from "./check";
 import { copied, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
 import { titled } from "./headline";
-import { laid } from "./laid";
+import { laid, lengthSaid } from "./laid";
 import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./look5";
 import { measured } from "./measure";
 import { Slots } from "./slots";
@@ -98,6 +98,12 @@ function stands(g: Checked | null | undefined, misses: Misses, what: string): Ch
     return /\\u(?:0000|d[89a-f])/i.test(JSON.stringify([g.recipe, g.data?.cols.map((c) => [c.name, c.levels, c.text])])) ? storable(g) : g;
   }, undefined);
 }
+/** A length of time in the title or the note, said out. On the marks and in the table it stays as it was typed. */
+function spelt(g: Checked, p: Copied): Checked {
+  if (!p.tail) return g; const cells = new Set(p.rows.flatMap((r) => r.cells.flatMap((c) => (c ? [c.text.trim()] : [])))), r = g.recipe;
+  const out = <T extends { text: string; say?: string }>(q: T): T => { const t = q.say ? "" : lengthSaid(p, q.text); return t ? { ...q, say: t } : q; }, typed = (s: string) => s.replace(/(?<![\d:])\d{1,3}(?::[0-5]\d){1,2}(?![\d:])/g, (m) => (cells.has(m) && lengthSaid(p, m)) || m);
+  return { ...g, recipe: { ...r, title: typed(r.title), ...(r.note ? { note: typed(r.note) } : {}), facts: r.facts.map(out), stated: r.stated.map(out) } };
+}
 /** The same plan with the words that got through the checks: every reading is drawn under the very title the rows were given. */
 function worded(p: Copied, g: Checked): Copied {
   const r = g.recipe, { note, tested, ...rest } = p, said = (s?: string) => (s ? fill(s, r).trim() : "");
@@ -155,8 +161,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   if (p.limit?.loose && look?.limit?.answer !== "true") { misses.push({ id: "limit", what: `The limit ${p.limit.text} isn't drawn: nothing in the source calls it a limit.` }); p = { ...p }; delete p.limit; }
 
   const b = safe(misses, "the search", () => behind(p!, material), null); if (b?.above) p = above(p);
-  const rows = safe(misses, "the rows", () => plain(p!, paper, look), null), flat = stands(rows, misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
-  const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every, misses, "every reading") : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
+  const rows = safe(misses, "the rows", () => plain(p!, paper, look), null), flat = stands(rows && spelt(rows, p), misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
+  const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every && spelt(d.every, p), misses, "every reading") : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
   if (!flat && !every) return own();
 
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
