@@ -242,6 +242,75 @@ test.describe("The bar", () => {
     }
   });
 
+  /** Every save waits until `fail` is called, then finds no network. */
+  async function holdSaves(page: Page) {
+    let fail!: () => void;
+    const failed = new Promise<void>((done) => (fail = done));
+    const hold = async (route: Route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await failed;
+      await route.abort();
+    };
+    await page.route(/\/portfolio(\?|$)/, hold);
+    return { fail, again: () => page.unroute(/\/portfolio(\?|$)/, hold) };
+  }
+
+  test("on a phone, while a change isn't saved, what the green button does is in the menu, and the keyboard still reaches the bar", async ({ page }) => {
+    // Free, full, with payments closed: the green button is See as a visitor, and then the only way back from it.
+    await closePayments(page);
+    await openEditor(page, fresh(fullFixture("pp-unsaved", null, "free"), "bar-unsaved"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const t = toolbar(page);
+    const [green, retry, more] = [t.getByRole("button", { name: /^(See as a visitor|Back to editing)$/ }), t.getByRole("button", { name: "Retry" }), t.getByRole("button", { name: "More", exact: true })];
+    const menu = page.getByRole("menu");
+    const saves = await holdSaves(page);
+    await typeIn(page, "profile.headline", "Words that found no network");
+    await green.click();
+    await expect(green).toHaveText("Back to editing");
+    await green.focus();
+    saves.fail();
+    await expect(saveState(page)).toContainText("Not saved.");
+    await expect(green).toBeHidden();
+    // The focus went from it to what can be done. The arrow keys go round what is there, and one Tab stop is left.
+    await expect(retry).toBeFocused();
+    for (const [key, to] of [["ArrowRight", more], ["ArrowRight", retry], ["End", more], ["Home", retry]] as const) {
+      await page.keyboard.press(key);
+      await expect(to, key).toBeFocused();
+    }
+    await expect(t.locator("button[tabindex='0']").filter({ visible: true })).toHaveCount(1);
+
+    await more.click();
+    await expect(menu.getByRole("menuitem", { name: "Share", exact: true })).toHaveCount(1);
+    await menu.getByRole("menuitem", { name: "Back to editing", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.__portfolioEditor!.ui().visitor)).toBe(false);
+
+    // Saved, it is back in the row, and out of the menu.
+    await saves.again();
+    await retry.click();
+    await waitSaved(page);
+    await expect(green).toHaveText("See as a visitor");
+    await expect.poll(() => misfits(page)).toEqual([]);
+    await more.click();
+    await expect(menu.getByRole("menuitem", { name: "Team projects" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /See as a visitor|Back to editing/ })).toHaveCount(0);
+  });
+
+  test("on a phone, a sheet the green button opened gives the focus to the bar when that button has made way", async ({ page }) => {
+    await openEditor(page, fresh(FULL, "bar-sheet-back"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const share = toolbar(page).getByRole("button", { name: "Share", exact: true });
+    const saves = await holdSaves(page);
+    await typeIn(page, "profile.headline", "Words that found no network");
+    await share.click();
+    await expect(page.locator('[data-sheet="address"]')).toBeVisible();
+    saves.fail();
+    await expect(bar(page).locator("[data-save]")).toHaveAttribute("data-save", "error");
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-sheet="address"]')).toBeHidden();
+    await expect(share).toBeHidden();
+    await expect(page.locator("#pe-heading")).toBeFocused();
+  });
+
   test("See as a visitor turns the visitor's view on and off", async ({ page }) => {
     await openEditor(page, fresh(FULL, "bar-visitor"));
     const toggle = toolbar(page).getByRole("button", { name: "See as a visitor" });

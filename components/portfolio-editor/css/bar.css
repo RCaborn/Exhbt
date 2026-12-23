@@ -92,14 +92,10 @@
     .pe-status-short {
       display: inline;
     }
-    /* A save that failed has the row: what went wrong and Retry come before the green button, which is back once it is saved. */
-    .pe-save:has(button) ~ [data-bar-primary] > * {
-      display: none;
-    }
   }
-  /* Narrower than most phones, "Saved" is for screen readers only. A save that failed is always in sight. */
+  /* Narrower than most phones, "Saved" is for screen readers only. A change that isn't saved is always in sight. */
   @media (width < 22.5rem) {
-    .pe-save:not(:has(button)) {
+    .pe-save:is([data-save="saved"], [data-save="pending"], [data-save="saving"]) {
       position: absolute;
       width: 1px;
       height: 1px;
