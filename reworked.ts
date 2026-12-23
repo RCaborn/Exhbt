@@ -43,6 +43,7 @@ export function banded(t: Table): Col[] {
 
 const stemOf = (f: string) => f.replace(/\.[a-z]{2,5}$/i, "").trim();
 /** Tables with the same headings, one under the other, with a column that says which each row came from. */
+const together = (l: string[]) => { const a = [...new Set(l.filter(Boolean))], n = a.length > 4 ? 3 : a.length - 1; return a.length < 2 ? a[0] ?? "" : `${a.slice(0, n).join(", ")} and ${a.length > 4 ? `${a.length - n} more` : a[n]}`; };
 export function stacked(ts: Table[]): Table[] {
   const sets = new Map<string, Table[]>(), own = (t: Table) => t.cols.filter((c) => !c.made);
   for (const t of ts) { if (t.made || t.turned || t.from.kind === "pdf-figure" || t.n < 3) continue; const k = own(t).filter((c) => c.num || c.type === "group" || c.type === "label").map((c) => c.name.toLowerCase()).sort().join("|"); (sets.get(k) ?? sets.set(k, []).get(k)!).push(t); }
@@ -67,7 +68,7 @@ export function stacked(ts: Table[]): Table[] {
     q.forEach((t, k) => { lv.fill(k, o, o + t.n); keep.set(t.keep, o); left.push(...t.left.map((l) => ({ ...l, row: l.row + o }))); o += t.n; });
     let name = q[0]!.from.part ? "Sheet" : "File"; for (let k = 2; cols.some((c) => c.name.toLowerCase() === name.toLowerCase()); k++) name = `Sheet ${k}`;
     cols.push({ name, short: name, type: "group", dp: 0, raw: [], lv, levels: sheets, gaps: 0, made: `which ${q[0]!.from.part ? "sheet" : "file"} each row came from` });
-    out.push({ ...a, id: q.map((t) => t.id).join("+"), n, cols, left, keep, notes: [...new Set(q.flatMap((t) => t.notes))], made: true, turnedInto: undefined, foldedInto: undefined });
+    out.push({ ...a, id: q.map((t) => t.id).join("+"), from: { ...a.from, file: together(q.map((t) => t.from.file)), ...(a.from.part ? { part: together(q.map((t) => t.from.part ?? "")) } : {}) }, n, cols, left, keep, notes: [...new Set(q.flatMap((t) => t.notes))], made: true, turnedInto: undefined, foldedInto: undefined });
   }
   return out;
 }
@@ -90,16 +91,25 @@ function between(t: Table, id: string, pairs: [number, number][], groups: number
   }
   return some ? { ...t, id, n: pairs.length, cols, left: [], keep: Uint8Array.from(pairs, ([a, b]) => (t.keep[a] && t.keep[b] ? 1 : 0)), holds: undefined, made: true } : null;
 }
+/** Whether a column's values come round again, as the steps of many runs do. */
+function repeats(o: Col, n: number): boolean { const s = new Set<number>(); for (const v of o.num!) if (!Number.isNaN(v) && s.size <= n / 6) s.add(v); return s.size > 1 && s.size <= n / 6; }
+/** What may say which run a row is of: its name, or its name and one group. */
+function keys(t: Table, o: Col): Col[][] { const who = t.cols.find((c) => c.type === "label" && !c.made); return who ? [[who], ...t.cols.filter((c) => c !== o && !c.made && c.type === "group" && c.lv).slice(0, 6).map((c) => [who, c])] : []; }
+/** The rows that share these, in order along the column. Nothing where one place holds two rows. */
+function shared(t: Table, o: Col, by: Col[]): number[][] {
+  const at = new Map<string, number[]>(); for (let i = 0; i < t.n; i++) { if (Number.isNaN(o.num![i]!) || by.some((c) => !has(c, i))) continue; const k = by.map((c) => (c.lv ? c.lv[i] : c.raw[i]!.trim().toLowerCase())).join("|"); (at.get(k) ?? at.set(k, []).get(k)!).push(i); }
+  const runs = [...at.values()].map((r) => r.sort((a, b) => o.num![a]! - o.num![b]!)); return runs.some((r) => r.some((i, k) => k > 0 && o.num![i] === o.num![r[k - 1]!])) ? [] : runs;
+}
 /** One row for each run of readings along an ordered column (a player's ten sprints), or for each person with a row before and a row after. */
 export function changes(t: Table): Table[] {
   const out: Table[] = []; if (t.n < 12 || t.n > 20_000 || t.made && !t.turned) return out;
   for (const o of t.cols) {
     if (out.length >= 2 || o.made || !o.num || o.type === "other" || o.type === "label") continue;
-    // Runs: the rows between one step down and the next, as a file is written.
-    const runs: number[][] = []; let last = Infinity; for (let i = 0; i < t.n; i++) { const v = o.num[i]!; if (Number.isNaN(v)) continue; if (v <= last) runs.push([]); runs[runs.length - 1]!.push(i); last = v; }
-    if (runs.length < 6 || t.n / runs.length < 2 || t.n / runs.length > 400) continue;
     // Every run starts and ends at the same place, or "from first to last" means nothing.
-    const from = o.num[runs[0]![0]!]!, to = o.num[runs[0]![runs[0]!.length - 1]!]!, whole = runs.filter((r) => o.num![r[0]!] === from && o.num![r[r.length - 1]!] === to); if (whole.length < runs.length * 0.8 || from === to) continue;
+    const ends = (runs: number[][]) => { if (runs.length < 6 || t.n / runs.length < 2 || t.n / runs.length > 400) return null; const from = o.num![runs[0]![0]!]!, to = o.num![runs[0]![runs[0]!.length - 1]!]!, whole = runs.filter((r) => o.num![r[0]!] === from && o.num![r[r.length - 1]!] === to); return whole.length < runs.length * 0.8 || from === to ? null : { from, to, whole }; };
+    // Runs: the rows between one step down and the next, as a file is written. In another order, the rows that share a name, or a name and a group.
+    const runs: number[][] = []; let last = Infinity; for (let i = 0; i < t.n; i++) { const v = o.num[i]!; if (Number.isNaN(v)) continue; if (v <= last) runs.push([]); runs[runs.length - 1]!.push(i); last = v; }
+    let got = ends(runs); if (!got && repeats(o, t.n)) for (const by of keys(t, o)) if ((got = ends(shared(t, o, by)))) break; if (!got) continue; const { from, to, whole } = got;
     const q = between(t, `${t.id}:${out.length + 1}`, whole.map((r) => [r[0]!, r[r.length - 1]!]), whole, [o], (c) => `how far "${c.name}" went from ${plainName(o.name).toLowerCase()} ${from} to ${to}, for each run`); if (q) out.push(q);
   }
   for (const g of t.cols) {

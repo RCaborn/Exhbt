@@ -13,7 +13,7 @@ import { many } from "./reader";
 import { FORM_RULES, PLOT_LIMITS, RecipeSchema, type FactKind, type Pick, type Recipe } from "./recipe";
 import { has, type Col, type Table } from "./table";
 import { nullWords } from "./text";
-import { heading, listed, lostRows, onlySaid, rowsSaid, type Rows } from "./undrawn";
+import { heading, listed, lostRows, meanSaid, onlySaid, rowsSaid, workedOut, type Rows } from "./undrawn";
 
 /**
  * Every measurement behind the copied numbers, with those numbers marked and printed on it. The readings go into a table
@@ -223,7 +223,7 @@ export function deep(copied: Copied, behind: Behind, material: Material): Deep {
   if (behind.miss) return no("one of the copied numbers doesn't come back"); if (behind.above) copied = above(copied);
   const s = apart(behind, copied, material); if (!s) return no("the rows can't be told apart again");
   const own = s.cells.find((q) => q.y)?.y, a: Ask = { c: copied, b: behind, s, m: material, rows: copied.rows.length, names: copied.kind === "shares" ? 1 : Math.max(1, copied.across.length), full: {}, Y: "", G: cap(copied.rowIs || "Group"), scale: behind.scale ?? 1, unit: copied.unit ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined), ...rowsSaid(s, material) };
-  a.Y = called(a, reading(copied.measure), [...copied.rows.map((r) => r.name), ...copied.across.map((q) => q.name)]);
+  const each = meanSaid(s.t, behind.y); a.Y = called(a, each ? `${each} ${low(reading(copied.measure))}` : reading(copied.measure), [...copied.rows.map((r) => r.name), ...copied.across.map((q) => q.name)]);
   const misses: Miss[] = []; let why = "no picture of every reading suits these numbers";
   for (const make of [spread, twice, cases, weeks, columns, along, groups]) {
     const q = make(a); if (!q) continue; if (q.t.n < FORM_RULES[q.v.form].rows[0]) { why = "too few readings for the picture"; continue; }
@@ -292,7 +292,7 @@ function drawn(a: Ask, q: Built, misses: Miss[]): Checked | string {
   if (turned(c)) r.flip = true; else delete r.flip; if (q.times && !r.log?.includes("x")) r.log = ["x", ...(r.log ?? [])];
   delete r.guide; if (q.guide) r.guide = q.guide; else if (c.limit && !["shares", "spreads"].includes(q.v.form)) limited(r, c, q.v.form === "marks");
   const names: Record<string, string> = { row: q.t.rowName }; for (const x of q.t.cols) names[x.name] = a.full[x.name] ?? x.name; if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${c.tail}`; r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names, ...stages };
-  r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t), notes = [...(q.notes ?? []), ...hidden(a, q), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, 6); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
+  r.minis = []; if (a.holds && q.t.rowName === a.row) r.holds = a.holds; else delete r.holds; const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t), notes = [...workedOut(a.b, a.s.t, c, a.full[a.Y] ?? a.Y, a.thing), ...(q.notes ?? []), ...hidden(a, q), ...lostRows(a.b, a.s, c, a.thing, low(a.Y))].slice(0, 7); if (only) r.only = only; else delete r.only; if (notes.length) r.notes = notes; else delete r.notes;
   const back = given(a, q, mine, g.data, r); if (back) return back;
   const ok = RecipeSchema.safeParse(JSON.parse(JSON.stringify(r))); return ok.success ? { recipe: ok.data, ...(g.data ? { data: g.data } : {}) } : `the recipe doesn't parse: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}`;
 }

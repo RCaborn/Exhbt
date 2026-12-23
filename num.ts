@@ -13,7 +13,7 @@ const SIZED: Record<string, [string, number]> = {
   "£": ["pounds", 1], GBP: ["pounds", 1], "£m": ["pounds", 1e6], "£k": ["pounds", 1000], "£bn": ["pounds", 1e9], p: ["pounds", 0.01], pence: ["pounds", 0.01],
   "N/mm2": ["stress", 1], MPa: ["stress", 1], kPa: ["stress", 0.001],
   N: ["force", 1], kN: ["force", 1000],
-  ml: ["volume", 0.001], l: ["volume", 1], L: ["volume", 1],
+  ml: ["volume", 0.001], mL: ["volume", 0.001], l: ["volume", 1], L: ["volume", 1],
   mA: ["current", 0.001], A: ["current", 1], mV: ["volts", 0.001], V: ["volts", 1],
 };
 const PLAIN = ["%", "°C", "°", "deg", "degC", "K", "ppm", "ppb", "Hz", "kHz", "MHz", "J", "kJ", "W", "kW", "Pa", "m/s", "m/s2", "km/h", "mph", "kg/m3", "g/cm3", "mol", "mM", "bpm", "dB", "$", "€", "£/hr", "GBP/hr", "Wh", "kWh", "MWh", "MW", "kcal", "ml/kg/min", "mg/l", "mg/L", "g/l", "g/L", "lux", "wpm", "mmHg", "hPa", "°F", "rpm", "Nm", "s2/m", "s2", "m2", "m3", "mm2", "cm2", "cm3", "km2"];

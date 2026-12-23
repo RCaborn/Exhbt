@@ -41,6 +41,10 @@ export function kin(a: string, b: string): number {
   let n = 0; while (n < p.length && p[n] === q[n]) n++;
   return n >= 5 || n >= 4 && n >= p.length - 1 ? 0.8 : 0;
 }
+/** "Q3. Hours of sleep" and "3) Hours of sleep" without the question's number. */
+export const unnumbered = (heading: string): string => heading.replace(/^\s*(?:Q\s?)?\d{1,3}(?:[._]\d{1,2})?[.):]\s+(?=.*[A-Za-z]{2})/i, "");
+/** "Members (n = 23)" without its count. "List n = 16" beside "List n = 64" needs its own: the caller sees to that. */
+export const uncounted = (name: string): string => name.replace(/\s*[([]?\s*\bn\s*=\s*\d[\d,]*\s*[)\]]?\s*$/i, "").trim() || name;
 /** How much each word tells one name from the rest: nothing when they all say it. */
 function telling(all: Words[]): (w: string) => number {
   const n = new Map<string, number>(); for (const q of all) for (const w of new Set(q.words)) n.set(w, (n.get(w) ?? 0) + 1);

@@ -4,7 +4,7 @@ import type { Material } from "./read-all";
 import { has, type Col, type Table } from "./table";
 import { cutsIn, saysOut, type Sentence } from "./text";
 import { squash } from "./num";
-import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, wordsOf, type Stretch } from "./likeness";
+import { about, days, inUnit, named, small, statSaid, statsOf, stretches, table as likeness, uncounted, unnumbered, wordsOf, type Stretch } from "./likeness";
 import { agreed, banded, CHANGE, changes, cycled, gathered, lettered, sideChanges, sorter, stacked, type Sorter } from "./reworked";
 
 /**
@@ -190,8 +190,8 @@ function axesOf(f: Frame, names: string[], what: string, unit: string | undefine
     if (st) { const u = inUnit(unit, q.unit); if (u === 0) continue; const s = u && u !== 1 ? st.at.map((x) => ({ ...x, lo: x.lo * u, hi: x.hi * u })) : st.at; cut(q, s, "said", 60); if (s.some((a) => s.some((b) => a.hi === b.lo))) { cut(q, s, "upper", 20); cut(q, s, "lower", 20); } }
   }
   // Each name a column of its own, the rest of the heading the same.
-  const yesNo = h.share ? f.sorters.filter((s) => s.levels.length === 2 && s.levels.some((l) => /^yes$/i.test(l))).map((s) => s.col) : [], cols = [...f.nums.map((x) => x.c), ...yesNo].filter((q, i, a) => a.indexOf(q) === i), kinds = new Map<string, { at: (Col | null)[]; s: number[] }>(), T = likeness(names, cols.map((q) => q.name));
-  cols.forEach((q, l) => names.forEach((_, i) => { const s = T[i]![l]!; if (s < 0.3) return; const N = wordsOf(names[i]!), rest = [...new Set(wordsOf(q.name).words.filter((w) => !N.words.some((z) => z === w || z.length > 3 && (w.startsWith(z) || z.startsWith(w)))))].sort().join(" "), key = `${q.unit ?? ""}|${yesNo.includes(q) ? "yes" : ""}|${rest}`, e = kinds.get(key) ?? kinds.set(key, { at: names.map(() => null), s: names.map(() => 0) }).get(key)!; if (s > e.s[i]!) { e.at[i] = q; e.s[i] = s; } }));
+  const yesNo = h.share ? f.sorters.filter((s) => s.levels.length === 2 && s.levels.some((l) => /^yes$/i.test(l))).map((s) => s.col) : [], cols = [...f.nums.map((x) => x.c), ...yesNo].filter((q, i, a) => a.indexOf(q) === i), kinds = new Map<string, { at: (Col | null)[]; s: number[] }>(), heads = new Map(cols.map((q) => [q, unnumbered(q.name)])), T = likeness(names, cols.map((q) => heads.get(q)!));
+  cols.forEach((q, l) => names.forEach((_, i) => { const s = T[i]![l]!; if (s < 0.3) return; const N = wordsOf(names[i]!), rest = [...new Set(wordsOf(heads.get(q)!).words.filter((w) => !N.words.some((z) => z === w || z.length > 3 && w.length > 2 && (w.startsWith(z) || z.startsWith(w)))))].sort().join(" "), key = `${q.unit ?? ""}|${yesNo.includes(q) ? "yes" : ""}|${rest}`, e = kinds.get(key) ?? kinds.set(key, { at: names.map(() => null), s: names.map(() => 0) }).get(key)!; if (s > e.s[i]!) { e.at[i] = q; e.s[i] = s; } }));
   for (const e of kinds.values()) if (e.at.every((q) => !!q) && new Set(e.at).size === k) { const s = e.s.reduce((a, b) => a + b, 0) / k; if (s >= 0.4) out.push({ kind: "columns", w: 100 ** s, named: s, k, cols: e.at as Col[] }); }
   // The names stand in the first row, under one heading over them all.
   const want = names.map((n) => { const v = wordsOf(n).nums; return v.length === 1 ? v[0]! : NaN; });
@@ -248,7 +248,8 @@ export const spy: { plan?: (share: number, say: string) => void } = {};
 const said = (a: Axis) => `${a.kind}${a.free ? " free" : ""} ${a.g?.col.name ?? a.col?.name ?? a.cols?.map((q) => q.name).join("/") ?? ""} (${a.w.toFixed(1)}, ${a.named.toFixed(2)})`;
 const SCALES: [number, number][] = [[1, 0.05], [10, 2], [0.1, 2], [100, 2], [0.01, 2], [1000, 1.6], [0.001, 1.6], [1e6, 2.2], [1e-6, 2.2], [60, 2], [1 / 60, 2], [3600, 2.3], [1 / 3600, 2.3]];
 
-export function hunt(copied: Copied, material: Material, most = MOST_MS): Hunt {
+export function hunt(given: Copied, material: Material, most = MOST_MS): Hunt {
+  const bare = <T extends { name: string }>(l: T[]) => { const n = l.map((q) => uncounted(q.name)); return new Set(n).size < l.length ? l : l.map((q, i) => ({ ...q, name: n[i]! })); }, copied: Copied = { ...given, rows: bare(given.rows), across: bare(given.across) };
   const t0 = now(), done: Hunt = { best: null, all: [], tried: 0, ms: 0, stopped: false }, C = Math.max(1, copied.across.length), W = copied.rows.map((r) => Array.from({ length: C }, (_, j) => wantOf(r.cells[j]))), R = W.length, of = W.flat().filter((w) => w && !w.bound).length;
   const late = () => (done.stopped ||= now() - t0 > most), end = () => { done.ms = now() - t0; return done; };
   if (of < 2 || !["dots", "pairs", "lines", "shares"].includes(copied.kind)) return end();

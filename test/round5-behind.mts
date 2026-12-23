@@ -1,8 +1,9 @@
-import { above, asks, behind, hunt } from "../behind";
+import { above, apart, asks, behind, hunt } from "../behind";
 import { deep } from "../every";
-import { readAll } from "../read-all";
+import { readAll, type Material } from "../read-all";
 import type { Copied } from "../plan";
 import { end, is } from "./ok";
+import { DRESS, dressed } from "./round5-dressed";
 import { randomCopied, randomFile, rng, type Null } from "./round5-random";
 import { WAYS, copy, csv, file, mean, type Row } from "./round5-ways";
 /** The hunt for the readings behind a write-up's numbers: it finds the right ones in every way a file may be split, and luck doesn't pass for a match. FILES=200 runs the long version. */
@@ -11,6 +12,28 @@ const text = (s: string) => new TextEncoder().encode(s), files = Number(process.
 /* Each way of splitting a file, with numbers worked out from it the plain way. */
 for (const [name, make] of Object.entries(WAYS)) for (const seed of [101, 404]) {
   const w = make(rng(seed)), b = behind(w.copied, await readAll(w.files)); is(`${name} (${seed}): found`, !!b && b.hit === b.of && b.stat === w.stat && b.y.some((y) => y.toLowerCase().includes(w.y.toLowerCase())), JSON.stringify(b && { ...b, made: undefined })?.slice(0, 300) ?? "nothing");
+}
+
+/* The same projects as people really have them: headings joined up or numbered, rows in another order, a unit in every cell. The same rows have to come back. */
+{
+  const rows = (c: Copied, m: Material) => { const b = behind(c, m), a = b && !b.miss && apart(b, c, m), up = (b?.scale ?? 1) < 0 ? -1 : 1; return a ? JSON.stringify([b.stat, a.cells.map((x) => [x.i, x.j, x.rows.length, x.y?.num ? Number((up * x.rows.reduce((q, i) => q + (x.y!.num![i] || 0), 0)).toPrecision(9)) : 0])]) : "nothing"; };
+  const all = Object.entries(DRESS); let k = 0; for (const [name, make] of Object.entries(WAYS)) { const w = make(rng(911)), was = rows(w.copied, await readAll(w.files)); for (let q = 0; q < 3; q++) { const [style, d] = all[k++ % all.length]!, z = dressed(w, d, 5 + k), now = rows(z.copied, await readAll(z.files)); is(`${name}, ${style}: the same rows`, was !== "nothing" && now === was, `${now.slice(0, 200)} was ${was.slice(0, 200)}`); } }
+}
+/* "a day before" and "a day after" are two columns of one thing, whatever short words stand in both. */
+{
+  const r = rng(77), late = Array.from({ length: 16 }, (_, i) => i % 2 === 1), rows: Row[] = late.map((l, i): Row => ({ shop: `Shop ${i + 1}`, "opens late": l ? "yes" : "no", "baskets a day before": (40 + 6 * r()).toFixed(1), "baskets a day after": (40 + (l ? 8 : 0) + 6 * r()).toFixed(1) })), of = (l: string, k: string) => mean(rows.filter((q) => q["opens late"] === l).map((q) => Number(q[k])));
+  const b = behind(copy({ kind: "pairs", measure: "Baskets sold a day", rows: [["Late shops", [of("yes", "baskets a day before"), of("yes", "baskets a day after")]], ["Other shops", [of("no", "baskets a day before"), of("no", "baskets a day after")]]], across: ["Before 1 July", "From 1 July"], rowIs: "shop group", dp: 2 }), await readAll([file("shops.csv", csv(rows))])); is("before and after a day", b?.across?.kind === "columns" && b.hit === 4, JSON.stringify(b && { ...b, made: undefined }));
+}
+/* "List n = 16" and "List n = 64" are told apart by that number and nothing else, so it stays in the name. "Members (n = 23)" is Members. */
+{
+  const r = rng(640), N = [16, 64, 256], rows: Row[] = Array.from({ length: 60 }, (_, i): Row => ({ run: i + 1, n: N[i % 3]!, sorter: ["Merge", "Insertion"][Math.floor(i / 3) % 2]!, "time ms": (0.04 * N[i % 3]! + 1.2 * r()).toFixed(2) })), of = (n: number) => mean(rows.filter((q) => q.n === n).map((q) => Number(q["time ms"])));
+  const b = behind(copy({ kind: "dots", measure: "Mean time", unit: "ms", rows: N.map((n) => [`List n = ${n}`, [of(n)]]), rowIs: "length of list", dp: 2 }), await readAll([file("sorts.csv", csv(rows))])); is("List n = 16, n = 64, n = 256: three rows, each its own", !!b && b.hit === 3 && b.rows && "col" in b.rows && b.rows.col === "n", JSON.stringify(b && { ...b, made: undefined }));
+  const w = WAYS["groups by columns"]!(rng(101)), c: Copied = { ...w.copied, rows: w.copied.rows.map((q, i) => ({ ...q, name: `${q.name} (n = ${20 + i})` })) }, z = behind(c, await readAll(w.files)); is("a name with its count is the name", !!z && z.hit === z.of, JSON.stringify(z && { ...z, made: undefined }));
+}
+/* A unit nobody listed, typed in every cell, is still a unit. A few numbers of days are names of sets. */
+{
+  const r = rng(12), rows: Row[] = Array.from({ length: 48 }, (_, i): Row => ({ tyre: i + 1, valve: ["Presta", "Schrader"][i % 2]!, pressure: `${(61 + 9 * (i % 2) + 5 * r()).toFixed(1)} psi`, stored: `${[7, 14, 28][i % 3]} d` })), m = await readAll([file("tyres.csv", csv(rows))]), of = (v: string) => mean(rows.filter((q) => q.valve === v).map((q) => parseFloat(String(q.pressure)))), at = (n: string) => m.tables[0]!.cols.find((c) => c.name === n)!;
+  is("34 psi in every cell: a number and its unit", at("pressure").type === "number" && at("pressure").unit === "psi", `${at("pressure").type} ${at("pressure").unit}`); is("7 d, 14 d and 28 d: names", !!at("stored").levels && at("stored").levels!.length === 3, `${at("stored").type} ${at("stored").levels}`); const b = behind(copy({ kind: "dots", measure: "Mean pressure", unit: "psi", rows: [["Presta", [of("Presta")]], ["Schrader", [of("Schrader")]]], rowIs: "valve", dp: 1 }), m); is("and its averages are found", b?.y[0] === "pressure" && b.hit === 2, JSON.stringify(b));
 }
 
 /* One number of six is a slip: found, not called a match, and asked about in plain words. */

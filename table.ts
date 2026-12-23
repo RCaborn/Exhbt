@@ -132,11 +132,13 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   const parsed: (Cell | null)[] = cells.map((c) => (isGap(c) ? null : cellNumber(c, comma, loss && !all))), ok = parsed.filter(Boolean).length;
   const tails = new Map<string, number>();
   for (const p of parsed) if (p?.tail && /^[a-z]/i.test(p.tail)) tails.set(p.tail.toLowerCase(), (tails.get(p.tail.toLowerCase()) ?? 0) + 1);
-  const wordy = [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5; // "7 d", "28 days": names of sets
+  // "7 d" and "28 days" are names of sets. Dozens of different numbers that all end in one word are readings in a unit nobody listed: "34 psi".
+  const tail = [...tails].sort((a, b) => b[1] - a[1])[0], own = !c0 && !!tail && tail[1] >= full * 0.9 && !/^(?:d|days?|wks?|weeks?|months?|yrs?|years?|am|pm|approx|est|ish|ca|or so|st|nd|rd|th)\b/i.test(tail[0]) && new Set(parsed.flatMap((p) => (p ? [p.v] : []))).size > 12 ? parsed.find((p) => p?.tail?.toLowerCase() === tail[0])!.tail : undefined;
+  const wordy = !own && [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5;
   const only = parsed.filter((p, i) => !p && bound(cells[i]!)).length;
   if (full && (mostly(ok, full, c0) || ok >= 3 && ok >= full * 0.5 && mostly(ok + only, full, c0)) && !wordy) {
     let unit = h.unit;
-    if (!unit) { const u = new Map<string, number>(); for (const p of parsed) if (p?.unit) u.set(p.unit, (u.get(p.unit) ?? 0) + 1); const top = [...u].sort((a, b) => b[1] - a[1])[0]; if (top && top[1] > ok * 0.6) unit = normaliseUnit(top[0]); }
+    if (!unit) { const u = new Map<string, number>(); for (const p of parsed) if (p?.unit) u.set(p.unit, (u.get(p.unit) ?? 0) + 1); const top = [...u].sort((a, b) => b[1] - a[1])[0]; if (top && top[1] > ok * 0.6) unit = normaliseUnit(top[0]); else if (own) unit = own; }
     const num = new Float64Array(n), dps: number[] = [];
     let gaps = 0, turned = 0;
     const odd = new Set<string>(), turnedFrom = new Set<string>();
