@@ -13,10 +13,11 @@ import { getStore, isSupabaseConfigured } from "@/lib/store";
  * Verifies the hashed token, starts the session, attaches the visitor's roadmaps.
  *
  * A link that doesn't verify has been used (a link works once), replaced by a newer one (an account has one working
- * link at a time, so "Email me a link", a sign-up's confirmation or the roadmap email's buttons each stop the one
- * before), or run out. Someone already logged in in this browser goes on to `next` all the same, as the link would
- * have taken them: the roadmap email's second button after its first, say. Anyone else goes to Log in, with `next`
- * kept, where the notice says what happened and offers a new link. Nothing here looks an address up.
+ * log-in link at a time, so "Email me a link" or the roadmap email's buttons each stop the one before; a sign-up's
+ * confirmation is a kind of its own, stopped by a newer one like it, and by the use of either kind), or run out.
+ * Someone already logged in in this browser goes on to `next` all the same, as the link would have taken them: the
+ * roadmap email's second button after its first, say. Anyone else goes to Log in, with `next` kept, where the notice
+ * says what happened and offers a new link. Nothing here looks an address up.
  *
  * When Supabase is busy or out of reach (supabaseBusy: a 429, a 5xx, no answer), whether the link works isn't known:
  * after a 429 nothing was checked, so it is as it was (working, or already used, replaced or run out), and after a 5xx
@@ -33,8 +34,11 @@ export async function GET(req: NextRequest) {
   const user = isSupabaseConfigured() && tokenHash ? await verified(type, tokenHash) : null;
   if (!user || user === "busy") {
     if (await getCurrentUser()) return NextResponse.redirect(new URL(next, url.origin));
-    const error = user === "busy" ? "busy" : "link";
-    return NextResponse.redirect(new URL(`/login?${new URLSearchParams({ error, next })}`, url.origin));
+    const said = new URLSearchParams({ error: user === "busy" ? "busy" : "link", next });
+    // A new account's own link: the next one has to be another of those (confirmLinkFor, lib/auth.ts). Told by `via`,
+    // because Supabase calls any link a "signup" one when it is the first to an address it doesn't know.
+    if (url.searchParams.get("via") === "signup") said.set("confirm", "1");
+    return NextResponse.redirect(new URL(`/login?${said}`, url.origin));
   }
 
   const store = getStore();
