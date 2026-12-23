@@ -4,9 +4,10 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadAiVersion, loadDraftSource, saveAiVersion } from "@/lib/draft-tools";
 import { draftTargets } from "@/lib/ai/draft-targets";
 import { FIGURE_KINDS, FigureBoxSchema, normaliseDoc, type Section } from "@/lib/exhbt/blocks";
-import { graphsAsDrafted } from "@/lib/exhbt/draft-blocks";
+import { graphsAsDrafted, mergeUnverified } from "@/lib/exhbt/draft-blocks";
 import { formatOf, fromWorkOf } from "@/lib/exhbt/formats";
 import { withMoreImages, withWorkVisual } from "@/lib/exhbt/sections";
+import { checkedAgainst, sourcesOf, withNewNumbers, withSources } from "@/lib/exhbt/numbers";
 import { normaliseNumber, numbersIn } from "@/lib/exhbt/verify";
 import { clampBox, fitAlt, fitCaption } from "@/lib/figures/rules";
 import { isPhase2Enabled } from "@/lib/site";
@@ -134,23 +135,24 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // The caption is the AI's words on the page, so its numbers get the draft's check
   // (lib/exhbt/verify.ts): any not in the person's material is flagged in the editor to confirm.
   const source = await loadDraftSource(user.id, id).catch(() => null);
-  const known = new Set(numbersIn(source ?? "").map(normaliseNumber));
-  const flagged = new Set((next.unverified ?? []).map((n) => normaliseNumber(n) ?? n));
-  const unverified = [...(next.unverified ?? [])];
+  const words = checkedAgainst(doc, source ?? "");
+  const known = new Set(numbersIn(words).map(normaliseNumber));
   // The alt text too: the model writes numbers into it that it read off the picture (decision 0025).
-  for (const n of [...numbersIn(shown), ...numbersIn(fitAlt(alt))]) {
-    const v = normaliseNumber(n);
-    if (v === null || known.has(v) || flagged.has(v)) continue;
-    flagged.add(v);
-    unverified.push(n);
-  }
-  if (!(await store.saveExhbtDraft(id, user.id, { ...next, unverified }))) return fail("Project not found.", 404);
+  const written = [...numbersIn(shown), ...numbersIn(fitAlt(alt))];
+  const notFound = written.filter((n) => !known.has(normaliseNumber(n)));
+  // On a project with `checks` the found ones wait too, each with its source (withNewNumbers, lib/exhbt/numbers.ts).
+  const checked = doc.checks ? withNewNumbers(doc, { ...next, checks: doc.checks }, notFound) : { ...next, unverified: mergeUnverified(next.unverified ?? [], notFound) };
+  const sources = doc.checks ? sourcesOf(written.filter((n) => known.has(normaliseNumber(n))), [], words) : [];
+  if (!(await store.saveExhbtDraft(id, user.id, checked))) return fail("Project not found.", 404);
   // The graphs the figure took the place of are kept with the AI version, beside what is there, so the
   // editor can offer them back (decision 0026). Nothing reads them yet. A failure here loses nothing on the page.
-  if (result.removed.length) {
+  if (result.removed.length || sources.length) {
     try {
-      const latest = await loadAiVersion(user.id, id);
-      await saveAiVersion(user.id, id, { ...latest, graphs: [...(latest.graphs ?? []), ...result.removed.map((s) => s.chart)] });
+      const { unread, ...latest } = await loadAiVersion(user.id, id);
+      const numbers = withSources(latest.numbers, sources, notFound);
+      const graphs = [...(latest.graphs ?? []), ...result.removed.map((s) => s.chart)];
+      // One that couldn't be read just now is left as it is: saved over, the rest of it would be lost.
+      if (!unread) await saveAiVersion(user.id, id, { ...latest, ...(graphs.length ? { graphs } : {}), ...(numbers ? { numbers } : {}) });
     } catch (e) {
       console.error("ai version graphs save failed", (e as Error).message);
     }

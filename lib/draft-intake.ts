@@ -79,15 +79,28 @@ export function drawFor(held: Held, key: string, file: File): void {
   if (isOfficeFile(file)) held.office.set(key, readOffice(file));
 }
 
-/** Stores a file under the person's account and returns its id. Throws a DocError to show. Signed in only. */
-export async function storeFile(file: File): Promise<string> {
+/** A file the server wouldn't store: a DocError to show, and the answer's status (413 is too big, or no storage left). */
+export class NotStored extends DocError {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Stores a file under the person's account and returns its id. Throws a DocError to show. Signed in only. With `exhbtId`,
+ * one of their projects, it belongs to that project from the start.
+ */
+export async function storeFile(file: File, exhbtId?: string): Promise<string> {
   const res = await fetch("/api/files/upload-url", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: file.name, mime: file.type, bytes: file.size, kind: isImage(file) ? "image" : "source" }),
+    body: JSON.stringify({ name: file.name, mime: file.type, bytes: file.size, kind: isImage(file) ? "image" : "source", ...(exhbtId ? { exhbtId } : {}) }),
   });
   const data = (await res.json().catch(() => ({}))) as { fileId?: string; uploadUrl?: string; headers?: Record<string, string>; error?: string };
-  if (!res.ok || !data.fileId || !data.uploadUrl) throw new DocError(data.error ?? "We couldn't upload that file.");
+  if (!res.ok || !data.fileId || !data.uploadUrl) throw new NotStored(data.error ?? "We couldn't upload that file.", res.status);
   const put = await fetch(data.uploadUrl, { method: "PUT", headers: data.headers, body: file });
   if (!put.ok) {
     await fetch(`/api/files/${data.fileId}`, { method: "DELETE" }).catch(() => undefined);

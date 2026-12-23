@@ -152,7 +152,9 @@ test.describe("Draft it from your files", () => {
 
     const draft = () => page.request.post("/api/exhbts/draft", { data: { text: PROJECT.join(" "), notes: "stand-in: slow" } });
     const both = await Promise.all([draft(), draft()]);
-    expect(both.map((r) => r.status()).sort()).toEqual([200, 403]);
+    // One draft is written at a time for each person (decision 0048), so the second is told to wait before the AI is asked.
+    expect(both.map((r) => r.status()).sort()).toEqual([200, 409]);
+    expect(await both.find((r) => r.status() === 409)!.json()).toMatchObject({ why: "running" });
     await page.reload();
     await expect(page.locator("#allowance")).toContainText(`${draftsPer30Days - 1} of ${draftsPer30Days} AI`);
   });

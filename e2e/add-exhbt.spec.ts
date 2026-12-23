@@ -25,6 +25,8 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 test.describe.configure({ timeout: 240_000 });
 
 async function axe(page: Page) {
+  // A page reached by a link gets its name a moment after its words, and a page with no name is a fault.
+  await expect(page).toHaveTitle(/./);
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 }

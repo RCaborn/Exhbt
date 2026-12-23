@@ -21,6 +21,7 @@ import {
   type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
+import { marksShown, MineMark } from "@/components/exhbt/MineMark";
 import { useReducedMotion } from "@/components/ui/useReducedMotion";
 import { useRuntime } from "../context";
 import { FLOW_BOX_STYLE } from "../drag/options";
@@ -74,7 +75,7 @@ type View = {
   mode: Plan["mode"];
   /** The line, in the layer's coordinates, when it shows. */
   line: { x: number; y: number; w: number; h: number } | null;
-  copy: { w: number; h: number; box: { x: number; y: number; w: number; h: number }; step: string; detail: string; last: boolean };
+  copy: { w: number; h: number; box: { x: number; y: number; w: number; h: number }; step: string; detail: string; last: boolean; mine: boolean };
 };
 
 const HOW = "To move this box, press Space or Enter, then use the arrow keys. Press Space or Enter again to drop it, or Escape to cancel.";
@@ -191,7 +192,7 @@ export function FlowList({ children }: { children: ReactNode }) {
     setView({
       mode,
       line: null,
-      copy: { w: li.width, h: li.height, box: { x: box.left - li.left, y: box.top - li.top, w: box.width, h: box.height }, step: step?.step ?? "", detail: step?.detail ?? "", last: from === list.length - 1 },
+      copy: { w: li.width, h: li.height, box: { x: box.left - li.left, y: box.top - li.top, w: box.width, h: box.height }, step: step?.step ?? "", detail: step?.detail ?? "", last: from === list.length - 1, mine: Boolean(step?.mine) && marksShown(store.get().flow) },
     });
     uiApi.say(`Picked up box ${from + 1} of ${list.length}.`);
   }
@@ -309,9 +310,10 @@ export function FlowList({ children }: { children: ReactNode }) {
                 <DragOverlay zIndex={1} dropAnimation={reduced ? null : DROP}>
                   {copy ? (
                     <div className="xe-flow-carried" style={{ width: copy.w, height: copy.h }}>
-                      <div data-flow-copy data-last={copy.last || undefined} className="xp-flow-box xe-flow-copy px-3 py-3" style={{ left: copy.box.x, top: copy.box.y, width: copy.box.w, height: copy.box.h }}>
+                      <div data-flow-copy data-last={copy.last || undefined} data-mine={copy.mine || undefined} className="xp-flow-box xe-flow-copy px-3 py-3" style={{ left: copy.box.x, top: copy.box.y, width: copy.box.w, height: copy.box.h }}>
                         <span className="block text-[0.8125rem] leading-snug font-semibold break-words">{copy.step || (copy.last ? "The result" : "What you did")}</span>
                         {copy.detail && <span className="xp-flow-detail mt-1 block text-[0.8125rem] leading-snug">{copy.detail}</span>}
+                        {copy.mine && <MineMark />}
                       </div>
                     </div>
                   ) : null}

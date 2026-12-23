@@ -86,8 +86,21 @@ export async function saveAiVersion(userId: string, exhbtId: string, v: AiVersio
   await write(userId, exhbtId, AI_NAME, "application/json", JSON.stringify(v));
 }
 
-/** The exhbt's AI version, as readAiVersion reads it: its graphs come back with it, so a load, change and save keeps them. */
-export async function loadAiVersion(userId: string, exhbtId: string): Promise<AiVersion> {
+const isJsonObject = (raw: string): boolean => {
+  try {
+    const v = JSON.parse(raw) as unknown;
+    return typeof v === "object" && v !== null;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The exhbt's AI version, as readAiVersion reads it: its graphs come back with it, so a load, change and save keeps them.
+ * `unread`: there is one and it couldn't be read just now, so this is the empty version. Never save over that one.
+ */
+export async function loadAiVersion(userId: string, exhbtId: string): Promise<AiVersion & { unread?: true }> {
   const f = await find(userId, exhbtId, AI_NAME);
-  return readAiVersion(f ? await getObject(f) : null);
+  const raw = f ? await getObject(f) : null;
+  return { ...readAiVersion(raw), ...(f && (raw === null || !isJsonObject(raw)) ? { unread: true as const } : {}) };
 }

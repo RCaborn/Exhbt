@@ -454,10 +454,12 @@ test.describe("The build, no browser", () => {
   });
 
   test("a refusal stops, and says the server's sentence", () => {
-    for (const why of ["used", "room", "connection", "failures", "input"]) {
+    for (const why of ["used", "room", "connection", "failures", "input", "thin"]) {
       expect(run(drafting(), draftAnswer(429, { error: "Said.", why })).trouble).toEqual({ kind: "refused", say: "Said." });
     }
     expect(run(drafting(), draftAnswer(409, { error: "Two crossed.", why: "crossed" })).trouble?.kind).toBe("draft");
+    // Another draft of theirs is being written, so this one can be tried again.
+    expect(run(drafting(), draftAnswer(409, { error: "Wait.", why: "running" })).trouble).toEqual({ kind: "draft", say: "Wait." });
     const writing = run(drafting(), draftAnswer(409, { error: "x", why: "writing" }));
     expect([writing.trouble, nextJob(writing)]).toEqual([null, { job: "ask", waitMs: 5_000 }]);
   });
@@ -465,6 +467,8 @@ test.describe("The build, no browser", () => {
   test("what the draft route answers is read whole or not at all", () => {
     const good = { id: "p1", format: "research", home: HOME, numbers: { found: 9, flagged: 2 }, unverified: [], formatReason: "default" };
     expect(draftAnswer(200, good)).toEqual({ do: "drafted", project: PROJECT, home: HOME });
+    // How many wait for the person to check, for the last screen.
+    expect(draftAnswer(200, { ...good, numbers: { found: 9, flagged: 2, toCheck: 9 } })).toEqual({ do: "drafted", project: { ...PROJECT, toCheck: 9 }, home: HOME });
     for (const body of [null, {}, { ...good, home: undefined }, { ...good, format: "poem" }]) expect(draftAnswer(200, body)).toEqual({ do: "lost" });
     expect(draftAnswer(500, null)).toEqual({ do: "not-drafted", trouble: { kind: "draft", say: undefined } });
   });

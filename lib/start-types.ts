@@ -70,18 +70,24 @@ export type StartKnown = {
   roadmapJob: string | null;
 };
 
-/** Why POST /api/exhbts/draft with a buildId was refused, beside its `error` sentence. */
+/** Why POST /api/exhbts/draft was refused, beside its `error` sentence. On every refusal, whatever the switches say. */
 export type DraftRefusal =
   | NoDraft
   /** This build is being written now, here or in another tab: ask GET /api/build/state?build=<buildId>. */
   | "writing"
+  /** Another draft of theirs is being written now, so this one waits (takeDraftPlace, lib/drafting.ts). Nothing was used up. */
+  | "running"
   /** Two different drafts crossed and neither was kept. Nothing was used up. */
   | "crossed"
-  /** The AI failed. Nothing was used up. */
+  /** The AI failed, or took over two minutes. Nothing was used up. */
   | "ai"
   /** Too many failed calls today. */
   | "failures"
-  /** Nothing to write from, a link that isn't https, or a request that wasn't whole. */
+  /** Too little to write from: fewer than MIN_WORDS (lib/draft-limits.ts). */
+  | "thin"
+  /** Signed out. */
+  | "session"
+  /** A link that isn't https, a project that can't be drafted into, or a request that wasn't whole. */
   | "input";
 
 /** POST /api/exhbts/draft with a buildId. `home` is the project as PortfolioHome draws it. */
@@ -91,6 +97,9 @@ export type StartDraft = {
   format: string;
   formatReason: LayoutReason;
   home: HomeProject;
-  /** Counted by code: the different numbers in the write-up, and how many of those aren't in the person's material. */
-  numbers: { found: number; flagged: number };
+  /**
+   * Counted by code: the different numbers in the write-up, how many of those aren't in the person's material, and how
+   * many wait for the person to check (thingsLeft, lib/exhbt/numbers.ts), which the last screen has to say.
+   */
+  numbers: { found: number; flagged: number; toCheck: number };
 };
