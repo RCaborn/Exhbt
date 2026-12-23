@@ -152,6 +152,9 @@ export function holds(c: Col, i: number, q: Cond): boolean {
 /** Tables the write-up prints only repeat it. The rows behind them, when they are there, are what a graph is for. */
 const summary = (t: Table) => t.from.kind === "doc-table" && !t.made && t.n < 10;
 
+/** Columns whose heading was missing or lost, so the reader of the file gave them "Column 2". Nobody can read a graph of one until someone says what it is. The rows' own names are the exception: they say what they are. */
+export const nameless = (t: Table, cols: (string | undefined)[]) => cols.filter((c): c is string => !!c && /^Column \d+$/.test(c) && colOf(t, c)?.type !== "label");
+
 export function rankViews(m: Material): View[] {
   const seen = new Map<string, View>(), lead = [...m.facts].filter((f) => f.kind !== "rows").sort((a, b) => creditOf(b) + b.pull * 0.05 - creditOf(a) - a.pull * 0.05).slice(0, 90), loud = [...m.facts].sort((a, b) => b.pull - a.pull).slice(0, 40);
   const rich = m.tables.some((t) => !summary(t));
@@ -159,7 +162,7 @@ export function rankViews(m: Material): View[] {
     const id = `${v.small ?? v.form}|${v.table}|${v.x}|${v.y}|${v.by}|${key(v.only)}`;
     if (seen.has(id)) continue;
     const t = tableOf(m, v.table)!;
-    if (fits(t, v)) { seen.set(id, { ...v, score: -1 }); continue; }
+    if (fits(t, v) || nameless(t, [v.x, ...v.y, v.by]).length) { seen.set(id, { ...v, score: -1 }); continue; }
     const n = rowsIn(t, v).length;
     if (n < leastRows(v)) { seen.set(id, { ...v, score: -1 }); continue; }
     seen.set(id, scored(m, v, t, n, rich));
@@ -271,7 +274,7 @@ function whatOf(m: Material, t: Table, ys: string[], names: Record<string, strin
  */
 export function labelOf(m: Material, v: View, names: Record<string, string> = {}): string {
   const t = tableOf(m, v.table)!, raw = v.y[0] ?? "", asked = /\?/.test(raw) || /^(how|what|which|do|does|did|is|are|would|will|can)\b/i.test(raw), x = colOf(t, v.x), by = colOf(t, v.by), y = colOf(t, raw), test = y?.tests;
-  const say = (c: Col) => spell(sayCol(t, c.name), m.sentences, c.unit), Y = test ? (test.on === raw ? sayCol(t, raw) : test.not ? `not ${test.is.toLowerCase()}` : wordCount(plainName(test.on)) > 3 ? `answers to \u201c${plainName(test.on)}\u201d` : `${many(t.rowName)} with ${low(plainName(test.on))} ${low(test.is)}`) : asked ? "answers" : raw ? headed(m, v, v.mark) ?? (v.y.length > 1 && v.y.length < 4 && v.form !== "shares" && v.small !== "pair" ? v.y.map((n, k) => { const w = say(colOf(t, n)!), same = w.split(" ").pop() === say(colOf(t, v.y[0])!).split(" ").pop(); return k && !same ? low(w) : w; }).join(" and ") : say(y!)) : "", row = t.rowName, only = onlyWords(t, v.only);
+  const say = (c: Col) => spell(sayCol(t, c.name), m.sentences, c.unit), Y = test ? (test.on === raw ? sayCol(t, raw) : test.not ? `not ${test.is.toLowerCase()}` : /^(?:outcome|status|result|state)$/i.test(plainName(test.on)) ? `share ${low(test.is)}` : wordCount(plainName(test.on)) > 3 ? `answers to \u201c${plainName(test.on)}\u201d` : `${many(t.rowName)} with ${low(plainName(test.on))} ${low(test.is)}`) : asked ? "answers" : raw ? headed(m, v, v.mark) ?? (v.y.length > 1 && v.y.length < 4 && v.form !== "shares" && v.small !== "pair" ? v.y.map((n, k) => { const w = say(colOf(t, n)!), same = w.split(" ").pop() === say(colOf(t, v.y[0])!).split(" ").pop(); return k && !same ? low(w) : w; }).join(" and ") : say(y!)) : "", row = t.rowName, only = onlyWords(t, v.only);
   const split = (c: Col) => { const at = /^before (.+)$/.exec(c.levels?.[0] ?? "")?.[1]; const head = plainName(c.from ?? c.name); return !c.spans && /\s(?:by|in|at|on|from|to|with|of)$/i.test(head) ? `for each answer to \u201c${head}\u201d` : c.spans ? (at && !at.includes("without") ? `before and after ${at}` : "stretch by stretch") : /\?$/.test(c.from ?? c.name) ? `by “${plainName(c.from ?? c.name)}”` : `by ${low(plainName(c.from ?? c.name)).replace(/\bwk\b/i, "week").replace(/\s+(?:no\.?|number)$/i, "")}`; };
   let s: string;
   // A table read out of the write-up's own sentences is called what those sentences count.
@@ -287,6 +290,8 @@ export function labelOf(m: Material, v: View, names: Record<string, string> = {}
   if (!v.small || v.small === "names") if (raw && dated2([raw]) && row) s = `${whatOf(m, t, v.y, names) ?? "The count"} ${atEach(row)}, ${plainName(raw)}`;
   // A heading that is only a number names nothing, so the write-up's word for what was counted stands in for it.
   if (Y && !/[a-z]{2}/i.test(Y.replace(/[£$€%°]/g, "")) && !dated2([raw])) s = `${whatOf(m, t, v.y, names) ?? "The count"} ${row ? atEach(row) : ""}`;
+  // "Share finished by version" reads as the version's doing.
+  if (Y.startsWith("share ") && x) s = s.replace(`${Y} by `, `${Y}, by `);
   const whole = cap(squash(`${s}${only ? ` ${only}` : ""}`)), shorter = s.replace(/ for each [\w -]+$/, "");
   // Read aloud before it is printed: nine words at most, no colon, no "about", one "of" at most.
   return [whole, cap(squash(s)), cap(squash(shorter)), cap(squash(Y))].find((q) => q && aloud(q)) ?? cap(squash((Y || "What was measured").replace(/[:(].*$/, "")).replace(/^(.*?\bof\b.*?) of .*$/i, "$1").split(" ").slice(0, LABEL).join(" ").replace(/ (?:of|for|and|in|at|by|the|a|to|with|from|on)$/i, ""));

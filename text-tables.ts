@@ -175,7 +175,9 @@ function named(lines: string[], used: Set<number>, add: Add) {
     if (rows.length < 3 || rows.some((r) => r[0]!.split(" ").length > 6)) { continue; }
     // Numbers in brackets all the way down a column are spreads, and stand beside a number. They are no column of losses.
     if (Array.from({ length: k }, (_, c) => rows.every((r) => inBrackets(r[c + 1]!))).some(Boolean)) continue;
-    const over = lines[i - 1] ?? "", parts = over.includes("/") ? over.split(/\s*\/\s*/) : over.trim().split(/\s+/);
+    // "Stretch Pebbles Mean long axis (mm)": where one word each doesn't give every column its name, each capital starts one.
+    const over = lines[i - 1] ?? "", words = over.trim().split(/\s+/), caps = over.trim().split(/\s+(?=[A-Z])/), cut = over.includes("/") ? over.split(/\s*\/\s*/) : words;
+    const parts = [cut, words].find((q) => q.length === k + 1) ?? (caps.length === k + 1 && over.length <= 90 && !/[.:;,!?]\s*$/.test(over) ? caps : cut);
     const brief = parts.length === k && !CAPTION.test(over) && !OTHER_CAPTION.test(over) && !/[.!?:,]$/.test(over.trim()) && !/^#/.test(over.trim()) && parts.every((p) => whenOf(p)), named = parts.length === k + 1 || brief;
     const head = brief ? ["", ...parts] : named ? parts : ["", ...Array.from({ length: k }, (_, c) => `Column ${c + 2}`)];
     for (let n = i - (named ? 1 : 0); n < j; n++) used.add(n);

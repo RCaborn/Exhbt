@@ -4,7 +4,7 @@ import { figure } from "../draw/figure";
 import { GRAPH_CSS } from "../draw/css";
 import { cuts, type Box } from "../draw/place";
 import { degrees, fill, unit } from "../draw/text";
-import type { Checked } from "../draw/index";
+import { speak, type Checked } from "../draw/index";
 import { filesFor } from "./cases3";
 import { CASES4 } from "./cases4";
 import { RIGHT4, answer } from "./picks4";
@@ -53,5 +53,26 @@ import { end, is } from "./ok";
   is("a quote keeps the words as they were typed", degrees("“kept at 60°C” she wrote, at 60°C") === "“kept at 60°C” she wrote, at 60 °C" && degrees('"60°C"') === '"60°C"');
   const plain = (g: Checked) => figure(g, [720, 340], { id: "p" }).html.replace(/<[^>]+>/g, " ").replace(/\u00a0/g, " ");
   for (const id of ["a4", "d2"]) { const m = settle(await readAll(filesFor(CASES4.find((c) => c.id === id)!))), q = RIGHT4.find((c) => c[0] === id)!, o = answer(m, q[1]), seen = plain(o.graph!), all = seen.match(/\d[\s\u00a0]?°C/g) ?? []; is(`${id} every temperature on the page is printed one way`, all.length > 0 && all.every((t) => t.slice(1) === " °C"), all.join(" | ")); }
+}
+
+/* A heading lost or run together. */
+{
+  const enc = (t: string) => new TextEncoder().encode(t), of = async (name: string, text: string) => settle(await readAll([{ name, bytes: enc(text) }]));
+  const beach = (head: string) => `# Do pebbles get rounder downstream?\n\n## Results\n\nMean roundness rose from 0.31 to 0.58 between the top stretch and the bottom one.\n\n${head}\n0-150 m 30 42 0.31\n200-550 m 30 35 0.44\n600-900 m 30 28 0.58\n`;
+  const m = await of("beach.txt", beach("Stretch Pebbles Mean long axis (mm) Mean roundness")), t = m.tables[0]!;
+  is("each capital starts a column's name, where that gives every column one", t.cols.map((c) => c.name).join(" | ") === "Stretch | Pebbles | Mean long axis (mm) | Mean roundness", t.cols.map((c) => c.name).join(" | "));
+  const plain = await of("beach.txt", beach("What we measured, by stretch.")), o = choose(plain), u = JSON.stringify([o.graph?.recipe, o.options?.map((q) => q.recipe)] );
+  is("a column whose heading was lost isn't drawn by code", plain.tables[0]!.cols.some((c) => c.name === "Column 2") && !/"(?:x|y|by)":\[?"Column \d/.test(u), u.slice(0, 200));
+  const id = plain.tables[0]!, pick = { view: "", form: "marks" as const, table: id.id, x: id.cols[0]!.name, y: ["Column 4"], by: "", mark: "", also: [], title: "", note: "", tested: "", line: "", names: [] as string[] }, bare = choose(plain, pick), said = choose(plain, { ...pick, names: ["Stretch", "Mean roundness"] });
+  is("nor by the model without saying what it is", !bare.graph || !bare.graph.recipe.y.some((c) => /^Column \d/.test(c)), bare.misses.map((q) => q.what).join(" | "));
+  is("and it is once the model has read what it is", !!said.graph && said.graph.recipe.y[0] === "Column 4" && said.graph.recipe.names["Column 4"] === "Mean roundness", JSON.stringify([said.misses.map((q) => q.what), said.graph?.recipe.y, said.graph?.recipe.names]));
+}
+
+/* What a screen reader hears first counts the lines, not the readings, and doesn't call the people asked by the file's name. */
+{
+  const enc = (t: string) => new TextEncoder().encode(t), laps = await readAll([{ name: "laps.csv", bytes: enc("Swimmer,Lap 1,Lap 2,Lap 3,Lap 4\nAda,31.2,32.0,32.4,32.9\nBryn,29.4,31.1,33.0,34.8\nCal,32.8,33.1,33.0,33.2\n") }, { name: "report.md", bytes: enc("# Who holds their pace?\n\n## Results\n\nBryn slowed from 29.4 s to 34.8 s.\n") }]), one = speak(choose(settle(laps)).graph!);
+  is("three swimmers over four laps are three swimmers", one.endsWith(" 3 swimmers."), one);
+  const forms = ["Form,Status", ...Array.from({ length: 80 }, (_, i) => `${i % 2 ? "Online" : "Paper"},${(i * 7) % 20 < (i % 2 ? 17 : 11) ? "Complete" : "Left blank"}`)].join("\n"), g = choose(settle(await readAll([{ name: "forms.csv", bytes: enc(forms) }, { name: "report.md", bytes: enc("# Do people finish the form online?\n\n## Results\n\nOf the online forms, 80% were complete, against 60% of the paper ones.\n") }]))), all = [g.graph, ...(g.options ?? [])].filter((q): q is Checked => !!q && q.recipe.form === "shares" && q.recipe.y.length === 1);
+  is("a share of an outcome is called a share, and what splits it stands apart", all.length > 0 && all.every((q) => !/^(?:Status|Outcome): /.test(q.recipe.title)) && all.every((q) => speak(q).endsWith(" 80 rows.")), all.map(speak).join(" | "));
 }
 end();

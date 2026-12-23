@@ -2,7 +2,7 @@ import { echoes, elsewhere, leans, picksOut, thingOf, unseen, type Picked } from
 import { FORM_RULES, FORMS, PLOT_LIMITS, RecipeSchema, isForm, type CheckId, type Form, type Pick, type Recipe } from "./recipe";
 import type { Settled } from "./card";
 import { creditOf, type Cond, type F } from "./facts";
-import { asSmall, colOf, compose, distinctOf, fits, gapCol, leastRows, markOf, rowsIn, statedOf, tableOf, visible, wordCount, type Graph, type Titled, type View, type Words } from "./choose";
+import { asSmall, colOf, compose, distinctOf, fits, gapCol, leastRows, markOf, nameless, rowsIn, statedOf, tableOf, visible, wordCount, type Graph, type Titled, type View, type Words } from "./choose";
 import { cap, few, ownWords } from "./simple";
 import { levelOf, linesOf } from "./lines";
 import { readable } from "./say";
@@ -202,6 +202,8 @@ function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark
   // Names come in the order the columns were asked for, so each goes to the column asked for in its place.
   const names: Record<string, string> = {};
   pick.names.slice(0, named.length + 1).forEach((q, i) => { const ok = goodName(q, m), col = named[i]; if (i >= named.length && (table.rowSaid || table.summary || table.few || ok && !canBeRow(table, ok, m.sentences))) return; if (ok && col !== null && !loses(ok, col)) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase(); });
+  const lost = nameless(table, [v.x, ...v.y, v.by]).filter((c) => !names[c]);
+  if (lost.length && origin === "ai") { misses.push({ id: "column", what: `"${lost[0]}" has no heading, and the answer didn't say what it is` }); return byCode(m, misses); }
   const first = linesOf(m)[0], line = pick.line ? goodLine(pick.line, m) : ""; if (line === null) misses.push({ id: "words", what: "line: not the write-up's own words" });
   // The model's words made it a graph of the model's as much as of the code's.
   const kept = origin === "ai" || !!(w.title || w.note || w.tested), by = kept ? "ai" as const : "code" as const;
@@ -431,7 +433,9 @@ export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick): Outcome {
   const v = m.views.slice(0, 6).find((q) => q.mark && gives(q)), q: string[] = [];
   if (!v) return bySimple(m, misses, pick);
   if (tableOf(m, v.table)!.confirm) q.push("Is this your graph? We read these points back from the picture in your PDF.");
-  if (pick) { const f = m.facts.find((x) => x.id === pick.mark.toUpperCase()), mark = f && visible(m, v).includes(f) ? f : v.mark, t = tableOf(m, v.table)!, cols = [pick.x, ...pick.y, pick.by].filter((n) => n && !/^none$/i.test(n)).map((n) => findCol(t, n)?.name ?? null); return finish(m, pick, v, mark, undefined, [], misses, cols, "code", q); }
+  if (pick) { const f = m.facts.find((x) => x.id === pick.mark.toUpperCase()), mark = f && visible(m, v).includes(f) ? f : v.mark, t = tableOf(m, v.table)!, cols = [pick.x, ...pick.y, pick.by].filter((n) => n && !/^none$/i.test(n)).map((n) => findCol(t, n)?.name ?? null);
+    // A note about something that isn't in the picture has nothing to stand beside.
+    const other = !!pick.y.length && !!v.y.length && !pick.y.some((n) => findCol(t, n)); return finish(m, other ? { ...pick, note: "" } : pick, v, mark, undefined, [], misses, cols, "code", q); }
   return withOwn(m, v, v.mark, done(m, compose(m, v, { origin: "code", ids: m.ids }), misses, [TITLE_ASK, ...q]));
 }
 export function bySimple(m: Settled, misses: Miss[] = [], pick?: Pick): Outcome {
