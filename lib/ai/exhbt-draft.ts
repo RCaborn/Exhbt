@@ -9,7 +9,7 @@ import { DRAFT_TARGETS, draftTargets } from "./draft-targets";
 import { EMPHASIS } from "@/lib/exhbt/emphasis";
 import { normaliseNumber, numbersIn } from "@/lib/exhbt/verify";
 import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey, costUsd } from "./model";
-import { AIFailure, structuredCall } from "./call";
+import { AIFailure, structuredCall, type CallLimits } from "./call";
 import { HOUSE_STYLE } from "./house-style";
 import { keepStartAndEnd, LEFT_OUT_OF_MATERIAL, MAX_MATERIAL_CHARS } from "@/lib/material";
 
@@ -248,7 +248,8 @@ export function draftRequest(input: DraftInput) {
 /** How long the stand-in takes over a draft whose notes say "stand-in: slow". */
 const MOCK_SLOW_MS = 2000;
 
-export async function draftExhbt(input: DraftInput): Promise<DraftResult> {
+/** `limits`: how long the call may take and how often it is tried again, for the start at /build. */
+export async function draftExhbt(input: DraftInput, limits?: CallLimits): Promise<DraftResult> {
   const apiKey = anthropicApiKey();
   if (!apiKey) {
     // Never hand real people a placeholder draft.
@@ -265,6 +266,7 @@ export async function draftExhbt(input: DraftInput): Promise<DraftResult> {
     request: draftRequest(input),
     schema: draftSchema(layouts),
     repair: (raw) => repairDraft(raw, layouts),
+    limits,
   });
   const doc = toDoc(draft, materialText(input));
   return {

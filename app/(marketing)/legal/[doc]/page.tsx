@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CONTACT_EMAIL } from "@/lib/business";
-import { CHANGE_OF_MIND_DAYS, legalUpdatedLabel } from "@/lib/legal";
+import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } from "@/lib/legal";
 import { marketingMetadata } from "@/lib/seo";
+import { KEEP_MS } from "@/lib/start/keep";
+import { startForEveryone } from "@/lib/start-everyone-server";
 import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
 
 const PAID = `${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`;
@@ -21,10 +23,18 @@ const Email = () => (
 
 type Doc = { title: string; updated: string; body: React.ReactNode };
 
-const DOCS: Record<string, Doc> = {
+/** How long the start keeps somebody's answers in their browser (lib/start/keep.ts), in days. */
+const KEPT_DAYS = KEEP_MS / 86_400_000;
+
+/** When we keep a hash of the connection's address. One string, so the page is the same to the byte as it was while the start is off. */
+const hashedWhen = (start: boolean) =>
+  `A record of what the service does, linked to your account: events such as \u201croadmap completed\u201d, and for each AI request the step, model, tokens used and cost, but not the text. When you log in, create an account, set a password, ask for a sign-in or reset email, make a roadmap${start ? ", check or claim a link, draft a project" : ""} or send a file for the AI to read, we also keep a one-way hash of your IP address, to limit abuse. For log-ins, new accounts and those emails we also keep a one-way hash of it combined with the email address or username typed. We clear these hashes after about 48 hours. We do not use advertising or tracking cookies.`;
+
+/** `start`: the start at /build is open (lib/start-switch.ts), so the pages also say what it collects and keeps (decision 0045). */
+const docsFor = (start: boolean): Record<LegalKey, Doc> => ({
   privacy: {
     title: "Privacy policy",
-    updated: legalUpdatedLabel("privacy"),
+    updated: legalUpdatedLabel("privacy", start),
     body: (
       <>
         <p>
@@ -52,6 +62,15 @@ const DOCS: Record<string, Doc> = {
             the look and layout you choose, the projects you write up, and the job or industry you want, if you tell us,
             which only you see on Exhbt and no visitor is shown.
           </li>
+          {start && (
+            <li>
+              If you start by building your exhbt: your name, the job or industry you want, what you study and where, the
+              link you choose, and the files you add. Visitors never see the job or industry. We use it to choose what
+              your intro leads with. Before you make an account, your answers and files stay in your browser. We receive
+              the link names you check, and a count that the page was opened. On {PLAN_NAMES.free} we keep the link you
+              choose. Nobody else can take it, and no page shows at it until you put your exhbt online.
+            </li>
+          )}
           <li>The files you upload for a project, the text read from them, and everything you write in the editor.</li>
           <li>
             If you invite teammates: their email addresses and the roles you give them. If you are invited: your email
@@ -73,14 +92,7 @@ const DOCS: Record<string, Doc> = {
             credited, never who you are. If they get {REFERRAL_CREDIT} credit when you first pay, that credit is
             applied to their own Stripe balance.
           </li>
-          <li>
-            A record of what the service does, linked to your account: events such as &ldquo;roadmap
-            completed&rdquo;, and for each AI request the step, model, tokens used and cost, but not the text. When you
-            log in, create an account, set a password, ask for a sign-in or reset email, make a roadmap or send a file
-            for the AI to read, we also keep a one-way hash of your IP address, to limit abuse. For log-ins, new
-            accounts and those emails we also keep a one-way hash of it combined with the email address or username
-            typed. We clear these hashes after about 48 hours. We do not use advertising or tracking cookies.
-          </li>
+          <li>{hashedWhen(start)}</li>
           <li>
             Anonymous page-view counts: when a page loads we count one view, with the page address (no search
             terms or personal links) and the site that sent you. We use no cookie, store no IP address or browser
@@ -379,7 +391,7 @@ const DOCS: Record<string, Doc> = {
   },
   cookies: {
     title: "Cookie policy",
-    updated: legalUpdatedLabel("cookies"),
+    updated: legalUpdatedLabel("cookies", start),
     body: (
       <>
         <p>
@@ -411,6 +423,10 @@ const DOCS: Record<string, Doc> = {
             member of the Exhbt team who is logged in, never for anyone else, to remember which editor they chose.
             Each lasts a year.
           </li>
+          <li>
+            <strong>New parts, team only (exhbt-try-start).</strong> Set only for a member of the Exhbt team, so this
+            browser can open a part of the site we are still testing. It lasts a day.
+          </li>
         </ul>
         <h2>Cloudflare&rsquo;s security cookie</h2>
         <p>
@@ -436,6 +452,13 @@ const DOCS: Record<string, Doc> = {
           out, or deleting your account, clears all of this from the browser you used. None of it is used to track
           you.
         </p>
+        {start && (
+          <p>
+            The page where you start your exhbt keeps your answers and the files you chose in this browser for up to{" "}
+            {KEPT_DAYS} days, until you finish, clear them or log out. After {KEPT_DAYS} days we remove them the next time
+            this browser opens that page.
+          </p>
+        )}
         <h2>Statistics</h2>
         <p>
           Cloudflare Web Analytics gives us basic visit counts without cookies or fingerprinting your device. Visits to
@@ -446,22 +469,23 @@ const DOCS: Record<string, Doc> = {
       </>
     ),
   },
-};
+});
 
-export function generateStaticParams() {
-  return Object.keys(DOCS).map((doc) => ({ doc }));
-}
+const isDoc = (doc: string): doc is LegalKey => Object.hasOwn(LEGAL_UPDATED, doc);
+
+// Per request: the start's switch is read at runtime (lib/start-everyone-server.ts).
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ doc: string }> }): Promise<Metadata> {
   const { doc } = await params;
-  if (!Object.hasOwn(DOCS, doc)) return { title: "Page not found" };
+  if (!isDoc(doc)) return { title: "Page not found" };
   return marketingMetadata(`legal-${doc}` as "legal-privacy" | "legal-terms" | "legal-cookies");
 }
 
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
-  const d = DOCS[doc];
-  if (!d) notFound();
+  if (!isDoc(doc)) notFound();
+  const d = docsFor((await startForEveryone()) !== "off")[doc];
   return (
     <>
       {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}

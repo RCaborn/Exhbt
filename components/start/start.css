@@ -1,0 +1,1214 @@
+/* The start (/build, decision 0045): questions on a sheet of glass over the person's own page. Unlayered, so it wins over
+   the page's own classes (components/portfolio/PortfolioHome.tsx) and Astryx's, and scoped to .start throughout.
+   The glass is glass-fine (app/globals.css). Set by script on .start: --kb (how much of the window a phone's keyboard
+   covers), --vh (what is left), data-typing and data-tiny. */
+
+.start {
+  --in: cubic-bezier(0.3, 1.2, 0.5, 1);
+  --give: cubic-bezier(0.3, 2.2, 0.5, 1);
+  --pale: #eceef0;
+  --edge: rgb(14 15 18 / 0.15);
+  color: var(--color-ink);
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.start[data-hidden] {
+  visibility: hidden;
+}
+
+/* ── The sheet ──────────────────────────────────────────────────────────────────────────────────────────────
+   On a phone it floats a finger's width in from the sides and the foot, so the page shows all the way round it. */
+.start-sheet {
+  position: fixed;
+  z-index: 5;
+  left: 10px;
+  right: 10px;
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--kb, 0px));
+  border-radius: 28px;
+}
+.start-form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--vh, 100dvh) - 118px);
+  padding: 8px 18px 16px;
+}
+/* A screen with no top row: its heading keeps the same clear ground above it. */
+.start-form:not(:has(.start-top)) {
+  padding-top: 24px;
+}
+.start-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 44px;
+  margin: 0 -10px 4px;
+}
+.start-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    scale 320ms var(--give),
+    background-color 150ms;
+}
+.start-icon:active {
+  scale: 0.92;
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
+}
+.start-icon svg {
+  transition: translate 200ms;
+}
+.start-bar {
+  flex: 1;
+  height: 12px;
+  padding: 3px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.5);
+  box-shadow:
+    inset 0 0 0 1px rgb(14 15 18 / 0.12),
+    inset 0 1px 2px rgb(14 15 18 / 0.1),
+    0 1px 0 rgb(255 255 255 / 0.9);
+}
+.start-bar:first-child {
+  margin-left: 10px;
+}
+.start-bar-room {
+  flex: 1;
+}
+.start-bar i {
+  display: block;
+  position: relative;
+  height: 6px;
+  border-radius: 99px;
+  overflow: hidden;
+}
+.start-bar i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: linear-gradient(#8bf5d3, #4fe9b4 55%, #35d6a0);
+  translate: calc((var(--v, 0) - 1) * 100%) 0;
+  transition: translate 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+.start-of {
+  flex: none;
+  min-width: 38px;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-graphite);
+  font-variant-numeric: tabular-nums;
+}
+.start-q {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.start-q:focus,
+.start-q:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+/* The middle scrolls when there isn't room for it all, and its edges fade where there is more. */
+.start-mid {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  margin: 0 -8px;
+  padding: 4px 8px 6px;
+  scrollbar-width: thin;
+}
+.start-mid[data-up] {
+  mask-image: linear-gradient(transparent, #000 18px);
+}
+.start-mid[data-down] {
+  mask-image: linear-gradient(#000 calc(100% - 22px), transparent);
+}
+.start-mid[data-up][data-down] {
+  mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 22px), transparent);
+}
+.start-hint {
+  color: var(--color-graphite);
+  font-size: 16px;
+  line-height: 22px;
+  text-wrap: pretty;
+}
+.start-small {
+  color: var(--color-graphite);
+  font-size: 14px;
+  line-height: 19px;
+  text-wrap: pretty;
+}
+.start-after {
+  margin-top: 8px;
+}
+.start-alert {
+  flex: none;
+}
+.start-problem {
+  width: fit-content;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-error);
+  color: var(--color-error);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.start-foot {
+  flex: none;
+  padding-top: 12px;
+}
+.start-under {
+  margin-top: 10px;
+  text-align: center;
+  text-wrap: balance;
+}
+.start-ways {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+.start-link {
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: rgb(14 15 18 / 0.45);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.start-to-copy {
+  position: fixed;
+  top: 0;
+  opacity: 0;
+}
+
+/* The two buttons are the site's (components/ui/Button.tsx), the width of the sheet, with a rim of light and a foot. */
+.start-pair .astryx-button {
+  width: 100%;
+  height: 56px;
+  font-size: 18px;
+}
+.start-go.astryx-button[data-variant="primary"] {
+  background-image: linear-gradient(rgb(128 246 209), rgb(79 233 180 / 0.88));
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 255 255 / 0.55),
+    inset 0 2px 2px rgb(255 255 255 / 0.9),
+    inset 0 -3px 0 rgb(0 117 93 / 0.32),
+    0 14px 22px -12px rgb(0 117 93 / 0.6);
+}
+
+/* A small pill: a name to choose, the address on the page. */
+.start-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 99px;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+button.start-pill {
+  background: linear-gradient(rgb(255 255 255 / 0.86), rgb(255 255 255 / 0.6));
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    inset 0 2px 2px #fff,
+    0 6px 12px -8px rgb(14 15 18 / 0.35);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: scale 320ms var(--give);
+}
+
+/* ── Choices ────────────────────────────────────────────────────────────────────────────────────────────────
+   Three to a row, and the tick hangs on the corner so it never costs the word any room. */
+.start-chips.start-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.start-chip.start-chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  margin: 0;
+  padding: 5px 6px;
+  border-radius: 16px;
+  font-size: 15px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  overflow: visible;
+  background: linear-gradient(rgb(255 255 255 / 0.86), rgb(255 255 255 / 0.52));
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    inset 0 0 0 2.5px rgb(255 255 255 / 0.6),
+    inset 0 2px 2px #fff,
+    0 6px 12px -8px rgb(14 15 18 / 0.35);
+  transition: scale 320ms var(--give);
+}
+/* Astryx's own radio circle: the button is there for the keyboard and for screen readers, and the chip says the rest. */
+.start-chip > span:first-child {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+}
+/* Its words, over the light. */
+.start-chip > span:nth-child(2) {
+  position: relative;
+}
+.start-chip > span:nth-child(2) span {
+  font: inherit;
+}
+.start-chip > span:last-child {
+  display: contents;
+}
+.start-chip::before,
+button.start-pill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--light-x, 50%) var(--light-y, 50%), rgb(79 233 180 / 0.5), transparent 62px);
+  opacity: 0;
+  transition: opacity 250ms;
+  pointer-events: none;
+}
+.start-chip:has(input:checked) {
+  background: linear-gradient(#f1fef8, #c9f8e4);
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-ink),
+    inset 0 0 0 3px rgb(255 255 255 / 0.7),
+    0 6px 12px -8px rgb(0 117 93 / 0.6);
+}
+.start-chip:has(input:focus-visible) {
+  outline: 3px solid var(--color-jade);
+  outline-offset: 2px;
+}
+.start-tick {
+  width: 18px;
+  height: 18px;
+}
+.start-tick circle {
+  fill: var(--color-jade);
+}
+.start-tick path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+.start-chip .start-tick {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
+  visibility: hidden;
+}
+.start-chip:has(input:checked) .start-tick {
+  visibility: visible;
+}
+.start-chip:has(input:checked) .start-tick path,
+.start-tick[data-draw] path {
+  animation: start-tick 320ms 40ms ease-out backwards;
+}
+@keyframes start-tick {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.start-levels .start-chip:last-child {
+  grid-column: span 2;
+}
+.start-years .start-chip {
+  min-height: 44px;
+}
+:is(.start-chip, button.start-pill, .start-option):is(:active, [data-down]) {
+  scale: 0.97;
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
+}
+@media (hover: hover) {
+  .start-chip:hover::before,
+  button.start-pill:hover::before {
+    opacity: 1;
+  }
+  .start-icon:hover {
+    background: rgb(255 255 255 / 0.7);
+  }
+  .start-back:hover svg {
+    translate: -2px;
+  }
+  .start-link:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* ── Fields ─────────────────────────────────────────────────────────────────────────────────────────────────
+   Astryx's text field with its label inside it. One that suggests keeps its suggestions in the same box. */
+.start-stack {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.start-stack > * {
+  min-width: 0;
+}
+.start-lab {
+  margin-bottom: -4px;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--color-graphite);
+}
+.start-field {
+  scroll-margin: 26px 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.82);
+  box-shadow:
+    inset 0 0 0 1px var(--color-field),
+    inset 0 0 0 2.5px rgb(255 255 255 / 0.7),
+    0 6px 12px -9px rgb(14 15 18 / 0.3);
+}
+.start-field:focus-within {
+  background: var(--color-surface);
+  box-shadow:
+    inset 0 0 0 2px var(--color-ink),
+    0 6px 12px -9px rgb(14 15 18 / 0.3);
+}
+.start-field:has([aria-invalid="true"]) {
+  box-shadow: inset 0 0 0 2px var(--color-error);
+}
+.start-field .astryx-field {
+  display: block;
+}
+.start-field:not(.start-field-big) .astryx-field-label {
+  position: absolute;
+  z-index: 1;
+  left: 15px;
+  right: 12px;
+  top: 8px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--color-graphite);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.start-field:not(.start-field-big):has(input:placeholder-shown):not(:focus-within) .astryx-field-label {
+  top: 18px;
+  font-size: 16px;
+  line-height: 22px;
+}
+.start-field .astryx-text-input {
+  height: 58px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  box-shadow: none;
+  outline: none;
+}
+.start-field .astryx-text-input input {
+  width: 100%;
+  height: 100%;
+  padding: 22px 15px 6px;
+  border-radius: 16px;
+  font-size: 17px;
+  font-weight: 500;
+}
+.start-field .astryx-text-input input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.start-field-big .astryx-text-input {
+  height: 62px;
+}
+.start-field-big .astryx-text-input input {
+  padding: 0 18px;
+  font-family: var(--font-display);
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.start-options {
+  display: flex;
+  gap: 8px;
+  padding: 0 8px 8px;
+  overflow: hidden;
+}
+.start-options[hidden] {
+  display: none;
+}
+.start-option {
+  flex: none;
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: linear-gradient(#f1fef8, #d3f9e9);
+  box-shadow:
+    inset 0 0 0 1px rgb(0 117 93 / 0.28),
+    inset 0 2px 2px #fff;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: scale 320ms var(--give);
+}
+.start-option[aria-selected="true"] {
+  box-shadow: inset 0 0 0 2px var(--color-ink);
+}
+
+/* ── The page behind the glass ──────────────────────────────────────────────────────────────────────────── */
+.start-wall {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: var(--color-surface);
+}
+.start-wall[data-built] {
+  overflow: hidden auto;
+}
+.start-wall:focus-visible {
+  outline-offset: -4px;
+  box-shadow: none;
+}
+.start-page {
+  position: relative;
+  min-height: 100%;
+  padding-bottom: var(--footroom, 60vh);
+  overflow: clip;
+}
+.start-dots {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.start-dots-air {
+  z-index: 4;
+}
+/* PortfolioHome, small enough to be read above a sheet. Its own size comes back in the editor and online. */
+.start-page [data-portfolio-home] {
+  position: relative;
+  min-height: 0;
+  padding-top: calc(30px + env(safe-area-inset-top));
+  background: none;
+}
+.start-page [data-portfolio-home] > div > nav,
+.start-page header,
+.start-hang {
+  max-width: 1056px;
+  padding-inline: 18px;
+}
+.start-page [data-portfolio-home] > div > nav {
+  display: block;
+  height: 0;
+  padding-block: 0;
+}
+.start-page [data-portfolio-home] > div > nav:has(.start-address > *) {
+  height: 60px;
+}
+.start-page nav > ul,
+.start-page [data-portfolio-home] > footer {
+  display: none;
+}
+.start-address-pill {
+  max-width: 100%;
+  font-size: 16px;
+  font-weight: 600;
+}
+.start-page header {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 0 13px;
+  align-items: center;
+  padding-block: 0;
+}
+.start-page header[data-cut] {
+  display: none;
+}
+.start-page header > div:first-child {
+  grid-row: 1 / 3;
+}
+.start-page header > div:last-child {
+  display: contents;
+}
+/* "Hi, I'm": back when the page has its own size. */
+.start-page header > div:last-child > p:first-child {
+  display: none;
+}
+.start-page header [data-avatar] {
+  width: 56px;
+  height: 56px;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.start-page header h1 {
+  align-self: end;
+  margin: 0;
+  font-size: var(--name, 30px);
+  line-height: var(--name-line, 33px);
+  letter-spacing: -0.028em;
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+.start-page header h1:not(:has(+ p)) {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.start-page header h1 + p {
+  align-self: start;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.start-page :is(h1 + p, .start-intro, .start-frame > p > span)[data-cut] {
+  visibility: hidden;
+}
+/* An answer that hasn't been given yet is a pale bar, never a word. */
+.start-wall[data-waiting="name"] header h1,
+.start-wall[data-waiting-studies] header h1 + p {
+  position: relative;
+  min-height: 1lh;
+}
+.start-wall[data-waiting="name"] header h1 {
+  width: 58%;
+}
+.start-wall[data-waiting-studies] header h1 + p {
+  width: 74%;
+}
+.start-wall[data-waiting="name"] header h1::before,
+.start-wall[data-waiting-studies] header h1 + p::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 0.62em;
+  margin-top: -0.31em;
+  border-radius: 6px;
+  background: var(--pale);
+}
+.start-wall[data-waiting-studies] header h1 + p::before {
+  height: 10px;
+  margin-top: -5px;
+}
+.start-wall[data-waiting="name"] header [data-avatar="initials"] {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1.5px #c9cbcf;
+  font-size: 0;
+}
+.start-intro {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  margin-top: 12px;
+}
+.start-intro[data-none] {
+  display: none;
+}
+.start-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 4px 12px 4px 10px;
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--color-graphite);
+}
+.start-tag svg {
+  flex: none;
+}
+.start-tag span {
+  overflow-wrap: anywhere;
+}
+.start-pale {
+  width: 86%;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--pale);
+}
+.start-tag + .start-pale {
+  width: 62%;
+}
+.start-hang {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 34px 12px;
+  width: 100%;
+  margin: 28px auto 0;
+}
+.start-frame {
+  position: relative;
+  height: 146px;
+  border-radius: 18px;
+}
+.start-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px dashed #c9cbcf;
+  border-radius: 18px;
+  pointer-events: none;
+}
+.start-frame:has([data-piece])::after,
+.start-frame:has([data-piece]) > p {
+  visibility: hidden;
+}
+.start-frame[data-frame="main"] {
+  grid-column: 1 / -1;
+  height: 234px;
+}
+.start-wall[data-alone] .start-frame:not([data-frame="main"]) {
+  display: none;
+}
+.start-frame > p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 24px;
+  text-align: center;
+  font-weight: 500;
+  color: var(--color-graphite);
+}
+
+/* ── The sheet while the page is the thing to look at ───────────────────────────────────────────────────── */
+.start-sheet[data-shape="dock"] .start-form {
+  padding-top: 14px;
+}
+.start-sheet[data-shape="dock"] .start-q {
+  font-size: 25px;
+  line-height: 28px;
+}
+/* The page is finished: one solid panel across the foot, so nothing on the page shows through it or round it. */
+.start-sheet:is([data-shape="end"], [data-shape="fold"], [data-shape="wide"]) {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 24px 24px 0 0;
+}
+.start-sheet:is([data-shape="end"], [data-shape="fold"], [data-shape="wide"])::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 60vh;
+  background: var(--color-surface);
+}
+.start-sheet:is([data-shape="end"], [data-shape="fold"], [data-shape="wide"]) .start-form {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.start-sheet[data-shape="fold"] .start-form {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom)) 20px;
+}
+.start-sheet[data-shape="fold"] .start-q {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+}
+.start-sheet[data-shape="fold"] .start-foot {
+  padding: 0;
+}
+.start-sheet[data-shape="fold"] .astryx-button {
+  width: auto;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 20px;
+  font-size: 16px;
+}
+.start-sheet[data-shape="fold"] :is(.start-mid, .start-ways) {
+  display: none;
+}
+
+/* ── A phone with its keyboard up ───────────────────────────────────────────────────────────────────────────
+   The box being typed in, its suggestions, and the button. Nothing else. */
+.start[data-typing] {
+  & :is(.start-hint, .start-ways, .start-under, .start-lab, .start-mid .start-small, .start-choices),
+  & .start-field:not(:focus-within) {
+    display: none;
+  }
+  & .start-choices:not(.start-years):has(input:checked) {
+    display: block;
+  }
+  & .start-chips {
+    grid-template-columns: auto;
+    justify-content: start;
+  }
+  & .start-chip:not(:has(input:checked)) {
+    display: none;
+  }
+  & .start-chip {
+    grid-column: auto;
+    min-height: 40px;
+    padding: 0 16px;
+  }
+  & .start-options {
+    order: -1;
+    padding: 8px 8px 0;
+  }
+  & .start-field .astryx-field {
+    position: relative;
+  }
+  & .start-stack {
+    gap: 8px;
+    margin-top: 8px;
+  }
+  & .start-foot {
+    padding-top: 8px;
+  }
+  & .start-pair .astryx-button {
+    height: 48px;
+    min-height: 48px;
+  }
+  & .start-q {
+    font-size: 24px;
+    line-height: 28px;
+  }
+  & .start-mid {
+    padding-bottom: 2px;
+  }
+  & .start-form {
+    max-height: calc(var(--vh, 100dvh) - 84px);
+    padding-bottom: 12px;
+  }
+  & .start-sheet {
+    left: 6px;
+    right: 6px;
+    bottom: calc(6px + var(--kb, 0px));
+  }
+  & .start-top {
+    margin-bottom: 0;
+  }
+  & .start-problem {
+    margin-top: 6px;
+    padding: 6px 10px;
+    font-size: 14px;
+    line-height: 18px;
+  }
+  & .start-page [data-portfolio-home] {
+    padding-top: 12px;
+  }
+}
+.start[data-tiny] {
+  & .start-choices.start-choices.start-choices.start-choices {
+    display: none;
+  }
+  & .start-top,
+  & .start-icon {
+    height: 36px;
+  }
+  & .start-q {
+    font-size: 20px;
+    line-height: 24px;
+  }
+  & .start-form {
+    padding-top: 4px;
+    padding-bottom: 10px;
+  }
+  & .start-field .astryx-text-input {
+    height: 52px;
+  }
+}
+
+/* ── Widths ─────────────────────────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 389px) {
+  .start-chip.start-chip {
+    font-size: 14px;
+  }
+  .start-sheet[data-shape="fold"] .astryx-button {
+    padding: 0 16px;
+    font-size: 15px;
+  }
+  .start-sheet[data-shape="fold"] .start-q {
+    font-size: 17px;
+  }
+}
+@media (max-width: 359px) {
+  .start-q {
+    font-size: 25px;
+    line-height: 29px;
+  }
+  .start-form {
+    padding-inline: 14px;
+  }
+  .start-sheet:is([data-shape="beside"], [data-shape="dock"]) {
+    left: 8px;
+    right: 8px;
+  }
+  .start-chip.start-chip {
+    padding: 4px 2px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 1023px) {
+  /* The file has folded up beside the lock, so the top of the screen is the dots' (./Page.tsx, `tucked`). */
+  .start-wall[data-tucked] :is(.start-hang, .start-pale) {
+    display: none;
+  }
+  .start-wall[data-tucked] .start-intro {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+  .start-wall[data-tucked] .start-tag {
+    min-width: 0;
+  }
+}
+@media (min-width: 700px) {
+  .start-sheet {
+    left: 50%;
+    right: auto;
+    width: 544px;
+    margin-left: -272px;
+    bottom: calc(28px + var(--kb, 0px));
+    border-radius: 32px;
+  }
+  .start-form {
+    padding: 14px 28px 22px;
+  }
+  .start-form:not(:has(.start-top)) {
+    padding-top: 28px;
+  }
+  .start-q {
+    font-size: 32px;
+    line-height: 37px;
+  }
+  .start-page [data-portfolio-home] > div > nav,
+  .start-page header,
+  .start-hang {
+    padding-inline: 24px;
+  }
+  .start-page header {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 0 26px;
+  }
+  .start-page header > div:first-child {
+    grid-row: 1 / 4;
+  }
+  .start-page header [data-avatar] {
+    width: 104px;
+    height: 104px;
+    font-size: 36px;
+  }
+  .start-page header h1 {
+    letter-spacing: -0.045em;
+  }
+  .start-page header h1:not(:has(+ p)) {
+    grid-row: 1 / 3;
+    align-self: end;
+  }
+  .start-page header h1 + p {
+    font-size: 18px;
+    line-height: 25px;
+  }
+  .start-intro {
+    grid-column: 2;
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    min-height: 34px;
+    margin-top: 8px;
+  }
+  .start-pale {
+    flex: 0 1 300px;
+    width: auto;
+  }
+  .start-tag + .start-pale {
+    flex: 1 1 0;
+    width: auto;
+    max-width: 180px;
+  }
+  .start-tag {
+    flex: 0 1 auto;
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .start-hang {
+    margin-top: 34px;
+  }
+  .start-frame {
+    height: 190px;
+  }
+  .start-frame[data-frame="main"] {
+    height: 300px;
+  }
+  .start-sheet:is([data-shape="end"], [data-shape="fold"], [data-shape="wide"]) {
+    left: 0;
+    right: 0;
+    width: auto;
+    margin: 0;
+    bottom: 0;
+    border-radius: 24px 24px 0 0;
+  }
+  .start-sheet:is([data-shape="end"], [data-shape="fold"], [data-shape="wide"]) .start-form {
+    max-width: 1056px;
+    margin: 0 auto;
+    padding: 18px 24px 20px;
+  }
+  .start-sheet[data-shape="fold"] .start-form {
+    padding: 12px 24px;
+  }
+  .start-sheet[data-shape="fold"] .start-q {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  /* What to do next, over the finished page: the heading and the button on one line, and the list under both. */
+  .start-sheet[data-shape="wide"] .start-form {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 24px;
+  }
+  .start-sheet[data-shape="wide"] .start-q {
+    align-self: center;
+    font-size: 25px;
+    line-height: 32px;
+  }
+  .start-sheet[data-shape="wide"] :is(.start-mid, .start-alert) {
+    grid-column: 1 / -1;
+  }
+  .start-sheet[data-shape="wide"] .start-foot {
+    grid-row: 1;
+    grid-column: 2;
+    padding: 0;
+  }
+  .start-sheet[data-shape="wide"] .start-pair .astryx-button {
+    height: 48px;
+    min-height: 48px;
+    padding: 0 24px;
+    font-size: 16px;
+  }
+}
+@media (min-width: 1024px) {
+  /* It hangs from its top beside the page, and only its foot moves (./Sheet.tsx reads --side). */
+  .start-sheet[data-shape="beside"] {
+    --side: 1;
+    --w: min(448px, 35.5vw);
+    display: flex;
+    align-items: flex-start;
+    width: var(--w);
+    margin-left: 0;
+    left: calc(50vw + min(50vw - 24px, 504px) - 72px - var(--w));
+    bottom: auto;
+    --top: max(28px, calc((var(--vh, 100dvh) - 676px) / 2));
+    top: var(--top);
+    overflow: clip;
+  }
+  .start-sheet[data-shape="beside"] .start-form {
+    flex: 1;
+    min-width: 0;
+    max-height: calc(var(--vh, 100dvh) - var(--top) - 20px);
+    padding-inline: 26px;
+  }
+  .start-sheet[data-shape="beside"] .start-mid {
+    flex: 1 1 auto;
+  }
+  .start-sheet[data-shape="beside"] .start-foot {
+    padding-top: 14px;
+  }
+  .start-sheet[data-shape="beside"] .start-q {
+    font-size: 30px;
+    line-height: 34px;
+  }
+  /* The page's own words end before the sheet begins, and so does the file: only dots and the empty frames run on under
+     the glass. --under is how far into the large frame the sheet reaches. */
+  .start-page {
+    --under: calc(72px + min(448px, 35.5vw) - 28px - (min(100vw, 1056px) - 76px) / 2.85 + 22px);
+  }
+  .start-wall:not([data-built]) header {
+    padding-right: calc(min(448px, 35.5vw) + 120px);
+  }
+  .start-wall:not([data-built]) .start-frame[data-frame="main"] > p {
+    padding-right: calc(var(--under) + 12px);
+  }
+  .start-hang {
+    grid-template-columns: 1.85fr 1fr;
+    grid-template-rows: repeat(2, clamp(142px, calc((100vh - 500px) / 2), 200px));
+    gap: 32px 28px;
+  }
+  .start-frame,
+  .start-frame[data-frame="main"] {
+    height: auto;
+  }
+  .start-frame[data-frame="main"] {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+  .start-wall[data-alone] .start-frame[data-frame="main"] {
+    grid-column: 1 / -1;
+  }
+  .start-pair[data-two] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .start-pair[data-two] .astryx-button {
+    padding: 0 10px;
+    font-size: 16px;
+  }
+  /* The build lies in one low, wide dock, so the page above it is never covered. */
+  .start-sheet[data-shape="dock"] {
+    width: min(1008px, calc(100vw - 48px));
+    margin-left: calc(min(1008px, 100vw - 48px) / -2);
+    bottom: 24px;
+    border-radius: 28px;
+  }
+  .start-sheet[data-shape="dock"] .start-form {
+    padding: 16px 24px;
+  }
+}
+.start-pair[data-two] {
+  row-gap: 10px;
+  display: grid;
+}
+@media (min-width: 700px) and (max-height: 760px) {
+  .start-page header {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .start-page header [data-avatar] {
+    width: 76px;
+    height: 76px;
+    font-size: 27px;
+  }
+}
+/* A phone on its side: the sheet stands beside the page, as it does on a laptop. */
+@media (min-width: 640px) and (max-width: 1023px) and (max-height: 520px) {
+  .start-sheet[data-shape="beside"] {
+    left: calc(50vw + 8px);
+    right: 12px;
+    width: auto;
+    margin: 0;
+    bottom: 12px;
+    border-radius: 26px;
+  }
+  .start-sheet[data-shape="beside"] .start-form {
+    max-height: calc(var(--vh, 100dvh) - 24px);
+    padding: 8px 18px 12px;
+  }
+  .start-sheet[data-shape="beside"] .start-form:not(:has(.start-top)) {
+    padding-top: 22px;
+  }
+  .start-sheet[data-shape="beside"] .start-q {
+    font-size: 24px;
+    line-height: 28px;
+  }
+  .start-sheet[data-shape="beside"] .astryx-button {
+    height: 48px;
+    min-height: 48px;
+  }
+  .start-sheet[data-shape="beside"] .start-foot {
+    padding-top: 8px;
+  }
+  .start-wall:not([data-built]) .start-intro {
+    max-width: calc(50vw - 146px);
+  }
+  .start-wall:not([data-built]) header :is(h1, h1 + p) {
+    max-width: calc(50vw - 146px);
+  }
+  .start-wall:not([data-built]) .start-frame[data-frame="main"] > p {
+    padding-right: calc(50vw - 24px);
+  }
+  .start-wall[data-tucked] .start-hang {
+    display: grid;
+  }
+  .start-frame[data-frame="main"] {
+    height: 226px;
+  }
+  .start-sheet[data-shape="dock"] {
+    left: 12px;
+    right: 12px;
+    width: calc(100vw - 24px);
+    margin: 0;
+    bottom: 12px;
+    border-radius: 26px;
+  }
+  .start-sheet[data-shape="dock"] .start-form {
+    padding: 12px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.start-icon, .start-chip, button.start-pill, .start-option):is(:active, [data-down]) {
+    scale: 1;
+  }
+}
+/* This mode takes every shadow away, so whatever had its edge from one gets a line, and the few marks that carry meaning
+   keep their colour. */
+@media (forced-colors: active) {
+  .start :is(.start-pill, .start-field, .start-chip, .start-bar, .start-tag, .start-option, .start-problem, [data-avatar]) {
+    border: 1px solid;
+  }
+  .start-chip:has(input:checked) {
+    outline: 2px solid Highlight;
+  }
+  .start-dots {
+    display: none;
+  }
+  .start :is(.start-bar i, .start-pale, h1, h1 + p)::before,
+  .start-pale {
+    forced-color-adjust: none;
+  }
+}

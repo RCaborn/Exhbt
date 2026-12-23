@@ -5,6 +5,7 @@ import { supabaseBusy } from "@/lib/auth-errors";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
+import { afterLogIn } from "@/lib/start-landing";
 import { recordReferralFromCookie } from "@/lib/referrals";
 import { getStore, isSupabaseConfigured } from "@/lib/store";
 
@@ -28,7 +29,8 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const tokenHash = url.searchParams.get("token_hash");
   const type = (url.searchParams.get("type") ?? "magiclink") as EmailOtpType;
-  const next = safeNext(url.searchParams.get("next"), landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
+  const landing = landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled());
+  const next = safeNext(url.searchParams.get("next"), landing);
 
   const user = isSupabaseConfigured() && tokenHash ? await verified(type, tokenHash) : null;
   if (!user || user === "busy") {
@@ -45,7 +47,7 @@ export async function GET(req: NextRequest) {
     await store.logEvent("signup_completed", user.id, { via: source });
   }
   await recordReferralFromCookie(user.id, user.created_at ?? null);
-  return NextResponse.redirect(new URL(next, url.origin));
+  return NextResponse.redirect(new URL(await afterLogIn(next, landing, user), url.origin));
 }
 
 /**

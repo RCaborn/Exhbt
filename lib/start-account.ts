@@ -1,0 +1,58 @@
+import "server-only";
+import type { SessionUser } from "./auth";
+import { connectionFull } from "./connection-limit";
+import { DRAFT_WINDOW_HOURS, draftVerdict } from "./drafting";
+import { canClaimUsername, getPlan, limitsFor, roomToStart } from "./plan";
+import type { DraftRoom, StartAccount } from "./start-types";
+import { getStore } from "./store";
+
+export const DRAFTS_FROM_CONNECTION = "That's today's limit for new drafts from this connection.";
+
+/** The start's facts about the person signed in, for /build and GET /api/build/state. Only ever their own. */
+export async function startAccount(user: SessionUser): Promise<StartAccount> {
+  const store = getStore();
+  const [profile, plan, projects, stored] = await Promise.all([
+    store.getOwnPortfolioProfile(user.id),
+    getPlan(user.id),
+    store.listExhbts(user.id),
+    store.storageBytesUsed(user.id),
+  ]);
+  const room = await roomToStart(plan, projects);
+  const link = canClaimUsername(plan, profile.username, true);
+  const newest = projects.reduce<(typeof projects)[number] | null>((a, b) => (a && a.updatedAt >= b.updatedAt ? a : b), null);
+  const limits = limitsFor(plan);
+  const MB = 1024 * 1024;
+  return {
+    id: user.id,
+    name: profile.name ?? "",
+    studies: (profile.layout.tiles.education?.lines ?? []).filter((l) => l.trim()),
+    aim: profile.aim,
+    hasPhoto: Boolean(profile.photoFileId),
+    username: profile.username,
+    plan,
+    link: link.ok ? { ok: true } : { ok: false, reason: link.reason },
+    projects: projects.length,
+    newest: newest && { id: newest.id, title: newest.doc.title.trim() || "Untitled project", at: newest.updatedAt },
+    room: room.ok ? { ok: true } : { ok: false, reason: room.reason },
+    draft: await draftRoom(user.id, plan === "free"),
+    storageLeftBytes: Math.max(0, limits.storageMbTotal * MB - stored),
+    perFileBytes: limits.uploadMbPerFile * MB,
+  };
+}
+
+/** Whether the AI can write a draft for them now, asked before a file is uploaded for it. */
+async function draftRoom(userId: string, free: boolean): Promise<DraftRoom> {
+  const verdict = await draftVerdict(userId);
+  if (verdict.ok) {
+    if (!free || !(await connectionFull("draft_started"))) return { ok: true };
+    return { ok: false, why: "connection", reason: `${DRAFTS_FROM_CONNECTION} Try again tomorrow.`, freeAt: null };
+  }
+  if (verdict.status === 429) {
+    // The one whose going leaves room: with n used of a limit of k, the (n - k + 1)th oldest.
+    const times = await getStore().recentEventTimes("exhbt_drafted", userId, DRAFT_WINDOW_HOURS);
+    const oldest = times[times.length - verdict.perPeriod];
+    const freeAt = oldest ? new Date(Date.parse(oldest) + DRAFT_WINDOW_HOURS * 3_600_000).toISOString() : null;
+    return { ok: false, why: "used", reason: verdict.reason, freeAt };
+  }
+  return { ok: false, why: "room", reason: verdict.reason, freeAt: null };
+}

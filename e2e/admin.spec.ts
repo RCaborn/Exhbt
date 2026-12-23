@@ -102,7 +102,7 @@ test.describe("Admin panel", () => {
     await expect(page.locator('[data-stat="accounts-found"]')).toHaveText("27");
     await expect(page.getByText("Page 1 of 2")).toBeVisible();
     expect(await page.locator("tbody tr").count()).toBe(25);
-    await page.getByRole("link", { name: "Next" }).click();
+    await page.getByRole("link", { name: "Next", exact: true }).click();
     await expect(page.getByText("Page 2 of 2")).toBeVisible();
     expect(await page.locator("tbody tr").count()).toBe(2);
 

@@ -1,0 +1,35 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { portfolioKindForEveryone } from "./portfolio-kind-server";
+import { isPhase2Enabled } from "./site";
+import { START_COOKIE, startSwitchFor, type StartFacts, type StartSwitch } from "./start-switch";
+
+/**
+ * What the start's switch (lib/start-switch.ts) goes by for everyone. EXHBT_START is read each time, so changing it in the
+ * Cloudflare dashboard needs no build; it is not in wrangler.jsonc, whose vars are reset on every deploy.
+ */
+export async function startFacts(): Promise<StartFacts> {
+  const production = process.env.NODE_ENV === "production";
+  return {
+    variable: process.env.EXHBT_START,
+    production,
+    phase2: isPhase2Enabled(),
+    devCookie: production ? undefined : (await cookies()).get(START_COOKIE)?.value,
+  };
+}
+
+/**
+ * Where the switch stands for everyone. Public pages ask this: on the live site it reads nothing of the request, so Home
+ * is still made once and kept. Whether /build works in this browser is startOpen, in lib/start-switch-server.ts.
+ */
+export async function startForEveryone(): Promise<StartSwitch> {
+  return startSwitchFor(await startFacts());
+}
+
+/**
+ * Whether the site's own buttons lead to /build: the switch is "on", and everyone has the one-page editor, which is
+ * where the start ends.
+ */
+export async function startWaysIn(): Promise<boolean> {
+  return (await startForEveryone()) === "on" && (await portfolioKindForEveryone()) === "page";
+}

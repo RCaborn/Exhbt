@@ -1,0 +1,100 @@
+import type { Plan } from "./entitlements";
+import type { LayoutReason } from "./exhbt/drafted";
+import type { HomeProject } from "./portfolio-home";
+
+/**
+ * What the server and the start at /build say to each other (decision 0045). Types and one figure, so the browser can
+ * import it. Its server side is lib/start-account.ts, lib/start-draft.ts, app/api/build/* and app/(start)/build/actions.ts.
+ */
+
+/** The most names one link check may hold. */
+export const LINK_NAMES_MAX = 4;
+
+/**
+ * One name's answer. "yours": the signed-in person has it, or had it and it still leads to them. "not-free" is all that
+ * is said of a name someone holds, one we keep back and one that can't be a link, so nobody can tell which it is.
+ */
+export type LinkAnswer = "free" | "yours" | "not-free";
+/** POST /api/build/link { names }: each different name once, trimmed and in lower case, in the order sent. */
+export type LinkChecked = { names: { name: string; answer: LinkAnswer }[] };
+
+/**
+ * Why a draft can't be written now.
+ *  - "used": this plan's drafts for the last 30 days are used. `freeAt` says when one frees up.
+ *  - "room": the plan has no room for another project.
+ *  - "connection": this connection has begun as many drafts as Free allows in a day (lib/connection-limit.ts).
+ */
+export type NoDraft = "used" | "room" | "connection";
+/** `reason` is a sentence to show, already in the site's words. `freeAt` is an ISO time, for "used" only. */
+export type DraftRoom = { ok: true } | { ok: false; why: NoDraft; reason: string; freeAt: string | null };
+
+/** What a signed-in person's account holds: GET /api/build/state, and `account` on the page. */
+export type StartAccount = {
+  /** Whose it is, so the browser's copy can tell when somebody else has signed in. Never shown. */
+  id: string;
+  /** "" when they have none. */
+  name: string;
+  /** The lines under Education on their page. */
+  studies: string[];
+  /** The job or industry they want, as they told us. Private: draw it only on the owner's own screens. "" for none. */
+  aim: string;
+  hasPhoto: boolean;
+  username: string | null;
+  plan: Plan;
+  /** Whether they may claim a link now. */
+  link: { ok: true } | { ok: false; reason: string };
+  /** How many projects they have, drafts included, and the newest. `at` is an ISO time. */
+  projects: number;
+  newest: { id: string; title: string; at: string } | null;
+  /** Room for another project, written by hand or by the AI. */
+  room: { ok: true } | { ok: false; reason: string };
+  draft: DraftRoom;
+  storageLeftBytes: number;
+  perFileBytes: number;
+};
+
+/** What became of a buildId: nothing made, a draft being written now, or the project it made. */
+export type BuildFound = { state: "none" } | { state: "writing" } | { state: "done"; id: string };
+/** GET /api/build/state, and with ?build=<buildId> what became of that build (else null). */
+export type StartState = StartAccount & { build: BuildFound | null };
+
+/** Everything /build hands components/start/Start.tsx. The page redirects nobody: the client decides once it has read the browser's copy. */
+export type StartKnown = {
+  /** Null when signed out. */
+  account: StartAccount | null;
+  /** Whether anyone can pay now (lib/stripe.ts). */
+  paymentsOpen: boolean;
+  /** Whether Google can be offered (lib/google-login-server.ts). */
+  google: boolean;
+  /** The job of the roadmap they came from (/build?from=roadmap&roadmap=<id>), when this browser may open it. */
+  roadmapJob: string | null;
+};
+
+/** Why POST /api/exhbts/draft with a buildId was refused, beside its `error` sentence. */
+export type DraftRefusal =
+  | NoDraft
+  /** This build is being written now, here or in another tab: ask GET /api/build/state?build=<buildId>. */
+  | "writing"
+  /** Two different drafts crossed and neither was kept. Nothing was used up. */
+  | "crossed"
+  /** The AI failed. Nothing was used up. */
+  | "ai"
+  /** Too many failed calls today. */
+  | "failures"
+  /** Nothing to write from, a link that isn't https, or a request that wasn't whole. */
+  | "input";
+
+/** The rest of the project, in plain words, for the small pieces beside the key figure and the lines under them. Empty parts are left out. */
+export type StartWork = { steps: string[]; findings: string[]; next: string };
+
+/** POST /api/exhbts/draft with a buildId. `home` is the project as PortfolioHome draws it. */
+export type StartDraft = {
+  id: string;
+  unverified: string[];
+  format: string;
+  formatReason: LayoutReason;
+  home: HomeProject;
+  work: StartWork;
+  /** Counted by code: the different numbers in the write-up, and how many of those aren't in the person's material. */
+  numbers: { found: number; flagged: number };
+};

@@ -15,6 +15,7 @@ import { canSaveIdeas, getPlan, roomToStart } from "@/lib/plan";
 import type { SaveState } from "@/components/roadmap/SaveIdea";
 import { isChosen } from "@/lib/roadmap/chosen";
 import { isPhase2Enabled } from "@/lib/site";
+import { startWaysIn } from "@/lib/start-everyone-server";
 import { paymentsOpen } from "@/lib/stripe";
 
 export const metadata: Metadata = { title: "Your roadmap", robots: { index: false } };
@@ -88,6 +89,9 @@ export default async function RoadmapPage({
     if (build && (await portfolioKind(user ? await isAdmin(user) : false)) === "page") build = { ...build, portfolioFirst: true };
   }
 
+  // While the start's ways in are open, someone with no project yet starts there, with this roadmap's job filled in.
+  const toStart = current === "next" && (await startWaysIn()) && (!user || (await getStore().listExhbts(user.id)).length === 0);
+
   return (
     <RoadmapViews
       id={id}
@@ -100,6 +104,7 @@ export default async function RoadmapPage({
       save={save}
       planIdeas={planIdeas}
       chosen={chosen}
+      addHref={toStart ? `/build?${new URLSearchParams({ from: "roadmap", roadmap: id })}` : undefined}
       paymentsOpen={current === "next" && (await paymentsOpen())}
     />
   );

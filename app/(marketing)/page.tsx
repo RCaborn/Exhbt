@@ -22,6 +22,7 @@ import { marketingMetadata } from "@/lib/seo";
 import type { PortfolioKind } from "@/lib/portfolio-kind";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
+import { startWaysIn } from "@/lib/start-everyone-server";
 import { paymentsOpen } from "@/lib/stripe";
 
 // Canonical, description and link preview (lib/seo.ts). The title leads with what Exhbt is.
@@ -44,6 +45,9 @@ const START: Record<PortfolioKind, { label: string; href: string }> = {
   steps: { label: "Build your exhbt", href: "/exhbts/new" },
   page: { label: "Start your exhbt", href: "/portfolio" },
 };
+
+/** The same button while the start's ways in are open (lib/start-everyone-server.ts, decision 0045). */
+const TO_START = { label: "Build your exhbt", href: "/build" };
 
 /** Where each part of the example exhbt is, in the words beside it. Pointing to one marks it on the example (decision 0036). */
 const PARTS: ExamplePart[] = [
@@ -69,7 +73,7 @@ export default async function Home() {
   const phase2 = isPhase2Enabled();
   const sell = phase2 && (await paymentsOpen());
   const closed = phase2 && !sell;
-  const start = START[await portfolioKindForEveryone()];
+  const start = (await startWaysIn()) ? TO_START : START[await portfolioKindForEveryone()];
   const [featured] = demoExhbts;
 
   const questions: Question[] = [

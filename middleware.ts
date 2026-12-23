@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { APEX, appRootRedirectUrl, canonicalRedirectUrl, parseHost, toolRedirectUrl } from "@/lib/hosts";
+import { APEX, appRootRedirectUrl, canonicalRedirectUrl, parseHost, toolHostEnabled, toolRedirectUrl } from "@/lib/hosts";
 import { isPhase2Enabled as phase2 } from "@/lib/site";
+import { START_COOKIE, startSwitchFor } from "@/lib/start-switch";
+import { passCookie, startPassGood, TRY_START_COOKIE } from "@/lib/try-first";
 
 /**
  * 0. The apex redirects to www (308, path and query kept).
@@ -15,6 +17,7 @@ import { isPhase2Enabled as phase2 } from "@/lib/site";
 /** Routes that read the session. Marketing pages stay static and fast. */
 const SESSION_PATHS = [
   "/admin",
+  "/api/admin",
   "/roadmap",
   "/account",
   "/api/account",
@@ -30,6 +33,8 @@ const SESSION_PATHS = [
   "/portfolio",
   "/api/portfolio",
 ];
+/** The start's, while its switch isn't off (lib/start-switch.ts). */
+const START_SESSION_PATHS = ["/build", "/api/build"];
 
 const notFound = () => new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
 
@@ -56,13 +61,32 @@ export async function middleware(req: NextRequest) {
   if (pathname.startsWith("/p/") && (rawHost ?? "").replace(/:\d+$/, "").endsWith(APEX)) return notFound();
   if (pathname.startsWith("/p/") && !phase2()) return notFound();
 
-  const tool = toolRedirectUrl(rawHost, pathname, req.nextUrl.search);
+  // An admin's pass to try the start (decision 0054): their cookie, or the one in the link they emailed themselves, which may open in another browser.
+  const linkPass = pathname === "/build" ? req.nextUrl.searchParams.get("pass") : null;
+  const passInLink = await startPassGood(linkPass);
+  const startOpen =
+    startSwitchFor({
+      variable: process.env.EXHBT_START,
+      production: process.env.NODE_ENV === "production",
+      phase2: phase2(),
+      devCookie: req.cookies.get(START_COOKIE)?.value,
+      pass: passInLink || (await startPassGood(req.cookies.get(TRY_START_COOKIE)?.value)),
+    }) !== "off";
+  const tool = toolRedirectUrl(rawHost, pathname, req.nextUrl.search, toolHostEnabled(), startOpen);
   if (tool) return NextResponse.redirect(tool, 307);
+  if (passInLink && startOpen) {
+    const to = req.nextUrl.clone();
+    to.searchParams.delete("pass");
+    const res = NextResponse.redirect(to, 303);
+    res.cookies.set(passCookie(linkPass!));
+    return res;
+  }
   // The mark in the header links to `/`. On the app host that front door is www.
   const home = appRootRedirectUrl(rawHost, pathname, req.nextUrl.search);
   if (home) return NextResponse.redirect(home, 307);
 
-  if (!SESSION_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();
+  const sessionPaths = startOpen ? [...SESSION_PATHS, ...START_SESSION_PATHS] : SESSION_PATHS;
+  if (!sessionPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
