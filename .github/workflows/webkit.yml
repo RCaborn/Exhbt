@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe folder b-safari2"
+run-name: "probe folder b-safari3"
 on:
   workflow_dispatch:
 concurrency:
@@ -38,4 +38,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           export E2E_WEBKIT=1
           
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=any-safari e2e/zz-folder-probe.spec.ts:8 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=any-safari e2e/zz-folder-probe.spec.ts:7 e2e/folder-drafts.spec.ts:107 e2e/folder-drafts.spec.ts:310 e2e/folder-drafts.spec.ts:521 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
