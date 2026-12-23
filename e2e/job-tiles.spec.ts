@@ -193,6 +193,15 @@ test.describe("What an employer sees", () => {
     const { path } = await store(page, "paper");
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
+    // A sheet is as narrow as a phone's page is wide, and has a laptop's wall on it: the words over the tiles, and the closest project across the page.
+    await page.setViewportSize({ width: 718, height: 1000 });
+    await page.emulateMedia({ media: "print" });
+    const at = async (sel: string) => (await job(page).locator(sel).first().boundingBox())!;
+    const [bio, first] = [await at("[data-intro]"), await at("[data-card]")];
+    expect(bio.width).toBeGreaterThan(250);
+    expect(bio.y + bio.height).toBeLessThan(first.y);
+    expect(first.width).toBeGreaterThan(600);
+    await page.emulateMedia({ media: null });
     const pdf = (await page.pdf({ format: "A4", printBackground: true })).toString("latin1");
     expect(pdf.match(/\/Type\s*\/Page\b(?!s)/g)!.length).toBeLessThanOrEqual(2);
   });
@@ -208,6 +217,8 @@ test.describe("What the student checks before it goes out", () => {
     const order = await page.evaluate(() => document.querySelector("[data-matches]")!.compareDocumentPosition(document.querySelector("[data-job-bar]")!) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(order).toBeTruthy();
     await expect(page.locator("[data-job-bar]")).toContainText("Copy link turns it on.");
+    // The step that answers the advert is marked in the look's own way, with no outline of the editor's round it.
+    await expect(page.locator(`${JOB_CANVAS} .hg-tile [data-marked]`).first()).toHaveCSS("outline-style", "none");
     for (const [phrase, on] of [["next-day forecasts", true], ["machine learning", true], ["present to site teams", false], ["Python", false]] as const) await expect(box(page, phrase)).toBeChecked({ checked: on });
 
     await box(page, "present to site teams").check();
