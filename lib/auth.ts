@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { supabaseBusy } from "./auth-errors";
 import { supabaseCookies } from "./google-login";
 import { requestOrigin } from "./hosts";
 import { isSupabaseConfigured } from "./store";
@@ -56,6 +57,23 @@ export async function signInLinkFor(email: string, next: string, via = "roadmap_
   if (res.error || !props?.hashed_token) throw new Error(res.error?.message ?? "Could not create sign-in link");
   const type = props.verification_type ?? "magiclink";
   return `${origin}/auth/confirm?token_hash=${props.hashed_token}&type=${type}&next=${n}&via=${encodeURIComponent(via)}`;
+}
+
+/**
+ * The link that confirms the address of an account made with a password (lib/password-auth.ts). It is Supabase's own
+ * sign-up link, the only kind that keeps the password. When any other link is the first to confirm an address, Supabase
+ * clears the password typed for it, as somebody else may have typed it (its release 2.198.0, 13 November 2026).
+ * `password`: the one just typed, or "" when a new link is asked for later, which Supabase makes only for an account
+ * that is there and waiting; it changes no password. Null when there is no such account: confirmed since, or never made.
+ */
+export async function confirmLinkFor(email: string, password: string, next: string): Promise<string | null> {
+  const origin = await siteOrigin();
+  const { supabaseAdmin } = await import("./store");
+  const res = await supabaseAdmin().auth.admin.generateLink({ type: "signup", email, password });
+  if (supabaseBusy(res.error)) throw new Error(res.error?.message ?? "Could not create confirmation link");
+  const token = res.data?.properties?.hashed_token;
+  if (res.error || !token) return null;
+  return `${origin}/auth/confirm?${new URLSearchParams({ token_hash: token, type: "signup", next, via: "signup" })}`;
 }
 
 /**

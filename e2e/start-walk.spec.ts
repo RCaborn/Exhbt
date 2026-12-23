@@ -95,18 +95,23 @@ test("the link opens a new tab, and the one they left says so until the end, the
   await expect(tab.getByText("Only you can see it for now.")).toBeVisible();
   await go(tab).click();
   await expect(tab).toHaveURL(/\/portfolio/, { timeout: 60_000 });
+  // The start's own address leads to their exhbt from now on. The page there is slow to come, so that anything the start
+  // would write on the way out is written: nothing is.
+  await context.route("**/portfolio", async (route) => {
+    await new Promise((r) => setTimeout(r, 1_000));
+    await route.continue();
+  });
+  for (const path of ["/build", "/build?step=name"]) {
+    await tab.goto(path);
+    await expect(tab).toHaveURL(/\/portfolio/, { timeout: 60_000 });
+    expect(await kept(tab)).toBeNull();
+  }
   // The answers have gone from the browser, and from the tab they left, which asks nobody their name again.
-  await expect.poll(() => kept(page)).toBeNull();
   await expect(wall(page)).not.toContainText("Alex McNeil");
   await expect(heading(page, "You’ve carried on in another tab")).toBeVisible();
   await go(page).click();
   await expect(page).toHaveURL(/\/portfolio/, { timeout: 60_000 });
   await expect(page.getByText("Alex McNeil").first()).toBeAttached({ timeout: 60_000 });
-  // So does the start's own address from now on, with its code in the browser already.
-  for (const path of ["/build", "/build?step=name"]) {
-    await page.goto(path);
-    await expect(page).toHaveURL(/\/portfolio/, { timeout: 60_000 });
-  }
 });
 
 test("cut off in the middle of the build, it says so, carries on, and nothing else goes wrong", async ({ page, context }) => {
