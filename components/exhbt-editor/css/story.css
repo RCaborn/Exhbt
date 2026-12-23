@@ -127,7 +127,7 @@
     }
   }
   @media (max-width: 22.5rem) and (pointer: coarse) {
-    [data-editor="page"] .xe-frame:has(.xe-story-switch) .xe-title-add {
+    [data-editor="page"] .xe-frame[data-kind="flow"]:has(.xe-story-switch) .xe-title-add {
       right: 5.25rem;
     }
     .xe-frame:has(.xe-story-switch) .xe-title-add > .xe-chip {
