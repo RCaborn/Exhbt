@@ -59,7 +59,7 @@ export type Grid = {
 export type Merge = { r0: number; c0: number; r1: number; c1: number };
 export const GRID_ROWS = 200;
 /** A sheet longer than this is one table of data. */
-const LAID_ROWS = 5000;
+const LAID_ROWS = 2000;
 export type ReadFile = { name: string; tables: RawTable[]; /** The words as they came, for checking numbers against. */ text: string; /** The same without the lines that were tables. */ prose: string; problems: string[]; /** The file's cells untouched. */ grids?: Grid[]; /** A notebook's own notes, without what its code printed. */ wrote?: string };
 export type InFile = { name: string; bytes: Uint8Array };
 

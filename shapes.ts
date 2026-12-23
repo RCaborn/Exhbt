@@ -311,8 +311,13 @@ export function shapes(m: Material, c: Copied, h: Ask): Shape[] {
 
 /** One table of a sheet as the reader would have it, had it been alone there. The parts it names in rows of their own become a column. */
 function rawOf(b: Block): RawTable {
-  const { g } = b, H = headsOf(b), parts = [...new Set(b.rows.map((q) => q.under))], parted = parts.length > 1 && parts.every((p) => b.rows.filter((q) => q.under === p).length > 1), head = b.cols.map((c, i) => [...H.over.map((o) => o.get(c)), H.own.get(c)].filter(Boolean).join(" / ") || `Column ${i + 1}`), rows = b.rows.map((q) => b.cols.map((c) => at(g, q.r, c)));
+  const { g } = b, H = headsOf(b), parts = [...new Set(b.rows.map((q) => q.under))], parted = parts.length > 1 && parts.every((p) => b.rows.filter((q) => q.under === p).length > 1), last = b.heads.at(-1)!, joined = (c: number) => { const q = g.merged?.find((x) => last >= x.r0 && last <= x.r1 && c > x.c0 && c <= x.c1); return q ? at(g, q.r0, q.c0) : ""; }, head = b.cols.map((c, i) => [...H.over.map((o) => o.get(c)), H.own.get(c) || joined(c)].filter(Boolean).join(" / ") || `Column ${i + 1}`), rows = b.rows.map((q) => b.cols.map((c) => at(g, q.r, c)));
   return { from: g.from, head: parted ? ["Part", ...head] : head, rows: parted ? rows.map((r, i) => [b.rows[i]!.under || b.titles.at(-1) || "First part", ...r]) : rows, ...(b.titles.length ? { caption: b.titles.at(-1)!.slice(0, 120) } : {}), ...(g.comma ? { comma: true } : {}) };
+}
+/** The notes of several tables as one: a "Mean" row in each of five is five of them. */
+function tallied(notes: string[]): string[] {
+  const n = new Map<string, number>(), out = notes.filter((s) => { const m = /^(?:The|(\d+)) ("[^"]+") rows? (?:is|are) left out\.$/.exec(s); if (m) n.set(m[2]!, (n.get(m[2]!) ?? 0) + Number(m[1] ?? 1)); return !m; });
+  return [...[...n].map(([name, k]) => (k === 1 ? `The ${name} row is left out.` : `${k} ${name} rows are left out.`)), ...new Set(out)];
 }
 type Laid = { tables: Table[]; /** Each table of a sheet by itself, by the place the joined ones know it by. */ alone: string[]; /** Tables the reader made of more than one of them: a kit list and the results under it. */ mixed: Set<string> };
 const LAIDOUT = new WeakMap<Material, Laid>();
@@ -322,6 +327,8 @@ export function several(m: Material): Laid {
   for (const g of (m.grids ?? []).filter((q) => !q.inText && q.from.kind !== "notebook" && q.from.kind !== "pdf-figure").slice(0, 40)) {
     const blocks = blocksOf(g), of = m.tables.filter((t) => !t.made && t.from.file === g.from.file && t.from.part === g.from.part), alone = blocks.length < 2 && !(blocks[0] && new Set(blocks[0].rows.map((q) => q.under)).size > 1), here: Table[] = [];
     if (alone) { const b = blocks[0], t = of.length === 1 ? of[0] : undefined; if (b && t) all.push({ t, title: b.titles.at(-1) ?? "", part: g.from.part ?? "", file: g.from.file, own: true }); continue; }
+    // The reader has already put them together, with a column that says which one each row came from.
+    if (blocks.length > 1 && of.some((t) => t.cols.some((c) => c.levels && blocks.filter((b) => [b.titles.at(-1), ...b.rows.map((q) => q.under)].some((x) => x && c.levels!.some((l) => lower(l) === lower(x)))).length >= Math.max(2, blocks.length * 0.8)))) continue;
     for (const b of blocks.slice(0, 24)) {
       // Months across the top: its rows are no readings, and the turned table has them.
       if ((turnedOf(b, "")?.w ?? 0) === 1) continue;
@@ -336,7 +343,7 @@ export function several(m: Material): Laid {
     const of = s.id.split("+").map((i) => use[Number(i)]!), mark = s.cols.find((c) => c.made?.startsWith("which "))!, tells = ([["Group", "title"], ["Sheet", "part"], ["File", "file"]] as const).filter(([, f]) => of.every((q) => q[f]) && new Set(of.map((q) => q[f])).size > 1);
     if (!tells.length || new Set(of.map((q) => tells.map(([, f]) => q[f]).join("|"))).size < of.length || !tells.some(([, f]) => f === "title") && of.every((q) => q.own)) continue; const names = new Set(s.cols.filter((c) => c !== mark).map((c) => c.name.toLowerCase())), from = of[0]!.t.from, list = (v: string[]) => { const w = [...new Set(v.filter(Boolean))]; return w.length > 1 && w.length < 5 ? `${w.slice(0, -1).join(", ")} and ${w.at(-1)}` : w[0]; }, part = list(of.map((q) => q.part));
     const more = tells.map(([name, f]) => { let free = name as string; for (let i = 2; names.has(free.toLowerCase()); i++) free = `${name} ${i}`; names.add(free.toLowerCase()); const levels = [...new Set(of.map((q) => q[f]))]; return group(free, levels, Array.from(mark.lv!, (i) => levels.indexOf(of[i]![f])), { made: `which table each row came from` }); });
-    out.tables.push(finished({ ...s, id: `blocks ${of.map((_, i) => s.id.split("+")[i]).join("+")}`, from: { ...from, file: list(of.map((q) => q.file))!, ...(part ? { part } : {}) }, cols: [...s.cols.filter((c) => c !== mark), ...more] }, m.sentences));
+    out.tables.push(finished({ ...s, id: `blocks ${of.map((_, i) => s.id.split("+")[i]).join("+")}`, from: { ...from, file: list(of.map((q) => q.file))!, ...(part ? { part } : {}) }, cols: [...s.cols.filter((c) => c !== mark), ...more], notes: tallied(of.flatMap((q) => q.t.notes)) }, m.sentences));
   }
   return out;
 }
