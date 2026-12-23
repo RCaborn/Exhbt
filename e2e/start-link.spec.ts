@@ -276,7 +276,13 @@ test.describe("other ways of using it", () => {
     await page.setViewportSize(LAPTOP);
     await server(page);
     await openOn(page, answers());
-    await expect(field(page)).toBeFocused();
+    // On a touch screen the field waits to be asked for, or the keyboard would cover the links to choose from.
+    if (await page.evaluate(() => matchMedia("(pointer: fine)").matches)) await expect(field(page)).toBeFocused();
+    else {
+      await expect(said(page)).toContainText(FREE);
+      await expect(field(page)).not.toBeFocused();
+      await field(page).focus();
+    }
     await expect(said(page)).toContainText(FREE);
     await page.keyboard.press("Tab");
     await expect(chips(page).first()).toBeFocused();

@@ -146,7 +146,8 @@ test.describe("Google", () => {
     let posted = "";
     await withGoogle(page, async (route) => {
       posted = route.request().postData() ?? "";
-      await route.fulfill({ status: 303, headers: { location: `/auth/dev?email=${encodeURIComponent(to)}&next=${encodeURIComponent("/build?step=make")}` } });
+      // A page that sends them on, as Google's does. Safari's engine can't be answered with a redirect here.
+      await route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(`/auth/dev?email=${encodeURIComponent(to)}&next=${encodeURIComponent("/build?step=make")}`)})</script>` });
     });
     await openOn(page, answersWith(link));
     await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
@@ -198,8 +199,10 @@ test.describe("Google", () => {
 test.describe("coming back", () => {
   test.use({ viewport: PHONE });
 
-  test("a refresh and the browser's Back, on the account and after the email", async ({ page }) => {
+  test("a refresh and the browser's Back, on the account and after the email", async ({ page, request }) => {
     const link = uniqueLink("al");
+    // The development server drops a route nobody has asked for in a minute, and making it again can take longer than the page waits.
+    await ready(request);
     await openOn(page, answers("Alex McNeil"));
     await page.locator("#start-link").fill(link);
     await expect(page.locator("#start-link-said")).toContainText("Nobody has it yet.");
