@@ -152,12 +152,12 @@ export async function decideJoinRequest(ownerId: string, matchId: string, approv
   if (!match || match.ownerId !== ownerId || match.outcome !== "asked") return { ok: false, reason: "That request has already been answered." };
   if (!approve) {
     await store.updateDuplicateMatch(matchId, "asked", "declined");
-    return { ok: true, message: "Declined. Nothing changes on your exhbt." };
+    return { ok: true, message: "Declined. Nothing changes on your project." };
   }
   const exhbt = match.ownerExhbtId ? await store.getExhbt(match.ownerExhbtId) : null;
-  if (!exhbt || exhbt.userId !== ownerId) return { ok: false, reason: "That exhbt has gone." };
+  if (!exhbt || exhbt.userId !== ownerId) return { ok: false, reason: "That project has gone." };
   if ((await slotsUsed(exhbt.id)) >= TEAMMATES_PER_EXHBT) {
-    return { ok: false, reason: `An exhbt can have ${TEAMMATES_PER_EXHBT} teammates, counting invites still open. Remove someone first.` };
+    return { ok: false, reason: `A project can have ${TEAMMATES_PER_EXHBT} teammates, counting invites still open. Remove someone first.` };
   }
   if (!(await store.updateDuplicateMatch(matchId, "asked", "approved"))) return { ok: false, reason: "That request has already been answered." };
   await store.addMember({ exhbtId: exhbt.id, userId: match.uploaderId, role: match.role ?? "" });

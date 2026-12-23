@@ -37,7 +37,7 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
                 { label: "Role", value: a.role === "exhbt_admin" ? "Admin" : a.role === "institution_admin" ? "Institution admin" : "Person" },
                 { label: "Last activity", value: when(a.lastActive) },
                 { id: "detail-roadmaps", label: "Roadmaps", value: num(a.roadmaps) },
-                { id: "detail-exhbts", label: "Exhbts", value: num(a.exhbts) },
+                { id: "detail-exhbts", label: "Projects", value: num(a.exhbts) },
                 { label: "AI calls", value: num(a.aiCalls), hint: `${usd(a.aiCostUsd)} cost` },
                 { label: "Files", value: num(a.files), hint: bytes(a.fileBytes) },
               ]}
@@ -48,8 +48,8 @@ export default async function AdminAccountPage({ params }: { params: Promise<{ i
             <DataTable caption="Roadmaps" head={["Made", "Ideas"]} rows={a.roadmapList.map((r) => [when(r.createdAt), r.ideasFailed === null ? "-" : r.ideasFailed ? "failed" : "ok"])} empty="None." />
           </Panel>
 
-          <Panel id="exhbts" title="Exhbts">
-            <DataTable caption="Exhbts" head={["Last saved", "Status"]} rows={a.exhbtList.map((e) => [when(e.createdAt), e.status])} empty="None." />
+          <Panel id="exhbts" title="Projects">
+            <DataTable caption="Projects" head={["Last saved", "Status"]} rows={a.exhbtList.map((e) => [when(e.createdAt), e.status])} empty="None." />
           </Panel>
 
           <Panel id="events" title="Latest events" note="The latest 100, by name and time." wide>

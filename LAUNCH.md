@@ -178,15 +178,15 @@ Before the day: the Stripe section above done and tried in test mode, a full cli
 6. **Merge.** Open a pull request from `phase-2` into `main`, wait for CI to pass, and merge it. Cloudflare deploys `main` on its own; watch **Deployments** until it's live.
 7. **Check it's working.**
    - Open `/api/health`. `ok` should be `true`, and under `phase2`: every setting `true`, `stripe.ok` `true` and `storage.ok` `true`. If a check is false, its `detail` says why.
-   - On your own account, in **live mode**: sign up with a fresh email, upload a project and draft an exhbt, edit it and publish it, then pay for Premium with a real card. Check the plan reads Premium on `/account/billing` and the exhbt shows on your portfolio.
+   - On your own account, in **live mode**: sign up with a fresh email, upload a finished piece of work, draft a project from it, edit it and publish it, then pay for Premium with a real card. Check the plan reads Premium on `/account/billing` and the project shows on your exhbt.
    - Refund that payment in Stripe (**Payments >** the payment **> Refund**) and cancel the subscription from **Manage billing**.
    - Delete the test account from `/account` if you don't want to keep it.
 
 **If something goes wrong after the merge:** remove `EXHBT_PHASE2` (or set it to `0`) in Cloudflare. Phase 2 pages go back to 404 straight away, without a redeploy, while you look into it.
 
-### Portfolio subdomains and DNS
+### Exhbt subdomains and DNS
 
-Owned by the subdomain work, which is being built separately (decision 0001). That work will fill in this section: DNS records, Worker routes and the checks for portfolio addresses.
+Owned by the subdomain work, which is being built separately (decision 0001). That work will fill in this section: DNS records, Worker routes and the checks for exhbt addresses.
 
 ---
 
@@ -203,11 +203,11 @@ The live site goes public with `EXHBT_PUBLIC` = `1`: it is in `wrangler.jsonc` (
 
 Google may still show the old "We would like to show you a description here but the site won't allow us" line. It dates from the private preview, when robots.txt blocked everything. robots.txt is open now, and every public page has its own description, a canonical address and a link preview image. Google has to fetch the pages again to notice.
 
-1. Open Google Search Console and add a **Domain** property for `exhbt.co.uk`. Search Console shows a TXT record: add it at Porkbun (DNS records for exhbt.co.uk, type TXT, host left blank) and press Verify. A Domain property covers www and every portfolio subdomain.
+1. Open Google Search Console and add a **Domain** property for `exhbt.co.uk`. Search Console shows a TXT record: add it at Porkbun (DNS records for exhbt.co.uk, type TXT, host left blank) and press Verify. A Domain property covers www and every exhbt subdomain.
 2. Under Sitemaps, submit `https://www.exhbt.co.uk/sitemap.xml`.
 3. Under URL Inspection, paste `https://www.exhbt.co.uk`, then press Request indexing.
 4. Optional: in Bing Webmaster Tools, sign in and choose Import from Google Search Console. It brings the site and the sitemap across.
 
 A snippet takes days to refresh, sometimes a couple of weeks. Requesting indexing speeds it up but doesn't set the date.
 
-Portfolios: each person's host serves its own `/sitemap.xml` and `/robots.txt` (the sitemap lists their live exhbts; "Hide my portfolio from search engines" makes the pages noindex and the sitemap empty). Google finds each sitemap through that host's robots.txt, so there is nothing more to submit. To check one, open `https://name.exhbt.co.uk/sitemap.xml`. Job links are never indexed and never listed.
+Exhbts: each person's host serves its own `/sitemap.xml` and `/robots.txt` (the sitemap lists their live projects; "Hide my exhbt from search engines" makes the pages noindex and the sitemap empty). Google finds each sitemap through that host's robots.txt, so there is nothing more to submit. To check one, open `https://name.exhbt.co.uk/sitemap.xml`. Job links are never indexed and never listed.

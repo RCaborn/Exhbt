@@ -82,9 +82,9 @@ export function Checklist({ steps, onDismiss, onJump }: { steps: Step[]; onDismi
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="guide-title" className="text-[1.375rem]">
-            Your first exhbt
+            Your first project
           </h2>
-          <p className="hint mt-1">{left === 0 ? "All done." : `${left} to go. The whole exhbt is ${LIMITS.totalWords} words at most.`}</p>
+          <p className="hint mt-1">{left === 0 ? "All done." : `${left} to go. The whole write-up is ${LIMITS.totalWords} words at most.`}</p>
         </div>
         <Button size="sm" label="Hide the checklist" onClick={onDismiss}>
           <X aria-hidden size={14} strokeWidth={2.25} />

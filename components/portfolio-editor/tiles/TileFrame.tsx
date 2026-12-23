@@ -74,7 +74,7 @@ function WorkTile({ id, where, index, count, children }: HomeTileSlot & { childr
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id,
     transition: reduced ? null : { duration: MOVE_MS, easing: EASE },
-    attributes: { roleDescription: "draggable exhbt" },
+    attributes: { roleDescription: "draggable project" },
   });
   const spot = useSpot(
     frame,

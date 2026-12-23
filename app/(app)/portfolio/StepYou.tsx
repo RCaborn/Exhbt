@@ -59,7 +59,7 @@ export function StepYou({
       readOnly={!ready}
       aria-invalid={problems[key] ? true : undefined}
       aria-describedby={more ? `${more} you-${key}-error` : `you-${key}-error`}
-      className="field"
+      className="field text-ellipsis"
       {...extra}
     />
   );
@@ -148,7 +148,7 @@ export function StepYou({
               onChange={(e) => setShowLinkedin(e.target.checked)}
               className="size-4.5 shrink-0 accent-[var(--color-jade)]"
             />
-            Show it on my portfolio
+            Show it on my exhbt
           </label>
         </Field>
         <Field id="you-github" label="GitHub" optional error={problems.github}>

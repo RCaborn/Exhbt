@@ -139,7 +139,7 @@ export function PortfolioHeader({
       {showSkills && skills.length > 0 && (
         <div className="border-b border-line bg-surface">
           <div className={`${inner} flex flex-wrap items-baseline gap-x-4 gap-y-2 py-5`}>
-            <p className="font-mono text-[0.8125rem] text-slate">proven across {exhbts.length} {exhbts.length === 1 ? "exhbt" : "exhbts"}</p>
+            <p className="font-mono text-[0.8125rem] text-slate">proven across {exhbts.length} {exhbts.length === 1 ? "project" : "projects"}</p>
             <ul className="flex flex-wrap gap-1.5" aria-label="Skills proven">
               {skills.map((s) => (
                 <li key={s} className="rounded-[6px] border border-line bg-mist px-2 py-1 font-mono text-[0.76rem]">
@@ -166,7 +166,7 @@ export function PortfolioBar({ owner, backHref, theme = DEFAULT_THEME }: { owner
           <ArrowLeft aria-hidden size={16} strokeWidth={2.25} className={SOFT} />
           <Face name={owner.name} small shape={theme.photo} />
           <span>
-            {owner.name}&rsquo;s portfolio
+            {owner.name}&rsquo;s exhbt
           </span>
         </Link>
         <div className="ml-auto">

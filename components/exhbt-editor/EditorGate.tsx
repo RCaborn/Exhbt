@@ -93,7 +93,7 @@ class CrashFallback extends Component<{ children: ReactNode }, { failed: boolean
     return (
       <div data-editor="failed" className="bg-mist">
         <div className="mx-auto max-w-[78rem] px-4 pt-8 pb-16 sm:px-8 xl:max-w-[90rem]">
-          <h1 className="text-[2rem] sm:text-[2.5rem]">Edit exhbt</h1>
+          <h1 className="text-[2rem] sm:text-[2.5rem]">Edit project</h1>
           <p role="alert" className="mt-4 font-semibold">
             Something went wrong with the new editor. Your work is saved.
           </p>

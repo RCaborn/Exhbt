@@ -18,7 +18,7 @@ Agreed 6 Nov 2026: **Rory leads architecture; Alex reviews and iterates.** Don't
 | Home and marketing pages | `app/(marketing)/`, `components/home/` |
 | Roadmap builder (quiz) | `app/(app)/roadmap/new/`, `app/(app)/roadmap/actions.ts` |
 | Roadmap result screens | `components/roadmap/` |
-| Exhbt card and chart | `components/exhbt/`, `lib/exhbt.ts` |
+| Project card and chart | `components/exhbt/`, `lib/exhbt.ts` |
 | AI prompts and jobs data | `lib/ai/`, `lib/jobs/`, `scripts/import-jobs.mjs` |
 | Data, sign-in, email | `lib/store.ts`, `lib/auth.ts`, `lib/email/`, `supabase/migrations/` |
 | Design tokens | `app/globals.css`, `DESIGN.md` |

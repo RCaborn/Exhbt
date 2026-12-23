@@ -9,7 +9,7 @@ import { closeOpenSheet, fillBox, fillValid, openPublishSheet, publish, publishS
 
 const stamp = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
 const enc = encodeURIComponent;
-const SUBJECT = "Your first exhbt is live";
+const SUBJECT = "Your first project is live";
 
 async function adminSignIn(page: Page) {
   const dest = "/admin?range=all";
@@ -46,7 +46,7 @@ async function publishNew(page: Page, title: string) {
 test.describe("N1 and N2 on the admin page", () => {
   test("count right on seeded data: a first and a second exhbt, an unpublished one, an account with none", async ({ page }) => {
     await adminSignIn(page);
-    await expect(page.getByRole("heading", { name: "First and second exhbt" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "First and second project" })).toBeVisible();
     await expect(page.getByText(/stops counting when deleted/)).toBeVisible();
     const before = { n1: await readStat(page, "n1"), n2: await readStat(page, "n2") };
 
@@ -89,7 +89,7 @@ test.describe("a publish: the event and the first email", () => {
     await expect(frame.getByText(SUBJECT, { exact: true })).toBeVisible();
     // The link is the one the publish sheet shows: on this development server, /p/<username>/<slug> (an exhbt.co.uk host gives the subdomain).
     const origin = new URL(page.url()).origin;
-    await expect(frame.getByRole("link", { name: "Open my exhbt" })).toHaveAttribute("href", `${origin}/p/${user}/${slug}`);
+    await expect(frame.getByRole("link", { name: "Open my project" })).toHaveAttribute("href", `${origin}/p/${user}/${slug}`);
     await expect(frame.getByRole("link", { name: `${origin}/p/${user}`, exact: true })).toBeVisible();
     await expect(frame.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", `${origin}/legal/privacy`);
     await expect(frame.locator("body")).not.toContainText(title);

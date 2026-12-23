@@ -12,6 +12,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { personLd, portfolioCanonical } from "@/lib/seo";
 import { MARKETING_HOST, parseHost } from "@/lib/hosts";
 import { loadPortfolio } from "@/lib/portfolio";
+import { portfolioServed } from "@/lib/portfolio-kind-server";
 import { EXTRA_SECTIONS, sectionsOf } from "@/lib/portfolio-layout";
 import { themeFor } from "@/lib/portfolio-themes";
 import { getStore } from "@/lib/store";
@@ -31,11 +32,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       const profile = await getStore().getPortfolioProfile(ownerId);
       return { title: { absolute: `Preview · ${profile.name?.trim() || profile.username}` }, robots: { index: false, follow: false } };
     }
-    return { title: "Portfolio not found", robots: { index: false } };
+    return { title: "Page not found", robots: { index: false } };
   }
   const title = pageTitle(p.displayName, p.profile.headline);
   const description = p.profile.bio?.split(/\n/)[0] || p.profile.headline || `Projects by ${p.displayName}.`;
-  const image = await previewImage(p.base, `${p.displayName}'s portfolio`);
+  const image = await previewImage(p.base, `${p.displayName}'s exhbt`);
   return {
     title: { absolute: title },
     description,
@@ -96,11 +97,13 @@ async function OwnerPreview({ userId, allHidden }: { userId: string; base: strin
   const name = profile.name?.trim() || profile.username || "Your name";
   const photoUrl = await signedFileUrl(profile.photoFileId, userId);
   const isPublic = ENTITLEMENTS[plan].publicPortfolio;
+  // Portfolio first (decision 0031), the two buttons would open the same editor, so there is one.
+  const oneEditor = (await portfolioServed()) === "page";
   const message = !isPublic
-    ? `This is a preview. Portfolios go public on ${PLAN_NAMES.premium}, so visitors can’t see this page yet.`
+    ? `This is a preview. An exhbt goes public on ${PLAN_NAMES.premium}, so visitors can’t see this page yet.`
     : allHidden
-      ? "Every exhbt is hidden, so visitors can’t see this page. Show at least one and it comes back."
-      : "This is how your page will look. Publish your first exhbt and it goes live at this address.";
+      ? "Every project is hidden, so visitors can’t see this page. Show at least one and it comes back."
+      : "This is how your page will look. Publish your first project and it goes live at this address.";
 
   return (
     <main id="main">
@@ -108,14 +111,20 @@ async function OwnerPreview({ userId, allHidden }: { userId: string; base: strin
         <p className="max-w-[40rem]">
           <span className="font-semibold">Only you can see this.</span> {message}
         </p>
-        <div className="flex flex-wrap gap-2">
-          <Button href={allHidden ? "/portfolio?step=projects" : "/exhbts"} size="sm">
-            {allHidden ? "Choose what to show" : "Go to your exhbts"}
+        {oneEditor ? (
+          <Button href="/portfolio" size="sm">
+            Edit your exhbt
           </Button>
-          <Button href="/portfolio" variant="secondary" size="sm">
-            Build your portfolio
-          </Button>
-        </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button href={allHidden ? "/portfolio?step=projects" : "/exhbts"} size="sm">
+              {allHidden ? "Choose what to show" : "Go to your projects"}
+            </Button>
+            <Button href="/portfolio" variant="secondary" size="sm">
+              Build your exhbt
+            </Button>
+          </div>
+        )}
       </div>
       <PortfolioHome
         person={personFrom(profile, name, photoUrl, profile.layout)}

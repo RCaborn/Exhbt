@@ -92,7 +92,7 @@ export async function createJobLink(input: CreateJobLinkInput): Promise<CreateJo
   if (!verdict.ok) return { ok: false, error: verdict.reason, upgrade: Boolean(verdict.upgradeTo) };
 
   const exhbts = await pickableExhbts(user.id);
-  if (exhbts.length === 0) return { ok: false, error: "Publish an exhbt first. A job link shows your live exhbts." };
+  if (exhbts.length === 0) return { ok: false, error: "Publish a project first. A job link shows your live projects." };
 
   if (await tooManyFailures("job_match", { userId: user.id })) return { ok: false, error: TOO_MANY_FAILURES };
   let match;
@@ -100,7 +100,7 @@ export async function createJobLink(input: CreateJobLinkInput): Promise<CreateJo
     match = await matchExhbtsToJob({ company, roleTitle, description, candidates: exhbts.map(toCandidate) });
   } catch (e) {
     await recordAIFailure("job_match", { userId: user.id }, e);
-    return { ok: false, error: "We couldn't pick your exhbts just now. Try again in a moment." };
+    return { ok: false, error: "We couldn't pick your projects just now. Try again in a moment." };
   }
   await store.logAICall({
     userId: user.id,

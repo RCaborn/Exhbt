@@ -11,7 +11,7 @@ const EDUCATION = "BSc Data Science, University of Example, 2026. Expected 2:1."
 async function signIn(page: Page, plan: "free" | "premium") {
   const email = uniqueEmail("saved");
   await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=/exhbts`);
-  await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
   await page.goto(`/dev/plan?plan=${plan}&next=/roadmap/new`);
   await expect(page.locator("form[data-ready=true]")).toBeAttached();
   return email;
@@ -23,7 +23,7 @@ async function roadmapWithIdeas(page: Page, role: string) {
   await waitForResult(page);
   const roadmapUrl = page.url().split("?")[0];
   await page.goto(`${roadmapUrl}?view=projects`);
-  await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
   return roadmapUrl;
 }
 
@@ -143,7 +143,7 @@ test.describe("saved ideas", () => {
     await expect(saved).toHaveCount(2);
 
     // Build the product analyst one as an exhbt: the editor opens prefilled.
-    await saved.filter({ hasText: "Product analyst" }).getByRole("button", { name: "Add as an exhbt" }).click();
+    await saved.filter({ hasText: "Product analyst" }).getByRole("button", { name: "Add as a project" }).click();
     await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit$/);
     await expect(page.locator(READY)).toBeAttached();
     await expect(page.locator("#title")).toHaveValue(titleB);

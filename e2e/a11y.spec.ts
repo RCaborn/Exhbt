@@ -139,7 +139,7 @@ test.describe("Accessibility (WCAG 2.2 AA, automated)", () => {
     }
     // After it: the plan editor, then the settled plan.
     await unlockProjects(page, { email: uniqueEmail("a11y") });
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await scan("plan editor");
     await page.getByRole("button", { name: "Keep this plan" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Your plan" })).toBeVisible();

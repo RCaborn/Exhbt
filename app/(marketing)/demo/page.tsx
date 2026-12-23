@@ -15,7 +15,7 @@ export default function DemoPortfolio() {
   return (
     <>
       <DemoBar>
-        <span className="font-semibold">Example portfolio.</span> Alex McNeil and the physics degree are real. Everything
+        <span className="font-semibold">Example exhbt.</span> Alex McNeil and the physics degree are real. Everything
         else is made up to show what an employer sees. The address is only an example.
       </DemoBar>
       <PortfolioHome

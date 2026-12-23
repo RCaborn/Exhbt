@@ -10,7 +10,7 @@ import { forgetBrowserCopies } from "./useAutosave";
  * goes with it (the review's security-2). `action` is the server action, which sends the page to the list when the
  * delete works; if it fails instead, the copy is put back, so nothing unsent is lost.
  */
-export function DeleteExhbt({ id, action, label = "Delete this exhbt", accessibleLabel }: { id: string; action: () => Promise<unknown>; label?: string; accessibleLabel?: string }) {
+export function DeleteExhbt({ id, action, label = "Delete this project", accessibleLabel }: { id: string; action: () => Promise<unknown>; label?: string; accessibleLabel?: string }) {
   return (
     <ConfirmAction
       label={label}

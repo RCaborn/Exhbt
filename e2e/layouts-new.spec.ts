@@ -893,7 +893,7 @@ test.describe("The classic editor and the four layouts", () => {
     expect(res.status(), await res.text()).toBe(200);
     const { id } = (await res.json()) as { id: string };
     await page.goto(`/auth/dev?email=${username}@example.com&next=/exhbts`);
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
     if (opts.admin) expect((await page.request.get("/dev/admin?role=admin")).status()).toBe(200);
     return id;
   }

@@ -113,7 +113,7 @@ test("the public pages' foot keeps its links on the screen, at the project's vie
 // their whole label, at 390 and 360, on every view. Neither shrinks to clip its words; the next one drops under the way
 // back when the two don't fit side by side, and neither runs past the window.
 test("the roadmap's bottom bar keeps both labels whole at 390 and 360", async ({ page }) => {
-  const VIEWS = ["Overview", "Gaps", "Already strong", "Projects", "What next"];
+  const VIEWS = ["Overview", "Gaps", "Already strong", "Ideas", "What next"];
   const KEYS = ["overview", "gaps", "strengths", "projects", "next"];
   await buildRoadmap(page);
   await waitForResult(page);
@@ -160,8 +160,8 @@ test("the roadmap's Email me a link buttons keep their words whole at 390 and 36
   await expect(page.getByRole("list", { name: "Project ideas" }).getByRole("listitem")).toHaveCount(3, { timeout: 60_000 });
   const base = page.url().split("?")[0];
   const buttons = [
-    { view: "projects", name: /^Email me a link to add it as an exhbt: /, words: "Email me a link to add it" },
-    { view: "next", name: "Email me a link to add an exhbt", words: "Email me a link" },
+    { view: "projects", name: /^Email me a link to add it as a project: /, words: "Email me a link to add it" },
+    { view: "next", name: "Email me a link to add a project", words: "Email me a link" },
   ] as const;
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 });

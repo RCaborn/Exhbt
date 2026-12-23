@@ -29,7 +29,7 @@ test.describe("Phone header", () => {
 
   test("Free: the header fits, and the links are one tap away in a menu that closes on Escape", async ({ page }) => {
     await signInAs(page, uniqueEmail("nav-free"), "/exhbts");
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
 
     const header = page.getByRole("banner");
@@ -46,7 +46,7 @@ test.describe("Phone header", () => {
     await menu.click();
     await expect(menu).toHaveAttribute("aria-expanded", "true");
     const nav = header.getByRole("navigation", { name: "Main menu" });
-    for (const name of ["Your Exhbt", "Projects", "Roadmaps"]) await expect(nav.getByRole("link", { name })).toBeVisible();
+    for (const name of ["Your exhbt", "Projects", "Roadmaps"]) await expect(nav.getByRole("link", { name })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Job links" })).toHaveCount(0);
     // Focus moves into the panel.
     await expect(nav.getByRole("link").first()).toBeFocused();
@@ -65,7 +65,7 @@ test.describe("Phone header", () => {
     const name = unique("navmax");
     await seed(page, name, "max");
     await signInAs(page, `${name}@example.com`, "/exhbts");
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
     const header = page.getByRole("banner");
     // The Menu button works once the page has hydrated (it has never opened without scripts); wait for that.
@@ -73,7 +73,7 @@ test.describe("Phone header", () => {
     const menu = header.getByRole("button", { name: "Menu" });
     await menu.click();
     const nav = header.getByRole("navigation", { name: "Main menu" });
-    for (const label of ["Your Exhbt", "Projects", "Roadmaps"]) await expect(nav.getByRole("link", { name: label })).toBeVisible();
+    for (const label of ["Your exhbt", "Projects", "Roadmaps"]) await expect(nav.getByRole("link", { name: label })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Job links" })).toHaveCount(0);
     await expect(header.getByRole("link", { name: "Account" })).toBeVisible();
     // A tap on the page below the panel (the gutter, so it hits no link).
@@ -132,7 +132,7 @@ test.describe("A menu left open while the window widens", () => {
 
   test("signed in: turned on its side, 844 by 390, past 640px the drawer closes, and a link in the header row can be pressed", async ({ page }) => {
     await signInAs(page, uniqueEmail("nav-widen"), "/exhbts");
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
     const header = await openMenu(page);
     await page.setViewportSize({ width: 844, height: 390 });
     await header.getByRole("navigation", { name: "Main", exact: true }).getByRole("link", { name: "Roadmaps", exact: true }).click({ timeout: 5000 });
@@ -239,8 +239,8 @@ test.describe("Your exhbts list", () => {
     const name = unique("list");
     await seed(page, name, "premium");
     await signInAs(page, `${name}@example.com`, "/exhbts");
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
-    const rows = page.getByRole("list", { name: "Your exhbts, in portfolio order" }).getByRole("listitem");
+    await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
+    const rows = page.getByRole("list", { name: "Your projects, in the order on your exhbt" }).getByRole("listitem");
     await expect(rows).toHaveCount(2);
     await expect(rows.first().locator("[data-headline]")).toContainText(/\d/);
     const view = rows.first().getByRole("link", { name: /^View / });
@@ -253,7 +253,7 @@ test.describe("Your exhbts list", () => {
 test.describe("Profile photo on Free", () => {
   test("a Free user can upload, replace and remove a photo, and it shows on their preview", async ({ page }) => {
     await signInAs(page, uniqueEmail("freephoto"), "/portfolio?step=you");
-    await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Build your exhbt" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "About you" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Upload a photo" })).toBeVisible();
 

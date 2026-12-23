@@ -19,7 +19,7 @@ const unique = (tag: string) => `${tag}-${Date.now().toString(36)}${Math.floor(M
 async function signIn(page: Page, email: string, plan = "premium", step = "publish") {
   await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=/exhbts`);
   await page.goto(`/dev/plan?plan=${plan}&next=${encodeURIComponent(`/portfolio?step=${step}`)}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Build your exhbt" })).toBeVisible();
   await waitForStepBuilder(page);
 }
 
@@ -41,7 +41,7 @@ test.describe("Address and profile", () => {
 
   test("the account page links to the builder and billing", async ({ page }) => {
     await page.goto(`/auth/dev?email=${unique("links")}@example.com&next=/account`);
-    await expect(page.getByRole("navigation", { name: "Account settings" }).getByRole("link", { name: "Your Exhbt" })).toHaveAttribute("href", "/portfolio");
+    await expect(page.getByRole("navigation", { name: "Account settings" }).getByRole("link", { name: "Your exhbt" })).toHaveAttribute("href", "/portfolio");
     await expect(page.getByRole("link", { name: "Billing" })).toHaveAttribute("href", "/account/billing");
   });
 

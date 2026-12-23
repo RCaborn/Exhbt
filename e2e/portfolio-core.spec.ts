@@ -13,7 +13,7 @@ import { HOME, READY, call, changeWith, expect, field, focusedPath, fresh, openE
 // portfolio of its own through /dev/portfolio-parity and opts its own browser in with the development
 // cookie (the switch is at "steps" for everyone).
 
-const STEP_BUILDER = { level: 1, name: "Build your portfolio" } as const;
+const STEP_BUILDER = { level: 1, name: "Build your exhbt" } as const;
 
 test.describe("Which builder a person gets", () => {
   test("with the switch as it ships, /portfolio is the step builder, exactly as before", async ({ page }) => {
@@ -24,7 +24,7 @@ test.describe("Which builder a person gets", () => {
     await expect(page.locator("nav[aria-label=Steps] a[aria-current=step]")).toHaveText(/You/);
     await expect(page.getByTestId("preview").locator(HOME)).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Job links" })).toBeVisible();
-    await expect(page).toHaveTitle(/Build your portfolio/);
+    await expect(page).toHaveTitle(/Build your exhbt/);
     // Nothing of the editor is on the page, and nobody who is not an admin is offered it.
     await expect(page.locator("[data-editor]")).toHaveCount(0);
     await expect(page.locator("[data-admin-switch]")).toHaveCount(0);
@@ -36,8 +36,8 @@ test.describe("Which builder a person gets", () => {
   test("with the switch at page, /portfolio is the person's own page, edited where it sits", async ({ page }) => {
     const f = fresh(FULL, "page");
     await openEditor(page, f);
-    await expect(page).toHaveTitle(/Your portfolio/);
-    await expect(page.getByRole("heading", { level: 2, name: "Your portfolio", exact: true })).toBeVisible();
+    await expect(page).toHaveTitle(/Your exhbt/);
+    await expect(page.getByRole("heading", { level: 2, name: "Your exhbt", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", STEP_BUILDER)).toHaveCount(0);
     // The page is the visitor's page, in the person's look, with the name a field in its own heading.
     const home = page.locator(`${READY} ${HOME}`);
@@ -46,7 +46,7 @@ test.describe("Which builder a person gets", () => {
     await expect(home.locator("[data-section]")).toHaveCount(6);
     await expect(home.locator("[data-card]")).toHaveCount(4);
     // The page's own links cannot be followed while it is being edited.
-    await expect(home.locator("nav[aria-label=Portfolio]")).toHaveAttribute("inert", "");
+    await expect(home.locator("nav[aria-label='On this page']")).toHaveAttribute("inert", "");
     await expect(saveState(page)).toHaveAttribute("data-save", "saved");
   });
 
@@ -56,10 +56,10 @@ test.describe("Which builder a person gets", () => {
     await page.goto("/portfolio?builder=steps");
     await expect(page.getByRole("heading", STEP_BUILDER)).toBeVisible();
     await expect(page.locator("[data-editor]")).toHaveCount(0);
-    await expect(page).toHaveTitle(/Build your portfolio/);
+    await expect(page).toHaveTitle(/Build your exhbt/);
     // It wins over what only the editor reads, and the step builder still reads its own step.
     await page.goto("/portfolio?builder=steps&open=look&step=projects");
-    await expect(page.locator("nav[aria-label=Steps] a[aria-current=step]")).toHaveText(/Your portfolio/);
+    await expect(page.locator("nav[aria-label=Steps] a[aria-current=step]")).toHaveText(/Your projects/);
     // Without it, the editor again.
     await page.goto("/portfolio");
     await waitReady(page);
@@ -75,7 +75,7 @@ test.describe("Which builder a person gets", () => {
     await page.reload();
     const offer = page.locator("[data-admin-switch]");
     await expect(offer).toContainText("Admins only");
-    await offer.getByRole("button", { name: "Try the new portfolio" }).click();
+    await offer.getByRole("button", { name: "Try the new editor" }).click();
     await waitReady(page);
     await expect(page).toHaveURL(/\/portfolio$/);
     // Their own choice holds on the next visit, and the address still takes them back for one.
@@ -310,7 +310,7 @@ test.describe("The crash fallback", () => {
     await page.keyboard.press("ControlOrMeta+A");
     // One change, whole: the render after it throws.
     await page.keyboard.insertText("Zadie Example");
-    await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Build your exhbt" })).toBeVisible();
     await expect(page).toHaveURL(/[?&]builder=steps/);
     expect(new URL(page.url()).searchParams.get("crash")).toBeNull();
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Zadie Example");
@@ -349,7 +349,7 @@ test.describe("The crash fallback", () => {
   test("a throw while the editor draws opens the step builder", async ({ page }) => {
     const f = fresh(SPARSE, "crashr");
     await openEditor(page, f, { query: "?crash=render&step=look", wait: false });
-    await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Build your exhbt" })).toBeVisible();
     await expect(page).toHaveURL(/[?&]builder=steps/);
     // The step builder keeps its own step from the address.
     await expect(page.locator("nav[aria-label=Steps] a[aria-current=step]")).toHaveText(/Your look/);
@@ -419,7 +419,7 @@ test.describe("Coming back to the page", () => {
 
     // Away again, and back by the header's own link this time: the newest words, the headline among them.
     await leaveByLink(page);
-    await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+    await page.getByRole("link", { name: "Your exhbt", exact: true }).first().click();
     await waitReady(page);
     expect(await valueAt(page, "profile.headline")).toBe("Analyst, queues and rotas");
     expect(await valueAt(page, "profile.name")).toBe("Robin Okafor");
@@ -494,7 +494,7 @@ test.describe("Coming back to the page, and the servers' clocks", () => {
     // Away and straight back by the header's links, well inside the margin.
     await page.getByRole("link", { name: "Account", exact: true }).first().click();
     await page.waitForURL(/\/account$/);
-    await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+    await page.getByRole("link", { name: "Your exhbt", exact: true }).first().click();
     await expect(page.locator('[data-editor="portfolio"][data-loading]')).toBeAttached();
     expect(Date.now() - landed, "back inside the margin").toBeLessThan(SKEW_MS);
     await waitReady(page);
@@ -521,7 +521,7 @@ test.describe("Coming back to the page, past the margin", () => {
     page.on("request", (r) => {
       if (new URL(r.url()).pathname === "/portfolio" && r.headers()["rsc"] === "1") fetched++;
     });
-    await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+    await page.getByRole("link", { name: "Your exhbt", exact: true }).first().click();
     await waitReady(page);
     expect(await valueAt(page, "profile.headline")).toBe("Analyst, back after a pause");
     await page.waitForTimeout(1000);
@@ -558,7 +558,7 @@ test.describe("Coming back to the page, with nothing of development's", () => {
     await waitSavedOnPage(page);
 
     await leave(page);
-    await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+    await page.getByRole("link", { name: "Your exhbt", exact: true }).first().click();
     await waitReady(page);
     expect(await value(page, "profile.location")).toBe("Leeds");
     expect(await value(page, "profile.name")).toBe("Robin Okafor");
@@ -716,8 +716,8 @@ test.describe("See as a visitor", () => {
     await openEditor(page, f);
     await call(page, "seeAsVisitor", true);
     await expect(notOnline(page)).toHaveAttribute("data-not-online", "no-exhbt");
-    await expect(notOnline(page)).toContainText("Not online yet: add an exhbt");
-    await expect(page.locator("[data-canvas=visitor]").getByRole("link", { name: "Add an exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    await expect(notOnline(page)).toContainText("Not online yet: add a project");
+    await expect(page.locator("[data-canvas=visitor]").getByRole("link", { name: "Add a project" })).toHaveAttribute("href", "/exhbts/new");
   });
 
   test("with drafts only, the line says to publish one and opens the newest draft by its title", async ({ page }) => {
@@ -726,7 +726,7 @@ test.describe("See as a visitor", () => {
     const seeded = await openEditor(page, f);
     await call(page, "seeAsVisitor", true);
     await expect(notOnline(page)).toHaveAttribute("data-not-online", "drafts-only");
-    await expect(notOnline(page)).toContainText("Not online yet: publish an exhbt");
+    await expect(notOnline(page)).toContainText("Not online yet: publish a project");
     // "Would a second till cut the lunch queue?", shortened for a button.
     const open = page.locator("[data-canvas=visitor]").getByRole("link", { name: /^Open Would a second till/ });
     await expect(open).toHaveAttribute("href", `/exhbts/${seeded.ids.queue}/edit`);
@@ -745,7 +745,7 @@ test.describe("See as a visitor", () => {
     await openEditor(page, f);
     await call(page, "seeAsVisitor", true);
     await expect(notOnline(page)).toHaveAttribute("data-not-online", "all-hidden");
-    await expect(notOnline(page)).toContainText("Not online yet: every exhbt is hidden");
+    await expect(notOnline(page)).toContainText("Not online yet: every project is hidden");
     await expect(page.locator(`[data-canvas=visitor] ${HOME} [data-card]`)).toHaveCount(0);
     await page.locator("[data-canvas=visitor]").getByRole("button", { name: "Show one" }).click();
     await expect(page.locator("[data-canvas=visitor]")).toHaveCount(0);
@@ -774,7 +774,7 @@ test.describe("See as a visitor", () => {
     await expect(visitor.locator("textarea, [contenteditable]")).toHaveCount(0);
     await expect(visitor.locator(`[data-card="${seeded.ids.poster}"], [data-card="${seeded.ids.rota}"]`)).toHaveCount(0);
     await expect(visitor.locator(`[data-card="${seeded.ids.library}"]`)).toHaveCount(1);
-    await expect(visitor.locator("nav[aria-label=Portfolio]")).not.toHaveAttribute("inert", "");
+    await expect(visitor.locator("nav[aria-label='On this page']")).not.toHaveAttribute("inert", "");
 
     await call(page, "seeAsVisitor", false);
     await expect(page.locator("[data-canvas=visitor]")).toHaveCount(0);

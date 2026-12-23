@@ -197,7 +197,7 @@ test.describe("Admin panel", () => {
   test("a failed AI draft shows in Failed AI calls, with its reason and the tokens it spent", async ({ page }) => {
     await signIn(page, { admin: true });
     await expect(page.getByRole("heading", { level: 2, name: "Failed AI calls" })).toBeVisible();
-    const row = () => page.getByRole("table", { name: "Failed AI calls by feature" }).getByRole("row", { name: /^Exhbt drafts/ });
+    const row = () => page.getByRole("table", { name: "Failed AI calls by feature" }).getByRole("row", { name: /^Project drafts/ });
     const failedBefore = await stat(page, "ai-failures-total");
     const outBefore = await stat(page, "ai-failures-out");
 
@@ -233,7 +233,7 @@ test.describe("Admin panel", () => {
 
   test("five drafts the service never answered aren't counted towards that limit: the sixth is still tried, and the panel shows all five", async ({ page }) => {
     await signIn(page, { admin: true });
-    const why = page.getByRole("table", { name: "Failed AI calls by feature" }).getByRole("row", { name: /^Exhbt drafts/ }).getByRole("cell").nth(2);
+    const why = page.getByRole("table", { name: "Failed AI calls by feature" }).getByRole("row", { name: /^Project drafts/ }).getByRole("cell").nth(2);
     /** How many of the row's failures were a service error ("ran out of room 6, service error 5"). */
     const unanswered = async () => Number(/service error (\d+)/.exec(await why.innerText())?.[1] ?? 0);
     const failedBefore = await stat(page, "ai-failures-total");
@@ -289,6 +289,8 @@ test.describe("Admin panel", () => {
     await page.request.get(`/dev/admin?seed=${stamp()}`);
     const scan = async (label: string) => {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      // Following a link, the new page's title comes a moment after its heading.
+      await expect(page).toHaveTitle(/./);
       const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
     };

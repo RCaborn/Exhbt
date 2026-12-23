@@ -49,7 +49,7 @@ function CardBody() {
             One-sentence summary
           </label>
           <p id="summary-hint" className="hint mb-1">
-            What you found, in one sentence. Shown on your portfolio&apos;s cards.
+            What you found, in one sentence. Shown on this project&apos;s card on your exhbt.
           </p>
           <textarea
             id="summary"
@@ -88,9 +88,9 @@ function CardBody() {
         </fieldset>
       </div>
       <div className="xe-card-preview">
-        <p className="label">Your portfolio card</p>
+        <p className="label">This project’s card</p>
         <div className="xe-card-tile" inert>
-          <ExhbtTile exhbt={tileFromDoc({ ...doc, title: doc.title.trim() || "Untitled exhbt" })} href="#" position={1} headingLevel="h3" />
+          <ExhbtTile exhbt={tileFromDoc({ ...doc, title: doc.title.trim() || "Untitled project" })} href="#" headingLevel="h3" />
         </div>
         {summary && (
           <p data-testid="tile-summary" className="mt-2 text-[0.9375rem] leading-relaxed text-graphite">

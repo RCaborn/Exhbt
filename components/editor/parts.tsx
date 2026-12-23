@@ -54,7 +54,7 @@ export function Card({
       {hint && <p className="hint mt-1">{hint}</p>}
       {heaviest && (
         <p className="mt-1 text-sm font-semibold text-error">
-          The whole exhbt is over {LIMITS.totalWords} words, and this part has the most ({n}). Start trimming here.
+          The whole write-up is over {LIMITS.totalWords} words, and this part has the most ({n}). Start trimming here.
         </p>
       )}
       <div className="mt-4">{children}</div>

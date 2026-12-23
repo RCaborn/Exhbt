@@ -205,8 +205,8 @@ export function NewJobLinkForm() {
       )}
 
       <div className="flex justify-end border-t border-line pt-6">
-        <Button type="submit" variant="primary" size="lg" label="Pick my exhbts" disabled={!ready || busy || !showDescription} loading={busy}>
-          {busy ? "Picking…" : "Pick my exhbts"} <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
+        <Button type="submit" variant="primary" size="lg" label="Pick my projects" disabled={!ready || busy || !showDescription} loading={busy}>
+          {busy ? "Picking…" : "Pick my projects"} <ArrowRight aria-hidden size={18} strokeWidth={2.5} />
         </Button>
       </div>
     </form>

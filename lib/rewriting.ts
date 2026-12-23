@@ -20,6 +20,6 @@ export async function rewriteAllowance(userId: string, exhbtId: string): Promise
       ? null
       : limit === 0
         ? `Rewriting isn't part of the ${PLAN_NAMES[plan]} plan.`
-        : `You've used all ${limit} ${limit === 1 ? "rewrite" : "rewrites"} for this exhbt on the ${PLAN_NAMES[plan]} plan.`;
+        : `You've used all ${limit} ${limit === 1 ? "rewrite" : "rewrites"} for this project on the ${PLAN_NAMES[plan]} plan.`;
   return { limit, used, left, reason };
 }

@@ -22,13 +22,13 @@ export type PicksVerdict = { ok: true; picks: JobLinkPick[] } | { ok: false; err
  * left open after the switch went back to "steps" shows it after "Not saved.", with no Retry, which would be turned
  * away the same (components/portfolio-editor/ui/SaveStatus.tsx): a reload gives them the step builder.
  */
-export const EDITOR_NOT_SERVED = "The new portfolio editor isn't on for you. Reload the page.";
+export const EDITOR_NOT_SERVED = "The new editor for your exhbt isn't on for you. Reload the page.";
 
 /** What the save says when a list of picks breaks a rule. A page drawn by the editor never sends one. */
 export const PICK_ERRORS = {
-  twice: "An exhbt can be picked once.",
-  tooMany: `A job link shows at most ${EXHBTS_PER_JOB_LINK} exhbts.`,
-  notLive: "Only a live exhbt can be picked. Publish it first.",
+  twice: "A project can be picked once.",
+  tooMany: `A job link shows at most ${EXHBTS_PER_JOB_LINK} projects.`,
+  notLive: "Only a live project can be picked. Publish it first.",
 } as const;
 
 /**

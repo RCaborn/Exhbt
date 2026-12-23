@@ -278,7 +278,7 @@ function YourLinks(): ReactNode {
     const b = button.getBoundingClientRect();
     if (b.width === 0) return;
     const bar = size === "md" ? 44 : 36;
-    const next = placeLinks(section, tool, { w: b.width, h: b.height }, bar) ?? { x: section.getBoundingClientRect().width - b.width, y: bar + 16 };
+    const next = placeLinks(section, tool, { w: b.width, h: b.height }, bar);
     setAt((now) => (now && Math.abs(now.x - next.x) < 0.5 && Math.abs(now.y - next.y) < 0.5 ? now : next));
   }, [size]);
   useReplace(span, place, [themeId], [profile]);
@@ -340,7 +340,7 @@ export function LinksPanel(): ReactNode {
           {l.key === "linkedin" && (
             <div data-path="arrangement.header.linkedin" className="pe-links-switch">
               <Switch
-                label="Show LinkedIn on your portfolio"
+                label="Show LinkedIn on your exhbt"
                 size="sm"
                 value={showLinkedin}
                 onChange={(on) => api.change((s) => ({ ...s, arrangement: { ...s.arrangement, header: { ...s.arrangement.header, linkedin: on } } }), on ? "showed LinkedIn" : "hid LinkedIn")}

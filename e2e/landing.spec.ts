@@ -46,11 +46,11 @@ test.describe("Landing: pages", () => {
     await expect(page.getByRole("heading", { level: 1, name: "What is an exhbt?" })).toHaveCSS("font-size", "96px");
     await expect(page.getByRole("heading", { name: "The same parts, every time" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "How it proves a skill" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "How you make one" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "How you add a project" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Your address" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Start with the free roadmap." })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Build your roadmap" })).toHaveAttribute("href", "/roadmap/new");
-    await expect(page.getByRole("link", { name: "Add an exhbt" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Add a project" })).toHaveCount(0);
     await expect(page.locator("[data-portfolio-home]")).toHaveCount(0);
     await expect(page.getByRole("article").first()).toBeVisible();
     await expect(page.getByRole("list", { name: "Methodology" }).first()).toBeVisible();

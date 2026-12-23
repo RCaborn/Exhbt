@@ -18,7 +18,7 @@ export function AcceptForm({ token, name: initial }: { token: string; name: stri
           Your name, as it shows on the project
         </label>
         <p id="accept-name-hint" className="hint mt-1">
-          It&apos;s your Exhbt name, so your own portfolio uses it too.
+          It&apos;s the name on your account, so your own exhbt uses it too.
         </p>
         <input
           id="accept-name"

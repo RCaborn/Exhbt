@@ -50,14 +50,14 @@ export async function JobLinksSection({ userId, compact = false }: { userId: str
             <h3 className="text-[1.375rem]">New job link</h3>
             {live.length === 0 ? (
               <p className="mt-2" role="status">
-                Publish an exhbt first: a job link shows your live exhbts.{" "}
+                Publish a project first: a job link shows your live projects.{" "}
                 <Link href="/exhbts" className="link font-semibold">
-                  Your exhbts
+                  Your projects
                 </Link>
               </p>
             ) : room.ok ? (
               <>
-                <p className="mt-2 text-graphite">Paste a job description or link to it. We pick the exhbts that fit it best; you check the picks.</p>
+                <p className="mt-2 text-graphite">Paste a job description or link to it. We pick the projects that fit it best; you check the picks.</p>
                 <div className="mt-4">
                   <Button href="/job-links/new" variant="primary">
                     New job link
@@ -102,7 +102,7 @@ export async function JobLinksSection({ userId, compact = false }: { userId: str
 }
 
 /** What a job link is, in a line: the menu's first words, so a stranger knows what the list is for. */
-const WHAT = "A job link is a version of your portfolio for one job: the exhbts that fit it, and a line to the employer.";
+const WHAT = "A job link is a version of your exhbt for one job: the projects that fit it, and a line to the employer.";
 
 /**
  * The editor's Job links menu: what a job link is, then each link (its name, its address, Live or Off,
@@ -175,7 +175,7 @@ function CompactJobLinks({
       )}
       {!hasLive ? (
         <p role="status" className="pe-joblinks-note">
-          Publish an exhbt first: a job link shows your live exhbts.
+          Publish a project first: a job link shows your live projects.
         </p>
       ) : room.ok ? (
         <div className="pe-joblinks-foot">

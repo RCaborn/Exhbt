@@ -63,13 +63,14 @@ export default function HowToRead() {
           <div className="max-w-2xl">
             <h1 className="display sm:whitespace-nowrap">How to read an exhbt</h1>
             <p className="mt-4 text-lg text-graphite">
-              For hiring managers and careers staff. An exhbt is one project from a graduate&rsquo;s portfolio.
-              Exhbts come in a few layouts built from the same kinds of parts, and each is short ({LIMITS.totalWords} words
+              For hiring managers and careers staff. An exhbt is a graduate&rsquo;s online portfolio, a page of their
+              projects at their own address. Projects come in a few layouts built from the same kinds of parts, and
+              each is short ({LIMITS.totalWords} words
               at most),
               so once you know the parts you can read any of them quickly. Free, and you never need an account.
             </p>
             <p className="mt-3 text-graphite">
-              The example below shows what an exhbt looks like. Alex McNeil is real, but the project, its numbers and its
+              The example below is one project from an exhbt. Alex McNeil is real, but the project, its numbers and its
               checks are made up, so there&rsquo;s no file to open.
             </p>
           </div>
@@ -107,18 +108,18 @@ function Guide() {
           </dl>
 
           <section aria-labelledby="not" className="mt-12">
-            <h2 id="not">What an exhbt does not tell you</h2>
+            <h2 id="not">What the checks don&rsquo;t tell you</h2>
             <p className="mt-3">
-              The checks confirm that the author stands behind it and, where Source attached shows, that they attached
-              the work. They do not grade the work or verify results with a third party such as a supervisor. Treat an
-              exhbt as evidence to look at and ask about, not as a reference.
+              The checks confirm that the author stands behind the project and, where Source attached shows, that they attached
+              the work. They do not grade the work or verify results with a third party such as a supervisor. Treat a
+              project as evidence to look at and ask about, not as a reference.
             </p>
             <p className="mt-3">Exhbt does not check who the author is. The name is the one they gave us.</p>
             <p className="mt-3">
               The words may have started as a draft our AI wrote from the author&rsquo;s files; the author can change
               every word, and confirms it before it goes live.
               {JOB_LINKS_LIVE &&
-                " On a job link, the line under each exhbt saying why it fits is written by Exhbt, usually by our AI, not by the candidate. They can take an exhbt off the link but can’t reword that line."}
+                " On a job link, the line under each project saying why it fits is written by Exhbt, usually by our AI, not by the candidate. They can take a project off the link but can’t reword that line."}
             </p>
           </section>
         </div>

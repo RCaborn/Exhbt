@@ -17,7 +17,7 @@ export function MadeWith({ startHref = "/start", pageUrl }: { startHref?: string
       className="mt-14 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-[color:var(--pf-line,var(--color-line))] pt-6 text-sm text-[color:var(--pf-soft,var(--color-graphite))] print:hidden"
     >
       <span className="inline-flex items-center gap-2">
-        Portfolio made with <Logo size="sm" className="text-[color:var(--pf-ink,var(--color-ink))]" />
+        Made with <Logo size="sm" className="text-[color:var(--pf-ink,var(--color-ink))]" />
       </span>
       <span aria-hidden className="hidden text-[color:var(--pf-faint,var(--color-field))] sm:inline">·</span>
       <Link href={startHref} className="link inline-flex items-center gap-1 font-semibold text-[color:var(--pf-ink,var(--color-ink))]">

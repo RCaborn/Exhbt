@@ -700,7 +700,7 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
     if (!ok) out.push({ path, message });
   };
   const parsed = ExhbtDocSchema.safeParse(d);
-  if (!parsed.success) return [{ path: "", message: "This exhbt couldn't be read. Reload and try again." }];
+  if (!parsed.success) return [{ path: "", message: "This project couldn't be read. Reload and try again." }];
   const doc = parsed.data;
   // The layout sets the caps and which kinds are checked: a kind it doesn't draw is kept but not checked (decision 0024).
   const F = formatOf(doc);
@@ -783,7 +783,7 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
 
   if (doc.evidence?.kind === "link") need(safeHref(doc.evidence.href) !== null, "evidence", "Use a full https:// link to the work.");
 
-  need(wordCount(doc) <= L.totalWords, "", `Keep the whole exhbt to ${L.totalWords} words (it's ${wordCount(doc)}).`);
+  need(wordCount(doc) <= L.totalWords, "", `Keep the whole write-up to ${L.totalWords} words (it's ${wordCount(doc)}).`);
   return out;
 }
 

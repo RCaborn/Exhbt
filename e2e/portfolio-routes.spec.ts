@@ -52,7 +52,7 @@ test.describe("the exhbts list", () => {
   test("steps: the list as it is; page: a 307 to /portfolio with the query kept", async ({ page }) => {
     await kind(page, "steps");
     await signInAs(page, unique("lst"), "premium", "/exhbts");
-    await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
     expect((await lands(page, "/exhbts?full=1")).status).toBe(200);
 
     await kind(page, "page");
@@ -91,8 +91,8 @@ test.describe("Add an exhbt", () => {
       expect(await lands(page, `/exhbts/new?into=${into}`)).toEqual({ status: 307, to: `/login/new?next=${encodeURIComponent(`/exhbts/new?into=${into}`)}` });
 
       await signInAs(page, unique(`ad${k[0]}`), "premium", "/exhbts/new");
-      await expect(page.getByRole("heading", { level: 1, name: "Add an exhbt to your portfolio", exact: true })).toBeVisible();
-      const back = page.locator("#main").getByRole("link", { name: at ? "Your portfolio" : "Your exhbts", exact: true });
+      await expect(page.getByRole("heading", { level: 1, name: "Add a project to your exhbt", exact: true })).toBeVisible();
+      const back = page.locator("#main").getByRole("link", { name: at ? "Your exhbt" : "Your projects", exact: true });
       await expect(back).toHaveAttribute("href", at ? "/portfolio" : "/exhbts");
     });
   }
@@ -102,15 +102,15 @@ test.describe("the exhbt editor's way back", () => {
   test("steps: Your exhbts, to the list", async ({ page }) => {
     await kind(page, "steps");
     await openDoc(page, freshName("bks"), complete(), { plan: "premium" });
-    await expect(bar(page).getByRole("link", { name: "Your exhbts" })).toHaveAttribute("href", "/exhbts");
+    await expect(bar(page).getByRole("link", { name: "Your projects" })).toHaveAttribute("href", "/exhbts");
   });
 
   test("page: Your portfolio, to the tile, and it waits for the last change to be saved", async ({ page }) => {
     await kind(page, "page");
     const { id } = await openDoc(page, freshName("bkp"), complete(), { plan: "premium" });
-    const back = bar(page).getByRole("link", { name: "Your portfolio" });
+    const back = bar(page).getByRole("link", { name: "Your exhbt" });
     await expect(back).toHaveAttribute("href", `/portfolio?at=${id}`);
-    await expect(bar(page).getByRole("link", { name: "Your exhbts" })).toHaveCount(0);
+    await expect(bar(page).getByRole("link", { name: "Your projects" })).toHaveCount(0);
     // A title typed, then back at once: the portfolio is opened only once the title has been saved. Each save
     // is held for a second and a half here, so leaving before it lands would show.
     const title = `Open banking, rewritten ${Date.now().toString(36)}`;
@@ -136,9 +136,9 @@ test.describe("what follows a publish", () => {
     await openPublish(page);
     await sheet(page).getByLabel("This is my work, and the numbers are true").check();
     await sheet(page).getByRole("button", { name: "Publish", exact: true }).click();
-    await expect(sheet(page).getByText("It's live on your portfolio.")).toBeVisible();
-    await expect(sheet(page).locator('[data-finish="live"]').getByRole("link", { name: "Add your next exhbt" })).toHaveAttribute("href", "/exhbts/new");
-    await expect(sheet(page).getByRole("link", { name: "Back to your exhbts" })).toHaveCount(0);
+    await expect(sheet(page).getByText("It's live on your exhbt.")).toBeVisible();
+    await expect(sheet(page).locator('[data-finish="live"]').getByRole("link", { name: "Add your next project" })).toHaveAttribute("href", "/exhbts/new");
+    await expect(sheet(page).getByRole("link", { name: "Back to your projects" })).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/exhbts/${id}/edit$`));
   });
 
@@ -162,10 +162,10 @@ test.describe("what follows a publish", () => {
     await openPublish(page);
     await sheet(page).getByLabel("This is my work, and the numbers are true").check();
     await sheet(page).getByRole("button", { name: "Publish changes", exact: true }).click();
-    await expect(sheet(page).getByText("Your changes are live on your portfolio.")).toBeVisible();
+    await expect(sheet(page).getByText("Your changes are live on your exhbt.")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/exhbts/${id}/edit$`));
-    await expect(sheet(page).getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", `/portfolio?at=${id}`);
-    await expect(sheet(page).getByRole("link", { name: "Back to your exhbts" })).toHaveCount(0);
+    await expect(sheet(page).getByRole("link", { name: "Edit your exhbt" })).toHaveAttribute("href", `/portfolio?at=${id}`);
+    await expect(sheet(page).getByRole("link", { name: "Back to your projects" })).toHaveCount(0);
   });
 
   for (const k of KINDS) {
@@ -177,14 +177,14 @@ test.describe("what follows a publish", () => {
       await expect(s.getByRole("button", { name: /^Publish/ })).toHaveCount(0);
       if (k === "page") {
         // The finish's Free version, in place: saved as a draft only they can see, and the upgrade once.
-        await expect(s.locator('[data-finish="free"]').getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeVisible();
+        await expect(s.locator('[data-finish="free"]').getByRole("heading", { level: 2, name: "Saved to your exhbt" })).toBeVisible();
         await expect(s.getByText("Only you can see it.", { exact: true })).toBeVisible();
         await expect(s.getByRole("link", { name: /^Upgrade to Premium/ })).toHaveAttribute("href", "/account/billing");
-        await expect(s.getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", `/portfolio?at=${id}`);
-        await expect(s.getByText("This exhbt is a preview only: nobody else can see it.")).toHaveCount(0);
+        await expect(s.getByRole("link", { name: "Back to your exhbt" })).toHaveAttribute("href", `/portfolio?at=${id}`);
+        await expect(s.getByText("This project is a preview only: nobody else can see it.")).toHaveCount(0);
       } else {
-        await expect(s.getByText("This exhbt is a preview only: nobody else can see it.")).toBeVisible();
-        await expect(s.getByRole("link", { name: "Back to your portfolio" })).toHaveCount(0);
+        await expect(s.getByText("This project is a preview only: nobody else can see it.")).toBeVisible();
+        await expect(s.getByRole("link", { name: "Back to your exhbt" })).toHaveCount(0);
       }
     });
   }
@@ -193,7 +193,7 @@ test.describe("what follows a publish", () => {
 test.describe("redirects and back links", () => {
   for (const k of KINDS) {
     test(`${k}: the old addresses, the team page, the account and billing pages`, async ({ page }) => {
-      test.slow(); // eight pages, each compiled on its first visit in the dev server
+      test.slow(); // many pages, each compiled on its first visit in the dev server
       await kind(page, k);
       const user = unique(`rd${k[0]}`);
       await signInAs(page, user, "premium", "/account");
@@ -205,16 +205,16 @@ test.describe("redirects and back links", () => {
       // The account page's links.
       await page.goto("/account");
       const nav = page.getByRole("navigation", { name: "Account settings" });
-      await expect(nav.getByRole("link")).toHaveText(at ? ["Your portfolio", "Billing"] : ["Your Exhbt", "Projects", "Roadmaps", "Billing"]);
-      if (at) await expect(nav.getByRole("link", { name: "Your portfolio" })).toHaveAttribute("href", "/portfolio");
+      await expect(nav.getByRole("link")).toHaveText(at ? ["Your exhbt", "Billing"] : ["Your exhbt", "Projects", "Roadmaps", "Billing"]);
+      if (at) await expect(nav.getByRole("link", { name: "Your exhbt" })).toHaveAttribute("href", "/portfolio");
 
       // Billing, after a payment.
       await page.goto("/account/billing?status=success");
       await expect(page.getByRole("status").filter({ hasText: "You're on Premium. Next: choose your address, then publish." })).toBeVisible();
-      await expect(page.getByRole("link", { name: "Back to your portfolio" })).toHaveCount(at ? 1 : 0);
-      if (at) await expect(page.getByRole("link", { name: "Back to your portfolio" })).toHaveAttribute("href", "/portfolio");
+      await expect(page.getByRole("link", { name: "Back to your exhbt" })).toHaveCount(at ? 1 : 0);
+      if (at) await expect(page.getByRole("link", { name: "Back to your exhbt" })).toHaveAttribute("href", "/portfolio");
       await page.goto("/account/billing");
-      await expect(page.getByRole("link", { name: "Back to your portfolio" })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Back to your exhbt" })).toHaveCount(0);
 
       // The new job link page: its way back, and with nothing live, the link that says where to publish.
       await page.goto("/job-links/new");
@@ -225,9 +225,27 @@ test.describe("redirects and back links", () => {
       await page.goto(`/exhbts/${id}/team`);
       await expect(page.getByRole("heading", { level: 1, name: "Teammates" })).toBeVisible();
       if (at) {
-        await expect(page.getByRole("link", { name: "Back to the exhbt" })).toHaveAttribute("href", `/exhbts/${id}/edit`);
+        await expect(page.getByRole("link", { name: "Back to the project" })).toHaveAttribute("href", `/exhbts/${id}/edit`);
       } else {
-        await expect(page.getByRole("main").getByRole("link", { name: "Your exhbts" })).toHaveAttribute("href", "/exhbts");
+        await expect(page.getByRole("main").getByRole("link", { name: "Your projects" })).toHaveAttribute("href", "/exhbts");
+      }
+
+      // The classic editor's way back, and that of the page shown when the editor's own page fails on the server.
+      for (const q of ["editor=classic", "crash=server"]) {
+        await page.goto(`/exhbts/${id}/edit?${q}`);
+        const back = page.locator("#main").getByRole("link", { name: at ? "Your exhbt" : "Your projects", exact: true });
+        await expect(back, q).toHaveAttribute("href", at ? "/portfolio" : "/exhbts");
+        await expect(page.locator("#main").getByRole("link", { name: at ? "Your projects" : "Your exhbt", exact: true }), q).toHaveCount(0);
+      }
+
+      // A person's own address before anything is live: one button at page, where both would open the same editor.
+      const early = unique(`ea${k[0]}`);
+      await signInAs(page, early, "premium", "/account");
+      await page.goto(`/p/${early}`);
+      const note = page.getByTestId("owner-preview");
+      await expect(note.getByRole("link")).toHaveText(at ? ["Edit your exhbt"] : ["Go to your projects", "Build your exhbt"]);
+      for (const link of await note.getByRole("link").all()) {
+        await expect(link).toHaveAttribute("href", (await link.innerText()) === "Go to your projects" ? "/exhbts" : "/portfolio");
       }
     });
   }
@@ -248,7 +266,7 @@ test.describe("redirects and back links", () => {
           "not essential. You will explain what you find to managers who are not analysts, so clear writing matters. The role " +
           "suits someone who checks their numbers and likes turning messy data into a plain answer. Training is provided.",
       );
-    await page.getByRole("button", { name: "Pick my exhbts" }).click();
+    await page.getByRole("button", { name: "Pick my projects" }).click();
     await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("link", { name: "Job links", exact: true })).toHaveAttribute("href", "/portfolio?open=job-links");
   });
@@ -287,7 +305,7 @@ test.describe("team invites", () => {
     await expect(page.getByRole("link", { name: "See your team projects" })).toHaveAttribute("href", "/portfolio?open=team");
     await kind(page, "steps");
     await page.goto(link);
-    await expect(page.getByRole("link", { name: "Go to your exhbts" })).toHaveAttribute("href", "/exhbts#team-projects");
+    await expect(page.getByRole("link", { name: "Go to your projects" })).toHaveAttribute("href", "/exhbts#team-projects");
   });
 });
 
@@ -300,18 +318,19 @@ test.describe("roadmap ideas", () => {
     await waitForResult(page);
     const roadmap = new URL(page.url()).pathname;
     await unlockProjects(page, { email });
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(`${roadmap}?view=projects`)}`);
-    await expect(page.getByRole("button", { name: /^Add as an exhbt/ }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Add to your portfolio as an exhbt/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Add as a project/ }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Add as a project to your exhbt/ })).toHaveCount(0);
     // Room for two.
     await page.goto(`/dev/plan?plan=premium&next=${encodeURIComponent(`${roadmap}?view=projects`)}`);
 
     await kind(page, "page");
     await page.goto(`${roadmap}?view=projects`);
-    const add = page.getByRole("button", { name: /^Add to your portfolio as an exhbt/ });
-    await expect(add.first()).toHaveText("Add as an exhbt");
-    await expect(page.getByRole("button", { name: /^Add as an exhbt/ })).toHaveCount(0);
+    const add = page.getByRole("button", { name: /^Add as a project to your exhbt/ });
+    await expect(add.first()).toHaveText("Add as a project");
+    // The steps' name for it, "Add as a project: <the idea>", is on none of them.
+    await expect(page.getByRole("button", { name: /^Add as a project:/ })).toHaveCount(0);
     await add.first().click();
     await page.waitForURL(/\/portfolio\?at=[0-9a-f-]{36}$/, { waitUntil: "commit" });
 

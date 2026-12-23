@@ -42,7 +42,7 @@ export async function pickedUp(page: Page, words: string) {
  * If the page ever puts an element between #main and the root, the wait times out: mend the selector, do not widen it.
  */
 export async function waitForStepBuilder(page: Page) {
-  await expect(page.locator("#main > [data-ready=true]").filter({ has: page.getByRole("heading", { level: 1, name: "Build your portfolio" }) })).toBeAttached();
+  await expect(page.locator("#main > [data-ready=true]").filter({ has: page.getByRole("heading", { level: 1, name: "Build your exhbt" }) })).toBeAttached();
 }
 
 /** A CV whose top has the details the project-ideas gate can prefill. */
@@ -78,7 +78,7 @@ export async function unlockProjects(page: Page, opts: { email: string; name?: s
   if (opts.linkedin) await page.getByLabel(/LinkedIn/).fill(opts.linkedin);
   if (opts.optIn) await page.getByLabel("Email me about new features.").check();
   await opts.beforeSubmit?.();
-  await page.getByRole("button", { name: "Show my projects" }).click();
+  await page.getByRole("button", { name: "Show my ideas" }).click();
 }
 
 /** Waits for generation to finish and the overview to show. */

@@ -50,15 +50,15 @@ export const MARKETING_PAGES: Record<MarketingKey, MarketingPage> = {
     path: "/",
     title: HOME_TITLE,
     description:
-      "Get a free skills-gap roadmap for the job you want, then turn your projects into exhbts: short, checked write-ups on a website at your address.",
-    card: { headline: "Your own website, built from your projects", sub: "A free skills-gap roadmap, then checked exhbts for employers" },
+      "Get a free skills-gap roadmap for the job you want, then turn your projects into an exhbt, an online portfolio of short, checked write-ups at your address.",
+    card: { headline: "Your own website, built from your projects", sub: "A free skills-gap roadmap, then checked projects for employers" },
   },
   "what-is-an-exhbt": {
     path: "/what-is-an-exhbt",
     title: "What is an exhbt?",
     description:
-      "An exhbt is one project on a single page: the method, the findings and the work behind them, so an employer can check it. A few make your portfolio.",
-    card: { headline: "What is an exhbt?", sub: "One project, one page, with the work behind it" },
+      "An exhbt is an online portfolio of your projects. Each gets a single page with the method, the findings and the work behind them, so an employer can check it.",
+    card: { headline: "What is an exhbt?", sub: "An online portfolio of checked projects" },
   },
   pricing: {
     path: "/pricing",
@@ -75,15 +75,15 @@ export const MARKETING_PAGES: Record<MarketingKey, MarketingPage> = {
   "how-to-read-an-exhbt": {
     path: "/how-to-read-an-exhbt",
     title: "How to read an exhbt",
-    description: "A short guide for hiring managers and careers staff: what each part of an exhbt shows and how to read it. Free, no account needed.",
+    description: "A short guide for hiring managers and careers staff: what an exhbt is, what each part of a project shows and how to read it. Free, no account needed.",
     card: { headline: "How to read an exhbt", sub: "A guide for hiring managers and careers staff" },
   },
   // The example portfolio, under a real name with made-up work (decision 0038): kept out of search, with /demo/<slug>.
   demo: {
     path: "/demo",
-    title: "Example portfolio",
-    description: "An example portfolio, to show what an employer sees. Alex McNeil and the physics degree are real; everything else is made up.",
-    card: { headline: "An example portfolio", sub: "What an employer sees. The projects and numbers are made up." },
+    title: "Example exhbt",
+    description: "An example online portfolio, to show what an employer sees. Alex McNeil and the physics degree are real; everything else is made up.",
+    card: { headline: "An example exhbt", sub: "What an employer sees. The projects and numbers are made up." },
     noindex: true,
   },
   "legal-privacy": {
@@ -123,9 +123,9 @@ export const marketingImage = (key: MarketingKey) => ({
 
 /** Pricing's description: prices only while the plans are on sale, otherwise the waitlist wording. */
 export function pricingDescription(sell: boolean, maxExtra: string): string {
-  if (!sell) return `Free includes the roadmap and an exhbt to try. ${PLAN_NAMES.premium} puts your exhbts online at your address, and ${PLAN_NAMES.max} ${maxExtra}. Employers never pay.`;
+  if (!sell) return `Free includes the roadmap and your first project. ${PLAN_NAMES.premium} puts your exhbt, your online portfolio, at your address, and ${PLAN_NAMES.max} ${maxExtra}. Employers never pay.`;
   const price = (p: "premium" | "max") => priceEach(p);
-  return `Free includes the roadmap and an exhbt to try. ${PLAN_NAMES.premium} is ${price("premium")} and puts your exhbts online at your address. ${PLAN_NAMES.max} is ${price("max")} and ${maxExtra}. Employers never pay.`;
+  return `Free includes the roadmap and your first project. ${PLAN_NAMES.premium} is ${price("premium")} and puts your exhbt, your online portfolio, at your address. ${PLAN_NAMES.max} is ${price("max")} and ${maxExtra}. Employers never pay.`;
 }
 
 /**

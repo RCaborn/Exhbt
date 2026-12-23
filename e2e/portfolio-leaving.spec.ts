@@ -183,7 +183,7 @@ type Back = { opened: boolean; shown?: unknown; offer?: string | null; couldNotF
  * 30 seconds, what the headline shows, and any offer of kept words; or whether the gate said it could not fetch the page.
  */
 async function backByTheHeader(page: Page): Promise<Back> {
-  await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+  await page.getByRole("link", { name: "Your exhbt", exact: true }).first().click();
   const opened = await page
     .locator(READY)
     .waitFor({ timeout: 30_000 })
@@ -440,7 +440,7 @@ test.describe("The bar's green Add an exhbt, on Free while payments aren't open 
     await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent("/portfolio")}`);
     await waitReady(page);
     await warm(page, ["/exhbts/new"]);
-    const add = page.getByRole("toolbar", { name: "Your portfolio" }).getByRole("link", { name: "Add an exhbt", exact: true });
+    const add = page.getByRole("toolbar", { name: "Your exhbt" }).getByRole("link", { name: "Add a project", exact: true });
     await expect(add).toBeVisible();
     const saves = watchSaves(page);
     const words = "Typed just before the bar's Add an exhbt";
@@ -747,7 +747,7 @@ test.describe("A save on its way when the person leaves", () => {
       await expect.poll(() => Boolean(slow.route), { timeout: 10_000 }).toBe(true);
       await ROADMAPS.follow(page);
       await page.waitForURL(/\/roadmap(\/new)?$/, { timeout: 60_000 });
-      await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+      await page.getByRole("link", { name: "Your exhbt", exact: true }).first().click();
       // Longer than the gate waits before it says it could not fetch the page (PortfolioGate.tsx, ten seconds).
       facts.openedWhileItWasOnItsWay = await page
         .locator(READY)
@@ -827,7 +827,7 @@ test.describe("A save on its way when the person leaves", () => {
 });
 
 test.describe("A link to this same page (the header's Your portfolio, on /portfolio): Next asks for the page afresh", () => {
-  const yourPortfolio = (page: Page) => page.getByRole("link", { name: "Your portfolio", exact: true }).first();
+  const yourPortfolio = (page: Page) => page.getByRole("link", { name: "Your exhbt", exact: true }).first();
 
   test("with a save on its way and newer words waiting: the newer words wait for the page, then go, and what is typed after is saved too", async ({ page }) => {
     await openEditor(page, fresh(FULL, "lv-same-page"));

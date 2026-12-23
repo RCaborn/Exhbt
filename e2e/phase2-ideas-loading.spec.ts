@@ -54,7 +54,7 @@ test.describe("Project ideas: loading and failure", () => {
     await roadmapWith(page, "[ideas-delay=9000]");
     await unlockProjects(page, { email: uniqueEmail("slow") });
 
-    await expect(page.getByRole("heading", { level: 1, name: "Projects to close your gaps" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" })).toBeVisible();
     await expect(pendingBox(page)).toBeVisible();
     await expect(pendingBox(page).getByText("Matching projects to your gaps")).toBeVisible();
     await expect(page.getByText(NOTHING)).toHaveCount(0);
@@ -174,7 +174,7 @@ test.describe("Project ideas: loading and failure", () => {
     await expect(region).toHaveText(SPOKEN);
     expect(await region.evaluate((el) => (el as unknown as { __kept?: boolean }).__kept)).toBe(true);
     // The button has gone with its box. The page's heading has the focus, and still has it once the ideas are here.
-    const heading = page.getByRole("heading", { level: 1, name: "Projects to close your gaps" });
+    const heading = page.getByRole("heading", { level: 1, name: "Ideas to close your gaps" });
     await expect(heading).toBeFocused();
     await expect(ideaList(page)).toHaveCount(3);
     await expect(heading).toBeFocused();

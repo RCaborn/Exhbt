@@ -134,7 +134,7 @@ test.describe("Sections: the model", () => {
     expect(hints(core([F]))).toEqual([]);
     // Neither findings nor a graph: a suggestion since decision 0032 (Rory, 26 Nov 2026: "optionality in filling in all
     // sections or not"). Until then it stopped publishing, at "sections".
-    const RESULTS = "sections: Add findings or a graph, so the exhbt shows what came of the work.";
+    const RESULTS = "sections: Add findings or a graph, so the project shows what came of the work.";
     expect(paths(core([quote(), next(), link()]))).toEqual([]);
     expect(hints(core([quote(), next(), link()]))).toEqual([RESULTS]);
     expect(paths(core([]))).toEqual([]);
@@ -487,7 +487,7 @@ test.describe("Sections in the editor", () => {
     await publishSheet(page).getByLabel(SEL.publishConfirm).check();
     await publishSheet(page).getByRole("button", { name: "Publish", exact: true }).click();
     const fixes = await openThingsToFix(page);
-    await expect(fixes).toContainText(`Keep the whole exhbt to ${LIMITS.totalWords} words (it's ${total + QUOTE + 2}).`);
+    await expect(fixes).toContainText(`Keep the whole write-up to ${LIMITS.totalWords} words (it's ${total + QUOTE + 2}).`);
     // The only word limit is the page's: nothing is listed against the long context line, the findings or the quote.
     await expect(fixes).not.toContainText(/Keep (the context|each finding|the quote) to/);
     await expect(page.getByText(/^(It's live|Your changes are live)\b/)).toHaveCount(0);
@@ -516,7 +516,7 @@ test.describe("Sections in the editor", () => {
     expect(await listOrder(page)).toEqual([]);
     await expect(page.getByRole("list", { name: "Methodology" })).toBeVisible();
     for (let n = 4; n <= LIMITS.flow.max; n++) await fillBox(page, n, `Step ${n}`);
-    const NEED = "Add findings or a graph, so the exhbt shows what came of the work.";
+    const NEED = "Add findings or a graph, so the project shows what came of the work.";
     await page.getByRole("button", { name: "1 suggestion", exact: true }).click();
     await page.getByRole("region", { name: "Suggestions" }).getByText(NEED, { exact: true }).click();
     await expect(page.getByRole("button", { name: "Add a section", exact: true })).toBeFocused();

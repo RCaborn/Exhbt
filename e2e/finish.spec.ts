@@ -63,7 +63,7 @@ test.describe("a publish on a plan with an address", () => {
     await expect(finish).toHaveAccessibleName(liveLine(false, false));
     await expect(finish).toHaveClass(/astryx-dialog/);
     await expect(finish.locator("[data-finish-form]")).toHaveAttribute("data-finish-form", "dialog");
-    await expect(finish.getByRole("heading", { level: 2, name: "It's live on your portfolio." })).toBeVisible();
+    await expect(finish.getByRole("heading", { level: 2, name: "It's live on your exhbt." })).toBeVisible();
 
     const checks = finish.getByRole("list", { name: "Can you trust it?" }).getByRole("listitem");
     await expect(checks).toHaveText(["Confirmed by Amara", "Source attached", "Checked by exhbt"]);
@@ -95,7 +95,7 @@ test.describe("a publish on a plan with an address", () => {
   test("a quiet link to the portfolio under the address: a link, not a button", async ({ page }) => {
     const { finish } = await show(page, "live");
     const line = finish.locator("[data-finish-portfolio]");
-    await expect(line).toHaveText(`It's on your portfolio: ${portfolioHost("amara")}`);
+    await expect(line).toHaveText(`Your exhbt: ${portfolioHost("amara")}`);
     const link = line.getByRole("link", { name: portfolioHost("amara"), exact: true });
     await expect(link).toHaveAttribute("href", `https://${portfolioHost("amara")}`);
     // Not a second button: Copy link stays the only primary, and the link is not drawn as an Astryx button.
@@ -150,7 +150,7 @@ test.describe("a publish on a plan with an address", () => {
 
   test("one next step: Add your next exhbt", async ({ page }) => {
     const { finish } = await show(page, "live");
-    const next = finish.getByRole("link", { name: "Add your next exhbt" });
+    const next = finish.getByRole("link", { name: "Add your next project" });
     await expect(next).toHaveAttribute("href", "/exhbts/new");
     await expect(next).toHaveAttribute("data-variant", "secondary");
   });
@@ -179,9 +179,9 @@ test.describe("a publish on a plan with an address", () => {
   test("an exhbt off the portfolio, with no file: the line says its link, two ticks, and a long name stays inside", async ({ page }) => {
     const { finish } = await show(page, "link");
     await expect(finish).toHaveAccessibleName(liveLine(false, true));
-    expect(await everyWord(page)).not.toMatch(/on your portfolio/i);
+    expect(await everyWord(page)).not.toMatch(/on your exhbt/i);
     // The portfolio is still a click away, without saying the exhbt is listed on it.
-    await expect(finish.locator("[data-finish-portfolio]")).toHaveText(`Your portfolio: ${portfolioHost(LONG)}`);
+    await expect(finish.locator("[data-finish-portfolio]")).toHaveText(`Your exhbt: ${portfolioHost(LONG)}`);
     await expect(finish.locator("[data-finish-portfolio]").getByRole("link")).toHaveAttribute("href", `https://${portfolioHost(LONG)}`);
     await expect(finish.getByRole("list", { name: "Can you trust it?" }).getByRole("listitem")).toHaveText(["Confirmed by Amara", "Checked by exhbt"]);
     await expect(finish.locator("[data-finish-address]")).toContainText(portfolioHost(LONG));
@@ -255,7 +255,7 @@ test.describe("on a short window", () => {
 
       // The link as it looks once pasted (its picture is taller than this window; its words are below it), and the one next step, are further down.
       await wheelInto(page, finish.locator("[data-finish-preview] figcaption"));
-      await wheelInto(page, finish.getByRole("link", { name: "Add your next exhbt" }));
+      await wheelInto(page, finish.getByRole("link", { name: "Add your next project" }));
 
       // Close is back at the top, and closes it.
       const close = finish.getByRole("button", { name: "Close" });
@@ -269,7 +269,7 @@ test.describe("on a short window", () => {
   test("two columns on a short window: the panel scrolls to its foot, and Close stays at the top right in view", async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 420 });
     const { finish, opener } = await show(page, "live");
-    await wheelInto(page, finish.getByRole("link", { name: "Add your next exhbt" }));
+    await wheelInto(page, finish.getByRole("link", { name: "Add your next project" }));
     // Both halves end together, so the foot of the ink half, with Copy link, is in view too.
     await expect(finish.getByRole("button", { name: "Copy link" })).toBeInViewport();
     // Not scrolled back: Close is where it was, over the white half.
@@ -287,10 +287,10 @@ test.describe("on a short window", () => {
 test.describe("on Free", () => {
   test("it says only you can see it, and never says live", async ({ page }) => {
     const { finish } = await show(page, "free");
-    await expect(finish).toHaveAccessibleName("Saved to your portfolio");
-    await expect(finish.getByRole("heading", { level: 2, name: "Saved to your portfolio" })).toBeFocused();
+    await expect(finish).toHaveAccessibleName("Saved to your exhbt");
+    await expect(finish.getByRole("heading", { level: 2, name: "Saved to your exhbt" })).toBeFocused();
     await expect(finish.getByText("Only you can see it.", { exact: true })).toBeVisible();
-    await expect(finish.locator("[data-finish-said]")).toHaveText("Saved to your portfolio as a draft. Only you can see it.");
+    await expect(finish.locator("[data-finish-said]")).toHaveText("Saved to your exhbt as a draft. Only you can see it.");
     expect(await everyWord(page)).not.toMatch(/\blive\b/i);
     // Nothing that belongs to an exhbt that is out: no ticks, no link preview, no Copy link.
     await expect(finish.locator("[data-tick]")).toHaveCount(0);
@@ -306,9 +306,9 @@ test.describe("on Free", () => {
     await expect(primaries(page)).toHaveAccessibleName(upgrade);
     await expect(primaries(page)).toHaveAttribute("href", "/account/billing");
     await expect(finish.getByRole("link", { name: /upgrade|pricing|plans/i })).toHaveCount(1);
-    const back = finish.getByRole("link", { name: "Back to your portfolio" });
+    const back = finish.getByRole("link", { name: "Back to your exhbt" });
     await expect(back).toHaveAttribute("data-variant", "secondary");
-    await expect(finish.getByText(`${PLAN_NAMES.premium} puts it online at your address, like ${portfolioHost("yourname")}`)).toBeVisible();
+    await expect(finish.getByText(`${PLAN_NAMES.premium} puts it online at your address, like ${portfolioHost("name")}`)).toBeVisible();
   });
 
   test("Escape closes it and focus goes back", async ({ page }) => {
@@ -350,7 +350,7 @@ test.describe("on a phone", () => {
     await finish.getByRole("button", { name: "Copy link" }).click();
     await expect(finish.getByRole("button", { name: "Link copied" })).toBeVisible();
     // The next step is in the sheet, a scroll away.
-    const next = finish.getByRole("link", { name: "Add your next exhbt" });
+    const next = finish.getByRole("link", { name: "Add your next project" });
     await next.scrollIntoViewIfNeeded();
     await expect(next).toBeInViewport();
     await finish.getByRole("button", { name: "Close" }).click();
@@ -425,9 +425,9 @@ test.describe("in the exhbt editor", () => {
     await finish.getByRole("button", { name: "Copy link" }).click();
     await expect(finish.getByRole("button", { name: "Link copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(href, page.url()).href);
-    await expect(finish.getByRole("link", { name: "Add your next exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    await expect(finish.getByRole("link", { name: "Add your next project" })).toHaveAttribute("href", "/exhbts/new");
     // The way to the portfolio is the base "See your portfolio" uses: /p/<name> in development, name.exhbt.co.uk live.
-    await expect(finish.locator("[data-finish-portfolio]")).toHaveText(`It's on your portfolio: ${portfolioAddress(`/p/${user}`)}`);
+    await expect(finish.locator("[data-finish-portfolio]")).toHaveText(`Your exhbt: ${portfolioAddress(`/p/${user}`)}`);
     await expect(finish.locator("[data-finish-portfolio]").getByRole("link")).toHaveAttribute("href", `/p/${user}`);
     // The finish sits over the page: the sheet it is drawn in is not shown under it.
     await expect(sheet(page).locator(".xe-sheet-head")).toBeHidden();

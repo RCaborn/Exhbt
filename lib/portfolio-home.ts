@@ -80,7 +80,7 @@ export function homeProject(id: string, doc: ExhbtDoc, href: string | null, imag
   const figure = keyFigureOf(doc);
   return {
     id,
-    title: doc.title.trim() || "Untitled exhbt",
+    title: doc.title.trim() || "Untitled project",
     summary: summaryOf(doc),
     href,
     figure,

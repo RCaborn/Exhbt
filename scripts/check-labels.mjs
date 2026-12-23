@@ -14,28 +14,26 @@ import { isLab, read, walk } from "./lib-walk.mjs";
 
 /** Retired phrase, the word to use, and (where it needs one) how a hit counts as a label and not as running text. */
 const RETIRED = [
-  { re: /build your exhbt/i, use: '"Add an exhbt" ("Start your portfolio" on the hero, in job 6a)' },
-  { re: /draft an exhbt/i, use: '"Add an exhbt" to start one, or "Draft it from your files" for the upload step' },
-  { re: /make an exhbt/i, use: '"Add an exhbt"' },
-  { re: /start an exhbt/i, use: '"Add an exhbt"' },
+  // The names changed on 22 Dec 2026: a person's whole page is their exhbt, and each piece of work on it is a project.
+  // "Build your exhbt" is now the step builder's heading, so it left this list, and the two old names joined it.
+  { re: /add an exhbt/i, use: '"Add a project"' },
+  { re: /your portfolio/i, use: '"your exhbt" ("portfolio" stays only as a describing word, as in "an online portfolio")' },
+  { re: /draft an exhbt/i, use: '"Add a project" to start one, or "Draft it from your files" for the upload step' },
+  { re: /make an exhbt/i, use: '"Add a project"' },
+  { re: /start an exhbt/i, use: '"Add a project"' },
   // "new exhbt" is running text in many comments and sentences; only the label, the whole string, is retired.
-  { re: /(["'`>])new exhbt\1?(?=["'`<])/i, use: '"Add an exhbt"' },
-  { re: /upload your project/i, use: '"Add an exhbt"' },
-  { re: /start from scratch/i, use: '"Write it myself" (the chooser) or "Add an exhbt"' },
-  { re: /your own link/i, use: '"its link" for one exhbt, "your address" for name.exhbt.co.uk' },
+  { re: /(["'`>])new exhbt\1?(?=["'`<])/i, use: '"Add a project"' },
+  { re: /upload your project/i, use: '"Add a project"' },
+  { re: /start from scratch/i, use: '"Write it myself" (the chooser) or "Add a project"' },
+  { re: /your own link/i, use: '"its link" for one project, "your address" for name.exhbt.co.uk' },
   { re: /your own address/i, use: '"your address"' },
-  { re: /portfolio site/i, use: '"your portfolio"' },
-  { re: /make it count/i, use: '"Add an exhbt" (the roadmap\'s last view says "Already finished a project?")' },
+  { re: /portfolio site/i, use: '"your exhbt"' },
+  { re: /make it count/i, use: '"Add a project" (the roadmap\'s last view says "Already finished a project?")' },
 ];
 
 /** file, phrase (lower case, must be in the hit's line), reason, the job that removes it. */
 const ALLOW = [
-  { file: "app/(marketing)/page.tsx", phrase: "build your exhbt", why: "Home's hero button, which stays until the portfolio is on for everyone (question 5)", job: "the portfolio switch" },
-  { file: "components/site/SiteFooter.tsx", phrase: "your own portfolio site", why: "the footer's line, in 2a's milestone 2", job: "2a" },
-  { file: "app/layout.tsx", phrase: "your own portfolio site", why: "frozen: the site's description. Use \"your own portfolio at name.exhbt.co.uk\"", job: "main session" },
-  { file: "lib/plan-rules.ts", phrase: "your own link", why: "protected (check:protected): the refusal shown when a publish is refused. Use \"Publishing to your address comes with ...\"", job: "main session" },
   { file: "lib/team.ts", phrase: "your own address", why: "means an email address, not a label", job: "none" },
-  { file: "app/(marketing)/page.tsx", phrase: "as it looks on a portfolio site", why: "the screen-reader caption on Home's example exhbt picture, in the words approved for decision 0038, which ship exactly; it describes the example's page, so \"your portfolio\" can't stand in. To drop the entry, say \"on a portfolio\", as the approved caption on the chooser does", job: "the founder's call" },
 ];
 
 const isComment = (line) => /^\s*(\/\/|\/\*|\*|\{\/\*)/.test(line);

@@ -41,14 +41,14 @@ test.describe("review and publish", () => {
     const s = sheet(page, "publish");
     await expect(s.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
     // Before publishing it says where the exhbt goes: on the portfolio, with a link of its own (development serves a portfolio at /p/<username>).
-    await expect(s.getByTestId("where-it-goes")).toHaveText(`Publishing puts this exhbt on your portfolio at /p/${user}, with its own link to send with applications. Anyone can read it there, and search engines can list it unless you hide your portfolio from them.`);
+    await expect(s.getByTestId("where-it-goes")).toHaveText(`Publishing puts this project on your exhbt at /p/${user}, with its own link to send with applications. Anyone can read it there, and search engines can list it unless you hide your exhbt from them.`);
     await expect(s.getByTestId("where-it-goes").getByRole("link")).toHaveAttribute("href", `/p/${user}`);
     await s.getByLabel("This is my work, and the numbers are true").check();
     await s.getByRole("button", { name: "Publish", exact: true }).click();
     // A first publish ends on the finish (components/finish): its first line, the address, View it, Copy link and the one next step.
     const done = s.locator('[data-finish="live"]');
-    await expect(done.getByRole("heading", { level: 2, name: "It's live on your portfolio." })).toBeFocused();
-    await expect(s.getByText("It's live on your portfolio.")).toBeVisible();
+    await expect(done.getByRole("heading", { level: 2, name: "It's live on your exhbt." })).toBeFocused();
+    await expect(s.getByText("It's live on your exhbt.")).toBeVisible();
     await expect(done.locator("[data-finish-address]")).toContainText(portfolioHost(user));
     await expect(s.getByTestId("where-it-goes")).toHaveCount(0);
     expect((await page.request.get(`/p/${user}`)).status()).toBe(200);
@@ -61,7 +61,7 @@ test.describe("review and publish", () => {
     await expect(done.locator("[data-finish-preview]").getByRole("img")).toHaveAttribute("src", new RegExp(`^${href}/preview\\.png\\?v=\\d{13}$`));
     await expect(done.locator("[data-finish-preview]")).toContainText(`${openBankingDoc.title} · `);
     await expect(done.locator("[data-finish-preview]")).toContainText(portfolioHost(user));
-    await expect(s.getByRole("link", { name: "Add your next exhbt" })).toHaveAttribute("href", "/exhbts/new");
+    await expect(s.getByRole("link", { name: "Add your next project" })).toHaveAttribute("href", "/exhbts/new");
     const live = await page.request.get(href);
     expect(live.status()).toBe(200);
 
@@ -81,7 +81,7 @@ test.describe("review and publish", () => {
     await expect(s.getByText(/^Live at /)).toBeVisible();
     await s.getByRole("button", { name: "Publish changes" }).click();
     // Publishing changes to a live exhbt stays in the sheet: no finish.
-    await expect(s.getByText("Your changes are live on your portfolio.")).toBeVisible();
+    await expect(s.getByText("Your changes are live on your exhbt.")).toBeVisible();
     await expect(done).toHaveCount(0);
     const stored = await readStored(page, id);
     expect(stored.published?.title).toContain("Updated.");
@@ -116,14 +116,14 @@ test.describe("review and publish", () => {
     await expect(list).toBeHidden();
     await s.getByLabel("This is my work, and the numbers are true").check();
     await s.getByRole("button", { name: "Publish", exact: true }).click();
-    await expect(s.getByText("It's live on your portfolio.")).toBeVisible();
+    await expect(s.getByText("It's live on your exhbt.")).toBeVisible();
   });
 
   test("a Free plan sees the preview-only words and no Publish button", async ({ page }) => {
     await openDoc(page, freshName("free"), complete(), { plan: "free" });
     await openPublish(page);
     const s = sheet(page, "publish");
-    await expect(s.getByText("This exhbt is a preview only: nobody else can see it.")).toBeVisible();
+    await expect(s.getByText("This project is a preview only: nobody else can see it.")).toBeVisible();
     await expect(s.getByRole("button", { name: /^Publish/ })).toHaveCount(0);
   });
 
@@ -187,7 +187,7 @@ test.describe("card and link details", () => {
     await openUi(page, "card");
     const s = sheet(page, "card");
     const summary = s.getByLabel("One-sentence summary");
-    await expect(s.getByText("What you found, in one sentence. Shown on your portfolio's cards.")).toBeVisible();
+    await expect(s.getByText("What you found, in one sentence. Shown on this project's card on your exhbt.")).toBeVisible();
     await summary.fill("Waits fell by two thirds.");
     await expect(s.getByTestId("tile-summary")).toHaveText("Waits fell by two thirds.");
     await s.getByLabel("Headline number", { exact: true }).fill("-18%");
@@ -215,7 +215,7 @@ test.describe("card and link details", () => {
     await expect(s.getByRole("button", { name: "Show me" })).toHaveCount(0);
     await s.getByLabel("This is my work, and the numbers are true").check();
     await s.getByRole("button", { name: "Publish", exact: true }).click();
-    await expect(s.getByText("It's live on your portfolio.")).toBeVisible();
+    await expect(s.getByText("It's live on your exhbt.")).toBeVisible();
   });
 });
 
@@ -487,7 +487,7 @@ test("over the page, with no sheet open, the same question is a panel of glass t
   await field(page, "title").click();
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("exhbt:file-match", { detail: { matchId: "m", fileName: "poster.pdf", name: "" } })));
   const prompt = page.getByTestId("match-prompt");
-  await expect(prompt.getByRole("heading", { name: "This file is already on someone else's exhbt" })).toBeVisible();
+  await expect(prompt.getByRole("heading", { name: "This file is already on someone else's project" })).toBeVisible();
   expect(await glassOf(prompt)).toMatchObject({ blur: BLUR, ground: "rgba(255, 255, 255, 0.92)" });
   expect(await prompt.evaluate((el) => el.contains(document.activeElement))).toBe(false);
   await prompt.getByRole("button", { name: "Decide later" }).click();
@@ -512,7 +512,7 @@ test.describe("a file already on someone else's exhbt, attached in the work shee
     await expect(s).toBeVisible();
     await s.locator("input[aria-label='Choose a file']").setInputFiles({ name: "my-report.txt", mimeType: "text/plain", buffer: notes });
     const prompt = page.getByTestId("match-prompt");
-    await expect(prompt.getByRole("heading", { name: "This file is already on someone else's exhbt" })).toBeVisible();
+    await expect(prompt.getByRole("heading", { name: "This file is already on someone else's project" })).toBeVisible();
     // Above the sheet, with the focus in it, and a real press reaches it (no `intercepts pointer events`).
     await expect(prompt.getByRole("button", { name: "Ask to join" })).toBeFocused();
     expect(await prompt.evaluate((el) => el.matches(":modal"))).toBe(true);

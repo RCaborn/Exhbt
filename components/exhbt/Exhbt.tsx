@@ -30,7 +30,7 @@ export function Exhbt({ exhbt: e, example, headingLevel = "h2", className = "", 
   return (
     <article
       className={`@container rounded-[var(--radius-doc)] border border-line bg-surface text-[0.95rem] shadow-pack ${className}`}
-      aria-label={`Exhbt: ${e.title}`}
+      aria-label={`Project: ${e.title}`}
     >
       <header className="px-6 pt-5 pb-4 sm:px-8">
         {(position || example) && (

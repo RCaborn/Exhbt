@@ -36,7 +36,7 @@ export function arrangedOf(a: Pick<BuilderState["arrangement"], "order" | "hidde
     work: band ? shown.filter((id) => id !== band) : shown,
     known,
     hidden: known.filter((id) => a.hidden.includes(id)),
-    title: (id) => byId.get(id)?.title.trim() || "Untitled exhbt",
+    title: (id) => byId.get(id)?.title.trim() || "Untitled project",
     live: (id) => isPublic && Boolean(byId.get(id)?.live),
   };
 }

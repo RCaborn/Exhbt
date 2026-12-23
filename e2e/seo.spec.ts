@@ -128,7 +128,7 @@ test.describe("marketing pages", () => {
     expect(marketingSitemapPages().filter((p) => p.url.includes("/demo"))).toEqual([]);
     // The words Alex approved, in search results and on the link preview's card.
     expect(MARKETING_PAGES.demo.description).toBe(
-      "An example portfolio, to show what an employer sees. Alex McNeil and the physics degree are real; everything else is made up.",
+      "An example online portfolio, to show what an employer sees. Alex McNeil and the physics degree are real; everything else is made up.",
     );
     expect(MARKETING_PAGES.demo.card.sub).toBe("What an employer sees. The projects and numbers are made up.");
     for (const path of ["/demo", ...demoExhbts.map((e) => `/demo/${e.slug}`)]) {
@@ -280,7 +280,7 @@ test.describe("job links", () => {
     await page.getByLabel("Role title", { exact: true }).fill("Graduate Data Analyst");
     await page.getByLabel("Job description", { exact: true }).fill(DESCRIPTION);
     await page.getByRole("radio", { name: /^Clean/ }).check();
-    await page.getByRole("button", { name: "Pick my exhbts" }).click();
+    await page.getByRole("button", { name: "Pick my projects" }).click();
     await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
   }
 

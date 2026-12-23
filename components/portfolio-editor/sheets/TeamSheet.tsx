@@ -18,10 +18,10 @@ import { Sheet } from "../ui/Sheet";
 
 export const TEAM_WORDS = {
   title: "Team projects",
-  lead: "When you made a project with other people, each of you can have an exhbt of it. Requests to join yours, and the projects you are on, are here.",
+  lead: "When you made a project with other people, each of you can have your own version of it. Requests to join yours, and the projects you are on, are here.",
   emptyTitle: "No team projects yet",
-  empty: "When a teammate adds you to a project, or asks to join one of your exhbts, it shows here.",
-  notice: "Someone asked to join one of your exhbts",
+  empty: "When a teammate adds you to a project, or asks to join one of yours, it shows here.",
+  notice: "Someone asked to join one of your projects",
 };
 
 export function TeamSheet({ team }: { team: ReactNode }): ReactNode {

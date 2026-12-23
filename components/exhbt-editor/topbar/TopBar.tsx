@@ -39,7 +39,7 @@ export function TopBar(): ReactNode {
   // Portfolio first (decision 0031, "Continuity with the exhbt editor"): back to this exhbt's tile on the
   // portfolio, once the last change has landed, so the tile never shows an old title. Without the switch,
   // today's link to the exhbts list.
-  const back = env.portfolioFirst ? { href: `/portfolio?at=${encodeURIComponent(env.id)}`, text: "Your portfolio" } : { href: "/exhbts", text: "Your exhbts" };
+  const back = env.portfolioFirst ? { href: `/portfolio?at=${encodeURIComponent(env.id)}`, text: "Your exhbt" } : { href: "/exhbts", text: "Your projects" };
   const waitThenGo = (e: MouseEvent<HTMLAnchorElement>) => {
     // A new tab or window keeps the browser's own behaviour.
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -79,7 +79,7 @@ export function TopBar(): ReactNode {
         </Link>
         <div className="xe-title">
           <h1 id={HEADING_ID} tabIndex={-1} className="xe-title-h1">
-            Edit exhbt
+            Edit project
           </h1>
           <span className="chip xe-chip-state">{chip}</span>
         </div>

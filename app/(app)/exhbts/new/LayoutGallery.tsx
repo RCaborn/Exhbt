@@ -30,7 +30,7 @@ export function LayoutGallery({ offered, refused, canDraft }: { offered: readonl
   return (
     <AddFrame>
       <VStack gap={3} hAlign="start">
-        <Back href={ADD_EXHBT}>Add an exhbt</Back>
+        <Back href={ADD_EXHBT}>Add a project</Back>
         <Heading level={1}>Choose a layout</Heading>
         <Text as="p" type="large" weight="normal" color="secondary" className="max-w-3xl">
           You start on an empty page. Type straight onto it, and add pictures, graphs and links with the “+”.

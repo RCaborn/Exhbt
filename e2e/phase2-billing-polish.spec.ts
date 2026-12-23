@@ -70,7 +70,7 @@ test.describe("Upgrade at the point of need", () => {
     // "Review and publish" says why, in its sheet.
     await openPublishSheet(page);
     const prompt = page.getByTestId("upgrade-prompt");
-    await expect(prompt).toContainText(`Publishing to your own link comes with ${PLAN_NAMES.premium}.`);
+    await expect(prompt).toContainText(`Publishing to your address comes with ${PLAN_NAMES.premium}.`);
     const upgrade = prompt.getByRole("link", { name: `Upgrade to ${PLAN_NAMES.premium} (${priceEach("premium")})` });
     await expect(upgrade).toHaveAttribute("href", "/account/billing");
     await expect(prompt.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
@@ -86,14 +86,14 @@ test.describe("Upgrade at the point of need", () => {
     }
     await expect(page.getByRole("link", { name: ADD.listLink })).toHaveCount(0);
     const prompt = page.getByTestId("upgrade-prompt");
-    await expect(prompt).toContainText(`Your plan holds ${ENTITLEMENTS.premium.exhbts} exhbts.`);
+    await expect(prompt).toContainText(`Your plan holds ${ENTITLEMENTS.premium.exhbts} projects.`);
     await expect(prompt.getByRole("link", { name: new RegExp(`^Upgrade to ${PLAN_NAMES.max}`) })).toHaveAttribute("href", "/account/billing");
 
     // The upload page refuses too, with the same offer.
     await page.goto(DRAFT_WITH_AI);
     const alert = page.getByRole("alert").filter({ hasText: "Your plan holds" });
     await expect(alert.getByRole("link", { name: new RegExp(`^Upgrade to ${PLAN_NAMES.max}`) })).toHaveAttribute("href", "/account/billing");
-    await expect(page.getByRole("button", { name: "Draft my exhbt" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Draft my write-up" })).toHaveCount(0);
   });
 });
 
@@ -116,7 +116,7 @@ test.describe("Pricing with Phase 2 on", () => {
     await expect(page.getByText("Coming soon", { exact: true })).toHaveCount(0);
     // How paying works says what stops opening on a smaller plan (audit H14, Y4).
     const paying = page.locator("dd").filter({ hasText: "If you move to a smaller plan, nothing is deleted." });
-    await expect(paying).toContainText(`On ${PLAN_NAMES.free} your portfolio isn’t public, so your address stops opening until you’re back on ${PLAN_NAMES.premium} or ${PLAN_NAMES.max}.`);
+    await expect(paying).toContainText(`On ${PLAN_NAMES.free} your exhbt isn’t public, so your address stops opening until you’re back on ${PLAN_NAMES.premium} or ${PLAN_NAMES.max}.`);
     if (JOB_LINKS_LIVE) await expect(paying).toContainText(`Job links stop opening when you leave ${PLAN_NAMES.max}, and open again if you come back.`);
 
     // Signed out, Choose goes through sign-in first.
@@ -156,7 +156,7 @@ test.describe("Clean-up", () => {
     expect((await page.request.get(`/dev/files/${fileId}`)).status()).toBe(200);
 
     await page.goto("/exhbts");
-    await page.getByRole("button", { name: "Delete Untitled exhbt" }).click();
+    await page.getByRole("button", { name: "Delete Untitled project" }).click();
     await page.getByRole("button", { name: "Yes, delete" }).click();
     await expect(page.getByText("Nothing here yet.")).toBeVisible();
     expect((await page.request.get(`/dev/files/${fileId}`)).status()).toBe(404);

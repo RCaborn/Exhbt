@@ -30,7 +30,7 @@ export default function PortfolioError({ error }: { error: Error & { digest?: st
       <Banner
         status="error"
         role="alert"
-        title="Something went wrong opening your portfolio"
+        title="Something went wrong opening your exhbt"
         description={
           editorServed
             ? "What you saved is safe, but a change from the last moment may not have been saved. Load the page again, or use the step builder for now."

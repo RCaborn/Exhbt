@@ -93,7 +93,7 @@ export function MatchPrompt() {
           {step === "ask" && (
             <>
               <h2 id="match-title" className="text-[1.125rem] leading-snug">
-                This file is already on someone else&apos;s exhbt
+                This file is already on someone else&apos;s project
               </h2>
               <p className="mt-1 truncate text-sm text-graphite">{current.fileName}</p>
               <p className="mt-2">Were you on that project together?</p>
@@ -168,8 +168,8 @@ export function MatchPrompt() {
               </h2>
               <p className="mt-2">
                 {step === "asked"
-                  ? "If they add you, we'll email you and the project will show under Team projects on Your exhbts."
-                  : "Nothing about this shows on any exhbt. We keep a private note of file matches in case one needs looking into."}
+                  ? "If they add you, we'll email you and the project will show under Team projects."
+                  : "Nothing about this shows on any project. We keep a private note of file matches in case one needs looking into."}
               </p>
               <div className="mt-4">
                 <Button size="sm" onClick={leave}>

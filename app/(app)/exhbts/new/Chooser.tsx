@@ -17,7 +17,7 @@ import { PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { demoExhbts, demoNotes, demoOwner } from "@/lib/exhbt";
 import type { Format } from "@/lib/exhbt/formats";
 import { whereAPublishedExhbtGoes } from "@/lib/exhbt/publish-words";
-import { WHAT_AN_EXHBT_IS } from "@/lib/exhbt/what-it-is";
+import { WHAT_YOUR_EXHBT_IS } from "@/lib/exhbt/what-it-is";
 import { portfolioHost, portfolioUrl } from "@/lib/hosts";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import { DraftedArt, LayoutsArt } from "./art";
@@ -33,7 +33,7 @@ import "./add-exhbt.css";
 export function FreePrivateLine({ paymentsOpen, className = "max-w-2xl" }: { paymentsOpen: boolean; className?: string }) {
   return (
     <Text as="p" weight="semibold" className={className} data-free-private="">
-      {paymentsOpen ? <>On {PLAN_NAMES.free}, an exhbt stays private: only you can see it until you pay to put it online.</> : FREE_STAYS_PRIVATE}
+      {paymentsOpen ? <>On {PLAN_NAMES.free}, a project stays private: only you can see it until you pay to put it online.</> : FREE_STAYS_PRIVATE}
     </Text>
   );
 }
@@ -60,13 +60,13 @@ export function AddFrame({ children }: { children: React.ReactNode }) {
 function Top({ portfolioFirst }: { portfolioFirst: boolean }) {
   return portfolioFirst ? (
     <>
-      <Back href="/portfolio">Your portfolio</Back>
-      <Heading level={1}>Add an exhbt to your portfolio</Heading>
+      <Back href="/portfolio">Your exhbt</Back>
+      <Heading level={1}>Add a project to your exhbt</Heading>
     </>
   ) : (
     <>
-      <Back href="/exhbts">Your exhbts</Back>
-      <Heading level={1}>Add an exhbt to your portfolio</Heading>
+      <Back href="/exhbts">Your projects</Back>
+      <Heading level={1}>Add a project to your exhbt</Heading>
     </>
   );
 }
@@ -117,7 +117,7 @@ export function Chooser({
       <VStack gap={3} hAlign="start">
         <Top portfolioFirst={portfolioFirst} />
         <Text as="p" type="large" weight="normal" color="secondary" className="max-w-2xl">
-          {WHAT_AN_EXHBT_IS}
+          {WHAT_YOUR_EXHBT_IS}
         </Text>
         {/* Before anyone starts: on Free an exhbt is private. (A plan with a public portfolio says where it goes, below.) */}
         {!where.live && (
@@ -203,10 +203,10 @@ function WhereItEndsUp({ where }: { where: Where }) {
         <VStack gap={3} hAlign="start">
           <Heading level={2}>Where it ends up</Heading>
           {where.live ? (
-            <WhereItGoes liveBase={where.liveBase} hidden={false} className="text-graphite" />
+            <WhereItGoes liveBase={where.liveBase} hidden={false} started={false} className="text-graphite" />
           ) : (
             <Text as="p" color="secondary" data-where="later">
-              {whereAPublishedExhbtGoes(portfolioHost("yourname"))} {where.reason}
+              {whereAPublishedExhbtGoes(portfolioHost("name"))} {where.reason}
             </Text>
           )}
           <Text as="p" type="supporting">
@@ -218,7 +218,7 @@ function WhereItEndsUp({ where }: { where: Where }) {
         </VStack>
         <Preview
           url={portfolioUrl(demoOwner.username, example.slug)}
-          label={`An example exhbt by ${demoOwner.name}, as it looks on a portfolio: ${example.doc.title} ${demoNotes.exhbtLabel}`}
+          label={`An example project by ${demoOwner.name}, as it looks on an exhbt: ${example.doc.title} ${demoNotes.exhbtLabel}`}
           crop="max-h-64"
           className="add-example"
         >

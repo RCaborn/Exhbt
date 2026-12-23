@@ -12,9 +12,9 @@ export function UpgradeNote({ username, reason, upgradeTo }: { username: string 
     <section aria-labelledby="what" className="mt-8 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
       <h2 id="what" className="text-[1.375rem]">A page for each job you apply to</h2>
       <p className="mt-2">
-        Paste a job description, or link to it, and we pick the {EXHBTS_PER_JOB_LINK} of your exhbts that fit it best, each with a
+        Paste a job description, or link to it, and we pick the {EXHBTS_PER_JOB_LINK} of your projects that fit it best, each with a
         reason. You reorder them, write a line to the employer, and send one address, like{" "}
-        <span className="font-mono text-[0.9em]">{portfolioUrl(username ?? "yourname", "lloyds-x7k2")}</span>.
+        <span className="font-mono text-[0.9em]">{portfolioUrl(username ?? "name", "lloyds-x7k2")}</span>.
       </p>
       <UpgradePrompt reason={reason} upgradeTo={upgradeTo} className="mt-4" />
     </section>

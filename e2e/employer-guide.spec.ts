@@ -14,7 +14,7 @@ test("the employer guide draws today's exhbt page and says what the checks mean"
   await expect(page.locator("[data-exhbt-page]")).toHaveCount(1);
   await expect(page.locator("[data-exhbt-page]").getByRole("heading", { level: 2, name: demoExhbts[0]!.doc.title })).toBeVisible();
   await expect(page.getByText(/EX·\d/)).toHaveCount(0);
-  await expect(page.getByText(`The example below shows what an exhbt looks like. ${demoOwner.name} is real, but the project, its numbers and its checks are made up`)).toBeVisible();
+  await expect(page.getByText(`The example below is one project from an exhbt. ${demoOwner.name} is real, but the project, its numbers and its checks are made up`)).toBeVisible();
   await expect(page.locator("[data-exhbt-page] [data-checks-note]")).toHaveText(demoNotes.ticks);
 
   // What each tick rests on.
@@ -23,7 +23,7 @@ test("the employer guide draws today's exhbt page and says what the checks mean"
   await expect(checks).toContainText("Exhbt doesn’t check what it contains");
   await expect(checks).toContainText("the day it was last published");
 
-  // And what an exhbt does not tell you.
+  // And what the checks don't tell you.
   await expect(page.getByText("Exhbt does not check who the author is. The name is the one they gave us.")).toBeVisible();
   await expect(page.getByText(/a draft our AI wrote from the author.s files/)).toBeVisible();
   if (JOB_LINKS_LIVE) await expect(page.getByText(/why it fits is written by Exhbt, usually by our AI, not by the candidate/)).toBeVisible();

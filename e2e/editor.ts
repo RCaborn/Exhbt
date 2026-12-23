@@ -19,11 +19,11 @@ export { keepClassic } from "./editor-classic-helpers";
  * SELECTORS: the one place the editor's field ids, roles, labels, text and test ids are written down.
  * ---------------------------------------------------------------------------------------------- */
 export const SEL = {
-  listHeading: { level: 1 as const, name: "Your exhbts" },
+  listHeading: { level: 1 as const, name: "Your projects" },
   draftHeading: { level: 1 as const, name: "Draft it from your files" },
   draftForm: "form[data-ready=true]",
   /** The editor's h1 (visually hidden until a wide window). */
-  editHeading: { level: 1 as const, name: "Edit exhbt" },
+  editHeading: { level: 1 as const, name: "Edit project" },
   editUrl: /\/exhbts\/[0-9a-f-]{36}\/edit$/,
   editUrlId: /\/exhbts\/([0-9a-f-]{36})\/edit$/,
   /** The editor, ready. */
@@ -49,8 +49,8 @@ export const SEL = {
   wordBar: "[data-word-bar]",
   publishConfirm: "This is my work, and the numbers are true",
   publishButton: "Publish",
-  liveText: "It's live on your portfolio.",
-  liveOrChangedText: /^(It's live|Your changes are live) on your portfolio\.$/,
+  liveText: "It's live on your exhbt.",
+  liveOrChangedText: /^(It's live|Your changes are live) on your exhbt\.$/,
   toolsTestId: (block: string) => `tools-${block}`,
   rewritesLeftTestId: "rewrites-left",
   rewriteThisBlock: "Rewrite this block",

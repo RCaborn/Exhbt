@@ -53,7 +53,7 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
  * went where the item had been: once onto the footer, which closed the menu, and the item never came back.
  */
 async function openPickMenu(page: Page) {
-  await page.locator(`${JOB_CANVAS} [data-pe-add="pick"]`).getByRole("button", { name: "Pick an exhbt" }).click();
+  await page.locator(`${JOB_CANVAS} [data-pe-add="pick"]`).getByRole("button", { name: "Pick a project" }).click();
   const item = page.getByRole("menuitem").first();
   await expect(item).toBeVisible();
   await item.evaluate(async (el) => {
@@ -77,7 +77,7 @@ test.describe("The rail", () => {
     await expect(picker(page)).toBeHidden();
     // Your portfolio first, and it is the page shown.
     const rows = rail(page).getByRole("listitem");
-    await expect(rows.first()).toContainText("Your portfolio");
+    await expect(rows.first()).toContainText("Your exhbt");
     await expect(rows.first()).toHaveAttribute("aria-current", "true");
     for (const name of [NORTHFIELD, COUNCIL]) {
       await expect(row(page, new RegExp(`^${name} Live 0 views$`))).toBeVisible();
@@ -147,7 +147,7 @@ test.describe("A job's page", () => {
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 
-    await choosePage(page, "Your portfolio");
+    await choosePage(page, "Your exhbt");
     await expect(rail(page).getByRole("listitem").first()).toHaveAttribute("aria-current", "true");
     await expect(page.locator(JOB_CANVAS)).toHaveCount(0);
 
@@ -337,7 +337,7 @@ test.describe("Editing a job's page", () => {
     await typeIn(page, path, "word ".repeat(120).trim());
     await expect(saveState(page)).toHaveAttribute("data-save", "invalid");
     await expect(saveState(page)).toContainText("Keep the intro to about");
-    await choosePage(page, "Your portfolio");
+    await choosePage(page, "Your exhbt");
     await saveState(page).getByRole("button", { name: "Show me" }).click();
     await expect(page.locator(JOB_CANVAS)).toBeVisible();
     await expect(page.locator(`${JOB_CANVAS} [data-intro] textarea`).first()).toBeFocused();
@@ -395,7 +395,7 @@ test.describe("Editing a job's page", () => {
     expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA, POSTER]);
     const add = page.locator(`${JOB_CANVAS} [data-pe-add="pick"]`);
     await expect(add).toHaveAttribute("data-full", "true");
-    await expect(add).toContainText(`This job link shows ${EXHBTS_PER_JOB_LINK} exhbts at most. Take one out to pick another.`);
+    await expect(add).toContainText(`This job link shows ${EXHBTS_PER_JOB_LINK} projects at most. Take one out to pick another.`);
     await expect(add.getByRole("button")).toHaveCount(0);
     await expect(add.locator("[data-pe-picked]")).toHaveText(`${EXHBTS_PER_JOB_LINK} of ${EXHBTS_PER_JOB_LINK} picked`);
 
@@ -406,7 +406,7 @@ test.describe("Editing a job's page", () => {
       [id, seeded.ids.library!] as const,
     );
     await expect(saveState(page)).toHaveAttribute("data-save", "error");
-    await expect(saveState(page)).toContainText(`A job link shows at most ${EXHBTS_PER_JOB_LINK} exhbts.`);
+    await expect(saveState(page)).toContainText(`A job link shows at most ${EXHBTS_PER_JOB_LINK} projects.`);
     // The employer's page still has the four (read without leaving the editor, which holds a change it could not save).
     const html = await (await page.request.get(`/p/${f.username}/northfield-analyst`)).text();
     for (const t of [QUEUE, SURVEY, ROTA, POSTER]) expect(html).toContain(t);
@@ -483,7 +483,7 @@ test.describe("Saving a job's page, whatever happens", () => {
     // Away by a link without a choice, and back: still offered.
     await page.getByRole("link", { name: "Account", exact: true }).first().click();
     await page.waitForURL(/\/account$/);
-    await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+    await page.getByRole("link", { name: "Your exhbt", exact: true }).first().click();
     await waitReady(page);
     await choosePage(page, NORTHFIELD);
     await expect(offer).toHaveAttribute("data-kept-why", "stale");
@@ -612,7 +612,7 @@ test.describe("Saving a job's page, whatever happens", () => {
     // Nothing waits here, and the page's data comes again (the header's Your portfolio, on /portfolio: Next fetches it
     // afresh and the editor stays): the link's page is the one the other tab saved.
     expect(await pickTitles(page)).toEqual([QUEUE, SURVEY, ROTA]);
-    await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+    await page.getByRole("link", { name: "Your exhbt", exact: true }).first().click();
     await expect.poll(() => pickTitles(page)).toEqual([QUEUE, ROTA]);
     // A change made here now is made to that, never over it.
     await pickAct(page, ROTA, "up");
@@ -702,8 +702,8 @@ test.describe("Saving a job's page, whatever happens", () => {
     await pickAct(page, QUEUE, "down");
     await expect(saveState(page)).toHaveAttribute("data-save", "error");
     await expect(saveState(page)).toContainText(LOGGED_OUT_SAVE);
-    // The portfolio's own save says the same sentence.
-    await choosePage(page, "Your portfolio");
+    // The exhbt's own save says the same sentence.
+    await choosePage(page, "Your exhbt");
     await typeIn(page, "profile.headline", "Analyst, logged out mid-sentence");
     await expect(saveState(page)).toContainText(LOGGED_OUT_SAVE);
     await expect(saveState(page)).not.toContainText(/sign in/i);
@@ -879,7 +879,7 @@ test.describe("What the server refuses", () => {
     // EXHBT_PORTFOLIO is not set: /portfolio is the step builder.
     await page.context().clearCookies({ name: PORTFOLIO_KIND_COOKIE });
     await page.goto("/portfolio");
-    await expect(page.getByRole("heading", { level: 1, name: "Build your portfolio" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Build your exhbt" })).toBeVisible();
     await expect(page.locator('[data-editor="portfolio"]')).toHaveCount(0);
 
     // The same POST with a changed intro and a new pick that brings a reason of its own: refused.
@@ -1000,7 +1000,7 @@ test.describe("A job link's preview", () => {
     const id = await idAtSteps(page, NORTHFIELD);
     const res = await page.goto(`/job-links/${id}/preview`);
     expect(res?.status()).toBe(200);
-    await expect(page.getByRole("status").filter({ hasText: "Nothing to show yet: none of this link's exhbts is live." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Nothing to show yet: none of this link's projects is live." })).toBeVisible();
     await expect(page.getByRole("link", { name: "Back to editing" })).toHaveAttribute("href", `/job-links/${id}`);
     await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toHaveCount(0);
   });

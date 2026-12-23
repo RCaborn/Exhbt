@@ -57,11 +57,11 @@ export function BuildThis({
     // A button keeps to one line and cuts off what doesn't fit. The whole sentence is wider than an idea's card on a
     // phone (about 240px at 360px wide), so a phone shows its start, which fits; the accessible name is the whole
     // sentence and the idea's title, so it holds the words shown at every width (WCAG 2.5.3).
-    const label = `Email me a link to add it as an exhbt: ${title}`;
+    const label = `Email me a link to add it as a project: ${title}`;
     const words = (
       // One span, so the button's flex row holds one item and the space before "as" stays a space.
       <span>
-        Email me a link to add it<span className="max-sm:hidden"> as an exhbt</span>
+        Email me a link to add it<span className="max-sm:hidden"> as a project</span>
       </span>
     );
     if (!build.email) {
@@ -98,8 +98,8 @@ export function BuildThis({
     );
   }
   const action = savedId ? createFromSavedIdea.bind(null, savedId) : createFromIdea.bind(null, roadmapId ?? "", ideaId ?? "");
-  const words = "Add as an exhbt";
-  const label = build.portfolioFirst ? `Add to your portfolio as an exhbt: ${title}` : `Add as an exhbt: ${title}`;
+  const words = "Add as a project";
+  const label = build.portfolioFirst ? `Add as a project to your exhbt: ${title}` : `Add as a project: ${title}`;
   if (inForm) {
     return (
       <Button type="submit" size="sm" formAction={action} label={label}>

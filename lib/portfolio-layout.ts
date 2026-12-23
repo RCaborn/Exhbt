@@ -329,8 +329,8 @@ export const SECTION_NAMES: Record<SectionKey, string> = {
   contact: "Get in touch",
 };
 export const SECTION_HINTS: Record<SectionKey, string> = {
-  featured: "Your starred exhbt, large, with its key figure",
-  work: "The rest of your exhbts as cards",
+  featured: "Your starred project, large, with its key figure",
+  work: "The rest of your projects as cards",
   about: "A few sentences, your education and your tools",
   experience: "Work you have done",
   quote: "Something a tutor or manager said",

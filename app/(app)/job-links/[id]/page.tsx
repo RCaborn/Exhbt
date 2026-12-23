@@ -57,7 +57,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
   const backHref = (await portfolioKind(await isAdmin(user))) === "page" ? "/portfolio?open=job-links" : "/portfolio#job-links";
   const canEdit = limitsFor(plan).jobLinks;
   const byId = new Map(live.map((e) => [e.id, e]));
-  const title = (exhbtId: string) => byId.get(exhbtId)?.published?.title ?? "An exhbt that is no longer live";
+  const title = (exhbtId: string) => byId.get(exhbtId)?.published?.title ?? "A project that is no longer live";
   const unpicked = live.filter((e) => !link.picks.some((p) => p.exhbtId === e.id));
   const name = [link.company, link.roleTitle].filter(Boolean).join(" · ");
   const isLive = link.status === "live";
@@ -138,11 +138,11 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
           <section aria-labelledby="picks" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
             <h2 id="picks" className="text-[1.375rem]">Your picks</h2>
             <p className="mt-2 text-graphite">
-              In the order the employer sees them. Employers see each reason under its exhbt, labelled as written automatically by
+              In the order the employer sees them. Employers see each reason under its project, labelled as written automatically by
               Exhbt. You can&apos;t reword a reason; if one is wrong, remove that pick.
             </p>
             {link.picks.length === 0 ? (
-              <p className="mt-4">No exhbts picked. Add one below.</p>
+              <p className="mt-4">No projects picked. Pick one below.</p>
             ) : (
               <ol aria-label="Picks, in order" className="mt-4 space-y-3">
                 {link.picks.map((p, i) => {
@@ -189,7 +189,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
                               </option>
                             ))}
                           </select>
-                          <Button type="submit" size="sm" label={`Swap ${t}`}>
+                          <Button type="submit" size="sm" label={`Swap ${t}`} className="shrink-0">
                             Swap
                           </Button>
                         </form>
@@ -202,7 +202,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
             {canEdit && link.picks.length < EXHBTS_PER_JOB_LINK && unpicked.length > 0 && (
               <form action={swapJobLinkPick.bind(null, link.id, null)} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
                 <label htmlFor="add-pick" className="text-sm font-semibold sm:shrink-0">
-                  Add an exhbt
+                  Pick a project
                 </label>
                 <select id="add-pick" name="to" className="field py-1.5 text-sm">
                   {unpicked.map((e) => (
@@ -211,8 +211,8 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
                     </option>
                   ))}
                 </select>
-                <Button type="submit" size="sm">
-                  Add
+                <Button type="submit" size="sm" className="shrink-0">
+                  Pick
                 </Button>
               </form>
             )}
@@ -234,7 +234,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
 
           <section aria-labelledby="delete-h" className="mt-6 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
             <h2 id="delete-h" className="text-[1.375rem]">Delete</h2>
-            <p className="mt-2 text-graphite">The address stops working. Your exhbts stay as they are.</p>
+            <p className="mt-2 text-graphite">The address stops working. Your projects stay as they are.</p>
             <div className="mt-3">
               <ConfirmAction
                 label="Delete link"

@@ -41,11 +41,11 @@ export async function TeamStrip({ exhbt, userId, skipped = 0, offerInMenu = fals
         {files.length > 0 && (
           <section aria-labelledby="team-files" className="rounded-[16px] border border-line bg-surface px-4 py-4">
             <h2 id="team-files" className="text-[1.125rem]">
-              Draft your own exhbt from the team&apos;s files
+              Draft your own version from the team&apos;s files
             </h2>
             <p className="mt-1 text-sm text-graphite">
               {from}&apos;s project {files.length === 1 ? "file is" : "files are"} in your storage now:{" "}
-              {files.map((f) => f.path.split("/").pop()).join(", ")}. Nothing they wrote was copied; this exhbt is yours to write.
+              {files.map((f) => f.path.split("/").pop()).join(", ")}. Nothing they wrote was copied; this version is yours to write.
             </p>
             <div className="mt-3">
               <Button href={`/exhbts/new?into=${exhbt.id}`} size="sm">

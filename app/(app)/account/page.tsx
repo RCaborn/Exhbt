@@ -57,7 +57,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       </LogOutForm>
 
       {phase2 && username && (
-        <PageSection id="address" title="Your portfolio address">
+        <PageSection id="address" title="Your exhbt’s address">
           {/* The address stands alone, so it is a card that lies in the page: an Astryx Card, with the satin finish (decision 0034). */}
           <Card padding={5}>
             <p className="break-all">
@@ -74,10 +74,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <nav aria-label="Account settings">
           <ul className="flex flex-wrap gap-x-6 gap-y-2 font-semibold">
             {(await portfolioKind(await isAdmin(user))) === "page" ? (
-              <li><Link href="/portfolio" className="link">Your portfolio</Link></li>
+              <li><Link href="/portfolio" className="link">Your exhbt</Link></li>
             ) : (
               <>
-                <li><Link href="/portfolio" className="link">Your Exhbt</Link></li>
+                <li><Link href="/portfolio" className="link">Your exhbt</Link></li>
                 <li><Link href="/exhbts" className="link">Projects</Link></li>
                 <li><Link href="/roadmap" className="link">Roadmaps</Link></li>
               </>
@@ -104,7 +104,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
       <PageSection id="data" title="Your data">
         <p>
-          Download a JSON file with your profile, roadmaps (with the CV text you gave), project ideas, exhbts, job links, saved
+          Download a JSON file with your profile, roadmaps (with the CV text you gave), project ideas, projects, job links, saved
           ideas, plan, team and referral records, and the details of each file you uploaded. The files themselves aren&rsquo;t in
           it. It also lists what you did while logged in, with dates, and each AI step run for your account.
         </p>
@@ -127,7 +127,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </Notice>
         )}
         <p>
-          This removes your account, your CV text, your roadmaps, your exhbts and every file you uploaded straight away. It cannot be undone.
+          This removes your account, your CV text, your roadmaps, your exhbt, your projects and every file you uploaded straight away. It cannot be undone.
           If you pay for a plan, deleting your account cancels it first, so it won&rsquo;t renew.
         </p>
         <DeleteAccountForm />

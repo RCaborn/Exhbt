@@ -50,16 +50,19 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
     );
   }
   const title = titleOf(view.exhbt);
+  // A person's own words may end with a mark already ("...the lunch queue?").
+  const stop = (words: string) => (/[.?!]$/.test(words.trim()) ? "" : ".");
   const summary = (
     <p className="mt-3 text-graphite">
-      {view.ownerName} invited you to <span className="font-semibold text-ink">{title}</span>
+      {view.ownerName} invited you to <span className="font-semibold text-ink">&ldquo;{title}&rdquo;</span>
+      {stop(title)}
       {view.invite.role ? (
         <>
           {" "}
-          as <span className="font-semibold text-ink">{view.invite.role}</span>
+          Your part: <span className="font-semibold text-ink">{view.invite.role}</span>
+          {stop(view.invite.role)}
         </>
       ) : null}
-      .
     </p>
   );
 
@@ -68,7 +71,7 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
       <>
         <h1 className="text-[2rem]">This invite has expired</h1>
         {summary}
-        <p className="mt-3 text-graphite">Ask {view.ownerName} to send it again from their exhbt&apos;s Teammates page.</p>
+        <p className="mt-3 text-graphite">Ask {view.ownerName} to send it again from their project&apos;s Teammates page.</p>
       </>,
     );
   }
@@ -88,7 +91,7 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
               </Button>
             ) : (
               <Button href="/exhbts#team-projects" variant="primary">
-                Go to your exhbts
+                Go to your projects
               </Button>
             )}
           </div>
@@ -134,8 +137,8 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
       <h1 className="text-[2rem]">Join a team project</h1>
       {summary}
       <p className="mt-3 text-graphite">
-        Your photo, name and role show on the project when it&apos;s published, linked to your portfolio if you have one. You can leave at any
-        time, and you can make your own exhbt from the project.
+        Your photo, name and role show on the project when it&apos;s published, linked to your exhbt (your online portfolio) if you have
+        one. You can leave at any time, and make your own version of the project.
       </p>
       <AcceptForm token={token!} name={profile.name?.trim() ?? ""} />
     </>,

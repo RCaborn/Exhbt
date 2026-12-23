@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("That upload request wasn't complete. Try again.", 400);
   const { exhbtId, ...file } = parsed.data;
-  if (exhbtId && (await getStore().getExhbt(exhbtId))?.userId !== user.id) return fail("That exhbt isn't yours.", 403);
+  if (exhbtId && (await getStore().getExhbt(exhbtId))?.userId !== user.id) return fail("That project isn't yours.", 403);
 
   const res = await createUpload(user.id, { ...file, exhbtId });
   if (!res.ok) return fail(res.reason, res.status);

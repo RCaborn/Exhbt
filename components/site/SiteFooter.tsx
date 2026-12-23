@@ -18,7 +18,7 @@ export function SiteFooter() {
         <div>
           <Logo className="text-white" />
           <p className="mt-3 max-w-sm text-[#c9cbcf]">
-            Your own portfolio site at name.exhbt.co.uk, built from your projects.
+            Your own website at name.exhbt.co.uk, built from your projects.
           </p>
         </div>
         <nav aria-label="Footer">

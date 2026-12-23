@@ -46,20 +46,20 @@ const DOCS: Record<string, Doc> = {
           </li>
           <li>Your roadmaps, and the project ideas you save from them. A saved idea is a copy that stays on your list.</li>
           <li>
-            Your portfolio, if you set one up: a username, headline, short bio, profile photo, where you&rsquo;re based,
+            Your exhbt (the page that shows your projects), if you set one up: a username, headline, short bio, profile photo, where you&rsquo;re based,
             what you&rsquo;re looking for, links to your GitHub and website, a contact email if you add one, what you
             write about your education, tools and experience, a quote and the name and role of the person who said it,
-            the look and layout you choose, the exhbts you write, and the job or industry you want, if you tell us,
+            the look and layout you choose, the projects you write up, and the job or industry you want, if you tell us,
             which only you see on Exhbt and no visitor is shown.
           </li>
-          <li>The files you upload for an exhbt, the text read from them, and everything you write in the editor.</li>
+          <li>The files you upload for a project, the text read from them, and everything you write in the editor.</li>
           <li>
             If you invite teammates: their email addresses and the roles you give them. If you are invited: your email
             address on the invite, and your name, photo and role once you accept.
           </li>
           <li>
             If you make a link for a job ({PLAN_NAMES.max}): the company, the role, the job description or link you
-            gave, the exhbts we picked and your note to the employer.
+            gave, the projects we picked and your note to the employer.
           </li>
           <li>
             If you pay for a plan: which plan, its status and renewal date, and Stripe&rsquo;s reference for you and
@@ -90,34 +90,34 @@ const DOCS: Record<string, Doc> = {
           <li>If you join the waitlist or write to us as a university: your email and what you tell us.</li>
         </ul>
 
-        <h2>Public portfolios</h2>
+        <h2>Public exhbts</h2>
         <p>
-          On {PAID} you can publish exhbts to your own portfolio at{" "}
+          On {PAID} you can publish projects to your own exhbt at{" "}
           <span className="font-mono text-[0.9em]">username.exhbt.co.uk</span>. Anyone with the link can see your
           name, headline, bio and profile photo; where you&rsquo;re based and what you&rsquo;re looking for, if you
           gave them; your LinkedIn link if you chose to show it; your GitHub and website links and contact email, if
           you gave them; what you wrote about your education, tools and experience; any quote, with the name and role
-          you gave for it; and the exhbts you have published, including their images and any evidence file you
+          you gave for it; and the projects you have published, including their images and any evidence file you
           attached. If you quote someone, ask them first, because their name shows with their words. Drafts and
           unpublished edits are never shown. Free accounts don&rsquo;t have a public page.
         </p>
         <p>
-          Your look and layout (colours, fonts, the order of tiles, any extra tiles you add) are saved with your
+          Your look and layout (colours, fonts, the order of sections, any extra sections you add) are saved with your
           profile and shown to visitors as you set them. If you change your username, the old address redirects to the
           new one for 30 days, then stops working.
         </p>
         <p>
-          Search engines can list your portfolio unless you tick &ldquo;Hide my portfolio from search engines&rdquo; in
-          Portfolio settings; we then ask them not to index it. That can&rsquo;t pull back copies others have already
+          Search engines can list your exhbt unless you turn on &ldquo;Hide from search&rdquo;, under Share; we then
+          ask them not to index it. That can&rsquo;t pull back copies others have already
           made.
         </p>
         <p>
-          To take an exhbt down, open it and choose Unpublish. It leaves your portfolio straight away. A file link
+          To take a project down, open it and choose Unpublish. It leaves your exhbt straight away. A file link
           someone opened just before can keep working for up to an hour.
         </p>
         <p>
-          If you move to a smaller plan we delete nothing. Your portfolio shows as many published exhbts as the new
-          plan allows, and the saved look falls back to the default until you upgrade again.
+          If you move to a smaller plan we delete nothing. Your exhbt shows as many published projects as the new plan
+          allows, and the saved look falls back to the default until you upgrade again.
         </p>
         <h2>Protect the real numbers</h2>
         <p>
@@ -128,10 +128,11 @@ const DOCS: Record<string, Doc> = {
 
         <h2>Project files</h2>
         <p>
-          Uploaded files sit in private storage with Supabase. They have no public address: when your portfolio shows
-          an image or an evidence file, we make a link that expires after an hour. We keep your project material, the
-          text we draft from and the AI version of your exhbt with the exhbt they belong to. When you delete an exhbt
-          we delete those and any image or work file it uses, unless another of your exhbts or your profile photo uses
+          Uploaded files sit in private storage with Supabase. They have no public address: when your exhbt shows an
+          image or an evidence file, we make a link that expires after an hour. We keep your project material, the
+          text we draft from and the AI version of your write-up with the project they belong to. When you delete a
+          project we delete those and any image or work file it uses, unless another of your projects or your
+          profile photo uses
           the same file. When you delete your account we delete every file you have stored.
         </p>
 
@@ -139,15 +140,16 @@ const DOCS: Record<string, Doc> = {
         <p>
           When you invite a teammate, we email the address you give. The email names you, the project title and the
           role you chose, and has a link that works for 14 days. If they accept, their name, photo and role show on the
-          exhbt once it&rsquo;s published, and they can leave at any time. We also email you when someone asks to join
-          your exhbt, and email someone when you add them. A teammate who makes their own exhbt from the project gets
+          project once it&rsquo;s
+          published, and they can leave at any time. We also email you when someone asks to join
+          your project, and email someone when you add them. A teammate who makes their own version of the project gets
           their own copy of the files you uploaded for it. Nothing you wrote is copied.
         </p>
         <p>
           When you upload a file, we work out its fingerprint (a SHA-256 hash) and compare it with the fingerprints of
-          files on other people&rsquo;s exhbts, to spot shared project files and help teammates find each other. Only
+          files on other people&rsquo;s projects, to spot shared project files and help teammates find each other. Only
           identical files match. If one does, we ask whether you worked on that project together, without telling you
-          whose exhbt it is. If you ask to join, we show its owner your name, email address and the role you give so
+          whose write-up it is. If you ask to join, we show its owner your name, email address and the role you give so
           they can say yes or no. A match is never shown publicly. We keep a record of each match and how it was
           answered, and Exhbt staff may review those records.
         </p>
@@ -158,16 +160,16 @@ const DOCS: Record<string, Doc> = {
           <li>writing your roadmap from the job, your CV text and what you told us, and suggesting project ideas;</li>
           <li>reading a CV scan or photo, only if you choose to send it;</li>
           <li>transcribing a scan or photo of project material, only if you choose to send it;</li>
-          <li>drafting an exhbt from your project material, and rewriting a block when you ask;</li>
+          <li>drafting a project&rsquo;s write-up from your project material, and rewriting a block when you ask;</li>
           <li>
-            suggesting an intro for your portfolio when you ask: your name, headline and where you&rsquo;re based, the
-            job or industry you want (what you told us when you built your portfolio, or else the job in your newest
+            suggesting an intro for your exhbt when you ask: your name, headline and where you&rsquo;re based, the
+            job or industry you want (what you told us when you built your exhbt, or else the job in your newest
             roadmap, or else what you&rsquo;re looking for), your newest roadmap&rsquo;s other answers (where you are
             now, your education and skills), the start of your CV text, and the titles, context lines, one-sentence
-            summaries and skills of the exhbts you have written up are sent;
+            summaries and skills of the projects you have written up are sent;
           </li>
           <li>
-            choosing a figure for an exhbt: when you draft one, small images from your files are sent to pick the one
+            choosing a figure for a project: when you draft one, small images from your files are sent to pick the one
             that best shows your result. They are images of the pages of a PDF that have charts, diagrams or pictures
             on them (from the first 30); the pictures inside a Word or PowerPoint file, leaving out logos and tiny
             ones; and pictures (PNG or JPEG) you upload with your work, if you choose to send them to be read. Each
@@ -191,7 +193,7 @@ const DOCS: Record<string, Doc> = {
         <p>
           When you make one, you paste a
           job description or a link to it. If you give a link, our server reads that web page. We send the
-          company, the role, the job description and, for each of your published exhbts, its title, context line, skills and findings to
+          company, the role, the job description and, for each of your published projects, its title, context line, skills and findings to
           Anthropic, which picks the best fits and writes a short reason for each and a draft note to the employer. We
           keep the description and link with the job link so you can see what it was made from. A visit to the link
           adds one to a view count, with no cookie and nothing recorded about the visitor. Search engines are told not
@@ -204,14 +206,14 @@ const DOCS: Record<string, Doc> = {
           hashes and the page-view counts to run, secure and improve Exhbt (legitimate interests). We email you about
           new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
           such as accounts, roadmaps and AI usage, to run the service. If your university licenses Exhbt, it sees
-          counts of activity, never the content of your CV or exhbts.
+          counts of activity, never the content of your CV or projects.
         </p>
 
         <h2>Who processes it for us</h2>
         <ul>
           <li>
             Supabase: database, sign-in and file storage. The database and the files are stored in the European Union
-            (Paris, France). Pictures and files on a portfolio load in the visitor&rsquo;s browser straight from
+            (Paris, France). Pictures and files on an exhbt load in the visitor&rsquo;s browser straight from
             Supabase&rsquo;s storage.
           </li>
           <li>Google, if you choose it to sign in: the name and email on that account. Supabase handles the sign-in.</li>
@@ -221,7 +223,7 @@ const DOCS: Record<string, Doc> = {
             which sets no cookies.
           </li>
           <li>Anthropic: the AI steps above.</li>
-          <li>Resend: sending sign-in, confirmation and password-reset emails, roadmap emails, teammate invites, one email confirming each new paid plan, and one email when your first exhbt goes live on your portfolio, with a link to the exhbt.</li>
+          <li>Resend: sending sign-in, confirmation and password-reset emails, roadmap emails, teammate invites, one email confirming each new paid plan, and one email when your first project goes live on your exhbt, with a link to the project.</li>
           <li>
             Stripe, when you buy a paid plan: payments. You pay on Stripe&rsquo;s own page, so your card details go
             straight to Stripe and never reach us.
@@ -237,15 +239,15 @@ const DOCS: Record<string, Doc> = {
         <p>
           Until you delete it or your account, apart from the IP address hashes, which we clear after about 48 hours.
           We plan to delete project source material automatically 30 days after upload, but that isn&rsquo;t built
-          yet: for now it stays with its exhbt until you delete the exhbt or your account.
+          yet: for now it stays with its project until you delete the project or your account.
         </p>
         <p>
           If you pay for a plan, deleting your account cancels the plan with Stripe first, so it won&rsquo;t renew. If
           Stripe can&rsquo;t cancel it, we delete nothing and the Account page tells you what to do. Otherwise,
-          deleting your account from the Account page removes your profile, roadmaps, exhbts, teammate records, saved
+          deleting your account from the Account page removes your profile, exhbt, projects, roadmaps, teammate records, saved
           ideas, job links, subscription records and every stored file from our live systems straight away. Copies in
           Supabase backups age out afterwards. The usage events recorded under your account stay for our counts,
-          without the link to it and without any IP address hash or any reference to an exhbt, file, roadmap or
+          without the link to it and without any IP address hash or any reference to a project, file, roadmap or
           Stripe subscription. AI usage logs stay, with the link to your account removed. Stripe keeps its own
           payment records as the law requires.
         </p>
@@ -254,7 +256,7 @@ const DOCS: Record<string, Doc> = {
         <p>
           You can download your account data or delete your account yourself from the Account page. The download is a
           JSON file, a machine-readable format, so you can also use it to move your data to another service. It
-          includes your profile and portfolio, your roadmaps and their project ideas, every exhbt, file details (not
+          includes your profile and exhbt, your roadmaps and their project ideas, every project, file details (not
           the files), job links, plans, saved ideas, team records and invites, your side of any file match or
           referral, and your usage history: what you did while logged in, with dates, and each AI step run for your
           account. To get a copy of anything else we hold about you, or to have your data corrected, deleted or its
@@ -281,7 +283,7 @@ const DOCS: Record<string, Doc> = {
     body: (
       <>
         <p>
-          These terms cover your use of Exhbt. How we handle your personal data is in the{" "}
+          These terms cover your use of Exhbt. In them, your exhbt is the page that shows your projects, and a project is one piece of work you write up. How we handle your personal data is in the{" "}
           <Link href="/legal/privacy" className="link">privacy policy</Link>.
         </p>
 
@@ -289,16 +291,16 @@ const DOCS: Record<string, Doc> = {
         <p>
           You keep ownership of everything you upload and write. You give us a licence to store it, process it to
           provide the service (including sending it to our AI provider when you ask for a draft or a job match), and
-          show published exhbts to anyone with the link. The licence ends when you delete the content or your account,
+          show published projects to anyone with the link. The licence ends when you delete the content or your account,
           apart from copies in backups that age out. You can delete your account at any time from the Account page; if
           you pay for a plan, that cancels the plan first, so it won&rsquo;t renew.
         </p>
 
         <h2>Accuracy and AI drafts</h2>
         <p>
-          Before publishing an exhbt you confirm it is accurate and your own work. AI drafts are suggestions: the AI is
+          Before publishing a project you confirm it is accurate and your own work. AI drafts are suggestions: the AI is
           told to use only what you supplied, and it can still get things wrong. You are responsible for checking them,
-          and for every number and claim you publish. We may remove exhbts that we believe are copied or misleading.
+          and for every number and claim you publish. We may remove projects that we believe are copied or misleading.
         </p>
 
         <h2>Confidential information</h2>
@@ -306,15 +308,16 @@ const DOCS: Record<string, Doc> = {
           Don&rsquo;t publish anything an employer, client or university gave you in confidence: internal figures,
           client names, unreleased work. If a project used confidential data, describe the method and leave the numbers
           out, or get permission first. &ldquo;Protect the real numbers&rdquo; on a graph helps, but you are still
-          responsible for what you publish. We may remove an exhbt that appears to break this.
+          responsible for what you publish. We may remove a project that appears to break this.
         </p>
 
         <h2>Teammates and shared files</h2>
         <p>
           If you invite someone, or add files that others worked on, you must have the right to share them with the
-          people you add. You are responsible for who you invite and for the files you add to an exhbt. A teammate who
-          makes their own exhbt from yours gets copies of the files you uploaded for it, so only upload what they may
-          see. A teammate can leave an exhbt at any time.
+          people you add. You are responsible for who you invite and for the files you add to a project. A teammate who
+          makes their own version of your project gets
+          copies of the files you uploaded for it, so only upload what they may
+          see. A teammate can leave a project at any time.
         </p>
 
         <h2>Paid plans</h2>
@@ -325,9 +328,9 @@ const DOCS: Record<string, Doc> = {
           change your card. If a renewal payment fails, you keep your plan while Stripe tries your card again.
         </p>
         <p>
-          If you move to a smaller plan, or your plan ends, nothing is deleted. Your portfolio shows as many published
-          exhbts as the new plan allows, in your order, the saved look falls back to the default, and on Free your
-          portfolio is no longer public. Upgrade again and the rest come back.
+          If you move to a smaller plan, or your plan ends, nothing is deleted. Your exhbt shows as many published
+          projects as the new plan allows, in your order, the saved look falls back to the default, and on Free your
+          exhbt is no longer public. Upgrade again and the rest come back.
         </p>
 
         <h2 id="cancelling">Cancelling and refunds</h2>
@@ -361,7 +364,7 @@ const DOCS: Record<string, Doc> = {
 
         <h2 id="report">Reporting a page</h2>
         <p>
-          Anyone can report a published exhbt, portfolio or job link, with or without an account. Email <Email /> with
+          Anyone can report a published project, exhbt or job link, with or without an account. Email <Email /> with
           the page&rsquo;s address and what is wrong with it: for example, that it copies your work, shows confidential
           information, says something untrue about you or breaks the law. We may hide a page while we look into a
           report.
@@ -391,7 +394,7 @@ const DOCS: Record<string, Doc> = {
             the name is our Supabase project&rsquo;s id, and a long session is split across cookies ending .0, .1 and so
             on. It lasts up to 400 days, and logging out removes it. If you log in with Google, cookies with the same
             start and code-verifier at the end of the name hold a one-time code while Google logs you in. None of these
-            is set on portfolio pages.
+            is set on the pages of anyone&rsquo;s exhbt.
           </li>
           <li>
             <strong>Roadmap access (exhbt_rm).</strong> Remembers which roadmaps this browser created, so you can come
@@ -399,8 +402,8 @@ const DOCS: Record<string, Doc> = {
             to 90 days.
           </li>
           <li>
-            <strong>Exhbt builder steps (exhbt_strip_hidden).</strong> Set only if you hide the steps at the top of the
-            Exhbt builder, so they stay hidden. Show the guide, in that builder&rsquo;s More menu, clears it. It holds
+            <strong>Hidden steps (exhbt_strip_hidden).</strong> Set only if you hide the steps at the top of the
+            exhbt editor, so they stay hidden. Show the guide, in that editor&rsquo;s More menu, clears it. It holds
             your account&rsquo;s id and lasts a year.
           </li>
           <li>
@@ -413,7 +416,7 @@ const DOCS: Record<string, Doc> = {
         <p>
           <strong>Bot check (cf_clearance).</strong> Cloudflare, which keeps bots off the site, checks browsers
           automatically and may set this cookie as part of that check. It is set for every exhbt.co.uk address,
-          portfolio addresses included, and the page&rsquo;s own scripts can&rsquo;t read it. It lasts up to a year.
+          the addresses of people&rsquo;s exhbts included, and the page&rsquo;s own scripts can&rsquo;t read it. It lasts up to a year.
           This is a security cookie that Cloudflare sets as part of running the site, so like our own cookies it is
           strictly necessary.
         </p>
@@ -427,9 +430,9 @@ const DOCS: Record<string, Doc> = {
         </p>
         <h2>What your browser stores</h2>
         <p>
-          The exhbt editor and the portfolio editor (with its job links) keep a copy of your unsaved changes in your
-          browser&rsquo;s local storage until the server has them. The portfolio editor offers its copy back for a day
-          only, and only to the account that made it. The exhbt editor also remembers if you hid its guide. Logging
+          The project editor and the exhbt editor (with its job links) keep a copy of your unsaved changes in your
+          browser&rsquo;s local storage until the server has them. The exhbt editor offers its copy back for a day
+          only, and only to the account that made it. The project editor also remembers if you hid its guide. Logging
           out, or deleting your account, clears all of this from the browser you used. None of it is used to track
           you.
         </p>
@@ -451,7 +454,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ doc: string }> }): Promise<Metadata> {
   const { doc } = await params;
-  if (!Object.hasOwn(DOCS, doc)) return { title: "Not found" };
+  if (!Object.hasOwn(DOCS, doc)) return { title: "Page not found" };
   return marketingMetadata(`legal-${doc}` as "legal-privacy" | "legal-terms" | "legal-cookies");
 }
 

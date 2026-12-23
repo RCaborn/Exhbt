@@ -97,7 +97,7 @@ const PAGES: PageCase[] = [
     path: "/how-to-read-an-exhbt",
     shows: [FEATURED, FEATURED_FINDING],
     roots: ["article[data-exhbt-page]"],
-    notes: ["The example below shows what an exhbt looks like. Alex McNeil is real, but the project, its numbers and its checks are made up, so there’s no file to open."],
+    notes: ["The example below is one project from an exhbt. Alex McNeil is real, but the project, its numbers and its checks are made up, so there’s no file to open."],
   },
 ];
 

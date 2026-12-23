@@ -27,7 +27,7 @@ import { READY, expect, fresh, openEditor, safariFocus, setKind, test, uiNow, wa
  * join one of the person's exhbts, which no fixture holds: e2e/phase2-teammates.spec.ts makes such a request.
  */
 
-const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Your portfolio" });
+const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Your exhbt" });
 const more = (page: Page) => toolbar(page).getByRole("button", { name: "More", exact: true });
 /** A choice in the bar's menu: a menu item, or under a finger a button in the menu's sheet. */
 const choice = (page: Page, name: string) =>

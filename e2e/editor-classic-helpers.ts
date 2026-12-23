@@ -18,11 +18,11 @@ import { uniqueEmail } from "./helpers";
  * ---------------------------------------------------------------------------------------------- */
 export const SEL = {
   /** The page after /exhbts: the signed-in list with its heading and the button that makes a blank exhbt. */
-  listHeading: { level: 1 as const, name: "Your exhbts" },
+  listHeading: { level: 1 as const, name: "Your projects" },
   /** The draft page (/exhbts/new) and the editor page's own heading. */
   draftHeading: { level: 1 as const, name: "Draft it from your files" },
   draftForm: "form[data-ready=true]",
-  editHeading: { level: 1 as const, name: "Edit exhbt" },
+  editHeading: { level: 1 as const, name: "Edit project" },
   editUrl: /\/exhbts\/[0-9a-f-]{36}\/edit$/,
   editUrlId: /\/exhbts\/([0-9a-f-]{36})\/edit$/,
   /**
@@ -58,8 +58,8 @@ export const SEL = {
   /** Publishing. */
   publishConfirm: "This is my work, and the numbers are true",
   publishButton: "Publish",
-  liveText: "It's live on your portfolio.",
-  liveOrChangedText: /^(It's live|Your changes are live) on your portfolio\.$/,
+  liveText: "It's live on your exhbt.",
+  liveOrChangedText: /^(It's live|Your changes are live) on your exhbt\.$/,
   /** The rewrite tools on a drafted exhbt: test ids on each card's tools, and the card names. */
   toolsTestId: (block: string) => `tools-${block}`,
   rewritesLeftTestId: "rewrites-left",

@@ -71,7 +71,7 @@ async function person(page: Page, tag: string, variable: Variable, opts: { admin
   const edits: string[] = [];
   for (const slug of opts.slugs ?? ["queues"]) edits.push(await store(page, username, slug));
   await page.goto(`/auth/dev?email=${username}@example.com&next=/exhbts`);
-  await expect(page.getByRole("heading", { level: 1, name: "Your exhbts" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
   if (opts.admin) await admin(page, true);
   await sayVariable(page, variable);
   return edits;

@@ -29,7 +29,7 @@ export const VIEWS = [
   { key: "overview", label: "Overview" },
   { key: "gaps", label: "Gaps" },
   { key: "strengths", label: "Already strong" },
-  { key: "projects", label: "Projects" },
+  { key: "projects", label: "Ideas" },
   { key: "next", label: "What next" },
 ] as const;
 export type ViewKey = (typeof VIEWS)[number]["key"];
@@ -181,7 +181,7 @@ function Gaps({ roadmap, role, planIdeas }: { roadmap: Roadmap; role: string; pl
         </div>
       )}
       {roadmap.gaps.length === 0 ? (
-        <Empty>Your CV already covers what this role usually asks for. Look at the projects anyway.</Empty>
+        <Empty>Your CV already covers what this role usually asks for. Look at the ideas anyway.</Empty>
       ) : (
         <ul aria-label="Gaps to close" className="mt-8 divide-y divide-line border-y border-line">
           {gaps.map((g) => (
@@ -235,7 +235,7 @@ function Projects({
     return (
       <>
         <Context role={role} />
-        <h1 id={IDEAS_HEADING} tabIndex={-1} className="mt-2">Projects to close your gaps</h1>
+        <h1 id={IDEAS_HEADING} tabIndex={-1} className="mt-2">Ideas to close your gaps</h1>
         <IdeasPending id={id} initial={ideasStatus} region={IDEAS_SAID} heading={IDEAS_HEADING} />
       </>
     );
@@ -243,7 +243,7 @@ function Projects({
   return (
     <>
       <Context role={role} />
-      <h1 id={IDEAS_HEADING} tabIndex={-1} className="mt-2">{done ? "Your plan" : "Projects to close your gaps"}</h1>
+      <h1 id={IDEAS_HEADING} tabIndex={-1} className="mt-2">{done ? "Your plan" : "Ideas to close your gaps"}</h1>
       {!done && <p className="mt-3 text-graphite">Swap any that don&rsquo;t fit, then keep your plan.</p>}
       {done ? (
         <ol aria-label="Your plan" className="mt-8 space-y-4">
@@ -293,7 +293,7 @@ function Strengths({ roadmap, role }: { roadmap: Roadmap; role: string }) {
       <Context role={role} />
       <h1 className="mt-2">Already in your CV</h1>
       {roadmap.strengths.length === 0 ? (
-        <Empty>We couldn&rsquo;t match anything in your CV to this role yet. The projects are the place to start.</Empty>
+        <Empty>We couldn&rsquo;t match anything in your CV to this role yet. Start with the project ideas.</Empty>
       ) : (
         <ul className="mt-8 space-y-4">
           {roadmap.strengths.map((s) => (
@@ -363,16 +363,16 @@ function Next({
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               {/* Logged out after the gate, the address it was given is an account on the live site already (the roadmap
                   email's link made it one, lib/auth.ts signInLinkFor), so one press emails it a link to log in with, which
-                  comes back to Add an exhbt. A phone shows the sentence's start, which fits the ink box at 360px wide. */}
+                  comes back to Add a project. A phone shows the sentence's start, which fits the ink box at 360px wide. */}
               {!signedIn && emailedTo ? (
-                <EmailLinkButton email={emailedTo} next="/exhbts/new" variant="primary" size="lg" label="Email me a link to add an exhbt">
+                <EmailLinkButton email={emailedTo} next="/exhbts/new" variant="primary" size="lg" label="Email me a link to add a project">
                   <span>
-                    Email me a link<span className="max-sm:hidden"> to add an exhbt</span>
+                    Email me a link<span className="max-sm:hidden"> to add a project</span>
                   </span>
                 </EmailLinkButton>
               ) : (
                 <Button href="/exhbts/new" variant="primary" size="lg">
-                  Add an exhbt
+                  Add a project
                 </Button>
               )}
               {/* Logged in, Billing, where a plan is chosen, as it always was; logged out, the pricing page, which they can
@@ -387,7 +387,7 @@ function Next({
         ) : (
           <>
             <p className="mt-3 max-w-[34rem] text-[#c9cbcf]">
-              {PLAN_NAMES.premium} drafts your exhbts from your files and puts them online at your address. {PLAN_NAMES.max} adds a
+              {PLAN_NAMES.premium} drafts each project&rsquo;s write-up from your files and puts your exhbt online at your address. {PLAN_NAMES.max} adds a
               custom link for each job you apply to, with your best-fit projects. Both open soon.
             </p>
             <div className="mt-6">

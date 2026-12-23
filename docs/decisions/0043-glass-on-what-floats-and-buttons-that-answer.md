@@ -32,7 +32,7 @@ Over a dark look the app's white glass is 96% white. At 74% it came out mid grey
 
 A blur can't see past its own box, so words passing under the edge of a strip came out sharp there. A strip's glass runs 27px on past that edge and is cut back to it. A pill (`glass-pill`: the marketing bar, the docks, a section's or a tile's tools, the bar at a selection) does the same all the way round, but by 14px. What runs past a pill's right side counts in the page's width, and at 27px the page scrolled sideways on phones and on small laptops. At 14px the words are as soft. The portfolio's tools stand 8px from the window's side, so theirs runs 8px.
 
-In the exhbt editor a section's tools are one pill, not a row of round chips. In the editors, a tool or a button on the page turns solid as it scrolls under the top bar, so no glass lies on glass.
+In the project editor a section's tools are one pill, not a row of round chips. In the editors, a tool or a button on the page turns solid as it scrolls under the top bar, so no glass lies on glass.
 
 Three choices the brief left open:
 
@@ -54,7 +54,7 @@ Three choices the brief left open:
 ## The buttons
 
 - **Press.** To 97% in 90ms, then back past its size once, by about 1%, in 320ms, by mouse, space bar or Enter. A finger gets the 97% and comes back plainly, because Astryx draws a touch press itself. A finger that is only scrolling presses nothing.
-- **Light.** It follows the mouse on the mint, white and ink buttons, in the button's own colour made lighter. The cards on Add an exhbt go without it: it is drawn on the button's `::after`, and theirs is what makes the whole card a press.
+- **Light.** It follows the mouse on the mint, white and ink buttons, in the button's own colour made lighter. The cards on Add a project go without it: it is drawn on the button's `::after`, and theirs is what makes the whole card a press.
 - **Icons.** They move the way they point, by the icon's own class.
 - **Tick.** A button that says it has worked draws it.
 

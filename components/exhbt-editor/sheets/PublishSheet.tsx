@@ -126,8 +126,8 @@ function liveFinishOf(env: PageEditorProps, sent: ExhbtDoc, slug: string, liveBa
       description: [exhbtSummary(sent), sent.context.trim()].filter(Boolean).join(" "),
       host: portfolioHost(username),
     },
-    next: { label: "Add your next exhbt", href: "/exhbts/new" },
-    portfolio: { href: liveBase, listed: env.hiddenOnPortfolio !== true },
+    next: { label: "Add your next project", href: "/exhbts/new" },
+    portfolio: { href: liveBase },
   };
 }
 
@@ -208,7 +208,7 @@ function PublishBody() {
     if (!paymentsOpen) return <FreeEnding />;
     return (
       <div className="xe-sheet-stack">
-        <p className="text-graphite">This exhbt is a preview only: nobody else can see it.</p>
+        <p className="text-graphite">This project is a preview only: nobody else can see it.</p>
         {env.planBlock && <UpgradePrompt reason={env.planBlock.reason} upgradeTo={env.planBlock.upgradeTo} />}
       </div>
     );
@@ -245,7 +245,7 @@ function PublishBody() {
             </Button>
             <CopyLink href={justUrl} />
             {base && <SeeYourPortfolio liveBase={base} />}
-            {env.portfolioFirst ? <Button href={portfolioAt}>Back to your portfolio</Button> : <Button href="/exhbts">Back to your exhbts</Button>}
+            {env.portfolioFirst ? <Button href={portfolioAt}>Edit your exhbt</Button> : <Button href="/exhbts">Back to your projects</Button>}
           </div>
         </div>
       ) : (
@@ -276,7 +276,7 @@ function PublishBody() {
         {published && (
           <ConfirmAction
             label="Unpublish"
-            question="Take it off your portfolio?"
+            question="Take this project offline?"
             confirmLabel="Yes, unpublish"
             action={async () => {
               setLive(env.id, "draft", live.slug);
@@ -456,7 +456,7 @@ function FreeEnding() {
       <p className="text-graphite">{PAYMENTS_NOT_OPEN}</p>
       <div>
         <Button href="/exhbts" variant="primary">
-          Back to your exhbts
+          Back to your projects
         </Button>
       </div>
     </div>

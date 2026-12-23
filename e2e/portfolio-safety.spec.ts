@@ -199,7 +199,7 @@ test.describe("Leaving while a save is refused", () => {
     // Away by a link inside the app, which no browser warns about, and back by the header's link.
     await page.getByRole("link", { name: "Account", exact: true }).first().click();
     await page.waitForURL(/\/account$/);
-    await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+    await page.getByRole("link", { name: "Your exhbt", exact: true }).first().click();
     await waitReady(page);
     // The server never had them: the editor opens on its own words, and offers the kept ones.
     expect(await valueAt(page, "profile.headline")).toBe("Operations analyst, food service and retail");
@@ -225,7 +225,7 @@ test.describe("Leaving while a save is refused", () => {
     const awayAndBack = async () => {
       await page.getByRole("link", { name: "Account", exact: true }).first().click();
       await page.waitForURL(/\/account$/);
-      await page.getByRole("link", { name: "Your portfolio", exact: true }).first().click();
+      await page.getByRole("link", { name: "Your exhbt", exact: true }).first().click();
       await waitReady(page);
     };
     await awayAndBack();

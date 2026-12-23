@@ -51,8 +51,8 @@ async function navLabels(page: Page): Promise<string[]> {
   return page.getByRole("navigation", { name: "Main" }).getByRole("link").allInnerTexts();
 }
 
-const STEPS_NAV = ["Your Exhbt", "Projects", "Roadmaps"];
-const PAGE_NAV = ["Your portfolio", "Roadmaps"];
+const STEPS_NAV = ["Your exhbt", "Projects", "Roadmaps"];
+const PAGE_NAV = ["Your exhbt", "Roadmaps"];
 const navFor = (kind: PortfolioKind) => (kind === "page" ? PAGE_NAV : STEPS_NAV);
 
 const ownCookie = async (page: Page) => (await page.context().cookies()).find((c) => c.name === PORTFOLIO_OWN_COOKIE);

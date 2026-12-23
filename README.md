@@ -1,6 +1,6 @@
 # Exhbt
 
-Free skills-gap roadmaps for UK students and graduates, then a portfolio of **exhbts** (short, checked write-ups of their projects, with a chart of the key result) that hiring managers can read in 30 seconds. **exhbt.co.uk**
+Free skills-gap roadmaps for UK students and graduates, then an **exhbt**, an online portfolio of their projects (short, checked write-ups, with a chart of the key result) that hiring managers can read in 30 seconds. **exhbt.co.uk**
 
 The current shape of the product is `docs/MAP.md`.
 

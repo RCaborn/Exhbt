@@ -75,7 +75,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const store = getStore();
   const { id } = await params;
   const [exhbt, file] = await Promise.all([store.getExhbt(id), store.getFile(fileId)]);
-  if (!exhbt || exhbt.userId !== user.id) return fail("Exhbt not found.", 404);
+  if (!exhbt || exhbt.userId !== user.id) return fail("Project not found.", 404);
   if (!file || file.userId !== user.id || file.kind !== "image") return fail("Picture not found.", 404);
   if (picked?.sourceFileId) {
     const source = await store.getFile(picked.sourceFileId);
@@ -87,7 +87,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // Sent twice: it is on the exhbt already, and nothing changes.
   if (doc.sections.some((s) => s.kind === "image" && s.fileId === fileId)) return new NextResponse(null, { status: 204 });
   if (doc.sections.some(isPicked)) {
-    if (!replaces) return fail("This exhbt already has a figure from your work.", 409);
+    if (!replaces) return fail("This project already has a figure from your work.", 409);
     doc = { ...doc, sections: doc.sections.filter((s) => !isPicked(s)) };
   }
   // Fresh draft: no figure picked yet (just made sure) and every graph is one the draft drew. Otherwise any graph may be the person's.
@@ -118,7 +118,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (result.why === "already") return new NextResponse(null, { status: 204 });
   // The layout takes nothing from the work, or its images are full. The page deletes the picture it uploaded.
   if (result.why === "not-wanted") return fail("This layout doesn't take a figure from your files.", 409);
-  if (!result.placed) return fail("There's no room for another image on this exhbt.", 409);
+  if (!result.placed) return fail("There's no room for another image on this project.", 409);
   let next = result.doc;
   // A layout that takes pictures (a gallery, a before and after, an event) takes the person's other uploaded pictures too,
   // after the lead, in the order uploaded, as many as it shows (withMoreImages stops at its cap). Each must be their own image file.
@@ -144,7 +144,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     flagged.add(v);
     unverified.push(n);
   }
-  if (!(await store.saveExhbtDraft(id, user.id, { ...next, unverified }))) return fail("Exhbt not found.", 404);
+  if (!(await store.saveExhbtDraft(id, user.id, { ...next, unverified }))) return fail("Project not found.", 404);
   // The graphs the figure took the place of are kept with the AI version, beside what is there, so the
   // editor can offer them back (decision 0026). Nothing reads them yet. A failure here loses nothing on the page.
   if (result.removed.length) {

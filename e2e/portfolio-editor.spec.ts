@@ -219,7 +219,7 @@ test.describe("Someone new", () => {
     await expect(page).toHaveURL(/\/exhbts\/[^/]+\/edit/);
     await fillTitle(page, "Timing the lunch queue");
     // Back at once, by the editor's own link: the title is saved before the page leaves.
-    await page.locator("header[data-topbar]").getByRole("link", { name: "Your portfolio" }).click();
+    await page.locator("header[data-topbar]").getByRole("link", { name: "Your exhbt" }).click();
     await waitReady(page);
     const tile = page.locator(`${READY} [data-owner="owner-only"][data-why="draft"]`);
     await expect(tile).toHaveCount(1);

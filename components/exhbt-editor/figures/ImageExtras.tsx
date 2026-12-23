@@ -194,7 +194,7 @@ function PickedLabelOf({ s }: { s: SectionOf<"image"> & { picked: Picked } }) {
                 requestAnimationFrame(() => button.current?.focus());
               }}
               data-path={tickPath}
-              aria-label="I may share this figure on my portfolio"
+              aria-label="I may share this figure on my exhbt"
               aria-invalid={issue ? true : undefined}
               aria-describedby={issue ? issueId(tickId) : undefined}
             />

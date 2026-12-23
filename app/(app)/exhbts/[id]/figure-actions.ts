@@ -27,7 +27,7 @@ export async function draftedGraph(id: string, index: number): Promise<{ ok: tru
   const gone = { ok: false as const, error: "The drafted graph isn't kept any more, so it can't be put back." };
   if (typeof id !== "string" || !UUID.test(id) || !Number.isInteger(index) || index < 0) return gone;
   const record = await getStore().getExhbt(id);
-  if (!record || record.userId !== user.id) return { ok: false, error: "This exhbt isn't yours to edit." };
+  if (!record || record.userId !== user.id) return { ok: false, error: "This project isn't yours to edit." };
 
   const chart = (await loadAiVersion(user.id, id)).graphs?.[index];
   if (!chart) return gone;

@@ -238,7 +238,7 @@ export function BlockTools({
           <div className="mt-2 rounded-[12px] border border-line px-3 py-2">
             {noneLeft ? (
               <p className="text-sm">
-                No rewrites left on this exhbt.{" "}
+                No rewrites left on this project.{" "}
                 <Link href="/account/billing" className="link font-semibold text-ink">
                   See your plan
                 </Link>

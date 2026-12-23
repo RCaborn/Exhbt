@@ -346,7 +346,7 @@ test.describe("Graphs in the editor and on the page", () => {
     await expect(page.getByText(/^(It's live|Your changes are live)\b/)).toHaveCount(0);
     await closeOpenSheet(page);
     await page.getByRole("button", { name: /things? to fix$/ }).click();
-    await expect(page.getByRole("region", { name: "Things to fix before publishing" })).toContainText(`Keep the whole exhbt to ${LIMITS.totalWords} words`);
+    await expect(page.getByRole("region", { name: "Things to fix before publishing" })).toContainText(`Keep the whole write-up to ${LIMITS.totalWords} words`);
     await expect(page.getByText(/^(It's live|Your changes are live)\b/)).toHaveCount(0);
   });
 

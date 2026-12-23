@@ -35,8 +35,8 @@ export function AddressBand({ username }: { username: string }) {
           <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
             <div>
               <Text as="p" display="block" color="secondary" className="max-w-[32rem]">
-                Pick a name and your portfolio is at {portfolioHost("name")}. Your address comes with {PLAN_NAMES.premium} and{" "}
-                {PLAN_NAMES.max}; on {PLAN_NAMES.free} you can try an exhbt and preview your portfolio first.{" "}
+                Pick a name and your exhbt is at {portfolioHost("name")}. Your address comes with {PLAN_NAMES.premium} and{" "}
+                {PLAN_NAMES.max}; on {PLAN_NAMES.free} you can add a project and preview your exhbt first.{" "}
                 <Link href="/pricing" className={ON_INK_LINK}>
                   Compare plans
                 </Link>
@@ -54,7 +54,7 @@ export function AddressBand({ username }: { username: string }) {
           <Text as="p" display="block" color="secondary" className="mt-8">
             {host} is shown here as an example. Alex McNeil is real, but the projects and numbers are made up.{" "}
             <Link href="/demo" className={ON_INK_LINK}>
-              Open the example portfolio
+              Open the example exhbt
             </Link>
           </Text>
         </div>

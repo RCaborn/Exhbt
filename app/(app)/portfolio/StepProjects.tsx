@@ -76,7 +76,7 @@ function SortableRow({ id, label, reduced, children }: { id: string; label: stri
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id,
     transition: reduced ? null : { duration: MOVE_MS, easing: EASE },
-    attributes: { roleDescription: "draggable tile" },
+    attributes: { roleDescription: "draggable project" },
   });
   const handle = (
     <button
@@ -132,7 +132,7 @@ export function StepProjects({
   const featured = state.featured && shown[0] === state.featured ? state.featured : null;
   const listKeys = featured ? shown.slice(1) : shown;
   const problems = checkTiles(state.tiles, tileKindsShownBy(state.sections)).problems;
-  const labelOf = (key: string) => byId.get(key)?.title ?? "exhbt";
+  const labelOf = (key: string) => byId.get(key)?.title ?? "project";
   const addable = SECTION_KEYS.filter((k) => !state.sections.includes(k));
   const justPicked = useRef(false);
 
@@ -234,7 +234,7 @@ export function StepProjects({
           <IconButton label={isFeatured ? `Take the star off ${p.title}` : `Feature ${p.title}`} pressed={isFeatured} onClick={() => feature(key)}>
             <Star aria-hidden size={16} strokeWidth={2} fill={isFeatured ? "currentColor" : "none"} />
           </IconButton>
-          <IconButton label={`Hide ${p.title} from your portfolio`} onClick={() => hide(key)}>
+          <IconButton label={`Hide ${p.title} from your exhbt`} onClick={() => hide(key)}>
             <EyeOff aria-hidden size={16} strokeWidth={2} />
           </IconButton>
           <Link href={`/exhbts/${key}/edit`} data-icon-button aria-label={`Edit ${p.title}`} title={`Edit ${p.title}`} className={ICON_BTN}>
@@ -254,17 +254,17 @@ export function StepProjects({
 
       {projects.length === 0 ? (
         <div className="rounded-[16px] border border-dashed border-field p-6 text-center">
-          <p className="font-semibold">No exhbts yet</p>
+          <p className="font-semibold">No projects yet</p>
           <p className="mt-1 text-graphite">Write up a project and it shows here, ready to put in order.</p>
           <div className="mt-4 flex justify-center">
             <Button href="/exhbts/new" variant="primary" size="sm">
-              Add an exhbt
+              Add a project
             </Button>
           </div>
         </div>
       ) : (
         <>
-          <p className="text-graphite">Top to bottom, as your portfolio shows them. Use the arrows, or drag the grip, to change the order.</p>
+          <p className="text-graphite">Top to bottom, as your exhbt shows them. Use the arrows, or drag the grip, to change the order.</p>
           <DndContext
             id="portfolio-tiles"
             sensors={sensors}
@@ -274,11 +274,11 @@ export function StepProjects({
             onDragCancel={() => setActiveId(null)}
             accessibility={{
               announcements,
-              screenReaderInstructions: { draggable: "To pick up a tile, press Space. Use the arrow keys to move it, then press Space to drop it. Press Escape to cancel." },
+              screenReaderInstructions: { draggable: "To pick up a project, press Space. Use the arrow keys to move it, then press Space to drop it. Press Escape to cancel." },
             }}
           >
             <SortableContext items={listKeys} strategy={verticalListSortingStrategy}>
-              <ul className="mt-4 space-y-2" aria-label="Tiles on your portfolio, in order" data-testid="tile-list">
+              <ul className="mt-4 space-y-2" aria-label="Projects on your exhbt, in order" data-testid="tile-list">
                 {featured && <li data-row={featured}>{row(featured, null)}</li>}
                 {listKeys.map((key) => (
                   <SortableRow key={key} id={key} label={labelOf(key)} reduced={reduced}>
@@ -300,23 +300,23 @@ export function StepProjects({
 
       {projects.length > 0 && shown.length === 0 && plan.isPublic && (
         <p role="alert" className="mt-4 rounded-[14px] border border-error/40 bg-surface px-4 py-3 text-error">
-          Every exhbt is hidden, so your portfolio is offline. Show at least one.
+          Every project is hidden, so your exhbt is offline. Show at least one.
         </p>
       )}
 
       {state.hidden.some((id) => byId.has(id)) && (
         <section aria-labelledby="hidden-heading" className="mt-8" data-testid="hidden-tray">
           <h3 id="hidden-heading" className="text-[1.0625rem] font-sans font-semibold tracking-normal">
-            Hidden from your portfolio
+            Hidden from your exhbt
           </h3>
-          <p className="mt-1 text-sm text-graphite">Still live at their own links, but not on your portfolio.</p>
+          <p className="mt-1 text-sm text-graphite">Still live at their own links, but not on your exhbt.</p>
           <ul className="mt-3 space-y-2">
             {state.hidden
               .filter((id) => byId.has(id))
               .map((id) => (
                 <li key={id} data-hidden-key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-dashed border-field px-4 py-2.5">
                   <span className="min-w-0 break-words text-graphite">{byId.get(id)!.title}</span>
-                  <Button size="sm" onClick={() => show(id)} label={`Show ${byId.get(id)!.title} on your portfolio`}>
+                  <Button size="sm" onClick={() => show(id)} label={`Show ${byId.get(id)!.title} on your exhbt`}>
                     <Eye aria-hidden size={15} strokeWidth={2} /> Show
                   </Button>
                 </li>
@@ -327,7 +327,7 @@ export function StepProjects({
 
       <section aria-labelledby="sections-heading" className="mt-10 border-t border-line pt-8" data-testid="sections-panel">
         <h3 id="sections-heading" className="text-[1.0625rem] font-sans font-semibold tracking-normal">
-          Sections on your portfolio
+          Sections on your exhbt
         </h3>
         <p className="mt-1 text-sm text-graphite">Your name and intro stay at the top. In the preview, drag the sections or use their arrows to change the order.</p>
         <ul className="mt-3 space-y-2">
@@ -343,7 +343,7 @@ export function StepProjects({
                       <Pencil aria-hidden size={16} strokeWidth={2} />
                     </IconButton>
                   )}
-                  <IconButton label={`Take ${SECTION_NAMES[key]} off your portfolio`} onClick={() => removeSection(key)}>
+                  <IconButton label={`Take ${SECTION_NAMES[key]} off your exhbt`} onClick={() => removeSection(key)}>
                     <X aria-hidden size={16} strokeWidth={2.25} />
                   </IconButton>
                 </div>
@@ -411,7 +411,7 @@ export function StepProjects({
       {(drafts.length > 0 || projects.length > 0) && (
         <section aria-labelledby="drafts-heading" className="mt-10 border-t border-line pt-8">
           <h3 id="drafts-heading" className="text-[1.0625rem] font-sans font-semibold tracking-normal">
-            {drafts.length ? "Not on your portfolio yet" : "Another project?"}
+            {drafts.length ? "Not on your exhbt yet" : "Another project?"}
           </h3>
           {drafts.length > 0 && (
             <ul className="mt-3 space-y-2">
@@ -428,8 +428,8 @@ export function StepProjects({
             </ul>
           )}
           <div className="mt-4">
-            <Button href="/exhbts/new" size="sm" label="Add an exhbt">
-              <Plus aria-hidden size={15} strokeWidth={2.5} /> Add an exhbt
+            <Button href="/exhbts/new" size="sm" label="Add a project">
+              <Plus aria-hidden size={15} strokeWidth={2.5} /> Add a project
             </Button>
           </div>
         </section>

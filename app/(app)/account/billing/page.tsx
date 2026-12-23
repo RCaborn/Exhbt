@@ -62,7 +62,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const saysClosed = !open && plan !== "institutional" && !(paidByStripe && stripeOn);
   const stripeReason = status === "error" ? publicStripeReason(reason) : undefined;
   const message = stripeReason ?? (status && !(status === "unavailable" && saysClosed) ? STATUS[status] : undefined);
-  const back = portfolioFirst ? { href: "/portfolio", label: "Back to your portfolio" } : { href: "/exhbts", label: "Back to your exhbts" };
+  const back = portfolioFirst ? { href: "/portfolio", label: "Back to your exhbt" } : { href: "/exhbts", label: "Back to your projects" };
   const other: PaidPlan = plan === "max" ? "premium" : "max";
   // Free while anyone can pay: their own page at the address they would get. Paid and just back from Stripe: what comes next.
   const store = getStore();
@@ -95,14 +95,14 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       )}
       {status === "success" && portfolioFirst && (
         <div>
-          <Button href="/portfolio" size="sm">Back to your portfolio</Button>
+          <Button href="/portfolio" size="sm">Back to your exhbt</Button>
         </div>
       )}
 
       {plan === "free" && open && (
-        <PageSection id="online" title="Put your portfolio online" lead="This is your page at the address you would get. Choose a plan below to publish it.">
+        <PageSection id="online" title="Put your exhbt online" lead="This is your page at the address you would get. Choose a plan below to publish it.">
           <PortfolioPreview
-            host={portfolioHost(profile?.username || "your-name")}
+            host={portfolioHost(profile?.username || "name")}
             name={profile?.name ?? ""}
             titles={exhbts.map((e) => e.doc.title).filter(Boolean)}
           />
@@ -203,7 +203,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             </form>
           )}
           <p className="mt-6 text-sm text-graphite">
-            If you move to a smaller plan, nothing is deleted. Your portfolio shows your first exhbts in the order you
+            If you move to a smaller plan, nothing is deleted. Your exhbt shows your first projects in the order you
             set, up to the new plan&rsquo;s limit, and the rest stay in your account to publish again if you upgrade.
           </p>
         </PageSection>

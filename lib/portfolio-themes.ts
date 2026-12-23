@@ -297,7 +297,7 @@ function lightPalette(p: Partial<Palette> & { deep: string }): Palette {
 const EXHBT: Base = {
   look: "exhbt",
   name: "Exhbt",
-  blurb: "White, mint and rounded. Matches the exhbt site.",
+  blurb: "White, mint and rounded. Matches the Exhbt site.",
   suits: "Any role",
   photo: "round",
   palette: {

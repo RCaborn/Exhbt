@@ -62,13 +62,13 @@ export function LookPanel(): ReactNode {
   return (
     <div className="pe-look" data-look-menu>
       <Text type="body" color="secondary" className="pe-look-lead">
-        Colours, type and layout. Your words and exhbts stay the same in every look, on your portfolio and on each exhbt.
+        Colours, type and layout, on your exhbt and on every project. Your words and projects stay the same in every look.
       </Text>
       {savedButLocked && (
         <Banner
           status="info"
           title={`Your saved look, ${savedButLocked}, comes with a plan you are not on now`}
-          description="Your portfolio shows the default until you are back on it, then it returns."
+          description="Your exhbt shows the default until you are back on it, then it returns."
           data-testid="look-held"
         />
       )}

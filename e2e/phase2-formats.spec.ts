@@ -1062,7 +1062,7 @@ test.describe("A picture the person removed mid-batch is not deleted again by th
     expect(deletes.length).toBe(0);
     await expect(page.getByText(/there was no room/)).toHaveCount(0);
     // One delete, for the removed picture, when the person leaves (by the way back: the page stays alive to be watched).
-    await page.getByRole("link", { name: "Your exhbts", exact: true }).first().click();
+    await page.getByRole("link", { name: "Your projects", exact: true }).first().click();
     await expect.poll(() => deletes.length).toBe(1);
     await page.waitForTimeout(1000);
     expect(deletes.length).toBe(1);

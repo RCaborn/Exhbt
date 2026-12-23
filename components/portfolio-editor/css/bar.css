@@ -15,6 +15,11 @@
     margin-inline-start: auto;
     min-width: 0;
   }
+  /* Astryx's hint under the bar, "← → to navigate", is not for an open menu: it went with the focus into
+     Look or More, and from there to the top left corner of the window, for a mouse too. */
+  .pe-bar [role="toolbar"]:has([aria-expanded="true"]) > [popover] {
+    display: none;
+  }
   .pe-bar-start {
     display: inline-flex;
     align-items: center;
@@ -425,6 +430,10 @@
     .pe-first-body {
       grid-template-columns: minmax(24rem, 30rem) minmax(0, 1fr);
     }
+  }
+  /* Each step takes the room its own words need, so the longest label isn't cut short beside a short one. */
+  .pe-first-steps [data-strip-step] {
+    flex: 1 1 auto;
   }
   .pe-first-now {
     display: grid;
