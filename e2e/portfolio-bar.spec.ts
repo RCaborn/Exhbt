@@ -4,7 +4,7 @@ import { PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { FULL, fullFixture } from "./fixtures/portfolio-pages";
-import { atRest } from "./page-editor";
+import { atRest, pressInPlace } from "./page-editor";
 import { closePayments, PAYMENTS_NOT_OPEN, priceLinks } from "./payments-closed";
 import { HOME, READY, call, countActions, expect, focusedPath, fresh, inWords, openEditor, setKind, settle, stateNow, test, valueAt, waitReady, waitSaved } from "./portfolio-editor";
 
@@ -1094,7 +1094,7 @@ test.describe("Glass on what floats (decision 0043)", () => {
     }
     // The bar's own controls are always in view, so a press on one leaves the page where it is, there and back.
     await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
-    await page.locator(BAR).getByRole("button", { name: "Job links" }).click();
+    await pressInPlace(page, page.locator(BAR).getByRole("button", { name: "Job links" }));
     await expect(page.locator("[data-job-links-menu]")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-job-links-menu]")).toBeHidden();

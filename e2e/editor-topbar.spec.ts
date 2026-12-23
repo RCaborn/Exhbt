@@ -3,7 +3,7 @@ import { expect, test, type Page } from "./editor-test";
 import { validateForPublish, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { FORMAT_RULES, FORMATS, OFFERED_FORMATS } from "../lib/exhbt/formats";
 import { openBankingDoc } from "../lib/exhbt/sample";
-import { BLUR, canon, docNow, field, focusedPath, frame, freshName, glassOf, offered, openDoc, openNew, openTiming, pageOrder, READY, settle, typeIn, undoLabel, waitReady, waitSaved } from "./page-editor";
+import { BLUR, canon, docNow, field, focusedPath, frame, freshName, glassOf, offered, openDoc, openNew, openTiming, pageOrder, pressInPlace, READY, settle, typeIn, undoLabel, waitReady, waitSaved } from "./page-editor";
 import { closePayments } from "./payments-closed";
 
 /*
@@ -551,8 +551,10 @@ test.describe("glass on what floats (decision 0043)", () => {
     expect(reached).toBeGreaterThan(20);
     // The bar's own controls are always in view, so a press on one leaves the page where it is, there and back.
     await page.evaluate(() => window.scrollTo({ top: 700, behavior: "instant" }));
-    await openMenu(page);
+    await pressInPlace(page, bar(page).getByRole("button", { name: "Menu" }));
+    await expect(bar(page).locator(".xe-pop-panel").filter({ visible: true })).toHaveCount(1);
     await page.keyboard.press("Escape");
+    await expect(bar(page).locator(".xe-pop-panel").filter({ visible: true })).toHaveCount(0);
     await settle(page);
     expect(await page.evaluate(() => window.scrollY)).toBe(700);
   });
