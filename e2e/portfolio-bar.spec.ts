@@ -1087,7 +1087,7 @@ test.describe("Glass on what floats (decision 0043)", () => {
     for (const [name, sel] of [["look", "[data-look-menu]"], ["job-links", "[data-job-links-menu]"]] as const) {
       await call(page, "open", name);
       await expect(page.locator(sel)).toBeVisible();
-      await settle(page);
+      await atRest(page);
       expect(await page.locator(sel).evaluate((el) => (el.closest("[popover]") ?? el).getBoundingClientRect().top), name).toBeGreaterThanOrEqual(foot);
       await call(page, "close");
       await expect(page.locator(sel)).toBeHidden();
@@ -1133,7 +1133,8 @@ test.describe("Glass on what floats (decision 0043)", () => {
     const sheet = '[data-sheet="address"]';
     const head = page.locator(`${sheet} .pe-sheet-head`);
     await expect(head).toBeVisible();
-    await settle(page);
+    // Where it stands is read once it has slid in.
+    await atRest(page);
     expect((await glassOf(page, `${sheet} .pe-sheet-head`, "::before")).blur).toContain("blur(");
     expect((await glassOf(page, `${sheet} .pe-sheet-form`)).blur, "the form lies on solid ground").toBe("none");
     const at = (await head.boundingBox())!;
