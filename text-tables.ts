@@ -1,5 +1,6 @@
 import type { RawTable } from "./read";
-import { squash } from "./num";
+import { inBrackets, isGap, squash } from "./num";
+import { whenOf } from "./when";
 
 /**
  * Tables that arrive as lines of text, which is how a table in a PDF or a Word file reaches us:
@@ -11,8 +12,9 @@ import { squash } from "./num";
  *  D  "Old window: 1 of 6 found the hours", a count and its whole on each line
  * Anything that doesn't repeat evenly is left as prose: a wrong table is worse than none.
  */
-export const isNumberish = (s: string) => /^[~<>≈]?\s*[-+−–]?\s*[£$€]?\s*[-+−–]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\s*(%|°C?|[a-zA-Zµ/²³]{1,5})?(\s*\([^)]*\))?$/.test(s.trim()) && /\d/.test(s.replace(/\([^)]*\)/g, ""));
-const isEmpty = (s: string) => /^(-|–|—|n\/a|\.\.)?$/i.test(s.trim());
+export const isNumberish = (s: string) => /^[~<>≈]?\s*[-+−–]?\s*[£$€]?\s*[-+−–]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\s*(%|°C?|[a-zA-Zµ/²³]{1,5})?(\s*\([^)]*\))?$/.test(s.trim()) && /\d/.test(s.replace(/\([^)]*\)/g, "")) || inBrackets(s);
+/** What people write where a reading is missing. */
+export const isLost = (s: string) => isGap(s) || /^\(?(?:lost|missing|closed|shut|broken|spoilt|spoiled|void|absent|ill|away|unclear|illegible|no (?:data|reading|record|sample)|not (?:measured|recorded|taken|done|known|read|open)|n\.?[dkr]\.?|tbc|x)\)?\.?$/i.test(s.trim());
 const CAPTION = /^\s*(table|tab\.|listing)\s*[\dA-Z]+(?:\.\d+)?\b[:.]?\s*/i;
 const OTHER_CAPTION = /^\s*(fig(ure|\.)?|photo|plate|chart)\s*\d/i;
 
@@ -22,11 +24,11 @@ export function textTables(text: string, file: string): { tables: RawTable[]; pr
   const stop = lines.findIndex((l) => /^\s*#*\s*(references|bibliography|works cited|reference list)\s*:?\s*$/i.test(l));
   const body = stop < 0 ? lines : lines.slice(0, stop);
   const out: RawTable[] = [], used = new Set<number>();
-  const add = (head: string[], rows: string[][], i: number, caption?: string, kind: RawTable["from"]["kind"] = "doc-table") => {
+  const add = (head: string[], rows: string[][], i: number, caption?: string, notes: string[] = [], kind: RawTable["from"]["kind"] = "doc-table") => {
     let cap = caption;
     for (let k = i; k >= Math.max(0, i - 3) && !cap; k--) if (CAPTION.test(body[k]!)) cap = squash(body[k]!);
     const no = CAPTION.exec(cap ?? "")?.[0]?.trim().replace(/[:.]$/, "");
-    out.push({ from: { kind, file, part: no ? no.toLowerCase() : `line ${i + 1}` }, head: head.map(squash), rows: rows.map((r) => r.map(squash)), caption: cap });
+    out.push({ from: { kind, file, part: no ? no.toLowerCase() : `line ${i + 1}` }, head: head.map(squash), rows: rows.map((r) => r.map(squash)), caption: cap, ...(notes.length ? { notes } : {}) });
   };
   spaced(body, used, add);
   counts(body, used, add);
@@ -37,14 +39,43 @@ export function textTables(text: string, file: string): { tables: RawTable[]; pr
   const prose = lines.filter((l, i) => !used.has(i) && !/^\s*-?\s*\d{1,3}\s*-?\s*$/.test(l)).join("\n");
   return { tables: out.slice(0, 12), prose };
 }
-type Add = (head: string[], rows: string[][], i: number, caption?: string) => void;
+type Add = (head: string[], rows: string[][], i: number, caption?: string, notes?: string[]) => void;
+const lost = (row: string) => `${row.slice(0, 40)} is missing: its line has a number too few or too many.`;
+
+/** Where each cell of a line kept apart by spaces starts and ends. */
+const places = (l: string) => [...l.matchAll(/\S+(?:\s\S+)*/g)].map((m) => ({ a: m.index, b: m.index + m[0].length, t: m[0] }));
+/** A line with a cell left blank, put back under its columns by where each number stands on the page. Null when that isn't plain. */
+function under(line: string, full: string[], k: number): string[] | null {
+  if (/[|\t]/.test(line)) return null;
+  const mine = places(line), like = full.map(places).filter((p) => p.length === k); if (!like.length || mine.length >= k || mine.length < 2) return null;
+  const out = new Array<string>(k).fill(""); let last = -1;
+  for (const c of mine) {
+    const far = Array.from({ length: k }, (_, j) => Math.min(...like.map((p) => Math.min(Math.abs(p[j]!.a - c.a), Math.abs(p[j]!.b - c.b))))), j = far.indexOf(Math.min(...far));
+    if (j <= last || far[j]! > 2) return null; out[j] = c.t; last = j;
+  }
+  return out;
+}
+/** A line of data: a name and then nothing but numbers. */
+const isData = (c: string[]) => c.length > 1 && !!c[0] && !isNumberish(c[0]) && /[a-z]/i.test(c[0]) && c.slice(1).every((v) => isNumberish(v) || isLost(v)) && c.slice(1).some(isNumberish);
+/** The heading of a table whose first line is already a row: a line just above with one name fewer, over the number columns. */
+function shortHead(lines: string[], i: number, k: number, cut: (l: string) => string[], used: Set<number>): { at: number; head: string[] } | null {
+  for (let n = i - 1; n >= Math.max(0, i - 3); n--) {
+    const l = lines[n]!; if (!l.trim() || /^\s*[-|:=\s]+$/.test(l)) continue;
+    const c = cut(l).filter(Boolean); if (used.has(n) || CAPTION.test(l) || OTHER_CAPTION.test(l) || /^\s*#/.test(l) || c.length !== k - 1) return null;
+    if (c.some((h) => h.length > 40 || /[a-z]{2}[.!?:]$/.test(h) || isNumberish(h) && !whenOf(h) && !/[a-z%£]/i.test(h)) || k === 2 && (!/^\s{3,}/.test(l) || c[0]!.split(" ").length > 4)) return null;
+    // A name that stands over the names is theirs, and the blank is over another column.
+    const p = places(l), q = places(lines[i]!); if (!/[|\t]/.test(l) && p.length === k - 1 && q.length === k && p[0]!.a <= q[0]!.a + 1 && p[0]!.b < q[1]!.a && !whenOf(c[0]!)) { const j = Array.from({ length: k - 1 }, (_, m) => m + 1).find((m) => !p.some((h) => h.a < q[m]!.b + 2 && h.b > q[m]!.a - 2)); return j === undefined ? null : { at: n, head: [...c.slice(0, j), "", ...c.slice(j)] }; }
+    return { at: n, head: ["", ...c] };
+  }
+  return null;
+}
 
 function spaced(lines: string[], used: Set<number>, add: Add) {
   const cut = (l: string) => (l.includes("|") && l.split("|").length > 2 ? l.replace(/^\s*\||\|\s*$/g, "").split("|") : l.includes("\t") ? l.split("\t") : l.trim().split(/\s{2,}/)).map((c) => c.trim());
   for (let i = 0; i < lines.length; i++) {
     const k = cut(lines[i]!).length;
     if (k < 2 || !lines[i]!.trim()) continue;
-    const rows: string[][] = [], took: number[] = [];
+    const rows: string[][] = [], took: number[] = [], notes: string[] = [];
     let j = i, miss = 0;
     for (; j < lines.length && miss < 4; j++) {
       const l = lines[j]!, c = cut(l);
@@ -54,17 +85,27 @@ function spaced(lines: string[], used: Set<number>, add: Add) {
         if (rows.length > 1 && same(c, rows[0]!)) { miss = 0; continue; }
         rows.push(c); took.push(j); miss = 0; continue;
       }
+      // A blank cell costs that cell. It doesn't cost the row, or the rows under it.
+      const gap = rows.length > 0 && k > 2 && c.length < k && c.length > 1 && !isNumberish(c[0]!) && c.slice(1).every((v) => isNumberish(v) || isLost(v)) ? under(l, took.map((t) => lines[t]!), k) : null;
+      if (gap && gap[0]) { rows.push(gap); took.push(j); miss = 0; continue; }
+      // One space where the others have two.
+      const run = c.length === k - 1 && /^(.*[a-z)])\s+(\S+)$/i.exec(c[0]!); if (run && rows.length > 0 && isNumberish(run[2]!) && c.slice(1).every((v) => isNumberish(v))) { rows.push([run[1]!, run[2]!, ...c.slice(1)]); took.push(j); miss = 0; continue; }
       // A row that wrapped on to a second line: the two halves add up to one row.
       const next = lines[j + 1] ? cut(lines[j + 1]!) : [];
       if (rows.length > 2 && c.length >= 1 && c.length < k && next.length > 1 && c.length + next.length === k + 1) { rows.push([...c.slice(0, -1), `${c[c.length - 1]} ${next[0]}`, ...next.slice(1)]); took.push(j, j + 1); j++; miss = 0; continue; }
       // pandas prints the row name's own heading on a line of its own
       if (rows.length === 1 && c.length === 1 && /^\w{1,20}$/.test(c[0]!)) { rows[0]![0] ||= c[0]!; continue; }
+      // A line that can't be placed is left out by name, and the table goes on.
+      if (rows.length > 1 && k > 2 && isData(c) && next.length === k && isData(next)) { notes.push(lost(c[0]!)); took.push(j); miss = 0; continue; }
       break;
     }
     if (rows.length < 3 || (k === 2 && rows.filter((r) => isNumberish(r[1]!)).length < rows.length - 1)) continue;
     took.forEach((t) => used.add(t));
     const [h, ...rest] = rows as [string[], ...string[][]];
-    if (h.some((c) => c && !isNumberish(c)) || rest.length < 3) add(h, rest, i); else add(h.map((_, n) => (n ? `Column ${n + 1}` : "Name")), rows, i);
+    // The first line is a row like the ones under it, so the heading is the shorter line above, or there is none.
+    const data = isData(h) && rest.every((r) => isData(r)) && !h.slice(1).every((c) => /^(?:19|20)\d\d$/.test(c)), over = data ? shortHead(lines, i, k, cut, used) : null;
+    if (over) { used.add(over.at); add(over.head, rows, over.at, undefined, notes); }
+    else if (!data && h.some((c) => c && !isNumberish(c)) || !data && rest.length < 3) add(h, rest, i, undefined, notes); else add(h.map((_, n) => (n ? `Column ${n + 1}` : "")), rows, i, undefined, notes);
     i = j - 1;
   }
 }
@@ -110,7 +151,7 @@ function fold(cells: string[]): { head: string[]; rows: string[][] } | null {
     // Evenly spaced numbers read across are the marks on a graph's axis, not a table.
     const run = full.flat().filter((v) => isNumberish(v)).map((v) => Number(v.replace(/[^\d.−-]/g, "").replace("−", "-")));
     if (run.length > 3 && run.every((v, i) => i < 2 || Math.abs(v - 2 * run[i - 1]! + run[i - 2]!) < 1e-6)) continue;
-    const kinds = Array.from({ length: k }, (_, c) => { const col = full.map((r) => r[c]!); const n = col.filter((v) => isNumberish(v)).length, e = col.filter(isEmpty).length; return n + e === col.length && n > 0 ? "number" : n === 0 ? "text" : "mixed"; });
+    const kinds = Array.from({ length: k }, (_, c) => { const col = full.map((r) => r[c]!); const n = col.filter((v) => isNumberish(v)).length, e = col.filter(isLost).length; return n + e === col.length && n > (e ? 1 : 0) ? "number" : n === 0 ? "text" : "mixed"; });
     if (kinds.includes("mixed") || !kinds.slice(1).includes("number")) continue;
     const score = kinds.filter((x) => x === "number").length / k + (kinds[0] === "text" ? 0.6 : 0) + (off === k ? 0.5 : off ? 0.35 : 0) + (new Set(full.map((r) => r[0])).size === full.length ? 0.4 : 0) - (over ? 0.3 : 0);
     if (!best || score > best.score) best = { head, rows, score };
@@ -119,23 +160,26 @@ function fold(cells: string[]): { head: string[]; rows: string[][] } | null {
 }
 
 function named(lines: string[], used: Set<number>, add: Add) {
-  const row = /^(\S(?:.*?\S)??)((?:\s+[-+−]?[£$€]?\d[\d.,]*%?){2,8})$/;
+  const row = /^(\S(?:.*?\S)??)((?:\s+(?:[-+−]?[£$€]?\d[\d.,]*%?|\([£$€]?\d[\d.,]*[mk]?\))){2,8})$/;
   for (let i = 0; i < lines.length; i++) {
-    const rows: string[][] = [];
+    const rows: string[][] = [], notes: string[] = [];
     let j = i, k = 0;
+    const read = (l?: string) => { const m = l !== undefined && l.length <= 90 ? row.exec(l.trim()) : null; return m ? { m, v: m[2]!.trim().split(/\s+/) } : null; };
     for (; j < lines.length && !used.has(j); j++) {
-      const m = row.exec(lines[j]!.trim());
-      if (!m || lines[j]!.length > 90) break;
-      const v = m[2]!.trim().split(/\s+/);
-      if (k && v.length !== k) break;
+      const got = read(lines[j]); if (!got) break; const { m, v } = got;
+      // One line with a number too few is left out by name. The rows under it still count.
+      if (k && v.length !== k) { if (rows.length > 1 && read(lines[j + 1])?.v.length === k) { notes.push(lost(m[1]!)); continue; } break; }
       k = v.length; rows.push([m[1]!, ...v]);
     }
     // A sentence that ends in two numbers now and then isn't a table; three in a row with the same shape is.
     if (rows.length < 3 || rows.some((r) => r[0]!.split(" ").length > 6)) { continue; }
+    // Numbers in brackets all the way down a column are spreads, and stand beside a number. They are no column of losses.
+    if (Array.from({ length: k }, (_, c) => rows.every((r) => inBrackets(r[c + 1]!))).some(Boolean)) continue;
     const over = lines[i - 1] ?? "", parts = over.includes("/") ? over.split(/\s*\/\s*/) : over.trim().split(/\s+/);
-    const head = parts.length === k + 1 ? parts : ["Name", ...Array.from({ length: k }, (_, c) => `Column ${c + 2}`)];
-    for (let n = i - (parts.length === k + 1 ? 1 : 0); n < j; n++) used.add(n);
-    add(head, rows, i - 1);
+    const brief = parts.length === k && !CAPTION.test(over) && !OTHER_CAPTION.test(over) && !/[.!?:,]$/.test(over.trim()) && !/^#/.test(over.trim()) && parts.every((p) => whenOf(p)), named = parts.length === k + 1 || brief;
+    const head = brief ? ["", ...parts] : named ? parts : ["", ...Array.from({ length: k }, (_, c) => `Column ${c + 2}`)];
+    for (let n = i - (named ? 1 : 0); n < j; n++) used.add(n);
+    add(head, rows, i - 1, undefined, notes);
     i = j;
   }
 }

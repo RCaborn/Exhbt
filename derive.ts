@@ -2,6 +2,7 @@ import { has, isNum, numeric, type Col, type Table } from "./table";
 import { dayText, fitLine, plainName, stats, type Grain } from "./num";
 import { crossed, inTheirOrder, summed, type Cut as Joined } from "./cuts";
 import { turned, whenOf } from "./small";
+import { nounOf } from "./reader";
 import { cutsIn, namesAfter, TYPES, type Cut, type Event, type Reference, type Said, type Sentence } from "./text";
 
 /**
@@ -178,7 +179,7 @@ function outcomes(t: Table, said: Said[]) {
 /* ---------------- each place, before and after ---------------- */
 
 function panel(t: Table, id: string): Table | null {
-  const label = t.cols.find((c) => c.type === "label"), stage = t.cols.find((c) => c.spans && c.levels!.length === 2);
+  const label = t.cols.find((c) => c.type === "label"), stage = t.cols.find((c) => c.spans && c.levels!.length === 2), one = label ? nounOf(plainName(label.name).toLowerCase()) : "row";
   if (!label || !stage || t.n > 50_000) return null;
   const units = new Map<string, number[]>(); label.raw.forEach((l, i) => { if (t.keep[i]) (units.get(l) ?? units.set(l, []).get(l)!).push(i); });
   if (units.size < 6 || units.size > 2000 || t.n / units.size < 4) return null;
@@ -189,13 +190,13 @@ function panel(t: Table, id: string): Table | null {
     const side = (k: number) => rows.map((r) => { const s = stats(r.filter((i) => stage.lv![i] === k && has(m, i)).map((i) => m.num![i]!)); return s ? s.mean : NaN; }), a = side(0), b = side(1);
     if (a.filter((v, i) => !Number.isNaN(v) && !Number.isNaN(b[i]!)).length < 6) continue;
     any = true;
-    const unit = m.unit === "%" ? "points" : m.unit, short = (m.say ?? plainName(m.name)).slice(0, 26), made = (what: string) => `${what} "${m.name}" for each ${t.rowName}, ${stage.levels!.join(" and ")}`;
+    const unit = m.unit === "%" ? "points" : m.unit, short = (m.say ?? plainName(m.name)).slice(0, 26), made = (what: string) => `${what} "${m.name}" for each ${one}, ${stage.levels!.join(" and ")}`;
     const put = (name: string, v: number[], u: string | undefined, why: string) => cols.push({ name, short: name, type: "number", unit: u, dp: m.dp + 1, raw: [], num: Float64Array.from(v), gaps: v.filter(Number.isNaN).length, made: why });
     put(`${short} before`, a, m.unit, made("the average"));
     put(`${short} after`, b, m.unit, made("the average"));
     put(`${short} change`, b.map((v, i) => v - a[i]!), unit, made("the change in the average"));
   }
-  return any ? { id, from: t.from, n: ids.length, cols, left: [], keep: new Uint8Array(ids.length).fill(1), notes: [...t.notes, `One row for each ${t.rowName}: its average ${stage.levels![0]} and its average ${stage.levels![1]}.`], rowName: t.rowName, made: true } : null;
+  return any ? { id, from: t.from, n: ids.length, cols, left: [], keep: new Uint8Array(ids.length).fill(1), notes: [...t.notes, `One row for each ${one}: its average ${stage.levels![0]} and its average ${stage.levels![1]}.`], rowName: one, made: true } : null;
 }
 
 /* ---------------- an essay's dates and sources ---------------- */

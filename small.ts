@@ -1,6 +1,8 @@
 import { dayText, normaliseUnit, plainName, round, unitFactor } from "./num";
 import { has, numeric, sayCol, type Col, type Table } from "./table";
 import type { Said, Sentence } from "./text";
+import { whenOf, type When } from "./when";
+export { whenOf };
 
 /**
  * Tables of a few rows, where each row is a thing of its own: a mix, a room, a year. A cloud or a row
@@ -73,23 +75,6 @@ export function smallView(t: Table, v: Asked, pairs: { diff: string; a: string; 
 
 /* ---------------- wide tables, turned round ---------------- */
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-const STAGE = /^(.*?)\b(week|wk|day|visit|month|year|yr|session|round|stage|term|wave|phase|hour|lap|test|point|check|site)[ _.-]*(\d+)\b(.*)$/i;
-type When = { kind: string; at: number; said: string; rest: string; round?: boolean };
-/** Whether a heading is a time or a stage: "Jan", "FY2023", "2021/22", "Q3", "Week 4", "Visit 2 (kg)". */
-export function whenOf(head: string): When | null {
-  const h = head.replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/_/g, " ").replace(/\s+/g, " ").trim();
-  let q = /^([a-z]{3,9})\.?(?:[ -]?'?(\d{4}|\d{2}))?$/i.exec(h);
-  if (q) { const k = MONTHS.indexOf(q[1]!.slice(0, 3).toLowerCase()), full = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"][k]; if (k >= 0 && full!.startsWith(q[1]!.toLowerCase().replace(/^sept$/, "sep"))) { const y = q[2] ? Number(q[2]) + (q[2].length === 2 ? 2000 : 0) : 0; return { kind: "Month", at: y * 12 + k, said: `${full!.charAt(0).toUpperCase()}${full!.slice(1, 3)}${y ? ` ${y}` : ""}`, rest: "" }; } }
-  // Days of the week and terms have no first one everywhere, so without a year they keep the file's order.
-  q = /^(mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i.exec(h); if (q) return { kind: "Day", at: 0, said: h, rest: "", round: true };
-  q = /^(spring|summer|autumn|fall|winter|michaelmas|hilary|lent|trinity|easter)(?: (?:term|semester))?(?: '?(\d{4}|\d{2}))?$/i.exec(h); if (q) { const y = q[2] ? Number(q[2]) + (q[2].length === 2 ? 2000 : 0) : 0, k = { spring: 1, lent: 1, hilary: 1, easter: 2, summer: 3, trinity: 3, autumn: 4, fall: 4, michaelmas: 4, winter: 5 }[q[1]!.toLowerCase()]!; return y ? { kind: "Term", at: y * 6 + k, said: h, rest: "" } : { kind: "Term", at: 0, said: h, rest: "", round: true }; }
-  q = /^(.*?)\b(?:(FY|AY|CY)\s?'?)?((?:19|20)\d\d)(?:\s?[/\u2013-]\s?(?:\d{4}|\d{2}))?$/i.exec(h);
-  if (q && (q[1]!.trim() === "" || /[a-z]{3}/i.test(q[1]!))) return { kind: "Year", at: Number(q[3]), said: h.slice(q[1]!.length).replace(/^FY\s?/i, ""), rest: q[1]!.trim() };
-  q = /^q([1-4])(?:\s?'?(\d{4}|\d{2}))?$/i.exec(h); if (q) { const y = q[2] ? Number(q[2]) + (q[2].length === 2 ? 2000 : 0) : 0; return { kind: "Quarter", at: y * 4 + Number(q[1]) - 1, said: `Q${q[1]}${y ? ` ${y}` : ""}`, rest: "" }; }
-  q = STAGE.exec(h); if (q && !q[4]!.trim()) { const w = q[2]!.toLowerCase().replace(/^wk$/, "week").replace(/^yr$/, "year"), W = w.charAt(0).toUpperCase() + w.slice(1); return { kind: W, at: Number(q[3]), said: `${W} ${q[3]}`, rest: q[1]!.trim() }; }
-  return null;
-}
 /** What the cells of a wide table measure, where the write-up says so: "Mean height in cm", "Sales in £m", or "mean grip" over a file called grip. */
 function measured(all: Sentence[], unit: string | undefined, file: string): string {
   const no = /^(totals?|figures?|numbers?|values?|results?|data|amounts?|readings?|all|are|is|was|were|given|measured|recorded|everything|it|them|each|table|graph)$/i, base = file.replace(/\.[a-z]+$/i, "").toLowerCase();

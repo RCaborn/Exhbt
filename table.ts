@@ -1,7 +1,9 @@
 import { PLOT_LIMITS, type ColumnType, type Source } from "./recipe";
 import type { RawTable } from "./read";
-import { cellNumber, headingUnit, isGap, normaliseUnit, parseDay, plainName, squash, stats, unitFactor, type Cell, type Grain } from "./num";
+import { cellNumber, headingUnit, inBrackets, isGap, normaliseUnit, parseDay, plainName, squash, stats, unitFactor, type Cell, type Grain } from "./num";
 import { cellSaysOut, leftOut, tame, type Sentence } from "./text";
+import { timesIn } from "./when";
+import { namesColumn } from "./reader";
 
 /** A table with its columns typed, its gaps found and the odd cells put right, each with a note saying so. */
 export type Col = {
@@ -25,7 +27,7 @@ export type Col = {
   tests?: { on: string; is: string; not: boolean };
 };
 export type Left = { row: number; why: string; name: string };
-export type Table = { id: string; from: Source; /** The words over it in the document. */ caption?: string; n: number; cols: Col[]; /** Rows not used in any sum, by the person's own word. */ left: Left[]; keep: Uint8Array; notes: string[]; rowName: string; confirm?: boolean; more?: number; made?: boolean; /** A wide table turned round: the columns that hold the thing, when, and the value. */ turned?: { thing: string; when: string; value: string }; /** The table that holds this one's columns turned round, which is the one to draw. */ turnedInto?: string; /** One row for each answer, counted or added up from another table: how many rows stand behind it, and what they are. */ summary?: { of: number; rows: string } };
+export type Table = { id: string; from: Source; /** The words over it in the document. */ caption?: string; n: number; cols: Col[]; /** Rows not used in any sum, by the person's own word. */ left: Left[]; keep: Uint8Array; notes: string[]; rowName: string; /** The write-up gives this many of them itself, so its word stands whatever anyone else calls a row. */ rowSaid?: boolean; /** What the rows hold, where each is a group: 51 pupils in 3 groups. */ holds?: { n: number; what: string }; confirm?: boolean; more?: number; made?: boolean; /** A wide table turned round: the columns that hold the thing, when, and the value. */ turned?: { thing: string; when: string; value: string }; /** The table that holds this one's columns turned round, which is the one to draw. */ turnedInto?: string; /** One row for each answer, counted or added up from another table: how many rows stand behind it, and what they are. */ summary?: { of: number; rows: string } };
 
 const TOTAL = /^(grand |sub ?)?(total|totals|sum|overall|average|mean|median)s?\b[^a-z]*(\(.*\))?$/i;
 const ALL_OF = /^ALL\b(\s[A-Z]+)*$|^all (areas|sites|groups|regions|participants)$/i;
@@ -44,9 +46,13 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   const notes: string[] = [];
   let rows = raw.rows;
   const width = raw.head.length;
+  for (const q of raw.notes ?? []) notes.push(tame(q));
   if (!rows.length || !width) return null;
   // A note under the table: one filled cell where the rest have several.
+  const alone = width > 2 ? rows.filter((r) => r.filter((c) => c.trim()).length === 1) : [];
   if (width > 2) rows = rows.filter((r) => r.filter((c) => c.trim()).length > 1);
+  // A name with nothing beside it is a row with no readings. A sentence is a note.
+  for (const r of alone.filter((q) => q[0]?.trim() && /[a-z]/i.test(q[0]) && q[0].trim().length <= 30 && q[0].trim().split(/\s+/).length <= 4 && !/[.:]$/.test(q[0].trim())).slice(0, 3)) notes.push(`${tame(r[0]!)} is missing: its row has no values.`);
   // A total isn't a measurement. Its row is dropped wherever it sits.
   const words = (r: string[]) => r.slice(0, 3).map((c) => c.trim()).find(Boolean) ?? "";
   const isTotal = (r: string[]) => TOTAL.test(words(r)) || ALL_OF.test(words(r));
@@ -55,14 +61,14 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   const n = rows.length;
   if (n < 2) return null;
 
-  const taken = new Set<string>(), cols: Col[] = [];
+  const taken = new Set<string>(), cols: Col[] = [], loss = losses(raw, rows, said);
   for (let c = 0; c < width; c++) {
     const cells = rows.map((r) => (r[c] ?? "").trim());
-    if (cells.every((x) => isGap(x))) continue;
-    let name = shortHead(tame(raw.head[c] || `Column ${c + 1}`)) || `Column ${c + 1}`;
+    if (cells.every((x) => isGap(x))) { if (raw.head[c]?.trim()) notes.push(`${shortHead(tame(raw.head[c]!))} is missing: its column has no values.`); continue; }
+    let name = shortHead(tame(raw.head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
     taken.add(name.toLowerCase());
-    cols.push(typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0));
+    cols.push(typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss));
   }
   const t: Table = { id, ...(raw.caption ? { caption: tame(raw.caption).slice(0, 120) } : {}), from: { ...raw.from, file: tame(raw.from.file).slice(0, 80) }, n, cols, left: [], keep: new Uint8Array(n).fill(1), notes, rowName: "row", confirm: raw.confirm, more: raw.more };
   // "Within 24 hours" over a column of answers is no unit: the whole heading is its name.
@@ -79,27 +85,39 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   return t;
 }
 
-function typed(name: string, heading: string, cells: string[], comma: boolean, notes: string[], c0 = false): Col {
+/** Whether a number standing in brackets is a loss here: the table is of money, or the write-up speaks of losing. A column of nothing but brackets is of spreads. */
+function losses(raw: RawTable, rows: string[][], said: Sentence[]): boolean {
+  if (!rows.some((r) => r.some((c) => inBrackets(c ?? "")))) return false;
+  const words = `${raw.caption ?? ""} ${raw.head.join(" ")}`;
+  return /[£$€]|\b(?:profits?|loss(?:es)?|surplus|deficits?|net|cash|income|takings|revenue|balance|budget|earnings|margin|GBP|pounds?)\b/i.test(words) || rows.some((r) => r.some((c) => /[£$€]/.test(c ?? ""))) || said.some((s) => /\b(?:loss(?:es)?|lost|losing|deficits?|overdrawn|in the red|below zero|negative|shortfall|overspen[dt])\b/i.test(s.text));
+}
+/** How many cells may be odd before a column is words and not numbers: one in five, or one bad cell among a few. The first column is held to the first of these, since "1, 2, Control" are names. */
+const mostly = (ok: number, full: number, c0: boolean) => ok >= full * 0.8 || (!c0 && ((full - ok === 1 && ok >= 2) || (ok >= 6 && ok >= full * 0.7)));
+
+function typed(name: string, heading: string, cells: string[], comma: boolean, notes: string[], c0 = false, loss = false): Col {
   const n = cells.length, h = headingUnit(squash(heading)), base = { name, short: h.short, unit: h.unit, raw: cells, dp: 0, gaps: 0 };
   const full = cells.filter((c) => !isGap(c)).length;
+  const lostCell = (c: string, col: string) => { const q = `"${col}" has no date where the file says "${tame(c).slice(0, 24)}".`; if (!notes.includes(q)) notes.push(q); };
   // Dates
   if (full) {
     const shown = cells.filter((c) => !isGap(c)).slice(0, 400), dashed = shown.filter((c) => /[/.-]/.test(c));
     const mdy = dashed.some((c) => /^\d{1,2}[/.-](1[3-9]|2\d|3[01])[/.-]\d/.test(c)) && !dashed.some((c) => /^(1[3-9]|2\d|3[01])[/.-]\d{1,2}[/.-]\d/.test(c));
     const years = shown.every((c) => /^(c\.?\s?)?(1[4-9]|20)\d\d$/.test(c)), days = shown.map((c) => parseDay(c, mdy));
-    if (days.filter(Boolean).length >= shown.length * 0.8 && (!years || /year|date|when|yr/i.test(name))) {
+    const dated = days.filter(Boolean).length, one = shown.length - dated === 1 && dated >= 3 && shown.every((c, i) => days[i] || !/^\d+(?:\.\d+)?$/.test(c));
+    if ((dated >= shown.length * 0.8 || one) && (!years || /year|date|when|yr/i.test(name))) {
       const num = new Float64Array(n), order: Grain[] = ["time", "day", "month", "quarter", "year"];
       let grain: Grain = "year", gaps = 0;
-      cells.forEach((c, i) => { const d = isGap(c) ? null : parseDay(c, mdy); num[i] = d ? d.d : NaN; if (!d) gaps++; else if (order.indexOf(d.grain) < order.indexOf(grain)) grain = d.grain; });
+      cells.forEach((c, i) => { const d = isGap(c) ? null : parseDay(c, mdy); num[i] = d ? d.d : NaN; if (!d) { gaps++; if (!isGap(c)) lostCell(c, name); } else if (order.indexOf(d.grain) < order.indexOf(grain)) grain = d.grain; });
       return { ...base, type: "date", unit: undefined, num, grain, gaps };
     }
   }
   // Numbers
-  const parsed: (Cell | null)[] = cells.map((c) => (isGap(c) ? null : cellNumber(c, comma))), ok = parsed.filter(Boolean).length;
+  const all = cells.every((c) => isGap(c) || inBrackets(c));
+  const parsed: (Cell | null)[] = cells.map((c) => (isGap(c) ? null : cellNumber(c, comma, loss && !all))), ok = parsed.filter(Boolean).length;
   const tails = new Map<string, number>();
   for (const p of parsed) if (p?.tail && /^[a-z]/i.test(p.tail)) tails.set(p.tail.toLowerCase(), (tails.get(p.tail.toLowerCase()) ?? 0) + 1);
   const wordy = [...tails.values()].reduce((a, b) => a + b, 0) > ok * 0.5; // "7 d", "28 days": names of sets
-  if (full && ok >= full * 0.8 && !wordy) {
+  if (full && mostly(ok, full, c0) && !wordy) {
     let unit = h.unit;
     if (!unit) { const u = new Map<string, number>(); for (const p of parsed) if (p?.unit) u.set(p.unit, (u.get(p.unit) ?? 0) + 1); const top = [...u].sort((a, b) => b[1] - a[1])[0]; if (top && top[1] > ok * 0.6) unit = normaliseUnit(top[0]); }
     const num = new Float64Array(n), dps: number[] = [];
@@ -130,6 +148,9 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
     if (!rating && vals.length >= 2 && vals.length <= 8 && ok >= vals.length * 3 && (whole || vals.length <= 5)) return grouped({ ...col, type: "group" }, vals);
     return col;
   }
+  // Times written as words: Q1 to Q4, Term 1, Baseline, 6 weeks, Jan. They run in their own order and are printed as they were typed.
+  const when = timesIn(cells, isGap);
+  if (when) { const each = full === when.levels.length, num = Float64Array.from(when.lv, (k) => (k < 0 ? NaN : when.at[k]!)); return each ? { ...base, unit: undefined, type: "order", num, lv: when.lv, levels: when.levels, ordered: true, gaps: n - full } : full >= when.levels.length * 2 && when.levels.length <= GROUP_MAX ? { ...base, unit: undefined, type: "group", lv: when.lv, levels: when.levels, ordered: true, gaps: n - full } : { ...base, unit: undefined, type: "order", num, lv: when.lv, levels: when.levels, ordered: true, gaps: n - full }; }
   // Words
   // "None" beside "Compost" and "Liquid feed" is the group that got none. It isn't a gap.
   const none = cells.filter((c) => /^(none|nil)$/i.test(c.trim())).length, named = none >= 3 && cells.some((c) => !isGap(c));

@@ -89,10 +89,15 @@ export const isGap = (s: string) => GAP.has(s.trim().toLowerCase());
 const CELL = /^([~≈])?\s*([-+−–])?\s*([£$€])?\s*([-+−–])?\s*(\d{1,3}(?:,\d{3})+|\d+|(?=\.\d))(\.\d+)?(?:[eE]([-+]?\d+))?\s*([^\d\s(][^\d(]{0,11}?[23²³]?)?\s*(\([^)]*\))?$/;
 export type Cell = { v: number; dp: number; unit?: string; /** Words stuck to the number that aren't a unit: "approx", "p" for provisional. */ tail?: string };
 
-/** A cell as a number, or null. `comma` reads "1,25" as one and a quarter, for files that separate cells with semicolons. */
-export function cellNumber(raw: string, comma = false): Cell | null {
+/** An accountant's loss, the whole cell in brackets: "(1.3)", "(£1.3m)", "£(1.3)". "12.4 (1.3)" isn't one: that is a value and its spread. */
+const LOSS = /^([£$€])?\s*\(\s*([£$€])?\s*(\d{1,3}(?:,\d{3})+|\d+|(?=\.\d))(\.\d+)?\s*(%|k|m|bn)?\s*\)\s*(%|k|m|bn)?$/i;
+export const inBrackets = (s: string) => LOSS.test(s.trim());
+
+/** A cell as a number, or null. `comma` reads "1,25" as one and a quarter, for files that separate cells with semicolons. `loss` reads a number that stands in brackets as below zero. */
+export function cellNumber(raw: string, comma = false, loss = false): Cell | null {
   let s = raw.trim();
   if (!s || s.length > 40 || !/\d/.test(s)) return null;
+  const debt = LOSS.exec(s); if (debt) { if (!loss) return null; s = `-${debt[1] ?? debt[2] ?? ""}${debt[3] ?? ""}${debt[4] ?? ""}${debt[5] ?? debt[6] ?? ""}`; }
   if (comma && /^[-+−]?\d+,\d+$/.test(s)) s = s.replace(",", ".");
   const m = CELL.exec(s);
   if (!m) return null;
@@ -102,7 +107,8 @@ export function cellNumber(raw: string, comma = false): Cell | null {
   if (m[7]) v *= 10 ** Number(m[7]);
   if (/[-−–]/.test(m[2] ?? "") || /[-−–]/.test(m[4] ?? "")) v = -v;
   const word = (m[8] ?? "").trim();
-  const unit = m[3] ? m[3] : word && isUnit(word) ? normaliseUnit(word) : undefined;
+  // "£1.3m" is in millions of pounds. It isn't pounds, nor metres.
+  const unit = m[3] ? (/^(?:k|m|bn|million|billion)$/i.test(word) ? normaliseUnit(`${m[3]}${word}`) : m[3]) : word && isUnit(word) ? normaliseUnit(word) : undefined;
   // "7 d" and "28 days" are names of sets, not readings in a unit we know; the column decides.
   return { v, dp: Math.max(0, (m[6]?.length ?? 1) - 1 - Number(m[7] ?? 0)), unit, tail: word && !unit ? word : m[9] ? m[9] : undefined };
 }

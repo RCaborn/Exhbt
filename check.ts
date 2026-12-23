@@ -13,6 +13,7 @@ export { found };
 import { causes, claim, moves, stems, unmoved } from "./claims";
 import { countsItself } from "./placed";
 import { has, type Col, type Table } from "./table";
+import { canBeRow } from "./reader";
 
 /**
  * The model's answer, checked in the order recipe.ts lists. Each check passes, repairs, or hands
@@ -165,7 +166,7 @@ function finish(m: Settled, pick: Pick, v: View, fact: F | undefined, statedMark
   if (w.title && !w.note && fact && !v.small && (v.form === "marks" || v.form === "cloud") && !v.by) { const q = ownNote(m, v, fact, w.title); if (q) { w.note = q.note; fact = q.f; } }
   // Names come in the order the columns were asked for, so each goes to the column asked for in its place.
   const names: Record<string, string> = {};
-  pick.names.slice(0, named.length + 1).forEach((q, i) => { const ok = goodName(q, m), col = named[i]; if (ok && col !== null && !loses(ok, col)) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase(); });
+  pick.names.slice(0, named.length + 1).forEach((q, i) => { const ok = goodName(q, m), col = named[i]; if (i >= named.length && (table.rowSaid || ok && !canBeRow(table, ok, m.sentences))) return; if (ok && col !== null && !loses(ok, col)) names[col ?? "row"] = i < named.length ? ok : ok.toLowerCase(); });
   const first = linesOf(m)[0], line = pick.line ? goodLine(pick.line, m) : ""; if (line === null) misses.push({ id: "words", what: "line: not the write-up's own words" });
   // The model's words made it a graph of the model's as much as of the code's.
   const kept = origin === "ai" || !!(w.title || w.note || w.tested), by = kept ? "ai" as const : "code" as const;

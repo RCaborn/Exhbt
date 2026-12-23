@@ -20,6 +20,8 @@ export type RawTable = {
   more?: number;
   /** The words over the table in the document, or the graph's caption. */
   caption?: string;
+  /** Lines of the table that couldn't be read, each in one sentence for "How the data was read". */
+  notes?: string[];
   /** Cells in this file use a decimal comma. */
   comma?: boolean;
   /** Read back out of a graph, so the person must be asked "Is this your graph?" */
@@ -100,7 +102,11 @@ export function headed(grid: string[][], from: Source, o: { comma?: boolean; mor
   const filled = (r: string[]) => r.filter((c) => c.trim()).length, width = Math.max(0, ...grid.slice(0, 200).map(filled));
   if (width < 1 || grid.length < 2) return [];
   let h = 0;
-  while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1) h++;
+  // A heading may leave the column of names blank, or leave it out: ",2023,2024" or "2023,2024" over "Mill Lane,880,902".
+  const named = (r?: string[]) => !!r && !!r[0]?.trim() && /[a-z]/i.test(r[0]) && !/^[~£$€]?\s*[-+−]?[\d.,]+\s*%?$/.test(r[0].trim());
+  const short = (r: string[], next?: string[]) => width > 1 && filled(r) === width - 1 && named(next) && filled(next!) === width && (r.length > 1 && !r[0]!.trim() && r.slice(1, width).every((c) => c.trim()) || width > 2 && r.length === width - 1 && next!.length === width && next!.slice(1).every((c) => /\d/.test(c)) && !/\bname\b/i.test(r[0]!));
+  while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1 && !short(grid[h]!, grid[h + 1])) h++;
+  if (grid[h]!.length === width - 1 && short(grid[h]!, grid[h + 1])) grid = grid.map((r, i) => (i === h ? ["", ...r] : r));
   const numeric = (r: string[]) => r.filter((c) => /^[~£$€]?\s*[-+−]?[\d.,]+\s*%?$/.test(c.trim())).length;
   // A file with no headings at all: the first row is already numbers like the rest.
   const first = grid[h]!, second = grid[h + 1];

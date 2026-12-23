@@ -19,7 +19,7 @@ export async function readAll(files: InFile[]): Promise<Material> {
   const text = read.map((r) => r.text).filter(Boolean).join("\n\n"), prose = read.map((r) => withoutSources(r.prose)).filter(Boolean).join("\n\n"), all = sentences(prose);
   const raw = read.flatMap((r) => r.tables).map(gather).sort((a, b) => Number(a.from.kind === "doc-table") - Number(b.from.kind === "doc-table")), said = statedNumbers(all, raw), tables: Table[] = [];
   for (const r of raw) { if (tables.length >= READ_LIMITS.tables - 2) break; const t = toTable(r, `T${tables.length + 1}`, all); if (t) tables.push(t); }
-  for (const t of tables) { t.rowName = rowOf(t, all); const k = isSmall(t) && !nameCol(t) ? runCol(t) : undefined; if (k) t.rowName = k.type === "date" ? (k.grain === "time" || !k.grain ? "day" : k.grain) : k.type === "order" ? plainName(k.name).toLowerCase().split(" ")[0]! : "reading"; else if (isSmall(t) && !nameCol(t) && t.rowName === "row") t.rowName = "reading"; }
+  for (const t of tables) { t.rowName = rowOf(t, all); const k = isSmall(t) && !nameCol(t) && !t.rowSaid ? runCol(t) : undefined; if (k) t.rowName = k.type === "date" ? (k.grain === "time" || !k.grain ? "day" : k.grain) : k.type === "order" ? plainName(k.name).toLowerCase().split(" ")[0]! : "reading"; else if (isSmall(t) && !nameCol(t) && t.rowName === "row") t.rowName = "reading"; }
   const refs = read.flatMap((r) => references(r.text)), data = tables.some((t) => t.from.kind !== "doc-table" || t.n >= 10);
   // Dates in the prose make a graph when there is nothing measured to draw.
   const w = derive(tables, all, said, data ? [] : refs, data ? [] : events(all));
