@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { Component, createContext, useContext, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
+import { Component, createContext, useContext, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { again } from "@/components/exhbt-editor/again";
 import { notLeaving, watchLeaving } from "@/components/exhbt-editor/leaving";
 import { Button } from "@/components/ui/Button";
+import { putAwayHere } from "./bar/strip-cookie";
 import { behind, flushPending, FRESH_MS, isBehind, lastState, MARGIN_STEP_MS, marginLeft, settledSaves } from "./pending";
 import type { PortfolioEditorProps } from "./PortfolioEditor";
 import { StandInPage } from "./StandIn";
@@ -175,8 +176,19 @@ function useFresh(owner: string, loadedAt: string): { state: "yes" | "wait" | "f
   };
 }
 
+/**
+ * The page's data, with what this browser has put away since the page was made: a page Next kept for the browser's Back
+ * would draw the hidden strip, or the closed note, again. Asked once, as the gate mounts. A page loaded in the ordinary
+ * way says the same as the cookies do.
+ */
+function usePutAway(data: PortfolioEditorProps["data"]): PortfolioEditorProps["data"] {
+  const [away] = useState(() => putAwayHere(data.owner));
+  return useMemo(() => (away ? { ...data, stripHidden: away.strip, namesNote: data.namesNote && !away.names } : data), [data, away]);
+}
+
 /** What `/portfolio` draws for the one-page editor: the boundary, and the editor loaded in the browser only. */
-export function PortfolioGate(props: PortfolioEditorProps) {
+export function PortfolioGate({ data, ...rest }: PortfolioEditorProps) {
+  const props = { ...rest, data: usePutAway(data) };
   const fresh = useFresh(props.data.owner, props.data.loadedAt);
   return (
     <GateProps value={props}>
