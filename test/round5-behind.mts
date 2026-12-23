@@ -4,6 +4,7 @@ import { readAll, type Material } from "../read-all";
 import type { Copied } from "../plan";
 import { end, is } from "./ok";
 import { DRESS, dressed } from "./round5-dressed";
+import { rubbish } from "./round5-rubbish";
 import { randomCopied, randomFile, rng, type Null } from "./round5-random";
 import { WAYS, copy, csv, file, mean, type Row } from "./round5-ways";
 /** The hunt for the readings behind a write-up's numbers: it finds the right ones in every way a file may be split, and luck doesn't pass for a match. FILES=200 runs the long version. */
@@ -34,6 +35,22 @@ for (const [name, make] of Object.entries(WAYS)) for (const seed of [101, 404]) 
 {
   const r = rng(12), rows: Row[] = Array.from({ length: 48 }, (_, i): Row => ({ tyre: i + 1, valve: ["Presta", "Schrader"][i % 2]!, pressure: `${(61 + 9 * (i % 2) + 5 * r()).toFixed(1)} psi`, stored: `${[7, 14, 28][i % 3]} d` })), m = await readAll([file("tyres.csv", csv(rows))]), of = (v: string) => mean(rows.filter((q) => q.valve === v).map((q) => parseFloat(String(q.pressure)))), at = (n: string) => m.tables[0]!.cols.find((c) => c.name === n)!;
   is("34 psi in every cell: a number and its unit", at("pressure").type === "number" && at("pressure").unit === "psi", `${at("pressure").type} ${at("pressure").unit}`); is("7 d, 14 d and 28 d: names", !!at("stored").levels && at("stored").levels!.length === 3, `${at("stored").type} ${at("stored").levels}`); const b = behind(copy({ kind: "dots", measure: "Mean pressure", unit: "psi", rows: [["Presta", [of("Presta")]], ["Schrader", [of("Schrader")]]], rowIs: "valve", dp: 1 }), m); is("and its averages are found", b?.y[0] === "pressure" && b.hit === 2, JSON.stringify(b));
+}
+
+/* A racing team is a constructor, and a plain object answers to that word too. A heading may be a sign. */
+{
+  const r = rng(5), T = ["Red", "Blue", "Constructor"], lap = Array.from({ length: 45 }, (_, i) => ({ t: T[i % 3]!, s: (80 + 3 * (i % 3) + 2 * r()).toFixed(2) })), rows = T.map((t): [string, number[]] => [t, [mean(lap.filter((q) => q.t === t).map((q) => Number(q.s)))]]);
+  for (const [h1, h2] of [["Constructor", "lap s"], ["team", "constructor"], ["toString", "valueOf"], ["__proto__", "lap s"], ["team", "__proto__"], ["*", "[a"], ["(", "\\"]]) {
+    const m = await readAll([{ name: "laps.csv", bytes: text(`lap,${h1},${h2}\n${lap.map((q, i) => `${i + 1},${q.t},${q.s}`).join("\n")}\n`) }, { name: "report.md", bytes: text("# Laps\n\nI timed 45 laps for three teams. The constructor mattered most.\n") }]), c = copy({ kind: "dots", measure: h2 === "lap s" ? "Mean lap time" : `Mean ${h2}`, rows, rowIs: h1!, dp: 2 }), b = behind(c, m); is(`"${h1}" and "${h2}" as headings: found and drawn`, b?.hit === 3 && !!deep(c, b, m).every, JSON.stringify(b && { ...b, made: undefined }));
+  }
+}
+/* Whatever a folder or an answer holds, nothing throws: this runs in the person's own browser. */
+{
+  const R = rubbish(rng(31)), ways = Object.values(WAYS); let n = 0, drew = 0, threw = "";
+  for (let k = 0; k < 240; k++) { const w = k % 2 ? R.pick(ways)(rng(k + 1)) : null, lot = w ? (k % 5 ? w.files : [...w.files, R.file()]) : Array.from({ length: 1 + (k % 3) }, R.file); let c: Copied | undefined; try { const m = await readAll(lot); for (let j = 0; j < 3; j++) { c = R.answer(w?.copied); n++; const b = behind(c, m); if (!b) continue; asks(b, c, m); if (deep(c, b, m).every) drew++; } } catch (e) { threw ||= `${(e as Error).message} on ${JSON.stringify(c ?? lot.map((f) => new TextDecoder().decode(f.bytes).slice(0, 120))).slice(0, 300)}`; } }
+  is(`${n} odd answers, ${drew} of them drawn: nothing throws`, !threw && drew > 20, threw || `${drew}`);
+  const w = WAYS["groups by columns"]!(rng(101)), m = await readAll(w.files), put = (f: (c: Copied) => void) => { const c = structuredClone(w.copied); f(c); return behind(c, m); };
+  is("a number that isn't one: no match", !put((c) => { c.rows[0]!.cells[0]!.v = Infinity; }) && !put((c) => { c.rows[0]!.cells[0]!.v = NaN; })); is("more numbers than names over them: no match", !put((c) => { c.rows[0]!.cells.push({ v: 1, dp: 0, text: "1" }); })); is("a row cut short is a row with a gap", put((c) => { c.rows[0]!.cells.pop(); })?.of === w.copied.rows.length * 2 - 1); is("shares with no names over them: no match", !put((c) => { c.kind = "shares"; c.across = []; for (const q of c.rows) q.cells.length = 1; }));
 }
 
 /* One number of six is a slip: found, not called a match, and asked about in plain words. */

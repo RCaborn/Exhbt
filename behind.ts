@@ -243,16 +243,19 @@ function chosen(k: number, L: number, at: number[]): number { if (k === L && at.
 
 /* ---------------- the hunt ---------------- */
 
+/** Every row as long as the names over it: a place with nothing in it is a gap. */
+export const squared = (c: Copied): Copied => { const C = Math.max(1, c.across.length); return c.rows.every((r) => r.cells.length >= C) ? c : { ...c, rows: c.rows.map((r) => (r.cells.length >= C ? r : { ...r, cells: Array.from({ length: C }, (_, j) => r.cells[j] ?? null) })) }; };
 /** For the tests: hears how the whole is shared out before anything is tried. */
 export const spy: { plan?: (share: number, say: string) => void } = {};
 const said = (a: Axis) => `${a.kind}${a.free ? " free" : ""} ${a.g?.col.name ?? a.col?.name ?? a.cols?.map((q) => q.name).join("/") ?? ""} (${a.w.toFixed(1)}, ${a.named.toFixed(2)})`;
 const SCALES: [number, number][] = [[1, 0.05], [10, 2], [0.1, 2], [100, 2], [0.01, 2], [1000, 1.6], [0.001, 1.6], [1e6, 2.2], [1e-6, 2.2], [60, 2], [1 / 60, 2], [3600, 2.3], [1 / 3600, 2.3]];
 
-export function hunt(given: Copied, material: Material, most = MOST_MS): Hunt {
+export function hunt(asked: Copied, material: Material, most = MOST_MS): Hunt {
+  const given = squared(asked);
   const bare = <T extends { name: string }>(l: T[]) => { const n = l.map((q) => uncounted(q.name)); return new Set(n).size < l.length ? l : l.map((q, i) => ({ ...q, name: n[i]! })); }, copied: Copied = { ...given, rows: bare(given.rows), across: bare(given.across) };
   const t0 = now(), done: Hunt = { best: null, all: [], tried: 0, ms: 0, stopped: false }, C = Math.max(1, copied.across.length), W = copied.rows.map((r) => Array.from({ length: C }, (_, j) => wantOf(r.cells[j]))), R = W.length, of = W.flat().filter((w) => w && !w.bound).length;
   const late = () => (done.stopped ||= now() - t0 > most), end = () => { done.ms = now() - t0; return done; };
-  if (of < 2 || !["dots", "pairs", "lines", "shares"].includes(copied.kind)) return end();
+  if (of < 2 || !["dots", "pairs", "lines", "shares"].includes(copied.kind) || copied.kind === "shares" && copied.across.length !== 2 || copied.rows.some((r) => r.cells.length !== C || r.cells.some((q) => q && !(Number.isFinite(q.v) && q.dp >= 0 && q.dp <= 15)))) return end();
   const h = hintsOf(copied, material), slack = of >= 5 ? 1 : 0, shares = copied.kind === "shares" && C === 2, need = of <= 3 ? 0.5 : 1.2, top = W.flat().reduce((s, w) => s + (w && !w.bound ? w.cap : 0), 0);
   // The parts of one whole: every whole the same number, and the parts add up to it.
   const oneWhole = shares && R > 1 && W.every((r) => r[1] && r[1].v === W[0]![1]?.v), addUp = oneWhole && W.reduce((s, r) => s + (r[0]?.v ?? 0), 0) === W[0]![1]!.v;

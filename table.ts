@@ -76,6 +76,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     const cells = rows.map((r) => (r[c] ?? "").trim());
     if (cells.every((x) => isGap(x))) { if (raw.head[c]?.trim()) notes.push(`${shortHead(tame(raw.head[c]!))} is missing: its column has no values.`); continue; }
     let name = shortHead(tame(raw.head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
+    if (name === "__proto__") name = "proto"; // the one name no object can hold
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
     taken.add(name.toLowerCase());
     const col = typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss); if (given?.[c] && col.type === "number") col.unit ??= given[c]; cols.push(col);

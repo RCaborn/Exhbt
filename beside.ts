@@ -3,7 +3,7 @@ import { grouped, marksOf, moves, stems, type At } from "./claims";
 import { colOf, tableOf } from "./choose";
 import { levelOf } from "./lines";
 import { has, numeric, type Col, type Table } from "./table";
-import { plainName, plainNumber } from "./num";
+import { book, plainName, plainNumber } from "./num";
 import { kindOf, waysOf } from "./ways";
 
 /**
@@ -11,7 +11,7 @@ import { kindOf, waysOf } from "./ways";
  * rows went one way or passed a limit, and a word about another column of the same table. Each is worked
  * out from the rows. `null` always means the rows can't say.
  */
-const NUM: Record<string, number> = { no: 0, none: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
+const NUM = book({ no: 0, none: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50 });
 const num = (w?: string) => (w === undefined ? undefined : NUM[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined));
 const rowsOf = (t: Table, ...cs: (Col | undefined)[]) => Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] === 1 && cs.every((c) => !c || has(c, i)));
 

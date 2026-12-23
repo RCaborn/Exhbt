@@ -67,6 +67,20 @@ for (const [name, make] of Object.entries(WAYS)) {
   const u = WAYS["the upper bands"]!(rng(500)), bands = await picture(u.files, u.copied); is("several answers under one name: which", (bands.every?.recipe.notes ?? [])[0] === "3 or more times counts \"3 to 4 times\" and \"5 or more times\".", JSON.stringify(bands.every?.recipe.notes)); const f = WAYS["the class is the file"]!(rng(500)), two = await picture(f.files, f.copied); is("two files read as one: both are named", two.every?.recipe.from.file === "class 9X.csv and class 9Y.csv", JSON.stringify(two.every?.recipe.from));
 }
 
+/* A limit this picture has no scale for: the plain picture comes first, and a line says what isn't drawn. */
+{
+  const at = async (way: string, limit: Copied["limit"]) => { const w = WAYS[way]!(rng(911)); return picture(w.files, { ...w.copied, limit }); }, note = (o: Deep) => (o.every?.recipe.notes ?? [])[0] ?? "";
+  const a = await at("part and whole counted", { v: 80, text: "80%", name: "Target", on: "values" }); is("a target over counted shares: said, and the plain picture first", !!a.every && a.show === "plain" && /limit/.test(a.why) && note(a) === 'Not drawn: the line for "Target", 80%.' && !a.every.recipe.guide, `${note(a)} | ${say(a)}`);
+  const u = process.cpuUsage(), z = await at("medians by group and size", { v: 0, text: "0", name: "No time at all", on: "values" }), t = process.cpuUsage(u); if (z.every) for (const q of [720, 340]) layout(z.every, q); is("0 on a scale that goes up in tens: left off, and said", z.show === "plain" && note(z) === 'Not drawn: the line for "No time at all", 0 \u00b5s. The scale goes up in tens, so it has nothing at 0 or below.', note(z)); is("and it takes no time", (t.user + t.system) / 1000 < 1500, `${(t.user + t.system) / 1000}`);
+  const y = await at("groups by columns", { v: 14, text: "14 cm", name: "Pot rim", on: "values" }); is("a limit on the scale of the values: drawn", y.show === "every" && y.every?.recipe.guide?.kind === "level" && !note(y).startsWith("Not drawn"), `${y.show} ${note(y)}`); const x = await at("groups by columns", { v: 5, text: "5", name: "Half term", on: "across" }); is("a limit on names along the bottom of dots: said", x.show === "plain" && note(x).startsWith('Not drawn: the line for "Half term", 5'), note(x));
+}
+/* A number the write-up leaves blank: its readings are drawn where the picture has a place for them, and spoken of where it hasn't. */
+{
+  const w = WAYS["groups by columns"]!(rng(911)), gap = w.copied.rows.findIndex((q) => q.name === "Clay"), o = await picture(w.files, { ...w.copied, rows: w.copied.rows.map((q, i) => (i === gap ? { ...q, cells: [q.cells[0]!, null] } : q)) }); is("a blank among groups: said", (o.every?.recipe.notes ?? []).includes('Not shown: "Clay, week 5", as the write-up gives no number for it.'), JSON.stringify(o.every?.recipe.notes) + say(o));
+  const r = rng(14), rows: Row[] = Array.from({ length: 56 }, (_, i): Row => ({ night: i + 1, "hours slept": (6.1 + [0, 0.8, 0.3, 1.2][Math.floor(i / 14)]! + 0.3 * normal(r)).toFixed(2) })), part = (k: number) => mean(rows.slice(14 * k, 14 * k + 14).map((q) => Number(q["hours slept"]))), c = copy({ kind: "dots", measure: "Mean hours slept", rows: [0, 1, 2, 3].map((k) => [`Nights ${14 * k + 1} to ${14 * k + 14}`, [part(k)]]), rowIs: "part of the study", dp: 2 });
+  const z = await picture([file("sleep.csv", csv(rows)), report()], { ...c, rows: c.rows.map((q, i) => (i === 2 ? { ...q, cells: [null] } : q)) }); is("a blank stretch: all its readings, and no level line", z.every?.recipe.form === "time" && z.every.data!.rows === 56 && z.every.recipe.steps?.length === 3, `${z.every?.data?.rows} ${z.every?.recipe.steps} ${say(z)}`);
+}
+
 /* A person's name in a remark stays in the file. */
 {
   const r = rng(5), rows: Row[] = Array.from({ length: 30 }, (_, i): Row => ({ walker: i + 1, shoe: ["Boot", "Trainer"][i % 2]!, "steps": Math.round(6000 + 900 * (i % 2) + 500 * normal(r)), remark: "" })); rows[3]!.steps = ""; rows[3]!.remark = "Priya was off sick"; const of = (s: string) => mean(rows.filter((q) => q.shoe === s && q.steps !== "").map((q) => Number(q.steps)));

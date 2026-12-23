@@ -3,7 +3,7 @@ import type { Settled } from "./card";
 import { colOf, tableOf, visible, type View } from "./choose";
 import { SPOKEN } from "./draw/text";
 import { nullWords, type Said, type Sentence } from "./text";
-import { isPace, plainName } from "./num";
+import { book, isPace, plainName } from "./num";
 import { has, type Col, type Table } from "./table";
 import { rowClaims } from "./rows";
 import { afterThat, misplaced } from "./placed";
@@ -54,7 +54,7 @@ const SMALL = new Set("that this these those with from into than then them they 
 export const stems = (s: string) => new Set((s.toLowerCase().replace(/\{[^}]*\}/g, " ").match(/[a-z]{4,}/g) ?? []).filter((w) => !SMALL.has(w)).map((w) => w.slice(0, 5)));
 const shared = (a: Set<string>, b: Set<string>) => [...a].filter((q) => b.has(q));
 const NOT = /\b(not|never|can['’]t|cannot|couldn['’]t|don['’]t|doesn['’]t|didn['’]t|isn['’]t|wasn['’]t|won['’]t|wouldn['’]t|careful|may|might|could|unless|if)\b/i;
-const N: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
+const N = book({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100 });
 export const count = (w?: string) => (w === undefined ? undefined : N[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined));
 
 /* ---------------- which side of a comparison a clause is about ---------------- */

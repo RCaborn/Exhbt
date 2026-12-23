@@ -1,6 +1,10 @@
 /** Numbers, units and dates as people type them. Pure: the readers, the facts and the checks share it. */
 
 export const squash = (s: string) => s.replace(/[\u00a0\s]+/g, " ").trim();
+/** A person's own words inside a search pattern: a column headed "*" or "[a" is no pattern. */
+export const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A small dictionary that answers to its own words and no others. A plain object answers to "constructor" as well, and a racing team is one. */
+export const book = <T>(o: Record<string, T>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, o);
 export const MINUS = "\u2212";
 
 /* ---------------- units ---------------- */

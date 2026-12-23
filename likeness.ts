@@ -1,4 +1,4 @@
-import { dayNumber, monthOf, MONTH, normaliseUnit, squash, unitFactor } from "./num";
+import { book, dayNumber, monthOf, MONTH, normaliseUnit, squash, unitFactor } from "./num";
 import type { Stat } from "./plan";
 
 /**
@@ -9,14 +9,14 @@ import type { Stat } from "./plan";
 
 /* ---------------- words ---------------- */
 
-const LONG: Record<string, string> = {
+const LONG = book({
   wk: "week", wks: "week", yr: "year", yrs: "year", hr: "hour", hrs: "hour", h: "hour", min: "minute", mins: "minute", s: "second", sec: "second", secs: "second", d: "day", temp: "temperature", avg: "average", pct: "%", percent: "%", percentage: "%", no: "no",
   women: "female", woman: "female", girls: "female", girl: "female", f: "female", females: "female", men: "male", man: "male", boys: "male", boy: "male", m: "male", males: "male",
   pre: "before", baseline: "before", prior: "before", until: "before", post: "after", since: "after", from: "after", following: "after",
   under: "less", below: "less", fewer: "less", over: "more", above: "more", greater: "more", plus: "more", upwards: "more", older: "more", younger: "less",
   y: "yes", true: "yes", n: "no", false: "no", none: "no", without: "no", not: "no", non: "no", neither: "no",
   first: "1", second: "2", third: "3", fourth: "4", fifth: "5", sixth: "6", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", eleven: "11", twelve: "12",
-};
+});
 /** Words that say little about which one is meant. */
 const SMALL = new Set(["the", "a", "an", "of", "in", "on", "at", "to", "for", "and", "or", "by", "per", "each", "than", "is", "was", "were", "with", "as", "it", "all", "our", "my", "their"]);
 export const small = (w: string) => SMALL.has(w);

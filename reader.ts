@@ -2,7 +2,7 @@
 import { has, type Col, type Table } from "./table";
 import type { Sentence } from "./text";
 import { oddPlural } from "./draw/text";
-import { plainName } from "./num";
+import { book, esc, plainName } from "./num";
 
 const SHORT: Record<string, string> = { wk: "week", wks: "weeks", dur: "duration", temp: "temperature", temps: "temperatures", avg: "average", max: "highest", min: "lowest", qty: "quantity", amt: "amount", resp: "response", emp: "employment", conc: "concentration", opps: "opportunities", vol: "volume", yr: "year", yrs: "years", hrs: "hours", mins: "minutes" };
 const PEOPLE = /^(ppts?|pp|pps|participants?|subjects?|subj|respondents?|persons?)$/i;
@@ -34,7 +34,8 @@ const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight
 export const inWords = (n: number): string => (!Number.isInteger(n) || n < 1 || n > 99 ? String(n) : n < 20 ? WORDS[n]! : `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${WORDS[n % 10]}` : ""}`);
 const spelt = (n: number) => `(?:${n.toLocaleString("en-GB").replace(/,/g, ",?")}${n > 0 && n < 100 ? `|${inWords(n).replace("-", "[- ]?")}` : ""})`;
 /** One of a plural, or nothing when the word isn't one. */
-export const single = (w: string): string => ({ people: "person", children: "child", men: "man", women: "woman", mice: "mouse", leaves: "leaf", loaves: "loaf", knives: "knife", shelves: "shelf", sheep: "sheep", fish: "fish", species: "species" } as Record<string, string>)[w] ?? one(w);
+const ONE_OF = book({ people: "person", children: "child", men: "man", women: "woman", mice: "mouse", leaves: "leaf", loaves: "loaf", knives: "knife", shelves: "shelf", sheep: "sheep", fish: "fish", species: "species" });
+export const single = (w: string): string => ONE_OF[w] ?? one(w);
 /** Words that are never what a row is: units, parts of a sum, and the words a sentence turns on. */
 const NOT_ROWS = /^(?:times?|percent|percents|points?|marks?|degrees?|seconds?|minutes?|hours?|metres?|centimetres?|millimetres?|kilometres?|grams?|kilos?|kilograms?|litres?|millilitres?|pounds?|pence|newtons?|volts?|amps?|watts?|joules?|decibels?|miles?|calories|words?|figures?|numbers?|results?|others?|ways?|things?|parts?|kinds?|types?|sorts?|halves|thirds|quarters|occasions?|stages?|steps?|levels?|sizes?|bands?|columns?|rows?|tables?|graphs?|cases?|lots?|sets?|was|has|is|this|as|its|less|across|plus|versus|various|always)$/;
 const TIMES = /^(?:years?|months?|weeks?|days?|terms?|nights?|evenings?|mornings?|afternoons?|seasons?|quarters?)$/;
@@ -103,7 +104,7 @@ export function holdsOf(t: Table, said: Sentence[]): { n: number; what: string }
     const n = c.num.reduce((a, v) => a + v, 0), head = plainName(c.name).toLowerCase(), what = countedAs(n, said); if (!what || what === t.rowName) continue;
     if (head === what || head === many(what) || /^(?:n|no\.?|number|count|total|size|people|participants?|sample)\b|^number of\b/.test(head)) return { n, what };
   }
-  const re = new RegExp(`(\\d[\\d,]*) ([a-z]{3,})(?: were| was)? (?:in|across|split into|split between|divided into|from) (?:the |these )?${spelt(t.n)} (?:${many(t.rowName)}|groups)\\b`, "i");
+  const re = new RegExp(`(\\d[\\d,]*) ([a-z]{3,})(?: were| was)? (?:in|across|split into|split between|divided into|from) (?:the |these )?${spelt(t.n)} (?:${esc(many(t.rowName))}|groups)\\b`, "i");
   for (const s of said) { const m = re.exec(s.text), n = m ? Number(m[1]!.replace(/,/g, "")) : 0, what = m ? single(m[2]!.toLowerCase()) : ""; if (n > t.n && what && !NOT_ROWS.test(m![2]!.toLowerCase())) return { n, what }; }
   return undefined;
 }
@@ -121,6 +122,6 @@ export function rowNoun(t: Table, word: string, y: readonly string[], said: Sent
   if (!asked || own === asked || !/^[a-z][a-z -]{2,24}$/.test(head) || /^(?:name|names|label|item|row|id|code|initials|no|number|who)$/.test(own)) return null;
   const row = [...head.split(" ").slice(0, -1), own].join(" "), size = t.cols.find((c) => { if (c === label || !c.num || c.type !== "number" || c.unit || c.dp || y.includes(c.name) || c.num.some((v, i) => t.keep[i] && !(v >= 1 && v % 1 === 0))) return false; const h = plainName(c.name).toLowerCase(); return /^(?:n|no\.?|number|count|size|people|participants?|sample|sample size)$|^number (?:of|in)\b/.test(h) || last(h) === asked || (!h.includes(" ") && folk(last(h))); });
   if (size) { const h = last(plainName(size.name)); return { row, holds: { col: size, what: folk(h) ? h : asked } }; }
-  const told = said.some((s) => s.under !== "table" && [...s.text.matchAll(new RegExp(`(\\d[\\d,]*|[a-z]+) (?:[a-z]+ )?${many(asked)}\\b`, "gi"))].some((m) => { const k = Number(m[1]!.replace(/,/g, "")); return k > t.n; })), same = countedAs(t.n, said) === asked;
+  const told = said.some((s) => s.under !== "table" && [...s.text.matchAll(new RegExp(`(\\d[\\d,]*|[a-z]+) (?:[a-z]+ )?${esc(many(asked))}\\b`, "gi"))].some((m) => { const k = Number(m[1]!.replace(/,/g, "")); return k > t.n; })), same = countedAs(t.n, said) === asked;
   return !same && (told || (folk(asked) && !folk(own) && !PEOPLE.test(own))) ? { row } : null;
 }
