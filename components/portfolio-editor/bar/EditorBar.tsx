@@ -43,7 +43,7 @@ import { ReorderSheet } from "../phone/ReorderSheet";
  * to join one of the person's exhbts.
  */
 
-/** The chip's words, and what each one means. `short` is its word on a phone (under 30rem). */
+/** The chip's words, and what each one means. `short` is its word on a phone (under 34rem). */
 export const CHIP: Record<Standing, { label: string; short: string; variant: "success" | "neutral"; means: string }> = {
   live: { label: "Live", short: "Live", variant: "success", means: "Visitors can see your exhbt at your address." },
   offline: { label: "Not online yet", short: "Not live", variant: "neutral", means: "Visitors get “not found” until you have an address and a published project." },

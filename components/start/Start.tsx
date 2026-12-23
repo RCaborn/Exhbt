@@ -70,8 +70,9 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       saving = 0;
       const s = store.get();
       const { ready, holds } = store.shown().look;
-      // Nothing is put in anybody's name until they have said the answers are theirs.
-      if (!ready || s.whose || s.aside === "moved" || (!hasSaid(s) && s.step === questionsFor(s)[0])) return;
+      // Nothing is put in anybody's name until they have said the answers are theirs. Nor is a copy made for somebody on
+      // the way to the exhbt they have: it would say nothing, and the next visit would open on a question.
+      if (!ready || s.whose || s.aside === "moved" || screenOf(s) === "leave" || (!hasSaid(s) && s.step === questionsFor(s)[0])) return;
       if (!holds) {
         // Answers without their file would open in another tab as if they were whole. So it is all of it or none.
         if (!dropped) keep.clear();
