@@ -41,6 +41,8 @@ const NOT_ROWS = /^(?:times?|percent|percents|points?|marks?|degrees?|seconds?|m
 const TIMES = /^(?:years?|months?|weeks?|days?|terms?|nights?|evenings?|mornings?|afternoons?|seasons?|quarters?)$/;
 /** The noun straight after a count: "48 people", "seven trade directories", "20 dried samples". */
 const nounAfter = (rest: string): string => { const w = rest.toLowerCase().match(/^(?:[ -]+[a-z][a-z'-]*){1,4}/)?.[0].trim().split(/\s+/) ?? []; for (const [i, q] of w.entries()) { if (i > 2 || /^(?:of|in|on|at|to|for|from|by|with|and|or|per|the|a|an|out|more|fewer|less|were|was|had|have|did|are|is|which|that|who|times)$/.test(q)) return ""; const s = single(q); if (s && s.length > 2 && !NOT_ROWS.test(q)) return s; } return ""; };
+/** "Every night for five weeks" says how long it went on: its weeks aren't five of anything at each night. */
+const LASTED = /\b(?:for|over|during|across|through(?:out)?)\s+(?:the\s+(?:first|last|next|whole)?\s*|about\s+|around\s+|nearly\s+|almost\s+)?$/i;
 /** What the write-up counts this many of. "Five runs at each of four temperatures" is twenty runs. */
 export function countedAs(n: number, said: Sentence[], groups: number[] = []): string {
   const got = new Map<string, number>(), put = (w: string, k: number) => { if (w) got.set(w, (got.get(w) ?? 0) + k); };
@@ -51,7 +53,7 @@ export function countedAs(n: number, said: Sentence[], groups: number[] = []): s
     for (const m of s.text.matchAll(re)) put(nounAfter(s.text.slice(m.index + m[0].length)), 1);
     for (const g of new Set(groups)) if (g > 1 && g < n && n % g === 0) {
       const a = new RegExp(`(?<![\\w.,-])${spelt(n / g)}(?=[ -]+[a-z])`, "gi");
-      for (const m of s.text.matchAll(a)) { const rest = s.text.slice(m.index + m[0].length), w = nounAfter(rest); if (w && (/^(?:\W+[a-z'-]+){1,5}?\W+(?:each|every)\b/i.test(rest) || /\b(?:each|every|per)\b[^.;]{0,30}$/i.test(s.text.slice(0, m.index)))) put(w, 1); }
+      for (const m of s.text.matchAll(a)) { const rest = s.text.slice(m.index + m[0].length), before = s.text.slice(0, m.index), w = nounAfter(rest); if (w && (/^(?:\W+[a-z'-]+){1,5}?\W+(?:each|every)\b/i.test(rest) || /\b(?:each|every|per)\b[^.;]{0,30}$/i.test(before) && !LASTED.test(before))) put(w, 1); }
     }
   }
   return [...got].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
@@ -72,6 +74,15 @@ export function canBeRow(t: Table, word: string, said: Sentence[]): boolean {
   return !t.cols.some((c) => !c.made && repeats(t, c) && spell(plainName(c.name), said, c.unit).toLowerCase().split(/[^a-z]+/).some((q) => q && (single(q) || q) === base));
 }
 
+/** Stretches of time from short to long: a week has nights in it. */
+const SPAN: Record<string, number> = { morning: 0, afternoon: 0, evening: 0, night: 0, day: 0, week: 1, month: 2, season: 3, term: 3, quarter: 3, year: 4 };
+/** What a row is under "Week" and "Night", where each night of each week has one: a night. Empty for any other table. */
+export function nightOf(t: Table): string {
+  const at = t.cols.flatMap((c) => { const w = plainName(c.name).toLowerCase().trim().split(/\s+/).pop() ?? "", k = single(w) || w; return !c.made && k in SPAN ? [{ c, k }] : []; }), [a, b] = at; if (at.length !== 2 || !a || !b || SPAN[a.k] === SPAN[b.k] || !repeats(t, a.c) || !repeats(t, b.c)) return "";
+  const cell = (c: Col, i: number) => (c.raw.length ? c.raw[i]!.trim().toLowerCase() : String(c.num ? c.num[i] : c.lv![i])), rows = [...Array(t.n).keys()].filter((i) => t.keep[i] && has(a.c, i) && has(b.c, i));
+  return new Set(rows.map((i) => `${cell(a.c, i)}|${cell(b.c, i)}`)).size === rows.length ? (SPAN[a.k]! < SPAN[b.k]! ? a.k : b.k) : "";
+}
+
 /** A heading as what one row is: "Participant id" is a person. */
 export const nounOf = (name: string) => { const bare = name.replace(/\s+(id|no\.?|number|code|ref|name)$/i, ""); return PEOPLE.test(bare) ? "person" : bare; };
 /** What one row is: the label's own name, a column that numbers the rows, a file named for them, or a day. */
@@ -86,7 +97,7 @@ export function rowOf(t: Table, said: Sentence[]): string {
     const w = countedAs(n, said, all) || (n !== t.n ? countedAs(t.n, said, all) : ""), when = t.cols.some((c) => c.type === "date" || TIMES.test(plainName(c.name).toLowerCase()));
     if (w && (when || !TIMES.test(w)) && (GOES.test(w) || !t.cols.some((c) => c.num && c.type === "number" && new RegExp(`\\b${many(w)}\\b`, "i").test(c.name)))) { t.rowSaid = true; return w; }
   }
-  if (t.rowName !== "row") return nounOf(t.rowName);
+  if (t.rowName !== "row") return nounOf(t.rowName); const night = nightOf(t); if (night) return night;
   const first = t.cols[0]; if (!first) return "row";
   const vs = [...Array(t.n).keys()].filter((i) => has(first, i)).map((i) => first.raw[i]!), whole = vs.length === t.n && new Set(vs).size === t.n;
   if (whole && first.type === "date" && first.grain === "day") return "day";
