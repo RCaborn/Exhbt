@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe home big3"
+run-name: "probe home fin-a"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 1)"
+    name: "probe (${{ matrix.shard }} of 4)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1]
+        shard: [1,2,3,4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,19 +25,11 @@ jobs:
       - run: npm ci
       # A download here can stall for good, or crawl: three minutes a try, eight tries, each keeping what the last one fetched.
       - run: |
-          for try in 1 2 3 4 5 6 7 8; do timeout 180 npx playwright install --with-deps chromium webkit && exit 0; echo "try $try did not finish"; sudo pkill -x apt-get || true; sleep 5; done; exit 1
-      - name: Let Safari's engine run any spec
-        run: |
-          python3 - <<'P'
-          p = "playwright.config.ts"; s = open(p, encoding="utf8").read(); a = "    ...(WEBKIT ? webkitProjects : []),\n"
-          assert s.count(a) == 1
-          s = s.replace(a, a + '    ...(WEBKIT ? [{ name: "any-safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine } }, { name: "any-iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine } }] : []),\n')
-          open(p, "w", encoding="utf8").write(s)
-          P
+          for try in 1 2 3 4 5 6 7 8; do timeout 180 npx playwright install --with-deps chromium && exit 0; echo "try $try did not finish"; sudo pkill -x apt-get || true; sleep 5; done; exit 1
       - name: Run
         run: |
           total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
-          export E2E_WEBKIT=1
+          
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=any-safari --project=desktop e2e/front-home.spec.ts:63 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/front-example-rules.spec.ts e2e/front-example.spec.ts e2e/front-feed-rules.spec.ts e2e/front-feed.spec.ts e2e/front-home-rules.spec.ts e2e/front-home.spec.ts e2e/front-pass.spec.ts e2e/front-plans.spec.ts e2e/front-pricing.spec.ts e2e/front-reading.spec.ts e2e/front-rules.spec.ts e2e/front-sign-in.spec.ts e2e/front-universities.spec.ts e2e/themes-frozen.spec.ts e2e/themes-new.spec.ts e2e/themes-pages.spec.ts e2e/themes-pickers.spec.ts e2e/themes-project-pages.spec.ts e2e/themes-project.spec.ts e2e/themes-small.spec.ts e2e/themes-weight.spec.ts e2e/home.spec.ts e2e/landing.spec.ts e2e/motion.spec.ts e2e/phase1.spec.ts e2e/portfolio-parity.spec.ts e2e/seo.spec.ts e2e/a11y.spec.ts e2e/shell.spec.ts e2e/universities.spec.ts e2e/google-login.spec.ts e2e/password-login.spec.ts e2e/try-first.spec.ts e2e/try-first-rules.spec.ts e2e/start-switch.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
