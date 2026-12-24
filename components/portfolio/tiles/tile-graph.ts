@@ -71,8 +71,8 @@ export const laidAgain = (g: Checked, look: Look, v: Pick<GraphView, "at" | "w" 
 function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, unit: number, worded: boolean): GraphView {
   const look = lookOf(theme);
   const id = `t${at}${idOf(theme.id + JSON.stringify(all.recipe) + room.w + room.h)}`;
-  // A line of dates is a thin thing with no words on it, so its marks are drawn twice the size.
-  const k = !worded && all.recipe.form === "dated" ? unit / 2 : unit;
+  // With no words to keep small there is room for marks twice the size: at a Medium tile's width they would be a pixel wide and too faint.
+  const k = worded ? unit : unit / 2;
   const w = Math.round(room.w * k);
   const h = Math.round((room.h ?? room.w * PHONE) * k);
   if (!worded) {
