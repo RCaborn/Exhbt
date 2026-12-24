@@ -14,11 +14,13 @@ export function reachOf(g: Graph, name: string, sign = 1): ((i: number) => [numb
   const c = g.col(name), o = c?.out, v = g.val(name); if (!o || v.some((q, i) => q !== null && (o.below[i] == null || o.above[i] == null)) || !v.some((q, i) => q !== null && o.below[i]! + o.above[i]! > 0)) return null;
   return (i) => { const a = (v[i]! - o.below[i]!) * sign, b = (v[i]! + o.above[i]!) * sign; return a < b ? [a, b] : [b, a]; };
 }
-const KIND: Record<Out["kind"], [string, string]> = { sd: ["one standard deviation either side", "one standard deviation"], se: ["one standard error either side", "one standard error"], ci: ["", ""], pm: ["the \u00b1 in the table", "the \u00b1 in the table"] };
-const range = (o: Out): string => (o.conf ? `its ${number(o.conf, o.conf % 1 ? 1 : 0)}% confidence range` : "its confidence range"), kind = (o: Out, brief: boolean) => (o.kind === "ci" ? range(o) : KIND[o.kind][brief ? 1 : 0]);
-/** "Each dot is an average, its thin line one standard deviation either side.": what the line is, with what a mark is where that is said. */
-export function whiskerSaid(o: Out, before: string, brief: boolean): string {
-  const t = kind(o, brief); return /\b(?:is|dot|point|mark) an? (?:average|median)\.$/.test(before) && !brief ? `${before.slice(0, -1)}, its thin line ${t}.` : `${before}${before ? " " : ""}Each thin line is ${t}.`;
+const range = (o: Out): string => (o.conf ? `a ${number(o.conf, o.conf % 1 ? 1 : 0)}% confidence range` : "a confidence range"), sure = (o: Out): string => (o.conf ? `where the true ${"@"} could be, ${number(o.conf, o.conf % 1 ? 1 : 0)}% sure` : `a confidence range, where the true ${"@"} could be`);
+/** What it is, in the writer's own term with its meaning beside it, and the term alone where there is less room. */
+const said = (o: Out, mid: string): [string, string] => ({ sd: [`reaches one standard deviation either way, how far readings usually lie from the ${mid}`, "one standard deviation either way"], se: [`reaches one standard error either way, about how far out the ${mid} could be`, "one standard error either way"], ci: [`is ${sure(o).replace("@", mid)}`, range(o)], pm: ["is the \u00b1 in the table", "the \u00b1 in the table"] } as Record<Out["kind"], [string, string]>)[o.kind];
+/** "Each dot is an average, and each thin line reaches one standard error either way, about how far out it could be.": what the line is, with what a mark is where that is said. */
+export function whiskerSaid(o: Out, before: string, brief: boolean, up = false, mid = "average"): string {
+  const own = /\b(?:is|dot|point|circle|cross|stroke|square|diamond|triangle|mark) an? (?:average|median)\.$/.test(before), t = said(o, own ? "it" : mid)[brief ? 1 : 0].replace(/\bthe (?:true )?it\b/, "it"), line = `thin${up ? " upright" : ""} line`;
+  return own ? `${before.slice(0, -1)}, ${brief ? `its ${line}` : `and each ${line}`} ${t}.` : `${before}${before ? " " : ""}Each ${line} ${!brief ? "" : /^(?:sd|se)$/.test(o.kind) ? "reaches " : "is "}${t}.`;
 }
 /** What a reader who has never met one needs, behind the press. */
 export const whiskerTold = (o: Out): string => ({
@@ -39,4 +41,5 @@ export function withSpread(g: Graph, name: string, i: number): string {
 /** Draws them. `at` is where each stands across its own line: a row's height, or a step's place along the bottom. */
 export function whiskers(s: Scene, on: Layer, shade: Exclude<Shade, "ink">, all: { at: number; a: number; b: number }[], way: "along" | "up", cap: number): void {
   const d = all.filter((q) => Math.abs(q.b - q.a) > 0.5).map((q) => { const [a, b, c, lo, hi] = [q.a, q.b, q.at, q.at - cap, q.at + cap].map(r1); return way === "along" ? `M${a} ${c}H${b}M${a} ${lo}V${hi}M${b} ${lo}V${hi}` : `M${c} ${a}V${b}M${lo} ${a}H${hi}M${lo} ${b}H${hi}`; }).join(""); if (d) s.line(on, d, `gx-whisk gx-s-${shade}`); s.whisk = true;
+  if (all.some((q) => Math.abs(q.b - q.a) < 2 * cap + 1)) s.asides.push(`Where no thin line shows, it is shorter than its ${s.marked().one}`);
 }

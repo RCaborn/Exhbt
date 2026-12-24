@@ -178,7 +178,7 @@ export function markSaid(g: Checked, marks: Marks = marksOf([]), heard = false):
 }
 /** What is counted and what each is drawn as: "54 swimmers in 3 age bands, one dot for each age band." The page prints it and a screen reader hears the same. "One dot each" is said only of dots that are each one reading: over averages the line says that they are, or no more than how many there are. */
 export function counts(g: Checked, n: number, short: boolean | "least" = false, always = false, marks: Marks = marksOf([])): string {
-  const t = counted0(g, n, short, always, marks), o = marks.whisk ? rowsOf(g).cols.find((c) => c.name === g.recipe.y[0])?.out : undefined; return o ? whiskerSaid(o, t, !!short) : t;
+  const t = counted0(g, n, short, always, marks), o = marks.whisk ? rowsOf(g).cols.find((c) => c.name === g.recipe.y[0])?.out : undefined; return o ? whiskerSaid(o, t, !!short, g.recipe.small === "run", g.recipe.each === "median" ? "median" : "average") : t;
 }
 function counted0(g: Checked, n: number, short: boolean | "least", always: boolean, marks: Marks): string {
   const own = formOf(g.recipe.form); if (own) return own.count(new Graph(g.recipe, rowsOf(g)), !!short);

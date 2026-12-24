@@ -45,8 +45,8 @@ function beside(l: Lane, own: number, comma?: boolean): Spread[] {
 }
 /** Every spread a cell has, the clearest first: the limits of the average, then how its readings lie, then how sure the average is, then a ± nobody explains. */
 const ORDER: Kind[] = ["ci", "sd", "se", "pm"];
-function spreadsOf(s: Sheet | undefined, p: Spot | undefined, c: Cell, said: { all: string[]; bars: string[] }): Spread[] {
-  const out: Spread[] = [], raw = c.typed ?? p?.raw ?? "", over = p && s ? [...p.heads, ...p.side.slice(0, 1), ...p.titles, ...s.place] : [], conf = (k: Kind) => { const n = k === "ci" ? confOf([...over, ...said.bars]) : undefined; return n ? { conf: n } : {}; };
+function spreadsOf(s: Sheet | undefined, p: Spot | undefined, c: Cell, said: { bars: string[]; confs: number[] }): Spread[] {
+  const out: Spread[] = [], raw = c.typed ?? p?.raw ?? "", over = p && s ? [...p.heads, ...p.side.slice(0, 1), ...p.titles, ...s.place] : [], conf = (k: Kind) => { const n = k === "ci" ? confOf([...over, ...said.bars]) ?? (said.confs.length === 1 ? said.confs[0] : undefined) : undefined; return n ? { conf: n } : {}; };
   const pm = /(\d[\d,]*(?:\.\d+)?|\.\d+)[^\d]*?(?:\u00b1|\+\s?\/?\s?[-\u2212\u2013])\s*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*(%?)/.exec(raw), held = /^[^()[\]]*?(\d[\d,]*(?:\.\d+)?|\.\d+)[^()[\]\d]*[([]\s*([^()[\]]+)\s*[)\]]\s*$/.exec(raw), num = (t: string) => Number(t.replace(/,/g, ""));
   // The number itself, or it in other thousands: 0.45 for 450. Otherwise the cell was copied for another of its numbers.
   const scale = (n: number) => { const f = n && c.v ? Math.abs(c.v) / n : 1; return Math.abs(Math.log10(f) - Math.round(Math.log10(f))) < 1e-9 ? f : NaN; }; if (/\d:\d/.test(raw)) return out;
@@ -63,7 +63,7 @@ function bars(tables: Table[], c: Cell, name: string, kind: Kind, conf?: number)
 /** Puts each copied number's spread with it, where every one of them has one of the same kind. */
 export function spreadThere(sheets: readonly Sheet[], p: Copied, text: string, tables: Table[] = []): void {
   if (!["dots", "lines", "pairs", "sides"].includes(p.kind)) return; const cells = p.rows.flatMap((r) => r.cells.flatMap((c, j) => (c ? [{ c, r: r.name, a: p.across[j]?.name ?? "" }] : []))); if (cells.length < 2) return;
-  const lines = text.split(/\n+|(?<=[.!?])\s+(?=[A-Z])/), said = { all: lines, bars: lines.filter((t) => /\u00b1|\+\/-|plus or minus|error bars?|whiskers?/i.test(t)) }, told = said.bars.map((t) => behind(t) ?? kindOf(t)).find((k) => k && k !== "pm") ?? "pm";
+  const lines = text.split(/\n+|(?<=[.!?])\s+(?=[A-Z])/), said = { confs: [...new Set(lines.flatMap((t) => confOf([t]) ?? []))], bars: lines.filter((t) => /\u00b1|\+\/-|plus or minus|error bars?|whiskers?/i.test(t)) }, told = said.bars.map((t) => behind(t) ?? kindOf(t)).find((k) => k && k !== "pm") ?? "pm";
   const found = cells.map(({ c, r, a }) => {
     let s: Sheet | undefined, q: Spot | undefined; if (c.place?.row) for (const x of sheets) { if (!same(x.g, c.place)) continue; const at = x.g.at.indexOf(c.place.row), o = at < 0 ? undefined : x.spot(at, c.place.col! - 1); if (o?.w.some((w) => near(Math.abs(w.v), Math.abs(c.v)))) { s = x; q = o; break; } }
     const l = spreadsOf(s, q, c, said); return l.length ? l : bars(tables, c, p.kind === "dots" ? r : a, told, told === "ci" ? confOf(said.bars) : undefined);
