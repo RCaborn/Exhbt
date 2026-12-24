@@ -6,7 +6,7 @@ import { figure } from "../components/graphs/draw/figure";
 import { chartIssues, type Chart } from "../lib/exhbt/charts";
 import { checkGraph } from "../lib/graph-check";
 import { looseNumbers, quotesFor } from "../lib/graph-words";
-import { readAll } from "../lib/graphs";
+import { graphOf, planOf, readAll } from "../lib/graphs";
 import { behind } from "../lib/graphs/behind";
 import { deep } from "../lib/graphs/every";
 import { recheck } from "../lib/graphs/recheck";
@@ -197,6 +197,24 @@ test("a number typed into the words is found in the write-up, or named for the p
   expect(of(bread.recipe.title.replace("3%", "7%"))).toEqual(["7% psyllium"]);
   const swing = named("01 plain");
   expect(looseNumbers({ ...swing.recipe, title: "Day 4 swings were longer" }, swing.data, ["Each day had 4 lengths and 40 runs."]).map((q) => q.words)).toEqual(["4 swings"]);
+});
+
+test("a fall is printed without its minus only where the words say which way it goes", async () => {
+  const rows = [["Ama", "3.25", "3.13"], ["Bea", "3.14", "3.07"], ["Cal", "3.18", "3.14"], ["Dev", "3.21", "3.16"], ["Eve", "3.07", "3.05"], ["Fin", "3.13", "3.12"]];
+  const report = `# Six weeks of jump training\n\nTwenty metre sprint time, in seconds, before and after.\n\n| Player | Before (s) | After (s) |\n|---|---|---|\n${rows.map((r) => `| ${r.join(" | ")} |`).join("\n")}\n\nEvery player was quicker after six weeks. The biggest gain was Ama's, 0.12 s faster.\n`;
+  const { paper } = await planOf([{ name: "report.md", bytes: new TextEncoder().encode(report) }]);
+  const g = graphOf(paper.m, paper, {
+    finding: "Every player was quicker after six weeks.", kind: "pairs", measure: "20 m sprint time, s", across: ["Before", "After"], acrossName: "",
+    rows: rows.map(([name, ...values]) => ({ name, values })), rowIs: "player", strong: [], limit: { value: "", name: "", on: "" },
+    title: "Every player was quicker after six weeks", note: { text: "Biggest gain, 0.12 s faster", on: "Ama", at: "After" }, tested: "", file: { table: "", form: "", x: "", y: [], by: "", groups: [], mark: "" },
+  }).plain!;
+  const fall = g.recipe.facts.find((f) => f.kind === "diff")!;
+  expect(g.recipe.note).toBe(`Biggest gain, {${fall.id}} faster`);
+  expect([fall.text, Math.round(fall.value * 100)]).toEqual(["0.12 s", -12]);
+  expect(why(g)).toBe("");
+  const says = (note: string) => after(g, (x) => (x.recipe.note = note.replace("#", `{${fall.id}}`)));
+  for (const note of ["Fell # in six weeks", "Shaved # off", "A gap of #", "# ahead of the first run"]) expect(says(note), note).toBe("");
+  for (const note of ["Up # in six weeks", "Rose by #", "The gap grew by #", "# at the end"]) expect(says(note), note).toContain("prints as 0.12 s");
 });
 
 test("a share either side of a line is held to where the line stands, which side it is of, and the words for both", async () => {
