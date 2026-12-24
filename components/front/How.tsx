@@ -15,7 +15,7 @@ const NOTES: ReactNode[] = [
     What they did, in order. <span className="print:hidden">An arrow opens a little more.</span>
   </>,
   <>
-    The main result. Here each mark is a day<span className="front-note-touch">, and you can touch one to read it</span>.
+    The main result. Each day has two marks, one for each forecast<span className="front-note-touch">, and you can touch a day to read them</span>.
   </>,
   "What they’d do next, and the skills they used.",
 ];

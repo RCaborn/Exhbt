@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Browser, Page } from "@playwright/test";
 import { demoExhbts } from "../lib/exhbt";
 import { EXAMPLES, foundTitle } from "../lib/front/example-graphs";
+import { dimWords } from "./contrast";
 import { expect, test } from "./editor-test";
 import { buildAhead, warm } from "./helpers";
 
@@ -16,6 +17,8 @@ const HOME = "/dev/front/home", WHAT = "/dev/front/what", HOW = "/dev/front/how"
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const WIDTHS = [[1440, 900], [1024, 768], [768, 1024], [390, 844], [320, 640]] as const;
 const PHONE = { width: 390, height: 844 };
+/** What the note beside the graph says, and what it adds once a script can answer. */
+const MARKS = "The main result. Each day has two marks, one for each forecast", TOUCH = ", and you can touch a day to read them";
 
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const settled = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -30,6 +33,28 @@ const words = (page: Page, shut = false) =>
     copy.querySelectorAll(`[aria-hidden], svg, style, script${shut ? ", details > :not(summary)" : ""}`).forEach((e) => e.remove());
     return copy.textContent!.replace(/([a-z.])([A-Z])/g, "$1 $2").split(/\s+/).filter((w) => /\w/.test(w)).length;
   }, shut);
+/** Each of these days under a mouse, and whatever is wrong with where the words about it stand. Runs in the browser. */
+async function walk(days: number[]) {
+  const plot = document.querySelector(".front-winter-plot")!, land = plot.closest(".st-land")!, wrong: string[] = [];
+  const hit = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  plot.scrollIntoView({ block: "center" });
+  for (const n of days) {
+    const b = plot.getBoundingClientRect(), x = b.left + ((n - 0.5) / 182) * b.width;
+    plot.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: x, clientY: b.top + b.height / 2 }));
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const s = document.querySelector(".front-winter-said")?.getBoundingClientRect(), say = (what: string) => wrong.push(`day ${n} ${what}`);
+    if (!s) {
+      say("says nothing");
+      continue;
+    }
+    if (s.left < 0 || s.right > innerWidth || document.documentElement.scrollWidth > innerWidth) say("is off the screen");
+    // A story is cut off at the top of its last part, where its line stops, and takes with it whatever stands higher.
+    if (s.top < land.getBoundingClientRect().top - 0.5) say("is cut off at the top");
+    if ([...document.querySelectorAll('.front-winter-day [data-mark="high"], .front-winter-day [data-mark="low"]')].some((e) => hit(e.getBoundingClientRect(), s))) say("is over its own marks");
+    if (s.bottom <= b.top && (x < s.left - 1 || x > s.right + 1)) say("is not over its day");
+  }
+  return wrong;
+}
 /** With no script, which is how each page arrives. */
 async function still(browser: Browser, baseURL: string | undefined, viewport: { width: number; height: number }) {
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport });
@@ -163,7 +188,7 @@ test("the three pages tell it in the same few words, and each arrow opens a litt
   await expect(page.locator(".front-note")).toHaveText([
     "The question it set out to answer.",
     "What they did, in order. An arrow opens a little more.",
-    "The main result. Here each mark is a day, and you can touch one to read it.",
+    `${MARKS}${TOUCH}.`,
     "What they’d do next, and the skills they used.",
   ]);
   // Today's page has 850 or so.
@@ -219,6 +244,11 @@ test.describe("a day of the winter", () => {
       expect(words.x + words.width < pole.x || words.x > pole.x + pole.width, JSON.stringify([words, pole])).toBe(true);
       await page.mouse.move(day(37, box), y);
       await expect(said(page)).toContainText("6 November");
+      // Escape puts it away with only the mouse there, and the next day under the mouse brings it back.
+      await page.keyboard.press("Escape");
+      await expect(said(page)).toHaveCount(0);
+      await page.mouse.move(day(38, box), y);
+      await expect(said(page)).toContainText("7 November");
       await page.mouse.move(box.x + 30, box.y - 160);
       await expect(said(page)).toHaveCount(0);
       await page.mouse.click(day(182, box), y);
@@ -233,6 +263,40 @@ test.describe("a day of the winter", () => {
       await expect(said(page)).toContainText("1 October");
       await page.mouse.click(box.x + 30, box.y - 160);
       await expect(said(page)).toHaveCount(0);
+    }
+  });
+
+  test("its words are whole, on the screen and clear of its marks, whatever the day, the width and the size of type", async ({ page }) => {
+    test.setTimeout(240_000);
+    for (const path of [HOW, WHAT]) {
+      await page.goto(path);
+      await settled(page);
+      await expect(slider(page)).toBeVisible();
+      for (const size of ["", "150%", "200%"]) {
+        await page.evaluate((s) => document.documentElement.style.setProperty("font-size", s), size);
+        for (const [width, height] of WIDTHS) {
+          await page.setViewportSize({ width, height });
+          // Both ends, the two days the words change sides between, and some of the tallest.
+          expect(await page.evaluate(walk, [1, 2, 23, 60, 75, 76, 91, 110, 137, 170, 182]), `${path} at ${width} ${size}`).toEqual([]);
+        }
+      }
+    }
+  });
+
+  test("turning the phone keeps the day, and its words on the screen", async ({ page }) => {
+    for (const path of [HOW, WHAT]) {
+      await page.setViewportSize(PHONE);
+      await page.goto(path);
+      await expect(slider(page)).toBeVisible();
+      await plot(page).evaluate((e) => e.scrollIntoView({ block: "center" }));
+      const box = (await plot(page).boundingBox())!;
+      await page.mouse.click(day(150, box), box.y + box.height / 2);
+      for (const [width, height] of [[844, 390], [390, 844]] as const) {
+        await page.setViewportSize({ width, height });
+        await expect(said(page)).toContainText("27 February");
+        const s = (await said(page).boundingBox())!;
+        expect([s.x >= 0, s.x + s.width <= width], `${path} at ${width}: ${JSON.stringify(s)}`).toEqual([true, true]);
+      }
     }
   });
 
@@ -282,6 +346,16 @@ test.describe("a day of the winter", () => {
     await swipe([day(60, box), y], [day(61, box), y - 200]);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(top);
     await expect(said(page)).toHaveCount(0);
+    // Nor does scrolling change a day that is held.
+    await plot(page).evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    const now = (await plot(page).boundingBox())!, middle = now.y + now.height / 2;
+    await page.touchscreen.tap(day(96, now), middle);
+    await expect(said(page)).toContainText("4 January");
+    const from = await page.evaluate(() => scrollY);
+    await swipe([day(60, now), middle], [day(61, now), middle - 200]);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(from);
+    await expect(said(page)).toContainText("4 January");
     await c.close();
   });
 });
@@ -305,7 +379,52 @@ test("nothing goes sideways at five widths, shut or open, nor with a reader's ow
   }
 });
 
+test("every step is one size, and what opens under one is the size and the colour of the words round it", async ({ page }) => {
+  for (const viewport of [{ width: 1440, height: 900 }, PHONE]) {
+    await page.setViewportSize(viewport);
+    for (const path of [HOME, WHAT, HOW]) {
+      await page.goto(path);
+      await openAll(page);
+      const type = await page.locator(".front-story .st-in").evaluate((r) => {
+        const css = (e: Element) => getComputedStyle(e), all = (s: string) => [...r.querySelectorAll(s)];
+        return { own: css(r).fontSize, steps: [...new Set(all(".st-s").map((e) => css(e).fontSize))], odd: all(".st-d > p, .st-next").filter((e) => css(e).fontSize !== css(e.parentElement!).fontSize || css(e).color !== css(e.parentElement!).color).map((e) => e.textContent) };
+      });
+      expect(type.steps, `${path} at ${viewport.width}`).toHaveLength(1);
+      expect({ odd: type.odd, own: ["17px", "18px"].includes(type.own) }, `${path} at ${viewport.width}: ${type.own}`).toEqual({ odd: [], own: true });
+    }
+  }
+});
+
 for (const [on, viewport] of [["a laptop", { width: 1440, height: 900 }], ["a phone", PHONE]] as const) {
+  test(`in a dark contrast theme every word reads on ${on}, and the line is straight past each note`, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "only Chromium draws a page in a reader's own colours");
+    test.setTimeout(120_000);
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ forcedColors: "active", colorScheme: "dark", reducedMotion: "reduce" });
+    for (const path of [HOME, WHAT, HOW]) {
+      await page.goto(path);
+      await openAll(page);
+      if (path !== HOME) {
+        await slider(page).focus();
+        await page.keyboard.press("End");
+        await expect(said(page)).toBeVisible();
+      }
+      const { seen, dim } = await page.evaluate(dimWords, { at: "main", ground: "#000" });
+      expect(seen, path).toBeGreaterThan(40);
+      expect(dim, path).toEqual([]);
+      // A note in the story's own column draws the line past itself.
+      const off = await page.evaluate(() => {
+        const bead = document.querySelector(".st-bead")!.getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>(".st-words > .front-note")].filter((n) => getComputedStyle(n, "::before").display !== "none" && getComputedStyle(n).position !== "absolute").map((n) => {
+          const line = getComputedStyle(n, "::before");
+          return n.getBoundingClientRect().left + n.clientLeft + parseFloat(line.left) + parseFloat(line.width) / 2 - (bead.left + bead.width / 2);
+        });
+      });
+      expect(off.length, path).toBe(path === HOW && viewport === PHONE ? 1 : 0);
+      for (const by of off) expect(Math.abs(by), path).toBeLessThan(0.1);
+    }
+  });
+
   test(`axe finds nothing on ${on}, with everything open and a day on show`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize(viewport);
@@ -332,7 +451,7 @@ test("with no script it is all there, the arrows open, and nobody is told to tou
     await expect(page.getByRole("slider")).toHaveCount(0);
     await expect(page.locator(".front-winter-plot svg path")).toHaveCount(4);
     await expect(page.locator(".front-winter figcaption")).toHaveText(/^Forecast error on each of 182 days, October to March\..*4\.1%.*2\.6%/);
-    expect(await page.locator(".front-note").nth(2).innerText()).toBe("The main result. Here each mark is a day.");
+    expect(await page.locator(".front-note").nth(2).innerText()).toBe(`${MARKS}.`);
     const more = page.getByText("Fitted a heat-loss term", { exact: true });
     await expect(more).toBeHidden();
     await page.locator(".front-story summary", { hasText: "34-hour thermal lag" }).click();
@@ -364,5 +483,5 @@ test("on paper everything is open, and no note speaks of an arrow or a touch", a
   expect(heights.print![1]!, JSON.stringify(heights)).toBe(heights.print![0]!);
   for (const words of ["Matched demand to weather records", "Fitted a heat-loss term", "The Christmas fortnight was hardest: the calendar mattered more than the weather.", "Could modelling that delay beat a calendar-only forecast?"]) expect(await page.locator(".front-story").getByText(words, { exact: true }).evaluate((e) => e.getBoundingClientRect().height), words).toBeGreaterThan(8);
   await expect(said(page)).toBeHidden();
-  expect((await page.locator(".front-note").allInnerTexts()).map((t) => t.trim())).toEqual(["The question it set out to answer.", "What they did, in order.", "The main result. Here each mark is a day.", "What they’d do next, and the skills they used."]);
+  expect((await page.locator(".front-note").allInnerTexts()).map((t) => t.trim())).toEqual(["The question it set out to answer.", "What they did, in order.", `${MARKS}.`, "What they’d do next, and the skills they used."]);
 });

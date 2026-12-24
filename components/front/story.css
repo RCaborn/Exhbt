@@ -26,6 +26,10 @@
   .front-story-question:has(+ .front-story-why) {
     margin-bottom: 10px;
   }
+  /* The question itself, as a look sets it on a project's own page. */
+  .front-story-why .xp-mark {
+    font-weight: 600;
+  }
   @media (width >= 64rem) {
     .front-story-why {
       margin-bottom: 16px;

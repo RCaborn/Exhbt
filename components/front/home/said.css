@@ -64,7 +64,7 @@
     width: max-content;
     max-width: 100%;
   }
-  .front-cv-line mark {
+  .front .front-cv-line mark {
     margin: 0;
     padding: 3px;
     margin-left: -3px;
@@ -235,7 +235,7 @@
     .front-cv-head {
       order: -2;
     }
-    .front-cv-line mark {
+    .front .front-cv-line mark {
       padding-block: 0;
     }
     .front-cv-line i {
@@ -243,7 +243,6 @@
       flex: 1;
       align-self: center;
       width: auto;
-      margin-left: 3px;
       border-left: 0;
       border-radius: 0;
     }

@@ -188,8 +188,9 @@
     }
   }
   @media (forced-colors: active) {
+    /* An outline, which takes no room: a border would push the note's own piece of the line a step to one side. */
     .front-note {
-      border: 1px solid CanvasText;
+      outline: 1px solid CanvasText;
     }
     .front-steps + .front-note::before,
     .front-ticks circle {
