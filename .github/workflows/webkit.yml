@@ -1,54 +1,16 @@
-# The edit-on-page editor's specs on Safari's engine (WebKit), in the three Playwright projects that are
-# listed only when E2E_WEBKIT is set (playwright.config.ts): `safari` (Desktop Safari, the desktop
-# project's editor specs), `iphone` (iPhone 14, the touch project's specs) and `ipad` (iPad, the tablet's).
-# It is a workflow of its own so that CI's check and e2e jobs are not touched and report on their own:
-# a red WebKit run never makes the CI run red.
-# WebKit on Linux is not Safari on an iPhone (no real finger, on-screen keyboard or toolbars). What it can
-# and cannot show is in docs/briefs/edit-on-page/r3-notes-from-earlier-agents.md.
+# A throwaway run from night/gh-db.sh. The branch it is on is never merged.
 name: WebKit
-
+run-name: "database switchon walk6a"
 on:
-  push:
-    # A push that changes only the docs runs nothing here.
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-  # By hand, for a branch whose code has not had a WebKit run (its code pushes carried [skip ci]
-  # and its last push changed only the docs).
   workflow_dispatch:
-
-# One run per branch at a time. A newer push takes the place of a run still waiting;
-# the run already in progress finishes, so its results are not lost.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
+  group: probe-${{ github.sha }}
 permissions:
   contents: read
-
 jobs:
-  # Against a finished build of the site (E2E_BUILT, playwright.config.ts), as in ci.yml. One job, in groups: the desktop specs, the
-  # phone's and the tablet's together, cut into four, and the same four again under Safari's rule about the focus. In these
-  # projects each test is its own shard unit, so a long spec is split between groups, by the count of tests and not by their
-  # time. The first run of these four (23 Dec 2026) took 17 to 31 minutes each, and a day later 13 to 43. Until then there were
-  # fourteen, against development servers.
-  #
-  # A merge to main starts these eight and CI's ten, which is inside the 20 runners there are. A push to a branch with an open
-  # pull request starts CI twice (once for the push and once for the pull request), so cancel the push's run.
-  e2e-webkit:
-    name: e2e-webkit (${{ matrix.shard }}/4${{ matrix.focus && ', the focus rule' || '' }})
+  database:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        # Empty, then Safari's rule about the focus, which WebKit on Linux does not have (e2e/editor-test.ts, safariFocus).
-        focus: ["", safari]
-        shard: [1, 2, 3, 4]
-    env:
-      E2E_WEBKIT: "1"
-      E2E_BUILT: "1"
-      E2E_FOCUS: ${{ matrix.focus }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,23 +18,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: bash scripts/install-browser.sh webkit
-      # It stops itself after 60 minutes, so a slow run still writes its report and its summary. The job's 75 leave room for a
-      # slow download of the browser as well.
-      - run: npx playwright test --project=safari --project=iphone --project=ipad --shard=${{ matrix.shard }}/4 --reporter=list,github,html,json --global-timeout=3600000
-        env:
-          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/webkit.json
-          PLAYWRIGHT_HTML_OPEN: never
-      - uses: actions/upload-artifact@v4
-        if: failure()
+      - uses: supabase/setup-cli@v1
         with:
-          name: playwright-report-webkit-${{ matrix.shard }}${{ matrix.focus && '-focus' || '' }}
-          path: playwright-report/
-          retention-days: 7
-      # Last, so that the end of the job's log is what this WebKit says it is (once a run) and the account of the run.
-      - name: What this WebKit says it is
-        if: always() && matrix.shard == 4 && !matrix.focus
-        run: node scripts/webkit-probe.mjs
-      - name: Summary
-        if: always()
-        run: node scripts/e2e-summary.mjs test-results/webkit.json
+          version: latest
+      - name: A database of its own
+        run: |
+          supabase init --force </dev/null
+          for try in 1 2 3; do supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta && break; echo "try $try did not start"; supabase stop --no-backup || true; [ $try = 3 ] && exit 1; sleep 5; done
+          supabase status -o env > zz-status.env
+          python3 - <<'P'
+          import os, re
+          v = dict(re.findall(r'^(\w+)="?([^"\n]*)"?$', open("zz-status.env").read(), re.M))
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"NEXT_PUBLIC_SUPABASE_URL={v['API_URL']}\nNEXT_PUBLIC_SUPABASE_ANON_KEY={v['ANON_KEY']}\nSUPABASE_SERVICE_ROLE_KEY={v['SERVICE_ROLE_KEY']}\nDB_URL={v['DB_URL']}\n")
+          print("DB| started, with", sorted(v))
+          P
+      - name: Run
+        run: bash zz-db/run.sh
