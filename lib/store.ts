@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { forgetDevPassword } from "./passwords";
 import type { Project, Roadmap, RoadmapInput } from "./ai/schemas";
 import { sweepIpHashes, updatesWithout, withoutKeys, type KeyedEvent } from "./event-keys";
-import { normaliseDoc, publicDoc, validateForPublish, type ExhbtDoc } from "./exhbt/blocks";
+import { liveDoc, normaliseDoc, publicDoc, validateForPublish, type ExhbtDoc } from "./exhbt/blocks";
 import { isProtected } from "./exhbt/charts";
 import { fileIdsIn, looksLikeFileId, rowsFilesIn, withoutFiles } from "./exhbt/doc-files";
 import { thingsLeft } from "./exhbt/numbers";
@@ -232,7 +232,7 @@ export type UsernameLookup = { userId: string; username: string } | { redirectTo
 
 export type AICall = {
   userId: string | null;
-  step: "roadmap" | "exhbt_draft" | "exhbt_rewrite" | "originality" | "link_ranking" | "project_ideas" | "cv_read" | "file_transcribe" | "portfolio_intro" | "figure_pick";
+  step: "roadmap" | "exhbt_draft" | "exhbt_rewrite" | "originality" | "link_ranking" | "project_ideas" | "cv_read" | "file_transcribe" | "portfolio_intro" | "figure_pick" | "graph_plan" | "graph_again" | "graph_look";
   model: string;
   inputTokens: number;
   outputTokens: number;
@@ -301,6 +301,11 @@ export type EventName =
   // One draft at a time for each person (takeDraftPlace, lib/drafting.ts): logged before the AI is asked, given back at
   // the end. One left behind belongs to a request that was cut off. props: claim.
   | "exhbt_draft_running"
+  // A graph for a draft (decision 0046, lib/graph-planning.ts): one of these for each of its three calls, with ipHash, the draft and
+  // the step it is spent on; and a row held while a call runs, as a draft holds one. Never anything of what was sent.
+  | "graph_asked"
+  | "graph_running"
+  | "graph_failed"
   // What a signed-in person did there, from /api/build/event: fixed words and counts only (lib/start-events.ts).
   | "build_account_done"
   | "build_started"
@@ -415,6 +420,9 @@ export type JobLinkChanges = Partial<
   Pick<JobLink, "company" | "roleTitle" | "slug" | "slugStyle" | "intro" | "picks" | "status" | "listingText" | "listingUrl">
 >;
 
+/** Whether the person saving gets the new graphs (graphsHere, lib/pages-here-server.ts). The store never reads who is asking: its caller says. Left out, it is what everyone gets. */
+export type NewGraphs = { graphs?: boolean };
+
 /**
  * Everything the app persists goes through this interface. Two implementations:
  * Supabase (production) and in-memory (local development, tests). Add a method here
@@ -518,7 +526,7 @@ export interface Store {
   /** All of a person's exhbts, drafts included, in portfolio order. */
   listExhbts(userId: string): Promise<ExhbtRecord[]>;
   /** Saves the working copy. Never blocked by limits. False if it isn't theirs. */
-  saveExhbtDraft(id: string, userId: string, doc: ExhbtDoc): Promise<boolean>;
+  saveExhbtDraft(id: string, userId: string, doc: ExhbtDoc, opts?: NewGraphs): Promise<boolean>;
   /**
    * Copies the working copy to the live one and marks it published with this slug.
    * The plan check happens before this is called (lib/plan.ts). The doc that is copied is checked here
@@ -526,7 +534,7 @@ export interface Store {
    * between the caller's check and this cannot slip past it: false, and nothing is published.
    * `unchecked` is for the development seeding routes (app/dev/*) only, which publish fixtures as they are.
    */
-  publishExhbt(id: string, userId: string, slug: string, opts?: { unchecked?: boolean }): Promise<boolean>;
+  publishExhbt(id: string, userId: string, slug: string, opts?: { unchecked?: boolean } & NewGraphs): Promise<boolean>;
   unpublishExhbt(id: string, userId: string): Promise<boolean>;
   /** Sets portfolio order to the order of `ids`. */
   reorderExhbts(userId: string, ids: string[]): Promise<void>;
@@ -947,7 +955,7 @@ function supabaseStore(): Store {
   };
   const copiesOf = async (id: string, userId: string) => {
     const row = check(await db.from("exhbts").select("blocks, published_blocks").eq("id", id).eq("user_id", userId).maybeSingle()) as Pick<ExhbtRow, "blocks" | "published_blocks"> | null;
-    return row && { doc: normaliseDoc(row.blocks), published: row.published_blocks ? normaliseDoc(row.published_blocks) : null };
+    return row && { doc: normaliseDoc(row.blocks), published: row.published_blocks ? liveDoc(normaliseDoc(row.published_blocks)) : null };
   };
   const storedProfile = async (userId: string): Promise<StoredProfile> => {
     const row = check(
@@ -1420,7 +1428,7 @@ function supabaseStore(): Store {
           .insert({
             user_id: userId,
             title: doc.title.slice(0, 80),
-            blocks: await checkGraphs(mayHoldRecipes(await ownDocOnly(protectGraphs(doc), userId)), null, async () => null),
+            blocks: await checkGraphs(mayHoldRecipes(await ownDocOnly(protectGraphs(doc), userId), undefined), null, async () => null),
             position: (last?.position ?? -1) + 1,
             team_of: opts?.teamOf ?? null,
           })
@@ -1439,10 +1447,10 @@ function supabaseStore(): Store {
       ) as ExhbtRow[];
       return rows.map(fromExhbtRow);
     },
-    async saveExhbtDraft(id, userId, doc) {
+    async saveExhbtDraft(id, userId, doc, opts) {
       doc = await ownDocOnly(protectGraphs(doc), userId);
       const had = readsFirst(doc) ? await copiesOf(id, userId) : null;
-      doc = await checkGraphs(mayHoldRecipes(doc, had?.doc ?? null, had?.published ?? null), had?.doc, (file) => rowsIn(file, userId, id));
+      doc = await checkGraphs(mayHoldRecipes(doc, opts, had?.doc ?? null, had?.published ?? null), had?.doc, (file) => rowsIn(file, userId, id));
       const rows = check(
         await db
           .from("exhbts")
@@ -1471,7 +1479,7 @@ function supabaseStore(): Store {
           .eq("id", id)
           .eq("user_id", userId),
       );
-      if (graphsOn() || holdsRecipe(doc) || (cur.published_blocks && holdsRecipe(normaliseDoc(cur.published_blocks)))) await sweepRows(userId, id, doc, live, holdsProtected(doc) ? 0 : ROWS_SPARE);
+      if (opts?.graphs || graphsOn() || holdsRecipe(doc) || (cur.published_blocks && holdsRecipe(normaliseDoc(cur.published_blocks)))) await sweepRows(userId, id, doc, live, holdsProtected(doc) ? 0 : ROWS_SPARE);
       return true;
     },
     async unpublishExhbt(id, userId) {
@@ -2376,9 +2384,9 @@ const spareRows = (files: StoredFile[], doc: ExhbtDoc, published: ExhbtDoc | nul
 const justProtected = (before: ExhbtDoc, after: ExhbtDoc) => after.sections.some((s) => s.kind === "graph" && isProtected(s.chart) && before.sections.some((b) => b.id === s.id && b.kind === "graph" && b.recipe));
 /** Whether a save has to read the stored copies first. Only for a graph drawn from rows, or one that may have just been protected: every other save is one write, as it always was. */
 const readsFirst = (doc: ExhbtDoc) => holdsRecipe(doc) || holdsProtected(doc);
-/** With the switch off, no recipe gets into a project that has none. One that has them can go on being edited. */
-const mayHoldRecipes = (doc: ExhbtDoc, ...stored: (ExhbtDoc | null)[]): ExhbtDoc =>
-  !holdsRecipe(doc) || graphsOn() || stored.some(holdsRecipe) ? doc : { ...doc, sections: doc.sections.map((s) => (s.kind === "graph" ? withoutRecipe(s) : s)) };
+/** With the switch off for this person (NewGraphs), no recipe gets into a project that has none. One that has them can go on being edited. */
+const mayHoldRecipes = (doc: ExhbtDoc, opts: NewGraphs | undefined, ...stored: (ExhbtDoc | null)[]): ExhbtDoc =>
+  !holdsRecipe(doc) || opts?.graphs || graphsOn() || stored.some(holdsRecipe) ? doc : { ...doc, sections: doc.sections.map((s) => (s.kind === "graph" ? withoutRecipe(s) : s)) };
 
 const EXHBT_COLS = "id, user_id, blocks, published_blocks, status, public_slug, position, confirmed_at, published_at, updated_at, created_at, team_of, hidden_on_portfolio";
 type ExhbtRow = {
@@ -2398,13 +2406,14 @@ type ExhbtRow = {
 };
 /**
  * Both copies in the current shape: rows saved before sections (decision 0015) read as sections
- * here, so nothing after the store sees the old layout. The stored jsonb isn't changed.
+ * here, so nothing after the store sees the old layout. The stored jsonb isn't changed. The published copy is what a
+ * visitor may see, so a graph nobody has said is right never comes out in it (liveDoc).
  */
 const fromExhbtRow = (r: ExhbtRow): ExhbtRecord => ({
   id: r.id,
   userId: r.user_id,
   doc: normaliseDoc(r.blocks),
-  published: r.published_blocks ? normaliseDoc(r.published_blocks) : null,
+  published: r.published_blocks ? liveDoc(normaliseDoc(r.published_blocks)) : null,
   status: r.status === "published" ? "published" : "draft",
   slug: r.public_slug,
   position: r.position,
@@ -2421,7 +2430,7 @@ const fromExhbtRow = (r: ExhbtRow): ExhbtRecord => ({
 /** A copy of a stored exhbt with both copies in the current shape, as fromExhbtRow does for Supabase. */
 const readCopies = (e: ExhbtRecord): ExhbtRecord => {
   const c = structuredClone(e);
-  return { ...c, doc: normaliseDoc(c.doc), published: c.published ? normaliseDoc(c.published) : null };
+  return { ...c, doc: normaliseDoc(c.doc), published: c.published ? liveDoc(normaliseDoc(c.published)) : null };
 };
 
 /** `ipHash` is cleared once the roadmap is older than IP_HASH_KEEP_HOURS (clearOldIpHashes). */
@@ -2868,7 +2877,7 @@ function memoryStore(): Store {
       m.profiles.set(userId, next);
     },
     async createExhbt(userId, doc, opts) {
-      doc = await checkGraphs(mayHoldRecipes(await ownDocOnly(protectGraphs(doc), userId)), null, async () => null);
+      doc = await checkGraphs(mayHoldRecipes(await ownDocOnly(protectGraphs(doc), userId), undefined), null, async () => null);
       const id = crypto.randomUUID();
       const mine = [...m.exhbts.values()].filter((e) => e.userId === userId);
       const now = new Date().toISOString();
@@ -2896,12 +2905,12 @@ function memoryStore(): Store {
     async listExhbts(userId) {
       return [...m.exhbts.values()].filter((e) => e.userId === userId).sort((a, b) => a.position - b.position).map(readCopies);
     },
-    async saveExhbtDraft(id, userId, doc) {
+    async saveExhbtDraft(id, userId, doc, opts) {
       const e = own(id, userId);
       if (!e) return false;
       doc = await ownDocOnly(protectGraphs(doc), userId);
       const had = readsFirst(doc) ? readCopies(e) : null;
-      doc = await checkGraphs(mayHoldRecipes(doc, had?.doc ?? null, had?.published ?? null), had?.doc, (file) => rowsIn(file, userId, id));
+      doc = await checkGraphs(mayHoldRecipes(doc, opts, had?.doc ?? null, had?.published ?? null), had?.doc, (file) => rowsIn(file, userId, id));
       e.doc = structuredClone(doc);
       e.updatedAt = new Date().toISOString();
       if (had && justProtected(had.doc, doc)) sweepRows(id, doc, had.published, 0);
@@ -2913,7 +2922,7 @@ function memoryStore(): Store {
       if (!opts?.unchecked && !publishable(e.doc)) return false;
       const now = new Date().toISOString(), had = readCopies(e), live = publicDoc(structuredClone(e.doc));
       Object.assign(e, { published: live, status: "published", slug, confirmedAt: now, publishedAt: now });
-      if (graphsOn() || holdsRecipe(had.doc) || holdsRecipe(had.published)) sweepRows(id, had.doc, live, holdsProtected(had.doc) ? 0 : ROWS_SPARE);
+      if (opts?.graphs || graphsOn() || holdsRecipe(had.doc) || holdsRecipe(had.published)) sweepRows(id, had.doc, live, holdsProtected(had.doc) ? 0 : ROWS_SPARE);
       return true;
     },
     async unpublishExhbt(id, userId) {

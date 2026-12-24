@@ -1,4 +1,6 @@
+import { z } from "zod";
 import { RecipeSchema, type Recipe } from "./graphs/recipe";
+import { stableJson } from "./json";
 import type { Sketch } from "@/components/graphs/draw/sketch";
 
 /**
@@ -15,13 +17,67 @@ const isObject = (v: unknown): v is Obj => typeof v === "object" && v !== null &
  */
 export const readRecipe = (v: unknown): Recipe | undefined => (isObject(v) && RecipeSchema.safeParse(v).success ? (v as Recipe) : undefined);
 
-/** A graph section as it was before recipes: its plain chart alone. */
-export function withoutRecipe<T extends { recipe?: Recipe; twin?: string }>(section: T): T {
-  const out = { ...section };
-  delete out.recipe;
-  delete out.twin;
-  return out;
+/* ---------------- The pair, the questions and the person's yes ---------------- */
+
+const line = (most: number) => z.string().max(most);
+/** What the page asks when it asks whether a graph is right. The owner's alone, like the other graph of the pair and the yes. */
+export const GraphAskSchema = z.object({
+  /** The questions still open, in plain words. */
+  questions: z.array(line(300)).max(3),
+  /** The one of them that matters most. */
+  first: line(300).optional(),
+  /** Words on the graph to look at: nobody could bear them out, or they were put right on the way. */
+  marked: z.array(line(120)).max(12),
+  /** The sentences of the write-up that bear out the numbers typed into the graph's words (quotesFor, lib/graph-words.ts). */
+  quotes: z.array(line(400)).max(12).optional(),
+});
+export type GraphAsk = z.infer<typeof GraphAskSchema>;
+
+/** What a graph section keeps beside its plain chart. */
+export type GraphExtras = { recipe?: Recipe; twin?: string; other?: Recipe; said?: string; ask?: GraphAsk };
+const EXTRAS = ["recipe", "twin", "other", "said", "ask"] as const;
+/** The ones no visitor is ever sent. */
+const OWN = ["other", "said", "ask"] as const;
+const without = <T extends object>(section: T, keys: readonly string[]): T => (keys.some((k) => k in section) ? (Object.fromEntries(Object.entries(section).filter(([k]) => !keys.includes(k))) as T) : section);
+
+/** A graph section as it was before recipes: its plain chart alone. The other graph, the yes, the questions and the marked words go too. */
+export const withoutRecipe = <T extends GraphExtras>(section: T): T => without(section, EXTRAS);
+/** A graph section without what is the owner's alone. The same object comes back when there is none of it. */
+export const withoutOwn = <T extends GraphExtras>(section: T): T => without(section, OWN);
+
+/** A graph section without the other graph of its pair. */
+export const withoutOther = <T extends GraphExtras>(section: T): T => without(section, ["other"]);
+
+/** A short mark of any data: the same for the same data, whatever order its keys come back in. */
+export function hashOf(v: unknown): string {
+  const s = stableJson(v);
+  let a = 5381, b = 52711;
+  for (let i = 0; i < s.length; i++) {
+    a = (a * 33) ^ s.charCodeAt(i);
+    b = (b * 31) ^ s.charCodeAt(i);
+  }
+  return `${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
 }
+
+/** Looks and housekeeping: a change to one of these alone doesn't change what the graph says. */
+const LOOKS = { sketch: undefined, origin: undefined, misses: undefined, strong: undefined, strongs: undefined, flip: undefined, log: undefined, window: undefined };
+/** The mark of what a graph says: its numbers, its rows and its words. */
+export const rightMark = (recipe: Recipe): string => hashOf({ ...recipe, ...LOOKS });
+
+/**
+ * Whether the person has said this graph is right. `said` is the mark of the graph they said it about, so a change to the
+ * numbers, the rows or the words takes the yes away by itself, and putting the change back brings it back. A graph with no
+ * `said` was kept before the question was asked, and counts as said. So does a plain chart, which nobody is asked about.
+ */
+export const isSaid = (s: GraphExtras): boolean => !s.recipe || s.said === undefined || s.said === rightMark(s.recipe);
+/** The section with the person's yes to the graph it shows now. */
+export const sayRight = <T extends GraphExtras>(section: T): T => (section.recipe ? { ...section, said: rightMark(section.recipe) } : section);
+/** The section with the other graph of the pair on show, and the one that was on show kept as the other. The plain chart follows when the project is saved. */
+export const swapPair = <T extends GraphExtras>(section: T): T =>
+  section.recipe && section.other ? { ...section, recipe: section.other, other: section.recipe, said: section.said ?? rightMark(section.recipe) } : section;
+
+/** The recipes a graph section holds: the one it shows, and the other of the pair. */
+export const recipesIn = (section: GraphExtras): Recipe[] => [section.recipe, section.other].filter((r): r is Recipe => !!r);
 
 /** The stored file a recipe's rows are in, when there are too many to keep inside the project. */
 export function rowsFileOf(recipe: unknown): string | null {
@@ -48,7 +104,9 @@ export function sketchOf(section: { chart: { protect?: unknown } | object; recip
 /**
  * Whether a doc sent by the page is too long to be read. Its words get the 60,000 characters they always had. A
  * graph's recipe and rows have limits of their own (lib/graph-check.ts), so they are counted apart, with a ceiling
- * for the two together: a project of two graphs at their largest fits.
+ * for all of it: a project of two graphs at their largest fits, each with the other graph of its pair.
  */
-export const docTooLong = (raw: unknown): boolean =>
-  JSON.stringify(raw ?? null).length > 200_000 || JSON.stringify(raw ?? null, (key, v) => (key === "recipe" ? undefined : v)).length > 60_000;
+export const docTooLong = (raw: unknown): boolean => {
+  const chars = (...left: string[]) => JSON.stringify(raw ?? null, (key, v) => (left.includes(key) ? undefined : v)).length;
+  return chars() > 290_000 || chars("other") > 200_000 || chars("recipe", "other", "ask") > 60_000;
+};
