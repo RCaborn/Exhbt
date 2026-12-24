@@ -86,7 +86,7 @@ function pinsFor(g: Graph, m: Material, o: { bar: boolean; title: string }): Mar
   // Where several curves are named, a sentence is about the one it names.
   const whose = (s: string): Curve[] => { if (C.length < 2) return C; const named = C.filter((c) => c.name.length > 1 && s.toLowerCase().includes(c.name.toLowerCase())); return named.length ? named : C.length <= 6 ? C : []; };
   for (const cue of CUES) { if (cue.only === "bar" && !o.bar) continue;
-    for (const w of says) { if (!cue.re.test(w.s) || !alikeUnits(w.unit, unit(cue.axis)) || !w.unit && unit(cue.axis) && /^[%\u00b0]/.test(unit(cue.axis)!)) continue; const c = whose(w.s).find((q) => { const p = place(q, cue.kind, cue.at); return p && fits(cue.axis === "x" ? p.x : p.y, w, cue, q); }); if (c) { add({ kind: cue.kind, ...(cue.at !== undefined ? { at: cue.at } : {}), axis: cue.axis, dp: w.dp, words: cue.say(w), of: c.k }, w); break; } }
+    for (const w of says) { if (!cue.re.test(w.s) || !alikeUnits(w.unit, unit(cue.axis)) || !w.unit && unit(cue.axis) && /^[%\u00b0]/.test(unit(cue.axis)!)) continue; const c = whose(w.s).find((q) => { const p = place(q, cue.kind, cue.at); return p && fits(cue.axis === "x" ? p.x : p.y, w, cue, q); }); if (c) { add({ kind: cue.kind, ...(cue.at !== undefined ? { at: cue.at } : {}), axis: cue.axis, dp: w.dp, words: o.bar && cue.kind === "max" ? "at its strongest" : cue.say(w), of: c.k }, w); break; } }
   }
   // A place along the bottom that the write-up gives, with a peak or a dip in the readings there, or with the reading itself beside it.
   const xs = C.flatMap((c) => c.X), lo = Math.min(...xs), hi = Math.max(...xs);
