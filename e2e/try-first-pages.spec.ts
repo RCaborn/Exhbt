@@ -2,8 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { KNOWN_FILE } from "../lib/ai/story-stand-in";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { TRY_OWN_COOKIE } from "../lib/try-first";
+import { publish } from "./editor";
 import { buildAhead } from "./helpers";
-import { freshName } from "./page-editor";
+import { freshName, waitReady } from "./page-editor";
 
 /*
  * Trying the stories and the tiles first (decision 0054): an admin turns each on at /admin/try, in their own browser, while
@@ -37,7 +38,10 @@ async function draft(page: Page) {
 }
 const wall = (page: Page) => page.locator("[data-wall-tile]");
 
-test.beforeAll(({ request }) => buildAhead(request, ["/admin/try", "/portfolio", "/api/exhbts/draft", "/dev/folder"]));
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(240_000);
+  await buildAhead(request, ["/admin/try", "/portfolio", "/api/exhbts/draft", "/dev/folder"]);
+});
 
 test("an admin turns on stories, and a draft is told as one; turned off, that one stays a story and the next is not", async ({ page }) => {
   await start(page, "trystory");
@@ -67,12 +71,17 @@ test("an admin turns on tiles, and their first project is hung as one; turned of
   expect(await cookie(page)).toBe("tiles");
   const mine = await draft(page);
   expect(mine).toMatchObject({ story: false, tile: true });
+  // A draft waits under the wall, as every draft does. Published, it is on it.
+  await page.goto(`/exhbts/${mine.id}/edit`);
+  await waitReady(page);
+  await publish(page);
   await page.goto("/admin/try");
   await page.getByRole("link", { name: "Shape your exhbt" }).click();
   // The live site opens the page itself here. The test server opens the step builder until an admin asks for the page.
   await button(page, "Try the new editor").click();
   await expect(wall(page)).toHaveCount(1);
   await expect(wall(page)).toHaveAttribute("data-wall-tile", mine.id);
+  await expect(wall(page).locator(".hg-tile")).toHaveAttribute("data-z", "4");
   await turn(page, "tiles", false);
   await page.goto("/portfolio");
   await expect(wall(page)).toHaveCount(1);

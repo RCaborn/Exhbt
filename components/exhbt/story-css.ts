@@ -153,6 +153,8 @@ export const STORY_CSS = `
 .st .st-in{--line:var(--st-line-paper);--x:6px;--lw:4px;--gut:34px;--bead:12px;--row:25px;--turn:42px;--say:46px;--r:20px;--lh:1.36;--nx:10px;--ring:12px;--f:21px;font-size:14px}
 [data-story] .st-chev,.st .st-also>summary,.st .graph-see{display:none!important}
 .st .st-steps{margin-top:0}
+/* Five steps and all they can hold is the longest story there is: a little smaller, it is still one sheet. */
+[data-story=page] .st-in:has(.st-steps>li:nth-child(5)){zoom:.94}
 .st .st-in,.st .graph{--st-plate:none!important;--pad:0px!important}
 .st .st-s{font-size:14.5px;padding:3px 0 2px var(--gut);line-height:20px}
 .st .st-part details{display:flow-root}.st .st-part summary{float:left;padding-right:14px}.st .st-part .st-d{padding:3px 0 2px;overflow:hidden;min-width:13em;line-height:19px}.st .st-d>p+p{margin-top:0}
@@ -192,6 +194,7 @@ export const STORY_PAGE_CSS = `
 }
 }
 @media print{
+main:has(.st-page),main:has(.st-page)+div{padding-bottom:0}
 .st-page{grid-template:"who facts" auto "main main" auto/52mm minmax(0,1fr);gap:0 6mm}
 .st-page .st-who{grid-area:who}.st-page .st-facts{grid-area:facts;margin:0;--pf-button-height:34px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:dense;grid-auto-rows:min-content;align-content:start;gap:0 5mm}.st-page .st-facts>dl{display:contents}.st-page .st-facts>dl>:last-child{grid-column:3;grid-row:span 2}.st-page .st-facts>dl+div{grid-column:1/span 2;margin-top:8px}.st-page>.\\@container\\/main{grid-area:main;border-top:1px solid var(--xp-rule);padding-top:10px;margin-top:10px}
 .st-page .st-who .xp-card{padding:6px 0 0 6px;background:none;border:0}

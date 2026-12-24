@@ -5,10 +5,9 @@ import { Button } from "@/components/ui/Button";
 import { Page, PageSection } from "@/components/ui/Page";
 import { requireAdmin } from "@/lib/admin";
 import { folderSwitch } from "@/lib/folder-switch";
+import { storySwitch, tilesSwitch } from "@/lib/pages-here-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
-import { storyOn } from "@/lib/story-switch";
 import { themesSwitch } from "@/lib/themes-switch-server";
-import { tilesOn } from "@/lib/tiles-switch";
 import { startPassGood, TRY_PARTS, TRY_START_COOKIE, type TryPart } from "@/lib/try-first";
 import { tryingOut } from "@/lib/try-first-server";
 
@@ -51,7 +50,7 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     stays: "It shows while you’re logged in. A project you save as a story stays one, for your visitors too, after you turn this off.",
     href: "/exhbts",
     link: "Open your projects",
-    everyone: async () => storyOn(),
+    everyone: storySwitch,
     here: () => tryingOut("story"),
   },
   tiles: {
@@ -60,7 +59,7 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     stays: "They show while you’re logged in and your exhbt is in one of the eight new themes. What you shape stays on your page, for your visitors too, after you turn this off.",
     href: "/portfolio",
     link: "Shape your exhbt",
-    everyone: async () => tilesOn(),
+    everyone: tilesSwitch,
     here: () => tryingOut("tiles"),
   },
 };
