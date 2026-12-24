@@ -34,9 +34,11 @@ export function figure(g: Checked, widths: readonly number[], o: Options = {}): 
   let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; const all = fewer(spelt, few); lines = all.join(" "); whats = whatsOf(all); least = whats.at(-1)!; rest = total(); }
   const kept1 = fewer(spelt, few); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
   const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: "", w }))).find((q) => rest + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: "", w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n));
+  // "64 students." over the graph and "64 students, 32 per group." under it are one thing said twice.
+  const n1 = /^<p class="gx-each">(\d[\d,]* [a-z][^.,<]*)\.<\/p>$/i.exec(what)?.[1]?.toLowerCase(), over = n1 && seenTest.replace(/^(?:We|I) tested /, "").toLowerCase().startsWith(n1) ? "" : what;
   if (r.tested && seenTest !== r.tested) more.unshift(cap(r.tested.replace(/^(?:We|I) tested /, "")));
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.live ? " data-live" : ""}>
-<h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${what}
+<h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
 <figcaption class="gx-foot">${seenTest ? `<p data-tested>${esc(stop(cap(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
 <div class="gx-sr">${table(g)}</div></figure></div>`;

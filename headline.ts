@@ -69,6 +69,9 @@ function shapeOf(t: string, most = 0): Fault | null {
 }
 /** What to ask the model about its title before the second look reads it: its shape, and words a reader wouldn't know. */
 export function shapeFault(p: Copied): Fault | null { const t = squash(p.title).replace(/\.$/, ""), stiff = UNSAID.exec(t)?.[0].trim(); return shapeOf(t) ?? (stiff ? { why: `"${stiff}" is a word nobody would say aloud`, ask: `Don't say "${stiff}" in your title.` } : null); }
+const JOINTS = /[,;]\s|\s(?:and|while|but|so|yet|whereas|although|though)\s/gi;
+/** The first half two titles share: "The band gave back 77%, a spring 99%" and "The band gave back 77%, a spring 100%". */
+const agreed = (a: string, b: string): string => { let k = 0; while (k < a.length && a[k]!.toLowerCase() === b[k]?.toLowerCase()) k++; const at = [...a.slice(0, k + 1).matchAll(JOINTS)].at(-1)?.index; return at ? a.slice(0, at) : ""; };
 /** Where a second half begins: a comma, or a word that joins two findings. */
 const HALF = /^(?:[,;]\s|\s+(?:and|while|but|so|yet|whereas|although|though)\s)/i;
 /**
@@ -82,6 +85,12 @@ function titleSeen(p: Copied, slots: Slots, seen: Seen, shown?: Seen): Titled {
   if (seen.answer !== "false" && shown?.answer === "false") { const less = squash(shown.better).replace(/\.$/, ""), old = squash(p.title), rest = old.slice(less.length); if (less && old.toLowerCase().startsWith(less.toLowerCase()) && HALF.test(rest) && !shapeOf(less, KEPT) && !slots.tie(less).bad.length) { const t = titleSeen({ ...p, title: old.slice(0, less.length) }, slots, { ...seen, better: "" }); return { ...t, notes: [...t.notes, `title: ${shown.wrong || "part of it"} can't be seen in the graph`] }; } }
   const notes: string[] = [], was = squash(p.title).replace(/\.$/, ""), t = seen.answer === "false" ? squash(seen.better).replace(/\.$/, "") : was, bent = shapeOf(t, KEPT);
   if (bent) return { title: null, notes, fault: seen.answer === "false" ? { why: seen.wrong || "the second look says it isn't true", ask: "" } : bent };
+  // "A spring 99%", and the look worked out 100% from numbers that were rounded. The student's figure is never swapped for one nobody wrote: the half both agree on stays. Where nothing but the figure differs, the title stands as it was and the person is asked.
+  if (seen.answer === "false" && slots.unsaid(t).length && !slots.unsaid(was).length) {
+    const half = agreed(was, t), short = half && !shapeOf(half, KEPT) ? slots.tie(half) : null; if (short && !short.bad.length) return { title: cap(short.text), notes: [`title: ${seen.wrong || "its second half isn't sure"}`] };
+    const own = slots.tie(was), bare = (x: string) => x.replace(/\d[\d.,]*/g, "#").toLowerCase(); if (!own.bad.length && bare(was) === bare(t)) return { title: cap(own.text), notes: [`title: ${seen.wrong || "the second look says it isn't true"}`], asks: `Is this right: \u201c${cap(was)}\u201d?` };
+    return { title: null, notes, fault: { why: `${seen.wrong || "the second look says it isn't true"}, and nobody wrote ${slots.unsaid(t).map((w) => w.text).join(" or ")}`, ask: "" } };
+  }
   const tied = slots.tie(t); if (seen.answer === "false") { if (tied.bad.length) return { title: null, notes, fault: { why: `${seen.wrong || "the second look says it isn't true"}, and ${typedBad(tied.bad)} in what it says instead`, ask: "" } }; notes.push(`title put right: ${seen.wrong || was}`); }
   const loose = tied.bad.map((b) => b.text); return { title: cap(tied.text), notes, ...(seen.answer === "unsure" || loose.length ? { asks: `Is this right: \u201c${cap(t)}\u201d?` } : {}) };
 }

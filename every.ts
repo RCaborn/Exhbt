@@ -302,7 +302,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   // What is picked out: the note's own number, or the one row the finding is about.
   const row = (n: string) => c.rows.findIndex((r) => r.name.toLowerCase() === n.trim().toLowerCase()), over = (n?: string) => (n ? c.across.findIndex((x) => x.name.toLowerCase() === n.trim().toLowerCase()) : -1), last = c.kind === "shares" ? 0 : a.names - 1, spreads = q.v.form === "spreads";
   const on = c.note ? row(c.note.on) : -1, at = over(c.note?.at), noted = on >= 0 ? cell(on, at >= 0 ? at : last) : undefined, one = c.strong.length === 1 ? row(c.strong[0]!) : -1, main = one >= 0 ? cell(one, last) : undefined, two = q.v.form === "marks" && mine.length === 2 ? fs.find((f) => f.kind === "diff" && f.parts?.every((p) => mine.includes(p))) : undefined;
-  const end = spreads ? endOf(mine, c, row) : undefined, about = end ?? gap ?? noted ?? main ?? two ?? mine.at(-1)!;
+  const end = spreads ? endOf(mine, c, row) : undefined, about = end ?? gap ?? (main && on !== one ? main : noted) ?? main ?? two ?? mine.at(-1)!;
   const slots = (t: string) => slotted((rate?.at ?? []).reduce((w, [say, i]) => w.replace(new RegExp(`(?<![\\d.,])${say.replace(".", "\\.")}`), `{${shares[q.facts.findIndex((f) => f.i === i)]!.id}}`), t), mine, a.unit, !!clock);
   const pick: Pick = { form: q.v.form, table: id, x: q.v.x ?? "", y: q.v.y, by: q.v.by ?? "", mark: "", also: [], title: slots(c.title), note: c.note ? slots(c.note.text) : "", tested: c.tested ?? "", line: "", names: [] }, from = misses.length;
   const o = finish(S, pick, { ...q.v, mark: about }, about, undefined, [], misses, []), g = o.graph; if (!g) return "the checks left nothing to draw";
@@ -315,7 +315,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   // The copied numbers are the ones marked, so what the checks picked out for themselves gives way to them.
   const use = (f: F): string => { if (!r.facts.some((x) => x.id === f.id)) r.facts.push({ id: f.id, kind: f.kind, table: f.table, cols: f.cols, ...(f.conds.length ? { where: sliced(f.conds, q.t, r) } : f.where ? { where: f.where } : {}), value: f.value, text: f.text, ...(f.of !== undefined ? { of: f.of } : {}), from: "all" }); return f.id; };
   // Percentages are printed where the number picked out is one.
-  const mark = aside ?? end ?? gap ?? noted ?? main ?? (q.v.form === "shares" && c.kind !== "shares" ? about : undefined); if (mark) r.mark = use(mark); else delete r.mark; delete r.strong; delete r.strongs;
+  const mark = aside ?? end ?? gap ?? (main && on !== one ? main : noted) ?? main ?? (q.v.form === "shares" && c.kind !== "shares" ? about : undefined); if (mark) r.mark = use(mark); else delete r.mark; delete r.strong; delete r.strongs;
   if (!spreads) {
     const levels = q.t.cols.find((x) => x.name === (q.v.by ?? (q.v.form === "shares" && !q.v.stage ? q.v.x : undefined)))?.levels, named = c.strong.flatMap((n) => { const f = row(n) >= 0 ? cell(row(n), last) : undefined, l = f?.conds.find((x) => levels?.includes(x.value))?.value; return l ? [l] : []; });
     // Lines over their readings: were they all alike, nobody could tell whose dot is whose. One stands out: the one the title names first, or the note's own, and of two lines always one.
@@ -332,7 +332,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   const plainly = mine.filter((f) => f.kind !== "count" && !(f.kind === "share" && c.kind === "shares")); for (const f of plainly) { const x = r.facts.find((z) => z.id === f.id); if (!x) continue; x.text = f.text; const t = shorter(f, plainly, c.title); if (t) x.say = t; else delete x.say; }
   for (const [id, t] of told?.say ?? []) { const x = r.facts.find((z) => z.id === id); if (x && x.text !== t) x.say = t; }
   // The note stands by its own number, whichever row is drawn strong.
-  if (r.note && noted && mark === noted) r.noteOn = r.facts.find((x) => x.id === noted.id)?.where; if (!r.noteOn) delete r.noteOn;
+  if (r.note && noted && (mark === noted || mark === main)) r.noteOn = r.facts.find((x) => x.id === noted.id)?.where; if (!r.noteOn) delete r.noteOn;
   // Each stretch is named where its line stands, when its name says more than the scale does.
   const stage = q.t.cols.find((x) => x.name === q.v.stage), stages: Record<string, string> = {};
   if (q.steps) r.steps = q.steps.map((k) => { const f = mine[k]!, id = use(f), name = beyond(f.conds.find((x) => x.col === stage?.name)?.value ?? "", q.v.x ?? ""); if (!name) return id; stages[id] = name; if (CAN.names) return id; r.facts.push({ ...r.facts.find((x) => x.id === id)!, id: `${id}a`, text: `${name} ${f.text}` }); return `${id}a`; }); else delete r.steps;

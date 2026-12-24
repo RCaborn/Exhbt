@@ -1,4 +1,5 @@
 import { book, isGap, parseDay, squash } from "./num";
+import { tidied } from "./measure";
 import { KINDS, type Kind } from "./plan";
 import { cellNumbers, written } from "./written";
 
@@ -84,7 +85,7 @@ export function mend(raw: unknown): Answer | null {
   if (kind === "none" && rows.length && !(rows.every((r) => !r.values.some(Boolean)))) { kind = guessed(rows, across, wide); note(`kind was "${said(o.kind)}" over ${rows.length} rows: read as ${kind}`); }
   if (kind !== "none" && !rows.length && !file) note("rows were empty");
   return {
-    kind, finding: some(o.finding), measure: some(o.measure), across, acrossName: some(o.acrossName), rows, rowIs: some(o.rowIs), rowsAre: some(o.rowsAre), strong: list(o.strong).map(nameIn).filter((s) => s && !NOTHING.test(s)),
+    kind, finding: some(o.finding), measure: tidied(some(o.measure), across), across, acrossName: some(o.acrossName), rows, rowIs: some(o.rowIs), rowsAre: some(o.rowsAre), strong: list(o.strong).map(nameIn).filter((s) => s && !NOTHING.test(s)),
     limit: { value: some(lim.value), name: some(lim.name), on: on === "across" || on === "x" ? "across" : on ? "values" : "" }, title: plainly(some(o.title)).replace(/\s*\.$/, ""),
     note: { text: plainly(some(n.text)).replace(/\s*\.$/, ""), on: some(n.on), at: some(n.at) }, tested: plainly(some(o.tested)).replace(/\s*\.$/, ""), file: rows.length ? null : file, bent,
   };

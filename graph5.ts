@@ -12,7 +12,7 @@ import { fill } from "./draw/text";
 import { deep, fromFile } from "./every";
 import { mend } from "./mend";
 import { paperOf, planOf as sent, type Paper } from "./paper";
-import { plain } from "./plain";
+import { plain, spoken } from "./plain";
 import type { Copied, Drawn } from "./plan";
 import type { InFile } from "./read";
 import { about } from "./likeness";
@@ -170,6 +170,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt)), null), marked: string[] = r.doubt?.ours ? [r.doubt.ours] : []; if (look) p = righted(p, look, misses, marked, r.doubt?.names);
   if (p.limit?.loose && look?.limit?.answer !== "true") { misses.push({ id: "limit", what: `The limit ${p.limit.text} isn't drawn: nothing in the source calls it a limit.` }); p = { ...p }; delete p.limit; }
 
+  if (!p.strong.length) { const l = safe(misses, "the row it is about", () => spoken(p!, look?.title?.answer === "false" ? look.title.better : p!.title), []); if (l?.length) p = { ...p, strong: l }; }
   const b = safe(misses, "the search", () => behind(p!, material), null); if (b?.above) p = above(p);
   const rows = safe(misses, "the rows", () => plain(p!, paper, look), null), flat = stands(rows && spelt(rows, p), misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
   const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every && spelt(d.every, p), misses, "every reading") : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
