@@ -200,6 +200,8 @@ export function date(d: number, show: DateShow): string {
   if (show === "day") return `${t.getUTCDate()} ${MONTHS[m]} ${y}`;
   const two = (k: number) => String(k).padStart(2, "0"), clock = `${two(t.getUTCHours())}:${two(t.getUTCMinutes())}${t.getUTCSeconds() ? `:${two(t.getUTCSeconds())}` : ""}`; return show === "time" ? clock : `${date(d, "day")}, ${clock}`;
 }
+/** Where a slice of a column of dates is cut, as finely as the column is kept. A cut at midnight is said by its day, unless the column has times and no days. */
+export const cutAt = (d: number, on: readonly (number | null)[]): string => { const show = dateShow(on); return date(d, (show === "time" || show === "moment") && d % 1 === 0 && !(d >= NO_DAY && d <= NO_DAY + 2) ? "day" : show); };
 export const month = (m: number) => MONTHS[m];
 
 /** One cell as the file wrote it. */
