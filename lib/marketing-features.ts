@@ -1,6 +1,6 @@
 import { planFeatures } from "@/lib/entitlements";
 import { portfolioHost } from "@/lib/hosts";
-import { startForEveryone } from "@/lib/start-everyone-server";
+import { saysReserved } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
 
 /**
@@ -10,6 +10,6 @@ import { themesSwitch } from "@/lib/themes-switch-server";
  * themes switch and Free's about its address the start's, both read on each request, so a page that shows these is drawn per request.
  */
 export async function marketingFeatures(plan: "free" | "premium" | "max"): Promise<string[]> {
-  const [themes, start] = await Promise.all([themesSwitch(), startForEveryone()]);
-  return planFeatures(plan, { newThemes: themes.on, reserves: start !== "off" }).map((line) => line.replace(portfolioHost("you"), `your address (${portfolioHost("name")})`));
+  const [themes, reserves] = await Promise.all([themesSwitch(), saysReserved()]);
+  return planFeatures(plan, { newThemes: themes.on, reserves }).map((line) => line.replace(portfolioHost("you"), `your address (${portfolioHost("name")})`));
 }
