@@ -96,7 +96,9 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   // "All 8 visits / species" is "species" in a sentence, when no other column ends the same way.
   const last = (c: Col) => c.name.split(" / ").pop()!;
   for (const c of cols) if (c.name.includes(" / ") && last(c).length >= 4 && cols.filter((q) => last(q).toLowerCase() === last(c).toLowerCase()).length === 1) c.say = plainName(last(c));
-  if (!cols.some((c) => c.num || c.type === "date" || c.type === "group")) return null;
+  // Two columns of the same names say who is linked to whom, with nothing measured: every row is a link.
+  const named = cols.filter((c) => c.type === "label").map((c) => new Set(c.raw.map((v) => squash(v).toLowerCase()).filter(Boolean))), tied = n >= 8 && named.some((a, i) => named.some((b, k) => { const both = k > i ? [...b].filter((w) => a.has(w)).length : 0; return both >= 3 && both >= Math.min(a.size, b.size) * 0.25; }));
+  if (!tied && !cols.some((c) => c.num || c.type === "date" || c.type === "group")) return null;
   readKeys(t, [raw.caption ?? "", ...(raw.over ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")], said);
   fillFromPartner(t);
   orphanUnits(t);
