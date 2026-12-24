@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe graphs joined1"
+run-name: "probe graphs joined2"
 on:
   workflow_dispatch:
 concurrency:
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test e2e/editor-graph.spec.ts e2e/graphs-reading-page.spec.ts e2e/graphs-making.spec.ts e2e/graphs-page.spec.ts e2e/story-page.spec.ts e2e/tiles-page.spec.ts e2e/tiles-hand.spec.ts e2e/tiles-draw.spec.ts e2e/job-tiles.spec.ts e2e/story-draw.spec.ts e2e/try-first.spec.ts e2e/try-first-rules.spec.ts e2e/front-pass.spec.ts e2e/themes-weight.spec.ts e2e/exhbt-page.spec.ts --project=desktop --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test e2e/editor-graph.spec.ts e2e/exhbt-page.spec.ts e2e/front-pass.spec.ts e2e/graphs-making.spec.ts e2e/graphs-page.spec.ts e2e/graphs-reading-page.spec.ts e2e/graphs-switch.spec.ts e2e/job-tiles.spec.ts e2e/nudge.spec.ts e2e/story-draw.spec.ts e2e/story-page.spec.ts e2e/themes-weight.spec.ts e2e/tiles-draw.spec.ts e2e/tiles-hand.spec.ts e2e/tiles-page.spec.ts e2e/try-first-rules.spec.ts e2e/try-first.spec.ts --project=desktop --project=touch --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000

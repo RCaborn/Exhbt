@@ -7,6 +7,7 @@ import type { Copied } from "./plan";
 import { clausesOf, dirs, fieldOf, masked, same, wayOf, type Clause, type Dir, type Field, type Masked } from "./said";
 import { material } from "./slots";
 import { nullWords, sentences } from "./text";
+import { strange, unheard } from "./vouch";
 import { written } from "./written";
 
 /**
@@ -1410,6 +1411,47 @@ export function testUnproved(p: Copied, text: string, paper: Paper): string | nu
       src.counts.has(w.v) ||
       [...src.said.values()].some((l) => l.some((q) => q.v === w.v)) ||
       R.lines.some((l) => written(l.text).some((q) => q.v === w.v || q.v * p.rows.length === w.v || w.v * p.rows.length === q.v))
+    )
+      continue;
+    return `${w.text} ${noun[0]!.w}`;
+  }
+  return null;
+}
+/** The graph's own names, which are the source's or have been asked about. */
+const graphNames = (p: Copied): string =>
+  [p.measure, p.acrossName ?? "", p.rowIs, p.rowsAre, ...p.rows.map((r) => r.name), ...p.across.map((a) => a.name)].join(" ");
+/** The first word, month or number of a line that the source never says. It is only asked when the second look didn't come: then a line may say nothing in words of the answer's own. */
+export function unread(p: Copied, text: string, paper: Paper): string | null {
+  let t = squash(text)
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/\b(?:here|there)\b/gi, (w) => " ".repeat(w.length));
+  const own = graphNames(p);
+  for (const c of claimWords(t))
+    if (wordsOf(c.word).every((w) => SIDE.has(w.w))) t = `${t.slice(0, c.at)}${" ".repeat(c.word.length)}${t.slice(c.at + c.word.length)}`;
+  return unheard(t, own, paper) ?? strange(t, own, paper);
+}
+/** "30 desks", where the thirty are people: a count whose noun stands nowhere beside that number, in a sentence, on the graph or over a column. */
+export function miscounted(p: Copied, text: string, paper: Paper): string | null {
+  const src = material(paper),
+    t = squash(text),
+    own = wordsOf(graphNames(p));
+  for (const w of written(t)) {
+    if (w.unit || w.v < 2 || !Number.isInteger(w.v) || (w.v >= 1900 && w.v < 2100)) continue;
+    const noun = wordsOf(t.slice(w.end).split(/[,.;:]/)[0]!)
+      .filter((q) => !q.small && q.n === undefined)
+      .slice(0, 2);
+    if (!noun.length) continue;
+    const by = (l: Word[]) => noun.some((n) => l.some((q) => is(n, q)));
+    if ((p.rows.length === w.v || p.across.length === w.v) && by(own)) continue;
+    if ([...src.said.values()].some((l) => l.some((q) => q.v === w.v && by(wordsOf(q.quote))))) continue;
+    if (
+      paper.grids.some((g) => {
+        const head = g.cells[0] ?? [];
+        return (
+          (src.counts.has(w.v) && by(wordsOf([g.name, ...head].join(" ")))) ||
+          head.some((h, c) => by(wordsOf(h)) && g.cells.slice(1).some((r) => Number((r[c] ?? "").replace(/,/g, "")) === w.v))
+        );
+      })
     )
       continue;
     return `${w.text} ${noun[0]!.w}`;

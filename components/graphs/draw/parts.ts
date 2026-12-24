@@ -340,12 +340,14 @@ function singly(s: Scene, g: Graph, o: Parts) {
         least = Math.min(...fit.map(lone));
       return fit.find((k) => lone(k) === least) ?? Math.max(10, Math.min(50, Math.floor(w / (phone ? 11.5 : 12.5) / 5) * 5));
     };
+  // A handful of people in two or three rows is the whole finding, so on a wide page each one is drawn larger.
   const side = !s.words || !phone || (widest <= room && (s.w - nameW - endW) / Math.min(most, perOf(s.w - nameW - endW)) >= 17),
     left = side ? (s.words ? nameW : 0) : 0,
     avail = s.w - left - endW,
     per = Math.min(most, perOf(avail)),
-    step = Math.min(phone ? 28 : 30, avail / per),
-    dot = Math.min(step * 0.32, 9),
+    roomy = s.words && !phone && most <= 12 && rows.length <= 3,
+    step = Math.min(phone ? 28 : roomy ? 40 : 30, avail / per),
+    dot = Math.min(step * (roomy ? 0.3 : 0.32), roomy ? 12 : 9),
     numX = left + per * step + 14 + numW;
   let y = s.head;
   const lines = s.words && o.axis ? wrap(o.axis, s.w - EDGE, tickSize(s), "r", s.m) : [];

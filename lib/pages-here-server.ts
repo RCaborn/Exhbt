@@ -1,15 +1,14 @@
 import "server-only";
-import { graphsOn } from "./graphs-switch";
-import { storySwitch, tilesSwitch } from "./pages-switch-server";
+import { graphsSwitch, storySwitch, tilesSwitch } from "./pages-switch-server";
 import { tryingOut } from "./try-first-server";
 
 /*
  * Stories (decision 0053), tiles with the pages for a job (0050, 0049), and new graphs (0046). Each decides what is made
  * and offered, never what is shown, so what an admin makes stays on their page, for their visitors too. What everyone
- * gets is ./pages-switch-server.ts's and ./graphs-switch.ts's to say; these are the same, and on for an admin trying it
- * in this browser (decision 0054).
+ * gets is ./pages-switch-server.ts's to say; these are the same, and on for an admin trying it in this browser
+ * (decision 0054).
  */
 
 export const storyHere = async (): Promise<boolean> => (await storySwitch()) || (await tryingOut("story"));
 export const tilesHere = async (): Promise<boolean> => (await tilesSwitch()) || (await tryingOut("tiles"));
-export const graphsHere = async (): Promise<boolean> => graphsOn() || (await tryingOut("graphs"));
+export const graphsHere = async (): Promise<boolean> => (await graphsSwitch()) || (await tryingOut("graphs"));
