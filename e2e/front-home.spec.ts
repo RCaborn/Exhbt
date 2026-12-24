@@ -62,10 +62,10 @@ test("Home says what the drawing says, in its order, and its rows lead where the
 for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320, height: 640 }], ["a laptop", { width: 1280, height: 800 }]] as const) {
   test(`with the text at twice its size on ${on}, nothing is cut, broken in two or laid over anything else`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    for (const path of ["/", "/dev/front/top", PARTS]) {
+    for (const path of ["/", "/dev/front/top", PARTS, "/pricing", "/universities", "/demo", "/start"]) {
       await page.goto(path);
       await page.addStyleTag({ content: "html { font-size: 200% !important }" });
-      await page.locator("[data-feed][data-ready], .front-looks").first().waitFor();
+      await page.locator("[data-feed][data-ready], .front-looks, .front-main:not(:has([data-feed])) h1").first().waitFor();
       await page.evaluate(() => document.fonts.ready);
       await expect.poll(() => sideways(page), `${path} sideways`).toBeLessThanOrEqual(0);
       const wrong = await page.evaluate(() => {
@@ -93,7 +93,7 @@ for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320
             }
         }
         // Words that lie over a picture, or in one, keep clear of each other and inside it.
-        const groups: [string, string][] = [[".front-dates", "li, .front-dates-year, .front-dates-gap"], [".front-winter", ".front-winter-words > span, .front-winter-days > span"], [".front-plot", ":scope > span"], [".front-pane", ".front-pane-name b:first-child, .astryx-button"], [".front-look-who", ".front-look-round, .front-look-name"], [".front-look-top", "span"]];
+        const groups: [string, string][] = [[".front-dates", "li, .front-dates-year, .front-dates-gap"], [".front-winter", ".front-winter-words > span, .front-winter-days > span"], [".front-plot", ":scope > span"], [".front-pane", ".front-pane-name b:first-child, .astryx-button"], [".front-look-who", ".front-look-round, .front-look-name"], [".front-look-top", "span"], [".front-example-bar", "p, a"]];
         for (const [where, what] of groups)
           for (const g of document.querySelectorAll(where)) {
             const all = [...g.querySelectorAll(what)].filter((e) => e.checkVisibility()).map((e) => ({ t: e.textContent!.trim(), r: box(e) }));
@@ -103,7 +103,7 @@ for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320
               for (const b of all.slice(i + 1)) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4) out.push(`${where} over: ${a.t} / ${b.t}`);
             });
           }
-        for (const b of document.querySelectorAll(".front-main .astryx-button")) {
+        for (const b of document.querySelectorAll(".front-main .astryx-button, .front-shot-pill")) {
           const words = box(b), edge = b.getBoundingClientRect();
           if (words.left < edge.left || words.right > edge.right || words.bottom > edge.bottom) out.push(`button: ${b.textContent}`);
         }

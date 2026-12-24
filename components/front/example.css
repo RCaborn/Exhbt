@@ -11,6 +11,14 @@
     font-size: 0.875rem;
     line-height: 1.1875rem;
   }
+  /* With large text on a phone the link goes under the words. */
+  @container front (width < 19rem) {
+    .front-example-bar {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+    }
+  }
   .front-example-bar p {
     max-width: 64em;
     color: inherit;

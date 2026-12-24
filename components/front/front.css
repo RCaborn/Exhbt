@@ -371,6 +371,12 @@
     .front-h2 {
       font-size: min(2.25rem, 14vw);
     }
+    /* A button's words stay in it. */
+    .front-main .astryx-button {
+      max-width: 100%;
+      padding-inline: min(1.75rem, 6vw);
+      font-size: min(1rem, 6.4vw);
+    }
   }
 
   /* ---- rows that are links ---- */
