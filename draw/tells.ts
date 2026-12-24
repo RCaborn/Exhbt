@@ -27,8 +27,8 @@ export function namedLines(title: string, names: readonly string[]): { first: nu
 
 /* ---------------- how a line went ---------------- */
 
-const UP = /\b(?:rose|risen|ris(?:es?|ing)|increas(?:ed?|es|ing)|gr(?:ew|own|ows?|owing)|climb(?:ed|s|ing)?|widen(?:ed|s|ing)?|deepen(?:ed|s|ing)?|thicken(?:ed|s|ing)?|lengthen(?:ed|s|ing)?|swelled|swells|gain(?:ed|s|ing)|doubl(?:ed?|es|ing)|trebl(?:ed|es)|tripl(?:ed|es)|quadrupled|expand(?:ed|s)|soar(?:ed|s)|mounted|(?:built|builds|picked|filled|fills|crept|creeps|went|goes|going|gone) up|(?:is|are|was|were) up)\b/gi;
-const DOWN = /\b(?:fell|fall(?:s|en|ing)?|dropp(?:ed|ing)|drops?|decreas(?:ed?|es|ing)|declin(?:ed?|es|ing)|shr(?:ank|unk|inks?|inking)|narrow(?:ed|s|ing)|lost|los(?:es?|ing)|thin(?:ned|s|ning)|halv(?:ed|es|ing)|dwindl(?:ed|es)|sank|sinks|emptied|collaps(?:ed|es)|plung(?:ed|es)|slumped|slid|receded|ebbed|(?:tailed|died|dropped|wore) (?:off|away)|cut(?= (?:by|to|from|down)\b)|(?:went|goes|going|gone|came|comes) down|(?:is|are|was|were) down)\b/gi;
+const UP = /\b(?:rose|risen|ris(?:es?|ing)|increas(?:ed?|es|ing)|gr(?:ew|own|ows?|owing)|climb(?:ed|s|ing)?|widen(?:ed|s|ing)?|deepen(?:ed|s|ing)?|thicken(?:ed|s|ing)?|lengthen(?:ed|s|ing)?|swelled|swells|gain(?:ed|s|ing)|doubl(?:ed?|es|ing)|trebl(?:ed|es)|tripl(?:ed|es)|quadrupled|expand(?:ed|s)|soar(?:ed|s)|mounted|surg(?:ed|es)|rocket(?:ed|s)|balloon(?:ed|s)|multiplied|took off|jump(?:ed|s)(?= (?:to|from|by)\b)|(?:built|builds|picked|filled|fills|crept|creeps|went|goes|going|gone|shot|shoots) up|(?:is|are|was|were) up)\b/gi;
+const DOWN = /\b(?:fell|fall(?:s|en|ing)?|dropp(?:ed|ing)|drops?|decreas(?:ed?|es|ing)|declin(?:ed?|es|ing)|shr(?:ank|unk|inks?|inking)|narrow(?:ed|s|ing)|lost|los(?:es?|ing)|thin(?:ned|s|ning)|halv(?:ed|es|ing)|dwindl(?:ed|es)|sank|sinks|emptied|collaps(?:ed|es)|plung(?:ed|es)|slumped|slid|receded|ebbed|plummet(?:ed|s)|tumbl(?:ed|es)|retreat(?:ed|s)|eased|slipp(?:ed|ing)(?= (?:to|from|by|back|away)\b)|(?:tailed|died|dropped|wore) (?:off|away)|cut(?= (?:by|to|from|down)\b)|(?:went|goes|going|gone|came|comes) down|(?:is|are|was|were) down)\b/gi;
 /** It changed, and only the measure can say which way the number went. */
 const EITHER = /\b(?:chang(?:ed|es)|improv(?:ed|es|ing)|worsen(?:ed|s|ing)|cool(?:ed|s)|warm(?:ed|s)|heated|brighten(?:ed|s|ing)|dimm(?:ed|ing)|dims|fad(?:ed|es|ing)|slow(?:ed|s)(?: down)?|(?:sped|speeds?|speeded) up|quicken(?:ed|s)|soften(?:ed|s)|harden(?:ed|s)|weaken(?:ed|s)|strengthen(?:ed|s)|dried (?:up|out)|recover(?:ed|s)|caught up|c(?:a|o)mes? back|returned|disappeared|vanished|(?:stopped|stops|started|starts|began|begins|gave up|gives up|kept|keeps|quit) [a-z]+ing)\b/gi;
 const PAIRS = [/\b(?:bright|warm|heat|hott|quick|sped|speed|strong|strength|hard|recover|loud|deep|wett|thick|improv|bett)/i, /\b(?:fad|dim|dark|cool|cold|slow|weak|soft|quiet|shallow|dri|thin|worse)/i] as const;
@@ -73,6 +73,30 @@ export function tells(title: string, names: readonly string[] = [], measure = ""
   // Where the scale is itself of a loss or a gain, "lost" says nothing of which way its number went.
   const loss = /\b(?:los(?:s|t|ses)|fall|drop|decrease|reduction|gain(?:ed)?|rise|increase|change|difference)\b/i.test(measure);
   return { run: true, way: loss || l.slice(1).some(more) ? 0 : first.way, turn: !!other, point: POINT.test(title) };
+}
+
+/** A limit in the words, "within the 40 dB limit" or "under 8". A length of time is none: "over 10 weeks". */
+const LIMITED = /\b(?:limits?|targets?|thresholds?|goals?|budgets?|standards?|guidelines?|pass mark)\b|\b(?:under|below|above|over|past|beyond|within) [\u00a3$\u20ac]?(?=\d)(?!\d[\d.,]* ?(?:seconds?|minutes?|hours?|days?|nights?|weeks?|months?|terms?|seasons?|years?|decades?)\b)/i;
+/** One step or a few of them, counted off: "the third lap", "one wet week", "the first two weeks". */
+const COUNTED = new RegExp(`\\b(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\\d+(?:st|nd|rd|th)|final|opening|middle|one|only|single|lone|same)(?: [\\p{L}\\d]+)? ${STEP}s?\\b`, "iu");
+/** Something that happened on the way, or a line that went nowhere: "dipped when the road shut", "swung with the weather". */
+const MIDWAY = /\b(?:dip(?:ped|s)?|blips?|bumps?|wobbl(?:ed?|es|ing)|stall(?:ed|s)|paus(?:ed|es)|plateau(?:ed|s)?|levell?(?:ed|s) off|settled|turn(?:ed|s|ing)|reach(?:ed|es)|jolt(?:ed|s)?|interrupt(?:ed|s)?|until|half ?way|midway|sw[iu]ngs?|up and down|bounced|zigzag(?:ged|s)?|first time|(?:begun|began|begins|started|starts|starting) to|recently|lately)\b/i;
+/** A time between the first step and the last: "since 2022" on a line from 2016 to 2024, "after 9:30". */
+const onTheWay = (title: string, steps: readonly string[]): boolean => {
+  const year = (t: string | undefined) => Number(/^\D{0,8}(\d{4})(?!\d)/.exec(t ?? "")?.[1] ?? 0), a = year(steps[0]), b = year(steps.at(-1)), low = title.toLowerCase();
+  return a >= 1000 && b > a && b <= 2100 && [...title.matchAll(/(?<![\d.,\u00a3$\u20ac])\d{4}(?![\d%]|[.,]\d)/g)].some((m) => Number(m[0]) > a && Number(m[0]) < b) || steps.slice(1, -1).some((l) => l.trim().length > 2 && /[^\d.,\s]/.test(l) && low.includes(l.trim().toLowerCase()));
+};
+/** Words that only name what is drawn, as the engine's own titles do where the one given is refused: "Seats in the hall by year". */
+const onlyNames = (title: string, names: readonly string[]): boolean => { const W = names.flatMap(wordsOf); return wordsOf(title).every((w) => !!w.small || W.some((q) => alike(q, w))); };
+/**
+ * What the title of a graph of one line tells. No list holds every verb: "Mills shut after the canal came" is as much about the whole of its line as
+ * "Mills fell" is. So a title that says something, and names no limit, no step and nothing on the way, is about the line from its start to its end, as
+ * long as it ended well away from where it began: half as far as from its lowest to its highest, or more. `v` are the line's numbers in order, `steps` what
+ * stands under them, `names` what the measure, the axis and the line are called, `limit` the drawn limit's name, and `past` says that the finding is over it.
+ */
+export function tellsOne(title: string, measure: string, v: readonly number[], o: { steps?: readonly string[]; names?: readonly string[]; limit?: string; past?: boolean } = {}): Tale {
+  const t = tells(title, [], measure), steps = o.steps ?? [], far = Math.max(...v) - Math.min(...v); if (t.run || t.point || o.past || v.length < 2 || !far || Math.abs(v.at(-1)! - v[0]!) < far / 2) return t;
+  return LIMITED.test(title) || COUNTED.test(title) || MIDWAY.test(title) || (o.limit?.match(/\p{L}{4,}/gu) ?? []).some((w) => title.toLowerCase().includes(w.toLowerCase())) || onTheWay(title, steps) || onlyNames(title, [measure, ...(o.names ?? []), ...steps.slice(0, 1), ...steps.slice(-1)]) ? t : { ...t, run: true, way: 0 };
 }
 
 /* ---------------- a share of what there was ---------------- */

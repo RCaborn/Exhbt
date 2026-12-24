@@ -8,7 +8,7 @@ import { frame, leftAxis, leftRoom, seg, tickSize } from "./plane";
 import { decades, decadeTicks, endTicks, mean, nice, ownEnds, scale, startsAt, ticks, dateTicks, times, wide, type Tick } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { match, valueOn } from "./slice";
-import { holes, namedLines, noZero, shares, sharesSaid, tells } from "./tells";
+import { holes, namedLines, noZero, shares, sharesSaid, tells, tellsOne } from "./tells";
 import { asYears, bared, brief, date, dateShow, day, forEach, lettered, number, saysNumber, unit, unsigned, wrap, type Measure } from "./text";
 
 /**
@@ -71,7 +71,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const saidAt = overall || given ? [] : stepsSaid(g.words(r.title), lab, steps, g.name(r.x!), xc.unit).slice(0, 2); for (const x of saidAt) for (const q of full) if (q.x === x && (!many || leads.includes(lvlOf(q.i)))) spot.add(q.i);
 
   // Where the title tells how a line went from its start to its end, its first and its last number are printed at every width. `about` are the lines it tells it of, as long as they went the way it says.
-  const tale = overall || given ? null : tells(g.words(r.title), many ? lines.map((l) => l.name) : [], measure0 || g.title(r.y[0]!)), held1 = (l: Ln) => l.at.filter((q): q is Spot => q.v !== null), went = (l: Ln): boolean => { const v = held1(l), way = v.length > 1 ? Math.sign(v.at(-1)!.v - v[0]!.v) * (r.flip ? -1 : 1) : 0; return !!tale?.run && v.length > 1 && (tale.turn || way !== 0 && (!tale.way || tale.way === way)); };
+  const held1 = (l: Ln) => l.at.filter((q): q is Spot => q.v !== null), tale = overall || given ? null : many ? tells(g.words(r.title), lines.map((l) => l.name), measure0 || g.title(r.y[0]!)) : tellsOne(g.words(r.title), measure0 || g.title(r.y[0]!), lines.flatMap(held1).map((q) => q.v), { steps: lab.all, names: [g.title(r.y[0]!), g.name(r.x!), ...lines.map((l) => l.name)], limit: g.limit(), past: f?.kind === "past" }), went = (l: Ln): boolean => { const v = held1(l), way = v.length > 1 ? Math.sign(v.at(-1)!.v - v[0]!.v) * (r.flip ? -1 : 1) : 0; return !!tale?.run && v.length > 1 && (tale.turn || way !== 0 && (!tale.way || tale.way === way)); };
   const about = tale?.run ? lines.filter((l) => went(l) && (!many || (leads.length ? leads.includes(l.k) : l.k === front))) : [], endsOf = (l: Ln) => { const v = held1(l); return [v[0]!, v.at(-1)!]; };
   // On one line the title says what is picked out. Where it tells the whole of it, that is its two ends; where it names a step or gives a step's number, "in June" or "to 95", it is that one. A point that only the note is about keeps an ordinary dot, with its words beside it.
   const named1 = many || given || f?.kind === "past" ? [] : full.filter((q) => saidAt.includes(q.x) || r.facts.some((k) => ["value", "min", "max"].includes(k.kind) && r.title.includes(`{${k.id}}`) && rowsOf(g, k).flat().includes(q.i)));
