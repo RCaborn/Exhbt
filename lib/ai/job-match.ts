@@ -86,7 +86,9 @@ export function jobMatchRequest(input: JobMatchInput) {
   const refs = input.candidates.map((_, i) => `E${i + 1}`);
   return {
     model: AI_MODEL,
-    max_tokens: 2000,
+    // A ceiling, not a cost. The rules for a bio framed to the job (decision 0042) and the tiles' matches (0049) made the model
+    // think for longer than the whole of the old 2,000, so the answer was cut off (npm run measure:ai, 24 Dec 2026).
+    max_tokens: 12_000,
     output_config: input.tiles ? TILES_MATCH_OUTPUT_CONFIG : JOB_MATCH_OUTPUT_CONFIG,
     system: systemFor(Boolean(input.tiles)),
     messages: [

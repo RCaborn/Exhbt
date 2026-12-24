@@ -12,10 +12,11 @@
  *   npm run measure:ai -- --only draft,roadmap
  *   npm run measure:ai -- --dry        # no API calls: each request's cap and size
  *
- * Every form but --dry calls the real API and is paid for: 102 calls, about 17 US cents, for the
- * whole run. Nothing runs this script automatically: no push, pull request, deploy or schedule. It
- * is run by hand (.github/workflows/ai-shapes.yml, or here), with the owner's say-so, the cost
- * stated first (decision 0029).
+ * Every form but --dry calls the real API and is paid for: 102 calls, about 26 US cents, for the
+ * whole run (24 Dec 2026), and a penny or two for one or two features with --only. Nothing runs
+ * this script automatically: no push, pull request, deploy or schedule. It is run by hand
+ * (.github/workflows/ai-shapes.yml, or here), with the owner's say-so, the cost stated first
+ * (decision 0029).
  *
  * Inputs: the draft eval's fixtures (evals/exhbt-draft/fixtures) read the way the browser reads
  * them; page thumbnails of those PDFs (evals/ai-room/pages, made like the browser's: 768 px long
