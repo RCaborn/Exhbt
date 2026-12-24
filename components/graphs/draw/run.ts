@@ -139,7 +139,27 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     s.line("groups", worse, "gx-hair gx-s-quiet");
   }
   const single = pts.length === rows.length && new Set(xs).size === rows.length && !r.window && !by;
-  if (single && rows.length <= 400) {
+  // Many days with each stretch's average over them: a day is a stem from nought, and no line zigzags through the words.
+  const stems = single && rows.length > 20 && facts.length > 1 && lo === 0 && !log && !r.flip && (right - left) / rows.length >= 2.5;
+  if (stems) {
+    s.line(
+      "marks",
+      pts
+        .filter((q) => !strong(q.i, q.k))
+        .map((q) => `M${r1(q.p[0])} ${r1(foot)}V${r1(q.p[1])}`)
+        .join(""),
+      "gx-hair gx-s-soft",
+    );
+    s.line(
+      "marks",
+      pts
+        .filter((q) => strong(q.i, q.k))
+        .map((q) => `M${r1(q.p[0])} ${r1(foot)}V${r1(q.p[1])}`)
+        .join(""),
+      "gx-hair gx-s-strong",
+    );
+    for (const q of pts) for (const [a, b] of seg([q.p[0], foot], q.p, 8)) s.room.dot(a, b, 0.5);
+  } else if (single && rows.length <= 400) {
     s.line("marks", path(pts.map((q) => q.p)), "gx-hair gx-s-soft");
     pts.forEach((q, j) => {
       if (j) {

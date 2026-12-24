@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Checked } from "../components/graphs/draw";
 import { figure } from "../components/graphs/draw/figure";
+import { drawGraph } from "../components/graphs/drawn";
 import { chartIssues, type Chart } from "../lib/exhbt/charts";
 import { checkGraph } from "../lib/graph-check";
 import { looseNumbers, quotesFor } from "../lib/graph-words";
@@ -11,6 +12,7 @@ import { behind } from "../lib/graphs/behind";
 import { deep } from "../lib/graphs/every";
 import { recheck } from "../lib/graphs/recheck";
 import { cases } from "./fixtures/graphs/cases/round5-split-files";
+import { DEFAULT_THEME } from "../lib/portfolio-themes";
 import { FIXTURES, is } from "./graphs";
 
 // The server's own check against the graphs the engine made from real write-ups (round five), one file for each
@@ -197,6 +199,34 @@ test("a number typed into the words is found in the write-up, or named for the p
   expect(of(bread.recipe.title.replace("3%", "7%"))).toEqual(["7% psyllium"]);
   const swing = named("01 plain");
   expect(looseNumbers({ ...swing.recipe, title: "Day 4 swings were longer" }, swing.data, ["Each day had 4 lengths and 40 runs."]).map((q) => q.words)).toEqual(["4 swings"]);
+});
+
+test("a reading far out of range is refused, or drawn with every place worked out", () => {
+  const bad: string[] = [], theme = DEFAULT_THEME;
+  for (const { name, g } of graphs) {
+    for (const [c, col] of (g.data?.cols ?? []).entries()) {
+      if (col.type === "group" || !col.v?.length) continue;
+      for (const v of [-1, 9e15]) {
+        const x = structuredClone(g);
+        x.data!.cols[c]!.v![0] = v;
+        const k = checkGraph(x.recipe, x.data);
+        const at = k.ok && /(?:x|y|cx|cy|r|d|viewBox|height|width|points|transform)="[^"]*(?:NaN|Infinity)[^"]*"/.exec(drawGraph(k.recipe, k.rows, theme)?.html ?? "NaN");
+        if (at) bad.push(`${name}, column ${c} at ${v}: ${at[0].slice(0, 60)}`);
+      }
+    }
+  }
+  expect(bad).toEqual([]);
+});
+
+test("a run of readings with averages over it stands on stems, and a gap that may be chance is said once, in view", () => {
+  const plain = (html: string) => html.replace(/<details[\s\S]*?<\/details>/g, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  const cafe = drawn(named("08 every"));
+  expect(plain(cafe).match(/could be chance/g)?.length).toBeGreaterThan(0);
+  expect(new Set(plain(cafe).match(/[^.]*could be chance[^.]*\./g))).toHaveProperty("size", 1);
+  // The days go up from nought, a line each, 14 of them darker, and nothing joins one to the next.
+  const stems = [...cafe.matchAll(/ d="((?:M[\d.]+ [\d.]+V[\d.]+){20,})"/g)].map((m) => m[1]!.split("M").length - 1);
+  expect(stems).toEqual(Array(WIDTHS.length).fill(74));
+  expect(cafe).not.toMatch(/class="gx-hair gx-s-soft"[^>]*d="M[^"]*L/);
 });
 
 test("a fall is printed without its minus only where the words say which way it goes", async () => {

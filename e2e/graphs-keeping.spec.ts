@@ -237,12 +237,15 @@ test("saving keeps the chart and the recipe together, and never blocks", async (
   // Undone, the graph is back.
   expect((await save(s, project({ id: s.id, kind: "graph", chart: mine }))).sections[0]).toEqual(waiting);
 
-  // A number that isn't true costs the recipe, and nothing else in the save.
+  // A number that isn't true costs the recipe, and nothing else in the save. The chart waits for the yes the graph was waiting for.
   const recipe = structuredClone(s.recipe!);
   Object.assign(recipe.facts[0]!, { value: 60, text: "60.0 N/mm²" });
   const lied = await save({ ...s, recipe }, stored);
   expect(lied.title).toBe("Does glass weaken concrete?");
-  expect(lied.sections[0]).toEqual({ id: s.id, kind: "graph", chart: s.chart });
+  expect(lied.sections[0]).toEqual({ id: s.id, kind: "graph", chart: s.chart, twin: s.twin, said: "" });
+  // With the yes, the chart is said too.
+  const yes = asStored(project(sayRight(first.sections[0] as typeof s)));
+  expect((await save({ ...s, recipe }, yes)).sections[0]).toEqual({ id: s.id, kind: "graph", chart: s.chart });
 });
 
 test("a graph whose numbers are protected goes live as today's chart, with no row, row name or column", async () => {
@@ -285,8 +288,8 @@ test("a rows file is one of the project's files, and losing it costs the recipe 
   expect(fileIdsIn(doc)).toEqual([id]);
   expect(withoutFiles(doc, new Set([id]))).toBe(doc);
   expect(withoutFiles(doc, new Set()).sections).toEqual([{ id: s.id, kind: "graph", chart: s.chart }]);
-  // Rows sent inside the project when they belong in a file aren't kept: only the server writes the file.
-  expect((await checkGraphs(project(graphSection("graph-1", c, { in: c.rows! })), null, gone)).sections[0]).toEqual({ id: s.id, kind: "graph", chart: s.chart });
+  // Rows sent inside the project when they belong in a file aren't kept: only the server writes the file. Nobody had said this one is right, so its chart waits.
+  expect((await checkGraphs(project(graphSection("graph-1", c, { in: c.rows! })), null, gone)).sections[0]).toEqual({ id: s.id, kind: "graph", chart: s.chart, twin: s.twin, said: "" });
   // A file whose rows say something else.
   const rows = structuredClone(c.rows!);
   rows.cols[0]!.v = rows.cols[0]!.v!.map((v) => (v === null ? v : v * 2));

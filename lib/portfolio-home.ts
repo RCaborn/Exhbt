@@ -1,5 +1,7 @@
-import { chartsOf, findingsOf, imagesOf, plain, type Chart, type ExhbtDoc } from "./exhbt/blocks";
+import { findingsOf, imagesOf, plain, type Chart, type ExhbtDoc, type SectionOf } from "./exhbt/blocks";
 import { flowShown, formatOf } from "./exhbt/formats";
+import { sketchOf } from "./graph-recipe";
+import type { Recipe } from "./graphs/recipe";
 
 /**
  * What the portfolio home (Rory's layout spec, 16 Nov 2026; decision 0016) shows of each exhbt:
@@ -9,7 +11,8 @@ import { flowShown, formatOf } from "./exhbt/formats";
 
 /** The one picture a card or the featured band shows: a graph, else an image, else the process. */
 export type KeyFigure =
-  | { kind: "chart"; chart: Chart }
+  /** `sketch` is the small drawing of a graph made from the person's own rows (decision 0046). Where there is one it is shown, never the chart as well. */
+  | { kind: "chart"; chart: Chart; sketch?: NonNullable<Recipe["sketch"]> }
   | { kind: "image"; fileId: string; alt: string }
   | { kind: "flow"; steps: string[] };
 
@@ -55,7 +58,11 @@ export function summaryOf(doc: ExhbtDoc): string {
 export function keyFigureOf(doc: ExhbtDoc): KeyFigure {
   const format = formatOf(doc);
   const image = imagesOf(doc)[0];
-  const chart = chartsOf(doc)[0];
+  const graph = doc.sections.find((s) => s.kind === "graph");
+  const ofGraph = (s: SectionOf<"graph">): KeyFigure => {
+    const sketch = sketchOf(s);
+    return { kind: "chart", chart: s.chart, ...(sketch ? { sketch } : {}) };
+  };
   const ofImage = (i: NonNullable<typeof image>): KeyFigure => ({ kind: "image", fileId: i.fileId, alt: i.alt });
   if (format === "gallery") {
     // The lead image, else the graph, else the flow (decision 0024).
@@ -63,14 +70,14 @@ export function keyFigureOf(doc: ExhbtDoc): KeyFigure {
   } else if (format === "build" || format === "event" || format === "before-after") {
     // The first image (the screenshot, the poster, the first picture), else the graph (decision 0028).
     if (image) return ofImage(image);
-    if (chart) return { kind: "chart", chart };
+    if (graph) return ofGraph(graph);
   } else if (format === "research" || format === "essay") {
     // The key figure is the first graph or image in list order.
     const first = doc.sections.find((s) => s.kind === "graph" || s.kind === "image");
-    if (first?.kind === "graph") return { kind: "chart", chart: first.chart };
+    if (first?.kind === "graph") return ofGraph(first);
     if (first?.kind === "image") return ofImage(first);
   }
-  if (chart) return { kind: "chart", chart };
+  if (graph) return ofGraph(graph);
   if (image) return ofImage(image);
   // The flowchart is the fallback only while it is on the page (decision 0027).
   return { kind: "flow", steps: flowShown(doc) ? doc.flow.map((s) => s.step).filter((s) => s.trim()) : [] };

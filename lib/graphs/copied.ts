@@ -1,6 +1,6 @@
-import { Names, speaksOf } from "./alike";
+import { Names, speaksOf, wordsOf } from "./alike";
 import { shapeFault, titleFault } from "./headline";
-import { headingAlong, headingOf, limitThere, otherUnit, telling, UNCALLED, unitThere, unknownName } from "./held";
+import { headingAlong, headingOf, limitThere, opens, otherUnit, telling, UNCALLED, unitThere, unknownName } from "./held";
 import { marked } from "./laid";
 import { named, others, tablesOf, wrongColumn, wrongNames, type Table } from "./leftout";
 import { mend, type Answer } from "./mend";
@@ -15,7 +15,7 @@ import { meanings, Tracer, type Trace } from "./traced";
 import { measured } from "./measure";
 import { timesIn } from "./when";
 import { deniedWhole, follows, onlyNames, strange, turnedShares, vouch } from "./vouch";
-import { between, cellNumbers, clockOf, wordNumber, written, type Clock, type Written } from "./written";
+import { cellNumbers, clockOf, wordNumber, written, type Clock, type Written } from "./written";
 
 /**
  * Reads the model's answer and holds every number in it to the source. A number found under its own names is kept as
@@ -63,6 +63,8 @@ export type Doubt = {
   unheard: string[];
   /** Numbers of the source that were given twice, though code finds another name beside them. Only the second look can say whose they are. */
   twice: { row: string; at?: string; text: string }[];
+  /** Numbers found in the sentences alone, where nothing says whose they are. The person looks at them. */
+  loose: string[];
   /** What the answer calls the numbers or the scale along the bottom, where the source has no name for them. The page points to it when it asks whether the graph is right. */
   ours?: string;
 };
@@ -102,7 +104,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
       if (!misses.some((m) => m.id === id && m.what === what)) misses.push({ id, what });
     },
     ask: Ask = { numbers: [], names: [], title: [], left: [] },
-    unsettled: Doubt = { differs: [], names: [], unheard: [], twice: [] };
+    unsettled: Doubt = { differs: [], names: [], unheard: [], twice: [], loose: [] };
   const done = (plan: Copied | null): Read => {
     // The title is held against the rows as they now stand. With most of them missing, it can't be.
     const fault =
@@ -119,7 +121,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
       plan,
       misses,
       ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words || ask.measure ? { ask } : {}),
-      ...(unsettled.differs.length || unsettled.names.length || unsettled.unheard.length || unsettled.twice.length || unsettled.ours
+      ...(unsettled.differs.length || unsettled.names.length || unsettled.unheard.length || unsettled.twice.length || unsettled.loose.length || unsettled.ours
         ? { doubt: unsettled }
         : {}),
     };
@@ -233,6 +235,14 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
         });
         return its ? cellIn(its.w[0]!, its, placeOf(T, its)) : null;
       }
+      // "The survey cost £15" isn't how long the east desk took, and the table has the east desk's own number under this very measure.
+      const theirs = t.is === "unsure" && !t.there && !t.hit?.spot ? ownCell(T, tr, name, at, a!.measure, j) : null;
+      if (theirs && !stated(theirs.w[0]!, v)) {
+        miss("swap", `${called(name, at)}: ${v.text} is in the write-up, for something else, and the table has ${theirs.w[0]!.text}.`);
+        ask.numbers.push({ row: name, ...(at ? { at } : {}), text: v.text, moved: true, i, j });
+        return cellIn(theirs.w[0]!, theirs, placeOf(T, theirs));
+      }
+      if (t.is === "unsure" && !t.there && !t.hit?.spot) unsettled.loose.push(`${called(name, at)}: ${v.text}`);
       if (t.is === "unsure" && t.there) unsettled.differs.push({ row: name, ...(at ? { at } : {}), wrote: v.text, there: t.there.text });
       if (t.is === "unsure")
         miss(
@@ -386,7 +396,14 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
     ask.shape = "one";
     miss("shape", "There is one share and nothing to compare it with.");
   }
-  const should = kind === "dots" ? wrongColumn(T, tables, a.measure) : null;
+  // "In June the main desk was quickest", over the numbers of the March table.
+  const away = otherTable(T, tr, rows, `${a.measure} ${a.title}`);
+  if (away) {
+    ask.shape = "column";
+    ask.column = away;
+    miss("unit", `The words are about ${away}, and the numbers come from another table.`);
+  }
+  const should = kind === "dots" && !away ? wrongColumn(T, tables, a.measure) : null;
   if (should) {
     ask.shape = "column";
     ask.column = should;
@@ -416,7 +433,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
         (x, y) => x.at - y.at,
       ) as { name: string; at: number; j: number; s?: { spots: Spot[] } }[];
       if (new Set(order.map((o) => o.name.toLowerCase())).size === order.length) {
-        for (const [i, r] of cells.entries()) r.splice(0, r.length, ...order.map((o) => (o.j < 0 ? null : (r[o.j] ?? null))));
+        for (const r of cells) r.splice(0, r.length, ...order.map((o) => (o.j < 0 ? null : (r[o.j] ?? null))));
         for (const n of ask.numbers) if (n.j !== undefined) n.j = order.findIndex((o) => o.j === n.j);
         for (const o of order)
           if (o.s)
@@ -449,9 +466,14 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
     } else unsettled.ours = m.name;
   }
   // The unit beside the numbers, or over them, is theirs, whatever the answer calls it.
-  const beside = kind === "cloud" || kind === "shares" || clock ? null : unitThere(tr, own, cells, paper, a.file?.table ? a.file.x : undefined),
-    wrongUnit = !!beside && !!(m.unit ?? m.tail) && otherUnit((m.unit ?? m.tail)!, beside);
-  if (wrongUnit) miss("unit", `The answer is in ${m.unit ?? m.tail}, and the source has ${beside} there.`);
+  const first = (m.unit ?? m.tail) ? undefined : opens(m.name),
+    beside = kind === "cloud" || kind === "shares" || clock ? null : unitThere(tr, own, cells, paper, a.file?.table ? a.file.x : undefined),
+    wrongUnit = !!beside && !!(m.unit ?? m.tail ?? first) && otherUnit((m.unit ?? m.tail ?? first)!, beside);
+  if (wrongUnit) miss("unit", `The answer is in ${m.unit ?? m.tail ?? first}, and the source has ${beside} there.`);
+  if (wrongUnit && first) {
+    const h = headingOf(tr, kind === "dots");
+    called2 = h && telling(h).length ? measured(h).name : "Time";
+  }
   const unit = kind === "cloud" || kind === "shares" ? undefined : oneUnit(cells, own, wrongUnit ? beside! : (m.unit ?? sameUnit(values, tr))),
     tail = wrongUnit ? undefined : m.tail;
   const foreignAcross = a.acrossName ? unknownName(a.acrossName, paper, true) : null;
@@ -567,6 +589,64 @@ function averageRow(spots: Spot[], col: (number | undefined)[], cells: (Cell | n
     if (got.every((c, j) => Math.abs(cells.reduce((n, row) => n + row[j]!.v, 0) / cells.length - c.v) <= step(c) * 1.01)) return got;
   }
   return null;
+}
+/** The same number, as far as the shorter of the two goes. */
+const stated = (a: Written, b: Written): boolean => {
+  const dp = Math.min(a.dp, b.dp);
+  return Math.abs(Math.abs(a.v) - Math.abs(b.v)) < 0.51 * 10 ** -dp;
+};
+/** The one number a table gives for this row under this measure, when every table that has it agrees: by the row's own name, in the column the others stand in or the one the measure names. */
+function ownCell(T: Tracer, tr: Trace[][], row: string, at: string | undefined, measure: string, j: number): Spot | null {
+  const low = (s: string) => squash(s).toLowerCase(),
+    says = low(measured(at ?? measure).name),
+    lane = tr.flatMap((r) => {
+      const p = r[j]?.is !== "unsure" ? r[j]?.hit?.spot : undefined;
+      return p ? [p] : [];
+    });
+  const l = T.sheets.flatMap((s) =>
+    s.spots.filter(
+      (p) =>
+        !p.sum &&
+        p.w.length === 1 &&
+        low(p.side[0] ?? "") === low(row) &&
+        (lane.some((q) => q.g === p.g && q.c === p.c) || p.heads.some((h) => low(measured(h).name) === says)),
+    ),
+  );
+  return l.length && l.every((p) => stated(p.w[0]!, l[0]!.w[0]!)) ? l[0]! : null;
+}
+/**
+ * The table the words name, when the numbers all come from another just like it: the same rows, one line each, under the
+ * same heading, with other numbers in them. Null when the words name both, or neither.
+ */
+function otherTable(T: Tracer, tr: Trace[][], rows: string[], words: string): string | null {
+  const used = tr.flatMap((r, i) => r.flatMap((t) => (t.hit?.spot ? [{ p: t.hit.spot, row: squash(rows[i]!).toLowerCase() }] : []))),
+    low = (s: string) => squash(s).toLowerCase(),
+    count = (g: number) => used.filter((u) => u.p.g === g).length,
+    main = used.map((u) => u.p.g).sort((a, b) => count(b) - count(a))[0];
+  if (main === undefined || count(main) * 2 <= used.length) return null;
+  const alike = T.sheets.map((s, g) => {
+    if (g === main) return false;
+    const l = used
+      .filter((u) => u.p.g === main)
+      .map((u) => ({ u, own: s.spots.filter((p) => low(p.side[0] ?? "") === u.row && !!p.heads[0] && low(p.heads[0]) === low(u.p.heads[0] ?? "")) }));
+    return l.length > 1 && l.every((x) => x.own.length === 1) && l.some((x) => !stated(x.own[0]!.w[0]!, x.u.p.w[0]!));
+  });
+  if (!alike.some(Boolean)) return null;
+  const names = T.sheets.map(
+      ({ g }) =>
+        new Set(
+          wordsOf([g.from.file.replace(/\.\w+$/, "").replace(/[_.-]+/g, " "), g.from.part ?? "", g.name].join(" "))
+            .filter((w) => !w.small && w.w.length > 2)
+            .map((w) => w.w),
+        ),
+    ),
+    said = wordsOf(words).map((w) => w.w),
+    own = (g: number) => said.some((w) => names[g]!.has(w) && names.every((n, k) => k === g || (k !== main && !alike[k]) || !n.has(w)));
+  if (own(main)) return null;
+  const g = alike.findIndex((x, k) => x && own(k));
+  if (g < 0) return null;
+  const from = T.sheets[g]!.g.from;
+  return from.part ?? from.file;
 }
 const called = (row: string, at?: string) => (at ? `${row}, ${at}` : row);
 /** The write-up's own name, where a table in it gives one. */

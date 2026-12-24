@@ -1,6 +1,8 @@
 import { ThemedChart } from "@/components/charts/themed/ThemedChart";
 import type { ProjectDress } from "@/components/portfolio/page-ctx";
+import type { ReactNode } from "react";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
+import type { Chart } from "@/lib/exhbt/charts";
 import { shownSections } from "@/lib/exhbt/formats";
 import { countedBy, resultOf } from "@/lib/figures";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
@@ -12,7 +14,7 @@ import { projectSheet } from "./project-sheet";
  * drawn as it always was. A page drawn on the server takes these through project-dress.tsx, and an editor, which draws in
  * the browser, through project-dress-lazy.tsx.
  */
-export function dressParts(theme: PortfolioTheme): Required<Pick<ProjectDress, "sheet" | "chart" | "result">> | undefined {
+export function dressParts(theme: PortfolioTheme): Required<Pick<ProjectDress, "sheet" | "result">> & { chart: (data: Chart) => ReactNode } | undefined {
   const css = projectSheet(theme);
   if (css === null) return undefined;
   return {
@@ -30,7 +32,8 @@ export function dressParts(theme: PortfolioTheme): Required<Pick<ProjectDress, "
 function Result({ doc }: { doc: ExhbtDoc }) {
   const summary = doc.summary?.trim() ?? "";
   const graph = shownSections(doc).find(({ s }) => s.kind === "graph")?.s;
-  const chart = graph?.kind === "graph" ? graph.chart : null;
+  // A graph of the person's own rows prints its number itself, with its own words, so it isn't told twice.
+  const chart = graph?.kind === "graph" && !graph.recipe ? graph.chart : null;
   // No title is given, so a number the title already says is still shown: it is the project's result.
   const said = resultOf({ title: "", summary });
   const number = said ?? resultOf({ title: "", summary: "", chart });
