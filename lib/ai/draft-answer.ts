@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { formatLimits, LIMITS, SCHEMA_VERSION, withHighlight, wordCount, words, type ExhbtDoc, type FlowStep, type Section } from "@/lib/exhbt/blocks";
+import { formatLimits, LIMITS, SCHEMA_VERSION, withHighlight, words, type ExhbtDoc, type FlowStep, type Section } from "@/lib/exhbt/blocks";
 import { CLASSIC_FORMATS, FORMATS, isFormat } from "@/lib/exhbt/formats";
 import { CLASSIC_REASONS, LAYOUT_REASONS } from "@/lib/exhbt/drafted";
 import { CHART_KINDS, hasData, type Chart } from "@/lib/exhbt/charts";
