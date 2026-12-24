@@ -33,7 +33,7 @@ const Line = ({ children }: { children: ReactNode }) => (
   </p>
 );
 const Press = ({ label, onClick }: { label: string; onClick: () => void }) => (
-  <button type="button" className="min-h-6 font-semibold underline underline-offset-4" onClick={onClick}>
+  <button type="button" className="relative min-h-6 font-semibold underline underline-offset-4 after:absolute after:-inset-x-3 after:-inset-y-2.5 after:content-['']" onClick={onClick}>
     {label}
   </button>
 );
