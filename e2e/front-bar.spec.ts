@@ -30,7 +30,9 @@ test("from the smallest phone to a wide screen its links stand apart and inside 
         };
       }, BAR);
       expect(sideways, `${path} at ${width}`).toBe(0);
-      expect(seen.length, `${path} at ${width}`).toBeGreaterThan(1);
+      // The page our ads lead to has one action, so its header holds the logo and nothing else.
+      if (path === "/start") expect(seen, `${path} at ${width}`).toHaveLength(1);
+      else expect(seen.length, `${path} at ${width}`).toBeGreaterThan(1);
       for (const [i, link] of seen.entries()) {
         expect(link.left, `${path} at ${width}: ${link.name}`).toBeGreaterThanOrEqual(i ? seen[i - 1]!.right - 0.5 : 0);
         expect(link.right, `${path} at ${width}: ${link.name}`).toBeLessThanOrEqual(width + 0.5);

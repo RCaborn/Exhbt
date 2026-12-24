@@ -11,8 +11,8 @@ test.use({ storageState: AS_IT_WAS });
 
 /*
  * Who gets the new Home and public pages (decision 0051), and what they stand in: the switch, a founder's pass, the header,
- * the menu and the foot. The rules with no page open are e2e/front-rules.spec.ts. The test server has no EXHBT_HOME, so it
- * is off for everyone.
+ * the menu and the foot. The rules with no page open are e2e/front-rules.spec.ts. It is off for
+ * everyone here (as-it-was.ts), as a pass means nothing once it is on.
  */
 
 const ADDRESSES = Object.keys(NEW_PAGES) as (keyof typeof NEW_PAGES)[];

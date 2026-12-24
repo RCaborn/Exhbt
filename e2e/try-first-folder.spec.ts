@@ -10,7 +10,7 @@ test.use({ storageState: AS_IT_WAS });
 /*
  * Trying the folder import first (decision 0054): an admin turns it on at /admin/try, in their own browser, while it is off
  * for everyone, and nobody else gets anything from the same cookie. The rule itself is e2e/try-first-rules.spec.ts, and
- * the import is e2e/folder-*.spec.ts. /dev/admin stands in for the role. The test server has no EXHBT_FOLDER, so it is off.
+ * the import is e2e/folder-*.spec.ts. /dev/admin stands in for the role. It is off here (as-it-was.ts).
  */
 
 const TEXT =

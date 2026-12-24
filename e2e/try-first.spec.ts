@@ -12,7 +12,7 @@ test.use({ storageState: AS_IT_WAS });
 /*
  * Trying a new part first (decision 0054): an admin opens the start for their own browser at /admin/try while it is off
  * for everyone, then uses it logged out, as a new student would. The pass itself is e2e/try-first-rules.spec.ts. /dev/admin
- * stands in for the role, as in e2e/admin.spec.ts. The test server has no EXHBT_START, so the start is off.
+ * stands in for the role, as in e2e/admin.spec.ts. The start is off here (as-it-was.ts).
  */
 
 const admin = async (page: Page, on = true) => expect((await page.request.get(`/dev/admin?role=${on ? "admin" : "user"}`)).status()).toBe(200);
