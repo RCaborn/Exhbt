@@ -156,7 +156,7 @@ export function whole(s: Scene, g: Graph) {
     const nameW = rows.map((q) => (q.nm.length ? Math.max(...q.nm.map((t) => wide(t, s.tag, q.heavy))) : -14)), over = (i: number, from: number) => { const { segs, text, size, face } = rows[i]!, l = segs.filter((q) => q.q.lead), t = wide(text, size, face), a = l[0]?.x0 ?? 0, b = l.at(-1)?.x1 ?? 0; return Math.max(from, Math.min(W - t, a > 1 ? (a + b - t) / 2 : b - t)); };
     const level = rows.every((q, i) => { const x = over(i, nameW[i]! + 14); return q.nm.length < 2 && x + wide(q.text, q.size, q.face) <= W && x - over(i, 0) <= W * 0.36; }), at = rows.map((_, i) => over(i, level ? nameW[i]! + 14 : 0)), lh = z * 1.2;
     // What the dark part is stands on the first line that has the room: beside the number, or else under the part.
-    let untold = !!name; rows.forEach(({ w, segs, text, nm, heavy, size: big, face }, i) => {
+    let untold = !!name; const names1 = tile && words && name ? fitRows(s, name, W, "r") : []; rows.forEach(({ w, segs, text, nm, heavy, size: big, face }, i) => {
       // In a tile each line has the same share of the height, and the names of the parts are left to the page.
       if (tile) y = (s.tall! / n) * (i + 0.5) - ((level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1) + 23 + thick / 2) / 2;
       // Beside the first number stands what it is a share of, on a line or two.
@@ -166,7 +166,10 @@ export function whole(s: Scene, g: Graph) {
       let under = ""; if (tell && words) {
         const before = at[i]! - (level ? nameW[i]! + 14 : 0) - 10, lines = (q: string[]): Line[] => q.map((text) => ({ text, tone: "muted" }));
         if (one || two) s.write("finding", lines(l), from, base - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD); else if (wide(tell, s.tag) <= before) s.write("finding", lines([tell]), at[i]! - 10, base - s.tag * 0.97, "end"); else { const l = segs.filter((q) => q.q.lead), room = (l.at(-1)?.x1 ?? 0) - (l[0]?.x0 ?? 0); if (untold && !quiet(w) && !first && !tile && l.length === 1 && wrap(l[0]!.q.name, room, z, "r", s.m).every((q) => wide(q, z) <= room)) under = l[0]!.q.name; }
-        if (one || two || wide(tell, s.tag) <= before || under || first && !tile) untold = untold && quiet(w); if (untold && i === rows.length - 1) s.said.push(`Dark is ${name}`);
+        if (one || two || wide(tell, s.tag) <= before || under || first && !tile) untold = untold && quiet(w);
+        // A tile has no line under it to say what the dark part is, so a long name stands under the first marks, on as many lines as there is height for.
+        if (untold && tile && !quiet(w)) { const top = mid + h / 2 + 7, room = Math.floor(((s.tall! / n) * (i + 1) - top) / (s.tag * LEAD)), l = names1.length <= room ? names1 : room > 0 ? fitRows(s, name, W, "r", 1) : []; if (l.length) { s.write("finding", lines(l), 0, top); untold = false; } }
+        if (untold && i === rows.length - 1) s.said.push(`Dark is ${name}`);
       }
       bracket(segs, mid, h, quiet(w)); strip(w, segs, mid, h);
       const foot = words && !tile ? named(s, segs, { top: mid + h / 2 + (phone ? 7 : 8), z, lh, right: W, between, ordered: S.ordered, own: first, under, most: !g.brief ? Infinity : quiet(w) ? 0 : 2, say: (q) => said(g, S, w, q.reduce((n, p) => n + p.a, 0)) }) : mid + h; y = foot + (phone ? 20 : 26);
@@ -176,6 +179,7 @@ export function whole(s: Scene, g: Graph) {
     const nums = S.lines.map(bigOf), numW = words ? Math.ceil(Math.max(...nums.map((t) => wide(t, big, "f")))) : 0, most = Math.max(0, ...S.lines.map((w) => wide(w.name, s.tag))), side = !words || tile || most <= W * (phone ? 0.3 : 0.34) || !phone, nm = S.lines.map((w) => (words && w.name ? fitRows(s, w.name, side ? W * (tile && phone ? 0.42 : 0.34) : W - numW - 14, "r", tile && s.tall! / n < s.tag * 2.7 ? 1 : 2) : [])), nameW = side && words ? Math.ceil(Math.max(0, ...nm.flat().map((t) => wide(t, s.tag)))) : 0, left = nameW ? nameW + (phone ? 12 : 20) : 0, right = words && side ? W - numW - (phone ? 10 : 16) : W, h = !words ? Math.min(12, s.tall! / n * 0.34) : thick;
     const strong = g.leads(), segs = S.lines.map((w) => along(w, left, right, between));
     // The parts are named once, over the first of the lines, and stand in the same order in every one.
+    if (words && tile && name && y + s.tag * LEAD + n * s.tag * 1.15 < s.tall!) { s.write("ground", fitRows(s, cap(name), W, "r", 1).map((text) => ({ text, tone: "muted" as const })), W, y, "end"); y += s.tag * LEAD; }
     if (words && !tile) { const head = heads(s, segs[0]!, { z, right, name: cap(name), own: first }); y = head(y) + 5; } const pitch = tile ? Math.max(words ? s.tag * 1.15 : 4, (s.tall! - y - 2) / n) : side ? (n <= 8 ? 36 : 31) : 46;
     S.lines.forEach((w, i) => {
       const rowH = tile ? pitch : Math.max(pitch, (nm[i]!.length * s.tag * LEAD) + 6), mid = side ? y + rowH / 2 : y + s.tag * LEAD + 6 + h / 2, on = !!strong?.includes(w.k), weight = on ? "b" as const : "r" as const; if (words) {

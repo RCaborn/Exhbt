@@ -40,15 +40,16 @@ function thinned(s: Scene, g: Graph, names: readonly string[], /** The rows the 
 }
 
 /** Lays the rows out and writes every word: the scale's name, the limit's, the rows' own, their numbers and the note. */
-export function sheet(s: Scene, rows: Row[], o: Plan): Sheet {
-  const n = rows.filter((r) => r.tight === undefined).length || rows.length, phone = s.phone, close = s.tall ? Math.max(17, (s.tall - 56) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27;
+export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
+  // On a low tile the heading over it has said what was found, and the note has no height to stand in.
+  const rows = s.tall && s.phone && s.tall < s.w ? rows0.map(({ note, ...r }): Row => (void note, r)) : rows0, n = rows.filter((r) => r.tight === undefined).length || rows.length, phone = s.phone, close = s.tall ? Math.max(17, (s.tall - 56) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27;
   // No mark reaches into the next row: a cross or a slanted stroke is half as tall again as a dot. The light one of a pair is drawn larger where the dark one lies on it, as far as the row lets it.
   const rad = Math.min(R(s), (close - 2.5) / Math.max(tallOf(s.look.soft), tallOf(s.look.strong))), behind = Math.max(1.15, Math.min(behindOf(s.look.soft), (close - 1) / (tallOf(s.look.soft) * rad)));
   const tag = s.tag, z = tickSize(s), all = [...rows.flatMap((r) => r.dots.map((d) => d.v)), ...o.limits], bold = (r: Row): Weight => (r.strong ? "b" : "r");
   // Names stand beside their rows, on two lines where one is long. On a phone long names stand over their rows, so the scale keeps the whole width.
-  const room = s.w * (phone ? 0.32 : 0.36), most = s.words ? Math.max(...rows.map((r) => s.m(r.name, tag, bold(r)))) : 0, side = !s.words || !phone || (most <= room && !o.over);
+  const /* A tile that is wider than it is tall has no height for a name over each row, so there they stand beside, cut to a line where the rows are close. */ low = !!s.tall && phone && s.tall < s.w && n > 2, room = s.w * (low ? 0.4 : phone ? 0.32 : 0.36), most = s.words ? Math.max(...rows.map((r) => s.m(r.name, tag, bold(r)))) : 0, side = !s.words || !phone || low || (most <= room && !o.over);
   const count = rows.map((r) => (s.words && side && o.below ? r.dots.flatMap((d) => (d.label.tail ? [d.label.tail] : [])).join(", ") : ""));
-  const names = rows.map((r) => (!s.words || !r.name ? [] : most <= room ? [r.name] : fitRows(s, r.name, side ? room : s.w - EDGE, bold(r)))), edge = side && s.words ? Math.ceil(Math.max(...names.flatMap((l, i) => l.map((t) => s.m(t, tag, bold(rows[i]!)))), ...count.map((t) => s.m(t, tag, "r")))) + (phone ? 14 : 22) : 0;
+  const names = rows.map((r) => (!s.words || !r.name ? [] : most <= room ? [r.name] : fitRows(s, r.name, side ? room : s.w - EDGE, bold(r), s.tall && close < tag * 2.7 ? 1 : 2))), edge = side && s.words ? Math.ceil(Math.max(...names.flatMap((l, i) => l.map((t) => s.m(t, tag, bold(rows[i]!)))), ...count.map((t) => s.m(t, tag, "r")))) + (phone ? 14 : 22) : 0;
 
   let lo = Math.min(...all), hi = Math.max(...all), ts: Tick[] = []; const cut = !o.span && lo < hi && (lo > 0 ? lo > hi * o.loose : hi < 0 && hi < lo * o.loose);
   if (o.span) [lo, hi] = o.span; else if (cut) { if (hi < 0) hi += (hi - lo) * 0.18; else { lo -= (hi - lo) * 0.18; ts = cutTicks(lo, hi, o.clock); lo = Math.max(0, ts[0]!.v); } } else { lo = Math.min(0, lo); hi = Math.max(0, hi); if (lo === hi) hi = lo + 1; }
