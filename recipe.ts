@@ -335,6 +335,8 @@ export const READ_LIMITS = {
   /** One sheet's XML once inflated. A 40 MB sheet is refused: the same data as CSV is a fraction of the size. */
   sheetBytes: 24_000_000,
   zipEntries: 2_000,
+  /** What a packed file may come to once it is unpacked: SPSS, R and MATLAB pack their numbers. */
+  unpackedBytes: 80_000_000,
   sheets: 6,
   rows: 200_000,
   cells: 2_000_000,
