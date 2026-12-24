@@ -227,6 +227,8 @@ export class Scene {
   wantKey = false; keys = false;
   /** Things the reader must be told: a cut axis, a log scale, marks on the edge. */
   readonly said: string[] = [];
+  /** Those of them that stay in view whatever else has to go. */
+  readonly keep: string[] = [];
   /** Words that say what the page has already, left to the press where the picture has no room for them. */
   readonly asides: string[] = [];
   hits: Hits = { x: [], y: [], shade: [], read: () => ({ title: "", rows: [] }), steps: [] };

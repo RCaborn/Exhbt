@@ -8,7 +8,7 @@ import { frame, leftAxis, leftRoom, seg, tickSize } from "./plane";
 import { decades, decadeTicks, endTicks, mean, nice, ownEnds, scale, startsAt, ticks, dateTicks, times, wide, type Tick } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { match, valueOn } from "./slice";
-import { holes, namedLines, noZero, shares, sharesSaid, tells, tellsOne, type Both } from "./tells";
+import { holes, indexed, large, namedLines, noZero, shares, sharesSaid, tells, tellsOne, type Both } from "./tells";
 import { asYears, bared, brief, date, dateShow, day, forEach, lettered, number, saysNumber, unit, unsigned, wrap, type Measure } from "./text";
 
 /**
@@ -54,8 +54,9 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
   const flat = g.lines().map((v) => v * (sign < 0 ? Math.sign(v) || 1 : 1)), levels = r.guide?.axis === "x" ? [] : flat, across = r.guide?.kind === "level" && r.guide.axis === "x" ? place(g, xc, X, steps, flat.at(-1)) : null;
   const vals = [...full.map((q) => q.v), ...levels, ...(behind?.readings ?? []).map((q) => q.v * sign)], measured = full.filter((q) => !/^[<\u2264]/.test(g.col(col(lvlOf(q.i)))?.say?.[q.i] ?? "")).map((q) => q.v), /* Ten times more a step suits a line that itself climbs so far. Small groups under a large one are no reason to flatten the large one's fall. */ steep = lines.filter((l) => !leads.length || leads.includes(l.k)).some((l) => { const v = l.at.flatMap((q) => (q.v !== null && q.v > 0 ? [q.v] : [])); return v.length > 1 && Math.max(...v) > 30 * Math.min(...v); }), L = logs(g, steep && wide([...measured, ...levels]) || r.log ? vals : [1], xc.levels && !xc.at ? xc.levels.map((t) => Number(t.replace(/,/g, "")) || 0) : steps), mult = grows(g, xc.levels && !xc.at ? xc.levels.map((t) => Number(t.replace(/,/g, "")) || 0) : steps), logX = L.x && steps[0]! > 0 && (!xc.levels || !!xc.at);
   const own = L.y || r.flip || sign < 0 ? null : ownEnds(g.title(r.y[0]!), vals), below = !!r.flip && vals.every((v) => v <= 0), lab = labels(xc, steps, g);
-  // Where the words say by what share the number changed, "lost 13%" or "halved", the scale starts at nothing, so that the line falls as far as they say it did. Nothing on a scale of °C or of years is no amount, and there it stays.
-  const parts100 = [...(xc.unit === "%" || lab.all.some((t) => t.includes("%")) ? lab.all : []), ...(y0.unit === "%" ? [] : [g.limit()])].flatMap((t) => (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)), from0 = !L.y && !own && !r.flip && Math.min(...vals) > 0 && !noZero(g.title(r.y[0]!), y0.unit) && shares(sharesSaid(`${g.words(r.title)} ${g.words(r.note)}`, y0.unit === "%", parts100), lines.map((l) => l.at.filter((q): q is Spot => q.v !== null)));
+  // Where the words say that the number changed by a large share, "halved" or "up 40%", the scale starts at nothing, so that the line falls as far as they say it did. A small share stays on a scale that is cut, and the page says so: "lost 13%" is a line nobody can see fall from nothing. Nothing on a scale of °C, of years or of an index is no amount, and there it stays.
+  const parts100 = [...(xc.unit === "%" || lab.all.some((t) => t.includes("%")) ? lab.all : []), ...(y0.unit === "%" ? [] : [g.limit()])].flatMap((t) => (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)), drawn1 = lines.map((l) => l.at.filter((q): q is Spot => q.v !== null)), said1 = !L.y && !own && !r.flip && Math.min(...vals) > 0 ? sharesSaid(`${g.words(r.title)} ${g.words(r.note)}`, y0.unit === "%", parts100) : [], climbs = Math.max(...drawn1.map((l) => { const v = l.map((q) => q.v); return Math.max(...v) - Math.min(...v); })) >= shape(vals, false, s, false, false, true).hi / 5,
+    from0 = climbs && !noZero(g.title(r.y[0]!), y0.unit) && !indexed(g.title(r.y[0]!), drawn1.map((l) => l.map((q) => q.v)), y0.unit) && shares(said1.filter((q) => large(q.k)), drawn1), /* The words give a share and the scale is cut, so where it starts stays in view. */ keep1 = !from0 && shares(said1, drawn1);
   const geo = own ? { lo: own[0], hi: own[1], cut: false, ticks: endTicks(own).filter((_, i, l) => l.length < 7 || !(i % 2)) } : shape(vals, L.y, s, !!r.flip && !below, !!r.flip && PLACES.test(g.name(r.y[0]!)), from0);
 
   // Where the numbers are typed 13:08, so are the scale's.
@@ -152,7 +153,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     if (printed) s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis"); else { leftAxis(s, y, yt, left, right, "", 0, { grid: true }); frame(s, left, top, right, foot); }
     // Where a value is below nothing, nothing itself is the line to read from.
     if (geo.lo < 0 && geo.hi > 0 && !L.y) { const v = y(0); s.line("ground", `M${r1(left)} ${r1(v)}H${r1(right)}`, "gx-axis"); }
-    if (geo.cut && below) s.said.push("The scale stops below zero"); if (geo.cut && !r.flip) s.said.push(startsAt(geo.lo, yt, (t) => unit(t, y0.unit)));
+    if (geo.cut && below) s.said.push("The scale stops below zero"); if (geo.cut && !r.flip) { const t = startsAt(geo.lo, yt, (t) => unit(t, y0.unit)); s.said.push(t); /* With no upright scale nothing else says that it is cut, and beside a share in the words it has to be seen. */ if (printed || keep1) s.keep.push(t); }
     timesSaid(s, L.y, !L.y && mult > 1 ? mult : 0, !!r.flip);
     const end = stepAxis(s, x, lab, steps, foot, left, right, marked1, !!given);
     hold();

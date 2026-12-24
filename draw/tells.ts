@@ -127,6 +127,10 @@ export function shares(said: readonly { k: number; near: number }[], lines: read
   for (const [i, l] of lines.entries()) for (const o of lines.slice(i + 1)) for (const x of [l.at(-1)?.x, l[0]?.x]) { const p = l.find((q) => q.x === x)?.v, q = o.find((r) => r.x === x)?.v; if (p !== undefined && q !== undefined) pairs.push([p, q], [q, p]); }
   return pairs.some(([a, b]) => a > 0 && b > 0 && a !== b && said.some((s) => Math.abs(b / a - s.k) <= s.near));
 }
+/** A share of the number that shows on a scale from nothing: a third of it gone or more, or a third as much again. */
+export const large = (k: number): boolean => k < 0.673 || k > 1.327;
+/** Numbers told against a start that is called 100, "Rent, 2015 = 100". Its nothing is no amount of anything, and 100 is where everybody starts. */
+export const indexed = (name: string, lines: readonly (readonly number[])[], unit = ""): boolean => /\bind(?:ex(?! finger)|exed|ices)\b|=\s?100\b/i.test(name) || unit !== "%" && lines.length > 1 && lines.every((l) => l[0] === 100);
 /** Nothing on this scale is no amount of it: a temperature in °C, a year, a time of day, a pH. */
 export const noZero = (name: string, unit = ""): boolean => /^°|°[CF]\b|^(?:deg(?:rees?)? ?)?[CF]$/.test(unit.trim()) || /°[CF]\b|\bdegrees? (?:celsius|fahrenheit|c|f)\b|\btemperatures?\b(?!.*\b(?:rise|change|difference|gained|lost)\b)|\bp\.?H\b|^(?:(?:mean|median|average|typical) )?(?:year|date)\b|\b(?:year (?:of|when|in which|built|opened)|time of day|clock time|bedtime|start(?:ing)? time|finish(?:ing)? time|birth year|magnitude|decibels?|dB(?:A)?|rank|position|place)\b/i.test(name) || /^(?:dB|pH)/.test(unit.trim());
 

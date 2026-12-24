@@ -14,11 +14,13 @@ import { COUNTED_READINGS, CUTS, esc, fewer, fill, number, sentences, typeset } 
  * script says so with `live`, so what stands under the graph hardly moves when it does.
  */
 export function figure(g: Checked, widths: readonly number[], o: Options = {}): { html: string; drawings: Laid[] } {
-  const all = page(g, widths, o), own = all.drawings.slice(0, widths.length), hopes = [...new Set(own.flatMap((d) => d.scene.hopes))]; if (!hopes.length) return { html: all.html, drawings: all.drawings };
+  const all = noted(g, widths, o), own = all.drawings.slice(0, widths.length), hopes = [...new Set(own.flatMap((d) => d.scene.hopes))]; if (!hopes.length) return { html: all.html, drawings: all.drawings };
   // The title's own share beside its number is the first thing to go where the page has no words left: it stays only where every other word that would be in view still is.
   // One that found no room here is counted too, as the page's own letters may find some.
-  const long = (ts: readonly string[]) => countWords(ts.map((t) => `<text>${t}</text>`).join(" ")), bare = page(g, widths, { ...o, sums: false }), best = bare.words + long(hopes) <= PLOT_LIMITS.seenWords && all.words - long(own.at(-1)!.scene.sums) >= bare.words ? all : bare; return { html: best.html, drawings: best.drawings };
+  const long = (ts: readonly string[]) => countWords(ts.map((t) => `<text>${t}</text>`).join(" ")), bare = noted(g, widths, { ...o, sums: false }), best = bare.words + long(hopes) <= PLOT_LIMITS.seenWords && all.words - long(own.at(-1)!.scene.sums) >= bare.words ? all : bare; return { html: best.html, drawings: best.drawings };
 }
+/** Where a scale without numbers starts has to be seen, so on a page with too many words the note waits behind the press before that does. */
+function noted(g: Checked, widths: readonly number[], o: Options): ReturnType<typeof page> { const all = page(g, widths, o); return !g.recipe.note || all.words <= PLOT_LIMITS.seenWords || !all.drawings.slice(0, widths.length).some((d) => d.scene.keep.length) ? all : page(g, widths, { ...o, noteless: true }); }
 function page(g: Checked, widths: readonly number[], o: Options): { html: string; drawings: Laid[]; /** How many words are in view. */ words: number } {
   const r = g.recipe, seen = drawn(g), blank = r.small ? 0 : rowsOf(g).rows - seen, n = r.thin?.of ?? seen, drawings: Laid[] = [], id = o.id ?? "g";
   const at = (c: Checked, w: number, key: string, extra: Options = {}, size = w < 480 ? "phone" : w < 640 ? "mid" : "wide") => { const l = layout(c, w, { ...o, ...extra, id: `${id}${key}${w}` }); drawings.push(l); return `<div data-size="${size}">${l.svg}</div>`; };
@@ -29,7 +31,7 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   // "Table of daylight in the model" has no number, and "report.md, table of" is no place. A sheet whose name is a number says that it is a sheet.
   const place = /^(?:table|figure) (?:of|for|showing|shows|with|to|on|by|in|from|below|above)$/i.test(r.from.part ?? "") ? "" : r.from.kind === "sheet" && r.from.part && !/\p{L}/u.test(r.from.part) ? `sheet ${r.from.part}` : r.from.part;
   const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
-  const spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
+  const keeps = drawings.slice(0, widths.length).flatMap((d) => d.scene.keep), spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
   // Rows left out are said where they can be seen. Where the rows came from and how a column was worked out wait behind one press.
   const marks = drawings[widths.length - 1]?.scene.marked(), notes = (r.notes ?? []).filter((t) => !/^The line leaves out/.test(t)).map((t) => t.replace(/(?<=^|\. )Each mark is /g, `Each ${r.form === "calendar" || !marks ? "line" : marks.one} is `)), seen1 = notes.filter((t) => SEEN.test(t) && !/worked out/.test(t) && !SUMS.test(t)), wide = drawings[widths.length - 1];
   const curt = (t: string) => t.replace(/^.+ (?:is|are) missing for ([a-z]+(?:-[a-z]+)?|\d[\d,]*) (readings?)\.$/, (_, n: string, w: string) => `${n.charAt(0).toUpperCase()}${n.slice(1)} ${w} ${n === "one" ? "is" : "are"} missing.`).replace(/, as the (?:write-up|file) says/, "").replace(/^The (".*?" row) is/, "$1").replace(/ rows are left out/, " rows left out").replace(/^Run (\S+) and Run /, "Runs $1 and ");
@@ -46,14 +48,14 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   const stays = (now: number) => tests.some((t) => now - must + countWords(`${least} ${t}`) <= PLOT_LIMITS.seenWords), crowd = r.form !== "shares" || !tests.length || stays(rest) ? 0 : (drawings[widths.length - 1]!.svg.match(/>\d[\d,]* of \d[\d,]*</g) ?? []).length;
   if ((r.form === "shares" || r.small || isSided(r)) && rest + countWords(least) > PLOT_LIMITS.seenWords || crowd && stays(rest - crowd)) { const spare = drawings.splice(widths.length); drawings.length = 0; plots = widths.map((w) => at(g, w, "a", { brief: true })).join(""); drawings.push(...spare); brief = true; if (isSided(r)) more.push(...new Set(drawings[widths.length - 1]!.scene.asides)); rest = total(); }
   // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.
-  let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; const all = fewer(spelt, few); lines = all.join(" "); whats = whatsOf(all); least = whats.at(-1)!; rest = total(); }
-  const kept1 = fewer(spelt, few); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
+  let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; const all = fewer(spelt, few, keeps); lines = all.join(" "); whats = whatsOf(all); least = whats.at(-1)!; rest = total(); }
+  const kept1 = fewer(spelt, few, keeps); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
   const fit = tests.flatMap((t) => whats.map((w) => ({ t, w }))).concat(whats.map((w) => ({ t: "", w }))).find((q) => rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least }, what = fit.w, seenTest = fit.t; if (!what && whats[0]) more.unshift(counts(g, n, false, false, marks));
   // "64 students." over the graph and "64 students, 32 per group." under it are one thing said twice.
   const n1 = /^<p class="gx-each">(\d[\d,]* [a-z][^.,<]*?)(?: shown)?\.<\/p>$/i.exec(what)?.[1]?.toLowerCase(), over = n1 && seenTest.replace(/^(?:We|I) tested /, "").toLowerCase().startsWith(n1) ? "" : what;
   // What is in view isn't said again behind the press.
   const unsaid = !seenTest ? [own1] : [seenTest === r.tested || seenTest === test ? "" : seenTest === chance && chance ? test.slice(0, -chance.length) : test.startsWith(seenTest) ? test.slice(seenTest.length) : test, again]; more.unshift(...unsaid.filter((t) => /\w/.test(t)).map((t) => cap(t.replace(/^[;.,\s]+|[;,\s]+$/g, ""))));
-  const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.sums === false ? " data-bare" : ""}${o.live ? " data-live" : ""}>
+  const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${o.live ? " data-live" : ""}>
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
 <figcaption class="gx-foot">${seenTest ? `<p data-tested>${esc(stop(cap(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
