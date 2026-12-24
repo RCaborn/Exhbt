@@ -104,8 +104,8 @@ for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320
             });
           }
         for (const b of document.querySelectorAll(".front-main .astryx-button, .front-shot-pill")) {
-          const words = box(b), edge = b.getBoundingClientRect();
-          if (words.left < edge.left || words.right > edge.right || words.bottom > edge.bottom) out.push(`button: ${b.textContent}`);
+          const words = box(b), edge = b.getBoundingClientRect(), pad = parseFloat(getComputedStyle(b).paddingLeft);
+          if (words.left < edge.left + pad - 1 || words.right > edge.right - pad + 1 || words.bottom > edge.bottom) out.push(`button: ${b.textContent}`);
         }
         return out;
       });

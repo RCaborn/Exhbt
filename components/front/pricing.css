@@ -289,13 +289,17 @@
       border: 1px solid CanvasText;
     }
   }
-  /* On paper the page is out from under its glass. */
-  /* Large text on a laptop: the address and the job stay in their pill. */
+  /* Large text on a laptop: the words stay in their pill, and in the plan's button. */
   @container front ((width >= 1000px) and (width < 62rem)) {
-    .front-shot-pill {
+    .front-shot .front-shot-pill {
       font-size: 0.65rem;
     }
+    .front-plan .astryx-button {
+      padding-inline: 1rem;
+      font-size: 0.85rem;
+    }
   }
+  /* On paper the page is out from under its glass. */
   @media print {
     .front-three,
     .front-cover {
