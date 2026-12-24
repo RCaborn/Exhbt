@@ -673,6 +673,7 @@ test.describe("Create an account, for an address that is already an account", ()
     await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
     await page.waitForLoadState("load");
     await page.context().clearCookies();
+    await asItWas(page);
 
     await page.goto(signUpHref("/exhbts/new", email));
     await atSignUp(page, "/exhbts/new", email);

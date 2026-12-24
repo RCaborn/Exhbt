@@ -79,6 +79,7 @@ test.describe("what each place changes", () => {
     await page.request.get(`/auth/dev?email=${encodeURIComponent(uniqueEmail("off"))}&next=/account`);
     await missing();
     await page.context().clearCookies();
+    await asItWas(page);
 
     await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 });
     for (const path of ["/", "/legal/privacy", "/legal/cookies", "/legal/terms", "/login/new"]) {
