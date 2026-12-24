@@ -117,6 +117,22 @@ test("the page behind the card is a picture: no reader meets it, no key reaches 
   await expect(page.locator(".front-auth-found")).toBeHidden();
 });
 
+test("the new header is over the card, the app's own is not there, and with the switch off it is as it was", async ({ page }) => {
+  for (const path of ["/login", "/login/new"]) {
+    await page.goto(path);
+    await expect(page.locator(".front-bar")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(1);
+    await expect(page.getByRole("link", { name: "Exhbt home" })).toHaveCount(1);
+    await expect(page.getByRole("contentinfo")).toHaveCount(1);
+  }
+  // Another page of the app, reached from here, has its own header back.
+  await page.goto("/login");
+  await card(page).getByRole("link", { name: "Forgot your password?" }).click();
+  await expect(page).toHaveURL(/\/login\/reset$/);
+  await expect(page.locator(".front-bar")).toHaveCount(0);
+  await expect(page.locator(".astryx-app-shell-header")).toBeVisible();
+});
+
 test("both forms work with no script", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
   try {

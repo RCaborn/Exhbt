@@ -14,6 +14,45 @@ const PRIVACY = ["/legal/privacy", "Privacy"] as const;
 const TERMS = ["/legal/terms", "Terms"] as const;
 const COOKIES = ["/legal/cookies", "Cookies"] as const;
 
+/** A link of the header or the foot, marked when it leads to the page it is on. */
+const linkFrom = (at?: string) =>
+  function link([href, label]: readonly [string, string]) {
+    return (
+      <SiteLink key={href} href={href} aria-current={href === at ? "page" : undefined}>
+        {label}
+      </SiteLink>
+    );
+  };
+
+/** The header of every new page, and of Log in and Create an account (AuthFront.tsx), which are no page of its own and pass no `at`. */
+export function FrontBar({ at, ads = false }: { at?: keyof typeof NEW_PAGES; ads?: boolean }) {
+  const link = linkFrom(at);
+  return (
+    <header className="front-bar glass-bar glass-behind glass-pill glass-top-below-lg">
+      <SiteLink href="/" className="front-bar-logo" aria-label="Exhbt home">
+        <Logo />
+      </SiteLink>
+      {!ads && (
+        <>
+          <nav aria-label="Main" className="front-bar-links">
+            {[WHAT, PRICING].map(link)}
+          </nav>
+          <SiteLink href="/login" className="front-bar-in">
+            Log in
+          </SiteLink>
+          {/* The browser's own popover, so the menu opens before any script has loaded. */}
+          <button type="button" className="front-bar-menu" aria-label="Menu" popoverTarget="front-menu">
+            <i aria-hidden />
+          </button>
+          <nav id="front-menu" popover="auto" aria-label="Menu" className="front-menu glass-panel">
+            {[WHAT, PRICING, UNIVERSITIES, HOW].map(link)}
+          </nav>
+        </>
+      )}
+    </header>
+  );
+}
+
 /**
  * What every new public page stands in: the header, the page and the foot. `at` is the page's public address, which the
  * header marks. The page has to say it: the server draws a page at its own address under /new and the browser shows the
@@ -23,37 +62,12 @@ const COOKIES = ["/legal/cookies", "Cookies"] as const;
  * mint, bar included; its button is then `<BuildButton variant="ink" />`.
  */
 export function Frame({ at, ads = false, ground, children }: { at: keyof typeof NEW_PAGES; ads?: boolean; ground?: "mint"; children: ReactNode }) {
-  const link = ([href, label]: readonly [string, string]) => (
-    <SiteLink key={href} href={href} aria-current={href === at ? "page" : undefined}>
-      {label}
-    </SiteLink>
-  );
+  const link = linkFrom(at);
   return (
     <div className="front" data-ground={ground}>
       {/* What describes the whole site, on each page that search reads. The ads page has never had it. */}
       {!ads && <JsonLd data={siteLd()} />}
-      <header className="front-bar glass-bar glass-behind glass-pill glass-top-below-lg">
-        <SiteLink href="/" className="front-bar-logo" aria-label="Exhbt home">
-          <Logo />
-        </SiteLink>
-        {!ads && (
-          <>
-            <nav aria-label="Main" className="front-bar-links">
-              {[WHAT, PRICING].map(link)}
-            </nav>
-            <SiteLink href="/login" className="front-bar-in">
-              Log in
-            </SiteLink>
-            {/* The browser's own popover, so the menu opens before any script has loaded. */}
-            <button type="button" className="front-bar-menu" aria-label="Menu" popoverTarget="front-menu">
-              <i aria-hidden />
-            </button>
-            <nav id="front-menu" popover="auto" aria-label="Menu" className="front-menu glass-panel">
-              {[WHAT, PRICING, UNIVERSITIES, HOW].map(link)}
-            </nav>
-          </>
-        )}
-      </header>
+      <FrontBar at={at} ads={ads} />
       <main id="main" tabIndex={-1} className="front-main">
         {children}
       </main>
