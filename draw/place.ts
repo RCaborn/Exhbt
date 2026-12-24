@@ -16,16 +16,18 @@ export const hit = (a: Box, b: Box, pad = 0) => a.x < b.x + b.w + pad && b.x < a
 export function cuts(x1: number, y1: number, x2: number, y2: number, b: Box): boolean {
   if (Math.max(x1, x2) < b.x || Math.min(x1, x2) > b.x + b.w || Math.max(y1, y2) < b.y || Math.min(y1, y2) > b.y + b.h) return false;
   let t0 = 0, t1 = 1;
-  for (const [p, q] of [[x1 - x2, x1 - b.x], [x2 - x1, b.x + b.w - x1], [y1 - y2, y1 - b.y], [y2 - y1, b.y + b.h - y1]]) {
+  for (let i = 0; i < 4; i++) {
+    const p = i === 0 ? x1 - x2 : i === 1 ? x2 - x1 : i === 2 ? y1 - y2 : y2 - y1, q = i === 0 ? x1 - b.x : i === 1 ? b.x + b.w - x1 : i === 2 ? y1 - b.y : b.y + b.h - y1;
     if (Math.abs(p) < 1e-9) { if (q < 0) return false; }
     else { const r = q / p; if (p < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r); if (t0 > t1) return false; }
   }
   return true;
 }
 
+const side = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
 /** Whether two lines cross. Two that only share an end, or run along each other, don't. */
 export function meet(a: readonly [number, number, number, number], b: readonly [number, number, number, number]): boolean {
-  const side = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px)), [x1, y1, x2, y2] = a, [x3, y3, x4, y4] = b;
+  const x1 = a[0], y1 = a[1], x2 = a[2], y2 = a[3], x3 = b[0], y3 = b[1], x4 = b[2], y4 = b[3];
   return side(x1, y1, x2, y2, x3, y3) * side(x1, y1, x2, y2, x4, y4) < 0 && side(x3, y3, x4, y4, x1, y1) * side(x3, y3, x4, y4, x2, y2) < 0;
 }
 
