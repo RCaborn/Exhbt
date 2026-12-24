@@ -88,12 +88,14 @@ export function WallTile({ page, slot, children }: { page: WallPage; slot: WallS
   const chosen = useAtom(hand.chosen, (c) => c?.id === id && c.page === page);
   const carried = useAtom(hand.carried, (c) => (c?.id === id && c.page === page ? c.kind : null));
   const drawn = useSteady(children);
-  const has = isValidElement<Partial<TileProps>>(children) ? children.props.tile?.has : undefined;
+  const tile = isValidElement<Partial<TileProps>>(children) ? children.props.tile : undefined;
+  const has = tile?.has;
+  const steps = tile?.work.steps.length ?? 0;
 
   useLayoutEffect(() => {
     hand.know(data);
-    hand.tell(id, { title, has: has ?? ["words"] });
-  }, [hand, data, id, title, has]);
+    hand.tell(id, { title, has: has ?? ["words"], steps });
+  }, [hand, data, id, title, has, steps]);
   // Asked a moment later: React's development build takes every part off and puts it back once.
   useEffect(() => () => queueMicrotask(() => tileEl(id) ?? hand.gone(page, id)), [hand, page, id]);
 
@@ -137,7 +139,7 @@ export function WallTile({ page, slot, children }: { page: WallPage; slot: WallS
             onDragStart={(e) => e.preventDefault()}
             onClick={() => hand.pressed() && hand.choose(page, chosen ? null : id)}
           />
-          {chosen && <Shaping hand={hand} page={page} slot={slot} has={has ?? ["words"]} down={down} />}
+          {chosen && <Shaping hand={hand} page={page} slot={slot} has={has ?? ["words"]} cap={capFor(has ?? ["words"], steps)} down={down} />}
         </div>
         {page === null && !live(id) && (
           <span className="pe-chip" data-pe-chip="draft" title={W.draftTip}>
@@ -149,9 +151,9 @@ export function WallTile({ page, slot, children }: { page: WallPage; slot: WallS
   );
 }
 
-type ShapingProps = { hand: Hand; page: WallPage; slot: WallSlot; has: readonly TileShows[]; down(part: "corner" | "grip"): (e: PointerEvent) => void };
+type ShapingProps = { hand: Hand; page: WallPage; slot: WallSlot; has: readonly TileShows[]; /** The largest it can be. */ cap: TileSize; down(part: "corner" | "grip"): (e: PointerEvent) => void };
 
-function Shaping({ hand, page, slot, has, down }: ShapingProps): ReactNode {
+function Shaping({ hand, page, slot, has, cap, down }: ShapingProps): ReactNode {
   const foot = useMedia(AT_FOOT);
   const coarse = useCoarse();
   const tools = useRef<HTMLDivElement>(null);
@@ -196,7 +198,7 @@ function Shaping({ hand, page, slot, has, down }: ShapingProps): ReactNode {
     <>
       <span aria-hidden data-wall-corner className="pe-wall-corner" onPointerDown={down("corner")} />
       {(coarse || foot) && <span aria-hidden data-wall-handle ref={handle} className="pe-wall-handle" style={at?.handle ? spotStyle(at.handle) : undefined} onPointerDown={down("grip")} />}
-      <Tools hand={hand} page={page} slot={slot} has={has} foot={foot} coarse={coarse} at={at?.tools ?? null} of={tools} down={down("grip")} />
+      <Tools hand={hand} page={page} slot={slot} has={has} cap={cap} foot={foot} coarse={coarse} at={at?.tools ?? null} of={tools} down={down("grip")} />
       <Bench hand={hand} page={page} of={bench} />
     </>
   );
@@ -218,12 +220,11 @@ const SizeSign = ({ z }: { z: TileSize }) => (
 );
 const icon = (Icon: typeof Hash) => <Icon aria-hidden size={18} strokeWidth={2} />;
 
-function Tools({ hand, page, slot, has, foot, coarse, at, of, down }: { hand: Hand; page: WallPage; slot: WallSlot; has: readonly TileShows[]; foot: boolean; coarse: boolean; at: Over | null; of: RefObject<HTMLDivElement | null>; down(e: PointerEvent): void }): ReactNode {
+function Tools({ hand, page, slot, has, cap, foot, coarse, at, of, down }: { hand: Hand; page: WallPage; slot: WallSlot; has: readonly TileShows[]; cap: TileSize; foot: boolean; coarse: boolean; at: Over | null; of: RefObject<HTMLDivElement | null>; down(e: PointerEvent): void }): ReactNode {
   const { id, title, size } = slot;
   const under = useUnderBar(of);
   const goTo = useGoTo();
   const api = usePortfolioApi();
-  const cap = capFor(has);
   const Sees = SEE[slot.shows];
   const off = () => {
     const next = nextTile(id);

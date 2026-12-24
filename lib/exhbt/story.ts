@@ -8,13 +8,13 @@ import { someMarked } from "./marks";
  * behind a press, or already printed by the graph. Pinned by e2e/story.spec.ts.
  */
 
-/** The most words the steps show together before a press. */
-export const STEP_WORDS = 16;
+/** The most words the steps and what stands beside them show together before a press. */
+export const STEP_WORDS = 36;
 
 /** A turn: what changed the work, in a few words, and the student's own sentence about it, which may be none. */
 export type ShownTurn = { words: string; said: RichText };
 /**
- * One step. `lead` is always shown, `beside` follows it more quietly ("" for none), and `more` opens under it, with
+ * One step. `lead` is its own name and always shown, `beside` follows it more quietly ("" for none), and `more` opens under it, with
  * nothing to press when it is empty. `at` is its place in the stored flow, for the editor. `mine` is a step the person
  * marked as theirs on group work (decision 0048), and is there only where some are marked and some aren't.
  */
@@ -36,35 +36,32 @@ function printedBy(axis: readonly string[], detail: string): boolean {
   return said.length > 0 && said.every((w) => there.has(w));
 }
 
-const TIES = new Set("a an the of in on at by to for from until till since during with without within before after up down over under about and or per than them it that this week month year day term january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec".split(" "));
 /**
- * Does a detail say something by itself: a number, and what it counts? "5 winters, half-hourly" does. "up 4.6%", "on 3 July"
- * and "for 26 weeks" only finish what their step says, so with the step's name shut away they would tell a reader nothing.
+ * The half that leads, and the other. A step's name always leads. Until 24 Dec 2026 a detail with a number led when it seemed
+ * to stand alone, and real drafts read "16 participants" and "22 Sundays" where the student had timed hands in ice water and
+ * checked every hole each Sunday. A stranger learned nothing of what was done.
  */
-const standsAlone = (detail: string): boolean =>
-  /\d/.test(detail) && !/^(in|on|at|by|to|for|from|until|till|since|during|with|within|before|after|up|down|of)\b/i.test(detail) && wordsOf(detail).some((w) => /\p{L}{2}/u.test(w) && !TIES.has(w) && !/^\d+(st|nd|rd|th)$/.test(w));
-
-/** The half that leads: the detail when it holds a number and stands alone, and the step doesn't hold one. The step's name then opens under it. */
-function halves(s: FlowStep): { lead: string; other: string; turned: boolean } {
+function halves(s: FlowStep): { lead: string; other: string } {
   const name = s.step.trim();
   const detail = (s.detail ?? "").trim();
-  if (!name) return { lead: detail, other: "", turned: false };
-  if (standsAlone(detail) && !/\d/.test(name)) return { lead: detail, other: name, turned: true };
-  return { lead: name, other: detail, turned: false };
+  return name ? { lead: name, other: detail } : { lead: detail, other: "" };
 }
 
 /**
- * What each step shows, in order, without its turn. A detail that doesn't lead sits beside its step while all of them
- * together stay within STEP_WORDS, else it opens under it. `axis` is what the graph the line runs into prints along
- * its edge, and is given only where that graph is drawn.
+ * What each step shows, in order, without its turn. The details sit beside their steps while all of it stays within
+ * STEP_WORDS. Past that only the ones with a number do, and past that they open. `axis` is what the graph the line runs into
+ * prints along its edge, and is given only where that graph is drawn.
  */
 export function shownSteps(steps: readonly FlowStep[], axis: readonly string[] = []): Omit<ShownStep, "at" | "mine" | "turn">[] {
   const all = steps.map((s) => {
-    const h = halves(s);
-    return { ...h, soft: !h.turned && h.other && !printedBy(axis, h.other) ? h.other : "", said: (s.said ?? "").trim() };
+    const { lead, other } = halves(s);
+    return { lead, soft: other && !printedBy(axis, other) ? other : "", said: (s.said ?? "").trim() };
   });
-  const fits = all.reduce((n, q) => n + count(q.lead) + count(q.soft), 0) <= STEP_WORDS;
-  return all.map((q) => ({ lead: q.lead, beside: fits ? q.soft : "", more: [q.turned ? q.other : fits ? "" : q.soft, q.said].filter(Boolean) }));
+  const fits = (soft: (q: { soft: string }) => string) => all.reduce((n, q) => n + count(q.lead) + count(soft(q)), 0) <= STEP_WORDS;
+  const every = (q: { soft: string }) => q.soft;
+  const counts = (q: { soft: string }) => (/\d/.test(q.soft) ? q.soft : "");
+  const beside = [every, counts].find(fits) ?? (() => "");
+  return all.map((q) => ({ lead: q.lead, beside: beside(q), more: [beside(q) ? "" : q.soft, q.said].filter(Boolean) }));
 }
 
 const turnOf = (s: FlowStep | undefined): ShownTurn | null => (s?.turn?.trim() ? { words: s.turn.trim(), said: text((s.turnSaid ?? "").trim()) } : null);

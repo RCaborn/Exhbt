@@ -51,7 +51,7 @@ export function roomOf(work: TileWork, at: Setting, look: NewThemeId, type: Tile
       const l = type.lw ?? 0;
       const label = rowsOf(work.label, inW - n * figureEm(work.number, look) - (lay === "stack" ? 20 : 16), l, look, "rest", L.rt) * l * L.rh;
       over = Math.max(n * (L.frame ? 1.18 : CAP), label - l * (L.rh - CAP)) + (z > 2 ? n * L.under : 0);
-    } else if (type.tw) over = (rowsOf(work.result || work.title, inW, type.tw, look, "name", L.tt) * (type.hw ?? 1) - (type.hw ?? 1) + CAP + 0.17) * type.tw;
+    } else if (type.tw) over = (rowsOf(P.head, inW, type.tw, look, "name", L.tt) * (type.hw ?? 1) - (type.hw ?? 1) + CAP + 0.17) * type.tw;
     if (at.pair) over += z === 3 ? 46 + (P.by ? 39 : 0) : 38 + (P.by ? 28 : 0);
     if (P.line) over += 14 + rowsOf(P.line, inW, (type.pw ?? 16) * L.ln, look) * (type.pw ?? 16) * L.ln * 1.4;
     wide = z === 3 ? { w: inW - run, h: inH - over - GAP.stack } : { w: W, h: H - pad - over - GAP.poster };

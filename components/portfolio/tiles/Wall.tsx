@@ -13,7 +13,7 @@ import type { TileProps, WallProps, WallSlot } from "./tile-ctx";
  */
 export function Wall({ tiles, hang, theme, label, heading = "h3", job, edit, draw }: WallProps) {
   const byId = new Map(tiles.map((t) => [t.project.id, t]));
-  const sizes = sizesOf([...byId.keys()], hang.size, Boolean(job), (id) => capFor(byId.get(id)!.has));
+  const sizes = sizesOf([...byId.keys()], hang.size, Boolean(job), (id) => capFor(byId.get(id)!.has, byId.get(id)!.work.steps.length));
   const wide = bands(sizes);
   const slim = phone(sizes);
   const Waits = waits.Tile ?? Tile;

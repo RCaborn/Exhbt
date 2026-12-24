@@ -20,10 +20,13 @@ export type TileWork = {
   /** The key figure, "2.6%" or "Half", and what it counts, in four words at most. */
   number: string;
   label: string;
-  /** The result in six words at most; the project's title, its question, stands in where there is none. */
+  /** The result in six words at most, as the person typed it for their tile. */
   result: string;
+  /** What the project's last box says was found, which heads the tile where they typed no result. */
+  found?: string;
+  /** Its title, which is mostly its question. */
   title: string;
-  /** Ten words at most. */
+  /** Ten words at most, typed by the person. The title stands there where they typed none. */
   line: string;
   /** Its steps, as the project shows them. */
   steps: readonly string[];
@@ -298,12 +301,18 @@ export type TileParts = {
   /** The step printed under the phrase, or "". */
   by: string;
   num: boolean;
+  /** Its heading, where that is words. */
+  head: string;
   line: string;
 };
 /**
  * What stands in a tile, from its size, what it shows and the pair it carries: the page that draws it and the sums
  * below both ask this. A Small tile has the phrase and its number, and no step. A step that only says what the tile's
  * own heading says is left out.
+ *
+ * From Medium up a tile says what was found and what the project is about: "8 mm was the favourite by a long way" over
+ * "What size hole should you drill in a bee hotel?". Either alone tells a stranger too little. A tile with room for one of
+ * them, which is a Small one, one led by a quote and one that answers an advert, has the title.
  */
 export function partsOf(work: TileWork, z: TileSize, see: TileShows, pair?: TilePair | null): TileParts {
   const answers = pair?.by ?? "";
@@ -311,7 +320,10 @@ export function partsOf(work: TileWork, z: TileSize, see: TileShows, pair?: Tile
   const across = z > 2 && !drawn && work.steps.length > 0;
   const steps = across || (z === 4 && work.steps.length > 0);
   const own = answers !== "" && work.steps.includes(answers);
-  const again = [work.result, work.title, `${work.number} ${work.label}`].some((s) => bare(s) !== "" && bare(s) === bare(answers));
+  const num = work.number !== "" && see !== "words" && see !== "quote";
+  const head = work.result || (z > 1 && see !== "quote" && !pair && work.found) || work.title;
+  const about = work.line || (num || head !== work.title ? work.title : "");
+  const again = [head, work.title, `${work.number} ${work.label}`].some((s) => bare(s) !== "" && bare(s) === bare(answers));
   const by = z > 1 && !again && !(steps && own) ? answers : "";
   return {
     drawn,
@@ -321,8 +333,10 @@ export function partsOf(work: TileWork, z: TileSize, see: TileShows, pair?: Tile
     how: steps ? stepsOf(work.steps, by || (own ? answers : null)) : [],
     own: steps && own,
     by,
-    num: work.number !== "" && see !== "words" && see !== "quote",
-    line: work.line && !by && !(pair && z === 4) && see !== "quote" && (z > 2 || (z === 2 && !drawn)) ? work.line : "",
+    num,
+    head,
+    // Beside a Medium graph, which has no words of its own, a heading in words needs the title. A number has its label.
+    line: !by && !(pair && z === 4) && see !== "quote" && (z > 2 || (z === 2 && (!drawn || (!num && !work.line)))) ? about : "",
   };
 }
 
@@ -362,7 +376,6 @@ export function setting(work: TileWork, at: Setting, look: NewThemeId): TileType
   return s;
 }
 
-const titleOf = (work: TileWork) => work.result || work.title;
 const nameType = (z: TileSize, look: NewThemeId): FitTo => ({ face: "name", track: DRESS[look].tt, lh: (q) => leadOf(q, DRESS[look].tl), tail: z > 1 ? 0.17 : 0, calm: z > 1 ? 1 : 0.9 });
 /** A theme whose numbers run very large sets a title standing alone larger too. */
 const tallOf = (look: NewThemeId) => (DRESS[look].num > 1.2 ? 1.25 : 1);
@@ -374,7 +387,7 @@ function onLaptop(work: TileWork, { size: z, wide: t, shows: see, pair }: Settin
   const large = key as Exclude<Key, "block" | "strip">;
   const P = partsOf(work, z, see, pair);
   const alone = z > 1 && !P.drawn;
-  const title = titleOf(work);
+  const title = P.head;
   const pad = L.pad[z]!;
   const W = (t.w * (WALL + L.gx)) / 12 - L.gx;
   const inW = W - pad * 2;
@@ -448,7 +461,7 @@ function onPhone(work: TileWork, { size: z, phone: p, shows: see, pair }: Settin
   const slim = slimOf(z, p);
   const P = partsOf(work, z, see, pair);
   const alone = z > 1 && !P.drawn;
-  const title = titleOf(work);
+  const title = P.head;
   const pad = L.slim[z]!;
   const inW = (slim === "half" ? (SLIM - L.gs) / 2 : SLIM) - pad * 2;
   const type = slim === "whole" ? TYPE_SLIM[(["whole2", "whole2", "whole2", "whole3", "whole4"] as const)[z]] : TYPE_SLIM[slim];
