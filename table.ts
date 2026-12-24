@@ -61,6 +61,10 @@ function unitRow(row: string[], head: string[], rest: string[][]): (string | und
   return filled.length > 0 && rest.length > 2 && filled.every((i) => got[i] !== undefined) && filled.filter((i) => numbers(i) >= Math.min(3, rest.length * 0.5)).length >= filled.length * 0.7 ? got : null;
 }
 
+/** "How far do you agree? [The app was easy to learn]": a form puts the question before each of its lines, and the line is the column's name. */
+function asked(head: string[]): { head: string[]; q: string[] } {
+  const m = head.map((h) => /^(\S.{5,}?)\s*\[([^\]]{2,})\]$/.exec(squash(h ?? ""))).map((x) => (x && x[1]!.split(" ").length > 3 && !isUnit(x[2]!) ? x : null)), tally = new Map<string, number>(); for (const x of m) if (x) tally.set(x[1]!, (tally.get(x[1]!) ?? 0) + 1); return { head: head.map((h, i) => (m[i] && tally.get(m[i]![1]!)! > 1 ? m[i]![2]!.trim() : h)), q: [...tally].filter((x) => x[1] > 1).map((x) => x[0]) };
+}
 /** A mark that stands for "it was there". */
 const TICK = /^(?:x|\u2713|\u2714|\u2611|\u2705|\u2022|\u25cf|tick)\ufe0f?$/i;
 export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | null {
@@ -85,17 +89,18 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   // "x" where a thing was there and nothing where it wasn't, in three columns or more: each is a column of yes and no.
   const marks = raw.head.map((h, c) => { const full = rows.map((r) => (r[c] ?? "").trim()).filter(Boolean); return !!h?.trim() && full.length > 0 && full.every((x) => TICK.test(x) && x.toLowerCase() === full[0]!.toLowerCase()); }), crossed = marks.filter(Boolean).length > 2 && rows.some((r) => marks.some((k, c) => k && !(r[c] ?? "").trim())) ? marks : [];
   if (crossed.length) notes.push("A mark in the file is read as yes and an empty cell as no.");
+  const form = asked(raw.head), head = form.head;
   const taken = new Set<string>(), cols: Col[] = [], loss = raw.loss ?? losses(raw, rows, said);
   for (let c = 0; c < width; c++) {
     const cells = rows.map((r) => (r[c] ?? "").trim()).map((x) => (crossed[c] ? (x ? "Yes" : "No") : x));
-    if (cells.every((x) => isGap(x))) { if (raw.head[c]?.trim()) notes.push(`${shortHead(tame(raw.head[c]!))} is missing: its column has no values.`); continue; }
-    let name = shortHead(tame(raw.head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
+    if (cells.every((x) => isGap(x))) { if (head[c]?.trim()) notes.push(`${shortHead(tame(head[c]!))} is missing: its column has no values.`); continue; }
+    let name = shortHead(tame(head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
     if (name === "__proto__") name = "proto"; // the one name no object can hold
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
     taken.add(name.toLowerCase());
-    const col = typed(name, raw.head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss, raw.order?.[c]); if (raw.codes?.[c] && raw.codes[c] !== raw.head[c]) col.code = tame(raw.codes[c]!).slice(0, 64); if (raw.errors?.[c]) { col.errorOf = raw.errors[c]; col.type = "other"; } if (given?.[c] && col.type === "number") col.unit ??= given[c]; cols.push(col);
+    const col = typed(name, head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss, raw.order?.[c]); if (raw.codes?.[c] && raw.codes[c] !== head[c]) col.code = tame(raw.codes[c]!).slice(0, 64); if (raw.errors?.[c]) { col.errorOf = raw.errors[c]; col.type = "other"; } if (given?.[c] && col.type === "number") col.unit ??= given[c]; cols.push(col);
   }
-  const t: Table = { id, ...(raw.caption ? { caption: tame(raw.caption).slice(0, 120) } : {}), ...(raw.over?.length ? { over: raw.over.map((q) => tame(q).slice(0, 240)) } : {}), from: { ...raw.from, file: tame(raw.from.file).slice(0, 80) }, n, cols, left: [], keep: new Uint8Array(n).fill(1), notes, rowName: "row", confirm: raw.confirm, more: raw.more };
+  const t: Table = { id, ...(raw.caption ? { caption: tame(raw.caption).slice(0, 120) } : {}), ...(raw.over?.length || form.q.length ? { over: [...(raw.over ?? []), ...form.q].map((q) => tame(q).slice(0, 240)) } : {}), from: { ...raw.from, file: tame(raw.from.file).slice(0, 80) }, n, cols, left: [], keep: new Uint8Array(n).fill(1), notes, rowName: "row", confirm: raw.confirm, more: raw.more };
   // "Within 24 hours" over a column of answers is no unit: the whole heading is its name.
   for (const c of cols) if (c.type === "group" && !c.num) { const full = squash(c.name.replace(/_/g, " ").replace(/\([^)]*\)/g, " ")); if (full && full !== plainName(c.name) && !full.includes("/") && /^(?:yes|no)$/i.test(c.levels?.[0] ?? "")) c.say = full; }
   // "All 8 visits / species" is "species" in a sentence, when no other column ends the same way.
