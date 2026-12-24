@@ -15,12 +15,14 @@ const BOX = 100;
 export function sketch(g: Checked): Sketch {
   let out: Sketch = { soft: "", strong: "", quiet: "", guide: "", value: "" };
   for (const cap of [PLOT_LIMITS.sketchMarks, 300, 220, 160, 110, 70]) {
-    const spread = g.recipe.form === "spreads", l = layout(spread ? g : thin(g, cap), 150, { words: false, height: 150 }), s = l.scene, k = BOX / Math.max(s.w, s.h), dx = (BOX - s.w * k) / 2, dy = (BOX - s.h * k) / 2;
+    const spread = g.recipe.form === "spreads", sided = g.recipe.small === "sides", l = layout(spread ? g : thin(g, cap), 150, { words: false, height: 150 }), s = l.scene, k = BOX / Math.max(s.w, s.h), dx = (BOX - s.w * k) / 2, dy = (BOX - s.h * k) / 2;
     const at = (shade: string) => l.hits.x.flatMap((x, i): [number, number][] => (l.hits.shade[i] === shade ? [[x * k + dx, l.hits.y[i] * k + dy]] : []));
     const lines = [...s.parts.groups, ...s.parts.marks, ...s.parts.guides, ...s.parts.finding].flatMap((p) => [...p.matchAll(/<path class="gx-l ([^"]*)" d="([^"]*)"/g)]).filter((m) => /gx-(run|guide|level|mean|mid|gap)\b/.test(m[1]) && !/back/.test(m[1]));
-    const draw = (want: RegExp | null) => lines.filter((m) => (want ? want.test(m[1]) : !/gx-s-(strong|deep)/.test(m[1]))).map((m) => shift(m[2], k, dx, dy)).join("");
+    const draw = (want: RegExp | null) => lines.filter((m) => (want ? want.test(m[1]) : !(sided ? /gx-s-(strong|deep|soft)/ : /gx-s-(strong|deep)/).test(m[1]))).map((m) => shift(m[2], k, dx, dy)).join("");
     const dots = (shade: string) => (spread ? "" : shapePath("disc", at(shade), 1));
-    out = { soft: dots("soft") + draw(/gx-s-deep/), strong: dots("strong") + draw(/gx-s-strong/), quiet: dots("quiet"), guide: draw(null), value: new Graph(g.recipe, rowsOf(g)).fact(g.recipe.mark)?.text ?? "" };
+    // A whole keeps each of its parts as one short line: hundreds of dashes would be too much to store and too fine to see.
+    if (s.strips.length) { const n = (v: number) => Math.round(v * 10) / 10, part = (shade: string) => s.strips.filter((p) => p.shade === shade).map((p) => `M${n(p.x0 * k + dx)} ${n(p.y * k + dy)}h${n((p.x1 - p.x0) * k)}`).join(""); out = { soft: part("soft"), strong: part("strong"), quiet: "", guide: "", value: new Graph(g.recipe, rowsOf(g)).fact(g.recipe.mark)?.text ?? "" }; break; }
+    out = { soft: dots("soft") + draw(sided ? /gx-s-(deep|soft)/ : /gx-s-deep/), strong: dots("strong") + draw(/gx-s-strong/), quiet: dots("quiet"), guide: draw(null), value: new Graph(g.recipe, rowsOf(g)).fact(g.recipe.mark)?.text ?? "" };
     if (out.soft.length + out.strong.length + out.quiet.length + out.guide.length <= PLOT_LIMITS.sketchBytes) break;
   }
   return out;

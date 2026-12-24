@@ -124,8 +124,8 @@ function marksIn(S: Split, w: Whole, { q, x0, x1 }: Seg): [number, number][] {
 }
 
 export function whole(s: Scene, g: Graph) {
-  const r = g.r, S = wholesOf(g), n = S.lines.length, z = tickSize(s), phone = s.phone, tile = !!s.tall, close = n > MANY || tile, words = s.words, W = s.w - (words ? EDGE : 0), P = Math.max(...S.lines.map((w) => w.parts.length));
-  const between = Math.max(2, (phone ? 5 : 9) * (P > 8 ? 0.62 : 1)), gap = phone ? 1.1 : 1.8, thick = !words ? 12 : phone ? 7 : 8, big = close ? (phone ? 17 : 19) : phone ? 23 : 28, name = leadName(g, S), first = (r.lead ?? []).length > 1, bigOf = (w: Whole) => said(g, S, w, w.lead), wide = (t: string, size: number, k: "r" | "b" | "f" = "r") => (words ? s.m(t, size, k) + 1 : 0);
+  const r = g.r, S = wholesOf(g), n = S.lines.length, z = tickSize(s), phone = s.phone, tile = !!s.tall, close = n > MANY || tile && (!s.words || s.tall! / n < 62), words = s.words, W = s.w - (words ? EDGE : 0), P = Math.max(...S.lines.map((w) => w.parts.length));
+  const between = Math.max(2, (phone ? 5 : 9) * (P > 8 ? 0.62 : 1)), gap = phone ? 1.1 : 1.8, thick = !words ? 12 : tile && !close ? (phone ? 10 : 12) : phone ? 7 : 8, big = close ? (phone ? 17 : 19) : phone ? 23 : 28, name = leadName(g, S), first = (r.lead ?? []).length > 1, bigOf = (w: Whole) => said(g, S, w, w.lead), wide = (t: string, size: number, k: "r" | "b" | "f" = "r") => (words ? s.m(t, size, k) + 1 : 0);
   let y = s.head; const part = r.x ? g.name(r.x).toLowerCase() : "", u = g.col(r.y[0])?.unit, scale1 = r.names.scale ?? (r.y[0] ? g.title(r.y[0], true) : ""), scale2 = u ? scale1.replace(new RegExp(`(?:,\\s*|\\s*\\()${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)?$`), "") : scale1, scale0 = S.mark !== "hundredth" && scale2.toLowerCase() === (r.names.rows ?? "").toLowerCase() ? "" : scale2, scale = !g.brief && scale0 && /^[a-z][a-z ]+$/.test(part) && !/^(?:part|answer|name)s?$/.test(part) && !new RegExp(`\\b(?:by|${part})\\b`, "i").test(scale0) ? `${scale0}, by ${part}` : scale0;
   // The title may say it already: "Channel A gave most bulletin time to …" over shares of bulletin time.
   const told = g.words(r.title).toLowerCase(), big1 = scale0.toLowerCase().match(/[a-z]{4,}/g)?.filter((w) => !/^(?:share|number|percentage|proportion|total|count)$/.test(w)) ?? [], twice = !!scale0 && (told.includes(scale0.toLowerCase()) || !!g.brief && big1.length > 0 && big1.every((w) => told.includes(w)));
@@ -136,6 +136,7 @@ export function whole(s: Scene, g: Graph) {
   const strip = (w: Whole, segs: Seg[], mid: number, h: number) => {
     const dark: string[][] = [[], []], light: string[][] = [[], []], pts: Record<"strong" | "soft", [number, number][]> = { strong: [], soft: [] }; let rad = 9;
     for (const seg of segs) {
+      s.strips.push({ x0: seg.x0, x1: Math.max(seg.x0 + 0.5, seg.x1 - Math.min(gap, 1.8)), y: mid, shade: seg.q.lead ? "strong" : "soft" });
       const all = marksIn(S, w, seg), shade = seg.q.lead ? "strong" : "soft"; all.forEach(([a, b], i) => {
         const c = (a + b) / 2; hits.push({ x: c, y: mid, shade, q: seg.q, w, mid: i === all.length >> 1 }); if (S.dots) { rad = Math.min(rad, (b - a) * 0.36, tile ? 6 : 4.6); pts[shade].push([c, mid]); return; }
         const cut = Math.min(gap, (b - a) * 0.34), l = Math.max(0.7, b - a - cut), k = Math.min(1.1, l / 2), round = l >= 2.4 && /^(?:disc|ring)$/.test(s.look[shade]), put = seg.q.lead ? dark : light; if (round) put[0]!.push(`M${r1(a + k)} ${r1(mid - h / 2 + k)}h${r1(l - 2 * k)}v${r1(h - 2 * k)}h${r1(2 * k - l)}z`); else put[1]!.push(`M${r2(a)} ${r1(mid - h / 2)}h${r2(l)}v${r1(h)}h${r2(-l)}z`);
@@ -152,33 +153,35 @@ export function whole(s: Scene, g: Graph) {
     const rows = S.lines.map((w) => ({ w, segs: along(w, 0, W, between), text: bigOf(w), nm: words && w.name ? fitRows(s, w.name, W, "b") : [] }));
     // The number stands at the end of the bracket, or over its middle where the parts picked out aren't the first, and never nearer to the name than a word's space. Where a name is long, or stands far over the bracket, the names have lines of their own.
     const nameW = rows.map((q) => (q.nm.length ? Math.max(...q.nm.map((t) => wide(t, s.tag, "b"))) : -14)), over = (i: number, from: number) => { const { segs, text } = rows[i]!, l = segs.filter((q) => q.q.lead), t = wide(text, big, "f"), a = l[0]?.x0 ?? 0, b = l.at(-1)?.x1 ?? 0; return Math.max(from, Math.min(W - t, a > 1 ? (a + b - t) / 2 : b - t)); };
-    const level = rows.every((q, i) => { const x = over(i, nameW[i]! + 14); return q.nm.length < 2 && x + wide(q.text, big, "f") <= W && x - over(i, 0) <= W * 0.3; }), at = rows.map((_, i) => over(i, level ? nameW[i]! + 14 : 0)), lh = z * 1.2;
+    const level = rows.every((q, i) => { const x = over(i, nameW[i]! + 14); return q.nm.length < 2 && x + wide(q.text, big, "f") <= W && x - over(i, 0) <= W * 0.36; }), at = rows.map((_, i) => over(i, level ? nameW[i]! + 14 : 0)), lh = z * 1.2;
     rows.forEach(({ w, segs, text, nm }, i) => {
+      // In a tile each line has the same share of the height, and the names of the parts are left to the page.
+      if (tile) y = (s.tall! / n) * (i + 0.5) - ((level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1) + 23 + thick / 2) / 2;
       const base = y + (level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1), t = wide(text, big, "f"), mid = base + (phone ? 21 : 23), h = thick; if (nm.length) s.write("marks", nm.map((text) => ({ text, weight: "b" as const })), 0, level ? base - s.tag * 0.97 : y);
       s.write("finding", [{ text, size: big, weight: "f" }], at[i]!, base - big * 0.97);
       // Beside the first of them, what it is a share of. A count says what it is out of in every line, unless the line under the title has.
       const of = S.plain && new Set(rows.map((q) => q.w.all)).size > 1 ? `of ${amountSaid(g, w.all)}` : "", tell = [of, i ? "" : name].filter(Boolean).join(", "); if (tell && words) {
-        const from = at[i]! + t + (phone ? 7 : 10), right = W - from, l = wrap(tell, right, s.tag, "r", s.m), one = l.length === 1 && wide(l[0]!, s.tag) <= right, two = l.length === 2 && l.every((q) => wide(q, s.tag) <= right), before = at[i]! - (level ? nameW[i]! + 14 : 0) - 10, lines = (q: string[]): Line[] => q.map((text) => ({ text, tone: "muted" }));
+        const from = at[i]! + t + (phone ? 7 : 10), right = W - from, l = wrap(tell, right, s.tag, "r", s.m), one = l.length === 1 && wide(l[0]!, s.tag) <= right, two = l.length === 2 && (level || nameW[i]! + 10 <= from) && l.every((q) => wide(q, s.tag) <= right), before = at[i]! - (level ? nameW[i]! + 14 : 0) - 10, lines = (q: string[]): Line[] => q.map((text) => ({ text, tone: "muted" }));
         if (one || two) s.write("finding", lines(l), from, base - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD); else if (wide(tell, s.tag) <= before) s.write("finding", lines([tell]), at[i]! - 10, base - s.tag * 0.97, "end"); else s.said.push(`Dark is ${tell}`);
       }
       bracket(segs, mid, h); strip(w, segs, mid, h);
-      const foot = words ? named(s, segs, { top: mid + h / 2 + (phone ? 7 : 8), z, lh, right: W, between, ordered: S.ordered, own: first, most: g.brief ? 2 : Infinity, say: (q) => said(g, S, w, q.reduce((n, p) => n + p.a, 0)) }) : mid + h; y = foot + (phone ? 20 : 26);
-    }); s.h = y - (phone ? 14 : 18);
+      const foot = words && !tile ? named(s, segs, { top: mid + h / 2 + (phone ? 7 : 8), z, lh, right: W, between, ordered: S.ordered, own: first, most: g.brief ? 2 : Infinity, say: (q) => said(g, S, w, q.reduce((n, p) => n + p.a, 0)) }) : mid + h; y = foot + (phone ? 20 : 26);
+    }); s.h = tile ? s.tall! : y - (phone ? 14 : 18);
   } else {
     // Lines close together: the names in a column at the left, the numbers in one at the right. On a phone long names stand over their lines.
-    const nums = S.lines.map(bigOf), numW = words ? Math.ceil(Math.max(...nums.map((t) => wide(t, big, "f")))) : 0, most = Math.max(0, ...S.lines.map((w) => wide(w.name, s.tag))), side = !words || most <= W * (phone ? 0.3 : 0.34) || !phone, nm = S.lines.map((w) => (words && w.name ? fitRows(s, w.name, side ? W * 0.34 : W - numW - 14, "r") : [])), nameW = side && words ? Math.ceil(Math.max(0, ...nm.flat().map((t) => wide(t, s.tag)))) : 0, left = nameW ? nameW + (phone ? 12 : 20) : 0, right = words && side ? W - numW - (phone ? 10 : 16) : W, h = !words ? Math.min(12, s.tall! / n * 0.34) : thick;
+    const nums = S.lines.map(bigOf), numW = words ? Math.ceil(Math.max(...nums.map((t) => wide(t, big, "f")))) : 0, most = Math.max(0, ...S.lines.map((w) => wide(w.name, s.tag))), side = !words || tile || most <= W * (phone ? 0.3 : 0.34) || !phone, nm = S.lines.map((w) => (words && w.name ? fitRows(s, w.name, side ? W * (tile && phone ? 0.42 : 0.34) : W - numW - 14, "r", tile && s.tall! / n < s.tag * 2.7 ? 1 : 2) : [])), nameW = side && words ? Math.ceil(Math.max(0, ...nm.flat().map((t) => wide(t, s.tag)))) : 0, left = nameW ? nameW + (phone ? 12 : 20) : 0, right = words && side ? W - numW - (phone ? 10 : 16) : W, h = !words ? Math.min(12, s.tall! / n * 0.34) : thick;
     const strong = g.leads(), segs = S.lines.map((w) => along(w, left, right, between));
     // The parts are named once, over the first of the lines, and stand in the same order in every one.
-    if (words && !tile) { const head = heads(s, segs[0]!, { z, right, name: cap(name), own: first }); y = head(y) + 5; } const pitch = tile ? (s.tall! - y - 2) / n : side ? (n <= 8 ? 36 : 31) : 46;
+    if (words && !tile) { const head = heads(s, segs[0]!, { z, right, name: cap(name), own: first }); y = head(y) + 5; } const pitch = tile ? Math.max(words ? s.tag * 1.15 : 4, (s.tall! - y - 2) / n) : side ? (n <= 8 ? 36 : 31) : 46;
     S.lines.forEach((w, i) => {
-      const rowH = Math.max(pitch, (nm[i]!.length * s.tag * LEAD) + 6), mid = side ? y + rowH / 2 : y + s.tag * LEAD + 6 + h / 2, on = !!strong?.includes(w.k), weight = on ? "b" as const : "r" as const; if (words) {
+      const rowH = tile ? pitch : Math.max(pitch, (nm[i]!.length * s.tag * LEAD) + 6), mid = side ? y + rowH / 2 : y + s.tag * LEAD + 6 + h / 2, on = !!strong?.includes(w.k), weight = on ? "b" as const : "r" as const; if (words) {
         s.write("marks", nm[i]!.map((text) => ({ text, weight })), 0, side ? mid - (nm[i]!.length * s.tag * LEAD) / 2 : y); s.write("finding", [{ text: nums[i]!, size: big, weight: "f" }], W, side ? mid - big * 0.62 : y + s.tag * 0.97 - big * 0.97, "end");
       } if (!i && words && !tile && side) bracket(segs[i]!, mid, h); strip(w, segs[i]!, mid, h); y += rowH;
-    }); s.h = tile ? s.tall! : y + 2;
+    }); s.h = tile ? Math.max(s.tall!, y) : y + 2;
   }
   const seen = hits.map((q, i) => ({ q, i })).filter((q) => q.q.mid), line = (q: (typeof hits)[number]) => { const c = g.col(r.y[0]), amount = r.y[0] && c?.unit !== "%" && !(S.mark === "thing" || S.mark === "some") ? amountSaid(g, q.q.a) : "", count = q.q.n ? `${number(q.q.n)}${things(g, q.q.n) ? ` ${things(g, q.q.n)}` : ""}` : ""; return amount && count ? `${amount} in ${count}` : amount || count; };
   s.hits = { x: hits.map((q) => q.x), y: hits.map((q) => q.y), shade: hits.map((q) => q.shade), steps: walk(seen.length, (j) => seen[j]!.q.q.lead).map((j) => seen[j]!.i),
-    read: (k) => { const q = hits[k]!, l = line(q); return { title: shareSaid(g, q.w, q.q.a), rows: [{ shade: q.shade, text: [q.q.name, q.w.name].filter(Boolean).join(", ") }, ...(l ? [{ text: l }] : [])] }; } };
+    read: (k) => { const q = hits[k]!, l = S.plain ? `${shareSaid(g, q.w, q.q.a)} of ${amountSaid(g, q.w.all)}${r.y[0] && g.col(r.y[0])?.unit ? "" : ` ${things(g, q.w.all)}`}`.trim() : line(q); return { title: S.plain ? amountSaid(g, q.q.a) : shareSaid(g, q.w, q.q.a), rows: [{ shade: q.shade, text: [q.q.name, q.w.name].filter(Boolean).join(", ") }, ...(l ? [{ text: l }] : [])] }; } };
   // 28% and 38% under a 65%: each was rounded on its own.
   if (!S.plain) for (const w of S.lines) { const l = w.parts.filter((q) => q.lead).map((q) => shareSaid(g, w, q.a)), all = shareSaid(g, w, w.lead), n = (t: string) => parseFloat(t.replace(/,/g, "")); if (l.length > 1 && Math.abs(l.reduce((a, t) => a + n(t), 0) - n(all)) > 1e-6) { s.asides.push(`Each share is rounded, so ${listed(l)} make ${all}.`); break; } }
   if (words && !tile) { const note = noteWords(g); if (note) under(s, note); }

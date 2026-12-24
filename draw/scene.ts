@@ -243,6 +243,8 @@ export class Scene {
   readonly keep: string[] = [];
   /** Words that say what the page has already, left to the press where the picture has no room for them. */
   readonly asides: string[] = [];
+  /** For wholes: each part of each line, from where to where and how high up, for the small drawing kept with a project. */
+  readonly strips: { x0: number; x1: number; y: number; shade: Shade }[] = [];
   hits: Hits = { x: [], y: [], shade: [], read: () => ({ title: "", rows: [] }), steps: [] };
   zoom?: Zoom;
   /** More headroom asked for by a label that didn't fit. */
