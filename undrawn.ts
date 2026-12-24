@@ -1,6 +1,6 @@
 import { readings, type Apart } from "./behind";
 import { conditions, type Condition } from "./draw/slice";
-import { dayText, plainNumber, withUnit } from "./num";
+import { dayText, plainNumber, withUnit, plainName } from "./num";
 import type { Behind, Copied, Split } from "./plan";
 import type { Material } from "./read-all";
 import { countedAs, many, nightOf, single } from "./reader";
@@ -25,8 +25,8 @@ const averaged = (t: Table, y: Col | null) => !!y && (/^the average "/.test(y.ma
 const FOLDED = /^One line for each (.+), the average of its (.+)\.$/;
 export function rowsSaid(s: Apart, m: Material): Rows {
   // A table of one tank after another, day by day, names its lines: three tanks read for a week are 21 readings, not 21 tanks.
-  const fits = (w: string) => !!w && !LINE.test(w), lines = !!s.t.turned && s.t.cols.some((c) => c.name === s.t.turned!.thing && (c.levels?.length ?? s.t.n) < s.t.n), named = lines ? "" : s.t.rowName;
-  const all = readings(s), rows = new Set(s.cells.flatMap((c) => c.rows)), used = rows.size, kept = s.t.keep.reduce((a, k) => a + k, 0), said = [all > used ? used : all, ...(all >= used ? [kept, s.t.n] : [])].map((n) => countedAs(n, m.sentences)).find(fits), word = said ?? ((fits(named) ? named : "") || nightOf(s.t) || own(s.t, rows));
+  const fits = (w: string) => !!w && !LINE.test(w), lines = !!s.t.turned && s.t.cols.some((c) => c.name === s.t.turned!.thing && (c.levels?.length ?? s.t.n) < s.t.n), rows = new Set(s.cells.flatMap((c) => c.rows)), /* Eleven swimmers timed in each of eight weeks are 88 readings, not 88 swimmers. Sessions numbered 1 to 3 for each player are sessions still. */ again = s.t.cols.some((c) => { const w = plainName(c.name).trim().toLowerCase(); if (c.type !== "label" && c.type !== "group" || c.made || c.raw.length !== s.t.n || (single(w) || w) !== s.t.rowName.toLowerCase()) return false; const n = [...rows].map((i) => c.raw[i]!.trim().toLowerCase()).filter(Boolean); return n.some((x) => /[a-z]/.test(x)) && new Set(n).size <= n.length / 2; }), named = lines || again ? "" : s.t.rowName;
+  const all = readings(s), used = rows.size, kept = s.t.keep.reduce((a, k) => a + k, 0), said = [all > used ? used : all, ...(all >= used ? [kept, s.t.n] : [])].map((n) => countedAs(n, m.sentences)).find(fits), word = said ?? ((fits(named) ? named : "") || nightOf(s.t) || own(s.t, rows));
   // Measured more than once each, the marks are readings: 24 areas, before and after, are 48 of them.
   return all > used && word ? { row: s.cells.every((x) => averaged(s.t, x.y)) ? "average" : "reading", holds: `${plainNumber(used, 0)} ${used === 1 ? word : many(word)}`, thing: word } : { row: word && all === used ? word : "reading", thing: word || "reading" };
 }
@@ -70,7 +70,7 @@ export function lostRows(b: Behind, s: Apart, c: Copied, thing: string, measure:
       // The word the file has in place of the number, in the column itself or in one beside it: a pupil marked "abs" in spring has no gain.
       const word = [...gaps, ...t.cols.filter((q) => q.type === "number" && !q.made && !has(q, i))].map((q) => spaced(q.raw[i] ?? "")).find((w) => /[a-z]/i.test(w));
       if (t.cols.some((q, k) => !!q.raw[i] && q.raw[i]!.trim().toLowerCase() === heads[k])) continue; const why = word ?? beside(i); if (why) { add(`marked "${why.slice(0, 40)}"`); continue; } if (label && !label.raw[i]?.trim() || cols.every((q) => !has(q, i))) continue;
-      const head = low(heading(t, gap)), long = head.split(" ").length > 4, split = b.rows && "col" in b.rows && b.rows.col === gap.name ? c.rowIs : ""; add(`with no ${split || (b.stat === "mean" || b.stat === "median") && b.y.includes(gap.name) && b.y.length === 1 ? split || measure : long ? "answer" : head}`); continue;
+      const head = low(heading(t, gap)), long = head.split(" ").length > 4, split = b.rows && "col" in b.rows && b.rows.col === gap.name ? c.rowIs : ""; add(`with no ${split || (b.stat === "mean" || b.stat === "median") && b.y.includes(gap.name) && (b.y.length === 1 || splits.some((q) => q.kind === "columns" && q.cols.includes(gap.name))) ? split || measure : long ? "answer" : head}`); continue;
     }
     for (const q of splits) {
       if (q.kind !== "levels" && q.kind !== "ranges") continue; const g = t.cols.find((z) => z.name === q.col)!; if (q.kind === "levels" && has(g, i) && q.levels.includes(g.levels![g.lv![i]!]!)) continue;

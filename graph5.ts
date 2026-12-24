@@ -3,7 +3,7 @@ import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, unclocked, type Ask, type Read } from "./copied";
 import { layout, type Checked } from "./draw";
-import { titled } from "./headline";
+import { ownTitle, spotOf, titled } from "./headline";
 import { laid, lengthSaid, tailSaid } from "./laid";
 import { linesOf, lookedAt, lookOf, type Line, type Looked, type Seen } from "./look5";
 import { measured } from "./measure";
@@ -13,11 +13,15 @@ import { deep, fromFile } from "./every";
 import { mend } from "./mend";
 import { paperOf, planOf as sent, type Paper } from "./paper";
 import { plain, spoken } from "./plain";
-import type { Copied, Drawn } from "./plan";
+import type { Behind, Copied, Drawn } from "./plan";
 import type { InFile } from "./read";
 import { about } from "./likeness";
 import { readAll, type Material } from "./read-all";
 import { PLOT_LIMITS, RecipeSchema } from "./recipe";
+import { against, runOf, type Run } from "./runs";
+import { averaged } from "./draw/columns";
+import { Graph } from "./draw/scene";
+import { match } from "./draw/slice";
 
 /**
  * Round five from end to end.
@@ -138,6 +142,26 @@ function righted(p: Copied, look: Looked, misses: Misses, marked: string[], name
   return q;
 }
 
+/** The words were read against the copied rows already, and against every step in runs.ts. */
+const TOLD: Seen = { answer: "true", wrong: "", better: "" };
+/** The same run over the readings its averages are of, where every step has several of them and the engine's own picture of them all holds. */
+function over(run: Run, q: Copied, flat: Checked, material: Material): Checked | null {
+  const b = run.b, cells = q.rows.flatMap((r) => r.cells); if (!b || !/^(?:mean|median)$/.test(b.stat) || cells.length > PLOT_LIMITS.facts || cells.some((c) => !c)) return null;
+  const d = deep(q, b, material, flat.recipe), g = d.every, r = g?.recipe; if (!g?.data || !r || d.show !== "every" || r.form !== "cloud" || r.small || fill(r.title, r) !== fill(flat.recipe.title, flat.recipe) || !!r.note !== !!flat.recipe.note) return null;
+  // The copied averages are the ones marked and printed. Each is found again by the line and the step its rows stand at.
+  const x = g.data.cols.find((c) => c.name === r.x), by = g.data.cols.find((c) => c.name === r.by), facts = r.facts.flatMap((f) => { const i = f.kind === b.stat ? match(g.data!, f.where)?.indexOf(true) ?? -1 : -1; return i < 0 ? [] : [{ id: f.id, x: x?.v?.[i] ?? NaN, k: by?.levels?.[by.v?.[i] ?? -1] ?? "" }]; });
+  const steps = run.given.map((s) => { const a = q.across[s.j]!, at = (a.at ?? Number(a.name)) * 10 ** (x?.dp ?? 0), own = facts.filter((f) => Math.abs(f.x - at) < 1e-6 && (!by || f.k.toLowerCase() === q.rows[s.i]!.name.toLowerCase())); return own.length === 1 ? own[0]!.id : ""; }); if (steps.some((id) => !id)) return null;
+  const all: Checked = { ...g, recipe: { ...r, steps, ...(flat.recipe.origin === "code" ? { origin: "code" as const, misses: flat.recipe.misses } : {}), notes: [...new Set([...q.leftOut, ...(r.notes ?? [])])].slice(0, 8) } }; return averaged(new Graph(all.recipe, g.data)) ? all : null;
+}
+/** The whole run the copied numbers are two or more points of, or nothing where the file holds none, or where the title isn't true of all of it. */
+function wholeRun(p: Copied, r: Checked["recipe"], b: Behind | null, material: Material, paper: Paper, misses: Misses): Checked | undefined {
+  const { run, why } = runOf(p, b, material, paper), no = (what: string) => { misses.push({ id: "run", what }); return undefined; }; if (!run) return no(`no run: ${why}`);
+  // A title of code's own names what is drawn, so the whole run gets one of its own.
+  const code = r.origin === "code", at = run.p.note ? spotOf(run.p) : null, words = (code ? null : against(run, run.p.title, paper)) ?? (at ? against(run, run.p.note!.text, paper, at) : null); if (words) return no(`the run isn't drawn: ${words}`);
+  const q = code ? { ...run.p, title: ownTitle(run.p, paper) } : run.p, g = plain(q, paper, { title: TOLD, note: TOLD, tested: TOLD }, run.given); if (code) { g.recipe.origin = "code"; g.recipe.misses = r.misses; }
+  const flat = stands(spelt(g, q), misses, "the run"), whole = flat ? safe([], "the run's readings", () => over(run, q, g, material), null) : null; return (whole && stands(whole, [], "the run's readings")) || flat;
+}
+
 /** Everything about one project's graph. `second` is the model's answer to the one follow-up, when there was one, and `looked` the second look's, when it was made. */
 export function graphOf(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
   const misses: Misses = [], none = (questions: string[] = [FOUND_ASK]): Drawn => ({ show: "none", questions, misses });
@@ -174,6 +198,8 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   const b = safe(misses, "the search", () => behind(p!, material), null); if (b?.above) p = above(p);
   const rows = safe(misses, "the rows", () => plain(p!, paper, look), null), flat = stands(rows && spelt(rows, p), misses, "the rows"); if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
   const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every && spelt(d.every, p), misses, "every reading") : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
+  // Two points of a run were copied and the file holds the whole of it: the lines are drawn first, and the copied rows stay behind them.
+  const line = flat ? safe(misses, "the run", () => wholeRun(worded(p!, rows!), rows!.recipe, b, material, paper, misses), undefined) : undefined;
   if (!flat && !every) return own();
 
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
@@ -191,5 +217,6 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
     // The rows are right and the title is code's own, so nobody has said yet what they show.
     ...(rows?.recipe.origin === "code" ? [{ at: "", q: TITLE_ASK }] : []),
   ].flatMap(({ at, q }) => (q && !seen.has(at) && seen.add(at) ? [q] : [])).slice(0, PLOT_LIMITS.questions);
+  if (line) return { every: line, plain: flat!, show: "every", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
   return { ...(every ? { every } : {}), ...(flat ? { plain: flat } : {}), show: every && (d!.show === "every" && !untold || !flat) ? "every" : "plain", ...(b ? { behind: b } : {}), questions, ...(doubted && questions.includes(doubted) ? { first: doubted } : {}), ...(marked.length ? { marked: [...new Set(marked)] } : {}), misses };
 }

@@ -547,7 +547,7 @@ export const RecipeSchema = z.object({
    * covers, with their values printed: before, after, after without the strike. Code's choice:
    * the facts of one kind about the same column whose slices split the across column.
    */
-  steps: z.array(z.string()).max(4).optional(),
+  steps: z.array(z.string()).max(8).optional(),
   /** The gap in the words is no bigger than the scatter could make by chance. The graph says so beside the number, unless the note already does. */
   unclear: z.boolean().optional(),
   /** Whether each group's tick is its median or its mean: the mean only when the write-up's own figures are means and they stand for the rows. Median when unset. */
