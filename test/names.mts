@@ -27,5 +27,15 @@ const shown = (d: Drawn) => (d.show === "none" ? undefined : d[d.show]);
   const f = await draw({ "report.md": report.replace(/Odds ratio/g, "Score").replace(/odds/g, "chances") }, { ...a, measure: "Score for coming back", title: "A friend in the choir scored highest for coming back" }); is("a score has no such line", !shown(f)?.recipe.guide, shown(f)?.recipe.guide);
 }
 
+/* ---- M3: what the table has isn't said to be missing ---- */
+{
+  const report = "Late trains home\n\nI timed four stations. Norton ran worst.\n\n| Station | Morning (min) | Evening (min) |\n|---|---|---|\n| Norton | 6.2 | 14.1 |\n| Saxby | 3.4 | 9.3 |\n| Welham | 2.1 | 7.7 |\n| Thorpe | | 5.8 |\n", a = { kind: "pairs", measure: "Average delay, minutes", across: ["Morning", "Evening"], rows: rows([["Norton", "6.2", "14.1"], ["Saxby", "3.4", ""], ["Welham", "2.1", "7.7"], ["Thorpe", "", "5.8"]]), rowIs: "station", rowsAre: "stations", strong: ["Norton"], title: "Norton had the longest delays, morning and evening" };
+  const d = await draw({ "report.md": report }, a); is("an empty cell is filled from its own row and heading", /9\.3/.test(d.text) && !/No Evening/i.test(d.text), d.text); is("a gap in the table stays a gap", /No Morning (?:reading|figure) for Thorpe/i.test(d.text), d.text);
+}
+{
+  const report = "Loft conversion, planned and real\n\nThe joists were 9 days late, then the floor and after it the windows, which both finished 16 days late. Paint was 7 days late.\n\n| Job | Planned finish | Actual finish |\n|---|---|---|\n| Strip out | 02/05/2025 | 02/05/2025 |\n| Joists | 09/05/2025 | 18/05/2025 |\n| Floor | 16/05/2025 | 01/06/2025 |\n| Windows and vents | 20/05/2025 | 05/06/2025 |\n| Paint | 06/06/2025 | 13/06/2025 |\n", a = { kind: "dots", measure: "Days finished late", rows: rows([["Strip out", ""], ["Joists", "9"], ["Floor", "16"], ["Windows and vents", "16"], ["Paint", "7"]]), rowIs: "job", rowsAre: "jobs", strong: ["Joists"], title: "The late joists pushed every later job back" };
+  const d = await draw({ "report.md": report }, a), g = shown(d), v = g?.data?.cols.find((c) => c.type === "number")?.v; is("days between two dates are the table's own, one to a row", JSON.stringify(v) === "[0,9,16,16,7]", [v, d.misses]); is("and nobody is asked which number is right", !d.questions.some((q) => /Which number/.test(q)), d.questions);
+}
+
 void layout; void fill;
 end();
