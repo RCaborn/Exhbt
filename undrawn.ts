@@ -79,7 +79,7 @@ export function lostRows(b: Behind, s: Apart, c: Copied, thing: string, measure:
       const head = low(heading(t, (gap.cut && t.cols.find((q) => q.name === gap.cut!.of)) || gap)), long = head.split(" ").length > 4, split = b.rows && "col" in b.rows && b.rows.col === gap.name ? c.rowIs : ""; add(`with no ${split || (b.stat === "mean" || b.stat === "median") && b.y.includes(gap.name) && (b.y.length === 1 || splits.some((q) => q.kind === "columns" && q.cols.includes(gap.name))) ? split || measure : long ? "answer" : head}`); continue;
     }
     for (const q of splits) {
-      if (q.kind !== "levels" && q.kind !== "ranges") continue; const g = t.cols.find((z) => z.name === q.col)!; if (q.kind === "levels" && has(g, i) && q.levels.includes(g.levels![g.lv![i]!]!)) continue;
+      if (q.kind !== "levels" && q.kind !== "ranges") continue; const g = t.cols.find((z) => z.name === q.col)!; /* Weeks 1 and 10 of a column of numbers have no list of names to look in. */ if (q.kind === "levels" && has(g, i) && (g.levels && g.lv ? q.levels.includes(g.levels[g.lv[i]!]!) : q.levels.some((l) => Number(l) === g.num?.[i]))) continue;
       const x = g.spans ? t.cols.find((z) => z.name === g.spans!.on) ?? g : g, v = spaced(x.levels && x.lv ? x.levels[x.lv[i]!]! : x.type === "date" ? dayText(x.num![i]!, x.grain ?? "day") : x.num ? withUnit(plainNumber(x.num[i]!, x.dp), x.unit) : x.raw[i] ?? ""); if (!v) continue;
       // One left out from a numbered list goes by its name, where it has one.
       const name = x !== g && x.type !== "date" && label ? spaced(label.raw[i] ?? "").replace(/[*\u2020]+$/, "") : ""; if (name && name.length <= 40) { (off.get("") ?? off.set("", new Set()).get("")!).add(name); break; }
