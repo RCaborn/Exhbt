@@ -8,7 +8,7 @@ import { hangFor, readHang, type Hang } from "./tiles/hang";
  * definition. What a refresh does to a page is lib/updates.ts.
  *
  *   { "on": "2026-12-24", "said": "later" }
- *   { "on": "2026-12-24", "said": "used", "from": "clean", "to": "plate" }
+ *   { "on": "2026-12-24", "said": "used", "from": "classic", "to": "plate" }
  *
  * It is read and kept whether the switch is on or off, so turning that off costs nobody their way back.
  */

@@ -21,8 +21,8 @@ import { triedDraft, tryingOf } from "./tiles/trying";
  * before the browser paints the key. PortfolioEditor.tsx makes the runtime; saving is `useBuilder`'s.
  */
 
-/** The menus, sheets and popovers a part can ask for by name. "jobs" is the picker of pages under the rail's width (jobs/JobRail.tsx); "intro" is Suggest an intro's popover, "aim" the sheet that asks for the job or industry (sheets/AimSheet.tsx). */
-export type PortfolioSheet = "photo" | "look" | "address" | "job-links" | "team" | "links" | "reorder" | "item" | "jobs" | "intro" | "aim";
+/** The menus, sheets and popovers a part can ask for by name. "jobs" is the picker of pages under the rail's width (jobs/JobRail.tsx); "intro" is Suggest an intro's popover, "aim" the sheet that asks for the job or industry (sheets/AimSheet.tsx), "refresh" the view a new look is tried on in (refresh/open.tsx). */
+export type PortfolioSheet = "photo" | "look" | "address" | "job-links" | "team" | "links" | "reorder" | "item" | "jobs" | "intro" | "aim" | "refresh";
 
 /**
  * One job link's page as it is being edited (decision 0031: "the job links are all sub portfolios"): the picks

@@ -524,6 +524,20 @@
   .pe-first-standin > [data-variant] {
     display: none;
   }
+  /* The offer of a refresh takes this much room (css/refresh-offer.css) while the code that draws it comes. */
+  .pe-offer-wait {
+    min-height: 8.5rem;
+  }
+  @media (width < 22rem) {
+    .pe-offer-wait {
+      min-height: 10.375rem;
+    }
+  }
+  @media (width >= 48rem) {
+    .pe-offer-wait {
+      min-height: 6rem;
+    }
+  }
   /* The note about the new names is drawn alike at every width. */
   @media (not (pointer: coarse)) {
     .pe-first-standin > [data-variant="any-sm"] {

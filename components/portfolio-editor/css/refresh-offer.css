@@ -1,0 +1,83 @@
+@layer components {
+  /* The offer of a refresh, under the bar (refresh/OfferView.tsx): a card on the page's own ground. The same at every width
+     but for one row or two, so the loading view needs one copy of it. */
+  .pe-offer-row {
+    position: relative;
+    z-index: 1; /* its shadow falls on the page under it */
+    padding: 0.625rem;
+  }
+  .astryx-card.pe-offer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--spacing-1) 0.875rem;
+    padding: var(--spacing-3) var(--spacing-3) var(--spacing-3) 0.875rem;
+  }
+  /* Three of the looks, one over another. They show and say nothing. */
+  .pe-offer-fan {
+    grid-row: span 2;
+    display: flex;
+  }
+  .pe-offer-fan > .theme-swatch {
+    width: 3.1875rem;
+    height: 4.25rem;
+    border-radius: var(--radius-sm);
+    box-shadow:
+      0 0 0 2px var(--color-background-surface),
+      0 3px 9px rgb(14 15 18 / 0.26);
+  }
+  .pe-offer-fan > .theme-swatch + .theme-swatch {
+    margin-inline-start: -1.875rem;
+  }
+  .pe-offer-words {
+    margin: 0;
+    font-size: var(--font-size-base);
+    line-height: 1.32;
+    color: var(--color-text-secondary);
+  }
+  .pe-offer-words > b {
+    display: block;
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-semibold);
+  }
+  .pe-offer-does {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1) var(--spacing-2);
+  }
+  /* On the narrowest phones the buttons take the whole card, to stay side by side. */
+  @media (width < 22rem) {
+    .pe-offer-fan {
+      grid-row: auto;
+    }
+    .pe-offer-does {
+      grid-column: 1 / -1;
+    }
+    .astryx-card.pe-offer {
+      row-gap: var(--spacing-2);
+    }
+  }
+  @media (width >= 48rem) {
+    .astryx-card.pe-offer {
+      grid-template-columns: auto auto auto;
+      gap: 1.125rem;
+      width: max-content;
+      max-width: 100%;
+      margin-inline: auto;
+      padding: 0.625rem var(--spacing-3) 0.625rem var(--spacing-4);
+    }
+    .pe-offer-fan {
+      grid-row: auto;
+    }
+    .pe-offer-fan > .theme-swatch {
+      width: 2.625rem;
+      height: 3.375rem;
+    }
+    .pe-offer-fan > .theme-swatch + .theme-swatch {
+      margin-inline-start: -1.5rem;
+    }
+    .pe-offer-words > b {
+      display: inline;
+    }
+  }
+}

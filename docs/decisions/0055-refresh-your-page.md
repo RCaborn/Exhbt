@@ -38,7 +38,7 @@ One note, `refresh` in `profiles.portfolio_layout`, beside `hang`. The database 
 | Their answer | The note |
 |---|---|
 | Not now | `{ "on": "2026-12-24", "said": "later" }` |
-| Use | `{ "on": "2026-12-24", "said": "used", "from": "clean", "to": "plate" }` |
+| Use | `{ "on": "2026-12-24", "said": "used", "from": "classic", "to": "plate" }` |
 
 After Use it also keeps how the projects were hung (`hang`). If they weren't, it keeps the sizes the refresh gave them (`hung`) and the project that was starred (`star`), because hanging the projects takes the star off.
 
@@ -76,6 +76,6 @@ It decides what is offered and never what is shown. Off, every page and every an
 
 **The code goes live at least a day before the switch does.** `normaliseLayout` drops every key it doesn't know, so a copy of the site from before this decision takes the note off a page the next time that page saves.
 
-To switch it on for everyone, add its line to `vars` in `wrangler.jsonc`, add it to the two lists in `e2e/live-switches.spec.ts`, and move the cookie page's date in `lib/legal.ts`, because that page then names the cookie.
+To switch it on for everyone, add its line to `vars` in `wrangler.jsonc`, say it is on in both lists in `e2e/live-switches.spec.ts`, and move the cookie page's date in `lib/legal.ts`, because that page then names the cookie.
 
 Not tried yet: a real database, Safari itself, a real phone and a screen reader.

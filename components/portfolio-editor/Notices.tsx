@@ -9,7 +9,8 @@ import { CustomiseSchema } from "@/lib/portfolio-customise";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
 import { sameAsStored } from "./jobs/drafts";
 import { dropUnsaved, forgetUnsavedJobs, readUnsaved, readUnsavedJobs, type KeptWhy } from "./keep";
-import { usePortfolioApi, usePortfolioData, type JobDrafts } from "./runtime";
+import { hereOf } from "./refresh/here";
+import { usePortfolioApi, usePortfolioData, useRuntime, type JobDrafts } from "./runtime";
 
 /*
  * The editor's own notices, under the bar and above the page, in app chrome (Astryx's Banner): each is
@@ -95,6 +96,12 @@ function KeptOffer(): ReactNode {
   const data = usePortfolioData();
   const api = usePortfolioApi();
   const [kept, setKept] = useState<Offer | null>(null);
+  const here = hereOf(useRuntime());
+  /** One thing at a time under the bar: the offer of a refresh waits until this has gone (refresh/Offer.tsx). */
+  const show = (next: Offer | null) => {
+    setKept(next);
+    here.set((h) => ({ ...h, unsaved: next !== null }));
+  };
   const { owner } = data;
   const { initial } = data.builder;
   useEffect(() => {
@@ -118,7 +125,7 @@ function KeptOffer(): ReactNode {
     if (foundJobs && !someJobs) forgetUnsavedJobs(owner);
     if (!state && !someJobs) return;
     const stale = (state !== null && found?.why === "stale") || (someJobs && foundJobs?.why === "stale");
-    setKept({ state, jobs, why: stale ? "stale" : "left" });
+    show({ state, jobs, why: stale ? "stale" : "left" });
     // Once, as the editor opens: a refresh of the page's data is not a reload.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -141,7 +148,7 @@ function KeptOffer(): ReactNode {
         // Left out: not offered again.
         dropUnsaved(owner);
         forgetUnsavedJobs(owner);
-        setKept(null);
+        show(null);
       }}
       endContent={
         <Button
@@ -156,7 +163,7 @@ function KeptOffer(): ReactNode {
             dropUnsaved(owner);
             forgetUnsavedJobs(owner);
             api.say("Your changes are back on the page.");
-            setKept(null);
+            show(null);
           }}
         >
           {words.button}

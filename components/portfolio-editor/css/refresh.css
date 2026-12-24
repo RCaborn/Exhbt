@@ -1,0 +1,248 @@
+@layer components {
+  /* Trying a new look on (refresh/Compare.tsx): an ink bar, then the two pages, with the dock lying over them. `--dock` is
+     how tall the dock is. */
+  /* It is as large as the window, so it has the window's corners. */
+  .astryx-dialog.pe-try-window {
+    --_dialog-radius: 0;
+    border-radius: 0;
+  }
+  .pe-try {
+    --bar: calc(3.25rem + env(safe-area-inset-top, 0px));
+    --view: calc(100dvh - var(--bar));
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .pe-try-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5625rem;
+    height: var(--bar);
+    padding: env(safe-area-inset-top, 0px) 0.375rem 0 var(--spacing-4);
+    background: var(--color-ink);
+    color: var(--color-surface);
+  }
+  .pe-try-bar p {
+    flex: 1 1 auto;
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: var(--font-weight-medium);
+  }
+
+  /* ---------- The two pages ---------- */
+  .pe-try-view {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    /* The dock is over the line, whatever that has over the pages. */
+    isolation: isolate;
+  }
+  .pe-try-view:focus-visible {
+    outline-offset: -3px;
+    box-shadow: none;
+  }
+  .pe-try-pages {
+    display: grid;
+    min-height: 100%;
+  }
+  .pe-try-pages > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  /* The new look begins at this box's left edge, which goes with the line. The page in it goes the other way by as much. */
+  .pe-try-cut,
+  .pe-try-cut > * {
+    display: grid;
+    will-change: transform;
+  }
+  .pe-try-cut {
+    overflow: hidden;
+    overflow: clip;
+  }
+  .pe-try-page {
+    padding-bottom: calc(var(--dock, 0px) + var(--spacing-6));
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* ---------- The line ---------- */
+  /* It stays while the pages scroll under it, and takes no room of its own. */
+  .pe-try-over {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: 0;
+  }
+  /* As wide as the window, so a move by a share of it is a move by a share of the window. */
+  .pe-try-moves {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: var(--view);
+    pointer-events: none;
+    will-change: transform;
+  }
+  .pe-try-moves > * {
+    pointer-events: auto;
+  }
+  /* Three pixels to see and 44 to hold. */
+  .pe-try-line {
+    position: absolute;
+    inset: 0 auto 0 -1.375rem;
+    width: 2.75rem;
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+  .pe-try-line::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc(50% - 1.5px);
+    background: var(--color-surface);
+    box-shadow:
+      0 0 0 1px rgb(14 15 18 / 0.16),
+      0 0 18px rgb(14 15 18 / 0.28);
+  }
+  .pe-try-moves[data-end] {
+    visibility: hidden;
+  }
+  .pe-try-pill {
+    position: absolute;
+    top: 43%;
+    left: 0;
+    translate: -50% -50%;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    width: max-content;
+    height: 3rem;
+    padding: 0 0.125rem;
+    border-radius: var(--radius-full);
+    cursor: ew-resize;
+    touch-action: pan-y;
+    user-select: none;
+  }
+  @media (width >= 48rem) {
+    .pe-try-pill {
+      top: 46%;
+    }
+  }
+  .pe-try-grip {
+    display: flex;
+    color: var(--color-graphite);
+  }
+  .pe-try-grip > :last-child {
+    margin-inline-start: -0.375rem;
+  }
+  /* The slider is the pill, for the keyboard and for assistive technology. A finger and a mouse have the pill itself. */
+  .pe-try-pill > input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pe-try-pill:has(> input:focus-visible) {
+    outline: 3px solid var(--color-jade);
+    outline-offset: 3px;
+  }
+
+  /* ---------- The dock ---------- */
+  .pe-try-dock {
+    position: absolute;
+    bottom: max(var(--spacing-3), env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    translate: -50% 0;
+    display: grid;
+    gap: var(--spacing-2);
+    width: calc(100% - 1.25rem);
+    max-width: 58.75rem;
+    padding: var(--spacing-3);
+  }
+  .pe-try-looks {
+    position: relative;
+    display: flex;
+    justify-content: safe center;
+    gap: 0.625rem;
+    min-width: 0;
+    margin: 0 calc(-1 * var(--spacing-1));
+    padding: var(--spacing-1);
+    border: 0;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 2.5rem;
+    scrollbar-width: none;
+  }
+  .pe-try-looks > label {
+    position: relative;
+    flex: 0 0 4rem;
+    text-align: center;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.3;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+  }
+  .pe-try-looks > label:has(:checked) {
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-semibold);
+  }
+  .pe-try-looks .theme-swatch {
+    width: 3.75rem;
+    height: 4.625rem;
+    margin: 2px auto 0.4375rem;
+    border-radius: 0.625rem;
+  }
+  .pe-try-does {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: var(--spacing-1) var(--spacing-2);
+  }
+  .pe-try-does > p {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    text-align: center;
+    color: var(--color-graphite);
+  }
+  @media (width >= 48rem) {
+    .pe-try-dock {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 1.125rem;
+      padding: var(--spacing-3) var(--spacing-4);
+    }
+    .pe-try-looks {
+      justify-content: flex-start;
+    }
+    .pe-try-dock > :only-child {
+      grid-column: 1 / -1;
+      justify-self: center;
+    }
+    .pe-try-does {
+      max-width: 17rem;
+    }
+  }
+
+  /* A reader's own contrast theme takes the shadows and the grounds off, and with them the line and the chosen look's ring. */
+  @media (forced-colors: active) {
+    .pe-try-line::before {
+      background: CanvasText;
+    }
+    .pe-try-looks .theme-choice:checked + .theme-swatch {
+      outline-width: 3px;
+    }
+  }
+
+  /* Undo, on the message once a look is used. */
+  .pe-refresh-undo {
+    color: var(--color-mint);
+  }
+}

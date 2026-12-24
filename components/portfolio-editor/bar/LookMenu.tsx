@@ -37,6 +37,8 @@ const SWATCH_LABEL: Partial<Record<LookId, string>> = { classic: "Your accent", 
 
 /** A look's full name with its colourway, as Undo and the preview line say it. */
 export const lookName = (t: PortfolioTheme) => (t.variant ? `${t.name}, ${t.variant.name}` : t.name);
+/** What Undo calls a change of look. */
+export const lookStep = (t: PortfolioTheme) => `changed the look to ${lookName(t)}`;
 
 /** The saved look, when it is in none of the lists they are offered: the switch is off and their page is on a new theme. */
 function useUnlisted(): PortfolioTheme | null {
@@ -52,7 +54,7 @@ export function useWear(): (t: PortfolioTheme) => void {
   const data = usePortfolioData();
   return (t) => {
     // Any tiles it hangs are one step for Undo with the look.
-    api.change((s) => wear(s, t, data), unlisted ? undefined : `changed the look to ${lookName(t)}`);
+    api.change((s) => wear(s, t, data), unlisted ? undefined : lookStep(t));
     api.previewLook(null);
   };
 }

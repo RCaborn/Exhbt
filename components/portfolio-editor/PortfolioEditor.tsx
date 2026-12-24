@@ -25,6 +25,7 @@ import { Notices } from "./Notices";
 import { behind, FRESH_MS, hasPending, marginLeft, noteEditor, noteSaved, noteSavedAt, noteSending, registerSender, settledSaves } from "./pending";
 import { jobDraftsOf, jobsProblemOf, picksToSend, sameAsStored } from "./jobs/drafts";
 import { Workspace } from "./jobs/Workspace";
+import { TryLooks } from "./refresh/editor";
 import { useTileRows } from "./tiles/rows";
 import { JobCanvas } from "./jobs/JobCanvas";
 import {
@@ -699,6 +700,7 @@ const Shell = memo(function Shell({
           <Notices />
           <FirstRun />
           <Body />
+          <TryLooks />
           <UndoKeys />
           <LiveRegion />
           {ready && <Address />}
@@ -748,7 +750,8 @@ function UndoKeys(): ReactNode {
         e.key.toLowerCase() !== "z"
       )
         return;
-      if (inField(document.activeElement) || !rt.undo.get().label) return;
+      // Over the page while a look is tried on, there is nothing of the page's to take back (refresh/Compare.tsx).
+      if (inField(document.activeElement) || !rt.undo.get().label || rt.ui.get().sheet === "refresh") return;
       e.preventDefault();
       rt.undoLast();
     };

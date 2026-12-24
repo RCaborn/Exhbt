@@ -1,3 +1,4 @@
+import { isLive } from "./live-page";
 import type { CustomiseState } from "./portfolio-customise";
 import { themeAmong, type PortfolioTheme } from "./portfolio-themes";
 import type { UsedNote } from "./refresh-note";
@@ -163,9 +164,6 @@ export const dayBefore = ({ refresh, themeId }: CustomiseState): string | null =
 export const afterLater = <S extends Page>(s: S, on: string): S => (dayBefore(s.arrangement) ? s : arranged(s, { refresh: { on, said: "later" } }));
 
 /* ---------- What is true for this person ---------- */
-
-/** Whether a visitor can open the page: the plan has a public one, there is an address, and a published project is on it. */
-export const isLive = (p: { publicPlan: boolean; username: string | null; published: readonly string[]; hidden: readonly string[] }): boolean => p.publicPlan && Boolean(p.username) && p.published.some((id) => !p.hidden.includes(id));
 
 /** Who sees the page change, which is what the words may say (components/portfolio-editor/refresh/words.ts). Without `live` nothing says "live", "visitors" or "your link". */
 export type Reach = { live: boolean; jobs: boolean };

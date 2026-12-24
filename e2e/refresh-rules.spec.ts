@@ -9,6 +9,7 @@ import { applyUndo, entryFor } from "../components/portfolio-editor/undo";
 import { ENTITLEMENTS, type Plan } from "../lib/entitlements";
 import { NEW_THEMES, themeFor } from "../lib/every-theme";
 import { sampleDocs } from "../lib/exhbt/sample";
+import { isLive } from "../lib/live-page";
 import { LOOK_NOT_SAVED } from "../lib/plan-rules";
 import { CustomiseSchema } from "../lib/portfolio-customise";
 import { normaliseLayout, publicLayout, TILE_LIMITS, withHang, type PortfolioLayout } from "../lib/portfolio-layout";
@@ -17,7 +18,7 @@ import { nextRefresh, readRefresh, withRefresh, type RefreshNote, type UsedNote 
 import { refreshOn } from "../lib/refresh-switch";
 import type { NewJobLink } from "../lib/store";
 import { THEMES_FROM } from "../lib/themes-switch";
-import { afterLater, afterUndo, afterUse, dayBefore, dayInWords, goBack, isLive, looksFor, offerNow, reachOf, today, updateFor, UPDATES, type Around, type OfferFacts, type Update } from "../lib/updates";
+import { afterLater, afterUndo, afterUse, dayBefore, dayInWords, goBack, looksFor, offerNow, reachOf, today, updateFor, UPDATES, type Around, type OfferFacts, type Update } from "../lib/updates";
 import { STORES } from "./graphs-stores";
 import { realJsonbSizes } from "./jsonb";
 import { answerNext, jar, putNextBack, set, signIn, type Person } from "./signed-in";
@@ -765,7 +766,7 @@ test("the day is the reader's own, and never one the update hadn't come out on",
 /* ---------- what may be said ---------- */
 
 const PUBLISHED = { publicPlan: true, username: "maya", published: ["a", "b"], hidden: [] as string[], jobLinks: true, on: 0 };
-const ALL_SAID = (reach: ReturnType<typeof reachOf>, looks: number) => [R.offer(looks), R.show, R.later, R.saidLater(false), R.saidLater(true), R.onlyYou, R.keep, R.use("Plate"), R.whoSees(reach), R.used(reach), R.undo, R.undone, R.before(DAY), R.goBack, R.looks(looks), R.see(looks)];
+const ALL_SAID = (reach: ReturnType<typeof reachOf>, looks: number) => [R.offer(looks).join(" "), R.show, R.later, R.saidLater(false), R.saidLater(true), R.onlyYou, R.keep, R.putOn("Plate"), R.whoSees(reach), R.used(reach), R.undo, R.undone, R.before(DAY), R.goBack, R.looks(looks), R.see(looks)];
 
 test("live takes a public plan, an address and a published project on the page", () => {
   expect(isLive(PUBLISHED)).toBe(true);
@@ -818,7 +819,7 @@ test("the words are the mock-up's, for one look and for more", () => {
     "New looks",
     "See them on your page",
   ]);
-  expect([R.offer(1), R.looks(1), R.see(1)]).toEqual(["A new look is in. See it on your page.", "A new look", "See it on your page"]);
+  expect([R.offer(1).join(" "), R.looks(1), R.see(1)]).toEqual(["A new look is in. See it on your page.", "A new look", "See it on your page"]);
 });
 
 test("the day in the Look menu is the note's own, with its year once that has passed", () => {

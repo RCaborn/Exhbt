@@ -1,0 +1,191 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { FULL, type PortfolioFixture } from "./fixtures/portfolio-pages";
+import { tilePage } from "./fixtures/tiles/pages";
+import { buildAhead, withoutFinish } from "./helpers";
+import { atRest, finger } from "./page-editor";
+import { expect, fresh, inWords, lowContrast, settle, stateNow, test, valueAt, waitReady, waitSaved } from "./portfolio-editor";
+import { bothDrawn, card, copy, line, lineAt, offer, openRefresh, said, showMe, view } from "./refresh-page";
+
+/*
+ * "Refresh your page" on a phone (decision 0055), on the touch project (a Pixel 7) and the iPhone: the line under a finger, what
+ * there is to tap, and Look behind the three dots. The rest of it is e2e/refresh.spec.ts, with a mouse and the keyboard.
+ */
+
+test.skip(({ isMobile }) => !isMobile, "a phone's spec: the touch and iphone projects");
+
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(400_000);
+  await buildAhead(request, ["/dev/pages", "/dev/themes", "/dev/portfolio-kind", "/dev/portfolio-parity", "/portfolio", "/p/nobody"]);
+});
+
+/** A page in an earlier look, with a photo and three projects. */
+async function earlierPage(tag: string, look = "classic"): Promise<PortfolioFixture> {
+  const f = await tilePage(fresh(FULL, tag).username, look, { power: 1, galaxies: 1, rota: 1 }, { hung: false });
+  return { ...f, person: { ...f.person, photo: true } };
+}
+
+const bar = (page: Page) => page.getByRole("toolbar", { name: "Your exhbt" });
+const pages = (page: Page) => view(page).locator(".pe-try-view");
+const scrolled = (page: Page) => pages(page).evaluate((el) => Math.round(el.scrollTop));
+const lines = (page: Page) => page.locator(".pe-refresh-lines");
+/** The Look sheet, which a narrow window has behind the three dots. */
+async function openLook(page: Page) {
+  await bar(page).getByRole("button", { name: "More", exact: true }).tap();
+  await page
+    .getByRole("menuitem", { name: "Look", exact: true })
+    .or(page.getByRole("dialog", { name: "More" }).getByRole("button", { name: "Look", exact: true }))
+    .tap();
+  await expect(page.getByRole("dialog", { name: "Your look" })).toBeVisible();
+  await expect(lines(page)).toBeVisible();
+  await atRest(page);
+}
+
+test("a finger moves the line by its pill and by the line itself, and an upright drag on either scrolls both pages", async ({ page }) => {
+  await openRefresh(page, await earlierPage("rf-finger"));
+  await showMe(page);
+  const hand = await finger(page);
+  const { width } = page.viewportSize()!;
+  const box = (await view(page).locator(".pe-try-pill").boundingBox())!;
+  const pillY = box.y + box.height / 2;
+  type Spot = { x: number; y: number };
+  /** One stroke. Safari's engine has no finger here that moves a pointer, so there it is the mouse. */
+  const stroke = async (from: Spot, to: Spot) => {
+    if (hand.native) {
+      await hand.down(from.x, from.y);
+      await hand.slide(from, to);
+      return hand.up();
+    }
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await page.mouse.up();
+  };
+  // By the pill, starting on a name, so the end of the stroke is no press on it. A hand is never quite level.
+  await stroke({ x: box.x + 30, y: pillY }, { x: box.x + 30 - width * 0.2, y: pillY + 9 });
+  await page.waitForTimeout(450);
+  expect(await lineAt(page)).toBeCloseTo(30, 0);
+  // By the line, clear of the pill.
+  await stroke({ x: width * 0.3 + 12, y: 130 }, { x: width * 0.6 + 12, y: 139 });
+  expect(await lineAt(page)).toBeCloseTo(60, 0);
+  expect(await scrolled(page)).toBe(0);
+
+  if (!hand.native) return;
+  const [on, tops] = [width * 0.6, () => view(page).evaluate((v) => ["now", "new"].map((c) => Math.round(v.querySelector(`[data-copy="${c}"]`)!.getBoundingClientRect().top)))];
+  await stroke({ x: on, y: pillY }, { x: on + 5, y: pillY - 240 });
+  await expect.poll(() => scrolled(page), { message: "up, on the pill" }).toBeGreaterThan(150);
+  const [a, b] = await tops();
+  expect(a, "both pages, by as much").toBe(b);
+  await stroke({ x: on, y: 130 }, { x: on + 5, y: 700 });
+  await expect.poll(() => scrolled(page), { message: "down, on the line" }).toBe(0);
+  expect(await lineAt(page), "and the line stayed").toBeCloseTo(60, 0);
+});
+
+test("by taps: the two ends of the line, a look, Use, and Undo on the message", async ({ page }) => {
+  await openRefresh(page, await earlierPage("rf-taps"));
+  const was = await stateNow(page);
+  await offer(page).getByRole("button", { name: "Show me" }).tap();
+  await bothDrawn(page);
+  await expect(view(page).locator(".pe-try-does > p")).toHaveText("Anyone with your link will see it.");
+  const pill = view(page).locator(".pe-try-pill");
+  await pill.getByRole("button", { name: "All now", exact: true }).tap();
+  await expect.poll(() => lineAt(page)).toBe(100);
+  // Trying another look on brings the line back, as with it out of sight there would be nothing to see.
+  await view(page).locator('[data-try="night2"]').tap();
+  await bothDrawn(page, "night2");
+  await expect.poll(() => lineAt(page)).toBe(50);
+  await pill.getByRole("button", { name: "All Night", exact: true }).tap();
+  await expect.poll(() => lineAt(page)).toBe(0);
+  await expect(line(page)).toHaveAccessibleName("Compare your page now with Night");
+  await view(page).getByRole("button", { name: "Use Night" }).tap();
+  await expect(view(page)).toHaveCount(0);
+  await expect(said(page, "Your new look is live.")).toBeVisible();
+  expect(await valueAt(page, "arrangement.themeId")).toBe("night2");
+  await waitSaved(page);
+  const undo = page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: "Undo", exact: true });
+  expect((await undo.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  await undo.tap();
+  await expect(said(page, "Your page is back as it was.")).toBeVisible();
+  expect(await stateNow(page)).toEqual(was);
+  await waitSaved(page);
+});
+
+test("Not now says where it went, and it is there: behind the three dots, in Look. The browser\u2019s Back closes it", async ({ page }) => {
+  await openRefresh(page, await earlierPage("rf-dots"));
+  await offer(page).getByRole("button", { name: "Not now" }).tap();
+  await expect(card(page)).toHaveCount(0);
+  await expect(said(page, "It\u2019s behind the three dots when you want it.")).toBeVisible();
+  const was = await stateNow(page);
+  await openLook(page);
+  await lines(page).getByRole("button", { name: /^New looks/ }).tap();
+  await bothDrawn(page);
+  await expect(page.getByRole("dialog", { name: "Your look" })).toHaveCount(0);
+  await page.goBack();
+  await expect(view(page)).toHaveCount(0);
+  await waitReady(page);
+  expect(new URL(page.url()).pathname).toBe("/portfolio");
+  expect(await stateNow(page)).toEqual(was);
+});
+
+test("at 390 and at 320 nothing is wider than the window, a thumb can hit all of it, and the looks go along sideways", async ({ page }) => {
+  await openRefresh(page, await earlierPage("rf-widths"));
+  /** What is under 44px tall or wide of these, or reaches out of the window, by name. */
+  const wrong = (sel: string, within = "body") =>
+    page.locator(within).evaluate(
+      (root, s) =>
+        [...root.querySelectorAll<HTMLElement>(s)]
+          .filter((e) => e.getClientRects().length > 0)
+          .map((e) => ({ is: (e.getAttribute("aria-label") ?? e.textContent ?? "").trim(), r: e.getBoundingClientRect() }))
+          .filter(({ r }) => Math.min(r.width, r.height) < 43.5 || r.left < -0.5 || r.right > innerWidth + 0.5)
+          .map(({ is, r }) => `${is}: ${Math.round(r.width)} by ${Math.round(r.height)} at ${Math.round(r.left)}`),
+      sel,
+    );
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    await settle(page);
+    expect(await wrong(".pe-offer, .pe-offer button"), `the offer at ${width}`).toEqual([]);
+  }
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    if (width === 390) await showMe(page);
+    await settle(page);
+    expect(await wrong(".pe-try-bar, .pe-try-bar button, .pe-try-pill, .pe-try-pill button, .pe-try-dock, .pe-try-does button"), `the view at ${width}`).toEqual([]);
+    expect(await pages(page).evaluate((el) => el.scrollWidth - el.clientWidth), `the pages at ${width}`).toBeLessThanOrEqual(0);
+    const row = view(page).locator(".pe-try-looks");
+    expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), `more looks than fit at ${width}`).toBeGreaterThan(20);
+    expect(await row.evaluate((el) => Math.min(...[...el.children].filter((c) => c.matches("label")).map((c) => c.getBoundingClientRect().width))), "each look is as wide as a thumb").toBeGreaterThanOrEqual(43.5);
+    // The last of them is brought along to be seen.
+    await view(page).getByRole("radio", { name: "Gallery" }).focus();
+    await page.keyboard.press("Space");
+    await bothDrawn(page, "gallery");
+    await atRest(page);
+    await expect(row.locator('[data-try="gallery"]')).toBeInViewport({ ratio: 0.99 });
+    await view(page).getByRole("radio", { name: "Plate" }).focus();
+    await page.keyboard.press("Space");
+    await bothDrawn(page);
+  }
+});
+
+test("axe finds nothing at 320, in any of its states", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openRefresh(page, await earlierPage("rf-axe", "studio"));
+  await withoutFinish(page);
+  const check = async (where: string, topLayer?: string) => {
+    await atRest(page);
+    const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
+    const { violations } = await (topLayer ? axe.disableRules(["color-contrast"]) : axe).analyze();
+    expect(inWords(violations), where).toEqual([]);
+    // axe can't see the top layer (e2e/portfolio-bar.spec.ts), so there the contrast is measured on its own surface.
+    if (topLayer) expect(await lowContrast(page, topLayer), `${where}: contrast`).toEqual([]);
+  };
+  await check("the offer");
+  await showMe(page);
+  await check("the view");
+  await view(page).getByRole("button", { name: "Use Plate" }).tap();
+  await expect(said(page, "Your new look is live.")).toBeVisible();
+  await check("the message with Undo");
+  await openLook(page);
+  await expect(lines(page).getByRole("listitem")).toHaveCount(2);
+  await check("the Look sheet", ".pe-refresh-lines");
+  await expect(copy(page, "now")).toHaveCount(0);
+});

@@ -7,6 +7,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { ThemeChoice } from "@/components/portfolio/ThemeSwatch";
 import { Button } from "@/components/ui/Button";
 import { themeAmong, type PortfolioTheme } from "@/lib/portfolio-themes";
+import { RefreshLines } from "../refresh/editor";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
 import { HeldNotice, LookList, lookName, useWear } from "./LookMenu";
 
@@ -43,6 +44,7 @@ export function ThemesPanel({ shown }: { shown: PortfolioTheme }): ReactNode {
 
   return (
     <div ref={panel} className="pe-look" data-look-menu data-themes-menu>
+      <RefreshLines />
       <Text type="body" color="secondary" className="pe-look-lead">
         Try one on your page. Only you see it until you use it.
       </Text>

@@ -1,0 +1,49 @@
+"use client";
+
+import { Suspense, useState } from "react";
+import dynamic from "next/dynamic";
+import { again } from "@/components/exhbt-editor/again";
+import type { OfferProps } from "./OfferView";
+
+/*
+ * The offer, fetched only for somebody the server has one for: its pictures need the new themes' drawing, and no other
+ * visit does. The loading view and the editor share it, and neither of them waits for it in the browser. If it can't be
+ * fetched, the page is as it would be with no offer.
+ */
+
+/** Fetches it ahead of need. */
+export const fetchOffer = () => import("./OfferView");
+
+// The import is written out here, because Next reads it out of this call to put the card's stylesheet in the page it sends.
+const Drawn = dynamic<OfferProps>(() => again(() => import("./OfferView")).then((m) => m.OfferView, () => () => null));
+
+const cardOnThePage = () => document.querySelector(".pe-offer-row");
+/** Its room (css/bar.css), for a card with nothing to press in it, or for none yet. */
+const ROOM = { "aria-hidden": true, inert: true, className: "pe-offer-wait" } as const;
+
+/** What is there while it comes: the card that is on the page already, as a picture, or the room it will take. */
+export function Waiting() {
+  const [card] = useState(() => ({ __html: cardOnThePage()?.outerHTML ?? "" }));
+  return <div {...ROOM} dangerouslySetInnerHTML={card} />;
+}
+
+export function OfferDrawn(props: OfferProps) {
+  return (
+    <Suspense fallback={<Waiting />}>
+      <Drawn {...props} />
+    </Suspense>
+  );
+}
+
+/** The offer in the loading view. The server draws the card, and the browser keeps that one as it is. */
+export function OfferStill(props: OfferProps) {
+  const [server] = useState(() => typeof document === "undefined");
+  const [sent] = useState(() => server || cardOnThePage() !== null);
+  if (!sent) return <OfferDrawn {...props} />;
+  if (!server) return <Waiting />;
+  return (
+    <div {...ROOM}>
+      <Drawn {...props} />
+    </div>
+  );
+}
