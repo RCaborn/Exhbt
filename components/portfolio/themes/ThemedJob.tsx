@@ -151,6 +151,7 @@ const sizes = (at: string) => `--job:var(--pf-type-title${at});--lead:var(--pf-t
 const wide = (css: string) => `@container (min-width:${WIDE}){${css}}`;
 const t = (id: string) => `[data-theme=${id}]`;
 
+// Only the picks' own list is laid out here: a tile of a project with no graph has a list inside it, its steps.
 const JOB_CSS = `
 .nj{${sizes("")}}${wide(`.nj{${sizes("-wide")}}`)}
 .nj-top{padding-block:28px 32px}
@@ -158,12 +159,12 @@ const JOB_CSS = `
 .nj-face{flex:none;--face:min(var(--pf-photo-size),80px)}
 .nj-job{margin-top:22px;max-width:19em;font:var(--pf-title-weight) var(--job) var(--font-display);font-stretch:var(--pf-display-stretch);letter-spacing:var(--pf-tracking);color:var(--pf-heading);text-wrap:balance;overflow-wrap:break-word}
 .nj-intro{position:relative;max-width:40em;margin-top:16px;font:400 var(--lead) var(--pf-font-body);color:var(--pf-soft);text-wrap:pretty}.nj-intro p{font:inherit;color:inherit}
-.nj ol{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
+.nj .nh-tiles>ol{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
 .nj-pick{min-width:0;color:inherit;display:flex;flex-direction:column}.nj-pick>.nh-tile{flex:1 1 auto;height:auto}
 .nj-why{margin-top:12px;max-width:44em;font:400 16px/1.45 var(--pf-font-body);color:var(--pf-soft);text-wrap:pretty}.nj-why span{font-weight:600;color:var(--pf-ink)}
 .nj-all{padding-block:20px 0}
 ${wide(`.nj-top{padding-block:44px 48px}.nj-who{gap:22px;font-size:27px}.nj-face{--face:min(var(--pf-photo-size-wide),96px)}.nj-job{margin-top:30px}.nj-intro{margin-top:20px}
-.nj ol{grid-template-columns:repeat(12,minmax(0,1fr))}.nj-pick{grid-column:var(--from)/span var(--span)}.nj ol>[data-owner]{grid-column:span 6}`)}
+.nj .nh-tiles>ol{grid-template-columns:repeat(12,minmax(0,1fr))}.nj-pick{grid-column:var(--from)/span var(--span)}.nj .nh-tiles>ol>[data-owner]{grid-column:span 6}`)}
 :is(${t("exhbt2")},${t("field")},${t("drawing")}) .nj-why{padding:0 4px}
 ${t("field")} .nj-why{margin-bottom:20px;padding:0}
 ${t("plate")} .nj-top{position:relative;display:grid;justify-items:center;text-align:center}${t("plate")} .nj-top::before{content:"";position:absolute;inset:12px var(--side) auto;height:4px;border:solid var(--pf-rule);border-width:2px 0 1px}${t("plate")} .nj-who{flex-direction:column;gap:14px;margin-top:16px}${t("plate")} .nj-job{margin-top:14px}${t("plate")} .nj-intro{font-family:var(--pf-font-second);font-style:italic;text-wrap:balance}

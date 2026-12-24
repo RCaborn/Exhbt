@@ -53,7 +53,7 @@ test.describe("In the app", () => {
     for (const t of NEW_THEMES) {
       const person = wearing(t.id, "th-job");
       await seed(page, person);
-      for (const width of [1280, 390]) {
+      for (const width of [1280, 1024, 390]) {
         await page.setViewportSize({ width, height: 844 });
         await page.goto(`/p/${person.username}/northfield-analyst`);
         const job = page.locator("[data-job-page]");
@@ -80,6 +80,14 @@ test.describe("In the app", () => {
           }).length,
         );
         expect(clash, `${t.id} at ${width}`).toBe(0);
+        // The third pick has no graph: its steps stand one straight under the other, each as wide as their list.
+        const steps = await job.locator(".nh-steps").evaluate((list) =>
+          [...list.children].map((li, i, all) => {
+            const box = li.getBoundingClientRect();
+            return box.width > list.getBoundingClientRect().width - 1 && (!i || Math.abs(box.top - all[i - 1]!.getBoundingClientRect().bottom) < 1);
+          }),
+        );
+        expect(steps, `${t.id} at ${width}`).toEqual([true, true, true, true]);
       }
       const axe = await new AxeBuilder({ page }).include("[data-job-page]").analyze();
       expect(axe.violations.map((v) => `${t.id} ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);

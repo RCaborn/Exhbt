@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe switchon mends1"
+run-name: "probe switchon steps1"
 on:
   workflow_dispatch:
 concurrency:
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/phase2-joblinks.spec.ts e2e/phase2-portfolio.spec.ts e2e/other-host.spec.ts e2e/front-rules.spec.ts e2e/front-pass.spec.ts e2e/folder-privacy.spec.ts e2e/password-login.spec.ts e2e/portfolio-arrange.spec.ts e2e/phase2-account.spec.ts e2e/front-reading.spec.ts e2e/themes-frozen.spec.ts e2e/front-home.spec.ts e2e/start-screens.spec.ts e2e/start-link.spec.ts e2e/start-state.spec.ts e2e/start-build.spec.ts e2e/start-server.spec.ts e2e/start-work.spec.ts e2e/start-page.spec.ts e2e/start-keep.spec.ts e2e/phase2-billing.spec.ts e2e/phase2-billing-polish.spec.ts e2e/payments-closed.spec.ts e2e/portfolio-bar.spec.ts e2e/draft-tiles.spec.ts e2e/tiles-page.spec.ts e2e/job-tiles.spec.ts e2e/work-pictures.spec.ts e2e/story-page.spec.ts e2e/editor-story.spec.ts e2e/editor-new-student.spec.ts e2e/phase2-looks.spec.ts e2e/phase2-builder.spec.ts e2e/try-first-rules.spec.ts e2e/seo.spec.ts e2e/finish.spec.ts --shard=${{ matrix.shard }}/3 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop --project=touch e2e/themes-small.spec.ts e2e/themes-pickers.spec.ts e2e/themes-frozen.spec.ts e2e/themes-home.spec.ts e2e/portfolio-joblinks.spec.ts e2e/portfolio-joblinks-phone.spec.ts e2e/phase2-joblinks.spec.ts e2e/phase2-looks.spec.ts e2e/job-tiles.spec.ts e2e/public-footers.spec.ts e2e/tiles-page.spec.ts e2e/portfolio-parity.spec.ts e2e/layout-parity.spec.ts e2e/story-page.spec.ts e2e/payments-closed.spec.ts e2e/portfolio-arrange.spec.ts e2e/og-signs.spec.ts e2e/bios.spec.ts --shard=${{ matrix.shard }}/3 --retries=0 --reporter=list --global-timeout=4800000

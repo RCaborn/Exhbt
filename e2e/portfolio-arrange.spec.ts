@@ -467,10 +467,10 @@ test.describe("Exhbt tiles", () => {
     await expect(over).toContainText("Over your plan's limit");
     // Its own link is closed as well, so nobody is told it still opens.
     await expect(over).toContainText("Your plan shows fewer, so its link doesn't open. Nothing is deleted.");
-    const slug = f.exhbts.find((e) => seeded.ids[e.key] === id)!.slug;
-    expect((await page.request.get(`/p/${seeded.username}/${slug}`)).status(), slug).toBe(404);
     const id = await over.getAttribute("data-tile");
     expect(Object.values(seeded.ids)).toContain(id);
+    const slug = f.exhbts.find((e) => seeded.ids[e.key] === id)!.slug;
+    expect((await page.request.get(`/p/${seeded.username}/${slug}`)).status(), slug).toBe(404);
     expect(await workIds(page)).not.toContain(id);
     await expect(over.getByRole("link", { name: "Open" })).toHaveAttribute("href", `/exhbts/${id}/edit`);
     await expect(over.getByRole("button")).toHaveCount(0);
