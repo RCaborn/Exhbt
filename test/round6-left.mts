@@ -286,4 +286,61 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   { const steps = [0, 10, 20, 30, 40], tries = steps.map((s) => round(4 + s * 0.6, 2.4, 5)), o: Case = { title: "Springs stretched further with every weight added", measure: "Mean stretch, mm", rowIs: "spring" }; two("every reading along a run, and the run of averages", await graph([doc(o, `| Weight (g) | ${o.measure} |\n|---|---|\n${steps.map((s, i) => `| ${s} | ${mean(tries[i]!)} |`).join("\n")}`), file("stretch.csv", `Weight (g),Stretch (mm)\n${steps.flatMap((s, i) => tries[i]!.map((x) => `${s},${x}`)).join("\n")}\n`)], { kind: "lines", across: steps.map(String), acrossName: "Weight (g)", rows: [{ name: "Stretch", values: tries.map((l) => mean(l)) }], ...rest(o) })); }
 }
 
+/* ================ 6a. which name is the part's, and which the whole's ================ */
+{
+  /** `names` are the two as the answer gives them, over the part and over the whole. `heads` are the source's own; with none, the counts stand in sentences. */
+  type Parts = { title: string; by: string; measure: string; rows: [string, number, number][]; names: [string, string]; heads?: [string, string]; say?: (n: string, a: number, b: number) => string };
+  const parts = (o: Parts) => graph([file("report.md", `# What I found\n\nI counted everything myself.\n\n${o.heads ? `| ${o.by} | ${o.heads.join(" | ")} |\n|---|---|---|\n${o.rows.map((r) => `| ${r.join(" | ")} |`).join("\n")}` : o.rows.map(([n, a, b]) => o.say!(n.toLowerCase(), a, b)).join(" ")}\n\n${o.title}.\n`)], { kind: "shares", across: o.names, rowIs: o.by.toLowerCase(), rowsAre: `${o.by.toLowerCase()}s`, measure: o.measure, rows: o.rows.map(([name, a, b]) => ({ name, values: [String(a), String(b)] })), title: o.title });
+  /** Each name stands over its own numbers, in the table behind the graph and beside its scale. */
+  const over = async (what: string, o: Parts, want: [string, string], axis: string) => {
+    const d = await parts(o), g = d.plain; is(`6 ${what}: there is a graph`, !!g, d.misses); if (!g) return; const heads = [...figure(g, [720, 340]).html.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((m) => clean(m[1]!));
+    is(`6 ${what}: \u201c${want[0]}\u201d stands over the parts and \u201c${want[1]}\u201d over the wholes`, heads[1] === want[0] && heads[2] === want[1], heads); both(`6 ${what}: the scale says \u201c${axis}\u201d`, (w) => words(g, w).some((q) => q.text === axis), (w) => words(g, w).map((q) => q.text));
+    is(`6 ${what}: ${want[0] === o.names[0] ? "nothing says they were mixed up" : "it is noted that they were mixed up"}`, d.misses.some((m) => /is the name of the whole/.test(m.what)) === (want[0] !== o.names[0]), d.misses);
+  };
+  const shifts: [string, number, number][] = [["Morning", 12, 310], ["Evening", 41, 290], ["Night", 77, 305]], typed = { by: "Shift", rows: shifts, title: "Tired typists made more slips at night", measure: "Misprints" };
+  // A number of something is no more the whole than the thing itself is.
+  for (const [what, o, axis] of [
+    ["must: a number of slips, and the words", { ...typed, names: ["Number of misprints", "Words"], heads: ["Number of misprints", "Words"] }, "Misprints, % of words"],
+    ["must: the same, told in sentences", { ...typed, names: ["Number of misprints", "Words checked"], say: (n, a, b) => `The ${n} shift made ${a} misprints in the ${b} words I checked.` }, "Misprints, % of words checked"],
+    ["must: a number of slips, under other words of the source's own", { ...typed, measure: "Slips", names: ["Number of slips", "Words checked"], heads: ["Misprints", "Words"] }, "Slips, % of words checked"],
+    ["must: a number of late trains, out of the trains", { ...typed, by: "Time", title: "Trains were late most often at night", measure: "Late trains", names: ["Number of late trains", "Trains"], say: (n, a, b) => `In the ${n} ${a} late trains were counted among ${b} trains.` }, "Late trains"],
+    ["must: a total of the broken ones", { ...typed, title: "The night shift broke the most eggs", measure: "Eggs broken", names: ["Total broken", "Eggs"], heads: ["Total broken", "Eggs"] }, "Total broken, % of eggs"],
+    ["must: all correct, out of the papers", { ...typed, by: "Class", title: "The night class got the most papers right", measure: "Papers with every answer right", names: ["All correct", "Papers"], heads: ["All correct", "Papers"] }, "Papers with every answer right"],
+    ["must: the empty ones, out of the nests", { ...typed, by: "Visit", title: "Nests were empty most often at night", measure: "Empty nests", names: ["The empty ones", "Nests"], say: (n, a, b) => `On my ${n} visits I looked in ${b} nests and ${a} were empty.` }, "Empty nests"],
+    ["must: cases of a fault, out of the tests", { ...typed, title: "The fault showed most often at night", measure: "Cases of the fault", names: ["Cases", "Tests"], heads: ["Cases", "Tests"] }, "Cases, % of tests"],
+  ] as [string, Parts, string][]) await over(what, o, o.names, axis);
+
+  // Names that are mixed up are still put right, whatever they are called, and names that are right still stand.
+  const card: [string, number, number][] = [["Thin card", 31, 150], ["Thick card", 93, 150], ["Felt", 62, 140]], lids = { by: "Lid", title: "Thick card lids stayed shut most often", rows: card, measure: "Lids that stayed shut" };
+  for (const [what, o, axis] of [
+    ["must not: asked, over the ones who found it", { ...typed, title: "More people found the room at night", measure: "People who found the room", names: ["People asked", "Found it"], say: (n, a, b) => `In the ${n} I asked ${b} people and ${a} found it.` }, "People who found the room"],
+    ["must not: a number of lids, over the ones that stayed shut", { ...lids, names: ["Number of lids", "Stayed shut"], say: (n, a, b) => `Of ${b} ${n} lids, ${a} stayed shut.` }, "Stayed shut, % of lids"],
+    ["must not: a number of lids, and nothing in the source to say which is which", { ...lids, names: ["Number of lids", "Shut"], heads: ["Closed", "Tried"] }, "Shut, % of lids"],
+    ["must not: the total, over the shut ones", { ...lids, names: ["Total", "Shut"], heads: ["Closed lids", "Lids tried"] }, "Shut, % of the total"],
+    ["must not: everyone, over the ones who came back", { ...typed, title: "People came back most often at night", measure: "People who came back", names: ["Everyone", "Came back"], say: (n, a, b) => `${b} people came in the ${n} and ${a} of them came back.` }, "Came back, % of everyone"],
+    ["must not: all the seeds, over the sprouted ones", { ...lids, title: "Seeds under thick card sprouted most often", measure: "Seeds that sprouted", names: ["All seeds", "Sprouted"], heads: ["Came up", "Sown"] }, "Seeds that sprouted"],
+  ] as [string, Parts, string][]) await over(what, o, [o.names[1], o.names[0]], axis);
+  for (const [what, o, axis] of [
+    ["must not: the part first, and then a number of them all", { ...lids, names: ["Stayed shut", "Number of lids"], heads: ["Stayed shut", "Number of lids"] }, "Stayed shut, % of lids"],
+    ["must not: the part first, and then the total", { ...lids, title: "Thick card passed most often", measure: "Tests passed", names: ["Passed", "Total"], heads: ["Passed", "Total"] }, "Passed, % of the total"],
+  ] as [string, Parts, string][]) await over(what, o, o.names, axis);
+}
+
+/* ================ 6b. only some of the rows are drawn ================ */
+{
+  const day = (i: number) => new Date(Date.UTC(2021, 0, 4) + i * 864e5).toISOString().slice(0, 10), odd = (i: number) => (Math.imul(i * 2654435761, 1597334677) >>> 16) / 65536;
+  const project = async (row: string, csv: string[], view: object, says: string) => { const d = await graph([file("report.md", `# What I found\n\nI wrote down every ${row} myself.\n\n${says}.\n`), file("log.csv", csv.join("\n"))], { title: says, rowIs: row, rowsAre: `${row}s`, rows: [], file: { ...none, table: "T1", ...view } }); if (!d.every) throw new Error(`no graph of ${csv.length} rows: ${JSON.stringify(d.misses).slice(0, 400)}`); return d.every; };
+  /** A count for every day, with one day far above the rest, and events with a date and nothing else. */
+  const days = (n: number) => project("day", ["date,visitors", ...Array.from({ length: n }, (_, i) => `${day(i)},${i === Math.floor(n * 0.6) ? 1204 : Math.round(240 + 90 * odd(i + 1) + (i % 7 > 4 ? 180 : 0))}`)], { form: "calendar", x: "date", y: ["visitors"] }, "The busiest day brought 1,204 visitors");
+  const leaks = (n: number) => project("leak", ["date,leak", ...Array.from({ length: n }, (_, i) => `${day(i * 5 + Math.floor(odd(i + 3) * 3))},Leak ${i + 1}`)], { form: "dated", x: "date" }, "Leaks came all year round");
+  const count = (n: number) => n.toLocaleString("en-GB"), marks1 = (g: Checked, w: number) => layout(g, w).hits?.x.length ?? 0;
+  for (const [make, n, most, row] of [[days, 801, 800, "days"], [days, 900, 800, "days"], [days, 1500, 800, "days"], [leaks, 151, 150, "leaks"], [leaks, 200, 150, "leaks"], [leaks, 420, 150, "leaks"]] as const) {
+    const g = await make(n), p = page(g), what = `6 must: ${count(n)} ${row}, and ${count(most)} of them drawn`; is(`${what}: no mark is promised for each`, !/\beach\b/.test(`${p.over} ${p.under}`) && p.over === `${count(n)} ${row}.`, [p.over, p.under]); is(`${what}: how many are drawn is said in view`, p.under.includes(`Showing ${count(most)} of ${count(n)}, chosen evenly.`), p.under);
+    is(`${what}: a screen reader hears no more than that`, !/\beach\b/.test(p.told) && !/\beach\b/.test(speak(g)) && p.told.includes(`${count(n)} ${row}.`), [p.told, speak(g)]); both(`${what}: as many are drawn as it says`, (w) => marks1(g, w) === most, (w) => marks1(g, w));
+  }
+  for (const [make, n, says] of [[days, 60, "60 days, one line each."], [days, 400, "400 days, one line each."], [days, 800, "800 days, one line each."], [leaks, 24, "24 leaks, one dot each."], [leaks, 90, "90 leaks, one dot each."], [leaks, 150, "150 leaks, one dot each."]] as const) {
+    const g = await make(n), p = page(g), what = `6 must not: ${says}`; is(`${what} stands over the graph`, p.over === says, p.over); is(`${what} is what a screen reader hears`, p.told.endsWith(says) && speak(g).endsWith(says), [p.told, speak(g)]); is(`${what} Nothing says some were left out`, !/\bShowing\b/.test(p.under), p.under); both(`${what} That many are drawn`, (w) => marks1(g, w) === n, (w) => marks1(g, w));
+  }
+}
+
 end();

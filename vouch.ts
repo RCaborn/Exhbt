@@ -1,9 +1,9 @@
-import { unknownName } from "./held";
-import { clash, sameWord, speaksOf, wordsOf, type Word } from "./alike";
+import { telling, unknownName } from "./held";
+import { alike, clash, sameWord, speaksOf, wordsOf, type Word } from "./alike";
 import { linked, naming, placedIn, stacked, type Table } from "./leftout";
 import { MONTH, monthOf, parseDay, squash } from "./num";
 import type { Paper } from "./paper";
-import { equal, type Trace, type Tracer } from "./traced";
+import { equal, type Hit, type Trace, type Tracer } from "./traced";
 import { whenOf } from "./when";
 import { written } from "./written";
 
@@ -124,11 +124,28 @@ export function onlyNames(T: Tracer, tables: Table[], tr: Trace[][]): Table | nu
 }
 
 /** Words that name everybody who was asked, or every case there was. */
-const WHOLE = /^(?:(?:all|total|every|everyone|everybody|overall|number of|the)\b.*|n|base|out of|asked|(?:people|students|pupils|patients|adults|children|customers|visitors|participants|respondents|players|users)(?:\s+(?:asked|surveyed|in (?:the )?(?:group|survey|sample|total)))?|cases|claims|decisions|decided|attempts|tries|chances|opportunities|sample(?: size)?|asked)$/i;
-/** The part and the whole of a share under each other's name: "Asked" over 5 and "Found it" over 6. */
-export function turnedShares(across: string[], measure: string): boolean {
-  const [a, b] = across.map((x) => squash(x)); if (!a || !b) return false; if (WHOLE.test(a) !== WHOLE.test(b)) return WHOLE.test(a); const q = /^(.*?)[,\s]+(?:out of|as a share of|of (?:all|the))\s+(.*)$/i.exec(measure); if (!q) return false;
-  const near = (x: string, y: string) => { const w = wordsOf(x).filter((z) => !z.small), v = wordsOf(y); return w.length ? w.filter((z) => v.some((k) => k.w === z.w)).length / w.length : 0; }; return near(a, q[2]!) >= 0.99 && near(b, q[1]!) >= 0.99 && near(a, q[1]!) < 0.5 && near(b, q[2]!) < 0.5;
+const WHOLE = /^(?:n|base|out of|asked|all|total|overall|everyone\b.*|everybody\b.*|(?:(?:whole|full|entire) )?(?:group|class|sample|set|lot|batch)(?: size)?|(?:people|those|students|pupils|patients|adults|children|customers|visitors|participants|respondents|players|users)(?:\s+(?:asked|surveyed|in (?:the )?(?:group|survey|sample|total)))?|cases|claims|decisions|decided|attempts|tries|chances|opportunities)$/i;
+/** What a name counts, without the words that say it is a count: "Number of misprints" says no more of part or whole than "misprints" does, and "All correct" no more than "correct". */
+const COUNTS = /^(?:the )?(?:(?:total|overall|full) )?(?:number|nr|count|no\.?(?= of\b)|no\.|#) ?(?:of )?(?:the )?(?=\S)|^(?:all|total|every|overall|the) (?:of )?(?:the )?(?=\S)/i;
+/** Whether a name is of things that are counted, "words checked" and "booked slots", and not of what became of them, "came back within two days". */
+const things = (s: string): boolean => { const w = s.split(/\s+(?:a|an|the|its|their|of|in|on|at|to|by|for|from|with|within|after|before|than)\s/i)[0]!.split(/\s+/), many = (x: string) => x.length > 3 && !/^(?:ones|this|always)$/i.test(x) && /(?:[^su]s|people|children|men|women|mice|teeth|feet|fish|sheep|staff)$/i.test(x); return many(w[0]!) || many(w.at(-1)!); };
+/** What the source itself calls the number: what it stands under or, in a sentence, the words right after it, and before it where none come after. */
+function calls(h: Hit | undefined, name: string): number {
+  if (h?.spot) return Math.max(0, ...[...h.spot.heads, ...h.spot.side, h.spot.block ?? ""].filter(Boolean).map((x) => alike(x, name)));
+  const q = h?.place.quote ?? "", { at, end } = h?.w ?? { at: 0, end: 0 }; if (!q || !h || !q.slice(at, end).includes(h.w.text)) return 0;
+  const after = /^[^\d.,;:!?()]*/.exec(q.slice(end))![0]; return speaksOf(telling(after).length ? after : /[^\d.,;!?()]*$/.exec(q.slice(0, at))![0], name);
+}
+/**
+ * The part and the whole of a share under each other's name: "Asked" over 5 and "Found it" over 6. What the source calls the
+ * numbers says so first. Where it has other words for them, the names do: one is of everybody, or of things, "Number of lids",
+ * and the other of what became of some, "Stayed shut".
+ */
+export function turnedShares(tr: Trace[][], across: string[], measure: string): boolean {
+  const [a, b] = across.map((x) => squash(x)); if (!a || !b) return false; const [A, B] = [a, b].map((x) => squash(x.replace(COUNTS, "")) || x) as [string, string];
+  const side = (j: number, own: string, other: string) => { const l = tr.map((r) => calls(r[j]?.hit, own) - calls(r[j]?.hit, other)); return l.reduce((n, d) => n + (Math.abs(d) < 0.15 ? 0 : Math.sign(d)), 0) / Math.max(1, l.length); }, said = side(0, A, B) + side(1, B, A); if (Math.abs(said) >= 0.6) return said < 0;
+  if (WHOLE.test(A) !== WHOLE.test(B)) return WHOLE.test(A); if (A !== a && B === b && things(A) && !things(B)) return true;
+  const q = /^(.*?)[,\s]+(?:out of|as a share of|of (?:all|the))\s+(.*)$/i.exec(measure); if (!q) return false;
+  const near = (x: string, y: string) => { const w = wordsOf(x).filter((z) => !z.small), v = wordsOf(y); return w.length ? w.filter((z) => v.some((k) => k.w === z.w)).length / w.length : 0; }; return near(A, q[2]!) >= 0.99 && near(B, q[1]!) >= 0.99 && near(A, q[1]!) < 0.5 && near(B, q[2]!) < 0.5;
 }
 /** The whole of a share under a name its own label says no to: "Non-expert" over all the expert parts. */
 export function deniedWhole(tr: Trace[][], across: string[]): string | null {

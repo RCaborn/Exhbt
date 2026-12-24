@@ -146,7 +146,7 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
     return out;
   };
   for (const [i, n] of doubt(rows, "row", new Set(called1.keys()))) called1.set(i, n);
-  if (kind === "shares" && turnedShares(across, a.measure)) { miss("name", `${across[0]} is the name of the whole, and it stands over the parts.`); ask.names.push({ name: across[0]!, there: across[1]! }, { name: across[1]!, there: across[0]! }); across = [across[1]!, across[0]!]; }
+  if (kind === "shares" && turnedShares(tr, across, a.measure)) { miss("name", `${across[0]} is the name of the whole, and it stands over the parts.`); ask.names.push({ name: across[0]!, there: across[1]! }, { name: across[1]!, there: across[0]! }); across = [across[1]!, across[0]!]; }
   else if (kind === "shares") { const own = deniedWhole(tr, across); if (own) { miss("name", `${across[1]} isn't the name of the whole: the source has ${own} there.`); ask.names.push({ name: across[1]!, there: own }); } }
   else if (kind !== "dots" && across.length > 1) { const to = doubt(across, "across", new Set()); across = across.map((n, j) => to.get(j) ?? n); }
   const names = distinct(rows.map((n, i) => called1.get(i) ?? n), T);
