@@ -54,6 +54,8 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.
   // Among small dots for the readings and large ones for their averages, the line over the graph takes that on: "453 pots and their averages." It has room before a line about the scale does, and before the line about the test.
   let few = 0; while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) { few++; const all = fewer(spelt, few, keeps); lines = all.join(" "); whats = whatsOf(all); least = marks?.large && few < CUTS ? whats[0]! : whats.at(-1)!; rest = total(); }
+  // "One dot each" tells more than where a scale starts whose own numbers stand beside it.
+  if (whats.some((t) => /shown\./.test(t)) && !middleIn(plain(whats[0]!)) && rest + countWords(whats[0]!) > PLOT_LIMITS.seenWords) for (let n = few + 1; n < CUTS; n++) { const all = fewer(spelt, n, keeps), next = whatsOf(all); if (rest - countWords(lines) + countWords(all.join(" ")) + countWords(next[0]!) > PLOT_LIMITS.seenWords) continue; few = n; lines = all.join(" "); whats = next; least = next.at(-1)!; rest = total(); break; }
   const both = marks?.large && few ? whats.slice(0, 1) : [], none = r.unclear ? chance : "";
   const kept1 = fewer(spelt, few, keeps); if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0; else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
   // "Averages of six slices" under the graph has said it of every dot, so the line over it doesn't.
