@@ -107,6 +107,7 @@ Phase 2 is the paid product: build projects, publish them to an exhbt, pay for a
 | What is left to check on a draft, and "Mine" on a step | `lib/exhbt/numbers.ts`, `lib/exhbt/marks.ts`; on the exhbt's tiles, `components/portfolio-editor/tiles/DraftBadge.tsx` |
 | The editor | `app/(app)/exhbts/[id]/edit/`, `components/exhbt-editor/` (the page itself, decision 0026; `css/` holds each owner's styles), `components/editor/` (the classic editor, for one release) |
 | Which editor a person gets | `lib/editor-kind.ts` (the rule and `DEFAULT_EDITOR`), `lib/editor-kind-server.ts`, `app/api/exhbts/editor/route.ts` (an admin's own choice) |
+| What a new draft leaves out so it fits the page's words | `lib/ai/draft-fit.ts`, decision 0056 |
 | The AI draft prompt, or the number check | `lib/ai/exhbt-draft.ts`, `lib/exhbt/verify.ts` (`misquoted` is the source-quote check the draft, the rewrite and the eval share) |
 | What the AI may mark in bold and italics, and how its marks become runs | `lib/exhbt/emphasis.ts`, `emphasisRules` in `lib/ai/exhbt-draft.ts`, decision 0029 ("Emphasis inside the answer") |
 | How an AI answer is read and repaired, and how a failed call is named, recorded, shown to the team and limited | `structuredCall` in `lib/ai/call.ts`, `lib/ai/repair.ts` and `repairDraft` in `lib/ai/draft-answer.ts`, `lib/ai/failure.ts` (the reasons, and `neverAnswered`), `lib/ai-failures.ts`, the "Failed AI calls" panel in `app/(app)/admin/page.tsx`, decision 0029 |
