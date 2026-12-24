@@ -7,8 +7,9 @@ import { graphOf, planOf } from "../graph5";
 import type { Checked } from "../draw";
 import { countWords, figure } from "../draw/figure";
 import { counted } from "../draw/counted";
-import { fill } from "../draw/text";
-import { made } from "./made";
+import { fill, guess } from "../draw/text";
+import { wordsOf, type Word } from "./clear";
+import { dice, made } from "./made";
 import { KINDS, roll } from "./random";
 
 const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 900));
@@ -129,6 +130,64 @@ const pots = (over: any, n = 20): Checked => ({ recipe: { v: 1, table: "T1", for
       { measure: "Average rating", rows: [{ name: "Light tray", values: ["3.97"] }, { name: "Heavy tray", values: ["4.06"] }], rowIs: "tray", rowsAre: "trays", title: "A heavier tray made no clear difference to the rating", tested: "64 students, 32 per group; the gap could be chance" });
     is("2: every rating is drawn", d.every?.recipe.form === "marks" && page(d.every, 720).over === "64 students, one dot each.", why(d)); if (d.every) both("2 must: the engine\u2019s own page says 64 once", (w) => words(d.every!, w).match(/\b64\b/g)?.length === 1 && page(d.every!, w).tested === "32 per group; the gap could be chance.", (w) => words(d.every!, w));
     if (d.plain) both("2 must not: the picture of the two averages has the line whole", (w) => page(d.plain!, w).tested === "64 students, 32 per group; the gap could be chance.", (w) => words(d.plain!, w)); }
+}
+
+/* ================ 3. two pieces of writing that aren't one sentence have room between them ================ */
+{
+  const ALL = [320, 340, 520, 680, 720], LABEL = /^\d[\d.,]*% (?:more|less|fewer|of [\d.,]+)$/, letters = (t: string) => /\p{L}{2}/u.test(t), bold = (q: Word) => /\bgx-[bf]\b/.test(q.cls);
+  const all = (g: Checked, w: number) => figure(g, [w]).drawings.flatMap((d) => wordsOf(d.svg, guess(1))).filter((q) => !/\bgx-tk\b/.test(q.cls));
+  /** The clear space from the foot of one piece of writing to the head of another straight under it, in heights of its letters. Two lines of one sentence have 0.3 between them. */
+  const gap = (a: Word, b: Word) => (a !== b && b.y > a.y && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > Math.min(a.w, b.w) / 3 ? (b.y - a.y - a.h) / a.size : 99);
+  const mine = (g: Checked, q: Word) => { const n = g.recipe.note ? fill(g.recipe.note, g.recipe).toLowerCase() : ""; return !!n && /\s/.test(q.t) && !LABEL.test(q.t) && n.includes(q.t.toLowerCase()); };
+  /** The title's own share, printed in grey, and what stands too close to it: any words of its size but its own bold name, over it or under it. */
+  const labels = (g: Checked, w: number) => all(g, w).filter((q) => LABEL.test(q.t));
+  const close = (g: Checked, w: number) => { const T = all(g, w); return T.filter((q) => LABEL.test(q.t)).flatMap((q) => T.filter((o) => letters(o.t) && o.size < q.size * 1.2 && (gap(q, o) < 0.8 || gap(o, q) < 0.8 && !bold(o))).map((o) => `\u201c${q.t}\u201d by \u201c${o.t}\u201d`)); };
+  const show = (g: Checked, w: number) => all(g, w).map((q) => `${q.t} @${Math.round(q.x)},${Math.round(q.y)}`).join(" | ");
+
+  type Way = { title: string; measure: string; rows: Record<string, string>; rowIs: string; across?: string; steps?: string[]; strong?: string[]; note?: [string, string, string] };
+  /** A small table in a write-up and nothing else: one or more lines over some steps, two readings of each thing, or one. */
+  const made3 = (o: Way) => {
+    const rows = Object.entries(o.rows).map(([name, v]) => ({ name, values: v.split(" ") })), run = !!o.across, heads = o.steps ?? [], body = run ? [`| ${o.across} | ${rows.map((r) => (rows.length < 2 ? o.measure : r.name)).join(" | ")} |`, `|${"---|".repeat(rows.length + 1)}`, ...heads.map((h, j) => `| ${h} | ${rows.map((r) => r.values[j]).join(" | ")} |`)] : [`| ${o.rowIs} | ${(heads.length ? heads : [o.measure]).join(" | ")} |`, `|${"---|".repeat((heads.length || 1) + 1)}`, ...rows.map((r) => `| ${r.name} | ${r.values.join(" | ")} |`)];
+    return graph([file("report.md", `# What I found\n\nI took every number myself and checked each one twice.\n\n${body.join("\n")}\n\nThe table gives ${o.measure}${run ? ` by ${o.across}` : ""}, for each ${o.rowIs}.\n\n${o.title}.${o.note ? ` ${o.note[0]}.` : ""}\n`)],
+      { kind: run ? "lines" : heads.length ? "pairs" : "dots", across: heads, acrossName: o.across ?? "", rows, rowIs: o.rowIs, rowsAre: `${o.rowIs}s`, measure: o.measure, title: o.title, strong: o.strong ?? [], ...(o.note ? { note: { text: o.note[0], on: o.note[1], at: o.note[2] } } : {}) });
+  };
+  const DRAIN = "A drain ran under it", HEAPS = { Covered: "20.0 18.1 15.8 14.0", Open: "20.0 16.4 13.1 12.6" }, heaps = (note?: [string, string, string], rows: Record<string, string> = HEAPS): Way => ({ title: "The covered heap lost 30% of its weight", measure: "Weight of the heap, kg", across: "Week", steps: ["0", "2", "4", "6"], rowIs: "heap", strong: ["Covered"], rows, ...(note ? { note } : {}) });
+  const wheels = (note: [string, string, string]): Way => ({ title: "The heavy wheel handed on 82% of its spin", measure: "Spin energy, J", steps: ["Put in", "Handed on"], rowIs: "wheel", strong: ["Heavy wheel"], rows: { "Heavy wheel": "6.50 5.33", "Light wheel": "4.10 2.62" }, note });
+  const butt = (at: string): Way => ({ title: "The water butt lost 35% of its water in a dry week", measure: "Water in the butt, cm", across: "Day", steps: ["0", "1", "2", "4", "6", "7"], rowIs: "butt", rows: { Butt: "80 77 73 66 57 52" }, note: [DRAIN, "Butt", at] });
+  const CASES: [string, Way, string][] = [
+    ["the label under a pair\u2019s second number, with the note under that", wheels(["A loose bolt took the rest", "Heavy wheel", "Handed on"]), "82% of 6.50"], ["the same with the note on the first number", wheels(["A loose bolt took the rest", "Heavy wheel", "Put in"]), "82% of 6.50"],
+    ["the last number of one line, its share and its note", butt("7"), "35% less"], ["a line with its note somewhere else", butt("2"), "35% less"],
+    ["a line\u2019s name, its share and its own note", heaps([DRAIN, "Covered", "6"]), "30% less"], ["a line\u2019s share over the other line\u2019s name", heaps(), "30% less"], ["and with the note on that other line", heaps([DRAIN, "Open", "6"]), "30% less"],
+    ["a share among five names", heaps(undefined, { ...HEAPS, "By the wall": "19.0 17.4 14.9 13.1", "In the tub": "18.0 16.9 15.0 14.4", "Turned weekly": "21.0 16.0 13.0 12.4" }), "30% less"],
+    ["two rows, on a phone the note under the share", { title: "Blunt blades wasted 24% more cloth", measure: "Cloth wasted, m", rowIs: "blade", strong: ["Blunt"], rows: { Sharp: "25.0", Blunt: "31.0" }, note: ["The tap was left on one night", "Blunt", ""] }, "24% more"],
+  ];
+  for (const [what, o, label] of CASES) { const d = await made3(o), g = d.plain; is(`3: ${what}: drawn, with the title\u2019s own share on it at every size`, !!g && ALL.every((w) => labels(g, w).some((q) => q.t === label)), g ? ALL.map((w) => show(g, w)) : why(d)); if (!g) continue;
+    for (const w of ALL) is(`3 must: ${what}: it stands clear of every other piece of writing, ${w} wide`, !close(g, w).length, [close(g, w), show(g, w)]);
+    // It still goes with its own number or name: that stands straight over it, or beside it.
+    for (const w of [340, 720]) { const T = all(g, w), q = T.find((x) => x.t === label)!; is(`3 must not: ${what}: it keeps close to its own, ${w} wide`, T.some((o1) => o1 !== q && bold(o1) && (gap(o1, q) < 0.5 || Math.abs(o1.y + o1.h - q.y - q.h) < 6 && Math.min(Math.abs(o1.x + o1.w - q.x), Math.abs(q.x + q.w - o1.x)) < 14)), show(g, w)); } }
+  // Two averages in a file of visits: the share under the later one, and its note under that.
+  { const v = (mid: number, wide: number, n: number) => Array.from({ length: n }, (_, i) => Math.round(mid + ((((i * 7) % n) - (n - 1) / 2) / ((n - 1) / 2)) * wide)), visits = [...v(50, 13, 27), ...v(70, 15, 31)], parts = ["Before the sign (days 1 to 27)", "With the sign (days 28 to 58)"] as const;
+    const d = await graph([file("report.md", `# The new sign\n\nI counted visits to the stall on 58 days. The sign went up on day 28.\n\n| Part of the count | Mean visits a day |\n|---|---|\n| ${parts[0]} | 50.0 |\n| ${parts[1]} | 70.0 |\n\nVisits rose 40% once the sign went up. The road was shut.\n`), file("visits.csv", `day,visits\n${visits.map((q, i) => `${i + 1},${q}`).join("\n")}\n`)],
+      { title: "Visits rose 40% once the sign went up", measure: "Mean visits a day", rowIs: "part of the count", rowsAre: "parts of the count", rows: [{ name: parts[0], values: ["50.0"] }, { name: parts[1], values: ["70.0"] }], note: { text: "The road was shut", on: parts[1], at: "" } }), g = d.every;
+    is("3: two level lines: the share and the note are both on it", !!g && ALL.every((w) => labels(g, w).length === 1 && all(g, w).some((q) => mine(g, q))), g ? ALL.map((w) => show(g, w)) : why(d)); if (g) for (const w of ALL) is(`3 must: two level lines: the share under the later average stands clear of its note, ${w} wide`, !close(g, w).length, [close(g, w), show(g, w)]); }
+  // A grey name over a black note reads as its first words, as a grey share does. A bold one heads it.
+  { const under = (g: Checked, w: number) => { const T = all(g, w), first = T.find((q) => mine(g, q)); return first && T.filter((q) => letters(q.t) && !LABEL.test(q.t) && q.size < first.size * 1.2 && !mine(g, q) && gap(q, first) < 3).map((q) => ({ t: q.t, bold: bold(q), gap: gap(q, first) })).sort((a, b) => a.gap - b.gap)[0]; };
+    const grey = (await made3(heaps([DRAIN, "Open", "6"]))).plain!, dark = (await made3({ ...heaps([DRAIN, "Covered", "6"]), title: "The covered heap kept more weight" })).plain!;
+    for (const w of [520, 680, 720]) { const a = under(grey, w), b = under(dark, w); is(`3 must: a grey name stands clear of its line\u2019s note, ${w} wide`, !!a && a.t === "Open" && !a.bold && a.gap >= 0.8, [a, show(grey, w)]); is(`3 must not: a bold name still heads its line\u2019s note, ${w} wide`, !!b && b.t === "Covered" && b.bold && b.gap < 0.45, [b, show(dark, w)]); } }
+  // The same in a spread, where "average" stands beside the number over the note.
+  { const g = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => roll("deep spreads", n)).filter((q): q is Checked => !!q && ALL.every((w) => { const T = all(q, w), kind = T.find((x) => /^(?:average|median)$/.test(x.t)), first = T.find((x) => mine(q, x)); return !!kind && !!first && first.y > kind.y && first.y - kind.y < 3 * kind.size; }));
+    is("3: spreads with a note under their average", g.length > 1, g.length); const bad = g.flatMap((q) => ALL.flatMap((w) => { const T = all(q, w), kind = T.find((x) => /^(?:average|median)$/.test(x.t))!, first = T.find((x) => mine(q, x))!, n = (first.y - kind.y - kind.h) / kind.size; return n < 0.75 ? [`${kind.t} / ${first.t} ${n.toFixed(2)} at ${w}`] : []; })); is("3 must: in a spread the note stands clear of the words beside the average", !bad.length, bad); }
+  // Where there is no room for all of them the share goes, never the note and never a name.
+  { const o = heaps(["The tap was left on one night", "Covered", "6"], { ...HEAPS, "By the wall": "19.0 17.4 14.9 13.1", "In the tub": "18.0 16.9 15.0 14.4", "Turned weekly": "21.0 16.0 13.0 12.4" }), g = (await made3(o)).plain!;
+    for (const w of [520, 680, 720]) { const T = all(g, w), text = T.map((q) => q.t).join(" "); is(`3 must: no room for the share under its name and note, so it goes, ${w} wide`, !labels(g, w).length && text.includes("The tap was left on one night") && Object.keys(o.rows).every((n) => text.includes(n)), show(g, w)); const last = T.filter((q) => mine(g, q)).at(-1)!, next = T.filter((q) => letters(q.t) && !mine(g, q)).map((q) => gap(last, q)); is(`3 must: and the next name stands clear of the note, ${w} wide`, Math.min(...next) >= 0.8, show(g, w)); } }
+
+  // Tables made by the hundred: one line or four, pairs, rows, a note on any point or none.
+  { const NAMES = "Oak Ash Elm Birch Hazel Alder Willow Holly".split(" "), NOTES = ["Moved twice", "The tap was left on one night", "Measured again next day, with the same answer", "By the open window"], bad: string[] = []; let pages = 0, drawn = 0;
+    for (let i = 1; i <= 90; i++) { const D = dice(i), pick = <T,>(l: readonly T[]) => l[Math.floor(D.next() * l.length)]!, way = pick(["line", "lines", "pairs", "rows"] as const), k = way === "line" ? 1 : 2 + Math.floor(D.next() * 4), names = NAMES.slice(0, k), n = way === "rows" ? 1 : way === "pairs" ? 2 : 3 + Math.floor(D.next() * 4), steps = way === "rows" ? undefined : way === "pairs" ? ["Wet", "Dry"] : Array.from({ length: n }, (_, j) => String(2 * j + 1));
+      const rows = Object.fromEntries(names.map((q) => { let v = 20 + D.next() * 60; const by = (D.next() - 0.5) * 16; return [q, Array.from({ length: n }, () => { const t = v.toFixed(1); v = Math.max(4, v + by + (D.next() - 0.5) * 10); return t; }).join(" ")]; })), nums = (q: string) => rows[q]!.split(" ").map(Number), a = way === "rows" ? nums("Ash")[0]! : nums("Oak")[0]!, b = nums("Oak").at(-1)!, ch = Math.round((b / a - 1) * 100); if (Math.abs(ch) < 5) continue;
+      const g = (await made3({ title: way === "rows" ? `Oak weighed ${Math.abs(ch)}% ${ch > 0 ? "more" : "less"} than ash` : `The oak block ${ch > 0 ? "gained" : "lost"} ${Math.abs(ch)}% ${ch > 0 ? "in weight" : "of its weight"}`, measure: "Weight of the block, g", rowIs: "block", strong: ["Oak"], rows, ...(steps ? { steps } : {}), ...(way === "line" || way === "lines" ? { across: "Week" } : {}), ...(D.next() < 0.8 ? { note: [pick(NOTES), pick(names), steps ? pick(steps) : ""] as [string, string, string] } : {}) })).plain; if (!g) continue;
+      for (const w of ALL) { pages++; if (labels(g, w).length) drawn++; for (const c of close(g, w)) bad.push(`${i} ${way} at ${w}: ${c}`); } }
+    is(`3 must: on ${drawn} of ${pages} pages with a share, none of them stands within a line\u2019s space of other words`, pages > 250 && drawn > pages * 0.7 && !bad.length, [pages, drawn, bad.length, bad.slice(0, 10)]); }
 }
 
 /* ================ 6. the picture that prints the title's number comes first ================ */

@@ -49,7 +49,7 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
       const wide1 = said1 ? [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 96 : 130] : q.own ? [s.phone ? 150 : 260, s.phone ? 104 : 150, 84] : [0], forms = wide1.map((m) => [...base(m), ...more(m)]), least = base(wide1[0]!), layer = q.main ? "finding" as const : "guides" as const, mid = q.pts[Math.floor(q.pts.length / 2)];
       if (!s.words) continue;
       // On the line where it is clear of every mark, or off the marks with a hairline to it.
-      const sum = sumOf(q), /* Over a short stretch it may be a size smaller, as the numbers along the scale are. */ full = sum.length ? [s.tag, tickSize(s)].flatMap((size) => wide1.map((m) => [...base(m), ...sum.map((l) => ({ ...l, size })), ...more(m)])) : [], tryAt = (forms: Line[][]) => q.boxes.slice(0, -1).some((box) => {
+      const sum = sumOf(q), /* Over a short stretch it may be a size smaller, as the numbers along the scale are. */ full = sum.length ? [s.tag, tickSize(s)].flatMap((size) => wide1.map((m) => [...base(m), ...sum.map((l) => ({ ...l, size })), ...s.apart(more(m))])) : [], tryAt = (forms: Line[][]) => q.boxes.slice(0, -1).some((box) => {
         const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1);
         if (forms.some((lines) => s.along(layer, lines, own, box, { gap: 5, clean: true }))) return true;
         const spots = own.filter((_, i) => roomy || i % 2 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: 200, line: true, clean: true, strict: "guides" }) })).filter((k) => k.b);

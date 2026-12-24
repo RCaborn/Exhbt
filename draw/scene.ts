@@ -18,10 +18,15 @@ export type Hits = { x: number[]; y: number[]; shade: Shade[]; read: (i: number)
 /** A graph with a window over a longer run: where the strip is and how to turn pixels into its values. */
 export type Zoom = { strip: Box; plot: Box; lo: number; hi: number; window: [number, number]; min: number; jumps: { name: string; at: number }[]; say: (w: [number, number]) => string };
 
-export type Line = { text: string; size?: number; weight?: Weight; tone?: "ink" | "muted"; /** A number on a scale. */ tick?: boolean; /** Words about no mark. */ apart?: boolean; /** One mark of this shade before it, so a group's name is told by its marks. */ dot?: Exclude<Shade, "ink"> };
+export type Line = { text: string; size?: number; weight?: Weight; tone?: "ink" | "muted"; /** A number on a scale. */ tick?: boolean; /** Words about no mark. */ apart?: boolean; /** The clear space over it, where it starts a sentence of its own. */ over?: number; /** One mark of this shade before it, so a group's name is told by its marks. */ dot?: Exclude<Shade, "ink"> };
 /** The words joined to the finding: its number large, a few words, and the caution a gap inside the scatter carries. */
 export type Note = { big?: string; /** What the number counts, where that is part of `big`: "bird species" in "4 bird species". */ noun?: string; text: string; chance?: string; /** "Pay went from £1,400 to £2,100" beside a line of rent is about no mark, so no line joins it to one. */ apart?: boolean };
 export const LEAD = 1.24;
+/**
+ * The clear space between two pieces of writing that aren't one sentence, in heights of their letters. With no more between them than between two lines of one,
+ * "77% of 1.32" and the note under it, "Missing energy is the loop", read as one. Where there is no room for it, the label goes.
+ */
+export const AIR = 0.6;
 /** What the mark before a group's name takes. */
 export const DOT = 14;
 /** Headroom is added a little at a time, so a graph is never taller than its words need. */
@@ -294,16 +299,20 @@ export class Scene {
 
   size(lines: Line[]) {
     let w = 0, h = 0; const by = lines.some((l) => l.dot) ? DOT : 0;
-    for (const l of lines) { const s = l.size ?? this.tag; w = Math.max(w, by + this.m(l.text, s, l.weight ?? "r")); h += s * LEAD; }
+    for (const l of lines) { const s = l.size ?? this.tag; w = Math.max(w, by + this.m(l.text, s, l.weight ?? "r")); h += (l.over ?? 0) + s * LEAD; }
     return { w: Math.ceil(w) + 1, h: Math.ceil(h) };
   }
+  /** The clear space between a label and a sentence under or over it. */
+  get air(): number { return this.tag * AIR; }
+  /** Lines that start a sentence of their own, clear of the words over them. */
+  apart(lines: Line[]): Line[] { return lines.map((l, i) => (i ? l : { ...l, over: this.air })); }
   /** Writes lines into a box that is already known to be clear, and holds the space. */
   write(layer: Layer, lines: Line[], x: number, y: number, anchor: "start" | "middle" | "end" = "start", o: { halo?: boolean; hold?: boolean } = {}): Box {
     const s = this.size(lines), left = anchor === "start" ? x : anchor === "end" ? x - s.w : x - s.w / 2;
     if (!this.words) return { x: left, y, w: 0, h: 0 };
     let top = y; const by = !lines.some((l) => l.dot) ? 0 : anchor === "start" ? DOT : anchor === "middle" ? DOT / 2 : 0;
     for (const l of lines) {
-      const z = l.size ?? this.tag;
+      const z = l.size ?? this.tag; top += l.over ?? 0;
       if (l.dot) { const w = this.m(l.text, z, l.weight ?? "r"); this.marks(layer, l.dot, [[(anchor === "start" ? x : anchor === "end" ? x - w - DOT : x - w / 2 - DOT / 2) + 4.5, top + z * 0.64]], 4.2, { halo: !!o.halo, sole: true }); }
       this.add(layer, `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`);
       top += z * LEAD;

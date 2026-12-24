@@ -84,7 +84,7 @@ export function sheet(s: Scene, rows: Row[], o: Plan): Sheet {
   return { x, cut, side, left, right, mid, top: head, foot: y, limits: o.limits.map((v) => x(v)), rad, behind };
 }
 /** The note beneath its own dot, joined to it by a short upright line, and on the dot's own side of a limit where that fits. Returns where it ends. */
-export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: number }, big: number, rad: number, limits: number[], low = at[1], /** Lines that stand there already: it goes under any it would touch. */ held: readonly Box[] = []): number {
+export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: number }, big: number, rad: number, limits: number[], low = at[1], /** Lines that stand there already: it goes well under any it would touch, or the two would read as one sentence. */ held: readonly Box[] = []): number {
   let top = low + Math.max(rad + 15, big / 2 + 3); const end = room.x + room.w, lay = (max: number, from: number, to: number) => {
     const lines = wrap(text, Math.min(max, to - from - 1), s.tag, "r", s.m), w = Math.max(...lines.map((t) => s.m(t, s.tag, "r"))) + 1; if (w > to - from + 0.5) return null;
     // Its words start at the line where they fit to the right of it, end at it where they fit to the left, and otherwise go as near as the edges let them.
@@ -93,7 +93,7 @@ export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: numb
   const max = s.phone ? 230 : 270, lo = Math.max(room.x, ...limits.filter((q) => q < at[0] - 1).map((q) => q + 6)), hi = Math.min(end, ...limits.filter((q) => q > at[0] + 1).map((q) => q - 6)), whole = lay(max, room.x, end) ?? lay(s.w, 0, end), own = lo > room.x || hi < end ? lay(max, lo, hi) : null, put = own && (!whole || own.lines.length <= whole.lines.length + 1) ? own : whole;
   // A word wider than the whole picture is left to the press.
   if (!put) { s.asides.push(text); return low; }
-  const from = put.back ? put.x - put.w : put.x; for (const b of held) if (from < b.x + b.w + 8 && from + put.w > b.x - 8) top = Math.max(top, b.y + b.h + 1);
+  const from = put.back ? put.x - put.w : put.x; for (const b of held) if (from < b.x + b.w + 8 && from + put.w > b.x - 8) top = Math.max(top, b.y + b.h + s.air);
   s.write("finding", put.lines.map((t) => ({ text: t })), put.x, top, put.back ? "end" : "start");
   s.line("finding", `M${r1(at[0])} ${r1(at[1] + rad + 3)}V${r1(top + 1)}`, "gx-lead"); return top + put.lines.length * s.tag * LEAD;
 }

@@ -69,7 +69,7 @@ export function spreads(s: Scene, g: Graph) {
   const named = (k: number, room: number): Line[] => { const max = room - DOT, l = wrap(sets[k]!.name, Math.min(cap, max), s.tag, "b", s.m), fit = l.length < 4 && l.every((t) => s.m(t, s.tag, "b") <= max) ? l : fitRows(s, sets[k]!.name, Math.max(30, max), "b", 3); return fit.map((text, i) => ({ text, weight: "b" as const, ...(i ? {} : { dot: shade(k) }) })); };
   // Whole first, then without the kind of number, and then with the names in a key under the graph.
   let hung: { all: Hung[]; h: number } = { all: [], h: 0 }, told1 = false; const flags = (bare: number): Flag[] => sets.map((q, k) => ({ k, px: centre ? mids[k]! : x(meds[k]!), make: (room) => {
-    const extra = note && k === onSet && (centre || !told) ? words(note, room - DOT) : [], tail = extra.length * row;
+    const extra = note && k === onSet && (centre || !told) ? s.apart(words(note, room - DOT)) : [], tail = extra.length ? extra.length * row + s.air : 0;
     // What kind of number it is stands once, beside the one picked out.
     if (bare > 1) return { name: 0, lines: [{ text: centre ? pair[k]!.text : `median ${txt(k)}`, weight: "b" as const, dot: shade(k) }, ...extra] };
     const own1 = named(k, room), name = own1.length; if (centre) return { name, lines: [...own1, last < 2 || on1[k] ? { text: pair[k]!.text, size, weight: "f" as const } : { text: pair[k]!.text, weight: "b" as const }, ...extra], tail, ...(!bare && k === (on1[onSet] ? onSet : on1.lastIndexOf(true)) ? { kind: own!.kind === "mean" ? "average" : "median" } : {}) };
