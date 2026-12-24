@@ -1,26 +1,38 @@
-Status: started. The engine, the drawing and the storing are in the code, behind a switch that is off, and no page uses them yet.
-Date: 22 Dec 2026
+Status: built, behind a switch that is off (`EXHBT_GRAPHS`). The founders can turn it on for themselves at `/admin/try`.
+Date: 22 Dec 2026. How a graph is chosen was changed on 24 Dec 2026 ("round five" in the tests' names).
 Adds to: 0011. Its typed-in graphs stay as they are.
 
 # A graph is drawn from the person's own rows
 
 A project shows its result as a graph with one mark for each thing that was measured. The title says the result. Rory asked for graphs with fine marks and real depth, and no blocks of colour.
 
-## Who does what
+## How a graph is made
 
-- **The AI points.** It names the columns, the split and the fact to mark, and it writes the title with a slot where each number goes, such as `{F26}`.
-- **Code does the numbers.** It reads the files, works out every figure, fills the slots and draws. An answer with a digit in it, or with a claim the rows don't back, is mended or refused, and code's own choice of graph takes its place.
-- **The server checks again.** It works every number out from the rows before it draws. A recipe that disagrees with its rows isn't drawn. That covers how each number prints, its minus, the rows it is said of, the place of a line and the write-up's own number beside it. No drawing is ever accepted from a browser.
-- A number the write-up gives, and the rows can't, is held to its own sentence until the graph is published. Nothing else can settle it.
-- A file cut down to fit is the other gap. Its counts and averages can only be checked against the highest and lowest rows kept, and `recheck` names the ones it couldn't settle.
+The browser holds the files, so most of it happens there. It starts once the draft is stored, so it can't hold up or undo a write-up. It uses up no draft. Only the form for drafting one project starts it (`lib/graph-making.ts`). The folder import makes none of these graphs.
 
-## When there is no graph yet
+1. The browser reads the files and sets out a paper: the write-up, the small tables cell by cell, and a short description of each long one. Emails, phone numbers and student numbers are taken out. A paper with no number in it is never sent.
+2. Claude Haiku reads the paper and answers with a plan: the finding, the kind of picture and the few numbers that show it, each copied as it is written.
+3. Code looks each number up in the place it was copied from, with its unit, its row and its column. Then it looks for the readings behind those numbers. If it finds them, it draws every reading and marks the ones the finding is about. If it doesn't, it draws the copied rows alone.
+4. If something was copied wrong, one follow-up says what. There is never a second.
+5. In a second look, Haiku reads each line of words on the graph against the numbers and the write-up. Code puts a false line right, or asks the student about it. If the look fails, code's own rules decide, and they are stricter.
+6. If no answer can be used, code tries its own choice. If that fails too, the project keeps the chart its draft gave it and the student gets one question.
 
-Code never makes up a finding. When nothing in the rows backs what the write-up says, and the AI hasn't pointed at a result, the graph is empty and its origin is `none`. The student gets one question and up to three small graphs to pick from. A graph that came with no good title gets a plain label, such as "Height by feed at 28 days", and the question "What does this show? One line, in your own words." If the write-up has a sentence that would do, it is offered as the answer (`suggest`).
+Each of the three calls (`POST /api/exhbts/[id]/graph/plan`) can be made once for a draft. The person must own the project and must have drafted it. One call runs at a time, and the day's limit on failures counts them. The server adds the rules, the answer's shape and the model itself, checks how long the message is, and takes out private details again. The calls log their cost under three new names, which need a migration (`20261224000000_graph_plan.sql`). Until it is applied the live database refuses those rows. The student still gets the graph, and the cost goes to the server's log alone.
 
-When the AI's answer lost its title or its columns, `again` gives one short message to send back, of 90 words at most. It is sent once. If the second answer is worse, the first is kept.
+## Who is answerable for what
 
-The AI can also ask for a ready view, such as `V1`, which gives back numbers the write-up already states.
+- **The AI points and code does the numbers.** Every number on a graph is one the student's work holds or one code worked out from their rows. The AI writes the title and the note, and code puts the numbers in.
+- **The server checks again.** It works every number out from the rows before it draws. A recipe that disagrees with its rows isn't drawn. That covers how each number prints, its minus, its unit, the rows it is said of and the place of a line. No drawing is ever accepted from a browser.
+- **The student says it is right.** A new graph waits for them. The editor shows it with each number beside the place it was copied from, and a line under any word that couldn't be matched to their files. One press, "Looks right", is the yes. Until then visitors get the project without the graph, and the publish step names it. A change to the numbers, the rows or the words asks again. A graph that loses its rows before the yes leaves a plain chart, and that waits for the same yes.
+- A number the write-up gives, and the rows can't, is held to its own sentence. A file cut down to fit is the other gap: its counts and averages can only be checked against the highest and lowest rows kept.
+
+## Two graphs from one plan
+
+Where the readings behind the numbers are found there are two: every reading, and only the numbers the student wrote. Both have the same title. The first is shown, and the student can swap them. The other is kept beside it in the working copy and never reaches a visitor.
+
+## When there is no graph
+
+The one question is kept with the AI's version of the project, once for each draft, and the graph's sheet in the editor asks it. A sentence with its numbers in, or a file, gives up to three small graphs to pick from. Code never makes up a finding.
 
 ## Tables of a few rows
 
@@ -35,7 +47,7 @@ A small table's graph prints the name of each row. That can be a person's name, 
 - **Beside the plain chart.** A project's graph section has an optional `recipe` next to its `chart`. Code writes the chart from the recipe's own numbers (`lib/graph-twin.ts`), and it is what the word count, the number check, the classic editor, search and link pictures read. A copy of the site that can't read a recipe drops it and draws the chart. A field that an older copy doesn't know stays in the recipe when that copy saves it.
 - **The server's check on every save** (`lib/graph-check.ts`). It checks the shape, the sizes and the text, works every number out again from the rows, and makes the plain chart and the small drawing itself. A recipe that fails is taken out and its chart stays. The save itself goes through, so nobody loses other work. A recipe that hasn't changed isn't worked out again.
 - **The person's own edit wins.** If someone changes the plain chart by hand, as they can in the classic editor, their chart is kept and the recipe goes. `twin` is a short mark of the chart the server wrote, which is how it can tell.
-- **Up to 400 rows go in the project.** More go in one private file of the project's, in the `evidence` bucket, at most 128 KB, and only the server writes it. It has a record in `exhbt_files` like any upload, so it counts towards the plan's storage and is deleted with the project and the account. There was no migration. A rows file is never changed: new rows are a new file. The three newest unused ones are kept so that an undo in the editor still finds its rows, and older ones are deleted. Teammates are never given one.
+- **Up to 400 rows go in the project.** More go in one private file of the project's, in the `evidence` bucket, at most 128 KB, and only the server writes it. It has a record in `exhbt_files` like any upload, so it counts towards the plan's storage and is deleted with the project and the account. There was no migration. A rows file is never changed: new rows are a new file. The eight newest unused ones are kept so that an undo in the editor still finds its rows, and older ones are deleted. Teammates are never given one.
 - **Columns nothing draws are left out** before the rows are kept.
 - **Publishing** copies the recipe. Its rows file stays for as long as either copy of the project uses it. What the engine couldn't draw, and the sentences it quoted from the write-up, stay out of the public copy.
 - **Protected numbers.** A graph whose numbers are protected keeps the chart alone. Saving takes its rows out of the working copy, and publishing takes them off the live page and deletes the file. A title that code or the AI wrote with a figure in it, or a row's name from a small table, gives way to what was measured, such as "Response time". The names of groups in a larger table stay, as they do on any protected chart. A title the person typed is left alone. To undo it later, the person has to add their files again.
@@ -60,6 +72,9 @@ Nobody has timed it on the live servers. If a page there waits more than 100 ms,
 
 ## How it is drawn
 
+- Beside "What I found" a graph would be the size of a phone's, so on every look it takes the whole column.
+- A long run of days with an average over each stretch stands on stems, one a day. Joined up, the line ran through the words.
+- If the student's own test says the gap could be chance, that is in view under the graph.
 - Three drawings, at 320, 520 and 680px. The stylesheet shows the one that fits. It keeps its height in a box a little narrower, so the script's own drawing can take its place without moving the page.
 - Five layers, always in this order: ground, marks, groups, guides, finding. A graph can be drawn up to any of them and nothing moves between one and the next. There is a small size, 150 by 100, with no words.
 - Seven mark shapes. Each look picks one for each shade. Today's looks all use the dot.
@@ -67,15 +82,27 @@ Nobody has timed it on the live servers. If a page there waits more than 100 ms,
 - A graph never shows more than 400 marks a set where thousands would overlap, and it says so. The largest sample has 4,986 rows, and its three drawings come to 52 KB before compression.
 - On a project's page it stands where the plain chart would, in every look (`components/exhbt/project-dress.tsx`). A finding never has both. A project with no recipe, or with protected numbers, keeps its plain chart.
 - On the person's page and a job link's page a card shows the small drawing kept in the recipe, under the finding (`components/graphs/SketchView.tsx`).
-- **See the numbers** opens the table a screen reader already has. Its last line says which columns of which file the readings are, by the names on the graph.
+- **See the numbers** opens the table a screen reader already has: every mark first, then the marked numbers and what each one is. Its last line says which columns of which file the readings are, by the names on the graph.
 - The readout and the handle are glass, by the recipe in decision 0043. The graph's stylesheet writes it out, because it goes where `app/globals.css` isn't, and `check:glass` holds it to the same rules: the blur, the solid ground before it and after it, and at least the strength of a bar.
 - The script for touch and keys loads when a graph is near the screen. It is 92 KB zipped (24 Dec 2026), because it draws the graph again at the exact width. The graph is whole without it.
 
-## What the trial showed
+## What the tests showed
 
-On 22 Dec 2026 Claude Haiku answered the prompts for the twelve sample projects once each, outside the site. It chose the right graph and the right columns on all twelve. The engine's checks then spoiled five of the good answers and dulled two more. One sample lost its graph for a list of loose numbers because of a single wrong column. The checks were changed so that one wrong field no longer costs the whole answer, and the twelve answers are now tests (`e2e/graphs-haiku.spec.ts`). The changed prompt was put to Haiku once more for the same twelve. It chose the right graph on all twelve again, and those answers are tests too.
+The fair test (24 December 2026, projects 81 to 92, never seen before): two graphs right, two rightly none, eight wanting a small mend, none wrong.
 
-A third round wrote 56 made-up projects, each with a true title and a false one, for tables and surveys the engine had got wrong. On the last ten, before anything was mended for them, it kept 7 of 10 true titles and let 1 of 10 false ones through. After mending, two true titles in the 56 are still turned away and no false one gets through (`e2e/graphs-sceptic.spec.ts`). A true title that is turned away becomes a plain label and a question. None of these answers came from Haiku, and the site's own call has never run the prompt.
+The sealed test (projects 93 to 104, never seen, two judges who had not built it): of ten graphs one was right, six wanted a small mend and three were wrong; two projects rightly got none. The three wrong ones:
+
+- Tenths of a second cut off a list of rowing times. The reader dropped them from the spreadsheet's cells.
+- A share of a measured amount drawn as a count, "1 of 1" for 1.02 of 1.32 J.
+- A graph of two rows out of a longer story whose title and note said more than it showed.
+
+All are mended, and each mend has a check. Of the 72 projects known before the sealed test, those mends changed four, each looked at.
+
+The second look, tried on 711 lines of words with false ones planted, caught 167 of 170 false lines and kept 510 of 512 true ones. Haiku ran it as a helper reading files and not through the app's own call.
+
+A search for the readings behind the copied numbers found every reading in 5 of the fair twelve. On made-up files where the numbers belong to something else it was wrong 0 times in 4,902 on the newer layouts, 3 in 647 on the older ones, and 1 in 825 where times were two to nine seconds out.
+
+All of these projects were made up for the tests. Two reviewers then tried to break it inside the app. They got through with a number copied from the wrong table, with a wrong unit, and with an unchecked graph that went live once its rows were lost. Those are mended, each with a check (`e2e/graphs-round5-sceptic.spec.ts`, `e2e/graphs-keeping.spec.ts`).
 
 ## The switch
 
@@ -83,6 +110,7 @@ A third round wrote 56 made-up projects, each with a true title and a false one,
 
 ## Not known yet
 
-- How it looks in Safari and Firefox, on a real phone and on paper, and how it sounds in a screen reader.
-- What Haiku does with files nobody here has seen.
+- What it does with real students' files.
+- How the plan and the look do through the app's own AI call. Every test of them so far ran Haiku another way, and the site's tests use a stand-in. Whether the API accepts the two answers' shapes isn't known either: `npm run probe:ai` now sends them, and it is paid for, so it is run by hand.
+- How it looks in Firefox, on a real phone and on real paper, and how it sounds in a screen reader.
 - Graphs already inside a PDF aren't read.

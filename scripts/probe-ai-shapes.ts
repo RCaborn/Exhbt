@@ -29,6 +29,7 @@ import { z } from "zod/v4";
 import { DRAFT_OUTPUT_CONFIG, DRAFT_OUTPUT_CONFIG_SEVEN, draftOutputConfig, DraftSchemaSeven } from "@/lib/ai/exhbt-draft";
 import { rewriteOutputConfig } from "@/lib/ai/exhbt-rewrite";
 import { FIGURE_PICK_OUTPUT_CONFIG } from "@/lib/ai/figure-pick";
+import { graphRequest } from "@/lib/ai/graph-plan";
 import { JOB_MATCH_OUTPUT_CONFIG, TILES_MATCH_OUTPUT_CONFIG } from "@/lib/ai/job-match";
 import { INTRO_OUTPUT_CONFIG } from "@/lib/ai/portfolio-intro";
 import { IDEAS_OUTPUT_CONFIG, SWAP_OUTPUT_CONFIG } from "@/lib/ai/projects";
@@ -56,6 +57,8 @@ const APP_SHAPES: Shape[] = [
   ),
   ...DRAFT_BLOCKS.map((b) => ({ name: `rewrite: ${b}`, config: cfg(rewriteOutputConfig(b)), kind: "app" as const })),
   { name: "figure pick", config: cfg(FIGURE_PICK_OUTPUT_CONFIG), kind: "app" },
+  { name: "graph: the plan and its follow-up", config: cfg(graphRequest({ step: "plan", material: "" }).output_config), kind: "app" },
+  { name: "graph: the second look", config: cfg(graphRequest({ step: "look", material: "" }).output_config), kind: "app" },
   { name: "job match", config: cfg(JOB_MATCH_OUTPUT_CONFIG), kind: "app" },
   { name: "job match: a page of tiles", config: cfg(TILES_MATCH_OUTPUT_CONFIG), kind: "app" },
   { name: "portfolio intro", config: cfg(INTRO_OUTPUT_CONFIG), kind: "app" },

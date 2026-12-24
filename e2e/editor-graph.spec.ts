@@ -82,7 +82,10 @@ test("a finished graph is read, checked against where its numbers came from, and
   expect(isSaid(await kept(page, id))).toBe(true);
   // One step back, and it waits again.
   expect(await undoLabel(page)).toBe("say graph 1 is right");
-  await page.getByRole("button", { name: /^Undo/ }).first().click();
+  // On a phone, Undo is in the top bar's menu.
+  const undo = page.locator("[data-topbar]").getByRole("button", { name: "Undo: say graph 1 is right" });
+  if (!(await undo.isVisible())) await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await undo.click();
   await expect(page.getByRole("button", { name: "Check this graph: Graph 1" })).toBeVisible();
 });
 
@@ -231,11 +234,12 @@ test("a word that couldn't be matched to the files is underlined on the graph, a
   // The axis says the seconds, so the graph has the number alone.
   await expect(s).toContainText("We couldn't match “3.17 s” to your files.");
   await expect(lines).toHaveCount(1);
-  const under = await lines.evaluate((i) => {
+  // How far the line's start is from the number's, and its top from the number's foot. The graph is drawn again at its exact width, and the line follows a frame later.
+  const off = () => lines.evaluate((i) => {
     const a = i.getBoundingClientRect(), all = [...i.closest(".xe-graph-look")!.querySelectorAll<HTMLElement>(".graph :is(text, tspan, b, span)")].filter((e) => e.textContent!.trim() === "3.17" && e.getBoundingClientRect().width > 1);
-    return all.some((e) => { const b = e.getBoundingClientRect(); return Math.abs(a.left - b.left) < 6 && Math.abs(a.top - b.bottom) < 8; });
+    return Math.max(...all.slice(0, 1).map((e) => { const b = e.getBoundingClientRect(); return Math.max(Math.abs(a.left - b.left) / 6, Math.abs(a.top - b.bottom) / 8); }), all.length ? 0 : 99);
   });
-  expect(under).toBe(true);
+  await expect.poll(off).toBeLessThan(1);
   // A word nothing on the graph says is not asked about.
   await page.evaluate(() => window.__exhbtEditor!.patchDoc((d) => ({ ...d, sections: d.sections.map((x) => (x.kind === "graph" ? { ...x, ask: { ...x.ask!, marked: ["nowhere to be seen"] } } : x)) })));
   await expect(lines).toHaveCount(0);

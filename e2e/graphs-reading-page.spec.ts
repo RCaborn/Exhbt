@@ -41,6 +41,9 @@ test.describe("a graph from a person's own rows", () => {
         await expect(part.locator("figure")).toHaveCount(1);
         await expect(main(page)).toBeVisible();
         expect(await nothingPastTheEdge(page), `${width}`).toBe(true);
+        // Never the narrow column beside "What I found", and its number is said once, by the graph.
+        if (width === 1280) expect((await part.locator(".graph").boundingBox())!.width).toBeGreaterThan(600);
+        await expect(page.locator("[data-result]")).toHaveCount(0);
 
         await page.goto(at.page("plain"));
         await expect(page.locator('[data-part="graph"] figure')).toHaveCount(1);
@@ -74,6 +77,25 @@ test.describe("a graph from a person's own rows", () => {
         expect(Math.abs((await foot()) - before), `${key} at ${width}`).toBeLessThanOrEqual(1);
         await expect(page.locator(".graph [data-said]")).toBeVisible();
       }
+  });
+
+  test("the readout never covers the numbers the title is about", async ({ page, request }) => {
+    const at = await put(request, "exhbt2", { card: project(sectionOf("93")) });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(at.page("card"));
+    await main(page).scrollIntoViewIfNeeded();
+    const tip = page.locator(".graph .gx-tip");
+    await expect(tip).toBeAttached();
+    const box = (await main(page).boundingBox())!;
+    for (const x of [0.4, 0.5, 0.6, 0.7]) {
+      await page.mouse.move(box.x + box.width * x, box.y + box.height * 0.35);
+      await expect(tip).toHaveAttribute("data-on", "");
+      const over = await tip.evaluate((t) => {
+        const a = t.getBoundingClientRect();
+        return [...t.closest(".gx-plot")!.querySelectorAll("text")].filter((e) => /64%|before midnight/.test(e.textContent!)).filter((e) => { const b = e.getBoundingClientRect(); return b.width && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2; }).map((e) => e.textContent);
+      });
+      expect(over, `${x}`).toEqual([]);
+    }
   });
 
   test("See the numbers opens the table, which says where they were read from", async ({ page, request }) => {

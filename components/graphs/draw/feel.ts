@@ -177,15 +177,14 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
       t = tip.offsetHeight,
       H = laid.height,
       gap = touch ? 34 : 22,
-      level = Math.max(0, Math.min(H - t, y - t / 2)),
-      over1 = Math.max(0, Math.min(width - w, x - w / 2)),
-      high = y - gap - t > -40;
-    const beside = [
-        ...(x + gap + w < width ? [{ X: x + gap, Y: level, side: true, up: false }] : []),
-        ...(x - gap - w > 0 ? [{ X: x - gap - w, Y: level, side: true, up: false }] : []),
-      ],
-      above = high ? [{ X: over1, Y: y - gap - t, side: false, up: true }] : [],
-      spots = [...(touch ? [...above, ...beside] : [...beside, ...above]), { X: over1, Y: y + gap, side: false, up: false }];
+      fit = (v: number, most: number) => Math.max(0, Math.min(most, v));
+    // Each spot, then the same one slid along as far as its line still reaches the mark.
+    const beside = [y - t / 2, y - 14, y - t + 14].flatMap((Y) =>
+      [x + gap, x - gap - w].filter((X) => X >= 0 && X + w <= width).map((X) => ({ X, Y: fit(Y, H - t), side: true, up: false })),
+    );
+    const across = (Y: number, up: boolean) => [x - w / 2, x - 14, x - w + 14].map((X) => ({ X: fit(X, width - w), Y, side: false, up })),
+      above = y - gap - t > -40 ? across(y - gap - t, true) : [];
+    const spots = [...(touch ? [...above, ...beside] : [...beside, ...above]), ...across(y + gap, false)];
     // The first of these that hides none of the graph's own words, or the one that hides least.
     const hides = (p: { X: number; Y: number }) =>
         named().reduce(

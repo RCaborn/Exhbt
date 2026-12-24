@@ -7,9 +7,10 @@ const onPaper = (["--g-ground", "--g-ink", "--g-muted", "--g-faint", "--g-grid"]
 /**
  * The kit's stylesheet and what the page adds: the numbers button and its table, the small print each width needs, a
  * darker pair of shades on paper and for a reader who asks for more contrast, and on paper a white ground for a dark look
- * and how the data was read as one small paragraph. Beside "What I found" a graph would be drawn at a phone's size, so there
- * it takes the whole column, in every look. The title has the theme's own spacing, and a face with one weight is never thickened. The drawings at the end of a story's line keep their own widths (LINE_SIZES
- * in drawn.ts), because the line meets them at a point worked out for that size.
+ * and the small print run together. Beside "What I found" a graph would be drawn at a phone's size, so there it takes the
+ * whole column, in every look. The title has the theme's own spacing, and a face with one weight is never thickened. The
+ * drawings at the end of a story's line keep their own widths (LINE_SIZES in drawn.ts), because the line meets them at a
+ * point worked out for that size.
  */
 export const CSS = `${GRAPH_CSS}
 .graph{position:relative;min-width:0;font-synthesis-weight:none}
@@ -36,4 +37,4 @@ export const CSS = `${GRAPH_CSS}
 @media screen{.graph .gx-plot>[data-size]>.gx{height:var(--h,auto)}}
 @media (scripting:none){.graph .gx-plot>[data-size]>.gx{height:auto}.graph-see,.gx-jumps[data-held]{display:none}.graph .gx-plot>[data-size]:not(:only-child)>.gx{width:min(100%,var(--w-size))}.graph [data-size=phone]{--w-size:425px}.graph [data-size=mid]{--w-size:624px}.graph [data-size=wide]{--w-size:864px}}
 @media (prefers-contrast:more){.graph{--g-strong:var(--g-strong-more)!important;--g-soft:var(--g-soft-more)!important}}
-@media print{.graph{${onPaper};--g-strong:var(--g-strong-paper)!important;--g-soft:var(--g-soft-paper)!important;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}.graph-see,.gx-jumps,.graph .gx-more summary{display:none}.graph .gx-foot,.graph .gx-foot p,.graph .gx-more{font-size:11px}.graph .gx-foot{margin-top:10px;padding-top:7px}.graph .gx-more ul{padding:0;list-style:none}.graph .gx-more li{display:inline}.graph .gx-more li::after{content:" "}}`;
+@media print{.graph{${onPaper};--g-strong:var(--g-strong-paper)!important;--g-soft:var(--g-soft-paper)!important;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}.graph-see,.gx-jumps,.graph .gx-more summary{display:none}.graph .gx-foot,.graph .gx-foot p,.graph .gx-more{font-size:11px}.graph .gx-foot{margin-top:10px;padding-top:7px}.graph .gx-more ul{padding:0;list-style:none}.graph .gx-more li{display:inline}.graph .gx-more li::after{content:" "}.graph[data-line] :is(.gx-says,.gx-each){display:inline}.graph[data-line] .gx-says::after{content:". "}}`;
