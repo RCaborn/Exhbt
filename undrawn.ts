@@ -46,8 +46,8 @@ export function onlySaid(b: Behind, t: Table): string | undefined {
     const g = t.cols.find((q) => q.name === c.col); if (!g) return ""; const n = low(heading(t, g)), num = g.type === "date" ? dayText(Date.parse(c.value) / 864e5, g.grain ?? "day") : bare(c.value) ? withUnit(plainNumber(Number(c.value), (c.value.split(".")[1] ?? "").length), g.unit) : spaced(c.value), named = g.type !== "date" && bare(c.value) ? `${n} ${num}` : num, timed = g.type === "date" || g.type === "order" || TIMED.test(g.name);
     // "interpreter = no" is the visits without one.
     const yes = /^(?:y|yes|true)$/i.test(c.value), no = /^(?:n|no|false)$/i.test(c.value); if (yes || no) return `${yes === (c.op === "=") ? "with" : "without"} ${n}`;
-    // A column of noughts and ones is a mark somebody made against a row, so its heading is quoted: "at new 1" is nothing anybody would say.
-    if (c.op === "=" && /^[01]$/.test(c.value) && g.levels?.length === 2 && g.levels.every((l) => /^[01]$/.test(l))) return `where "${spaced(g.name)}" is ${c.value}`;
+    // A column of noughts and ones is a mark somebody made against a row, so its heading is quoted: 282 clips marked "New".
+    if (c.op === "=" && /^[01]$/.test(c.value) && g.levels?.length === 2 && g.levels.every((l) => /^[01]$/.test(l))) return `${c.value === "1" ? "" : "not "}marked "${spaced(g.name)}"`;
     if (c.op === "!=") return `without ${named}`; if (c.op === "=") return bare(c.value) || g.type === "date" ? `at ${named}` : `for ${num}`;
     return timed && c.op === ">=" ? `from ${num} on` : timed && c.op === "<=" ? `up to ${num}` : `with ${n} ${({ "<": "under", "<=": "up to", ">": "over", ">=": "from" } as const)[c.op]} ${num}`;
   }).filter(Boolean);
